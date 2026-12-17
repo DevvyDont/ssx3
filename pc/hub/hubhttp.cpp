@@ -18,7 +18,8 @@
 //   - pump() (the main thread, once a frame) hands what both threads produced to the client's sink, in order.
 // The transport: WinHTTP on Windows (winhttp.dll, linked since round DF: it was loaded at the first call before, and
 // LoadLibrary with GetProcAddress weighs with antivirus heuristics; docs/port/WIN32.md), BSD sockets on Linux (loopback
-// only). Every call sends X-SSX3-Build (the build id).
+// only). Every call sends X-SSX3-Build (the build id), and (round TV2) X-SSX3-Features: the screens this build has
+// (HUB.md 63.1: `trackvote`, matchmaking's track vote and the match lobby).
 // Round AH (notes/online/ALPHA.md 3.6): online_service = https://host[:port] is the alpha hub behind Caddy: WinHTTP's
 // TLS (WINHTTP_FLAG_SECURE; the certificate checked against Windows' roots, a bad one refused); http://host:port and
 // host:port stay plain HTTP (loopback, the two-PC test). Linux has no TLS here: an https address is unreachable.
@@ -340,7 +341,9 @@ struct Conn {
         int blen = body ? (int)strlen(body) : 0;
         if (__atomic_load_n(&gDataKnown, __ATOMIC_ACQUIRE))
             snprintf(data, sizeof data, "X-SSX3-Data: %08x\r\n", gDataHash);   // round H3: TOKENS.md 5's check
-        snprintf(headers, sizeof headers, "X-SSX3-Build: %s\r\n%s%s%s%s%s%s", SSX3_BUILD_REV, data,
+        // (round TV2, HUB.md 63.1: the capability; a match votes only when every human's client sends it)
+        snprintf(headers, sizeof headers, "X-SSX3-Build: %s\r\nX-SSX3-Features: trackvote\r\n%s%s%s%s%s%s",
+                 SSX3_BUILD_REV, data,
                  auth[0] ? "Authorization: Bearer " : "", auth, auth[0] ? "\r\n" : "",
                  body ? "Content-Type: application/json\r\n" : "", extra ? extra : "");
 #ifdef _WIN32
@@ -491,7 +494,8 @@ enum { kItemMax = 64, kRequestMax = 32 };
 /** What the threads hand to pump(): a reply, or one model update. */
 struct Item {
     enum Kind { kReply = 1, kStatus, kMe, kQueue, kMatch, kRace, kLobby, kGone, kResults, kVote, kAuth, kBoards,
-                kBoard, kBests, kProfile, kSocialMark, kPartyMark, kRecent, kReplay, kReplays } kind;
+                kBoard, kBests, kProfile, kSocialMark, kPartyMark, kRecent, kReplay, kReplays, kMatchVote,
+                kMatchCancelled } kind;
     PcHubRequest req;
     int error;
     char text[kPcHubTextMax];
@@ -516,6 +520,8 @@ struct Item {
     } u;
     int yesIds[kPcHubSlots];        ///< kVote: the accounts voting yes
     int yesCount;
+    int matchKind;                  ///< round TV2: kMatchVote's event (kPcHubMatchVoted, kPcHubMatchDecided);
+                                    ///< kMatchCancelled's match id
 };
 
 /** The service's error words (the body's "error") as PcHubError. */
@@ -754,6 +760,8 @@ struct HttpBackend : public PcHubBackend {
             case Item::kRecent: out.recent(it.u.recent); break;
             case Item::kReplay: out.replay(it.u.replay); break;        // round RP3
             case Item::kReplays: out.replays(it.u.replays); break;
+            case Item::kMatchVote: out.matchVote(it.u.match, it.matchKind); break;     // round TV2
+            case Item::kMatchCancelled: out.matchCancelled(it.matchKind, it.text); break;
             default: break;
             }
         }
@@ -848,6 +856,56 @@ struct HttpBackend : public PcHubBackend {
         d.str(o, "needs", needs, sizeof needs);
         m->needs = (signed char)(!strcmp(needs, "pack") ? kPcHubNeedsPack : !strcmp(needs, "update") ? kPcHubNeedsUpdate
                                  : kPcHubNeedsNothing);
+        char where[12] = "";            // round TV2: a match lobby's rider (HUB.md 63.4)
+        d.str(o, "where", where, sizeof where);
+        m->where = (signed char)(!strcmp(where, "results") ? kPcHubWhereResults : !strcmp(where, "back")
+                                 ? kPcHubWhereBack : !strcmp(where, "again") ? kPcHubWhereAgain
+                                 : !strcmp(where, "left") ? kPcHubWhereLeft : kPcHubWhereNone);
+    }
+    /** Round TV2: match.found's `vote` (HUB.md 63.3) into @p b. */
+    void ballot(const Doc& d, int o, PcHubBallot* b)
+    {
+        memset(b, 0, sizeof *b);
+        b->mine = b->winner = -1;
+        if (o < 0 || d.n[o].type != Node::kObj)
+            return;
+        b->known = true;
+        b->id = d.num(o, "id", 0);
+        char st[16] = "", drawn[8] = "";
+        d.str(o, "state", st, sizeof st);
+        b->decided = !strcmp(st, "decided");
+        b->format = FormatOf(d, o);
+        for (int c = d.at(d.get(o, "options"), 0); c >= 0 && b->count < kPcHubBallotMax; c = d.n[c].next) {
+            PcHubBallotOption& p = b->options[b->count++];
+            p.option = d.num(c, "option", b->count - 1);
+            p.random = d.flag(c, "random");
+            p.marathon = d.flag(c, "marathon");
+            int tk = d.get(c, "track");
+            if (tk >= 0 && d.n[tk].type == Node::kObj)
+                track(d, tk, &p.track);
+            char ev[16] = "";
+            d.str(c, "event", ev, sizeof ev);
+            p.event = -1;
+            for (int e = 0; ev[0] && e < kPcHubEventCount; e++)
+                if (!strcmp(ev, PcHubEventKey(e)))
+                    p.event = e;
+            p.count = d.num(c, "count", 0);
+            for (int v = d.at(d.get(c, "voters"), 0); v >= 0 && p.voterCount < kPcHubSlots; v = d.n[v].next)
+                p.voters[p.voterCount++] = (int)d.n[v].num;
+        }
+        b->endsInMs = d.num(o, "ends_in_ms", 0);
+        b->seconds = d.num(o, "seconds", 15);
+        b->mine = d.num(o, "mine", -1);
+        b->openSlots = d.num(o, "open_slots", 0);
+        b->full = d.flag(o, "full");
+        if (b->decided) {
+            b->winner = d.num(o, "winner", -1);
+            int tk = d.get(o, "track");
+            if (tk >= 0 && d.n[tk].type == Node::kObj)
+                track(d, tk, &b->drawnTrack);
+            d.str(o, "drawn", drawn, sizeof drawn);
+            b->drawn = !strcmp(drawn, "tie") ? 1 : !strcmp(drawn, "none") ? 2 : 0;
+        }
     }
     int members(const Doc& d, int arr, PcHubMember* out)
     {
@@ -1010,6 +1068,10 @@ struct HttpBackend : public PcHubBackend {
         l.settings.region = d.num(s, "region", 0);
         rules(d, d.get(s, "rules"), &l.settings);       // round OL1b
         l.count = members(d, d.get(o, "members"), l.members);
+        l.matchmade = d.flag(o, "matchmade");           // round TV2 (HUB.md 63.4): a match lobby
+        l.format = FormatOf(d, o);
+        l.lastRace = d.num(o, "last_race", 0);
+        l.nextInMs = d.num(o, "next_in_ms", -1);
         if (l.state == kPcHubLobbyNone)
             it.kind = Item::kGone, it.u.goneType = kPcHubLobbyClosed;
     }
@@ -1040,9 +1102,11 @@ struct HttpBackend : public PcHubBackend {
         r.ai = d.num(o, "ai", PcHubRulesAiDefault(s->track));
         PcHubRulesFit(&r, event, s->track.location);
     }
-    void match(const Doc& d, int o)
+    /** match.found's `match` (round TV2: @p kind 0; or match.vote's, match.decided's: kPcHubMatchVoted, ...). */
+    void match(const Doc& d, int o, int kind = 0)
     {
-        Item& it = push(Item::kMatch);
+        Item& it = push(kind ? Item::kMatchVote : Item::kMatch);
+        it.matchKind = kind;
         PcHubMatch& m = it.u.match;
         m.known = true;
         m.id = d.num(o, "id", 0);
@@ -1061,6 +1125,11 @@ struct HttpBackend : public PcHubBackend {
         m.ratedLadder = PcHubLadderOf(rl[0] ? rl : lad);
         m.rated = m.ratedLadder >= 0;
         m.ratedLadder = m.rated ? m.ratedLadder : kPcHubLadderRace;
+        m.matchmade = d.flag(o, "matchmade");       // round TV2 (HUB.md 63.3): the vote, the match lobby after
+        m.format = FormatOf(d, o);
+        ballot(d, d.get(o, "vote"), &m.ballot);
+        if (m.ballot.known && d.get(o, "track") >= 0 && d.n[d.get(o, "track")].type != Node::kObj)
+            memset(&m.track, 0, sizeof m.track);    // (track null while it votes: no title, no location)
     }
     void race(const Doc& d, int o)
     {
@@ -1313,6 +1382,7 @@ struct HttpBackend : public PcHubBackend {
         r.known = true;
         r.raceId = raceId = d.num(o, "race_id", 0);
         r.fromLobby = d.flag(o, "from_lobby");
+        r.matchmade = d.flag(o, "matchmade");       // round TV2: its match lobby follows (no Race Again)
         char outcome[16];           // round H6: how it ended ("finished"; "called_off", "failed": no standings;
         d.str(o, "outcome", outcome, sizeof outcome);   // round N10: "crashed", the server crashed)
         r.outcome = !strcmp(outcome, "called_off") ? kPcHubRaceCalledOff
@@ -1749,7 +1819,7 @@ struct HttpBackend : public PcHubBackend {
                : error == kPcHubLobbyNotFound ? kPcHubReplayGone : error;
     }
 
-    void apply(const Doc& d, int root)
+    void apply(const Doc& d, int root, int matchKind = 0)
     {
         int o;
         if ((o = d.get(root, "status")) >= 0)
@@ -1761,7 +1831,7 @@ struct HttpBackend : public PcHubBackend {
         if ((o = d.get(root, "lobby")) >= 0)
             lobby(d, o);
         if ((o = d.get(root, "match")) >= 0)
-            match(d, o);
+            match(d, o, matchKind);
         if ((o = d.get(root, "results")) >= 0)
             results(d, o);
         if ((o = d.get(root, "vote")) >= 0)
@@ -2232,6 +2302,16 @@ struct HttpBackend : public PcHubBackend {
             snprintf(path, sizeof path, "/v1/races/%d/vote", race);
             snprintf(body, sizeof body, "{\"again\":%s}", r.flag ? "true" : "false");
             break;
+        case kPcHubReqMatchVote:            // round TV2 (HUB.md 63.3, 63.4): the vote, the match lobby
+            snprintf(path, sizeof path, "/v1/matches/%d/vote", r.race);
+            snprintf(body, sizeof body, "{\"option\":%d}", r.flag);
+            break;
+        case kPcHubReqMatchLeave: snprintf(path, sizeof path, "/v1/matches/%d/leave", r.race); break;
+        case kPcHubReqLobbyBack: snprintf(path, sizeof path, "/v1/lobbies/%d/back", lid); break;
+        case kPcHubReqLobbyAgain:
+            snprintf(path, sizeof path, "/v1/lobbies/%d/again", lid);
+            snprintf(body, sizeof body, "{\"yes\":%s}", r.flag ? "true" : "false");
+            break;
         case kPcHubReqRecords:              // round LB3: the records (LEADERBOARDS.md section 9)
             method = "GET", hasBody = false;
             snprintf(path, sizeof path, "/v1/records");
@@ -2401,8 +2481,8 @@ struct HttpBackend : public PcHubBackend {
             replayInfo(d);                      // round RP3
         else if (json && st >= 200 && st < 300 && r.kind == kPcHubReqReplays)
             replaysList(d);
-        else if (json && st >= 200 && st < 300)
-            apply(d, 0);
+        else if (json && st >= 200 && st < 300)     // (round TV2: a vote's answer is the vote as it stands)
+            apply(d, 0, r.kind == kPcHubReqMatchVote ? kPcHubMatchVoted : 0);
         if (json && (r.kind == kPcHubReqNameCheck || r.kind == kPcHubReqSetName))
             suggestions(d);                     // round H5: a taken name's three free ones
         if (r.kind == kPcHubReqSetName && st >= 200 && st < 300 && authNow.state == kPcHubAuthNeedName && nameSet)
@@ -2473,8 +2553,15 @@ struct HttpBackend : public PcHubBackend {
             it.u.goneType = type[6] == 'k' ? kPcHubLobbyKicked : type[6] == 'l' ? kPcHubLobbyLeft : kPcHubLobbyClosed;
             d.str(0, "reason", it.text, sizeof it.text);
             lobbyId = 0;
+        } else if (!strcmp(type, "match.cancelled")) {     // round TV2 (HUB.md 63.3): the vote closed
+            Item& it = push(Item::kMatchCancelled);
+            it.matchKind = d.num(0, "match_id", 0);
+            d.str(0, "reason", it.text, sizeof it.text);
         } else {
-            apply(d, 0);                    // queue.status {queue}, match.found {match}, race.ready {race} ...
+            // queue.status {queue}, match.found {match}, race.ready {race} ...; round TV2: match.vote and
+            // match.decided carry the vote's match
+            apply(d, 0, !strcmp(type, "match.vote") ? kPcHubMatchVoted : !strcmp(type, "match.decided")
+                        ? kPcHubMatchDecided : 0);
         }
         pthread_mutex_unlock(&mu);
         return true;

@@ -127,6 +127,10 @@ struct Client : public PcHubSink {
     char lobbyRiders_[512];         ///< round PT (fork issue #54): the lobby's riders as last logged
     char lobbyNeeds_[256];          ///< round TO: who lacks the lobby's Track Packs track, as last logged
     PcHubMatch match_;
+    int backSent_;                  ///< round TV2: the match lobby's event whose `back` was sent (PcHubLobbyBack)
+    int lateNote_;                  ///< round TV2: the late rider's note waits (PcHubTakeLateNote)
+    char lobbyWhere_[256];          ///< round TV2: the match lobby's riders and their places, as last logged
+    bool leavingMatch_;             ///< round TV2: your Leave of the match lobby was sent (its answer: no popup)
     PcHubRace race_;
     PcHubLastRace last_;
     PcHubVote vote_;
@@ -598,13 +602,70 @@ struct Client : public PcHubSink {
         match_ = m;
         match_.known = true;
         match_.pick = queue_.matchedKnown && !queue_.matched.ranked ? queue_.matched.format : -1;  // (round MM)
-        HostLog("hub", "match.found %d: %s, %d riders, from %s%s%s", m.id, m.track.title, m.count,
-                m.fromLobby ? "a lobby" : m.ranked ? "the ranked queue" : "quick match", m.rated ? ", rated " : "",
+        stampMatch();
+        HostLog("hub", "match.found %d: %s, %d riders, from %s%s%s", m.id, m.ballot.known && !m.track.title[0]
+                ? "(the vote)" : m.track.title, m.count, m.fromLobby ? "a lobby" : m.ranked ? "the ranked queue"
+                : m.matchmade ? "matchmaking" : "quick match", m.rated ? ", rated " : "",
                 m.rated ? PcHubLadderKey(m.ratedLadder) : "");
         for (int i = 0; i < m.count; i++)
             HostLog("hub", "  %d %-12s order %d -> %s", i, m.riders[i].id < 0 ? "(AI)" : m.riders[i].name,
                     m.riders[i].order, m.riders[i].id > 0 ? PcHubCharacterName(m.riders[i].assigned) : "AI rider");
+        logBallot("match.found");
         add(kPcHubMatchFound, 0, 0, 0, m.track.title);
+    }
+    /** Round TV2: match_'s client-clock times (Loading's start, the vote's end) from the event's "in" times. */
+    void stampMatch()
+    {
+        unsigned int now = PcHubNowMs();
+        match_.startsAt = now + (unsigned int)(match_.startsInMs > 0 ? match_.startsInMs : 0);
+        match_.ballot.endsAt = now + (unsigned int)(match_.ballot.endsInMs > 0 ? match_.ballot.endsInMs : 0);
+    }
+    /** Round TV2: the ballot in the log ("vote 41: voting, 11 s left, 3 humans, 3 open: The Throne 1 | ..."). */
+    void logBallot(const char* why)
+    {
+        const PcHubBallot& b = match_.ballot;
+        if (!b.known)
+            return;
+        char line[256];
+        int k = 0, humans = 0;
+        for (int i = 0; i < match_.count; i++)
+            humans += match_.riders[i].id > 0;
+        for (int i = 0; i < b.count && k < (int)sizeof line - 1; i++)
+            k += snprintf(line + k, sizeof line - k, "%s%s%s %d%s", i ? " | " : "",
+                          b.options[i].random ? "Random" : b.options[i].track.title,
+                          b.options[i].marathon ? " (Marathon)" : "", b.options[i].count,
+                          b.mine == b.options[i].option ? " (yours)" : "");
+        if (b.decided)
+            HostLog("hub", "%s: vote %d decided: %s; the winner %d (%s)%s: %s", why, b.id, line, b.winner,
+                    b.drawn == 1 ? "a tie drawn" : b.drawn == 2 ? "no votes: drawn" : "a majority",
+                    b.winner >= 0 && b.winner < b.count && b.options[b.winner].random ? ", Random" : "",
+                    b.drawnTrack.title);
+        else
+            HostLog("hub", "%s: vote %d: %s%s, %d ms left, %d humans, %d open: %s", why, b.id,
+                    PcHubFormatName(b.format)[0] ? PcHubFormatName(b.format) : "Race", match_.fromLobby
+                    ? " (the match lobby's)" : "", b.endsInMs, humans, b.openSlots, line);
+    }
+    /** Round TV2: match.vote (@p kind kPcHubMatchVoted, also a vote call's answer) or match.decided. */
+    virtual void matchVote(const PcHubMatch& m, int kind)
+    {
+        if (match_.known && m.id != match_.id) {
+            HostLog("hub", "match.vote %d: not the match shown (%d): dropped", m.id, match_.id);
+            return;
+        }
+        int pick = match_.pick;
+        match_ = m;
+        match_.known = true;
+        match_.pick = pick;
+        stampMatch();
+        logBallot(kind == kPcHubMatchDecided ? "match.decided" : "match.vote");
+        add(kind, 0, 0, 0, m.track.title);
+    }
+    virtual void matchCancelled(int matchId, const char* why)
+    {
+        HostLog("hub", "match.cancelled %d: %s", matchId, why ? why : "");
+        if (match_.known && match_.id == matchId)
+            match_.ballot.known = false;        // (no vote to show: the screen goes back)
+        add(kPcHubMatchCancelled, 0, 0, 0, why);
     }
     virtual void race(const PcHubRace& r)
     {
@@ -623,7 +684,7 @@ struct Client : public PcHubSink {
         // round URC: every rated match has race.results' `ranked` now (RANKED.md 19); the separate ranked queue's
         // (no Race Again, Search ranked again) is the one its match.found said
         last_.rankedQueue = r.ranked && !r.fromLobby && match_.known && match_.ranked;
-        HostLog("hub", "race.results: race %d, %d riders%s", r.raceId, r.count,
+        HostLog("hub", "race.results: race %d, %d riders%s%s", r.raceId, r.count, r.matchmade ? ", matchmade" : "",
                 r.format != kPcHubFormatShowoff ? "" : r.matchResult == kPcHubMatchDraw ? ", Showoff: a draw"
                 : r.matchResult == kPcHubMatchWin ? ", Showoff: a win" : ", Showoff");
         for (int i = 0; i < r.count; i++) {
@@ -797,7 +858,11 @@ struct Client : public PcHubSink {
         if (strcmp(needs, lobbyNeeds_) != 0 && l.state != kPcHubLobbyNone)
             HostLog("hub", "lobby %s: Track Packs: %s", l.code, needs[0] ? needs : "everyone has the track");
         snprintf(lobbyNeeds_, sizeof lobbyNeeds_, "%s", needs);
+        if (l.matchmade)
+            matchLobby(l);
         lobby_ = l;
+        if (l.matchmade)
+            lobby_.nextAt = l.nextInMs >= 0 ? PcHubNowMs() + (unsigned int)l.nextInMs : 0;
         add(kPcHubLobbyChanged, 0, 0, 0, l.code);
     }
     virtual void auth(const PcHubAuth& a)
@@ -855,12 +920,48 @@ struct Client : public PcHubSink {
     }
     virtual void lobbyGone(int type, const char* why)
     {
+        // round TV2 (HUB.md 63.4): a match lobby whose next event started while you were on the results (or back
+        // without a pick): the late rider's note on the Play tab, not a toast; your own Leave: no event at all
+        const PcHubMember* you = 0;
+        for (int i = 0; i < lobby_.count; i++)
+            if (lobby_.members[i].you)
+                you = &lobby_.members[i];
+        bool late = type == kPcHubLobbyLeft && lobby_.matchmade && you
+                    && (you->where == kPcHubWhereResults || you->where == kPcHubWhereBack)
+                    && (!why || !why[0] || strstr(why, "next"));   // (not a time-out's or a party move's removal)
+        // your own Leave's answer ({lobby: {state: none}}), or a lobby already gone here (a vote left, Go again's
+        // answer after its lobby.left): nothing to tell
+        bool mine = type == kPcHubLobbyClosed && (leavingMatch_ || (lobby_.state == kPcHubLobbyNone
+                                                                    && !(why && why[0])));
+        if (type == kPcHubLobbyClosed)
+            leavingMatch_ = false;
         memset(&lobby_, 0, sizeof lobby_);
-        HostLog("hub", "lobby %s: %s", type == kPcHubLobbyKicked ? "kicked" : type == kPcHubLobbyLeft ? "left"
-                : "closed", why ? why : "");
-        if (type == kPcHubLobbyLeft)            // round S3: a party move or a time-out: a toast, not a dialog (6.4)
+        HostLog("hub", "lobby %s: %s%s", type == kPcHubLobbyKicked ? "kicked" : type == kPcHubLobbyLeft ? "left"
+                : "closed", why ? why : "", late ? " (the late rider's note)" : mine ? " (your leave)" : "");
+        if (mine)
+            return;
+        if (late)
+            lateNote_ = 1;
+        else if (type == kPcHubLobbyLeft)       // round S3: a party move or a time-out: a toast, not a dialog (6.4)
             PcHubToast(why && why[0] ? why : "You left the lobby", kPcHubToastSocial, kPcUiToneInfo, 0, "left");
         add(type, 0, 0, 0, why);
+    }
+    /** Round TV2: a match lobby's update in the log: each rider's place as it changes, the next vote's timer. */
+    void matchLobby(const PcHubLobby& l)
+    {
+        static const char* const kWhere[] = {"-", "results", "back", "go again", "left"};
+        char line[256];
+        int k = 0;
+        line[0] = 0;
+        for (int i = 0; i < l.count && k < (int)sizeof line - 1; i++)
+            k += snprintf(line + k, sizeof line - k, "%s%s %s", i ? "; " : "", l.members[i].name,
+                          kWhere[l.members[i].where >= 0 && l.members[i].where <= 4 ? l.members[i].where : 0]);
+        if (strcmp(line, lobbyWhere_) != 0 || l.state != lobby_.state || l.lastRace != lobby_.lastRace)
+            HostLog("hub", "lobby %s: the match lobby (%s, after event %d, %s): %s; the next vote %s", l.code,
+                    l.format ? PcHubFormatName(l.format) : "Race", l.lastRace, l.state == kPcHubLobbyOpen ? "open"
+                    : l.state == kPcHubLobbyStarting ? "starting" : "racing", line, l.nextInMs < 0 ? "not timed yet"
+                    : l.nextInMs == 0 ? "now" : "timed");
+        snprintf(lobbyWhere_, sizeof lobbyWhere_, "%s", line);
     }
 };
 
@@ -955,6 +1056,8 @@ bool StepCall(Client& c, const char* step, bool ready, int kind, const char* arg
  * pad or the mouse would move it: the lobby's roster rows are m0 .. m5, its Ready / Start button cta).
  * Round TB: press:ACTION (pc/ui's action, as the pad or the keys press it: confirm, back, alt, option, tabprev,
  * tabnext, up, down, left, right, view; the track browser's gate drives it this way).
+ * Round TV2: voting (waits until matchmaking's track vote is open; its cards are v0 .. v2: focus:v1,press:confirm
+ * votes the second), matchlobby (waits until in a match lobby, open: press:alt is its Go again, press:back its Leave).
  * Round OL1b: rules:K=V/K=V... (the host, in an open lobby: the rules sheet's call, PcHubLobbySetSettings; keys
  * loc (an SSX 3 location: the event follows; round EV: event, after loc, the backcountry's: race, bcjam, freeride;
  * round TB: mode, after loc, one of the track's modes: race, jam, showoff, freeride),
@@ -1159,6 +1262,10 @@ void TestStep()
     } else if (!strcmp(step, "quick")) {
         PcHubQueueStart(PcHubGetQueueChoices());
         done = true;
+    } else if (!strcmp(step, "voting")) {          // round TV2: waits until a track vote is open (Match found's)
+        done = c.match_.known && c.match_.ballot.known && !c.match_.ballot.decided;
+    } else if (!strcmp(step, "matchlobby")) {      // round TV2: waits until in a match lobby, open
+        done = l.state == kPcHubLobbyOpen && l.matchmade;
     } else if (!strcmp(step, "create")) {
         PcHubLobbyCreate(PcHubGetLobbyChoices());
         done = true;
@@ -1687,6 +1794,76 @@ int PcHubRaceAgain(bool yes)
     r.kind = kPcHubReqVote;
     r.flag = yes ? 1 : 0;
     return Send(r);
+}
+
+// ---- round TV2: the track vote and the match lobby (HUB.md 63) ----
+
+int PcHubMatchVote(int option)
+{
+    Client& c = Get();
+    if (!c.match_.known || !c.match_.ballot.known || c.match_.ballot.decided)
+        return 0;
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqMatchVote;
+    r.race = c.match_.id;
+    r.flag = option;
+    HostLog("hub", "vote %d: yours: option %d", c.match_.id, option);
+    return Send(r);
+}
+
+int PcHubMatchLeave(void)
+{
+    Client& c = Get();
+    if (!c.match_.known || !c.match_.ballot.known)
+        return 0;
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqMatchLeave;
+    r.race = c.match_.id;
+    HostLog("hub", "vote %d: you leave it%s", c.match_.id, c.lobby_.matchmade ? " (and the match lobby)" : "");
+    if (c.lobby_.matchmade)
+        memset(&c.lobby_, 0, sizeof c.lobby_);  // (the hub takes you out of the lobby too, with no event)
+    c.match_.ballot.known = false;
+    return Send(r);
+}
+
+int PcHubLobbyBack(void)
+{
+    Client& c = Get();
+    if (!c.lobby_.matchmade || c.backSent_ == c.lobby_.lastRace)
+        return 0;
+    c.backSent_ = c.lobby_.lastRace;
+    HostLog("hub", "lobby %s: back from event %d (the lobby screen)", c.lobby_.code, c.lobby_.lastRace);
+    return Simple(kPcHubReqLobbyBack);
+}
+
+int PcHubLobbyAgain(bool yes)
+{
+    Client& c = Get();
+    if (!c.lobby_.matchmade)
+        return 0;
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqLobbyAgain;
+    r.flag = yes ? 1 : 0;
+    HostLog("hub", "lobby %s: %s", c.lobby_.code, yes ? "Go again" : "Leave");
+    c.leavingMatch_ = c.leavingMatch_ || !yes;  // (its answer, the lobby gone, then brings no popup)
+    return Send(r);
+}
+
+int PcHubInMatchLobby(void)
+{
+    const PcHubLobby& l = Get().lobby_;
+    return l.state != kPcHubLobbyNone && l.matchmade ? 1 : 0;
+}
+
+int PcHubTakeLateNote(void)
+{
+    Client& c = Get();
+    int was = c.lateNote_;
+    c.lateNote_ = 0;
+    return was;
 }
 
 int PcHubRejoin(void)

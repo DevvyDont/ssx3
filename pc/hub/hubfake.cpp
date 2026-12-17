@@ -69,6 +69,17 @@
 //                   (K7QM2XPA's log never comes), changed (K7QM2XPA changed in 0.9.3 too), gone (every code: 404,
 //                   as an unknown, expired or removed one), off (503 replays_off), slow (answers after 3 s).
 //                   Repeatable. A log's download copies SSX3_HUB_FAKE_LOG (tests: a real input log), else refuses.
+//   trackvote:KIND  round TV2 (HUB.md 63, 65): a quick match opens matchmaking's track vote (two tracks and Random,
+//                   15 s; the race's own match.found and race.ready after the decision) and, with race:S, ends in a
+//                   match lobby: you and the riders found on the results, the first of them back after 2.5 s and
+//                   going again after 4 s, the second still on the results (late); your Go again starts the next vote
+//                   3 s later (the Fake's stand-in for the timer: every rider still on the results is left out).
+//                   Repeatable KINDs: on (the plain vote: two riders vote for the first card), jam / showoff (that
+//                   format, whatever the picks), join (a rider joins 4 s in and votes), tie (one vote each on the two
+//                   tracks: a tie, drawn), random (Random wins and flips to its drawn track), marathon (a Marathon
+//                   card, which wins), lobby (the match lobby lists a rider who left), late (the match lobby goes on
+//                   without you 6 s after it opens: the late rider's note), partner (a Showoff's partner leaves the
+//                   match lobby: your Go again goes back to searching), short (an 8 s vote, a 20 s lobby timer).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -110,7 +121,14 @@ enum Act {
     kActRecent,         ///< round S3: Recent riders' answer (req)
     kActReplay,         ///< round RP3: a replay's info, or a save's answer (req)
     kActReplays,        ///< round RP3: your replays' answer (req)
-    kActReplayLog       ///< round RP3: a log's download (req)
+    kActReplayLog,      ///< round RP3: a log's download (req)
+    kActTvVote,         ///< round TV2: a vote (arg: the account; error: the card; req: yours, answered)
+    kActTvJoin,         ///< round TV2: a rider joins the vote (arg: the fake rider)
+    kActTvDecide,       ///< round TV2: the vote's end: match.decided, the race's match.found, race.ready
+    kActTvWhere,        ///< round TV2: a match lobby rider's place (arg: the account; error: PcHubWhere)
+    kActTvNext,         ///< round TV2: the match lobby's next vote (arg 1: too few riders: back to searching)
+    kActTvLate,         ///< round TV2: the match lobby goes on without you (lobby.left: the late rider's note)
+    kActTvLeft          ///< round TV2: your Leave's answer ({lobby: {state: none}}: req)
 };
 
 /** Round RP3: the made-up replays (codes of the lobby codes' alphabet; never a real match's). */
@@ -261,6 +279,13 @@ struct FakeBackend : public PcHubBackend {
     bool replaySaved[16];           ///< round RP3: kFakeReplays' saves as they stand
     unsigned int replayReadyAt;     ///< round RP3: when K7QM2XPA's log is in (0: since the start)
     PcHubRequest rankedReq;         ///< the ranked search's request (its ladder, its duo)
+    // round TV2: trackvote[:KIND]
+    unsigned int tv;                ///< trackvote:KIND's bits (kTv*)
+    unsigned int tvEnds;            ///< the vote's end (now's clock)
+    unsigned int tvNextAt;          ///< the match lobby's next vote at the latest (0: nobody back yet)
+    int tvRound;                    ///< votes opened (each next ballot shifts its tracks)
+    enum { kTvOn = 1, kTvJam = 2, kTvShowoff = 4, kTvJoin = 8, kTvTie = 16, kTvRandom = 32, kTvMarathon = 64,
+           kTvLobby = 128, kTvLate = 256, kTvPartner = 512, kTvShort = 1024 };
     // round S3: social (social[:KIND])
     int social;                     ///< 0: off (no "social" feature); else kSoc*
     PcHubSocial* soc;               ///< your social snapshot (made up)
@@ -311,6 +336,8 @@ struct FakeBackend : public PcHubBackend {
         memset(soc, 0, sizeof *soc);
         memset(party, 0, sizeof *party);
         pushSocial = pushParty = socialTimers = false;
+        tv = tvEnds = tvNextAt = 0;     // round TV2
+        tvRound = 0;
     }
 
     virtual const char* name() const { return "fake"; }
@@ -365,6 +392,16 @@ struct FakeBackend : public PcHubBackend {
                         replays |= 1u << i, known = true;
                 if (!known)
                     HostLog("hub", "fake: unknown replays kind \"%s\"", arg);
+            } else if (!strcmp(tok, "trackvote")) {    // round TV2
+                static const char* const kWords[] = {"on", "jam", "showoff", "join", "tie", "random", "marathon",
+                                                     "lobby", "late", "partner", "short"};
+                bool known = !*arg;
+                tv |= kTvOn;
+                for (unsigned i = 0; i < sizeof kWords / sizeof kWords[0]; i++)
+                    if (!strcmp(arg, kWords[i]))
+                        tv |= 1u << i, known = true;
+                if (!known)
+                    HostLog("hub", "fake: unknown trackvote kind \"%s\"", arg);
             } else if (!strcmp(tok, "records")) {      // round LB3
                 if (!strcmp(arg, "slow"))
                     recordsSlow = true;
@@ -1360,6 +1397,8 @@ struct FakeBackend : public PcHubBackend {
             break;
         case kPcHubReqQueueCancel:
             drop(kActQueueTick), drop(kActAiFill), drop(kActMatch), drop(kActRaceReady);
+            if (match.ballot.known && !match.ballot.decided)     // round TV2: it leaves the vote too
+                dropTvTimers(), memset(&match, 0, sizeof match);
             memset(&queue, 0, sizeof queue);
             at(150, kActReply, 0, &r);
             pushQueue = true;
@@ -1517,6 +1556,66 @@ struct FakeBackend : public PcHubBackend {
             if (r.flag && !voteState.mine)
                 voteYes(kYouId);
             break;
+        case kPcHubReqMatchVote:                            // round TV2 (HUB.md 63.3)
+            if (!match.ballot.known || match.ballot.decided || r.race != match.id) {
+                at(100, kActReply, 0, &r, kPcHubNotAllowed);
+                snprintf(actions[numActions - 1].text, sizeof actions[numActions - 1].text, "The vote is closed.");
+                break;
+            }
+            at(100, kActTvVote, kYouId, &r, r.flag);
+            break;
+        case kPcHubReqMatchLeave:
+            if (!match.ballot.known || match.ballot.decided) {
+                at(100, kActReply, 0, &r, kPcHubNotAllowed);
+                break;
+            }
+            dropTvTimers();
+            drop(kActMatch), drop(kActRaceReady);
+            memset(&match, 0, sizeof match);
+            memset(&queue, 0, sizeof queue);
+            if (lobby.matchmade)                            // (out of its match lobby too, with no event)
+                memset(&lobby, 0, sizeof lobby);
+            pushQueue = true;
+            at(100, kActReply, 0, &r);
+            break;
+        case kPcHubReqLobbyBack: {                          // round TV2 (HUB.md 63.4)
+            PcHubMember* you = lobbyMember(kYouId);
+            if (!lobby.matchmade || !you || lobby.state != kPcHubLobbyOpen) {
+                at(100, kActReply, 0, &r, kPcHubNotAllowed);
+                break;
+            }
+            if (you->where == kPcHubWhereResults)
+                you->where = kPcHubWhereBack;
+            if (!tvNextAt)
+                tvNextAt = now + (tv & kTvShort ? 20000u : 45000u);
+            pushLobby = true;
+            at(100, kActReply, 0, &r);
+            break;
+        }
+        case kPcHubReqLobbyAgain: {
+            PcHubMember* you = lobbyMember(kYouId);
+            if (!lobby.matchmade || !you || lobby.state != kPcHubLobbyOpen) {
+                at(100, kActReply, 0, &r, kPcHubNotAllowed);
+                break;
+            }
+            if (!r.flag) {                                  // Leave: out, to the Play tab
+                dropTvTimers();
+                memset(&lobby, 0, sizeof lobby);
+                at(100, kActTvLeft, 0, &r);
+                break;
+            }
+            you->where = kPcHubWhereAgain;
+            if (!tvNextAt)
+                tvNextAt = now + (tv & kTvShort ? 20000u : 45000u);
+            pushLobby = true;
+            at(100, kActReply, 0, &r);
+            int present = 0;
+            for (int i = 0; i < lobby.count; i++)
+                present += lobby.members[i].where != kPcHubWhereLeft;
+            int least = lobby.format == kPcHubFormatNone ? 1 : 2;
+            at(present < least ? 1000 : 3000, kActTvNext, present < least ? 1 : 0);
+            break;
+        }
         case kPcHubReqTracks:                               // round TO: no Track Packs on the made-up hub
             at(100, kActReply, 0, &r);
             break;
@@ -1867,7 +1966,8 @@ struct FakeBackend : public PcHubBackend {
         PcHubLastRace r;
         memset(&r, 0, sizeof r);
         r.raceId = 500 + lastMatch.id;
-        r.fromLobby = fromLobby;
+        r.fromLobby = fromLobby || (lastMatch.matchmade && lastMatch.fromLobby);
+        r.matchmade = lastMatch.matchmade;  // round TV2: its match lobby follows
         r.track = lastMatch.track;
         int order[kPcHubSlots], n = 0;      // (round R3: kOrder's slots that exist: a Showoff's two)
         for (int k = 0; k < kPcHubSlots; k++)
@@ -1918,6 +2018,10 @@ struct FakeBackend : public PcHubBackend {
         if (lastMatch.ranked && (rankedScript & kRkCalledOff)) {
             rankedScript &= ~(unsigned int)kRkCalledOff;    // once: back in the search, which then finds a match
             rankedSearch(rankedReq);
+            return;
+        }
+        if (lastMatch.matchmade) {          // round TV2: no Race Again: the match lobby
+            tvLobbyOpen();
             return;
         }
         if (fromLobby || lastMatch.ranked)  // (round R3: no Race Again after a ranked match: RANKED.md 3.6)
@@ -2193,6 +2297,278 @@ struct FakeBackend : public PcHubBackend {
         }
     }
 
+    // ---- round TV2: matchmaking's track vote and the match lobby (trackvote:KIND; HUB.md 63) ----
+
+    int tvVoteMs() const { return tv & kTvShort ? 8000 : 15000; }
+
+    /** The track table's row of SSX 3 location @p location as type @p type (-1: none). */
+    static int RowOf(int location, int type)
+    {
+        for (int i = 0; i < PcHubCourseCount(); i++)
+            if (PcHubCourseAt(i)->location == location && PcHubCourseAt(i)->type == type)
+                return i;
+        return -1;
+    }
+    /** Card @p o: track table row @p row in @p format's mode. */
+    static void Option(PcHubBallotOption* o, int option, int row, int format)
+    {
+        memset(o, 0, sizeof *o);
+        o->option = option;
+        int mode = format == kPcHubFormatJam ? kPcHubModeJam : format == kPcHubFormatShowoff ? kPcHubModeShowoff
+                                                                                            : kPcHubModeRace;
+        if (row < 0) {                  // Random
+            o->random = true;
+            o->event = -1;
+            return;
+        }
+        PcHubCourseTrack(row, mode, &o->track);
+        o->marathon = o->track.type == kPcHubTypeMarathon;
+        o->event = PcHubTrackEvent(o->track);
+    }
+    /** Format @p format's ballot (each round shifts the tracks; marathon: a Marathon card) and Random's drawn track. */
+    void tvBallot(int format, PcHubTrack* drawn)
+    {
+        static const int kRace[][2] = {{1, kPcHubTypeRace}, {16, kPcHubTypeBackcountry}, {3, kPcHubTypeRace},
+                                       {15, kPcHubTypeBackcountry}};
+        static const int kJam[][2] = {{8, kPcHubTypeBigAir}, {9, kPcHubTypeBigAir}, {6, kPcHubTypeSlopestyle},
+                                      {12, kPcHubTypeSuperPipe}};
+        static const int kShow[][2] = {{11, kPcHubTypeSuperPipe}, {14, kPcHubTypeBackcountry},
+                                       {7, kPcHubTypeSlopestyle}, {9, kPcHubTypeBigAir}};
+        const int (*rows)[2] = format == kPcHubFormatJam ? kJam : format == kPcHubFormatShowoff ? kShow : kRace;
+        PcHubBallot& b = match.ballot;
+        memset(&b, 0, sizeof b);
+        b.known = true;
+        b.id = match.id;
+        b.format = format;
+        b.seconds = tvVoteMs() / 1000;
+        b.mine = b.winner = -1;
+        int k = (tvRound * 2) % 4;
+        Option(&b.options[0], 0, RowOf(rows[k][0], rows[k][1]), format);
+        if ((tv & kTvMarathon) && format != kPcHubFormatShowoff)
+            Option(&b.options[1], 1, RowOf(14, kPcHubTypeMarathon), format);    // Peak 1
+        else
+            Option(&b.options[1], 1, RowOf(rows[k + 1][0], rows[k + 1][1]), format);
+        Option(&b.options[2], 2, -1, format);
+        b.count = 3;
+        PcHubBallotOption d;            // Random's draw: a track neither card shows
+        Option(&d, 0, format == kPcHubFormatNone ? RowOf(0, kPcHubTypeRace) : RowOf(10, kPcHubTypeBigAir), format);
+        *drawn = d.track;
+        tvRound++;
+    }
+    /** Account @p id's vote on card @p option (moved from any other: the latest counts). */
+    void tvCast(int id, int option)
+    {
+        PcHubBallot& b = match.ballot;
+        if (!b.known || b.decided || option < 0 || option >= b.count)
+            return;
+        for (int i = 0; i < b.count; i++) {
+            PcHubBallotOption& o = b.options[i];
+            int n = 0;
+            for (int v = 0; v < o.voterCount; v++)
+                if (o.voters[v] != id)
+                    o.voters[n++] = o.voters[v];
+            o.voterCount = n;
+        }
+        PcHubBallotOption& o = b.options[option];
+        if (o.voterCount < kPcHubSlots)
+            o.voters[o.voterCount++] = id;
+        for (int i = 0; i < b.count; i++)
+            b.options[i].count = b.options[i].voterCount;
+        if (id == kYouId)
+            b.mine = option;
+        HostLog("hub", "fake: vote %d: %d votes for card %d", b.id, id, option);
+    }
+    /** The vote as it stands to you: match.found (@p kind 0), match.vote or match.decided. */
+    void tvSend(PcHubSink& out, int kind)
+    {
+        PcHubBallot& b = match.ballot;
+        int left = b.decided ? 0 : (int)(tvEnds - now);
+        b.endsInMs = left < 0 ? 0 : left;
+        int humans = 0;
+        for (int i = 0; i < match.count; i++)
+            humans += match.riders[i].id > 0;
+        int cap = b.format == kPcHubFormatShowoff ? (int)kPcHubShowoffRiders : (int)kPcHubSlots;
+        b.openSlots = b.decided ? 0 : cap - humans;
+        b.full = humans >= cap;
+        if (!b.decided)
+            match.startsInMs = b.endsInMs + 2000;
+        if (kind)
+            out.matchVote(match, kind);
+        else
+            out.match(match);
+    }
+    /** A quick match's riders found: the vote opens on them (humans only; a Showoff's two). */
+    void tvOpen(int pick)
+    {
+        int format = tv & kTvShowoff ? kPcHubFormatShowoff : tv & kTvJam ? kPcHubFormatJam : pick;
+        int n = 0;
+        for (int i = 0; i < match.count; i++)
+            if (match.riders[i].id > 0 && n < (format == kPcHubFormatShowoff ? (int)kPcHubShowoffRiders
+                                                                             : (int)kPcHubSlots))
+                match.riders[n++] = match.riders[i];
+        match.count = n;
+        match.matchmade = true;
+        match.format = format;
+        match.pick = format;
+        memset(&match.track, 0, sizeof match.track);
+        match.track.pack = -1;
+        PcHubAssign(match.riders, match.count);
+        tvBallot(format, &tvDrawn);
+    }
+    /** The vote opens (kActMatch): match.found, then the made-up riders' votes, a joiner, the end. */
+    void tvStart(PcHubSink& out)
+    {
+        tvEnds = now + (unsigned int)tvVoteMs();
+        tvSend(out, 0);
+        int others[kPcHubSlots], n = 0;
+        for (int i = 0; i < match.count; i++)
+            if (match.riders[i].id > 0 && !match.riders[i].you)
+                others[n++] = match.riders[i].id;
+        int first = tv & kTvRandom ? 2 : tv & kTvMarathon ? 1 : 0;
+        int second = tv & kTvTie ? 1 : first;
+        if (n > 0)
+            at(1500, kActTvVote, others[0], 0, first);
+        if (n > 1)
+            at(3000, kActTvVote, others[1], 0, second);
+        if ((tv & kTvJoin) && match.ballot.format != kPcHubFormatShowoff)
+            at(4000, kActTvJoin, 3);    // moby_fan
+        at((unsigned int)tvVoteMs(), kActTvDecide, 0);
+        HostLog("hub", "fake: vote %d opens (%s, %d riders, %d s)", match.id, match.format == kPcHubFormatJam
+                ? "Jam" : match.format == kPcHubFormatShowoff ? "Showoff" : "Race", match.count, tvVoteMs() / 1000);
+    }
+    /** The vote's end: the most votes win, a tie or no votes drawn (here: the last of the tied, Random for none). */
+    void tvDecide(PcHubSink& out)
+    {
+        PcHubBallot& b = match.ballot;
+        if (!b.known || b.decided)
+            return;
+        int best = -1, tied = 0, top = 0;
+        for (int i = 0; i < b.count; i++)
+            top = b.options[i].count > top ? b.options[i].count : top;
+        for (int i = 0; i < b.count; i++)
+            if (b.options[i].count == top && top > 0)
+                best = i, tied++;
+        b.drawn = top == 0 ? 2 : tied > 1 ? 1 : 0;
+        b.winner = top == 0 ? b.count - 1 : best;
+        b.decided = true;
+        b.drawnTrack = b.options[b.winner].random ? tvDrawn : b.options[b.winner].track;
+        match.track = b.drawnTrack;
+        if (match.format == kPcHubFormatNone && !b.options[b.winner].marathon)
+            while (match.count < kPcHubSlots) {     // a Race's AI riders (never a Marathon's)
+                PcHubMember& ai = match.riders[match.count++];
+                memset(&ai, 0, sizeof ai);
+                ai.id = -1;
+                ai.assigned = -1;
+                snprintf(ai.name, sizeof ai.name, "AI rider");
+            }
+        PcHubAssign(match.riders, match.count);
+        tvSend(out, kPcHubMatchDecided);
+        match.startsInMs = 2000;        // then the race's own match.found (the reveal) and race.ready 2 s later
+        out.match(match);
+        at(2000, kActRaceReady, 0);
+        HostLog("hub", "fake: vote %d decided: card %d (%s)", b.id, b.winner, b.drawnTrack.title);
+    }
+    PcHubTrack tvDrawn;                 ///< Random's drawn track for the vote open
+    /** After a voted match's results: its match lobby (riders on the results; trackvote:lobby, one who left). */
+    void tvLobbyOpen()
+    {
+        if (!lobby.matchmade) {
+            memset(&lobby, 0, sizeof lobby);
+            lobby.id = ++lobbyId;
+            newCode(lobby.code);
+        }
+        lobby.state = kPcHubLobbyOpen;
+        lobby.matchmade = true;
+        lobby.format = lastMatch.format;
+        lobby.lastRace = 500 + lastMatch.id;
+        lobby.nextInMs = -1;
+        lobby.settings.track = lastMatch.track;
+        lobby.settings.rules.format = lastMatch.format;
+        lobby.count = 0;
+        for (int i = 0; i < lastMatch.count && lobby.count < kPcHubSlots; i++)
+            if (lastMatch.riders[i].id > 0) {
+                PcHubMember m = lastMatch.riders[i];
+                m.host = m.ready = m.again = false;
+                m.where = kPcHubWhereResults;
+                lobby.members[lobby.count++] = m;
+            }
+        tvNextAt = 0;
+        int others[kPcHubSlots], n = 0;
+        for (int i = 0; i < lobby.count; i++)
+            if (!lobby.members[i].you)
+                others[n++] = lobby.members[i].id;
+        if ((tv & kTvLobby) && n > 2) {             // the last rider left the match (AUTO at its end)
+            lobbyMember(others[n - 1])->where = kPcHubWhereLeft;
+            n--;
+        }
+        if ((tv & kTvPartner) && n > 0) {           // a Showoff's partner: back, then gone
+            at(1500, kActTvWhere, others[0], 0, kPcHubWhereBack);
+            at(3000, kActTvWhere, others[0], 0, kPcHubWhereLeft);
+        } else if (n > 0) {
+            at(2500, kActTvWhere, others[0], 0, kPcHubWhereBack);
+            at(4000, kActTvWhere, others[0], 0, kPcHubWhereAgain);
+        }
+        if (tv & kTvLate)
+            at(6000, kActTvLate, 0);
+        pushLobby = true;
+        HostLog("hub", "fake: the match lobby %s after race %d (%d riders)", lobby.code, lobby.lastRace, lobby.count);
+    }
+    void dropTvTimers()
+    {
+        static const int kActs[] = {kActTvVote, kActTvJoin, kActTvDecide, kActTvWhere, kActTvNext, kActTvLate};
+        for (unsigned i = 0; i < sizeof kActs / sizeof kActs[0]; i++)
+            drop(kActs[i]);
+    }
+    /** The match lobby's next vote (its Go again riders; the others left out), or (@p tooFew) back to searching. */
+    void tvNext(PcHubSink& out, bool tooFew)
+    {
+        if (!lobby.matchmade || lobby.state != kPcHubLobbyOpen)
+            return;
+        dropTvTimers();
+        if (tooFew) {
+            out.lobbyGone(kPcHubLobbyLeft, "Too few riders to go again: searching again.");
+            memset(&lobby, 0, sizeof lobby);
+            memset(&queue, 0, sizeof queue);
+            queue.state = kPcHubQueueSearching;
+            queue.ticket = ++ticket;
+            queue.needed = kPcHubSlots;
+            queue.members[0] = You(PcHubGetRiders());
+            queue.count = queue.found = 1;
+            queue.aiFillInMs = fillAi ? fillAiMs : 60000;
+            queueStart = now;
+            at(0, kActQueueTick, 0);
+            if (fillAi)
+                at(fillAiMs, kActAiFill, 0);
+            pushQueue = true;
+            return;
+        }
+        int keep = 0;
+        PcHubMember again[kPcHubSlots];
+        for (int i = 0; i < lobby.count; i++)
+            if (lobby.members[i].where == kPcHubWhereAgain)
+                again[keep++] = lobby.members[i];
+        lobby.state = kPcHubLobbyStarting;
+        lobby.count = 0;
+        memset(&match, 0, sizeof match);
+        match.id = ++matchId;
+        match.fromLobby = true;
+        match.matchmade = true;
+        match.format = match.pick = lobby.format;
+        match.track.pack = -1;
+        snprintf(match.server, sizeof match.server, "Local (fake)");
+        match.pingMs = 12;
+        for (int i = 0; i < keep; i++) {
+            again[i].where = kPcHubWhereNone;
+            lobby.members[lobby.count++] = again[i];
+            match.riders[match.count++] = again[i];
+        }
+        PcHubAssign(match.riders, match.count);
+        tvBallot(lobby.format, &tvDrawn);
+        pushLobby = true;
+        at(500, kActMatch, 0);
+        HostLog("hub", "fake: the match lobby %s goes again (%d riders)", lobby.code, keep);
+    }
+
     void queueMatch()
     {
         drop(kActQueueTick), drop(kActAiFill);
@@ -2239,6 +2615,8 @@ struct FakeBackend : public PcHubBackend {
             snprintf(ai.name, sizeof ai.name, "AI rider");
         }
         PcHubAssign(match.riders, match.count);
+        if ((tv & kTvOn) && !queue.ranked)
+            tvOpen(pick);                   // round TV2: the vote opens on the riders found
         at(error == kPcHubNoServer ? 8000 : 500, kActMatch, 0);
         queue.waitingServer = error == kPcHubNoServer;
     }
@@ -2275,6 +2653,8 @@ struct FakeBackend : public PcHubBackend {
             party->reason[0] = 0;
         }
         if (pushLobby && lobby.state != kPcHubLobbyNone) {
+            if (lobby.matchmade)            // round TV2: the next vote's time left
+                lobby.nextInMs = tvNextAt ? ((int)(tvNextAt - now) > 0 ? (int)(tvNextAt - now) : 0) : -1;
             PcHubAssign(lobby.members, lobby.count);    // fork issue #54: each member's rider, as the hub's lobby_picks
             out.lobby(lobby), pushLobby = false;
         }
@@ -2425,6 +2805,10 @@ struct FakeBackend : public PcHubBackend {
             queue.waitingServer = false;
             if (a.arg && lobby.state == kPcHubLobbyNone)
                 break;                      // left the lobby meanwhile
+            if (match.ballot.known && !match.ballot.decided) {
+                tvStart(out);               // round TV2: the vote first (race.ready after its decision)
+                break;
+            }
             out.match(match);
             at(match.startsInMs, kActRaceReady, a.arg);
             break;
@@ -2481,6 +2865,55 @@ struct FakeBackend : public PcHubBackend {
             break;
         case kActVoteYes:
             voteYes(a.arg);
+            break;
+        case kActTvVote:                    // round TV2
+            tvCast(a.arg, a.error);
+            if (match.ballot.known && !match.ballot.decided)
+                tvSend(out, kPcHubMatchVoted);
+            if (a.req.id)
+                out.reply(a.req, 0, 0);
+            break;
+        case kActTvJoin: {
+            int cap = match.ballot.format == kPcHubFormatShowoff ? (int)kPcHubShowoffRiders : (int)kPcHubSlots;
+            if (!match.ballot.known || match.ballot.decided || match.count >= cap)
+                break;
+            PcHubMember m = Member(a.arg);
+            m.order = match.count + 1;
+            match.riders[match.count++] = m;
+            PcHubAssign(match.riders, match.count);
+            HostLog("hub", "fake: %s joins vote %d", m.name, match.id);
+            tvSend(out, kPcHubMatchVoted);
+            at(2000, kActTvVote, m.id, 0, 0);
+            break;
+        }
+        case kActTvDecide:
+            tvDecide(out);
+            break;
+        case kActTvWhere: {
+            PcHubMember* m = lobbyMember(a.arg);
+            if (!m || !lobby.matchmade || lobby.state != kPcHubLobbyOpen)
+                break;
+            m->where = (signed char)a.error;
+            if (!tvNextAt && a.error != kPcHubWhereLeft)
+                tvNextAt = now + (tv & kTvShort ? 20000u : 45000u);
+            pushLobby = true;
+            break;
+        }
+        case kActTvNext:
+            tvNext(out, a.arg != 0);
+            break;
+        case kActTvLate: {
+            const PcHubMember* you = lobbyMember(kYouId);
+            if (!lobby.matchmade || !you || (you->where != kPcHubWhereResults && you->where != kPcHubWhereBack))
+                break;
+            dropTvTimers();
+            memset(&lobby, 0, sizeof lobby);
+            out.lobbyGone(kPcHubLobbyLeft, "Your group started the next race.");
+            break;
+        }
+        case kActTvLeft:
+            out.lobbyGone(kPcHubLobbyClosed, "");   // (the Http back end's {lobby: {state: none}} answer)
+            out.reply(a.req, 0, 0);
             break;
         case kActRecords:
             recordsAnswer(a.req, out);

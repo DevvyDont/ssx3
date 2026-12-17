@@ -357,7 +357,9 @@ extern "C" int PcHook_hub_return(struct cUIEngine* ui)
     // the results are in (the server reports at the race's end, so usually during this client's results screen)
     const PcHubLastRace& lr = PcHubGetLastRace();
     bool lobby = PcHubGetLobby().state != kPcHubLobbyNone;
-    bool quick = !lobby && PcHubNewUi() && PcHubLastRaceShown() && !lr.fromLobby && lr.raceId == gRace.raceId;
+    // (round TV2: a voted match's lobby is the lobby above; without it, the late rider's note on the Play tab)
+    bool quick = !lobby && PcHubNewUi() && PcHubLastRaceShown() && !lr.fromLobby && !lr.matchmade
+                 && lr.raceId == gRace.raceId;
     ui->mStateStack.push(lobby || quick ? PcHubNewLobby(ui, 0) : PcHubNewHub(ui, 0));
     PcFeMenuMusic("the hub");   // round AU (fork issue #42): the menu music, as the title would have started it
     PcHubReturnOpened();    // round LS: the results screen dissolves over the page (pc/hub/hubreturn.cpp)

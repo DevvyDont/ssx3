@@ -193,7 +193,7 @@ int SceneRiders(const PcHubMember* m, int count, PcHubSceneRider* out, char (*su
     int n = 0;
     for (int i = 0; i < count && i < kPcHubSlots; i++) {
         const PcHubMember& p = m[i];
-        if (p.id <= 0 || p.assigned < 0)
+        if (p.id <= 0 || p.assigned < 0 || p.where == kPcHubWhereLeft)    // (round TV2: gone from the match)
             continue;
         PcHubSceneRider& r = out[n++];
         memset(&r, 0, sizeof r);
@@ -203,6 +203,9 @@ int SceneRiders(const PcHubMember* m, int count, PcHubSceneRider* out, char (*su
         r.name = p.name;
         if (lineUp)
             snprintf(sub[i], sizeof sub[i], "%s", PcHubCharacterName(p.assigned));
+        else if (p.where)               // round TV2: a match lobby's rider: where they are
+            snprintf(sub[i], sizeof sub[i], "%s  -  %s", PcHubCharacterName(p.assigned),
+                     p.where == kPcHubWhereAgain ? "Go again" : p.where == kPcHubWhereBack ? "Back" : "Results");
         else
             snprintf(sub[i], sizeof sub[i], "%s  -  %s", PcHubCharacterName(p.assigned),
                      p.host ? "Host" : p.ready ? "Ready" : "Not ready");     // (round LU: the host is ready)
@@ -379,6 +382,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     {
         mKickName[0] = mGoneBody[0] = mGoneTitle[0] = 0;
         mKickCan = false;
+        mMatch = false;
         memset(&mRules, 0, sizeof mRules);
         memset(&mRulesTrack, 0, sizeof mRulesTrack);
         memset(&mPickRect, 0, sizeof mPickRect);
@@ -414,7 +418,45 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
 
     bool quickAfter() const
     {
-        return PcHubGetLobby().state == kPcHubLobbyNone && PcHubLastRaceShown() && !PcHubGetLastRace().fromLobby;
+        return PcHubGetLobby().state == kPcHubLobbyNone && PcHubLastRaceShown() && !PcHubGetLastRace().fromLobby
+               && !mMatch;
+    }
+
+    /**
+     * Round TV2 (TRACKVOTE.md 7): a match lobby (after a voted match): the private lobby's screen without a host: the
+     * Last match card with Go again and Leave, each rider's state, the next vote's time.
+     */
+    bool matchLobby() const
+    {
+        return mMatch || PcHubInMatchLobby() != 0;
+    }
+
+    /** Round TV2: you picked Go again (in the match lobby). */
+    bool goingAgain() const
+    {
+        const PcHubMember* you = PcHubLobbyYou();
+        return you && you->where == kPcHubWhereAgain;
+    }
+
+    /** Round TV2: the match lobby's Go again (once; Leave is the other way out). */
+    void goAgain(const char* why)
+    {
+        if (goingAgain() || PcHubGetLobby().state != kPcHubLobbyOpen) {
+            sound(cUISoundInterface::kMenuError);
+            return;
+        }
+        PcHubLobbyAgain(true);
+        sound(cUISoundInterface::kMenuSelect);
+        HostLog("hub", "ui: match lobby: Go again (%s)", why);
+    }
+
+    /** Round TV2: the match lobby's Leave: out at once (no penalty, no question), to the Play tab. */
+    void leaveMatch(const char* why)
+    {
+        PcHubLobbyAgain(false);
+        sound(cUISoundInterface::kMenuCancel);
+        HostLog("hub", "ui: match lobby: leave (%s)", why);
+        go(PcHubNewHub(mpEngine, 0));
     }
 
     /**
@@ -441,13 +483,13 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     /** Round HL2: a private lobby with a last match to show: the two views (the lobby, the last match). */
     bool twoViews() const
     {
-        return !quickAfter() && PcHubGetLobby().state != kPcHubLobbyNone && PcHubLastRaceShown();
+        return !quickAfter() && PcHubGetLobby().state != kPcHubLobbyNone && PcHubLastRaceShown() && !matchLobby();
     }
 
     /** Round HL2: the card shows the last match's results (a Quick Match's always; a lobby's in its Last view). */
     bool showLast() const
     {
-        return quickAfter() || (twoViews() && mView == kViewLast);
+        return quickAfter() || matchLobby() || (twoViews() && mView == kViewLast);    // (TV2: always, a match's)
     }
 
     /**
@@ -976,14 +1018,30 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 y += 44.0f;
             }
         if (lr.xp.known)        // round R3: your XP bar at the card's foot, filling to the new value (RANKED.md 6.3)
-            xpBar(lr.xp, x, r.y + r.h - 22.0f - 54.0f - (quickAfter() ? 0.0f : 40.0f) - 50.0f, w, in);
+            xpBar(lr.xp, x, r.y + r.h - 22.0f - 54.0f - (quickAfter() || matchLobby() ? 0.0f : 40.0f) - 50.0f, w, in);
         float tx = x;                               // the toggle's place on the card's foot
-        if (!quickAfter())
+        if (matchLobby())
+            tx += 230.0f + 12.0f + 160.0f + 12.0f;  // (round TV2: after Go again and Leave)
+        else if (!quickAfter())
             tx += 300.0f + 12.0f;                   // (after Back to the lobby)
         if (!ride && win >= 0)
             compareButton(lr, tx, r.y + r.h - 22.0f - 54.0f, in);
         if (quickAfter())
             return;
+        if (matchLobby()) {             // round TV2: the match lobby's two ways on: Go again (the default) and Leave
+            bool again = goingAgain();
+            PcUiRect ga = {x, r.y + r.h - 22.0f - 54.0f, 230.0f, 54.0f}, lv = {x + 242.0f, ga.y, 160.0f, 54.0f};
+            PcUiItemState st = PcHubUiButton("ga", ga, again ? "Going again" : "Go again",
+                                             kPcUiDefault | (again ? kPcUiDisabled : 0),
+                                             again ? "You go again: the next vote opens soon." : "Ride the next event "
+                                             "with this group.", !again, in);
+            if (st.activated)
+                goAgain("the button");
+            st = PcHubUiButton("lm", lv, "Leave", 0, "Back to the Play tab.", false, in);
+            if (st.activated)
+                leaveMatch("the button");
+            return;
+        }
         // round HL2: the next match as the lobby has it (the event and its format too), and the way back to the lobby
         const PcHubLobby& l = PcHubGetLobby();
         const PcHubTrack& t = l.settings.track;
@@ -1093,6 +1151,51 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 why);
     }
 
+    /**
+     * Round TV2: a match lobby's roster row @p i (@p row, @p rowH high): the level, the name, the rider, and the state
+     * chip (Go again, Back, Results with its dots, Left: dimmed); Select opens the rider's profile or action sheet.
+     */
+    void matchRow(const PcHubMember& p, int i, const PcUiRect& row, float rowH, float in)
+    {
+        char id[8];
+        snprintf(id, sizeof id, "m%d", i);
+        PcUiItemState st = PcUiItem(id, row, 0, p.you ? "Select: your profile." : "Select: their profile.");
+        if (st.focused)
+            mFocusRow = i;
+        float a = p.where == kPcHubWhereLeft ? in * 0.5f : in;
+        PcUiRect shown = {row.x + 6.0f * st.focus, row.y, row.w, row.h};
+        if (p.you)
+            PcUiBox(shown, PcUiAlpha(0x30226AFFu, a), PcUiAlpha(0x08226AFFu, a), false, 0.0f,
+                    PcUiAlpha(kPcUiOrange, a), 2.0f);
+        PcUiFocusBox(shown, st.focus * in, st.shine, false);
+        PcUiRect bar = {shown.x + 4.0f, shown.y + 12.0f, 5.0f, rowH - 24.0f};
+        PcUiBox(bar, PcHubUiSlotColour(i, a), PcHubUiSlotColour(i, a), false, 0.0f, 0, 0.0f);
+        if (p.you && PcHubGetProfile(0))
+            PcHubUiLevelFrame(shown.x + 36.0f, shown.y + 0.5f * rowH, 17.0f, p.level, PcHubGetProfile(0)->frame, a);
+        else
+            PcHubUiLevel(shown.x + 36.0f, shown.y + 0.5f * rowH, 17.0f, p.level, a);
+        float chipW = PcHubUiWhereChip(shown.x + shown.w - 16.0f, shown.y + 0.5f * rowH, p.where, a);
+        float nx = shown.x + 66.0f, room = shown.w - 66.0f - 16.0f - chipW - 12.0f, ns = 27.0f;
+        while (ns > 19.0f && PcUiTextWidth(ns, p.name) > room)
+            ns -= 1.0f;
+        PcUiText(nx, shown.y + 10.0f + (27.0f - ns) * 0.5f, ns, PcUiAlpha(kPcUiWhite, a), p.name, kPcUiBold);
+        PcUiText(nx, shown.y + 44.0f, 20.0f, PcUiAlpha(kPcUiMuted, a),
+                 p.assigned >= 0 ? PcHubCharacterName(p.assigned) : "", 0);
+        if (st.activated && p.you) {
+            PcHubProfileSheetOpen(0, "the match lobby's roster");
+            sound(cUISoundInterface::kMenuSelect);
+        } else if (st.activated) {
+            mKick = p.id;
+            mKickCan = false;
+            snprintf(mKickName, sizeof mKickName, "%s", p.name);
+            sound(cUISoundInterface::kMenuSelect);
+            if (PcHubSocialOn())
+                PcHubSocialActions(p.name, 1u << kPcHubActProfile, true);
+            else
+                mDialog = kDlgRider;
+        }
+    }
+
     /** The roster's rows and the button under it, at @p r (the panel). */
     void roster(const PcUiRect& r, float in)
     {
@@ -1117,8 +1220,19 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcUiText(x, y, 28.0f, PcUiAlpha(kPcUiWhite, in), "Riders", kPcUiBold);
         bool showoff = !quick ? l.settings.rules.format == kPcHubFormatShowoff     // round OL1b: a 1v1's two
                               : PcHubGetLastRace().format == kPcHubFormatShowoff;   // R3b: after a quick 1v1 too
-        snprintf(line, sizeof line, "%d of %d", count, showoff ? (int)kPcHubShowoffRiders : (int)kPcHubSlots);
-        PcUiText(x + w, y + 6.0f, 21.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);
+        const bool match = matchLobby();
+        showoff = match ? l.format == kPcHubFormatShowoff : showoff;
+        if (match && l.nextAt) {        // round TV2: the next vote at the latest (every rider's Go again: sooner)
+            int left = (int)(l.nextAt - PcHubNowMs());
+            Clock(line, sizeof line, left < 0 ? 0 : left);
+            float cw = PcUiText(x + w, y - 1.0f, 30.0f, PcUiAlpha(kPcUiAmber, in), line, kPcUiAlignRight | kPcUiBold);
+            PcUiText(x + w - cw - 10.0f, y + 8.0f, 19.0f, PcUiAlpha(kPcUiMuted, in), "Next vote", kPcUiAlignRight);
+        } else if (match && l.state != kPcHubLobbyOpen) {
+            PcUiText(x + w, y + 6.0f, 21.0f, PcUiAlpha(kPcUiAmber, in), "Voting", kPcUiAlignRight | kPcUiBold);
+        } else {
+            snprintf(line, sizeof line, "%d of %d", count, showoff ? (int)kPcHubShowoffRiders : (int)kPcHubSlots);
+            PcUiText(x + w, y + 6.0f, 21.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);
+        }
         y += 46.0f;
         bool h = host();
         mFocusRow = -1;
@@ -1126,7 +1240,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             PcUiRect row = {x - 6.0f, y, w + 12.0f, rowH};
             char id[8];
             snprintf(id, sizeof id, "m%d", i);
-            if (i < count) {
+            if (i < count && match) {
+                matchRow(m[i], i, row, rowH, in);   // round TV2: a match lobby's rider and where they are
+            } else if (i < count) {
                 const PcHubMember& p = m[i];
                 // round R3 (SOCIAL.md 6.4): Select opens a small action sheet: Profile (and Remove for the host)
                 const char* help = p.you ? "Select: your profile."
@@ -1218,6 +1334,16 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             } else if (showoff && i >= kPcHubShowoffRiders) {
                 PcUiText(row.x + 66.0f, row.y + 24.0f, 22.0f, PcUiAlpha(0x60F5D678u, in),
                          i == kPcHubShowoffRiders ? "Showoff is a 1v1" : "", 0);    // the slots a 1v1 does not use
+            } else if (match && l.format == kPcHubFormatNone) {    // round TV2: a Race's free places: AI riders
+                PcUiRect bar = {row.x + 4.0f, row.y + 12.0f, 5.0f, rowH - 24.0f};
+                PcUiBox(bar, PcHubUiSlotColour(i, in * 0.6f), PcHubUiSlotColour(i, in * 0.6f), false, 0.0f, 0, 0.0f);
+                PcUiText(row.x + 66.0f, row.y + 24.0f, 27.0f, PcUiAlpha(kPcUiSoft, in), "AI rider", kPcUiBold);
+                PcHubUiWhereChip(row.x + row.w - 16.0f, row.y + 0.5f * rowH, -1, in);
+            } else if (match) {             // a Jam's: matchmaking may fill them at the next vote
+                PcUiBox(row, 0, 0, false, 0.0f, PcUiAlpha(0x30F5D678u, in), 2.0f);
+                PcUiText(row.x + 36.0f, row.y + 22.0f, 30.0f, PcUiAlpha(0x80F5D678u, in), "+",
+                         kPcUiAlignCentre | kPcUiBold);
+                PcUiText(row.x + 66.0f, row.y + 24.0f, 27.0f, PcUiAlpha(kPcUiSoft, in), "Open slot", kPcUiBold);
             } else {
                 PcUiRect shown = row;
                 if (PcHubSocialOn() && !quick) {    // round S3 (SOCIAL.md 6.4): an open slot invites a friend
@@ -1251,6 +1377,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         memset(&st, 0, sizeof st);
         // round H6: a race this client left before its end (a desync's leave) is still on: Rejoin Race in the button
         bool rejoin = !quick && PcHubGetMe().activeRace > 0 && !PcHubRacing() && l.state != kPcHubLobbyOpen;
+        if (match && !rejoin)
+            return;                         // round TV2: Go again and Leave are on the Last match card
         if (rejoin) {
             if (mRejoinShown != PcHubGetMe().activeRace) {
                 mRejoinShown = PcHubGetMe().activeRace;
@@ -2012,6 +2140,11 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     {
         float in = age() / 300.0f;
         in = in > 1.0f ? 1.0f : in;
+        mMatch = mMatch || PcHubInMatchLobby() != 0;   // (round TV2: kept while the screen leaves a match lobby)
+        if (mMatch && mLeaving && !PcHubInMatchLobby()) {  // round TV2: the match lobby gone as the screen leaves
+            PcHubUiPlate("Matchmaking", in);    // (Leave, too few to go again, the next event without you): its
+            return;                             // panels go at once
+        }
         bool quick = quickAfter();
         followLastRace();               // round HL2: a new match's results open the Last match view
         if (PcHubLobbyTakeOpenLast())   // round RP3: back from the last match's replay: its view again
@@ -2027,16 +2160,20 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         }
         // round R3: the Last match card grows by the XP bar's band when the results carry your XP
         float cardH = last ? (PcHubGetLastRace().xp.known ? 522.0f : 470.0f) : 420.0f;
-        cardH += last && !quick ? 24.0f : 0.0f;     // round LM: the columns' headers (a lobby's card: the Next line)
+        cardH += last && !quick && !matchLobby() ? 24.0f : 0.0f;  // round LM: a lobby's card: the Next line
         cardH += last ? PcHubReplayBandHeight(PcHubGetLastRace().replay) : 0.0f;  // round RP3: the replay band
         PcUiRect card = {safe.x + (1.0f - in) * -60.0f, 186.0f, cardW, cardH};
         PcUiRect still = {safe.x, card.y, cardW, card.h}, rostAll = {safe.x + safe.w - rosterW, 150.0f, rosterW,
                                                                      kRosterH + 16.0f + 76.0f};
         // first: the title plate and the code chip cover the tags behind them too
         scene(safe, rosterW, cardW, still, rostAll, narrow, in);
-        PcHubUiPlate(quick ? "Matchmaking" : "Lobby", in);       // (round MM: was Quick Match)
-        if (!quick)
+        bool match = matchLobby();      // round TV2: a match lobby (no code, no host)
+        PcHubUiPlate(quick || match ? "Matchmaking" : "Lobby", in);       // (round MM: was Quick Match)
+        if (!quick && !match)
             codeChip(in);
+        const PcHubMember* me = PcHubLobbyYou();
+        if (match && me && me->where == kPcHubWhereResults && !mLeaving)
+            PcHubLobbyBack();           // round TV2: the screen is up after the event (once an event: PcHubLobbyBack)
         if (last)                       // round H6: not a called-off race's (no standings); HL2: the lobby's view
             lastRace(card, in);
         else
@@ -2161,7 +2298,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 }
             }
             if (PcUiTake(kPcUiAlt)) {
-                if (quick && rankedAfter() >= 0)
+                if (match)
+                    goAgain("its key");             // round TV2
+                else if (quick && rankedAfter() >= 0)
                     searchAgain();                  // round R3
                 else if (quick)
                     PcHubRaceAgain(!PcHubGetVote().mine);
@@ -2177,7 +2316,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                     sound(cUISoundInterface::kMenuError);
             }
             if (PcUiTake(kPcUiBack)) {
-                if (quick) {
+                if (match) {
+                    leaveMatch("its key");          // round TV2
+                } else if (quick) {
                     go(PcHubNewHub(mpEngine, 0));
                 } else {
                     mDialog = kDlgLeave;
@@ -2206,6 +2347,12 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         } else if (mSheet) {            // round TB: the browser; Circle steps back (so do Triangle and Escape)
             labels[0] = mSheet == kSheetModes ? "Select" : "Pick";
             actions[n] = kPcUiOption, labels[n++] = mSheet == kSheetModes ? "Tracks" : "Close";
+        } else if (match) {             // round TV2: the match lobby
+            if (!goingAgain())
+                actions[n] = kPcUiAlt, labels[n++] = "Go again";
+            if (gCompareShown)
+                actions[n] = kPcUiOption, labels[n++] = compareLabel(PcHubGetLastRace());
+            actions[n] = kPcUiBack, labels[n++] = "Leave";
         } else if (quick) {
             actions[n] = kPcUiAlt, labels[n++] = rankedAfter() >= 0 ? "Search again"      // round R3
                                                  : PcHubGetVote().mine ? "Take back" : "Ride again";
@@ -2224,7 +2371,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             actions[n] = kPcUiBack, labels[n++] = "Leave lobby";
         }
         const char* help = PcUiHelp();
-        if (!help[0])
+        if (!help[0] && !match)
             help = host() ? "You host this lobby. Start needs every rider ready."
                           : "The host picks the track and starts the event.";
         PcUiPromptBar(mDialog ? "" : help, actions, labels, n);    // (a dialog says it all: the Play tab's way)
@@ -2242,6 +2389,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     int mKick;
     char mKickName[kPcHubNameMax];
     bool mKickCan;                  ///< round R3: the action sheet offers Remove (the host's, in a private lobby)
+    bool mMatch;                    ///< round TV2: this screen showed a match lobby (kept while it leaves)
     char mGoneTitle[48];
     char mGoneBody[320];            ///< the lobby gone (or round H6: a hand-off failure) popup
     int mReadyReq, mStartReq;
@@ -2255,7 +2403,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
 
 struct cPCHubFoundUi : public cPCHubUiScreen {
     explicit cPCHubFoundUi(cUIEngine* engine)
-        : cPCHubUiScreen(engine, "match found"), mReady(false), mFail(false), mFailKind(0)
+        : cPCHubUiScreen(engine, "match found"), mReady(false), mFail(false), mFailKind(0), mStartCount(0),
+          mSeenCount(0), mDecidedAt(0), mVoted(-1), mVote(false)
     {
         mFailBody[0] = mFailTitle[0] = 0;
     }
@@ -2264,11 +2413,77 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
     void opened()
     {
         const PcHubMatch& m = PcHubGetMatch();
-        HostLog("hub", "ui: match found: %s, %d riders, server %s", m.track.title, m.count, m.server);
+        HostLog("hub", "ui: match found: %s, %d riders, server %s", m.ballot.known && !m.ballot.decided
+                ? "(the track vote)" : m.track.title, m.count, m.server);
+        // round TV2: the riders in it as it opens (a rider added later is a joiner: JOINED)
+        for (int i = 0; i < m.count && i < kPcHubSlots; i++)
+            mStartIds[mStartCount++] = mSeenIds[mSeenCount++] = m.riders[i].id;
+        if (m.ballot.known)
+            logBallot("opens");
+    }
+
+    /** Round TV2: rider @p id joined the vote after this screen opened. */
+    bool joined(int id) const
+    {
+        for (int i = 0; i < mStartCount; i++)
+            if (mStartIds[i] == id)
+                return false;
+        return id > 0;
+    }
+
+    /** Round TV2: the ballot in the log ("ui: vote: Race, 3 cards: The Throne 1 | Peak 1 0 | Random 0; yours 0"). */
+    void logBallot(const char* why) const
+    {
+        const PcHubBallot& b = PcHubGetMatch().ballot;
+        char line[200];
+        int k = 0;
+        line[0] = 0;
+        for (int i = 0; i < b.count && k < (int)sizeof line - 1; i++)
+            k += snprintf(line + k, sizeof line - k, "%s%s %d", i ? " | " : "", b.options[i].random ? "Random"
+                          : b.options[i].track.title, b.options[i].count);
+        HostLog("hub", "ui: vote %s: %s, %d cards: %s; yours %d; %d riders", why,
+                b.format ? PcHubFormatName(b.format) : "Race", b.count, line, b.mine, PcHubGetMatch().count);
     }
 
     void onHubEvent(const PcHubEvent& ev)
     {
+        const PcHubMatch& vm = PcHubGetMatch();
+        if (ev.type == kPcHubMatchVoted && vm.ballot.known) {      // round TV2: a vote, a joiner, a leaver
+            if (mVoted >= 0 && vm.ballot.mine == mVoted)
+                mVoted = -1;
+            for (int i = 0; i < vm.count; i++) {
+                bool seen = false;
+                for (int k = 0; k < mSeenCount; k++)
+                    seen = seen || mSeenIds[k] == vm.riders[i].id;
+                if (!seen && mSeenCount < kPcHubSlots * 2) {
+                    mSeenIds[mSeenCount++] = vm.riders[i].id;
+                    HostLog("hub", "ui: vote: %s joined (%d riders)", vm.riders[i].name, vm.count);
+                    sound(cUISoundInterface::kMenuNavHorizontal);
+                }
+            }
+            logBallot("update");
+        }
+        if ((ev.type == kPcHubMatchDecided || ev.type == kPcHubMatchFound) && vm.ballot.known && vm.ballot.decided
+            && !mDecidedAt) {
+            mDecidedAt = PcHubNowMs();
+            mVoted = -1;
+            sound(cUISoundInterface::kMenuSelect);
+            const PcHubBallot& b = vm.ballot;
+            bool random = b.winner >= 0 && b.winner < b.count && b.options[b.winner].random;
+            HostLog("hub", "ui: vote decided: card %d%s: %s%s", b.winner, random ? " (Random)" : "",
+                    b.drawnTrack.title[0] ? b.drawnTrack.title : vm.track.title,
+                    b.drawn == 1 ? " (a tie, drawn)" : b.drawn == 2 ? " (no votes, drawn)" : "");
+        }
+        if (ev.type == kPcHubMatchCancelled && !mReady) {
+            PcHubToastNow(ev.text[0] ? ev.text : "The vote closed.", kPcUiToneInfo);
+            HostLog("hub", "ui: vote cancelled: %s", ev.text);
+            go(PcHubNewHub(mpEngine, 0));
+            return;
+        }
+        if (ev.type == kPcHubReply && ev.kind == kPcHubReqMatchVote && ev.error) {
+            mVoted = -1;
+            PcHubToastNow(ev.text[0] ? ev.text : PcHubErrorText(ev.error), kPcUiToneBad);
+        }
         if (ev.type == kPcHubRaceReady) {
             mReady = true;
             sound(cUISoundInterface::kMenuSelect);
@@ -2294,6 +2509,187 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
             fail(lr.outcome == kPcHubRaceCalledOff ? kPcHubFailCalledOff
                  : lr.outcome == kPcHubRaceEnded ? kPcHubFailEnded : kPcHubFailNotRun, why);   // OL1b: the host's end
         }
+    }
+
+    /**
+     * Round TV2 (TRACKVOTE.md 4, 5): Match found's track vote in panel @p p: the header (the format, Match found, the
+     * server, the timer ring; decided: "Loading in N", then Ready), the line-up in two columns (YOU, JOINED, AI, open
+     * slots), the three cards (Left / Right and Select vote; a vote changes until the end), the reveal (the winner lit,
+     * the others dimmed, Random's flip to its drawn track), the failure popup, Back (leaves the vote) and the prompts.
+     */
+    void vote(const PcUiRect& p, float t, float in)
+    {
+        const PcHubMatch& m = PcHubGetMatch();
+        const PcHubBallot& b = m.ballot;
+        unsigned int now = PcHubNowMs();
+        if (b.decided && !mDecidedAt)
+            mDecidedAt = now;
+        float x = p.x + 34.0f, y = p.y + 24.0f, iw = p.w - 68.0f;
+        char line[96];
+        const char* kicker = b.format == kPcHubFormatShowoff ? "SHOWOFF" : b.format == kPcHubFormatJam ? "JAM" : "RACE";
+        PcUiText(x, y, 20.0f, PcUiAlpha(kPcUiSmall, in), kicker, kPcUiBold);
+        PcUiText(x, y + 28.0f, 52.0f, PcUiAlpha(kPcUiWhite, in), "Match found", 0);
+        // the header's right: the timer ring while it votes; decided, Loading's countdown, then Ready
+        float rr = 44.0f, rcx = p.x + p.w - 34.0f - rr, rcy = y + rr;
+        const PcHubStatus& hs = PcHubGetStatus();
+        snprintf(line, sizeof line, "%s server", hs.known && hs.region[0] ? hs.region : m.server[0] ? m.server
+                                                                                                  : "Online");
+        if (!b.decided) {
+            int left = (int)(b.endsAt - now);
+            left = left < 0 ? 0 : left;
+            float frac = b.seconds > 0 ? (float)left / (b.seconds * 1000.0f) : 0.0f;
+            char secs[8];
+            snprintf(secs, sizeof secs, "%d", (left + 999) / 1000);
+            PcHubUiVoteRing(rcx, rcy, rr, frac > 1.0f ? 1.0f : frac, secs, in);
+            PcUiText(rcx - rr - 20.0f, y + 10.0f, 22.0f, PcUiAlpha(kPcUiLime, in), line, kPcUiAlignRight | kPcUiBold);
+            if (b.openSlots > 0 && !b.full) {
+                snprintf(line, sizeof line, "%d open", b.openSlots);
+                PcUiText(rcx - rr - 20.0f, y + 42.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);
+            }
+        } else if (mReady) {
+            snprintf(line, sizeof line, "Ready  -  slot %d", PcHubGetRace().slot + 1);
+            PcUiText(p.x + p.w - 34.0f, y + 6.0f, 30.0f, PcUiAlpha(kPcUiLime, in), line, kPcUiAlignRight | kPcUiBold);
+            snprintf(line, sizeof line, "%s server", hs.known && hs.region[0] ? hs.region : "Online");
+            PcUiText(p.x + p.w - 34.0f, y + 44.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);
+        } else {
+            int left = (int)(m.startsAt - now);
+            left = left < 0 ? 0 : left;
+            char load[32];
+            snprintf(load, sizeof load, "Loading in %d", (left + 999) / 1000);
+            float lw = PcUiTextWidth(30.0f, load), right = p.x + p.w - 34.0f;
+            PcUiText(right, y + 6.0f, 30.0f, PcUiAlpha(kPcUiAmber, in), load, kPcUiAlignRight | kPcUiBold);
+            float q = m.startsInMs > 0 ? (float)left / m.startsInMs : 0.0f;
+            PcUiRect track = {right - lw, y + 48.0f, lw, 6.0f}, fill = {right - lw, y + 48.0f, lw * q, 6.0f};
+            PcUiBox(track, PcUiAlpha(0x33FFFFFFu, in), PcUiAlpha(0x33FFFFFFu, in), false, 3.0f, 0, 0.0f);
+            if (q > 0.0f)
+                PcUiBox(fill, PcUiAlpha(kPcUiAmber, in), PcUiAlpha(kPcUiAmber, in), false, 3.0f, 0, 0.0f);
+            PcUiText(right, y + 64.0f, 20.0f, PcUiAlpha(kPcUiLime, in), line, kPcUiAlignRight | kPcUiBold);
+        }
+        // the line-up: two columns of three (a Showoff's one row); humans, then AI riders or open slots
+        const bool showoff = b.format == kPcHubFormatShowoff;
+        const int slots = showoff ? (int)kPcHubShowoffRiders : (int)kPcHubSlots, rows = (slots + 1) / 2;
+        float ly = p.y + 128.0f, colW = 0.5f * (iw - 16.0f), rowH = 46.0f;
+        for (int i = 0; i < slots; i++) {
+            float a = (t - 0.3f - 0.05f * i) / 0.25f;
+            a = (a < 0.0f ? 0.0f : a > 1.0f ? 1.0f : a) * in;
+            PcUiRect row = {x + (i % 2) * (colW + 16.0f), ly + (i / 2) * (rowH + 6.0f), colW, rowH};
+            const PcHubMember* r = i < m.count ? &m.riders[i] : 0;
+            if (!r || r->id <= 0) {
+                bool ai = r || (!showoff && b.format == kPcHubFormatNone);  // a Race's empty places: AI riders
+                if (!ai) {
+                    PcUiBox(row, 0, 0, false, 0.0f, PcUiAlpha(0x30F5D678u, a), 2.0f);
+                    PcUiText(row.x + 22.0f, row.y + 11.0f, 22.0f, PcUiAlpha(kPcUiSoft, a * 0.7f), "Open slot",
+                             kPcUiBold);
+                    continue;
+                }
+                PcUiRect bar = {row.x + 4.0f, row.y + 9.0f, 5.0f, rowH - 18.0f};
+                PcUiBox(bar, PcHubUiSlotColour(i, a * 0.6f), PcHubUiSlotColour(i, a * 0.6f), false, 0.0f, 0, 0.0f);
+                PcUiText(row.x + 22.0f, row.y + 10.0f, 23.0f, PcUiAlpha(kPcUiSoft, a), "AI rider", kPcUiBold);
+                float bw = PcUiTextWidth(16.0f, "AI") + 18.0f;
+                PcHubUiBadge(row.x + row.w - 10.0f - bw, row.y + 0.5f * rowH, "AI", 0xFFD64B6Cu, kPcUiWhite, a);
+                continue;
+            }
+            if (r->you)
+                PcUiBox(row, PcUiAlpha(0x30226AFFu, a), PcUiAlpha(0x08226AFFu, a), false, 0.0f,
+                        PcUiAlpha(kPcUiOrange, a), 2.0f);
+            PcUiRect bar = {row.x + 4.0f, row.y + 9.0f, 5.0f, rowH - 18.0f};
+            PcUiBox(bar, PcHubUiSlotColour(i, a), PcHubUiSlotColour(i, a), false, 0.0f, 0, 0.0f);
+            PcHubUiLevel(row.x + 32.0f, row.y + 0.5f * rowH, 14.0f, r->level, a);
+            const char* tag = r->you ? "YOU" : joined(r->id) ? "JOINED" : 0;
+            float tagW = tag ? PcUiTextWidth(16.0f, tag) + 18.0f : 0.0f;
+            float room = row.w - 56.0f - 12.0f - (tag ? tagW + 10.0f : 0.0f);
+            float ns = 23.0f;
+            while (ns > 17.0f && PcUiTextWidth(ns, r->name) > room)
+                ns -= 1.0f;
+            float nw = PcUiText(row.x + 56.0f, row.y + 10.0f + (23.0f - ns) * 0.5f, ns, PcUiAlpha(kPcUiWhite, a),
+                                r->name, kPcUiBold);
+            const char* ch = r->assigned >= 0 ? PcHubCharacterName(r->assigned) : "";
+            if (ch[0] && PcUiTextWidth(18.0f, ch) + 10.0f <= room - nw)
+                PcUiText(row.x + 56.0f + nw + 10.0f, row.y + 14.0f, 18.0f, PcUiAlpha(kPcUiMuted, a), ch, 0);
+            if (tag)
+                PcHubUiBadge(row.x + row.w - 10.0f - tagW, row.y + 0.5f * rowH, tag,
+                             r->you ? kPcUiWhite : 0xFF4AE09Fu, r->you ? 0xFF0C41C2u : 0xFF0C2E1Au, a);
+        }
+        // the cards
+        float cy = ly + rows * (rowH + 6.0f) + 12.0f, gap = 20.0f;
+        float cw = (iw - 2.0f * gap) / 3.0f, ch = p.y + p.h - 26.0f - cy;
+        float d = mDecidedAt ? (now - mDecidedAt) / 1000.0f : -1.0f;
+        int mine = mVoted >= 0 ? mVoted : b.mine;
+        int focusAt = mine >= 0 ? mine : 0;
+        for (int i = 0; i < b.count; i++) {
+            const PcHubBallotOption& o = b.options[i];
+            float a = (t - 0.45f - 0.08f * i) / 0.3f;
+            a = (a < 0.0f ? 0.0f : a > 1.0f ? 1.0f : a) * in;
+            PcUiRect r = {x + i * (cw + gap), cy, cw, ch};
+            PcHubVoteCard c;
+            memset(&c, 0, sizeof c);
+            c.option = &o;
+            c.format = b.format;
+            c.mine = o.option == mine;
+            c.dim = 1.0f;
+            c.flip = -1.0f;
+            if (b.decided) {
+                bool won = o.option == b.winner;
+                float k = d < 0.0f ? 0.0f : d / 0.3f > 1.0f ? 1.0f : d / 0.3f;
+                c.winner = won;
+                c.dim = won ? 1.0f : 1.0f - 0.55f * k;
+                if (won && o.random) {
+                    c.drawn = b.drawnTrack.title[0] ? &b.drawnTrack : &m.track;
+                    float f = (d - 0.2f) / 0.5f;
+                    c.flip = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
+                }
+            }
+            for (int v = 0; v < o.voterCount && c.voters < kPcHubSlots; v++)
+                for (int k = 0; k < m.count; k++)
+                    if (m.riders[k].id == o.voters[v]) {
+                        c.voterNames[c.voters] = m.riders[k].name;
+                        c.voterSlots[c.voters] = k;
+                        c.voterYou[c.voters++] = m.riders[k].you;
+                    }
+            if (!b.decided) {
+                char id[4] = {'v', (char)('0' + i), 0, 0};
+                PcUiItemState st = PcUiItem(id, r, i == focusAt ? kPcUiDefault : 0, 0);
+                c.focus = st.focus, c.shine = st.shine;
+                if (st.activated && o.option != mine) {
+                    mVoted = o.option;
+                    PcHubMatchVote(o.option);
+                    sound(cUISoundInterface::kMenuSelect);
+                    HostLog("hub", "ui: vote: card %d (%s)", o.option, o.random ? "Random" : o.track.title);
+                } else if (st.activated) {
+                    sound(cUISoundInterface::kMenuNavHorizontal);
+                }
+            }
+            PcHubUiVoteCard(r, c, a);
+        }
+        char why[200];
+        int kind;
+        if (!mFail && (kind = PcHubTakeRaceFailure(why, sizeof why)) != 0)
+            fail(kind, why);
+        if (mFail) {
+            static const char* const kOk[] = {"OK"};
+            if (PcUiDialog(mFailTitle, mFailBody, kOk, 1, 0, kPcUiToneBad) >= 0) {
+                mFail = false;
+                go(back());
+            }
+            return;
+        }
+        if (PcUiTake(kPcUiBack)) {
+            sound(cUISoundInterface::kMenuCancel);
+            if (!b.decided) {               // out of the vote, no penalty (a match lobby's vote: out of it too)
+                PcHubMatchLeave();
+                HostLog("hub", "ui: vote: leave");
+                go(PcHubNewHub(mpEngine, 0));
+            } else {
+                go(back());
+            }
+        }
+        int actions[2];
+        const char* labels[2];
+        int n = 0;
+        if (!b.decided)
+            actions[n] = kPcUiConfirm, labels[n++] = "Vote";
+        actions[n] = kPcUiBack, labels[n++] = mReady ? (m.fromLobby ? "Lobby" : "Hub") : "Leave";
+        PcUiPromptBar("", actions, labels, n);
     }
 
     /** The failure popup (round H3; H6: the words by the failure's kind). */
@@ -2327,8 +2723,10 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
             PcUiRect wipe = {x, 0.0f, 700.0f, 1080.0f};
             PcUiSlantBox(wipe, 0xE0226AFFu, 0xE00F53E9u, 0.35f);
         }
-        PcHubUiPlate(m.fromLobby ? "Lobby" : "Matchmaking", in);
+        PcHubUiPlate(m.fromLobby && !m.matchmade ? "Lobby" : "Matchmaking", in);
         float pw = w < 1600.0f ? 900.0f : 1000.0f;
+        mVote = mVote || m.ballot.known;        // round TV2: the track vote (a mixed match's has none); kept while
+        const bool voting = mVote;              // the screen leaves a vote that closed or that you left
         if (!mLeaving) {                        // round H4: the line-up's riders either side of the panel
             PcHubMember lm[kPcHubSlots];
             int count = m.count < kPcHubSlots ? m.count : kPcHubSlots;
@@ -2336,13 +2734,21 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
             PcHubSceneRider sr[kPcHubSlots];
             char sub[kPcHubSlots][48];
             int n = SceneRiders(lm, count, sr, sub, true);
+            for (int i = 0; voting && i < count; i++)   // round TV2: a joiner's tag says so
+                if (joined(lm[i].id) && !lm[i].you)
+                    snprintf(sub[i] + strlen(sub[i]), sizeof sub[i] - strlen(sub[i]), "  -  Joined");
             PcUiRect safe = PcUiSafe();
             float side = 0.5f * (w - pw) - 24.0f - safe.x, tall = side * 1.5f < 560.0f ? side * 1.5f : 560.0f;
             PcUiRect st[2] = {{safe.x, 930.0f - tall, side, tall}, {w - safe.x - side, 930.0f - tall, side, tall}};
-            PcHubScene(sr, n, st, 2, in);
+            // round TV2: in the vote each stage keeps its places (a joiner steps into the next; nobody moves)
+            PcHubScene(sr, n, st, 2, in, voting ? (m.ballot.format == kPcHubFormatShowoff ? 1 : 3) : 0);
         }
         PcUiRect p = {0.5f * (w - pw), 170.0f + (1.0f - in) * 40.0f, pw, 760.0f};
         PcUiPanel(p, in);
+        if (voting) {
+            vote(p, t, in);
+            return;
+        }
         float x = p.x + 34.0f, y = p.y + 24.0f;
         // round R3: a ranked match's words (RANKED.md 6.3); round MM: a casual search's pick that matched (HUB.md 57)
         const char* pick = m.pick < 0 ? "QUICK MATCH" : m.pick == kPcHubFormatShowoff ? "SHOWOFF"
@@ -2454,6 +2860,13 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
     int mFailKind;                  ///< round OL1b: its kind (the host's end: not an error's tone)
     char mFailTitle[48];
     char mFailBody[320];
+    int mStartIds[kPcHubSlots];     ///< round TV2: the riders when the screen opened (the others joined)
+    int mStartCount;
+    int mSeenIds[kPcHubSlots * 2];  ///< round TV2: every rider seen in the vote (a joiner logged once)
+    int mSeenCount;
+    unsigned int mDecidedAt;        ///< round TV2: when the vote's decision showed (the reveal's clock; 0: not yet)
+    int mVoted;                     ///< round TV2: your vote sent, not yet in the match's (-1: none)
+    bool mVote;                     ///< round TV2: this screen showed a track vote (kept while it leaves)
 };
 
 } // namespace

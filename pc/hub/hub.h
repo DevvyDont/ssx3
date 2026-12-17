@@ -97,7 +97,11 @@ enum PcHubEventType {
     kPcHubRecentChanged,        ///< round S3: GET /v1/riders/recent answered: PcHubGetRecent()
     kPcHubLobbyLeft,            ///< round S3: lobby.left {reason}: out of the lobby by a party move (a toast, text)
     kPcHubReplayChanged,        ///< round RP3: a replay's info, save or log answered (text: the code)
-    kPcHubReplaysChanged        ///< round RP3: GET /v1/me/replays answered: PcHubGetReplays()
+    kPcHubReplaysChanged,       ///< round RP3: GET /v1/me/replays answered: PcHubGetReplays()
+    // round TV2 (HUB.md 63.3): matchmaking's track vote, on the match PcHubGetMatch() holds (its `ballot`)
+    kPcHubMatchVoted,           ///< match.vote (or a vote call's answer): a vote cast or changed, a joiner, a leaver
+    kPcHubMatchDecided,         ///< match.decided: the winner (PcHubBallot::decided, winner, drawnTrack)
+    kPcHubMatchCancelled        ///< match.cancelled: the vote closed without an event (text: why)
 };
 
 /** The requests (PcHubRequest::kind). */
@@ -155,7 +159,12 @@ enum PcHubRequestKind {
     kPcHubReqReplay,            ///< GET /v1/replays/{code}: the match, its riders, whether it plays on this build
     kPcHubReqReplayLog,         ///< GET /v1/replays/{code}/log into file (written whole, then renamed into place)
     kPcHubReqReplaySave,        ///< PUT (flag 1) / DELETE (flag 0) /v1/replays/{code}/save
-    kPcHubReqReplays            ///< GET /v1/me/replays: your recent matches with a replay and your saved ones
+    kPcHubReqReplays,           ///< GET /v1/me/replays: your recent matches with a replay and your saved ones
+    // round TV2 (HUB.md 63.3, 63.4): the track vote and the match lobby
+    kPcHubReqMatchVote,         ///< POST /v1/matches/{id}/vote {option} (flag: the option)
+    kPcHubReqMatchLeave,        ///< POST /v1/matches/{id}/leave: out of the vote (no penalty)
+    kPcHubReqLobbyBack,         ///< POST /v1/lobbies/{id}/back: the match lobby's screen opened after the event
+    kPcHubReqLobbyAgain         ///< POST /v1/lobbies/{id}/again {yes} (flag 1 Go again, 0 Leave)
 };
 
 /** Round H5: where the sign-in page signs in (POST /v1/auth/device's provider). */
@@ -224,6 +233,16 @@ struct PcHubMember {
     signed char needs;          ///< round TO: what they lack for the lobby's Track Packs track (PcHubNeeds)
     char rank[20];              ///< round R3: a ranked match's line-up: the rider's rank there ("Gold II",
                                 ///< "Placement 2/5"; "": none, or not a ranked match)
+    signed char where;          ///< round TV2: a match lobby's rider: PcHubWhere (none in any other list)
+};
+
+/** Round TV2 (HUB.md 63.4): where a match lobby's rider is (`where`). */
+enum PcHubWhere {
+    kPcHubWhereNone = 0,        ///< not a match lobby's row
+    kPcHubWhereResults,         ///< still on the game's results, or loading back
+    kPcHubWhereBack,            ///< on the lobby screen, not picked yet
+    kPcHubWhereAgain,           ///< picked Go again
+    kPcHubWhereLeft             ///< left the match (listed until the next vote)
 };
 
 /** GET /v1/status. */
@@ -452,6 +471,43 @@ struct PcHubLobby {
     PcHubLobbySettings settings;
     int count;                  ///< members (the open slots follow)
     PcHubMember members[kPcHubSlots];
+    // round TV2 (HUB.md 63.4): a match lobby (matchmade: no host, no settings; each member's `where`)
+    bool matchmade;
+    int format;                 ///< its format: PcHubFormat (none: a Race lobby)
+    int lastRace;               ///< the event it came back from (`last_race`)
+    int nextInMs;               ///< the next vote at the latest, in (at the event; -1: nobody back yet)
+    unsigned int nextAt;        ///< ... on the client's clock (PcHubNowMs; 0: not known)
+};
+
+/** Round TV2 (HUB.md 63.3): one card of a track vote (`vote.options[]`). */
+struct PcHubBallotOption {
+    int option;                 ///< its number (0 ..); Random is the last
+    bool random;                ///< Random's card (no track until it wins)
+    bool marathon;              ///< a Marathon run (voted for only, never drawn)
+    PcHubTrack track;           ///< the card's track (not Random's)
+    int event;                  ///< the event it runs (PcHubEventKind of `event`; -1: Random's)
+    int count;                  ///< votes on it
+    int voterCount;
+    int voters[kPcHubSlots];    ///< the accounts voting for it
+};
+enum { kPcHubBallotMax = 3 };   ///< round TV2: the cards on a ballot (two tracks and Random)
+/** Round TV2 (HUB.md 63.3): match.found's `vote`: the ballot, the votes, the time left; the winner once decided. */
+struct PcHubBallot {
+    bool known;                 ///< the match votes (a mixed match's match.found has none: today's Match found)
+    int id;                     ///< the vote's id (the match's, the event's later)
+    bool decided;               ///< `state` decided (else voting)
+    int format;                 ///< PcHubFormat (none: a Race)
+    int count;                  ///< options[]
+    PcHubBallotOption options[kPcHubBallotMax];
+    int endsInMs;               ///< the vote's time left (at the event)
+    unsigned int endsAt;        ///< ... on the client's clock (PcHubNowMs)
+    int seconds;                ///< the vote's length, s
+    int mine;                   ///< your option (-1: none)
+    int openSlots;              ///< joiners can still come (0: full or decided)
+    bool full;
+    int winner;                 ///< decided: the winning option
+    PcHubTrack drawnTrack;      ///< decided: the event's track (Random's drawn one when Random won)
+    int drawn;                  ///< decided: 0 a majority, 1 a tie drawn, 2 no votes (drawn among all)
 };
 
 /** match.found. */
@@ -471,6 +527,11 @@ struct PcHubMatch {
     bool rated;                 ///< round URC (RANKED.md 19): the match counts toward a ladder (`ladder`: any match
                                 ///< of 2+ humans), each human's rank chip in `rank`
     int ratedLadder;            ///< ... that PcHubLadder
+    // round TV2 (HUB.md 63.3): a matchmade match (its vote; a match lobby after it)
+    bool matchmade;             ///< `matchmade`: a match lobby follows it (not a mixed match)
+    int format;                 ///< `format`: PcHubFormat (none: a Race)
+    unsigned int startsAt;      ///< Loading's start on the client's clock (PcHubNowMs; stamped at each event)
+    PcHubBallot ballot;         ///< `vote` (known: false for a mixed match, a lobby's start, the ranked queue's)
 };
 
 /** race.ready: what pc/net needs to connect (the hand-off, pc/hub/hubrace.cpp). */
@@ -617,6 +678,7 @@ struct PcHubLastRace {
                                 ///< Again after it, Search ranked again (the hub's --ranked-queue only)
     PcHubXpGain xp;             ///< round R3: your XP from it (`xp` on your row)
     char replay[12];            ///< round RP3: the match's replay code (`replay`, 8 characters; "": none)
+    bool matchmade;             ///< round TV2: a voted match's (`matchmade`): its match lobby follows, no Race Again
 };
 
 /** Round LM: how a match over heats ranked its riders (race.results' `match.scoring`; the Last match's columns). */
@@ -1045,6 +1107,11 @@ struct PcHubSink {
     virtual void replay(const PcHubReplay& r) = 0;
     /** Round RP3: GET /v1/me/replays answered (before the request's reply). */
     virtual void replays(const PcHubReplays& r) = 0;
+    /** Round TV2: match.vote (@p kind kPcHubMatchVoted; a vote call's answer too) or match.decided
+     *  (kPcHubMatchDecided): the match's vote as it stands. */
+    virtual void matchVote(const PcHubMatch& m, int kind) = 0;
+    /** Round TV2: match.cancelled {match_id, reason}: the vote @p matchId closed without an event (@p why). */
+    virtual void matchCancelled(int matchId, const char* why) = 0;
 };
 
 /** A back end: the Fake (in process) or the Http one (round H2). */
@@ -1105,6 +1172,22 @@ int PcHubLobbyStart(void);
 int PcHubLobbyEnd(void);
 /** Quick Match's Race Again vote: yes or no (kPcHubReqVote). */
 int PcHubRaceAgain(bool yes);
+// ---- round TV2: matchmaking's track vote and the match lobby (HUB.md 63, 65; the screens: pc/hub/hublobby.cpp) ----
+/** Your vote on the match's ballot: card @p option (changeable until the end; kPcHubReqMatchVote). */
+int PcHubMatchVote(int option);
+/** Out of the match's vote (Back on it: no penalty; kPcHubReqMatchLeave); a match lobby's vote leaves the lobby too. */
+int PcHubMatchLeave(void);
+/** The match lobby's screen opened after its event (kPcHubReqLobbyBack): sent once per event (later calls: 0). */
+int PcHubLobbyBack(void);
+/** The match lobby's Go again (@p yes) or Leave (kPcHubReqLobbyAgain); Leave takes you out of the lobby at once. */
+int PcHubLobbyAgain(bool yes);
+/** 1 in a match lobby (lobby.updated's `matchmade`). */
+int PcHubInMatchLobby(void);
+/**
+ * Round TV2: the late rider's note (HUB.md 63.4): your match lobby started its next event while you were still on the
+ * results (or back without a pick). @return 1 once (then cleared) when it waits, else 0
+ */
+int PcHubTakeLateNote(void);
 /** Rejoin Race (round H3): the service sends the race's race.ready again; the hand-off follows (kPcHubReqRejoin). */
 int PcHubRejoin(void);
 /** Round H6: why a race hand-off ended (PcHubTakeRaceFailure). */

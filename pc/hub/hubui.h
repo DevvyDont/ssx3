@@ -92,6 +92,41 @@ float PcHubUiBadge(float x, float cy, const char* text, unsigned int fill, unsig
 PcUiItemState PcHubUiButton(const char* id, const PcUiRect& r, const char* text, int flags, const char* help,
                             bool primary, float a);
 
+// ---- round TV2: matchmaking's track vote and the match lobby (pc/hub/hubvote.cpp; HUB.md section 65) ----
+struct PcHubBallotOption;
+struct PcHubTrack;
+/** Ballot card @p o's event line in a @p format vote: the course type ("Big Air"), "Marathon Jam", a Track Packs
+ *  course's event and pack ("Race  -  SSX Tricky"), Random's the format ("Jam"). */
+void PcHubVoteLine(const PcHubBallotOption& o, int format, char* buf, int size);
+/** A ballot card as PcHubUiVoteCard draws it. */
+struct PcHubVoteCard {
+    const PcHubBallotOption* option;
+    int format;                 ///< the vote's PcHubFormat (Random's line)
+    bool mine;                  ///< your vote (the orange edge and the tick)
+    bool winner;                ///< decided: it won (the lime edge, a little larger)
+    float dim;                  ///< its opacity (decided: 0.45 for a card that lost)
+    float flip;                 ///< Random's win: 0 .. 1 the flip to @p drawn (-1: none)
+    const PcHubTrack* drawn;    ///< Random's drawn track (0: not decided)
+    int voters;                 ///< the voters' chips: names, slots (colours), yours
+    const char* voterNames[6];
+    int voterSlots[6];
+    bool voterYou[6];
+    float focus, shine;         ///< the focus treatment (PcUiItemState's)
+};
+/** Ballot card @p c in @p r at @p a: the picture (Random's "?"), the tag, the count, the name, the line, the chips. */
+void PcHubUiVoteCard(const PcUiRect& r, const PcHubVoteCard& c, float a);
+/** The vote's timer ring at (@p cx, @p cy): the time left @p frac (0 .. 1) as an orange arc, @p text inside. */
+void PcHubUiVoteRing(float cx, float cy, float radius, float frac, const char* text, float a);
+/** A match lobby rider's state chip (PcHubWhere; -1: an AI rider's) right-aligned at @p right. @return its width */
+float PcHubUiWhereChip(float right, float cy, int where, float a);
+/** Your vote's tick (@p size square) at (@p x, @p y). */
+void PcHubUiCheck(float x, float y, float size, unsigned int colour);
+/**
+ * The late rider's note (HUB.md 63.4): "Your group started the next event." with OK and Search again, as a dialog
+ * (call it each frame while it is up). @return the button chosen (1: Search again), else -1
+ */
+int PcHubLateNote(int* searchAgain);
+
 // ---- round R3: the Profile view (pc/hub/hubprofile.cpp; HUB.md section 53) ----
 /** The level hexagon in frame @p frame's colours ("plain", "powder" ...; 0: plain), the level's number in it. */
 void PcHubUiLevelFrame(float cx, float cy, float radius, int level, const char* frame, float a);
@@ -153,9 +188,12 @@ struct PcHubSceneRider {
  * Match found's staging: shows @p n riders (you first) standing in the canvas rects @p stages (their feet on a rect's
  * bottom edge, the front rider as tall as it; riders go to the stages in turn, each stage's in an arc, its first in
  * front at the middle), their name tags at @p alpha. Call it every frame from the screen's build(), before the panels
- * (they draw over the tags). A rider whose character or look changed reloads; the others stay.
+ * (they draw over the tags). A rider whose character or look changed reloads; the others stay. Round TV2: @p places
+ * (> 0) spaces each stage for that many riders whatever it holds, so a rider added later (a joiner of the track vote)
+ * takes the next place and the others stay where they stand.
  */
-void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, int nStages, float alpha);
+void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, int nStages, float alpha,
+                int places = 0);
 /**
  * Round H4C: the hero shot (the lobby, the hub's Play tab; HUB.md section 19). Shows @p n riders (you first) in one
  * formation in the world: you in front, the others behind and to the sides. The camera frames the focused rider full

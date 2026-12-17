@@ -76,7 +76,7 @@ const char* const kTabs[] = {"Play", "Riders", "Records", "Replays", "Friends", 
 /** The tabs (round S3: Friends, with social on; round RP3: Replays). */
 enum { kTabPlay, kTabRiders, kTabRecords, kTabReplays, kTabFriends, kTabProfile, kTabCount };
 /** The dialog up (PcUiDialog). */
-enum { kDlgNone, kDlgLeave, kDlgError, kDlgSignOut, kDlgUnranked };
+enum { kDlgNone, kDlgLeave, kDlgError, kDlgSignOut, kDlgUnranked, kDlgLate };
 
 /**
  * Your level, for the header's chip, your name tag and the locked refusal: your profile's once it is read, else the
@@ -1316,6 +1316,11 @@ struct cPCHubPlay : public cFEState {
                 y += 66.0f;
             }
         }
+        if (!mDialog && PcHubTakeLateNote()) {     // round TV2: the match lobby went on without you (HUB.md 63.4)
+            mDialog = kDlgLate;
+            sound(cUISoundInterface::kMenuError);
+            HostLog("hub", "ui: the late rider's note");
+        }
         char failWhy[200];
         int failKind;
         if (!mDialog && (failKind = PcHubTakeRaceFailure(failWhy, sizeof failWhy)) != 0) {
@@ -1613,6 +1618,16 @@ struct cPCHubPlay : public cFEState {
                 if (b == 1 && PcHubGetQueue().unrankedOffer)
                     PcHubRankedUnranked();
                 HostLog("hub", "ui: the unranked offer: %s", b ? "taken" : "kept searching");
+            }
+        } else if (mDialog == kDlgLate) {          // round TV2: OK, or Search again (the last picks)
+            int again = 0;
+            int b = PcHubLateNote(&again);
+            if (b >= 0) {
+                mDialog = kDlgNone;
+                sound(again ? cUISoundInterface::kMenuSelect : cUISoundInterface::kMenuCancel);
+                HostLog("hub", "ui: the late rider's note: %s", again ? "search again" : "OK");
+                if (again && PcHubGetQueue().state != kPcHubQueueSearching)
+                    searchOrCancel();
             }
         } else if (mDialog == kDlgError) {
             static const char* const kOk[1] = {"OK"};

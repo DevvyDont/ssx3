@@ -790,7 +790,7 @@ int PcHubTestOutfit(int seed, bool whole)
     return changed;
 }
 
-void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, int nStages, float alpha)
+void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, int nStages, float alpha, int places)
 {
     cFERiderManager* m = Manager();
     if (!m || !GrMan || nStages < 1)
@@ -826,7 +826,8 @@ void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, in
         // the place: column c of the stage's riders (0 front middle, then right / left alternating behind)
         int st = place[i] % 8, col = place[i] / 8, cnt = perStage[st];
         const PcUiRect& g = stages[st];
-        float spacing = cnt > 1 ? g.w / (float)cnt : 0.0f;
+        int room = cnt > places ? cnt : places;         // (round TV2: the places a joiner keeps free)
+        float spacing = room > 1 ? g.w / (float)room : 0.0f;
         if (spacing > g.h * 0.55f)
             spacing = g.h * 0.55f;
         int side = col == 0 ? 0 : (col % 2 ? 1 : -1), rank = (col + 1) / 2;
