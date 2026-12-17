@@ -215,13 +215,14 @@ public sealed class SiteFixture : IAsyncLifetime
         ]);
         await page.GotoAsync(new Uri(site ?? ProdUrl, "/signin").ToString());
         await page.GetByRole(AriaRole.Link, new() { Name = "Sign in with Discord" }).ClickAsync();
-        // Through the fake Discord and back: the account page, or the page saying why not.
+        // Through the fake Discord and back: the account page, the page saying why not, or (round WR) the redeem
+        // page for a Discord id with no account.
         try
         {
             // The URL, then the footer (the layout's end: the page is parsed). Not the load event: after the
             // redirects back from Discord, Playwright sometimes misses it (1 run in 5 timed out on a loaded page).
             await page.WaitForURLAsync(url => new Uri(url) is var u && u.Port == (site ?? ProdUrl).Port
-                && (u.AbsolutePath == "/account"
+                && (u.AbsolutePath is "/account" or "/redeem"
                     || u.AbsolutePath.StartsWith("/signin/denied/", StringComparison.Ordinal)),
                 new() { WaitUntil = WaitUntilState.Commit });
             await page.Locator("footer.site-footer").WaitForAsync();
@@ -234,8 +235,17 @@ public sealed class SiteFixture : IAsyncLifetime
         return new Uri(page.Url).AbsolutePath;
     }
 
-    /// <summary>One write on the hub's internal API as account 1001 (e2e set-up, not the site's).</summary>
-    public async Task HubWriteAsync(HttpMethod method, string path, string? json = null)
+    /// <summary>Round WR: a new invite (note <paramref name="note"/>) on the hub; its code, which the hub shows once.
+    /// </summary>
+    public async Task<string> MakeInviteAsync(string note)
+    {
+        using var reply = System.Text.Json.JsonDocument.Parse(await HubWriteAsync(HttpMethod.Post, "i/v1/invites",
+            System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string> { ["note"] = note })));
+        return reply.RootElement.GetProperty("invite").GetProperty("code").GetString()!;
+    }
+
+    /// <summary>One write on the hub's internal API as account 1001 (e2e set-up, not the site's); its reply.</summary>
+    public async Task<string> HubWriteAsync(HttpMethod method, string path, string? json = null)
     {
         var socket = hub!.SocketPath;
         using var handler = new SocketsHttpHandler
@@ -258,6 +268,7 @@ public sealed class SiteFixture : IAsyncLifetime
         }
         using var response = await http.SendAsync(request);
         response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsStringAsync();
     }
 
     /// <summary>The site's output so far, for a failure message.</summary>
@@ -308,6 +319,7 @@ public sealed class SiteFixture : IAsyncLifetime
             info.Environment["Site__RootAdminDiscordId"] = RootAdminDiscordId;
             info.Environment["Site__RevalidateSeconds"] = "2";
             info.Environment["Site__SignInPerMinute"] = "1000";
+            info.Environment["Site__RedeemPerMinute"] = "1000";        // round WR: many redeems from one address
             // Round WB7c: many tests, and the load test, from one address: the page limit out of their way (the
             // Development site keeps the default, which HubPageTests checks).
             info.Environment["Site__RequestBurst"] = "10000000";

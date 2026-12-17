@@ -9,7 +9,8 @@ namespace Ssx3Web.E2E;
 /// <summary>
 /// Round WB6b (WEB.md 4 "/get", Q-WEB7): a signed-in rider downloads the build in use from /get (its facts and guide
 /// on the page), the download is counted on their admin page, another build's id is 404, and nobody signed out gets
-/// either. Uses account 1048 (shared with the other public page tests: it only reads, and its own count).
+/// either. Uses account 1048 (shared with the other public page tests: it only reads, and its own count). Round WR:
+/// the page is public (sign in, or redeem an invite); the download still needs a sign-in.
 /// </summary>
 [Collection(SiteFixture.HubState)]
 public sealed class GetTests(SiteFixture site)
@@ -28,7 +29,8 @@ public sealed class GetTests(SiteFixture site)
         Assert.Equal("/account", await site.SignInAsync(page, (100000000000000000L + 1048).ToString(
             System.Globalization.CultureInfo.InvariantCulture)));
         await page.GotoAsync(site.ProdUrl.ToString());
-        await page.GetByRole(AriaRole.Link, new() { Name = "Get SSX3+" }).ClickAsync();      // round WHB: the hero's
+        await page.Locator("[data-test=hero]").GetByRole(AriaRole.Link, new() { Name = "Get SSX3+" })
+            .ClickAsync();                                                                  // round WHB: the hero's
         await Assertions.Expect(page.Locator("[data-test=download] h2")).ToHaveTextAsync("The download: 0.6.2-alpha");
         await Assertions.Expect(page.Locator("[data-test=guide] pre")).ToContainTextAsync("the tester guide");
         await CheckAsync(page, $"get-{width}");
@@ -58,15 +60,23 @@ public sealed class GetTests(SiteFixture site)
     }
 
     [Fact]
-    public async Task Nobody_signed_out_gets_the_page_or_the_zip()
+    public async Task Nobody_signed_out_gets_the_zip_but_the_page_is_public()
     {
+        var cancel = TestContext.Current.CancellationToken;
         using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
-        foreach (var path in new[] { "/get", "/get/download/" + Uri.EscapeDataString(SiteFixture.DownloadId) })
+        using (var zip = await http.GetAsync(new Uri(site.ProdUrl,
+                   "/get/download/" + Uri.EscapeDataString(SiteFixture.DownloadId)), cancel))
         {
-            using var answer = await http.GetAsync(new Uri(site.ProdUrl, path), TestContext.Current.CancellationToken);
-            Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
-            Assert.Equal("/signin", new Uri(site.ProdUrl, answer.Headers.Location!).AbsolutePath);
+            Assert.Equal(HttpStatusCode.Redirect, zip.StatusCode);
+            Assert.Equal("/signin", new Uri(site.ProdUrl, zip.Headers.Location!).AbsolutePath);
         }
+        using var page = await http.GetAsync(new Uri(site.ProdUrl, "/get"), cancel);
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        Assert.False(page.Headers.Contains("Set-Cookie"));
+        var html = await page.Content.ReadAsStringAsync(cancel);
+        Assert.Contains("href=\"redeem\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("get/download/", html, StringComparison.Ordinal);
+        Assert.DoesNotContain(SiteFixture.DownloadId, html, StringComparison.Ordinal);
     }
 
     private async Task CheckAsync(IPage page, string shot)

@@ -12,9 +12,10 @@ namespace Ssx3Web.Account;
 
 /// <summary>
 /// Round WB2 (WEB.md 3.6, D-WEB5): web sign-in. Discord's OAuth (scope <c>identify</c>, PKCE) through ASP.NET Core's
-/// own OAuth handler, no third-party package; the hub decides who may sign in (by-discord: ok, banned, none; the web
-/// creates no accounts). The session is a cookie holding the hub account id, the rider name and the web roles,
-/// never the Discord id; it is re-checked with the hub every few minutes, so a ban or a deletion ends it.
+/// own OAuth handler, no third-party package; the hub decides who may sign in (by-discord: ok, banned, none). The
+/// session is a cookie holding the hub account id, the rider name and the web roles, never the Discord id; it is
+/// re-checked with the hub every few minutes, so a ban or a deletion ends it. Round WR (WEB.md 6.14): a Discord id with
+/// no account goes on to the redeem page (<see cref="RedeemStore"/>), where the hub makes its account from an invite.
 /// </summary>
 public static class SiteAuth
 {
@@ -74,6 +75,15 @@ public static class SiteAuth
 
     private const string DeniedKey = "ssx3.denied";
 
+    /// <summary>Round WR: the redeem page (WEB.md 6.14).</summary>
+    public const string RedeemPath = "/redeem";
+
+    private const string RedeemWhy = "redeem";
+
+    /// <summary>The root admin's Discord id from <c>Site:RootAdminDiscordId</c> (digits), or null (Q-WEB6).</summary>
+    public static string? RootAdmin(IConfiguration config) =>
+        config["Site:RootAdminDiscordId"] is { Length: > 0 } r && r.All(char.IsAsciiDigit) ? r : null;
+
     /// <summary>When the user last signed in through Discord (step-up's clock: WEB.md 3.6), or null.</summary>
     public static DateTimeOffset? SignedInAt(this ClaimsPrincipal user) => Seconds(user, SignedInClaim);
 
@@ -93,7 +103,7 @@ public static class SiteAuth
         HubSecrets secrets)
     {
         var site = config.GetSection("Site");
-        var rootAdmin = site["RootAdminDiscordId"] is { Length: > 0 } r && r.All(char.IsAsciiDigit) ? r : null;
+        var rootAdmin = RootAdmin(config);
         var recheck = TimeSpan.FromSeconds(site.GetValue("RevalidateSeconds", 300.0));
         var authorize = config["Discord:AuthorizeUrl"] ?? "https://discord.com/oauth2/authorize";
         var api = (config["Discord:ApiUrl"] ?? "https://discord.com/api/v10").TrimEnd('/');
@@ -155,7 +165,8 @@ public static class SiteAuth
                 {
                     if (context.Properties?.Items.TryGetValue(DeniedKey, out var why) == true)
                     {
-                        context.Response.Redirect("/signin/denied/" + why);
+                        // Round WR: no account yet: the redeem page (its ticket cookie is set).
+                        context.Response.Redirect(why == RedeemWhy ? RedeemPath : "/signin/denied/" + why);
                         context.HandleResponse();
                     }
                     return Task.CompletedTask;
@@ -210,12 +221,14 @@ public static class SiteAuth
 
     /// <summary>
     /// After Discord: its user's id, then the hub's verdict. Only <c>ok</c> signs in; the reason otherwise goes in
-    /// the properties for <c>OnTicketReceived</c>, which sends the browser to the matching page.
+    /// the properties for <c>OnTicketReceived</c>, which sends the browser to the matching page. Round WR: <c>none</c>
+    /// starts a pending redemption (the Discord id stays on the server; the browser gets its ticket) and goes on to
+    /// the redeem page.
     /// </summary>
     private static async Task CreateTicket(OAuthCreatingTicketContext context, string? rootAdmin)
     {
         var cancel = context.HttpContext.RequestAborted;
-        var (discordId, twoFactor) = await DiscordUserAsync(context, cancel);
+        var (discordId, discordName, twoFactor) = await DiscordUserAsync(context, cancel);
         if (discordId is null)
         {
             Deny(context, "failed");
@@ -226,6 +239,19 @@ public static class SiteAuth
         if (lookup is not { Outcome: HubOutcome.Ok, Value: { } verdict })
         {
             Deny(context, "unavailable");
+            return;
+        }
+        if (verdict.Status == "none")
+        {
+            var redeems = context.HttpContext.RequestServices.GetRequiredService<RedeemStore>();
+            if (redeems.Start(discordId, discordName, twoFactor) is not { } ticket)
+            {
+                Deny(context, "unavailable");          // too many waiting at once
+                return;
+            }
+            context.HttpContext.Response.Cookies.Append(RedeemStore.CookieName, ticket,
+                RedeemStore.Cookie(RedeemStore.Lifetime));
+            Deny(context, RedeemWhy);
             return;
         }
         if (verdict.Status != "ok" || verdict.Id is not { } id)
@@ -244,6 +270,24 @@ public static class SiteAuth
             Deny(context, "banned");
             return;
         }
+        if (await PrincipalAsync(context.HttpContext.RequestServices, a, discordId, twoFactor, rootAdmin, cancel)
+            is not { } principal)
+        {
+            Deny(context, "unavailable");              // web.db unwritable: no session it couldn't check later
+            return;
+        }
+        context.Principal = principal;
+    }
+
+    /// <summary>
+    /// The session's principal for the hub account <paramref name="a"/>, signed in through Discord as
+    /// <paramref name="discordId"/> just now (Discord's return, and round WR's redeem page once the hub made the
+    /// account): the claims, the admin role for the root admin or staff, and a new session in web.db. Null when
+    /// web.db can't start the session.
+    /// </summary>
+    public static async Task<ClaimsPrincipal?> PrincipalAsync(IServiceProvider services, HubAccount a, string discordId,
+        bool twoFactor, string? rootAdmin, CancellationToken cancel)
+    {
         var now = TimeProvider.System.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
         var claims = new List<Claim>
         {
@@ -259,7 +303,7 @@ public static class SiteAuth
             claims.Add(new Claim(ClaimTypes.Role, RootRole));
             staff = true;
         }
-        else if (await IsStaffAsync(context.HttpContext.RequestServices, a.Id, cancel))
+        else if (await IsStaffAsync(services, a.Id, cancel))
         {
             // Round WB3: staff get the admin session (1 hour idle). Only that: what they may do is read from web.db
             // at each page and each action, never from this role.
@@ -273,16 +317,14 @@ public static class SiteAuth
         // Round WB7c: a new session in web.db at every sign-in (ASVS V3.2.1); signing out ends it on the server.
         try
         {
-            var sessions = context.HttpContext.RequestServices.GetRequiredService<Data.SessionStore>();
+            var sessions = services.GetRequiredService<Data.SessionStore>();
             claims.Add(new Claim(SessionClaim, await sessions.StartAsync(a.Id, cancel)));
         }
         catch (Microsoft.Data.Sqlite.SqliteException)
         {
-            Deny(context, "unavailable");              // web.db unwritable: no session it couldn't check later
-            return;
+            return null;
         }
-        context.Principal = new ClaimsPrincipal(new ClaimsIdentity(claims, DiscordScheme, ClaimTypes.Name,
-            ClaimTypes.Role));
+        return new ClaimsPrincipal(new ClaimsIdentity(claims, DiscordScheme, ClaimTypes.Name, ClaimTypes.Role));
     }
 
     private static async Task<bool> IsStaffAsync(IServiceProvider services, long id, CancellationToken cancel)
@@ -297,10 +339,11 @@ public static class SiteAuth
         }
     }
 
-    /// <summary>Discord's user (/users/@me): its id, and whether it has two-factor sign-in on (<c>mfa_enabled</c>;
-    /// missing reads as off).</summary>
-    private static async Task<(string? Id, bool TwoFactor)> DiscordUserAsync(OAuthCreatingTicketContext context,
-        CancellationToken cancel)
+    /// <summary>Discord's user (/users/@me): its id, its name (round WR: for a new account; <c>global_name</c>, else
+    /// <c>username</c>, printable, 40 characters, as the hub's own sign-in keeps it), and whether it has two-factor
+    /// sign-in on (<c>mfa_enabled</c>; missing reads as off).</summary>
+    private static async Task<(string? Id, string Name, bool TwoFactor)> DiscordUserAsync(
+        OAuthCreatingTicketContext context, CancellationToken cancel)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, context.Options.UserInformationEndpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", context.AccessToken);
@@ -310,7 +353,7 @@ public static class SiteAuth
             using var response = await context.Backchannel.SendAsync(request, cancel);
             if (!response.IsSuccessStatusCode)
             {
-                return (null, false);
+                return (null, "", false);
             }
             using var user = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancel));
             var root = user.RootElement;
@@ -319,13 +362,21 @@ public static class SiteAuth
                 ? value
                 : null;
             var twoFactor = root.TryGetProperty("mfa_enabled", out var mfa) && mfa.ValueKind == JsonValueKind.True;
-            return (id, twoFactor);
+            var name = Text(root, "global_name") ?? Text(root, "username") ?? "";
+            name = new string([.. name.Where(c => !char.IsControl(c) && !char.IsSurrogate(c))]);
+            return (id, name.Length > 40 ? name[..40] : name, twoFactor);
         }
         catch (Exception e) when (e is HttpRequestException or JsonException or IOException)
         {
-            return (null, false);
+            return (null, "", false);
         }
     }
+
+    private static string? Text(JsonElement root, string key) =>
+        root.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String
+        && value.GetString() is { Length: > 0 } text
+            ? text
+            : null;
 
     private static void Deny(OAuthCreatingTicketContext context, string why)
     {

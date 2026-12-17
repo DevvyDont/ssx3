@@ -8,9 +8,11 @@ internal static class SiteEndpoints
     /// <summary>Nothing is indexed until the site goes public (Q-WEB2; WB7 drops it with Caddy's noindex).</summary>
     internal const string Robots = "User-agent: *\nDisallow: /\n";
 
-    /// <summary>Round WB7b: once the site is public and indexed, everything but the signed-in and admin paths.</summary>
-    internal const string RobotsIndexed =
-        "User-agent: *\nDisallow: /admin\nDisallow: /account\nDisallow: /get\nDisallow: /signin\nDisallow: /_blazor\n";
+    /// <summary>Round WB7b: once the site is public and indexed, everything but the signed-in and admin paths. Round
+    /// WR: /get's page is public (its download, link and update paths under /get/ are not); /redeem is a sign-in's.
+    /// </summary>
+    internal const string RobotsIndexed = "User-agent: *\nDisallow: /admin\nDisallow: /account\nDisallow: /get/\n"
+        + "Disallow: /redeem\nDisallow: /signin\nDisallow: /_blazor\n";
 
     /// <summary>
     /// <c>/robots.txt</c>, and <c>/healthz</c> for the box (<c>ssx3-ops web status</c>): the web is up, and what it

@@ -1,6 +1,7 @@
 @page "/signin/denied/{Why}"
 @* Round WB2 (WEB.md 3.6): why a sign-in didn't happen. The hub decides who may sign in; each reason says only what
-   the rider can do about it. *@
+   the rider can do about it. Round WR: "invite" (no account) points at the redeem page, where Discord's sign-in now
+   goes on its own. *@
 
 <PageTitle>Not signed in - SSX3+</PageTitle>
 
@@ -9,7 +10,13 @@
     <HubPanel Cut="HubCut.M" Class="site-prose">
         <h2 class="hub-title">@Title</h2>
         <p class="site-text">@Text</p>
-        <p><HubButton Kind="HubButtonKind.Secondary" Href="">Home</HubButton></p>
+        <p class="site-actions">
+            @if (Why == "invite")
+            {
+                <HubButton Href="redeem">Redeem your invite</HubButton>
+            }
+            <HubButton Kind="HubButtonKind.Secondary" Href="">Home</HubButton>
+        </p>
     </HubPanel>
 </div>
 
@@ -31,8 +38,7 @@
     {
         "banned" => "This Discord account is banned from the alpha. If you think that's a mistake, ask the alpha's "
             + "team.",
-        "invite" => "This Discord account has no SSX3+ account yet. Accounts start in the game: redeem your "
-            + "invite in the game's sign-in, then sign in here.",
+        "invite" => "This Discord account has no SSX3+ account yet. Redeem your invite to make one.",
         "cancelled" => "Discord didn't share your account, so you aren't signed in. You can try again any time.",
         "unavailable" => "The website couldn't reach the game server, or signing in on the website is off. Try again "
             + "later; the game's own sign-in is not affected.",

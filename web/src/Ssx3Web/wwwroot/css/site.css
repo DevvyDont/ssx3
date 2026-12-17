@@ -88,6 +88,8 @@
 .site-label { font-weight: 600; color: var(--ink); }
 .site-input { min-height: 44px; padding: 8px 12px; font: inherit; color: var(--ink);
   background: rgb(2 18 30 / .72); border: 1px solid var(--panel-line); border-radius: 0; }
+/* Round WR: the redeem page's invite code, as the hub's code cells read (WEB.md 6.14). */
+.site-input--code { max-width: 16ch; text-transform: uppercase; letter-spacing: .12em; }
 .site-input:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; border-color: var(--white); }
 .site-help { margin: 0; color: var(--muted); font-size: 15px; }
 .site-error { margin: 0; color: var(--gap); font-weight: 600; }

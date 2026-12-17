@@ -165,6 +165,19 @@ public sealed partial class HubClient
             new HubWrite(actor, reason), HubJson.Default.HubAccountChanged, cancel);
     }
 
+    /// <summary>
+    /// Round WR (WEB.md 6.14; HUB.md 34.1): a new tester's account, made by the hub with the game's own rules
+    /// (POST /i/v1/accounts/redeem): the Discord id with no account, the invite as typed, the rider name, and the
+    /// caller's address (the hub's per-address invite limit). <c>changed</c> false: the Discord id already had an
+    /// account (that one, untouched). The actor is 0: no account acts yet.
+    /// </summary>
+    public Task<HubResult<HubAccountChanged>> RedeemAsync(string discordId, string discordUsername, string invite,
+        string name, string? address, CancellationToken cancel = default) =>
+        WriteAsync(HttpMethod.Post, "i/v1/accounts/redeem",
+            JsonSerializer.SerializeToUtf8Bytes(new HubRedeemBody(discordId, discordUsername, invite, name, address),
+                HubJson.Default.HubRedeemBody),
+            new HubWrite(0, "redeem an invite on the website"), HubJson.Default.HubAccountChanged, cancel);
+
     /// <summary>Signs one of an account's devices out (DELETE /i/v1/accounts/{id}/families/{family}).</summary>
     public Task<HubResult<HubAccountChanged>> SignOutDeviceAsync(long id, string family, long actor, string reason,
         CancellationToken cancel = default) =>

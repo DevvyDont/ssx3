@@ -2121,6 +2121,7 @@ class State:
         # round AH: the alpha's invites (hash -> record), banned Discord ids (no account yet), OAuth states and invite
         # tickets in flight (one-time, 10 min), the maintenance message, the race cap, crash reports a day
         self.invites, self.bans, self.oauth, self.tickets = {}, {}, {}, {}
+        self.redeem_tries = {}                  # round WR: Discord id -> [wrong invite codes, the last one's time]
         self.maintenance, self.max_races, self.crashes = "", 0, {}
         self.waiting = False                    # Quick Match waits for a free race server (the cap)
         self.prefs_imported_at = 0.0            # round R1: the website's profile prefs imported (0: not yet: every
@@ -3039,13 +3040,12 @@ def flow_invite(form):
     if d is None:
         S.tickets.pop(ticket, None)
         return 410, "The game's code expired. Start the sign-in again in the game.", ""
-    raw = re.sub(r"[^A-Z0-9]", "", form.get("invite", [""])[0][:40].upper())
-    code = f"{raw[:5]}-{raw[5:]}"
-    inv = S.invites.get(digest(code))
+    inv = invite_find(form.get("invite", [""])[0])
     acc = S.identities.get(digest("discord:" + t["discord"]))
-    if acc is None and (inv is None or inv["used_by"]):
+    refused = invite_refusal(inv) if acc is None else None
+    if refused is not None:
         d.tries += 1                            # (per game code: a new trip through Discord does not reset it)
-        why = "That invite code was already used." if inv else "That invite code isn't valid."
+        why = refused[1]
         log(f"auth: an invite refused for Discord id {t['discord']} ({'used' if inv else 'unknown'}, try {d.tries})")
         if d.tries >= INVITE_TRIES:
             S.tickets.pop(ticket, None)
@@ -3055,15 +3055,94 @@ def flow_invite(form):
                                                               who=html.escape(t["name"] or t["discord"]))
     S.tickets.pop(ticket, None)
     if acc is None:                             # (another sign-in may have bound this id meanwhile: that account)
-        acc = Account(S.next_id, "", "discord")
-        S.next_id += 1
-        acc.discord_id, acc.discord_name, acc.invite = t["discord"], t["name"], inv["note"]
-        S.accounts[acc.id] = acc
-        S.identities[digest("discord:" + t["discord"])] = acc
-        inv.update(used_by=acc.id, used_at=time.time())
-        log(f"account {acc.id}: new (Discord id {t['discord']}, invite {inv['note']!r})")
+        acc = account_invited(t["discord"], t["name"], inv)
     approve_account(d, acc)
     return 200, "Welcome to the SSX 3 alpha. Go back to the game: pick your rider name there.", ""
+
+
+# ---- round WR: an invite redeemed on the website (WEB.md 6.14; HUB.md 34.1) ------------------------------------------
+#
+# The website signs a new tester in with Discord, then asks for the invite code and a rider name and calls POST
+# /i/v1/accounts/redeem. The game's invite page (flow_invite) and this call share the invite's reading
+# (invite_find, invite_refusal) and the account's making (account_invited: the identity hash digest("discord:" + id),
+# the Discord id and username kept for the admin, the invite spent); the name is PUT /v1/me/name's (name_verdict,
+# name_take). The game's sign-in later finds the Discord id bound and the name set, and skips both.
+
+REDEEM_LOCK = FLOW_TTL              # a Discord id's redeems refused this long after its INVITE_TRIES-th wrong code
+
+
+def invite_find(text):
+    """Round WR: the invite TEXT names (as typed: any case, the dash optional, other characters dropped).
+    @return its record in S.invites, or None"""
+    raw = re.sub(r"[^A-Z0-9]", "", str(text)[:40].upper())
+    return S.invites.get(digest(f"{raw[:5]}-{raw[5:]}"))
+
+
+def invite_refusal(inv):
+    """Round WR: why the invite INV (invite_find's) can't make an account: (word, message), or None (it can)."""
+    if inv is None:
+        return "invite_invalid", "That invite code isn't valid."
+    if inv["used_by"]:
+        return "invite_used", "That invite code was already used."
+    return None
+
+
+def account_invited(did, dname, inv):
+    """Round WR (round AH's flow_invite, moved here for both callers): a new account for the Discord id DID (DNAME:
+    its username, for the admin), bound by its identity hash, with the invite INV spent. The rider name comes after
+    (the game's PUT /v1/me/name, or the website's redeem). @return the account"""
+    acc = Account(S.next_id, "", "discord")
+    S.next_id += 1
+    acc.discord_id, acc.discord_name, acc.invite = did, dname, inv["note"]
+    S.accounts[acc.id] = acc
+    S.identities[digest("discord:" + did)] = acc
+    inv.update(used_by=acc.id, used_at=time.time())
+    log(f"account {acc.id}: new (Discord id {did}, invite {inv['note']!r})")
+    save_state()
+    return acc
+
+
+def redeem(did, dname, code, name, addr=""):
+    """Round WR: the website's account creation (POST /i/v1/accounts/redeem; under LOCK). In order: the Discord id
+    DID banned (or its account): 403 banned; an account already bound to it: that account (the website signs it in;
+    the invite is not spent, the name not set); the invite tries per address ADDR (the website's caller: the device
+    flow's bucket, --device-rate a minute; alpha mode, as there); DID locked after INVITE_TRIES wrong codes
+    (REDEEM_LOCK): 429 too_many_tries; the invite CODE (wrong or used: a wrong try for DID); the rider NAME as the
+    game's first name takes it (name_verdict; nothing is spent when it is refused); then account_invited and
+    name_take. @return (account, created)"""
+    acc = S.identities.get(digest("discord:" + did))
+    if did in S.bans or (acc is not None and acc.banned):
+        log("auth: a banned Discord id refused (the website's redeem)")
+        raise Fail(403, "banned", "This Discord account can't sign in to the alpha.")
+    if acc is not None:
+        return acc, False
+    if addr:
+        rate_check(("invite", rate_addr(addr)), ARGS.device_rate / 60.0, ARGS.device_rate)
+    now = time.time()
+    for k in [k for k, v in S.redeem_tries.items() if now >= v[1] + REDEEM_LOCK]:
+        del S.redeem_tries[k]
+    tries = S.redeem_tries.get(did, [0, 0.0])
+    if tries[0] >= INVITE_TRIES:
+        raise Fail(429, "too_many_tries", "Too many wrong invite codes. Try again in 10 minutes.",
+                   {"until": iso(tries[1] + REDEEM_LOCK)})
+    inv = invite_find(code)
+    refused = invite_refusal(inv)
+    if refused is not None:
+        S.redeem_tries[did] = tries = [tries[0] + 1, now]
+        log(f"auth: an invite refused for Discord id {did} ({'used' if inv else 'unknown'}, try {tries[0]}; "
+            "the website's redeem)")
+        if tries[0] >= INVITE_TRIES:
+            raise Fail(429, "too_many_tries", f"{refused[1]} Too many wrong codes: try again in 10 minutes.",
+                       {"until": iso(now + REDEEM_LOCK)})
+        raise Fail(400 if refused[0] == "invite_invalid" else 409, refused[0], refused[1])
+    bad = name_verdict(name)
+    if bad is not None:
+        word, extra = name_answer(bad)
+        raise Fail(400 if word == "invalid" else 409, word, bad.message, extra)
+    S.redeem_tries.pop(did, None)
+    acc = account_invited(did, dname, inv)
+    name_take(acc, name)
+    return acc, True
 
 
 def crash_intake(acc, body):
@@ -15725,6 +15804,20 @@ def internal_writes(method, r, body, who, path):
     """The writes (with --internal-writes; WHO: internal_writer's caller); R: the path after /i/v1. Idempotent where
     it fits: each answers the object's new state and "changed". @return (status, object, headers), or None"""
     ok = (lambda obj: (200, obj, {"Cache-Control": "no-store"}))
+    if r == ["accounts", "redeem"] and method == "POST":
+        # round WR (WEB.md 6.14): a new tester's account from the website: Discord id, invite, rider name (redeem;
+        # X-Actor 0: no account yet). The invite's code is in no log line
+        body_fields(body, {"discord_id": str, "discord_username": str, "invite": str, "name": str, "addr": str},
+                    ("discord_id", "invite", "name"))
+        did = body["discord_id"]
+        if not re.fullmatch(r"[0-9]{1,20}", did):
+            raise Fail(400, "bad_request", "discord_id: 1-20 digits.")
+        dname = "".join(ch for ch in body.get("discord_username", "") if ch.isprintable())[:40]
+        with LOCK:
+            acc, created = redeem(did, dname, body["invite"][:64], body["name"][:64], body.get("addr", "")[:64])
+            internal_did(method, path, who, f"account {acc.id} made, invite {acc.invite!r}" if created
+                         else f"account {acc.id} already bound: no change")
+            return ok({"account": account_json(acc, detail=True), "changed": created})
     if len(r) == 3 and r[0] == "accounts" and r[2] == "profile-prefs" and method == "PUT":
         with LOCK:                              # round R1 (RANKED.md 6.2, 6.5): the website's /account choice
             acc = acc_of(r[1])
@@ -16624,6 +16717,65 @@ def internal_self_test():
               any(i["note"] == "selftest" and not i["used"] for i in inv) and code not in json.dumps(inv))
         check("invites: withdrawn", call("DELETE", "/i/v1/invites/selftest")[1]["withdrawn"] == 1
               and call("DELETE", "/i/v1/invites/selftest")[1]["changed"] is False)
+        # 10b. round WR: an invite redeemed on the website (the device flow's invite and name rules, shared code)
+        def made(note):
+            return call("POST", "/i/v1/invites", {"note": note})[1]["invite"]["code"]
+
+        def redeem_(did, code, name, **more):
+            return call("POST", "/i/v1/accounts/redeem", dict({"discord_id": did, "discord_username": "WR tester",
+                                                               "invite": code, "name": name}, **more),
+                        actor="0", reason="redeem%20on%20the%20website")
+        wr_codes = [made("wr-ok"), made("wr-names"), made("wr-tries")]
+        new_id = S.next_id
+        st, d, _ = redeem_("200000000000000001", wr_codes[0].lower().replace("-", ""), "Newbie_1")
+        acc = (d or {}).get("account", {})
+        inv = {i["note"]: i for i in call("GET", "/i/v1/invites")[1]["items"]}
+        check(f"redeem: made, named, bound, the invite spent ({st} {d})", st == 200 and d["changed"] is True
+              and acc["id"] == new_id and acc["name"] == "Newbie_1" and acc["name_set"] and acc["invite"] == "wr-ok"
+              and acc["provider"] == "discord" and call("GET", "/i/v1/accounts/by-discord/200000000000000001")[1]
+              == {"status": "ok", "id": new_id} and inv["wr-ok"]["used_by"]["id"] == new_id
+              and S.accounts[new_id].discord_name == "WR tester" and S.accounts[new_id].name_changed > 0)
+        st, d, _ = redeem_("200000000000000001", wr_codes[1], "Other_1")
+        check("redeem: an id with an account: that account, nothing spent (changed false)", st == 200
+              and d["changed"] is False and d["account"]["id"] == new_id and d["account"]["name"] == "Newbie_1")
+        st, d, _ = redeem_("200000000000000002", wr_codes[0], "Newbie_2")
+        st2, d2, _ = redeem_("200000000000000002", "ZZZZZ-ZZZZZ", "Newbie_2")
+        check(f"redeem: a used code 409, an unknown one 400 ({st} {st2})", st == 409 and d["error"] == "invite_used"
+              and st2 == 400 and d2["error"] == "invite_invalid")
+        res = {n: redeem_("200000000000000003", wr_codes[1], n) for n in ("a", "a b", "admin", "zephyr", "Avalanche")}
+        inv = {i["note"]: i for i in call("GET", "/i/v1/invites")[1]["items"]}
+        check(f"redeem: the name rules, nothing spent ({ {n: r[1].get('error') for n, r in res.items()} })",
+              [r[0] for r in res.values()] == [400, 400, 409, 409, 409]
+              and [r[1]["error"] for r in res.values()] == ["invalid", "invalid", "reserved", "taken", "taken"]
+              and res["zephyr"][1]["suggestions"] and not inv["wr-names"]["used"]
+              and call("GET", "/i/v1/accounts/by-discord/200000000000000003")[1] == {"status": "none"})
+        check("redeem: banned ids 403", all(redeem_(i, wr_codes[1], "Newbie_3")[1].get("error") == "banned"
+                                            for i in ("100000000000009999", "100000000000001005")))
+        wrong = [redeem_("200000000000000004", "AAAAA-BBBBB", "Newbie_4")[0] for _ in range(5)]
+        st, d, _ = redeem_("200000000000000004", wr_codes[2], "Newbie_4")
+        check(f"redeem: 5 wrong codes, then 429 with until, a good code too ({wrong} {st})",
+              wrong == [400, 400, 400, 400, 429] and st == 429 and d["error"] == "too_many_tries" and d["until"]
+              and not {i["note"]: i for i in call("GET", "/i/v1/invites")[1]["items"]}["wr-tries"]["used"])
+        S.redeem_tries["200000000000000004"][1] -= REDEEM_LOCK
+        check("redeem: the lock ends", redeem_("200000000000000004", wr_codes[2], "Newbie_4")[0] == 200
+              and "200000000000000004" not in S.redeem_tries)
+        ARGS.alpha, ip_codes = True, []
+        try:
+            for n in range(6):
+                ip_codes.append(redeem_(f"20000000000000001{n}", "CCCCC-DDDDD", "Newbie_5", addr="198.51.100.7")[0])
+        finally:
+            ARGS.alpha = False
+        check(f"redeem: 5 invite tries a minute per address in alpha mode ({ip_codes})",
+              ip_codes == [400] * 5 + [429])
+        bad = [redeem_("x1", wr_codes[1], "Newbie_6"), redeem_("200000000000000020", wr_codes[1], "Newbie_6", x=1),
+               call("POST", "/i/v1/accounts/redeem", {"discord_id": "200000000000000020", "invite": "x"}, actor="0")]
+        INTERNAL["writes"] = False
+        off = redeem_("200000000000000020", wr_codes[1], "Newbie_6")
+        INTERNAL["writes"] = True
+        check("redeem: a bad id, an unknown field, no name 400; writes off 403",
+              [b[0] for b in bad] == [400, 400, 400] and off[0] == 403 and off[1]["error"] == "writes_off")
+        check("redeem: no code in the log", not any(c in out.getvalue() or c.replace("-", "") in out.getvalue()
+                                                    for c in wr_codes))
         st, d, _ = call("PUT", "/i/v1/maintenance", {"message": "Back soon"})
         check("maintenance on", st == 200 and d["maintenance"] == {"on": True, "message": "Back soon"}
               and call("GET", "/i/v1/status")[1]["maintenance"]["on"] is True)

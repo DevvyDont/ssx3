@@ -47,8 +47,8 @@ public sealed class AccountTests(SiteFixture site)
     [Theory]
     [InlineData("100000000000001005", "/signin/denied/banned")]   // 1005 Hailstorm, banned
     [InlineData("100000000000009999", "/signin/denied/banned")]   // a banned Discord id with no account
-    [InlineData("100000000000005555", "/signin/denied/invite")]   // no account
-    [InlineData("100000000000001006", "/signin/denied/invite")]   // 1006 Gone_Rider, deleted
+    [InlineData("100000000000005555", "/redeem")]                 // no account: round WR's redeem page
+    [InlineData("100000000000001006", "/redeem")]                 // 1006 Gone_Rider, deleted
     [InlineData(null, "/signin/denied/cancelled")]                // refused at Discord
     public async Task Only_the_hubs_ok_signs_in(string? discordId, string page)
     {

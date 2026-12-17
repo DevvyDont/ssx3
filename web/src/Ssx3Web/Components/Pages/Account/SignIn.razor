@@ -1,7 +1,7 @@
 @page "/signin"
 @* Round WB2 (WEB.md 3.6, 4): signing in to the website with Discord, the same Discord application as the game's
-   sign-in. The website creates no accounts: a Discord account the game server doesn't know is told how to join
-   (Denied). *@
+   sign-in. Round WR (WEB.md 6.14): a Discord account the game server doesn't know goes on to redeem an invite
+   (RedeemPage), which makes its account. *@
 @inject HubSecrets Secrets
 
 <PageTitle>Sign in - SSX3+</PageTitle>
@@ -15,12 +15,12 @@
         }
         else if (Secrets.HasDiscord)
         {
-            <p class="site-text">Sign in with the Discord account you use in the game. Discord tells the website your
-                Discord id only; the website keeps a sign-in cookie on this browser until you sign out.</p>
+            <p class="site-text">Sign in with the Discord account you use in the game. The website keeps a sign-in
+                cookie on this browser until you sign out.</p>
             @* A full page load, not Blazor's enhanced navigation: the answer is a redirect to Discord. *@
             <p><HubButton Href="@DiscordUrl" data-enhance-nav="false">Sign in with Discord</HubButton></p>
-            <p class="site-text hub-muted">New to the alpha? Accounts start in the game: redeem your invite in the
-                game's sign-in first.</p>
+            <p class="site-text hub-muted" data-test="new">New, with an invite? Sign in with Discord, then redeem
+                it.</p>
         }
         else
         {

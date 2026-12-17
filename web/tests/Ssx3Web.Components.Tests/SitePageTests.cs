@@ -87,7 +87,7 @@ public sealed class SitePageTests : HubTestContext
         UseHub(FakeHub.StatusJson);
         var cut = Render<SiteLayout>(p => p.Add(l => l.Body, (RenderFragment)(b => b.AddContent(0, "page"))));
         Assert.Equal("SSX3+", cut.Find(".site-brand").TextContent);              // round WHB
-        Assert.Equal(["Home", "Status", "Sign in"], cut.FindAll(".site-nav a").Select(a => a.TextContent));
+        Assert.Equal(["Home", "Status", "Get SSX3+", "Sign in"], cut.FindAll(".site-nav a").Select(a => a.TextContent));
         Assert.Equal("page", cut.Find(".site-nav a[aria-current=page]").GetAttribute("aria-current"));
         var state = cut.Find(".site-header__state");
         Assert.Equal("status", state.GetAttribute("href"));

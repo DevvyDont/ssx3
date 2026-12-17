@@ -100,6 +100,17 @@ public sealed record HubRenameBody(
     [property: System.Text.Json.Serialization.JsonIgnore(
         Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] bool? Force = null);
 
+/// <summary>Round WR (WEB.md 6.14): POST /i/v1/accounts/redeem's body [RedeemBody]: a Discord id with no account
+/// yet, its username (kept for the admin, as the game's sign-in keeps it), the invite as typed, the rider name, and
+/// the caller's address for the hub's per-address invite limit (never stored).</summary>
+public sealed record HubRedeemBody(
+    string DiscordId,
+    string DiscordUsername,
+    string Invite,
+    string Name,
+    [property: System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Addr = null);
+
 // Round WB3 (WEB.md 3.7, 4 "/admin"): the admin panel's reads and writes.
 
 /// <summary>An account in the admin list [AccountListed]. The Discord id and name are shown only to staff with the

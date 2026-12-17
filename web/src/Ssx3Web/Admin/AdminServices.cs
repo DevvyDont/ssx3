@@ -40,6 +40,7 @@ public static partial class AdminServices
         services.AddSingleton<Ssx3Web.Downloads.ClientDownloads>();   // round WB6b: the zip /get serves
         services.AddSingleton<Ssx3Web.Downloads.GameReleases>();      // round PNV: built-in + downloaded releases
         services.AddSingleton<LinkStore>();         // round LW: the launcher's links and link requests
+        services.AddSingleton<Ssx3Web.Account.RedeemStore>();     // round WR: invites redeemed here
         services.AddSingleton<Ssx3Web.Downloads.UpdateChannel>();     // round LW: the launcher's update channel
         services.AddSingleton<Ssx3Web.Downloads.LinkedAccounts>();    // round LW: a linked account's standing
         services.AddSingleton<StaffAccess>();

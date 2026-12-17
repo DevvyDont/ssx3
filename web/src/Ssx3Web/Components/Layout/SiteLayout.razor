@@ -3,7 +3,7 @@
    "Sign in", or the rider's account. Round WB3: "Admin" for staff (web.db, read per page). Round WB5a:
    "Leaderboards" for whoever may see them (signed in until the site is public). Round WHB (review/home/B3; WEB.md 6.11):
    the SSX3+ brand (its badge and name), the signed-in rider's chip (their profile; hidden on a phone, where the
-   header keeps the server's), and the footer naming SSX3+. *@
+   header keeps the server's), and the footer naming SSX3+. Round WR: "Get SSX3+" (/get, public since WR). *@
 @inherits LayoutComponentBase
 @inject HubStatusService ServerStatus
 @inject StaffAccess Access
@@ -24,6 +24,7 @@
                         <li><a href="leaderboards" aria-current="@Current("leaderboards", prefix: true)">Leaderboards</a></li>
                     }
                     <li><a href="status" aria-current="@Current("status")">Status</a></li>
+                    <li><a href="get" aria-current="@Current("get")">Get SSX3+</a></li>
                     @if (staff)
                     {
                         <li><a href="admin" aria-current="@Current("admin")" data-enhance-nav="false">Admin</a></li>

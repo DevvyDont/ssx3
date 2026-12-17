@@ -1133,6 +1133,82 @@
         }
       }
     },
+    "/i/v1/accounts/redeem": {
+      "post": {
+        "operationId": "redeemAccount",
+        "summary": "Round WR (HUB.md 40.5): an account from an invite, by the game's invite and name rules.",
+        "description": "Made: changed true. The Discord id had an account: that one, changed false.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XActor"
+          },
+          {
+            "$ref": "#/components/parameters/XReason"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedeemBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "banned, or writes_off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "invite_used, reserved or taken.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "too_many_tries or rate_limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/i/v1/accounts/{id}/profile-prefs": {
       "put": {
         "operationId": "putAccountProfilePrefs",
@@ -2260,6 +2336,11 @@
           },
           "until": {
             "$ref": "#/components/schemas/Time"
+          },
+          "retry_ms": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "rate_limited: when to try again, in ms."
           }
         },
         "required": [
@@ -5080,6 +5161,38 @@
           }
         },
         "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "RedeemBody": {
+        "type": "object",
+        "description": "Round WR: POST /i/v1/accounts/redeem's body.",
+        "properties": {
+          "discord_id": {
+            "type": "string",
+            "pattern": "^[0-9]{1,20}$"
+          },
+          "discord_username": {
+            "type": "string",
+            "description": "Kept for the admin (printable, 40 characters)."
+          },
+          "invite": {
+            "type": "string",
+            "description": "As typed: any case, the dash optional. Never logged."
+          },
+          "name": {
+            "type": "string",
+            "description": "The rider name (the game's rules: 3-12 of letters, digits, - and _)."
+          },
+          "addr": {
+            "type": "string",
+            "description": "The caller's address, for the per-address invite limit (never stored)."
+          }
+        },
+        "required": [
+          "discord_id",
+          "invite",
           "name"
         ],
         "additionalProperties": false

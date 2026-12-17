@@ -192,10 +192,10 @@ public sealed class AccountTests : HubTestContext
     {
         UseHub(StatusJson);
         RenderFragment body = b => b.AddContent(0, "page");
-        Assert.Equal(["Home", "Status", "Sign in"],
+        Assert.Equal(["Home", "Status", "Get SSX3+", "Sign in"],
             Render<SiteLayout>(p => p.Add(l => l.Body, body)).FindAll(".site-nav a").Select(a => a.TextContent));
         SignIn(1001, "Zephyr");
-        Assert.Equal(["Home", "Leaderboards", "Status", "Account"],
+        Assert.Equal(["Home", "Leaderboards", "Status", "Get SSX3+", "Account"],
             Render<SiteLayout>(p => p.Add(l => l.Body, body)).FindAll(".site-nav a").Select(a => a.TextContent));
     }
 }

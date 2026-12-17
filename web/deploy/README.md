@@ -246,3 +246,21 @@ website shows in between. The import runs **once**, with the hub stopped, and ne
    another rider, and sees their own stats marked "Only you see"; a rider who never hid them shows their totals;
    `/ranked` lists the placed riders (or "No one is placed ... yet"); `/account`'s Hide my stats saves, and the game's
    Profile tab shows the same choice.
+
+## Accounts on the website (round WR; with the hub release that has the redeem call; in this order)
+
+A new tester makes their account on the website: Discord's sign-in, then "Redeem your invite" (`/redeem`: the invite
+code and the rider name), then `/get` (docs/online/WEB.md 6.14). The hub makes the account
+(`POST /i/v1/accounts/redeem`, docs/online/HUB.md 40.5), so **the hub's release comes first, or with it**.
+
+1. **The hub's release** with round WR's hub (its own runbook, OPS.md). The hub needs `SSX3_INTERNAL_WRITES=1`
+   (round WB3a's step 2; on since WB2); without it `/redeem` says "Accounts can't be made right now".
+2. **The web release** with round WR's pages: steps 3 and 4 of the first install. No web.db or web.env change
+   (`Site__RedeemPerMinute` may lower the site's 10 submits a minute per caller). On an older hub `/redeem` says
+   "Accounts can't be made on the website yet" (the hub's 404) and a new tester redeems in the game, as before.
+3. **Check it:** `/get` answers 200 signed out with "Sign in with Discord" and "Have an invite? Sign in to redeem
+   it"; `/get/download/ID` signed out still redirects to `/signin`; `/redeem?code=AAAAA-BBBBB` answers a 302 to
+   `/redeem` with the cookie `__Host-ssx3web-invite`. The first real tester's redeem: the admin's invite list shows the
+   invite used, and the tester signs in to the game with the same Discord account.
+4. **Hand out:** an invite's code as before, or the link `https://SITE/redeem?code=XXXXX-XXXXX` (the code never
+   reaches a log: the site drops it from the address at once; Caddy writes no access log).

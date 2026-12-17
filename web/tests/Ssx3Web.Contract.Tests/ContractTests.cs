@@ -144,6 +144,15 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
         new("voidRace", "POST", "/i/v1/races/race99_37499_20260101-000000/void", 404),
         new("deleteAccount", "POST", "/i/v1/accounts/1009/delete", 200),
         new("deleteAccount", "POST", "/i/v1/accounts/1009/delete", 404),
+        // Round WR: redeem's refusals and an id that has an account (the made account: Redeem_makes_an_account_...)
+        new("redeemAccount", "POST", "/i/v1/accounts/redeem", 400,
+            """{"discord_id": "200000000000000001", "invite": "AAAAA-BBBBB", "name": "Newbie_1"}"""),
+        new("redeemAccount", "POST", "/i/v1/accounts/redeem", 400,
+            """{"discord_id": "200000000000000001", "invite": "AAAAA-BBBBB", "name": "Newbie_1", "x": 1}"""),
+        new("redeemAccount", "POST", "/i/v1/accounts/redeem", 403,
+            """{"discord_id": "100000000000009999", "invite": "AAAAA-BBBBB", "name": "Newbie_1"}"""),
+        new("redeemAccount", "POST", "/i/v1/accounts/redeem", 200,
+            """{"discord_id": "100000000000001001", "invite": "AAAAA-BBBBB", "name": "Newbie_1"}"""),
     ];
 
     /// <summary>The contract uses only its keyword subset, and every reference resolves.</summary>
@@ -212,6 +221,43 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
         Assert.True(problems.Count == 0, string.Join("\n", problems));
         // The second rename and the second ban changed nothing (HUB.md 40.3).
         Assert.Equal([true, false], changed.Take(2));
+    }
+
+    /// <summary>Round WR (HUB.md 40.5): an invite redeemed: the account made with its name (changed true), the code
+    /// used once, a taken name refused with nothing spent; and the site's client reads the made account.</summary>
+    [Fact]
+    public async Task Redeem_makes_an_account_by_the_hubs_rules()
+    {
+        async Task<string> InviteAsync(string note) => (await write.CallAsync("POST", "/i/v1/invites",
+            $$"""{"note": "{{note}}"}""")).Json!.Value.GetProperty("invite").GetProperty("code").GetString()!;
+        async Task<Reply> RedeemAsync(string discordId, string code, string name, int status)
+        {
+            var body = JsonSerializer.Serialize(new Dictionary<string, string>
+            {
+                ["discord_id"] = discordId, ["discord_username"] = "Contract", ["invite"] = code, ["name"] = name,
+            });
+            var reply = await write.CallAsync("POST", "/i/v1/accounts/redeem", body, actor: "0",
+                reason: "redeem%20an%20invite%20on%20the%20website");
+            Assert.Empty(Expect.Matches(new Case("redeemAccount", "POST", "/i/v1/accounts/redeem", status, body),
+                reply));
+            return reply;
+        }
+        var code = await InviteAsync("contract-redeem");
+        var made = (await RedeemAsync("200000000000000071", code.ToLowerInvariant().Replace("-", ""), "Redeemer",
+            200)).Json!.Value;
+        Assert.True(made.GetProperty("changed").GetBoolean());
+        var account = made.GetProperty("account");
+        Assert.Equal(("Redeemer", true, "contract-redeem"), (account.GetProperty("name").GetString(),
+            account.GetProperty("name_set").GetBoolean(), account.GetProperty("invite").GetString()));
+        Assert.Equal("invite_used", (await RedeemAsync("200000000000000072", code, "Redeemer2", 409)).Json!.Value
+            .GetProperty("error").GetString());
+        var other = await InviteAsync("contract-redeem-2");
+        Assert.Equal("taken", (await RedeemAsync("200000000000000072", other, "redeemer", 409)).Json!.Value
+            .GetProperty("error").GetString());
+        var client = await write.Client().RedeemAsync("200000000000000072", "Contract", other, "Redeemer2", "192.0.2.9",
+            TestContext.Current.CancellationToken);
+        Assert.Equal((HubOutcome.Ok, true, "Redeemer2"), (client.Outcome, client.Value!.Changed,
+            client.Value.Account.Name));
     }
 
     /// <summary>The bearer, and a write's headers, are checked before anything else (HUB.md 40.2).</summary>

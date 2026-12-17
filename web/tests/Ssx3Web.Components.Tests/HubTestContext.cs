@@ -51,6 +51,7 @@ public abstract class HubTestContext : BunitContext
         Services.AddSingleton<DeletionStore>();
         Services.AddSingleton<SessionStore>();
         Services.AddSingleton<LinkStore>();         // round LW
+        Services.AddSingleton(_ => new Ssx3Web.Account.RedeemStore(Clock, DataProtection, Configuration));  // WR
         Services.AddSingleton<WebExport>();
         Services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(Configuration);
         Services.AddSingleton<Ssx3Web.Downloads.ClientDownloads>();
@@ -99,6 +100,10 @@ public abstract class HubTestContext : BunitContext
 
     /// <summary>The test's web.db, in memory.</summary>
     protected WebDb Db { get; } = new(null);
+
+    /// <summary>Round WR: the test's data protection (the redeem page's invite cookie).</summary>
+    internal Microsoft.AspNetCore.DataProtection.IDataProtectionProvider DataProtection { get; } =
+        new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider();
 
     /// <summary>The test's clock (the stores' and the admin path's).</summary>
     internal FakeHub.StepTime Clock { get; } = new();

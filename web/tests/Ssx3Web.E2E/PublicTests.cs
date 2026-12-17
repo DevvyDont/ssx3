@@ -41,7 +41,7 @@ public sealed class PublicTests(SiteFixture site)
 
     [Theory]
     [InlineData("/account")]
-    [InlineData("/get")]
+    [InlineData("/get/download/0.6.2-alpha%2Ba70a1d1c")]      // round WR: /get's page is public, its download not
     [InlineData("/admin")]
     [InlineData("/account/export")]
     public async Task The_signed_in_paths_still_need_a_sign_in(string path)
@@ -59,6 +59,8 @@ public sealed class PublicTests(SiteFixture site)
         var robots = await http.GetStringAsync(new Uri(site.PublicUrl, "/robots.txt"), Cancel);
         Assert.Contains("Disallow: /admin\n", robots, StringComparison.Ordinal);
         Assert.Contains("Disallow: /account\n", robots, StringComparison.Ordinal);
+        Assert.Contains("Disallow: /get/\n", robots, StringComparison.Ordinal);       // round WR: not /get's page
+        Assert.DoesNotContain("Disallow: /get\n", robots, StringComparison.Ordinal);
         Assert.DoesNotContain("Disallow: /\n", robots, StringComparison.Ordinal);
         var closed = await http.GetStringAsync(new Uri(site.ProdUrl, "/robots.txt"), Cancel);
         Assert.Equal("User-agent: *\nDisallow: /\n", closed);                      // the private site's

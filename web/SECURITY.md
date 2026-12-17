@@ -280,6 +280,25 @@ walk, then keep one version throughout.
 - **No secret in a log:** no key, link code or user code in any log line (LinkTests: every category at Trace; the
   E2E site's own output). JSON errors only; nothing echoes a secret back.
 
+## In place since WR (accounts and invites on the website)
+
+- **Who may make an account is still the hub's call** (`POST /i/v1/accounts/redeem`: the device flow's invite rules,
+  the game's name rules; bearer secret, writes on). The website only signs in what the hub made (V4): a Discord id
+  with no account gets `/redeem`, never a session.
+- **The Discord id stays on the server** while the tester redeems: in memory (`RedeemStore`, 10 minutes, at most
+  2,000), found by a 128-bit random ticket in `__Host-ssx3web-redeem` (Secure, HttpOnly, Lax). No cookie holds the id
+  and no page shows it. Made, banned or too many tries: the ticket and both cookies go.
+- **The invite code is in no log, address or referrer:** an invite link's code moves into `__Host-ssx3web-invite`
+  (Data Protection, 30 minutes) and the answer is a redirect to `/redeem` before anything renders; the form posts it
+  (static SSR, antiforgery). The E2E checks both the site's and the hub's output for it.
+- **Limits (V11):** the hub's (5 wrong codes per Discord id, then 10 minutes; the per-address invite bucket in alpha
+  mode); the site's (10 submits per ticket, then a new Discord sign-in; `Site:RedeemPerMinute`, 10, per caller; the
+  sign-in and page limits). A name is checked before a code is tried.
+- **`/get` is public; its download is not:** the build, its facts, the guide and `/get/download/{id}` need a sign-in
+  as before (tested signed out on the published site).
+- **No new stored data:** the hub keeps what the game's sign-in kept; web.db is unchanged; the caller's address goes to
+  the hub for its limit, in memory only.
+
 ## ASVS chapters (4.0 numbering)
 
 - **V1 Architecture and threat modelling:** WEB.md 3 and 7's threat notes; level 1 walked in WB7c (ASVS.md).

@@ -1,0 +1,295 @@
+@page "/redeem"
+@* Round WR (WEB.md 6.14; the user, 2026-12-17: make the account and enter the invite on the website, then download
+   the launcher there): a Discord id with no account comes here from Discord's sign-in (SiteAuth; its pending
+   redemption waits on the server, RedeemStore). Two fields: the invite code and the rider name (the game's rules;
+   "Check name" shows whether it is free). "Create account" asks the hub to make the account (POST
+   /i/v1/accounts/redeem: the game's own invite and name code), signs the rider in and goes on to /get. An invite link
+   (/redeem?code=...) keeps its code in an encrypted cookie and drops it from the address at once, before anything is
+   rendered. Static SSR with a plain form; never cached; the code is in no log and no address. *@
+@using Microsoft.AspNetCore.Authentication
+@inject RedeemStore Redeems
+@inject HubClient Hub
+@inject HubSecrets Secrets
+@inject NavigationManager Navigation
+@inject IConfiguration Configuration
+@inject IServiceProvider Services
+
+<PageTitle>Redeem your invite - SSX3+</PageTitle>
+
+<HubPlate>Your invite</HubPlate>          @* "Redeem your invite" is too wide for the plate on a phone *@
+<div class="site-wrap site-stack">
+    @if (signedIn)
+    {
+        <HubPanel Title="You have an account" Cut="HubCut.M" Class="site-prose" data-test="has-account">
+            <p class="site-text">You're signed in: an invite is needed only once.</p>
+            <p><HubButton Href="get">Get SSX3+</HubButton></p>
+        </HubPanel>
+    }
+    else if (pending is null)
+    {
+        <HubPanel Title="Sign in with Discord first" Cut="HubCut.M" Class="site-prose" data-test="start">
+            @if (expired)
+            {
+                <p class="site-error" role="alert" data-test="expired">@expiredText</p>
+            }
+            <ol class="site-list">
+                <li>Sign in with the Discord account you'll use in the game.</li>
+                <li>Enter your invite code and pick your rider name.</li>
+                <li>Download SSX3+.</li>
+            </ol>
+            @if (inviteCode is not null)
+            {
+                <p class="site-help" data-test="saved">Your invite code is filled in after you sign in.</p>
+            }
+            @if (Secrets.HasDiscord)
+            {
+                @* A full page load, not Blazor's enhanced navigation: the answer is a redirect to Discord. *@
+                <p><HubButton Href="signin/discord?returnUrl=%2Fredeem"
+                              data-enhance-nav="false">Sign in with Discord</HubButton></p>
+            }
+            else
+            {
+                <p class="site-notice">Signing in on the website isn't available right now.</p>
+            }
+        </HubPanel>
+    }
+    else
+    {
+        <HubPanel Title="Create your account" Cut="HubCut.L" Class="site-prose" data-test="redeem">
+            <p class="site-text">Discord account: <strong>@(pending.DiscordName.Length > 0 ? pending.DiscordName
+                : "signed in")</strong>. The game signs in with it too.</p>
+            @if (error is not null)
+            {
+                <p class="site-error" role="alert" data-test="error">@error</p>
+            }
+            <form method="post" @formname="redeem" @onsubmit="SubmitAsync" class="site-form">
+                <AntiforgeryToken />
+                <label class="site-label" for="redeem-code">Invite code</label>
+                <input id="redeem-code" class="site-input site-input--code" name="Code" value="@inviteCode"
+                       autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="16"
+                       placeholder="XXXXX-XXXXX" required
+                       aria-describedby="@Described("redeem-code", codeError)" />
+                <p id="redeem-code-help" class="site-help">10 letters and digits, as you got it.</p>
+                @if (codeError is not null)
+                {
+                    <p id="redeem-code-error" class="site-error" role="alert" data-test="code-error">@codeError</p>
+                }
+                <label class="site-label" for="redeem-name">Rider name</label>
+                <input id="redeem-name" class="site-input" name="Name" value="@name" autocomplete="off"
+                       spellcheck="false" minlength="3" maxlength="12" pattern="[A-Za-z0-9_\-]{3,12}" required
+                       aria-describedby="@Described("redeem-name", nameError)" />
+                <p id="redeem-name-help" class="site-help">3 to 12 letters, digits, - or _. Everyone sees it.</p>
+                @if (nameError is not null)
+                {
+                    <p id="redeem-name-error" class="site-error" role="alert" data-test="name-error">@nameError</p>
+                    @if (suggestions is { Count: > 0 })
+                    {
+                        <p class="site-help" data-test="suggestions">Free names: @string.Join(", ", suggestions)</p>
+                    }
+                }
+                else if (nameFree)
+                {
+                    <p class="site-notice site-notice--good" role="status" data-test="name-free">@name is free.</p>
+                }
+                <p class="site-actions">
+                    <HubButton Type="submit" name="Action" value="create" data-test="create">Create account</HubButton>
+                    <HubButton Type="submit" Kind="HubButtonKind.Secondary" name="Action" value="check" formnovalidate
+                               data-test="check">Check name</HubButton>
+                </p>
+            </form>
+        </HubPanel>
+    }
+</div>
+
+@code {
+    private bool signedIn;
+    private RedeemStore.Pending? pending;
+    private bool expired;
+    private string expiredText = "Your sign-in expired. Sign in with Discord again.";
+    private string? inviteCode;
+    private string name = "";
+    private string? error;
+    private string? codeError;
+    private string? nameError;
+    private bool nameFree;
+    private IReadOnlyList<string>? suggestions;
+
+    [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
+
+    [CascadingParameter] private HttpContext? Context { get; set; }
+
+    /// <summary>An invite link's code (read once, then dropped from the address).</summary>
+    [SupplyParameterFromQuery(Name = "code")] private string? LinkCode { get; set; }
+
+    [SupplyParameterFromForm(FormName = "redeem")] private string? Code { get; set; }
+
+    [SupplyParameterFromForm(FormName = "redeem")] private string? Name { get; set; }
+
+    [SupplyParameterFromForm(FormName = "redeem", Name = "Action")] private string? Choice { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        if (Context is { } http)
+        {
+            http.Response.Headers.CacheControl = "no-store";          // a sign-in in progress: never kept anywhere
+        }
+        signedIn = Auth is not null && (await Auth).User.AccountId() is not null;
+        if (LinkCode is not null)
+        {
+            // An invite link: its code into the encrypted cookie (when it reads as one), then the same page without
+            // it, so the code stays in no address, history or referrer.
+            if (!signedIn && RedeemStore.NormalizeCode(LinkCode) is { } linked && Context is { } h)
+            {
+                h.Response.Cookies.Append(RedeemStore.CodeCookieName, Redeems.ProtectCode(linked),
+                    RedeemStore.Cookie(RedeemStore.CodeLifetime));
+            }
+            Navigation.NavigateTo("redeem");
+            return;
+        }
+        if (signedIn)
+        {
+            return;
+        }
+        var ticket = Context?.Request.Cookies[RedeemStore.CookieName];
+        pending = Redeems.Get(ticket);
+        expired = ticket is not null && pending is null;
+        if (expired)
+        {
+            Context!.Response.Cookies.Delete(RedeemStore.CookieName, RedeemStore.Cookie());
+        }
+        inviteCode = Redeems.UnprotectCode(Context?.Request.Cookies[RedeemStore.CodeCookieName]);
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (pending is null)
+        {
+            return;                                         // expired: the page says so and offers the sign-in
+        }
+        name = Name?.Trim() ?? "";
+        var typed = RedeemStore.NormalizeCode(Code);
+        inviteCode = typed ?? Code?.Trim();
+        if (Choice == "check")
+        {
+            await CheckNameAsync();
+            return;
+        }
+        if (typed is null)
+        {
+            codeError = "An invite code is 10 letters and digits: XXXXX-XXXXX.";
+            return;
+        }
+        if (!Redeems.TakeTry(pending.Ticket))
+        {
+            Forget();
+            expired = true;
+            expiredText = "Too many tries. Sign in with Discord again to try more.";
+            return;
+        }
+        if (!Redeems.TakeCaller(Context is null ? "-" : SiteLimits.Caller(Context)))
+        {
+            error = "Too many tries from your network. Wait a minute, then try again.";
+            return;
+        }
+        if (!await CheckNameAsync())
+        {
+            return;                                         // a name the hub would refuse: nothing tried
+        }
+        var address = Context?.Connection.RemoteIpAddress?.ToString();
+        var result = await Hub.RedeemAsync(pending.DiscordId, pending.DiscordName, typed, name, address, Cancel);
+        nameFree = false;
+        if (result is { Outcome: HubOutcome.Ok, Value: { } made })
+        {
+            var principal = await SiteAuth.PrincipalAsync(Services, made.Account, pending.DiscordId, pending.TwoFactor,
+                SiteAuth.RootAdmin(Configuration), Cancel);
+            Forget();
+            if (principal is null || Context is null)
+            {
+                Navigation.NavigateTo("signin/denied/unavailable");
+                return;
+            }
+            await Context.SignInAsync(SiteAuth.CookieScheme, principal);
+            Navigation.NavigateTo(made.Changed ? "get?welcome=1" : "get");
+            return;
+        }
+        if (result.Error == "banned")
+        {
+            Forget();
+            Navigation.NavigateTo("signin/denied/banned");
+            return;
+        }
+        switch (Refusal(result.Error, result.Message))
+        {
+            case (RedeemField.Code, var text):
+                codeError = text;
+                break;
+            case (RedeemField.Name, var text):
+                nameError = text;
+                break;
+            case (_, var text):
+                error = text;
+                break;
+        }
+    }
+
+    /// <summary>Where a refused redeem's words go.</summary>
+    public enum RedeemField
+    {
+        /// <summary>Above the form.</summary>
+        Form,
+
+        /// <summary>Under the invite code.</summary>
+        Code,
+
+        /// <summary>Under the rider name.</summary>
+        Name,
+    }
+
+    /// <summary>The hub's refusal of a redeem (its <paramref name="error"/> word and <paramref name="message"/>), as
+    /// the page says it, and where. @return the field and the words</summary>
+    public static (RedeemField Field, string Text) Refusal(string? error, string? message) => error switch
+    {
+        "invite_invalid" or "invite_used" or "too_many_tries" =>
+            (RedeemField.Code, message ?? "That code didn't work."),
+        "invalid" or "reserved" or "taken" => (RedeemField.Name, message ?? "That name can't be used."),
+        "rate_limited" => (RedeemField.Form, "Too many tries from your network. Wait a minute, then try again."),
+        "writes_off" => (RedeemField.Form, "Accounts can't be made right now. Try again later."),
+        "not_found" => (RedeemField.Form,                       // a hub from before round WR (its release goes first)
+            "Accounts can't be made on the website yet. Redeem your invite in the game's sign-in."),
+        _ => (RedeemField.Form, "The game server couldn't be reached. Try again later."),
+    };
+
+    /// <summary>The hub's word on the rider name (the game's rules): free, or why not, with free names for a taken
+    /// one. @return it is free</summary>
+    private async Task<bool> CheckNameAsync()
+    {
+        var check = await Hub.CheckNameAsync(name.Length == 0 ? "-" : name, Cancel);
+        if (check is not { Outcome: HubOutcome.Ok, Value: { } verdict })
+        {
+            error = "The game server couldn't be reached. Try again later.";
+            return false;
+        }
+        nameFree = verdict.Status == "free";
+        if (!nameFree)
+        {
+            nameError = verdict.Message;
+            suggestions = verdict.Suggestions;
+        }
+        return nameFree;
+    }
+
+    /// <summary>The pending redemption and both cookies, gone (the account is made, or can't be).</summary>
+    private void Forget()
+    {
+        Redeems.End(pending?.Ticket);
+        pending = null;
+        Context?.Response.Cookies.Delete(RedeemStore.CookieName, RedeemStore.Cookie());
+        Context?.Response.Cookies.Delete(RedeemStore.CodeCookieName, RedeemStore.Cookie());
+    }
+
+    private static string Described(string id, string? fieldError) =>
+        fieldError is null ? id + "-help" : $"{id}-help {id}-error";
+
+    private CancellationToken Cancel => Context?.RequestAborted ?? CancellationToken.None;
+}
