@@ -142,10 +142,10 @@ public sealed class BoardsTests(SiteFixture site)
         await Assertions.Expect(head.Locator("[data-test=unclaimed]")).ToBeVisibleAsync();
         await Assertions.Expect(head.Locator(".hero__pic")).ToHaveAttributeAsync("data-shot", "art");
         await Assertions.Expect(page.Locator("[data-test=board]")).ToHaveCountAsync(0);
-        await head.GetByRole(AriaRole.Link, new() { Name = "Backcountry" }).ClickAsync();
+        await head.GetByRole(AriaRole.Link, new() { Name = "Freestyle" }).ClickAsync();     // round WT: the modes
         await Assertions.Expect(page).ToHaveURLAsync(new Uri(site.ProdUrl,
             "/leaderboards/bcjam-abc1?peak=1&type=backcountry").ToString());
-        await Assertions.Expect(head.GetByRole(AriaRole.Link, new() { Name = "Backcountry" }))
+        await Assertions.Expect(head.GetByRole(AriaRole.Link, new() { Name = "Freestyle" }))
             .ToHaveAttributeAsync("aria-current", "page");
         await Assertions.Expect(head.Locator(".hero__type")).ToContainTextAsync("High score");
         await CheckAsync(page, errors, $"board-two-{width}");

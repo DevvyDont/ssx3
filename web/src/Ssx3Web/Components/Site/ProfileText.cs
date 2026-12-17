@@ -79,7 +79,8 @@ public static class ProfileText
         return query.Count == 0 ? path : path + "?" + string.Join('&', query);
     }
 
-    /// <summary>An event's name as the game says it (the hub's EVENT_NAMES).</summary>
+    /// <summary>An event's name as the game says it (the hub's EVENT_NAMES), but a backcountry or marathon course's
+    /// trick event is "Freestyle" (round WT: <see cref="BoardText.EventName(string, string)"/>).</summary>
     public static string EventName(string eventKind) => eventKind switch
     {
         "race" => "Race",
@@ -87,9 +88,9 @@ public static class ProfileText
         "bigair" => "Big Air",
         "superpipe" => "Super Pipe",
         "freeride" => "Free Ride",
-        "bcjam" => "Backcountry",
+        "bcjam" => "Freestyle",
         "peakrace" => "Marathon Race",
-        "peakjam" => "Marathon",
+        "peakjam" => "Freestyle",
         _ => eventKind,
     };
 
@@ -192,9 +193,9 @@ public static class ProfileText
     /// <summary>A course's best: "1:56.83" or "52,000 pts".</summary>
     public static string Best(HubCourseBest best) => BoardText.Value(best.Kind, best.Value);
 
-    /// <summary>A course row's picture and page: the hub's game and the slug of the title.</summary>
+    /// <summary>A course row's picture and tile: the hub's game and the slug of the title.</summary>
     public static SiteTrack Track(HubProfileCourse course) =>
-        new(course.Game, TrackText.Slug(course.Title), course.Title, [course.Event], null, course.Code, [], []);
+        new(course.Game, TrackText.Slug(course.Title), course.Title, [course.Event], null, course.Code, []);
 
     /// <summary>The courses in <paramref name="sort"/>'s order (none or unknown: the hub's, most raced first).</summary>
     public static IReadOnlyList<HubProfileCourse> Sorted(IReadOnlyList<HubProfileCourse> courses, string? sort) =>

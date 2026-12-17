@@ -29,7 +29,6 @@
 .gallery-type__tab { font: 600 20px/1.2 var(--font-body); }
 .gallery-type__numeral { font-size: 56px; line-height: 1; }
 .gallery-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 16px; }
-.gallery-tracks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 200px)); gap: 20px; }
 .gallery-previews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 24px;
   align-items: start; }
 .gallery-banner { display: block; width: 160px; height: 12px; }   /* round R5A: the banners */

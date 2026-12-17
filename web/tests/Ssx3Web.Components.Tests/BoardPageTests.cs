@@ -134,14 +134,14 @@ public sealed class BoardPageTests : HubTestContext
         var page = Open("bcjam-abc1", "leaderboards/bcjam-abc1?peak=1&type=backcountry&game=nope");
 
         var chips = page.FindAll("[data-test=switch] a");
-        Assert.Equal(["Race", "Backcountry"], chips.Select(a => a.TextContent));
+        Assert.Equal(["Race", "Freestyle"], chips.Select(a => a.TextContent));          // round WT: the modes
         Assert.Equal(["leaderboards/race-abc1?peak=1&type=backcountry",
                       "leaderboards/bcjam-abc1?peak=1&type=backcountry"], chips.Select(a => a.GetAttribute("href")));
         Assert.Equal([null, "page"], chips.Select(a => a.GetAttribute("aria-current")));
         Assert.Equal("Happiness's boards", page.Find("[data-test=switch]").GetAttribute("aria-label"));
         Assert.Equal("leaderboards?peak=1&type=backcountry#tile-ssx3-happiness",       // an unknown game reads as none
             page.Find(".bp-back__link").GetAttribute("href"));
-        Assert.Equal("Backcountry · High score", page.Find(".hero__type").TextContent.Trim());
+        Assert.Equal("Freestyle · High score", page.Find(".hero__type").TextContent.Trim());
         Assert.Empty(page.FindAll("[data-test=seasons]"));                           // one epoch
     }
 

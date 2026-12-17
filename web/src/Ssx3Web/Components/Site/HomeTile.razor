@@ -15,7 +15,7 @@
             <a class="home-rec__link" href="@BoardText.Page(b.Id)"><span class="home-rec__value home-num">@BoardIndex.Number(b.Kind, first.Value)@if (b.Kind != "time_ms")
                 {
                     <span class="u">pts</span>
-                }</span><span class="hub-visually-hidden">: @b.Title, @b.EventName, the board</span></a>
+                }</span><span class="hub-visually-hidden">: @b.Title, @BoardText.EventName(b), the board</span></a>
             <p class="home-rec__who"><IndexPlace Rank="first.Rank" /><span class="home-rec__name">@first.Name</span>@if (first.You)
                 {
                     <HubBadge Kind="HubBadgeKind.You" />

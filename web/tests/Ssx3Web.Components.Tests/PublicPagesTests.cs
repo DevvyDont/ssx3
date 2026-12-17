@@ -318,16 +318,19 @@ public sealed class PublicPagesTests : HubTestContext
     }
 
     [Fact]
-    public void A_race_links_its_track_and_its_seasons_board_and_a_packs_race_only_its_board()
+    public void A_race_links_its_seasons_board_only()
     {
+        // Round WT: the track pages are gone, so a race links its board and nothing more; a race off the boards none.
         SignIn(1001, "Zephyr");
         UseHubPath("/i/v1/races/r1", RaceJson);
         var page = Render<RacePage>(p => p.Add(x => x.RunKey, "r1"));
-        var links = page.Find("[data-test=track-link]").ParentElement!.QuerySelectorAll("a");
-        Assert.Equal(["tracks/snow-jam", "leaderboards/race-ara1?epoch=alpha"], links.Select(a => a.GetAttribute("href")));
-        Assert.Equal("More on Snow Jam", links[0].TextContent);
+        var links = page.Find("[data-test=board-link]").ParentElement!.QuerySelectorAll("a");
+        Assert.Equal(["leaderboards/race-ara1?epoch=alpha"], links.Select(a => a.GetAttribute("href")));
+        Assert.Equal("Its board", links[0].TextContent);
+        Assert.Empty(page.FindAll("a[href^='tracks']"));
 
-        UseHubPath("/i/v1/races/r2", RaceJson.Replace("\"pack\":-1,", "\"pack\":3,", StringComparison.Ordinal));
-        Assert.Empty(Render<RacePage>(p => p.Add(x => x.RunKey, "r2")).FindAll("[data-test=track-link]"));
+        UseHubPath("/i/v1/races/r2",
+            RaceJson.Replace("\"board\":\"race-ara1\",", "\"board\":null,", StringComparison.Ordinal));
+        Assert.Empty(Render<RacePage>(p => p.Add(x => x.RunKey, "r2")).FindAll("[data-test=board-link]"));
     }
 }

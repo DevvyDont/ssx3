@@ -1,12 +1,13 @@
 @* Round WLB (review/lbd/C): one board's record on a course's tile: its event (a two-board course) or what it keeps,
    the value in big numerals, the holder and their character, 2nd and 3rd (they open on hover, focus, or the tile's
    "Top 3"), the riders and when it last changed. The record is the link to its board. A board with no runs is
-   "Unclaimed", an invitation. *@
+   "Unclaimed", an invitation. Round WT: a two-board course's captions are its modes, Race and Freestyle
+   (BoardText.Mode). *@
 @{
     var b = Board.Board;
-    var caption = Two ? b.EventName : BoardIndex.KindName(b.Kind);
+    var caption = Two ? BoardText.Mode(b) : BoardIndex.KindName(b.Kind);
     var href = BoardText.Page(b, Epoch, From);
-    var hidden = $"{Title}, {b.EventName} board: ";
+    var hidden = $"{Title}, {(Two ? caption : BoardText.EventName(b))} board: ";
 }
 @if (Board.Record is not { } first)
 {

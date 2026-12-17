@@ -78,7 +78,8 @@ public static class BoardIndex
     }
 
     /// <summary>The games with their courses, in the catalogue's order (SSX 3 first, then the Track Packs menu's):
-    /// every course with a current board and an address, each with its current boards and their rows.</summary>
+    /// every course with a current board, of a game the site knows, each with its current boards and their rows.
+    /// </summary>
     public static IReadOnlyList<IndexGame> Games(IReadOnlyList<HubBoard> boards,
         IReadOnlyDictionary<string, IReadOnlyList<HubRecordRow>> tops)
     {
@@ -107,7 +108,16 @@ public static class BoardIndex
 
     /// <summary>A course's tile's id on the index (<c>tile-ssx3-snow-jam</c>): a board page's way back lands on it.
     /// </summary>
-    public static string TileId(SiteTrack track) => $"tile-{track.Game}-{track.Slug}";
+    public static string TileId(SiteTrack track) => TileId(track.Game, track.Slug);
+
+    /// <summary>The tile id of <paramref name="game"/>'s course <paramref name="slug"/>.</summary>
+    public static string TileId(string game, string slug) => $"tile-{game}-{slug}";
+
+    /// <summary>Round WT: a course's tile on the leaderboards, its game's view landing on it
+    /// (<c>leaderboards#tile-ssx3-snow-jam</c>, <c>leaderboards?game=tricky#tile-tricky-garibaldi</c>): a profile's
+    /// course and an old track page's address lead there.</summary>
+    public static string Tile(string game, string slug) =>
+        BoardText.Index(game, null, null, null) + "#" + TileId(game, slug);
 
     /// <summary>The record was set within <see cref="Fresh"/> of <paramref name="now"/>.</summary>
     public static bool IsNew(IndexBoard board, DateTimeOffset now) =>

@@ -41,10 +41,10 @@ a:hover { color: var(--white); }
 @media (max-width: 640px) { .hub-title { font-size: 24px; } }
 
 /* ---- the chamfer: top-right and bottom-left cuts of --c; the ring is a 2px line along it ---- */
-.hub-panel, .hub-btn, .hub-ridercard, .hub-trackcard__link, .hub-dialog, .hub-toast, .hub-code__cell {
+.hub-panel, .hub-btn, .hub-ridercard, .hub-dialog, .hub-toast, .hub-code__cell {
   clip-path: polygon(0 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, var(--c) 100%, 0 calc(100% - var(--c)));
 }
-.hub-panel::after, .hub-btn--secondary::after, .hub-dialog::after, .hub-toast::after, .hub-trackcard__link::after {
+.hub-panel::after, .hub-btn--secondary::after, .hub-dialog::after, .hub-toast::after {
   content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--panel-line);
   clip-path: polygon(evenodd,
     0 0, calc(100% - var(--c)) 0, 100% var(--c), 100% 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 0,
@@ -86,7 +86,7 @@ a:hover { color: var(--white); }
 }
 @keyframes hub-plate-in { from { transform: translateX(-120px); opacity: 0; } }
 
-/* ---- focus box (PcUiFocusBox): rows and buttons nudge right, cards nudge up; one shine when focus arrives ---- */
+/* ---- focus box (PcUiFocusBox): rows and buttons nudge right; one shine when focus arrives ---- */
 .hub-focusable { position: relative; overflow: hidden; transition: transform var(--t-focus) var(--ease-out); }
 .hub-focusable:is(:hover, :focus-visible, .hub-focus) {
   background: linear-gradient(var(--btn-hi), var(--btn-lo));
@@ -95,7 +95,6 @@ a:hover { color: var(--white); }
   outline: none;
   transform: translateX(6px);
 }
-.hub-focusable.hub-focusable--card:is(:hover, :focus-visible, .hub-focus) { transform: translateY(-6px); }
 /* On the orange box every text is white (gap pink, bronze, lime and muted all fail contrast there); badges keep
    their own fill and ink. */
 .hub-focusable:is(:hover, :focus-visible, .hub-focus) :not(.hub-badge, .hub-badge *) { color: var(--white); }
@@ -258,19 +257,6 @@ a:hover { color: var(--white); }
   .hub-ridercard__value { text-align: left; padding-bottom: 12px; }
 }
 
-/* ---- track card (track browser): 140 x 184 ---- */
-.hub-trackcard { width: 100%; max-width: 280px; }
-.hub-trackcard__link {
-  --c: var(--cut-m);
-  position: relative; display: flex; flex-direction: column; aspect-ratio: 140 / 184;
-  color: var(--ink); text-decoration: none; background: linear-gradient(var(--card-top), var(--card-bottom));
-}
-.hub-trackcard__art { display: block; width: 100%; flex: 1; min-height: 0; object-fit: cover; }
-.hub-trackcard__text { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 16px; }
-.hub-trackcard__type { color: var(--lime); }
-.hub-trackcard__name { font: 600 19px/1.2 var(--font-body); }
-.hub-trackcard__meta { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
-
 /* ---- tabs (L1 / R1): links to filtered URLs in static SSR ---- */
 .hub-tabs ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 24px; }
 .hub-tab {
@@ -391,8 +377,7 @@ a:hover { color: var(--white); }
 @media (prefers-reduced-motion: reduce) {
   .hub-plate, .hub-dialog[open], .hub-sheet[open], .hub-toast { animation-name: hub-fade-in; }
   .hub-toast { animation: hub-fade-in 200ms both, hub-fade-out 300ms ease-in 2.1s forwards; }
-  .hub-focusable:is(:hover, :focus-visible, .hub-focus),
-  .hub-focusable.hub-focusable--card:is(:hover, :focus-visible, .hub-focus) { transform: none; }
+  .hub-focusable:is(:hover, :focus-visible, .hub-focus) { transform: none; }
   .hub-focusable:is(:focus-visible, .hub-focus)::before { animation: none; }
   .hub-spinner { animation-duration: 3s; }
   .hub-pips__pip { animation: none; opacity: .8; }

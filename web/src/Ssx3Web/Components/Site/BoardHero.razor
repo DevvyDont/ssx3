@@ -25,14 +25,14 @@
                 : "")</span>
         </p>
         <h2 class="hero__track" id="board-title">@(b.Title.Length > 0 ? b.Title : b.Name)</h2>
-        <p class="hero__type">@b.EventName <span class="hero__kind">· @BoardIndex.KindName(b.Kind)</span></p>
+        <p class="hero__type">@BoardText.EventName(b) <span class="hero__kind">· @BoardIndex.KindName(b.Kind)</span></p>
         @if (Siblings.Count > 1)
         {
             <nav class="bp-switch" aria-label="@($"{b.Title}'s boards")" data-test="switch">
                 @foreach (var s in Siblings)
                 {
                     <a class="chip" href="@BoardText.Page(s, Epoch, From)"
-                       aria-current="@(s.Id == b.Id ? "page" : null)">@s.EventName</a>
+                       aria-current="@(s.Id == b.Id ? "page" : null)">@BoardText.Mode(s)</a>
                 }
             </nav>
         }

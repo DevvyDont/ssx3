@@ -152,7 +152,9 @@ public sealed class LeaderboardIndexTests : HubTestContext
         Assert.Contains("tile--two", happiness.ClassName, StringComparison.Ordinal);
         Assert.Equal("Backcountry", happiness.QuerySelector(".tile__type")!.TextContent);
         var two = happiness.QuerySelectorAll("[data-test=record]");
-        Assert.Equal(["Race", "Backcountry"], two.Select(r => r.QuerySelector(".rec__event")!.TextContent.Trim()));
+        Assert.Equal(["Race", "Freestyle"], two.Select(r => r.QuerySelector(".rec__event")!.TextContent.Trim()));
+        Assert.Equal(["Happiness, Race board:", "Happiness, Freestyle board:"],
+            two.Select(r => r.QuerySelector(".hub-visually-hidden")!.TextContent.Trim()));
         Assert.Contains("rec--empty", two[1].ClassName, StringComparison.Ordinal);
         Assert.Equal("Unclaimed", two[1].QuerySelector(".rec__ghost")!.TextContent);
         Assert.Equal("leaderboards/bcjam-abc1", two[1].QuerySelector("a")!.GetAttribute("href"));
@@ -161,6 +163,53 @@ public sealed class LeaderboardIndexTests : HubTestContext
         Assert.Null(ruthless.QuerySelector("details"));                              // nothing to open
         Assert.Equal("Unclaimed", ruthless.QuerySelector(".rec__ghost")!.TextContent);
         Assert.Contains("4 courses · 5 boards.", page.Find("[data-test=summary]").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_two_board_course_is_captioned_race_and_freestyle_and_its_trick_board_named_freestyle()
+    {
+        // Round WT (the user, 2026-12-17): the game's two main modes are Race and Freestyle. The hub names a
+        // backcountry course's trick board "Backcountry" and a marathon's "Marathon" (their courses' types, as the
+        // game's titles do); beside the course the site says "Freestyle", and keeps the type as the course's label.
+        SignIn(1001, "Zephyr");
+        UseHubPath("/i/v1/records", $$"""
+            {"epoch":"alpha","epochs":[{"id":"alpha","label":"Alpha","started_at":"2026-12-01T15:00:00Z","ended_at":null,"current":true}],
+             "boards":[
+              {{Board("race-abc1", "ABC1", "backcountry", 1, "race", "Race", "Happiness", "time_ms", 1, "2026-12-09T08:00:00Z", Happiness)}},
+              {{Board("bcjam-abc1", "ABC1", "backcountry", 1, "bcjam", "Backcountry", "Happiness", "score", 1, "2026-12-10T08:00:00Z",
+                  [Row(1, 61, "Glacier", 52000, "2026-12-10T08:00:00Z", format: "jam")])}},
+              {{Board("peakrace-bca1", "BCA1", "marathon", 1, "peakrace", "Marathon Race", "Peak 1", "time_ms", 0, null, [])}},
+              {{Board("peakjam-bca1", "BCA1", "marathon", 1, "peakjam", "Marathon", "Peak 1", "score", 1, "2026-12-10T10:00:00Z",
+                  [Row(1, 62, "Nimbus", 81000, "2026-12-10T10:00:00Z", format: "jam")])}}]}
+            """);
+        var page = Render<LeaderboardsPage>();
+        page.WaitForElement("#boards");
+
+        var tiles = new[] { ("#tile-ssx3-happiness", "Backcountry"), ("#tile-ssx3-peak-1", "Marathon") };
+        foreach (var (tile, type) in tiles)
+        {
+            var two = page.Find(tile);
+            Assert.Equal(type, two.QuerySelector(".tile__type")!.TextContent);          // the course's own label
+            Assert.Equal(["Race", "Freestyle"],                                         // without "New" after it
+                two.QuerySelectorAll("[data-test=record] .rec__event").Select(e => e.ChildNodes[0].TextContent.Trim()));
+        }
+        Assert.Equal("Freestyle · High score", page.Find("[data-test=hero] .hero__type").TextContent.Trim());
+        Assert.Equal(": Peak 1, Freestyle", page.Find("[data-test=hero] a.hub-btn .hub-visually-hidden").TextContent);
+        var latest = page.FindAll("[data-test=latest]");
+        Assert.Equal(["Freestyle", "Race"],
+            latest.Select(l => l.QuerySelector(".mini__event")!.ChildNodes[0].TextContent.Trim()));
+        Assert.Equal("Happiness, Freestyle", latest[0].QuerySelector(".mini__track")!.TextContent);
+
+        // The words: the hub's names stay for the other boards; a board's name follows its event.
+        Assert.Equal(["All events", "Backcountry", "Marathon"],
+            page.FindAll("[aria-labelledby=event-label] .chip").Select(c => c.TextContent));
+        Assert.Equal("Happiness - Freestyle", BoardText.Name("bcjam-abc1", "Happiness - Backcountry"));
+        Assert.Equal("Happiness - Race", BoardText.Name("race-abc1", "Happiness - Race"));
+        Assert.Equal("Peak 1 Jam", BoardText.Name("peakjam-bca1", "Peak 1 Jam"));
+        Assert.Equal("Big Air", BoardText.EventName("bigair", "Big Air"));
+        Assert.Equal("Marathon Race", BoardText.EventName("peakrace", "Marathon Race"));
+        Assert.Equal(("Freestyle", "Freestyle", "Marathon Race"),
+            (ProfileText.EventName("bcjam"), ProfileText.EventName("peakjam"), ProfileText.EventName("peakrace")));
     }
 
     [Fact]

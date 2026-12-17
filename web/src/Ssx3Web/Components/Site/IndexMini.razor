@@ -5,13 +5,13 @@
     var b = Record.Board.Board;
     var r = Record.Row;
     var fresh = BoardIndex.IsNew(Record.Board, Now);
-    var eventName = t.Own ? b.EventName : $"{b.EventName} · {BoardIndex.ShortGame(t.Game)}";
+    var eventName = t.Own ? BoardText.EventName(b) : $"{BoardText.EventName(b)} · {BoardIndex.ShortGame(t.Game)}";
 }
 <li class="@(fresh ? "mini mini--new" : "mini")" data-test="latest">
     <a class="mini__link" href="@BoardText.Page(b, Epoch, From)">
         <span class="mini__pic"><TrackShot Track="t" Class="mini__img" Sizes="104px" /></span>
         <span class="mini__text">
-            <span class="mini__track">@t.Title<span class="hub-visually-hidden">, @b.EventName</span></span>
+            <span class="mini__track">@t.Title<span class="hub-visually-hidden">, @BoardText.EventName(b)</span></span>
             <span class="mini__event">@eventName@if (fresh)
                 {
                     <text> </text><span class="hub-badge hub-badge--now lb-new">New</span>

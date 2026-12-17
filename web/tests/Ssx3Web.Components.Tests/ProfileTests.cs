@@ -251,7 +251,7 @@ public sealed class ProfileTests : HubTestContext
         var page = Open(Profile("Twelve_Chars"));
         var rows = page.FindAll("[data-test=courses] tbody tr");
         Assert.Equal(["Snow Jam", "Garibaldi"], rows.Select(r => r.QuerySelector(".prof-courses__name a")!.TextContent));
-        Assert.Equal(["tracks/snow-jam", "tracks/tricky/garibaldi"],
+        Assert.Equal(["leaderboards#tile-ssx3-snow-jam", "leaderboards?game=tricky#tile-tricky-garibaldi"],    // WT
             rows.Select(r => r.QuerySelector(".prof-courses__name a")!.GetAttribute("href")));
         Assert.Contains("Race · SSX Tricky", rows[1].TextContent, StringComparison.Ordinal);
         var cells = rows[0].QuerySelectorAll("td").Select(d => d.TextContent.Trim()).ToList();

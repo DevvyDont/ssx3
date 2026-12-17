@@ -1,13 +1,13 @@
 @page "/leaderboards"
 @attribute [OutputCache(PolicyName = SiteCache.Leaderboards)]
 @* Round WB5a (WEB.md 4 "/leaderboards", 5 "Leaderboards", LEADERBOARDS.md 9.2): every board, with the game, Peak and
-   Event filters as links and the epoch when there is more than one. Round WB8: the games in the catalogue's order,
-   the current boards only (an earlier version's are on its track page). Round WLB (the user's pick: review/lbd/C,
-   "Track Select"; WEB.md 5 "as built (WLB)"): the page as the game's track browser: the newest record across the
-   games as the hero, the next four as the latest records, the games as picture tiles, the Peak and Event chips, then
-   every course as a tile with its picture (the box's in-game shot, else the site's art) and its boards' records over
-   it, 2nd and 3rd on hover, focus or the tile's "Top 3". Static SSR, no script. Signed-in only until the site is
-   public. Round R4: a link to the ranked ladders (/ranked) above the filters (round UR: Race and Freestyle). *@
+   Event filters as links and the epoch when there is more than one. Round WB8: the games in the catalogue's order, the
+   current boards only (round WT: a board's page links its earlier versions'). Round WLB (the user's pick: review/lbd/C,
+   "Track Select"; WEB.md 5 "as built (WLB)"): the page as the game's track browser: the newest record across the games
+   as the hero, the next four as the latest records, the games as picture tiles, the Peak and Event chips, then every
+   course as a tile with its picture (the box's in-game shot, else the site's art) and its boards' records over it, 2nd
+   and 3rd on hover, focus or the tile's "Top 3". Static SSR, no script. Signed-in only until the site is public. Round
+   R4: a link to the ranked ladders (/ranked) above the filters (round UR: Race and Freestyle). *@
 @attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
 @inject HubClient Hub
 @inject NavigationManager Navigation
@@ -115,7 +115,6 @@
             {
                 <p class="lb-summary" data-test="earlier">@EarlierNote</p>
             }
-            <p class="site-links"><a class="admin-link" href="tracks">All tracks</a></p>
         </div>
 
         <div id="boards" class="lb-boards" tabindex="-1">
@@ -149,8 +148,7 @@
 
 @code {
     /// <summary>Why a game's earlier boards aren't here.</summary>
-    private const string EarlierNote = "A track that changed after it was first raced starts new boards; its earlier "
-        + "version's boards stay on its track page.";
+    private const string EarlierNote = "A changed track starts new boards; its board's page links the earlier ones.";
 
     /// <summary>A game tile's counts: "11 courses · 20 boards".</summary>
     private static string CountsOf(IndexGame g) =>

@@ -169,21 +169,8 @@
 .site-hash { overflow-wrap: anywhere; font-size: 14px; }
 .site-guide { max-height: 28rem; overflow: auto; margin: 12px 0 0; padding: 12px 14px; background: var(--dim);
   color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.5 ui-monospace, monospace; }
-/* Round WB5b: the tracks. */
+/* Round WB5b: a row of links. */
 .site-links { display: flex; flex-wrap: wrap; gap: 6px 20px; }
-.site-track { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: 20px 24px; align-items: center; }
-@media (max-width: 640px) { .site-track { grid-template-columns: minmax(0, 1fr); } }
-.site-track__art { display: block; width: 100%; height: auto; aspect-ratio: 280 / 240; }
-.site-track__type { color: var(--lime); }
-.site-track .hub-title { margin: 4px 0 0; }
-.site-track__facts { margin-top: 12px; }
-.site-tracks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; margin: 0;
-  padding: 0; list-style: none; }
-@media (max-width: 480px) {
-  .site-tracks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .site-tracks .hub-trackcard__text { padding: 10px 10px 12px; }
-  .site-tracks .hub-trackcard__name { font-size: 15px; overflow-wrap: anywhere; }
-}
 .site-rider .hub-title { margin: 0 0 4px; }
 .admin-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; }
 .admin-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }

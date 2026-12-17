@@ -18,7 +18,7 @@ public sealed class LoadTests(SiteFixture site, ITestOutputHelper output)
     private static readonly string[] Public =
     [
         "/", "/status", "/leaderboards", "/leaderboards/race-ara1", "/leaderboards/race-ara1?page=2",
-        "/leaderboards/bigair-aba1", "/tracks", "/tracks/snow-jam", "/riders/Zephyr", "/riders/Kestrel",
+        "/leaderboards/bigair-aba1", "/leaderboards/race-abc1", "/ranked", "/riders/Zephyr", "/riders/Kestrel",
         "/races/race1_37401_20261201-130100", "/news", "/legal/privacy",
     ];
 
@@ -39,7 +39,7 @@ public sealed class LoadTests(SiteFixture site, ITestOutputHelper output)
         var cookie = (await context.CookiesAsync()).Single(c => c.Name == "__Host-ssx3web");
         await context.CloseAsync();
         errors += await PhaseAsync(report, "signed in, public, live", site.PublicUrl,
-            ["/leaderboards/race-ara1", "/riders/Zephyr", "/tracks/snow-jam", "/races/race1_37401_20261201-130100"],
+            ["/leaderboards/race-ara1", "/riders/Zephyr", "/leaderboards", "/races/race1_37401_20261201-130100"],
             $"{cookie.Name}={cookie.Value}", 8, 15);
 
         output.WriteLine(report.ToString());

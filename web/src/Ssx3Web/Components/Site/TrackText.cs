@@ -5,11 +5,10 @@ namespace Ssx3Web.Components.Site;
 
 /// <summary>One course as the site shows it: the hub's board catalogue grouped by game and course. <see cref="Types"/>
 /// are its boards' types (<see cref="BoardText.TypeOf"/>: an SSX 3 course has one; a Track Packs course a Race and a
-/// Slopestyle),
-/// <see cref="Boards"/> its current boards in the catalogue's order, <see cref="Earlier"/> the boards of a pack
-/// track's earlier versions (round TO: a changed track gets new boards).</summary>
+/// Slopestyle), <see cref="Boards"/> its current boards in the catalogue's order (round TO: a changed pack track gets
+/// new boards; a board's page links the earlier ones, <see cref="BoardView.Earlier"/>).</summary>
 public sealed record SiteTrack(string Game, string Slug, string Title, IReadOnlyList<string> Types, int? Peak,
-    string Code, IReadOnlyList<HubBoard> Boards, IReadOnlyList<HubBoard> Earlier)
+    string Code, IReadOnlyList<HubBoard> Boards)
 {
     /// <summary>Its first board's type: the one SSX 3's index groups it by.</summary>
     public string Type => Types[0];
@@ -19,25 +18,25 @@ public sealed record SiteTrack(string Game, string Slug, string Title, IReadOnly
 }
 
 /// <summary>
-/// Round WB5b (WEB.md 4 "/tracks/{track}", 6.8): the tracks in words and links. A track's address is its slug (the
-/// title in lower case, "&amp;" as "and", apostrophes dropped, any other run of non-alphanumerics as one "-"; the
-/// same rule as <c>web/tools/track_art.py</c>), its illustration <c>art/tracks/{slug}.svg</c> when one is drawn.
-/// Round WB8 (Track Packs online, the game session's round TO): a pack course's address carries its game
-/// (<c>tracks/tricky/garibaldi</c>, <c>tracks/ssx-2000/elysium-alps</c>), since the same names are in both games.
+/// Round WB5b (WEB.md 6.8): the tracks in words. A track's slug is its title in lower case, "&amp;" as "and",
+/// apostrophes dropped, any other run of non-alphanumerics as one "-" (the same rule as <c>web/tools/track_art.py</c>):
+/// it keys its tile on the leaderboards, its picture, and its illustration <c>art/tracks/{slug}.svg</c> when one is
+/// drawn. Round WT (WEB.md 6.18): the track pages (<c>/tracks</c>, <c>/tracks/{track}</c>, a pack's
+/// <c>/tracks/{game}/{track}</c>) are gone; their addresses lead to the course's tile (<see cref="OldAddress"/>).
 /// </summary>
 public static partial class TrackText
 {
     /// <summary>SSX 3's game key.</summary>
     public const string Ssx3 = "ssx3";
 
-    /// <summary>The Track Packs games' address segments, by game key.</summary>
+    /// <summary>The Track Packs games' segments in the old track pages' addresses, by game key.</summary>
     private static readonly IReadOnlyDictionary<string, string> Segments = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["tricky"] = "tricky", ["ssx"] = "ssx-2000", ["custom"] = "custom",
     };
 
     /// <summary>The courses with their own illustration (web/tools/track_art.py's list; a test keeps the two in
-    /// step with art/tracks/). SSX 3's only.</summary>
+    /// step with art/tracks/): every one of SSX 3's courses, and only theirs.</summary>
     public static readonly IReadOnlySet<string> Drawn = new HashSet<string>(StringComparer.Ordinal)
     {
         "snow-jam", "metro-city", "ruthless-ridge", "intimidator", "gravitude", "r-and-b", "style-mile", "kick-doubt",
@@ -53,32 +52,27 @@ public static partial class TrackText
         return NonAlphanumeric().Replace(s, "-").Trim('-');
     }
 
-    /// <summary>A slug the site accepts in an address.</summary>
+    /// <summary>A slug the site accepts in an old track page's address.</summary>
     public static bool IsSlug(string slug) => SlugShape().IsMatch(slug);
 
-    /// <summary>A game whose courses have pages: SSX 3 and the Track Packs games the site knows.</summary>
-    public static bool HasPages(string game) => game == Ssx3 || Segments.ContainsKey(game);
+    /// <summary>A game whose courses the leaderboards list: SSX 3 and the Track Packs games the site knows.</summary>
+    public static bool IsKnownGame(string game) => game == Ssx3 || Segments.ContainsKey(game);
 
-    /// <summary>The game key of a pack address's segment ("ssx-2000" is "ssx"), or null for none.</summary>
+    /// <summary>The game key of an old pack address's segment ("ssx-2000" is "ssx"), or null for none.</summary>
     public static string? GameOfSegment(string segment) =>
         Segments.FirstOrDefault(s => s.Value == segment).Key;
 
-    /// <summary>A track's page: <c>tracks/{slug}</c> for SSX 3's, <c>tracks/{game}/{slug}</c> for a pack's; null for
-    /// a game the site has no addresses for.</summary>
-    public static string? Page(string game, string slug) =>
-        game == Ssx3 ? "tracks/" + slug : Segments.TryGetValue(game, out var segment) ? $"tracks/{segment}/{slug}" : null;
-
-    /// <summary>A track's page (it has one).</summary>
-    public static string Page(SiteTrack track) => Page(track.Game, track.Slug)!;
-
-    /// <summary>A race's track page, or null when it has none (no title, or a game the site doesn't know). An older
-    /// hub sends no game: it has only SSX 3's courses online.</summary>
-    public static string? Page(HubTrack track) =>
-        track.Title.Length > 0 && Game(track.Game, track.Pack) is { } game ? Page(game, Slug(track.Title)) : null;
-
-    /// <summary>A board's track page, or null.</summary>
-    public static string? Page(HubBoard board) =>
-        board.Title.Length > 0 ? Page(board.Game, Slug(board.Title)) : null;
+    /// <summary>Round WT: where an old track page's address leads now (a 301, SiteEndpoints): the course's tile on
+    /// the leaderboards (<c>leaderboards#tile-ssx3-snow-jam</c>; a pack's <paramref name="pack"/> segment,
+    /// <c>leaderboards?game=tricky#tile-tricky-garibaldi</c>), else the leaderboards: a slug that isn't one, an SSX 3
+    /// slug that isn't one of its courses, a segment that isn't a game. Static: no hub call, so it costs nothing to
+    /// keep (a pack slug that names no course lands on its game's view).</summary>
+    public static string OldAddress(string? pack, string track)
+    {
+        var game = pack is null ? Ssx3 : GameOfSegment(pack);
+        return game is null || !IsSlug(track) || (game == Ssx3 && !Drawn.Contains(track))
+            ? "leaderboards" : BoardIndex.Tile(game, track);
+    }
 
     /// <summary>A track's game: the hub's, else SSX 3 for SSX 3's own (pack -1), else none.</summary>
     public static string? Game(string? game, int pack) => game ?? (pack == -1 ? Ssx3 : null);
@@ -102,9 +96,6 @@ public static partial class TrackText
     public static string TypeName(string type) =>
         BoardText.Types.FirstOrDefault(t => t.Id == type).Name ?? type;
 
-    /// <summary>A track's types for people: "Race", "Race · Slopestyle".</summary>
-    public static string TypeNames(SiteTrack track) => string.Join(" · ", track.Types.Select(TypeName));
-
     /// <summary>"Peak 2", or "" for none.</summary>
     public static string PeakName(int? peak) => peak is { } p ? $"Peak {p}" : "";
 
@@ -112,19 +103,18 @@ public static partial class TrackText
     /// Peak").</summary>
     public static string PeakName(SiteTrack track) => track.Type == "marathon" ? "" : PeakName(track.Peak);
 
-    /// <summary>The courses from the board catalogue, in its order: one per (game, title) with a current board and
-    /// an address, with its boards. An SSX 3 title is one course (of one type); a pack's title is unique within its
-    /// game (round TO), and stays when the track changes.</summary>
+    /// <summary>The courses from the board catalogue, in its order: one per (game, title) with a current board, of
+    /// a game the site knows, with its current boards. An SSX 3 title is one course (of one type); a pack's title is
+    /// unique within its game (round TO), and stays when the track changes.</summary>
     public static IReadOnlyList<SiteTrack> Tracks(IReadOnlyList<HubBoard> boards) =>
-        boards.Where(b => b.Title.Length > 0 && HasPages(b.Game) && (b.Game != Ssx3 || b.Pack == -1))
+        boards.Where(b => b.Title.Length > 0 && IsKnownGame(b.Game) && (b.Game != Ssx3 || b.Pack == -1))
             .GroupBy(b => (b.Game, b.Title))
             .Where(g => g.Any(b => b.IsCurrent))
             .Select(g =>
             {
                 var now = g.Where(b => b.IsCurrent).ToList();
                 return new SiteTrack(g.Key.Game, Slug(g.Key.Title), g.Key.Title,
-                    [.. now.Select(BoardText.TypeOf).Distinct(StringComparer.Ordinal)], now[0].Peak, now[0].Code, now,
-                    [.. g.Where(b => !b.IsCurrent)]);
+                    [.. now.Select(BoardText.TypeOf).Distinct(StringComparer.Ordinal)], now[0].Peak, now[0].Code, now);
             })
             .ToList();
 

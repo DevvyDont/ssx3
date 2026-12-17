@@ -1,3 +1,4 @@
+using Ssx3Web.Components.Site;
 using Ssx3Web.Hub;
 
 namespace Ssx3Web;
@@ -19,6 +20,7 @@ internal static class SiteEndpoints
     /// sees of the hub. Health answers only a loopback Host, so it is never served through Caddy (whose requests
     /// carry the site's own name; web.caddy also refuses the path). Round UR: <c>/ranked/showoff</c>, a 301 to
     /// the second ladder; round LM: it is <c>/ranked/freestyle</c>, and <c>/ranked/trick</c> (0.9.0's) a 301 too.
+    /// Round WT: the track pages' addresses, 301s to the leaderboards (<see cref="TrackText.OldAddress"/>).
     /// </summary>
     internal static void MapSiteEndpoints(this IEndpointRouteBuilder app)
     {
@@ -37,7 +39,18 @@ internal static class SiteEndpoints
             app.MapGet(old, (HttpContext context) => Results.Redirect(
                 context.Request.PathBase + "/ranked/freestyle" + context.Request.QueryString, permanent: true));
         }
+        // Round WT (WEB.md 6.18): the track pages are gone (the leaderboards show every course); their addresses lead
+        // to the course's tile there for good. No sign-in and no hub call: the answer depends on the address only.
+        app.MapGet("/tracks", (HttpContext context) => Moved(context, "leaderboards"));
+        app.MapGet("/tracks/{track}", (HttpContext context, string track) =>
+            Moved(context, TrackText.OldAddress(null, track)));
+        app.MapGet("/tracks/{pack}/{track}", (HttpContext context, string pack, string track) =>
+            Moved(context, TrackText.OldAddress(pack, track)));
     }
+
+    /// <summary>A 301 to the site's own <paramref name="path"/> (relative to its base).</summary>
+    private static IResult Moved(HttpContext context, string path) =>
+        Results.Redirect(context.Request.PathBase + "/" + path, permanent: true);
 }
 
 /// <summary>Round WB1: the site's own log lines.</summary>

@@ -23,8 +23,6 @@ public sealed class PublicTests(SiteFixture site)
     [InlineData("/status")]
     [InlineData("/leaderboards")]
     [InlineData("/leaderboards/race-ara1")]
-    [InlineData("/tracks")]
-    [InlineData("/tracks/snow-jam")]
     [InlineData("/riders/Zephyr")]
     [InlineData("/races/race1_37401_20261201-130100")]
     [InlineData("/news")]
@@ -89,13 +87,13 @@ public sealed class PublicTests(SiteFixture site)
     {
         using (var http = Anonymous())
         {
-            await http.GetAsync(new Uri(site.PublicUrl, "/tracks"), Cancel);       // fill the cache
+            await http.GetAsync(new Uri(site.PublicUrl, "/leaderboards/bigair-aba1"), Cancel);   // fill the cache
         }
         var context = await site.Browser.NewContextAsync();
         var page = await context.NewPageAsync();
         Assert.Equal("/account", await site.SignInAsync(page, (100000000000000000L + 1047).ToString(
             System.Globalization.CultureInfo.InvariantCulture), site.PublicUrl));
-        var answer = await page.GotoAsync(new Uri(site.PublicUrl, "/tracks").ToString());
+        var answer = await page.GotoAsync(new Uri(site.PublicUrl, "/leaderboards/bigair-aba1").ToString());
         Assert.Equal(200, answer!.Status);
         var headers = await answer.AllHeadersAsync();
         Assert.False(headers.ContainsKey("age"));

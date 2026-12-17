@@ -1,7 +1,8 @@
 @* Round R4 (RANKED.md 6.1, 6.5; WEB.md 6.12): a rider's courses as a table: the course with its picture (the box's
    shot, else the site's art: TrackShot), the event, races, wins, podiums, the best (its place of entries; the run's
    race) and time on it; ordered by links (?sort=: most raced, the hub's order, best place, most time, name; static
-   SSR, no script). On a phone the numbers go under the course. *@
+   SSR, no script). On a phone the numbers go under the course. Round WT (WEB.md 6.18): the course's name opens its
+   tile on the leaderboards (its game's view; the track pages are gone), the best its board. *@
 <nav class="lb-chips prof-sort" aria-label="Order the courses" data-test="sort">
     @foreach (var (id, name) in ProfileText.Sorts)
     {
@@ -25,13 +26,13 @@
         @foreach (var c in ProfileText.Sorted(Courses, Sort))
         {
             var track = ProfileText.Track(c);
-            var trackPage = TrackText.Page(track.Game, track.Slug);
+            var tile = TrackText.IsKnownGame(track.Game) ? BoardIndex.Tile(track.Game, track.Slug) : null;
             <tr>
                 <th scope="row" class="prof-courses__course"><span class="prof-courses__cell">
                     <TrackShot Track="track" Class="prof-courses__pic" Sizes="96px" />
-                    <span class="prof-courses__name">@if (trackPage is not null)
+                    <span class="prof-courses__name">@if (tile is not null)
                         {
-                            <a class="site-rowlink" href="@trackPage">@c.Title</a>
+                            <a class="site-rowlink" href="@tile">@c.Title</a>
                         }
                         else
                         {

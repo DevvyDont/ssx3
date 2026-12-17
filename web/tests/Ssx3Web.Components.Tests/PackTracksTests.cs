@@ -1,7 +1,6 @@
 using Bunit;
 using Ssx3Web.Components.Pages.Leaderboards;
 using Ssx3Web.Components.Pages.Races;
-using Ssx3Web.Components.Pages.Tracks;
 using Ssx3Web.Components.Site;
 using Ssx3Web.Hub;
 using Xunit;
@@ -9,10 +8,10 @@ using Xunit;
 namespace Ssx3Web.Components.Tests;
 
 /// <summary>
-/// Round WB8 (Track Packs online, the game session's round TO): pack courses' addresses carry their game (the same
-/// names are in SSX Tricky and SSX (2000)); the tracks index and the leaderboards list the games in the catalogue's
-/// order; a pack track shows its game, its earlier versions' boards and its races by board; a race names a pack
-/// track with its game; an older hub (no `game` on a race's track, no `current`) reads as before.
+/// Round WB8 (Track Packs online, the game session's round TO): the leaderboards list the games in the catalogue's
+/// order; a race names a pack track with its game; an older hub (no `game` on a race's track, no `current`) reads as
+/// before. Round WT (WEB.md 6.18): the track pages are gone (their old pack addresses carried the game, as the same
+/// names are in SSX Tricky and SSX (2000)); a current board links its earlier versions' boards.
 /// </summary>
 public sealed class PackTracksTests : HubTestContext
 {
@@ -40,15 +39,8 @@ public sealed class PackTracksTests : HubTestContext
         """;
 
     [Fact]
-    public void Pack_addresses_carry_the_game_and_names_add_it()
+    public void Old_pack_addresses_carry_the_game_and_names_add_it()
     {
-        Assert.Equal("tracks/tricky/garibaldi", TrackText.Page(new HubTrack(1, 22, "", "Garibaldi", "", null, "tricky")));
-        Assert.Equal("tracks/ssx-2000/snow-dream", TrackText.Page(new HubTrack(0, 22, "", "Snow Dream", "", null, "ssx")));
-        Assert.Equal("tracks/snow-jam", TrackText.Page(new HubTrack(-1, 0, "ARA1", "Snow Jam", "race", 1, "ssx3")));
-        Assert.Equal("tracks/snow-jam", TrackText.Page(new HubTrack(-1, 0, "ARA1", "Snow Jam", "race", 1)));   // an older hub
-        Assert.Null(TrackText.Page(new HubTrack(1, 22, "", "Garibaldi", "race", null)));          // a pack with no game
-        Assert.Null(TrackText.Page(new HubTrack(1, 22, "", "Somewhere", "race", null, "onTour")));  // a game without pages
-
         Assert.Equal("tricky", TrackText.GameOfSegment("tricky"));
         Assert.Equal("ssx", TrackText.GameOfSegment("ssx-2000"));
         Assert.Null(TrackText.GameOfSegment("ssx"));
@@ -69,71 +61,8 @@ public sealed class PackTracksTests : HubTestContext
         var garibaldi = tracks[2];
         Assert.Equal(["race", "slopestyle"], garibaldi.Types);
         Assert.Equal(["race-tricky-3f9a1c2b7d10", "slopestyle-tricky-3f9a1c2b7d10"], garibaldi.Boards.Select(b => b.Id));
-        Assert.Equal(["race-tricky-00aa11bb22cc"], garibaldi.Earlier.Select(b => b.Id));
         Assert.Equal("art/tracks/generic.svg", TrackText.Art(garibaldi));
         Assert.Equal(["ssx3", "ssx", "tricky"], TrackText.Games(boards));
-    }
-
-    [Fact]
-    public void The_index_shows_ssx3_by_type_then_each_pack_game_in_the_catalogues_order()
-    {
-        SignIn(1001, "Zephyr");
-        UseHubPath("/i/v1/records", BoardsJson);
-        var page = Render<TracksPage>();
-        Assert.Equal(["Race", "SSX (2000)", "SSX Tricky"], page.FindAll("h2").Select(h => h.TextContent));
-        Assert.Equal(["Snow Jam"], page.FindAll("[data-test=type-race] .hub-trackcard__name").Select(n => n.TextContent));
-        var tricky = page.Find("[data-test=game-tricky]");
-        Assert.Equal(["tracks/tricky/garibaldi", "tracks/tricky/snowdream"],
-            tricky.QuerySelectorAll("a").Select(a => a.GetAttribute("href")));
-        Assert.Equal("Race · Slopestyle", tricky.QuerySelector(".hub-trackcard__type")!.TextContent);
-        Assert.EndsWith("art/tracks/generic.svg", tricky.QuerySelector("img")!.GetAttribute("src"), StringComparison.Ordinal);
-        Assert.Equal("tracks/ssx-2000/snow-dream", page.Find("[data-test=game-ssx] a").GetAttribute("href"));
-    }
-
-    [Fact]
-    public void A_pack_track_shows_its_game_earlier_versions_and_races_by_board()
-    {
-        SignIn(1001, "Zephyr");
-        UseHubPath("/i/v1/records", BoardsJson);
-        UseHubPath("/i/v1/races", """{"items":[],"next":null}""");
-        var page = Render<TrackPage>(p => p.Add(x => x.Pack, "tricky").Add(x => x.Track, "garibaldi"));
-
-        var facts = page.Find("[data-test=track]");
-        Assert.Equal("Garibaldi", facts.QuerySelector("h2")!.TextContent);
-        Assert.Equal("Race · Slopestyle", facts.QuerySelector(".site-track__type")!.TextContent);
-        Assert.Contains("FromSSX Tricky (Track Packs)", facts.TextContent, StringComparison.Ordinal);
-        Assert.Contains("Race · Slopestyle Jam (Showoff runs count too)", facts.TextContent, StringComparison.Ordinal);
-        Assert.DoesNotContain("Peak", facts.TextContent, StringComparison.Ordinal);
-        Assert.EndsWith("art/tracks/generic.svg", facts.QuerySelector("img")!.GetAttribute("src"), StringComparison.Ordinal);
-
-        var earlier = page.Find("[data-test=earlier]");
-        Assert.Equal("leaderboards/race-tricky-00aa11bb22cc", earlier.QuerySelector("a")!.GetAttribute("href"));
-        Assert.Contains("Version 00aa11bb22cc · 7 riders", earlier.TextContent, StringComparison.Ordinal);
-
-        var asked = Requests.Select(r => r.Path).ToList();
-        Assert.Contains("/i/v1/races?limit=10&board=race-tricky-3f9a1c2b7d10", asked);
-        Assert.Contains("/i/v1/races?limit=10&board=slopestyle-tricky-3f9a1c2b7d10", asked);
-        Assert.DoesNotContain(asked, a => a.Contains("track=", StringComparison.Ordinal));
-        Assert.DoesNotContain(asked, a => a.Contains("00aa11bb22cc", StringComparison.Ordinal));   // no earlier version's races
-    }
-
-    [Fact]
-    public void The_same_name_in_two_games_is_two_tracks_and_a_wrong_game_shows_nothing()
-    {
-        SignIn(1001, "Zephyr");
-        UseHubPath("/i/v1/records", BoardsJson);
-        UseHubPath("/i/v1/races", """{"items":[],"next":null}""");
-        var page = Render<TrackPage>(p => p.Add(x => x.Pack, "ssx-2000").Add(x => x.Track, "snow-dream"));
-        Assert.Contains("FromSSX (2000) (Track Packs)", page.Find("[data-test=track]").TextContent, StringComparison.Ordinal);
-        Assert.Single(page.FindAll("[data-test=top-race-ssx-9988776655aa]"));
-        Assert.Empty(page.FindAll("[data-test=top-race-tricky-5d6e7f809a1b]"));
-
-        var before = Requests.Count;
-        Render<TrackPage>(p => p.Add(x => x.Pack, "ssx3").Add(x => x.Track, "snow-jam"));
-        Render<TrackPage>(p => p.Add(x => x.Pack, "on-tour").Add(x => x.Track, "garibaldi"));
-        Assert.Equal(before, Requests.Count);                                      // never reaches the hub
-        var none = Render<TrackPage>(p => p.Add(x => x.Pack, "tricky").Add(x => x.Track, "snow-jam"));
-        Assert.Empty(none.FindAll("[data-test=track]"));                          // SSX 3's course isn't Tricky's
     }
 
     [Fact]
@@ -166,8 +95,11 @@ public sealed class PackTracksTests : HubTestContext
         Assert.Equal("Track Pack · 2 courses", tricky.Find("[data-test=game-tricky] .hub-caption").TextContent);
         Assert.Equal(["All events", "Race", "Slopestyle"],                        // by event: a pack board's type is ""
             tricky.FindAll("[aria-labelledby=event-label] .chip").Select(t => t.TextContent));
-        Assert.Contains("earlier version's boards stay on its track page", tricky.Find("[data-test=earlier]").TextContent,
-            StringComparison.Ordinal);
+        Assert.Equal("A changed track starts new boards; its board's page links the earlier ones.",
+            tricky.Find("[data-test=earlier]").TextContent);
+        Assert.Equal(["Race", "Freestyle"],                                       // round WT: a two-board tile's modes
+            garibaldi.QuerySelectorAll("[data-test=record] .rec__event").Select(e => e.TextContent.Trim()));
+        Assert.Empty(tricky.FindAll("a[href^='tracks']"));                        // round WT: no track pages
         Assert.Equal("art/tracks/generic.svg", garibaldi.QuerySelector(".tile__pic")!.GetAttribute("src"));
 
         NavigateTo("leaderboards?game=tricky&type=slopestyle");
@@ -179,7 +111,7 @@ public sealed class PackTracksTests : HubTestContext
     }
 
     [Fact]
-    public void An_earlier_versions_board_says_so_and_links_its_track()
+    public void An_earlier_versions_board_says_so_and_leads_back_to_its_tile()
     {
         SignIn(1001, "Zephyr");
         UseHubPath("/i/v1/records/race-tricky-00aa11bb22cc", $$"""
@@ -191,12 +123,60 @@ public sealed class PackTracksTests : HubTestContext
         Assert.Equal("SSX Tricky · Track Packs", page.Find("[data-test=board-head] .hero__where").TextContent);
         Assert.Contains("fastest first", page.Find("[data-test=board-head] .hero__meta").TextContent, StringComparison.Ordinal);
         Assert.Equal("leaderboards?game=tricky#tile-tricky-garibaldi", page.Find(".bp-back__link").GetAttribute("href"));
-        Assert.Contains(page.FindAll(".site-links a"), a => a.GetAttribute("href") == "tracks/tricky/garibaldi"
-            && a.TextContent == "The track: Garibaldi");
+        Assert.Empty(page.FindAll("a[href^='tracks']"));                         // round WT: no track pages
+        Assert.Empty(page.FindAll("[data-test=earlier-versions]"));             // only a current board links them
     }
 
     [Fact]
-    public void A_pack_race_names_its_track_with_the_game_and_links_its_page()
+    public void A_current_board_links_each_of_its_tracks_earlier_boards()
+    {
+        SignIn(1001, "Zephyr");
+        UseHubPath("/i/v1/records", BoardsJson);
+        UseHubPath("/i/v1/records/race-tricky-3f9a1c2b7d10", $$"""
+            {"board":{{PackBoard("race-tricky-3f9a1c2b7d10", "tricky", 1, "TRK_GARI", "race", "Race", "", "Garibaldi", "Garibaldi (SSX Tricky) - Race", 0)}},
+             "epoch":"alpha","total":0,"offset":0,"limit":25,"rows":[],"around":null,"viewer_row":null}
+            """);
+        NavigateTo("leaderboards/race-tricky-3f9a1c2b7d10?type=race");
+        var page = Render<BoardPage>(p => p.Add(x => x.Board, "race-tricky-3f9a1c2b7d10"));
+        var line = page.Find("[data-test=earlier-versions]");
+        Assert.Equal("Earlier versions", line.QuerySelector(".lb-chips__label")!.TextContent);
+        Assert.Equal("earlier-label", line.GetAttribute("aria-labelledby"));
+        var chips = line.QuerySelectorAll("a");
+        Assert.Equal(["Race"], chips.Select(a => a.TextContent));
+        Assert.Equal(["leaderboards/race-tricky-00aa11bb22cc?type=race"],       // the filters go along, as the switch's
+            chips.Select(a => a.GetAttribute("href")));
+        Assert.Equal(["Race", "Freestyle"], page.FindAll("[data-test=switch] a").Select(a => a.TextContent));
+        Assert.Empty(page.FindAll("a[href^='tracks']"));
+
+        // Snow Dream and SSX 3's courses have no earlier versions: no line.
+        UseHubPath("/i/v1/records/race-ssx-9988776655aa", $$"""
+            {"board":{{PackBoard("race-ssx-9988776655aa", "ssx", 0, "OG_SNOW", "race", "Race", "", "Snow Dream", "Snow Dream (SSX (2000)) - Race", 1, hash: "9988776655aa")}},
+             "epoch":"alpha","total":0,"offset":0,"limit":25,"rows":[],"around":null,"viewer_row":null}
+            """);
+        Assert.Empty(Render<BoardPage>(p => p.Add(x => x.Board, "race-ssx-9988776655aa"))
+            .FindAll("[data-test=earlier-versions]"));
+    }
+
+    [Fact]
+    public void Earlier_versions_go_newest_first_numbered_when_there_are_several()
+    {
+        var boards = System.Text.Json.JsonSerializer.Deserialize($$"""
+            {"epoch":"alpha","epochs":[],"boards":[
+              {{PackBoard("race-tricky-cc", "tricky", 1, "TRK_GARI", "race", "Race", "", "Garibaldi", "Garibaldi (SSX Tricky) - Race", 0, hash: "cc")}},
+              {{PackBoard("race-tricky-aa", "tricky", 1, "TRK_GARI", "race", "Race", "", "Garibaldi", "Garibaldi (SSX Tricky) - Race", 3, current: false, hash: "aa")}},
+              {{PackBoard("slopestyle-tricky-aa", "tricky", 1, "TRK_GARI", "slopestyle", "Slopestyle", "jam", "Garibaldi", "Garibaldi (SSX Tricky) - Slopestyle", 0, current: false, hash: "aa")}},
+              {{PackBoard("race-tricky-bb", "tricky", 1, "TRK_GARI", "race", "Race", "", "Garibaldi", "Garibaldi (SSX Tricky) - Race", 1, current: false, hash: "bb")}},
+              {{PackBoard("race-ssx-dd", "ssx", 0, "OG_GARI", "race", "Race", "", "Garibaldi", "Garibaldi (SSX (2000)) - Race", 1, current: false, hash: "dd")}}]}
+            """, HubJson.Default.HubBoards)!.Boards;
+        var earlier = BoardView.Earlier(boards[0], boards);
+        Assert.Equal([("race-tricky-bb", "Race · v2"), ("race-tricky-aa", "Race · v1"),
+            ("slopestyle-tricky-aa", "Freestyle · v1")], earlier.Select(e => (e.Board.Id, e.Label)));
+        Assert.Empty(BoardView.Earlier(boards[1], boards));                      // an earlier board's own page: none
+        Assert.Empty(BoardView.Earlier(boards[0], null));                        // the catalogue didn't come
+    }
+
+    [Fact]
+    public void A_pack_race_names_its_track_with_the_game_and_links_its_board()
     {
         SignIn(1001, "Zephyr");
         UseHubPath("/i/v1/races/p1", """
@@ -211,8 +191,9 @@ public sealed class PackTracksTests : HubTestContext
             """);
         var page = Render<RacePage>(p => p.Add(x => x.RunKey, "p1"));
         Assert.Equal("Snowdream (SSX Tricky): Race", page.Find("[data-test=result] h2").TextContent);
-        var link = page.Find("[data-test=track-link]");
-        Assert.Equal("tracks/tricky/snowdream", link.GetAttribute("href"));
-        Assert.Equal("More on Snowdream (SSX Tricky)", link.TextContent);
+        var link = page.Find("[data-test=board-link]");
+        Assert.Equal("leaderboards/race-tricky-5d6e7f809a1b?epoch=alpha", link.GetAttribute("href"));
+        Assert.Equal("Its board", link.TextContent);
+        Assert.Empty(page.FindAll("[data-test=track-link]"));
     }
 }

@@ -30,6 +30,30 @@ public static class BoardText
         ("backcountry", "Backcountry"), ("marathon", "Marathon"),
     ];
 
+    /// <summary>
+    /// Round WT (the user, 2026-12-17: the game's two main modes are Race and Freestyle): a board's event beside its
+    /// course. A backcountry or marathon course's trick board is "Freestyle" (the hub's EVENT_NAMES, which the game's
+    /// titles use, call it by the course's type: "Backcountry", "Marathon"); any other board's, the hub's name.
+    /// </summary>
+    public static string EventName(HubBoard board) => EventName(board.Event, board.EventName);
+
+    /// <summary>An event's name beside its course, as <see cref="EventName(HubBoard)"/>: "Freestyle" for bcjam and
+    /// peakjam, else <paramref name="name"/>.</summary>
+    public static string EventName(string eventKind, string name) =>
+        eventKind is "bcjam" or "peakjam" ? "Freestyle" : name;
+
+    /// <summary>Round WT: a board's mode where a course's boards stand side by side (a tile's two captions, the board
+    /// page's switch, its earlier versions): "Race" for the timed board, "Freestyle" for the scored one.</summary>
+    public static string Mode(HubBoard board) => board.Kind == "time_ms" ? "Race" : "Freestyle";
+
+    /// <summary>Round WT: a board's name from the hub ("Happiness - Backcountry") with a backcountry trick board's
+    /// event as <see cref="EventName(HubBoard)"/> says it ("Happiness - Freestyle"); the others as they are (a
+    /// marathon's are "Peak 1 Race" and "Peak 1 Jam").</summary>
+    public static string Name(string board, string name) =>
+        board.StartsWith("bcjam-", StringComparison.Ordinal) && name.EndsWith(" - Backcountry", StringComparison.Ordinal)
+            ? name[..^"Backcountry".Length] + "Freestyle"
+            : name;
+
     /// <summary>A board's value: a time from ms, or points.</summary>
     public static string Value(string kind, long value) =>
         kind == "time_ms" ? HubFormat.Time(value) : HubFormat.Score(value);

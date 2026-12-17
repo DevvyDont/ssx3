@@ -131,16 +131,6 @@ public sealed class HubComponentTests : HubTestContext
     }
 
     [Fact]
-    public void Track_card_links_with_a_decorative_picture_and_a_badge()
-    {
-        var cut = Render<TrackCard>(p => p.Add(x => x.Name, "Snow Jam").Add(x => x.Type, "Race")
-            .Add(x => x.Peak, "Peak 1").Add(x => x.Badge, "Record").Add(x => x.Href, "/tracks/snow-jam"));
-        Assert.Equal("/tracks/snow-jam", cut.Find("a.hub-trackcard__link").GetAttribute("href"));
-        Assert.Equal("", cut.Find("img").GetAttribute("alt"));
-        Assert.Equal("Record", cut.Find(".hub-badge--now").TextContent);
-    }
-
-    [Fact]
     public void Tabs_mark_the_current_one()
     {
         var cut = Render<HubTabs>(p => p.Add(x => x.Label, "Game")

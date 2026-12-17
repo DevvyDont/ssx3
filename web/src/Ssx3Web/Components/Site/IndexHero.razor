@@ -28,7 +28,7 @@
             <span class="hero__where">@where · <IndexWhen At="r.At" Now="Now" /></span>
         </p>
         <h2 class="hero__track" id="hero-title">@t.Title</h2>
-        <p class="hero__type">@b.EventName <span class="hero__kind">· @BoardIndex.KindName(b.Kind)</span></p>
+        <p class="hero__type">@BoardText.EventName(b) <span class="hero__kind">· @BoardIndex.KindName(b.Kind)</span></p>
         <p class="hero__value">@BoardIndex.Number(b.Kind, r.Value)@if (b.Kind != "time_ms")
             {
                 <span class="u">pts</span>
@@ -43,7 +43,7 @@
         }
         <div class="hero__actions">
             <HubButton Href="@BoardText.Page(b, Epoch, From)">Open the board<span
-                class="hub-visually-hidden">: @t.Title, @b.EventName</span></HubButton>
+                class="hub-visually-hidden">: @t.Title, @BoardText.EventName(b)</span></HubButton>
             <span class="hero__meta">@BoardText.Riders(b.Entries) on this board</span>
         </div>
     </div>

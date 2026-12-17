@@ -49,7 +49,7 @@ public static class HomeText
 
     /// <summary>A course as the site keys its picture and art (the hub's game, the slug of the title).</summary>
     public static SiteTrack Course(string game, string title) =>
-        new(game, TrackText.Slug(title), title, ["race"], null, "", [], []);
+        new(game, TrackText.Slug(title), title, ["race"], null, "", []);
 
     /// <summary>A course for people with its game after a pack's: "Snow Jam", "Garibaldi · SSX Tricky".</summary>
     public static string Name(SiteTrack track) =>
@@ -65,7 +65,8 @@ public static class HomeText
     /// <summary>A board's event for its tile: "Race", "Slopestyle · SSX Tricky" (a pack course's game after it).
     /// </summary>
     public static string Event(HubBoard board) =>
-        board.Game == TrackText.Ssx3 ? board.EventName : $"{board.EventName} · {BoardText.GameName(board.Game)}";
+        board.Game == TrackText.Ssx3 ? BoardText.EventName(board)
+            : $"{BoardText.EventName(board)} · {BoardText.GameName(board.Game)}";
 
     /// <summary>A patch note's version as its faint numerals: "0.8.2-alpha" is "0.8.2".</summary>
     public static string Numerals(string version) =>
@@ -121,5 +122,5 @@ public static class HomeText
     /// unknown game shows the generic art.</summary>
     public static SiteTrack Track(HubTrack track) =>
         new(TrackText.Game(track.Game, track.Pack) ?? "", TrackText.Slug(track.Title), track.Title,
-            [track.Type.Length > 0 ? track.Type : "race"], track.Peak, track.Code, [], []);
+            [track.Type.Length > 0 ? track.Type : "race"], track.Peak, track.Code, []);
 }

@@ -5,7 +5,8 @@
    times (?view=), a trick event's points, a match's heats, Showoff's winner. Signed-in only until the site is
    public (SiteAuth.ViewerPolicy). A race under way isn't recorded yet: 404 until it ends. Round RP4 (REPLAYS.md 7):
    its replay's code with Copy ("Changed in 0.9.3" when the current release no longer plays it); none when the hub
-   keeps none, and the page isn't cached while the replay is still saving. *@
+   keeps none, and the page isn't cached while the replay is still saving. Round WT: no track page link (the pages are
+   gone); a race on the boards links its board. *@
 @attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
 @inject HubClient Hub
 @inject NavigationManager Navigation
@@ -70,12 +71,10 @@
                         }</p>
                 }
                 <p class="site-help">@(race.BuildLabel.Length > 0 ? race.BuildLabel : race.Build)@(race.Board is not null ? " · counts on the boards" : "")</p>
-                @if (TrackText.Page(race.Track) is { } trackPage)
+                @if (race.Board is { } board)
                 {
-                    <p class="site-links"><a class="admin-link" href="@trackPage" data-test="track-link">More on @TrackText.Name(race.Track)</a>@if (race.Board is { } board)
-                        {
-                            <a class="admin-link" href="@BoardText.Page(board, race.Epoch)">Its board</a>
-                        }</p>
+                    <p class="site-links"><a class="admin-link" href="@BoardText.Page(board, race.Epoch)"
+                        data-test="board-link">Its board</a></p>
                 }
             </ChildContent>
         </HubPanel>

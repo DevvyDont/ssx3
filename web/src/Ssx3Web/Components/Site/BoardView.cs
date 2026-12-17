@@ -6,7 +6,8 @@ namespace Ssx3Web.Components.Site;
 /// <summary>
 /// Round WRP (WEB.md 6.10; the board page in the leaderboards' "Track Select" style): what one board's page shows
 /// beyond its rows: its course (for the picture), the course's other boards (the switch), the way back to the
-/// leaderboards with the filters it came from, the podium's gaps and the pager's page numbers.
+/// leaderboards with the filters it came from, the podium's gaps and the pager's page numbers. Round WT: the course's
+/// earlier versions' boards.
 /// </summary>
 public static class BoardView
 {
@@ -17,7 +18,7 @@ public static class BoardView
     /// </summary>
     public static SiteTrack Track(HubBoard board) =>
         new(board.Game, TrackText.Slug(board.Title), board.Title, [BoardText.TypeOf(board)], board.Peak, board.Code,
-            [board], []);
+            [board]);
 
     /// <summary>Where a course is: "SSX 3 · Peak 1", "SSX 3" (a Marathon), "SSX Tricky · Track Packs".</summary>
     public static string Where(SiteTrack track)
@@ -34,6 +35,28 @@ public static class BoardView
         var same = boards?.Where(b => b.Game == board.Game && b.Title == board.Title
             && (b.Hash ?? "") == (board.Hash ?? "") && b.IsCurrent == board.IsCurrent).ToList();
         return same is { Count: > 0 } && same.Any(b => b.Id == board.Id) ? same : [board];
+    }
+
+    /// <summary>
+    /// Round WT (WEB.md 6.18): a current board's course's earlier versions' boards (a changed pack track starts new
+    /// ones: round TO), for the page's "Earlier versions" line: the same game and title, not current, the newest
+    /// version first (the catalogue lists them oldest first), each labelled by its mode (<see cref="BoardText.Mode"/>),
+    /// with the version's number (the oldest 1) when there is more than one: "Race", "Freestyle · v2". None for an
+    /// earlier version's board, or when the catalogue didn't come.
+    /// </summary>
+    public static IReadOnlyList<(HubBoard Board, string Label)> Earlier(HubBoard board, IReadOnlyList<HubBoard>? boards)
+    {
+        if (!board.IsCurrent || board.Title.Length == 0 || boards is null)
+        {
+            return [];
+        }
+        var old = boards.Where(b => !b.IsCurrent && b.Game == board.Game && b.Title == board.Title).ToList();
+        var versions = old.Select(b => b.Hash ?? "").Distinct(StringComparer.Ordinal).ToList();
+        return [.. old.Select(b => (Board: b, Version: versions.IndexOf(b.Hash ?? "") + 1))
+            .OrderByDescending(x => x.Version)                  // stable: a version's boards in the catalogue's order
+            .Select(x => (x.Board, versions.Count > 1
+                ? FormattableString.Invariant($"{BoardText.Mode(x.Board)} · v{x.Version}")
+                : BoardText.Mode(x.Board)))];
     }
 
     /// <summary>The leaderboards the page goes back to: the filters it was opened from (the board's own game when

@@ -17,7 +17,8 @@ Each entry: the path under `wwwroot/`, its origin, its licence.
 - `art/brand/ssx3plus_128.png`: the full logo at 128 pixels (home's badge). As above.
 - `art/brand/ssx3plus_256.png`: the full logo at 256 pixels (home's badge on a 2x screen, the touch icon). As above.
 - `art/backdrop-mountains.svg`: original (round WB0): the page backdrop's mountain line. This repository's licence.
-- `art/tracks/generic.svg`: original (round WB0): a generic course illustration for track cards. This repository's
+- `art/tracks/generic.svg`: original (round WB0): a generic course illustration, a course's picture where the box has
+  no shot and no illustration is drawn (round WT: the track cards went with the track pages). This repository's
   licence.
 - `art/tracks/snow-jam.svg`: original (round WB5b), drawn by `tools/track_art.py`: Snow Jam. This repository's licence.
 - `art/tracks/metro-city.svg`: original (round WB5b), drawn by `tools/track_art.py`: Metro-City. This repository's licence.

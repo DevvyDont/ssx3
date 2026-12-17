@@ -140,8 +140,13 @@ walk, then keep one version throughout.
 ## In place since WB5b (the tracks) and round RD (the profile's Riders list)
 
 - **`/tracks` and `/tracks/{track}` are read-only** and need a sign-in until `Site:Public`, like the boards.
+  *Removed in round WT:* they are 301s now (below).
 - **A track's address is checked** (`^[a-z0-9-]{1,40}$`) before any hub call, then matched against the hub's board
   catalogue; anything else is 404. Only the catalogue's own code and event go into the races query, escaped.
+- **Round WT: the old track addresses are 301s** to the site's own `/leaderboards` (to a course's tile when the address
+  is one: `TrackText.OldAddress`). The target is built from a fixed path, a known game key and a slug checked against
+  `^[a-z0-9-]{1,40}$`, so it can't point anywhere else (no open redirect); no hub call and no sign-in, so the answer
+  says nothing about the hub or the reader.
 - **The illustrations are original** (`web/tools/track_art.py` draws them from shapes; ART.md lists each, and a test
   fails the build on an unlisted file or one the site doesn't know).
 - **A track's recent races show each race's winner by rider name**, as the race result pages already do (public
@@ -191,7 +196,7 @@ walk, then keep one version throughout.
   each a miss: the per-caller limit (WB7c) is what bounds those. 64 MiB in all, 2 MiB per answer.
 - **Changes show at once:** every admin write to the hub evicts the pages showing its data (a removed run, a rename, a
   deletion); news changes evict the news pages; a rider's profile setting evicts too. A change made outside the panel
-  (the hub's console) shows within the page's time: 60 s for a board, 5 min for the indexes and tracks, 1 day for a
+  (the hub's console) shows within the page's time: 60 s for a board, 5 min for the indexes, 1 day for a
   race result (which doesn't change once recorded, except a deletion's "Deleted rider").
 - **Indexing:** no `noindex` (header or meta) and a robots.txt that disallows `/admin`, `/account`, `/get`, `/signin`
   and `/_blazor`; while not indexed, both stay as they were.

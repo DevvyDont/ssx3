@@ -83,7 +83,7 @@ public sealed class NavigationTests(SiteFixture site)
     [InlineData("/leaderboards")]
     [InlineData("/leaderboards?peak=2")]
     [InlineData("/leaderboards/race-ara1")]
-    [InlineData("/tracks")]
+    [InlineData("/riders/Zephyr")]
     [InlineData("/ranked")]
     [InlineData("/news")]
     [InlineData("/legal/privacy")]

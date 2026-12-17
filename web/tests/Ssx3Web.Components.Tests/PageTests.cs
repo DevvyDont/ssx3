@@ -14,7 +14,7 @@ public sealed class PageTests : HubTestContext
     private static readonly string[] HubRoots =
     [
         "hub-panel", "hub-plate", "hub-btn", "hub-badge", "hub-hex", "hub-slotbar", "hub-row", "hub-place",
-        "hub-ridercard", "hub-trackcard", "hub-tabs", "hub-dialog", "hub-sheet", "hub-toast", "hub-spinner",
+        "hub-ridercard", "hub-tabs", "hub-dialog", "hub-sheet", "hub-toast", "hub-spinner",
         "hub-ping", "hub-pips", "hub-code", "hub-chip",
     ];
 
