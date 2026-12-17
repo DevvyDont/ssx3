@@ -878,7 +878,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         if (c.count) {                          // the columns' headers over the rows
             for (int k = 0; k < c.count; k++)
                 PcUiText(colRight[k], y - 2.0f, hs, PcUiAlpha(kPcUiSmall, in), c.head[k], kPcUiAlignRight | kPcUiBold);
-            y += 28.0f;                         // (room for the first row's stamp under them)
+            y += 30.0f;                         // (room for the first row's stamp under them)
         }
         for (int p = 1; p <= kPcHubSlots; p++)
             for (int i = 0; i < lr.count; i++) {
@@ -893,14 +893,16 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 // on the top-right of the value that set it; a run the bot rode enters no board
                 const bool stamped = s.boardRank > 0 && s.newBest && !s.autoRode && s.id >= 0 && c.count > 0;
                 char v[24];
-                float stampW = 0.0f, stampRight = 0.0f;
+                float stampW = 0.0f, stampRight = 0.0f, stampTop = y;
                 bool full = true;
                 if (stamped) {
                     lastValue(lr, c, c.stamp, s, win, compare, v, sizeof v);
                     stampRight = colRight[c.stamp] + 8.0f;
-                    stampW = lastStamp(stampRight, y - 10.0f, s.boardRank, true, false, in);
+                    // (above the value's digits: the first column's bold 23 px stand 1 px higher than the second's)
+                    stampTop = y - (c.stamp ? 10.0f : 13.0f);
+                    stampW = lastStamp(stampRight, stampTop, s.boardRank, true, false, in);
                     full = stampW <= c.w[c.stamp] + 8.0f;     // "#2 Record" over the column; else "#2"
-                    stampW = lastStamp(stampRight, y - 10.0f, s.boardRank, full, false, in);
+                    stampW = lastStamp(stampRight, stampTop, s.boardRank, full, false, in);
                 }
                 if (s.id > 0 && !mSheet && !PcHubProfileSheetShown()) {
                     // round R3: a human's row opens their profile (RANKED.md 6.4: the Last match card's riders);
@@ -952,10 +954,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                     PcHubUiBadge(tx, y + 20.0f, tag, s.autoRode ? 0xFFFF8CB1u : 0xFFF2E6CFu,
                                  s.autoRode ? 0xFF330F1Au : 0xFF50350Bu, in);
                 if (stamped) {
-                    lastStamp(stampRight, y - 10.0f, s.boardRank, full, true, in);
+                    lastStamp(stampRight, stampTop, s.boardRank, full, true, in);
                     if (s.you && lr.board[0] && !mSheet && !PcHubProfileSheetShown()) {
                         // round LB3: your board place opens that board (the Records view, as a sheet over the lobby)
-                        PcUiRect hit = {stampRight - stampW - 4.0f, y - 13.0f, stampW + 8.0f, 26.0f};
+                        PcUiRect hit = {stampRight - stampW - 4.0f, stampTop - 3.0f, stampW + 8.0f, 26.0f};
                         PcUiItemState st = PcUiItem("lrk", hit, 0, "Your place on this board: opens the board.");
                         PcUiFocusBox(hit, st.focus * in, st.shine, false);
                         if (st.activated)
