@@ -4493,10 +4493,11 @@ hub's `--ranked-queue`.
 - **The Last match card** (hublobby.cpp `lastRace()`, RANKED.md 21.3): `LastCols` / `lastCols()` (the columns'
   headers: TIME, SCORE; TOTAL TIME, POINTS, TOTAL, BEST HEAT), `lastValue()`, `lastStamp()` (the stamp: a pale rim,
   a yellow face, both slanted 0.18, dark ink, 13 px bold; "#N Record" when it fits the column, else "#N"; its top 10
-  px above the row (clear of the digits), its right edge 8 px past the column), `PcHubUiRankMark()` (hubprofile.cpp:
-  the badge at 32 px and the RP change, or the placement's count), `xpBar()` (the gain in lime from where you were,
-  "+N XP" after the bar, the level's XP right). The header's dot is a drawn 6 px circle (the font has no middle dot).
-  The card is 40 px wider (16:9; the Riders panel 40 narrower), 64 wider at 4:3, 24 taller.
+  px above the row over the best heat's column, 13 over a first column's bolder value (LM2), clear of the digits;
+  its right edge 8 px past the column; the headers leave 30 px above the first row), `PcHubUiRankMark()`
+  (hubprofile.cpp: the badge at 32 px and the RP change, or the placement's count), `xpBar()` (the gain in lime from
+  where you were, "+N XP" after the bar, the level's XP right). The header's dot is a drawn 6 px circle (the font has
+  no middle dot). The card is 40 px wider (16:9; the Riders panel 40 narrower), 64 wider at 4:3, 24 taller.
 - **Art:** `tools/pc/brand/make_ranks.py` fills the pips with the division (I one, III three) and keeps the files'
   names: `badge-gold-3` / `gold-3.svg` is now Gold III with three pips (the pictures of 1 and 3 swapped);
   `pc/ui/uiart.inc` and the website's SVGs regenerated (only those changed).
@@ -4510,7 +4511,8 @@ hub's `--ranked-queue`.
   the rerun; its failure path then crashes on `out.getvalue()`, `out` being a list: older than LM), `web/build.sh
   ci` after the rebase on WR. Linux 4:3 dumps, each frame looked at: a 3-heat Quick Match race of 6 (AI, AUTO, the
   last DNF, a placement rider, two stamps, XP without a level up), a 2-heat Jam (TOTAL / BEST HEAT), a Showoff, a race
-  with Show ranks off and a level up, the profile's header (Race Gold III, Freestyle placement). **The Windows D3D11
-  dumps (1920 x 1080, 1440 x 1080) wait:** a tester played, then WSL's interop broke (cmd.exe: Exec format error).
-  The scratch check for the user's game (`usergame.sh`, from URC) reported "none" without interop: it now fails
-  closed.
+  with Show ranks off and a level up, the profile's header (Race Gold III, Freestyle placement). **Windows D3D11
+  dumps** (round LM2, after the interop came back) at 1920 x 1080 and 1440 x 1080 of the same five: the stamp's
+  lower edge lay on the top of a single column's value (TIME, SCORE: bold 23 px); fixed (fork LM2: 3 px higher
+  there, 2 px more under the headers), clear at both sizes. The scratch check for the user's game (`usergame.sh`,
+  from URC) reported "none" without interop: it now fails closed.
