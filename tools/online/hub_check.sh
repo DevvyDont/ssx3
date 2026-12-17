@@ -5,7 +5,8 @@
 # the sign-in screen (Cross on "Sign in with Discord"; the stub approves the code), types its rider name (the PC
 # keyboard), then Quick Match with a hidden partner, a race, the results, Race Again and the second race's start (the
 # hub's test steps quick, again: the pages follow the events; the scripted ride does not finish every track, so the run
-# stops once the second race is under way). Round H5B's bug (pc/ui never drawn with fps
+# stops once the second race is under way; round P94: the track vote and the match lobby's Go again, see below).
+# Round H5B's bug (pc/ui never drawn with fps
 # above the game's rate, the player's setting) passed every hidden test, which ran the default settings only: so each
 # run also checks that pc/ui was drawn, from the client's "[ui] cost" lines (a screen built for 10 frames or more but
 # presented 0 times is a failure). Round OL4: and that no client logged "[ui] text: NOT DRAWN" (pc/ui/uitext.cpp's
@@ -160,6 +161,16 @@
 # Matchmaking and search them at once (SSX3_HUB_TEST picks:7.7.0,search:casual); the partner's Quick Match is Race:
 # the match forms there and you leave the Jam and Showoff queues in the same step (check_picks: the stub's "picks"
 # line, one match found before race 1, the Play tile's found row names Race).
+# Round P94 (before 0.9.4; HUB.md 67): the game sends X-SSX3-Features: trackvote since round TV2, so the default
+# Quick Match of two game clients votes on Match found and ends in the match lobby (TRACKVOTE.md 12) instead of the
+# results' Race Again vote: each client votes the vote's first card, says Go again on the match lobby's screen, and
+# race 2 is that lobby's next vote; check_vote_band checks the stub's vote (both humans, the first card 2-0, race 1 on
+# its location), the match lobby going again with both, and the partner's screens. A Quick Match with --track or an
+# HTTP-only partner (a mixed match: hub_bots.py sends no header) keeps the Race Again path. The stub keeps every
+# match's replay (--replays in the run's folder, as the box) and puts no Marathon on a ballot (--marathon-share 0:
+# a Marathon does not finish in the race's wait; trackvote_check.sh votes one). A --lobby of two (no
+# --after, --packs) then watches race 1's replay from the Last match band (its Watch; SSX3_REPLAY_TEST leaves it at
+# tick 600): the band's code is the stub's for race 1, every state hash of the watch equal, back to the lobby.
 # The exe must be 0.9.0 or later (the stub refuses a ranked search from an older build, 426): before tools/pc/VERSION
 # says so, build the test exe with host_build.py --build-id 0.9.0-alpha.dev+<fork8> (round R5C: build metadata of 8
 # hex digits, as host_build.py's own ids; the stub reads a race server's ids from its exe in that form, and with
@@ -283,6 +294,13 @@ extra_env() {
     [ -z "$PACKS" ] || printf 'set "SSX3_PACKS_DIR=%s"\r\n' "$WPACKS"     # round TO: the client's installed packs
 }
 
+# autopilot (round P94): the vote's race rides any course of the pool, and the fixed ride (forward, a jump every 5 s,
+# no steering) is slow on some (Intimidator: not across in race 1's 420 s): a client's rider by the input bot
+# instead (SSX3_TRACK_AUTOPILOT, pc/tracks Autopilot: it writes the device pad, so no SSX3_NET_PAD), env.bat lines
+autopilot() {
+    printf 'set "SSX3_NET_PAD="\r\nset "SSX3_TRACK_AUTOPILOT=1"\r\n'
+}
+
 # run_profile NAME PORT: one profile's run; its lines on stdout, FAIL=1 on a failure
 run_profile() {
     local prof=$1 port=$2 name tag ldir wdir r nm w i n
@@ -290,7 +308,13 @@ run_profile() {
     tag=$(sha1sum "$EXE" | cut -c1-8)-$port
     ldir=$(wslpath -u "$WTEMP")/ssx3_hubcheck/$tag; wdir="$WTEMP\\ssx3_hubcheck\\$tag"
     r=$OUT/$name; rm -rf "$ldir" "$r"; mkdir -p "$ldir/runs" "$ldir/you" "$ldir/partner" "$r"
-    local partners="partner" hubtest="quick,again" code=""
+    local partners="partner" hubtest="quick,again" code="" tv=0
+    # round P94: a Quick Match of two game clients (both send X-SSX3-Features: trackvote; no --track, no HTTP-only
+    # partner) votes on Match found and ends in the match lobby (TRACKVOTE.md 12): each votes the first card, then
+    # says Go again (Square) on the match lobby's screen, where the mixed match's Race Again was
+    if [ "$HUMANS" = 2 ] && [ $LOBBY = 0 ] && [ "$BOTS" = 0 ] && [ -z "$RANKED" ] && [ -z "$TRACK" ]; then
+        tv=1 hubtest="quick,voting,sleep:2,focus:v0,press:confirm,raced:1,matchlobby,sleep:2,press:alt"
+    fi
     if [ "$HUMANS" -ge 3 ]; then       # round N7: play\ssx3_hub.bat 6's lobby, its code the stub's first (UX2: 3-6)
         partners=$(seq -f 'partner%g' 1 $((HUMANS - 1)) | paste -sd ' ')
         hubtest="create,ready,start:$HUMANS" code="--code K7M2QA"
@@ -322,6 +346,9 @@ run_profile() {
     local toggle=0                      # round HL (fork issue #18): a lobby of two's results, both views
     [ $LOBBY = 1 ] && [ "$HUMANS" = 2 ] && [ $EXITCASE = 0 ] && [ -z "$NEXT" ] && [ -z "$CRASH" ] && toggle=1 \
         && hubtest="$hubtest,raced:1,sleep:6,open:gaps,sleep:6,open:times"
+    local band=0                        # round P94: then the Last match band's replay, watched from its Watch
+    [ $toggle = 1 ] && [ -z "$AFTER" ] && [ -z "$PACKS" ] && band=1 \
+        && hubtest="$hubtest,sleep:6,open:last,sleep:4,focus:lrw,press:confirm"
     if [ -n "$AFTER" ]; then            # round LB3: the host's steps once race 1 is back
         [ $toggle = 1 ] || hubtest="$hubtest,raced:1"
         hubtest="$hubtest,${AFTER//\//,}"
@@ -374,6 +401,8 @@ EOB
         printf 'set "SSX3_PAD_SCRIPT=900-+6:start,+300-+6:up,+60-+6:cross,+300-+6:cross"\r\n'
         printf 'set "SSX3_TEXT_SCRIPT=2400:t=hcyou;2700:Return"\r\n'
         [ "$prof" = pc ] && printf 'set "SSX3_WINDOW_RESIZE=600:2560x1369"\r\n'
+        [ $band = 1 ] && printf 'set "SSX3_REPLAY_TEST=600:triangle"\r\n'  # round P94: the watch left at tick 600
+        [ $tv = 1 ] && autopilot
         [ "$EVERY" -gt 0 ] && printf 'set "SSX3_FRAME_DIR=%%HERE%%you\\frames"\r\nset "SSX3_FRAME_WINDOW=1"\r\n' \
             && printf 'set "SSX3_FRAME_EVERY=%d"\r\n' "$EVERY"
         extra_env
@@ -382,7 +411,13 @@ EOB
     [ "$EVERY" -gt 0 ] && mkdir -p "$ldir/you/frames"
     {   # the partner: hidden, the defaults; signs in by the test steps, queues about when you do
         printf 'set "SSX3_ONLINE_SERVICE=127.0.0.1:%d"\r\n' $port
-        printf 'set "SSX3_HUB_TEST=signin,name:hcpartner,sleep:20,quick,again"\r\n'
+        if [ $tv = 1 ]; then            # round P94: the vote's first card, then Go again in the match lobby
+            printf 'set "SSX3_HUB_TEST=signin,name:hcpartner,sleep:20,%s"\r\n' \
+                "quick,voting,sleep:3,focus:v0,press:confirm,raced:1,matchlobby,sleep:3,press:alt"
+            autopilot
+        else
+            printf 'set "SSX3_HUB_TEST=signin,name:hcpartner,sleep:20,quick,again"\r\n'
+        fi
         printf 'set "SSX3_PAD_SCRIPT=900-+6:start,+300-+6:up,+60-+6:cross"\r\n'
         extra_env
     } > "$ldir/partner/env.bat"
@@ -434,7 +469,9 @@ EOB
         --race-ports $((port - 400)) $code ${CRASH:+--server-env SSX3_NET_SERVER_CRASH=$CRASH} \
         ${TRACK:+--track $TRACK} ${SHOWOFF:+--showoff $SHOWOFF} ${ENVS[*]/#/--server-env } $auth \
         ${PACKS:+--packs $WPACKS} ${RANKED:+--ranked-level 1 --ranked-queue} \
-        > $wdir\\stub.log 2>&1" < /dev/null > /dev/null 2>&1 &)
+        --replays $wdir\\replays --marathon-share 0 > $wdir\\stub.log 2>&1" < /dev/null > /dev/null 2>&1 &)
+    # (round P94: every match's replay kept in the run's folder, as the box keeps them: the Last match band's code;
+    # no Marathon on a vote's ballot: one does not finish in the race's wait)
     sleep 3
     local riders="you $partners ${bots//,/ }"
     if [ $ALPHA = 1 ]; then             # round AH: an invite per rider from the stub's ctl (codes in stub.ctl.out)
@@ -469,6 +506,16 @@ EOB
                  "race hand-off: race [0-9]* accepted|1|180|Quick Match: race 1" "back from race|1|420|race 1 over"
                  "vote: open|1|60|the results' Race Again vote" "race hand-off: race [0-9]* accepted|2|120|race 2"
                  "game state 3 -> 4|2|180|race 2 under way")
+    [ $tv = 1 ] && steps=("${steps[@]:0:4}"     # round P94: the track vote, then the match lobby's Go again
+        "ui: vote opens: Race, [23] cards: |1|180|Quick Match: the track vote on Match found"
+        "ui: vote update: .*; yours 0; 2 riders|1|30|your vote on its first card"
+        "ui: vote decided: card 0: |1|60|the vote decided: the first card (both votes)"
+        "race hand-off: race [0-9]* accepted|1|60|race 1: the voted track"
+        "back from race|1|$RACEWAIT|race 1 over (any course of the pool: --race-wait)"
+        "lobby [A-Z0-9]*: back from event [0-9]* (the lobby screen)|1|60|the match lobby's screen after race 1"
+        "ui: match lobby: Go again|1|60|Go again on the match lobby (its key)"
+        "race hand-off: race [0-9]* accepted|2|180|race 2 (the match lobby's next vote)"
+        "game state [-0-9]* -> 4 in frame|2|180|race 2 under way (a backcountry start: -1 -> 4, no countdown)")
     [ $NORACE = 1 ] && steps=("${steps[@]:0:4}")
     [ "$HUMANS" -ge 3 ] && steps=("${steps[@]:0:4}" "ui: lobby: match found|1|240|the lobby: $HUMANS riders, started"
         "race hand-off: race [0-9]* accepted|1|120|the lobby's race 1" "back from race|1|$RACEWAIT|race 1 over")
@@ -492,6 +539,10 @@ EOB
         "SSX3_HUB_TEST: open:rider:Partner1|1|180|your profile and Partner1's read, Partner1's sheet")
     [ $toggle = 1 ] && steps+=("ui: lobby: results: the gaps to the leader|1|60|the results compared (open:gaps)"
         "ui: lobby: results: each rider's score or time|1|30|the results' own scores or times again (open:times)")
+    [ $band = 1 ] && steps+=(   # round P94: the Last match band (its code), its Watch, back to the lobby
+        "ui: lobby: last match's replay [A-Z0-9]*-[A-Z0-9]*: watchable|1|60|the Last match band: the replay's code"
+        "replays: watch [A-Z0-9]*-[A-Z0-9]* (|1|60|the band's Watch: the replay in this process"
+        "back from replay [A-Z0-9]*-[A-Z0-9]*: left; the lobby|1|300|the watch left (tick 600): back to the lobby")
     if [ -n "$AFTER" ]; then            # round LB3: --after's last step other than a sleep, run (each logs a line)
         local last k
         last=$(echo "$AFTER" | tr / '\n' | grep -v '^sleep:' | tail -1)
@@ -659,7 +710,69 @@ EOB
         check_ranked "$name" "$r"
     fi
     [ $PICKS = 1 ] && check_picks "$name" "$r"  # round MM
+    { [ $tv = 1 ] || [ $band = 1 ]; } && check_vote_band "$name" "$r" $tv $band     # round P94
     rm -rf "$ldir"
+}
+
+# check_vote_band NAME DIR TV BAND (round P94): TV 1, a Quick Match of two TV2 clients: the stub's vote of race 1 had
+# both humans, the first card won with both votes (no draw), race 1 rode that track (its descriptor's location),
+# its match lobby followed and both went again into race 2's vote, and the partner's screens voted and went again
+# too. BAND 1, a private lobby of two: the band showed race 1's replay code as the stub kept it, the watch from its
+# Watch re-ran that log in this process with every state hash equal (strict: the race's server is this exe) and came
+# back to the lobby.
+check_vote_band() {
+    local name=$1 r=$2 out
+    out=$(python3 - "$r" "$3" "$4" <<'PY'
+import glob, os, re, sys
+r, tv, band = sys.argv[1], sys.argv[2] == "1", sys.argv[3] == "1"
+def read(f):
+    p = os.path.join(r, f)
+    return open(p, errors="replace").read() if os.path.isfile(p) else ""
+stub, you, partner = read("stub.log"), read("you.log"), read("partner.log")
+bad, ok = [], []
+if tv:
+    m = re.search(r"match (\d+): Race \(race\): (hcyou, hcpartner|hcpartner, hcyou); the vote: (.*?); ", stub)
+    if not m:
+        bad.append("no vote of hcyou and hcpartner in the stub's log")
+    else:
+        mid, cards = m.group(1), m.group(3).split(" | ")
+        e = re.search(rf"match {mid}: the vote ended[^:]*: (.*); the winner: (.*?) \[(\w+):(\d+)\]", stub)
+        desc =sorted(glob.glob(os.path.join(r, f"race{mid}_*.race.txt")))
+        loc = re.search(r"^location (\d+)$", open(desc[0]).read(), re.M) if desc else None
+        if not e:
+            bad.append(f"match {mid}: no vote end")
+        elif "drawn" in e.group(2) or not e.group(1).startswith(cards[0] + " 2"):
+            bad.append(f"match {mid}: not the first card with both votes ({e.group(1)}; {e.group(2)})")
+        elif not loc or loc.group(1) != e.group(4):
+            bad.append(f"race {mid}'s descriptor: location {loc.group(1) if loc else 'none'}, the vote's {e.group(4)}")
+        else:
+            ok.append(f"vote {mid}: {cards[0]} won 2-0, raced at location {loc.group(1)}")
+        lb = re.search(rf"lobby ([A-Z0-9]+): the match lobby of race {mid} ", stub)
+        again = lb and re.search(rf"match (\d+): lobby {lb.group(1)} goes again \(Race\): (hcyou, hcpartner|"
+                                 rf"hcpartner, hcyou);", stub)
+        if not again:
+            bad.append(f"race {mid}: no match lobby that went again with both")
+        else:
+            ok.append(f"lobby {lb.group(1)} went again with both (vote {again.group(1)})")
+        if not re.search(r"ui: vote update: .*; yours 0;", partner) or "ui: match lobby: Go again" not in partner:
+            bad.append("the partner's screens: no vote on its first card or no Go again")
+if band:
+    m = re.search(r"race (\d+): replay ([A-Z0-9]{4}-[A-Z0-9]{4}): ", stub)
+    shown = re.findall(r"ui: lobby: last match's replay ([A-Z0-9-]+): watchable", you)
+    done = re.findall(r"\[replay\] done \(.*?\): .*state hashes compared (\d+), differ (\d+)", you)
+    if not m:
+        bad.append("no replay kept by the stub")
+    elif m.group(2) not in shown:
+        bad.append(f"the band showed {shown or 'no code'}, the stub kept {m.group(2)} (race {m.group(1)})")
+    elif not done or int(done[-1][0]) == 0 or int(done[-1][1]) != 0:
+        bad.append(f"the watch of {m.group(2)}: state hashes {done[-1] if done else 'not compared'}")
+    else:
+        ok.append(f"band {m.group(2)} (race {m.group(1)}) watched: {done[-1][0]} state hashes, 0 differ")
+print(f"FAIL: {'; '.join(bad)}" if bad else f"ok: {'; '.join(ok)}")
+PY
+)
+    echo "[$name] $out"
+    case $out in FAIL*) FAIL=1;; esac
 }
 
 # check_pack_race NAME DIR ROLES (round TO, HUB.md 47): each race of a --packs run: a Track Packs race's descriptor
@@ -881,7 +994,7 @@ if not mine or not line or not all(w in line.group(1) for w in ("race", "jam", "
 else:
     ok.append(f"{mine.group(1)} picks searched at once ({line.group(1)})")
 first = log.split("race hand-off:")[0]
-found = len(re.findall(r"\] match\.found \d+:", first))
+found = len(set(re.findall(r"\] match\.found (\d+):", first)))     # (round P94: a vote's and its reveal's: one)
 tile = re.findall(r"ui: play: play tile: found,(.*)", first)
 if found != 1:
     bad.append(f"{found} match found before race 1")
@@ -1025,16 +1138,22 @@ import glob, os, re, sys
 r = sys.argv[1]
 bad, n = [], 0
 for f in sorted(glob.glob(os.path.join(r, "*.log"))):
-    panel = None
+    panel, where = None, None
     lines = open(f, errors="replace").read().splitlines()
     for i, line in enumerate(lines):
         m = re.search(r"\] lobby \S+: riders: (.*)$", line)
         if m:
-            panel = {}
+            panel, where = {}, None
             for e in m.group(1).split("; "):
                 x = re.fullmatch(r"(.+) (\S+), (ready \d+|not ready)", e)
                 if x:
                     panel[x.group(1)] = (x.group(2), x.group(3) != "not ready")
+            continue
+        # round P94: a match lobby (TRACKVOTE.md 12) has no ready: its riders go again (each one's place, last line)
+        m = re.search(r"\] lobby \S+: the match lobby \([^)]*\): (.*?); the next vote", line)
+        if m:
+            where = dict(e.rsplit(" ", 1) if not e.endswith("go again") else (e[:-len(" go again")], "go again")
+                         for e in m.group(1).split("; ") if " " in e)
             continue
         m = re.search(r"\] match\.found (\d+): .*from a lobby$", line)
         if not m:
@@ -1048,8 +1167,11 @@ for f in sorted(glob.glob(os.path.join(r, "*.log"))):
                 got[x.group(1)] = x.group(2)
         n += 1
         shown = {k: v[0] for k, v in (panel or {}).items()}
-        if shown != got or not all(v[1] for v in (panel or {}).values()):
-            bad.append(f"{os.path.basename(f)} match {m.group(1)}: the panel {panel}, the race {got}")
+        ready = all(v[1] for v in (panel or {}).values()) if where is None else \
+            all(where.get(k) == "go again" for k in (panel or {}))
+        if shown != got or not ready:
+            bad.append(f"{os.path.basename(f)} match {m.group(1)}: the panel {panel}"
+                       + (f", the match lobby {where}" if where is not None else "") + f", the race {got}")
 print(f"FAIL: {'; '.join(bad)}" if bad else f"ok: every lobby match gave each human the rider the Riders panel "
       f"showed last ({n} in the clients' logs)" if n else "note: no match from a lobby (no Riders panel to compare)")
 PY

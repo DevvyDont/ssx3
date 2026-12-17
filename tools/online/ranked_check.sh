@@ -39,7 +39,9 @@
 #                                [--cases qm,jam,lobby,race,showoff,duo,calloff,noshow] [--fill S]
 #
 # --keep: DIR of an earlier run is kept (the hub's accounts and records, the clients' saves): the cases given run on
-# (e.g. the later cases after a failed one's fix); without it DIR starts empty. --fill: the hub's --ai-fill (default
+# (e.g. the later cases after a failed one's fix); without it DIR starts empty. Give --keep the earlier run's --port
+# (hub.log's "hub_stub: http://127.0.0.1:PORT/v1"): a client's stored sign-in is for one hub address; on another port
+# each client signs in as a new account with no name (round P94). --fill: the hub's --ai-fill (default
 # 66, the alpha's is 60): 4 searchers who start a few seconds apart are all past the windows' widening (60 s) at the
 # fill, so noshow's 4 make one match; at 60 the fill took the 3 inside each other's windows (RANKED.md 18).
 # EXE: a host_build.py Linux ssx3_host; SRV: a host_build.py --target server ssx3_server; both of 0.9.0 or later
@@ -280,8 +282,9 @@ if on calloff; then
         | grep -aqE 'called off: RkRider[12], RkRider[12] back in the ranked queue'"
     client RkRider3 "signin,ranked:race,sleep:2,mark"
     marks 120 RkRider3; stop RkRider3
+    # (round P94: the client's own text for the cooldown's error since round URC, any cooldown: pc/hub/hub.cpp)
     check "RkRider3's next ranked search refused (the cooldown)" count RkRider3 \
-        'SSX3_HUB_TEST: ranked:race: You left a ranked match' 1
+        'SSX3_HUB_TEST: ranked:race: You left matches today: matchmaking opens again soon' 1
     t1=$(($(wc -l < "$OUT/hub.log") + 1))
     client RkRider4 "signin,ranked:race,raced:1,sleep:6,mark"
     marks 900 RkRider1 RkRider2 RkRider4 || echo "noshow: the clients' steps did not end in time"

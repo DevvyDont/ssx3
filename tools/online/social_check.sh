@@ -40,6 +40,7 @@ done
 [ -x "$EXE" ] && [ -n "$OUT" ] || { echo "usage: social_check.sh --exe EXE --out DIR [--port P]" >&2; exit 2; }
 ISO=$(iso_path)
 [ -f "$ISO" ] || { echo "social_check.sh: no disc (SSX3_ISO or tools/.harness/iso_path)" >&2; exit 2; }
+export SSX3_ISO="$ISO"              # (the hub's race servers read it too; round P94: without it the race failed)
 rm -rf -- "${OUT:?}"; mkdir -p "$OUT/runs" "$OUT/you"; : > "$OUT/you/settings.ini"; : > "$OUT/stub.ctl"
 [ $KEEP = 0 ] || mkdir -p "$OUT/frames"
 {   # the race: forward with a jump every 5 s (hub_check.sh's ride; every slot, the client's own read)

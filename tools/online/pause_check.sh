@@ -195,7 +195,14 @@ jam=$(grep -a -o 'format jam: .*' "$V" | tail -1 | grep -a -o "$res" | head -1)
 if [ "$MODE" = vm ] || [ "$MODE" = stop ]; then
     [ "$paused" = "$np" ] || fail "the server logged $paused pauses ($np expected)"
     n=$(grep -a -c -E 'is absent|absent: the bot drives' "$V"); [ "$n" = 0 ] || fail "$n absent line(s)"
-    n=$(grep -a -c 'slot 0: [a-z ]*: the bot drives it' "$V"); [ "$n" = 0 ] || fail "the bot took slot 0 $n time(s)"
+    # (round P94: the race's own lines; since round DC2 the server polls its socket while it says the end again,
+    # SESSION.md 42, so the client's own goodbye at the end logs "slot 0: a goodbye: the bot drives it": no other
+    # take after the race's end)
+    n=$(sed -n '/\[race\] the race is over/q;p' "$V" | grep -a -c 'slot 0: [a-z ]*: the bot drives it')
+    [ "$n" = 0 ] || fail "the bot took slot 0 $n time(s)"
+    n=$(sed -n '/\[race\] the race is over/,$p' "$V" | grep -a 'slot 0: [a-z ]*: the bot drives it' \
+        | grep -a -c -v 'slot 0: a goodbye: ')
+    [ "$n" = 0 ] || fail "the bot took slot 0 $n time(s) after the race's end (not its goodbye)"
     [[ "$fin" == *"the bot drove 0 ticks"* ]] || fail "slot 0's finish: '$fin'"
     [[ "$jam" == *"auto 0, bot_ticks 0, spells 0" ]] || fail "slot 0's results: '$jam'"
 else
