@@ -4572,3 +4572,241 @@ server: MATCH, a version 1 hash-only difference, a changed race at its tick, a d
 another build, one made on the build; the verdicts recorded through the admin socket; a second run checks only the
 unknown one); an account's deletion. The fixture is deterministic (the internal self-test's check) and the
 contract tests (`web/build.sh contract`) cover the new calls.
+
+## 62. SF: the self-test's flakes and hang (round SF, 2026-12-17)
+
+Three causes, each found by evidence (loops of the suites, then the cause injected on purpose):
+
+- **This PC's clock steps.** In the WSL2 distro the wall clock goes back about 7 s and forward 6.5 s every 5.5 s
+  (`time.time() - time.monotonic()` jumps; dmesg logs systemd-journald's "Time jumped backwards"; the distro's
+  systemd-timesyncd and WSL's own time sync both set it). The suites' races last under a second, so a step reorders
+  their `started_at` / `ended_at`: the ranked loopback season's replay walked one race last (its `ended_at` 7 s after
+  the next ones'), `/v1/me/replays` listed older replays first, and once the cap dropped the wrong replay. No failure
+  was a tie. **`--self-test` runs on its own clock** (`steady_clock`: the wall time at the start plus
+  `time.monotonic`'s progress; main installs it as `time.time` for the suites). The hub keeps the system clock: a
+  match lasts minutes, so only a step back of minutes could reorder two matches of one rider.
+- **Timers across suites (the hang).** A Race Again vote's `vote_due` timer from one suite could fire inside a later
+  suite that fakes `time.monotonic` (5000 s, 9000 s). It then re-armed itself for about 43 hours (`vote_ends` on the
+  real clock less the fake now), and the process never exited. The internal suite's 16 votes fall due 20 s after it
+  ends, 2 s after the matchmaking suite on a quiet PC, so a slower run puts them inside it. `--self-test` now runs
+  the suites one by one and **cancels and joins every timer between suites** (`timers_stop`).
+- **Vote timers held the exit.** The vote's timers were ordinary threads, so a process waited up to `VOTE_BACK_CAP`
+  (75 s) for open votes at its end: `--fixture` took 75 s (the website's tests start it), `--self-test` 92 s for 37 s
+  of suites, and the hub's own exit waited the same way. **They are daemon threads now** (`daemon_timer`):
+  `--fixture` takes under a second and its 27 files are unchanged.
+
+Also: the ranked suite's failure path crashed (the duo check had rebound `out`, the captured output, to a list); it
+prints its evidence now (the races by `ended_at`, the riders the replay changed), as the replays check does (the
+first race listed against the newest).
+## 63. TV1: matchmaking's track vote and the match lobby (round TV1, 2026-12-17; TRACKVOTE.md v2, built as its 11)
+
+The code: tools/online/hub_stub.py, the section "round TV1" (before the HTTP API: `Pending`, `mm_*`, `pending_*`),
+`queue_step`, `Race.match_json` / `finish`, `start_race(vote=)`, the lobby verbs in `route`; hub_bots.py
+`--trackvote`; tools/online/trackvote_check.sh (the Linux loopback). This section is the game's API for round TV2.
+
+### 63.1 The capability: `X-SSX3-Features: trackvote`
+
+A client with the vote's screens sends the header **`X-SSX3-Features: trackvote`** on every call, beside
+X-SSX3-Build and X-SSX3-Data (tokens comma- or space-separated, any case, 256 bytes at most; later features add
+tokens). The hub keeps each account's set from its newest call (`Account.features`; a call without the header clears
+it). A match holds a vote, and ends in a match lobby, only when **every** human in it sent `trackvote`; otherwise it
+is a **mixed match** (63.6). Party members count by their own calls. `--test-trackvote` (tests only) counts every
+client as capable, so today's game rides in a vote, and keeps hub_bots.py's HTTP-only riders (AUTO at each race's end,
+which otherwise reads as having left the match) for the match lobby (trackvote_check.sh).
+
+### 63.2 The queue
+
+The Matchmaking sheet's requests are unchanged (round MM's `picks`, HUB.md 57): one pick per ticked event, `format`
+"" (Race), "jam" or "showoff". The hub now groups **per format**: a Jam or Showoff group needs one event all its
+riders ticked (the overlap), and the vote's ballot draws from the overlap. queue.status keeps one row per pick (the
+client merges by format already). A group forms as before (Quick Match's fewest humans: a Race 1, a Jam or Showoff
+2; `--ai-fill`'s wait for a Race); when every human is capable, `queue.status` turns `found` (its `pick` the overlap's
+first event) and `match.found` opens the vote.
+
+**The pools** (TRACKVOTE.md 3.1): every track all the match's humans can ride.
+
+| Format, tick | Tracks |
+|---|---|
+| Race | the 5 races, the backcountry's 3 (as races), the 3 Marathons (Peak 1, Peak 2, All Peak), each Track Packs race |
+| Jam / Showoff, Slopestyle | the 3 slopestyle courses, the backcountry's 3, the 3 Marathons (Jam only), each pack's |
+| Jam / Showoff, Big Air / Super Pipe | the 3 courses of that event (and a pack's, when one has the event) |
+
+A Track Packs course is in the pool only when every human has the same conversion (`PUT /v1/me/tracks`' hash).
+A matchmade Race fills with AI riders on every race track (the backcountry's too); a Marathon and the trick events
+have none (the lobby's rule).
+
+**The ballot** (3.2, 3.3): two tracks and Random. Left out while 2 or more tracks remain: each human's last 2
+matchmaking tracks and, in a match lobby, its last track. At most one Marathon card, on about one ballot in 6
+(`--marathon-share`, 0.15; never in a Showoff). Random draws a track that is neither on the ballot nor a Marathon
+(the repeat rule applied, while 2+ remain).
+
+### 63.3 The vote
+
+**`match.found`** (to each human as the vote opens, and to a joiner as it joins):
+
+```
+{"match": {"id": 41, "from_lobby": false, "matchmade": true, "format": "race",  // "race" | "jam" | "showoff"
+  "track": null,                       // null until decided
+  "server": "...", "ping_ms": 1,
+  "starts_in_ms": 17000,               // the vote's time left + the reveal (2 s): Loading's countdown
+  "riders": [{"id", "name", "level", "progress", "riders", "looks", "order", "assigned", "rank"?}, ...],
+  "vote": {
+    "id": 41,                          // = match.id = the race's id later
+    "state": "voting",                 // voting | decided
+    "format": "race", "events": ["race"],    // the overlap (QUEUE_EVENTS order)
+    "options": [
+      {"option": 0, "random": false, "marathon": false, "event": "race", "count": 1, "voters": [1001],
+       "track": {"pack": -1, "location": 16, "engine": "", "title": "The Throne", "mode": 0,
+                 "type": "backcountry", "format": ""}},
+      {"option": 1, ..., "marathon": true, "track": {"location": 14, "type": "marathon", "title": "Peak 1", ...}},
+      {"option": 2, "random": true, "marathon": false, "track": null, "event": "", "count": 0, "voters": []}],
+    "ends_in_ms": 15000, "seconds": 15.0,
+    "votes": [{"id": 1001, "option": 0}],    // every vote so far (the voters' chips)
+    "mine": -1,                        // this rider's option, -1 none
+    "open_slots": 4,                   // joiners can still come (63.5); 0 when full
+    "full": false}}}
+```
+
+A track is the lobby's track object (HUB.md 14.4; `type` from the tracks table: race, slopestyle, bigair, superpipe,
+backcountry, marathon, pack). `event` is the race's event code word for that card (race, slopestyle, bigair,
+superpipe, peakrace, peakjam, bcjam, ...): the event line under the card. Options are numbered 0..2; Random is the
+last.
+
+| Call | Reply | Errors |
+|---|---|---|
+| `POST /v1/matches/{id}/vote {option}` | `{match}` (as match.found's, `mine` set) | 400 `bad_request` (not an option); 409 `not_allowed` "The vote is closed." (decided, closed, or not in it) |
+| `POST /v1/matches/{id}/leave` | `{queue}` (idle) | 409 `not_allowed` "You are not in that match's vote." |
+| `GET /v1/matches/{id}` | `{match}`: the vote's while it votes, the race's after | 404 `not_found` |
+| `DELETE /v1/queue` | `{queue}` | (also leaves the vote: an older client's Back on Match found) |
+
+A vote may change until the end (the latest counts). `POST /v1/queue` from the vote leaves it first; so do a sign-out,
+a game restart (`drop_stale`) and a lobby join.
+
+**Events** (each carries `match`, as match.found's, for that rider):
+
+- `match.vote`: a vote cast or changed, a joiner in, a leaver out (the riders, `votes`, `count`s, `open_slots`).
+- `match.decided {match_id, option, track, random, match}`: the winner; `track` the drawn one when Random won.
+  `match.vote.state` "decided" with `winner`, `track` and `drawn` ("" a majority, "tie" a tie drawn, "none" no
+  votes). The race server starts now.
+- then the race's own **`match.found`** (`track` set, `starts_in_ms` 2000: the reveal, `matchmade`, `format`, the
+  decided `vote`), and **`race.ready`** 2 s later, as today (HUB.md 25). The race's id is the vote's.
+- `match.cancelled {match_id, reason}`: the vote closed without a race. Reasons: "{name} left the match." (to the
+  leaver's party mates: they are out too, idle), "Too few riders left: searching again." (to the others: back in
+  the queue at their place, a `queue.status` searching follows), or the start's refusal in the player's words (idle).
+
+**The rules:** the vote ends at `--track-vote` (15 s), or early when it is **full** (6 humans; a Showoff 2) and every
+human voted. The most votes win; a tie draws fairly among the tied cards; no votes draw among all three (Random
+included). The race server's slot is held from the vote's start (`--max-races` counts open votes), so a decided vote
+never waits for a server.
+
+### 63.4 The match lobby
+
+After a voted match its riders go to a **match lobby**: the private lobby's object with `matchmade: true`, made at
+the first match's end and kept for each next one. It has no host (`host` false on every row) and no settings; it never
+shows in Friends (not joinable) and refuses joins by code (409 "That's a match lobby: it fills from matchmaking.").
+`race.results` comes first (with `matchmade: true`), then `lobby.updated`. A rider who left the race (AUTO at its end,
+as a party's Race Again reads it: SOCIAL.md 4.7), or who searched again meanwhile, is listed `left`:
+
+```
+{"lobby": {"id": 7, "code": "...", "state": "open",     // open | starting (its next vote and race) | closing
+  "matchmade": true,
+  "settings": {"track": ..., "rules": ..., "event": ...},  // the last match's (read only)
+  "format": "jam", "events": ["bigair", "superpipe"],     // the format stays; the events: the riders' overlap
+  "last_race": 41,
+  "next_in_ms": 45000,                 // -1 until the first rider is back; then the time to the next vote at the latest
+  "members": [{..., "host": false, "where": "results"},   // results | back | again
+              {..., "where": "left"}]}}                   // left: the riders who left the match (listed until the next)
+```
+
+| Call | What | Reply / errors |
+|---|---|---|
+| `POST /v1/lobbies/{id}/back` | the client's lobby screen opened after the race (send it once, as the screen shows): `where` results -> back; the first one starts the `--again-wait` count | `{lobby}` |
+| `POST /v1/lobbies/{id}/again {yes: true}` | Go again (`where` again; counts as back) | `{lobby}`; 409 "Your group's next match has started." |
+| `POST /v1/lobbies/{id}/again {yes: false}` or `/leave` | Leave: out, to the Play tab, no penalty | `{lobby: {state: "none"}}` |
+| `GET /v1/lobbies/{id}/look` | as today | |
+| `start`, `ready`, `settings`, `kick`, `end` | | 409 "A match lobby has no host: Go again or Leave." |
+
+(`back` and `again` on a private lobby: 409 "Only a match lobby has that.")
+
+**The next vote** starts when every rider picked Go again, or `--again-wait` (45 s) after the first rider got back,
+whichever comes first (with nobody back, 75 s of results first). The lobby turns `starting`; its Go again riders get
+`match.found` (a vote with `from_lobby` true); its free slots are open to matchmaking's searchers in the format (63.5),
+and a Race's AI fills the rest. Riders still on the results, or back without a pick, are **left out**: `lobby.left
+{reason: "Your group started the next race."}` (the Play tab; they can search again); their later `back` is 409.
+A joiner becomes a member when the vote is decided. After that race, `lobby.updated` again (`where` results for all).
+
+**Too few riders:** a Jam or Showoff with one rider who wants to go again (the other left) puts that rider back in the
+queue for the same format and its own events at once (`lobby.left` "Too few riders to go again: searching again.",
+`queue.status` searching); a lobby left empty closes. The match lobby's riders leaving its vote leave the lobby too.
+
+**Ratings:** every match is rated as today; a match lobby's next races are recorded with `from_lobby` 1, so the
+private lobby pair guard (RANKED.md 20: 5 rated results a pair a day) counts them. The first match counts as Quick
+Match. **Race Again** never opens for these matches.
+
+### 63.5 Joining and leaving during the vote
+
+An open vote (`open_slots` > 0) takes searchers in its format each queue tick (1 s): a capable client, its party
+whole and fitting, whose ticks cover each card's event and who has each card's Track Packs course. It gets
+`queue.status` found and `match.found` (with the time left); the others get `match.vote`. Its joining time does not
+extend the vote. A leaver's party leaves whole; a Race goes on with one human; a Jam or Showoff below 2 closes and its
+other riders go back to the queue at their old place (`match.cancelled`, `queue.status`). Leaving a vote is a cancelled
+search: no cooldown.
+
+### 63.6 Mixed matches and older clients
+
+A match with any human whose client lacks `trackvote` (0.9.2) starts at once as today: no vote, a random track from the
+pool (never a Marathon), `match.found` without `vote`, Race Again after. An older client never sees the new events.
+`--track` (tests) pins the course and skips the vote for everyone. hub_bots.py, release_race.sh's headless clients and
+the checks keep working (they pin `--track` or run mixed).
+
+### 63.7 Flags, logs, admin, tests
+
+**Flags:** `--track-vote S` (15), `--marathon-share F` (0.15), `--again-wait S` (45), `--test-trackvote`.
+**The hub log:** `match N: Jam (bigair): A, B; the vote: X | Y | Random; 15 s, 4 open`, `match N: B joined the vote
+(3 of 6 ...)`, `match N: the vote ended[ early]: X 2, Y 0, Random 1; the winner: X[ (a tie: drawn)][, drawn: Z]
+[type:loc]`, `match N: A left the vote`, `match N: closed (...)`; `lobby C: the match lobby of race N`, `lobby C: A is
+back first`, `... goes again`, `... left out (results)`, `match N: lobby C goes again (Jam): ...`.
+**The admin socket:** `races` lists the open votes (time left, the ballot, the votes) and the match lobbies (each
+rider's `where`).
+**Clocks and timers:** the votes and the match lobbies run on `time.monotonic` (this PC's wall clock steps: 62); a
+vote's end is a `daemon_timer` (62), with `queue_step` deciding any vote past its end as the back-up.
+**Tests:** `trackvote_self_test` (its own fake wall and monotonic clocks; no timers: votes end through `queue_step`;
+37 checks: the pools and the race server's descriptor check for each track; one queue per format; the ballot, the
+marathon share, Random, the repeat rule; votes, ties, no votes, the early end; the slot held, two formats on one
+slot; joiners (events, packs, an older client, a party that doesn't fit); leavers; a party; a mixed match; the match
+lobby, its timer and late rider, a joiner, the pair guard's input; too few riders; the header).
+`trackvote_check.sh --exe EXE --server SRV --out DIR`: the Linux loopback (a real game client in a Jam vote with two
+`hub_bots.py --trackvote` bots: Random wins and the race runs; the match lobby goes again, the game joins the next vote
+from the queue, the Marathon card wins and the Marathon Jam starts).
+
+### 63.8 Worked examples (TV2's screens)
+
+**A Race vote** (two capable riders, then a joiner; hub times from the vote's start):
+
+```
+ 0.0  queue.status {state: found, pick: {mode: 0, event: race, format: ""}}
+ 0.0  match.found  {match: {id: 41, track: null, starts_in_ms: 17000, vote: {state: voting, options: [The Throne,
+                    Ruthless, Random], ends_in_ms: 15000, votes: [], mine: -1, open_slots: 4}}}
+ 1.2  (POST /v1/matches/41/vote {option: 0} -> {match: {vote: {mine: 0, votes: [{id: me, option: 0}]}}})
+ 1.2  match.vote   {match: {vote: {votes: [{me, 0}], options[0].count 1}}}
+ 4.0  match.vote   {match: {riders: 3, vote: {open_slots: 3, ends_in_ms: 11000}}}   // a joiner (it gets match.found)
+15.0  match.decided {match_id: 41, option: 0, track: The Throne, random: false, match: {vote: {state: decided,
+                    winner: 0, drawn: ""}}}
+15.0  match.found  {match: {id: 41, track: The Throne, starts_in_ms: 2000, matchmade: true, vote: {...decided}}}
+17.0  race.ready   {race: {race_id: 41, ...}}
+```
+
+**A match lobby** (after race 41; one rider slow on the results):
+
+```
+race end  race.results {results: {race_id: 41, matchmade: true, ...}}
+          lobby.updated {lobby: {state: open, matchmade: true, next_in_ms: -1, members: [A results, B results,
+                         C results, D left]}}
++8 s      (A: POST /v1/lobbies/7/back)  lobby.updated {next_in_ms: 45000, members: [A back, ...]}
++10 s     (A: POST /v1/lobbies/7/again {yes: true})  lobby.updated {members: [A again, B results, C results]}
++12 s     (B: back, again)  lobby.updated {members: [A again, B again, C results]}
++53 s     lobby.updated {state: starting, members: [A again, B again]}
+          lobby.left {reason: "Your group started the next race."}          // to C
+          match.found {match: {id: 42, from_lobby: true, vote: {state: voting, open_slots: 4, ...}}}   // to A, B
+          ... as above; a searcher may join; the next race's results bring lobby.updated again
+```

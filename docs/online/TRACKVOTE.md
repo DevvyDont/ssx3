@@ -1,12 +1,12 @@
 <!-- Published copy of the working note online/TRACKVOTE.md (privacy-scrubbed and regenerated): do not edit it here. -->
 
-# Track vote and the match lobby: design v2 (2026-12-17)
+# Track vote and the match lobby: design v2 (2026-12-17; implementation approved: rounds TV1 hub, TV2 game)
 
 The user's idea: matchmaking's riders vote on the course, between **2 courses and Random**. The vote's time also
 gives other searchers a little longer to join. **v2** carries the user's answers to v1's Q-TV1..5 and adds the second
 half: after a match, the riders go back to a **match lobby** to go again together instead of the group breaking up.
-Draft only: nothing is built. Everything ships together in one release (no hub-only phase first). The questions left
-are in section 10.
+The hub's half is built (round TV1, section 11; its API: HUB.md 63); the game's screens are round TV2's. Everything
+ships together in one release (no hub-only phase first). The questions are answered (section 10).
 
 ## 1. Today
 
@@ -164,8 +164,7 @@ results card, with no host and nothing to set. The Race Again vote goes away.
 
 ## 10. Questions for the user
 
-- **Q-TV6, the match lobby's timer:** the next vote starts when everyone has picked, or 45 s after the first rider is
-  back; riders still on the results then are left out. *Recommended:* 45 s.
+- **Q-TV6, the match lobby's timer:** 45 s (the user approved the concepts and the implementation, 2026-12-17).
 - **Q-TV7, mockups first:** answered yes (2026-12-17). The artifact "SSX3+ matchmaking: track vote and match lobby"
   has 5 boards: the Race vote with a joiner, a Jam vote with a marathon card, a Showoff reveal (a tie drawn, Random
   won), the match lobby, and the late rider's note. Local copy and generator: ~/ssx-scratch-backup/tv/mockup/.
@@ -181,3 +180,29 @@ results card, with no host and nothing to set. The Race Again vote goes away.
 - **Q-TV5:** no hub-only phase first: it all ships together.
 - **After a match** (the user's addition): back to a lobby where riders choose to leave or go again with the same
   players, instead of the lobby breaking up. Riders who stay on the results for a while need an indicator.
+
+## 11. TV1 as built (the hub, 2026-12-17)
+
+The API for round TV2 is HUB.md 63 (every field, event and call, the timers, worked examples). Where the build chose
+something the design left open, or differs:
+
+- **The capability:** the header `X-SSX3-Features: trackvote` on every call (the newest call's set counts; HUB.md
+  63.1). `--test-trackvote` lets today's game ride in a vote for the loopback.
+- **The queue:** the Matchmaking sheet's picks are unchanged; the hub groups per format with an event overlap.
+  Round MM's multi-pick searches, parties and the ranked queue run as before.
+- **The pools:** under Slopestyle the backcountry's 3 tracks (bcjam), the Marathons as Marathon Jam (peakjam, Jam
+  only) and a Track Packs course's Slopestyle; Race: the backcountry's as races and the Marathons (peakrace). A
+  matchmade Race fills with AI on the backcountry's tracks too (a private lobby's default there is none); a Marathon
+  has none, as the lobby's rule.
+- **One id:** the vote's id is the race's (`match.found` before and after the vote, `race.ready`, the results).
+- **The reveal:** after `match.decided` the race's own `match.found` (`starts_in_ms` 2000) and `race.ready` 2 s later.
+- **The match lobby** is made at the first voted match's end; its later races count as a lobby's (`from_lobby` 1) for
+  the pair guard, the first match as Quick Match. The vote starts with its Go again riders; riders back without a
+  pick when the timer ends are left out like those on the results ("Your group started the next race."). The lobby
+  state during the next vote and race is `starting`.
+- **A mixed match** now gets a random track from the pool (never a Marathon) instead of each event's first course,
+  so the checks that ride Quick Match pin `--track` (as they did) for a fixed course.
+- **Not built (TV2 or later):** the game's screens; the client sending the header; the Fake's scripts.
+- **Checks:** hub_stub.py's `trackvote_self_test` (37 checks: 9's list) and tools/online/trackvote_check.sh (a real
+  Linux game client and race server: a vote won by Random, the match lobby going again, the game joining that vote
+  from the queue, a Marathon Jam voted).

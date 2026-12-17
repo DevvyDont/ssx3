@@ -746,6 +746,7 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
     leaderboards 5 min, a board 60 s, tracks 5 min, a rider 2 min, a race 24 h, the legal pages 24 h; each varies by
     its own query keys only (a junk key shares the entry). An admin write evicts the hub tag (moderation shows at
     once), a news write the news tag, a rider's privacy change the hub tag. `Site:OutputCache=false` turns it off.
+    *Since WN (6.17):* a cached answer gets back the `blazor-enhanced-nav: allow` the cache returned as "Allow".
 - *Tracks as built (WB5b):* `/tracks` shows SSX 3's courses as track cards grouped by type, in the board catalogue's
   order (Track Packs' tracks, keyed by content hash, get pages with A7). `/tracks/{slug}` (the title in lower case,
   "&" as "and", apostrophes dropped: `crows-nest`, `r-and-b`): the illustration, the type, the peak (none for a
@@ -1491,6 +1492,57 @@ and Copy, nothing more. No download link (the game fetches the log itself), no "
   admin restores the fixture's removed replay (the public page shows J2SN-SGUB), removes it again (gone), the
   moderation log names both; axe at 1440 and 390 with snapshots).
 - **Deploy:** web/deploy/README.md's RP4 section: the hub with RP2 first, or with it; no web.db or web.env change.
+
+### 6.17 Enhanced navigation and the output cache: the "All leaderboards" loop (round WN, 2026-12-17)
+
+**The report (2026-12-17):** on the live site, sometimes, a board page's link back to the leaderboards froze the
+page; the address bar flipped very fast between the URL with and without a "?" at the end, and after a refresh the
+site sometimes answered with its rate limit's page.
+
+**The cause:** two of the framework's behaviours (.NET 11.0.1) meeting on our cached pages.
+- *The output cache changes a header's case.* A cached page comes back with `blazor-enhanced-nav: Allow`; the page
+  sent `allow`. The cache's entry formatter stores common header strings through a case-blind table, and the header
+  name `Allow` is one of them. Only strangers' answers are cached (section 5's caches), so only a signed-out browser
+  ever saw it.
+- *blazor.web.js takes only "allow".* Any other value makes an enhanced navigation's answer read as a page that isn't
+  Blazor's, and it falls back to a full load (`retryEnhancedNavAsFullPageLoad`): `history.replaceState(url + "?")`,
+  then `location.replace(url)`. So every signed-out click to a cached page cost two requests (a fetch, then the full
+  load of the same page) and lost enhanced navigation's smooth swap.
+- *With a fragment, that fallback loops.* A board's "All leaderboards" goes to `leaderboards[?filters]#tile-<track>`
+  (round WRP: the course's tile). The "?" is appended to the fragment (`#tile-x?`), so `location.replace(url)` is
+  only a jump within the page, not a load; the jump's `popstate` finds the page's content still the board's and starts
+  the enhanced navigation again: another cached answer, another fallback. The e2e fixture's public site made 755-853
+  requests in 1.5 s (1,509 navigations: `#tile-x` and `#tile-x?`). On the box each turn costs a round trip, until the
+  page limit (Site:RequestBurst 120, then 3 a second) answers 429; blazor.web.js shows an error answer instead of
+  retrying, so the 429 page ends the loop. A cold cache never looped: the first, fresh answer says `allow`.
+
+**The fix (ours, in `SiteCache.cs`):** the pages' policy restores `allow` on a cache hit (`PagePolicy.
+ServeFromCacheAsync` registers an OnStarting callback; any other header is untouched). Every cached page is one fetch
+again by enhanced navigation, the back link keeps it, and its fragment lands on the tile (blazor.web.js scrolls to it
+after the swap).
+
+**The same shape, checked:** the board's "All leaderboards" is the site's only link to another page with a fragment
+(the profile's `account#profile` is for the signed-in owner, and the account page is never cached). Home's and the
+menu's "Leaderboards", a race's "Its board" and "More on", the pager, chips and tiles have no fragment: they took the
+double load, never a loop; now one fetch. The canonical redirects (a rider's name in another case, `/ranked/race`)
+answer 302 with `allow` as the framework's; the fetch follows it and lands on a cached page, the same double load
+before and one fetch now.
+
+**Left latent (the framework's):** blazor.web.js's fallback still loops on any link with a fragment if something
+else trips it: a redirect to another origin, a 200 without the header, an answer that isn't HTML. None of the site's
+pages do after the fix, and the e2e tests below keep the header's exact words on eight cached pages and the back
+link at one request. If one ever must, `data-enhance-nav="false"` on fragment links is the switch (a full load and the
+browser's own jump). A storm is bounded by the page limit, not cut short in the browser: that would mean patching
+blazor.web.js (TODO: drop the restore when a .NET patch keeps the case; the test stays).
+
+**Tests:** e2e `NavigationTests` (12, the public site): the back link with no filters, with Peak and Event (both
+with the fragment) and from another game (none), three rounds each (the first may fill the index's entry, the later
+ones hit it), each one fetch, no fallback warning, the URL right and the tile in view; the site menu to a cached
+`/leaderboards` by one fetch; the exact `allow` on the plain and the enhanced (cached) answers of home,
+`/leaderboards`, `/leaderboards?peak=2`, a board, `/tracks`, `/ranked`, `/news` and a legal page. Every one failed
+before the fix (the loop's rounds 2: 755 and 853 requests; the others a fetch and a document, or `Allow`).
+
+**Deploy:** a web release; no web.env, web.db or hub change.
 
 ---
 
