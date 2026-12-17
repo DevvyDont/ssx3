@@ -5455,7 +5455,7 @@ def records_dump(board=None):
     return 0
 
 
-# ---- round RP2 (notes/online/REPLAYS.md 4, 8, 9): replays, every match's input log under a code -------------------
+# ---- round RP2 (docs/online/REPLAYS.md 4, 8, 9): replays, every match's input log under a code -------------------
 # A replay is the race server's input log (round L4's, LEADERBOARDS.md 12.1) that the game re-simulates (round RP1's
 # viewer). Every match whose race server writes a log gets a code at its end (race.results' `replay`; Free Ride none:
 # Q-RY3); the log is copied into the replays folder (--replays: the box's /srv/ssx3/replays, outside the nightly

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""replays_check.py: the saved replays' check at a release (round RP2; notes/online/REPLAYS.md 3.2 c, OPS.md 19).
+"""replays_check.py: the saved replays' check at a release (round RP2; docs/online/REPLAYS.md 3.2 c, OPS.md 19).
 
 A replay is a race server's input log, re-simulated by the game; a release that changes the race a log shows ends
 that replay (REPLAYS.md 3). At each release the box re-runs the saved replays (the ones a save keeps past their 30
