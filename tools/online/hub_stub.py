@@ -210,6 +210,42 @@ def issue_token(key, race, servers, slot, player, expire, now=None, rand=os.uran
     return t
 
 
+def steady_clock():
+    """Round SF: --self-test's own wall clock, which never steps: the wall time when made, then time.monotonic's
+    progress (main installs it as time.time for the suites; their "real" time is this one). A system clock that steps
+    reorders the started_at / ended_at of the suites' sub-second races: on 2026-12-17 this PC's WSL2 clock stepped
+    back 7 s and forward 6.5 s every 5.5 s, and the ranked loopback season's replay walked a race out of its live
+    order, /v1/me/replays listed an older replay first. Real races last minutes, so the hub keeps the system clock.
+    Each reading is later than the one before (the next float up at least: no ties at a coarse clock resolution).
+    @return the clock, a function of no arguments"""
+    w0, mono, last = time.time(), time.monotonic, [0.0]     # (time.monotonic as it is now: never a suite's fake one)
+    m0 = mono()
+
+    def now():
+        t = w0 + (mono() - m0)
+        if t <= last[0]:
+            t = math.nextafter(last[0], math.inf)
+        last[0] = t
+        return t
+    return now
+
+
+def timers_stop():
+    """Round SF: between --self-test's suites, the timers a suite left (its races' Race Again votes, vote_due)
+    cancelled and joined. One that fired under a later suite's fake time.monotonic re-armed itself for ~43 h (its
+    vote_ends on the real clock less the fake now, 9000 s) and the process never exited: the internal suite's 16
+    votes fall due 20 s on, 2 s after the matchmaking suite on a quiet PC, so a slower run (two self-tests at once)
+    has them fire inside the party or matchmaking suite's fake clock."""
+    for _ in range(5):                          # (a vote_due under way when cancelled may start one more)
+        left = [t for t in threading.enumerate() if isinstance(t, threading.Timer) and t.is_alive()]
+        if not left:
+            return
+        for t in left:
+            t.cancel()
+        for t in left:
+            t.join(5.0)
+
+
 def self_test():
     # RFC 8439 section 2.8.2's test vector, then the Python AEAD against the cryptography package on random inputs
     key = bytes(range(0x80, 0xa0))
@@ -2089,6 +2125,16 @@ ARGS = None
 
 def log(msg):
     print(time.strftime("%H:%M:%S"), msg, flush=True)
+
+
+def daemon_timer(seconds, fn):
+    """Round SF: threading.Timer(SECONDS, FN) started as a daemon thread: a Race Again vote still open (vote_due waits
+    up to VOTE_BACK_CAP s for a human back) no longer holds the process's exit (--fixture waited 75 s at its end,
+    --self-test 55 s, the hub's own exit as long). @return the timer"""
+    t = threading.Timer(seconds, fn)
+    t.daemon = True
+    t.start()
+    return t
 
 
 class Account:
@@ -4013,7 +4059,7 @@ class Race:
 
     def vote_timer(self):
         """The vote's close in --vote s (round S2: a method, so the self-test's fake clock closes it itself)."""
-        threading.Timer(ARGS.vote, self.vote_due).start()
+        daemon_timer(ARGS.vote, self.vote_due)
 
     def vote_due(self):
         """Round URC2: the vote's timer: closes it, or waits on: while no human is back yet (to vote_cap), or when a
@@ -4024,7 +4070,7 @@ class Race:
             if self.vote_open and left <= 0.05 and not getattr(self, "vote_back", True) and now < self.vote_cap:
                 left = min(1.0, self.vote_cap - now)    # nobody back from the race yet: the vote waits for them
         if left > 0.05:
-            threading.Timer(left, self.vote_due).start()
+            daemon_timer(left, self.vote_due)
         else:
             self.close_vote()
 
@@ -9237,12 +9283,12 @@ def ranked_self_test():  # noqa: C901
         ranked_search(E, "race")
         S.queue[:] = [e for e in S.queue if e[0] is not C]
         C.ticket = None
-        out = ranked_duo_split()
+        split = ranked_duo_split()              # (round SF: not `out`, the captured output the failure prints)
         told = []
         while not B.events.empty():
             told.append(B.events.get())
         check("the duo is one entry: one leaves, the other leaves too and is told (duo_left); a solo stays",
-              out == [B] and [a for a, _ in S.queue] == [E] and not B.ticket and B.ranked_mate is None
+              split == [B] and [a for a, _ in S.queue] == [E] and not B.ticket and B.ranked_mate is None
               and any(k == "queue.status" and d["queue"].get("reason") == "duo_left" for k, d in told))
         S.queue[:] = []
         for a in accs:
@@ -9332,8 +9378,14 @@ def ranked_self_test():  # noqa: C901
               and all(set(x) == {"place", "name", "deleted", "label", "rp", "matches", "wins", "you"}
                       for x in lad["rows"]))
         live = snap()
+        said = []
         check("the loopback season: a replay equals the live ratings",
-              ranked_replay(RECORDS, "alpha", say=lambda s: None) == 0 and snap() == live)
+              ranked_replay(RECORDS, "alpha", say=said.append) == 0 and snap() == live)
+        if fails and fails[-1].startswith("the loopback season"):   # (round SF: the evidence, the races' order)
+            with RECORDS.mu:
+                ends = RECORDS.db.execute("SELECT run_key, ended_at FROM races ORDER BY ended_at, run_key").fetchall()
+            fails[-1] += " (races by ended_at: " + ", ".join(f"{k.split('_')[0]} {t:.3f}" for k, t in ends) + "; " \
+                + "; ".join(x for x in said if not x.endswith("unchanged")) + ")"
         httpd.shutdown()
         httpd.server_close()
         if fails:
@@ -11245,9 +11297,12 @@ def replays_self_test():  # noqa: C901
             os.path.join(sdir, f"{many[0].run_key}.ssx3il")))
         REPLAY_LIMITS.w.clear()
         st, d, _ = call(D, "GET", "/v1/me/replays")
-        check("GET /v1/me/replays: recent (20 at most, newest first) and saved", st == 200 and len(d["recent"]) == 20
-              and d["recent"][0]["code"] == many[-1].results["replay"] and len(d["saved"]) == 19
-              and d["saved_max"] == 20 and all(x["saved"] for x in d["saved"]))
+        check("GET /v1/me/replays: recent (20 at most, newest first) and saved" + (     # (round SF: the evidence)
+            "" if st == 200 and d["recent"] and d["recent"][0]["code"] == many[-1].results["replay"] else
+            f" (first {((d or {}).get('recent') or [{}])[0].get('run_key')}, newest {many[-1].run_key})"),
+            st == 200 and len(d["recent"]) == 20
+            and d["recent"][0]["code"] == many[-1].results["replay"] and len(d["saved"]) == 19
+            and d["saved_max"] == 20 and all(x["saved"] for x in d["saved"]))
         # the lookups' limit: 30 a minute, then locked (the address too: another account)
         REPLAY_LIMITS.w.clear()
         sts = [call(C, "GET", f"/v1/replays/{code}")[0] for _ in range(31)]
@@ -18844,11 +18899,20 @@ def main():
         log(f"internal API: the environment's {INTERNAL_KEY} ignored and removed (its place: the standard input)")
     if ARGS.self_test:
         ARGS.ranked_queue = True                # (round MM: the suites test the ranked queue; one check turns it off)
-        return self_test() or auth_self_test() or presence_self_test() or alpha_self_test() or tracks_self_test() \
-            or records_self_test() or xp_self_test() or ranked_self_test() or rated_self_test() \
-            or inputlog_self_test() or replays_self_test() \
-            or internal_self_test() or sandbox_self_test() or packs_self_test() or social_self_test() \
-            or party_self_test() or matchmaking_self_test()
+        wall, time.time = time.time, steady_clock()     # (round SF: the suites' clock never steps)
+        try:
+            for suite in (self_test, auth_self_test, presence_self_test, alpha_self_test, tracks_self_test,
+                          records_self_test, xp_self_test, ranked_self_test, rated_self_test, inputlog_self_test,
+                          replays_self_test, internal_self_test, sandbox_self_test, packs_self_test,
+                          social_self_test, party_self_test, matchmaking_self_test):
+                try:
+                    if suite():
+                        return 1
+                finally:
+                    timers_stop()               # (round SF: none of a suite's timers fires in the next one)
+            return 0
+        finally:
+            time.time = wall
     if ARGS.fixture:                            # round LB2: the website's test data
         return records_fixture(ARGS.fixture, announce=True)
     if ARGS.ranked_replay:                      # round R2: offline (the hub stopped)
