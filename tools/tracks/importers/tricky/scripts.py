@@ -19,7 +19,10 @@ functions (tools/tracks/wscript.py CFUNCS), so the compiled world plays them wit
     MakeDead (2 dead, 4 restore, 0 the flags reset);
   - a signal (3) -> Signal to the current node: TexFlip 1 / 2 / 3 -> 300 / 301 / 302, AnimObject 1 / 4 -> 100 / 101,
     AnimDelta 2 -> 140;
-  - a wait (4) adds to t; an apply (7) runs another effect on another object at t; a hide (25) -> HideInstance;
+  - a wait (4) adds to t; an apply (7) runs another effect on another object at t; a hide (25) -> HideInstance in
+    the adapted forms (SSX 2000's); Tricky's 25 switches a spline (a rail) on or off (round AK, TRICKY.md 49:
+    ssf.mode_lists), which SSX 3's scripts cannot do: after a wait it stays a later step (a RailSwitch: the owner's
+    Debounce times it, as before round AK) whose expire chain is never emitted; at 0 s it is dropped;
   - an event (21) runs the SSF event's records from t on (its applies and waits; TRICKY.md 39: the shortcut gates'
     BreakLogo, Pipedream's BreakWall_), with its own clock: the chain goes on at once;
   - a sound (8) -> PlayAudio: the course bank's patch (sounds.py), plus the frames it waits (t x 60) << 8, which the
@@ -42,6 +45,7 @@ N_ROLLER, N_DEBOUNCE, N_STATE, N_COUNTER, N_UVSCROLL, N_TEXFLIP, N_CRACKED, N_ME
 N_ANIM, N_DELTA, N_COMBO = 256, 257, 258
 SCREEN_NODES = {13: "Flag", 23: "Movie"}     # carried by the screens chunk (IR 1.19, round R2H)
 R_NODE, R_PARTICLE, R_SIGNAL, R_WAIT, R_APPLY, R_SOUND, R_EVENT, R_HIDE = 0, 2, 3, 4, 7, 8, 21, 25
+RAIL_SWITCH = "RailSwitch"      # Tricky's record 25 in a chain (round AK): a later step only, never emitted
 DROPPED = {R_PARTICLE: "spline path"}     # record 2 of kind 1 (particles.SPLINE_PATH); emitters are fires
 SPLINE_PATH = particles.SPLINE_PATH      # record 2's kind at +8: a SplinePath (an adapted form's opt-in `splinepath`)
 SOUND_DELAY_SHIFT = 8                   # PlayAudio SoundId: the patch | the delay in 60 Hz frames << 8 (COMPILER.md 19)
@@ -297,6 +301,13 @@ def translate(s, e, owner, models=None, start_node=None):
                     ch.fail.append("apply to instance %d" % tgt)
                 else:
                     run(te, tgt, t, depth + 1)
+            elif typ == R_HIDE and len(r) >= 12 and not s.get("splinepath"):
+                # Tricky's rail switch (Mesa's effect 221 turns splines 88 and 87 on 3.56 s after its hit): the
+                # wait keeps its Debounce, the switch itself is reported (chains())
+                if t > 0:
+                    ch.later.append((t, RAIL_SWITCH, {"Spline": _i(r, 8), "On": int(_i(r, 12) != 0)}))
+                else:
+                    ch.dropped["rail switch"] = ch.dropped.get("rail switch", 0) + 1
             elif typ == R_HIDE and len(r) >= 12:
                 later(t, "HideInstance", {"InstId": ref(_i(r, 8) if _i(r, 8) >= 0 else obj)})
             elif typ == R_EVENT and len(r) >= 12:
@@ -453,6 +464,8 @@ def chains(s, n, models=None, st=None):
             # the later steps of a hit chain (delayed()): the owner's expire script, from its slot-1 effect
             x = Chain()
             x.calls, x.twins, x.delayed = c.expire, c.twins, True
+            if any(f == RAIL_SWITCH for f, _ in c.expire):
+                x.fail.append("a rail switch (record 25: SSX 3's scripts cannot switch a rail; round AK)")
             out.append(("expire", x))
     return out
 

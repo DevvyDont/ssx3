@@ -10,6 +10,7 @@ import cofb  # noqa: E402
 import ltg  # noqa: E402
 import pbd  # noqa: E402
 import refpack  # noqa: E402
+import ssf  # noqa: E402
 import ssh  # noqa: E402
 import surfaces  # noqa: E402
 
@@ -154,8 +155,25 @@ def t_surfaces():
         pass
 
 
+def t_modes():
+    """Round AK: the mode events' records: 7 hides an instance, 25 switches a spline (value 0 off, else on), 21 runs
+    another event (TRICKY.md 49)."""
+    rec = lambda *v: struct.pack("<%di" % len(v), *v)      # noqa: E731
+    s = {"events": [(0, 0, "RaceMode", 0), (0, 0, "HideShowOff", 0), (0, 0, "ShowoffMode", 0)],
+         "event_records": [[rec(7, 16, 5, 1), rec(25, 16, 9, 0), rec(21, 12, 1)],
+                           [rec(25, 16, 5, 0), rec(25, 16, 6, 1), rec(7, 16, 8, 1)], [rec(4, 12, 0)]]}
+    m = ssf.mode_lists(s)
+    race = m["RaceMode"]
+    check(race["instances"] == {5, 8} and race["splines"] == {9, 5} and race["on"] == {6} and not race["other"],
+          "modes: Race's instances, splines off and on, through its call")
+    check(m["ShowoffMode"]["other"] == {4: 1} and not m["ShowoffMode"]["instances"], "modes: another record counted")
+    check(ssf.mode_hidden(s)["RaceMode"] == ({5, 8}, {}), "modes: mode_hidden is the instances only")
+    check(m["FreerideMode"] == {"instances": set(), "splines": set(), "on": set(), "other": {}},
+          "modes: a mode without its event")
+
+
 def main():
-    for t in (t_refpack, t_cofb, t_ssh, t_pbd, t_aip, t_ltg, t_surfaces, t_faces):
+    for t in (t_refpack, t_cofb, t_ssh, t_pbd, t_aip, t_ltg, t_surfaces, t_faces, t_modes):
         t()
     print("selftest: %s" % ("%d failures" % len(FAILS) if FAILS else "ok"))
     return 1 if FAILS else 0

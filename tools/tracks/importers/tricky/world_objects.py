@@ -39,6 +39,12 @@ RAIL_SURFACE = {13: 10, 12: 9, 5: 4, 1: 0}
 # DRA4, ERA5). A grind rail takes it when its SSX 3 surface is one of these (round T5F5b; FREESTYLE.md 11.6)
 HANDPLANT_SURFACES = (10, 9, 4)    # metal, wood, ice
 MODE_BITS = {"FreerideMode": 1, "RaceMode": 2, "ShowoffMode": 4}     # IR: bit 0 freeride, 1 race, 2 freestyle
+# Round AK (TRICKY.md 49): the mode events' type-25 records switch splines (rails) off, not instances (ssf.mode_lists);
+# importers before 49 hid the instances with those indices (the bars of Alaska's gate for lanes 0-2, Garibaldi's
+# start stands, Merqury's start roof). The instances that reading hid and that a rider can touch (a solid or hit-taking
+# record, or one with collision) keep that hiding while this holds: showing them changes the races (the user decides,
+# TRICKY.md 49.3); the rest (drawn only) show in every mode Tricky shows them in.
+HOLD_SPLINE_MISREAD = True
 RIDE_UP = 0.7                   # a face whose normal's z is at least this (45 degrees) faces up
 RIDE_SHARE = 0.5                # a collision piece with at least this share of its area facing up is ridden
 RIDE_SURFACE = 0                # ... as snow_packed when nothing in the data names one (retail ARA1: 0 or 9) [I]
@@ -287,6 +293,21 @@ def _inv_cm(seg):
     return inv
 
 
+def misread(s, lists, touchable):
+    """{mode event: the instances importers before 49 hid there by reading its type-25 (spline) records as instance
+    indices}; @p touchable: only those a rider can touch (the record solid, taking hits, or with a collision method),
+    which stay hidden while HOLD_SPLINE_MISREAD holds (a drawn-only instance is not held)."""
+    out = {}
+    for mode, m in lists.items():
+        out[mode] = set()
+        for n in m["splines"]:
+            if 0 <= n < len(s["instances"]):
+                rec = s["records"][s["instances"][n]]
+                if not touchable or rec[3] & (ssf.FLAG_SOLID | ssf.FLAG_TRIGGER) or rec[5] != ssf.METHOD_NONE:
+                    out[mode].add(n)
+    return out
+
+
 SHOWOFF_RAIL = re.compile(r"^Spline_RailMetal_?ShowOff_\d+$")    # the name fallback for a rail's modes
 
 
@@ -489,7 +510,10 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
 
     # instances: the SSF's mode events hide some per mode (section 9.4); the LTG's gem tail is Showoff only (TRICKY.md
     # section 19: the instances no sub-cell lists in its models part, only after it)
-    hidden = ssf.mode_hidden(s)
+    lists = ssf.mode_lists(s)
+    hidden = {mode: (m["instances"], m["other"]) for mode, m in lists.items()}
+    held = misread(s, lists, True) if HOLD_SPLINE_MISREAD else {}
+    held_boxes = misread(s, lists, False) if HOLD_SPLINE_MISREAD else {}    # the rails' box test (below)
     head, tail = ltg.split(ltg.decode(world.member(".ltg")))
     showoff_only = tail - head
     inst_out, colors, skipped = [], bytearray(), Counter()
@@ -498,7 +522,7 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
     if len(s["instances"]) != len(pinst):
         raise ObjectsError("tricky:%s.SSF: %d instance records for %d instances" % (up, len(s["instances"]),
                                                                                     len(pinst)))
-    inst_modes = []
+    inst_modes, box_modes = [], []
     scaled, variants = Counter(), {}
 
     def _scaled_variant(model, sc, col, n, sid):
@@ -545,13 +569,17 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
     for n, ins in enumerate(pinst):
         sid = "tricky:%s.PBD:instance:%d" % (up, n)
         rec = s["records"][s["instances"][n]]
-        modes = 7
+        modes = box = 7
         for mode, (hid, other) in hidden.items():
-            if n in hid:
+            if n in hid or n in held.get(mode, ()):
                 modes &= ~MODE_BITS[mode]
+            if n in hid or n in held_boxes.get(mode, ()):
+                box &= ~MODE_BITS[mode]
         if n in showoff_only:
             modes &= MODE_BITS["ShowoffMode"]
+            box &= MODE_BITS["ShowoffMode"]
         inst_modes.append(modes)
+        box_modes.append(box)
         drawn = bool(rec[3] & ssf.FLAG_DRAWN)
         col = s["instances"][n]
         trigger = (n in triggers or n in twins) and not drawn
@@ -585,6 +613,8 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
         inst_out.append((*mat, scale, model if drawn or trigger else -1, cidx, col, 0,
                          irmod.IF_HIDDEN if trigger else 0, modes, 0, 0))
         src = {"record": col, "flags": rec[3], "next": ins["next"], "prev": ins["prev"]}
+        if any(n in h for h in held.values()):
+            src["modes_held"] = "the spline records' old reading (TRICKY.md 49.3)"
         if n in showoff_only:
             src["modes_from"] = "ltg"
         prov["instances"].append({"id": sid, "src": src})
@@ -609,7 +639,10 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
     # rails
     rails, null_inv, name_modes, rail_pts = [], 0, 0, []
     segs = pbd.table(data, "segments", pbd.decode_segment, pbd.SEGMENT.size, h)
-    boxes = [(i["box"], inst_modes[n]) for n, i in enumerate(pinst)]
+    # a rail's modes: those of the instances whose boxes hold it; while HOLD_SPLINE_MISREAD holds, with the instance
+    # modes of the spline records' old reading (TRICKY.md 49.3: Tricky's own type-25 spline modes differ on Elysium,
+    # Merqury, Mesa and Snowdream, a change of the races)
+    boxes = [(i["box"], box_modes[n]) for n, i in enumerate(pinst)]
     for k, sp in enumerate(pbd.table(data, "splines", pbd.decode_spline, pbd.SPLINE.size, h)):
         sid = "tricky:%s.PBD:spline:%d" % (up, k)
         a, b, surf = s["rails"][k]
@@ -824,8 +857,12 @@ def check(world, claim):
                 ln = math.sqrt(sum(t * t for t in x))
                 rw &= ln <= 1e-3 or sum(x[k] / ln * n[k] for k in range(3)) > 0.99
     claim(rw, "IR collision faces (oriented_face): SSX 3's (c - a) x (b - a) is the stored normal")
-    hid = ssf.mode_hidden(s)
-    claim(not any(o for _, o in hid.values()), "SSF mode events: only hide (7, 25) and call (21) records")
+    lists = ssf.mode_lists(s)
+    claim(not any(m["other"] or m["on"] for m in lists.values()),
+          "SSF mode events: only instance hides (7), spline switches off (25, value 0) and calls (21)")
+    n_splines = pbd.header(world.member(".pbd"))["counts"]["splines"]
+    claim(all(n < n_splines for m in lists.values() for n in m["splines"]),
+          "SSF mode events: every type-25 index is a spline (round AK)")
 
 
 def survey(disc):

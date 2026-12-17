@@ -175,15 +175,26 @@ def roundtrip(data):
     return {"ssf": encode(s, len(data)) == data}
 
 
-def mode_hidden(s):
-    """{mode event: (instances it hides, {other record type: count})}. RaceMode / ShowoffMode / FreerideMode hold
-    records that hide one instance (type 7: the instance and an effect that sets state 2; type 25: the instance) or
-    run another event (type 21: its index, e.g. HideRace / HideShowOff on Garibaldi) [I: the meaning from the
-    names; the sets checked against the modes' names in TRICKY.md 9.4]."""
+# Mode event records (round AK, TRICKY.md 49): type 7 applies an effect to an instance (the mode lists' effects set
+# state 2: the instance hidden), type 25 sets a SPLINE's (a rail's) bit 0 (its value: 0 off, else on), type 21 runs
+# another event. SLUS_203.26: the effect dispatcher 0x13bfe0 (jump table 0x36b630) sends 25 to 0x149030, which keeps
+# (spline, value) in a 128-entry table ("RailMan") and sets or clears bit 0 of the word at +24 of the record
+# 0x2609b0 -> 0x254b20 returns: the PBD's table 7 (count at header +32, offset +92), 40-byte records = the splines;
+# type 7's 0x254a28 reads table 2, 256-byte records = the instances. Every world's type-25 indices are below its
+# spline count (Garibaldi's highest 168 of 169 splines).
+R_INSTANCE, R_SPLINE, R_CALL = 7, 25, 21
+
+
+def mode_lists(s):
+    """{mode event: {"instances": the instances its type-7 records hide, "splines": the splines its type-25 records
+    switch off, "on": those they switch on, "other": {other record type: count}}} for RaceMode / ShowoffMode /
+    FreerideMode, following their type-21 calls (e.g. HideRace / HideShowOff on Garibaldi) [the names' meaning: the
+    sets checked against the modes' names in TRICKY.md 9.4]."""
     by_name = {nm: k for k, (_, _, nm, _) in enumerate(s["events"])}
     out = {}
     for mode in ("RaceMode", "ShowoffMode", "FreerideMode"):
-        hidden, other, todo, seen = set(), {}, [by_name[mode]] if mode in by_name else [], set()
+        lists = {"instances": set(), "splines": set(), "on": set(), "other": {}}
+        todo, seen = [by_name[mode]] if mode in by_name else [], set()
         while todo:
             ev = todo.pop()
             if ev in seen:
@@ -191,11 +202,19 @@ def mode_hidden(s):
             seen.add(ev)
             for r in s["event_records"][ev]:
                 typ, size, arg = struct.unpack_from("<3i", r)
-                if typ == 21:
+                if typ == R_CALL:
                     todo.append(arg)
-                elif typ in (7, 25):
-                    hidden.add(arg)
+                elif typ == R_INSTANCE:
+                    lists["instances"].add(arg)
+                elif typ == R_SPLINE and size >= 16:
+                    lists["on" if struct.unpack_from("<i", r, 12)[0] else "splines"].add(arg)
                 else:
-                    other[typ] = other.get(typ, 0) + 1
-        out[mode] = (hidden, other)
+                    lists["other"][typ] = lists["other"].get(typ, 0) + 1
+        out[mode] = lists
     return out
+
+
+def mode_hidden(s):
+    """{mode event: (the instances it hides, {other record type: count})} (mode_lists' instances; type 25 names
+    splines, not instances: round AK)."""
+    return {mode: (m["instances"], m["other"]) for mode, m in mode_lists(s).items()}
