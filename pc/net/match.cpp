@@ -152,6 +152,7 @@ enum {
     kRevealDelayMs = 250,       ///< from the barrier's first frame (its picture drawn) to that fade's start
     kPresentTicks = 150,        ///< the most presentation ticks (the finish line's own delay is 180 frames)
     kStGoneFrames = 30,         ///< the most frames the intro's skip waits for the closed standings to go
+    kStSettleUpdates = 120,     ///< round DT2: the most UI updates that finish their entrance before the restart
     kUIIcon = 0x11,             ///< cUIIcon::getType (the menu's button picture)
     kUIText = 0x17,             ///< cUIText::getType
     kNever = 0x7FFFFFFF,
@@ -425,6 +426,7 @@ void StandingsOpen(cGame* game);                            // round HR: the hea
 void StandingsFrame(cGame* game, unsigned long long now);
 void StandingsClose(cGame* game);
 void StandingsRunIn(cGame* game);                           // round HS: a reopened standings' entrance run through
+void StandingsSettle(cGame* game);                          // round DT2: their entrance ended before the restart
 
 /** The next heat's restart (round OL1a; the game's own cGame::restart): its first race tick E + 2. */
 void HeatRestart(cGame* game)
@@ -1412,7 +1414,12 @@ void StMenu(cUIState* state, int seconds)
 
 /** The overlay's state (ours: pushed by StandingsOpen), or null once it is gone. */
 cUIState* sStState;
-int sStHash;                    // round HS: its state's hash name (still on the stack: findState finds it)
+int sStHash;                    // round HS: its state's hash name (still on the stack: findState finds it). Round
+                                // DT2: an overlay's is 0, so findState finds the stack's first state of hash 0: the
+                                // next heat's pre-event overlay once pushed over the standings (PcNetMatchGapFrame
+                                // then opens them again: the push has retired them, StandingsSettle)
+cUIState* sStClosed;            // round DT2: the standings StandingsClose closed last (gone at the UI's next update;
+                                // compared only, never read: PcNetMatchStandingsUp)
 
 /**
  * The online layout of the career's table, after each UI update (its entrance may move any object): the rank and
@@ -1455,6 +1462,7 @@ void StLayout(cUIState* state)
 
 void StandingsOpen(cGame* game)
 {
+    sStClosed = 0;                                              // (round DT2: a gap's own close only)
     if (!sCfg.standingsMs || PcNetIsServer() || getenv("SSX3_DEDICATED") || !game || !game->UI || !game->AI
         || sSim.recorded < 1)
         return;
@@ -1506,6 +1514,7 @@ void StandingsClose(cGame* game)
         sStState->mAttrBits.mPendingDelete = 1;
         sStState->mAttrBits.mEnabled = 1;
     }
+    sStClosed = sStState;
     sStState = 0;
     sCfg.standings = 0;
     HostLog("match", "the heat standings closed under the card: the restart follows");
@@ -1557,6 +1566,32 @@ void StandingsRunIn(cGame* game)
         sCfg.stUpdates++;
     }
     StLayout(sStState);
+}
+
+/**
+ * Round DT2: the standings' entrance run to its end (their state in kUPDATE) before the next heat's restart. The
+ * entrance takes about 30 UI updates, one a frame through the scene's fade to black (kBlackInMs). The restart's event
+ * start pushes its pre-event overlay (cOVStateManager_triggerOverlay: cUIStateStack::pushSpecial), which retires the
+ * current state only in kUPDATE: with fewer frames in that second (a client under about 30 fps, a long frame; round
+ * DT's heat-2 video run, every held frame dumped) the standings were still entering (kGAINTRANSITION), stayed
+ * current, the pre-event overlay waited behind them, the intro's skip ("next overlay") reached the standings and the
+ * heat never left its pre-event (frames running, no ticks). UI only, as StandingsRunIn's (the held game takes no
+ * tick); at 30 fps or more nothing is left to run.
+ */
+void StandingsSettle(cGame* game)
+{
+    int n = 0;
+    while (sCfg.standings && sStState && game->UI && sStState->mAttrBits.mEnabled
+           && sStState->mAttrBits.mMode < cUIState::kUPDATE && n < kStSettleUpdates) {
+        cUIEngine_update(game->UI);
+        sCfg.stUpdates++;
+        n++;
+    }
+    if (!n)
+        return;
+    StLayout(sStState);
+    HostLog("match", "heat %d: the standings' entrance ended before the restart (%d more UI updates; mode %d)",
+            sSim.heat, n, sStState ? (int)sStState->mAttrBits.mMode : -1);
 }
 
 /** Round HS: the seconds to the next heat's start the standings' menu row says (0: it is due; waiting). */
@@ -1616,6 +1651,7 @@ int TransitionFrame(cGame* game, unsigned long long now)
     HostLog("match", "heat %d of %d: the restart under the black (%.1f s after the heat's end); the standings stay",
             sSim.heat, sCfg.heats, ms / 1000.0);
     sCfg.restarted = 1;
+    StandingsSettle(game);                                      // round DT2: not still entering at the restart
     HeatRestart(game);
     return 1;
 }
@@ -1766,12 +1802,16 @@ extern "C" float PcNetMatchBlack(void)
  * "next overlay" acts on the UI's current state: the standings' own Next heat if they were it, and the pre-event
  * would never end). The first call after the release closes them; the skip waits until the UI's update has removed
  * them (a frame; at most kStGoneFrames). No AI tick runs in the pre-event: the race's ticks are the same.
+ * Round DT2: the wait is while the closed standings are still the UI's current state (what the skip's "next overlay"
+ * acts on). It asked findState(sStHash), which with an overlay's hash name 0 waited one frame whatever the UI did: a
+ * client whose release frame ran no UI update (seen online with a client slowed between the heats) skipped with the
+ * closed standings still current, and its heat never left the pre-event (the server's bot took its rider).
  * @return 1 while the skip must wait
  */
 extern "C" int PcNetMatchStandingsUp(struct cGame* game)
 {
     static int waited;
-    if (!sCfg.trans || !game || !game->UI || PcNetIsServer() || (!sCfg.standings && !sStHash)) {
+    if (!sCfg.trans || !game || !game->UI || PcNetIsServer() || sSim.heat < 2 || (!sCfg.standings && !sStClosed)) {
         waited = 0;
         return 0;
     }
@@ -1780,10 +1820,11 @@ extern "C" int PcNetMatchStandingsUp(struct cGame* game)
         HostLog("match", "heat %d's release: the standings close before the intro's skip", sSim.heat);
         waited = 0;
     }
-    if (game->UI->mStateStack.findState(sStHash) && waited++ < kStGoneFrames)
+    if (sStClosed && game->UI->mStateStack.getCurrentState() == sStClosed && waited++ < kStGoneFrames)
         return 1;
     HostLog("match", "heat %d: the standings are gone (%d frames): the intro's skip follows", sSim.heat, waited);
     sStHash = 0;
+    sStClosed = 0;
     waited = 0;
     return 0;
 }
