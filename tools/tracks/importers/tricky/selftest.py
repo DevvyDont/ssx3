@@ -172,8 +172,31 @@ def t_modes():
           "modes: a mode without its event")
 
 
+def t_rail_modes():
+    """Round AK2: a rail's modes from the mode events' type-25 lists; a rail off in every mode that an effect chain
+    switches on starts off (TRICKY.md 50)."""
+    import world_objects
+    rec = lambda *v: struct.pack("<%di" % len(v), *v)      # noqa: E731
+    s = {"events": [(0, 0, "RaceMode", 0), (0, 0, "FreerideMode", 0), (0, 0, "ShowoffMode", 0)],
+         "event_records": [[rec(25, 16, 3, 0), rec(25, 16, 4, 0), rec(25, 16, 5, 0), rec(25, 16, 6, 0)],
+                           [rec(25, 16, 4, 0), rec(25, 16, 5, 0), rec(25, 16, 6, 0)],
+                           [rec(25, 16, 4, 0), rec(25, 16, 5, 0)]],
+         "effects": [[rec(4, 12, 0), rec(25, 16, 4, 1)], [rec(25, 16, 6, 1)]]}
+    lists = ssf.mode_lists(s)
+    check(ssf.chain_rails(s) == {4: {1}, 6: {1}}, "rail modes: the chains' switches")
+    check(world_objects.rail_modes(s, lists, 0) == (7, True, False), "rail modes: a rail no event lists")
+    check(world_objects.rail_modes(s, lists, 3) == (5, True, False), "rail modes: off in Race only")
+    check(world_objects.rail_modes(s, lists, 4) == (7, True, True), "rail modes: off everywhere, on from a chain")
+    check(world_objects.rail_modes(s, lists, 5) == (7, False, False), "rail modes: off everywhere, never on")
+    try:
+        world_objects.rail_modes(s, lists, 6)
+        check(False, "rail modes: off in two modes and on from a chain refused")
+    except world_objects.ObjectsError:
+        check(True, "rail modes: off in two modes and on from a chain refused")
+
+
 def main():
-    for t in (t_refpack, t_cofb, t_ssh, t_pbd, t_aip, t_ltg, t_surfaces, t_faces, t_modes):
+    for t in (t_refpack, t_cofb, t_ssh, t_pbd, t_aip, t_ltg, t_surfaces, t_faces, t_modes, t_rail_modes):
         t()
     print("selftest: %s" % ("%d failures" % len(FAILS) if FAILS else "ok"))
     return 1 if FAILS else 0

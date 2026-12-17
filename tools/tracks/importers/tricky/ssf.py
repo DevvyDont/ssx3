@@ -214,6 +214,19 @@ def mode_lists(s):
     return out
 
 
+def chain_rails(s):
+    """{spline: {value}} of the type-25 records in the effect chains (Mesa's effect 221: splines 88 and 87 on, 3.56 s
+    after its owner's hit; round AK2). Tricky's loader (0x25f8a4) starts every spline in its SSF word's state (the
+    disc's grind rails: on); a mode event switches some off at the mode's start, a chain later (0x149030)."""
+    out = {}
+    for recs in s["effects"]:
+        for r in recs:
+            if record_type(r) == R_SPLINE and len(r) >= 16:
+                k, v = struct.unpack_from("<2i", r, 8)
+                out.setdefault(k, set()).add(int(v != 0))
+    return out
+
+
 def mode_hidden(s):
     """{mode event: (the instances it hides, {other record type: count})} (mode_lists' instances; type 25 names
     splines, not instances: round AK)."""

@@ -43,7 +43,7 @@ import screens  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 49           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 50           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -120,6 +120,10 @@ IMPORTER_VERSION = 49           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # not an instance: the drawn-only instances it hid show (the bars and helicopter of
                                 # Alaska's gate for lanes 0-2, the start areas' stands, flags, crowds); those a rider
                                 # can touch stay held (world_objects.HOLD_SPLINE_MISREAD)
+                                # 50: round AK2 (TRICKY.md 50): the held instances show (their collision, triggers
+                                # and scripts as Tricky's data has them); every rail takes Tricky's modes from the
+                                # type-25 lists, not the boxes around it; a chain's record 25 is SSX 3's Rail
+                                # (Mesa's fallen trees: off from the countdown, on 3.56 s after the trigger's hit)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -409,8 +413,8 @@ def build(world):
     names = _map_names(world, "INTERNAL INSTANCES")
     sd = ssf.decode(world.member(".ssf"))
     sd["roller"] = True     # Tricky's own Rollers (scripts.translate; TRICKY.md 47)
-    out.v11, out.v11_stats = world_objects.build(world, out, tex_base, unsupported, names, _map_names(world, "SPLINES"),
-                                                 scripts.triggers(sd), scripts.twins(sd), scripts.reporters(sd))
+    out.v11, out.v11_stats = world_objects.build(world, out, tex_base, unsupported, names, scripts.triggers(sd),
+                                                 scripts.twins(sd), scripts.reporters(sd))
     # the race chunk (IR 1.2; TRICKY.md 10): the AI paths, the race lines, the reset objects; the starts' paths
     data = world.member(".pbd")
     pinst = pbd.table(data, "instances", pbd.decode_instance, pbd.INSTANCE.size, pbd.header(data))
@@ -439,6 +443,7 @@ def build(world):
     # the behaviours chunk (IR 1.3; TRICKY.md 13): the boost volumes, the doors and their triggers, the lap gate
     out.behaviours = behaviours.build(up, sd, pinst, pbd.models(data)[0], names, race.decode_lines(a["group_b"]),
                                       unsupported, out.provenance, scripted, cracked)
+    rail_start(up, out)     # round AK2 (TRICKY.md 50): the rails a chain switches on start off
     # the sounds chunk (IR 1.11; TRICKY.md 22): the course bank's patches the scripts and the objects' hits play
     forces = {b["instance"] for b in (out.behaviours or {}).get("behaviours", []) if b["kind"] == "force"}
     out.sounds, out.sound_bank, out.sound_banks = sounds.build(world, up, sd, data, pbd, unsupported, out.provenance,
@@ -459,6 +464,46 @@ def build(world):
     fin = any(e[0] == "finish" for p in out.race["track_paths"] for e in p["events"])
     out.manifest["event"]["modes"] = ["freeride"] + (["race"] if fin else []) + ["freestyle"]
     return out
+
+
+RAIL_START_LEFT = 180     # the countdown's first tick (AI ticks left: cCountdownHandler's 180, 120, 60, 0)
+
+
+def rail_start(up, out):
+    """Round AK2 (TRICKY.md 50): the rails off in every mode's event that an effect chain switches on later (Mesa's
+    fallen trees: effect 221 turns them on 3.56 s after its trigger's hit; world_objects.rail_modes) start off. Tricky's
+    mode event switches them off when the mode starts (0x149030); here the IR 1.48 countdown's one step runs SSX 3's
+    Rail (Cmd 0: cRailManNode_addRail takes the rail out of the rail space) on every tick of the countdown, on the
+    instance whose expire or collide script switches them on (it is in every mode's world). Switching off a rail that
+    is off does nothing, so the step's repeats (and a restart's countdown) leave it off until the chain's Rail on. A
+    free ride has no countdown: its rails start on."""
+    off = out.v11_stats.get("rails_start_off", [])
+    if not off:
+        return
+    sc = out.scripts
+    on_by = {}
+    for k, x in enumerate(sc["scripts"]):
+        for f, a in x["calls"]:
+            if f == "Rail" and a.get("Cmd") == 1:
+                on_by.setdefault(a["SplineId"]["rail"], set()).add(k)
+    owners = sorted({bd["instance"] for r in off for bd in sc["bindings"]
+                     for ev in ("collide", "expire") if bd.get(ev) in on_by.get(r, ())})
+    if len(owners) != 1 or any(r not in on_by for r in off):
+        raise ImportError_("tricky:%s.SSF: rails %s start off; the scripts that switch them on are bound to %s"
+                           % (up, off, owners or "nothing"))
+    inst = out.v11["instances"][owners[0]]
+    if inst[22] != 7:
+        raise ImportError_("tricky:%s.SSF: rails %s start off on instance %d of modes %d (not every mode's)"
+                           % (up, off, owners[0], inst[22]))
+    src = "tricky:%s.SSF:modes:type25" % up
+    sc["scripts"].append({"calls": [["Rail", {"SplineId": {"rail": r}, "Cmd": 0}] for r in off], "source": src})
+    beh = out.behaviours if out.behaviours else {"behaviours": []}
+    if any(b["kind"] == "countdown" for b in beh["behaviours"]):
+        raise ImportError_("tricky:%s: a countdown already" % up)
+    beh["behaviours"].append({"kind": "countdown", "steps": [{"left": RAIL_START_LEFT,
+                                                              "script": len(sc["scripts"]) - 1}],
+                              "source": src, "instance": out.provenance["instances"][owners[0]]["id"]})
+    out.behaviours = beh
 
 
 def showoff_race(world, up, sd, pinst, names, unsupported, prov):

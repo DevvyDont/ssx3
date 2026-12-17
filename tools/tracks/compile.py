@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 66   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 67   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -152,6 +152,8 @@ COMPILER_VERSION = 66   # bumped when the output for the same IR changes (2: T2'
                         # 66: an animated instance with one mesh node and a split collision part keeps its own
                         # collision on a model with a node per part (own_split, split_model: SSX 2000's Megaplex
                         # pillars, Merqury's gargoyles; round MB, COMPILER.md 61); other worlds unchanged
+                        # 67: a script call of a function with no InstId field (Rail) names no instance: emitted
+                        # once, on the bound one (round AK2, COMPILER.md 62); no world before had one
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 HOST_INSTANCES = 256    # the instance records the host's pool holds on an imported track (pc/tracks/pools.cpp
                         # kHostInstances; SSX 3's 64): an AddSpline takes 1, an AddMultiSpline NumModels
@@ -1382,17 +1384,20 @@ def world_scripts(ir, drawn_of, hit_of, stats):
         lines = []
         for func, args in sc["scripts"][k]["calls"]:
             fields = {name: isf for name, isf in W.FIELDS[W.CFUNC_INDEX[func]].values()}
-            tgt = _target(args.get("InstId", "self"), owner)
-            role = hit_of if func == "MakeDebounce" and event == "collide" and tgt == owner else drawn_of
-            h = role.get(tgt)
-            if h is None and func == "MakeDead":
-                h = hit_of.get(tgt)         # an undrawn solid (Megaplex's glass surface): its carrier alone
-            if h is None:
-                dropped += 1
-                continue
-            hs = [h]
-            if func == "MakeDead" and hit_of.get(tgt, h) != h:
-                hs.append(hit_of[tgt])
+            if "InstId" not in fields:
+                hs = [bound]                # a function of no instance (Rail: round AK2, COMPILER.md 62)
+            else:
+                tgt = _target(args.get("InstId", "self"), owner)
+                role = hit_of if func == "MakeDebounce" and event == "collide" and tgt == owner else drawn_of
+                h = role.get(tgt)
+                if h is None and func == "MakeDead":
+                    h = hit_of.get(tgt)     # an undrawn solid (Megaplex's glass surface): its carrier alone
+                if h is None:
+                    dropped += 1
+                    continue
+                hs = [h]
+                if func == "MakeDead" and hit_of.get(tgt, h) != h:
+                    hs.append(hit_of[tgt])
             rail = args.get("SplineId")
             if isinstance(rail, dict) and rail["rail"] not in stats.get("rail_of", {}):
                 dropped += 1                # a rail this world leaves out (another mode's)
