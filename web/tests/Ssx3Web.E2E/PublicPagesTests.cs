@@ -139,7 +139,8 @@ public sealed class PublicPagesTests(SiteFixture site)
     public async Task The_old_race_addresses_move_for_good_to_the_events_page()
     {
         // Round WE: "event" is the word for a match of any kind (a race is only the Race mode). An old /races/ link
-        // moves for good to /events/, its query kept, for anyone (no sign-in first: the event page asks for it).
+        // moves for good to /events/, its query kept, for anyone (no sign-in first: the event page asks for it); the
+        // admin's /admin/races pages to /admin/events the same way (their pages check staff access).
         using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         var moves = new (string From, string To)[]
         {
@@ -147,6 +148,9 @@ public sealed class PublicPagesTests(SiteFixture site)
             ("/races/race1_37401_20261201-130100?view=times", "/events/race1_37401_20261201-130100?view=times"),
             ("/races/race99_1_20261201-000000", "/events/race99_1_20261201-000000"),
             ("/races/a%20b%23c", "/events/a%20b%23c"),
+            ("/admin/races", "/admin/events"),
+            ("/admin/races?account=1001", "/admin/events?account=1001"),
+            ("/admin/races/race1_37401_20261201-130100", "/admin/events/race1_37401_20261201-130100"),
         };
         foreach (var root in new[] { site.ProdUrl, site.PublicUrl })
         {

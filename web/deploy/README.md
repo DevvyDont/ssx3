@@ -285,6 +285,7 @@ code and the rider name), then `/get` (docs/online/WEB.md 6.14). The hub makes t
    older hub the site shows no codes, the admin's race page says "None." under Replay, and nothing fails.
 2. **The web release:** steps 3 and 4 of the first install. No web.db or web.env change. The page loads one more
    script, `js/copy.js` (the Copy buttons; same origin, so the CSP is unchanged).
-3. **Check it:** a board's rows, a race's page and a profile's recent races show "ABCD-EFGH" with Copy; a rider who
-   hides their stats shows others none. As staff with "Moderate boards", a race's admin page (`/admin/races/{run_key}`)
-   shows its replay with Remove replay / Restore replay; the board moderation log names the replay.
+3. **Check it:** a board's rows, an event's page and a profile's recent events show "ABCD-EFGH" with Copy; a rider
+   who hides their stats shows others none. As staff with "Moderate boards", an event's admin page
+   (`/admin/events/{run_key}`) shows its replay with Remove replay / Restore replay; the board moderation log names
+   the replay.

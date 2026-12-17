@@ -21,7 +21,8 @@ internal static class SiteEndpoints
     /// carry the site's own name; web.caddy also refuses the path). Round UR: <c>/ranked/showoff</c>, a 301 to
     /// the second ladder; round LM: it is <c>/ranked/freestyle</c>, and <c>/ranked/trick</c> (0.9.0's) a 301 too.
     /// Round WT: the track pages' addresses, 301s to the leaderboards (<see cref="TrackText.OldAddress"/>). Round WE:
-    /// an event's page is <c>/events/{run_key}</c>; <c>/races/{run_key}</c> 301s to it (its query kept).
+    /// an event's page is <c>/events/{run_key}</c>, and the admin's <c>/admin/events</c>; the old <c>/races/...</c> and
+    /// <c>/admin/races...</c> addresses 301 to them (their query kept).
     /// </summary>
     internal static void MapSiteEndpoints(this IEndpointRouteBuilder app)
     {
@@ -52,6 +53,9 @@ internal static class SiteEndpoints
         // not (the event page asks for sign-in itself on the private site).
         app.MapGet("/races/{runKey}", (HttpContext context, string runKey) =>
             Moved(context, RaceResult.Page(runKey) + context.Request.QueryString));
+        app.MapGet("/admin/races", (HttpContext context) => Moved(context, "admin/events" + context.Request.QueryString));
+        app.MapGet("/admin/races/{runKey}", (HttpContext context, string runKey) =>
+            Moved(context, "admin/events/" + Uri.EscapeDataString(runKey) + context.Request.QueryString));
     }
 
     /// <summary>A 301 to the site's own <paramref name="path"/> (relative to its base).</summary>

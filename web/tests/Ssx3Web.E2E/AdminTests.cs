@@ -211,8 +211,8 @@ public sealed partial class AdminTests(SiteFixture site)
     [InlineData("/admin/accounts/1001", 390, 844)]
     [InlineData("/admin/invites", 1440, 900)]
     [InlineData("/admin/invites", 390, 844)]
-    [InlineData("/admin/races", 1440, 900)]
-    [InlineData("/admin/races", 390, 844)]
+    [InlineData("/admin/events", 1440, 900)]
+    [InlineData("/admin/events", 390, 844)]
     [InlineData("/admin/crashes", 1440, 900)]
     [InlineData("/admin/crashes", 390, 844)]
     public async Task Admin_pages_pass_axe(string path, int width, int height)
@@ -248,7 +248,7 @@ public sealed partial class AdminTests(SiteFixture site)
     [InlineData(390, 844)]
     public async Task Races_filter_by_event_and_a_match_shows_its_heats(int width, int height)
     {
-        var page = await AdminAsync(SiteFixture.RootAdminDiscordId, "/admin/races", width, height);
+        var page = await AdminAsync(SiteFixture.RootAdminDiscordId, "/admin/events", width, height);
         await Assertions.Expect(page.Locator("[data-test=live]")).ToContainTextAsync("No events right now.");
         var rows = page.Locator("[data-test=recorded] tbody tr");
         await Assertions.Expect(rows.First).ToBeVisibleAsync();

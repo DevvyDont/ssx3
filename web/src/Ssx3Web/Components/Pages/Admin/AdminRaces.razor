@@ -1,4 +1,4 @@
-@page "/admin/races"
+@page "/admin/events"
 @* Round WB3c (WEB.md 4 "/admin/races", H1): the races under way (End with races.end: LiveRaces), then the recorded
    races, newest first, 50 at a time ("Older races"): filters by rider (an account number; the account page links
    here with ?account=N), track code, event, and whether to include races that crashed, failed or were called off.
@@ -63,7 +63,7 @@
                             @foreach (var race in rows)
                             {
                                 <tr>
-                                    <td><a class="admin-link" href="@($"admin/races/{Uri.EscapeDataString(race.RunKey)}")"><span title="@AdminText.Exact(race.StartedAt)">@AdminText.When(race.StartedAt)</span></a></td>
+                                    <td><a class="admin-link" href="@($"admin/events/{Uri.EscapeDataString(race.RunKey)}")"><span title="@AdminText.Exact(race.StartedAt)">@AdminText.When(race.StartedAt)</span></a></td>
                                     <td>@TrackText.Name(race.Track)</td>
                                     <td>@AdminText.Event(race.EventName, race.Format)@(race.Heats > 1 ? $" · {race.Heats} heats" : "")</td>
                                     <td>@AdminText.Outcome(race.Outcome)</td>

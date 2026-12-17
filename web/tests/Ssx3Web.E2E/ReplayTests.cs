@@ -99,7 +99,7 @@ public sealed partial class ReplayTests(SiteFixture site)
     public async Task The_root_admin_restores_and_removes_a_replay_from_the_races_admin_page()
     {
         var admin = await SignedInAsync(SiteFixture.RootAdminDiscordId);
-        await GotoLiveAsync(admin, "/admin/races/" + HeatsRace);
+        await GotoLiveAsync(admin, "/admin/events/" + HeatsRace);
         var panel = admin.Locator("[data-test=replay-admin]");
         await Assertions.Expect(panel.Locator(".hub-chip")).ToHaveTextAsync("Removed");
         await Assertions.Expect(panel).ToContainTextAsync("by ops: fixture: a removed replay");
@@ -122,7 +122,7 @@ public sealed partial class ReplayTests(SiteFixture site)
             .ToHaveTextAsync(RemovedCode);
 
         var phone = await SignedInAsync(SiteFixture.RootAdminDiscordId, 390, 844);
-        await GotoLiveAsync(phone, "/admin/races/" + HeatsRace);
+        await GotoLiveAsync(phone, "/admin/events/" + HeatsRace);
         await Assertions.Expect(phone.Locator("[data-test=replay-admin] .hub-chip")).ToHaveTextAsync("Ready");
         await CheckAsync(phone, [], "replay-admin-ready-390");
         await phone.Context.CloseAsync();

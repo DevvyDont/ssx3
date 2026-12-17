@@ -1,4 +1,4 @@
-@page "/admin/races/{RunKey}"
+@page "/admin/events/{RunKey}"
 @* Round WB3c (WEB.md 4 "/admin/races/{run_key}", H1): one recorded race: when, where, the event and its format,
    how it ended, the build, the epoch and its board (or why none), every rider in place order (AI riders, DNFs, and
    AUTO where the bot rode a human's finish), each rider's heats in a match and runs on the board, and the rules the
@@ -16,7 +16,7 @@
 
 <AdminShell Current="races" Permission="@Permissions.RacesView" AccessChanged="OnAccessAsync">
     <ChildContent Context="staff">
-        <p><a class="admin-link" href="admin/races">All events</a></p>
+        <p><a class="admin-link" href="admin/events">All events</a></p>
         @if (error is not null)
         {
             <HubPanel Title="Event" Cut="HubCut.M">

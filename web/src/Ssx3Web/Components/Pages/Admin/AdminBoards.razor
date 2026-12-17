@@ -89,7 +89,7 @@
                                     <td><span title="@AdminText.Exact(run.At)">@AdminText.When(run.At)</span></td>
                                     <td>@run.BoardName@if (BoardText.Tag(run.Format) is { } tag) { <span class="hub-tag">@tag</span> }</td>
                                     <td><a class="admin-link" href="@($"admin/accounts/{run.AccountId}")">@run.Name</a>@(run.NameAtTime != run.Name && !run.Deleted ? $" (rode as {run.NameAtTime})" : "")</td>
-                                    <td class="hub-num"><a class="admin-link" href="@($"admin/races/{Uri.EscapeDataString(run.RunKey)}")">@BoardText.Value(run.Kind, run.Value)</a></td>
+                                    <td class="hub-num"><a class="admin-link" href="@($"admin/events/{Uri.EscapeDataString(run.RunKey)}")">@BoardText.Value(run.Kind, run.Value)</a></td>
                                     <td>@State(run)</td>
                                     <td>
                                         @if (run.Removed is null)

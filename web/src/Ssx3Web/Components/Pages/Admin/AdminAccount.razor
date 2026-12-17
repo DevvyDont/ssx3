@@ -69,7 +69,7 @@
                 <p class="admin-chips">
                     @if (staff.Can(Permissions.RacesView))
                     {
-                        <a class="admin-link" href="@($"admin/races?account={Id}")">Their events</a>
+                        <a class="admin-link" href="@($"admin/events?account={Id}")">Their events</a>
                     }
                     @if (staff.Can(Permissions.RunsModerate))
                     {

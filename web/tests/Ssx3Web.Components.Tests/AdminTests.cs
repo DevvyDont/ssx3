@@ -900,7 +900,7 @@ public sealed class AdminPageTests : HubTestContext
         page.WaitForAssertion(() => Assert.Single(page.FindAll("[data-test=recorded] tbody tr")));
         Assert.Contains("No events right now.", page.Find("[data-test=live]").TextContent, StringComparison.Ordinal);
         var row = page.Find("[data-test=recorded] tbody tr");
-        Assert.Equal("admin/races/20261202-130000%20%231", row.QuerySelector("a")!.GetAttribute("href"));
+        Assert.Equal("admin/events/20261202-130000%20%231", row.QuerySelector("a")!.GetAttribute("href"));
         Assert.Contains("Big Air · Jam · 2 heats", row.TextContent, StringComparison.Ordinal);
         Assert.Contains("Kestrel, Zephyr", row.TextContent, StringComparison.Ordinal);
         Assert.Contains("bigair-bae", row.TextContent, StringComparison.Ordinal);
