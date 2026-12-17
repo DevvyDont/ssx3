@@ -44,7 +44,9 @@ says (`WEB_INDEXING`, after the game session's RH2). Round R4 (with S4) built (2
 0.9.0): rider profiles with levels, titles, ranks, stats, records and courses; `/ranked` and `/ranked/showoff`; Hide
 my stats through the hub; the privacy page's levels, ranks, stats and friends; the contract's `social` (section
 6.12). Round URW built (2026-12-16, not deployed: with 0.9.0): RANKED.md 19's ladders, Race and Trick (`/ranked/trick`;
-`/ranked/showoff` a 301 to it), every rated match's points on the profile, no level gate (section 6.13).*
+`/ranked/showoff` a 301 to it), every rated match's points on the profile, no level gate (section 6.13). Round WR
+built (2026-12-17, not deployed: it needs the hub release with the redeem call): accounts and invites on the website,
+`/redeem` and an invite link, `/get` public with its download still signed in (section 6.14).*
 
 The site has three parts, all built on the online services that already exist:
 - a public site: status, news, leaderboards, track pages, rider profiles, race results;
@@ -131,7 +133,8 @@ The admins also get a panel, so that daily moderation doesn't need SSH and `sudo
   - the audit log.
 
 **Not in v1 (later rows in section 10):**
-- creating accounts on the web: invites are still redeemed in the game's sign-in, ALPHA.md (private notes) D1;
+- creating accounts on the web: invites are still redeemed in the game's sign-in, ALPHA.md (private notes) D1 *(built in round WR,
+  2026-12-17: on the website too, section 6.14)*;
 - email sign-in;
 - ranked, friends and parties;
 - replays: they need LEADERBOARDS L4's kept input logs;
@@ -382,6 +385,7 @@ Endpoints (v1):
 | `POST /i/v1/accounts/{id}/kick`, `/ban`, `/unban`, `/revoke`, `/delete` | The admin socket's verbs, structured | `ban` also accepts `discord:ID` before an account exists (as today) |
 | `DELETE /i/v1/accounts/{id}/families/{fid}` | Sign a device out | Owner or admin |
 | `GET /i/v1/invites`, `POST /i/v1/invites {note}`, `DELETE /i/v1/invites/{note}` | Invites | The new code comes back **once**, in the POST reply only |
+| `POST /i/v1/accounts/redeem {discord_id, discord_username, invite, name, addr?}` | *Round WR (6.14):* an account from an invite, by the device flow's invite rules and the game's name rules (HUB.md 40.5) | The website's `/redeem`; X-Actor 0 |
 | `PUT /i/v1/maintenance {message}` / `DELETE` | Kill switch level 1 | Admin |
 | `GET /i/v1/races/live`, `POST /i/v1/races/{id}/end` | Live races | Admin |
 | `GET /i/v1/races?account=&track=&after=&limit=`, `GET /i/v1/races/{run_key}` | Race history and one result (H1) | The public view drops AI slot details it doesn't need, and never shows Discord data |
@@ -431,6 +435,7 @@ dashboard circuit is open, and the polling stops when the circuit auto-pauses. T
   - `ok`: sign in.
   - `banned`: a "This account can't sign in" page.
   - `none`: the "SSX 3 Online is invite-only: redeem your invite in the game's sign-in" page. The web creates no accounts (D1).
+    *Round WR (2026-12-17, section 6.14): `/redeem`, where the invite and the rider name make the account.*
 - **Session:**
   - A cookie named `__Host-ssx3web`: Secure, HttpOnly, SameSite=Lax, Path=/.
   - Players: 8 hours sliding, 7 days maximum.
@@ -562,7 +567,8 @@ and WB7.*
   `robots.txt` to match.
   - *As built (WB7b):* the app sends its own `X-Robots-Tag` and `noindex` meta unless `Site:Indexing` is on (only
     while `Site:Public` is too); its `robots.txt` then disallows only `/admin`, `/account`, `/get`, `/signin`,
-    `/_blazor`. The box's Caddy must not add its own site-wide header to the site's pages: the game session narrows
+    `/_blazor`. *(Round WR: `/get/` and `/redeem` in place of `/get`: `/get`'s page is
+    public.)* The box's Caddy must not add its own site-wide header to the site's pages: the game session narrows
     it to the hub's paths (RH2) before the indexing switch.
 - Security headers are the app's job (section 7), so they're tested with the app. HSTS too (as built, WB1: the
   Caddyfile has none; the app sends it, 180 days, over HTTPS from Caddy's forwarded scheme).
@@ -635,7 +641,8 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
 | `/account` | My account: rider name (async check), devices (sign out one or all), my races, export my data, request deletion | static SSR + enhanced forms | signed in | none | WB2 |
 | `/signin`, `/signout`, `/signin-discord` | Web sign-in (section 3.6) | static SSR | anyone | none | WB2 |
 | `/legal/privacy`, `/legal/terms`, `/legal/notices` | Privacy, terms (13+), font licences, and "not affiliated with Electronic Arts" | static SSR | public | 1 day | WB1 / WB7 |
-| `/get` | Get the game: what you need (your own disc), the clean exe for signed-in testers (if Q-WEB7), patch notes | static SSR | signed in | none | WB6 |
+| `/get` | Get the game: what you need (your own disc), the clean exe for signed-in testers (if Q-WEB7), patch notes | static SSR | signed in (*WR:* the page public, the download signed in) | none | WB6 |
+| `/redeem` | *Round WR (6.14):* a new tester's account: the invite code and the rider name, after Discord's sign-in; `?code=` fills the code | static SSR | anyone | none | WR |
 | `/admin` | Dashboard: status, live races, queue, signed-in riders, maintenance toggle, recent audit | Interactive Server | moderator+ | none | WB3 |
 | `/admin/accounts`, `/admin/accounts/{id}` | Accounts: search, detail, kick, ban, unban, revoke, rename (force), delete | Interactive Server | moderator+ (delete: admin) | none | WB3 |
 | `/admin/invites` | Invites: create (shown once, copy button), list, uninvite | Interactive Server | admin | none | WB3 |
@@ -779,7 +786,8 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
   - *As built (WB3c):* the live races are one component (`LiveRaces`) on the dashboard and `/admin/races`: "End" on
     each race the host hasn't ended, "End all races" when more than one can end; both need `races.end`, a reason and
     a fresh sign-in.
-- *`/get` as built (WB6b):* signed in only (page and download). What you need (as the tester guide says), the build
+- *`/get` as built (WB6b):* signed in only (page and download). *(Round WR: the page is public; section
+  6.14.)* What you need (as the tester guide says), the build
   in use (id, release day from the fork's tools/pc/RELEASES, file, size, sha256), its download and patch notes (a
   published patch note for that version), and the tester guide shown as text. The box's `downloads/` (root:ssx3web,
   mounted read-only) is filled only by `sudo ssx3-ops web downloads-add DIR` (a zip `ssx3-<id>.zip`, its `.sha256`
@@ -1334,6 +1342,72 @@ and Trick (Jam and Showoff); no level gate. Words only where the page needs them
   Slope01, Slope02, Slope03 from UR's fixture); E2E ProfileRankedTests (the same facts on the real hub, Zephyr's
   private lobby Jam as "Trick · Placement 2 / 5", the Trick ladder and its Preview season, the 301 with its query,
   sign-in on `/ranked` and `/ranked/trick`; axe at 1440 and 390 with snapshots).
+
+### 6.14 WR: accounts and invites on the website (round WR, 2026-12-17)
+
+The user (2026-12-17): let people make their account and type their invite code on the website, so a new tester can
+download the launcher there (the download needs an account). Decided by the coordinator (the user may overrule):
+Discord stays the only sign-in (D1); the hub does the work (D-WEB1).
+
+- **Discord's sign-in with no account** (`by-discord` says `none`: a new or deleted account) goes to **`/redeem`**
+  (`RedeemPage`), no longer to "redeem in the game". The Discord id, its display name and the two-factor answer wait
+  **on the server** for 10 minutes (`RedeemStore`, in memory, at most 2,000), found by a random ticket in the cookie
+  `__Host-ssx3web-redeem` (HttpOnly, Secure, Lax, 10 min); never in a cookie's value or a page (the page shows the
+  Discord display name, to its own rider). A new sign-in starts a new ticket; the old one goes.
+- **The page** (plate "Your invite": "Redeem your invite" is too wide for the plate on a phone; the tab's title
+  keeps it): "Create your account": the Discord name, then **Invite code** (any case, the dash optional:
+  `XXXXX-XXXXX`) and **Rider name** (the game's rules: 3-12 of letters, digits, `-`, `_`), "Create account" and
+  "Check name" (the hub's `/names/{name}`: free, or why not with 3 free names). Create checks the name first (a
+  refused name tries no code), then `POST /i/v1/accounts/redeem`. Made: signed in (the same claims as a sign-in:
+  `SiteAuth.PrincipalAsync`), both cookies gone, on to **`/get?welcome=1`** ("Welcome, NAME: your account is ready.
+  Sign in to the game with the same Discord account."). The Discord id had an account meanwhile: signed in, on to
+  `/get`. The hub's words for a wrong or used code, too many tries, a name refused; "Too many tries from your
+  network" (the site's or the hub's per-address limit); "Accounts can't be made right now" (writes off); "Accounts
+  can't be made on the website yet. Redeem your invite in the game's sign-in." (a hub from before WR: 404); a ban:
+  `/signin/denied/banned`. No ticket: "Sign in with Discord first" (the three steps); an old one: "Your sign-in
+  expired". Static SSR with a plain form (antiforgery), `Cache-Control: no-store`.
+- **The invite link** `/redeem?code=XXXXX-XXXXX` (for the admin to hand out): the code goes into the cookie
+  `__Host-ssx3web-invite` (DataProtection-encrypted, 30 min) and the answer is a 302 to `/redeem` at once, so the
+  code is in no address, history or referrer; the form fills it after the sign-in. A query that isn't a code keeps
+  nothing. Signed in: the link does nothing. The code is in no log (the site's or the hub's; checked by the e2e).
+- **Limits:** the hub's (a Discord id: 5 wrong codes, then 10 minutes locked: `429 too_many_tries` with `until`; the
+  device flow's per-address invite bucket, `--device-rate` a minute, alpha mode: `429 rate_limited`); the site's: 10
+  submits per ticket (then a new sign-in), `Site:RedeemPerMinute` (10) per caller (an IPv6 caller by its /64), on top
+  of the sign-in and page limits.
+- **The hub** (HUB.md 34.1, 40.5): `POST /i/v1/accounts/redeem {discord_id, discord_username, invite, name, addr?}`,
+  behind the secret and `--internal-writes`, X-Actor 0 (no account yet). The device flow's invite lookup and account
+  creation are shared functions now (`invite_find`, `invite_refusal`, `account_invited`), the name the game's first
+  `PUT /v1/me/name` (`name_verdict`, `name_take`): no second copy. Its reply: `{account, changed}`.
+- **`/get` is public:** what you need (now: "An account: redeem your invite (a link to `/redeem`). The game signs
+  in with the same Discord account."), then, signed out, "The download": "For testers with an account: sign in to
+  download.", "Sign in with Discord" (back to `/get`) and "Have an invite? Sign in to redeem it" (`/redeem`). The
+  build, its facts, the download and the guide stay signed-in only; `GET /get/download/{id}` still redirects to
+  `/signin`. Not cached (the page reads the session). `robots.txt` (indexed): `Disallow: /get/` (not the page)
+  and `/redeem`.
+- **Elsewhere:** the header's links gain **Get SSX3+** (`/get`; on a phone the list wraps to a second line). The
+  sign-in page: "New, with an invite? Sign in with Discord, then redeem it."; `/signin/denied/invite` (still
+  reachable from an old link) points at `/redeem`. **Privacy** (17 December 2026): the invite is redeemed in the game
+  or on this website, the same data either way; the two new cookies; an invite link's cookie is the one cookie set
+  without signing in; the website holds the Discord id and name in memory for 10 minutes at most and passes the
+  address to the game server, which counts it in memory only. No new stored data; web.db unchanged.
+- **The contract:** `redeemAccount` (`RedeemBody`, `additionalProperties: false`; 200 `AccountChanged`, 400, 401,
+  403, 409, 429); `Error.retry_ms`. Cases: a made-up code (400), an unknown field (400), the banned Discord id with no
+  account (403), an id with an account (200, `changed` false); `Redeem_makes_an_account_by_the_hubs_rules` (a new
+  invite in lower case with no dash: made, `name_set`, its note; used 409; a taken name 409 with the invite unspent;
+  the site's client).
+- **Tests:** the hub's self-test (internal: made, an existing account, used and unknown codes, the name rules, banned
+  ids, 5 wrong tries and the lock's end, the per-address limit in alpha mode, malformed bodies, writes off, no code in
+  the log; the device flow still redeems); components (`RedeemTests`: the code as typed, the store's time, tries and
+  caller limit, the encrypted code, the client's body and actor 0, the page's states, each refusal's words and
+  place, the link leaving the address,
+  `/get` public and its welcome; the header's links); E2E (`RedeemTests` at 1440 and 390 with axe and snapshots: the
+  link, Discord's sign-in back to the form with the code, a taken name, Check name, a made-up code, the code by hand,
+  `/get?welcome=1` with the download, `/account`, no code in the logs; `/get` signed out; `AccountTests`' no-account
+  and deleted rows now land on `/redeem`; `GetTests`: the page 200 signed out, the zip still a redirect).
+- **Deploy (web/deploy/README.md, "Accounts on the website"):** **the hub release with the redeem call first** (or
+  with it), writes on (`SSX3_INTERNAL_WRITES=1`, as since WB2); then the web release. A web release on an older hub:
+  `/redeem`'s Create says "Accounts can't be made on the website yet" (the hub's 404) and a new tester must redeem in
+  the game. No web.db or web.env change.
 
 ---
 

@@ -2510,6 +2510,13 @@ The stub grows into the alpha hub, as ALPHA.md (private notes) section 4 planned
   web-20261213-ae5886e0; the hub's half comes with the next game release (until then it isn't needed: the
   website's address is the first redirect).
 - **Then the game** picks its rider name (PUT /v1/me/name), as every new account did.
+- **The website (round WR, 2026-12-17; WEB.md 6.14):** a tester can make the account on the website instead: Discord's
+  sign-in there, then the invite and the rider name (`POST /i/v1/accounts/redeem`, 40.5). The same invite lookup and
+  account creation as the invite page (`invite_find`, `invite_refusal`, `account_invited`, shared) and the same name
+  rules as the game's first PUT /v1/me/name (`name_verdict`, `name_take`: its cooldown starts). Wrong or used codes:
+  5 per Discord id (in place of per game code), then 10 minutes locked (`REDEEM_LOCK`); the per-address invite
+  bucket is the invite page's (`("invite", address)`, `--device-rate`, alpha mode). The game's sign-in later finds
+  the Discord id bound and the name set: it signs in. The game's invite page stays.
 - **Invites** are made by the admin (`invite NOTE`): `XXXXX-XXXXX` from the lobby codes' alphabet (about 50 bits).
   The code is shown once to the admin; the state keeps its SHA-256 only, with the note, who used it and when. Typed
   in any case, with or without the dash.
@@ -3276,6 +3283,7 @@ Writes (need `--internal-writes`, `X-Actor`, `X-Reason`; each returns the new st
 | `DELETE /accounts/{id}/families/{family_id}` | none | `{account, changed}`: that device signed out | `404` (no such sign-in on that account) |
 | `POST /invites` | `{note?}` (printable ASCII, 60 characters; default "invite N") | `{invite: {code, note, created_at}, changed: true}`: **the code once**, only here | |
 | `DELETE /invites/{note}` | none | `{note, withdrawn, changed}`: the unused invites with that note withdrawn | |
+| `POST /accounts/redeem` | `{discord_id (1-20 digits), discord_username? (printable, 40), invite (as typed), name, addr? (the caller's address, for the limit; never stored)}` | Round WR (34.1): `{account, changed: true}`: the account made, the Discord id bound, the invite spent, the name set; a Discord id with an account: `{account, changed: false}`, nothing spent | `400 invite_invalid`, `409 invite_used`; `400 invalid`, `409 reserved`, `409 taken` (+`suggestions`; nothing spent); `403 banned` (the id or its account); `429 too_many_tries` (+`until`), `429 rate_limited` (+`retry_ms`); `400 bad_request` |
 | `PUT /maintenance` | `{message}` (1-200 characters) | `{maintenance: {on, message}, changed}`: the kill switch's level 1 | `400` |
 | `DELETE /maintenance` | none | `{maintenance: {on: false, message: ""}, changed}` | |
 | `POST /races/{id}/end` | none | `{race: LiveRace, changed}`: the host's End match, from the hub | `404` |
@@ -3295,6 +3303,9 @@ A write's reason is always `X-Reason`; no body carries one (WEB.md's table had `
 | 403 | `writes_off` | a write without `--internal-writes` |
 | 404 | `not_found` | no such call, account, race, run, board, epoch, crash report, sign-in |
 | 409 | `taken`, `reserved`, `cooldown`, `not_allowed` | a rename (40.5) |
+| 400, 409 | `invite_invalid`, `invite_used` | round WR's redeem (40.5): an unknown code, a used one |
+| 403 | `banned` | round WR's redeem: the Discord id or its account is banned |
+| 429 | `too_many_tries`, `rate_limited` | round WR's redeem: 5 wrong codes for a Discord id (`until`); the per-address invite bucket (`retry_ms`) |
 | 411 | `bad_request` | a chunked body |
 | 413 | `too_large` | a body over 64 KiB |
 | 500 | `server_error` | a bug: logged as "hub: TYPE in METHOD PATH" |
