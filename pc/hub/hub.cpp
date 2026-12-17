@@ -50,7 +50,7 @@ const char* const kErrors[kPcHubErrorCount] = {
     "That lobby is full.",
     "No lobby has that code.",
     "Only the host can do that.",
-    "No race server is free. Still waiting.",
+    "No game server is free. Still waiting.",
     "That name is taken. Try another.",
     "That name is not allowed. Try another.",
     "The code expired. Start again for a new one.",
@@ -2674,22 +2674,22 @@ void PcHubRaceFailureText(int kind, const char* why, bool rejoin, char* title, i
         if (lr.known && lr.outcome == kPcHubRaceFailed && lr.reason[0])
             snprintf(body, bodySize, "%s No result counts.", lr.reason);
         else
-            snprintf(body, bodySize, "The race server did not start. No result counts. Try again.");
+            snprintf(body, bodySize, "The game server did not start. No result counts. Try again.");
     } else if (kind == kPcHubFailOver) {
         snprintf(title, titleSize, "Event over");
         snprintf(body, bodySize, "That event ended before you got back in.");
     } else if (kind == kPcHubFailCrashed) {
-        snprintf(title, titleSize, "Race server crashed");
-        snprintf(body, bodySize, "The race server crashed, so the event ended for everyone. No result counts.");
+        snprintf(title, titleSize, "Game server crashed");
+        snprintf(body, bodySize, "The game server crashed, so the event ended for everyone. No result counts.");
     } else if (kind == kPcHubFailEnded) {     // round OL1b (the lobby shows a toast instead)
         snprintf(title, titleSize, "Match ended");
         snprintf(body, bodySize, "The host ended the match. The results so far stand.");
     } else if (kind == kPcHubFailLost) {
-        snprintf(title, titleSize, "Lost the race server");
-        snprintf(body, bodySize, "The race server stopped answering, so you are back in the hub. No result counts."
+        snprintf(title, titleSize, "Lost the game server");
+        snprintf(body, bodySize, "The game server stopped answering, so you are back in the hub. No result counts."
                  "\n(%s)", why ? why : "");
     } else {
-        snprintf(title, titleSize, "Could not reach the race server");
+        snprintf(title, titleSize, "Could not reach the game server");
         snprintf(body, bodySize, "AUTO rides for you meanwhile. %s when your connection is back.\n(%s)",
                  rejoin ? "Try Rejoin event again" : "Choose Rejoin event on the hub", why ? why : "");
     }

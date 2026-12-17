@@ -66,7 +66,7 @@ const sRow kDisplayRows[] = {
     {"aspect", "Aspect ratio", "Dynamic follows the window's shape."},
     {"aspect_scaling", "Aspect scaling", "With a fixed aspect ratio: black bars, or stretched."},
     {"fov_vertical", "Field of view", "The horizontal view while riding, in degrees at the window's shape."},
-    {"widescreen", "Widescreen 3D", "A wide 3D view, in races only, or the PS2's 4:3."},
+    {"widescreen", "Widescreen 3D", "A wide 3D view while riding, or the PS2's 4:3."},
     {"cutscene_letterbox", "Cutscene letterbox", "Auto: the PS2's letterbox only with Widescreen 3D off."},
     {"brightness", "Brightness", "The picture's brightness. 50 is the PS2's."},
 };
@@ -86,7 +86,7 @@ const sRow kQualityRows[] = {   // round D2: upscaling, its quality, sharpening,
 };
 
 const sRow kFrameRateRows[] = {
-    {"fps", "Frame rate limit", "The frame rate in races. 60 is the PS2's."},
+    {"fps", "Frame rate limit", "The frame rate while riding. 60 is the PS2's."},
     {"menu_fps", "Menu frame rate limit", "A lower limit for the menus and the pause menu."},
     {"vsync", "V-Sync", "Wait for the display: no tearing, more latency."},
     {"frame_smoothing", "Frame smoothing", "Above 60 fps, blend the pictures between ticks."},
@@ -105,13 +105,13 @@ const sRow kInterfaceRows[] = {
     {"perf_cpu", "Overlay: CPU", "Show the CPU time in the overlay."},
     {"perf_gpu", "Overlay: GPU", "Show the GPU time in the overlay."},
     {"perf_latency", "Overlay: Latency", "Show the input latency in the overlay."},
-    {"perf_ping", "Overlay: Ping", "Online races: the round trip to the server."},
-    {"perf_jitter", "Overlay: Jitter", "Online races: how much the round trip varies."},
-    {"perf_loss", "Overlay: Packet loss", "Online races: packets lost from and to the server."},
-    {"perf_lead", "Overlay: Input lead", "Online races: how early your inputs reach the server."},
-    {"perf_rollback", "Overlay: Rollback", "Online races: ticks replayed a second, and the deepest replay."},
-    {"perf_servertick", "Overlay: Server tick", "Online races: the server's tick, and how far ahead you run."},
-    {"perf_netstate", "Overlay: Connection", "Online races: playing, catching up, watching or waiting."},
+    {"perf_ping", "Overlay: Ping", "Online events: the round trip to the server."},
+    {"perf_jitter", "Overlay: Jitter", "Online events: how much the round trip varies."},
+    {"perf_loss", "Overlay: Packet loss", "Online events: packets lost from and to the server."},
+    {"perf_lead", "Overlay: Input lead", "Online events: how early your inputs reach the server."},
+    {"perf_rollback", "Overlay: Rollback", "Online events: ticks replayed a second, and the deepest replay."},
+    {"perf_servertick", "Overlay: Server tick", "Online events: the server's tick, and how far ahead you run."},
+    {"perf_netstate", "Overlay: Connection", "Online events: playing, catching up, watching or waiting."},
 };
 
 /** A tab: its name and rows. */

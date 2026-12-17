@@ -237,7 +237,7 @@ void PcHubRaceFrame(void)
         int st = PcNetHubPoll();
         if (st == kPcNetHubFailed) {
             char why[200];
-            snprintf(why, sizeof why, "the race session failed (%s)", PcNetHubFailText());
+            snprintf(why, sizeof why, "the online session failed (%s)", PcNetHubFailText());
             Fail(why);
             return;
         }
@@ -247,13 +247,13 @@ void PcHubRaceFrame(void)
         } else if (st == kPcNetHubConnecting && now - gConnectMs > kConnectWaitMs) {
             // round H3: HUB.md 2.7: no word from the race server in 10 s: UDP blocked, or the server gone. The race
             // goes on with AUTO; Rejoin Race stays on the hub.
-            Fail("no reply from the race server in 10 s");
+            Fail("no reply from the game server in 10 s");
             return;
         }
         if (st != kPcNetHubLoad)
             return;
         if (!PcRaceFrontEndSubmit() || !StartGameModule()) {
-            Fail("the race did not start from the front end");
+            Fail("the event did not start from the front end");
             return;
         }
         HostLog("hub", "race hand-off: race %d accepted; the game module loads it", gRace.raceId);

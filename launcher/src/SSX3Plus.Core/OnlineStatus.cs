@@ -16,7 +16,7 @@ public sealed record OnlineStatus(OnlineState State, int Riders = 0, int Races =
 {
     /// <summary>The top bar's chip.</summary>
     public string Chip => State switch {
-        OnlineState.Open => $"SSX 3 Online: {Plural(Riders, "rider")}, {Plural(Races, "race")}",
+        OnlineState.Open => $"SSX 3 Online: {Plural(Riders, "rider")}, {Plural(Races, "event")}",
         OnlineState.Maintenance => "SSX 3 Online: maintenance",
         OnlineState.UpdateNeeded => "SSX 3 Online: update needed",
         OnlineState.Unreachable => "SSX 3 Online: can't reach it",

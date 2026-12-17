@@ -50,7 +50,7 @@
 # race's descriptor is kept in DIR (raceN_PORT.race.txt: its look lines replay offline with SSX3_RACE).
 # Round N10: --server-crash load|end|T makes race 1's server crash (SSX3_NET_SERVER_CRASH: at its barrier while the
 # clients load, at the race's end as the clients reach their results, or at race tick T; SESSION.md 25). The run then
-# checks that every client comes back to the hub (no exit: exit 0 at the end) with the popup "Race server crashed",
+# checks that every client comes back to the hub (no exit: exit 0 at the end) with the popup "Game server crashed",
 # and that the stub's log names the crash and its report ("the server crashed (exit ...); crash report: ...").
 # Round N11: --track N races SSX 3 location N (0-4: the stub's --track; default its lobby's, Snow Jam);
 # --dev-track CODE:MOUNT races an imported track (every process: SSX3_DEV_TRACK=TRK_CODE through Snow Jam's event,
@@ -513,7 +513,7 @@ EOB
     fi
     [ -n "$CRASH" ] && steps=("${steps[@]:0:$([ "$HUMANS" -ge 3 ] && echo 6 || echo 5)}"
         "back from race|1|600|back in the hub after race 1's server crashed ($CRASH)"
-        "ui: dialog: Race server crashed|1|60|the popup: the race server crashed")
+        "ui: dialog: Game server crashed|1|60|the popup: the game server crashed")
     local pat count lim what
     for st in "${steps[@]}"; do
         IFS='|' read -r pat count lim what <<< "$st"
@@ -1176,14 +1176,14 @@ PY
 check_crash() {
     local name=$1 r=$2 nm n=0 line
     for nm in $3; do
-        if grep -aq 'ui: dialog: Race server crashed' "$r/$nm.log" 2> /dev/null; then
+        if grep -aq 'ui: dialog: Game server crashed' "$r/$nm.log" 2> /dev/null; then
             n=$((n + 1))
         else
             echo "[$name] FAIL: $nm: no crash popup ($(grep -a 'race hand-off: race [0-9]*:\|ui: dialog:' "$r/$nm.log" \
                 2> /dev/null | tail -1 | cut -c1-110))"; FAIL=1
         fi
     done
-    echo "[$name] ok: $n clients showed \"Race server crashed\" in the hub"
+    echo "[$name] ok: $n clients showed \"Game server crashed\" in the hub"
     line=$(grep -a 'the server crashed (exit' "$r/stub.log" | head -1)
     if [ -n "$line" ] && echo "$line" | grep -q 'crash report: '; then
         echo "[$name] ok: the stub: $(echo "$line" | sed 's/.*\(race [0-9]*: the server crashed\)/\1/' | cut -c1-140)"
@@ -1303,7 +1303,7 @@ check_freeride() {
         n=$((n + 1))
         ticks="$ticks $(grep -ao "$pat" "$r/$nm.log" 2> /dev/null | head -1 | grep -o '[0-9]*$')"
         grep -aq 'back from race' "$r/$nm.log" 2> /dev/null && back=$((back + 1))
-        grep -aq 'ui: dialog: Race server crashed\|ui: dialog: Connection lost' "$r/$nm.log" 2> /dev/null \
+        grep -aq 'ui: dialog: Game server crashed\|ui: dialog: Connection lost' "$r/$nm.log" 2> /dev/null \
             && pop=$((pop + 1))
     done
     srv=$(cat "$r"/race*.server.log 2> /dev/null | grep -ao 'free ride: [^;]* at race tick [0-9]*\|ended by the host' \

@@ -4,7 +4,7 @@ Version {ID}: the game shows it as "{LABEL}" in the bottom-right corner of every
 
 1. What this is
 ---------------
-SSX3+: a private test of SSX 3 running natively on Windows, with online races for up to six people on our own
+SSX3+: a private test of SSX 3 running natively on Windows, with online events for up to six people on our own
 server. It is an early build: expect bugs, and please tell us about them (section 11). This release is for you only:
 please do not share it or post it anywhere. It contains no game data, and it never copies any.
 
@@ -91,12 +91,12 @@ them under Track Packs, the row below Peak 1 on the Select Peak screen: Race, Sl
 - Rider shadows, the screen tint, fog and lens flares are not drawn yet.
 - The lobby screen is laid out for wide screens; at 4:3 it is cramped.
 - Your rider name cannot be changed in Profile yet.
-- If a race's server crashes, its riders get no result for that race.
+- If the game server crashes during an event, its riders get no result for that event.
 
 11. Reporting bugs and crashes
 ------------------------------
 Post in the testers' channel, with: the version ("{LABEL}", in the bottom-right corner of every screen), the time,
-the mode and course, what happened, the race id from the results screen if there was one, and a clip if you have
+the mode and course, what happened, the replay code from Last match if there was one, and a clip if you have
 one. Screenshots and clips are welcome: keep the corner in them. Never post files from your disc or the game's folder.
 If the game says "Update needed", your version is not the one the server takes: close the game and start the
 launcher again (or its Settings > Updates > Check now); it downloads the new version. Your settings, saves and
@@ -112,7 +112,7 @@ for it.
 12. What is stored about you
 ----------------------------
 On the alpha's server: your Discord id and user name (as seen at sign-in), your rider name, Riders list and looks, the
-invite you used, race results, network addresses in the logs for 14 days, and the crash texts you chose to send, for
+invite you used, event results, network addresses in the logs for 14 days, and the crash texts you chose to send, for
 30 days. Never your email, real name, password or payment details. Ask us in the channel to delete your account.
 On your PC: the game's logs (%LOCALAPPDATA%\SSX3\logs, the newest 5 runs) and the Track Packs you converted
 (%LOCALAPPDATA%\SSX3\TrackPacks); nothing is sent unless you post it.

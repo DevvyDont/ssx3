@@ -65,7 +65,7 @@ public sealed class ScreenTests
             Installed = new Installed(InstallStatus.Ready, new InstallState("alpha", 12, Id, "1.0.0"),
                                       new ReleaseInfo(Id, "ALPHA 0.8.0 (3f2a91c0)", Conv),
                                       $@"C:\Games\SSX3\game\{Id}\ssx3.exe", ""),
-            Online = new OnlineStatus(OnlineState.Open, 7, 1, "Alpha weekend: races every evening."),
+            Online = new OnlineStatus(OnlineState.Open, 7, 1, "Alpha weekend: events every evening."),
             InstallDir = @"C:\Games\SSX3",
             RoamingDir = @"C:\Users\Rider\AppData\Roaming\SSX3",
             LogsDir = @"C:\Users\Rider\AppData\Local\SSX3\logs",

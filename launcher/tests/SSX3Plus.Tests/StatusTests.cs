@@ -38,7 +38,7 @@ public sealed class StatusTests
         Assert.Equal(new OnlineStatus(OnlineState.Open, 7, 1, "Welcome to the alpha"), st);
         Assert.Equal("https://example.test/v1/status", fake.Seen!.RequestUri!.ToString());
         Assert.Equal("0.8.0-alpha+3f2a91c0", fake.Seen.Headers.GetValues("X-SSX3-Build").Single());
-        Assert.Equal("SSX 3 Online: 7 riders, 1 race", st.Chip);
+        Assert.Equal("SSX 3 Online: 7 riders, 1 event", st.Chip);
     }
 
     [Fact]

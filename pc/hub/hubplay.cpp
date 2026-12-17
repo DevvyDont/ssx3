@@ -981,7 +981,7 @@ struct cPCHubPlay : public cFEState {
             mOfferTicket = qq.ticket;
             mDialog = kDlgUnranked;
             sound(cUISoundInterface::kMenuSelect);
-            HostLog("hub", "ui: dialog: Race unranked?");
+            HostLog("hub", "ui: dialog: Ride unranked?");
         }
         return h;
     }
@@ -1415,8 +1415,8 @@ struct cPCHubPlay : public cFEState {
             side.y += (ph < 0.0f ? -ph : ph) + 14.0f;
         }
         float ty = side.y + 20.0f;
-        const char* news = s.known ? (s.message[0] ? s.message : "Track Packs tracks race in lobbies when every rider "
-                                                                  "has them.") : "Connecting...";
+        const char* news = s.known ? (s.message[0] ? s.message : "Track Packs tracks are playable in lobbies when "
+                                                                  "every rider has them.") : "Connecting...";
         if (s.known && !s.error)
             snprintf(line, sizeof line, "%d riders  -  %d events", s.ridersOnline, s.racesRunning);
         else
@@ -1609,8 +1609,8 @@ struct cPCHubPlay : public cFEState {
                 HostLog("hub", "ui: sign out");
             }
         } else if (mDialog == kDlgUnranked) {      // round R3: the unranked offer (RANKED.md 4.1)
-            static const char* const kButtons[2] = {"Keep searching", "Race unranked"};
-            int b = PcUiDialog("Race unranked?", "Only one other rider is searching this ladder. Race them now, "
+            static const char* const kButtons[2] = {"Keep searching", "Ride unranked"};
+            int b = PcUiDialog("Ride unranked?", "Only one other rider is searching this ladder. Play them now, "
                                "unranked (no RP), or keep searching.", kButtons, 2, 0, kPcUiToneInfo);
             if (b >= 0) {
                 mDialog = kDlgNone;

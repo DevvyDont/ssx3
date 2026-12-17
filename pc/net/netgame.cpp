@@ -2457,7 +2457,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
             size_t i;
             g.failNs = now;
             if (ended) {
-                snprintf(why, sizeof why, "the server has ended the race%s", g.resyncing ? " (we were resynchronising)"
+                snprintf(why, sizeof why, "the server has ended the event%s", g.resyncing ? " (we were resynchronising)"
                          : "");
             } else if (g.refusal[0]) {
                 snprintf(why, sizeof why, "refused: %s", g.refusal);   // round TN: the race's imported track
@@ -3512,7 +3512,7 @@ extern "C" int PcNetHubPoll(void)
 
 extern "C" const char* PcNetHubFailText(void)
 {
-    return g.failText[0] ? g.failText : "the race session failed";
+    return g.failText[0] ? g.failText : "the online session failed";
 }
 
 extern "C" void PcNetHubReset(void)

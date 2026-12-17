@@ -1454,8 +1454,8 @@ int PcNetClientSecure(PcNetClient* c, const uint8_t* tok)
 const char* PcNetClientFailText(const PcNetClient* c, char* buf, int cap)
 {
     static const char* const kDeny[] = {"", "the connect token expired", "the connect token is for another server",
-                                        "the connect token is for another race", "the token's slot is not in this race",
-                                        "the server is full"};
+                                        "the connect token is for another event",
+                                        "the token's slot is not in this event", "the server is full"};
     if (c->denied) {
         snprintf(buf, (size_t)cap, "refused: %s", c->denied < 6 ? kDeny[c->denied] : "the token");
     } else if (c->rejectReason == kNetRejectBuild) {
@@ -1465,14 +1465,14 @@ const char* PcNetClientFailText(const PcNetClient* c, char* buf, int cap)
         snprintf(buf, (size_t)cap, "refused: the server's game data differs from this disc's (server %08x, this one "
                  "%08x)", c->rej.dataHash, c->dataHash);
     } else if (c->rejectReason == kNetRejectTables) {
-        snprintf(buf, (size_t)cap, "refused: this game's race tables (the character profiles and rules every online "
-                 "race starts from) differ from the server's (server %08x, this one %08x)", c->rej.tablesHash,
+        snprintf(buf, (size_t)cap, "refused: this game's tables (the character profiles and rules every online "
+                 "event starts from) differ from the server's (server %08x, this one %08x)", c->rej.tablesHash,
                  c->tablesHash);
     } else if (c->rejectReason == kNetRejectVersion) {
         snprintf(buf, (size_t)cap, "refused: another online protocol version");
     } else if (c->rejectReason) {
-        snprintf(buf, (size_t)cap, "refused: %s", c->rejectReason == kNetRejectFull ? "the race is full"
-                 : c->rejectReason == kNetRejectStarted ? "the race has started" : "no slot for this player");
+        snprintf(buf, (size_t)cap, "refused: %s", c->rejectReason == kNetRejectFull ? "the event is full"
+                 : c->rejectReason == kNetRejectStarted ? "the event has started" : "no slot for this player");
     } else {
         snprintf(buf, (size_t)cap, "no answer from the server%s", c->tr.secMode ? " (the token's server?)" : "");
     }

@@ -2,7 +2,7 @@ SSX3+ - online alpha {VERSION}, with the SSX3+ Launcher {LAUNCHER}
 ==================================================================
 Version {ID}: the game shows it as "{LABEL}" in the bottom-right corner of every screen.
 
-SSX3+ is SSX 3 running natively on Windows, with online races for up to six riders on our own server. This zip is
+SSX3+ is SSX 3 running natively on Windows, with online events for up to six riders on our own server. This zip is
 for you only: please do not share it or post it anywhere. It contains no game data and never copies any: the game
 reads your own SSX 3 disc image every time it starts.
 

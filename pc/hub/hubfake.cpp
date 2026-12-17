@@ -2908,7 +2908,7 @@ struct FakeBackend : public PcHubBackend {
                 break;
             dropTvTimers();
             memset(&lobby, 0, sizeof lobby);
-            out.lobbyGone(kPcHubLobbyLeft, "Your group started the next race.");
+            out.lobbyGone(kPcHubLobbyLeft, "Your group started the next event.");
             break;
         }
         case kActTvLeft:

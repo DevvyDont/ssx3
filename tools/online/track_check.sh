@@ -229,7 +229,7 @@ if [ "$EXPECT" = server-refused ]; then
     echo "server: exit $xs; ${s:-}"
 elif [ "$EXPECT" = refused ]; then
     [ "$xu" = 3 ] || fail "the client exit '$xu' (3: the session failed)"
-    r=$(first 'session failed: refused: the race.s imported track' "$U"); [ -n "$r" ] || fail "no refusal line"
+    r=$(first 'session failed: refused: the event.s imported track' "$U"); [ -n "$r" ] || fail "no refusal line"
     grep -a -q '\[race\] load:' "$U" && fail "the client loaded the race before refusing it"
     echo "client: exit $xu; ${r:-}"
 else

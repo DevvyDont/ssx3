@@ -57,7 +57,7 @@ const char* const kHubTabs[] = {"Play", "Friends", "Records"};
 const char* const kQmTabs[] = {"Race", "Slopestyle"};
 const char* const kSearchTabs[] = {"Searching"};
 const char* const kFoundTabs[] = {"Line-up"};
-const char* const kLobbyTabs[] = {"Riders", "Race Settings"};
+const char* const kLobbyTabs[] = {"Riders", "Event Settings"};
 const char* const kPickTabs[] = {"SSX 3", "SSX 2000", "Tricky", "Custom"};
 
 const char* const kPools[] = {"Any track", "SSX 3 only", "Track Packs"};
@@ -188,8 +188,8 @@ struct cPCHubHome : public cPCHubPage {
     virtual void rowHelp(int tab, int row, char* buf, int size)
     {
         static const char* const kHelp[kPlayRows] = {
-            "Race riders online. AI riders fill the empty spots after a minute.",
-            "A private race: friends join with its code; you pick the track and the rules.",
+            "Find riders online. AI riders fill the empty spots after a minute.",
+            "A private lobby: friends join with its code; you pick the track and the rules.",
             "Join a friend's lobby with its code.",
             "Rank your six riders: online, you get the highest one still free.",
             "No event to rejoin.",
@@ -229,7 +229,7 @@ struct cPCHubHome : public cPCHubPage {
             snprintf(lines[n++], kLineMax, "Ping: %d ms", s.pingMs);
         lines[n++][0] = 0;
         if (s.error == kPcHubOk || s.error == kPcHubMaintenance)
-            snprintf(lines[n++], kLineMax, "Online: %d riders, %d races", s.ridersOnline, s.racesRunning);
+            snprintf(lines[n++], kLineMax, "Online: %d riders, %d events", s.ridersOnline, s.racesRunning);
         snprintf(lines[n++], kLineMax, "Party: just you");
         lines[n++][0] = 0;
         snprintf(lines[n++], kLineMax, "#News");
@@ -538,7 +538,7 @@ struct cPCHubFound : public cPCHubPage {
     {
         const PcHubMatch& m = PcHubGetMatch();
         if (row == kRowBack)
-            snprintf(buf, size, "%s", mReady ? "The race starts from here in a later update." : "Leave the match.");
+            snprintf(buf, size, "%s", mReady ? "The event starts from here in a later update." : "Leave the match.");
         else if (row < m.count && m.riders[row].id < 0)
             snprintf(buf, size, "The game picks the AI riders from the riders left.");
         else if (row < m.count)
@@ -561,7 +561,7 @@ struct cPCHubFound : public cPCHubPage {
         snprintf(lines[n++], kLineMax, "Server: %s, %d ms", m.server, m.pingMs);
         lines[n++][0] = 0;
         if (mReady) {
-            snprintf(lines[n++], kLineMax, "#Race ready");
+            snprintf(lines[n++], kLineMax, "#Event ready");
             snprintf(lines[n++], kLineMax, "Slot %d, %s", PcHubGetRace().slot + 1, PcHubGetRace().server);
         } else {
             int left = m.startsInMs - (int)(PcHubNowMs() - mOpened);
@@ -737,7 +737,7 @@ struct cPCHubLobby : public cPCHubPage {
         const PcHubLobby& l = PcHubGetLobby();
         if (tab == 1) {
             if (!host())
-                snprintf(buf, size, "Only the host changes the race settings.");
+                snprintf(buf, size, "Only the host changes the event settings.");
             else if (row == kSetTrack)
                 snprintf(buf, size, "Choose the track, then its mode.");
             else if (row == kSetMode)
@@ -925,7 +925,7 @@ struct cPCHubPicker : public cPCHubPage {
             int m[kPcModeCount];
             int n = modes(tab, mTrack, m);
             snprintf(buf, size, "%s", row < n && m[row] == kPcModeRace ? "Race on this track." :
-                                      "Online races come first; this mode comes later.");
+                                      "Race comes first online; this mode comes later.");
         } else if (count(tab) == 0) {
             snprintf(buf, size, "No tracks in this pack yet.");
         } else {

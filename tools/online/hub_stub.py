@@ -819,7 +819,7 @@ def auth_self_test():
         SERVER_KEYS["jam_two"] = True       # a race server before round SJ: its Jam 2-6 only
         jam1 = desc(6, 2, "slopestyle") + "format jam\n"
         check("lineups: an older race server's Jam: 2-6 (the start's words, its descriptor refused)",
-              lineup_problem("jam", 1) == "Jam takes 2-6 riders on this race server."
+              lineup_problem("jam", 1) == "Jam takes 2-6 riders on this game server."
               and lineup_problem("jam", 2) is None and descriptor_problem(jam1))
         SERVER_KEYS.clear()
         SERVER_KEYS.update(keys)
@@ -831,12 +831,12 @@ def auth_self_test():
               and descriptor_problem(desc(6, 2, "slopestyle") + "format showoff\n"))
         check("lineups: a race server's refusal in words (race.results' reason)",
               refusal_words("format jam takes 2-6 humans and no AI (humans 1, ai 0, mission 0, riders 1)")
-              == "The race server can't run this race: Jam needs 2-6 riders there."
+              == "The game server can't run this event: Jam needs 2-6 riders there."
               and refusal_words("format showoff takes exactly 2 humans and no AI (humans 1, ai 0)")
               == refusal_words("format showoff is a 1v1: exactly 2 humans and no AI (humans 1)")
-              == "The race server can't run this race: Showoff is a 1v1, exactly 2 riders."
+              == "The game server can't run this event: Showoff is a 1v1, exactly 2 riders."
               and refusal_words("format jam: location 3 is not a Slopestyle course")
-              == "The race server can't run this race with these settings."
+              == "The game server can't run this event with these settings."
               and all(len(refusal_words(x)) < 96 for x in ("format jam takes 2-6 humans", "format showoff takes "
                                                            "exactly 2 humans", "x")))
         call("POST", f"/v1/lobbies/{slid}/leave", {}, solo)
@@ -1778,7 +1778,7 @@ def pack_problem(track, event=None):
     title = str(track.get("title") or track.get("engine") or "That track")
     if row is None:
         return f"{title} isn't one of this hub's Track Packs tracks." if PACKS["tracks"] else \
-            "Track Packs tracks can't be raced on this hub yet."
+            "Track Packs tracks can't be ridden on this hub yet."
     runs = [TYPE_EVENTS["pack"][m] for m in row["modes"]]
     if event is not None and event not in runs:
         return (f"{EVENT_NAMES[event]} doesn't run on {row['title']} ({PACK_NAMES[row['game']]}): it offers "
@@ -1875,7 +1875,7 @@ LINEUPS = {
     "jam":      (1,      6,    False, 2),       # ghosts, each rider's own clock: a Jam of one is a solo run (SJ)
     "showoff":  (2,      2,    False, 2),       # the 1v1
 }
-LINEUP_NAMES = {"": "A race", "jam": "Jam", "showoff": "Showoff"}
+LINEUP_NAMES = {"": "An event", "jam": "Jam", "showoff": "Showoff"}
 OLD_JAM_REFUSAL = b"format jam takes 2-6 humans"    # a race server before round SJ (its Jam: 2-6 humans)
 
 
@@ -1898,7 +1898,7 @@ def lineup_problem(fmt, humans, ai=0):
     if fewest <= humans <= most:
         return f"{LINEUP_NAMES.get(fmt, fmt)} has no AI riders."
     return f"{LINEUP_NAMES.get(fmt, fmt)} takes {fewest}-{most} riders" + \
-        (" on this race server." if lineups() is not LINEUPS else ".")
+        (" on this game server." if lineups() is not LINEUPS else ".")
 
 
 def refusal_words(why):
@@ -1906,14 +1906,14 @@ def refusal_words(why):
     the player's words, for race.results' `reason` (the game's "Race did not start" popup)."""
     m = re.search(r"format (\w+) takes (?:exactly )?(\d+)(?:-(\d+))? humans", why or "")
     if m and m.group(1) == "showoff":
-        return "The race server can't run this race: Showoff is a 1v1, exactly 2 riders."
+        return "The game server can't run this event: Showoff is a 1v1, exactly 2 riders."
     if m:
         lo, hi = m.group(2), m.group(3) or m.group(2)
-        return f"The race server can't run this race: {LINEUP_NAMES.get(m.group(1), m.group(1))} needs {lo}-{hi} " \
+        return f"The game server can't run this event: {LINEUP_NAMES.get(m.group(1), m.group(1))} needs {lo}-{hi} " \
             "riders there."
     if re.search(r"format showoff is a 1v1", why or ""):          # (a race server before round SJ)
-        return "The race server can't run this race: Showoff is a 1v1, exactly 2 riders."
-    return "The race server can't run this race with these settings."
+        return "The game server can't run this event: Showoff is a 1v1, exactly 2 riders."
+    return "The game server can't run this event with these settings."
 
 
 def descriptor_lineup_problem(d):
@@ -4339,7 +4339,7 @@ class Race:
                 pt = party_of(a)
                 if pt is not None and a is pt.leader:
                     for m in [m for m in pt.accs() if m not in again]:
-                        party_leave(m, f"{m.name} left the party", "Your party went on to the next race without you")
+                        party_leave(m, f"{m.name} left the party", "Your party went on to the next event without you")
             nxt, rules = self.again_track()
             log(f"race {self.id}: Race Again carried ({len(self.votes)} yes): a new match on {nxt['title']}")
             try:
@@ -4370,12 +4370,12 @@ def start_race(humans, track, lobby, rules=None, ranked="", duos=(), vote=None):
     vote in match.found, the match lobby after it."""
     if not ARGS.exe:                            # round LB2: a hub for the website's tests runs no race servers
         log("race: not started: this hub has no race server (no --exe)")
-        raise Fail(503, "no_server", "This service runs no races.")
+        raise Fail(503, "no_server", "This service runs no events.")
     if vote is None and at_cap():               # round AH: --max-races ("Waiting for a server")
         log(f"race: not started: every race server is busy ({S.max_races})")
-        raise Fail(503, "no_server", "Every race server is busy. Try again in a minute.")
+        raise Fail(503, "no_server", "Every game server is busy. Try again in a minute.")
     if ranked and not server_keys().get("min_humans"):
-        raise Fail(503, "no_ranked", "Ranked needs a newer race server.")
+        raise Fail(503, "no_ranked", "Ranked needs a newer game server.")
     r = Race(humans, track, lobby, rules, ranked, duos, rid=vote.id if vote is not None else None)
     if vote is not None:                        # round TV1 (TRACKVOTE.md 4)
         r.found_s, r.trackvote, r.vote_info = REVEAL_S, True, vote.vote_json(None)
@@ -8174,7 +8174,7 @@ def ranked_check(acc, ladder):
     if RECORDS is None or RM.season is None:
         raise Fail(503, "no_ranked", "Ranked is off on this service.")
     if ARGS.exe and not server_keys().get("min_humans"):
-        raise Fail(503, "no_ranked", "Ranked needs a newer race server.")
+        raise Fail(503, "no_ranked", "Ranked needs a newer game server.")
     lv = RM.levels.get(acc.id, 1)
     if acc.banned or lv < ranked_gate():
         raise Fail(403, "locked", f"Ranked opens at level {ranked_gate()}.", {"level": ranked_gate()})
@@ -8249,9 +8249,9 @@ def ranked_search_group(accs, ladder):
     ranked_check(accs[0], ladder)
     ranked_check_partner(accs[1], ladder)
     if accs[0].ticket or in_race(accs[0]) or accs[0].lobby is not None:     # (round S1: in_race)
-        raise Fail(409, "busy", "Leave your search, race or lobby first.")
+        raise Fail(409, "busy", "Leave your search, event or lobby first.")
     if accs[1].ticket or in_race(accs[1]) or accs[1].lobby is not None:
-        raise Fail(409, "partner_busy", "Your duo partner is searching, racing or in a lobby.")
+        raise Fail(409, "partner_busy", "Your duo partner is searching, riding or in a lobby.")
     gap, lim = abs(ranked_duo_rp(accs[0]) - ranked_duo_rp(accs[1])), ranked_duo_limit()
     if gap > lim:
         log(f"queue: {accs[0].name} and {accs[1].name}: no ranked duo ({gap} RP apart, the limit {lim})")
@@ -8275,7 +8275,7 @@ def ranked_unranked_yes(acc):
     entries, mu, idle, online, opps = ranked_queue_ctx("race")
     _, status = ranked_plan("race", entries, time.monotonic(), mu, idle, online, opps, ARGS.ai_fill)
     if not status.get(acc.id, {}).get("unranked_offer"):
-        raise Fail(409, "not_allowed", "No offer to race unranked.")
+        raise Fail(409, "not_allowed", "No offer to ride unranked.")
     acc.unranked_ok = True
     mates = [a for a, _ in entries if a is not acc and status.get(a.id, {}).get("unranked_offer")]
     if mates and all(getattr(a, "unranked_ok", False) for a in mates[:1]):
@@ -8543,7 +8543,7 @@ def ranked_void(run_key, account, actor, reason, undo=False):
         db = rec.db
         race = db.execute("SELECT * FROM races WHERE run_key = ?", (run_key,)).fetchone()
         if race is None:
-            raise Fail(404, "not_found", "No such race.")
+            raise Fail(404, "not_found", "No such event.")
         old = db.execute("SELECT * FROM voids WHERE run_key = ? AND account_id = ? AND kind = ?",
                          (run_key, account, kind)).fetchone()
     active = old is not None and old["undone_at"] is None
@@ -12735,7 +12735,7 @@ def party_queue(pt, acc, body):
     if any(k[1] == "showoff" for k in keys) or ARGS.showoff is not None:
         raise Fail(409, "party", PARTY_WORDS["showoff"])
     if any(k[1] == "jam" for k in keys) and not server_keys()["jam"]:
-        raise Fail(409, "not_allowed", "Jam is not available on this race server yet: pick Showoff.")
+        raise Fail(409, "not_allowed", "Jam is not available on this game server yet: pick Showoff.")
     qm_cooldown_check([acc] + [a for a in pt.accs() if a is not acc])      # round UR (RANKED.md 19.3)
     if acc.ticket and set(qkeys(acc)) == set(keys):
         return {"queue": queue_json(acc)}
@@ -14458,7 +14458,7 @@ def trackvote_self_test():  # noqa: C901
         kc = [d for k, d in drain(C) if k == "lobby.left"]
         check(f"at 45 s: the next vote (A, B, then the searcher D joins), C left out ({kc})", p2 is not None
               and p2.lobby is lb and set(p2.humans) == {A, B, D} and C.lobby is None and kc and kc[0]["reason"]
-              == "Your group started the next race." and track_key(r1.track) not in {track_key(t) for t in p2.cards()})
+              == "Your group started the next event." and track_key(r1.track) not in {track_key(t) for t in p2.cards()})
         st, _ = call(C, "POST", f"/v1/lobbies/{lb.id}/back")
         check(f"the late rider's back: 409 (it is out; {st})", st == 409)
         qstep(15)
@@ -15576,7 +15576,7 @@ def party_self_test():  # noqa: C901
               nxt is not race and set(nxt.humans) == {P, solos[0], solos[1], Ss})
         rq, rr = kinds(Q, "party.updated"), kinds(R, "party.updated")
         check("the members it didn't take leave the party with the words", Q.party is None and R.party is None
-              and rq[-1]["reason"] == rr[-1]["reason"] == "Your party went on to the next race without you")
+              and rq[-1]["reason"] == rr[-1]["reason"] == "Your party went on to the next event without you")
         call(R, "PUT", "/v1/me/busy", {"busy": ""})
         # the leader's yes counts for each present member; a closed vote leaves the party in the hub
         finish(nxt)
@@ -15683,7 +15683,7 @@ def party_self_test():  # noqa: C901
                   (409, "partner_cooldown", "PtyB can't search ranked right now."),
                   (409, "partner_locked", "PtyB hasn't opened ranked yet."),
                   (409, "partner_build", "PtyB needs the update.")] and not S.queue)
-        r_busy = party_duo_words(Fail(409, "partner_busy", "Your duo partner is searching, racing or in a lobby."),
+        r_busy = party_duo_words(Fail(409, "partner_busy", "Your duo partner is searching, riding or in a lobby."),
                                  B).message     # (a member is where its leader is: R2's busy word, for completeness)
         check(f"partner_busy in words ({r_busy})", r_busy == "PtyB is busy.")
         # a duo + 1 never starts ("a duo needs 4"); a fourth searcher starts it
@@ -16955,12 +16955,12 @@ def mm_lobby_step():
 def mm_lobby_next(lb):
     """TRACKVOTE.md 7: the match lobby's next match: its Go again riders vote (an open match: matchmaking fills the
     free slots, a Race's AI the rest); the riders still on the results, or back without a pick, are left out
-    (lobby.left: "Your group started the next race."; the Play tab). Too few for the format: back to the queue."""
+    (lobby.left: "Your group started the next event."; the Play tab). Too few for the format: back to the queue."""
     again = [m[0] for m in lb.members if lb.where.get(m[0].id) == "again"]
     lb.state = "starting"
     for a in [m[0] for m in lb.members if m[0] not in again]:
         log(f"lobby {lb.code}: {a.name} left out ({lb.where.get(a.id, 'results')}): the next race started")
-        lb.remove(a, why="Your group started the next race.")
+        lb.remove(a, why="Your group started the next event.")
     lb.left_rows = []
     if len(again) < LINEUPS.get(lb.fmt, LINEUPS[""])[3]:
         if again:
@@ -17298,7 +17298,7 @@ def route(method, path, acc, body):
         if acc.ticket and acc.queue_key[2]:     # round R2: from a ranked search to Quick Match
             queue_cancel(acc)
         if any(k[1] == "jam" for k in keys) and not server_keys()["jam"] and ARGS.showoff is None:
-            raise Fail(409, "not_allowed", "Jam is not available on this race server yet: pick Showoff.")
+            raise Fail(409, "not_allowed", "Jam is not available on this game server yet: pick Showoff.")
         qm_cooldown_check([acc])                # round UR (RANKED.md 19.3): from the second leave in 24 h
         if not acc.ticket:
             if len(keys) > 1:
@@ -17486,7 +17486,7 @@ def route(method, path, acc, body):
             humans = lobby_order(lb)            # fork issue #54: the order its members' `assigned` came from
             fmt = "showoff" if ARGS.showoff is not None else lb.settings["rules"]["format"]
             if fmt == "jam" and not server_keys()["jam"]:
-                raise Fail(409, "not_allowed", "Jam is not available on this race server yet: pick Showoff.")
+                raise Fail(409, "not_allowed", "Jam is not available on this game server yet: pick Showoff.")
             why = lineup_problem(fmt, len(humans))      # round SJ: the line-up the race server takes (LINEUPS)
             if why:
                 log(f"lobby {lb.code}: start refused: {why} ({len(humans)} rider(s), format {fmt or 'none'})")
@@ -17511,7 +17511,7 @@ def route(method, path, acc, body):
     if len(p) == 4 and p[:2] == ["v1", "races"]:
         r = S.races.get(int(p[2])) if p[2].isascii() and p[2].isdigit() and len(p[2]) < 10 else None
         if r is None:
-            raise Fail(404, "not_found", "No such race.")
+            raise Fail(404, "not_found", "No such event.")
         if p[3] == "vote" and method == "POST":
             if acc not in r.humans or not r.vote(acc, bool(body.get("again"))):
                 raise Fail(409, "not_allowed", "The vote is closed.")
@@ -18534,7 +18534,7 @@ def internal_reads(r, q, tagged):
         records_on()
         row = RECORDS.race_one(r[1]) if RUN_KEY_RE.fullmatch(r[1]) else None
         if row is None:
-            raise Fail(404, "not_found", "No such race.")
+            raise Fail(404, "not_found", "No such event.")
         race = race_json(row, RECORDS.race_riders([r[1]])[r[1]], RECORDS.race_detail(r[1]))
         race["replay_info"] = replay_admin_of_run(r[1])     # round RP2: its replay in any state (a moderator's view)
         return tagged({"race": race})
@@ -18741,7 +18741,7 @@ def internal_writes(method, r, body, who, path):
                 return ok({"ended": ended, "changed": bool(ended)})
             race = S.races.get(int(r[1])) if re.fullmatch(r"[0-9]{1,9}", r[1]) else None
             if race is None:
-                raise Fail(404, "not_found", "No such race.")
+                raise Fail(404, "not_found", "No such event.")
             changed = race.end_by_host()
             internal_did(method, path, who, f"race {race.id} ended" if changed else "no change")
             return ok({"race": live_race_json(race), "changed": changed})

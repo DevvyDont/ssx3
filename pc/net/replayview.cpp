@@ -431,7 +431,7 @@ void DrawStop(const PcReplayViewInfo& in)
     const float W = PcUiWidth(), pw = 1100.0f;
     char text[200];
     // the build's version (its label up to "+": the commit after it means nothing to a player)
-    snprintf(text, sizeof text, "This replay was made on %.*s; the race changed here.", (int)strcspn(in.build, "+"),
+    snprintf(text, sizeof text, "This replay was made on %.*s; the game changed here.", (int)strcspn(in.build, "+"),
              in.build);
     const float th = PcUiTextHeight(pw - 96.0f, 36.0f, text);
     PcUiRect panel = {0.5f * (W - pw), 420.0f, pw, th + 96.0f};

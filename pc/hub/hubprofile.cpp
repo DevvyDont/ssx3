@@ -34,7 +34,7 @@ enum Section { kOverview = 0, kCourses, kRecords, kMatches, kUnlocks, kAccount, 
 const char* const kSectionNames[kSections] = {"Overview", "Courses", "Records", "Matches", "Titles & frames",
                                               "Account"};
 enum Sort { kSortRaced = 0, kSortRank, kSortTime, kSortName, kSorts };
-const char* const kSortNames[kSorts] = {"Most raced", "Best rank", "Most time", "Name"};
+const char* const kSortNames[kSorts] = {"Most events", "Best rank", "Most time", "Name"};
 
 /** The titles and frames the service gives (hub_stub.py LEVEL_TITLES, PLAY_TITLES, FRAMES; RANKED.md 5.5). */
 struct Named {
@@ -48,8 +48,8 @@ const Named kTitles[] = {
     {"regular", "Regular", 10, 0},            {"shredder", "Shredder", 20, 0},
     {"local", "Local", 30, 0},                {"ripper", "Ripper", 40, 0},
     {"big-mountain", "Big Mountain", 50, 0},  {"legend", "Legend", 75, 0},
-    {"summit", "Summit", 100, 0},             {"century", "Century", 0, "100 finished races"},
-    {"thousand-club", "Thousand Club", 0, "1,000 finished races"},
+    {"summit", "Summit", 100, 0},             {"century", "Century", 0, "100 finished events"},
+    {"thousand-club", "Thousand Club", 0, "1,000 finished events"},
     {"podium-regular", "Podium Regular", 0, "50 podiums"},
     {"freerider", "Freerider", 0, "10 h of Free Ride with others"},
     {"mountain-guide", "Mountain Guide", 0, "A run on every SSX 3 board"},
@@ -58,7 +58,7 @@ const Named kTitles[] = {
     {"record-holder", "Record Holder", 0, "A #1 on a board of 5 riders or more"},
     {"showoff", "Showoff", 0, "25 Showoff wins"},    {"jam-session", "Jam Session", 0, "50 Jams"},
     {"heat-seeker", "Heat Seeker", 0, "Every heat of a 3-heat match won"},
-    {"alpha-tester", "Alpha Tester", 0, "Raced in the alpha season"},
+    {"alpha-tester", "Alpha Tester", 0, "Played in the alpha season"},
 };
 const int kNumTitles = sizeof kTitles / sizeof kTitles[0];
 const Named kFrames[] = {
@@ -370,7 +370,7 @@ void Overview(const PcHubProfile& p, const PcUiRect& r, float in)
     char v[32], line[128];
     if (p.statsKnown) {
         float tw = (w - 3.0f * 14.0f) / 4.0f;
-        snprintf(v, sizeof v, "%d", p.races), Stat(x, y, tw, v, "Races", in);
+        snprintf(v, sizeof v, "%d", p.races), Stat(x, y, tw, v, "Events", in);
         snprintf(v, sizeof v, "%d", p.wins), Stat(x + (tw + 14.0f), y, tw, v, "Wins", in);
         snprintf(v, sizeof v, "%d", p.podiums), Stat(x + 2.0f * (tw + 14.0f), y, tw, v, "Podiums", in);
         snprintf(v, sizeof v, "%d", p.finished), Stat(x + 3.0f * (tw + 14.0f), y, tw, v, "Finished", in);
@@ -458,7 +458,7 @@ void Courses(View& v, const PcHubProfile& p, const PcUiRect& r, float in)
     y += 40.0f;
     if (!p.courseCount) {
         PcUiRect m = {r.x, y, r.w, r.h - (y - r.y)};
-        Message(m, "No courses yet", kPcUiInk, "A course shows here after its first race.", in);
+        Message(m, "No courses yet", kPcUiInk, "A course shows here after its first event.", in);
         return;
     }
     int idx[kPcHubProfileCourses];
@@ -489,7 +489,7 @@ void Courses(View& v, const PcHubProfile& p, const PcUiRect& r, float in)
         float tx = row.x + 108.0f;
         float tw = PcUiText(tx, row.y + 4.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), c.title, kPcUiBold);
         PcUiText(tx + tw + 12.0f, row.y + 8.0f, 18.0f, PcUiAlpha(kPcUiMuted, in), EventWord(c.event), 0);
-        snprintf(line, sizeof line, "%d race%s  -  %d win%s  -  %d min", c.races, c.races == 1 ? "" : "s", c.wins,
+        snprintf(line, sizeof line, "%d event%s  -  %d win%s  -  %d min", c.races, c.races == 1 ? "" : "s", c.wins,
                  c.wins == 1 ? "" : "s", c.minutes);
         PcUiText(tx, row.y + 30.0f, 18.0f, PcUiAlpha(kPcUiSoft, in), line, 0);
         if (c.best >= 0) {
@@ -602,7 +602,7 @@ void Matches(View& v, const PcHubProfile& p, const PcUiRect& r, float in)
     y += 40.0f;
     if (!p.matchCount) {
         PcUiRect m = {r.x, y, r.w, r.h - (y - r.y)};
-        Message(m, "No matches yet", kPcUiInk, "Race online: your matches show here.", in);
+        Message(m, "No matches yet", kPcUiInk, "Play online: your matches show here.", in);
         return;
     }
     const float rowH = 58.0f;
@@ -743,7 +743,7 @@ void Account(View& v, const PcHubProfile* p, const PcUiRect& r, float in)
                             auth.dev ? "This game signs in with a test name (the setting online_name)."
                                      : "How you sign in to SSX 3 Online. This PC keeps the sign-in for you.",
                             "Left / right. Auto picks the lowest ping (one region for now).",
-                            "Left / right. On: others see your level, ranks and top records, not your races.",
+                            "Left / right. On: others see your level, ranks and top records, not your matches.",
                             "Left / right. Off hides all ranks and RP, yours and others'. Levels and XP stay.",
                             canOut ? "This PC forgets your sign-in; you sign in again next time."
                                    : "A test name (online_name) has nothing to sign out of."};

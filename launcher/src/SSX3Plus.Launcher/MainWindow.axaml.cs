@@ -671,7 +671,7 @@ public partial class MainWindow : Window
     };
 
     static string OnlineText(OnlineStatus o) => o.State switch {
-        OnlineState.Open => $"{Count(o.Riders, "rider")} online, {Count(o.Races, "race")} running."
+        OnlineState.Open => $"{Count(o.Riders, "rider")} online, {Count(o.Races, "event")} running."
                             + (o.Message.Length > 0 ? " " + o.Message : ""),
         OnlineState.Maintenance => o.Message.Length > 0 ? o.Message : "Online play is paused for maintenance.",
         OnlineState.UpdateNeeded => "SSX 3 Online accepts a newer version of SSX 3. Get it from the website.",

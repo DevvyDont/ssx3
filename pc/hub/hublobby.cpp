@@ -1289,7 +1289,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                             snprintf(line, sizeof line, "Placement %d/%d", l.played, l.of);
                     }
                 } else if (quick) {
-                    snprintf(line, sizeof line, "%s", p.again ? "Votes to race again" : "Deciding");
+                    snprintf(line, sizeof line, "%s", p.again ? "Votes to go again" : "Deciding");
                 } else if (p.needs) {               // round TO: they lack the lobby's Track Packs track
                     const PcHubTrack& lt = l.settings.track;
                     if (p.needs == kPcHubNeedsPack)
@@ -1404,7 +1404,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             const PcHubVote& v = PcHubGetVote();
             char clock[16];
             Clock(clock, sizeof clock, v.leftMs);
-            snprintf(line, sizeof line, "Ride again  (%d of %d, needs %d, %s)", v.yes, v.voters, v.needed, clock);
+            snprintf(line, sizeof line, "Go again  (%d of %d, needs %d, %s)", v.yes, v.voters, v.needed, clock);
             st = PcHubUiButton("cta", b, line, kPcUiDefault | (v.open ? 0 : kPcUiDisabled),
                                v.mine ? "Your vote is in. Select takes it back." : "Same riders, a new track.", !v.mine,
                                in);
@@ -1964,8 +1964,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             case kRowAi:                    // round PM (fork issue #49)
                 label = "AI riders";
                 snprintf(value, sizeof value, "%s", mRules.ai ? "On" : "Off");
-                help = mRules.ai ? "Computer riders fill the open slots at the start: six riders race."
-                                 : "The open slots stay empty: only the lobby's riders race.";
+                help = mRules.ai ? "Computer riders fill the open slots at the start: six riders in all."
+                                 : "The open slots stay empty: only the lobby's riders ride.";
                 break;
             case kRowPlace:
                 label = "Location";
@@ -2261,7 +2261,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 go(PcHubNewHub(mpEngine, 0));
             }
         } else if (mDialog == kDlgEnd) {
-            static const char* const kB[] = {"Keep racing", "End match"};    // round OL1b: the host's End match
+            static const char* const kB[] = {"Keep riding", "End match"};    // round OL1b: the host's End match
             int c = PcUiDialog("End the match?", "Every rider comes back to the lobby. The results so far stand.",
                                kB, 2, 0, kPcUiToneInfo);
             if (c == 1) {
@@ -2333,7 +2333,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         int n = 0;
         actions[n] = kPcUiConfirm, labels[n++] = "Select";
         if (mDialog) {                  // round R5B: Back is a dialog's first button (the lobby's prompts showed)
-            actions[n] = kPcUiBack, labels[n++] = mDialog == kDlgRider ? "Close" : mDialog == kDlgEnd ? "Keep racing"
+            actions[n] = kPcUiBack, labels[n++] = mDialog == kDlgRider ? "Close" : mDialog == kDlgEnd ? "Keep riding"
                                                   : mDialog == kDlgLeave || mDialog == kDlgKick ? "Stay" : "OK";
         } else if (PcHubSocialOverlayShown()) {        // round S3
             n = PcHubSocialOverlayPrompts(actions, labels, 6);
@@ -2355,7 +2355,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             actions[n] = kPcUiBack, labels[n++] = "Leave";
         } else if (quick) {
             actions[n] = kPcUiAlt, labels[n++] = rankedAfter() >= 0 ? "Search again"      // round R3
-                                                 : PcHubGetVote().mine ? "Take back" : "Ride again";
+                                                 : PcHubGetVote().mine ? "Take back" : "Go again";
             if (gCompareShown)          // round HL: the results' toggle
                 actions[n] = kPcUiOption, labels[n++] = compareLabel(PcHubGetLastRace());
             actions[n] = kPcUiBack, labels[n++] = "Hub";
@@ -2850,7 +2850,7 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
         }
         int actions[1] = {kPcUiBack};
         const char* labels[1] = {mReady ? (m.fromLobby ? "Lobby" : "Hub") : "Leave"};
-        PcUiPromptBar(mReady ? "Ready: the race server takes it from here."
+        PcUiPromptBar(mReady ? "Ready: the game server takes it from here."
                              : "No accept step: the event loads by itself. AUTO rides for anyone not in after 20 s.",
                       actions, labels, 1);
     }

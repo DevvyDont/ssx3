@@ -254,12 +254,12 @@ extern "C" int PcNetTrackReady(const PcRaceTrack* t, char* why, int whySize)
     const char* packName = PcPacksName(!strcmp(t->pack, "ssx") ? kPcPackSsx : !strcmp(t->pack, "tricky")
                                        ? kPcPackTricky : kPcPackCustom);
     if (!k) {
-        snprintf(why, (size_t)whySize, "the race's imported track (%s, %s) is not installed: add the %s track pack",
+        snprintf(why, (size_t)whySize, "the event's imported track (%s, %s) is not installed: add the %s track pack",
                  t->engine, packName, packName);
         return 0;
     }
     if (!m || !(k->worlds >> t->mode & 1)) {
-        snprintf(why, (size_t)whySize, "the race's imported track (%s, %s) has no %s world here: convert its pack "
+        snprintf(why, (size_t)whySize, "the event's imported track (%s, %s) has no %s world here: convert its pack "
                  "again", k->title, packName, m ? m->key : "such");
         return 0;
     }
@@ -271,13 +271,13 @@ extern "C" int PcNetTrackReady(const PcRaceTrack* t, char* why, int whySize)
     HostLog("net", "the race's imported track %s (%s): %d files, %.1f MB hashed in %.0f ms: %s", k->engine, packName,
             files, bytes / 1048576.0, (HostMonotonicNs() - t0) / 1e6, ok ? Short(hash, mine) : "not read");
     if (!ok) {
-        snprintf(why, (size_t)whySize, "the race's imported track (%s, %s) cannot be read here%s", k->title, packName,
+        snprintf(why, (size_t)whySize, "the event's imported track (%s, %s) cannot be read here%s", k->title, packName,
                  HOST_MONOCYPHER ? "" : " (a build without Monocypher)");
         return 0;
     }
     if (memcmp(hash, t->hash, kPcTrackHashBytes)) {
-        snprintf(why, (size_t)whySize, "the race's imported track (%s, %s) is another conversion here (%s, the race's "
-                 "%s): convert its pack again", k->title, packName, Short(hash, mine), Short(t->hash, theirs));
+        snprintf(why, (size_t)whySize, "the event's imported track (%s, %s) is another conversion here (%s, the "
+                 "event's %s): convert its pack again", k->title, packName, Short(hash, mine), Short(t->hash, theirs));
         return 0;
     }
     return 1;

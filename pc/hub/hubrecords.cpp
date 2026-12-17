@@ -346,7 +346,7 @@ void Bests(const PcUiRect& r, float in)
     PcUiText(x, r.y + 58.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), bs.count ? sub : "Your online runs", 0);
     if (!bs.count) {
         Message(r, r.y + 0.5f * r.h - 60.0f, "No runs yet", kPcUiWhite,
-                "Finish an online race or event and your best on its board shows here.", in);
+                "Finish an online event and your best on its board shows here.", in);
         LogState("bests: empty");
         return;
     }

@@ -175,7 +175,7 @@ void Open()
 {
     if (!gW.opened) {
         if (!PcNetHubReplayOpen(gW.file, gW.names, gW.slot)) {
-            Fail("Can't watch now: a race session is under way.");
+            Fail("Can't watch now: an event is under way.");
             return;
         }
         gW.opened = true;
@@ -826,7 +826,7 @@ int PcHubWatchReturn(struct cUIEngine* ui)
         gW.step = kWatchIdle;
         gW.opened = false;
         if (outcome == 7)
-            PcHubToast("Replay stopped: the race changed in this version", kPcHubToastError, kPcUiToneInfo, 0,
+            PcHubToast("Replay stopped: the game changed in this version", kPcHubToastError, kPcUiToneInfo, 0,
                        "replay");
     }
     bool lobby = gW.from == kPcHubWatchFromLobby
