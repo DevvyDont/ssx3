@@ -2120,6 +2120,7 @@ class ThreadValue(threading.local):
 
 
 BUILD, DATA = ThreadValue(), ThreadValue()
+FEATURES = ThreadValue()        # round TV1: the request's X-SSX3-Features (the client's features: "trackvote")
 ARGS = None
 
 
@@ -2193,6 +2194,10 @@ class Account:
         # round S2 (SOCIAL.md 4): its party (Party or None), its busy flag (what, until: monotonic), when its last race
         # ended (monotonic: a party's time-out counts again from there), its game restarted during its party's race
         self.party, self.busy, self.race_done_at, self.party_boot = None, ("", 0.0), 0.0, False
+        # round TV1 (TRACKVOTE.md): its client's features (X-SSX3-Features of its newest call: "trackvote", the vote's
+        # and the match lobby's screens), its matchmaking tracks so far (track_key, the newest last: the repeat rule
+        # reads the last 2), the vote it is in (a Pending, or None)
+        self.features, self.mm_tracks, self.pending = frozenset(), [], None
 
 
 class State:
@@ -2202,6 +2207,7 @@ class State:
         self.refresh = {}                       # the SHA-256 of a refresh token (current or spent) -> its family
         self.families, self.devices, self.identities = {}, {}, {}
         self.queue = []                         # [(account, joined)] in queue order
+        self.pending = {}                       # round TV1: the matches voting (race id -> Pending): each holds a slot
         self.next_id, self.next_lobby, self.next_race, self.next_ticket = 1001, 1, 1, 1
         self.port = 0
         # round AH: the alpha's invites (hash -> record), banned Discord ids (no account yet), OAuth states and invite
@@ -2822,7 +2828,8 @@ def adm_races(w, rest):
     rows = [f"  race {r.id} on :{r.port}: {r.state}, {EVENT_NAMES.get(r.event, r.event)} at "
             f"{r.track.get('location')}, {', '.join(a.name for a in r.humans)}"
             f"{' (lobby ' + r.lobby.code + ')' if r.lobby else ''}" for r in live_races()]
-    return "races:\n" + ("\n".join(rows) or "  none")
+    tv = mm_admin_text()                        # round TV1: the votes and the match lobbies
+    return "races:\n" + ("\n".join(rows) or "  none") + (f"\nvotes and match lobbies:\n{tv}" if tv else "")
 
 
 ADMIN_COMMANDS = {"help": adm_help, "status": adm_status, "invite": adm_invite, "invites": adm_invites,
@@ -3322,7 +3329,9 @@ def live_races():
 
 
 def at_cap():
-    return S.max_races > 0 and len(live_races()) >= S.max_races
+    """--max-races: every race server busy. Round TV1: a match voting holds its slot from the vote's start (so a vote
+    never ends in "Waiting for a server")."""
+    return S.max_races > 0 and len(live_races()) + len(S.pending) >= S.max_races
 
 
 def member_json(acc, order=0, assigned=-1, host=False, ready=False, again=False, needs=""):
@@ -3399,6 +3408,11 @@ class Lobby:
                                                 # round PT: monotonic)
         self.removed = set()                    # round S1 (SOCIAL.md 4.5): the riders its host removed: kept out of
                                                 # it for its life, by any path (their account ids)
+        # round TV1 (TRACKVOTE.md 7): a match lobby (matchmade: no host, no settings to change): each rider's `where`
+        # (results, back, again), when its first rider got back (monotonic; 0 none yet), its next vote due, its format
+        # and each rider's events, its last track and race, the riders who left since its last match (their rows)
+        self.matchmade, self.where, self.first_back, self.next_due = False, {}, 0.0, False
+        self.fmt, self.events_of, self.last_track, self.last_race, self.left_rows = "", {}, None, 0, []
 
     def is_ready(self, m):
         """Round LU (fork issue #74): member row @p m is ready: pressed Ready, or hosts (the host starts the race, so is
@@ -3419,6 +3433,8 @@ class Lobby:
             self.broadcast()
 
     def json(self):
+        if self.matchmade:
+            return mm_lobby_json(self)          # round TV1 (HUB.md 63.4)
         picks = lobby_picks(self)               # fork issue #54: the race's assignment, as it stands
         track = self.settings.get("track") or {}
         return {"id": self.id, "code": self.code, "state": self.state, "settings": self.settings,
@@ -3442,6 +3458,9 @@ class Lobby:
             return
         self.members.remove(m)
         acc.lobby = None
+        if self.matchmade and self.state == "open":     # round TV1: listed "left" until its next vote
+            self.left_rows.append(mm_left_row(self, acc))
+            self.where.pop(acc.id, None)
         if acc.stale_lobby is self:
             acc.stale_lobby = None
         if why_event:
@@ -3457,8 +3476,11 @@ class Lobby:
             return
         if acc is self.host:                    # the longest-present member hosts
             self.host = min(self.members, key=lambda x: x[1])[0]
-            log(f"lobby {self.code}: {self.host.name} hosts now")   # round HL (fork issue #6)
+            if not self.matchmade:
+                log(f"lobby {self.code}: {self.host.name} hosts now")   # round HL (fork issue #6)
         self.broadcast()
+        if self.matchmade:
+            mm_lobby_check(self)                # round TV1: the next vote, or too few riders
 
 
 def new_code():
@@ -3481,10 +3503,17 @@ MATCH_FOUND_S = 5.0                     # Match Found's "loading in 5" (round R2
 class Race:
     """One race: its server process, its riders (humans first), and what happens after it."""
 
-    def __init__(self, humans, track, lobby, rules=None, ranked="", duos=()):
-        self.id = S.next_race
-        S.next_race += 1
+    def __init__(self, humans, track, lobby, rules=None, ranked="", duos=(), rid=None):
+        if rid is None:
+            self.id = S.next_race
+            S.next_race += 1
+        else:
+            self.id = rid                       # round TV1: the id its vote reserved (match.found's, the vote's)
         self.humans, self.track, self.lobby = humans, track, lobby
+        # round TV1 (TRACKVOTE.md 4, 7): a voted match (its humans all run the vote's screens): Match found's time
+        # before race.ready is the reveal's (REVEAL_S, the server starting meanwhile), its match.found carries the
+        # decided vote, and it ends in its match lobby (no Race Again)
+        self.found_s, self.trackvote, self.vote_info = MATCH_FOUND_S, False, None
         self.chars = assign(humans)
         self.ai = 6 - len(humans) if not lobby or lobby.settings.get("empty_slots", 0) == 0 else 0
         # round OL1b: the rules (the lobby's, or Quick Match's defaults; --showoff's track carries its format)
@@ -3569,7 +3598,12 @@ class Race:
         # to measure (its loading screen shows the race connection's)
         region = ARGS.region if ARGS is not None and ARGS.alpha else "Local (stub)"
         out = {"id": self.id, "from_lobby": self.lobby is not None, "track": self.track, "server": region,
-               "ping_ms": 1, "starts_in_ms": 5000, "riders": riders}
+               "ping_ms": 1, "starts_in_ms": int(self.found_s * 1000), "riders": riders}
+        if self.trackvote:                      # round TV1 (HUB.md 63): the match lobby after it; the vote decided
+            out["matchmade"] = True
+            out["format"] = self.rules.get("format") or "race"
+            if self.vote_info is not None:
+                out["vote"] = self.vote_info
         if self.ranked:
             out["ranked"] = self.ranked         # round R3: the ranked queue's match (Match found's words)
         if self.ladder:
@@ -3775,7 +3809,7 @@ class Race:
         if not up and self.proc.poll() is not None and self.refused_rules():
             self.launch()                       # round OL1b: once more without the keys it refused
             up = self.wait_listening(90)
-        time.sleep(max(0.0, MATCH_FOUND_S - (time.monotonic() - t0)))  # Match Found's "loading in 5"
+        time.sleep(max(0.0, self.found_s - (time.monotonic() - t0)))  # Match Found's "loading in 5" (TV1: the reveal)
         with LOCK:
             if not up:
                 m = re.search(r"SSX3_RACE: [^\n]*?race\.txt: ([^\n]*)", self.log_text())   # round HL2: refused
@@ -4010,6 +4044,8 @@ class Race:
                 pass
         self.results = {"race_id": self.id, "from_lobby": self.lobby is not None, "track": self.track,
                         "outcome": outcome, "riders": rows, "event": self.event, "rules": self.rules}
+        if self.trackvote:
+            self.results["matchmade"] = True    # round TV1: its riders go on to the match lobby (lobby.updated)
         if outcome == "failed" and getattr(self, "refusal", ""):
             self.results["reason"] = self.refusal       # round SJ: why it did not start, in the player's words
         # round RP2 (REPLAYS.md 4.1, 8): the match's replay code (its log comes at the server's exit: keep_replay)
@@ -4045,6 +4081,8 @@ class Race:
         party_race_end(self)                    # round S2: the held leaves (a restarted game), before any vote
         if self.ranked:                         # round R2: no Race Again; a call-off re-queues (RANKED.md 3.6)
             ranked_after(self, outcome)
+        elif self.trackvote:                    # round TV1 (TRACKVOTE.md 7): the match lobby, never Race Again
+            mm_after_race(self, outcome)
         elif self.lobby is not None and self.lobby.code in S.lobbies:
             self.lobby.after_race()
         elif self.lobby is None and rows:
@@ -4326,19 +4364,24 @@ class Race:
                         a.race = None
 
 
-def start_race(humans, track, lobby, rules=None, ranked="", duos=()):
+def start_race(humans, track, lobby, rules=None, ranked="", duos=(), vote=None):
+    """A race for HUMANS on TRACK (LOBBY: a private lobby's or a match lobby's, else None). Round TV1: VOTE, the
+    Pending a voted match came from: its reserved id and server slot (no cap check), the reveal's time, the decided
+    vote in match.found, the match lobby after it."""
     if not ARGS.exe:                            # round LB2: a hub for the website's tests runs no race servers
         log("race: not started: this hub has no race server (no --exe)")
         raise Fail(503, "no_server", "This service runs no races.")
-    if at_cap():                                # round AH: --max-races ("Waiting for a server")
+    if vote is None and at_cap():               # round AH: --max-races ("Waiting for a server")
         log(f"race: not started: every race server is busy ({S.max_races})")
         raise Fail(503, "no_server", "Every race server is busy. Try again in a minute.")
     if ranked and not server_keys().get("min_humans"):
         raise Fail(503, "no_ranked", "Ranked needs a newer race server.")
-    r = Race(humans, track, lobby, rules, ranked, duos)
+    r = Race(humans, track, lobby, rules, ranked, duos, rid=vote.id if vote is not None else None)
+    if vote is not None:                        # round TV1 (TRACKVOTE.md 4)
+        r.found_s, r.trackvote, r.vote_info = REVEAL_S, True, vote.vote_json(None)
     why = descriptor_problem(r.descriptor())       # round HL2: the race server's own check, before it is started
     if why and not ARGS.test_force_event:
-        S.next_race = S.next_race - 1           # (no race id or port spent)
+        S.next_race = S.next_race - (vote is None)     # (no race id or port spent; a vote's id stays spent)
         S.port -= ARGS.race_hi is None
         log(f"race {r.id}: not started: its descriptor is refused ({why})")
         # round SJ: a line-up the server refuses in the player's words (the lobby's start checked it already)
@@ -11613,6 +11656,8 @@ def lobby_refusal(lb, acc, via):
     ACC's friend. Each reads the same to the rider (SOCIAL_NOT_OPEN / SOCIAL_CANT_JOIN)."""
     if acc.id in lb.removed:
         return "removed"
+    if lb.matchmade:                            # round TV1: a match lobby fills from matchmaking only
+        return "matchmade"
     if any(blocked_either(m[0].id, acc.id) for m in lb.members):
         return "block"
     if via == "friends" and (not lobby_friends_open(lb) or not is_friend(lb.host.id, acc.id)):
@@ -11640,6 +11685,8 @@ def presence_state(f, v):
     r = f.race
     if r is not None and (getattr(r, "state", "done") != "done" or (getattr(r, "vote_open", False)
                                                                     and getattr(r, "lobby", None) is None)):
+        return "racing"
+    if f.pending is not None:                   # round TV1: a match voting on its track (Match found)
         return "racing"
     if f.events is None:
         return "offline"
@@ -12175,6 +12222,8 @@ def lobby_join(lb, acc, body, via):
     if acc.lobby is lb:
         acc.stale_lobby = None                  # round HL: the client shows it again
         return {"lobby": lb.json()}
+    if lb.matchmade:                            # round TV1: a match lobby fills from matchmaking only
+        raise Fail(409, "not_allowed", "That's a match lobby: it fills from matchmaking.")
     pt = party_of(acc)
     if pt is not None:                          # round S2 (SOCIAL.md 4.5): the leader's party joins whole
         if acc is not pt.leader:
@@ -13989,6 +14038,501 @@ def social_self_test():  # noqa: C901
     return 1 if fails else 0
 
 
+def trackvote_self_test():  # noqa: C901
+    """Round TV1 (TRACKVOTE.md 9's list; HUB.md 63): matchmaking's track vote and the match lobby, made-up riders only,
+    faked clocks, the race server's start a stand-in (the real start_race and its descriptor check run). The pools
+    (the backcountry under Slopestyle, the Marathons in Race and Jam only, Track Packs by conversion; each track passes
+    the hub's own checks and its descriptor the race server's); one queue per format and the events' overlap; the
+    ballot (2 tracks and Random), the marathon share, Random never a Marathon nor on the ballot, the repeat rule; the
+    votes (a majority, a tie a fair draw, no votes a draw of all three, an early end only when full and all voted, a
+    changed vote, refusals); match.found / match.vote / match.decided and the race's id, reveal and match.found; the
+    server slot held by a vote; joiners (events, Track Packs, an older client, a party that doesn't fit); leavers (a
+    Jam closes, the other back at its place; a Race carries on; DELETE /v1/queue; no cooldown); a party voting as
+    individuals and leaving whole; a mixed-build match (a random track at once, Race Again); the match lobby (back,
+    Go again, the timer and its late rider, a joiner in the next vote, every rider picked, too few riders, Leave,
+    no host's calls, no joins by code); the pair guard's input (a repeat recorded as a lobby's); the hub log."""
+    global S, RECORDS, RM
+    import io
+    import types
+    S = State()
+    saved = (ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.rate, ARGS.social, ARGS.lobby_max, ARGS.crash_dir,
+             ARGS.ai_fill, ARGS.member_timeout, ARGS.exe, ARGS.runs, ARGS.vote, ARGS.showoff, ARGS.track, ARGS.preset,
+             ARGS.test_force_event, ARGS.ranked_level, ARGS.track_vote, ARGS.marathon_share, ARGS.again_wait,
+             ARGS.test_trackvote, RECORDS, RM, dict(SERVER_KEYS), dict(PACKS))
+    tmp = tempfile.mkdtemp(prefix="ssx3_tv_test_")
+    ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.social, ARGS.crash_dir = None, "", "", False, "on", ""
+    ARGS.rate, ARGS.lobby_max, ARGS.ai_fill, ARGS.member_timeout, ARGS.vote = (1000.0, 1000.0), 6, 60.0, 30.0, 20.0
+    ARGS.exe, ARGS.runs, ARGS.showoff, ARGS.track, ARGS.preset = "stand-in", os.path.join(tmp, "runs"), None, None, ""
+    ARGS.test_force_event, ARGS.ranked_level, ARGS.test_trackvote = None, 0, False
+    ARGS.track_vote, ARGS.marathon_share, ARGS.again_wait = 15.0, 0.15, 45.0
+    os.makedirs(ARGS.runs, exist_ok=True)
+    SERVER_KEYS.clear()
+    SERVER_KEYS.update({"ol1a": True, "jam": True, "jam_two": False, "ubers": False, "tracks": True, "dropin": False,
+                        "dropin_heats": False, "dropin_trick": False, "min_humans": True, "builds": set()})
+    PACKS.update(tracks=[{"game": "tricky", "pack": 1, "engine": "TRK_TEST", "title": "Test Pack Course",
+                          "modes": ("race", "jam", "showoff", "freeride"), "hash": "ab" * 32, "board": "ab" * 32,
+                          "order": 1, "clock": 6000, "dir": tmp}])
+    RECORDS, RM = None, RankedMem()
+    out, real, real_time, real_mono = io.StringIO(), sys.stdout, time.time, time.monotonic
+    wall, mono = [float(FIXTURE_T0)], [9000.0]
+    fails, checks, started = [], [0], []
+    real_timer, real_start_m, real_vote_timer = pending_timer, Race.start, Race.vote_timer
+    capable = set()
+
+    def check(what, cond):
+        checks[0] += 1
+        if not cond:
+            fails.append(what)
+
+    def mk(name, i, tv=True, packs=True):
+        a = Account(987640001 + i, name, "email")
+        a.name_set, a.created = True, wall[0]
+        a.events = queue.Queue()
+        a.tracks = {"TRK_TEST": "ab" * 8} if packs else {}
+        if tv:
+            capable.add(a.id)
+            a.features = frozenset({TRACKVOTE_FEATURE})
+        S.accounts[a.id] = a
+        return a
+
+    def call(acc, method, path, body=None):
+        FEATURES.set(TRACKVOTE_FEATURE if acc.id in capable else "")
+        try:
+            with LOCK:
+                obj = route(method, path, acc, dict(body or {}))
+            st = 200
+        except Fail as f:
+            st, obj = f.status, dict(f.extra, error=f.word, message=f.message)
+        return st, obj
+
+    def drain(acc):
+        got = []
+        while acc.events is not None and not acc.events.empty():
+            got.append(acc.events.get())
+        return got
+
+    def kinds(acc):
+        return [k for k, _ in drain(acc)]
+
+    def qstep(secs=0.0):
+        mono[0] += secs
+        with LOCK:
+            queue_step()
+
+    def fake_start_m(self):                     # Race.start: no server (start_race's own checks all ran)
+        self.dir = os.path.join(tmp, f"race{self.id}")
+        os.makedirs(self.dir, exist_ok=True)
+        self.log_path = os.path.join(self.dir, "server.log")
+        open(self.log_path, "w").close()
+        self.state = "racing"
+        started.append(self)
+
+    def finish(r):
+        """R's end from a made-up log: every rider places in slot order."""
+        n = len(r.humans) + r.ai
+        with open(r.log_path, "w") as f:
+            f.write("[race] race 1 standings (rider: place, final score): " + "; ".join(
+                f"{s}: place {s + 1}, score {7000 + 100 * s}" for s in range(n)) + "\n"
+                + "[race] race 1 characters (rider: character): " + "; ".join(f"{s}: {s}" for s in range(n)) + "\n")
+        r.proc = None
+        with LOCK:
+            r.finish()
+
+    def reset():
+        with LOCK:
+            S.queue.clear()
+            S.pending.clear()
+            S.lobbies.clear()
+            S.races.clear()
+            S.parties.clear()
+            S.max_races = 0
+            for a in S.accounts.values():
+                a.party, a.ticket, a.race, a.lobby, a.pending, a.mm_tracks = None, None, None, None, None, []
+        started.clear()
+        for a in S.accounts.values():
+            drain(a)
+
+    def search(acc, fmt, events=("slopestyle", "bigair", "superpipe")):
+        picks = [{"mode": 0}] if not fmt else [{"mode": QUEUE_EVENTS.index(e), "format": fmt} for e in events]
+        return call(acc, "POST", "/v1/queue", {"picks": picks})
+
+    def one_pending():
+        return next(iter(S.pending.values()), None)
+
+    accs = [mk(f"Tv{c}", i) for i, c in enumerate("ABCDEFGHIJ")]
+    A, B, C, D, E, F, G, H, I, J = accs
+    O = mk("TvOld", 20, tv=False)               # an older client (no X-SSX3-Features)
+    N = mk("TvNoPack", 21, packs=False)         # no Track Packs added
+    sys.stdout = out
+    time.time, time.monotonic = (lambda: wall[0]), (lambda: mono[0])
+    globals()["pending_timer"] = lambda p: None
+    Race.start, Race.vote_timer = fake_start_m, (lambda self: None)
+    try:
+        # 1. the pools
+        race_pool = mm_pool("", {"race"}, [A, B])
+        keys = [track_key(t) for t in race_pool]
+        check(f"Race pool: 5 races, the backcountry's 3, the 3 Marathons, the pack's course ({keys})", keys == [
+            "race:0", "race:1", "race:2", "race:3", "race:4", "backcountry:14", "backcountry:15", "backcountry:16",
+            "marathon:14", "marathon:15", "marathon:16", "pack:1:TRK_TEST"])
+        jam_ss = [track_key(t) for t in mm_pool("jam", {"slopestyle"}, [A])]
+        check(f"Jam on Slopestyle: its 3, the backcountry's, the Marathons', the pack's ({jam_ss})", jam_ss == [
+            "slopestyle:5", "slopestyle:6", "slopestyle:7", "backcountry:14", "backcountry:15", "backcountry:16",
+            "marathon:14", "marathon:15", "marathon:16", "pack:1:TRK_TEST"])
+        so = [track_key(t) for t in mm_pool("showoff", {"slopestyle", "bigair"}, [A, N])]
+        check(f"Showoff: no Marathons; no pack course when a rider lacks it ({so})", so == [
+            "slopestyle:5", "slopestyle:6", "slopestyle:7", "bigair:8", "bigair:9", "bigair:10", "backcountry:14",
+            "backcountry:15", "backcountry:16"])
+        B.tracks = {"TRK_TEST": "cd" * 8}       # another conversion
+        check("a pack course only in the same conversion", all(t["type"] != "pack" for t in mm_pool(
+            "", {"race"}, [A, B])) and not mm_pool("", {"race"}, [A, B], marathons=False)[-1].get("type") == "marathon")
+        B.tracks = {"TRK_TEST": "ab" * 8}
+        bad = []
+        for fmt, evs in (("", {"race"}), ("jam", set(MM_TRICK)), ("showoff", set(MM_TRICK))):
+            for t in mm_pool(fmt, evs, [A, B]):
+                ev = track_event(t)
+                rules = mm_rules(t, fmt)
+                why = track_problem(t, ev) or mode_problem(t, rules)
+                r = Race([A, B], t, None, rules, rid=999)
+                why = why or descriptor_problem(r.descriptor())
+                if why or (ev in ("race",) and r.ai != 4) or (ev in MARATHON + TRICK and r.ai):
+                    bad.append((fmt, track_key(t), ev, r.ai, why))
+        check(f"every pool track passes the hub's checks and the race server's descriptor check; a Race fills with "
+              f"AI (the backcountry's too), a Marathon and the trick events none ({bad})", not bad)
+
+        # 2. one queue per format, the events' overlap, the vote's start (match.found)
+        reset()
+        search(A, "jam", ("slopestyle", "bigair"))
+        search(B, "jam", ("superpipe",))
+        search(C, "jam", ("bigair",))
+        qstep(61)
+        p = one_pending()
+        check(f"Jam: A (SS, BA) and C (BA) match, B (SP) does not ({p and [a.name for a in p.humans]}, "
+              f"{p and p.events})", p is not None and p.humans == [A, C] and p.events == {"bigair"}
+              and B.ticket and not A.ticket and A.pending is p)
+        ev = dict(drain(A))
+        m = (ev.get("match.found") or {}).get("match", {})
+        v = m.get("vote", {})
+        check(f"match.found: the vote ({v})", m.get("id") == p.id and m.get("matchmade") and m.get("track") is None
+              and [o["option"] for o in v.get("options", [])] == [0, 1, 2] and v["options"][2]["random"]
+              and all(o["track"]["type"] == "bigair" for o in v["options"][:2]) and v.get("ends_in_ms") == 15000
+              and v.get("mine") == -1 and v.get("votes") == [] and v.get("open_slots") == 4 and v["format"] == "jam"
+              and len(m.get("riders", [])) == 2 and m.get("starts_in_ms") == 17000
+              and ev.get("queue.status", {}).get("queue", {}).get("state") == "found")
+
+        # 3. votes: a changed vote, refusals, no early end while not full, the end at 15 s, race id and reveal
+        st1, _ = call(A, "POST", f"/v1/matches/{p.id}/vote", {"option": 1})
+        st2, r2 = call(A, "POST", f"/v1/matches/{p.id}/vote", {"option": 0})
+        st3, _ = call(A, "POST", f"/v1/matches/{p.id}/vote", {"option": 7})
+        st4, _ = call(B, "POST", f"/v1/matches/{p.id}/vote", {"option": 0})
+        call(C, "POST", f"/v1/matches/{p.id}/vote", {"option": 0})
+        drain(C)
+        check(f"a vote changed counts once; bad option 400; not in it 409 ({st1}, {st2}, {st3}, {st4})",
+              (st1, st2, st3, st4) == (200, 200, 400, 409) and r2["match"]["vote"]["mine"] == 0
+              and r2["match"]["vote"]["options"][0]["voters"] == [A.id] and p.state == "voting")
+        check("all voted but not full: no early end", p.state == "voting" and not started)
+        qstep(15)
+        r = started[-1] if started else None
+        dec = [d for k, d in drain(C) if k == "match.decided"]
+        check(f"at 15 s: decided (option 0: 2 votes), its race keeps the id, the reveal's 2 s ({dec})",
+              r is not None and r.id == p.id and r.trackvote and r.found_s == REVEAL_S and dec
+              and dec[0]["option"] == 0 and dec[0]["track"] == p.options[0]["track"] and r.track == dec[0]["track"]
+              and r.match_json()["vote"]["state"] == "decided" and r.match_json()["matchmade"]
+              and A.mm_tracks == [track_key(r.track)] and "the vote ended: " in out.getvalue())
+
+        # 4. ties, no votes, Random (never a Marathon, never on the ballot), the early end when full
+        wins, rand_bad, nov = {}, [], set()
+        for seed in range(60):
+            reset()
+            VOTE_RNG.seed(seed)
+            ARGS.marathon_share = 1.0
+            search(D, "showoff", ("slopestyle",))
+            search(E, "showoff", ("slopestyle",))
+            qstep()
+            p = one_pending()
+            if seed < 20:                       # a tie between 0 and 1
+                call(D, "POST", f"/v1/matches/{p.id}/vote", {"option": 0})
+                call(E, "POST", f"/v1/matches/{p.id}/vote", {"option": 1})
+                wins[p.winner] = wins.get(p.winner, 0) + 1
+            elif seed < 40:                     # no votes
+                qstep(15)
+                nov.add(p.winner)
+            else:                               # Random wins (both voted: full, the early end)
+                call(D, "POST", f"/v1/matches/{p.id}/vote", {"option": 2})
+                call(E, "POST", f"/v1/matches/{p.id}/vote", {"option": 2})
+                t = started[-1].track if started else {}
+                if mm_marathon(t) or track_key(t) in {track_key(x) for x in p.cards()} or p.state != "decided":
+                    rand_bad.append(track_key(t))
+        check(f"a tie: a fair draw of the tied (never Random: {wins}); no votes: all three drawn ({sorted(nov)}); "
+              f"Random: never a Marathon nor a ballot track, the early end when full ({rand_bad})",
+              set(wins) == {0, 1} and nov == {0, 1, 2} and not rand_bad)
+        ARGS.marathon_share = 0.15
+
+        # 5. the marathon share and the repeat rule
+        VOTE_RNG.seed(5)
+        n_m, two_m, so_m = 0, 0, 0
+        for _ in range(3000):
+            o = mm_ballot("", {"race"}, [A])
+            c = sum(1 for x in o if x.get("marathon"))
+            n_m += c > 0
+            two_m += c > 1
+        for _ in range(300):
+            so_m += any(x.get("marathon") for x in mm_ballot("showoff", {"slopestyle"}, [A]))
+        ARGS.marathon_share = 0.0
+        zero = sum(any(x.get("marathon") for x in mm_ballot("jam", {"slopestyle"}, [A])) for _ in range(300))
+        ARGS.marathon_share = 0.15
+        check(f"the marathon share: {n_m} of 3000 Race ballots (0.15), never two, none in a Showoff ({so_m}), none at "
+              f"0 ({zero})", 360 <= n_m <= 540 and not two_m and not so_m and not zero)
+        A.mm_tracks, B.mm_tracks = ["race:0", "race:1"], ["race:2", "backcountry:14"]
+        lb = types.SimpleNamespace(last_track={"pack": -1, "location": 3, "type": "race"})
+        seen = set()
+        for _ in range(300):
+            seen |= {track_key(x["track"]) for x in mm_ballot("", {"race"}, [A, B], lb) if "track" in x}
+        A.mm_tracks = ["bigair:8", "bigair:9"]
+        few = set()
+        for _ in range(100):
+            few |= {track_key(x["track"]) for x in mm_ballot("showoff", {"bigair"}, [A]) if "track" in x}
+        check(f"the repeat rule: each human's last 2 and the lobby's last left out ({sorted(seen)}); with fewer "
+              f"than 2 left, the whole pool ({sorted(few)})", not seen & {"race:0", "race:1", "race:2",
+                                                                       "backcountry:14", "race:3"}
+              and len(seen) >= 6 and few == {"bigair:8", "bigair:9", "bigair:10"})
+        A.mm_tracks, B.mm_tracks = [], []
+
+        # 6. the server slot: a vote holds it
+        reset()
+        S.max_races = 1
+        search(A, "showoff", ("bigair",))
+        search(B, "showoff", ("bigair",))
+        qstep()
+        p = one_pending()
+        search(C, "showoff", ("bigair",))
+        search(D, "showoff", ("bigair",))
+        qstep()
+        held = len(S.pending) == 1 and S.waiting and C.ticket and queue_json(C)["waiting_server"]
+        qstep(15)
+        check(f"a vote holds the race server slot (the others wait); its race starts at the cap ({held}, "
+              f"{len(started)})", held and len(started) == 1 and started[0].id == p.id)
+        reset()
+        S.max_races = 1
+        search(E, "")
+        search(A, "showoff", ("bigair",))
+        search(B, "showoff", ("bigair",))
+        qstep(61)
+        qstep()
+        check(f"two formats due, one slot: one vote, the other waits ({len(S.pending)})", len(S.pending) == 1
+              and S.waiting and A.ticket)
+
+        # 7. joiners: events, packs, an older client, a party that doesn't fit; match.vote to the others
+        reset()
+        VOTE_RNG.seed(11)
+        search(A, "jam", ("bigair",))
+        search(B, "jam", ("bigair",))
+        qstep(61)
+        p = one_pending()
+        drain(A)
+        search(C, "jam", ("slopestyle",))       # no overlap
+        search(O, "jam", ("bigair",))           # an older client
+        search(D, "jam", ("bigair", "superpipe"))
+        qstep(3)
+        ka, kd = kinds(A), dict(drain(D))
+        jm = (kd.get("match.found") or {}).get("match", {})
+        check(f"a joiner: D (BA + SP) joins with 12 s left, C (SS) and the older client don't "
+              f"({[a.name for a in p.humans]}, {ka})", p.humans == [A, B, D] and C.ticket and O.ticket
+              and not D.ticket and D.pending is p
+              and jm.get("vote", {}).get("ends_in_ms") == 12000 and "match.vote" in ka and p.events == {"bigair"})
+        p.options[0]["track"] = dict(mm_pool("jam", {"slopestyle"}, [A])[-1])     # a pack course on the ballot
+        p.options[0]["track"]["type"] = "pack"
+        search(N, "jam", ("bigair", "slopestyle"))
+        qstep()
+        check("a joiner without the ballot's Track Packs course stays searching", N.ticket and N not in p.humans)
+        # 8. leavers: a Race carries on; a Jam closes, the other back at its place; no cooldown
+        reset()
+        search(A, "", ())
+        qstep(61)
+        p = one_pending()
+        check("a Race of one votes (open to joiners)", p is not None and p.humans == [A] and p.open_slots() == 5)
+        reset()
+        search(A, "jam", ("bigair",))
+        t_a = mono[0]
+        qstep(5)
+        search(B, "jam", ("bigair",))
+        qstep(61)
+        p = one_pending()
+        ticket_a = p.joined[A.id][1]
+        st, _ = call(B, "POST", f"/v1/matches/{p.id}/leave")
+        ka = dict(drain(A))
+        back = next((j for a, j in S.queue if a is A), None)
+        st2, _ = search(B, "jam", ("bigair",))
+        check(f"a Jam's leaver: closed, A back at its place (joined {back} = {t_a}, its ticket), told; B searches "
+              f"again at once ({st}, {st2})", st == 200 and p.id not in S.pending and p.state == "closed"
+              and back == t_a and A.ticket == ticket_a and "match.cancelled" in ka and st2 == 200)
+        reset()
+        search(A, "", ())
+        search(B, "", ())
+        qstep(61)
+        p = one_pending()
+        st, _ = call(B, "DELETE", "/v1/queue")
+        check(f"a Race carries on with 1 (DELETE /v1/queue leaves the vote: {st})", st == 200 and p.humans == [A]
+              and p.state == "voting" and B.pending is None and not B.ticket)
+
+        # 9. a party: one entry, votes as individuals, leaves whole; a party that doesn't fit doesn't join
+        reset()
+        with LOCK:
+            friends_make(F, G)
+        call(F, "POST", "/v1/party/invite", {"name": "TvG"})
+        inv = call(G, "GET", "/v1/friends")[1]["social"]["invites"]
+        call(G, "POST", f"/v1/invites/{inv[0]['id'] if inv else 'NOPE'}/accept")
+        call(F, "POST", "/v1/queue", {"picks": [{"mode": 2, "format": "jam"}]})
+        search(H, "jam", ("bigair",))
+        qstep(61)
+        p = one_pending()
+        sf, _ = call(F, "POST", f"/v1/matches/{p.id}/vote", {"option": 0}) if p else (0, 0)
+        sg, _ = call(G, "POST", f"/v1/matches/{p.id}/vote", {"option": 1}) if p else (0, 0)
+        check(f"a party in a vote: each member votes ({sf}, {sg})", p is not None and set(p.humans) == {F, G, H}
+              and (sf, sg) == (200, 200) and p.votes == {F.id: 0, G.id: 1})
+        call(G, "POST", f"/v1/matches/{p.id}/leave")
+        check("a party member's leave takes the party out", p.humans == [H] and F.pending is None
+              and p.state == "closed" and H.ticket)
+        reset()
+        for x in (A, B, C, D, E):
+            search(x, "jam", ("bigair",))
+        qstep(61)
+        p = one_pending()
+        F.party = G.party = None
+        with LOCK:
+            friends_make(F, G)
+        call(F, "POST", "/v1/party/invite", {"name": "TvG"})
+        inv = call(G, "GET", "/v1/friends")[1]["social"]["invites"]
+        call(G, "POST", f"/v1/invites/{inv[0]['id'] if inv else 'NOPE'}/accept")
+        call(F, "POST", "/v1/queue", {"picks": [{"mode": 2, "format": "jam"}]})
+        qstep()
+        check("a party of 2 doesn't join a vote with 1 slot", len(p.humans) == 5 and F.ticket and G.ticket)
+
+        # 10. a mixed-build match: a random track at once (never a Marathon), Race Again after
+        reset()
+        search(A, "", ())
+        search(O, "", ())
+        qstep(61)
+        r = started[-1] if started else None
+        check(f"a mixed match: no vote, a random track ({r and r.track.get('title')}), no Marathon", not S.pending
+              and r is not None and not r.trackvote and not mm_marathon(r.track) and r.ai == 4)
+        finish(r)
+        check("a mixed match's end: Race Again, no match lobby", r.vote_open and not any(
+            lb.matchmade for lb in S.lobbies.values()))
+
+        # 11. the match lobby: back, Go again, the late rider, a joiner in the next vote, the pair guard's input
+        reset()
+        for x in (A, B, C):
+            search(x, "jam", ("bigair", "superpipe"))
+        qstep(61)
+        p = one_pending()
+        qstep(15)
+        r1 = started[-1]
+        finish(r1)
+        lb = A.lobby
+        lj = lb.json() if lb else {}
+        ka = kinds(A)
+        check(f"after a voted match: its match lobby, every rider on the results, no Race Again ({lj.get('members')})",
+              lb is not None and lb.matchmade and B.lobby is lb and C.lobby is lb and not r1.vote_open
+              and lj.get("matchmade") and [x["where"] for x in lj["members"]] == ["results"] * 3
+              and not any(x["host"] for x in lj["members"]) and lj["format"] == "jam" and lj["next_in_ms"] == -1
+              and "race.results" in ka and "lobby.updated" in ka and ka.index("race.results") < ka.index(
+                  "lobby.updated"))
+        refused = [call(A, "POST", f"/v1/lobbies/{lb.id}/{v}", {})[0] for v in ("start", "ready", "settings")]
+        sj, _ = call(D, "POST", f"/v1/lobbies/{lb.code}/join", {})
+        check(f"a match lobby: no host's calls, no joins by code ({refused}, {sj})", refused == [409] * 3 and sj == 409)
+        call(A, "POST", f"/v1/lobbies/{lb.id}/back")
+        t_back = mono[0]
+        call(B, "POST", f"/v1/lobbies/{lb.id}/again", {"yes": True})
+        wh = {x["name"]: x["where"] for x in lb.json()["members"]}
+        check(f"back and Go again ({wh}, next in {lb.json()['next_in_ms']} ms)", wh == {
+            "TvA": "back", "TvB": "again", "TvC": "results"} and lb.json()["next_in_ms"] == 45000)
+        call(A, "POST", f"/v1/lobbies/{lb.id}/again", {"yes": True})
+        qstep(44)
+        check("the next vote waits for the late rider until 45 s after the first back", not S.pending
+              and lb.state == "open")
+        search(D, "jam", ("bigair", "superpipe"))       # a searcher, to join the next vote
+        drain(C)
+        mono[0] = t_back + 45
+        qstep()
+        p2 = one_pending()
+        kc = [d for k, d in drain(C) if k == "lobby.left"]
+        check(f"at 45 s: the next vote (A, B, then the searcher D joins), C left out ({kc})", p2 is not None
+              and p2.lobby is lb and set(p2.humans) == {A, B, D} and C.lobby is None and kc and kc[0]["reason"]
+              == "Your group started the next race." and track_key(r1.track) not in {track_key(t) for t in p2.cards()})
+        st, _ = call(C, "POST", f"/v1/lobbies/{lb.id}/back")
+        check(f"the late rider's back: 409 (it is out; {st})", st == 409)
+        qstep(15)
+        r2 = started[-1]
+        check("the next race: the lobby's, with its joiner as a member", r2.id == p2.id and r2.lobby is lb
+              and D.lobby is lb and lb.state == "starting")
+        RECORDS = Records(os.path.join(tmp, "results.db"), "test", "Test")
+        try:
+            r1.in_records = r2.in_records = False
+            RECORDS.race_start(r1)
+            RECORDS.race_start(r2)
+            fl = dict(RECORDS.db.execute("SELECT race_id, from_lobby FROM races").fetchall())
+        finally:
+            RECORDS.close() if hasattr(RECORDS, "close") else None
+            RECORDS = None
+        check(f"the pair guard's input: the repeat recorded as a lobby's (from_lobby {fl})", fl == {r1.id: 0,
+                                                                                                 r2.id: 1})
+        finish(r2)
+        for x in (A, B, D):
+            call(x, "POST", f"/v1/lobbies/{lb.id}/again", {"yes": True})
+        p3 = one_pending()
+        check("every rider picked Go again: the next vote at once", p3 is not None and p3.lobby is lb
+              and set(p3.humans) == {A, B, D})
+        call(D, "POST", f"/v1/matches/{p3.id}/leave")
+        check("a match lobby's rider leaving the vote leaves the lobby", D.lobby is None and p3.humans == [A, B])
+
+        # 12. too few riders: a Showoff lobby where one leaves; Leave
+        reset()
+        search(E, "showoff", ("bigair",))
+        search(F, "showoff", ("bigair",))
+        qstep()
+        qstep(15)
+        finish(started[-1])
+        lb = E.lobby
+        call(E, "POST", f"/v1/lobbies/{lb.id}/again", {"yes": True})
+        st, lv = call(F, "POST", f"/v1/lobbies/{lb.id}/again", {"yes": False})
+        check(f"Showoff: one goes again, the other leaves: back to the queue at once, the lobby gone ({st}, {lv})",
+              st == 200 and lv["lobby"]["state"] == "none" and F.lobby is None and E.lobby is None
+              and lb.code not in S.lobbies and E.ticket and mm_formats(E) == ["showoff"] and not F.ticket)
+
+        # 13. the header
+        FEATURES.set("TrackVote, other")
+        check_client(J, "", "", False)
+        f1 = J.features
+        FEATURES.set("")
+        check_client(J, "", "", False)
+        check(f"X-SSX3-Features: tokens, any case ({sorted(f1)}); a later call without it clears it",
+              f1 == {"trackvote", "other"} and has_trackvote(J) is False)
+    finally:
+        sys.stdout = real
+        time.time, time.monotonic = real_time, real_mono
+        globals()["pending_timer"] = real_timer
+        Race.start, Race.vote_timer = real_start_m, real_vote_timer
+        FEATURES.set("")
+        (ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.rate, ARGS.social, ARGS.lobby_max, ARGS.crash_dir,
+         ARGS.ai_fill, ARGS.member_timeout, ARGS.exe, ARGS.runs, ARGS.vote, ARGS.showoff, ARGS.track, ARGS.preset,
+         ARGS.test_force_event, ARGS.ranked_level, ARGS.track_vote, ARGS.marathon_share, ARGS.again_wait,
+         ARGS.test_trackvote, RECORDS, RM, sk, pk) = saved
+        SERVER_KEYS.clear()
+        SERVER_KEYS.update(sk)
+        PACKS.clear()
+        PACKS.update(pk)
+        shutil.rmtree(tmp, ignore_errors=True)
+    for f in fails:
+        print("trackvote self-test FAILED:", f)
+    if fails:
+        print(out.getvalue()[-4000:])
+    print(f"trackvote self-test: {'OK' if not fails else 'FAILED'} ({checks[0]} checks: the pools and their checks; "
+          "one queue per format, the events' overlap; the ballot, the marathon share, Random, the repeat rule; votes, "
+          "ties, no votes, the early end; the slot held; joiners; leavers; a party; a mixed match; the match lobby, "
+          "its timer and late rider, a joiner, the pair guard's input; too few riders; the header)")
+    return 1 if fails else 0
+
+
 def matchmaking_self_test():  # noqa: C901
     """Round MM (HUB.md 57): several searches at once (POST /v1/queue `picks`), made-up riders only, with faked
     clocks and a stand-in for the race server's start. Ranked: two picks, one matches and the rider leaves the other
@@ -15633,12 +16177,15 @@ def queue_json(acc):
 
 def qm_queue_json(acc, key):
     """Quick Match's queue.status for ACC on KEY (round MM: one of its picks): the group its entry would start in."""
-    same = [e for e in S.queue if not e[0].queue_key[2]] if ARGS.showoff is not None else \
-        [e for e in S.queue if key in qkeys(e[0])]
     showoff = ARGS.showoff is not None or key[1] == "showoff"     # round OL1b: per event and format
     need = 2 if showoff else 6
-    # round S2 (SOCIAL.md 4.4): the group this searcher's entry would start in (first fit, its anchor's AI fill)
-    groups = qm_groups(qm_units(same), need)
+    # round S2 (SOCIAL.md 4.4): the group this searcher's entry would start in (first fit, its anchor's AI fill).
+    # Round TV1: per format (Race, Jam, Showoff), the entries whose events overlap (mm_groups)
+    if ARGS.showoff is not None:
+        groups = qm_groups(qm_units([e for e in S.queue if not e[0].queue_key[2]]), need)
+    else:
+        groups = [g for g, _ in mm_groups(qm_units([e for e in S.queue if key[1] in mm_formats(e[0])]), key[1],
+                                          need)]
     mine = next((g for g in groups if any(e[0] is acc for u in g for e in u)), groups[0] if groups else [])
     entries = [e for u in mine for e in u]
     now = time.monotonic()                      # (round PT: the queue's times are monotonic)
@@ -15699,10 +16246,14 @@ def queue_tick():
 
 
 def queue_step():
-    """Per Quick Match kind (round OL1b: the event and format), a full match, or the AI fill's time-out, makes a
-    match; else everyone's queue.status. A race fills six (AI after --ai-fill), a Showoff pairs two, a Jam takes 2-6
-    humans (no AI: it starts after --ai-fill with two or more). Round R2: the ranked ladders first (ranked_step).
-    Under LOCK."""
+    """Quick Match's step (every second, under LOCK). Round TV1 (TRACKVOTE.md 3.1, 5, 9): votes past their end are
+    decided; one queue per format (Race, Jam, Showoff) whose entries group by their events' overlap (mm_groups); a
+    searcher joins an open vote before a new match forms (pending_fill); a match lobby's next vote starts
+    (mm_lobby_step). A full match, or the AI fill's time-out, makes a match (mm_start: a vote, or an older client's
+    start): a race fills six (AI after --ai-fill), a Showoff pairs two, a Jam takes 2-6 humans (no AI: it starts
+    after --ai-fill with two or more). Round R2: the ranked ladders first (ranked_step). Else everyone's
+    queue.status."""
+    pending_step()
     keys = []
     for a, _ in S.queue:
         for k in qkeys(a):                  # round MM: every pick of every search (the anchor's order first)
@@ -15711,19 +16262,30 @@ def queue_step():
     S.waiting = bool(keys) and at_cap()   # round AH: no race server free: everyone waits ("Waiting for a
     if not S.waiting:                     # server"), in queue order
         ranked_step()                     # round R2: the ranked queue (RANKED.md 4)
-    for key in [k for k in keys if not k[2]] if not S.waiting else []:
+    mm_lobby_step()                       # round TV1: a match lobby's next vote, then searchers join any open
+    pending_fill()                        # vote (each holds its slot already)
+    fmts = []
+    for k in keys:
+        if not k[2] and k[1] not in fmts:
+            fmts.append(k[1])
+    if ARGS.showoff is not None and fmts:
+        fmts = ["showoff"]                # round OM1a's test switch: every match a Showoff
+    for fmt in fmts if not S.waiting else []:
+        if at_cap():                      # round TV1: a match lobby's vote started this tick holds the last slot
+            S.waiting = True
+            break
         if ARGS.showoff is not None:
-            key = ("showoff", "showoff", "")     # round OM1a's test switch: every match a Showoff
             entries = [e for e in S.queue if not e[0].queue_key[2]]
+            units, events = qm_groups(qm_units(entries), 2)[0], set()
         else:
-            entries = [(a, j) for a, j in S.queue if key in qkeys(a)]
-        if not entries:
-            continue
-        event, fmt = key[:2]
+            entries = [(a, j) for a, j in S.queue if fmt in mm_formats(a)]
+            if not entries:
+                continue
+            # round S2 (SOCIAL.md 4.4): entries (a solo searcher, or a party: one ticket), first fit from the oldest
+            # (the anchor, always picked), never split; blocks play no part (Q-S2). Round TV1: and their events overlap
+            units, events = mm_groups(qm_units(entries), fmt, 2 if fmt == "showoff" else 6)[0]
         need = 2 if fmt == "showoff" else 6
-        # round S2 (SOCIAL.md 4.4): entries (a solo searcher, or a party: one ticket), first fit from the oldest (the
-        # anchor, always picked), never split; blocks play no part (Q-S2)
-        rows = [e for u in qm_groups(qm_units(entries), need)[0] for e in u]
+        rows = [e for u in units for e in u]
         waited = time.monotonic() - rows[0][1] >= ARGS.ai_fill
         # round SJ: Quick Match's fewest (LINEUPS: a Jam waits for a second rider; a lobby's starts alone)
         enough = waited and fmt != "showoff" and len(rows) >= LINEUPS.get(fmt, LINEUPS[""])[3]
@@ -15732,25 +16294,709 @@ def queue_step():
         group = [a for a, _ in rows]
         # round MM: the group leaves every queue at once (each account is one row of S.queue, whatever its picks)
         S.queue = [e for e in S.queue if e[0] not in group]
-        for a in group:
-            a.ticket = None
-            S.push(a, "queue.status", {"queue": dict(queue_json(a), state="found", pick=pick_json(key))})
-        ai = 6 - len(group) if event == "race" else 0
-        log(f"quick match ({EVENT_NAMES.get(event, 'Showoff')}{' - ' + fmt if fmt else ''}): "
-            f"{', '.join(a.name for a in group)} + {ai} AI")
         try:
             if ARGS.showoff is not None:
+                key = ("showoff", "showoff", "")
+                for a in group:
+                    a.ticket = None
+                    S.push(a, "queue.status", {"queue": dict(queue_json(a), state="found", pick=pick_json(key))})
+                log(f"quick match (Showoff): {', '.join(a.name for a in group)} + 0 AI")
                 start_race(group, showoff_track(), None)
             else:
-                start_race(group, queue_track(key), None, rules_default(event, fmt))
+                mm_start(rows, fmt, events)
         except Fail as f:               # round AH: never ends this thread; the group is told and idle
             log(f"quick match: not started: {f.message}")
             for a in group:
-                a.race = None
+                a.race, a.ticket = None, None
                 S.push(a, "queue.status", {"queue": dict(queue_json(a), state="idle")})
         break
     for a, _ in S.queue:
         S.push(a, "queue.status", {"queue": queue_json(a)})
+
+
+# ---- round TV1 (docs/online/TRACKVOTE.md v2; HUB.md section 63): the track vote and the match lobby ------------------
+# Matchmaking's formats (Race, Jam, Showoff) are one queue each: a Jam or Showoff search carries the trick events its
+# picks tick (the client's picks stay one per event and format: {"mode": 2, "format": "jam"} is Jam with Big Air), and
+# entries group when their events overlap (the group's events narrow to what they share). A match whose humans all
+# run a build with the vote's screens (X-SSX3-Features: trackvote) votes on 2 tracks and Random (a Pending: its race
+# id and a race server slot reserved at once), open to joiners while a human slot is free; the winner's race starts
+# after the reveal, and its riders land in a match lobby (a Lobby with `matchmade`) to go again or leave. A match with
+# an older client starts at once on a random track of the pool (never a Marathon) and keeps Race Again.
+TRACKVOTE_FEATURE = "trackvote"     # X-SSX3-Features' token: the client shows the vote and the match lobby
+REVEAL_S = 2.0                      # the winning card's reveal: race.ready no sooner (the race server starts meanwhile)
+MM_FORMATS = {"": "Race", "jam": "Jam", "showoff": "Showoff"}
+MM_TRICK = ("slopestyle", "bigair", "superpipe")    # Matchmaking's Trick events ticks
+VOTE_RNG = random.Random()          # the ballots', Random's and the ties' draws (the self-test seeds it)
+
+
+def features_of(text):
+    """X-SSX3-Features' value: its tokens (comma or space separated), lower case; at most 16, each at most 32."""
+    toks = [t for t in re.split(r"[,\s]+", (text or "").lower()) if t]
+    return frozenset(t for t in toks[:16] if len(t) <= 32)
+
+
+def has_trackvote(acc):
+    """ACC's client shows the vote and the match lobby (its newest call's X-SSX3-Features names "trackvote"); with the
+    hub's --test-trackvote every client counts (loopback tests with today's game)."""
+    return bool(getattr(ARGS, "test_trackvote", False)) or TRACKVOTE_FEATURE in getattr(acc, "features", ())
+
+
+def mm_formats(acc):
+    """The Quick Match formats ACC searches ("" Race, "jam", "showoff"), in its picks' order (ranked: none)."""
+    out = []
+    for k in qkeys(acc):
+        if not k[2] and k[1] not in out:
+            out.append(k[1])
+    return out
+
+
+def mm_events(acc, fmt):
+    """The events ACC's search takes in format FMT: a Race's {"race"}; a Jam's or Showoff's ticked trick events."""
+    return {k[0] for k in qkeys(acc) if not k[2] and k[1] == fmt}
+
+
+def mm_keys(fmt, events):
+    """The queue keys of a search in FMT on EVENTS (a match lobby's rider back in the queue: TRACKVOTE.md 6, 7)."""
+    return [("race", "", "")] if not fmt else [(e, fmt, "") for e in QUEUE_EVENTS if e in events]
+
+
+def mm_unit_events(unit, fmt):
+    """The events every account of UNIT (a queue entry: a solo searcher, or a party) takes in FMT."""
+    ev = None
+    for a, _ in unit:
+        ev = mm_events(a, fmt) if ev is None else ev & mm_events(a, fmt)
+    return ev or set()
+
+
+def mm_groups(units, fmt, need):
+    """TRACKVOTE.md 3.1, 9: qm_groups' first fit (the oldest entry anchors, never split) with the events' overlap: a
+    later entry joins when it fits the seats left and shares an event with the group so far, whose events narrow to
+    what they share. @return [(group, events), ...] (the first: the next match's)"""
+    groups, rest = [], list(units)
+    while rest:
+        g, seats, ev = [rest[0]], need - len(rest[0]), mm_unit_events(rest[0], fmt)
+        for u in rest[1:]:
+            both = ev & mm_unit_events(u, fmt)
+            if len(u) <= seats and both:
+                g.append(u)
+                seats -= len(u)
+                ev = both
+        rest = [u for u in rest if not any(u is x for x in g)]
+        groups.append((g, ev))
+    return groups
+
+
+def track_key(t):
+    """A track's key (the repeat rule, the hub log): "pack:P:ENGINE", or "TYPE:LOCATION" (the track table's row)."""
+    if int(t.get("pack", -1)) >= 0:
+        return f"pack:{t.get('pack')}:{t.get('engine', '')}"
+    return f"{t.get('type') or 'race'}:{t.get('location', 0)}"
+
+
+def mm_marathon(t):
+    """T is a Marathon run (Peak 1, Peak 2, All Peak): voted for, never drawn by Random."""
+    return t.get("type") == "marathon"
+
+
+def mm_pick_event(t, fmt):
+    """The Matchmaking tick track T of format FMT needs: "race" for a Race; a trick track's event, with the
+    backcountry's and the Marathons' points runs and Track Packs' Slopestyle under "slopestyle" (TRACKVOTE.md 3.1)."""
+    if not fmt:
+        return "race"
+    ev = track_event(t)
+    return ev if ev in ("bigair", "superpipe") else "slopestyle"
+
+
+def mm_pool(fmt, events, humans, marathons=True):
+    """TRACKVOTE.md 3.1: every track HUMANS can all ride in format FMT ("" Race, "jam", "showoff") on EVENTS: SSX 3's
+    (each track table row whose modes run FMT: the races and the backcountry's Race; the trick courses, and the
+    backcountry's trick event under Slopestyle), the Marathons (Race and Jam; MARATHONS false: none) and the Track
+    Packs courses every human has in the same conversion (pack_need). Each a track as the lobby's browser names it
+    (its type and the client's PcPackMode), with the format."""
+    mode, out = fmt or "race", []
+    for c in COURSES:
+        if mode not in c.modes or (c.type == "marathon" and (fmt == "showoff" or not marathons)):
+            continue
+        t = {"pack": -1, "location": c.location, "engine": "", "title": c.title or COURSE_TITLES[c.location],
+             "mode": pack_mode(course_event(c, mode)), "type": c.type, "format": fmt}
+        if mm_pick_event(t, fmt) in events:
+            out.append(t)
+    for row in PACKS["tracks"]:
+        if mode not in row["modes"]:
+            continue
+        t = {"pack": row["pack"], "engine": row["engine"], "title": row["title"], "location": 22,
+             "mode": pack_mode(TYPE_EVENTS["pack"][mode]), "type": "pack", "format": fmt}
+        if mm_pick_event(t, fmt) in events and all(not pack_need(a, t) for a in humans):
+            out.append(t)
+    return out
+
+
+def mm_recent(humans, lobby=None):
+    """The repeat rule's tracks (TRACKVOTE.md 3.2): each human's last 2 matchmaking tracks, the match lobby's last."""
+    out = set()
+    for a in humans:
+        out.update(a.mm_tracks[-2:])
+    if lobby is not None and lobby.last_track:
+        out.add(track_key(lobby.last_track))
+    return out
+
+
+def mm_random_pool(pool, cards, recent):
+    """Random's tracks (TRACKVOTE.md 3.3): never a Marathon, none on the ballot (CARDS); the repeat rule's (RECENT)
+    left out while another is left."""
+    on = {track_key(t) for t in cards}
+    left = [t for t in pool if not mm_marathon(t) and track_key(t) not in on]
+    return [t for t in left if track_key(t) not in recent] or left
+
+
+def mm_ballot(fmt, events, humans, lobby=None):
+    """TRACKVOTE.md 3.2-3.3: 2 tracks of the pool (the repeat rule while 2 or more are left; at most one Marathon, on
+    --marathon-share of the ballots whose pool has one), then Random when a track is left for it.
+    @return [{"option": 0, "track", "marathon"}, {"option": 1, ...}, {"option": 2, "random": True}]"""
+    pool = mm_pool(fmt, events, humans)
+    recent = mm_recent(humans, lobby)
+    fresh = [t for t in pool if track_key(t) not in recent]
+    cands = fresh if len(fresh) >= 2 else pool
+    mara = [t for t in cands if mm_marathon(t)]
+    with_m = bool(mara) and VOTE_RNG.random() < ARGS.marathon_share
+    short = [t for t in cands if not mm_marathon(t)]
+    if len(short) < (1 if with_m else 2):
+        short = [t for t in pool if not mm_marathon(t)]
+    cards = VOTE_RNG.sample(short, min(1 if with_m else 2, len(short))) + ([VOTE_RNG.choice(mara)] if with_m else [])
+    VOTE_RNG.shuffle(cards)
+    opts = [{"option": i, "track": t, "marathon": mm_marathon(t)} for i, t in enumerate(cards)]
+    if mm_random_pool(pool, cards, recent):
+        opts.append({"option": len(opts), "random": True})
+    return opts
+
+
+def mm_rules(track, fmt):
+    """A matchmade match's rules: the event's defaults (Quick Match's: rules_default); a Race fills with AI riders on
+    every race track (the backcountry's Race too: TRACKVOTE.md 6; a lobby's default there stays off), a Marathon run
+    is humans only by its event."""
+    ev = track_event(track)
+    r = rules_default(ev, fmt or "jam", int(track.get("location", 0)))
+    if ev == "race":
+        r["ai"] = 1
+    return r
+
+
+class Pending:
+    """A matchmade match while it votes (TRACKVOTE.md 4-6): the race id it reserved (its race keeps it), its format
+    and events (what every human ticked), its humans in line-up order (each one's events, search start and ticket:
+    back to the queue at its place), the ballot, the votes (account id -> option), the end (monotonic); LOBBY its
+    match lobby (None: from the queue). From its start it holds a race server slot (at_cap)."""
+
+    def __init__(self, humans, fmt, events, joined, lobby=None):
+        self.id = S.next_race
+        S.next_race += 1
+        self.fmt, self.events, self.lobby = fmt, set(events), lobby
+        self.humans = list(humans)
+        self.joined = dict(joined)              # account id -> (search start (monotonic), ticket or None)
+        self.events_of = {a.id: mm_events(a, fmt) or set(events) for a in humans}
+        self.options = mm_ballot(fmt, self.events, self.humans, lobby)
+        self.votes = {}
+        self.opened = time.monotonic()
+        self.ends = self.opened + ARGS.track_vote
+        self.state = "voting"                   # voting, decided, closed
+        self.winner, self.track, self.drawn = -1, None, ""
+
+    def need(self):
+        return 2 if self.fmt == "showoff" else 6
+
+    def fewest(self):
+        """Quick Match's fewest humans for the format (LINEUPS: a Race 1, a Jam or Showoff 2)."""
+        return LINEUPS.get(self.fmt, LINEUPS[""])[3]
+
+    def open_slots(self):
+        return max(0, self.need() - len(self.humans)) if self.state == "voting" else 0
+
+    def cards(self):
+        return [o["track"] for o in self.options if "track" in o]
+
+    def option_json(self, o):
+        voters = [a.id for a in self.humans if self.votes.get(a.id) == o["option"]]
+        t = o.get("track")
+        return {"option": o["option"], "random": bool(o.get("random")), "marathon": bool(o.get("marathon")),
+                "track": t, "event": track_event(t) if t else "", "count": len(voters), "voters": voters}
+
+    def vote_json(self, acc):
+        """match.found's `vote` (HUB.md 63.3)."""
+        out = {"id": self.id, "state": self.state, "format": self.fmt or "race",
+               "events": [e for e in QUEUE_EVENTS if e in self.events],
+               "options": [self.option_json(o) for o in self.options],
+               "ends_in_ms": max(0, int((self.ends - time.monotonic()) * 1000)) if self.state == "voting" else 0,
+               "seconds": ARGS.track_vote,
+               "votes": [{"id": a.id, "option": self.votes[a.id]} for a in self.humans if a.id in self.votes],
+               "mine": self.votes.get(acc.id, -1) if acc is not None else -1,
+               "open_slots": self.open_slots(), "full": len(self.humans) >= self.need()}
+        if self.state == "decided":
+            out.update(winner=self.winner, track=self.track, drawn=self.drawn)
+        return out
+
+    def match_json(self, acc):
+        """match.found's `match` while it votes: the humans so far (their characters as the race will assign them,
+        their rank chips), no track until decided, Loading after the vote's time left and the reveal."""
+        riders = [member_json(a, i + 1, c) for i, (a, c) in enumerate(zip(self.humans, assign(self.humans)))]
+        if RECORDS is not None and len(self.humans) >= 2:
+            lad = "race" if not self.fmt else "freestyle"
+            for row, a in zip(riders, self.humans):
+                r = ranked_rank_short(a, lad) or {}
+                pl = r.get("placement") or {}
+                row["rank"] = r.get("label") or (f"Placement {pl['played']}/{pl['of']}" if pl else "")
+        left = max(0.0, self.ends - time.monotonic()) if self.state == "voting" else 0.0
+        region = ARGS.region if ARGS.alpha else "Local (stub)"
+        return {"id": self.id, "from_lobby": self.lobby is not None, "matchmade": True, "format": self.fmt or "race",
+                "track": self.track, "server": region, "ping_ms": 1, "starts_in_ms": int((left + REVEAL_S) * 1000),
+                "riders": riders, "vote": self.vote_json(acc)}
+
+    def push(self, kind, extra=None, skip=()):
+        for a in self.humans:
+            if a not in skip:
+                S.push(a, kind, dict(extra or {}, match=self.match_json(a)))
+
+
+def mm_found_pick(fmt, events, track=None):
+    """queue.status found's `pick` for a match in FMT (round MM's shape): the decided track's tick, else the first of
+    EVENTS."""
+    ev = mm_pick_event(track, fmt) if track is not None else next((e for e in QUEUE_EVENTS if e in events), "race")
+    return pick_json((ev, fmt, ""))
+
+
+def mm_start(rows, fmt, events):
+    """queue_step's group ROWS ([(account, joined)], out of the queue, tickets kept) in format FMT on EVENTS: a vote
+    when every human's client has the vote's screens (TRACKVOTE.md 4), else today's start on a random track of the
+    pool, never a Marathon (section 8: a mixed match keeps Race Again). --track (tests): its course and no vote."""
+    group = [a for a, _ in rows]
+    if ARGS.track is None and all(has_trackvote(a) for a in group):
+        p = Pending(group, fmt, events, {a.id: (j, a.ticket) for a, j in rows})
+        for a in group:
+            a.ticket, a.pending = None, p
+            S.push(a, "queue.status", {"queue": dict(queue_json(a), state="found", pick=mm_found_pick(fmt, events))})
+        S.pending[p.id] = p
+        log(f"match {p.id}: {MM_FORMATS[fmt]} ({', '.join(e for e in QUEUE_EVENTS if e in events)}): "
+            f"{', '.join(a.name for a in group)}; the vote: {mm_options_text(p)}; {ARGS.track_vote:.0f} s"
+            + (f", {p.open_slots()} open" if p.open_slots() else ""))
+        p.push("match.found")
+        pending_timer(p)
+        return
+    pool = [] if ARGS.track is not None else mm_pool(fmt, events, group, marathons=False)
+    ev = next((e for e in QUEUE_EVENTS if e in events), "race")
+    track = VOTE_RNG.choice(pool) if pool else queue_track((ev, fmt, ""))
+    for a in group:
+        a.ticket = None
+        S.push(a, "queue.status", {"queue": dict(queue_json(a), state="found",
+                                                 pick=mm_found_pick(fmt, events, track if pool else None))})
+    ai = 6 - len(group) if track_event(track) == "race" else 0
+    log(f"quick match ({MM_FORMATS[fmt]}; {track['title']}{'' if pool else ', its first course'}"
+        f"{'; no vote: an older client' if pool else ''}): {', '.join(a.name for a in group)} + {ai} AI")
+    start_race(group, track, None, mm_rules(track, fmt) if pool else rules_default(ev, fmt or "jam"))
+
+
+def mm_options_text(p):
+    return " | ".join("Random" if o.get("random") else o["track"]["title"] + (" (Marathon)" if o.get("marathon")
+                                                                              else "") for o in p.options)
+
+
+def pending_timer(p):
+    """The vote's end in its time left (round SF's daemon_timer: it never holds the exit; timers_stop cancels it
+    between --self-test's suites; the self-test replaces it: its fake clock ends votes through queue_step)."""
+    daemon_timer(max(0.05, p.ends - time.monotonic()), lambda: pending_due(p))
+
+
+def pending_due(p):
+    with LOCK:
+        if p.state != "voting":
+            return
+        if time.monotonic() < p.ends - 0.05:
+            pending_timer(p)
+        else:
+            pending_decide(p)
+
+
+def pending_step():
+    """queue_step's part (under LOCK): a vote past its end is decided (pending_timer's back-up)."""
+    now = time.monotonic()
+    for p in list(S.pending.values()):
+        if p.state == "voting" and now >= p.ends:
+            pending_decide(p)
+
+
+def pending_fill():
+    """TRACKVOTE.md 5: before any new match forms, searchers join an open vote (a free human slot) in their format:
+    in queue order, an entry whose clients all have the vote's screens, that fits whole (a party), shares the match's
+    events and can ride both tracks on its ballot (their ticks, their Track Packs). Its slot takes an AI rider's
+    place. Under LOCK."""
+    for p in list(S.pending.values()):
+        if p.state != "voting" or not p.open_slots():
+            continue
+        need = {mm_pick_event(t, p.fmt) for t in p.cards()}
+        for u in qm_units([(a, j) for a, j in S.queue if p.fmt in mm_formats(a)]):
+            accs = [a for a, _ in u]
+            ev = mm_unit_events(u, p.fmt)
+            if len(accs) > p.open_slots() or not all(has_trackvote(a) for a in accs) or not ev & p.events \
+                    or not need <= ev or any(pack_need(a, t) for a in accs for t in p.cards()):
+                continue
+            S.queue = [e for e in S.queue if e[0] not in accs]
+            p.events &= ev
+            for a, j in u:
+                p.joined[a.id] = (j, a.ticket)
+                p.events_of[a.id] = mm_events(a, p.fmt)
+                p.humans.append(a)
+                a.ticket, a.pending = None, p
+                S.push(a, "queue.status", {"queue": dict(queue_json(a), state="found",
+                                                         pick=mm_found_pick(p.fmt, p.events))})
+            log(f"match {p.id}: {', '.join(a.name for a in accs)} joined the vote ({len(p.humans)} of {p.need()}, "
+                f"{max(0.0, p.ends - time.monotonic()):.0f} s left)")
+            for a in accs:
+                S.push(a, "match.found", {"match": p.match_json(a)})
+            p.push("match.vote", skip=accs)
+            if not p.open_slots():
+                break
+
+
+def pending_vote(acc, pid, body):
+    """POST /v1/matches/{id}/vote {option}: ACC's vote (changed any time until the end; a party votes as
+    individuals). The vote ends at once when the match is full and every human has voted. @return the reply"""
+    p = S.pending.get(pid)
+    if p is None or acc not in p.humans or p.state != "voting":
+        raise Fail(409, "not_allowed", "The vote is closed.")
+    opt = body.get("option")
+    if not isinstance(opt, int) or isinstance(opt, bool) or not any(o["option"] == opt for o in p.options):
+        raise Fail(400, "bad_request", "option: one of the ballot's.")
+    p.votes[acc.id] = opt
+    if len(p.humans) >= p.need() and all(a.id in p.votes for a in p.humans):
+        pending_decide(p, early=True)
+    else:
+        p.push("match.vote")
+    return {"match": p.match_json(acc)}
+
+
+def pending_leave(acc):
+    """TRACKVOTE.md 6: ACC leaves the vote it is in (Back on the vote screen: POST /v1/matches/{id}/leave, or DELETE
+    /v1/queue), its party whole; no cooldown (no race started: a cancelled search). A match lobby's rider leaves the
+    lobby too. Below the format's fewest humans (a Jam or Showoff under 2) the match closes: the others back to the
+    queue at their place. @return whether ACC was in a vote"""
+    p = acc.pending
+    if p is None or p.state != "voting":
+        return False
+    pt = party_of(acc)
+    out = [a for a in p.humans if a is acc or (pt is not None and party_of(a) is pt)]
+    for a in out:
+        p.humans.remove(a)
+        p.votes.pop(a.id, None)
+        p.joined.pop(a.id, None)
+        a.pending = None
+        if a is not acc:
+            S.push(a, "match.cancelled", {"match_id": p.id, "reason": f"{acc.name} left the match."})
+            S.push(a, "queue.status", {"queue": dict(queue_json(a), state="idle")})
+        if p.lobby is not None and a.lobby is p.lobby:
+            p.lobby.remove(a, party_move=True)
+    log(f"match {p.id}: {', '.join(a.name for a in out)} left the vote ({len(p.humans)} left)")
+    if len(p.humans) < p.fewest():
+        pending_close(p, "Too few riders left: searching again.")
+    else:
+        p.push("match.vote")
+    return True
+
+
+def pending_close(p, reason):
+    """A vote ends without a race (TRACKVOTE.md 6): its slot freed, its humans back in the queue at their place (each
+    search's start and ticket kept; a match lobby's riders from the vote's start, in its format and their events),
+    told by match.cancelled (REASON) and queue.status; its match lobby closes."""
+    p.state = "closed"
+    S.pending.pop(p.id, None)
+    log(f"match {p.id}: closed ({reason})" + (f"; back to searching: {', '.join(a.name for a in p.humans)}"
+                                               if p.humans else ""))
+    if p.lobby is not None:
+        mm_lobby_close(p.lobby, "")
+    tickets = {}
+    for a in p.humans:
+        a.pending = None
+        j, t = p.joined.get(a.id, (time.monotonic(), None))
+        pt = party_of(a)
+        if t is None:
+            t = tickets.get(pt.id) if pt is not None and pt.id in tickets else None
+        if t is None:
+            t = S.next_ticket
+            S.next_ticket += 1
+        if pt is not None:
+            tickets.setdefault(pt.id, t)
+        a.queue_keys = mm_keys(p.fmt, p.events_of.get(a.id) or p.events) if p.lobby is not None else a.queue_keys
+        a.ticket = t
+        S.queue.append((a, j))
+        S.push(a, "match.cancelled", {"match_id": p.id, "reason": reason})
+    S.queue.sort(key=lambda e: e[1])
+    for a in p.humans:
+        S.push(a, "queue.status", {"queue": queue_json(a)})
+
+
+def pending_decide(p, early=False):
+    """The vote's end (TRACKVOTE.md 4): the most votes win, a tie a fair draw among the tied cards, no votes a draw
+    among all; a Random win draws its track (never a Marathon, none on the ballot). match.decided to every human;
+    the race server starts now and race.ready comes after the reveal (REVEAL_S). The hub log names the options, the
+    votes and the winner."""
+    p.state = "decided"
+    S.pending.pop(p.id, None)
+    if len(p.humans) < p.fewest():
+        p.state = "voting"
+        return pending_close(p, "Too few riders left: searching again.")
+    tally = {o["option"]: 0 for o in p.options}
+    for v in p.votes.values():
+        tally[v] = tally.get(v, 0) + 1
+    best = max(tally.values())
+    tied = [o for o in p.options if tally[o["option"]] == best]
+    win = VOTE_RNG.choice(tied)
+    if win.get("random"):
+        pool = mm_random_pool(mm_pool(p.fmt, p.events, p.humans, marathons=False), p.cards(),
+                              mm_recent(p.humans, p.lobby))
+        track = VOTE_RNG.choice(pool or p.cards())
+    else:
+        track = win["track"]
+    p.winner, p.track = win["option"], track
+    p.drawn = "none" if best == 0 else "tie" if len(tied) > 1 else ""
+    log(f"match {p.id}: the vote {'ended early' if early else 'ended'}: "
+        + ", ".join(f"{'Random' if o.get('random') else o['track']['title']} {tally[o['option']]}"
+                    for o in p.options)
+        + f"; the winner: {'Random' if win.get('random') else track['title']}"
+        + (f" ({'no votes' if best == 0 else 'a tie'}: drawn)" if p.drawn else "")
+        + (f", drawn: {track['title']}" if win.get("random") else "") + f" [{track_key(track)}]")
+    for a in p.humans:
+        a.pending = None
+        a.mm_tracks = (a.mm_tracks + [track_key(track)])[-2:]
+    lb = p.lobby
+    if lb is not None:                          # the match lobby takes its joiners
+        for a in p.humans:
+            if a.lobby is not lb:
+                mm_lobby_add(lb, a)
+    p.push("match.decided", {"match_id": p.id, "option": p.winner, "track": track, "random": bool(win.get("random"))})
+    try:
+        r = start_race(list(p.humans), track, lb, mm_rules(track, p.fmt), vote=p)
+        r.mm_fmt, r.mm_events_of = p.fmt, dict(p.events_of)
+    except Fail as f:                           # (the slot was reserved: maintenance, or a refused descriptor)
+        log(f"match {p.id}: not started: {f.message}")
+        for a in p.humans:
+            a.race = None
+            S.push(a, "match.cancelled", {"match_id": p.id, "reason": f.message})
+            S.push(a, "queue.status", {"queue": dict(queue_json(a), state="idle")})
+        if lb is not None:
+            mm_lobby_close(lb, "")
+
+
+# ---- the match lobby (TRACKVOTE.md 7) ----
+
+def mm_code():
+    """A match lobby's code (never --code's: a test's private lobby keeps it; nobody joins a match lobby by code)."""
+    while True:
+        c = "".join(secrets.choice(CODE_CHARS) for _ in range(6))
+        if c not in S.lobbies and c != ARGS.code:
+            return c
+
+
+def mm_lobby_add(lb, a):
+    """A in match lobby LB (a joiner of its vote, or a rider of its first match: `where` set by mm_after_race)."""
+    lb.members.append([a, time.monotonic(), False, 0])
+    lb.where[a.id] = "again"
+    a.lobby = lb
+
+
+def mm_left_row(lb, a):
+    row = member_json(a, 0)
+    row.update(where="left")
+    return row
+
+
+def mm_after_race(race, outcome):
+    """TRACKVOTE.md 7: a voted match's riders go on to its match lobby (made at its first match's end, the same one
+    after each next match): every rider still in the race at its end (not out by a leave), each `where` "results"
+    until its client says its lobby screen opened (POST /v1/lobbies/{id}/back); the riders who left are listed
+    "left". The next vote: mm_lobby_step."""
+    now = time.monotonic()
+    # (--test-trackvote: hub_bots.py's HTTP-only riders, AUTO at every race's end, stay while their stream is open)
+    left = {i for i in getattr(race, "left_ids", set())
+            if not ARGS.test_trackvote or getattr(S.accounts.get(i), "events", None) is None}
+    stay = [a for a in race.humans if a.race is race and a.id not in left and a.pending is None and not a.ticket
+            and (a.lobby is None or a.lobby is race.lobby)]
+    gone = [a for a in race.humans if a not in stay]
+    lb = race.lobby if race.lobby is not None and race.lobby.code in S.lobbies else None
+    settings = {"track": race.track, "rules": race.rules, "event": race.event, "empty_slots": 0, "visibility": 0}
+    if lb is None:
+        if not stay:
+            return
+        lb = Lobby(stay[0], settings, mm_code())
+        lb.members, lb.matchmade = [], True
+        S.lobbies[lb.code] = lb
+        log(f"lobby {lb.code}: the match lobby of race {race.id} ({MM_FORMATS[getattr(race, 'mm_fmt', '')]}): "
+            f"{', '.join(a.name for a in stay)}")
+    lb.state, lb.race, lb.race_ended, lb.settings = "closing", None, now, settings
+    for a in [m[0] for m in lb.members if m[0] not in stay]:
+        lb.remove(a, why="You left the match.")
+    if not lb.members and not stay:
+        S.lobbies.pop(lb.code, None)
+        return
+    for a in stay:
+        if a.lobby is not lb:
+            mm_lobby_add(lb, a)
+    if lb.host not in stay:
+        lb.host = stay[0]
+    lb.state, lb.first_back, lb.next_due = "open", 0.0, False
+    lb.where = {a.id: "results" for a in stay}
+    lb.left_rows = [mm_left_row(lb, a) for a in gone]
+    lb.fmt = getattr(race, "mm_fmt", "")
+    lb.events_of = {a.id: set(getattr(race, "mm_events_of", {}).get(a.id) or {"race"}) for a in stay}
+    lb.last_track, lb.last_race = race.track, race.id
+    log(f"lobby {lb.code}: after race {race.id} ({outcome}): {', '.join(a.name for a in stay)} on the results"
+        + (f"; left: {', '.join(a.name for a in gone)}" if gone else ""))
+    lb.broadcast()
+
+
+def mm_lobby_due(lb):
+    """When the match lobby's next vote starts at the latest: --again-wait s after its first rider got back (with
+    nobody back, after VOTE_BACK_CAP s more: the podium and the results, however slow)."""
+    return (lb.first_back or (lb.race_ended + VOTE_BACK_CAP)) + ARGS.again_wait
+
+
+def mm_lobby_json(lb):
+    """A match lobby as lobby.updated gives it (HUB.md 63.4): no host, no settings to change; each rider's `where`."""
+    accs = [m[0] for m in lb.members]
+    rows = [dict(member_json(a, i + 1, c), where=lb.where.get(a.id, "results"))
+            for i, (a, c) in enumerate(zip(accs, assign(accs)))]
+    due = mm_lobby_due(lb) if lb.state == "open" else 0.0
+    evs = set().union(*lb.events_of.values()) if lb.events_of else set()
+    for a in accs:
+        evs &= lb.events_of.get(a.id, evs)
+    return {"id": lb.id, "code": lb.code, "state": lb.state, "matchmade": True, "settings": lb.settings,
+            "format": lb.fmt or "race", "events": [e for e in QUEUE_EVENTS if e in evs], "last_race": lb.last_race,
+            "next_in_ms": int(max(0.0, due - time.monotonic()) * 1000) if lb.first_back and lb.state == "open"
+            else -1, "members": rows + list(lb.left_rows)}
+
+
+def mm_back(lb, acc):
+    """POST /v1/lobbies/{id}/back: ACC's lobby screen opened after the match (the 45 s count starts at the first)."""
+    if lb.state == "open" and lb.where.get(acc.id) == "results":
+        lb.where[acc.id] = "back"
+        if not lb.first_back:
+            lb.first_back = time.monotonic()
+            log(f"lobby {lb.code}: {acc.name} is back first: the next vote in {ARGS.again_wait:.0f} s at the latest")
+        lb.broadcast()
+    return {"lobby": lb.json()}
+
+
+def mm_again(lb, acc, yes):
+    """POST /v1/lobbies/{id}/again {yes}: Go again (true) or Leave (false: out of the lobby, to the Play tab; no
+    penalty). Either counts as back."""
+    if lb.state != "open":
+        raise Fail(409, "not_allowed", "Your group's next match has started.")
+    if not lb.first_back:
+        lb.first_back = time.monotonic()
+    if not yes:
+        log(f"lobby {lb.code}: {acc.name} leaves")
+        lb.remove(acc)
+        return {"lobby": {"state": "none"}}
+    lb.where[acc.id] = "again"
+    log(f"lobby {lb.code}: {acc.name} goes again")
+    lb.broadcast()
+    mm_lobby_check(lb)
+    return {"lobby": lb.json() if acc.lobby is lb else {"state": "none"}}
+
+
+def mm_lobby_check(lb):
+    """After a pick or a leave (the lobby open): every rider picked Go again: the next vote now; too few riders for the
+    format (a Jam or Showoff with one) and all of them going again: back to the queue at once, the lobby closed."""
+    if not lb.matchmade or lb.state != "open" or not lb.members:
+        return
+    accs = [m[0] for m in lb.members]
+    picked = all(lb.where.get(a.id) == "again" for a in accs)
+    if len(accs) < LINEUPS.get(lb.fmt, LINEUPS[""])[3]:
+        if picked:
+            mm_requeue(lb, accs, "Too few riders to go again: searching again.")
+        return
+    if picked:
+        lb.next_due = True
+        mm_lobby_step()
+
+
+def mm_requeue(lb, accs, reason):
+    """ACCS of match lobby LB back in the queue in its format, with their own events (a new search), LB closed."""
+    lb.state = "closing"
+    now = time.monotonic()
+    for a in accs:
+        a.queue_keys = mm_keys(lb.fmt, lb.events_of.get(a.id, {"race"}))
+    mm_lobby_close(lb, reason)
+    for a in accs:
+        a.ticket = S.next_ticket
+        S.next_ticket += 1
+        S.queue.append((a, now))
+        S.push(a, "queue.status", {"queue": queue_json(a)})
+    log(f"lobby {lb.code}: {', '.join(a.name for a in accs)} back to searching ({MM_FORMATS[lb.fmt]}: {reason})")
+
+
+def mm_lobby_close(lb, reason):
+    """LB's riders out (lobby.left with REASON when one is given), the lobby gone."""
+    lb.state = "closing"
+    for a in [m[0] for m in lb.members]:
+        lb.remove(a, why=reason, party_move=True)
+    S.lobbies.pop(lb.code, None)
+
+
+def mm_lobby_step():
+    """queue_step's part (under LOCK): a match lobby whose riders all picked, or past mm_lobby_due, starts its next
+    vote once a race server slot is free (mm_lobby_next)."""
+    now = time.monotonic()
+    for lb in list(S.lobbies.values()):
+        if not lb.matchmade or lb.state != "open":
+            continue
+        if not lb.next_due and now >= mm_lobby_due(lb):
+            lb.next_due = True
+        if lb.next_due and not at_cap():
+            mm_lobby_next(lb)
+
+
+def mm_lobby_next(lb):
+    """TRACKVOTE.md 7: the match lobby's next match: its Go again riders vote (an open match: matchmaking fills the
+    free slots, a Race's AI the rest); the riders still on the results, or back without a pick, are left out
+    (lobby.left: "Your group started the next race."; the Play tab). Too few for the format: back to the queue."""
+    again = [m[0] for m in lb.members if lb.where.get(m[0].id) == "again"]
+    lb.state = "starting"
+    for a in [m[0] for m in lb.members if m[0] not in again]:
+        log(f"lobby {lb.code}: {a.name} left out ({lb.where.get(a.id, 'results')}): the next race started")
+        lb.remove(a, why="Your group started the next race.")
+    lb.left_rows = []
+    if len(again) < LINEUPS.get(lb.fmt, LINEUPS[""])[3]:
+        if again:
+            lb.state = "open"
+            return mm_requeue(lb, again, "Too few riders to go again: searching again.")
+        return mm_lobby_close(lb, "")
+    events = None
+    for a in again:
+        mine = lb.events_of.get(a.id) or {"race"}
+        events = set(mine) if events is None else events & mine
+    events = events or set().union(*(lb.events_of.get(a.id, set()) for a in again))
+    now = time.monotonic()
+    for a in again:
+        a.queue_keys = mm_keys(lb.fmt, lb.events_of.get(a.id) or events)
+    p = Pending(again, lb.fmt, events, {a.id: (now, None) for a in again}, lobby=lb)
+    for a in again:
+        a.pending = p
+    S.pending[p.id] = p
+    log(f"match {p.id}: lobby {lb.code} goes again ({MM_FORMATS[lb.fmt]}): {', '.join(a.name for a in again)}; "
+        f"the vote: {mm_options_text(p)}; {ARGS.track_vote:.0f} s" + (f", {p.open_slots()} open" if p.open_slots()
+                                                                      else ""))
+    lb.broadcast()
+    p.push("match.found")
+    pending_timer(p)
+
+
+def mm_admin_text():
+    """The admin socket's `races` adds the votes and the match lobbies (round TV1)."""
+    rows = [f"  match {p.id}: voting, {MM_FORMATS[p.fmt]}, {max(0.0, p.ends - time.monotonic()):.0f} s left, "
+            f"{', '.join(a.name for a in p.humans)}; {mm_options_text(p)}; votes "
+            + (", ".join(f"{a.name} {p.votes[a.id]}" for a in p.humans if a.id in p.votes) or "none")
+            + (f" (lobby {p.lobby.code})" if p.lobby else "") for p in S.pending.values()]
+    rows += [f"  lobby {lb.code}: matchmade {MM_FORMATS[lb.fmt]}, {lb.state}, "
+             + ", ".join(f"{m[0].name} {lb.where.get(m[0].id, '-')}" for m in lb.members)
+             for lb in S.lobbies.values() if lb.matchmade]
+    return "\n".join(rows)
 
 
 # ---- the HTTP API ---------------------------------------------------------------------------------------------------
@@ -15818,6 +17064,7 @@ def check_client(acc, build, data, gated):
     and "need" / "need_label" (the first --builds id, the current release)."""
     if acc is not None:
         acc.build, acc.data = build[:64], data[:16]
+        acc.features = features_of(FEATURES.get())     # round TV1: its client's features (X-SSX3-Features)
     if ARGS.builds and ARGS.builds != "*" and build not in ARGS.builds.split(","):
         need = ARGS.builds.split(",")[0]
         raise Fail(426, "old_build", f"You have {build_label(build)}; the server needs {build_label(need)}. "
@@ -15886,6 +17133,8 @@ def look_changed(acc):
 
 
 def leave_everything(acc):
+    if acc.pending is not None:                 # round TV1: a vote (its party whole)
+        pending_leave(acc)
     if acc.ticket:
         S.queue[:] = [e for e in S.queue if e[0] is not acc]
         acc.ticket = None
@@ -15908,6 +17157,9 @@ def drop_stale(acc, why, keep_race=True, boot=False):
             log(f"party {p.id}: {acc.id}'s game restarted ({why}); kept for its race, leaves at its end")
         else:
             party_leave(acc, f"{acc.name} left the party", "You left the party: your game restarted")
+    if acc.pending is not None:                 # round TV1: the vote it was in
+        log(f"match {acc.pending.id}: {acc.name} leaves the vote ({why})")
+        pending_leave(acc)
     if acc.ticket:
         S.queue[:] = [e for e in S.queue if e[0] is not acc]
         acc.ticket = None
@@ -16023,6 +17275,8 @@ def route(method, path, acc, body):
             return party_queue(party_of(acc), acc, body)
         if acc.lobby:                           # round HL (fork issue #6): the client searches from the hub only
             drop_stale(acc, "Quick Match from the hub", keep_race=False)
+        if acc.pending is not None:             # round TV1: a search from a vote leaves the vote first
+            pending_leave(acc)
         riders_of(body, acc)
         picks = body.get("picks") is not None
         keys, ranked = queue_request(body)      # round MM (HUB.md 57): `picks`, or the old single search
@@ -16059,8 +17313,27 @@ def route(method, path, acc, body):
     if p == ["v1", "queue", "unranked"] and method == "POST":     # round R2: "Race unranked with them?"
         return ranked_unranked_yes(acc)
     if p[:2] == ["v1", "queue"] and method == "DELETE":
+        if acc.pending is not None:             # round TV1: Back on the vote screen (an older client's Match found)
+            pending_leave(acc)
         queue_cancel(acc) if acc.ticket else None     # (round S2: any member cancels the party's entry)
         return {"queue": queue_json(acc)}
+    if len(p) in (3, 4) and p[:2] == ["v1", "matches"]:      # round TV1 (HUB.md 63.3): a match voting
+        mid = int(p[2]) if p[2].isascii() and p[2].isdigit() and len(p[2]) < 10 else -1
+        if len(p) == 3 and method == "GET":
+            pm = S.pending.get(mid)
+            if pm is not None and acc in pm.humans:
+                return {"match": pm.match_json(acc)}
+            r = S.races.get(mid)
+            if r is not None and acc in r.humans:
+                return {"match": r.match_json()}
+            raise Fail(404, "not_found", "No such match.")
+        if len(p) == 4 and p[3] == "vote" and method == "POST":
+            return pending_vote(acc, mid, body)
+        if len(p) == 4 and p[3] == "leave" and method == "POST":
+            if acc.pending is None or acc.pending.id != mid:
+                raise Fail(409, "not_allowed", "You are not in that match's vote.")
+            pending_leave(acc)
+            return {"queue": queue_json(acc)}
     if p == ["v1", "lobbies"] and method == "POST":
         pt = party_of(acc)
         if pt is not None:                      # round S2 (SOCIAL.md 4.5): the leader makes it, the party in it
@@ -16124,8 +17397,25 @@ def route(method, path, acc, body):
             return lobby_join(lb, acc, body, "code")    # (round S1: one function with Friends' join)
         lb = acc.lobby
         if lb is None or str(lb.id) != p[2] or verb not in ("leave", "look", "ready", "settings", "kick", "start",
-                                                             "end"):
+                                                             "end", "back", "again"):
             raise Fail(409, "not_allowed", "You are not in that lobby.")
+        if lb.matchmade and verb != "look":     # round TV1 (HUB.md 63.4): a match lobby: back, Go again, Leave
+            if verb == "back" and method == "POST":
+                return mm_back(lb, acc)
+            if verb == "again" and method == "POST":
+                return mm_again(lb, acc, bool(body.get("yes")))
+            if verb == "leave":
+                if acc.pending is not None:
+                    pending_leave(acc)
+                elif lb.state == "open":
+                    mm_again(lb, acc, False)
+                else:
+                    lb.remove(acc)
+                    log(f"lobby {lb.code}: {acc.name} left")
+                return {"lobby": {"state": "none"}}
+            raise Fail(409, "not_allowed", "A match lobby has no host: Go again or Leave.")
+        if verb in ("back", "again"):
+            raise Fail(409, "not_allowed", "Only a match lobby has that.")
         if verb == "leave":
             pt = party_of(acc)
             if pt is not None and acc is pt.leader:     # round S2 (SOCIAL.md 4.5): the party leaves with its leader
@@ -16400,6 +17690,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.replays_call(method, path)                  # round RP2: replays (results.db)
         BUILD.set(self.headers.get("X-SSX3-Build", "")[:64])
         DATA.set(self.headers.get("X-SSX3-Data", "")[:16])
+        FEATURES.set(self.headers.get("X-SSX3-Features", "")[:256])     # round TV1 (HUB.md 63.1)
         if path == "/v1/auth/dev" and method == "POST" and ARGS.alpha:      # round AH: no test names in the alpha
             return self.reply(404, {"error": "not_found", "message": "No call POST /v1/auth/dev."})
         if path == "/v1/auth/dev" and method == "POST":
@@ -18690,6 +19981,16 @@ def main():
     ap.add_argument("--runs", default=os.path.join(tempfile.gettempdir(), "ssx3_hub"))
     ap.add_argument("--ai-fill", type=float, default=60, help="Quick Match: AI riders fill after S s (default 60)")
     ap.add_argument("--vote", type=float, default=20, help="the Race Again vote's seconds (default 20)")
+    # round TV1 (docs/online/TRACKVOTE.md; HUB.md 63): matchmaking's track vote and the match lobby
+    ap.add_argument("--track-vote", type=float, default=15,
+                    help="matchmaking's track vote: its seconds (default 15; it ends sooner when full and all voted)")
+    ap.add_argument("--marathon-share", type=float, default=0.15,
+                    help="the share of Race and Jam ballots with a Marathon card (default 0.15: about 1 in 6)")
+    ap.add_argument("--again-wait", type=float, default=45,
+                    help="a match lobby's next vote at the latest this long after its first rider got back (45)")
+    ap.add_argument("--test-trackvote", action="store_true",
+                    help="tests only: every client counts as one with the vote's screens (X-SSX3-Features), and an "
+                    "HTTP-only rider (hub_bots.py: AUTO at each race's end) stays for the match lobby")
     ap.add_argument("--race-ports", default="37400", metavar="A[-B]",
                     help="the race servers' UDP ports: A and up (100 in turn), or round AH's range A-B (each race the "
                          "first free one; --max-races at most B - A + 1)")
@@ -18904,7 +20205,7 @@ def main():
             for suite in (self_test, auth_self_test, presence_self_test, alpha_self_test, tracks_self_test,
                           records_self_test, xp_self_test, ranked_self_test, rated_self_test, inputlog_self_test,
                           replays_self_test, internal_self_test, sandbox_self_test, packs_self_test,
-                          social_self_test, party_self_test, matchmaking_self_test):
+                          social_self_test, party_self_test, matchmaking_self_test, trackvote_self_test):
                 try:
                     if suite():
                         return 1

@@ -46,6 +46,13 @@ first role sends NAME a friend request (a request from NAME is accepted as any o
 once NAME has joined it from Friends (N + 1 riders), no bot votes on a race's results (the party stays in the hub),
 and after its race the leader invites NAME back once NAME has left the party and shows in the hub (the client's
 invite banner and acceptinvite); 3 s after NAME is back, the other members leave (a party move NAME reads as a toast).
+
+Round TV1 (HUB.md 63; tests only): --trackvote FMT[:EVENTS] makes each bot a client with the vote's screens (it sends
+X-SSX3-Features: trackvote) that searches matchmaking's FMT (race, jam, showoff; EVENTS: slopestyle.bigair.superpipe,
+the default all three) once a game client searches (--queue's start); in each vote it votes --vote-for's choice
+(comma-separated, one per vote, the last repeats: random, marathon (the Marathon card, else Random), 0, 1, none);
+after each match it says its lobby screen opened (POST /v1/lobbies/{id}/back) and goes again --again times (then
+Leave). It logs each match.found, match.vote, match.decided, match.cancelled and each match lobby's riders.
 """
 import argparse
 import json
@@ -65,6 +72,8 @@ SOCIAL = {}                                     # round S1: each bot's state in 
 RIDES = {}                                      # round S2: each bot's races so far (--lead-party --matches)
 VOTES = {}                                      # round R5A: each race's party members that have voted themselves
 VOTES_CV = threading.Condition()                # (the leader's vote waits on it: party_results)
+TV = {}                                         # round TV1: each bot's id, votes cast, lobbies gone again from
+FEATURES = []                                   # round TV1: X-SSX3-Features' value (--trackvote)
 
 
 def say(role, msg):
@@ -74,6 +83,8 @@ def say(role, msg):
 
 def call(hub, method, path, body=None, token=""):
     h = {"Content-Type": "application/json", "X-SSX3-Build": "bot"}
+    if FEATURES:
+        h["X-SSX3-Features"] = ",".join(FEATURES)       # round TV1
     if token:
         h["Authorization"] = "Bearer " + token
     req = urllib.request.Request(hub + path, data=json.dumps(body).encode() if body is not None else None,
@@ -187,12 +198,21 @@ def events(args, role, token):  # noqa: C901
                                 ranked_search(args, role, token)
                         elif args.social and args.lead_party and not res.get("from_lobby"):    # round S2
                             extra += party_results(args, role, token, res)
+                        elif res.get("matchmade"):          # round TV1: the match lobby follows (no Race Again)
+                            extra += "; matchmade"
                         elif args.queue and not res.get("from_lobby"):     # Quick Match: vote Race Again
                             st, _ = call(args.hub, "POST", f"/v1/races/{res.get('race_id')}/vote", {"again": True},
                                          token)
                             extra += f"; voted Race Again ({st})"
                     elif kind == "race.ready":
                         extra = f": race {d.get('race', {}).get('race_id')} slot {d.get('race', {}).get('slot')}"
+                    elif kind in ("match.found", "match.vote", "match.decided") and args.trackvote \
+                            and (d.get("match") or {}).get("vote"):
+                        extra = tv_match(args, role, token, kind, d)        # round TV1
+                    elif kind == "lobby.updated" and (d.get("lobby") or {}).get("matchmade"):
+                        extra = tv_lobby(args, role, token, d["lobby"])     # round TV1
+                    elif kind in ("match.cancelled", "lobby.left"):
+                        extra = f": {d.get('reason', '')}"
                     elif kind == "lobby.updated":
                         extra = f": {d.get('lobby', {}).get('state')}, {len(d.get('lobby', {}).get('members', []))}"
                     elif kind == "friends.updated" and args.friends:    # round S1
@@ -210,6 +230,64 @@ def events(args, role, token):  # noqa: C901
                     say(role, f"event {kind}{extra}")
         except (OSError, ValueError, http.client.HTTPException):
             time.sleep(1)
+
+
+def tv_pick(args, n, vote):
+    """Round TV1: --vote-for's choice for this bot's N-th vote (0-based) on VOTE: an option number, or None."""
+    want = [x for x in args.vote_for.split(",") if x] or ["none"]
+    w = want[min(n, len(want) - 1)]
+    opts = vote.get("options", [])
+    rnd = next((o["option"] for o in opts if o.get("random")), None)
+    if w == "random":
+        return rnd
+    if w == "marathon":
+        return next((o["option"] for o in opts if o.get("marathon")), rnd)
+    if w.isdigit() and any(o["option"] == int(w) for o in opts):
+        return int(w)
+    return None
+
+
+def tv_match(args, role, token, kind, d):
+    """Round TV1: a vote's events: logs the ballot, the votes and the winner; votes once per match (--vote-for)."""
+    m = d["match"]
+    v = m["vote"]
+    names = ["Random" if o.get("random") else (o.get("track") or {}).get("title", "?")
+             + (" (Marathon)" if o.get("marathon") else "") for o in v.get("options", [])]
+    me = TV.setdefault(role, {"voted": set(), "again": 0})
+    t0 = me.setdefault(("t0", m.get("id")), time.monotonic())      # (the monotonic clock: WSL's wall clock steps)
+    out = f": match {m.get('id')} {v.get('state')}, {len(m.get('riders', []))} riders, {' | '.join(names)}; " \
+        f"votes {[(x['id'], x['option']) for x in v.get('votes', [])]}, {v.get('ends_in_ms')} ms left"
+    if kind == "match.decided":
+        return out + f"; the winner: option {d.get('option')}, {(d.get('track') or {}).get('title')}" \
+            + (" (Random)" if d.get("random") else "") + f"; decided {time.monotonic() - t0:.1f} s after match.found"
+    if v.get("state") == "voting" and m.get("id") not in me["voted"]:
+        me["voted"].add(m.get("id"))
+        pick = tv_pick(args, len(me["voted"]) - 1, v)
+        if pick is not None:
+            def cast():
+                time.sleep(1.0)
+                st, _ = call(args.hub, "POST", f"/v1/matches/{m.get('id')}/vote", {"option": pick}, token)
+                say(role, f"voted option {pick} in match {m.get('id')} ({st})")
+            threading.Thread(target=cast, daemon=True).start()
+    return out
+
+
+def tv_lobby(args, role, token, lb):
+    """Round TV1: a match lobby's update: logs each rider's `where`; on the results, says back (its lobby screen) and
+    goes again (--again times, then leaves)."""
+    me = TV.setdefault(role, {"voted": set(), "again": 0})
+    rows = [(x.get("name"), x.get("where")) for x in lb.get("members", [])]
+    mine = next((x.get("where") for x in lb.get("members", []) if x.get("name") == rider_name(role)), "")
+    if lb.get("state") == "open" and mine == "results":
+        def pick():
+            time.sleep(1.0)
+            st, _ = call(args.hub, "POST", f"/v1/lobbies/{lb['id']}/back", {}, token)
+            yes = me["again"] < args.again
+            me["again"] += yes
+            st2, _ = call(args.hub, "POST", f"/v1/lobbies/{lb['id']}/again", {"yes": yes}, token)
+            say(role, f"match lobby {lb.get('code')}: back ({st}), {'Go again' if yes else 'Leave'} ({st2})")
+        threading.Thread(target=pick, daemon=True).start()
+    return f": match lobby {lb.get('code')} {lb.get('state')}, {rows}, next in {lb.get('next_in_ms')} ms"
 
 
 def friends_seen(args, role, token, social):
@@ -441,12 +519,16 @@ def bot(args, role):
             time.sleep(args.tracks_fix)
             send_tracks(args, role, token, "all")
         threading.Thread(target=fix, daemon=True).start()
+    fmt, _, evs = args.trackvote.partition(":")     # round TV1: its picks (the client's shape: one per event)
+    ticks = [e for e in (evs or "slopestyle.bigair.superpipe").split(".") if e]
+    qm = {"mode": 0} if not args.trackvote or fmt == "race" else {"picks": [
+        {"mode": ["race", "slopestyle", "bigair", "superpipe"].index(e), "format": fmt} for e in ticks]}
     for _ in range(300 if args.queue else 0):   # Quick Match: a race (mode 0), once a game client searches
         st, d = call(args.hub, "GET", "/v1/status", None, token)
         if st != 200 or d.get("status", {}).get("online", {}).get("searching", 0) < 1:
             time.sleep(1)
             continue
-        st, d = call(args.hub, "POST", "/v1/queue", {"mode": 0}, token)
+        st, d = call(args.hub, "POST", "/v1/queue", qm, token)
         if st == 200:
             say(role, f"Quick Match: searching ({d.get('queue', {}).get('found')} found)")
             return
@@ -495,7 +577,19 @@ def main():
     ap.add_argument("--you", default="", metavar="NAME", help="round S3: with --social, the game client's rider NAME: "
                     "the first role sends it a friend request; --lead-party's party searches once NAME has joined it "
                     "from Friends (N + 1 riders), and after a race the leader invites NAME back once NAME has left")
+    ap.add_argument("--trackvote", default="", metavar="FMT[:EVENTS]", help="round TV1: bots with the vote's screens "
+                    "search matchmaking's FMT (race, jam, showoff; EVENTS slopestyle.bigair.superpipe) like --queue, "
+                    "vote (--vote-for) and go again from the match lobby (--again)")
+    ap.add_argument("--vote-for", default="none", help="round TV1: each vote's choice, comma-separated (the last "
+                    "repeats): random, marathon, 0, 1, none")
+    ap.add_argument("--again", type=int, default=1, help="round TV1: the match lobbies each bot goes again from, "
+                    "then Leave")
     args = ap.parse_args()
+    if args.trackvote:
+        if args.trackvote.partition(":")[0] not in ("race", "jam", "showoff"):
+            ap.error("--trackvote FMT[:EVENTS]: race, jam or showoff")
+        args.queue = True
+        FEATURES.append("trackvote")
     if args.lead_party and (not args.social or not 2 <= args.lead_party <= 6):
         ap.error("--lead-party N: 2-6, with --social")
     if args.lead_party and args.ranked and args.lead_party != 2:
