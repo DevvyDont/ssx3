@@ -511,9 +511,10 @@ int ReadDescriptor()
     fclose(f);
     g.desc[n] = 0;
     // round HB (fork issue #82): SSX3_NET_DROPIN=1 on the race server: its descriptor (and so every client's) asks for
-    // the drop-in start (race.cpp's own load of the file adds the same; round HB4: 2, "dropin 2")
+    // the drop-in start (race.cpp's own load of the file adds the same; round HB4: 2, "dropin 2"; round DT: 3)
     if (PcRaceDropInEnv() && !strstr(g.desc, "\ndropin ") && n > 0 && n + 11 < sizeof g.desc - 1) {
-        memcpy(g.desc + n, PcRaceDropInEnv() >= 2 ? "\ndropin 2\n" : "\ndropin 1\n", 11);
+        memcpy(g.desc + n, "\ndropin 0\n", 11);
+        g.desc[n + 8] = (char)('0' + PcRaceDropInEnv());
         n += 10;
     }
     return n > 0 && n < sizeof g.desc - 1;

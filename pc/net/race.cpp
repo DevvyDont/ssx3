@@ -937,8 +937,8 @@ int RequestNextFromList()
     if (!ok)
         HostFatal("race", "SSX3_RACE: %s: %s", path, err);
     if (PcRaceDropInEnv())
-        d.dropIn = PcRaceDropInEnv();   // round HB: SSX3_NET_DROPIN=1 (2: round HB4; a race server's descriptor carries
-                                        // it: netgame.cpp)
+        d.dropIn = PcRaceDropInEnv();   // round HB: SSX3_NET_DROPIN=1 (2: round HB4; 3: round DT; a race server's
+                                        // descriptor carries it: netgame.cpp)
     char why[240];
     if (!PcNetTrackReady(&d.track, why, sizeof why))    // round TN: before any load, with the reason (a server's:
         HostFatal("race", "SSX3_RACE: %s: %s", path, why);  // the hub passes it on; PcRaceLoad would only refuse)
@@ -1245,7 +1245,8 @@ extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
         n = Add(buf, size, n, " %d", d->gatePlayer[i]);
     n = Add(buf, size, n, "\nseed 0x%08x\nintro %d\nrider_streams %d\nstats_max %d\n", d->seed, d->intro,
             d->riderStreams, d->statsMax);
-    if (d->dropIn)      // round HB (fork issue #82): only when on (older builds refuse it; 2: round HB4's, 0.8.2's too)
+    if (d->dropIn)      // round HB (fork issue #82): only when on (older builds refuse it; 2: round HB4's, 3: round
+                        // DT's; 0.8.2 refuses 2, 0.9.1 refuses 3)
         n = Add(buf, size, n, "dropin %d\n", d->dropIn);
     if (d->minHumans)   // round R2: a ranked match's (older builds refuse it)
         n = Add(buf, size, n, "min_humans %d\n", d->minHumans);
@@ -1446,8 +1447,8 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
         snprintf(err, errSize, "not a version %d descriptor (ssx3race %d)", kPcRaceDescVersion, d->version);
         return 0;
     }
-    if (d->dropIn < 0 || d->dropIn > 2) {
-        snprintf(err, errSize, "dropin %d (0, 1 or 2)", d->dropIn);     // round HB; 2: round HB4
+    if (d->dropIn < 0 || d->dropIn > 3) {
+        snprintf(err, errSize, "dropin %d (0-3)", d->dropIn);   // round HB; 2: round HB4; 3: round DT
         return 0;
     }
     if (d->humans < 1 || d->humans > kHumans || d->riders > kPcRaceSlots || d->intro < 0 || d->intro > 1
@@ -1580,7 +1581,11 @@ extern "C" int PcRaceHeatRestart(struct cGame* game, int heat, int base)
     SetPadHold(s.desc.intro);
     PcPreRaceBegin(s.desc.intro && s.local >= 0);
     HostLog("race", "heat %d: the event restarts (cGame::restart); its first race tick will be %d", heat, base);
-    if (s.dropIn == kDropInLater)   // (the hub's DROPIN_HEATS_MARK, tools/online/hub_stub.py: "every heat drops in")
+    // (the hub's DROPIN_HEATS_MARK, tools/online/hub_stub.py, is the Race's "every heat drops in" below)
+    if (s.dropIn == kDropInLater && PcRaceDropInTrick())    // round DT: the backcountry's trick event, no gate
+        HostLog("race", "drop-in: heat %d of the trick event: its riders held in the air above their spots from the "
+                "restart to its GO (race tick %d), the clock from there", heat, base + kPcDropInCountdown);
+    else if (s.dropIn == kDropInLater)
         HostLog("race", "drop-in: every heat drops in (round HB4): heat %d's riders held in the air above their spots "
                 "from the restart to the gate's opening (race tick %d)", heat, base + kPcDropInCountdown);
     SeedStreams(s.desc.seed ^ (0x85EBCA6Bu * (unsigned int)heat), "the heat's seeds");
@@ -1685,17 +1690,32 @@ extern "C" int PcRaceDropInEnv(void)
     static int on = -1;
     if (on < 0) {
         const char* e = getenv("SSX3_NET_DROPIN");
-        on = e && (*e == '1' || *e == '2') ? *e - '0' : 0;     // round HB4: 2, every heat and the Marathon
+        on = e && *e >= '1' && *e <= '3' ? *e - '0' : 0;   // round HB4: 2, every heat and the Marathon; round DT: 3
     }
     return on;
 }
+
+namespace {
+
+/**
+ * Round DT: whether descriptor @p d is the backcountry's trick event (the Backcountry Jam or Showoff, any format: the
+ * game's Rival Points event on path 2, mode 6, event 5) with "dropin 3".
+ */
+bool DropInTrick(const PcRaceDesc& d)
+{
+    return d.dropIn >= 3 && d.gamePath == kGAMEPATH_MULTIPLAYER && d.gameMode == kGAMEMODE_PNTSCHALLENGE
+           && d.gameEvent == kGAMEEVENT_RIVALPOINTS;
+}
+
+} // namespace
 
 extern "C" int PcRaceDropInWanted(void)
 {
     const PcRaceDesc& d = s.desc;
     // round HB4: "dropin 2" also gives a Marathon run (Peak 1, Peak 2, All Peak: Race, Jam or Showoff; one heat) the
-    // drop-in: the career's peak run opens with the helicopter's arrival and its rider's drop from it
-    const bool event = d.gameMode == kGAMEMODE_RACE || (d.dropIn >= 2 && PcNetMarathonKind(&d));
+    // drop-in: the career's peak run opens with the helicopter's arrival and its rider's drop from it; round DT:
+    // "dropin 3" the backcountry's trick event too (it opens with the helicopter, as the Race: pc/net/intro.cpp)
+    const bool event = d.gameMode == kGAMEMODE_RACE || (d.dropIn >= 2 && PcNetMarathonKind(&d)) || DropInTrick(d);
     return s.phase != kIdle && d.dropIn && d.location >= 14 && d.location <= 16 && event && !d.fr.on && d.intro
            && PcNetMatchHeat() <= 1;
 }
@@ -1703,8 +1723,14 @@ extern "C" int PcRaceDropInWanted(void)
 extern "C" int PcRaceDropInLaterWanted(void)
 {
     const PcRaceDesc& d = s.desc;
-    return s.phase != kIdle && d.dropIn >= 2 && d.location >= 14 && d.location <= 16 && d.gameMode == kGAMEMODE_RACE
-           && !d.fr.on && d.intro && PcNetMatchHeat() >= 2;
+    return s.phase != kIdle && d.dropIn >= 2 && d.location >= 14 && d.location <= 16
+           && (d.gameMode == kGAMEMODE_RACE || DropInTrick(d)) && !d.fr.on && d.intro && PcNetMatchHeat() >= 2;
+}
+
+extern "C" int PcRaceDropInTrick(void)
+{
+    const PcRaceDesc& d = s.desc;
+    return s.phase != kIdle && DropInTrick(d) && d.location >= 14 && d.location <= 16 && !d.fr.on && d.intro;
 }
 
 extern "C" int PcRaceDropInBase(void)

@@ -108,7 +108,9 @@ typedef struct PcRaceDesc {
                                 ///< during the helicopter's drop and the riders drop in at its end (pc/net/dropin.cpp;
                                 ///< text "dropin 1", written only when on); 0: the gate's start (the default). Round
                                 ///< HB4: 2: also every later heat of the Race (held in the air through the gate's
-                                ///< 3-2-1) and a Marathon run's start ("dropin 2"; a build before HB4 refuses it)
+                                ///< 3-2-1) and a Marathon run's start ("dropin 2"; a build before HB4 refuses it).
+                                ///< Round DT: 3: also the backcountry's trick event (Jam, Showoff), every heat
+                                ///< ("dropin 3"; a build before DT refuses it)
     int minHumans;              ///< round R2 (RANKED.md 3.6): a ranked match's fewest players at the go (text
                                 ///< "min_humans N", 1 .. humans, written only when set; a build before R2 refuses
                                 ///< it): fewer connected then, the race server logs each missing slot as a no-show and
@@ -281,6 +283,8 @@ int PcRaceGetDesc(PcRaceDesc* out);
  * Round HB4: PcRaceDropInLaterWanted: the heat just begun (2 or later) of a Race on the backcountry with dropin 2;
  * PcRaceDropInLater: this heat is such a later heat's drop-in (from its restart: no helicopter, the riders held in the
  * air until the gate's opening, the barrier's release + kPcDropInCountdown, as in the first heat).
+ * Round DT: "dropin 3" gives the backcountry's trick event (the Backcountry Jam and Showoff: path 2, mode 6, event 5 on
+ * 14-16) the drop-in too, every heat; PcRaceDropInTrick: the loaded race is that event with "dropin 3" (any heat).
  */
 enum { kPcDropInCountdown = 180 };      ///< the drop-in's GO, race ticks after the barrier's release (3 s)
 int PcRaceDropInEnv(void);
@@ -288,6 +292,7 @@ int PcRaceDropInWanted(void);
 int PcRaceDropInLaterWanted(void);
 int PcRaceDropInBase(void);
 int PcRaceDropInLater(void);
+int PcRaceDropInTrick(void);
 /** pc/net/dropin.cpp's part: the barrier, each tick's countdown and hold, each frame's beeps, the digits, the held
  * frames' render, a reset. */
 int PcNetDropInBarrier(struct cGame* game);

@@ -716,6 +716,11 @@ PC_HOOK_DECL_INT(nis_skip_prompt, (int unused));
  * drop-in race from the helicopter's end to the gate's opening, the rider is held in the air above its spot instead
  * (the event start's and the gate's restarts run in frames without a tick). */
 PC_HOOK_DECL(rider_reset, (struct cRider* rider));
+/* Round DT (pc/net/dropin.cpp; docs/online/MODES_ONLINE.md section 16.7; fork issue #102): event_music
+ * (cOVState_MULTI_PREEVENT::onLoseFocus, the pre-event overlay's close: cSSXAudio::StartEventWithNoStartGate, the
+ * event's song): nonzero, left out (a later heat of the backcountry's drop-in trick event closes it at its restart:
+ * its song starts at its GO). */
+PC_HOOK_DECL_INT(event_music, (int unused));
 
 /* Round PO (pc/net/podium.cpp; docs/online/MODES_ONLINE.md section 25; fork issue #76): the career's podium after an
  * online event. net_podium (cSSXScriptEngine::AppendEndEventSequence, at its top: the finish line's end-of-event

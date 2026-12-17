@@ -56,7 +56,7 @@
 // sun_place, sun_flare (pc/framerate.cpp, round F2).
 // track_sun (pc/tracks/sun.cpp, round SUN).
 // start_sequence, track_intro (pc/net/intro.cpp, round IS).
-// countdown_beep, nis_skip_prompt, rider_reset (pc/net/dropin.cpp, rounds HB and HB2).
+// countdown_beep, nis_skip_prompt, rider_reset, event_music (pc/net/dropin.cpp, rounds HB, HB2 and DT).
 // net_podium, net_podium_load, net_podium_anchor, net_podium_reset (pc/net/podium.cpp, rounds PO, MP and MPD).
 // net_heat_standings, net_heat_standings_focus (pc/net/match.cpp, round HR).
 // net_tracker_rider (pc/net/spectate.cpp, round SU).

@@ -1364,6 +1364,9 @@ extern char gPaths[];
  * first): a trick course's gate has two spots (start points of type 1, indices 0 and 1). In a Jam the riders are
  * split evenly across them: riders 0, 2 and 4 at the first, 1, 3 and 5 at the second (ghosts: riders on one spot
  * overlap). Without this, riders 2-5 took the course's other type-1 points or the first one's place.
+ * Round DT: a backcountry Jam with the drop-in ("dropin 3", pc/net/dropin.cpp) holds each rider in the air above its
+ * own spot, so riders 2-5 there take the gate's row beside the two spots (PcNetGateRow, the backcountry Race's and the
+ * contact events' row) rather than overlapping riders 0 and 1 in the air.
  * @return 1 when *start was replaced
  */
 extern "C" int PcNetFormatJamSpawn(struct cRider* rider, struct tPathStartpoint** start)
@@ -1374,6 +1377,10 @@ extern "C" int PcNetFormatJamSpawn(struct cRider* rider, struct tPathStartpoint*
     const int idx = r->mAIIndex;
     if (idx < kShowoffSlots || idx >= kSlots)
         return 0;                                   // riders 0 and 1: the gate's own two spots already
+    if (PcRaceDropInTrick() && PcNetGateRow(idx, &sCfg.gateSpot[idx])) {
+        *start = &sCfg.gateSpot[idx];               // round DT: the drop-in's own spot on the gate's row
+        return 1;
+    }
     void* p = cPathSys_getStartpoint(gPaths, 1, idx & 1);
     if (!p)
         return 0;

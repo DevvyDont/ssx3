@@ -2053,7 +2053,8 @@ void cOVState_MULTI_PREEVENT::onLoseFocus(cUIState*)
     if (gameComm != 0) {
         gameComm->mOverlayTimeout = -1;
     }
-    cSSXAudio_StartEventWithNoStartGate(cAudioInterface_bxAudio());
+    if (!PC_HOOK_HANDLED(event_music, 0)) // PC: a later drop-in heat's song starts at its GO (pc/net/dropin.cpp)
+        cSSXAudio_StartEventWithNoStartGate(cAudioInterface_bxAudio());
 }
 #endif
 
