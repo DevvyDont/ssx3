@@ -77,6 +77,19 @@ long Literals(const PcNetFrameRec* frames, int ticks, long from, long to, unsign
     return n;
 }
 
+/**
+ * Round RW: puts the written file @p tmp in @p path's place, an older log there or not. Windows' rename() refuses an
+ * existing target (the race server writes its log at each heat's end and again at the session's end).
+ */
+int MoveOver(const char* tmp, const char* path)
+{
+#ifdef _WIN32
+    return MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING) != 0;
+#else
+    return rename(tmp, path) == 0;
+#endif
+}
+
 /** Writes @p n bytes of @p p, or fails. */
 int Put(FILE* f, const void* p, size_t n)
 {
@@ -236,7 +249,7 @@ extern "C" int PcInputLogWrite(const char* path, const PcInputLog* log, long* by
     ok = f && fclose(f) == 0 && ok;
     free(enc);
     free(hb);
-    if (!ok || rename(tmp, path) != 0) {
+    if (!ok || !MoveOver(tmp, path)) {
         remove(tmp);
         snprintf(err, (size_t)errSize, "cannot write %s", path);
         return 0;
