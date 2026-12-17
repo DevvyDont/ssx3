@@ -312,9 +312,12 @@ void Panel(const PcUiRect& p, float in)
     if (pct > 0)
         PcUiSlantBox(fill, PcUiAlpha(kPcUiInk, in), PcUiAlpha(kPcUiInk, in), -0.25f);
     by -= 14.0f + 60.0f;
+    // (round P94: a voted match (TRACKVOTE.md 12) goes back to its match lobby, which the hub makes at the race's end:
+    // after the first one it usually comes in after this screen has left, so the match's vote says so too)
+    bool voted = m.known && m.ballot.known && m.id == PcHubGetRace().raceId;
     if (gRet.step == kShown || !gRet.back)
         gRet.back = gRet.replay ? PcHubWatchBackText() : !PcHubRaceReturning() ? "Back to the menus"
-                    : PcHubGetLobby().state != kPcHubLobbyNone ? "Back to the lobby" : "Back to the hub";
+                    : PcHubGetLobby().state != kPcHubLobbyNone || voted ? "Back to the lobby" : "Back to the hub";
     PcUiText(x, by, narrow ? 44.0f : 52.0f, PcUiAlpha(kPcUiWhite, in), gRet.back, kPcUiBold | kPcUiShadow);
 }
 
