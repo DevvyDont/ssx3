@@ -99,6 +99,7 @@ struct LoadOverlay {
     int race;                   ///< PcRaceNumber() of the race shown (0: none yet)
     PcRaceDesc desc;
     int local;
+    int you;                    ///< the slot marked YOU: the local one, a replay's your own (-1: you did not ride)
     unsigned int openMs;        ///< PcUiNowMs at its first frame
     int state[kPcRaceSlots];    ///< PcHubLoadSetSlot's (kPcHubLoadUnknown until then)
     int ping[kPcRaceSlots];
@@ -192,6 +193,7 @@ void Open()
     gLoad.race = n;
     PcRaceGetDesc(&gLoad.desc);
     gLoad.local = PcRaceLocalSlot();
+    gLoad.you = PcNetHubReplaying() ? PcHubWatchYouSlot() : gLoad.local;   // (round RW: the view's slot isn't you)
     gLoad.deadlineMs = -1;
     gLoad.lateJoin = PcNetLateJoin() != 0;  // round RJ (a rejoin's is known at its load; a late start's may come later)
     gLoad.coverPct = -1;
@@ -224,7 +226,7 @@ void SlotName(int i, char* buf, int size)
 void Card(int i, const PcUiRect& r, float in, int localPercent, unsigned int now)
 {
     const float ch = r.h, s = ch / 160.0f < 0.86f ? 0.86f : ch / 160.0f > 1.0f ? 1.0f : ch / 160.0f;
-    bool ai = i >= gLoad.desc.humans, you = i == gLoad.local;
+    bool ai = i >= gLoad.desc.humans, you = i == gLoad.you;
     int st = SlotState(i, localPercent);
     bool ready = ai || st == kPcHubLoadReady, autoRide = st == kPcHubLoadAuto;
     float a = in * (ai ? 0.88f : 1.0f);
