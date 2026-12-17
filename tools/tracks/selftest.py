@@ -18,7 +18,9 @@ converter version that "built" them, so every check reads which version made eac
 6. a course's file changed on disk: only that course converted again;
 7. a first add cancelled (exit 3): the courses done are the current version's, the rest listed as missing (the pack
    reads "some courses missing", not "needs updating");
-8. --force converts every course.
+8. --force converts every course;
+9. round AK: a conversion BOARDS_KEPT lists carries "board" (the content hash whose online boards it keeps), the other
+   courses none, check_pack accepts it and refuses a "board" the converter does not list.
 This file is not part of the converter (convert_pack.py's NOT_CONVERTER): adding or changing it never changes the
 converter version, so players never convert again for it.
 """
@@ -169,6 +171,19 @@ def main():
         rc, lines = run(out, "V4")
         rc, lines = run(out, "V4", force=True)
         check("8 --force converts every course", rc == 0 and count(lines, "done") == n)
+
+        engine, kept = PREFIX + COURSES[1], "ab" * 32
+        m, by = look(out)
+        cp.BOARDS_KEPT = {PACK: {engine: {m["tracks"][engine]["hash"]: kept}}}
+        rc, lines = run(out, "V4", force=True)
+        m, by = look(out)
+        boards = {e: t["board"] for e, t in m["tracks"].items() if "board" in t}
+        check("9 a listed conversion keeps its boards", rc == 0 and boards == {engine: kept}
+              and cp.check_pack(out, "V4") == [], "boards %s, check %s" % (boards, cp.check_pack(out, "V4")))
+        m["tracks"][PREFIX + COURSES[2]]["board"] = kept
+        cp.write_manifest(out, m)
+        check("9b check_pack refuses a board the converter does not list",
+              any("kept boards" in x for x in cp.check_pack(out, "V4")), str(cp.check_pack(out, "V4")))
     finally:
         shutil.rmtree(root, ignore_errors=True)
     print("%d of %d checks passed" % (sum(results), len(results)))

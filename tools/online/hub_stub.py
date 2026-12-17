@@ -1707,10 +1707,14 @@ def packs_load(root):
             modes = (["race"] if "race" in t["modes"] and has("R") else []) \
                 + (["jam", "showoff"] if "freestyle" in t["modes"] and has("S") and clock > 0 else []) \
                 + (["freeride"] if "freeride" in t["modes"] and has("F") else [])
+            # round AK (LEADERBOARDS.md 14.5): "board", the content hash whose boards a conversion keeps (one that
+            # changes only what is drawn: tools/tracks/convert_pack.py BOARDS_KEPT); else its own
+            board = str(t.get("board", ""))
+            board = board if HEX_RE.fullmatch(board) and len(board) == 64 else t["hash"]
             if modes:
                 rows.append({"game": game, "pack": PACK_GAMES[game], "engine": engine,
                              "title": str(t.get("title") or engine)[:31], "modes": tuple(modes), "hash": t["hash"],
-                             "order": order, "clock": clock, "dir": d})
+                             "board": board, "order": order, "clock": clock, "dir": d})
         rows.sort(key=lambda r: (r["order"] or 1 << 20, r["title"]))     # (the menu's: the JSON's order, the title)
         tracks += rows
     PACKS.update(dir=real, set=os.path.basename(real), tracks=tracks, notes=notes)
@@ -4454,8 +4458,9 @@ def board_catalogue():
 def pack_board_id(event, row):
     """Round TO: a Track Packs track's board for EVENT (race, slopestyle): "<event>-<game>-<the content hash's first 12
     hex digits>" ("slopestyle-tricky-3f9a1c2b7d10"; ^[a-z0-9-]{1,40}$): a conversion that changes the track's files
-    is another track, with boards of its own."""
-    return f"{event}-{row['game']}-{row['hash'][:12]}"
+    is another track, with boards of its own. Round AK: unless its manifest names the conversion whose boards it keeps
+    (`board`: one that changes only what is drawn), whose hash then names them."""
+    return f"{event}-{row['game']}-{row.get('board', row['hash'])[:12]}"
 
 
 def pack_boards():
@@ -4475,7 +4480,7 @@ def pack_boards():
                         "format": "" if timed else "jam", "title": r["title"],
                         "name": f"{r['title']} ({PACK_NAMES[r['game']]}) - {EVENT_NAMES[ev]}",
                         "kind": "time_ms" if timed else "score", "better": "lower" if timed else "higher",
-                        "engine": r["engine"], "hash": r["hash"][:12], "current": True})
+                        "engine": r["engine"], "hash": r.get("board", r["hash"])[:12], "current": True})
     return out
 
 
@@ -5365,6 +5370,7 @@ def adm_packs(w, rest):
     lines = [f"packs: {PACKS['dir'] or 'none'} ({len(PACKS['tracks'])} tracks"
              + (f"; {'; '.join(PACKS['notes'])}" if PACKS["notes"] else "") + ")"]
     lines += [f"  {PACK_NAMES[r['game']]}: {r['engine']} {r['title']!r}: {', '.join(r['modes'])}; {r['hash'][:12]}"
+              + (f" (boards of {r['board'][:12]})" if r.get("board", r["hash"]) != r["hash"] else "")
               for r in PACKS["tracks"]]
     return "\n".join(lines)
 
@@ -9437,12 +9443,13 @@ def xp_self_test():
 
 # ---- round TO: the Track Packs' made-up pack set (the self-test's, --fixture-packs') and the self-test ------------
 
-def packs_fixture_set(root, second=False):
+def packs_fixture_set(root, second=False, keep=False):
     """A made-up pack set at ROOT (ROOT/{ssx,tricky}/manifest.json and DATA/WORLDS/ files of a few made-up bytes: no
     game data), shaped as tools/tracks/convert_pack.py writes one: SSX (2000)'s Snow Dream (Race, Slopestyle, Free
     Ride) and Untracked (Free Ride only); SSX Tricky's Garibaldi (all three), Snowdream (no freestyle world: Race and
     Free Ride) and Untracked (a freestyle world with no Showoff clock: Free Ride only). SECOND: Garibaldi as another
-    conversion (its content hash differs). @return ROOT"""
+    conversion (its content hash differs). KEEP (round AK): Garibaldi as a third conversion that keeps the second's
+    boards (the manifest's `board`: it changed only what is drawn). @return ROOT"""
     tracks = {"ssx": [("OG_SNOW", "Snow Dream", 2, 8845, "RSF"), ("OG_UNTRACK", "Untracked", 9, 0, "F")],
               "tricky": [("TRK_GARI", "Garibaldi", 1, 12000, "RSF"), ("TRK_SNOW", "Snowdream", 2, 0, "RF"),
                          ("TRK_UNTRACK", "Untracked", 9, 0, "SF")]}
@@ -9454,7 +9461,8 @@ def packs_fixture_set(root, second=False):
             os.remove(os.path.join(worlds, f))
         out = {}
         for engine, title, order, clock, kinds in rows:
-            label = f"{engine} {'second' if second and engine == 'TRK_GARI' else 'first'} conversion"
+            nth = ("third" if keep else "second") if second and engine == "TRK_GARI" else "first"
+            label = f"{engine} {nth} conversion"
             files = {f"{engine}.JSON": json.dumps({"engine": engine, "title": title, "order": order}).encode()}
             files.update({f"{engine}_{k}.BIG": f"made-up {names[k]} world of {label}".encode() for k in kinds})
             for n, data in files.items():
@@ -9464,6 +9472,9 @@ def packs_fixture_set(root, second=False):
                            "hash": hashlib.blake2b(label.encode(), digest_size=32).hexdigest(),
                            "files": {n: hashlib.blake2b(d, digest_size=32).hexdigest()
                                      for n, d in sorted(files.items())}}
+            if nth == "third":
+                out[engine]["board"] = hashlib.blake2b(f"{engine} second conversion".encode(),
+                                                       digest_size=32).hexdigest()
         with open(os.path.join(root, game, "manifest.json"), "w", newline="\n") as f:
             json.dump({"format": 1, "pack": game, "converter": "0" * 64, "serial": "", "tracks": out, "missing": []},
                       f, indent=1, sort_keys=True)
@@ -9679,6 +9690,24 @@ def packs_self_test():
         check("reload: a new race on the new board", board_of(r)[0] == pack_board_id("race", gari2))
         needs = {t["engine"]: t["needs"] for t in me_json(A, packs=True)["tracks"]}
         check(f"reload: A now needs an update ({needs['TRK_GARI']})", needs["TRK_GARI"] == "update")
+        # round AK: a third conversion that changed only what is drawn keeps the second's boards (its `board`)
+        before_old = sorted(b["id"] for b in BOARDS.values() if not b["current"])
+        packs_fixture_set(root, second=True, keep=True)
+        packs_load(root)
+        gari3 = pack_row({"pack": 1, "engine": "TRK_GARI"})
+        kept = [BOARDS.get(pack_board_id(ev, gari2), {}) for ev in ("race", "slopestyle")]
+        check(f"keep: a new content hash ({gari3['hash'][:12]})", gari3["hash"] not in (gari["hash"], gari2["hash"]))
+        check(f"keep: the second's boards ({[pack_board_id(ev, gari3) for ev in ('race', 'slopestyle')]})",
+              [pack_board_id(ev, gari3) for ev in ("race", "slopestyle")]
+              == [pack_board_id(ev, gari2) for ev in ("race", "slopestyle")]
+              and all(b.get("current") and b.get("hash") == gari2["hash"][:12] for b in kept))
+        check(f"keep: no board of its own, the old ones as before ({before_old})",
+              sorted(b["id"] for b in BOARDS.values() if not b["current"]) == before_old
+              and not any(b["hash"] == gari3["hash"][:12] for b in BOARDS.values()))
+        r = Race([A, B], T("TRK_GARI"), None, None)
+        check("keep: a new race on the kept board", board_of(r)[0] == pack_board_id("race", gari2))
+        needs = {t["engine"]: t["needs"] for t in me_json(A, packs=True)["tracks"]}
+        check(f"keep: racing it still needs this conversion ({needs['TRK_GARI']})", needs["TRK_GARI"] == "update")
         # no pack set: SSX 3's boards, the old pack boards not current; pack tracks refused
         packs_load("")
         check("no packs: pack tracks refused", track_problem(T("TRK_GARI")) is not None and not PACKS["tracks"])

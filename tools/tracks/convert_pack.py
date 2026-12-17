@@ -51,6 +51,8 @@ The manifest (rounds TN and TO depend on its fields):
   each as its name in UTF-8, a 0 byte, its size as 8 bytes little-endian, then its bytes). "files": each file's
   BLAKE2b-256. A track's files: <ENGINE>.JSON, <ENGINE>.SSH, <ENGINE>_F.BIG, _R.BIG, _S.BIG (those there).
 - "missing": the pack's courses not in place (failed, cancelled, not yet converted); [] when the pack is whole.
+- Round AK: "board", on a track only: the content hash whose online boards this conversion keeps (BOARDS_KEPT: one
+  that changed only what is drawn); none when the track's boards are its own (LEADERBOARDS.md 14.5).
 Standard library only; no timestamps or absolute paths in the output.
 """
 import argparse
@@ -86,6 +88,31 @@ PACKS = {
     },
 }
 SERIALS = {"SLUS_203.26": "tricky", "SLUS_200.95": "ssx", "SLUS_207.72": "ssx3"}
+# Round AK (the user, 2026-12-17: a fix that changes only what is drawn keeps the records; LEADERBOARDS.md 14.5): a
+# conversion listed here keeps the online boards of an earlier one. Per pack and course, {this conversion's content
+# hash: the content hash whose boards it keeps} (the manifest's "board"; the hub names its boards by it). Only that
+# exact conversion matches: any later change to the course's files makes boards of its own, unless its round adds
+# its own line here (to the same kept hash) after checking that the races are unchanged.
+BOARDS_KEPT = {
+    "tricky": {
+        # importer 49 (TRICKY.md 49): drawn-only instances the spline records' old reading hid; from the 0.9.1
+        # conversions (converter 5852dbb1)
+        "TRK_ALASKA": {"e9141f53004511d91e18e2ef56689bbe2d149a32d6e3d73cc7f7d9f7b4929877":
+            "4998085f849badc518b45989c741027f53bc6d2e6d83af4826b7a7efbce347b0"},
+        "TRK_ALOHA": {"d91f3f390535d2beee646e0ab9feea7b860e4cb613e6013a527c2e04db6d2382":
+            "54715a162edabc4bf02668ef3ac77e44088fd4dfb56e94c30ac9b71a598a1c16"},
+        "TRK_ELYSIUM": {"0a791741c3ef036fae727b4bd82503e70627c32ef3c0738181642bfd79828bed":
+            "c0ba00875436d52d2a83859c3b242682c0baa6b457f63f6bd219259722d79c3e"},
+        "TRK_GARI": {"fcac10ecbba07fa9799b05b24892f4bbe9d8fb11da04a02a5988f62b28da025f":
+            "8aaa40d4de50d04bf2d57db2ee356a2c121bc31152a8026f765e0e07efe638f3"},
+        "TRK_MERQUER": {"73d787e29c2c1b9eec1144f6ac7487a7ff6756ab3cf018bf3f9cb0117fa04e6b":
+            "e8b4413fc78411a2adf6370e0f8f56d2617458f3dc8d8d517146b616bdbc8045"},
+        "TRK_MESA": {"dd66c61b279637ee8862aeaa8c19582614ddc1416d5191d9910c4d1b783b1b5d":
+            "5c3c125116ee3db04974040588b6959e8fc6b9001f0c61559e259bec46b367e3"},
+        "TRK_SNOW": {"191b5d2ea3bb1c814fde16450c6f04f3596c2f6c9d018d7f740138c0361cf3a5":
+            "c3b3407556e67f78013a1ddec278e72e124098d6e13ca122fae7334cb9a63c5d"},
+    },
+}
 KINDS = (("F", "freeride"), ("R", "race"), ("S", "freestyle"))
 
 
@@ -371,14 +398,19 @@ def course_clock(work, engine):
         return 0
 
 
-def track_entry(worlds, engine, order=0, clock=0, version=""):
-    """Track @p engine's manifest entry; @p version: the converter that built it (fork issue #72)."""
+def track_entry(worlds, engine, order=0, clock=0, version="", pack=""):
+    """Track @p engine's manifest entry; @p version: the converter that built it (fork issue #72); "board" when
+    BOARDS_KEPT lists this conversion of @p pack's course (round AK)."""
     files = track_files(worlds, engine)
     with open(files["%s.JSON" % engine], "rb") as f:
         desc = json.loads(f.read().decode("utf-8"))
-    return {"title": desc.get("title", engine), "modes": list(desc.get("modes", [])), "hash": content_hash(files),
-            "files": {n: file_hash(files[n]) for n in sorted(files)}, "order": order, "clock": clock,
-            "converter": version}
+    e = {"title": desc.get("title", engine), "modes": list(desc.get("modes", [])), "hash": content_hash(files),
+         "files": {n: file_hash(files[n]) for n in sorted(files)}, "order": order, "clock": clock,
+         "converter": version}
+    board = BOARDS_KEPT.get(pack, {}).get(engine, {}).get(e["hash"])
+    if board:
+        e["board"] = board
+    return e
 
 
 def entry_intact(worlds, engine, entry):
@@ -416,6 +448,8 @@ def check_pack(out, version=None):
             bad.append("%s: its content hash differs" % engine)
         elif not isinstance(entry.get("order"), int) or not isinstance(entry.get("clock"), int):
             bad.append("%s: no order or clock (a converter before round TO)" % engine)
+        elif "board" in entry and entry["board"] != BOARDS_KEPT.get(m["pack"], {}).get(engine, {}).get(entry["hash"]):
+            bad.append("%s: its kept boards (\"board\") are not this converter's" % engine)
     if not m.get("tracks"):
         bad.append("no tracks")
     return bad
@@ -513,7 +547,10 @@ def convert(pack, image, out, work, log_path, force=False, emit=print, runner=No
                     tracks.pop(engine, None)
                     clock = course_clock(cwork, engine)     # (round TO: before the move empties cwork's mount)
                     place_course(cwork, worlds, engine)
-                    tracks[engine] = track_entry(worlds, engine, i, clock, version)
+                    tracks[engine] = track_entry(worlds, engine, i, clock, version, pack)
+                    if tracks[engine].get("board"):
+                        log.write("%s keeps the online boards of %s (BOARDS_KEPT)\n"
+                                  % (engine, tracks[engine]["board"][:12]))
                     write_manifest(out, manifest())
                     ok += 1
                     emit("done %d %d %s" % (i, len(courses), engine))
