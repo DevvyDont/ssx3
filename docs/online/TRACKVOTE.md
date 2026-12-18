@@ -242,6 +242,15 @@ The code and its API: HUB.md 65. What the game shows, and where the build chose 
   riders to go again: searching again." and the Play tab searching.
 - **Done in round GE** (HUB.md 66): the hub's reason strings say "event" ("Your group started the next event.",
   "Your party went on to the next event without you"); the mixed match's fallback says "Go again" / "Votes to go again".
+- **Round VC (the cards' polish, 2026-12-17; HUB.md 67 saw both):** a card's picture is the part inside the frame and
+  below the band with the course's name (columns 4-244, rows 44-244 of the 256 square, its middle in the card's box;
+  the name row says the name), so the count sits on scenery in the top right corner and no name is cut. Track Packs
+  thumbnails have that frame and band too (pc/tracks/thumbs.cpp draws them as SSX 3's pictures have them): cut
+  alike. Random's "?" and its count stay put. A vote is shown once: the hub sends the voter its call's answer and
+  match.vote with one ballot; the Http back end hands on the first and drops the other when it holds the same ballot
+  (the time left aside), and drops an answer that comes after a newer event of that match carrying your vote (no
+  roll-back); either path alone still works, and an answer that decided the vote goes on as match.decided.
+  trackvote_check.sh checks that no `ui: vote update` line comes twice in a row.
 - **Checks:** the Fake's scripts for every state, looked at on Linux (640x448) and Windows (D3D11, 16:9, 21:9, 4:3);
   tools/online/trackvote_check.sh with the game's screens (PASSED: the header alone opens the vote on a real hub,
   the game votes, leaves a vote, says back, goes again into the lobby's next vote and leaves its match lobby).
