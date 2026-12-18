@@ -9,7 +9,8 @@
 #
 #   0. (round TV2) The capability: a hub without --test-trackvote votes only when every human's client sends
 #      X-SSX3-Features: trackvote. TvRider1 and the bots search Jam: the vote opens on TvRider1's Match found (its
-#      header got through), TvRider1 votes its first card there, then leaves the vote with Back (no penalty: idle);
+#      header got through), TvRider1 votes its first card there (round VC: its call's answer and the hub's
+#      match.vote shown once), then leaves the vote with Back (no penalty: idle);
 #      the bots' vote goes on without it. That hub and that game end.
 #   1. A hub with --test-trackvote (the bots' HTTP-only riders, AUTO at each race's end, stay in the match lobby).
 #      TvRider1 searches Jam (all three trick events); the bots search too: one match of 3 votes; TvRider1 votes its
@@ -99,6 +100,12 @@ check() {   # check WHAT COMMAND...: ok / FAIL by the command's exit
     if "${@:2}" > /dev/null 2>&1; then echo "ok: $1"; else echo "FAIL: $1"; FAIL=1; fi
 }
 cl() { grep -aqE "$1" "$c/client.log"; }
+once() {    # (round VC) the game showed its vote once: its call's answer and the hub's match.vote (one ballot) made one
+            # "ui: vote update" (never the same line twice in a row), the second dropped as handed on
+    awk '/ui: vote update: / { l = substr($0, index($0, "ui: vote update: ")); d += l == p; p = l }
+         END { exit d > 0 }' "$c/client.log" \
+        && cl "http: vote [0-9]+: the (hub's event|call's answer) after .*: handed on once"
+}
 clwait() {  # clwait SECONDS PATTERN: the game's log has PATTERN (grep -E) within SECONDS
     local j
     for ((j = 0; j < $1; j++)); do cl "$2" && return 0; sleep 1; done
@@ -114,6 +121,7 @@ clwait 300 'SSX3_HUB_TEST: mark$' || echo "TvRider1's phase 0 steps did not end"
 check "TvRider1's client sends X-SSX3-Features: trackvote (a hub without --test-trackvote opens a vote on its screen)" \
     cl "ui: vote opens: Jam, [23] cards: "
 check "TvRider1 votes its first card on Match found (the vote's answer: yours 0)" cl "ui: vote update: .*; yours 0;"
+check "TvRider1's vote shown once (its answer and the hub's match.vote: one update)" once
 check "TvRider1 leaves the vote with Back (out of the vote; the hub's leave)" cl "ui: vote: leave"
 check "the hub: TvRider1 left the vote" grep -aqE "match [0-9]+: TvRider1 left the vote" "$OUT/hub0.log"
 touch "$OUT/bots0.stop"
@@ -160,6 +168,7 @@ check "match $M1: Random wins (2 votes), its track drawn, not a Marathon" hub \
     "match $M1: the vote ended: .*Random 2; the winner: Random, drawn: .* \[(slopestyle|bigair|superpipe|backcountry):"
 check "TvRider1's Match found: the vote's three cards, its vote on the first (yours 0)" cl \
     "ui: vote update: Jam, 3 cards: .*; yours 0; 3 riders"
+check "TvRider1's Match found: each vote shown once (its answer and the hub's match.vote: one update)" once
 check "TvRider1's Match found: the reveal (Random won, its drawn track)" cl "ui: vote decided: card 2 \(Random\): "
 waitfor 240 "race $M1: race.ready to " || echo "race $M1 not ready"
 check "race $M1 (the vote's id): race.ready after the reveal, TvRider1 in it" hub "race $M1: race.ready to .*TvRider1"

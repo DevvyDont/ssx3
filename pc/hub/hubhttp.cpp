@@ -597,11 +597,22 @@ struct HttpBackend : public PcHubBackend {
     PcHubParty* partyOut;
     bool socialFresh, socialMarked, partyFresh, partyMarked;
     bool socialOn;                  ///< the last status named "social" (the stream's open fetches friends and party)
+    /**
+     * Round VC: the vote handed on once (voteOnce). The hub answers your vote call with the ballot and sends the same
+     * ballot to every rider of the match, you too, as match.vote. Under mu.
+     */
+    PcHubMatch voteLast;            ///< the last vote handed on, as parsed
+    bool voteLastKnown;
+    int voteEvents;                 ///< the events stream's match.vote and match.decided so far
+    int voteEventMatch, voteEventMine;  ///< ... the last one's match and your option on it
+    int voteCallFrom;               ///< voteEvents when the vote call being answered went out (the worker's)
 
     HttpBackend(const char* address, const char* name)
         : port(0), threads(false), reqHead(0), reqCount(0), itemHead(0), itemCount(0), dev(false), nameSet(true),
-          session(0), myId(0), lobbyId(0), ticket(0), raceId(0), signIns(0), booted(false)
+          session(0), myId(0), lobbyId(0), ticket(0), raceId(0), signIns(0), booted(false), voteLastKnown(false),
+          voteEvents(0), voteEventMatch(0), voteEventMine(-1), voteCallFrom(0)
     {
+        memset(&voteLast, 0, sizeof voteLast);
         // round AH: an optional scheme (https://: TLS, port 443 by default), host[:port], a trailing path ignored
         const char* at = address ? address : "";
         secure = !strncmp(at, "https://", 8);
@@ -1102,7 +1113,11 @@ struct HttpBackend : public PcHubBackend {
         r.ai = d.num(o, "ai", PcHubRulesAiDefault(s->track));
         PcHubRulesFit(&r, event, s->track.location);
     }
-    /** match.found's `match` (round TV2: @p kind 0; or match.vote's, match.decided's: kPcHubMatchVoted, ...). */
+    enum { kVoteAnswer = -1 };      ///< round VC: match()'s @p kind for a vote call's answer
+    /**
+     * match.found's `match` (round TV2: @p kind 0; or match.vote's, match.decided's: kPcHubMatchVoted, ...; round VC:
+     * kVoteAnswer, a vote call's answer: match.vote's, or match.decided's when your vote decided it).
+     */
     void match(const Doc& d, int o, int kind = 0)
     {
         Item& it = push(kind ? Item::kMatchVote : Item::kMatch);
@@ -1130,6 +1145,54 @@ struct HttpBackend : public PcHubBackend {
         ballot(d, d.get(o, "vote"), &m.ballot);
         if (m.ballot.known && d.get(o, "track") >= 0 && d.n[d.get(o, "track")].type != Node::kObj)
             memset(&m.track, 0, sizeof m.track);    // (track null while it votes: no title, no location)
+        if (kind == kVoteAnswer)
+            it.matchKind = m.ballot.decided ? kPcHubMatchDecided : kPcHubMatchVoted;
+        if (kind)
+            voteOnce(kind == kVoteAnswer);
+        else
+            voteLastKnown = false;                  // (match.found: the next vote is handed on whatever it holds)
+    }
+    /** Round VC: @p a and @p b hold the same vote: the times left aside (within half a second: each as of its sending,
+     *  the answer just after the event). Both as parsed into a zeroed item (or voteLast). */
+    static bool SameVote(const PcHubMatch& a, const PcHubMatch& b)
+    {
+        int de = a.ballot.endsInMs - b.ballot.endsInMs, ds = a.startsInMs - b.startsInMs;
+        if (de < -500 || de > 500 || ds < -500 || ds > 500)
+            return false;
+        PcHubMatch x, y;
+        memcpy(&x, &a, sizeof x);
+        memcpy(&y, &b, sizeof y);
+        x.ballot.endsInMs = y.ballot.endsInMs = x.startsInMs = y.startsInMs = 0;
+        return !memcmp(&x, &y, sizeof x);
+    }
+    /**
+     * Round VC: the vote just parsed (the ring's last item) handed on once. Your vote's call answers with the ballot
+     * and the hub sends you the same ballot as match.vote (match.decided when your vote decided it): whichever comes
+     * first is handed on and the other dropped as the same vote. An answer is dropped too when the events stream
+     * brought a vote of that match with your option on it since the call went out: the hub's ballot after your vote,
+     * as new as the answer or newer (never rolled back to it). Either path alone (the stream down, an answer without
+     * its match) still hands every vote on. Under mu.
+     */
+    void voteOnce(bool answer)
+    {
+        Item& it = items[(itemHead + itemCount - 1) % kItemMax];
+        const PcHubMatch& m = it.u.match;
+        bool same = voteLastKnown && SameVote(voteLast, m);
+        bool older = answer && voteEvents != voteCallFrom && voteEventMatch == m.id
+                     && voteEventMine == m.ballot.mine;
+        if (!answer) {
+            voteEvents++;
+            voteEventMatch = m.id, voteEventMine = m.ballot.mine;
+        }
+        if (same || older) {
+            HostLog("hub", "http: vote %d: %s: handed on once", m.ballot.id, !answer ? "the hub's event after the "
+                    "call's answer" : same ? "the call's answer after the hub's event" : "the call's answer after "
+                    "newer events");
+            itemCount--;
+            return;
+        }
+        memcpy(&voteLast, &m, sizeof voteLast);
+        voteLastKnown = true;
     }
     void race(const Doc& d, int o)
     {
@@ -2433,6 +2496,11 @@ struct HttpBackend : public PcHubBackend {
         Buf reply;
         int st = -1;
         char etag[80] = "";
+        if (r.kind == kPcHubReqMatchVote) {     // round VC: the hub's events from here on are as new as its answer
+            pthread_mutex_lock(&mu);
+            voteCallFrom = voteEvents;
+            pthread_mutex_unlock(&mu);
+        }
         if (r.kind == kPcHubReqStatus)          // round H5: the status needs no account (the sign-in screen's too)
             st = call(method, path, 0, &reply);
         else if (r.kind == kPcHubReqRecords)    // round LB3: public, so the service's ETag holds
@@ -2482,7 +2550,7 @@ struct HttpBackend : public PcHubBackend {
         else if (json && st >= 200 && st < 300 && r.kind == kPcHubReqReplays)
             replaysList(d);
         else if (json && st >= 200 && st < 300)     // (round TV2: a vote's answer is the vote as it stands)
-            apply(d, 0, r.kind == kPcHubReqMatchVote ? kPcHubMatchVoted : 0);
+            apply(d, 0, r.kind == kPcHubReqMatchVote ? (int)kVoteAnswer : 0);
         if (json && (r.kind == kPcHubReqNameCheck || r.kind == kPcHubReqSetName))
             suggestions(d);                     // round H5: a taken name's three free ones
         if (r.kind == kPcHubReqSetName && st >= 200 && st < 300 && authNow.state == kPcHubAuthNeedName && nameSet)

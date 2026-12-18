@@ -1108,7 +1108,8 @@ struct PcHubSink {
     /** Round RP3: GET /v1/me/replays answered (before the request's reply). */
     virtual void replays(const PcHubReplays& r) = 0;
     /** Round TV2: match.vote (@p kind kPcHubMatchVoted; a vote call's answer too) or match.decided
-     *  (kPcHubMatchDecided): the match's vote as it stands. */
+     *  (kPcHubMatchDecided): the match's vote as it stands. Round VC: one ballot once (the call's answer and the hub's
+     *  match.vote carry the same: the Http back end hands on one), an answer that decided the vote as match.decided. */
     virtual void matchVote(const PcHubMatch& m, int kind) = 0;
     /** Round TV2: match.cancelled {match_id, reason}: the vote @p matchId closed without an event (@p why). */
     virtual void matchCancelled(int matchId, const char* why) = 0;
