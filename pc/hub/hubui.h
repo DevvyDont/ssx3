@@ -122,10 +122,11 @@ float PcHubUiWhereChip(float right, float cy, int where, float a);
 /** Your vote's tick (@p size square) at (@p x, @p y). */
 void PcHubUiCheck(float x, float y, float size, unsigned int colour);
 /**
- * The late rider's note (HUB.md 63.4): "Your group started the next event." with OK and Search again, as a dialog
- * (call it each frame while it is up). @return the button chosen (1: Search again), else -1
+ * The late rider's note (HUB.md 63.4): @p text (the hub's words, PcHubTakeLateNote: "Your group started the next
+ * event." or "Your match lobby closed.") with OK and Search again, as a dialog (call it each frame while it is up).
+ * @return the button chosen (1: Search again), else -1
  */
-int PcHubLateNote(int* searchAgain);
+int PcHubLateNote(const char* text, int* searchAgain);
 
 // ---- round R3: the Profile view (pc/hub/hubprofile.cpp; HUB.md section 53) ----
 /** The level hexagon in frame @p frame's colours ("plain", "powder" ...; 0: plain), the level's number in it. */

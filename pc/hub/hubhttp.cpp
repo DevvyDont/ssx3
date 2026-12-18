@@ -871,7 +871,8 @@ struct HttpBackend : public PcHubBackend {
         d.str(o, "where", where, sizeof where);
         m->where = (signed char)(!strcmp(where, "results") ? kPcHubWhereResults : !strcmp(where, "back")
                                  ? kPcHubWhereBack : !strcmp(where, "again") ? kPcHubWhereAgain
-                                 : !strcmp(where, "left") ? kPcHubWhereLeft : kPcHubWhereNone);
+                                 : !strcmp(where, "left") ? kPcHubWhereLeft : !strcmp(where, "watching")
+                                 ? kPcHubWhereWatching : kPcHubWhereNone);
     }
     /** Round TV2: match.found's `vote` (HUB.md 63.3) into @p b. */
     void ballot(const Doc& d, int o, PcHubBallot* b)
@@ -2370,7 +2371,10 @@ struct HttpBackend : public PcHubBackend {
             snprintf(body, sizeof body, "{\"option\":%d}", r.flag);
             break;
         case kPcHubReqMatchLeave: snprintf(path, sizeof path, "/v1/matches/%d/leave", r.race); break;
-        case kPcHubReqLobbyBack: snprintf(path, sizeof path, "/v1/lobbies/%d/back", lid); break;
+        case kPcHubReqLobbyBack:            // (round ML: watching the replay, or back from it)
+            snprintf(path, sizeof path, "/v1/lobbies/%d/back", lid);
+            snprintf(body, sizeof body, "{\"watching\":%s}", r.flag ? "true" : "false");
+            break;
         case kPcHubReqLobbyAgain:
             snprintf(path, sizeof path, "/v1/lobbies/%d/again", lid);
             snprintf(body, sizeof body, "{\"yes\":%s}", r.flag ? "true" : "false");

@@ -158,7 +158,7 @@ struct cPCHubPlay : public cFEState {
     {
         mHashName = kPageId;
         mCode[0] = 0;
-        mDlgTitle[0] = mDlgBody[0] = 0;
+        mDlgTitle[0] = mDlgBody[0] = mLateText[0] = 0;
         mShownStatus = kPcHubOk;
         mRejoinReq = 0;
         mRejoinShown = 0;
@@ -1319,10 +1319,10 @@ struct cPCHubPlay : public cFEState {
                 y += 66.0f;
             }
         }
-        if (!mDialog && PcHubTakeLateNote()) {     // round TV2: the match lobby went on without you (HUB.md 63.4)
-            mDialog = kDlgLate;
+        if (!mDialog && PcHubTakeLateNote(mLateText, sizeof mLateText)) {  // round TV2: the match lobby went on
+            mDialog = kDlgLate;                                                // without you (HUB.md 63.4)
             sound(cUISoundInterface::kMenuError);
-            HostLog("hub", "ui: the late rider's note");
+            HostLog("hub", "ui: the late rider's note: %s", mLateText);
         }
         char failWhy[200];
         int failKind;
@@ -1624,7 +1624,7 @@ struct cPCHubPlay : public cFEState {
             }
         } else if (mDialog == kDlgLate) {          // round TV2: OK, or Search again (the last picks)
             int again = 0;
-            int b = PcHubLateNote(&again);
+            int b = PcHubLateNote(mLateText, &again);
             if (b >= 0) {
                 mDialog = kDlgNone;
                 sound(again ? cUISoundInterface::kMenuSelect : cUISoundInterface::kMenuCancel);
@@ -1824,6 +1824,7 @@ struct cPCHubPlay : public cFEState {
     bool mMatchCanTick, mMatchCanSearch;    ///< round MM: Matchmaking's Tick and Search work (the prompt bar)
     char mDlgTitle[64];
     char mDlgBody[kPcHubTextMax];
+    char mLateText[kPcHubTextMax];  ///< round ML: the late rider's note's words (the hub's)
     char mCode[kPcHubCodeLen + 2];  ///< the code typed last (with its dash; kept for the next try)
     int mGrab;                      ///< the Riders card picked up (-1: none)
     PcHubRiders mWork;              ///< the order while a card is picked up (saved when it drops)

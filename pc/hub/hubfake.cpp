@@ -73,13 +73,19 @@
 //                   15 s; the race's own match.found and race.ready after the decision) and, with race:S, ends in a
 //                   match lobby: you and the riders found on the results, the first of them back after 2.5 s and
 //                   going again after 4 s, the second still on the results (late); your Go again starts the next vote
-//                   3 s later (the Fake's stand-in for the timer: every rider still on the results is left out).
+//                   3 s later (the Fake's stand-in for every rider picked), else the timer does, 45 s after the first
+//                   rider back (round ML: the riders back vote, Go again or not; the ones still on the results are
+//                   left out, you too if you are on the results or watching the replay, with the hub's words;
+//                   fewer than two back: back to searching).
 //                   Repeatable KINDs: on (the plain vote: two riders vote for the first card), jam / showoff (that
 //                   format, whatever the picks), join (a rider joins 4 s in and votes), tie (one vote each on the two
 //                   tracks: a tie, drawn), random (Random wins and flips to its drawn track), marathon (a Marathon
 //                   card, which wins), lobby (the match lobby lists a rider who left), late (the match lobby goes on
-//                   without you 6 s after it opens: the late rider's note), partner (a Showoff's partner leaves the
-//                   match lobby: your Go again goes back to searching), short (an 8 s vote, a 20 s lobby timer).
+//                   without you 6 s after it opens, as if you were still on the results: the late rider's note),
+//                   closed (as late, but no next event started: the note says "Your match lobby closed."; round ML),
+//                   watching (the second rider found watches the match's replay 3 s in: Watching; round ML),
+//                   partner (a Showoff's partner leaves the match lobby: your Go again goes back to searching), short
+//                   (an 8 s vote, a 20 s lobby timer).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -285,7 +291,7 @@ struct FakeBackend : public PcHubBackend {
     unsigned int tvNextAt;          ///< the match lobby's next vote at the latest (0: nobody back yet)
     int tvRound;                    ///< votes opened (each next ballot shifts its tracks)
     enum { kTvOn = 1, kTvJam = 2, kTvShowoff = 4, kTvJoin = 8, kTvTie = 16, kTvRandom = 32, kTvMarathon = 64,
-           kTvLobby = 128, kTvLate = 256, kTvPartner = 512, kTvShort = 1024 };
+           kTvLobby = 128, kTvLate = 256, kTvPartner = 512, kTvShort = 1024, kTvClosed = 2048, kTvWatching = 4096 };
     // round S3: social (social[:KIND])
     int social;                     ///< 0: off (no "social" feature); else kSoc*
     PcHubSocial* soc;               ///< your social snapshot (made up)
@@ -394,7 +400,7 @@ struct FakeBackend : public PcHubBackend {
                     HostLog("hub", "fake: unknown replays kind \"%s\"", arg);
             } else if (!strcmp(tok, "trackvote")) {    // round TV2
                 static const char* const kWords[] = {"on", "jam", "showoff", "join", "tie", "random", "marathon",
-                                                     "lobby", "late", "partner", "short"};
+                                                     "lobby", "late", "partner", "short", "closed", "watching"};
                 bool known = !*arg;
                 tv |= kTvOn;
                 for (unsigned i = 0; i < sizeof kWords / sizeof kWords[0]; i++)
@@ -1584,10 +1590,13 @@ struct FakeBackend : public PcHubBackend {
                 at(100, kActReply, 0, &r, kPcHubNotAllowed);
                 break;
             }
-            if (you->where == kPcHubWhereResults)
+            bool going = you->where == kPcHubWhereBack || you->where == kPcHubWhereAgain;
+            if (r.flag && (going || you->where == kPcHubWhereResults))
+                you->where = kPcHubWhereWatching;           // round ML: watching the replay (a Go again cleared)
+            else if (!r.flag && (you->where == kPcHubWhereResults || you->where == kPcHubWhereWatching))
                 you->where = kPcHubWhereBack;
-            if (!tvNextAt)
-                tvNextAt = now + (tv & kTvShort ? 20000u : 45000u);
+            if (you->where == kPcHubWhereBack)
+                tvTimer();
             pushLobby = true;
             at(100, kActReply, 0, &r);
             break;
@@ -1605,14 +1614,13 @@ struct FakeBackend : public PcHubBackend {
                 break;
             }
             you->where = kPcHubWhereAgain;
-            if (!tvNextAt)
-                tvNextAt = now + (tv & kTvShort ? 20000u : 45000u);
+            tvTimer();
             pushLobby = true;
             at(100, kActReply, 0, &r);
             int present = 0;
             for (int i = 0; i < lobby.count; i++)
                 present += lobby.members[i].where != kPcHubWhereLeft;
-            int least = lobby.format == kPcHubFormatNone ? 1 : 2;
+            const int least = 2;                            // (round MF: two humans, a Race too)
             at(present < least ? 1000 : 3000, kActTvNext, present < least ? 1 : 0);
             break;
         }
@@ -2517,8 +2525,10 @@ struct FakeBackend : public PcHubBackend {
             at(2500, kActTvWhere, others[0], 0, kPcHubWhereBack);
             at(4000, kActTvWhere, others[0], 0, kPcHubWhereAgain);
         }
-        if (tv & kTvLate)
+        if (tv & (kTvLate | kTvClosed))
             at(6000, kActTvLate, 0);
+        if ((tv & kTvWatching) && n > 1)            // round ML: the second rider watches the match's replay
+            at(3000, kActTvWhere, others[1], 0, kPcHubWhereWatching);
         pushLobby = true;
         HostLog("hub", "fake: the match lobby %s after race %d (%d riders)", lobby.code, lobby.lastRace, lobby.count);
     }
@@ -2528,11 +2538,37 @@ struct FakeBackend : public PcHubBackend {
         for (unsigned i = 0; i < sizeof kActs / sizeof kActs[0]; i++)
             drop(kActs[i]);
     }
-    /** The match lobby's next vote (its Go again riders; the others left out), or (@p tooFew) back to searching. */
-    void tvNext(PcHubSink& out, bool tooFew)
+    /** Round ML: the match lobby's timer (the hub's --again-wait after its first rider back; trackvote:short 20 s):
+     *  the next vote then (kActTvNext, arg 2). */
+    void tvTimer()
+    {
+        if (tvNextAt)
+            return;
+        unsigned int ms = tv & kTvShort ? 20000u : 45000u;
+        tvNextAt = now + ms;
+        at(ms, kActTvNext, 2);
+    }
+    /** The match lobby's next vote (its riders back in it, Go again or not: round ML; the ones still on the results
+     *  left out), or (@p tooFew; at the @p timer, fewer than two riders back) back to searching. */
+    void tvNext(PcHubSink& out, bool tooFew, bool timer)
     {
         if (!lobby.matchmade || lobby.state != kPcHubLobbyOpen)
             return;
+        if (timer) {
+            int back = 0;
+            for (int i = 0; i < lobby.count; i++)
+                back += lobby.members[i].where == kPcHubWhereAgain || lobby.members[i].where == kPcHubWhereBack;
+            tooFew = back < 2;
+            HostLog("hub", "fake: the match lobby %s's timer: %d riders back", lobby.code, back);
+            const PcHubMember* you = lobbyMember(kYouId);
+            if (you && you->where != kPcHubWhereAgain && you->where != kPcHubWhereBack) {
+                dropTvTimers();             // round ML: you, on the results or watching the replay: left out
+                out.lobbyGone(kPcHubLobbyLeft, tooFew ? "Your match lobby closed." : "Your group started the next "
+                              "event.");
+                memset(&lobby, 0, sizeof lobby);
+                return;
+            }
+        }
         dropTvTimers();
         if (tooFew) {
             out.lobbyGone(kPcHubLobbyLeft, "Too few riders to go again: searching again.");
@@ -2554,7 +2590,7 @@ struct FakeBackend : public PcHubBackend {
         int keep = 0;
         PcHubMember again[kPcHubSlots];
         for (int i = 0; i < lobby.count; i++)
-            if (lobby.members[i].where == kPcHubWhereAgain)
+            if (lobby.members[i].where == kPcHubWhereAgain || lobby.members[i].where == kPcHubWhereBack)
                 again[keep++] = lobby.members[i];
         lobby.state = kPcHubLobbyStarting;
         lobby.count = 0;
@@ -2903,21 +2939,23 @@ struct FakeBackend : public PcHubBackend {
             if (!m || !lobby.matchmade || lobby.state != kPcHubLobbyOpen)
                 break;
             m->where = (signed char)a.error;
-            if (!tvNextAt && a.error != kPcHubWhereLeft)
-                tvNextAt = now + (tv & kTvShort ? 20000u : 45000u);
+            if (a.error == kPcHubWhereBack || a.error == kPcHubWhereAgain)
+                tvTimer();
             pushLobby = true;
             break;
         }
         case kActTvNext:
-            tvNext(out, a.arg != 0);
+            tvNext(out, a.arg == 1, a.arg == 2);
             break;
         case kActTvLate: {
             const PcHubMember* you = lobbyMember(kYouId);
-            if (!lobby.matchmade || !you || (you->where != kPcHubWhereResults && you->where != kPcHubWhereBack))
+            if (!lobby.matchmade || !you || (you->where != kPcHubWhereResults && you->where != kPcHubWhereBack
+                                             && you->where != kPcHubWhereWatching))
                 break;
             dropTvTimers();
             memset(&lobby, 0, sizeof lobby);
-            out.lobbyGone(kPcHubLobbyLeft, "Your group started the next event.");
+            out.lobbyGone(kPcHubLobbyLeft, tv & kTvClosed ? "Your match lobby closed." // round ML: none started
+                                                          : "Your group started the next event.");
             break;
         }
         case kActTvLeft:

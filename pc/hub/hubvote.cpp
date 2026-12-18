@@ -7,7 +7,7 @@
 //     flip to its drawn track);
 //   - the vote's timer ring (PcHubUiVoteRing) and a match lobby rider's state chip (PcHubUiWhereChip: Go again, Back,
 //     Results with its moving dots, Left, AI);
-//   - the late rider's note (PcHubLateNote: the Play tab's dialog when the group started its next event without you).
+//   - the late rider's note (PcHubLateNote: the Play tab's dialog when the group went on without you: the hub's words).
 // The screens using them: Match found's vote and the match lobby (pc/hub/hublobby.cpp), the Play tab (hubplay.cpp).
 #include <stdio.h>
 #include <string.h>
@@ -129,8 +129,9 @@ float PcHubUiWhereChip(float right, float cy, int where, float a)
         {"Back", 0x66402A0Fu, 0xFFA68E6Fu, 0xFFEEE0CFu},
         {"Go again", 0x294AE09Fu, 0xFF4AE09Fu, 0xFFA6F5D4u},
         {"Left", 0, 0xFF93754Du, 0xFFCCB38Fu},
+        {"Watching", 0x24F5B86Fu, 0xFFF5B86Fu, 0xFFFFE0B0u},  // round ML: the match's replay
     };
-    int k = where < 0 ? 0 : where > kPcHubWhereLeft ? 1 : where + 1;
+    int k = where < 0 ? 0 : where > kPcHubWhereWatching ? 1 : where + 1;
     const Look& l = kLooks[k];
     if (!l.text[0])
         return 0.0f;
@@ -245,10 +246,10 @@ void PcHubUiVoteCard(const PcUiRect& box, const PcHubVoteCard& c, float a)
     }
 }
 
-int PcHubLateNote(int* searchAgain)
+int PcHubLateNote(const char* text, int* searchAgain)
 {
     static const char* const kB[] = {"OK", "Search again"};
-    int b = PcUiDialog("Your group started the next event.", "", kB, 2, 1, kPcUiToneInfo);
+    int b = PcUiDialog(text && text[0] ? text : "Your group started the next event.", "", kB, 2, 1, kPcUiToneInfo);
     if (searchAgain)
         *searchAgain = b == 1;
     return b;

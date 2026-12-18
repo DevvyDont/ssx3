@@ -205,7 +205,8 @@ int SceneRiders(const PcHubMember* m, int count, PcHubSceneRider* out, char (*su
             snprintf(sub[i], sizeof sub[i], "%s", PcHubCharacterName(p.assigned));
         else if (p.where)               // round TV2: a match lobby's rider: where they are
             snprintf(sub[i], sizeof sub[i], "%s  -  %s", PcHubCharacterName(p.assigned),
-                     p.where == kPcHubWhereAgain ? "Go again" : p.where == kPcHubWhereBack ? "Back" : "Results");
+                     p.where == kPcHubWhereAgain ? "Go again" : p.where == kPcHubWhereBack ? "Back"
+                     : p.where == kPcHubWhereWatching ? "Watching" : "Results");
         else
             snprintf(sub[i], sizeof sub[i], "%s  -  %s", PcHubCharacterName(p.assigned),
                      p.host ? "Host" : p.ready ? "Ready" : "Not ready");     // (round LU: the host is ready)
@@ -441,8 +442,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     /** Round TV2: the match lobby's Go again (once; Leave is the other way out). */
     void goAgain(const char* why)
     {
-        if (goingAgain() || PcHubGetLobby().state != kPcHubLobbyOpen) {
-            sound(cUISoundInterface::kMenuError);
+        if (goingAgain() || PcHubGetLobby().state != kPcHubLobbyOpen || PcHubWatching()) {
+            sound(cUISoundInterface::kMenuError);   // (round ML: not while a watch of the replay opens)
             return;
         }
         PcHubLobbyAgain(true);
@@ -2177,6 +2178,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         const PcHubMember* me = PcHubLobbyYou();
         if (match && me && me->where == kPcHubWhereResults && !mLeaving)
             PcHubLobbyBack();           // round TV2: the screen is up after the event (once an event: PcHubLobbyBack)
+        if (match && me && me->where == kPcHubWhereWatching && !PcHubWatching() && !mLeaving)
+            PcHubLobbyWatch(false);     // round ML: the replay's watch ended (or never opened), the screen up again
         if (last)                       // round H6: not a called-off race's (no standings); HL2: the lobby's view
             lastRace(card, in);
         else

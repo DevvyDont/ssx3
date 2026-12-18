@@ -711,6 +711,8 @@ int PcHubWatchStart(const char* code, int from)
         gW.logReq = PcHubReplayDownload(r->code, gW.file);
         gW.step = gW.logReq > 0 ? kWatchLog : kWatchIdle;
     }
+    if (from == kPcHubWatchFromLobby && gW.step != kWatchIdle)
+        PcHubLobbyWatch(true);      // round ML: a match lobby's rider watching is out of its next vote until back
     return gW.step != kWatchIdle;
 }
 
@@ -829,17 +831,22 @@ int PcHubWatchReturn(struct cUIEngine* ui)
             PcHubToast("Replay stopped: the game changed in this version", kPcHubToastError, kPcUiToneInfo, 0,
                        "replay");
     }
+    // (round ML: a match lobby gone during the watch, its next event started or the lobby closed: the Play tab, where
+    // the hub's words wait (PcHubTakeLateNote); else the lobby screen, which tells the hub you are back: hublobby.cpp)
     bool lobby = gW.from == kPcHubWatchFromLobby
-                 && (PcHubGetLobby().state != kPcHubLobbyNone || PcHubLastRaceShown());
+                 && (PcHubGetLobby().state != kPcHubLobbyNone
+                     || (PcHubLastRaceShown() && !PcHubGetLastRace().matchmade));
     if (lobby && !again)
         PcHubLobbyOpenLast();
-    ui->mStateStack.push(lobby ? PcHubNewLobby(ui, 0) : PcHubNewHub(ui, kPcHubFocusReplays));
+    ui->mStateStack.push(lobby ? PcHubNewLobby(ui, 0)
+                               : PcHubNewHub(ui, gW.from == kPcHubWatchFromLobby ? 0 : kPcHubFocusReplays));
     if (!again) {
         PcFeMenuMusic("the hub");
         PcHubReturnOpened();        // the return screen dissolves over the page (pc/hub/hubreturn.cpp)
     }
     HostLog("hub", "back from replay %.4s-%.4s: %s; the %s", gW.code, gW.code + 4,
-            again ? "watch again" : outcome == 7 ? "the race changed" : "left", lobby ? "lobby" : "Replays tab");
+            again ? "watch again" : outcome == 7 ? "the race changed" : "left", lobby ? "lobby"
+            : gW.from == kPcHubWatchFromLobby ? "Play tab (the match lobby is gone)" : "Replays tab");
     return 1;
 }
 

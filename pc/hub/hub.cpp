@@ -129,6 +129,7 @@ struct Client : public PcHubSink {
     PcHubMatch match_;
     int backSent_;                  ///< round TV2: the match lobby's event whose `back` was sent (PcHubLobbyBack)
     int lateNote_;                  ///< round TV2: the late rider's note waits (PcHubTakeLateNote)
+    char lateText_[kPcHubTextMax];  ///< round ML: its words, the hub's (the next event started, or the lobby closed)
     char lobbyWhere_[256];          ///< round TV2: the match lobby's riders and their places, as last logged
     bool leavingMatch_;             ///< round TV2: your Leave of the match lobby was sent (its answer: no popup)
     PcHubRace race_;
@@ -920,15 +921,19 @@ struct Client : public PcHubSink {
     }
     virtual void lobbyGone(int type, const char* why)
     {
-        // round TV2 (HUB.md 63.4): a match lobby whose next event started while you were on the results (or back
-        // without a pick): the late rider's note on the Play tab, not a toast; your own Leave: no event at all
+        // round TV2 (HUB.md 63.4): a match lobby whose next event started while you were on the results: the late
+        // rider's note on the Play tab, not a toast; your own Leave: no event at all. Round ML (TRACKVOTE.md 14): a
+        // rider back in the lobby goes into the next vote (match.found), so the note is the results' riders' (an older
+        // hub's back riders' too); it says the hub's words: the next event started, or the match lobby closed (too
+        // few riders back for a next event)
         const PcHubMember* you = 0;
         for (int i = 0; i < lobby_.count; i++)
             if (lobby_.members[i].you)
                 you = &lobby_.members[i];
         bool late = type == kPcHubLobbyLeft && lobby_.matchmade && you
-                    && (you->where == kPcHubWhereResults || you->where == kPcHubWhereBack)
-                    && (!why || !why[0] || strstr(why, "next"));   // (not a time-out's or a party move's removal)
+                    && (you->where == kPcHubWhereResults || you->where == kPcHubWhereBack
+                        || you->where == kPcHubWhereWatching)       // (round ML: left out while watching the replay)
+                    && (!why || !why[0] || strstr(why, "next") || strstr(why, "lobby closed"));  // (not a time-out's)
         // your own Leave's answer ({lobby: {state: none}}), or a lobby already gone here (a vote left, Go again's
         // answer after its lobby.left): nothing to tell
         bool mine = type == kPcHubLobbyClosed && (leavingMatch_ || (lobby_.state == kPcHubLobbyNone
@@ -940,22 +945,24 @@ struct Client : public PcHubSink {
                 : "closed", why ? why : "", late ? " (the late rider's note)" : mine ? " (your leave)" : "");
         if (mine)
             return;
-        if (late)
+        if (late) {
             lateNote_ = 1;
-        else if (type == kPcHubLobbyLeft)       // round S3: a party move or a time-out: a toast, not a dialog (6.4)
+            snprintf(lateText_, sizeof lateText_, "%s", why && why[0] ? why : "Your group started the next event.");
+        } else if (type == kPcHubLobbyLeft) {   // round S3: a party move or a time-out: a toast, not a dialog (6.4)
             PcHubToast(why && why[0] ? why : "You left the lobby", kPcHubToastSocial, kPcUiToneInfo, 0, "left");
+        }
         add(type, 0, 0, 0, why);
     }
     /** Round TV2: a match lobby's update in the log: each rider's place as it changes, the next vote's timer. */
     void matchLobby(const PcHubLobby& l)
     {
-        static const char* const kWhere[] = {"-", "results", "back", "go again", "left"};
+        static const char* const kWhere[] = {"-", "results", "back", "go again", "left", "watching"};
         char line[256];
         int k = 0;
         line[0] = 0;
         for (int i = 0; i < l.count && k < (int)sizeof line - 1; i++)
             k += snprintf(line + k, sizeof line - k, "%s%s %s", i ? "; " : "", l.members[i].name,
-                          kWhere[l.members[i].where >= 0 && l.members[i].where <= 4 ? l.members[i].where : 0]);
+                          kWhere[l.members[i].where >= 0 && l.members[i].where <= 5 ? l.members[i].where : 0]);
         if (strcmp(line, lobbyWhere_) != 0 || l.state != lobby_.state || l.lastRace != lobby_.lastRace)
             HostLog("hub", "lobby %s: the match lobby (%s, after event %d, %s): %s; the next vote %s", l.code,
                     l.format ? PcHubFormatName(l.format) : "Race", l.lastRace, l.state == kPcHubLobbyOpen ? "open"
@@ -1838,6 +1845,26 @@ int PcHubLobbyBack(void)
     return Simple(kPcHubReqLobbyBack);
 }
 
+int PcHubLobbyWatch(bool watching)
+{
+    Client& c = Get();
+    PcHubMember* you = 0;
+    for (int i = 0; i < c.lobby_.count; i++)
+        if (c.lobby_.members[i].you)
+            you = &c.lobby_.members[i];
+    if (!c.lobby_.matchmade || c.lobby_.state != kPcHubLobbyOpen || !you
+        || (you->where == kPcHubWhereWatching) == watching)
+        return 0;
+    you->where = (signed char)(watching ? kPcHubWhereWatching : kPcHubWhereBack);  // (as the hub's update will say)
+    HostLog("hub", "lobby %s: %s", c.lobby_.code, watching ? "watching the replay (the hub: watching)"
+            : "back from the replay (the hub: back)");
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqLobbyBack;
+    r.flag = watching ? 1 : 0;
+    return Send(r);
+}
+
 int PcHubLobbyAgain(bool yes)
 {
     Client& c = Get();
@@ -1858,11 +1885,13 @@ int PcHubInMatchLobby(void)
     return l.state != kPcHubLobbyNone && l.matchmade ? 1 : 0;
 }
 
-int PcHubTakeLateNote(void)
+int PcHubTakeLateNote(char* text, int size)
 {
     Client& c = Get();
     int was = c.lateNote_;
     c.lateNote_ = 0;
+    if (was && text && size > 0)
+        snprintf(text, size, "%s", c.lateText_);
     return was;
 }
 

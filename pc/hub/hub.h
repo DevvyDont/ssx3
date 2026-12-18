@@ -242,7 +242,8 @@ enum PcHubWhere {
     kPcHubWhereResults,         ///< still on the game's results, or loading back
     kPcHubWhereBack,            ///< on the lobby screen, not picked yet
     kPcHubWhereAgain,           ///< picked Go again
-    kPcHubWhereLeft             ///< left the match (listed until the next vote)
+    kPcHubWhereLeft,            ///< left the match (listed until the next vote)
+    kPcHubWhereWatching         ///< round ML: watching the match's replay (counted as still on the results)
 };
 
 /** GET /v1/status. */
@@ -1180,15 +1181,22 @@ int PcHubMatchVote(int option);
 int PcHubMatchLeave(void);
 /** The match lobby's screen opened after its event (kPcHubReqLobbyBack): sent once per event (later calls: 0). */
 int PcHubLobbyBack(void);
+/**
+ * Round ML (TRACKVOTE.md 14): a watch of the match's replay from the match lobby starts (@p watching: back
+ * {watching: true}; the hub counts you as still on the results and clears your Go again) or ended with the lobby
+ * screen up again (back {watching: false}). Sent only when it changes your place (the lobby open). @return the request
+ */
+int PcHubLobbyWatch(bool watching);
 /** The match lobby's Go again (@p yes) or Leave (kPcHubReqLobbyAgain); Leave takes you out of the lobby at once. */
 int PcHubLobbyAgain(bool yes);
 /** 1 in a match lobby (lobby.updated's `matchmade`). */
 int PcHubInMatchLobby(void);
 /**
- * Round TV2: the late rider's note (HUB.md 63.4): your match lobby started its next event while you were still on the
- * results (or back without a pick). @return 1 once (then cleared) when it waits, else 0
+ * Round TV2: the late rider's note (HUB.md 63.4): your match lobby went on without you while you were still on the
+ * results. Round ML: its words, the hub's ("Your group started the next event.", or "Your match lobby closed." when no
+ * next event started), into @p text (@p size bytes). @return 1 once (then cleared) when it waits, else 0
  */
-int PcHubTakeLateNote(void);
+int PcHubTakeLateNote(char* text, int size);
 /** Rejoin Race (round H3): the service sends the race's race.ready again; the hand-off follows (kPcHubReqRejoin). */
 int PcHubRejoin(void);
 /** Round H6: why a race hand-off ended (PcHubTakeRaceFailure). */
