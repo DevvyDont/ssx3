@@ -420,10 +420,12 @@ def party_search(args, role, token):
 
 def solo_search(args, role, token):
     """Round S2: a solo role searches once the hub counts the party searching (round MF: or the party's search was
-    taken: two humans make a match at once, out of the queue), the k-th solo k * --solo-gap s later."""
+    taken: two humans make a match at once, out of the queue), the k-th solo k * --solo-gap s later. Round MF: with
+    --you (social_check.sh) the solo searches at once and waits alone (no match of one): the party's search, an older
+    client's match (no vote, no joining window), then takes it in."""
     roles = [r for r in args.roles.split(",") if r]
-    k = roles.index(role) - args.lead_party + 1
-    for _ in range(600):
+    k = 0 if args.you else roles.index(role) - args.lead_party + 1
+    for _ in range(0 if args.you else 600):
         if os.path.exists(args.stop):
             return
         st, d = call(args.hub, "GET", "/v1/status", None, token)
