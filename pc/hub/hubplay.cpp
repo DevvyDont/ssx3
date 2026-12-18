@@ -35,6 +35,8 @@
 //     ranks off
 //     (PcHubShowRanks); a Quick Match cooldown's refusal in its own words; the lobby tiles without their subtitles
 //     (the user's trimmed mockup: the help line says what each does);
+//   - round SP (HUB.md section 68): a party's search and its Play tile's chips hold only what the party can play
+//     (PcHubPartyPicks: no Showoff); the rider's own Showoff tick stays for when they are alone again;
 //   - Back (Triangle / Y / Esc): closes the sheet, else Play from the other tabs, else the main menu (a search is
 //     cancelled; UX3's dialog will ask first).
 // Match found, Create lobby and Join lobby open round UX4's pc/ui screens (pc/hub/hublobby.cpp).
@@ -466,9 +468,10 @@ struct cPCHubPlay : public cFEState {
         }
         mSearchRanked = false;
         mSearchReq = PcHubSearchLast();
-        if (!mSearchReq) {
+        if (!mSearchReq) {                          // (round SP: a party's Showoff alone: its row's words)
+            bool showoff = PcHubGetQueueChoices().picks && !PcHubPartyPicks(PcHubGetQueueChoices()).picks;
             sound(cUISoundInterface::kMenuError);
-            PcHubToastNow("Pick a match first.", kPcUiToneInfo);
+            PcHubToastNow(showoff ? "A party plays Showoff in a lobby." : "Pick a match first.", kPcUiToneInfo);
             openMatch();
         }
         HostLog("hub", "ui: play: search the last picks: request %d", mSearchReq);
@@ -807,11 +810,11 @@ struct cPCHubPlay : public cFEState {
         }
     }
 
-    /** Round MM: the remembered picks as the Play tile's chips (each with your rank in its rating: RatingOf).
-     *  @return the count */
+    /** Round MM: the remembered picks as the Play tile's chips (each with your rank in its rating: RatingOf); round
+     *  SP: a party's, only what it can play (PcHubPartyPicks: no Showoff). @return the count */
     static int PickChips(char (*out)[2][32], int max)
     {
-        const PcHubQueueRequest& q = PcHubGetQueueChoices();
+        const PcHubQueueRequest q = PcHubPartyPicks(PcHubGetQueueChoices());
         const PcHubProfile* me = PcHubGetProfile(0);
         int n = 0;
         for (int k = 0; k < 3 && n < max; k++) {

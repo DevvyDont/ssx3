@@ -1632,23 +1632,32 @@ struct FakeBackend : public PcHubBackend {
     }
 
     /**
-     * Round MM (HUB.md 57): a search of several picks: the party's refusals (ranked Showoff solo, ranked takes duos,
-     * a casual Showoff), then the first pick runs as the one search above (its counts, its match: the Fake's first
-     * match found is always the first pick's), the others shown searching beside it (syncPicks).
+     * Round MM (HUB.md 57): a search of several picks: the party's refusals, then the first pick runs as the one
+     * search above (its counts, its match: the Fake's first match found is always the first pick's), the others shown
+     * searching beside it (syncPicks). Round SP (HUB.md 68): the hub's party rule: the picks the party can't play
+     * (Showoff; the ladders but a duo's Race) left out, refused only when nothing is left.
      */
     void searchPicks(const PcHubRequest& r)
     {
         PcHubQueuePick picks[kPcHubPicksMax];
         int n = PcHubPicksOf(r.queue, r.search == 2, picks, kPcHubPicksMax);
         const char* no = 0;
-        bool showoff = false;
-        for (int i = 0; i < n; i++)
-            showoff = showoff || (picks[i].ranked ? picks[i].ladder == kPcHubLadderFreestyle
-                                                  : picks[i].format == kPcHubFormatShowoff);
-        if (social && party->in && party->count >= 2 && partyLeaderYou())
-            no = r.search == 2 && showoff ? "Ranked Showoff is solo." : r.search == 2 && party->count > 2
-                 ? "Ranked Race takes duos." : showoff ? "Showoff Quick Match is 1v1: make a Showoff lobby for your "
-                 "party." : 0;
+        if (social && party->in && party->count >= 2 && partyLeaderYou()) {
+            int k = 0;
+            bool race = false;
+            for (int i = 0; i < n; i++) {
+                race = race || (picks[i].ranked && picks[i].ladder == kPcHubLadderRace);
+                if (picks[i].ranked ? picks[i].ladder == kPcHubLadderRace && party->count == 2
+                                    : picks[i].format != kPcHubFormatShowoff)
+                    picks[k++] = picks[i];
+            }
+            if (k < n)
+                HostLog("hub", "fake: the party's search: %d of %d picks left out", n - k, n);
+            if (n && !k)
+                no = r.search != 2 ? "A party plays Showoff in a lobby." : race ? "Ranked Race takes duos."
+                                                                                : "Ranked Showoff is solo.";
+            n = no ? n : k;
+        }
         if (!n || no) {
             at(200, kActReply, 0, &r, n ? kPcHubPartyRefused : kPcHubNotAllowed);
             snprintf(actions[numActions - 1].text, sizeof actions[numActions - 1].text, "%s", no ? no : "");

@@ -1553,7 +1553,8 @@ int PcHubRankedStart(int ladder, const char* duo);
 /**
  * Round MM (HUB.md 57): one search on every pick of @p q (Matchmaking's: Race, and Jam and Showoff on each trick event
  * ticked; @p ranked: its ranked picks instead, the separate ranked queue's), the first match found winning (POST
- * /v1/queue {picks}). The picks are remembered. @return the request's id (0: nothing ticked)
+ * /v1/queue {picks}). The picks are remembered. Round SP: a party's search sends only what it can play
+ * (PcHubPartyPicks). @return the request's id (0: nothing ticked, or nothing the party can play)
  */
 int PcHubSearch(const PcHubQueueRequest& q, bool ranked);
 /** Round MM: the remembered picks' search (the Play tab's Square; the first time ever Race). */
@@ -1575,6 +1576,12 @@ const char* PcHubLadderKey(int ladder);
 const char* PcHubLadderName(int ladder);
 /** Round MM: @p q's picks (@p ranked: its ranked ones) as queue rows (Jam and Showoff once per trick event). */
 int PcHubPicksOf(const PcHubQueueRequest& q, bool ranked, PcHubQueuePick* out, int max);
+/**
+ * Round SP (HUB.md 68): @p q as your party can play it (what a search sends, the Play tile's chips): a party of 2 or
+ * more leaves out Showoff (a party plays it in a lobby) and the ladders it can't (Freestyle is solo, Race takes a duo:
+ * none for 3 or more); alone, @p q. Your own picks stay as they are (back when you are alone again).
+ */
+PcHubQueueRequest PcHubPartyPicks(const PcHubQueueRequest& q);
 /** The unranked offer taken: "Race unranked with them?" (POST /v1/queue/unranked). */
 int PcHubRankedUnranked(void);
 /** Your cooldown's seconds left now (your profile's; round URC: Quick Match's leaves too; 0: none or not known). */

@@ -2176,22 +2176,34 @@ int PcHubPicksOf(const PcHubQueueRequest& q, bool ranked, PcHubQueuePick* out, i
     return n;
 }
 
+PcHubQueueRequest PcHubPartyPicks(const PcHubQueueRequest& q)
+{
+    PcHubQueueRequest c = q;
+    int party = PcHubSocialOn() && PcHubInParty() ? PcHubPartySize() : 1;
+    if (party >= 2) {
+        c.picks &= ~kPcHubPickShowoff;
+        c.ranked &= party == 2 ? 1 << kPcHubLadderRace : 0;
+    }
+    return c;
+}
+
 int PcHubSearch(const PcHubQueueRequest& q, bool ranked)
 {
     PcHubQueueRequest c = q;
     if (!c.events)
         c.events = kPcHubEventsAll;
-    PcHubSetQueueChoices(c);                    // remembered: the picks last searched
+    PcHubSetQueueChoices(c);                    // remembered: the picks last searched (a party's Showoff too)
+    PcHubQueueRequest p = PcHubPartyPicks(c);   // round SP: sent: only what the party can play
     PcHubQueuePick picks[kPcHubPicksMax];
-    int n = PcHubPicksOf(c, ranked, picks, kPcHubPicksMax);
-    HostLog("hub", "queue: search %s: picks %d (casual %d, events %d, ranked %d)", ranked ? "ranked" : "casual", n,
-            c.picks, c.events, c.ranked);
+    int n = PcHubPicksOf(p, ranked, picks, kPcHubPicksMax);
+    HostLog("hub", "queue: search %s: picks %d (casual %d, events %d, ranked %d)%s", ranked ? "ranked" : "casual", n,
+            p.picks, p.events, p.ranked, p.picks != c.picks || p.ranked != c.ranked ? ", the party's" : "");
     if (!n)
         return 0;
     PcHubRequest r;
     memset(&r, 0, sizeof r);
     r.kind = kPcHubReqQueue;
-    r.queue = c;
+    r.queue = p;
     r.search = ranked ? 2 : 1;
     return Send(r);
 }
