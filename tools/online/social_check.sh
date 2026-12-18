@@ -2,10 +2,10 @@
 # social_check.sh: round S3's social path on this PC's Linux loopback (SOCIAL.md 9's S3 row; HUB.md section 55): the
 # hub's stub (tools/online/hub_stub.py, records in memory, --social on), its race server the Linux host EXE, three HTTP
 # riders (tools/online/hub_bots.py --social --lead-party 2 --you hcyou: Partner1 leads a party with
-# Partner2, Partner3 searches alone), two riders of this script's own (Partner4, Partner5: dev sign-ins, an event
-# stream each), and the game client "you" (hidden, the software back end, SSX3_HUB_TEST: the steps below):
+# Partner2, Partner3 searches alone), three riders of this script's own (Partner4, Partner5, Partner6: dev sign-ins,
+# an event stream each), and the game client "you" (hidden, the software back end, SSX3_HUB_TEST: the steps below):
 #
-#   1. requests: Partner1 and Partner5 ask you (you accept), you ask Partner2 (it accepts): three friends
+#   1. requests: Partner1, Partner5 and Partner6 ask you (you accept), you ask Partner2 (it accepts): four friends
 #   2. blocks: you block Partner3 and Partner4
 #   3. join from Friends: Partner1's party (Partner1, Partner2) takes you; it searches Quick Match as one entry,
 #      Partner3 alone after it: one race (the block covers the social features, never a Quick Match)
@@ -13,6 +13,9 @@
 #      race.results still arrive (the social updates are latest-wins slots: they never push an event out)
 #   5. back in the hub with the party intact (a party.updated after race.results); you leave the party, Partner1
 #      invites you back (the invite banner), you accept it (a party of 3 again); Partner2 leaves it (a toast)
+#   5b. round SP (HUB.md 68): you tick Race and Showoff alone, then lead a party with Partner6 (it accepts your
+#      invite) and search: the game sends Race only (a party plays Showoff in a lobby), the hub's party entry
+#      searches; you leave the party (the search stops)
 #   6. join a friend's lobby from Friends: you leave the party; Partner5 (back from watching your race) makes a lobby
 #      (friends can join) and you join it from Friends
 #   7. a block keeps a rider out of your lobby: Partner4's join of that lobby by its code is refused (you are in it)
@@ -50,8 +53,10 @@ rm -rf -- "${OUT:?}"; mkdir -p "$OUT/runs" "$OUT/you"; : > "$OUT/you/settings.in
 FREE='import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'
 [ -n "$PORT" ] || PORT=$(python3 -c "$FREE")
 HUB_URL="http://127.0.0.1:$PORT"
-STEPS="signin,name:hcyou,accept:Partner1,accept:Partner5,friend:Partner2,friends:3,block:Partner3,block:Partner4"
+STEPS="signin,name:hcyou,accept:Partner1,accept:Partner5,accept:Partner6,friend:Partner2,friends:4,block:Partner3"
+STEPS="$STEPS,block:Partner4"
 STEPS="$STEPS,joinfriend:Partner1,party:3,raced:1,sleep:4,leaveparty,acceptinvite,party:3,party:2,sleep:3,leaveparty"
+STEPS="$STEPS,picks:5.7.0,invite:Partner6,party:2,search,sleep:3,leaveparty"         # round SP: 5b
 STEPS="$STEPS,joinfriend:Partner5,sleep:8,mark"
 HUB= BOTS= OWN= YOU=
 cleanup() {
@@ -67,7 +72,8 @@ sleep 2
 python3 "$F/hub_bots.py" --hub "$HUB_URL" --roles partner1,partner2,partner3 --social --lead-party 2 --you hcyou \
     --delay 25 --stop "$OUT/bots.stop" > "$OUT/bots.log" 2>&1 &
 BOTS=$!
-# Partner4 (blocked: its join by code refused) and Partner5 (a friend: the presence churn while you race)
+# Partner4 (blocked: its join by code refused), Partner5 (a friend: the presence churn while you race) and Partner6
+# (a friend: it accepts your party invite, round SP)
 python3 - "$HUB_URL" "$OUT" > "$OUT/own.log" 2>&1 <<'PY' &
 import http.client, json, os, re, sys, threading, time, urllib.error, urllib.request
 hub, out = sys.argv[1], sys.argv[2]
@@ -100,7 +106,7 @@ def hold(token):
             time.sleep(1)
 time.sleep(25)
 tok = {}
-for n in ("Partner4", "Partner5"):
+for n in ("Partner4", "Partner5", "Partner6"):
     st, t = call("POST", "/v1/auth/dev", {"name": n})
     tok[n] = t.get("access", "")
     say(f"{n}: signed in ({st})")
@@ -108,8 +114,15 @@ for n in ("Partner4", "Partner5"):
 time.sleep(1)
 st, d = call("POST", "/v1/friends/requests", {"name": "hcyou"}, tok["Partner5"])
 say(f"Partner5: request to hcyou: {st} {d.get('result', d.get('message', ''))}")
+st, d = call("POST", "/v1/friends/requests", {"name": "hcyou"}, tok["Partner6"])
+say(f"Partner6: request to hcyou: {st} {d.get('result', d.get('message', ''))}")
 racing, flips, code, tried, raced = False, 0, "", False, False
 while not os.path.exists(stop):
+    st, d = call("GET", "/v1/friends", None, tok["Partner6"])     # round SP: Partner6 takes your party invites
+    for inv in d.get("social", {}).get("invites", []):
+        if inv.get("kind") == "party" and inv.get("from") == "hcyou":
+            st, a = call("POST", f"/v1/invites/{inv['id']}/accept", {}, tok["Partner6"])
+            say(f"Partner6: accepted hcyou's party invite: {st} {a.get('message', '')}")
     st, d = call("GET", "/v1/friends", None, tok["Partner5"])
     you = next((f for f in d.get("social", {}).get("friends", []) if f.get("name") == "hcyou"), None)
     now = bool(you) and you.get("presence", {}).get("state") == "racing"
@@ -160,7 +173,7 @@ check() {   # check WHAT FILE PATTERN [AFTER]: a line of FILE matches PATTERN (g
 }
 check "Partner1's request accepted" you/client.log 'SSX3_HUB_TEST: accept:Partner1: done'
 check "your request accepted by Partner2" bots.log 'partner2.*accepted hcyou'
-check "three friends" you/client.log 'SSX3_HUB_TEST: friends:3$'
+check "four friends" you/client.log 'SSX3_HUB_TEST: friends:4$'
 check "Partner3 blocked" you/client.log 'SSX3_HUB_TEST: block:Partner3: done'
 check "joined Partner1's party from Friends" you/client.log 'party: Partner1 \(leads\).*hcyou'
 check "the party searches as one entry" bots.log 'party searches Quick Match as one entry'
@@ -172,6 +185,11 @@ check "you left the party" you/client.log 'SSX3_HUB_TEST: leaveparty: done' 'rac
 check "Partner1's invite back" bots.log 'invited hcyou back after the race: 200'
 check "the invite accepted" you/client.log 'SSX3_HUB_TEST: acceptinvite: done'
 check "a party move as a toast" you/client.log 'ui: toast: Partner2 left the party' 'race.results: race'
+check "Partner6 in your party (round SP)" own.log 'Partner6: accepted hcyou.s party invite: 200'
+check "your party's search sends Race only (Showoff ticked alone)" you/client.log \
+    'queue: search casual: picks 1 \(casual 1, events [0-9]+, ranked 0\), the party.s'
+check "your party's search started" you/client.log 'SSX3_HUB_TEST: search: searching'
+check "the hub: your party of 2 as one entry" stub.log 'queue: party [0-9]+ \(2 riders\) searches'
 check "Partner5's lobby joined from Friends" stub.log 'hcyou joined \([0-9], from Friends\)'
 check "Partner4's join of your lobby refused" own.log 'Partner4: join of hcyou.s lobby: 4[0-9][0-9]'
 check "no crash" you/client.log 'SSX3_HUB_TEST: mark$'
