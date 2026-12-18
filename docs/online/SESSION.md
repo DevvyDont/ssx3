@@ -3980,3 +3980,41 @@ byte-identical); fmt_check 0 short; override_check 26 overrides, 209 hooks, 0 fi
 trap_check 0 and odr_check 0 outside the baselines at -O2 and -O0; the determinism audit OK (Linux and win32, -O2 and
 -O0); builds Linux -O2 / -O0, win32 -O2 / -O0, the server target; net_selftest PASSED. No classic_check: nothing the
 simulation reads changed.
+
+## 43. Spectators: four places, near-live, freed and reclaimed; WATCH and WATCHERS (round SV1, 2026-12-18; 0.9.6)
+
+The session's half of lobby spectators (SPECTATORS.md, the design and the user's decisions in its section 8; the
+game's half in its section 10 and RACE.md 18). Protocol 14.
+
+- **Places:** `kNetMaxSpectators` 4 (was 2) after the 6 slots (`kNetMaxClients` 10); `kNetMaxPeers` 12 (6 riders, 4
+  spectators, 2 spares for a rejoin's new address or a refused connect's repeats; was 8). A fifth is refused with
+  `kNetRejectFull`.
+- **A place freed:** on the spectator's goodbye (`[net] server: spectator N left (its goodbye): its place is free`;
+  before, a goodbye only marked it absent and its place stayed held to the race's end), or after
+  `kNetSpectatorGoneMs` (10 s) of silence once the race has started ("silent"). The absent rule (the bot takes a
+  slot) never applies to a spectator.
+- **A place reclaimed** (session.cpp `SrvConnect`): a secure spectator's connect whose token id, or player id, matches
+  a spectator entry still held (a crash and a new process, no goodbye) takes that entry again (`watches again
+  (spectator N: its place kept, server tick T)`; its `rejoins` counted), so one person never holds two places.
+- **Near-live** (`CliRate`, control Watch): a round trip plus `kNetFinishLag` ticks behind the server's estimated
+  tick, a finished rider's rule since round SR (was `kNetSpectateLag`, 180 ticks: 3 s; the constant stays for
+  reference). `PcNetClient.spectLag` > 0 holds a fixed lag (the test knob `SSX3_NET_SPECTATE_LAG`). The log says the
+  lag in use: `watching 4 ticks behind the server from tick 0` on loopback.
+- **WATCH** (`kNetMsgWatch` 15, spectator to server): the rider it shows, one byte (0xFF none). The client sends it
+  at once on a change and every `kNetWatchResendMs` (500) from the accept to the race's end (`PcNetClientSetWatching`;
+  netgame.cpp `PcNetWatchReport` from pc/net/spectate.cpp). A player's WATCH is ignored.
+- **WATCHERS** (`kNetMsgWatchers` 16, server to every client): the count of spectators watching each rider (6
+  bytes). Sent at once when a count changes (a WATCH, a spectator in or out) and every `kNetWatchersResendMs` (1000);
+  the client keeps the last (`PcNetClientWatchers`, netgame.cpp `PcNetWatchers`: this machine's rider's).
+- Both are presentation only, resent rather than acknowledged: never in a state hash, the input log, the frames or
+  the results. `PcNetReadHead` now reads types up to WATCHERS; a 0.9.5 client never meets them (another build or
+  protocol is refused at the connect) and would read them as type 0 (dropped).
+- **Between heats** (36.1's open item, unchanged; round SV4's): a spectator connecting while the server is between
+  heats gets no frames until the next heat's start; a gap past 10 s makes it give up.
+- **net_selftest** (pc/net/nettest.cpp): `spect=T[xN]` (N spectators from server tick T, 40 ticks apart; one past
+  the cap expects the refusal), `spectcrash=T:MS` (spectator 1 dies at its tick T, a new process MS ms later with its
+  token), `spectbye=T` (spectator 2 leaves with its goodbye). Each race's end checks every rider client's counts
+  against the spectators still there, the places in use and the reclaim. Two new default scenarios:
+  `lat=50,jit=10,loss=2,secure,spect=600x4,spectcrash=800:1200,spectbye=950` (3 places at the end, one reclaimed,
+  counts 1 / 2) and `lat=50,jit=10,loss=2,spect=600x5` (the fifth refused, counts 2 / 2). The codecs' round trips
+  and refusals in `TestCodecs`; the fuzz decoder reads both (sectest.cpp).

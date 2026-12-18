@@ -935,3 +935,19 @@ simulated tick, the replay viewer's too), that rider is the audio's player, as a
 Offline games and the PS2 build keep the game's rule (no spectating; the hooks compile to nothing on the PS2).
 `SSX3_NET_WATCH_SOUND=0` keeps the game's rule (comparisons); `SSX3_SND_PLAYER_TRACE=1` logs each call while
 watching. Design, measurements and proof: port/AUDIO.md, "The watched rider's sounds".
+
+## 18. A live spectator (round SV1, 2026-12-18; 0.9.6)
+
+The game's half of lobby spectators: SPECTATORS.md section 10 (the session's half: SESSION.md 43). In short:
+- A client the race server accepts as a spectator (a hub token's slot 0xFF; `PcNetHubConnect` slot 0xFF or -1)
+  loads the race with a human slot presented (slot 0), every slot's inputs from the server's frames, and
+  `PcRaceSetSpectator(1)`: `PcRaceSpectator()` holds to the next load, `PcRaceOwnSlot()` is -1 (the presented slot is
+  not its own).
+- spectate.cpp treats it as the replay viewer (`Viewer()`): L1 / R1 from the first tick, `SPECTATING <NAME>`, the
+  leader shown from the race's start.
+- The presented slot's leaks closed: a watched computer's panel hidden (hook `net_panel_flags`, the clock and the
+  course strip stay), no rumble, no own row in the results, the heat card and the standings, no Free Ride reset
+  prompt, the PA silent, no "you" on the loading screen.
+- The pause menu's Quit reads `Stop Watching`; a spectator host's End Match goes through the hub.
+- A rider's HUD shows the eye count (the spectators watching it, from the race server's WATCHERS): an eye chip
+  right of the race clock, hidden at 0.

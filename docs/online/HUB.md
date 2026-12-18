@@ -5178,3 +5178,12 @@ The rules and the words: SPECTATORS.md 9 (the user's decisions: 8). The code:
   made a spectator, and a join into full places or a running event is refused with the old words. A 0.9.6 client on a
   0.9.5 hub sees no `spectate` feature: no toggle, no strip.
 - **Checks:** SPECTATORS.md 9.
+
+## 72. SV1: a lobby spectator end to end (round SV1, 2026-12-18; SPECTATORS.md 10)
+
+- **The hand-off works:** race.ready's slot 0xFF reaches `PcNetHubConnect`, which takes it (or -1) as a spectator;
+  the race server's accept makes the session a spectator's (pc/net, SPECTATORS.md 10.1). Checked through the stub
+  with real race servers (SPECTATORS.md 10.6.1): a spectator from the lobby and one joining while the event loads,
+  Stop Watching back to the lobby (Watch again shown), Watch again to the end, the loading screen's "1 SPECTATING".
+- **Match found** (hublobby.cpp, both panels) read "Ready - slot 256" for a spectator (slot 0xFF shown 1-based); it
+  reads "Ready - spectating".

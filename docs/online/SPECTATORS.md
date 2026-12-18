@@ -3,10 +3,10 @@
 # Spectators in lobbies: investigation and design (round SV, 2026-12-18)
 
 Status: **design decided (section 8, the user's answers, 2026-12-18); implementation in rounds SV1 (game and
-session) and SV2 (hub, hub client, lobby UI) for 0.9.6; SV2's part built (section 9).** Round SV wrote no fork
-patch. Bases: the fork's main at 0.9.5 (40dd6572, its code read in place), the workspace's 373bb64; the experiments
-ran on a scratch clone at fork 88638429 (pc/net is the same as 0.9.5's for everything below). File:line references are
-0.9.5's.
+session) and SV2 (hub, hub client, lobby UI) for 0.9.6; SV2's part built (section 9), SV1's (section 10).** Round SV
+wrote no fork patch. Bases: the fork's main at 0.9.5 (40dd6572, its code read in place), the workspace's 373bb64; the
+experiments ran on a scratch clone at fork 88638429 (pc/net is the same as 0.9.5's for everything below). File:line
+references are 0.9.5's.
 
 **The ask** (the user, 2026-12-18): a lobby member sets themselves as a spectator, or the host sets others. A
 spectator watches the riders without riding, gets no rating change and no match history entry. Uses: friends watch a
@@ -385,3 +385,138 @@ session. Fake hub frames (`online_fake=spectators[:full|moved|showoff|watch]`; t
 **Open (SV1 / later).** The live watching itself, the HUD eye and the in-event words are SV1's. Not done: a
 spectator count for riders outside the loading screen and the HUD (SV5); Spectate from a matchmaking match (decision
 4: never).
+
+
+## 10. Round SV1: the game and the session (2026-12-18)
+
+Fork patch on round SV2's (fork 19967c4e), host build only (the PS2 build is byte-identical). The hub side (tokens,
+race.ready's `spectate`, the lobby; section 9) is round SV2's; the contract between them is `PcNetHubConnect`'s slot
+(10.1), checked end to end through the hub stub (10.6).
+
+### 10.1 A live spectator, from the accept
+- **The role comes from the race server's accept** (its slot `kNetSpectator`, 0xFF), never from the environment
+  alone: on a secure server the connect token decides (a spectator token: slot 0xFF and `kSecTokenSpectate`), so a
+  client given a spectator token watches whatever it asked for (`[net] client: the accept says spectator`).
+  `SSX3_NET_SPECTATE=1` stays as the plain test mode's way to ask.
+- **The hub's hand-off:** `PcNetHubConnect(server, token, bytes, slot)` takes slot 0xFF (or -1) as a spectator: no
+  slot asked for, the session marked to watch (pc/net/netgame.cpp). Round SV2's hubrace.cpp passes race.ready's slot.
+- **The load** (netgame.cpp `ClientFrame`): the race loads with a human slot *presented* (slot 0; the test knob
+  `SSX3_NET_SPECTATE_SLOT=N`), as the replay viewer loads a replay: its camera, HUD panel and sounds start on that
+  rider, and every slot's inputs come from the server's confirmed frames (the device is never read for it; a
+  spectator runs no rollback ring). Then `PcRaceSetSpectator(1)` (pc/net/race.cpp): the race knows it is a
+  spectator's until the next load, so the flag outlives the session into the podium and the results.
+- **The presentation** is spectate.cpp's replay viewer's (`Viewer()`: the replay viewer or a live spectator): L1 / R1
+  from the first tick through every rider by place, the test picks, the fades between far riders, passing on when the
+  watched rider finishes. The label reads `SPECTATING <NAME>` in the rider's colour, with the L1 / R1 buttons.
+- **The first rider:** the presented slot until the race's start (AI state Race), then the leader, unless the
+  spectator pressed first (`[spectate] race tick 180: the race's start: the leader is rider N (shown | the presented
+  one | the spectator chose)`). Free Ride and a Showoff have the same rule.
+- **Near-live** (pc/net/session.cpp `CliRate`, control Watch): a round trip plus `kNetFinishLag` (3) ticks behind the
+  server's estimated tick, as a finished rider has watched since round SR (was `kNetSpectateLag`, 180 ticks). On
+  loopback: `watching 4 ticks behind the server`. `SSX3_NET_SPECTATE_LAG=N` (tests) holds N ticks.
+- **A hub race's spectator that desyncs** watches on unchecked (`PcNetClientWatchOn`) instead of leaving the race:
+  no reload in place exists for a hub race, and a spectator reports nothing that counts.
+
+### 10.2 What the presented slot leaked, and the fixes
+A presented slot is "the local player" to every presentation path. Each one found, with frames at each phase
+(10.6):
+
+| Path | Before (the prototype) | Now |
+|---|---|---|
+| A watched computer's HUD panel | the presented rider's place, speed, points, boost meter and uber over a computer (a computer has no `cRiderMetrix`: the panel stays on the presented rider) | hidden: hook `net_panel_flags` (the HUD draft's `currRenderFlags`, pc/net/spectate.cpp) clears the panel's flags while a spectator watches a computer; the race clock and the course strip (the watched rider's, round SU) stay. A watched human (AUTO too) shows its own full panel |
+| Rumble | the presented rider's | none: the pad routed nowhere (`PlatInputRouteRumble(-1)`) |
+| The results screen's own row | the presented slot's row marked | no row marked (`net_results_highlight`) |
+| The heat card's yellow row, the standings' own row and pulse (pc/net/match.cpp) | the presented slot's | none (`PcRaceOwnSlot()`: -1 for a spectator) |
+| Free Ride's "Press L1 to reset" | offered to the presented rider | never (frprompt.cpp) |
+| The PA | spoke | silent, as in a replay (announcer.cpp: "a spectator") |
+| The loading screen's "you" row | the presented slot | none (round SV2's hubload.cpp: `PcHubSpectating()`) |
+| The watched rider's sounds | | already the watched rider's (round SS) |
+
+Looked at and right as they are: the finish message (round CF's: never the presented rider's over another), the
+podium (the course's), the music, the render smoothing (a spectator's riders are never predicted), the Jam / Showoff
+score panel (the watched rider's: format.cpp `ViewSlot`), the intro's "press X to skip" (a local fast-forward to the
+barrier, as for a rider).
+
+### 10.3 Leaving
+- **Stop Watching:** a spectator's pause menu (Return, Options, Quit) labels its Quit row `Stop Watching`. It sends
+  the goodbye at once (the server frees the place: 10.4) and leaves the race as a rider's Quit does (`PcRaceLeave`;
+  in a hub race the hub's return to the lobby).
+- **A spectator host's End Match:** the row shows when the hub's lobby says this member is the host (`PcHubLobbyYou()
+  ->host`; the descriptor's host slot names a rider). Its Yes asks the hub (`PcHubLobbyEnd`, POST
+  `/v1/lobbies/{id}/end`), since the race server takes no END request from a spectator (session.cpp). The hub's side
+  of that end is round SV2's.
+
+### 10.4 The session
+- `kNetMaxSpectators` 4 (was 2), `kNetMaxPeers` 12 (6 riders + 4 spectators + 2 spares; was 8). The fifth spectator
+  is refused (`kNetRejectFull`, "the event is full").
+- **A spectator's place is freed** on its goodbye (`[net] server: spectator N left (its goodbye): its place is free`)
+  or after 10 s of silence mid-race (`kNetSpectatorGoneMs`; before the start the 30 s rule as for every client), and
+  **reclaimed** by its token id, or its player id, when it comes back without a goodbye (a crash, a new process:
+  `watches again (spectator N: its place kept)`): one person never holds two places.
+- **A late join** loads and fast-forwards the server's frame log, then watches near-live (10.6, run b7).
+- **Between heats (today, SV4's):** a spectator that connects while a heats match is between heats gets no frames
+  until the next heat starts (no tick closes there; SESSION.md 36.1). The usual 5 s card is shorter than the 10 s
+  silence rule, so it watches heat 2; a longer gap (a slow player's barrier) makes it give up.
+
+### 10.5 The eye count (section 8, Q8)
+- **Protocol 14** (pc/net/protocol.h): `kNetMsgWatch` (15, spectator to server: the rider it shows, one byte, 0xFF
+  none) and `kNetMsgWatchers` (16, server to every client: each rider's spectator count, 6 bytes). WATCH is sent at
+  once on a change and every 500 ms from the accept to the race's end; WATCHERS at once on a change and every 1 s.
+  Both are resent rather than acknowledged, and presentation only: never in a hash, the input log, the frames or the
+  results.
+- **The spectator** (spectate.cpp) reports the rider it shows (its choice, else the presented one) through
+  `PcNetWatchReport`; **the server** counts each spectator's rider (`[net] server: spectators watching each rider: a b
+  c d e f`); **a rider's client** keeps the counts (`PcNetWatchers()`: its own rider's).
+- **The HUD:** an eye chip right of the race clock, on its line (pc/ui: a dark pill that reads over snow, a ringed
+  eye and its iris, the number). The corners hold the place, the points and the uber meter, and under the clock the
+  game shows its combo ("2X COMBO"): the first tries, under the points and under the clock, sat on the uber meter's
+  label and on the combo. Shown while the race HUD draws, up to the results; hidden at 0, for a spectator or a replay
+  and with the HUD off (`[spectate] race tick T: the HUD's eye count: N watching`).
+- **Old clients:** the race server refuses another build or protocol version (`kNetRejectBuild`, `kNetRejectVersion`),
+  so a 0.9.5 client never meets these messages; an unknown type would be dropped anyway (`PcNetReadHead` reads types
+  past its last known as 0).
+
+### 10.6 Proof
+Linux loopbacks (scratch scripts, not in the fork): a secure race server, rider clients and spectators with their
+own connect tokens (a spectator token never with `SSX3_NET_SPECTATE`), software frames. Every client 0 bad hashes,
+every standings line equal to the server's, every spectator 4 ticks behind the server.
+
+| Run | Set-up | Result |
+|---|---|---|
+| a1 | Race, 2 humans (1 rider client), 1 spectator | the accept's role (`the accept says spectator`); 451 hashes, 0 bad |
+| b1 | Race, 2 humans + 4 computers, 1 spectator kept to the results; it watches computer 3, R1, rider 1 | 501 hashes, 0 bad; a computer's panel hidden (clock and strip kept), P2 AUTO's full panel; finish, podium, the results with no row marked |
+| b2 | 6 humans (2 rider clients, 4 AUTO), 4 spectators | 495 hashes, 0 bad on all 6 clients; 7 standings equal; spectator 4 on P5 AUTO, its full panel |
+| b3, b3b | the eye count: 3 spectators moving between riders | 501 / 436 hashes, 0 bad; the rider's count 3, 2, 1, 0 (hidden), 3 (`spectators watching each rider` on server and client alike) |
+| b4 | Showoff (Big Air), 2 riders, 1 spectator | swapped to P2 by hand (R1), back to P1 at P2's finish; 83 hashes, 0 bad |
+| b5 | Jam (Super Pipe), 2 heats, 2 spectators | the heat card with no row of its own, heat 2 watched; 201 hashes, 0 bad |
+| b6 | Free Ride, 6 humans (2 connected), 1 spectator, a 150 s session | no reset prompt; 299 hashes, 0 bad; the session's end points equal on all 4 |
+| b7 | a late join (70 s in), a spectator's Stop Watching and a new process with its token | joined at server tick 2,816, watching from 3,363 after 9.7 s; Stop Watching at 7,000 (the server: `spectator 1 left (its goodbye): its place is free`), back at 7,965, watching after 12.7 s; 501 / 240 / 501 hashes, 0 bad |
+| e1, e3 | through the hub (10.6.1) | race.ready's slot 255 accepted as a spectator; 485 / 180 (e1) and 467 / 467 (e3) hashes, 0 bad; the standings of the race server, the rider and the spectator equal |
+
+net_selftest (Linux and win32): every scenario passed, the two new ones included (4 spectators with a crash, a
+reclaim and a goodbye; a fifth refused). Frames: the shots of this round (this PC only). Gates (RULES_R081) on the
+final tree: elf_check (the asm-only build's checksum, the hybrid build byte-identical), the determinism audit 0 at -O0
+and -O2 on both hosts, traps 0, ODR in its baseline, fmt 0 short, override 0 findings, pun at baseline; the win32,
+Linux and server builds link.
+
+#### 10.6.1 Through the hub
+`tools/online/hub_stub.py` running real race servers (the dedicated server build), one HTTP-only rider
+(`hub_bots.py`), a game client A that hosts lobby K7M2QA and rides, and a game client B that joins and spectates
+(SSX3_HUB_TEST steps; both hidden Linux clients, software frames).
+- **e3 (the final tree):** B joins as a rider, spectates (2 riding, 1 spectating), A starts; both get race.ready, B's
+  with slot 255 and the spectator token. Match found reads "Ready - spectating" for B (HUB.md 72), the loading screen
+  "1 SPECTATING" for both, no row marked as B's. B watches near-live (4 ticks behind) from the presented slot (A),
+  then rider 1; A's eye count logs 1 watching, hidden, and so on as B moves. B's Stop Watching at race tick 5,200:
+  the server frees its place (its goodbye), A's count hides, B is back in the lobby with Watch again; Watch again (the
+  hub's rejoin, the same token) loads and fast-forwards, watching from tick 6,766 after 16 s, to the end.
+- **e1:** B signed in later and joined while the event loaded: a spectator at once ("spectates from the loading"),
+  race.ready, watching; Stop Watching back to the lobby (Watch again shown). It found the eye chip's first place
+  under the clock on the game's combo (10.5).
+
+### 10.7 Left
+- **A join between heats** (SV4's, 10.4).
+- **A watched computer's panel** shows only the clock and the strip (a computer has no `cRiderMetrix`; a stand-in
+  would show its place and speed).
+- **The pause menu's help line** under Stop Watching is the game's ("Quit out to title screen."), as under a rider's
+  online Quit; no hook sets that line today.
+- **The eye chip's place** wants the user's eye (right of the race clock, 10.5).
