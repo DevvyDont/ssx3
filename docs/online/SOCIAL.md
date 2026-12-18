@@ -272,6 +272,11 @@ below keeps it, and 4.9 names the hub's code paths that move a member.
 | Quick Match, Showoff | 1 only | a 1v1 pairs strangers; a party of 2 makes a Showoff lobby instead (Q-S8); the tile says so |
 | Ranked Race | 1-2 | a duo (Q-S1, 4.6); a ranked Race with a duo needs 4 humans; parties of 3 or more: "Ranked Race takes duos" |
 | Ranked Showoff | 1 only | "Ranked Showoff is solo" (R2's 400 `solo_only`) |
+
+*Round SP (HUB.md 68):* a party's search with several picks leaves out those its size can't play (Showoff; the
+ladders but a duo's Race) and searches the rest; it is refused only when nothing is left ("A party plays Showoff in a
+lobby.", "Ranked Race takes duos.", "Ranked Showoff is solo."). The game sends only the party's picks and keeps the
+rider's own (Showoff ticked again once alone).
 | Lobby | 1-6 | needs room for the whole party; a party of 3+ can't enter a Showoff lobby (a new lobby's format becomes Jam with a toast) |
 
 ### 4.4 Quick Match
@@ -1016,7 +1021,8 @@ the AI fill counted from its anchor). Before a search, a lobby or a join the lea
 the lobby first.": refused before anything moves, the review's S1 scenario), nobody busy ("Waiting for X
 (customizing)."), nobody in an event under way ("X is in an event. Try again after it."), every member's last build
 and data accepted ("X needs the update.", "X's game data differs from the service's."). Showoff Quick Match from a
-party: 409 "Showoff Quick Match is 1v1: make a Showoff lobby for your party." (Q-S8). Any member's cancel ends the
+party: 409 "Showoff Quick Match is 1v1: make a Showoff lobby for your party." (Q-S8; *round SP:* "A party plays Showoff
+in a lobby.", and only when no other pick is left: HUB.md 68). Any member's cancel ends the
 entry ("X cancelled the search"); any change stops it: `queue.status` idle with `reason` "party" and the words.
 
 **Lobbies** (4.5): as its table; a party bigger than `--lobby-max` can't make one; a party of 3 or more making a lobby

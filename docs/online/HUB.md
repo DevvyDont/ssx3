@@ -4980,3 +4980,41 @@ server; Windows runs after the user's-game check; Track Packs from a Tricky set 
 - **Seen, not changed:** a vote card's count chip sits over the course picture's own title; a vote's answer is
   applied twice (two identical `ui: vote update` lines); a race ends only when every human is across, so a fixed
   ride on a drawn course must finish it (Intimidator took it about 5 minutes).
+
+## 68. SP: a party's search refused for a pick it can't change (round SP, 2026-12-18)
+
+The play-test report on 0.9.4 (fork issue #103): a rider ticks Showoff alone; someone joins their party; Search is refused,
+"Search stopped: Showoff Quick Match is 1v1: make a Showoff lobby for your party.", and the Showoff row is greyed out in
+a party, so it can't be unticked: the rider had to leave the party, untick and regroup.
+- **The cause:** the Matchmaking sheet (section 57) shows Showoff greyed and unticked for a party of 2 or more and
+  leaves it out of its count, but PcHubSearch sent the remembered picks (`picks` with the Showoff bit), and the hub's
+  party search refused the whole search when any pick was Showoff (party_queue). Every search path had it (the sheet's
+  Search, Square on the Play tab, the late dialog's Search again). Ranked had the same trap on the hub: a party of 2
+  with both ladders was refused as Freestyle ("Ranked Showoff is solo.") although Race, a duo, was playable.
+- **The game** (pc/hub): `PcHubPartyPicks(q)`: a party of 2 or more leaves out Showoff and the ladders it can't play
+  (Freestyle is solo; Race takes a duo, none for 3 or more). PcHubSearch remembers the rider's own picks (Showoff is
+  ticked again once alone) and sends the party's; its log line ends ", the party's" when it left something out.
+  Nothing playable left sends nothing: the sheet's "Tick at least one" (as before); Square on the Play tab toasts "A
+  party plays Showoff in a lobby." (the row's hint) and opens the sheet. The Play tile's chips show the party's picks
+  ("Nothing picked" for Showoff alone). The Fake hub mirrors the hub's rule.
+- **The hub** (0.9.4 games keep sending the pick): `party_picks`: Quick Match leaves Showoff out and searches the
+  rest (`queue: party N: Showoff left out (K of M picks searched)`); ranked, a party of 2 keeps Race beside
+  Freestyle (`queue: party N: ranked freestyle left out (a duo)`). 409 `party` only when nothing is left: "A party
+  plays Showoff in a lobby." (no "1v1": the game's font draws it like "lvl"), "Ranked Race takes duos." (3 or more,
+  Race among the picks), "Ranked Showoff is solo.". The old single search (`mode` / `format`, `ranked`) by the same
+  rule. A refusal leaves a running search as it was.
+- **Unchanged:** a member's search (409 "Your party leader starts the search."); lobbies (a party of 3 or more with a
+  saved Showoff gets Jam); the other "1v1" texts (TODO).
+- **Checks:** the hub's self-test (matchmaking's party cases: Race + Showoff searches Race, Showoff alone refused in the
+  new words by both request shapes, ranked Race + Showoff a duo on Race, Freestyle alone refused, a party of 3's ranked
+  refusals and Race + Jam + Showoff searching Race and Jam; every suite OK); social_check.sh with a step 5b (you tick
+  Race and Showoff alone, lead a party with Partner6 and search: the game sends Race only, the hub's party entry
+  searches): PASS (21 / 21, the fix's Linux -O2 host); the same script with fork 54d84bab's host (the 0.9.4 client)
+  against the new hub: every check but the game's "Race only" line (it sends Race and Showoff), the hub logging
+  `Showoff left out (1 of 4 picks searched)` and the party's search running; Fake dumps on Linux (640x448), fork
+  54d84bab and the fix: social:lead with Race + Showoff (the Play tile's chips; the sheet; Search: the refusal, now the
+  search and Match found), Showoff alone (the tile; Square: the refusal, now the toast and the sheet's "Tick at least
+  one"), the party left (Showoff ticked again), social:six with all three (the refusal, now Race and Jam searching).
+  Windows (D3D11, 1440x1080) of the fix: the same tile, sheet, search, toast and "Tick at least one". The gates: the
+  determinism audit (-O0, -O2, both hosts) 0 findings, traps 0, ODR in its baseline, fmt, override 0, pun at the
+  baseline; elf_check byte-identical; the win32 and Linux hosts link at -O0 and -O2.
