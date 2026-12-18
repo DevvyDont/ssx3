@@ -517,6 +517,7 @@ Linux and server builds link.
 - **A join between heats** (SV4's, 10.4).
 - **A watched computer's panel** shows only the clock and the strip (a computer has no `cRiderMetrix`; a stand-in
   would show its place and speed).
-- **The pause menu's help line** under Stop Watching is the game's ("Quit out to title screen."), as under a rider's
-  online Quit; no hook sets that line today.
+- ~~The pause menu's help line~~ **done (round SVH):** online, `pause_menu_help` (cOVTemplate_PauseMenu::onWidgetEvent,
+  a row's focus) sets Quit's line to "Back to the lobby." (a rider's Quit and a spectator's Stop Watching) and End
+  match's to "End the match for everyone."; it was the game's "Quit out to title screen.".
 - **The eye chip's place** wants the user's eye (right of the race clock, 10.5).
