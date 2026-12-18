@@ -124,6 +124,8 @@ VERSION = 1
 TOKEN_BYTES = 308
 PRIV_PLAIN = 128
 MAX_ADDRS = 4
+SPECTATOR_SLOT = 0xFF   # round SV2: a spectator's slot byte (pc/net/protocol.h kNetSpectator)
+TOKEN_SPECTATE = 1      # round SV2: the token's spectator flag (pc/net/secure.h kSecTokenSpectate)
 M32 = 0xFFFFFFFF
 
 
@@ -194,18 +196,19 @@ def _addr_bytes(text):
     return struct.pack("<IH", (a[0] << 24) | (a[1] << 16) | (a[2] << 8) | a[3], int(port))
 
 
-def issue_token(key, race, servers, slot, player, expire, now=None, rand=os.urandom):
-    """A 308-byte connect token: token_check.py's issue() (XChaCha20-Poly1305 over the private part)."""
+def issue_token(key, race, servers, slot, player, expire, now=None, rand=os.urandom, flags=0):
+    """A 308-byte connect token: token_check.py's issue() (XChaCha20-Poly1305 over the private part). Round SV2: FLAGS
+    (TOKEN_SPECTATE with slot SPECTATOR_SLOT: a spectator's, pc/net/secure.h kSecTokenSpectate)."""
     now = int(time.time()) if now is None else now
     expiry = now + expire
     keys, nonce, tid = rand(64), rand(24), rand(8)
     addrs = b"".join(_addr_bytes(s) for s in servers).ljust(6 * MAX_ADDRS, b"\0")
-    plain = (tid + struct.pack("<QQ", player, race) + bytes([slot, 0, len(servers), 0]) + addrs + keys) \
+    plain = (tid + struct.pack("<QQ", player, race) + bytes([slot, flags, len(servers), 0]) + addrs + keys) \
         .ljust(PRIV_PLAIN, b"\0")
     ad = MAGIC + struct.pack("<QQ", PROTOCOL_ID, expiry)
     sealed = aead_encrypt(hchacha20(key, nonce[:16]), b"\0\0\0\0" + nonce[16:], plain, ad)
     t = (MAGIC + struct.pack("<QQQ", PROTOCOL_ID, now, expiry) + nonce + sealed
-         + bytes([len(servers), slot, 0, VERSION]) + addrs + keys + struct.pack("<QQ", race, player))
+         + bytes([len(servers), slot, flags, VERSION]) + addrs + keys + struct.pack("<QQ", race, player))
     assert len(t) == TOKEN_BYTES
     return t
 
@@ -3334,14 +3337,17 @@ def at_cap():
     return S.max_races > 0 and len(live_races()) + len(S.pending) >= S.max_races
 
 
-def member_json(acc, order=0, assigned=-1, host=False, ready=False, again=False, needs=""):
+def member_json(acc, order=0, assigned=-1, host=False, ready=False, again=False, needs="", spectator=False):
     """A rider's row. Round TO: `needs`, what they lack to race the lobby's Track Packs track ("" nothing, "pack",
-    "update": pack_need)."""
+    "update": pack_need). Round SV2: a lobby's `spectators` rows say `spectator: true` (never in `members`)."""
     # round R3: the level (the records' when they are on: the lobby's and the line-up's hexagons; 0 without them)
     level = RM.levels.get(acc.id, 1) if RECORDS is not None else 0
-    return {"id": acc.id, "name": acc.name, "level": level, "progress": 0, "riders": acc.riders, "looks": acc.looks,
-            "order": order,
-            "assigned": assigned, "host": host, "ready": ready, "again": again, "needs": needs}
+    out = {"id": acc.id, "name": acc.name, "level": level, "progress": 0, "riders": acc.riders, "looks": acc.looks,
+           "order": order,
+           "assigned": assigned, "host": host, "ready": ready, "again": again, "needs": needs}
+    if spectator:
+        out["spectator"] = True
+    return out
 
 
 def ai_json(character=-1):
@@ -3367,8 +3373,8 @@ def lobby_order(lb):
     """Fork issue #54 (HUB.md section 12.2): the order a lobby's race takes its humans in, which assign follows: the
     ready members by when they pressed Ready (first ready, first served; ties, none in practice, by account id).
     Round LU (fork issue #74): the host is always ready (they start the race), and ready since they took the lobby:
-    first."""
-    return [m[0] for m in sorted((m for m in lb.members if lb.is_ready(m)),
+    first. Round SV2: riders only (a spectator, the host too, rides nothing)."""
+    return [m[0] for m in sorted((m for m in lobby_riders(lb) if lb.is_ready(m)),
                                  key=lambda m: (m[0] is not lb.host, m[3], m[0].id))]
 
 
@@ -3380,7 +3386,7 @@ def lobby_picks(lb):
     takes it). @return {account id: character}."""
     ready = lobby_order(lb)
     picks = dict(zip((a.id for a in ready), assign(ready)))
-    for a in [m[0] for m in lb.members if not lb.is_ready(m)]:
+    for a in [m[0] for m in lobby_riders(lb) if not lb.is_ready(m)]:
         picks[a.id] = assign(ready + [a])[-1]
     return picks
 
@@ -3400,7 +3406,8 @@ class Lobby:
         self.id = S.next_lobby
         S.next_lobby += 1
         self.code, self.host, self.settings = code, host, settings
-        self.members = [[host, time.monotonic(), False, 0]]  # [account, joined (monotonic), ready, ready order]
+        # [account, joined (monotonic), ready, ready order, spectator (round SV2: outside the rider places)]
+        self.members = [[host, time.monotonic(), False, 0, False]]
         self.state = "open"
         self.ready_counter = 0
         self.race = None
@@ -3437,9 +3444,14 @@ class Lobby:
             return mm_lobby_json(self)          # round TV1 (HUB.md 63.4)
         picks = lobby_picks(self)               # fork issue #54: the race's assignment, as it stands
         track = self.settings.get("track") or {}
+        # round SV2 (SPECTATORS.md 4.2): `members` the riders exactly (an older client's roster), `spectators` beside
+        # them (a 0.9.6 client's Spectators strip), and the spectator places (0: none, a match lobby)
         return {"id": self.id, "code": self.code, "state": self.state, "settings": self.settings,
                 "members": [member_json(m[0], m[3], picks[m[0].id], m[0] is self.host, self.is_ready(m),
-                                        needs=pack_need(m[0], track)) for m in self.members]}
+                                        needs=pack_need(m[0], track)) for m in lobby_riders(self)],
+                "spectators": [member_json(m[0], 0, -1, m[0] is self.host, False, needs=pack_need(m[0], track),
+                                           spectator=True) for m in lobby_spectators(self)],
+                "spectator_places": spectator_cap(self)}
 
     def broadcast(self):
         for a, *_ in self.members:
@@ -3458,6 +3470,12 @@ class Lobby:
             return
         self.members.remove(m)
         acc.lobby = None
+        r = self.race
+        if r is not None and acc in getattr(r, "spectators", ()) and r.state != "done":
+            r.spectators.remove(acc)            # round SV2: a spectator who leaves the lobby watches no more
+            if acc.race is r:
+                acc.race = None
+            log(f"race {r.id}: {acc.name} stops spectating (left the lobby)")
         if self.matchmade and self.state == "open":     # round TV1: listed "left" until its next vote
             self.left_rows.append(mm_left_row(self, acc))
             self.where.pop(acc.id, None)
@@ -3503,13 +3521,17 @@ MATCH_FOUND_S = 5.0                     # Match Found's "loading in 5" (round R2
 class Race:
     """One race: its server process, its riders (humans first), and what happens after it."""
 
-    def __init__(self, humans, track, lobby, rules=None, ranked="", duos=(), rid=None):
+    def __init__(self, humans, track, lobby, rules=None, ranked="", duos=(), rid=None, spectators=()):
         if rid is None:
             self.id = S.next_race
             S.next_race += 1
         else:
             self.id = rid                       # round TV1: the id its vote reserved (match.found's, the vote's)
         self.humans, self.track, self.lobby = humans, track, lobby
+        # round SV2 (SPECTATORS.md 4.2): the lobby's spectators (a join while it runs adds one: watch_late); never in
+        # humans, so never in the descriptor, the standings, records, ratings, XP, history or the replay's riders
+        self.spectators = list(spectators)
+        self.spect_tokens = {}                  # account id -> its spectator connect token (Watch again sends it again)
         # round TV1 (TRACKVOTE.md 4, 7): a voted match (its humans all run the vote's screens): Match found's time
         # before race.ready is the reveal's (REVEAL_S, the server starting meanwhile), its match.found carries the
         # decided vote, and it ends in its match lobby (no Race Again)
@@ -3586,7 +3608,8 @@ class Race:
             return max(base, session / 60.0 + 10.0 if session > 0 else 180.0)
         return base
 
-    def match_json(self):
+    def match_json(self, viewer=None):
+        """match.found's object (VIEWER: a spectator's own says `spectate`). Round SV2: `spectators`, how many watch."""
         riders = [member_json(a, i + 1, c) for i, (a, c) in enumerate(zip(self.humans, self.chars))]
         if self.ladder:                         # round R3: each human's rank in a rated match's line-up (UR: all)
             for row, a in zip(riders, self.humans):
@@ -3608,6 +3631,10 @@ class Race:
             out["ranked"] = self.ranked         # round R3: the ranked queue's match (Match found's words)
         if self.ladder:
             out["ladder"] = self.ladder         # round UR (19.1): the ladder it counts toward (the rank chips')
+        if self.spectators:
+            out["spectators"] = len(self.spectators)
+        if viewer is not None and viewer in self.spectators:
+            out["spectate"] = True
         return out
 
     def descriptor(self):
@@ -3803,8 +3830,7 @@ class Race:
         t0 = time.monotonic()                   # (round PT: this process's time-outs on the monotonic clock)
         with LOCK:
             self.state = "loading"
-            for a in self.humans:
-                S.push(a, "match.found", {"match": self.match_json()})
+            self.found_all()
         up = self.wait_listening(90)
         if not up and self.proc.poll() is not None and self.refused_rules():
             self.launch()                       # round OL1b: once more without the keys it refused
@@ -3823,10 +3849,7 @@ class Race:
                 self.finish(failed=True)
                 return
             self.state = "racing"
-            for slot, a in enumerate(self.humans):
-                self.tokens[slot] = issue_token(self.key, self.wire_id, [self.server], slot, a.id, 3600)
-                S.push(a, "race.ready", {"race": self.ready_json(slot)})
-            log(f"race {self.id}: race.ready to {', '.join(a.name for a in self.humans)}")
+            self.ready_all()
         self.records_start()                    # round LB1: the race's row in the records
         # the results at the race's end: the server's standings line (it exits just after; a real service gets them
         # from the server's report), else its exit; a server past --race-minutes is told to exit
@@ -3859,6 +3882,24 @@ class Race:
         self.keep_inputlog()                    # round L4: the race server's input log, once it has written it
         self.keep_replay()                      # round RP2: and the replay's copy of it
 
+    def found_all(self):
+        """match.found to every rider and (round SV2) every spectator (its own, `spectate`). Under LOCK."""
+        for a in self.humans:
+            S.push(a, "match.found", {"match": self.match_json()})
+        for a in self.spectators:
+            S.push(a, "match.found", {"match": self.match_json(a)})
+
+    def ready_all(self):
+        """race.ready to every rider (a connect token per slot) and (round SV2) every spectator (a spectator token
+        each, slot 0xFF). Under LOCK."""
+        for slot, a in enumerate(self.humans):
+            self.tokens[slot] = issue_token(self.key, self.wire_id, [self.server], slot, a.id, 3600)
+            S.push(a, "race.ready", {"race": self.ready_json(slot)})
+        for a in self.spectators:
+            S.push(a, "race.ready", {"race": self.spectator_json(a)})
+        log(f"race {self.id}: race.ready to {', '.join(a.name for a in self.humans)}"
+            + (f"; spectating: {', '.join(a.name for a in self.spectators)}" if self.spectators else ""))
+
     def end_by_host(self):
         """Round OL1b: the host's End match: the race server's end command (round OL1a's: the line `end` in its
         control file, SSX3_CTL); a server that has not ended in --end-grace seconds (one before round OL1a) is told to
@@ -3882,13 +3923,46 @@ class Race:
         return True
 
     def ready_json(self, slot):
-        """race.ready's object for a human slot: the server, the slot and its connect token."""
+        """race.ready's object for a human slot: the server, the slot and its connect token. Round SV2: `spectators`,
+        how many watch (the loading screen's count)."""
         server = self.server if not ARGS.bad_race_addr else f"{ARGS.race_addr}:{ARGS.race_lo - 1}"
         return {"race_id": self.id, "slot": slot, "server": server, "token": self.tokens[slot].hex(),
-                "expires_ms": 3600000}
+                "expires_ms": 3600000, "spectators": len(self.spectators)}
+
+    def spectator_json(self, acc):
+        """Round SV2 (SPECTATORS.md 4.2): race.ready for spectator ACC: `spectate: true`, slot 0xFF and a spectator's
+        connect token (flags kSecTokenSpectate: the race server takes it beyond the rider slots, at any time), the
+        same token again on Watch again (the session takes its entry back by the token's id)."""
+        t = self.spect_tokens.get(acc.id)
+        if t is None:
+            t = self.spect_tokens[acc.id] = issue_token(self.key, self.wire_id, [self.server], SPECTATOR_SLOT, acc.id,
+                                                        3600, flags=TOKEN_SPECTATE)
+        server = self.server if not ARGS.bad_race_addr else f"{ARGS.race_addr}:{ARGS.race_lo - 1}"
+        return {"race_id": self.id, "slot": SPECTATOR_SLOT, "spectate": True, "server": server, "token": t.hex(),
+                "expires_ms": 3600000, "spectators": len(self.spectators)}
+
+    def watch_late(self, acc):
+        """Round SV2 (the user's decision 6): ACC came into the lobby while this event runs: a spectator of it. Before
+        the race server listens it gets race.ready with the others; once the event runs, at once (the netcode loads
+        the course and fast-forwards to the event: SESSION.md 8). @return 1 when it watches"""
+        if self.state not in ("allocating", "loading", "racing") or acc in self.spectators or acc in self.humans:
+            return False
+        self.spectators.append(acc)
+        acc.race = self
+        if self.state != "allocating":          # (allocating: run()'s match.found takes it)
+            S.push(acc, "match.found", {"match": self.match_json(acc)})
+        if self.state == "racing":
+            S.push(acc, "race.ready", {"race": self.spectator_json(acc)})
+        log(f"race {self.id}: {acc.name} spectates from the {self.state} ({len(self.spectators)} spectating)")
+        return True
 
     def rejoin(self, acc):
-        """Rejoin Race: the same connect token again (the token that holds a slot takes it back: SESSION.md 11)."""
+        """Rejoin Race: the same connect token again (the token that holds a slot takes it back: SESSION.md 11).
+        Round SV2: a spectator's Watch again: its spectator token again."""
+        if self.state == "racing" and acc in self.spectators:
+            log(f"race {self.id}: {acc.name} watches again")
+            S.push(acc, "race.ready", {"race": self.spectator_json(acc)})
+            return {"race": self.spectator_json(acc)}
         if self.state != "racing" or acc not in self.humans:
             raise Fail(409, "not_allowed", "That event is over.")     # (round HUI, fork #85)
         slot = self.humans.index(acc)
@@ -4078,6 +4152,11 @@ class Race:
             if a.race is self:
                 S.push(a, "race.results", {"results": self.results_for(a)})     # (round R1: its own XP)
                 social_after_results(a)         # round S1: the one snapshot after race.results (held while racing)
+        for a in self.spectators:               # round SV2: the shared results (no row, no XP: `spectate`)
+            a.race_done_at = time.monotonic()
+            if a.race is self:
+                S.push(a, "race.results", {"results": dict(self.results, spectate=True)})
+                social_after_results(a)
         party_race_end(self)                    # round S2: the held leaves (a restarted game), before any vote
         if self.ranked:                         # round R2: no Race Again; a call-off re-queues (RANKED.md 3.6)
             ranked_after(self, outcome)
@@ -4364,10 +4443,11 @@ class Race:
                         a.race = None
 
 
-def start_race(humans, track, lobby, rules=None, ranked="", duos=(), vote=None):
+def start_race(humans, track, lobby, rules=None, ranked="", duos=(), vote=None, spectators=()):
     """A race for HUMANS on TRACK (LOBBY: a private lobby's or a match lobby's, else None). Round TV1: VOTE, the
     Pending a voted match came from: its reserved id and server slot (no cap check), the reveal's time, the decided
-    vote in match.found, the match lobby after it."""
+    vote in match.found, the match lobby after it. Round SV2: SPECTATORS, a private lobby's (race.ready with a
+    spectator token each)."""
     if not ARGS.exe:                            # round LB2: a hub for the website's tests runs no race servers
         log("race: not started: this hub has no race server (no --exe)")
         raise Fail(503, "no_server", "This service runs no events.")
@@ -4376,7 +4456,8 @@ def start_race(humans, track, lobby, rules=None, ranked="", duos=(), vote=None):
         raise Fail(503, "no_server", "Every game server is busy. Try again in a minute.")
     if ranked and not server_keys().get("min_humans"):
         raise Fail(503, "no_ranked", "Ranked needs a newer game server.")
-    r = Race(humans, track, lobby, rules, ranked, duos, rid=vote.id if vote is not None else None)
+    r = Race(humans, track, lobby, rules, ranked, duos, rid=vote.id if vote is not None else None,
+             spectators=spectators)
     if vote is not None:                        # round TV1 (TRACKVOTE.md 4)
         r.found_s, r.trackvote, r.vote_info = REVEAL_S, True, vote.vote_json(None)
     why = descriptor_problem(r.descriptor())       # round HL2: the race server's own check, before it is started
@@ -4390,7 +4471,7 @@ def start_race(humans, track, lobby, rules=None, ranked="", duos=(), vote=None):
     if why:
         log(f"race {r.id}: TEST (--test-force-event): the descriptor the server must refuse ({why})")
     S.races[r.id] = r
-    for a in humans:
+    for a in list(humans) + list(spectators):
         a.race = r
     if lobby:
         lobby.state, lobby.race = "starting", r
@@ -11642,7 +11723,123 @@ def request_live(r, now):
 
 
 def lobby_cap(lb):
+    """LB's rider places: a Showoff's 2, else --lobby-max (6). Round SV2: spectators sit outside them."""
     return 2 if (lb.settings.get("rules") or {}).get("format") == "showoff" else ARGS.lobby_max
+
+
+# ---- round SV2 (SPECTATORS.md 4.1, 4.2; the user's decisions, section 8): lobby spectators ----------------------------
+# A private lobby's member rides or spectates (its row's fifth field). Spectators sit outside the rider places (6, a
+# Showoff's 2), 4 at most (--lobby-spectators); a match lobby has none. Only a client whose X-SSX3-Features names
+# "spectate" can be one: an older client never is, and its roster (`members`) stays exactly the riders.
+
+SPECTATE_FEATURE = "spectate"
+SPECTATORS_MAX = 4                      # the user's decision 1: 4 beyond the rider places (a lobby of 10 at most)
+
+
+def has_spectate(acc):
+    """ACC's client can be a spectator (its newest call's X-SSX3-Features names "spectate")."""
+    return SPECTATE_FEATURE in getattr(acc, "features", ())
+
+
+def is_spectator(m):
+    """Lobby member row M spectates (its fifth field)."""
+    return len(m) > 4 and bool(m[4])
+
+
+def lobby_riders(lb):
+    return [m for m in lb.members if not is_spectator(m)]
+
+
+def lobby_spectators(lb):
+    return [m for m in lb.members if is_spectator(m)]
+
+
+def spectator_cap(lb):
+    """LB's spectator places: --lobby-spectators (4); a match lobby none (decision 4: private lobbies only)."""
+    return 0 if lb.matchmade else max(0, int(getattr(ARGS, "lobby_spectators", SPECTATORS_MAX)))
+
+
+def lobby_place(lb, acc):
+    """Where ACC would come into LB: "rider" (the lobby open, a rider place free), "spectator" (the rider places full
+    or its event under way: decisions 6 and 7; a spectator place free and ACC's client spectates), else None."""
+    if lb.state == "open" and len(lobby_riders(lb)) < lobby_cap(lb):
+        return "rider"
+    if len(lobby_spectators(lb)) < spectator_cap(lb) and has_spectate(acc):
+        return "spectator"
+    return None
+
+
+def lobby_full_words(lb, acc, theirs=False):
+    """Why ACC can't come into LB (lobby_place None), in words: the event under way (a client that can't spectate),
+    a Showoff's two, or full. THEIRS: a friend's lobby (presence), else "That lobby"."""
+    if lb.state != "open" and not has_spectate(acc):
+        return "Their event is under way." if theirs else "That lobby's event is under way. Try again after it."
+    if theirs:
+        return "Their lobby is full."
+    if lb.state == "open" and lobby_cap(lb) == 2 and len(lobby_riders(lb)) >= 2 and not has_spectate(acc):
+        return "That lobby plays Showoff, a 1v1: it has its two riders."
+    return "That lobby is full."
+
+
+def party_places(p, lb):
+    """Decision 7: the party P's places in LB: free rider places first (members whose client can't spectate take them
+    first, then party order: the leader first), the rest spectate (a client that spectates, a free spectator place).
+    @return [(account, spectator)] in party order, or None (no room for the whole party)"""
+    riders = lobby_cap(lb) - len(lobby_riders(lb)) if lb.state == "open" else 0
+    spect = spectator_cap(lb) - len(lobby_spectators(lb))
+    accs = p.accs()
+    ride = set()
+    for a in sorted(accs, key=lambda x: has_spectate(x)):     # (stable: party order within each group)
+        if len(ride) < riders:
+            ride.add(a.id)
+    out = []
+    for a in accs:
+        if a.id in ride:
+            out.append((a, False))
+        elif spect > 0 and has_spectate(a):
+            out.append((a, True))
+            spect -= 1
+        else:
+            return None
+    return out
+
+
+def lobby_spectate(lb, acc, body):
+    """POST /v1/lobbies/{id}/spectate {on} (yourself) or {member, on} (the host, anyone: decision 3). Only while the
+    lobby is open; the switch loses the ready; spectating needs a spectator place and a client that spectates (an
+    older client can't be made one), riding a free rider place. The host may spectate: it still starts and ends."""
+    on = body.get("on")
+    if not isinstance(on, bool):
+        raise Fail(400, "bad_request", "on: true or false.")
+    who = body.get("member")
+    target = acc
+    if who is not None and who != acc.id:
+        if acc is not lb.host:
+            raise Fail(409, "not_allowed", "Only the host can do that.")
+        target = next((a for a, *_ in lb.members if a.id == who), None)
+        if target is None:
+            raise Fail(409, "not_allowed", "No such member.")
+    if lb.state != "open":
+        raise Fail(409, "not_allowed", "The event is under way.")
+    m = lb.find(target)
+    if is_spectator(m) == on:
+        return {"lobby": lb.json()}
+    if on and not has_spectate(target):
+        raise Fail(409, "not_allowed", "Update the game to spectate." if target is acc
+                   else f"{target.name} needs the newest game to spectate.")
+    if on and len(lobby_spectators(lb)) >= spectator_cap(lb):
+        raise Fail(409, "full", f"The spectator places are full ({spectator_cap(lb)}).")
+    if not on and len(lobby_riders(lb)) >= lobby_cap(lb):
+        raise Fail(409, "full", "Showoff is a 1v1: it has its two riders." if lobby_cap(lb) == 2
+                   else "The rider places are full.")
+    while len(m) < 5:
+        m.append(False)
+    m[2], m[3], m[4] = False, 0, on
+    log(f"lobby {lb.code}: {target.name} {'spectates' if on else 'rides'}"
+        + (f" (the host, {acc.name})" if target is not acc else "")
+        + f" ({len(lobby_riders(lb))} riding, {len(lobby_spectators(lb))} spectating)")
+    lb.broadcast()
+    return {"lobby": lb.json()}
 
 
 def lobby_friends_open(lb):
@@ -11666,11 +11863,10 @@ def lobby_refusal(lb, acc, via):
 
 
 def lobby_why(lb, viewer):
-    """Why VIEWER can't join LB from its Friends list (3.1, in order), or None: it can."""
-    if lb.state != "open":
-        return "Their event is under way."
-    if len(lb.members) >= lobby_cap(lb):
-        return "Their lobby is full."
+    """Why VIEWER can't join LB from its Friends list (3.1, in order), or None: it can. Round SV2: a spectator's
+    place counts (the rider places full, or its event under way: decisions 6, 7)."""
+    if lobby_place(lb, viewer) is None:
+        return lobby_full_words(lb, viewer, theirs=True)
     if lobby_refusal(lb, viewer, "friends"):
         return SOCIAL_NOT_OPEN
     return None
@@ -11715,8 +11911,10 @@ def presence_json(f, v):
         why = lobby_why(lb, v) if v.lobby is not lb else None
         joinable = (v.lobby is not lb and why is None) or pwhy is None
         out.update(event=lb.settings.get("event", ""), format=(lb.settings.get("rules") or {}).get("format", ""),
-                   course=(lb.settings.get("track") or {}).get("title", ""), riders=len(lb.members), of=lobby_cap(lb),
-                   joinable=joinable, why="" if joinable else (why or ""))
+                   course=(lb.settings.get("track") or {}).get("title", ""), riders=len(lobby_riders(lb)),
+                   of=lobby_cap(lb), joinable=joinable, why="" if joinable else (why or ""))
+        if lobby_spectators(lb):                # round SV2: riders and spectators apart (none: as before)
+            out["spectators"] = len(lobby_spectators(lb))
     elif st == "racing" and f.pending is not None and getattr(f.race, "state", "done") == "done":
         # round MF: a match voting on its track (TV1's "racing"; no race yet: it raised here, ending the social tick)
         p = f.pending
@@ -11728,7 +11926,25 @@ def presence_json(f, v):
         out.update(event=r.event, format=(r.rules or {}).get("format", ""), course=(r.track or {}).get("title", ""),
                    riders=len(r.humans), of=len(r.humans) + int(getattr(r, "ai", 0) or 0), ranked=bool(r.ranked),
                    why="Their event is under way.")
+        # round SV2: a spectator reads "Spectating"; a private lobby's event takes V as a spectator (decision 6)
+        if f in getattr(r, "spectators", ()):
+            out["spectating"] = True
+        if getattr(r, "spectators", ()):
+            out["spectators"] = len(r.spectators)
+        if spectate_join_why(f, v) is None:
+            out.update(joinable=True, why="")
     return out
+
+
+def spectate_join_why(f, v):
+    """Round SV2 (decision 6): why V can't join friend F's running event as a spectator from Friends, else None: F's
+    race is its private lobby's, V not in it, and the lobby takes V (lobby_why: a spectator's place, the visibility,
+    blocks)."""
+    r, lb = getattr(f, "race", None), getattr(f, "lobby", None)
+    if r is None or lb is None or lb.matchmade or getattr(r, "lobby", None) is not lb or v.lobby is lb \
+            or getattr(v, "race", None) is r:
+        return "Their event is under way."
+    return lobby_why(lb, v)
 
 
 def social_json(v):
@@ -12204,6 +12420,8 @@ def social_join(acc, name, body):
     if f is None or not is_friend(acc.id, f.id):
         raise Fail(404, "not_found", "No such friend.")
     st = presence_state(f, acc)
+    if st == "racing" and f.pending is None and spectate_join_why(f, acc) is None:
+        return lobby_join(f.lobby, acc, body, "friends")    # round SV2 (decision 6): watch their event
     if st not in ("hub", "lobby"):
         raise Fail(409, "not_allowed", JOIN_WORDS[st])
     pt = party_shown(f)
@@ -12224,7 +12442,9 @@ def social_join(acc, name, body):
 def lobby_join(lb, acc, body, via):
     """ACC joins LB (POST /v1/lobbies/{code}/join, VIA code; POST /v1/friends/{name}/join, VIA friends). The client
     joins from the hub only (a stale membership or search is dropped first, round HL); full, a Showoff's two and an
-    event under way refused; then lobby_refusal's reasons from someone's choice, all in one sentence."""
+    event under way refused; then lobby_refusal's reasons from someone's choice, all in one sentence. Round SV2
+    (decisions 6, 7): a client that spectates comes in as a spectator when the rider places are full or the event
+    runs (it watches the running event at once: Race.watch_late)."""
     if acc.lobby is lb:
         acc.stale_lobby = None                  # round HL: the client shows it again
         return {"lobby": lb.json()}
@@ -12241,19 +12461,15 @@ def lobby_join(lb, acc, body, via):
         return {"lobby": lb.json()}
     if acc.lobby or acc.ticket:                 # round HL (fork issue #6): the client joins from the hub only
         drop_stale(acc, f"joins lobby {lb.code}", keep_race=False)
-    if len(lb.members) >= ARGS.lobby_max:
-        raise Fail(409, "full", "That lobby is full.")
-    if lb.settings["rules"]["format"] == "showoff" and len(lb.members) >= 2:     # round OL1b: a 1v1
-        raise Fail(409, "full", "That lobby plays Showoff, a 1v1: it has its two riders.")
-    if lb.state != "open":
-        raise Fail(409, "not_allowed", "That lobby's event is under way. Try again after it.")
+    place = lobby_place(lb, acc)                # round SV2: a rider place, else a spectator's (OL1b's 1v1 words kept)
+    if place is None:
+        words = lobby_full_words(lb, acc)
+        raise Fail(409, "not_allowed" if "under way" in words else "full", words)
     if lobby_refusal(lb, acc, via):             # round S1: a removal, a block either way, Code only from Friends
         log(f"lobby {lb.code}: {acc.id}'s join refused (not admitted, {via})")
         raise Fail(409, "not_allowed", SOCIAL_CANT_JOIN)
     riders_of(body, acc)
-    lb.members.append([acc, time.monotonic(), False, 0])
-    acc.lobby = lb
-    log(f"lobby {lb.code}: {acc.name} joined ({len(lb.members)}{', from Friends' if via == 'friends' else ''})")
+    lobby_enter(lb, acc, "from Friends" if via == "friends" else "", spectator=place == "spectator")
     lb.broadcast()
     return {"lobby": lb.json()}
 
@@ -12848,11 +13064,8 @@ def party_admits(p, v, invited=False):
     if p.size() >= PARTY_MAX:
         return "Their party is full."
     lb = p.leader.lobby
-    if lb is not None and v.lobby is not lb:
-        if lb.state != "open":
-            return "Their event is under way."
-        if len(lb.members) >= lobby_cap(lb):
-            return "Their lobby is full."
+    if lb is not None and v.lobby is not lb and lobby_place(lb, v) is None:     # (round SV2: a spectator's place)
+        return lobby_full_words(lb, v, theirs=True)
     if not invited and (not p.open() or not is_friend(p.leader.id, v.id) or v.id in p.removed):
         return SOCIAL_NOT_OPEN
     if any(blocked_either(a.id, v.id) for a in p.accs()):
@@ -12886,21 +13099,31 @@ def vote_withdraw(acc):
         r.push_vote()
 
 
-def lobby_enter(lb, acc, via):
-    """ACC into LB (the checks done): its member row, lobby.updated to everyone."""
-    lb.members.append([acc, time.monotonic(), False, 0])
+def lobby_enter(lb, acc, via, spectator=None):
+    """ACC into LB (the checks done): its member row (the caller sends lobby.updated). Round SV2: SPECTATOR (None:
+    lobby_place's choice) a spectator's row; into a running event's lobby it watches that event (Race.watch_late)."""
+    if spectator is None:
+        spectator = lobby_place(lb, acc) == "spectator"
+    lb.members.append([acc, time.monotonic(), False, 0, bool(spectator)])
     acc.lobby = lb
     acc.stale_lobby = None
-    log(f"lobby {lb.code}: {acc.name} joined ({len(lb.members)}, {via})")
+    log(f"lobby {lb.code}: {acc.name} joined ({len(lb.members)}{', ' + via if via else ''}"
+        f"{', spectating' if spectator else ''})")
+    if spectator and lb.race is not None:
+        lb.race.watch_late(acc)
 
 
 def party_lobby_check(p, lb, via):
     """The leader's party into LB (4.5): the lobby open, room for the whole party ("That lobby has 2 open spots: your
-    party is 3."), and every member admitted (one sentence for a reason from someone's choice)."""
-    if lb.state != "open":
-        raise Fail(409, "not_allowed", "That lobby's event is under way. Try again after it.")
-    room = lobby_cap(lb) - len(lb.members)
-    if p.size() > room:
+    party is 3."), and every member admitted (one sentence for a reason from someone's choice). Round SV2 (decision
+    7): the rest past the free rider places spectate (party_places); a running event's lobby takes a party of
+    spectators only."""
+    if party_places(p, lb) is None:
+        if lb.state != "open" and not all(has_spectate(a) for a in p.accs()):
+            raise Fail(409, "not_allowed", "That lobby's event is under way. Try again after it.")
+        # (the places its members can take: a spectator's only for a client that spectates)
+        room = (lobby_cap(lb) - len(lobby_riders(lb)) if lb.state == "open" else 0) \
+            + min(spectator_cap(lb) - len(lobby_spectators(lb)), sum(has_spectate(a) for a in p.accs()))
         raise Fail(409, "full", f"That lobby has {max(0, room)} open spot{'' if room == 1 else 's'}: your party is "
                    f"{p.size()}.")
     for a in p.accs():
@@ -12914,8 +13137,8 @@ def party_lobby_join(p, lb, via):
     if p.leader.ticket:
         party_stop_search(p, f"{p.leader.name} joined a lobby")
     party_vote_leave(p)
-    for a in p.accs():
-        lobby_enter(lb, a, f"{via}, with a party")
+    for a, spectator in party_places(p, lb):    # round SV2: past the rider places, spectators (decision 7)
+        lobby_enter(lb, a, f"{via}, with a party", spectator=spectator)
     lb.broadcast()
     party_broadcast(p)
 
@@ -12934,7 +13157,7 @@ def party_lobby_leave(p, lb):
 def party_race_end(race):
     """A race's end (4.7, 4.8), after race.results and before any vote: a member whose game restarted during the race
     (kept for Rejoin event) leaves its party now."""
-    for a in race.humans:
+    for a in list(race.humans) + list(getattr(race, "spectators", ())):     # (round SV2: a spectator too)
         if getattr(a, "party_boot", False) and a.party is not None:
             party_leave(a, f"{a.name} left the party", "You left the party: your game restarted")
 
@@ -13003,16 +13226,14 @@ def invite_problem(inv, now):
         if p.size() >= PARTY_MAX:
             return "full"
         lb = p.leader.lobby
-        if lb is not None and to.lobby is not lb and (lb.state != "open" or len(lb.members) >= lobby_cap(lb)):
+        if lb is not None and to.lobby is not lb and lobby_place(lb, to) is None:     # (round SV2)
             return "full"
         return None
     lb = inv["lobby"]
     if S.lobbies.get(lb.code) is not lb or frm.lobby is not lb:
         return "gone"
-    if lb.state != "open":
-        return "event"
-    if len(lb.members) >= lobby_cap(lb) and to.lobby is not lb:
-        return "full"
+    if to.lobby is not lb and lobby_place(lb, to) is None:     # round SV2: a spectator's place counts (decision 7)
+        return "event" if lb.state != "open" else "full"
     return None
 
 
@@ -13102,7 +13323,7 @@ def party_invite(acc, name):
     lb = (p.leader if p is not None else acc).lobby
     if lb is not None and f.lobby is not lb and lb.state != "open":
         raise Fail(409, "not_allowed", "Not during an event.")
-    if lb is not None and f.lobby is not lb and len(lb.members) >= lobby_cap(lb):
+    if lb is not None and f.lobby is not lb and lobby_place(lb, f) is None:     # (round SV2: a spectator's place)
         raise Fail(409, "not_allowed", "Your lobby is full.")
     if p is not None and p.size() >= PARTY_MAX:
         raise Fail(409, "not_allowed", "Your party is full.")
@@ -13132,10 +13353,9 @@ def lobby_invite(acc, lid, name):
     f = invite_friend(acc, name)
     if f.lobby is lb:
         raise Fail(409, "not_allowed", "They're already in your lobby.")
-    if lb.state != "open":
-        raise Fail(409, "not_allowed", "The event is under way.")
-    if len(lb.members) >= lobby_cap(lb):
-        raise Fail(409, "not_allowed", "Your lobby is full.")
+    if lobby_place(lb, f) is None:              # round SV2: a spectator's place (decisions 6, 7)
+        raise Fail(409, "not_allowed", "The event is under way." if lb.state != "open" and not has_spectate(f)
+                   else "Your lobby is full.")
     if invite_pending(acc, f, "lobby"):
         raise Fail(409, "not_allowed", "Already invited.")
     invite_rate(acc)
@@ -13335,7 +13555,8 @@ def invites_json(v, now):
             lb = inv["lobby"]
             row["lobby"] = {"event": lb.settings.get("event", ""),
                             "format": (lb.settings.get("rules") or {}).get("format", ""),
-                            "course": (lb.settings.get("track") or {}).get("title", ""), "riders": len(lb.members)}
+                            "course": (lb.settings.get("track") or {}).get("title", ""),
+                            "riders": len(lobby_riders(lb))}
         out.append(row)
     return out
 
@@ -13927,7 +14148,8 @@ def social_self_test():  # noqa: C901
         ARGS.social = "off"
         with LOCK:
             st_off = status_json()
-        check("features and instance", st_on["features"] == ["social"] and st_off["features"] == []
+        check("features and instance", st_on["features"] == ["social", "spectate"]     # (round SV2: spectate)
+              and st_off["features"] == ["spectate"]
               and re.fullmatch(r"[0-9a-f]{16}", st_on["instance"]) and st_on["instance"] == st_off["instance"])
         check("--social off: 503 social_off, no push", call(A, "GET", "/v1/friends")[0] == 503
               and call(A, "POST", "/v1/blocks", {"name": "SocB"})[1].get("error") == "social_off" and sweep() == 0)
@@ -16514,6 +16736,433 @@ def party_self_test():  # noqa: C901
     return 1 if fails else 0
 
 
+def spectators_self_test():  # noqa: C901
+    """Round SV2 (SPECTATORS.md 4.2; the user's decisions, section 8): lobby spectators, made-up riders on temporary
+    files, the race server stood in for (Race.start: no process; the test drives match.found, race.ready and the end).
+    The caps (6 riders + 4 spectators, a Showoff's 2 + 4), the toggles (yourself, the host anyone, both ways; the ready
+    lost; a full side refused; an older client never made one), the host spectating, the start rules (riders ready,
+    Showoff exactly 2 riders plus spectators, 6 plus 4), spectator tokens (slot 0xFF, the spectate flag: the public
+    and the sealed part), race.ready / match.found, an older client's view (`members` exactly the riders), joins over
+    full rider places (by code, a party, an invite, from Friends), a join while the event loads and while it runs
+    (race.ready at once; Watch again), a spectator leaving mid-event, presence, the results (no spectator in the
+    standings, records, ratings, XP or history; their race.results says `spectate`, no XP), a match lobby without
+    spectators, and every member row's account id only where the lobby JSON already had one."""
+    global S, RECORDS
+    import io
+    import types
+    S = State()
+    saved = (ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.rate, ARGS.social, ARGS.lobby_max, ARGS.crash_dir,
+             ARGS.exe, ARGS.runs, ARGS.showoff, ARGS.track, ARGS.preset, ARGS.test_force_event,
+             getattr(ARGS, "lobby_spectators", SPECTATORS_MAX), RECORDS, dict(SERVER_KEYS), Race.start)
+    tmp = tempfile.mkdtemp(prefix="ssx3_spect_test_")
+    ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.social, ARGS.crash_dir = None, "", "", False, "on", ""
+    ARGS.rate, ARGS.lobby_max, ARGS.exe, ARGS.runs = (1000.0, 1000.0), 6, "/nonexistent/stand-in", \
+        os.path.join(tmp, "runs")
+    ARGS.showoff, ARGS.track, ARGS.preset, ARGS.test_force_event, ARGS.lobby_spectators = None, None, "", None, 4
+    os.makedirs(ARGS.runs, exist_ok=True)
+    SERVER_KEYS.clear()
+    SERVER_KEYS.update({"ol1a": True, "jam": True, "jam_two": False, "ubers": False, "tracks": False, "dropin": False,
+                        "dropin_heats": False, "min_humans": True, "builds": set()})
+    out, real = io.StringIO(), sys.stdout
+    fails, capable = [], set()
+    build = "[build] ALPHA 0.9.6 (0123abcd), build id 0.9.6-alpha+0123abcd\n"
+    trick = {"pack": -1, "location": 5, "engine": "", "title": "R&B", "mode": 1, "type": "slopestyle"}
+
+    def check(what, cond):
+        if not cond:
+            fails.append(what)
+
+    def mk(name, i, spect=True):
+        a = Account(987660001 + i, name, "email")
+        a.name_set, a.created = True, time.time()
+        a.events = queue.Queue()
+        if spect:
+            capable.add(a.id)
+        S.accounts[a.id] = a
+        return a
+
+    def call(acc, method, path, body=None):
+        FEATURES.set("trackvote, spectate" if acc.id in capable else "trackvote")
+        try:
+            with LOCK:
+                obj = route(method, path, acc, dict(body or {}))
+            return 200, obj
+        except Fail as f:
+            return f.status, dict(f.extra, error=f.word, message=f.message)
+
+    def drain(acc):
+        got = []
+        while acc.events is not None and not acc.events.empty():
+            got.append(acc.events.get())
+        return got
+
+    def kind(acc, k):
+        return [d for x, d in drain(acc) if x == k]
+
+    def ids(rows):
+        return [r["id"] for r in rows]
+
+    def lobby(code):
+        with LOCK:
+            return S.lobbies[code].json()
+
+    def make(host, settings=None):
+        st, obj = call(host, "POST", "/v1/lobbies", {"settings": settings or {}})
+        return obj["lobby"]["code"], obj["lobby"]["id"]
+
+    def join(acc, code):
+        return call(acc, "POST", f"/v1/lobbies/{code}/join")
+
+    def spect(acc, lid, on, member=None):
+        body = {"on": on} if member is None else {"on": on, "member": member.id}
+        return call(acc, "POST", f"/v1/lobbies/{lid}/spectate", body)
+
+    def ready(acc, lid, on=True):
+        return call(acc, "POST", f"/v1/lobbies/{lid}/ready", {"ready": on})
+
+    def leave_all():
+        with LOCK:
+            for lb in list(S.lobbies.values()):
+                for m in list(lb.members):
+                    lb.remove(m[0], party_move=True)
+            S.parties.clear()
+            S.social_invites.clear()
+            for a in S.accounts.values():
+                a.party, a.race, a.ticket = None, None, None
+        for a in S.accounts.values():
+            drain(a)
+
+    def fake_start(self):                       # Race.start: no server (start_race's own checks all ran)
+        self.dir = os.path.join(tmp, f"race{self.id}")
+        os.makedirs(self.dir, exist_ok=True)
+        self.log_path = os.path.join(self.dir, "server.log")
+        open(self.log_path, "w").close()
+        self.proc = None
+
+    def go(r, racing=True):
+        """The race server's part of Race.run: loading (match.found), then racing (race.ready, the records' row)."""
+        with LOCK:
+            r.state = "loading"
+            r.found_all()
+            if racing:
+                r.state = "racing"
+                r.ready_all()
+        if racing:
+            r.records_start()
+
+    def finish(r):
+        n = len(r.humans) + r.ai
+        text = build + "".join(f"[net] server: slot {x} crossed the finish line at race tick {7000 + 100 * x} (the "
+                               "player driving; the bot drove 0 ticks)\n" for x in range(n))
+        text += (f"[net] server: heat 1 riding (slot: ride ms, bot ms, idle ms, the bot at the end) to race tick "
+                 f"9000, the race's end: " + "; ".join(f"{x}: 200000, 0, 0, 0" for x in range(len(r.humans))) + "\n")
+        text += ("[race] race 1 standings (rider: place, final score): " + "; ".join(
+            f"{x}: place {x + 1}, score {7000 + 100 * x}" for x in range(n)) + "\n"
+            + "[race] race 1 characters (rider: character): " + "; ".join(f"{x}: {x}" for x in range(n)) + "\n")
+        with open(r.log_path, "w") as f:
+            f.write(text)
+        with LOCK:
+            r.finish()
+
+    def token_parts(hexs):
+        """A connect token's slot and flags: the public part's, and the sealed part's (None: no cryptography)."""
+        t = bytes.fromhex(hexs)
+        pub = (t[201], t[202])
+        if _Crypto is None:
+            return pub, None
+        nonce, sealed = t[32:56], t[56:200]
+        expiry = struct.unpack_from("<Q", t, 24)[0]
+        return pub, None if r_key[0] is None else (lambda p: (p[24], p[25]))(
+            _Crypto(hchacha20(r_key[0], nonce[:16])).decrypt(b"\0\0\0\0" + nonce[16:], sealed,
+                                                             MAGIC + struct.pack("<QQ", PROTOCOL_ID, expiry)))
+
+    r_key = [None]
+    sys.stdout = out
+    Race.start = fake_start
+    try:
+        RECORDS = Records(os.path.join(tmp, "results.db"), "alpha")
+        ranked_mem_load()
+        H, R1, R2, R3, R4, R5 = (mk(f"SpH{c}", i) for i, c in enumerate("ABCDEF"))
+        W1, W2, W3, W4, W5 = (mk(f"SpW{c}", 10 + i) for i, c in enumerate("ABCDE"))
+        O1, O2 = mk("SpOldA", 20, spect=False), mk("SpOldB", 21, spect=False)
+
+        # 1. the caps: 6 riders, then 4 spectators (the rider places full), then full; an older client: full
+        code, lid = make(H)
+        joins = [join(a, code)[0] for a in (R1, R2, R3, R4, R5)]
+        jw = [join(a, code) for a in (W1, W2, W3, W4)]
+        lj = lobby(code)
+        check(f"6 riders, then 4 spectators ({joins}, {[x[0] for x in jw]})", joins == [200] * 5
+              and [x[0] for x in jw] == [200] * 4 and ids(lj["members"]) == [a.id for a in (H, R1, R2, R3, R4, R5)]
+              and ids(lj["spectators"]) == [a.id for a in (W1, W2, W3, W4)] and lj["spectator_places"] == 4
+              and all(r.get("spectator") for r in lj["spectators"]))
+        check("an older client's view: `members` exactly the riders, no row says spectator",
+              len(lj["members"]) == 6 and not any("spectator" in r for r in lj["members"]))
+        check("the 11th: full", join(W5, code) == (409, {"error": "full", "message": "That lobby is full."}))
+        check("an older client into full rider places: full", join(O1, code) == (409, {
+            "error": "full", "message": "That lobby is full."}))
+
+        # 2. the toggles: a full side refused; yourself; the ready lost; the host's both ways; an older client
+        check("a rider to spectator with the spectator places full: refused", spect(R5, lid, True) == (409, {
+            "error": "full", "message": "The spectator places are full (4)."}))
+        check("a spectator to rider with the rider places full: refused", spect(W1, lid, False) == (409, {
+            "error": "full", "message": "The rider places are full."}))
+        call(W4, "POST", f"/v1/lobbies/{lid}/leave")
+        ready(R5, lid)
+        st, o = spect(R5, lid, True)
+        row = next((r for r in o.get("lobby", {}).get("spectators", []) if r["id"] == R5.id), {})
+        check(f"a rider spectates (its ready lost) ({st})", st == 200 and row.get("ready") is False
+              and R5.id not in ids(o["lobby"]["members"]))
+        check("a spectator readies: refused", ready(R5, lid) == (409, {"error": "not_allowed",
+                                                                       "message": "You are spectating."}))
+        st, o = spect(W1, lid, False)
+        check(f"a spectator rides in the freed place ({st})", st == 200 and W1.id in ids(o["lobby"]["members"]))
+        check("a member can't move another", spect(R1, lid, True, R2)[1].get("message") == "Only the host can do that.")
+        st1, o1 = spect(H, lid, False, R5)
+        check(f"the host makes a spectator a rider: rider places full ({st1})", st1 == 409)
+        st1, o1 = spect(H, lid, True, R1)
+        st2, o2 = spect(H, lid, False, R5)
+        check(f"the host makes a rider a spectator, and a spectator a rider ({st1}, {st2})", st1 == st2 == 200
+              and R1.id in ids(o2["lobby"]["spectators"]) and R5.id in ids(o2["lobby"]["members"]))
+        call(R1, "POST", f"/v1/lobbies/{lid}/leave")
+        check("an older client: a free spectator place is no place for it", join(O1, code)[0] == 409)
+        call(W2, "POST", f"/v1/lobbies/{lid}/leave")
+        call(R2, "POST", f"/v1/lobbies/{lid}/leave")    # a rider place free
+        check("an older client takes a free rider place", join(O1, code)[0] == 200)
+        check("an older client can't spectate", spect(O1, lid, True)[1].get("message") == "Update the game to "
+              "spectate.")
+        check("the host can't make an older client one", spect(H, lid, True, O1)[1].get("message")
+              == f"{O1.name} needs the newest game to spectate.")
+
+        # 3. the host spectates: it still starts; the start counts riders (everyone ready); 6 riders + 4 spectators
+        st, o = spect(H, lid, True)
+        check(f"the host spectates ({st})", st == 200 and H.id in ids(o["lobby"]["spectators"])
+              and next(r for r in o["lobby"]["spectators"] if r["id"] == H.id)["host"] is True)
+        for a in (W2, R1, R2):
+            join(a, code)                       # (riders: R3 R4 R5 W1 O1 + W2; spectators: W3 H + R1 R2)
+        lj = lobby(code)
+        check(f"6 riders and 4 spectators ({len(lj['members'])}, {len(lj['spectators'])})",
+              len(lj["members"]) == 6 and len(lj["spectators"]) == 4)
+        check("start: the riders not ready", call(H, "POST", f"/v1/lobbies/{lid}/start")[1].get("message")
+              == "Everyone must be ready.")
+        for m in lj["members"]:
+            ready(S.accounts[m["id"]], lid)
+        st, o = call(H, "POST", f"/v1/lobbies/{lid}/start")
+        r = S.lobbies[code].race
+        r_key[0] = r.key if r is not None else None
+        check(f"the spectating host starts 6 riders + 4 spectators ({st}, {o.get('message')})", st == 200
+              and r is not None and [a.id for a in r.humans] == [m["id"] for m in lj["members"]]
+              and len(r.humans) == 6 and r.ai == 0 and {a.id for a in r.spectators} == set(ids(lj["spectators"])))
+        go(r)
+        ev = {a.id: drain(a) for a in r.humans + r.spectators}
+        rr = {i: [d for x, d in e if x == "race.ready"] for i, e in ev.items()}
+        mf = {i: [d["match"] for x, d in e if x == "match.found"] for i, e in ev.items()}
+        sp = rr[R1.id][0]["race"] if rr[R1.id] else {}
+        pub, priv = token_parts(sp.get("token", "00" * TOKEN_BYTES))
+        check(f"a spectator's race.ready: spectate, slot 255, its token's slot 0xFF and flag ({sp.get('slot')}, "
+              f"{pub}, {priv})", sp.get("spectate") is True and sp.get("slot") == 255 and sp.get("spectators") == 4
+              and pub == (0xFF, 1) and priv in (None, (0xFF, 1)))
+        rd = rr[R3.id][0]["race"] if rr[R3.id] else {}
+        pub3, priv3 = token_parts(rd.get("token", "00" * TOKEN_BYTES))
+        check(f"a rider's race.ready: its slot, the spectators' count ({rd.get('slot')}, {pub3})",
+              rd.get("slot") == r.humans.index(R3) and "spectate" not in rd and rd.get("spectators") == 4
+              and pub3 == (rd.get("slot"), 0) and priv3 in (None, (rd.get("slot"), 0)))
+        check("match.found: a spectator's says spectate, a rider's not; riders only in its line-up",
+              all(len(x) == 1 for x in mf.values()) and mf[R1.id][0].get("spectate") is True
+              and "spectate" not in mf[R3.id][0] and mf[R3.id][0].get("spectators") == 4
+              and not {x["id"] for x in mf[R3.id][0]["riders"]} & {a.id for a in r.spectators})
+        desc = r.descriptor()
+        check("the descriptor: 6 humans, no spectator", f"humans 6" in desc
+              and not any(str(a.id) in desc for a in r.spectators))
+        with LOCK:
+            me_w = me_json(R1)
+        check(f"a spectator's me: Watch again ({me_w.get('active_race')}, {me_w.get('active_spectate')})",
+              me_w.get("active_race") == r.id and me_w.get("active_spectate") is True)
+        st, o = call(R1, "POST", f"/v1/races/{r.id}/rejoin")
+        check(f"Watch again: the same spectator token ({st})", st == 200 and o["race"]["token"] == sp.get("token")
+              and o["race"]["spectate"] is True)
+        check("the toggle during the event: refused", spect(W1, lid, True)[1].get("message")
+              == "The event is under way.")
+
+        # 4. joins while the event runs: by code (race.ready at once), an older client refused, from Friends
+        call(R2, "POST", f"/v1/lobbies/{lid}/leave")    # a spectator leaves mid-event: out of the race
+        check("a spectator who leaves the lobby mid-event watches no more", R2 not in r.spectators and R2.race is None)
+        drain(W4)
+        st, o = join(W4, code)
+        got = drain(W4)
+        mf4 = [d["match"] for x, d in got if x == "match.found"]
+        rr4 = [d["race"] for x, d in got if x == "race.ready"]
+        check(f"a join while the event runs: a spectator, match.found and race.ready at once ({st}, "
+              f"{[x for x, _ in got]})", st == 200 and W4 in r.spectators and W4.race is r
+              and W4.id in ids(o["lobby"]["spectators"]) and len(mf4) == 1 and mf4[0].get("spectate") is True
+              and len(rr4) == 1 and rr4[0]["spectate"] is True and rr4[0]["slot"] == 255)
+        check("an older client while the event runs: refused", join(O2, code) == (409, {
+            "error": "not_allowed", "message": "That lobby's event is under way. Try again after it."}))
+        with LOCK:
+            friends_make(W5, R3)
+            friends_make(W5, H)
+            friends_make(W5, W4)
+            pres = presence_json(R3, W5)
+            pres_w = presence_json(W4, W5)
+        check(f"presence: the spectator places full: not joinable ({pres})", pres["state"] == "racing"
+              and pres["joinable"] is False and pres.get("spectators") == 4 and "spectating" not in pres)
+        check(f"presence: a spectator reads Spectating ({pres_w})", pres_w.get("spectating") is True)
+        st, o = call(W5, "POST", f"/v1/friends/{R3.name}/join")
+        check(f"Join from Friends: the spectator places full ({st}, {o.get('message')})", st == 409)
+        call(R1, "POST", f"/v1/lobbies/{lid}/leave")
+        with LOCK:
+            pres = presence_json(R3, W5)
+        check(f"presence: a friend's running private lobby takes you as a spectator ({pres})",
+              pres["joinable"] is True and pres.get("spectators") == 3)
+        st, o = call(W5, "POST", f"/v1/friends/{R3.name}/join")
+        check(f"Join from Friends a friend's running event: watches it ({st}, {o.get('message')})", st == 200
+              and W5 in r.spectators and kind(W5, "race.ready"))
+
+        # 5. the results: no spectator anywhere; their race.results says spectate, no XP
+        for a in r.humans + r.spectators:
+            drain(a)
+        watchers = list(r.spectators)
+        finish(r)
+        res = {a.id: kind(a, "race.results") for a in r.humans + watchers}
+        sres = res[W4.id][0]["results"] if res[W4.id] else {}
+        rres = res[R3.id][0]["results"] if res[R3.id] else {}
+        check(f"race.results: spectators' say spectate, no rider row for them, no XP ({len(sres.get('riders', []))})",
+              sres.get("spectate") is True and len(sres.get("riders", [])) == 6
+              and not any(x.get("id") in {a.id for a in watchers} for x in sres["riders"])
+              and not any("xp" in x for x in sres["riders"]))
+        check("race.results: a rider's has its own XP", any(x.get("id") == R3.id and "xp" in x
+                                                            for x in rres.get("riders", [])))
+        spect_ids = {a.id for a in watchers} | {R1.id, R2.id}
+        with RECORDS.mu:
+            rid = {x[0] for x in RECORDS.db.execute("SELECT account_id FROM race_riders WHERE run_key = ?",
+                                                    (r.run_key,))}
+            xid = {x[0] for x in RECORDS.db.execute("SELECT account_id FROM xp_events WHERE run_key = ?",
+                                                    (r.run_key,))}
+            eid = {x[0] for x in RECORDS.db.execute("SELECT account_id FROM rating_events WHERE run_key = ?",
+                                                    (r.run_key,))}
+        check(f"records: the race's riders, never a spectator ({len(rid)})", {a.id for a in r.humans} <= rid
+              and not rid & spect_ids)
+        check(f"XP: riders only ({len(xid)})", xid and not xid & spect_ids)
+        check(f"ratings: riders only ({len(eid)})", eid and not eid & spect_ids)
+        check("match history: the riders', none for a spectator", not RECORDS.race_page(account_id=W4.id)
+              and RECORDS.race_page(account_id=R3.id))
+        lj = lobby(code)
+        check("after the event: the lobby open, spectators still spectate, nobody ready", lj["state"] == "open"
+              and {W4.id, W5.id, H.id} <= set(ids(lj["spectators"])) and not any(m["ready"] and not m["host"]
+                                                                                 for m in lj["members"]))
+        leave_all()
+
+        # 6. Showoff: 2 riders plus spectators; the settings count riders; a lobby still loading takes a spectator
+        code, lid = make(H, {"track": trick, "rules": {"format": "showoff"}})
+        for a in (R1, W1, W2, W3):
+            join(a, code)
+        lj = lobby(code)
+        check(f"Showoff: 2 riders + spectators ({ids(lj['members'])}, {ids(lj['spectators'])})",
+              ids(lj["members"]) == [H.id, R1.id] and ids(lj["spectators"]) == [W1.id, W2.id, W3.id])
+        check("an older client into a Showoff's two: its words", join(O1, code)[1].get("message")
+              == "That lobby plays Showoff, a 1v1: it has its two riders.")
+        ready(R1, lid)
+        st, o = call(H, "POST", f"/v1/lobbies/{lid}/start")
+        r = S.lobbies[code].race
+        check(f"Showoff starts with exactly 2 riders and 3 spectators ({st}, {o.get('message')})", st == 200
+              and r is not None and len(r.humans) == 2 and len(r.spectators) == 3)
+        go(r, racing=False)
+        st, o = join(W4, code)
+        got = [x for x, _ in drain(W4)]
+        check(f"a join while the event loads: match.found now, race.ready with the others ({got})",
+              st == 200 and W4 in r.spectators and "match.found" in got and "race.ready" not in got)
+        with LOCK:
+            r.state = "racing"
+            r.ready_all()
+        check("... race.ready", any(x == "race.ready" and d["race"]["spectate"] for x, d in drain(W4)))
+        with LOCK:
+            r.state = "done"
+            S.lobbies[code].after_race()
+        call(W1, "POST", f"/v1/lobbies/{lid}/leave")
+        spect(H, lid, True)
+        ready(R1, lid)
+        st, o = call(H, "POST", f"/v1/lobbies/{lid}/start")
+        check(f"Showoff with 1 rider: refused ({o.get('message')})", st == 409 and o.get("message")
+              == "Showoff is a 1v1: exactly 2 riders.")
+        leave_all()
+        code, lid = make(H)
+        for a in (R1, R2, W1, W2):
+            join(a, code)
+        spect(W1, lid, True)
+        spect(W2, lid, True)
+        st, o = call(H, "PATCH", f"/v1/lobbies/{lid}/settings", {"track": trick, "rules": {"format": "showoff"}})
+        check(f"to Showoff with 3 riders: refused ({o.get('message')})", st == 409
+              and o.get("message") == "Showoff is a 1v1: the lobby has 3 riders.")
+        spect(R2, lid, True)
+        st, o = call(H, "PATCH", f"/v1/lobbies/{lid}/settings", {"track": trick, "rules": {"format": "showoff"}})
+        check(f"to Showoff with 2 riders + 3 spectators ({st}, {o.get('message')})", st == 200)
+        leave_all()
+
+        # 7. parties and invites over full rider places (decision 7)
+        P1, P2, P3 = mk("SpPtA", 30), mk("SpPtB", 31, spect=False), mk("SpPtC", 32)
+        with LOCK:
+            for a, b in ((P1, P2), (P1, P3), (P2, P3), (P1, H), (H, W1), (H, O2)):
+                friends_make(a, b)
+        for b in (P2, P3):
+            call(P1, "POST", "/v1/party/invite", {"name": b.name})
+            inv = next(i for i in call(b, "GET", "/v1/friends")[1]["social"]["invites"] if i["kind"] == "party")
+            call(b, "POST", f"/v1/invites/{inv['id']}/accept")
+        code, lid = make(H)
+        for a in (R1, R2, R3, R4):
+            join(a, code)
+        st, o = join(P1, code)
+        lj = lobby(code)
+        check(f"a party of 3 into 1 rider place: the older client rides, the rest spectate ({st}, "
+              f"{o.get('message')})", st == 200 and P2.id in ids(lj["members"])
+              and {P1.id, P3.id} <= set(ids(lj["spectators"])) and len(lj["members"]) == 6)
+        call(P1, "POST", f"/v1/lobbies/{lid}/leave")
+        join(R5, code)
+        st, o = join(P1, code)
+        check(f"a party with an older client and no rider place: refused ({o.get('message')})", st == 409
+              and o.get("message", "").startswith("That lobby has 2 open spots"))
+        st, o = call(H, "POST", f"/v1/lobbies/{lid}/invite", {"name": W1.name})
+        inv = next((i for i in call(W1, "GET", "/v1/friends")[1]["social"]["invites"] if i["kind"] == "lobby"), None)
+        st2, o2 = call(W1, "POST", f"/v1/invites/{inv['id'] if inv else 'X'}/accept")
+        check(f"an invite into full rider places: a spectator ({st}, {st2})", st == st2 == 200
+              and W1.id in ids(lobby(code)["spectators"]))
+        check("an invite to an older client: full", call(H, "POST", f"/v1/lobbies/{lid}/invite",
+                                                         {"name": O2.name})[1].get("message") == "Your lobby is full.")
+        leave_all()
+
+        # 8. matchmaking untouched: a match lobby has no spectator places and refuses the call
+        with LOCK:
+            mlb = Lobby(R1, {"track": POOL[0], "rules": rules_fit(None, "race", 0), "event": "race"}, "MMTEST")
+            mlb.matchmade = True
+            S.lobbies[mlb.code] = mlb
+            R1.lobby = mlb
+            check("a match lobby: no spectator places", spectator_cap(mlb) == 0)
+        check("a match lobby: spectate refused", spect(R1, str(mlb.id), True)[1].get("message")
+              == "Spectating is for private lobbies.")
+        check("a match lobby's JSON has no spectators", "spectators" not in lobby("MMTEST"))
+        RECORDS.db.close()
+    except Exception as e:                      # (a test's own bug: reported, not a traceback)
+        import traceback
+        fails.append(f"{type(e).__name__}: {e} ({traceback.format_exc().strip().splitlines()[-3].strip()})")
+    finally:
+        sys.stdout = real
+        (ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.rate, ARGS.social, ARGS.lobby_max, ARGS.crash_dir,
+         ARGS.exe, ARGS.runs, ARGS.showoff, ARGS.track, ARGS.preset, ARGS.test_force_event, ARGS.lobby_spectators,
+         RECORDS, keys, Race.start) = saved
+        SERVER_KEYS.clear()
+        SERVER_KEYS.update(keys)
+        FEATURES.set("")
+        RM.__init__()
+        shutil.rmtree(tmp, ignore_errors=True)
+    for f in fails:
+        print("spectators self-test FAILED:", f)
+    if fails:
+        print(out.getvalue()[-3000:])
+    print(f"spectators self-test: {'OK' if not fails else 'FAILED'} (the caps 6 + 4 and 2 + 4, the toggles, the host "
+          "spectating, the start rules, spectator tokens, an older client's view, joins over full places by code, "
+          "party, invite and Friends, joins while loading and running, Watch again, the results without spectators, "
+          "a match lobby without them)")
+    return 1 if fails else 0
+
+
 # ---- quick match -----------------------------------------------------------------------------------------------------
 
 def qkeys(a):
@@ -17192,7 +17841,7 @@ def mm_code():
 
 def mm_lobby_add(lb, a):
     """A in match lobby LB (a joiner of its vote, or a rider of its first match: `where` set by mm_after_race)."""
-    lb.members.append([a, time.monotonic(), False, 0])
+    lb.members.append([a, time.monotonic(), False, 0, False])
     lb.where[a.id] = "again"
     a.lobby = lb
 
@@ -17431,7 +18080,8 @@ def status_json():
     """/v1/status. Round S1 (SOCIAL.md 3.3, 7.2, 7.7): `features` ("social" with --social on), `instance` (random at
     each start: a client tells a restart by it); Appear offline riders are left out of `online.riders`."""
     racing = sum(r.state == "racing" for r in S.races.values())
-    extra = {"features": ["social"] if social_on() else [], "instance": S.instance}
+    # round SV2: "spectate", lobby spectators (a 0.9.6 client shows the Spectate / Ride toggle only then)
+    extra = {"features": (["social"] if social_on() else []) + [SPECTATE_FEATURE], "instance": S.instance}
     if ARGS is not None and ARGS.alpha:          # round AH: the alpha's message, maintenance and build
         return dict({"message": S.maintenance or ARGS.message, "region": ARGS.region, "ping_ms": 0,
                      "maintenance": bool(S.maintenance), "min_build": ARGS.builds.split(",")[0] if ARGS.builds != "*"
@@ -17448,11 +18098,14 @@ def me_json(acc, packs=False):
     """The account as its client sees it. Round TO: PACKS, the hub's Track Packs tracks (`tracks`, in the menu's
     order, each with what this account lacks for it), on GET /v1/me and PUT /v1/me/tracks."""
     racing = acc.race is not None and acc.race.state == "racing"
+    watching = racing and acc in getattr(acc.race, "spectators", ())   # round SV2: Watch again, not Rejoin event
     out = {"id": acc.id, "name": acc.name if acc.name_set else "", "name_set": acc.name_set,
            "account": PROVIDERS.get(acc.provider, "Test name"), "level": 0, "progress": 0, "riders": acc.riders,
            "looks": acc.looks, "lobby": acc.lobby.code if acc.lobby else None,
            "active_race": acc.race.id if racing else None,
            "party": party_json(acc.party, acc) if social_on() else None}     # round S2 (SOCIAL.md 7.2)
+    if watching:
+        out["active_spectate"] = True
     if packs:
         out["tracks"] = [pack_track_json(r, acc) for r in PACKS["tracks"]]
     return out
@@ -17587,7 +18240,7 @@ def drop_stale(acc, why, keep_race=True, boot=False):
     lb = acc.lobby
     if lb is None:
         return
-    if keep_race and lb.race is not None and acc in lb.race.humans:
+    if keep_race and lb.race is not None and (acc in lb.race.humans or acc in getattr(lb.race, "spectators", ())):
         acc.stale_lobby = lb
         log(f"lobby {lb.code}: {acc.name} is back ({why}); kept for the race under way, leaves at its end")
         return
@@ -17817,7 +18470,7 @@ def route(method, path, acc, body):
             return lobby_join(lb, acc, body, "code")    # (round S1: one function with Friends' join)
         lb = acc.lobby
         if lb is None or str(lb.id) != p[2] or verb not in ("leave", "look", "ready", "settings", "kick", "start",
-                                                             "end", "back", "again"):
+                                                             "end", "back", "again", "spectate"):
             raise Fail(409, "not_allowed", "You are not in that lobby.")
         if lb.matchmade and verb != "look":     # round TV1 (HUB.md 63.4): a match lobby: back, Go again, Leave
             if verb == "back" and method == "POST":
@@ -17833,6 +18486,8 @@ def route(method, path, acc, body):
                     lb.remove(acc)
                     log(f"lobby {lb.code}: {acc.name} left")
                 return {"lobby": {"state": "none"}}
+            if verb == "spectate":              # round SV2 (decision 4): private lobbies only
+                raise Fail(409, "not_allowed", "Spectating is for private lobbies.")
             raise Fail(409, "not_allowed", "A match lobby has no host: Go again or Leave.")
         if verb in ("back", "again"):
             raise Fail(409, "not_allowed", "Only a match lobby has that.")
@@ -17848,10 +18503,14 @@ def route(method, path, acc, body):
             if set_look(body, acc):
                 look_changed(acc)
             return {"lobby": lb.json()}
+        if verb == "spectate" and method == "POST":     # round SV2: yourself, or the host anyone (decision 3)
+            return lobby_spectate(lb, acc, body)
         if verb == "ready":
             m = lb.find(acc)
             if lb.state != "open":
                 raise Fail(409, "not_allowed", "The event is starting.")
+            if is_spectator(m):                 # round SV2: a spectator rides nothing, so readies nothing
+                raise Fail(409, "not_allowed", "You are spectating.")
             want = bool(body.get("ready"))
             if acc is lb.host:                  # round LU (fork issue #74): the host is always ready (a no-op)
                 return {"lobby": lb.json()}
@@ -17881,8 +18540,8 @@ def route(method, path, acc, body):
             if why:
                 log(f"lobby {lb.code}: settings refused: {why}")
                 raise Fail(409, "not_allowed", why)
-            if new["rules"]["format"] == "showoff" and len(lb.members) > 2:
-                raise Fail(409, "not_allowed", f"Showoff is a 1v1: the lobby has {len(lb.members)} riders.")
+            if new["rules"]["format"] == "showoff" and len(lobby_riders(lb)) > 2:     # (round SV2: riders only)
+                raise Fail(409, "not_allowed", f"Showoff is a 1v1: the lobby has {len(lobby_riders(lb))} riders.")
             if lb.state != "open":
                 raise Fail(409, "not_allowed", "The event is under way.")
             lb.settings = new
@@ -17901,9 +18560,11 @@ def route(method, path, acc, body):
             lb.remove(victim, "lobby.kicked", "The host removed you from the lobby.")
             return {"lobby": lb.json()}
         if verb == "start":
-            if lb.state != "open" or not all(lb.is_ready(m) for m in lb.members):     # (LU: the host is ready)
+            # (LU: the host is ready; round SV2: the riders: a spectator needs no ready)
+            if lb.state != "open" or not all(lb.is_ready(m) for m in lobby_riders(lb)):
                 raise Fail(409, "not_allowed", "Everyone must be ready.")
             humans = lobby_order(lb)            # fork issue #54: the order its members' `assigned` came from
+            watchers = [m[0] for m in lobby_spectators(lb)]     # round SV2: the line-up counts riders only
             fmt = "showoff" if ARGS.showoff is not None else lb.settings["rules"]["format"]
             if fmt == "jam" and not server_keys()["jam"]:
                 raise Fail(409, "not_allowed", "Jam is not available on this game server yet: pick Showoff.")
@@ -17915,18 +18576,21 @@ def route(method, path, acc, body):
             if why and not ARGS.test_force_event:          # round HL2: never start an impossible event
                 log(f"lobby {lb.code}: start refused: {why}")
                 raise Fail(409, "not_allowed", why)
-            needs = [(a, pack_need(a, lb.settings["track"])) for a in humans] \
+            # (round SV2: a spectator's game loads the course too: it needs the Track Packs track as a rider does)
+            needs = [(a, pack_need(a, lb.settings["track"])) for a in humans + watchers] \
                 if ARGS.track is None and ARGS.showoff is None else []
             why = pack_need_words([x for x in needs if x[1]], lb.settings["track"])
             if why:                             # round TO: every rider has the lobby's Track Packs track, this one
                 log(f"lobby {lb.code}: start refused: {why}")
                 raise Fail(409, "track_missing", why)
-            log(f"lobby {lb.code}: started by {acc.name}: {', '.join(a.name for a in humans)}")
+            log(f"lobby {lb.code}: started by {acc.name}: {', '.join(a.name for a in humans)}"
+                + (f"; spectating: {', '.join(a.name for a in watchers)}" if watchers else ""))
+            more = {"spectators": watchers} if watchers else {}     # (the suites' stand-ins take none)
             if ARGS.showoff is not None:
-                start_race(humans, showoff_track(), lb)
+                start_race(humans, showoff_track(), lb, **more)
             else:
                 start_race(humans, POOL[ARGS.track] if ARGS.track is not None else lb.settings.get("track") or POOL[0],
-                           lb, lb.settings["rules"] if ARGS.track is None else None)
+                           lb, lb.settings["rules"] if ARGS.track is None else None, **more)
             return {"lobby": lb.json()}
     if len(p) == 4 and p[:2] == ["v1", "races"]:
         r = S.races.get(int(p[2])) if p[2].isascii() and p[2].isdigit() and len(p[2]) < 10 else None
@@ -20431,7 +21095,9 @@ def main():
                          "round OL4: sooner once every load not done has stalled)")
     ap.add_argument("--builds", default="", help="the X-SSX3-Build ids accepted, comma-separated (default: any)")
     ap.add_argument("--data", default="", help="the X-SSX3-Data hashes accepted, comma-separated (default: any)")
-    ap.add_argument("--lobby-max", type=int, default=6, help="a lobby's members (tests: a full lobby sooner)")
+    ap.add_argument("--lobby-max", type=int, default=6, help="a lobby's rider places (tests: a full lobby sooner)")
+    ap.add_argument("--lobby-spectators", type=int, default=SPECTATORS_MAX,
+                    help="round SV2: a private lobby's spectator places beyond its riders (0: none)")
     ap.add_argument("--member-timeout", type=float, default=30,
                     help="round HL (fork issue #6): an account with no event stream for S s leaves its lobby and "
                          "search (default 30; 0: never)")
@@ -20626,7 +21292,8 @@ def main():
             for suite in (self_test, auth_self_test, presence_self_test, alpha_self_test, tracks_self_test,
                           records_self_test, xp_self_test, ranked_self_test, rated_self_test, inputlog_self_test,
                           replays_self_test, internal_self_test, sandbox_self_test, packs_self_test,
-                          social_self_test, party_self_test, matchmaking_self_test, trackvote_self_test):
+                          social_self_test, party_self_test, matchmaking_self_test, trackvote_self_test,
+                          spectators_self_test):
                 try:
                     if suite():
                         return 1
