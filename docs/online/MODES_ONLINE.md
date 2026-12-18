@@ -2766,7 +2766,8 @@ did not start". **The user's decision (2026-12-11, paraphrased):** in a private 
 without), Free Ride and every Jam (Slopestyle, Big Air, Super Pipe, the backcountry's, the Marathon's) start with one
 human, and their eligible runs count for the records under the existing rules: a Jam is a solo run anyway (its riders
 are ghosts), and race records usually come from one human against five AI. Showoff (the 1v1) still needs two and is
-refused before the start with a clear message. Quick Match keeps its minimums (a Jam waits for a second rider). The
+refused before the start with a clear message. Quick Match keeps its minimums (a Jam waits for a second rider;
+since round MF a Race too: every Quick Match takes two humans, TRACKVOTE.md 13). The
 design's "2-6 humans" for the trick events (2.1, 6.1, 11) reads 1-6 in a private lobby since this round.
 
 ### 21.1 What happened with one human (0.6.0)

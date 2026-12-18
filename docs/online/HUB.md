@@ -5018,3 +5018,58 @@ a party, so it can't be unticked: the rider had to leave the party, untick and r
   Windows (D3D11, 1440x1080) of the fix: the same tile, sheet, search, toast and "Tick at least one". The gates: the
   determinism audit (-O0, -O2, both hosts) 0 findings, traps 0, ODR in its baseline, fmt, override 0, pun at the
   baseline; elf_check byte-identical; the win32 and Linux hosts link at -O0 and -O2.
+
+## 69. MF: two humans for every Quick Match, a fair format, the mode on the labels (round MF, 2026-12-18)
+
+The play-test reports on 0.9.4 (fork issue #104) and what each rider sees now: TRACKVOTE.md 13. The code:
+- **The hub** (tools/online/hub_stub.py): `queue_step`'s casual matches come from `mm_draw` (the oldest searcher's
+  group per format it ticked, `mm_groups` with the events' overlap; the formats seating everyone drawn evenly with
+  VOTE_RNG; else the most, the oldest riders first) and start at once through `mm_start` (the vote; an older client's
+  match at once). LINEUPS' Quick Match fewest is 2 for every format, so the vote's and the match lobby's "too few"
+  rules (TV1's) now hold a Race too. `queue_step` no longer waits `--ai-fill` for a casual format (`--ai-fill`: the
+  ranked Race queue's); `qm_queue_json`'s `ai_fill_in_ms` is -1. The hub log: `match N: FORMAT (EVENTS; drawn of
+  A, B, C): ...`. `presence_json`: a friend in a vote (`pending`, no race yet) raised AttributeError, which ended the
+  social sweep's thread (presence, parties, invites, expiries: no more pushes until a restart) and failed GET
+  /v1/friends for that friend's friends while the vote ran; it now reads as racing with the vote's event, format and
+  riders.
+- **The game** (pc/hub): `PcHubEventLabel(event, format, backcountry)` and `PcHubTrackLabel(track, format)`
+  (hubrules.cpp; "  -  " between the parts). Their users: the vote's card line (`PcHubVoteLine`), Match found's kicker
+  once decided and the classic Match found's track line, the lobby's race card, "Next:" line, mode toast and Rules
+  sheet (hublobby.cpp); the Last match card's short line names the backcountry's race "Backcountry"; the loading
+  screen's `EventLabel` (hubload.cpp; the return screen and the replay viewer use it too); the profile's matches
+  (hubprofile.cpp `MatchLabel`); a friend's presence in a trick event (hub.cpp: "Backcountry Jam: Happiness").
+- **The website:** `AdminText.Event(race)` for a recorded or live race (the backcountry's race, location 14-16 with no
+  pack: "Backcountry · Race"; a Marathon's: "Marathon · Race"; the others as `Event(name, format)`), on the race page,
+  the home page, the profile's race list (RaceResult), the admin's race list and race page.
+- **The test tools:** hub_bots.py: a bot also searches once another bot's search was taken (two humans make a match at
+  once, so the second bot saw nobody searching), a party's solos once the party's search was taken, and the trackvote
+  bots' votes 0.6 s apart (two votes in one event poll logged the game's same "ui: vote update" line twice, which
+  trackvote_check.sh's "shown once" read as one vote shown twice); with `--you` the solo searches first and waits
+  alone. social_check.sh: Partner3 searches before the party (the bots' match has no vote, so no joining window);
+  step 5b's party of 2 rides its own race 2 (a new check), then leaves the party; it waits 840 s for the last step.
+- **Checks:** the hub's self-test (every suite OK). trackvote's new cases: two riders ticking everything, 300 seeded
+  draws (Race 99, Jam 104, Showoff 97); three riders, 100 draws (Race 48, Jam 52, never Showoff); a lone searcher never
+  matched; the fallback (A all three, B Race, C Showoff: a Race of A and B, C searching); the oldest's formats only;
+  no events overlap, no match; the draw in the hub log; a Race left with one closes (the rider back at its place); a
+  Race lobby's lone Go again, and its 45 s with one, back to searching; a party of two's own match; a friend's
+  presence in a vote. Cases updated because they relied on a Race of one or the 60 s wait: the lineups check (Quick
+  Match fewest 2); two formats due in one slot (the oldest's Race votes); the joiners (a searcher may now make its
+  own match instead of joining); "a Race of one votes" (now: a lone searcher waits, a second makes the vote); "a Race
+  carries on with 1" (now 2); a party of 2 beside a vote with 1 slot (its own match); party_self_test's parties of 4
+  and 3 (each starts at once, on consecutive ticks), the anchor case and the solo behind a party of 5 (no 60 s);
+  the party loopback (a party of 3 alone: an older client's match at once, Race Again; a party of 2 with 4 solos
+  joining its vote, `--track-vote 5`); matchmaking's section 7 (C searches after B, so the format of the riders who
+  searched first is the one). trackvote_check.sh PASSED (26 checks; the fix's Linux -O0 host and server).
+  hub_check.sh default PASS (Windows, D3D11, the -O0 exe; 22 checks: the vote and the match lobby's Go again).
+  social_check.sh PASS (22 checks; step 3's Partner3 now searches first and waits alone, step 5b's party of 2 rides
+  its own race 2). web/build.sh ci PASS (396 unit, 14 contract, 164 e2e). Fake dumps on Linux (640x448), fork
+  54d84bab against the fix: the Race and Showoff ballots (the backcountry cards' "Backcountry  -  Race" and
+  "Backcountry  -  Showoff", "Super Pipe  -  Showoff"), each decided (the kicker "BACKCOUNTRY  -  RACE" /
+  "BACKCOUNTRY  -  SHOWOFF"), the match lobby's Last match (Race or Showoff, then "Backcountry"), the profile's matches;
+  Windows (D3D11, 1920x1080) of the fix: the Showoff ballot. Not dumped: the loading screen (a race's load; its label
+  comes from the same function as the cards') and a friend's presence (the Fake has no friend in a trick event). The
+  gates: the determinism audit (-O0, -O2, both hosts) 0 findings, traps 0, ODR in its baseline, fmt, override 0, pun
+  at the baseline; elf_check byte-identical; the win32 and Linux hosts link at -O0 and -O2. Not run: freeride_check.sh
+  and track_check.sh (no hub queue: offline, a descriptor); release_race.sh (the box's image): its 2 clients search
+  Race (the default pick), so their Race now forms when the second searches (2 humans + 4 AI, no 60 s); ranked_check.sh
+  (its qm and jam cases start 3 clients 2 s apart: the third joins the first two's vote).

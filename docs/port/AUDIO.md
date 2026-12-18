@@ -1413,3 +1413,84 @@ player hears their own setting's songs: presentation, like the volume. The setti
   `cSpeechSys_Update`: signal 11 at a bad pointer), with Classic too, and on the fork's main without this round (a
   control build: its 25th race, the same bad address). Snow Jam's list ran its 40 races. A test fault's path
   (`SSX3_RACE_ABORT`), so far seen only there: TODO.md (private notes).
+
+## The watched rider's sounds: spectating and replays (round SS, 2026-12-17; fork issue #105)
+
+The play-test report: when watching another rider of the event (spectating after the finish, or in the replay viewer),
+you hear your own rider's sounds (the trick points ticking, boosting, monster tricks, the recover taps, uber
+landings) and never the watched rider's. The user's rule: watching someone plays all their sounds as if you were the
+one playing; no hack, and say so if the engine has a limit.
+
+**The game's rule.** The simulation calls the sound subsystem for every rider (`cRider::setupBoostWarp`'s turbo calls,
+`cWipeoutControl::update`'s recover hits, `cRiderMetrix`'s points, uber and monster events), and the test sits inside
+each sound function:
+
+| Family | Functions (src/sound/soundsys.cpp) | The game's test | Played |
+|---|---|---|---|
+| A. The player's own sounds | TurboOn / Off / Deny, MaxPowerEvent, LoseMaxPowerEvent, UberRailDeny, PlayerResetEvent, Tweak, PointsEvent, BoostBar, Start / EndUberSpin, LandedUberTrick, LandedMonsterCombo, WallCollision, KnockdownSFX, PlayIconSound, HandPlantSound, PlayWipeoutRecoverHit / Full, the bindings | a local human (`mIsHuman && mIsLocal`); per-view state indexed by `mViewIndex` | non-positional |
+| A'. The same each frame | UpdateBoostBar (the bar's rising ticks, the uber countdown's beeps), UpdateLandedUber (the super-uber line) | riders 0 / 1 that are local humans (round N11's `boost_bar_rider`); `GetFocusRider(-1)` | non-positional |
+| B. The arcade voice | SpeakArcadeBoost, SpeakArcadeResult, SpeakArcadeCheckpoint | `GetFocusRider(-1)`, the leading local human | the speech stream |
+| C. The riders' voices | SpeakBigAir .. SpeakOffBalance, PlayGrunt | a local human, else the focus rider | positional |
+| D. Board and body loops | BeginChatter, BeginGlide, BeginCarve, Land, the wipeouts | a local human gets the player's programs; others the AI's, near a camera | positional |
+| E. Crowd, music, the finish, triggers, the PA | `GetFocusRider(view)` users | the local player | positional / music |
+
+In split screen both humans are local: family A plays for both, its per-view state by their views 0 and 1.
+Computers, and the 2003 online guest (another machine's human: `mIsLocal` 0, view -2, as the port sets them), get
+none of A. The game's own replay mutes A and B (`cSSXAudio::ReplayMode`); the port's viewer re-simulates a live race,
+so it is not that replay. Spectating moves the camera and the listener, so C and D already followed the watched rider
+by distance; A and B stayed the local rider's (in the viewer its slot rides on: all of them played).
+
+**The port's rule since round SS** (pc/net/watchsound.cpp; RACE.md 17): while this machine's view is on another
+rider W (the spectate choice of the simulated tick; the replay viewer's too), W is the audio's player:
+- `snd_player` (after the test in 25 functions of A and A'): nonzero when this machine's answer differs from the
+  game's; W plays, the local rider does not;
+- `snd_player_view` (BoostBar, UpdateBoostBar, ResetWipeoutRecoverHit, PlayWipeoutRecoverHit / Full): W's per-view
+  state is view 0, the local rider's view 1, a view a descriptor race never shows;
+- `snd_focus_rider` (after `GetFocusRider(-1)` in B, ChangePosition's 1st place chime, UpdateLandedUber): W;
+- `boost_bar_rider` gives view 0 to W when it has the HUD bank (a computer has none: below);
+- at each switch (`PcNetWatchSoundTick`, a tick's first run, in the seam's presentation scope): the old player's
+  turbo and uber spin loops stop, and the new one's bar, uber timer, uber level and points state are taken up, so the
+  switch makes no tick, beep or line; a boost under way starts its loop;
+- C, D and E are unchanged (positional at the camera, or the local player's: rounds HS, MUS, ANN), and Free Ride's
+  reset song change (round AU2) stays the local rider's.
+
+**Determinism.** Every hooked function is void and changes only the sound object (a kept range, outside the rollback
+set), monitors and speech requests; speech's random draws are the presentation stream (rand.bx), which the session's
+and the viewer's hashes leave out. The answers come from the choice by tick, so a re-simulated call that runs (no
+match in the sound seam) answers as its tick's first run did.
+
+**Limitations (the engine's):**
+- A computer's `cRiderMetrix` has no HUD effects (`cRiderMetrix::linkToRider` makes them only for a rider with a
+  view), and the game ties the points ticks, max power, the uber spin and the bar's ticks to them: a watched computer
+  plays its boosts, tweaks, uber landings, recover taps, walls and icons, not those.
+- Online, a watched remote human is predicted: a press's sound comes late by the rollback, once; a held input
+  predicted past its release can start a sound the corrected ticks do not make (the seam stops it if still playing).
+  Option: remote riders' player sounds from confirmed ticks only (TODO.md (private notes)).
+
+**Switches:** `SSX3_NET_WATCH_SOUND=0` keeps the game's rule; `SSX3_SND_PLAYER_TRACE=1` logs each call of A / A' while
+watching (the function, the rider, played or silent, re-simulated or not), each switch, and the watched rider's
+boost bar.
+
+**Measured** (Linux -O2; a Snow Jam race (location 0), 2 humans and 4 computers; this machine's slot 0 rides a pad
+script, the other human is the server's scripted bot; the view on the other human from race tick 2,600, on a
+computer from 7,000, back on the human from 9,000, home at the local rider's finish):
+- **Before and after, the same replay** (a loopback's log, the viewer at 4x, the view on the other human from race
+  tick 1,500, the computer from 7,000, the human again from 9,000, home at the local rider's finish): with
+  `SSX3_NET_WATCH_SOUND=0` (the game's rule) the local rider's 840 player-sound calls while watching played
+  (`PointsEvent` 718, `TurboDeny` 55, `BoostBar` 32, recover hits 10, ...) and the watched riders' 850 were silent
+  (`PointsEvent` 715, `TurboOn` / `TurboOff` 20 / 20, `TurboDeny` 27, recover hits 7, `Tweak` 5, ...). With the hooks
+  the same calls, reversed: the watched riders' 850 played, the local rider's 840 silent. Both runs: 648 state and
+  648 motion hashes compared, 0 differ (MATCH): the simulation is the same.
+- **Online** (Linux loopback, the latency simulated): at 100 ms (84 rollbacks, mean 8.5 ticks) the watched riders'
+  843 calls played and the local rider's 996 were silent, 610 hashes checked, 0 bad; at 40 ms with
+  `SSX3_SNDSEAM_TEST=5` (every 5th matched call of a re-simulation run again: 2,581) 781 and 837, 616 hashes, 0 bad;
+  4 switches each, each handed over. No player-sound call ran in a re-simulation in either run, so the late or
+  phantom cases above were not seen. The replay of the 100 ms race's log: 611 hashes, MATCH.
+- **The computer** (watched 2,000 ticks): its `TurboOn` / `TurboOff` 10 / 10, `Tweak` 5, `LandedUberTrick` 2 and
+  `BoostBar` 6 played; no points (no HUD bank), as expected.
+- **The boost bar** (a fourth loopback: the other human never boosts, watched from race tick 1,200): its bar rose
+  0 -> 1 -> 2 tenths at race ticks 14,554 and 14,560, the rises `UpdateBoostBar` ticks for (view 0, the watched
+  rider). The scripted grabs fill the bar slowly: in the other runs it never reached a tenth while watched (their
+  boost presses were mostly denied: `TurboDeny`). Monster tricks and a human's uber landing: the scripts make none.
+- The PS2 build is unchanged (tools/elf_check.sh: byte-identical); the determinism audit, trap, ODR, fmt, override
+  and pun checks pass at -O0 and -O2; net_selftest passes; the win32, Linux and server builds link.

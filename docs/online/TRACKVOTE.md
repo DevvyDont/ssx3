@@ -19,6 +19,7 @@ ships together in one release (no hub-only phase first). The questions are answe
   (60 s) for a third rider, so two searchers always get a Showoff first.
 - **The timing:** Searching, then Match found (5 s: the line-up, the course, no accept step), then Loading. A Race
   forms at 6 humans, or after 60 s with whoever is searching plus AI; a Jam after 60 s with 2+; a Showoff at 2.
+  *(Round MF: every format forms at 2 humans, the format a fair draw: section 13.)*
 - **After a match:** Quick Match's Race Again, a yes / no vote (`--vote`, 20 s). The yes voters get a new match, and
   everyone else is out. A private lobby already goes back to its lobby, with the results on its card (HUB.md 2.3).
 
@@ -99,7 +100,8 @@ marathon is ridden only when it's voted for.
   cooldown.
 - If the humans left fall below the format's fewest (a Showoff or a Jam under 2), the match closes. The others go
   back to the queue at their old place: their wait time is kept.
-- A Race with at least 1 human carries on, and AI riders fill the gaps.
+- A Race with at least 1 human carries on, and AI riders fill the gaps. *(Round MF: a Race needs 2 too, as every
+  Quick Match: section 13.)*
 
 ## 7. After the match: the match lobby
 
@@ -119,7 +121,7 @@ results card, with no host and nothing to set. The Race Again vote goes away.
 - **Free slots:** the next vote is an open match (section 5). Matchmaking fills the slots of riders who left, and in a
   Race the AI riders fill the rest.
 - **Too few riders:** a Showoff or a Jam left with one rider who wants to go again puts that rider back in the queue
-  for the same format, without waiting for the lobby.
+  for the same format, without waiting for the lobby. *(Round MF: a Race too: section 13.)*
 - **The format stays** (a Race lobby stays a Race lobby, a Jam a Jam). The trick events are the overlap of the riders
   still in it.
 - **Ratings:** every match is rated as today. The private lobby guard (5 rated results a pair a day: RANKED.md 20)
@@ -254,3 +256,52 @@ The code and its API: HUB.md 65. What the game shows, and where the build chose 
 - **Checks:** the Fake's scripts for every state, looked at on Linux (640x448) and Windows (D3D11, 16:9, 21:9, 4:3);
   tools/online/trackvote_check.sh with the game's screens (PASSED: the header alone opens the vote on a real hub,
   the game votes, leaves a vote, says back, goes again into the lobby's next vote and leaves its match lobby).
+
+## 13. MF as built (two humans, a fair format, the mode on the labels; 2026-12-18)
+
+The play-test reports on 0.9.4 (fork issue #104): with Race, Jam and Showoff ticked they never got a Race (the only one
+came alone, after 60 s); a backcountry event read "Backcountry" alone; a rider alone got a match (playing alone is a
+private lobby's). The code and its checks: HUB.md 69.
+- **The cause:** one queue per format, tried in the searchers' pick order. A Showoff formed as soon as two riders
+  overlapped; a Race or a Jam waited for six humans or `--ai-fill` (60 s), then started with Quick Match's fewest
+  (LINEUPS: Race 1, Jam 2). Two riders ticking everything always got a Showoff, a Race came only alone.
+- **Two humans for every Quick Match** (LINEUPS' Quick Match fewest 2 for every format; a lobby's own fewest is
+  unchanged: a private lobby's Race or Jam starts alone). A lone searcher keeps searching. A vote left with one human
+  closes and that rider goes back to the queue at its place, no penalty (section 6, now a Race's rule too). In the
+  match lobby, one rider going again alone goes back to searching (section 7's "too few riders", a Race's too), also
+  when the 45 s timer ends with one.
+- **When:** a match forms as soon as two humans' searches overlap. The vote's 15 s is the joining window (section 5),
+  and a Race's empty slots get AI riders at its start. Quick Match no longer waits 60 s (`--ai-fill` is the ranked
+  Race queue's only; the queue's `ai_fill_in_ms` is -1). An older client's match (no vote) starts at once, as before.
+- **The format is a fair draw** (`mm_draw`). The oldest searcher is the anchor (a party counts as one, ticking what
+  all its members ticked). For each format it ticked, its group is mm_groups' first fit among the later searchers who
+  ticked it, their events overlapping (Showoff seats 2, the others 6). With fewer than two humans across those groups
+  the next searcher is the anchor. The candidates are the formats whose group seats every one of them, drawn evenly
+  (VOTE_RNG). If none does: the formats seating the most, of those the one whose riders searched first, a draw only
+  on a tie. The hub logs it: `match N: Race (race; drawn of Race, Jam, Showoff): ...`. So:
+  - two riders ticking everything: Race, Jam or Showoff, about a third each;
+  - three or more ticking everything: Race or Jam (a Showoff seats 2);
+  - a Showoff-only rider with one ticking everything: Showoff;
+  - A (all three), B (Race only), C (Showoff only), searching in that order: a Race of A and B (A's Showoff with C
+    seats as many; B searched before C), and C searches on.
+- **A party of 2** counts as two humans and forms a match at once; its vote is the window for others. A party never
+  searches Showoff (round SP, HUB.md 68).
+- **The labels.** The game writes "  -  " between the parts (its font has no middle dot); the website writes " · ".
+  A race course reads "Race". Every other event shows the course type and the mode: "Backcountry  -  Race" (the
+  backcountry's race, SSX 3's locations 14-16), "Backcountry  -  Jam", "Big Air  -  Showoff", "Marathon  -  Race".
+  - **In the game** (`PcHubEventLabel` / `PcHubTrackLabel`, pc/hub/hubrules.cpp):
+    - the vote's card line, and a Track Packs card's "Slopestyle  -  Jam  -  PACK";
+    - Match found's kicker once decided ("BACKCOUNTRY  -  RACE"; the format word while voting), and an older
+      match's track line;
+    - the match lobby's race card, its "Next:" line, the mode toast and the Rules sheet's line;
+    - the Last match card's short line: the backcountry's race says "Backcountry" as a trick event's course type does;
+    - the loading screen's event, and through it the return screen and the replay viewer;
+    - the profile's matches (rows and detail);
+    - a friend's presence in a trick event ("Backcountry Jam: Happiness").
+  - **On the website** (AdminText.Event for a race): the race page's title, the home page's lines, the profile's race
+    list, the admin's race list and race page, and the live list ("Backcountry · Race", "Marathon · Race").
+- **Unchanged:**
+  - the boards' names ("Happiness - Backcountry": a board is a course);
+  - the profile's rows for a backcountry race read "Race" (the rows carry no location: TODO);
+  - Race Again for older clients (a match of one no longer forms);
+  - the Play tab's Searching chips (round SP's).

@@ -894,3 +894,44 @@ rider, the local one. Since round ANN the PA (speech identity 11) says nothing o
 to the race's end (`PcNetSpectateStarted`, pc/net/spectate.cpp, by the choices noted by tick; hook `speech_request`,
 pc/net/announcer.cpp). The riders' own lines, the DJ and the arcade voice stay. Causes, the PS2's rules and the proof:
 port/AUDIO.md, "The PA online".
+
+## 17. The watched rider's own sounds (round SS, 2026-12-17; fork issue #105)
+
+The play-test report: spectating after the finish, and in the replay viewer, you hear your own rider's sounds (the trick
+points ticking, the boost, monster tricks, the recover taps, uber landings) and never the watched rider's.
+
+**Why.** Those are the player's own sounds: non-positional, played only for a local human (`mIsHuman && mIsLocal`, the
+test inside each sound function, src/sound/soundsys.cpp), with their per-view state indexed by the rider's
+`mViewIndex`. Spectating (13.4) moves the camera and the listener, so the positional sounds (the board, the riders'
+voices) already followed the watched rider by distance, but these stayed the local rider's. In the replay viewer the
+viewer's slot rides on, so all of its sounds played over the rider shown. The game's own replay mutes them
+(`cSSXAudio::ReplayMode`); the port's viewer re-simulates, so it is not that replay.
+
+**Since round SS** (pc/net/watchsound.cpp): while this machine's view is on another rider (the spectate choice of the
+simulated tick, the replay viewer's too), that rider is the audio's player, as a local player would be:
+- three host-only hooks at the sound subsystem's own tests: `snd_player` (24 functions: the turbo, the points, the
+  recover hits, uber and monster landings, max power, tweaks, walls, icons, handplants...), `snd_player_view` (the five
+  per-view sites: the watched rider is view 0, the local rider view 1, a view a descriptor race never shows) and
+  `snd_focus_rider` (the arcade voice's boost / result / checkpoint lines, the 1st place chime, the super-uber line);
+- the boost bar's rising ticks and the uber countdown's beeps (round N11's `boost_bar_rider`) follow the watched
+  rider when it has a HUD bar;
+- at each switch (L1 / R1, a watched rider's finish, the view back home), the old player's loops stop (the turbo, the
+  uber spin) and the new one's state is taken up, so the switch itself makes no tick, beep or line; a boost under
+  way starts its loop.
+
+**Limitations (the engine's, not hacked around):**
+- A computer's `cRiderMetrix` has no HUD effects (they are made only for a rider with a view,
+  `cRiderMetrix::linkToRider`), and the game ties the points ticks, max power, the uber spin and the boost bar's
+  ticks to them: a watched computer plays its boosts, tweaks, uber landings, recover taps, walls and icons, but none
+  of those (the same cause as its HUD panel, 13.4).
+- A watched remote human is predicted online, as its pose is: a press's sound comes late by the rollback (once); a
+  held input predicted past its release can start a sound the corrected ticks do not make (the sound seam stops it
+  if still playing). The replay viewer has no prediction. Option if the user hears it: remote riders' player sounds
+  from confirmed ticks only (always late by the input latency, never wrong): TODO.md (private notes).
+- The riders' voices, the board and body loops, the crowd, the music, the finish and the PA stay as before (the local
+  player's, or positional at the camera: rounds HS, MUS, ANN). Moving them to the watched rider is a later round's
+  (TODO.md (private notes)).
+
+Offline games and the PS2 build keep the game's rule (no spectating; the hooks compile to nothing on the PS2).
+`SSX3_NET_WATCH_SOUND=0` keeps the game's rule (comparisons); `SSX3_SND_PLAYER_TRACE=1` logs each call while
+watching. Design, measurements and proof: port/AUDIO.md, "The watched rider's sounds".
