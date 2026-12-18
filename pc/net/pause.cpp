@@ -372,6 +372,26 @@ extern "C" void PcHook_pause_menu_text(void* screen, int* options, int count)
 }
 
 /**
+ * Round SVH: pause_menu_help (cOVTemplate_PauseMenu::onWidgetEvent, a row's focus, after the game set the row's help
+ * line): online, Quit leaves for the lobby at once (pause_quit), not the title screen the game's line names, and a
+ * spectator's Quit is Stop Watching; End match ends the match for everyone.
+ * @param text   the help line
+ * @param option the focused row's option id
+ */
+extern "C" void PcHook_pause_menu_help(cUIText* text, int option)
+{
+    if (!text || !PcNetClientRacing())
+        return;
+    const char* help = 0;
+    if (option == kOptQuitOnline && sEndRow)
+        help = "End the match for everyone.";
+    else if (option == kOptQuit)
+        help = "Back to the lobby.";       // a rider's Quit and a spectator's Stop Watching alike
+    if (help)
+        cUIText_setAsciiString(text, help);
+}
+
+/**
  * Round FRC: the Quit dialog (type 1) in a re-simulated frame is End match's while the host races: online the pause
  * menu's Quit leaves at once (pause_quit: no dialog), so its only Quit dialog is End match's. sEndAsk is this
  * process's (not in the rollback set): a first run's Yes clears it, and the dialog, which is in the set, came back

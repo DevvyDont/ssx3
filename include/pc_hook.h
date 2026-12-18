@@ -541,6 +541,9 @@ PC_HOOK_DECL_INT(net_hud_standings, (int* flags, int* rider, int* score));
 PC_HOOK_DECL(pause_menu_text, (void* screen, int* options, int count));
 PC_HOOK_DECL(net_end_title, (struct cUIText* title, int type));
 PC_HOOK_DECL_INT(net_end_yes, (int type));
+/* Round SVH (pc/net/pause.cpp): online, pause_menu_help (cOVTemplate_PauseMenu::onWidgetEvent, a row's focus, after
+ * the game set its help line) rewrites Quit's line (back to the lobby, a rider's or a spectator's) and End match's. */
+PC_HOOK_DECL(pause_menu_help, (struct cUIText* text, int option));
 /* Round N3E (pc/net/pause.cpp; docs/online/SESSION.md section 14): the pause menu of an online race runs over the
  * race. pause_open (cGame::update's overlays, the menu just triggered and its pause state pushed): nonzero, the pause
  * state keeps the race's flags, the pause sound plays and the frame simulates (no sound pause); pause_live (cGame::

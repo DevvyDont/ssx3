@@ -521,8 +521,11 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
                 setPDAIconColor(pWidget->mMiscData, 1);
         }
         cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32(str_help0));
-        if (text != 0)
+        if (text != 0) {
             cUIText_setUnicodeStringByID(text, GetHashValue32(str_H_J_b[pWidget->mMiscData]));
+            // PC: online, Quit's and End match's help lines say what they do (pc/net/pause.cpp)
+            PC_HOOK(pause_menu_help, text, pWidget->mMiscData);
+        }
         break;
     }
     case cUIState::kONLOSEFOCUS:
