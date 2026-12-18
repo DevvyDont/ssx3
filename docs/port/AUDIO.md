@@ -1494,3 +1494,9 @@ computer from 7,000, back on the human from 9,000, home at the local rider's fin
   boost presses were mostly denied: `TurboDeny`). Monster tricks and a human's uber landing: the scripts make none.
 - The PS2 build is unchanged (tools/elf_check.sh: byte-identical); the determinism audit, trap, ODR, fmt, override
   and pun checks pass at -O0 and -O2; net_selftest passes; the win32, Linux and server builds link.
+
+## Song packs: SSX Tricky's and SSX (2000)'s songs (rounds MI, MO, MI2, 2026-12-18)
+
+Moved to docs/tracks/MUSIC.md: the songs converted with the Track Packs, the 128-song host bank
+(include/sound/songmask.h), the custom playlist's pack songs (pc/packmusic.cpp), their preview and their games'
+variant rule in place of UpdateMusicRamp's time ramp.

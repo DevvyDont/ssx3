@@ -149,6 +149,10 @@ play/review/tp/.
    checksum OK, the hybrid byte-identical. The dev flow (play.sh's SSX3_MOUNTS) is unchanged: no manager, no
    reservations, the tracks listed as before.
 
+- **The songs** ("music", round MI2; tracks/MUSIC.md 2): --pack tricky and --pack ssx convert their event songs after
+  the courses into DATA/AUDIO/TRICKY and DATA/AUDIO/SSX2000 (`{"songs", "hash", "files", "converter"}`, the songs' own
+  version: their converters are outside the courses' one); `--no-music` leaves them out (the race server's packs).
+
 ## 7. Open items
 
 - The real file dialog was answered by SSX3_PACK_PICK in the hidden runs; a person should press the "Choose disc..." row

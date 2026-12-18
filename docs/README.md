@@ -93,6 +93,8 @@ notes' own. When a note and the code disagree, trust the code.
 
 ## tracks/: track import
 
+- [MUSIC.md](tracks/MUSIC.md), current (MI, MO, MI2 built): SSX Tricky's and SSX (2000)'s interactive songs from the
+  player's discs: the map formats, the mapping onto SSX 3's music, the hooks, the 128-song bank, the song packs.
 - [PLAN.md](tracks/PLAN.md), current: the import plan v2: decisions, architecture, milestones T0-T9 (section 9).
 - [REFERENCE_REVIEW.md](tracks/REFERENCE_REVIEW.md), current: npiriou/ssx3-decomp-more as a reference; what we may use
   and must credit.
