@@ -4941,3 +4941,42 @@ strings, the retail menus' RACE AGAIN) stays.
   baseline); elf_check byte-identical; both hosts link; launcher/build.sh test (175 + 2); Fake dumps on Linux (640x448:
   the profile's Overview / Courses / Titles / Account, the unranked dialog, Friends and Blocked, the lobby's rules,
   the mixed match's results): no overflow (the 4:3 help line under Account wraps to two lines, as before).
+
+## 67. P94: the loopback scripts before 0.9.4 (round P94, 2026-12-17)
+
+Every tools/online/*_check.sh after TV1 / TV2 (the vote, the match lobby), RP3 / RW (replays) and GE (the text), one
+at a time, on fork 87dcf6f1 ("base") and with this round's two commits ("fix"): win32 -O2, its Linux ssx3_host, the
+server; Windows runs after the user's-game check; Track Packs from a Tricky set converted into scratch.
+
+| Script | Result | What changed |
+|---|---|---|
+| hub_check.sh default, pc (Windows, fix) | PASS, PASS | the vote and the match lobby's Go again; any course |
+| hub_check.sh --lobby (Windows, fix) | PASS | the band's Watch (20 state hashes, 0 differ), back to the lobby |
+| trackvote_check.sh (fix) | PASSED | - |
+| social_check.sh (fix) | PASS (17 / 17) | exports SSX3_ISO (its race server did not start) |
+| ranked_check.sh (fix) | PASS, 8 cases and the audit (calloff after the fix) | executable; calloff's cooldown text |
+| track_check.sh, Tricky Garibaldi (base) | PASS (539 hashes, 0 bad) | - |
+| freeride_check.sh (base) | PASS | - |
+| heat_start_check.sh (base) | PASS (283 hashes, 0 bad) | - |
+| pause_check.sh (base) | PASS | the DC2 goodbye at the race's end |
+| stop_check.sh (base) | PASS | - |
+
+- **hub_check.sh's Quick Match:** since TV2 both clients send the vote's header, so Match found is the vote and the
+  match lobby replaces Race Again. Each client votes the first card and says Go again; `check_vote_band` reads the
+  stub (both in the vote, the first card 2-0, race 1 at the voted location, the lobby going again with both).
+  check_panel takes a match lobby's Go again for ready; check_picks counts match ids. Any course of the pool now:
+  the riders by the input bot (`SSX3_TRACK_AUTOPILOT=1`, no `SSX3_NET_PAD`), race 1 waits `--race-wait`, the stub
+  `--marathon-share 0`, race 2's start any entry into game state 4 (a backcountry start has no countdown).
+- **The private lobby's band** (TODO, before 0.9.4): the stub keeps replays; `--lobby` presses the band's Watch,
+  leaves at tick 600 and comes back to the lobby; the code is race 1's at the stub, every state hash equal.
+- **pause_check.sh** failed on every run since DC2 (SESSION.md 42): the client's own goodbye during the server's
+  repeated end is not the bot taking slot 0. **social_check.sh** exports SSX3_ISO for the stub's race servers.
+  **ranked_check.sh**'s calloff grepped the cooldown's old text; the client's own since URC is "You left matches
+  today: matchmaking opens again soon." (the refusal itself worked). `--keep` needs the earlier run's `--port`.
+- **A fix** (pc/hub/hubreturn.cpp): after a voted match the return screen said "Back to the hub", then opened the
+  match lobby (its lobby.updated comes after the screen has left); the race's decided vote now says "Back to the
+  lobby". Gates: the determinism audit (-O0, -O2, both hosts) 0 findings, traps, ODR, fmt, override, pun at the
+  baseline, elf_check byte-identical, three links.
+- **Seen, not changed:** a vote card's count chip sits over the course picture's own title; a vote's answer is
+  applied twice (two identical `ui: vote update` lines); a race ends only when every human is across, so a fixed
+  ride on a drawn course must finish it (Intimidator took it about 5 minutes).
