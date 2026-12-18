@@ -1,8 +1,9 @@
 <!-- Published copy of the working note tracks/MUSIC.md (privacy-scrubbed and regenerated): do not edit it here. -->
 
-# Song packs: SSX Tricky's and SSX (2000)'s songs in SSX 3 (rounds MI, MO, MI2; 2026-12-18)
+# Song packs: SSX Tricky's and SSX (2000)'s songs in SSX 3 (rounds MI, MO, MI2, MI3; 2026-12-18)
 
-Status: current (round MI2's patch, not landed yet). The event songs of SSX Tricky (19) and SSX (2000) (17), converted
+Status: current (rounds MI, MO, MI2 landed in fork d54f6873; round MI3's patch, the lodge's playlist screen, not
+landed yet). The event songs of SSX Tricky (19) and SSX (2000) (17), converted
 on the player's PC from the player's own discs with the Track Packs, join SSX 3's custom playlist (EA Trax: "Custom
 Playlist"): ticked or not, previewed with Square, played in events with their own game's variant rule. Radio BIG (the
 default) is unchanged: it never plays them. Base: fork 40dd6572 (0.9.5) + round MI's prototype + round MO's converter.
@@ -15,14 +16,17 @@ mappings, measurements).
   Tricky's into `TrackPacks\tricky\DATA\AUDIO\TRICKY\`, SSX (2000)'s into `TrackPacks\ssx\DATA\AUDIO\SSX2000\` (a
   song's .MPF map, its .MUS stream, the folder's MUSIC.INF). About 400 MB (Tricky) and 250 MB (SSX (2000)) more per
   pack. Removing a pack removes its songs.
-- The game lists them in the custom playlist after SSX 3's own songs, with their titles, artists and albums ("SSX
-  Tricky", "SSX"), owned (no purchase), off until ticked. Square previews one: the song itself, about 20 s, then its
-  fade and the menu song again.
+- The game lists them in the custom playlist (Music, Edit Playlist: in the lodge and outside it) after SSX 3's own
+  songs, with their titles, artists and albums ("SSX Tricky", "SSX"), owned (no purchase), off until ticked. Square
+  previews one: the song itself, about 20 s, then its fade and the menu song again.
 - In an event a ticked pack song plays like SSX 3's own (the events' music states mapped onto its own events: MI and
   MO's DESIGN.md 4), and its intensity variants follow its own game's rule (section 5).
 - The memory card keeps SSX 3's songs exactly as the PS2 does; the packs' ticks are kept in settings.ini
   (`music_pack_songs`, by song name: one list for every character).
-- The lodge's store never lists them (never buyable, never counted in the store's free first 6 songs).
+- In the lodge the playlist screen is the store (round MI3): the pack songs are listed there too, owned, never for
+  sale (no price, no dollar sign, no purchase); the store's free songs (6 while fewer are owned), their markers,
+  prices, help and cash count SSX 3's songs alone, as on the PS2. A playlist of pack songs alone opens the custom
+  modes (Custom Playlist, DJ or no DJ) like one of SSX 3's songs.
 - classic = 1: no pack songs (the PS2's list).
 
 ## 2. The converters and the Track Packs flow
@@ -126,7 +130,18 @@ Slaybreak and Pipedream have no credited artist: empty. The menu song is not con
 - **The playlist**: music_playlist_load (the request line's constructors, cSSXAudio::InGameInit) keeps the profile
   word's SSX 3 bits and adds the ticked pack songs from `music_pack_songs`; music_playlist_save (leaving the screen)
   writes the ticks back by name (a missing pack's names are kept). SONG_PROFILE stores only SSX 3's bits in the
-  profile. music_owned_songs: pack songs owned outside the store; music_list_count: the store lists SSX 3's songs only.
+  profile.
+- **The playlist screen** (cFEStateRequestLine; round MI3): music_owned_songs makes the pack songs owned, in the store
+  too. In the lodge the screen runs as the store (mInStore = gInLodge: cRealFE::loadStartState's lodge state 39); MI2
+  cut the list to SSX 3's songs there (music_list_count, removed), which hid the pack songs from the user's test.
+  music_list_order (after generatePlayList's owned-then-the-rest order) moves the pack songs after SSX 3's, the
+  store's for sale included. The store's rules go through SONG_STORE (include/sound/songmask.h: the owned mask's SSX 3
+  bits on the host, the mask itself on the PS2, so the PS2 build is byte-identical): every count of mOwnedSong in
+  src/fe/messagecenter.cpp (the free-song markers and "free songs" line, the help, the buttons, the menu's refusal,
+  the buy popup, the price line, buySong) and cFEStateRequestLine::getNumOwnedSongs. A pack song is owned, so it is
+  never offered for sale and never reaches buySong. music_playlist_created (cFEStateAudioOptions's constructor, after
+  mCreatedRequestList = the profile's playlist has songs): a ticked pack song counts, so a playlist of pack songs
+  alone opens the custom modes (the profile's word then holds no song: SONG_PROFILE).
 - **The guard**: music_active_songs (cMusicSys::SetActiveSongs): an empty list (a playlist of pack songs only, the pack
   since removed) gets Radio BIG's songs (mDefaultActiveMap's front-end songs), where the PS2's NextActiveSong would
   loop for ever. Without packs the list and PickRandomSong are the PS2's (mNumFESongs 35).
@@ -180,6 +195,23 @@ pack (the song count only scales them); the shuffle and the random level use the
 - Windows (the dev build's exe): a Snow Jam race with a pack song read from the packs over the network path: the 36
   songs listed, the variants traced, the music audible.
 - Run on fork 40dd6572 and again (the builds, the C++ gates, an online race with SSX (2000)'s songs) on b93f6368.
+
+### Round MI3 (the lodge's playlist screen; fork 064c0c78)
+
+- The user's test of MI2's dev build: the imported songs missing from the playlist screen in the lodge. Reproduced
+  with fork main: the lodge's list ends with SSX 3's last song though the log lists the 36 pack songs.
+- Frames (Linux, the software back end; a career saved by the route of docs/port/CAREER.md, the lodge door, Music,
+  Edit Playlist; pad scripts in ~/ssx-scratch-backup/mi3/scripts): a fresh profile in the lodge has SSX 3's songs for
+  sale with the 6 free song credits and, after them, SSX Tricky's and SSX (2000)'s songs owned (an empty box, the
+  "Song by" artist, no cost line, Add song); the credits drop to 3 after 3 claimed songs and are gone after 6 with
+  the 36 pack songs owned all along; then an SSX 3 song costs $5,000 ("Save more cash"), the pack songs stay owned.
+  A pack song previews (Square) and ticks there; a playlist of that pack song alone opens Custom Playlist (DJ / No
+  DJ); back in the game the radio's next song is the pack song (the now playing card: title, artist, "SSX Tricky").
+  Outside the lodge (Single Event, Setup Character's Music) the same list, the pack song ticked.
+- Windows (-O2, D3D11, hidden): the lodge route, the same list, the preview and the saved tick.
+- The PS2 build: elf_check byte-identical. The determinism audit, trap, ODR (-O2, -O0), fmt, override, pun at their
+  baselines. The win32 and Linux builds link. No simulation code changed (the front end's playlist screen and audio
+  options, the music trace).
 
 ## 8. Open items
 
