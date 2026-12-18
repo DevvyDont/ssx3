@@ -189,6 +189,23 @@ const char* EventWord(const char* e)
     return e;
 }
 
+/**
+ * Round MF (fork issue #104): a recent match's event with its course type and mode, as the other screens say it
+ * ("Backcountry  -  Jam", "Big Air  -  Showoff", "Marathon  -  Race", "Race": PcHubEventLabel). The profile's rows
+ * carry no location: the backcountry's race reads "Race". @return buf
+ */
+const char* MatchLabel(const PcHubProfileMatch& m, char* buf, int size)
+{
+    int e = -1;
+    for (int i = 0; i < kPcHubEventCount && e < 0; i++)
+        e = !strcmp(m.event, PcHubEventKey(i)) ? i : -1;
+    if (e < 0) {
+        snprintf(buf, size, "%s", EventWord(m.event));
+        return buf;
+    }
+    return PcHubEventLabel(e, !strcmp(m.format, "showoff") ? kPcHubFormatShowoff : kPcHubFormatJam, 0, buf, size);
+}
+
 /** The rank's small line: the peak, Champion's gate, a small ladder; the matches and wins if @p matches. */
 void RankNote(const PcHubProfile& p, int ladder, char* out, int size, bool matches)
 {
@@ -549,9 +566,8 @@ void MatchDetail(View& v, const PcHubProfile& p, const PcUiRect& r, float in)
 {
     const PcHubProfileMatch& m = p.matches[v.detail];
     float x = r.x + 26.0f, y = r.y + 22.0f;
-    char line[128], val[24], ord[8];
-    snprintf(line, sizeof line, "%s  -  %s%s%s", m.title, EventWord(m.event), m.format[0] ? "  -  " : "",
-             !strcmp(m.format, "showoff") ? "Showoff" : !strcmp(m.format, "jam") ? "Jam" : "");
+    char line[128], val[24], ord[8], label[48];
+    snprintf(line, sizeof line, "%s  -  %s", m.title, MatchLabel(m, label, sizeof label));
     PcUiText(x, y, 28.0f, PcUiAlpha(kPcUiWhite, in), line, kPcUiBold);
     y += 42.0f;
     bool ranks = PcHubShowRanks();      // round URC: the rating it counted toward; no RP with Show ranks off
@@ -634,8 +650,8 @@ void Matches(View& v, const PcHubProfile& p, const PcUiRect& r, float in)
                  kPcUiAlignCentre | kPcUiBold);
         float tx = row.x + 96.0f;
         PcUiText(tx, row.y + 4.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), m.title, kPcUiBold);   // (URC: no RANKED tag)
-        snprintf(line, sizeof line, "%s%s  -  %s", EventWord(m.event),
-                 !strcmp(m.format, "showoff") ? " Showoff" : !strcmp(m.format, "jam") ? " Jam" : "", m.at);
+        char label[48];                 // (round MF: the course type and the mode)
+        snprintf(line, sizeof line, "%s  -  %s", MatchLabel(m, label, sizeof label), m.at);
         PcUiText(tx, row.y + 30.0f, 18.0f, PcUiAlpha(kPcUiSoft, in), line, 0);
         float rx = row.x + row.w - 12.0f;
         if (m.xp >= 0) {

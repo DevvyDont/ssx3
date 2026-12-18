@@ -65,7 +65,7 @@
                                 <tr>
                                     <td><a class="admin-link" href="@($"admin/events/{Uri.EscapeDataString(race.RunKey)}")"><span title="@AdminText.Exact(race.StartedAt)">@AdminText.When(race.StartedAt)</span></a></td>
                                     <td>@TrackText.Name(race.Track)</td>
-                                    <td>@AdminText.Event(race.EventName, race.Format)@(race.Heats > 1 ? $" · {race.Heats} heats" : "")</td>
+                                    <td>@AdminText.Event(race)@(race.Heats > 1 ? $" · {race.Heats} heats" : "")</td>
                                     <td>@AdminText.Outcome(race.Outcome)</td>
                                     <td>@Riders(race)</td>
                                     <td>@(race.Board is { } board ? board : "-")</td>

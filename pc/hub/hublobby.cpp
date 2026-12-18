@@ -680,11 +680,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         ty += 30.0f;
         ty += PcUiTextWrap(tx, ty, tw, 40.0f, PcUiAlpha(kPcUiWhite, in), t.title[0] ? t.title : "Snow Jam", 0) + 6.0f;
         char line[96], r1[64], r2[64];
-        if (PcHubEventTrick(event))     // round OL1b: the event and its format ("Big Air  -  Jam")
-            snprintf(line, sizeof line, "%s  -  %s  -  %s", PcHubEventName(event), PcHubFormatName(ru.format),
-                     t.pack < 0 ? "SSX 3" : PcPacksName(t.pack));
-        else
-            snprintf(line, sizeof line, "%s  -  %s", PcHubEventName(event), t.pack < 0 ? "SSX 3" : PcPacksName(t.pack));
+        char label[48];                 // round OL1b: the event and its format ("Big Air  -  Jam"); round MF (fork
+        PcHubTrackLabel(t, ru.format, label, sizeof label);     // issue #104): the backcountry's race says so too
+        snprintf(line, sizeof line, "%s  -  %s", label, t.pack < 0 ? "SSX 3" : PcPacksName(t.pack));
         ty += PcUiTextWrap(tx, ty, tw, 22.0f, PcUiAlpha(0xFFF2E6CFu, in), line, kPcUiBold) + 4.0f;
         PcHubRulesText(ru, event, t.location, r1, sizeof r1, r2, sizeof r2);   // the rules, for everyone to read
         ty += PcUiTextWrap(tx, ty, tw, 22.0f, PcUiAlpha(0xFFF2E6CFu, in), r1, 0) + 4.0f;
@@ -871,10 +869,15 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                      lr.format == kPcHubFormatShowoff ? "Showoff" : "Jam");
         else
             snprintf(line, sizeof line, "%s  -  %s", lr.track.title, PcHubEventName(event));
-        if (trick && !PcHubEventMarathon(event) && played > 1)
-            snprintf(sub, sizeof sub, "%s, %d heats", PcHubEventName(event), played);
-        else if (trick && !PcHubEventMarathon(event))
-            snprintf(sub, sizeof sub, "%s", PcHubEventName(event));
+        // round MF (fork issue #104): the backcountry's race names its course type too ("Happiness  -  Race",
+        // "Backcountry"), as a trick event's does ("Happiness  -  Jam", "Backcountry")
+        const bool bcRace = event == kPcHubEventRace && lr.track.pack < 0 && lr.track.location >= 14
+                            && lr.track.location <= 16;
+        const char* type = trick && !PcHubEventMarathon(event) ? PcHubEventName(event) : bcRace ? "Backcountry" : "";
+        if (type[0] && played > 1)
+            snprintf(sub, sizeof sub, "%s, %d heats", type, played);
+        else if (type[0])
+            snprintf(sub, sizeof sub, "%s", type);
         else if (played > 1)
             snprintf(sub, sizeof sub, "%d heats", played);
         float subTW = sub[0] ? PcUiTextWidth(17.0f, sub) : 0.0f, subW = sub[0] ? 26.0f + subTW : 0.0f;
@@ -1047,11 +1050,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         const PcHubTrack& t = l.settings.track;
         int next = PcHubTrackEvent(t);
         y = r.y + r.h - 22.0f - 54.0f - 40.0f;
-        if (PcHubEventTrick(next))
-            snprintf(line, sizeof line, "Next: %s  -  %s  -  %s", t.title, PcHubEventName(next),
-                     PcHubFormatName(l.settings.rules.format));
-        else
-            snprintf(line, sizeof line, "Next: %s  -  %s", t.title, PcHubEventName(next));
+        char label[48];                 // (round MF: the course type and the mode: "Backcountry  -  Race")
+        PcHubEventLabel(next, l.settings.rules.format, t.pack < 0 && t.location >= 14 && t.location <= 16, label,
+                        sizeof label);
+        snprintf(line, sizeof line, "Next: %s  -  %s", t.title, label);
         PcUiText(x, y, 21.0f, PcUiAlpha(0xFFCCE0FFu, in), line, 0);
         PcUiRect b = {x, r.y + r.h - 22.0f - 54.0f, 300.0f, 54.0f};
         PcUiItemState st = PcHubUiButton("lv", b, "Back to the lobby", 0,
@@ -1565,9 +1567,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcHubSetLobbyChoices(s);
         mRulesTrack = s.track;          // (the Rules sheet's view of them, when it is the one that changed them)
         mRules = s.rules;
-        char toast[96], label[48];      // round HL2: the track with its event ("Much-2-Much  -  Big Air Showoff")
-        snprintf(toast, sizeof toast, "%s  -  %s", s.track.title, PcHubModeLabel(s.track.type, mode, label,
-                                                                                   sizeof label));
+        char toast[96], label[48];      // round HL2: the track with its event; round MF: its course type and mode
+        snprintf(toast, sizeof toast, "%s  -  %s", s.track.title,      // ("Much-2-Much  -  Big Air  -  Showoff")
+                 PcHubTrackLabel(s.track, s.rules.format, label, sizeof label));
         PcHubToastNow(toast, kPcUiToneInfo);
         char lines[160];
         PcHubRulesLines(s.rules, event, lines, sizeof lines);
@@ -1909,8 +1911,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcUiShadow(r, 0x60000000u, 0.0f, 30.0f);
         PcUiBox(r, 0xF8604610u, 0xFA30200Eu, true, -20.0f, 0x52F5D678u, 2.0f);
         PcUiText(x + 34.0f, r.y + 30.0f, 40.0f, kPcUiWhite, "Rules", 0);
-        char sub[96];
-        snprintf(sub, sizeof sub, "%s  -  %s. Every rider sees these in the lobby.", PcHubEventName(event),
+        char sub[128], label[48];       // (round MF: the event's course type and mode)
+        snprintf(sub, sizeof sub, "%s  -  %s. Every rider sees these in the lobby.",
+                 PcHubTrackLabel(t, mRules.format, label, sizeof label),
                  t.title[0] ? t.title : PcHubLocationName(t.location));
         PcUiTextWrap(x + 34.0f, r.y + 82.0f, w - 68.0f, 23.0f, kPcUiMuted, sub, 0);
         enum { kRowMode, kRowHeats, kRowScore, kRowContact, kRowPlace, kRowStart, kRowTimer, kRowFinish, kRowAi };
@@ -2525,8 +2528,16 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
         if (b.decided && !mDecidedAt)
             mDecidedAt = now;
         float x = p.x + 34.0f, y = p.y + 24.0f, iw = p.w - 68.0f;
-        char line[96];
-        const char* kicker = b.format == kPcHubFormatShowoff ? "SHOWOFF" : b.format == kPcHubFormatJam ? "JAM" : "RACE";
+        char line[96], kicker[48];
+        snprintf(kicker, sizeof kicker, "%s", b.format == kPcHubFormatShowoff ? "SHOWOFF" : b.format == kPcHubFormatJam
+                                              ? "JAM" : "RACE");
+        if (b.decided) {                // round MF (fork issue #104): the winner's course type and mode
+            const PcHubTrack& won = b.drawnTrack.title[0] ? b.drawnTrack : m.track.title[0] ? m.track
+                                    : b.winner >= 0 && b.winner < b.count ? b.options[b.winner].track : m.track;
+            PcHubTrackLabel(won, b.format, kicker, sizeof kicker);
+            for (char* c = kicker; *c; c++)
+                *c = *c >= 'a' && *c <= 'z' ? (char)(*c - 'a' + 'A') : *c;
+        }
         PcUiText(x, y, 20.0f, PcUiAlpha(kPcUiSmall, in), kicker, kPcUiBold);
         PcUiText(x, y + 28.0f, 52.0f, PcUiAlpha(kPcUiWhite, in), "Match found", 0);
         // the header's right: the timer ring while it votes; decided, Loading's countdown, then Ready
@@ -2764,7 +2775,10 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
         char line[96];
         PcUiText(ar.x - 20.0f, y + 6.0f, 32.0f, PcUiAlpha(kPcUiWhite, in), m.track.title, kPcUiAlignRight | kPcUiBold);
         const char* pack = m.track.pack < 0 ? "SSX 3" : PcPacksName(m.track.pack);
-        snprintf(line, sizeof line, "%s  -  %s", PcPacksModeName(m.track.mode), pack);
+        char label[48];                 // round MF (fork issue #104): the course type and the mode
+        int fmt = m.format != kPcHubFormatNone ? m.format : m.pick == kPcHubFormatShowoff ? kPcHubFormatShowoff
+                                                                                         : kPcHubFormatJam;
+        snprintf(line, sizeof line, "%s  -  %s", PcHubTrackLabel(m.track, fmt, label, sizeof label), pack);
         PcUiText(ar.x - 20.0f, y + 48.0f, 22.0f, PcUiAlpha(0xFFF2E6CFu, in), line, kPcUiAlignRight);
         // round LS: the region as the hub's status names it ("Alpha"); the race server's ping is measured only once
         // the race connects (the loading screen shows it), the match's ping_ms is a placeholder

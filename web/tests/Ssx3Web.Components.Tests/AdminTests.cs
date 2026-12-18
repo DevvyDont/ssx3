@@ -653,6 +653,15 @@ public sealed class AdminPageTests : HubTestContext
         Assert.Equal("812 B", AdminText.Size(812));
         Assert.Equal("4.2 KB", AdminText.Size(4300));
         Assert.Equal("Slopestyle · Jam", AdminText.Event("Slopestyle", "jam"));
+        // round MF (fork issue #104): the course type and the mode where the event's name alone leaves one out
+        Assert.Equal("Backcountry · Race", AdminText.Event("race", "Race", "", -1, 14));
+        Assert.Equal("Race", AdminText.Event("race", "Race", "", -1, 4));
+        Assert.Equal("Race", AdminText.Event("race", "Race", "", 1, 22));
+        Assert.Equal("Backcountry · Jam", AdminText.Event("bcjam", "Backcountry", "jam", -1, 15));
+        Assert.Equal("Big Air · Showoff", AdminText.Event("bigair", "Big Air", "showoff", -1, 8));
+        Assert.Equal("Marathon · Race", AdminText.Event("peakrace", "Marathon Race", "", -1, 16));
+        Assert.Equal("Marathon · Jam", AdminText.Event("peakjam", "Marathon", "jam", -1, 14));
+        Assert.Equal("Free Ride", AdminText.Event("freeride", "Free Ride", "", -1, 14));
         Assert.Equal("Deleted rider", CrashText.Rider("Zephyr", true, 1001));
         Assert.Equal("account 1001", CrashText.Rider("", false, 1001));
         var status = HubClientJson();

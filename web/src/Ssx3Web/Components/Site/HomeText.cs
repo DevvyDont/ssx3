@@ -108,7 +108,7 @@ public static class HomeText
             ? timed ? HubFormat.Time(v) : v.ToString("N0", CultureInfo.InvariantCulture) : "-";
         var line = string.Join(" · ", new[]
         {
-            AdminText.Event(race.EventName, race.Format),
+            AdminText.Event(race),
             race.Heats > 1 ? $"{race.Heats} heats" : "",
             race.Riders.Count == 1 ? "1 rider" : $"{race.Riders.Count} riders",
         }.Where(x => x.Length > 0));

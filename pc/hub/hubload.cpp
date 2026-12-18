@@ -150,15 +150,15 @@ int Event(const PcRaceDesc& d)
 }
 
 /**
- * Round LS: the event's label as the lobby gives it ("Race", "Slopestyle Jam", "Big Air Showoff", "Free Ride"; the
- * descriptor's format values are the hub's: Showoff 1, Jam 2), and with @p heat a match's heat ("Race  -  Heat 1 of
- * 3": the loading screen is a match's first heat; later heats have the between-heats card).
+ * Round LS: the event's label as the lobby gives it (the descriptor's format values are the hub's: Showoff 1, Jam 2;
+ * round MF, fork issue #104: with its course type, "Race", "Backcountry  -  Race", "Big Air  -  Showoff", "Free
+ * Ride": PcHubEventLabel), and with @p heat a match's heat ("Big Air  -  Jam  -  Heat 1 of 2": the loading screen is
+ * a match's first heat; later heats have the between-heats card).
  */
 void EventLabel(const PcRaceDesc& d, bool heat, char* buf, int size)
 {
     int e = Event(d);
-    const char* f = PcHubEventTrick(e) ? PcHubFormatName(d.format) : "";
-    int n = snprintf(buf, size, "%s%s%s", PcHubEventName(e), *f ? " " : "", f);
+    int n = (int)strlen(PcHubEventLabel(e, d.format, d.location >= 14 && d.location <= 16, buf, size));
     if (heat && d.match.heats > 1 && !gLoad.lateJoin && n > 0 && n < size)
         snprintf(buf + n, size - n, "  -  Heat 1 of %d", d.match.heats);
 }

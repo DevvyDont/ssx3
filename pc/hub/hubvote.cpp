@@ -1,9 +1,10 @@
 // pc/hub/hubvote.cpp: round TV2's drawing pieces of matchmaking's track vote and the match lobby (docs: TRACKVOTE.md
 // section 12, HUB.md section 65). Host build only.
 //
-//   - a ballot card's event line (PcHubVoteLine) and the card itself (PcHubUiVoteCard: the course picture (round VC:
-//     below its own name's band) or Random's "?", the name, the event line, the MARATHON / RANDOM tag, the count, the
-//     voters' chips, your vote's mark; dimmed when it lost, Random's flip to its drawn track);
+//   - a ballot card's event line (PcHubVoteLine; round MF: the course type and the mode) and the card itself
+//     (PcHubUiVoteCard: the course picture (round VC: below its own name's band) or Random's "?", the name, the event
+//     line, the MARATHON / RANDOM tag, the count, the voters' chips, your vote's mark; dimmed when it lost, Random's
+//     flip to its drawn track);
 //   - the vote's timer ring (PcHubUiVoteRing) and a match lobby rider's state chip (PcHubUiWhereChip: Go again, Back,
 //     Results with its moving dots, Left, AI);
 //   - the late rider's note (PcHubLateNote: the Play tab's dialog when the group started its next event without you).
@@ -73,15 +74,17 @@ float Fit(const char* s, float size, float room)
 
 void PcHubVoteLine(const PcHubBallotOption& o, int format, char* buf, int size)
 {
+    char label[48];
     if (o.random) {                     // Random's card: the format (its track unknown until it wins)
         snprintf(buf, size, "%s", format != kPcHubFormatNone ? PcHubFormatName(format) : "Race");
     } else if (o.marathon || o.track.type == kPcHubTypeMarathon) {
-        snprintf(buf, size, "Marathon %s", format != kPcHubFormatNone ? PcHubFormatName(format) : "Race");
-    } else if (o.track.pack >= 0) {     // a Track Packs course: its event and its pack
-        snprintf(buf, size, "%s  -  %s", o.event >= 0 ? PcHubEventName(o.event) : PcHubTypeName(o.track.type),
+        snprintf(buf, size, "Marathon  -  %s", format != kPcHubFormatNone ? PcHubFormatName(format) : "Race");
+    } else if (o.track.pack >= 0) {     // a Track Packs course: its event and mode, and its pack
+        int event = o.event >= 0 ? o.event : PcHubTrackEvent(o.track);
+        snprintf(buf, size, "%s  -  %s", PcHubEventLabel(event, format, 0, label, sizeof label),
                  PcPacksName(o.track.pack));
-    } else {                            // the course type (Race, Slopestyle, Big Air, Super Pipe, Backcountry)
-        snprintf(buf, size, "%s", PcHubTypeName(o.track.type));
+    } else {                            // round MF (fork issue #104): the course type and the mode ("Backcountry  -
+        snprintf(buf, size, "%s", PcHubTrackLabel(o.track, format, label, sizeof label));     // Jam"; a race "Race")
     }
 }
 

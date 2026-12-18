@@ -1379,6 +1379,15 @@ int PcHubEventTrick(int event);
 /** The format's name for the player ("Jam", "Showoff"; "" for none). */
 const char* PcHubFormatName(int format);
 /**
+ * Round MF (fork issue #104): event @p event's label with its course type and mode, where the event's name alone
+ * would leave one out: "Race" on a race course, "Backcountry  -  Race" with @p backcountry (a race at 14-16),
+ * "Marathon  -  Race"; a trick event its course type and @p format ("Backcountry  -  Jam", "Big Air  -  Showoff",
+ * "Slopestyle  -  Jam", "Marathon  -  Showoff"; Jam when none); "Free Ride". Into @p buf. @return buf
+ */
+const char* PcHubEventLabel(int event, int format, int backcountry, char* buf, int size);
+/** Round MF: PcHubEventLabel of track @p t (its event; the backcountry's race at an SSX 3 location 14-16). */
+const char* PcHubTrackLabel(const PcHubTrack& t, int format, char* buf, int size);
+/**
  * Fills @p r with @p event's defaults in @p format (Quick Match's, and a new lobby's): a race 1 heat, points per
  * place, contact on, AI riders in the open slots; Slopestyle 1 heat; Big Air and Super Pipe 2 heats, the best counts;
  * Jam contact off (always: ghosts), Showoff on; Free Ride the location's first start point, 10 minutes, finish zones

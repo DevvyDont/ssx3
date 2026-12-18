@@ -25,7 +25,7 @@
     else
     {
         var rows = RaceResult.Rows(race, View, viewer);
-        <HubPanel Title="@($"{TrackText.Name(race.Track)}: {AdminText.Event(race.EventName, race.Format)}")" Cut="HubCut.L" data-test="result">
+        <HubPanel Title="@($"{TrackText.Name(race.Track)}: {AdminText.Event(race)}")" Cut="HubCut.L" data-test="result">
             <Head><span class="hub-caption">@AdminText.Day(race.StartedAt) · @(race.FromLobby ? "Private lobby" : "Quick Match")@(race.Heats > 1 ? $" · {race.Heats} heats" : "")</span></Head>
             <ChildContent>
                 @if (RaceResult.Notice(race.Outcome) is { } notice)

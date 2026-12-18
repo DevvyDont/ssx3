@@ -151,6 +151,24 @@ const char* PcHubFormatName(int format)
     return format == kPcHubFormatJam ? "Jam" : format == kPcHubFormatShowoff ? "Showoff" : "";
 }
 
+const char* PcHubEventLabel(int event, int format, int backcountry, char* buf, int size)
+{
+    if (event == kPcHubEventFreeRide)
+        snprintf(buf, size, "Free Ride");
+    else if (event == kPcHubEventMarathonRace)
+        snprintf(buf, size, "Marathon  -  Race");
+    else if (Trick(event))          // the trick event's name is its course type ("Backcountry", "Marathon" too)
+        snprintf(buf, size, "%s  -  %s", PcHubEventName(event), format == kPcHubFormatShowoff ? "Showoff" : "Jam");
+    else
+        snprintf(buf, size, "%s", backcountry ? "Backcountry  -  Race" : "Race");
+    return buf;
+}
+
+const char* PcHubTrackLabel(const PcHubTrack& t, int format, char* buf, int size)
+{
+    return PcHubEventLabel(PcHubTrackEvent(t), format, t.pack < 0 && t.location >= 14 && t.location <= 16, buf, size);
+}
+
 void PcHubRulesDefault(PcHubRules* r, int event, int format)
 {
     memset(r, 0, sizeof *r);

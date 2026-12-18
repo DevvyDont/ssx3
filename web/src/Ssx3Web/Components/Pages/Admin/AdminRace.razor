@@ -29,7 +29,7 @@
         }
         else
         {
-            <HubPanel Title="@($"{TrackText.Name(race.Track)}: {AdminText.Event(race.EventName, race.Format)}")" Cut="HubCut.M" data-test="race">
+            <HubPanel Title="@($"{TrackText.Name(race.Track)}: {AdminText.Event(race)}")" Cut="HubCut.M" data-test="race">
                 <p class="admin-chips">
                     <HubChip Tone="@(race.Outcome is "finished" ? HubChipTone.Good : race.Outcome is "ended" ? HubChipTone.Plain : HubChipTone.Bad)">@AdminText.Outcome(race.Outcome)</HubChip>
                 </p>
@@ -264,7 +264,7 @@
         var result = await Actions.RunAsync((await AuthTask).User,
             what.Remove ? AdminCatalog.ReplayRemove : AdminCatalog.ReplayRestore, "replay:" + code, reason,
             (write, cancel) => Hub.ModerateReplayAsync(code, what.Remove, write, cancel), stop.Token,
-            detail: $"{TrackText.Name(race.Track)}: {AdminText.Event(race.EventName, race.Format)} ({race.RunKey})");
+            detail: $"{TrackText.Name(race.Track)}: {AdminText.Event(race)} ({race.RunKey})");
         if (result.Outcome != AdminOutcome.Ok)
         {
             dialogError = result.Message;

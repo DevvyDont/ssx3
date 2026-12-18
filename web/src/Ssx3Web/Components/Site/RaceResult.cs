@@ -119,7 +119,7 @@ public static class RaceResult
     public static string Line(HubRace race) =>
         string.Join(" · ", new[]
         {
-            AdminText.Event(race.EventName, race.Format),
+            AdminText.Event(race),
             race.Heats > 1 ? $"{race.Heats} heats" : "",
             race.Riders.Count == 1 ? "1 rider" : $"{race.Riders.Count} riders",
             AdminText.Day(race.StartedAt),
