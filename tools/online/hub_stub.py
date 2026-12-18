@@ -12449,7 +12449,7 @@ INVITE_GONE = "That invite has expired."                    # expired, the place
 PARTY_WORDS = {"search": "Your party leader starts the search.", "lobby": "Your party leader makes the lobby.",
                "join": "Leave your party to join another lobby.", "vote": "Your party leader decides.",
                "duos": "Ranked Race takes duos.", "solo": "Ranked Showoff is solo.",
-               "showoff": "Showoff Quick Match is 1v1: make a Showoff lobby for your party.",
+               "showoff": "A party plays Showoff in a lobby.",      # (round SP: the game's row hint; no "1v1")
                "in_lobby": "Leave the lobby first."}
 DUO_WORDS = {"partner_locked": "{} hasn't opened ranked yet.", "partner_cooldown": "{} can't search ranked right now.",
              "partner_build": "{} needs the update.", "partner_busy": "{} is busy."}
@@ -12696,28 +12696,45 @@ def party_duo_words(f, mate):
     return f
 
 
+def party_picks(pt, keys, lads):
+    """Round SP (HUB.md 68; SOCIAL.md 4.4, 4.6): what party PT can play of a search's picks (KEYS, Quick Match's queue
+    keys; LADDERS LADS, a ranked one's): Showoff is left out (a party plays it in a lobby), and of the ladders a party
+    of 2 keeps Race (a duo) and a bigger one none. Refused (409 party) only when nothing is left: "A party plays Showoff
+    in a lobby.", "Ranked Race takes duos." (3 or more), "Ranked Showoff is solo.". A 0.9.4 game sends its rider's
+    Showoff with the other picks (its row greyed in a party, unticked only when alone).
+    @return (the keys left, the ladder: "race" or "")"""
+    if lads:
+        if pt.size() == 2 and "race" in lads:
+            if len(lads) > 1:
+                log(f"queue: party {pt.id}: ranked {', '.join(x for x in lads if x != 'race')} left out (a duo)")
+            return [("ranked", "", "race")], "race"
+        raise Fail(409, "party", PARTY_WORDS["duos" if "race" in lads else "solo"])
+    left = [k for k in keys if k[1] != "showoff"] if ARGS.showoff is None else []
+    if not left:
+        raise Fail(409, "party", PARTY_WORDS["showoff"])
+    if len(left) < len(keys):
+        log(f"queue: party {pt.id}: Showoff left out ({len(left)} of {len(keys)} picks searched)")
+    return left, ""
+
+
 def party_queue(pt, acc, body):
     """POST /v1/queue from a party (4.4, 4.6): a member's 409 party; the leader's Quick Match takes the party as one
-    entry (Showoff's 1v1 refused); ranked: the leader of 2's Race is R2's duo (ranked_search_group), 3 or more 409
-    "Ranked Race takes duos.", Showoff 409 "Ranked Showoff is solo.". Round MM (HUB.md 57): `picks` as a solo's
-    (queue_request): a ranked list with Showoff in it 409 "Ranked Showoff is solo."; Quick Match's several queues as
-    one entry."""
+    entry; ranked: the leader of 2's Race is R2's duo (ranked_search_group). Round MM (HUB.md 57): `picks` as a solo's
+    (queue_request); Quick Match's several queues as one entry. Round SP: what the party can't play (Showoff; the
+    ladders but a duo's Race) is left out, refused only when nothing is left (party_picks)."""
     if acc is not pt.leader:
         raise Fail(409, "party", PARTY_WORDS["search"])
     picks = body.get("picks") is not None
     if picks:
         keys, ranked = queue_request(body)
         lads = [k[2] for k in keys] if ranked else []
-        ranked = "freestyle" if "freestyle" in lads else "race" if lads else ""
     else:
-        ranked = str(body.get("ranked") or "")
-        ranked = LADDER_ALIAS.get(ranked, ranked)   # (round UR: v2's showoff, 0.9.0's trick: the freestyle ladder)
-    if ranked == "freestyle":
-        raise Fail(409, "party", PARTY_WORDS["solo"])
-    if ranked and pt.size() > 2:
-        raise Fail(409, "party", PARTY_WORDS["duos"])
-    if ranked and ranked not in LADDERS:
-        raise Fail(400, "bad_request", "ranked: race or freestyle.")
+        lad = str(body.get("ranked") or "")
+        lad = LADDER_ALIAS.get(lad, lad)            # (round UR: v2's showoff, 0.9.0's trick: the freestyle ladder)
+        if lad and lad not in LADDERS:
+            raise Fail(400, "bad_request", "ranked: race or freestyle.")
+        keys, lads = [] if lad else [queue_event_key(body)], [lad] if lad else []
+    keys, ranked = party_picks(pt, keys, lads)
     party_move_check(pt)
     riders_of(body, acc)
     if ranked:
@@ -12730,10 +12747,6 @@ def party_queue(pt, acc, body):
             return ranked_search_group([acc, mate], ranked)
         except Fail as f:
             raise party_duo_words(f, mate)
-    if not picks:
-        keys = [queue_event_key(body)]
-    if any(k[1] == "showoff" for k in keys) or ARGS.showoff is not None:
-        raise Fail(409, "party", PARTY_WORDS["showoff"])
     if any(k[1] == "jam" for k in keys) and not server_keys()["jam"]:
         raise Fail(409, "not_allowed", "Jam is not available on this game server yet: pick Showoff.")
     qm_cooldown_check([acc] + [a for a in pt.accs() if a is not acc])      # round UR (RANKED.md 19.3)
@@ -14539,8 +14552,9 @@ def matchmaking_self_test():  # noqa: C901
     in the same step (no second Match found); both able to match in the same tick (one match; the other queue keeps
     its rider); Cancel leaves every queue; a call-off puts each rider back in all its picks; other picks re-search,
     the same ones keep the search. Refused (400): a mixed list, an empty one, nine picks, an unknown ladder, a mode
-    out of range. A party of 2: ranked picks with Showoff 409 party, Race alone a duo; a member's 409; casual picks
-    with Showoff 409 party, Race + Jam one entry for both. Quick Match picks: a match takes the group out of every
+    out of range. A party of 2 (round SP): ranked Race + Showoff a duo on Race, Showoff alone 409 party; a member's
+    409; casual Race + Showoff searches Race, Showoff alone 409 party in the game's words; Race + Jam one entry for
+    both; a party of 3: ranked 409 party (duos, solo), Race + Jam + Showoff searches Race and Jam. Quick Match picks: a match takes the group out of every
     queue, the found status names the pick; the same tick on two keys makes one match. queue.status's picks rows,
     presence's picks; old single-pick clients unchanged (the old fields, a single search matching a multi-pick
     searcher, the old switch rules)."""
@@ -14775,28 +14789,63 @@ def matchmaking_self_test():  # noqa: C901
         pr = next(f["presence"] for f in call(E, "GET", "/v1/friends")[1]["social"]["friends"] if f["name"] == "MmA")
         check(f"presence: a ranked search shows no picks ({pr})", pr["state"] == "searching" and "picks" not in pr
               and pr["event"] == "")
-        # 10. a party of 2: Showoff among ranked picks refused, Race a duo; casual picks with Showoff refused
+        # 10. a party of 2 (round SP: what a party can't play left out, refused only when nothing is left): ranked
+        #     Race + Showoff a duo on Race; Showoff alone refused; casual Race + Showoff (a 0.9.4 game's search after
+        #     its rider ticked Showoff alone) searches Race; Showoff alone refused in the game's words; then 3 riders
         reset()
-        with LOCK:
-            friends_make(F, G)
-        call(F, "POST", "/v1/party/invite", {"name": "MmG"})
-        inv = call(G, "GET", "/v1/friends")[1]["social"]["invites"]
-        call(G, "POST", f"/v1/invites/{inv[0]['id'] if inv else 'NOPE'}/accept")
+
+        def join_party(leader, b):
+            with LOCK:
+                friends_make(leader, b)
+            call(leader, "POST", "/v1/party/invite", {"name": b.name})
+            inv = call(b, "GET", "/v1/friends")[1]["social"]["invites"]
+            call(b, "POST", f"/v1/invites/{inv[0]['id'] if inv else 'NOPE'}/accept")
+
+        join_party(F, G)
         check("a party of 2", F.party is not None and F.party is G.party and F.party.size() == 2)
         s1 = call(F, "POST", "/v1/queue", BOTH)
         s2 = call(G, "POST", "/v1/queue", {"picks": [{"ranked": "race"}]})
+        t1 = F.ticket
         s3 = call(F, "POST", "/v1/queue", {"picks": [{"ranked": "race"}]})
-        check(f"party ranked picks: Showoff 409 party, a member 409 party, Race a duo ({s1[0]}, {s2[0]}, {s3[0]})",
-              s1[0] == 409 and s1[1]["error"] == "party" and "solo" in s1[1]["message"] and s2[0] == 409
-              and s3[0] == 200 and F.ticket and F.ticket == G.ticket and F.ranked_mate is G and qkeys(G) == [RR]
-              and s3[1]["queue"]["duo"] is True and rows_ok())
-        s4 = call(F, "POST", "/v1/queue", {"picks": [{"mode": 0}, {"mode": 1, "format": "showoff"}]})
-        check(f"party casual picks with Showoff: 409 party ({s4[0]}); the duo's search stays", s4[0] == 409
-              and s4[1]["error"] == "party" and F.ticket == G.ticket and F.ticket)
-        s5 = call(F, "POST", "/v1/queue", {"picks": [{"mode": 0}, {"mode": 2, "format": "jam"}]})
-        check(f"party Race + Jam: one entry, both picks for both ({s5[0]})", s5[0] == 200 and F.ticket == G.ticket
+        check(f"party ranked Race + Showoff: a duo on Race, Showoff left out; a member 409 party; Race again kept "
+              f"({s1[0]}, {s2[0]}, {s3[0]})", s1[0] == 200 and t1 and t1 == G.ticket and F.ranked_mate is G
+              and qkeys(F) == qkeys(G) == [RR] and s1[1]["queue"]["duo"] is True and s2[0] == 409
+              and s3[0] == 200 and F.ticket == t1 and rows_ok())
+        s4 = call(F, "POST", "/v1/queue", {"picks": [{"ranked": "showoff"}]})
+        s4b = call(F, "POST", "/v1/queue", {"ranked": "freestyle"})
+        check(f"party ranked Showoff alone (picks, the old single search): 409 party, solo; the duo's search stays "
+              f"({s4}, {s4b[0]})", s4 == s4b == (409, {"error": "party", "message": PARTY_WORDS["solo"]})
+              and F.ticket == t1 and qkeys(F) == [RR])
+        s5 = call(F, "POST", "/v1/queue", {"picks": [{"mode": 0}, {"mode": 1, "format": "showoff"},
+                                                     {"mode": 2, "format": "showoff"}]})
+        rows5 = s5[1].get("queue", {}).get("picks", [])
+        check(f"party casual Race + Showoff (a 0.9.4 game's): Race searched, Showoff left out ({s5[0]}, {rows5})",
+              s5[0] == 200 and F.ticket and F.ticket == G.ticket and F.ticket != t1
+              and qkeys(F) == qkeys(G) == [("race", "", "")] and len(rows5) == 1 and not F.ranked_mate and rows_ok())
+        t5 = F.ticket
+        s6 = call(F, "POST", "/v1/queue", {"picks": [{"mode": 1, "format": "showoff"},
+                                                     {"mode": 3, "format": "showoff"}]})
+        s6b = call(F, "POST", "/v1/queue", {"mode": 2, "format": "showoff"})
+        check(f"party Showoff alone (picks, the old single search): 409 party in the game's words, no 1v1 ({s6}, "
+              f"{s6b[0]}); the search stays", s6 == s6b == (409, {"error": "party",
+                                                                 "message": "A party plays Showoff in a lobby."})
+              and F.ticket == G.ticket == t5 and qkeys(F) == [("race", "", "")])
+        s7 = call(F, "POST", "/v1/queue", {"picks": [{"mode": 0}, {"mode": 2, "format": "jam"}]})
+        check(f"party Race + Jam: one entry, both picks for both ({s7[0]})", s7[0] == 200 and F.ticket == G.ticket
               and set(qkeys(F)) == set(qkeys(G)) == {("race", "", ""), ("bigair", "jam", "")}
-              and len(s5[1]["queue"]["picks"]) == 2 and rows_ok())
+              and len(s7[1]["queue"]["picks"]) == 2 and rows_ok())
+        call(F, "DELETE", "/v1/queue")
+        join_party(F, H)
+        s8 = call(F, "POST", "/v1/queue", BOTH)
+        s8b = call(F, "POST", "/v1/queue", {"picks": [{"ranked": "showoff"}]})
+        s9 = call(F, "POST", "/v1/queue", {"picks": [{"mode": 0}, {"mode": 2, "format": "jam"},
+                                                     {"mode": 2, "format": "showoff"}]})
+        check(f"a party of 3: ranked Race + Showoff 409 duos, Showoff alone 409 solo, Race + Jam + Showoff searches "
+              f"Race and Jam ({s8[0]}, {s8b[0]}, {s9[0]})", F.party.size() == 3
+              and s8 == (409, {"error": "party", "message": PARTY_WORDS["duos"]})
+              and s8b == (409, {"error": "party", "message": PARTY_WORDS["solo"]}) and s9[0] == 200
+              and F.ticket == G.ticket == H.ticket and set(qkeys(H)) == {("race", "", ""), ("bigair", "jam", "")}
+              and rows_ok())
         # 11. the old switch rules: an old client's ranked search from Quick Match, and back
         reset()
         call(H, "POST", "/v1/queue", {"mode": 0})
@@ -14838,7 +14887,7 @@ def matchmaking_self_test():  # noqa: C901
         print(out.getvalue()[-3000:])
     print(f"matchmaking self-test: {'OK' if not fails else 'FAILED'} ({checks[0]} checks: two ranked picks, one "
           "matching; both due in one tick; Cancel; a call-off back in all picks; picks changed and kept; refusals; "
-          "Quick Match picks with an old client; a party of 2's Showoff refused and Race as a duo; presence's picks; "
+          "Quick Match picks with an old client; a party's picks: what it can't play left out; presence's picks; "
           "old switch rules; the ranked queue off)")
     return 1 if fails else 0
 
