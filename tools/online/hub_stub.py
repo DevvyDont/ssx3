@@ -814,8 +814,8 @@ def auth_self_test():
             check(f"lineups: the race server's table equals the hub's ({rows} / {mine})", rows == mine)
         else:
             print(f"lineups: no {src} here (not the fork's tree): the comparison with the server's table is skipped")
-        check("lineups: Quick Match's Jam still waits for two, its Showoff pairs two",
-              LINEUPS["jam"][3] == 2 and LINEUPS["showoff"][3] == 2 and LINEUPS[""][3] == 1)
+        check("lineups: Quick Match takes two humans for every format (round MF: a Race too; a lobby's starts alone)",
+              LINEUPS["jam"][3] == 2 and LINEUPS["showoff"][3] == 2 and LINEUPS[""][3] == 2)
         SERVER_KEYS["jam_two"] = True       # a race server before round SJ: its Jam 2-6 only
         jam1 = desc(6, 2, "slopestyle") + "format jam\n"
         check("lineups: an older race server's Jam: 2-6 (the start's words, its descriptor refused)",
@@ -1864,14 +1864,14 @@ def pack_track_json(row, acc=None):
 # One rule for the hub and the race server: the server's is pc/net/format.cpp's kLineups (PcNetFormatCheck), this its
 # twin, the same rows in the same order (the self-test reads format.cpp's table, when the fork's source is beside this
 # file, and compares). Per format (a lobby's rules' "format"; "" a Race, Free Ride or a Marathon run): the humans
-# (fewest, most), whether AI riders may fill the other slots, and Quick Match's own fewest (where Quick Match waits for
-# more than a lobby may start with: a Jam waits for a second rider, a lobby's Jam starts alone). Free Ride and a
-# Marathon run are humans only by their events' rules (Race: the AI fill is a Race's alone), as on the server. A
-# lobby's start is refused, in the player's words (lineup_problem), when this table would refuse it, so a race server
-# never starts for a line-up it rejects; descriptor_problem checks the descriptor against the same rows.
+# (fewest, most), whether AI riders may fill the other slots, and Quick Match's own fewest (where Quick Match needs
+# more than a lobby may start with: round MF, two humans for every format; a lobby's Race or Jam starts alone). Free
+# Ride and a Marathon run are humans only by their events' rules (Race: the AI fill is a Race's alone), as on the
+# server. A lobby's start is refused, in the player's words (lineup_problem), when this table would refuse it, so a
+# race server never starts for a line-up it rejects; descriptor_problem checks the descriptor against the same rows.
 LINEUPS = {
     #  format      fewest  most  AI     Quick Match's fewest
-    "":         (1,      6,    True,  1),       # a Race (AI riders or none), Free Ride, a Marathon run
+    "":         (1,      6,    True,  2),       # a Race (AI riders or none), Free Ride, a Marathon run
     "jam":      (1,      6,    False, 2),       # ghosts, each rider's own clock: a Jam of one is a solo run (SJ)
     "showoff":  (2,      2,    False, 2),       # the 1v1
 }
@@ -11717,6 +11717,12 @@ def presence_json(f, v):
         out.update(event=lb.settings.get("event", ""), format=(lb.settings.get("rules") or {}).get("format", ""),
                    course=(lb.settings.get("track") or {}).get("title", ""), riders=len(lb.members), of=lobby_cap(lb),
                    joinable=joinable, why="" if joinable else (why or ""))
+    elif st == "racing" and f.pending is not None and getattr(f.race, "state", "done") == "done":
+        # round MF: a match voting on its track (TV1's "racing"; no race yet: it raised here, ending the social tick)
+        p = f.pending
+        out.update(event=next((e for e in QUEUE_EVENTS if e in p.events), "race"), format=p.fmt,
+                   course=(p.track or {}).get("title", ""), riders=len(p.humans), of=p.need(),
+                   why="Their event is under way.")
     elif st == "racing":
         r = f.race
         out.update(event=r.event, format=(r.rules or {}).get("format", ""), course=(r.track or {}).get("title", ""),
@@ -14063,7 +14069,11 @@ def trackvote_self_test():  # noqa: C901
     Jam closes, the other back at its place; a Race carries on; DELETE /v1/queue; no cooldown); a party voting as
     individuals and leaving whole; a mixed-build match (a random track at once, Race Again); the match lobby (back,
     Go again, the timer and its late rider, a joiner in the next vote, every rider picked, too few riders, Leave,
-    no host's calls, no joins by code); the pair guard's input (a repeat recorded as a lobby's); the hub log."""
+    no host's calls, no joins by code); the pair guard's input (a repeat recorded as a lobby's); the hub log. Round MF
+    (TRACKVOTE.md 13): two humans at least (a lone searcher never matched; a Race left with one closes; a Race lobby's
+    one rider going again back to searching), the format a fair draw among what everyone ticked (two riders: about a
+    third each over 300 seeded draws; three: Race or Jam), the fallback to the format that seats the most, a party of
+    two at once, a friend's presence in a vote."""
     global S, RECORDS, RM
     import io
     import types
@@ -14088,7 +14098,7 @@ def trackvote_self_test():  # noqa: C901
     RECORDS, RM = None, RankedMem()
     out, real, real_time, real_mono = io.StringIO(), sys.stdout, time.time, time.monotonic
     wall, mono = [float(FIXTURE_T0)], [9000.0]
-    fails, checks, started = [], [0], []
+    fails, checks, started, draws = [], [0], [], "not run"
     real_timer, real_start_m, real_vote_timer = pending_timer, Race.start, Race.vote_timer
     capable = set()
 
@@ -14217,7 +14227,7 @@ def trackvote_self_test():  # noqa: C901
         search(A, "jam", ("slopestyle", "bigair"))
         search(B, "jam", ("superpipe",))
         search(C, "jam", ("bigair",))
-        qstep(61)
+        qstep()                                 # (round MF: two humans match at once; no 60 s wait)
         p = one_pending()
         check(f"Jam: A (SS, BA) and C (BA) match, B (SP) does not ({p and [a.name for a in p.humans]}, "
               f"{p and p.events})", p is not None and p.humans == [A, C] and p.events == {"bigair"}
@@ -14327,12 +14337,13 @@ def trackvote_self_test():  # noqa: C901
         reset()
         S.max_races = 1
         search(E, "")
+        search(F, "")
         search(A, "showoff", ("bigair",))
         search(B, "showoff", ("bigair",))
-        qstep(61)
         qstep()
-        check(f"two formats due, one slot: one vote, the other waits ({len(S.pending)})", len(S.pending) == 1
-              and S.waiting and A.ticket)
+        qstep()
+        check(f"two formats due, one slot: one vote (the oldest's, a Race), the other waits ({len(S.pending)})",
+              len(S.pending) == 1 and one_pending().fmt == "" and S.waiting and A.ticket)
 
         # 7. joiners: events, packs, an older client, a party that doesn't fit; match.vote to the others
         reset()
@@ -14356,13 +14367,20 @@ def trackvote_self_test():  # noqa: C901
         p.options[0]["track"]["type"] = "pack"
         search(N, "jam", ("bigair", "slopestyle"))
         qstep()
-        check("a joiner without the ballot's Track Packs course stays searching", N.ticket and N not in p.humans)
+        check("a joiner without the ballot's Track Packs course doesn't join it (round MF: it may match C instead)",
+              N not in p.humans and N.pending is not p)
         # 8. leavers: a Race carries on; a Jam closes, the other back at its place; no cooldown
         reset()
         search(A, "", ())
         qstep(61)
+        qstep(120)
+        check("round MF: a lone Race searcher keeps searching (no match of one, no AI fill's wait)", not S.pending
+              and not started and A.ticket and A.pending is None)
+        search(B, "", ())
+        qstep()
         p = one_pending()
-        check("a Race of one votes (open to joiners)", p is not None and p.humans == [A] and p.open_slots() == 5)
+        check("... a second searcher: the Race votes (two humans, open to joiners)", p is not None
+              and p.humans == [A, B] and p.open_slots() == 4)
         reset()
         search(A, "jam", ("bigair",))
         t_a = mono[0]
@@ -14380,12 +14398,22 @@ def trackvote_self_test():  # noqa: C901
               and back == t_a and A.ticket == ticket_a and "match.cancelled" in ka and st2 == 200)
         reset()
         search(A, "", ())
+        t_a = mono[0]
+        qstep(2)
         search(B, "", ())
-        qstep(61)
+        search(C, "", ())
+        qstep()
         p = one_pending()
-        st, _ = call(B, "DELETE", "/v1/queue")
-        check(f"a Race carries on with 1 (DELETE /v1/queue leaves the vote: {st})", st == 200 and p.humans == [A]
-              and p.state == "voting" and B.pending is None and not B.ticket)
+        st, _ = call(C, "DELETE", "/v1/queue")
+        check(f"a Race carries on with 2 (DELETE /v1/queue leaves the vote: {st})", st == 200 and p.humans == [A, B]
+              and p.state == "voting" and C.pending is None and not C.ticket)
+        drain(A)
+        st, _ = call(B, "POST", f"/v1/matches/{p.id}/leave")
+        ka = dict(drain(A))
+        back = next((j for a, j in S.queue if a is A), None)
+        check(f"round MF: a Race left with one human closes; A back to searching at its place, told ({st}, {back})",
+              st == 200 and p.state == "closed" and p.id not in S.pending and back == t_a and A.ticket
+              and "match.cancelled" in ka and not B.ticket and not started)
 
         # 9. a party: one entry, votes as individuals, leaves whole; a party that doesn't fit doesn't join
         reset()
@@ -14402,6 +14430,12 @@ def trackvote_self_test():  # noqa: C901
         sg, _ = call(G, "POST", f"/v1/matches/{p.id}/vote", {"option": 1}) if p else (0, 0)
         check(f"a party in a vote: each member votes ({sf}, {sg})", p is not None and set(p.humans) == {F, G, H}
               and (sf, sg) == (200, 200) and p.votes == {F.id: 0, G.id: 1})
+        with LOCK:
+            pr = presence_json(F, G)
+            snap = social_json(G)
+        check(f"round MF: a friend's presence in a vote (no race yet): racing, the vote's event ({pr})",
+              pr["state"] == "racing" and pr["format"] == "jam" and pr["event"] == "bigair" and pr["riders"] == 3
+              and pr["of"] == 6 and any(x["name"] == "TvF" for x in snap.get("friends", [])))
         call(G, "POST", f"/v1/matches/{p.id}/leave")
         check("a party member's leave takes the party out", p.humans == [H] and F.pending is None
               and p.state == "closed" and H.ticket)
@@ -14418,7 +14452,8 @@ def trackvote_self_test():  # noqa: C901
         call(G, "POST", f"/v1/invites/{inv[0]['id'] if inv else 'NOPE'}/accept")
         call(F, "POST", "/v1/queue", {"picks": [{"mode": 2, "format": "jam"}]})
         qstep()
-        check("a party of 2 doesn't join a vote with 1 slot", len(p.humans) == 5 and F.ticket and G.ticket)
+        check("a party of 2 doesn't join a vote with 1 slot (round MF: two humans, its own match)",
+              len(p.humans) == 5 and F.pending is not p and G.pending is not p and F not in p.humans)
 
         # 10. a mixed-build match: a random track at once (never a Marathon), Race Again after
         reset()
@@ -14512,6 +14547,126 @@ def trackvote_self_test():  # noqa: C901
               st == 200 and lv["lobby"]["state"] == "none" and F.lobby is None and E.lobby is None
               and lb.code not in S.lobbies and E.ticket and mm_formats(E) == ["showoff"] and not F.ticket)
 
+        # 14. round MF (TRACKVOTE.md 13): two humans at least; the format a fair draw among what everyone ticked
+        def search_all(acc, fmts=("", "jam", "showoff")):
+            picks = [{"mode": 0}] if "" in fmts else []
+            picks += [{"mode": QUEUE_EVENTS.index(e), "format": f} for f in fmts if f for e in MM_TRICK]
+            return call(acc, "POST", "/v1/queue", {"picks": picks})
+
+        two, three, bad2, bad3 = {}, {}, [], []
+        for seed in range(300):
+            reset()
+            VOTE_RNG.seed(1000 + seed)
+            search_all(A)
+            search_all(B)
+            qstep()
+            p = one_pending()
+            if p is None or set(p.humans) != {A, B} or B.ticket:
+                bad2.append(seed)
+            else:
+                two[p.fmt] = two.get(p.fmt, 0) + 1
+        for seed in range(100):
+            reset()
+            VOTE_RNG.seed(2000 + seed)
+            for x in (A, B, C):
+                search_all(x)
+            qstep()
+            p = one_pending()
+            if p is None or set(p.humans) != {A, B, C}:
+                bad3.append(seed)
+            else:
+                three[p.fmt] = three.get(p.fmt, 0) + 1
+        draws = f"two riders {dict(sorted(two.items()))}, three {dict(sorted(three.items()))}"
+        check(f"two riders ticking everything: Race, Jam and Showoff about a third each over 300 seeded draws "
+              f"({two}; wrong {bad2[:5]})", not bad2 and set(two) == {"", "jam", "showoff"}
+              and all(70 <= n <= 130 for n in two.values()))
+        check(f"three riders ticking everything: Race or Jam, never Showoff ({three}; wrong {bad3[:5]})", not bad3
+              and set(three) == {"", "jam"} and all(25 <= n <= 75 for n in three.values()))
+        reset()
+        search_all(A)
+        for _ in range(5):
+            qstep(61)
+        lone = not S.pending and not started and A.ticket
+        call(A, "DELETE", "/v1/queue")
+        search(B, "showoff", ("bigair",))
+        qstep(61)
+        check(f"a lone searcher is never matched, whatever it ticked or however long ({lone}, {B.ticket})",
+              lone and not S.pending and not started and B.ticket)
+        reset()
+        search_all(A)                           # everything
+        mono[0] += 1
+        search_all(B, ("",))                    # Race only, before C
+        mono[0] += 1
+        search_all(C, ("showoff",))             # Showoff only
+        qstep()
+        p = one_pending()
+        check(f"no format seats all three: the one that seats the most, whose riders searched first (Race: A, B; "
+              f"{p and (p.fmt, [a.name for a in p.humans])})", p is not None and p.fmt == "" and p.humans == [A, B]
+              and C.ticket)
+        qstep()
+        check("... C (Showoff only) keeps searching alone", len(S.pending) == 1 and C.ticket)
+        reset()
+        search_all(A, ("showoff",))
+        search_all(B)
+        qstep()
+        p = one_pending()
+        check(f"the oldest searcher's formats only: A (Showoff) and B (everything) play Showoff "
+              f"({p and p.fmt})", p is not None and p.fmt == "showoff" and set(p.humans) == {A, B})
+        reset()
+        search(A, "jam", ("slopestyle",))
+        search(B, "jam", ("bigair",))
+        qstep(61)
+        check("no overlap in their events: no match", not S.pending and A.ticket and B.ticket)
+        reset()
+        VOTE_RNG.seed(3)
+        search_all(A)
+        search_all(B)
+        qstep()
+        p = one_pending()
+        m = [ln for ln in out.getvalue().splitlines() if f"match {p.id}: " in ln]
+        check(f"the hub log names the draw ({m[:1]})", m and "drawn of Race, Jam, Showoff" in m[0])
+        # the match lobby: a Race lobby's one rider going again goes back to searching (the next vote needs two)
+        reset()
+        search(A, "", ())
+        search(B, "", ())
+        qstep()
+        qstep(15)
+        finish(started[-1])
+        lb = A.lobby
+        call(A, "POST", f"/v1/lobbies/{lb.id}/again", {"yes": True})
+        st, lv = call(B, "POST", f"/v1/lobbies/{lb.id}/again", {"yes": False})
+        check(f"a Race lobby: one goes again, the other leaves: back to searching at once, the lobby gone ({st})",
+              st == 200 and A.lobby is None and lb.code not in S.lobbies and A.ticket and mm_formats(A) == [""]
+              and not S.pending and len(started) == 1)
+        qstep(61)
+        check("... and never a match of one", not S.pending and len(started) == 1 and A.ticket)
+        reset()
+        search(A, "", ())
+        search(B, "", ())
+        qstep()
+        qstep(15)
+        finish(started[-1])
+        lb = A.lobby
+        call(A, "POST", f"/v1/lobbies/{lb.id}/again", {"yes": True})
+        call(B, "POST", f"/v1/lobbies/{lb.id}/back")
+        mono[0] += 46
+        qstep()
+        check("a Race lobby at its 45 s with one rider going again: back to searching, no vote of one",
+              not S.pending and A.ticket and A.lobby is None and B.lobby is None and len(started) == 1)
+        # a party of two is two humans: its match forms at once (a vote: the joining window)
+        reset()
+        F.party = G.party = None
+        with LOCK:
+            friends_make(F, G)
+        call(F, "POST", "/v1/party/invite", {"name": "TvG"})
+        inv = call(G, "GET", "/v1/friends")[1]["social"]["invites"]
+        call(G, "POST", f"/v1/invites/{inv[0]['id'] if inv else 'NOPE'}/accept")
+        call(F, "POST", "/v1/queue", {"picks": [{"mode": 0}]})
+        qstep()
+        p = one_pending()
+        check(f"a party of two: its own match at once, open to joiners ({p and [a.name for a in p.humans]})",
+              p is not None and set(p.humans) == {F, G} and p.open_slots() == 4)
+
         # 13. the header
         FEATURES.set("TrackVote, other")
         check_client(J, "", "", False)
@@ -14542,7 +14697,8 @@ def trackvote_self_test():  # noqa: C901
     print(f"trackvote self-test: {'OK' if not fails else 'FAILED'} ({checks[0]} checks: the pools and their checks; "
           "one queue per format, the events' overlap; the ballot, the marathon share, Random, the repeat rule; votes, "
           "ties, no votes, the early end; the slot held; joiners; leavers; a party; a mixed match; the match lobby, "
-          "its timer and late rider, a joiner, the pair guard's input; too few riders; the header)")
+          "its timer and late rider, a joiner, the pair guard's input; too few riders; the header; round MF: two "
+          f"humans at least, the fair draw ({draws}: '' Race), the fallback, a party of two, presence in a vote)")
     return 1 if fails else 0
 
 
@@ -15437,39 +15593,36 @@ def party_self_test():  # noqa: C901
         for x in [A, C, *solos]:
             x.race = None
         started.clear()
-        # parties of 4 and 3 never share; the 4 starts with AI at 60 s
+        # parties of 4 and 3 never share. Round MF (TRACKVOTE.md 13): two humans make a match at once (no AI fill's
+        # wait): the 4 starts with 2 AI on its tick (an older client's match: no vote), the 3 on the next
         friend(D, E, F, H, I, J, K)
         p4 = party_of_(D, E, F, H)
         p3 = party_of_(I, J, K)
         call(D, "POST", "/v1/queue", {"mode": 0})
-        mono[0] += 30
         call(I, "POST", "/v1/queue", {"mode": 0})
         qstep()
-        check("parties of 4 and 3: no race before the AI fill", not started)
-        mono[0] += 31
-        qstep()
-        check(f"... at 60 s the 4 starts with AI, the 3 never shares ({[len(x.humans) for x in started]})",
+        check(f"parties of 4 and 3: the 4 starts at once with AI, the 3 never shares "
+              f"({[len(x.humans) for x in started]})",
               len(started) == 1 and set(started[0].humans) == set(p4.accs()) and started[0].ai == 2
               and all(a.ticket for a in p3.accs()))
         qstep()
-        check("... the 3 waits for its own 60 s", len(started) == 1)
-        call(I, "DELETE", "/v1/queue")
+        check("... the 3 starts on the next tick, its own match (3 AI)", len(started) == 2
+              and set(started[1].humans) == set(p3.accs()) and started[1].ai == 3)
         for x in [*p4.accs(), *p3.accs()]:
             x.race = None
         started.clear()
-        # the anchor always picked: four solos then a party of 5 behind: at 60 s the four go (2 AI); the 5 waits
+        # the anchor always picked: four solos then a party of 5 behind: the four go (2 AI); the 5 waits for the tick
         for x in solos[:4]:
             call(x, "POST", "/v1/queue", {"mode": 0})
         mono[0] += 1
         p5 = party_of_(D, E, F, H, I)
         call(D, "POST", "/v1/queue", {"mode": 0})
-        mono[0] += 60
         qstep()
         check(f"the anchor always picked: the 4 solos start, the party of 5 never split ({len(started)})",
               len(started) == 1 and set(started[0].humans) == set(solos[:4]) and all(a.ticket for a in p5.accs()))
         call(solos[4], "POST", "/v1/queue", {"mode": 0})
         qstep()
-        check("a solo behind the party of 5: 6 at once", len(started) == 2 and set(started[1].humans) ==
+        check("a solo behind the party of 5: 6 on the next tick", len(started) == 2 and set(started[1].humans) ==
               set(p5.accs()) | {solos[4]})
         for x in [*p5.accs(), *solos]:
             x.race = None
@@ -16048,7 +16201,8 @@ def party_self_test():  # noqa: C901
     # 13. on loopback (the real clocks): hub_bots.py --social --lead-party against this hub, a stand-in race server
     # deciding the places (R2's FAKE_RANKED_SERVER)
     saved2 = (ARGS.exe, ARGS.runs, ARGS.ranked_level, ARGS.ai_fill, ARGS.vote, ARGS.social, ARGS.state, ARGS.alpha,
-              ARGS.builds, ARGS.data, ARGS.rate, MATCH_FOUND_S, Race.launch, RECORDS, RM, dict(SERVER_KEYS))
+              ARGS.builds, ARGS.data, ARGS.rate, MATCH_FOUND_S, Race.launch, RECORDS, RM, dict(SERVER_KEYS),
+              ARGS.test_trackvote, ARGS.track_vote)
     tmp2 = tempfile.mkdtemp(prefix="ssx3_party_loop_")
     fake = os.path.join(tmp2, "fake_server.py")
     with open(fake, "w") as f:
@@ -16063,13 +16217,14 @@ def party_self_test():  # noqa: C901
             self.proc = subprocess.Popen([sys.executable, "-I", fake], env=self.env, stdout=subprocess.DEVNULL,
                                          stderr=err, stdin=subprocess.DEVNULL)
 
-    def loopback(tag, lead, n, matches, ai_fill, ranked=False):
-        """N bots (TAG_A ...), the first LEAD a party, MATCHES races each. @return (the bots' log, the races)"""
+    def loopback(tag, lead, n, matches, ai_fill, ranked=False, vote=0.0):
+        """N bots (TAG_A ...), the first LEAD a party, MATCHES races each; VOTE (round MF): every client has the vote's
+        screens (--test-trackvote), the vote that long (the joining window). @return (the bots' log, the races)"""
         global S, RECORDS, RM
         S, RM = State(), RankedMem()
         RECORDS = Records(os.path.join(tmp2, f"{tag}.db"), "alpha") if ranked else None
         ranked_startup()
-        ARGS.ai_fill = ai_fill
+        ARGS.ai_fill, ARGS.test_trackvote, ARGS.track_vote = ai_fill, vote > 0, vote or 15.0
         httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         httpd.daemon_threads = True
         port = httpd.server_address[1]
@@ -16124,18 +16279,20 @@ def party_self_test():  # noqa: C901
         os.makedirs(ARGS.runs, exist_ok=True)
         MATCH_FOUND_S = 0.1
         Race.launch = launch
-        b3, r3 = loopback("Pa", 3, 6, 2, 60.0)
+        # round MF (TRACKVOTE.md 13): a party of 3 is three humans: its match forms at once (an older client's: no
+        # vote, Race Again after it); solos join a party's match in its vote (the joining window)
+        b3, r3 = loopback("Pa", 3, 3, 2, 60.0)
         party3 = {"Pa_A", "Pa_B", "Pa_C"}
-        if not ("the party rode 2 race(s)" in b3 and len(r3) == 2 and len(r3[0][0]) == 6 and 4 <= len(r3[1][0])
-                and not r3[0][1] and not r3[1][1] and party3 <= set(r3[0][0]) and party3 <= set(r3[1][0])
+        if not ("the party rode 2 race(s)" in b3 and len(r3) == 2 and set(r3[0][0]) == set(r3[1][0]) == party3
+                and not r3[0][1] and not r3[1][1]
                 and "voted Race Again (200, for the party), after its 2 member(s)" in b3
                 and b3.count("a member's own vote: 409 party") == 2
                 and "party: the party searches Quick Match as one entry" in b3):
-            lfails.append(f"loopback: a party of 3 + 3 solos through Quick Match, Race Again with the party ({r3})")
-        b2, r2 = loopback("Pb", 2, 6, 1, 60.0)
+            lfails.append(f"loopback: a party of 3 through Quick Match at once, Race Again with the party ({r3})")
+        b2, r2 = loopback("Pb", 2, 6, 1, 60.0, vote=5.0)
         if not ("the party rode 1 race(s)" in b2 and len(r2) == 1 and len(r2[0][0]) == 6
                 and {"Pb_A", "Pb_B"} <= set(r2[0][0])):
-            lfails.append(f"loopback: a party of 2 + 4 solos through Quick Match ({r2})")
+            lfails.append(f"loopback: a party of 2 + 4 solos joining its vote through Quick Match ({r2})")
         bd, rd = loopback("Rk", 2, 4, 1, 0.5, ranked=True)
         if not ("every bot rode 1 rated match(es)" in bd and len(rd) == 1 and rd[0][1] == "race"
                 and len(rd[0][0]) == 4 and rd[0][2] == [("Rk_A", "Rk_B")] and rd[0][3] == RANKED_DUO_MIN
@@ -16149,7 +16306,8 @@ def party_self_test():  # noqa: C901
     finally:
         sys.stdout = real
         (ARGS.exe, ARGS.runs, ARGS.ranked_level, ARGS.ai_fill, ARGS.vote, ARGS.social, ARGS.state, ARGS.alpha,
-         ARGS.builds, ARGS.data, ARGS.rate, MATCH_FOUND_S, Race.launch, RECORDS, RM, keys2) = saved2
+         ARGS.builds, ARGS.data, ARGS.rate, MATCH_FOUND_S, Race.launch, RECORDS, RM, keys2, ARGS.test_trackvote,
+         ARGS.track_vote) = saved2
         SERVER_KEYS.clear()
         SERVER_KEYS.update(keys2)
         shutil.rmtree(tmp2, ignore_errors=True)
@@ -16228,7 +16386,7 @@ def qm_queue_json(acc, key):
     """Quick Match's queue.status for ACC on KEY (round MM: one of its picks): the group its entry would start in."""
     showoff = ARGS.showoff is not None or key[1] == "showoff"     # round OL1b: per event and format
     need = 2 if showoff else 6
-    # round S2 (SOCIAL.md 4.4): the group this searcher's entry would start in (first fit, its anchor's AI fill).
+    # round S2 (SOCIAL.md 4.4): the group this searcher's entry would start in (first fit from the oldest).
     # Round TV1: per format (Race, Jam, Showoff), the entries whose events overlap (mm_groups)
     if ARGS.showoff is not None:
         groups = qm_groups(qm_units([e for e in S.queue if not e[0].queue_key[2]]), need)
@@ -16238,11 +16396,10 @@ def qm_queue_json(acc, key):
     mine = next((g for g in groups if any(e[0] is acc for u in g for e in u)), groups[0] if groups else [])
     entries = [e for u in mine for e in u]
     now = time.monotonic()                      # (round PT: the queue's times are monotonic)
-    oldest = mine[0][0][1] if mine else now
-    left = max(0, int((oldest + ARGS.ai_fill - now) * 1000)) if key[0] == "race" else -1
     joined = next((j for a, j in S.queue if a is acc), now)
+    # (round MF: no AI fill's wait in Quick Match: a match forms with two humans, its Race fills with AI at its start)
     return {"state": "searching", "ticket": acc.ticket, "found": len(entries), "needed": need,
-            "elapsed_ms": int((now - joined) * 1000), "ai_fill_in_ms": -1 if showoff else left,
+            "elapsed_ms": int((now - joined) * 1000), "ai_fill_in_ms": -1,
             "waiting_server": S.waiting, "members": [member_json(a, i + 1) for i, (a, _) in enumerate(entries)]}
 
 
@@ -16296,12 +16453,12 @@ def queue_tick():
 
 def queue_step():
     """Quick Match's step (every second, under LOCK). Round TV1 (TRACKVOTE.md 3.1, 5, 9): votes past their end are
-    decided; one queue per format (Race, Jam, Showoff) whose entries group by their events' overlap (mm_groups); a
-    searcher joins an open vote before a new match forms (pending_fill); a match lobby's next vote starts
-    (mm_lobby_step). A full match, or the AI fill's time-out, makes a match (mm_start: a vote, or an older client's
-    start): a race fills six (AI after --ai-fill), a Showoff pairs two, a Jam takes 2-6 humans (no AI: it starts
-    after --ai-fill with two or more). Round R2: the ranked ladders first (ranked_step). Else everyone's
-    queue.status."""
+    decided; a searcher joins an open vote before a new match forms (pending_fill); a match lobby's next vote starts
+    (mm_lobby_step). Round MF (TRACKVOTE.md 13): then the next match (mm_draw): as soon as two humans' searches
+    overlap, in a format drawn fairly among the ones every one of them ticked (mm_start: a vote, whose 15 s are the
+    joining window and whose Race fills with AI at its start; an older client's start at once). A lone searcher keeps
+    searching: playing alone is a private lobby's. Round R2: the ranked ladders first (ranked_step; their --ai-fill).
+    Else everyone's queue.status."""
     pending_step()
     keys = []
     for a, _ in S.queue:
@@ -16313,54 +16470,74 @@ def queue_step():
         ranked_step()                     # round R2: the ranked queue (RANKED.md 4)
     mm_lobby_step()                       # round TV1: a match lobby's next vote, then searchers join any open
     pending_fill()                        # vote (each holds its slot already)
-    fmts = []
-    for k in keys:
-        if not k[2] and k[1] not in fmts:
-            fmts.append(k[1])
-    if ARGS.showoff is not None and fmts:
-        fmts = ["showoff"]                # round OM1a's test switch: every match a Showoff
-    for fmt in fmts if not S.waiting else []:
-        if at_cap():                      # round TV1: a match lobby's vote started this tick holds the last slot
-            S.waiting = True
-            break
-        if ARGS.showoff is not None:
-            entries = [e for e in S.queue if not e[0].queue_key[2]]
-            units, events = qm_groups(qm_units(entries), 2)[0], set()
+    casual = any(not k[2] for k in keys)
+    if casual and not S.waiting and at_cap():   # round TV1: a match lobby's vote started this tick holds the last slot
+        S.waiting = True
+    if casual and not S.waiting:
+        if ARGS.showoff is not None:      # round OM1a's test switch: every match a Showoff
+            units = qm_groups(qm_units([e for e in S.queue if not e[0].queue_key[2]]), 2)[0]
+            rows, fmt, events, drawn = [e for u in units for e in u], "showoff", set(), ["showoff"]
+            rows = rows if len(rows) >= 2 else []
         else:
-            entries = [(a, j) for a, j in S.queue if fmt in mm_formats(a)]
-            if not entries:
-                continue
-            # round S2 (SOCIAL.md 4.4): entries (a solo searcher, or a party: one ticket), first fit from the oldest
-            # (the anchor, always picked), never split; blocks play no part (Q-S2). Round TV1: and their events overlap
-            units, events = mm_groups(qm_units(entries), fmt, 2 if fmt == "showoff" else 6)[0]
-        need = 2 if fmt == "showoff" else 6
-        rows = [e for u in units for e in u]
-        waited = time.monotonic() - rows[0][1] >= ARGS.ai_fill
-        # round SJ: Quick Match's fewest (LINEUPS: a Jam waits for a second rider; a lobby's starts alone)
-        enough = waited and fmt != "showoff" and len(rows) >= LINEUPS.get(fmt, LINEUPS[""])[3]
-        if not (len(rows) >= need or enough):
-            continue
-        group = [a for a, _ in rows]
-        # round MM: the group leaves every queue at once (each account is one row of S.queue, whatever its picks)
-        S.queue = [e for e in S.queue if e[0] not in group]
-        try:
-            if ARGS.showoff is not None:
-                key = ("showoff", "showoff", "")
+            rows, fmt, events, drawn = mm_draw()
+        if rows:
+            group = [a for a, _ in rows]
+            # round MM: the group leaves every queue at once (each account is one row of S.queue, whatever its picks)
+            S.queue = [e for e in S.queue if e[0] not in group]
+            try:
+                if ARGS.showoff is not None:
+                    key = ("showoff", "showoff", "")
+                    for a in group:
+                        a.ticket = None
+                        S.push(a, "queue.status", {"queue": dict(queue_json(a), state="found",
+                                                                 pick=pick_json(key))})
+                    log(f"quick match (Showoff): {', '.join(a.name for a in group)} + 0 AI")
+                    start_race(group, showoff_track(), None)
+                else:
+                    mm_start(rows, fmt, events, drawn)
+            except Fail as f:               # round AH: never ends this thread; the group is told and idle
+                log(f"quick match: not started: {f.message}")
                 for a in group:
-                    a.ticket = None
-                    S.push(a, "queue.status", {"queue": dict(queue_json(a), state="found", pick=pick_json(key))})
-                log(f"quick match (Showoff): {', '.join(a.name for a in group)} + 0 AI")
-                start_race(group, showoff_track(), None)
-            else:
-                mm_start(rows, fmt, events)
-        except Fail as f:               # round AH: never ends this thread; the group is told and idle
-            log(f"quick match: not started: {f.message}")
-            for a in group:
-                a.race, a.ticket = None, None
-                S.push(a, "queue.status", {"queue": dict(queue_json(a), state="idle")})
-        break
+                    a.race, a.ticket = None, None
+                    S.push(a, "queue.status", {"queue": dict(queue_json(a), state="idle")})
     for a, _ in S.queue:
         S.push(a, "queue.status", {"queue": queue_json(a)})
+
+
+def mm_unit_formats(unit):
+    """Round MF: the Quick Match formats every account of UNIT (a queue entry: a solo searcher, or a party) searches,
+    in its first account's picks' order."""
+    return [f for f in mm_formats(unit[0][0]) if all(f in mm_formats(a) for a, _ in unit[1:])]
+
+
+def mm_draw():
+    """Round MF (TRACKVOTE.md 13): Quick Match's next match. From the oldest entry (the anchor; then the next, when
+    the anchor's search overlaps nobody's): per format it searches, its group in that format (mm_groups' first fit
+    from the anchor over the later entries in that format: their events overlap, a party never split; a Showoff seats
+    2, a Race or Jam 6). The anchor's riders are those groups' together; with two humans or more the match forms now:
+    the formats that seat all of them, one drawn evenly (VOTE_RNG); none: the formats that seat the most, the one
+    whose riders searched first, then a draw. @return (rows [(account, joined)], format, events, the formats drawn
+    among), rows [] when no two humans overlap"""
+    units = qm_units([e for e in S.queue if mm_formats(e[0])])
+    for i, anchor in enumerate(units):
+        later, cands = units[i + 1:], []
+        for fmt in mm_unit_formats(anchor):
+            pool = [anchor] + [u for u in later if fmt in mm_unit_formats(u)]
+            g, ev = mm_groups(pool, fmt, 2 if fmt == "showoff" else 6)[0]
+            cands.append((fmt, [e for u in g for e in u], ev))
+        riders = {id(a) for _, rows, _ in cands for a, _ in rows}
+        if len(riders) < 2:
+            continue                        # nobody to ride with yet (a party of one; no overlap): keeps searching
+        best = [c for c in cands if len(c[1]) == len(riders)]
+        if not best:                        # no format seats them all: the most, then the riders who searched first
+            most = max(len(c[1]) for c in cands)
+            best = [c for c in cands if len(c[1]) == most]
+            first = min(sorted(j for _, j in c[1]) for c in best)
+            best = [c for c in best if sorted(j for _, j in c[1]) == first]
+        best.sort(key=lambda c: list(MM_FORMATS).index(c[0]))     # (the picks' order is shuffled: a fixed order)
+        fmt, rows, ev = best[0] if len(best) == 1 else VOTE_RNG.choice(best)
+        return rows, fmt, ev, [c[0] for c in best]
+    return [], "", set(), []
 
 
 # ---- round TV1 (docs/online/TRACKVOTE.md v2; HUB.md section 63): the track vote and the match lobby ------------------
@@ -16612,10 +16789,12 @@ def mm_found_pick(fmt, events, track=None):
     return pick_json((ev, fmt, ""))
 
 
-def mm_start(rows, fmt, events):
+def mm_start(rows, fmt, events, drawn=()):
     """queue_step's group ROWS ([(account, joined)], out of the queue, tickets kept) in format FMT on EVENTS: a vote
     when every human's client has the vote's screens (TRACKVOTE.md 4), else today's start on a random track of the
-    pool, never a Marathon (section 8: a mixed match keeps Race Again). --track (tests): its course and no vote."""
+    pool, never a Marathon (section 8: a mixed match keeps Race Again). --track (tests): its course and no vote.
+    DRAWN (round MF): the formats FMT was drawn among (the hub log names them)."""
+    among = f"; drawn of {', '.join(MM_FORMATS[f] for f in drawn)}" if len(drawn) > 1 else ""
     group = [a for a, _ in rows]
     if ARGS.track is None and all(has_trackvote(a) for a in group):
         p = Pending(group, fmt, events, {a.id: (j, a.ticket) for a, j in rows})
@@ -16623,7 +16802,7 @@ def mm_start(rows, fmt, events):
             a.ticket, a.pending = None, p
             S.push(a, "queue.status", {"queue": dict(queue_json(a), state="found", pick=mm_found_pick(fmt, events))})
         S.pending[p.id] = p
-        log(f"match {p.id}: {MM_FORMATS[fmt]} ({', '.join(e for e in QUEUE_EVENTS if e in events)}): "
+        log(f"match {p.id}: {MM_FORMATS[fmt]} ({', '.join(e for e in QUEUE_EVENTS if e in events)}{among}): "
             f"{', '.join(a.name for a in group)}; the vote: {mm_options_text(p)}; {ARGS.track_vote:.0f} s"
             + (f", {p.open_slots()} open" if p.open_slots() else ""))
         p.push("match.found")
@@ -16637,7 +16816,7 @@ def mm_start(rows, fmt, events):
         S.push(a, "queue.status", {"queue": dict(queue_json(a), state="found",
                                                  pick=mm_found_pick(fmt, events, track if pool else None))})
     ai = 6 - len(group) if track_event(track) == "race" else 0
-    log(f"quick match ({MM_FORMATS[fmt]}; {track['title']}{'' if pool else ', its first course'}"
+    log(f"quick match ({MM_FORMATS[fmt]}{among}; {track['title']}{'' if pool else ', its first course'}"
         f"{'; no vote: an older client' if pool else ''}): {', '.join(a.name for a in group)} + {ai} AI")
     start_race(group, track, None, mm_rules(track, fmt) if pool else rules_default(ev, fmt or "jam"))
 
@@ -20028,7 +20207,8 @@ def main():
                     help="round XH1: the IPv4 addresses to serve on (default 127.0.0.1); the first is the races' too")
     ap.add_argument("--port", type=int, default=47800)
     ap.add_argument("--runs", default=os.path.join(tempfile.gettempdir(), "ssx3_hub"))
-    ap.add_argument("--ai-fill", type=float, default=60, help="Quick Match: AI riders fill after S s (default 60)")
+    ap.add_argument("--ai-fill", type=float, default=60,
+                    help="the ranked Race queue: AI riders fill after S s (default 60; round MF: not Quick Match's)")
     ap.add_argument("--vote", type=float, default=20, help="the Race Again vote's seconds (default 20)")
     # round TV1 (docs/online/TRACKVOTE.md; HUB.md 63): matchmaking's track vote and the match lobby
     ap.add_argument("--track-vote", type=float, default=15,

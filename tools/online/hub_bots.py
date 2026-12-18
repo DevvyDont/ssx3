@@ -72,6 +72,7 @@ SOCIAL = {}                                     # round S1: each bot's state in 
 RIDES = {}                                      # round S2: each bot's races so far (--lead-party --matches)
 VOTES = {}                                      # round R5A: each race's party members that have voted themselves
 VOTES_CV = threading.Condition()                # (the leader's vote waits on it: party_results)
+PARTY_SEARCHED = threading.Event()              # round MF: the party's search was taken (the solos follow it)
 TV = {}                                         # round TV1: each bot's id, votes cast, lobbies gone again from
 FEATURES = []                                   # round TV1: X-SSX3-Features' value (--trackvote)
 
@@ -410,20 +411,23 @@ def party_search(args, role, token):
         if st == 200:
             say(role, f"party: the party searches {'ranked ' + args.ranked if args.ranked else 'Quick Match'} as one "
                       f"entry ({q.get('found')} found{', a duo' if q.get('duo') else ''})")
+            PARTY_SEARCHED.set()
             return
         say(role, f"party: search: {st} {d.get('error', '')} {d.get('message', '')}")
         time.sleep(1)
 
 
 def solo_search(args, role, token):
-    """Round S2: a solo role searches once the hub counts the party searching, the k-th solo k * --solo-gap s later."""
+    """Round S2: a solo role searches once the hub counts the party searching (round MF: or the party's search was
+    taken: two humans make a match at once, out of the queue), the k-th solo k * --solo-gap s later."""
     roles = [r for r in args.roles.split(",") if r]
     k = roles.index(role) - args.lead_party + 1
     for _ in range(600):
         if os.path.exists(args.stop):
             return
         st, d = call(args.hub, "GET", "/v1/status", None, token)
-        if st == 200 and d.get("status", {}).get("online", {}).get("searching", 0) >= args.lead_party:
+        if PARTY_SEARCHED.is_set() or st == 200 and d.get("status", {}).get("online", {}).get("searching", 0) \
+                >= args.lead_party:
             break
         time.sleep(0.5)
     time.sleep(args.solo_gap * k)
