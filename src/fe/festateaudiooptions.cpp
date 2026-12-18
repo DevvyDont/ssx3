@@ -415,12 +415,12 @@ extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* re
     self->mMoney = cBEEconInterface_getMoney(cBE_getInterface_Fv(cBE_getBE(), 11), self->mUserNum, self->mCharID);
     void* ifc = cBE_getInterface_Fv(cBE_getBE(), 13);
     self->mOwnedSong = cBERewardInterface_getOwnedSongList(ifc, self->mUserNum, self->mCharID);
-    PC_HOOK(music_owned_songs, &self->mOwnedSong, self->mInStore); // PC: the packs' songs owned (pc/packmusic.cpp)
+    PC_HOOK(music_owned_songs, &self->mOwnedSong); // PC: the packs' songs owned, in the store too (pc/packmusic.cpp)
     self->mPlaylist = cBERewardInterface_getPlayList(ifc, self->mUserNum, self->mCharID);
     PC_HOOK(music_playlist_load, &self->mPlaylist); // PC: the song packs' ticked songs (pc/packmusic.cpp)
     self->mNumSongs = cAudioInterface_bxAudio()->mNumFESongs;
-    PC_HOOK(music_list_count, &self->mNumSongs, self->mInStore); // PC: the store: SSX 3's songs only (pc/packmusic.cpp)
     cFEStateRequestLine_generatePlayList(self);
+    PC_HOOK(music_list_order, self->mSongOrder, self->mNumSongs); // PC: packs' songs after SSX 3's (pc/packmusic.cpp)
     return self;
 }
 #else
@@ -478,12 +478,12 @@ cFEStateRequestLine::cFEStateRequestLine(cUIEngine* engine, signed char userNum,
     mMoney = cBEEconInterface_getMoney(cBE_getInterface_Fv(cBE_getBE(), 11), mUserNum, mCharID);
     void* ifc = cBE_getInterface_Fv(cBE_getBE(), 13);
     mOwnedSong = cBERewardInterface_getOwnedSongList(ifc, mUserNum, mCharID);
-    PC_HOOK(music_owned_songs, &mOwnedSong, mInStore); // PC: the packs' songs owned (pc/packmusic.cpp)
+    PC_HOOK(music_owned_songs, &mOwnedSong); // PC: the packs' songs owned, in the store too (pc/packmusic.cpp)
     mPlaylist = cBERewardInterface_getPlayList(ifc, mUserNum, mCharID);
     PC_HOOK(music_playlist_load, &mPlaylist); // PC: the song packs' ticked songs (pc/packmusic.cpp)
     mNumSongs = cAudioInterface_bxAudio()->mNumFESongs;
-    PC_HOOK(music_list_count, &mNumSongs, mInStore); // PC: the store lists SSX 3's songs only (pc/packmusic.cpp)
     generatePlayList();
+    PC_HOOK(music_list_order, mSongOrder, mNumSongs); // PC: the packs' songs after SSX 3's (pc/packmusic.cpp)
 }
 #endif /* RETAIL_VTABLES */
 #endif

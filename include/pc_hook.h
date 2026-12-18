@@ -843,16 +843,20 @@ struct tSongMask;
 PC_HOOK_DECL(music_songs, (struct cMusicSys* music));
 PC_HOOK_DECL(music_song_path, (char* path, struct cSongConfiguration* config));
 /* The custom playlist (cFEStateRequestLine's constructors, cSSXAudio::InGameInit; cFEStateRequestLine::onWidgetEvent's
- * kONPREV): music_owned_songs (after the profile's owned songs are read into *@p owned): outside the store (@p inStore
- * 0) the packs' songs are owned, listed and toggled like the PS2's own; music_playlist_load (after the profile's
- * playlist word is read into *@p playlist): the packs' ticked songs (settings.ini music_pack_songs, by name) join it,
- * bits the packs' songs took over left out; music_list_count (after *@p count = mNumFESongs): the store (@p inStore)
- * lists SSX 3's songs only (never buyable, never in its free-song count); music_playlist_save (before the profile's
- * words are stored, SONG_PROFILE: SSX 3's songs only): a pack song's preview ends, and the packs' ticks are saved. */
-PC_HOOK_DECL(music_owned_songs, (struct tSongMask* owned, int inStore));
+ * kONPREV; cFEStateAudioOptions's constructor): music_owned_songs (after the profile's owned songs are read into
+ * *@p owned): the packs' songs are owned, listed and toggled like the PS2's own, in the lodge's store too (never for
+ * sale; the store's counts, SONG_STORE, leave them out: its free songs, prices and cash are SSX 3's);
+ * music_playlist_load (after the profile's playlist word is read into *@p playlist): the packs' ticked songs
+ * (settings.ini music_pack_songs, by name) join it, bits the packs' songs took over left out; music_list_order (after
+ * generatePlayList filled @p order, @p count songs): the packs' songs move after SSX 3's (the store's for sale
+ * included); music_playlist_save (before the profile's words are stored, SONG_PROFILE: SSX 3's songs only): a pack
+ * song's preview ends, and the packs' ticks are saved; music_playlist_created (after *@p created = the profile's
+ * playlist has songs): a pack's ticked song counts, so a playlist of pack songs alone opens the custom modes. */
+PC_HOOK_DECL(music_owned_songs, (struct tSongMask* owned));
 PC_HOOK_DECL(music_playlist_load, (struct tSongMask* playlist));
-PC_HOOK_DECL(music_list_count, (int* count, int inStore));
+PC_HOOK_DECL(music_list_order, (int* order, int count));
 PC_HOOK_DECL(music_playlist_save, (struct tSongMask* playlist));
+PC_HOOK_DECL(music_playlist_created, (int* created));
 /* music_preview (cMusicSys::PreviewSong, before the song's PREVIEW event goes to the menu song): nonzero when song
  * @p song is a pack song, whose own preview plays (the song itself, about 20 s, its fade, then the menu song again);
  * music_active_songs (cMusicSys::SetActiveSongs, the list set): an empty list (a playlist of a pack's songs only, the

@@ -25,9 +25,15 @@
  *   PS2 saves them (SONG_PROFILE: tSongMask::sProfileBits, SSX 3's front-end songs); the packs' ticks are saved in the
  *   PC's settings (music_pack_songs: the songs' names, stable across conversions; one list for every character).
  *   music_playlist_load adds them where the profile's playlist is read; music_playlist_save writes them when the
- *   playlist screen closes. Outside the store the packs' songs are owned (music_owned_songs: no purchase); the store
- *   lists SSX 3's songs only (music_list_count), so a pack song is never buyable and never uses up the store's free
- *   songs (the first 6).
+ *   playlist screen closes.
+ * - The playlist screen (cFEStateRequestLine) lists the packs' songs after SSX 3's (music_list_order), owned
+ *   (music_owned_songs: ticked and unticked like any owned song, previewed, never a price or a purchase), outside the
+ *   lodge and in it alike: there the screen runs as the store (mInStore: gInLodge, cRealFE::loadStartState's lodge
+ *   state), whose rules count SSX 3's songs alone (SONG_STORE, include/sound/songmask.h: its 6 free songs while fewer
+ *   are owned, their markers, the help, the buttons, the purchases; the prices and the cash are SSX 3's), round MI3.
+ *   The audio options open the custom modes once a playlist exists (cFEStateAudioOptions::mCreatedRequestList: the
+ *   profile's playlist has songs); a pack's ticked song counts too (music_playlist_created), so a playlist of pack
+ *   songs alone can be played.
  * - music_active_songs: an empty list (a playlist of a pack's songs only, the pack since removed) gets Radio BIG's
  *   songs, where the PS2's next pick would loop for ever (cMusicSys::NextActiveSong finds no active song).
  * - The preview (music_preview: Square on a song in the playlist screen): SSX 3's own songs send their PREVIEW event to
@@ -535,11 +541,11 @@ extern "C" void PcHook_music_song_path(char* path, struct cSongConfiguration* co
     snprintf(path, 0x40, "%s", s.folders[folder]);
 }
 
-extern "C" void PcHook_music_owned_songs(struct tSongMask* owned, int inStore)
+extern "C" void PcHook_music_owned_songs(struct tSongMask* owned)
 {
-    if (inStore || !s.added)            // the store: SSX 3's songs only (its free first songs count those)
+    if (!s.added)
         return;
-    *owned = (*owned & tSongMask(tSongMask::sProfileBits)) | PackBits();
+    *owned = (*owned & tSongMask(tSongMask::sProfileBits)) | PackBits();     // the store's counts: SONG_STORE
 }
 
 extern "C" void PcHook_music_playlist_load(struct tSongMask* playlist)
@@ -555,10 +561,29 @@ extern "C" void PcHook_music_playlist_load(struct tSongMask* playlist)
     *playlist = m;
 }
 
-extern "C" void PcHook_music_list_count(int* count, int inStore)
+extern "C" void PcHook_music_list_order(int* order, int count)
 {
-    if (inStore && s.added && *count > s.first)
-        *count = s.first;
+    if (!s.added || count <= 0 || count > kMaxSongs)
+        return;
+    int packs[kMaxSongs];
+    int n = 0, k = 0;
+    for (int i = 0; i < count; i++) {                   // generatePlayList's order (owned, then the rest), kept
+        if (IsPackSong(order[i]))
+            packs[k++] = order[i];
+        else
+            order[n++] = order[i];
+    }
+    memcpy(order + n, packs, (size_t)k * sizeof order[0]);
+}
+
+extern "C" void PcHook_music_playlist_created(int* created)
+{
+    if (*created || !s.added)
+        return;
+    const char* list = PlatSetting(kSettingTicks);
+    cMusicSys* music = cAudioInterface_bxAudio();
+    for (int j = 0; j < s.added && !*created; j++)
+        *created = Listed(list, music->mSongName[s.first + j]);
 }
 
 extern "C" void PcHook_music_playlist_save(struct tSongMask* playlist)

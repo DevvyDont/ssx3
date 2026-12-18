@@ -493,8 +493,8 @@ enum { kTraceStates = 24 };     ///< a song's state changes logged at most (opt 
 const char* SongName(cMusicSys* m)
 {
     static char name[12];
-    if (!m || m->mCurrentSongNum < 0 || m->mCurrentSongNum >= 64)
-        return "-";
+    if (!m || m->mCurrentSongNum < 0 || m->mCurrentSongNum >= kMaxSongs || m->mCurrentSongNum >= m->mNumSongs)
+        return "-";     // round MI3: the host's 128 songs (the themes after the packs' songs were "-")
     memcpy(name, m->mSongName[m->mCurrentSongNum], 11);
     name[11] = 0;
     return name;

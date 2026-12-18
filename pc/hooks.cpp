@@ -65,8 +65,8 @@
 // player_reset_sound (pc/freeridemusic.cpp, round AU2).
 // speech_request (pc/net/announcer.cpp, round ANN).
 // music_pick (pc/musicorder.cpp, round SHF); options_sound_screen, options_sound_change (pc/options.cpp, round SHF).
-// music_songs, music_song_path, music_owned_songs, music_playlist_load, music_list_count, music_playlist_save,
-// music_preview, music_active_songs, music_ramp (pc/packmusic.cpp, rounds MI, MI2).
+// music_songs, music_song_path, music_owned_songs, music_playlist_load, music_list_order, music_playlist_save,
+// music_playlist_created, music_preview, music_active_songs, music_ramp (pc/packmusic.cpp, rounds MI, MI2, MI3).
 // Hooks shared by several features dispatch here: tick_input, tick_end and snd_update.
 #include "net/format.h"
 #include "net/jampickups.h"

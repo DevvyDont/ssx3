@@ -144,7 +144,7 @@ void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
             show_6F98(w, 0);
         }
     } else if (hash == GetHashValue32(str_free_songs)) {
-        if (mInStore == 0 || countBits_6F98(mOwnedSong) >= 6) {
+        if (mInStore == 0 || countBits_6F98(SONG_STORE(mOwnedSong)) >= 6) {
             show_6F98(w, 0);
         }
     } else if (hash == GetHashValue32(str_Menu0000)) {
@@ -182,7 +182,7 @@ void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
         for (i = 0; i < 6; i++) {
             if (hash == GetHashValue32(cFEStateRequestLine_freeSongWidgetNameTable[i])) {
                 mpFreeSongMarker[i] = (cUIIcon*)w;
-                if (mInStore != 0 && 6 - i > countBits_6F98(mOwnedSong)) {
+                if (mInStore != 0 && 6 - i > countBits_6F98(SONG_STORE(mOwnedSong))) {
                     show_6F98(w, 1);
                 } else {
                     show_6F98(w, 0);
@@ -230,7 +230,7 @@ static inline int countSel_7500(cFEStateRequestLine* self)
 {
     int n = 0;
     for (int i = 0; i < kMaxSongs; i++) {
-        n += (self->mOwnedSong >> i) & 1;
+        n += (SONG_STORE(self->mOwnedSong) >> i) & 1;
     }
     return n;
 }
@@ -762,7 +762,7 @@ static inline int countSel_001981F8(cFEStateRequestLine* self)
 {
     int n = 0;
     for (int i = 0; i < kMaxSongs; i++) {
-        n += (self->mOwnedSong >> i) & 1;
+        n += (SONG_STORE(self->mOwnedSong) >> i) & 1;
     }
     return n;
 }
@@ -835,7 +835,7 @@ static inline int countSel_UBT(cFEStateRequestLine* self)
 {
     int n = 0;
     for (int i = 0; i < kMaxSongs; i++) {
-        n += (self->mOwnedSong >> i) & 1;
+        n += (SONG_STORE(self->mOwnedSong) >> i) & 1;
     }
     return n;
 }
@@ -931,7 +931,7 @@ void cFEStateRequestLine::updateFreeSongMarkers()
     int i;
     int j;
     for (j = 0; j < kMaxSongs; j++) {
-        n += (int)((requestLine->mOwnedSong >> j) & 1);
+        n += (int)((SONG_STORE(requestLine->mOwnedSong) >> j) & 1);
     }
     for (i = 0; i < 6; i++) {
         if (requestLine->mpFreeSongMarker[i] != 0) {
@@ -1007,7 +1007,7 @@ void cFEStateRequestLine::updateHilightedSongInfo(int idx)
     }
     int n = 0;
     for (int j = 0; j < kMaxSongs; j++) {
-        n += (int)((mask >> j) & 1);
+        n += (int)((SONG_STORE(mask) >> j) & 1);
     }
     if (n < 6) {
         self->mpCost->setUnicodeStringByID(GetHashValue32(str_kT_OVRCMNFree));
@@ -1050,7 +1050,7 @@ void cFEStateRequestLine::buySong(int idx)
     int n = 0;
     int j;
     for (j = 0; j < kMaxSongs; j++) {
-        n += (int)((requestLine->mOwnedSong >> j) & 1);
+        n += (int)((SONG_STORE(requestLine->mOwnedSong) >> j) & 1);
     }
     int full = n >= 6;
     requestLine->mMoney = cBERewardInterface_buySong(cBE_getInterface_Fv(cBE_getBE(), 13), requestLine->mUserNum, requestLine->mCharID, idx, full);
@@ -1089,7 +1089,7 @@ void cFEStateRequestLine::showBuyPopup(int idx)
 #endif /* RETAIL_VTABLES */
     int n = 0;
     for (int i = 0; i < kMaxSongs; i++) {
-        n += (int)((mOwnedSong >> i) & 1);
+        n += (int)((SONG_STORE(mOwnedSong) >> i) & 1);
     }
     void* song = getSongTitle(idx);
     if (n >= 6) {

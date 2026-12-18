@@ -15,6 +15,10 @@
 //   SONG_PROFILE(m)  the memory card profile's 64-bit word of mask m (the character's iPlayList / iOwnedSongList:
 //                    SSX 3's songs only, exactly as the PS2 saves them; the host's packs' songs are kept in the PC's
 //                    settings by name: pc/packmusic.cpp). PS2: m.
+//   SONG_STORE(m)    the mask m as the lodge's store counts it (round MI3): SSX 3's songs only. The playlist screen
+//                    lists the packs' songs as owned, in the store too, but its free songs (the first 6 while fewer
+//                    are owned), their markers, the buy buttons, the help and the purchases count SSX 3's owned
+//                    songs alone, as on the PS2. PS2: m.
 // A host mask reads like the PS2's word where the code tests a bit, (m >> i) & 1, and combines masks with | & ~ ^.
 // It has no conversion to an integer, and a 64-bit word masked with it fails to compile, so no 64-bit use is missed.
 // C++98 (the host build's gnu++98).
@@ -94,6 +98,7 @@ typedef tSongMask tSongMaskS;
 #define SONG_S64(m) (m)
 #define SONG_U64(m) (m)
 #define SONG_PROFILE(m) ((m).Profile())
+#define SONG_STORE(m) (tSongMask((m).Profile()))
 #else
 enum { kMaxSongs = 64 };
 typedef ulong tSongMask;
@@ -104,6 +109,7 @@ typedef int64_t tSongMaskS;
 #define SONG_S64(m) ((int64_t)(m))
 #define SONG_U64(m) ((ulong)(m))
 #define SONG_PROFILE(m) (m)
+#define SONG_STORE(m) (m)
 #endif /* HOST && __cplusplus */
 
 #endif /* SOUND_SONGMASK_H */

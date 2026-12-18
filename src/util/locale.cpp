@@ -410,7 +410,7 @@ extern char str_empty_box[];
  * Clears the widget pointers, looks up the "checkbox" and "empty box" entries (cUITextureBank_getElementByHashname on the engine's
  * +0x58 table) shown in the mode boxes, and reads the player's character, the selected music mode
  * (cBERewardInterface_getRadioMode; going by the menu items' ids, probably 0 radio big, 1 request line, 2 big mountain, 3
- * playlist) and whether the playlist has any songs.
+ * playlist) and whether the playlist has any songs (on the host, a song pack's ticked song counts: pc/packmusic.cpp).
  *
  * @param engine   the UI engine
  * @param idx      player (user) number (On Tour userNum)
@@ -442,6 +442,7 @@ cFEStateAudioOptions::cFEStateAudioOptions(cUIEngine* engine, signed char idx, i
     void* ri = cBE_getInterface_Fv(cBE_getBE(), 13);
     mRadioMode = cBERewardInterface_getRadioMode(ri, mUserNum, mCharID);
     mCreatedRequestList = cBERewardInterface_getNumSongsInPlayList(ri, mUserNum, mCharID) > 0;
+    PC_HOOK(music_playlist_created, &mCreatedRequestList); // PC: the packs' ticked songs count (pc/packmusic.cpp)
 }
 #endif
 

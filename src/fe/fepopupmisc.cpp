@@ -2675,7 +2675,8 @@ void cFEStateRequestLine::ownSong(int bit)
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_getNumOwnedSongs);
 #ifdef SKIP_ASM
 /**
- * Counts the owned songs (the set bits of the 64-bit mask at +0x160).
+ * Counts the owned songs (the set bits of the 64-bit mask at +0x160): the store's count (SONG_STORE: on the host, SSX
+ * 3's songs alone; the song packs' songs, owned, are never counted).
  *
  * @param requestLine  the request-line state
  * @return the number of owned songs
@@ -2689,7 +2690,7 @@ int cFEStateRequestLine::getNumOwnedSongs()
     var_5 = 0;
     var_4 = 0;
     do {
-        temp_2 = (mOwnedSong >> var_4) & 1;
+        temp_2 = (SONG_STORE(mOwnedSong) >> var_4) & 1;
         var_4 += 1;
         var_5 += temp_2;
     } while (var_4 < kMaxSongs);
