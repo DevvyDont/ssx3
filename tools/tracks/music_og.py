@@ -23,9 +23,13 @@ big-endian):
 SSX 3's version 4 map: music_convert.py's docstring (the writer below lays it out the same way).
 
 The conversion: SSX (2000)'s nodes keep their numbers as sample nodes; a node played N times becomes N chained
-copies; each branch list is rebuilt over SSX 3's selector 0-127 (127 = SSX (2000)'s 99, the race leader's value) so
-every selector reaches the branch SSX (2000) would take, the node itself where none matches; a last node (no branch)
-goes to an exit node (no branch: the voice ends). One part entry (type 0) that every sample node names, one exit.
+copies; each branch list is rebuilt over SSX 3's selector byte 0-127 in SSX (2000)'s own units: the driver
+(pc/packmusic.cpp music_ramp) writes SSX (2000)'s own level, 0-99 (80 at a song's start, then the race place: the
+leader 99), as SSX (2000) passes it to its player (0x2280e8); a value above 99 (never the driver's: SSX 3's own
+one-update writes at a song's start) plays as 99. Every selector so reaches the branch SSX (2000) would take, the node
+itself where none matches. (Round MO rebuilt them for SSX 3's time ramp, 127 = SSX (2000)'s 99; the driver writes
+0-99 since round MI2, so the leader's 99 played as SSX (2000)'s 77 and the top variants never played: round MI4.) A
+last node (no branch) goes to an exit node (no branch: the voice ends). One part entry (type 0) that every sample node names, one exit.
 The events (ssx2000_events): 36 (the opening) the song's start (SSX (2000)'s event 0, as its race start plays it);
 0, 37, 12 the same start (--gate intro: SSX (2000) restarts it there on Mesa Blanca's start line) or its event 1
 (--gate main: the authored main-part entry); 9 (the last zone before the finish) its event 8 (its final-stretch
@@ -46,7 +50,7 @@ A_WAIT, A_BRANCH, A_RAMP = 2, 4, 6
 DIRECT = 0xFF << 16             # a branch item's data: the node number itself (not a group's n-th part)
 MAX_MAP = 25600                 # cMusicSys's map buffer (src/sound/bankmonitor.cpp)
 OG_TOP = 99                     # SSX (2000)'s selector: 99 - (place - 1) * 99 / (riders - 1) (0x1f85a0), 80 at start
-V4_TOP = 127                    # SSX 3's selector (PATH_setVolume(..., 0x7F) on every song)
+V4_TOP = 127                    # SSX 3's selector byte (PATH_setVolume: 0-127)
 
 # Title and performer per song, from SSX (2000)'s own credits (the player's disc: DATA/LANG/AMERICAN.LOC, the same
 # text in SLUS_200.95's credits block); the key is the map's name. Slaybreak and Pipedream have no credit of their own
@@ -135,11 +139,12 @@ def og_choice(branches, sel):
 
 
 def v4_branches(branches, self_node, remap):
-    """SSX (2000)'s branch list over SSX 3's selector 0-127 (selector s plays as SSX (2000)'s round(s * 99 / 127)):
-    contiguous (lo, hi, node) ranges; where no branch matches, SSX (2000) plays the node again (self_node)."""
+    """SSX (2000)'s branch list over SSX 3's selector byte 0-127 in SSX (2000)'s units (selector s plays as SSX
+    (2000)'s min(s, 99): the driver writes SSX (2000)'s own level): contiguous (lo, hi, node) ranges; where no branch
+    matches, SSX (2000) plays the node again (self_node)."""
     out = []
     for s in range(V4_TOP + 1):
-        og = (s * OG_TOP + V4_TOP // 2) // V4_TOP
+        og = min(s, OG_TOP)
         t = og_choice(branches, og)
         t = self_node if t is None else remap(t)
         if out and out[-1][2] == t:
@@ -375,10 +380,9 @@ def selftest():
     v4, info = convert_map(bytes(d), table)
     m = check_converted(v4, new)
     n = m["nodes"]
-    # node 1 plays twice: copy 3, then the branches; 50..59 (SSX 3's 64..76) replay the copy
+    # node 1 plays twice: copy 3, then the branches in SSX (2000)'s units; 50..59 replay the copy; 100..127 play as 99
     assert n[1]["br"] == [(0, 127, 3)], n[1]["br"]
-    assert [b[2] for b in n[3]["br"]] == [2, 3, 0] and n[3]["br"][0][0] == 0 and n[3]["br"][-1][1] == 127
-    assert n[3]["br"][1] == (64, 76, 3), n[3]["br"]
+    assert n[3]["br"] == [(0, 49, 2), (50, 59, 3), (60, 127, 0)], n[3]["br"]
     assert n[2]["br"] == [(0, 127, 5)] and n[5]["type"] == -1 and not n[5]["br"] and n[4]["type"] == 0
     assert [x["type"] for x in n[:4]] == [1, 2, 3, 2]
     ev = {k: items for k, items in m["events"]}

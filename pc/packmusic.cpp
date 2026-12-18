@@ -61,7 +61,8 @@
  * - Development switches: SSX3_DEV_SONG=<song> (every pick plays that song), SSX3_DEV_PREVIEW=<song>@<update>[,...]
  *   (cMusicSys::PreviewSong of that song at that audio update in the front end, "end" a pack song's preview's end as
  *   leaving the screen does: the preview's trace without the menus), SSX3_DEV_MUSIC_NODES=1 (the song's path nodes
- *   and the variants' level, logged as they change).
+ *   and the variants' level, logged as they change), SSX3_DEV_MUSIC_LEVEL=<0-99> (a pack song holds that level while
+ *   riding, in place of the place / boost rules: 99 plays the leader's variants).
  */
 #define SKIP_ASM 1
 #define HOST 1
@@ -146,7 +147,7 @@ struct sDrive {
     cSongInstance* instance;            ///< the song the level was last set for
     int state;                          ///< the game state at the last update
     int level;                          ///< the level last set (-1: none)
-    int rule;                           ///< the rule last set (0 start, 1 random, 2 place, 3 boost; -1 none)
+    int rule;                           ///< the rule last set (0 start, 1 random, 2 place, 3 boost, 4 dev; -1 none)
     unsigned long long rng;             ///< the random level's generator (0: not seeded)
 };
 
@@ -383,11 +384,26 @@ void SetLevel(cMusicSys* m, int level, int rule, const char* detail)
 {
     if ((rule != s.drive.rule || (Trace() && level != s.drive.level)))
         HostLog("music", "variants: level %d (%s%s) at race tick %d", level,
-                rule == 0 ? "a song's start" : rule == 1 ? "random" : rule == 2 ? "the place" : "the boost meter",
+                rule == 0 ? "a song's start" : rule == 1 ? "random" : rule == 2 ? "the place"
+                : rule == 3 ? "the boost meter" : "SSX3_DEV_MUSIC_LEVEL",
                 detail, PcRaceTick());
     s.drive.level = level;
     s.drive.rule = rule;
     m->SetVolume(level);
+}
+
+/** SSX3_DEV_MUSIC_LEVEL=<0-99> (a test switch): the level a pack song holds while riding (-1: the game's rules). */
+int DevLevel()
+{
+    static int level = -2;
+    if (level == -2) {
+        const char* e = getenv("SSX3_DEV_MUSIC_LEVEL");
+        level = e && *e ? atoi(e) : -1;
+        level = level > 99 ? 99 : level < -1 ? -1 : level;
+        if (level >= 0)
+            HostLog("music", "SSX3_DEV_MUSIC_LEVEL: pack songs hold level %d while riding (a test switch)", level);
+    }
+    return level;
 }
 
 /** Tricky's rand() % 100, from this file's own generator (xorshift64*, seeded from BXrandom's state: read only). */
@@ -691,6 +707,10 @@ extern "C" int PcHook_music_ramp(struct cSSXAudio* audio)
     s.drive.state = state;
     if (!riding) {
         SetLevel(m, s.drive.level, s.drive.rule, "");      // held (the start's 80, or the random one)
+        return 1;
+    }
+    if (DevLevel() >= 0) {
+        SetLevel(m, DevLevel(), 4, "");
         return 1;
     }
     cAI* ai = (cAI*)cAudioInterface_getAI();
