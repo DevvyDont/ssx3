@@ -565,6 +565,7 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     unsigned int off = 0, len = 0;
     PcTracksRaceClear();
     PcTracksSoundsLoad(world, path);    // Tricky's course sounds (pc/tracks/sounds.cpp): their own members
+    PcTracksMusicLoad(world);           // round MI5: its music markers, from the song folders (pc/tracks/music.cpp)
     snprintf(want, sizeof want, "data/worlds/%s.beh", world);
     if (!FindMember(path, want, &off, &len)) {
         HostLog("tracks", "%s: no behaviour member (no reset volumes)", world);
@@ -880,6 +881,7 @@ extern "C" void PcTracksRaceClear(void)
 {
     PcTracksHitsClear();
     PcTracksSoundsClear();
+    PcTracksMusicClear();
     PcTracksResetClear();
     PcTracksCatchupClear();
     PcTracksTubeCamClear();
@@ -2187,6 +2189,16 @@ int LapsOn(void)
            (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_RACE ||
             cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_SLOPESTYLE || PcFreeRideStandalone() ||
             PcFreestyleJam() || PcNetFreeRideOn());
+}
+
+/**
+ * Round MI5 (pc/tracks/music.cpp, presentation): the passes the course is ridden while the laps are on (LapsOn), else
+ * 1, and the lap's length in @p lapLength (cm). Read only.
+ */
+extern "C" int PcTracksLapPasses(float* lapLength)
+{
+    *lapLength = sRace.lapLength;
+    return LapsOn() ? sRace.lapPasses : 1;
 }
 
 /**

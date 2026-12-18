@@ -503,9 +503,12 @@ def convert_songs(big, songs, out, gate="intro", prefix="O", folder="data/audio/
 
 def convert_disc(disc, out, log=print, gate="intro"):
     """SSX (2000)'s event songs from the player's disc (importers/og/disc.py Disc: a .bin, an .iso or a folder) into
-    @p out (the pack's DATA/AUDIO/SSX2000: convert_pack.py's). @return [file names written]."""
+    @p out (the pack's DATA/AUDIO/SSX2000: convert_pack.py's), and the courses' music markers (music_markers.py,
+    round MI5: MARKERS.INF). @return [file names written], MUSIC.INF last."""
     big = disc_source(disc, "DATA/AUDIO/MUSIC.BIG")
-    return convert_songs(big, read_inf(disc.read("DATA/CONFIG/MUSIC.INF")), out, gate, log=log)
+    names = convert_songs(big, read_inf(disc.read("DATA/CONFIG/MUSIC.INF")), out, gate, log=log)
+    import music_markers                    # round MI5: the courses' music markers (this folder is on sys.path)
+    return music_markers.add_to(names, disc, out, "ssx", log)
 
 
 if __name__ == "__main__":

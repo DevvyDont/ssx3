@@ -52,7 +52,9 @@
  *   0x2280e8), here through the same selector (cMusicSys::SetVolume -> PATH_setVolume), written at every update in
  *   place of the ramp's. Both leave the level alone in one mode they number 10 (not identified; here the boost rule
  *   applies there too). The focus rider is the sound system's (GetFocusRider(-1); the watched rider while
- *   spectating: snd_focus_rider).
+ *   spectating: snd_focus_rider). Round MI5: the hook first runs an imported course's music markers, for every song
+ *   (pc/tracks/music.cpp PcTracksMusicTick: the source course's race-line music codes, the zone and final-stretch
+ *   states SSX 3's world painter sends on its own courses).
  * - Determinism: every hook here runs in the sound subsystem (presentation: outside the rollback set and the state
  *   hash). The game's state is only read (the riders' place and boost meter, the counts, the game state); the random
  *   level comes from this file's own generator (seeded once from BXrandom's state: read, never drawn). With or without
@@ -92,6 +94,7 @@ extern "C" double atof(const char* s);
 
 extern "C" void PcPackMusicDevPick(cMusicSys* m);
 extern "C" void PcPackMusicSndUpdate(struct cSSXAudio* audio);
+extern "C" void PcTracksMusicTick(struct cSSXAudio* audio, int pack);  // pc/tracks/music.cpp (round MI5)
 extern "C" void SNDSYS_entercritical(void);
 extern "C" void SNDSYS_leavecritical(void);
 extern "C" unsigned char PATHI_players[];        // the Pathfinder players (4 x 0x928: src/ealib/seg_2B4578.c)
@@ -686,6 +689,7 @@ extern "C" void PcHook_music_active_songs(struct cMusicSys* m)
 extern "C" int PcHook_music_ramp(struct cSSXAudio* audio)
 {
     cMusicSys* m = audio;
+    PcTracksMusicTick(audio, PlayingPackSong(m) >= 0);  // round MI5: an imported course's music markers, every song
     if (PlayingPackSong(m) < 0) {
         s.drive.instance = 0;
         s.drive.level = -1;

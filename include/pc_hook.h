@@ -862,7 +862,8 @@ PC_HOOK_DECL(music_playlist_created, (int* created));
  * music_active_songs (cMusicSys::SetActiveSongs, the list set): an empty list (a playlist of a pack's songs only, the
  * pack removed) gets Radio BIG's songs, where the PS2's next pick would never end (NextActiveSong); music_ramp
  * (cSSXAudio::UpdateMusicRamp, its start): nonzero while a pack song plays, whose variants follow its game's rule
- * (SSX Tricky's: the focus rider's place, or the boost meter alone). Presentation only: the sound subsystem's. */
+ * (SSX Tricky's: the focus rider's place, or the boost meter alone); first, on an imported course, its music markers
+ * send the zone states (round MI5, pc/tracks/music.cpp). Presentation only: the sound subsystem's. */
 PC_HOOK_DECL_INT(music_preview, (struct cMusicSys* music, int song));
 PC_HOOK_DECL(music_active_songs, (struct cMusicSys* music));
 PC_HOOK_DECL_INT(music_ramp, (struct cSSXAudio* audio));

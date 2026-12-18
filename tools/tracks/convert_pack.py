@@ -13,7 +13,7 @@ importer, the compiler once per event mode, tools/pc/track_fe.py), so a pack hol
 builds/x/tracks. DIR is the pack's folder, a mount of the game's file overlay (host/plat/overlay.c):
 
     DIR/DATA/WORLDS/<ENGINE>_F.BIG, _R.BIG, _S.BIG, <ENGINE>.JSON, <ENGINE>.SSH   (per course)
-    DIR/DATA/AUDIO/TRICKY/<SONG>.MPF, .MUS, MUSIC.INF                              (--pack tricky: its songs)
+    DIR/DATA/AUDIO/TRICKY/<SONG>.MPF, .MUS, MUSIC.INF, MARKERS.INF                 (--pack tricky: its songs)
     DIR/manifest.json                                                              (written after each course)
 
 Converted courses are game data from the player's disc (hard rule 1): never in git, a zip or a download.
@@ -58,7 +58,9 @@ The manifest (rounds TN and TO depend on its fields):
   hash of DATA/AUDIO/TRICKY's files>, "files": {"<name>": "<hex>", ...}, "converter": "<converter version>"}. Built in
   DIR.work/music, then moved into place whole (its MUSIC.INF last); kept when this converter built it and its files
   are intact. A failure is logged and leaves no "music" (the courses' exit code is unchanged). --no-music skips it
-  (the race server's packs: songs are presentation only). No progress line of its own.
+  (the race server's packs: songs are presentation only). No progress line of its own. Round MI5: the folder also
+  holds MARKERS.INF, the courses' music markers (music_markers.py: the race lines' music codes, presentation beside
+  the songs: the courses' files are unchanged).
 - Round AK: "board", on a track only: the content hash whose online boards this conversion keeps (BOARDS_KEPT: one
   that changed only what is drawn); none when the track's boards are its own (LEADERBOARDS.md 14.5).
 Standard library only; no timestamps or absolute paths in the output.
@@ -82,7 +84,9 @@ NOT_CONVERTER = {"selftest.py", "contact_sheet.py", "t0_devcopy.py"}
 # Round MI2: the songs' converters, shipped (--sources) but outside the converter version: the songs are presentation
 # only, so a change to them never makes the courses "need updating". The songs carry their own version (music_version:
 # these and the discs' readers), in the manifest's "music" entry.
-MUSIC_SOURCES = {"music_convert.py", "music_og.py"}
+MUSIC_SOURCES = {"music_convert.py", "music_og.py", "music_markers.py"}
+# Round MI5: the archives' readers the songs' courses' music markers use (music_markers.py), in the songs' version too.
+MUSIC_READERS = {"importers/tricky/cofb.py", "importers/tricky/refpack.py", "importers/og/bigf.py"}
 
 # The packs: the disc's serial, the importer, the courses (the importer's names) in the menu's order (track_fe.py's
 # ORDER argument: tools/pc/play.sh's TRICKY_ORDER / OG_ORDER), and each course's event modes.
@@ -196,7 +200,8 @@ def converter_version():
 
 def music_files_src():
     """{relative path: absolute path} of the songs' converters and the discs' readers they use (round MI2)."""
-    names = sorted(MUSIC_SOURCES) + sorted({p["music"]["disc"] for p in PACKS.values() if p.get("music")})
+    names = sorted(MUSIC_SOURCES) + sorted({p["music"]["disc"] for p in PACKS.values() if p.get("music")} |
+                                           MUSIC_READERS)
     return {"tracks/" + n: os.path.join(HERE, *n.split("/")) for n in names}
 
 
@@ -575,8 +580,9 @@ def convert_music(pack, image, out, work, version, log):
         os.replace(os.path.join(tmp, n), os.path.join(dst, n))
     shutil.rmtree(tmp, ignore_errors=True)
     files = music_files(out, m["folder"])
-    log.write("music: %d songs in place\n" % ((len(files) - 1) // 2))
-    return {"songs": (len(files) - 1) // 2, "hash": content_hash(files),
+    songs = sum(1 for n in files if n.upper().endswith(".MPF"))     # a map, a stream each; MUSIC.INF, MARKERS.INF
+    log.write("music: %d songs in place\n" % songs)
+    return {"songs": songs, "hash": content_hash(files),
             "files": {n: file_hash(f) for n, f in files.items()}, "converter": version}
 
 

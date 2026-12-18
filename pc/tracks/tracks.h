@@ -85,6 +85,22 @@ void PcTracksCameraRestore(void);
 /** The event's own location while a track holds location 22 (the host event it was entered from), else -1. */
 int PcTracksHostLocation(void);
 
+struct cSSXAudio;
+/** Round MI5 (pc/tracks/music.cpp): world @p world's music markers, from the packs' song folders (MARKERS.INF). */
+void PcTracksMusicLoad(const char* world);
+/** Round MI5: no music markers (the track left). */
+void PcTracksMusicClear(void);
+/**
+ * Round MI5: the music markers against the focus rider, each audio update in game (hook music_ramp); @p pack 1 when the
+ * song playing is a pack's.
+ */
+void PcTracksMusicTick(struct cSSXAudio* audio, int pack);
+/**
+ * Round MI5: the passes a lap course is ridden (1 on other courses) and, in @p lapLength, its lap's length (cm): the
+ * distance left carries the laps still to ride (hook track_path_dist).
+ */
+int PcTracksLapPasses(float* lapLength);
+
 /** The dev selector at the game module's start (hook game_start): enters location 22 for the host event. */
 void PcTracksDevGameStart(void);
 

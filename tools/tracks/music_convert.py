@@ -493,7 +493,8 @@ def convert_songs(big, songs, out, table=(), variants="tricky", prefix="T", fold
 def convert_disc(disc, out, log=print, variants="tricky"):
     """SSX Tricky's event songs from the player's disc (importers/tricky/disc.py Disc: an image or a folder) into
     @p out (the pack's DATA/AUDIO/TRICKY, convert_pack.py's): the maps converted, the streams as they are, the titles
-    and artists from the jukebox's table in the game's ELF. @return [file names written]."""
+    and artists from the jukebox's table in the game's ELF; the courses' music markers (music_markers.py, round MI5:
+    MARKERS.INF). @return [file names written], MUSIC.INF last."""
     serial = disc.system_cnf()[0]
     big = disc_source(disc, "DATA/AUDIO/MUSIC.BIG")
     songs = read_inf(disc.read("DATA/CONFIG/MUSIC.INF"))
@@ -504,7 +505,10 @@ def convert_disc(disc, out, log=print, variants="tricky"):
         table = []
     if not table:
         log("the jukebox's table was not found: the songs have no artists")
-    return convert_songs(big, songs, out, table, variants, log=log)
+    names = convert_songs(big, songs, out, table, variants, log=log)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # round MI5: the courses' music markers
+    import music_markers
+    return music_markers.add_to(names, disc, out, "tricky", log)
 
 
 def main():
