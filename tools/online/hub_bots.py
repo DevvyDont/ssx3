@@ -266,8 +266,8 @@ def tv_match(args, role, token, kind, d):
         me["voted"].add(m.get("id"))
         pick = tv_pick(args, len(me["voted"]) - 1, v)
         if pick is not None:
-            def cast():
-                time.sleep(1.0)
+            def cast():         # (round MF: the k-th bot 0.6 k s later: two votes in one event poll made the game's
+                time.sleep(1.0 + 0.6 * [r for r in args.roles.split(",") if r].index(role))     # same line twice)
                 st, _ = call(args.hub, "POST", f"/v1/matches/{m.get('id')}/vote", {"option": pick}, token)
                 say(role, f"voted option {pick} in match {m.get('id')} ({st})")
             threading.Thread(target=cast, daemon=True).start()
