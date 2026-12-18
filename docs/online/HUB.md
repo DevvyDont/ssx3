@@ -4714,13 +4714,13 @@ as a party's Race Again reads it: SOCIAL.md 4.7), or who searched again meanwhil
   "format": "jam", "events": ["bigair", "superpipe"],     // the format stays; the events: the riders' overlap
   "last_race": 41,
   "next_in_ms": 45000,                 // -1 until the first rider is back; then the time to the next vote at the latest
-  "members": [{..., "host": false, "where": "results"},   // results | back | again
+  "members": [{..., "host": false, "where": "results"},   // results | back | again | watching (round ML)
               {..., "where": "left"}]}}                   // left: the riders who left the match (listed until the next)
 ```
 
 | Call | What | Reply / errors |
 |---|---|---|
-| `POST /v1/lobbies/{id}/back` | the client's lobby screen opened after the race (send it once, as the screen shows): `where` results -> back; the first one starts the `--again-wait` count | `{lobby}` |
+| `POST /v1/lobbies/{id}/back` | the client's lobby screen opened after the race (send it once, as the screen shows): `where` results -> back; the first one starts the `--again-wait` count. Round ML (70): `{watching: true}` when a watch of the match's replay starts from the lobby (`where` watching, from results, back or again: a Go again is cleared); `{watching: false}` (or no body) after it: watching -> back | `{lobby}` |
 | `POST /v1/lobbies/{id}/again {yes: true}` | Go again (`where` again; counts as back) | `{lobby}`; 409 "Your group's next match has started." |
 | `POST /v1/lobbies/{id}/again {yes: false}` or `/leave` | Leave: out, to the Play tab, no penalty | `{lobby: {state: "none"}}` |
 | `GET /v1/lobbies/{id}/look` | as today | |
@@ -4729,15 +4729,19 @@ as a party's Race Again reads it: SOCIAL.md 4.7), or who searched again meanwhil
 (`back` and `again` on a private lobby: 409 "Only a match lobby has that.")
 
 **The next vote** starts when every rider picked Go again, or `--again-wait` (45 s) after the first rider got back,
-whichever comes first (with nobody back, 75 s of results first). The lobby turns `starting`; its Go again riders get
-`match.found` (a vote with `from_lobby` true); its free slots are open to matchmaking's searchers in the format (63.5),
-and a Race's AI fills the rest. Riders still on the results, or back without a pick, are **left out**: `lobby.left
-{reason: "Your group started the next race."}` (the Play tab; they can search again); their later `back` is 409.
+whichever comes first (with nobody back, 75 s of results first). The lobby turns `starting`; its riders back in it
+get `match.found` (a vote with `from_lobby` true), Go again or not (round ML, section 70: TV1 took only the Go again
+riders); its free slots are open to matchmaking's searchers in the format (63.5), and a Race's AI fills the rest.
+Riders still on the results (or watching the replay: round ML, 70) are **left out**: `lobby.left {reason: "Your
+group started the next event."}` (the Play tab; they can search again), or `"Your match lobby closed."` when no next
+vote starts (too few riders back, below); their later `back` is 409.
 A joiner becomes a member when the vote is decided. After that race, `lobby.updated` again (`where` results for all).
 
-**Too few riders:** a Jam or Showoff with one rider who wants to go again (the other left) puts that rider back in the
-queue for the same format and its own events at once (`lobby.left` "Too few riders to go again: searching again.",
-`queue.status` searching); a lobby left empty closes. The match lobby's riders leaving its vote leave the lobby too.
+**Too few riders:** a Jam or Showoff (round MF: a Race too) with one rider who wants to go again (the other left)
+puts that rider back in the queue for the same format and its own events at once (`lobby.left` "Too few riders to go
+again: searching again.", `queue.status` searching); so does the timer with one rider back (round ML), the riders on
+the results told the lobby closed; a lobby left empty closes. The match lobby's riders leaving its vote leave the
+lobby too.
 
 **Ratings:** every match is rated as today; a match lobby's next races are recorded with `from_lobby` 1, so the
 private lobby pair guard (RANKED.md 20: 5 rated results a pair a day) counts them. The first match counts as Quick
@@ -4765,7 +4769,8 @@ the checks keep working (they pin `--track` or run mixed).
 **The hub log:** `match N: Jam (bigair): A, B; the vote: X | Y | Random; 15 s, 4 open`, `match N: B joined the vote
 (3 of 6 ...)`, `match N: the vote ended[ early]: X 2, Y 0, Random 1; the winner: X[ (a tie: drawn)][, drawn: Z]
 [type:loc]`, `match N: A left the vote`, `match N: closed (...)`; `lobby C: the match lobby of race N`, `lobby C: A is
-back first`, `... goes again`, `... left out (results)`, `match N: lobby C goes again (Jam): ...`.
+back first`, `... goes again`, `... left out (results): the next event started` (or `: the lobby closed`), `match N:
+lobby C goes again (Jam): A, B[ (back without a pick: B)]; ...`.
 **The admin socket:** `races` lists the open votes (time left, the ballot, the votes) and the match lobbies (each
 rider's `where`).
 **Clocks and timers:** the votes and the match lobbies run on `time.monotonic` (this PC's wall clock steps: 62); a
@@ -4804,10 +4809,11 @@ race end  race.results {results: {race_id: 41, matchmade: true, ...}}
                          C results, D left]}}
 +8 s      (A: POST /v1/lobbies/7/back)  lobby.updated {next_in_ms: 45000, members: [A back, ...]}
 +10 s     (A: POST /v1/lobbies/7/again {yes: true})  lobby.updated {members: [A again, B results, C results]}
-+12 s     (B: back, again)  lobby.updated {members: [A again, B again, C results]}
-+53 s     lobby.updated {state: starting, members: [A again, B again]}
-          lobby.left {reason: "Your group started the next race."}          // to C
++12 s     (B: back)  lobby.updated {members: [A again, B back, C results]}
++53 s     lobby.updated {state: starting, members: [A again, B back]}
+          lobby.left {reason: "Your group started the next event."}         // to C
           match.found {match: {id: 42, from_lobby: true, vote: {state: voting, open_slots: 4, ...}}}   // to A, B
+                                                                  // (round ML: B votes too, back without a pick)
           ... as above; a searcher may join; the next race's results bring lobby.updated again
 ```
 
@@ -5073,3 +5079,61 @@ The play-test reports on 0.9.4 (fork issue #104) and what each rider sees now: T
   and track_check.sh (no hub queue: offline, a descriptor); release_race.sh (the box's image): its 2 clients search
   Race (the default pick), so their Race now forms when the second searches (2 humans + 4 AI, no 60 s); ranked_check.sh
   (its qm and jam cases start 3 clients 2 s apart: the third joins the first two's vote).
+
+## 70. ML: the match lobby's timer takes the riders back in it (round ML, 2026-12-18)
+
+What the live 0.9.4 hub did and the rule now: TRACKVOTE.md 14. The code:
+- **The hub** (tools/online/hub_stub.py `mm_lobby_next`): the riders whose `where` is `again` or `back` vote (TV1
+  took only `again`). The ones still on `results` are removed with `MM_LATE_NEXT` ("Your group started the next
+  event.") when the vote starts, or with `MM_LATE_CLOSED` ("Your match lobby closed.") when fewer than LINEUPS'
+  fewest (2) are back: then the one back goes through `mm_requeue` ("Too few riders to go again: searching again.",
+  `queue.status` searching), or with nobody back the lobby closes. The log: `lobby C: A left out (results): the next
+  event started` (or `: the lobby closed`); `match N: lobby C goes again (Jam): A, B (back without a pick: B); the
+  timer, 45 s after the first rider back; the vote: ...`, or `everyone picked` (the seconds by the monotonic clock:
+  the log's wall times step, 62). `mm_lobby_check` (every rider picked: the vote at once) is unchanged.
+- **The game** (pc/hub): a rider back in the match lobby takes the vote's `match.found` the same way as a Go again
+  rider (hublobby.cpp's lobby screen opens Match found on any `kPcHubMatchFound`), so that needed no change. The late
+  rider's note shows the hub's reason: hub.cpp's `lobbyGone` keeps it (a `lobby.left` from a match lobby whose
+  reason says "next" or "lobby closed", or none, for a rider on the results or back: an older hub's back riders),
+  `PcHubTakeLateNote(text, size)` hands it to the Play tab, `PcHubLateNote(text, ...)` shows it with OK and Search
+  again.
+- **The Fake** (hubfake.cpp): `tvTimer` arms the match lobby's timer at its first rider back (45 s; `trackvote:short`
+  20 s); `tvNext` takes the riders back and going again (fewer than two at the timer: back to searching);
+  `trackvote:closed` sends the closed reason; a lone Go again in a Race goes back to searching too (round MF's two
+  humans, which the Fake hadn't followed).
+- **A replay watch from the lobby** (TRACKVOTE.md 14): the hub's `mm_back(lb, acc, watching)` takes `back
+  {watching: true}` from a rider on `results`, `back` or `again` (`where` `watching`; a Go again cleared; log `lobby
+  C: A watches the replay (again: its Go again cleared)`) and `{watching: false}` (or no body) from `watching` (`back`;
+  `A is back from the replay`). `mm_lobby_check` counts only `again` riders as picked and `mm_lobby_next` takes only
+  `again` and `back`, so a watching rider holds no vote and is left out at the timer as a rider on the results (log
+  `left out (watching)`). The game: hubreplays.cpp's `PcHubWatchStart` from the Last match band calls
+  `PcHubLobbyWatch(true)` (hub.cpp: the back request with `watching` true, `where` set at once; hubhttp.cpp sends the
+  body, parses `watching` as `kPcHubWhereWatching`); hublobby.cpp's lobby screen calls `PcHubLobbyWatch(false)` when
+  it is up with you watching and no watch under way (the watch ended, or its download or opening failed), and its Go
+  again waits until then. `PcHubWatchReturn` opens the Play tab instead of the lobby screen when a match lobby's
+  watch ends with the lobby gone (`back from replay C: left; the Play tab (the match lobby is gone)`), where the late
+  rider's note shows the hub's words (`lobbyGone` counts a watching rider as late). The roster's line and the chip say
+  "Watching". The Fake: back's flag sets watching or back; at its timer you, on the results or watching, are left
+  out with the hub's words.
+- **Checks:** the hub's self-test (every suite OK). trackvote's new cases (66 checks, 14 new and 1 changed; the old
+  `mm_lobby_next` fails the timer's 10, a hub that ignores back's body the watch's 5): at 45 s a Jam's rider back
+  without a pick votes with the Go again rider and rides the next event, the one still on the results is left out with
+  the next event's words, the log names both; a Race lobby at 45 s with one going again and one back: both vote; nobody
+  back by the 75 + 45 s: the lobby closes, each told "Your match lobby closed."; the one back leaves, the others on the
+  results told the same at 45 s; a Showoff with one back and one on the results: the one back searches again, the other
+  told the lobby closed; every rider picked: the log says `everyone picked`; a rider watching (back `{watching: true}`)
+  at 45 s is left out with the next event's words while the other two vote, and its later back is 409; Go again, then
+  Watch: the Go again is cleared, so the other's Go again starts nothing, and back from the watch then Go again starts
+  the vote at once; a Showoff's rider watching at 45 s is told the lobby closed while the one going again searches.
+  Updated: MF's case of a Race lobby at its 45 s with one rider going again (its other rider was back, so now it votes;
+  the case keeps one going again and one on the results). trackvote_check.sh PASSED (44 checks; its new phase 3: after
+  race 2 TvRider1, a real Linux game client, stays on the match lobby's screen without Go again while the bots go again;
+  at the timer (`the timer, 45 s after the first rider back`) its screen opens the vote, it votes, rides race 3 with the
+  bots and nobody is left out; phase 4: after race 3 the bots leave and TvRider1 watches race 3's replay from the Last
+  match band, the hub logs `TvRider1 watches the replay (back)`, 25 s later the timer `TvRider1 left out (watching): the
+  lobby closed`, and the watch ends on the Play tab with "Your match lobby closed." and no back sent). Fake dumps on
+  Linux (640x448): the match lobby with you Back (no pick) and "Next vote 0:04", then the timer's vote open with you in
+  it (`trackvote:short`); the late rider's note with each text (`trackvote:late`, `trackvote:closed`); the roster with a
+  rider Watching (`trackvote:watching`). The gates on fork 58e8447c + ML: the determinism audit (-O0, -O2, both hosts) 0
+  findings, traps 0, ODR in its baseline, fmt, override 0, pun at the baseline; elf_check byte-identical; the win32 and
+  Linux hosts link at -O0 and -O2.

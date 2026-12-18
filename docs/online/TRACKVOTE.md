@@ -113,15 +113,21 @@ results card, with no host and nothing to set. The Race Again vote goes away.
 - **The roster shows where each rider is:**
   - **Results:** still on the game's results, or loading back. The client tells the hub when its lobby screen opens.
   - **Back:** in the lobby, not picked yet.
+  - **Watching:** watching the match's replay from the lobby's Last match card. It counts as Results until the watch
+    ends. *(Round ML: section 14.)*
   - **Go again** or **Left.**
 - **The next vote starts** when every rider has picked, or 45 s after the first rider got back, whichever comes first.
   The timer means one rider who stays on the results can't hold the room.
-- **Riders still on Results when it starts** are left out of the next match. When they get back they land on the
-  Play tab: "Your group started the next event." They can search again.
+- **Every rider back in the lobby is in the next vote**, whether they picked Go again or not: the group stays
+  together unless someone leaves. Go again only starts it sooner (once everyone has picked). *(Round ML: section 14.)*
+- **Riders still on Results when it starts**, or watching the replay, are left out of the next match. When they get back
+  they land on the Play tab: "Your group started the next event." They can search again. When no next match starts (too
+  few riders back, or nobody), they read "Your match lobby closed." instead.
 - **Free slots:** the next vote is an open match (section 5). Matchmaking fills the slots of riders who left, and in a
   Race the AI riders fill the rest.
 - **Too few riders:** a Showoff or a Jam left with one rider who wants to go again puts that rider back in the queue
-  for the same format, without waiting for the lobby. *(Round MF: a Race too: section 13.)*
+  for the same format, without waiting for the lobby. *(Round MF: a Race too: section 13. Round ML: at the timer,
+  one rider back, Go again or not, goes back to the queue the same way.)*
 - **The format stays** (a Race lobby stays a Race lobby, a Jam a Jam). The trick events are the overlap of the riders
   still in it.
 - **Ratings:** every match is rated as today. The private lobby guard (5 rated results a pair a day: RANKED.md 20)
@@ -200,8 +206,8 @@ something the design left open, or differs:
 - **The reveal:** after `match.decided` the race's own `match.found` (`starts_in_ms` 2000) and `race.ready` 2 s later.
 - **The match lobby** is made at the first voted match's end; its later races count as a lobby's (`from_lobby` 1) for
   the pair guard, the first match as Quick Match. The vote starts with its Go again riders; riders back without a
-  pick when the timer ends are left out like those on the results ("Your group started the next event."). The lobby
-  state during the next vote and race is `starting`.
+  pick when the timer ends are left out like those on the results ("Your group started the next event."). *(Round ML
+  changed that: the riders back vote too; section 14.)* The lobby state during the next vote and race is `starting`.
 - **A mixed match** now gets a random track from the pool (never a Marathon) instead of each event's first course,
   so the checks that ride Quick Match pin `--track` (as they did) for a fixed course.
 - **Not built (TV2 or later):** the game's screens; the client sending the header; the Fake's scripts.
@@ -240,7 +246,8 @@ The code and its API: HUB.md 65. What the game shows, and where the build chose 
   it opened (`back`) once per event.
 - **The next vote** opens Match found's vote with the riders who went again (and joiners), as any match.found.
 - **The late rider:** riders still on the results when the group's next vote starts land on the Play tab with
-  "Your group started the next event." [OK] [Search again] (no toast). Too few riders to go again: the toast "Too few
+  "Your group started the next event." [OK] [Search again] (no toast). *(Round ML: the note shows the hub's words,
+  "Your match lobby closed." when no next event started; section 14.)* Too few riders to go again: the toast "Too few
   riders to go again: searching again." and the Play tab searching.
 - **Done in round GE** (HUB.md 66): the hub's reason strings say "event" ("Your group started the next event.",
   "Your party went on to the next event without you"); the mixed match's fallback says "Go again" / "Votes to go again".
@@ -305,3 +312,35 @@ private lobby's). The code and its checks: HUB.md 69.
   - the profile's rows for a backcountry race read "Race" (the rows carry no location: TODO);
   - Race Again for older clients (a match of one no longer forms);
   - the Play tab's Searching chips (round SP's).
+
+## 14. ML as built (the timer takes the riders back in the lobby; 2026-12-18)
+
+The live 0.9.4 hub's log: after a Showoff both riders came back to the match lobby, neither pressed Go again, and when
+the 45 s ran out the hub left both out (its log: `left out (back): the next race started`) and closed the lobby. Both
+landed on the Play tab with "Your group started the next event.", though nothing had started, and searched again by
+hand. The code and its checks: HUB.md 70.
+- **The cause:** the timer's next vote took only the Go again riders and left out everyone else, the riders back in
+  the lobby too (TV1's choice, section 11), against section 7 (only the riders still on the results are left out)
+  and the user's ask behind the match lobby (the group stays together unless someone backs out).
+- **The rule now:** when the timer ends, every rider back in the lobby goes into the next vote, Go again or not. Only
+  the riders still on the results are left out. Go again still starts the vote at once when everyone has picked;
+  Leave is the way out. With fewer than two riders back (section 13's two humans), the one back goes back to the
+  queue for the format ("Too few riders to go again: searching again.") and the lobby closes.
+- **The words:** a rider left out reads "Your group started the next event." only when a next vote starts; when none
+  does (one rider back or nobody), "Your match lobby closed." The game's late rider's note shows the hub's words
+  (it was a fixed string), with OK and Search again as before. The hub log says `left out (results): the next event
+  started` or `... the lobby closed`, and the vote's line names the riders back without a pick (`match N: lobby C goes
+  again (Jam): A, B (back without a pick: B); the vote: ...`).
+- **The game:** a rider back in the match lobby who hasn't pressed Go again takes the vote's `match.found` the same way
+  as a Go again rider: the lobby screen opens Match found's vote, then the race (checked on the Linux loopback). That
+  needed no change.
+- **The Fake** (pc/hub/hubfake.cpp) follows: its match lobby has the timer too (45 s, `trackvote:short` 20 s), the
+  riders back vote, and `trackvote:closed` shows the closed note.
+- **A replay watch from the lobby** (the coordinator's ask, in the same round): the Last match card's Watch starts a
+  replay that runs minutes, so the 45 s timer would often end during it, and the rule above would put a watching rider
+  in the next vote and its race on AUTO until Rejoin. Now the game tells the hub when the watch starts, and the hub
+  shows the rider as **Watching** and treats it like a rider still on the results: the vote doesn't count it for
+  "everyone picked", the timer leaves it out with the same words, and a Go again pressed before the watch is cleared.
+  When the watch ends, the game goes back to the lobby screen if the lobby is still there and tells the hub it is
+  back (Go again works again). If the lobby went on or closed during the watch, the game opens the Play tab with the
+  hub's words. An older game never says it is watching, so its riders are treated as before.
