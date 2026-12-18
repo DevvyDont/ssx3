@@ -1,9 +1,10 @@
 <!-- Published copy of the working note tracks/MUSIC.md (privacy-scrubbed and regenerated): do not edit it here. -->
 
-# Song packs: SSX Tricky's and SSX (2000)'s songs in SSX 3 (rounds MI, MO, MI2, MI3; 2026-12-18)
+# Song packs: SSX Tricky's and SSX (2000)'s songs in SSX 3 (rounds MI, MO, MI2, MI3, MI4; 2026-12-18)
 
 Status: current (rounds MI, MO, MI2 landed in fork d54f6873; round MI3's patch, the lodge's playlist screen, not
-landed yet). The event songs of SSX Tricky (19) and SSX (2000) (17), converted
+landed yet; round MI4's patch, the SSX (2000) songs' variant scale and the parts each song reaches (section 5),
+not landed yet). The event songs of SSX Tricky (19) and SSX (2000) (17), converted
 on the player's PC from the player's own discs with the Track Packs, join SSX 3's custom playlist (EA Trax: "Custom
 Playlist"): ticked or not, previewed with Square, played in events with their own game's variant rule. Radio BIG (the
 default) is unchanged: it never plays them. Base: fork 40dd6572 (0.9.5) + round MI's prototype + round MO's converter.
@@ -42,7 +43,8 @@ mappings, measurements).
 - **tools/tracks/music_og.py** (SSX (2000); round MO, its `convert_disc` from MI2): version 1 maps to version 4, the
   streams' patches realigned to 128 bytes (2 bytes per patch; no re-encoding), the titles and artists from SSX (2000)'s
   credits (its CREDITS table, read from DATA/LANG/AMERICAN.LOC), `--gate intro` (the default: SSX (2000)'s rule, the
-  gate drop restarts the intro). Reads the user's raw .bin through its .cue.
+  gate drop restarts the intro). Reads the user's raw .bin through its .cue. The branches keep SSX (2000)'s own
+  selector units (round MI4, section 5): SSX 3's selector byte s plays as SSX (2000)'s min(s, 99).
 - **convert_pack.py** runs the pack's songs after its courses (PACKS' "music": the folder, the module, the disc reader),
   built in `<pack>.work/music` and moved in whole (MUSIC.INF last). The manifest gains
   `"music": {"songs": N, "hash": <content hash of the folder's files>, "files": {...}, "converter": <music version>}`.
@@ -166,6 +168,111 @@ Slaybreak and Pipedream have no credited artist: empty. The menu song is not con
   spectating). Not identified: the mode both games number 10, where they leave the level alone with one rider (here
   the boost rule applies there too). The random level comes from packmusic's own generator (seeded by reading
   BXrandom, never drawing).
+- **The scale** (round MI4). Round MO rebuilt SSX (2000)'s branches for SSX 3's ramp, 0-127, with 127 standing for
+  SSX (2000)'s 99 (`og = round(s * 99 / 127)`); since MI2 the driver writes SSX (2000)'s own 0-99, so the two scalings
+  stacked: the leader's 99 played as SSX (2000)'s 77, and every level as about 0.78 of itself. That is the user's
+  Slayboarder report: its top layer (the lyrics: a 250-3,500 Hz part over the beat, measured), which SSX (2000) plays
+  to a rider at about 86
+  and up (the leader, 99), never played. music_og.py now builds the branches in SSX (2000)'s units, selector s as
+  min(s, 99) (no value above 99 comes from the driver; SSX 3's one-update writes at a song's start would play as 99).
+  The converted maps follow SSX (2000)'s exactly: MO's equivalence check (every selector 0-127, events 0-9, 300
+  steps) finds 0 sequence differences for all 17 songs. Tricky's v3 maps were copied with their own ranges (0-127,
+  Tricky's driver writes 0-99 into them as ours does), so the Tricky songs were right and are unchanged.
+- **SSX3_DEV_MUSIC_LEVEL=<0-99>** (a test switch, round MI4): a pack song holds that level while riding, in place of
+  the place and boost rules (99: the leader's variants), traced as "variants: level L (SSX3_DEV_MUSIC_LEVEL)".
+
+### The parts each song reaches (round MI4's audit)
+
+Method: a reachability walk over each converted map (~/ssx-scratch-backup/mi4/scripts/reach.py, audit.py; local): from
+the song's start (state 36), at every segment end any level 0-99 may hold (every rule's range) and any of the event's
+states may arrive; a node counts when some timeline reaches it within 420 s (a race is 2-5 minutes). "The source
+game" is its own map under its own rules (SSX (2000): event 0 at the start, 8 from its code-9 race-line markers, 9 at
+the results; Tricky: 0, its zone events 1-6, 9, 10), with the maps the converter now writes (equivalent to the source,
+above; Tricky's 255-repeat loops counted as Tricky's). SSX 3's courses send the states their world painter has: Snow
+Jam 1, 2, 9; others 5, 6, 9 or 1-6, 9 (the backcountry); an imported Track Packs course sends none (36, 0, 10 only).
+"Never reached (both)": the nodes no rule reaches in either game, at any time (map content no branch or event the
+game sends leads to).
+
+SSX (2000) (nodes: the song's sample nodes; reached within 420 s):
+
+| Song | Nodes | Never reached (both) | SSX (2000) | Before MI4 | Now, SSX 3 course | Now, imported course |
+|---|---|---|---|---|---|---|
+| ODOWNTIM | 107 | 6 | 101 | 101 | 101 | 97 (76-79: from event 8) |
+| OSHAKE | 128 | 5 | 123 | 94 (1-30: the top layer) | 123 | 123 |
+| OSUPERWOMA | 131 | 16 | 115 | 115 | 115 | 115 |
+| OVENGANCE | 162 | 22 | 140 | 140 | 140 | 133 (82-88: from event 8) |
+| OCHARTRP | 107 | 30 | 77 | 77 | 77 | 77 |
+| OPEAKTIME | 82 | 2 | 80 | 80 | 80 | 80 |
+| OGINSIN | 164 | 17 | 147 | 147 | 147 | 147 |
+| OPUNKSHOCK | 88 | 12 | 76 | 76 | 76 | 72 (83-86: from event 8) |
+| OTOPBOMB | 104 | 16 | 88 | 88 | 88 | 88 |
+| OSURPRIZE | 53 | 0 | 53 | 53 | 53 | 53 |
+| OSYMPHONY | 133 | 50 | 83 | 83 | 83 | 83 |
+| ODROPTOP | 177 | 53 | 124 | 120 (18-21) | 124 | 121 (74, 75, 77: from event 8) |
+| OSLAYBOARD | 158 | 40 | 118 | 101 (30-38, 46-53: the lyrics) | 118 | 118 |
+| ODREAMERS | 110 | 41 | 69 | 69 | 69 | 69 |
+| OSLAYBREAK | 65 | 0 | 65 | 65 | 65 | 65 |
+| OSONGFORDO | 77 | 2 | 75 | 75 | 75 | 75 |
+| OPIPEDREAM | 140 | 97 | 43 | 43 | 43 | 43 |
+
+The node counts hide the other half of the scale's error: a node reached at some level is not reached at the right
+level. A 180 s race at each place of 6 (SSX (2000)'s level for that place, held), before MI4: 15 of the 17 songs
+played other variants than SSX (2000) at some place (all but OPIPEDREAM and OSLAYBREAK); now none does (the maps are
+equivalent).
+
+SSX Tricky (its maps unchanged by MI4):
+
+| Song | Nodes | Never reached (both) | SSX Tricky | Ours: zones 1-6, 9 | Snow Jam (zones 1, 2, 9) | Imported course |
+|---|---|---|---|---|---|---|
+| TBASSINVAD | 445 | 0 | 445 | 445 | 397 | 381 |
+| TSHAKEWHAT | 192 | 3 | 189 | 189 | 189 | 181 |
+| TGIN&SIN | 461 | 0 | 461 | 461 | 461 | 445 |
+| TSYSTEMOVE | 318 | 16 | 302 | 302 | 302 | 210 |
+| TKINGOFBEA | 316 | 8 | 308 | 308 | 288 | 280 |
+| TREALITYDE | 309 | 34 | 243 | 243 | 147 | 131 |
+| TSMARTBOMB | 317 | 24 | 293 | 293 | 261 | 257 |
+| TADAM'SREV | 440 | 8 | 432 | 432 | 416 | 400 |
+| TPEAKTIME | 231 | 8 | 223 | 223 | 211 | 203 |
+| TBOARDBURN | 243 | 0 | 243 | 243 | 237 | 221 |
+| TDOWNTIME | 568 | 16 | 552 | 552 | 520 | 488 |
+| THIPHOPPHE | 224 | 12 | 212 | 212 | 196 | 188 |
+| TMOVEITWIT | 234 | 16 | 218 | 218 | 200 | 194 |
+| TTOPBOMB | 202 | 0 | 202 | 202 | 194 | 186 |
+| TFINISHEDS | 213 | 16 | 197 | 197 | 181 | 173 |
+| TSONGFORDO | 243 | 0 | 243 | 243 | 215 | 199 |
+| TSUPERWOMA | 268 | 0 | 268 | 268 | 260 | 252 |
+| TSLAYBOARD | 166 | 0 | 166 | 166 | 158 | 150 |
+| TSLAYBREAK | 49 | 0 | 49 | 49 | 49 | 49 |
+
+(Never reached in either game: TSHAKEWHAT's 3, TSMARTBOMB's 16 of 24 and TDOWNTIME's 16 sit behind branches only a level
+of 100-127 takes, which Tricky's driver never writes, as ours does not. TREALITYDE: 32 more nodes that SSX Tricky
+reaches only after 7 minutes of one song, from a loop exit's 255-count, are never reached by ours: SSX 3's exit counter
+has 4 bits, so the converter caps it at 15 and the exit's branches for counts 16-127 never play.) Within 420 s the
+Tricky songs lose no node to the driver or the converter; what they lose is their breaks (the parts zone events 1-6
+start, the high node numbers) on a course without those zones. SSX Tricky sends them from its own race lines' zones
+(codes 2-7, ELF 0x21c0a0: every race course has the first zone, events 1 and 2; alaska, aloha, elysium, gari, merquer
+and mesa the second, 3 and 4; aloha and gari the third, 5 and 6), SSX 3's courses from their world painter's zones of
+the same ids, so which breaks play is the SSX 3 course's choice.
+
+**Reached as in the original, reached differently, never reached** (every song, every event):
+
+- *As in the original*: every part the level reaches (the place in a race, the boost meter alone, the random level at
+  the start), in a Race, a trick event and Free Ride, on SSX 3's courses and the imported ones: since MI4 for SSX
+  (2000)'s songs, since MI2 for Tricky's. The ending (event 9 for SSX (2000), 10 for Tricky) at the finish.
+- *Reached differently*:
+  - SSX (2000)'s event 8 (its final stretch: Slayboarder's last lyrics, 51-53 after 110) comes from SSX 3's zone 9,
+    the painter's last zone (in the user's races 20 s and 37 s before the finish; Race, Slopestyle and the
+    backcountry have one); SSX (2000) sends it from two code-9 markers 170-470 m before the finish on 7 of its
+    courses. A short course reaches it before the level has played the song's later layers, as on SSX (2000)'s.
+  - The ending: at SSX 3's finish (state 10) or a trick event's end (18); SSX (2000) at the results screen.
+  - The gate drop (state 0) restarts the intro (`--gate intro`, SSX (2000)'s rule after its race-start setup); the
+    song's positions count from the drop.
+  - Tricky's breaks: SSX 3's painter zones, above.
+- *Never reached*: on an imported Track Packs course, SSX (2000)'s event 8 (ODOWNTIM, OVENGANCE, OPUNKSHOCK, ODROPTOP
+  lose 3-7 nodes) and SSX Tricky's breaks (8-112 nodes in 18 of the 19 songs): location 22 has no world painter, and the
+  importers drop the source courses' music markers (SSX (2000)'s codes 1-9, Tricky's codes 2-8: tools/tracks/
+  importers/og/ograce.py's "a music cue", Tricky's race.py). SSX 3's own songs lose their zone parts there too. The
+  nodes no rule reaches in either game (the counts above): the source maps' own unused content.
 
 ## 6. Determinism
 
@@ -213,7 +320,37 @@ pack (the song count only scales them); the shuffle and the random level use the
   baselines. The win32 and Linux builds link. No simulation code changed (the front end's playlist screen and audio
   options, the music trace).
 
+### Round MI4 (the SSX (2000) songs' variant scale; fork 3332abcb)
+
+- Node traces (Linux, SSX3_DEV_SONG=OSLAYBOARD, SSX3_DEV_MUSIC_NODES=1; ~/ssx-scratch-backup/mi4/traces, local): a Snow
+  Jam race at the leader's level (SSX3_DEV_MUSIC_LEVEL=99), the converted maps before MI4: 72, 13-17, then the middle
+  layer 78-113 (no lyrics), 74-75; with MI4's: 72, 13-21, 82-89, the top layer 30-53 (the lyrics in 31-37 and 42-53,
+  from about 1:30 after the drop), 18-21, 82-88, zone 9 -> 110, 51-53, 18-21, the finish -> 155-157. The WAVs of both
+  (the same 46 s of the race; local only): the 250-8,000 Hz bands 3-4 dB louder with MI4's (the lyric layer), the bass
+  equal.
+- Windows (the dev build's exe, -O2, hidden, the packs over the network path): the same Snow Jam race at the
+  leader's level, the same path to the top layer (30-33 by race tick 6,000), the audio not silent.
+- Online loopback (tools/online/track_check.sh --retail, Linux -O2): the client with SSX (2000)'s songs
+  (SSX3_DEV_SONG=OSLAYBOARD, its path and the place's level traced), the server without (SSX 3's own song): 535
+  hashes, 0 bad.
+- The autopilot races (no level switch): Snow Jam in last place (the low layer 113-154, 110 at zone 9, the ending at
+  the finish) and imported Snow Dream (the low layer; only states 36, 0, 10: no zone, as the audit says).
+- The audit (above); the place paths and the equivalence check (section 5).
+- music_og.py --selftest; the SSX (2000) pack reconverted with convert_pack.py (the courses kept: converter version
+  unchanged; 17 songs converted again, their streams byte-identical to MI2's, every map changed); `--check` passes.
+- The gates: see the round's report (~/ssx-scratch-backup/mi4/final/REPORT.md).
+
 ## 8. Open items
+
+- Imported Track Packs courses have no music zones: SSX (2000)'s final stretch (event 8) and SSX Tricky's breaks
+  never play there (section 5, the audit). A fix from the source games' own data: the music converters (or the
+  course importers) keep each source course's music markers (SSX (2000)'s race-line codes 1-9, Tricky's codes 2-8
+  with their regions) as distance-to-finish ranges on the course's track path, and the music driver sends SSX 3's
+  states from the focus rider's distance left on an imported course (Tricky's enter / 1 s-after-exit rule from its
+  ELF, 0x21c0a0 / 0x21c370). Not done: a decision for the user (the course data path, boards' hashes if the importers
+  carry them).
+- A change to the songs' converters (MI4's music_og.py) reaches a player's songs with the pack's next conversion:
+  before 0.9.6 ships the songs, none has them yet.
 
 - SlayBreak (Tricky), Slaybreak and Pipedream (SSX (2000)): no artist on the discs.
 - The mode 10 both games exempt from the level rule: not identified.
