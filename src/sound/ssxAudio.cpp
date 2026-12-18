@@ -1280,7 +1280,7 @@ extern "C" void* cRider_getIdentity(void*);
 extern "C" int64_t cBERewardInterface_getPlayList(void* self, int a1, int a2);
 extern "C" int cBERewardInterface_getRadioMode(void* self, int a1, int a2);
 extern "C" void cSSXAudio_SetRadioMode(void* self, int a1);
-extern "C" void cSSXAudio_SetRadioPlayList(void* self, int64_t key);
+extern "C" void cSSXAudio_SetRadioPlayList(void* self, tSongMaskS key);
 extern "C" int cMusicSys_GetSongTag(void*);
 extern "C" void cSSXAudio_PickRandomSong(void* self);
 extern "C" void cSSXAudio_StartLocationMusic(void* self, int a1, int a2, int a3, int a4);
@@ -1316,7 +1316,8 @@ void cSSXAudio::InGameInit()
     void* be = cBE_getInterface_Fv(cBE_getBE(), 13);
     cAI* ai = (cAI*)cAudioInterface_getAI();
     void* rider = cRider_getIdentity(ai->Riders[0]);
-    int64_t radioPlaylist = cBERewardInterface_getPlayList(be, 0, (int)rider);
+    tSongMaskS radioPlaylist = cBERewardInterface_getPlayList(be, 0, (int)rider);
+    PC_HOOK(music_playlist_load, &radioPlaylist); // PC: the song packs' ticked songs (pc/packmusic.cpp)
     cSSXAudio_SetRadioMode(((char*)this), cBERewardInterface_getRadioMode(be, 0, (int)rider));
     cSSXAudio_SetRadioPlayList(((char*)this), radioPlaylist);
     cMusicSys* musicSys = this;

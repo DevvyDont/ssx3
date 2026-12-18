@@ -13,6 +13,7 @@ importer, the compiler once per event mode, tools/pc/track_fe.py), so a pack hol
 builds/x/tracks. DIR is the pack's folder, a mount of the game's file overlay (host/plat/overlay.c):
 
     DIR/DATA/WORLDS/<ENGINE>_F.BIG, _R.BIG, _S.BIG, <ENGINE>.JSON, <ENGINE>.SSH   (per course)
+    DIR/DATA/AUDIO/TRICKY/<SONG>.MPF, .MUS, MUSIC.INF                              (--pack tricky: its songs)
     DIR/manifest.json                                                              (written after each course)
 
 Converted courses are game data from the player's disc (hard rule 1): never in git, a zip or a download.
@@ -25,7 +26,8 @@ Converted courses are game data from the player's disc (hard rule 1): never in g
   manifest lists (their hashes checked) is skipped, unless --force: running the command again after a failure or a
   cancel converts only what is missing or was built by another converter (fork issue #72: an update cancelled or partly
   failed leaves the old converter's courses, and only they are converted again).
-- The game runs this with --progress --cancel-on-eof (pc/tracks/packman.cpp): one line per event on stdout,
+- The SSX3+ launcher runs this with --progress --cancel-on-eof (launcher/src/SSX3Plus.Core/Converter.cs): one line
+  per event on stdout,
       pack <pack> <courses>            course <i> <n> <ENGINE> <title>     done <i> <n> <ENGINE>
       skip <i> <n> <ENGINE>            failed <i> <n> <ENGINE> <reason>    error <reason>
       finished <done> <failed> <n>
@@ -46,11 +48,17 @@ The manifest (rounds TN and TO depend on its fields):
   track's "converter" is the one that built it (round MB, fork issue #72; an entry without one, from an older
   converter, counts as another converter's). The pack's is this run's when every course in place is its own, else
   the first other course's in the pack's order ("" when that course's is unknown): a pack an update left half done
-  never reads as current (the game's Track Packs menu then offers Update courses again: pc/tracks/packman.cpp).
+  never reads as current (the launcher then offers its update again: launcher/src/SSX3Plus.Core/TrackPacks.cs).
 - "hash": the track's content hash: BLAKE2b-256 over its files on the mount (content_hash: the names in sorted order,
   each as its name in UTF-8, a 0 byte, its size as 8 bytes little-endian, then its bytes). "files": each file's
   BLAKE2b-256. A track's files: <ENGINE>.JSON, <ENGINE>.SSH, <ENGINE>_F.BIG, _R.BIG, _S.BIG (those there).
 - "missing": the pack's courses not in place (failed, cancelled, not yet converted); [] when the pack is whole.
+- Round MI2 (docs/tracks/MUSIC.md): "music", --pack tricky only: SSX Tricky's event songs (music_convert.py
+  convert_disc, after the courses; the game lists them in its custom playlist): {"songs": <n>, "hash": <the content
+  hash of DATA/AUDIO/TRICKY's files>, "files": {"<name>": "<hex>", ...}, "converter": "<converter version>"}. Built in
+  DIR.work/music, then moved into place whole (its MUSIC.INF last); kept when this converter built it and its files
+  are intact. A failure is logged and leaves no "music" (the courses' exit code is unchanged). --no-music skips it
+  (the race server's packs: songs are presentation only). No progress line of its own.
 - Round AK: "board", on a track only: the content hash whose online boards this conversion keeps (BOARDS_KEPT: one
   that changed only what is drawn); none when the track's boards are its own (LEADERBOARDS.md 14.5).
 Standard library only; no timestamps or absolute paths in the output.
@@ -71,6 +79,10 @@ TRACK_FE = os.path.join(HERE, "..", "pc", "track_fe.py")
 FORMAT = 1
 # Files of tools/tracks that never feed a pack's output (self-tests on synthetic fixtures, development tools)
 NOT_CONVERTER = {"selftest.py", "contact_sheet.py", "t0_devcopy.py"}
+# Round MI2: the songs' converters, shipped (--sources) but outside the converter version: the songs are presentation
+# only, so a change to them never makes the courses "need updating". The songs carry their own version (music_version:
+# these and the discs' readers), in the manifest's "music" entry.
+MUSIC_SOURCES = {"music_convert.py", "music_og.py"}
 
 # The packs: the disc's serial, the importer, the courses (the importer's names) in the menu's order (track_fe.py's
 # ORDER argument: tools/pc/play.sh's TRICKY_ORDER / OG_ORDER), and each course's event modes.
@@ -80,11 +92,17 @@ PACKS = {
         # SSX Tricky's own menu order (play.sh TRICKY_ORDER, without Big Air Dome, which is not converted)
         "courses": ["GARI", "SNOW", "ELYSIUM", "MESA", "MERQUER", "MEGAPLE", "ALOHA", "ALASKA", "UNTRACK", "PIPE",
                     "TRICK"],
+        # round MI2: its event songs in DATA/AUDIO/TRICKY (music_convert.py convert_disc)
+        "music": {"folder": "TRICKY", "module": "music_convert.py", "disc": "importers/tricky/disc.py",
+                  "open": lambda mod, image: mod.Disc(iso=image)},
     },
     "ssx": {
         "serial": "SLUS_200.95", "name": "SSX (2000)", "importer": "importers/og/importer.py", "prefix": "OG_",
         # SSX (2000)'s order (play.sh OG_ORDER): Warm Up, then its track select screen's list
         "courses": ["WARMUP", "SNOW", "ELYSIUM", "MESA", "MERQUERY", "MEGAPLEX", "PIPE", "ALOHA", "UNTRACK"],
+        # rounds MO / MI2: its event songs in DATA/AUDIO/SSX2000 (music_og.py convert_disc)
+        "music": {"folder": "SSX2000", "module": "music_og.py", "disc": "importers/og/disc.py",
+                  "open": lambda mod, image: mod.Disc(image=image)},
     },
 }
 SERIALS = {"SLUS_203.26": "tricky", "SLUS_200.95": "ssx", "SLUS_207.72": "ssx3"}
@@ -165,7 +183,7 @@ def converter_files():
     for root, dirs, names in os.walk(HERE):
         dirs[:] = sorted(d for d in dirs if d != "__pycache__")
         for n in names:
-            if n.endswith(".py") and n not in NOT_CONVERTER:
+            if n.endswith(".py") and n not in NOT_CONVERTER and n not in MUSIC_SOURCES:
                 full = os.path.join(root, n)
                 out["tracks/" + os.path.relpath(full, HERE).replace(os.sep, "/")] = full
     out["pc/track_fe.py"] = os.path.normpath(TRACK_FE)
@@ -174,6 +192,16 @@ def converter_files():
 
 def converter_version():
     return content_hash(converter_files())
+
+
+def music_files_src():
+    """{relative path: absolute path} of the songs' converters and the discs' readers they use (round MI2)."""
+    names = sorted(MUSIC_SOURCES) + sorted({p["music"]["disc"] for p in PACKS.values() if p.get("music")})
+    return {"tracks/" + n: os.path.join(HERE, *n.split("/")) for n in names}
+
+
+def music_version():
+    return content_hash(music_files_src())
 
 
 # ---- the image ----
@@ -468,6 +496,12 @@ def check_pack(out, version=None):
             bad.append("%s: its kept boards (\"board\") are not this converter's" % engine)
     if not m.get("tracks"):
         bad.append("no tracks")
+    if m.get("music"):
+        if version and m["music"].get("converter") != music_version():
+            bad.append("music: built by music converter %s" % str(m["music"].get("converter"))[:8])
+        if not PACKS[m["pack"]].get("music") or \
+                not music_intact(out, PACKS[m["pack"]]["music"]["folder"], m["music"]):
+            bad.append("music: its files differ from the manifest")
     return bad
 
 
@@ -493,6 +527,59 @@ def read_manifest(out):
 _importers = {}
 
 
+def music_files(out, folder):
+    """{name: path} of the pack's songs on the mount (DATA/AUDIO/<folder>), as the manifest's "music" lists them."""
+    d = os.path.join(out, "DATA", "AUDIO", folder)
+    return {n: os.path.join(d, n) for n in sorted(os.listdir(d))} if os.path.isdir(d) else {}
+
+
+def music_intact(out, folder, entry):
+    files = music_files(out, folder)
+    return bool(entry) and bool(files) and set(files) == set(entry.get("files", {})) and \
+        all(file_hash(files[n]) == entry["files"][n] for n in files)
+
+
+def load_module(name, rel):
+    """tools/tracks/@p rel loaded under its own module name @p name (both packs' readers are disc.py)."""
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, os.path.join(HERE, *rel.split("/")))
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[name] = mod
+        spec.loader.exec_module(mod)
+    return sys.modules[name]
+
+
+def convert_music(pack, image, out, work, version, log):
+    """Round MI2: the pack's songs (PACKS' "music": its module's convert_disc on the player's disc) built in @p work,
+    then moved into DATA/AUDIO/<folder> whole, MUSIC.INF last. @return the manifest's "music" entry (@p version: the
+    songs' own, music_version), or None (logged) when they did not convert: the courses never depend on them."""
+    m = PACKS[pack]["music"]
+    tmp = os.path.join(work, "music")
+    try:
+        sys.path.insert(0, HERE)                    # music_og.py imports music_convert
+        conv = load_module("convert_pack_music_" + pack, m["module"])
+        disc = m["open"](load_module("convert_pack_disc_" + pack, m["disc"]), image)
+        shutil.rmtree(tmp, ignore_errors=True)
+        names = conv.convert_disc(disc, tmp, log=lambda line: log.write("music: %s\n" % line))
+    except Exception as e:                          # a song problem never costs the courses
+        log.write("music: not converted (%s: %s)\n" % (e.__class__.__name__, e))
+        shutil.rmtree(tmp, ignore_errors=True)
+        return None
+    finally:
+        if HERE in sys.path:
+            sys.path.remove(HERE)
+    dst = os.path.join(out, "DATA", "AUDIO", m["folder"])
+    shutil.rmtree(dst, ignore_errors=True)
+    os.makedirs(dst)
+    for n in names:
+        os.replace(os.path.join(tmp, n), os.path.join(dst, n))
+    shutil.rmtree(tmp, ignore_errors=True)
+    files = music_files(out, m["folder"])
+    log.write("music: %d songs in place\n" % ((len(files) - 1) // 2))
+    return {"songs": (len(files) - 1) // 2, "hash": content_hash(files),
+            "files": {n: file_hash(f) for n, f in files.items()}, "converter": version}
+
+
 def load_importer(pack):
     """The pack's importer module (its tables: offers), loaded once under its own name."""
     if pack not in _importers:
@@ -506,7 +593,7 @@ def load_importer(pack):
 
 # ---- the pack ----
 
-def convert(pack, image, out, work, log_path, force=False, emit=print, runner=None):
+def convert(pack, image, out, work, log_path, force=False, emit=print, runner=None, music=True):
     """Converts every course of @p pack from @p image into @p out. @return the exit code (see the file comment)."""
     p = PACKS[pack]
     try:
@@ -526,6 +613,7 @@ def convert(pack, image, out, work, log_path, force=False, emit=print, runner=No
     old = read_manifest(out)
     tracks = dict(old.get("tracks", {})) if old.get("pack") == pack else {}
     courses = p["courses"]
+    songs = old.get("music") if old.get("pack") == pack and p.get("music") else None
     with open(log_path, "w", encoding="utf-8", newline="\n") as log:
         r = runner or Runner(log)
         r.log = log
@@ -538,8 +626,11 @@ def convert(pack, image, out, work, log_path, force=False, emit=print, runner=No
             # fork issue #72: the pack is this converter's only when every course in place is
             other = [have[e].get("converter") or "" for e in [p["prefix"] + c for c in courses] + sorted(have)
                      if e in have and have[e].get("converter") != version]
-            return {"format": FORMAT, "pack": pack, "converter": other[0] if other else version,
-                    "serial": info["serial"], "tracks": have, "missing": missing}
+            m = {"format": FORMAT, "pack": pack, "converter": other[0] if other else version,
+                 "serial": info["serial"], "tracks": have, "missing": missing}
+            if songs:
+                m["music"] = songs
+            return m
         ok = failed = 0
         try:
             for i, code in enumerate(courses, 1):
@@ -571,6 +662,14 @@ def convert(pack, image, out, work, log_path, force=False, emit=print, runner=No
                     ok += 1
                     emit("done %d %d %s" % (i, len(courses), engine))
                 shutil.rmtree(cwork, ignore_errors=True)
+            if p.get("music") and music:       # round MI2: the songs, after the courses
+                mversion = music_version()
+                if not force and songs and songs.get("converter") == mversion and \
+                        music_intact(out, p["music"]["folder"], songs):
+                    log.write("music: %d songs kept\n" % songs["songs"])
+                else:
+                    songs = convert_music(pack, image, out, work, mversion, log)
+                    write_manifest(out, manifest())
         except Cancelled:
             log.write("cancelled\n")
             shutil.rmtree(work, ignore_errors=True)
@@ -594,12 +693,14 @@ def main(argv=None):
     ap.add_argument("--work", help="the courses' build folder (default: OUT.work; deleted at the end)")
     ap.add_argument("--log", help="the log (default: OUT.log)")
     ap.add_argument("--force", action="store_true", help="convert every course, even those already in place")
+    ap.add_argument("--no-music", action="store_true", help="leave the pack's songs out (the race server's packs)")
     ap.add_argument("--progress", action="store_true", help="progress lines on stdout (the game's)")
     ap.add_argument("--cancel-on-eof", action="store_true", help="cancel when stdin closes (the game's)")
     ap.add_argument("--identify", metavar="IMG", help="print the image's serial and pack as JSON")
     ap.add_argument("--version", action="store_true", help="print the converter version")
     ap.add_argument("--sources", action="store_true",
-                    help="print the converter's sources, relative to tools/ (the release ships exactly these)")
+                    help="print the converter's sources and the songs' (round MI2), relative to tools/ (the "
+                    "release ships exactly these)")
     ap.add_argument("--check", metavar="DIR", help="check pack folder DIR against its manifest (round TO): its "
                     "files, hashes and converter (this one's); prints 'check ok' or the problems")
     a = ap.parse_args(argv)
@@ -613,7 +714,7 @@ def main(argv=None):
             print("check ok: %s, %d tracks, converter %s" % (m["pack"], len(m["tracks"]), m["converter"][:16]))
         return 1 if bad else 0
     if a.sources:
-        for rel in sorted(converter_files()):
+        for rel in sorted(set(converter_files()) | set(music_files_src())):
             print(rel)
         return 0
     if a.version:
@@ -652,7 +753,7 @@ def main(argv=None):
                 pass
             runner.cancel()
         threading.Thread(target=watch, daemon=True).start()
-    rc = convert(a.pack, a.image, out, work, log, a.force, emit, runner)
+    rc = convert(a.pack, a.image, out, work, log, a.force, emit, runner, not a.no_music)
     if not a.progress:
         print("%s: %s (log %s)" % (a.pack, {0: "done", 1: "some courses failed", 2: "not converted",
                                             3: "cancelled"}[rc], log))

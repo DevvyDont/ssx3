@@ -66,10 +66,10 @@ static inline void show_6F98(cUIThing* w, int on)
     w->setVisible(on);
 }
 
-static inline int countBits_6F98(ulong v)
+static inline int countBits_6F98(tSongMask v)
 {
     int n = 0;
-    for (int i = 0; i < 64; i++) {
+    for (int i = 0; i < kMaxSongs; i++) {
         n += (v >> i) & 1;
     }
     return n;
@@ -208,28 +208,28 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void cBERewardInterface_setPlayList(void* iface, int a, int b, ulong m);
 extern "C" void cBERewardInterface_setOwnedSongList(void* iface, int a, int b, ulong m);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cSSXAudio_SetRadioPlayList(void* p, ulong m);
+extern "C" void cSSXAudio_SetRadioPlayList(void* p, tSongMask m);
 extern "C" void cUIStateStack_pop(void* list, int a);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateAudioOptions_cFEStateAudioOptions(void* mem, void* engine, int a, int b);
 extern "C" void cUIStateStack_push(void* list, void* item);
 extern const char str_cFEStateAudioOptions[];
 
-static inline int isSet_7500(ulong m, int i)
+static inline int isSet_7500(tSongMask m, int i)
 {
     return (m >> i) & 1;
 }
 
-static inline int onlyBit_7500(ulong m, int i)
+static inline int onlyBit_7500(tSongMask m, int i)
 {
-    ulong rest = m & ~((ulong)1 << i);
+    tSongMask rest = m & ~SONG_BIT(i);
     return rest == 0;
 }
 
 static inline int countSel_7500(cFEStateRequestLine* self)
 {
     int n = 0;
-    for (int i = 0; i < 64; i++) {
+    for (int i = 0; i < kMaxSongs; i++) {
         n += (self->mOwnedSong >> i) & 1;
     }
     return n;
@@ -270,13 +270,13 @@ void cFEStateRequestLine::onWidgetEvent(cUIThing* item, unsigned int msg)
                 }
             }
         } else {
-            ulong done = self->mPlaylist;
+            tSongMask done = self->mPlaylist;
             int empty = done == 0;
             if (empty || !onlyBit_7500(done, idx)) {
                 if (isSet_7500(done, idx)) {
-                    self->mPlaylist = done & ~((ulong)1 << idx);
+                    self->mPlaylist = done & ~SONG_BIT(idx);
                 } else {
-                    self->mPlaylist = done | ((ulong)1 << idx);
+                    self->mPlaylist = done | SONG_BIT(idx);
                 }
                 self->updatePlayListCheckMarks();
                 self->updatePlayListCounter();
@@ -287,9 +287,9 @@ void cFEStateRequestLine::onWidgetEvent(cUIThing* item, unsigned int msg)
     }
     case cUIState::kONPREV: {
         void* iface = cBE_getInterface_Fv(cBE_getBE(), 13);
-        cBERewardInterface_setPlayList(iface, self->mUserNum, self->mCharID, self->mPlaylist);
-        PC_HOOK(music_owned_save, &self->mOwnedSong); // PC: the song packs' songs are not saved as owned (pc/packmusic.cpp)
-        cBERewardInterface_setOwnedSongList(iface, self->mUserNum, self->mCharID, self->mOwnedSong);
+        PC_HOOK(music_playlist_save, &self->mPlaylist); // PC: the packs' ticks saved (pc/packmusic.cpp)
+        cBERewardInterface_setPlayList(iface, self->mUserNum, self->mCharID, SONG_PROFILE(self->mPlaylist));
+        cBERewardInterface_setOwnedSongList(iface, self->mUserNum, self->mCharID, SONG_PROFILE(self->mOwnedSong));
         cSSXAudio_SetRadioPlayList(cAudioInterface_bxAudio(), self->mPlaylist);
         if (self->mInStore != 0) {
             cSSXAudio* pl = cAudioInterface_bxAudio();
@@ -730,7 +730,7 @@ void cFEStateRequestLine::updatePlayListCounter()
     unsigned short* buf = (unsigned short*)operator_new_tag((USTR_length(fmt) + 5) * 2, str_disconnected_from_serverErrorString, 0x100, 0);
     int n = 0;
     int j;
-    for (j = 0; j < 64; j++) {
+    for (j = 0; j < kMaxSongs; j++) {
         n += (int)((self->mPlaylist >> j) & 1);
     }
     sprintf1(buf, fmt, n);
@@ -761,7 +761,7 @@ extern char str_kT_CMNHELPBuySongCTM[];
 static inline int countSel_001981F8(cFEStateRequestLine* self)
 {
     int n = 0;
-    for (int i = 0; i < 64; i++) {
+    for (int i = 0; i < kMaxSongs; i++) {
         n += (self->mOwnedSong >> i) & 1;
     }
     return n;
@@ -784,7 +784,7 @@ void cFEStateRequestLine::updateHelpText(int idx)
     }
     int on = (self->mOwnedSong >> idx) & 1;
     if (on) {
-        ulong bit = (ulong)1 << idx;
+        tSongMask bit = SONG_BIT(idx);
         int only = (self->mPlaylist & ~bit) == 0;
         if (only) {
             self->mpHelpText->setUnicodeStringByID(GetHashValue32(str_kT_HELPAudio1SongMin));
@@ -826,7 +826,7 @@ extern char str_kT_16BuyMusicTracks[];
 // RTL, which is what keeps the done-mask copy scheduled where the target has it.
 #define ASSERT_UBT(cond) do { } while (0)
 
-static inline int isSet_UBT(ulong m, int i)
+static inline int isSet_UBT(tSongMask m, int i)
 {
     return (m >> i) & 1;
 }
@@ -834,7 +834,7 @@ static inline int isSet_UBT(ulong m, int i)
 static inline int countSel_UBT(cFEStateRequestLine* self)
 {
     int n = 0;
-    for (int i = 0; i < 64; i++) {
+    for (int i = 0; i < kMaxSongs; i++) {
         n += (self->mOwnedSong >> i) & 1;
     }
     return n;
@@ -860,9 +860,9 @@ void cFEStateRequestLine::updateButtonsText(int idx)
         mpSelectButtonIcon->setVisible(0);
         int on = (mOwnedSong >> idx) & 1;
         if (on) {
-            ulong rest = mPlaylist;
-            ASSERT_UBT(idx < 64);
-            rest &= ~((ulong)1 << idx);
+            tSongMask rest = mPlaylist;
+            ASSERT_UBT(idx < kMaxSongs);
+            rest &= ~SONG_BIT(idx);
             int only = rest == 0;
             if (!only) {
                 if (isSet_UBT(mPlaylist, idx)) {
@@ -930,7 +930,7 @@ void cFEStateRequestLine::updateFreeSongMarkers()
     int n = 0;
     int i;
     int j;
-    for (j = 0; j < 64; j++) {
+    for (j = 0; j < kMaxSongs; j++) {
         n += (int)((requestLine->mOwnedSong >> j) & 1);
     }
     for (i = 0; i < 6; i++) {
@@ -999,14 +999,14 @@ void cFEStateRequestLine::updateHilightedSongInfo(int idx)
     if (self->mpCost == 0) {
         return;
     }
-    ulong mask = self->mOwnedSong;
+    tSongMask mask = self->mOwnedSong;
     if ((int)((mask >> idx) & 1)) {
         self->mpCost->setAsciiString(str_empty_d);
         self->mpCostText->setVisible(0);
         return;
     }
     int n = 0;
-    for (int j = 0; j < 64; j++) {
+    for (int j = 0; j < kMaxSongs; j++) {
         n += (int)((mask >> j) & 1);
     }
     if (n < 6) {
@@ -1049,12 +1049,12 @@ void cFEStateRequestLine::buySong(int idx)
     cFEStateRequestLine* requestLine = this;
     int n = 0;
     int j;
-    for (j = 0; j < 64; j++) {
+    for (j = 0; j < kMaxSongs; j++) {
         n += (int)((requestLine->mOwnedSong >> j) & 1);
     }
     int full = n >= 6;
     requestLine->mMoney = cBERewardInterface_buySong(cBE_getInterface_Fv(cBE_getBE(), 13), requestLine->mUserNum, requestLine->mCharID, idx, full);
-    ulong bit = (ulong)1 << idx;
+    tSongMask bit = SONG_BIT(idx);
     requestLine->mOwnedSong |= bit;
     requestLine->mPlaylist |= bit;
 }
@@ -1088,7 +1088,7 @@ void cFEStateRequestLine::showBuyPopup(int idx)
     cUIStateBuyPopup* popup = new (str_cUIStateBuyPopup, 0, 0) cUIStateBuyPopup(mpEngine, this, mUserNum);
 #endif /* RETAIL_VTABLES */
     int n = 0;
-    for (int i = 0; i < 64; i++) {
+    for (int i = 0; i < kMaxSongs; i++) {
         n += (int)((mOwnedSong >> i) & 1);
     }
     void* song = getSongTitle(idx);

@@ -51,12 +51,12 @@ extern "C" void PcPackMusicDevPick(cMusicSys* m);       // pc/packmusic.cpp
 
 namespace {
 
-enum { kMaxSongs = 64, kCategories = 5, kBags = 8 };
+enum { kCategories = 5, kBags = 8 };     // kMaxSongs: include/sound/songmask.h (128 on the host: round MI2)
 
 /** A pool's shuffle bag. */
 struct sBag {
-    uint64_t pool;              ///< the pool's songs, a bit each (0: a free slot)
-    uint64_t heard;             ///< the songs heard this cycle (the rest of the pool is the bag)
+    tSongMask pool;             ///< the pool's songs, a bit each (none: a free slot)
+    tSongMask heard;            ///< the songs heard this cycle (the rest of the pool is the bag)
     unsigned int cycle;         ///< refills so far (the first fill is cycle 0)
     unsigned int used;          ///< the pick count at its last use (the least used slot is taken for a new pool)
 };
@@ -72,17 +72,19 @@ struct sOrder {
 };
 sOrder s = {{}, {-1, -1}, 0, 0, -1, -1, -1, -1};
 
-uint64_t Bit(int song)
+tSongMask Bit(int song)
 {
-    return song >= 0 && song < kMaxSongs ? (uint64_t)1 << song : 0;
+    return tSongMask::Bit(song);        // none outside 0 .. kMaxSongs - 1
 }
 
-int Count(uint64_t set)
+bool Any(const tSongMask& set)
 {
-    int n = 0;
-    for (; set; set &= set - 1)
-        n++;
-    return n;
+    return !!set;
+}
+
+int Count(const tSongMask& set)
+{
+    return __builtin_popcountll(set.lo) + __builtin_popcountll(set.hi);
 }
 
 /** The generator's next number (xorshift64*), seeded from BXrandom's state at the first use (read, not drawn). */
@@ -101,7 +103,7 @@ uint64_t Next()
 }
 
 /** One of the songs of @p set (not empty), each as likely. */
-int Draw(uint64_t set)
+int Draw(tSongMask set)
 {
     const uint64_t n = (uint64_t)Count(set);
     const uint64_t limit = ~0ull - ~0ull % n;       // no modulo bias
@@ -109,21 +111,26 @@ int Draw(uint64_t set)
     do
         r = Next();
     while (r >= limit);
-    for (uint64_t k = r % n;; set &= set - 1, k--)
-        if (!k)
-            return __builtin_ctzll(set);
+    uint64_t k = r % n;
+    for (int w = 0; w < 2; w++) {
+        uint64_t word = w ? set.hi : set.lo;
+        for (; word; word &= word - 1, k--)
+            if (!k)
+                return __builtin_ctzll(word) + 64 * w;
+    }
+    return -1;                                       // not reached: k < the set's count
 }
 
 /**
  * The pool PickRandomSong steps through (cMusicSys::NextActiveSong(1, category)): the active songs of @p category, or
  * every active song when none of that category is active.
  */
-uint64_t Pool(cMusicSys* m, int category)
+tSongMask Pool(cMusicSys* m, int category)
 {
     const int n = m->mNumSongs < kMaxSongs ? m->mNumSongs : kMaxSongs;
     const bool filter = category >= 0 && category < kCategories && m->mCategoryCount[category] != 0;
-    const uint64_t active = (uint64_t)m->mActiveMap;
-    uint64_t pool = 0;
+    const tSongMask active = m->mActiveMap;
+    tSongMask pool;
     for (int i = 0; i < n; i++)
         if (((active >> i) & 1) && (!filter || m->mCategory[i][category]))
             pool |= Bit(i);
@@ -131,7 +138,7 @@ uint64_t Pool(cMusicSys* m, int category)
 }
 
 /** @p pool's bag: its own, else a new one in the least used slot. */
-sBag& BagOf(uint64_t pool)
+sBag& BagOf(const tSongMask& pool)
 {
     sBag* oldest = &s.bags[0];
     for (int i = 0; i < kBags; i++) {
@@ -140,7 +147,7 @@ sBag& BagOf(uint64_t pool)
         if (s.bags[i].used < oldest->used)
             oldest = &s.bags[i];
     }
-    memset(oldest, 0, sizeof *oldest);
+    *oldest = sBag();
     oldest->pool = pool;
     return *oldest;
 }
@@ -153,7 +160,7 @@ void Heard(int song)
     s.recent[1] = s.recent[0];
     s.recent[0] = song;
     for (int i = 0; i < kBags; i++)
-        if (s.bags[i].pool & Bit(song))
+        if (Any(s.bags[i].pool & Bit(song)))
             s.bags[i].heard |= Bit(song);
 }
 
@@ -209,7 +216,7 @@ extern "C" void PcHook_music_pick(struct cSSXAudio* audio)
     Heard(audio->mLastPlaylistSong);
     const int shuffle = ShuffleOn();
     const int category = audio->GetSongCategory();
-    const uint64_t pool = Pool(m, category);
+    const tSongMask pool = Pool(m, category);
     int chosen = game;
     const char* how = "the PS2's";
     sBag* bag = 0;
@@ -220,21 +227,21 @@ extern "C" void PcHook_music_pick(struct cSSXAudio* audio)
     } else {
         bag = &BagOf(pool);
         bag->used = s.picks;
-        uint64_t left = pool & ~bag->heard;
+        tSongMask left = pool & ~bag->heard;
         if (!left) {                            // every song heard: a new cycle
-            bag->heard = 0;
+            bag->heard = tSongMask();
             bag->cycle++;
             left = pool;
         }
-        const uint64_t last = Bit(s.recent[0]), before = Bit(s.recent[1]);
-        uint64_t candidates = left & ~(last | before);
+        const tSongMask last = Bit(s.recent[0]), before = Bit(s.recent[1]);
+        tSongMask candidates = left & ~(last | before);
         if (!candidates)
             candidates = left & ~last;
         if (!candidates)
             candidates = pool & ~last;
-        if (candidates & Bit(game)) {
+        if (Any(candidates & Bit(game))) {
             how = "kept";
-        } else if (candidates) {
+        } else if (Any(candidates)) {
             chosen = Draw(candidates);
             how = "replaced";
         }
@@ -246,10 +253,11 @@ extern "C" void PcHook_music_pick(struct cSSXAudio* audio)
     s.lastChosen = chosen;
     if (Trace()) {
         char a[12], b[12];
-        HostLog("music", "pick %u (%s): song %d '%s', %s (the PS2's %d '%s'); category %d, pool %d songs %016llx, "
+        HostLog("music", "pick %u (%s): song %d '%s', %s (the PS2's %d '%s'); category %d, pool %d songs "
+                "%016llx%016llx, "
                 "%d left in the bag, cycle %u; last heard %d, %d; race tick %d", s.picks,
                 shuffle ? "shuffle" : "classic", chosen, Name(m, chosen, a), how, game, Name(m, game, b), category,
-                Count(pool), (unsigned long long)pool, bag ? Count(pool & ~bag->heard) : -1, bag ? bag->cycle : 0u,
+                Count(pool), pool.hi, pool.lo, bag ? Count(pool & ~bag->heard) : -1, bag ? bag->cycle : 0u,
                 s.recent[0], s.recent[1], PcRaceTick());
     }
 }

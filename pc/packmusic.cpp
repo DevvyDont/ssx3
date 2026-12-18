@@ -1,29 +1,61 @@
 /**
  * @file packmusic.cpp
- * @brief Song packs: SSX Tricky's interactive songs, converted from the player's own disc, in SSX 3's song list
- *        (round MI's prototype; the design: the round's DESIGN.md).
+ * @brief Song packs: other SSX games' interactive event songs, converted from the player's own discs, in SSX 3's song
+ *        list (rounds MI and MI2; docs/tracks/MUSIC.md).
  *
- * A pack is a folder the file overlay mounts (host/plat/overlay.c: SSX3_MOUNTS or mounts.txt) holding
- * DATA/AUDIO/<PACK>/<song>.MPF and .MUS (tools/tracks/music_convert.py writes them from the player's own Tricky files:
- * the maps converted from Pathfinder version 3 to SSX 3's version 4, the EA-XA streams as they are) and a MUSIC.INF in
- * SSX 3's syntax, read here from the host path SSX3_DEV_MUSIC (a development switch while the packs have no installer;
- * round MI).
+ * A Track Pack converted from the player's SSX Tricky disc holds its songs (tools/tracks/convert_pack.py, after the
+ * courses: music_convert.py convert_disc) in DATA/AUDIO/TRICKY/: <song>.MPF (the Pathfinder map converted from version
+ * 3 to SSX 3's version 4), <song>.MUS (Tricky's EA-XA stream as it is) and MUSIC.INF (SSX 3's keys: TITLE, ARTIST,
+ * ALBUM from Tricky's jukebox, PATHDATA, MUSDATA, BPM, PATHLEVEL, CATEGORY; [GLOBAL] FOLDER). The SSX (2000) pack
+ * holds its songs the same way in DATA/AUDIO/SSX2000/ (music_og.py, round MO: version 1 maps, the streams' patches
+ * realigned; the titles and artists from its credits; its gate drop restarts the intro, SSX (2000)'s own rule). The
+ * packs are mounted at boot (host/plat/overlay.c: the installed Track Packs, SSX3_PACKS_DIR or SSX3_MOUNTS), and each
+ * folder's MUSIC.INF is read through the overlay (kPackMusic). The race server's packs have no songs (convert_pack.py
+ * --no-music): it never plays music.
  *
- * - music_songs (cMusicSys's constructor, at its end): the pack's songs join the list right after the front-end songs
- *   and are counted with them (mNumFESongs). So the custom playlist (cFEStateRequestLine, cMusicSys::SetActiveSongs:
- *   the first mNumFESongs songs) lists them, off until the player ticks them; Radio BIG's list (playlist.inf's SONG
- *   names, cSSXAudio::SelectPlayList) never names them, so the default mode plays SSX 3's own songs only. The
- *   songs after the front-end ones (the menus' and the peaks' themes) move up: the game finds those by name
- *   (cMusicSys::StartSong). At most 64 songs in all: the song masks (the playlist, the profile's words) are 64 bits.
- * - music_song_path (cSongInstance's constructor): a pack song's files are "<folder><name>" (the pack's FOLDER, e.g.
- *   "data/audio/tricky/"), plain names the overlay serves, instead of the music big's members.
- * - music_owned_songs (cFEStateRequestLine's constructor): outside the store the pack's songs are owned (no
- *   purchase), so the playlist shows them with SSX 3's own and Cross toggles them. In the store they are left
- *   unowned: the store gives songs free while fewer than 6 are owned, and pack songs must not use that up.
- *   music_owned_save clears their bits before the screen stores the owned songs in the profile.
- * - SSX3_DEV_SONG=<song name> (a development switch): every pick (cSSXAudio::PickRandomSong, after the shuffle) plays
- *   that song, to test one song in any event.
- * Nothing happens without SSX3_DEV_MUSIC: the classic game is untouched.
+ * - music_songs (cMusicSys's constructor, at its end): the packs' songs join the list right after the front-end songs
+ *   and are counted with them (mNumFESongs), so the custom playlist lists them (cFEStateRequestLine,
+ *   cMusicSys::SetActiveSongs: the first mNumFESongs songs). Radio BIG's list (playlist.inf's SONG names,
+ *   cSSXAudio::SelectPlayList) never names them: the default mode plays SSX 3's own songs only. The songs after the
+ *   front-end ones (the menus' and the peaks' themes) move up; the game finds those by name (cMusicSys::StartSong).
+ *   The host's song list holds kMaxSongs (128) songs, its masks two words (include/sound/songmask.h).
+ * - music_song_path (cSongInstance's constructor): a pack song's files are "<folder><name>", plain names the overlay
+ *   serves, instead of the music big's members.
+ * - The playlist: the memory card profile's 64-bit words (iPlayList, iOwnedSongList) keep SSX 3's songs exactly as the
+ *   PS2 saves them (SONG_PROFILE: tSongMask::sProfileBits, SSX 3's front-end songs); the packs' ticks are saved in the
+ *   PC's settings (music_pack_songs: the songs' names, stable across conversions; one list for every character).
+ *   music_playlist_load adds them where the profile's playlist is read; music_playlist_save writes them when the
+ *   playlist screen closes. Outside the store the packs' songs are owned (music_owned_songs: no purchase); the store
+ *   lists SSX 3's songs only (music_list_count), so a pack song is never buyable and never uses up the store's free
+ *   songs (the first 6).
+ * - music_active_songs: an empty list (a playlist of a pack's songs only, the pack since removed) gets Radio BIG's
+ *   songs, where the PS2's next pick would loop for ever (cMusicSys::NextActiveSong finds no active song).
+ * - The preview (music_preview: Square on a song in the playlist screen): SSX 3's own songs send their PREVIEW event to
+ *   the menu song ("charsel", which cuts to a clip of the song and back); a pack song has no clip there, so it plays
+ *   itself: the song's main part (event 0) at SSX Tricky's starting level (80), for kPreviewSeconds (SSX 3's clips run
+ *   14-26 s, median 20), then its own fade (event 19: 3 s), then the menu song again (cSSXAudio::PlayCharSelSong). The
+ *   menu song comes back at once when another song is previewed or the screen closes (an SSX 3 song's PREVIEW event
+ *   then waits until the menu song plays, its path at a node: sent before, it silences the song, measured).
+ * - The variants (music_ramp): SSX 3 drives its songs' selector by time, cSSXAudio::UpdateMusicRamp (0 to 127 over
+ *   800-1,200 updates, back to 0 at a song's start, a wipeout and a reset: func_0028F108). A pack song's selector
+ *   follows its own game's rule instead, which SSX Tricky (its ELF: 0x20ee58, 0x215220, 0x2117c4) and SSX (2000)
+ *   (0x1f85a0, 0x1fcda0) share: at a song's start level 80; at the start of riding a random level 0-99 (their
+ *   rand() % 100), as at a song's start while riding; then at every update while riding, with 2 riders or more, 99
+ *   for the leader down to 0 for the last (99 - place * 99 / (riders - 1)), and alone, the boost meter
+ *   (trunc(min(boost * 1.5, 1) * 99)). Both pass the level to Pathfinder as it is (Tricky 0x2c1288, SSX (2000)
+ *   0x2280e8), here through the same selector (cMusicSys::SetVolume -> PATH_setVolume), written at every update in
+ *   place of the ramp's. Both leave the level alone in one mode they number 10 (not identified; here the boost rule
+ *   applies there too). The focus rider is the sound system's (GetFocusRider(-1); the watched rider while
+ *   spectating: snd_focus_rider).
+ * - Determinism: every hook here runs in the sound subsystem (presentation: outside the rollback set and the state
+ *   hash). The game's state is only read (the riders' place and boost meter, the counts, the game state); the random
+ *   level comes from this file's own generator (seeded once from BXrandom's state: read, never drawn). With or without
+ *   a pack, cSSXAudio::PickRandomSong draws the same two numbers from BXrand (the song count only scales them).
+ * - classic = 1: no pack's songs (the PS2's list); the empty-list guard stays (it only replaces an endless loop).
+ * - Development switches: SSX3_DEV_SONG=<song> (every pick plays that song), SSX3_DEV_PREVIEW=<song>@<update>[,...]
+ *   (cMusicSys::PreviewSong of that song at that audio update in the front end, "end" a pack song's preview's end as
+ *   leaving the screen does: the preview's trace without the menus), SSX3_DEV_MUSIC_NODES=1 (the song's path nodes
+ *   and the variants' level, logged as they change).
  */
 #define SKIP_ASM 1
 #define HOST 1
@@ -36,27 +68,54 @@ extern "C" double atof(const char* s);
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
+#include "ai/ai.h"
+#include "ai/rider.h"
+#include "main/game.h"
+#include "main/gamestate.h"
 #include "sound/ssxaudio.h"
 #include "sound/songinstance.h"
 #pragma clang diagnostic pop
 
+#include "../host/plat/audioout.h"
 #include "../host/plat/hostlog.h"
+#include "../host/plat/overlay.h"
+#include "../host/plat/settings.h"
+#include "classic.h"
 #include "pc_hook.h"
 
 extern "C" void PcPackMusicDevPick(cMusicSys* m);
-extern "C" void PcPackMusicTrace(void);
+extern "C" void PcPackMusicSndUpdate(struct cSSXAudio* audio);
 extern "C" void SNDSYS_entercritical(void);
 extern "C" void SNDSYS_leavecritical(void);
 extern "C" unsigned char PATHI_players[];        // the Pathfinder players (4 x 0x928: src/ealib/seg_2B4578.c)
 extern "C" int PcRaceTick(void);                 // pc/net/race.cpp
+extern "C" unsigned int BXrandom[6];             // bx/bxrandom.cpp: the presentation's generator (read only)
+extern "C" cSSXAudio* cAudioInterface_bxAudio();
+extern "C" cGame* cAudioInterface_getGame();
+extern "C" void* cAudioInterface_getAI();
+extern "C" int cAudioInterface_isInGame(void);
+cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
+/** SONG_PROFILE's bits: every bit until a pack's songs take the places after SSX 3's front-end songs. */
+unsigned long long tSongMask::sProfileBits = ~0ull;
+
 namespace {
 
-const int kMaxSongs = 64;
-const int kPackBig = 0x50;              // mSongBig of a pack song: neither music.big (1) nor music2.big (2)
-const int kMaxPackSongs = 32;
+/** The packs' song folders, under DATA/AUDIO/ of a mounted pack, in list order: SSX Tricky's, SSX (2000)'s. */
+const char* const kPackMusic[] = {"TRICKY", "SSX2000"};
+enum { kFolders = sizeof kPackMusic / sizeof kPackMusic[0] };
+const int kPackBig = 0x50;              // mSongBig of a pack song (+ its folder): neither music.big (1) nor 2
+const int kMaxPackSongs = 80;
+const int kStartLevel = 80;             // SSX Tricky's level at a song's start (its ELF: 0x215220)
+const int kEventMain = 0;               // the converted map's event 0: the part the intro flows into
+const int kEventFade = 19;              // SSX 3's fade out: a 3000 ms ramp, a 3100 ms wait, the voice cut
+const double kPreviewSeconds = 20.0;    // SSX 3's preview clips: 13.7-26.2 s, median 20 s (charsel.mpf)
+const double kFadeSeconds = 3.2;
+const unsigned int kRestartUpdates = 15; // the menu song restarted: its PREVIEW event once it plays, this much later
+const unsigned int kRestartWait = 600;  // ... or given up (logged) after this many audio updates (10 s)
+const char kSettingTicks[] = "music_pack_songs";
 
 struct sPackSong {
     char section[11];
@@ -65,15 +124,37 @@ struct sPackSong {
     float bpm;
     int pathLevel;
     int category[5];
+    int folder;                         ///< kPackMusic's index
+};
+
+struct sPreview {
+    int song;                           ///< the song previewed (-1: none)
+    cSongInstance* instance;            ///< its instance (another one playing ends the preview)
+    double start;                       ///< its start (Now())
+    bool fading;
+    int next;                           ///< an SSX 3 song's preview asked for during it (-1: none)
+    unsigned int nextAt;                ///< the audio update that sends it (the menu song playing again)
+};
+
+struct sDrive {
+    cSongInstance* instance;            ///< the song the level was last set for
+    int state;                          ///< the game state at the last update
+    int level;                          ///< the level last set (-1: none)
+    int rule;                           ///< the rule last set (0 start, 1 random, 2 place, 3 boost; -1 none)
+    unsigned long long rng;             ///< the random level's generator (0: not seeded)
 };
 
 struct sState {
-    char folder[0x40];                  // "data/audio/tricky/"
+    char folders[kFolders][0x40];       ///< each folder's FOLDER ("data/audio/tricky/")
     sPackSong songs[kMaxPackSongs];
     int count;
-    int first, added;                   // the pack songs' indices in the song list
+    int first, added;                   ///< the pack songs' places in the song list
     bool loaded;
-} s;
+    sPreview preview;
+    sDrive drive;
+    unsigned int updates;               ///< audio updates (SSX3_DEV_PREVIEW)
+    int trace;                          ///< SSX3_DEV_MUSIC_NODES (-1: not read)
+} s = {{}, {}, 0, 0, 0, false, {-1, 0, 0, false, -1, 0}, {0, -1, -1, -1, 0}, 0, -1};
 
 int Lower(int c)
 {
@@ -109,24 +190,53 @@ void Copy(char* dst, int cap, const char* src)
     snprintf(dst, cap, "%s", src);
 }
 
-/** The pack's MUSIC.INF (SSX 3's keys: TITLE, ARTIST, ALBUM, PATHDATA, MUSDATA, BPM, PATHLEVEL, CATEGORY; [GLOBAL]'s
- *  FOLDER). */
-bool Load(const char* path)
+bool Trace()
 {
-    FILE* f = fopen(path, "rb");
-    if (!f) {
-        HostLog("music", "packs: cannot read %s", path);
-        return false;
+    if (s.trace < 0) {
+        const char* e = getenv("SSX3_DEV_MUSIC_NODES");
+        s.trace = e && *e && *e != '0';
     }
-    Copy(s.folder, sizeof s.folder, "data/audio/tricky/");
-    char line[512];
+    return s.trace != 0;
+}
+
+/** Removes song @p i of s.songs. */
+void Drop(int i)
+{
+    memmove(&s.songs[i], &s.songs[i + 1], (size_t)(s.count - i - 1) * sizeof s.songs[0]);
+    s.count--;
+}
+
+/** Folder @p folder's MUSIC.INF from the mounts (SSX 3's keys; [GLOBAL]'s FOLDER). @return the songs added */
+int Load(int folder)
+{
+    static char text[64 * 1024];
+    char path[64];
+    snprintf(path, sizeof path, "/DATA/AUDIO/%s/MUSIC.INF", kPackMusic[folder]);
+    const int mount = PlatOverlayMountOf(path);
+    if (!mount)
+        return 0;
+    unsigned int size = 0;
+    const long n = PlatOverlayReadPath(path, 0, text, sizeof text - 1, &size);
+    if (n <= 0) {
+        HostLog("music", "packs: %s: cannot read it", path);
+        return 0;
+    }
+    if (size >= sizeof text)
+        HostLog("music", "packs: %s: %u bytes, the first %d read", path, size, (int)sizeof text - 1);
+    text[n] = 0;
+    snprintf(s.folders[folder], sizeof s.folders[0], "data/audio/%s/", kPackMusic[folder]);
+    const int before = s.count;
     sPackSong* cur = 0;
     bool global = false;
-    while (fgets(line, sizeof line, f)) {
+    for (char* line = text; line && *line;) {
+        char* next = strchr(line, '\n');
+        if (next)
+            *next++ = 0;
         char* hash = strchr(line, '#');
         if (hash)
             *hash = 0;
         char* p = Trim(line);
+        line = next;
         if (!*p)
             continue;
         if (*p == '[') {
@@ -147,6 +257,7 @@ bool Load(const char* path)
             Copy(cur->section, sizeof cur->section, p + 1);
             cur->bpm = 120.0f;
             cur->pathLevel = 100;
+            cur->folder = folder;
             continue;
         }
         char* eq = strchr(p, '=');
@@ -157,7 +268,7 @@ bool Load(const char* path)
         char* val = Trim(eq + 1);
         if (global) {
             if (!NoCase(key, "FOLDER"))
-                Copy(s.folder, sizeof s.folder, val);
+                Copy(s.folders[folder], sizeof s.folders[0], val);
             continue;
         }
         if (!cur)
@@ -182,14 +293,13 @@ bool Load(const char* path)
                 cur->category[c] = 1;
         }
     }
-    fclose(f);
-    for (int i = 0; i < s.count; i++)
+    for (int i = before; i < s.count; i++)
         if (!s.songs[i].pathData[0] || !s.songs[i].musData[0]) {
             HostLog("music", "packs: %s: song %s has no PATHDATA or MUSDATA, left out", path, s.songs[i].section);
-            memmove(&s.songs[i], &s.songs[i + 1], (size_t)(s.count - i - 1) * sizeof s.songs[0]);
-            s.count--, i--;
+            Drop(i--);
         }
-    return true;
+    HostLog("music", "packs: %s: %d songs (folder %s, mount %d)", path, s.count - before, s.folders[folder], mount);
+    return s.count - before;
 }
 
 /** Moves song @p from of the list to @p to (every per-song array and the active bit). */
@@ -201,30 +311,191 @@ void MoveSong(cMusicSys* m, int from, int to)
     memcpy(m->mDisplaySongName[to], m->mDisplaySongName[from], sizeof m->mDisplaySongName[0]);
     memcpy(m->mDisplaySongArtist[to], m->mDisplaySongArtist[from], sizeof m->mDisplaySongArtist[0]);
     memcpy(m->mDisplaySongAlbum[to], m->mDisplaySongAlbum[from], sizeof m->mDisplaySongAlbum[0]);
-    const ulong bit = (ulong)1 << to;
-    m->mActiveMap = (m->mActiveMap & ~bit) | ((((ulong)m->mActiveMap >> from) & 1) << to);
+    const tSongMask bit = SONG_BIT(to);
+    m->mActiveMap = (m->mActiveMap & ~bit) | (((m->mActiveMap >> from) & 1) ? bit : tSongMask());
 }
 
 bool IsPackSong(int i)
 {
-    return i >= s.first && i < s.first + s.added;
+    return s.added > 0 && i >= s.first && i < s.first + s.added;
+}
+
+/** The pack songs' bits. */
+tSongMask PackBits()
+{
+    tSongMask bits;
+    for (int j = 0; j < s.added; j++)
+        bits |= SONG_BIT(s.first + j);
+    return bits;
+}
+
+/** The current song's index when a pack song plays, else -1. */
+int PlayingPackSong(cMusicSys* m)
+{
+    return m->mSongPlaying && m->mSongInstance && IsPackSong(m->mCurrentSongNum) ? m->mCurrentSongNum : -1;
+}
+
+/** Seconds: the audio output's clock (frames written over the rate), else audio updates at 60 a second. */
+double Now()
+{
+    const double t = AudioOutSeconds();
+    return t >= 0 ? t : s.updates / 60.0;
+}
+
+/** Is name @p name in the comma list @p list (the setting's)? */
+bool Listed(const char* list, const char* name)
+{
+    const size_t n = strlen(name);
+    for (const char* p = list; *p;) {
+        const char* e = strchr(p, ',');
+        const size_t len = e ? (size_t)(e - p) : strlen(p);
+        if (len == n && n && !strncmp(p, name, n))
+            return true;
+        if (!e)
+            break;
+        p = e + 1;
+    }
+    return false;
+}
+
+/** The menu song again (cSSXAudio::PlayCharSelSong: charsel, its tag, the screen's music state). */
+void EndPreview(const char* why)
+{
+    if (s.preview.song < 0)
+        return;
+    HostLog("music", "preview of song %d ends (%s): the menu song again", s.preview.song, why);
+    s.preview.song = -1;
+    cAudioInterface_bxAudio()->PlayCharSelSong();
+}
+
+/**
+ * The variants' level @p level by rule @p rule, written at every update (as UpdateMusicRamp writes its own: any other
+ * write to the selector, a song's start or a wipeout's, lasts one update); logged when the rule changes, and at every
+ * change with the trace on.
+ */
+void SetLevel(cMusicSys* m, int level, int rule, const char* detail)
+{
+    if ((rule != s.drive.rule || (Trace() && level != s.drive.level)))
+        HostLog("music", "variants: level %d (%s%s) at race tick %d", level,
+                rule == 0 ? "a song's start" : rule == 1 ? "random" : rule == 2 ? "the place" : "the boost meter",
+                detail, PcRaceTick());
+    s.drive.level = level;
+    s.drive.rule = rule;
+    m->SetVolume(level);
+}
+
+/** Tricky's rand() % 100, from this file's own generator (xorshift64*, seeded from BXrandom's state: read only). */
+int RandomLevel()
+{
+    if (!s.drive.rng) {
+        unsigned long long seed = 0xD1B54A32D192ED03ull;
+        for (int i = 0; i < 6; i++)
+            seed = (seed ^ BXrandom[i]) * 0xBF58476D1CE4E5B9ull;
+        s.drive.rng = seed ? seed : 0x2545F4914F6CDD1Dull;
+    }
+    s.drive.rng ^= s.drive.rng >> 12;
+    s.drive.rng ^= s.drive.rng << 25;
+    s.drive.rng ^= s.drive.rng >> 27;
+    return (int)(((s.drive.rng * 0x2545F4914F6CDD1Dull) >> 33) % 100);
+}
+
+/** SSX3_DEV_PREVIEW=<song>@<update>[,...]: cMusicSys::PreviewSong of that song at that audio update (front end). */
+void DevPreview(cMusicSys* m)
+{
+    static const char* spec = (const char*)-1;
+    if (spec == (const char*)-1)
+        spec = getenv("SSX3_DEV_PREVIEW");
+    if (!spec || !*spec || cAudioInterface_isInGame())
+        return;
+    for (const char* p = spec; p && *p;) {
+        const char* at = strchr(p, '@');
+        const char* end = strchr(p, ',');
+        if (at && (!end || at < end) && (unsigned int)atoi(at + 1) == s.updates) {
+            char name[16];
+            const int len = (int)(at - p) < 15 ? (int)(at - p) : 15;
+            snprintf(name, sizeof name, "%.*s", len, p);
+            if (!strcmp(name, "end"))
+                EndPreview("SSX3_DEV_PREVIEW's end");
+            for (int i = 0; i < m->mNumSongs; i++)
+                if (!NoCase(m->mSongName[i], name)) {
+                    HostLog("music", "SSX3_DEV_PREVIEW: PreviewSong(%d) '%s' at update %u", i, name, s.updates);
+                    m->PreviewSong(i);
+                }
+        }
+        p = end ? end + 1 : 0;
+    }
+}
+
+/**
+ * The current song's Pathfinder node (its player's voice: the music system's path, id 0x11xxxxxx), -1 while it has
+ * none (not started, or ended); @p type its record's type (> 0 a sample), @p group its part.
+ */
+int PathNode(int* type, int* group)
+{
+    int node = -1;
+    *type = 0;
+    *group = -1;
+    SNDSYS_entercritical();
+    for (int i = 0; i < 4; i++) {
+        unsigned char* p = PATHI_players + i * 0x928;
+        const unsigned int id = *(unsigned int*)(p + 0x30);
+        char* map = *(char**)(p + 0x34);
+        if (!map || (id & 0xFF000000u) != 0x11000000u)
+            continue;
+        unsigned char* v = *(unsigned char**)(p + 0x58);
+        const short* offs = *(short**)(p + 0x38);
+        if (v && offs) {
+            node = *(short*)(v + 0x36);
+            if (node >= 0) {
+                const unsigned char* rec = (const unsigned char*)map + offs[node] * 4;
+                *type = *(const short*)rec;
+                *group = (*(const unsigned short*)(rec + 2) >> 5) & 0x3F;
+            }
+        }
+        break;
+    }
+    SNDSYS_leavecritical();
+    return node;
+}
+
+/** SSX3_DEV_MUSIC_NODES: the song's main path's node, logged as it changes (the converted map's parts moving). */
+void NodeTrace()
+{
+    static int last = -2;
+    int type, group;
+    const int node = PathNode(&type, &group);
+    if (node == last)
+        return;
+    last = node;
+    HostLog("music", "path node %d: %s %d, part %d at race tick %d", node, type > 0 ? "sample" : "control", type,
+            group, PcRaceTick());
 }
 
 } // namespace
 
 extern "C" void PcHook_music_songs(struct cMusicSys* m)
 {
-    const char* inf = getenv("SSX3_DEV_MUSIC");
-    if (!inf || !*inf || s.loaded)
+    if (s.loaded)
         return;
     s.loaded = true;
-    if (!Load(inf) || !s.count)
+    if (PcClassic())
+        return;
+    for (int f = 0; f < kFolders; f++)
+        Load(f);
+    for (int j = 0; j < s.count; j++)                   // a name the list has already would shadow a song
+        for (int i = 0; i < m->mNumSongs; i++)
+            if (!NoCase(m->mSongName[i], s.songs[j].section)) {
+                HostLog("music", "packs: song %s: SSX 3 has a song of that name, left out", s.songs[j].section);
+                Drop(j--);
+                break;
+            }
+    if (!s.count)
         return;
     const int fe = m->mNumFESongs, n = m->mNumSongs;
-    int room = kMaxSongs - n;
-    int k = s.count < room ? s.count : room;
+    const int room = kMaxSongs - n;
+    const int k = s.count < room ? s.count : room;
     if (k < s.count)
-        HostLog("music", "packs: %d of %d songs fit (64 songs in all: SSX 3 has %d)", k, s.count, n);
+        HostLog("music", "packs: %d of %d songs fit (%d songs in all: SSX 3 has %d)", k, s.count, kMaxSongs, n);
     if (k <= 0)
         return;
     for (int i = n - 1; i >= fe; i--)       // the songs after the front-end ones move up by k
@@ -237,7 +508,7 @@ extern "C" void PcHook_music_songs(struct cMusicSys* m)
         Copy(c->mMusData, sizeof c->mMusData, p.musData);
         c->mBPM = p.bpm;
         c->mPathlevel = p.pathLevel;
-        c->mSongBig = kPackBig;
+        c->mSongBig = kPackBig + p.folder;
         m->mSongConfig[i] = c;
         Copy(m->mSongName[i], sizeof m->mSongName[0], p.section);
         for (int q = 0; q < 5; q++)
@@ -245,35 +516,216 @@ extern "C" void PcHook_music_songs(struct cMusicSys* m)
         Copy(m->mDisplaySongName[i], sizeof m->mDisplaySongName[0], p.title);
         Copy(m->mDisplaySongArtist[i], sizeof m->mDisplaySongArtist[0], p.artist);
         Copy(m->mDisplaySongAlbum[i], sizeof m->mDisplaySongAlbum[0], p.album);
-        m->mActiveMap |= (ulong)1 << i;
+        m->mActiveMap |= SONG_BIT(i);
     }
     m->mNumSongs = n + k;
     m->mNumFESongs = fe + k;
     s.first = fe;
     s.added = k;
-    HostLog("music", "packs: %d songs from %s (folder %s) at %d..%d; front-end songs %d, songs %d", k, inf, s.folder,
-            fe, fe + k - 1, m->mNumFESongs, m->mNumSongs);
+    tSongMask::sProfileBits = fe >= 64 ? ~0ull : (1ull << fe) - 1;
+    HostLog("music", "packs: %d songs at %d..%d; front-end songs %d, songs %d", k, fe, fe + k - 1, m->mNumFESongs,
+            m->mNumSongs);
 }
 
 extern "C" void PcHook_music_song_path(char* path, struct cSongConfiguration* config)
 {
-    if (!config || config->mSongBig != kPackBig)
+    const int folder = config ? config->mSongBig - kPackBig : -1;
+    if (folder < 0 || folder >= kFolders)
         return;
-    snprintf(path, 0x40, "%s", s.folder);
+    snprintf(path, 0x40, "%s", s.folders[folder]);
 }
 
-extern "C" void PcHook_music_owned_songs(unsigned long long* owned, int inStore)
+extern "C" void PcHook_music_owned_songs(struct tSongMask* owned, int inStore)
 {
-    if (inStore)                        // the store's first songs are free while fewer than 6 are owned: not counted
+    if (inStore || !s.added)            // the store: SSX 3's songs only (its free first songs count those)
         return;
-    for (int j = 0; j < s.added; j++)
-        *owned |= 1ull << (s.first + j);
+    *owned = (*owned & tSongMask(tSongMask::sProfileBits)) | PackBits();
 }
 
-extern "C" void PcHook_music_owned_save(unsigned long long* owned)
+extern "C" void PcHook_music_playlist_load(struct tSongMask* playlist)
 {
+    if (!s.added)
+        return;
+    tSongMask m = *playlist & tSongMask(tSongMask::sProfileBits);     // the profile's word: SSX 3's songs
+    const char* list = PlatSetting(kSettingTicks);
+    cMusicSys* music = cAudioInterface_bxAudio();
     for (int j = 0; j < s.added; j++)
-        *owned &= ~(1ull << (s.first + j));
+        if (Listed(list, music->mSongName[s.first + j]))
+            m |= SONG_BIT(s.first + j);
+    *playlist = m;
+}
+
+extern "C" void PcHook_music_list_count(int* count, int inStore)
+{
+    if (inStore && s.added && *count > s.first)
+        *count = s.first;
+}
+
+extern "C" void PcHook_music_playlist_save(struct tSongMask* playlist)
+{
+    EndPreview("the playlist screen closes");
+    s.preview.next = -1;
+    if (!s.added)
+        return;
+    char list[512];
+    int n = 0;
+    list[0] = 0;
+    cMusicSys* music = cAudioInterface_bxAudio();
+    const char* old = PlatSetting(kSettingTicks);
+    for (int j = 0; j < s.added; j++) {
+        const char* name = music->mSongName[s.first + j];
+        const int len = (int)strlen(name);
+        if (((*playlist >> (s.first + j)) & 1) && !strpbrk(name, ",;") && n + len + 2 < (int)sizeof list)
+            n += snprintf(list + n, sizeof list - n, "%s%s", n ? "," : "", name);
+    }
+    for (const char* p = old; *p;) {                    // a pack's ticks while it is not mounted are kept
+        const char* e = strchr(p, ',');
+        const int len = e ? (int)(e - p) : (int)strlen(p);
+        char name[16];
+        snprintf(name, sizeof name, "%.*s", len < 15 ? len : 15, p);
+        bool loaded = false;
+        for (int j = 0; j < s.added && !loaded; j++)
+            loaded = !strcmp(music->mSongName[s.first + j], name);
+        if (!loaded && *name && n + len + 2 < (int)sizeof list)
+            n += snprintf(list + n, sizeof list - n, "%s%s", n ? "," : "", name);
+        p = e ? e + 1 : p + len;
+    }
+    if (strcmp(list, old)) {
+        PlatSettingSet(kSettingTicks, list);
+        HostLog("music", "packs: the playlist's pack songs saved: %s", *list ? list : "(none)");
+    }
+}
+
+extern "C" int PcHook_music_preview(struct cMusicSys* m, int song)
+{
+    if (song < 0 || song >= m->mNumSongs)
+        return 0;
+    if (!IsPackSong(song)) {
+        if (s.preview.song < 0)
+            return 0;                   // its PREVIEW event goes to the menu song
+        EndPreview("an SSX 3 song's preview");
+        s.preview.next = song;          // sent once the menu song plays again (before, it silences it)
+        s.preview.nextAt = s.updates + kRestartUpdates;
+        return 1;
+    }
+    s.preview.next = -1;
+    cSSXAudio* a = cAudioInterface_bxAudio();
+    a->PlaySong(m->mSongName[song], 0xC, a->GetCurrAppliedVolumePtr(1, 0), 1);
+    m->SetSongTag(kSONGTAG_CharSel);    // the front end's song, as the menu song is
+    m->SetVolume(kStartLevel);
+    m->SendMusicEvent(kEventMain);
+    s.preview.song = song;
+    s.preview.instance = m->mSongInstance;
+    s.preview.start = Now();
+    s.preview.fading = false;
+    HostLog("music", "preview of song %d '%s' (\"%s\" by %s): its main part, level %d, %.0f s", song,
+            m->mSongName[song], m->mDisplaySongName[song],
+            m->mDisplaySongArtist[song][0] ? m->mDisplaySongArtist[song] : "-", kStartLevel, kPreviewSeconds);
+    return 1;
+}
+
+extern "C" void PcHook_music_active_songs(struct cMusicSys* m)
+{
+    if (!!m->mActiveMap)
+        return;
+    tSongMask fe;
+    for (int i = 0; i < m->mNumFESongs; i++)
+        fe |= SONG_BIT(i);
+    tSongMask use = m->mDefaultActiveMap & fe;
+    if (!use)
+        use = fe & tSongMask(tSongMask::sProfileBits);
+    int n = 0;
+    for (int i = 0; i < kMaxSongs; i++)
+        n += (use >> i) & 1;
+    m->mActiveMap = use;
+    m->mNumActiveSongs = n;
+    HostLog("music", "an empty song list (a playlist of songs no longer here): Radio BIG's %d songs instead", n);
+}
+
+extern "C" int PcHook_music_ramp(struct cSSXAudio* audio)
+{
+    cMusicSys* m = audio;
+    if (PlayingPackSong(m) < 0) {
+        s.drive.instance = 0;
+        s.drive.level = -1;
+        s.drive.rule = -1;
+        return 0;
+    }
+    cGame* game = cAudioInterface_getGame();
+    const int state = game ? game->mCurrentStateID : -1;
+    const bool riding = state == kGFSM_Riding;
+    if (m->mSongInstance != s.drive.instance) {         // a song's start (Tricky: 80, then random while riding)
+        s.drive.instance = m->mSongInstance;
+        s.drive.level = -1;
+        SetLevel(m, kStartLevel, 0, "");
+        if (riding)
+            SetLevel(m, RandomLevel(), 1, ", the song started while riding");
+    } else if (riding && s.drive.state != kGFSM_Riding) {
+        SetLevel(m, RandomLevel(), 1, ", riding begins");
+    }
+    s.drive.state = state;
+    if (!riding) {
+        SetLevel(m, s.drive.level, s.drive.rule, "");      // held (the start's 80, or the random one)
+        return 1;
+    }
+    cAI* ai = (cAI*)cAudioInterface_getAI();
+    cRider* r = cSSXAudio_GetFocusRider_p(audio, kFocusLeadingHuman);
+    PC_HOOK(snd_focus_rider, (struct cRider**)&r);       // spectating: the watched rider
+    if (!ai || !r)
+        return 1;
+    const int riders = ai->NumberOfPlayersAllocated + ai->NumberOfComputersAllocated;
+    char detail[48];
+    if (riders >= 2) {
+        int level = 99 - r->RaceRanking * 99 / (riders - 1);
+        level = level > 99 ? 99 : level < 0 ? 0 : level;
+        snprintf(detail, sizeof detail, ": place %d of %d", r->RaceRanking + 1, riders);
+        SetLevel(m, level, 2, detail);
+    } else {
+        float boost = r->BoostPowerBar * 1.5f;
+        boost = boost >= 1.0f ? 1.0f : boost < 0.0f ? 0.0f : boost;
+        snprintf(detail, sizeof detail, ": alone, boost %.2f", r->BoostPowerBar);
+        SetLevel(m, (int)(boost * 99.0f), 3, detail);
+    }
+    return 1;
+}
+
+extern "C" void PcPackMusicSndUpdate(struct cSSXAudio* audio)
+{
+    cMusicSys* m = audio;
+    s.updates++;
+    DevPreview(m);
+    if (Trace())
+        NodeTrace();
+    if (s.preview.next >= 0 && s.updates >= s.preview.nextAt) {
+        int type, group;
+        const int song = s.preview.next;
+        if (cAudioInterface_isInGame()) {
+            s.preview.next = -1;
+        } else if (PathNode(&type, &group) >= 0) {    // the menu song plays: sent before, the event silences it
+            s.preview.next = -1;
+            HostLog("music", "song %d's preview, the menu song playing again (%u updates)", song,
+                    s.updates - s.preview.nextAt + kRestartUpdates);
+            m->PreviewSong(song);
+        } else if (s.updates >= s.preview.nextAt + kRestartWait) {
+            s.preview.next = -1;
+            HostLog("music", "song %d's preview dropped: the menu song did not start", song);
+        }
+    }
+    if (s.preview.song < 0)
+        return;
+    if (cAudioInterface_isInGame() || m->mSongInstance != s.preview.instance || !m->mSongPlaying) {
+        HostLog("music", "preview of song %d: another song took over", s.preview.song);
+        s.preview.song = -1;
+        return;
+    }
+    const double t = Now() - s.preview.start;
+    if (!s.preview.fading && t >= kPreviewSeconds) {
+        s.preview.fading = true;
+        m->SendMusicEvent(kEventFade);
+        HostLog("music", "preview of song %d: its fade at %.1f s", s.preview.song, t);
+    } else if (s.preview.fading && t >= kPreviewSeconds + kFadeSeconds) {
+        EndPreview("its time");
+    }
 }
 
 extern "C" void PcPackMusicDevPick(cMusicSys* m)
@@ -294,48 +746,4 @@ extern "C" void PcPackMusicDevPick(cMusicSys* m)
                 IsPackSong(song) ? " (a pack song)" : "");
         m->mCurrentSongNum = song;
     }
-}
-
-/**
- * SSX3_DEV_MUSIC_NODES=1 (a development switch, round MI): each game frame, the song's main path (Pathfinder player
- * 0x11000000: pathId +0x30, map +0x34, node offsets +0x38, voices +0x58) is read under the sound system's lock, and
- * each new node of voice 0 (+0x36) is logged with its part (the node's group, h2 bits 5-10) and sample: the converted
- * map's sections moving.
- */
-extern "C" void PcPackMusicTrace(void)
-{
-    static int on = -1;
-    static int last = -2;
-    if (on < 0) {
-        const char* e = getenv("SSX3_DEV_MUSIC_NODES");
-        on = e && *e && *e != '0';
-    }
-    if (!on)
-        return;
-    int node = -1, type = 0, group = -1;
-    SNDSYS_entercritical();
-    for (int i = 0; i < 4; i++) {
-        unsigned char* p = PATHI_players + i * 0x928;
-        const unsigned int id = *(unsigned int*)(p + 0x30);
-        char* map = *(char**)(p + 0x34);
-        if (!map || (id & 0xFF000000u) != 0x11000000u)
-            continue;
-        unsigned char* v = *(unsigned char**)(p + 0x58);
-        const short* offs = *(short**)(p + 0x38);
-        if (v && offs) {
-            node = *(short*)(v + 0x36);
-            if (node >= 0) {
-                const unsigned char* rec = (const unsigned char*)map + offs[node] * 4;
-                type = *(const short*)rec;
-                group = (*(const unsigned short*)(rec + 2) >> 5) & 0x3F;
-            }
-        }
-        break;
-    }
-    SNDSYS_leavecritical();
-    if (node == last)
-        return;
-    last = node;
-    HostLog("music", "path node %d: %s %d, part %d at race tick %d", node, type > 0 ? "sample" : "control", type,
-            group, PcRaceTick());
 }

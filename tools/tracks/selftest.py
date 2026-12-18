@@ -20,7 +20,9 @@ converter version that "built" them, so every check reads which version made eac
    reads "some courses missing", not "needs updating");
 8. --force converts every course;
 9. round AK: a conversion BOARDS_KEPT lists carries "board" (the content hash whose online boards it keeps), the other
-   courses none, check_pack accepts it and refuses a "board" the converter does not list.
+   courses none, check_pack accepts it and refuses a "board" the converter does not list;
+10. round MI2: the pack's songs ("music") are kept while their own converter version (music_version) built them,
+   whatever the courses' converter; converted again by a new songs' converter, with no progress line of their own.
 This file is not part of the converter (convert_pack.py's NOT_CONVERTER): adding or changing it never changes the
 converter version, so players never convert again for it.
 """
@@ -73,6 +75,24 @@ cp.converter_version = lambda: state["version"]
 cp.load_importer = lambda pack: StandInImporter
 cp.build_course = stand_in_build
 cp.Runner = StandInRunner
+
+
+def stand_in_music(pack, image, out, work, version, log):
+    """Round MI2: the songs' stand-in, two small files in DATA/AUDIO/<folder> naming the version that made them."""
+    state["music_built"] = state.get("music_built", 0) + 1
+    d = os.path.join(out, "DATA", "AUDIO", cp.PACKS[pack]["music"]["folder"])
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d)
+    for name in ("SONG.MPF", "MUSIC.INF"):
+        with open(os.path.join(d, name), "w", encoding="ascii") as f:
+            f.write("%s %s" % (version, name))
+    files = cp.music_files(out, cp.PACKS[pack]["music"]["folder"])
+    return {"songs": 1, "hash": cp.content_hash(files), "files": {n: cp.file_hash(f) for n, f in files.items()},
+            "converter": version}
+
+
+cp.convert_music = stand_in_music
+cp.music_version = lambda: state.get("music_version", "M1")
 
 
 def run(out, version, cancel_at=0, fail_at=0, force=False):
@@ -184,6 +204,22 @@ def main():
         cp.write_manifest(out, m)
         check("9b check_pack refuses a board the converter does not list",
               any("kept boards" in x for x in cp.check_pack(out, "V4")), str(cp.check_pack(out, "V4")))
+        state["music_built"] = 0
+        rc, lines = run(out, "V4")
+        m, by = look(out)
+        check("10 round MI2: the songs are kept while their converter's (music_version) and intact",
+              rc == 0 and state["music_built"] == 0 and m.get("music", {}).get("converter") == "M1",
+              "built %d, music %s" % (state["music_built"], m.get("music")))
+        rc, lines = run(out, "V5")
+        m, by = look(out)
+        check("10b a new course converter keeps them", rc == 0 and state["music_built"] == 0
+              and m["music"]["converter"] == "M1", "built %d" % state["music_built"])
+        state["music_version"] = "M2"
+        rc, lines = run(out, "V5")
+        m, by = look(out)
+        check("10c a new songs' converter converts them again (no progress line of their own)",
+              rc == 0 and state["music_built"] == 1 and m["music"]["converter"] == "M2"
+              and not any(x.startswith("music") for x in lines))
     finally:
         shutil.rmtree(root, ignore_errors=True)
     print("%d of %d checks passed" % (sum(results), len(results)))

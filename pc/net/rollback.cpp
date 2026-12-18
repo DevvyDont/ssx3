@@ -135,7 +135,6 @@
 #include "statehash.h"
 
 // (no <stdlib.h>: its int64_t is not the game headers' one; host/plat/cheats.cpp does the same)
-extern "C" void PcPackMusicTrace(void);
 extern "C" void PcHeapGuardTick(void);                         // pc/heapguard.cpp (round N11)
 extern "C" void PcNetGlueMusicTrace(const char* why);          // pc/net/netglue.cpp (round MU)
 extern "C" char* getenv(const char* name);
@@ -2335,7 +2334,6 @@ extern "C" void PcHook_update_end(struct cGame* game)
     if (!s.inResim) {
         PcHeapGuardTick();                  // SSX3_HEAP_GUARD (a test switch; pc/heapguard.cpp, round N11)
         PcNetGlueMusicTrace("a game frame");    // round MU: the music's trace (pc/net/netglue.cpp)
-        PcPackMusicTrace();                 // round MI: SSX3_DEV_MUSIC_NODES, the song's parts (pc/packmusic.cpp)
     }
     if ((s.on > 0 || s.gateOnly) && game && game->AI)
         GateEnd(game);

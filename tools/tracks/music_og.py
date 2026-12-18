@@ -37,7 +37,7 @@ import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from music_convert import big_dir, big_read, read_inf, parse_v4  # noqa: E402  (the shared BIG / INF readers)
+from music_convert import Source, big_dir, big_read, disc_source, read_inf, parse_v4  # noqa: E402
 
 V4_MAGIC = b"xDFP\x04\x00\xb0\x08"
 NEVENTS = 44                    # SSX 3's maps: events 0..43 (cSongInstance::SendMusicEvent posts the state's number)
@@ -390,6 +390,7 @@ def selftest():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--image", help="the player's SSX (2000) image (.bin / .cue / .iso) or extracted folder")
     ap.add_argument("--big", help="SSX (2000)'s DATA/AUDIO/MUSIC.BIG (read only)")
     ap.add_argument("--inf", help="SSX (2000)'s DATA/CONFIG/MUSIC.INF (read only)")
     ap.add_argument("--out", help="output folder (scratch or the player's pack folder; never git)")
@@ -420,40 +421,71 @@ def main():
                 print("%s: version 4, %d nodes, %d samples, events %s, %d bytes" % (
                     os.path.basename(fn), len(m["nodes"]), len(m["samples"]), used, m["size"]))
         return
+    if a.image and a.out:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "importers", "og"))
+        import disc as discmod  # noqa: E402
+        d = discmod.Disc(root=a.image) if os.path.isdir(a.image) else discmod.Disc(image=cue_image(a.image))
+        files = convert_disc(d, a.out, gate=a.gate)
+        print("%d songs -> %s" % ((len(files) - 1) // 2, a.out))
+        return
     if not (a.big and a.inf and a.out):
-        ap.error("--big, --inf and --out are needed (or --check, --selftest)")
-    members = big_dir(a.big)
-    songs = read_inf(a.inf)
-    os.makedirs(a.out, exist_ok=True)
-    rows = []
+        ap.error("--image and --out, or --big, --inf and --out, are needed (or --check, --selftest)")
+    files = convert_songs(Source(a.big), read_inf(a.inf), a.out, a.gate, a.prefix, a.folder, a.song)
+    print("%d songs -> %s" % ((len(files) - 1) // 2, a.out))
+
+
+def cue_image(path):
+    """A .cue's data track (its first FILE, beside it); any other path as it is."""
+    if not path.lower().endswith(".cue"):
+        return path
+    with open(path, "r", encoding="latin-1") as f:
+        for line in f:
+            w = line.strip()
+            if w.upper().startswith("FILE"):
+                rest = w[4:].strip()
+                name = rest[1:rest.index('"', 1)] if rest.startswith('"') else rest.split()[0]
+                return os.path.join(os.path.dirname(os.path.abspath(path)), name)
+    return path
+
+
+def convert_songs(big, songs, out, gate="intro", prefix="O", folder="data/audio/ssx2000/", only=None, log=print):
+    """Converts the event songs of @p songs (read_inf) from @p big (a music_convert Source) into @p out: <MAP>.MPF,
+    <MAP>.MUS per song, then MUSIC.INF (pc/packmusic.cpp reads it). @return [file names written], MUSIC.INF last."""
+    members = big_dir(big)
+    os.makedirs(out, exist_ok=True)
+    rows, files = [], []
     for sec, kv in songs.items():
-        if a.song and sec not in a.song:
+        if only and sec not in only:
             continue
         mpf, mus = kv.get("PATHDATA", "").lower(), kv.get("MUSDATA", "").lower()
         base = os.path.splitext(mpf)[0]
         if base in MENU_MAPS or mpf not in members or mus not in members:
             if sec != "GLOBAL":
-                print("skip %s: %s" % (sec, "the menu song" if base in MENU_MAPS else "no map or stream"))
+                log("skip %s: %s" % (sec, "the menu song" if base in MENU_MAPS else "no map or stream"))
             continue
         try:
-            stream, table = convert_stream(big_read(a.big, members[mus]))
-            v4, info = convert_map(big_read(a.big, members[mpf]), table, a.gate)
+            stream, table = convert_stream(big_read(big, members[mus]))
+            v4, info = convert_map(big_read(big, members[mpf]), table, gate)
             check_converted(v4, stream)
         except ValueError as e:
-            print("skip %s: %s" % (sec, e))
+            log("skip %s: %s" % (sec, e))
             continue
-        name = song_name(a.prefix, base)
-        open(os.path.join(a.out, base.upper() + ".MPF"), "wb").write(v4)
-        open(os.path.join(a.out, base.upper() + ".MUS"), "wb").write(stream)
+        name = song_name(prefix, base)
+        for ext, data in ((".MPF", v4), (".MUS", stream)):
+            with open(os.path.join(out, base.upper() + ext), "wb") as f:
+                f.write(data)
+            files.append(base.upper() + ext)
         title, artist = CREDITS.get(base, (sec, ""))
         rows.append((name, title, artist, base, kv))
-        print("%s -> %s: %d nodes (%d of SSX (2000)'s reached, %d repeat copies), %d groups, %d samples, map %d "
-              "bytes, stream %d bytes; events 0-9 -> %s%s" % (
-                  sec, name, info["nodes"], info["live"], info["copies"], info["groups"], info["samples"],
-                  info["size"], len(stream), info["events"],
-                  "; %d selector ranges replay their node" % info["self_loops"] if info["self_loops"] else ""))
-    with open(os.path.join(a.out, "MUSIC.INF"), "w") as f:
-        f.write("[GLOBAL]\n    FOLDER = \"%s\"\n\n" % a.folder)
+        log("%s -> %s: %d nodes (%d of SSX (2000)'s reached, %d repeat copies), %d groups, %d samples, map %d "
+            "bytes, stream %d bytes; events 0-9 -> %s%s; \"%s\" by %s" % (
+                sec, name, info["nodes"], info["live"], info["copies"], info["groups"], info["samples"],
+                info["size"], len(stream), info["events"],
+                "; %d selector ranges replay their node" % info["self_loops"] if info["self_loops"] else "",
+                title, artist or "(no artist credited)"))
+    with open(os.path.join(out, "MUSIC.INF"), "w", encoding="ascii", newline="\n") as f:
+        f.write("# The pack's songs (tools/tracks/music_og.py; pc/packmusic.cpp reads it at boot)\n")
+        f.write("[GLOBAL]\n    FOLDER = \"%s\"\n\n" % folder)
         for name, title, artist, base, kv in rows:
             f.write("[%s]\n    TITLE = \"%s\"\n    ARTIST = \"%s\"\n    ALBUM = \"SSX\"\n" % (name, title, artist))
             f.write("    PATHDATA = \"%s.mpf\"\n    MUSDATA = \"%s.mus\"\n" % (base, base))
@@ -461,7 +493,15 @@ def main():
                 if key in kv:
                     f.write("    %s = %s\n" % (key, kv[key]))
             f.write("".join("    CATEGORY = %d\n" % c for c in range(5)) + "\n")
-    print("%d songs -> %s" % (len(rows), a.out))
+    files.append("MUSIC.INF")
+    return files
+
+
+def convert_disc(disc, out, log=print, gate="intro"):
+    """SSX (2000)'s event songs from the player's disc (importers/og/disc.py Disc: a .bin, an .iso or a folder) into
+    @p out (the pack's DATA/AUDIO/SSX2000: convert_pack.py's). @return [file names written]."""
+    big = disc_source(disc, "DATA/AUDIO/MUSIC.BIG")
+    return convert_songs(big, read_inf(disc.read("DATA/CONFIG/MUSIC.INF")), out, gate, log=log)
 
 
 if __name__ == "__main__":

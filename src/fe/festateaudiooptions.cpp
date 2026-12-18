@@ -204,8 +204,8 @@ void cFEStateAudioOptions::onWidgetEvent(cUIThing* w, unsigned int event)
         if (mInStore == 0 && mCreatedRequestList == 0)
             return;
         cFEStateRequestLine* popup = (cFEStateRequestLine*)cFEStateRequestLine_cFEStateRequestLine(
-                (cFEStateRequestLine*)cMemMan_alloc(528, str_cFEStateRequestLine, 0, 0), mpEngine, mUserNum,
-                mInStore);
+                (cFEStateRequestLine*)cMemMan_alloc(sizeof(cFEStateRequestLine), str_cFEStateRequestLine, 0, 0),
+                mpEngine, mUserNum, mInStore);
         if (online_AOWE()) {
             popup->mAttrState = (popup->mAttrState & ~0x3F00) | 0x100;
             mpEngine->mStateStack.pushSpecial(popup, 0, 0);
@@ -415,9 +415,11 @@ extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* re
     self->mMoney = cBEEconInterface_getMoney(cBE_getInterface_Fv(cBE_getBE(), 11), self->mUserNum, self->mCharID);
     void* ifc = cBE_getInterface_Fv(cBE_getBE(), 13);
     self->mOwnedSong = cBERewardInterface_getOwnedSongList(ifc, self->mUserNum, self->mCharID);
-    PC_HOOK(music_owned_songs, &self->mOwnedSong, self->mInStore); // PC: the song packs' songs are owned, outside the store (pc/packmusic.cpp)
+    PC_HOOK(music_owned_songs, &self->mOwnedSong, self->mInStore); // PC: the packs' songs owned (pc/packmusic.cpp)
     self->mPlaylist = cBERewardInterface_getPlayList(ifc, self->mUserNum, self->mCharID);
+    PC_HOOK(music_playlist_load, &self->mPlaylist); // PC: the song packs' ticked songs (pc/packmusic.cpp)
     self->mNumSongs = cAudioInterface_bxAudio()->mNumFESongs;
+    PC_HOOK(music_list_count, &self->mNumSongs, self->mInStore); // PC: the store: SSX 3's songs only (pc/packmusic.cpp)
     cFEStateRequestLine_generatePlayList(self);
     return self;
 }
@@ -476,9 +478,11 @@ cFEStateRequestLine::cFEStateRequestLine(cUIEngine* engine, signed char userNum,
     mMoney = cBEEconInterface_getMoney(cBE_getInterface_Fv(cBE_getBE(), 11), mUserNum, mCharID);
     void* ifc = cBE_getInterface_Fv(cBE_getBE(), 13);
     mOwnedSong = cBERewardInterface_getOwnedSongList(ifc, mUserNum, mCharID);
-    PC_HOOK(music_owned_songs, &mOwnedSong, mInStore); // PC: the song packs' songs are owned, outside the store (pc/packmusic.cpp)
+    PC_HOOK(music_owned_songs, &mOwnedSong, mInStore); // PC: the packs' songs owned (pc/packmusic.cpp)
     mPlaylist = cBERewardInterface_getPlayList(ifc, mUserNum, mCharID);
+    PC_HOOK(music_playlist_load, &mPlaylist); // PC: the song packs' ticked songs (pc/packmusic.cpp)
     mNumSongs = cAudioInterface_bxAudio()->mNumFESongs;
+    PC_HOOK(music_list_count, &mNumSongs, mInStore); // PC: the store lists SSX 3's songs only (pc/packmusic.cpp)
     generatePlayList();
 }
 #endif /* RETAIL_VTABLES */

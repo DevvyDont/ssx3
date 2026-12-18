@@ -7,9 +7,9 @@
 //
 // Round TP (docs/tracks/PACKAGING.md): the Track Packs the player converted from their own discs. Without
 // SSX3_MOUNTS, the installed packs (pc/tracks/packman.cpp: PcPackmanBootMounts) are mounted first, below mounts.txt's,
-// each only for its DATA/WORLDS files. Round TPC (fork issue #87): the game no longer converts or removes a pack while
-// it runs (the SSX3+ launcher does, between runs), so the mounts are fixed for the run: round TP's reserved entries
-// and their fills went.
+// each only for its DATA/WORLDS files (round MI2: and its song folders, DATA/AUDIO/<folder>). Round TPC (fork issue
+// #87): the game no longer converts or removes a pack while it runs (the SSX3+ launcher does, between runs), so the
+// mounts are fixed for the run: round TP's reserved entries and their fills went.
 #ifdef _WIN32
 #include <windows.h>
 #include <io.h>
@@ -184,6 +184,33 @@ static void Walk(int mount, const char* dir, const char* game, int depth)
     free(d.e);
 }
 
+/**
+ * Round MI2 (docs/tracks/MUSIC.md): a pack's song folders, DATA/AUDIO/<folder>/ (SSX Tricky's songs: TRICKY), their
+ * files only (pc/packmusic.cpp reads each folder's MUSIC.INF). A pack without songs has no DATA/AUDIO.
+ */
+static void WalkPackSongs(int mount)
+{
+    char audio[kSaveFsPathMax];
+    DirList d = { 0, 0, 0 };
+    snprintf(audio, sizeof audio, "%s" SAVEFS_SEP "DATA" SAVEFS_SEP "AUDIO", gMountDirs[mount - 1]);
+    SaveFsInfo info;
+    if (!SaveFsStat(audio, &info) || !info.isDir || SaveFsList(audio, Collect, &d) < 0) {
+        free(d.e);
+        return;
+    }
+    qsort(d.e, (size_t)d.n, sizeof *d.e, ByName);
+    for (int i = 0; i < d.n; i++) {
+        char host[kSaveFsPathMax], game[PATH_MAX_GAME], name[256];
+        snprintf(name, sizeof name, "%s", d.e[i].name);
+        if (!d.e[i].isDir || !GameName(name) || strlen(name) + 13 >= PATH_MAX_GAME)
+            continue;
+        snprintf(host, sizeof host, "%s" SAVEFS_SEP "%s", audio, d.e[i].name);
+        snprintf(game, sizeof game, "/DATA/AUDIO/%s/", name);
+        Walk(mount, host, game, 0);
+    }
+    free(d.e);
+}
+
 static int ByPath(const void* a, const void* b)
 {
     return strcmp(((const OverlayFile*)a)->path, ((const OverlayFile*)b)->path);
@@ -269,6 +296,7 @@ static void Scan(void)
         if (gMountPack[m]) {            // round TP: a pack's DATA/WORLDS
             snprintf(dir, sizeof dir, "%s" SAVEFS_SEP "DATA" SAVEFS_SEP "WORLDS", gMountDirs[m]);
             Walk(m + 1, dir, "/DATA/WORLDS/", 0);
+            WalkPackSongs(m + 1);
         } else {
             Walk(m + 1, gMountDirs[m], "/", 0);
         }

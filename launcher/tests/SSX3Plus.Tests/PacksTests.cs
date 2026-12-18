@@ -76,6 +76,10 @@ public sealed class PacksTests : IDisposable
         Manifest("tricky", V1, 11, 0);
         var r = PackInfo.Read(packs, PackDef.Tricky, V1);
         Assert.Equal((PackState.Ready, 11, 3L), (r.State, r.Have, r.Megabytes));
+        var songs = Path.Combine(packs, "tricky", "DATA", "AUDIO", "TRICKY");     // round MI2: the songs count too
+        Directory.CreateDirectory(songs);
+        File.WriteAllBytes(Path.Combine(songs, "TSONG.MUS"), new byte[2 << 20]);
+        Assert.Equal(5L, PackInfo.Read(packs, PackDef.Tricky, V1).Megabytes);
         Assert.Equal(PackState.NeedsUpdate, PackInfo.Read(packs, PackDef.Tricky, V2).State);
         Manifest("ssx", V1, 4, 5);                                   // a cancelled first add
         Assert.Equal(PackState.Partial, PackInfo.Read(packs, PackDef.Og, V1).State);

@@ -37,6 +37,7 @@
 #include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
+#include "sound/songmask.h"    // tSongMask, kMaxSongs (round MI2: 128 songs on the host)
 
 struct cListNode;
 struct cUIEngine;
@@ -58,16 +59,16 @@ struct cFEStateRequestLine : public cFEState {
     // cFEState (fe/festate.h, 0x48)
     // --- cFEStateRequestLine
     int mCharID;                    // 0x048 [O]; [R] cBENewPlayerInterface_getPlayerCharID(.., mUserNum)
-    int mSongOrder[64];             // 0x04C [O]; [R] MEM_fill(this + 0x4C, 0, 0x100); [U] generatePlayList fills it,
+    int mSongOrder[kMaxSongs];      // 0x04C [O]; [R] MEM_fill(this + 0x4C, 0, 0x100); [U] generatePlayList fills it,
                                     //       the rows index it (mSongOrder[mFirstVisibleSong + row])
     int mNumSongs;                  // 0x14C [O]; [P] preview 0x148; [R] the audio object's word +0x504;
                                     //       [U] onCreateScreen passes its low byte (lbu) to cUIMenu_setScrollableMenu
     int mFirstVisibleSong;          // 0x150 [O]; [R] 0; [U] the top row (onWidgetMenu scrolls it)
     int mNumSongsInPlayList;        // 0x154 [O] only: no retail access (getNumSongsInPlaylist counts mPlaylist's bits)
-    ulong mPlaylist;                // 0x158 [O]; [R] 0, then
+    tSongMask mPlaylist;            // 0x158 [O]; [R] 0, then
                                     //       cBERewardInterface_getPlayList (ld/sd); [U] selectSong / unselectSong /
                                     //       isSongSelected / isEmptyPlaylist / isOnlySongInPlaylist
-    ulong mOwnedSong;               // 0x160 [O]; [R] cBERewardInterface_getOwnedSongList (ld/sd);
+    tSongMask mOwnedSong;           // 0x160 [O]; [R] cBERewardInterface_getOwnedSongList (ld/sd);
                                     //       [U] isSongOwned / ownSong / getNumOwnedSongs, the free-song markers
     int mMoney;                     // 0x168 [O]; [R] cBEEconInterface_getMoney(.., mUserNum, mCharID);
                                     //       [U] "you_have_answer"
@@ -103,7 +104,7 @@ struct cFEStateRequestLine : public cFEState {
     cFEStateRequestLine(cUIEngine* engine, signed char userNum, int inStore);
 #endif
     int isInStore() __asm__("cFEStateRequestLine_isInStore");
-    int countBits(ulong bits) __asm__("cFEStateRequestLine_countBits");
+    int countBits(tSongMask bits) __asm__("cFEStateRequestLine_countBits");
     void selectSong(int bit) __asm__("cFEStateRequestLine_selectSong");
     void unselectSong(int bit) __asm__("cFEStateRequestLine_unselectSong");
     bool isEmptyPlaylist() __asm__("cFEStateRequestLine_isEmptyPlaylist");

@@ -5394,13 +5394,13 @@ cMusicSys::cMusicSys(int maxBanks, int maxStreams, int audioMode)
     mShortcut = 0;
     gMusicSys = this;
     mMPFFile = new (str_MPF_data_file, 0, 0) char[25600];
-    for (int song = 0; song < 64; song++) {
+    for (int song = 0; song < kMaxSongs; song++) {
         for (int category = 0; category < 5; category++)
             mCategory[song][category] = 0;
     }
     for (int category = 0; category < 5; category++)
         mCategoryCount[category] = 0;
-    for (int song = 0; song < 64; song++) {
+    for (int song = 0; song < kMaxSongs; song++) {
         mDisplaySongName[song][0] = str_empty_j[0];
         mDisplaySongArtist[song][0] = str_empty_j[0];
         mDisplaySongAlbum[song][0] = str_empty_j[0];
@@ -5422,9 +5422,7 @@ cMusicSys::cMusicSys(int maxBanks, int maxStreams, int audioMode)
             break;
         if (strcasecmp(section, str_GLOBAL) == 0)
             continue;
-        ulong songBit = 1;
-        songBit <<= mNumSongs;
-        mActiveMap |= songBit;
+        mActiveMap |= SONG_BIT(mNumSongs);
         strcpy(mSongName[mNumSongs], section);
         cSongConfiguration* songConfig = new (str_cSongConfiguration, 0, 0) cSongConfiguration;
         mSongConfig[mNumSongs] = songConfig;
@@ -6055,10 +6053,10 @@ struct sBankMonFind {
  */
 void cMusicSys::AddActiveSongByName(const char* name)
 {
-    if (mNumActiveSongs < 64) {
+    if (mNumActiveSongs < kMaxSongs) {
         for (int i = 0; i < mNumSongs; i++) {
             if (strstr(mSongName[i], name) != 0) {
-                mActiveMap |= (ulong)1 << i;
+                mActiveMap |= SONG_BIT(i);
                 mNumActiveSongs++;
                 for (int j = 0; j < 5; j++) {
                     if (mCategory[i][j] != 0) {
@@ -6083,9 +6081,9 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_AddActiveSong);
  */
 void cMusicSys::AddActiveSong(int idx)
 {
-    if (mNumActiveSongs < 64) {
+    if (mNumActiveSongs < kMaxSongs) {
         mNumActiveSongs++;
-        mActiveMap |= (ulong)1 << idx;
+        mActiveMap |= SONG_BIT(idx);
         for (int i = 0; i < 5; i++) {
             if (mCategory[idx][i] != 0) {
                 mCategoryCount[i]++;
@@ -6118,9 +6116,9 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_getActiveMap);
  * @param musicSys  the cMusicSys
  * @return the 64-bit active song mask
  */
-int64_t cMusicSys::getActiveMap()
+tSongMaskS cMusicSys::getActiveMap()
 {
-    return ((int64_t)mActiveMap);
+    return (SONG_S64(mActiveMap));
 }
 #endif
 
@@ -6139,7 +6137,7 @@ void func_002B4060(void* self);
  *
  * @param mask  the 64-bit song mask
  */
-void cMusicSys::SetActiveSongs(ulong mask)
+void cMusicSys::SetActiveSongs(tSongMask mask)
 {
     ClearActiveSongs();
     for (int i = 0; i < mNumFESongs; i++) {
@@ -6148,6 +6146,7 @@ void cMusicSys::SetActiveSongs(ulong mask)
             AddActiveSong(i);
         }
     }
+    PC_HOOK(music_active_songs, this); // PC: an empty song list gets Radio BIG's songs, not a hang (pc/packmusic.cpp)
     func_002B4060(this);
 }
 #endif
@@ -6725,6 +6724,8 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_PreviewSong);
  */
 void cMusicSys::PreviewSong(int i)
 {
+    if (PC_HOOK_HANDLED(music_preview, this, i)) // PC: a pack song plays its own preview (pc/packmusic.cpp)
+        return;
     int previewValue = mSongConfig[i]->mPreview;
     if (previewValue >= 0) {
         SendMusicEvent(previewValue);

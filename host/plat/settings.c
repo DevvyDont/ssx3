@@ -123,6 +123,9 @@ static const sSettingDef kDefs[] = {
     {"sound", "music_order", "shuffle", "the playlist's order (round SHF; Sound Options' Music order): shuffle: no "
                                          "song again until the rest of its pool has played, never one of the last "
                                          "two; classic: the PS2's (any song but the current one)"},
+    {"sound", "music_pack_songs", "", "the song packs' songs ticked in the custom playlist, by name (round MI2, "
+                                      "pc/packmusic.cpp; written by the playlist screen): the memory card keeps "
+                                      "SSX 3's own songs only"},
     {"online", "online", "0", "1: the main menu's Online row opens the online hub (round H1, pc/hub); 0: greyed, as "
                               "on the PS2 (classic = 1 too)"},
     {"online", "online_ui", "new", "the online hub's screens: new (pc/ui, round UX2) or h1 (round H1's pages, kept "

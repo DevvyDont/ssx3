@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """music_convert.py: SSX Tricky's interactive songs (Pathfinder maps, xDFP version 3) as SSX 3 songs (version 4).
 
-Round MI (docs: the round's DESIGN.md). Reads the player's own Tricky files, read only, and writes, per song, an SSX 3
-map (<name>.mpf) and the stream (<name>.mus, copied: SSX 3's mixer plays Tricky's EA-XA patches as they are), plus
-music.inf rows for the pack (pc/packmusic.cpp reads them). Everything written is the player's game data: write it to
-scratch or the player's pack folder, never to git.
+Rounds MI and MI2 (docs/tracks/MUSIC.md). Reads the player's own Tricky files, read only, and writes, per song, an
+SSX 3 map (<NAME>.MPF) and the stream (<NAME>.MUS, copied: SSX 3's mixer plays Tricky's EA-XA patches as they are),
+plus the pack's MUSIC.INF (pc/packmusic.cpp reads it at boot from the pack's mount). The titles and artists are the
+jukebox's own (a table in Tricky's ELF: jukebox_table). Everything written is the player's game data: write it to
+scratch or the player's pack folder, never to git. convert_pack.py --pack tricky runs convert_disc into the pack.
 
+    python3 -I tools/tracks/music_convert.py --image <SSX Tricky .iso or folder> --out <dir>    (the pack's songs)
     python3 -I tools/tracks/music_convert.py --big <Tricky DATA/AUDIO/MUSIC.BIG> --inf <Tricky DATA/CONFIG/MUSIC.INF>
-        --out <dir> [--song SlayBreak ...] [--variants random|top]
+        [--elf <SLUS_203.26> --jukebox <JUKEBOX.INF>] --out <dir> [--song SlayBreak ...] [--variants tricky|random]
     python3 -I tools/tracks/music_convert.py --check <a converted or SSX 3 .mpf> ...   (parse and summarise)
 
 The version 3 map (Tricky's PATHI_ library, read from its code; offsets from the file start):
@@ -36,14 +38,70 @@ VOICE0 = 0xF1000001             # an item's voice mask, as SSX 3's maps write it
 A_WAIT, A_BRANCH, A_RAMP = 2, 4, 6
 
 
-def big_dir(path):
-    """BIGF directory of a file on disk: {lower-case member base name: (offset, size)}; members are read on demand."""
-    with open(path, "rb") as f:
-        head = f.read(16)
-        if head[:4] != b"BIGF":
-            sys.exit("music_convert: %s is not a BIGF big file" % path)
-        count, hsize = struct.unpack_from(">II", head, 8)
-        d = head + f.read(hsize)
+class Source:
+    """A file members are read from: a path on disk, or a file on a disc image (disc_source): the image, the file's
+    first sector, its size, and the image's sector layout (2048-byte ISO, or a raw 2352-byte track's user data at
+    +24)."""
+
+    def __init__(self, path, offset=0, size=None, sector_size=2048, user_offset=0):
+        self.path, self.offset = path, offset
+        self.size = os.path.getsize(path) - offset if size is None else size
+        self.sector_size, self.user_offset = sector_size, user_offset
+
+    def read(self, at, n):
+        if at < 0 or at + n > self.size:
+            raise ValueError("read past the file's end")
+        with open(self.path, "rb") as f:
+            if self.sector_size == 2048 and self.user_offset == 0:
+                f.seek(self.offset + at)
+                return f.read(n)
+            out = bytearray()           # a raw track: 2048 user bytes per sector
+            while n > 0:
+                lba, inner = divmod(at, 2048)
+                f.seek((self.offset // 2048 + lba) * self.sector_size + self.user_offset + inner)
+                part = f.read(min(n, 2048 - inner))
+                if not part:
+                    raise ValueError("read past the image's end")
+                out += part
+                at, n = at + len(part), n - len(part)
+            return bytes(out)
+
+
+def disc_source(disc, path):
+    """A Source over file @p path of @p disc (importers/tricky/disc.py's or importers/og/disc.py's Disc, read only):
+    its extent in the image, read in parts (a MUSIC.BIG of 250-450 MB), or the extracted file."""
+    parts = [p for p in path.strip("/").split("/") if p]
+    root = getattr(disc, "root", None)
+    if root is not None:
+        cur = root
+        for part in parts:
+            hits = [n for n in os.listdir(cur) if n.upper() == part.upper()] if os.path.isdir(cur) else []
+            if not hits:
+                raise ValueError("%s: not on the disc" % path)
+            cur = os.path.join(cur, hits[0])
+        return Source(cur)
+    if hasattr(disc, "_lookup"):        # SSX (2000)'s: a .bin (2352) or .iso (2048)
+        rec = disc._lookup(path)
+        return Source(disc.image, struct.unpack_from("<I", rec, 2)[0] * 2048, struct.unpack_from("<I", rec, 10)[0],
+                      disc.sector_size, disc.user_offset)
+    with open(disc.iso, "rb") as f:     # SSX Tricky's: an .iso
+        rec = disc._root_rec
+        for k, part in enumerate(parts):
+            rec = disc._iso_dir(f, rec).get(part.upper())
+            if rec is None or (rec[25] & 2) != (2 if k + 1 < len(parts) else 0):
+                raise ValueError("%s: not on the disc" % path)
+    return Source(disc.iso, struct.unpack_from("<I", rec, 2)[0] * 2048, struct.unpack_from("<I", rec, 10)[0])
+
+
+def big_dir(src):
+    """BIGF directory of @p src (a Source or a path): {lower-case member base name: (offset, size)}; members are
+    read on demand."""
+    src = src if isinstance(src, Source) else Source(src)
+    head = src.read(0, 16)
+    if head[:4] != b"BIGF":
+        raise ValueError("not a BIGF big file")
+    count, hsize = struct.unpack_from(">II", head, 8)
+    d = head + src.read(16, min(hsize, src.size - 16))
     out, o = {}, 16
     for _ in range(count):
         off, size = struct.unpack_from(">II", d, o)
@@ -53,10 +111,9 @@ def big_dir(path):
     return out
 
 
-def big_read(path, entry):
-    with open(path, "rb") as f:
-        f.seek(entry[0])
-        return f.read(entry[1])
+def big_read(src, entry):
+    src = src if isinstance(src, Source) else Source(src)
+    return src.read(entry[0], entry[1])
 
 
 def parse_v3(d):
@@ -183,7 +240,7 @@ def ssx3_events(m):
     return ev, dict(start=start, main=main, tricky=tev)
 
 
-def convert_map(d, variants="random"):
+def convert_map(d, variants="tricky"):
     """A version 3 map's bytes -> (version 4 map bytes, info)."""
     m = parse_v3(d)
     if m["nt"] != 1:
@@ -272,10 +329,12 @@ def check_stream(mus, samples):
     return bad
 
 
-def read_inf(path):
-    """Tricky's / SSX (2000)'s music.inf: [section] -> {KEY: value} (strings unquoted)."""
+def read_inf(path_or_bytes):
+    """Tricky's / SSX (2000)'s music.inf (a path or its bytes): [section] -> {KEY: value} (strings unquoted), in the
+    file's order."""
+    data = path_or_bytes if isinstance(path_or_bytes, (bytes, bytearray)) else open(path_or_bytes, "rb").read()
     songs, cur = {}, None
-    for line in open(path, "rb").read().decode("latin-1").splitlines():
+    for line in data.decode("latin-1").splitlines():
         s = line.split("#", 1)[0].strip()
         if not s:
             continue
@@ -287,14 +346,179 @@ def read_inf(path):
     return songs
 
 
+# ---- the songs' titles and artists: the jukebox's own table in Tricky's ELF ----
+
+def elf_segments(elf):
+    """[(vaddr, file offset, file size)] of an ELF32 little-endian executable's PT_LOAD segments."""
+    if elf[:4] != b"\x7fELF" or elf[4] != 1 or elf[5] != 1:
+        raise ValueError("not a 32-bit little-endian ELF")
+    phoff, = struct.unpack_from("<I", elf, 0x1C)
+    phentsize, phnum = struct.unpack_from("<HH", elf, 0x2A)
+    segs = []
+    for k in range(phnum):
+        t, off, va, _, fs = struct.unpack_from("<5I", elf, phoff + phentsize * k)
+        if t == 1:
+            segs.append((va, off, fs))
+    return segs
+
+
+def jukebox_table(elf, jukebox_inf):
+    """Tricky's jukebox (DVD extras > Jukebox) lists its songs from a table in the game's ELF: one record per song of
+    data/config/jukebox.inf's [GLOBAL] SONG lines, in that order, each three pointers to C strings (the title, the
+    artist, the length "m:ss"). Found as the only run of that many records whose third strings all read m:ss.
+    @return [(jukebox.inf's song path, title, artist)], or [] when the table is not found."""
+    paths = []
+    for line in jukebox_inf.decode("latin-1").splitlines():
+        t = line.split("#", 1)[0].strip()
+        if "=" in t and t.split("=", 1)[0].strip().upper() == "SONG":
+            paths.append(t.split("=", 1)[1].strip().strip('"'))
+    n = len(paths)
+    if not n:
+        return []
+    segs = elf_segments(elf)
+
+    def off_of(va):
+        for sva, soff, sfs in segs:
+            if sva <= va < sva + sfs:
+                return soff + va - sva
+        return None
+
+    def cstr(va):
+        o = off_of(va)
+        if o is None:
+            return None
+        e = elf.find(b"\0", o, o + 120)
+        if e < 0:
+            return None
+        try:
+            return elf[o:e].decode("ascii")
+        except UnicodeDecodeError:
+            return None
+
+    def is_length(t):
+        return t is not None and len(t) in (4, 5) and t[-3] == ":" and t.replace(":", "").isdigit()
+    found = []
+    for _, soff, sfs in segs:
+        words = struct.unpack_from("<%dI" % (sfs // 4), elf, soff)
+        k = 0
+        while k + 3 * n <= len(words):
+            if not is_length(cstr(words[k + 2])):
+                k += 1
+                continue
+            recs = [words[k + 3 * j:k + 3 * j + 3] for j in range(n)]
+            if all(is_length(cstr(r[2])) and cstr(r[0]) and cstr(r[1]) is not None for r in recs):
+                found.append([(paths[j], cstr(r[0]), cstr(r[1])) for j, r in enumerate(recs)])
+                k += 3 * n
+            else:
+                k += 1
+    return found[0] if len(found) == 1 else []
+
+
+def norm(text):
+    return "".join(c for c in text.lower() if c.isalnum())
+
+
+def match_jukebox(section, stem, table):
+    """The jukebox record of the event song @p section (music.inf's section name; @p stem its map's file name without
+    extension): the record whose song path's name is the map's, else the one whose title starts with the section's
+    name (or the other way round). Only a single match counts. @return (title, artist) or None."""
+    by_path = [r for r in table if norm(r[0].replace("\\", "/").split("/")[-1]) == norm(stem)]
+    if len(by_path) == 1:
+        return by_path[0][1], by_path[0][2]
+    a = norm(section)
+    by_title = [r for r in table if norm(r[1]).startswith(a) or a.startswith(norm(r[1]))]
+    if len(by_title) == 1:
+        return by_title[0][1], by_title[0][2]
+    return None
+
+
+def song_name(prefix, section):
+    """SSX 3's song name (music.inf section, mSongName[11]: 10 characters): stable across conversions, so the PC's
+    saved ticks (settings.ini music_pack_songs) keep their songs."""
+    return (prefix + section.upper().replace(" ", ""))[:10]
+
+
+def convert_songs(big, songs, out, table=(), variants="tricky", prefix="T", folder="data/audio/tricky/", only=None,
+                  album="SSX Tricky", log=print):
+    """Converts the event songs of @p songs (read_inf) from @p big (a Source) into @p out: <STEM>.MPF, <STEM>.MUS per
+    song, then MUSIC.INF (the game's list: pc/packmusic.cpp). @return [file names written], MUSIC.INF last."""
+    members = big_dir(big)
+    os.makedirs(out, exist_ok=True)
+    rows, files = [], []
+    for name, kv in songs.items():
+        if only and name not in only:
+            continue
+        mpf, mus = kv.get("PATHDATA", "").lower(), kv.get("MUSDATA", "").lower()
+        if mpf not in members or mus not in members:
+            log("skip %s: no map or stream" % name)
+            continue
+        try:
+            v4, info = convert_map(big_read(big, members[mpf]), variants)
+        except ValueError as e:
+            log("skip %s: %s" % (name, e))
+            continue
+        if info["size"] > 25600:
+            log("skip %s: map of %d bytes > cMusicSys's 25600-byte buffer" % (name, info["size"]))
+            continue
+        stream = big_read(big, members[mus])
+        bad = check_stream(stream, parse_v4(v4)["samples"])
+        if bad:
+            log("skip %s: %d samples do not start a patch" % (name, len(bad)))
+            continue
+        base = os.path.splitext(mpf)[0].upper()
+        for ext, data in ((".MPF", v4), (".MUS", stream)):
+            with open(os.path.join(out, base + ext), "wb") as f:
+                f.write(data)
+            files.append(base + ext)
+        meta = match_jukebox(name, base, table) if table else None
+        title, artist = meta if meta else (name, "")
+        rows.append((song_name(prefix, name), title, artist, base, kv))
+        log("%s: %d nodes, %d sections, %d samples, map %d bytes; start node %d, main %d; \"%s\" by %s" % (
+            name, info["nodes"], info["sections"], info["samples"], info["size"], info["start"], info["main"],
+            title, artist or "(no artist on the disc)"))
+    with open(os.path.join(out, "MUSIC.INF"), "w", encoding="ascii", newline="\n") as f:
+        f.write("# The pack's songs (tools/tracks/music_convert.py; pc/packmusic.cpp reads it at boot)\n")
+        f.write("[GLOBAL]\n    FOLDER = \"%s\"\n\n" % folder)
+        for sec, title, artist, base, kv in rows:
+            f.write("[%s]\n    TITLE = \"%s\"\n    ARTIST = \"%s\"\n    ALBUM = \"%s\"\n" % (sec, title, artist, album))
+            f.write("    PATHDATA = \"%s.mpf\"\n    MUSDATA = \"%s.mus\"\n" % (base.lower(), base.lower()))
+            for key in ("BPM", "PATHLEVEL"):
+                if key in kv:
+                    f.write("    %s = %s\n" % (key, kv[key]))
+            f.write("".join("    CATEGORY = %d\n" % c for c in range(5)) + "\n")     # every event type, as in Tricky
+    files.append("MUSIC.INF")
+    return files
+
+
+def convert_disc(disc, out, log=print, variants="tricky"):
+    """SSX Tricky's event songs from the player's disc (importers/tricky/disc.py Disc: an image or a folder) into
+    @p out (the pack's DATA/AUDIO/TRICKY, convert_pack.py's): the maps converted, the streams as they are, the titles
+    and artists from the jukebox's table in the game's ELF. @return [file names written]."""
+    serial = disc.system_cnf()[0]
+    big = disc_source(disc, "DATA/AUDIO/MUSIC.BIG")
+    songs = read_inf(disc.read("DATA/CONFIG/MUSIC.INF"))
+    try:
+        table = jukebox_table(disc.read(serial), disc.read("DATA/CONFIG/JUKEBOX.INF"))
+    except Exception as e:          # the metadata is optional: the songs convert without it
+        log("the jukebox's table: %s" % e)
+        table = []
+    if not table:
+        log("the jukebox's table was not found: the songs have no artists")
+    return convert_songs(big, songs, out, table, variants, log=log)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--image", help="the player's SSX Tricky image (.iso) or extracted folder: everything from it")
     ap.add_argument("--big", help="Tricky's DATA/AUDIO/MUSIC.BIG (read only)")
     ap.add_argument("--inf", help="Tricky's DATA/CONFIG/MUSIC.INF (read only)")
+    ap.add_argument("--elf", help="Tricky's SLUS_203.26 (read only; with --jukebox: the titles and artists)")
+    ap.add_argument("--jukebox", help="Tricky's DATA/CONFIG/JUKEBOX.INF (read only)")
     ap.add_argument("--out", help="output folder (scratch or the player's pack folder; never git)")
     ap.add_argument("--song", action="append", help="a music.inf section (default: every song with a map and stream)")
-    ap.add_argument("--variants", choices=("random", "top"), default="random",
-                    help="a part's intensity variants: drawn at random (the default) or SSX 3's fixed selector")
+    ap.add_argument("--variants", choices=("tricky", "random"), default="tricky",
+                    help="a part's intensity variants: chosen by the game's level, as Tricky does (the default; "
+                    "pc/packmusic.cpp drives it), or drawn at random by Pathfinder (a test)")
     ap.add_argument("--prefix", default="T", help="SSX 3 song name prefix (default T: TSLAYBREAK)")
     ap.add_argument("--folder", default="data/audio/tricky/",
                     help="the folder the game reads the songs from (the pack's mount: <mount>/DATA/AUDIO/TRICKY/)")
@@ -304,52 +528,26 @@ def main():
         for fn in a.check:
             m = parse_v4(open(fn, "rb").read())
             used = [k for k, (_, items) in enumerate(m["events"]) if items]
-            print("%s: id %d, %d tracks, %d sections, %d events (%d with items), %d nodes, %d samples, %d bytes%s" % (
-                os.path.basename(fn), m["id"], m["nt"], m["ns"], m["ne"], len(used), len(m["nodes"]),
-                len(m["samples"]), m["size"], "" if m["end"] == m["size"] else " (end %d)" % m["end"]))
+            rnd = sum(1 for n in m["nodes"] if (n["w4"] >> 17) & 7 == 1)
+            print("%s: id %d, %d tracks, %d sections, %d events (%d with items), %d nodes (%d random selectors), "
+                  "%d samples, %d bytes%s" % (
+                      os.path.basename(fn), m["id"], m["nt"], m["ns"], m["ne"], len(used), len(m["nodes"]), rnd,
+                      len(m["samples"]), m["size"], "" if m["end"] == m["size"] else " (end %d)" % m["end"]))
+        return
+    if a.image and a.out:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "importers", "tricky"))
+        import disc as discmod  # noqa: E402
+        d = discmod.Disc(iso=a.image) if os.path.isfile(a.image) else discmod.Disc(root=a.image)
+        files = convert_disc(d, a.out, variants=a.variants)
+        print("%d songs -> %s" % ((len(files) - 1) // 2, a.out))
         return
     if not (a.big and a.inf and a.out):
-        ap.error("--big, --inf and --out are needed (or --check)")
-    members = big_dir(a.big)
-    songs = read_inf(a.inf)
-    os.makedirs(a.out, exist_ok=True)
-    rows = []
-    for name, kv in songs.items():
-        if a.song and name not in a.song:
-            continue
-        mpf, mus = kv.get("PATHDATA", "").lower(), kv.get("MUSDATA", "").lower()
-        if mpf not in members or mus not in members:
-            print("skip %s: no map or stream" % name)
-            continue
-        try:
-            v4, info = convert_map(big_read(a.big, members[mpf]), a.variants)
-        except ValueError as e:
-            print("skip %s: %s" % (name, e))
-            continue
-        if info["size"] > 25600:
-            print("skip %s: map of %d bytes > cMusicSys's 25600-byte buffer" % (name, info["size"]))
-            continue
-        stream = big_read(a.big, members[mus])
-        bad = check_stream(stream, parse_v4(v4)["samples"])
-        if bad:
-            print("skip %s: %d samples do not start a patch" % (name, len(bad)))
-            continue
-        base = os.path.splitext(mpf)[0]
-        open(os.path.join(a.out, base + ".mpf"), "wb").write(v4)
-        open(os.path.join(a.out, base + ".mus"), "wb").write(stream)
-        rows.append((a.prefix + name.upper().replace(" ", "")[:9], name, base, kv))
-        print("%s: %d nodes, %d sections, %d samples, map %d bytes; start node %d, main %d" % (
-            name, info["nodes"], info["sections"], info["samples"], info["size"], info["start"], info["main"]))
-    with open(os.path.join(a.out, "MUSIC.INF"), "w") as f:
-        f.write("[GLOBAL]\n    FOLDER = \"%s\"\n\n" % a.folder)
-        for sec, title, base, kv in rows:
-            f.write("[%s]\n    TITLE = \"%s\"\n    ARTIST = \"\"\n    ALBUM = \"SSX Tricky\"\n" % (sec, title))
-            f.write("    PATHDATA = \"%s.mpf\"\n    MUSDATA = \"%s.mus\"\n" % (base, base))
-            for key in ("BPM", "PATHLEVEL"):
-                if key in kv:
-                    f.write("    %s = %s\n" % (key, kv[key]))
-            f.write("".join("    CATEGORY = %d\n" % c for c in range(5)) + "\n")     # every event type, as in Tricky
-    print("%d songs -> %s" % (len(rows), a.out))
+        ap.error("--image and --out, or --big, --inf and --out, are needed (or --check)")
+    table = []
+    if a.elf and a.jukebox:
+        table = jukebox_table(open(a.elf, "rb").read(), open(a.jukebox, "rb").read())
+    files = convert_songs(Source(a.big), read_inf(a.inf), a.out, table, a.variants, a.prefix, a.folder, a.song)
+    print("%d songs -> %s" % ((len(files) - 1) // 2, a.out))
 
 
 if __name__ == "__main__":

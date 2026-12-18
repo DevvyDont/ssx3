@@ -65,7 +65,8 @@
 // player_reset_sound (pc/freeridemusic.cpp, round AU2).
 // speech_request (pc/net/announcer.cpp, round ANN).
 // music_pick (pc/musicorder.cpp, round SHF); options_sound_screen, options_sound_change (pc/options.cpp, round SHF).
-// music_songs, music_song_path, music_owned_songs, music_owned_save (pc/packmusic.cpp, round MI).
+// music_songs, music_song_path, music_owned_songs, music_playlist_load, music_list_count, music_playlist_save,
+// music_preview, music_active_songs, music_ramp (pc/packmusic.cpp, rounds MI, MI2).
 // Hooks shared by several features dispatch here: tick_input, tick_end and snd_update.
 #include "net/format.h"
 #include "net/jampickups.h"
@@ -85,6 +86,7 @@ extern "C" void PcTracksCameraTick(struct cGame* game); // pc/tracks/tubecam.cpp
 extern "C" void PlatCheatsTick(int resimulated);        // host/plat/cheats.cpp
 extern "C" void PcMonsterTricksSndUpdate(struct cSSXAudio* audio);  // pc/monstertricks.cpp
 extern "C" void PcFreeRideMusicSndUpdate(struct cSSXAudio* audio);  // pc/freeridemusic.cpp
+extern "C" void PcPackMusicSndUpdate(struct cSSXAudio* audio);     // pc/packmusic.cpp
 
 /**
  * tick_input (cGame::update, just before cAI::update): the console's rider changes kept by tick, so the replay makes
@@ -150,11 +152,13 @@ extern "C" void PcHook_tick_end(struct cGame* game)
 /**
  * snd_update (cSSXAudio::Update, its first statement: each audio update, before the streams' volumes are applied): a
  * monster trick's sting, its level and fade (pc/monstertricks.cpp, rounds MT and AU2), then the next song a Free
- * Ride reset asked for (pc/freeridemusic.cpp, round AU2). Inside the sound subsystem's own call: presentation only.
+ * Ride reset asked for (pc/freeridemusic.cpp, round AU2), then a pack song preview's time (pc/packmusic.cpp, round
+ * MI2). Inside the sound subsystem's own call: presentation only.
  * @param audio the audio system
  */
 extern "C" void PcHook_snd_update(struct cSSXAudio* audio)
 {
     PcMonsterTricksSndUpdate(audio);
     PcFreeRideMusicSndUpdate(audio);
+    PcPackMusicSndUpdate(audio);
 }

@@ -2533,7 +2533,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_countBits);
  * @param bits    the 64-bit mask
  * @return the number of bits set (0..64)
  */
-int cFEStateRequestLine::countBits(ulong bits)
+int cFEStateRequestLine::countBits(tSongMask bits)
 {
     int count;
     int i;
@@ -2545,7 +2545,7 @@ int cFEStateRequestLine::countBits(ulong bits)
         bit = (bits >> i) & 1;
         i += 1;
         count += bit;
-    } while (i < 0x40);
+    } while (i < kMaxSongs);
     return count;
 }
 #endif
@@ -2559,7 +2559,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_selectSong);
  */
 void cFEStateRequestLine::selectSong(int bit)
 {
-    mPlaylist |= (int64_t)1 << bit;
+    mPlaylist |= SONG_BIT_S64(bit);
 }
 #endif
 //100%
@@ -2572,7 +2572,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_unselectSong);
  */
 void cFEStateRequestLine::unselectSong(int bit)
 {
-    mPlaylist &= ~((int64_t)1 << bit);
+    mPlaylist &= ~SONG_BIT_S64(bit);
 }
 #endif
 //100%
@@ -2586,7 +2586,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_isEmptyPlaylist);
  */
 bool cFEStateRequestLine::isEmptyPlaylist()
 {
-    return ((int64_t)mPlaylist) == 0;
+    return (SONG_S64(mPlaylist)) == 0;
 }
 #endif
 //100%
@@ -2602,7 +2602,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_isOnlySongInPlaylist);
  */
 bool cFEStateRequestLine::isOnlySongInPlaylist(int bit)
 {
-    return ((int64_t)mPlaylist & ~((int64_t)1 << bit)) == 0;
+    return (SONG_S64(mPlaylist) & ~SONG_BIT_S64(bit)) == 0;
 }
 #endif
 //100%
@@ -2637,10 +2637,10 @@ int cFEStateRequestLine::getNumSongsInPlaylist()
     var_5 = 0;
     var_4 = 0;
     do {
-        temp_2 = ((ulong) (mPlaylist) >> var_4) & 1;
+        temp_2 = (SONG_U64(mPlaylist) >> var_4) & 1;
         var_4 += 1;
         var_5 += temp_2;
-    } while (var_4 < 0x40);
+    } while (var_4 < kMaxSongs);
     return var_5;
 }
 #endif
@@ -2668,7 +2668,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRequestLine_ownSong);
  */
 void cFEStateRequestLine::ownSong(int bit)
 {
-    mOwnedSong |= (int64_t)1 << bit;
+    mOwnedSong |= SONG_BIT_S64(bit);
 }
 #endif
 //100%
@@ -2692,7 +2692,7 @@ int cFEStateRequestLine::getNumOwnedSongs()
         temp_2 = (mOwnedSong >> var_4) & 1;
         var_4 += 1;
         var_5 += temp_2;
-    } while (var_4 < 0x40);
+    } while (var_4 < kMaxSongs);
     return var_5;
 }
 #endif

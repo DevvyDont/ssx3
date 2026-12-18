@@ -690,7 +690,7 @@ extern "C" void cSSXAudio_PickRandomSong(cSSXAudio* self);
 extern "C" int cMusicSys_GetSongTag(void* monitor);
 extern "C" void cSSXAudio_SetDJSpeech(void* self, int on);
 // PORT: cMusicSys_SetActiveSongs takes the 64-bit bank mask as a second argument.
-extern "C" void cMusicSys_SetActiveSongs_BF78(void* monitor, int64_t mask) __asm__("cMusicSys_SetActiveSongs");
+extern "C" void cMusicSys_SetActiveSongs_BF78(void* monitor, tSongMaskS mask) __asm__("cMusicSys_SetActiveSongs");
 
 struct sCfg_BF78 {
     int flags;
@@ -725,7 +725,7 @@ void cSSXAudio::SetRadioMode(int state)
     mRadioModeID = state;
     switch (state) {
     case kRADIOMODE_RADIO: {
-        cMusicSys_SetActiveSongs_BF78(static_cast<cMusicSys*>(this), *(int64_t*)&mDefaultActiveMap);
+        cMusicSys_SetActiveSongs_BF78(static_cast<cMusicSys*>(this), SONG_MASK_S64(mDefaultActiveMap));
         cBE_getInterface_Fv(cBE_getBE(), 4);
         sCfg_BF78 cfg = cBEOptionInterface_mOption_BF78;
         cSSXAudio_SetDJSpeech(this, (cfg.flags >> 17) & 1);
@@ -741,11 +741,11 @@ void cSSXAudio::SetRadioMode(int state)
     }
     case kRADIOMODE_REQUESTLINE:
     case kRADIOMODE_PLAYLIST: {
-        cMusicSys_SetActiveSongs_BF78(static_cast<cMusicSys*>(this), *(int64_t*)&mRadioPlayList);
+        cMusicSys_SetActiveSongs_BF78(static_cast<cMusicSys*>(this), SONG_MASK_S64(mRadioPlayList));
         cBE_getInterface_Fv(cBE_getBE(), 4);
         sCfg_BF78 cfg = cBEOptionInterface_mOption_BF78;
         cSSXAudio_SetDJSpeech(this, (cfg.flags >> 17) & 1);
-        if (*(int64_t*)&mRadioPlayList == 0)
+        if (SONG_MASK_S64(mRadioPlayList) == 0)
             return;
         if (cAudioInterface_isInGame() == 0)
             return;
@@ -816,10 +816,10 @@ static inline void bmRestartC2D0(cSSXAudio* self)
  *
  * @param key  the new playlist mask, one bit per song (64-bit)
  */
-void cSSXAudio::SetRadioPlayList(int64_t key)
+void cSSXAudio::SetRadioPlayList(tSongMaskS key)
 {
-    if (*(int64_t*)&mRadioPlayList != key) {
-        *(int64_t*)&mRadioPlayList = key;
+    if (SONG_MASK_S64(mRadioPlayList) != key) {
+        SONG_MASK_S64(mRadioPlayList) = key;
         int state = mRadioModeID;
         if (state == kRADIOMODE_REQUESTLINE || state == kRADIOMODE_PLAYLIST) {
             SetActiveSongs(key);
@@ -2291,6 +2291,8 @@ extern "C" int cSSXAudio_GetCharacterLevel(void* self, int rider);
  */
 void cSSXAudio::UpdateMusicRamp()
 {
+    if (PC_HOOK_HANDLED(music_ramp, this)) // PC: a pack song's variants follow its game's rule (pc/packmusic.cpp)
+        return;
     cMusicSys* mon = this;
     int st = cMusicSys_GetSongTag(mon);
     if (st >= kSONGTAG_Peak1 && st <= kSONGTAG_Peak3) {

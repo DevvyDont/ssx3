@@ -26,6 +26,7 @@
 #include "render/playerlights.h"
 #include "animation/animdatabase.h"
 #include "animation/adfdatasource.h"
+#include "fe/festatebigradio.h"     // cFEStateRequestLine (its size: the host's holds 128 songs)
 #if !RETAIL_VTABLES
 // Host build: the classes the factories construct by name (the PS2 build calls their constructors by
 // their C names).
@@ -515,8 +516,9 @@ cUIState* cFECustom::getNextState(cUIState* pCurrentState, int pData)
 #endif /* RETAIL_VTABLES */
         }
     case 16:
-        return cFEStateRequestLine_cFEStateRequestLine(cMemMan_alloc(528, str_cFEStateRequestLine, 0, 0), mpEngine,
-                                                       pCurrentState->mUserNum, gInLodge);
+        return cFEStateRequestLine_cFEStateRequestLine(
+            cMemMan_alloc(sizeof(cFEStateRequestLine), str_cFEStateRequestLine, 0, 0), mpEngine,
+            pCurrentState->mUserNum, gInLodge);
     case 19:
         cBE_getInterface_Fv(cBE_getBE(), 0);
         switch (cBENewRaceInterface_newRace.cGamePath) {

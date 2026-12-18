@@ -164,6 +164,8 @@ packs_build() {
     install -d -o root -g ssx3 -m 0750 "$out"
     rm -rf -- "${dst:?}.tmp"
     install -d -o "${SSX3_UID:?}" -g "${SSX3_GID:?}" -m 0750 "$dst.tmp"
+    # round MI2: the race servers never play music: SSX Tricky's songs are left out when the converter knows --no-music
+    nm=; grep -q -- '--no-music' "$rel/converter/tools/tracks/convert_pack.py" && nm=--no-music
     for g in $PACK_DISCS; do
         img=${g#*:} g=${g%%:*}
         if [ ! -f "/srv/ssx3/discs/$img" ]; then echo "packs-build: no /srv/ssx3/discs/$img: no $g pack"; continue; fi
@@ -173,7 +175,7 @@ packs_build() {
             --cap-drop ALL --security-opt no-new-privileges --log-driver none -v /srv/ssx3/discs:/discs:ro \
             -v "$rel/converter":/conv:ro -v "$dst.tmp":/out "${SSX3_IMAGE:-ssx3-alpha:current}" \
             nice -n 10 python3 -I /conv/tools/tracks/convert_pack.py --pack "$g" --image "/discs/$img" \
-            --out "/out/$g" --work "/out/$g.work" --log "/out/$g.log" && rc=0 || rc=$?
+            --out "/out/$g" --work "/out/$g.work" --log "/out/$g.log" $nm && rc=0 || rc=$?
         [ $rc = 0 ] || die "packs-build: $g: the converter's exit $rc ($dst.tmp/$g.log; remove $dst.tmp after)"
     done
     packs_check "$dst.tmp" "$rel" || die "packs-build: the check failed ($dst.tmp kept for its logs)"

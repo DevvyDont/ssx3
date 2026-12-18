@@ -825,20 +825,35 @@ struct cFEStateOptionsSound;
 PC_HOOK_DECL(music_pick, (struct cSSXAudio* audio));
 PC_HOOK_DECL(options_sound_screen, (struct cFEStateOptionsSound* state));
 PC_HOOK_DECL_INT(options_sound_change, (struct cFEStateOptionsSound* state, struct cUIThing* widget));
-/* Round MI (SSX Tricky's songs from the player's own disc; pc/packmusic.cpp): music_songs (cMusicSys's constructor, at
- * its end: music.inf read): the song packs' songs join the list after the front-end songs (counted with them, so the
- * custom playlist lists them; Radio BIG's playlist.inf names leave them out), at most 64 songs in all;
- * music_song_path (cSongInstance's constructor, after mPath is built): a pack song's folder replaces the music big's
- * prefix in @p path (0x40 bytes); music_owned_songs (cFEStateRequestLine's constructor, after the profile's owned
- * songs are read into *@p owned): outside the store (@p inStore 0) the pack songs are owned, listed and toggled like the
- * PS2's own (in the store they stay out of the owned count, which gives the first songs free). */
+/* Rounds MI and MI2 (song packs: SSX Tricky's and SSX (2000)'s songs from the player's own discs; pc/packmusic.cpp,
+ * docs/tracks/MUSIC.md): music_songs (cMusicSys's constructor, at its end: music.inf read): the mounted packs' songs
+ * join the list after the front-end songs (counted with them, so the custom playlist lists them; Radio BIG's
+ * playlist.inf names leave them out), up to kMaxSongs (128 on the host) in all; music_song_path (cSongInstance's
+ * constructor, after mPath is built): a pack song's folder replaces the music big's prefix in @p path (0x40 bytes). */
 struct cSongConfiguration;
+struct tSongMask;
 PC_HOOK_DECL(music_songs, (struct cMusicSys* music));
 PC_HOOK_DECL(music_song_path, (char* path, struct cSongConfiguration* config));
-PC_HOOK_DECL(music_owned_songs, (unsigned long long* owned, int inStore));
-/* music_owned_save (cFEStateRequestLine::onWidgetEvent's kONPREV, before the profile's owned songs are stored): the
- * pack songs' bits are cleared, so the memory card profile keeps SSX 3's own purchases only. */
-PC_HOOK_DECL(music_owned_save, (unsigned long long* owned));
+/* The custom playlist (cFEStateRequestLine's constructors, cSSXAudio::InGameInit; cFEStateRequestLine::onWidgetEvent's
+ * kONPREV): music_owned_songs (after the profile's owned songs are read into *@p owned): outside the store (@p inStore
+ * 0) the packs' songs are owned, listed and toggled like the PS2's own; music_playlist_load (after the profile's
+ * playlist word is read into *@p playlist): the packs' ticked songs (settings.ini music_pack_songs, by name) join it,
+ * bits the packs' songs took over left out; music_list_count (after *@p count = mNumFESongs): the store (@p inStore)
+ * lists SSX 3's songs only (never buyable, never in its free-song count); music_playlist_save (before the profile's
+ * words are stored, SONG_PROFILE: SSX 3's songs only): a pack song's preview ends, and the packs' ticks are saved. */
+PC_HOOK_DECL(music_owned_songs, (struct tSongMask* owned, int inStore));
+PC_HOOK_DECL(music_playlist_load, (struct tSongMask* playlist));
+PC_HOOK_DECL(music_list_count, (int* count, int inStore));
+PC_HOOK_DECL(music_playlist_save, (struct tSongMask* playlist));
+/* music_preview (cMusicSys::PreviewSong, before the song's PREVIEW event goes to the menu song): nonzero when song
+ * @p song is a pack song, whose own preview plays (the song itself, about 20 s, its fade, then the menu song again);
+ * music_active_songs (cMusicSys::SetActiveSongs, the list set): an empty list (a playlist of a pack's songs only, the
+ * pack removed) gets Radio BIG's songs, where the PS2's next pick would never end (NextActiveSong); music_ramp
+ * (cSSXAudio::UpdateMusicRamp, its start): nonzero while a pack song plays, whose variants follow its game's rule
+ * (SSX Tricky's: the focus rider's place, or the boost meter alone). Presentation only: the sound subsystem's. */
+PC_HOOK_DECL_INT(music_preview, (struct cMusicSys* music, int song));
+PC_HOOK_DECL(music_active_songs, (struct cMusicSys* music));
+PC_HOOK_DECL_INT(music_ramp, (struct cSSXAudio* audio));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

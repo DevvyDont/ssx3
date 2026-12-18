@@ -76,9 +76,9 @@ public sealed record PackInfo(PackDef Pack, PackState State, int Have, int Missi
         }
         long size = 0;
         try {
-            var worlds = new DirectoryInfo(Path.Combine(dir, "DATA", "WORLDS"));
-            if (worlds.Exists)
-                size = worlds.EnumerateFiles().Sum(fi => fi.Length);
+            var data = new DirectoryInfo(Path.Combine(dir, "DATA"));     // the courses and the songs (round MI2)
+            if (data.Exists)
+                size = data.EnumerateFiles("*", SearchOption.AllDirectories).Sum(fi => fi.Length);
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
         }
         var state = have == 0 ? PackState.NotAdded

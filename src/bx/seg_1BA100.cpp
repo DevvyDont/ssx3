@@ -1578,9 +1578,9 @@ INCLUDE_ASM("bx/seg_1BA100", cMusicSys_MUSIC_GetDefaultActiveMap);
  * @param musicSys  the cMusicSys
  * @return mDefaultActiveMap
  */
-int64_t cMusicSys::MUSIC_GetDefaultActiveMap()
+tSongMaskS cMusicSys::MUSIC_GetDefaultActiveMap()
 {
-    return mDefaultActiveMap;
+    return SONG_S64(mDefaultActiveMap);
 }
 #endif
 
@@ -1767,9 +1767,9 @@ INCLUDE_ASM("bx/seg_1BA100", cSSXAudio_GetRadioPlayList);
  * @param audio  the cSSXAudio
  * @return mRadioPlayList
  */
-int64_t cSSXAudio::GetRadioPlayList()
+tSongMaskS cSSXAudio::GetRadioPlayList()
 {
-    return ((int64_t)mRadioPlayList);
+    return (SONG_S64(mRadioPlayList));
 }
 #endif
 
