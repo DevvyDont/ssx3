@@ -27,6 +27,7 @@ The main goal of this project is to decompile the game code to matching source c
   - [x] SSX (2000): all 9 courses
   - [x] Track packs online: the game converts your own discs; lobbies race all 20 imported courses, with their own
     leaderboards
+  - [x] SSX Tricky's and SSX (2000)'s event songs in your playlist, from your own discs (0.9.6)
   - [ ] SSX On Tour
 - [x] **6. Online global leaderboards.** All-time boards per track and event, from the server's own results.
   *Status: live since the alpha's 0.6.0; replays since 0.9.3.*
@@ -44,13 +45,13 @@ The main goal of this project is to decompile the game code to matching source c
   - [x] A rider level that shows how much someone has played
   - [x] Rider profiles in the game and on the website: ranks, level, course records, time on each course
 - [ ] **8. Social.** Friends, parties, invites and chat in the online hub.
-  *Status: friends, parties and invites since the alpha's 0.9.0.*
+  *Status: friends, parties and invites since the alpha's 0.9.0; spectators since 0.9.6.*
   - [x] Friends, with requests and blocks
   - [x] Parties that search and join lobbies together
   - [x] Invites to a party or a lobby
   - [ ] Chat
-  - [ ] Spectators in lobbies: watch the event without riding (sitting out, 1v1 turns, tournaments), with no rating
-    change or match history, ideally outside the 6 rider slots
+  - [x] Spectators in private lobbies: up to 4 beyond the 6 riders, near-live, with no rating change or match history
+    (0.9.6)
 - [ ] **9. Co-op Conquer the Mountain.** Play the career mode online with a friend.
   *Status: designed, not built yet; planned for the alpha's 0.10.0.*
 - [ ] **10. Readability pass 2.** Stricter rules, still byte-identical.
