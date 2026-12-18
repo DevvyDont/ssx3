@@ -38,6 +38,7 @@
 #define HOST 1
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
+#include "ai/rider.h"
 #include "be/beintnewrace.h"
 #include "main/gamemode.h"
 #include "sound/ssxaudio.h"
@@ -154,7 +155,9 @@ extern "C" void PcFreeRideMusicReset(const char* why)
  */
 extern "C" void PcHook_player_reset_sound(struct cSSXAudio* audio, struct cRider* rider)
 {
-    (void)audio, (void)rider;
+    (void)audio;
+    if (rider && !(rider->mIsHuman && rider->mIsLocal))
+        return;     // round SS: a watched rider's reset makes its sound (pc/net/watchsound.cpp); the music stays ours
     PcFreeRideMusicReset("reset");
 }
 

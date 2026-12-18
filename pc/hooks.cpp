@@ -72,6 +72,7 @@
 #include "net/race.h"
 #include "net/rollback.h"
 #include "net/spectate.h"
+#include "net/watchsound.h"
 #include "net/statehash.h"
 
 extern "C" void PcInputRecordTick(struct cGame* game);  // pc/record/inputrecord.cpp
@@ -103,6 +104,7 @@ extern "C" void PcHook_tick_input(struct cGame* game)
     PcRaceTickInput(game);
     PcNetFreeRideTickInput(game);   // a free ride's finish-zone reset, from the pads just set (pc/net/freeride.cpp)
     PcNetSpectateTick(game);        // the spectate choice by tick: camera and HUD (re-simulated ticks too)
+    PcNetWatchSoundTick(game);      // round SS: the player's own sounds follow it (pc/net/watchsound.cpp)
     if (PcRollbackTickInput(game)) {
         return;
     }

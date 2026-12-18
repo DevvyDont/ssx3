@@ -86,6 +86,7 @@
 #include "replayview.h"
 #include "track.h"
 #include "rollback.h"
+#include "watchsound.h"
 
 extern "C" int PcFreeCamHold(struct cGame* game);             // pc/freecam.cpp (round FCAM: the freeze)
 extern "C" void PcPreRaceBegin(int on);                         // pc/net/prerace.cpp (round N3G)
@@ -3015,6 +3016,7 @@ extern "C" void PcHook_boost_bar_rider(int view, struct cRider** rider)
             *rider = local;
         else if (*rider == local)
             *rider = ai->Riders[s.local == 0 ? 1 : 0];
+        PcNetWatchSoundBoostBar(view, rider);   // round SS: the watched rider's while spectating (pc/net/watchsound)
     }
     if (!*rider) {      // round SJ: no such rider (the server: no local slot; the leave: idle): no local human
         static long long sNobody[(sizeof(cRider) + sizeof(long long) - 1) / sizeof(long long)];    // (mIsHuman 0)

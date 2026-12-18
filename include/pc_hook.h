@@ -350,6 +350,16 @@ PC_HOOK_DECL(net_tracker_rider, (int panel, struct cRider** rider));
 struct cBankMonitorInstance;
 PC_HOOK_DECL(snd_speaker, (int* isHuman, int viewport));
 PC_HOOK_DECL_INT(snd_one_view, (struct cBankMonitorInstance* source));
+/* Round SS (fork issue #105; pc/net/watchsound.cpp): while this machine's view is on another rider (spectating, the
+ * replay viewer), that rider is the audio's player. snd_player (after each test of a local human in the player's own
+ * sounds: cSSXAudio::TurboOn .. PlayWipeoutRecoverFull): nonzero when this machine's answer to "is @p rider the
+ * player?" differs from the game's (mIsHuman and mIsLocal); @p site, the function, for the trace. snd_player_view
+ * (where those sounds index their per-view state by the rider's mViewIndex): *view, 0 for the watched rider, 1 for the
+ * local rider (a view a descriptor race never shows). snd_focus_rider (after cSSXAudio::GetFocusRider(-1) in the arcade
+ * voice's checks, ChangePosition and UpdateLandedUber): *rider, the watched rider. */
+PC_HOOK_DECL_INT(snd_player, (struct cRider* rider, const char* site));
+PC_HOOK_DECL(snd_player_view, (struct cRider* rider, int* view));
+PC_HOOK_DECL(snd_focus_rider, (struct cRider** rider));
 /* cRider::initPath, the rider's distance left just set at its start, and cRider_checkTrackPathEvents, the distance
  * left just measured (in and out): an imported track's lap gate adds the laps still to ride (pc/tracks/race.cpp). */
 PC_HOOK_DECL(track_path_init, (struct cRider* rider));

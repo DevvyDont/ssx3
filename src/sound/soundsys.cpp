@@ -3966,6 +3966,8 @@ static inline int snd89A8AddVoice(void* vself, cRider* obj, int a, int b, int ty
 void cSSXAudio::WallCollision(cRider* obj)
 {
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (!ok) {
         return;
     }
@@ -3991,6 +3993,8 @@ extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 void cSSXAudio::KnockdownSFX(cRider* obj)
 {
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (ok) {
         cBankMonitor* bankMon = this;
         bankMon->MONITOR_Create(250, &cBankSys::Play2DCallback, cSSXAudio_GetCurrAppliedVolumePtr(this, 9, 0), 0, 114,
@@ -4109,6 +4113,8 @@ void cSSXAudio::TurboOn(cRider* obj, int flag)
     cSSXAudio* self = this;
     if (cSSXAudio_ReplayMode(self) != 0) return;
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (!ok) return;
     static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1(static_cast<tMonitorCallback>(&cSSXAudio::TurboUseCheck));
     snd8D90Start(self, 0, 122);
@@ -4140,6 +4146,8 @@ void cSSXAudio::TurboOff(cRider* obj)
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (ok) {
         int n = --mTurboRef;
         if (n <= 0) {
@@ -4211,7 +4219,7 @@ void cSSXAudio::TurboDeny(cRider* obj)
     if (cSSXAudio_ReplayMode((this)) != 0) {
         return;
     }
-    if (!IsReady299368(obj)) {
+    if (!IsReady299368(obj) != PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) { // PC: spectating (pc/net)
         return;
     }
     static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1(static_cast<tMonitorCallback>(&cSSXAudio::TurboUseCheck));
@@ -4245,6 +4253,8 @@ void cSSXAudio::MaxPowerEvent(cRider* obj)
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (!ok) {
         return;
     }
@@ -4341,6 +4351,8 @@ void cSSXAudio::LoseMaxPowerEvent(cRider* obj)
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (!ok) {
         return;
     }
@@ -4409,6 +4421,8 @@ void cSSXAudio::UberRailDeny(cRider* obj)
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (ok) {
         snd9B70AddVoice(this, 0, 108, 9);
     }
@@ -4493,8 +4507,14 @@ void cSSXAudio::ChangePosition(cRider* obj, cRider* pPrevPosRider, cRider* pNext
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
-    if (!ok && cSSXAudio_GetFocusRider_p(this, -1) != ((void*)obj)) {
-        return;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
+    if (!ok) {
+        cRider* focus = cSSXAudio_GetFocusRider_p(this, -1);
+        PC_HOOK(snd_focus_rider, (struct cRider**)&focus); // PC: spectating, the watched rider (pc/net)
+        if (focus != ((void*)obj)) {
+            return;
+        }
     }
     int cnt = ((cAI*)cAudioInterface_getAI())->NumberOfPlayersAllocated;
     if (cnt + ((cAI*)cAudioInterface_getAI())->NumberOfComputersAllocated < 2) {
@@ -4580,6 +4600,8 @@ cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetF
 void cSSXAudio::PlayerResetEvent(cRider* obj)
 {
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (ok && cSSXAudio_ReplayMode(this) == 0) {
         sndA220AddVoice(this, 0, 123, 5);
         // PC: in Free Ride, a reset moves the music to the next song (pc/freeridemusic.cpp)
@@ -4645,6 +4667,8 @@ static inline int sndA530AddVoice(void* vself, int a, int b, int type)
 void cSSXAudio::Tweak(cRider* obj)
 {
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (ok) {
         sndA530AddVoice(this, 0, 119, 9);
     }
@@ -4713,6 +4737,8 @@ void cSSXAudio::PointsEvent(cRider* obj, int n)
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (ok) {
         int curPoints = n % 100;
         if (curPoints < mPointsLastValue) {
@@ -4745,8 +4771,12 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_BoostBar);
 void cSSXAudio::BoostBar(cRider* obj)
 {
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (ok) {
-        mBoostBarPitchMult[obj->mViewIndex] = 0x1000;
+        int view = obj->mViewIndex;
+        PC_HOOK(snd_player_view, (struct cRider*)obj, &view); // PC: spectating, the watched rider's view (pc/net)
+        mBoostBarPitchMult[view] = 0x1000;
     }
 }
 #endif
@@ -4849,6 +4879,8 @@ void cSSXAudio::UpdateBoostBar()
         cRider* viewRider = ((cAI*)cAudioInterface_getAI())->Riders[i];
         PC_HOOK(boost_bar_rider, i, &viewRider); // PC: online, the local human whatever its slot (pc/net/race.cpp)
         bool ok = viewRider->mIsHuman && viewRider->mIsLocal;
+        if (PC_HOOK_HANDLED(snd_player, (struct cRider*)viewRider, __func__)) // PC: spectating (pc/net)
+            ok = !ok;
         if (!ok) continue;
         cRider* rider = ((cAI*)cAudioInterface_getAI())->Riders[i];
         PC_HOOK(boost_bar_rider, i, &rider);
@@ -4858,9 +4890,13 @@ void cSSXAudio::UpdateBoostBar()
         if (self->mBoostBarPreviousValue[i] < barTenths && barTenths > 0) {
             cBankMonitor* sub = this;
             float* volControl = (float*)cSSXAudio_GetCurrAppliedVolumePtr(self, 9, 0);
+            int view = rider->mViewIndex;
+            PC_HOOK(snd_player_view, (struct cRider*)rider, &view); // PC: spectating, the watched rider's view
             sub->MONITOR_Create(150, &cBankSys::Play2DCallbackWithPitchMult, volControl, 0, 101, 0x7F,
-                                self->mBoostBarPitchMult[rider->mViewIndex]);
-            self->mBoostBarPitchMult[rider->mViewIndex] += 0x100;
+                                self->mBoostBarPitchMult[view]);
+            int nextView = rider->mViewIndex;
+            PC_HOOK(snd_player_view, (struct cRider*)rider, &nextView);
+            self->mBoostBarPitchMult[nextView] += 0x100;
         }
         self->mBoostBarPreviousValue[i] = barTenths;
         int w = (int)FloorF(rider->mUberTimer * 2.0f);
@@ -4941,6 +4977,8 @@ void cSSXAudio::StartUberSpin(cRider* obj)
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (ok) {
         if (mUberSpinHandle != kNoUberSpinHandle) {
             cBankMonitor_BANKMONITOR_StopHandle(static_cast<cBankMonitor*>(this),
@@ -4968,6 +5006,8 @@ void cSSXAudio::EndUberSpin(cRider* obj)
         if (obj->mIsHuman != 0) {
             ok = obj->mIsLocal != 0;
         }
+        if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+            ok = !ok;
         if (!ok) {
             return;
         }
@@ -5039,6 +5079,8 @@ void cSSXAudio::LandedUberTrick(cRider* obj, int iNum, int iPrevious)
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (ok) {
         sndB430AddVoice(this, 0, 103, 9);
         int total = iPrevious + iNum;
@@ -5075,6 +5117,7 @@ void cSSXAudio::UpdateLandedUber()
     if (cSSXAudio_ReplayMode(this) != 0) return;
     // PORT: cSSXAudio_GetFocusRider returns a rider pointer as int
     cRider* localRider = cSSXAudio_GetFocusRider_p(this, -1);
+    PC_HOOK(snd_focus_rider, (struct cRider**)&localRider); // PC: spectating, the watched rider (pc/net)
     if (localRider->mViewIndex == mUberViewIndex) {
         if (localRider->mUberLevel == eUS_SuperUberMax && mLastUberLevel != localRider->mUberLevel &&
             cAudioInterface_getGame()->mCurrentStateID == kGFSM_Riding) {
@@ -5103,6 +5146,8 @@ void cSSXAudio::LandedMonsterCombo(cRider* obj)
     if (obj->mIsHuman != 0) {
         ok = obj->mIsLocal != 0;
     }
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (ok) {
         this->SpeakArcadeUberMilestone(obj, 8);
     }
@@ -5188,6 +5233,8 @@ static inline int sndB968AddVoice(void* vself, cRider* obj, int a, int b, int ty
 void cSSXAudio::BindingsOn(cRider* obj)
 {
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (ok) {
         sndB968AddVoice(this, obj, 0, 80, 5);
     }
@@ -5257,6 +5304,8 @@ static inline int sndBCF8AddVoice(void* vself, cRider* obj, int a, int b, int ty
 void cSSXAudio::BindingsOff(cRider* obj)
 {
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (ok) {
         sndBCF8AddVoice(this, obj, 0, 81, 5);
     }
@@ -5326,6 +5375,8 @@ static inline int sndC088AddVoice(void* vself, cRider* obj, int a, int b, int ty
 void cSSXAudio::UndoBindings(cRider* obj)
 {
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (ok) {
         sndC088AddVoice(this, obj, 0, 82, 5);
     }
@@ -5709,6 +5760,8 @@ void cSSXAudio::PlayIconSound(int kind, cRider* obj, float x)
 {
     if (((void*)obj) != 0) {
         bool ok = obj->mIsHuman && obj->mIsLocal;
+        if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+            ok = !ok;
         if (!ok) {
             return;
         }
@@ -6165,6 +6218,8 @@ static inline int sndDC48AddVoice(void* vself, int a, int b, int type)
 void cSSXAudio::HandPlantSound(cRider* obj)
 {
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (ok) {
         sndDC48AddVoice(this, 0, 97, 9);
     }
@@ -6433,6 +6488,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_ResetWipeoutRecoverHit);
 void cSSXAudio::ResetWipeoutRecoverHit(cRider* rider)
 {
     int idx = rider->mViewIndex;
+    PC_HOOK(snd_player_view, (struct cRider*)rider, &idx); // PC: spectating, the watched rider's view (pc/net)
     mLastWipeoutRecoverPercent[idx] = 0;
 
 }
@@ -6508,8 +6564,11 @@ void cSSXAudio::PlayWipeoutRecoverHit(cRider* obj, float x)
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (ok) {
         int idx = obj->mViewIndex;
+        PC_HOOK(snd_player_view, (struct cRider*)obj, &idx); // PC: spectating, the watched rider's view (pc/net)
         float prev = mLastWipeoutRecoverPercent[idx];
         unsigned short pitch = (int)(MinOf(x, prev) * 5.0f) * 80 + 0x1000;
         sndE590AddVoice(this, 0, 95, 9, pitch);
@@ -6581,8 +6640,11 @@ void cSSXAudio::PlayWipeoutRecoverFull(cRider* obj)
         return;
     }
     bool ok = obj->mIsHuman && obj->mIsLocal;
+    if (PC_HOOK_HANDLED(snd_player, (struct cRider*)obj, __func__)) // PC: spectating, the watched rider's (pc/net)
+        ok = !ok;
     if (ok) {
         int idx = obj->mViewIndex;
+        PC_HOOK(snd_player_view, (struct cRider*)obj, &idx); // PC: spectating, the watched rider's view (pc/net)
         if (mLastWipeoutRecoverPercent[idx] == 1.0f) {
             return;
         }
@@ -9711,7 +9773,9 @@ void cSSXAudio::SpeakArcadeBoost(cRider* obj, int eventValue)
     if (((void*)obj) == 0) return;
     int done = obj->mFinishTime >= 0.0f;
     if (done) return;
-    if (((void*)obj) != cSSXAudio_GetFocusRider_p(this, -1)) return;
+    cRider* focus = cSSXAudio_GetFocusRider_p(this, -1);
+    PC_HOOK(snd_focus_rider, (struct cRider**)&focus); // PC: spectating, the watched rider (pc/net)
+    if (((void*)obj) != focus) return;
     if (cSSXAudio_ReplayMode(this) != 0) return;
     if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8359, 0, 0xC, 0, 0, 0.0f) != 0) {
         SPCH_postRequestHook(SPCH_makeKey(1, 0, 8359), 1, eventValue);
@@ -9751,7 +9815,9 @@ void cSSXAudio::SpeakArcadeResult(cRider* obj, int resultBit)
         int done = obj->mFinishTime >= 0.0f;
         if (done) return;
     }
-    if (((void*)obj) != cSSXAudio_GetFocusRider_p(this, -1)) return;
+    cRider* focus = cSSXAudio_GetFocusRider_p(this, -1);
+    PC_HOOK(snd_focus_rider, (struct cRider**)&focus); // PC: spectating, the watched rider (pc/net)
+    if (((void*)obj) != focus) return;
     if (cSSXAudio_ReplayMode(this) != 0) return;
     if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8360, 0, 0xC, 0, 0, 0.0f) != 0) {
         SPCH_postRequestHook(SPCH_makeKey(1, 0, 8360), 1, resultBit);
@@ -9787,7 +9853,11 @@ void cSSXAudio::SpeakArcadeCheckpoint(cRider* rider, int n)
     zero = 0.0f;
     int done = finishTime >= zero;
     if (done) return;
-    if (n != 1 && rider != cSSXAudio_GetFocusRider_p(this, -1)) return;
+    if (n != 1) {
+        cRider* focus = cSSXAudio_GetFocusRider_p(this, -1);
+        PC_HOOK(snd_focus_rider, (struct cRider**)&focus); // PC: spectating, the watched rider (pc/net)
+        if (rider != focus) return;
+    }
     if (cSSXAudio_ReplayMode(this) != 0) return;
     if (n == 0) return;
     if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8361, 0, 0xC, 0, 0, zero) != 0) {
