@@ -1,9 +1,9 @@
 // pc/hub/hubvote.cpp: round TV2's drawing pieces of matchmaking's track vote and the match lobby (docs: TRACKVOTE.md
 // section 12, HUB.md section 65). Host build only.
 //
-//   - a ballot card's event line (PcHubVoteLine) and the card itself (PcHubUiVoteCard: the course picture or Random's
-//     "?", the name, the event line, the MARATHON / RANDOM tag, the count, the voters' chips, your vote's mark; dimmed
-//     when it lost, Random's flip to its drawn track);
+//   - a ballot card's event line (PcHubVoteLine) and the card itself (PcHubUiVoteCard: the course picture (round VC:
+//     below its own name's band) or Random's "?", the name, the event line, the MARATHON / RANDOM tag, the count, the
+//     voters' chips, your vote's mark; dimmed when it lost, Random's flip to its drawn track);
 //   - the vote's timer ring (PcHubUiVoteRing) and a match lobby rider's state chip (PcHubUiWhereChip: Go again, Back,
 //     Results with its moving dots, Left, AI);
 //   - the late rider's note (PcHubLateNote: the Play tab's dialog when the group started its next event without you).
@@ -25,13 +25,39 @@ const unsigned int kCardEdge = 0xFF86622Fu;     ///< its edge (#2f6286)
 const unsigned int kLine = 0xFF4AE09Fu;         ///< the event line (#9fe04a)
 const unsigned int kDeep = 0xE6402A0Fu;         ///< the count's and the ring's middle (#0f2a40, 90 %)
 
-/** Track @p t's picture: an SSX 3 location's course picture, a Track Packs course's thumbnail (halved: three cards
- *  at once would thrash PcUiThumbImage's one large slot). @return 1 with its atlas rect in @p uv */
-int CardPicture(const PcHubTrack& t, float uv[4])
+/**
+ * Round VC: the part of a card's picture (atlas rect @p uv) shown in @p pic. Both kinds are 256 x 256 (a Track Packs
+ * thumbnail halved) in one layout: SSX 3's course pictures (COURSPIC.BIG) have a black frame of 3 to 11 texels and
+ * the course's name in a band across their top 44 rows, and the thumbnail camera's pictures copy both
+ * (pc/tracks/thumbs.cpp: Frame, Title). The card's name row says the name below and the count sits in that corner,
+ * so the part inside the frame and below the band, its middle in @p pic's shape (no stretch).
+ */
+void CardArt(float uv[4], const PcUiRect& pic)
 {
-    if (t.pack >= 0 && t.engine[0])
-        return PcUiThumbImage(t.engine, uv, 0);
-    return t.location >= 0 && t.location <= 16 && PcUiCoursePicture(t.location, uv);
+    float x0 = 4.0f / 256.0f, y0 = 44.0f / 256.0f, x1 = 244.0f / 256.0f, y1 = 244.0f / 256.0f;
+    float want = pic.h > 1.0f ? pic.w / pic.h : 1.0f, have = (x1 - x0) / (y1 - y0);
+    if (have > want) {                  // wider than the box: its middle columns
+        float c = 0.5f * (x0 + x1), half = 0.5f * (y1 - y0) * want;
+        x0 = c - half, x1 = c + half;
+    } else {                            // taller: its middle rows
+        float c = 0.5f * (y0 + y1), half = 0.5f * (x1 - x0) / want;
+        y0 = c - half, y1 = c + half;
+    }
+    float u = uv[0], v = uv[1], du = uv[2] - uv[0], dv = uv[3] - uv[1];
+    uv[0] = u + x0 * du, uv[2] = u + x1 * du;
+    uv[1] = v + y0 * dv, uv[3] = v + y1 * dv;
+}
+
+/** Track @p t's picture: an SSX 3 location's course picture, a Track Packs course's thumbnail (halved: three cards
+ *  at once would thrash PcUiThumbImage's one large slot), as CardArt shows it in @p pic. @return 1 with its atlas
+ *  rect in @p uv */
+int CardPicture(const PcHubTrack& t, const PcUiRect& pic, float uv[4])
+{
+    int ok = t.pack >= 0 && t.engine[0] ? PcUiThumbImage(t.engine, uv, 0)
+                                        : t.location >= 0 && t.location <= 16 && PcUiCoursePicture(t.location, uv);
+    if (ok)
+        CardArt(uv, pic);
+    return ok;
 }
 
 /** The text @p s at @p size or smaller (to 70 %) so that it fits @p room. @return the size */
@@ -149,14 +175,14 @@ void PcHubUiVoteCard(const PcUiRect& box, const PcHubVoteCard& c, float a)
         if (sx > 0.5f)
             PcUiText(pic.x + 0.5f * pic.w, pic.y + 0.5f * pic.h - 70.0f, 140.0f, PcUiAlpha(0xD9FFFFFFu, al), "?",
                      kPcUiAlignCentre | kPcUiBold);
-    } else if (CardPicture(t, uv)) {
+    } else if (CardPicture(t, pic, uv)) {
         PcUiImage(pic, uv, PcUiAlpha(kPcUiWhite, al), 0.0f, false);
     } else {                            // (no picture yet: a Track Packs thumbnail still to make)
         PcUiBox(pic, PcUiAlpha(0xFF6E4A24u, al), PcUiAlpha(0xFF3A2614u, al), true, 0.0f, 0, 0.0f);
     }
     if (sx < 0.9f)                      // mid-flip: the faces only
         return;
-    // the tag (top left) and the count (top right) over the picture
+    // the tag (top left) and the count (top right) over the picture (round VC: its scenery, the name's band cut off)
     const char* tag = drawnFace || (o.random && c.winner && c.drawn) ? "RANDOM" : o.marathon ? "MARATHON" : 0;
     if (tag)
         PcHubUiBadge(pic.x + 10.0f, pic.y + 24.0f, tag, drawnFace ? kLine : kPcUiAmber, 0xFF1A2E0Cu, al);
