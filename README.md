@@ -49,6 +49,8 @@ The main goal of this project is to decompile the game code to matching source c
   - [x] Parties that search and join lobbies together
   - [x] Invites to a party or a lobby
   - [ ] Chat
+  - [ ] Spectators in lobbies: watch the event without riding (sitting out, 1v1 turns, tournaments), with no rating
+    change or match history, ideally outside the 6 rider slots
 - [ ] **9. Co-op Conquer the Mountain.** Play the career mode online with a friend.
   *Status: designed, not built yet; planned for the alpha's 0.10.0.*
 - [ ] **10. Readability pass 2.** Stricter rules, still byte-identical.
