@@ -17,33 +17,40 @@ The main goal of this project is to decompile the game code to matching source c
   *Status: menus, races, the trick events and Conquer the Mountain, with sound, movies, saves and a Graphics Options
   menu ([PC port](#pc-port)).*
 - [x] **4. Online rework.** Dedicated servers and online events of up to 6 players.
-  *Status (2026-12-15): races, trick events (Jam and Showoff), Free Ride, heats and the Marathon runs (Peak 1,
+  *Status (2026-12-18): races, trick events (Jam and Showoff), Free Ride, heats and the Marathon runs (Peak 1,
   Peak 2, All Peaks) for up to 6 players on a dedicated server, on every course, with rollback netcode, an online
-  hub, private lobbies, spectating, podiums and drop-in starts on the backcountry. A private alpha of the PC version,
-  **SSX3+**, is running with testers, updated through its own launcher.*
+  hub, matchmaking with a track vote and a match lobby to go again, private lobbies, spectating, replays, podiums and
+  drop-in starts on the backcountry. A private alpha of the PC version, **SSX3+**, is running with testers, updated
+  through its own launcher.*
 - [ ] **5. Track packs.** Tracks from SSX (2000), SSX Tricky and SSX On Tour, imported from your own discs.
   - [x] SSX Tricky: all 11 courses (Race, Slopestyle, Free Ride)
   - [x] SSX (2000): all 9 courses
   - [x] Track packs online: the game converts your own discs; lobbies race all 20 imported courses, with their own
     leaderboards
   - [ ] SSX On Tour
-- [ ] **6. Online global leaderboards.** All-time boards per track and event, from the server's own results.
-  *Status: live since the alpha's 0.6.0; only the replay viewer is left.*
+- [x] **6. Online global leaderboards.** All-time boards per track and event, from the server's own results.
+  *Status: live since the alpha's 0.6.0; replays since 0.9.3.*
   - [x] Recorded bests, with your rank and new bests in the lobby's results
   - [x] A Records page in the online hub
   - [x] Kept input logs of the top runs, re-simulated by the server to verify them
-  - [ ] A replay viewer, to watch them
+  - [x] A replay viewer, to watch them: every online event gets a replay code, watched in the game
   - [x] The boards on a website, with our own in-game pictures of every course
-- [ ] **7. Ranked mode, reimagined.** Competitive play built for 6-rider events.
-  *Next: the alpha's 0.9.0, in design.*
-  - [ ] A skill rating made for free-for-all races of up to 6, and one for 1v1 Showoff
-  - [ ] A ranked queue in Quick Match
-  - [ ] Seasons and visible ranks
-  - [ ] A rider level that shows how much someone has played
-  - [ ] Rider profiles in the game and on the website: ranks, level, course records, time on each course
+- [x] **7. Ranked mode, reimagined.** Competitive play built for 6-rider events.
+  *Status: live since the alpha's 0.9.0.*
+  - [x] A skill rating made for free-for-all events of up to 6: Race, and Freestyle for the trick events
+  - [x] Ranked play in Quick Match: every match of two or more players is rated (a separate ranked queue is built and
+    switched off)
+  - [x] Seasons and visible ranks
+  - [x] A rider level that shows how much someone has played
+  - [x] Rider profiles in the game and on the website: ranks, level, course records, time on each course
 - [ ] **8. Social.** Friends, parties, invites and chat in the online hub.
+  *Status: friends, parties and invites since the alpha's 0.9.0.*
+  - [x] Friends, with requests and blocks
+  - [x] Parties that search and join lobbies together
+  - [x] Invites to a party or a lobby
+  - [ ] Chat
 - [ ] **9. Co-op Conquer the Mountain.** Play the career mode online with a friend.
-  *Status: designed, not built yet.*
+  *Status: designed, not built yet; planned for the alpha's 0.10.0.*
 - [ ] **10. Readability pass 2.** Stricter rules, still byte-identical.
   - [ ] The original C++ (mangled) symbol names, so the code links as plain C++ with no glue
   - [ ] Real class declarations with inline accessors in the headers
