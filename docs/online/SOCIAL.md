@@ -262,6 +262,11 @@ below keeps it, and 4.9 names the hub's code paths that move a member.
 | A party of one | - | ends when its last other member leaves (no lonely parties shown) |
 | While searching or racing | - | invites and joins are refused ("ExampleRider's party is searching." / "...is in an event. Try again after it.") |
 
+Round SV2 (0.9.6, SPECTATORS.md (private notes) 9): a party joining a private lobby whose rider places are too few comes in whole
+across riders and spectators (members whose game can't spectate ride first, then the party's order); it is refused
+only when the free rider places and the spectator places its members can use are too few ("That lobby has 2 open
+spots: your party is 3."). Match lobbies have no spectators.
+
 ### 4.3 Size per mode
 
 | Where | A party of | Rule |
@@ -442,12 +447,16 @@ moves is in a party; S2's self-test covers each.
 - **Accepting** a lobby invite in a party: as the leader, your party comes along if the lobby admits it; as a member,
   a dialog first ("Leave your party to join?"). Accepting from a lobby or a search: 4.2's refusal and "Leave and join".
 - An invite has an opaque id (8 characters from the lobby codes' alphabet) that only its receiver can use.
+- Round SV2 (0.9.6): a lobby invite into full rider places, or into a private lobby's running event, makes the friend
+  a spectator while a spectator place is free and their game can spectate (else "Your lobby is full." as before).
 
 ### 5.2 Join from presence
 The friend's row's Join, when 3.1 says joinable: into their party (and its lobby, if the party is in one), or into
 their lobby. `POST /v1/friends/{name}/join` (7.2) picks the place, so the client never holds a lobby code it wasn't
 given. Not joinable: the row says why in 3.1's words; a join that fails anyway (the place changed) answers "You can't
 join that lobby." / "You can't join that party." for a reason from someone's choice, or the full or event words.
+Round SV2: a friend's private lobby with full rider places, or its running event, is joinable as a spectator while it
+has a spectator place (their row: "Spectating: COURSE" when they watch).
 
 ### 5.3 Notifications
 

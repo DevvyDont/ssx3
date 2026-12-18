@@ -5137,3 +5137,44 @@ What the live 0.9.4 hub did and the rule now: TRACKVOTE.md 14. The code:
   rider Watching (`trackvote:watching`). The gates on fork 58e8447c + ML: the determinism audit (-O0, -O2, both hosts) 0
   findings, traps 0, ODR in its baseline, fmt, override 0, pun at the baseline; elf_check byte-identical; the win32 and
   Linux hosts link at -O0 and -O2.
+
+## 71. SV2: lobby spectators (round SV2, 2026-12-18; SPECTATORS.md (private notes) 9)
+
+The rules and the words: SPECTATORS.md (private notes) 9 (the user's decisions: 8). The code:
+- **The hub** (tools/online/hub_stub.py): a lobby row is `[acc, joined, ready, ready_order, spectator]`;
+  `lobby_riders` / `lobby_spectators` split it, `lobby_cap` stays the rider places and `spectator_cap` (the CLI's
+  `--lobby-spectators`, default `SPECTATORS_MAX` 4; 0 for a match lobby) the spectator places. `has_spectate(acc)` is
+  the `spectate` feature (X-SSX3-Features, read on every call as `trackvote` is). `lobby_place(lb, acc)` decides where
+  a newcomer goes ("rider", "spectator" or None, with `lobby_full_words` for None) for `lobby_join`, `lobby_enter`,
+  invites (`invite_problem`, `party_admits`, `lobby_invite`) and presence (`lobby_why`); `party_places(p, lb)` splits
+  a party (members without the feature ride first). `lobby_spectate(lb, acc, body)` is the route's `spectate` verb.
+  `Lobby.json` sends `members` (riders), `spectators` and `spectator_places`; `lobby_order` and `lobby_picks` run over
+  the riders. Start (`route`'s `start`): every rider ready, the Showoff and pack checks over riders (packs over
+  spectators too), `start_race(..., spectators=)`. `Race` keeps `spectators` and `spect_tokens`;
+  `issue_token(..., flags=TOKEN_SPECTATE)` with `SPECTATOR_SLOT` 0xFF; `spectator_json(acc)` is a spectator's
+  race.ready; `ready_all()` sends both kinds, `found_all()` the match.found (`match_json(viewer)` adds `spectate`,
+  `spectators`); `watch_late(acc)` takes a join during allocating, loading or racing; `rejoin` gives a spectator its
+  token again; `finish()` sends spectators `race.results` with `spectate: true` and runs no XP, rating, record or
+  history for them. `me_json`'s `active_spectate`, `presence_json`'s `spectating` / `spectators` (only when set),
+  `spectate_join_why` (a friend's running private event), `social_join` of a racing friend through `lobby_join`.
+  `/v1/status` features add `spectate`. Logs: `lobby C: A spectates (2 riding, 1 spectating)`, `... rides (the host,
+  B)`, `started by A: B, C; spectating: D`, `race N: race.ready to B, C; spectating: D`, `A stops spectating (left the
+  lobby)`, `joined (N, via, spectating)`.
+- **The game** (pc/hub): hub.h's `PcHubMember::spectator`, `PcHubLobby::spectators[4]` / `spectatorCount` /
+  `spectatorPlaces`, `PcHubRace::spectate` / `spectators`, `PcHubMatch::spectate` / `spectators`,
+  `PcHubMe::activeSpectate`, `PcHubStatus::spectate`, `PcHubPresence::spectating` / `spectators`; the request
+  `kPcHubReqLobbySpectate` (`PcHubLobbySpectate(member, on)`; member 0: yourself), `PcHubSpectateOn()` (the hub has
+  the feature and this lobby takes spectators), `PcHubSpectateAsked()` (your own switch, for the toasts),
+  `PcHubSpectating()` (the hand-off is a spectator's), `PcHubRaceFailSpectating()`. `PcHubLobbyYou()` finds you among
+  the spectators too. hubhttp.cpp sends `X-SSX3-Features: trackvote, spectate` and parses the new keys. hubrace.cpp
+  passes slot 0xFF (`kSpectatorSlot`, pc/net's kNetSpectator) to `PcNetHubConnect` for race.ready's `spectate`.
+  hublobby.cpp: `spectateToggle`, `strip()`, `spectatorItem`, `memberSheet` (Make spectator / Make rider:
+  hubui.h's `kPcHubActMakeSpectator`, `kPcHubActMakeRider`, taken through `PcHubSocialTaken`), `spectateNotes` (the
+  toasts), Watch again in the rejoin branch; hubplay.cpp's Watch again tile; hubload.cpp's "N SPECTATING" and no local
+  slot for a spectator; hubsocial.cpp counts a lobby's spectators as in it (no Invite to the lobby for them).
+- **The Fake** (hubfake.cpp): `online_fake=spectators[:full|moved|showoff|watch]` (the header's list); test steps
+  `spectate` / `ride` (hub.cpp).
+- **Compatibility:** a 0.9.5 client sends no `spectate`: it ignores the new keys, sees the riders as before, is never
+  made a spectator, and a join into full places or a running event is refused with the old words. A 0.9.6 client on a
+  0.9.5 hub sees no `spectate` feature: no toggle, no strip.
+- **Checks:** SPECTATORS.md (private notes) 9.
