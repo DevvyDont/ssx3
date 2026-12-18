@@ -192,7 +192,7 @@ void Open()
     memset(&gLoad, 0, sizeof gLoad);
     gLoad.race = n;
     PcRaceGetDesc(&gLoad.desc);
-    gLoad.local = PcRaceLocalSlot();
+    gLoad.local = PcHubSpectating() ? -1 : PcRaceLocalSlot();  // (round SV2: a lobby spectator loads no rider's slot)
     gLoad.you = PcNetHubReplaying() ? PcHubWatchYouSlot() : gLoad.local;   // (round RW: the view's slot isn't you)
     gLoad.deadlineMs = -1;
     gLoad.lateJoin = PcNetLateJoin() != 0;  // round RJ (a rejoin's is known at its load; a late start's may come later)
@@ -380,6 +380,11 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     PcUiText(f1.x + 14.0f, fy + 6.0f, 15.0f, PcUiAlpha(kPcUiSmall, in), "RIDERS", kPcUiBold);
     snprintf(v, sizeof v, aiCount > 0 ? "%d  -  %d AI" : "%d", d.riders, aiCount);
     PcUiText(f1.x + 14.0f, fy + 28.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), v, kPcUiBold);
+    int watching = hub ? PcHubGetRace().spectators : 0;   // round SV2: the lobby's spectators (race.ready's count)
+    if (watching > 0) {
+        snprintf(v, sizeof v, "%d SPECTATING", watching);
+        PcUiText(f1.x + f1.w - 14.0f, fy + 6.0f, 15.0f, PcUiAlpha(kPcUiAmber, in), v, kPcUiAlignRight | kPcUiBold);
+    }
     char code[12];
     const bool replay = PcNetHubReplaying() && PcHubWatchCode(code, sizeof code);  // round RP3: its code instead
     PcUiText(f2.x + 14.0f, fy + 6.0f, 15.0f, PcUiAlpha(kPcUiSmall, in), replay ? "REPLAY" : "SERVER", kPcUiBold);
@@ -387,7 +392,7 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     // this client's measured round trip to it (the race connection's), not the match's placeholder ping
     const PcHubStatus& hs = PcHubGetStatus();
     const char* region = hub && hs.known && hs.region[0] ? hs.region : hub && m.server[0] ? m.server : "Dedicated";
-    int ping = gLoad.ping[gLoad.local];
+    int ping = gLoad.local >= 0 && gLoad.local < kPcRaceSlots ? gLoad.ping[gLoad.local] : -1;  // (none: a spectator)
     if (replay)
         snprintf(v, sizeof v, "%s", code);
     else if (ping >= 0)

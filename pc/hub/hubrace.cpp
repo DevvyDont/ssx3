@@ -14,6 +14,8 @@
 // the hub (H3: the popups, Rejoin), and the server's bot rides the slot (AUTO). Round H6: a race.results for the race
 // still being handed off (the service called it off, or its server never started) ends the hand-off with that
 // outcome's popup, and every return from a race asks the service for the account again (Rejoin Race after a leave).
+// Round SV2 (SPECTATORS.md 4.4): race.ready with `spectate` (a lobby spectator's, its token's slot 0xFF) connects
+// with slot 0xFF (pc/net's kNetSpectator); pc/net's accept makes the session a spectator's (round SV1).
 #include <stdio.h>
 #include <string.h>
 
@@ -48,6 +50,8 @@ enum Step {
 };
 
 enum { kStartGameState = 23 };  ///< cFECustom::getNextState's case that sets a cPreGameLoadScreen and returns 0
+/** Round SV2: a lobby spectator's slot for PcNetHubConnect (pc/net/protocol.h kNetSpectator: no rider). */
+enum { kSpectatorSlot = 0xFF };
 
 int gStep;
 PcHubRace gRace;
@@ -56,6 +60,7 @@ int gRacesBack;                 ///< races this process came back from (SSX3_HUB
 char gFailWhy[200];             ///< round H3: the newest hand-off failure, for the error popup (PcHubTakeRaceFailure)
 bool gFailNew;
 int gFailKind;                  ///< round H6: PcHubTakeRaceFailure's kind (PcHubRaceFailure)
+bool gFailSpectate;             ///< round SV2: ... of a spectator's hand-off
 int gLostRace;                  ///< round N10: the race whose server this client lost (PcHubRaceLost), else 0
 int gCrashedRace;               ///< round N10: the newest race the service said crashed (race.results), else 0
 int gEndedRace;                 ///< round OL1b: the newest race the service said the host ended, else 0
@@ -92,13 +97,16 @@ bool HoldConnect()
 /** The hand-off failed: back to idle, the reason in the log (@p kind: PcHubRaceFailure). */
 void Fail(const char* why, int kind = kPcHubFailConnect)
 {
-    if (kind == kPcHubFailConnect)
+    if (kind == kPcHubFailConnect && gRace.spectate)    // round SV2: nobody rides for a spectator
+        HostLog("hub", "race hand-off: %s; the spectator's session ends, the hub stays up", why);
+    else if (kind == kPcHubFailConnect)
         HostLog("hub", "race hand-off: %s; the race goes on without this client (AUTO), the hub stays up", why);
     else
         HostLog("hub", "race hand-off: %s; the hand-off ends, the hub stays up", why);
     snprintf(gFailWhy, sizeof gFailWhy, "%s", why);
     gFailNew = true;
     gFailKind = kind;
+    gFailSpectate = gRace.spectate;
     PcNetHubReset();
     gStep = kStepIdle;
     memset(&gRace, 0, sizeof gRace);
@@ -123,6 +131,8 @@ void PcHubRaceReady(const PcHubRace& r)
         return;
     }
     gRace = r;
+    if (r.spectate)
+        gRace.slot = kSpectatorSlot;    // round SV2: a spectator's session (its token says so too: the server's word)
     gStep = kStepReady;
     gReadyMs = PcHubNowMs();
 }
@@ -229,7 +239,12 @@ void PcHubRaceFrame(void)
             return;
         }
         memset(gRace.token, 0, sizeof gRace.token);     // pc/net holds it now
-        HostLog("hub", "race hand-off: race %d, connecting to %s as slot %d", gRace.raceId, gRace.server, gRace.slot);
+        if (gRace.spectate)
+            HostLog("hub", "race hand-off: race %d, connecting to %s as a spectator (%d watching)", gRace.raceId,
+                    gRace.server, gRace.spectators);
+        else
+            HostLog("hub", "race hand-off: race %d, connecting to %s as slot %d", gRace.raceId, gRace.server,
+                    gRace.slot);
         gStep = kStepConnecting;
         gConnectMs = PcHubNowMs();
         break;
@@ -287,6 +302,16 @@ void PcHubRaceLost(const char* why, int over)
 int PcHubRacing(void)
 {
     return gStep != kStepIdle;
+}
+
+int PcHubSpectating(void)
+{
+    return gStep != kStepIdle && gRace.spectate;
+}
+
+int PcHubRaceFailSpectating(void)
+{
+    return gFailSpectate;
 }
 
 int PcHubTakeRaceFailure(char* why, int size)

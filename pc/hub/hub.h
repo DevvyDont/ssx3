@@ -164,7 +164,8 @@ enum PcHubRequestKind {
     kPcHubReqMatchVote,         ///< POST /v1/matches/{id}/vote {option} (flag: the option)
     kPcHubReqMatchLeave,        ///< POST /v1/matches/{id}/leave: out of the vote (no penalty)
     kPcHubReqLobbyBack,         ///< POST /v1/lobbies/{id}/back: the match lobby's screen opened after the event
-    kPcHubReqLobbyAgain         ///< POST /v1/lobbies/{id}/again {yes} (flag 1 Go again, 0 Leave)
+    kPcHubReqLobbyAgain,        ///< POST /v1/lobbies/{id}/again {yes} (flag 1 Go again, 0 Leave)
+    kPcHubReqLobbySpectate      ///< round SV2: POST /v1/lobbies/{id}/spectate {on, member} (flag: on; member 0 you)
 };
 
 /** Round H5: where the sign-in page signs in (POST /v1/auth/device's provider). */
@@ -234,6 +235,7 @@ struct PcHubMember {
     char rank[20];              ///< round R3: a ranked match's line-up: the rider's rank there ("Gold II",
                                 ///< "Placement 2/5"; "": none, or not a ranked match)
     signed char where;          ///< round TV2: a match lobby's rider: PcHubWhere (none in any other list)
+    bool spectator;             ///< round SV2: a lobby's spectator (its `spectators` list: outside the rider places)
 };
 
 /** Round TV2 (HUB.md 63.4): where a match lobby's rider is (`where`). */
@@ -256,6 +258,7 @@ struct PcHubStatus {
     int ridersOnline, racesRunning, searching;
     char need[kPcHubBuildMax];  ///< round VS: the build id the service needs (its 426's "need"; "": not known)
     bool social;                ///< round S3: `features` names "social" (SOCIAL.md 7.7; none: an older hub, no social)
+    bool spectate;              ///< round SV2: `features` names "spectate" (lobby spectators; none: an older hub)
     char instance[20];          ///< round S3: the hub's `instance` (new at each start: a party ends with a restart)
 };
 
@@ -290,6 +293,7 @@ struct PcHubMe {
     char name[kPcHubNameMax];
     int level, progress;
     int activeRace;             ///< round H3: a race this account is still in (Rejoin Race), 0 none
+    bool activeSpectate;        ///< round SV2: ... as a spectator (`active_spectate`: Watch again)
     bool nameSet;               ///< round H5: the account has its rider name (a new one picks it first)
     char account[16];           ///< round H5: how it signs in: "Discord", "Email", "Test name" (online_name)
     bool packsKnown;            ///< round TO: this answer carries the hub's Track Packs tracks (`tracks`)
@@ -436,7 +440,8 @@ enum PcHubHeatScore { kPcHubHeatBest = 0, kPcHubHeatTotal = 1 };
 enum PcHubRaceScore { kPcHubRacePoints = 0, kPcHubRaceTime = 1 };
 enum {
     kPcHubHeatsMax = 3,         ///< heats in a match (1-3)
-    kPcHubShowoffRiders = 2     ///< a Showoff is a 1v1: the lobby holds two
+    kPcHubShowoffRiders = 2,    ///< a Showoff is a 1v1: the lobby holds two
+    kPcHubSpectatorsMax = 4     ///< round SV2: a private lobby's spectators beyond its riders (the user's decision)
 };
 /**
  * Round OL1b: a private lobby's rules (the host's rules sheet; docs/online/HUB.md section 25). The race descriptor
@@ -472,6 +477,10 @@ struct PcHubLobby {
     PcHubLobbySettings settings;
     int count;                  ///< members (the open slots follow)
     PcHubMember members[kPcHubSlots];
+    // round SV2 (SPECTATORS.md 4.2): its spectators (`spectators`, outside the rider places) and how many it takes
+    int spectatorCount;
+    PcHubMember spectators[kPcHubSpectatorsMax];
+    int spectatorPlaces;        ///< `spectator_places` (0: none, a match lobby or an older hub)
     // round TV2 (HUB.md 63.4): a match lobby (matchmade: no host, no settings; each member's `where`)
     bool matchmade;
     int format;                 ///< its format: PcHubFormat (none: a Race lobby)
@@ -533,6 +542,8 @@ struct PcHubMatch {
     int format;                 ///< `format`: PcHubFormat (none: a Race)
     unsigned int startsAt;      ///< Loading's start on the client's clock (PcHubNowMs; stamped at each event)
     PcHubBallot ballot;         ///< `vote` (known: false for a mixed match, a lobby's start, the ranked queue's)
+    bool spectate;              ///< round SV2: you watch it (`spectate`: a lobby spectator's match.found)
+    int spectators;             ///< round SV2: how many watch it (`spectators`)
 };
 
 /** race.ready: what pc/net needs to connect (the hand-off, pc/hub/hubrace.cpp). */
@@ -544,6 +555,8 @@ struct PcHubRace {
     int expiresMs;              ///< the connect token's life
     int tokenBytes;             ///< kPcHubTokenBytes with a connect token (the Http back end); 0: none (the Fake)
     unsigned char token[kPcHubTokenBytes];  ///< the connect token (secret: never logged)
+    bool spectate;              ///< round SV2: a spectator's (`spectate`: slot 0xFF, its token's spectate flag)
+    int spectators;             ///< round SV2: how many watch the event (`spectators`: the loading screen's count)
 };
 
 // ---- round R3: ranks, levels and profiles (RANKED.md 6; the views: pc/hub/hubprofile.cpp, HUB.md section 53) ----
@@ -874,6 +887,8 @@ struct PcHubPresence {
     int party;                  ///< their party's size (2 or more; 0: none)
     bool joinable;              ///< you can join their party or lobby now (your own view)
     char why[48];               ///< else why not, in 3.1's words ("": nothing to join)
+    bool spectating;            ///< round SV2: racing as a spectator ("Spectating")
+    int spectators;             ///< round SV2: their lobby's or event's spectators (0: none)
 };
 /** A friend (`friends[]`). */
 struct PcHubFriend {
@@ -1169,6 +1184,16 @@ int PcHubLobbyLeave(void);
 int PcHubLobbyReady(bool ready);
 int PcHubLobbySetSettings(const PcHubLobbySettings& s);
 int PcHubLobbyKick(int member);
+/**
+ * Round SV2 (SPECTATORS.md 4.2): @p on spectate (or ride again): yourself (@p member 0), or the host's move of any
+ * member (kPcHubReqLobbySpectate). Spectators sit outside the rider places; the switch loses the ready.
+ */
+int PcHubLobbySpectate(int member, bool on);
+/** Round SV2: your place in the lobby became @p spectating (or riding): true when your own switch asked for it (else
+ *  a join, the host's move: the lobby's toast); the switch under way is settled either way. */
+bool PcHubSpectateAsked(bool spectating);
+/** Round SV2: 1 when the hub has lobby spectators (its status `features`) and this lobby takes them (a private one). */
+int PcHubSpectateOn(void);
 int PcHubLobbyStart(void);
 /** Round OL1b: the host ends the match under way: the race ends for everyone, back to the lobby (kPcHubReqLobbyEnd). */
 int PcHubLobbyEnd(void);
@@ -1197,8 +1222,11 @@ int PcHubInMatchLobby(void);
  * next event started), into @p text (@p size bytes). @return 1 once (then cleared) when it waits, else 0
  */
 int PcHubTakeLateNote(char* text, int size);
-/** Rejoin Race (round H3): the service sends the race's race.ready again; the hand-off follows (kPcHubReqRejoin). */
+/** Rejoin Race (round H3): the service sends the race's race.ready again; the hand-off follows (kPcHubReqRejoin).
+ *  Round SV2: a spectator's Watch again (its spectator token again). */
 int PcHubRejoin(void);
+/** Round SV2: 1 while the hand-off's event is watched as a lobby spectator (race.ready's `spectate`). */
+int PcHubSpectating(void);
 /** Round H6: why a race hand-off ended (PcHubTakeRaceFailure). */
 enum PcHubRaceFailure {
     kPcHubFailNone = 0,
@@ -1216,6 +1244,8 @@ enum PcHubRaceFailure {
  * popup), else 0. Round H6: a race.results for the race being handed off ends the hand-off with its outcome.
  */
 int PcHubTakeRaceFailure(char* why, int size);
+/** Round SV2: 1 when the last hand-off failure was a spectator's (its popup's words: no AUTO). */
+int PcHubRaceFailSpectating(void);
 /**
  * Round H6: the error popup for a hand-off failure (PcHubTakeRaceFailure's @p kind and @p why): its title and body.
  * A race the service ended first (called off, never started, over) has its own words; a connect failure is "Could not

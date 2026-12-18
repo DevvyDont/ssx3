@@ -1337,10 +1337,14 @@ struct cPCHubPlay : public cFEState {
                 mRejoinShown = PcHubGetMe().activeRace;     // round H6: once per race, for the tests' logs
                 HostLog("hub", "ui: Rejoin Race shown (race %d is still on)", mRejoinShown);
             }
-            // round HUI (fork issue #85): the event's words (any event rejoins), not a race's or its number
-            snprintf(body, sizeof body, "Your event is still on: AUTO rides for you");
-            float rh = tile("rj", x, y, w, 0, "Rejoin event", 40.0f, body, kPcUiDefault,
-                            "Back into your event: it loads, catches up, and you take over from AUTO.", &st, in);
+            // round HUI (fork issue #85): the event's words (any event rejoins), not a race's or its number; round SV2:
+            // a lobby spectator's Watch again
+            bool watch = PcHubGetMe().activeSpectate;
+            snprintf(body, sizeof body, watch ? "The event is still on" : "Your event is still on: AUTO rides for you");
+            float rh = tile("rj", x, y, w, 0, watch ? "Watch again" : "Rejoin event", 40.0f, body, kPcUiDefault,
+                            watch ? "Back to watching the event."
+                                  : "Back into your event: it loads, catches up, and you take over from AUTO.",
+                            &st, in);
             if (st.activated && !mRejoinReq) {
                 sound(cUISoundInterface::kMenuSelect);
                 mRejoinReq = PcHubRejoin();

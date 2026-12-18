@@ -10,7 +10,10 @@
 //     pick numbers; fork issue #54: one not ready "NAME if ready now"), Ready / Waiting, the host's HOST tag in its
 //     place: round LU, fork issue #74, the host is always ready) and its button: Ready (Square anywhere), or the
 //     host's Start once everyone is ready. The host's Cross on a member asks to kick them (a dialog, Stay first).
-//     Back asks to leave (Stay first).
+//     Back asks to leave (Stay first). Round SV2 (SPECTATORS.md 3.6, 4.5): a private lobby's spectators sit outside
+//     the six rows (the rider scene keeps its riders): a Spectators strip under the button (a Showoff's spare rows
+//     list them instead), Spectate / Ride beside Ready, the host's Make spectator / Make rider on the action sheet,
+//     Watch again in place of Rejoin event.
 //   - **The track browser** (the host's Circle or Change track; round TB, fork issue #26): game tabs SSX 3 and each
 //     Track Pack on L1 / R1, the Peak and Mode filters, the track table's tracks (pc/hub/hubtracks.cpp) grouped by
 //     type, and the mode pop-out out of the picked card (HUB.md section 37).
@@ -366,6 +369,9 @@ enum { kDlgNone, kDlgLeave, kDlgKick, kDlgGone, kDlgFail, kDlgEnd, kDlgRider };
  */
 enum { kViewLobby = 0, kViewLast = 1 };
 int gViewRace = -1;                 ///< round HL2: the race whose results last opened the Last match view
+// round SV2: your place as the lobby screen last saw it (the toasts when it changes without your own switch)
+int gSpectLobby;                    ///< the lobby it belongs to
+int gSpectWas = -1;                 ///< 1 spectating, 0 riding, -1 not known yet
 /** Round HL (fork issue #18): the last match's results compare each rider with the leader (the gaps, the riders
  *  behind in red) for this race id; any other race's open on each rider's own score or time. */
 int gCompareRace = -1;
@@ -379,7 +385,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     explicit cPCHubLobbyUi(cUIEngine* engine)
         : cPCHubUiScreen(engine, "the lobby"), mSheet(0), mSheetTab(0), mPeak(0), mModeFilter(-1), mFirstLine(0),
           mPickRow(-1), mDialog(kDlgNone), mKick(0),
-          mReadyReq(0), mStartReq(0), mRejoinReq(0), mRejoinShown(0), mFocusRow(-1), mView(kViewLobby)
+          mReadyReq(0), mStartReq(0), mRejoinReq(0), mSpectReq(0), mRejoinShown(0), mFocusRow(-1), mView(kViewLobby)
     {
         mKickName[0] = mGoneBody[0] = mGoneTitle[0] = 0;
         mKickCan = false;
@@ -520,8 +526,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     void toggleReady()
     {
         const PcHubMember* you = PcHubLobbyYou();
-        if (!you || you->host || PcHubGetLobby().state != kPcHubLobbyOpen)
-            return;                 // (round LU, fork issue #74: the host does not ready: Start is theirs)
+        if (!you || you->host || you->spectator || PcHubGetLobby().state != kPcHubLobbyOpen)
+            return;                 // (round LU, fork issue #74: the host does not ready: Start is theirs; SV2: nor a
+                                    // spectator)
         mReadyReq = PcHubLobbyReady(!you->ready);
         setView(kViewLobby, "ready");
         sound(cUISoundInterface::kMenuSelect);
@@ -554,7 +561,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         case kPcHubReply:
             // (round SJ: any refused start says why: the service's words, as "Showoff is a 1v1: exactly 2 riders.")
             if (ev.error && (ev.request == mReadyReq || ev.request == mStartReq || ev.kind == kPcHubReqLobbySettings
-                             || ev.kind == kPcHubReqLobbyKick || ev.kind == kPcHubReqLobbyStart)) {
+                             || ev.kind == kPcHubReqLobbyKick || ev.kind == kPcHubReqLobbyStart
+                             || ev.kind == kPcHubReqLobbySpectate)) {     // (round SV2: a full side, an old game)
                 PcHubToastNow(ev.text[0] ? ev.text : PcHubErrorText(ev.error), kPcUiToneBad);
                 if (ev.kind == kPcHubReqLobbyStart)
                     HostLog("hub", "ui: lobby: start refused: %s", ev.text[0] ? ev.text : PcHubErrorText(ev.error));
@@ -565,6 +573,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             }
             if (ev.request == mReadyReq)
                 mReadyReq = 0;
+            if (ev.request == mSpectReq)
+                mSpectReq = 0;              // round SV2 (a refused switch: its words above)
             if (ev.request == mStartReq)
                 mStartReq = 0;
             if (ev.request == mRejoinReq && mRejoinReq) {
@@ -1199,6 +1209,28 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         }
     }
 
+    /**
+     * Round SV2: a toast when your place changes without your own switch: a join that came in as a spectator (the
+     * rider places full, or the event under way), the host's moves. The state outlives the screen (back from events).
+     */
+    void spectateNotes(const PcHubMember* me)
+    {
+        const PcHubLobby& l = PcHubGetLobby();
+        int now = me ? (me->spectator ? 1 : 0) : -1;
+        if (l.id != gSpectLobby)
+            gSpectLobby = l.id, gSpectWas = -1;
+        if (now < 0 || now == gSpectWas)
+            return;
+        bool asked = PcHubSpectateAsked(now != 0);
+        const char* note = gSpectWas < 0 ? (now ? "Joined as a spectator." : 0)
+                           : asked ? 0 : now ? "The host made you a spectator." : "The host made you a rider.";
+        if (note) {
+            PcHubToastNow(note, kPcUiToneInfo);
+            HostLog("hub", "ui: lobby: %s", note);
+        }
+        gSpectWas = now;
+    }
+
     /** The roster's rows and the button under it, at @p r (the panel). */
     void roster(const PcUiRect& r, float in)
     {
@@ -1318,25 +1350,16 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                     PcUiText(shown.x + shown.w - 16.0f, shown.y + 24.0f, 26.0f,
                              PcUiAlpha(ok ? kPcUiLime : kPcUiSoft, in), em, kPcUiAlignRight | kPcUiBold);
                 }
-                if (st.activated && p.you) {        // round R3: your row opens your profile at once
-                    PcHubProfileSheetOpen(0, "the lobby's roster");
-                    sound(cUISoundInterface::kMenuSelect);
-                } else if (st.activated) {          // round R3: the action sheet (SOCIAL.md 6.4; was Remove)
-                    mKick = p.id;
-                    mKickCan = h && !quick;
-                    snprintf(mKickName, sizeof mKickName, "%s", p.name);
-                    sound(cUISoundInterface::kMenuSelect);
-                    HostLog("hub", "ui: lobby: the action sheet of %s (%s)", p.name,
-                            mKickCan ? "Profile, Remove" : "Profile");
-                    if (PcHubSocialOn())    // round S3: with Invite to party and Add friend (pc/hub/hubsocial.cpp)
-                        PcHubSocialActions(p.name, 1u << kPcHubActProfile | (mKickCan ? 1u << kPcHubActRemoveLobby
-                                                                             : 0u), true);
-                    else
-                        mDialog = kDlgRider;
-                }
+                if (st.activated)                   // round R3: your profile, or the action sheet (SOCIAL.md 6.4)
+                    memberSheet(p, quick);
+            } else if (showoff && i >= kPcHubShowoffRiders && !quick && !match
+                       && i - kPcHubShowoffRiders < l.spectatorCount) {
+                // round SV2: a Showoff's spare rows list its spectators (no strip)
+                spectatorItem(l.spectators[i - kPcHubShowoffRiders], i - kPcHubShowoffRiders, row, in, quick);
             } else if (showoff && i >= kPcHubShowoffRiders) {
+                int shown = quick || match ? 0 : l.spectatorCount;
                 PcUiText(row.x + 66.0f, row.y + 24.0f, 22.0f, PcUiAlpha(0x60F5D678u, in),
-                         i == kPcHubShowoffRiders ? "Showoff is a 1v1" : "", 0);    // the slots a 1v1 does not use
+                         i == kPcHubShowoffRiders + shown ? "Showoff is a 1v1" : "", 0);    // the slots it doesn't use
             } else if (match && l.format == kPcHubFormatNone) {    // round TV2: a Race's free places: AI riders
                 PcUiRect bar = {row.x + 4.0f, row.y + 12.0f, 5.0f, rowH - 24.0f};
                 PcUiBox(bar, PcHubUiSlotColour(i, in * 0.6f), PcHubUiSlotColour(i, in * 0.6f), false, 0.0f, 0, 0.0f);
@@ -1382,15 +1405,27 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         bool rejoin = !quick && PcHubGetMe().activeRace > 0 && !PcHubRacing() && l.state != kPcHubLobbyOpen;
         if (match && !rejoin)
             return;                         // round TV2: Go again and Leave are on the Last match card
+        // round SV2: Spectate / Ride beside Ready (or Start); a spectator's own button is Ride
+        const bool spectating = you && you->spectator;
+        const bool toggle = PcHubSpectateOn() && !quick && !match && !rejoin && you && l.state == kPcHubLobbyOpen;
+        PcUiRect tb = b;
+        if (toggle && (h || !spectating)) {
+            b.w -= 214.0f;
+            tb.x = b.x + b.w + 14.0f, tb.w = 200.0f;
+        }
+        const bool narrow = b.w < r.w;
         if (rejoin) {
+            bool watch = PcHubGetMe().activeSpectate;   // round SV2: a spectator's Watch again
             if (mRejoinShown != PcHubGetMe().activeRace) {
                 mRejoinShown = PcHubGetMe().activeRace;
-                HostLog("hub", "ui: lobby: Rejoin Race shown (race %d is still on)", mRejoinShown);
+                HostLog("hub", "ui: lobby: %s shown (race %d is still on)", watch ? "Watch again" : "Rejoin Race",
+                        mRejoinShown);
             }
             // round HUI (fork issue #85): the event's words, not a race's (a Jam, Free Ride rejoin the same way)
-            st = PcHubUiButton("cta", b, "Rejoin event", kPcUiDefault,
-                               "Your event is still on and AUTO rides for you: it loads, catches up, and you take "
-                               "over.", true, in);
+            st = PcHubUiButton("cta", b, watch ? "Watch again" : "Rejoin event", kPcUiDefault,
+                               watch ? "The event is still on: watch it."
+                                     : "Your event is still on and AUTO rides for you: it loads, catches up, and you "
+                                       "take over.", true, in);
             if (st.activated && !mRejoinReq) {
                 mRejoinReq = PcHubRejoin();
                 sound(cUISoundInterface::kMenuSelect);
@@ -1413,6 +1448,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                                in);
             if (st.activated)
                 PcHubRaceAgain(!v.mine);
+        } else if (spectating && !h) {      // round SV2: the toggle below is the whole button (none: a label)
+            if (!toggle)
+                PcHubUiButton("cta", b, l.state == kPcHubLobbyStarting ? "Starting..." : "Spectating", kPcUiDisabled,
+                              "You are spectating.", false, in);
         } else if (you && !Ready(*you)) {
             st = PcHubUiButton("cta", b, "Ready", kPcUiDefault, "Tell the host you are set to ride.",
                                true, in);
@@ -1421,10 +1460,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         } else if (h) {
             bool pair = !showoff || l.count == kPcHubShowoffRiders;
             bool canStart = allReady() && l.state == kPcHubLobbyOpen && pair;
-            if (!pair)
-                snprintf(line, sizeof line, "Start  (Showoff needs 2 riders)");
+            if (!pair)          // (round SV2: beside the toggle, the short words)
+                snprintf(line, sizeof line, narrow ? "Needs 2 riders" : "Start  (Showoff needs 2 riders)");
             else if (wait)      // round HUI (fork issue #85): every event's start, not "Start race"
-                snprintf(line, sizeof line, "Start event  (waiting for %s)", wait->name);
+                snprintf(line, sizeof line, narrow ? "Waiting for %s" : "Start event  (waiting for %s)", wait->name);
             else
                 snprintf(line, sizeof line, "Start event");
             st = PcHubUiButton("cta", b, line, kPcUiDefault | (canStart ? 0 : kPcUiDisabled),
@@ -1445,6 +1484,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         } else {
             if (l.state == kPcHubLobbyStarting)
                 snprintf(line, sizeof line, "Starting...");
+            else if (narrow)
+                snprintf(line, sizeof line, "Unready");
             else if (wait)
                 snprintf(line, sizeof line, "Unready  (waiting for %s)", wait->name);
             else
@@ -1453,6 +1494,108 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             if (st.activated)
                 toggleReady();
         }
+        if (toggle)
+            spectateToggle(tb, spectating, !h && spectating, showoff, in);
+        if (strip()) {                      // round SV2: the Spectators strip (a Showoff lists them in its rows)
+            PcUiRect sp = {r.x, b.y + b.h + 12.0f, r.w, 120.0f};
+            PcUiPanel(sp, in);
+            PcUiText(sp.x + 20.0f, sp.y + 8.0f, 22.0f, PcUiAlpha(kPcUiWhite, in), "Spectators", kPcUiBold);
+            snprintf(line, sizeof line, "%d of %d", l.spectatorCount, l.spectatorPlaces);
+            PcUiText(sp.x + sp.w - 20.0f, sp.y + 11.0f, 19.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);
+            float cw = (sp.w - 48.0f) * 0.5f;
+            for (int k = 0; k < l.spectatorCount; k++) {
+                PcUiRect c = {sp.x + 20.0f + (k % 2) * (cw + 8.0f), sp.y + 40.0f + (k / 2) * 38.0f, cw, 34.0f};
+                spectatorItem(l.spectators[k], k, c, in, false);
+            }
+        }
+    }
+
+    /** Round SV2: the Spectators strip shows (spectators in a private lobby that isn't a Showoff). */
+    bool strip() const
+    {
+        const PcHubLobby& l = PcHubGetLobby();
+        return l.spectatorCount > 0 && !quickAfter() && !matchLobby() && l.settings.rules.format != kPcHubFormatShowoff;
+    }
+
+    /**
+     * Round SV2: the Spectate / Ride toggle at @p r (@p spectating: you spectate; @p whole: it is your only button, a
+     * spectator who doesn't host). A full side greys it with the reason.
+     */
+    void spectateToggle(const PcUiRect& r, bool spectating, bool whole, bool showoff, float in)
+    {
+        const PcHubLobby& l = PcHubGetLobby();
+        bool full = spectating ? l.count >= (showoff ? (int)kPcHubShowoffRiders : (int)kPcHubSlots)
+                               : l.spectatorCount >= l.spectatorPlaces;
+        const char* label = !spectating ? "Spectate" : full && whole ? "Spectating" : "Ride";
+        const char* help = full ? (spectating ? "The rider places are full." : "The spectator places are full.")
+                                : spectating ? "Take a rider place." : "Watch the events without riding.";
+        PcUiItemState ts = PcHubUiButton("spect", r, label, (whole ? kPcUiDefault : 0) | (full ? kPcUiDisabled : 0),
+                                         help, whole && !full, in);
+        if (ts.activated && !full && !mSpectReq) {
+            mSpectReq = PcHubLobbySpectate(0, !spectating);
+            sound(cUISoundInterface::kMenuSelect);
+            HostLog("hub", "ui: lobby: %s", spectating ? "ride" : "spectate");
+        }
+        if (ts.refused)
+            sound(cUISoundInterface::kMenuError);
+    }
+
+    /**
+     * Round R3 / SV2: member @p p's row was selected: yours opens your profile; another's the action sheet (Profile;
+     * the host's Make spectator or Make rider, and Remove, in a private lobby; social's items).
+     */
+    void memberSheet(const PcHubMember& p, bool quick)
+    {
+        if (p.you) {                        // round R3: your row opens your profile at once
+            PcHubProfileSheetOpen(0, "the lobby's roster");
+            sound(cUISoundInterface::kMenuSelect);
+            return;
+        }
+        mKick = p.id;
+        mKickCan = host() && !quick;
+        snprintf(mKickName, sizeof mKickName, "%s", p.name);
+        sound(cUISoundInterface::kMenuSelect);
+        unsigned int acts = 1u << kPcHubActProfile | (mKickCan ? 1u << kPcHubActRemoveLobby : 0u);
+        bool move = mKickCan && PcHubSpectateOn() && PcHubGetLobby().state == kPcHubLobbyOpen;
+        if (move)
+            acts |= 1u << (p.spectator ? kPcHubActMakeRider : kPcHubActMakeSpectator);
+        HostLog("hub", "ui: lobby: the action sheet of %s (%s)", p.name, !mKickCan ? "Profile" : !move
+                ? "Profile, Remove" : p.spectator ? "Profile, Make rider, Remove" : "Profile, Make spectator, Remove");
+        if (PcHubSocialOn() || move)    // round S3: with Invite to party and Add friend (pc/hub/hubsocial.cpp; SV2:
+            PcHubSocialActions(p.name, acts, PcHubSocialOn() != 0);    // the sheet for the host's move without them)
+        else
+            mDialog = kDlgRider;
+    }
+
+    /**
+     * Round SV2: spectator @p p (the @p k th) in @p row: a Showoff's spare roster row (80 high: the name and
+     * "Spectator") or a chip of the Spectators strip (the name); the level, HOST; Select as a rider's row.
+     */
+    void spectatorItem(const PcHubMember& p, int k, const PcUiRect& row, float in, bool quick)
+    {
+        char id[8];
+        snprintf(id, sizeof id, "sp%d", k);
+        const bool big = row.h > 50.0f;
+        PcUiItemState st = PcUiItem(id, row, 0, p.you ? "Select: your profile." : host() && !quick
+                                    ? "Select: their profile, make them a rider, or remove them."
+                                    : "Select: their profile.");
+        PcUiRect shown = {row.x + 6.0f * st.focus, row.y, row.w, row.h};
+        if (p.you)
+            PcUiBox(shown, PcUiAlpha(0x30226AFFu, in), PcUiAlpha(0x08226AFFu, in), false, 0.0f,
+                    PcUiAlpha(kPcUiOrange, in), 2.0f);
+        else
+            PcUiBox(shown, PcUiAlpha(0x14FFFFFFu, in), PcUiAlpha(0x14FFFFFFu, in), false, 0.0f, 0, 0.0f);
+        PcUiFocusBox(shown, st.focus * in, st.shine, false);
+        PcHubUiLevel(shown.x + (big ? 36.0f : 22.0f), shown.y + 0.5f * row.h, big ? 17.0f : 11.0f, p.level, in);
+        float nx = shown.x + (big ? 66.0f : 42.0f), ns = big ? 27.0f : 19.0f;
+        float ny = big ? shown.y + 10.0f : shown.y + 0.5f * row.h - 0.5f * ns - 1.0f;
+        float nw = PcUiText(nx, ny, ns, PcUiAlpha(kPcUiWhite, in), p.name, kPcUiBold);
+        if (p.host)
+            PcHubUiBadge(nx + nw + 10.0f, ny + 0.5f * ns + 1.0f, "HOST", 0xFF3DC2FFu, 0xFF14334Au, in);
+        if (big)
+            PcUiText(nx, shown.y + 44.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), "Spectator", 0);
+        if (st.activated)
+            memberSheet(p, quick);
     }
 
     // ---- round TB (fork issue #26): the track browser (HUB.md section 37) ----
@@ -2168,7 +2311,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         cardH += last ? PcHubReplayBandHeight(PcHubGetLastRace().replay) : 0.0f;  // round RP3: the replay band
         PcUiRect card = {safe.x + (1.0f - in) * -60.0f, 186.0f, cardW, cardH};
         PcUiRect still = {safe.x, card.y, cardW, card.h}, rostAll = {safe.x + safe.w - rosterW, 150.0f, rosterW,
-                                                                     kRosterH + 16.0f + 76.0f};
+                                                                     kRosterH + 16.0f + 76.0f
+                                                                     + (strip() ? 132.0f : 0.0f)};    // (round SV2)
         // first: the title plate and the code chip cover the tags behind them too
         scene(safe, rosterW, cardW, still, rostAll, narrow, in);
         bool match = matchLobby();      // round TV2: a match lobby (no code, no host)
@@ -2176,6 +2320,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         if (!quick && !match)
             codeChip(in);
         const PcHubMember* me = PcHubLobbyYou();
+        spectateNotes(me);              // round SV2: a join as a spectator, the host's moves
         if (match && me && me->where == kPcHubWhereResults && !mLeaving)
             PcHubLobbyBack();           // round TV2: the screen is up after the event (once an event: PcHubLobbyBack)
         if (match && me && me->where == kPcHubWhereWatching && !PcHubWatching() && !mLeaving)
@@ -2213,9 +2358,14 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcHubProfileSheetBuild();       // round R3: a rider's profile (the roster's sheet, the results, a board)
         PcHubSocialOverlays();          // round S3: the social sheets and dialogs (the action sheet, Invite a friend)
         PcHubSocialInLobby(true);
-        if (PcHubSocialTaken() == kPcHubActRemoveLobby && !mDialog) {
+        int taken = PcHubSocialTaken();
+        if (taken == kPcHubActRemoveLobby && !mDialog) {
             mDialog = kDlgKick;         // round S3: the action sheet's Remove: UX4's Remove dialog, as before
             sound(cUISoundInterface::kMenuSelect);
+        } else if (taken == kPcHubActMakeSpectator || taken == kPcHubActMakeRider) {
+            PcHubLobbySpectate(mKick, taken == kPcHubActMakeSpectator);    // round SV2: the host's move
+            HostLog("hub", "ui: lobby: the host makes %s a %s", mKickName,
+                    taken == kPcHubActMakeSpectator ? "spectator" : "rider");
         }
         if (!mDialog && !mSheet && !PcHubSocialOverlayShown() && PcHubTestOpenArg("social", rider, sizeof rider))
             PcHubSocialTestOpen(rider); // round S3: open:social:WHAT (frames)
@@ -2366,8 +2516,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 actions[n] = kPcUiOption, labels[n++] = compareLabel(PcHubGetLastRace());
             actions[n] = kPcUiBack, labels[n++] = "Hub";
         } else {
-            if (!host())                // round LU (fork issue #74): the host has no Ready
-                actions[n] = kPcUiAlt, labels[n++] = you && you->ready ? "Unready" : "Ready";
+            if (!host() && !(you && you->spectator))    // round LU (fork issue #74): the host has no Ready (SV2: nor a
+                actions[n] = kPcUiAlt, labels[n++] = you && you->ready ? "Unready" : "Ready";  // spectator)
             if (gCompareShown)          // round HL: the results' toggle (the last match's view)
                 actions[n] = kPcUiOption, labels[n++] = compareLabel(PcHubGetLastRace());
             else if (host())
@@ -2379,7 +2529,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         const char* help = PcUiHelp();
         if (!help[0] && !match)
             help = host() ? "You host this lobby. Start needs every rider ready."
-                          : "The host picks the track and starts the event.";
+                   : you && you->spectator ? "You are spectating. The host starts the event."    // (round SV2)
+                                           : "The host picks the track and starts the event.";
         PcUiPromptBar(mDialog ? "" : help, actions, labels, n);    // (a dialog says it all: the Play tab's way)
     }
 
@@ -2400,6 +2551,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     char mGoneBody[320];            ///< the lobby gone (or round H6: a hand-off failure) popup
     int mReadyReq, mStartReq;
     int mRejoinReq;                 ///< round H6: the Rejoin Race request under way
+    int mSpectReq;                  ///< round SV2: your Spectate / Ride request under way
     int mRejoinShown;               ///< round H6: the race whose Rejoin Race button was last logged as shown
     int mFocusRow;                  ///< round H4C: the roster row in focus (its member's slot), -1 for none
     int mView;                      ///< round HL2: kViewLobby or kViewLast (a private lobby after a match)

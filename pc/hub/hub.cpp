@@ -139,6 +139,7 @@ struct Client : public PcHubSink {
     bool pollBusy;                  ///< a device-code poll is under way
     bool expiring;                  ///< the code's expiry was sent (the back end signs out)
     unsigned int nextPoll;          ///< when the next poll goes (PcHubNowMs)
+    int spectWant;                  ///< round SV2: your own Spectate / Ride under way: 1 + the place asked (0: none)
     int testReq;                    ///< SSX3_HUB_TEST: the request a step waits for, and its reply's error
     int testError;
     bool testReplied;
@@ -331,6 +332,8 @@ struct Client : public PcHubSink {
         }
         if (req.id == testReq)
             testReplied = true, testError = error;
+        if (req.kind == kPcHubReqLobbySpectate && req.member <= 0 && error)
+            spectWant = 0;              // round SV2: your own switch refused: nothing asked
         bool over = req.kind == kPcHubReqRejoin && (error == kPcHubNotAllowed || error == kPcHubLobbyNotFound);
         if (over && me_.activeRace == req.race) {
             me_.activeRace = 0;         // round H6: the service refused the rejoin (the race is over): the tile goes
@@ -1090,6 +1093,9 @@ bool StepCall(Client& c, const char* step, bool ready, int kind, const char* arg
  * ranked queue's, a hub with --ranked-queue; the reply waited for and logged); open:matchmaking (the sheet: frames).
  * Round RP3 (REPLAYS.md 14): open:replays (the Replays tab), then on it open:replay:CODE (the code, as typed),
  * open:saved (the Saved list), open:codekb (Enter code's keyboard), open:watch (Watch the replay shown).
+ * Round SV2 (SPECTATORS.md 4.2): spectate / ride (yourself, in an open lobby; the reply waited for and logged, a
+ * refusal too); ready passes for a spectator (nothing to ready); a Showoff's spectator rows are sp0 .. sp1, the
+ * Spectators strip's chips sp0 .. sp3, the toggle spect.
  */
 struct TestDriver {
     char steps[1024];                ///< (round TB: 1024, the track browser's steps)
@@ -1281,9 +1287,20 @@ void TestStep()
         if (!done)
             PcHubLobbyJoin(step + 5), gTest.nextTry = PcHubNowMs() + 2000;
     } else if (!strcmp(step, "ready")) {     // (round LU, fork issue #74: the host is ready already)
-        if (you && l.state == kPcHubLobbyOpen && !you->ready && !you->host)
+        if (you && l.state == kPcHubLobbyOpen && !you->ready && !you->host && !you->spectator)
             PcHubLobbyReady(true);
-        done = you && (you->ready || you->host);
+        done = you && (you->ready || you->host || you->spectator);     // (round SV2: a spectator readies nothing)
+    } else if (!strcmp(step, "spectate") || !strcmp(step, "ride")) {
+        // round SV2: spectate / ride: yourself, once the lobby says so (a refusal: logged, and on)
+        bool on = step[0] == 's';
+        if (c.testReq && c.testReplied) {
+            HostLog("hub", "SSX3_HUB_TEST: %s: %s", step, c.testError ? PcHubErrorText(c.testError) : "done");
+            c.testReq = 0;
+            done = true;
+        } else if (!c.testReq && you && l.state == kPcHubLobbyOpen) {
+            c.testReplied = false;
+            c.testReq = PcHubLobbySpectate(0, on);
+        }
     } else if (!strncmp(step, "start:", 6)) {
         bool all = l.count >= atoi(step + 6);
         for (int i = 0; i < l.count; i++)
@@ -1913,6 +1930,33 @@ int PcHubLobbyKick(int member)
     return Send(r);
 }
 
+int PcHubLobbySpectate(int member, bool on)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqLobbySpectate;
+    r.member = member;
+    r.flag = on ? 1 : 0;
+    if (member <= 0)
+        Get().spectWant = on ? 2 : 1;
+    return Send(r);
+}
+
+bool PcHubSpectateAsked(bool spectating)
+{
+    Client& c = Get();
+    bool asked = c.spectWant == (spectating ? 2 : 1);
+    c.spectWant = 0;
+    return asked;
+}
+
+int PcHubSpectateOn(void)
+{
+    const Client& c = Get();
+    return c.status_.spectate && c.lobby_.state != kPcHubLobbyNone && !c.lobby_.matchmade
+           && c.lobby_.spectatorPlaces > 0;
+}
+
 const PcHubStatus& PcHubGetStatus(void) { return Get().status_; }
 const PcHubMe& PcHubGetMe(void) { return Get().me_; }
 const PcHubQueue& PcHubGetQueue(void) { return Get().queue_; }
@@ -2472,7 +2516,9 @@ const char* PcHubPresenceText(const PcHubPresence& p, char* out, int size)
                  showoff ? " Showoff" : !strcmp(p.format, "jam") ? " Jam" : "", p.riders, p.of);
         break;
     case kPcHubPresRacing:
-        if (p.ranked)
+        if (p.spectating)               // round SV2: a lobby spectator
+            snprintf(out, size, "Spectating: %s", p.course[0] ? p.course : ev);
+        else if (p.ranked)
             snprintf(out, size, "Ranked %s: %s", showoff ? "Showoff" : "Race", p.course);
         else if (showoff)
             snprintf(out, size, "Showoff: %s", p.course[0] ? p.course : ev);
@@ -2731,6 +2777,10 @@ void PcHubRaceFailureText(int kind, const char* why, bool rejoin, char* title, i
         snprintf(title, titleSize, "Lost the game server");
         snprintf(body, bodySize, "The game server stopped answering, so you are back in the hub. No result counts."
                  "\n(%s)", why ? why : "");
+    } else if (PcHubRaceFailSpectating() || Get().me_.activeSpectate) {    // round SV2: a spectator's (no AUTO)
+        snprintf(title, titleSize, "Could not reach the game server");
+        snprintf(body, bodySize, "%s when your connection is back.\n(%s)",
+                 rejoin ? "Try Watch again" : "Choose Watch again on the hub", why ? why : "");
     } else {
         snprintf(title, titleSize, "Could not reach the game server");
         snprintf(body, bodySize, "AUTO rides for you meanwhile. %s when your connection is back.\n(%s)",
@@ -2812,6 +2862,9 @@ const PcHubMember* PcHubLobbyYou(void)
     for (int i = 0; l.state != kPcHubLobbyNone && i < l.count; i++)
         if (l.members[i].you)
             return &l.members[i];
+    for (int i = 0; l.state != kPcHubLobbyNone && i < l.spectatorCount; i++)    // round SV2: or its spectators
+        if (l.spectators[i].you)
+            return &l.spectators[i];
     return 0;
 }
 

@@ -63,10 +63,10 @@ enum LogSlot { kLogTab = 0, kLogSheet, kLogCard, kLogBanner, kLogButtons, kLogSl
 char gLogged[kLogSlots][160];
 
 const char* const kToolNames[kTools] = {"Add friend", "Recent riders", "Sent", "Blocked", "Settings"};
-const char* const kActNames[kPcHubSocialActs] = {"Profile", "Remove from the lobby", "Invite to party",
-                                                 "Invite to the lobby", "Add friend", "Accept friend request",
-                                                 "Remove friend", "Block", "Unblock", "Make leader",
-                                                 "Remove from the party", "Close"};
+const char* const kActNames[kPcHubSocialActs] = {"Profile", "Make spectator", "Make rider", "Remove from the lobby",
+                                                 "Invite to party", "Invite to the lobby", "Add friend",
+                                                 "Accept friend request", "Remove friend", "Block", "Unblock",
+                                                 "Make leader", "Remove from the party", "Close"};
 
 void Log(int slot, const char* fmt, const char* a, const char* b)
 {
@@ -196,6 +196,8 @@ unsigned int RiderActs(const char* name)
     bool here = false;                      // (a rider already in your lobby needs no invite to it)
     for (int m = 0; m < l.count; m++)
         here = here || !strcasecmp(l.members[m].name, name);
+    for (int m = 0; m < l.spectatorCount; m++)          // (round SV2: or one of its spectators)
+        here = here || !strcasecmp(l.spectators[m].name, name);
     if (f && f->presence.state != kPcHubPresOffline && f->presence.state != kPcHubPresRacing
         && l.state != kPcHubLobbyNone && !here)
         a |= 1u << kPcHubActInviteLobby;
@@ -227,7 +229,9 @@ void Act(int act, const char* name)
         break;
     case kPcHubActUnblock: PcHubUnblock(name); break;
     case kPcHubActPromote: PcHubPartyPromote(name); break;
-    case kPcHubActRemoveLobby: gS.taken = act; break;
+    case kPcHubActRemoveLobby:
+    case kPcHubActMakeSpectator:            // round SV2: the lobby acts on the host's moves
+    case kPcHubActMakeRider: gS.taken = act; break;
     default: break;
     }
     snprintf(line, sizeof line, "%s: %s", kActNames[act % kPcHubSocialActs], name);
@@ -463,6 +467,8 @@ void InviteSheet()
         bool here = false;
         for (int m = 0; m < l.count; m++)
             here = here || !strcasecmp(l.members[m].name, f.name);
+        for (int m = 0; m < l.spectatorCount; m++)      // (round SV2: its spectators too)
+            here = here || !strcasecmp(l.spectators[m].name, f.name);
         if (f.presence.state != kPcHubPresOffline && !here)
             rows[n++] = idx[i];
     }

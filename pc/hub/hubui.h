@@ -223,6 +223,8 @@ void PcHubSceneHide(void);
 /** The action sheet's items (PcHubSocialActions' @p acts: 1 << each). */
 enum PcHubSocialAct {
     kPcHubActProfile = 0,
+    kPcHubActMakeSpectator,     ///< round SV2: the lobby host's move of a rider to spectator (PcHubSocialTaken)
+    kPcHubActMakeRider,         ///< round SV2: the lobby host's move of a spectator to rider (PcHubSocialTaken)
     kPcHubActRemoveLobby,       ///< the lobby host's Remove (the host acts on it: PcHubSocialTaken)
     kPcHubActInviteParty,
     kPcHubActInviteLobby,
@@ -256,7 +258,8 @@ void PcHubSocialOverlays(void);
 int PcHubSocialOverlayPrompts(int* actions, const char** labels, int max);
 /** Opens the action sheet about rider @p name: items @p acts, plus (@p withRider) the rider's social items. */
 void PcHubSocialActions(const char* name, unsigned int acts, bool withRider);
-/** The action the host acts on itself (kPcHubActRemoveLobby) chosen since the last call (-1: none); its rider:
+/** The action the host acts on itself (kPcHubActRemoveLobby; round SV2: kPcHubActMakeSpectator, kPcHubActMakeRider)
+ *  chosen since the last call (-1: none); its rider:
  *  PcHubSocialTakenName. */
 int PcHubSocialTaken(void);
 const char* PcHubSocialTakenName(void);

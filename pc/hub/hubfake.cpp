@@ -86,6 +86,14 @@
 //                   watching (the second rider found watches the match's replay 3 s in: Watching; round ML),
 //                   partner (a Showoff's partner leaves the match lobby: your Go again goes back to searching), short
 //                   (an 8 s vote, a 20 s lobby timer).
+//   spectators[:KIND] round SV2 (SPECTATORS.md 4.2): the service offers lobby spectators (the `spectate` feature;
+//                   4 places beside a private lobby's riders): Create Lobby's two riders come with two spectators (3 s,
+//                   5 s); Join Lobby's lobby has two; Spectate / Ride and the host's moves switch places (a full side
+//                   refused, the hub's words); a spectator's match.found and race.ready say `spectate` (slot 0xFF).
+//                   Repeatable KINDs: full (Join Lobby's riders are 6: you join as a spectator, the 4th), moved (the
+//                   host of the joined lobby makes you a spectator 6 s in), showoff (the joined lobby is a Showoff: 2
+//                   riders, its spectators in the spare rows), watch (the joined lobby's event is under way and you
+//                   watch it: Watch again; its request is refused, as the Fake runs no races).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -108,6 +116,8 @@ enum Act {
     kActQueueTick,      ///< a quick match's second: elapsed, maybe a rider found
     kActAiFill,         ///< AI riders fill the quick match
     kActMatch,          ///< match.found (arg 1: from a lobby)
+    kActSpectatorJoin,  ///< round SV2: a made-up spectator joins the lobby (arg: kFakeSpectators' index)
+    kActHostMoves,      ///< round SV2: the host makes you a spectator
     kActRaceReady,
     kActMemberJoin,     ///< a fake rider joins your lobby (arg: the fake rider)
     kActMemberReady,    ///< a lobby member readies (arg: the account id)
@@ -211,6 +221,13 @@ const char* const kFakeRanks[][2] = {
     {"Diamond III", "Platinum III"}, {"P4", "Bronze III"},
 };
 const int kNumFakes = sizeof kFakes / sizeof kFakes[0];
+/** Round SV2: the made-up spectators (beside kFakes: a lobby of 6 riders and 4 spectators). */
+const Fake kFakeSpectators[] = {
+    {"ridgeline", 15, {1, 2, 3, 4, 5, 6}},
+    {"tundra_t", 3, {6, 5, 4, 3, 2, 1}},
+    {"flakes", 22, {2, 4, 6, 8, 1, 3}},
+    {"boardwalk", 9, {9, 8, 7, 6, 5, 4}},
+};
 /** Round R5A: the level frames, one each 10 levels (RANKED.md 5.5; the hub's FRAMES). */
 const char* const kFakeFrames[] = {"plain", "powder", "ice", "glacier", "aurora", "summit", "storm", "avalanche",
                                    "cornice", "couloir", "peak"};
@@ -249,6 +266,8 @@ struct FakeBackend : public PcHubBackend {
     int scoring;                    ///< round LM: heats:N:HOW (PcHubMatchScoring; 0: a race's time, a trick total)
     int error;                      ///< PcHubError to inject (0 none)
     int gone;                       ///< kPcHubLobbyKicked / kPcHubLobbyClosed to inject (0 none)
+    unsigned int spect;             ///< round SV2: spectators[:KIND]'s bits (kSp*; 0: off, an older service)
+    enum { kSpOn = 1, kSpFull = 2, kSpMoved = 4, kSpShowoff = 8, kSpWatch = 16 };
     // the state
     unsigned int now;
     bool started;
@@ -324,6 +343,7 @@ struct FakeBackend : public PcHubBackend {
         intoLevel = 1150;
         rankedScript = 0;
         rejoin = false;
+        spect = 0;                      // round SV2
         replays = 0;                    // round RP3
         for (int i = 0; i < kNumFakeReplays; i++)
             replaySaved[i] = kFakeReplays[i].saved;
@@ -390,6 +410,9 @@ struct FakeBackend : public PcHubBackend {
                 leaver = true;
             } else if (!strcmp(tok, "rejoin")) {        // round R3b: the Play tab's Rejoin tile (frames)
                 rejoin = true;
+            } else if (!strcmp(tok, "spectators")) {    // round SV2
+                spect |= kSpOn | (!strcmp(arg, "full") ? kSpFull : !strcmp(arg, "moved") ? kSpMoved
+                                  : !strcmp(arg, "showoff") ? kSpShowoff : !strcmp(arg, "watch") ? kSpWatch : 0);
             } else if (!strcmp(tok, "replays")) {      // round RP3
                 static const char* const kWords[] = {"empty", "full", "preparing", "changed", "gone", "off", "slow"};
                 bool known = false;
@@ -488,7 +511,8 @@ struct FakeBackend : public PcHubBackend {
     }
     void dropLobbyTimers()
     {
-        static const int kLobbyActs[] = {kActMemberJoin, kActMemberReady, kActMemberLeave, kActHostStart, kActGone};
+        static const int kLobbyActs[] = {kActMemberJoin, kActMemberReady, kActMemberLeave, kActHostStart, kActGone,
+                                         kActSpectatorJoin, kActHostMoves};
         for (unsigned i = 0; i < sizeof kLobbyActs / sizeof kLobbyActs[0]; i++)
             drop(kLobbyActs[i]);
     }
@@ -505,6 +529,21 @@ struct FakeBackend : public PcHubBackend {
         for (int k = 0; k < kPcHubSlots; k++)
             m.riders.rank[k].character = f.ranks[k];
         m.assigned = -1;
+        return m;
+    }
+    /** Round SV2: made-up spectator @p k (kFakeSpectators; ids 2100 on). */
+    static PcHubMember Spectator(int k)
+    {
+        PcHubMember m;
+        memset(&m, 0, sizeof m);
+        const Fake& f = kFakeSpectators[k % 4];
+        m.id = 2100 + k;
+        snprintf(m.name, sizeof m.name, "%s", f.name);
+        m.level = f.level;
+        for (int i = 0; i < kPcHubSlots; i++)
+            m.riders.rank[i].character = f.ranks[i];
+        m.assigned = -1;
+        m.spectator = true;
         return m;
     }
     PcHubMember You(const PcHubRiders& riders)
@@ -533,6 +572,92 @@ struct FakeBackend : public PcHubBackend {
             if (lobby.members[i].id != id)
                 lobby.members[n++] = lobby.members[i];
         lobby.count = n;
+        n = 0;                      // round SV2: or a spectator
+        for (int i = 0; i < lobby.spectatorCount; i++)
+            if (lobby.spectators[i].id != id)
+                lobby.spectators[n++] = lobby.spectators[i];
+        lobby.spectatorCount = n;
+    }
+    /**
+     * Round SV2: Join Lobby's lobby with spectators (spectators[:KIND]): two (ridgeline, tundra_t); full: 6 riders and
+     * you the 4th spectator; showoff: a Showoff of snowcat and kaori_s, you among 3 spectators; watch: its event under
+     * way, you watching; moved: the host makes you a spectator 6 s in.
+     */
+    void joinSpectated(const PcHubRequest& r)
+    {
+        lobby.spectatorPlaces = kPcHubSpectatorsMax;
+        PcHubMember you = You(r.riders);
+        if (spect & kSpFull) {
+            lobby.count = 2;
+            for (int k = 2; k < kNumFakes; k++)
+                lobby.members[lobby.count++] = Member(k);
+            for (int k = 0; k < 3; k++)
+                addSpectator(Spectator(k));
+            addSpectator(you);
+        } else if (spect & kSpShowoff) {
+            lobby.count = 2;
+            lobby.settings.rules.format = kPcHubFormatShowoff;
+            lobby.settings.track.location = 5;
+            lobby.settings.track.type = kPcHubTypeSlopestyle;
+            lobby.settings.track.mode = kPcHubModeShowoff;
+            snprintf(lobby.settings.track.title, sizeof lobby.settings.track.title, "R&B");
+            for (int k = 0; k < 2; k++)
+                addSpectator(Spectator(k));
+            addSpectator(you);
+        } else if (spect & kSpWatch) {
+            lobby.count = 2;
+            lobby.members[lobby.count++] = Member(2);
+            addSpectator(Spectator(0));
+            addSpectator(you);
+            lobby.state = kPcHubLobbyRacing;
+        } else {
+            for (int k = 0; k < 2; k++)
+                addSpectator(Spectator(k));
+        }
+        if (spect & kSpMoved)
+            at(6000, kActHostMoves, 0);
+    }
+    /** Round SV2: the lobby's spectator @p id, or 0. */
+    PcHubMember* lobbySpectator(int id)
+    {
+        for (int i = 0; i < lobby.spectatorCount; i++)
+            if (lobby.spectators[i].id == id)
+                return &lobby.spectators[i];
+        return 0;
+    }
+    /** Round SV2: a spectator joins (a full side: no). */
+    void addSpectator(const PcHubMember& m)
+    {
+        if (lobby.spectatorCount < lobby.spectatorPlaces && !lobbySpectator(m.id) && !lobbyMember(m.id)) {
+            lobby.spectators[lobby.spectatorCount] = m;
+            lobby.spectators[lobby.spectatorCount++].spectator = true;
+        }
+    }
+    /**
+     * Round SV2: member @p id switches place (@p on: to spectator), as the hub's lobby_spectate; the refusal's words
+     * into @p why (0: done). The switch loses the ready.
+     */
+    const char* switchPlace(int id, bool on)
+    {
+        bool showoff = lobby.settings.rules.format == kPcHubFormatShowoff;
+        PcHubMember* m = on ? lobbyMember(id) : lobbySpectator(id);
+        if (!m)
+            return on && lobbySpectator(id) ? 0 : !on && lobbyMember(id) ? 0 : "No such member.";
+        if (on && lobby.spectatorCount >= lobby.spectatorPlaces)
+            return "The spectator places are full (4).";
+        if (!on && lobby.count >= (showoff ? (int)kPcHubShowoffRiders : (int)kPcHubSlots))
+            return showoff ? "Showoff is a 1v1: it has its two riders." : "The rider places are full.";
+        PcHubMember moved = *m;
+        removeMember(id);
+        moved.spectator = on;
+        moved.ready = false;
+        moved.order = 0;
+        moved.assigned = -1;
+        if (on)
+            lobby.spectators[lobby.spectatorCount++] = moved;
+        else
+            lobby.members[lobby.count++] = moved;
+        return 0;
     }
     void newCode(char* out)
     {
@@ -1424,10 +1549,13 @@ struct FakeBackend : public PcHubBackend {
             lobby.members[0].ready = true;  // round LU (fork issue #74): the host is always ready, first
             lobby.members[0].order = readyCounter = 1;
             lobby.count = 1;
+            lobby.spectatorPlaces = spect ? (int)kPcHubSpectatorsMax : 0;   // round SV2
             at(300, kActReply, 0, &r);
             pushLobby = true;
             at(2000, kActMemberJoin, 0);
             at(4000, kActMemberJoin, 1);
+            if (spect)
+                at(3000, kActSpectatorJoin, 0), at(5000, kActSpectatorJoin, 1);
             at(6000, kActMemberReady, Member(1).id);
             at(9000, kActMemberReady, Member(0).id);
             if (leaver)
@@ -1455,6 +1583,8 @@ struct FakeBackend : public PcHubBackend {
             lobby.members[1] = Member(0);   // kaori_s, not ready yet
             lobby.members[2] = You(r.riders);
             lobby.count = 3;
+            if (spect)
+                joinSpectated(r);           // round SV2
             at(400, kActReply, 0, &r);
             pushLobby = true;
             at(5000, kActMemberReady, Member(0).id);
@@ -1501,6 +1631,18 @@ struct FakeBackend : public PcHubBackend {
         case kPcHubReqLobbyEnd:                 // round OL1b: the Fake runs no races to end
             at(150, kActReply, 0, &r, kPcHubNotAllowed);
             break;
+        case kPcHubReqLobbySpectate: {      // round SV2: yourself, or the host's move of a member
+            PcHubMember* you = lobbyMember(kYouId) ? lobbyMember(kYouId) : lobbySpectator(kYouId);
+            const char* no = !spect || lobby.matchmade ? "Spectating is for private lobbies."
+                             : !you ? "No such member." : r.member > 0 && r.member != kYouId && !you->host
+                             ? "Only the host can do that." : lobby.state != kPcHubLobbyOpen ? "The event is under way."
+                             : switchPlace(r.member > 0 ? r.member : kYouId, r.flag != 0);
+            at(150, kActReply, 0, &r, no ? kPcHubNotAllowed : 0);
+            if (no)
+                snprintf(actions[numActions - 1].text, sizeof actions[numActions - 1].text, "%s", no);
+            pushLobby = !no;
+            break;
+        }
         case kPcHubReqLobbyKick: {
             PcHubMember* you = lobbyMember(kYouId);
             if (!you || !you->host || r.member == kYouId || !lobbyMember(r.member)) {
@@ -2274,6 +2416,8 @@ struct FakeBackend : public PcHubBackend {
         match.startsInMs = 5000;
         for (int i = 0; i < lobby.count; i++)
             match.riders[match.count++] = lobby.members[i];
+        match.spectate = lobbySpectator(kYouId) != 0;   // round SV2: you watch it; how many do
+        match.spectators = lobby.spectatorCount;
         // round URC (RANKED.md 19.1): a lobby's match of 2+ humans is rated (Race; a trick event on Freestyle), Free
         // Ride never; its line-up shows each human's rank
         int event = PcHubTrackEvent(match.track);
@@ -2792,6 +2936,7 @@ struct FakeBackend : public PcHubBackend {
             s.racesRunning = fatal ? 0 : 4;
             s.searching = fatal ? 0 : 5;
             s.social = social != 0;         // round S3: social:KIND offers it (the features gate)
+            s.spectate = spect != 0;        // round SV2: spectators[:KIND]
             snprintf(s.instance, sizeof s.instance, "fake5e3d00000001");
             if (error != kPcHubUnreachable)
                 out.status(s);
@@ -2803,7 +2948,8 @@ struct FakeBackend : public PcHubBackend {
                 PcHubMe m;
                 memset(&m, 0, sizeof m);
                 m.level = level;            // round R3
-                m.activeRace = rejoin ? 501 : 0;    // round R3b: rejoin (the Rejoin tile; its request is refused)
+                m.activeRace = rejoin || spect & kSpWatch ? 501 : 0;    // round R3b: rejoin (the Rejoin tile; its
+                m.activeSpectate = (spect & kSpWatch) != 0;             // request is refused); SV2: watch
                 m.id = kYouId;
                 snprintf(m.name, sizeof m.name, "%s", kYouName);
                 m.nameSet = true;                           // round H5: the Fake is signed in, named
@@ -2864,6 +3010,9 @@ struct FakeBackend : public PcHubBackend {
             for (int i = 0; i < match.count; i++)
                 if (match.riders[i].you)
                     r.slot = i;
+            if (match.spectate)             // round SV2: a spectator's token (slot 0xFF)
+                r.slot = 0xFF, r.spectate = true;
+            r.spectators = match.spectators;
             snprintf(r.server, sizeof r.server, "127.0.0.1:47000");
             r.expiresMs = 30000;
             out.race(r);
@@ -3005,7 +3154,7 @@ struct FakeBackend : public PcHubBackend {
                 m->order = ++readyCounter;
                 pushLobby = true;
                 PcHubMember* you = lobbyMember(kYouId);
-                if (you && !you->host && allReady())
+                if (((you && !you->host) || lobbySpectator(kYouId)) && allReady())    // (round SV2: or you watch)
                     at(3000, kActHostStart, 0);
             }
             break;
@@ -3013,6 +3162,18 @@ struct FakeBackend : public PcHubBackend {
         case kActMemberLeave:
             if (lobbyMember(a.arg) && lobby.state == kPcHubLobbyOpen) {
                 removeMember(a.arg);
+                pushLobby = true;
+            }
+            break;
+        case kActSpectatorJoin:             // round SV2
+            if (lobby.state == kPcHubLobbyOpen) {
+                addSpectator(Spectator(a.arg));
+                pushLobby = true;
+            }
+            break;
+        case kActHostMoves:                 // round SV2 (spectators:moved): the host makes you a spectator
+            if (lobby.state == kPcHubLobbyOpen && lobbyMember(kYouId) && !switchPlace(kYouId, true)) {
+                HostLog("hub", "fake: the host makes you a spectator");
                 pushLobby = true;
             }
             break;

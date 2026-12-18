@@ -19,7 +19,7 @@
 // The transport: WinHTTP on Windows (winhttp.dll, linked since round DF: it was loaded at the first call before, and
 // LoadLibrary with GetProcAddress weighs with antivirus heuristics; docs/port/WIN32.md), BSD sockets on Linux (loopback
 // only). Every call sends X-SSX3-Build (the build id), and (round TV2) X-SSX3-Features: the screens this build has
-// (HUB.md 63.1: `trackvote`, matchmaking's track vote and the match lobby).
+// (HUB.md 63.1: `trackvote`, matchmaking's track vote and the match lobby; round SV2: `spectate`, lobby spectators).
 // Round AH (notes/online/ALPHA.md 3.6): online_service = https://host[:port] is the alpha hub behind Caddy: WinHTTP's
 // TLS (WINHTTP_FLAG_SECURE; the certificate checked against Windows' roots, a bad one refused); http://host:port and
 // host:port stay plain HTTP (loopback, the two-PC test). Linux has no TLS here: an https address is unreachable.
@@ -342,7 +342,7 @@ struct Conn {
         if (__atomic_load_n(&gDataKnown, __ATOMIC_ACQUIRE))
             snprintf(data, sizeof data, "X-SSX3-Data: %08x\r\n", gDataHash);   // round H3: TOKENS.md 5's check
         // (round TV2, HUB.md 63.1: the capability; a match votes only when every human's client sends it)
-        snprintf(headers, sizeof headers, "X-SSX3-Build: %s\r\nX-SSX3-Features: trackvote\r\n%s%s%s%s%s%s",
+        snprintf(headers, sizeof headers, "X-SSX3-Build: %s\r\nX-SSX3-Features: trackvote, spectate\r\n%s%s%s%s%s%s",
                  SSX3_BUILD_REV, data,
                  auth[0] ? "Authorization: Bearer " : "", auth, auth[0] ? "\r\n" : "",
                  body ? "Content-Type: application/json\r\n" : "", extra ? extra : "");
@@ -953,8 +953,10 @@ struct HttpBackend : public PcHubBackend {
         s.racesRunning = d.num(on, "races", 0);
         s.searching = d.num(on, "searching", 0);
         int f = d.get(o, "features");       // round S3: "social" (SOCIAL.md 7.7) and the hub's instance
-        for (int c = d.at(f, 0); c >= 0; c = d.n[c].next)
+        for (int c = d.at(f, 0); c >= 0; c = d.n[c].next) {
             s.social = s.social || (d.n[c].type == Node::kStr && !strcmp(d.n[c].str, "social"));
+            s.spectate = s.spectate || (d.n[c].type == Node::kStr && !strcmp(d.n[c].str, "spectate"));  // round SV2
+        }
         d.str(o, "instance", s.instance, sizeof s.instance);
         socialOn = s.social;
     }
@@ -967,6 +969,7 @@ struct HttpBackend : public PcHubBackend {
         it.u.me.level = d.num(o, "level", 0);
         it.u.me.progress = d.num(o, "progress", 0);
         it.u.me.activeRace = d.num(o, "active_race", 0);
+        it.u.me.activeSpectate = d.flag(o, "active_spectate");     // round SV2: Watch again
         it.u.me.nameSet = nameSet = d.num(o, "name_set", 1) != 0;  // round H5 (a stub without it: named)
         d.str(o, "account", it.u.me.account, sizeof it.u.me.account);
         snprintf(it.text, sizeof it.text, "%s", it.u.me.name);
@@ -1080,6 +1083,13 @@ struct HttpBackend : public PcHubBackend {
         l.settings.region = d.num(s, "region", 0);
         rules(d, d.get(s, "rules"), &l.settings);       // round OL1b
         l.count = members(d, d.get(o, "members"), l.members);
+        // round SV2 (SPECTATORS.md 4.2): the spectators beside the riders (an older hub: none)
+        for (int c = d.at(d.get(o, "spectators"), 0); c >= 0 && l.spectatorCount < kPcHubSpectatorsMax;
+             c = d.n[c].next) {
+            member(d, c, &l.spectators[l.spectatorCount]);
+            l.spectators[l.spectatorCount++].spectator = true;
+        }
+        l.spectatorPlaces = d.num(o, "spectator_places", 0);
         l.matchmade = d.flag(o, "matchmade");           // round TV2 (HUB.md 63.4): a match lobby
         l.format = FormatOf(d, o);
         l.lastRace = d.num(o, "last_race", 0);
@@ -1142,6 +1152,8 @@ struct HttpBackend : public PcHubBackend {
         m.rated = m.ratedLadder >= 0;
         m.ratedLadder = m.rated ? m.ratedLadder : kPcHubLadderRace;
         m.matchmade = d.flag(o, "matchmade");       // round TV2 (HUB.md 63.3): the vote, the match lobby after
+        m.spectate = d.flag(o, "spectate");         // round SV2: you watch it; how many do
+        m.spectators = d.num(o, "spectators", 0);
         m.format = FormatOf(d, o);
         ballot(d, d.get(o, "vote"), &m.ballot);
         if (m.ballot.known && d.get(o, "track") >= 0 && d.n[d.get(o, "track")].type != Node::kObj)
@@ -1203,6 +1215,8 @@ struct HttpBackend : public PcHubBackend {
         r.known = true;
         r.raceId = raceId = d.num(o, "race_id", 0);
         r.slot = d.num(o, "slot", 0);
+        r.spectate = d.flag(o, "spectate");         // round SV2: a spectator's (slot 0xFF), and how many watch
+        r.spectators = d.num(o, "spectators", 0);
         d.str(o, "server", r.server, sizeof r.server);
         r.expiresMs = d.num(o, "expires_ms", 0);
         d.str(o, "token", hex, sizeof hex);
@@ -1667,6 +1681,8 @@ struct HttpBackend : public PcHubBackend {
             p.party = d.num(pr, "party", 0);
             p.joinable = d.flag(pr, "joinable");
             d.str(pr, "why", p.why, sizeof p.why);
+            p.spectating = d.flag(pr, "spectating");    // round SV2
+            p.spectators = d.num(pr, "spectators", 0);
         }
         for (int c = d.at(d.get(o, "requests_in"), 0); c >= 0 && s.inCount < kPcHubRequestsInMax; c = d.n[c].next) {
             PcHubRequestRow& r = s.in[s.inCount++];
@@ -2349,6 +2365,13 @@ struct HttpBackend : public PcHubBackend {
         case kPcHubReqLobbyKick:
             snprintf(path, sizeof path, "/v1/lobbies/%d/kick", lid);
             snprintf(body, sizeof body, "{\"member\":%d}", r.member);
+            break;
+        case kPcHubReqLobbySpectate:        // round SV2: yourself (no member), or the host's move of a member
+            snprintf(path, sizeof path, "/v1/lobbies/%d/spectate", lid);
+            if (r.member > 0)
+                snprintf(body, sizeof body, "{\"on\":%s,\"member\":%d}", r.flag ? "true" : "false", r.member);
+            else
+                snprintf(body, sizeof body, "{\"on\":%s}", r.flag ? "true" : "false");
             break;
         case kPcHubReqLobbyStart: snprintf(path, sizeof path, "/v1/lobbies/%d/start", lid); break;
         case kPcHubReqLobbyEnd: snprintf(path, sizeof path, "/v1/lobbies/%d/end", lid); break;     // round OL1b
