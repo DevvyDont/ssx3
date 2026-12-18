@@ -472,6 +472,7 @@ void Decode(const uint8_t* d, int n)
     static PcNetDesyncMsg ds;
     PcNetLoadStateMsg ls;
     PcNetGoMsg go;                  // round OL3
+    uint8_t watchers[kNetRiders];   // round SV1
     PcNetBuf b;
     memset(&ls, 0, sizeof ls);
     PcNetClock k;
@@ -494,6 +495,8 @@ void Decode(const uint8_t* d, int n)
     case kNetMsgLoading: PcNetReadLoading(&b, &r); break;
     case kNetMsgLoadState: PcNetReadLoadState(&b, &ls); break;
     case kNetMsgGo: PcNetReadGo(&b, &go); break;
+    case kNetMsgWatch: PcNetReadWatch(&b, &r); break;           // round SV1
+    case kNetMsgWatchers: PcNetReadWatchers(&b, watchers); break;
     default: break;
     }
 }

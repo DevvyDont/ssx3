@@ -271,6 +271,29 @@ void TestCodecs(void)
         CHECK(PcNetReadHead(&b, &k2) == kNetMsgAccept && !PcNetReadAccept(&b, &got),
               "accept part past the end refused");
     }
+    {   // round SV1: protocol 14's WATCH (a spectator's rider, or none) and WATCHERS (each rider's spectators)
+        const uint8_t counts[kNetRiders] = {0, 4, 1, 0, 2, 3};
+        uint8_t got[kNetRiders] = {9, 9, 9, 9, 9, 9};
+        int r = -5;
+        PcNetBufInit(&b, buf, sizeof buf, 0);
+        n = PcNetWriteWatch(&b, &k, 5);
+        PcNetBufInit(&b, buf, sizeof buf, n);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgWatch && PcNetReadWatch(&b, &r) && r == 5, "watch round trip");
+        PcNetBufInit(&b, buf, sizeof buf, 0);
+        n = PcNetWriteWatch(&b, &k, -1);
+        PcNetBufInit(&b, buf, sizeof buf, n);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgWatch && PcNetReadWatch(&b, &r) && r == -1, "watch: no rider");
+        buf[n - 1] = 6;             // past the riders
+        PcNetBufInit(&b, buf, sizeof buf, n);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgWatch && !PcNetReadWatch(&b, &r), "watch: rider 6 refused");
+        PcNetBufInit(&b, buf, sizeof buf, 0);
+        n = PcNetWriteWatchers(&b, &k, counts);
+        PcNetBufInit(&b, buf, sizeof buf, n);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgWatchers && PcNetReadWatchers(&b, got) && !memcmp(got, counts, 6),
+              "watchers round trip");
+        PcNetBufInit(&b, buf, sizeof buf, n - 1);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgWatchers && !PcNetReadWatchers(&b, got), "watchers: short refused");
+    }
     {   // round OL1a: protocol 10's heats: START's heat and first tick, READY's heat, the host's END request
         PcNetStartMsg st = {5, 16683333, 0, 2, 4050}, st2;
         int heat = -1;
@@ -487,25 +510,35 @@ struct Scenario {
     int dropTick, dropMs;       ///< drop=T:MS: client 1's link is cut at its tick T for MS ms (its process runs on)
     int crashTick, crashMs;     ///< crash=T:MS: client 2 dies at its tick T; a new one rejoins MS ms later (the token)
     int desync[2];              ///< desync=T1[:T2]: client 1's state is perturbed at those ticks (every run of them)
-    int spectTick;              ///< spect=T: a spectator connects at server tick T
+    int spectTick;              ///< spect=T[xN]: N spectators (1 .. kNetMaxSpectators + 1) connect from server tick T
+    int spectN;                 ///< round SV1: ... N (the one past the cap is refused: the event is full)
+    int spectCrashTick, spectCrashMs;   ///< round SV1: spectcrash=T:MS: spectator 1 dies at its tick T (no goodbye);
+                                        ///< a new process MS ms later, its token: its place kept (secure)
+    int spectByeTick;           ///< round SV1: spectbye=T: spectator 2 says goodbye at its tick T (its place freed)
     int secure;                 ///< secure: a key, connect tokens and sealed packets (round N3A)
 };
 
-/** Round N3A: a race's secure set-up (secure scenario): the key and each client's token (slots 0, 1, spectator). */
+/** Round SV1: the loopback race's nodes: the server, two riders, the spectators and one past their cap. */
+const int kSpectNode = 3, kNodes = kSpectNode + kNetMaxSpectators + 1;
+
+/** Round N3A: a race's secure set-up (secure scenario): the key and each client's token (slots 0, 1, spectators). */
 struct SecureRace {
     PcSecServer srv;
-    uint8_t tok[3][kSecTokenBytes];
+    uint8_t tok[2 + kNetMaxSpectators + 1][kSecTokenBytes];
 };
 
-/** Issues a test token for 127.0.0.1:@p port: slot @p slot (-1 spectator), race @p race, valid @p secs. */
+/**
+ * Issues a test token for 127.0.0.1:@p port: slot @p slot (-1 .. -N: spectator N, each its own player), race
+ * @p race, valid @p secs.
+ */
 int TestToken(const uint8_t key[kSecKeyBytes], int port, int slot, uint64_t race, int64_t secs, uint8_t* out)
 {
     PcSecTokenSpec sp;
     memset(&sp, 0, sizeof sp);
-    sp.playerId = 1000 + (slot < 0 ? 9 : slot);
+    sp.playerId = 1000 + (slot < 0 ? 9 - slot : slot);
     sp.raceId = race;
     sp.validSeconds = secs;
-    sp.slot = slot;
+    sp.slot = slot < 0 ? -1 : slot;
     sp.numAddrs = 1;
     PlatNetResolve("127.0.0.1", port, &sp.addr[0]);
     return PcSecTokenIssue(key, &sp, out);
@@ -680,6 +713,8 @@ void ParseScenario(const char* spec, Scenario* sc, char* simSpec, int cap)
     int n = 0;
     memset(sc, 0, sizeof *sc);
     sc->dropTick = sc->crashTick = sc->desync[0] = sc->desync[1] = sc->spectTick = -1;
+    sc->spectN = 1;
+    sc->spectCrashTick = sc->spectByeTick = -1;
     simSpec[0] = 0;
     while (*p) {
         const char* e = strchr(p, ',');
@@ -693,7 +728,12 @@ void ParseScenario(const char* spec, Scenario* sc, char* simSpec, int cap)
         } else if (!strncmp(p, "desync=", 7)) {
             sscanf(p + 7, "%d:%d", &sc->desync[0], &sc->desync[1]);
         } else if (!strncmp(p, "spect=", 6)) {
-            sc->spectTick = atoi(p + 6);
+            sscanf(p + 6, "%dx%d", &sc->spectTick, &sc->spectN);
+            sc->spectN = sc->spectN < 1 ? 1 : sc->spectN > kNetMaxSpectators + 1 ? kNetMaxSpectators + 1 : sc->spectN;
+        } else if (!strncmp(p, "spectcrash=", 11)) {
+            sscanf(p + 11, "%d:%d", &sc->spectCrashTick, &sc->spectCrashMs);
+        } else if (!strncmp(p, "spectbye=", 9)) {
+            sc->spectByeTick = atoi(p + 9);
         } else if (len == 6 && !strncmp(p, "secure", 6)) {
             sc->secure = 1;
         } else if (n + len + 2 < cap) {
@@ -709,11 +749,12 @@ int Race(const char* spec, int ticks)
     char simSpec[128];
     Scenario sc;
     int hitchDone = 0;
-    Node* node = (Node*)calloc(4, sizeof(Node));   // heap, not .bss: the game image stays small (WIN32.md)
+    Node* node = (Node*)calloc(kNodes, sizeof(Node));  // heap, not .bss: the game image stays small (WIN32.md)
     PcNetSimCfg sim, none, drop;
     PcNetServerCfg cfg;
     char addr[32], line[1400];
-    int i, s, lost = 0, presses = 0, fails0 = gFails, nodes = 3, crashSlot = -1;
+    int i, s, lost = 0, presses = 0, fails0 = gFails, nodes = 3, crashSlot = -1, specCrashed = 0, specBye = 0;
+    int refused = 0, watch[kNetRiders] = {0};
     uint32_t crashToken = 0;
     uint64_t t0 = PlatNetNowNs(), deadline;
     static SecureRace sr;
@@ -764,8 +805,8 @@ int Race(const char* spec, int ticks)
     if (sc.secure) {
         int port = PlatUdpLocalPort(node[0].srv.tr.sock);
         PlatNetResolve("127.0.0.1", port, &node[0].srv.tr.secSrv->pub);
-        for (i = 0; i < 3; i++) {
-            CHECK(TestToken(sr.srv.key, port, i < 2 ? i : -1, cfg.raceId, 600, sr.tok[i]) == 0, "token %d", i);
+        for (i = 0; i < 2 + kNetMaxSpectators + 1; i++) {
+            CHECK(TestToken(sr.srv.key, port, i < 2 ? i : 1 - i, cfg.raceId, 600, sr.tok[i]) == 0, "token %d", i);
         }
     }
     drop = none;
@@ -781,7 +822,9 @@ int Race(const char* spec, int ticks)
     }
     node[1].perturb[0] = sc.desync[0];
     node[1].perturb[1] = sc.desync[1];
-    node[2].perturb[0] = node[2].perturb[1] = node[3].perturb[0] = node[3].perturb[1] = -1;
+    for (i = 2; i < kNodes; i++) {
+        node[i].perturb[0] = node[i].perturb[1] = -1;
+    }
     deadline = t0 + (uint64_t)(ticks + 2400) * kPeriodNs;
     for (;;) {
         uint64_t real = PlatNetNowNs();
@@ -791,15 +834,46 @@ int Race(const char* spec, int ticks)
             break;
         }
         ServerStep(&node[0], ticks);
-        if (sc.spectTick >= 0 && nodes == 3 && node[0].tick >= sc.spectTick) {
-            nodes = 4;                  // a spectator joins
-            node[3].skewNs = 777000000ll;
-            if (PcNetClientOpen(&node[3].cli, addr, 0xB1Du, 0xDA7Au, -1, &none) < 0
-                || (sc.secure && PcNetClientSecure(&node[3].cli, sr.tok[2]) < 0)) {
+        if (sc.spectTick >= 0 && nodes < kSpectNode + sc.spectN
+            && node[0].tick >= sc.spectTick + 40 * (nodes - kSpectNode)) {
+            Node* v = &node[nodes];     // a spectator joins (round SV1: up to the cap, 40 ticks apart; one past it)
+            v->skewNs = 777000000ll + 1000000ll * nodes;
+            if (PcNetClientOpen(&v->cli, addr, 0xB1Du, 0xDA7Au, -1, &none) < 0
+                || (sc.secure && PcNetClientSecure(&v->cli, sr.tok[nodes - 1]) < 0)) {
                 CHECK(0, "spectator open");
                 return 1;
             }
-            PcNetClientSpectate(&node[3].cli);
+            PcNetClientSpectate(&v->cli);
+            PcNetClientSetWatching(&v->cli, (nodes - kSpectNode) % 2);   // round SV1: the riders' eye counts
+            nodes++;
+        }
+        if (sc.spectCrashTick >= 0 && nodes > kSpectNode && !specCrashed
+            && node[kSpectNode].tick >= sc.spectCrashTick) {
+            specCrashed = 1;            // round SV1: spectator 1 dies (no goodbye): its place waits for its token
+            PcNetTransportClose(&node[kSpectNode].cli.tr);
+            node[kSpectNode].dead = 1;
+            node[kSpectNode].reviveNs = Now(&node[kSpectNode]) + (uint64_t)sc.spectCrashMs * 1000000ull;
+        }
+        if (node[kSpectNode].dead && Now(&node[kSpectNode]) >= node[kSpectNode].reviveNs) {
+            Node* v = &node[kSpectNode];
+            int64_t skew = v->skewNs;
+            memset(v, 0, sizeof *v);    // a new process: watches again with its token (secure: the same place)
+            v->skewNs = skew;
+            v->perturb[0] = v->perturb[1] = -1;
+            if (PcNetClientOpen(&v->cli, addr, 0xB1Du, 0xDA7Au, -1, &none) < 0
+                || (sc.secure && PcNetClientSecure(&v->cli, sr.tok[2]) < 0)) {
+                CHECK(0, "spectator rejoin open");
+                return 1;
+            }
+            PcNetClientSpectate(&v->cli);
+            PcNetClientSetWatching(&v->cli, 1);     // (it comes back on the other rider)
+        }
+        if (sc.spectByeTick >= 0 && nodes > kSpectNode + 1 && !specBye
+            && node[kSpectNode + 1].tick >= sc.spectByeTick) {
+            specBye = 1;                // round SV1: spectator 2 stops watching (its goodbye frees its place)
+            PcNetClientShutdown(&node[kSpectNode + 1].cli);
+            node[kSpectNode + 1].dead = 1;
+            node[kSpectNode + 1].reviveNs = ~0ull;
         }
         if (sc.crashTick >= 0 && !node[2].dead && crashSlot < 0 && node[2].tick >= sc.crashTick) {
             crashSlot = node[2].cli.acc.slot;      // client 2 dies: no goodbye, its process is gone
@@ -821,6 +895,17 @@ int Race(const char* spec, int ticks)
             PcNetClientResume(&node[2].cli, crashSlot, crashToken);
         }
         for (i = 1; i < nodes; i++) {
+            if (i == kSpectNode + kNetMaxSpectators && !node[i].dead && node[i].cli.state == kNetFailed) {
+                CHECK(node[i].cli.rejectReason == kNetRejectFull, "spectator %d past the cap: refused with %d", i,
+                      node[i].cli.rejectReason);
+                refused = 1;            // round SV1: the one past the cap: the event is full for it
+                PcNetClientShutdown(&node[i].cli);
+                node[i].dead = 1;
+                node[i].reviveNs = ~0ull;
+            }
+            if (node[i].dead && node[i].reviveNs == ~0ull) {
+                continue;               // (gone for good: a goodbye, or refused)
+            }
             int r = ClientStep(&node[i], i, ticks, i == 1 ? sc.hitchMs : 0, &hitchDone);
             if (r < 0) {
                 CHECK(0, "client %d failed", i);
@@ -836,6 +921,12 @@ int Race(const char* spec, int ticks)
     // the end: every final state agrees with the server's, tick for tick; hashes checked; no press lost
     for (i = 1; i < nodes; i++) {
         int bad = 0, first = -1, t, want = sc.desync[0] >= 0 && i == 1 ? 1 + (sc.desync[1] >= 0) : 0;
+        if (node[i].dead && node[i].reviveNs == ~0ull) {
+            continue;                   // round SV1: a spectator that left or was refused
+        }
+        if (i >= kSpectNode && node[i].cli.watching >= 0) {
+            watch[node[i].cli.watching]++;
+        }
         for (t = 0; t < ticks; t++) {
             if (node[i].after[t] != node[0].after[t]) {
                 bad++;
@@ -848,7 +939,7 @@ int Race(const char* spec, int ticks)
         CHECK(node[i].tooDeep == 0, "client %d: %d rollbacks beyond the ring", i, node[i].tooDeep);
         CHECK(!strcmp(node[i].cli.acc.desc, cfg.desc), "client %d: the descriptor (%d bytes in parts) differs", i,
               (int)strlen(cfg.desc));
-        CHECK(i == 3 || node[i].cli.ctrl == (want == 2 ? kNetCtrlWatch : kNetCtrlPlayer),
+        CHECK(i >= kSpectNode || node[i].cli.ctrl == (want == 2 ? kNetCtrlWatch : kNetCtrlPlayer),
               "client %d ends in control state %d", i, node[i].cli.ctrl);
         PcNetClientReport(&node[i].cli, line, sizeof line);
         fprintf(stderr, "[selftest]   client %d %s; rate mean %.4f, %d%% faster, %d%% slower; holds %d\n", i, line,
@@ -881,6 +972,31 @@ int Race(const char* spec, int ticks)
         }
     }
     CHECK(lost == 0, "%d of %d scripted presses never reached the server's frames", lost, presses);
+    // round SV1: each rider's client heard how many spectators watch each rider (the last WATCHERS: the spectators
+    // still there at the end); the one past the cap refused; a goodbye's and a crash's places freed or kept
+    CHECK(refused == (sc.spectN > kNetMaxSpectators), "spectators: the one past the cap %s",
+          refused ? "refused (not expected)" : "not refused");
+    if (sc.spectTick >= 0) {
+        for (i = 1; i <= 2; i++) {
+            const PcNetClient* c = &node[i].cli;
+            int r, ok = 1;
+            for (r = 0; r < kNetRiders; r++) {
+                ok &= PcNetClientWatchers(c, r) == watch[r];
+            }
+            CHECK(ok, "client %d: spectators watching riders 0 and 1: %d %d, want %d %d", i, PcNetClientWatchers(c, 0),
+                  PcNetClientWatchers(c, 1), watch[0], watch[1]);
+        }
+        int used = 0, rejoins = 0;
+        for (i = kNetMaxSlots; i < kNetMaxClients; i++) {
+            used += node[0].srv.cl[i].used;
+            rejoins += node[0].srv.cl[i].used ? (int)node[0].srv.cl[i].rejoins : 0;
+        }
+        const int want = (sc.spectN > kNetMaxSpectators ? kNetMaxSpectators : sc.spectN) - (specBye ? 1 : 0);
+        CHECK(used == want && rejoins == (specCrashed && sc.secure ? 1 : 0),
+              "spectators: %d places in use at the end, want %d; %d came back to theirs", used, want, rejoins);
+        fprintf(stderr, "[selftest]   spectators: %d in use, watching riders 0 and 1: %d %d\n", used, watch[0],
+                watch[1]);
+    }
     if (sc.secure) {
         const PcSecStats* st = &node[0].srv.tr.secSt;
         CHECK(st->connects >= (unsigned)(nodes - 1) && st->badMac == 0 && st->badToken == 0 && st->plain == 0,
@@ -1135,7 +1251,9 @@ int PcNetSelfTest(int ticks, const char* const* sims)
                                             "lat=50,jit=10,loss=2,crash=400:1500,spect=700",
                                             "lat=50,jit=10,loss=2,desync=300:800", "hitch=2000", "secure",
                                             "lat=50,jit=10,loss=2,secure,crash=400:1500,spect=700",
-                                            "lat=100,jit=10,loss=2,secure,drop=500:2500", NULL };
+                                            "lat=100,jit=10,loss=2,secure,drop=500:2500",
+                                            "lat=50,jit=10,loss=2,secure,spect=600x4,spectcrash=800:1200,spectbye=950",
+                                            "lat=50,jit=10,loss=2,spect=600x5", NULL };
     int i;
     gFails = 0;
     TestQuantise();

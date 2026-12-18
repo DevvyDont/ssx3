@@ -11,7 +11,7 @@
 #include <stdint.h>
 
 enum {
-    kNetProtocolVersion = 13,   ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
+    kNetProtocolVersion = 14,   ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
                                 ///< N3C: 4, the hashes are chained over every tick since the last check; H3: 5, the
                                 ///< load progress messages and START's late flag; N6: 6, the race tables' hash; N8:
                                 ///< 7, the accept's descriptor in parts: the riders' looks made it outgrow one; OF1:
@@ -21,9 +21,11 @@ enum {
                                 ///< host), START's and READY's heat, FRAME's end tick, the host's END request;
                                 ///< OL3: 11, LOADING's 101 (loaded, at the loading screen) and the GO message;
                                 ///< OL4: 12, GO's reason kNetGoStall, LOADSTATE's deadline the go's next time;
-                                ///< LS: 13, LOADSTATE's round trip per slot: every loading card's ping)
+                                ///< LS: 13, LOADSTATE's round trip per slot: every loading card's ping;
+                                ///< SV1: 14, WATCH and WATCHERS: each spectator's watched rider, each rider's count)
     kNetButtons = 24,           ///< a cInputPad sample's values (INPUT.md: 0-13 buttons, 14-15 triggers, 16-23 sticks)
     kNetMaxSlots = 6,           ///< human slots a frame can carry (a race has 6 riders)
+    kNetRiders = 6,             ///< round SV1: a race's riders (humans and computers): WATCH's and WATCHERS' indices
     kNetMaxPacket = 1160,       ///< the largest message: with the 12-byte header and a secure transport's 25 bytes
                                 ///< of sealing (round N3A) a datagram stays below 1,200 bytes (every path's MTU)
     kNetMaxDesc = 4096,         ///< the largest race descriptor the accepts carry (pc/net/race kPcRaceTextMax)
@@ -52,7 +54,9 @@ enum PcNetMsg {
     kNetMsgLoading = 11,           ///< client -> server: the load's percentage (round H3; every 250 ms while loading)
     kNetMsgLoadState = 12,         ///< server -> client: every slot's load and the deadline (every 250 ms to the start)
     kNetMsgEndReq = 13,            ///< round OL1a: client -> server: the private lobby's host's End match
-    kNetMsgGo = 14                 ///< round OL3: server -> client: every loading screen is left, the intros begin
+    kNetMsgGo = 14,                ///< round OL3: server -> client: every loading screen is left, the intros begin
+    kNetMsgWatch = 15,             ///< round SV1: spectator -> server: the rider it shows (presentation only; resent)
+    kNetMsgWatchers = 16           ///< round SV1: server -> client: each rider's spectators watching it (resent)
 };
 /** kNetMsgBye's reasons (the byte after the type; 0 a plain goodbye). */
 enum {
@@ -280,6 +284,10 @@ int PcNetWriteDesync(PcNetBuf* b, const PcNetClock* c, const PcNetDesyncMsg* m);
 int PcNetWriteLoading(PcNetBuf* b, const PcNetClock* c, int percent);
 int PcNetWriteLoadState(PcNetBuf* b, const PcNetClock* c, const PcNetLoadStateMsg* m);
 int PcNetWriteGo(PcNetBuf* b, const PcNetClock* c, const PcNetGoMsg* m);
+/** Round SV1: WATCH: the cAI::Riders index the spectator shows (0 .. kNetRiders - 1; -1: none). */
+int PcNetWriteWatch(PcNetBuf* b, const PcNetClock* c, int rider);
+/** Round SV1: WATCHERS: the spectators watching each of the race's kNetRiders riders (by cAI::Riders index). */
+int PcNetWriteWatchers(PcNetBuf* b, const PcNetClock* c, const uint8_t* counts);
 /** Writes as many of m's inputs as fit (from the first): m->count is lowered to what was written. */
 int PcNetWriteInput(PcNetBuf* b, const PcNetClock* c, PcNetInputMsg* m);
 /** Writes as many of m's frames as fit (from the first): m->count is lowered to what was written. */
@@ -300,6 +308,8 @@ int PcNetReadDesync(PcNetBuf* b, PcNetDesyncMsg* m);
 int PcNetReadLoading(PcNetBuf* b, int* percent);
 int PcNetReadLoadState(PcNetBuf* b, PcNetLoadStateMsg* m);
 int PcNetReadGo(PcNetBuf* b, PcNetGoMsg* m);
+int PcNetReadWatch(PcNetBuf* b, int* rider);
+int PcNetReadWatchers(PcNetBuf* b, uint8_t* counts);
 int PcNetReadInput(PcNetBuf* b, PcNetInputMsg* m);
 int PcNetReadFrame(PcNetBuf* b, PcNetFrameMsg* m);
 

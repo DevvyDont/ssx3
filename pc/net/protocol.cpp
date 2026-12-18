@@ -197,7 +197,7 @@ int PcNetReadHead(PcNetBuf* b, PcNetClock* c)
     c->sendUs = R32(b);
     c->echoUs = R32(b);
     c->holdUs = R32(b);
-    return b->ok && t >= kNetMsgConnect && t <= kNetMsgGo ? t : 0;      // round OL3: up to the GO
+    return b->ok && t >= kNetMsgConnect && t <= kNetMsgWatchers ? t : 0;     // round SV1: up to WATCHERS (OL3: GO)
 }
 
 /** The written length, or 0 when the message did not fit. */
@@ -583,6 +583,43 @@ int PcNetReadGo(PcNetBuf* b, PcNetGoMsg* m)
     m->goUs = R32(b);
     m->why = (uint8_t)R8(b);
     return b->ok && m->why <= kNetGoStall;
+}
+
+int PcNetWriteWatch(PcNetBuf* b, const PcNetClock* c, int rider)
+{
+    WHead(b, kNetMsgWatch, c);
+    W8(b, (unsigned int)(rider >= 0 && rider < kNetRiders ? rider : 0xFF));
+    return Done(b);
+}
+
+int PcNetReadWatch(PcNetBuf* b, int* rider)
+{
+    int r = (int)R8(b);
+    *rider = r < kNetRiders ? r : -1;
+    return b->ok && (r < kNetRiders || r == 0xFF);
+}
+
+int PcNetWriteWatchers(PcNetBuf* b, const PcNetClock* c, const uint8_t* counts)
+{
+    int i;
+    WHead(b, kNetMsgWatchers, c);
+    W8(b, kNetRiders);
+    for (i = 0; i < kNetRiders; i++) {
+        W8(b, counts[i]);
+    }
+    return Done(b);
+}
+
+int PcNetReadWatchers(PcNetBuf* b, uint8_t* counts)
+{
+    int i, n = (int)R8(b);
+    if (!b->ok || n != kNetRiders) {
+        return 0;
+    }
+    for (i = 0; i < n; i++) {
+        counts[i] = (uint8_t)R8(b);
+    }
+    return b->ok;
 }
 
 uint32_t PcNetFnv32(const void* data, int n, uint32_t seed)

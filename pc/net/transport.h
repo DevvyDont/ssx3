@@ -28,7 +28,8 @@
 
 enum {
     kNetHeaderBytes = 12,
-    kNetMaxPeers = 8,           ///< a server's clients (6 humans + spares); a client has one peer, the server
+    kNetMaxPeers = 12,          ///< a server's clients (6 humans + 4 spectators + 2 spares; round SV1: was 8); a
+                                ///< client has one peer, the server
     kNetSimQueue = 1024,        ///< datagrams the conditioner can hold in flight per direction
     kNetWireMax = 1280          ///< the largest datagram on the wire (a message, the header, kSecDataOverhead)
 };

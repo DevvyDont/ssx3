@@ -14,8 +14,16 @@
 // player's input counts again (the frames' ctrlFrom). A client that rejoins after a crash connects with its slot's
 // resume token; a hash mismatch makes the client report the groups, resynchronise (the caller reloads the race and
 // fast-forwards the log) and hand over the same way; after a second one it only watches. A spectator connects at any
-// time, fast-forwards the log and then runs kNetSpectateLag ticks behind the server, never predicting; a hash mismatch
-// reloads it and fast-forwards again (round N1F).
+// time, fast-forwards the log and then runs near-live behind the server (round SV1: a round trip + kNetFinishLag
+// ticks, as a finished rider since round SR; was kNetSpectateLag), never predicting; a hash mismatch reloads it and
+// fast-forwards again (round N1F).
+//
+// Round SV1 (docs/online/SPECTATORS.md): up to kNetMaxSpectators spectators besides the human slots. A spectator's
+// entry is freed by its goodbye or kNetSpectatorGoneMs of silence (at any time), and a secure server gives a spectator
+// that comes back (its token's id, or its player's) the entry it had. Each spectator says which rider it shows
+// (WATCH, resent every kNetWatchResendMs) and the server tells every client how many spectators watch each rider
+// (WATCHERS, on a change and every kNetWatchersResendMs): the riders' HUD eye count. Presentation only: never in the
+// frames, the hashes or the input log.
 #ifndef PC_NET_SESSION_H
 #define PC_NET_SESSION_H
 
@@ -31,9 +39,13 @@ enum {
     kNetAbsentMs = 500,         ///< a started client silent this long is absent: the bot drives its slot
     kNetPauseMs = 250,          ///< round VF: no server poll for this long: the server's own pause (its host's),
                                 ///< not its clients' silence (PcNetServerPoll)
-    kNetMaxSpectators = 2,      ///< spectator connections a server takes besides the human slots
+    kNetMaxSpectators = 4,      ///< spectator connections a server takes besides the human slots (round SV1: was 2)
     kNetMaxClients = kNetMaxSlots + kNetMaxSpectators,
-    kNetSpectateLag = 180,      ///< ticks a spectator stays behind the server (3 s)
+    kNetSpectateLag = 180,      ///< ticks a spectator stayed behind the server before round SV1 (3 s); now near-live
+                                ///< (PcNetClient::spectLag: SSX3_NET_SPECTATE_LAG sets a fixed lag, a test)
+    kNetSpectatorGoneMs = 10000,    ///< round SV1: a spectator silent this long has left: its entry is freed
+    kNetWatchResendMs = 500,    ///< round SV1: a spectator's WATCH again at least this often
+    kNetWatchersResendMs = 1000,    ///< round SV1: the server's WATCHERS again at least this often
     kNetFinishLag = 3,          ///< round SR: ticks a finished player's client stays behind the frames' arrival
     kNetTapLook = 60,           ///< round SR: ticks the tap-aware prediction looks back for a button's previous press
     kNetSpectatorResyncs = 3,   ///< a spectator's hash mismatches that reload and fast-forward (later ones only log)
@@ -130,6 +142,7 @@ struct PcNetServerClient {
     uint64_t connectNs;         ///< round OL4: its connect
     uint64_t loadMoveNs;        ///< round OL4: its load's last move (the connect, a LOADING with a new percent)
     int stalled;                ///< round OL4: not loaded, no move for cfg.loadStallMs: the go does not wait for it
+    int watching;               ///< round SV1: a spectator's shown rider (WATCH: cAI::Riders index), -1 none
 };
 
 /** The server. */
@@ -173,6 +186,9 @@ struct PcNetServer {
                                 ///< (the caller exits as called off: pc/net/netgame.cpp kExitCalledOff)
     unsigned int noShows;       ///< round R5C: the human slots already logged as no-shows (a bit each: logged once)
     int goTimeChecked;          ///< round R5C: the ranked check at the go's time (the loading screens left) ran
+    uint8_t watchers[kNetRiders];   ///< round SV1: the spectators watching each rider, as last sent (WATCHERS)
+    uint64_t watchersNs;        ///< round SV1: when WATCHERS last went out (0: never)
+    int watchersDirty;          ///< round SV1: a spectator's WATCH changed, came or left: WATCHERS at the next poll
 };
 
 /** Opens the server's socket. @return 0, or -1 */
@@ -271,7 +287,7 @@ enum PcNetClientState {
 enum PcNetCtrl {
     kNetCtrlPlayer = 1,         ///< the player, from ctrlFrom on (0 at the start; T_r after a handover)
     kNetCtrlCatchUp,            ///< the bot (a drop, a rejoin, a desync): the slot is remote; fast-forward, then T_r
-    kNetCtrlWatch               ///< a spectator, or after a second desync: confirmed ticks only, kNetSpectateLag behind
+    kNetCtrlWatch               ///< a spectator, or after a second desync: confirmed ticks only, near-live (round SV1)
 };
 
 /** The client's statistics. */
@@ -386,6 +402,13 @@ struct PcNetClient {
     uint64_t goLocalNs;         ///< round OL3: the go's time in this client's clock (0: not worked out yet)
     uint64_t goRecvNs;          ///< round LS: when the GO came (the SYNCING sweep's start)
     uint32_t goOffUs;           ///< round LS: the clock offset goLocalNs came from (a better sample redoes it)
+    int spectLag;               ///< round SV1: watching, the ticks behind the server's estimate (0: near-live, a round
+                                ///< trip + kNetFinishLag; SSX3_NET_SPECTATE_LAG: a fixed lag, tests)
+    int watching;               ///< round SV1: a spectator's shown rider (PcNetClientSetWatching), -1 none
+    int watchSent;              ///< round SV1: the WATCH last sent (-2: none yet)
+    uint64_t watchSentNs;
+    uint8_t watchers[kNetRiders];   ///< round SV1: the server's newest WATCHERS: the spectators watching each rider
+    int watchersHeard;          ///< round SV1: a WATCHERS came
 };
 
 /** Round OL1a: between heats: the client is at heat @p heat's barrier (0: still loading), kept present meanwhile. */
@@ -419,6 +442,15 @@ void PcNetClientResume(PcNetClient* c, int slot, uint32_t token);
 
 /** Before the first poll: connect as a spectator. */
 void PcNetClientSpectate(PcNetClient* c);
+
+/**
+ * Round SV1: a spectator shows rider @p rider (its cAI::Riders index; -1: none): WATCH says so to the server at once
+ * and every kNetWatchResendMs after (the poll). Presentation only. No-op for a client with a slot.
+ */
+void PcNetClientSetWatching(PcNetClient* c, int rider);
+
+/** Round SV1: the spectators watching rider @p rider (cAI::Riders index) as the server last said, 0 when unknown. */
+int PcNetClientWatchers(const PcNetClient* c, int rider);
 
 /** Round OL3: the race's load is done: LOADING says so (101) from now on; the client waits for the go. */
 void PcNetClientLoaded(PcNetClient* c);

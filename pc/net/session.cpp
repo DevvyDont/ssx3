@@ -158,6 +158,59 @@ void BotTakes(PcNetServer* s, PcNetServerClient* c, const char* why)
     fprintf(stderr, "[net] server: slot %d: %s: the bot drives it from tick %d\n", SlotOf(s, c), why, c->autoFrom);
 }
 
+/**
+ * Round SV1: spectator @p c has left (@p why: its goodbye, its silence): its entry and its peer are freed, so another
+ * spectator (or this one again) can take the place, and the riders' counts drop (WATCHERS).
+ */
+void SrvSpectatorGone(PcNetServer* s, PcNetServerClient* c, const char* why)
+{
+    fprintf(stderr, "[net] server: spectator %d left (%s): its place is free\n", SlotOf(s, c) - kNetMaxSlots, why);
+    PcNetPeerDrop(&s->tr, c->peer);
+    c->used = 0;
+    c->watching = -1;
+    s->watchersDirty = 1;
+}
+
+/**
+ * Round SV1: WATCHERS (each rider's spectators) to every client, when a spectator's WATCH changed, one came or left
+ * (watchersDirty), or kNetWatchersResendMs since the last (a lost one is made good). Presentation only.
+ */
+void SrvWatchers(PcNetServer* s, uint64_t nowNs)
+{
+    unsigned char buf[64];
+    uint8_t n[kNetRiders];
+    int i, any = 0;
+    memset(n, 0, sizeof n);
+    for (i = kNetMaxSlots; i < kNetMaxClients; i++) {
+        const PcNetServerClient* c = &s->cl[i];
+        if (c->used && c->spectator && c->watching >= 0 && c->watching < kNetRiders) {
+            n[c->watching]++;
+        }
+    }
+    for (i = 0; i < kNetMaxClients; i++) {
+        any |= s->cl[i].used;
+    }
+    if (!any || (!s->watchersDirty && s->watchersNs && nowNs - s->watchersNs < kNetWatchersResendMs * 1000000ull)) {
+        return;
+    }
+    if (memcmp(n, s->watchers, sizeof n)) {
+        fprintf(stderr, "[net] server: spectators watching each rider: %d %d %d %d %d %d\n", n[0], n[1], n[2], n[3],
+                n[4], n[5]);
+    }
+    memcpy(s->watchers, n, sizeof n);
+    s->watchersDirty = 0;
+    s->watchersNs = nowNs;
+    for (i = 0; i < kNetMaxClients; i++) {
+        PcNetServerClient* c = &s->cl[i];
+        if (c->used) {
+            PcNetBuf b;
+            PcNetClock k = SrvClock(c, nowNs);
+            PcNetBufInit(&b, buf, sizeof buf, 0);
+            SrvSend(s, c, buf, PcNetWriteWatchers(&b, &k, n), nowNs);
+        }
+    }
+}
+
 /** The ctrlFrom the frames tell client @p c (protocol.h). */
 int CtrlFromOf(const PcNetServerClient* c)
 {
@@ -233,7 +286,7 @@ void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetCo
     const PcSecPeer* sec = PcNetPeerSec(&s->tr, peer);
     PcNetConnectMsg mm = *m0;
     const PcNetConnectMsg* m = &mm;
-    int reason = 0, slot = -1, rejoin = 0, i;
+    int reason = 0, slot = -1, rejoin = 0, back = 0, i;
     char a[24];
     if (sec) {
         // a secure server (round N3A): the connect token decides the slot (or a spectator's place), never the
@@ -264,6 +317,16 @@ void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetCo
         }
         reason = slot < 0 ? kNetRejectToken : 0;
     } else if (m->flags & kNetConnSpectate) {
+        // round SV1: a secure spectator that comes back (Stop watching, then watching again; a new process) takes the
+        // entry its token (or its player) already holds: no second place
+        for (i = kNetMaxSlots; i < kNetMaxClients && slot < 0 && sec; i++) {
+            const PcNetServerClient* e = &s->cl[i];
+            if (e->used && e->spectator
+                && (e->tokenId == sec->tokenId || (sec->playerId && e->playerId == sec->playerId))) {
+                slot = i;
+                back = 1;
+            }
+        }
         for (i = kNetMaxSlots; i < kNetMaxClients && slot < 0; i++) {
             if (!s->cl[i].used) {
                 slot = i;
@@ -310,7 +373,15 @@ void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetCo
             return;
         }
         c = &s->cl[slot];
-        if (rejoin) {
+        if (back) {
+            SrvFreshPeer(s, c, p, m->nonce, nowNs);    // round SV1: (the old peer, if another, is dropped)
+            c->tokenId = sec->tokenId;
+            c->watching = -1;
+            s->watchersDirty = 1;
+            c->rejoins++;
+            fprintf(stderr, "[net] server: %s watches again (spectator %d: its place kept, server tick %d)\n",
+                    PlatNetAddrStr(from, a), slot - kNetMaxSlots, s->lastClosed);
+        } else if (rejoin) {
             SrvFreshPeer(s, c, p, m->nonce, nowNs);
             c->rejoins++;
             fprintf(stderr, "[net] server: %s rejoins slot %d (server tick %d)\n", PlatNetAddrStr(from, a), slot,
@@ -330,7 +401,9 @@ void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetCo
             for (i = 0; i < kNetRing; i++) {
                 c->inTick[i] = c->appliedTick[i] = -1;
             }
+            c->watching = -1;           // round SV1: no rider shown yet
             if (c->spectator) {
+                s->watchersDirty = 1;
                 fprintf(stderr, "[net] server: %s watches (spectator %d, server tick %d)\n", PlatNetAddrStr(from, a),
                         slot - kNetMaxSlots, s->lastClosed);
             } else {
@@ -963,7 +1036,18 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
             if (s->endReqSlot < 0 && !c->spectator) {
                 s->endReqSlot = SlotOf(s, c);   // round OL1a: the caller checks it is the private lobby's host
             }
+        } else if (type == kNetMsgWatch) {
+            int r;
+            if (PcNetReadWatch(&b, &r) && c->spectator && r != c->watching) {
+                c->watching = r;            // round SV1: the rider this spectator shows (presentation only)
+                s->watchersDirty = 1;
+                fprintf(stderr, "[net] server: spectator %d watches rider %d\n", SlotOf(s, c) - kNetMaxSlots, r);
+            }
         } else if (type == kNetMsgBye) {
+            if (c->spectator) {
+                SrvSpectatorGone(s, c, "its goodbye");     // round SV1 (was: held, absent, to the end)
+                continue;
+            }
             fprintf(stderr, "[net] server: slot %d said goodbye\n", SlotOf(s, c));
             c->absent = 1;
             BotTakes(s, c, "a goodbye");
@@ -980,7 +1064,11 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
                    && nowNs - c->lastStartNs > 50000000ull) {
             SrvSendStart(s, c, nowNs);      // round OL1a: a later heat's start, until its first inputs come
         }
-        if (s->started && !c->absent && nowNs - c->lastInNs > (uint64_t)kNetAbsentMs * 1000000ull) {
+        if (c->spectator && s->started && nowNs - c->lastInNs > (uint64_t)kNetSpectatorGoneMs * 1000000ull) {
+            SrvSpectatorGone(s, c, "silent");      // round SV1: mid-race (before the start: the 30 s below)
+            continue;
+        }
+        if (s->started && !c->absent && !c->spectator && nowNs - c->lastInNs > (uint64_t)kNetAbsentMs * 1000000ull) {
             c->absent = 1;
             fprintf(stderr, "[net] server: slot %d is absent (silent %d ms)\n", i, kNetAbsentMs);
             BotTakes(s, c, "absent");
@@ -996,10 +1084,12 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
             fprintf(stderr, "[net] server: slot %d timed out before the start\n", i);
             PcNetPeerDrop(&s->tr, c->peer);
             c->used = 0;
+            s->watchersDirty |= c->spectator;   // round SV1
         }
     }
     SrvGoCheck(s, nowNs);
     SrvRankedAtGo(s, nowNs);            // round R5C: a quit on SYNCING is a no-show too
+    SrvWatchers(s, nowNs);              // round SV1: each rider's spectators (the riders' HUD eye count)
     if (nowNs - s->loadSentNs >= 250000000ull) {
         s->loadSentNs = nowNs;
         SrvSendLoadState(s, nowNs);
@@ -1416,6 +1506,8 @@ int PcNetClientOpen(PcNetClient* c, const char* hostPort, uint32_t buildId, uint
     c->byeReason = -1;
     c->lockFrom = -1;
     c->watchFrom = -1;
+    c->watching = -1;               // round SV1: no rider shown yet
+    c->watchSent = -2;
     c->rate = 1.0;
     c->rttMs = -1.0;
     c->earlySpread = 0x7FFF;
@@ -1488,6 +1580,16 @@ void PcNetClientResume(PcNetClient* c, int slot, uint32_t token)
 void PcNetClientSpectate(PcNetClient* c)
 {
     c->spectate = 1;
+}
+
+void PcNetClientSetWatching(PcNetClient* c, int rider)
+{
+    c->watching = rider >= 0 && rider < kNetRiders ? rider : -1;
+}
+
+int PcNetClientWatchers(const PcNetClient* c, int rider)
+{
+    return c->watchersHeard && rider >= 0 && rider < kNetRiders ? c->watchers[rider] : 0;
 }
 
 namespace {
@@ -1827,6 +1929,14 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
                 fprintf(stderr, "[net] client: the server's answer: tick %d differs in groups %016llx\n", m.tick,
                         (unsigned long long)m.mask);
             }
+        } else if (type == kNetMsgWatchers) {
+            uint8_t n[kNetRiders];
+            if (PcNetReadWatchers(&b, n) && (!c->watchersHeard || memcmp(n, c->watchers, sizeof n))) {
+                memcpy(c->watchers, n, sizeof n);   // round SV1: each rider's spectators (the HUD's eye count)
+                c->watchersHeard = 1;
+                fprintf(stderr, "[net] client: spectators watching each rider: %d %d %d %d %d %d\n", n[0], n[1], n[2],
+                        n[3], n[4], n[5]);
+            }
         } else if (type == kNetMsgBye) {
             int why = 0;
             PcNetReadBye(&b, &why);
@@ -1935,6 +2045,14 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
         k = CliClock(nowNs);
         PcNetBufInit(&b, out, sizeof out, 0);
         CliSend(c, out, PcNetWriteLoading(&b, &k, c->loadPct), nowNs);
+    }
+    if (Own(c) < 0 && c->state >= kNetAccepted && c->state <= kNetStarted
+        && (c->watching != c->watchSent || nowNs - c->watchSentNs >= kNetWatchResendMs * 1000000ull)) {
+        c->watchSent = c->watching;     // round SV1: the rider this spectator shows (at once, then resent)
+        c->watchSentNs = nowNs;
+        k = CliClock(nowNs);
+        PcNetBufInit(&b, out, sizeof out, 0);
+        CliSend(c, out, PcNetWriteWatch(&b, &k, c->watching), nowNs);
     }
     if (c->lastRecvNs ? nowNs - c->lastRecvNs > 10000000000ull : nowNs - c->openNs > 120000000000ull) {
         fprintf(stderr, "[net] client: the server is silent: giving up\n");
@@ -2376,7 +2494,7 @@ int CliCap(PcNetClient* c)
 
 /**
  * The tick rate (DESIGN 4.1: +/-2% for the lead, down to -10% past the cap; the catch-up's fast-forward up to
- * kNetFastRate; a spectator kNetSpectateLag behind the server).
+ * kNetFastRate; a spectator near-live behind the server, round SV1).
  */
 double CliRate(PcNetClient* c, int tick, uint64_t nowNs)
 {
@@ -2384,7 +2502,12 @@ double CliRate(PcNetClient* c, int tick, uint64_t nowNs)
     double est = PcNetClientServerTick(c, nowNs), err, d, behind;
     int depth = tick - c->confirmed;
     if (c->ctrl == kNetCtrlWatch) {
-        d = (c->endTick >= 0 ? c->endTick + 1.0 : est - kNetSpectateLag) - tick;
+        // round SV1: near-live, as a finished rider watches since round SR (a round trip + kNetFinishLag ticks behind
+        // the server's estimate; was kNetSpectateLag, 3 s); spectLag > 0 a fixed lag (SSX3_NET_SPECTATE_LAG, tests)
+        const double period = c->start.periodNs ? c->start.periodNs / 1e6 : 16.683;
+        const int lag = c->spectLag > 0 ? c->spectLag
+                        : (c->rttMs > 0 ? (int)(c->rttMs / period + 0.999) : 3) + kNetFinishLag;
+        d = (c->endTick >= 0 ? c->endTick + 1.0 : est - lag) - tick;
         if (d > 30) {
             return d / 8 > fast ? fast : 1 + d / 8;
         }
@@ -2392,8 +2515,8 @@ double CliRate(PcNetClient* c, int tick, uint64_t nowNs)
             c->caughtUp = 1;        // (Watch's own use of the flag: the first time at the lag)
             c->st.catchUpMs = (uint32_t)((nowNs - c->catchUpNs) / 1000000ull);
             c->st.catchUpTicks2 = (uint32_t)tick;
-            fprintf(stderr, "[net] client: watching %d ticks behind the server from tick %d, after %u ms\n",
-                    kNetSpectateLag, tick, c->st.catchUpMs);
+            fprintf(stderr, "[net] client: watching %d ticks behind the server from tick %d, after %u ms\n", lag,
+                    tick, c->st.catchUpMs);
         }
         d *= 0.005;
         return 1.0 + (d > 0.05 ? 0.05 : d < -0.05 ? -0.05 : d);
