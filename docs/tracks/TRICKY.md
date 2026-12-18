@@ -529,7 +529,9 @@ random points of the same paths for control: -331 / -137 / 61, max 8,676):
 
 Group B: 9 (x4) = `finish` [verified: the distance left 0 at the main chain's end]; 300 (x5) = `fork` [verified].
 Dropped and listed in `unsupported`, with their counts: -1 x2, 1 x8, 2 x4, 3 x4, 4 x4, 5, 6, 8, 11 x9, 13 x2, 17,
-18 x2, 19 x2, 20 x3, 21 x2 (race-line markers SSX 3 does not need to run the race).
+18 x2, 19 x2, 20 x3, 21 x2 (race-line markers SSX 3 does not need to run the race). The music codes among them (0,
+1-6: zones 1-3, 8) go to the song packs' music markers instead (round MI5, MUSIC.md 9: the pack's MARKERS.INF, beside
+its songs; the course is unchanged).
 
 **The reference** (npiriou/ssx3-decomp-more; REFERENCE_REVIEW E2) passes Tricky's 101 and 103 through as SSX 3's 101
 (disable reset) and 103 (railslide) and drops 104 / 105. Its table **differs** from the one above and was not used:

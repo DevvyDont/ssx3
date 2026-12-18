@@ -451,7 +451,7 @@ Race lines (the rider's handler 0x107798, reached through the race line's event 
 | 13 | 0x107840 -> 0x136e58 | the lap marker: lowers the laps left and shows HUD message 13 ("FINAL LAP" at 2, else "%d LAPS TO GO", 0x1bc308) | Megaplex's lap gate (below) |
 | 12 | 0x10788c -> 0x10aca8 | a checkpoint: in the timed modes (game mode word 0x27ba88 = 3 or 5) it counts and adds the argument in seconds to the clock; in modes 2 / 4 it shows the rider's place | `checkpoints` (distance left, the argument as time_bonus; parallel lines' gates within 5 m merged as Tricky's, the largest argument). In SSX 3's race the base handler ignores them; slopestyle would add the time |
 | 19 | 0x19bf68 -> 0x19be68 | a fork, as on the AI paths | `fork` |
-| 1-9 | 0x107920 -> 0x207088 -> 0x228138 | a section index in an 8-channel table [I: the music's sections] | listed |
+| 1-9 | 0x107920 -> 0x207088 -> 0x228138 | the song's event code - 1, queued when a viewed rider enters it (0x1880f0) (MUSIC.md 9) | listed; the song packs' music markers (round MI5, MUSIC.md 9) |
 | 11 | 0x1079e4 -> 0x1f30f0 | flag words to 0x1f2d00 by the rider's character [I: a speech cue] | listed |
 | 22 | 0x1077d0 -> 0x130e40 | read only when the race object's +44 is set: Warmup's 12 events, arguments 1-12 [I: the warm-up's prompts] | listed |
 | 14, 17 | none found | Mesa holds 17 x 16 | listed |
