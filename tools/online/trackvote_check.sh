@@ -21,14 +21,25 @@
 #      bots say back and Go again: everyone went again, so the next vote starts at once (a vote from the lobby, an open
 #      Jam); TvRider1 votes on its screen, the bots vote the Marathon card (--marathon-share 1: every Race and Jam
 #      ballot has one): the Marathon Jam starts (the race server takes its descriptor, the game connects); RIDE s
-#      later the script ends it, the match lobby comes back, and TvRider1 leaves it with its screen's Leave.
+#      later the script ends it.
+#   3. (round ML) The match lobby comes back: the bots go again, TvRider1 stays on its lobby screen without pressing Go
+#      again (Back on its roster). At the timer (--again-wait 45 s after the first rider back) the next vote takes
+#      TvRider1 too (the hub: back without a pick; nobody left out): its lobby screen opens Match found's vote, it votes
+#      its first card (the bots the first card too), the Jam starts with all three; 30 s later the script ends it.
+#   4. (round ML) The match lobby comes back (the bots leave); TvRider1 watches race 3's replay from the Last match
+#      band (its Watch; SSX3_REPLAY_TEST pauses the view at its first tick and leaves it 45 s later): the game tells
+#      the hub (back {watching: true}), so the timer finds nobody back, closes the lobby and leaves TvRider1 out with
+#      "Your match lobby closed."; the watch ends on the Play tab with that note (not the lobby screen). The hub keeps
+#      every match's replay (--replays in DIR, as the box); race 3's server is told to exit after the host's end (a
+#      host-ended race's server stays at its menus until the hub's kill 60 s later, and a killed server writes no
+#      input log, so no replay).
 #
 #   tools/online/trackvote_check.sh --exe EXE --server SRV --out DIR [--port P] [--ride S]
 #
 # EXE: a host_build.py Linux ssx3_host with round TV2's screens; SRV: a host_build.py --target server ssx3_server,
 # both of one build id (the hub is this script's). DIR: the results, outside the repos (logs, the race servers'
 # folders; no disc data). The disc: SSX3_ISO, else the path in tools/.harness/iso_path. Linux only; 1 game client and
-# 1 race server at a time; only this script's own processes, stopped by PID. About 13 minutes. Exits 1 when a check
+# 1 race server at a time; only this script's own processes, stopped by PID. About 18 minutes. Exits 1 when a check
 # fails.
 set -u
 . "$(dirname "$0")/../pc/env.sh"   # FORK, WS, HARNESS, iso_path (tools/pc/env.sh)
@@ -69,8 +80,8 @@ start_hub() {   # start_hub LOG [flags]: the hub on PORT
     local log=$1
     shift
     python3 "$F/hub_stub.py" --port "$PORT" --exe "$SRV" --runs "$OUT/runs" --auto-approve 2 --device-interval 1 \
-        --ai-fill 20 --vote 15 --member-timeout 30 --marathon-share 1 --track-vote 15 --again-wait 45 "$@" \
-        >> "$log" 2>&1 &
+        --ai-fill 20 --vote 15 --member-timeout 30 --marathon-share 1 --track-vote 15 --again-wait 45 \
+        --replays "$OUT/replays" "$@" >> "$log" 2>&1 &
     HUB=$!
     sleep 2
 }
@@ -80,13 +91,14 @@ start_game() {  # start_game DIR STEPS: TvRider1's game client (its own folder: 
         SSX3_INTRO_MOVIES=0 SSX3_RACE_RESULTS=10 SSX3_NET_PAD="$OUT/ride.txt" SSX3_CTL="$1/ctl" \
         SSX3_SAVE_DIR="$1" SSX3_SETTINGS="$1/settings.ini" SSX3_CRASH_DIR="$1" SSX3_ONLINE=1 SSX3_ONLINE_HUB=http \
         SSX3_ONLINE_SERVICE="127.0.0.1:$PORT" SSX3_HUB_TEST="$2" \
+        SSX3_REPLAY_TEST="1:start,w45000:triangle" \
         SSX3_PAD_SCRIPT="900-+6:start,+300-+6:up,+60-+6:cross" timeout -s KILL 2400 "$EXE" > /dev/null \
         2>> "$1/client.log" ) &
     GAME=$!
 }
-start_bots() {  # start_bots LOG STOP: the two bots
+start_bots() {  # start_bots LOG STOP [AGAIN]: the two bots (going again from AGAIN match lobbies, then Leave)
     python3 "$F/hub_bots.py" --hub "http://127.0.0.1:$PORT" --roles tvbot1,tvbot2 --delay 3 --stop "$2" \
-        --trackvote jam --vote-for random,marathon --again 1 >> "$1" 2>&1 &
+        --trackvote jam --vote-for random,marathon,0 --again "${3:-1}" >> "$1" 2>&1 &
     BOTS=$!
 }
 stop_all() {    # the phase's game (its ctl's exit, then by PID), bots and hub
@@ -130,8 +142,9 @@ echo "== 1: a Jam of 3 votes on TvRider1's screen; the bots vote Random"
 c="$OUT/TvRider1"
 start_hub "$OUT/hub.log" --test-trackvote
 start_game "$c" "signin,name:TvRider1,picks:2.7.0,search,voting,sleep:2,focus:v0,press:confirm,raced:1,matchlobby,\
-sleep:2,press:alt,voting,sleep:2,focus:v0,press:confirm,raced:2,matchlobby,sleep:4,press:back,sleep:4,mark"
-start_bots "$OUT/bots.log" "$OUT/bots.stop"
+sleep:2,press:alt,voting,sleep:2,focus:v0,press:confirm,raced:2,matchlobby,voting,sleep:2,focus:v0,press:confirm,\
+raced:3,matchlobby,sleep:12,open:last,sleep:2,focus:lrw,press:confirm,sleep:4,mark"
+start_bots "$OUT/bots.log" "$OUT/bots.stop" 2
 hub() { grep -aqE "$1" "$OUT/hub.log"; }
 waitfor() { # waitfor SECONDS PATTERN: the hub's log has PATTERN (grep -E) within SECONDS
     local j
@@ -144,9 +157,10 @@ vote_secs() {    # vote_secs M: tvbot1 saw match M's vote decided 14-16.5 s afte
         | grep -oE '[0-9.]+ s after$' | grep -oE '^[0-9.]+')
     [ -n "$t" ] && python3 -c "import sys; sys.exit(0 if 14 <= float('$t') <= 16.5 else 1)"
 }
-end_race() {     # end_race N: after RIDE s of race N, the host's End match (its control file), its end waited for
+end_race() {     # end_race N [S]: after S (default RIDE) s of race N, the host's End match (its control file), its
+                 # end waited for
     local d
-    sleep "$RIDE"
+    sleep "${2:-$RIDE}"
     d=$(ls -d "$OUT"/runs/race"$1"_* | head -1)
     [ -n "$d" ] && echo end > "$d/server.ctl"
     waitfor 180 "race $1: the race is over" || echo "race $1 did not end"
@@ -157,7 +171,7 @@ marathon_jam() {    # marathon_jam N: race N's descriptor is a Marathon Jam's (r
     [ -n "$d" ] && grep -qx 'path 0' "$d/race.txt" && grep -qx 'mode 6' "$d/race.txt" \
         && grep -qE '^event (9|10|11)$' "$d/race.txt"
 }
-went_again() { [ "$(grep -ac 'back (200), Go again (200)' "$OUT/bots.log")" -ge 2 ]; }
+went_again() { [ "$(grep -ac 'back (200), Go again (200)' "$OUT/bots.log")" -ge "${1:-2}" ]; }
 waitfor 300 'match [0-9]+: Jam \(.*\): .*; the vote: ' || echo "no vote in 300 s"
 M1=$(grep -aoE 'match [0-9]+: Jam \(' "$OUT/hub.log" | head -1 | grep -oE '[0-9]+')
 waitfor 60 "match $M1: the vote ended" || echo "the vote did not end"
@@ -185,8 +199,8 @@ check "TvRider1's lobby screen after race $M1: back from the event (its back cal
     "grep -aq 'back from event $M1 (the lobby screen)' '$c/client.log' && grep -aq 'ui: match lobby: Go again' \
     '$c/client.log'"
 check "the hub: TvRider1 goes again from the match lobby" hub "lobby [A-Z0-9]+: TvRider1 goes again"
-check "match $M2: the lobby's three vote again (TvRider1 too; an open Jam)" hub \
-    "match $M2: lobby [A-Z0-9]+ goes again \(Jam\): .*TvRider1"
+check "match $M2: the lobby's three vote again (TvRider1 too; an open Jam), everyone picked (not the timer)" hub \
+    "match $M2: lobby [A-Z0-9]+ goes again \(Jam\): .*TvRider1.*; everyone picked; the vote: "
 waitfor 60 "match $M2: the vote ended" || echo "vote 2 did not end"
 check "match $M2: the vote ran its 15 s (not full: no early end)" vote_secs "$M2"
 check "match $M2: the Marathon card wins (2 votes)" hub \
@@ -201,10 +215,64 @@ check "race $M2: over after $RIDE s, TvRider1 riding it" bash -c "grep -aE 'race
 check "the match lobby after race $M2" hub "lobby [A-Z0-9]+: after race $M2 "
 check "TvRider1's Match found from the match lobby: its vote on its first card" cl \
     "match\.vote: vote $M2: Jam \(the match lobby's\), .*\(yours\)"
-for ((j = 0; j < 120; j++)); do grep -aq 'SSX3_HUB_TEST: mark$' "$c/client.log" && break; sleep 1; done
-check "TvRider1's steps ended (2 races back in the hub)" grep -aq 'SSX3_HUB_TEST: mark$' "$c/client.log"
-check "TvRider1 leaves the match lobby on its screen (Leave: the hub's again {yes: false})" bash -c \
-    "grep -aq 'ui: match lobby: leave' '$c/client.log' && grep -aqE 'lobby [A-Z0-9]+: TvRider1 leaves' '$OUT/hub.log'"
+echo "== 3: the match lobby again: TvRider1 stays Back (no Go again); the timer's next vote takes it"
+waitfor 240 "match [0-9]+: lobby [A-Z0-9]+ goes again \(Jam\): .*back without a pick" \
+    || echo "the lobby did not go again with a rider back"
+M3=$(grep -aoE 'match [0-9]+: lobby [A-Z0-9]+ goes again' "$OUT/hub.log" | sed -n 2p | grep -oE '^match [0-9]+' \
+    | grep -oE '[0-9]+')
+check "the match lobby of race $M2: both bots back and Go again" went_again 4
+check "TvRider1's lobby screen after race $M2: back from the event, no Go again (one Go again: race $M1's lobby)" \
+    bash -c "grep -aq 'back from event $M2 (the lobby screen)' '$c/client.log' \
+    && [ \"\$(grep -ac 'ui: match lobby: Go again' '$c/client.log')\" = 1 ] \
+    && [ \"\$(grep -acE 'lobby [A-Z0-9]+: TvRider1 goes again' '$OUT/hub.log')\" = 1 ]"
+check "match $M3: the timer's vote takes TvRider1, back without a pick (with the bots)" hub \
+    "match $M3: lobby [A-Z0-9]+ goes again \(Jam\): .*TvRider1.* \(back without a pick: TvRider1\); the timer, "
+check "match $M3: at the timer, 45-50 s after the first rider back (the hub's monotonic count), not at once" hub \
+    "match $M3: lobby [A-Z0-9]+ goes again .*; the timer, 4[5-9] s after the first rider back; the vote: "
+check "nobody left out of the match lobby (no late rider)" bash -c "! grep -aqE 'lobby [A-Z0-9]+: .* left out' \
+    '$OUT/hub.log' && ! grep -aq 'the late rider' '$c/client.log'"
+waitfor 60 "match $M3: the vote ended" || echo "vote 3 did not end"
+check "TvRider1's lobby screen opens the vote (Match found from the match lobby) and it votes its first card" bash -c \
+    "grep -aq 'ui: lobby: match found' '$c/client.log' && grep -aqE \
+    'match\.vote: vote $M3: Jam \(the match lobby.s\), .*\(yours\)' '$c/client.log'"
+check "match $M3: the first card wins (3 votes)" hub "match $M3: the vote ended: [^;]* 3, "
+waitfor 240 "race $M3: race.ready to " || echo "race $M3 not ready"
+check "race $M3: race.ready to its 3, TvRider1 in it" hub \
+    "race $M3: race.ready to (TvRider1|Tvbot1|Tvbot2), (TvRider1|Tvbot1|Tvbot2), (TvRider1|Tvbot1|Tvbot2)"
+end_race "$M3" 30
+check "race $M3: over after 30 s, TvRider1 riding it" bash -c "grep -aE 'race $M3: the race is over' \
+    '$OUT/hub.log' | grep -aq 'TvRider1'"
+check "the match lobby after race $M3" hub "lobby [A-Z0-9]+: after race $M3 "
+d=$(ls -d "$OUT"/runs/race"$M3"_* | head -1)
+[ -n "$d" ] && echo exit > "$d/server.ctl"     # (its input log at its exit: the replay; see the header's phase 4)
+waitfor 60 "race $M3: the server exited" || echo "race $M3's server did not exit"
+echo "== 4: TvRider1 watches race $M3's replay from the match lobby; the timer leaves it out, the lobby closed"
+clwait 120 'lobby [A-Z0-9]+: watching the replay' || echo "TvRider1's watch did not start"
+check "TvRider1 watches race $M3's replay from the Last match band (Watch; its back {watching: true})" bash -c \
+    "grep -aqE 'replays: watch [A-Z0-9]{4}-[A-Z0-9]{4} ' '$c/client.log' \
+    && grep -aqE 'lobby [A-Z0-9]+: watching the replay \(the hub: watching\)' '$c/client.log'"
+check "the hub keeps race $M3's replay (the server's input log)" bash -c "! grep -aqE \
+    'race $M3: replay [A-Z0-9-]+: the race server.s input log is not kept' '$OUT/hub.log'"
+check "the hub: TvRider1 watching (it was back; no Go again to clear)" hub \
+    "lobby [A-Z0-9]+: TvRider1 watches the replay \(back\)$"
+check "the bots leave the match lobby of race $M3 (their third: Leave)" bash -c \
+    "[ \"\$(grep -ac 'back (200), Leave (200)' '$OUT/bots.log')\" -ge 2 ]"
+waitfor 120 "lobby [A-Z0-9]+: TvRider1 left out" || echo "TvRider1 was not left out"
+check "the timer leaves TvRider1 out while it watches: nobody back, the lobby closed (no next vote, no search)" \
+    bash -c "grep -aqE 'lobby [A-Z0-9]+: TvRider1 left out \(watching\): the lobby closed' '$OUT/hub.log' \
+    && [ \"\$(grep -acE 'match [0-9]+: lobby [A-Z0-9]+ goes again' '$OUT/hub.log')\" = 2 ] \
+    && ! grep -aq 'Too few riders to go again' '$OUT/hub.log'"
+clwait 180 'back from replay ' || echo "TvRider1's watch did not end"
+check "the watch ends on the Play tab (its match lobby gone), not the lobby screen" cl \
+    "back from replay [A-Z0-9]{4}-[A-Z0-9]{4}: left; the Play tab \(the match lobby is gone\)"
+check "the game took the hub's lobby.left as the late rider's note (left out while watching)" cl \
+    "lobby left: Your match lobby closed\. \(the late rider's note\)"
+check "the Play tab's note: the hub's words, Your match lobby closed." clwait 30 \
+    "ui: the late rider's note: Your match lobby closed\.$"
+check "the game never reported back from that watch (the lobby was gone)" bash -c \
+    "! grep -aq 'back from the replay (the hub: back)' '$c/client.log'"
+clwait 60 'SSX3_HUB_TEST: mark$' || true
+check "TvRider1's steps ended (3 races and a watch back in the hub)" cl 'SSX3_HUB_TEST: mark$'
 touch "$OUT/bots.stop"
 echo exit > "$c/ctl"
 for ((j = 0; j < 30; j++)); do kill -0 "$GAME" 2>/dev/null || break; sleep 1; done
