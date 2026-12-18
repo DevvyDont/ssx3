@@ -322,6 +322,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
         char* RiderMetrix = (char*)pRider->mMetrix;
         if (pRider->mViewIndex < numViews) {
             int currRenderFlags = (self->f3CC & ~pCurrRiderInfo->f80) | pCurrRiderInfo->f84;
+            PC_HOOK(net_panel_flags, (int)RiderIndex, &currRenderFlags);   // PC: a spectator's computer (pc/net)
             if (currRenderFlags & 0x100000) {
                 if (pCurrRiderInfo->f88 == 2) {
                     func_0021F660(self, pHUDDef, pCurrRiderInfo, RiderIndex, 1);

@@ -104,6 +104,7 @@
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/input.h"
 #include "../../host/plat/settings.h"
+#include "../ui/ui.h"
 #include "colours.h"
 #include "format.h"
 #include "match.h"
@@ -130,6 +131,9 @@ extern "C" void drawTextPictLine(tTextPictLine* self, float* pos, float* scale, 
 void GfxWorldMarkBegin(const void* key, const float anchor[3], const float toLayout[4][4]);   // host/gfx/gfxdraw.h
 void GfxWorldMarkEnd();
 extern "C" void PcViewTraceInit(void);                  // pc/net/viewtrace.cpp (round SR, tests)
+extern "C" void PcNetWatchReport(int rider);            // pc/net/netgame.cpp (round SV1: the riders' eye counts)
+extern "C" int PcNetWatchers(void);                     // pc/net/netgame.cpp (round SV1: this rider's spectators)
+extern "C" int cRenderToggles_m_DisableHUD;             // the debug menu's HUD toggle (thumbnail shots, free camera)
 
 extern cGraphicsMan* sSpecGrMan __asm__("GrMan");
 extern sDrawState sSpecDefaultDrawState __asm__("sDrawState_s_defaultDrawState");
@@ -163,6 +167,10 @@ enum {
 /// bottom at 450, a line about 16 high, wrapping upwards: two lines reach 418). 34 higher clears both, with no other
 /// element of a race's HUD between (the boost meter and the course-progress strip are at the sides).
 const float kPromptY = 368.0f, kButtonsY = 384.0f;
+/// Round SV1: the eye count's place (pc/ui's canvas, 1080 high): right of the race clock, on its line. The clock is
+/// centred (about 59 game pixels each side of the centre, rows 20-35 of 448); under it the game puts its combo
+/// ("2X COMBO", rows 45-75: a first try there sat on it), the corners hold the place, the points and the uber meter.
+const float kEyeDx = 170.0f, kEyeY = 42.0f;
 const float kHeadUp = 150.0f;   ///< the tag's anchor above the rider's position (world z units; on frames)
 const float kFigureUp = 30.0f;  ///< round N3K: the anchor above a cut-scene figure's head bone (world z units)
 const float kTagScale = 0.42f;  ///< the tag's size at 100%, of the pop-out element's
@@ -210,7 +218,9 @@ struct {
     int race;                   ///< the race (PcRaceNumber) the rest is for
     int heat;                   ///< round HT1: and its heat (PcNetMatchHeat)
     int pick;                   ///< round SR (tests): a "T:N" test's rider N + 1 not yet used (0: none)
-} s = {-1, -1, -1, 0, 0, 0, -1, {}, 0, -2, 0, {}, 0, 0, 0, 0, 0};
+    int leader;                 ///< round SV1: a live spectator's first view taken at the race's start (the leader)
+    int reported;               ///< round SV1: the rider last told to the server (PcNetWatchReport), -2 none
+} s = {-1, -1, -1, 0, 0, 0, -1, {}, 0, -2, 0, {}, 0, 0, 0, 0, 0, 0, -2};
 
 /** Round SP: a switch between riders far apart, this machine's presentation (first runs, wall clock). */
 enum eFade { kFadeNone, kFadeOut, kFadeBlack, kFadeIn };
@@ -254,9 +264,21 @@ void Reset()
     s.press = 0;
     s.nHist = 0;
     s.applied = -2;
+    s.leader = 0;
+    s.reported = -2;
     for (int i = 0; i < s.nTests; i++)
         s.tests[i].done = 0;
     memset(&sFade, 0, sizeof sFade);
+}
+
+/**
+ * Round SV1: this machine presents a race it does not ride: the replay viewer (RP1), or a live spectator (its local
+ * slot only presented, pc/net/race PcRaceSpectator). Both spectate from the first tick, round every rider and name the
+ * rider shown.
+ */
+bool Viewer()
+{
+    return PcReplayViewOn() || PcRaceSpectator();
 }
 
 /** Round HT1: the state is the race's and the heat's under way; a new race or heat starts it again. */
@@ -390,7 +412,7 @@ int Next(cAI* ai, const cRider* me, int from, int dir)
 {
     int order[kPcRaceSlots], n = 0;
     for (int i = 0; i < kPcRaceSlots; i++)
-        if (Racing(ai, i, PcReplayViewOn() ? 0 : me))     // round RP1: a viewer's local rider is one of them
+        if (Racing(ai, i, Viewer() ? 0 : me))     // round RP1: a viewer's local rider is one of them (SV1: too)
             order[n++] = i;
     if (!n)
         return -1;
@@ -584,7 +606,7 @@ void Apply(cGame* game, cAI* ai, cRider* me, int tick)
     cChaseCameraController* chase = cam ? cam->ChaseController : 0;
     if (chase && chase->Target && chase->Target->Rider != to) {
         cam->switchChaseControllerTargetRider(to);
-        if (to != me || (PcReplayViewOn() && me->mFinishTime < 0.0f))
+        if (to != me || (Viewer() && me->mFinishTime < 0.0f))
             chase->switchCamera_EndPostRace();  // the player's riding camera (from the end-of-race one; round RP1: a
                                                 // viewer's local rider still riding too)
         else
@@ -619,7 +641,7 @@ void Apply(cGame* game, cAI* ai, cRider* me, int tick)
             Label(ai, shown, label, sizeof label);
         HostLog("spectate", "race tick %d, frame %d: %s%s", tick, sSpecGrMan ? sSpecGrMan->getCurrentFrameCount() : -1,
                 shown >= 0         ? "watching "
-                : PcReplayViewOn() ? "back to the local rider"
+                : Viewer()         ? "back to the local rider"
                                    : "back to the local rider's finish",
                 label);
         s.applied = shown;
@@ -808,7 +830,7 @@ extern "C" void PcNetSpectateTick(struct cGame* game)
     Sync();                                     // a new race or heat (a reload keeps both and the choices by tick)
     if (!PcRollbackResimulating() && tick != s.lastTick) {
         s.lastTick = tick;
-        const int view = PcReplayViewOn();      // round RP1: a replay viewer watches from the first tick
+        const int view = Viewer();      // round RP1: a replay viewer watches from the first tick (SV1: a spectator)
         const int wait = view ? 0 : kPromptTicks;
         if (s.finishTick < 0 && (view || me->mFinishTime >= 0.0f || (s.from > 0 && tick >= s.from))) {
             s.finishTick = tick;
@@ -822,16 +844,37 @@ extern "C" void PcNetSpectateTick(struct cGame* game)
         if (w >= 0 && !Racing(ai, w, me))
             w = Next(ai, me, w, 1);             // it finished: the next one still racing, or none
         const bool cooling = Cooling();         // round SP: the press waits (kept) until the cooldown's end
+        if (PcRaceSpectator() && !s.leader && ai->CurrentAIState == AIS_Race) {
+            // round SV1: a live spectator shows its presented slot until the race's start, then the leader (unless
+            // a press or a pick of its own came first)
+            s.leader = 1;
+            const int l = Next(ai, me, -1, 1);
+            const bool take = w < 0 && !s.press && !s.pick && l >= 0 && ai->Riders[l] != me;
+            if (take)
+                w = l;
+            HostLog("spectate", "race tick %d: the race's start: the leader is rider %d (%s)", tick, l,
+                    take ? "shown" : w >= 0 || s.press || s.pick ? "the spectator chose" : "the presented one");
+        }
         if (s.finishTick >= 0 && tick >= s.finishTick + wait && s.press && !cooling)
             w = Next(ai, me, w < 0 && view ? RiderIndex(ai, me) : w, s.press);    // (a viewer: from its own rider)
         if (view && w >= 0 && ai->Riders[w] == me)
             w = -1;                             // round RP1: the local rider is its own view
         if (s.finishTick >= 0 && s.pick > 0 && Racing(ai, s.pick - 1, me) && !cooling)
             w = s.pick - 1;                     // round SR: a "T:N" test (round SP: it waits as a press does)
+        else if (s.finishTick >= 0 && s.pick > 0 && view && Racing(ai, s.pick - 1, 0) && !cooling)
+            w = -1;                             // round SV1: a viewer's own (presented) rider: its own view
         if (!cooling)
             s.press = s.pick = 0;
         s.watched = w;
         Switch(ai, me, tick, was, w);
+        if (PcRaceSpectator()) {
+            // round SV1: the rider shown, for the riders' eye counts (WATCH; presentation only)
+            const int c = ChoiceAt(tick), shown = c >= 0 ? c : RiderIndex(ai, me);
+            if (shown != s.reported) {
+                s.reported = shown;
+                PcNetWatchReport(shown);
+            }
+        }
     }
     Apply(game, ai, me, tick);
 }
@@ -914,6 +957,27 @@ extern "C" void PcHook_net_tracker_rider(int panel, struct cRider** rider)
         *rider = ai->Riders[watched];
 }
 
+/**
+ * Hook net_panel_flags (cOVStateHUD1P::onRender2D, a panel's render flags just worked out; round SV1). A watched
+ * computer leaves the HUD's panel the presented rider's (Apply: a computer has no cRiderMetrix): for a live spectator
+ * that is a stranger's place, points, speed, boost and meters, so they are hidden while it watches a computer. The
+ * race clock and the course-progress tracker (net_tracker_rider: the watched rider's) are drawn outside these flags
+ * and stay. Presentation only.
+ * @param panel the HUD panel (0: the one view's)
+ * @param flags the panel's render flags (cleared)
+ */
+extern "C" void PcHook_net_panel_flags(int panel, int* flags)
+{
+    cGame* game;
+    cAI* ai;
+    if (panel != 0 || !flags || !PcRaceSpectator() || !RaceShown(game, ai))
+        return;
+    Sync();
+    const int watched = ChoiceAt(PcRaceTick());
+    if (watched >= 0 && watched < kPcRaceSlots && ai->Riders[watched] && SlotOf(ai, ai->Riders[watched]) < 0)
+        *flags = 0;
+}
+
 extern "C" void PcNetHudUnder(struct cUIState* state)
 {
     cGame* game;
@@ -990,7 +1054,7 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
         // figures, every rider in it (a computer's tag its character's name)
         const bool figure = r && r->mIsInNIS;
         // round RP1: a viewer's local rider is a rider like the others: its tag shows while another is watched
-        const bool own = r == me && (!PcReplayViewOn() || watched < 0);
+        const bool own = r == me && (!Viewer() || watched < 0);
         if (!r || (podium ? !figure : slot < 0 || (own && !figure && !preRace)) || ri == watched)
             continue;
         float d[3] = {0.0f, 0.0f, 0.0f};
@@ -1029,12 +1093,51 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
         End2D();
 }
 
+namespace {
+int sEyeHud;                    ///< round SV1: the HUD state drew since the last game_render_top
+} // namespace
+
+extern "C" void PcNetWatchersDraw(void)
+{
+    const int hud = sEyeHud;
+    sEyeHud = 0;
+    cGame* game;
+    cAI* ai;
+    const int n = hud && !PcRaceSpectator() && !PcReplayViewOn() && RaceShown(game, ai) ? PcNetWatchers() : 0;
+    static int shown = -1;
+    if (hud && n != shown && (n > 0 || shown > 0)) {
+        if (n > 0)
+            HostLog("spectate", "race tick %d: the HUD's eye count: %d watching", PcRaceTick(), n);
+        else
+            HostLog("spectate", "race tick %d: the HUD's eye count: hidden (nobody watching)", PcRaceTick());
+    }
+    if (hud)
+        shown = n;
+    if (n <= 0 || cRenderToggles_m_DisableHUD)
+        return;
+    // a dark chip (it reads over snow) with an eye (a ringed pill and its iris) and the count, right of the race
+    // clock (kEyeDx from the centre, as the HUD's own clock is centred)
+    char num[8];
+    snprintf(num, sizeof num, "%d", n);
+    PcUiBegin();
+    const float ts = 34.0f, tw = PcUiTextWidth(ts, num), h = 48.0f, w = 14.0f + 46.0f + 10.0f + tw + 16.0f;
+    const PcUiRect chip = {0.5f * PcUiWidth() + kEyeDx, kEyeY, w, h};
+    PcUiBox(chip, 0x99000000u, 0x99000000u, false, h * 0.5f, 0, 0.0f);
+    const PcUiRect eye = {chip.x + 14.0f, chip.y + 12.0f, 46.0f, 24.0f};
+    PcUiBox(eye, 0, 0, false, 12.0f, kPcUiWhite, 3.5f);
+    PcUiCircle(eye.x + 23.0f, eye.y + 12.0f, 7.5f, kPcUiWhite, 0, 0.0f);
+    PcUiText(eye.x + 46.0f + 10.0f, chip.y + 0.5f * (h - ts), ts, kPcUiWhite, num, kPcUiBold);
+    PcUiEnd();
+}
+
 extern "C" void PcNetSpectateRender(struct cUIState* state)
 {
     cGame* game;
     cAI* ai;
     if (!state || !RaceShown(game, ai))
         return;
+    if (state == Hud(game))
+        sEyeHud = 1;                            // round SV1: the HUD drew this frame (PcNetWatchersDraw's eye count)
     Sync();                                     // (a heat's restart: no prompt before its own finish)
     if (s.finishTick < 0)
         return;
@@ -1045,7 +1148,7 @@ extern "C" void PcNetSpectateRender(struct cUIState* state)
     PcNetDrawBlackUnderHud(FadeAlpha());
     cRider* me = LocalRider(ai);
     int tick = PcRaceTick();
-    if (!h->mpHUDFont || !me || tick < s.finishTick + (PcReplayViewOn() ? 0 : kPromptTicks))
+    if (!h->mpHUDFont || !me || tick < s.finishTick + (Viewer() ? 0 : kPromptTicks))
         return;
     // round SP: a fade-out names the rider it leads to (the view still the old one)
     int watched = sFade.phase == kFadeOut ? sFade.target : ChoiceAt(tick);
@@ -1053,11 +1156,15 @@ extern "C" void PcNetSpectateRender(struct cUIState* state)
         return;                                 // nobody left to watch
     unsigned char rgb[3] = {255, 255, 255};
     char line[48];
-    if (PcReplayViewOn()) {                     // round RP1: the viewer names the rider shown, its own one too
+    if (Viewer()) {                             // round RP1: the viewer names the rider shown, its own one too
         const int shown = watched >= 0 ? watched : RiderIndex(ai, me);
         if (shown < 0)
             return;
-        Label(ai, shown, line, sizeof line);
+        char label[24];
+        Label(ai, shown, label, sizeof label);
+        // round SV1: a live spectator's line says so ("SPECTATING <NAME>"); the replay viewer's is the name (its
+        // own REPLAY chip says the rest)
+        snprintf(line, sizeof line, PcRaceSpectator() ? "SPECTATING %s" : "%s", label);
         int slot = SlotOf(ai, ai->Riders[shown]);
         if (slot >= 0)
             PcNetSlotColour(slot, rgb);

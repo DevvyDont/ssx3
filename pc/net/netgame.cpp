@@ -89,6 +89,15 @@
 // holds the last picture for the results card; restart loads the race again. Its pace (pause, speed, skip) is
 // pc/net/replayview.cpp's. The race server's logs are version 2: a motion hash beside each state hash.
 //
+// Round SV1 (docs/online/SPECTATORS.md): a client whose accept says spectator (a hub token's slot 0xFF, or
+// SSX3_NET_SPECTATE=1's connect in the plain test mode) is a live spectator: it loads the race with a human slot as
+// its presented one (SSX3_NET_SPECTATE_SLOT=N, tests; else slot 0), every slot's input from the server's frames (the
+// device never read for it: PcRaceTickInput finds each tick's input fed), and pc/net/spectate presents it as the replay
+// viewer does (L1 / R1 round every rider from the first tick; the leader at the race's start). It watches near-live
+// (a round trip + 3 ticks; SSX3_NET_SPECTATE_LAG=N, tests: N ticks), says which rider it shows (WATCH: the riders'
+// eye counts, PcNetWatchers), never rumbles, marks no row of its own in the results, and its pause menu's Quit
+// reads Stop Watching. A hub race's spectator that desyncs watches on unchecked (no reload in place).
+//
 // Round NC (docs/online/SESSION.md section 40): a client coalesces its rollbacks (CoTop / CoDefer: a correction's
 // rollback at most every k ticks, k adaptive 1-4 from the measured cost, at most one per drawn picture, and at once
 // wherever the confirmed state is needed); SSX3_NET_COALESCE=0 does every correction at once (as before), 1-4 a fixed
@@ -192,6 +201,9 @@ struct Net {
     int loggedDesync[kNetMaxSlots];
     int resyncing;              ///< client: a desync's reload is under way
     int spectate, ring, pump, exitAt, hitch[4][2], nHitch, desync[4];
+    int spectEnv;               ///< round SV1: SSX3_NET_SPECTATE (the plain test mode's spectator connect)
+    int liveSlot;               ///< round SV1: SSX3_NET_SPECTATE_SLOT: the slot a spectator presents (-1: slot 0)
+    int spectLag;               ///< round SV1: SSX3_NET_SPECTATE_LAG: a spectator's fixed lag in ticks (0: near-live)
     int desyncRel[4];           ///< round N4B: SSX3_NET_DESYNC's "f+N" (N; -1: an absolute tick)
     int desyncHeat[4];          ///< round HD: SSX3_NET_DESYNC's "h+N": N ticks after heat 2's (a later heat's) start
     int desyncDone;             ///< round N5: the SSX3_NET_DESYNC entries that fired (bit k; a hub's next race: off)
@@ -1326,6 +1338,7 @@ int Open()
             g.cli->capFixed = !strcmp(cap, "adaptive") ? kNetCapAdaptive : atoi(cap) > 0 ? atoi(cap) : kNetPredictCap;
         }
         g.cli->holdDepth = g.ring - 2;
+        g.cli->spectLag = g.spectLag;       // round SV1: 0, near-live (a test's fixed lag otherwise)
     }
     g.lastClosed = g.lastBegun = -1;
     if (g.pump && pthread_create(&g.pumpThread, NULL, Pump, NULL) != 0) {
@@ -2515,6 +2528,12 @@ void ClientFrame(struct cGame* game, uint64_t now)
         PcNetClientWatchOn(c, "our rider has finished, and no snapshot can be put back");
         return;
     }
+    if (g.started && game && PcNetClientResyncWanted(c) && !g.resyncing && g.hub && g.spectate) {
+        // round SV1: a hub race's spectator cannot reload in place either (below), and leaving would end its watch:
+        // it reports nothing that counts (the server's simulation is the race), so it watches on unchecked
+        PcNetClientWatchOn(c, "a hub race's spectator: no reload in place");
+        return;
+    }
     if (g.started && game && PcNetClientResyncWanted(c) && !g.resyncing && g.hub) {
         // round N5: a hub race cannot be reloaded in place: the real front end starts a race only through the hub's
         // hand-off, and its return takes the screen (the reload stalled there, and the race's end then closed the
@@ -2560,6 +2579,10 @@ void ClientFrame(struct cGame* game, uint64_t now)
                 return;
             }
             g.numSlots = c->acc.numSlots;
+            if (c->acc.slot == kNetSpectator && !g.spectate) {
+                g.spectate = 1;     // round SV1: the accept decides (a hub token's slot 0xFF), not the environment
+                fprintf(stderr, "[net] client: the accept says spectator: watching, no rider of our own\n");
+            }
             if (!g.spectate) {
                 PcRollbackOnline(g.ring);
                 g.tooDeep = 0;      // round HD: the rollback's count of rollbacks past the ring is the race's now
@@ -2569,7 +2592,19 @@ void ClientFrame(struct cGame* game, uint64_t now)
             if (!g.resyncing) {
                 WriteResume(c);
             }
-            g.loaded = PcRaceLoad(&d, c->acc.slot < kNetMaxSlots ? c->acc.slot : -1);
+            if (c->acc.slot < kNetMaxSlots) {
+                g.loaded = PcRaceLoad(&d, c->acc.slot);
+            } else {
+                // round SV1: a live spectator presents a human slot (the replay viewer's way: its camera, HUD and
+                // sounds; its inputs from the server's frames, as every slot's); pc/net/spectate shows any rider
+                const int shown = g.liveSlot >= 0 && g.liveSlot < d.humans ? g.liveSlot : 0;
+                g.loaded = PcRaceLoad(&d, shown);
+                if (g.loaded) {
+                    PcRaceSetSpectator(1);
+                    fprintf(stderr, "[net] client: a live spectator: slot %d presented (its inputs from the frames)\n",
+                            shown);
+                }
+            }
             g.loadNs = now;
             g.cover = g.coverQuiet = 0;     // round RJ: per load (PcNetCoverCatchUp at its end)
             g.coverPics = g.coverFrames = 0;
@@ -2696,6 +2731,10 @@ void ClientFrame(struct cGame* game, uint64_t now)
                     g.sampleNs = 0;
                 }
             }
+        } else if (PcNetGlueInputsLive(game)) {
+            float dev[kNetButtons];
+            PcNetGlueDevicePad(dev);
+            PcNetPauseNeutral(dev, kNetButtons);    // round SV1: a spectator's pause menu (its tests; nothing sent)
         }
         for (s = 0; s < g.numSlots; s++) {
             PcNetClientInput(c, s, t, &p);
@@ -2884,7 +2923,9 @@ void ReadOptions()
 {
     const char* e;
     int i;
-    g.spectate = (e = getenv("SSX3_NET_SPECTATE")) && atoi(e) > 0;
+    g.spectate = g.spectEnv = (e = getenv("SSX3_NET_SPECTATE")) && atoi(e) > 0;
+    g.liveSlot = (e = getenv("SSX3_NET_SPECTATE_SLOT")) && *e ? atoi(e) : -1;     // round SV1 (tests)
+    g.spectLag = (e = getenv("SSX3_NET_SPECTATE_LAG")) && atoi(e) > 0 ? atoi(e) : 0;
     g.ring = (e = getenv("SSX3_NET_RING")) && atoi(e) >= 8 ? atoi(e) : kRollbackDepth;
     g.pump = !((e = getenv("SSX3_NET_PUMP")) && !atoi(e));
     g.finishWatch = !((e = getenv("SSX3_NET_FINISH_WATCH")) && !atoi(e));     // round SR
@@ -3164,6 +3205,33 @@ extern "C" int PcNetEndUnchecked(void)
     return sEndUnchecked;
 }
 
+/**
+ * Round SV1 (pc/net/spectate.cpp): the live spectator shows rider @p rider (cAI::Riders index, -1 none): WATCH tells
+ * the server (presentation only: the riders' eye counts). No-op without a spectator session.
+ */
+extern "C" void PcNetWatchReport(int rider)
+{
+    pthread_mutex_lock(&g.mu);
+    if (g.mode == kClient && g.cli && g.cli->acc.slot == kNetSpectator && g.cli->watching != rider) {
+        PcNetClientSetWatching(g.cli, rider);
+        fprintf(stderr, "[net] client: the spectator shows rider %d\n", rider);
+    }
+    pthread_mutex_unlock(&g.mu);
+}
+
+/**
+ * Round SV1: the spectators watching this machine's own rider, as the race server last said (WATCHERS); 0 for a
+ * spectator, the server, a replay or offline.
+ */
+extern "C" int PcNetWatchers(void)
+{
+    const PcNetClient* c = g.cli;
+    if (g.mode != kClient || !c || c->acc.slot >= kNetMaxSlots || c->acc.slot >= c->acc.numSlots) {
+        return 0;
+    }
+    return PcNetClientWatchers(c, c->acc.slotRider[c->acc.slot]);
+}
+
 extern "C" int PcNetIsServer(void)
 {
     return g.mode == kServer && !g.viewer;      // round RP1: a viewer presents as a client does
@@ -3234,7 +3302,8 @@ extern "C" void PcNetClientQuit(const char* why)
 {
     pthread_mutex_lock(&g.mu);
     if (g.mode == kClient && g.cli) {
-        fprintf(stderr, "[net] client: %s: the session ends; the server's bot takes our slot\n", why);
+        fprintf(stderr, "[net] client: %s: the session ends; %s\n", why,
+                g.spectate ? "the goodbye frees our spectator place" : "the server's bot takes our slot");
         HostSetVblankRate(1.0);
         PcNetGlueDiscard(0);
         Finish("the player's quit");
@@ -3473,8 +3542,9 @@ extern "C" int PcNetHubArmed(void)
 
 extern "C" int PcNetHubConnect(const char* server, const unsigned char* token, int tokenBytes, int slot)
 {
-    if (!g.armed || g.mode != kOff || !server || !token || tokenBytes != kSecTokenBytes || slot < 0
-        || slot >= kNetMaxSlots || !PcSecAvailable()) {
+    const int spectator = slot == kNetSpectator || slot == -1;     // round SV1: a spectator's token (slot 0xFF)
+    if (!g.armed || g.mode != kOff || !server || !token || tokenBytes != kSecTokenBytes
+        || (!spectator && (slot < 0 || slot >= kNetMaxSlots)) || !PcSecAvailable()) {
         fprintf(stderr, "[net] hub: no race session (%s)\n", !g.armed ? "not armed: online_hub is not http at boot"
                 : g.mode != kOff ? "a session runs" : !PcSecAvailable() ? "this build has no crypto" : "no token");
         return 0;
@@ -3485,11 +3555,16 @@ extern "C" int PcNetHubConnect(const char* server, const unsigned char* token, i
     g.hubTokenSet = 1;
     snprintf(g.hubAddr, sizeof g.hubAddr, "%s", server);
     g.addr = g.hubAddr;
-    g.wantSlot = slot;
+    g.wantSlot = spectator ? -1 : slot;
+    g.spectate = spectator || g.spectEnv;   // round SV1: (the accept says so too: the token decides)
     g.hub = 1;
     g.mode = kClient;
     pthread_mutex_unlock(&g.mu);
-    fprintf(stderr, "[net] hub: a race session to %s, slot %d\n", server, slot);
+    if (spectator) {
+        fprintf(stderr, "[net] hub: a race session to %s, a spectator\n", server);
+    } else {
+        fprintf(stderr, "[net] hub: a race session to %s, slot %d\n", server, slot);
+    }
     return 1;
 }
 

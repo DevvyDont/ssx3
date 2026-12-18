@@ -77,6 +77,8 @@ const char* Silence()
         return "spectating";
     if (PcReplayViewOn())
         return "a replay";          // round RP1: the camera goes from rider to rider (docs/online/REPLAYS.md 5.3)
+    if (PcRaceSpectator())
+        return "a spectator";       // round SV1: as a replay (its camera goes from rider to rider)
     return 0;
 }
 

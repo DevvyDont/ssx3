@@ -35,6 +35,7 @@
 #include "ui/uistatestack.h"
 #include "race.h"
 #include "../classic.h"
+#include "../hub/hub.h"
 #include "../../host/plat/input.h"
 
 extern "C" int PcNetClientRacing(void);                         // pc/net/netgame.cpp
@@ -97,6 +98,7 @@ enum {
  */
 char kEndIcon[] = "rstarticon";
 const char kEndLabel[] = "End Match";  ///< the rows' case ("Return", "Options", "Quit")
+const char kStopLabel[] = "Stop Watching";  ///< round SV1: a live spectator's Quit (back to the lobby)
 const float kBackdropAlpha = 0.45f; ///< the PDA template (the full-screen MComm backdrop) over the live race
 const float kMenuAlpha = 0.9f;      ///< the menu's own screens (the rows, Options)
 
@@ -216,10 +218,25 @@ void EndIcon(const int* options, int count)
             gMenuItemIcons[kOptQuitOnline] = kEndIcon;
 }
 
+/**
+ * Round SV1: a live spectator is the private lobby's host (the hub's lobby says so; its slot is only presented, so the
+ * descriptor's host slot is not it). Its End match goes through the hub (POST /v1/lobbies/{id}/end), as the race
+ * server takes no END request from a spectator.
+ */
+int SpectatorHost()
+{
+    if (!PcRaceSpectator() || !PcHubEnabled())
+        return 0;
+    const PcHubMember* you = PcHubLobbyYou();
+    return you && you->host;
+}
+
 /** Round OL1a: the private lobby's host's own online race (End match is its pause menu's). */
 int HostRacing()
 {
-    return PcNetClientRacing() && PcNetMatchIsHost(PcRaceLocalSlot());
+    if (!PcNetClientRacing())
+        return 0;
+    return PcRaceSpectator() ? SpectatorHost() : PcNetMatchIsHost(PcRaceLocalSlot());
 }
 
 /**
@@ -341,14 +358,16 @@ extern "C" void PcHook_pause_menu(int* options, int* count)
  */
 extern "C" void PcHook_pause_menu_text(void* screen, int* options, int count)
 {
-    if (!(sEndRow || sTestRows) || !screen || !options)
+    const bool stop = PcRaceSpectator() && PcNetClientRacing();    // round SV1: a spectator's Quit: Stop Watching
+    if (!(sEndRow || sTestRows || stop) || !screen || !options)
         return;
     char name[2] = {0, 0};
     for (int i = 0; i < count && i < 8; i++) {
         name[0] = (char)('0' + i);
-        cUIThing* row = options[i] == kOptQuitOnline ? cUIScreen_getObjectByHashName(screen, GetHashValue32(name)) : 0;
+        const char* label = options[i] == kOptQuitOnline ? kEndLabel : options[i] == kOptQuit && stop ? kStopLabel : 0;
+        cUIThing* row = label ? cUIScreen_getObjectByHashName(screen, GetHashValue32(name)) : 0;
         if (row)
-            cUIText_setAsciiString((cUIText*)row, kEndLabel);   // round PM (fork issue #45): was "END MATCH"
+            cUIText_setAsciiString((cUIText*)row, label);       // round PM (fork issue #45): was "END MATCH"
     }
 }
 
@@ -391,8 +410,12 @@ extern "C" int PcHook_net_end_yes(int type)
     if (!EndAsked(type))
         return 0;
     sEndAsk = 0;
-    if (!PcRollbackResimulating())
+    if (!PcRollbackResimulating() && PcRaceSpectator()) {
+        PcHubLobbyEnd();            // round SV1: a spectator host's End match: the hub ends it (the race server's ctl)
+        fprintf(stderr, "[net] client: End match: the spectator host asks the hub\n");
+    } else if (!PcRollbackResimulating()) {
         PcNetRequestEnd();
+    }
     return 1;
 }
 
@@ -411,8 +434,9 @@ extern "C" int PcHook_pause_quit(int option)
         sEndAsk = 1;                // round OL1a: End match: the game's yes / no dialog (net_end_title, net_end_yes)
         return 0;
     }
-    PcNetClientQuit("Quit from the pause menu");
-    PcRaceLeave("Quit from the pause menu");
+    const char* why = PcRaceSpectator() ? "Stop Watching from the pause menu" : "Quit from the pause menu";
+    PcNetClientQuit(why);           // (round SV1: a spectator's goodbye frees its place on the server)
+    PcRaceLeave(why);
     return 1;
 }
 

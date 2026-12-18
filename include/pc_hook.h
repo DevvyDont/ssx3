@@ -343,6 +343,11 @@ PC_HOOK_DECL(net_radar, (int phase, int rider, int viewer, int* icon, struct tBx
  * replaced by the rider the tracker shows. An online spectator watching a computer keeps the local rider's panel (a
  * computer has no cRiderMetrix), so its tracker showed the local rider's finished progress (100%). */
 PC_HOOK_DECL(net_tracker_rider, (int panel, struct cRider** rider));
+/* Round SV1 (pc/net/spectate.cpp; docs/online/SPECTATORS.md): net_panel_flags (cOVStateHUD1P::onRender2D, panel
+ * @p panel's render flags just worked out): *flags may be cleared. A live spectator watching a computer keeps the
+ * presented rider's panel (a computer has no cRiderMetrix): its place, points, speed and meters are another rider's,
+ * so they are hidden (the clock and the course-progress tracker stay). */
+PC_HOOK_DECL(net_panel_flags, (int panel, int* flags));
 /* Round N3D (pc/net/race.cpp): an online race's sound, one view on each machine. snd_speaker (cSSXAudio::
  * PlayPositional, before the radius): a human with no view on this machine (another machine's) speaks as an AI rider
  * does (*isHuman 0: the 100 m radius, no side pan); snd_one_view (cSSXAudio::Calc3DPos): nonzero, a voice of the

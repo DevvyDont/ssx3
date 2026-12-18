@@ -106,7 +106,7 @@ tHUDPictureDB* SelectPicture(cOVStateHUD1P* h)
 extern "C" void PcNetFreeRidePromptRender(struct cUIState* state)
 {
     static int hud;
-    const int slot = PcRaceLocalSlot();
+    const int slot = PcRaceOwnSlot();      // round SV1: a spectator's presented slot is not offered anything
     if (!state || slot < 0 || cRenderToggles_m_DisableHUD || !PcNetFreeRideResetOffered(slot))
         return;
     if (!hud)

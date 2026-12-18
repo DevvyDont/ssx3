@@ -59,7 +59,7 @@
 // countdown_beep, nis_skip_prompt, rider_reset, event_music (pc/net/dropin.cpp, rounds HB, HB2 and DT).
 // net_podium, net_podium_load, net_podium_anchor, net_podium_reset (pc/net/podium.cpp, rounds PO, MP and MPD).
 // net_heat_standings, net_heat_standings_focus (pc/net/match.cpp, round HR).
-// net_tracker_rider (pc/net/spectate.cpp, round SU).
+// net_tracker_rider (pc/net/spectate.cpp, round SU); net_panel_flags (pc/net/spectate.cpp, round SV1).
 // arcade_milestone, speech_play, monster_trick_hud, monster_speech, trick_name_hud (pc/monstertricks.cpp, rounds MT
 // and AU2).
 // player_reset_sound (pc/freeridemusic.cpp, round AU2).

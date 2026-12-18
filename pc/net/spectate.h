@@ -58,6 +58,13 @@ void PcNetHudUnder(struct cUIState* state);
 /** host/gfx's cUIStateStack::render2D, after state @p state drew: the spectate prompt, over the HUD. */
 void PcNetSpectateRender(struct cUIState* state);
 
+/**
+ * Round SV1 (docs/online/SPECTATORS.md section 8, Q8): game_render_top (pc/net/prerace.cpp), after the UI: on a
+ * rider's race HUD drawn this frame, the eye icon and the number of the spectators watching this machine's rider
+ * (the race server's WATCHERS: pc/net/netgame PcNetWatchers), centred under the race clock; nothing at 0.
+ */
+void PcNetWatchersDraw(void);
+
 #ifdef __cplusplus
 }
 #endif

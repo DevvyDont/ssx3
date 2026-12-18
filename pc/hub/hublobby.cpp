@@ -2713,7 +2713,10 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
                 PcUiText(rcx - rr - 20.0f, y + 42.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);
             }
         } else if (mReady) {
-            snprintf(line, sizeof line, "Ready  -  slot %d", PcHubGetRace().slot + 1);
+            if (PcHubGetRace().spectate)    // round SV1: a spectator's slot is 0xFF (was shown "slot 256")
+                snprintf(line, sizeof line, "Ready  -  spectating");
+            else
+                snprintf(line, sizeof line, "Ready  -  slot %d", PcHubGetRace().slot + 1);
             PcUiText(p.x + p.w - 34.0f, y + 6.0f, 30.0f, PcUiAlpha(kPcUiLime, in), line, kPcUiAlignRight | kPcUiBold);
             snprintf(line, sizeof line, "%s server", hs.known && hs.region[0] ? hs.region : "Online");
             PcUiText(p.x + p.w - 34.0f, y + 44.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);
@@ -2980,7 +2983,10 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
             PcUiCircle(cx, cy, 40.0f, 0, PcUiAlpha(kPcUiLime, in), 6.0f);
             const PcHubRace& r = PcHubGetRace();
             // round LS: every event's (not "Race ready" in a Jam), and the server's region, not its address
-            snprintf(line, sizeof line, "Ready  -  slot %d", r.slot + 1);
+            if (r.spectate)                 // round SV1: a spectator's slot is 0xFF (was shown "slot 256")
+                snprintf(line, sizeof line, "Ready  -  spectating");
+            else
+                snprintf(line, sizeof line, "Ready  -  slot %d", r.slot + 1);
             PcUiText(cx - 60.0f, cy - 34.0f, 30.0f, PcUiAlpha(kPcUiLime, in), line, kPcUiAlignRight | kPcUiBold);
             const PcHubStatus& st = PcHubGetStatus();
             snprintf(line, sizeof line, "%s server", st.known && st.region[0] ? st.region : "Online");

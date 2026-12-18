@@ -248,6 +248,7 @@ struct State {
     PcRaceDesc desc;
     int local;                      // the local human's slot, -1 none (the server)
     int view;                       // the slot whose rider the view follows (the local one, 0 on the server)
+    int spectator;                  // round SV1: a live spectator's race: the local slot only presented
     int autoStart;                  // SSX3_RACE: leave the barrier at once
     int started;                    // PcRaceStart called
     int finished;                   // the flow reached the results
@@ -1673,6 +1674,24 @@ extern "C" int PcRaceLocalSlot(void)
     return s.phase >= kRequested ? s.local : -1;
 }
 
+extern "C" void PcRaceSetSpectator(int on)
+{
+    s.spectator = on != 0;
+    PlatInputRouteRumble(on ? -1 : s.local);    // a spectator's pad never rumbles (no rider of its own)
+    if (on)
+        HostLog("race", "a live spectator's race: slot %d presented, no rider of our own, no rumble", s.local);
+}
+
+extern "C" int PcRaceSpectator(void)
+{
+    return s.phase != kIdle && s.spectator;
+}
+
+extern "C" int PcRaceOwnSlot(void)
+{
+    return PcRaceSpectator() ? -1 : PcRaceLocalSlot();
+}
+
 extern "C" int PcRaceTick(void)
 {
     return s.phase == kRunning ? s.curTick : -1;
@@ -1874,6 +1893,11 @@ extern "C" void PcHook_net_results_name(struct cUIText* text, int rider)
 extern "C" void PcHook_net_results_highlight(struct cUIState* state, int* first, int* second)
 {
     cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    if (s.results && s.spectator && (*first || *second)) {
+        *first = *second = 0;                   // round SV1: a spectator has no row of its own
+        HostLog("race", "results: no row marked (a spectator)");
+        return;
+    }
     if (!s.results || !ai || s.view < 0 || s.view >= kHumans || !ai->Players[s.view] || (!*first && !*second))
         return;
     int row = cGameModeMan_iRanking[ai->Players[s.view]->mAIIndex] + 1;

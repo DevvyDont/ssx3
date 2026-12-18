@@ -199,6 +199,19 @@ void PcRaceStart(void);
 int PcRaceLocalSlot(void);
 
 /**
+ * Round SV1 (docs/online/SPECTATORS.md): after PcRaceLoad, the race is a live spectator's: the local slot is only
+ * presented (the camera, the HUD and the sounds start on it; its inputs come from the server's frames, as every
+ * slot's), no rider is this machine's own: no rumble (the pad is routed nowhere), no own row in the results. Kept to
+ * the next load.
+ * @param on 1: a spectator
+ */
+void PcRaceSetSpectator(int on);
+/** Round SV1: 1 when this machine's race is a live spectator's (PcRaceSetSpectator), else 0. */
+int PcRaceSpectator(void);
+/** Round SV1: the slot this machine rides: PcRaceLocalSlot, but -1 for a live spectator (its slot only presented). */
+int PcRaceOwnSlot(void);
+
+/**
  * The shared race tick: the tick being simulated (inside the simulation of a tick) or the last one simulated, counted
  * from the barrier (0: the first tick after PcRaceStart); -1 before it. It follows the game's own clocks (cAI::AITick
  * and its reset at the countdown), so a re-simulated tick has the same number as its first run.

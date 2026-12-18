@@ -1194,7 +1194,7 @@ extern "C" void PcNetMatchRenderTop(struct cGame* game)
                 continue;
             const float y = top + 8.0f + rowH * (float)p;
             const int k = SlotOfRider(ai, r);
-            const float* c = k >= 0 && k == PcRaceLocalSlot() ? yellow : white;
+            const float* c = k >= 0 && k == PcRaceOwnSlot() ? yellow : white;
             char name[24], heat[24], total[24];
             RiderName(ai, r, name, sizeof name);
             for (int i = 0; name[i]; i++)
@@ -1339,7 +1339,7 @@ const char* StTotalHead(void)
 /** The local rider's index, or -1 (a spectator, the server). */
 int LocalRider(const cAI* ai)
 {
-    const int k = PcRaceLocalSlot();
+    const int k = PcRaceOwnSlot();      // round SV1: none for a spectator
     return ai && k >= 0 && k < sCfg.humans && k < ai->NumberOfPlayersAllocated && ai->Players[k]
            ? ai->Players[k]->mAIIndex : -1;
 }
