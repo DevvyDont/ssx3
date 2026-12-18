@@ -14073,7 +14073,10 @@ def trackvote_self_test():  # noqa: C901
     (TRACKVOTE.md 13): two humans at least (a lone searcher never matched; a Race left with one closes; a Race lobby's
     one rider going again back to searching), the format a fair draw among what everyone ticked (two riders: about a
     third each over 300 seeded draws; three: Race or Jam), the fallback to the format that seats the most, a party of
-    two at once, a friend's presence in a vote."""
+    two at once, a friend's presence in a vote. Round ML (TRACKVOTE.md 14): at the timer the riders back without a pick
+    vote with the Go again riders (a Jam, a Race) and ride; only the riders still on the results are left out, with
+    "Your group started the next event." when the next vote starts and "Your match lobby closed." when none does
+    (nobody back; the one back left; a Showoff's one back rider goes back to the queue)."""
     global S, RECORDS, RM
     import io
     import types
@@ -14530,8 +14533,155 @@ def trackvote_self_test():  # noqa: C901
         p3 = one_pending()
         check("every rider picked Go again: the next vote at once", p3 is not None and p3.lobby is lb
               and set(p3.humans) == {A, B, D})
+        check("... the hub log says so (round ML: everyone picked, not the timer)", p3 is not None and any(
+            f"match {p3.id}: lobby {lb.code} goes again (Jam): " in x and "; everyone picked; the vote: " in x
+            for x in out.getvalue().splitlines()))
         call(D, "POST", f"/v1/matches/{p3.id}/leave")
         check("a match lobby's rider leaving the vote leaves the lobby", D.lobby is None and p3.humans == [A, B])
+
+        # 11b. round ML (TRACKVOTE.md 14): at the timer, the riders back in the lobby without a pick vote with the
+        # Go again riders; only the riders still on the results are left out, told what happened
+        def match_lobby(fmt, riders, events=("bigair", "superpipe")):
+            reset()
+            for x in riders:
+                search(x, fmt, events)
+            qstep()
+            qstep(15)
+            finish(started[-1])
+            for x in riders:
+                drain(x)
+            return riders[0].lobby
+
+        lb = match_lobby("jam", [A, B, C])
+        call(A, "POST", f"/v1/lobbies/{lb.id}/back")
+        t_back = mono[0]
+        call(B, "POST", f"/v1/lobbies/{lb.id}/back")
+        call(B, "POST", f"/v1/lobbies/{lb.id}/again", {"yes": True})
+        qstep(44)
+        waits = not S.pending and lb.state == "open" and A.lobby is lb
+        drain(A)
+        mark = len(out.getvalue())
+        mono[0] = t_back + 45
+        qstep()
+        p2 = one_pending()
+        ea, kc = drain(A), [d for k, d in drain(C) if k == "lobby.left"]
+        lines = out.getvalue()[mark:]
+        check(f"round ML: at 45 s, A (back, no pick) votes with B (Go again); only C (on the results) is left out, "
+              f"with the next event's words ({p2 and [a.name for a in p2.humans]}, {kc})", waits and p2 is not None
+              and p2.lobby is lb and p2.humans == [A, B] and A.lobby is lb and A.pending is p2 and C.lobby is None
+              and kc and kc[0]["reason"] == "Your group started the next event."
+              and not any(k == "lobby.left" for k, _ in ea))
+        check("... A gets the lobby starting, then the vote's match.found (from the lobby)", [k for k, _ in ea][-2:]
+              == ["lobby.updated", "match.found"] and ea[-2][1]["lobby"]["state"] == "starting"
+              and ea[-1][1]["match"].get("from_lobby") is True)
+        check(f"... the hub log: C left out (the next event started), A back without a pick ({lines.strip()[:160]})",
+              "TvC left out (results): the next event started" in lines and "the next race" not in lines
+              and f"lobby {lb.code} goes again (Jam): TvA, TvB (back without a pick: TvA); the timer, 45 s after the "
+              "first rider back; the vote: " in lines)
+        sv, _ = call(A, "POST", f"/v1/matches/{p2.id}/vote", {"option": 0}) if p2 else (0, 0)
+        qstep(15)
+        r2 = started[-1]
+        check(f"... A votes ({sv}) and rides the next event, in the lobby", sv == 200 and r2.id == p2.id
+              and r2.lobby is lb and set(r2.humans) == {A, B} and A.race is r2)
+
+        lb = match_lobby("jam", [A, B, C])
+        mark = len(out.getvalue())
+        mono[0] += VOTE_BACK_CAP + 45 - 1
+        qstep()
+        waits = lb.code in S.lobbies and not S.pending
+        mono[0] += 1
+        qstep()
+        left = {x.name: [d["reason"] for k, d in drain(x) if k == "lobby.left"] for x in (A, B, C)}
+        lines = out.getvalue()[mark:]
+        check(f"round ML: nobody back by the timer (75 + 45 s): the lobby closes, each told so ({left})", waits
+              and lb.code not in S.lobbies and not S.pending and not started[1:] and all(
+                  v == ["Your match lobby closed."] for v in left.values()) and not any(x.ticket for x in (A, B, C))
+              and "TvA left out (results): the lobby closed" in lines and "started" not in lines)
+
+        lb = match_lobby("jam", [A, B, C])
+        call(A, "POST", f"/v1/lobbies/{lb.id}/back")
+        call(A, "POST", f"/v1/lobbies/{lb.id}/again", {"yes": False})
+        mono[0] += 45
+        qstep()
+        left = {x.name: [d["reason"] for k, d in drain(x) if k == "lobby.left"] for x in (B, C)}
+        check(f"round ML: the one back leaves, the others stay on the results: the lobby closes at 45 s ({left})",
+              lb.code not in S.lobbies and not S.pending and A.lobby is None
+              and all(v == ["Your match lobby closed."] for v in left.values()))
+
+        lb = match_lobby("showoff", [E, F], ("bigair",))
+        call(E, "POST", f"/v1/lobbies/{lb.id}/back")
+        mono[0] += 45
+        qstep()
+        ee, ef = drain(E), [d["reason"] for k, d in drain(F) if k == "lobby.left"]
+        check(f"round ML: a Showoff, E back (no pick), F on the results at 45 s: E back to searching (two humans), "
+              f"F told the lobby closed ({[d.get('reason') for k, d in ee if k == 'lobby.left']}, {ef})",
+              lb.code not in S.lobbies and not S.pending and E.lobby is None and F.lobby is None and E.ticket
+              and mm_formats(E) == ["showoff"] and not F.ticket and ef == ["Your match lobby closed."]
+              and [d["reason"] for k, d in ee if k == "lobby.left"] == ["Too few riders to go again: searching again."]
+              and any(k == "queue.status" and d["queue"]["state"] == "searching" for k, d in ee))
+
+        # 11c. round ML: a rider watching the match's replay from the lobby (back {watching: true}) counts as one still
+        # on the results: left out at the timer with the same words; a Go again it had pressed is cleared
+        lb = match_lobby("jam", [A, B, C])
+        call(A, "POST", f"/v1/lobbies/{lb.id}/back")
+        t_back = mono[0]
+        call(A, "POST", f"/v1/lobbies/{lb.id}/again", {"yes": True})
+        call(B, "POST", f"/v1/lobbies/{lb.id}/back")
+        call(C, "POST", f"/v1/lobbies/{lb.id}/back")
+        sw, jw = call(C, "POST", f"/v1/lobbies/{lb.id}/back", {"watching": True})
+        wh = {x["name"]: x["where"] for x in jw.get("lobby", {}).get("members", [])}
+        check(f"round ML: back {{watching: true}}: the rider's `where` is watching ({sw}, {wh})", sw == 200
+              and wh == {"TvA": "again", "TvB": "back", "TvC": "watching"})
+        drain(C)
+        mark = len(out.getvalue())
+        mono[0] = t_back + 45
+        qstep()
+        p2 = one_pending()
+        kc = [d["reason"] for k, d in drain(C) if k == "lobby.left"]
+        lines = out.getvalue()[mark:]
+        check(f"... at 45 s the vote takes A (Go again) and B (back); C, watching, is left out with the next event's "
+              f"words ({p2 and [a.name for a in p2.humans]}, {kc})", p2 is not None and p2.humans == [A, B]
+              and C.lobby is None and kc == ["Your group started the next event."]
+              and "TvC left out (watching): the next event started" in lines)
+        st, _ = call(C, "POST", f"/v1/lobbies/{lb.id}/back")
+        check(f"... its back after the watch: 409 (out of the lobby; the game lands on the Play tab; {st})", st == 409)
+
+        lb = match_lobby("jam", [A, B])
+        call(A, "POST", f"/v1/lobbies/{lb.id}/back")
+        t_back = mono[0]
+        call(A, "POST", f"/v1/lobbies/{lb.id}/again", {"yes": True})
+        call(B, "POST", f"/v1/lobbies/{lb.id}/back")
+        call(A, "POST", f"/v1/lobbies/{lb.id}/back", {"watching": True})
+        call(B, "POST", f"/v1/lobbies/{lb.id}/again", {"yes": True})
+        qstep()
+        held = not S.pending and lb.state == "open" and lb.where.get(A.id) == "watching"
+        mark = len(out.getvalue())
+        call(A, "POST", f"/v1/lobbies/{lb.id}/back")
+        back = lb.where.get(A.id)
+        qstep(10)
+        still = not S.pending
+        call(A, "POST", f"/v1/lobbies/{lb.id}/again", {"yes": True})
+        p2 = one_pending()
+        lines = out.getvalue()[mark:]
+        check(f"round ML: Go again, then Watch: the Go again is cleared, so B's Go again doesn't start the vote "
+              f"({held}); back from the watch: back, not again ({back}), still waiting ({still}); its Go again then: "
+              f"everyone picked, the vote at once ({p2 and [a.name for a in p2.humans]})", held
+              and back == "back" and still and p2 is not None and set(p2.humans) == {A, B}
+              and "TvA watches the replay (again: its Go again cleared)" in out.getvalue()
+              and "TvA is back from the replay" in lines and "; everyone picked; the vote: " in lines
+              and mono[0] < t_back + 45)
+
+        lb = match_lobby("showoff", [E, F], ("bigair",))
+        call(E, "POST", f"/v1/lobbies/{lb.id}/back")
+        call(E, "POST", f"/v1/lobbies/{lb.id}/again", {"yes": True})
+        call(F, "POST", f"/v1/lobbies/{lb.id}/back")
+        call(F, "POST", f"/v1/lobbies/{lb.id}/back", {"watching": True})
+        mono[0] += 45
+        qstep()
+        ef = [d["reason"] for k, d in drain(F) if k == "lobby.left"]
+        check(f"round ML: a Showoff, E going again, F watching at 45 s: E back to searching, F told the lobby closed "
+              f"({ef})", lb.code not in S.lobbies and not S.pending and E.ticket and F.lobby is None and not F.ticket
+              and ef == ["Your match lobby closed."])
 
         # 12. too few riders: a Showoff lobby where one leaves; Leave
         reset()
@@ -14648,11 +14798,28 @@ def trackvote_self_test():  # noqa: C901
         finish(started[-1])
         lb = A.lobby
         call(A, "POST", f"/v1/lobbies/{lb.id}/again", {"yes": True})
+        drain(B)
+        mono[0] += 46
+        qstep()
+        lb_ = [d["reason"] for k, d in drain(B) if k == "lobby.left"]
+        check(f"a Race lobby at its 45 s with one rider going again, the other on the results: back to searching, no "
+              f"vote of one (round ML: the other told the lobby closed: {lb_})", not S.pending and A.ticket
+              and A.lobby is None and B.lobby is None and len(started) == 1 and lb_ == ["Your match lobby closed."])
+        reset()
+        search(A, "", ())
+        search(B, "", ())
+        qstep()
+        qstep(15)
+        finish(started[-1])
+        lb = A.lobby
+        call(A, "POST", f"/v1/lobbies/{lb.id}/again", {"yes": True})
         call(B, "POST", f"/v1/lobbies/{lb.id}/back")
         mono[0] += 46
         qstep()
-        check("a Race lobby at its 45 s with one rider going again: back to searching, no vote of one",
-              not S.pending and A.ticket and A.lobby is None and B.lobby is None and len(started) == 1)
+        p = one_pending()
+        check(f"round ML: a Race lobby at its 45 s, one going again, one back without a pick: both vote "
+              f"({p and [a.name for a in p.humans]})", p is not None and p.lobby is lb and p.humans == [A, B]
+              and not A.ticket and not B.ticket and B.pending is p)
         # a party of two is two humans: its match forms at once (a vote: the joining window)
         reset()
         F.party = G.party = None
@@ -14698,7 +14865,8 @@ def trackvote_self_test():  # noqa: C901
           "one queue per format, the events' overlap; the ballot, the marathon share, Random, the repeat rule; votes, "
           "ties, no votes, the early end; the slot held; joiners; leavers; a party; a mixed match; the match lobby, "
           "its timer and late rider, a joiner, the pair guard's input; too few riders; the header; round MF: two "
-          f"humans at least, the fair draw ({draws}: '' Race), the fallback, a party of two, presence in a vote)")
+          f"humans at least, the fair draw ({draws}: '' Race), the fallback, a party of two, presence in a vote; "
+          "round ML: the timer takes the riders back without a pick into the next vote, the late riders' words)")
     return 1 if fails else 0
 
 
@@ -17100,10 +17268,22 @@ def mm_lobby_json(lb):
             else -1, "members": rows + list(lb.left_rows)}
 
 
-def mm_back(lb, acc):
-    """POST /v1/lobbies/{id}/back: ACC's lobby screen opened after the match (the 45 s count starts at the first)."""
-    if lb.state == "open" and lb.where.get(acc.id) == "results":
+def mm_back(lb, acc, watching=False):
+    """POST /v1/lobbies/{id}/back: ACC's lobby screen opened after the match (the 45 s count starts at the first).
+    Round ML (TRACKVOTE.md 14): {watching: true} when ACC starts watching the match's replay from the lobby: `where`
+    "watching", counted as one still on the results (it has not picked, so the next vote waits for it until the timer,
+    which leaves it out with the same words), and a Go again it had pressed is cleared; {watching: false} (or no body)
+    when the watch ends and the lobby screen is up again: "back". An older client never sends `watching`."""
+    w = lb.where.get(acc.id)
+    if lb.state == "open" and watching and w in ("results", "back", "again"):
+        lb.where[acc.id] = "watching"
+        log(f"lobby {lb.code}: {acc.name} watches the replay ({w}"
+            + (": its Go again cleared)" if w == "again" else ")"))
+        lb.broadcast()
+    elif lb.state == "open" and not watching and w in ("results", "watching"):
         lb.where[acc.id] = "back"
+        if w == "watching":
+            log(f"lobby {lb.code}: {acc.name} is back from the replay")
         if not lb.first_back:
             lb.first_back = time.monotonic()
             log(f"lobby {lb.code}: {acc.name} is back first: the next vote in {ARGS.again_wait:.0f} s at the latest")
@@ -17181,36 +17361,47 @@ def mm_lobby_step():
             mm_lobby_next(lb)
 
 
+MM_LATE_NEXT = "Your group started the next event."        # (round TV2's words; the game's late rider's note)
+MM_LATE_CLOSED = "Your match lobby closed."                # round ML: no next event started (too few riders back)
+
+
 def mm_lobby_next(lb):
-    """TRACKVOTE.md 7: the match lobby's next match: its Go again riders vote (an open match: matchmaking fills the
-    free slots, a Race's AI the rest); the riders still on the results, or back without a pick, are left out
-    (lobby.left: "Your group started the next event."; the Play tab). Too few for the format: back to the queue."""
-    again = [m[0] for m in lb.members if lb.where.get(m[0].id) == "again"]
+    """TRACKVOTE.md 7: the match lobby's next match: every rider back in the lobby votes, Go again or not (round ML,
+    TRACKVOTE.md 14: a rider back without a pick is in too; an open match: matchmaking fills the free slots, a Race's
+    AI the rest). Only the riders still on the results, or watching the replay (mm_back), are left out, told what
+    happened (lobby.left; the Play tab): MM_LATE_NEXT when the next vote starts, MM_LATE_CLOSED when it doesn't. Too
+    few riders back for the format (two humans: round MF): the one back goes back to the queue, the lobby closes."""
+    now = time.monotonic()
+    when = "everyone picked" if now < mm_lobby_due(lb) else (
+        f"the timer, {now - lb.first_back:.0f} s after the first rider back" if lb.first_back else "the timer")
+    going = [m[0] for m in lb.members if lb.where.get(m[0].id) in ("again", "back")]
+    few = len(going) < LINEUPS.get(lb.fmt, LINEUPS[""])[3]
     lb.state = "starting"
-    for a in [m[0] for m in lb.members if m[0] not in again]:
-        log(f"lobby {lb.code}: {a.name} left out ({lb.where.get(a.id, 'results')}): the next race started")
-        lb.remove(a, why="Your group started the next event.")
+    for a in [m[0] for m in lb.members if m[0] not in going]:
+        log(f"lobby {lb.code}: {a.name} left out ({lb.where.get(a.id, 'results')}): "
+            + ("the lobby closed" if few else "the next event started"))
+        lb.remove(a, why=MM_LATE_CLOSED if few else MM_LATE_NEXT)
     lb.left_rows = []
-    if len(again) < LINEUPS.get(lb.fmt, LINEUPS[""])[3]:
-        if again:
+    if few:
+        if going:
             lb.state = "open"
-            return mm_requeue(lb, again, "Too few riders to go again: searching again.")
+            return mm_requeue(lb, going, "Too few riders to go again: searching again.")
         return mm_lobby_close(lb, "")
     events = None
-    for a in again:
+    for a in going:
         mine = lb.events_of.get(a.id) or {"race"}
         events = set(mine) if events is None else events & mine
-    events = events or set().union(*(lb.events_of.get(a.id, set()) for a in again))
-    now = time.monotonic()
-    for a in again:
+    events = events or set().union(*(lb.events_of.get(a.id, set()) for a in going))
+    for a in going:
         a.queue_keys = mm_keys(lb.fmt, lb.events_of.get(a.id) or events)
-    p = Pending(again, lb.fmt, events, {a.id: (now, None) for a in again}, lobby=lb)
-    for a in again:
+    p = Pending(going, lb.fmt, events, {a.id: (now, None) for a in going}, lobby=lb)
+    for a in going:
         a.pending = p
     S.pending[p.id] = p
-    log(f"match {p.id}: lobby {lb.code} goes again ({MM_FORMATS[lb.fmt]}): {', '.join(a.name for a in again)}; "
-        f"the vote: {mm_options_text(p)}; {ARGS.track_vote:.0f} s" + (f", {p.open_slots()} open" if p.open_slots()
-                                                                      else ""))
+    back = [a.name for a in going if lb.where.get(a.id) == "back"]
+    log(f"match {p.id}: lobby {lb.code} goes again ({MM_FORMATS[lb.fmt]}): {', '.join(a.name for a in going)}"
+        + (f" (back without a pick: {', '.join(back)})" if back else "") + f"; {when}; the vote: {mm_options_text(p)}; "
+        f"{ARGS.track_vote:.0f} s" + (f", {p.open_slots()} open" if p.open_slots() else ""))
     lb.broadcast()
     p.push("match.found")
     pending_timer(p)
@@ -17630,7 +17821,7 @@ def route(method, path, acc, body):
             raise Fail(409, "not_allowed", "You are not in that lobby.")
         if lb.matchmade and verb != "look":     # round TV1 (HUB.md 63.4): a match lobby: back, Go again, Leave
             if verb == "back" and method == "POST":
-                return mm_back(lb, acc)
+                return mm_back(lb, acc, body.get("watching") is True)
             if verb == "again" and method == "POST":
                 return mm_again(lb, acc, bool(body.get("yes")))
             if verb == "leave":
