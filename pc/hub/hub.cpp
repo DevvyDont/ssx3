@@ -2449,8 +2449,10 @@ const char* PcHubPresenceText(const PcHubPresence& p, char* out, int size)
             snprintf(out, size, "Showoff: %s", p.course[0] ? p.course : ev);
         else if (!strcmp(p.event, "freeride"))
             snprintf(out, size, "Free Ride: %s", p.course);
-        else
-            snprintf(out, size, "%s: %s", !strcmp(p.event, "race") || !ev[0] ? "Racing" : ev, p.course);
+        else if (!strcmp(p.event, "race") || !ev[0])
+            snprintf(out, size, "Racing: %s", p.course);
+        else                            // round MF: a trick event's course type and its format ("Big Air Jam")
+            snprintf(out, size, "%s%s: %s", ev, !strcmp(p.format, "jam") ? " Jam" : "", p.course);
         break;
     default:
         snprintf(out, size, "Offline");
