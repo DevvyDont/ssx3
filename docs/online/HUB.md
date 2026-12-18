@@ -5138,9 +5138,9 @@ What the live 0.9.4 hub did and the rule now: TRACKVOTE.md 14. The code:
   findings, traps 0, ODR in its baseline, fmt, override 0, pun at the baseline; elf_check byte-identical; the win32 and
   Linux hosts link at -O0 and -O2.
 
-## 71. SV2: lobby spectators (round SV2, 2026-12-18; SPECTATORS.md (private notes) 9)
+## 71. SV2: lobby spectators (round SV2, 2026-12-18; SPECTATORS.md 9)
 
-The rules and the words: SPECTATORS.md (private notes) 9 (the user's decisions: 8). The code:
+The rules and the words: SPECTATORS.md 9 (the user's decisions: 8). The code:
 - **The hub** (tools/online/hub_stub.py): a lobby row is `[acc, joined, ready, ready_order, spectator]`;
   `lobby_riders` / `lobby_spectators` split it, `lobby_cap` stays the rider places and `spectator_cap` (the CLI's
   `--lobby-spectators`, default `SPECTATORS_MAX` 4; 0 for a match lobby) the spectator places. `has_spectate(acc)` is
@@ -5177,4 +5177,4 @@ The rules and the words: SPECTATORS.md (private notes) 9 (the user's decisions: 
 - **Compatibility:** a 0.9.5 client sends no `spectate`: it ignores the new keys, sees the riders as before, is never
   made a spectator, and a join into full places or a running event is refused with the old words. A 0.9.6 client on a
   0.9.5 hub sees no `spectate` feature: no toggle, no strip.
-- **Checks:** SPECTATORS.md (private notes) 9.
+- **Checks:** SPECTATORS.md 9.

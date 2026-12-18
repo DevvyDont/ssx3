@@ -88,6 +88,8 @@ notes' own. When a note and the code disagree, trust the code.
   re-simulated, codes, the viewer, the hub's storage, the website.
 - [TRACKVOTE.md](online/TRACKVOTE.md), current (design v2): matchmaking's track vote (2 tracks and Random) and the match
   lobby after each match.
+- [SPECTATORS.md](online/SPECTATORS.md), current (design decided; SV2 built): spectators in private lobbies: outside the
+  6 rider places, near-live, self and host toggles, the eye count on the HUD.
 
 ## tracks/: track import
 

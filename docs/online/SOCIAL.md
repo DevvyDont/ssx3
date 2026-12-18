@@ -262,7 +262,7 @@ below keeps it, and 4.9 names the hub's code paths that move a member.
 | A party of one | - | ends when its last other member leaves (no lonely parties shown) |
 | While searching or racing | - | invites and joins are refused ("ExampleRider's party is searching." / "...is in an event. Try again after it.") |
 
-Round SV2 (0.9.6, SPECTATORS.md (private notes) 9): a party joining a private lobby whose rider places are too few comes in whole
+Round SV2 (0.9.6, SPECTATORS.md 9): a party joining a private lobby whose rider places are too few comes in whole
 across riders and spectators (members whose game can't spectate ride first, then the party's order); it is refused
 only when the free rider places and the spectator places its members can use are too few ("That lobby has 2 open
 spots: your party is 3."). Match lobbies have no spectators.
