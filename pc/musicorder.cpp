@@ -47,6 +47,7 @@
 extern "C" char* getenv(const char* name);              // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" unsigned int BXrandom[6];                    // bx/bxrandom.cpp: the presentation's generator (read only)
 extern "C" int PcRaceTick(void);                        // pc/net/race.cpp
+extern "C" void PcPackMusicDevPick(cMusicSys* m);       // pc/packmusic.cpp
 
 namespace {
 
@@ -239,6 +240,8 @@ extern "C" void PcHook_music_pick(struct cSSXAudio* audio)
         }
     }
     m->mCurrentSongNum = chosen;
+    PcPackMusicDevPick(m);                      // SSX3_DEV_SONG (pc/packmusic.cpp, round MI)
+    chosen = m->mCurrentSongNum;
     s.lastGame = game;
     s.lastChosen = chosen;
     if (Trace()) {

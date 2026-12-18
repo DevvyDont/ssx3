@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "pc_hook.h"
 #include "be/beinterface.h"
 #include "ui/uistate.h"
 #include "ui/uiengine.h"
@@ -414,6 +415,7 @@ extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* re
     self->mMoney = cBEEconInterface_getMoney(cBE_getInterface_Fv(cBE_getBE(), 11), self->mUserNum, self->mCharID);
     void* ifc = cBE_getInterface_Fv(cBE_getBE(), 13);
     self->mOwnedSong = cBERewardInterface_getOwnedSongList(ifc, self->mUserNum, self->mCharID);
+    PC_HOOK(music_owned_songs, &self->mOwnedSong, self->mInStore); // PC: the song packs' songs are owned, outside the store (pc/packmusic.cpp)
     self->mPlaylist = cBERewardInterface_getPlayList(ifc, self->mUserNum, self->mCharID);
     self->mNumSongs = cAudioInterface_bxAudio()->mNumFESongs;
     cFEStateRequestLine_generatePlayList(self);
@@ -474,6 +476,7 @@ cFEStateRequestLine::cFEStateRequestLine(cUIEngine* engine, signed char userNum,
     mMoney = cBEEconInterface_getMoney(cBE_getInterface_Fv(cBE_getBE(), 11), mUserNum, mCharID);
     void* ifc = cBE_getInterface_Fv(cBE_getBE(), 13);
     mOwnedSong = cBERewardInterface_getOwnedSongList(ifc, mUserNum, mCharID);
+    PC_HOOK(music_owned_songs, &mOwnedSong, mInStore); // PC: the song packs' songs are owned, outside the store (pc/packmusic.cpp)
     mPlaylist = cBERewardInterface_getPlayList(ifc, mUserNum, mCharID);
     mNumSongs = cAudioInterface_bxAudio()->mNumFESongs;
     generatePlayList();

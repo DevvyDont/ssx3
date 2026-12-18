@@ -4417,6 +4417,7 @@ extern "C" void* cSongInstance_cSongInstance_body(sBankMon_1C50* self, int baseP
     } else {
         sprintf(self->mPath, str_pct_spct_spct_s_b, str_data_b, str_audio_music2_big, basePath);
     }
+    PC_HOOK(music_song_path, self->mPath, snd); // PC: a pack song's folder (pc/packmusic.cpp)
     self->mpConfig = snd;
     self->mPlayOpts = *bankCur_1C50(def);
     char buf[0x100];
@@ -5358,6 +5359,7 @@ extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, 
         }
         self->mNumSongs += 1;
     }
+    PC_HOOK(music_songs, self); // PC: the song packs' songs (pc/packmusic.cpp)
     _$_10FileParser(musicInf.parser, 2);
     return ((char*)self);
 }
@@ -5512,6 +5514,7 @@ cMusicSys::cMusicSys(int maxBanks, int maxStreams, int audioMode)
         }
         mNumSongs += 1;
     }
+    PC_HOOK(music_songs, this); // PC: the song packs' songs (pc/packmusic.cpp)
 }
 #endif /* RETAIL_VTABLES */
 #endif

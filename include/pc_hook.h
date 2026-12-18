@@ -825,6 +825,20 @@ struct cFEStateOptionsSound;
 PC_HOOK_DECL(music_pick, (struct cSSXAudio* audio));
 PC_HOOK_DECL(options_sound_screen, (struct cFEStateOptionsSound* state));
 PC_HOOK_DECL_INT(options_sound_change, (struct cFEStateOptionsSound* state, struct cUIThing* widget));
+/* Round MI (SSX Tricky's songs from the player's own disc; pc/packmusic.cpp): music_songs (cMusicSys's constructor, at
+ * its end: music.inf read): the song packs' songs join the list after the front-end songs (counted with them, so the
+ * custom playlist lists them; Radio BIG's playlist.inf names leave them out), at most 64 songs in all;
+ * music_song_path (cSongInstance's constructor, after mPath is built): a pack song's folder replaces the music big's
+ * prefix in @p path (0x40 bytes); music_owned_songs (cFEStateRequestLine's constructor, after the profile's owned
+ * songs are read into *@p owned): outside the store (@p inStore 0) the pack songs are owned, listed and toggled like the
+ * PS2's own (in the store they stay out of the owned count, which gives the first songs free). */
+struct cSongConfiguration;
+PC_HOOK_DECL(music_songs, (struct cMusicSys* music));
+PC_HOOK_DECL(music_song_path, (char* path, struct cSongConfiguration* config));
+PC_HOOK_DECL(music_owned_songs, (unsigned long long* owned, int inStore));
+/* music_owned_save (cFEStateRequestLine::onWidgetEvent's kONPREV, before the profile's owned songs are stored): the
+ * pack songs' bits are cleared, so the memory card profile keeps SSX 3's own purchases only. */
+PC_HOOK_DECL(music_owned_save, (unsigned long long* owned));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "pc_hook.h"
 #include "be/beinterface.h"
 #include "util/locale.h"
 #include "sound/ssxaudio.h"
@@ -287,6 +288,7 @@ void cFEStateRequestLine::onWidgetEvent(cUIThing* item, unsigned int msg)
     case cUIState::kONPREV: {
         void* iface = cBE_getInterface_Fv(cBE_getBE(), 13);
         cBERewardInterface_setPlayList(iface, self->mUserNum, self->mCharID, self->mPlaylist);
+        PC_HOOK(music_owned_save, &self->mOwnedSong); // PC: the song packs' songs are not saved as owned (pc/packmusic.cpp)
         cBERewardInterface_setOwnedSongList(iface, self->mUserNum, self->mCharID, self->mOwnedSong);
         cSSXAudio_SetRadioPlayList(cAudioInterface_bxAudio(), self->mPlaylist);
         if (self->mInStore != 0) {
