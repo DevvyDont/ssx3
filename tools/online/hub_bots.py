@@ -73,6 +73,7 @@ RIDES = {}                                      # round S2: each bot's races so 
 VOTES = {}                                      # round R5A: each race's party members that have voted themselves
 VOTES_CV = threading.Condition()                # (the leader's vote waits on it: party_results)
 PARTY_SEARCHED = threading.Event()              # round MF: the party's search was taken (the solos follow it)
+QM_SEARCHED = threading.Event()                 # round MF: a bot's Quick Match search was taken (the others follow)
 TV = {}                                         # round TV1: each bot's id, votes cast, lobbies gone again from
 FEATURES = []                                   # round TV1: X-SSX3-Features' value (--trackvote)
 
@@ -532,12 +533,13 @@ def bot(args, role):
         {"mode": ["race", "slopestyle", "bigair", "superpipe"].index(e), "format": fmt} for e in ticks]}
     for _ in range(300 if args.queue else 0):   # Quick Match: a race (mode 0), once a game client searches
         st, d = call(args.hub, "GET", "/v1/status", None, token)
-        if st != 200 or d.get("status", {}).get("online", {}).get("searching", 0) < 1:
-            time.sleep(1)
-            continue
+        if not QM_SEARCHED.is_set() and (st != 200 or d.get("status", {}).get("online", {}).get("searching", 0) < 1):
+            time.sleep(1)       # (round MF: or once another bot searched: two humans make a match at once, out of
+            continue            # the queue, and the next joins its vote)
         st, d = call(args.hub, "POST", "/v1/queue", qm, token)
         if st == 200:
             say(role, f"Quick Match: searching ({d.get('queue', {}).get('found')} found)")
+            QM_SEARCHED.set()
             return
         time.sleep(1)
     for _ in range(0 if args.queue else 300):
