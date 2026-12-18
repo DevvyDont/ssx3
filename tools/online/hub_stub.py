@@ -14904,8 +14904,9 @@ def matchmaking_self_test():  # noqa: C901
               and set(qkeys(A)) == {("race", "", ""), ("slopestyle", "jam", ""), ("bigair", "showoff", "")}
               and {(x["mode"], x["format"]) for x in rows} == {(0, ""), (1, "jam"), (2, "showoff")}
               and all("found" in x and "needed" in x for x in rows) and len(S.queue) == 1)
-        call(C, "POST", "/v1/queue", {"mode": 0})
         st, r = call(B, "POST", "/v1/queue", {"mode": 2, "format": "showoff"})
+        mono[0] += 1                # (round MF: A's Showoff with B seats as many as its Race with C: B searched first)
+        call(C, "POST", "/v1/queue", {"mode": 0})
         check(f"an old client's single search: the old fields and one row ({r['queue']})", st == 200
               and r["queue"]["state"] == "searching" and r["queue"]["needed"] == 2 and "members" in r["queue"]
               and len(r["queue"]["picks"]) == 1 and r["queue"]["picks"][0]["format"] == "showoff")
