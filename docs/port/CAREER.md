@@ -85,6 +85,14 @@ Peak 1 has 159 hull pages. The world cache's block pools are 2 x 16 KB, 0 x 32 K
 - A loaded career resumes at the lodge door with no intro events, and the first-time FAQ popup is gone. Two saves
   made 4,500 frames apart differ in 4 bytes: 15,916 (1 -> 0), 18,682 (0 -> 2) and the checksum.
 
+## Collectibles' counts (2026-12-20)
+
+The HUD's and the Mountain map's collectibles counts read each location's collect record count (cTotalCollected,
+be/beintmission.cpp's getCurrentCollect*), which `cBEMissionInterface::setBit` sets from the record's 64 found bits.
+PC builds up to 0.9.6 never stored it (clang -O2 deleted the counting loop: O2.md 3.6b), so every count read 0
+while the bits worked (a found collectible stays gone). Fixed with EE_SLLV (include/eeasm.h); older saves get their
+counts back when the profile loads (pc/quirks.cpp `save_collect_recount`, logged as "[quirk] profile N: ...").
+
 ## Debug aids (scratch only, never landed)
 
 - `zz_dbg_wc` (worldcache.cpp): the [wc] line above.
