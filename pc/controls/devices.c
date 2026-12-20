@@ -151,6 +151,7 @@ void PcDevInit(PcDevModel* m, int classic, int takeoverMs)
     memset(m, 0, sizeof *m);
     m->active[0] = m->active[1] = -1;
     m->keyboard = 0;
+    m->keyboardLayout = -1;
     m->classic = classic != 0;
     m->takeoverMs = takeoverMs > 0 ? takeoverMs : 1000;
     for (i = 0; i < kPcDevMax; i++)
@@ -950,6 +951,8 @@ void PcDevParse(PcDevModel* m, const char* text)
             if (cur == -1) {
                 if (!strcmp(key, "player"))
                     m->keyboard = !strcmp(value, "2") ? 1 : !strcmp(value, "unused") ? -1 : 0;
+                else if (!strcmp(key, "layout"))        // round C6
+                    m->keyboardLayout = !strcmp(value, "pro") ? 1 : !strcmp(value, "default") ? 0 : -1;
                 continue;
             }
             if (!strcmp(key, "name"))
@@ -977,6 +980,8 @@ int PcDevFormat(const PcDevModel* m, char* out, int size)
                  "(255ths of the travel: 30 = 12 %%); trigger_mode\n; threshold, rapid; twin: the same controller "
                  "seen twice (another identity); used: this or twin.\n\n[keyboard]\nplayer = %s\n",
                  m->keyboard == 1 ? "2" : m->keyboard < 0 ? "unused" : "1");
+    if (m->keyboardLayout >= 0 && n < size)    // round C6: the keyboard's layout, once set
+        n += snprintf(out + n, size - n, "layout = %s\n", m->keyboardLayout ? "pro" : "default");
     for (i = 0; i < kPcDevMax && n < size; i++) {
         const PcDev* d = &m->dev[i];
         char name[kPcDevNameMax];

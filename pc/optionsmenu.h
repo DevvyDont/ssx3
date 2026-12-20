@@ -124,6 +124,21 @@ struct cPCStateTabbedMenu : public cFEState {
     virtual bool busy();
     /** Round C5: the page's own question (ask) was answered: yes, or no / back. */
     virtual void onAnswer(bool yes);
+    /**
+     * Round C6: the state back leaves for (@p misc: the back widget's misc data): by default the front end's previous
+     * state of the page's id (cFECustom::getPrevState: the Options list).
+     */
+    virtual cUIState* backState(int misc);
+    /** Round C6: the state forward() leaves for (0: stay). */
+    virtual cUIState* forwardState();
+    /**
+     * Round C6 (the controller page: its live views beside the rows): a narrower row block. @return 1 with the focus
+     * bar's left and right x (@p bar, the screen's units) and how far left the right value arrow moves (@p rightArrow,
+     * from the screen's place: kArrowSpread right of 11my_rules'); the names, the
+     * dashed line, the left arrow and the value boxes then move by valueShift / valueBoxShift as before. 0 (the
+     * default): the screen's own (nothing more is touched).
+     */
+    virtual bool compactRows(float* bar, float* rightArrow);
 
     // ---- for the pages ----
     /** Refills the visible rows, the help line and the button help (after a change of what the rows show). */
@@ -155,6 +170,22 @@ struct cPCStateTabbedMenu : public cFEState {
      * record: a text, an icon, a vector), named @p name, drawn after the screen's own objects; 0 when there is none.
      */
     cUIThing* makeObject(unsigned int from, const char* name);
+    /**
+     * Round C6: leaves for forwardState() (a page of its own, e.g. a controller's), as back leaves: with staged changes
+     * "Apply changes?" first (yes applies, no drops them; back stays).
+     */
+    void forward();
+    /**
+     * Round C6 (pages that draw over their rows with pc/ui): screen row @p i's box in the screen's units (@p box: left,
+     * top, right, bottom; across, the focus bar's extent), the x of the dashed line between names and values
+     * (@p column) and the row's alpha (its fade, @p alpha). @return 0 when the row is hidden
+     */
+    bool rowGeometry(int i, float* box, float* column, float* alpha);
+    /** Round C6: the button help's line @p k (0 cross, 1 triangle, 2 square): its icon's box (@p box). @return 1 when
+     *  it shows */
+    bool buttonLine(int k, float* box);
+    /** Round C6: sets the help line to @p text (a page's own line where no row is focused). */
+    void setHelp(const char* text);
 
   private:
     cUIMenu* menu();
@@ -204,6 +235,7 @@ struct cPCStateTabbedMenu : public cFEState {
     unsigned long long mSlideStart; ///< the slide's start (HostMonotonicNs)
     int mAsking;                    ///< the popup up: 0 none, 1 "Apply changes?", 2 "Keep these settings?", 3 ask's
     int mLeaveAfter;                ///< leave once the keep popup is answered (back, then "yes" to apply)
+    int mForwarding;                ///< round C6: the way out is forwardState(), not backState()
     int mDeferred;                  ///< what a closing popup asked for, done at the next update
     unsigned int mMarked;           ///< the screen rows drawn in the staged colours (bit per screen row)
     unsigned int mLists;            ///< the screen rows whose value left / right changes (bit per screen row)
@@ -212,6 +244,7 @@ struct cPCStateTabbedMenu : public cFEState {
     unsigned int mSliders;          ///< the screen rows showing a slider (bit per screen row)
     sPCTrack mArrowTrack;           ///< the left value arrow's x (layoutColumns)
     sPCTrack mColumnTrack;          ///< the dashed line's between names and values
+    sPCTrack mRightTrack;           ///< round C6: the right value arrow's (compactRows)
     sPCTrack mTextTrack[kScreenRows]; ///< each screen row's name's
     sPCTrack mBoxTrack[kScreenRows]; ///< each screen row's value list box's
 };

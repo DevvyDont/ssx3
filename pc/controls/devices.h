@@ -120,6 +120,8 @@ typedef struct PcDevModel {
     PcDev dev[kPcDevMax];
     int active[kPcDevPlayers];      ///< each player's active gamepad (an entry), -1: none
     int keyboard;                   ///< the keyboard's player (0 / 1), -1: not used
+    int keyboardLayout;             ///< round C6: the keyboard's layout (0 Default, 1 Pro), -1: not set yet (the
+                                    ///< game's row of its player is adopted at the next event's start)
     int multiPlay;                  ///< in Multi Play (its front end and its events): Player 2 exists
     int takeoverMs;                 ///< pad_takeover_ms
     int classic;                    ///< classic = 1: settings not applied, nothing saved

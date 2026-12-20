@@ -400,6 +400,7 @@ typedef struct sPlatController {
     int isVirtual;                  ///< another program's (Steam Input, an emulator's Xbox pad)
     int wireless;                   ///< 1, 0, or -1 unknown
     char backend[12];               ///< "HIDAPI", "XInput", "RawInput", "WGI", "Virtual" or ""
+    unsigned short vid, pid;        ///< round C6: its USB vendor and product ids (the controller page's facts)
 } sPlatController;
 
 /** The known controllers (connected first, by connection order), up to @p max into @p out. @return how many */
@@ -436,6 +437,54 @@ int PlatInputControllerNotice(char* closedName, int closedSize, char* usedName, 
  * from the main menu's choice) or left (0). Player 2 has a gamepad only in Multi Play.
  */
 void PlatInputSetMultiPlay(int on);
+
+// ---- round C6: the controllers screen (docs/port/CONTROLS.md 6.6; pc/controls.cpp, pc/controls/devicepage.cpp) ----
+
+/**
+ * The keyboard's player (CONTROLS.md 6.2): 0 / 1, or -1 not used. Set: from now on (written to controllers.ini;
+ * SSX3_KEYBOARD still decides at the next start). Any thread.
+ */
+int PlatInputKeyboardPlayer(void);
+void PlatInputSetKeyboardPlayer(int player);
+/**
+ * The keyboard's layout (0 Default, 1 Pro), or -1 not set yet: the game's row of its player is then left as it is and
+ * adopted at the next event's start (pc/controls/players.cpp). Set: written to controllers.ini. Any thread.
+ */
+int PlatInputKeyboardLayout(void);
+void PlatInputSetKeyboardLayout(int layout);
+
+/** A controller's inputs as read (the pads thread's last read): SDL's buttons and axes. */
+typedef struct sPlatPadRaw {
+    unsigned long long buttons;     ///< bit b: SDL_GamepadButton b is down (the face buttons by position: ePlatPadInput)
+    short axes[6];                  ///< left x, left y, right x, right y (-32768..32767, y < 0 up), the triggers 0..32767
+} sPlatPadRaw;
+
+/** Controller @p id's inputs now into @p out. @return 1 when it is open (else @p out is zeroed). Any thread. */
+int PlatInputControllerRaw(const char* id, sPlatPadRaw* out);
+
+/**
+ * The 24 values (input.h's order) that @p raw gives through the gameplay bindings (CONTROLS.md 2), with @p trig (L2,
+ * R2: the levels past the press points, PcDevTriggerRead) and @p sticks (the axes lx ly rx ry through the stick
+ * response) worked out by the caller, so a page can show its staged settings. Any thread.
+ */
+void PlatInputPadValues(const sPlatPadRaw* raw, const float* trig, const float* sticks, float* out);
+
+/** PlatInputControllerHold's modes. */
+enum ePlatHold {
+    kPlatHoldNone = 0,
+    kPlatHoldSticks = 1,            ///< its sticks and triggers reach no one (the dead zones' view); the rest plays
+    kPlatHoldAll = 2                ///< its every input reaches no one, nor claims a player (the input test)
+};
+
+/**
+ * The controller page's live views (CONTROLS.md 6.6): controller @p id held in @p mode (ePlatHold); its player stays
+ * connected. kPlatHoldNone (or @p id 0 / ""): the hold ends, and that controller stays idle until every input of it is
+ * released (the back button held to leave reaches no one). Any thread.
+ */
+void PlatInputControllerHold(const char* id, int mode);
+
+/** A test buzz on controller @p id: @p percent strength for half a second (its vibration's row). Any thread. */
+void PlatInputControllerBuzz(const char* id, int percent);
 
 #ifdef __cplusplus
 }

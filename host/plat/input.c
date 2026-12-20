@@ -720,6 +720,9 @@ static PcDevModel gDev;
 static char gDevLock;
 static int gDevReady;
 static char gDevLast[kPlatInputPlayers][kPcDevIdMax];  // each player's controller last (PlatInputPlayerController)
+static volatile int gHoldDev = -1;  // round C6: the entry the controller page holds (PlatInputControllerHold), -1
+static volatile int gHoldMode;      // ... ePlatHold
+static volatile int gHoldGuard = -1;    // round C6: the entry held last, idle until all its inputs are released
 
 static void DevLock(void)
 {
@@ -837,6 +840,8 @@ int PlatInputControllers(sPlatController* out, int max)
         c->isVirtual = d->facts.isVirtual;
         c->wireless = d->facts.wireless;
         snprintf(c->backend, sizeof c->backend, "%s", d->facts.backend);
+        c->vid = d->facts.vid;                  // round C6
+        c->pid = d->facts.pid;
     }
     DevUnlock();
     return n;
@@ -923,6 +928,26 @@ int PlatInputControllerNotice(char* closedName, int closedSize, char* usedName, 
     }
     DevUnlock();
     return d >= 0;
+}
+
+void PlatInputControllerHold(const char* id, int mode)
+{
+    int d = -1;
+    DevInit();
+    if (id && *id && mode != kPlatHoldNone) {
+        DevLock();
+        d = PcDevById(&gDev, id);
+        DevUnlock();
+    }
+    if (d >= 0 && (d != gHoldDev || mode != gHoldMode))
+        HostLog("input", "controller \"%s\" held (%s reach no one)", id, mode == kPlatHoldAll ? "its inputs"
+                                                                       : "its sticks and triggers");
+    else if (d < 0 && gHoldDev >= 0)
+        HostLog("input", "the hold ends (the controller idle until released)");
+    if (gHoldDev >= 0 && d != gHoldDev)
+        gHoldGuard = gHoldDev;
+    gHoldMode = d >= 0 ? mode : kPlatHoldNone;
+    gHoldDev = d;
 }
 
 // ---- round PM (fork issue #44): the rumble's lease ------------------------------------------------------------------
@@ -1299,6 +1324,8 @@ typedef struct {
     Uint64 identifyUntil;           ///< round C5: Identify's end (SDL_GetTicks), 0: none
     Uint64 identifyAt;              ///< ... its last rumble call
     int identifyPhase;              ///< ... its light's blink phase last set (-1: none yet)
+    Uint64 buzzUntil;               ///< round C6: a test buzz's end (SDL_GetTicks), 0: none
+    Uint16 buzzLevel;               ///< ... its strength
 } sPadLink;
 
 /** A keyboard binding: a key and the button bit or the axis (with its direction) it drives. */
@@ -1477,6 +1504,48 @@ static int DeviceOfType(SDL_GamepadType type)
 static int KeyboardPlayer(void)
 {
     return gKeyboardPlayer - 1;
+}
+
+int PlatInputKeyboardPlayer(void)
+{
+    return gKeyboardPlayer - 1;
+}
+
+void PlatInputSetKeyboardPlayer(int player)
+{
+    int p = player < -1 ? -1 : player >= kPlatInputPlayers ? kPlatInputPlayers - 1 : player;
+    DevInit();
+    if (p + 1 == gKeyboardPlayer)
+        return;
+    gKeyboardPlayer = p + 1;            // (read by main's updates: the next one merges the keys there)
+    DevLock();
+    gDev.keyboard = p;
+    gDev.dirty = 1;
+    DevUnlock();
+    HostLog("input", "keyboard: %s (the Controls page)", p < 0 ? "not used" : p ? "player 2" : "player 1");
+}
+
+int PlatInputKeyboardLayout(void)
+{
+    int layout;
+    DevInit();
+    DevLock();
+    layout = gDev.keyboardLayout;
+    DevUnlock();
+    return layout;
+}
+
+void PlatInputSetKeyboardLayout(int layout)
+{
+    int l = layout < 0 ? -1 : layout ? 1 : 0, changed;
+    DevInit();
+    DevLock();
+    changed = gDev.keyboardLayout != l;
+    gDev.keyboardLayout = l;
+    gDev.dirty |= changed;
+    DevUnlock();
+    if (changed)
+        HostLog("input", "keyboard: layout %s", l < 0 ? "not set" : l ? "Pro" : "Default");
 }
 
 int PlatInputFaceLabel(int device, int face)
@@ -2031,6 +2100,10 @@ static void LinkRead(void)
             raw.axes[a] = SDL_GetGamepadAxis(gLinks[i].pad, (SDL_GamepadAxis)a);
         RawEvents(&raw, &gLinks[i].prev, &press, &claim, &activity);
         gLinks[i].prev = raw;
+        if (gLinks[i].dev == gHoldGuard || (gLinks[i].dev == gHoldDev && gHoldMode == kPlatHoldAll))
+            press = claim = 0;          // round C6: the input test's controller claims no player
+        else if (gLinks[i].dev == gHoldDev)
+            claim = press;              // round C6: held sticks and triggers claim none
         DevLock();
         PcDevInput(&gDev, gLinks[i].dev, (long long)now, press, claim, activity);
         DevUnlock();
@@ -2053,7 +2126,24 @@ static void LinkRead(void)
             else
                 gLinks[i].identifyPhase = phase;
         }
+        if (req.buzzUntil && (now >= req.buzzUntil || req.identifyUntil)) {
+            gLinks[i].buzzUntil = 0;            // round C6: the test buzz over: main's rumble again
+            gLinks[i].sent = req.want - 1;
+            req.buzzUntil = 0;
+            req.want = gLinks[i].want, req.sent = gLinks[i].sent;
+        }
         SDL_UnlockSpinlock(&gLinkLock);
+        if (req.buzzUntil) {                    // round C6: the test buzz (one call for its length)
+            if (req.buzzLevel) {
+                SDL_RumbleGamepad(req.pad, req.buzzLevel, req.buzzLevel, (Uint32)(req.buzzUntil - now));
+                SDL_LockSpinlock(&gLinkLock);
+                gLinks[i].buzzLevel = 0;        // (sent: the rest of the buzz is SDL's)
+                SDL_UnlockSpinlock(&gLinkLock);
+            }
+            if (req.player != req.playerSent)
+                SDL_SetGamepadPlayerIndex(req.pad, req.player);
+            continue;
+        }
         if (req.identifyUntil && now < req.identifyUntil) {
             if (identifyRumble)
                 SDL_RumbleGamepad(req.pad, 0x6000, 0x6000, 150);
@@ -2084,6 +2174,23 @@ void PlatInputControllerIdentify(const char* id)
             gLinks[k].identifyUntil = SDL_GetTicks() + 1000;
             gLinks[k].identifyAt = 0;
             gLinks[k].identifyPhase = -1;
+        }
+    SDL_UnlockSpinlock(&gLinkLock);
+}
+
+void PlatInputControllerBuzz(const char* id, int percent)
+{
+    int d, k;
+    percent = percent < 0 ? 0 : percent > 100 ? 100 : percent;
+    DevInit();
+    DevLock();
+    d = PcDevById(&gDev, id);
+    DevUnlock();
+    SDL_LockSpinlock(&gLinkLock);
+    for (k = 0; d >= 0 && percent && k < kMaxPads; k++)
+        if (gLinks[k].id && gLinks[k].dev == d) {
+            gLinks[k].buzzUntil = SDL_GetTicks() + 500;
+            gLinks[k].buzzLevel = (Uint16)(65535 * percent / 100);
         }
     SDL_UnlockSpinlock(&gLinkLock);
 }
@@ -2201,6 +2308,173 @@ static void SdlPadHints(void)
             strcmp(sw, "off") ? "hidapi" : "off", backends[0] ? backends : "none", ignore);
 }
 
+// ---- round C6: test gamepads (SSX3_PAD_FAKE, SSX3_PAD_FAKE_SCRIPT) ----------------------------------------------------
+// A test switch for the Controls page's frames and the input test's scripted pass: SSX3_PAD_FAKE=xbox,ps5,switch
+// attaches SDL virtual gamepads of those types (xbox, ps4, ps5, switch, steam: Steam Input's virtual pad) at start;
+// SSX3_PAD_FAKE_SCRIPT drives them by pad frame: ENTRY[,ENTRY...], ENTRY := PAD:FROM[-TO]:ITEM[+ITEM...] (PAD the
+// fake pad's index, TO a frame or +count as in SSX3_PAD_SCRIPT), ITEM := an SDL gamepad button name (a, b, x, y,
+// back, start, leftshoulder, dpup ...) | an axis=value (leftx, lefty, rightx, righty in -1..1; lefttrigger,
+// righttrigger in 0..1). With SSX3_PAD_VIRTUAL_AS_REAL=1 they count as real pads (Steam's VID stays virtual). Never
+// set in play.
+
+enum { kMaxFake = 4, kMaxFakeEntries = 96 };
+
+/** A fake pad's script entry. */
+typedef struct {
+    int pad, from, to;
+    Uint64 buttons;
+    unsigned axisMask;              ///< bit a: axis a set (SDL_GamepadAxis)
+    float axis[SDL_GAMEPAD_AXIS_COUNT];
+} sFakeEntry;
+
+static struct {
+    SDL_JoystickID id;
+    SDL_Joystick* js;
+    Uint64 buttons;
+    Sint16 axes[SDL_GAMEPAD_AXIS_COUNT];
+} gFake[kMaxFake];
+static int gNumFake, gFakeTried;
+static sFakeEntry gFakeScript[kMaxFakeEntries];
+static int gNumFakeEntries;
+
+/** A virtual trigger's joystick value for level @p t (0..1): SDL maps the joystick's -32768..32767 to 0..32767. */
+static Sint16 FakeTrigger(float t)
+{
+    return (Sint16)(-32768 + (int)(65535.0f * Clamp01(t)));
+}
+
+/** Parses SSX3_PAD_FAKE_SCRIPT (logged when an entry does not parse). */
+static void FakeParse(const char* text)
+{
+    while (text && *text && gNumFakeEntries < kMaxFakeEntries) {
+        sFakeEntry* e = &gFakeScript[gNumFakeEntries];
+        const char* end = strchr(text, ',');
+        char buf[256], *items, *tok, *save = 0;
+        int len = end ? (int)(end - text) : (int)strlen(text), ok = 1;
+        snprintf(buf, sizeof buf, "%.*s", len < 255 ? len : 255, text);
+        text = end ? end + 1 : 0;
+        memset(e, 0, sizeof *e);
+        items = strchr(buf, ':') ? strchr(strchr(buf, ':') + 1, ':') : 0;
+        if (!items || sscanf(buf, "%d:%d", &e->pad, &e->from) != 2) {
+            HostLog("input", "SSX3_PAD_FAKE_SCRIPT: cannot read \"%s\"", buf);
+            continue;
+        }
+        *items++ = 0;
+        e->to = e->from;
+        if (strchr(buf, '-'))
+            e->to = strchr(buf, '-')[1] == '+' ? e->from + atoi(strchr(buf, '-') + 2) - 1 : atoi(strchr(buf, '-') + 1);
+        for (tok = SDL_strtok_r(items, "+", &save); tok; tok = SDL_strtok_r(0, "+", &save)) {
+            char* eq = strchr(tok, '=');
+            if (eq) {
+                SDL_GamepadAxis a;
+                *eq = 0;
+                a = SDL_GetGamepadAxisFromString(tok);
+                if (a == SDL_GAMEPAD_AXIS_INVALID)
+                    ok = 0;
+                else
+                    e->axisMask |= 1u << a, e->axis[a] = strtof(eq + 1, 0);
+            } else {
+                SDL_GamepadButton b = SDL_GetGamepadButtonFromString(tok);
+                if (b == SDL_GAMEPAD_BUTTON_INVALID)
+                    ok = 0;
+                else
+                    e->buttons |= 1ull << b;
+            }
+        }
+        if (!ok || e->pad < 0 || e->pad >= kMaxFake)
+            HostLog("input", "SSX3_PAD_FAKE_SCRIPT: cannot read an item of entry %d", gNumFakeEntries);
+        else
+            gNumFakeEntries++;
+    }
+}
+
+/** Attaches SSX3_PAD_FAKE's pads (main, after the gamepad subsystem starts). */
+static void FakeAttach(void)
+{
+    static const struct {
+        const char* type;
+        Uint16 vid, pid;
+        const char* name;
+    } kTypes[] = {{"xbox", 0x045E, 0x0B12, "Xbox Wireless Controller"},
+                  {"ps4", 0x054C, 0x09CC, "DUALSHOCK 4 Wireless Controller"},
+                  {"ps5", 0x054C, 0x0CE6, "DualSense Wireless Controller"},
+                  {"switch", 0x057E, 0x2009, "Pro Controller"},
+                  {"steam", 0x28DE, 0x11FF, "Steam Virtual Gamepad"}};
+    const char* list = getenv("SSX3_PAD_FAKE");
+    char buf[128], *tok, *save = 0;
+    if (!list || !*list)
+        return;
+    // SDL drops a pad's presses while no window of ours has the focus; a test's window is hidden (SSX3_HIDDEN)
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    snprintf(buf, sizeof buf, "%s", list);
+    for (tok = SDL_strtok_r(buf, ",", &save); tok && gNumFake < kMaxFake; tok = SDL_strtok_r(0, ",", &save)) {
+        unsigned t;
+        int a;
+        for (t = 0; t < sizeof kTypes / sizeof kTypes[0] && strcmp(kTypes[t].type, tok); t++) {
+        }
+        if (t == sizeof kTypes / sizeof kTypes[0]) {
+            HostLog("input", "SSX3_PAD_FAKE: no type \"%s\" (xbox, ps4, ps5, switch, steam)", tok);
+            continue;
+        }
+        SDL_VirtualJoystickDesc d;
+        SDL_INIT_INTERFACE(&d);
+        d.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+        d.vendor_id = kTypes[t].vid;
+        d.product_id = kTypes[t].pid;
+        d.naxes = SDL_GAMEPAD_AXIS_COUNT;
+        d.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+        d.name = kTypes[t].name;
+        gFake[gNumFake].id = SDL_AttachVirtualJoystick(&d);
+        gFake[gNumFake].js = gFake[gNumFake].id ? SDL_OpenJoystick(gFake[gNumFake].id) : 0;
+        if (!gFake[gNumFake].js) {
+            HostLog("input", "SSX3_PAD_FAKE: %s not attached: %s", tok, SDL_GetError());
+            continue;
+        }
+        for (a = 0; a < SDL_GAMEPAD_AXIS_COUNT; a++)
+            gFake[gNumFake].axes[a] = a >= SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? FakeTrigger(0.0f) : 0;
+        for (a = SDL_GAMEPAD_AXIS_LEFT_TRIGGER; a < SDL_GAMEPAD_AXIS_COUNT; a++)
+            SDL_SetJoystickVirtualAxis(gFake[gNumFake].js, a, gFake[gNumFake].axes[a]);
+        HostLog("input", "test gamepad %d: %s (%04X:%04X)", gNumFake, kTypes[t].name, kTypes[t].vid, kTypes[t].pid);
+        gNumFake++;
+    }
+    FakeParse(getenv("SSX3_PAD_FAKE_SCRIPT"));
+    if (gNumFakeEntries)
+        HostLog("input", "SSX3_PAD_FAKE_SCRIPT: %d entries", gNumFakeEntries);
+}
+
+/** The fake pads' state at the pad frame now (main, each update): the entries covering it, set where it changed. */
+static void FakeStep(void)
+{
+    int f, k, a, frame = gFrame;
+    for (f = 0; f < gNumFake; f++) {
+        Uint64 buttons = 0;
+        Sint16 axes[SDL_GAMEPAD_AXIS_COUNT];
+        for (a = 0; a < SDL_GAMEPAD_AXIS_COUNT; a++)
+            axes[a] = a >= SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? FakeTrigger(0.0f) : 0;
+        for (k = 0; k < gNumFakeEntries; k++) {
+            const sFakeEntry* e = &gFakeScript[k];
+            if (e->pad != f || frame < e->from || frame > e->to)
+                continue;
+            buttons |= e->buttons;
+            for (a = 0; a < SDL_GAMEPAD_AXIS_COUNT; a++)
+                if (e->axisMask >> a & 1u)
+                    axes[a] = a >= SDL_GAMEPAD_AXIS_LEFT_TRIGGER
+                                  ? FakeTrigger(e->axis[a])
+                                  : (Sint16)(32767.0f * (e->axis[a] < -1.0f ? -1.0f : e->axis[a] > 1.0f ? 1.0f : e->axis[a]));
+        }
+        if (buttons != gFake[f].buttons)
+            HostLog("input", "test gamepad %d: pad frame %d, buttons %llx", f, frame, (unsigned long long)buttons);
+        for (k = 0; k < SDL_GAMEPAD_BUTTON_COUNT; k++)
+            if (((buttons ^ gFake[f].buttons) >> k) & 1u)
+                SDL_SetJoystickVirtualButton(gFake[f].js, k, (buttons >> k) & 1u);
+        for (a = 0; a < SDL_GAMEPAD_AXIS_COUNT; a++)
+            if (axes[a] != gFake[f].axes[a])
+                SDL_SetJoystickVirtualAxis(gFake[f].js, a, axes[a]);
+        gFake[f].buttons = buttons;
+        memcpy(gFake[f].axes, axes, sizeof axes);
+    }
+}
+
 void PlatInputSdlInit(void)
 {
     const char* kb = getenv("SSX3_KEYBOARD");
@@ -2289,6 +2563,9 @@ int PlatInputSdlEvent(const void* sdlEvent)
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
     case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
         int slot = PadSlot(e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? e->gbutton.which : e->gaxis.which);
+        if (slot >= 0 && (gPads[slot].dev == gHoldGuard
+                          || (gPads[slot].dev == gHoldDev && gHoldMode == kPlatHoldAll)))
+            return 0;                   // round C6: the input test's controller
         if (slot >= 0 && (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e->gaxis.value > 16384
                           || e->gaxis.value < -16384))
             NoteDevice(gPads[slot].player, gPads[slot].device);
@@ -2555,6 +2832,58 @@ static int PadBound(const sPadRaw* pad, const int* source, const float* trig, co
     return 0;
 }
 
+int PlatInputControllerRaw(const char* id, sPlatPadRaw* out)
+{
+    int d, k, found = 0;
+    memset(out, 0, sizeof *out);
+    if (!gSdl || !id || !*id)
+        return 0;
+    DevInit();
+    DevLock();
+    d = PcDevById(&gDev, id);
+    DevUnlock();
+    SDL_LockSpinlock(&gLinkLock);
+    for (k = 0; d >= 0 && k < kMaxPads && !found; k++)
+        if (gLinks[k].id && gLinks[k].dev == d) {
+            int a;
+            out->buttons = gLinks[k].raw.buttons;
+            for (a = 0; a < 6 && a < SDL_GAMEPAD_AXIS_COUNT; a++)
+                out->axes[a] = gLinks[k].raw.axes[a];
+            found = 1;
+        }
+    SDL_UnlockSpinlock(&gLinkLock);
+    return found;
+}
+
+void PlatInputPadValues(const sPlatPadRaw* raw, const float* trig, const float* sticks, float* out)
+{
+    int source[kPlatInputValues], a;
+    sPadRaw pad;
+    sPadState st;
+    memset(&pad, 0, sizeof pad);
+    pad.buttons = raw->buttons;
+    for (a = 0; a < 6 && a < SDL_GAMEPAD_AXIS_COUNT; a++)
+        pad.axes[a] = raw->axes[a];
+    SDL_LockSpinlock(&gLock);
+    memcpy(source, gPadSource, sizeof source);
+    SDL_UnlockSpinlock(&gLock);
+    memset(&st, 0, sizeof st);
+    PadBound(&pad, source, trig, sticks, &st);
+    StateToValues(&st, out);
+}
+
+/** Round C6: whether @p pad is at rest (no button, the triggers under their press points, the sticks under half). */
+static int PadAtRest(const sPad* pad, const float* trig)
+{
+    int a;
+    if (pad->raw.buttons || trig[0] > 0.0f || trig[1] > 0.0f)
+        return 0;
+    for (a = SDL_GAMEPAD_AXIS_LEFTX; a <= SDL_GAMEPAD_AXIS_RIGHTY; a++)
+        if (pad->raw.axes[a] > 16384 || pad->raw.axes[a] < -16384)
+            return 0;
+    return 1;
+}
+
 void PlatInputSdlUpdate(void)
 {
     sPadState live[kPlatInputPlayers], pads[kPlatInputPlayers];    // round C1: pads, the gamepads alone
@@ -2568,6 +2897,12 @@ void PlatInputSdlUpdate(void)
     int source[kPlatInputValues], menuSource[kPlatInputValues];
     int i, k, p, numKeys, numMenuKeys, down = 0, typing = PlatTextEntryActive(), freeOn = 0;
 
+    if (gSdl && !gFakeTried) {      // round C6: a test's gamepads (SSX3_PAD_FAKE; never in play), plugged in once
+        gFakeTried = 1;             // the game runs (as a pad plugged in later: the pads thread opens them)
+        FakeAttach();
+    }
+    if (gSdl && gNumFake)
+        FakeStep();                 // round C6: the test gamepads' script
     if (gSdl)
         ReadLinks(links);           // round ST: the pads thread's view (pads come and go here)
     memset(live, 0, sizeof live);
@@ -2620,10 +2955,19 @@ void PlatInputSdlUpdate(void)
     }
     for (i = 0; gSdl && i < kMaxPads; i++) {    // round C5: a player's active gamepad only (CONTROLS.md 6.3 rule 1)
         sPadState st;
+        sPadRaw held;
         float trig[2], sticks[4];       // round C2: the levels both layouts read (PadBound)
         if (!gPads[i].id)
             continue;
         PadTriggers(&gPads[i], trig);
+        if (gPads[i].dev == gHoldGuard || (gPads[i].dev == gHoldDev && gHoldMode == kPlatHoldAll)) {
+            if (gPads[i].player >= 0)               // round C6: the input test's controller reaches no one;
+                connected[gPads[i].player] = 1;     // its player keeps its pad
+            Rumble(&gPads[i], 0.0f, 0.0f);
+            if (gPads[i].dev == gHoldGuard && gPads[i].dev != gHoldDev && PadAtRest(&gPads[i], trig))
+                gHoldGuard = -1;                    // released after the hold: it plays again
+            continue;
+        }
         if ((p = gPads[i].player) < 0) {
             down |= gPads[i].raw.buttons != 0 || trig[0] > 0.0f || trig[1] > 0.0f;  // (a capture's release)
             Rumble(&gPads[i], 0.0f, 0.0f);      // no player: no rumble (it may have driven one)
@@ -2632,12 +2976,18 @@ void PlatInputSdlUpdate(void)
         memset(&st, 0, sizeof st);
         PadSticks(&gPads[i], &st);      // round C2: the sticks through the controller's response, then the bindings
         memcpy(sticks, &st.axis[kAxisLX], sizeof sticks);
+        held = gPads[i].raw;
+        if (gPads[i].dev == gHoldDev) { // round C6: the dead zones' view: its sticks and triggers reach no one
+            memset(held.axes, 0, sizeof held.axes);
+            memset(sticks, 0, sizeof sticks);
+            trig[0] = trig[1] = 0.0f;
+        }
         memset(&st, 0, sizeof st);
-        down |= PadBound(&gPads[i].raw, source, trig, sticks, &st);
+        down |= PadBound(&held, source, trig, sticks, &st);
         MergeState(&live[p], &st);
         MergeState(&pads[p], &st);
         memset(&st, 0, sizeof st);
-        PadBound(&gPads[i].raw, menuSource, trig, sticks, &st);
+        PadBound(&held, menuSource, trig, sticks, &st);
         MergeState(&menu[p], &st);
         connected[p] = 1;
         Rumble(&gPads[i], act[p][0], act[p][1]);
@@ -2858,6 +3208,12 @@ void PlatInputControllerIdentify(const char* id)
     (void)id;
 }
 
+void PlatInputControllerBuzz(const char* id, int percent)
+{
+    (void)id;
+    (void)percent;
+}
+
 int PlatInputFaceLabel(int device, int face)
 {
     return FaceLabelTable(device, face);
@@ -2869,6 +3225,41 @@ int PlatInputKeysFor(int value, int* keys, int max)
     (void)keys;
     (void)max;
     return 0;
+}
+
+int PlatInputKeyboardPlayer(void)
+{
+    return -1;
+}
+
+void PlatInputSetKeyboardPlayer(int player)
+{
+    (void)player;
+}
+
+int PlatInputKeyboardLayout(void)
+{
+    return -1;
+}
+
+void PlatInputSetKeyboardLayout(int layout)
+{
+    (void)layout;
+}
+
+int PlatInputControllerRaw(const char* id, sPlatPadRaw* out)
+{
+    (void)id;
+    memset(out, 0, sizeof *out);
+    return 0;
+}
+
+void PlatInputPadValues(const sPlatPadRaw* raw, const float* trig, const float* sticks, float* out)
+{
+    (void)raw;
+    (void)trig;
+    (void)sticks;
+    memset(out, 0, kPlatInputValues * sizeof out[0]);
 }
 
 #endif /* _WIN32 */

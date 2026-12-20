@@ -11,7 +11,9 @@
 //     cBENewPlayerInterface::getControllerMapping) sets each human's cControlMap (Default / Pro) and vibration flag
 //     from the controller driving that human's pad (its port's active gamepad, else the one that drove it last), so
 //     the layout is held for the event. A controller seen for the first time takes the game's own rows (its save)
-//     once (PlatInputControllerAdopt: the migration). Not in a descriptor race (online: the layout is the race
+//     once (PlatInputControllerAdopt: the migration). Round C6: the keyboard is a controller here too: when it plays
+//     that port and was used there last (or no gamepad ever did), its layout (controllers.ini [keyboard] layout;
+//     not set yet: the game's row, kept from then on); it has no vibration. Not in a descriptor race (online: the layout is the race
 //     descriptor's; a change there would desync) nor with classic = 1 (the game's rows as the PS2 screen set them).
 #include <stdio.h>
 #include <stdlib.h>
@@ -73,7 +75,18 @@ extern "C" void PcControlsGameStart(void)
         int layout = players->getControllerMapping(i) != 0, vibration = players->getUseDualShock(i) != 0;
         PlatInputControllerAdopt(port, layout, vibration);
         char id[112], value[16];
-        if (!PlatInputPlayerController(port, id, sizeof id))
+        bool pad = PlatInputPlayerController(port, id, sizeof id);
+        if (PlatInputKeyboardPlayer() == port && (!pad || PlatInputLastDevice(port) == kPlatDeviceKeyboard)) {
+            int wantLayout = PlatInputKeyboardLayout();     // round C6: the keyboard drives it (or alone on it)
+            if (wantLayout < 0)                             // not set yet: the game's row, kept from now on
+                PlatInputSetKeyboardLayout(wantLayout = layout);
+            if (wantLayout != layout)
+                players->setControllerMapping(i, wantLayout);
+            HostLog("input", "event start: human %d (pad %d) plays the keyboard: layout %s%s", i + 1, port + 1,
+                    wantLayout ? "Pro" : "Default", wantLayout != layout ? " (set from the keyboard)" : "");
+            continue;
+        }
+        if (!pad)
             continue;
         int wantLayout = PlatInputControllerGet(id, "layout", value, sizeof value) && !strcmp(value, "pro");
         int wantVibration = !PlatInputControllerGet(id, "vibration", value, sizeof value) || atoi(value) > 0;

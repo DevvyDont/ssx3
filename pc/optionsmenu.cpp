@@ -424,15 +424,15 @@ cPCStateTabbedMenu::cPCStateTabbedMenu(cUIEngine* engine, int stateId, const cha
                                        const char* const* tabs, int numTabs)
     : cFEState(engine), mTitle(title), mLogName(logName), mTabNames(tabs),
       mNumTabs(numTabs < 1 ? 1 : numTabs > kMaxTabs ? kMaxTabs : numTabs), mTab(0), mOffset(0), mTabBar(0),
-      mSlideFrom(-1.0f), mSlideFromW(0.0f), mSlideStart(0), mAsking(0), mLeaveAfter(0), mDeferred(0), mMarked(0),
-      mLists(0), mArrowsHidden(false), mSliders(0)
+      mSlideFrom(-1.0f), mSlideFromW(0.0f), mSlideStart(0), mAsking(0), mLeaveAfter(0), mForwarding(0), mDeferred(0),
+      mMarked(0), mLists(0), mArrowsHidden(false), mSliders(0)
 {
     const sPCTrack none = {0.0f, 0.0f, false};
     for (int i = 0; i < kScreenRows; i++) {
         mSlider[i] = 0;
         mTextTrack[i] = mBoxTrack[i] = none;
     }
-    mArrowTrack = mColumnTrack = none;
+    mArrowTrack = mColumnTrack = mRightTrack = none;
     mHashName = stateId;
     for (int t = 0; t < kMaxTabs; t++) {
         mTabText[t] = 0;
@@ -479,6 +479,90 @@ void cPCStateTabbedMenu::selectRow(int, int)
 
 void cPCStateTabbedMenu::onAnswer(bool)
 {
+}
+
+cUIState* cPCStateTabbedMenu::backState(int misc)
+{
+    return mpEngine->mpCustom->getPrevState(this, misc);
+}
+
+cUIState* cPCStateTabbedMenu::forwardState()
+{
+    return 0;
+}
+
+bool cPCStateTabbedMenu::compactRows(float*, float*)
+{
+    return false;
+}
+
+/** Round C6: @p t's place on the screen (its parents' positions added: the screen's units). */
+static void AbsXY(cUIThing* t, float* x, float* y)
+{
+    *x = *y = 0.0f;
+    for (cUIThing* p = t; p; p = p->mpParent)
+        *x += p->mPosition.x, *y += p->mPosition.y;
+}
+
+bool cPCStateTabbedMenu::rowGeometry(int i, float* box, float* column, float* alpha)
+{
+    cUIThing* pair = Find(mpScreen, RowName(i, ""));
+    cUIThing* text = Find(mpScreen, RowName(i, "t"));
+    cUIThing* bar = Find(mpScreen, "hl");
+    cUIThing* line = mpScreen ? mpScreen->getObjectByHashName(kColumnLine) : 0;
+    float lb[4];
+    if (!pair || !text || !pair->mAttr.isVisible())
+        return false;
+    float x, y, bx, by;
+    AbsXY(pair, &x, &y);
+    box[1] = y, box[3] = y + pair->mSize.y;
+    box[0] = x, box[2] = x + pair->mSize.x;
+    cUIVector* v = (cUIVector*)bar;
+    if (v && v->mAttrVector.mNumVertices >= 3) {    // across: the focus bar's extent
+        AbsXY(bar, &bx, &by);
+        float lo = v->mpVertexPosition[0].x, hi = lo;
+        for (int k = 1; k < (int)v->mAttrVector.mNumVertices; k++) {
+            lo = v->mpVertexPosition[k].x < lo ? v->mpVertexPosition[k].x : lo;
+            hi = v->mpVertexPosition[k].x > hi ? v->mpVertexPosition[k].x : hi;
+        }
+        box[0] = bx + lo, box[2] = bx + hi;
+    }
+    *column = line && ChildrenBox(line, lb) ? lb[0] : (box[0] + box[2]) * 0.5f;
+    *alpha = text->mColour.A;
+    return true;
+}
+
+bool cPCStateTabbedMenu::buttonLine(int k, float* box)
+{
+    static const unsigned int kIcons[3] = {kCrossIcon, kTriangleIcon, kSquareIcon};
+    cUIThing* icon = k >= 0 && k < 3 && mpScreen ? mpScreen->getObjectByHashName(kIcons[k]) : 0;
+    if (!icon)
+        return false;
+    float x, y;
+    AbsXY(icon, &x, &y);
+    t3Vector at, size = icon->mSize;
+    at.x = x, at.y = y, at.z = 0.0f;
+    icon->applyPivot(&at, &size);
+    box[0] = at.x, box[1] = at.y, box[2] = at.x + icon->mSize.x, box[3] = at.y + icon->mSize.y;
+    return icon->mAttr.isVisible() != 0;
+}
+
+void cPCStateTabbedMenu::setHelp(const char* text)
+{
+    cUIText* help = (cUIText*)Find(mpScreen, "rule help");
+    if (help)
+        SetWrapped(help, text);
+}
+
+void cPCStateTabbedMenu::forward()
+{
+    mForwarding = 1;
+    if (!pending()) {
+        back();                                 // (the screen's way out: its event, then its animation)
+        return;
+    }
+    mAsking = 1;                                // "Apply changes?" (onPopupEvent), then leave forward
+    mpEngine->mStateStack.pushPopup(new ("cPCPopupApply", 0x100, 0) cPCPopupApply(mpEngine, this));
 }
 
 void cPCStateTabbedMenu::ask(const char* question)
@@ -708,7 +792,8 @@ void cPCStateTabbedMenu::leave(int misc)
     mLeaveAfter = 0;
     discard();
     submit();
-    cUIState* prev = mpEngine->mpCustom->getPrevState(this, misc);
+    cUIState* prev = mForwarding ? forwardState() : backState(misc);     // round C6: forward() or back
+    mForwarding = 0;
     if (prev)
         mpEngine->mStateStack.push(prev);
 }
@@ -963,6 +1048,23 @@ void cPCStateTabbedMenu::layoutColumns()
     PlaceX(left, mArrowTrack, BaseX(left, mArrowTrack) - shift);
     if (column)
         PlaceX(column, mColumnTrack, BaseX(column, mColumnTrack) - shift);
+    float bar[2], rightX;
+    if (compactRows(bar, &rightX)) {            // round C6: a narrower block (the controller page)
+        cUIVector* hl = (cUIVector*)Find(mpScreen, "hl");
+        float px, py;
+        PlaceX(right, mRightTrack, BaseX(right, mRightTrack) - rightX);
+        if (hl && hl->mAttrVector.mNumVertices == 4) {
+            float lo = hl->mpVertexPosition[0].x, hi = lo;
+            for (int v = 1; v < 4; v++) {
+                lo = hl->mpVertexPosition[v].x < lo ? hl->mpVertexPosition[v].x : lo;
+                hi = hl->mpVertexPosition[v].x > hi ? hl->mpVertexPosition[v].x : hi;
+            }
+            for (int v = 0; v < 4; v++)         // its left corners at 0, its right ones at the width
+                hl->mpVertexPosition[v].x = hl->mpVertexPosition[v].x > lo + 0.5f * (hi - lo) ? bar[1] - bar[0] : 0.0f;
+            AbsXY(hl->mpParent, &px, &py);
+            hl->mPosition.x = bar[0] - px;
+        }
+    }
     for (int i = 0; i < kScreenRows; i++) {
         cUIThing* pair = Find(mpScreen, RowName(i, ""));
         cUIThing* text = Find(mpScreen, RowName(i, "t"));
@@ -1144,6 +1246,7 @@ void cPCStateTabbedMenu::onPopupEvent(cUIState* popup, unsigned int event)
     }
     if (asking == 1) {
         if (((cPCPopupApply*)popup)->mBack) {
+            mForwarding = 0;                    // round C6: back stays (a forward() too)
             log("apply prompt backed out of");
         } else if (yes) {
             mLeaveAfter = 1;
