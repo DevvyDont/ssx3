@@ -37,7 +37,8 @@
 #    address is never in git: only in the exe, the zip and DIR.
 # 3. tools/pc/clean_check.py on the server build: no disc bytes (the client's with the zip, step 5).
 # 4. Stages the game's update zip under its top folder ssx3-game-<id>/: ssx3.exe (stripped; the symbols stay in
-#    DIR/<id>/symbols: ssx3.exe.debug through --add-gnu-debuglink, and the unstripped exe, for crash reports),
+#    DIR/<id>/symbols: ssx3.exe.debug and the unstripped exe, for crash reports; round AV: no .gnu_debuglink in the
+#    shipped exe, whose long section name needed a COFF string table after the image: docs/port/ANTIVIRUS.md),
 #    SDL3.dll, prompts/ (CC0), licenses/ (libmpeg2's COPYING: the GPL; SDL3, Monocypher, FSR 1, LLVM's runtime),
 #    SOURCE_OFFER.txt (the GPL's written offer, D5) and README.txt (the game's guide, ALPHA.md 6.8:
 #    tools/pc/release_README.txt with the id filled in). Never DLSS (D6), the race server, a .bat or anything from a
@@ -268,7 +269,6 @@ mkdir -p "$S/licenses" "$S/prompts" "$R/symbols"
 cp "$R/build_win/ssx3_host.exe" "$R/symbols/ssx3_unstripped.exe"
 "$OBJCOPY" --only-keep-debug "$R/build_win/ssx3_host.exe" "$R/symbols/ssx3.exe.debug"
 "$OBJCOPY" --strip-all "$R/build_win/ssx3_host.exe" "$S/ssx3.exe"
-(cd "$R/symbols" && "$OBJCOPY" --add-gnu-debuglink=ssx3.exe.debug "$S/ssx3.exe")
 cp "$R/build_server/ssx3_server" "$R/ssx3_server"
 cp "$R/build_win/SDL3.dll" "$S/"
 cp "$R/build_win/prompts/"*.png "$R/build_win/prompts/"*.txt "$S/prompts/"

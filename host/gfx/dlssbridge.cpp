@@ -17,7 +17,88 @@ int GfxDlssStatus(char* why, int size)
     return 0;
 }
 
-#else /* _WIN32 */
+#elif defined(SSX3_RELEASE_BUILD) /* _WIN32, a release */
+
+// Round AV (docs/port/ANTIVIRUS.md): a release ships no DLSS helper (decision D6), so it carries none of the bridge's
+// helper start, shared memory and handle duplication (CreateFileMappingW, MapViewOfFile, DuplicateHandle, a job
+// object): the bridge is unavailable from the start, as a release's was when it found no ssx3_dlss.exe (the same
+// reason in the menu), and the back end draws TAA.
+
+namespace {
+cDlssBridge* gBridge;                   ///< the D3D11 back end's (GfxDlssStatus asks it)
+}
+
+int GfxDlssStatus(char* why, int size)
+{
+    if (!gBridge) {
+        if (why && size > 0)
+            snprintf(why, (size_t)size, "%s", "DLSS needs the D3D11 renderer");
+        return 0;
+    }
+    gBridge->Want();
+    return gBridge->Status(why, size);
+}
+
+cDlssBridge::cDlssBridge(ID3D11Device* device, ID3D11DeviceContext* context)
+{
+    mDevice = device;
+    mContext = context;
+    mState = kOff;
+    snprintf(mWhy, sizeof mWhy, "%s", "ssx3_dlss.exe is missing");
+    mJob = mProcess = mMap = mRequest = mDone = 0;
+    mIpc = 0;
+    mSeq = 0;
+    for (int k = 0; k < kTexCount; k++)
+        mTex[k] = 0, mMutex[k] = 0;
+    mOutSrv = 0;
+    mDepthView = 0;
+    mHeld = 0;
+    memset(mSize, 0, sizeof mSize);
+    mQuality = mPreset = -1;
+    mFirst = 0;
+    mTick = 0;
+    mWaitUs = 0;
+    mWaitSum = 0;
+    mWaitMax = mWaitCount = 0;
+    gBridge = this;
+}
+
+cDlssBridge::~cDlssBridge()
+{
+    if (gBridge == this)
+        gBridge = 0;
+}
+
+int cDlssBridge::Status(char* why, int size) const
+{
+    if (why && size > 0)
+        snprintf(why, (size_t)size, "%s", mWhy);
+    return 0;
+}
+
+void cDlssBridge::Want()
+{
+    if (mState == kOff)
+        HostLog("gfx", "DLSS unavailable: %s", mWhy);
+    mState = kUnavailable;
+}
+
+void cDlssBridge::Poll()
+{
+}
+
+int cDlssBridge::Prepare(int, int, int, int, int, int)
+{
+    return 0;
+}
+
+ID3D11ShaderResourceView* cDlssBridge::Evaluate(ID3D11Texture2D*, ID3D11Texture2D*, ID3D11Texture2D*, float, float,
+                                                float, float, int)
+{
+    return 0;
+}
+
+#else /* _WIN32, a development build */
 
 #include <windows.h>
 #include <d3d11_1.h>
@@ -408,4 +489,4 @@ ID3D11ShaderResourceView* cDlssBridge::Evaluate(ID3D11Texture2D* colour, ID3D11T
     return mOutSrv;
 }
 
-#endif /* _WIN32 */
+#endif /* _WIN32, a development build */

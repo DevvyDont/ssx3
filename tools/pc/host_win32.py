@@ -101,13 +101,15 @@ IMAGE_BASE = 0x100000
 ARENA = (0x01400000, 0x08000000)    # host/plat/mem.c's ARENA_BASE, ARENA_BASE + ARENA_SIZE
 LINK = [CXX, "-fuse-ld=lld", "-static", "-Wl,--disable-dynamicbase", f"-Wl,--image-base,{IMAGE_BASE:#x}",
         "-Wl,--stack,0x800000", "-Wl,--large-address-aware", "-Wl,--error-limit=0", "-Wl,--disable-auto-import"]
-# winpthreads (plat/eekernel.c), timeBeginPeriod (plat/wincrash.c), SDL3 (plat/window.c), D3D11 / DXGI
-# (gfx/d3d11backend.cpp). Round DF (WIN32.md, "Imports"): the system DLLs the port used to load at run time
-# (LoadLibrary + GetProcAddress, which weighs with antivirus heuristics) are linked: d3dcompiler_47 (gfx/: the
-# shaders), dbghelp (plat/wincrash.c: the minidump), gdi32 (gfx/perfoverlay.cpp), winhttp (pc/hub/hubhttp.cpp),
-# crypt32, ole32 and shell32 (pc/hub/hubstore.cpp). SDL3.dll imports gdi32, ole32 and shell32 already; all are in
-# every Windows 10.
-LIBS = ["-lpthread", "-lwinmm", "-lws2_32", "-lbcrypt", str(SDL3 / "lib/libSDL3.dll.a"), "-ld3d11", "-ldxgi",
+# timeBeginPeriod (plat/wincrash.c), SDL3 (plat/window.c), D3D11 / DXGI (gfx/d3d11backend.cpp). Round AV
+# (docs/port/ANTIVIRUS.md): no winpthreads (-lpthread): host/plat/winthread.c implements the POSIX threads the port
+# uses on Win32's primitives; winpthreads' thread and scheduling objects imported SuspendThread, Get/SetThreadContext,
+# OpenProcess and SetSystemTime with them (a new pthread function: add it there). Round DF (WIN32.md, "Imports"): the
+# system DLLs the port used to load at run time (LoadLibrary + GetProcAddress, which weighs with antivirus
+# heuristics) are linked: d3dcompiler_47 (gfx/: the shaders), dbghelp (plat/wincrash.c: the minidump), gdi32
+# (gfx/perfoverlay.cpp), winhttp (pc/hub/hubhttp.cpp), crypt32, ole32 and shell32 (pc/hub/hubstore.cpp). SDL3.dll
+# imports gdi32, ole32 and shell32 already; all are in every Windows 10.
+LIBS = ["-lwinmm", "-lws2_32", "-lbcrypt", str(SDL3 / "lib/libSDL3.dll.a"), "-ld3d11", "-ldxgi",
         "-ld3dcompiler_47", "-ldbghelp", "-lgdi32", "-lwinhttp", "-lcrypt32", "-lole32", "-lshell32"]
 # Round DF (WIN32.md, "Resources"): the port's name (the user's choice, 2026-12-14), the one place to rename it: the
 # exe's version information (ProductName, FileDescription, CompanyName) and, through host_build.py's SSX3_PRODUCT, the

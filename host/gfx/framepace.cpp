@@ -271,21 +271,22 @@ void GuardCheck(const void* array, int max, int size, const char* what, const ch
                       "0x%02X) at %s", what, max, size, i, g[i], where);
 }
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(SSX3_RELEASE_BUILD)   // round AV: the heap walks are a development aid
 extern "C" __declspec(dllimport) void* __stdcall GetProcessHeap(void);
 extern "C" __declspec(dllimport) int __stdcall HeapValidate(void* heap, unsigned long flags, const void* mem);
-#endif
 const char* gHeapGood = "start";    ///< round FP1, SSX3_PACE_GUARD=2: the last heap walk that passed
+#endif
 
 /**
  * Round FP1, SSX3_PACE_GUARD=2 (Windows): the process heap (malloc's, the UCRT's) walked (HeapValidate) at @p where;
  * damage is fatal, naming the last walk that passed (on either thread): it was done in between. Only that heap: the
  * process's others (the driver's) may be unserialized, and a walk while their owner uses them reports damage that is
- * not there (or raises 0xC0000374 itself: 4 of round FP1's first 9 runs).
+ * not there (or raises 0xC0000374 itself: 4 of round FP1's first 9 runs). Development builds only (round AV: a
+ * release imports no HeapValidate; its SSX3_PACE_GUARD=2 checks the guard bytes alone).
  */
 void GuardHeaps(const char* where)
 {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(SSX3_RELEASE_BUILD)
     if (gGuard < 2)
         return;
     if (!HeapValidate(GetProcessHeap(), 0, 0))

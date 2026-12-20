@@ -39,6 +39,10 @@
 #include <tlhelp32.h>
 #include <dbghelp.h>
 
+#if _WIN32_WINNT < 0x0602   // round AV: declared from Windows 8's _WIN32_WINNT (the build's default is 0x0601)
+WINBASEAPI WINBOOL WINAPI SetProcessInformation(HANDLE, PROCESS_INFORMATION_CLASS, LPVOID, DWORD);
+#endif
+
 static unsigned int gImageLo, gImageHi;     // the image's .text
 
 static char gExePath[MAX_PATH];             // this executable
@@ -435,10 +439,8 @@ __attribute__((constructor(101))) static void WinSetup(void)
         pt.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
         pt.ControlMask = PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
         pt.StateMask = 0;
-        typedef BOOL(WINAPI * tSetInfo)(HANDLE, PROCESS_INFORMATION_CLASS, LPVOID, DWORD);
-        tSetInfo setInfo = (tSetInfo)(void*)GetProcAddress(GetModuleHandleA("kernel32.dll"), "SetProcessInformation");
-        if (setInfo)            // Windows 8 and later
-            setInfo(GetCurrentProcess(), ProcessPowerThrottling, &pt, sizeof pt);
+        // round AV: called directly (Windows 8 and later; the game needs Windows 10), no GetProcAddress
+        SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &pt, sizeof pt);
     }
 #ifndef SSX3_RELEASE_BUILD
     if (getenv("SSX3_BREAK"))
