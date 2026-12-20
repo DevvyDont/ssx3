@@ -3,7 +3,7 @@
 # Controls: bindings, menus, the keyboard Spin layer, the punch guard, the controllers screen
 
 Status: **design v2 (rounds CT and CT2, 2026-12-20): approved. The user tried the prototype and asked for the full
-implementation (2026-12-20): round C1 done (section 12), C5 running, then C2-C4, then C6 (section 10).**
+implementation (2026-12-20): rounds C1 (section 12), C5 (10.1) and C4 (10.2) done, C2 and C3 running, then C6.**
 Round CT (v1) designed the bindings, the menus, a keyboard layer, the punch guard and dead zones; the user answered
 its questions; round CT2 folded the answers in, made the keyboard scheme one mode with an exact state machine,
 redesigned the punch guard as context windows and added a controllers screen. A parallel round (CT-P) builds a dev
@@ -464,7 +464,7 @@ PS2 values, Auto).
 | **C1 groundwork** (done: section 12) | the rider-state publication (tick_end); the consume-time hook `pad_line` in `cSSXApp::preUpdate` (PC_HOOK: nothing on the PS2) with per-line side data from `PlatInputSample`; the menu-context predicate in plat/input | src/main/ssxapp.cpp (one PC_HOOK line), pc/controls/state.cpp (new), host/plat/input.c/.h, pc/hooks.tsv | elf_check (the PS2 build byte-identical), classic race identical at -O0 / -O2 (the hook passes lines through), a scripted Snow Jam with a trace of S per tick (roll-off, jump, rail, landing, crash) checked against 1.2, the late-line count | the hook's placement against the online client's read (after preUpdate: unchanged) |
 | **C2 menus + bindings** | v1 CT1: 24 pad sources and the capture of d-pad / stick directions; menu context with Menu back button; held-across-switch idle; prompts follow the context; replays in menu context | input.c, settings.c, pc/controls.cpp, host/gfx/prompts.cpp, pc/ui | scripted `pad=` runs (every source to every value, swaps, a context switch), frames of the tabs | menus that read gameplay buttons (online pause overlay, replay viewers) |
 | **C3 keyboard scheme** | Spin layer keys and migration, the layer (4.3) as a pure function plus its consume-time driver, the Keyboard tab rows, Test keys | input.c, pc/controls/kblayer.c (new), settings.c, pc/controls.cpp | a self-test (`SSX3_INPUT_SELFTEST`): the layer function against scripted S / key traces for every edge case in 4.3 (headless, both hosts); `key=` scripts through each case on Windows in Snow Jam; migration on old files; net_selftest and a loopback race with the layer on (0 bad hashes); classic race identical | Space's debounce corner; the play feel (CT-P iterates first) |
-| **C4 punch guard** | the rules (5.2) as a pure function, the windows live from settings.ini, the trace | pc/controls/punchguard.c (new), input.c | self-test traces per rule (roll-off holding L1, landing holding grabs, a rail exit and a press at 40 / 60 ms, a jump edge and a press at 90 / 110 ms, L1 then Cross within 50 ms, a tap shorter than the D window); forced cases in a race with the trace; sync test 0 failures | the debounce after rule A; the D window's feel |
+| **C4 punch guard** (done: section 10.2) | the rules (5.2) as a pure function, the windows live from settings.ini, the trace | pc/controls/punchguard.c (new), input.c | self-test traces per rule (roll-off holding L1, landing holding grabs, a rail exit and a press at 40 / 60 ms, a jump edge and a press at 90 / 110 ms, L1 then Cross within 50 ms, a tap shorter than the D window); forced cases in a race with the trace; sync test 0 failures | the debounce after rule A; the D window's feel |
 | **C5 controllers core** (done: section 10.1) | the registry and identity, assignment (6.3), duplicates (serial, correlation), Ignored = never opened, the twin choice and notice, `pad_enhanced_reports = auto`, controllers.ini, per-controller vibration / layout / prompts / sticks / triggers in input.c; today's P1 / P2 rows edit the active controllers until C6 | input.c (the pads thread, FollowLinks, AssignPlayers), pc/controls/devices.c (new), settings.c | SDL virtual gamepads (`SDL_AttachVirtualJoystick`) as a twin moving in step, a takeover after idle, two fixed to one player, Ignored never opened (log); the PS2 curve against the formula for all 256 raw steps; the friend's paddiag before / after | no Switch pad here (the friend tests); identity of serial-less identical pads |
 | **C6 controllers screen** | the Controllers tab, the controller page (Settings / Dead zones / Test with pc/ui live views), the General tab; the P1 / P2 rows removed | pc/controls.cpp, pc/controls/devicepage.cpp (new), pc/ui | frames of every tab and page (Xbox, PlayStation, Switch prompts), a scripted pass through the test view, hold-to-leave | the test view's input isolation; layout at 4:3 and 21:9 (native UI, no stretch) |
 
@@ -500,6 +500,44 @@ The controllers core landed as section 6 describes, with these choices (details:
   settings.ini [pad]; controllers.ini as 6.7, press points and release in 255ths (exact today's 30 / 255).
 - Not done here: the friend's paddiag before / after (no Switch pad on this desk; the unit tests simulate it),
   Identify's light on pads without player LEDs [U], the online layout per controller (the descriptor's, as before).
+
+### 10.2 Round C4 as built (2026-12-20)
+
+The punch guard landed as section 5 describes (`[input] punch_guard = 1`; off by default), with these choices:
+- **A pure step and a driver** (`pc/controls/punchguard.c`): `PcPunchGuardStep` takes one line (S and the four
+  attack values) and returns the filtered values and its decisions; `PcControlsPunchGuard` is C4's filter in C1's
+  `PcControlsPadLine` (after C2 and C3), one state per player's pad. `tools/pc/punchguard_selftest.sh` runs
+  `pgtest.c`'s scripted cases (Linux, `--win32`).
+- **The clock** counts gameplay lines with a rider (not frames): a pause or a menu line does not age a window, and a
+  rollback never runs the filter (it replays the recorded samples). A window is inclusive (age <= window) in ticks
+  of 16.683 ms rounded (50 ms = 3, 100 ms = 6), clamped to 0 .. 1000 ms.
+- **Menu lines** pass untouched; a press held back or delivered late when a menu line comes is masked if still held,
+  else forgotten. **No rider** (front end, loading): all state is forgotten.
+- **D in detail**: a held-back press keeps a history of the button, so it is delivered as it was pressed, the window
+  late (a tap shorter than the window still punches; an analog L2 / R2 keeps its shape). A Cross press while held
+  back drops it (masked until released or unmasked). Leaving CS_Cruise while held back (the air, a rail, a crash)
+  lets it pass at once: there it is a grab, not a punch.
+- **B** keys on the line that enters CS_Cruise from the air, a rail, a hand plant or a board press; a press made on
+  that very line is not "held through" (it goes to the C rules).
+- **Live windows**: `PlatSettingsReload` (host/plat/settings.c, new) re-reads the listed keys when settings.ini's
+  modification time or size changes, checked once a second of lines (not with classic); an environment override
+  still wins. The menu and the console's `set` take effect at the next line (PlatSettingsGeneration).
+- **The defaults file**: its writer's buffer went from 12 KB to 24 KB (the six keys took it to 12.4 KB; past the
+  buffer the file is not written). Rounds that add keys after this one have room.
+- **The menu row**: "Punch guard" (Off / On) on today's Controls page, Controller tab, after Button prompts, until C6
+  builds the General tab; Restore defaults stages Off. Help lines: the approved mockup's.
+- **The trace** (`punch_guard_trace = 1`): `[punchguard] p1 line 2734 AI tick 682 Cruise/Ground: L1 press dropped:
+  landing 2 ticks ago (window 6)`; a line per decision (held back, dropped by a rule or a jump, delivered, passes
+  again, air carry, held through).
+- **Tests**: the self-test, 765 checks, 0 failed on Linux and on Windows; forced cases in Snow Jam races (each
+  rule logged at the expected tick; a landing press dropped while the guard-off race punches: frames in the round's
+  shots); the sync test (SSX3_SYNCTEST=8) with the guard acting 63 times: 0 failures over 3,171 rollbacks; the classic
+  race identical at -O0 and -O2; the default race with the guard off identical to fork main's (3,000 ticks);
+  net_selftest passed; track_check --retail on Snow Jam with the guard on: 535 hashes, 0 bad (its client's pad is
+  scripted past the device line, so the guard has nothing to filter there); the same race with the client's
+  device pad scripted (attack presses around every jump): the guard decided 180 times, 517 hashes, 0 bad;
+  elf_check byte-identical.
+- Not done here: the feel of the windows (the play-test), C6's General tab.
 
 ## 11. Questions for the user
 

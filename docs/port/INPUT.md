@@ -15,7 +15,8 @@ players, as on the PS2). Each one fills the DualShock 2's 24 values from `host/p
 - Each logic step (`cSSXApp::preUpdate`) takes the next line in order and feeds `cInputPad::update`.
   - Round C1: the host's hook `pad_line` sees each port's line just before (the controls' filters, CONTROLS.md 12),
     and each sample keeps side data for that ring line (`sPlatPadLine`: the keys bound to each value, the line from
-    the other sources). No filter is on yet, so the line is today's.
+    the other sources). Round C4: the punch guard (`punch_guard = 1`, off by default) zeroes or delays the
+    attack values there (CONTROLS.md 5, 10.2); with it off the line is today's.
 - A value **> 0 counts as held**, so every source reports exactly 0 at rest.
 - After a change, a button ignores changes for 3 updates. A scripted press needs about 4 frames held and 4 released.
 - Rumble: the rider, the options screen and the popups call `numActuators()` (2) and `setActuator(0 big / 1 small,
@@ -256,7 +257,8 @@ controls.", and opens `cPCStateControls` (pc/controls.cpp, state id 31, so back 
 tabbed page on the Custom Rules screen, as Graphics Options is: both are `cPCStateTabbedMenu` (pc/optionsmenu.*,
 OPTIONS.md). L1 / R1 switch the tabs:
 
-- **Controller** (18 rows): Button prompts (Auto / Xbox / PS4 / PS5 / Switch / Keyboard / PS2); the PS2 screen's
+- **Controller** (19 rows): Button prompts (Auto / Xbox / PS4 / PS5 / Switch / Keyboard / PS2); Punch guard (Off /
+  On, round C4: `punch_guard`, CONTROLS.md 10.2; on the General tab from C6); the PS2 screen's
   rows with its own texts: Vibration 1P / 2P (On / Off; `cBENewPlayerInterface::setUseDualShock`), Controller 1P /
   2P (Default / Pro: `setControllerMapping`, INPUT.MAP / INPUT2.MAP); a row per PS2 button, named by what it does in
   a race (Jump, Boost/Tweak, Hand plant, No function, Grab/Punch (left) / (right), Grab board (left) / (right),
@@ -273,7 +275,7 @@ OPTIONS.md). L1 / R1 switch the tabs:
   help while changes are staged), back with staged changes asks "Apply changes?". Applying writes the `[keys]` /
   `[pad]` / `button_prompts` settings and sets the game's rows as the PS2 screen did (its changed flag, so the
   Options list asks to save; vibration switched on buzzes that player's pad for a second). Restore defaults stages
-  the tab's defaults (Controller: also vibration On, the Default layouts, prompts Auto).
+  the tab's defaults (Controller: also vibration On, the Default layouts, prompts Auto, punch guard Off).
 - **Icons (round K3).** A binding row's value is the bound input's icon, not its name (the user: button icons in place of raw text, keyboard binds too):
   - *Family.* The Controller tab follows the Button prompts row as the page shows it (staged: a change of that row
     redraws the column at once). Auto and Keyboard take the gamepad used last, else Xbox, as the names did (a
