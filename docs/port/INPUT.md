@@ -25,8 +25,8 @@ players, as on the PS2). Each one fills the DualShock 2's 24 values from `host/p
 ## Mapping
 
 The 24 values are `Button0`..`Button23` in INPUT.MAP. The game's own labels come from the Controller Settings screen.
-The gamepad's buttons and every key can be rebound on the Controls page (round K2, below); the table gives the
-defaults.
+Every value can be rebound on the Controls page for the gamepads (round C2: all 24) and the keyboard (round K2,
+below); the table gives the defaults. The menus read a fixed layout (round C2, "Menus" below).
 
 | # | PS2 | Game action (Controller Settings) | Gamepad (SDL3, by position) | Keyboard (default) |
 |---|---|---|---|---|
@@ -47,7 +47,7 @@ defaults.
 Notes on the mapping:
 
 - **Gamepads.** Buttons are mapped by position, in the PS2 layout. A Switch pad's bottom button (B) is therefore
-  Cross.
+  Cross. The menus always read them so (round C2).
   - Sticks (round C5: per controller, "Controllers" below): by default the PS2's own curve, the SDL value as the
     DualShock 2's byte (`(v + 32768) >> 8`) through `cPS2PadDevice::sampleButtons`' integer formula per axis (dead
     from 79 to 176, 49 of 128 steps per half-axis; first movement at 38 % deflection). Radial is the option: a radial
@@ -222,33 +222,53 @@ The game's button pictures follow the player's controller or keyboard. The setti
 ## Bindings (round K2)
 
 A binding maps a physical input to one of the 24 PS2 values (Mapping above), so the game is unchanged: it still reads a
-PS2 pad. They are global: every gamepad and the keyboard, for both players.
+PS2 pad. They are global: one set for every gamepad and one for the keyboard, for both players. Round C2: they drive
+gameplay; the menus read a fixed layout ("Menus" below).
 
 - **Storage.** settings.ini `[keys]`: `key_cross = K` ... one per PS2 value, 24 (SDL scancode names,
-  `SDL_GetScancodeFromName`); `[pad]`: `pad_cross = a` ... the 12 PS2 buttons (SDL gamepad button names, `a b x y
-  back guide start leftstick rightstick leftshoulder rightshoulder dpup ...`, plus `lefttrigger` / `righttrigger`;
-  `SDL_GetGamepadButtonFromString`). The defaults are the Mapping table's. An unknown name is logged and gives the
-  default. The d-pad and the sticks stay fixed on a gamepad. The semicolon key is named `Semicolon` (round C1): SDL's
-  ";" starts a comment in settings.ini, so a binding to it came back as the default after a restart.
+  `SDL_GetScancodeFromName`); `[pad]`: `pad_cross = a` ... one per PS2 value, 24 (round C2: `pad_dpad_right` ...
+  `pad_dpad_down`, `pad_rs_left` ... `pad_rs_down`, `pad_ls_left` ... `pad_ls_down` beside the 12 buttons). Names: SDL
+  gamepad button names (`a b x y back guide start leftstick rightstick leftshoulder rightshoulder dpup dpdown dpleft
+  dpright ...`; `SDL_GetGamepadButtonFromString`), `lefttrigger` / `righttrigger`, and a stick's direction
+  `-leftx +leftx -lefty +lefty -rightx +rightx -righty +righty` (y < 0 is up). The defaults are the Mapping table's
+  (each value from its own input). An unknown name is logged and gives the default. The semicolon key is named
+  `Semicolon` (round C1): SDL's ";" starts a comment in settings.ini, so a binding to it came back as the default
+  after a restart.
 - **Live.** plat/input.c builds its key map and its pad sources from the settings at start and again on any
-  `key_*` / `pad_*` / `classic` change (`PlatSettingsOnChange`), under its lock.
+  `key_*` / `pad_*` / `classic` / `menu_back` change (`PlatSettingsOnChange`), under its lock.
 - **Extras.** Space (Cross), keypad Enter (Start), Esc and Backspace (Triangle) still work while no row has them;
   the touchpad click is Select while no button is bound to Select.
 - **Triggers.** A trigger bound to L2 / R2 gives the analog pressure as before; bound elsewhere it is a button
   (pressed past half way), and a button bound to L2 / R2 reads fully pressed.
+- **Stick directions and the d-pad (round C2).** A stick direction bound to a button gives its level past the dead
+  zone (the PS2's pressure buttons: the d-pad's spin speed reads it); bound to L2 / R2, the trigger's value. A stick
+  value (16..23) reads 1 from a button, or from a trigger past half way, and a stick direction's level; each axis is
+  its positive half minus its negative half, so the defaults give each stick as before.
 - **Classic.** `classic = 1` forces the default bindings (the classic determinism gate's runs).
 - **Prompts.** They follow the bindings for both families: `PlatInputKeysFor` reads the live key map, and
-  host/gfx/prompts.cpp's `PadCell` draws the picture of the button bound to a PS2 button.
+  host/gfx/prompts.cpp's `PadCell` draws the picture of the button bound to a PS2 button. Round C2: in menus they
+  show the menu layout (`PlatInputPadSource` and `PlatInputKeysFor` follow the context); a value bound to a d-pad or
+  stick direction shows that d-pad or stick, and the d-pad and stick pictures show the group their four values come
+  from.
 - **API** (plat/input.h): `PlatInputBindKey` / `PlatInputBindDefault` (a value's setting and default),
   `PlatInputBindName` (an input's name for a device family: "K", "Enter", "A", "Cross", "ZL", "Menu", ...),
   `PlatInputCaptureBegin` / `Poll` / `End` (the rebinding's capture), `PlatInputPadDevice` (the family of the
   gamepad used last).
 - **Capture.** While a capture runs, `PlatInputSample` gives every player an idle pad, so the press reaches no one.
   It arms once nothing is held (so the cross that started it does not bind), takes the first key (Keyboard) or
-  gamepad button / trigger (Controller) pressed, refuses the grave key (the console), the d-pad and the other
-  family's inputs, and Esc cancels. After it ends, the pad stays idle until everything is released.
+  gamepad button, trigger, d-pad direction or stick direction past half way (Controller; round C2) pressed, refuses
+  the grave key (the console) and the other family's inputs, and Esc cancels. After it ends, the pad stays idle
+  until everything is released (a stick under half way).
 - **Script.** Entries can name a physical input, which goes through the bindings: `key=NAME` (a scancode name) and
-  `pad=NAME` (a gamepad button name), Windows host only (Script syntax above). A capture takes them too.
+  `pad=NAME` (a gamepad input name, `pad=+leftx` too: fully pushed), Windows host only (Script syntax above). A
+  capture takes them too. In menu context they go through the menu layout, as live inputs do.
+- **Menus (round C2; CONTROLS.md 3, 12.1).** The menus read the PS2 layout by position whatever the bindings: a
+  gamepad's south is Cross, north Triangle (back), west Square, east Circle, the shoulders tabs, the d-pad and the
+  left stick move; `[input] menu_back = circle` swaps north and east in menus only. The keyboard's menu keys are
+  fixed: arrows and W A S D move, Enter and Space select, Esc and Backspace back, Q / E tabs, F Square, R Circle,
+  Tab Select; L2, R2, L3, R3 and the right stick keep their bound keys unless one is a menu key. "A menu" is the
+  context of CONTROLS.md 12 (the front end, the hub, pause menus, results, popups, the replay viewers). A button or
+  key held across a switch between a menu and gameplay stays idle until released. classic = 1: none of this.
 
 ## The Controls page (round K2)
 
@@ -257,19 +277,23 @@ controls.", and opens `cPCStateControls` (pc/controls.cpp, state id 31, so back 
 tabbed page on the Custom Rules screen, as Graphics Options is: both are `cPCStateTabbedMenu` (pc/optionsmenu.*,
 OPTIONS.md). L1 / R1 switch the tabs:
 
-- **Controller** (19 rows): Button prompts (Auto / Xbox / PS4 / PS5 / Switch / Keyboard / PS2); Punch guard (Off /
-  On, round C4: `punch_guard`, CONTROLS.md 10.2; on the General tab from C6); the PS2 screen's
-  rows with its own texts: Vibration 1P / 2P (On / Off; `cBENewPlayerInterface::setUseDualShock`), Controller 1P /
-  2P (Default / Pro: `setControllerMapping`, INPUT.MAP / INPUT2.MAP); a row per PS2 button, named by what it does in
-  a race (Jump, Boost/Tweak, Hand plant, No function, Grab/Punch (left) / (right), Grab board (left) / (right),
-  Pause, Reset, Left / Right stick button; with player 1 on Pro, Circle and Triangle swap names), its value the
-  bound button's icon (round K3, below; its name for the prompts' family where it has none: Auto, Keyboard: the
-  gamepad used last, else Xbox); Restore defaults.
+- **Controller** (32 rows): Button prompts (Auto / Xbox / PS4 / PS5 / Switch / Keyboard / PS2); Punch guard (Off /
+  On, round C4: `punch_guard`, CONTROLS.md 10.2; on the General tab from C6); Menu back button (round C2: Triangle /
+  Circle, shown as the face buttons' icons; on the General tab from C6 too); the PS2 screen's rows with its own
+  texts: Vibration 1P / 2P (On / Off; `cBENewPlayerInterface::setUseDualShock`), Controller 1P / 2P (Default / Pro:
+  `setControllerMapping`, INPUT.MAP / INPUT2.MAP); a row per PS2 value (round C2: all 24), named by what it does in
+  a race (Jump, Boost/Tweak, Hand plant, No function, Grab/Punch (left) / (right), Grab board (left) / (right), Spin
+  left / right, Flip forward / back, Steer left / right, Crouch, Brake, Nose press, Tail press, Pivot left / right,
+  Pause, Reset, Left / Right stick button; with player 1 on Pro, Circle and Triangle swap names and the d-pad and
+  left stick rows read Turn/spin, Crouch/flip forward, Brake/flip back), its value the bound input's icon (round K3,
+  below; its name where it has none: Auto, Keyboard: the gamepad used last, else Xbox; a d-pad or stick direction:
+  "D-pad left", "LS up"); Restore defaults (also Triangle back).
 - **Keyboard** (25 rows): the same 12 buttons, the left stick's 4 directions (Turn left / right, Crouch, Brake;
   Pro: Turn/spin, Crouch/flip forward, Brake/flip back), the d-pad's 4, the right stick's 4 (Board press), Restore
   defaults.
 - **Rebinding.** Cross on a binding row: the value reads "Press a key" / "Press a button" and the help line says how
-  to cancel. The next press binds it; Esc, the row's own input or 5 s cancel. An input bound to another row of the
+  to cancel. The next press binds it (a gamepad: a button, a trigger, the d-pad or a stick pushed past half way); Esc,
+  the row's own input or 5 s cancel. An input bound to another row of the
   tab swaps with it (both rows marked staged).
 - **Staging.** As Graphics Options: changed rows are drawn orange, square applies ("Apply changes" in the button
   help while changes are staged), back with staged changes asks "Apply changes?". Applying writes the `[keys]` /

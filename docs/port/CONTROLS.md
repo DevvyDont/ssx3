@@ -3,7 +3,8 @@
 # Controls: bindings, menus, the keyboard Spin layer, the punch guard, the controllers screen
 
 Status: **design v2 (rounds CT and CT2, 2026-12-20): approved. The user tried the prototype and asked for the full
-implementation (2026-12-20): rounds C1 (section 12), C5 (10.1) and C4 (10.2) done, C2 and C3 running, then C6.**
+implementation (2026-12-20): rounds C1 (section 12), C5 (10.1), C4 (10.2) and C2 (12.1) done, C3 running, then
+C6.**
 Round CT (v1) designed the bindings, the menus, a keyboard layer, the punch guard and dead zones; the user answered
 its questions; round CT2 folded the answers in, made the keyboard scheme one mode with an exact state machine,
 redesigned the punch guard as context windows and added a controllers screen. A parallel round (CT-P) builds a dev
@@ -462,7 +463,7 @@ PS2 values, Auto).
 | Round | Scope | Files | Tests | Risks |
 |---|---|---|---|---|
 | **C1 groundwork** (done: section 12) | the rider-state publication (tick_end); the consume-time hook `pad_line` in `cSSXApp::preUpdate` (PC_HOOK: nothing on the PS2) with per-line side data from `PlatInputSample`; the menu-context predicate in plat/input | src/main/ssxapp.cpp (one PC_HOOK line), pc/controls/state.cpp (new), host/plat/input.c/.h, pc/hooks.tsv | elf_check (the PS2 build byte-identical), classic race identical at -O0 / -O2 (the hook passes lines through), a scripted Snow Jam with a trace of S per tick (roll-off, jump, rail, landing, crash) checked against 1.2, the late-line count | the hook's placement against the online client's read (after preUpdate: unchanged) |
-| **C2 menus + bindings** | v1 CT1: 24 pad sources and the capture of d-pad / stick directions; menu context with Menu back button; held-across-switch idle; prompts follow the context; replays in menu context | input.c, settings.c, pc/controls.cpp, host/gfx/prompts.cpp, pc/ui | scripted `pad=` runs (every source to every value, swaps, a context switch), frames of the tabs | menus that read gameplay buttons (online pause overlay, replay viewers) |
+| **C2 menus + bindings** (done: section 12) | v1 CT1: 24 pad sources and the capture of d-pad / stick directions; menu context with Menu back button; held-across-switch idle; prompts follow the context; replays in menu context | input.c, settings.c, pc/controls.cpp, host/gfx/prompts.cpp, pc/ui | scripted `pad=` runs (every source to every value, swaps, a context switch), frames of the tabs | menus that read gameplay buttons (online pause overlay, replay viewers) |
 | **C3 keyboard scheme** | Spin layer keys and migration, the layer (4.3) as a pure function plus its consume-time driver, the Keyboard tab rows, Test keys | input.c, pc/controls/kblayer.c (new), settings.c, pc/controls.cpp | a self-test (`SSX3_INPUT_SELFTEST`): the layer function against scripted S / key traces for every edge case in 4.3 (headless, both hosts); `key=` scripts through each case on Windows in Snow Jam; migration on old files; net_selftest and a loopback race with the layer on (0 bad hashes); classic race identical | Space's debounce corner; the play feel (CT-P iterates first) |
 | **C4 punch guard** (done: section 10.2) | the rules (5.2) as a pure function, the windows live from settings.ini, the trace | pc/controls/punchguard.c (new), input.c | self-test traces per rule (roll-off holding L1, landing holding grabs, a rail exit and a press at 40 / 60 ms, a jump edge and a press at 90 / 110 ms, L1 then Cross within 50 ms, a tap shorter than the D window); forced cases in a race with the trace; sync test 0 failures | the debounce after rule A; the D window's feel |
 | **C5 controllers core** (done: section 10.1) | the registry and identity, assignment (6.3), duplicates (serial, correlation), Ignored = never opened, the twin choice and notice, `pad_enhanced_reports = auto`, controllers.ini, per-controller vibration / layout / prompts / sticks / triggers in input.c; today's P1 / P2 rows edit the active controllers until C6 | input.c (the pads thread, FollowLinks, AssignPlayers), pc/controls/devices.c (new), settings.c | SDL virtual gamepads (`SDL_AttachVirtualJoystick`) as a twin moving in step, a takeover after idle, two fixed to one player, Ignored never opened (log); the PS2 curve against the formula for all 256 raw steps; the friend's paddiag before / after | no Switch pad here (the friend tests); identity of serial-less identical pads |
@@ -567,10 +568,10 @@ wait for that.
    talking to the pad), or keep the real one?
 8. **Tabs:** Controllers, Gamepad, Keyboard, General: names and order OK?
 
-## 12. The consume-time interface (round C1, for C2-C4)
+## 12. The consume-time interface (round C1, for C2-C4; round C2's menus)
 
 Round C1 built the groundwork of 1.3 with no behaviour change (the line passes through; classic and a default run
-identical). C2-C4 plug in here and touch src/ no more.
+identical). C2-C4 plug in here and touch src/ no more. Round C2's part: 12.1.
 
 - **The hook.** `PC_HOOK(pad_line, i, valueCount, values)` in `cSSXApp::preUpdate` (src/main/ssxapp.cpp, its only
   line), for port 0 then port 1, just before `cInputPad_update(InputPads[i], ...)`; count 0: no device in the port.
@@ -579,16 +580,16 @@ identical). C2-C4 plug in here and touch src/ no more.
   `InputPads[0]` after preUpdate, so it sends the filtered line, and the replay records it.
 - **The driver.** At port 0's call it evaluates the context and hands it to plat/input (`PlatInputSetContext`). Per
   port it builds a `PcPadLine` (pc/controls/state.h: pad, count, values, side, rider, context, late, line) and runs
-  the filters in order: C2 menus, C3 keyboard layer, C4 punch guard (a comment marks each one's place). A filter is
-  a `PcControls*(PcPadLine*)` in its own file (C3 kblayer.c, C4 punchguard.c) over a pure function the self-tests
-  drive. It writes `values` in place only where its setting is on (`PcSettingOr`; classic = 1: never), and depends
+  the filters in order: C2 menus, C3 keyboard layer, C4 punch guard (a comment marks each one's place), then C2's
+  idle last (12.1). A filter is a `PcControls*(PcPadLine*)` in its own file (C2 menus.c, C3 kblayer.c, C4
+  punchguard.c) over a pure function the self-tests drive. It writes `values` in place only where its setting is on (`PcSettingOr`; classic = 1: never), and depends
   only on the line, the side data, the rider state and its own state (determinism).
 - **Side data** (`sPlatPadLine`, host/plat/input.h; `PlatInputLine(cPadCache::CacheReadPos, pad)`). The sample of each
   ring line keeps it per player: `cPCPadDevice::sampleButtons` passes `CacheWritePos` to `PlatInputSampleLine`.
   Fields: the pad frame; the rider stamp; the context at the sample; flags (`kPlatLineHeld`: held neutral); `keys`
   (bit v: a key bound to value v was down: the keyboard player's keys and the script's `key=` items); `base` (the line
   from every other source: pads, other script items, test presses, the title's any input, the text pad's Esc); and
-  `menu` (C1: the line; C2 writes the menu layout's line there). `PlatInputLineCompose(side, keys, out)` makes a line
+  `menu` (round C2: the line as the menus read it, 12.1). `PlatInputLineCompose(side, keys, out)` makes a line
   from `base` and any key mask: buttons held by a key read 1, a stick axis takes the larger of the keys' -1 / 0 / 1 and
   the base. C3 calls it with W A S D's bits moved to the d-pad. With `side->keys` it gives the line back, except a
   script item and a key at one axis's same magnitude (0 differences in C1's traces).
@@ -601,8 +602,9 @@ identical). C2-C4 plug in here and touch src/ no more.
   the consume-time one never does.
 - **The context** (`PlatInputContext()`, any thread: C2's prompts read it). Menu: no game module (front end, hub,
   loads), the online replay viewer, paused (`cPauseState_Flags`), a replay playing back (cReplay states 1..9), a
-  visible state on the game UI's normal stack (the pause menus, results, popups, dialogs). Gameplay: the rest,
-  including the intros, the start gate and the cut scenes. C2 refines it.
+  visible state on the game UI's normal stack (the pause menus, results, popups, dialogs), and (round C2) the online
+  pause menu, open over the running race with the flags at 0 (`cOVStateManager_pauseOverlayActive`, also before its
+  state is drawn). Gameplay: the rest, including the intros, the start gate and the cut scenes.
 - **The trace.** `SSX3_CONTROLS_TRACE=1` logs rider-state changes, context changes, late lines and a summary every
   1800 lines; `=2` adds every gameplay line and checks the side data against the line. Round C1's checker of 1.2
   against such a trace: `~/ssx-scratch-backup/c1/final/scripts/trace_check.py`.
@@ -614,6 +616,58 @@ Measured in round C1:
 - Side data differences: 0, also on Windows with `key=` items (D, K, A+D, Space, a key bound by name).
 - Late lines: 0 in each run (the ride's 3,340 race lines and the menus before them): lockstep, Linux in real
   time, and Windows (hidden D3D11) in real time. Long frames would make them; none came up in these runs.
+
+### 12.1 Round C2: the menus' layout, the idle, the 24 sources
+
+- **The 24 sources** (host/plat/input.c). Every value has a `[pad]` binding (`pad_dpad_*`, `pad_ls_*`, `pad_rs_*`
+  beside K2's 12; one set for every gamepad). A source is a button, a trigger, a d-pad direction or a stick
+  direction (`-leftx` ... `+righty`: `ePlatPadInput` 34..41, `kPlatPadLeftXNeg` ...). `PadBound` reads a pad through
+  a table: a button value is 1 from a button, the analog pressure from a trigger on L2 / R2 (else a press past half
+  way), a stick direction's level (`sPadState::press`, the PS2's pressure buttons; on L2 / R2 the trigger axis); a
+  stick half-axis is 1 from a button or a trigger past half way, a stick direction's level, and each axis is its
+  positive half minus its negative one. With the defaults that gives today's state exactly (each axis is its own
+  stick's value again). The capture takes a stick direction past half way (and the d-pad); a stick past half way
+  counts as held for the capture's release.
+- **The menu line.** Beside each sample plat/input makes the line the menus read (`sPlatPadLine::menu`): the
+  gamepads through the default table by position (`kDefaultSource`; `menu_back = circle` swaps north and east), the
+  keyboard player's keys through the fixed menu keys (`kMenuKeys`: arrows and W A S D, Enter and Space, Esc and
+  Backspace, Q / E, F, R, Tab), then the bound keys of the values those leave (L2, R2, L3, R3, the right stick) when
+  the key is not a menu key; the script's PS2 items as they are, its `pad=` / `key=` items through the menu tables;
+  held neutral, test presses and the title's any input as the line. classic = 1: the line itself
+  (`PlatInputMenuLayout()` 0).
+- **The filter** (pc/controls/menus.c, `PcControlsMenus` at C2's place): in menu context the values become
+  `side->menu`. classic = 1 or no side data: nothing.
+- **The idle** (`PcControlsMenusIdle`, after every filter, over the pure `PcMenuIdleStep`): at a change of context
+  every button value (0..15) held in the new line goes idle and reads 0 until the line has it at 0; the sticks never
+  idle. It runs last because C3 composes the line again from the side data, which would undo the zeros. classic: off.
+  The trace (`SSX3_CONTROLS_TRACE=1`) logs each start and release.
+- **Prompts.** `PlatInputPadSource(0..23)` and `PlatInputKeysFor` follow the context: in menus (not classic) the menu
+  tables, in gameplay the bindings. host/gfx/prompts.cpp's `PadCell`: a value bound to a d-pad or stick direction
+  shows that d-pad or stick; the d-pad and stick pictures show the group their four values come from when one gives
+  all four. pc/ui reads `PlatInputPadSource`, so it follows too. The PS2 pictures stay the PS2 buttons (with Circle
+  back the menus still show Triangle's picture for back: TODO).
+- **The Controls page.** The Controller tab: Button prompts, Punch guard (C4), Menu back button (Triangle / Circle,
+  the face icons; C6 moves both to General), the PS2 screen's four rows, then the 24 bindings in section 8's order,
+  Restore defaults (also Triangle back). Direction bindings show their name ("LS up", "D-pad left"): the atlases have no direction
+  cells. The menu context's other readers (the hub, the online pause overlay, the replay viewers) take the menu line
+  as the game's own menus do.
+- **Tests.** `tools/pc/menus_selftest.sh` (the idle and the filter: 55 checks). In round C2's scratch: an SDL
+  virtual-gamepad test of input.c on Windows (2,218 checks: every source on every value with the page's swap, the
+  menu line by position, Circle back, the context-following prompts and keys, the capture of directions, classic).
+
+Measured in round C2 (lockstep runs on the user's disc):
+- The classic race at -O0 and -O2 is identical to the reference; a default run (no classic) at -O0 and -O2 is
+  identical to fork main's, although the idle acts twice in it: the classic ride's Cross held across the pre-event
+  screen (frame 1902) and across the race's start (2054) reads 0 until released, and the race is the same.
+- Windows, the navigation and the race through `pad=` items with Cross / Circle swapped and the d-pad's four
+  directions scrambled in the bindings (the menus took them by position), and through `key=` items with K / L
+  swapped and the arrows scrambled (the fixed menu keys): both races identical to the default run.
+- The context through a Conquer the Mountain free ride (the CTM route, 4,500 frames riding, Triangle and Cross
+  pressed): gameplay throughout the ride, the same contexts and rider states as fork main.
+- Frames (scratch): the Controller tab top and bottom (Jump bound to "LS left" shows the name), Menu back staged to
+  Circle (the B icon), the capture's help line, Steer left captured from `pad=+righty` ("RS down") and swapped with
+  Tail press (both staged); with Circle back applied, the help bar's Previous is B, north does nothing on the page
+  and east goes back.
 
 ## History: rounds CT and CT2
 
