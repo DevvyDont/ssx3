@@ -1092,14 +1092,29 @@ identity provider: the stub's own page stands in for Discord and email.
 
 ### 16.3 The stored refresh token (pc/hub/hubstore.cpp)
 
-- **Where:** `<save folder>/pc/online_session.bin`: Windows `%APPDATA%\SSX3\pc\` (or `SSX3_SAVE_DIR`'s). It holds
-  the text `ssx3-session 1`, `service ADDRESS`, `refresh TOKEN`.
-- **Windows:** DPAPI `CryptProtectData`, the current user's scope, `CRYPTPROTECT_UI_FORBIDDEN`, a fixed entropy
-  string (not a secret: it only keeps the blob apart from other programs' blobs).
-  - Another Windows user or another PC cannot read it; then it is forgotten.
-  - crypt32.dll is loaded at the first use (no link change), as winhttp.dll is.
-- **Linux:** a 0600 file, written as a 0600 temporary (`O_EXCL | O_NOFOLLOW`), then fsync and rename. A file that
-  other users can read is not used (it is forgotten).
+- **What:** the text `ssx3-session 1`, `service ADDRESS`, `refresh TOKEN`.
+- **Windows, since round LT (2026-12-20; port/ANTIVIRUS.md 4, option B, the user's decision):** Windows Credential
+  Manager, a generic credential (CredWriteW / CredReadW / CredDeleteW, advapi32), `CRED_PERSIST_LOCAL_MACHINE` (this
+  PC only, not roamed), user name `SSX3+`, target `SSX3+ online sign-in <16 hex>`: the hex is FNV-1a 64 of the save
+  folder's path (UTF-8, ASCII lower-cased, `/` as `\`, no trailing separator), so each save folder (`%APPDATA%\SSX3`,
+  `SSX3_SAVE_DIR`, a test's scratch APPDATA) keeps its own sign-in as the file did, and a test never meets the
+  player's. Neither name carries a secret. Windows encrypts the blob for the current user (DPAPI underneath); the
+  player sees it, and can delete it, in Control Panel > Credential Manager > Windows Credentials. Sign-out deletes
+  it.
+  - **The move:** none. The earlier versions' file (`<save folder>\pc\online_session.bin`, DPAPI `CryptProtectData`
+    with a fixed entropy string) is deleted unread at the first load, with a log line; the player signs in once
+    more (reading it would keep crypt32's CryptUnprotectData in the game; its refresh token expires on the hub).
+  - The game imports no crypt32 any more [M LT: the release-style exe's imports: crypt32 gone (CryptProtectData,
+    CryptUnprotectData), advapi32 CredDeleteW / CredFree / CredReadW / CredWriteW new, 26 DLLs as before]. WinHTTP
+    still loads crypt32.dll itself for an https request's certificate check (winhttp.dll delay-loads it), as every
+    Windows HTTPS client does.
+  - The check: `tools/pc/hubstore_check/hubstore_check.sh windows|linux` (nothing stored, the old file removed
+    unread, stored and read back, another service refused, another save folder apart, kept across processes,
+    forgotten, the token never logged; on Windows it touches only its own scratch folder's target and deletes it).
+  - To round LT (history): DPAPI `CryptProtectData` in `online_session.bin`, the current user's scope,
+    `CRYPTPROTECT_UI_FORBIDDEN`, a fixed entropy string; crypt32 linked since round DF.
+- **Linux (and the server builds):** `<save folder>/pc/online_session.bin`, a 0600 file, written as a 0600 temporary
+  (`O_EXCL | O_NOFOLLOW`), then fsync and rename. A file that other users can read is not used (it is forgotten).
 - **Other rules:**
   - A token stored for another service address reads as none: it is never sent elsewhere.
   - Never in settings.ini or a log: the log says only that a sign-in is stored, renewed or forgotten.

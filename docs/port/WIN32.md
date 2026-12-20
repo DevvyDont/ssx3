@@ -312,6 +312,12 @@ OutputDebugStringA and winpthreads' TLS callback. A release also leaves out the 
 (HeapValidate) and the `.gnu_debuglink` section (release.sh); wincrash.c calls SetProcessInformation directly. A
 release-style exe: 390 imports -> 355 [M]. The table above is DF's; ANTIVIRUS.md section 2 is the current one.
 
+**Round LT (2026-12-20; ANTIVIRUS.md 4, online/HUB.md 16.3):** the hub's sign-in moved from DPAPI to Windows
+Credential Manager: crypt32 is no longer linked (host_win32.LIBS: `-ladvapi32` in its place). A release-style exe
+(`--opt 2 --clean --build-id`, stripped) against the same tree before: crypt32.dll gone (CryptProtectData,
+CryptUnprotectData), advapi32.dll CredDeleteW, CredFree, CredReadW and CredWriteW new; 26 DLLs either way, 354 -> 356
+functions, 8,066,048 -> 8,066,560 bytes [M]. The Windows check: tools/pc/hubstore_check/hubstore_check.sh windows.
+
 ## Crashes and stalls
 
 | # | Symptom | Cause | Fix |

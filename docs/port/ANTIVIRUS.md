@@ -9,6 +9,11 @@ tester's Protection history entry: launcher/DESIGN.md 6.2 "What to ask the teste
 no file was uploaded or submitted anywhere by this round** (a Defender scan may send samples to Microsoft; only the
 user does either).
 
+**Decided (the user, 2026-12-20) and built in round LT:** the token in Windows Credential Manager (section 4,
+option B; everyone signs in once) and the launcher as a folder publish (section 5); 1.1.2 refuses the folder release
+(its manifest is format 2) and testers reinstall from /get (launcher/DESIGN.md 9.4). Section 6's questions 3 and 4
+are still open.
+
 Marks: [M] measured on the files (tools: ~/ssx-scratch-backup/av/tools/pe_inv.py, a standard-library PE reader:
 headers, sections and their entropy, imports, debug entries, TLS callbacks, resources, the overlay; signers.py: who
 signed a file, without verifying), [C] read in the code, [U] unconfirmed (vendors don't publish their models: "why it
@@ -96,7 +101,15 @@ render thread on, audio null, lockstep): race ticks 0-2999 identical in both and
 redirected output never returned on real Windows (the child inherits PowerShell's output pipe, so the caller waits
 for the game's exit); a runner that starts PowerShell in the background and reads the PID from a file worked.
 
-## 4. The refresh token: the options (the user decides; nothing changed)
+## 4. The refresh token: the options (decided: B, built in round LT)
+
+**As built (round LT, online/HUB.md 16.3):** a generic credential, target `SSX3+ online sign-in <16 hex>` (a hash
+of the save folder's path: each save folder its own, so a test's scratch APPDATA never meets the player's), user
+name `SSX3+`, CRED_PERSIST_LOCAL_MACHINE. No move: the old file is deleted unread at the first load (reading it
+would keep CryptUnprotectData), the player signs in once more. The release-style exe's imports [M LT]: crypt32 gone
+(CryptProtectData, CryptUnprotectData), advapi32 CredDeleteW, CredFree, CredReadW, CredWriteW new (26 DLLs, as
+before). WinHTTP still loads crypt32.dll itself for an https certificate check (winhttp.dll delay-loads it [M LT]);
+the game's own code never loads it. The analysis as written before the decision:
 
 Today: `%APPDATA%\SSX3\pc\online_session.bin` (inside the save folder), the text `service` + `refresh` under DPAPI
 (CryptProtectData, the current user's scope, an entropy string in the exe) [C hubstore.cpp]. The hub rotates refresh
@@ -117,6 +130,18 @@ out of the save folder, and drops the crypt32 pair from the game for a small cha
 sign-in ever moves into the launcher. Unknown, as everything here: how much the pair weighs in Defender's model.
 
 ## 5. The launcher [M]
+
+**As built (round LT, 1.2.0; launcher/DESIGN.md 3.1, 2.6, BUILD.md (private notes) 5e):** not the 85 files at the root: the root
+holds one 136 KB apphost (`SSX3Plus.exe`, made by the SDK's CreateAppHost task with the app path
+`launcher\bin\SSX3Plus.dll`) and the publish lives in `launcher\bin\` (76 files, its own apphost as the way in when
+the root exe is gone). The runtime's debug-only files are dropped (createdump, mscordaccore, mscordbi,
+DiaSymReader, clrgc, clrgcexp, msquic, clretwrc). Measured on the 1.2.0 build: 77 files, 66.5 MB, **28.4 MB zipped**
+(1.1.2: 32.6 MB); **8 Microsoft-signed files** (coreclr, clrjit, hostfxr, hostpolicy, System.IO.Compression.Native,
+Skia, HarfBuzz, ANGLE); unsigned the two apphosts, SDL3.dll and 64 managed DLLs; each apphost 99 imports, no
+overlay; **the first frame 358-376 ms** against 290-299 ms for 1.1.2 on the same PC (about 70 ms more). The table
+below (written before the decision) gave 56.0 MB / 23.3 MB for the 85-file folder; the same publish measured 76.0 MB
+in round LT (the zipped size was not re-measured for it). The self-update moves 5 files per version bump; 1.1.2
+doesn't update into the folder (format 2; a reinstall, the user's choice).
 
 The single-file publish (DESIGN.md 4.3, Q-L14) puts the whole runtime into one unsigned 54 MB exe: Microsoft's
 singlefilehost with CoreCLR linked in, our resources (so Microsoft's signature is gone), and the app as a 43 MB
@@ -144,8 +169,10 @@ first move: still needed), the Windows suites (updates.sh, migration.sh). The us
 
 ## 6. Questions for the user
 
-1. The refresh token: A (as now), B (recommended), C or D.
-2. The launcher as a folder (section 5): its costs are the root's 85 files and a release-tooling round.
+1. The refresh token: A (as now), B (recommended), C or D. **Decided: B** (the user, 2026-12-20; built in round LT).
+2. The launcher as a folder (section 5): its costs are the root's 85 files and a release-tooling round. **Decided:
+   the folder** (the user, 2026-12-20; built in round LT as one root apphost and `launcher\bin\`; testers
+   reinstall).
 3. The game's own thumbnails' run (section 2): leave it to the launcher alone (the game then imports no
    CreateProcessW, pipes or job objects; thumbnails left after an early Play wait for the next launcher start)?
 4. The release exe as a GUI program (section 3): worth a round of its own?
