@@ -107,10 +107,11 @@ LINK = [CXX, "-fuse-ld=lld", "-static", "-Wl,--disable-dynamicbase", f"-Wl,--ima
 # OpenProcess and SetSystemTime with them (a new pthread function: add it there). Round DF (WIN32.md, "Imports"): the
 # system DLLs the port used to load at run time (LoadLibrary + GetProcAddress, which weighs with antivirus
 # heuristics) are linked: d3dcompiler_47 (gfx/: the shaders), dbghelp (plat/wincrash.c: the minidump), gdi32
-# (gfx/perfoverlay.cpp), winhttp (pc/hub/hubhttp.cpp), crypt32, ole32 and shell32 (pc/hub/hubstore.cpp). SDL3.dll
-# imports gdi32, ole32 and shell32 already; all are in every Windows 10.
+# (gfx/perfoverlay.cpp), winhttp (pc/hub/hubhttp.cpp), ole32 and shell32 (pc/hub/hubstore.cpp). SDL3.dll imports
+# gdi32, ole32 and shell32 already; all are in every Windows 10. Round LT (docs/port/ANTIVIRUS.md 4): no crypt32 (the
+# sign-in moved from DPAPI to Credential Manager: advapi32's Cred* calls).
 LIBS = ["-lwinmm", "-lws2_32", "-lbcrypt", str(SDL3 / "lib/libSDL3.dll.a"), "-ld3d11", "-ldxgi",
-        "-ld3dcompiler_47", "-ldbghelp", "-lgdi32", "-lwinhttp", "-lcrypt32", "-lole32", "-lshell32"]
+        "-ld3dcompiler_47", "-ldbghelp", "-lgdi32", "-lwinhttp", "-ladvapi32", "-lole32", "-lshell32"]
 # Round DF (WIN32.md, "Resources"): the port's name (the user's choice, 2026-12-14), the one place to rename it: the
 # exe's version information (ProductName, FileDescription, CompanyName) and, through host_build.py's SSX3_PRODUCT, the
 # game window's title (host/plat/window.c). The icon is the logo in tools/pc/brand (its README). Where a "+"

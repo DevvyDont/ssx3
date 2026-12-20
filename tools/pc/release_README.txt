@@ -99,8 +99,8 @@ Post in the testers' channel, with: the version ("{LABEL}", in the bottom-right 
 the mode and course, what happened, the replay code from Last match if there was one, and a clip if you have
 one. Screenshots and clips are welcome: keep the corner in them. Never post files from your disc or the game's folder.
 If the game says "Update needed", your version is not the one the server takes: close the game and start the
-launcher again (or its Settings > Updates > Check now); it downloads the new version. Your settings, saves and
-sign-in stay in %APPDATA%\SSX3.
+launcher again (or its Settings > Updates > Check now); it downloads the new version. Your settings and saves stay
+in %APPDATA%\SSX3, your sign-in in Windows Credential Manager.
 Every run writes its log to %LOCALAPPDATA%\SSX3\logs (paste that in Explorer's address bar; the newest 5 runs are
 kept, one ssx3-<date>-<time>.log each). Your Windows user name and the .iso's path are removed from it. Attach the
 run's log to a bug report.
@@ -119,5 +119,6 @@ On your PC: the game's logs (%LOCALAPPDATA%\SSX3\logs, the newest 5 runs) and th
 
 13. Uninstall
 -------------
-Delete the launcher's folder (the one with SSX3Plus.exe; this game folder is inside it), %APPDATA%\SSX3 (settings,
-saves, the sign-in and disc.ini) and %LOCALAPPDATA%\SSX3 (the logs and the Track Packs).
+Sign out in the online menu (it removes the sign-in from Windows Credential Manager), then delete the launcher's
+folder (the one with SSX3Plus.exe; this game folder is inside it), %APPDATA%\SSX3 (settings, saves and disc.ini)
+and %LOCALAPPDATA%\SSX3 (the logs and the Track Packs).

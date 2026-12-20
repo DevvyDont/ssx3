@@ -2,10 +2,14 @@
 // build only.
 //
 // The online service's refresh token is kept per user so that the next visit signs in silently (pc/hub/hubhttp.cpp):
-//   - one file, <save folder>/pc/online_session.bin (Windows: %APPDATA%\SSX3\pc\, or SSX3_SAVE_DIR's): the text
-//     "ssx3-session 1", "service ADDRESS", "refresh TOKEN" lines;
-//   - Windows: protected with DPAPI (CryptProtectData: the current user's scope, no UI), so another Windows user or
-//     another PC cannot read it; Linux: a 0600 file (written as a 0600 temporary, then renamed);
+//   - the text "ssx3-session 1", "service ADDRESS", "refresh TOKEN" lines;
+//   - Windows (round LT, docs/port/ANTIVIRUS.md 4, option B): in Windows Credential Manager, a generic credential
+//     "SSX3+ online sign-in <16 hex>" (the hex: the save folder's path hashed, so each save folder, SSX3_SAVE_DIR or a
+//     test's APPDATA, has its own, as the file had), user name "SSX3+", kept on this PC only
+//     (CRED_PERSIST_LOCAL_MACHINE); Windows encrypts it for the current user (DPAPI underneath). The player sees it
+//     in Control Panel > Credential Manager. The file of earlier versions (<save folder>\pc\online_session.bin under
+//     CryptProtectData) is removed unread at the first load: no crypt32 import; the player signs in once more;
+//   - Linux: one file, <save folder>/pc/online_session.bin, 0600 (written as a 0600 temporary, then renamed);
 //   - a token stored for another service address reads as none (it is never sent elsewhere); the token is never in
 //     settings.ini or a log.
 #ifndef PC_HUB_HUBSTORE_H
@@ -20,7 +24,7 @@ enum { kPcHubTokenMax = 384 };  ///< an access or refresh token's characters and
 int PcHubStoreLoad(const char* service, char* token, int size);
 /** Stores @p token for @p service, protected (see the file comment). @return 1 when written */
 int PcHubStoreSave(const char* service, const char* token);
-/** Forgets the stored sign-in (the file is removed). */
+/** Forgets the stored sign-in (the credential, or the file, is removed; Windows: an earlier version's file too). */
 void PcHubStoreForget(void);
 /**
  * Opens @p url (http:// or https:// only) in the system browser: Windows (ShellExecuteW on a thread of its own); never

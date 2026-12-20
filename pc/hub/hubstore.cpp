@@ -1,9 +1,11 @@
 // pc/hub/hubstore.cpp: round H5's stored sign-in and the sign-in page's browser (pc/hub/hubstore.h; docs/online/HUB.md
 // section 16). Host build only.
 //
-// Windows: crypt32.dll (CryptProtectData / CryptUnprotectData), shell32.dll (ShellExecuteW) and ole32.dll
-// (CoInitializeEx, which ShellExecute wants on its thread), linked since round DF (they were loaded at their first
-// use before: LoadLibrary with GetProcAddress weighs with antivirus heuristics; docs/port/WIN32.md).
+// Windows: advapi32.dll (CredWriteW / CredReadW / CredDeleteW / CredFree: the sign-in in Windows Credential Manager
+// since round LT; crypt32's CryptProtectData / CryptUnprotectData before, which with WinHTTP is the pair infostealers
+// use: docs/port/ANTIVIRUS.md 4), shell32.dll (ShellExecuteW) and ole32.dll (CoInitializeEx, which ShellExecute wants
+// on its thread), linked since round DF (they were loaded at their first use before: LoadLibrary with GetProcAddress
+// weighs with antivirus heuristics; docs/port/WIN32.md).
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,7 +15,7 @@
 #include <windows.h>
 #include <objbase.h>
 #include <shellapi.h>
-#include <wincrypt.h>
+#include <wincred.h>
 #else
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -34,8 +36,26 @@ void Path(char* path, int n)
 }
 
 #ifdef _WIN32
-/** The entropy DPAPI mixes in: not a secret, it keeps this blob apart from other programs' blobs. */
-char kEntropy[] = "SSX 3 PC online sign-in v1";
+/**
+ * The credential's target name (round LT): "SSX3+ online sign-in " and 16 hex digits of the save folder's path
+ * (FNV-1a 64 of its UTF-8 bytes, ASCII lower-cased, '/' as '\\', no trailing separator), so that each save folder
+ * (SSX3_SAVE_DIR, a test's APPDATA) keeps a sign-in of its own, as the file inside it did. Not a secret.
+ */
+void Target(wchar_t* out, int n)
+{
+    unsigned long long h = 14695981039346656037ULL;
+    const char* root = SaveFsRoot();
+    int len = (int)strlen(root);
+    while (len > 0 && (root[len - 1] == '\\' || root[len - 1] == '/'))
+        len--;
+    for (int i = 0; i < len; i++) {
+        unsigned char c = (unsigned char)root[i];
+        c = c == '/' ? '\\' : c >= 'A' && c <= 'Z' ? (unsigned char)(c + 32) : c;
+        h = (h ^ c) * 1099511628211ULL;
+    }
+    _snwprintf(out, n, L"SSX3+ online sign-in %08lx%08lx", (unsigned long)(h >> 32), (unsigned long)h);
+    out[n - 1] = 0;
+}
 
 /** The browser's thread: COM on it, then ShellExecuteW (the URL, wide, freed here). */
 void* OpenMain(void* arg)
@@ -50,36 +70,89 @@ void* OpenMain(void* arg)
 }
 #endif
 
-/** Reads the stored text (unprotected on Windows) into a heap buffer. @return it (free it with Wipe + free), or 0 */
-char* ReadText(const char* path)
+#ifdef _WIN32
+/**
+ * The sign-in file of the versions before round LT (<save folder>\\pc\\online_session.bin, under DPAPI): removed
+ * unread, so the game imports no crypt32 (the player signs in once more; its refresh token expires on the hub).
+ */
+void DropOldFile(void)
 {
+    char path[512];
+    Path(path, sizeof path);
+    SaveFsInfo info;
+    if (SaveFsStat(path, &info) == 1) {
+        SaveFsRemove(path);
+        HostLog("hub", "%s: the earlier versions' sign-in file is removed unread (sign in once more)", path);
+    }
+}
+
+/** Reads the stored text from Credential Manager into a heap buffer. @return it (Wipe + free it), or 0 when none is
+ * stored (one that can't be read is forgotten) */
+char* ReadText(void)
+{
+    wchar_t target[64];
+    Target(target, 64);
+    PCREDENTIALW c = 0;
+    if (!CredReadW(target, CRED_TYPE_GENERIC, 0, &c)) {
+        DWORD e = GetLastError();
+        if (e != ERROR_NOT_FOUND) {
+            HostLog("hub", "the stored sign-in is not readable (Credential Manager: %lu): forgotten", (unsigned long)e);
+            CredDeleteW(target, CRED_TYPE_GENERIC, 0);
+        }
+        return 0;
+    }
+    char* text = (char*)malloc(c->CredentialBlobSize + 1);
+    if (text) {
+        memcpy(text, c->CredentialBlob, c->CredentialBlobSize);
+        text[c->CredentialBlobSize] = 0;
+    }
+    PcHubWipe(c->CredentialBlob, (int)c->CredentialBlobSize);
+    CredFree(c);
+    return text;
+}
+
+/** Writes @p text to Credential Manager (a generic credential, this PC only). @return 1 when written */
+int WriteText(const char* text, int len)
+{
+    wchar_t target[64];
+    Target(target, 64);
+    CREDENTIALW c;
+    memset(&c, 0, sizeof c);
+    c.Type = CRED_TYPE_GENERIC;
+    c.TargetName = target;
+    c.Comment = (LPWSTR)L"SSX3+: the online sign-in (a refresh token); signing out removes it";
+    c.CredentialBlobSize = (DWORD)len;
+    c.CredentialBlob = (LPBYTE)text;
+    c.Persist = CRED_PERSIST_LOCAL_MACHINE;
+    c.UserName = (LPWSTR)L"SSX3+";
+    if (!CredWriteW(&c, 0)) {
+        HostLog("hub", "the sign-in is not stored (Credential Manager: %lu)", (unsigned long)GetLastError());
+        return 0;
+    }
+    return 1;
+}
+#else
+/** Reads the stored file into a heap buffer. @return it (Wipe + free it), or 0 (none, or not usable: forgotten) */
+char* ReadText(void)
+{
+    char path[512];
+    Path(path, sizeof path);
+    SaveFsInfo info;
+    if (SaveFsStat(path, &info) != 1)
+        return 0;
     unsigned char* data = 0;
     unsigned int size = 0;
-    if (SaveFsReadAll(path, &data, &size) != 0 || !data)
+    if (SaveFsReadAll(path, &data, &size) != 0 || !data) {
+        PcHubStoreForget();
         return 0;
-#ifdef _WIN32
-    DATA_BLOB in = {size, data}, ent = {(DWORD)strlen(kEntropy), (BYTE*)kEntropy}, out = {0, 0};
-    char* text = 0;
-    if (CryptUnprotectData(&in, NULL, &ent, NULL, NULL, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
-        text = (char*)malloc(out.cbData + 1);
-        if (text) {
-            memcpy(text, out.pbData, out.cbData);
-            text[out.cbData] = 0;
-        }
-        PcHubWipe(out.pbData, (int)out.cbData);
-        LocalFree(out.pbData);
-    } else {
-        HostLog("hub", "%s: not readable for this Windows user (DPAPI): forgotten", path);
     }
-    free(data);
-    return text;
-#else
     struct stat st;
     if (stat(path, &st) != 0 || (st.st_mode & 077)) {
         HostLog("hub", "%s: readable by other users (mode %o): not used, forgotten", path,
                 (unsigned)(st.st_mode & 0777));
         PcHubWipe(data, (int)size);
         free(data);
+        PcHubStoreForget();
         return 0;
     }
     char* text = (char*)realloc(data, size + 1);
@@ -90,27 +163,15 @@ char* ReadText(const char* path)
     }
     text[size] = 0;
     return text;
-#endif
 }
 
-/** Writes @p text (protected on Windows) to @p path. @return 1 when written */
-int WriteText(const char* path, const char* text, int len)
+/** Writes @p text to the file, owner-only (a 0600 temporary, then renamed). @return 1 when written */
+int WriteText(const char* text, int len)
 {
-    char dir[512];
+    char path[512], dir[512];
+    Path(path, sizeof path);
     snprintf(dir, sizeof dir, "%s/pc", SaveFsRoot());
     SaveFsMkdirs(dir);
-#ifdef _WIN32
-    DATA_BLOB in = {(DWORD)len, (BYTE*)text}, ent = {(DWORD)strlen(kEntropy), (BYTE*)kEntropy}, out = {0, 0};
-    if (!CryptProtectData(&in, L"SSX 3 online sign-in", &ent, NULL, NULL, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
-        HostLog("hub", "the sign-in is not stored: DPAPI refused (%lu)", (unsigned long)GetLastError());
-        return 0;
-    }
-    int ok = SaveFsWriteAtomic(path, out.pbData, out.cbData) == 0;
-    LocalFree(out.pbData);
-    if (!ok)
-        HostLog("hub", "%s: not written (%s)", path, SaveFsError());
-    return ok;
-#else
     char tmp[600];
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
     unlink(tmp);
@@ -133,6 +194,18 @@ int WriteText(const char* path, const char* text, int len)
         return 0;
     }
     return 1;
+}
+#endif
+
+/** Where the sign-in is kept, for the log. */
+const char* Where(void)
+{
+#ifdef _WIN32
+    return "Credential Manager";
+#else
+    static char path[512];
+    Path(path, sizeof path);
+    return path;
 #endif
 }
 
@@ -147,17 +220,13 @@ void PcHubWipe(void* p, int n)
 
 int PcHubStoreLoad(const char* service, char* token, int size)
 {
-    char path[512];
-    Path(path, sizeof path);
     token[0] = 0;
-    SaveFsInfo info;
-    if (SaveFsStat(path, &info) != 1)
+#ifdef _WIN32
+    DropOldFile();
+#endif
+    char* text = ReadText();
+    if (!text)
         return 0;
-    char* text = ReadText(path);
-    if (!text) {
-        PcHubStoreForget();
-        return 0;
-    }
     // "ssx3-session 1\nservice ADDRESS\nrefresh TOKEN\n"
     char* svc = strstr(text, "\nservice ");
     char* ref = strstr(text, "\nrefresh ");
@@ -167,7 +236,7 @@ int PcHubStoreLoad(const char* service, char* token, int size)
         ref += 9;
         int sl = (int)strcspn(svc, "\r\n"), rl = (int)strcspn(ref, "\r\n");
         if (sl != (int)strlen(service) || strncmp(svc, service, sl) != 0) {
-            HostLog("hub", "%s: a sign-in for another service (%.*s): not used", path, sl < 64 ? sl : 64, svc);
+            HostLog("hub", "%s: a sign-in for another service (%.*s): not used", Where(), sl < 64 ? sl : 64, svc);
             ok = 0;
         } else if (rl <= 0 || rl >= size) {
             ok = 0;
@@ -179,20 +248,18 @@ int PcHubStoreLoad(const char* service, char* token, int size)
     PcHubWipe(text, (int)strlen(text));
     free(text);
     if (ok)
-        HostLog("hub", "%s: a stored sign-in for %s", path, service);
+        HostLog("hub", "%s: a stored sign-in for %s", Where(), service);
     return ok;
 }
 
 int PcHubStoreSave(const char* service, const char* token)
 {
-    char path[512];
-    Path(path, sizeof path);
     int n = (int)(strlen(kHeader) + strlen(service) + strlen(token) + 32);
     char* text = (char*)malloc(n);
     if (!text)
         return 0;
     int len = snprintf(text, n, "%s\nservice %s\nrefresh %s\n", kHeader, service, token);
-    int ok = WriteText(path, text, len);
+    int ok = WriteText(text, len);
     PcHubWipe(text, n);
     free(text);
     return ok;
@@ -200,6 +267,13 @@ int PcHubStoreSave(const char* service, const char* token)
 
 void PcHubStoreForget(void)
 {
+#ifdef _WIN32
+    wchar_t target[64];
+    Target(target, 64);
+    if (CredDeleteW(target, CRED_TYPE_GENERIC, 0))
+        HostLog("hub", "Credential Manager: the stored sign-in is forgotten");
+    DropOldFile();
+#else
     char path[512];
     Path(path, sizeof path);
     SaveFsInfo info;
@@ -207,6 +281,7 @@ void PcHubStoreForget(void)
         SaveFsRemove(path);
         HostLog("hub", "%s: the stored sign-in is forgotten", path);
     }
+#endif
 }
 
 int PcHubStoreOpenUrl(const char* url)
