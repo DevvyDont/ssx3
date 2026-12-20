@@ -194,7 +194,18 @@ try:
     if cur != "-" and (Path(cur) / "manifest.txt").is_file():
         old = (Path(cur) / "manifest.txt").read_bytes()
         oman = rm.parse_envelope(old)[0]
-        om = rm.check_manifest(oman)
+        try:
+            om = rm.check_manifest(oman)
+        except rm.Refused as e:
+            # 0.9.7: the one in use has an older format (format 1: the single-file launcher's, before round LT's
+            # folder launcher): a deliberate break, so only its seq and id count here, read from its JSON
+            if e.code != "format":
+                raise
+            import json
+            om = json.loads(oman.decode("ascii"))
+            if (not isinstance(om, dict) or type(om.get("format")) is not int or om["format"] >= rm.FORMAT
+                    or type(om.get("seq")) is not int or not isinstance(om.get("game"), dict)):
+                raise
         if seq <= om["seq"]:
             refuse(f"seq {seq} is not above the one in use, {om['seq']} ({om['game']['id']}): a rollback is a "
                    "re-issue with a new seq (release.sh --reissue OLD_ID; notes/launcher/RELEASE.md 1)")
