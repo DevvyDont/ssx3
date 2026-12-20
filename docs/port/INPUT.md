@@ -39,7 +39,7 @@ defaults.
 | 10 | Cross | Jump (menus: select) | south (Xbox A) | K, Space |
 | 11 | Square | Boost / Tweak | west (Xbox X) | J |
 | 12 / 13 | L1 / R1 | Grab / Punch | shoulders | U / O |
-| 14 / 15 | L2 / R2 | Grab board | triggers (analog, 30/255 dead zone) | Y / P |
+| 14 / 15 | L2 / R2 | Grab board | triggers (analog; press point 30/255, per controller) | Y / P |
 | 16-19 | right stick L R U D | Board press | right stick | F H T G |
 | 20-23 | left stick L R U D | Turn | left stick | A D W S |
 
@@ -47,17 +47,27 @@ Notes on the mapping:
 
 - **Gamepads.** Buttons are mapped by position, in the PS2 layout. A Switch pad's bottom button (B) is therefore
   Cross.
-  - Sticks have a radial dead zone and are rescaled so they read 0 at its edge. The default is 0.25, XInput's
-    recommended value; the PS2 code's own is 49 of 128 steps per axis.
-  - Triggers are analog pressures. The PS2 read them that way in pressure mode.
+  - Sticks (round C5: per controller, "Controllers" below): by default the PS2's own curve, the SDL value as the
+    DualShock 2's byte (`(v + 32768) >> 8`) through `cPS2PadDevice::sampleButtons`' integer formula per axis (dead
+    from 79 to 176, 49 of 128 steps per half-axis; first movement at 38 % deflection). Radial is the option: a radial
+    dead zone (default 25 %, XInput's recommended value; before round C5 the only response) rescaled so it reads 0 at
+    its edge, and an outer edge read as full. `SSX3_PAD_DEADZONE` forces Radial at its size.
+  - Triggers are analog pressures (the PS2 read them that way in pressure mode), past a press point (default 30/255,
+    per controller) and rescaled; a release point (hysteresis) and Rapid mode are options, off by default.
 - **Rumble.** Motor 0 (variable) drives SDL's low-frequency motor. A level above 0 maps to the PS2 speed range
   50..255. Motor 1 (on / off) drives the high-frequency motor. Each call lasts 1 s and is renewed every 0.5 s while
-  the level holds.
-- **Players.** The first two gamepads connected are players 1 and 2, and SDL sets their player LEDs. A third waits
-  until a player is free. A pad keeps its player when another one is unplugged, so split-screen never swaps.
-  - The keyboard merges into player 1.
-  - Player 1 always reads as connected. Player 2 reads as an empty port unless a gamepad (or the keyboard, or a p2
-    script entry) is assigned to it. With one player, the main menu greys out Multi Play, as on a PS2.
+  the level holds. Round C5: scaled by the controller's Vibration (100 / 75 / 50 / 25 % / Off) and `SSX3_RUMBLE`; only
+  a player's active gamepad rumbles.
+- **Players** (round C5, CONTROLS.md 6.3; before it the first two gamepads connected were players 1 and 2): one
+  gamepad drives a player at a time. Player 1 is the first gamepad to send input (a button, or a stick or trigger past
+  half way; connecting does not count); another gamepad takes it over with a button press once player 1's has been
+  idle for `pad_takeover_ms` (1000). Player 2 exists only in Multi Play (chosen on the main menu until the main menu
+  shows again): the next gamepad to press a button alone. A controller's Player setting can fix it to player 1 or 2,
+  or set it Not used or Ignored. SDL's player light shows 1 / 2 on the active gamepads, off on the others.
+  - The keyboard merges into player 1 (`SSX3_KEYBOARD`, else controllers.ini's `[keyboard] player`).
+  - Player 1 always reads as connected. Player 2 reads as an empty port unless a gamepad drives it or could (another
+    usable gamepad is connected), the keyboard plays it or a p2 script entry exists. With one gamepad, the main menu
+    greys out Multi Play, as on a PS2.
 
 ## Environment
 
@@ -65,9 +75,10 @@ Notes on the mapping:
 |---|---|
 | `SSX3_PAD_SCRIPT` | scripted input (below); any host, no SDL needed |
 | `SSX3_PAD_LOG=1` | logs each frame where the script's inputs change, and `pad frame N (vblank V)` every 600 frames |
-| `SSX3_KEYBOARD=0/1/2` | keyboard off / player 1 (default) / player 2 |
-| `SSX3_PAD_DEADZONE` | the sticks' radial dead zone, 0..0.9 (default 0.25) |
-| `SSX3_RUMBLE` | rumble strength 0..1 (0 = off; default 1) |
+| `SSX3_KEYBOARD=0/1/2` | keyboard off / player 1 (default) / player 2; unset: controllers.ini's `[keyboard] player` |
+| `SSX3_PAD_DEADZONE` | every gamepad's sticks Radial with this dead zone, 0..0.9 (unset: per controller) |
+| `SSX3_RUMBLE` | rumble strength 0..1 (0 = off; default 1), times each controller's Vibration |
+| `SSX3_PAD_VIRTUAL_AS_REAL=1` | tests (round C5): SDL's virtual pads count as real ones (Valve's VID stays virtual) |
 
 On Windows, gamepads and keys come through the window's event pump (`plat/window.c`), so they need the D3D11 back
 end's window. They are read only while the window has focus, which is SDL's default. The Linux host has the script
@@ -409,3 +420,62 @@ the two.
   in the title with the error sound for named characters; the hub's lobby code: HUB.md 22.5).
 - The clipboard: `PlatClipboardSet` / `PlatClipboardGet` (SDL3; none on the Linux host). Tests: `SSX3_CLIPBOARD=TEXT`
   stands in for it (a test never touches the player's clipboard); `SSX3_TEXT_SCRIPT` takes `ctrl+KEY` / `shift+KEY`.
+
+## Controllers (round C5)
+
+The controllers core of the controls revamp (CONTROLS.md 6 and 10; the screen is round C6's). The model is
+`pc/controls/devices.c` (pure C, no SDL: the registry, the assignment, the duplicates, the stick and trigger functions,
+controllers.ini's text); `host/plat/input.c` owns one under a spinlock and feeds it from the pads thread.
+
+- **Identity.** `VID:PID:serial` when SDL gives a serial (once the pad is open), else `VID:PID:name`; identical
+  serial-less pads get `#2`, `#3` by connection order (the first free number: a pad back after a disconnect takes its
+  own again).
+- **controllers.ini** beside settings.ini (the save folder; `SSX3_SETTINGS` moves both): `[keyboard] player` and a
+  section per controller the game keeps settings for (`[controller 054C:0CE6:<serial>]`: name, player, layout,
+  vibration, prompts, stick_response, ls_deadzone, rs_deadzone, stick_outer, l2_press, r2_press, trigger_release,
+  trigger_mode, twin, used). Press points and the release are 255ths (30 = 12 %, today's dead zone); dead zones and
+  the outer edge percent. A controller seen for the first time has the defaults and is not written until something
+  about it changes. Main writes the file (whole, atomically) after a change. With `classic = 1` the file is not
+  read, nothing is written, and every controller is Auto with the defaults.
+- **Assignment** (CONTROLS.md 6.3): input.c's pads thread tells the model each poll's input per pad (a button
+  pressed, a stick or trigger crossing half way, any activity past 25 %); the model decides. Decisions that depend on
+  another pad (a takeover, Player 2's "alone") wait 25 ms (`kPcDevWindowMs`) so a duplicate's lagging press is seen
+  first: a takeover is dropped when the active pad moved in that window, Player 2 when player 1's pad pressed within
+  25 ms either side. Multi Play: entered when the main menu's Multi Play row is chosen (hook main_menu_select), left
+  when the main menu shows again with no choice made (hook main_menu_online, each frame); pc/controls/players.cpp.
+- **The layout per controller** (rule 8): at each event's start (hook game_start, before `cAI::InitPlayers` reads
+  it) each human's cControlMap and vibration flag come from the controller driving its pad (its port's active
+  gamepad, else the one that drove it last), held for the event. Not in a descriptor race (online: the descriptor's)
+  nor with classic. Migration: a controller first seen takes its player's rows from the game's save once.
+- **Duplicates** (6.5): the same serial on two devices (at once), or button presses (by position) within 25 ms of
+  each other 6 times in a row with no press on either alone. The virtual one is kept (SDL's virtual flag, Valve's VID
+  28DE, a Steam handle, or an Xbox pad on XInput beside a Switch / PlayStation pad on another back end), else the
+  earlier; the other is closed, its player handed to the kept one, the pair remembered (`twin`, `used = twin`), and a
+  notice is due once: the Controls page asks "X is also seen as Y (another program). Using Y. Swap?" when it opens.
+  At the next start the closed one is not opened while its twin is open (and opens when the twin goes).
+- **Ignored**: never opened. Before SDL opens a pad the model is asked (VID, PID, name): declined when every known
+  controller of that model is Ignored and none is known by serial; a pad known by serial is opened, its serial read,
+  and closed again at once when that identity is Ignored. SDL's `SDL_GAMECONTROLLER_IGNORE_DEVICES` gets the VID / PID
+  pairs whose every known controller is Ignored and known by name (none of them `#n`), at start. Declined pads are
+  asked again whenever the model changes (a setting, a twin gone, a Swap).
+- **SDL hints** at start (settings.ini [pad]): `pad_enhanced_reports = auto` (SDL's default is 1, which switches
+  PlayStation and Switch pads to their enhanced reports and breaks DirectInput for other programs), `pad_switch_driver
+  = off` (SDL's HIDAPI Switch driver not used), `pad_backends = wgi, rawinput` (those back ends on), and
+  `pad_takeover_ms`.
+- **API** (host/plat/input.h, for the Controls page and C6): PlatInputControllers (the list), PlatInputControllerGet /
+  Set / Swap / Forget / Identify (rumble and a blinking light for 1 s), PlatInputPlayerController,
+  PlatInputControllerAdopt, PlatInputControllerNotice, PlatInputSetMultiPlay.
+- **The Controls page until C6**: Vibration 1P / 2P (100 %, 75 %, 50 %, 25 %, Off) and Controller 1P / 2P edit that
+  player's controller and the game's rows with them; a player with no controller yet (or classic) edits the game's
+  rows as before.
+- **Log lines** (`[input]`): `controller "<id>": <name>, <back end>, wired / wireless`, `player 1: "<id>" (the first
+  input)`, `... ("<id>" was idle for 1000 ms)`, `player 2: "<id>" (a press alone, in Multi Play)`, `controllers "<a>"
+  and "<b>" are one controller (6 presses in step | one serial): "<kept>" used, the other closed`, `controller ... not
+  opened: set to Ignored`, `Multi Play entered / left`, `event start: human 1 (pad 1) plays "<id>": layout ...`.
+- **Tests**: `tools/pc/devices_selftest.sh [--win32]` (81 checks: the PS2 curve against the game's formula for all 256
+  raw steps and every SDL value, Radial and Threshold against the code they replaced bit for bit, the assignment rules,
+  duplicates by serial and by presses, the known pair at the next start, Swap, Ignored and the hint, identities, the
+  migration, controllers.ini's round trip). Round C5's scratch pads test linked input.c with SDL3 virtual gamepads on
+  Windows (every real back end off; `SSX3_PAD_VIRTUAL_AS_REAL=1`): a twin in step closed and the virtual one kept,
+  its press reaching nobody, a takeover after idle, two fixed to one player, Ignored closed and not opened again when
+  re-attached, controllers.ini's sections (20 checks).

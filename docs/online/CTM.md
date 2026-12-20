@@ -449,7 +449,7 @@ one when CTM6 starts (N3; OL1a is 10).
 | Commit times | event end, challenge end, 5 min, Save, end | all of these (my call) |
 | Hash coverage | records less +0x288, stat rows, every 60 ticks | yes (my call) |
 
-## 4. The user's decisions (Q-CTM): open
+## 4. The user's decisions (Q-CTM): superseded by CTM3.md (private notes) (2026-12-20)
 
 None of these is decided; each recommendation stands until the user answers.
 - **Q-CTM1 - Event model.** Recommended: together-only events first, then "one event at a time, joining optional".

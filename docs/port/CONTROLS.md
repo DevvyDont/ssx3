@@ -465,7 +465,7 @@ PS2 values, Auto).
 | **C2 menus + bindings** | v1 CT1: 24 pad sources and the capture of d-pad / stick directions; menu context with Menu back button; held-across-switch idle; prompts follow the context; replays in menu context | input.c, settings.c, pc/controls.cpp, host/gfx/prompts.cpp, pc/ui | scripted `pad=` runs (every source to every value, swaps, a context switch), frames of the tabs | menus that read gameplay buttons (online pause overlay, replay viewers) |
 | **C3 keyboard scheme** | Spin layer keys and migration, the layer (4.3) as a pure function plus its consume-time driver, the Keyboard tab rows, Test keys | input.c, pc/controls/kblayer.c (new), settings.c, pc/controls.cpp | a self-test (`SSX3_INPUT_SELFTEST`): the layer function against scripted S / key traces for every edge case in 4.3 (headless, both hosts); `key=` scripts through each case on Windows in Snow Jam; migration on old files; net_selftest and a loopback race with the layer on (0 bad hashes); classic race identical | Space's debounce corner; the play feel (CT-P iterates first) |
 | **C4 punch guard** | the rules (5.2) as a pure function, the windows live from settings.ini, the trace | pc/controls/punchguard.c (new), input.c | self-test traces per rule (roll-off holding L1, landing holding grabs, a rail exit and a press at 40 / 60 ms, a jump edge and a press at 90 / 110 ms, L1 then Cross within 50 ms, a tap shorter than the D window); forced cases in a race with the trace; sync test 0 failures | the debounce after rule A; the D window's feel |
-| **C5 controllers core** | the registry and identity, assignment (6.3), duplicates (serial, correlation), Ignored = never opened, the twin choice and notice, `pad_enhanced_reports = auto`, controllers.ini, per-controller vibration / layout / prompts / sticks / triggers in input.c; today's P1 / P2 rows edit the active controllers until C6 | input.c (the pads thread, FollowLinks, AssignPlayers), pc/controls/devices.c (new), settings.c | SDL virtual gamepads (`SDL_AttachVirtualJoystick`) as a twin moving in step, a takeover after idle, two fixed to one player, Ignored never opened (log); the PS2 curve against the formula for all 256 raw steps; the friend's paddiag before / after | no Switch pad here (the friend tests); identity of serial-less identical pads |
+| **C5 controllers core** (done: section 10.1) | the registry and identity, assignment (6.3), duplicates (serial, correlation), Ignored = never opened, the twin choice and notice, `pad_enhanced_reports = auto`, controllers.ini, per-controller vibration / layout / prompts / sticks / triggers in input.c; today's P1 / P2 rows edit the active controllers until C6 | input.c (the pads thread, FollowLinks, AssignPlayers), pc/controls/devices.c (new), settings.c | SDL virtual gamepads (`SDL_AttachVirtualJoystick`) as a twin moving in step, a takeover after idle, two fixed to one player, Ignored never opened (log); the PS2 curve against the formula for all 256 raw steps; the friend's paddiag before / after | no Switch pad here (the friend tests); identity of serial-less identical pads |
 | **C6 controllers screen** | the Controllers tab, the controller page (Settings / Dead zones / Test with pc/ui live views), the General tab; the P1 / P2 rows removed | pc/controls.cpp, pc/controls/devicepage.cpp (new), pc/ui | frames of every tab and page (Xbox, PlayStation, Switch prompts), a scripted pass through the test view, hold-to-leave | the test view's input isolation; layout at 4:3 and 21:9 (native UI, no stretch) |
 
 Order: **C1 first** (no behaviour change). **C2, C3 and C4 can land before the controllers screen**, in any order
@@ -473,6 +473,33 @@ Order: **C1 first** (no behaviour change). **C2, C3 and C4 can land before the c
 enhanced reports auto, the duplicate notice) with settings.ini / controllers.ini as the interface; **C6** last. Every
 round: elf_check byte-identical, fmt / override / trap / ODR, the determinism audit, pun_check, both host builds link,
 the classic race identical at -O0 / -O2; C3 and C4 also net_selftest and track_check on Snow Jam.
+
+### 10.1 Round C5 as built (2026-12-20)
+
+The controllers core landed as section 6 describes, with these choices (details: INPUT.md "Controllers"):
+- **The model is pure C** (`pc/controls/devices.c`, no SDL): input.c owns it under a spinlock, the pads thread feeds
+  it each poll; `tools/pc/devices_selftest.sh` drives it with scripted devices on Linux and Windows (81 checks).
+- **A 25 ms window instead of "2 polls"** (6.3 rule 4, 6.5): real pads report every 4-16 ms (a Bluetooth Switch Pro
+  about every 15 ms) and a virtual twin trails its source, so presses within 25 ms count as one moment. A takeover or
+  a Player 2 claim waits the window out: a duplicate's late press cancels it.
+- **Multi Play** is the main menu's choice: hook main_menu_select (the Multi Play row: entered, any other row: left)
+  and main_menu_online (each main menu frame with no choice made: left). Online never passes the row.
+- **The layout at an event's start**: hook game_start sets each human's cControlMap and the game's vibration flag
+  from the controller driving its pad (getRiderCtrlID's port), skipped in descriptor races and with classic. A
+  controller first seen takes the game's saved rows once (the migration).
+- **Ignored** is filtered before SDL opens a pad by VID, PID and name; a controller known by serial is opened, read,
+  and closed again (one open, logged). The SDL ignore hint lists only VID / PID pairs whose every known controller is
+  Ignored and known by name. A twin-closed pad is never put in the hint (it would hide the only pad when the other
+  program is not running) [U: whether SDL's HIDAPI driver still holds such a pad's HID device; the friend's paddiag
+  tells; `pad_switch_driver = off` is the escape].
+- **The notice** is a yes / no popup on the Controls page when it opens ("X is also seen as Y (another program).
+  Using Y. Swap?"), once per new pair, and a log line; a front-end-wide notice and a Swap row wait for C6.
+- **Today's P1 / P2 rows** edit the player's controller (Vibration in 5 steps, Controller = its layout) and the
+  game's rows with them; with no controller yet, or classic, the game's rows as before.
+- **Settings**: `pad_takeover_ms`, `pad_enhanced_reports` (auto), `pad_switch_driver` (hidapi), `pad_backends` in
+  settings.ini [pad]; controllers.ini as 6.7, press points and release in 255ths (exact today's 30 / 255).
+- Not done here: the friend's paddiag before / after (no Switch pad on this desk; the unit tests simulate it),
+  Identify's light on pads without player LEDs [U], the online layout per controller (the descriptor's, as before).
 
 ## 11. Questions for the user
 
