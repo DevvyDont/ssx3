@@ -30,6 +30,7 @@
 #include "../../host/plat/hostlog.h"
 #include "pc_hook.h"
 #include "tracks.h"
+#include "../controls/players.h"
 
 extern tBELocationDB cBELibrary_locationDB[];   // the 23 location records (0x0043D950)
 extern cBERaceDB cBELibrary_raceDB;             // the submitted race (cBENewRaceInterface::submit)
@@ -144,7 +145,8 @@ extern "C" void PcTracksLeave(void)
 
 /**
  * game_start (cSSXApp::startGameLoad, before the game module is built): a selected track enters location 22 when the
- * race is at its host event's location (round T0b: the dev selector, pc/tracks/devtrack.cpp).
+ * race is at its host event's location (round T0b: the dev selector, pc/tracks/devtrack.cpp). Round C5: each human's
+ * layout and vibration from its controller (pc/controls/players.cpp).
  */
 extern "C" void PcHook_game_start(struct cSSXApp* app)
 {
@@ -152,6 +154,7 @@ extern "C" void PcHook_game_start(struct cSSXApp* app)
     PcTracksPoolsReset();
     PcTracksStatsGameStart();
     PcTracksDevGameStart();
+    PcControlsGameStart();      // round C5: each human's layout from its controller (pc/controls/players.cpp)
 }
 
 /**

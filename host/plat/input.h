@@ -15,13 +15,18 @@
 //  16 RStickL 17 RStickR 18 RStickU 19 RStickD   (the sticks as eight half-axes, each 0..1 past a dead zone)
 //  20 LStickL 21 LStickR 22 LStickU 23 LStickD
 // cInputPad::update counts a value > 0 as held, so every source reports exactly 0 at rest: the sticks and triggers
-// through dead zones (the PS2 code's own is 49 of 128 steps per axis; here a radial one, SSX3_PAD_DEADZONE).
+// through dead zones (round C5: by default the PS2 code's own curve, 49 of 128 steps per half-axis; Radial per
+// controller, or forced by SSX3_PAD_DEADZONE).
 //
 // Sources, merged per player (buttons OR-ed, each analog value the larger in magnitude):
-//   - SDL3 gamepads (Windows; Xbox, PlayStation, Switch and anything SDL maps): hot-plug; the first two connected take
-//     players 1 and 2 (a later one waits for a free player); rumble through setActuator. Buttons by position, the
-//     PS2 layout: south = Cross, east = Circle, west = Square, north = Triangle (so a Switch pad's B is Cross),
-//     shoulders L1 / R1, triggers L2 / R2 (analog), stick clicks L3 / R3, Back / Share = Select, Start = Start.
+//   - SDL3 gamepads (Windows; Xbox, PlayStation, Switch and anything SDL maps): hot-plug; round C5 (the controllers,
+//     docs/port/CONTROLS.md 6): one gamepad drives a player at a time, player 1 the first to send input (another
+//     takes it over with a press after pad_takeover_ms idle), player 2 in Multi Play only (the next to press alone),
+//     or as a controller's Player setting fixes; one controller seen twice (another program's virtual pad) is read
+//     once; per-controller settings in controllers.ini (vibration, layout, prompts, sticks, triggers); rumble
+//     through setActuator. Buttons by position, the PS2 layout: south = Cross, east = Circle, west = Square, north =
+//     Triangle (so a Switch pad's B is Cross), shoulders L1 / R1, triggers L2 / R2 (analog), stick clicks L3 / R3,
+//     Back / Share = Select, Start = Start.
 //     These are the defaults of settings.ini [pad] pad_* (round K2: the Controls page rebinds the 12 buttons).
 //   - The keyboard (Windows, the focused window): player 1 (SSX3_KEYBOARD=2: player 2, =0: off). The default map
 //     (settings.ini [keys] key_*, round K2: rebindable; docs/port/INPUT.md "Mapping"): arrows = D-pad, WASD = left
@@ -50,8 +55,9 @@
 //     each from its first frame, e.g. "kb:900-+6:start,1100-+6:cross" with SSX3_PAD_SCRIPT_TYPE=ps5.
 //     A press needs about 4 frames held and 4 released: cInputPad::update ignores changes for 3 updates after one.
 //     SSX3_PAD_LOG=1 logs each frame where the script's inputs change, and every 600th frame.
-// Player 1 always reads as a connected pad (as the Linux host's digital pad did); player 2 only while a gamepad (or
-// the keyboard, or a p2 script entry) is assigned to it, like an empty PS2 port otherwise.
+// Player 1 always reads as a connected pad (as the Linux host's digital pad did); player 2 only while a gamepad drives
+// it or could (round C5: another usable gamepad is connected), the keyboard plays it or a p2 script entry exists,
+// like an empty PS2 port otherwise.
 #ifndef HOST_PLAT_INPUT_H
 #define HOST_PLAT_INPUT_H
 #ifdef __cplusplus
@@ -322,6 +328,63 @@ void PlatInputSetContext(int context);
  */
 unsigned PlatInputRiderStamp(void);
 void PlatInputRiderTick(void);
+
+/**
+ * Round C5 (docs/port/CONTROLS.md 6): the controllers. Each gamepad has an identity (VID:PID:serial, else
+ * VID:PID:name, with #2, #3 for identical ones by connection order) and settings in controllers.ini beside
+ * settings.ini (pc/controls/devices.h: the keys player, layout, vibration, prompts, stick_response, ls_deadzone,
+ * rs_deadzone, stick_outer, l2_press, r2_press, trigger_release, trigger_mode; read-only name, twin, used). With
+ * classic = 1 the file's settings are not applied (the PS2's values, every controller Auto) and nothing is saved.
+ * Any thread.
+ */
+typedef struct sPlatController {
+    char id[112];                   ///< its identity
+    char name[64];
+    int device;                     ///< ePlatDevice by SDL's type
+    int open;                       ///< read now
+    int connected;                  ///< SDL lists it (open, or closed for its twin, or set to Ignored)
+    int player;                     ///< the player it drives now (0 / 1), -1: none
+    int twinUsed;                   ///< closed: the same controller is read through its twin
+    char twin[112];                 ///< that twin's identity ("": none known)
+    int isVirtual;                  ///< another program's (Steam Input, an emulator's Xbox pad)
+    int wireless;                   ///< 1, 0, or -1 unknown
+    char backend[12];               ///< "HIDAPI", "XInput", "RawInput", "WGI", "Virtual" or ""
+} sPlatController;
+
+/** The known controllers (connected first, by connection order), up to @p max into @p out. @return how many */
+int PlatInputControllers(sPlatController* out, int max);
+/** Controller @p id's setting @p key as controllers.ini writes it, into @p out. @return 1, or 0 (unknown) */
+int PlatInputControllerGet(const char* id, const char* key, char* out, int size);
+/** Sets controller @p id's @p key to @p value (validated; written to controllers.ini). @return 1, or 0 */
+int PlatInputControllerSet(const char* id, const char* key, const char* value);
+/** A duplicate pair (@p id either one): the other one is read from now on. @return 1, or 0 (no pair) */
+int PlatInputControllerSwap(const char* id);
+/** Forgets controller @p id's settings and pair (the defaults again). @return 1, or 0 */
+int PlatInputControllerForget(const char* id);
+/** Rumbles controller @p id and blinks its player light for a second (the Controls page's Identify). */
+void PlatInputControllerIdentify(const char* id);
+/**
+ * Player @p player's controller: the gamepad driving it now, else the one that drove it last this run, into @p id.
+ * @return 1 when it has one, else 0
+ */
+int PlatInputPlayerController(int player, char* id, int size);
+/**
+ * The migration (round C5): player @p player's controller, when seen for the first time and never changed, takes
+ * @p layout (0 Default, 1 Pro) and @p vibration (0 off, else on) from the game's own rows for that player (its save).
+ * @return 1 when it did
+ */
+int PlatInputControllerAdopt(int player, int layout, int vibration);
+/**
+ * A new duplicate pair's notice, once (taken: not given again): the closed one's name into @p closedName, the read
+ * one's into @p usedName and its identity into @p usedId (for PlatInputControllerSwap). @return 1 when one was due
+ */
+int PlatInputControllerNotice(char* closedName, int closedSize, char* usedName, int usedSize, char* usedId,
+                              int idSize);
+/**
+ * Round C5 (CONTROLS.md 6.3 rule 4): Multi Play entered (1: its front end and its events, pc/controls/players.cpp
+ * from the main menu's choice) or left (0). Player 2 has a gamepad only in Multi Play.
+ */
+void PlatInputSetMultiPlay(int on);
 
 #ifdef __cplusplus
 }

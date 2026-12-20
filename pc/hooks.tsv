@@ -35,7 +35,7 @@ race_mp_rules	src/main/gamemode.cpp:cGMMPRaceHandler::init	a descriptor race's A
 race_lineup	src/main/gamemode.cpp:cGMMPRaceHandler::init	a descriptor race's riders are all different characters: the humans' and the AI slots' from the descriptor (fork issue #9)	-
 race_hold	src/main/gameload.cpp:cGame::update	a descriptor race's load barrier and its intro's end	-
 ai_rider	src/ai/ai.cpp:cAI::update	the rider being updated: per-rider AIrand streams	-
-game_start	src/main/ssxapp.cpp:cSSXApp::startGameLoad	a selected imported track enters location 22 (pc/tracks)	-
+game_start	src/main/ssxapp.cpp:cSSXApp::startGameLoad	a selected imported track enters location 22 (pc/tracks); each human's layout from its controller (pc/controls)	-
 fe_start	src/main/ssxapp.cpp:cSSXApp::startFELoad	location 22 restored when the game module ends (pc/tracks)	-
 game_purge	src/main/gameload.cpp:cGame::purge	the game module's teardown, before the in-game audio purge: an imported track's sound banks (host memory in slots 8 and 9) are detached, so the purge does not free them as game heap (pc/tracks)	-
 instance_pool	src/main/gameload.cpp:cGame::load	an imported track: the instance manager made again with the host's count (spline copies; pc/tracks/pools.cpp)	-
@@ -100,8 +100,8 @@ spu_reverb_area	src/ealib/seg_2B4578.c:SNDDRV_setupSpuReverb	the host's SPU2 RAM
 mix_voice_out	src/ealib/seg_2B4578.c:MIX_audioslice	online: a catch-up out of sight (a rejoin behind the loading screen, RECONNECTING...) leaves the sound effects' EE mixer voices out, the music's play on (pc/net/netglue.cpp, pc/net/netgame.cpp, host/plat/audio.c)	-
 mix_voice_ramp	src/ealib/seg_2B4578.c:SNDMIXI_volramp	online: the same mute for the first 16 frames of a voice whose gains changed (the ramp mixes them itself; they leaked as a crackle, fork issue #41) (pc/net/netglue.cpp, host/plat/audio.c)	-
 audio_world_painter	src/sound/ssxAudio.cpp:cSSXAudio::UpdateAudioWorldPainter	online: under a catch-up's music hold (the sound effects muted) the world painter's music, mix and ambience triggers are left out (fork issue #41) (pc/net/netglue.cpp)	-
-main_menu_online	src/fe/ovstates.cpp:cFEStateMainMenu::onPreRender2D	the main menu's Online row live (not greyed) behind the setting online (pc/hub)	online
-main_menu_select	src/fe/ovstates.cpp:cFEStateMainMenu::onWidgetEvent	Cross on the Online row opens the online hub (pc/hub/hubpages.cpp)	online
+main_menu_online	src/fe/ovstates.cpp:cFEStateMainMenu::onPreRender2D	the main menu's Online row live (not greyed) behind the setting online (pc/hub); Multi Play left (pc/controls)	online
+main_menu_select	src/fe/ovstates.cpp:cFEStateMainMenu::onWidgetEvent	Cross on the Online row opens the online hub (pc/hub/hubpages.cpp); the Multi Play row enters Multi Play (pc/controls)	online
 char_setup_event	src/fe/festatecharsetup.cpp:cFEStateCharSetup::onWidgetEvent	Setup Character opened by the Riders menu (Customize): back and Continue return to it (pc/hub/hubriders.cpp)	online
 char_select_event	src/fe/festatecharselect.cpp:cFEStateCharSelect::onWidgetEvent	Character select opened by the Riders tab (Change rider): the pick and back return to it; Options and Load game do nothing (pc/hub/hubriders.cpp)	online
 char_select_stats	src/fe/festatecharselect.cpp:cFEStateCharSelect::updateWidget	the same, online: the stats panel shows each rider's maximum (pc/hub/hubriders.cpp)	online

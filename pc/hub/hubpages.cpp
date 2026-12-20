@@ -39,6 +39,7 @@
 #include "../launcher.h"
 #include "hubstore.h"
 #include "../tracks/packs.h"
+#include "../controls/players.h"
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -1051,7 +1052,7 @@ cUIState* PcHubNewTrackPicker(cUIEngine* engine)
  */
 extern "C" int PcHook_main_menu_online(struct cFEStateMainMenu* state)
 {
-    (void)state;
+    PcControlsMainMenu(state);  // round C5: the main menu up, no row chosen: Multi Play left (pc/controls/players.cpp)
     if (!PcHubEnabled())
         return 0;
     PcUiWarm();                 // round UX3: the hub's atlas and shaders (H6: the sign-in's with online_ui = h1 too)
@@ -1061,6 +1062,7 @@ extern "C" int PcHook_main_menu_online(struct cFEStateMainMenu* state)
 /** main_menu_select (cFEStateMainMenu::onWidgetEvent's kONNEXT): Cross on the Online row opens the hub. */
 extern "C" int PcHook_main_menu_select(struct cFEStateMainMenu* state, struct cUIThing* widget)
 {
+    PcControlsMainMenuSelect(state, widget);    // round C5: Multi Play entered or left (pc/controls/players.cpp)
     if (!widget || widget->mMiscData != kOnlineRow || !PcHubEnabled())
         return 0;
     cUIState* from = state; // a cFEState, so a cUIState by its class (no retail-layout view)

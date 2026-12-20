@@ -196,6 +196,15 @@ static const sSettingDef kDefs[] = {
     {"pad", "pad_r1", "rightshoulder", ""},
     {"pad", "pad_l2", "lefttrigger", ""},
     {"pad", "pad_r2", "righttrigger", ""},
+    {"pad", "pad_takeover_ms", "1000",
+     "round C5 (CONTROLS.md 6.3): another gamepad takes player 1 over with a button press once player 1's has been "
+     "idle this long, in milliseconds"},
+    {"pad", "pad_enhanced_reports", "auto",
+     "SDL's enhanced reports for PlayStation and Switch pads: auto (only when a feature needs them, so other "
+     "programs reading the pad keep working), 1 (always: SDL's default) or 0 (never)"},
+    {"pad", "pad_switch_driver", "hidapi", "hidapi: SDL's own Switch driver; off: not used (another program, or "
+                                           "Windows, reads Switch pads)"},
+    {"pad", "pad_backends", "", "extra SDL back ends: wgi, rawinput or both (comma separated); empty: none"},
 };
 
 enum { kNumDefs = sizeof kDefs / sizeof kDefs[0], kMaxValue = 512 };

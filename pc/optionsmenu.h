@@ -122,6 +122,8 @@ struct cPCStateTabbedMenu : public cFEState {
     virtual void onKeep(bool keep);
     /** 1 while the page takes every input itself (Controls: a rebinding's capture). */
     virtual bool busy();
+    /** Round C5: the page's own question (ask) was answered: yes, or no / back. */
+    virtual void onAnswer(bool yes);
 
     // ---- for the pages ----
     /** Refills the visible rows, the help line and the button help (after a change of what the rows show). */
@@ -134,6 +136,10 @@ struct cPCStateTabbedMenu : public cFEState {
     int offset() const { return mOffset; }
     /** Logs @p fmt in the page's name. */
     void log(const char* fmt, ...);
+    /** Round C5: asks the page's own yes / no @p question (the game's popup); onAnswer gets the answer. */
+    void ask(const char* question);
+    /** Round C5: 1 while a popup of the page is up (ask's, "Apply changes?", "Keep these settings?"). */
+    bool asking() const { return mAsking != 0; }
     /**
      * Round FE2 (pc/fe/trackpacks.cpp, whose rows change with its step): counts the current tab's rows again, refills
      * them from the top and focuses row @p row (or the first selectable one after it), as a tab switch does.
@@ -196,7 +202,7 @@ struct cPCStateTabbedMenu : public cFEState {
     float mSlideFrom;               ///< the highlight's x when the slide began (-1: no slide; placed at once)
     float mSlideFromW;              ///< ... and its width
     unsigned long long mSlideStart; ///< the slide's start (HostMonotonicNs)
-    int mAsking;                    ///< the popup up: 0 none, 1 "Apply changes?", 2 "Keep these settings?"
+    int mAsking;                    ///< the popup up: 0 none, 1 "Apply changes?", 2 "Keep these settings?", 3 ask's
     int mLeaveAfter;                ///< leave once the keep popup is answered (back, then "yes" to apply)
     int mDeferred;                  ///< what a closing popup asked for, done at the next update
     unsigned int mMarked;           ///< the screen rows drawn in the staged colours (bit per screen row)

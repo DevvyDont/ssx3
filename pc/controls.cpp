@@ -17,6 +17,12 @@
 // [pad] pad_*; the game's own rows as the PS2 screen set them, with its changed flag: the Options list then asks to
 // save the options). The bindings map physical inputs to the game's PS2 buttons, so the game is unchanged; they are
 // global (every gamepad, the keyboard).
+// Round C5 (the controllers, docs/port/CONTROLS.md 6): Vibration 1P / 2P and Controller 1P / 2P edit the controller
+// of that player (the gamepad driving it, else the one that drove it last: host/plat/input.h): Vibration 100 %, 75 %,
+// 50 %, 25 % or Off, the layout Default / Pro, both in controllers.ini, and the game's own rows with them (its save;
+// pc/controls/players.cpp sets them again from the controllers at each event's start). A player with no controller
+// yet, or classic = 1, edits the game's rows as before. A new duplicate pair (one controller seen twice) asks once
+// here whether to swap to the other one. Round C6 replaces these rows with the Controllers tab.
 #define HOST 1
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,8 +41,10 @@
 
 #include "../host/gfx/prompts.h"
 #include "../host/plat/eekernel.h"
+#include "../host/plat/hostlog.h"
 #include "../host/plat/input.h"
 #include "../host/plat/settings.h"
+#include "classic.h"
 
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
@@ -154,6 +162,21 @@ cBENewPlayerInterface* Players()
     return (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
 }
 
+/** Round C5: player @p p's controller (input.h) into @p id, or 0 when the rows edit the game's own (none, classic). */
+bool PlayerController(int p, char* id, int size)
+{
+    return !PcClassic() && PlatInputPlayerController(p, id, size);
+}
+
+/** Round C5: controller @p id's setting @p key as a number ("pro" 1, "default" 0, a percent as it is). */
+int ControllerInt(const char* id, const char* key)
+{
+    char v[16];
+    if (!PlatInputControllerGet(id, key, v, sizeof v))
+        return 0;
+    return !strcmp(v, "pro") ? 1 : !strcmp(v, "default") ? 0 : atoi(v);
+}
+
 /** The PS2 values a family binds (the pad: not the d-pad or the sticks). */
 bool Binds(int family, int value)
 {
@@ -178,6 +201,8 @@ struct cPCStateControls : public cPCStateTabbedMenu {
     {
         mVibration[0] = mVibration[1] = mPreset[0] = mPreset[1] = -1;
         mBuzz[0] = mBuzz[1] = 0;
+        mNoticeAsked = false;
+        mSwapId[0] = 0;
     }
 
     virtual void onUpdate();
@@ -199,6 +224,7 @@ struct cPCStateControls : public cPCStateTabbedMenu {
     virtual void discard();
     virtual void submit() { Players()->submit(); }
     virtual bool busy() { return mCapturing != 0; }
+    virtual void onAnswer(bool yes);
 
   private:
     enum { kMaxStaged = 48, kKeyMax = 24, kValueMax = 48 };
@@ -206,9 +232,26 @@ struct cPCStateControls : public cPCStateTabbedMenu {
     const char* get(const char* key);
     /** Stages @p key = @p value (a value equal to the setting's drops the key's staged change). */
     void stage(const char* key, const char* value);
-    /** Player @p p's vibration (1 on) and layout (0 Default, 1 Pro), staged or the game's. */
-    int vibration(int p) { return mVibration[p] >= 0 ? mVibration[p] : Players()->getUseDualShock(p) != 0; }
-    int preset(int p) { return mPreset[p] >= 0 ? mPreset[p] : Players()->getControllerMapping(p) != 0; }
+    /**
+     * Player @p p's vibration and layout (0 Default, 1 Pro), staged, else its controller's (vibration a percent), else
+     * the game's (vibration 1 on, 0 off).
+     */
+    int vibration(int p) { return mVibration[p] >= 0 ? mVibration[p] : savedVibration(p); }
+    int preset(int p) { return mPreset[p] >= 0 ? mPreset[p] : savedPreset(p); }
+    int savedVibration(int p)
+    {
+        char id[112];
+        if (PlayerController(p, id, sizeof id))
+            return ControllerInt(id, "vibration");
+        return Players()->getUseDualShock(p) != 0;
+    }
+    int savedPreset(int p)
+    {
+        char id[112];
+        if (PlayerController(p, id, sizeof id))
+            return ControllerInt(id, "layout");
+        return Players()->getControllerMapping(p) != 0;
+    }
     /** The device whose names the Controller tab shows: the prompts' family, else the gamepad used last, else Xbox. */
     int padDevice();
     /** Binds row @p row of tab @p tab to @p binding (a capture's SDL name), swapping with a row that had it. */
@@ -230,6 +273,8 @@ struct cPCStateControls : public cPCStateTabbedMenu {
     int mVibration[2];              ///< the staged vibration per player (1 / 0), -1: none
     int mPreset[2];                 ///< the staged layout per player (0 / 1), -1: none
     int mBuzz[2];                   ///< updates left of a player's test buzz
+    bool mNoticeAsked;              ///< round C5: the duplicate notice asked on this visit
+    char mSwapId[112];              ///< ... its read controller (Swap: the other one)
     int mCapturing;                 ///< a capture runs for row mCaptureRow of the shown tab
     int mCaptureRow;
     unsigned long long mCaptureStart;   ///< HostMonotonicNs at its start
@@ -302,6 +347,17 @@ int cPCStateControls::rowChoices(int tab, int row, sPlatChoice* out, int max, in
         const char* const labels[2][2] = {{"On", "Off"}, {"@098d2854", "@0896beef"}};   // Default, Pro
         const int values[2][2] = {{1, 0}, {0, 1}};
         int k = r.kind == kPreset, now = k ? preset(r.arg) : vibration(r.arg);
+        char id[112];
+        if (!k && PlayerController(r.arg, id, sizeof id)) {    // round C5: the controller's strength
+            static const int kLevels[] = {100, 75, 50, 25, 0};
+            for (; n < 5; n++) {
+                snprintf(out[n].value, sizeof out[n].value, "%d", kLevels[n]);
+                snprintf(out[n].label, sizeof out[n].label, kLevels[n] ? "%d%%" : "Off", kLevels[n]);
+                if (kLevels[n] == now)
+                    *current = n;
+            }
+            return n;
+        }
         for (; n < 2; n++) {
             snprintf(out[n].value, sizeof out[n].value, "%d", values[k][n]);
             snprintf(out[n].label, sizeof out[n].label, "%s", labels[k][n]);
@@ -349,9 +405,9 @@ void cPCStateControls::changeRow(int tab, int row, const sPlatChoice& to)
     if (r.kind == kPromptsRow)
         stage("button_prompts", to.value);
     else if (r.kind == kVibration)
-        mVibration[r.arg] = v == (Players()->getUseDualShock(r.arg) != 0) ? -1 : v;
+        mVibration[r.arg] = v == savedVibration(r.arg) ? -1 : v;
     else if (r.kind == kPreset)
-        mPreset[r.arg] = v == (Players()->getControllerMapping(r.arg) != 0) ? -1 : v;
+        mPreset[r.arg] = v == savedPreset(r.arg) ? -1 : v;
 }
 
 bool cPCStateControls::rowSelectable(int tab, int row)
@@ -379,11 +435,15 @@ void cPCStateControls::selectRow(int tab, int row)
 void cPCStateControls::rowHelp(int tab, int row, char* buf, int size)
 {
     const sRow& r = kTabs[tab].rows[row];
+    char id[112], name[64];
     if (mCapturing && row == mCaptureRow)
         snprintf(buf, size, kTabs[tab].family == kPlatBindKeys
                                 ? "Press a key for %s. Esc cancels."
                                 : "Press a button for %s. Its own button, Esc or 5 seconds cancel.",
                  rowLabel(tab, row));
+    else if ((r.kind == kVibration || r.kind == kPreset) && PlayerController(r.arg, id, sizeof id)
+             && PlatInputControllerGet(id, "name", name, sizeof name))
+        snprintf(buf, size, "Player %d's controller: %s.", r.arg + 1, name);    // round C5
     else
         snprintf(buf, size, "%s", r.help);
 }
@@ -420,8 +480,10 @@ void cPCStateControls::restore(int tab)
     if (family == kPlatBindPad) {
         stage("button_prompts", "auto");
         for (int p = 0; p < 2; p++) {
-            mVibration[p] = Players()->getUseDualShock(p) ? -1 : 1;
-            mPreset[p] = Players()->getControllerMapping(p) ? 0 : -1;
+            char id[112];
+            int on = PlayerController(p, id, sizeof id) ? 100 : 1;   // round C5: a controller's full strength
+            mVibration[p] = savedVibration(p) == on ? -1 : on;
+            mPreset[p] = savedPreset(p) ? 0 : -1;
         }
     }
     log("defaults staged (%s)", kTabNames[tab]);
@@ -434,8 +496,16 @@ void cPCStateControls::commit()
     mNumStaged = 0;
     cBENewPlayerInterface* players = Players();
     for (int p = 0; p < 2; p++) {
+        char id[112], value[16];
+        bool controller = PlayerController(p, id, sizeof id);
+        if (controller && mVibration[p] >= 0) {     // round C5: the controller's, then the game's flag with it
+            snprintf(value, sizeof value, "%d", mVibration[p]);
+            PlatInputControllerSet(id, "vibration", value);
+        }
+        if (controller && mPreset[p] >= 0)
+            PlatInputControllerSet(id, "layout", mPreset[p] ? "pro" : "default");
         if (mVibration[p] >= 0) {               // as the PS2 screen: the flag, and a test buzz when switched on
-            players->setUseDualShock(p, mVibration[p]);
+            players->setUseDualShock(p, mVibration[p] != 0);
             cFEStateOptions_controllerChangedFlag = 1;
             if (mVibration[p]) {
                 PlatInputSetActuator(p, 0, 1.0f);
@@ -461,10 +531,29 @@ void cPCStateControls::discard()
     mVibration[0] = mVibration[1] = mPreset[0] = mPreset[1] = -1;
 }
 
-/** The capture (a press binds, a cancel or the time-out does not), and the test buzzes' ends. */
+/** Round C5: the duplicate notice's answer: yes reads the other one of the pair from now on. */
+void cPCStateControls::onAnswer(bool yes)
+{
+    if (yes && mSwapId[0] && PlatInputControllerSwap(mSwapId))
+        log("the duplicate pair swapped");
+}
+
+/**
+ * The capture (a press binds, a cancel or the time-out does not), and the test buzzes' ends. Round C5: a new duplicate
+ * pair's notice, once.
+ */
 void cPCStateControls::onUpdate()
 {
     cPCStateTabbedMenu::onUpdate();
+    char closedName[64], usedName[64], question[256];
+    if (!mNoticeAsked && !mCapturing && !asking()
+        && PlatInputControllerNotice(closedName, sizeof closedName, usedName, sizeof usedName, mSwapId,
+                                     sizeof mSwapId)) {
+        mNoticeAsked = true;
+        snprintf(question, sizeof question, "%s is also seen as %s (another program). Using %s. Swap?", closedName,
+                 usedName, usedName);
+        ask(question);
+    }
     for (int p = 0; p < 2; p++)
         if (mBuzz[p] > 0) {             // renewed each update, as the game drives its own (plat/input.c's lease)
             const float level = --mBuzz[p] ? 1.0f : 0.0f;

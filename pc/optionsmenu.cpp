@@ -391,6 +391,33 @@ struct cPCPopupApply : public cPCPopupYesNo {
     int mBack;
 };
 
+/** Round C5: a page's own yes / no question (cPCStateTabbedMenu::ask); back answers no. */
+struct cPCPopupQuestion : public cPCPopupYesNo {
+    cPCPopupQuestion(cUIEngine* engine, cUIState* owner, const char* question) : cPCPopupYesNo(engine, owner)
+    {
+        snprintf(mQuestion, sizeof mQuestion, "%s", question);
+    }
+
+    virtual void onCreateScreen()
+    {
+        cFEPopupOptionReset::onCreateScreen();
+        ask(mQuestion);
+    }
+
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int event)
+    {
+        if (event == cUIState::kONPREV) {
+            if (mpEngine->mpSound)
+                mpEngine->mpSound->playSound(cUISoundInterface::kMenuCancel);
+            answerNo();
+            return;
+        }
+        cFEPopupOptionReset::onWidgetEvent(widget, event);
+    }
+
+    char mQuestion[256];
+};
+
 } // namespace
 
 cPCStateTabbedMenu::cPCStateTabbedMenu(cUIEngine* engine, int stateId, const char* title, const char* logName,
@@ -448,6 +475,17 @@ bool cPCStateTabbedMenu::rowSelectable(int, int)
 
 void cPCStateTabbedMenu::selectRow(int, int)
 {
+}
+
+void cPCStateTabbedMenu::onAnswer(bool)
+{
+}
+
+void cPCStateTabbedMenu::ask(const char* question)
+{
+    mAsking = 3;
+    mpEngine->mStateStack.pushPopup(new ("cPCPopupQuestion", 0x100, 0) cPCPopupQuestion(mpEngine, this, question));
+    log("asks: %s", question);
 }
 
 bool cPCStateTabbedMenu::keepPrompt()
@@ -1098,6 +1136,12 @@ void cPCStateTabbedMenu::onPopupEvent(cUIState* popup, unsigned int event)
     int asking = mAsking;
     bool yes = popup->getData(2) != 0;
     mAsking = 0;
+    if (asking == 3) {                          // round C5: the page's own question
+        log("answered %s", yes ? "yes" : "no");
+        onAnswer(yes);
+        refresh();
+        return;
+    }
     if (asking == 1) {
         if (((cPCPopupApply*)popup)->mBack) {
             log("apply prompt backed out of");
