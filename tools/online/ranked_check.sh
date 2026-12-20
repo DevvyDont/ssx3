@@ -74,7 +74,11 @@ ISO=$(iso_path)
 [ -f "$ISO" ] || { echo "ranked_check.sh: no disc (SSX3_ISO or tools/.harness/iso_path)" >&2; exit 2; }
 export SSX3_ISO="$ISO"              # (the hub's race servers read it too)
 ID_RE='[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?\+[0-9a-f]{8}[0-9A-Za-z.]*'
-BID=$(grep -aoE "$ID_RE" "$EXE" | grep -v '^0\.0\.0-' | head -1)
+# (round RP: the exe holds other ids too, e.g. pc/hub/hubfake.cpp's replay test's 0.9.1-alpha+0f0f0f0f, so the id of
+# this checkout's tools/pc/VERSION first, then any)
+VER=$(grep -v '^#' "$FORK/tools/pc/VERSION" 2>/dev/null | grep -m1 . | tr -d '\r')
+BID=$(grep -aoE "$ID_RE" "$EXE" | grep -v '^0\.0\.0-' | { [ -n "$VER" ] && grep -F "$VER" || cat; } | head -1)
+[ -n "$BID" ] || BID=$(grep -aoE "$ID_RE" "$EXE" | grep -v '^0\.0\.0-' | head -1)
 [ -n "$BID" ] && grep -aqF "$BID" "$SRV" || { echo "ranked_check.sh: EXE and SRV need one build id of the form" \
     "X.Y.Z-tag+<8 hex> (EXE's: '${BID:-none}')" >&2; exit 2; }
 [ $KEEP = 1 ] || rm -rf -- "${OUT:?}"
