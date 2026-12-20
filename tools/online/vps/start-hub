@@ -50,6 +50,8 @@ set --
 [ -z "${SSX3_WEB_UID:-}" ] || set -- "$@" --internal-uid "$SSX3_WEB_UID"
 [ ! -d /packs/current ] || set -- "$@" --packs /packs/current
 [ ! -d /replays ] || set -- "$@" --replays /replays
+# round TV2p: the race server's start time until the hub has timed one (Loading's countdown; TRACKVOTE.md 15)
+set -- "$@" --server-up "${SSX3_SERVER_UP:-7}"
 exec python3 $R/hub/hub_stub.py --alpha --http "$http" --discord-env "$denv" \
     --race-addr "${SSX3_RACE_ADDR:?hub.env: SSX3_RACE_ADDR (the box public IPv4 address)}" --race-bind 0.0.0.0 \
     --race-ports "${SSX3_RACE_PORTS:-37400-37403}" --max-races "${SSX3_MAX_RACES:-4}" \
