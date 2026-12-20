@@ -6,7 +6,8 @@ launcher/tests/vectors/release/.
 
     release_manifest.py zip STAGE OUT                     a zip of STAGE's one top folder: members sorted, fixed time
     release_manifest.py launcher-zip PUBLISH VERSION OUT  the launcher's update zip from launcher/build.sh publish's
-                                                          folder, exactly launcher/release_files.txt's members
+                                                          folder (round LT: SSX3Plus.exe and launcher/bin/), exactly
+                                                          launcher/release_files.txt's members
     release_manifest.py write OUT --seq N --channel C --game-zip Z --game-id ID --label L --converter V
                         --launcher-zip Z --launcher-version V [--launcher-min V] [--notes FILE] [--notes-url URL]
                         [--issued T]                     the unsigned manifest (canonical JSON), from the two zips
@@ -27,9 +28,10 @@ launcher/tests/vectors/release/.
     release_manifest.py vectors DIR --key-a K --key-b K --key-c K   the shared test vectors (throwaway keys only)
     release_manifest.py keys-check DIR                    round L1f: DIR's release.pub.pem and backup.pub.pem are two
                                                           different P-256 public keys; prints their fingerprints
-    release_manifest.py exe-metadata EXE|ZIP              round L1f: the launcher exe's compiled-in keys kind
+    release_manifest.py exe-metadata DLL|DIR|ZIP          round L1f: the launcher's compiled-in keys kind
                                                           (release | test) and origin (SSX3PlusKeys, SSX3PlusOrigin);
-                                                          a launcher zip's SSX3Plus.exe
+                                                          round LT: from launcher/bin/SSX3Plus.dll (of a publish
+                                                          folder or a launcher zip)
 
 The manifest (DESIGN.md 2.2) is JSON in one canonical form: UTF-8, objects with their keys sorted and unique, one
 space of indent per level (Python's json.dumps(sort_keys=True, indent=1)), a final newline; strings printable ASCII
@@ -54,7 +56,10 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-FORMAT = 1
+# The manifest's format, and the only one the readers take. 2 since round LT (notes/launcher/DESIGN.md 2.2): the
+# launcher's files are a folder publish (SSX3Plus.exe at the root, launcher/bin/); the single-file launchers
+# (1.0.0-1.1.2) read only format 1 and refuse a format-2 manifest before downloading anything.
+FORMAT = 2
 ZIP_TIME = (2026, 1, 1, 0, 0, 0)        # release.sh's fixed member time since round CL3
 ENVELOPE_MAGIC = b"ssx3plus-envelope 1"
 MAX_MANIFEST = 4 << 20                  # bytes
@@ -319,17 +324,23 @@ def keys_check(d: Path) -> list[str]:
     return out
 
 
+APP_DLL = "launcher/bin/SSX3Plus.dll"   # round LT: the launcher's assembly in the folder publish (DESIGN.md 3.1)
+
+
 def exe_metadata(exe: Path) -> dict[str, str]:
-    """Round L1f: the launcher's AssemblyMetadata SSX3PlusKeys and SSX3PlusOrigin, read from the single-file exe
-    (the bundle keeps the assembly uncompressed): each custom attribute blob is the prolog 01 00, the key and the value
-    as serialized strings (one length byte below 128), and no named arguments (00 00). Exactly one of each. EXE may
-    be a launcher zip (its top folder's SSX3Plus.exe)."""
+    """Round L1f: the launcher's AssemblyMetadata SSX3PlusKeys and SSX3PlusOrigin, read from its assembly (round LT:
+    launcher/bin/SSX3Plus.dll of the folder publish; the single-file exe of 1.0.0-1.1.2 carried it uncompressed in
+    its bundle): each custom attribute blob is the prolog 01 00, the key and the value as serialized strings (one
+    length byte below 128), and no named arguments (00 00). Exactly one of each. EXE may be a launcher zip (its top
+    folder's launcher/bin/SSX3Plus.dll), a publish folder (the same path in it) or the assembly itself."""
     if zipfile.is_zipfile(exe):
         with zipfile.ZipFile(exe) as z:
-            names = [n for n in z.namelist() if n.count("/") == 1 and n.endswith("/SSX3Plus.exe")]
+            names = [n for n in z.namelist() if n.count("/") == 3 and n.endswith("/" + APP_DLL)]
             if len(names) != 1:
-                raise Refused("exe", f"{exe}: no top folder's SSX3Plus.exe")
+                raise Refused("exe", f"{exe}: no top folder's {APP_DLL}")
             data = z.read(names[0])
+    elif exe.is_dir():
+        data = (exe / APP_DLL).read_bytes()
     else:
         data = exe.read_bytes()
     got = {}
@@ -410,7 +421,7 @@ def launcher_zip(publish: Path, version: str, out: Path) -> None:
     if not VERSION.fullmatch(version):
         raise SystemExit(f"launcher-zip: {version!r} is not MAJOR.MINOR.PATCH")
     files = cc.launcher_list()
-    published = sorted(p.name for p in publish.iterdir())
+    published = sorted(p.relative_to(publish).as_posix() for p in publish.rglob("*") if p.is_file())
     want = sorted(m for m, (kind, _) in files.items() if kind in ("ours", "pin"))
     if published != want:
         raise SystemExit(f"launcher-zip: the publish folder holds {published}, release_files.txt names {want}")
@@ -582,7 +593,8 @@ def sample_manifest(seq=7, channel="alpha") -> dict:
                      "notes_url": "https://example.test/news/alpha-0-8-0"},
             "launcher": {"version": "1.0.0", "min": "1.0.0",
                          "zip": {"name": "ssx3-launcher-1.0.0.zip", "size": 27779539, "sha256": h(b"launcher zip")},
-                         "files": {"SSX3Plus.exe": {"size": 49765845, "sha256": h(b"exe")},
+                         "files": {"SSX3Plus.exe": {"size": 136192, "sha256": h(b"exe")},
+                                   "launcher/bin/SSX3Plus.dll": {"size": 1355776, "sha256": h(b"dll")},
                                    "launcher/licenses/SDL3_zlib.txt": {"size": 900, "sha256": h(b"zlib")}}},
             "moved_to": None}
 
@@ -638,8 +650,9 @@ def make_vectors(d: Path, ka: Path, kb: Path, kc: Path) -> None:
     put("bad_envelope_order", ENVELOPE_MAGIC + b"\nmanifest " + b64(man) + b"\nsignature " + b64(sig) + b"\n",
         "alpha", "refused:envelope", "the lines swapped")
     # signed, but not acceptable: canonical form, schema, format, paths
-    put("bad_canonical_order", signed(None, raw=man.replace(b'"channel": "alpha",\n "format": 1',
-                                                            b'"format": 1,\n "channel": "alpha"'))[1],
+    fmt = f'"format": {FORMAT}'.encode()
+    put("bad_canonical_order", signed(None, raw=man.replace(b'"channel": "alpha",\n ' + fmt,
+                                                            fmt + b',\n "channel": "alpha"'))[1],
         "alpha", "refused:canonical", "keys out of order (signed)")
     put("bad_canonical_compact", signed(None, raw=json.dumps(sample_manifest(), sort_keys=True).encode())[1],
         "alpha", "refused:canonical", "another spacing (signed)")
@@ -649,7 +662,10 @@ def make_vectors(d: Path, ka: Path, kb: Path, kc: Path) -> None:
         "alpha", "refused:canonical", "a number spelled 7.0 (signed)")
     put("bad_canonical_unicode", signed(None, raw=man.replace(b'"Fixes:', b'"Fixes \\u00e9:'))[1],
         "alpha", "refused:schema", "a non-ASCII character in the notes, escaped (signed)")
-    put("bad_format", signed(dict(sample_manifest(), format=2))[1], "alpha", "refused:format", "format 2")
+    put("bad_format", signed(dict(sample_manifest(), format=FORMAT + 1))[1], "alpha", "refused:format",
+        f"format {FORMAT + 1}")
+    put("bad_format_old", signed(dict(sample_manifest(), format=1))[1], "alpha", "refused:format",
+        "format 1 (the single-file launchers' manifests, round LT)")
     put("bad_schema_extra", signed(dict(sample_manifest(), keys={"next": "x"}))[1], "alpha", "refused:schema",
         "an unknown key (v2's keys.next)")
     put("bad_schema_seq0", signed(sample_manifest(seq=0))[1], "alpha", "refused:schema", "seq 0")

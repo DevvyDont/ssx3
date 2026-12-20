@@ -290,6 +290,11 @@ public sealed class UpdateController
                                 $"The website lets each linked PC download 20 updates a day; this one may download "
                                 + $"again in about {hours} {(hours == 1 ? "hour" : "hours")} (at midnight UTC). The "
                                 + "installed version is unchanged."));
+        } catch (UpdateException x) when (x.Code == UpdateError.NewLauncher) {
+            // round LT (DESIGN.md 2.2): a manifest format this launcher doesn't read: a new launcher's release
+            _log.Line($"updates: {x.Code}: {x.Message}");
+            Show(new UpdateView(UpdateStage.Failed, "A new launcher is needed",
+                                "Download it from the website's Get page. The installed version is unchanged."));
         } catch (UpdateException x) {
             _log.Line($"updates: failed: {x.Code}: {x.Message}");
             Show(new UpdateView(UpdateStage.Failed, x.Code switch {

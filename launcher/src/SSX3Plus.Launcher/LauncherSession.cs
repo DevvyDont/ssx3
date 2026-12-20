@@ -142,8 +142,8 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
                 _upd.U.Start(false, readOnly: true);
                 var rec = _upd.S.Recover(_upd.FetchForProof());
                 _log.Line($"self-update: recovery at the start: {rec}");
-                // run as README.txt says from launcher\old-<n>\ (the root exe gone): the files are back at the root,
-                // but this process loads its native DLLs beside its first path, which only held the moved files
+                // run as README.txt says as launcher\bin\SSX3Plus.exe (the root exe gone; round LT): the files are
+                // back, and the root exe starts the restored launcher (this process runs from moved files)
                 if (rec == RecoverResult.RevertedRestart
                     || (rec is RecoverResult.Reverted or RecoverResult.Finished && !_upd.S.RunsFromRoot)) {
                     RestartRootExe();

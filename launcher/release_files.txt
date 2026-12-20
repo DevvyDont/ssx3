@@ -1,21 +1,97 @@
 # The launcher's update zip, ssx3-launcher-<version>.zip, member by member (round L1c1; notes/launcher/RELEASE.md 4,
-# DESIGN.md 2.3, 2.6, R-16): tools/pc/release.sh stages exactly these under the zip's top folder, and
-# tools/pc/clean_check.py --zip checks a launcher zip (and the first-install zip's root) against them. Tab-separated:
+# DESIGN.md 2.3, 2.6, 3.1, R-16): tools/pc/release.sh stages exactly these under the zip's top folder, and
+# tools/pc/clean_check.py --zip checks a launcher zip (and the first-install zip's root) against them. Round LT: the
+# launcher is a folder publish (launcher/build.sh publish DIR: DIR/SSX3Plus.exe, the root's apphost, and
+# DIR/launcher/bin/, the publish); the ours and pin rows are exactly that folder's files (build.sh check prints the
+# rows a new publish adds or drops: trimming decides which framework assemblies remain). Tab-separated:
 #   member     the path under the install's root
-#   kind       ours: the launcher's own exe, from the publish folder: scanned, its hits traced to the .NET runtime
-#                    and apphost packs and the locked packages (clean_check.py launcher_objects)
+#   kind       ours: built by our publish (the apphosts, our assemblies and the trimmed, ReadyToRun-compiled ones,
+#                    the host's .json files): scanned, its hits traced to the .NET runtime and apphost packs and the
+#                    locked packages (clean_check.py launcher_objects)
 #              pin:  a third-party binary from the publish folder, equal byte for byte to its pinned source: not
 #                    scanned (its tables match the retail data by nature, as the game's i686 SDL3.dll's do)
 #              copy: a licence text staged from its source, byte for byte: scanned
 #   source     publish; deps:<path> (the pinned toolchain, tools/pc/fetch_deps.sh); nuget:<package>/<path> (the
 #              version launcher's packages.lock.json names, its content hash checked; Microsoft.NETCore.App.* packs:
 #              the pinned SDK's bundled version); fork:<path>
-# A file added to the publish (launcher/build.sh SHIPPED) or a package's licence: add its line here.
+# A file added to the publish or a package's licence: add its line here.
 SSX3Plus.exe	ours	publish
-SDL3.dll	pin	deps:SDL3/x86_64-w64-mingw32/bin/SDL3.dll
-av_libglesv2.dll	pin	nuget:Avalonia.Angle.Windows.Natives/runtimes/win-x64/native/av_libglesv2.dll
-libHarfBuzzSharp.dll	pin	nuget:HarfBuzzSharp.NativeAssets.Win32/runtimes/win-x64/native/libHarfBuzzSharp.dll
-libSkiaSharp.dll	pin	nuget:SkiaSharp.NativeAssets.Win32/runtimes/win-x64/native/libSkiaSharp.dll
+launcher/bin/av_libglesv2.dll	pin	nuget:Avalonia.Angle.Windows.Natives/runtimes/win-x64/native/av_libglesv2.dll
+launcher/bin/Avalonia.Base.dll	ours	publish
+launcher/bin/Avalonia.Controls.dll	ours	publish
+launcher/bin/Avalonia.Desktop.dll	ours	publish
+launcher/bin/Avalonia.Dialogs.dll	ours	publish
+launcher/bin/Avalonia.HarfBuzz.dll	ours	publish
+launcher/bin/Avalonia.Markup.dll	ours	publish
+launcher/bin/Avalonia.Markup.Xaml.dll	ours	publish
+launcher/bin/Avalonia.Metal.dll	ours	publish
+launcher/bin/Avalonia.MicroCom.dll	ours	publish
+launcher/bin/Avalonia.OpenGL.dll	ours	publish
+launcher/bin/Avalonia.Skia.dll	ours	publish
+launcher/bin/Avalonia.Themes.Fluent.dll	ours	publish
+launcher/bin/Avalonia.Vulkan.dll	ours	publish
+launcher/bin/Avalonia.Win32.Automation.dll	ours	publish
+launcher/bin/Avalonia.Win32.dll	ours	publish
+launcher/bin/clrjit.dll	pin	nuget:Microsoft.NETCore.App.Runtime.win-x64/runtimes/win-x64/native/clrjit.dll
+launcher/bin/coreclr.dll	pin	nuget:Microsoft.NETCore.App.Runtime.win-x64/runtimes/win-x64/native/coreclr.dll
+launcher/bin/HarfBuzzSharp.dll	ours	publish
+launcher/bin/hostfxr.dll	pin	nuget:Microsoft.NETCore.App.Runtime.win-x64/runtimes/win-x64/native/hostfxr.dll
+launcher/bin/hostpolicy.dll	pin	nuget:Microsoft.NETCore.App.Runtime.win-x64/runtimes/win-x64/native/hostpolicy.dll
+launcher/bin/libHarfBuzzSharp.dll	pin	nuget:HarfBuzzSharp.NativeAssets.Win32/runtimes/win-x64/native/libHarfBuzzSharp.dll
+launcher/bin/libSkiaSharp.dll	pin	nuget:SkiaSharp.NativeAssets.Win32/runtimes/win-x64/native/libSkiaSharp.dll
+launcher/bin/MicroCom.Runtime.dll	ours	publish
+launcher/bin/Microsoft.Win32.Registry.dll	ours	publish
+launcher/bin/SDL3.dll	pin	deps:SDL3/x86_64-w64-mingw32/bin/SDL3.dll
+launcher/bin/SkiaSharp.dll	ours	publish
+launcher/bin/SSX3Plus.Core.dll	ours	publish
+launcher/bin/SSX3Plus.deps.json	ours	publish
+launcher/bin/SSX3Plus.dll	ours	publish
+launcher/bin/SSX3Plus.exe	ours	publish
+launcher/bin/SSX3Plus.runtimeconfig.json	ours	publish
+launcher/bin/System.Collections.Concurrent.dll	ours	publish
+launcher/bin/System.Collections.dll	ours	publish
+launcher/bin/System.Collections.Immutable.dll	ours	publish
+launcher/bin/System.Collections.NonGeneric.dll	ours	publish
+launcher/bin/System.Collections.Specialized.dll	ours	publish
+launcher/bin/System.ComponentModel.dll	ours	publish
+launcher/bin/System.ComponentModel.Primitives.dll	ours	publish
+launcher/bin/System.ComponentModel.TypeConverter.dll	ours	publish
+launcher/bin/System.Console.dll	ours	publish
+launcher/bin/System.Diagnostics.DiagnosticSource.dll	ours	publish
+launcher/bin/System.Diagnostics.Process.dll	ours	publish
+launcher/bin/System.Diagnostics.StackTrace.dll	ours	publish
+launcher/bin/System.Diagnostics.TraceSource.dll	ours	publish
+launcher/bin/System.dll	ours	publish
+launcher/bin/System.Formats.Asn1.dll	ours	publish
+launcher/bin/System.IO.Compression.Brotli.dll	ours	publish
+launcher/bin/System.IO.Compression.dll	ours	publish
+launcher/bin/System.IO.Compression.Native.dll	pin	nuget:Microsoft.NETCore.App.Runtime.win-x64/runtimes/win-x64/native/System.IO.Compression.Native.dll
+launcher/bin/System.IO.Compression.ZipFile.dll	ours	publish
+launcher/bin/System.IO.FileSystem.DriveInfo.dll	ours	publish
+launcher/bin/System.IO.MemoryMappedFiles.dll	ours	publish
+launcher/bin/System.IO.Pipelines.dll	ours	publish
+launcher/bin/System.Linq.dll	ours	publish
+launcher/bin/System.Linq.Expressions.dll	ours	publish
+launcher/bin/System.Memory.dll	ours	publish
+launcher/bin/System.Net.Http.dll	ours	publish
+launcher/bin/System.Net.NameResolution.dll	ours	publish
+launcher/bin/System.Net.NetworkInformation.dll	ours	publish
+launcher/bin/System.Net.Primitives.dll	ours	publish
+launcher/bin/System.Net.Security.dll	ours	publish
+launcher/bin/System.Net.Sockets.dll	ours	publish
+launcher/bin/System.ObjectModel.dll	ours	publish
+launcher/bin/System.Private.CoreLib.dll	ours	publish
+launcher/bin/System.Private.Uri.dll	ours	publish
+launcher/bin/System.Reflection.Metadata.dll	ours	publish
+launcher/bin/System.Runtime.InteropServices.dll	ours	publish
+launcher/bin/System.Runtime.Numerics.dll	ours	publish
+launcher/bin/System.Security.Claims.dll	ours	publish
+launcher/bin/System.Security.Cryptography.dll	ours	publish
+launcher/bin/System.Security.Principal.Windows.dll	ours	publish
+launcher/bin/System.Text.Encodings.Web.dll	ours	publish
+launcher/bin/System.Text.Json.dll	ours	publish
+launcher/bin/System.Text.RegularExpressions.dll	ours	publish
+launcher/bin/System.Threading.Channels.dll	ours	publish
 launcher/licenses/README.txt	copy	fork:launcher/licenses/README.txt
 launcher/licenses/Audiowide_OFL.txt	copy	fork:launcher/src/SSX3Plus.Launcher/Assets/Fonts/OFL-Audiowide.txt
 launcher/licenses/Saira_OFL.txt	copy	fork:launcher/src/SSX3Plus.Launcher/Assets/Fonts/OFL-Saira.txt

@@ -16,19 +16,13 @@ of the game's guide (controls, signing in, Track Packs), is in game\{ID}\README.
 The program is not signed, so Windows SmartScreen may say "Windows protected your PC": click "More info", then "Run
 anyway". If your antivirus doubts a new program, compare the zip's SHA-256 with the one on the download page.
 
-2. Coming from an earlier version (0.7.x)
------------------------------------------
-Nothing of yours moves: your settings, saves, sign-in and disc images' paths stay in %APPDATA%\SSX3, the Track Packs
-and logs in %LOCALAPPDATA%\SSX3, and this version uses them. Your disc image is found by itself.
-- Best: unzip this zip into a new folder (section 1). At its first start the launcher says that your earlier
-  version's data is kept and that the old folder can be deleted: nothing in it is needed any more. If you keep it,
-  the old version still starts, but the server stops taking it soon after this version is out.
-- If you unzipped this zip over your old folder: the launcher finds the old version's files there (ssx3.exe,
-  prompts, converter, licenses, SOURCE_OFFER.txt) and offers to delete them: choose "Delete old files". The old
-  ssx3.exe no longer starts in that folder (the SDL3.dll beside it is now the launcher's); SSX 3 now lives in
-  game\{ID}\ and starts from the launcher.
-- Track Packs: your converted courses stay. The launcher now adds, updates and removes them; the game's Track Packs
-  menu only lists them.
+2. Coming from an earlier launcher (1.1.x or 0.7.x)
+--------------------------------------------------
+Launchers up to 1.1.2 can't update themselves to this one: their Updates say "The update failed" (format 2). Unzip
+this zip into a new folder (section 1), then delete the old folder: nothing in it is needed any more. Your settings,
+saves and disc images' paths stay in %APPDATA%\SSX3, the Track Packs and logs in %LOCALAPPDATA%\SSX3, and this
+version uses them. Sign in once more in SSX 3's online menu: the sign-in is now kept in Windows Credential Manager
+(section 5), and the old sign-in file is deleted unread. Link this PC again if the launcher asks (section 3).
 
 3. Link this PC (once, for updates)
 -----------------------------------
@@ -49,10 +43,12 @@ fetches the new version.
 
 5. What is where
 ----------------
-This folder        SSX3Plus.exe and its DLLs, launcher\ (its state and licences), game\{ID}\ (the game, with
-                   its own guide README.txt and licences), downloads\ (unfinished downloads)
-%APPDATA%\SSX3     the game's settings, saves (mc0), sign-in and disc.ini; launcher\ (the launcher's settings and
-                   this PC's download key)
+This folder        SSX3Plus.exe, launcher\ (bin\: the launcher's own files; its state and licences), game\{ID}\
+                   (the game, with its own guide README.txt and licences), downloads\ (unfinished downloads)
+%APPDATA%\SSX3     the game's settings, saves (mc0) and disc.ini; launcher\ (the launcher's settings and this PC's
+                   download key)
+Credential Manager the game's sign-in: "SSX3+ online sign-in ..." in Control Panel > Credential Manager > Windows
+                   Credentials
 %LOCALAPPDATA%\SSX3   the Track Packs, logs\ (the game's and the launcher's logs, the newest 5 of each), crashes\
 Paste a folder's name (%LOCALAPPDATA%\SSX3, for example) into Explorer's address bar to open it.
 
@@ -63,9 +59,9 @@ Paste a folder's name (%LOCALAPPDATA%\SSX3, for example) into Explorer's address
   version" under Virus & threat protection updates. The launcher never downloads a removed file again by itself:
   its "Repair" downloads the release's files once.
 - If SSX3Plus.exe itself is missing (removed by an antivirus, or a launcher update was cut off): run
-  launcher\old-<n>\SSX3Plus.exe if that folder exists (it puts itself back), or start the game directly with
-  game\{ID}\ssx3.exe. Downloading the zip again from the website and unzipping it over this folder repairs the
-  install; your data is not in this folder.
+  launcher\bin\SSX3Plus.exe (it puts a cut update back), or start the game directly with game\{ID}\ssx3.exe.
+  Downloading the zip again from the website and unzipping it over this folder repairs the install; your data is
+  not in this folder.
 
 7. Reporting bugs and crashes
 -----------------------------
@@ -76,8 +72,9 @@ launcher-<date>-<time>.log). If SSX 3 crashes, the launcher says so; the crash r
 
 8. Uninstall
 ------------
-Delete this folder, %APPDATA%\SSX3 (settings, saves, the sign-in, disc.ini and the launcher's settings) and
-%LOCALAPPDATA%\SSX3 (the logs, crash reports and Track Packs). Nothing else is installed: no registry entries, no
-services, nothing that starts with Windows. To unlink this PC first: section 3.
+Sign out in SSX 3's online menu (it removes the sign-in from Windows Credential Manager), then delete this folder,
+%APPDATA%\SSX3 (settings, saves, disc.ini and the launcher's settings) and %LOCALAPPDATA%\SSX3 (the logs, crash
+reports and Track Packs). Nothing else is installed: no registry entries, no services, nothing that starts with
+Windows. To unlink this PC first: section 3.
 
 The launcher's own licences are in launcher\licenses\; the game's in game\{ID}\licenses\.

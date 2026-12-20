@@ -84,9 +84,13 @@ sealed class UpdateFixture : IDisposable
     };
 
     public static Dictionary<string, byte[]> Launcher(string version) => new(StringComparer.Ordinal) {
+        // round LT: the folder publish's shape: the root's apphost and launcher/bin/ (the app, its natives)
         ["SSX3Plus.exe"] = Encoding.ASCII.GetBytes("MZ launcher " + version + new string('y', 5000)),
-        ["SDL3.dll"] = Encoding.ASCII.GetBytes("MZ sdl3 x86-64"),
-        ["libSkiaSharp.dll"] = Encoding.ASCII.GetBytes("skia " + version),
+        ["launcher/bin/SSX3Plus.exe"] = Encoding.ASCII.GetBytes("MZ apphost " + version),
+        ["launcher/bin/SSX3Plus.dll"] = Encoding.ASCII.GetBytes("MZ app " + version),
+        ["launcher/bin/coreclr.dll"] = Encoding.ASCII.GetBytes("MZ coreclr (the same in every release)"),
+        ["launcher/bin/SDL3.dll"] = Encoding.ASCII.GetBytes("MZ sdl3 x86-64"),
+        ["launcher/bin/libSkiaSharp.dll"] = Encoding.ASCII.GetBytes("skia " + version),
         ["launcher/licenses/README.txt"] = Encoding.ASCII.GetBytes("licences"),
     };
 
@@ -123,7 +127,7 @@ sealed class UpdateFixture : IDisposable
         var gz = Zip(game.ToDictionary(kv => $"ssx3-game-{gameId}/" + kv.Key, kv => kv.Value));
         var lz = Zip(lfiles.ToDictionary(kv => $"ssx3-launcher-{launcher}/" + kv.Key, kv => kv.Value));
         var m = new JObj([
-            new("channel", new JStr(channel)), new("format", new JInt(1)),
+            new("channel", new JStr(channel)), new("format", new JInt(ReleaseManifest.KnownFormat)),
             new("game", new JObj([new("converter", new JStr(Conv)), new("files", Files(game)), new("id", new JStr(gameId)),
                                   new("label", new JStr("ALPHA " + gameId)), new("notes", new JStr("notes")),
                                   new("notes_url", new JNull()), new("zip", ZipRefOf($"ssx3-game-{gameId}.zip", gz))])),

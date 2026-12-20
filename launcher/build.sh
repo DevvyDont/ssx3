@@ -10,9 +10,12 @@
 #                                    launcher/out/shots/
 #   launcher/build.sh goldens        the UI tests, accepting today's screens as the goldens (rewrites goldens.txt;
 #                                    look at launcher/out/shots/ first)
-#   launcher/build.sh publish [DIR]  SSX3Plus.exe for win-x64: one file, trimmed, ReadyToRun, reproducible
-#                                    (ContinuousIntegrationBuild, no debug information), beside it SDL3.dll and
-#                                    Avalonia's natives; DIR defaults to launcher/out/publish. SSX3PLUS_ORIGIN, when
+#   launcher/build.sh publish [DIR]  the launcher for win-x64 as the install holds it (round LT: a folder, no
+#                                    single-file bundle): DIR/launcher/bin/ the publish (trimmed, ReadyToRun,
+#                                    reproducible: ContinuousIntegrationBuild, no debug information; SDL3.dll and
+#                                    Avalonia's natives; the SDK's apphost SSX3Plus.exe), DIR/SSX3Plus.exe the root's
+#                                    apphost (its app launcher\bin\SSX3Plus.dll); DIR defaults to
+#                                    launcher/out/publish. SSX3PLUS_ORIGIN, when
 #                                    set, is compiled in as the update source (release.sh's --service, later)
 #                                    SSX3PLUS_TEST_KEYS=DIR (tests only, never a release): DIR's throwaway public
 #                                    keys (release*.pub.pem, backup*.pub.pem) instead of launcher/keys/, the exe marked
@@ -20,8 +23,9 @@
 #                                    self-update tests' second launcher)
 #   launcher/build.sh repro [REF]    two publishes from two copies of launcher/ in two folders: byte-identical
 #                                    (and identical to the publish folder REF: release.sh's, round L1c1)
-#   launcher/build.sh check DIR      the publish folder holds exactly the five shipped files; the exe's resources
-#                                    and characteristics (llvm-readobj from the pinned llvm-mingw)
+#   launcher/build.sh check DIR      the publish folder holds exactly release_files.txt's ours and pin files (the
+#                                    rows to add or drop are printed); both exes' resources and characteristics
+#                                    (llvm-readobj from the pinned llvm-mingw)
 #   launcher/build.sh standin        the Windows tests' stand-in game (tests/standin/standin.c, llvm-mingw), in
 #                                    launcher/out/standin/ssx3.exe, and its console twin (i686, a console program as
 #                                    the game is) in launcher/out/standin_console/ssx3.exe
@@ -45,8 +49,9 @@ APP=$LAUNCHER/src/SSX3Plus.Launcher/SSX3Plus.Launcher.csproj
 SDL3_X64=$DEPS/SDL3/x86_64-w64-mingw32/bin/SDL3.dll
 SDL3_X64_SHA256=4659d5a1e240e7d58fb92808f84afeb53395818cec62385d4796b72977a7d859   # SDL 3.4.18 (fetch_deps.sh)
 LLVM=$DEPS/llvm-mingw/bin
-# The shipped files of a publish (DESIGN.md 2.6, 3.1): nothing else, no .pdb.
-SHIPPED="SDL3.dll SSX3Plus.exe av_libglesv2.dll libHarfBuzzSharp.dll libSkiaSharp.dll"
+# The shipped files of a publish (DESIGN.md 2.6, 3.1; round LT: the folder's): release_files.txt's ours and pin rows,
+# nothing else, no .pdb.
+shipped() { grep -v '^#' "$LAUNCHER/release_files.txt" | awk -F'\t' '$2 == "ours" || $2 == "pin" { print $1 }' | sort; }
 
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 export TESTINGPLATFORM_TELEMETRY_OPTOUT=1 AVALONIA_TELEMETRY_OPTOUT=1 DOTNET_GENERATE_ASPNET_CERTIFICATE=false
@@ -70,7 +75,8 @@ locked() {
     return 1
 }
 
-# publish DIR [SRC]: SRC is a copy of launcher/ (repro); the output is only the shipped files.
+# publish DIR [SRC]: SRC is a copy of launcher/ (repro); the output is only the shipped files: DIR/launcher/bin/ the
+# publish, DIR/SSX3Plus.exe the root's apphost (SSX3Plus.Launcher.csproj's SSX3PlusRootAppHost).
 publish() {
     local out=$1 src=${2:-$LAUNCHER} obj
     sdl3
@@ -81,32 +87,45 @@ publish() {
         -p:ContinuousIntegrationBuild=true -p:DebugType=none -p:DebugSymbols=false \
         -p:SSX3_SDL3_X64="$SDL3_X64" -p:SSX3PlusOrigin="${SSX3PLUS_ORIGIN:-}" \
         ${SSX3PLUS_TEST_KEYS:+-p:SSX3PlusKeysDir="$SSX3PLUS_TEST_KEYS/"} ${SSX3PLUS_VERSION:+-p:SSX3PlusVersion="$SSX3PLUS_VERSION"} \
-        -o "$out" -v:q -nologo
+        -p:SSX3PlusRootExe="$out/SSX3Plus.exe" -o "$out/launcher/bin" -v:q -nologo
+    [ -f "$out/SSX3Plus.exe" ] || { echo "publish: no root SSX3Plus.exe (SSX3PlusRootAppHost)" >&2; exit 1; }
     echo "publish: $out"
 }
 
 check() {
-    local dir=$1 got
-    got=$(cd "$dir" && ls -1 | sort | tr '\n' ' ' | sed 's/ $//')
-    [ "$got" = "$SHIPPED" ] || { echo "check: the publish folder holds [$got], not [$SHIPPED]" >&2; exit 1; }
-    echo "check: files: $got"
-    (cd "$dir" && for f in $SHIPPED; do printf '  %-22s %10d  %s\n' "$f" "$(stat -c %s "$f")" \
-        "$(sha256sum "$f" | cut -c1-16)"; done)
-    local ro=$LLVM/llvm-readobj exe=$dir/SSX3Plus.exe
-    "$ro" --file-headers "$exe" | grep -E 'Characteristics|DLLCharacteristics|IMAGE_DLL_CHARACTERISTICS|IMAGE_FILE' \
-        > "$dir.headers.txt" || true
-    for c in IMAGE_DLL_CHARACTERISTICS_DYNAMIC_BASE IMAGE_DLL_CHARACTERISTICS_HIGH_ENTROPY_VA \
-             IMAGE_DLL_CHARACTERISTICS_NX_COMPAT IMAGE_DLL_CHARACTERISTICS_GUARD_CF; do
-        grep -q "$c" "$dir.headers.txt" || { echo "check: $c missing" >&2; exit 1; }
+    local dir=$1 got want
+    got=$(cd "$dir" && find . -type f | sed 's|^\./||' | sort)
+    want=$(shipped)
+    if [ "$got" != "$want" ]; then
+        echo "check: the publish folder differs from release_files.txt's ours and pin rows:" >&2
+        comm -13 <(echo "$want") <(echo "$got") | sed 's/^/  not listed (add its row): /' >&2
+        comm -23 <(echo "$want") <(echo "$got") | sed 's/^/  not published (drop its row): /' >&2
+        exit 1
+    fi
+    echo "check: files: $(echo "$got" | wc -l) (release_files.txt's ours and pin rows)," \
+        "$(du -sb "$dir" | cut -f1) bytes"
+    (cd "$dir" && for f in SSX3Plus.exe launcher/bin/SSX3Plus.exe launcher/bin/SSX3Plus.dll; do
+        printf '  %-28s %10d  %s\n' "$f" "$(stat -c %s "$f")" "$(sha256sum "$f" | cut -c1-16)"; done)
+    local ro=$LLVM/llvm-readobj exe
+    for exe in "$dir/SSX3Plus.exe" "$dir/launcher/bin/SSX3Plus.exe"; do
+        "$ro" --file-headers "$exe" \
+            | grep -E 'Characteristics|DLLCharacteristics|IMAGE_DLL_CHARACTERISTICS|IMAGE_FILE' > "$dir.headers.txt" || true
+        for c in IMAGE_DLL_CHARACTERISTICS_DYNAMIC_BASE IMAGE_DLL_CHARACTERISTICS_HIGH_ENTROPY_VA \
+                 IMAGE_DLL_CHARACTERISTICS_NX_COMPAT IMAGE_DLL_CHARACTERISTICS_GUARD_CF; do
+            grep -q "$c" "$dir.headers.txt" || { echo "check: $exe: $c missing" >&2; exit 1; }
+        done
     done
-    echo "check: ASLR, high-entropy addresses, DEP and CFG on"
+    echo "check: ASLR, high-entropy addresses, DEP and CFG on (both apphosts)"
+    exe=$dir/SSX3Plus.exe
+    ! cmp -s "$exe" "$dir/launcher/bin/SSX3Plus.exe" && grep -qaF 'launcher\bin\SSX3Plus.dll' "$exe" \
+        || { echo "check: the root exe's app path isn't launcher\bin\SSX3Plus.dll" >&2; exit 1; }
+    echo "check: the root exe's app: launcher\bin\SSX3Plus.dll"
     "$ro" --coff-resources "$exe" > "$dir.resources.txt"
     for r in 'Type: ICON' 'Type: GROUP_ICON' 'Type: VERSION' 'Type: MANIFEST'; do
         grep -q "$r" "$dir.resources.txt" || { echo "check: resource $r missing" >&2; exit 1; }
     done
     echo "check: resources: icons, the icon group, the version, the manifest"
-    # The exe's own resource section (tools/peinfo.py): the bundle inside a single-file exe carries other files'
-    # version strings, which a plain string search finds first.
+    # The exe's own resource section (tools/peinfo.py)
     python3 -I "$LAUNCHER/tools/peinfo.py" "$exe" > "$dir.version.txt"
     for want in 'ProductName: SSX3+' 'FileDescription: SSX3+ Launcher' "ProductVersion: ${SSX3PLUS_VERSION:-$(cat "$LAUNCHER/VERSION")}" \
                 'Icons: 16 24 32 48 64 256'; do
@@ -155,12 +174,13 @@ case $cmd in
             echo "repro: FAIL: the two folders' publish differs from $ref ($tmp)" >&2; exit 1
         fi
         if diff -r "$tmp/a/out" "$tmp/b/out" >/dev/null; then
-            echo "repro: byte-identical ($(cd "$tmp/a/out" && sha256sum SSX3Plus.exe | cut -c1-16)" \
-                "SSX3Plus.exe)${ref:+, and identical to $ref}"
+            echo "repro: byte-identical, $(find "$tmp/a/out" -type f | wc -l) files" \
+                "($(cd "$tmp/a/out" && sha256sum launcher/bin/SSX3Plus.dll | cut -c1-16) SSX3Plus.dll)${ref:+," \
+                "and identical to $ref}"
             rm -rf -- "${tmp:?}"
         else
-            echo "repro: FAIL: the publishes differ ($tmp; the exe's differing bytes below)" >&2
-            cmp -l "$tmp/a/out/SSX3Plus.exe" "$tmp/b/out/SSX3Plus.exe" | wc -l >&2; exit 1
+            echo "repro: FAIL: the publishes differ ($tmp; the differing files below)" >&2
+            diff -rq "$tmp/a/out" "$tmp/b/out" | head -20 >&2; exit 1
         fi
         ;;
     standin)

@@ -51,7 +51,7 @@ CONV=$(cat "$W/conv")
 # The install: the launcher, launcher\state.txt, game\<id>\ (the build, release.txt, converter\ as a release has it)
 I=$W/i G=$I/game/$ID
 mkdir -p "$I/launcher" "$G/prompts" "$G/converter/python"
-cp "$PUBLISH"/* "$I/" 2>/dev/null
+cp -r "$PUBLISH"/. "$I/"           # round LT: SSX3Plus.exe and launcher\bin\
 cp "$GAME/ssx3_host.exe" "$G/ssx3.exe"; cp "$GAME/SDL3.dll" "$G/"; cp "$GAME/prompts/"* "$G/prompts/"
 printf '# the tests fixture\nchannel=alpha\nseq=2\ngame=%s\nlauncher=%s\n' "$ID" "$(cat "$FORK/launcher/VERSION")" \
     > "$I/launcher/state.txt"

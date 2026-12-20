@@ -41,11 +41,12 @@ mkdir -p "$W"
 mkdir -p "$SHOTS"
 win() { wslpath -w "$1"; }
 
-# Two installs, each: the launcher's five files, launcher\state.txt, game\<id>\ (the stand-in and release.txt)
+# Two installs, each: the launcher's files (round LT: SSX3Plus.exe and launcher\bin\), launcher\state.txt,
+# game\<id>\ (the stand-in and release.txt)
 install() {
     local d=$1
     mkdir -p "$d/launcher" "$d/game/$ID"
-    cp "$PUBLISH"/* "$d/"
+    cp -r "$PUBLISH"/. "$d/"
     cp "$STANDIN" "$d/game/$ID/ssx3.exe"
     printf '# the tests fixture\nchannel=alpha\nseq=12\ngame=%s\nlauncher=1.0.0\n' "$ID" > "$d/launcher/state.txt"
     printf 'id=%s\nlabel=ALPHA 0.8.0 (3f2a91c0)\nconverter=%s\n' "$ID" "$CONV" > "$d/game/$ID/release.txt"

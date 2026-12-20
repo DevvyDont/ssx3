@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Round L1a (notes/launcher/DESIGN.md 8.2): SSX3Plus.exe, the SSX3+ Launcher. Published by launcher/build.sh
-       publish: win-x64, one file, trimmed, ReadyToRun, beside it SDL3.dll (x86-64, pinned) and Avalonia's three
-       native libraries. -->
+       publish: win-x64, a folder (round LT, the user's choice: no single-file bundle), trimmed, ReadyToRun, with
+       SDL3.dll (x86-64, pinned) and Avalonia's three native libraries; the layout below (SSX3PlusRootAppHost). -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AssemblyName>SSX3Plus</AssemblyName>
@@ -18,9 +18,8 @@
     <SSX3PlusWinIcon>$(MSBuildThisFileDirectory)../../../tools/pc/win_icon.py</SSX3PlusWinIcon>
     <SSX3PlusIcon>$(MSBuildThisFileDirectory)$(BaseIntermediateOutputPath)brand/ssx3plus.ico</SSX3PlusIcon>
     <ApplicationIcon>$(SSX3PlusIcon)</ApplicationIcon>
-    <!-- How it ships (Q-L14): one file, trimmed, ReadyToRun; set here so the restore (and the lock file) knows the
-         packs a publish needs; build.sh publish adds the runtime, self-contained. -->
-    <PublishSingleFile>true</PublishSingleFile>
+    <!-- How it ships (Q-L14; round LT: a folder, not one file): trimmed, ReadyToRun; set here so the restore (and
+         the lock file) knows the packs a publish needs; build.sh publish adds the runtime, self-contained. -->
     <PublishTrimmed>true</PublishTrimmed>
     <PublishReadyToRun>true</PublishReadyToRun>
     <!-- The update source's origin (DESIGN.md 4.4): compiled in by a release build (build.sh publish with
@@ -66,7 +65,7 @@
        a build without it runs with the keyboard and mouse only. -->
   <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(SSX3_SDL3_X64)' != ''">
     <None Include="$(SSX3_SDL3_X64)" Link="SDL3.dll" CopyToOutputDirectory="PreserveNewest"
-          CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+          CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- The .ico from the brand's PNGs (DF's win_icon.py: deterministic), again only when they or the script change -->
   <Target Name="SSX3PlusPackIcon" BeforeTargets="PrepareForBuild"
@@ -78,4 +77,43 @@
   <ItemGroup>
     <SSX3PlusBrandPng Include="$(SSX3PlusBrand)ssx3plus_*.png" />
   </ItemGroup>
+
+  <!-- Round LT (DESIGN.md 3.1, 4.4): the install's layout. The publish goes into <install>\launcher\bin\ (build.sh
+       publish DIR: DIR/launcher/bin/), the SDK's own apphost SSX3Plus.exe included (README.txt's way in when the root
+       exe is gone, DESIGN.md 2.6); the install's root gets a second apphost, made by the SDK's own CreateAppHost task
+       from the same template with the same resources (the icon, the version, the manifest), whose app path is
+       launcher\bin\SSX3Plus.dll: the .NET host takes an app path with a folder in it, and finds hostfxr.dll (a
+       self-contained app) beside that app, not beside the exe. So the root holds SSX3Plus.exe alone. -->
+  <PropertyGroup>
+    <!-- %5C: a backslash MSBuild keeps on Linux too (it turns a plain one into "/" in a task parameter) -->
+    <SSX3PlusAppBinary>launcher%5Cbin%5C$(AssemblyName).dll</SSX3PlusAppBinary>
+  </PropertyGroup>
+  <Target Name="SSX3PlusRootAppHost" AfterTargets="Publish" Condition="'$(SSX3PlusRootExe)' != ''"
+          DependsOnTargets="_GetAppHostPaths;_GetAppHostCreationConfiguration">
+    <Error Condition="'$(AppHostSourcePath)' == '' or !Exists('$(AppHostSourcePath)')"
+           Text="SSX3PlusRootAppHost: no apphost template ($(AppHostSourcePath))" />
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)" AppHostDestinationPath="$(SSX3PlusRootExe)"
+                   AppBinaryName="$(SSX3PlusAppBinary)"
+                   IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')"
+                   WindowsGraphicalUserInterface="$(_UseWindowsGraphicalUserInterface)"
+                   Retries="$(CopyRetryCount)" RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)"
+                   EnableMacOSCodeSign="false" DisableCetCompat="$(_DisableCetCompat)" />
+  </Target>
+
+  <!-- Round LT: the runtime pack's files the launcher never uses at run time are not published (nor in deps.json),
+       as the single-file publish never shipped them: the dump writer createdump.exe and the debugger's DAC and DBI
+       (mscordaccore*, mscordbi, Microsoft.DiaSymReader.Native), the standalone garbage collectors (clrgc*: only with
+       DOTNET_GCName), msquic.dll (HTTP/3; the launcher speaks HTTP/1.1) and clretwrc.dll (ETW's message strings). -->
+  <Target Name="SSX3PlusDropRuntimeExtras" AfterTargets="ResolveRuntimePackAssets">
+    <ItemGroup>
+      <_SSX3PlusDrop Include="@(RuntimePackAsset)"
+                     Condition="'%(Filename)%(Extension)' == 'createdump.exe' or '%(Filename)' == 'mscordbi'
+                                or $([System.String]::Copy('%(Filename)').StartsWith('mscordaccore'))
+                                or '%(Filename)' == 'Microsoft.DiaSymReader.Native.amd64'
+                                or '%(Filename)' == 'clrgc' or '%(Filename)' == 'clrgcexp'
+                                or '%(Filename)' == 'msquic' or '%(Filename)' == 'clretwrc'" />
+      <RuntimePackAsset Remove="@(_SSX3PlusDrop)" />
+      <ReferenceCopyLocalPaths Remove="@(_SSX3PlusDrop)" />
+    </ItemGroup>
+  </Target>
 </Project>

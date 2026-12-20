@@ -14,7 +14,10 @@ public enum UpdateError
     LauncherFailed, NotInstalled,
     // round L1d (DESIGN.md 2.4): no download key; the website ended the link (401); the daily cap (429); the zip
     // isn't the release in use any more (404 no_zip: fetch the envelope again)
-    NeedsLink, LinkEnded, DailyCap, NoZip
+    NeedsLink, LinkEnded, DailyCap, NoZip,
+    // round LT: the source's manifest is of a newer format than this launcher reads (DESIGN.md 2.2): only a new
+    // launcher from the website's Get page installs it
+    NewLauncher
 }
 
 /// <summary>A failed update step; the installed version is left as it was.</summary>

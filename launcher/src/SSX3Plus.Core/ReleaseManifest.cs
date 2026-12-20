@@ -20,6 +20,8 @@ public enum RefusalCode { Envelope, Signature, Canonical, Schema, Format, Channe
 public sealed class ManifestRefusedException(RefusalCode code, string why) : Exception($"{code}: {why}")
 {
     public RefusalCode Code { get; } = code;
+    /// <summary>Round LT: a Format refusal of a format above this reader's (a newer launcher's release).</summary>
+    public bool NewerFormat { get; init; }
 }
 
 /// <summary>The release key signs every manifest; the backup key only a recovery launcher (DESIGN.md 2.2: its
@@ -76,7 +78,11 @@ public sealed record MovedTo(string Origin, string Channel);
 public sealed partial record ReleaseManifest(int Format, string Channel, long Seq, string Issued, GamePart Game,
                                              LauncherPart Launcher, MovedTo? MovedTo)
 {
-    public const int KnownFormat = 1;
+    /// <summary>The format this reader takes, and only it. 2 (round LT, DESIGN.md 2.2): the launcher's files are a
+    /// folder publish (the root's SSX3Plus.exe and launcher/bin/); format 1 named the single-file launcher of
+    /// 1.0.0-1.1.2, whose self-update can't install a folder launcher: those launchers refuse a format-2 manifest
+    /// before downloading anything ("format 2, not 1"), and their testers install the new launcher from /get.</summary>
+    public const int KnownFormat = 2;
     public const int MaxBytes = 4 << 20;
     public const int MaxFiles = 10_000;
     public const long MaxFile = 1L << 30;
@@ -94,7 +100,8 @@ public sealed partial record ReleaseManifest(int Format, string Channel, long Se
         if (root is not JObj top || top.Get("format") is not { } fmt)
             throw Refuse(RefusalCode.Schema, "no format");
         if (fmt is not JInt { Value: KnownFormat })
-            throw Refuse(RefusalCode.Format, $"format {Json.Text(fmt)}, not {KnownFormat}");
+            throw new ManifestRefusedException(RefusalCode.Format, $"format {Json.Text(fmt)}, not {KnownFormat}") {
+                NewerFormat = fmt is JInt { Value: > KnownFormat } };
         if (!bytes.SequenceEqual(Json.Canonical(root)))
             throw Refuse(RefusalCode.Canonical, "not the canonical form (key order, spacing, escapes)");
 

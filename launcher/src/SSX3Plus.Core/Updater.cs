@@ -266,6 +266,9 @@ public sealed class Updater
                  + $"signed by the {v.Verified.SignedBy.ToString().ToLowerInvariant()} key");
         } catch (ManifestRefusedException x) {
             _log($"check: {from}: refused: {x.Message}");
+            if (x.NewerFormat)
+                throw new UpdateException(UpdateError.NewLauncher, $"refused ({x.Message}): a newer launcher's release",
+                                          x);
             throw new UpdateException(UpdateError.Refused, $"refused ({x.Message})", x);
         }
         return Decide(v);

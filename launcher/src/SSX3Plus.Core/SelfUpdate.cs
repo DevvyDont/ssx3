@@ -6,7 +6,11 @@
 //    SHA-256, the exe last), is written and flushed before the first move. Where each file is and its hash say how far
 //    the moves got: no step marks.
 // 3. The moves, back-to-back pairs: the running file into launcher\old-<n>\, the new one in (renaming a running
-//    single-file exe and its loaded DLLs is allowed on Windows; overwriting or deleting them is not: LR's measure).
+//    exe and its loaded DLLs is allowed on Windows; overwriting or deleting them is not: LR's measure). Since round
+//    LT the launcher is a folder publish (the root's SSX3Plus.exe, launcher\bin\): the same moves, file by file and
+//    the root exe last; between two builds only the files whose bytes differ move. A whole-folder swap of
+//    launcher\bin\ can't be: Windows refuses to rename a folder while any file in it is open (the running launcher's
+//    own), so the journal makes the file moves recoverable at any point instead.
 // 4. The old launcher starts the new one with --updated <n> and waits for the event
 //    Local\SSX3Plus.Updated.<install id>.<n>, which the new one sets only after its proof: state.txt read, the
 //    update-manifest verified with its own compiled-in keys and the seq rule, its version the manifest's, every root
@@ -16,8 +20,8 @@
 //    new process exits first): the new process ended first, then the files moved back and the new ones to
 //    failed-<n>\; not ended: nothing restored, the journal kept.
 // 6. At any start with a journal: the new version with every root file its manifest's finishes (proof, commit);
-//    otherwise the files go back. A launcher started from old-<n>\ (README.txt's way, when the root exe is missing)
-//    moves itself back.
+//    otherwise the files go back. A launcher started as launcher\bin\SSX3Plus.exe (README.txt's way, when the root exe
+//    is missing: round LT) moves the files back and starts the root exe.
 using System.Diagnostics;
 using System.Reflection;
 using System.Text;
@@ -103,10 +107,11 @@ public sealed class SelfUpdater(Updater u, Action<string> log)
         && string.Equals(Path.GetFullPath(p), L.ExePath, OperatingSystem.IsWindows()
                          ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
-    /// <summary>Loads every assembly the loaded ones reference (-> how many were loaded now). A single-file exe maps
-    /// an assembly from its own path at its first use: once the running exe has moved (the moves, a revert, a
-    /// recovery run from launcher\old-&lt;n&gt;\), a first use fails with FileNotFoundException (measured, round L1c2:
-    /// System.Diagnostics.Process after a recovery from old-&lt;n&gt;\). So all of them before the first move.</summary>
+    /// <summary>Loads every assembly the loaded ones reference (-> how many were loaded now). .NET loads an assembly
+    /// from its path at its first use: once the files have moved (the moves, a revert, a recovery), a first use finds
+    /// another version's file or none (measured with the single-file exe, round L1c2: FileNotFoundException for
+    /// System.Diagnostics.Process after a recovery; the folder publish of round LT loads launcher\bin\'s files the
+    /// same way). So all of them before the first move.</summary>
     [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
         Justification = "a reference the trimmer removed is never used, and its failed load is skipped")]
     public static int Preload()

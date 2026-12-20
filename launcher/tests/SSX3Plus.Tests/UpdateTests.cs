@@ -467,10 +467,24 @@ public sealed class UpdateTests
         var older = f.Updater("1.0.0");
         older.Start(false, readOnly: true);
         Assert.NotNull(f.Self(older).Prove(j.N, null));
-        File.AppendAllText(Path.Combine(f.L.Root, "libSkiaSharp.dll"), "x");
+        File.AppendAllText(Path.Combine(f.L.BinDir, "libSkiaSharp.dll"), "x");
         var nu = f.Updater("1.0.1");
         nu.Start(false, readOnly: true);
         Assert.Contains("root files", f.Self(nu).Prove(j.N, null));
+    }
+
+    [Theory]
+    [InlineData(1, UpdateError.Refused)]
+    [InlineData(3, UpdateError.NewLauncher)]
+    public void AManifestOfAnotherFormatIsRefusedAndANewerOneAsksForANewLauncher(int format, UpdateError want)
+    {
+        // round LT (DESIGN.md 2.2): format 1 is the single-file launchers'; a newer format is a newer launcher's
+        using var f = new UpdateFixture();
+        var u = f.Installed(f.Release(1, "0.8.0-alpha+11111111", "1.0.0"));
+        var r2 = f.Release(2, "0.8.1-alpha+22222222", "1.0.0", edit: m => new JObj(m.Members.Select(kv =>
+            kv.Key == "format" ? new KeyValuePair<string, JNode>("format", new JInt(format)) : kv).ToList()));
+        Assert.Equal(want, Assert.Throws<UpdateException>(() => u.Consider(r2.Envelope, "the update source")).Code);
+        Assert.Equal(1, InstallState.Read(f.L.StatePath)!.Seq);
     }
 
     [Theory]
@@ -497,31 +511,34 @@ public sealed class UpdateTests
         } else {
             await Assert.ThrowsAsync<Killed>(() => PrepareAndMove(f, u, s, r2));
         }
-        // the root exe is missing after "exe-out": README.txt's way, the old launcher from old-<n>\
+        // the root exe is missing after "exe-out": README.txt's way (round LT), launcher\bin\SSX3Plus.exe, which runs
+        // the new version (launcher\bin\ moved before the root exe)
         bool exeGone = !File.Exists(f.L.ExePath);
         Assert.Equal(step == "exe-out", exeGone);
         bool allNew = step is "moved" or "new-commit";
         // the next start of the exe that is at the root (the new one when all moved, else the old one)
-        var version = allNew ? "1.0.1" : "1.0.0";
+        var version = allNew || exeGone ? "1.0.1" : "1.0.0";
         var next = f.Updater(version);
         next.Start(false, readOnly: true);
         var ns2 = f.Self(next);
         if (exeGone)
-            ns2.ProcessPath = () => Path.Combine(f.L.OldDir(1), "SSX3Plus.exe");
+            ns2.ProcessPath = () => Path.Combine(f.L.BinDir, "SSX3Plus.exe");
         var rec = File.Exists(f.L.JournalPath) ? ns2.Recover(null) : RecoverResult.None;
-        var rep = f.Updater(version).Start(false);
+        // then the root exe's start (after RevertedRestart: the restored old one)
+        var rep = f.Updater(allNew ? "1.0.1" : "1.0.0").Start(false);
         Assert.Empty(rep.Problems);
         if (allNew) {
             Assert.Equal(RecoverResult.Finished, rec);
             AssertRoot(f, r2);
             Assert.Equal("1.0.1", InstallState.Read(f.L.StatePath)!.Launcher);
         } else {
-            Assert.Equal(step == "next-ready" ? RecoverResult.None : RecoverResult.Reverted, rec);
+            Assert.Equal(step == "next-ready" ? RecoverResult.None
+                         : exeGone ? RecoverResult.RevertedRestart : RecoverResult.Reverted, rec);
             AssertRoot(f, r1);
             Assert.Equal("1.0.0", InstallState.Read(f.L.StatePath)!.Launcher);
         }
         Assert.False(File.Exists(f.L.JournalPath) || Directory.Exists(f.L.NextDir)
-                     || Directory.GetDirectories(f.L.LauncherDir).Any(d => Path.GetFileName(d) != "licenses"));
+                     || Directory.GetDirectories(f.L.LauncherDir).Any(d => Path.GetFileName(d) is not ("licenses" or "bin")));
         // the moved files the old launcher sees after a revert when the new one started it again
         _ = r1;
     }
@@ -535,7 +552,7 @@ public sealed class UpdateTests
         u.Start(false);
         var s = f.Self(u);
         var j = await PrepareAndMove(f, u, s, r2);
-        File.Delete(Path.Combine(f.L.Root, "libSkiaSharp.dll"));     // a scanner took a new file
+        File.Delete(Path.Combine(f.L.BinDir, "libSkiaSharp.dll"));     // a scanner took a new file
         var nu = f.Updater("1.0.1");
         nu.Start(false, readOnly: true);
         Assert.Equal(RecoverResult.RevertedRestart, f.Self(nu).Recover(null));
@@ -591,7 +608,9 @@ public sealed class UpdateTests
         Assert.Throws<MalformedFileException>(() => Journal.Parse("ssx3plus-journal 1\nattempt x\n"u8.ToArray()));
         Assert.Throws<MalformedFileException>(() => Journal.Parse(Encoding.ASCII.GetBytes(
             "ssx3plus-journal 1\nattempt 1\nfrom 1.0.0\nto 1.0.1\nfile ../x - -\n")));
-        Assert.Equal(@"/a/b", InstallLayout.RootOfExeDir("/a/b/launcher/old-3"));
-        Assert.Equal(@"/a/b/launcher/next", InstallLayout.RootOfExeDir("/a/b/launcher/next"));
+        Assert.Equal(@"/a/b", InstallLayout.RootOfExeDir("/a/b/launcher/bin"));
+        Assert.Equal(@"/a/b", InstallLayout.RootOfExeDir("/a/b/launcher/bin/"));
+        Assert.Equal(@"/a/b/launcher/old-3", InstallLayout.RootOfExeDir("/a/b/launcher/old-3"));
+        Assert.Equal(@"/a/b/x/bin", InstallLayout.RootOfExeDir("/a/b/x/bin"));
     }
 }

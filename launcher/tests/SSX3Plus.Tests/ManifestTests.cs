@@ -98,7 +98,7 @@ public sealed class ManifestTests
     {
         var bytes = Vec("ok_release.manifest.json");
         Assert.Equal((byte)'\n', bytes[^1]);
-        Assert.StartsWith("{\n \"channel\": \"alpha\",\n \"format\": 1,\n \"game\": {\n  \"converter\"",
+        Assert.StartsWith("{\n \"channel\": \"alpha\",\n \"format\": 2,\n \"game\": {\n  \"converter\"",
                           Encoding.ASCII.GetString(bytes));
         foreach (var (from, to) in new[] { ("\n \"seq\": 7", "\n \"seq\":  7"), ("\"seq\": 7\n", "\"seq\": 07\n"),
                                            ("\"alpha\"", "\"\\u0061lpha\""), ("\n}\n", "\n}"), ("\n}\n", "\n}\n\n"),

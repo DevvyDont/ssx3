@@ -1,6 +1,6 @@
 {
  "channel": "alpha",
- "format": 1,
+ "format": 2,
  "game": {
   "converter": "4e6e217ebe42cc1f0c879ff0b97fdb077fbf51cd1d77a8c6536b88905d056b9b",
   "files": {
@@ -36,7 +36,11 @@
   "files": {
    "SSX3Plus.exe": {
     "sha256": "9095bdb859308b62acf04036ffd4adfe366d7f737d276eb6c46ae434f3816c9b",
-    "size": 49765845
+    "size": 136192
+   },
+   "launcher/bin/SSX3Plus.dll": {
+    "sha256": "0343b13708cd52d33ecbb1043b5ae145e73a532bdccf7de6925db5cce6054fd3",
+    "size": 1355776
    },
    "launcher/licenses/SDL3_zlib.txt": {
     "sha256": "0ea55c28f8014d8886b6248fe3da5d588f55c0823847a6b4579f1131b051b5e2",

@@ -245,7 +245,7 @@ SSX3PLUS_ORIGIN=$SERVICE "$FORK/launcher/build.sh" repro "$R/launcher_publish" >
     || die "the launcher's build is not reproducible ($R/repro_launcher.log)"
 echo "release: built $R/launcher_publish/SSX3Plus.exe ($(tail -1 "$R/repro_launcher.log"))"
 # round L1f: the exe's own metadata, the keys and the origin it was built with
-META=$(python3 -I "$RM" exe-metadata "$R/launcher_publish/SSX3Plus.exe") || die "the launcher's exe: see above"
+META=$(python3 -I "$RM" exe-metadata "$R/launcher_publish") || die "the launcher's exe: see above"
 [ "$(sed -n 's/^keys=//p' <<< "$META")" = "$([ -n "$TESTKEYS" ] && echo test || echo release)" ] \
     || die "the launcher's exe was built with the wrong keys ($META)"
 [ "$(sed -n 's/^origin=//p' <<< "$META")" = "$SERVICE" ] \

@@ -2,16 +2,19 @@
 // and disc.ini stay in %APPDATA%\SSX3, the Track Packs and logs in %LOCALAPPDATA%\SSX3, and the new game reads them.
 // Program files: the first launcher release is a new folder. Unzipped over a 0.7.x folder (0.7.x's README said to
 // unzip each new zip over the old folder), the old game's files stay at the root beside the launcher's: found by
-// ssx3.exe at the root (R-22: README.txt is the new one now), offered for deletion with the reason (the root SDL3.dll
-// is the launcher's x86-64 one, so the old i686 ssx3.exe no longer starts there). Unzipped elsewhere, the old folder is
-// left alone: the first start says it can be deleted (only when %APPDATA%\SSX3 shows an earlier game was played).
+// ssx3.exe at the root (R-22: README.txt is the new one now), offered for deletion with the reason (to 1.1.2 the root
+// SDL3.dll was the launcher's x86-64 one, so the old i686 ssx3.exe no longer started there; since 1.2.0 the launcher's
+// files are in launcher\bin\ and a root SDL3.dll is left alone, unused: .NET probes the app's folder first). Unzipped
+// elsewhere, the old folder is left alone: the first start says it can be deleted (only when %APPDATA%\SSX3 shows an
+// earlier game was played).
 namespace SSX3Plus.Core;
 
 /// <summary>A 0.7.x game's files at an install's root, and an earlier game's data.</summary>
 public static class OldGame
 {
-    /// <summary>The files 0.7.x's zip put at its root that no launcher install has there (SDL3.dll and README.txt
-    /// are the launcher's now; crash reports and anything else the player put there are left alone).</summary>
+    /// <summary>The files 0.7.x's zip put at its root that no launcher install has there (README.txt is the
+    /// launcher's now, SDL3.dll was to 1.1.2; crash reports and anything else the player put there are left
+    /// alone).</summary>
     public static readonly IReadOnlyList<string> Files = ["ssx3.exe", "SOURCE_OFFER.txt"];
 
     /// <summary>The folders 0.7.x's zip put at its root (the launcher's own licences are in

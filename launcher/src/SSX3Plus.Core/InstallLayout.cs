@@ -1,5 +1,6 @@
 // Where the launcher's and the game's files are (DESIGN.md 3.1):
-//   <install>\SSX3Plus.exe, launcher\ (state.txt, manifest.txt, launcher.lock, running.txt), game\<id>\
+//   <install>\SSX3Plus.exe (round LT: an apphost whose app is launcher\bin\SSX3Plus.dll), launcher\ (state.txt,
+//   manifest.txt, launcher.lock, running.txt; bin\: the launcher's .NET folder publish), game\<id>\
 //   %APPDATA%\SSX3\launcher\launcher.ini and download_key.bin (L1d); %LOCALAPPDATA%\SSX3\logs\ (the launcher's and
 //   the game's logs), crashes\
 // The data folders come from the APPDATA and LOCALAPPDATA environment variables, as the game reads them (logfile.c,
@@ -65,15 +66,19 @@ public sealed class InstallLayout
     /// <summary>The layout for an install folder, with the data folders from this process's environment.</summary>
     public static InstallLayout ForRoot(string root) => new(root, DataDir(false), DataDir(true));
 
-    /// <summary>The install folder of an exe in <paramref name="exeDir"/>: the folder itself, or, for a launcher
-    /// started from launcher\old-&lt;n&gt;\ or failed-&lt;n&gt;\ (README.txt's way back after a broken self-update,
-    /// DESIGN.md 2.6 step 8), the install two levels up.</summary>
-    public static string RootOfExeDir(string exeDir)
+    /// <summary>The launcher's own folder under the install (round LT): its .NET folder publish, the app's base
+    /// directory; the root's SSX3Plus.exe is an apphost pointing here.</summary>
+    public string BinDir => Path.Combine(LauncherDir, "bin");
+
+    /// <summary>The install folder of the launcher's app folder <paramref name="appDir"/> (AppContext.BaseDirectory):
+    /// two levels up from launcher\bin\ (round LT: started by the root's SSX3Plus.exe, or by launcher\bin\SSX3Plus.exe,
+    /// README.txt's way in when the root exe is gone, DESIGN.md 2.6 step 8); else the folder itself (a development
+    /// build's output).</summary>
+    public static string RootOfExeDir(string appDir)
     {
-        var d = new DirectoryInfo(TrimEnd(Path.GetFullPath(exeDir)));
-        if (d.Parent is { Name: var p } && p.Equals("launcher", StringComparison.OrdinalIgnoreCase)
-            && System.Text.RegularExpressions.Regex.IsMatch(d.Name, @"^(old|failed)-[0-9]{1,9}\z")
-            && d.Parent.Parent is { } root)
+        var d = new DirectoryInfo(TrimEnd(Path.GetFullPath(appDir)));
+        if (d.Name.Equals("bin", StringComparison.OrdinalIgnoreCase) && d.Parent is { Name: var p }
+            && p.Equals("launcher", StringComparison.OrdinalIgnoreCase) && d.Parent.Parent is { } root)
             return root.FullName;
         return d.FullName;
     }

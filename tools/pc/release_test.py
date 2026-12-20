@@ -40,7 +40,7 @@ VECTORS = FORK / "launcher/tests/vectors/release"
 class Canonical(unittest.TestCase):
     def test_form(self):
         data = rm.canonical(rm.sample_manifest())
-        self.assertTrue(data.startswith(b'{\n "channel": "alpha",\n "format": 1,\n "game": {\n  "converter"'))
+        self.assertTrue(data.startswith(b'{\n "channel": "alpha",\n "format": 2,\n "game": {\n  "converter"'))
         self.assertTrue(data.endswith(b'\n "seq": 7\n}\n'))
         self.assertEqual(rm.canonical(rm.check_manifest(data)), data)
         self.assertEqual((VECTORS / "ok_release.manifest.json").read_bytes(), data)
@@ -57,7 +57,9 @@ class Canonical(unittest.TestCase):
 
     def test_schema(self):
         m = rm.sample_manifest()
-        for change, code in ((lambda m: m.update(format=2), "format"), (lambda m: m.update(seq=0), "schema"),
+        # format 1: the single-file launchers' (to 1.1.2); 3: a later launcher's (round LT)
+        for change, code in ((lambda m: m.update(format=1), "format"), (lambda m: m.update(format=3), "format"),
+                             (lambda m: m.update(seq=0), "schema"),
                              (lambda m: m.update(channel="Alpha"), "schema"), (lambda m: m.update(extra=1), "schema"),
                              (lambda m: m["game"].update(id="../x"), "schema"),
                              (lambda m: m["game"].update(converter="4e6e217ebe42cc1f"), "schema"),

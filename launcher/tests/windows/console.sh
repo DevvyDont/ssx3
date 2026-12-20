@@ -33,7 +33,7 @@ games() {
 W=$(wslpath "$WTEMP")/ssx3plus-l1f-console-$$
 win() { wslpath -w "$1"; }
 mkdir -p "$W/i/launcher" "$W/i/game/$ID" "$W/appdata" "$W/local"
-cp "$PUBLISH"/* "$W/i/"
+cp -r "$PUBLISH"/. "$W/i/"        # round LT: SSX3Plus.exe and launcher\bin\
 cp "$STANDIN" "$W/i/game/$ID/ssx3.exe"
 printf '# the tests fixture\nchannel=alpha\nseq=12\ngame=%s\nlauncher=1.0.0\n' "$ID" > "$W/i/launcher/state.txt"
 printf 'id=%s\nlabel=ALPHA 0.8.0 (3f2a91c0)\nconverter=%s\n' "$ID" "$CONV" > "$W/i/game/$ID/release.txt"

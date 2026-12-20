@@ -23,7 +23,8 @@ bad_canonical_compact.txt	alpha	refused:canonical	another spacing (signed)
 bad_canonical_dup.txt	alpha	refused:canonical	seq given twice (signed)
 bad_canonical_number.txt	alpha	refused:canonical	a number spelled 7.0 (signed)
 bad_canonical_unicode.txt	alpha	refused:schema	a non-ASCII character in the notes, escaped (signed)
-bad_format.txt	alpha	refused:format	format 2
+bad_format.txt	alpha	refused:format	format 3
+bad_format_old.txt	alpha	refused:format	format 1 (the single-file launchers' manifests, round LT)
 bad_schema_extra.txt	alpha	refused:schema	an unknown key (v2's keys.next)
 bad_schema_seq0.txt	alpha	refused:schema	seq 0
 bad_schema_zipname.txt	alpha	refused:schema	the game zip's name is not its id's

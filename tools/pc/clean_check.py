@@ -25,9 +25,10 @@ Then a scan of each executable (and of every member of each --zip) for 32-byte w
   made on the player's PC from the player's disc.
 Round L1c1 (notes/launcher/RELEASE.md 4; DESIGN.md 2.3, 2.9, R-16): a --zip is read by its layout. The launcher's
   update zip (top folder ssx3-launcher-<version>/) must hold exactly launcher/release_files.txt's members: the
-  launcher's exe (scanned; its hits traced to the .NET runtime and apphost packs of the pinned SDK and the locked
-  packages' assemblies, launcher_objects), the third-party binaries (equal byte for byte to their pinned sources: the
-  x86-64 SDL3.dll of DEPS, the natives of the locked NuGet restore; not scanned) and the licence texts (equal to their
+  launcher's own files (round LT: the folder publish's two apphosts, its trimmed and ReadyToRun assemblies and the
+  host's two .json files, the only .json members allowed; scanned, their hits traced to the .NET runtime and apphost
+  packs of the pinned SDK and the locked packages' assemblies, launcher_objects), the third-party binaries (equal byte for byte to their pinned sources: the
+  x86-64 SDL3.dll of DEPS, the natives of the locked NuGet restore and the runtime pack; not scanned) and the licence texts (equal to their
   sources; scanned). The game's update zip (ssx3-game-<id>/) is checked as the checks above say. The first-install
   zip (ssx3-<id>/ holding SSX3Plus.exe) holds the launcher's members at its root, launcher/manifest.txt and README.txt
   (scanned), and the game under game/<id>/ (as the game's zip); any other member fails. A link entry fails in all
@@ -437,10 +438,11 @@ def launcher_list() -> dict:
 
 
 def launcher_objects():
-    """Where the launcher exe's hits come from (R-16): the .NET runtime pack and the single-file host of the apphost
-    pack the pinned SDK publishes with, every locked package's assemblies, the launcher's own sources (fonts, images).
-    -> (bytes joined, [(start, name)]), as build_objects."""
-    files = [package_dir("Microsoft.NETCore.App.Host.win-x64") / "runtimes/win-x64/native/singlefilehost.exe"]
+    """Where the launcher's files' hits come from (R-16): the .NET runtime pack and the apphost of the apphost pack
+    the pinned SDK publishes with (round LT: the folder publish's two apphosts; the single-file host before), every
+    locked package's assemblies, the launcher's own sources (fonts, images). -> (bytes joined, [(start, name)]), as
+    build_objects."""
+    files = [package_dir("Microsoft.NETCore.App.Host.win-x64") / "runtimes/win-x64/native/apphost.exe"]
     rt = package_dir("Microsoft.NETCore.App.Runtime.win-x64") / "runtimes/win-x64"
     files += sorted(p for p in (rt / "native").rglob("*") if p.is_file() and p.suffix in (".dll", ".exe"))
     files += sorted(p for p in (rt / "lib").rglob("*.dll") if p.is_file())
@@ -541,13 +543,16 @@ def main():
         with zipfile.ZipFile(z) as zf:
             conv = {"python": 0, "python_bytes": 0, "py": 0, "py_bytes": 0}
             for m in zf.infolist():
-                if BANNED.search(m.filename):
+                rel = m.filename.split("/", 1)[-1]
+                # round LT: the launcher's folder publish carries the .NET host's two .json files, listed by name in
+                # launcher/release_files.txt (and scanned as ours); every other banned name stays banned
+                if BANNED.search(m.filename) and not (rel in lfiles and lfiles[rel][0] == "ours"
+                                                      and rel.startswith("launcher/bin/SSX3Plus.")):
                     bad += 1
                     report(f"  BAD {z.name}: {m.filename} may not be in a release")
                 if m.is_dir():
                     continue
                 data = zf.read(m)
-                rel = m.filename.split("/", 1)[-1]
                 if (m.external_attr >> 16) & 0o170000 == 0o120000:
                     bad += 1
                     report(f"  BAD {z.name}: {m.filename} is a link entry")

@@ -194,13 +194,15 @@ mk() {
 }
 
 t_selfkills() {   # the self-update killed at each step; the next start (README.txt's way when the exe is gone)
+    # (since round LT the launcher is a folder: each launcher file moves alone, the root exe last)
     for step in next-ready journal exe-out moved handover new-proof new-locked new-commit; do
         guard
         TNAME=selfkill-$step
         mk "$(st a game)" 1.0.1; serve "$REL"
         SSX3PLUS_TEST_FAULT=$step launch "$W/a"
         local killed=$RC exe=yes first=$RUN; [ -e "$W/a/SSX3Plus.exe" ] || exe=no
-        if [ $exe = no ]; then EXE=$(ls "$W/a/launcher"/old-*/SSX3Plus.exe | head -1) launch "$W/a" --no-auto
+        # README.txt's way when the root exe is gone (round LT): launcher\bin\SSX3Plus.exe
+        if [ $exe = no ]; then EXE=$W/a/launcher/bin/SSX3Plus.exe launch "$W/a" --no-auto
         else launch "$W/a" --no-auto; fi
         local v okv=1.0.0; v=$(st a launcher)
         case $step in moved|handover|new-locked|new-commit) okv=1.0.1;; esac
