@@ -1989,6 +1989,8 @@ extern "C" int cPlaybackMan_setupPreview(void*, int);
  */
 bool cWScriptMan::previewLocalMission()
 {
+    if (PC_HOOK_HANDLED(career_preview, (int)LocalMissionId)) // PC: no preview (a world rewind) in an online career
+        return false;
     cPlaybackMan_stop(SSXApp->Game->PlaybackMan);
     cReplay_reset(SSXApp->Game->Replay);
     if (cPlaybackMan_setupPreview(SSXApp->Game->PlaybackMan, (int)LocalMissionId) != 0) {

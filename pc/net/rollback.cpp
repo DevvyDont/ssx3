@@ -121,6 +121,7 @@
 #include "../../host/plat/audioout.h"
 #include "../../host/plat/eekernel.h"
 #include "../../host/plat/hostlog.h"
+#include "../ctm/ctm.h"
 #include "../tracks/sim.h"
 #include "format.h"
 #include "match.h"
@@ -571,6 +572,8 @@ void BuildRanges(cGame* game)
     AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "marathon");
     PcTracksRollRange(&lo, &hi);            // round TN: an imported track's behaviours (pc/tracks/sim.h)
     AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "track");
+    PcCtmRollRange(&lo, &hi);               // round K1: a career segment's reward streams, its commits (pc/ctm)
+    AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "career");
     s.setBytes = s.setPages = 0;
     for (i = 0; i < s.nset; i++) {
         s.tracked[i][0] = s.set[i].lo & ~(kPage - 1u);

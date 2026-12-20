@@ -875,6 +875,19 @@ PC_HOOK_DECL(music_playlist_created, (int* created));
 PC_HOOK_DECL_INT(music_preview, (struct cMusicSys* music, int song));
 PC_HOOK_DECL(music_active_songs, (struct cMusicSys* music));
 PC_HOOK_DECL_INT(music_ramp, (struct cSSXAudio* audio));
+/* An online career segment (round K1, pc/ctm/ctm.cpp; docs/online/CTM3_TECH.md 8.1). career_rand
+ * (cBERewardInterface's three random picks: getRandomUnownedPeakBolt, getRandomUnownedAwardBolt,
+ * getRandomLockedRewardIndex): with @p on 1 a draw for @p profile begins, with 0 it ends; between the two that
+ * profile's career stream stands in for BXrandom (the presentation's), as script_cast's (S12). career_save
+ * (cBESaveInterface::generateSaveProfile with the profile, generateSaveGame with -1): nonzero with *@p out the save
+ * built from the player's own tables in a host buffer, no game heap and no interface touched (S14: the card never
+ * gets online data); career_load (loadSaveProfile, loadSaveGame with -1): nonzero refuses the load (the career's
+ * records stay pinned); career_preview (cWScriptMan::previewLocalMission): nonzero refuses a Big Challenge's preview,
+ * a world rewind (S21). All inert outside a career segment. */
+PC_HOOK_DECL(career_rand, (int profile, int on));
+PC_HOOK_DECL_INT(career_save, (int profile, void** out));
+PC_HOOK_DECL_INT(career_load, (int profile));
+PC_HOOK_DECL_INT(career_preview, (int mission));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

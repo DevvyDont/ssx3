@@ -8,6 +8,7 @@
 #include "be/berewarddb.h"
 #include "be/beintreward.h"
 #include "fe/feboltfilemanager.h"
+#include "pc_hook.h"
 
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expression in getThis.
@@ -346,7 +347,9 @@ int cBERewardInterface::getRandomUnownedPeakBolt(int profileIndex, int character
     }
     if (n > 0)
     {
+        PC_HOOK(career_rand, profileIndex, 1); // PC: an online career's draw, from the career's own stream (pc/ctm)
         n = BXrand() % n;
+        PC_HOOK(career_rand, profileIndex, 0);
         def = (tBEBoltDef*)cBEBoltDB_getCharBolts((sBELibTables*)lib, characterId);
         int j;
         for (j = 0; j < count; j++, def++)
@@ -452,7 +455,9 @@ int cBERewardInterface::getRandomUnownedAwardBolt(int profileIndex, int characte
     }
     if (n > 0)
     {
+        PC_HOOK(career_rand, profileIndex, 1); // PC: an online career's draw, from the career's own stream (pc/ctm)
         n = BXrand() % n;
+        PC_HOOK(career_rand, profileIndex, 0);
         def = (tBEBoltDef*)cBEBoltDB_getCharBolts((sBELibTables*)lib, characterId);
         int j;
         for (j = 0; j < count; j++, def++)
@@ -510,7 +515,9 @@ int cBERewardInterface::getRandomLockedRewardIndex(int profile, int characterId,
     if (have >= total) {
         return -1;
     }
+    PC_HOOK(career_rand, profile, 1); // PC: an online career's draw, from the career's own stream (pc/ctm)
     unsigned int n = BXrand() % (unsigned int)(total - have);
+    PC_HOOK(career_rand, profile, 0);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profile][characterId];
     signed char* bits = 0;
     switch (kind) {

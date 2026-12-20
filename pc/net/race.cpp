@@ -440,6 +440,7 @@ void UnpinProfiles()
     PcPreRaceEnd();
     if (!sProfilesPinned)
         return;
+    PcCtmSegmentEnd("the segment's end");   // round K1: a career segment's last commit, on its records (pc/ctm)
     RestoreHighScores("the race's end");
     memcpy(cBELibrary_profileLib, Table(&sOwnProfiles), kProfileBytes);
     memcpy(cBEStatInterface_currentStat, sOwnStats, sizeof sOwnStats);
@@ -1280,6 +1281,7 @@ extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
     if (!d->fr.on && d->fr.end > 0)
         n = Add(buf, size, n, "end %d\n", d->fr.end);      // round OL1a: the host's end (a test stand-in) in any event
     n = PcNetTrackFormat(&d->track, buf, size, n);       // round TN: the imported track
+    n = PcCtmFormat(&d->ctm, buf, size, n);              // round K1: a career segment (written only when on)
     return PcNetFreeRideFormat(&d->fr, buf, size, n);    // round OF1
 }
 
@@ -1304,6 +1306,23 @@ extern "C" int PcRaceOwnUbers(int character, unsigned char out[kPcRaceUberGrabs]
         }
         out[g] = (unsigned char)v;
     }
+    return 1;
+}
+
+/**
+ * Round K1 (pc/ctm/ctm.cpp, S14): the player's own tables as kept at a descriptor race's submit, for the save the card
+ * gets while a career segment runs: the three profiles (cBELibrary_profileLib's bytes), the six player records and the
+ * top-5 tables (each the live one when none is kept).
+ * @return 1 while the race's profiles are pinned (the copies exist), else 0
+ */
+extern "C" int PcRaceOwnTables(const unsigned char** profiles, const unsigned char** players,
+                               const unsigned char** highScores)
+{
+    if (!sProfilesPinned)
+        return 0;
+    *profiles = Table(&sOwnProfiles);
+    *players = sPlayersKept ? sOwnPlayers : (const unsigned char*)cBELibrary_playerDB;
+    *highScores = sHighScoresKept ? sOwnHighScores : (const unsigned char*)cBELibrary_highScores;
     return 1;
 }
 
@@ -1434,6 +1453,8 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
             // round OL1a: the match's keys (pc/net/match.cpp)
         } else if ((ok = PcNetFreeRideParseKey(key, a, &d->fr)) >= 0) {
             // round OF1: the free ride's keys (pc/net/freeride.cpp)
+        } else if ((ok = PcCtmParseKey(key, a, &d->ctm)) >= 0) {
+            // round K1: an online career segment's keys (pc/ctm/ctm.cpp)
         } else {
             snprintf(err, errSize, "line %d: unknown key \"%s\"", line, key);
             return 0;
@@ -1484,6 +1505,8 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
     if (!PcNetFormatCheck(d, err, errSize))     // round OM1a: the format's rules (Showoff: a 1v1 trick event)
         return 0;
     if (!PcNetMatchCheck(d, err, errSize))      // round OL1a: the match's rules
+        return 0;
+    if (!PcCtmCheck(d, err, errSize))           // round K1: a career segment's rules (pc/ctm/ctm.cpp)
         return 0;
     return seen > 0;
 }
@@ -2503,6 +2526,7 @@ void Submit()
         sProfilesPinned = 1;
     }
     memcpy(cBELibrary_profileLib, Table(&sBootProfiles), kProfileBytes);
+    PcCtmLoad(&d);                          // round K1: a career segment's records pinned (pc/ctm; off otherwise)
     ApplyLooks(d);                          // round N8: the lobby's looks on the riders' records
     ApplyUbers(d);                          // round DS: the boot's uber tricks, then each human's own
     cBERules_mRules = sBootRules;           // round H3: My Rules as the boot's (every machine alike)

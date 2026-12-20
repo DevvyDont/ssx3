@@ -1,0 +1,653 @@
+// pc/ctm/ctm.cpp: online Conquer the Mountain, a career segment's records in and out (round K1, 2026-12-20;
+// docs/online/CTM3_TECH.md 5.2, 6, 8.1, 11). Host build only; behind the race descriptor's "career 1"
+// (pc/net/race.cpp): without it every function here returns at once and nothing changes.
+//
+// A CTM session is a chain of segments, each one server session (CTM3_TECH.md 5.2). The server's simulation is the
+// only writer of a career (8.1): every machine pins the same career bytes, rides them, and the segment's authority
+// (the race server; offline, the one process) writes a commit file at each commit tick.
+//  - In: the descriptor names each human's career by its hash (career_rec); the career file (pc/ctm/record.h) comes
+//    from SSX3_CAREER_DIR/<hash>.ssx3car (the hub's run folder from round K4; a client receives the bytes in a message
+//    then). At the race's submit, after the boot's profiles, its ten records go into profile 0 (the solo career;
+//    profile 1 with co-op, round K9), each record's own bolt map pointer kept (the boot's: the same bolt list), then
+//    as cBESaveInterface::loadSaveProfile does: each record's visible flags restored; the race then fills the working
+//    attributes (stats_max 0: pc/net/race.cpp LoadStats) and the staged uber tricks (ApplyUbers) from them, and the
+//    looks are the records' own gear (no look or ubers lines with career 1). A record whose gear list differs from
+//    this disc's boot record (another disc or build) is refused: the bolt map must fit it.
+//  - Out: a commit every career_commit ticks (5 minutes by default) at a live tick (S20: never while a replay plays
+//    back: cBEMissionInterface's replay frames hold profile 0's collect and mission words), and one at the segment's
+//    end (UnpinProfiles). The authority writes <out>/career-<seq>-s<slot>.ssx3car through a temporary file
+//    (SaveFsWriteAtomic) and logs a line the hub reads (round K4); a client logs its hash only, a desync alarm.
+//  - The reward stream (S12): cBERewardInterface's three random picks draw BXrand, the presentation's stream, which
+//    differs between machines; between the hooks career_rand(profile, 1) and (profile, 0) the career's own stream
+//    stands in for it (as the scripts' cast stream does, pc/net/race.cpp script_cast), seeded from the segment's seed
+//    and the career's draws so far (its ext's reward_draws), in the rollback set (one page, PcCtmRollRange).
+//  - The guards: no save code in a segment (S14: career_save builds the player's own save in a host buffer, no game
+//    heap; career_load refuses), no Big Challenge preview (S21: career_preview), commits only at live ticks (S20).
+//  - The state hash's clock group takes the ridden record (less +0x288) and the career page (PcCtmSimHash): 0, no
+//    change, without a career.
+#include <stdarg.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+
+#define SKIP_ASM 1
+#define HOST 1
+#include "pc_hook.h"
+#include "ai/ai.h"
+#include "be/bedbprofile.h"
+#include "be/beintplayer.h"
+#include "be/beintsavefile.h"
+#include "main/game.h"
+#include "replay/replay.h"
+
+#include "../../host/plat/hostlog.h"
+#include "../../host/plat/savefs.h"
+#include "../net/race.h"
+#include "../net/rollback.h"
+#include "ctm.h"
+#include "record.h"
+
+extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
+extern "C" unsigned long strtoul(const char* s, char** end, int base);
+extern "C" void* malloc(unsigned int n);
+extern "C" void free(void* p);
+extern cBECharProfileDB cBELibrary_profileLib[][10];    // be/belibrary, [3][10]: players 1, 2, the computers
+extern "C" unsigned int BXrandom[6];                    // bx/bxrandom.cpp: the main (presentation) generator's state
+extern "C" void cBxPseudoRng_Seed(unsigned int* state, unsigned int seed);
+extern "C" int MEM_crc16(void* buf, int n, int seed);   // the save files' checksum (be/beintsavefile.cpp)
+extern char cBELibrary_optionDB[];                      // be/belibrary: the options save's 0x288-byte block
+extern "C" int PcNetSessionOn(void);                    // pc/net/netgame.cpp
+extern "C" int PcNetIsServer(void);
+extern "C" int PcRaceOwnTables(const unsigned char** profiles, const unsigned char** players,
+                               const unsigned char** highScores);  // pc/net/race.cpp (round K1)
+extern "C" void* cBE_getBE();
+struct cBEInterface;
+cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
+extern "C" void cBERewardInterface_awardUser(void* self, int profile, int character, int bit);
+
+typedef char CheckRecord[sizeof(cBECharProfileDB) == kPcCtmRecordBytes ? 1 : -1];
+typedef char CheckMap[offsetof(cBECharProfileDB, mpBoltsMap) == kPcCtmBoltsMapAt ? 1 : -1];
+typedef char CheckSlots[kPcCtmSlots == kPcRaceSlots ? 1 : -1];
+
+namespace {
+
+enum {
+    kCareers = 2,                   ///< profiles 0 and 1 (co-op's second career: round K9)
+    kProfileSaveBytes = 0x9B61,     ///< cBESaveInterface_getSaveProfileSize: name, ten records, flag byte, checksum
+    kGameSaveBytes = 0xCCC,         ///< cBESaveInterface::getSaveGameSize: options, top-5 tables, player bits, sum
+    kSaveSeed = 64490,              ///< MEM_crc16's seed in both saves
+    kPlayerBytes = 0x1C,            ///< sizeof(cBEPlayerDB)
+    kProfileBytes = 10 * kPcCtmRecordBytes,
+    kOptionBytes = 0x288,
+    kHighScoreBytes = 2600,
+    kDeferLog = 600,                ///< a commit deferred this many ticks is logged (S20: a replay playing back)
+    kAwardTests = 8,                ///< SSX3_CTM_AWARD_TEST's entries
+    kBERewardInterface = 13,        ///< cBE_getInterface's reward interface (main/gamemode.cpp raceFinish's)
+    kBESaveInterface = 5            ///< cBE_getInterface's save interface (movie/movieplayer.cpp's)
+};
+
+/** Simulation state: restored with the game by the rollback (one page, PcCtmRollRange). */
+struct Sim {
+    int on;                         ///< a career segment runs
+    unsigned int stream[kCareers][6];   ///< each career's reward stream (cBxPseudoRng)
+    unsigned int draws[kCareers];   ///< draws on it this segment
+    int depth, cur;                 ///< career_rand's scope: nesting, the profile drawing
+    unsigned int saved[6];          ///< BXrandom while a career stream stands in for it
+    unsigned int seq;               ///< the segment's commits so far
+    int nextCommit;                 ///< the segment tick from which the next interval commit is due
+    int startAi;                    ///< the AI tick of the segment's first simulated tick (-1: none yet)
+    int last;                       ///< the segment tick last simulated (its ticks: AI ticks since startAi)
+    char pad[4096 - 4 - kCareers * 6 * 4 - kCareers * 4 - 8 - 6 * 4 - 4 - 4 - 8];
+} __attribute__((aligned(4096)));
+Sim sSim;
+
+/** The segment's settings (the descriptor's, the careers as loaded): not simulation state, never rolled back. */
+struct Cfg {
+    int on;                         ///< pinned: from PcCtmLoad to PcCtmSegmentEnd
+    int ended;
+    int interval;                   ///< ticks between commits
+    unsigned int seed;              ///< the descriptor's seed
+    int slot[kCareers];             ///< each career's human slot (-1: none)
+    int character[kCareers];
+    unsigned int drawsBase[kCareers];   ///< the careers' reward_draws as loaded
+    PcCtmCareer* career;            ///< [kCareers] as loaded (their ext is the commits' base; Heap)
+    PcCtmCareer* now;               ///< a commit's career being built (Heap)
+    unsigned char* commit;          ///< a commit file being built (kPcCtmFileMax; Heap)
+    char out[kSaveFsPathMax];       ///< the commit files' folder (the authority's)
+    int writer;                     ///< 1: this process writes commit files (the server, or offline)
+    int deferredLogged;
+    int randLogs;
+    int guardTick;                  ///< SSX3_CTM_GUARD_TEST's segment tick (-1: none)
+    int awards;                     ///< SSX3_CTM_AWARD_TEST's entries
+    int award[kAwardTests][2];      ///< each: the segment tick, the award (tAwardID)
+};
+Cfg sCfg;
+
+/** The player's own save, built for the card while a segment runs (career_save; Heap). */
+unsigned char* sOwnSave;
+
+/**
+ * @p n bytes on the host heap, once (host buffers over 64 KB stay out of the image: docs/port/BOOT.md "Memory
+ * layout"). @return the block
+ */
+void* Heap(void** p, unsigned int n)
+{
+    if (!*p && !(*p = malloc(n)))
+        HostFatal("ctm", "no memory for %u bytes", n);
+    return *p;
+}
+
+/** Appends printf output to @p buf (@p size) at @p n, as PcRaceFormat's lines. @return the new length */
+int Add(char* buf, int size, int n, const char* fmt, ...) __attribute__((format(printf, 4, 5)));
+int Add(char* buf, int size, int n, const char* fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    const int m = vsnprintf(n < size ? buf + n : 0, n < size ? (size_t)(size - n) : 0, fmt, ap);
+    va_end(ap);
+    return m > 0 ? n + m : n;
+}
+
+/** A record's money and the totals the commit lines show. */
+struct Summary {
+    int money;
+    unsigned int earned;
+    int collected;                  ///< every location's cTotalCollected
+    int stats;                      ///< the seven attribute points
+};
+
+Summary Summarize(const cBECharProfileDB* r)
+{
+    Summary s;
+    s.money = r->mMoney;
+    s.earned = r->mTotalMoneyEarned;
+    s.collected = 0;
+    for (int l = 0; l < 23; l++)
+        s.collected += r->mCollectibles[l].cTotalCollected;
+    const tBEStatDB& v = r->statDB;
+    s.stats = v.cSpeed + v.cAccel + v.cTrick + v.cEdging + v.cSpin + v.cToughness + v.cStability;
+    return s;
+}
+
+const char* Where()
+{
+    static char buf[kSaveFsPathMax];
+    const char* d = getenv("SSX3_CAREER_DIR");
+    snprintf(buf, sizeof buf, "%s", d && *d ? d : SaveFsRoot());
+    return buf;
+}
+
+/** Profile @p p's records now, as a career (each +0x288 zeroed), with the loaded ext and its draws brought up. */
+void Current(int p, PcCtmCareer* c)
+{
+    memcpy(c->records, cBELibrary_profileLib[p], sizeof c->records);
+    for (int r = 0; r < kPcCtmRecords; r++)
+        memset(c->records[r] + kPcCtmBoltsMapAt, 0, 4);
+    memcpy(c->ext, sCfg.career[p].ext, sizeof c->ext);
+    c->extSize = sCfg.career[p].extSize;
+    char v[16];
+    snprintf(v, sizeof v, "%u", sCfg.drawsBase[p] + sSim.draws[p]);
+    if (!PcCtmExtSet(c, "reward_draws", v))
+        HostLog("ctm", "profile %d: the ext is full: reward_draws not updated", p);
+    PcCtmCareerHash(c);
+}
+
+/** A commit of profile @p p at segment tick @p tick (@p kind: PcCtmKind): the file (the writer), or its hash. */
+void Commit(int p, int kind, int tick, const char* why)
+{
+    PcCtmCareer& c = *(PcCtmCareer*)Heap((void**)&sCfg.now, sizeof(PcCtmCareer));
+    Current(p, &c);
+    char base[65], hash[65];
+    PcCtmHex(sCfg.career[p].hash, base);
+    PcCtmHex(c.hash, hash);
+    const int ch = sCfg.character[p];
+    const Summary was = Summarize((const cBECharProfileDB*)sCfg.career[p].records[ch]);
+    const Summary now = Summarize(&cBELibrary_profileLib[p][ch]);
+    if (!sCfg.writer) {
+        HostLog("ctm", "commit %u tick %d slot %d hash %s (%s; a client: the server's file decides, a desync alarm "
+                "only); money $%d (%+d)", sSim.seq, tick, sCfg.slot[p], hash, why, now.money, now.money - was.money);
+        return;
+    }
+    PcCtmCommitInfo info;
+    memset(&info, 0, sizeof info);
+    info.kind = kind;
+    info.seq = sSim.seq;
+    info.tick = tick;
+    info.slot = sCfg.slot[p];
+    info.character = ch;
+    info.seed = sCfg.seed;
+    memcpy(info.base, sCfg.career[p].hash, kPcCtmHashBytes);
+    const unsigned int n = PcCtmFileBuild(&c, &info, sCfg.commit);   // (allocated at the load)
+    char path[kSaveFsPathMax + 64];
+    snprintf(path, sizeof path, "%s" SAVEFS_SEP "career-%03u-s%d.ssx3car", sCfg.out, sSim.seq, sCfg.slot[p]);
+    const int ok = SaveFsMkdirs(sCfg.out) == 0 && SaveFsWriteAtomic(path, sCfg.commit, n) == 0;
+    static const char* const kKind[] = {"career", "commit", "end"};
+    if (!ok) {
+        HostLog("ctm", "commit %u NOT WRITTEN: %s (%s): the segment's career stops here", sSim.seq, path,
+                SaveFsError());
+        return;
+    }
+    // the hub's line (round K4 reads it): the fields first, then the summary
+    HostLog("ctm", "commit %u kind %s tick %d slot %d character %d base %s hash %s file %s (%s); money $%d (%+d), "
+            "earned $%u (%+d), collectibles %d (%+d), attribute points %d (%+d), reward draws %u", sSim.seq,
+            kKind[kind], tick, sCfg.slot[p], ch, base, hash, path, why, now.money, now.money - was.money, now.earned,
+            (int)(now.earned - was.earned), now.collected, now.collected - was.collected, now.stats,
+            now.stats - was.stats, sCfg.drawsBase[p] + sSim.draws[p]);
+}
+
+/** S20: a commit only at a live tick: the replay records (no playback or preview holds profile 0's words). */
+int LiveTick(const cGame* game)
+{
+    return game && (!game->Replay || game->Replay->State == kGameRecording);
+}
+
+/**
+ * Checks @p c's records against this disc's boot records in profile @p p (the copy just put in): each record's
+ * character, its gear list's length and ids (cBECharProfileDB::buildBoltList's, from the disc's bolt database: the
+ * kept bolt map indexes them). @return 1, or 0 with @p err set
+ */
+int FitsDisc(const PcCtmCareer* c, int p, char* err, int errSize)
+{
+    for (int r = 0; r < kPcCtmRecords; r++) {
+        const cBECharProfileDB* rec = (const cBECharProfileDB*)c->records[r];
+        const cBECharProfileDB* boot = &cBELibrary_profileLib[p][r];
+        if (rec->mCharacterID != boot->mCharacterID || rec->mNumBolts != boot->mNumBolts) {
+            snprintf(err, (size_t)errSize, "record %d: character %d with %d gear items, this disc's %d with %d", r,
+                     rec->mCharacterID, rec->mNumBolts, boot->mCharacterID, boot->mNumBolts);
+            return 0;
+        }
+        for (int b = 0; b < 525; b++)
+            if (rec->mBolts[b].id != boot->mBolts[b].id) {
+                snprintf(err, (size_t)errSize, "record %d: gear slot %d holds item %d, this disc's %d", r, b,
+                         rec->mBolts[b].id, boot->mBolts[b].id);
+                return 0;
+            }
+    }
+    return 1;
+}
+
+/** Reads, checks and pins slot @p slot's career (hash @p want) into profile @p p. Stops the process on a failure. */
+void Pin(int p, int slot, int character, const unsigned char want[kPcCtmHashBytes])
+{
+    char hex[65], path[kSaveFsPathMax + 80], err[256];
+    PcCtmHex(want, hex);
+    snprintf(path, sizeof path, "%s" SAVEFS_SEP "%s.ssx3car", Where(), hex);
+    unsigned char* data = 0;
+    unsigned int n = 0;
+    if (SaveFsReadAll(path, &data, &n) != 0)
+        HostFatal("ctm", "slot %d's career %.12s: no career file %s (%s): stopped, no other career may ride", slot,
+                  hex, path, SaveFsError());
+    PcCtmCareer& c = sCfg.career[p];
+    PcCtmCommitInfo info;
+    const int ok = PcCtmFileParse(data, n, &c, &info, err, sizeof err);
+    free(data);
+    if (!ok)
+        HostFatal("ctm", "slot %d's career file %s: %s: stopped", slot, path, err);
+    if (memcmp(c.hash, want, kPcCtmHashBytes))
+        HostFatal("ctm", "slot %d: %s holds another career than the descriptor's %.12s: stopped", slot, path, hex);
+    if (!FitsDisc(&c, p, err, sizeof err))
+        HostFatal("ctm", "slot %d's career %.12s does not fit this disc's records (%s): stopped", slot, hex, err);
+    for (int r = 0; r < kPcCtmRecords; r++) {
+        cBECharProfileDB* rec = &cBELibrary_profileLib[p][r];
+        short* keep = rec->mpBoltsMap;          // (the boot's: built from the same bolt list on every machine)
+        memcpy(rec, c.records[r], kPcCtmRecordBytes);
+        rec->mpBoltsMap = keep;
+        rec->restoreVisibleFlags();             // as cBESaveInterface::loadSaveProfile after its copy
+    }
+    int len = 0;
+    const char* d = PcCtmExtGet(&c, "reward_draws", &len);
+    sCfg.drawsBase[p] = d ? (unsigned int)strtoul(d, 0, 10) : 0;
+    sCfg.slot[p] = slot;
+    sCfg.character[p] = character;
+    cBxPseudoRng_Seed(sSim.stream[p], sCfg.seed ^ 0xC2B2AE35u ^ (0x27D4EB2Fu * (unsigned int)(p + 1))
+                                          ^ (0x165667B1u * sCfg.drawsBase[p]));
+    const cBECharProfileDB* r = &cBELibrary_profileLib[p][character];
+    const Summary s = Summarize(r);
+    int shown = 0;
+    for (int b = 0; b < r->mNumBolts && b < 525; b++)
+        shown += (r->mBolts[b].flags & 4) != 0;
+    HostLog("ctm", "slot %d rides career %s (%s, kind %d, ext %d bytes): profile %d's ten records pinned; character "
+            "%d: money $%d, earned $%u, collectibles %d, attribute points %d, %d gear items shown, first time %d; the "
+            "reward stream from the seed and %u draws", slot, hex, path, info.kind, c.extSize, p, character, s.money,
+            s.earned, s.collected, s.stats, shown, r->bFirstTimeWorldCircuit, sCfg.drawsBase[p]);
+}
+
+/** Builds the player's own profile save (cBESaveInterface::generateSaveProfile's bytes) for profile @p idx. */
+void* OwnProfileSave(int idx)
+{
+    const unsigned char *profiles, *players, *scores;
+    if (!PcRaceOwnTables(&profiles, &players, &scores) || idx < 0 || idx > 2)
+        HostFatal("ctm", "a profile save (%d) in a career segment without the player's own tables: stopped (S14)",
+                  idx);
+    unsigned char* b = (unsigned char*)Heap((void**)&sOwnSave, kProfileSaveBytes);
+    memset(b, 0, kProfileSaveBytes);
+    const unsigned char* pl = players + idx * kPlayerBytes;
+    for (int i = 0; i < 12 && pl[i]; i++)           // (strncpy: the name, its NULs after)
+        b[i] = pl[i];
+    memcpy(b + 12, profiles + idx * kProfileBytes, kProfileBytes);
+    b[12 + kProfileBytes] = pl[0x11];               // cBEPlayerDB::cCharacterID, the profile's flag byte
+    const int crc = MEM_crc16(b, kProfileSaveBytes - 4, kSaveSeed);
+    memcpy(b + kProfileSaveBytes - 4, &crc, 4);
+    return b;
+}
+
+/** Builds the player's own options save (cBESaveInterface::generateSaveGame's bytes, the free bits 0). */
+void* OwnGameSave()
+{
+    const unsigned char *profiles, *players, *scores;
+    if (!PcRaceOwnTables(&profiles, &players, &scores))
+        HostFatal("ctm", "an options save in a career segment without the player's own tables: stopped (S14)");
+    unsigned char* b = (unsigned char*)Heap((void**)&sOwnSave, kProfileSaveBytes);
+    memset(b, 0, kGameSaveBytes);
+    memcpy(b, cBELibrary_optionDB, kOptionBytes);
+    memcpy(b + kOptionBytes, scores, kHighScoreBytes);
+    for (int i = 0; i < 6; i++) {
+        const unsigned char* pl = players + i * kPlayerBytes;
+        const unsigned int w = ((pl[0x10] >> 1) & 1u) | (unsigned int)pl[0x13] << 1;  // iUseDualShock, cControlMap
+        memcpy(b + kOptionBytes + kHighScoreBytes + 4 * i, &w, 4);
+    }
+    const int crc = MEM_crc16(b, kGameSaveBytes - 4, kSaveSeed);
+    memcpy(b + kGameSaveBytes - 4, &crc, 4);
+    return b;
+}
+
+/**
+ * SSX3_CTM_GUARD_TEST (a test, round K1): the game's own save calls in the segment, as its pause menu or lodge would
+ * make them: the profile save (it must be the player's own profile 0, its checksum right), the options save (its
+ * checksum), and a profile load (refused, profile 0's records unchanged). Logs one line each; "FAILED" on a fault.
+ */
+void Guards()
+{
+    cBESaveInterface* save = (cBESaveInterface*)cBE_getInterface_Fv(cBE_getBE(), kBESaveInterface);
+    const unsigned char *profiles, *players, *scores;
+    if (!save || !PcRaceOwnTables(&profiles, &players, &scores)) {
+        HostLog("ctm", "SSX3_CTM_GUARD_TEST: FAILED: no save interface or own tables");
+        return;
+    }
+    unsigned char* b = (unsigned char*)save->generateSaveProfile(0);
+    int crc = 0;
+    memcpy(&crc, b + kProfileSaveBytes - 4, 4);
+    const int own = !memcmp(b + 12, profiles, kProfileBytes);
+    const int sum = crc == MEM_crc16(b, kProfileSaveBytes - 4, kSaveSeed);
+    const int career = !memcmp(b + 12, cBELibrary_profileLib[0], kProfileBytes);
+    HostLog("ctm", "SSX3_CTM_GUARD_TEST: the profile save (S14): %s (the player's own records %s, the career's %s, "
+            "checksum %s)", own && sum && !career ? "ok" : "FAILED", own ? "yes" : "no", career ? "YES" : "no",
+            sum ? "right" : "WRONG");
+    unsigned char* g = (unsigned char*)save->generateSaveGame();
+    memcpy(&crc, g + kGameSaveBytes - 4, 4);
+    HostLog("ctm", "SSX3_CTM_GUARD_TEST: the options save (S14): checksum %s",
+            crc == MEM_crc16(g, kGameSaveBytes - 4, kSaveSeed) ? "right: ok" : "WRONG: FAILED");
+    static unsigned char before[kProfileBytes];
+    memcpy(before, cBELibrary_profileLib[0], kProfileBytes);
+    memcpy(sOwnSave + 12, cBELibrary_profileLib[1], 64);    // (a load's bytes that differ, were it to run)
+    const bool loaded = save->loadSaveProfile((char*)sOwnSave, 0);
+    const int same = !memcmp(before, cBELibrary_profileLib[0], kProfileBytes);
+    HostLog("ctm", "SSX3_CTM_GUARD_TEST: a profile load (S14): %s (returned %d, profile 0 %s)",
+            !loaded && same ? "refused: ok" : "FAILED", (int)loaded, same ? "unchanged" : "CHANGED");
+}
+
+} // namespace
+
+extern "C" int PcCtmParseKey(const char* key, const char* a, PcCtmDesc* c)
+{
+    if (!strcmp(key, "career"))
+        return sscanf(a, "%d", &c->on) == 1 && (c->on == 0 || c->on == 1);
+    if (!strcmp(key, "career_commit"))
+        return sscanf(a, "%d", &c->commitTicks) == 1 && c->commitTicks >= kPcCtmCommitMin;
+    if (strcmp(key, "career_rec"))
+        return -1;
+    int slot, m = 0;
+    if (sscanf(a, "%d %n", &slot, &m) != 1 || m <= 0 || slot < 0 || slot >= kPcCtmSlots)
+        return 0;
+    if (!PcCtmUnhex(a + m, c->rec[slot]))
+        return 0;
+    c->recSet |= 1u << slot;
+    return 1;
+}
+
+extern "C" int PcCtmFormat(const PcCtmDesc* c, char* buf, int size, int n)
+{
+    if (!c->on)
+        return n;
+    n = Add(buf, size, n, "career 1\n");
+    for (int i = 0; i < kPcCtmSlots; i++)
+        if (c->recSet >> i & 1) {
+            char hex[65];
+            PcCtmHex(c->rec[i], hex);
+            n = Add(buf, size, n, "career_rec %d %s\n", i, hex);
+        }
+    if (c->commitTicks)
+        n = Add(buf, size, n, "career_commit %d\n", c->commitTicks);
+    return n;
+}
+
+extern "C" int PcCtmCheck(const PcRaceDesc* d, char* err, int errSize)
+{
+    const PcCtmDesc& c = d->ctm;
+    if (!c.on) {
+        if (c.recSet || c.commitTicks) {
+            snprintf(err, (size_t)errSize, "career_rec / career_commit without career 1");
+            return 0;
+        }
+        return 1;
+    }
+    if (d->gamePath != 0 || !d->fr.on || d->humans != 1 || d->statsMax) {
+        snprintf(err, (size_t)errSize, "career 1: a world segment of one human so far (path 0, freeride 1, humans 1, "
+                 "stats_max 0; events: round K3, co-op: round K9): path %d, freeride %d, humans %d, stats_max %d",
+                 d->gamePath, d->fr.on, d->humans, d->statsMax);
+        return 0;
+    }
+    for (int i = 0; i < kPcCtmSlots; i++) {
+        const int human = i < d->humans;
+        if (human != (int)(c.recSet >> i & 1)) {
+            snprintf(err, (size_t)errSize, "career 1: slot %d %s", i, human ? "has no career_rec line"
+                     : "has a career_rec line but no human");
+            return 0;
+        }
+        if (human && (d->look[i][0] || d->ubers[i][0] || (d->slot[i].flags & 1) != i || d->slot[i].controller < 0
+                      || d->slot[i].character < 0 || d->slot[i].character >= kPcCtmRecords)) {
+            snprintf(err, (size_t)errSize, "career 1: slot %d takes its looks and uber tricks from its career (no "
+                     "look / ubers lines), rides profile %d with a controller and a character", i, i);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+extern "C" void PcCtmLoad(const PcRaceDesc* d)
+{
+    memset(&sSim, 0, sizeof sSim);
+    sCfg.on = 0;
+    sCfg.ended = 0;
+    if (!d->ctm.on)
+        return;
+    sCfg.interval = d->ctm.commitTicks ? d->ctm.commitTicks : kPcCtmCommitDefault;
+    sCfg.seed = d->seed;
+    sCfg.deferredLogged = 0;
+    sCfg.randLogs = 0;
+    sCfg.slot[0] = sCfg.slot[1] = -1;
+    const char* out = getenv("SSX3_CAREER_OUT");
+    snprintf(sCfg.out, sizeof sCfg.out, "%s", out && *out ? out : Where());
+    sCfg.writer = !PcNetSessionOn() || PcNetIsServer();
+    // a test (round K1): SSX3_CTM_AWARD_TEST="tick:award,..." gives the career's rider an award at those segment ticks
+    // (cBERewardInterface::awardUser, as an event's end does: its random picks on the career's stream, S12); every
+    // machine of a test sets the same, as a test's ride file
+    const char* guard = getenv("SSX3_CTM_GUARD_TEST");  // a test (round K1): the save guards at that tick (Guards)
+    sCfg.guardTick = guard && *guard ? (int)strtoul(guard, 0, 10) : -1;
+    sCfg.awards = 0;
+    for (const char* a = getenv("SSX3_CTM_AWARD_TEST"); a && *a && sCfg.awards < kAwardTests;) {
+        int tick, award, used = 0;
+        if (sscanf(a, "%d:%d%n", &tick, &award, &used) != 2 || used <= 0)
+            break;
+        sCfg.award[sCfg.awards][0] = tick;
+        sCfg.award[sCfg.awards++][1] = award;
+        a += used;
+        a += *a == ',';
+    }
+    Heap((void**)&sCfg.career, kCareers * sizeof(PcCtmCareer));
+    Heap((void**)&sCfg.commit, kPcCtmFileMax);
+    for (int i = 0; i < d->humans && i < kCareers; i++)
+        Pin(i, i, d->slot[i].character, d->ctm.rec[i]);
+    sSim.on = 1;
+    sSim.cur = -1;
+    sSim.nextCommit = sCfg.interval;
+    sSim.startAi = -1;
+    sSim.last = -1;
+    sCfg.on = 1;
+    HostLog("ctm", "career segment: %d career(s), a commit every %d ticks and at the end; %s", d->humans,
+            sCfg.interval, sCfg.writer ? "this process writes the commit files" : "a client: commit hashes only");
+}
+
+extern "C" int PcCtmOn(void)
+{
+    return sCfg.on;
+}
+
+extern "C" void PcCtmTickEnd(struct cGame* game)
+{
+    if (!sCfg.on || sCfg.ended)
+        return;
+    if (!game || !game->AI || PcRaceTick() < 0)
+        return;                                 // (from the barrier on: the race layer's first shared tick)
+    if (sSim.startAi < 0)
+        sSim.startAi = game->AI->AITick;        // (the game's clock, rolled back with the game: the event timer does
+    const int tick = game->AI->AITick - sSim.startAi;   // not run in a free ride)
+    sSim.last = tick;
+    if (tick == sCfg.guardTick && !PcRollbackResimulating())
+        Guards();
+    for (int i = 0; i < sCfg.awards; i++)
+        if (sCfg.award[i][0] == tick && sCfg.slot[0] >= 0) {
+            if (!PcRollbackResimulating())
+                HostLog("ctm", "SSX3_CTM_AWARD_TEST: award %d to slot %d's character %d at segment tick %d (a test)",
+                        sCfg.award[i][1], sCfg.slot[0], sCfg.character[0], tick);
+            cBERewardInterface_awardUser(cBE_getInterface_Fv(cBE_getBE(), kBERewardInterface), 0, sCfg.character[0],
+                                         sCfg.award[i][1]);
+        }
+    if (tick < sSim.nextCommit)
+        return;
+    if (!LiveTick(game)) {                      // S20: deferred to the next live tick
+        if (tick >= sSim.nextCommit + kDeferLog && !sCfg.deferredLogged && !PcRollbackResimulating()) {
+            sCfg.deferredLogged = 1;
+            HostLog("ctm", "commit %u deferred since segment tick %d: the replay is not recording (state %d)",
+                    sSim.seq + 1, sSim.nextCommit, game && game->Replay ? game->Replay->State : -1);
+        }
+        return;
+    }
+    sSim.seq++;
+    sSim.nextCommit = (tick / sCfg.interval + 1) * sCfg.interval;
+    if (PcRollbackResimulating())
+        return;                                 // (decided again, written once: the first run's)
+    for (int p = 0; p < kCareers; p++)
+        if (sCfg.slot[p] >= 0)
+            Commit(p, kPcCtmKindCommit, tick, "the interval");
+}
+
+extern "C" void PcCtmSegmentEnd(const char* why)
+{
+    if (!sCfg.on || sCfg.ended)
+        return;
+    sCfg.ended = 1;
+    sSim.seq++;
+    for (int p = 0; p < kCareers; p++)
+        if (sCfg.slot[p] >= 0)
+            Commit(p, kPcCtmKindEnd, sSim.last, why);
+    sCfg.on = 0;
+    sSim.on = 0;
+}
+
+extern "C" void PcCtmRollRange(unsigned int* lo, unsigned int* hi)
+{
+    *lo = (unsigned int)(size_t)&sSim;
+    *hi = sCfg.on ? *lo + (unsigned int)sizeof sSim : *lo;
+}
+
+extern "C" unsigned int PcCtmSimHash(void)
+{
+    if (!sCfg.on)
+        return 0;
+    unsigned int h = 2166136261u;
+    for (int p = 0; p < kCareers; p++) {
+        if (sCfg.slot[p] < 0)
+            continue;
+        const unsigned char* r = (const unsigned char*)&cBELibrary_profileLib[p][sCfg.character[p]];
+        for (int i = 0; i < kPcCtmRecordBytes; i++)
+            if (i < kPcCtmBoltsMapAt || i >= kPcCtmBoltsMapAt + 4)
+                h = (h ^ r[i]) * 16777619u;
+        for (int k = 0; k < 6; k++)
+            h = (h ^ sSim.stream[p][k]) * 16777619u;
+        h = (h ^ sSim.draws[p]) * 16777619u;
+    }
+    h = (h ^ sSim.seq) * 16777619u;
+    h = (h ^ (unsigned int)sSim.nextCommit) * 16777619u;
+    h = (h ^ (unsigned int)sSim.startAi) * 16777619u;
+    return h | 1u;
+}
+
+/**
+ * career_rand (cBERewardInterface's random picks; pc_hook.h): with @p on 1 profile @p profile's career stream stands
+ * in for BXrandom, with 0 it is taken back (S12). Nothing outside a career segment, or for a profile with no career
+ * (a computer's: the rewards go to humans only; logged).
+ */
+extern "C" void PcHook_career_rand(int profile, int on)
+{
+    if (!sCfg.on || !sSim.on)
+        return;
+    if (on) {
+        if (sSim.depth++)
+            return;
+        sSim.cur = profile >= 0 && profile < kCareers && sCfg.slot[profile] >= 0 ? profile : -1;
+        if (sSim.cur < 0) {
+            if (!PcRollbackResimulating())
+                HostLog("ctm", "a reward draw for profile %d, which rides no career: BXrand as offline", profile);
+            return;
+        }
+        memcpy(sSim.saved, BXrandom, sizeof sSim.saved);
+        memcpy(BXrandom, sSim.stream[sSim.cur], sizeof sSim.saved);
+        return;
+    }
+    if (sSim.depth <= 0 || --sSim.depth > 0)
+        return;
+    if (sSim.cur < 0)
+        return;
+    memcpy(sSim.stream[sSim.cur], BXrandom, sizeof sSim.saved);
+    memcpy(BXrandom, sSim.saved, sizeof sSim.saved);
+    sSim.draws[sSim.cur]++;
+    if (!PcRollbackResimulating() && ++sCfg.randLogs <= 20)
+        HostLog("ctm", "a reward draw for profile %d on its career's stream (%u this segment, segment tick %d)",
+                sSim.cur, sSim.draws[sSim.cur], sSim.last);
+    sSim.cur = -1;
+}
+
+/**
+ * career_save (cBESaveInterface::generateSaveProfile / generateSaveGame; pc_hook.h): in a career segment the card gets
+ * the player's own tables as they were before the segment (the race layer's copy), built in a host buffer: no game
+ * heap block, no interface discard (S14), and never the online career.
+ */
+extern "C" int PcHook_career_save(int profile, void** out)
+{
+    if (!sCfg.on)
+        return 0;
+    *out = profile < 0 ? OwnGameSave() : OwnProfileSave(profile);
+    HostLog("ctm", "the game's %s save in a career segment: the player's own tables (S14: no save code runs, the "
+            "online career never reaches the card)", profile < 0 ? "options" : "profile");
+    return 1;
+}
+
+/** career_load (cBESaveInterface::loadSaveProfile / loadSaveGame): refused in a career segment (S14). */
+extern "C" int PcHook_career_load(int profile)
+{
+    if (!sCfg.on)
+        return 0;
+    HostLog("ctm", "a save's load (profile %d) refused in a career segment (S14: the career's records stay pinned)",
+            profile);
+    return 1;
+}
+
+/** career_preview (cWScriptMan::previewLocalMission): refused in a career segment (S21: a world rewind). */
+extern "C" int PcHook_career_preview(int mission)
+{
+    if (!sCfg.on)
+        return 0;
+    HostLog("ctm", "Big Challenge %d's preview refused in a career segment (S21: it rewinds the world)", mission);
+    return 1;
+}

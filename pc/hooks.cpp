@@ -77,6 +77,7 @@
 #include "net/spectate.h"
 #include "net/watchsound.h"
 #include "net/statehash.h"
+#include "ctm/ctm.h"
 
 extern "C" void PcInputRecordTick(struct cGame* game);  // pc/record/inputrecord.cpp
 extern "C" void PcNetTickEnd(struct cGame* game);       // pc/net/netgame.cpp
@@ -145,6 +146,7 @@ extern "C" void PcHook_tick_end(struct cGame* game)
     PcNetJamPickupsTick(game);  // a Jam's own pickups in flight (pc/net/jampickups.cpp; re-simulated too)
     PcNetFormatTickEnd(game);   // a Showoff's frozen scores and its log (pc/net/format.cpp; re-simulated too)
     PcNetMatchTickEnd(game);    // a match's heat ends, its standings, the host's end (pc/net/match.cpp; re-simulated)
+    PcCtmTickEnd(game);         // a career segment's commit ticks (pc/ctm/ctm.cpp, round K1; re-simulated too)
     if (PcRollbackTickEnd(game)) {
         PcRaceTickTablesOut();
         return;

@@ -86,6 +86,7 @@
 #include "../../host/plat/udp.h"
 
 #include "../../host/plat/hostlog.h"
+#include "../ctm/ctm.h"
 #include "format.h"
 #include "freeride.h"
 #include "marathon.h"
@@ -235,6 +236,7 @@ struct Config {
 Config sCfg;
 int sSavedBlocks = -1;          // the 128 KB pool's count before a free ride raised it; -1: not raised
 int sCollectOut;                // round FR: the collectibles taken out of the world (the log's count)
+int sInSectionScripts;          // round K1: RunSectionScripts runs (its collectibles' pool is set aside)
 
 extern "C" FrLocation cSectionMan_mLocationMap_fr[] __asm__("cSectionMan_mLocationMap");
 extern "C" tSectionMap cSectionMan_mSectionMap_fr[] __asm__("cSectionMan_mSectionMap");
@@ -653,6 +655,7 @@ void RunSectionScripts(cGame* game)
     const cCollectPool pool = wm->CollectPools[0];
     const int being = wm->Being;
     wm->Being = -1;
+    sInSectionScripts = 1;
     int sections = 0, scripts = 0;
     for (int i = 0; i < kSections; i++) {
         const int ws = cSectionMan_mSectionMap_fr[i].iWorldSectionID;
@@ -685,6 +688,7 @@ void RunSectionScripts(cGame* game)
     wm->CurrentTask = 0;
     wm->Being = being;
     wm->CollectPools[0] = pool;
+    sInSectionScripts = 0;
     if (!Quiet()) {
         char m[160];
         HostLog("freeroam", "AI tick %d: the global world scripts of sections %s: %d scripts in %d sections; %d "
@@ -1358,24 +1362,26 @@ extern "C" void PcHook_view_sections_end(cGame* game, int view)
 }
 
 /**
- * Hook freeroam_cash (cRiderMetrix::evAddCash): no money in the free ride (D8).
+ * Hook freeroam_cash (cRiderMetrix::evAddCash): no money in the free ride (D8). Round K1: an online career's world
+ * segment earns it, on the career's record (pc/ctm/ctm.cpp; the game's own evAddCash, as offline).
  * @return 1 (no cash, no popup) in the free ride, else 0
  */
 extern "C" int PcHook_freeroam_cash(int kind, int amount)
 {
     (void)kind;
     (void)amount;
-    return WorldOn();
+    return WorldOn() && !PcCtmOn();
 }
 
 /**
- * Hook freeroam_collectible (cRider::flagEventAddCollectible): no collectibles in the free ride (D8).
+ * Hook freeroam_collectible (cRider::flagEventAddCollectible): no collectibles in the free ride (D8). Round K1: an
+ * online career's world segment collects them, on the career's record (the game's own credit, as offline).
  * @return 1 (nothing credited or awarded) in the free ride, else 0
  */
 extern "C" int PcHook_freeroam_collectible(struct cRider* rider)
 {
     (void)rider;
-    return WorldOn();
+    return WorldOn() && !PcCtmOn();
 }
 
 /**
@@ -1544,13 +1550,16 @@ extern "C" void PcHook_freeroam_track_start(int* next, int* startup)
  * or a commit's RunSectionScripts): on the career's game path (a free ride's) the game takes out only those the
  * career has collected, so every other one sat in the world (round FR, fork issue #13); every other path takes them all
  * out. A multi-rider free ride has none (D8): each becomes a dead node at its listing, on every machine at one tick.
+ * Round K1: an online career's world segment keeps the game's own rule for the start location's collectibles (those
+ * its record has collected out, S5); a commit's sections (RunSectionScripts: their pool set aside) still have none
+ * until each location's pool is kept (round K2).
  * @param inst  the collectible's instance resource id
  * @return 1 (out of the world) in the free ride, else 0
  */
 extern "C" int PcHook_freeroam_collect_inst(unsigned int inst)
 {
     (void)inst;
-    if (!WorldOn())
+    if (!WorldOn() || (PcCtmOn() && !sInSectionScripts))
         return 0;
     sCollectOut++;
     return 1;

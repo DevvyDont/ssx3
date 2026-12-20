@@ -17,6 +17,7 @@
 
 #include "freeride.h"
 #include "match.h"
+#include "../ctm/ctm.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -115,6 +116,8 @@ typedef struct PcRaceDesc {
                                 ///< "min_humans N", 1 .. humans, written only when set; a build before R2 refuses
                                 ///< it): fewer connected then, the race server logs each missing slot as a no-show and
                                 ///< calls the race off (pc/net/session.cpp); 0: none (every unranked race)
+    PcCtmDesc ctm;              ///< round K1: an online career segment (pc/ctm/ctm.h: "career 1", "career_rec", written
+                                ///< only when on; a build before K1 refuses them); off: all 0
 } PcRaceDesc;
 
 /**

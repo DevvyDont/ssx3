@@ -1,0 +1,72 @@
+// pc/ctm/ctm.h: online Conquer the Mountain, a career segment (round K1; docs/online/CTM3_TECH.md 6, 8.1, 11).
+// Host build only. Everything is behind the race descriptor's "career 1" (pc/net/race.cpp): inert without it.
+#ifndef PC_CTM_CTM_H
+#define PC_CTM_CTM_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum {
+    kPcCtmSlots = 6,                ///< the descriptor's slots (pc/net/race.h kPcRaceSlots)
+    kPcCtmHashBytes = 32,           ///< a career's hash: SHA-256 of its records and ext (career file 0x50)
+    kPcCtmRecords = 10,             ///< a career's character records (cBECharProfileDB, one per character)
+    kPcCtmRecordBytes = 0xF88,      ///< sizeof(cBECharProfileDB): the retail layout (include/be/bedbprofile.h)
+    kPcCtmBoltsMapAt = 0x288,       ///< cBECharProfileDB::mpBoltsMap, a host pointer: zero in every career file
+    kPcCtmCommitDefault = 18000,    ///< ticks between a world segment's commits: 5 minutes (CTM3_TECH.md 4.3)
+    kPcCtmCommitMin = 60            ///< the shortest "career_commit" (a test's; one second)
+};
+
+/**
+ * A descriptor's career lines (round K1; absent: all 0, a race as before). Text, written only when on:
+ *   career 1                     a career segment: the humans ride their online careers (CTM3_TECH.md 5.2)
+ *   career_rec <slot> <hex64>    that human's career, named by its hash (the career file's, 0x50; one per human)
+ *   career_commit <ticks>        a world segment's commit interval (60 or more; absent: kPcCtmCommitDefault)
+ */
+typedef struct PcCtmDesc {
+    int on;                                         ///< "career 1"
+    unsigned int recSet;                            ///< a bit per slot with a career_rec line
+    unsigned char rec[kPcCtmSlots][kPcCtmHashBytes];    ///< each human's career hash
+    int commitTicks;                                ///< career_commit (0: the default)
+} PcCtmDesc;
+
+struct PcRaceDesc;
+struct cGame;
+
+/**
+ * A descriptor key (pc/net/race.cpp PcRaceParse): "career", "career_rec" or "career_commit" into @p c.
+ * @return 1 parsed, 0 a bad value, -1 not a career key
+ */
+int PcCtmParseKey(const char* key, const char* value, PcCtmDesc* c);
+/** Appends @p c's lines (none when off) to @p buf at @p n (PcRaceFormat). @return the new length */
+int PcCtmFormat(const PcCtmDesc* c, char* buf, int size, int n);
+/** A descriptor's career rules (PcRaceParse, after the rest): @return 1 when fine (or off), 0 with @p err set */
+int PcCtmCheck(const struct PcRaceDesc* d, char* err, int errSize);
+
+/**
+ * The race's submit (pc/net/race.cpp Submit), right after the boot's profiles are copied in, before the looks, the
+ * uber tricks and the attributes: with "career 1" each human's career file is read (SSX3_CAREER_DIR/<hash>.ssx3car),
+ * checked and pinned into its profile (0: the solo career; profile 1 comes with co-op, round K9); the reward stream
+ * is seeded. A career that cannot be pinned stops the process (no other career may ride in its place). Without
+ * "career 1": the module is off for this race.
+ */
+void PcCtmLoad(const struct PcRaceDesc* d);
+/** 1 while a career segment's records are pinned (from PcCtmLoad to PcCtmSegmentEnd), else 0. */
+int PcCtmOn(void);
+/** tick_end (pc/hooks.cpp; re-simulated ticks too): a commit tick's commit (CTM3_TECH.md 8.1). */
+void PcCtmTickEnd(struct cGame* game);
+/**
+ * The segment's end (pc/net/race.cpp UnpinProfiles, before the player's own profiles come back): the last commit at
+ * the last simulated tick, then the module is off. Once per segment; nothing without one.
+ */
+void PcCtmSegmentEnd(const char* why);
+/** The career page of the rollback set (the reward streams, the commit schedule); empty when off. */
+void PcCtmRollRange(unsigned int* lo, unsigned int* hi);
+/** The state hash's career word (pc/net/statehash.cpp, the clock group): 0 when off (no change to any race). */
+unsigned int PcCtmSimHash(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* PC_CTM_CTM_H */

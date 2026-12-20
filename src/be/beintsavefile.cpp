@@ -159,6 +159,9 @@ struct sSaveBits6_2758 { sSaveBits_2758 e[6]; };
  */
 void* cBESaveInterface::generateSaveGame()
 {
+    void* pcSave;
+    if (PC_HOOK_HANDLED(career_save, -1, &pcSave)) // PC: an online career segment: the player's own (pc/ctm)
+        return pcSave;
     int size = this->getSaveGameSize();
     cBESaveInterface_releaseBuffer_s(this);
     cBESaveInterface_buffer = operator_new_tag(size, str_save_file_buffer, 0x100, 0);
@@ -238,6 +241,9 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
 // Builds the save block of rider profile 'idx': name, profile, character flag, CRC.
 void* cBESaveInterface::generateSaveProfile(int idx)
 {
+    void* pcSave;
+    if (PC_HOOK_HANDLED(career_save, idx, &pcSave)) // PC: an online career segment: the player's own (pc/ctm)
+        return pcSave;
     cBEInterface* iface;
     int size = cBESaveInterface_getSaveProfileSize_2950();
     cBESaveInterface_releaseBuffer_2950(this);
@@ -302,6 +308,8 @@ cBEInterface* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_get
 bool cBESaveInterface::loadSaveGame(char* buf)
 {
     PC_HOOK(race_save_load, this); // PC: the boot's profiles first, for online races (pc/net/race.cpp)
+    if (PC_HOOK_HANDLED(career_load, -1)) // PC: never in an online career segment (pc/ctm)
+        return false;
     int size = this->getSaveGameSize() - 4;
     int crc = MEM_crc16(buf, size, 64490);
     int stored = 0;
@@ -363,6 +371,8 @@ extern sCharFlag_2DE0 D_00535B31[];
 bool cBESaveInterface::loadSaveProfile(char* buf, int idx)
 {
     PC_HOOK(race_save_load, this); // PC: the boot's profiles first, for online races (pc/net/race.cpp)
+    if (PC_HOOK_HANDLED(career_load, idx)) // PC: never in an online career segment (pc/ctm)
+        return false;
     int size = cBESaveInterface_getSaveProfileSize() - 4;
     int crc = MEM_crc16(buf, size, 64490);
     int stored = 0;

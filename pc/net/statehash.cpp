@@ -34,6 +34,7 @@
 #include "be/bedbprofile.h"
 
 #include "../../host/plat/hostlog.h"
+#include "../ctm/ctm.h"
 #include "../tracks/sim.h"
 #include "statehash.h"
 
@@ -242,6 +243,8 @@ unsigned int GlobalGroup(const cAI* ai, int g)
         h.i(ai->NumberOfRidersAllocated);
         if (unsigned int track = PcTracksSimHash())
             h.word(track);      // round TN: an imported track's behaviours (pc/tracks/sim.h; none on SSX 3's own)
+        if (unsigned int career = PcCtmSimHash())
+            h.word(career);     // round K1: a career segment's ridden records and reward streams (pc/ctm/ctm.h)
     } else {                    // rand.bx, rand.ai, rand.gm: the random streams' states, one group each
         const unsigned int* s = g == 1 ? BXrandom : g == 2 ? AIrandom : GMrandom;
         for (int i = 0; i < 6; i++)
