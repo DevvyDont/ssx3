@@ -39,6 +39,8 @@ notes' own. When a note and the code disagree, trust the code.
 - [VU0_MICRO.md](port/VU0_MICRO.md), current: the VU0 microprograms.
 - [AUDIO.md](port/AUDIO.md), current: the audio port (SNDPLATFORM seam, the software SPU2).
 - [MOVIES.md](port/MOVIES.md), current: movies (libmpeg2, the game's AV player).
+- [CONTROLS.md](port/CONTROLS.md), current: the controls revamp: bindings, menus, the keyboard Spin layer, the punch
+  guard, controllers.
 - [INPUT.md](port/INPUT.md), current: pads, keyboard and scripted input.
 - [SAVE.md](port/SAVE.md), current: saves: libmc over a folder memory card.
 - [CAREER.md](port/CAREER.md), current: Conquer the Mountain on the host.

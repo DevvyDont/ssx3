@@ -13,6 +13,9 @@ players, as on the PS2). Each one fills the DualShock 2's 24 values from `host/p
 - The vblank tick (`cSSXApp::timerCallback`) runs `cPadCache::cacheInput`, which samples every device into a 30-line
   ring.
 - Each logic step (`cSSXApp::preUpdate`) takes the next line in order and feeds `cInputPad::update`.
+  - Round C1: the host's hook `pad_line` sees each port's line just before (the controls' filters, CONTROLS.md 12),
+    and each sample keeps side data for that ring line (`sPlatPadLine`: the keys bound to each value, the line from
+    the other sources). No filter is on yet, so the line is today's.
 - A value **> 0 counts as held**, so every source reports exactly 0 at rest.
 - After a change, a button ignores changes for 3 updates. A scripted press needs about 4 frames held and 4 released.
 - Rumble: the rider, the options screen and the popups call `numActuators()` (2) and `setActuator(0 big / 1 small,
@@ -213,7 +216,8 @@ PS2 pad. They are global: every gamepad and the keyboard, for both players.
   `SDL_GetScancodeFromName`); `[pad]`: `pad_cross = a` ... the 12 PS2 buttons (SDL gamepad button names, `a b x y
   back guide start leftstick rightstick leftshoulder rightshoulder dpup ...`, plus `lefttrigger` / `righttrigger`;
   `SDL_GetGamepadButtonFromString`). The defaults are the Mapping table's. An unknown name is logged and gives the
-  default. The d-pad and the sticks stay fixed on a gamepad.
+  default. The d-pad and the sticks stay fixed on a gamepad. The semicolon key is named `Semicolon` (round C1): SDL's
+  ";" starts a comment in settings.ini, so a binding to it came back as the default after a restart.
 - **Live.** plat/input.c builds its key map and its pad sources from the settings at start and again on any
   `key_*` / `pad_*` / `classic` change (`PlatSettingsOnChange`), under its lock.
 - **Extras.** Space (Cross), keypad Enter (Start), Esc and Backspace (Triangle) still work while no row has them;
