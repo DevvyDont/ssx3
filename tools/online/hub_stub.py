@@ -6353,6 +6353,8 @@ RANKED_PARAMS = {"model": "bt", "mu0": 25.0, "sigma0": 25.0 / 3, "beta": 25.0 / 
                  "placement_reset": 3, "reset_keep": 0.75, "reset_sigma": 4.0,         # placement, the soft reset
                  "gap_p": 0.95, "gap_cap": 5,   # round UR (19.2): a winner given P >= gap_p gains gap_cap at most
                  "gap_min": 1,                  # round RP (19.2): ... and at least gap_min (None: UR's, no floor)
+                 "half_min": 1,                 # round RP2 (23): above the middle +half_min at least, below it
+                                                # -half_min at most; the exact middle free (None: 3.3's, round RP's)
                  "guard_day": 5}                # round UR (19.2): a pair's first 5 lobby results a day count
 RIDE_RE = re.compile(r"\[net\] server: heat (\d+) riding \(slot: ride ms, bot ms, idle ms, the bot at the end\) to "
                      r"race tick (\d+), [^:\n]*: (.*)")
@@ -7306,7 +7308,12 @@ def rp_points(rp, s, e, n, tgt, p, sole_first, last, capped=False):
     at least +min_gain, a last at most -min_gain, no step past max_step, RP never below 0). Round UR (19.2's gap
     rule): CAPPED (a winner the model gave P >= gap_p) at most +gap_cap in all, no +min_gain. Round RP: a capped sole
     first still gains at least +gap_min (UR's rule let the pull turn a lopsided win into a loss; gap_min None: UR's).
-    @return (change, place, catch-up): place the first term rounded, catch-up the rest (the pull and any clamp)."""
+    Round RP2 (the user's rule, RANKED.md 23): a place above the middle (S > 0) gains at least +half_min and one below
+    it (S < 0) loses at least half_min, whatever the pull and the lobby's strength; the exact middle (S = 0, an odd
+    count's middle or ties averaging to it) is not clamped (half_min None: round RP's rule).
+    @return (change, place, catch-up): place the first term rounded (round RP2: held to the place's half, +half_min
+    at least above the middle and -half_min at most below it, so the lobby's strength never shows a 2nd of 6 as a
+    loss), catch-up the rest (the pull and any clamp)."""
     w = p["w0"] + p["w1"] * n
     raw = w * (s - p["lam"] * e) + p["alpha"] * (tgt - rp)
     d = int(round(raw))
@@ -7316,11 +7323,22 @@ def rp_points(rp, s, e, n, tgt, p, sole_first, last, capped=False):
         lo = p.get("gap_min") if capped else p["min_gain"]
         if lo is not None:
             d = max(d, lo)
+    half = p.get("half_min")
+    if half is not None:
+        if s > 1e-9:
+            d = max(d, half)
+        elif s < -1e-9:
+            d = min(d, -half)
     if last:
         d = min(d, -p["min_gain"])
     d = max(-p["max_step"], min(p["max_step"], d))
     d = max(-int(rp), d)
     place = int(round(w * (s - p["lam"] * e)))
+    if half is not None:
+        if s > 1e-9:
+            place = max(place, half)
+        elif s < -1e-9:
+            place = min(place, -half)
     return d, place, d - place
 
 
@@ -7372,9 +7390,10 @@ def ranked_apply(states, aids, ranks, p, at, mask=None):
     (mask[i][j] False: the lobby guard's pair past its day) leaves the pair out of both riders' update, their s, e and
     W(n) (n the rider and its counted opponents); a rider with no counted pair is left out (None, unchanged). The gap
     rule: a rider nobody counted finished ahead of, given P >= gap_p of finishing ahead of all of them (the pairs'
-    product), gains gap_cap at most (no min_gain; round RP: a sole first gap_min at least). @return per rider {mu0,
-    sigma0, mu1, sigma1, rp0, rp1, expected, rp_place, rp_catch_up, placed_now, capped} or None (rp0 / rp1 None while
-    not placed)"""
+    product), gains gap_cap at most (no min_gain; round RP: a sole first gap_min at least). Round RP2: a place above
+    the middle (s > 0) gains half_min at least, one below it loses half_min at least (rp_points). @return per rider
+    {mu0, sigma0, mu1, sigma1, rp0, rp1, expected, rp_place, rp_catch_up, placed_now, capped} or None (rp0 / rp1 None
+    while not placed)"""
     n = len(states)
     opp = [[j for j in range(n) if j != i and (mask is None or mask[i][j])] for i in range(n)]
     live = [i for i in range(n) if opp[i]]
@@ -8940,7 +8959,7 @@ def ranked_self_test():  # noqa: C901
         check("3.3's worked examples", example([25.0] * 3) == [20, 0, -20] and example([25.0] * 4) == [22, 7, -7, -22]
               and example([25.0] * 6) == [26, 16, 5, -5, -16, -26] and example([25.0] * 2) == [18, -18]
               and example([30.0, 25.0, 25.0]) == [15, -5, -25] and example([20.0, 25.0, 25.0]) == [25, 5, -15]
-              and example([30.0] + [25.0] * 5) == [20, 9, -1, -12, -22, -32]
+              and example([30.0] + [25.0] * 5) == [20, 9, 1, -12, -22, -32]     # (round RP2: 3rd of 6 +1)
               and example([25.0] * 3, 150.0) == [42, 22, -3] and example([25.0] * 3, -150.0) == [3, -22, -42]
               and example([20.0, 25.0]) == [22, -14])
         d, pl, cu = rp_points(600, 1.0, 0.0, 3, 750.0, P0, True, False)
@@ -9546,10 +9565,11 @@ def rated_self_test():  # noqa: C901
     """Round UR (RANKED.md 19): every match of 2 or more humans rated, made-up riders and server logs on temporary
     files. A private lobby's race rated (XP as any match); a heats series rated heat by heat, a rider who joined in heat
     2 rated for heat 2 only; Free Ride, a solo race, a race ended by the host unrated; the gap rule (a 95 % favourite's
-    win +5 at most; round RP: +1 at least, the box's lopsided 1v1 of 2026-12-20); the lobby guard (a pair's 6th lobby
-    result in a day out for that pair only: alone, and beside a third rider; Quick Match unlimited; the next day counts
-    again); a leaver rated last; Quick Match's cooldown from the second leave in 24 h (a lobby's leave none); a no-show
-    unrated with no RP lost and a leave toward the cooldown; the ranked queue's search 503 no_ranked without
+    win +5 at most; round RP: +1 at least, the box's lopsided 1v1 of 2026-12-20); round RP2's halves (a place above the
+    middle +1 at least, below it -1 at most, the exact middle free; live with 5 humans); the lobby guard (a pair's 6th
+    lobby result in a day out for that pair only: alone, and beside a third rider; Quick Match unlimited; the next day
+    counts again); a leaver rated last; Quick Match's cooldown from the second leave in 24 h (a lobby's leave none); a
+    no-show unrated with no RP lost and a leave toward the cooldown; the ranked queue's search 503 no_ranked without
     --ranked-queue; showoff and trick read as freestyle; the live numbers equal to a replay; the backfill of a file from
     before v3 (once); the schema's migration (heat, the rename; round LM: 0.9.0's trick rows to freestyle)."""
     global S, RECORDS, SERVER_KEYS
@@ -9777,7 +9797,7 @@ def rated_self_test():  # noqa: C901
                   x6[C.id]["mu1"], x6[C.id]["sigma1"], p), p, False, True)[0])
         check("the gap rule's unit: capped drops the +3 floor for +gap_min (round RP)",
               rp_points(1300, 1.0, 0.9, 2, 0.0, p, True, False, True)[0] == p["gap_min"] == 1
-              and rp_points(1300, 1.0, 0.9, 2, 0.0, dict(p, gap_min=None), True, False, True)[0] == -60
+              and rp_points(1300, 1.0, 0.9, 2, 0.0, dict(p, gap_min=None, half_min=None), True, False, True)[0] == -60
               and rp_points(1300, 1.0, 0.9, 2, 0.0, p, True, False)[0] == 3)
         # 7b. round RP (RANKED.md 19.2): the box's lopsided 1v1 Trick matches of 2026-12-20 (their rating_events'
         # numbers: the winner P 0.953-0.959, RP 54-104 above the hidden rating's target after a 4-human Jam's DNF).
@@ -9792,7 +9812,7 @@ def rated_self_test():  # noqa: C901
             pw = wl_win((wm, ws_), (lm, ls_), p)
             nw, nl = wl_rate([(wm, ws_), (lm, ls_)], [1, 2], p)
             tw, tl = rp_target(nw[0], nw[1], p), rp_target(nl[0], nl[1], p)
-            ur = dict(p, gap_min=None)
+            ur = dict(p, gap_min=None, half_min=None)
             same = same and pw >= p["gap_p"] and rp_points(wr, 1.0, 2 * pw - 1, 2, tw, ur, True, False, True) == want \
                 and rp_points(lr, -1.0, 1 - 2 * pw, 2, tl, ur, False, True) == (-3, -6, 3)
             floored = floored and rp_points(wr, 1.0, 2 * pw - 1, 2, tw, p, True, False, True) == (1, 6, -5) \
@@ -9802,7 +9822,7 @@ def rated_self_test():  # noqa: C901
         check("round RP: with the floor the winner gains +1 (catch-up -5), the loser still loses 3", floored)
         walk = {}
         for name, gm in (("ur", None), ("rp", 1)):
-            q = dict(p, gap_min=gm)
+            q = dict(p, gap_min=gm, half_min=gm)
             wx, lx = RState(q), RState(q)
             wx.mu, wx.sigma, wx.rp, wx.placed, wx.matches = 39.82, 5.06, 1452, True, 49
             lx.mu, lx.sigma, lx.rp, lx.placed, lx.matches = 12.12, 4.89, 151, True, 50
@@ -9817,7 +9837,69 @@ def rated_self_test():  # noqa: C901
         tie = rp_points(1300, 0.0, 0.917, 2, 1367.0, p, False, False, True)[0]
         check(f"round RP: a capped draw (a tied first) is not a win: no floor ({tie:+d}); a 3-human capped sole first "
               f"+1 at least", tie < 0 and rp_points(1400, 1.0, 0.95, 3, 1300.0, p, True, False, True)[0] == 1
-              and rp_points(1400, 1.0, 0.95, 3, 1300.0, dict(p, gap_min=None), True, False, True)[0] < 0)
+              and rp_points(1400, 1.0, 0.95, 3, 1300.0, dict(p, gap_min=None, half_min=None), True, False, True)[0] < 0)
+        # 7c. round RP2 (RANKED.md 23, the user's rule): a place above the middle gains (+1 at least), one below it
+        # loses (1 at least), whatever the pull and the lobby's strength; the exact middle is free (round RP's value).
+        # rp_points(rp, s, e, n, target, ...): rp3 is round RP's rule (no half rule) for the comparisons.
+        rp3 = dict(p, half_min=None)
+        fav, fav3 = rp_points(1400, 0.6, 0.9, 6, 1350.0, p, False, False), rp_points(1400, 0.6, 0.9, 6, 1350.0, rp3,
+                                                                                    False, False)
+        dog, dog3 = rp_points(100, -0.6, -0.9, 6, 250.0, p, False, False), rp_points(100, -0.6, -0.9, 6, 250.0, rp3,
+                                                                                    False, False)
+        check(f"round RP2: a heavy favourite's 2nd of 6 (RP 50 above its target) {fav} (round RP {fav3}); an "
+              f"underdog's 5th of 6 (RP 150 below) {dog} (round RP {dog3}): (change, place, catch-up), the place part "
+              "held to the place's half, the split adding up",
+              fav == (1, 1, 0) and fav3[0] < 0 and fav3[1] < 0 and dog == (-1, -1, 0) and dog3[0] > 0 < dog3[1]
+              and rp_points(1350, 0.6, 0.9, 6, 1350.0, p, False, False)[0] == 1
+              and rp_points(0, -0.6, -0.9, 6, 250.0, p, False, False)[0] == 0)      # (RP 0: a loss costs nothing)
+        mid = [(rp_points(rp, 0.0, e, 5, tgt, p, False, False), rp_points(rp, 0.0, e, 5, tgt, rp3, False, False))
+               for rp, e, tgt in ((1400, 0.5, 1350.0), (100, -0.5, 250.0), (750, 0.0, 750.0))]
+        check(f"round RP2: the 3rd of 5 is free: {[m[0][0] for m in mid]} as round RP's (a favourite above its target "
+              f"loses, an underdog below gains)", all(a == b for a, b in mid) and mid[0][0][0] < 0 < mid[1][0][0])
+        one = []
+        for rp in (0, 2, 100, 750, 1400):
+            for tgt in (0.0, 600.0, 750.0, 1500.0):
+                for e in (-0.95, -0.4, 0.0, 0.4, 0.95):
+                    for s, cap in ((1.0, False), (1.0, e >= 0.9), (-1.0, False), (0.0, False)):
+                        one.append((rp_points(rp, s, e, 2, tgt, p, s > 0, s < 0, cap),
+                                    rp_points(rp, s, e, 2, tgt, rp3, s > 0, s < 0, cap)))
+        check(f"round RP2: a 1v1 as before ({len(one)} cases: a win, a capped win, a loss, a draw)",
+              all(a == b for a, b in one))
+        s4, s6 = place_scores([1, 2, 2, 4]), place_scores([1, 2, 3, 3, 5, 6])
+        tied = [(rp_points(rp, s, e, n, tgt, p, False, False), rp_points(rp, s, e, n, tgt, rp3, False, False))
+                for s, n in ((s4[1], 4), (s6[2], 6)) for rp, e, tgt in ((1400, 0.6, 1300.0), (100, -0.6, 300.0))]
+        check(f"round RP2: ties averaging to the middle (2nd = 2nd of 4; 3rd = 3rd of 6) are free: "
+              f"{[x[0][0] for x in tied]}", s4[1] == s4[2] == 0.0 and s6[2] == s6[3] == 0.0
+              and all(a == b for a, b in tied) and tied[0][0][0] < 0 < tied[1][0][0])
+        # ... and live: a Quick Match race of 5 humans, Rated_F first, G (a heavy favourite, RP 50 above its target)
+        # second, H third (the middle), J (an underdog, RP 130 below its target) fourth, I last
+        more = []
+        for i, name in enumerate(["Rated_F", "Rated_G", "Rated_H", "Rated_I", "Rated_J"]):
+            a = Account(9400006 + i, name, "email")
+            a.name_set, a.created = True, clock[0]
+            S.accounts[a.id] = a
+            more.append(a)
+        F, G, H, I_, J = more
+        with RECORDS.mu, RECORDS.tx():
+            for acc, mu, rp in ((F, 25.0, 750), (G, 40.0, 1400), (H, 25.0, 750), (I_, 25.0, 750), (J, 12.0, 100)):
+                RECORDS.db.execute("INSERT OR REPLACE INTO ratings VALUES (?, 'race', 'alpha', ?, 1.5, ?, 1, 9, 0, 0, "
+                                   "?, ?, ?)", (acc.id, mu, rp, rp, clock[0], clock[0]))
+        r7c, _ = run(more, 2, race_log(5, [0, 1, 2, 4, 3, 5]), lobby=False)
+        x7c = {x["account_id"]: x for x in evs(r7c)}
+        ch = {a.id: x7c[a.id]["rp1"] - x7c[a.id]["rp0"] for a in more}
+
+        def was(acc, s, sole=False, last=False):        # the change under round RP's rule from the stored event
+            x = x7c[acc.id]
+            return rp_points(x["rp0"], s, x["expected"], 5, rp_target(x["mu1"], x["sigma1"], p), rp3, sole, last)[0]
+        check(f"round RP2 live (5 humans): places {[x7c[a.id]['place'] for a in more]}; F {ch[F.id]:+d}, G (favoured) "
+              f"{ch[G.id]:+d} (round RP {was(G, 0.5):+d}), H {ch[H.id]:+d} (round RP {was(H, 0.0):+d}), J (underdog) "
+              f"{ch[J.id]:+d} (round RP {was(J, -0.5):+d}), I {ch[I_.id]:+d}; the place parts keep their half's sign; "
+              "each split adds up",
+              [x7c[a.id]["place"] for a in (F, G, H, J, I_)] == [1, 2, 3, 4, 5]
+              and ch[G.id] >= 1 and was(G, 0.5) < 0 and x7c[G.id]["rp_place"] >= 1
+              and ch[J.id] <= -1 and was(J, -0.5) > 0 and x7c[J.id]["rp_place"] <= -1
+              and ch[H.id] == was(H, 0.0) and ch[F.id] >= 3 and ch[I_.id] <= -3
+              and all(x["rp_place"] + x["rp_catch_up"] == ch[x["account_id"]] for x in x7c.values()))
         # 8. a Quick Match no-show: unrated, no RP lost, a leave toward the cooldown (the third: 15 min)
         with RECORDS.mu, RECORDS.tx():
             RECORDS.db.execute("UPDATE ratings SET placed = 1, rp = 450 WHERE account_id = ? AND ladder = 'race'",
@@ -9949,9 +10031,9 @@ def rated_self_test():  # noqa: C901
     if fails:
         print(out.getvalue()[-3000:])
     print(f"rated self-test: {'OK' if not fails else 'FAILED'} (v3: a private lobby rated, heats each rated, Free Ride "
-          "/ solo / the host's end unrated, the gap rule, the lobby guard, leaving, Quick Match's cooldown from the "
-          "second leave, a no-show, --ranked-queue off, showoff and trick read as freestyle, the replay, the backfill, "
-          "the migrations)")
+          "/ solo / the host's end unrated, the gap rule, the halves, the lobby guard, leaving, Quick Match's cooldown "
+          "from the second leave, a no-show, --ranked-queue off, showoff and trick read as freestyle, the replay, the "
+          "backfill, the migrations)")
     return 1 if fails else 0
 
 

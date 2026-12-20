@@ -7,8 +7,10 @@ file, never writes it.
 
 1. The ratings: every rated result in rating_events (a match, or each heat of a heats series), oldest first,
    replayed with ranked_sim.py's own maths (play: rate_riders, the pairs' place scores and expectations, points with
-   v3's gap rule and round RP's +1 floor, target; Params' defaults: the hub's RANKED_PARAMS; a file rated before round
-   RP differs where a capped sole first got less than +1) from a new rider's Ladder, a lobby's results through v3's
+   v3's gap rule, round RP's +1 floor and round RP2's halves (above the middle +1 at least, below it -1 at most),
+   target; Params' defaults: the hub's RANKED_PARAMS; a file rated before round RP differs where a capped sole first
+   got less than +1, one rated before round RP2 where a place above the middle lost points or one below it gained
+   them) from a new rider's Ladder, a lobby's results through v3's
    guard (each pair's first 5 lobby results in an XP day, counted here from the events themselves);
    each no-show's RP penalty (penalties: only the ranked queue's take RP) in time order. Per match and rider: the
    hub's mu and sigma before and after (to 1e-9), RP (exact; placement at the 5th, its RP rounded to whole points as
