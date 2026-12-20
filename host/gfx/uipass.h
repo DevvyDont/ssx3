@@ -29,8 +29,9 @@ struct sGfxVertex;
 enum {
     kGfxUiCanvasHeight = 1080,      ///< the canvas's height in units (its width follows the picture)
     kGfxUiAtlasSize = 1024,         ///< the atlas page's width, texels
-    kGfxUiAtlasHeight = 2560,       ///< its height (round UX4: rows 1024-2047 hold pictures; round R5A: rows
-                                    ///< 2048-2559 SSX3+'s own art, pc/ui/uiart.inc)
+    kGfxUiAtlasHeight = 2816,       ///< its height (round UX4: rows 1024-2047 hold pictures; round R5A: rows
+                                    ///< 2048-2559 SSX3+'s own art, pc/ui/uiart.inc; round TV2p: rows 2560-2815
+                                    ///< three more large Track Packs pictures and the vote's Random "?")
     kGfxUiMaxQuads = 4096           ///< quads a list holds (the rest are dropped)
 };
 

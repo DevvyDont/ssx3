@@ -2559,10 +2559,52 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
 
 // ======== Match found ========
 
+namespace {
+
+const int kLateGraceMs = 500;   ///< round TV2p: race.ready this late past the countdown still reads as on time
+
+/**
+ * Round TV2p (TRACKVOTE.md 15): Match found's countdown line, right-aligned at @p right, @p y, in @p colour, and the
+ * bar under it at @p barY (@p barColour): "Loading in N" (never 0) with the bar draining until the hub's deadline
+ * (match.found's starts_in_ms: when race.ready goes), then, if race.ready is later than that by kLateGraceMs (a race
+ * server slower than the hub's estimate), "Starting server" with a bar that sweeps (no number it can't know).
+ * @return 1 when it says "Starting server"
+ */
+int LoadingLine(const PcHubMatch& m, unsigned int now, float right, float y, float barY, unsigned int colour,
+                unsigned int barColour, float in)
+{
+    int left = (int)(m.startsAt - now);
+    bool late = left < -kLateGraceMs;
+    char load[32];
+    if (late)
+        snprintf(load, sizeof load, "Starting server");
+    else
+        snprintf(load, sizeof load, "Loading in %d", left > 1000 ? (left + 999) / 1000 : 1);
+    float lw = PcUiTextWidth(30.0f, load);
+    PcUiText(right, y, 30.0f, PcUiAlpha(colour, in), load, kPcUiAlignRight | kPcUiBold);
+    PcUiRect track = {right - lw, barY, lw, 6.0f};
+    PcUiBox(track, PcUiAlpha(0x33FFFFFFu, in), PcUiAlpha(0x33FFFFFFu, in), false, 3.0f, 0, 0.0f);
+    if (late) {                         // a segment a third of the track wide, across it every 1.2 s
+        float seg = lw / 3.0f, ph = (float)(now % 1200u) / 1200.0f, x0 = track.x - seg + (lw + seg) * ph;
+        float a = x0 < track.x ? track.x : x0, b = x0 + seg > track.x + lw ? track.x + lw : x0 + seg;
+        PcUiRect fill = {a, barY, b - a, 6.0f};
+        if (fill.w > 0.5f)
+            PcUiBox(fill, PcUiAlpha(barColour, in), PcUiAlpha(barColour, in), false, 3.0f, 0, 0.0f);
+    } else {
+        float q = m.startsInMs > 0 && left > 0 ? (float)left / m.startsInMs : 0.0f;
+        PcUiRect fill = {right - lw, barY, lw * (q > 1.0f ? 1.0f : q), 6.0f};
+        if (q > 0.0f)
+            PcUiBox(fill, PcUiAlpha(barColour, in), PcUiAlpha(barColour, in), false, 3.0f, 0, 0.0f);
+    }
+    return late;
+}
+
+} // namespace
+
 struct cPCHubFoundUi : public cPCHubUiScreen {
     explicit cPCHubFoundUi(cUIEngine* engine)
         : cPCHubUiScreen(engine, "match found"), mReady(false), mFail(false), mFailKind(0), mStartCount(0),
-          mSeenCount(0), mDecidedAt(0), mVoted(-1), mVote(false)
+          mSeenCount(0), mDecidedAt(0), mLateShown(false), mVoted(-1), mVote(false)
     {
         mFailBody[0] = mFailTitle[0] = 0;
     }
@@ -2645,8 +2687,11 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
         if (ev.type == kPcHubRaceReady) {
             mReady = true;
             sound(cUISoundInterface::kMenuSelect);
-            HostLog("hub", "ui: race ready: race %d, slot %d, server %s (the hand-off to pc/net: round H2)",
-                    PcHubGetRace().raceId, PcHubGetRace().slot, PcHubGetRace().server);
+            // round TV2p: when it came against Match found's countdown (its end: the hub's deadline)
+            int off = (int)(PcHubNowMs() - PcHubGetMatch().startsAt);
+            HostLog("hub", "ui: race ready: race %d, slot %d, server %s (the hand-off to pc/net: round H2); %d ms %s "
+                    "the countdown's end%s", PcHubGetRace().raceId, PcHubGetRace().slot, PcHubGetRace().server,
+                    off < 0 ? -off : off, off < 0 ? "before" : "after", mLateShown ? " (Starting server shown)" : "");
         }
         const PcHubLastRace& lr = PcHubGetLastRace();
         if ((ev.type == kPcHubResultsChanged || ev.type == kPcHubQueueChanged) && lr.rankedQueue
@@ -2720,18 +2765,9 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
             PcUiText(p.x + p.w - 34.0f, y + 6.0f, 30.0f, PcUiAlpha(kPcUiLime, in), line, kPcUiAlignRight | kPcUiBold);
             snprintf(line, sizeof line, "%s server", hs.known && hs.region[0] ? hs.region : "Online");
             PcUiText(p.x + p.w - 34.0f, y + 44.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);
-        } else {
-            int left = (int)(m.startsAt - now);
-            left = left < 0 ? 0 : left;
-            char load[32];
-            snprintf(load, sizeof load, "Loading in %d", (left + 999) / 1000);
-            float lw = PcUiTextWidth(30.0f, load), right = p.x + p.w - 34.0f;
-            PcUiText(right, y + 6.0f, 30.0f, PcUiAlpha(kPcUiAmber, in), load, kPcUiAlignRight | kPcUiBold);
-            float q = m.startsInMs > 0 ? (float)left / m.startsInMs : 0.0f;
-            PcUiRect track = {right - lw, y + 48.0f, lw, 6.0f}, fill = {right - lw, y + 48.0f, lw * q, 6.0f};
-            PcUiBox(track, PcUiAlpha(0x33FFFFFFu, in), PcUiAlpha(0x33FFFFFFu, in), false, 3.0f, 0, 0.0f);
-            if (q > 0.0f)
-                PcUiBox(fill, PcUiAlpha(kPcUiAmber, in), PcUiAlpha(kPcUiAmber, in), false, 3.0f, 0, 0.0f);
+        } else {                        // round TV2p: until the hub's race.ready deadline, then "Starting server"
+            float right = p.x + p.w - 34.0f;
+            noteLate(LoadingLine(m, now, right, y + 6.0f, y + 48.0f, kPcUiAmber, kPcUiAmber, in));
             PcUiText(right, y + 64.0f, 20.0f, PcUiAlpha(kPcUiLime, in), line, kPcUiAlignRight | kPcUiBold);
         }
         // the line-up: two columns of three (a Showoff's one row); humans, then AI riders or open slots
@@ -2861,6 +2897,15 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
         PcUiPromptBar("", actions, labels, n);
     }
 
+    /** Round TV2p: Match found's countdown said "Starting server" (@p late): logged once. */
+    void noteLate(int late)
+    {
+        if (late && !mLateShown) {
+            mLateShown = true;
+            HostLog("hub", "ui: match found: the countdown ended before race.ready: Starting server");
+        }
+    }
+
     /** The failure popup (round H3; H6: the words by the failure's kind). */
     void fail(int kind, const char* why)
     {
@@ -2978,7 +3023,6 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
         y += kPcHubSlots * 62.0f + 6.0f;
         // the countdown, then Race ready
         float cx = p.x + p.w - 34.0f - 40.0f, cy = p.y + p.h - 34.0f - 40.0f;
-        int left = m.startsInMs - age();
         if (mReady) {
             PcUiCircle(cx, cy, 40.0f, 0, PcUiAlpha(kPcUiLime, in), 6.0f);
             const PcHubRace& r = PcHubGetRace();
@@ -2993,16 +3037,9 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
             PcUiText(cx - 60.0f, cy + 4.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);
         } else {
             // round H7 (HUB.md 22.8): "Loading in N" as one line in one font, right-aligned to the panel's edge,
-            // and a thin bar under it that drains with the time left (the ring shrank into the number)
-            float q = m.startsInMs > 0 ? (float)(left < 0 ? 0 : left) / m.startsInMs : 0.0f;
-            float right = cx + 40.0f;
-            snprintf(line, sizeof line, "Loading in %d", left > 0 ? (left + 999) / 1000 : 0);
-            float w = PcUiTextWidth(30.0f, line);
-            PcUiText(right, cy - 26.0f, 30.0f, PcUiAlpha(kPcUiWhite, in), line, kPcUiAlignRight | kPcUiBold);
-            PcUiRect track = {right - w, cy + 16.0f, w, 6.0f}, fill = {right - w, cy + 16.0f, w * q, 6.0f};
-            PcUiBox(track, PcUiAlpha(0x33FFFFFFu, in), PcUiAlpha(0x33FFFFFFu, in), false, 3.0f, 0, 0.0f);
-            if (q > 0.0f)
-                PcUiBox(fill, PcUiAlpha(kPcUiOrange, in), PcUiAlpha(kPcUiOrange, in), false, 3.0f, 0, 0.0f);
+            // and a thin bar under it that drains with the time left (the ring shrank into the number); round TV2p:
+            // to the hub's race.ready deadline (match.found's, kept on the client's clock), then "Starting server"
+            noteLate(LoadingLine(m, PcHubNowMs(), cx + 40.0f, cy - 26.0f, cy + 16.0f, kPcUiWhite, kPcUiOrange, in));
         }
         char why[200];
         int kind;
@@ -3040,6 +3077,7 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
     int mSeenIds[kPcHubSlots * 2];  ///< round TV2: every rider seen in the vote (a joiner logged once)
     int mSeenCount;
     unsigned int mDecidedAt;        ///< round TV2: when the vote's decision showed (the reveal's clock; 0: not yet)
+    bool mLateShown;                ///< round TV2p: "Starting server" shown (race.ready later than the countdown)
     int mVoted;                     ///< round TV2: your vote sent, not yet in the match's (-1: none)
     bool mVote;                     ///< round TV2: this screen showed a track vote (kept while it leaves)
 };

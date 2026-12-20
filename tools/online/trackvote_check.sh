@@ -16,7 +16,8 @@
 #      TvRider1 searches Jam (all three trick events); the bots search too: one match of 3 votes; TvRider1 votes its
 #      first card on its screen, the bots vote Random: Random wins, its track drawn (never a Marathon, none on the
 #      ballot); the game rides the race RIDE s, then the script ends it (the race server's control file: the host's
-#      End match).
+#      End match). (Round TV2p) The fresh hub's countdown is the reveal's 2 s: the server is slower, the game says
+#      Starting server past it; the hub times that start, and races 2 and 3's countdowns end at their race.ready.
 #   2. Its match lobby: the game's lobby screen opens after the race (its `back`), TvRider1 picks Go again there; the
 #      bots say back and Go again: everyone went again, so the next vote starts at once (a vote from the lobby, an open
 #      Jam); TvRider1 votes on its screen, the bots vote the Marathon card (--marathon-share 1: every Race and Jam
@@ -172,6 +173,16 @@ marathon_jam() {    # marathon_jam N: race N's descriptor is a Marathon Jam's (r
         && grep -qE '^event (9|10|11)$' "$d/race.txt"
 }
 went_again() { [ "$(grep -ac 'back (200), Go again (200)' "$OUT/bots.log")" -ge "${1:-2}" ]; }
+ready_ms() {     # ready_ms N: (round TV2p) the game's race.ready of race N against Match found's countdown's end, ms
+                 # (negative: before it)
+    grep -aoE "ui: race ready: race $1, .*; [0-9]+ ms (after|before) the countdown's end" "$c/client.log" | head -1 \
+        | sed -E 's/.*; ([0-9]+) ms (after|before) .*/\2 \1/' | awk '{ print ($1 == "before" ? -$2 : $2) }'
+}
+on_time() {      # on_time N: race N's race.ready came within 1.5 s of the game's countdown's end
+    local v
+    v=$(ready_ms "$1")
+    [ -n "$v" ] && [ "$v" -ge -1500 ] && [ "$v" -le 1500 ]
+}
 waitfor 300 'match [0-9]+: Jam \(.*\): .*; the vote: ' || echo "no vote in 300 s"
 M1=$(grep -aoE 'match [0-9]+: Jam \(' "$OUT/hub.log" | head -1 | grep -oE '[0-9]+')
 waitfor 60 "match $M1: the vote ended" || echo "the vote did not end"
@@ -186,6 +197,10 @@ check "TvRider1's Match found: each vote shown once (its answer and the hub's ma
 check "TvRider1's Match found: the reveal (Random won, its drawn track)" cl "ui: vote decided: card 2 \(Random\): "
 waitfor 240 "race $M1: race.ready to " || echo "race $M1 not ready"
 check "race $M1 (the vote's id): race.ready after the reveal, TvRider1 in it" hub "race $M1: race.ready to .*TvRider1"
+check "race $M1 (round TV2p): a fresh hub's countdown is the reveal's 2 s; it timed the server's start, slower" hub \
+    "race $M1: race.ready to .* \(the server up in [0-9.]+ s; the countdown 2\.0 s, [0-9.]+ s late\)"
+check "race $M1: the game's countdown ended first and said Starting server until race.ready" cl \
+    "ui: race ready: race $M1, .* ms after the countdown's end \(Starting server shown\)"
 end_race "$M1"
 check "race $M1: over after $RIDE s, TvRider1 riding it" bash -c "grep -aE 'race $M1: the race is over' '$OUT/hub.log' \
     | grep -aq TvRider1"
@@ -208,6 +223,9 @@ check "match $M2: the Marathon card wins (2 votes)" hub \
 waitfor 240 "race $M2: race.ready to " || echo "race $M2 not ready"
 check "race $M2: the race server takes the Marathon Jam (race.ready to its 3)" hub \
     "race $M2: race.ready to (TvRider1|Tvbot1|Tvbot2), (TvRider1|Tvbot1|Tvbot2), (TvRider1|Tvbot1|Tvbot2)"
+check "race $M2 (round TV2p): the countdown is the hub's timed server start (over the reveal's 2 s)" hub \
+    "race $M2: race.ready to .* \(the server up in [0-9.]+ s; the countdown ([3-9]|[12][0-9])\.[0-9] s, "
+check "race $M2: the game's race.ready within 1.5 s of its countdown's end ($(ready_ms "$M2") ms)" on_time "$M2"
 check "race $M2's descriptor: a Marathon Jam (path 0, mode 6, event 9-11)" marathon_jam "$M2"
 end_race "$M2"
 check "race $M2: over after $RIDE s, TvRider1 riding it" bash -c "grep -aE 'race $M2: the race is over' \
@@ -239,6 +257,7 @@ check "match $M3: the first card wins (3 votes)" hub "match $M3: the vote ended:
 waitfor 240 "race $M3: race.ready to " || echo "race $M3 not ready"
 check "race $M3: race.ready to its 3, TvRider1 in it" hub \
     "race $M3: race.ready to (TvRider1|Tvbot1|Tvbot2), (TvRider1|Tvbot1|Tvbot2), (TvRider1|Tvbot1|Tvbot2)"
+check "race $M3: the game's race.ready within 1.5 s of its countdown's end ($(ready_ms "$M3") ms)" on_time "$M3"
 end_race "$M3" 30
 check "race $M3: over after 30 s, TvRider1 riding it" bash -c "grep -aE 'race $M3: the race is over' \
     '$OUT/hub.log' | grep -aq 'TvRider1'"

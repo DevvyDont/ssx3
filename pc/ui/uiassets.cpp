@@ -16,6 +16,8 @@
 // makes room); round TB: the course pictures halved (128 x 128), a slot each by location, from row 0 (eight a row).
 // Round R5A: rows 2048 on hold SSX3+'s own art, drawn by tools/pc/brand/make_ranks.py (rank badges, level frames,
 // banners; RANKED.md 3.1, 5.5): a page stored in pc/ui/uiart.inc as a base64 PNG, decoded when the atlas is built.
+// Round TV2p (TRACKVOTE.md 15): rows 2560-2815, three more large Track Packs pictures (the vote's cards show three at
+// once, whole) and the vote's Random "?", drawn here from its outline (our own art: no font, no file).
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -576,15 +578,29 @@ namespace {
 /** The halved thumbnails' 32 slots: four rows of eight 128 x 128 the other pictures leave free. */
 const int kPackThumbRowY[4] = {384, 768, 896, 1920};
 const int kPackThumbSlots = 32;
-const int kBigThumbX = 256, kBigThumbY = 512;      ///< the one 256 x 256 slot (beside the button page)
+const int kBigThumbX = 256, kBigThumbY = 512;      ///< the first 256 x 256 slot (beside the button page; the preview's)
+const int kBigSlots = 4;                            ///< round TV2p: the large slots (the others in rows 2560-2815)
+const int kBigRowY = 2560;
 struct PackThumb {
     char engine[16];            // "" empty
     int state;                  // 1 in the atlas, -1 none (no thumbnail yet); round FE3: 2 the disc's loading picture
                                 // in the atlas (PcUiPackPicture), -2 no thumbnail and no loading picture either
     unsigned int used;
-} gPackThumb[kPackThumbSlots + 1];                  // the last: the large slot
+} gPackThumb[kPackThumbSlots + kBigSlots];          // the last kBigSlots: the large slots
 unsigned int gPackThumbClock;
 int gPackThumbGen;              // PcUiThumbReload's calls
+
+/** Slot @p slot's place in the atlas: a halved one's, or (round TV2p) a large one's (from kPackThumbSlots). */
+void SlotAt(int slot, int* x, int* y)
+{
+    int big = slot - kPackThumbSlots;
+    if (big < 0)
+        *x = (slot % 8) * 128, *y = kPackThumbRowY[slot / 8];
+    else if (big == 0)
+        *x = kBigThumbX, *y = kBigThumbY;
+    else
+        *x = (big - 1) * kPcThumbSize, *y = kBigRowY;
+}
 
 /** Puts @p side x @p side of @p rgba (@p w square) into the atlas at (@p ax, @p ay), each texel a k x k box. */
 void PutHalved(const unsigned char* rgba, int w, int side, int ax, int ay)
@@ -646,7 +662,7 @@ unsigned char* LoadPackPicture(const char* path)
 int PackSlot(const char* engine, int big, const char* picture)
 {
     int slot = -1;
-    int from = big ? kPackThumbSlots : 0, to = big ? kPackThumbSlots + 1 : kPackThumbSlots;
+    int from = big ? kPackThumbSlots : 0, to = big ? kPackThumbSlots + kBigSlots : kPackThumbSlots;
     for (int i = from; i < to && slot < 0; i++)
         if (!strcmp(gPackThumb[i].engine, engine))
             slot = i;
@@ -668,8 +684,8 @@ int PackSlot(const char* engine, int big, const char* picture)
                     pic ? "loaded" : "not loaded");
         }
         if (pic) {
-            int side = big ? kPcThumbSize : kPcThumbSize / 2;
-            int ax = big ? kBigThumbX : (slot % 8) * 128, ay = big ? kBigThumbY : kPackThumbRowY[slot / 8];
+            int side = big ? kPcThumbSize : kPcThumbSize / 2, ax = 0, ay = 0;
+            SlotAt(slot, &ax, &ay);
             PutHalved(pic, kPcThumbSize, side, ax, ay);
             free(pic);
             GfxUiSetAtlas(gPixels, ++gVersion);
@@ -703,8 +719,9 @@ int PcUiThumbImage(const char* engine, float uv[4], int big)
     if (t.state != 1)                               // (round FE3: a loading picture is not a thumbnail)
         return 0;
     float side = big ? (float)kPcThumbSize : kPcThumbSize / 2.0f;
-    float x = big ? (float)kBigThumbX : (float)((slot % 8) * 128);
-    float y = big ? (float)kBigThumbY : (float)kPackThumbRowY[slot / 8];
+    int ax = 0, ay = 0;
+    SlotAt(slot, &ax, &ay);
+    float x = (float)ax, y = (float)ay;
     uv[0] = x / kAtlas, uv[1] = y / kAtlasH;
     uv[2] = (x + side) / kAtlas, uv[3] = (y + side) / kAtlasH;
     return 1;
@@ -739,11 +756,96 @@ int PcUiThumbReload(const char* engine)
 {
     int n = 0;
     gPackThumbGen++;
-    for (int i = 0; i <= kPackThumbSlots; i++)
+    for (int i = 0; i < kPackThumbSlots + kBigSlots; i++)
         if (gPackThumb[i].engine[0] && (!engine || !strcmp(gPackThumb[i].engine, engine))) {
             gPackThumb[i].engine[0] = 0;
             gPackThumb[i].used = 0;
             n++;
         }
     return n;
+}
+
+// ---- round TV2p: the vote's Random "?" (TRACKVOTE.md 15) ----
+
+namespace {
+
+const int kRandomX = 768 + 48, kRandomY = 2560;     ///< its box in the atlas (the band's last square, centred)
+const int kRandomW = 160, kRandomH = 256;           ///< 100 x 160 design units, 1.6 texels a unit
+int gRandom;                                        // 1 drawn into the atlas
+
+/** The distance from (@p px, @p py) to the segment (@p ax, @p ay) - (@p bx, @p by). */
+float SegmentDistance(float px, float py, float ax, float ay, float bx, float by)
+{
+    float dx = bx - ax, dy = by - ay, qx = px - ax, qy = py - ay;
+    float t = (qx * dx + qy * dy) / (dx * dx + dy * dy);
+    t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+    qx -= t * dx, qy -= t * dy;
+    return __builtin_sqrtf(qx * qx + qy * qy);
+}
+
+/**
+ * The "?" into the atlas: white, its coverage in alpha (a texel's ramp from the outline's signed distance). The
+ * design, in units of a 100 x 160 box (y down): a stroke 22 wide with round ends along an arc of radius 30 about
+ * (50, 50) from 196 degrees (its left end, a little above the middle) clockwise over the top to 64 degrees, then
+ * (no corner) an arc the other way, radius 23.4 about (73.4, 98.0), that turns it straight down at (50, 98.0), and the
+ * stem to (50, 108); the dot a disc of radius 13 at (50, 141). Plain arithmetic, no libm (the arcs' ends are
+ * constants): the determinism audit's rule for host code.
+ */
+void RandomBuild()
+{
+    const float k = kRandomH / 160.0f, cx = 50.0f, cy = 50.0f, rad = 30.0f, half = 11.0f;
+    const float e0x = -0.961262f, e0y = -0.275637f;     // cos, sin of 196 degrees: the hook's left end
+    const float e1x = 0.438371f, e1y = 0.898794f;       // ... of 64 degrees: where the second arc takes over
+    const float ax0 = cx + rad * e0x, ay0 = cy + rad * e0y, ax1 = cx + rad * e1x, ay1 = cy + rad * e1y;
+    const float c2x = 73.416f, c2y = 98.010f, rad2 = 23.416f;   // the second arc: 244 degrees down to 180
+    const float f1x = -0.438371f, f1y = -0.898794f;     // cos, sin of 244 degrees
+    for (int y = 0; y < kRandomH; y++)
+        for (int x = 0; x < kRandomW; x++) {
+            float px = (x + 0.5f) / k, py = (y + 0.5f) / k, vx = px - cx, vy = py - cy, d;
+            // the hook: outside its gap (64 .. 196 degrees, under 180) the ring's distance, else its nearer end's
+            if (e1x * vy - e1y * vx >= 0.0f && vx * e0y - vy * e0x >= 0.0f) {
+                float d0 = (px - ax0) * (px - ax0) + (py - ay0) * (py - ay0);
+                float d1 = (px - ax1) * (px - ax1) + (py - ay1) * (py - ay1);
+                d = __builtin_sqrtf(d0 < d1 ? d0 : d1);
+            } else {
+                float len = __builtin_sqrtf(vx * vx + vy * vy);
+                d = len > rad ? len - rad : rad - len;
+            }
+            // the second arc (180 .. 244 degrees about its centre), else its ends' distance (the hook's, the stem's)
+            float wx = px - c2x, wy = py - c2y, a2;
+            if (-wy >= 0.0f && wx * f1y - wy * f1x >= 0.0f) {
+                float len = __builtin_sqrtf(wx * wx + wy * wy);
+                a2 = len > rad2 ? len - rad2 : rad2 - len;
+            } else {
+                float d1 = (px - ax1) * (px - ax1) + (py - ay1) * (py - ay1);
+                float d2 = (px - 50.0f) * (px - 50.0f) + (py - c2y) * (py - c2y);
+                a2 = __builtin_sqrtf(d1 < d2 ? d1 : d2);
+            }
+            float stem = SegmentDistance(px, py, 50.0f, c2y, 50.0f, 108.0f);
+            d = a2 < d ? a2 : d;
+            d = (stem < d ? stem : d) - half;
+            float dot = __builtin_sqrtf((px - 50.0f) * (px - 50.0f) + (py - 141.0f) * (py - 141.0f)) - 13.0f;
+            d = dot < d ? dot : d;
+            float cover = 0.5f - d * k;
+            cover = cover < 0.0f ? 0.0f : cover > 1.0f ? 1.0f : cover;
+            unsigned char* p = gPixels + ((size_t)(kRandomY + y) * kAtlas + kRandomX + x) * 4;
+            p[0] = p[1] = p[2] = 255;
+            p[3] = (unsigned char)(cover * 255.0f + 0.5f);
+        }
+}
+
+} // namespace
+
+int PcUiRandomArt(float uv[4])
+{
+    if (gState <= 0)
+        return 0;
+    if (!gRandom) {
+        RandomBuild();
+        gRandom = 1;
+        GfxUiSetAtlas(gPixels, ++gVersion);
+    }
+    uv[0] = (float)kRandomX / kAtlas, uv[1] = (float)kRandomY / kAtlasH;
+    uv[2] = (float)(kRandomX + kRandomW) / kAtlas, uv[3] = (float)(kRandomY + kRandomH) / kAtlasH;
+    return 1;
 }

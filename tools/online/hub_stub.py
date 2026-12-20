@@ -3516,6 +3516,29 @@ CALLED_OFF_EXIT = 5     # round H6: the race server's exit when its load cap cal
 
 
 MATCH_FOUND_S = 5.0                     # Match Found's "loading in 5" (round R2's loopback self-test shortens it)
+# Round TV2p (TRACKVOTE.md 15): Match found's "Loading in N" ends when race.ready goes. race.ready needs the race server
+# listening, and it boots the game and loads the course first (about 6 s on a desktop, more on the box), so the
+# countdown's length is the longer of found_s (the reveal, Match found's least) and this hub's estimate of a server's
+# start, and race.ready waits for that deadline when the server is up sooner. A server slower than the estimate: the
+# client says "Starting server" past the countdown until race.ready comes.
+SERVER_UP = collections.deque(maxlen=5)   # the last race servers' starts, launch to listening (s; a relaunch not kept)
+SERVER_UP_MARGIN = 0.25                 # added to their median (the poll's step and a little spread)
+SERVER_UP_MAX = 30.0                    # the estimate's cap (s)
+
+
+def server_up_estimate():
+    """The next race server's start (s, launch to listening): the median of SERVER_UP's starts plus SERVER_UP_MARGIN
+    (at most SERVER_UP_MAX); none yet: --server-up (0: none known: found_s alone, as before round TV2p)."""
+    if not SERVER_UP:
+        return max(0.0, min(SERVER_UP_MAX, float(getattr(ARGS, "server_up", 0.0) or 0.0)))
+    s, n = sorted(SERVER_UP), len(SERVER_UP)
+    med = s[n // 2] if n % 2 else 0.5 * (s[n // 2 - 1] + s[n // 2])
+    return min(SERVER_UP_MAX, med + SERVER_UP_MARGIN)
+
+
+def server_up_note(secs):
+    """A race server listened SECS after its launch: the estimate's sample."""
+    SERVER_UP.append(max(0.0, float(secs)))
 
 
 class Race:
@@ -3536,6 +3559,9 @@ class Race:
         # before race.ready is the reveal's (REVEAL_S, the server starting meanwhile), its match.found carries the
         # decided vote, and it ends in its match lobby (no Race Again)
         self.found_s, self.trackvote, self.vote_info = MATCH_FOUND_S, False, None
+        self.starts_at = None                   # round TV2p: race.ready's deadline (monotonic; start_race)
+        self.launched_at = self.up_s = None     # round TV2p: the server's launch (monotonic), its start (s)
+        self.countdown_s = 0.0                  # round TV2p: Match found's countdown when it was set (s)
         self.chars = assign(humans)
         self.ai = 6 - len(humans) if not lobby or lobby.settings.get("empty_slots", 0) == 0 else 0
         # round OL1b: the rules (the lobby's, or Quick Match's defaults; --showoff's track carries its format)
@@ -3608,6 +3634,13 @@ class Race:
             return max(base, session / 60.0 + 10.0 if session > 0 else 180.0)
         return base
 
+    def starts_in_ms(self):
+        """Round TV2p: match.found's starts_in_ms: the time left to race.ready's deadline (0 once it passed; before
+        start_race set one: found_s)."""
+        if self.starts_at is None:
+            return int(self.found_s * 1000)
+        return max(0, int(round((self.starts_at - time.monotonic()) * 1000)))
+
     def match_json(self, viewer=None):
         """match.found's object (VIEWER: a spectator's own says `spectate`). Round SV2: `spectators`, how many watch."""
         riders = [member_json(a, i + 1, c) for i, (a, c) in enumerate(zip(self.humans, self.chars))]
@@ -3621,7 +3654,7 @@ class Race:
         # to measure (its loading screen shows the race connection's)
         region = ARGS.region if ARGS is not None and ARGS.alpha else "Local (stub)"
         out = {"id": self.id, "from_lobby": self.lobby is not None, "track": self.track, "server": region,
-               "ping_ms": 1, "starts_in_ms": int(self.found_s * 1000), "riders": riders}
+               "ping_ms": 1, "starts_in_ms": self.starts_in_ms(), "riders": riders}
         if self.trackvote:                      # round TV1 (HUB.md 63): the match lobby after it; the vote decided
             out["matchmade"] = True
             out["format"] = self.rules.get("format") or "race"
@@ -3778,6 +3811,7 @@ class Race:
             env["SSX3_MOUNTS"] = self.pack_dir
         self.env = env
         self.log_path = os.path.join(self.dir, "server.log")
+        self.launched_at = time.monotonic()     # round TV2p: its start's sample (run: launch to listening)
         self.launch()
         log(f"race {self.id}: server pid {self.proc.pid} on {self.server}, {len(self.humans)} human(s) + {self.ai} AI, "
             f"seed {self.seed:#x}, {self.track['title']}; log {self.log_path}"
@@ -3823,7 +3857,7 @@ class Race:
                         return True
             except OSError:
                 pass
-            time.sleep(0.25)
+            time.sleep(0.1)                     # (round TV2p: 0.1 s, the start's sample)
         return False
 
     def run(self):
@@ -3832,10 +3866,16 @@ class Race:
             self.state = "loading"
             self.found_all()
         up = self.wait_listening(90)
-        if not up and self.proc.poll() is not None and self.refused_rules():
+        if up:                                  # round TV2p: the next countdowns' estimate (a relaunch not kept)
+            self.up_s = time.monotonic() - self.launched_at
+            with LOCK:
+                server_up_note(self.up_s)
+        elif self.proc.poll() is not None and self.refused_rules():
             self.launch()                       # round OL1b: once more without the keys it refused
             up = self.wait_listening(90)
-        time.sleep(max(0.0, self.found_s - (time.monotonic() - t0)))  # Match Found's "loading in 5" (TV1: the reveal)
+        # Match found's countdown (TV1: the reveal; round TV2p: the server's estimated start): race.ready no sooner
+        deadline = self.starts_at if self.starts_at is not None else t0 + self.found_s
+        time.sleep(max(0.0, deadline - time.monotonic()))
         with LOCK:
             if not up:
                 m = re.search(r"SSX3_RACE: [^\n]*?race\.txt: ([^\n]*)", self.log_text())   # round HL2: refused
@@ -3897,8 +3937,11 @@ class Race:
             S.push(a, "race.ready", {"race": self.ready_json(slot)})
         for a in self.spectators:
             S.push(a, "race.ready", {"race": self.spectator_json(a)})
+        late = time.monotonic() - self.starts_at if self.starts_at is not None else 0.0
         log(f"race {self.id}: race.ready to {', '.join(a.name for a in self.humans)}"
-            + (f"; spectating: {', '.join(a.name for a in self.spectators)}" if self.spectators else ""))
+            + (f"; spectating: {', '.join(a.name for a in self.spectators)}" if self.spectators else "")
+            + (f" (the server up in {self.up_s:.1f} s; the countdown {self.countdown_s:.1f} s, "
+               + (f"{late:.1f} s late)" if late >= 0.3 else "on time)") if self.up_s is not None else ""))
 
     def end_by_host(self):
         """Round OL1b: the host's End match: the race server's end command (round OL1a's: the line `end` in its
@@ -4460,6 +4503,11 @@ def start_race(humans, track, lobby, rules=None, ranked="", duos=(), vote=None, 
              spectators=spectators)
     if vote is not None:                        # round TV1 (TRACKVOTE.md 4)
         r.found_s, r.trackvote, r.vote_info = REVEAL_S, True, vote.vote_json(None)
+    # round TV2p: race.ready's deadline, Match found's countdown: the vote's (match.decided said it), else from now
+    r.countdown_s = vote.countdown_s if vote is not None and vote.starts_at is not None \
+        else max(r.found_s, server_up_estimate())
+    r.starts_at = vote.starts_at if vote is not None and vote.starts_at is not None \
+        else time.monotonic() + r.countdown_s
     why = descriptor_problem(r.descriptor())       # round HL2: the race server's own check, before it is started
     if why and not ARGS.test_force_event:
         S.next_race = S.next_race - (vote is None)     # (no race id or port spent; a vote's id stays spent)
@@ -14434,6 +14482,9 @@ def trackvote_self_test():  # noqa: C901
              ARGS.ai_fill, ARGS.member_timeout, ARGS.exe, ARGS.runs, ARGS.vote, ARGS.showoff, ARGS.track, ARGS.preset,
              ARGS.test_force_event, ARGS.ranked_level, ARGS.track_vote, ARGS.marathon_share, ARGS.again_wait,
              ARGS.test_trackvote, RECORDS, RM, dict(SERVER_KEYS), dict(PACKS))
+    saved_up = (list(SERVER_UP), getattr(ARGS, "server_up", 0.0))     # round TV2p
+    SERVER_UP.clear()
+    ARGS.server_up = 0.0
     tmp = tempfile.mkdtemp(prefix="ssx3_tv_test_")
     ARGS.state, ARGS.builds, ARGS.data, ARGS.alpha, ARGS.social, ARGS.crash_dir = None, "", "", False, "on", ""
     ARGS.rate, ARGS.lobby_max, ARGS.ai_fill, ARGS.member_timeout, ARGS.vote = (1000.0, 1000.0), 6, 60.0, 30.0, 20.0
@@ -14613,6 +14664,66 @@ def trackvote_self_test():  # noqa: C901
               and dec[0]["option"] == 0 and dec[0]["track"] == p.options[0]["track"] and r.track == dec[0]["track"]
               and r.match_json()["vote"]["state"] == "decided" and r.match_json()["matchmade"]
               and A.mm_tracks == [track_key(r.track)] and "the vote ended: " in out.getvalue())
+        check(f"no server timed yet: Loading's countdown is the reveal's 2 s "
+              f"({dec and dec[0]['match']['starts_in_ms']}, {r and r.match_json()['starts_in_ms']})",
+              dec and dec[0]["match"]["starts_in_ms"] == 2000
+              and r.match_json()["starts_in_ms"] == 2000 and r.starts_at == mono[0] + REVEAL_S)
+
+        # 3b. round TV2p (TRACKVOTE.md 15): the countdown ends at race.ready: the servers' starts timed (the median
+        # of the last 5, plus SERVER_UP_MARGIN), match.decided and the race's match.found say the time left to the
+        # deadline race.ready waits for; a Race of an older client's match too; --server-up before any is timed
+        ests = [server_up_estimate()]
+        for secs in (6.0, 7.2, 5.8, 6.4, 30.0, 6.6, 6.2):
+            server_up_note(secs)
+            ests.append(round(server_up_estimate(), 3))
+        ARGS.server_up = 8.0
+        up_arg = server_up_estimate()           # (timed starts win over --server-up)
+        SERVER_UP.clear()
+        up_none = server_up_estimate()
+        ARGS.server_up = 0.0
+        check(f"the server-start estimate: none 0, then the median of the last 5 + {SERVER_UP_MARGIN} s ({ests}); "
+              f"--server-up 8 before any ({up_none}) but not after ({up_arg})",
+              ests == [0.0, 6.25, 6.85, 6.25, 6.45, 6.65, 6.85, 6.65] and up_none == 8.0 and up_arg == 6.65)
+        for secs in (6.0, 6.5, 6.2):
+            server_up_note(secs)
+        reset()
+        search(F, "showoff", ("bigair",))
+        search(G, "showoff", ("bigair",))
+        qstep()
+        p = one_pending()
+        voting = dict(drain(F)).get("match.found", {}).get("match", {}).get("starts_in_ms")
+        qstep(15)
+        r = started[-1] if started else None
+        dec = [d for k, d in drain(F) if k == "match.decided"]
+        rm0 = r and r.match_json()["starts_in_ms"]
+        mono[0] += 4.0
+        rm4 = r and r.match_json()["starts_in_ms"]
+        mono[0] += 4.0
+        rm8 = r and r.match_json()["starts_in_ms"]
+        check(f"a voted match with servers timed at 6.0-6.5 s: match.found while voting says the vote and 6.45 s "
+              f"({voting}); match.decided 6.45 s ({dec and dec[0]['match']['starts_in_ms']}); the race's match.found "
+              f"the time left to race.ready's deadline ({rm0}, 4 s later {rm4}, past it {rm8})",
+              voting == 15000 + 6450 and dec and dec[0]["match"]["starts_in_ms"] == 6450 and r is not None
+              and r.starts_at == p.starts_at and rm0 == 6450 and rm4 == 2450 and rm8 == 0
+              and abs(r.countdown_s - 6.45) < 1e-9)
+        reset()
+        search(O, "showoff", ("bigair",))       # an older client's match: no vote, Match found's 5 s or the start
+        search(H, "showoff", ("bigair",))
+        qstep()
+        r = started[-1] if started else None
+        old_ms = r and r.match_json()["starts_in_ms"]
+        SERVER_UP.clear()
+        for secs in (3.0, 3.1, 3.2):
+            server_up_note(secs)
+        reset()
+        search(O, "showoff", ("bigair",))
+        search(I, "showoff", ("bigair",))
+        qstep()
+        r = started[-1] if started else None
+        fast_ms = r and r.match_json()["starts_in_ms"]
+        check(f"an older client's match: Match found's countdown the server's start (6.45 s: {old_ms}), never under "
+              f"its 5 s ({fast_ms})", old_ms == 6450 and fast_ms == 5000 and r is not None and not r.trackvote)
+        SERVER_UP.clear()
 
         # 4. ties, no votes, Random (never a Marathon, never on the ballot), the early end when full
         wins, rand_bad, nov = {}, [], set()
@@ -14641,6 +14752,24 @@ def trackvote_self_test():  # noqa: C901
               f"Random: never a Marathon nor a ballot track, the early end when full ({rand_bad})",
               set(wins) == {0, 1} and nov == {0, 1, 2} and not rand_bad)
         ARGS.marathon_share = 0.15
+        # 4b. round TV2p: no votes spread over the three cards (600 seeded votes of a Showoff: each card 160-240 wins),
+        # and the client is told the drawn card (match.decided's option, the vote's winner and "drawn": "none")
+        spread, told_bad = [0, 0, 0], []
+        VOTE_RNG.seed(77)
+        for _ in range(600):
+            reset()
+            search(D, "showoff", ("slopestyle",))
+            search(E, "showoff", ("slopestyle",))
+            qstep()
+            p = one_pending()
+            qstep(15)
+            spread[p.winner] += 1
+            dec = [d for k, d in drain(D) if k == "match.decided"]
+            v = dec[0]["match"]["vote"] if dec else {}
+            if not dec or dec[0]["option"] != p.winner or v.get("winner") != p.winner or v.get("drawn") != "none":
+                told_bad.append(p.id)
+        check(f"no votes: a fair draw of the three (600 votes: {spread}), the drawn card told ({told_bad[:3]})",
+              all(160 <= c <= 240 for c in spread) and not told_bad)
 
         # 5. the marathon share and the repeat rule
         VOTE_RNG.seed(5)
@@ -15201,6 +15330,9 @@ def trackvote_self_test():  # noqa: C901
          ARGS.ai_fill, ARGS.member_timeout, ARGS.exe, ARGS.runs, ARGS.vote, ARGS.showoff, ARGS.track, ARGS.preset,
          ARGS.test_force_event, ARGS.ranked_level, ARGS.track_vote, ARGS.marathon_share, ARGS.again_wait,
          ARGS.test_trackvote, RECORDS, RM, sk, pk) = saved
+        SERVER_UP.clear()
+        SERVER_UP.extend(saved_up[0])
+        ARGS.server_up = saved_up[1]
         SERVER_KEYS.clear()
         SERVER_KEYS.update(sk)
         PACKS.clear()
@@ -17671,6 +17803,7 @@ class Pending:
         self.ends = self.opened + ARGS.track_vote
         self.state = "voting"                   # voting, decided, closed
         self.winner, self.track, self.drawn = -1, None, ""
+        self.starts_at, self.countdown_s = None, 0.0    # round TV2p: decided: race.ready's deadline, the countdown
 
     def need(self):
         return 2 if self.fmt == "showoff" else 6
@@ -17715,10 +17848,14 @@ class Pending:
                 r = ranked_rank_short(a, lad) or {}
                 pl = r.get("placement") or {}
                 row["rank"] = r.get("label") or (f"Placement {pl['played']}/{pl['of']}" if pl else "")
-        left = max(0.0, self.ends - time.monotonic()) if self.state == "voting" else 0.0
+        now = time.monotonic()
+        if self.starts_at is not None:          # round TV2p: decided: the time left to race.ready's deadline
+            starts = max(0.0, self.starts_at - now)
+        else:                                   # voting: its time left, then the reveal or the server's start
+            starts = max(0.0, self.ends - now) + max(REVEAL_S, server_up_estimate())
         region = ARGS.region if ARGS.alpha else "Local (stub)"
         return {"id": self.id, "from_lobby": self.lobby is not None, "matchmade": True, "format": self.fmt or "race",
-                "track": self.track, "server": region, "ping_ms": 1, "starts_in_ms": int((left + REVEAL_S) * 1000),
+                "track": self.track, "server": region, "ping_ms": 1, "starts_in_ms": int(round(starts * 1000)),
                 "riders": riders, "vote": self.vote_json(acc)}
 
     def push(self, kind, extra=None, skip=()):
@@ -17942,6 +18079,9 @@ def pending_decide(p, early=False):
         for a in p.humans:
             if a.lobby is not lb:
                 mm_lobby_add(lb, a)
+    # round TV2p: Loading's countdown from here: the reveal, or the race server's estimated start when longer
+    p.countdown_s = max(REVEAL_S, server_up_estimate())
+    p.starts_at = time.monotonic() + p.countdown_s
     p.push("match.decided", {"match_id": p.id, "option": p.winner, "track": track, "random": bool(win.get("random"))})
     try:
         r = start_race(list(p.humans), track, lb, mm_rules(track, p.fmt), vote=p)
@@ -21196,6 +21336,9 @@ def main():
     # round TV1 (docs/online/TRACKVOTE.md; HUB.md 63): matchmaking's track vote and the match lobby
     ap.add_argument("--track-vote", type=float, default=15,
                     help="matchmaking's track vote: its seconds (default 15; it ends sooner when full and all voted)")
+    ap.add_argument("--server-up", type=float, default=0.0, metavar="S",
+                    help="round TV2p: a race server's start (launch to listening, s) until this hub has timed one: "
+                         "Match found's countdown is the longer of its least and the estimate (default 0: its least)")
     ap.add_argument("--marathon-share", type=float, default=0.15,
                     help="the share of Race and Jam ballots with a Marathon card (default 0.15: about 1 in 6)")
     ap.add_argument("--again-wait", type=float, default=45,

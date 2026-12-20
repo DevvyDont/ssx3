@@ -85,7 +85,9 @@
 //                   closed (as late, but no next event started: the note says "Your match lobby closed."; round ML),
 //                   watching (the second rider found watches the match's replay 3 s in: Watching; round ML),
 //                   partner (a Showoff's partner leaves the match lobby: your Go again goes back to searching), short
-//                   (an 8 s vote, a 20 s lobby timer).
+//                   (an 8 s vote, a 20 s lobby timer), slow (round TV2p: race.ready 4 s after Loading's countdown,
+//                   whose 6 s are the hub's estimate of its race server's start: "Starting server"), pack (round TV2p:
+//                   the first card Tricky's Garibaldi, a Track Packs course: its thumbnail when this PC made one).
 //   spectators[:KIND] round SV2 (SPECTATORS.md 4.2): the service offers lobby spectators (the `spectate` feature;
 //                   4 places beside a private lobby's riders): Create Lobby's two riders come with two spectators (3 s,
 //                   5 s); Join Lobby's lobby has two; Spectate / Ride and the host's moves switch places (a full side
@@ -101,6 +103,7 @@
 
 #include "hub.h"
 #include "../tracks/packs.h"
+#include "../tracks/tracks.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/savefs.h"
 
@@ -310,7 +313,8 @@ struct FakeBackend : public PcHubBackend {
     unsigned int tvNextAt;          ///< the match lobby's next vote at the latest (0: nobody back yet)
     int tvRound;                    ///< votes opened (each next ballot shifts its tracks)
     enum { kTvOn = 1, kTvJam = 2, kTvShowoff = 4, kTvJoin = 8, kTvTie = 16, kTvRandom = 32, kTvMarathon = 64,
-           kTvLobby = 128, kTvLate = 256, kTvPartner = 512, kTvShort = 1024, kTvClosed = 2048, kTvWatching = 4096 };
+           kTvLobby = 128, kTvLate = 256, kTvPartner = 512, kTvShort = 1024, kTvClosed = 2048, kTvWatching = 4096,
+           kTvSlow = 8192, kTvPack = 16384 };
     // round S3: social (social[:KIND])
     int social;                     ///< 0: off (no "social" feature); else kSoc*
     PcHubSocial* soc;               ///< your social snapshot (made up)
@@ -423,7 +427,8 @@ struct FakeBackend : public PcHubBackend {
                     HostLog("hub", "fake: unknown replays kind \"%s\"", arg);
             } else if (!strcmp(tok, "trackvote")) {    // round TV2
                 static const char* const kWords[] = {"on", "jam", "showoff", "join", "tie", "random", "marathon",
-                                                     "lobby", "late", "partner", "short", "closed", "watching"};
+                                                     "lobby", "late", "partner", "short", "closed", "watching",
+                                                     "slow", "pack"};
                 bool known = !*arg;
                 tv |= kTvOn;
                 for (unsigned i = 0; i < sizeof kWords / sizeof kWords[0]; i++)
@@ -2461,6 +2466,7 @@ struct FakeBackend : public PcHubBackend {
     // ---- round TV2: matchmaking's track vote and the match lobby (trackvote:KIND; HUB.md 63) ----
 
     int tvVoteMs() const { return tv & kTvShort ? 8000 : 15000; }
+    static const unsigned int kTvServerUpMs = 6000;     ///< round TV2p: a race server's start as the hub times it
 
     /** The track table's row of SSX 3 location @p location as type @p type (-1: none). */
     static int RowOf(int location, int type)
@@ -2510,6 +2516,19 @@ struct FakeBackend : public PcHubBackend {
         else
             Option(&b.options[1], 1, RowOf(rows[k + 1][0], rows[k + 1][1]), format);
         Option(&b.options[2], 2, -1, format);
+        if (tv & kTvPack) {             // round TV2p: the first card a Track Packs course (its thumbnail, if made)
+            PcHubBallotOption& o = b.options[0];
+            memset(&o.track, 0, sizeof o.track);
+            o.track.pack = kPcPackTricky;
+            o.track.location = kPcTracksLocation;
+            o.track.type = kPcHubTypePack;
+            o.track.mode = format == kPcHubFormatNone ? kPcHubModeRace : format == kPcHubFormatJam ? kPcHubModeJam
+                                                                                                   : kPcHubModeShowoff;
+            snprintf(o.track.engine, sizeof o.track.engine, "TRK_GARI");
+            snprintf(o.track.title, sizeof o.track.title, "Garibaldi");
+            o.marathon = false;
+            o.event = PcHubTrackEvent(o.track);
+        }
         b.count = 3;
         PcHubBallotOption d;            // Random's draw: a track neither card shows
         Option(&d, 0, format == kPcHubFormatNone ? RowOf(0, kPcHubTypeRace) : RowOf(10, kPcHubTypeBigAir), format);
@@ -2552,7 +2571,7 @@ struct FakeBackend : public PcHubBackend {
         b.openSlots = b.decided ? 0 : cap - humans;
         b.full = humans >= cap;
         if (!b.decided)
-            match.startsInMs = b.endsInMs + 2000;
+            match.startsInMs = b.endsInMs + kTvServerUpMs;
         if (kind)
             out.matchVote(match, kind);
         else
@@ -2623,10 +2642,13 @@ struct FakeBackend : public PcHubBackend {
                 snprintf(ai.name, sizeof ai.name, "AI rider");
             }
         PcHubAssign(match.riders, match.count);
+        // round TV2p: Loading's countdown is the hub's estimate of its race server's start (kTvServerUpMs, more than
+        // the reveal's 2 s), said by match.decided and the race's own match.found; race.ready at its end, or (slow) 4 s
+        // later, a server slower than the estimate ("Starting server")
+        match.startsInMs = kTvServerUpMs;
         tvSend(out, kPcHubMatchDecided);
-        match.startsInMs = 2000;        // then the race's own match.found (the reveal) and race.ready 2 s later
         out.match(match);
-        at(2000, kActRaceReady, 0);
+        at(kTvServerUpMs + (tv & kTvSlow ? 4000u : 0u), kActRaceReady, 0);
         HostLog("hub", "fake: vote %d decided: card %d (%s)", b.id, b.winner, b.drawnTrack.title);
     }
     PcHubTrack tvDrawn;                 ///< Random's drawn track for the vote open

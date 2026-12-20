@@ -2,9 +2,9 @@
 // section 12, HUB.md section 65). Host build only.
 //
 //   - a ballot card's event line (PcHubVoteLine; round MF: the course type and the mode) and the card itself
-//     (PcHubUiVoteCard: the course picture (round VC: below its own name's band) or Random's "?", the name, the event
-//     line, the MARATHON / RANDOM tag, the count, the voters' chips, your vote's mark; dimmed when it lost, Random's
-//     flip to its drawn track);
+//     (PcHubUiVoteCard: the course picture (round VC: below its own name's band) or Random's "?" (round TV2p: our
+//     own, PcUiRandomArt), the name, the event line, the MARATHON / RANDOM tag, the count, the voters' chips, your
+//     vote's mark; dimmed when it lost, Random's flip to its drawn track);
 //   - the vote's timer ring (PcHubUiVoteRing) and a match lobby rider's state chip (PcHubUiWhereChip: Go again, Back,
 //     Results with its moving dots, Left, AI);
 //   - the late rider's note (PcHubLateNote: the Play tab's dialog when the group went on without you: the hub's words).
@@ -27,11 +27,11 @@ const unsigned int kLine = 0xFF4AE09Fu;         ///< the event line (#9fe04a)
 const unsigned int kDeep = 0xE6402A0Fu;         ///< the count's and the ring's middle (#0f2a40, 90 %)
 
 /**
- * Round VC: the part of a card's picture (atlas rect @p uv) shown in @p pic. Both kinds are 256 x 256 (a Track Packs
- * thumbnail halved) in one layout: SSX 3's course pictures (COURSPIC.BIG) have a black frame of 3 to 11 texels and
- * the course's name in a band across their top 44 rows, and the thumbnail camera's pictures copy both
- * (pc/tracks/thumbs.cpp: Frame, Title). The card's name row says the name below and the count sits in that corner,
- * so the part inside the frame and below the band, its middle in @p pic's shape (no stretch).
+ * Round VC: the part of a card's picture (atlas rect @p uv) shown in @p pic. Both kinds are 256 x 256 (round TV2p: a
+ * Track Packs thumbnail whole, no longer halved) in one layout: SSX 3's course pictures (COURSPIC.BIG) have a black
+ * frame of 3 to 11 texels and the course's name in a band across their top 44 rows, and the thumbnail camera's
+ * pictures copy both (pc/tracks/thumbs.cpp: Frame, Title). The card's name row says the name below and the count
+ * sits in that corner, so the part inside the frame and below the band, its middle in @p pic's shape (no stretch).
  */
 void CardArt(float uv[4], const PcUiRect& pic)
 {
@@ -49,12 +49,12 @@ void CardArt(float uv[4], const PcUiRect& pic)
     uv[1] = v + y0 * dv, uv[3] = v + y1 * dv;
 }
 
-/** Track @p t's picture: an SSX 3 location's course picture, a Track Packs course's thumbnail (halved: three cards
- *  at once would thrash PcUiThumbImage's one large slot), as CardArt shows it in @p pic. @return 1 with its atlas
- *  rect in @p uv */
+/** Track @p t's picture: an SSX 3 location's course picture, a Track Packs course's thumbnail (round TV2p: whole, in
+ *  one of PcUiThumbImage's four large slots; halved it was magnified 3 to 6 times), as CardArt shows it in @p pic.
+ *  @return 1 with its atlas rect in @p uv */
 int CardPicture(const PcHubTrack& t, const PcUiRect& pic, float uv[4])
 {
-    int ok = t.pack >= 0 && t.engine[0] ? PcUiThumbImage(t.engine, uv, 0)
+    int ok = t.pack >= 0 && t.engine[0] ? PcUiThumbImage(t.engine, uv, 1)
                                         : t.location >= 0 && t.location <= 16 && PcUiCoursePicture(t.location, uv);
     if (ok)
         CardArt(uv, pic);
@@ -176,9 +176,19 @@ void PcHubUiVoteCard(const PcUiRect& box, const PcHubVoteCard& c, float a)
     const PcHubTrack& t = drawnFace ? *c.drawn : o.track;
     if (o.random && !drawnFace) {
         PcUiBox(pic, PcUiAlpha(0xFF86592Au, al), PcUiAlpha(0xFF3A1F10u, al), true, 0.0f, 0, 0.0f);
-        if (sx > 0.5f)
+        // round TV2p: our own "?" (PcUiRandomArt: drawn from its outline; the font's glyph at 140 was a 28-pixel
+        // glyph magnified 5 to 10 times), narrowing with the card's flip, over a soft shadow
+        float quv[4];
+        if (PcUiRandomArt(quv)) {
+            float qh = 0.48f * pic.h, qw = qh * (160.0f / 256.0f) * (sx < 1.0f ? sx : 1.0f);
+            PcUiRect q = {pic.x + 0.5f * (pic.w - qw), pic.y + 0.5f * (pic.h - qh), qw, qh};
+            PcUiRect sh = {q.x + 0.03f * qh, q.y + 0.04f * qh, q.w, q.h};
+            PcUiImage(sh, quv, PcUiAlpha(0x59100804u, al), 0.0f, false);
+            PcUiImage(q, quv, PcUiAlpha(0xF2FFFFFFu, al), 0.0f, false);
+        } else if (sx > 0.5f) {
             PcUiText(pic.x + 0.5f * pic.w, pic.y + 0.5f * pic.h - 70.0f, 140.0f, PcUiAlpha(0xD9FFFFFFu, al), "?",
                      kPcUiAlignCentre | kPcUiBold);
+        }
     } else if (CardPicture(t, pic, uv)) {
         PcUiImage(pic, uv, PcUiAlpha(kPcUiWhite, al), 0.0f, false);
     } else {                            // (no picture yet: a Track Packs thumbnail still to make)

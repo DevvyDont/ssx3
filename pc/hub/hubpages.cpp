@@ -500,8 +500,8 @@ struct cPCHubFound : public cPCHubPage {
     enum { kRowBack = kPcHubSlots, kRows };
 
     explicit cPCHubFound(cUIEngine* engine)
-        : cPCHubPage(engine, "Match Found", "match found", kFoundTabs, 1), mOpened(PcHubNowMs()),
-          mMatchId(PcHubGetMatch().id), mReady(false)
+        : cPCHubPage(engine, "Match Found", "match found", kFoundTabs, 1), mMatchId(PcHubGetMatch().id),
+          mReady(false)
     {
         focusAfterIntro(kRowBack);
     }
@@ -563,9 +563,12 @@ struct cPCHubFound : public cPCHubPage {
         if (mReady) {
             snprintf(lines[n++], kLineMax, "#Event ready");
             snprintf(lines[n++], kLineMax, "Slot %d, %s", PcHubGetRace().slot + 1, PcHubGetRace().server);
-        } else {
-            int left = m.startsInMs - (int)(PcHubNowMs() - mOpened);
-            snprintf(lines[n++], kLineMax, "#Loading in %d", left > 0 ? (left + 999) / 1000 : 0);
+        } else {                        // round TV2p: to the hub's race.ready deadline (pc/hub/hublobby.cpp's line)
+            int left = (int)(m.startsAt - PcHubNowMs());
+            if (left < -500)
+                snprintf(lines[n++], kLineMax, "#Starting server");
+            else
+                snprintf(lines[n++], kLineMax, "#Loading in %d", left > 1000 ? (left + 999) / 1000 : 1);
         }
         lines[n++][0] = 0;
         return RuleLines(lines, n, kMaxLines, m.fromLobby);
@@ -592,7 +595,6 @@ struct cPCHubFound : public cPCHubPage {
         return PcHubNewHub(mpEngine, 0);
     }
 
-    unsigned int mOpened;
     int mMatchId;
     bool mReady;
 };

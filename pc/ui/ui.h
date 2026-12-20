@@ -263,9 +263,16 @@ int PcUiCourseThumb(int location, float uv[4]);
 /**
  * Round TH: Track Packs course @p engine's thumbnail (pc/tracks/thumbs.h: made on this PC from its camera), halved
  * (128 x 128) as PcUiCourseThumb's, in one of 32 slots (the least recently used goes); @p big: the whole 256 x 256 in
- * the one large slot (the console's preview). @return 1 with its atlas rect in @p uv, 0 while it has none
+ * one of the four large slots (round TV2p: the vote's three cards at once; the first is the console's preview's).
+ * @return 1 with its atlas rect in @p uv, 0 while it has none
  */
 int PcUiThumbImage(const char* engine, float uv[4], int big);
+/**
+ * Round TV2p (TRACKVOTE.md 15): the vote's Random card picture, a white "?" (160 x 256, its coverage in alpha) drawn
+ * into the atlas from its outline when first asked for (our own art: the font's glyph, magnified, looked smudged).
+ * Tint it with PcUiImage. @return 1 with its atlas rect in @p uv
+ */
+int PcUiRandomArt(float uv[4]);
 /**
  * Round FE3: the Track Packs menu's card picture of course @p engine: its thumbnail as PcUiThumbImage's (halved, in
  * those 32 slots), else its loading picture from the disc, game path @p picture (the track's JSON's "picture": an SSH
