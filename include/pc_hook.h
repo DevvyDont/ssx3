@@ -294,6 +294,9 @@ PC_HOOK_DECL(race_boot, (struct cSSXApp* app));
  * pc/net/race.cpp). */
 struct cBESaveInterface;
 PC_HOOK_DECL(race_save_load, (struct cBESaveInterface* save));
+/* save_collect_recount (cBESaveInterface::loadSaveProfile): each collect record's count set from its found bits, as
+ * cBEMissionInterface::setBit counts them (PC builds to 0.9.6 never stored the count: pc/quirks.cpp). */
+PC_HOOK_DECL(save_collect_recount, (int profile));
 /* Each location-keyed retail save write that aliases or records location 22 (site: 0 rider bests, 1 top-5 tables,
  * 2 medal and rewards, 3 the visited bit, 4 a collect pool's bits): nonzero skips it while an imported track holds
  * location 22. */

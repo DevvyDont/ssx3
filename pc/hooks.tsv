@@ -41,6 +41,7 @@ instance_pool	src/main/gameload.cpp:cGame::load	an imported track: the instance 
 object_hit	src/seg/seg_1218.cpp:cRider_checkObjectCollisions	SSX 2000's rule: an object's collide script before the response, a soft contact reacts to its rebound (pc/tracks/race.cpp)	-
 race_boot	src/main/ssxapp.cpp:cSSXApp::startFELoad	the boot's character profiles copied at the first front end's start, for descriptor races (pc/net/race.cpp)	-
 race_save_load	src/be/beintsavefile.cpp:cBESaveInterface::loadSaveGame, loadSaveProfile	the boot's character profiles and rules copied before a save's load (the boot's autoload comes before the first front end's start), for descriptor races (pc/net/race.cpp)	-
+save_collect_recount	src/be/beintsavefile.cpp:cBESaveInterface::loadSaveProfile	the loaded profile's collectibles' counts set from their found bits, as cBEMissionInterface::setBit counts them (PC builds to 0.9.6 stored none; pc/quirks.cpp)	-
 track_save	src/be/beintscore.cpp:processEventRiderStats, processRiderRanking, processRiderBest; src/main/gamestate.cpp:cGFTrackStartState::loseFocus; src/wscript/wscriptman.cpp:cCollectPool::collect	an imported track's top-5 tables, medal and rewards, rider bests, visited bit and collect-pool bits stay out of the retail save	-
 track_finish	src/main/gamemode.cpp:cGameModeMan::raceFinish	an imported track's own records (pc/tracks.txt)	-
 track_anchor	src/scripter/ssxscriptengine.cpp:cSSXScriptEngine_FillOrientationFromObjectOrientationInfo	the scripts' "current location" anchor section of an imported track	-

@@ -387,6 +387,7 @@ bool cBESaveInterface::loadSaveProfile(char* buf, int idx)
         cBELibrary_profileLib_2DE0[idx].sub[i].keep = keep[i];
         cBECharProfileDB_restoreVisibleFlags(&cBELibrary_profileLib_2DE0[idx].sub[i]);
     }
+    PC_HOOK(save_collect_recount, idx); // PC: the collectibles' counts from their bits, for saves of 0.9.6 and earlier (pc/quirks.cpp)
     return true;
 }
 #endif

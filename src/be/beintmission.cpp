@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eeasm.h"
 #include "be/beintnewrace.h"
 #include "be/bedbprofile.h"
 #include "be/beprofilelib.h"
@@ -395,7 +396,7 @@ bool cBEMissionInterface::isBitSet(int rider, int bit, int idx)
     int off = profile * 39760 + characterId * 3976 + cBELibrary_raceDB.iLocationIdx * 12;
     char* recordCursor = D_004A6CAC + (idx * 12 + off);
     recordCursor = recordCursor + (bit / 32) * 4;
-    int mask = 1 << bit;
+    int mask = EE_SLLV(1, bit);  // PORT: bits 32-63 by the EE's shift rule (include/eeasm.h)
     return (*(unsigned int*)(recordCursor + 4) & mask) != 0;
 }
 #endif
@@ -434,7 +435,7 @@ extern "C" void cBEMissionInterface_setBits(cBEMissionInterface* self, int rider
         off += cBELibrary_raceDB.iLocationIdx * 12;
         off += characterId * 3976;
         off += profile * 39760;
-        if (*(unsigned int*)(D_004A6CB0_raw + off) & (1 << i))
+        if (*(unsigned int*)(D_004A6CB0_raw + off) & EE_SLLV(1, i))  // PORT: bits 32-63 (include/eeasm.h)
             count++;
     }
     int loc = idx + cBELibrary_raceDB.iLocationIdx;
@@ -480,12 +481,12 @@ void cBEMissionInterface::setBit(int rider, int bit, int idx)
     addr += (int)D_004A6CAC_bits153B00;
     addr += 4;
     addr += (bit / 32) * 4;
-    *(unsigned int*)addr |= 1 << bit;
+    *(unsigned int*)addr |= EE_SLLV(1, bit);  // PORT: bits 32-63 by the EE's shift rule (include/eeasm.h)
     int n = 0;
     for (int scanBit = 0; scanBit < 64; scanBit++)
     {
-        if (D_004A6CAC_bits153B00[profile][characterId].recs[cBELibrary_raceDB_3B00[16]][idx].bits[scanBit / 32] & (1 << scanBit))
-            n++;
+        if (D_004A6CAC_bits153B00[profile][characterId].recs[cBELibrary_raceDB_3B00[16]][idx].bits[scanBit / 32] & EE_SLLV(1, scanBit))
+            n++;  // PORT: EE_SLLV: without it clang -O2 dropped this loop and the store below (include/eeasm.h)
     }
     cBELibrary_profileLib[profile][characterId].mCollectibles[idx + cBELibrary_raceDB_3B00[16]].cTotalCollected = n;
 }
