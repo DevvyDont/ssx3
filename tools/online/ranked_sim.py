@@ -27,6 +27,9 @@ mixing. What it reports, as Markdown tables (RANKED.md 11 pastes them):
                                        rider, two riders letting the third win)
     ranked_sim.py levels               the XP rules: XP an hour by match (v1 and v2), the level curve, the backfill
                                        on a synthetic alpha history (the box's aggregates of 2026-12-15: no names)
+    ranked_sim.py v3                   v3 (RANKED.md 19): the gap rule, the lobby guard, an alpha-sized population
+    ranked_sim.py signs                round RP: can a win lose points or a loss gain them (the box's lopsided 1v1,
+                                       lopsided wins above target, a census on both ladders; v3 against round RP)
     ranked_sim.py all                  every table (RANKED.md v2 section 11: `all --reps 40 --seeds 3`)
 
 Options: --reps N (repetitions per table cell, default 20), --seed S (the first seed, default 1), --seeds K (run
@@ -79,6 +82,8 @@ class Params:
         self.gap_p = 0.95                   # v3 (RANKED.md 19.2, the gap rule): a winner the model gave P >= gap_p of
         self.gap_cap = 5                    # finishing ahead of every other rated human gains gap_cap at most (no
                                             # min_gain); gap_cap None: v2 (no cap)
+        self.gap_min = 1                    # round RP: ... and a sole first among them gap_min at least (None: v3 as
+                                            # round UR built it, no floor: the pull could turn a win into a loss)
         self.guard_day = 5                  # v3 (19.2, the lobby guard): a pair's first 5 lobby results a day count
         for k, v in dict(DEFAULTS, **kw).items():
             if not hasattr(self, k):
@@ -198,13 +203,16 @@ def expected_scores(ratings, p):
 def points(rr, s, e, n, tgt, p, sole_first, last, capped=False):
     """The visible change for one rider: W(n) * (s - lam * e) + alpha * (target - RR), rounded and clamped (a sole
     first place gains, a last place loses, at least min_gain; no step past max_step; RR never below 0). v3's gap rule:
-    CAPPED (a winner the model gave P >= gap_p) at most +gap_cap in all, no min_gain."""
+    CAPPED (a winner the model gave P >= gap_p) at most +gap_cap in all, no min_gain; round RP: a capped sole first
+    gap_min at least (None: no floor, as round UR built it)."""
     raw = p.w(n) * (s - p.lam * e) + p.alpha * (tgt - rr)
     d = int(round(raw))
     if capped:
         d = min(d, p.gap_cap)
-    elif sole_first:
-        d = max(d, p.min_gain)
+    if sole_first:
+        lo = p.gap_min if capped else p.min_gain
+        if lo is not None:
+            d = max(d, lo)
     if last:
         d = min(d, -p.min_gain)
     d = max(-p.max_step, min(p.max_step, d))
@@ -236,8 +244,8 @@ def play(ladders, ranks, p, mask=None):
     (RANKED.md 19.2): MASK (the lobby guard: mask[i][j] False) leaves a pair out of both riders' update, their s, e and
     W(n) (n the rider and its counted opponents), a rider with no counted pair out of the match (unchanged, delta
     None); the gap rule (a rider nobody counted finished ahead of, given P >= gap_p of finishing ahead of all of them:
-    the pairs' product) gains gap_cap at most. Without a mask: v2's place scores, unchanged. @return each rider's
-    visible change (None in placement, at placement, or left out)"""
+    the pairs' product) gains gap_cap at most (round RP: a sole first gap_min at least). Without a mask: v2's place
+    scores, unchanged. @return each rider's visible change (None in placement, at placement, or left out)"""
     n = len(ladders)
     opp = [[j for j in range(n) if j != i and (mask is None or mask[i][j])] for i in range(n)]
     live = [i for i in range(n) if opp[i]]
@@ -672,6 +680,26 @@ def cmd_self_test(_args):
     fails += not ok
     print(f"- {'ok  ' if ok else 'FAIL'} gap rule off (v2): {d2[0]:+d}; the loser's side and the hidden rating "
           "unchanged by the cap")
+    # round RP (RANKED.md 19.2): the box's lopsided 1v1 (BOX_RP): v3 without a floor gave the winner -10 .. -3
+    dw0, dl0, w0, l0 = box_walk(Params(gap_min=None))
+    dw1, dl1, w1, l1 = box_walk(Params())
+    ok = dw0 == [-10, -8, -6, -4, -3] and dl0 == [-3] * 5 and w0.rr == 1421 and l0.rr == 136
+    fails += not ok
+    print(f"- {'ok  ' if ok else 'FAIL'} round RP: the box's five 1v1 wins without the floor {dw0} (the box's -10 .. "
+          f"-3), the loser {dl0}")
+    ok = all(d >= 1 for d in dw1) and all(d <= -1 for d in dl1) and dl1 == dl0 and w1.rr == 1457 \
+        and (w1.mu, w1.sigma, l1.mu, l1.sigma) == (w0.mu, w0.sigma, l0.mu, l0.sigma)
+    fails += not ok
+    print(f"- {'ok  ' if ok else 'FAIL'} round RP: with the floor the winner {dw1} (+1 at least), the loser {dl1} "
+          "(-1 at most), the hidden ratings unchanged")
+    hi3 = settled(Params(), 60.0)
+    hi3.rr += 150.0
+    tie = settled(Params(), 25.0)
+    d3 = play([hi3, tie], [1, 1], Params())
+    ok = d3[0] < 0
+    fails += not ok
+    print(f"- {'ok  ' if ok else 'FAIL'} round RP: a capped draw (a tied first, RP 150 above target) is no win: no "
+          f"floor ({d3[0]:+d})")
     print(f"\n{'FAILED: ' + str(fails) if fails else 'self-test: all passed'}")
     return 1 if fails else 0
 
@@ -1219,6 +1247,161 @@ def cmd_v3(args):
     out("")
 
 
+BOX_RP = ((39.82, 5.06, 1452), (12.12, 4.89, 151))     # round RP: the box's 1v1 Trick pair before its 5 matches
+                                                        # of 2026-12-20 (mu, sigma, RP; the winner first; no names)
+
+
+def box_walk(p):
+    """Round RP: the box's lopsided pair (BOX_RP) through its five 1v1 Trick matches, the favourite winning each.
+    @return (the winner's changes, the loser's, the winner's Ladder, the loser's)"""
+    w, lo = Ladder(p), Ladder(p)
+    for x, (m, sg, rr) in zip((w, lo), BOX_RP):
+        x.mu, x.sigma, x.rr, x.placed, x.matches = m, sg, float(rr), True, 50
+    ds = [play([w, lo], [1, 2], p) for _ in range(5)]
+    return [d[0] for d in ds], [d[1] for d in ds], w, lo
+
+
+def sign_census(rng, n, spread, ladder, rules, days=14, rounds=6, p_on=0.6):
+    """Round RP: one alpha-sized population (N riders, true skills sd SPREAD, DNFs 3 %, leavers 1 %) riding DAYS days
+    of ROUNDS random groups (the online riders shuffled and cut; a lone rider waits): LADDER race (2-6 humans) or
+    trick (half Showoff 1v1, half Jam 2-6). Every rule in RULES rates the same orders on its own ladders (common
+    random numbers). @return per rule the counts {sole, sole_lost, capped, floored, last, last_gained, above,
+    above_lost, above_pull, below, below_gained, below_pull} over placed results (_pull: turned by the pull or a
+    clamp, the place term alone kept the place's sign), and the ladders and the world at the end"""
+    w = World(rng, n, spread=spread, dnf=0.03, leave=0.01)
+    lads = [[Ladder(q) for _ in range(n)] for q in rules]
+    keys = ("sole", "sole_lost", "capped", "floored", "last", "last_gained", "above", "above_lost", "above_pull",
+            "below", "below_gained", "below_pull")
+    cnt = [dict.fromkeys(keys, 0) for _ in rules]
+    for _day in range(days):
+        on = [r for r in range(n) if rng.random() < p_on]
+        for _rnd in range(rounds):
+            pool = list(on)
+            rng.shuffle(pool)
+            while len(pool) >= 2:
+                hi = 2 if ladder == "trick" and rng.random() < 0.5 else 6
+                size = min(len(pool), rng.randint(2, hi))
+                g, pool = pool[:size], pool[size:]
+                ranks = w.order(g)
+                s = place_scores(ranks)
+                for q, lad, c in zip(rules, lads, cnt):
+                    xs = [lad[r] for r in g]
+                    before = [(x.mu, x.sigma) for x in xs]
+                    caps = []
+                    for i in range(len(g)):
+                        others = [j for j in range(len(g)) if j != i]
+                        caps.append(q.gap_cap is not None and all(ranks[j] > ranks[i] for j in others)
+                                    and math.prod(win_prob(before[i], before[j], q) for j in others) >= q.gap_p)
+                    e = expected_scores(before, q)
+                    ds = play(xs, ranks, q)
+                    for i, d in enumerate(ds):
+                        if d is None:
+                            continue
+                        sole = all(ranks[j] > ranks[i] for j in range(len(g)) if j != i)
+                        last = all(ranks[j] <= ranks[i] for j in range(len(g))) and \
+                            any(ranks[j] < ranks[i] for j in range(len(g)))
+                        if sole:
+                            c["sole"] += 1
+                            c["sole_lost"] += d <= 0
+                            c["capped"] += caps[i]
+                            c["floored"] += caps[i] and q.gap_min is not None and d == q.gap_min
+                        elif last:
+                            c["last"] += 1
+                            c["last_gained"] += d > 0
+                        elif s[i] > 1e-9:       # (_pull: the place term kept s's sign; the pull or a clamp turned it)
+                            c["above"] += 1
+                            c["above_lost"] += d < 0
+                            c["above_pull"] += d < 0 and round(q.w(len(g)) * (s[i] - q.lam * e[i])) >= 0
+                        elif s[i] < -1e-9:
+                            c["below"] += 1
+                            c["below_gained"] += d > 0
+                            c["below_pull"] += d > 0 and round(q.w(len(g)) * (s[i] - q.lam * e[i])) <= 0
+    return cnt, lads, w
+
+
+def cmd_signs(args):
+    """Round RP (RANKED.md 19.2): can a win lose points or a loss gain them? The box's lopsided 1v1, lopsided wins
+    with the RP above the hidden rating, and a census over alpha-sized populations on both ladders, v3 as round UR
+    built it (the gap rule without a floor) against round RP's (a capped sole first gains gap_min, +1, at least)."""
+    ur, rp = Params(gap_min=None), Params()
+    out("### Round RP: the box's lopsided 1v1 (five Trick matches of 2026-12-20, the favourite winning each)")
+    out("")
+    out("From the pair's rating before the first (the winner mu 39.82, sigma 5.06, RP 1452, its target 1343: RP 109 "
+        "above it after a 4-human Jam's DNF; the loser mu 12.12, RP 151). The hidden ratings move alike under both.")
+    out("")
+    out("| Rule | the winner's changes | the winner's RP after | the loser's changes | the loser's RP after |")
+    out("|---|---|---|---|---|")
+    for name, q in (("v3 (round UR: no floor)", ur), ("round RP (+1 at least)", rp)):
+        dw, dl, x, y = box_walk(q)
+        row(name, " / ".join(f"{d:+d}" for d in dw), f"{x.rr:.0f}", " / ".join(f"{d:+d}" for d in dl), f"{y.rr:.0f}")
+    out("")
+    out("### Round RP: a lopsided first place with the winner's RP on or above its target (settled sigma 1.75)")
+    out("")
+    out("The winner's change for a sole first place, v3 / round RP, by how far its RP sits above where its hidden "
+        "rating points (an upset or a DNF leaves it there: the pull then takes 15 % of the gap a match); the "
+        "losers' changes are the same under both. P: the model's chance of finishing ahead of every other human.")
+    out("")
+    out("| Lobby | the winner's gap (mu) | P | RP on target | 25 above | 50 above | 100 above | 150 above |")
+    out("|---|---|---|---|---|---|---|---|")
+    for n, gap in ((2, 20.0), (2, 30.0), (3, 25.0), (3, 35.0), (6, 35.0), (6, 45.0)):
+        pw = math.prod(win_prob((MU0 + gap, 1.75), (MU0, 1.75), rp) for _ in range(n - 1))
+        cells = []
+        for off in (0.0, 25.0, 50.0, 100.0, 150.0):
+            got = []
+            for q in (ur, rp):
+                x = settled(q, MU0 + gap)
+                x.rr += off
+                lad = [x] + [settled(q, MU0) for _ in range(n - 1)]
+                got.append(play(lad, list(range(1, n + 1)), q)[0])
+            cells.append(f"{got[0]:+d} / {got[1]:+d}")
+        row("1v1" if n == 2 else f"{n} humans", f"{gap:g}", f"{pw:.3f}", *cells)
+    out("")
+    out("### Round RP: the sign of a result's change, alpha-sized populations on both ladders")
+    out("")
+    out("8 or 12 riders, true skills spread 1-3 beta (3 beta: pairs as lopsided as the box's), 14 days online with "
+        "chance 0.6, 6 rounds a day of random groups (Race: 2-6 humans; Trick: half Showoff 1v1, half Jam 2-6), DNFs "
+        "3 %, leavers 1 %. Placed results only; both rules rate the same orders. 'lost': a change below +1 for a sole "
+        "first (0 or less); 'gained': above 0 for a last place. Above / below the middle: 3.3's documented share of "
+        "results the pull or the lobby's strength turns (4-6 humans); in brackets the part the pull (or a clamp) "
+        "turned, the place term alone keeping the place's sign. Best quarter: the mean of RP minus the hidden "
+        "rating's target over the quarter of riders with the best true skill, at the end; error: the shown division "
+        "against the true one.")
+    out("")
+    out("| Ladder | riders, spread | rule | sole firsts | ... lost points | ... capped | ... floored to +1 | lasts "
+        "that gained | above the middle that lost | below that gained | best quarter's RP - target | division "
+        "error |")
+    out("|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for ladder in ("race", "trick"):
+        for n, sp in ((8, 1.0), (8, 3.0), (12, 2.0)):
+            spread = sp * BETA
+            k = calibrate(rp, (2, 6), spread, BETA)
+            tot = [dict() for _ in range(2)]
+            offs, errs = [[], []], [[], []]
+            for _rep in range(args.reps):
+                cnt, lads, w = sign_census(rng_for(args, "signs", ladder, n, sp, _rep), n, spread, ladder, (ur, rp))
+                mt = statistics.fmean(w.base)
+                best = sorted(range(n), key=lambda r: -w.true(r))[:max(1, n // 4)]
+                for v in range(2):
+                    for kk, val in cnt[v].items():
+                        tot[v][kk] = tot[v].get(kk, 0) + val
+                    q = (ur, rp)[v]
+                    offs[v] += [lads[v][r].rr - target(lads[v][r].mu, lads[v][r].sigma, q) for r in best
+                                if lads[v][r].placed]
+                    errs[v] += [abs(division(shown_rr(lads[v][r], q)) - true_div(w, r, k, mt, q)) for r in range(n)
+                                if lads[v][r].placed]
+            for v, name in enumerate(("v3 (UR)", "round RP")):
+                c = tot[v]
+                row(ladder.capitalize(), f"{n}, {sp:g} beta", name, Num(c["sole"] / args.reps, "{:.0f}"),
+                    pct(c["sole_lost"], c["sole"], "{:.1f}%"), pct(c["capped"], c["sole"], "{:.1f}%"),
+                    pct(c["floored"], c["sole"], "{:.1f}%"), pct(c["last_gained"], c["last"], "{:.1f}%"),
+                    (pct(c["above_lost"], c["above"], "{:.1f}%"), " (", pct(c["above_pull"], c["above"], "{:.1f}%"),
+                     ")"),
+                    (pct(c["below_gained"], c["below"], "{:.1f}%"), " (", pct(c["below_pull"], c["below"], "{:.1f}%"),
+                     ")"),
+                    mean_or_dash(offs[v], "{:+.0f}"), mean_or_dash(errs[v]))
+    out("")
+
+
 # ---- rider levels (RANKED.md 5) -----------------------------------------------------------------------------------
 
 XP = {                       # v2 (RANKED.md 5.1; the review's S4): a match's lines in proportion to its minutes
@@ -1520,7 +1703,7 @@ def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=["self-test", "examples", "tracking", "placement", "season", "sweep", "models",
-                                     "alpha", "levels", "v3", "all"])
+                                     "alpha", "levels", "v3", "signs", "all"])
     ap.add_argument("--reps", type=int, default=20, help="repetitions per table cell (default 20)")
     ap.add_argument("--seed", type=int, default=1, help="the first random seed (default 1)")
     ap.add_argument("--seeds", type=int, default=1, help="run every table with this many seeds (seed, seed + 1 ...) "
@@ -1539,14 +1722,15 @@ def main(argv):
             ap.error(f"--set {kv}: not NAME=VALUE with a Params name")
         DEFAULTS[k] = v if k in ("model", "gamma") else float(v)
     cmds = {"tracking": cmd_tracking, "placement": cmd_placement, "season": cmd_season, "sweep": cmd_sweep,
-            "models": cmd_models, "alpha": cmd_alpha, "levels": cmd_levels, "examples": cmd_examples, "v3": cmd_v3}
+            "models": cmd_models, "alpha": cmd_alpha, "levels": cmd_levels, "examples": cmd_examples, "v3": cmd_v3,
+            "signs": cmd_signs}
     if args.what == "self-test":
         return cmd_self_test(args)
     rc = 0
     if args.what == "all":
         rc = cmd_self_test(args)
         print()
-    names = ["examples", "models", "tracking", "placement", "season", "sweep", "alpha", "levels", "v3"] \
+    names = ["examples", "models", "tracking", "placement", "season", "sweep", "alpha", "levels", "v3", "signs"] \
         if args.what == "all" else [args.what]
     first = args.seed
     if args.seeds > 1:
