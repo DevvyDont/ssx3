@@ -27,21 +27,23 @@ players, as on the PS2). Each one fills the DualShock 2's 24 values from `host/p
 The 24 values are `Button0`..`Button23` in INPUT.MAP. The game's own labels come from the Controller Settings screen.
 Every value can be rebound on the Controls page for the gamepads (round C2: all 24) and the keyboard (round K2,
 below); the table gives the defaults. The menus read a fixed layout (round C2, "Menus" below).
+The keyboard's defaults are its scheme's (round C3, "The keyboard's Spin layer" below): the Spin layer's (the
+default), or Classic's in brackets (round K2's first PC keys).
 
 | # | PS2 | Game action (Controller Settings) | Gamepad (SDL3, by position) | Keyboard (default) |
 |---|---|---|---|---|
-| 0 | Select | Reset | Back / Share / touchpad click | Tab |
-| 1 | Start | Pause | Start | Enter, keypad Enter |
+| 0 | Select | Reset | Back / Share / touchpad click | R (Tab) |
+| 1 | Start | Pause | Start | Esc (Enter); Enter, keypad Enter |
 | 2 | L3 | | left stick click | Q |
 | 3 | R3 | | right stick click | E |
-| 4-7 | D-pad R L U D | Turn / spin / flip | D-pad | arrow keys |
-| 8 | Triangle | (menus: back) | north (Xbox Y) | I, Esc, Backspace |
-| 9 | Circle | Hand plant | east (Xbox B) | L |
-| 10 | Cross | Jump (menus: select) | south (Xbox A) | K, Space |
-| 11 | Square | Boost / Tweak | west (Xbox X) | J |
-| 12 / 13 | L1 / R1 | Grab / Punch | shoulders | U / O |
-| 14 / 15 | L2 / R2 | Grab board | triggers (analog; press point 30/255, per controller) | Y / P |
-| 16-19 | right stick L R U D | Board press | right stick | F H T G |
+| 4-7 | D-pad R L U D | Turn / spin / flip | D-pad | arrow keys; W A S D in the Spin layer |
+| 8 | Triangle | (menus: back) | north (Xbox Y) | O (I); Backspace (and Esc in Classic) |
+| 9 | Circle | Hand plant | east (Xbox B) | I (L) |
+| 10 | Cross | Jump (menus: select) | south (Xbox A) | Space (K, Space) |
+| 11 | Square | Boost / Tweak | west (Xbox X) | Left Shift (J) |
+| 12 / 13 | L1 / R1 | Grab / Punch | shoulders | K / L (U / O) |
+| 14 / 15 | L2 / R2 | Grab board | triggers (analog; press point 30/255, per controller) | J / ; (Y / P) |
+| 16-19 | right stick L R U D | Board press | right stick | N , U M (F H T G) |
 | 20-23 | left stick L R U D | Turn | left stick | A D W S |
 
 Notes on the mapping:
@@ -235,22 +237,25 @@ gameplay; the menus read a fixed layout ("Menus" below).
   `Semicolon` (round C1): SDL's ";" starts a comment in settings.ini, so a binding to it came back as the default
   after a restart.
 - **Live.** plat/input.c builds its key map and its pad sources from the settings at start and again on any
-  `key_*` / `pad_*` / `classic` / `menu_back` change (`PlatSettingsOnChange`), under its lock.
-- **Extras.** Space (Cross), keypad Enter (Start), Esc and Backspace (Triangle) still work while no row has them;
-  the touchpad click is Select while no button is bound to Select.
+  `key_*` / `pad_*` / `classic` / `menu_back` /
+  `keyboard_scheme` change (`PlatSettingsOnChange`), under its lock.
+- **Extras.** Space (Cross), Enter and keypad Enter (Start; Enter since round C3), Esc and Backspace (Triangle)
+  still work while no row has them; the touchpad click is Select while no button is bound to Select.
 - **Triggers.** A trigger bound to L2 / R2 gives the analog pressure as before; bound elsewhere it is a button
   (pressed past half way), and a button bound to L2 / R2 reads fully pressed.
 - **Stick directions and the d-pad (round C2).** A stick direction bound to a button gives its level past the dead
   zone (the PS2's pressure buttons: the d-pad's spin speed reads it); bound to L2 / R2, the trigger's value. A stick
   value (16..23) reads 1 from a button, or from a trigger past half way, and a stick direction's level; each axis is
   its positive half minus its negative half, so the defaults give each stick as before.
-- **Classic.** `classic = 1` forces the default bindings (the classic determinism gate's runs).
+- **Classic.** `classic = 1` forces the default bindings, the keyboard's Classic scheme (the classic determinism
+  gate's runs).
 - **Prompts.** They follow the bindings for both families: `PlatInputKeysFor` reads the live key map, and
   host/gfx/prompts.cpp's `PadCell` draws the picture of the button bound to a PS2 button. Round C2: in menus they
   show the menu layout (`PlatInputPadSource` and `PlatInputKeysFor` follow the context); a value bound to a d-pad or
   stick direction shows that d-pad or stick, and the d-pad and stick pictures show the group their four values come
   from.
-- **API** (plat/input.h): `PlatInputBindKey` / `PlatInputBindDefault` (a value's setting and default),
+- **API** (plat/input.h): `PlatInputBindKey` / `PlatInputBindDefault` (a value's setting and default; keys: the
+  scheme's, `PlatInputKeyScheme` / `PlatInputKeySchemeDefault`),
   `PlatInputBindName` (an input's name for a device family: "K", "Enter", "A", "Cross", "ZL", "Menu", ...),
   `PlatInputCaptureBegin` / `Poll` / `End` (the rebinding's capture), `PlatInputPadDevice` (the family of the
   gamepad used last).
@@ -270,6 +275,24 @@ gameplay; the menus read a fixed layout ("Menus" below).
   context of CONTROLS.md 12 (the front end, the hub, pause menus, results, popups, the replay viewers). A button or
   key held across a switch between a menu and gameplay stays idle until released. classic = 1: none of this.
 
+## The keyboard's Spin layer (round C3)
+
+The keyboard has two schemes (CONTROLS.md 4, as built 10.3): `[input] keyboard_scheme = spin` (the default) or
+`classic` (`classic = 1` too). The Spin layer's keys are the Mapping table's; from a jump's Space press to the
+landing, and in any air, W A S D send the d-pad (spins and flips) instead of the left stick. The layer works on each
+consumed line (C1's `pad_line`, `pc/controls/kblayer.c`), so replays and the online client get the line it made;
+rollback's re-simulation replays recorded lines. A key keeps the meaning it was pressed with (a key held through a
+take-off without Space keeps steering until released; Space switches held keys to the d-pad). Knobs, settings.ini
+only: `kb_layer_natural_air = spin | steer`, `kb_layer_takeoff_keys = keep | switch`, `kb_layer_trace = 0 | 1`.
+`SSX3_INPUT_SELFTEST=1` runs the layer's self-test at the first pad line and exits (0: passed).
+
+- **Migration.** A settings.ini of an older build (no `keyboard_scheme` line) gets `keyboard_scheme = spin`, and its
+  `key_` lines still at the first PC keys take the Spin layer's; changed lines stay (written once, logged).
+- **Test keys** (the Keyboard tab): a panel lists the keys the keyboard reports while they are held (its rollover),
+  in press order, with their count. Meanwhile every key is held back from the pads (`PlatInputKeyTest`, the typing
+  hold of round K4), so nothing reaches the menu or the game; Esc held for 1 s, a gamepad's back or a click leaves,
+  and a key still down then stays idle until released.
+
 ## The Controls page (round K2)
 
 The Options list's 4th entry (the PS2's Controller Settings) reads **Controls**, "Change controller and keyboard
@@ -288,9 +311,10 @@ OPTIONS.md). L1 / R1 switch the tabs:
   left stick rows read Turn/spin, Crouch/flip forward, Brake/flip back), its value the bound input's icon (round K3,
   below; its name where it has none: Auto, Keyboard: the gamepad used last, else Xbox; a d-pad or stick direction:
   "D-pad left", "LS up"); Restore defaults (also Triangle back).
-- **Keyboard** (25 rows): the same 12 buttons, the left stick's 4 directions (Turn left / right, Crouch, Brake;
-  Pro: Turn/spin, Crouch/flip forward, Brake/flip back), the d-pad's 4, the right stick's 4 (Board press), Restore
-  defaults.
+- **Keyboard** (27 rows; round C3): Keyboard scheme (Spin layer / Classic: a switch stages that scheme's keys),
+  Test keys (above), the 12 buttons, Steer left / right, Crouch, Brake (with the Spin layer's spin / flip in their
+  help), Spin left / right, Flip forward / back (the d-pad), Nose / Tail press, Pivot left / right (the right stick),
+  Pause, Reset, the stick buttons, Restore defaults (the scheme's keys).
 - **Rebinding.** Cross on a binding row: the value reads "Press a key" / "Press a button" and the help line says how
   to cancel. The next press binds it (a gamepad: a button, a trigger, the d-pad or a stick pushed past half way); Esc,
   the row's own input or 5 s cancel. An input bound to another row of the

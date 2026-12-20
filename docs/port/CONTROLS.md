@@ -3,8 +3,8 @@
 # Controls: bindings, menus, the keyboard Spin layer, the punch guard, the controllers screen
 
 Status: **design v2 (rounds CT and CT2, 2026-12-20): approved. The user tried the prototype and asked for the full
-implementation (2026-12-20): rounds C1 (section 12), C5 (10.1), C4 (10.2) and C2 (12.1) done, C3 running, then
-C6.**
+implementation (2026-12-20): rounds C1 (section 12), C5 (10.1), C4 (10.2), C2 (12.1) and C3 (10.3) done,
+then C6.**
 Round CT (v1) designed the bindings, the menus, a keyboard layer, the punch guard and dead zones; the user answered
 its questions; round CT2 folded the answers in, made the keyboard scheme one mode with an exact state machine,
 redesigned the punch guard as context windows and added a controllers screen. A parallel round (CT-P) builds a dev
@@ -231,6 +231,8 @@ as the stick while the layer is on), no rail balance while prewinding on a rail 
 - `classic = 1`: Classic keys, no layer (the classic gate's scripted runs never use the keyboard).
 
 ### 4.6 The prototype (round CT-P, in parallel)
+
+*History: round C3 built the scheme (section 10.3) with this section's names and the knobs' defaults spin / keep.*
 
 CT-P builds this scheme behind env / settings knobs at sample time. Differences to reconcile at implementation:
 consume time (1.3); the natural-air rule (CT-P's brief starts the layer at Space only; this design turns it on at any
@@ -464,7 +466,7 @@ PS2 values, Auto).
 |---|---|---|---|---|
 | **C1 groundwork** (done: section 12) | the rider-state publication (tick_end); the consume-time hook `pad_line` in `cSSXApp::preUpdate` (PC_HOOK: nothing on the PS2) with per-line side data from `PlatInputSample`; the menu-context predicate in plat/input | src/main/ssxapp.cpp (one PC_HOOK line), pc/controls/state.cpp (new), host/plat/input.c/.h, pc/hooks.tsv | elf_check (the PS2 build byte-identical), classic race identical at -O0 / -O2 (the hook passes lines through), a scripted Snow Jam with a trace of S per tick (roll-off, jump, rail, landing, crash) checked against 1.2, the late-line count | the hook's placement against the online client's read (after preUpdate: unchanged) |
 | **C2 menus + bindings** (done: section 12) | v1 CT1: 24 pad sources and the capture of d-pad / stick directions; menu context with Menu back button; held-across-switch idle; prompts follow the context; replays in menu context | input.c, settings.c, pc/controls.cpp, host/gfx/prompts.cpp, pc/ui | scripted `pad=` runs (every source to every value, swaps, a context switch), frames of the tabs | menus that read gameplay buttons (online pause overlay, replay viewers) |
-| **C3 keyboard scheme** | Spin layer keys and migration, the layer (4.3) as a pure function plus its consume-time driver, the Keyboard tab rows, Test keys | input.c, pc/controls/kblayer.c (new), settings.c, pc/controls.cpp | a self-test (`SSX3_INPUT_SELFTEST`): the layer function against scripted S / key traces for every edge case in 4.3 (headless, both hosts); `key=` scripts through each case on Windows in Snow Jam; migration on old files; net_selftest and a loopback race with the layer on (0 bad hashes); classic race identical | Space's debounce corner; the play feel (CT-P iterates first) |
+| **C3 keyboard scheme** (done: section 10.3) | Spin layer keys and migration, the layer (4.3) as a pure function plus its consume-time driver, the Keyboard tab rows, Test keys | input.c, pc/controls/kblayer.c (new), settings.c, pc/controls.cpp | a self-test (`SSX3_INPUT_SELFTEST`): the layer function against scripted S / key traces for every edge case in 4.3 (headless, both hosts); `key=` scripts through each case on Windows in Snow Jam; migration on old files; net_selftest and a loopback race with the layer on (0 bad hashes); classic race identical | Space's debounce corner; the play feel (CT-P iterates first) |
 | **C4 punch guard** (done: section 10.2) | the rules (5.2) as a pure function, the windows live from settings.ini, the trace | pc/controls/punchguard.c (new), input.c | self-test traces per rule (roll-off holding L1, landing holding grabs, a rail exit and a press at 40 / 60 ms, a jump edge and a press at 90 / 110 ms, L1 then Cross within 50 ms, a tap shorter than the D window); forced cases in a race with the trace; sync test 0 failures | the debounce after rule A; the D window's feel |
 | **C5 controllers core** (done: section 10.1) | the registry and identity, assignment (6.3), duplicates (serial, correlation), Ignored = never opened, the twin choice and notice, `pad_enhanced_reports = auto`, controllers.ini, per-controller vibration / layout / prompts / sticks / triggers in input.c; today's P1 / P2 rows edit the active controllers until C6 | input.c (the pads thread, FollowLinks, AssignPlayers), pc/controls/devices.c (new), settings.c | SDL virtual gamepads (`SDL_AttachVirtualJoystick`) as a twin moving in step, a takeover after idle, two fixed to one player, Ignored never opened (log); the PS2 curve against the formula for all 256 raw steps; the friend's paddiag before / after | no Switch pad here (the friend tests); identity of serial-less identical pads |
 | **C6 controllers screen** | the Controllers tab, the controller page (Settings / Dead zones / Test with pc/ui live views), the General tab; the P1 / P2 rows removed | pc/controls.cpp, pc/controls/devicepage.cpp (new), pc/ui | frames of every tab and page (Xbox, PlayStation, Switch prompts), a scripted pass through the test view, hold-to-leave | the test view's input isolation; layout at 4:3 and 21:9 (native UI, no stretch) |
@@ -539,6 +541,47 @@ The punch guard landed as section 5 describes (`[input] punch_guard = 1`; off by
   device pad scripted (attack presses around every jump): the guard decided 180 times, 517 hashes, 0 bad;
   elf_check byte-identical.
 - Not done here: the feel of the windows (the play-test), C6's General tab.
+
+### 10.3 Round C3 as built (2026-12-20)
+
+The keyboard scheme landed as section 4 describes (INPUT.md "Mapping" and "The keyboard's Spin layer"):
+- **The layer is a pure function** (`pc/controls/kblayer.c` `PcKbLayerStep`): per consumed line the keys bound to the
+  left stick's four directions and to Cross (the side data's `keys`: the keyboard and script `key=` items; a gamepad
+  never drives the layer) and the rider state published at the last tick's end in, the layer's value, the deciding
+  rule (4.3's 1-5) and the directions sent on the d-pad out. Each direction keeps the meaning it was pressed with:
+  the stick while off; the d-pad when pressed with the layer on, at a Space press, or (`kb_layer_takeoff_keys =
+  switch`) at a take-off without Space. With `kb_layer_natural_air = steer` the air keeps the layer on only once
+  Space turned it on.
+- **Its consume-time filter** (`PcControlsKbLayer`, C1's driver, after C2's place): only in gameplay context (menu
+  lines pass untouched; the layer is off there by rule 1), per port, reset while the scheme is Classic. The line is
+  composed again from the side data (`PcKbLayerApply` through `PlatInputLineCompose`) with the moved keys on the
+  d-pad, so a gamepad's stick and opposite keys mix as before; a value an earlier filter changed is left alone.
+- **The self-test**: `SSX3_INPUT_SELFTEST=1` runs it at the first pad line and exits 0 / 1 (the driver's runner):
+  16 cases, 77 lines (every edge case of 4.3 and both knobs) and 5 composed lines; it fails on each of
+  6 deliberate mutations of the rules (a scratch harness).
+- **Keys**: the 24 `key_` defaults are the Spin layer's (4.2); Enter also acts as Start while no binding names it
+  (Space, keypad Enter, Esc and Backspace as before). Classic is round K2's keys (`PlatInputKeySchemeDefault`).
+- **The defaults file**: its writer sizes the buffer from the table (C4's fixed 24 KB before it): no cap; the file
+  of today's keys is about 13 KB.
+- **Migration** as 4.5, written once into the file; a log line counts the moved and kept lines, and one names a kept
+  line that now shares a key with a moved one (both act until rebound).
+- **The Keyboard tab**: Keyboard scheme (switching stages that scheme's 24 keys), Test keys, the 24 keys in the
+  mockup's order and names (Jump, Boost/Tweak, ... Steer left / right, Crouch, Brake with "Spin layer: spin left."
+  and so on in their help while the staged scheme is Spin), Restore defaults (the staged scheme's keys).
+- **Test keys** (Cross on its row): a pc/ui panel over the page as the mockup's (title, the keys held as caps in the
+  order they went down, "Held: N", "Hold Esc to leave" with a bar filling); meanwhile every key is held back from the
+  pads (K4's typing hold), so the menu and the game see none; Esc held 1 s, a gamepad's back or a click leave, and a
+  key still down then stays idle until released. The Linux host has no keyboard (an empty panel).
+- **Trace** (`kb_layer_trace = 1`): `[kblayer] line L pP frame F: layer on (rule 3, Space), rider Cruise/Ground, keys
+  right=d-pad Space` at each change of the layer, its keys or what they send.
+- **Measured**: the self-test on both hosts; Windows `key=` runs in Snow Jam (pre-wind into a held spin, a roll-off
+  with a held key and a fresh press in the air, a rail pre-wind and jump, a crash with Space held, a reset, a pause)
+  checked line by line against these rules written again in a script (0 differences over 1,140 / 909 / 3,040 / 1,809
+  gameplay lines); the classic race identical at -O0 and -O2; a default race with the layer on and only pad input
+  identical to the build before it; the migration of a K2-era file; net_selftest; track_check on Snow Jam (Linux
+  loopback, and a Windows client playing a key script through the layer: 0 bad hashes).
+- **Menus**: C2's menu layout (section 12.1) keeps the menus' keys whatever the scheme (Esc and Backspace back, Space
+  and Enter, the arrows and W A S D); the layer works on gameplay lines only. In a race Esc is Start (pause).
 
 ## 11. Questions for the user
 
