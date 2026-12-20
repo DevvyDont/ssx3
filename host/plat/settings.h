@@ -50,6 +50,15 @@ int PlatSettingsOnChange(const char* key, tPlatSettingChanged fn, void* user);
 /** Round O2: a counter raised by every change during the run (PlatSettingApply / PlatSettingSet): poll it per frame. */
 unsigned int PlatSettingsGeneration(void);
 
+/**
+ * Round C4: settings read live from the file. When the settings file changed since the last call (its time or size),
+ * the values of the @p count keys @p keys are read from it again; each that changed is stored as a change made during
+ * the run (PlatSettingsGeneration moves, its appliers run; an environment override still wins over it, a key the file
+ * no longer names keeps its value). The first call only takes the file's time. Cheap enough to poll about once a
+ * second (one stat when nothing changed). Game thread. @return the number of keys that changed
+ */
+int PlatSettingsReload(const char* const* keys, int count);
+
 /** Round O2: @p key's built-in default ("" for an unknown key). */
 const char* PlatSettingDefault(const char* key);
 

@@ -155,6 +155,17 @@ static const sSettingDef kDefs[] = {
                                       "Cross only (the PS2's)"},
     {"input", "keyboard_typing", "1", "1: while the game's on-screen keyboard is up (a name, a cheat code), the "
                                       "keyboard types into its box; 0: the keyboard stays a pad there (the PS2's)"},
+    {"input", "punch_guard", "0", "round C4 (CONTROLS.md 5; the Controls page's Punch guard): 1: no punch right "
+                                  "after a rail, a jump or a landing, or carried into the air (the attack "
+                                  "buttons' punches filtered by the windows below); 0: punches as on the PS2"},
+    {"input", "punch_guard_rail_ms", "50", "punch_guard = 1, the windows (0 turns one off; read again when this file "
+                                           "changes while the game runs): a press this soon after leaving a rail is "
+                                           "dropped"},
+    {"input", "punch_guard_jump_ms", "100", "... after a jump button press or release"},
+    {"input", "punch_guard_land_ms", "100", "... after a landing"},
+    {"input", "punch_guard_prewind_ms", "50", "any other punch on the snow waits this long; a jump in that time drops "
+                                              "it"},
+    {"input", "punch_guard_trace", "0", "1: log each of the punch guard's decisions"},
     {"keys", "key_select", "Tab",
      "round K2 (the Controls page): the key for each PS2 button, d-pad direction and stick half-axis (SDL key names; "
      "INPUT.md \"Bindings\"); Space, keypad Enter, Esc and Backspace also act while no key_ setting names them"},
@@ -259,7 +270,7 @@ static char* Trim(char* s)
 /** The first run's file: every key at its default, with its comment. */
 static void WriteDefaults(void)
 {
-    static char text[12288];
+    static char text[24576];        // round C4: its keys took the defaults past 12 KB (12.4 KB)
     int n = snprintf(text, sizeof text,
                      "; SSX 3 PC settings (docs/port/SETTINGS.md). Written with the defaults on the first run; edit "
                      "and restart.\n; Any key can be overridden by an environment variable SSX3_<KEY>, e.g. "
@@ -535,4 +546,76 @@ const char* PlatSettingsPath(void)
     if (!sLoaded)
         Load();
     return sPath;
+}
+
+/**
+ * Round C4: @p key's value in a settings file's line @p l (comments cut at ';', blanks trimmed), or 0 when the line
+ * sets another key. @p l is changed in place.
+ */
+static const char* LineValue(char* l, const char* key)
+{
+    char* semi = strchr(l, ';');
+    if (semi)
+        *semi = 0;
+    l = Trim(l);
+    char* eq = strchr(l, '=');
+    if (!eq || *l == '[' || *l == '#')
+        return 0;
+    *eq = 0;
+    return strcmp(Trim(l), key) ? 0 : Trim(eq + 1);
+}
+
+int PlatSettingsReload(const char* const* keys, int count)
+{
+    static int sKnown;                  // the file's size and time below were taken
+    static long long sMtime;
+    static unsigned int sSize;
+    SaveFsInfo info;
+    if (!sLoaded)
+        Load();
+    if (!sPath[0] || !SaveFsStat(sPath, &info) || info.isDir)
+        return 0;
+    if (sKnown && info.mtime == sMtime && info.size == sSize)
+        return 0;
+    const int first = !sKnown;
+    sKnown = 1, sMtime = info.mtime, sSize = info.size;
+    if (first)                          // the first call takes the file as read at the start
+        return 0;
+    unsigned char* data = 0;
+    unsigned int size = 0;
+    if (SaveFsReadAll(sPath, &data, &size) != 0)
+        return 0;
+    int changed = 0;
+    for (int i = 0; i < count; i++) {
+        const int k = FindKey(keys[i]);
+        if (k < 0)
+            continue;
+        const char* value = 0;
+        char line[kMaxValue + 128], found[kMaxValue];
+        for (unsigned int at = 0; at < size;) {     // the key's last line in the file wins, as at the start
+            unsigned int end = at;
+            while (end < size && data[end] != '\n')
+                end++;
+            unsigned int len = end - at < sizeof line - 1 ? end - at : (unsigned int)sizeof line - 1;
+            memcpy(line, data + at, len);
+            line[len] = 0;
+            const char* v = LineValue(line, kDefs[k].key);
+            if (v) {
+                snprintf(found, sizeof found, "%s", v);
+                value = found;
+            }
+            at = end + 1;
+        }
+        if (!value || !strcmp(value, sValues[k]))
+            continue;
+        snprintf(sValues[k], kMaxValue, "%s", value);
+        changed++;
+        sGeneration++;
+        HostLog("settings", "%s = %s (%s changed)", kDefs[k].key, sValues[k], sPath);
+        for (int a = 0; a < sNumAppliers; a++)
+            if (sAppliers[a].key < 0 || sAppliers[a].key == k)
+                sAppliers[a].fn(kDefs[k].key, sValues[k], sAppliers[a].user);
+    }
+    free(data);
+    return changed;
 }

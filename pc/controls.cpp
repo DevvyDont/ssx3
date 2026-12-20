@@ -3,7 +3,8 @@
 //
 // The Options list's "Controls" (the PS2's Controller Settings, state 31, whose place it takes) opens this page, the
 // PC's tabbed page (pc/optionsmenu.h) with two tabs:
-//   - Controller: Button prompts (setting button_prompts), the PS2 screen's four rows (Vibration 1P / 2P: the player
+//   - Controller: Button prompts (setting button_prompts), Punch guard (round C4: punch_guard; its windows stay in
+//     settings.ini; pc/controls/punchguard.h), the PS2 screen's four rows (Vibration 1P / 2P: the player
 //     interface's iUseDualShock; Controller 1P / 2P: its cControlMap, Default = DATA/CONFIG/INPUT.MAP, Pro =
 //     INPUT2.MAP), a row per gamepad button with what it does in a race (the game's names, Controller Settings'; the
 //     labels follow player 1's layout), Restore defaults;
@@ -72,7 +73,7 @@ const float kIconHeight = 1.04f;
 const float kIconWidth = 2.08f;
 
 /** What a row is. */
-enum eKind { kPromptsRow, kVibration, kPreset, kBind, kRestore };
+enum eKind { kPromptsRow, kGuardRow, kVibration, kPreset, kBind, kRestore };
 
 /**
  * A row: its kind, its argument (the player for kVibration / kPreset, the PS2 value for kBind: input.h), its name
@@ -103,13 +104,15 @@ struct sRow {
 
 const sRow kControllerRows[] = {
     {kPromptsRow, 0, "Button prompts", 0, "The button pictures. Auto: the controller or keyboard used last."},
+    {kGuardRow, 0, "Punch guard", 0, 0},
     {kVibration, 0, "@024dbae0", 0, "Player 1's controller vibration."},
     {kVibration, 1, "@024dbaf0", 0, "Player 2's controller vibration."},
     {kPreset, 0, "@0b3cfb00", 0, "Player 1's button layout: Default, or Pro (hand plant on Triangle, the left "
                                  "stick spins and flips)."},
     {kPreset, 1, "@0b3cfb10", 0, "Player 2's button layout."},
     BUTTON_ROWS,
-    {kRestore, 0, "Restore defaults", 0, "Default buttons, vibration on, the Default layouts, prompts Auto."},
+    {kRestore, 0, "Restore defaults", 0, "Default buttons, vibration on, the Default layouts, prompts Auto, punch "
+                                         "guard Off."},
 };
 
 const sRow kKeyboardRows[] = {
@@ -342,6 +345,15 @@ int cPCStateControls::rowChoices(int tab, int row, sPlatChoice* out, int max, in
         }
         return n;
     }
+    case kGuardRow: {
+        const char* const labels[2] = {"Off", "On"};
+        for (; n < 2; n++) {
+            snprintf(out[n].value, sizeof out[n].value, "%d", n);
+            snprintf(out[n].label, sizeof out[n].label, "%s", labels[n]);
+        }
+        *current = !strcmp(get("punch_guard"), "1");
+        return n;
+    }
     case kVibration:
     case kPreset: {
         const char* const labels[2][2] = {{"On", "Off"}, {"@098d2854", "@0896beef"}};   // Default, Pro
@@ -388,8 +400,8 @@ int cPCStateControls::rowChoices(int tab, int row, sPlatChoice* out, int max, in
 bool cPCStateControls::rowStaged(int tab, int row)
 {
     const sRow& r = kTabs[tab].rows[row];
-    const char* key = r.kind == kPromptsRow ? "button_prompts" : r.kind == kBind ? PlatInputBindKey(kTabs[tab].family,
-                                                                                                   r.arg) : 0;
+    const char* key = r.kind == kPromptsRow ? "button_prompts" : r.kind == kGuardRow ? "punch_guard"
+                      : r.kind == kBind ? PlatInputBindKey(kTabs[tab].family, r.arg) : 0;
     if (r.kind == kVibration || r.kind == kPreset)
         return (r.kind == kVibration ? mVibration : mPreset)[r.arg] >= 0;
     for (int i = 0; key && i < mNumStaged; i++)
@@ -404,6 +416,8 @@ void cPCStateControls::changeRow(int tab, int row, const sPlatChoice& to)
     int v = atoi(to.value);
     if (r.kind == kPromptsRow)
         stage("button_prompts", to.value);
+    else if (r.kind == kGuardRow)
+        stage("punch_guard", to.value);
     else if (r.kind == kVibration)
         mVibration[r.arg] = v == savedVibration(r.arg) ? -1 : v;
     else if (r.kind == kPreset)
@@ -444,6 +458,10 @@ void cPCStateControls::rowHelp(int tab, int row, char* buf, int size)
     else if ((r.kind == kVibration || r.kind == kPreset) && PlayerController(r.arg, id, sizeof id)
              && PlatInputControllerGet(id, "name", name, sizeof name))
         snprintf(buf, size, "Player %d's controller: %s.", r.arg + 1, name);    // round C5
+    else if (r.kind == kGuardRow)       // the approved mockup's words (CONTROLS.md 8, the General tab)
+        snprintf(buf, size, "%s", !strcmp(get("punch_guard"), "1")
+                                      ? "No punch right after a rail, a jump or a landing, or carried into the air."
+                                      : "Punches as on the PS2.");
     else
         snprintf(buf, size, "%s", r.help);
 }
@@ -479,6 +497,7 @@ void cPCStateControls::restore(int tab)
             stage(PlatInputBindKey(family, v), PlatInputBindDefault(family, v));
     if (family == kPlatBindPad) {
         stage("button_prompts", "auto");
+        stage("punch_guard", PlatSettingDefault("punch_guard"));
         for (int p = 0; p < 2; p++) {
             char id[112];
             int on = PlayerController(p, id, sizeof id) ? 100 : 1;   // round C5: a controller's full strength

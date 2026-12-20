@@ -40,7 +40,20 @@
 #include "../net/race.h"
 #include "../net/replayview.h"
 #include "../net/rollback.h"
+#include "punchguard.h"
 #include "state.h"
+
+// round C4: punchguard.c's plain copies of the game's states (a negative array size if one differs)
+typedef char PcPgControlCheck[(int)kPgCruise == (int)CS_Cruise && (int)kPgBoardPress == (int)CS_BoardPress
+                                      && (int)kPgPrewind == (int)CS_Prewind && (int)kPgBump == (int)CS_Bump
+                                      && (int)kPgNaturalAir == (int)CS_NaturalAir && (int)kPgSpin == (int)CS_Spin
+                                      && (int)kPgRailslide == (int)CS_Railslide
+                                      && (int)kPgHandplant == (int)CS_Handplant
+                                      && (int)kPgUberGrind == (int)CS_UberGrind && (int)kPgVoid == (int)CS_Void
+                                  ? 1 : -1];
+typedef char PcPgMotionCheck[(int)kPgGround == (int)MS_Ground && (int)kPgAir == (int)MS_Air
+                                     && (int)kPgMotionRail == (int)MS_Railslide
+                                 ? 1 : -1];
 
 extern "C" char* getenv(const char* name);     // <stdlib.h> clashes with common.h's ulong (as in pc/net/statehash.cpp)
 extern "C" int atoi(const char* s);
@@ -341,4 +354,5 @@ extern "C" void PcControlsPadLine(int pad, int count, float* values)
     // - round C3, the keyboard's Spin layer (pc/controls/kblayer.c): the keys (pl.side->keys) composed again with
     //   W A S D on the d-pad while the layer is on (PlatInputLineCompose);
     // - round C4, the punch guard (pc/controls/punchguard.c): the attack values (12..15) read 0 where a rule says so.
+    PcControlsPunchGuard(&pl);
 }
