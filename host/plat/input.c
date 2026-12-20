@@ -404,6 +404,8 @@ const char* PlatInputBindDefault(int family, int value)
 
 /** A physical input's state through the bindings: @p keys (scancodes, @p numKeys) and @p pads (ePlatPadInput bits). */
 static void PhysicalState(const unsigned char* keys, int numKeys, unsigned long long pads, sPadState* st);
+/** Round C1: the values (a bit per value, 0..23) keys @p keys (scancodes, @p numKeys) drive through the bindings. */
+static unsigned KeysMask(const unsigned char* keys, int numKeys);
 
 // ---- rebinding's capture (round K2) --------------------------------------------------------------------------------
 
@@ -504,9 +506,32 @@ static void ScriptState(int player, int frame, sPadState* st)
     }
 }
 
+/**
+ * Round C1 (the side data, input.h): ScriptState's inputs of @p player at @p frame without the key= items (@p st)
+ * and the values those items drive (@p keys). No side effect (ScriptState notes the devices and the capture's
+ * presses).
+ */
+static void ScriptSide(int player, int frame, sPadState* st, unsigned* keys)
+{
+    int i;
+    memset(st, 0, sizeof *st);
+    *keys = 0;
+    for (i = 0; i < gScriptCount; i++) {
+        const sScriptEntry* e = &gScript[i];
+        sPadState phys;
+        if (e->player != player || frame < e->from || frame > e->to)
+            continue;
+        MergeState(st, &e->state);
+        PhysicalState(e->keys, 0, e->pads, &phys);
+        MergeState(st, &phys);
+        *keys |= KeysMask(e->keys, e->numKeys);
+    }
+}
+
 // ---- the live sources (SDL: Windows) -------------------------------------------------------------------------------
 
-static int LiveState(int player, sPadState* st);     // 1 when a live device is assigned to @p player
+/** 1 when a live device is assigned to @p player; its state (round C1: also without the keys, and the keys' values). */
+static int LiveState(int player, sPadState* st, sPadState* pads, unsigned* keys);
 static void LiveActuator(int player, int actuator, float level);
 
 // ---- round FCAM: the free camera's inputs (pc/freecam.cpp; PlatInputSetFreeCam) -------------------------------------
@@ -654,12 +679,92 @@ static int HoldForLoad(void)
     return hold;
 }
 
+// ---- round C1: the side data of the pad cache's lines, the context, the rider-state stamp (input.h) ----------------
+
+enum { kCacheLines = 30 };          // cPadCache's ring (input/padcache.h)
+
+/** The stick axes' half-axis values (kAxisLX .. kAxisRY: the negative one, the positive one), as StateToValues. */
+static const unsigned char kHalfAxis[4][2] = {{20, 21}, {22, 23}, {16, 17}, {18, 19}};
+
+static sPlatPadLine gSide[kCacheLines][kPlatInputPlayers];  // EE thread only (the sample, the consume)
+static volatile int gContext = kPlatContextMenu;
+static volatile unsigned gRiderStamp;
+
+const sPlatPadLine* PlatInputLine(int line, int player)
+{
+    if (line < 0 || line >= kCacheLines || player < 0 || player >= kPlatInputPlayers)
+        return 0;
+    return &gSide[line][player];
+}
+
+void PlatInputLineCompose(const sPlatPadLine* side, unsigned keys, float* out)
+{
+    int v, a;
+    if (!side) {
+        memset(out, 0, kPlatInputValues * sizeof *out);
+        return;
+    }
+    for (v = 0; v < 16; v++)
+        out[v] = ((keys >> v) & 1) ? 1.0f : side->base[v];
+    for (a = 0; a < 4; a++) {
+        const int neg = kHalfAxis[a][0], pos = kHalfAxis[a][1];
+        const float key = (float)((keys >> pos) & 1) - (float)((keys >> neg) & 1);
+        const float base = side->base[pos] - side->base[neg];
+        const float m = key != 0.0f && fabsf(key) >= fabsf(base) ? key : base;
+        out[neg] = m < 0.0f ? -m : 0.0f;
+        out[pos] = m > 0.0f ? m : 0.0f;
+    }
+}
+
+int PlatInputContext(void)
+{
+    return __atomic_load_n(&gContext, __ATOMIC_RELAXED);
+}
+
+void PlatInputSetContext(int context)
+{
+    __atomic_store_n(&gContext, context, __ATOMIC_RELAXED);
+}
+
+unsigned PlatInputRiderStamp(void)
+{
+    return __atomic_load_n(&gRiderStamp, __ATOMIC_RELAXED);
+}
+
+void PlatInputRiderTick(void)
+{
+    __atomic_add_fetch(&gRiderStamp, 1u, __ATOMIC_RELAXED);
+}
+
+/** Round C1: keeps the side data of ring line @p line (-1: none) for @p player. */
+static void KeepSide(int line, int player, unsigned flags, unsigned keys, const float* base, const float* menu)
+{
+    sPlatPadLine* s;
+    if (line < 0 || line >= kCacheLines)
+        return;
+    s = &gSide[line][player];
+    s->valid = 1;
+    s->frame = gFrame;
+    s->stamp = PlatInputRiderStamp();
+    s->context = PlatInputContext();
+    s->flags = flags;
+    s->keys = keys;
+    memcpy(s->base, base, sizeof s->base);
+    memcpy(s->menu, menu, sizeof s->menu);
+}
+
 int PlatInputSample(int player, float* values, int maxValues)
 {
+    return PlatInputSampleLine(player, -1, values, maxValues);
+}
+
+int PlatInputSampleLine(int player, int line, float* values, int maxValues)
+{
     static sPadState last[kPlatInputPlayers];
-    sPadState st, live;
-    float v[kPlatInputValues];
-    int connected, n;
+    sPadState st, live, base, livePads;     // round C1: base, the inputs but the keys; livePads, the live ones
+    float v[kPlatInputValues], b[kPlatInputValues], pre[kPlatInputValues];
+    unsigned keys, liveKeys, flags = 0;
+    int connected, n, i;
 
     if (player < 0 || player >= kPlatInputPlayers)
         return 0;
@@ -674,8 +779,10 @@ int PlatInputSample(int player, float* values, int maxValues)
             HostLog("input", "pad frame %d (vblank %llu)", gFrame, HostVblankCount());
     }
     ScriptState(player, gFrame < 0 ? 0 : gFrame, &st);
+    ScriptSide(player, gFrame < 0 ? 0 : gFrame, &base, &keys);     // round C1: the side data
     if (gTestFrames[player] > 0) {      // round N3E: a test's press (PlatInputTestPress)
         st.buttons |= gTestButtons[player];
+        base.buttons |= gTestButtons[player];
         gTestFrames[player]--;
     }
     if (player == 0)
@@ -702,22 +809,37 @@ int PlatInputSample(int player, float* values, int maxValues)
         sScript = st;
         PlatPerfPadSample(gFrame, change);
     }
-    if (LiveState(player, &live)) {
+    if (LiveState(player, &live, &livePads, &liveKeys)) {
         MergeState(&st, &live);
+        MergeState(&base, &livePads);
+        keys |= liveKeys;
         connected = 1;
     }
-    if (!connected)
+    if (!connected) {
+        memset(v, 0, sizeof v);
+        KeepSide(line, player, 0, 0, v, v);
         return 0;
+    }
     if (gNeutral && player == 0) {      // round N3G: the presses the hold hides, for the presentation
         __atomic_fetch_or(&gNeutralPresses, st.buttons & ~gNeutralDown, __ATOMIC_RELAXED);
         gNeutralDown = st.buttons;
     }
-    if (gCapState != kCapIdle || gNeutral || gFreeCam || gFreeCamGuard)    // round K2: a rebinding's capture;
+    if (gCapState != kCapIdle || gNeutral || gFreeCam || gFreeCamGuard) {  // round K2: a rebinding's capture;
         memset(&st, 0, sizeof st);      // round N3F: an online pre-race; round FCAM: the free camera has the pad
+        memset(&base, 0, sizeof base);
+        keys = 0;
+        flags |= kPlatLineHeld;
+    }
     StateToValues(&st, v);
+    StateToValues(&base, b);
+    memcpy(pre, v, sizeof pre);
     PlatAnyInputSample(player, v, kPlatInputValues, gCapState != kCapIdle);  // round T1: the title's any input
     if (player == KeyboardPlayer() && !gNeutral && !gFreeCam && !gFreeCamGuard)
         PlatTextPadSample(v, kPlatInputValues);     // round K4: Esc on the game's keyboard is Previous (Triangle)
+    for (i = 0; i < kPlatInputValues; i++)
+        if (v[i] != pre[i])
+            b[i] = v[i];                // round C1: the two above are not the keys': the base's too
+    KeepSide(line, player, flags, keys, b, v);
     n = maxValues < kPlatInputValues ? maxValues : kPlatInputValues;
     memcpy(values, v, n * sizeof *values);
     return n;
@@ -884,6 +1006,8 @@ static float gRumbleScale = 1.0f;   // SSX3_RUMBLE: 0 off .. 1 full
 static SDL_SpinLock gLock;
 static sPadState gLive[kPlatInputPlayers];
 static int gLiveConnected[kPlatInputPlayers];
+static sPadState gLivePads[kPlatInputPlayers];  // round C1: gLive without the keys (the side data's base)
+static unsigned gLiveKeys[kPlatInputPlayers];   // round C1: the values the keys held (a bit per value)
 static sPadState gFreeLive;          // round FCAM: player 1's gamepads by position (PlatInputFreeCamPad)
 static int gFreeLiveOn;
 static float gActuator[kPlatInputPlayers][kPlatInputActuators];
@@ -891,11 +1015,13 @@ static sKeyBinding gKeyMap[kPlatInputValues + sizeof kExtraKeys / sizeof kExtraK
 static int gNumKeys;
 static int gPadSource[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};   // ePlatPadInput
 
-static int LiveState(int player, sPadState* st)
+static int LiveState(int player, sPadState* st, sPadState* pads, unsigned* keys)
 {
     int connected;
     SDL_LockSpinlock(&gLock);
     *st = gLive[player];
+    *pads = gLivePads[player];
+    *keys = gLiveKeys[player];
     connected = gLiveConnected[player];
     SDL_UnlockSpinlock(&gLock);
     return connected;
@@ -906,6 +1032,21 @@ static void LiveActuator(int player, int actuator, float level)
     SDL_LockSpinlock(&gLock);
     gActuator[player][actuator] = level;
     SDL_UnlockSpinlock(&gLock);
+}
+
+/** Round C1: the value (a bit, input.h's 0..23) key binding @p b drives: a button, or a stick's half-axis. */
+static unsigned BindingBit(const sKeyBinding* b)
+{
+    int v;
+    if (b->button) {
+        for (v = 0; v < 16; v++)
+            if (kValueButton[v] == b->button)
+                return 1u << v;
+        return 0;
+    }
+    if (b->axis < kAxisLX || b->axis > kAxisRY)
+        return 0;
+    return 1u << kHalfAxis[b->axis][b->value > 0.0f];
 }
 
 /** The lowest player no gamepad holds, or -1. */
@@ -1047,9 +1188,18 @@ int PlatInputKeysFor(int value, int* keys, int max)
     return n;
 }
 
+/**
+ * Round C1 (TODO's semicolon item): the semicolon key's binding name. SDL names it ";", which settings.ini reads as
+ * the start of a comment (host/plat/settings.c), so a binding to it came back empty after a restart (the default).
+ */
+static const char kSemicolonName[] = "Semicolon";
+
 static int ParseKeyName(const char* name)
 {
-    SDL_Scancode sc = name && *name ? SDL_GetScancodeFromName(name) : SDL_SCANCODE_UNKNOWN;
+    SDL_Scancode sc;
+    if (name && !SDL_strcasecmp(name, kSemicolonName))
+        return SDL_SCANCODE_SEMICOLON;
+    sc = name && *name ? SDL_GetScancodeFromName(name) : SDL_SCANCODE_UNKNOWN;
     return sc > SDL_SCANCODE_UNKNOWN && sc < SDL_SCANCODE_COUNT ? (int)sc : -1;
 }
 
@@ -1070,7 +1220,9 @@ static int ParsePadName(const char* name)
 static int InputName(int family, int input, char* buf, int size)
 {
     const char* name = 0;
-    if (family == kPlatBindKeys && input > SDL_SCANCODE_UNKNOWN && input < SDL_SCANCODE_COUNT)
+    if (family == kPlatBindKeys && input == SDL_SCANCODE_SEMICOLON)
+        name = kSemicolonName;          // round C1: a name settings.ini keeps
+    else if (family == kPlatBindKeys && input > SDL_SCANCODE_UNKNOWN && input < SDL_SCANCODE_COUNT)
         name = SDL_GetScancodeName((SDL_Scancode)input);
     else if (family == kPlatBindPad && input >= 0 && input < SDL_GAMEPAD_BUTTON_COUNT)
         name = SDL_GetGamepadStringForButton((SDL_GamepadButton)input);
@@ -1646,7 +1798,8 @@ static int PadButtons(const sPadRaw* pad, const int* source, sPadState* st)
 
 void PlatInputSdlUpdate(void)
 {
-    sPadState live[kPlatInputPlayers];
+    sPadState live[kPlatInputPlayers], pads[kPlatInputPlayers];    // round C1: pads, the gamepads alone
+    unsigned keyBits[kPlatInputPlayers];                            // round C1: the values the keys hold
     int connected[kPlatInputPlayers];
     float act[kPlatInputPlayers][kPlatInputActuators];
     sKeyBinding keys[sizeof gKeyMap / sizeof gKeyMap[0]];
@@ -1658,6 +1811,8 @@ void PlatInputSdlUpdate(void)
     if (gSdl)
         ReadLinks(links);           // round ST: the pads thread's view (pads come and go here)
     memset(live, 0, sizeof live);
+    memset(pads, 0, sizeof pads);
+    memset(keyBits, 0, sizeof keyBits);
     memset(connected, 0, sizeof connected);
     memset(&freeLive, 0, sizeof freeLive);
     SDL_LockSpinlock(&gLock);
@@ -1682,6 +1837,7 @@ void PlatInputSdlUpdate(void)
                 st->buttons |= keys[k].button;
             else
                 st->axis[keys[k].axis] += keys[k].value;    // opposite keys cancel
+            keyBits[gKeyboardPlayer - 1] |= BindingBit(&keys[k]);
         }
     }
     for (i = 0; gSdl && i < kMaxPads; i++) {
@@ -1694,6 +1850,7 @@ void PlatInputSdlUpdate(void)
         ReadStick(&gPads[i].raw, SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY, &st.axis[kAxisRX],
                   &st.axis[kAxisRY]);
         MergeState(&live[p], &st);
+        MergeState(&pads[p], &st);
         connected[p] = 1;
         Rumble(&gPads[i], act[p][0], act[p][1]);
         if (p == 0) {                   // round FCAM: the free camera reads player 1's pads by position
@@ -1704,6 +1861,8 @@ void PlatInputSdlUpdate(void)
     }
     SDL_LockSpinlock(&gLock);
     memcpy(gLive, live, sizeof live);
+    memcpy(gLivePads, pads, sizeof pads);
+    memcpy(gLiveKeys, keyBits, sizeof keyBits);
     memcpy(gLiveConnected, connected, sizeof connected);
     gFreeLive = freeLive;
     gFreeLiveOn = freeOn;
@@ -1744,6 +1903,24 @@ static void PhysicalState(const unsigned char* keys, int numKeys, unsigned long 
             st->buttons |= kPadDpad[k].bit;
 }
 
+static unsigned KeysMask(const unsigned char* keys, int numKeys)
+{
+    sKeyBinding map[sizeof gKeyMap / sizeof gKeyMap[0]];
+    unsigned mask = 0;
+    int n, i, k;
+    if (!numKeys)
+        return 0;
+    SDL_LockSpinlock(&gLock);
+    n = gNumKeys;
+    memcpy(map, gKeyMap, n * sizeof map[0]);
+    SDL_UnlockSpinlock(&gLock);
+    for (i = 0; i < numKeys; i++)
+        for (k = 0; k < n; k++)
+            if (map[k].key == keys[i])
+                mask |= BindingBit(&map[k]);
+    return mask;
+}
+
 #else /* !_WIN32: the headless host has the script only */
 
 static int ParseKeyName(const char* name)
@@ -1775,6 +1952,13 @@ static void PhysicalState(const unsigned char* keys, int numKeys, unsigned long 
     memset(st, 0, sizeof *st);
 }
 
+static unsigned KeysMask(const unsigned char* keys, int numKeys)
+{
+    (void)keys;
+    (void)numKeys;
+    return 0;
+}
+
 const char* PlatInputBindName(int family, const char* binding, int device, char* buf, int size)
 {
     (void)family;
@@ -1792,10 +1976,12 @@ int PlatInputPadSource(int value)
     return value >= 0 && value < 16 ? kDefault[value] : -1;
 }
 
-static int LiveState(int player, sPadState* st)
+static int LiveState(int player, sPadState* st, sPadState* pads, unsigned* keys)
 {
     (void)player;
     memset(st, 0, sizeof *st);
+    memset(pads, 0, sizeof *pads);
+    *keys = 0;
     return 0;
 }
 

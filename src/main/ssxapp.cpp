@@ -822,6 +822,7 @@ bool cSSXApp::preUpdate()
         for (i = 0; i < 2; i++) {
             int valueCount = cPadCache_numButtons(PadCache, i);
             void* values = cPadCache_buttonValues(PadCache, i);
+            PC_HOOK(pad_line, i, valueCount, values); // PC: the controls' filters on the line (pc/controls/state.cpp)
             cInputPad_update(InputPads[i], valueCount, values);
         }
         return true;

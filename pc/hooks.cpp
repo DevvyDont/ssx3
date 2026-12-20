@@ -67,7 +67,8 @@
 // music_pick (pc/musicorder.cpp, round SHF); options_sound_screen, options_sound_change (pc/options.cpp, round SHF).
 // music_songs, music_song_path, music_owned_songs, music_playlist_load, music_list_order, music_playlist_save,
 // music_playlist_created, music_preview, music_active_songs, music_ramp (pc/packmusic.cpp, rounds MI, MI2, MI3).
-// Hooks shared by several features dispatch here: tick_input, tick_end and snd_update.
+// Hooks shared by several features dispatch here: tick_input, tick_end and snd_update; pad_line dispatches here to
+// the controls' driver (pc/controls/state.cpp, round C1).
 #include "net/format.h"
 #include "net/jampickups.h"
 #include "net/freeride.h"
@@ -87,6 +88,8 @@ extern "C" void PlatCheatsTick(int resimulated);        // host/plat/cheats.cpp
 extern "C" void PcMonsterTricksSndUpdate(struct cSSXAudio* audio);  // pc/monstertricks.cpp
 extern "C" void PcFreeRideMusicSndUpdate(struct cSSXAudio* audio);  // pc/freeridemusic.cpp
 extern "C" void PcPackMusicSndUpdate(struct cSSXAudio* audio);     // pc/packmusic.cpp
+extern "C" void PcControlsTickEnd(struct cGame* game);              // pc/controls/state.cpp (round C1)
+extern "C" void PcControlsPadLine(int pad, int count, float* values);   // pc/controls/state.cpp (round C1)
 
 /**
  * tick_input (cGame::update, just before cAI::update): the console's rider changes kept by tick, so the replay makes
@@ -116,8 +119,9 @@ extern "C" void PcHook_tick_input(struct cGame* game)
 
 /**
  * tick_end (cGame::update, at the end of a simulated tick): a descriptor race's device pads put back (pc/net/race.cpp,
- * round N3G), a drop-in start's countdown (pc/net/dropin.cpp, round HB), the net session's hash and inputs
- * (pc/net/netgame.cpp,
+ * round N3G), the pad ports' rider states for the controls' filters (pc/controls/state.cpp, round C1: read only;
+ * re-simulated ticks too, the last one is the newest), a drop-in start's countdown (pc/net/dropin.cpp, round HB),
+ * the net session's hash and inputs (pc/net/netgame.cpp,
  * inert offline), the rollback's record or check of the tick's state hash
  * (pc/net/rollback.cpp); for a tick simulated the first time, the state hash line and the scripted stop
  * (pc/net/statehash.cpp), then a results tick's tables back (round RP1: after the hash, which reads the tables the
@@ -132,6 +136,7 @@ extern "C" void PcHook_tick_end(struct cGame* game)
         return;
     }
     PcRaceTickPadsBack();
+    PcControlsTickEnd(game);    // the pad ports' rider states (pc/controls/state.cpp, round C1; read only)
     PcNetDropInTickEnd(game);   // a drop-in start's countdown (pc/net/dropin.cpp, round HB; re-simulated too)
     PcNetTickEnd(game);
     PcTracksSoundsTick(game);   // Tricky's delayed script sounds (pc/tracks/sounds.cpp): presentation only
@@ -147,6 +152,19 @@ extern "C" void PcHook_tick_end(struct cGame* game)
     PcStateHashTickEnd(game);
     PcRaceTickTablesOut();      // a results tick's tables, after its hash (pc/net/race.cpp, round RP1)
     PcRaceTickEnd(game);
+}
+
+/**
+ * pad_line (cSSXApp::preUpdate, for each of the two ports just before cInputPad::update takes the consumed line): the
+ * controls' consume-time filters (pc/controls/state.cpp, round C1: the context, the side data; no filter yet, the line
+ * passes through). Never in a re-simulated tick: rollback replays recorded pads and does not run preUpdate.
+ * @param pad     the port (0 player 1, 1 player 2)
+ * @param count   the line's values (0: no device in the port)
+ * @param values  the line (24 floats in the pad cache's ring), written in place
+ */
+extern "C" void PcHook_pad_line(int pad, int count, void* values)
+{
+    PcControlsPadLine(pad, count, (float*)values);
 }
 
 /**

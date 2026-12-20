@@ -139,6 +139,11 @@ PC_HOOK_DECL(tick_input, (struct cGame* game));
  * the AI bucket merged): the state the next tick starts from. Round N0b: the per-tick state hash and the scripted
  * runs' clean stop (pc/net/statehash.cpp, SSX3_STATE_HASH, SSX3_EXIT_TICK); later the rollback's tick boundary. */
 PC_HOOK_DECL(tick_end, (struct cGame* game));
+/* cSSXApp::preUpdate, for each of the two ports, just before cInputPad::update takes the consumed pad line (@p count
+ * values at @p values, in the pad cache's ring; count 0: no device in the port): the controls' consume-time filters
+ * (round C1, pc/controls/state.cpp; docs/port/CONTROLS.md 1.3): the menu layout, the keyboard's Spin layer and the
+ * punch guard write the line in place, with the rider state after the last tick; none on, it passes through. */
+PC_HOOK_DECL(pad_line, (int pad, int count, void* values));
 /* cGame::update's entry, once per game frame (each update after cSSXApp::preUpdate fed the pads): online rollback's
  * frame boundary (pc/net/rollback.cpp, SSX3_ROLLBACK / SSX3_SYNCTEST): the frame's record, the snapshot, the sync
  * test's rollback and re-simulation. Off: returns at once. */

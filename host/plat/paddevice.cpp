@@ -11,6 +11,7 @@
 #endif
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
+#include "input/padcache.h"
 #include "input/ps2pad.h"
 #include "placementnew.h"
 #pragma clang diagnostic pop
@@ -19,6 +20,8 @@
 #include "input.h"
 
 #include "arena.h"                 // PlatHostObjectAlloc (round N0E)
+
+extern void* PadCache;              // the game's cPadCache (input/padcache.h)
 
 /**
  * cPCPadDevice: one player's controller (input.h): a gamepad, the keyboard and the script merged by input.c into the
@@ -49,10 +52,19 @@ cPCPadDevice::~cPCPadDevice()
     PlatInputSetActuator(mPlayer, 1, 0.0f);
 }
 
-/** cPadCache::cacheInput, once per vblank tick: the player's 24 values, or 0 when nothing is connected for it. */
+/**
+ * cPadCache::cacheInput, once per vblank tick: the player's 24 values, or 0 when nothing is connected for it. Round
+ * C1: plat/input keeps the sample's side data by the ring line cacheInput fills (CacheWritePos, which it advances
+ * after every device), so the consume (cSSXApp::preUpdate's pad_line, at CacheReadPos) finds it.
+ */
 int cPCPadDevice::sampleButtons(float* values, int maxValues)
 {
-    return PlatInputSample(mPlayer, values, maxValues);
+    const cPadCache* cache = (const cPadCache*)PadCache;
+    int line = -1;
+    if (cache && cache->CacheWritePos < 30 && mPlayer < 4
+        && values == cache->InputCache[cache->CacheWritePos][mPlayer].Buttons)
+        line = (int)cache->CacheWritePos;
+    return PlatInputSampleLine(mPlayer, line, values, maxValues);
 }
 
 int cPCPadDevice::numActuators()

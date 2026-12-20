@@ -165,7 +165,7 @@ void PlatInputCaptureEnd(void);
 /**
  * Samples one player (cPCPadDevice::sampleButtons, on the EE thread that runs the vblank tick). Player 0's call also
  * advances the script's frame. @return the number of values written (kPlatInputValues), or 0 when no device is
- * connected for @p player (the game's "no pad in this port")
+ * connected for @p player (the game's "no pad in this port"). Round C1: PlatInputSampleLine with no ring line.
  */
 int PlatInputSample(int player, float* values, int maxValues);
 
@@ -255,6 +255,73 @@ int PlatInputSdlEvent(const void* sdlEvent);
 void PlatInputSdlUpdate(void);
 /** Releases every key the keyboard pad holds (plat/console opening: its keys must not stay held for the game). */
 void PlatInputReleaseKeys(void);
+
+// ---- round C1: the consumed pad line (docs/port/CONTROLS.md 1.3 and 12) -------------------------------------------
+//
+// The game samples the pads into cPadCache's 30-line ring at the vblank and consumes one line per logic step
+// (cSSXApp::preUpdate). The controls' filters (the menu layout, the keyboard's Spin layer, the punch guard) run when
+// a line is consumed, in the hook pad_line (pc/controls/state.cpp), with the rider's state after the last tick. What
+// they need of the sample is kept here, per ring line and player: the side data below, written by the sample of that
+// line. Nothing here changes a sample: the line in the ring is today's.
+
+/** The game's context for the pad (CONTROLS.md 3): its menus, or gameplay (a rider the bindings drive). */
+enum ePlatInputContext { kPlatContextMenu = 0, kPlatContextGameplay = 1 };
+
+/** Side data flags. */
+enum {
+    kPlatLineHeld = 1               ///< the sample was held neutral (a capture, an online pre-race, the free camera)
+};
+
+/**
+ * What plat/input knew of one player's sample of one ring line (CONTROLS.md 1.3). A line is made of the keys bound
+ * to the 24 values (the keyboard player's live keys and the script's key= items) and every other source (gamepads,
+ * the script's other items, a test's press, the title's any input, the on-screen keyboard's Esc): @c keys and
+ * @c base. PlatInputLineCompose makes the line from them again, with any key mask.
+ */
+typedef struct sPlatPadLine {
+    int valid;                      ///< written by the sample of this line (0: never sampled)
+    int frame;                      ///< the pad frame of the sample (PlatInputFrame)
+    unsigned stamp;                 ///< the rider-state stamp at the sample (PlatInputRiderStamp)
+    int context;                    ///< the context at the sample (PlatInputContext: the line consumed before it)
+    unsigned flags;                 ///< kPlatLine*
+    unsigned keys;                  ///< bit v: a key bound to value v (0..23) was down
+    float base[kPlatInputValues];   ///< the line from every source but those keys
+    float menu[kPlatInputValues];   ///< the line as the menus read it (round C1: the line itself; round C2's layout)
+} sPlatPadLine;
+
+/**
+ * The side data of ring line @p line (cPadCache::CacheReadPos at the consume, 0..29) for @p player, or 0 for an index
+ * out of range. Only the EE thread (the sample and the consume) reads and writes it.
+ */
+const sPlatPadLine* PlatInputLine(int line, int player);
+
+/**
+ * The line made of @p side's base and the keys @p keys (a key mask as sPlatPadLine::keys): a button held by a key
+ * reads 1; per stick axis the keys give -1, 0 or 1 (opposite keys cancel) and the larger magnitude of theirs and the
+ * base's wins (the keys on a tie). With @p keys = side->keys it is the sampled line, but where a script's stick item
+ * and a key hold one axis at the same magnitude, or two keys bound to one half-axis meet the opposite one.
+ * @param out 24 values
+ */
+void PlatInputLineCompose(const sPlatPadLine* side, unsigned keys, float* out);
+
+/**
+ * cPCPadDevice::sampleButtons (paddevice.cpp): PlatInputSample into ring line @p line (cPadCache::CacheWritePos, the
+ * line cacheInput fills; -1: unknown, no side data), keeping its side data.
+ */
+int PlatInputSampleLine(int player, int line, float* values, int maxValues);
+
+/** The context of the line consumed last (ePlatInputContext; kPlatContextMenu before the first). Any thread. */
+int PlatInputContext(void);
+/** pc/controls/state.cpp, at each consumed line (before its filters): the context the game is in now. */
+void PlatInputSetContext(int context);
+
+/**
+ * The rider-state stamp: pc/controls/state.cpp bumps it at each tick's end, re-simulated ticks too, once it has
+ * published the riders' states (PlatInputRiderTick). A line whose side data holds an older stamp than the consume's
+ * was sampled before the last tick ran: a filter run at the sample would have seen an older rider state.
+ */
+unsigned PlatInputRiderStamp(void);
+void PlatInputRiderTick(void);
 
 #ifdef __cplusplus
 }
