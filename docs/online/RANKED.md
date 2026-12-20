@@ -20,6 +20,11 @@ stays, behind a hub option. Section 19 has the rules; they replace the sections 
 heavy favourite with no floor left, so the pull could turn a lopsided first place into a loss (the box's 1v1 Jams:
 the winner -10 .. -3 five times running). A capped sole first now gains +1 to +5; nothing else changes. Section 22.
 
+**Round RP2 (2026-12-20): RP follows the half you finished in** (the user's answer to Q-RP2). Any place above the
+middle gains at least +1 and any below it loses at least 1, whatever the pull and the lobby's strength; only the exact
+middle swings; the hidden rating's update is unchanged. No inflation, a wider spread (the best quarter 6-19 RP further
+above its target), the accuracy unchanged; no counterweight recommended (Q-RP3). Section 23.
+
 **What the design decides on its own, and the user may overrule** (each with its section): the rating model,
 Weng-Lin's Bradley-Terry instead of v0's Plackett-Luce (3.2; Q-R9); the visible points' formula and constants, lam
 0.75 since v2 (3.3); Champion's gate and "ranks among N riders" for a small ladder (3.1); five placement matches
@@ -268,21 +273,25 @@ After each rated match, a placed rider's RP change is
   by W x (1 - lam) x e a match, which the pull settles at W x (1 - lam) x e / alpha above (or below) the rating:
   half a division for a favourite at lam 0.5 (the review's S8). At 0.75 the best quarter sits +20 RP above its
   rating, not +34 (the seeds' spread +-2), with the same error (11.5); a first place against a weaker lobby is
-  worth a little less (8 % of sole wins under +8, not 7 %).
+  worth a little less (8 % of sole wins under +8, not 7 %). (Round RP2's halves: +30, 23.2.)
 - **The pull: alpha = 0.15** of the gap between RP and where the hidden rating points (target, 3.1). A rider whose
   RP is below their rating climbs faster, and RP can't drift from the rating for long (no inflation: 11.4).
 - **Clamps:** a sole first place gains at least +3, a last place loses at least 3, no step beyond 60, never below 0.
   At 0 RP a loss costs nothing, and below mu 6.25 the target is 0, so a very weak rider's improvement doesn't show
   until they pass it (rare with the simulated spread; the review's nit 5). v3's gap rule (19.2): a heavy favourite's
-  sole first gains +1 to +5 instead (round RP, 22).
+  sole first gains +1 to +5 instead (round RP, 22). **Round RP2 (23):** any place above the middle (s > 0) gains at
+  least +1 and any below it (s < 0) loses at least 1 (at 0 RP nothing); the exact middle (s = 0) is not clamped.
 - **Zero-sum before the pull:** s and e each sum to 0 over a match, so a match moves points between its riders; the
-  pull follows the hidden ratings (11.4: the mean RP moves by under 10 over 110 matches).
+  pull follows the hidden ratings (11.4: the mean RP moves by under 10 over 110 matches). Round RP2's halves add to
+  the top half's results and take from the bottom half's where they bind; over a population that cancels (no
+  inflation) and widens the spread around the targets (23.2).
 - **Shown in two parts** (v2; the review's nit 2): the results show the total change, and the match's detail shows
-  "place +18, catch-up -6": the first term, rounded, and the rest of the change (the pull and any clamp), so the
-  two always add up. In the simulation's 3-6-human lobbies about 10 % of placed results gain for a place below the
-  middle or lose for one above it (11.5; never with 3 humans or in a 1v1, thanks to the clamps), always because of
-  the pull or the lobby's strength; the split says which. (Round RP, 22.5: in the alpha's random lobbies early in a
-  season it is 19-23 % above the middle and 33-39 % below, about half of it the pull's.)
+  "place +18, catch-up -6": the first term, rounded (round RP2: held to the place's half, +1 at least above the
+  middle and -1 at most below it), and the rest of the change (the pull and any clamp), so the two always add up.
+  Before round RP2, in the simulation's 3-6-human lobbies about 10 % of placed results gained for a place below the
+  middle or lost for one above it (11.5; never with 3 humans or in a 1v1, thanks to the clamps), always because of
+  the pull or the lobby's strength. (Round RP, 22.5: in the alpha's random lobbies early in a season 19-23 % above the
+  middle and 33-39 % below, about half of it the pull's.) Since round RP2 none do (23).
 
 **Worked examples** (ranked_sim.py `examples`; settled ratings, sigma 3; you first, then the others):
 
@@ -294,7 +303,7 @@ After each rated match, a placed rider's RP change is
 | even, 1v1 (Showoff) | 2 | +0.00 | +18 / -18 |
 | you 2 divisions above the others (mu 30 vs 25) | 3 | +0.33 | +15 / -5 / -25 |
 | you 2 divisions below the others (mu 20 vs 25) | 3 | -0.33 | +25 / +5 / -15 |
-| you 2 divisions above (6 humans) | 6 | +0.33 | +20 / +9 / -1 / -12 / -22 / -32 |
+| you 2 divisions above (6 humans) | 6 | +0.33 | +20 / +9 / +1 / -12 / -22 / -32 |
 | even, your RP 150 below where your rating points | 3 | +0.00 | +42 / +22 / -3 |
 | even, your RP 150 above where your rating points | 3 | +0.00 | +3 / -22 / -42 |
 | 1v1, you 2 divisions below your rival | 2 | -0.33 | +22 / -14 |
@@ -999,7 +1008,9 @@ exact and 3 is a whole tier.
 **Every number is the mean over seeds 1-3** (40 repetitions each), then **+- half their range** when the seeds
 differ (v2; the review's S7): a difference between two rows smaller than that is noise. Rows that compare variants
 (models, placements, resets, the points' constants, tau) see the same simulated riders. Every table uses v2's
-parameters unless its row says otherwise. The tables are the simulation's output, pasted.
+parameters unless its row says otherwise. The tables are the simulation's output, pasted. **Round RP2 (23.4):** with
+the halves rule `all` moves 11.5's sweep beyond its noise (the chosen row's top offset +20 -> +30, sign flips 0 %)
+and a few cells elsewhere at or within it; 11.1-11.8 keep round RP's rule's tables, and 23.4 has what moved.
 
 ### 11.1 The visible points' worked examples
 In 3.3 (deterministic: no seeds).
@@ -1808,7 +1819,8 @@ solo unrated, the setting to hide ranks, the gap rule. The rest was decided by m
 - **The gap rule:** when the model gave the winner P >= 0.95 of finishing ahead of every other rated human, their
   change is capped at **+5** in total (the pull included, the +3 minimum dropped). The losers' side follows 3.3.
   *Round RP (22):* a sole first under the cap still gains at least **+1**, so a win never loses points; a first
-  place shared with another rider (a tie) gets no floor.
+  place shared with another rider (a tie) gets no floor. *Round RP2 (23):* any place above the middle gains at least
+  +1 and any below it loses at least 1; the exact middle is free.
 - **Private lobbies: the boosting guard.** In a private lobby, farming a weaker rider already pays almost nothing.
   The risk is the other way: a strong friend losing on purpose, since upsets pay a lot. So, for each pair of
   riders, only the **first 5 private-lobby results a day** between them count. Bradley-Terry's update is a sum over
@@ -2170,11 +2182,14 @@ coordinator's copy are unknown, and a dry run lists them.
    the no-show penalty rows) and its code: not built. Not recommended.
 
 ### 22.7 Questions for the user
-- **Q-RP1, existing RP:** 22.6's options. Recommended: 2. Until the user answers, 1 (nothing changes).
-- **Q-RP2, the middle places:** 3.3 lets the pull or the lobby's strength turn a middle place's sign (19-23 % above
+- **Q-RP1, existing RP:** 22.6's options. **Decided (the user, 2026-12-20): 1, leave as is** (no replay; a later
+  season replay recomputes the past with the rules then in force, accepted).
+- **Q-RP2, the middle places** (**decided 2026-12-20:** RP rises for any place above the middle and falls for any
+  below it; only the exact middle swings with the lobby and the hidden rating, which keeps its own update: round RP2): 3.3 lets the pull or the lobby's strength turn a middle place's sign (19-23 % above
   the middle, 33-39 % below, in the alpha's lobbies: 22.5). Keep (recommended: a rider's 2nd of 6 against a much
   weaker lobby is a result below what the ratings expected), or never let the pull alone turn it (0 at least above
-  the middle when the place term is positive, 0 at most below when it is negative)? Not built.
+  the middle when the place term is positive, 0 at most below when it is negative)? Not built. **Built as the user
+  decided: round RP2, section 23.**
 
 ### 22.8 Checks
 - `hub_stub.py --self-test`: every suite OK (exit 0), the rated suite's part 7b included. `ranked_sim.py self-test`:
@@ -2189,3 +2204,219 @@ coordinator's copy are unknown, and a dry run lists them.
 - The website's fixture (`hub_stub.py --fixture --fixture-packs`): its ratings and rating events are the same before
   and after (no capped win below +1 in it), so web/build.sh's data doesn't move.
 - The box: untouched; its numbers are the coordinator's read-only copy of the rows (no names or ids).
+
+## 23. Round RP2: RP follows the half you finished in (the user's rule, 2026-12-20)
+
+The user's answer to Q-RP2 (22.7), paraphrased: the visible rating (RP) only ever rises for a rider in the top half of
+the placings and always falls for one in the bottom half; the exact middle can swing either way, with the lobby's
+strength and the hidden rating. The hidden rating (mu, sigma) keeps adjusting however is best for skill, since nobody
+sees it; RP is nudged toward it, but its direction always matches how the rider placed. Being 2nd of 6 when heavily
+favoured and still losing points feels bad. With Q-RP1 (22.6): existing riders' RP stays as it is, with no effective
+date (a later replay of the season recomputes the past with the rules then in force).
+
+### 23.1 The rule (fork tools/online: hub_stub.py `rp_points`, ranked_sim.py `points`)
+With s the place score among the n rated humans (3.3; tied places share their mean):
+- **s > 0, above the middle: the change is +1 at least.**
+- **s < 0, below the middle: -1 at most**, except that RP never goes below 0 (at 0 a loss still costs nothing).
+- **s = 0, the exact middle** (3rd of 5, 2nd of 3, or ties averaging to it, such as two riders tied 2nd of 4): **not
+  clamped**, as before: the lobby's strength and the pull decide (a favourite above its target loses, an underdog
+  below it gains).
+- **The stricter clamps stay:** a sole first gains +3 at least, a heavy favourite's capped one +1 to +5 (19.2: round
+  RP's `gap_min` is now implied by the rule; it stays its own parameter), a last place loses 3 at least, no step
+  beyond 60, never below 0. A 1v1 and 3 humans change in practice not at all: their places are a first, a last or
+  the exact middle (ties happen only for last, or as a 1v1's draw).
+- **The order in `rp_points`:** the formula, rounded; the gap rule's +5 cap; the sole first's minimum; the halves (+1,
+  -1); the last place's -3; the 60 step; the 0 floor.
+- **The hidden rating's update is unchanged** (3.2), and so is the pull: every result still carries alpha (target -
+  RP); the rule only holds a result at +1 or -1 where the pull or the lobby's strength would turn it the wrong way.
+- **A season parameter:** `half_min` 1 (the hub's RANKED_PARAMS and ranked_sim's Params; None gives round RP's rule,
+  for comparisons). The alpha season's stored parameters lack it, so it takes the default: on for the alpha season's
+  matches from the deploy on, and in any replay of the season (Q-RP1: no effective date). A season opened later
+  stores it. ranked_audit.py replays with ranked_sim's rule, so on a file rated before the deploy it reports the
+  matches where a middle place turned.
+- **The two parts shown** (3.3's "place +X, catch-up -Y"): the place part is the formula's first term, rounded,
+  **held to the place's half** (+1 at least above the middle, -1 at most below it), so the lobby's strength never
+  shows a 2nd of 6 as a loss; the catch-up part is the rest (the pull and any clamp), and the two add up as before.
+  A favourite's 2nd of 6 with its RP above the target (place term -2, pull -8) shows "+1 (place +1, catch-up +0)",
+  not "(place -2, catch-up +3)", whose +3 would read as an RP below the skill. The website (ProfileText's
+  RecentChange) and the game's Last match panel show the stored parts and need no change; past rating events keep
+  theirs.
+
+What a rider sees (ranked_sim.py `signs`; settled riders, sigma 1.75, against equal others at mu 25; each cell round
+RP / round RP2; "50 above": the RP 50 above where the hidden rating points, as an upset or a DNF leaves it):
+
+| Lobby | you (mu) | your RP | your e | 1st | 2nd | 3rd | 4th | 5th | 6th |
+|---|---|---|---|---|---|---|---|---|---|
+| 6 humans | 35 | on target | +0.65 | +16 / +16 | +2 / +2 | -11 / +1 | -24 / -24 | -37 / -37 | -51 / -51 |
+| 6 humans | 35 | 50 above | +0.65 | +8 / +8 | -5 / +1 | -18 / +1 | -32 / -32 | -45 / -45 | -58 / -58 |
+| 6 humans | 40 | 50 above | +0.83 | +4 / +4 | -10 / +1 | -23 / +1 | -36 / -36 | -50 / -50 | -60 / -60 |
+| 6 humans | 15 | on target | -0.65 | +51 / +51 | +37 / +37 | +24 / +24 | +11 / -1 | -2 / -2 | -16 / -16 |
+| 6 humans | 15 | 50 below | -0.65 | +58 / +58 | +45 / +45 | +32 / +32 | +18 / -1 | +5 / -1 | -8 / -8 |
+| 6 humans | 10 | 50 below | -0.83 | +60 / +60 | +50 / +50 | +36 / +36 | +23 / -1 | +10 / -1 | -4 / -4 |
+| 5 humans | 35 | 50 above | +0.65 | +7 / +7 | -8 / +1 | -23 / -23 | -38 / -38 | -53 / -53 | - |
+| 5 humans | 15 | 50 below | -0.65 | +53 / +53 | +38 / +38 | +23 / +23 | +8 / -1 | -7 / -7 | - |
+| 4 humans | 35 | 50 above | +0.65 | +5 / +5 | -12 / +1 | -30 / -30 | -48 / -48 | - | - |
+| 4 humans | 15 | 50 below | -0.65 | +48 / +48 | +30 / +30 | +12 / -1 | -5 / -5 | - | - |
+
+### 23.2 Zero-sum, inflation and drift
+3.3's "zero-sum before the pull" and 11.4's "no inflation" rested on the pull settling every rider's RP at a steady
+offset from its target. The halves change that on each side: they lift exactly the results where the pull or the
+lobby's strength pointed against the place (a favourite's 2nd or 3rd of 6 with its RP above the target gains +1
+instead of losing 5 to 23; an underdog's 4th or 5th of 6 below its target loses 1 instead of gaining 5 to 23). So RP
+now comes down only in results below the middle and goes up only in results above it. A strong rider whose hidden
+rating drops (a DNF or an upset: sigma stays near 5 in lopsided lobbies, 22.2) and who keeps finishing in the top
+half keeps its RP above the target until a result below the middle; the pull no longer settles a top-half favourite at
+its target. Across a lobby the lifts (mostly favourites') and the cuts (mostly underdogs') cancel on average: no
+inflation, a wider spread.
+
+Measured (`ranked_sim.py signs`, also in `all`; `--reps 40 --seeds 3`; the rules on the same simulated riders):
+- **Signs:** under round RP 19-23 % of the results above the middle lost points and 29-39 % of those below it gained;
+  under round RP2 none. The rule holds 23-29 % of the results above the middle at +1 and 35-42 % of those below it at
+  -1 (round RP: 1-4 %, by chance). The exact middle, the firsts and the lasts: unchanged.
+- **Inflation: none.** The mean of RP minus the target over every placed rider moves by under 1.5 RP (the seeds'
+  spread 0.5-1.7). A season's mean RP (11.4, fixed skills) is the same at 40, 80 and 150 matches (12 riders: 744 /
+  741 / 738 against 745 / 741 / 738) and 4-5 lower at 10: a newly placed rider below its target no longer gains for a
+  place below the middle.
+- **Drift:** the best quarter sits 6-19 RP further above its target (+25 .. +55 in the alpha-sized populations, was
+  +18 .. +37) and the worst quarter 4-15 further below; the mean gap grows by 4-9 RP, and the share of riders shown
+  another division than their hidden rating's by 1-6 points. In matched queues of settled riders (11.5's sweep,
+  23.4) the best quarter sits +30 above its target (+-3), not +20.
+- **It doesn't grow:** over six weeks the offset is smaller than over two (+30 against +42), as under round RP (+21
+  against +28): the ratings settle.
+- **Accuracy:** the division error against the riders' true skill doesn't move (0.63-1.25 against 0.63-1.28, within
+  the seeds' spread; 11.5: 0.65 at 80 matches under both). RP lagging a hidden rating that one DNF dropped is no
+  further from the true skill: the drop was mostly noise.
+
+The census (8 or 12 riders, true skills spread 1-3 beta, 14 days (one row 42) online with chance 0.6, 6 rounds a day
+of random groups: Race 2-6 humans; Trick half Showoff 1v1, half Jam 2-6; DNFs 3 %, leavers 1 %; placed results only.
+"Lost": a change below +1 for a sole first; "gained": above 0 for a last place; above / below the middle: 4-6 humans,
+in brackets the part the pull or a clamp turned, the place term alone keeping the place's sign; "held": a change of
+exactly +1 above the middle, -1 below it; the middle: 3rd of 5 or a tie at the middle. The counterweight: 23.3):
+
+| Ladder | riders, spread, days | rule | sole firsts that lost | lasts that gained | above the middle: lost | ... held at +1 | below the middle: gained | ... held at -1 | the middle: gained / lost |
+|---|---|---|---|---|---|---|---|---|---|
+| Race | 8, 1 beta, 14 | round RP | 0.0% | 0.0% | 20.6% +-0.3 (10.1% +-1.1) | 2.1% +-0.2 | 34.1% +-0.6 (18.5% +-1.4) | 2.3% +-0.7 | 57% +-1 / 40% +-1 |
+| Race | 8, 1 beta, 14 | round RP2 | 0.0% | 0.0% | 0.0% (0.0%) | 25.5% +-0.5 | 0.0% (0.0%) | 39.3% +-1.2 | 57% +-1 / 40% +-1 |
+| Race | 8, 1 beta, 14 | RP2 + counterweight | 0.0% | 0.0% | 0.0% (0.0%) | 24.9% +-0.7 | 0.0% (0.0%) | 37.8% +-1.4 | 57% +-1 / 41% +-1 |
+| Race | 8, 3 beta, 14 | round RP | 0.0% | 0.0% | 22.0% +-1.7 (11.8% +-1.8) | 2.3% +-0.1 | 39.1% +-1.5 (18.9% +-0.4) | 3.6% +-0.1 | 58% +-1 / 39% +-2 |
+| Race | 8, 3 beta, 14 | round RP2 | 0.0% | 0.0% | 0.0% (0.0%) | 27.8% +-2.3 | 0.0% (0.0%) | 41.8% +-1.5 | 59% +-1 / 38% +-2 |
+| Race | 8, 3 beta, 14 | RP2 + counterweight | 0.0% | 0.0% | 0.0% (0.0%) | 27.5% +-2.0 | 0.0% (0.0%) | 40.7% +-1.6 | 58% +-1 / 38% +-1 |
+| Race | 12, 2 beta, 14 | round RP | 0.0% | 0.0% | 23.3% +-0.5 (11.8% +-0.6) | 2.5% +-0.3 | 38.7% +-1.9 (18.1% +-0.7) | 2.9% +-0.3 | 59% +-0 / 38% +-1 |
+| Race | 12, 2 beta, 14 | round RP2 | 0.0% | 0.0% | 0.0% (0.0%) | 29.4% +-1.3 | 0.0% (0.0%) | 41.0% +-1.8 | 59% +-0 / 38% +-0 |
+| Race | 12, 2 beta, 14 | RP2 + counterweight | 0.0% | 0.0% | 0.0% (0.0%) | 28.7% +-1.2 | 0.0% (0.0%) | 39.7% +-1.9 | 59% +-0 / 38% +-0 |
+| Race | 8, 1 beta, 42 | round RP | 0.0% | 0.0% | 22.0% +-0.8 (10.2% +-0.2) | 2.7% +-0.1 | 28.9% +-1.8 (13.3% +-0.8) | 2.7% +-0.2 | 52% +-1 / 45% +-1 |
+| Race | 8, 1 beta, 42 | round RP2 | 0.0% | 0.0% | 0.0% (0.0%) | 28.4% +-1.4 | 0.0% (0.0%) | 34.9% +-1.7 | 52% +-1 / 45% +-1 |
+| Race | 8, 1 beta, 42 | RP2 + counterweight | 0.0% | 0.0% | 0.0% (0.0%) | 26.4% +-1.3 | 0.0% (0.0%) | 32.9% +-1.9 | 52% +-1 / 45% +-1 |
+| Trick | 8, 1 beta, 14 | round RP | 0.0% | 0.0% | 18.8% +-0.9 (9.3% +-0.7) | 1.3% +-0.6 | 33.3% +-0.7 (17.4% +-1.3) | 2.7% +-0.5 | 60% +-3 / 38% +-4 |
+| Trick | 8, 1 beta, 14 | round RP2 | 0.0% | 0.0% | 0.0% (0.0%) | 22.7% +-1.3 | 0.0% (0.0%) | 38.9% +-1.3 | 60% +-3 / 38% +-4 |
+| Trick | 8, 1 beta, 14 | RP2 + counterweight | 0.0% | 0.0% | 0.0% (0.0%) | 22.3% +-1.2 | 0.0% (0.0%) | 37.2% +-0.8 | 59% +-3 / 39% +-3 |
+| Trick | 8, 3 beta, 14 | round RP | 0.0% | 0.0% | 20.1% +-2.1 (9.6% +-1.2) | 2.4% +-0.1 | 38.9% +-2.1 (18.8% +-1.5) | 3.0% +-0.5 | 56% +-4 / 40% +-3 |
+| Trick | 8, 3 beta, 14 | round RP2 | 0.0% | 0.0% | 0.0% (0.0%) | 25.7% +-2.6 | 0.0% (0.0%) | 39.8% +-1.5 | 57% +-3 / 40% +-3 |
+| Trick | 8, 3 beta, 14 | RP2 + counterweight | 0.0% | 0.0% | 0.0% (0.0%) | 25.7% +-2.6 | 0.0% (0.0%) | 38.4% +-1.9 | 56% +-3 / 40% +-3 |
+| Trick | 12, 2 beta, 14 | round RP | 0.0% | 0.0% | 21.5% +-1.5 (10.0% +-0.5) | 2.2% +-0.2 | 38.1% +-0.7 (18.9% +-1.3) | 2.8% +-0.5 | 59% +-1 / 38% +-1 |
+| Trick | 12, 2 beta, 14 | round RP2 | 0.0% | 0.0% | 0.0% (0.0%) | 26.9% +-1.4 | 0.0% (0.0%) | 40.4% +-0.2 | 59% +-1 / 38% +-1 |
+| Trick | 12, 2 beta, 14 | RP2 + counterweight | 0.0% | 0.0% | 0.0% (0.0%) | 26.8% +-1.2 | 0.0% (0.0%) | 39.3% +-0.3 | 59% +-1 / 39% +-1 |
+
+The drift at the end of the same runs (RP minus the hidden rating's target: the quarter of riders with the best true
+skill, the worst quarter, every placed rider, and its mean size; "another division": placed riders whose shown
+division isn't their hidden rating's; the division error against the true one, as 11.8):
+
+| Ladder | riders, spread, days | rule | best quarter's RP - target | worst quarter's | every rider's (mean) | mean size | another division | division error |
+|---|---|---|---|---|---|---|---|---|
+| Race | 8, 1 beta, 14 | round RP | +28 +-3 | -20 +-5 | +0.4 +-0.6 | 28 +-1 | 28% +-1 | 0.84 +-0.02 |
+| Race | 8, 1 beta, 14 | round RP2 | +42 +-7 | -35 +-7 | -0.0 +-1.5 | 35 +-2 | 32% +-2 | 0.87 +-0.01 |
+| Race | 8, 1 beta, 14 | RP2 + counterweight | +35 +-6 | -28 +-6 | +0.3 +-1.6 | 31 +-2 | 27% +-2 | 0.86 +-0.02 |
+| Race | 8, 3 beta, 14 | round RP | +37 +-8 | -13 +-2 | +5.6 +-1.1 | 28 +-4 | 30% +-2 | 1.28 +-0.09 |
+| Race | 8, 3 beta, 14 | round RP2 | +49 +-9 | -20 +-3 | +6.7 +-1.7 | 35 +-5 | 36% +-2 | 1.25 +-0.07 |
+| Race | 8, 3 beta, 14 | RP2 + counterweight | +45 +-9 | -17 +-2 | +6.5 +-1.7 | 32 +-5 | 32% +-2 | 1.26 +-0.07 |
+| Race | 12, 2 beta, 14 | round RP | +36 +-3 | -17 +-3 | +4.0 +-0.9 | 29 +-0 | 24% +-2 | 0.84 +-0.02 |
+| Race | 12, 2 beta, 14 | round RP2 | +55 +-3 | -29 +-5 | +5.3 +-1.2 | 38 +-1 | 30% +-2 | 0.80 +-0.01 |
+| Race | 12, 2 beta, 14 | RP2 + counterweight | +49 +-3 | -24 +-5 | +5.4 +-1.2 | 34 +-1 | 26% +-3 | 0.82 +-0.01 |
+| Race | 8, 1 beta, 42 | round RP | +21 +-1 | -17 +-1 | +1.2 +-0.2 | 16 +-0 | 18% +-1 | 0.63 +-0.02 |
+| Race | 8, 1 beta, 42 | round RP2 | +30 +-2 | -25 +-2 | +1.4 +-0.8 | 21 +-0 | 23% +-0 | 0.63 +-0.03 |
+| Race | 8, 1 beta, 42 | RP2 + counterweight | +20 +-2 | -14 +-3 | +1.3 +-0.9 | 14 +-1 | 13% +-2 | 0.62 +-0.04 |
+| Trick | 8, 1 beta, 14 | round RP | +26 +-1 | -21 +-2 | +0.4 +-0.5 | 30 +-2 | 31% +-4 | 0.89 +-0.05 |
+| Trick | 8, 1 beta, 14 | round RP2 | +32 +-3 | -28 +-1 | -0.1 +-0.9 | 34 +-2 | 32% +-4 | 0.90 +-0.04 |
+| Trick | 8, 1 beta, 14 | RP2 + counterweight | +26 +-2 | -23 +-1 | +0.1 +-0.5 | 29 +-2 | 29% +-4 | 0.88 +-0.04 |
+| Trick | 8, 3 beta, 14 | round RP | +18 +-7 | -9 +-3 | +1.6 +-1.2 | 25 +-3 | 30% +-1 | 1.22 +-0.08 |
+| Trick | 8, 3 beta, 14 | round RP2 | +25 +-8 | -13 +-4 | +1.9 +-1.3 | 29 +-3 | 33% +-0 | 1.19 +-0.08 |
+| Trick | 8, 3 beta, 14 | RP2 + counterweight | +21 +-7 | -12 +-5 | +1.6 +-1.4 | 26 +-3 | 30% +-1 | 1.20 +-0.08 |
+| Trick | 12, 2 beta, 14 | round RP | +24 +-6 | -14 +-2 | +2.4 +-0.9 | 27 +-1 | 23% +-1 | 0.86 +-0.01 |
+| Trick | 12, 2 beta, 14 | round RP2 | +33 +-6 | -21 +-2 | +2.6 +-0.8 | 32 +-1 | 26% +-2 | 0.84 +-0.02 |
+| Trick | 12, 2 beta, 14 | RP2 + counterweight | +29 +-6 | -18 +-3 | +2.6 +-1.2 | 29 +-1 | 23% +-1 | 0.86 +-0.02 |
+
+### 23.3 A counterweight? Not needed (Q-RP3)
+Two simple ones measured, both keeping the halves:
+1. **`half_cap` 2** (ranked_sim's Params only; not in the hub): with its RP above the target, a place above the
+   middle gains +2 at most (a sole first its +3, a capped one +1 or +2); with its RP below, a place below the middle
+   loses 2 at most (a last place 3). It brings the best quarter back to about round RP's offset over six weeks (+20
+   against +30; over two weeks +35 against +42) and the mean gap near round RP's, the accuracy unchanged (the tables
+   above). But it mutes about one result in seven above the middle (12-15 % in a 10-repetition prototype, round RP2's
+   scratch), firsts of riders a little above their target included (+3 instead of +8 to +16): a good result paying a
+   tiny gain, which the user dislikes, spread to every rider above its target.
+2. **A stronger pull, alpha 0.15 -> 0.2** (no new rule): in matched queues it brings the best quarter back near v2's
+   choice (+24 +-3 against +30; the sweep's error at 80 and jitter the same or better: 23.4); in the alpha-sized
+   lobbies (a prototype, 40 repetitions) the mean gap and "another division" back to round RP's, but not the best
+   quarter of lopsided populations, which rarely finish below the middle, the only place their RP can fall. alpha is
+   stored in a season's parameters, so it would count from the next season (the alpha season's stored parameters
+   have no tool to edit them).
+
+**Recommendation: neither now.** The drift is bounded, doesn't grow, costs no accuracy and adds no inflation; the
+extra offset is at most a fifth of a division. If the alpha's own numbers show riders stuck well above their targets
+(a copy of results.db: RP against 40 x (mu - 6.25) per rider, or ranked_audit.py's table), alpha 0.2 from the next
+season is the simple lever; `half_cap` the stronger one.
+
+### 23.4 What moved in `all`
+`ranked_sim.py all --reps 40 --seeds 3`, before (round RP) and after: sections 11.1-11.8 keep round RP's tables (11's
+note); these moved beyond their seeds' spread:
+- 3.3's worked examples: "you 2 divisions above (6 humans)" +20 / +9 / -1 / -12 / -22 / -32 is now +20 / +9 / +1 /
+  ... (edited in place).
+- 11.5's sweep, every row: sign flips 0.0 %, the top offset 9-12 RP higher, the error at 20 matches 0.04-0.06 higher,
+  small wins 2-4 points more, jitter 1-2 more; the error at 80 within its noise. The choice of lam 0.75 and alpha 0.15
+  doesn't move with it (alpha 0.2 now gives the offset 0.15 gave: 23.3):
+
+| lam | alpha | W(3) / W(6) | error at 20 | error at 80 | jitter (RP) | top offset | small wins | sign flips |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 0.15 | 20 / 26 | 1.44 +-0.01 | 0.76 +-0.04 | 21 +-0 | +70 +-4 | 9% +-0 | 0.0% |
+| 0.5 | 0.15 | 20 / 26 | 1.36 +-0.01 | 0.67 +-0.03 | 18 +-0 | +43 +-3 | 9% +-0 | 0.0% |
+| 0.75 | 0.05 | 20 / 26 | 1.42 +-0.03 | 0.70 +-0.03 | 25 +-0 | +62 +-3 | 8% +-0 | 0.0% |
+| 0.75 | 0.1 | 20 / 26 | 1.33 +-0.02 | 0.65 +-0.01 | 20 +-0 | +41 +-3 | 10% +-1 | 0.0% |
+| **0.75** | **0.15** | 20 / 26 | 1.31 +-0.01 | 0.65 +-0.03 | 17 +-0 | +30 +-3 | 11% +-0 | 0.0% |
+| 0.75 | 0.2 | 20 / 26 | 1.32 +-0.01 | 0.67 +-0.04 | 14 +-0 | +24 +-3 | 11% +-0 | 0.0% |
+| 1 | 0.15 | 20 / 26 | 1.28 +-0.01 | 0.64 +-0.02 | 16 +-0 | +17 +-3 | 14% +-1 | 0.0% |
+| 0.75 | 0.15 | 20 / 20 | 1.32 +-0.01 | 0.64 +-0.01 | 20 +-0 | +29 +-3 | 13% +-1 | 0.0% |
+| 0.75 | 0.15 | 19 / 28 | 1.31 +-0.01 | 0.66 +-0.03 | 16 +-0 | +30 +-3 | 11% +-0 | 0.0% |
+
+- At or within their noise: 11.2-11.3's tracking after 10-40 matches (0.03-0.07 divisions more; the same at 80),
+  the placement table's share placed 2+ divisions too low (1-3 points more: a rider placed below its target climbs a
+  little slower), 11.4's mean RP at 10 matches (4 lower) and the full reset's error
+  (1.49 -> 1.55), 11.8's population table (the division error 0.01-0.02 more). The rest are equal.
+
+### 23.5 Checks
+- `hub_stub.py --self-test`: all 19 suites OK (exit 0). The rated suite's part 7c: the units (a heavy favourite's 2nd
+  of 6 with RP 50 above its target +1, round RP -9, shown "place +1, catch-up +0"; an underdog's 5th of 6 with RP 150
+  below -1, round RP +24; RP 0 below the middle 0; the 3rd of 5 free, -16 / +32 / 0 as under round RP; a 1v1 the same
+  in 400 cases: wins, capped wins, losses, draws; ties averaging to the middle, two tied 2nd of 4 and two tied 3rd of
+  6, free) and a live Quick Match race of 5 humans through the hub's records (the favourite 2nd +1, round RP -13; the
+  middle 3rd as round RP; the underdog 4th -1, round RP +24; the first +29, the last -28; every split adding up, the
+  place part on its half's side). The ranked suite's worked examples: the 3rd of 6 +1. The earlier rules' checks (the
+  gap rule, round RP's box walk) compare against `half_min` None as well.
+- `ranked_sim.py self-test`: all passed, 5 new checks (the favourite and the underdog through `play`, the hidden
+  rating unchanged; the 3rd of 5 and a tie at the middle of 4 free; a 1v1 in 27 cases; the counterweight's unit).
+  `all` and `signs` before and after: 23.2-23.4.
+- `ranked_check.sh --cases qm,jam,lobby` on Linux loopback (this round's hub; host and server built from fork
+  aec2fe4c, 0.9.6-alpha.dev): 13 checks ok, ranked_audit.py OK (it replays with ranked_sim's halves), the public reads
+  agree. Its riders are new (placement), so the halves aren't reached there: the path end to end is checked, the rule
+  by the self-tests (part 7c's live race through the hub's records).
+- The website's fixture (`hub_stub.py --fixture --fixture-packs`): its ratings and rating events are the same before
+  and after (no middle place turned in it), so web/ doesn't change and web/build.sh wasn't run.
+- Not run: the full check (no game code changed), the ranked queue's cases of ranked_check (its code is untouched).
+
+### 23.6 Decisions made here (the user may overrule)
+- The shown split's place part is held to the place's half (23.1): a top-half place never shows a negative place.
+- `gap_min` stays a parameter of its own (implied while `half_min` is on).
+- The counterweight measured and not built (Q-RP3).
+
+### 23.7 Questions for the user
+- **Q-RP3, a counterweight to the drift** (23.3): none (recommended), a stronger pull (alpha 0.2) from the next
+  season, or `half_cap` 2 (RP above its target: a top-half place +1 to +2, a sole first +3).
