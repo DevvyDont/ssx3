@@ -203,7 +203,8 @@ something the design left open, or differs:
   matchmade Race fills with AI on the backcountry's tracks too (a private lobby's default there is none); a Marathon
   has none, as the lobby's rule.
 - **One id:** the vote's id is the race's (`match.found` before and after the vote, `race.ready`, the results).
-- **The reveal:** after `match.decided` the race's own `match.found` (`starts_in_ms` 2000) and `race.ready` 2 s later.
+- **The reveal:** after `match.decided` the race's own `match.found` (`starts_in_ms` 2000) and `race.ready` 2 s later
+  (round TV2p: the hub's timed server start when longer: section 15).
 - **The match lobby** is made at the first voted match's end; its later races count as a lobby's (`from_lobby` 1) for
   the pair guard, the first match as Quick Match. The vote starts with its Go again riders; riders back without a
   pick when the timer ends are left out like those on the results ("Your group started the next event."). *(Round ML
@@ -344,3 +345,51 @@ hand. The code and its checks: HUB.md 70.
   When the watch ends, the game goes back to the lobby screen if the lobby is still there and tells the hub it is
   back (Go again works again). If the lobby went on or closed during the watch, the game opens the Play tab with the
   hub's words. An older game never says it is watching, so its riders are treated as before.
+
+## 15. TV2p as built (the vote's polish: the countdown, the pictures, the empty vote; 2026-12-20)
+
+The user's three reports on the live vote. The code: tools/online/hub_stub.py (search "TV2p"), pc/hub/hublobby.cpp,
+pc/hub/hubvote.cpp, pc/ui/uiassets.cpp, the Fake (pc/hub/hubfake.cpp).
+- **"Loading in N" reached 0 and sat there 5-7 s.** The hub sends race.ready only once the race server listens, and a
+  server first boots the game to its front end (about 4.9 s on a desktop), then loads the course and hashes its data
+  (about 1.6 s): it listened 6.5-6.8 s after its launch here (more on the box). But match.found's `starts_in_ms` said
+  the reveal's 2 s (a private lobby's or an older client's match: 5 s), so the countdown ended 4-5 s early. Now:
+  - the hub times each server's start (launch to its listening line; a relaunch not kept) and estimates the next one
+    as the median of the last 5 plus 0.25 s (`--server-up S` until it has timed one; default 0, so a fresh hub's first
+    match counts the 2 s or 5 s as before);
+  - the countdown is the longer of the old least (the reveal's 2 s, Match found's 5 s) and that estimate: match.decided
+    and the race's match.found say the time left to that deadline (a spectator's late match.found and GET
+    /v1/matches/{id} too), and race.ready waits for it when the server is up sooner, so the number reaches 0 when the
+    load starts. The hub log: `race N: race.ready to ... (the server up in 6.5 s; the countdown 6.5 s, on time)`;
+  - a server slower than the estimate: the game keeps "Loading in 1" for half a second, then says **Starting server**
+    with a bar that sweeps, until race.ready (no number it can't know). Match found's countdown never shows 0. The
+    game logs `ui: race ready: ...; 43 ms after the countdown's end` (and "(Starting server shown)").
+- **The cards' pictures looked low quality, Random's "?" worst.** The "?" was the front end's font (its glyphs are a
+  28-pixel line) drawn at 140, magnified 5 times at 1080p, 7 at 1440p, 10 at 4K: the bilinear blow-up's smeared
+  edges read as AI artefacts (it came with round TV2, ccaa0561; no image file, nothing generated). Now our own "?",
+  drawn in code from its outline (two arcs, a stem, a dot) into the atlas at 160 x 256 (`PcUiRandomArt`), shown at
+  about half the picture's height with a soft shadow, narrowing with Random's flip. The course pictures:
+  - SSX 3's own are COURSPIC.BIG's, 256 x 256 with a 256-colour palette (the PS2's art): a card shows their 197 x 200
+    middle, magnified about 1.5 times at 1080p, 2 at 1440p, 3 at 4K, bilinear, one mip level, no compression. That is
+    the disc's limit; sharper ones need pictures rendered in the engine (TODO: thumbnail cameras for SSX 3's courses);
+  - a Track Packs course's thumbnail (256 x 256, made on the player's PC) was halved to 128 for the cards (round TV2:
+    the atlas's one large slot is the thumbnail console's preview), so magnified 3 to 6 times. The atlas grew a band
+    (rows 2560-2815, now 2816 high) with three more large slots: the cards show the thumbnail whole.
+- **With no votes the first card seemed to win every time.** The hub's draw is fair: no votes is a tie of all three,
+  `VOTE_RNG.choice` among them, a Random win draws its track (section 4), and match.decided names the drawn card,
+  which the game lights (checked on a real hub: no votes, Random won, the game's reveal said card 2; another, card
+  0). The self-test now draws 600 empty votes (seeded: 204, 202, 194). Why a play test showed the first card: either chance
+  over a few matches (a third each), or not an empty vote: the first card has the focus when the vote opens, so one
+  Cross by any rider votes it, and in a 1v1 one vote wins. The box's hub log tells which (`the vote ended: ... 0, ...
+  0, Random 0; the winner: ... (no votes: drawn)` for a true empty vote).
+- **The Fake:** a decided vote's countdown is 6 s (the hub's timed start); `trackvote:slow` (race.ready 4 s past it:
+  Starting server), `trackvote:pack` (the first card Tricky's Garibaldi, its thumbnail when made).
+- **Checks:** hub_stub.py's trackvote self-test (the estimate, the countdown on match.found, match.decided and an older
+  client's match, the empty-vote spread); tools/online/trackvote_check.sh (the countdown against race.ready on the
+  game's log); a real hub with a rendering client before and after (base: "Loading in 0" for about 5 s; after: on time);
+  the Fake's dumps on Linux and Windows (D3D11), kept on this PC.
+
+**After the round (the coordinator, 2026-12-20):** the box's start-hub passes `--server-up "${SSX3_SERVER_UP:-7}"`
+(fork ff0af8a6), so the first match after a hub restart counts down 7 s, not 2. The live hub's log since 12-17 had 4
+votes with no votes cast: the first card won 3 and the second 1 (match 17's Snowdream, beside SSX (2000)'s Snow
+Dream), about an 11 % chance under a fair draw; the self-test's 600 empty votes are even. No fix.

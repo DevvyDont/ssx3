@@ -4648,7 +4648,8 @@ matchmaking tracks and, in a match lobby, its last track. At most one Marathon c
 {"match": {"id": 41, "from_lobby": false, "matchmade": true, "format": "race",  // "race" | "jam" | "showoff"
   "track": null,                       // null until decided
   "server": "...", "ping_ms": 1,
-  "starts_in_ms": 17000,               // the vote's time left + the reveal (2 s): Loading's countdown
+  "starts_in_ms": 17000,               // the vote's time left + the reveal (2 s; TV2p: or the server's timed
+                                       // start): Loading's countdown
   "riders": [{"id", "name", "level", "progress", "riders", "looks", "order", "assigned", "rank"?}, ...],
   "vote": {
     "id": 41,                          // = match.id = the race's id later
@@ -4689,7 +4690,9 @@ a game restart (`drop_stale`) and a lobby join.
   `match.vote.state` "decided" with `winner`, `track` and `drawn` ("" a majority, "tie" a tie drawn, "none" no
   votes). The race server starts now.
 - then the race's own **`match.found`** (`track` set, `starts_in_ms` 2000: the reveal, `matchmade`, `format`, the
-  decided `vote`), and **`race.ready`** 2 s later, as today (HUB.md 25). The race's id is the vote's.
+  decided `vote`), and **`race.ready`** 2 s later, as today (HUB.md 25). The race's id is the vote's. (Round TV2p:
+  the countdown is the longer of the 2 s and the hub's estimate of its race server's start, and race.ready waits
+  for its end: TRACKVOTE.md 15.)
 - `match.cancelled {match_id, reason}`: the vote closed without a race. Reasons: "{name} left the match." (to the
   leaver's party mates: they are out too, idle), "Too few riders left: searching again." (to the others: back in
   the queue at their place, a `queue.status` searching follows), or the start's refusal in the player's words (idle).
