@@ -267,8 +267,8 @@ AssignProcessToJobObject failed; the DLSS helper fails its start, as it did then
 | CreateToolhelp32Snapshot, Thread32First / Next, OpenThread | wincrash.c's sampling profiler (`SSX3_PROF`) | **removed from releases:** a development aid (`--build-id` and `--clean` builds define `SSX3_RELEASE_BUILD`; the variable then logs that it works in development builds only; launcher REVIEW.md R-13) |
 | FlushInstructionCache (and VirtualProtect to PAGE_EXECUTE_READWRITE) | wincrash.c's int3 tracer (`SSX3_BREAK`) | **removed from releases**, as above |
 | AssignProcessToJobObject; ResumeThread by our code | the children | **removed** (the job at creation) |
-| GetThreadContext, SetThreadContext, SuspendThread, ResumeThread | winpthreads' `pthread_cancel` (its asynchronous cancel stops the thread and moves its EIP); it shares one object (thread.o, no function sections) with `pthread_create`, which the EE kernel's threads use (host/plat/eekernel.c) | kept: the game never cancels a thread, but replacing winpthreads is not worth it for this |
-| OpenProcess | winpthreads' sched.o (`sched_*` with a pid) | kept, as above |
+| GetThreadContext, SetThreadContext, SuspendThread, ResumeThread | winpthreads' `pthread_cancel` (its asynchronous cancel stops the thread and moves its EIP); it shares one object (thread.o, no function sections) with `pthread_create`, which the EE kernel's threads use (host/plat/eekernel.c) | kept by DF; **removed by round AV**: host/plat/winthread.c replaces winpthreads (ANTIVIRUS.md) |
+| OpenProcess | winpthreads' sched.o (`sched_*` with a pid) | kept by DF; **removed by round AV** (as above) |
 | VirtualAlloc, VirtualProtect, MapViewOfFile, AddVectoredExceptionHandler | the trap layer (hwmap.c), rollset.c's write protection, host/clean's fill, mingw's pseudo-relocations; the crash handler | kept: the port's design |
 | CreateProcessW | the children | kept |
 
@@ -302,6 +302,15 @@ Tests (round DF, Windows 11, hidden runs with their own save and packs folders; 
   the icon (System.Drawing's ExtractAssociatedIcon).
 - Not exercised: ShellExecuteW (a hidden run opens no browser), reading a stored sign-in back (CryptUnprotectData),
   the DLSS helper (not in releases; its start goes through the same PlatWinStartChild).
+
+**Round AV (2026-12-20; ANTIVIRUS.md):** winpthreads is gone from the Windows link: host/plat/winthread.c implements
+the POSIX threads the port uses (threads, mutexes, condition variables, once, clock_gettime, nanosleep) on SRW locks,
+condition variables and `_beginthreadex`, against mingw's own `<pthread.h>`; with it went SuspendThread,
+Get/SetThreadContext, ResumeThread, DuplicateHandle, OpenProcess, SetSystemTime, the affinity calls,
+OutputDebugStringA and winpthreads' TLS callback. A release also leaves out the DLSS bridge's helper code
+(CreateFileMappingW, MapViewOfFile, DuplicateHandle; decision D6: no helper ships), the frame pacer's heap walks
+(HeapValidate) and the `.gnu_debuglink` section (release.sh); wincrash.c calls SetProcessInformation directly. A
+release-style exe: 390 imports -> 355 [M]. The table above is DF's; ANTIVIRUS.md section 2 is the current one.
 
 ## Crashes and stalls
 

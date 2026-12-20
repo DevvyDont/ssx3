@@ -1,0 +1,159 @@
+<!-- Published copy of the working note port/ANTIVIRUS.md (privacy-scrubbed and regenerated): do not edit it here. -->
+
+# What antivirus can see in our files, and what changed (round AV, 2026-12-20)
+
+Why: testers' antivirus (most likely Microsoft Defender) still calls the game a trojan after round DF (port/WIN32.md
+"Resources, child processes and imports"). The user wants the traits behind it gone rather than a code-signing
+certificate (which would put their identity in every file). The detection name and the file are still unknown (the
+tester's Protection history entry: launcher/DESIGN.md 6.2 "What to ask the tester"). **No antivirus scan was run and
+no file was uploaded or submitted anywhere by this round** (a Defender scan may send samples to Microsoft; only the
+user does either).
+
+Marks: [M] measured on the files (tools: ~/ssx-scratch-backup/av/tools/pe_inv.py, a standard-library PE reader:
+headers, sections and their entropy, imports, debug entries, TLS callbacks, resources, the overlay; signers.py: who
+signed a file, without verifying), [C] read in the code, [U] unconfirmed (vendors don't publish their models: "why it
+may weigh" is the common reading, not a fact), [W] a web page (below).
+
+## 1. The shipped binaries (0.9.6) [M]
+
+| File | Who built it | Signed | Notes |
+|---|---|---|---|
+| game\<id>\ssx3.exe | us (llvm-mingw, i686) | no | 7.7 MB; 26 DLLs / 390 imports; CUI subsystem; fixed base 0x100000, no ASLR (relocations present, unused); NX; sections .text .rdata .buildid .data .arena (127 MB, no file bytes) .eh_fram .gcc_exc .tls .rsrc .reloc and `/4` = .gnu_debuglink (a COFF string table after the image: a 512-byte overlay); one TLS callback (winpthreads'); a CodeView entry with an empty PDB path (lld's build id); entropy 6.4; version information, manifest, icon (round DF) |
+| game\<id>\SDL3.dll | libsdl.org's 3.4.18 mingw release, byte for byte (fetch_deps.sh's pin) | no | unstripped (27,841 COFF symbols: a 0.9 MB overlay); imports SetWindowsHookExW, GetAsyncKeyState, GetKeyboardState, GetClipboardData (SDL's keyboard grab, input and clipboard: the keylogger set by name) |
+| game\<id>\converter\python\ (python.exe, pythonw.exe, python3*.dll, 18 .pyd, libcrypto / libssl / libffi / sqlite3, vcruntime140*) | python.org's embeddable 3.12.10, unchanged | yes: Python Software Foundation (vcruntime: Microsoft) | stays |
+| SSX3Plus.exe | us (.NET 11 single-file, trimmed, ReadyToRun) | no | 54 MB: Microsoft's singlefilehost.exe (CoreCLR linked in; its CodeView names singlefilehost.pdb) with our resources, and a **43 MB bundle appended after the image** (the overlay); 20 DLLs / 446 imports, the runtime's: QueueUserAPC, SuspendThread, Get/SetThreadContext, VirtualProtect, FlushInstructionCache, AdjustTokenPrivileges, OpenProcessToken, IsDebuggerPresent, LoadLibraryA / ExW, CreateProcessW, ... ; ASLR, high-entropy VA, DEP, CFG on |
+| SDL3.dll (launcher, x86-64) | libsdl.org's 3.4.18, byte for byte | no | as the game's |
+| libSkiaSharp.dll, libHarfBuzzSharp.dll, av_libglesv2.dll | NuGet packages, byte for byte | yes: Microsoft | stay |
+
+## 2. ssx3.exe's traits, their callers, and what a release needs [M, C]
+
+| Import or trait | Caller | Release needs it? | Round AV |
+|---|---|---|---|
+| SuspendThread, ResumeThread, GetThreadContext, SetThreadContext, DuplicateHandle, Get/SetProcessAffinityMask, OutputDebugStringA, CreateEventA, RaiseException, Tls* | winpthreads' thread.o (pthread_cancel's asynchronous cancel moves a thread's EIP; one object with pthread_create, no function sections) [M: llvm-nm of libwinpthread.a] | no: the game never cancels a thread | **gone**: host/plat/winthread.c, the POSIX threads the port uses on Win32's primitives (SRW locks, condition variables, _beginthreadex); no -lpthread |
+| OpenProcess | winpthreads' sched.o (sched_* with a pid) | no | **gone** (as above) |
+| SetSystemTime | winpthreads' time.o (clock_settime, linked with clock_gettime) | no | **gone** (as above) |
+| one TLS callback | winpthreads (its thread-exit cleanup) | no | **gone**: the TLS directory stays (`__thread`), with no callback |
+| CreateToolhelp32Snapshot, Thread32First / Next, OpenThread, FlushInstructionCache, VirtualProtect to PAGE_EXECUTE_READWRITE | wincrash.c's profiler (SSX3_PROF) and int3 tracer (SSX3_BREAK / SSX3_PEEK) | no | already out of releases since round DF [M: not in 0.9.6's imports; no PAGE_EXECUTE_* anywhere else in host/ or pc/: C]; the brief's "crash report samples every other thread" is the dev-only profiler: the release's crash report reads only the crashing thread's context |
+| CreateFileMappingW, MapViewOfFile, UnmapViewOfFile, DuplicateHandle, CreateEventW | host/gfx/dlssbridge.cpp (the DLSS helper: shared memory, texture handles duplicated into it) | no: releases ship no helper (D6) | **gone from releases**: a release's cDlssBridge is unavailable from the start (the menu's reason unchanged: "ssx3_dlss.exe is missing"); dev builds keep the bridge |
+| HeapValidate | framepace.cpp's SSX3_PACE_GUARD=2 heap walks | no | **dev builds only** |
+| GetProcAddress("SetProcessInformation") | wincrash.c (the 1 ms timer resolution kept when hidden) | the call yes, the lookup no | **called directly** (Windows 8 and later; the game needs 10). GetProcAddress / GetModuleHandleA / W stay: mingw's CRT, libc++ and libmingwex look up optional APIs; no LoadLibrary anywhere |
+| .gnu_debuglink section, the COFF string table and the 512-byte overlay it needs | release.sh's `objcopy --add-gnu-debuglink` | no: crash reports are read with the unstripped exe or ssx3.exe.debug in releases/<id>/symbols (OPS.md (private notes)) | **gone** (release.sh); symbols/ keeps both files |
+| MiniDumpWriteDump (dbghelp) | wincrash.c: the minidump of our own process (GetCurrentProcess) at a crash | yes: the crash's every thread and stack, for the user's reading of a tester's crash | **kept**: credential dumpers pair it with OpenProcess on another process; the release no longer imports OpenProcess |
+| CryptProtectData, CryptUnprotectData (crypt32) with WinHTTP | pc/hub/hubstore.cpp: the hub's refresh token under DPAPI; pc/hub/hubhttp.cpp | the token's storage: the user decides (section 4) | unchanged |
+| CreateProcessW, CreatePipe, SetHandleInformation, TerminateProcess, CreateJobObjectW, SetInformationJobObject, TerminateJobObject, *ProcThreadAttribute* | pc/tracks/packman.cpp + host/plat/winchild.c: the game's own thumbnails' run (the game hidden, CREATE_NO_WINDOW, in a kill-on-close job); TerminateProcess also mingwex's stack-protector failure | yes today: the game's menus start the run for thumbnails the launcher left (DESIGN.md 1.1) | unchanged; leaving that run to the launcher alone would remove them all (section 5, a question) |
+| ShellExecuteW | hubstore.cpp: the sign-in page in the browser | yes | kept |
+| K32EnumProcessModules | libunwind (finds each module's .eh_frame for C++ exceptions: i686 mingw unwinds with DWARF) [M: llvm-nm] | yes | kept (its own process) |
+| K32GetProcessMemoryInfo, VirtualQuery | pc/net/procmem.c (the online gates' memory line), wincrash.c, hwmap.c | yes (own process) | kept |
+| VirtualAlloc, VirtualProtect (RW / RO / NOACCESS only), AddVectoredExceptionHandler, SetUnhandledExceptionFilter, SetErrorMode | the trap layer (hwmap.c), rollset.c's write protection, host/clean's fill of read-only data, mingw's pseudo-relocations; the crash handler | yes: the port's design | kept |
+| MoveFileExA / W | savefs.c, inputlog.cpp: atomic replaces | yes | kept |
+| GetShortPathNameW | host/clean/discdata.c: a disc path the ANSI code page can't spell | yes (rare) | kept |
+| BCryptGenRandom, ws2_32, WinHTTP | pc/net/secure.cpp; the race's UDP; the hub | yes | kept |
+| Fixed base without ASLR, the 127 MB `.arena` (raw size 0), .data's 3.4 MB virtual / 0.4 MB raw | the port's memory layout (WIN32.md "Memory layout") | yes | kept. A large section with no file bytes is also UPX's first section's shape; ours is not executable |
+| .eh_fram, .gcc_exc (lld's 8-character cuts of .eh_frame and .gcc_except_table), .buildid (lld's CodeView record) | llvm-mingw's i686 C++ (DWARF exceptions) | yes: libunwind finds .eh_fram by name | kept |
+| CUI (console) subsystem | the build's default | the log tee needs a valid stderr (section 3) | kept this round; a release as a GUI program is section 3's follow-up |
+
+**Before / after** (release-style: `host_build.py --target win32 --opt 2 --clean --build-id 0.9.6-alpha+dd5017ae
+--service https://hub.example.invalid`, stripped as release.sh strips it; "before" is import-for-import 0.9.6's
+shipped exe):
+
+| | 0.9.6 (fork dd5017ae) | round AV |
+|---|---|---|
+| Size | 8,103,424 bytes (with the debuglink) | 8,063,488 bytes |
+| Imports | 26 DLLs / 390 | 26 DLLs / 355 (kernel32 121 -> 91) |
+| Gone | | OpenProcess, SuspendThread, ResumeThread, GetThreadContext, SetThreadContext, DuplicateHandle, CreateFileMappingW, MapViewOfFile, UnmapViewOfFile, OutputDebugStringA, SetSystemTime, Get/SetProcessAffinityMask, HeapValidate, CreateEventA / W, CreateSemaphoreA, ReleaseSemaphore, ReleaseMutex, Set/ResetEvent, Get/SetThreadPriority, TlsAlloc / GetValue / SetValue, RaiseException, GetSystemTime, FileTimeToSystemTime, SystemTimeToFileTime, GetFileAttributesW, GetProcessHeap; CRT: _setjmp3, longjmp, mbsrtowcs, wcsrchr, _set_errno |
+| New | | GetSystemTimePreciseAsFileTime, SetProcessInformation |
+| TLS callbacks | 1 | 0 |
+| Sections | the ten above and /4 (.gnu_debuglink) | the ten; no COFF string table, no overlay |
+| Subsystem, base, ASLR, NX | CUI, 0x100000, off, on | unchanged |
+
+A development build (no --build-id, no --clean) keeps the DLSS bridge, the heap walks, the profiler and the tracer
+(and their imports); it uses winthread.c too, so every dev run exercises the new threads.
+
+**Checks [M]:** the default PS2 build byte-identical (elf_check: the plain build's checksum and the hybrid build); the
+determinism audit, trap, ODR, fmt, override and pun gates at their baselines; the win32 (-O2 release-style, -O0
+development) and Linux builds link. winthread.c's own test (joins, exit values, 8 threads on one mutex, once, the
+mutex types and EPERM / EBUSY, timed waits that time out and wake, detached threads, clocks) passes under wine. The
+classic race (tools/pc/classic_check.sh's set-up: the debug front end, lockstep, the Snow Jam race ridden by the pad
+script) of 0.9.6's exe, round AV's release-style exe and its -O0 development exe, each under wine 9 in WSL: race ticks
+0-2999 identical in all three and to tools/.harness/baseline/classic.txt (the Linux host's reference).
+
+## 3. The console subsystem (not changed: a follow-up) [C]
+
+The release exe could be a GUI program (`-Wl,--subsystem,windows`; mingw's CRT still calls main). What depends on the
+console today: the log tee (host/plat/logfile.c) duplicates fd 2 and points it at its pipe. Started by the launcher
+(Game.cs: no redirection, CREATE_NO_WINDOW) a CUI game gets a hidden console, so fd 2 and `stderr` are valid. A GUI
+game started that way has no standard handles: the UCRT marks `stderr` as having no file (-2) at start, and a
+`_dup2` onto fd 2 afterwards does not revive the stream [U: UCRT's stdio start-up, to confirm on Windows], so the log
+file would stay empty. The thumbnails' run (launcher: stdout and stderr redirected; the game's own run: pipes) would
+work as GUI. The change needs logfile.c to give `stderr` a real descriptor first (`freopen("NUL", "w", stderr)`, then
+tee `_fileno(stderr)` instead of 2, and the drain's restore), and a Windows test of the launcher's start, both
+thumbnails' runs and a crash report. Dev builds stay CUI (play.sh's console).
+
+**Real Windows (2026-12-20, after the round, the coordinator):** the release-style exe of fork 84212d7f (stripped as
+release.sh strips it) and 0.9.6's shipped ssx3.exe each ran the classic race on the user's Windows 11 (hidden, the
+render thread on, audio null, lockstep): race ticks 0-2999 identical in both and equal to the Linux reference
+(`classic_check.sh --compare`), no error line, no crash report. av_win.sh's PowerShell `Start-Process -PassThru` with
+redirected output never returned on real Windows (the child inherits PowerShell's output pipe, so the caller waits
+for the game's exit); a runner that starts PowerShell in the background and reads the PID from a file worked.
+
+## 4. The refresh token: the options (the user decides; nothing changed)
+
+Today: `%APPDATA%\SSX3\pc\online_session.bin` (inside the save folder), the text `service` + `refresh` under DPAPI
+(CryptProtectData, the current user's scope, an entropy string in the exe) [C hubstore.cpp]. The hub rotates refresh
+tokens (each use spends one), keeps only their SHA-256 in families, revokes a family at sign-out, 30 days' life
+[N online/HUB.md]. What DPAPI's user scope protects against: other Windows users, the disk read offline, the file
+copied elsewhere (a backup, a shared save folder). Not against a program running as the same user: it can call
+CryptUnprotectData itself (the entropy string is in our exe).
+
+| Option | Security | The game's imports | Work |
+|---|---|---|---|
+| A. DPAPI as now | as above | crypt32: CryptProtectData, CryptUnprotectData (with WinHTTP: the pair infostealers use on browser secrets [U]) | none |
+| B. Windows Credential Manager (CredWriteW / CredReadW / CredDeleteW, a generic credential "SSX3+ online sign-in", CRED_PERSIST_LOCAL_MACHINE) | the same DPAPI user-scope encryption underneath; the token leaves the save folder (sharing %APPDATA%\SSX3 can't leak it); the player sees and can delete it in Control Panel's Credential Manager; any program of the user's can read it (CredReadW) | crypt32 gone; advapi32: CredWriteW, CredReadW, CredDeleteW, CredFree (CredEnumerate is the dumpers' call; a read of our own target is common: git, Docker, editors [U]) | small: hubstore.cpp's Windows branch; testers sign in once again (the old file deleted unread: reading it would keep CryptUnprotectData) |
+| C. A plain file | anyone who reads the file (a shared save folder, a backup, another user if the folder's rights allow) can use the token until it is spent or 30 days pass; malware as the user: no worse than today | crypt32 gone, nothing added | smallest |
+| D. The launcher holds it | storage as A (the launcher already keeps the download key under DPAPI through LibraryImport: resolved at run time, in no import table); the game gets a 15-minute access token at start and never stores the refresh token | crypt32 gone from the game; nothing static in the launcher | large: the sign-in moves to the launcher (or the game hands tokens back to it), the hub's device flow from the launcher; a game started without the launcher signs in each time |
+
+**Recommendation: B** if the user wants to act on the token now: it keeps the protection at rest, takes the token
+out of the save folder, and drops the crypt32 pair from the game for a small change. D is the long-term shape if the
+sign-in ever moves into the launcher. Unknown, as everything here: how much the pair weighs in Defender's model.
+
+## 5. The launcher [M]
+
+The single-file publish (DESIGN.md 4.3, Q-L14) puts the whole runtime into one unsigned 54 MB exe: Microsoft's
+singlefilehost with CoreCLR linked in, our resources (so Microsoft's signature is gone), and the app as a 43 MB
+overlay. A payload appended after the image is the shape of droppers and self-extractors; .NET single-file and
+self-contained apps are often reported as Defender machine-learning detections (`Trojan:Win32/Wacatac.B!ml` and
+similar, an `!ml` name being a cloud machine-learning verdict) [W 1, 2, 3; no Microsoft statement of a cause].
+
+A folder publish (the same build, `-p:PublishSingleFile=false`; measured in scratch, not changed):
+
+| | Single file (today) | Folder |
+|---|---|---|
+| Files | 5 | 85 (81 DLLs, SSX3Plus.exe, createdump.exe, 2 .json) |
+| Size / zipped (deflate 6) | 78.3 MB / 32.6 MB | 56.0 MB / 23.3 MB |
+| SSX3Plus.exe | 54 MB, unsigned, 446 imports (the runtime's), 43 MB overlay | 136 KB apphost, unsigned, 99 imports (ShellExecuteW, LoadLibraryExW, GetProcAddress among them), no overlay |
+| Microsoft-signed files | 3 (Skia, HarfBuzz, ANGLE) | 17: those, coreclr, clrjit, hostfxr, hostpolicy, clrgc, System.IO.Compression.Native, msquic, mscordaccore, mscordbi, DiaSymReader, createdump ... |
+| Unsigned | SSX3Plus.exe, SDL3.dll | SSX3Plus.exe, SDL3.dll and the 64 managed DLLs (trimming and ReadyToRun rewrite them, so their signatures go) |
+| Start time | 289 to 296 ms to the first frame (LD2) | not measured yet (the user's game ran during this round's Windows window) |
+
+Fit with the updater's rules [C SelfUpdate.cs]: the self-update moves exactly the files whose hashes differ, from the
+union of the old and new manifests' launcher files (a new file has no old one: it just moves in), so 1.1.2 could
+update itself into a folder launcher. What would change: the install root holds 85 files beside README.txt (or the
+layout moves, which the fixed name rules out); launcher/build.sh SHIPPED and check, release_files.txt (one line per
+file, or a publish-folder rule), clean_check's launcher pins, release.sh's repro, SelfUpdater.Preload (load before the
+first move: still needed), the Windows suites (updates.sh, migration.sh). The user decides (section 6).
+
+## 6. Questions for the user
+
+1. The refresh token: A (as now), B (recommended), C or D.
+2. The launcher as a folder (section 5): its costs are the root's 85 files and a release-tooling round.
+3. The game's own thumbnails' run (section 2): leave it to the launcher alone (the game then imports no
+   CreateProcessW, pipes or job objects; thumbnails left after an early Play wait for the next launcher start)?
+4. The release exe as a GUI program (section 3): worth a round of its own?
+
+## Sources
+
+- [W 1] https://dylanbeattie.net/2024/12/09/dotnet-9-aot-zip-file-windows-defender-false-positives.html (a .NET 9
+  release zip flagged `Trojan:Script/Wacatac.B!ml`)
+- [W 2] https://learn.microsoft.com/en-us/answers/questions/1622364/vb-net-desktop-forms-app-trojan-win32-wacatac-b-ml
+  (`!ml`: a machine-learning detection, prone to false positives)
+- [W 3] https://learn.microsoft.com/en-us/answers/questions/4159550/wacatac-false-positive-outbreak

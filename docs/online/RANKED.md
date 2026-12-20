@@ -16,6 +16,10 @@ lobbies included. There are two ratings: Race, and Trick (Jam and Showoff share 
 players who don't care about them. A separate ranked mode can come back if the alpha grows, so the queue's code
 stays, behind a hub option. Section 19 has the rules; they replace the sections they name.
 
+**Round RP (2026-12-20): a win never loses points again.** v3's gap rule (19.2) dropped the +3 minimum for a
+heavy favourite with no floor left, so the pull could turn a lopsided first place into a loss (the box's 1v1 Jams:
+the winner -10 .. -3 five times running). A capped sole first now gains +1 to +5; nothing else changes. Section 22.
+
 **What the design decides on its own, and the user may overrule** (each with its section): the rating model,
 Weng-Lin's Bradley-Terry instead of v0's Plackett-Luce (3.2; Q-R9); the visible points' formula and constants, lam
 0.75 since v2 (3.3); Champion's gate and "ranks among N riders" for a small ladder (3.1); five placement matches
@@ -269,14 +273,16 @@ After each rated match, a placed rider's RP change is
   RP is below their rating climbs faster, and RP can't drift from the rating for long (no inflation: 11.4).
 - **Clamps:** a sole first place gains at least +3, a last place loses at least 3, no step beyond 60, never below 0.
   At 0 RP a loss costs nothing, and below mu 6.25 the target is 0, so a very weak rider's improvement doesn't show
-  until they pass it (rare with the simulated spread; the review's nit 5).
+  until they pass it (rare with the simulated spread; the review's nit 5). v3's gap rule (19.2): a heavy favourite's
+  sole first gains +1 to +5 instead (round RP, 22).
 - **Zero-sum before the pull:** s and e each sum to 0 over a match, so a match moves points between its riders; the
   pull follows the hidden ratings (11.4: the mean RP moves by under 10 over 110 matches).
 - **Shown in two parts** (v2; the review's nit 2): the results show the total change, and the match's detail shows
   "place +18, catch-up -6": the first term, rounded, and the rest of the change (the pull and any clamp), so the
   two always add up. In the simulation's 3-6-human lobbies about 10 % of placed results gain for a place below the
   middle or lose for one above it (11.5; never with 3 humans or in a 1v1, thanks to the clamps), always because of
-  the pull or the lobby's strength; the split says which.
+  the pull or the lobby's strength; the split says which. (Round RP, 22.5: in the alpha's random lobbies early in a
+  season it is 19-23 % above the middle and 33-39 % below, about half of it the pull's.)
 
 **Worked examples** (ranked_sim.py `examples`; settled ratings, sigma 3; you first, then the others):
 
@@ -1088,7 +1094,7 @@ Fixed true skills; the mean RP of the placed riders over the season:
 
 | Riders | Humans | mean RP at 10 | at 40 | at 80 | at 150 | drift 40 -> 150 | mean mu drift | tiers at the end (B / S / G / P / D / C) |
 |---|---|---|---|---|---|---|---|---|
-| 3 | 3 | 695 +-1 | 750 +-0 | 751 +-1 | 748 +-2 | -2 +-2 | -0.04 +-0.05 | 4% +-1 / 23% +-3 / 45% +-1 / 24% +-0 / 4% +-1 / 0% +-0 |
+| 3 | 3 | 695 +-1 | 750 +-0 | 751 +-1 | 749 +-2 | -1 +-2 | -0.04 +-0.05 | 4% +-1 / 23% +-3 / 45% +-1 / 24% +-0 / 4% +-1 / 0% +-0 |
 | 12 | 3-6 | 708 +-2 | 745 +-3 | 741 +-3 | 738 +-2 | -6 +-1 | -0.30 +-0.08 | 6% +-1 / 27% +-1 / 37% +-3 / 23% +-2 / 6% +-1 / 1% +-0 |
 | 30 | 3-6 | 718 +-7 | 755 +-7 | 749 +-7 | 745 +-9 | -10 +-3 | -0.17 +-0.17 | 10% +-0 / 26% +-1 / 31% +-1 / 23% +-1 / 9% +-1 / 1% +-0 |
 | 30 (+15 at half) | 3-6 | 718 +-2 | 753 +-1 | 746 +-2 | 743 +-4 | -9 +-3 | -0.25 +-0.05 | 13% +-1 / 24% +-1 / 28% +-1 / 22% +-0 / 10% +-1 / 2% +-0 |
@@ -1138,7 +1144,7 @@ above it.
 | 0 | 0.15 | 20 / 26 | 1.40 +-0.01 | 0.74 +-0.04 | 20 +-0 | +61 +-2 | 6% +-0 | 7.0% +-0.2 |
 | 0.5 | 0.15 | 20 / 26 | 1.30 +-0.01 | 0.66 +-0.03 | 16 +-0 | +34 +-2 | 7% +-0 | 8.6% +-0.2 |
 | 0.75 | 0.05 | 20 / 26 | 1.37 +-0.05 | 0.65 +-0.03 | 24 +-0 | +50 +-2 | 6% +-0 | 8.8% +-0.2 |
-| 0.75 | 0.1 | 20 / 26 | 1.27 +-0.01 | 0.63 +-0.02 | 18 +-0 | +30 +-1 | 8% +-0 | 9.6% +-0.2 |
+| 0.75 | 0.1 | 20 / 26 | 1.27 +-0.01 | 0.63 +-0.02 | 18 +-0 | +30 +-1 | 8% +-0 | 9.5% +-0.2 |
 | **0.75** | **0.15** | 20 / 26 | 1.26 +-0.01 | 0.65 +-0.03 | 15 +-0 | +20 +-2 | 8% +-1 | 9.9% +-0.2 |
 | 0.75 | 0.2 | 20 / 26 | 1.27 +-0.01 | 0.66 +-0.03 | 12 +-0 | +15 +-2 | 8% +-1 | 10.0% +-0.2 |
 | 1 | 0.15 | 20 / 26 | 1.22 +-0.01 | 0.64 +-0.03 | 14 +-0 | +7 +-2 | 10% +-0 | 11.1% +-0.2 |
@@ -1180,7 +1186,7 @@ letting A win every match. The last column is what the rank shows with Champion'
 | Race | honest, A 2 spreads above | 87% +-0 | 1336 +-2 / 1345 +-10 / 1279 +-7 | 32% +-3 | 24 +-1 | Diamond III (1279) +-7 |
 | Race | honest, A 3 spreads above | 94% +-0 | 1422 +-9 / 1507 +-9 / 1514 +-6 | 81% +-2 | 23 | Diamond I (1499) |
 | Race | B and C let A win | 100% | 1545 / 1686 / 1834 | 100% | 18 | Diamond I (1499) |
-| Showoff | honest, A 2 spreads above | 90% +-0 | 1242 +-3 / 1352 +-7 / 1344 +-6 | 26% +-6 | 40 +-2 | Diamond II (1344) +-6 |
+| Showoff | honest, A 2 spreads above | 90% +-0 | 1242 +-3 / 1352 +-7 / 1345 +-6 | 26% +-6 | 40 +-2 | Diamond II (1345) +-6 |
 | Showoff | B and C let A win | 100% | 1394 / 1578 / 1748 | 100% | 29 | Diamond I (1499) |
 
 ### 11.7 Levels: the curve and the backfill
@@ -1223,6 +1229,9 @@ run (rank-ups, once per board a day).
 11.5 and 11.6's rows above are v3's); `rate`'s self-test values are unchanged (no mask: the same maths), and the
 self-test adds the guard's mask (an all-true mask equals none; a masked pair equals the 1v1 without it) and the gap
 rule (a 0.973 favourite's win +5, +60 without the cap, the loser's side and the hidden rating unchanged).
+Round RP (22) reran `all --reps 40 --seeds 3` with the gap rule's +1 floor: six rows moved and are pasted in
+place: below, farming at a 25-point gap and the booster without the guard at day 10; in 11.4, 11.5, 11.6 and the
+population table below, four cells by one point or 0.1 (within their seeds' spread).
 
 #### The gap rule (a 1v1 win and a 3-human first place; settled riders, sigma 1.75, RP on target)
 
@@ -1249,7 +1258,7 @@ Two settled, placed riders: S at mu 35 (Platinum II), W at mu 20 (Silver II). Ev
 
 | Rule | W's RP: start | after day 1 | day 2 | day 3 | day 5 | day 10 | W's shown rank at day 10 |
 |---|---|---|---|---|---|---|---|
-| no guard | 550 | 919 | 1055 | 1134 | 1254 | 1390 | Diamond II |
+| no guard | 550 | 919 | 1055 | 1134 | 1254 | 1402 | Diamond III |
 | the guard (5 a day) | 550 | 687 | 787 | 862 | 963 | 1098 | Platinum II |
 
 #### Farming a weaker rider (50 private wins in a row)
@@ -1260,7 +1269,7 @@ S (settled at mu 35, RP on target) beats W every time. S's RP change per win; 's
 |---|---|---|---|---|---|---|---|
 | 25 (10) | 0.827 | +10 | +10 | +6.4 | +3.0 | +10 | +187 / +187 |
 | 15 (20) | 0.958 | +6 | +5 | +3.4 | +1.0 | +5 | +157 / +77 |
-| 10 (25) | 0.980 | +5 | +5 | +2.9 | +0.6 | +5 | +154 / +55 |
+| 10 (25) | 0.980 | +5 | +5 | +2.9 | +1.0 | +5 | +154 / +69 |
 
 #### An alpha-sized population, every match rated (Quick Match and private lobbies)
 
@@ -1271,12 +1280,13 @@ Riders with true skills spread beta; friend groups of 2-3. Each of 14 days a rid
 | 8 | v2 | 71 +-2 | - | 0.85 +-0.03 | 84% +-1 | 7 / 27 / 37 / 21 / 8 / 0 |
 | 8 | v3 | 54 +-1 | 38% | 0.89 +-0.02 | 82% +-1 | 8 / 27 / 34 / 22 / 9 / 0 |
 | 12 | v2 | 73 +-1 | - | 0.87 +-0.03 | 82% +-2 | 9 / 25 / 32 / 22 / 11 / 1 |
-| 12 | v3 | 55 +-1 | 38% | 0.91 +-0.02 | 80% +-1 | 10 / 25 / 32 / 21 / 12 / 1 |
+| 12 | v3 | 55 +-1 | 38% | 0.91 +-0.01 | 80% +-1 | 10 / 25 / 32 / 21 / 12 / 1 |
 
 Reading: the cap only bites from about 8 divisions of gap (P >= 0.95); below it 3.3's formula already pays little.
 The guard keeps a thrown-match booster to 5 results a day: W still climbs (each upset pays), but in ten days only as
-far as in two without it. Farming pays +5 at most and settles near +1 a win. In the mixed population the guard leaves out 38 % of
-the lobby results (friends playing 8 a day) at a cost of about 0.04 divisions of tracking; the tiers keep 3.1's shape.
+far as in two without it. Farming pays +5 at most and settles near +1 a win (round RP: never less). In the mixed
+population the guard leaves out 38 % of the lobby results (friends playing 8 a day) at a cost of about 0.04 divisions
+of tracking; the tiers keep 3.1's shape.
 
 ## 12. As built: round R1 (2026-12-16)
 
@@ -1797,6 +1807,8 @@ solo unrated, the setting to hide ranks, the gap rule. The rest was decided by m
   95 % favourite paid about +6, and the hidden rating moves very little.
 - **The gap rule:** when the model gave the winner P >= 0.95 of finishing ahead of every other rated human, their
   change is capped at **+5** in total (the pull included, the +3 minimum dropped). The losers' side follows 3.3.
+  *Round RP (22):* a sole first under the cap still gains at least **+1**, so a win never loses points; a first
+  place shared with another rider (a tie) gets no floor.
 - **Private lobbies: the boosting guard.** In a private lobby, farming a weaker rider already pays almost nothing.
   The risk is the other way: a strong friend losing on purpose, since upsets pay a lot. So, for each pair of
   riders, only the **first 5 private-lobby results a day** between them count. Bradley-Terry's update is a sum over
@@ -1864,7 +1876,8 @@ rounds; the names they read are listed in the round's API note (kept with its pa
 - **Ended by the host, called off, crashed:** not rated; `races.ranked` cleared. A finished match with no rated
   pair: "the day's limit".
 - **The gap rule:** `ranked_apply` caps the change at +5 (no +3 minimum) for a rider nobody counted finished ahead of
-  (ties for first included) whose pairwise P's product is >= 0.95 (`gap_p`, `gap_cap` in RANKED_PARAMS).
+  (ties for first included) whose pairwise P's product is >= 0.95 (`gap_p`, `gap_cap` in RANKED_PARAMS). Round RP
+  (22): a sole first among them gains +1 at least (`gap_min`; `rp_points`).
 - **The lobby guard:** for a private lobby's result, each pair's count of rated lobby results on that ladder and
   season in the XP day (10:00 UTC; `guard_day` 5) is read from rating_events (`ranked_guard_load`; voided matches
   out). A pair at 5 drops out of both riders' Bradley-Terry sums, s, e and W(n); a rider with no counted pair is
@@ -1997,3 +2010,182 @@ and the hub), WEB.md 6.15 (the website).
 - "Show ranks off" is not written on the panel (the mockup's sub-line was its annotation).
 - The hub sends no `trick` copy of the profile's keys: a 0.9.0 client reads its Freestyle rank as unranked until it
   updates (the build gate makes the release's client the one that plays).
+
+## 22. Round RP: a lopsided win lost points (2026-12-20)
+
+The play-test report: first place in a 1v1 Jam (Pipedream), and both riders lost 3 RP. The box's results.db (read by
+the coordinator, read-only; the two riders' `ratings` rows and their last 30 `rating_events`, no names) shows the
+last five 1v1 Jams between the same two riders on the Freestyle ladder, the favourite first in each, all the same
+shape: the winner 1452 -> 1421 RP while their hidden mu rose 39.82 -> 40.43; the runner-up 151 -> 136.
+
+### 22.1 The numbers, reproduced
+hub_stub.py's own `wl_rate`, `rp_target` and `rp_points` on each event's mu0, sigma0 and rp0 give every change, place
+part and catch-up part exactly as stored (and walking the five through `ranked_apply` from the first one's ratings
+ends at the box's rows: 1421 and 136 RP, mu 40.43 and 11.55, sigma 4.99 and 4.83).
+
+| Match | the winner's P | winner: RP / target | place + pull = raw | winner's change (place, catch-up) | runner-up: RP / target | place + pull = raw | runner-up's change |
+|---|---|---|---|---|---|---|---|
+| 1 | 0.953 | 1452 / 1348 | +5.76 - 15.60 = -9.84 | -10 (+6, -16) | 151 / 230 | -5.76 + 11.84 = +6.08 | -3 (-6, +3) |
+| 2 | 0.955 | 1442 / 1353 | +5.72 - 13.35 = -7.63 | -8 (+6, -14) | 148 / 225 | -5.72 + 11.60 = +5.88 | -3 (-6, +3) |
+| 3 | 0.956 | 1434 / 1358 | +5.68 - 11.39 = -5.71 | -6 (+6, -12) | 145 / 221 | -5.68 + 11.35 = +5.67 | -3 (-6, +3) |
+| 4 | 0.957 | 1428 / 1363 | +5.65 - 9.79 = -4.14 | -4 (+6, -10) | 142 / 216 | -5.65 + 11.16 = +5.51 | -3 (-6, +3) |
+| 5 | 0.959 | 1424 / 1367 | +5.62 - 8.50 = -2.88 | -3 (+6, -9) | 139 / 212 | -5.62 + 10.97 = +5.35 | -3 (-6, +3) |
+
+(The target is from the rating after the match, as 3.3 and ranked_sim.py have it.)
+
+### 22.2 Each term in plain words
+- **The place term**, W(n) (s - lam e): W(2) = 18, s = +1 for first of two, and e = 2P - 1 = +0.917 because the model
+  was 95.9 % sure of this result; with lam 0.75 that is 18 x (1 - 0.69) = +5.6. A heavy favourite's expected win is
+  worth little: 19's "a big gap pays almost nothing", as designed.
+- **The catch-up (the pull)**, alpha (target - RP): 15 % of the gap between the RP and where the hidden rating points,
+  target = 40 x (mu - 6.25) (3.1). The winner's mu 40.43 points at 1367; their RP 1424 sat 57 above it, so -8.5.
+- **Why the winner's RP sat above the target:** earlier that day a 4-human Jam in which both of the pair did not
+  finish (tied last) dropped the winner's mu 45.09 -> 39.82: the target fell 211 RP (1554 -> 1343) but the RP only 52
+  (place -28, catch-up -24), because the pull closes 15 % of the gap a match. The five 1v1s began 109 RP above the
+  target, and each one's +5.6 place term was smaller than the pull (-16 .. -8.5). (Two days before, the same cap held
+  this rider about 50 RP below the target: wins at +5, catch-up 0.)
+- **The clamp:** 19.2's gap rule (P >= 0.95 of finishing ahead of everyone) caps the change at +5 and drops 3.3's +3
+  minimum. Nothing else stopped a negative total, so -3, shown as "place +6, catch-up -9" (the catch-up is the rest of
+  the change after the rounded place term).
+- **The runner-up:** place -5.6 (an expected loss costs little), the pull +11 (RP 139 sat 73 below its target 212):
+  +5 raw, then 3.3's last-place clamp makes it -3 (catch-up shown +3: the pull less the clamp). A loss never gains: as
+  designed.
+- **Sigma stays near 5** (54 matches; a settled rider's is about 1.75-2.2). Not a bug: results this lopsided carry
+  little information (Delta has p (1 - p), about 0.04), and tau (0.2 a match) and tau_idle (1.0 a week) add back as
+  much. Played on with the favourite winning every time, this pair's sigmas stay 4.6-5.1 for 400 matches (an even pair
+  settles at 2.2). So one upset or DNF moves this rider's mu by about 5 (200 RP of target), and the RP follows over
+  several matches. That is the drift's mechanism; the update is Weng and Lin's, doing what it should.
+- **Checked and not the cause:** the pull's sign; its scale (40 RP a point of mu from 6.25: the season's mapping,
+  the Freestyle ladder not re-centred); the target's quantity (the new mu, k 0); a Jam or 2-human special case (a 1v1
+  Jam is rated as any 2-human result, W(2) = 18); the expected term (e = 2P - 1 exactly).
+
+### 22.3 Bug or design
+The code does what 19.2 and 20.1 say, so it is no slip in the code; it is a gap in v3's rule. 3.3 promised that a
+sole first place gains (at least +3) and a last place loses (at least 3), so that a result's sign never runs the
+wrong way "with 3 humans or in a 1v1". Round UR's gap rule dropped the +3 minimum so that a 95 % favourite would gain
+"5 points at most" (the user, 19), and left no floor at all: the pull could then turn a win into a loss. The user's
+intent, a big gap paying almost nothing, is a small gain, not a loss. RANKED.md's promise, like most displayed-points
+systems', is that a win never loses points and a loss never gains, for the sole first and last places; the middle
+places of 4-6 humans follow expectation (3.3; 22.5).
+
+### 22.4 The fix (fork tools/online: hub_stub.py, ranked_sim.py)
+- **The rule:** under the gap rule a sole first place gains at least **+1** (`gap_min` 1 in RANKED_PARAMS and
+  ranked_sim's Params; None gives round UR's rule, for comparisons). The +5 cap stays, and so does the +3 minimum for
+  every other sole first; a last place still loses at least 3. A shared first place (a tie, the cap's other case)
+  and the middle places are unchanged, and the hidden rating doesn't change at all.
+- **The guarantee:** in `rp_points` a sole first's floor (+3, or +1 under the cap) comes after the cap and the
+  last-place clamp (-3) after that, then RP never below 0: in every rated result a sole first gains at least +1 and a
+  last place never gains (-3, or the rest of an RP under 3).
+- **The cost:** a favourite whose RP sits above its target keeps it there longer while it keeps winning capped
+  matches (the floor holds the pull back). In the box's pair, 30 straight wins from these ratings end 32 RP above the
+  target instead of 21, the RP 11 higher (1482 against 1471; UR's rule paid -10 .. 0 for the first nine wins and +1
+  .. +3 after). Farming a far weaker rider settles at +1 a win (11.8: +69 after 50 wins at a 25-point gap, was +55).
+  In the census below the best quarter sits 1-5 RP further above its target, the division error unchanged.
+- **Seasons:** a season's stored parameters without `gap_min` (the alpha's) take the default: the floor applies to
+  the live season's matches from the deploy on, and to any replay of the season (22.6).
+- **Self-tests:** the hub's rated self-test (its part 7b): the box's five matches through `rp_points` with UR's rule
+  give the box's exact numbers, with the floor +1 each (catch-up -5) and the runner-up's -3 unchanged; walked through
+  `ranked_apply` from the first one's ratings, UR 1452 -> 1421 and round RP 1452 -> 1457, the runner-up 151 -> 136
+  under both, the hidden ratings equal (and the box's to 0.01); a capped draw gets no floor; a 3-human capped sole
+  first +1. ranked_sim.py's self-test: the same walk and the draw.
+
+### 22.5 The simulation (ranked_sim.py `signs`, also in `all`; `--reps 40 --seeds 3`)
+
+Both rules on the same simulated riders (common random numbers); v3 is round UR's rule, with no floor.
+
+**The box's lopsided 1v1** (the pair's ratings before the first of the five: the winner mu 39.82, sigma 5.06, RP
+1452, its target 1343; the runner-up mu 12.12, RP 151; the hidden ratings move alike under both rules):
+
+| Rule | the winner's changes | the winner's RP after | the loser's changes | the loser's RP after |
+|---|---|---|---|---|
+| v3 (round UR: no floor) | -10 / -8 / -6 / -4 / -3 | 1421 | -3 / -3 / -3 / -3 / -3 | 136 |
+| round RP (+1 at least) | +1 / +1 / +1 / +1 / +1 | 1457 | -3 / -3 / -3 / -3 / -3 | 136 |
+
+**A lopsided first place with the winner's RP on or above its target** (settled riders, sigma 1.75; each cell the
+winner's change, v3 / round RP; the losers' changes are the same under both; P the model's chance of finishing ahead
+of every other human):
+
+| Lobby | the winner's gap (mu) | P | RP on target | 25 above | 50 above | 100 above | 150 above |
+|---|---|---|---|---|---|---|---|
+| 1v1 | 20 | 0.958 | +5 / +5 | +2 / +2 | -2 / +1 | -9 / +1 | -17 / +1 |
+| 1v1 | 30 | 0.991 | +5 / +5 | +1 / +1 | -3 / +1 | -10 / +1 | -18 / +1 |
+| 3 humans | 25 | 0.961 | +5 / +5 | +2 / +2 | -2 / +1 | -9 / +1 | -17 / +1 |
+| 3 humans | 35 | 0.992 | +5 / +5 | +1 / +1 | -2 / +1 | -10 / +1 | -17 / +1 |
+| 6 humans | 35 | 0.979 | +5 / +5 | +3 / +3 | -1 / +1 | -8 / +1 | -16 / +1 |
+| 6 humans | 45 | 0.996 | +5 / +5 | +3 / +3 | -1 / +1 | -8 / +1 | -16 / +1 |
+
+**The sign of a result's change, alpha-sized populations on both ladders:** 8 or 12 riders, true skills spread 1-3
+beta (3 beta: pairs as lopsided as the box's), 14 days online with chance 0.6, 6 rounds a day of random groups (Race:
+2-6 humans; Freestyle, "Trick" in the table: half Showoff 1v1, half Jam 2-6), DNFs 3 %, leavers 1 %. Placed results
+only. "Lost points": a sole first's change below +1; "gained": a last place's above 0. Above / below the middle (4-6
+humans): the results 3.3 lets the pull or the lobby's strength turn, in brackets the part the pull (or a clamp)
+turned with the place term alone keeping the place's sign. Best quarter: RP minus the hidden rating's target over
+the quarter of riders with the best true skill, at the end; the division error as in 11.8.
+
+| Ladder | riders, spread | rule | sole firsts | ... lost points | ... capped | ... floored to +1 | lasts that gained | above the middle that lost | below that gained | best quarter's RP - target | division error |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Race | 8, 1 beta | v3 (UR) | 105 +-2 | 0.4% +-0.1 | 2.3% +-0.3 | 0.0% | 0.0% | 20.6% +-0.3 (10.1% +-1.1) | 34.1% +-0.6 (18.5% +-1.4) | +27 +-3 | 0.84 +-0.02 |
+| Race | 8, 1 beta | round RP | 105 +-2 | 0.0% | 2.3% +-0.3 | 0.5% +-0.1 | 0.0% | 20.6% +-0.3 (10.1% +-1.1) | 34.1% +-0.6 (18.5% +-1.4) | +28 +-3 | 0.84 +-0.02 |
+| Race | 8, 3 beta | v3 (UR) | 105 +-1 | 2.1% +-0.4 | 12.9% +-0.4 | 0.0% | 0.0% | 21.9% +-1.6 (11.6% +-1.8) | 39.1% +-1.5 (18.9% +-0.4) | +32 +-7 | 1.28 +-0.09 |
+| Race | 8, 3 beta | round RP | 105 +-1 | 0.0% | 12.9% +-0.4 | 2.6% +-0.6 | 0.0% | 22.0% +-1.7 (11.8% +-1.8) | 39.1% +-1.5 (18.9% +-0.4) | +37 +-8 | 1.28 +-0.09 |
+| Race | 12, 2 beta | v3 (UR) | 149 +-0 | 2.1% +-0.2 | 10.0% +-0.7 | 0.0% | 0.0% | 23.2% +-0.4 (11.7% +-0.6) | 38.7% +-1.9 (18.1% +-0.7) | +33 +-3 | 0.84 +-0.02 |
+| Race | 12, 2 beta | round RP | 149 +-0 | 0.0% | 10.0% +-0.7 | 2.5% +-0.3 | 0.0% | 23.3% +-0.5 (11.8% +-0.6) | 38.7% +-1.9 (18.1% +-0.7) | +36 +-3 | 0.84 +-0.02 |
+| Trick | 8, 1 beta | v3 (UR) | 130 +-2 | 0.7% +-0.1 | 4.8% +-0.4 | 0.0% | 0.0% | 18.8% +-0.9 (9.3% +-0.8) | 33.3% +-0.7 (17.4% +-1.3) | +25 +-1 | 0.88 +-0.05 |
+| Trick | 8, 1 beta | round RP | 130 +-2 | 0.0% | 4.8% +-0.4 | 0.8% +-0.2 | 0.0% | 18.8% +-0.9 (9.3% +-0.7) | 33.3% +-0.7 (17.4% +-1.3) | +26 +-1 | 0.89 +-0.05 |
+| Trick | 8, 3 beta | v3 (UR) | 131 +-0 | 2.1% +-0.1 | 16.6% +-0.8 | 0.0% | 0.0% | 19.9% +-2.0 (9.5% +-1.2) | 38.9% +-2.1 (18.8% +-1.5) | +14 +-5 | 1.22 +-0.08 |
+| Trick | 8, 3 beta | round RP | 131 +-0 | 0.0% | 16.6% +-0.8 | 2.6% +-0.1 | 0.0% | 20.1% +-2.1 (9.6% +-1.2) | 38.9% +-2.1 (18.8% +-1.5) | +18 +-7 | 1.22 +-0.08 |
+| Trick | 12, 2 beta | v3 (UR) | 189 +-2 | 2.3% +-0.1 | 14.5% +-0.3 | 0.0% | 0.0% | 21.3% +-1.5 (9.9% +-0.5) | 38.1% +-0.7 (18.9% +-1.3) | +20 +-5 | 0.86 +-0.01 |
+| Trick | 12, 2 beta | round RP | 189 +-2 | 0.0% | 14.5% +-0.3 | 2.8% +-0.1 | 0.0% | 21.5% +-1.5 (10.0% +-0.5) | 38.1% +-0.7 (18.9% +-1.3) | +24 +-6 | 0.86 +-0.01 |
+
+Reading: under v3 as built 0.4-2.3 % of sole first places lost points (the lopsided populations most), none under
+round RP, which holds 0.5-2.8 % of sole firsts at +1; no last place gained under either. The second table shows the
+threshold: a capped winner's change turns negative once its RP sits more than 35-40 above its target (a place term of
++5 to +6 against 15 % of the gap). The middle places: 19-23 % of results above the middle lose and 33-39 % below it
+gain, about half of each because of the pull and the rest the lobby's strength. That is more than 3.3's 10 %, which
+was measured in matched queues of settled riders: the alpha's lobbies mix skills at random, and riders place below
+their target (3.4) and climb. It is 3.3's design, and the fix leaves it (Q-RP2). The best quarter's offset and the
+division error move within the seeds' spread. `all`'s other tables: six rows moved by the floor (11.8's note).
+
+### 22.6 Existing players' RP: the options (the user decides; nothing is applied)
+The fix changes no stored number. Only riders who had a capped sole first that paid less than +1 are affected: on
+the box at least the five wins above (31 RP under what the floor gives: 1421 against 1457); events outside the
+coordinator's copy are unknown, and a dry run lists them.
+
+1. **Leave as is.** No data change; the floor counts from the deploy, and the past events keep their -10 .. -3. The
+   catch: the alpha season's stored parameters have no `gap_min`, so the next replay of the season (a void through
+   `ranked void`, `ranked replay`, `--ranked-replay`) recomputes the past with the floor, which turns this into
+   option 2 at that moment. Keeping option 1 through replays needs an effective date for the rule (a season
+   parameter such as `gap_min_from`, the floor only for matches that ended after it, honoured by the replay and
+   ranked_audit.py): a small follow-up, not built.
+2. **Recompute from the stored matches with the new rule** (recommended). The tool exists (7.3): after a backup
+   (`ssx3-ops backup`), `sudo ssx3-ops admin ranked replay alpha --dry-run` prints each rider ladder's before and after
+   and writes nothing; `ranked replay alpha` then rewrites the season's `ratings` and the numbers of its
+   `rating_events` (nothing else: the matches, voids and XP stay) and reloads the hub's memory. Expected: only riders
+   with a capped first below +1 change, upward (this winner about +36 from these five alone, and later matches' pull
+   adjusting), and their history shows +1 for those wins; no hidden rating moves. If the dry run lists other riders,
+   or changes beyond RP, stop: something else differs from the live walk.
+3. **A one-time catch-up.** Add to each affected rider's RP the difference option 2's dry run shows, without
+   rewriting the events. Option 2's final RP, but the events no longer add up to the RP, and the next replay
+   recomputes them anyway (landing on option 2's numbers). Making replays honour it needs a stored adjustment (like
+   the no-show penalty rows) and its code: not built. Not recommended.
+
+### 22.7 Questions for the user
+- **Q-RP1, existing RP:** 22.6's options. Recommended: 2. Until the user answers, 1 (nothing changes).
+- **Q-RP2, the middle places:** 3.3 lets the pull or the lobby's strength turn a middle place's sign (19-23 % above
+  the middle, 33-39 % below, in the alpha's lobbies: 22.5). Keep (recommended: a rider's 2nd of 6 against a much
+  weaker lobby is a result below what the ratings expected), or never let the pull alone turn it (0 at least above
+  the middle when the place term is positive, 0 at most below when it is negative)? Not built.
+
+### 22.8 Checks
+- `hub_stub.py --self-test`: every suite OK (exit 0), the rated suite's part 7b included. `ranked_sim.py self-test`:
+  all passed (3 new checks). `all --reps 40 --seeds 3` before and after: six rows moved (11.8's note) and the `signs`
+  tables above.
+- `ranked_check.sh --cases qm,jam,lobby` on Linux loopback (this round's hub; host and server built from fork
+  0cbc21ca, 0.9.6-alpha.dev): 13 checks ok, ranked_audit.py OK (it replays with ranked_sim's floor), the public reads
+  agree. New riders' matches never reach the gap rule (it takes about 8 divisions of gap), so this checks the path
+  end to end and the self-tests check the floor. The script's build id: the exe also holds pc/hub/hubfake.cpp's
+  replay test id `0.9.1-alpha+0f0f0f0f` (since round RP3) and ranked_check.sh took the first id it found, so the hub
+  refused every client; it now takes the id of the checkout's tools/pc/VERSION first.
+- The website's fixture (`hub_stub.py --fixture --fixture-packs`): its ratings and rating events are the same before
+  and after (no capped win below +1 in it), so web/build.sh's data doesn't move.
+- The box: untouched; its numbers are the coordinator's read-only copy of the rows (no names or ids).

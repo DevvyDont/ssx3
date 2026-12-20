@@ -28,6 +28,8 @@ notes' own. When a note and the code disagree, trust the code.
 - [BOOT.md](port/BOOT.md), history (2026-12-02): the host's boot, crash by crash.
 - [RACE.md](port/RACE.md), history (2026-12-03): the host's first races, crash by crash (not online/RACE.md).
 - [WIN32.md](port/WIN32.md), current: the Windows build (llvm-mingw, SDL3).
+- [ANTIVIRUS.md](port/ANTIVIRUS.md), current: what antivirus heuristics can see in the Windows files, and what changed
+  (round AV).
 - [RENDERER3D.md](port/RENDERER3D.md), current: the native 3D renderer: design and the S-round results.
 - [VISUAL_GAPS.md](port/VISUAL_GAPS.md), current: one list of what the PC still draws differently from the PS2.
 - [MODELS.md](port/MODELS.md), current: model packets and their conversion.
