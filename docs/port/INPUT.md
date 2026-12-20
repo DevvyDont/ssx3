@@ -82,9 +82,13 @@ Notes on the mapping:
 | `SSX3_PAD_DEADZONE` | every gamepad's sticks Radial with this dead zone, 0..0.9 (unset: per controller) |
 | `SSX3_RUMBLE` | rumble strength 0..1 (0 = off; default 1), times each controller's Vibration |
 | `SSX3_PAD_VIRTUAL_AS_REAL=1` | tests (round C5): SDL's virtual pads count as real ones (Valve's VID stays virtual) |
+| `SSX3_PAD_FAKE=xbox,ps5,...` | tests (round C6, Windows): up to 4 SDL virtual gamepads plugged in at the first update (types xbox 045E:0B12, ps4, ps5, switch 057E:2009, steam 28DE:11FF); also lets SDL read pads while no window has focus (a test's window is hidden) |
+| `SSX3_PAD_FAKE_SCRIPT` | their script: `pad:from-to:items` entries, comma-separated; items `+`-joined SDL button names (`a`, `dpup`, `leftshoulder`, `back` ...) and `axis=value` (`leftx=0.6`, `righttrigger=0.9`); pad frames as `SSX3_PAD_SCRIPT`'s, `from-+n` too; each change of a pad's buttons is logged |
 
 On Windows, gamepads and keys come through the window's event pump (`plat/window.c`), so they need the D3D11 back
-end's window. They are read only while the window has focus, which is SDL's default. The Linux host has the script
+end's window. They are read only while the window has focus, which is SDL's default: SDL drops a pad's presses (not
+its releases) while no window of the process has focus, so a hidden test window sees no pad input unless
+`SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1` (`SSX3_PAD_FAKE` sets it; round C6 found this). The Linux host has the script
 only.
 
 ## Script syntax
@@ -300,17 +304,20 @@ controls.", and opens `cPCStateControls` (pc/controls.cpp, state id 31, so back 
 tabbed page on the Custom Rules screen, as Graphics Options is: both are `cPCStateTabbedMenu` (pc/optionsmenu.*,
 OPTIONS.md). L1 / R1 switch the tabs:
 
-- **Controller** (32 rows): Button prompts (Auto / Xbox / PS4 / PS5 / Switch / Keyboard / PS2); Punch guard (Off /
-  On, round C4: `punch_guard`, CONTROLS.md 10.2; on the General tab from C6); Menu back button (round C2: Triangle /
-  Circle, shown as the face buttons' icons; on the General tab from C6 too); the PS2 screen's rows with its own
-  texts: Vibration 1P / 2P (On / Off; `cBENewPlayerInterface::setUseDualShock`), Controller 1P / 2P (Default / Pro:
-  `setControllerMapping`, INPUT.MAP / INPUT2.MAP); a row per PS2 value (round C2: all 24), named by what it does in
+- **Round C6: four tabs**, Controllers, Gamepad, Keyboard, General (CONTROLS.md 10.4, "The Controllers tab" below).
+  The PS2 screen's Vibration 1P / 2P and Controller 1P / 2P rows are gone: vibration and the layout are each
+  controller's (round C5), on its controller page.
+- **General** (round C6): Button prompts (Auto / Xbox / PS4 / PS5 / Switch / Keyboard / PS2), Menu back button
+  (round C2: Triangle / Circle, shown as the face buttons' icons), Punch guard (Off / On, round C4: `punch_guard`,
+  CONTROLS.md 10.2), Restore defaults (those three). With `classic = 1` also the PS2 screen's Vibration 1P / 2P and
+  Configuration 1P / 2P rows (the game's options, as Controller Settings sets them).
+- **Gamepad** (25 rows; the Controller tab before C6): a row per PS2 value (round C2: all 24), named by what it does in
   a race (Jump, Boost/Tweak, Hand plant, No function, Grab/Punch (left) / (right), Grab board (left) / (right), Spin
   left / right, Flip forward / back, Steer left / right, Crouch, Brake, Nose press, Tail press, Pivot left / right,
   Pause, Reset, Left / Right stick button; with player 1 on Pro, Circle and Triangle swap names and the d-pad and
   left stick rows read Turn/spin, Crouch/flip forward, Brake/flip back), its value the bound input's icon (round K3,
   below; its name where it has none: Auto, Keyboard: the gamepad used last, else Xbox; a d-pad or stick direction:
-  "D-pad left", "LS up"); Restore defaults (also Triangle back).
+  "D-pad left", "LS up"); Restore defaults (the PS2 buttons). One set for every gamepad.
 - **Keyboard** (27 rows; round C3): Keyboard scheme (Spin layer / Classic: a switch stages that scheme's keys),
   Test keys (above), the 12 buttons, Steer left / right, Crouch, Brake (with the Spin layer's spin / flip in their
   help), Spin left / right, Flip forward / back (the d-pad), Nose / Tail press, Pivot left / right (the right stick),
@@ -322,10 +329,10 @@ OPTIONS.md). L1 / R1 switch the tabs:
 - **Staging.** As Graphics Options: changed rows are drawn orange, square applies ("Apply changes" in the button
   help while changes are staged), back with staged changes asks "Apply changes?". Applying writes the `[keys]` /
   `[pad]` / `button_prompts` settings and sets the game's rows as the PS2 screen did (its changed flag, so the
-  Options list asks to save; vibration switched on buzzes that player's pad for a second). Restore defaults stages
-  the tab's defaults (Controller: also vibration On, the Default layouts, prompts Auto, punch guard Off).
+  Options list asks to save). Restore defaults stages the tab's defaults.
 - **Icons (round K3).** A binding row's value is the bound input's icon, not its name (the user: button icons in place of raw text, keyboard binds too):
-  - *Family.* The Controller tab follows the Button prompts row as the page shows it (staged: a change of that row
+  - *Family.* The Gamepad tab (round C6; the Controller tab before) follows the Button prompts row as the page
+    shows it (staged: a change of that row
     redraws the column at once). Auto and Keyboard take the gamepad used last, else Xbox, as the names did (a
     keyboard key's picture for a gamepad binding would say nothing). The face buttons show their label on that
     device. PS2 (and a DualShock 3 under Auto) shows the game's own pictures, drawn whole as P2 draws them (the PS2's
@@ -495,8 +502,10 @@ controllers.ini's text); `host/plat/input.c` owns one under a spinlock and feeds
   when the main menu shows again with no choice made (hook main_menu_online, each frame); pc/controls/players.cpp.
 - **The layout per controller** (rule 8): at each event's start (hook game_start, before `cAI::InitPlayers` reads
   it) each human's cControlMap and vibration flag come from the controller driving its pad (its port's active
-  gamepad, else the one that drove it last), held for the event. Not in a descriptor race (online: the descriptor's)
-  nor with classic. Migration: a controller first seen takes its player's rows from the game's save once.
+  gamepad, else the one that drove it last), held for the event. Round C6: the keyboard counts as a controller here:
+  when it plays the port and was used there last (or no gamepad drives it), the human gets the keyboard's layout
+  (not set yet: the game's row, then kept); log `event start: human 1 (pad 1) plays the keyboard: layout Pro`. Not in
+  a descriptor race (online: the descriptor's) nor with classic. Migration: a controller first seen takes its player's rows from the game's save once.
 - **Duplicates** (6.5): the same serial on two devices (at once), or button presses (by position) within 25 ms of
   each other 6 times in a row with no press on either alone. The virtual one is kept (SDL's virtual flag, Valve's VID
   28DE, a Steam handle, or an Xbox pad on XInput beside a Switch / PlayStation pad on another back end), else the
@@ -515,9 +524,17 @@ controllers.ini's text); `host/plat/input.c` owns one under a spinlock and feeds
 - **API** (host/plat/input.h, for the Controls page and C6): PlatInputControllers (the list), PlatInputControllerGet /
   Set / Swap / Forget / Identify (rumble and a blinking light for 1 s), PlatInputPlayerController,
   PlatInputControllerAdopt, PlatInputControllerNotice, PlatInputSetMultiPlay.
-- **The Controls page until C6**: Vibration 1P / 2P (100 %, 75 %, 50 %, 25 %, Off) and Controller 1P / 2P edit that
-  player's controller and the game's rows with them; a player with no controller yet (or classic) edits the game's
-  rows as before.
+- **The Controls page** (round C6): the Controllers tab and each controller's page (CONTROLS.md 10.4) edit
+  controllers.ini through this API; C5's interim Vibration / Controller 1P / 2P rows are gone.
+- **The page's hold** (round C6, `PlatInputControllerHold(id, mode)`): while a controller's page shows Dead zones
+  (`kPlatHoldSticks`) its sticks and triggers reach no one (no menu moves while testing them; its buttons still
+  navigate); on Test (`kPlatHoldAll`) nothing of it reaches anyone, it claims no player and gets no game rumble. When
+  the hold ends or moves, the controller stays idle until all its inputs are at rest (no press carried over).
+  `PlatInputControllerRaw` reads its raw state, `PlatInputPadValues` the 24 values a raw state gives (bindings and
+  sticks as the game would get them), `PlatInputControllerBuzz(id, percent)` a 0.5 s test buzz, and
+  `PlatInputKeyboardPlayer` / `PlatInputSetKeyboardPlayer` the keyboard's player and `PlatInputKeyboardLayout` /
+  `PlatInputSetKeyboardLayout` its layout (controllers.ini `[keyboard]` player, layout; the keyboard's page).
+  `sPlatController` gained `vid`, `pid`.
 - **Log lines** (`[input]`): `controller "<id>": <name>, <back end>, wired / wireless`, `player 1: "<id>" (the first
   input)`, `... ("<id>" was idle for 1000 ms)`, `player 2: "<id>" (a press alone, in Multi Play)`, `controllers "<a>"
   and "<b>" are one controller (6 presses in step | one serial): "<kept>" used, the other closed`, `controller ... not

@@ -3,8 +3,8 @@
 # Controls: bindings, menus, the keyboard Spin layer, the punch guard, the controllers screen
 
 Status: **design v2 (rounds CT and CT2, 2026-12-20): approved. The user tried the prototype and asked for the full
-implementation (2026-12-20): rounds C1 (section 12), C5 (10.1), C4 (10.2), C2 (12.1) and C3 (10.3) done,
-then C6.**
+implementation (2026-12-20): rounds C1 (section 12), C5 (10.1), C4 (10.2), C2 (12.1), C3 (10.3) and C6
+(10.4) done: the revamp is built.**
 Round CT (v1) designed the bindings, the menus, a keyboard layer, the punch guard and dead zones; the user answered
 its questions; round CT2 folded the answers in, made the keyboard scheme one mode with an exact state machine,
 redesigned the punch guard as context windows and added a controllers screen. A parallel round (CT-P) builds a dev
@@ -469,7 +469,7 @@ PS2 values, Auto).
 | **C3 keyboard scheme** (done: section 10.3) | Spin layer keys and migration, the layer (4.3) as a pure function plus its consume-time driver, the Keyboard tab rows, Test keys | input.c, pc/controls/kblayer.c (new), settings.c, pc/controls.cpp | a self-test (`SSX3_INPUT_SELFTEST`): the layer function against scripted S / key traces for every edge case in 4.3 (headless, both hosts); `key=` scripts through each case on Windows in Snow Jam; migration on old files; net_selftest and a loopback race with the layer on (0 bad hashes); classic race identical | Space's debounce corner; the play feel (CT-P iterates first) |
 | **C4 punch guard** (done: section 10.2) | the rules (5.2) as a pure function, the windows live from settings.ini, the trace | pc/controls/punchguard.c (new), input.c | self-test traces per rule (roll-off holding L1, landing holding grabs, a rail exit and a press at 40 / 60 ms, a jump edge and a press at 90 / 110 ms, L1 then Cross within 50 ms, a tap shorter than the D window); forced cases in a race with the trace; sync test 0 failures | the debounce after rule A; the D window's feel |
 | **C5 controllers core** (done: section 10.1) | the registry and identity, assignment (6.3), duplicates (serial, correlation), Ignored = never opened, the twin choice and notice, `pad_enhanced_reports = auto`, controllers.ini, per-controller vibration / layout / prompts / sticks / triggers in input.c; today's P1 / P2 rows edit the active controllers until C6 | input.c (the pads thread, FollowLinks, AssignPlayers), pc/controls/devices.c (new), settings.c | SDL virtual gamepads (`SDL_AttachVirtualJoystick`) as a twin moving in step, a takeover after idle, two fixed to one player, Ignored never opened (log); the PS2 curve against the formula for all 256 raw steps; the friend's paddiag before / after | no Switch pad here (the friend tests); identity of serial-less identical pads |
-| **C6 controllers screen** | the Controllers tab, the controller page (Settings / Dead zones / Test with pc/ui live views), the General tab; the P1 / P2 rows removed | pc/controls.cpp, pc/controls/devicepage.cpp (new), pc/ui | frames of every tab and page (Xbox, PlayStation, Switch prompts), a scripted pass through the test view, hold-to-leave | the test view's input isolation; layout at 4:3 and 21:9 (native UI, no stretch) |
+| **C6 controllers screen** (done: section 10.4) | the Controllers tab, the controller page (Settings / Dead zones / Test with pc/ui live views), the General tab; the P1 / P2 rows removed | pc/controls.cpp, pc/controls/devicepage.cpp (new), pc/ui | frames of every tab and page (Xbox, PlayStation, Switch prompts), a scripted pass through the test view, hold-to-leave | the test view's input isolation; layout at 4:3 and 21:9 (native UI, no stretch) |
 
 Order: **C1 first** (no behaviour change). **C2, C3 and C4 can land before the controllers screen**, in any order
 (C3 and C4 need only C1). **C5 also lands before the screen** and carries the Switch friend's fixes (no double read,
@@ -582,6 +582,79 @@ The keyboard scheme landed as section 4 describes (INPUT.md "Mapping" and "The k
   loopback, and a Windows client playing a key script through the layer: 0 bad hashes).
 - **Menus**: C2's menu layout (section 12.1) keeps the menus' keys whatever the scheme (Esc and Backspace back, Space
   and Enter, the arrows and W A S D); the layer works on gameplay lines only. In a race Esc is Start (pause).
+
+### 10.4 Round C6 as built (2026-12-20)
+
+The Controls page is the four tabs of section 8 (INPUT.md "The Controls page" and "Controllers"):
+- **Controllers**: the keyboard's line (Player 1 / Player 2 / Not used: controllers.ini `[keyboard]`), then every
+  controller the game knows (connected first, as PlatInputControllers lists them), each with a drawn badge (gamepad
+  body with XB / PS / NS, or a keyboard: shapes and letters, no logos), its name and a status chip: P1 / P2 in lime,
+  "Same as <name>" in amber for a twin not used, Waiting, Not used, Closed (Ignored), Not connected. The value is the
+  Player setting (Auto / Player 1 / Player 2 / Not used / Ignored), staged as on every tab. The help line has the
+  facts ("Player 1. Wireless, HIDAPI.", "The same controller as X. Not used."). Cross opens the controller's page
+  (the keyboard's line: the keyboard's page, below); Circle, or a click on the "Identify" prompt drawn beside the
+  button help, runs Identify. The list is read again each update and refilled when a controller comes, goes or changes.
+- **The duplicate notice** replaces C5's popup: a panel over the tab (the mockup's toast: "X is also seen as Y
+  (another program). Using: Y", Square Swap, Cross OK, both clickable), once per new pair while the Controllers tab
+  shows; the pair's chip stays amber.
+- **The controller page** (`pc/controls/devicepage.cpp`, state id 31, back to the Controllers tab with that line
+  focused): the title plate reads Controller (the mockup), the controller's name is drawn above the tabs; L1 / R1
+  switch Settings, Dead zones and Test; a dark pc/ui panel on the right holds each tab's live view:
+  - *Settings*: Player, Layout, Vibration (100 / 75 / 50 / 25 % / Off; a change buzzes the controller 0.5 s at the
+    new strength), Button prompts (Auto / Xbox / PlayStation / Switch / PS2), Identify, Forget (asks), Swap (only for
+    a pair), Restore defaults; the view: the controller's outline and badge, Type, Connection, Back end, ID (VID:PID)
+    and Now (Player N / Not used).
+  - *Dead zones*: Stick response (PS2 default / Radial), Left / Right stick dead zones (0-50 %, "PS2" and inactive
+    while the response is PS2's: its curve has its own), Outer edge (0-30 %, Radial only, as C5 applies it), L2 / R2
+    press point (1-60 %; 12 % = 30 / 255), Trigger release (0-20 %), Trigger mode (Threshold / Rapid), Restore
+    defaults; the view: both sticks' rings (the raw position and the game's after the response), the triggers' bars
+    with the press point, the travel and a press counter ("taps N" by 8 % movement, "game N" through the staged
+    response and the game's 3-update debounce). Meanwhile the controller's sticks and triggers reach no one, so
+    testing them does not move the menu; its buttons still navigate.
+  - *Test*: no rows (the focus bar and dashed line hidden); the whole controller drawn live from the mockup's
+    760 x 400 drawing (face buttons by position with their label on that device, d-pad, shoulders, trigger bars with
+    the press point, Select / Start, both sticks with raw and game dots, a stick click lights its ring), "Drives
+    Player N" / "Not used", "Also moving: <name>" in amber when another open controller moves in the same update,
+    and a column of the 24 PS2 values (bars) or, with Select / Tab ("Values" / "Actions" beside the button help), the
+    game's actions as the player's layout names them. Nothing of the tested controller reaches anyone (it claims no
+    player, gets no game rumble and does not navigate); holding its back button (Menu back button: north, or east
+    for Circle) 1 s leaves to Dead zones while a ring fills around the back prompt; the keyboard, the mouse and other
+    controllers navigate as usual. Leaving Test or Dead zones, the controller stays idle until released.
+  - Changes are staged (orange), Square applies (PlatInputControllerSet per changed key), back with changes asks
+    "Apply changes?".
+- **The keyboard's page** (the coordinator's decision, 2026-12-20: the keyboard is a controller): one Settings tab
+  with Player (Player 1 / Player 2 / Not used), Layout (Default / Pro: controllers.ini `[keyboard] layout`), Keys (to
+  the Keyboard tab) and Restore defaults; no vibration, dead zones or buzz; on the right its badge, scheme and
+  player. The layout is applied at each event's start as a gamepad's (players.cpp): when the keyboard plays a port
+  and was used there last, or no gamepad drives it, its layout is that human's; not set yet, the game's row is
+  adopted and kept (the migration). So a keyboard-only player can pick Pro.
+- **Gamepad**: the 24 bindings and Restore defaults, one set for every gamepad (Default / Pro is each controller's).
+- **Keyboard**: round C3's rows and Test keys panel.
+- **General**: Button prompts, Menu back button, Punch guard (Off / On), Restore defaults (those three). With
+  `classic = 1` (the coordinator's decision: classic keeps the PS2's own controller options) also the PS2 screen's
+  rows with its texts, Vibration 1P / 2P (On / Off) and the Configuration 1P / 2P layout (Default / Pro), editing the
+  game's options as Controller Settings does (`setUseDualShock` / `setControllerMapping`, the changed flag so the
+  Options list asks to save; vibration switched on buzzes that player's pad); Restore defaults also stages On and
+  Default there.
+- **Removed**: C5's Vibration / Controller 1P / 2P rows outside classic; there the game's rows come from the
+  controllers (and the keyboard) at each event's start (players.cpp).
+- **The base page** (`cPCStateTabbedMenu`, pc/optionsmenu.*) gained `forward()` (leave to `forwardState()` through
+  the screen's own way out, asking "Apply changes?" first), `backState()`, `compactRows()` (narrower rows: the focus
+  bar, names and values moved left to make room for a view), `rowGeometry()`, `buttonLine()` and `setHelp()`.
+- **Layout**: every pc/ui draw is placed from the screen's own objects (rows, focus bar, dashed line, button help)
+  mapped to the canvas, the views from the layout's 640 x 480 units at the menu's place, so 4:3, 16:9 and 21:9 keep
+  the menu's proportions (native UI, no stretch); the views end 10 units from the canvas's right edge.
+- **Tests**: `SSX3_PAD_FAKE` / `SSX3_PAD_FAKE_SCRIPT` (INPUT.md "Environment"): SDL virtual gamepads with a script.
+  Frames need `SSX3_FRAME_WINDOW=1`: the `frame_*` dumps are the game's picture without pc/ui, `window_*` the window.
+- **Measured** (Windows, hidden window, real time, scratch saves; Xbox, PS5 and Switch prompts at 1280 x 720 and
+  1024 x 768, Xbox at 1680 x 720): four virtual pads (Xbox, DualSense, Pro Controller, Steam) and the scripted pad
+  through the notice (the Pro / Steam pair found by 6 presses in step), the Controllers tab, the DualSense's page
+  (Settings, Dead zones with sticks and triggers moving and 3 trigger presses counted, Test with buttons, sticks and
+  triggers, the Xbox pad moving in step for "Also moving", Select to the actions), the back button held from pad
+  frame 3200: Dead zones about 1 s later with the button still held and no move back to the Controllers tab until
+  the script's own back at 3400, then the line focused, and the Gamepad, Keyboard and General tabs. A first Linux
+  pass (software frames) opened every tab and the page with no fault. The classic race identical at -O0 and -O2,
+  elf_check byte-identical, the C++ gates at baseline.
 
 ## 11. Questions for the user
 
