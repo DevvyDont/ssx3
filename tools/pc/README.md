@@ -19,6 +19,7 @@ tool's header has its options and details; all run from the checkout's root.
   the user's signature (`sign_release.sh`), then `--finish`; and the race server's folder.
 - **`prompt_atlas.py`:** the button prompt pictures, from a CC0 icon pack, into `pc/assets/prompts` (gitignored).
 - **`net_selftest.sh`:** the online session's self-test.
+- **`menus_selftest.sh`:** the controls' menus filter's self-test (the held-across-switch idle, the menu line).
 
 ## The checks
 

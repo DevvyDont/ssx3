@@ -51,13 +51,43 @@ const struct {
 /** The gamepad atlas cells of the inputs up to RB (ePlatPadInput order), -1: none (the face buttons: by label). */
 const signed char kInputCell[] = {-1, -1, -1, -1, 4, -1, 5, 6, 7, 9, 10};
 
+/** The keyboard composites (the 24 values in an inverted T: up; left, down, right). */
+const int kComposite[3][4] = {{6, 5, 7, 4}, {22, 20, 23, 21}, {18, 16, 19, 17}};  // d-pad, left stick, right stick
+
+/**
+ * Round C2: the atlas cell of the group gamepad input @p src belongs to: the d-pad's directions the d-pad (8), the
+ * sticks' directions their stick (6, 7); -1 for another input.
+ */
+int GroupCell(int src)
+{
+    if (src >= kPlatPadDpadUp && src <= kPlatPadDpadRight)
+        return 8;
+    if (src >= kPlatPadLeftXNeg && src <= kPlatPadLeftYPos)
+        return 6;
+    if (src >= kPlatPadRightXNeg && src <= kPlatPadRightYPos)
+        return 7;
+    return -1;
+}
+
 /**
  * Slot @p s's gamepad atlas cell on @p device: the cell of the input bound to its button (round K2:
- * PlatInputPadSource; the face buttons by their label on @p device), else the slot's own.
+ * PlatInputPadSource; the face buttons by their label on @p device), else the slot's own. Round C2: the sources
+ * follow the context (the menus' layout, gameplay's bindings); a button bound to a d-pad or stick direction shows
+ * that d-pad or stick; the d-pad and stick pictures show the d-pad or stick their four values come from, when one
+ * gives all four.
  */
 int PadCell(int s, int device)
 {
     int value = kSlotIcon[s].value, src = value >= 0 ? PlatInputPadSource(value) : -1;
+    if (value < 0 && (s == kSlotDpad || s == kSlotLStick || s == kSlotRStick)) {
+        const int* comp = kComposite[s == kSlotDpad ? 0 : s == kSlotLStick ? 1 : 2];
+        int cell = GroupCell(PlatInputPadSource(comp[0]));
+        for (int k = 1; k < 4 && cell >= 0; k++)
+            cell = GroupCell(PlatInputPadSource(comp[k])) == cell ? cell : -1;
+        return cell >= 0 ? cell : kSlotIcon[s].cell;
+    }
+    if (GroupCell(src) >= 0)
+        return GroupCell(src);
     int face = src >= kPlatPadSouth && src <= kPlatPadNorth ? src : src < 0 ? kSlotIcon[s].face : -1;
     if (face >= 0) {
         int label = PlatInputFaceLabel(device, face);
@@ -71,9 +101,6 @@ int PadCell(int s, int device)
         return kInputCell[src];
     return kSlotIcon[s].cell;       // no icon for it (a paddle, Guide): the button's own picture
 }
-
-/** The keyboard composites (the 24 values in an inverted T: up; left, down, right). */
-const int kComposite[3][4] = {{6, 5, 7, 4}, {22, 20, 23, 21}, {18, 16, 19, 17}};  // d-pad, left stick, right stick
 
 /** Where the DualShock picture's buttons are (page texels: centre x, y, and the icon's size there). */
 const float kPadSpot[13][3] = {

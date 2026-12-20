@@ -27,7 +27,8 @@
 //     through setActuator. Buttons by position, the PS2 layout: south = Cross, east = Circle, west = Square, north =
 //     Triangle (so a Switch pad's B is Cross), shoulders L1 / R1, triggers L2 / R2 (analog), stick clicks L3 / R3,
 //     Back / Share = Select, Start = Start.
-//     These are the defaults of settings.ini [pad] pad_* (round K2: the Controls page rebinds the 12 buttons).
+//     These are the defaults of settings.ini [pad] pad_* (round K2: the Controls page rebinds the 12 buttons; round
+//     C2: all 24 values, from any button, trigger, d-pad direction or stick direction; one set for every gamepad).
 //   - The keyboard (Windows, the focused window): player 1 (SSX3_KEYBOARD=2: player 2, =0: off). The default map
 //     (settings.ini [keys] key_*, round K2: rebindable; docs/port/INPUT.md "Mapping"): arrows = D-pad, WASD = left
 //     stick, TFGH = right stick, I J K L = Triangle Square Cross Circle, Y U O P = L2 L1 R1 R2, Q / E = L3 / R3,
@@ -55,6 +56,9 @@
 //     each from its first frame, e.g. "kb:900-+6:start,1100-+6:cross" with SSX3_PAD_SCRIPT_TYPE=ps5.
 //     A press needs about 4 frames held and 4 released: cInputPad::update ignores changes for 3 updates after one.
 //     SSX3_PAD_LOG=1 logs each frame where the script's inputs change, and every 600th frame.
+// Round C2 (docs/port/CONTROLS.md 3): each sample also makes the line the menus read (sPlatPadLine::menu): the
+// gamepads by position (the PS2 layout, whatever the bindings; menu_back = circle swaps north and east), the fixed
+// menu keys, the script's PS2 items as they are; pc/controls/menus.c gives it to the game in menu context.
 // Player 1 always reads as a connected pad (as the Linux host's digital pad did); player 2 only while a gamepad drives
 // it or could (round C5: another usable gamepad is connected), the keyboard plays it or a p2 script entry exists,
 // like an empty PS2 port otherwise.
@@ -112,31 +116,38 @@ int PlatInputFaceLabel(int device, int face);
 /**
  * The keys bound to value @p value (0..23, the 24 values above: a button, or a stick's half-axis) on the keyboard,
  * as SDL scancodes, primary first. Round K4: while the keyboard types into the game's on-screen keyboard, Cross,
- * Triangle, L1 and R1 give the keys that do their job there: Enter, Esc, Shift, Caps Lock. @return how many (at most
- * @p max)
+ * Triangle, L1 and R1 give the keys that do their job there: Enter, Esc, Shift, Caps Lock. Round C2: in the menus
+ * (PlatInputContext, PlatInputMenuLayout) the fixed menu keys (CONTROLS.md 3: Space Cross, Enter Start, Esc and
+ * Backspace Triangle, F Square, R Circle, Q / E L1 / R1, Tab Select, the arrows the d-pad, W A S D the left stick;
+ * the other values their bound keys). @return how many (at most @p max)
  */
 int PlatInputKeysFor(int value, int* keys, int max);
 
 /**
  * Round K2 (the Controls page, docs/port/INPUT.md "Bindings"): the two binding families. Keys bind each of the 24
- * values (the buttons, the d-pad and both sticks' half-axes); a gamepad input binds each of the 12 buttons that are
- * not the d-pad (values 0..3, 8..15: Select, Start, L3, R3, the face buttons, the shoulders). The bindings are
- * settings (settings.ini [keys] key_cross = K, [pad] pad_cross = a: SDL3's scancode and gamepad names), read at start
- * and on every change; classic = 1 uses the defaults. A default's extra keys (Space = Cross, Esc and Backspace =
- * Triangle, keypad Enter = Start) and the touchpad (Select) work while no binding names them.
+ * values (the buttons, the d-pad and both sticks' half-axes); round C2: a gamepad input binds each of the 24 too
+ * (docs/port/CONTROLS.md 2: any button, trigger, d-pad direction or stick direction, so spins can move off the
+ * d-pad). The bindings are settings (settings.ini [keys] key_cross = K, [pad] pad_cross = a, pad_dpad_left = dpleft,
+ * pad_ls_left = -leftx: SDL3's scancode and gamepad names), read at start and on every change; classic = 1 uses the
+ * defaults. A default's extra keys (Space = Cross, Esc and Backspace = Triangle, keypad Enter = Start) and the
+ * touchpad (Select) work while no binding names them. One set for every gamepad (CONTROLS.md, the user's answer 2).
  */
 enum ePlatBindFamily { kPlatBindKeys, kPlatBindPad };
 
 /**
  * A gamepad input a binding names: SDL3's SDL_GamepadButton values (the face buttons by position, as the PS2 layout
- * maps them), and the two triggers.
+ * maps them), the two triggers and (round C2) the sticks' eight directions ("-leftx" left .. "+righty" down: y < 0 is
+ * up, as SDL reports it).
  */
 enum ePlatPadInput {
     kPlatPadSouth = 0, kPlatPadEast, kPlatPadWest, kPlatPadNorth, kPlatPadBack, kPlatPadGuide, kPlatPadStart,
     kPlatPadLeftStick, kPlatPadRightStick, kPlatPadLeftShoulder, kPlatPadRightShoulder,
     kPlatPadDpadUp, kPlatPadDpadDown, kPlatPadDpadLeft, kPlatPadDpadRight, kPlatPadMisc1,
     kPlatPadTouchpad = 20, kPlatPadButtons = 26,
-    kPlatPadLeftTrigger = 32, kPlatPadRightTrigger = 33
+    kPlatPadLeftTrigger = 32, kPlatPadRightTrigger = 33,
+    kPlatPadLeftXNeg = 34, kPlatPadLeftXPos, kPlatPadLeftYNeg, kPlatPadLeftYPos,       ///< round C2: the left stick
+    kPlatPadRightXNeg, kPlatPadRightXPos, kPlatPadRightYNeg, kPlatPadRightYPos,        ///< and the right one
+    kPlatPadInputs                  ///< (the count; every input fits a 64-bit mask)
 };
 
 /** The setting of value @p value's binding in @p family ("key_cross", "pad_l1"), or 0 when it has none. */
@@ -155,14 +166,25 @@ const char* PlatInputBindName(int family, const char* binding, int device, char*
 /** Round K3: the input @p binding (a setting's value) names in @p family: an SDL scancode or ePlatPadInput, or -1. */
 int PlatInputBindInput(int family, const char* binding);
 
-/** The gamepad input (ePlatPadInput) bound to value @p value (0..15), or -1. */
+/**
+ * The gamepad input (ePlatPadInput) that gives value @p value (0..23), or -1. Round C2: it follows the context (the
+ * button prompts do): in the menus (PlatInputContext, not classic) the menu layout's input by position (CONTROLS.md
+ * 3: the PS2 layout, the Menu back button's swap of north and east), in gameplay the binding.
+ */
 int PlatInputPadSource(int value);
+
+/**
+ * Round C2 (CONTROLS.md 3): 1 when the menus read the menu layout (the PS2 layout by position, the fixed menu keys,
+ * menu_back), i.e. not classic = 1 (then the menus read the bindings, which are the defaults there: the PS2's own).
+ */
+int PlatInputMenuLayout(void);
 
 /**
  * Rebinding's capture. Begin: the players' inputs are held back (the game sees none) until the next press of the
  * family's kind after everything was released: a key (Esc cancels; the console's grave key is refused), or a gamepad
- * button or trigger (not the d-pad). Poll: 0 still waiting, 1 a press (@p binding: its SDL name), -1 cancelled. End:
- * the inputs stay held back until everything is released, so the press reaches no one.
+ * button, trigger, d-pad direction or (round C2) stick direction pushed past half way. Poll: 0 still waiting, 1 a
+ * press (@p binding: its SDL name), -1 cancelled. End: the inputs stay held back until everything is released (a
+ * stick back under half way), so the press reaches no one.
  */
 void PlatInputCaptureBegin(int family);
 int PlatInputCapturePoll(char* binding, int size);
@@ -292,7 +314,7 @@ typedef struct sPlatPadLine {
     unsigned flags;                 ///< kPlatLine*
     unsigned keys;                  ///< bit v: a key bound to value v (0..23) was down
     float base[kPlatInputValues];   ///< the line from every source but those keys
-    float menu[kPlatInputValues];   ///< the line as the menus read it (round C1: the line itself; round C2's layout)
+    float menu[kPlatInputValues];   ///< round C2: the line as the menus read it (CONTROLS.md 3; PlatInputMenuLayout)
 } sPlatPadLine;
 
 /**

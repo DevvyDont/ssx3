@@ -13,7 +13,7 @@
 // SSX3_CONTROLS_TRACE (a test switch): 1 logs each published rider state that changes (the tick, the port, the
 // states), each context change, each late line and a summary every 1800 lines; 2 also logs every consumed line in
 // gameplay (its pad frame, the rider stamps of its sample and of its consume, and the values held) and checks the
-// side data against the line (PlatInputLineCompose of the keys, and the menu line): a difference is logged.
+// side data against the line (PlatInputLineCompose of the keys): a difference is logged.
 #include <stdio.h>
 #include <string.h>
 
@@ -40,6 +40,7 @@
 #include "../net/race.h"
 #include "../net/replayview.h"
 #include "../net/rollback.h"
+#include "menus.h"
 #include "punchguard.h"
 #include "state.h"
 
@@ -59,6 +60,7 @@ extern "C" char* getenv(const char* name);     // <stdlib.h> clashes with common
 extern "C" int atoi(const char* s);
 extern void* PadCache;              // the game's cPadCache (input/padcache.h)
 extern int cPauseState_Flags;       // main/gameload.cpp: the pause state's flags (0: the game runs on)
+extern "C" int cOVStateManager_pauseOverlayActive(void);  // round C2: the pause menu is up (online: over the race)
 
 namespace {
 
@@ -191,7 +193,8 @@ int OverlayUp(cGame* game, unsigned* hash)
  * popup on the game UI's normal stack (the pause menus, the results and record screens, the career's popups, the
  * dialogs), no replay playing back (the post-race replay viewer: cReplay states 1..9, the game's own test) and no
  * online replay viewer. Everything else is a menu: the front end, the hub, module loads. The pre-race intros, the
- * start gate and the NIS cut scenes are gameplay (their skip is the player's own Cross). Round C2 owns its refinement.
+ * start gate and the NIS cut scenes are gameplay (their skip is the player's own Cross). Round C2: the online pause
+ * menu (over the running race, cPauseState_Flags 0) is a menu too.
  * @param why  out: the kWhy* reason; @p hash out: the overlay's state hash (kWhyOverlay)
  */
 int Gameplay(int* why, unsigned* hash)
@@ -206,8 +209,8 @@ int Gameplay(int* why, unsigned* hash)
         *why = kWhyReplayView;
         return 0;
     }
-    if (cPauseState_Flags != 0) {
-        *why = kWhyPause;
+    if (cPauseState_Flags != 0 || cOVStateManager_pauseOverlayActive()) {
+        *why = kWhyPause;           // round C2: online the pause menu opens over the running race (flags 0)
         return 0;
     }
     const int replay = game->Replay->State;
@@ -238,18 +241,18 @@ void LineText(const float* v, char* buf, int size)
         snprintf(buf, size, "-");
 }
 
-/** Trace 2: does the side data give the line back (the keys' composition, and round C1's menu line)? */
+/** Trace 2: does the side data give the line back (the keys' composition)? (Round C2: the menu line is the menus'.) */
 void CheckSide(const PcPadLine* pl)
 {
     float composed[kPlatInputValues];
     PlatInputLineCompose(pl->side, pl->side->keys, composed);
     const int n = pl->count < kPlatInputValues ? pl->count : kPlatInputValues;
     for (int i = 0; i < n; i++)
-        if (composed[i] != pl->values[i] || pl->side->menu[i] != pl->values[i]) {
+        if (composed[i] != pl->values[i]) {
             if (++sMismatch <= 20)
-                HostLog("controls", "line %u p%d frame %d: side data differs at value %d: line %.3f, composed %.3f, "
-                        "menu %.3f (keys %06x)", pl->line, pl->pad + 1, pl->side->frame, i, (double)pl->values[i],
-                        (double)composed[i], (double)pl->side->menu[i], pl->side->keys);
+                HostLog("controls", "line %u p%d frame %d: side data differs at value %d: line %.3f, composed %.3f "
+                        "(keys %06x)", pl->line, pl->pad + 1, pl->side->frame, i, (double)pl->values[i],
+                        (double)composed[i], pl->side->keys);
             return;
         }
 }
@@ -349,10 +352,12 @@ extern "C" void PcControlsPadLine(int pad, int count, float* values)
             CheckSide(&pl);
     }
     // The filters, in this order (CONTROLS.md 1.3, 3, 4.3, 5; state.h's contract). Each round adds its call here.
-    // - round C2, the menus: in menu context the menu layout's line (pl.side->menu), and a value held across a
-    //   context switch reads 0 until released;
+    // - round C2, the menus (pc/controls/menus.c): in menu context the menu layout's line (pl.side->menu); its idle
+    //   (a button held across a context switch reads 0 until released) runs after every filter, below;
+    PcControlsMenus(&pl);
     // - round C3, the keyboard's Spin layer (pc/controls/kblayer.c): the keys (pl.side->keys) composed again with
     //   W A S D on the d-pad while the layer is on (PlatInputLineCompose);
     // - round C4, the punch guard (pc/controls/punchguard.c): the attack values (12..15) read 0 where a rule says so.
     PcControlsPunchGuard(&pl);
+    PcControlsMenusIdle(&pl);       // round C2: last (a filter that composes the line again must not undo it)
 }

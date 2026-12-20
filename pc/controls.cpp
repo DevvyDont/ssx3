@@ -4,20 +4,24 @@
 // The Options list's "Controls" (the PS2's Controller Settings, state 31, whose place it takes) opens this page, the
 // PC's tabbed page (pc/optionsmenu.h) with two tabs:
 //   - Controller: Button prompts (setting button_prompts), Punch guard (round C4: punch_guard; its windows stay in
-//     settings.ini; pc/controls/punchguard.h), the PS2 screen's four rows (Vibration 1P / 2P: the player
-//     interface's iUseDualShock; Controller 1P / 2P: its cControlMap, Default = DATA/CONFIG/INPUT.MAP, Pro =
-//     INPUT2.MAP), a row per gamepad button with what it does in a race (the game's names, Controller Settings'; the
-//     labels follow player 1's layout), Restore defaults;
+//     settings.ini; pc/controls/punchguard.h), Menu back button (round C2: menu_back, Triangle or Circle, shown as the
+//     face buttons' icons; the menus read the PS2 layout by position whatever the bindings, CONTROLS.md 3), the PS2
+//     screen's four rows (Vibration 1P / 2P: the player interface's iUseDualShock; Controller 1P / 2P: its
+//     cControlMap, Default = DATA/CONFIG/INPUT.MAP, Pro = INPUT2.MAP), a row per PS2 value with what it does in a race
+//     (the game's names, Controller Settings'; round C2: all 24, the d-pad's spins and flips, the left stick's
+//     steering and the right stick's presses too, CONTROLS.md 2 and 8; the labels follow player 1's layout), Restore
+//     defaults;
 //   - Keyboard: the same buttons, the left stick's, the d-pad's and the right stick's directions, Restore defaults.
 // A binding row's value is the bound key's or gamepad input's icon (round K3: the keyboard atlas's key; on the
 // Controller tab the family of the Button prompts row as staged, Auto and Keyboard the gamepad used last, else Xbox;
 // PS2 the game's own pictures), drawn by the page over the empty value; an input with no icon shows its name. Cross
 // on it asks "Press a key" / "Press a button": the next press binds it (host/plat/input.h: the capture holds every
-// input back, so the press reaches no one); Esc, the row's own input or 5 s cancel; the console's key is refused; an
-// input bound to another row swaps with it. Every change is staged; square applies them (settings.ini [keys] key_* /
-// [pad] pad_*; the game's own rows as the PS2 screen set them, with its changed flag: the Options list then asks to
-// save the options). The bindings map physical inputs to the game's PS2 buttons, so the game is unchanged; they are
-// global (every gamepad, the keyboard).
+// input back, so the press reaches no one; round C2: a gamepad's d-pad and stick directions bind too); Esc, the row's
+// own input or 5 s cancel; the console's key is refused; an input bound to another row swaps with it. Every change is
+// staged; square applies them (settings.ini [keys] key_* / [pad] pad_*; the game's own rows as the PS2 screen set
+// them, with its changed flag: the Options list then asks to save the options). The bindings map physical inputs to
+// the game's PS2 buttons, so the game is unchanged; they are global (one set for every gamepad, the keyboard's) and
+// drive gameplay only (round C2: the menus' layout is fixed).
 // Round C5 (the controllers, docs/port/CONTROLS.md 6): Vibration 1P / 2P and Controller 1P / 2P edit the controller
 // of that player (the gamepad driving it, else the one that drove it last: host/plat/input.h): Vibration 100 %, 75 %,
 // 50 %, 25 % or Off, the layout Default / Pro, both in controllers.ini, and the game's own rows with them (its save;
@@ -73,7 +77,7 @@ const float kIconHeight = 1.04f;
 const float kIconWidth = 2.08f;
 
 /** What a row is. */
-enum eKind { kPromptsRow, kGuardRow, kVibration, kPreset, kBind, kRestore };
+enum eKind { kPromptsRow, kGuardRow, kVibration, kPreset, kBind, kRestore, kMenuBack };
 
 /**
  * A row: its kind, its argument (the player for kVibration / kPreset, the PS2 value for kBind: input.h), its name
@@ -89,38 +93,68 @@ struct sRow {
 
 /** The buttons' rows, in both tabs: the game's names (Controller Settings' picture, CMNAMER.LOC). */
 #define BUTTON_ROWS                                                                                                   \
-    {kBind, 10, "Jump", 0, "PS2 Cross. In the menus: select."},                                                       \
-    {kBind, 11, "Boost/Tweak", 0, "PS2 Square. In the menus: apply changes here."},                                   \
+    {kBind, 10, "Jump", 0, "PS2 Cross."},                                                                             \
+    {kBind, 11, "Boost/Tweak", 0, "PS2 Square."},                                                                     \
     {kBind, 9, "Hand plant", "No function", "PS2 Circle."},                                                           \
-    {kBind, 8, "No function", "Hand plant", "PS2 Triangle. In the menus: back."},                                     \
-    {kBind, 12, "Grab/Punch (left)", 0, "PS2 L1. In the menus: the previous tab."},                                   \
-    {kBind, 13, "Grab/Punch (right)", 0, "PS2 R1. In the menus: the next tab."},                                      \
+    {kBind, 8, "No function", "Hand plant", "PS2 Triangle."},                                                         \
+    {kBind, 12, "Grab/Punch (left)", 0, "PS2 L1."},                                                                   \
+    {kBind, 13, "Grab/Punch (right)", 0, "PS2 R1."},                                                                  \
     {kBind, 14, "Grab board (left)", 0, "PS2 L2."},                                                                   \
     {kBind, 15, "Grab board (right)", 0, "PS2 R2."},                                                                  \
-    {kBind, 1, "Pause", 0, "PS2 Start. In the menus: select."},                                                       \
+    {kBind, 1, "Pause", 0, "PS2 Start."},                                                                             \
     {kBind, 0, "Reset", 0, "PS2 Select: back onto the course."},                                                      \
     {kBind, 2, "Left stick button", 0, "PS2 L3."},                                                                    \
     {kBind, 3, "Right stick button", 0, "PS2 R3."}
 
+/**
+ * Round C2: the Controller tab (CONTROLS.md 8's Gamepad rows, the mockup's order: the buttons, the d-pad's spins and
+ * flips, the left stick's steering, the right stick's presses, then Pause, Reset and the stick buttons), after the
+ * rows round C6 moves to the General tab and the controller pages. With player 1 on Pro the d-pad and left-stick rows
+ * read alike (the Pro layout treats them alike).
+ */
 const sRow kControllerRows[] = {
     {kPromptsRow, 0, "Button prompts", 0, "The button pictures. Auto: the controller or keyboard used last."},
     {kGuardRow, 0, "Punch guard", 0, 0},
+    {kMenuBack, 0, "Menu back button", 0, "Back in the menus."},
     {kVibration, 0, "@024dbae0", 0, "Player 1's controller vibration."},
     {kVibration, 1, "@024dbaf0", 0, "Player 2's controller vibration."},
     {kPreset, 0, "@0b3cfb00", 0, "Player 1's button layout: Default, or Pro (hand plant on Triangle, the left "
                                  "stick spins and flips)."},
     {kPreset, 1, "@0b3cfb10", 0, "Player 2's button layout."},
-    BUTTON_ROWS,
-    {kRestore, 0, "Restore defaults", 0, "Default buttons, vibration on, the Default layouts, prompts Auto, punch "
-                                         "guard Off."},
+    {kBind, 10, "Jump", 0, "PS2 Cross."},
+    {kBind, 11, "Boost/Tweak", 0, "PS2 Square."},
+    {kBind, 9, "Hand plant", "No function", "PS2 Circle."},
+    {kBind, 8, "No function", "Hand plant", "PS2 Triangle."},
+    {kBind, 12, "Grab/Punch (left)", 0, "PS2 L1."},
+    {kBind, 13, "Grab/Punch (right)", 0, "PS2 R1."},
+    {kBind, 14, "Grab board (left)", 0, "PS2 L2."},
+    {kBind, 15, "Grab board (right)", 0, "PS2 R2."},
+    {kBind, 5, "Spin left", "Turn/spin left", "PS2 d-pad left."},
+    {kBind, 4, "Spin right", "Turn/spin right", "PS2 d-pad right."},
+    {kBind, 6, "Flip forward", "Crouch/flip forward", "PS2 d-pad up."},
+    {kBind, 7, "Flip back", "Brake/flip back", "PS2 d-pad down."},
+    {kBind, 20, "Steer left", "Turn/spin left", "PS2 left stick left."},
+    {kBind, 21, "Steer right", "Turn/spin right", "PS2 left stick right."},
+    {kBind, 22, "Crouch", "Crouch/flip forward", "PS2 left stick up."},
+    {kBind, 23, "Brake", "Brake/flip back", "PS2 left stick down."},
+    {kBind, 18, "Nose press", 0, "PS2 right stick up."},
+    {kBind, 19, "Tail press", 0, "PS2 right stick down."},
+    {kBind, 16, "Pivot left", 0, "PS2 right stick left."},
+    {kBind, 17, "Pivot right", 0, "PS2 right stick right."},
+    {kBind, 1, "Pause", 0, "PS2 Start."},
+    {kBind, 0, "Reset", 0, "PS2 Select: back onto the course."},
+    {kBind, 2, "Left stick button", 0, "PS2 L3."},
+    {kBind, 3, "Right stick button", 0, "PS2 R3."},
+    {kRestore, 0, "Restore defaults", 0, "The PS2 buttons, Triangle back, vibration on, Default layouts, prompts "
+                                          "Auto, punch guard Off."},
 };
 
 const sRow kKeyboardRows[] = {
     BUTTON_ROWS,
-    {kBind, 20, "Turn left", "Turn/spin left", "PS2 left stick left. In the menus: left."},
-    {kBind, 21, "Turn right", "Turn/spin right", "PS2 left stick right. In the menus: right."},
-    {kBind, 22, "Crouch", "Crouch/flip forward", "PS2 left stick up. In the menus: up."},
-    {kBind, 23, "Brake", "Brake/flip back", "PS2 left stick down. In the menus: down."},
+    {kBind, 20, "Turn left", "Turn/spin left", "PS2 left stick left."},
+    {kBind, 21, "Turn right", "Turn/spin right", "PS2 left stick right."},
+    {kBind, 22, "Crouch", "Crouch/flip forward", "PS2 left stick up."},
+    {kBind, 23, "Brake", "Brake/flip back", "PS2 left stick down."},
     {kBind, 5, "Turn/spin left", 0, "PS2 d-pad left."},
     {kBind, 4, "Turn/spin right", 0, "PS2 d-pad right."},
     {kBind, 6, "Crouch/flip forward", 0, "PS2 d-pad up."},
@@ -378,6 +412,22 @@ int cPCStateControls::rowChoices(int tab, int row, sPlatChoice* out, int max, in
         }
         return n;
     }
+    case kMenuBack: {                   // round C2: the face buttons' icons (rowIcon), their names without
+        const char* v = get("menu_back");
+        static const char* const kValue[2] = {"triangle", "circle"};
+        static const char* const kPad[2] = {"y", "b"};     // north, east (by position)
+        for (; n < 2; n++) {
+            int family, device, input;
+            snprintf(out[n].value, sizeof out[n].value, "%s", kValue[n]);
+            if (rowIcon(tab, row, &family, &device, &input))
+                out[n].label[0] = 0;
+            else
+                PlatInputBindName(kPlatBindPad, kPad[n], padDevice(), out[n].label, sizeof out[n].label);
+            if (!strcmp(v, kValue[n]))
+                *current = n;
+        }
+        return n;
+    }
     case kBind: {
         const char* key = PlatInputBindKey(kTabs[tab].family, r.arg);
         snprintf(out[0].value, sizeof out[0].value, "%s", key ? get(key) : "");
@@ -401,6 +451,7 @@ bool cPCStateControls::rowStaged(int tab, int row)
 {
     const sRow& r = kTabs[tab].rows[row];
     const char* key = r.kind == kPromptsRow ? "button_prompts" : r.kind == kGuardRow ? "punch_guard"
+                      : r.kind == kMenuBack ? "menu_back"
                       : r.kind == kBind ? PlatInputBindKey(kTabs[tab].family, r.arg) : 0;
     if (r.kind == kVibration || r.kind == kPreset)
         return (r.kind == kVibration ? mVibration : mPreset)[r.arg] >= 0;
@@ -418,6 +469,8 @@ void cPCStateControls::changeRow(int tab, int row, const sPlatChoice& to)
         stage("button_prompts", to.value);
     else if (r.kind == kGuardRow)
         stage("punch_guard", to.value);
+    else if (r.kind == kMenuBack)
+        stage("menu_back", to.value);
     else if (r.kind == kVibration)
         mVibration[r.arg] = v == savedVibration(r.arg) ? -1 : v;
     else if (r.kind == kPreset)
@@ -453,7 +506,7 @@ void cPCStateControls::rowHelp(int tab, int row, char* buf, int size)
     if (mCapturing && row == mCaptureRow)
         snprintf(buf, size, kTabs[tab].family == kPlatBindKeys
                                 ? "Press a key for %s. Esc cancels."
-                                : "Press a button for %s. Its own button, Esc or 5 seconds cancel.",
+                                : "Press a button or move a stick for %s. Esc or 5 seconds cancel.",
                  rowLabel(tab, row));
     else if ((r.kind == kVibration || r.kind == kPreset) && PlayerController(r.arg, id, sizeof id)
              && PlatInputControllerGet(id, "name", name, sizeof name))
@@ -498,6 +551,7 @@ void cPCStateControls::restore(int tab)
     if (family == kPlatBindPad) {
         stage("button_prompts", "auto");
         stage("punch_guard", PlatSettingDefault("punch_guard"));
+        stage("menu_back", "triangle");         // round C2
         for (int p = 0; p < 2; p++) {
             char id[112];
             int on = PlayerController(p, id, sizeof id) ? 100 : 1;   // round C5: a controller's full strength
@@ -610,6 +664,11 @@ bool cPCStateControls::rowIcon(int tab, int row, int* family, int* device, int* 
 {
     const sRow& r = kTabs[tab].rows[row];
     const char* key = r.kind == kBind ? PlatInputBindKey(kTabs[tab].family, r.arg) : 0;
+    if (r.kind == kMenuBack) {          // round C2: the staged back button's icon, north or east
+        *family = iconFamily(tab, device);
+        *input = !strcmp(get("menu_back"), "circle") ? kPlatPadEast : kPlatPadNorth;
+        return GfxPromptHasInput(*family, *device, *input) != 0;
+    }
     if (!key || (mCapturing && row == mCaptureRow))
         return false;
     *family = iconFamily(tab, device);

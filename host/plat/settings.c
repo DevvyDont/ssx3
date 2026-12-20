@@ -149,6 +149,9 @@ static const sSettingDef kDefs[] = {
     {"input", "button_prompts", "auto", "the button pictures (help bars, hints, Controller Settings): auto (the "
                                         "controller or keyboard used last), xbox, ps4, ps5, switch, keyboard, or ps2 "
                                         "(the game's own; classic = 1 too)"},
+    {"input", "menu_back", "triangle", "round C2: the menus' back button (they read the PS2 layout by position, "
+                                       "whatever the bindings): triangle (north, the PS2's; classic = 1 too) or "
+                                       "circle (east; north is then the menus' misc button)"},
     {"input", "button_theme", "default", "reserved: the prompt icons' theme (default: the icon pack's Default "
                                          "themes, the keyboard's Dark)"},
     {"input", "title_any_input", "1", "1: any key, gamepad button or left click continues the title; 0: Start or "
@@ -194,8 +197,9 @@ static const sSettingDef kDefs[] = {
     {"keys", "key_ls_down", "S", ""},
     {"pad", "pad_select", "back",
      "round K2: the gamepad input for each PS2 button (SDL names: a b x y by position, back, start, leftstick, "
-     "rightstick, leftshoulder, rightshoulder, lefttrigger, righttrigger, touchpad, misc1, paddle1..4); the d-pad "
-     "and the sticks are the pad's own"},
+     "rightstick, leftshoulder, rightshoulder, lefttrigger, righttrigger, touchpad, misc1, paddle1..4); round C2: "
+     "also the d-pad (dpup dpdown dpleft dpright) and the sticks' directions (-leftx +leftx -lefty +lefty -rightx "
+     "+rightx -righty +righty: y < 0 is up), for every value; one set for every gamepad"},
     {"pad", "pad_start", "start", ""},
     {"pad", "pad_l3", "leftstick", ""},
     {"pad", "pad_r3", "rightstick", ""},
@@ -207,6 +211,18 @@ static const sSettingDef kDefs[] = {
     {"pad", "pad_r1", "rightshoulder", ""},
     {"pad", "pad_l2", "lefttrigger", ""},
     {"pad", "pad_r2", "righttrigger", ""},
+    {"pad", "pad_dpad_right", "dpright", ""},
+    {"pad", "pad_dpad_left", "dpleft", ""},
+    {"pad", "pad_dpad_up", "dpup", ""},
+    {"pad", "pad_dpad_down", "dpdown", ""},
+    {"pad", "pad_rs_left", "-rightx", ""},
+    {"pad", "pad_rs_right", "+rightx", ""},
+    {"pad", "pad_rs_up", "-righty", ""},
+    {"pad", "pad_rs_down", "+righty", ""},
+    {"pad", "pad_ls_left", "-leftx", ""},
+    {"pad", "pad_ls_right", "+leftx", ""},
+    {"pad", "pad_ls_up", "-lefty", ""},
+    {"pad", "pad_ls_down", "+lefty", ""},
     {"pad", "pad_takeover_ms", "1000",
      "round C5 (CONTROLS.md 6.3): another gamepad takes player 1 over with a button press once player 1's has been "
      "idle this long, in milliseconds"},
