@@ -1,0 +1,798 @@
+<!-- Published copy of the working note online/CTM3_TECH.md (privacy-scrubbed and regenerated): do not edit it here. -->
+
+# Online Conquer the Mountain: the technical investigation (round CTM-T, 2026-12-20)
+
+The user (2026-12-20, paraphrased in ~/ssx-scratch-backup/ctm3/USER_GOALS.md): online Conquer the Mountain (CTM), solo
+and 2-player co-op, **unlocks every online cosmetic**, its **medals and events count for the leaderboards**, and its
+riders earn their **money, stats and gear** (not maxed). So the career's progress must be trusted by the hub. This
+note is the technical side; round CTM-D covers the game design (its questions are the user's seven). It builds on
+docs/online/CTM.md (v2, 2026-12-07: two humans on one mountain, the one-rider sites S1-S25, the probes) and changes
+what v2 assumed: each player's own local save and casual trust between friends.
+
+**Revised by round K0 (2026-12-20) for the user's answers (CTM3.md (private notes) section 3) and K0's probes (CTM3.md (private notes) section 4; the
+report ~/ssx-scratch-backup/k0/final/REPORT.md):** no 45-minute reload (world segments trim their frame logs, 4.3);
+a co-op rejoin mid-free-roam by **snapshot join** from the partner (5.6); collectibles and Big Challenges **credited
+to both riders**, Big Challenges for **both riders at once** (8.2, 10); career runs on **the open boards, tagged**
+(7.3); **alpha careers wiped** at the first public season (9); the plan re-estimated (11). Sections 2-4 are CTM-T's
+measurements as they were.
+
+Investigation only: nothing landed. Measured on fork 63962c5c (0.9.6 + the controls docs) in a scratch clone, Linux
+-O2 server and headless -O2 clients on this PC's loopback, the user's disc read only. Marks: **[M]** measured here
+(the run named, section 2), **[C]** read in the code (file named), **[U]** unconfirmed (an estimate or a guess, with
+how to confirm it). Player-visible names follow memory mode-name-slopestyle ("event", never "race", for the general
+term).
+
+## 0. The answer, in plain terms
+
+- **Run every online CTM session on the dedicated race server, solo too (option a).** The server's simulation is the
+  only thing that ever writes a career; clients send inputs and career commands, exactly as online races do today.
+  That gives leaderboard-grade trust with no new trust machinery, one code path for solo and co-op, and a solo
+  session that feels like offline (a solo client predicts its own rider perfectly; nothing remote to mispredict).
+  Re-simulating client logs (b) is cheaper in server time but lets a local session be rewound and slowed (tool-
+  assisted runs nobody can detect), turns any Windows/Linux divergence into lost progress, and needs a pending-
+  progress chain; keep it as a moderation tool, not the trust model. Client trust (d) is out: memory edits would
+  unlock every cosmetic and fake records.
+- **The career lives on the hub, not on the player's PC.** One online career per account: ten character records
+  (0xF88 bytes each, the game's own `cBECharProfileDB`, the heap pointer at +0x288 zeroed) as the truth, stored as a
+  blob in results.db with a decoded summary beside it (money, stats, owned and equipped gear, medals, completion) for
+  the hub's looks, profile and checks. The client never uploads a record; it receives read-only copies. The offline
+  career and its save stay untouched.
+- **A session is a chain of segments.** Each segment is one server session (one descriptor) started from the hub's
+  committed records and ended by a commit back:
+  - **world segments**: free roam on path 0 (Free Ride's world with `career 1`), 1-2 riders, collectibles, money,
+    Big Challenges;
+  - **event segments**: one career event run as an online race session (heats, results, input log, replay, boards),
+    with the career's rules and rewards.
+  The boundaries fall where the offline career already shows a load (an event's start and end, Transport, the
+  lodge), plus a drop, a reconnect and a long pause. Measured reasons: a rejoin today replays a session from tick 0
+  at 5.5-6.5x real time (an hour's world session: about 10 minutes of catching up), and the server and client keep
+  every frame in memory (156 bytes a tick: 34 MB an hour, doubling arrays). Segments keep every log, replay,
+  catch-up and re-check bounded, and they let solo and co-op reuse the race machinery that already works.
+- **Measured cost** (section 2): a 2-rider world segment that streamed the whole mountain costs the server less per
+  tick than a race (0.155 ms against 0.235 ms mean, -O2 on this PC) but more memory (118 MB against 45 MB peak), and
+  each section load is one long tick (9-30 ms here; about 20-120 ms estimated on the VPS). Today's VPS (2 vCPUs, 3.7 GB)
+  holds about 12-17 CTM sessions beside the 4 race servers [U until a box test]; a hundred concurrent players needs
+  a second box or a larger plan.
+- **What the design must respect** (section 10): a Transport or an event that both riders take together is a
+  segment boundary (cheap); one rider leaving while the other keeps riding needs per-rider machinery (v2's travel
+  routine, model B's outside rider: more rounds). A solo session can pause (the server freezes the world); co-op
+  cannot without both agreeing. A drop in solo commits at the drop and ends the segment; a co-op drop parks the rider
+  and regroups. The lodge shops between segments, validated by the game's own shop code on the server.
+- **Plan** (section 11): solo online CTM first (rounds K1-K8: the records on the hub, the segment chain, world and
+  event segments, the lodge, the looks, the boards), then co-op on top (K9-K13: v2's two-rider sites and the CTM-D
+  rules). The offline career, the classic gate and the PS2 build stay as they are.
+
+## 1. What changed since v2, and what it removes
+
+| v2 (2026-12-07) | Now |
+|---|---|
+| Each player's own save; the lobby uploads the record | The hub holds the career; the server creates and writes it; no client upload |
+| The server checks uploaded records (F8: CRC, ranges, gear) | Nothing to check: every record byte comes from the server's simulation or the hub's own shop job |
+| The client writes its save at career commits (CTM2: the host writer, F2's reload) | No online save on the PC; the client's memory gets the offline career back after a session (UnpinProfiles, F2) |
+| One long session, regroups only on reconnects | A chain of segments, boundaries at loads |
+| Co-op only, "nothing is ranked" | Solo and co-op; events feed the boards; cosmetics unlock |
+| Lodge between sessions, offline | Lodge between segments, validated on the server |
+
+What v2 still gives unchanged: the measured two-human race fixes (B1, CTM.md 6.1), the per-rider career context
+(2.3), the collectibles' per-location pools (2.4), the Big Challenge path (2.5), the seeded reward stream (S12), the
+hash coverage (2.12) and the whole site audit (1.9, 6.6).
+
+## 2. Measurements
+
+**Setup [M]:** scratch clone of fork 63962c5c; `host_build.py --opt 2` (Linux client) and `--opt 2 --target server`;
+loopback sessions on this PC (Ryzen 9 9950X3D, WSL2), one at a time: the keyed ssx3_server (connect tokens, sealed
+packets, `SSX3_NET_INPUT_LOG`), one headless client at SCHED_IDLE riding a scripted pad (forward, a jump every 5 s,
+random steering bursts), the other human slot on the server's bot; `/usr/bin/time -v` around the server. World runs
+are online Free Ride on path 0 (the closest thing to a CTM world segment that exists: the career's world scripts and
+streaming without its money, flakes and missions), Peak 3's backcountry from the top, riders apart
+(`SSX3_FREEROAM_SPAWN`), with `SSX3_FREEROAM_PLACE` moving the riders' locations over the whole mountain so the
+section commits of a long session happen (as rounds MEM1 and FS1 did). Scripts: ~/ssx-scratch-backup/ctm3/tech/scripts/.
+
+### 2.1 The server per session
+
+| Run | Ticks | Update per tick: mean / p99 / max (ms) | Ticks >= 8 ms / >= 16.7 ms | Process CPU (user + sys) | Peak RSS |
+|---|---|---|---|---|---|
+| r1: race, Snow Jam, 2 humans + 4 AI | 19,927 (5:32) | 0.235 / 0.404 / 1.49 | 0 / 0 | 13.5 + 5.4 s in 352 s: **5.4 %** of a core | 45 MB |
+| w2: world, 2 humans apart, 12 commits over the mountain | 36,001 (10:00) | **0.155 / 0.303 / 29.6** | 11 / 6 | 20.2 + 9.5 s in 601 s: **4.9 %** | **118 MB** |
+| w1: world, 1 human, 6 commits | 36,001 (10:00) | 0.129 / 0.244 / 23.8 | 6 / 4 | 19.0 + 9.7 s in 594 s: **4.8 %** | 97 MB |
+| t1: world, 2 humans, no commit (1 min) | 3,601 | 0.155 / 0.286 / 0.76 | 0 / 0 | 3.0 + 1.3 s in 86 s | 35 MB |
+
+- **A world segment is cheaper per tick than a race** (no AI riders) but its tail is the **section commits**: each
+  load commit settles on one tick, 9.4-29.6 ms here (w2's twelve: 18.1, 13.7, 9.4, 29.6, 18.9, 17.0, 11.3, 20.8, 5.6,
+  then an unload of 25 sections settling over 8 frames, 117 ms in all, its longest tick 11.8 ms, then 18.2, 13.6)
+  [M]. Every one of w2's 11 ticks over 8 ms was a commit's (the server's slow-tick lines against the commit ticks). A race has none: its sections are resident from the start.
+- **Memory follows residency:** the world server's peak grew with the pool (81 -> 337 of 384 blocks used, the arena's
+  high-water 78.4 -> 85.3 MB) [M]. Free Ride's eviction is lazy, so a long session tends to the full pool: budget
+  about 120 MB per world session, 45-50 MB per event segment.
+- **The update is a fifth of the process's CPU** (w2: 5.6 s of updates in 29.7 s of CPU); the rest is the network,
+  the hash chain, the logs and the 60 Hz wake-ups (sys 9.5 s). ALPHA.md (private notes) 3.2's "20 or more races by the mean" counted
+  the update only.
+- **On the VPS:** the same race's update mean is 0.48-0.54 ms there (ALPHA.md (private notes) 3.2, round DP) against 0.235 here, so
+  the box is about 2.0-2.3 times slower per tick [M ratio]. Scaled: a world session about 10-11 % of a vCPU at the
+  process level, a commit's long tick about 20-120 ms [U: a box run of section 2's world script confirms it].
+
+### 2.2 The client in a world session (w2)
+
+- 1,199 state hashes checked, **0 bad**; 1,334 rollbacks (depth 2, from the bot's slot it predicts), restore 0.08-0.09
+  ms, a re-simulated tick 0.18-0.20 ms with its point; the ring's lean points 65.9 MB at the top of Peak 3, **84.9 MB**
+  after the commits [M]. MEM1's fr6 had 0.074 ms a point and 0.24 ms a restore at 384 blocks (MODES_ONLINE.md 12.6).
+- **Smaller than a race's set:** the race client (r1, six riders) had 178.8 MB of lean points against the world's
+  84.9 MB; the hash-confirmed snapshots a desync restores (SESSION.md 18) were 1.4-1.9 MB (0.32-0.45 ms) in w2
+  against 2.0-2.9 MB (0.57-0.77 ms) in r1 [M]. Two riders and no AI write fewer pages a tick than six riders, even
+  with the whole mountain streaming.
+- Peak working set 197 MB headless (a rendered Windows client in MEM1's six-rider run: 323 MB).
+- **A solo client never rolled back** (w1: 0 rollbacks in 36,001 ticks, 0 bad of 1,199 hashes, 54 of its own inputs
+  late at the server and repeated with no difference) [M]: with no remote slot there is nothing to mispredict; only a
+  late input that the server's repeat gets wrong costs a rollback. That is why a solo session on the server feels like
+  offline.
+
+### 2.3 Re-simulation (for option b and for checks)
+
+The race server's replay mode (`SSX3_NET_REPLAY`, LEADERBOARDS.md 12.3) re-ran each live run's input log on the same
+-O2 server build, with the live run's test switches [M]:
+
+| Log | Ticks | Result | Wall | CPU (user + sys) | Peak RSS |
+|---|---|---|---|---|---|
+| r1 race | 19,927 | MATCH: 664 state and 664 motion hashes | 21.8 s | 5.7 + 1.2 = 6.9 s | 39 MB |
+| w2 world, 2 riders, 12 commits | 36,002 | **MATCH: 1,200 + 1,200** | 38.7 s | 7.2 + 2.3 = **9.5 s** | 111 MB |
+| w1 world, 1 rider, 6 commits | 36,002 | MATCH: 1,200 + 1,200 | 38.4 s | 6.8 + 2.0 = 8.8 s | 88 MB |
+
+- **A world session's log re-simulates exactly**, section commits included: the first time a Free Ride log has been
+  re-run (L4 and RY re-ran races and Jams).
+- **Re-simulation costs about a third of live hosting** (w2: 9.5 s of CPU against the live server's 29.7 s for the
+  same 10 minutes; the live process pays for the network and 60 wake-ups a second), boot and load included: about **1
+  minute of this PC's CPU per hour of 2-rider play**, so 2-2.3 minutes of a VPS vCPU [U, scaled], with no deadline.
+- The replay is paced (its wall time is 3-4 times its CPU: the vblank runs at most 32 times as often), so a batch
+  of re-runs is cheap to schedule at low priority.
+
+### 2.4 From the code
+
+- **The frame logs grow without bound** [C pc/net/session.cpp `Grow`, protocol.h `PcNetFrameRec`]: the server keeps
+  every closed frame (`log`, 4 + 6 + 6 x 24 = 156 bytes a tick, whatever the human count) and the client every
+  confirmed one, in arrays that double from 4,096 entries. An hour is 216,000 ticks: 33.7 MB, a 41 MB array; four
+  hours 164 MB, plus a transient copy at each doubling (realloc). Beside them the group hashes (64 words per 30
+  ticks: 1.8 MB an hour) and the cost samples (4 bytes a tick). On the 32-bit Windows client a 164 MB contiguous
+  realloc late in a session is a crash risk (the session log's out-of-memory exit, 4).
+- **A rejoin replays from tick 0** [C SESSION.md 8.3; M 14.5]: a new process's rejoin loads the course and fast-
+  forwards the whole frame log at the catch-up rate, 330-390 ticks a second (5.5-6.5x real time) measured in round
+  N3E; this round's -O2 replays ran about 930 ticks a second, boot and load included (2.3), so an -O2 client might
+  reach 15x [U]: an hour's segment would still be about 4 minutes of catching up; a desync
+  late in a session normally restores a local hash-confirmed snapshot (SESSION.md 18), but the reload from tick 0 is
+  its fallback. Byte images cannot go from the Linux server to a Windows client (DESIGN.md 4.6.4).
+- **One race server process per session** [C hub_stub.py `launch`]: a descriptor of at most 4,096 bytes, the hub's
+  cap `SSX3_MAX_RACES=4` on ports 37400-37403 (install.sh), the process's start hashes 189 MB of disc data (478 ms
+  here [M], 0.5-2.1 s on the box: TOKENS.md 5). Free Ride already allows sessions with no time limit.
+- **Input logs** [M]: w2's 10 minutes of two slots (one scripted pad, one bot) made 24,669 bytes. A person's pad costs
+  72-85 bytes a second (REPLAYS.md 2): about 300 KB an hour a rider.
+- **The career record** [C include/be/bedbprofile.h, src/be/beintbagt.cpp]: everything a career owns is in the
+  0xF88-byte `cBECharProfileDB`: money and lifetime earnings, the seven attributes (`statDB`, 5-55), the 525 gear
+  slots (`mBolts`: id and flags, owned / visible / equipped), the uber tricks (+0xBE6, 0x1FE bytes:
+  `cBEBAGTInterface_stagedTricks` commits there), medals and best scores (`mScoreStats[26]`,
+  `mPeakMainEventMedals[3]`), collectibles (`mCollectibles[23]`), Big Challenge flags (`mMissions[88]`), peak passes
+  (+0x278), rewards and songs (`tRewardBits`), relations, messages. Money is per character: each character has its
+  own career, as offline.
+- **The career's randomness** [C src/be/beintreward.cpp]: three `BXrand()` draws (random rewards and bolts: lines 349,
+  455, 513). `BXrand` is the presentation stream online (DESIGN.md 4.3), so a reward could differ between the server
+  and a client: v2's seeded career stream (S12) is required.
+- **Today's online looks** [C hub_stub.py `look_ok`; HUB.md 17.2]: the client reads them from the player's offline
+  career record (the shown bolts) and the hub accepts any 64 valid ids (every online cosmetic unlocked today: HUB.md section 11).
+  The uber tricks travel the same way (`ubers` lines, round DS). Every online race rides `stats_max 1`
+  (pc/net/race.cpp `LoadStats`; with 0 the race would take each machine's own boot profiles, a desync).
+
+## 3. Authority: where the career lives and how it is trusted (topic 1)
+
+### 3.1 What must be trusted
+
+Every change to a career record: money (riding, tricks, places, flakes, Big Challenges, the earnings trophies),
+medals and best scores, collectibles, Big Challenge flags, peak passes, rewards, the lodge's purchases (gear,
+attributes, uber tricks, songs), and the equipped look; plus every run that goes to a board. A client may send only
+what a player does: pad inputs and career decisions (accept, join, Transport, ready, dismiss, the lodge's order).
+
+### 3.2 The options
+
+| | (a) Live server, solo too | (b) Client runs solo; the server re-simulates the log | (c) Hybrid: live co-op, verified solo | (d) Client trust + plausibility |
+|---|---|---|---|---|
+| Who writes the record | the server's simulation, as it runs | the client's, then the server's re-run replaces it | (a) for co-op, (b) for solo | the client |
+| Cheats it stops | everything but macros (as races: DESIGN.md 5) | edited memory and data; **not** rewinds, slow motion or retries inside a session (the local session has snapshots: the rollback ring is one), so a log can be tool-assisted | as (a) / (b) | almost nothing: money, medals and gear within ranges, every cosmetic |
+| Boards | every event run, as races today | only with live runs or wall-clock checks streamed during play (which is (a)'s network dependency again) | co-op runs only, or solo runs flagged | no |
+| A Windows / Linux divergence | a resync (SESSION.md 18); the server's record stands; nothing lost | the session's progress fails verification (lost, or a manual review) | (b)'s risk for solo | none detected |
+| Feel | solo: offline-like (own input predicted exactly; a hold of one round trip per section commit; a drop ends the segment); co-op: as online Free Ride | offline (pause, no holds); progress "pending" until checked | | offline |
+| Needs a connection | yes, throughout | at the start and at upload | | at upload |
+| Server cost | a process per segment: about 5 % of a core here, 10-11 % of a VPS vCPU, 45-120 MB | about a third of (a)'s CPU (w2: 9.5 s against 29.7 s for the same 10 minutes), no deadline (batch, low priority), only memory while it runs | (a) for pairs | none |
+| Code | one path (solo = co-op with one human); the race machinery reused | a client-side session runner and log writer, an upload and queue, pending records chained between sessions, re-runs on the release that made the log (two releases a day in the alpha: REPLAYS.md 3) | both paths | small, but useless |
+
+**Recommendation: (a) for solo and co-op.** It is the only option where the boards and the unlocks are as trusted
+as today's races without new machinery, it costs no lost progress when a client diverges, and it is one code path.
+Its costs are a connection for the whole session (the user already wants online-only), server capacity (section 4:
+fine for the alpha, a bigger box later) and a few feel details (a section commit's hold, no pause in co-op). Keep
+(b)'s tool (`SSX3_NET_REPLAY`, inputlog_check.py) for what it already does: moderators re-check kept runs, and the
+box can re-run a crashed segment's log to recover its progress (section 5.6).
+
+### 3.3 What the client may never write
+
+- No record bytes: the hub creates a career by asking the server for a fresh one (the game's own `init` and starting
+  gear, from the box's disc) and stores only what servers return.
+- No results, money, flakes, medals: they come from the confirmed simulation.
+- The lodge's order is a proposal: the server applies it with the game's own shop code and refuses what the game
+  would (section 5.5).
+- The look: equip choices are proposals checked against the online career's owned gear (section 6.4).
+- Commands are simulation inputs: an invalid one (a Transport to a locked peak, an accept with no offer) does nothing
+  in the simulation, on every machine alike.
+
+## 4. Server cost and capacity (topic 2)
+
+### 4.1 Per session
+
+| Segment | CPU (VPS, scaled from section 2) | Memory | Deadline risk |
+|---|---|---|---|
+| Event segment (a race with 4 AI, a trick event) | like a race: update about 0.5 ms mean, the process about 11 % of a vCPU | 45-50 MB | as races (measured fine at 6 at once) |
+| World segment, 2 riders | update about 0.35 ms mean, the process about 10 % of a vCPU | up to about 120 MB (the full pool) | one long tick per section load: about 20-120 ms [U]: the clients already hold at a commit, so a player feels at most the hold they feel today; another session on the same vCPU can be late by that much |
+| World segment, 1 rider | update about 0.3 ms mean, the process about 10 % of a vCPU (the overhead does not halve with one rider) | about 100 MB | as above, fewer commits |
+| A solo world segment frozen by its pause (5.4) | the update stops, but the process's own work (network, wake-ups: four fifths of w2's CPU) goes on [U]; a long pause ends the segment | as before | none |
+
+### 4.2 How many fit on today's box
+
+The alpha VPS: 2 vCPUs (Haswell), 3.7 GB (3.3 GB available), the container capped at 2,500 MB (OPS.md (private notes) 1), 4 race
+servers at most today, the hub (one Python process) and Caddy beside it.
+- **By memory:** 2,500 MB less the hub (about 200 MB [U]) and 4 race servers (about 200 MB) leaves about 2.1 GB:
+  about **17 world sessions** at 120 MB, or 40 event segments.
+- **By CPU:** at 10-11 % of a vCPU each, two vCPUs at a 70 % ceiling (the deadlines need headroom) carry about
+  **12-14 sessions** beside the races [U]. The update alone (ALPHA.md (private notes)'s way of counting) would say 30+.
+- **So about 12-17 concurrent CTM sessions** on today's box, which covers the alpha (2-10 testers: even all of them
+  solo at once). Confirm with a box run before raising caps: race_load.sh with the world descriptor of
+  scripts/srvrun.sh (the coordinator runs it; this round never touches the VPS).
+- **Ports and caps:** CTM sessions last hours, so they must not take the 4 race ports. A separate pool (for example
+  `SSX3_MAX_CTM` sessions on their own port range, the ufw rule widened) with its own "Waiting for a server" state.
+- **Disc and start:** each segment's server hashes 189 MB at its start (0.5-2.1 s on the box). A segment boundary
+  is a load anyway; the hub can pass the release's known data hash later to skip it (a small change, after a check
+  that the disc is the one hashed).
+
+### 4.3 Hours-long sessions
+
+- **Segments bound everything** (section 5.2): the frame logs (34 MB an hour each side), the input log (300 KB an hour
+  a rider), the catch-up after a rejoin, the replay of a desync's fallback, the re-check of a kept run.
+- **A world segment has no time limit (K0, superseding the 45-minute reload):** it keeps no free-roam replay (the
+  user's answer), so the server and the clients **trim their frame logs** to a window (about a minute: the snapshot
+  chain's 15 s, the rollback ring, a reconnect's gap) and write no input log [M K0 tr1: a 30 s window on the server
+  and two clients, desyncs resynchronised through the trimmed log, a 5 s freeze caught up from the server's window,
+  0 bad hashes; each log under 1.3 MB whatever the length]. The group hashes and cost samples trim the same way. What
+  a trimmed segment cannot do: a rejoin or a spectator from tick 0; a new process joins by the snapshot join (co-op,
+  5.6) or the segment ends (solo, a regroup). Event segments keep their whole logs (replays, boards).
+- **Commits inside a segment** (every 5 minutes and at each Big Challenge's end): the server writes the records to
+  its run folder and the hub stores them, so a server crash loses at most 5 minutes (5.6).
+
+### 4.4 Scaling past one box
+
+- **Per session, linear:** about 0.1 vCPU and 120 MB each, so a 4-vCPU / 8 GB plan roughly doubles the box; a second
+  box needs the fleet split DESIGN.md 7 planned (the hub allocates a server on an agent; the career stays with the
+  hub). Rough guide [U]: 100 concurrent CTM players are 50-100 sessions, 5-10 GB and 6-12 vCPUs.
+- **Re-simulation (b)** would cost about 1 minute of this PC's CPU per hour of 2-rider play (2-2.3 minutes of a VPS
+  vCPU) [M, scaled], without deadlines (a batch at low priority), so the same box could verify far more solo play
+  than it can host live. It is the scaling lever if solo play ever outgrows the
+  budget, at the price of 3.2's cheats and complexity; not needed now.
+- **Egress:** a 2-rider world session sends about 2 x 250 B x 60 = 30 KB/s (TOKENS.md 7's per-client figure), 0.1 GB
+  an hour [U]; a month of 10 testers playing 20 hours each is 20 GB. Check the plan's quota.
+
+## 5. The open world online (topic 3)
+
+### 5.1 What is already proven
+
+Free Ride's world runs on the race server with per-rider locations, the union of the riders' sections committed on
+the tick (D + 32), the client's hold, lazy eviction, never a rider's own location evicted, and MEM1's 384-block pool
+(any six locations) [M OF2, MEM1, FS1]. This round's w2: two riders apart, twelve commits over the whole mountain, 10
+minutes, 0 bad hashes of 1,199, rollback costs unchanged [M]. A world segment of CTM is that world with the career's
+hooks turned back on (`freeroam_collectible`, `_cash`, `_mission`, `_game_mode`, `_hud`, `_paths`: CTM.md 1.8).
+
+### 5.2 Segments
+
+A **CTM session** (what the player starts from the hub and ends by quitting) is a chain of **segments**; each is one
+server session from a descriptor, as every online race is.
+
+| Segment | What runs | Starts from | Ends at |
+|---|---|---|---|
+| World | path 0, mode 4, event 12, `career 1`; 1-2 humans, no AI (a Big Challenge's mission riders apart); each rider at its own place | the committed records and each rider's spawn: a location and a session or start point (the career's `locLastHub`, an event's end area, a Transport target) | an event both join, a Transport, the lodge, a solo drop, a regroup, a long solo pause, Quit (no time limit: 4.3) |
+| Event | one career event as an online race session: its course, heats, 4 AI (or the CTM-D rules), the career's handler and rewards; input log, replay, boards | the records committed at the world segment's end | the event's end (its results), a Quit (a DNF) |
+
+- **Why segments** (2.4): bounded logs and memory, rejoins and fallbacks that never replay hours, re-checks of a
+  kept run that re-run minutes, and the event segments reuse the race session whole (heats, the barrier, results,
+  the hub's records, replays, spectators later).
+- **The boundary is a load the career already has offline:** an event's start (EventStart's course load) and end,
+  Transport (SectionLoad), the lodge (End -> the FE). Online it adds the server's start (0.5-2 s) and the clients'
+  connect; the loading screen covers it (the user's question 7: a two-player loading screen fits here).
+- **The commit at a boundary:** the old segment's server writes each human's record at its last tick; the hub
+  stores them (6.1) and starts the next segment's server with them. The world's own state (breakables, the weather,
+  the AI's places) restarts, as it does offline at a location load.
+- **A segment's descriptor:** Free Ride's or a race's lines, plus `career 1`, each human's record hash and spawn,
+  `stats_max 0` with the attributes taken from the records (never from a machine's own profiles: 2.4), looks and
+  uber tricks from the records (no `look` / `ubers` lines). The records (3,976 bytes each) go to the clients in a new
+  message after the accept (the descriptor's 4 KB carries only their hashes; v2's N4), and into the input log (7.3).
+
+### 5.3 Two riders apart; Transport and loading for one or both
+
+- **Both riders together** (a Transport vote, an event both join): one boundary, one load for both. No per-rider
+  travel code at all: the next segment spawns both at the target. **Cheapest.**
+- **One rider alone while the partner keeps riding** (a solo Transport in co-op, model B's solo event): needs v2's
+  host travel routine (park rider k, the union commit loads the target, `putAtStartpoint` on rider k only: CTM.md
+  2.7, B2) for a Transport inside the world segment, and for a solo event a second session for the leaver (an event
+  segment of one) while the partner's world segment goes on with a parked slot; the leaver comes back by a regroup
+  (both reload: 5.6) or by catching up the partner's segment (its age / 6: a 10-minute segment is about 100 s of
+  catch-up [M rate]: too long; so a regroup).
+- **Session points** (the same location, no load): per rider by `putAtStartpoint` on that rider only, inside the
+  segment (v2's S9 / S10 through the career context). Cheap.
+- **The lodge:** a boundary for its rider. In co-op the partner either joins (a regroup at the lodge door) or keeps
+  riding and the shopper returns by a regroup.
+- **Memory with two apart:** each rider's location and the next plus an event's course are at most four locations;
+  w2 rode two riders over eleven locations in 10 minutes inside the 384-block pool [M].
+
+### 5.4 Pausing
+
+- **Solo can pause.** A pause is a career command: the server stamps a freeze at tick T, every machine stops advancing
+  the simulation from T (the game's own pause state; the menu is local presentation), and a resume command at U
+  restarts it. Nothing remote waits on it. After a long pause (say 10 minutes) the server commits and ends the segment;
+  unpausing starts the next segment from there (a load). The game's own pausing prompts (a Big Challenge offer, the
+  Message Center, the FAQ popups: S7) can pause a solo world the same way. **K0 [C]: the overlays cannot read the timeline's pad while the
+  world is frozen**: they read `SSXApp->Inputs` (cFEInput), which online carry the timeline's pads only as they are
+  fed at a simulated tick (pc/net/race.cpp `PcRaceTickInput`, from the AI's tick), and the offer's pause state 3
+  simulates none. So each prompt's answer is a career command, as above.
+- **Co-op cannot freeze for one player.** Menus run over the live world (online races' pause, SESSION.md 14.2) and
+  the rider rides on with neutral input; a freeze only when both ask (a design choice for CTM-D).
+
+### 5.5 The lodge
+
+The offline lodge is an FE state (End -> the FE's lodge -> TrackStart: CAREER.md), a whole-game purge that cannot sit
+inside a simulation two machines share. So: a boundary.
+- **Recommended:** the rider enters the lodge door -> the segment commits and ends for that rider -> the client opens
+  the game's own lodge screens (Equip Gear, Buy Gear, Buy Attributes, the uber tricks, Music) on a scratch copy of the
+  online record (never saved) -> Return to Game sends the hub an order: the items bought, the attributes bought or
+  sold, the equips, the uber choices, the playlist (derived from the copy's changes) -> the hub runs a **shop job**:
+  the release's server binary in a headless mode loads the committed record and applies each step through the game's
+  own functions (`cBEEconInterface::buyAttribute` / `sellAttribute`, `setBoltBought`, the equip rules
+  `applyBoltRules`, `cBEBAGTInterface`'s choices) with the disc's prices and locks, refusing what the game would
+  refuse (money, a locked peak's store, an item of another character) -> the new record -> the next world segment
+  starts at the lodge door. Cost: a short process (the boot and the back end's tables, no course: about 1-3 s [U]).
+  **K0 [C]:** `buyAttribute` refuses short money and the cap itself, but `buyBolt` checks nothing (`reduceMoney` can
+  go below 0): the store screen builds the list for sale and checks the price (src/fe/festatecharequipdetail.cpp),
+  so the job re-applies those rules before each `buyBolt`.
+- **Alternative:** the purchases as simulation commands inside a world segment (an in-world shop overlay). Avoids
+  the boundary but needs the FE's shop screens as an in-game overlay (their rider preview, memory): a large round for
+  little gain.
+- **Alternative:** a Python copy of the price rules on the hub (a price table the release's server dumps from the
+  box's disc). Cheaper to call, but a second implementation of the game's rules to keep equal.
+
+### 5.6 Drops, reconnects, regroups, crashes
+
+- **Solo drop:** the server freezes the world at the drop (5.4), commits at that tick and ends the segment; the
+  return starts a new segment from the commit, at the place of the drop (a load). Progress lost: none. (Today's
+  Rejoin would replay the segment from its tick 0 at its age / 6: worth it only for a segment a few minutes old, so
+  not worth a second path.)
+- **Co-op drop:** v2 (2.10): the dropped rider is parked (frozen, a ghost, earning nothing; no bot rides a career),
+  the partner rides on; the return is the **snapshot join** below (K0), or as its fallback a **regroup** (a boundary
+  for both: commit, a new segment with each rider at the session point nearest where it was), held until the staying
+  rider's event or Big Challenge ends (at most 60 s).
+- **A co-op rider back mid-free-roam: the snapshot join (K0, the user's answer 17).** The partner's client runs the
+  same Windows exe and keeps hash-confirmed snapshots (SESSION.md 18). The returning rider's new process loads the
+  segment's start, **replays the segment's section commits from its own disc** (the server's list; the block layout
+  follows the commit sequence alone [M K0 B2, B3]), sends its page hashes, receives through the server only the
+  16-byte chunks of the partner's snapshot that differ (or a copy instruction for chunks it holds elsewhere: about
+  0.3-0.6 MB, game state only [M K0 B3G]), restores it (5 ms) and catches up the seconds since from the server's
+  frames, as SnapResync does; the partner never reloads. A whole set moved between two processes of the same build
+  re-simulated to the same hashes for 1,600 ticks [M K0, Linux and Windows; on Windows the game's 10 pointers to
+  its host objects must stay the joiner's: the host objects get a fixed address there]. Without the commit replay the
+  difference would hold the sections loaded since the start (8.3 MB of disc data [M K0 B]): never sent (rule 1).
+  Fallback: the regroup (no partner snapshot, a failed check, a desync during the join). The server's own snapshot
+  cannot serve it (Linux image, Windows client).
+- **A partner who joins later** (drop-in co-op, at the lodge or between events): a regroup (a segment start).
+- **A desync:** the snapshot resync (SESSION.md 18). A trimmed world segment has no reload from tick 0: the fallback
+  is the snapshot join (co-op) or a commit and a new segment (solo).
+- **A server crash mid-segment:** the hub has the last commit (at most 5 minutes old); a world segment writes no input
+  log since K0 (the trim), so the minutes since are lost; an event segment's log up to the last write. Option: the box re-runs that log offline (`SSX3_NET_REPLAY`) to the crash's last good tick and
+  commits what it gives, so even those minutes are kept [U: needs the log written periodically, not only at heats'
+  ends and exit; and a crash caused by the simulation would crash the re-run too].
+- **The hub's restart:** lobbies and races are in memory by design (HUB.md 5.2); careers are in results.db. A running
+  segment loses its hub, ends, and the player resumes from the last commit.
+
+### 5.7 A solo world on the server
+
+A solo world segment is the offline career's code with one human on the race server: the game's one-player
+assumptions (one human, profile 0, rider 0) hold, so solo needs only the sites that any online career needs: the
+seeded reward stream (S12), no save code in a session (S14), no Big Challenge preview (S21: a world rewind), the
+pausing prompts (5.4), per-location collect pools (S3, S4, S17: Free Ride's union keeps several locations resident
+where the offline game had one), the path-0 event handlers inside an event segment (one human: the retail handlers
+as they are, with 5 AI), and the boundaries (8.2). That is why solo comes first (section 11).
+
+## 6. The data model (topic 4)
+
+### 6.1 What is stored
+
+One online career per account (the offline game's profile: ten characters, each with its own career, as SSX 3 has
+it). Stored in results.db (SQLite, WAL, already the hub's transactional store with its backup path: OPS.md (private notes) 6), not in
+the JSON state file.
+
+```sql
+CREATE TABLE careers (account_id INTEGER PRIMARY KEY, created_at REAL NOT NULL, format INTEGER NOT NULL,
+    records BLOB NOT NULL,       -- 10 x 0xF88: cBECharProfileDB per character, +0x288 (mpBoltsMap) zeroed
+    ext BLOB,                    -- PC-only career state (format below); NULL until needed
+    seq INTEGER NOT NULL,        -- the commit counter
+    hash TEXT NOT NULL,          -- sha256 of records + ext (what a segment's descriptor names)
+    summary TEXT NOT NULL,       -- JSON decoded by the hub at each commit (6.3)
+    updated_at REAL NOT NULL);
+CREATE TABLE career_commits (id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL, seq INTEGER NOT NULL,
+    run_key TEXT,                -- the segment (races.run_key) that wrote it; NULL for a shop job or a migration
+    kind TEXT NOT NULL,          -- new | segment | interim | shop | migrate | restore (moderation)
+    character INTEGER, hash_before TEXT NOT NULL, hash_after TEXT NOT NULL,
+    delta TEXT NOT NULL,         -- JSON: money, medals, flakes, items, stats changed (for the audit and the profile)
+    at REAL NOT NULL, UNIQUE (account_id, seq));
+CREATE TABLE career_blobs (hash TEXT PRIMARY KEY, bytes BLOB NOT NULL, kept_at REAL NOT NULL);
+                                 -- every committed version (zlib), so a kept run re-runs and a moderator restores
+```
+
+- **Size [C]:** 39,760 bytes a career raw; mostly zeros and repeats (zlib takes it to a few KB [U]). A commit every
+  few minutes of play: 1,000 accounts x 100 commits stay well under a GB; old versions can be thinned to the ones a
+  kept run or a moderator needs.
+- **One writer:** the hub, in the records' transaction, from a server's output file or a shop job's. A segment's
+  commit checks `hash_before` equals the career's current hash (a stale or replayed segment cannot overwrite newer
+  progress).
+- **Co-op:** each human's career is its own row; a co-op segment commits two rows in one transaction.
+
+### 6.2 Format and versioning
+
+- `format 1` = the retail layout (include/be/bedbprofile.h, 0xF88, CHECK_SIZE-guarded): it changes only if the PC game
+  changes the record, which it should never do in place. PC-only state (co-op counters, the online career's own
+  flags, a per-career reward stream's counter if S12 needs one) goes in `ext`: a small tagged format (`key value`
+  lines or a versioned struct), parsed by both the game and the hub.
+- **A migration** is a function from format N to N+1 run by the hub at its first start on a new release (as results.db's
+  schema 1 -> 2 -> 3 were: LEADERBOARDS.md 12.2, 15.1), logged per account, with the old blob kept in `career_blobs`.
+  For changes the hub cannot make itself (the game's own rules), the release's server runs a migrate job like the
+  shop job.
+- **The simulation hash:** a segment's records are simulation inputs (the attributes and the gear's rules ride with
+  them), so the descriptor names their hashes, the input log carries their bytes (7.3), and the state hash covers
+  each human's record less +0x288 (v2 2.12 said every 60 ticks; K1 takes it every tick, in the clock group).
+- **The career file** (K1): 6.5.
+
+### 6.3 What the hub reads from a record (the summary)
+
+A Python decoder (struct offsets from bedbprofile.h, a self-test against a record the game wrote) fills `summary` at
+each commit: per character the money and lifetime earnings, the attributes, the owned and equipped gear ids
+(`mBolts` flags), the uber choices, medals per peak, best scores per event, collectibles per location, Big Challenges
+done, peak passes, a completion percent (the game's own Mountain stats: the formula read from the FE's code [U]).
+Nothing in the summary is ever written back: it is a cache, re-derived from the blob (RANKED.md 7.1's rule for
+derived tables).
+
+### 6.4 Looks and the profile
+
+- **The lobby look** = the online career's equipped gear of that character (the record's flags), no longer the
+  offline save's. `PUT /v1/me/riders` and the lobby's `look` verb keep their shape, but the hub checks each id
+  against the summary's owned set for that character (today `look_ok` checks only the shape) and the client builds
+  the look profile (profile 8+, `look_profile`) from the online record instead of profile 0.
+- **Equip without a session:** choosing worn gear in the Riders tab's Customize is an equip-only shop order (5.5),
+  so it is validated by the game's own equip rules (one item per slot, the polygon budget, the textures that exist:
+  HUB.md 17.2).
+- **Customize** today opens Setup Character on the offline career profile (HUB.md 12.4, still open there). With
+  online careers it opens on a scratch copy of the online record and sends an order; the offline save is never
+  written by the hub's screens.
+- **Uber tricks online** (round DS's `ubers`): the same: from the online career's record (owned and chosen), checked
+  by the hub; today any valid variant passes.
+- **The profile** (RANKED.md 6) and the website gain a career block from the summary (peaks open, medals, completion,
+  the characters' looks); money and attributes are the player's own business unless the design shows them.
+
+### 6.5 The career file and the descriptor's career lines (round K1, 2026-12-20)
+
+What a segment reads and writes (fork pc/ctm/record.h, record.cpp; tools/online/career_rec.py reads and writes the
+same). **A career** = the game's ten character records (cBECharProfileDB, the retail layout, character 0 Moby .. 9
+Viggo in the game's order), each record's +0x288 (`mpBoltsMap`, a host pointer) zeroed, then `ext`; **its hash** =
+SHA-256 of the records then the ext (the hub's `careers.hash`; Python's hashlib and the game's own code agree).
+
+| Offset | Size | Field |
+|---|---|---|
+| 0x00 | 8 | `SSX3CAR1` |
+| 0x08 | u32 | the header's size, 0x80 |
+| 0x0C | u32 | the records' format, 1 (6.2: the retail layout) |
+| 0x10 / 0x14 | u32 | records (10), a record's size (0xF88) |
+| 0x18 | u32 | the ext's size (0 .. 1,024) |
+| 0x1C | u32 | the kind: 0 a career, 1 a commit at a commit tick, 2 a segment's last commit (its end) |
+| 0x20 | u32 | a commit's number in its segment (1, 2, ...); 0 for a career |
+| 0x24 / 0x28 / 0x2C | i32 | a commit's segment tick, human slot and the character it rode; -1 for a career |
+| 0x30 | 32 | a commit's base: the hash of the career the segment started from (`career_commits.hash_before`) |
+| 0x50 | 32 | the hash (a commit's: the career's next hash, `hash_after`) |
+| 0x70 | u32 | a commit's segment seed (the descriptor's `seed`); 0 for a career |
+| 0x74 | 12 | zero |
+| 0x80 | 10 x 0xF88 | the records |
+| then | ext | `key value` lines, ASCII, keys in order, no duplicates; unknown keys are copied through |
+
+Little-endian, every field aligned. The game refuses a file whose header, size, +0x288 words, ext text or hash is off,
+and a career whose records do not fit this disc's (each record's character, gear count and gear ids must equal the
+boot record's: the kept bolt map indexes them). K1's one ext key: `reward_draws N` (S12's draws so far, the stream's
+seed input). A commit's records and ext form a career: the hub stores them as they are (`records`, `ext`), the file's
+0x50 as `hash` and 0x30 as `hash_before`, and derives `delta` (`career_rec.py diff` names the fields per record).
+
+**The descriptor's lines** (pc/ctm/ctm.cpp; written only with `career 1`, so other descriptors are unchanged):
+`career 1`; `career_rec <slot> <64 hex>` (each human's career by hash: one line per human); `career_commit <ticks>`
+(the interval; default 18,000 = 5 minutes, at least 60). K1's rules: path 0, freeride 1, humans 1, stats_max 0, no
+`look` / `ubers` lines for the humans (their looks are the records' own gear, their ubers the records' trick choices,
+their attributes the records' `statDB`); events come with K3, two careers with K9.
+
+**Where the files are:** the game reads `SSX3_CAREER_DIR/<hash>.ssx3car` (default the save folder; the hub's run
+folder from K4, a client receiving the bytes in a message then) and the authority (the race server; offline, the
+one process) writes `SSX3_CAREER_OUT/career-<seq>-s<slot>.ssx3car` through a temporary file, then logs the line the
+hub reads (K4):
+
+    [ctm] commit 1 kind commit tick 1800 slot 0 character 3 base <64 hex> hash <64 hex> file <path> (the interval);
+          money $4000 (+4000), earned $4000 (+4000), collectibles 2 (+2), attribute points 35 (+0), reward draws 0
+
+A client logs `commit N tick T slot S hash H` only (a desync alarm; the server's file decides).
+
+**For K4 and K9:** one file per human slot and commit, so co-op's two careers commit as two files with the same
+`seq` and tick (the hub's one transaction); the reward stream, its draws and the seed mix are per profile already
+(profile 1's is K9's); the base hash in every commit lets the hub refuse a stale segment (6.1's check).
+
+## 7. Leaderboards (topic 5)
+
+### 7.1 Today
+
+26 SSX 3 boards plus the Track Packs boards, one per course and event (`race-ara1`, `bigair-cba2`, `bcjam-abc1`,
+`peakrace-ebc3`, ...), each account's best run, every online run counted whatever the lobby's rules, Showoff tagged
+"1v1" on its event's Jam board, each heat its own run (LEADERBOARDS.md 1, 2, 13). The basis of "any rules count":
+**every online rider has maxed stats** and the hub writes `cheat 0` (2). Top-10 runs keep their input logs and
+re-run with `inputlog_check.py` (12).
+
+### 7.2 What a career run is
+
+- **The run comes from an event segment,** which is an ordinary race session: the server's crossing lines, the
+  heats' results, the input log, the replay; the hub's `record_results` needs to know only that the race is a career
+  event (`races.kind = 'ctm'`, the career event's id, solo or co-op).
+- **Stats differ:** a career rider rides its own attributes (5-55 per attribute, the character's maximum 11 levels),
+  so a career run is never faster than the same rider maxed: it can only be handicapped. That makes a career run on
+  the existing board fair to everyone else; it is the career rider who rides at a disadvantage until maxed.
+- **The career's events map onto today's boards:** races (locations 0-4) onto `race-*`, Slopestyle / Big Air / Super
+  Pipe onto theirs, the backcountry's peak challenges onto `peakrace-*` / `peakjam-*` / `bcjam-*` where the event is
+  the same course and objective [U: CTM-D's list of the career's events per location says which are the same], and the
+  rest (the rival challenges, the Big Challenges, any duo-scored event) onto new boards.
+
+### 7.3 Options
+
+| Option | What | For | Against |
+|---|---|---|---|
+| A. Shared boards, tagged | career runs on today's boards with a "Career" (solo) / "Co-op" tag, as Showoff's "1v1"; the run row records the rider's attribute total | one board per course, as the user ruled for Showoff; a career player sees where they stand | a maxed online run and a career run side by side (fair: the career run is the handicapped one) |
+| B. Career boards | `ctm-<event>-<loc>` (and `-coop`) apart from today's | like for like (career stats against career stats) | 26+ more boards, thin populations in an alpha |
+| C. A plus progress boards | A for runs, plus account boards for what has no run: medals (golds), completion percent, flakes, Big Challenges done, the fastest 100 % (play time) | the user asked that medals and completed events count | progress boards need a rule against farming (one career per account: they are naturally once) |
+
+**The user's choice (2026-12-20, answer 22): the open boards, tagged** Career / Co-op (A's runs; C's progress boards
+stay the recommendation for what has no run). **CTM-T's recommendation was C.** Runs on the shared boards with a tag (the user's own Showoff ruling: a hard run counts where
+everyone looks), plus a few progress boards from the career summary. New run boards only for what has no board today
+(the rival challenges, Big Challenges with a score or time, duo scores if CTM-D picks a shared score).
+
+- **Duo runs:** if co-op Freestyle has one shared score (CTM-D's question 1), the run belongs to two accounts: a
+  `run_members` table (run id, account id) and a duo board kind, ranked by the pair (each pair's best). Per-rider
+  scores need nothing new (each human's own row, as a 2-human race today).
+- **What is recorded:** as today (time in ms on the game clock, score in points, the heat, the build, the epoch), plus
+  the medal (the career's own, from the event's thresholds), the attribute total, `career 1`, solo / co-op.
+- **Verification:** unchanged in kind: the server ran the event. The kept log must also hold the records the event
+  started from (the attributes and the gear rules are simulation inputs): input log version 3 adds each human's
+  record bytes (3,976 each, zlib) to its payload, so `inputlog_check.py` and the replay viewer re-run a career event
+  alone [C: the replay runs from the log and the descriptor only today].
+- **Epochs:** a change to the career's simulation (the handlers' AI count, a reward rule) is a simulation change like
+  any other: a new epoch for the boards it moves (LEADERBOARDS.md 4).
+- **XP, ranks:** career segments are races in results.db, so today's XP rules would pay them (ride, finish, win...)
+  unless excluded by `kind`; ratings should exclude them (a 1-human career race against AI is not a match). The
+  design decides XP (CTM-D).
+
+## 8. Determinism and the career code (topic 6)
+
+### 8.1 The rules a trusted career adds
+
+- **Every decision is an input.** Accept or decline a Big Challenge, join an event, ready, Transport (target),
+  Session (point), pause / resume (solo), dismiss results, enter the lodge: small commands in the rider's input, stamped
+  by the server at the tick it closes and applied there on every machine (v2 2.9; Showoff's AUTO flag is the
+  precedent: SESSION.md 28). The menus that make them are local presentation.
+- **Nothing a menu does reaches the simulation except through a command.** The offline career's prompts pause the
+  world and read the local pad (S7); in co-op they must not pause, in solo they may (5.4).
+- **No machine runs the save code in a segment** (S14: the generator and loader rewrite the game heap and five
+  interfaces). Online there is no online save on the PC at all; the server writes its records to a file from the
+  confirmed simulation at a commit tick, outside the state the hash covers.
+- **The career's randomness is a simulation stream** (S12: three `BXrand` draws in the rewards), seeded per career
+  from the segment's seed and the career's award count, in the rollback set.
+- **The records are inputs too:** the segment's descriptor names their hashes; every machine pins the same bytes into
+  profiles 0 / 1 and fills `currentStat` from their `statDB` at one tick (v2 2.8, F1), with each machine's own
+  `mpBoltsMap` pointer kept and the bolt map built for profile 1.
+- **The commit file:** at a commit tick C (decided from simulation state, as Free Ride's section commits are), the
+  server writes each human's career (+0x288 zeroed), its hash and C to `career-<seq>-s<slot>.ssx3car` in the
+  segment's folder (6.5; K1: `SSX3_CAREER_OUT`) through a temporary file and logs a line the hub reads (as it reads
+  the crossings today). Clients compare their own career's hash at C as a desync alarm only. **Built in K1:** C is
+  every `career_commit` ticks of the segment's own clock (the AI tick since its first tick, rolled back with the
+  game: a free ride's event timer does not run) at a live tick only (S20: the replay recording; a commit due during a
+  playback waits for the next live tick), plus the segment's end (the race layer's `UnpinProfiles`, before the
+  player's own profiles come back).
+
+### 8.2 The one-rider sites under this design
+
+v2's sites (CTM.md 1.9), by where they matter. "Boundary" means the design avoids the site by a segment boundary.
+
+| Sites | Solo world | Solo event | Co-op world | Co-op event |
+|---|---|---|---|---|
+| S12 rewards' `BXrand`, S14 save code, S21 preview | needed | needed | needed | needed |
+| S7 prompts that pause | may pause (5.4) | the event's own cards: as races | commands, no pause | as races |
+| S8 `eventbegin` (the whole game enters the event) | boundary: the gate's trigger becomes a "start event" command that ends the world segment | n/a | boundary (model A); model B needs P4b and the outside rider | n/a |
+| S9, S10, S11 travel, session point, paths | boundary (Transport); Session points: the game's own (one rider) | n/a | boundary if both travel; per-rider routine if one does (v2 CTM3) | n/a |
+| S1, S6, S19, S23, S24 Big Challenges | the game's own (one human: `NumberOfPlayersAllocated == 1` holds) | n/a | both riders at once, credited to both (K0: two banks of the mission state, two mission riders, per-rider icons) | n/a |
+| S2-S5, S17 collectibles, the cash's location | the bits are the one rider's (S2, S5 fine), but S3 / S4 / S17 need per-location pools even solo: Free Ride's union keeps several locations resident (w1: up to 22 sections), where the offline game had one | n/a | shared credit: the one write site (`cCollectPool::collect`) writes both records, both paid; dead at load only when both have the bit; per location (v2 CTM1's pools) | n/a |
+| S13 awards log, S16 difficulty, S18 mountain conquered, S20 replay frame words, S22 FE menus' rider | profile 0 is the player: fine | fine | per profile (v2) | per profile; S25's handler fixes (CTM.md 6.1, measured) |
+| S15 HUD rows (`Players[1 - rider]`) | fine | fine | the free-ride rows for the local rider (Free Ride's fix) | as races |
+| The world scripts' station menus (`UserSelect`, ignored by Free Ride [C pc/net/freeride.cpp]) | become the Transport / lodge offers (commands or boundaries) | | the same, per rider | |
+
+- **So solo is small:** S12, S14, S21, the boundaries, S4's pools (Free Ride keeps several locations resident
+  even for one rider, w1 held up to 22 sections), the pausing prompts, the station menus. **Co-op adds v2's list**:
+  S1-S6, S13, S16-S20, S22-S25 per rider.
+- **The heavy unknowns are the same as v2's:** P2b (what a world script does to a taken flake), P3b (what the
+  missions' world-update scripts touch), P4b (an outside rider during an event: only for model B).
+
+### 8.3 Checks every round keeps
+
+v2's gates (CTM.md 5): elf_check byte-identical, the classic gate at -O0 and -O2, races / trick events / Free Ride per
+tick against the base, the sync test, Windows = Linux, the determinism audit; plus **the offline career route**
+(CAREER.md's s0f) per tick against the base with `career` absent, and new: **a segment's input log re-runs to MATCH**
+on the server (this round's w1 / w2 show Free Ride's logs already do) and its commit file equals the re-run's.
+
+## 9. Migration and rollout (topic 7)
+
+- **Today's online looks** come from the player's offline career record (the bolts it shows), and the hub accepts any
+  64 valid ids (HUB.md 11, 17.2; `look_ok`). Under the user's rule they come from the online career. At the first
+  start of the release that brings online CTM, the hub checks every account's six looks against its online career
+  (none yet: only each character's starting gear is owned) and replaces each item it doesn't own with that
+  character's default, logged per account (`career: looks: N items reset for account A`). Alternatives (the user's
+  call, Q-T8): keep today's looks until the player changes them (grandfathered), or a one-time starter grant.
+- **Uber tricks in normal matches** (round DS) come from the offline career too; the same rule can apply (Q-T9).
+- **Maxed stats in normal matches stay** (`stats_max 1`, the default): only CTM segments write `stats_max 0` and carry
+  records. Quick Match, lobbies, ranked and Track Packs are unchanged.
+- **The offline career is untouched:** its save stays in %APPDATA%\SSX3\mc0, no online code writes it, and after a
+  CTM session the client puts its offline profiles back (the races' `UnpinProfiles`) and the FE reloads the card's
+  career before its menus (v2's F2), so offline play never sees online state and vice versa. No import of offline
+  progress into the online career (an offline save cannot be trusted: that is the point).
+- **The PS2 build stays byte-identical:** src/ only through host-only `PC_HOOK` lines, the new code in pc/ctm (game
+  side) and the hub; the classic gate unchanged.
+- **Protocol and API:** a protocol bump for the records message and the career commands; hub calls `GET
+  /v1/me/career` (the summary), `POST /v1/career/sessions` (start solo, or a co-op lobby's start), `POST
+  /v1/career/orders` (the lodge / equip), the looks' validation; older builds are refused by the build check as today.
+- **The box:** a CTM server pool (its own cap and ports, ufw widened), results.db's new tables (a schema bump with
+  the hub's migration, backed up by the existing path), the shop job in the sandbox like a race server.
+- **Alpha careers are wiped at the first public season** (the user, answer 6): each career carries the epoch it was
+  made in; the wipe is a hub job at that release (careers, commits and blobs of the alpha epoch; the looks back to
+  the defaults), announced to the testers beforehand.
+
+## 10. What the technical side means for the design (for round CTM-D)
+
+1. **Together is cheap, apart is not.** A Transport both riders take (the user's vote idea) and an event both join
+   are segment boundaries: no new travel or event machinery. One rider travelling or racing while the other keeps
+   riding needs v2's per-rider travel routine and model B's outside rider: about three more rounds and the P4b probe.
+2. **Every restructured event is an event segment of at most six riders.** 2 humans + 4 AI (2v2v2 as three teams of
+   two) fits; 2v2 rivalries (2 humans + 2 AI rivals) fit; seven riders overflow the rider arrays (B1).
+3. **Team scoring is the server's arithmetic** at the event's end (a shared score, team points, a duo target):
+   cheap in the handler; a shared score needs duo rows on the boards (7.3).
+4. **"Both must finish before a time"** matches the game's own end rule (`isRaceFinished` waits for every human) and
+   the time handlers (`cGMTimeHandler`); the server checks the later finisher against the target.
+5. **A loading screen exists at every boundary**, so the two-player loading screen (question 7) has a natural home;
+   its data (each rider's stats, money, medals) comes from the hub's career summary.
+6. **Solo can pause; co-op only if both pause.**
+7. **Drop-in co-op and a partner's return are regroups:** a short load for both.
+8. **Collectibles (the user: shared credit):** a flake either takes counts for both: a rule in the collect hook (one
+   write site), the flake gone for both as the game's own shared pickup does (no per-rider drawing), an alert to the
+   partner.
+9. **Big Challenges (the user: both at once, credited to both):** about one round more than one at a time (K0).
+10. **The lodge is between segments**, in co-op with a regroup or the partner riding on.
+11. **The same character twice** works (two Psymons measured, CTM.md 6.1); an AI rival of the same character as a
+    human in the same event is untested [U] (lobbies make every rider a different character today: HUB.md 36).
+
+## 11. The revised plan
+
+Every round: offline first behind the descriptor's `career 1` (inert without it), src only as host-only `PC_HOOK`
+lines, new code in pc/ctm and the hub; section 8.3's gates. **Solo first**: it needs few of v2's two-rider sites and
+proves the trusted pipeline end to end; co-op builds on it.
+
+| Round | What | Its own test |
+|---|---|---|
+| K0 | **Done (2026-12-20):** the snapshot join (5.6), the trim (4.3), shared credit and P2b (8.2), both Big Challenges (8.2), the prompts (no: commands), the shop job (the store's checks are FE code), a boundary's time | ~/ssx-scratch-backup/k0/final/REPORT.md |
+| K1 | **Done (2026-12-20):** `career 1` and its lines, the career file (6.5), the records pinned into profile 0 at the race's submit with the stats / looks / ubers from them, commits at commit ticks and the end, S12's stream (per profile, in the rollback set, `reward_draws` in the ext), S14 / S20 / S21 guards, the career word in the state hash's clock group; free ride with `career 1` earns money and takes the start location's flakes (K1's notes below) | passed: ~/ssx-scratch-backup/k1/final/REPORT.md |
+| K2 | The solo world segment: Free Ride's world with the career's hooks on for one rider, per-location collect pools (S3, S4, S17, S19), Big Challenges (the game's own), the station menus and gates as boundary requests, the solo pause and the prompts as commands (K0: the overlays cannot read the timeline while frozen), **the trimmed frame logs** (the hashes and cost arrays too; no input log) | CAREER.md's autopilot route from the lodge door through flakes and a Big Challenge: the record's bits, money and flags as the offline career's own run sets them; sync test; a 60-minute loopback world with every log bounded |
+| K3 | The solo event segment: a career event as a race session from a record (the retail path-0 handlers, one human, 5 AI), its heats, the rewards into the record, the commit at the end, input log v3 with the records | Snow Jam's three heats: medal, money and difficulty as offline for the same finish; the log re-runs alone to MATCH |
+| K4 | The hub's career store and the segment chain: the tables, the decoder and summary, a new career from the server, start / commit / end, world <-> event <-> world, Transport as a boundary, the solo drop, a crashed segment's recovery, the CTM server pool | a 20-minute loopback solo session through two events and a Transport, a `kill -9` of one segment's server: the commit chain consistent, the summary right |
+| K5 | The client: the CTM entry in the hub, the hand-offs and loading screens, the career menus on the online record, the offline profiles back after a session | Windows hidden: a session, then the offline career in the same process saves byte-identical to before |
+| K6 | The lodge: the client's lodge on a scratch copy, the order, the shop job (the back end's tables at boot; `buyAttribute` checks money and the cap itself, `buyBolt` nothing: the store screen's list and price checks re-applied in the job, K0) | an attribute and a jacket bought; forged orders refused (another character's item, too little money, a locked store, an owned item); the next segment rides the new attribute (the state hash) |
+| K7 | Looks and ubers from the online career; Customize on the online record; the looks' migration | an unowned item refused; a lobby and its race show the online look |
+| K8 | Boards and progress: `races.kind`, career runs on **the open boards tagged** Career / Co-op (the user), progress boards, v3 logs kept for top-10 runs, inputlog_check on career events, the website's tags; the alpha epoch's wipe job | a career event on its open board, tagged; inputlog_check MATCH |
+| K9 | Co-op world: two records (profiles 0 and 1), the career context, **shared credit** (the collect hook writes both records, both paid, dead at load only when both have the bit, the partner's alert), money and HUD (v2 CTM1); first step: v2 6.3's two-riders-one-flake log | both riders take flakes apart: both records' bits and money right; the alert on the partner's screen |
+| K10 | Co-op Big Challenges, **both riders at once, credited to both** (v2 CTM4b): two banks of the mission state swapped around each owner's process, both one-player gates open, updateWorld skipping both, two mission riders, icons per local rider; first step: P3b's log | each rider runs its own challenge at the same time: both passes credited to both records; one challenge, two riders: the rider-along rule |
+| K10b | (K10's second round: the banks' edge cases, the HUD per local rider, two mission riders' playback) | as K10, under the sync test and a loopback at 65 ms |
+| K11 | Co-op events with CTM-D's rules (v2 CTM5, 5t, 5r: S25, S16, S18; the join at the gate) | both riders through an event with the design's scoring: each record right |
+| K12 | Co-op flow: the co-op lobby, the Transport vote, drops (park) and regroups, drop-in, the lodge in co-op, Session points per rider; v2 CTM3's travel routine only if the design wants a solo Transport in co-op | a 20-minute loopback co-op session at 65 ms with a drop and a regroup; both careers right |
+| K12b | **The snapshot join** (5.6): the server's commit list, the joiner's commit replay, the page and chunk exchange relayed by the server (copy instructions for chunks the joiner holds), the cross-process restore (K0's probe made real), the host objects at a fixed address on Windows (host/plat/hostobj.cpp), the check that no received chunk lies in unmodified section memory, the regroup as its fallback | Windows: a co-op loopback where one client's process is killed mid-free-roam and a new one joins from the partner's snapshot: 0 bad hashes after, the partner never reloads; the bytes sent logged |
+| K13 | Presentation: the partner's marker and notices, the two-player loading screen, results for two | by eye, frame dumps |
+
+- **K1's notes for K2 on** (fork pc/ctm/ctm.cpp; tests in the report):
+  - Built: `PC_HOOK`s `career_rand` (cBERewardInterface's three draws), `career_save` / `career_load`
+    (cBESaveInterface's four calls) and `career_preview` (previewLocalMission); everything else in pc/ (the race
+    layer's submit and unpin, the free ride's cash / collectible / collect-instance hooks, the rollback set, the state
+    hash, tick_end). Without `career 1` nothing changes: a free ride and the offline career route ran tick-identical
+    to the base.
+  - The fixture (the boot's profile 0, `SSX3_NET_TABLES_DUMP` then `career_rec.py from-dump`), Peak 3's backcountry
+    (location 16) from the top with a scripted ride: the commits differ from the fixture only in the ridden record's
+    collectibles (location 16's), money, lifetime earnings and visited locations, and in every record's gear flag 0x10
+    (the working "visible" copy: a load restores it from flag 4, the riders' load sets it by the gear rules: expected)
+    plus the ext; each flake paid $2,000 (the game's own evAddCash), tricks a few dollars. A second segment from the
+    first one's end commit carries everything and its taken flakes stay dead (S5, the game's own rule on path 0).
+  - Test knobs: `SSX3_CTM_AWARD_TEST=tick:award,...` (an award at a segment tick, as an event's end: its draws on the
+    career's stream; the presentation stream BXrandom stayed tick-identical to a run without them) and
+    `SSX3_CTM_GUARD_TEST=tick` (the game's save calls in a segment: the player's own profile with a right checksum,
+    the options save, a refused load).
+  - Not exercised yet (no replay playback or Big Challenge in a K1 world segment): S20's deferred commit and S21's
+    refusal: K2. The free ride's HUD still hides money and flakes, missions and gates stay off, the commit-time
+    sections' flakes stay out (their pools: K2), `bFirstTimeWorldCircuit` stays 1 (the career's first-time flow) and
+    S13's globals (`gNextEarningsLimit`, the user awards) are not set from the record yet (K2 / K3).
+  - A free ride's timer end goes back to the menus (the end commit is written on the way); K4's segment end must
+    end the server process after it.
+  - The state hash takes the ridden record (less +0x288) and the streams every tick (6.2 said every 60; 4 KB of FNV a
+    tick is cheap), only with `career 1`; the hash file's version is unchanged.
+- **Before co-op:** K1-K4 and K9. K5-K8 can run beside K9-K10 (other files).
+- **Later:** model B (v2 CTM8, after P4b), a warm server across segments if boundaries feel slow (K0: 3-4 s after
+  the server is up, Linux and Windows alike, 2.5 s of it the go's clock sync), re-checking solo logs (b) if the box ever runs short.
+- **Re-estimated (K0):** solo K1-K8 as before (eight rounds; K2 a little larger with the trim); co-op K9-K13 plus
+  K10b (both Big Challenges at once) and K12b (the snapshot join): seven rounds where CTM-T had five. The 45-minute
+  reload's work (the quiet point, its cap) is gone.
+- **Release cut:** solo online CTM after K1-K8 could ship as its own alpha step before co-op (Q-T12).
+
+## 12. Risks
+
+| Risk | Why | Mitigation |
+|---|---|---|
+| Box capacity | 12-17 sessions estimated [U] | a box run of the world script before the CTM alpha; the CTM pool's own cap; a larger plan or a second box later (4.4) |
+| Long ticks at section commits | 20-120 ms on the box [U] can delay another session sharing that vCPU | measure with the box run; if it matters, read a commit's files on a loader thread ahead of the commit tick (the parse stays on the tick) |
+| Windows / Linux divergence in career code never run online (missions, rewards, the station menus) | a divergence costs resyncs | the server's record stands (no progress lost); K1-K3's Windows = Linux runs on the career route; the determinism audit |
+| A segment boundary feels slow | the server's start + connect + load, beside the offline load | K0 measures it; skip the disc hash (known per release); a warm server later |
+| Long world segments (no time limit since K0) | an array not trimmed grows; a new process cannot replay from tick 0 | every per-tick array trimmed to the window (K2's 60-minute test); the snapshot join or a regroup for a new process |
+| The snapshot join carries disc bytes | rule 1 | the commit replay first (no section is sent); chunk-level exchange; the joiner refuses and logs chunks in unmodified section memory (K12b) |
+| P2b, P3b, P4b (co-op) | v2's unknowns | probes before K9, K10, model B |
+| Retail back-end calls with side effects on the server (the shop job, the bolt map) | S14-like heap writes | the shop job runs in its own process, never inside a segment |
+| The hub's single store | careers in results.db | the daily backup (14 kept), `career_blobs` for restores, admin commands to restore a career to a commit |
+| Releases twice a day | careers must outlive builds | the retail record format is stable; kept career logs follow REPLAYS.md 3's rule (gameplay changes behind descriptor lines) |
+| Exploits inside the game's own economy | an event or a challenge repeated for money | design; the commits' deltas let the hub see a farm |
+| Account deletion | careers are account data | the deletion removes `careers`, `career_commits` and the blobs no kept run needs |
+
+## 13. Questions for the user (answered 2026-12-20: CTM3.md (private notes) section 3; kept as asked)
+
+1. **Q-T1 Trust.** Every online CTM session runs on our server, solo too (recommended), or solo runs on the PC and the
+   server re-checks the recording afterwards (cheaper for the box, but a recording can be edited with rewinds and
+   slow motion, and a mismatch would lose the session's progress)?
+2. **Q-T2 Where the career lives.** One online career per account on the hub (ten characters, as the game's profile),
+   separate from the offline save, starting fresh with no import of offline progress? Recommended: yes.
+3. **Q-T3 Loads.** Accept a short load at each event's start and end, at Transport and the lodge (as offline), and
+   after about 45 minutes in free roam at a quiet moment? Recommended: yes (it keeps reconnects, replays and memory
+   bounded).
+4. **Q-T4 Pause.** Solo: the pause freezes the world (after 10 minutes paused the session saves and ends)? Co-op:
+   menus over the running world, frozen only when both pause? Recommended: yes to both.
+5. **Q-T5 Drops.** Solo: progress is kept to the drop, coming back reloads there; co-op: the dropped rider waits
+   frozen and both reload together on their return? Recommended: yes.
+6. **Q-T6 The lodge.** Entering the lodge ends your segment; you shop on the game's own screens, the server checks
+   the order with the game's own shop rules, and you come back at the lodge door (in co-op the partner rides on or
+   comes along)? Recommended: yes.
+7. **Q-T7 Boards.** Career event runs on the existing boards with a "Career" / "Co-op" tag (as Showoff's "1v1"), plus
+   a few career boards (golds, completion, flakes)? Recommended: yes.
+8. **Q-T8 Today's looks.** When online CTM ships, reset everyone's online gear to the defaults (recommended), or keep
+   today's looks until changed?
+9. **Q-T9 Uber tricks** in normal online matches: from the online career like the cosmetics (recommended), or as
+   today (the offline save's choices)?
+10. **Q-T10 Capacity.** A load test of CTM sessions on the alpha VPS (by the coordinator) before the CTM alpha, and a
+    separate cap for CTM sessions (about 12 to start)? Recommended: yes.
+11. **Q-T11 Alpha careers.** Decide at the first public season whether alpha careers are kept or wiped? Recommended:
+    decide later; nothing technical forces it now.
+12. **Q-T12 Order.** Build and test solo online CTM first (K1-K8), then co-op (K9-K13), both inside 0.10.0, or ship
+    solo as an earlier alpha step? Recommended: solo first; ship it alone only if co-op runs long.
+
+## 14. Sources
+
+- Notes: CTM.md (v2), CTM_REVIEW.md (private notes), DESIGN.md (0, 4.2, 5), SESSION.md (8, 14, 18), MODES_ONLINE.md (12), HUB.md (4.5,
+  5, 11, 12.4, 13, 17.2), RANKED.md (5.5, 6.1, 7.1), LEADERBOARDS.md (1-4, 12, 13), REPLAYS.md (1-3), OPS.md (private notes) (1-11),
+  ALPHA.md (private notes) (3), docs/port/CAREER.md, the two briefs.
+- Code (fork 63962c5c): include/be/bedbprofile.h, src/be/beintbagt.cpp, beintreward.cpp, pc/net/race.cpp (LoadStats,
+  ApplyStats, the descriptor), pc/net/session.cpp (Grow), protocol.h, pc/net/freeride.cpp (the station menus),
+  tools/online/hub_stub.py (save_state, look_ok, riders_of, launch), vps/race_load.sh, install.sh.
+- Runs: section 2; scripts ~/ssx-scratch-backup/ctm3/tech/scripts/ (setup.sh, build.sh, srvrun.sh, seq1.sh,
+  replay.sh); the logs' relevant lines in runs_summary.txt beside this file; the full logs, the clones and the builds
+  (which embed game data) deleted.

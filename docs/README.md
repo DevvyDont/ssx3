@@ -76,7 +76,12 @@ notes' own. When a note and the code disagree, trust the code.
 - [UX1.md](online/UX1.md), current: the online menus' redesign and the pc/ui layer.
 - [MODES_ONLINE.md](online/MODES_ONLINE.md), current: Free Ride, Slopestyle, Big Air and Super Pipe online; Jam and
   Showoff.
-- [CTM.md](online/CTM.md), current (design; open questions): 2-player online Conquer the Mountain: design v2.
+- [CTM.md](online/CTM.md), superseded (by CTM3; its measurements current): 2-player online Conquer the Mountain: design
+  v2, the mechanics measured.
+- [CTM3_TECH.md](online/CTM3_TECH.md), current (technical design; K0-K1 built): online Conquer the Mountain, solo and
+  co-op: the technical design, the career file, the round plan K0-K13.
+- [CTM3_DESIGN.md](online/CTM3_DESIGN.md), current (game design): online Conquer the Mountain: the rules of solo and
+  co-op play, events, rewards and boards.
 - [HEATS_UI.md](online/HEATS_UI.md), current: the career's heat standings between an online match's heats.
 - [WEB.md](online/WEB.md), current (design v1; WB0 landed): the website: architecture, the hub's internal API, pages,
   the design system, security.
