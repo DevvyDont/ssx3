@@ -11,7 +11,10 @@
 //     (the game's names, Controller Settings'; round C2: all 24, the d-pad's spins and flips, the left stick's
 //     steering and the right stick's presses too, CONTROLS.md 2 and 8; the labels follow player 1's layout), Restore
 //     defaults;
-//   - Keyboard: the same buttons, the left stick's, the d-pad's and the right stick's directions, Restore defaults.
+//   - Keyboard (round C3, docs/port/CONTROLS.md 4 and 8): Keyboard scheme (Spin layer / Classic: settings.ini
+//     keyboard_scheme; a switch stages that scheme's keys), Test keys (a panel of the keys the keyboard reports while
+//     they are held: its rollover; the keys reach no one meanwhile; Esc held 1 s, a gamepad's back or a click leaves),
+//     a row per PS2 value in the Spin layer's terms, Restore defaults (the scheme's keys).
 // A binding row's value is the bound key's or gamepad input's icon (round K3: the keyboard atlas's key; on the
 // Controller tab the family of the Button prompts row as staged, Auto and Keyboard the gamepad used last, else Xbox;
 // PS2 the game's own pictures), drawn by the page over the empty value; an input with no icon shows its name. Cross
@@ -41,6 +44,8 @@
 #include "be/beinterface.h"
 #include "be/beintplayer.h"
 #include "render/font.h"
+#include "ui/uiengine.h"
+#include "ui/uiinput.h"
 #include "ui/uilistbox.h"
 #include "ui/uiscreen.h"
 
@@ -50,6 +55,7 @@
 #include "../host/plat/input.h"
 #include "../host/plat/settings.h"
 #include "classic.h"
+#include "ui/ui.h"
 
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
@@ -77,7 +83,11 @@ const float kIconHeight = 1.04f;
 const float kIconWidth = 2.08f;
 
 /** What a row is. */
-enum eKind { kPromptsRow, kGuardRow, kVibration, kPreset, kBind, kRestore, kMenuBack };
+enum eKind { kPromptsRow, kGuardRow, kVibration, kPreset, kBind, kRestore, kMenuBack, kScheme, kKeyTest };
+
+/** Round C3: the key test's keys shown at most, and the hold of Esc that leaves it. */
+enum { kTestKeys = 24, kScancodeEscape = 41 };      // (an SDL scancode: the USB HID usage)
+const unsigned long long kTestLeaveNs = 1000000000ull;
 
 /**
  * A row: its kind, its argument (the player for kVibration / kPreset, the PS2 value for kBind: input.h), its name
@@ -149,22 +159,47 @@ const sRow kControllerRows[] = {
                                           "Auto, punch guard Off."},
 };
 
+/** Round C3: the Keyboard tab (CONTROLS.md 8; the mockup's names: the Spin layer's terms). */
 const sRow kKeyboardRows[] = {
-    BUTTON_ROWS,
-    {kBind, 20, "Turn left", "Turn/spin left", "PS2 left stick left."},
-    {kBind, 21, "Turn right", "Turn/spin right", "PS2 left stick right."},
+    {kScheme, 0, "Keyboard scheme", 0, ""},
+    {kKeyTest, 0, "Test keys", 0, "Hold keys to see which ones the game gets."},
+    {kBind, 10, "Jump", 0, "PS2 Cross."},
+    {kBind, 11, "Boost/Tweak", 0, "PS2 Square."},
+    {kBind, 9, "Hand plant", "No function", "PS2 Circle."},
+    {kBind, 8, "No function", "Hand plant", "PS2 Triangle."},
+    {kBind, 12, "Grab/Punch (left)", 0, "PS2 L1."},
+    {kBind, 13, "Grab/Punch (right)", 0, "PS2 R1."},
+    {kBind, 14, "Grab board (left)", 0, "PS2 L2."},
+    {kBind, 15, "Grab board (right)", 0, "PS2 R2."},
+    {kBind, 20, "Steer left", "Turn/spin left", "PS2 left stick left."},
+    {kBind, 21, "Steer right", "Turn/spin right", "PS2 left stick right."},
     {kBind, 22, "Crouch", "Crouch/flip forward", "PS2 left stick up."},
     {kBind, 23, "Brake", "Brake/flip back", "PS2 left stick down."},
-    {kBind, 5, "Turn/spin left", 0, "PS2 d-pad left."},
-    {kBind, 4, "Turn/spin right", 0, "PS2 d-pad right."},
-    {kBind, 6, "Crouch/flip forward", 0, "PS2 d-pad up."},
-    {kBind, 7, "Brake/flip back", 0, "PS2 d-pad down."},
-    {kBind, 16, "Board press left", 0, "PS2 right stick left."},
-    {kBind, 17, "Board press right", 0, "PS2 right stick right."},
-    {kBind, 18, "Board press up", 0, "PS2 right stick up."},
-    {kBind, 19, "Board press down", 0, "PS2 right stick down."},
-    {kRestore, 0, "Restore defaults", 0, "The default keys."},
+    {kBind, 5, "Spin left", "Turn/spin left", "PS2 d-pad left."},
+    {kBind, 4, "Spin right", "Turn/spin right", "PS2 d-pad right."},
+    {kBind, 6, "Flip forward", "Crouch/flip forward", "PS2 d-pad up."},
+    {kBind, 7, "Flip back", "Brake/flip back", "PS2 d-pad down."},
+    {kBind, 18, "Nose press", 0, "PS2 right stick up."},
+    {kBind, 19, "Tail press", 0, "PS2 right stick down."},
+    {kBind, 16, "Pivot left", 0, "PS2 right stick left."},
+    {kBind, 17, "Pivot right", 0, "PS2 right stick right."},
+    {kBind, 1, "Pause", 0, "PS2 Start."},
+    {kBind, 0, "Reset", 0, "PS2 Select."},
+    {kBind, 2, "Left stick button", 0, "PS2 L3."},
+    {kBind, 3, "Right stick button", 0, "PS2 R3."},
+    {kRestore, 0, "Restore defaults", 0, "The scheme's keys."},
 };
+
+/** Round C3: the Spin layer's meaning of the left stick's keys (values 20..23), added to their help lines. */
+const char* const kSpinHelp[4] = {"spin left", "spin right", "flip forward", "flip back"};
+
+/** Round C3: keyboard_scheme's choices (ePlatKeyScheme order) and their help lines. */
+const struct {
+    const char* value;
+    const char* label;
+    const char* help;
+} kSchemes[] = {{"spin", "Spin layer", "Space to landing: W A S D spin and flip."},
+                {"classic", "Classic", "The first PC keys. No layer."}};
 
 #undef BUTTON_ROWS
 
@@ -234,7 +269,8 @@ cUIThing* RowObject(cUIScreen* screen, int i, const char* suffix)
 struct cPCStateControls : public cPCStateTabbedMenu {
     explicit cPCStateControls(cUIEngine* engine)
         : cPCStateTabbedMenu(engine, kStateController, "Controls", "controls", kTabNames, kTabCount), mNumStaged(0),
-          mCapturing(0), mCaptureRow(0), mCaptureStart(0), mIconFamily(-1), mIconDevice(-1)
+          mCapturing(0), mCaptureRow(0), mCaptureStart(0), mIconFamily(-1), mIconDevice(-1), mTesting(0),
+          mTestCount(0), mEscSince(0)
     {
         mVibration[0] = mVibration[1] = mPreset[0] = mPreset[1] = -1;
         mBuzz[0] = mBuzz[1] = 0;
@@ -242,6 +278,7 @@ struct cPCStateControls : public cPCStateTabbedMenu {
         mSwapId[0] = 0;
     }
 
+    virtual bool onInputBegin(cUIInput* input);
     virtual void onUpdate();
     virtual void onPreRender2D();
     virtual void onRender2D();
@@ -260,7 +297,7 @@ struct cPCStateControls : public cPCStateTabbedMenu {
     virtual void commit();
     virtual void discard();
     virtual void submit() { Players()->submit(); }
-    virtual bool busy() { return mCapturing != 0; }
+    virtual bool busy() { return mCapturing != 0 || mTesting != 0; }
     virtual void onAnswer(bool yes);
 
   private:
@@ -301,6 +338,13 @@ struct cPCStateControls : public cPCStateTabbedMenu {
     /** 1 when row @p row of tab @p tab shows its binding's icon (@p family, @p device, @p input for
      *  GfxPromptDrawInput) in place of its name: a binding row, not capturing, its input with an icon. */
     bool rowIcon(int tab, int row, int* family, int* device, int* input);
+    /** Round C3: the keyboard scheme as staged (ePlatKeyScheme). */
+    int scheme();
+    /** Round C3: the key test starts (the keys reach no one) or ends (@p why for the log). */
+    void beginTest();
+    void endTest(const char* why);
+    /** Round C3: the key test's panel (pc/ui over the page: the keys held, their count, the way out). */
+    void drawTest();
 
     struct {
         char key[kKeyMax];
@@ -317,6 +361,10 @@ struct cPCStateControls : public cPCStateTabbedMenu {
     unsigned long long mCaptureStart;   ///< HostMonotonicNs at its start
     int mIconFamily;                ///< the icon family and device the rows were filled for (-1: not yet)
     int mIconDevice;
+    int mTesting;                   ///< round C3: the key test runs
+    int mTestKeys[kTestKeys];       ///< the keys held (SDL scancodes), in the order they went down
+    int mTestCount;
+    unsigned long long mEscSince;   ///< HostMonotonicNs when Esc went down in the test (0: up)
 };
 
 const char* cPCStateControls::get(const char* key)
@@ -428,6 +476,13 @@ int cPCStateControls::rowChoices(int tab, int row, sPlatChoice* out, int max, in
         }
         return n;
     }
+    case kScheme:
+        for (; n < 2; n++) {
+            snprintf(out[n].value, sizeof out[n].value, "%s", kSchemes[n].value);
+            snprintf(out[n].label, sizeof out[n].label, "%s", kSchemes[n].label);
+        }
+        *current = scheme();
+        return n;
     case kBind: {
         const char* key = PlatInputBindKey(kTabs[tab].family, r.arg);
         snprintf(out[0].value, sizeof out[0].value, "%s", key ? get(key) : "");
@@ -451,7 +506,7 @@ bool cPCStateControls::rowStaged(int tab, int row)
 {
     const sRow& r = kTabs[tab].rows[row];
     const char* key = r.kind == kPromptsRow ? "button_prompts" : r.kind == kGuardRow ? "punch_guard"
-                      : r.kind == kMenuBack ? "menu_back"
+                      : r.kind == kMenuBack ? "menu_back" : r.kind == kScheme ? "keyboard_scheme"
                       : r.kind == kBind ? PlatInputBindKey(kTabs[tab].family, r.arg) : 0;
     if (r.kind == kVibration || r.kind == kPreset)
         return (r.kind == kVibration ? mVibration : mPreset)[r.arg] >= 0;
@@ -465,13 +520,19 @@ void cPCStateControls::changeRow(int tab, int row, const sPlatChoice& to)
 {
     const sRow& r = kTabs[tab].rows[row];
     int v = atoi(to.value);
-    if (r.kind == kPromptsRow)
+    if (r.kind == kPromptsRow) {
         stage("button_prompts", to.value);
-    else if (r.kind == kGuardRow)
+    } else if (r.kind == kGuardRow) {
         stage("punch_guard", to.value);
-    else if (r.kind == kMenuBack)
+    } else if (r.kind == kMenuBack) {
         stage("menu_back", to.value);
-    else if (r.kind == kVibration)
+    } else if (r.kind == kScheme) {         // round C3: a scheme brings its keys (staged)
+        const int s = !strcmp(to.value, "classic") ? kPlatKeysClassic : kPlatKeysSpin;
+        stage("keyboard_scheme", to.value);
+        for (int k = 0; k < kPlatInputValues; k++)
+            stage(PlatInputBindKey(kPlatBindKeys, k), PlatInputKeySchemeDefault(s, k));
+        log("keyboard scheme %s, its keys (staged)", to.value);
+    } else if (r.kind == kVibration)
         mVibration[r.arg] = v == savedVibration(r.arg) ? -1 : v;
     else if (r.kind == kPreset)
         mPreset[r.arg] = v == savedPreset(r.arg) ? -1 : v;
@@ -480,7 +541,7 @@ void cPCStateControls::changeRow(int tab, int row, const sPlatChoice& to)
 bool cPCStateControls::rowSelectable(int tab, int row)
 {
     int kind = kTabs[tab].rows[row].kind;
-    return kind == kBind || kind == kRestore;
+    return kind == kBind || kind == kRestore || kind == kKeyTest;
 }
 
 void cPCStateControls::selectRow(int tab, int row)
@@ -488,6 +549,10 @@ void cPCStateControls::selectRow(int tab, int row)
     const sRow& r = kTabs[tab].rows[row];
     if (r.kind == kRestore) {
         restore(tab);
+        return;
+    }
+    if (r.kind == kKeyTest) {
+        beginTest();
         return;
     }
     if (r.kind != kBind)
@@ -515,8 +580,19 @@ void cPCStateControls::rowHelp(int tab, int row, char* buf, int size)
         snprintf(buf, size, "%s", !strcmp(get("punch_guard"), "1")
                                       ? "No punch right after a rail, a jump or a landing, or carried into the air."
                                       : "Punches as on the PS2.");
+    else if (mTesting && r.kind == kKeyTest)
+        snprintf(buf, size, "Hold Esc to leave.");
+    else if (r.kind == kScheme)
+        snprintf(buf, size, "%s", kSchemes[scheme()].help);
+    else if (r.kind == kBind && kTabs[tab].family == kPlatBindKeys && r.arg >= 20 && scheme() == kPlatKeysSpin)
+        snprintf(buf, size, "%s Spin layer: %s.", r.help, kSpinHelp[r.arg - 20]);
     else
         snprintf(buf, size, "%s", r.help);
+}
+
+int cPCStateControls::scheme()
+{
+    return !strcmp(get("keyboard_scheme"), "classic") ? kPlatKeysClassic : kPlatKeysSpin;
 }
 
 void cPCStateControls::bind(int tab, int row, const char* binding)
@@ -545,9 +621,10 @@ void cPCStateControls::bind(int tab, int row, const char* binding)
 void cPCStateControls::restore(int tab)
 {
     int family = kTabs[tab].family;
-    for (int v = 0; v < kPlatInputValues; v++)
+    for (int v = 0; v < kPlatInputValues; v++)          // round C3: the keys of the scheme as staged
         if (Binds(family, v))
-            stage(PlatInputBindKey(family, v), PlatInputBindDefault(family, v));
+            stage(PlatInputBindKey(family, v), family == kPlatBindKeys ? PlatInputKeySchemeDefault(scheme(), v)
+                                                                       : PlatInputBindDefault(family, v));
     if (family == kPlatBindPad) {
         stage("button_prompts", "auto");
         stage("punch_guard", PlatSettingDefault("punch_guard"));
@@ -600,6 +677,8 @@ void cPCStateControls::discard()
         PlatInputCaptureEnd();
         mCapturing = 0;
     }
+    if (mTesting)
+        endTest("the page closes");
     mNumStaged = 0;
     mVibration[0] = mVibration[1] = mPreset[0] = mPreset[1] = -1;
 }
@@ -611,9 +690,43 @@ void cPCStateControls::onAnswer(bool yes)
         log("the duplicate pair swapped");
 }
 
+void cPCStateControls::beginTest()
+{
+    mTesting = 1;
+    mTestCount = 0;
+    mEscSince = 0;
+    PlatInputKeyTest(1);
+    PcUiReset();
+    if (mpEngine->mpSound)
+        mpEngine->mpSound->playSound(cUISoundInterface::kMenuSelect);
+    log("key test");
+    refresh();
+}
+
+void cPCStateControls::endTest(const char* why)
+{
+    mTesting = 0;
+    PlatInputKeyTest(0);                // (keys still down stay idle until released)
+    if (mpEngine->mpSound)
+        mpEngine->mpSound->playSound(cUISoundInterface::kMenuCancel);
+    log("key test ends: %s", why);
+    refresh();
+}
+
+/** Round C3: while the key test runs, a gamepad's back leaves it (the keys reach no one); nothing else acts. */
+bool cPCStateControls::onInputBegin(cUIInput* input)
+{
+    if (mTesting) {
+        if (input->isPrevious())
+            endTest("back");
+        return true;
+    }
+    return cPCStateTabbedMenu::onInputBegin(input);
+}
+
 /**
- * The capture (a press binds, a cancel or the time-out does not), and the test buzzes' ends. Round C5: a new duplicate
- * pair's notice, once.
+ * The capture (a press binds, a cancel or the time-out does not), the test buzzes' ends and the key test's keys.
+ * Round C5: a new duplicate pair's notice, once.
  */
 void cPCStateControls::onUpdate()
 {
@@ -633,6 +746,30 @@ void cPCStateControls::onUpdate()
             PlatInputSetActuator(p, 0, level);
             PlatInputSetActuator(p, 1, level);
         }
+    if (mTesting) {                     // round C3: the keys held, in the order they went down
+        int down[64], n = PlatInputKeysDown(down, 64), kept = 0;
+        for (int i = 0; i < mTestCount; i++) {
+            bool still = false;
+            for (int k = 0; k < n && !still; k++)
+                still = down[k] == mTestKeys[i];
+            if (still)
+                mTestKeys[kept++] = mTestKeys[i];
+        }
+        mTestCount = kept;
+        for (int k = 0; k < n && mTestCount < kTestKeys; k++) {
+            bool known = false;
+            for (int i = 0; i < mTestCount && !known; i++)
+                known = mTestKeys[i] == down[k];
+            if (!known)
+                mTestKeys[mTestCount++] = down[k];
+        }
+        if (!PlatInputKeyDown(kScancodeEscape))
+            mEscSince = 0;
+        else if (!mEscSince)
+            mEscSince = HostMonotonicNs();
+        else if (HostMonotonicNs() - mEscSince >= kTestLeaveNs)
+            endTest("Esc held");
+    }
     if (!mCapturing)
         return;
     char binding[kValueMax];
@@ -712,6 +849,66 @@ void cPCStateControls::onRender2D()
         const float rect[4] = {at.x - hw, cy - hh, at.x + hw, cy + hh};
         GfxPromptDrawInput(family, device, input, rect, box->mColour.A, box->getDrawLayer());
     }
+    if (mTesting && PcUiAssetsLoad()) {     // round C3: the key test's panel over the page
+        PcUiBegin();
+        drawTest();
+        PcUiEnd();
+    }
+}
+
+/**
+ * Round C3: the key test's panel, as the mockup's (controls_keyboard.html): a box over the page's middle with its
+ * title, the keys held as key caps in the order they went down (wrapping), their count, and the way out with Esc's
+ * hold filling under it. pc/ui's canvas (1080 high); a click anywhere leaves.
+ */
+void cPCStateControls::drawTest()
+{
+    const unsigned int kFill = 0xFF79562Du, kEdge = 0xFF553A1Cu, kInk = 0xFFE9EFF3u;    // #2d5679 #1c3a55 #f3efe9
+    const unsigned int kCap = 0xFF221F1Fu, kCapInk = 0xFFF4F4F4u;                     // #1f1f22 #f4f4f4
+    const float w = 930.0f, pad = 27.0f, title = 30.0f, capH = 39.0f, gap = 9.0f, small = 24.0f;
+    const float x0 = (PcUiWidth() - w) * 0.5f, y0 = 300.0f, inner = w - 2.0f * pad;
+    float caps[kTestKeys];
+    char name[kTestKeys][32];
+    int lines = 1;
+    float cx = 0.0f;
+    for (int i = 0; i < mTestCount; i++) {          // the caps' widths and the rows they need
+        PlatInputKeyLabel(mTestKeys[i], name[i], sizeof name[i]);
+        float cw = PcUiTextWidth(21.0f, name[i]) + 15.0f, least = strlen(name[i]) > 2 ? 78.0f : capH;
+        caps[i] = cw < least ? least : cw;
+        if (cx > 0.0f && cx + caps[i] > inner)
+            lines++, cx = 0.0f;
+        cx += caps[i] + gap;
+    }
+    const float keysH = lines * capH + (lines - 1) * gap, keysY = y0 + 21.0f + title + 15.0f;
+    const float heldY = keysY + (keysH < 60.0f ? 60.0f : keysH) + 15.0f, hintY = heldY + title + 12.0f;
+    const float h = hintY + small + 18.0f - y0;
+    const PcUiRect box = {x0, y0, w, h};
+    PcUiShadow(box, 0x70000000u, 9.0f, 24.0f);
+    PcUiBox(box, kFill, kFill, false, 9.0f, kEdge, 4.5f);
+    PcUiText(x0 + pad, y0 + 21.0f, title, kInk, "Test keys", 0);
+    float x = x0 + pad, y = keysY;
+    for (int i = 0; i < mTestCount; i++) {
+        if (x > x0 + pad && x + caps[i] > x0 + pad + inner)
+            x = x0 + pad, y += capH + gap;
+        const PcUiRect base = {x, y, caps[i], capH}, face = {x, y, caps[i], capH - 4.5f};
+        PcUiBox(base, 0xFF000000u, 0xFF000000u, false, 7.5f, 0, 0.0f);
+        PcUiBox(face, kCap, kCap, false, 7.5f, 0, 0.0f);
+        PcUiText(x + caps[i] * 0.5f, y + (capH - 4.5f - 21.0f) * 0.5f, 21.0f, kCapInk, name[i], kPcUiAlignCentre);
+        x += caps[i] + gap;
+    }
+    char held[24];
+    snprintf(held, sizeof held, "Held: %d", mTestCount);
+    PcUiText(x0 + pad, heldY, title, kInk, held, 0);
+    const float hint = PcUiText(x0 + pad, hintY, small, PcUiAlpha(kInk, 0.8f), "Hold Esc to leave", 0);
+    if (mEscSince) {                    // the hold's progress under the hint (in ms: a 64-bit float convert is x87)
+        const int ms = (int)((HostMonotonicNs() - mEscSince) / 1000000ull);
+        float t = (float)ms / (float)(kTestLeaveNs / 1000000ull);
+        const PcUiRect bar = {x0 + pad, hintY + small + 3.0f, hint * (t > 1.0f ? 1.0f : t), 4.5f};
+        PcUiBox(bar, kInk, kInk, false, 2.0f, 0, 0.0f);
+    }
+    const PcUiRect all = {0.0f, 0.0f, PcUiWidth(), 1080.0f};
+    if (PcUiClicked(all))
+        endTest("a click");
 }
 
 /** A new Controls state, for the Options list (pc/options.cpp). */

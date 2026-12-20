@@ -380,22 +380,27 @@ static void ParseScript(void)
 // ---- the bindings (round K2: the Controls page) ---------------------------------------------------------------------
 
 /**
- * The bindings' setting names and defaults, by value (input.h; INPUT.md "Mapping"): key_<name> and its default key,
- * pad_<name> and its default gamepad input (round C2: all 24; the sticks' directions "-leftx" ...). SDL3's names
- * (SDL_GetScancodeName, SDL_GetGamepadStringForButton / ForAxis).
+ * The bindings' setting names and defaults, by value (input.h; INPUT.md "Mapping"): key_<name> and its default key in
+ * each keyboard scheme (round C3, CONTROLS.md 4.2: the Spin layer's, then the Classic scheme's, round K2's first PC
+ * keys), pad_<name> and its default gamepad input (round C2: all 24; the sticks' directions "-leftx" ...). SDL3's
+ * names (SDL_GetScancodeName, SDL_GetGamepadStringForButton / ForAxis); the semicolon key is "Semicolon"
+ * (settings.ini cuts a value at ';').
  */
 static const struct {
     const char* name;
+    const char* spin;
     const char* key;
     const char* pad;
 } kBind[kPlatInputValues] = {
-    {"select", "Tab", "back"}, {"start", "Return", "start"}, {"l3", "Q", "leftstick"}, {"r3", "E", "rightstick"},
-    {"dpad_right", "Right", "dpright"}, {"dpad_left", "Left", "dpleft"}, {"dpad_up", "Up", "dpup"},
-    {"dpad_down", "Down", "dpdown"}, {"triangle", "I", "y"}, {"circle", "L", "b"}, {"cross", "K", "a"},
-    {"square", "J", "x"}, {"l1", "U", "leftshoulder"}, {"r1", "O", "rightshoulder"}, {"l2", "Y", "lefttrigger"},
-    {"r2", "P", "righttrigger"}, {"rs_left", "F", "-rightx"}, {"rs_right", "H", "+rightx"},
-    {"rs_up", "T", "-righty"}, {"rs_down", "G", "+righty"}, {"ls_left", "A", "-leftx"}, {"ls_right", "D", "+leftx"},
-    {"ls_up", "W", "-lefty"}, {"ls_down", "S", "+lefty"}};
+    {"select", "R", "Tab", "back"}, {"start", "Escape", "Return", "start"}, {"l3", "Q", "Q", "leftstick"},
+    {"r3", "E", "E", "rightstick"}, {"dpad_right", "Right", "Right", "dpright"},
+    {"dpad_left", "Left", "Left", "dpleft"}, {"dpad_up", "Up", "Up", "dpup"}, {"dpad_down", "Down", "Down", "dpdown"},
+    {"triangle", "O", "I", "y"},
+    {"circle", "I", "L", "b"}, {"cross", "Space", "K", "a"}, {"square", "Left Shift", "J", "x"},
+    {"l1", "K", "U", "leftshoulder"}, {"r1", "L", "O", "rightshoulder"}, {"l2", "J", "Y", "lefttrigger"},
+    {"r2", "Semicolon", "P", "righttrigger"}, {"rs_left", "N", "F", "-rightx"}, {"rs_right", ",", "H", "+rightx"},
+    {"rs_up", "U", "T", "-righty"}, {"rs_down", "M", "G", "+righty"}, {"ls_left", "A", "A", "-leftx"},
+    {"ls_right", "D", "D", "+leftx"}, {"ls_up", "W", "W", "-lefty"}, {"ls_down", "S", "S", "+lefty"}};
 
 /**
  * Round C2: the gamepad's default input per value (kBind's pad names as ePlatPadInput): the PS2 layout by position.
@@ -464,11 +469,25 @@ const char* PlatInputBindKey(int family, int value)
     return names[family][value];
 }
 
+int PlatInputKeyScheme(void)
+{
+    if (PlatSettingInt("classic", 0) != 0)
+        return kPlatKeysClassic;
+    return !strcmp(PlatSetting("keyboard_scheme"), "classic") ? kPlatKeysClassic : kPlatKeysSpin;
+}
+
+const char* PlatInputKeySchemeDefault(int scheme, int value)
+{
+    if (value < 0 || value >= kPlatInputValues)
+        return 0;
+    return scheme == kPlatKeysClassic ? kBind[value].key : kBind[value].spin;
+}
+
 const char* PlatInputBindDefault(int family, int value)
 {
     if (!PlatInputBindKey(family, value))
         return 0;
-    return family == kPlatBindKeys ? kBind[value].key : kBind[value].pad;
+    return family == kPlatBindKeys ? PlatInputKeySchemeDefault(PlatInputKeyScheme(), value) : kBind[value].pad;
 }
 
 /**
@@ -1297,6 +1316,7 @@ typedef struct {
 static const sKeyBinding kExtraKeys[] = {
     {SDL_SCANCODE_SPACE, kBtnCross, 0, 0.0f},
     {SDL_SCANCODE_KP_ENTER, kBtnStart, 0, 0.0f},
+    {SDL_SCANCODE_RETURN, kBtnStart, 0, 0.0f},      // round C3: the Spin layer's Start is Esc; Enter stays Start
     {SDL_SCANCODE_ESCAPE, kBtnTriangle, 0, 0.0f},
     {SDL_SCANCODE_BACKSPACE, kBtnTriangle, 0, 0.0f},
 };
@@ -1328,6 +1348,7 @@ static SDL_AtomicInt gPadStop;
 static unsigned char gKeyDown[SDL_SCANCODE_COUNT];     // from the key events (all up when the focus goes)
 static unsigned char gKeyHeldBack[SDL_SCANCODE_COUNT];  // round K4: down while typing; no pad input until released
 static unsigned char gKeyPress[SDL_SCANCODE_COUNT];     // round FCAM: presses since PlatInputKeyTake
+static volatile int gKeyTest;                           // round C3: the Controls page's key test holds every key back
 static int gSdl;                    // the gamepad subsystem is up
 static int gKeyboardPlayer;         // SSX3_KEYBOARD: 0 / 1 (player 1, the default) / 2, as 0 / 1 / 2
 static float gDeadZone = 0.25f;     // SSX3_PAD_DEADZONE: the sticks' radial dead zone (0..0.9)
@@ -1669,23 +1690,24 @@ static void BuildMaps(void)
 {
     sKeyBinding keys[sizeof gKeyMap / sizeof gKeyMap[0]], menuKeys[sizeof gMenuKeyMap / sizeof gMenuKeyMap[0]];
     int pads[kPlatInputValues], menuPads[kPlatInputValues], n = 0, nm = 0, v, k;
-    int classic = PlatSettingInt("classic", 0) != 0, circle;
+    int classic = PlatSettingInt("classic", 0) != 0, circle, scheme = PlatInputKeyScheme();
     unsigned menuValues = 0;
     static unsigned char bound[SDL_SCANCODE_COUNT], menuKey[SDL_SCANCODE_COUNT];
     gClassic = classic;
     circle = CircleBack();
     memset(bound, 0, sizeof bound);
     memset(menuKey, 0, sizeof menuKey);
-    for (v = 0; v < kPlatInputValues; v++) {
+    for (v = 0; v < kPlatInputValues; v++) {        // round C3: classic = 1 the Classic keys (PlatInputKeyScheme)
         const char* text = classic ? "" : PlatSetting(PlatInputBindKey(kPlatBindKeys, v));
+        const char* def = PlatInputKeySchemeDefault(scheme, v);
         int sc = ParseKeyName(text), axis = 0;
         unsigned button;
         float dir = 0.0f;
         if (sc < 0) {
             if (*text)
                 HostLog("input", "%s = %s: no such key; the default (%s)", PlatInputBindKey(kPlatBindKeys, v), text,
-                        kBind[v].key);
-            sc = ParseKeyName(kBind[v].key);
+                        def);
+            sc = ParseKeyName(def);
         }
         ValueTarget(v, &button, &axis, &dir);
         keys[n].key = (SDL_Scancode)sc, keys[n].button = button, keys[n].axis = button ? 0 : axis;
@@ -1729,7 +1751,8 @@ static void OnSettingChanged(const char* key, const char* value, void* user)
 {
     (void)value;
     (void)user;
-    if (!strncmp(key, "key_", 4) || !strncmp(key, "pad_", 4) || !strcmp(key, "classic") || !strcmp(key, "menu_back"))
+    if (!strncmp(key, "key_", 4) || !strncmp(key, "pad_", 4) || !strcmp(key, "classic") || !strcmp(key, "menu_back")
+        || !strcmp(key, "keyboard_scheme"))
         BuildMaps();
     if (!strcmp(key, "pad_takeover_ms") && !gDev.classic) {    // round C5
         int ms = PlatSettingInt("pad_takeover_ms", 1000);
@@ -2313,6 +2336,29 @@ static void KeyPressesClear(void)
         __atomic_store_n(&gKeyPress[k], 0, __ATOMIC_RELAXED);
 }
 
+void PlatInputKeyTest(int on)
+{
+    __atomic_store_n(&gKeyTest, on != 0, __ATOMIC_RELAXED);
+    HostLog("input", "key test %s", on ? "on: every key held back from the pads" : "off (keys held stay idle)");
+}
+
+int PlatInputKeysDown(int* scancodes, int max)
+{
+    int k, n = 0;
+    for (k = SDL_SCANCODE_UNKNOWN + 1; k < SDL_SCANCODE_COUNT && n < max; k++)
+        if (gKeyDown[k])
+            scancodes[n++] = k;
+    return n;
+}
+
+const char* PlatInputKeyLabel(int scancode, char* buf, int size)
+{
+    char name[64];
+    if (!InputName(kPlatBindKeys, scancode, name, sizeof name))
+        snprintf(name, sizeof name, "?");
+    return PlatInputBindName(kPlatBindKeys, name, kPlatDeviceKeyboard, buf, size);
+}
+
 static int FreeCamLive(sPadState* st)
 {
     int on;
@@ -2547,8 +2593,9 @@ void PlatInputSdlUpdate(void)
         for (k = 0; k < numKeys; k++) {
             if (!gKeyDown[keys[k].key])
                 continue;
-            if (typing)
-                gKeyHeldBack[keys[k].key] = 1;  // round K4: the key types into the game's keyboard, not the pad
+            if (typing || gKeyTest)
+                gKeyHeldBack[keys[k].key] = 1;  // round K4: the key types into the game's keyboard, not the pad;
+                                                // round C3: the key test shows it, the pad never gets it
             if (gKeyHeldBack[keys[k].key])
                 continue;
             if (keys[k].button)
@@ -2775,6 +2822,24 @@ int PlatInputKeyTake(int scancode)
 
 static void KeyPressesClear(void)
 {
+}
+
+void PlatInputKeyTest(int on)
+{
+    (void)on;
+}
+
+int PlatInputKeysDown(int* scancodes, int max)
+{
+    (void)scancodes;
+    (void)max;
+    return 0;
+}
+
+const char* PlatInputKeyLabel(int scancode, char* buf, int size)
+{
+    snprintf(buf, size, "%d", scancode);
+    return buf;
 }
 
 static int FreeCamLive(sPadState* st)

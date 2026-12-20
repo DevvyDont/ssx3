@@ -29,11 +29,12 @@
 //     Back / Share = Select, Start = Start.
 //     These are the defaults of settings.ini [pad] pad_* (round K2: the Controls page rebinds the 12 buttons; round
 //     C2: all 24 values, from any button, trigger, d-pad direction or stick direction; one set for every gamepad).
-//   - The keyboard (Windows, the focused window): player 1 (SSX3_KEYBOARD=2: player 2, =0: off). The default map
-//     (settings.ini [keys] key_*, round K2: rebindable; docs/port/INPUT.md "Mapping"): arrows = D-pad, WASD = left
-//     stick, TFGH = right stick, I J K L = Triangle Square Cross Circle, Y U O P = L2 L1 R1 R2, Q / E = L3 / R3,
-//     Enter = Start, Tab = Select; while no binding has them, Space = Cross, keypad Enter = Start and Esc /
-//     Backspace = Triangle (the menus' back).
+//   - The keyboard (Windows, the focused window): player 1 (SSX3_KEYBOARD=2: player 2, =0: off). The map (settings.ini
+//     [keys] key_*, round K2: rebindable; docs/port/INPUT.md "Mapping"); its defaults are the keyboard scheme's (round
+//     C3, ePlatKeyScheme below): the Spin layer's, or Classic's: arrows = D-pad, WASD = left stick, TFGH = right
+//     stick, I J K L = Triangle Square Cross Circle, Y U O P = L2 L1 R1 R2, Q / E = L3 / R3, Enter = Start, Tab =
+//     Select. While no binding has them, Space = Cross, Enter and keypad Enter = Start and Esc / Backspace = Triangle
+//     (the menus' back).
 //     Round K4: while the game's on-screen keyboard is up, the keyboard types into it instead (plat/textinput): no
 //     key reaches the pad, a key held then stays idle until it is released, and Esc holds Triangle (Previous).
 //   - The script, SSX3_PAD_SCRIPT (any host; no SDL): inputs held over ranges of pad frames, deterministic. A pad
@@ -153,8 +154,36 @@ enum ePlatPadInput {
 /** The setting of value @p value's binding in @p family ("key_cross", "pad_l1"), or 0 when it has none. */
 const char* PlatInputBindKey(int family, int value);
 
-/** That binding's default ("K", "a"; SDL names), or 0. */
+/** That binding's default ("K", "a"; SDL names; keys: the scheme's, PlatInputKeyScheme), or 0. */
 const char* PlatInputBindDefault(int family, int value);
+
+/**
+ * Round C3 (docs/port/CONTROLS.md 4): the keyboard's schemes. Spin layer (settings.ini keyboard_scheme = spin, the
+ * default): W A S D the left stick, Space Cross, Left Shift Square, J K L ; the shoulders, I / O Circle / Triangle,
+ * U M N , the right stick, R Select, Esc Start, Q / E L3 / R3, the arrows the d-pad, and the layer of
+ * pc/controls/kblayer.c. Classic (keyboard_scheme = classic; classic = 1 too): round K2's first PC keys, no layer.
+ * The schemes share the 24 key_ settings: a scheme gives their defaults (the Controls page loads them on a switch).
+ */
+enum ePlatKeyScheme { kPlatKeysSpin = 0, kPlatKeysClassic = 1 };
+
+/** The scheme in effect (ePlatKeyScheme): Classic with classic = 1 or keyboard_scheme = classic, else Spin. */
+int PlatInputKeyScheme(void);
+
+/** Scheme @p scheme's default key for value @p value (0..23; an SDL scancode name), or 0. */
+const char* PlatInputKeySchemeDefault(int scheme, int value);
+
+/**
+ * Round C3: the Controls page's key test. While @p on is 1 every key is held back from the pads (the game sees none;
+ * gamepads still play), as while the keyboard types into the game's keyboard; a key still down at the end stays idle
+ * until it is released.
+ */
+void PlatInputKeyTest(int on);
+
+/** Round C3: the keys down now (SDL scancodes, ascending; the Windows host's keyboard). @return how many (<= @p max) */
+int PlatInputKeysDown(int* scancodes, int max);
+
+/** Round C3: the menu's name of key @p scancode (an SDL scancode: "Enter", "Left Shift", "Semicolon"). */
+const char* PlatInputKeyLabel(int scancode, char* buf, int size);
 
 /**
  * The menu's name of @p binding (a setting's value) in @p family: the key's name ("K", "Space", "Enter"), or the

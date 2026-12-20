@@ -42,6 +42,7 @@
 #include "../net/rollback.h"
 #include "menus.h"
 #include "punchguard.h"
+#include "kblayer.h"
 #include "state.h"
 
 // round C4: punchguard.c's plain copies of the game's states (a negative array size if one differs)
@@ -58,6 +59,7 @@ typedef char PcPgMotionCheck[(int)kPgGround == (int)MS_Ground && (int)kPgAir == 
 
 extern "C" char* getenv(const char* name);     // <stdlib.h> clashes with common.h's ulong (as in pc/net/statehash.cpp)
 extern "C" int atoi(const char* s);
+extern "C" void exit(int status);
 extern void* PadCache;              // the game's cPadCache (input/padcache.h)
 extern int cPauseState_Flags;       // main/gameload.cpp: the pause state's flags (0: the game runs on)
 extern "C" int cOVStateManager_pauseOverlayActive(void);  // round C2: the pause menu is up (online: over the race)
@@ -81,6 +83,18 @@ const char* const kControlName[CS_Num] = {"Cruise", "BoardPress", "Prewind", "Bu
                                           "Railslide", "Wipeout", "Reset", "FinishLine", "Handplant", "UberGrind",
                                           "Void"};
 const char* const kMotionName[MS_Num] = {"Ground", "Air", "Wipeout", "Static", "Railslide", "Handplant"};
+
+/** Round C3: pc/controls/kblayer.h's rider states (C, no game headers) are the game's eControlState / eMotionState. */
+typedef char KbLayerStatesMatch[kPcKbCsCruise == CS_Cruise && kPcKbCsBoardPress == CS_BoardPress
+                                && kPcKbCsPrewind == CS_Prewind && kPcKbCsBump == CS_Bump
+                                && kPcKbCsNaturalAir == CS_NaturalAir && kPcKbCsSpin == CS_Spin
+                                && kPcKbCsGate == CS_Gate && kPcKbCsRailslide == CS_Railslide
+                                && kPcKbCsWipeout == CS_Wipeout && kPcKbCsReset == CS_Reset
+                                && kPcKbCsFinishLine == CS_FinishLine && kPcKbCsHandplant == CS_Handplant
+                                && kPcKbCsUberGrind == CS_UberGrind && kPcKbCsVoid == CS_Void
+                                && kPcKbMsGround == MS_Ground && kPcKbMsAir == MS_Air && kPcKbMsWipeout == MS_Wipeout
+                                && kPcKbMsStatic == MS_Static && kPcKbMsRailslide == MS_Railslide
+                                && kPcKbMsHandplant == MS_Handplant ? 1 : -1];
 
 int Trace()
 {
@@ -257,6 +271,24 @@ void CheckSide(const PcPadLine* pl)
         }
 }
 
+/**
+ * SSX3_INPUT_SELFTEST (a test switch): at the first consumed line, the filters' self-tests run (round C3's keyboard
+ * layer), the results are logged and the process ends: exit 0 when every check passed, else 1.
+ */
+void SelfTest()
+{
+    static int done;
+    if (done)
+        return;
+    done = 1;
+    const char* e = getenv("SSX3_INPUT_SELFTEST");
+    if (!e || !*e || !atoi(e))
+        return;
+    int failed = PcKbLayerSelfTest();   // round C3: the keyboard's Spin layer
+    HostLog("controls", "SSX3_INPUT_SELFTEST: %d failed checks: %s", failed, failed ? "FAILED" : "PASSED");
+    exit(failed ? 1 : 0);
+}
+
 } // namespace
 
 extern "C" const PcRiderState* PcControlsRider(int pad)
@@ -301,6 +333,7 @@ extern "C" void PcControlsPadLine(int pad, int count, float* values)
     if (pad < 0 || pad >= kPlatInputPlayers || !values)
         return;
     const int level = Trace();
+    SelfTest();
     if (pad == 0) {
         int why;
         unsigned hash;
@@ -357,6 +390,7 @@ extern "C" void PcControlsPadLine(int pad, int count, float* values)
     PcControlsMenus(&pl);
     // - round C3, the keyboard's Spin layer (pc/controls/kblayer.c): the keys (pl.side->keys) composed again with
     //   W A S D on the d-pad while the layer is on (PlatInputLineCompose);
+    PcControlsKbLayer(&pl);
     // - round C4, the punch guard (pc/controls/punchguard.c): the attack values (12..15) read 0 where a rule says so.
     PcControlsPunchGuard(&pl);
     PcControlsMenusIdle(&pl);       // round C2: last (a filter that composes the line again must not undo it)

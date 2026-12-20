@@ -15,7 +15,7 @@ keyboard_update	src/fe/fepopup.cpp:cKeyboardPopup::onUpdate	the keyboard types i
 keyboard_input	src/fe/fepopup.cpp:cKeyboardPopup::onInputBegin	the pad pastes on Square; capitals-only keyboards keep L1 / R1	keyboard_typing
 tick_input	src/main/gameload.cpp:cGame::update	each AI tick, before cAI::update: the console's rider changes by tick (host/plat/cheats.cpp), an imported track's reset volumes and dev autopilot (pc/tracks), the input recorder	input_record
 tick_end	src/main/gameload.cpp:cGame::update	the end of each AI tick: the state hash, the scripted runs' stop, the pad ports' rider states for the controls' filters (pc/controls/state.cpp)	-
-pad_line	src/main/ssxapp.cpp:cSSXApp::preUpdate	each consumed pad line, per port, before cInputPad takes it: the controls' consume-time filters (pc/controls/state.cpp; round C1: the context and the side data, no filter yet)	-
+pad_line	src/main/ssxapp.cpp:cSSXApp::preUpdate	each consumed pad line, per port, before cInputPad takes it: the controls' consume-time filters (pc/controls/state.cpp; round C1: the context and the side data; round C3: the keyboard's Spin layer, pc/controls/kblayer.c)	-
 update_begin	src/main/gameload.cpp:cGame::update	a game frame's entry: online rollback (records, points, the sync test)	-
 update_end	src/main/gameload.cpp:cGame::update	a game frame's end: online rollback closes the frame's sound record	-
 world_pages	src/world/worldcache.cpp:cWorldCache::update	a re-simulated tick skips the hull-page work (RESIDENCY H3)	-

@@ -169,28 +169,39 @@ static const sSettingDef kDefs[] = {
     {"input", "punch_guard_prewind_ms", "50", "any other punch on the snow waits this long; a jump in that time drops "
                                               "it"},
     {"input", "punch_guard_trace", "0", "1: log each of the punch guard's decisions"},
-    {"keys", "key_select", "Tab",
-     "round K2 (the Controls page): the key for each PS2 button, d-pad direction and stick half-axis (SDL key names; "
-     "INPUT.md \"Bindings\"); Space, keypad Enter, Esc and Backspace also act while no key_ setting names them"},
-    {"keys", "key_start", "Return", ""},
+    {"input", "keyboard_scheme", "spin", "round C3 (CONTROLS.md 4): the keyboard's scheme: spin (the Spin layer: from "
+                                         "a jump's Space to the landing the left stick's keys, W A S D, send the "
+                                         "d-pad: spins and flips) or classic (the first PC keys, no layer; classic "
+                                         "= 1 too). A file without it: key_ lines at the first PC keys move to the "
+                                         "Spin layer's"},
+    {"input", "kb_layer_natural_air", "spin", "the Spin layer's tuning: spin (a take-off without Space turns the "
+                                              "layer on) or steer (only Space does)"},
+    {"input", "kb_layer_takeoff_keys", "keep", "keep (keys held when the layer comes on without Space keep steering "
+                                               "until released) or switch (they spin at once)"},
+    {"input", "kb_layer_trace", "0", "1: a log line per change of the layer, its keys or what they send"},
+    {"keys", "key_select", "R",
+     "round K2 (the Controls page): the key for each PS2 button, d-pad direction and stick half-axis (SDL key names, "
+     "Semicolon for ';'; INPUT.md \"Bindings\"); the defaults are the Spin layer's (keyboard_scheme); Space, Enter, "
+     "keypad Enter, Esc and Backspace also act while no key_ setting names them"},
+    {"keys", "key_start", "Escape", ""},
     {"keys", "key_l3", "Q", ""},
     {"keys", "key_r3", "E", ""},
     {"keys", "key_dpad_right", "Right", ""},
     {"keys", "key_dpad_left", "Left", ""},
     {"keys", "key_dpad_up", "Up", ""},
     {"keys", "key_dpad_down", "Down", ""},
-    {"keys", "key_triangle", "I", ""},
-    {"keys", "key_circle", "L", ""},
-    {"keys", "key_cross", "K", ""},
-    {"keys", "key_square", "J", ""},
-    {"keys", "key_l1", "U", ""},
-    {"keys", "key_r1", "O", ""},
-    {"keys", "key_l2", "Y", ""},
-    {"keys", "key_r2", "P", ""},
-    {"keys", "key_rs_left", "F", ""},
-    {"keys", "key_rs_right", "H", ""},
-    {"keys", "key_rs_up", "T", ""},
-    {"keys", "key_rs_down", "G", ""},
+    {"keys", "key_triangle", "O", ""},
+    {"keys", "key_circle", "I", ""},
+    {"keys", "key_cross", "Space", ""},
+    {"keys", "key_square", "Left Shift", ""},
+    {"keys", "key_l1", "K", ""},
+    {"keys", "key_r1", "L", ""},
+    {"keys", "key_l2", "J", ""},
+    {"keys", "key_r2", "Semicolon", ""},
+    {"keys", "key_rs_left", "N", ""},
+    {"keys", "key_rs_right", ",", ""},
+    {"keys", "key_rs_up", "U", ""},
+    {"keys", "key_rs_down", "M", ""},
     {"keys", "key_ls_left", "A", ""},
     {"keys", "key_ls_right", "D", ""},
     {"keys", "key_ls_up", "W", ""},
@@ -237,6 +248,7 @@ static const sSettingDef kDefs[] = {
 enum { kNumDefs = sizeof kDefs / sizeof kDefs[0], kMaxValue = 512 };
 
 static char sValues[kNumDefs][kMaxValue];   // the file's values (or the defaults); a change made in this run
+static unsigned char sInFile[kNumDefs];     // round C3: the settings file has the key's line
 static unsigned char sChanged[kNumDefs];    // round O2: changed in this run (PlatSettingApply): wins over SSX3_<KEY>
 static char sPath[1024];
 static int sLoaded;
@@ -286,28 +298,114 @@ static char* Trim(char* s)
 /** The first run's file: every key at its default, with its comment. */
 static void WriteDefaults(void)
 {
-    static char text[24576];        // round C4: its keys took the defaults past 12 KB (12.4 KB)
-    int n = snprintf(text, sizeof text,
-                     "; SSX 3 PC settings (docs/port/SETTINGS.md). Written with the defaults on the first run; edit "
-                     "and restart.\n; Any key can be overridden by an environment variable SSX3_<KEY>, e.g. "
-                     "SSX3_MSAA=1.\n");
+    static const char kHead[] = "; SSX 3 PC settings (docs/port/SETTINGS.md). Written with the defaults on the first "
+                                "run; edit and restart.\n; Any key can be overridden by an environment variable "
+                                "SSX3_<KEY>, e.g. SSX3_MSAA=1.\n";
+    size_t cap = sizeof kHead;          // rounds C3, C4: sized from the table (12 KB, then 24 KB, stopped fitting)
+    for (int i = 0; i < kNumDefs; i++)
+        cap += strlen(kDefs[i].section) + strlen(kDefs[i].comment) + strlen(kDefs[i].key) + strlen(kDefs[i].value)
+               + 16;
+    char* text = (char*)malloc(cap);
+    if (!text)
+        return;
+    int n = snprintf(text, cap, "%s", kHead);
     const char* section = "";
-    for (int i = 0; i < kNumDefs && n < (int)sizeof text; i++) {
+    for (int i = 0; i < kNumDefs && n < (int)cap; i++) {
         if (strcmp(section, kDefs[i].section)) {
             section = kDefs[i].section;
-            n += snprintf(text + n, sizeof text - n, "\n[%s]\n", section);
+            n += snprintf(text + n, cap - n, "\n[%s]\n", section);
         }
-        if (kDefs[i].comment[0] && n < (int)sizeof text)
-            n += snprintf(text + n, sizeof text - n, "; %s\n", kDefs[i].comment);
-        if (n < (int)sizeof text)
-            n += snprintf(text + n, sizeof text - n, "%s = %s\n", kDefs[i].key, kDefs[i].value);
+        if (kDefs[i].comment[0] && n < (int)cap)
+            n += snprintf(text + n, cap - n, "; %s\n", kDefs[i].comment);
+        if (n < (int)cap)
+            n += snprintf(text + n, cap - n, "%s = %s\n", kDefs[i].key, kDefs[i].value);
     }
-    if (n >= (int)sizeof text)
-        return;
-    if (SaveFsWriteAtomic(sPath, text, (unsigned int)n) == 0)
+    if (n < (int)cap && SaveFsWriteAtomic(sPath, text, (unsigned int)n) == 0)
         HostLog("settings", "wrote the defaults to %s", sPath);
     else
-        HostLog("settings", "cannot write %s: %s", sPath, SaveFsError());
+        HostLog("settings", "cannot write %s: %s", sPath, n < (int)cap ? SaveFsError() : "the defaults do not fit");
+    free(text);
+}
+
+static char* SetInText(const char* text, unsigned int size, int k, const char* value, unsigned int* outSize);
+
+/** @p a and @p b name the same thing (ASCII, case blind: SDL's key names). */
+static int SameText(const char* a, const char* b)
+{
+    while (*a && tolower((unsigned char)*a) == tolower((unsigned char)*b))
+        a++, b++;
+    return tolower((unsigned char)*a) == tolower((unsigned char)*b);
+}
+
+/**
+ * Round C3 (CONTROLS.md 4.5): the key_ defaults of the builds before the keyboard schemes (round K2's first PC keys,
+ * today's Classic scheme). Their first run wrote them into the file as if chosen.
+ */
+static const char* const kFirstKeys[][2] = {
+    {"key_select", "Tab"}, {"key_start", "Return"}, {"key_l3", "Q"}, {"key_r3", "E"}, {"key_dpad_right", "Right"},
+    {"key_dpad_left", "Left"}, {"key_dpad_up", "Up"}, {"key_dpad_down", "Down"}, {"key_triangle", "I"},
+    {"key_circle", "L"}, {"key_cross", "K"}, {"key_square", "J"}, {"key_l1", "U"}, {"key_r1", "O"}, {"key_l2", "Y"},
+    {"key_r2", "P"}, {"key_rs_left", "F"}, {"key_rs_right", "H"}, {"key_rs_up", "T"}, {"key_rs_down", "G"},
+    {"key_ls_left", "A"}, {"key_ls_right", "D"}, {"key_ls_up", "W"}, {"key_ls_down", "S"}};
+enum { kNumFirstKeys = sizeof kFirstKeys / sizeof kFirstKeys[0] };
+
+/**
+ * Round C3: a settings file of a build before the keyboard schemes (no keyboard_scheme line) moves to the Spin layer:
+ * every key_ line still at its first PC default takes the Spin layer's (kDefs), the lines the player changed stay,
+ * and the file gets keyboard_scheme = spin and the moved lines (written once).
+ */
+static void MigrateKeyScheme(void)
+{
+    const int scheme = FindKey("keyboard_scheme");
+    int moved[kNumFirstKeys], numMoved = 0, numKept = 0;
+    if (scheme < 0 || sInFile[scheme])
+        return;
+    for (int i = 0; i < kNumFirstKeys; i++) {
+        const int k = FindKey(kFirstKeys[i][0]);
+        moved[i] = k >= 0 && sInFile[k] && SameText(sValues[k], kFirstKeys[i][1])
+                   && !SameText(kDefs[k].value, kFirstKeys[i][1]);
+        numKept += k >= 0 && sInFile[k] && !SameText(sValues[k], kFirstKeys[i][1]);
+        if (moved[i]) {
+            snprintf(sValues[k], kMaxValue, "%s", kDefs[k].value);
+            numMoved++;
+        }
+    }
+    for (int i = 0; i < kNumFirstKeys; i++) {       // a kept line that a moved one now shares: both act; say so
+        const int a = FindKey(kFirstKeys[i][0]);
+        for (int j = i + 1; a >= 0 && j < kNumFirstKeys; j++) {
+            const int b = FindKey(kFirstKeys[j][0]);
+            if (b >= 0 && (moved[i] || moved[j]) && SameText(sValues[a], sValues[b]))
+                HostLog("settings", "keyboard_scheme: %s and %s are both %s (the Controls page's Keyboard tab "
+                        "rebinds them)", kDefs[a].key, kDefs[b].key, sValues[a]);
+        }
+    }
+    unsigned char* data = 0;
+    unsigned int size = 0;
+    if (SaveFsReadAll(sPath, &data, &size) != 0)
+        return;
+    char* text = (char*)malloc(size + 1);
+    if (!text) {
+        free(data);
+        return;
+    }
+    memcpy(text, data, size);
+    free(data);
+    for (int i = -1; i < kNumFirstKeys && text; i++) {
+        const int k = i < 0 ? scheme : FindKey(kFirstKeys[i][0]);
+        unsigned int outSize = 0;
+        if (i >= 0 && !moved[i])
+            continue;
+        char* out = SetInText(text, size, k, i < 0 ? kDefs[scheme].value : sValues[k], &outSize);
+        free(text);
+        text = out;
+        size = outSize;
+    }
+    if (text && SaveFsWriteAtomic(sPath, text, size) == 0)
+        HostLog("settings", "keyboard_scheme: %s had none (an older build's): spin; %d key_ lines moved from the first "
+                "PC keys to the Spin layer's, %d the player changed kept", sPath, numMoved, numKept);
+    else
+        HostLog("settings", "keyboard_scheme: cannot write %s: %s", sPath, text ? SaveFsError() : "out of memory");
+    free(text);
 }
 
 static void LoadFile(void)
@@ -363,14 +461,17 @@ static void LoadFile(void)
                             Trim(l));
                 else if (k < 0)
                     HostLog("settings", "%s line %d: unknown key %s", sPath, line + 1, Trim(l));
-                else
+                else {
                     snprintf(sValues[k], kMaxValue, "%s", Trim(eq + 1));
+                    sInFile[k] = 1;
+                }
             }
         }
         s = next;
     }
     free(text);
     HostLog("settings", "read %s", sPath);
+    MigrateKeyScheme();                 // round C3
 }
 
 #ifdef SSX3_RELEASE_SERVICE
