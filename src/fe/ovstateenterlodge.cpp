@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "pc_hook.h"
 #include "be/beinterface.h"
 #include "be/beintscore.h"
 #include "ui/uiengine.h"
@@ -337,6 +338,8 @@ void cOVState_BIGCHALLENGE_START::onWidgetEvent(cUIThing* item, unsigned int msg
     if (((void*)item) == 0) {
         return;
     }
+    if (PC_HOOK_HANDLED(career_prompt, 0, this, item, msg)) // PC: an online career's answer is a command (pc/ctm)
+        return;
     switch (msg) {
     case cUIState::kONNEXT:
         if (item->mMiscData == 0) {
@@ -493,6 +496,8 @@ void cOVState_BIGCHALLENGE_FAIL::onWidgetEvent(cUIThing* item, unsigned int msg)
     if (((void*)item) == 0) {
         return;
     }
+    if (PC_HOOK_HANDLED(career_prompt, 1, this, item, msg)) // PC: an online career's answer is a command (pc/ctm)
+        return;
     switch (msg) {
     case cUIState::kONNEXT: {
         int choice = item->mMiscData;

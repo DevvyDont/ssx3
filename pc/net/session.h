@@ -157,6 +157,9 @@ struct PcNetServer {
     uint64_t lastCloseNs;
     PcNetFrameRec* log;         ///< every closed frame of the race, by tick (a rejoin or a spectator replays it)
     int logCap;
+    int logKeep;                ///< round K2: a world segment's window in ticks (0: the whole race; PcNetServerLogKeep)
+    int logBase;                ///< log[i] is tick logBase + i (0 untrimmed)
+    int hashBase;               ///< hashLog[i] / hashHave[i] / grpLog's i-th are hashed tick hashBase + i (ticks / 30)
     int hashTick[2];            ///< the two newest hashed ticks (-1: none) and their hashes
     uint64_t hash[2];
     uint64_t* hashLog;          ///< every hash of the race, by tick / kNetHashEvery (hashHave: which are known)
@@ -174,6 +177,9 @@ struct PcNetServer {
     int heat;                   ///< round OL1a: the heat started last (1: the first; START carries it)
     int heatFirst;              ///< round OL1a: its first race tick
     int endReqSlot;             ///< round OL1a: the slot whose END request came (-1: none; the caller checks the host)
+    PcNetCareerMsg careerIn[16];    ///< round K2: CAREER messages received, in order (PcNetServerCareerTake)
+    uint8_t careerSlot[16];         ///< each one's slot
+    int careerN;
     uint64_t goDeadlineNs;      ///< round OL3: the go's deadline (cfg.loadWaitMs after the first loaded slot; 0: none)
     uint64_t goNs;              ///< round OL3: when the loading screens are left, the server's clock (0: no go yet)
     uint64_t goSetNs;           ///< round LS: when the go was decided (the GO's fast resends count from it)
@@ -270,6 +276,12 @@ void PcNetServerReport(const PcNetServer* s, char* buf, int cap);
 
 /** The closed frame of tick @p t, or null when it is not closed (or before the log). */
 const PcNetFrameRec* PcNetServerFrame(const PcNetServer* s, int t);
+/**
+ * Round K2 (docs/online/CTM3_TECH.md 4.3): a world segment keeps only the last @p ticks of its frame log (and of its
+ * hashes): the older go once the log passes the window by 4,096 ticks. No rejoin or spectator from tick 0 then; a
+ * reconnect inside the window, a catch-up and a desync's snapshot resync work as before. 0: keep the whole race.
+ */
+void PcNetServerLogKeep(PcNetServer* s, int ticks);
 
 // ---- the client ---------------------------------------------------------------------------------------------------
 
@@ -339,6 +351,9 @@ struct PcNetClient {
     PcNetFrameRec* log;         ///< every confirmed frame, by tick (the whole race: catch-ups replay it)
     unsigned char* have;        ///< have[t]: frame t is held
     int logCap;
+    int logKeep;                ///< round K2: a world segment's window in ticks (0: the whole race; PcNetClientLogKeep)
+    int logBase;                ///< log[i] / have[i] are tick logBase + i (0 untrimmed)
+    int hashBase;               ///< srvHash[i] / srvHashSt[i] are hashed tick hashBase + i (ticks / 30)
     int confirmed;              ///< every frame up to this tick is held (-1: none)
     int ctrl;                   ///< PcNetCtrl
     int ctrlFrom;               ///< the first tick the player's input drives the own slot (0x7FFFFFFF: the bot's)
@@ -392,6 +407,8 @@ struct PcNetClient {
     uint64_t heatServerNs;      ///< round HS2: the server's start of that heat in this client's clock (the tick base)
     uint32_t heatOffUs;         ///< round HS2: the clock offset heatLocalNs came from (a newer one works it out again)
     int byeReason;              ///< the server's goodbye's reason (kNetBye*; -1: none)
+    PcNetCareerMsg careerIn[16];    ///< round K2: CAREER echoes received, in order (PcNetClientCareerTake)
+    int careerN;
     int lockFrom;               ///< round OL1a: from this tick only confirmed ticks begin (-1: none; a heat's end)
     int watchFrom;              ///< round SR: the local rider's finish: from there confirmed ticks only (-1: none)
     int watchOn;                ///< round SR: watchFrom's slow-down has reached the confirmed ticks: they hold
@@ -417,6 +434,17 @@ void PcNetClientHeatWait(PcNetClient* c, int heat);
 int PcNetClientHeatStartDue(PcNetClient* c, uint64_t nowNs);
 /** Round OL1a: the private lobby's host asks the server to end the match (End match). */
 void PcNetClientEndReq(PcNetClient* c, uint64_t nowNs);
+/**
+ * Round K2 (protocol 15): an online career's CAREER message to the server (a client's command), or to slot @p slot's
+ * client (the server's echo); sent once (the caller resends until answered). PcNetServerCareerTake /
+ * PcNetClientCareerTake: the next one received (1), or 0.
+ */
+void PcNetClientCareer(PcNetClient* c, const PcNetCareerMsg* m, uint64_t nowNs);
+void PcNetServerCareer(PcNetServer* s, int slot, const PcNetCareerMsg* m, uint64_t nowNs);
+int PcNetServerCareerTake(PcNetServer* s, int* slot, PcNetCareerMsg* m);
+int PcNetClientCareerTake(PcNetClient* c, PcNetCareerMsg* m);
+/** Round K2: the client's PcNetServerLogKeep. */
+void PcNetClientLogKeep(PcNetClient* c, int ticks);
 /**
  * Opens the client's socket (any local port) and starts connecting to @p hostPort ("host:port").
  * @param wantSlot the human slot wanted, -1 for any

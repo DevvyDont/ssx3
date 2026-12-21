@@ -11,7 +11,7 @@
 #include <stdint.h>
 
 enum {
-    kNetProtocolVersion = 14,   ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
+    kNetProtocolVersion = 15,   ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
                                 ///< N3C: 4, the hashes are chained over every tick since the last check; H3: 5, the
                                 ///< load progress messages and START's late flag; N6: 6, the race tables' hash; N8:
                                 ///< 7, the accept's descriptor in parts: the riders' looks made it outgrow one; OF1:
@@ -22,7 +22,8 @@ enum {
                                 ///< OL3: 11, LOADING's 101 (loaded, at the loading screen) and the GO message;
                                 ///< OL4: 12, GO's reason kNetGoStall, LOADSTATE's deadline the go's next time;
                                 ///< LS: 13, LOADSTATE's round trip per slot: every loading card's ping;
-                                ///< SV1: 14, WATCH and WATCHERS: each spectator's watched rider, each rider's count)
+                                ///< SV1: 14, WATCH and WATCHERS: each spectator's watched rider, each rider's count;
+                                ///< K2: 15, CAREER: an online career's commands and their echoes, pc/ctm/world.cpp)
     kNetButtons = 24,           ///< a cInputPad sample's values (INPUT.md: 0-13 buttons, 14-15 triggers, 16-23 sticks)
     kNetMaxSlots = 6,           ///< human slots a frame can carry (a race has 6 riders)
     kNetRiders = 6,             ///< round SV1: a race's riders (humans and computers): WATCH's and WATCHERS' indices
@@ -56,7 +57,9 @@ enum PcNetMsg {
     kNetMsgEndReq = 13,            ///< round OL1a: client -> server: the private lobby's host's End match
     kNetMsgGo = 14,                ///< round OL3: server -> client: every loading screen is left, the intros begin
     kNetMsgWatch = 15,             ///< round SV1: spectator -> server: the rider it shows (presentation only; resent)
-    kNetMsgWatchers = 16           ///< round SV1: server -> client: each rider's spectators watching it (resent)
+    kNetMsgWatchers = 16,          ///< round SV1: server -> client: each rider's spectators watching it (resent)
+    kNetMsgCareer = 17             ///< round K2: either way: an online career's command or its echo (resent until
+                                   ///< answered; pc/ctm/world.cpp, docs/online/CTM3_TECH.md 8.1)
 };
 /** kNetMsgBye's reasons (the byte after the type; 0 a plain goodbye). */
 enum {
@@ -310,6 +313,18 @@ int PcNetReadLoadState(PcNetBuf* b, PcNetLoadStateMsg* m);
 int PcNetReadGo(PcNetBuf* b, PcNetGoMsg* m);
 int PcNetReadWatch(PcNetBuf* b, int* rider);
 int PcNetReadWatchers(PcNetBuf* b, uint8_t* counts);
+/**
+ * kNetMsgCareer (round K2): an online career's command (client -> server: kind PcCtmCmdKind 1-4, the client's
+ * sequence number, the tick it asks for) or the server's echo (kind 0x81-0x83: the tick it was stamped at). arg: a
+ * prompt's answer (the choice | the widget event << 8).
+ */
+struct PcNetCareerMsg {
+    uint8_t kind;
+    uint16_t arg, seq;
+    int32_t tick;
+};
+int PcNetWriteCareer(PcNetBuf* b, const PcNetClock* c, const PcNetCareerMsg* m);
+int PcNetReadCareer(PcNetBuf* b, PcNetCareerMsg* m);
 int PcNetReadInput(PcNetBuf* b, PcNetInputMsg* m);
 int PcNetReadFrame(PcNetBuf* b, PcNetFrameMsg* m);
 

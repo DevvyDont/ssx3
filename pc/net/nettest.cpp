@@ -294,6 +294,16 @@ void TestCodecs(void)
         PcNetBufInit(&b, buf, sizeof buf, n - 1);
         CHECK(PcNetReadHead(&b, &k2) == kNetMsgWatchers && !PcNetReadWatchers(&b, got), "watchers: short refused");
     }
+    {   // round K2: protocol 15's CAREER (an online career's command or its echo)
+        PcNetCareerMsg cm = {3, 0x0601, 513, 70001}, cm2;
+        PcNetBufInit(&b, buf, sizeof buf, 0);
+        n = PcNetWriteCareer(&b, &k, &cm);
+        PcNetBufInit(&b, buf, sizeof buf, n);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgCareer && PcNetReadCareer(&b, &cm2) && cm2.kind == 3
+              && cm2.arg == 0x0601 && cm2.seq == 513 && cm2.tick == 70001, "career round trip");
+        PcNetBufInit(&b, buf, sizeof buf, n - 1);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgCareer && !PcNetReadCareer(&b, &cm2), "career: short refused");
+    }
     {   // round OL1a: protocol 10's heats: START's heat and first tick, READY's heat, the host's END request
         PcNetStartMsg st = {5, 16683333, 0, 2, 4050}, st2;
         int heat = -1;

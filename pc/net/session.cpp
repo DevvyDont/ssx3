@@ -68,6 +68,62 @@ int Grow2(void** arr, void** flags, int* cap, int i, size_t size)
     return 1;
 }
 
+/**
+ * Round K2: drops the first @p shift entries of an array of *@p cap @p size-byte entries (and of its byte array of
+ * flags, if any): the rest move down and the array shrinks to them.
+ */
+void Drop(void** arr, unsigned char** flags, int* cap, int shift, size_t size)
+{
+    if (shift <= 0 || !*arr) {
+        return;
+    }
+    if (shift >= *cap) {
+        memset(*arr, 0, (size_t)*cap * size);           // (all of it: emptied, the capacity kept)
+        if (flags) {
+            memset(*flags, 0, (size_t)*cap);
+        }
+        return;
+    }
+    const int n = *cap - shift;
+    memmove(*arr, (char*)*arr + (size_t)shift * size, (size_t)n * size);
+    void* p = realloc(*arr, (size_t)n * size);
+    if (p) {
+        *arr = p;
+    }
+    if (flags) {
+        memmove(*flags, *flags + shift, (size_t)n);
+        void* q = realloc(*flags, (size_t)n);
+        if (q) {
+            *flags = (unsigned char*)q;
+        }
+    }
+    *cap = n;
+}
+
+enum { kTrimSlack = 4096 };         ///< round K2: a log trims once it passes its window by this many ticks
+
+/** Round K2: how many entries a log of window @p keep, based at @p base, drops now its newest is @p newest (0: none). */
+int TrimShift(int keep, int base, int newest)
+{
+    return keep > 0 && newest - base >= keep + kTrimSlack ? newest - keep - base : 0;
+}
+
+/** The same for a log by hashed tick (tick / kNetHashEvery). */
+int TrimShiftH(int keep, int base, int newest)
+{
+    return keep > 0 && newest - base >= (keep + kTrimSlack) / kNetHashEvery ? newest - keep / kNetHashEvery - 1 - base
+                                                                             : 0;
+}
+
+void TrimLog(const char* who, int from, int kept, size_t bytes)
+{
+    static int logged;
+    if (logged++ < 6) {
+        fprintf(stderr, "[net] %s: the frame log trimmed: the frames before tick %d dropped (%d kept, %lu bytes)\n",
+                who, from, kept, (unsigned long)bytes);
+    }
+}
+
 } // namespace
 
 // ==== the server ====================================================================================================
@@ -536,6 +592,9 @@ int SrvSendFrom(PcNetServer* s, PcNetServerClient* c, int first, uint64_t nowNs)
     PcNetBuf b;
     PcNetClock k = SrvClock(c, nowNs);
     int i, h;
+    if (first < s->logBase) {
+        first = s->logBase;         // round K2: a trimmed world segment's window (a catch-up from its first frame)
+    }
     m.inputAck = c->inputAck > s->lastClosed ? c->inputAck : s->lastClosed;
     m.serverTick = s->lastClosed;
     LeadReport(c, &m.earlyMean, &m.earlySpread);
@@ -546,9 +605,9 @@ int SrvSendFrom(PcNetServer* s, PcNetServerClient* c, int first, uint64_t nowNs)
     m.numHashes = 0;
     for (h = (first + kNetHashEvery - 1) / kNetHashEvery; h * kNetHashEvery < first + kNetMaxRun && m.numHashes < 2;
          h++) {
-        if (h < s->hashCap && s->hashHave[h]) {
+        if (h >= s->hashBase && h - s->hashBase < s->hashCap && s->hashHave[h - s->hashBase]) {
             m.hashTick[m.numHashes] = h * kNetHashEvery;
-            m.hash[m.numHashes++] = s->hashLog[h];
+            m.hash[m.numHashes++] = s->hashLog[h - s->hashBase];
         }
     }
     for (i = 0; i < 2; i++) {
@@ -560,7 +619,7 @@ int SrvSendFrom(PcNetServer* s, PcNetServerClient* c, int first, uint64_t nowNs)
     m.firstTick = first;
     m.count = 0;
     for (i = first; i <= s->lastClosed && m.count < kNetMaxRun; i++) {
-        m.frame[m.count++] = s->log[i];
+        m.frame[m.count++] = s->log[i - s->logBase];
     }
     PcNetBufInit(&b, buf, sizeof buf, 0);
     SrvSend(s, c, buf, PcNetWriteFrame(&b, &k, &m), nowNs);
@@ -611,7 +670,8 @@ void SrvDesync(PcNetServer* s, PcNetServerClient* c, const PcNetDesyncMsg* m, ui
     if (m->tick != c->desyncTick) {
         int h = m->tick / kNetHashEvery, i;
         uint64_t mask = 0;
-        if (m->tick % kNetHashEvery == 0 && h < s->hashCap && s->hashHave[h] && h < s->grpCap) {
+        h -= s->hashBase;           // (round K2: a trimmed world segment's hashes)
+        if (m->tick % kNetHashEvery == 0 && h >= 0 && h < s->hashCap && s->hashHave[h] && h < s->grpCap) {
             for (i = 0; i < m->numGroups && i < s->numGroups && i < 64; i++) {
                 if (m->groups[i] != s->grpLog[(size_t)h * kNetMaxGroups + i]) {
                     mask |= 1ull << i;
@@ -1032,6 +1092,12 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
             if (PcNetReadDesync(&b, &m)) {
                 SrvDesync(s, c, &m, nowNs);
             }
+        } else if (type == kNetMsgCareer) {
+            PcNetCareerMsg m;
+            if (PcNetReadCareer(&b, &m) && !c->spectator && s->careerN < 16) {
+                s->careerSlot[s->careerN] = (uint8_t)SlotOf(s, c);   // round K2: an online career's command
+                s->careerIn[s->careerN++] = m;
+            }
         } else if (type == kNetMsgEndReq) {
             if (s->endReqSlot < 0 && !c->spectator) {
                 s->endReqSlot = SlotOf(s, c);   // round OL1a: the caller checks it is the private lobby's host
@@ -1260,11 +1326,17 @@ void PcNetServerClose(PcNetServer* s, int tick, uint64_t nowNs, PcNetPad* out, i
     PcNetFrameRec* f;
     int i, j;
     PcNetServerPoll(s, nowNs);
-    if (!Grow((void**)&s->log, &s->logCap, tick, sizeof *s->log)) {
+    i = TrimShift(s->logKeep, s->logBase, tick);
+    if (i > 0) {                    // round K2: a world segment keeps its window
+        Drop((void**)&s->log, NULL, &s->logCap, i, sizeof *s->log);
+        s->logBase += i;
+        TrimLog("server", s->logBase, s->logCap, (size_t)s->logCap * sizeof *s->log);
+    }
+    if (!Grow((void**)&s->log, &s->logCap, tick - s->logBase, sizeof *s->log)) {
         fprintf(stderr, "[net] server: out of memory for the input log at tick %d\n", tick);
         exit(4);
     }
-    f = &s->log[tick];
+    f = &s->log[tick - s->logBase];
     memset(f, 0, sizeof *f);
     f->tick = tick;
     for (i = 0; i < s->cfg.numSlots; i++) {
@@ -1353,16 +1425,27 @@ void PcNetServerResend(PcNetServer* s, uint64_t nowNs)
 void PcNetServerHash(PcNetServer* s, int tick, uint64_t hash, const uint32_t* groups, int n)
 {
     int h = tick / kNetHashEvery;
+    const int sh = TrimShiftH(s->logKeep, s->hashBase, h);
+    if (sh > 0) {                   // round K2: a world segment keeps its window's hashes
+        int gc = s->grpCap;
+        Drop((void**)&s->hashLog, &s->hashHave, &s->hashCap, sh, sizeof *s->hashLog);
+        if (s->grpLog) {
+            Drop((void**)&s->grpLog, NULL, &gc, sh, kNetMaxGroups * sizeof *s->grpLog);
+            s->grpCap = gc;
+        }
+        s->hashBase += sh;
+    }
+    h -= s->hashBase;
     s->hashTick[1] = s->hashTick[0];
     s->hash[1] = s->hash[0];
     s->hashTick[0] = tick;
     s->hash[0] = hash;
-    if (tick % kNetHashEvery == 0 && Grow2((void**)&s->hashLog, (void**)&s->hashHave, &s->hashCap, h,
-                                           sizeof *s->hashLog)) {
+    if (tick % kNetHashEvery == 0 && h >= 0 && Grow2((void**)&s->hashLog, (void**)&s->hashHave, &s->hashCap, h,
+                                                     sizeof *s->hashLog)) {
         s->hashLog[h] = hash;
         s->hashHave[h] = 1;
     }
-    if (groups && n > 0 && tick % kNetHashEvery == 0
+    if (groups && n > 0 && tick % kNetHashEvery == 0 && h >= 0
         && Grow((void**)&s->grpLog, &s->grpCap, h, kNetMaxGroups * sizeof *s->grpLog)) {
         s->numGroups = n < kNetMaxGroups ? n : kNetMaxGroups;
         memcpy(s->grpLog + (size_t)h * kNetMaxGroups, groups, (size_t)s->numGroups * sizeof *groups);
@@ -1374,9 +1457,19 @@ void PcNetServerEnd(PcNetServer* s, int tick)
     s->endTick = tick;
 }
 
+void PcNetServerLogKeep(PcNetServer* s, int ticks)
+{
+    s->logKeep = ticks > 0 ? ticks : 0;
+}
+
+void PcNetClientLogKeep(PcNetClient* c, int ticks)
+{
+    c->logKeep = ticks > 0 ? ticks : 0;
+}
+
 const PcNetFrameRec* PcNetServerFrame(const PcNetServer* s, int t)
 {
-    return t >= 0 && t <= s->lastClosed ? &s->log[t] : NULL;
+    return t >= s->logBase && t >= 0 && t <= s->lastClosed ? &s->log[t - s->logBase] : NULL;
 }
 
 void PcNetServerShutdown(PcNetServer* s)
@@ -1649,7 +1742,8 @@ int Own(const PcNetClient* c)
 /** Frame @p t if held, else null. */
 const PcNetFrameRec* Held(const PcNetClient* c, int t)
 {
-    return t >= 0 && t < c->logCap && c->have[t] ? &c->log[t] : NULL;
+    return t >= c->logBase && t >= 0 && t - c->logBase < c->logCap && c->have[t - c->logBase] ? &c->log[t - c->logBase]
+                                                                                                : NULL;
 }
 
 /** The bot drives the own slot from tick @p t on (seen in a frame, or a desync): catch up, then the handover. */
@@ -1691,8 +1785,8 @@ void CliFrames(PcNetClient* c, const PcNetFrameMsg* m, uint64_t nowNs)
         c->endTick = m->endTick;    // round OL1a: the host's end, ahead of its tick (the client holds past it)
     }
     for (i = 0; i < m->numHashes; i++) {
-        int t = m->hashTick[i], h = t / kNetHashEvery;
-        if (t >= 0 && t % kNetHashEvery == 0 && Grow2((void**)&c->srvHash, (void**)&c->srvHashSt, &c->srvHashCap, h,
+        int t = m->hashTick[i], h = t / kNetHashEvery - c->hashBase;
+        if (t >= 0 && h >= 0 && t % kNetHashEvery == 0 && Grow2((void**)&c->srvHash, (void**)&c->srvHashSt, &c->srvHashCap, h,
                                                       sizeof *c->srvHash) && !c->srvHashSt[h]) {
             c->srvHash[h] = m->hash[i];
             c->srvHashSt[h] = 1;
@@ -1716,9 +1810,12 @@ void CliFrames(PcNetClient* c, const PcNetFrameMsg* m, uint64_t nowNs)
         if (t < 0 || Held(c, t)) {
             continue;
         }
-        Grow2((void**)&c->log, (void**)&c->have, &c->logCap, t, sizeof *c->log);
-        c->log[t] = *f;
-        c->have[t] = 1;
+        if (t < c->logBase) {
+            continue;               // (round K2: before a trimmed world segment's window)
+        }
+        Grow2((void**)&c->log, (void**)&c->have, &c->logCap, t - c->logBase, sizeof *c->log);
+        c->log[t - c->logBase] = *f;
+        c->have[t - c->logBase] = 1;
         c->recvNs[r] = nowNs;       // round NC: its receipt (the depth's receipt-to-use part)
         if (own >= 0 && (f->flags[own] & kNetSlotLate)) {
             c->st.lateOwn++;
@@ -1748,6 +1845,17 @@ void CliFrames(PcNetClient* c, const PcNetFrameMsg* m, uint64_t nowNs)
     }
     for (j = c->confirmed + 1; Held(c, j); j++) {
         c->confirmed = j;
+    }
+    j = TrimShift(c->logKeep, c->logBase, c->confirmed);
+    if (j > 0) {                    // round K2: a world segment keeps its window
+        Drop((void**)&c->log, &c->have, &c->logCap, j, sizeof *c->log);
+        c->logBase += j;
+        TrimLog("client", c->logBase, c->logCap, (size_t)c->logCap * (sizeof *c->log + 1));
+    }
+    j = TrimShiftH(c->logKeep, c->hashBase, c->hashNext);
+    if (j > 0) {
+        Drop((void**)&c->srvHash, &c->srvHashSt, &c->srvHashCap, j, sizeof *c->srvHash);
+        c->hashBase += j;
     }
 }
 
@@ -1929,6 +2037,11 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
                 fprintf(stderr, "[net] client: the server's answer: tick %d differs in groups %016llx\n", m.tick,
                         (unsigned long long)m.mask);
             }
+        } else if (type == kNetMsgCareer) {
+            PcNetCareerMsg m;
+            if (PcNetReadCareer(&b, &m) && c->careerN < 16) {
+                c->careerIn[c->careerN++] = m;      // round K2: an online career's echo
+            }
         } else if (type == kNetMsgWatchers) {
             uint8_t n[kNetRiders];
             if (PcNetReadWatchers(&b, n) && (!c->watchersHeard || memcmp(n, c->watchers, sizeof n))) {
@@ -2089,6 +2202,55 @@ int PcNetClientHeatStartDue(PcNetClient* c, uint64_t nowNs)
     return c->heatStart.firstTick;
 }
 
+void PcNetClientCareer(PcNetClient* c, const PcNetCareerMsg* m, uint64_t nowNs)
+{
+    unsigned char out[64];
+    PcNetBuf b;
+    PcNetClock k = CliClock(nowNs);
+    if (c->peer < 0) {
+        return;
+    }
+    PcNetBufInit(&b, out, sizeof out, 0);
+    CliSend(c, out, PcNetWriteCareer(&b, &k, m), nowNs);
+}
+
+int PcNetClientCareerTake(PcNetClient* c, PcNetCareerMsg* m)
+{
+    if (c->careerN <= 0) {
+        return 0;
+    }
+    *m = c->careerIn[0];
+    memmove(c->careerIn, c->careerIn + 1, (size_t)(c->careerN - 1) * sizeof *m);
+    c->careerN--;
+    return 1;
+}
+
+void PcNetServerCareer(PcNetServer* s, int slot, const PcNetCareerMsg* m, uint64_t nowNs)
+{
+    unsigned char buf[64];
+    PcNetBuf b;
+    if (slot < 0 || slot >= kNetMaxSlots || !s->cl[slot].used) {
+        return;
+    }
+    PcNetServerClient* c = &s->cl[slot];
+    PcNetClock k = SrvClock(c, nowNs);
+    PcNetBufInit(&b, buf, sizeof buf, 0);
+    SrvSend(s, c, buf, PcNetWriteCareer(&b, &k, m), nowNs);
+}
+
+int PcNetServerCareerTake(PcNetServer* s, int* slot, PcNetCareerMsg* m)
+{
+    if (s->careerN <= 0) {
+        return 0;
+    }
+    *slot = s->careerSlot[0];
+    *m = s->careerIn[0];
+    memmove(s->careerIn, s->careerIn + 1, (size_t)(s->careerN - 1) * sizeof *m);
+    memmove(s->careerSlot, s->careerSlot + 1, (size_t)(s->careerN - 1));
+    s->careerN--;
+    return 1;
+}
+
 void PcNetClientEndReq(PcNetClient* c, uint64_t nowNs)
 {
     unsigned char out[64];
@@ -2217,7 +2379,7 @@ void CliCheckHashes(PcNetClient* c, uint64_t nowNs)
         if (t >= c->simTick || t > c->confirmed || (c->pendingRollback >= 0 && t >= c->pendingRollback)) {
             return;                 // not simulated here yet (simTick is the tick about to run), or not final
         }
-        if (h >= c->srvHashCap || !c->srvHashSt[h]) {
+        if (h < c->hashBase || h - c->hashBase >= c->srvHashCap || !c->srvHashSt[h - c->hashBase]) {
             if (c->simTick - t < kNetRing / 2) {
                 return;             // the server's hash may still come
             }
@@ -2225,14 +2387,14 @@ void CliCheckHashes(PcNetClient* c, uint64_t nowNs)
             c->hashNext++;
             continue;
         }
-        c->srvHashSt[h] = 2;
+        c->srvHashSt[h - c->hashBase] = 2;
         c->hashNext++;
         if (c->localHashTick[R(t)] != t) {
             c->st.hashMissing++;
             continue;
         }
         c->st.hashChecked++;
-        if (c->localHash[R(t)] == c->srvHash[h]) {
+        if (c->localHash[R(t)] == c->srvHash[h - c->hashBase]) {
             c->hashGood = t;        // round N4: the state after t is the server's (a snapshot of it can be trusted)
             continue;
         }
@@ -2343,20 +2505,21 @@ namespace {
  */
 void TapPredict(const PcNetClient* c, int slot, int tick, PcNetPad* out)
 {
-    const int conf = c->confirmed, lo = conf - kNetTapLook > 0 ? conf - kNetTapLook : 0;
+    const int conf = c->confirmed, lo0 = conf - kNetTapLook > 0 ? conf - kNetTapLook : 0,
+              lo = lo0 > c->logBase ? lo0 : c->logBase;     // (round K2: a trimmed world segment's window)
     int b, s, j, len;
     for (b = 0; b < kNetCarryButtons; b++) {
         if (!out->q[b]) {
             continue;
         }
-        for (s = conf; s > lo && c->log[s - 1].pad[slot].q[b]; s--) {
+        for (s = conf; s > lo && c->log[s - 1 - c->logBase].pad[slot].q[b]; s--) {
         }
-        for (j = s - 1; j >= lo && !c->log[j].pad[slot].q[b]; j--) {
+        for (j = s - 1; j >= lo && !c->log[j - c->logBase].pad[slot].q[b]; j--) {
         }
         if (s == lo || j < lo) {
             continue;               // a press older than the look, or none before it: held
         }
-        for (len = 1; j - len >= lo && c->log[j - len].pad[slot].q[b]; len++) {
+        for (len = 1; j - len >= lo && c->log[j - len - c->logBase].pad[slot].q[b]; len++) {
         }
         if (j - len >= lo && tick - s >= len) {
             out->q[b] = 0;          // longer than the previous press (whole in the look): released
@@ -2377,8 +2540,8 @@ int PcNetClientInput(PcNetClient* c, int slot, int tick, PcNetPad* out)
     } else if (slot == Own(c) && c->ctrl == kNetCtrlPlayer && tick >= c->ctrlFrom && c->localTick[r] == tick) {
         *out = c->local[r];
     } else if (c->confirmed >= 0) {
-        *out = c->log[c->confirmed].pad[slot];      // the prediction: the newest confirmed input
-        aut = (c->log[c->confirmed].flags[slot] & kNetSlotAuto) != 0;
+        *out = c->log[c->confirmed - c->logBase].pad[slot];     // the prediction: the newest confirmed input
+        aut = (c->log[c->confirmed - c->logBase].flags[slot] & kNetSlotAuto) != 0;
         if (c->tapAware) {
             TapPredict(c, slot, tick, out);         // round SR: a tap's button released
         }
@@ -2452,8 +2615,10 @@ void PcNetClientRestartAt(PcNetClient* c, int from)
     for (i = 0; i < kNetRing; i++) {
         c->localTick[i] = c->usedTick[i] = c->localHashTick[i] = -1;
     }
-    for (i = (from + kNetHashEvery - 1) / kNetHashEvery; i < c->srvHashCap; i++) {
-        c->srvHashSt[i] = c->srvHashSt[i] ? 1 : 0;      // compared again on the new run
+    for (i = (from + kNetHashEvery - 1) / kNetHashEvery - c->hashBase; i < c->srvHashCap; i++) {
+        if (i >= 0) {
+            c->srvHashSt[i] = c->srvHashSt[i] ? 1 : 0;  // compared again on the new run
+        }
     }
     c->hashNext = (from + kNetHashEvery - 1) / kNetHashEvery;
     c->hashGood = from - 1;

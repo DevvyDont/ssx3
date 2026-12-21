@@ -197,7 +197,7 @@ int PcNetReadHead(PcNetBuf* b, PcNetClock* c)
     c->sendUs = R32(b);
     c->echoUs = R32(b);
     c->holdUs = R32(b);
-    return b->ok && t >= kNetMsgConnect && t <= kNetMsgWatchers ? t : 0;     // round SV1: up to WATCHERS (OL3: GO)
+    return b->ok && t >= kNetMsgConnect && t <= kNetMsgCareer ? t : 0;       // up to CAREER (round K2; SV1: WATCHERS)
 }
 
 /** The written length, or 0 when the message did not fit. */
@@ -619,6 +619,25 @@ int PcNetReadWatchers(PcNetBuf* b, uint8_t* counts)
     for (i = 0; i < n; i++) {
         counts[i] = (uint8_t)R8(b);
     }
+    return b->ok;
+}
+
+int PcNetWriteCareer(PcNetBuf* b, const PcNetClock* c, const PcNetCareerMsg* m)
+{
+    WHead(b, kNetMsgCareer, c);
+    W8(b, m->kind);
+    W16(b, m->arg);
+    W16(b, m->seq);
+    W32(b, (uint32_t)m->tick);
+    return Done(b);
+}
+
+int PcNetReadCareer(PcNetBuf* b, PcNetCareerMsg* m)
+{
+    m->kind = (uint8_t)R8(b);
+    m->arg = (uint16_t)R16(b);
+    m->seq = (uint16_t)R16(b);
+    m->tick = (int32_t)R32(b);
     return b->ok;
 }
 

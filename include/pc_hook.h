@@ -888,6 +888,11 @@ PC_HOOK_DECL(career_rand, (int profile, int on));
 PC_HOOK_DECL_INT(career_save, (int profile, void** out));
 PC_HOOK_DECL_INT(career_load, (int profile));
 PC_HOOK_DECL_INT(career_preview, (int mission));
+/* An online career's world segment (round K2, pc/ctm/world.cpp; docs/online/CTM3_TECH.md 5.4, 8.1): career_prompt
+ * (cOVState_BIGCHALLENGE_START::onWidgetEvent with @p kind 0, cOVState_BIGCHALLENGE_FAIL::onWidgetEvent with 1): nonzero
+ * when the local menu's choice (@p item's misc data, @p msg) became a career command, applied at the frozen tick on
+ * every machine through the same function; nothing is done now. Inert outside a career segment. */
+PC_HOOK_DECL_INT(career_prompt, (int kind, void* overlay, struct cUIThing* item, unsigned int msg));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

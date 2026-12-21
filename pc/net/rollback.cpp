@@ -122,6 +122,7 @@
 #include "../../host/plat/eekernel.h"
 #include "../../host/plat/hostlog.h"
 #include "../ctm/ctm.h"
+#include "../ctm/world.h"
 #include "../tracks/sim.h"
 #include "format.h"
 #include "match.h"
@@ -319,6 +320,7 @@ struct sRollback {
     unsigned char* seen;
     sCost cost, total;
     unsigned int failures, bxDraws, reports, deferred;
+    unsigned int careerSkipped;     // round K2: rollbacks not done across a career prompt's answer (PcCtmRollbackCrossesAnswer)
     unsigned int bxDiverged;        // re-simulated frames that started from another BXrandom than their first runs
     // round N0A3: copy mode's point copy on a worker thread while main waits for its next tick (SSX3_ROLLBACK_ASYNC)
     int async;                      // 1: on (the default in copy mode)
@@ -574,6 +576,8 @@ void BuildRanges(cGame* game)
     AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "track");
     PcCtmRollRange(&lo, &hi);               // round K1: a career segment's reward streams, its commits (pc/ctm)
     AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "career");
+    PcCtmWorldRollRange(&lo, &hi);          // round K2: a career world segment's pools, location, boundary (pc/ctm)
+    AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "career world");
     s.setBytes = s.setPages = 0;
     for (i = 0; i < s.nset; i++) {
         s.tracked[i][0] = s.set[i].lo & ~(kPage - 1u);
@@ -1945,6 +1949,10 @@ void SyncTest(cGame* game, unsigned int f)
     s.target = g;
     if ((g = TargetPoint(g, f)) == ~0u)
         return;                             // (its point stale, and the frame before it out of the ring)
+    if (PcCtmRollbackCrossesAnswer(Rec(g).raceTick)) {
+        s.careerSkipped++;                  // round K2: a career prompt's answer between: never re-simulated across
+        return;                             // (online a client applies it at a confirmed tick: no rollback crosses it)
+    }
     if (s.wrong > 0 && s.wrongPending) {    // the correction: back to the wrong rollback's point, the recorded input
         if (Rec(s.wrongG).valid && Rec(s.wrongG).ai == s.ai && f - s.wrongG < s.ring - 2 && s.wrongG >= s.base)
             g = s.wrongG;
@@ -2159,6 +2167,8 @@ void Summary(const char* when)
     HostLog("rollback", "sync test %s: %u failures over %u rollbacks; %u deferred (the sound thread busy); %u "
             "paused first-run frames; sound driver ticks held %u", s.failures ? "FAILED" : "passed", s.failures,
             c.rollbacks, s.deferred, s.pausedFrames, PlatAudioHeldTicks());
+    if (s.careerSkipped)
+        HostLog("rollback", "sync test: %u rollbacks not done across a career prompt's answer (round K2)", s.careerSkipped);
     HostLog("rollback", "results gate: %u first-run frames held, released in %u first-run / %u re-simulated frames "
             "(%u first-run frames unconfirmed at the release tick); wrong predictions: %u rollbacks (%u ticks, %u "
             "with another hash, %u predicted frames corrected, %u corrections not reachable)", s.holds, s.releases,
@@ -2511,6 +2521,11 @@ extern "C" void PcRollbackFence(const char* why)
 extern "C" int PcRollbackResimulating(void)
 {
     return s.inResim;
+}
+
+extern "C" unsigned int PcRollbackFrameNo(void)
+{
+    return s.inResim ? s.resimFrame : s.cur;
 }
 
 extern "C" int PcRollbackTickInput(struct cGame* game)

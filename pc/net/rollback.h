@@ -25,6 +25,11 @@ int PcRollbackTickEnd(struct cGame* game);
 /** True while the rollback re-simulates frames (the sound layer and the page work check it). */
 int PcRollbackResimulating(void);
 /**
+ * Round K2: the number of the frame being updated (a re-simulated frame's is its first run's): a per-frame decision
+ * taken outside the rolled-back state (pc/ctm/world.cpp's held frames) is kept by it.
+ */
+unsigned int PcRollbackFrameNo(void);
+/**
  * host/gfx/frustumlists.cpp's GfxFrustumListsDone (a view's world walk ended): in a first run's render, records the
  * view's lit instances for its re-simulations, whose dropped renders skip the walk (round RX, frustum_walk).
  */

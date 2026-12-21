@@ -87,6 +87,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "../ctm/ctm.h"
+#include "../ctm/world.h"
 #include "format.h"
 #include "freeride.h"
 #include "marathon.h"
@@ -236,7 +237,6 @@ struct Config {
 Config sCfg;
 int sSavedBlocks = -1;          // the 128 KB pool's count before a free ride raised it; -1: not raised
 int sCollectOut;                // round FR: the collectibles taken out of the world (the log's count)
-int sInSectionScripts;          // round K1: RunSectionScripts runs (its collectibles' pool is set aside)
 
 extern "C" FrLocation cSectionMan_mLocationMap_fr[] __asm__("cSectionMan_mLocationMap");
 extern "C" tSectionMap cSectionMan_mSectionMap_fr[] __asm__("cSectionMan_mSectionMap");
@@ -655,15 +655,29 @@ void RunSectionScripts(cGame* game)
     const cCollectPool pool = wm->CollectPools[0];
     const int being = wm->Being;
     wm->Being = -1;
-    sInSectionScripts = 1;
     int sections = 0, scripts = 0;
-    for (int i = 0; i < kSections; i++) {
+    // Round K2: in a career world segment the sections run in world section order (runGlobalScripts' order: a
+    // location's collectibles' bits follow it), each from its location's pool so far (PcCtmCollectSection)
+    int order[kSections], no = 0;
+    for (int i = 0; i < kSections; i++)
+        order[no++] = i;
+    if (PcCtmWorldOn())
+        for (int a = 1; a < no; a++)
+            for (int b = a; b > 0 && cSectionMan_mSectionMap_fr[order[b - 1]].iWorldSectionID
+                                         > cSectionMan_mSectionMap_fr[order[b]].iWorldSectionID; b--) {
+                const int x = order[b];
+                order[b] = order[b - 1];
+                order[b - 1] = x;
+            }
+    for (int oi = 0; oi < no; oi++) {
+        const int i = order[oi];
         const int ws = cSectionMan_mSectionMap_fr[i].iWorldSectionID;
         if (!(sSim.scripts >> i & 1) || ws < 0 || wm->World->m_pWScriptCache->mpCache[ws].mState != kWSCacheState_Ready)
             continue;
         int* script = (int*)(unsigned long)wm->World->getGlobalScripts(ws);  // (the member returns the address)
         const int n = script ? wm->World->getNumGlobalScripts(ws) : 0;
         wm->CollectPools[0].init();     // (each section's scripts from an empty pool)
+        PcCtmCollectSection(ws, &wm->CollectPools[0]);  // round K2: a career's: its location's pool so far
         for (int j = 0; j < n; j++, script++) {
             wm->Inst = 0;
             wm->CollideInfo = 0;
@@ -688,7 +702,7 @@ void RunSectionScripts(cGame* game)
     wm->CurrentTask = 0;
     wm->Being = being;
     wm->CollectPools[0] = pool;
-    sInSectionScripts = 0;
+    PcCtmCollectSection(-1, &wm->CollectPools[0]);  // round K2: the race's location and pool the rider's again
     if (!Quiet()) {
         char m[160];
         HostLog("freeroam", "AI tick %d: the global world scripts of sections %s: %d scripts in %d sections; %d "
@@ -930,6 +944,30 @@ extern "C" void PcNetFreeRideLoad(const PcFreeRideDesc* fr, int location, int hu
             pool.blockSize / 1024);
 }
 
+/**
+ * Round K2 (pc/ctm/world.cpp): location @p location's world sections (its list, sky and transport sections:
+ * LocationMask), ascending and each once. @return their number (at most @p max)
+ */
+extern "C" int PcNetFreeRideLocationSections(int location, int* ws, int max)
+{
+    const Mask m = LocationMask(location);
+    int n = 0;
+    for (int i = 0; i < kSections; i++) {
+        if (!(m >> i & 1))
+            continue;
+        const int w = cSectionMan_mSectionMap_fr[i].iWorldSectionID;
+        int k = 0;
+        while (k < n && ws[k] < w)
+            k++;
+        if (w < 0 || (k < n && ws[k] == w) || n >= max)
+            continue;
+        memmove(ws + k + 1, ws + k, (size_t)(n - k) * sizeof *ws);
+        ws[k] = w;
+        n++;
+    }
+    return n;
+}
+
 extern "C" int PcNetFreeRideOn(void)
 {
     return sCfg.fr.on && PcRaceActive();
@@ -1054,6 +1092,11 @@ extern "C" void PcNetFreeRideTickEnd(struct cGame* game)
     // tick is final everywhere: an online client's own input for it is only sent when it runs.
     const int raceTicks = t - sSim.startTick;
     Trace(game, raceTicks);
+    char why[160];
+    if (PcCtmBoundaryDue(why, sizeof why)) {
+        End(game, why);         // round K2: a career's boundary request (an event gate, a station's menu, a Quit)
+        return;
+    }
     if (sCfg.fr.session > 0 && raceTicks >= sCfg.fr.session * kTicksPerSecond) {
         End(game, "the timer");
         return;
@@ -1151,6 +1194,7 @@ extern "C" int PcHook_freeroam_section(int being, int cmd, int location)
         } else {
             sSim.cur[being] = location;
             sSim.next[being] = -1;
+            PcCtmWorldActivate(being, location);    // round K2: a career's location start (pc/ctm/world.cpp)
         }
         if (!Quiet() && was != location)
             HostLog("freeroam", "AI tick %d: rider %d %s location %d", SSXApp->Game->AI->AITick, being,
@@ -1174,6 +1218,11 @@ extern "C" int PcHook_freeroam_section(int being, int cmd, int location)
         return 1;
     }
     if (cmd == kCmdUserSelect || cmd == kCmdUserSelectDJ) {
+        if (PcCtmWorldOn() && PcRaceTick() >= 0) {  // round K2: a career's station menu leaves the world: a boundary
+                                                    // (Transport, the lodge; before the start: ignored, as here)
+            PcCtmBoundary(kPcCtmBoundaryStation, cmd, sSim.cur[being]);
+            return 1;
+        }
         if (!Quiet())
             HostLog("freeroam", "rider %d: a station's menu (UserSelect %d) ignored", being, cmd);
         return 1;
@@ -1190,6 +1239,11 @@ extern "C" int PcHook_freeroam_game_mode(int mode)
 {
     if (!WorldOn())
         return 0;
+    if (PcCtmWorldOn() && PcRaceTick() >= 0) {  // round K2: a career's event gate leaves the world: a boundary (the
+                                                // event's segment)
+        PcCtmBoundary(kPcCtmBoundaryEvent, mode, sSim.cur[0]);
+        return 1;
+    }
     if (!Quiet())
         HostLog("freeroam", "an event gate (mode %d) ignored", mode);
     return 1;
@@ -1368,8 +1422,7 @@ extern "C" void PcHook_view_sections_end(cGame* game, int view)
  */
 extern "C" int PcHook_freeroam_cash(int kind, int amount)
 {
-    (void)kind;
-    (void)amount;
+    PcCtmDiag(1, (unsigned int)kind, amount);  // round K2: SSX3_CTM_POOL_LOG (a test's log, offline careers too)
     return WorldOn() && !PcCtmOn();
 }
 
@@ -1503,7 +1556,8 @@ extern "C" void PcHook_freeroam_reset(struct cRider* rider, int* isResetInput)
  */
 extern "C" int PcHook_freeroam_mission(int cmd)
 {
-    (void)cmd;
+    if (PcCtmWorldOn())
+        return cmd == -1;       // round K2: a career's Big Challenges are the game's own; the Message Center stays shut
     return WorldOn();
 }
 
@@ -1532,13 +1586,14 @@ extern "C" int PcHook_freeroam_paths(int section)
  * the backcountry's way, EventStart (the riders' free-ride start: cAI_initFreeride, the replay's race start), PreEvent
  * (the race layer's load barrier: every machine starts the session at one tick) and Gate (skipped in a free ride) to
  * Riding; without the barrier the race layer never started the session (no race ticks, no inputs, no rollback).
+ * Round K2: a career world segment that starts at a station (the lodge door: Peak 1's station, location 17) likewise.
  * @param next     the state after the track start, replaced
  * @param startup  its startup flag, replaced (the backcountry's 1)
  */
 extern "C" void PcHook_freeroam_track_start(int* next, int* startup)
 {
-    if (!PcNetFreeRideOn() || !Course() || !next || !startup || *next != kGFSM_Riding)
-        return;
+    if (!PcNetFreeRideOn() || !(Course() || PcCtmWorldOn()) || !next || !startup || *next != kGFSM_Riding)
+        return;                 // (round K2: a career world segment's station start, the lodge door, likewise)
     *next = kGFSM_EventStart;
     *startup = 1;
     if (!Quiet())
@@ -1550,17 +1605,21 @@ extern "C" void PcHook_freeroam_track_start(int* next, int* startup)
  * or a commit's RunSectionScripts): on the career's game path (a free ride's) the game takes out only those the
  * career has collected, so every other one sat in the world (round FR, fork issue #13); every other path takes them all
  * out. A multi-rider free ride has none (D8): each becomes a dead node at its listing, on every machine at one tick.
- * Round K1: an online career's world segment keeps the game's own rule for the start location's collectibles (those
- * its record has collected out, S5); a commit's sections (RunSectionScripts: their pool set aside) still have none
- * until each location's pool is kept (round K2).
+ * Round K2: an online career's world segment keeps the game's own rule for every collectible (those its record has
+ * collected stay out, S5): each one is recorded for its location's pool (pc/ctm/world.cpp), and a commit's sections
+ * run their scripts from their location's pool so far, so each one's bit is its place in the offline pool.
  * @param inst  the collectible's instance resource id
- * @return 1 (out of the world) in the free ride, else 0
+ * @return 1 (out of the world) in a free ride that is no career's, else 0
  */
 extern "C" int PcHook_freeroam_collect_inst(unsigned int inst)
 {
-    (void)inst;
-    if (!WorldOn() || (PcCtmOn() && !sInSectionScripts))
+    PcCtmDiag(0, inst, 0);      // round K2: SSX3_CTM_POOL_LOG (a test's log, offline careers too)
+    if (!WorldOn())
         return 0;
+    if (PcCtmWorldOn()) {
+        PcCtmCollectInst(inst); // round K2: recorded for its location's pool; the game's own rule takes it out or not
+        return 0;
+    }
     sCollectOut++;
     return 1;
 }
@@ -1577,8 +1636,8 @@ extern "C" int PcHook_freeroam_collect_inst(unsigned int inst)
 extern "C" void PcHook_freeroam_hud(int* flags, int* timer)
 {
     PcNetMarathonHud(flags);                    // round MH: a Marathon run's progress bar
-    if (!PcNetFreeRideOn() || !flags || !timer)
-        return;
+    if (!PcNetFreeRideOn() || !flags || !timer || PcCtmWorldOn())
+        return;                                 // (round K2: a career's world shows the career's own HUD)
     *flags &= ~(kHudCollectibles | kHudMoney | kHudOpponent | kHudPlace);
     *flags |= kHudPoints;
     if (sCfg.fr.session > 0)

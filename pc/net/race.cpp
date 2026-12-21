@@ -105,6 +105,7 @@ extern "C" void PcFreestyleFrameRestore(const void* frame);
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" int setenv(const char* name, const char* value, int overwrite);
 extern "C" int atoi(const char* s);
+extern "C" void PcNetLogKeep(int ticks);       // pc/net/netgame.cpp (round K2)
 extern "C" double strtod(const char* s, char** end);
 extern "C" void* malloc(unsigned int n);
 extern "C" void* realloc(void* p, unsigned int n);
@@ -173,6 +174,9 @@ enum {
     kSlowTickNs = 8000000,          // round DP: a tick at least this long is logged (the A3 gate's p99 bound, 8 ms)
     kSlowTickLogs = 32,             // round DP: the most slow-tick lines a race logs
     kPeriodNs = 16683333,           // round DP: the NTSC vblank, the deadline's period (pc/net/netgame.cpp)
+    kCostBuckets = 5000,            // round K2: a world segment's cost histogram: 10 us buckets to 50 ms (and past)
+    kCostBucketNs = 10000,
+    kWorldLogKeep = 3600,           // round K2: a world segment's frame-log window (a minute; CTM3_TECH.md 4.3)
     kCrossButton = 0x4000,          // round CF: the DualShock's Cross (PlatInputTestPress's button word)
     kTestPressFrames = 4,           // round CF: a test press's pad samples (a press needs about 4 held)
 };
@@ -278,6 +282,11 @@ struct State {
     unsigned long long frameNs;
     unsigned int* tickNs;
     int nTicks, capTicks;
+    int costBounded;                // round K2: a world segment: the cost's samples in costHist (bounded), not tickNs
+    unsigned int* costHist;         // kCostBuckets of kCostBucketNs each, the last one: everything past
+    unsigned long long costSum;
+    unsigned int costMax;
+    int costSlow, costOver;
     int slowLogged;                 // round DP: the slow-tick lines logged this race (kSlowTickLogs)
     unsigned long long heldFrames;
     unsigned long long barrierNs;   // round N3G: when the barrier was reached (the start's log: the wait)
@@ -1126,6 +1135,23 @@ void LogCost()
 {
     if (!s.nTicks)
         return;
+    if (s.costBounded) {            // round K2: from the histogram (10 us buckets)
+        unsigned int p50 = 0, p99 = 0;
+        long long seen = 0;
+        for (int b = 0; b < kCostBuckets; b++) {
+            const long long was = seen;
+            seen += s.costHist[b];
+            if (was <= s.nTicks / 2 && seen > s.nTicks / 2)
+                p50 = (unsigned int)b * kCostBucketNs + kCostBucketNs / 2;
+            if (was <= (long long)s.nTicks * 99 / 100 && seen > (long long)s.nTicks * 99 / 100)
+                p99 = (unsigned int)b * kCostBucketNs + kCostBucketNs / 2;
+        }
+        HostLog("race", "cost: %d ticks, the update %.3f ms mean, p50 %.3f, p99 %.3f, max %.3f (10 us buckets); %llu "
+                "frames held at the barrier, %llu drawn while the session waited; %d ticks of 8 ms or more, %d of a "
+                "vblank period or more", s.nTicks, s.costSum / 1e6 / s.nTicks, p50 / 1e6, p99 / 1e6, s.costMax / 1e6,
+                s.heldFrames, s.skippedFrames, s.costSlow, s.costOver);
+        return;
+    }
     unsigned int* v = (unsigned int*)malloc(s.nTicks * sizeof *v);
     memcpy(v, s.tickNs, s.nTicks * sizeof *v);
     qsort(v, s.nTicks, sizeof *v, CompareU32);
@@ -1647,7 +1673,9 @@ extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
     int localFromFile = s.localFromFile, races = s.races;
     unsigned int* tickNs = s.tickNs;
     int capTicks = s.capTicks;
+    unsigned int* costHist = s.costHist;
     memset(&s, 0, sizeof s);
+    s.costHist = costHist;
     PcNetDropInReset();             // round HB: the drop-in's presentation state (pc/net/dropin.cpp)
     memcpy(s.file, keep, sizeof keep);
     s.log = log;
@@ -2527,6 +2555,17 @@ void Submit()
     }
     memcpy(cBELibrary_profileLib, Table(&sBootProfiles), kProfileBytes);
     PcCtmLoad(&d);                          // round K1: a career segment's records pinned (pc/ctm; off otherwise)
+    if (PcCtmWorldOn()) {
+        s.costBounded = 1;                  // round K2: a world segment's logs are bounded (the cost, the frames)
+        if (!s.costHist)
+            s.costHist = (unsigned int*)malloc(kCostBuckets * sizeof *s.costHist);
+        if (s.costHist)
+            memset(s.costHist, 0, kCostBuckets * sizeof *s.costHist);
+        else
+            s.costBounded = 0;
+    }
+    const char* keep = getenv("SSX3_NET_LOG_KEEP");         // a test's window (ticks)
+    PcNetLogKeep(!PcCtmWorldOn() ? 0 : keep && atoi(keep) > 0 ? atoi(keep) : kWorldLogKeep);   // (every race: 0 else)
     ApplyLooks(d);                          // round N8: the lobby's looks on the riders' records
     ApplyUbers(d);                          // round DS: the boot's uber tricks, then each human's own
     cBERules_mRules = sBootRules;           // round H3: My Rules as the boot's (every machine alike)
@@ -3332,6 +3371,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
     s.skipFrame = 0;
     if (sFrameHook)
         sFrameHook(game);
+    if (s.phase == kRunning && !s.finished)
+        PcCtmFrame(game);           // round K2: a career world segment's commands and prompts (pc/ctm/world.cpp)
     s.frameNs = HostMonotonicNs();
     if (!s.finished)
         ScrambleBx();
@@ -3341,6 +3382,10 @@ extern "C" int PcHook_race_hold(struct cGame* game)
     }
     if (s.phase == kRunning && !s.finished && PcNetFreeRideHold(game)) {
         s.skippedFrames++;          // round OF1: a free ride's section commit waits for its tick's final inputs
+        return 1;
+    }
+    if (s.phase == kRunning && !s.finished && PcCtmHold(game)) {
+        s.skippedFrames++;          // round K2: a career world segment's solo pause (pc/ctm/world.cpp)
         return 1;
     }
     if (s.phase == kRunning && !s.finished && PcNetMatchHold(game)) {
@@ -3617,6 +3662,22 @@ extern "C" void PcRaceTickEnd(struct cGame* game)
     if (fm && fm->NumBoxes > s.boxesMax)
         s.boxesMax = fm->NumBoxes;
     if (s.phase == kRunning && s.frameNs) {
+        if (s.costBounded) {
+            const unsigned int ns = (unsigned int)(HostMonotonicNs() - s.frameNs);
+            const unsigned int b = ns / kCostBucketNs;
+            s.costHist[b < kCostBuckets - 1 ? b : kCostBuckets - 1]++;
+            s.costSum += ns;
+            s.costMax = ns > s.costMax ? ns : s.costMax;
+            s.costSlow += ns >= (unsigned int)kSlowTickNs;
+            s.costOver += ns >= (unsigned int)kPeriodNs;
+            s.nTicks++;
+            if (ns >= (unsigned int)kSlowTickNs && s.slowLogged < kSlowTickLogs) {
+                s.slowLogged++;
+                HostLog("race", "slow tick: race tick %d took %.3f ms (the cost's tick %d)", s.curTick, ns / 1e6,
+                        s.nTicks);
+            }
+            return;
+        }
         if (s.nTicks == s.capTicks) {
             s.capTicks = s.capTicks ? s.capTicks * 2 : 32768;
             s.tickNs = (unsigned int*)realloc(s.tickNs, s.capTicks * sizeof *s.tickNs);

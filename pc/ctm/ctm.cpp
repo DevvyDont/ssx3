@@ -46,6 +46,7 @@
 #include "../net/rollback.h"
 #include "ctm.h"
 #include "record.h"
+#include "world.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" unsigned long strtoul(const char* s, char** end, int base);
@@ -459,6 +460,7 @@ extern "C" void PcCtmLoad(const PcRaceDesc* d)
     memset(&sSim, 0, sizeof sSim);
     sCfg.on = 0;
     sCfg.ended = 0;
+    PcCtmWorldBegin(0, 0, -1);
     if (!d->ctm.on)
         return;
     sCfg.interval = d->ctm.commitTicks ? d->ctm.commitTicks : kPcCtmCommitDefault;
@@ -496,6 +498,7 @@ extern "C" void PcCtmLoad(const PcRaceDesc* d)
     sCfg.on = 1;
     HostLog("ctm", "career segment: %d career(s), a commit every %d ticks and at the end; %s", d->humans,
             sCfg.interval, sCfg.writer ? "this process writes the commit files" : "a client: commit hashes only");
+    PcCtmWorldBegin(d->fr.on, d->humans, d->location);  // round K2: the world segment's career parts (world.cpp)
 }
 
 extern "C" int PcCtmOn(void)
@@ -513,6 +516,7 @@ extern "C" void PcCtmTickEnd(struct cGame* game)
         sSim.startAi = game->AI->AITick;        // (the game's clock, rolled back with the game: the event timer does
     const int tick = game->AI->AITick - sSim.startAi;   // not run in a free ride)
     sSim.last = tick;
+    PcCtmWorldTickEnd(game);                    // round K2: the rider's location start, as offline (world.cpp)
     if (tick == sCfg.guardTick && !PcRollbackResimulating())
         Guards();
     for (int i = 0; i < sCfg.awards; i++)
@@ -577,6 +581,7 @@ extern "C" unsigned int PcCtmSimHash(void)
             h = (h ^ sSim.stream[p][k]) * 16777619u;
         h = (h ^ sSim.draws[p]) * 16777619u;
     }
+    h = PcCtmWorldHash(h);                      // round K2: the world segment's location, pools, boundary
     h = (h ^ sSim.seq) * 16777619u;
     h = (h ^ (unsigned int)sSim.nextCommit) * 16777619u;
     h = (h ^ (unsigned int)sSim.startAi) * 16777619u;

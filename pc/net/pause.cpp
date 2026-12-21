@@ -300,6 +300,7 @@ extern "C" int PcHook_pause_open(struct cGame* game)
     (void)game;
     if (!PcNetClientRacing())
         return 0;
+    PcCtmLocalPause(1);             // round K2: a career world segment's solo pause freezes the world (pc/ctm)
     cPauseState_Flags = cPauseState_StackIdx > 0 ? cPauseState_FlagsTable[cPauseState_Stack[cPauseState_StackIdx - 1]]
                                                  : 0;
     cSSXAudio_PlayPauseSound(cAudioInterface_bxAudio());
@@ -318,6 +319,8 @@ extern "C" int PcHook_pause_open(struct cGame* game)
 extern "C" int PcHook_pause_live(struct cGame* game)
 {
     MenuFrame(game);
+    if (PcCtmPauseHolds() || PcCtmPromptHolds())
+        return 0;                   // round K2: a career world segment's solo pause or prompt: frozen under it (pc/ctm)
     return PcNetClientRacing();
 }
 
@@ -455,6 +458,7 @@ extern "C" int PcHook_pause_quit(int option)
         return 0;
     }
     const char* why = PcRaceSpectator() ? "Stop Watching from the pause menu" : "Quit from the pause menu";
+    PcCtmLocalQuit();               // round K2: a career world segment: the server commits and ends (pc/ctm)
     PcNetClientQuit(why);           // (round SV1: a spectator's goodbye frees its place on the server)
     PcRaceLeave(why);
     return 1;

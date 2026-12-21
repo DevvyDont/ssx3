@@ -18,6 +18,7 @@
 #include "freeride.h"
 #include "match.h"
 #include "../ctm/ctm.h"
+#include "../ctm/world.h"
 
 #ifdef __cplusplus
 extern "C" {

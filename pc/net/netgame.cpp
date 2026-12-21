@@ -192,6 +192,7 @@ struct Net {
     int opened, loaded, announced, started, numSlots;
     uint64_t startNs;
     int lastClosed;             ///< server: the newest tick whose frame is closed
+    int logKeep;                ///< round K2: the frame logs' window (PcNetLogKeep; 0: the whole race)
     int lastBegun;              ///< client: the newest tick begun (BeginTick)
     int logEvery;
     unsigned int unrollable;    ///< client: rollbacks asked for a tick before the ring (pre-race)
@@ -466,7 +467,10 @@ void RideCount(struct cGame* game, int t)
     }
     sRide.lastTick = t;
     for (int i = 0; i < g.numSlots && i < kNetMaxSlots; i++) {
-        const PcNetFrameRec* f = &g.srv->log[t];
+        const PcNetFrameRec* f = PcNetServerFrame(g.srv, t);   // (round K2: a trimmed world segment's window)
+        if (!f) {
+            continue;
+        }
         if (g.finished[i] && !PcNetFreeRideOn()) {
             continue;               // (a Free Ride rides on past a finish line: its session's end counts)
         }
@@ -476,7 +480,8 @@ void RideCount(struct cGame* game, int t)
             sRide.still[i] = 0;
             continue;
         }
-        const PcNetPad* prev = t > 0 ? &g.srv->log[t - 1].pad[i] : NULL;
+        const PcNetFrameRec* pf = PcNetServerFrame(g.srv, t - 1);
+        const PcNetPad* prev = pf ? &pf->pad[i] : NULL;
         const int same = prev && memcmp(&f->pad[i], prev, sizeof f->pad[i]) == 0;
         sRide.still[i] = PcNetRideStill(sRide.still[i], &f->pad[i], prev,
                                         same && PcNetGlueRiderSlow(game, g.srv->cfg.slotRider[i], kRideIdleSpeed));
@@ -737,6 +742,13 @@ void WriteInputLog(const char* when)
     if (!sLog.path || sLog.replay || !srv || g.lastClosed < 0) {
         return;
     }
+    if (srv->logKeep > 0) {
+        static int sSaid;           // round K2: a world segment keeps no replay (its frame log is trimmed)
+        if (!sSaid++) {
+            fprintf(stderr, "[net] server: no input log (%s): a world segment's frame log is trimmed\n", when);
+        }
+        return;
+    }
     memset(&L, 0, sizeof L);
     snprintf(L.build, sizeof L.build, "%s", SSX3_BUILD_REV);
     snprintf(L.epoch, sizeof L.epoch, "%s", ep && *ep ? ep : "-");
@@ -793,6 +805,9 @@ void WriteInputLog(const char* when)
 void MotionKeep(int t, uint64_t m)
 {
     const int k = t / kNetHashEvery;
+    if (g.srv && g.srv->logKeep > 0) {
+        return;                     // round K2: a world segment writes no input log
+    }
     if (k >= sLog.motionCap) {
         int cap = sLog.motionCap ? sLog.motionCap : 1024;
         while (cap <= k) {
@@ -1527,6 +1542,8 @@ int ClientHeat(PcNetClient* c, struct cGame* game, uint64_t now)
     return 1;
 }
 
+extern "C" int PcCtmServerFrame(void);  // pc/ctm/world.cpp (round K2)
+
 /** The server's part of a frame's entry: the start, then the coming tick's frame. */
 void ServerFrame(struct cGame* game, uint64_t now)
 {
@@ -1537,6 +1554,9 @@ void ServerFrame(struct cGame* game, uint64_t now)
         return;
     }
     PcNetServerPoll(g.srv, now);
+    if (g.srv->logKeep != g.logKeep) {
+        PcNetServerLogKeep(g.srv, g.logKeep);   // round K2: a world segment's window (the race's submit set it)
+    }
     if (g.srv->calledOff) {
         // round R2 (RANKED.md 3.6): a ranked match with fewer players at the go than its descriptor's min_humans (the
         // no-shows logged by the session): called off before tick 0, as the load cap's; the hub re-queues the others
@@ -1586,6 +1606,10 @@ void ServerFrame(struct cGame* game, uint64_t now)
         // closes until the next heat's start, and a client short of the heat's end held under RECONNECTING to it
         PcNetServerResend(g.srv, now);
         return;                     // round OL1a: between heats, or at the next heat's barrier: no tick to close
+    }
+    if (PcCtmServerFrame()) {
+        PcNetServerResend(g.srv, now);  // round K2: a career world segment held (a prompt, the solo pause): no tick
+        return;                         // runs, so none closes (its frozen client sends no inputs for it)
     }
     t = PcRaceTick() + 1;
     if (t <= g.lastClosed) {
@@ -2463,6 +2487,9 @@ void ClientFrame(struct cGame* game, uint64_t now)
     // race's end, a rejoin still loading. Nothing will start: it leaves, as a failed session does, but exits 0.
     // (Round HE: a goodbye between heats ends the match in ClientHeat.)
     int ended = c->state == kNetEnded && !g.started;
+    if (c->logKeep != g.logKeep) {
+        PcNetClientLogKeep(c, g.logKeep);       // round K2: a world segment's window (the race's submit set it)
+    }
     if (c->state == kNetFailed || ended) {
         if (!g.failNs) {
             // round N3A: why, on the screen (the performance overlay's notice) and in the log, for a few seconds
@@ -3241,6 +3268,67 @@ extern "C" int PcNetIsServer(void)
 extern "C" int PcNetSessionOn(void)
 {
     return g.mode != kOff;
+}
+
+/**
+ * Round K2 (pc/ctm, docs/online/CTM3_TECH.md 4.3): this session's frame logs keep the last @p ticks only (a world
+ * segment: no replay, no rejoin from tick 0); 0 keeps all. Called at the race's submit on every machine.
+ */
+extern "C" void PcNetLogKeep(int ticks)
+{
+    pthread_mutex_lock(&g.mu);
+    g.logKeep = ticks > 0 ? ticks : 0;      // (applied at the session's next frame: it may not be open yet)
+    pthread_mutex_unlock(&g.mu);
+    if (ticks > 0 && g.mode != kOff) {
+        fprintf(stderr, "[net] %s: the frame log keeps the last %d ticks (a world segment; no input log)\n",
+                g.mode == kServer ? "server" : "client", ticks);
+    }
+}
+
+/**
+ * Round K2 (pc/ctm/world.cpp): an online career's CAREER message: a client's command to the server (@p slot
+ * ignored), or the server's echo to slot @p slot's client. @return 1 when sent (a session of that kind runs)
+ */
+extern "C" int PcNetCareerSend(int slot, int kind, int arg, int seq, int tick)
+{
+    PcNetCareerMsg m;
+    int sent = 0;
+    m.kind = (uint8_t)kind;
+    m.arg = (uint16_t)arg;
+    m.seq = (uint16_t)seq;
+    m.tick = tick;
+    pthread_mutex_lock(&g.mu);
+    if (g.mode == kClient && g.cli && g.started) {
+        PcNetClientCareer(g.cli, &m, PlatNetNowNs());
+        sent = 1;
+    } else if (g.mode == kServer && g.srv) {
+        PcNetServerCareer(g.srv, slot, &m, PlatNetNowNs());
+        sent = 1;
+    }
+    pthread_mutex_unlock(&g.mu);
+    return sent;
+}
+
+/** Round K2: the next CAREER message received (the server: a command and its slot; a client: an echo). @return 1 */
+extern "C" int PcNetCareerTake(int* slot, int* kind, int* arg, int* seq, int* tick)
+{
+    PcNetCareerMsg m;
+    int got = 0;
+    *slot = -1;
+    pthread_mutex_lock(&g.mu);
+    if (g.mode == kClient && g.cli) {
+        got = PcNetClientCareerTake(g.cli, &m);
+    } else if (g.mode == kServer && g.srv) {
+        got = PcNetServerCareerTake(g.srv, slot, &m);
+    }
+    pthread_mutex_unlock(&g.mu);
+    if (got) {
+        *kind = m.kind;
+        *arg = m.arg;
+        *seq = m.seq;
+        *tick = m.tick;
+    }
+    return got;
 }
 
 /**
