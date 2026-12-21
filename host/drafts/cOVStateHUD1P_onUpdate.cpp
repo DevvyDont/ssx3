@@ -359,6 +359,7 @@ extern "C" void cOVStateHUD1P_onUpdate(void* vself)
         }
     }
 
+    PC_HOOK(career_hud_bank, 1); // PC: a co-op career: the shown rider's Big Challenge (pc/ctm/coopmission.cpp)
     cWScriptMan* ev = TheWScriptMan_A930;
     unsigned id = ev->LocalMissionId;
     if (id != 0xFFFFFFFF && ev->isLocalMissionActive()) {
@@ -370,6 +371,8 @@ extern "C" void cOVStateHUD1P_onUpdate(void* vself)
         if (ev->MissionTrickEnable != 0) self->flags |= 0x6000;
         if (ev->MissionTicksEnable != 0) timer = 2;
     }
+    const int missionTicks = ev->MissionTicks, missionTicksDir = ev->MissionTicksDir; // PC: read with the bank above
+    PC_HOOK(career_hud_bank, 0);
 
     if (self->f3C4 != 0x50) {
         if (!ramp_A930(self->f3C0, 0.01666666753590107f, 1.0f)) {
@@ -403,8 +406,8 @@ extern "C" void cOVStateHUD1P_onUpdate(void* vself)
                 PC_HOOK(net_hud_clock, &t); // PC: online Jam: the local rider's own clock (pc/net/format.cpp)
             }
         } else {
-            warn = ev->MissionTicksDir < 0;
-            t = ev->MissionTicks;
+            warn = missionTicksDir < 0;
+            t = missionTicks;
             self->flags |= 8;
         }
         PC_HOOK(freeroam_hud_clock, &t, &warn); // PC: a multi-rider free ride's session time left (pc/net)

@@ -1189,7 +1189,9 @@ void cRider::cleanupAfterPutAt(int notify)
         ctrl->snap(getAIIndex());
 #endif /* RETAIL_VTABLES */
     }
+    PC_HOOK(career_event_rider, this, 1); // PC: a co-op career: the placed rider's own bank (pc/ctm/coopmission.cpp)
     cWScriptMan_eventReset(cWScriptMan_TheWScriptMan);
+    PC_HOOK(career_event_rider, this, 0);
 }
 #endif
 

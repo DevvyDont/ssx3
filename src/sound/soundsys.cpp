@@ -6030,6 +6030,7 @@ extern "C" int cSSXAudio_SetLastMusicState_D6E0(void* self, int a1) __asm__("cSS
  */
 extern "C" void cSSXAudio_BigChallengeBegin(cSSXAudio* self, int mission)
 {
+    if (PC_HOOK_HANDLED(career_mission_sound, 0)) return; // PC: a co-op career: the challenge's rider's machine (pc/ctm)
     cMusicSys& bank = *self;
     self->mBigChallengeStarting = 0;
     cSSXAudio_WipeoutSlideEnd((cSSXAudio*)self, ((cAI*)cAudioInterface_getAI())->Riders[0]);
@@ -6128,6 +6129,7 @@ struct sSndVtEntD8E0 { short delta; short index; void (*fn)(void*, int); };
  */
 void cSSXAudio::BigChallengeComplete()
 {
+    if (PC_HOOK_HANDLED(career_mission_sound, 1)) return; // PC: a co-op career: the challenge's rider's machine (pc/ctm)
     if (mInBigChallenge != 0) {
         SetMusicState(39);
         mCurBigChallengeType = 0;
@@ -6160,6 +6162,7 @@ struct sSndVtEnt { short delta; short index; void (*fn)(void*, int); };
  */
 void cSSXAudio::BigChallengeFailed(int keep)
 {
+    if (PC_HOOK_HANDLED(career_mission_sound, 2)) return; // PC: a co-op career: the challenge's rider's machine (pc/ctm)
     if (mInBigChallenge != 0) {
         if (keep == 0) {
             MenuSound(0xE);

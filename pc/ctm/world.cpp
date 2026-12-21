@@ -284,6 +284,7 @@ void ApplyLocation(int loc)
     cBENewPlayerInterface_setFirstTimeOnTrack(player, 0, 0, loc);   // the visited flag (loseFocus)
     RebuildPool(loc);
     const int active = WM() ? cWScriptMan_isLocalMissionActive(WM()) : 0;
+    PcCtmMissionLocationLeft(0);    // round K10b: a co-op world ends rider 0's challenge only (coopmission.cpp)
     cWScriptMan_purgeMissions(WM());
     cWScriptMan_setupMissions(WM());
     if (First() && DiagOn() && WM())
@@ -300,7 +301,7 @@ void ApplyLocation(int loc)
  * Round K9: the co-op partner (rider 1, profile 1) enters location @p loc: its record's visited flag and (a station)
  * its last hub, as the location start sets them for rider 0 (ApplyLocation). The race's location, the collectibles'
  * pool and the missions stay the host's (rider 0's): the shared-credit collect finds each instance's own location
- * (pc/ctm/coop.cpp).
+ * (pc/ctm/coop.cpp). Round K10b: its running Big Challenge ends (as rider 0's at its location start).
  */
 void ApplyPartnerLocation(int loc)
 {
@@ -311,6 +312,7 @@ void ApplyPartnerLocation(int loc)
     if (loc >= kHubFirst && loc <= kHubLast)
         cBENewPlayerInterface_setLastHub(player, 1, loc);
     cBENewPlayerInterface_setFirstTimeOnTrack(player, 0, 1, loc);   // the visited flag (loseFocus's, rider 1)
+    PcCtmMissionLocationLeft(1);    // round K10b: its running Big Challenge ends, as rider 0's (coopmission.cpp)
     if (First())
         HostLog("ctm", "AI tick %d: the partner's location %d -> %d (its record: visited%s)", AiTick(), was, loc,
                 loc >= kHubFirst && loc <= kHubLast ? ", the last hub" : "");
@@ -1043,7 +1045,7 @@ extern "C" void PcCtmLocalPause(int open)
         return;
     if (PcCtmCoop())
         return;                             // round K9: co-op: the world runs on under one player's menu (the freeze
-                                            // when both pause: round K12, CTM3.md answer 17)
+                                            // when both pause: round K12, CTM3_TECH.md 11)
     sC.localPause = open != 0;
     if (open) {
         sC.menuSeen = 0;

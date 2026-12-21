@@ -914,7 +914,7 @@ PC_HOOK_DECL_INT(ctm_transport, (int location, int event));
 struct cFEStateLodge;
 PC_HOOK_DECL_INT(ctm_lodge, (struct cFEStateLodge* state, struct cUIThing* widget, unsigned int event));
 PC_HOOK_DECL(ctm_lodge_item, (struct cFEStateLodge* state, struct cUIThing* widget));
-/* Round K9 (pc/ctm/coop.cpp): an online co-op career's world ("career 2"), shared credit (CTM3.md answer 14).
+/* Round K9 (pc/ctm/coop.cpp): an online co-op career's world ("career 2"), shared credit (CTM3_TECH.md 11).
  * career_collect (cWScriptMan::collect, first): nonzero when handled: rider @p rider's take of instance @p instId
  * (pool @p poolId) sets the bit in both careers' records at the instance's own location and pays each career that
  * lacked it. career_collect_keep (cCollectPool_collectInst, profile 0's bit @p bit found): nonzero keeps the instance
@@ -928,8 +928,8 @@ PC_HOOK_DECL_INT(career_collect_keep, (int bit, int poolId));
 PC_HOOK_DECL_INT(career_collect_count, (int poolId, int* out));
 PC_HOOK_DECL(career_awards, (int aiIndex, int on));
 PC_HOOK_DECL(career_hud_location, (int* id));
-/* Round K10 (pc/ctm/coopmission.cpp): an online co-op career's Big Challenges, both riders at once (CTM3.md answer 14;
- * CTM3_TECH.md 11). career_mission_cmd (cWScriptMan::doMissionCmd, first): nonzero with *@p answer when a mission
+/* Round K10 (pc/ctm/coopmission.cpp): an online co-op career's Big Challenges, both riders at once (CTM3_TECH.md 11,
+ * shared credit). career_mission_cmd (cWScriptMan::doMissionCmd, first): nonzero with *@p answer when a mission
  * question (@p cmd 12-16, 19) is answered from the asking rider's own record; with 0 *@p force may be set: the two
  * one-player gates open (S23). career_missions_setup (cWScriptMan::setupMissions, first): nonzero when handled: the
  * missions set up for both riders. career_mission_skip (cWScriptMan::updateWorld, each mission): nonzero skips mission
@@ -946,6 +946,17 @@ PC_HOOK_DECL_INT(career_missions_update, (struct cWScriptMan* wm));
  * world. */
 struct cWScriptMission;
 PC_HOOK_DECL_INT(career_mission_end, (struct cWScriptMission* mission, int pass));
+/* Round K10b (pc/ctm/coopmission.cpp; CTM3_TECH.md 11): career_hud_bank (cOVStateHUD1P::onUpdate, host/drafts, around
+ * its mission reads): @p on 1 puts the shown rider's bank of the mission state in the manager, 0 the held one back
+ * (drawing only; exact). career_mission_sound (cSSXAudio::BigChallengeBegin with @p kind 0, BigChallengeComplete 1,
+ * BigChallengeFailed 2; first): nonzero skips the sound (the challenge's rider is not the one this machine shows).
+ * career_mission_section (cWScriptMan::purgeSection, first): the other bank's processes of section @p section unloaded
+ * too. career_event_rider (cRider::cleanupAfterPutAt, around its reset event): @p on 1 puts @p rider's bank in the
+ * manager outside its pass, 0 the held one back. All inert outside a co-op world. */
+PC_HOOK_DECL(career_hud_bank, (int on));
+PC_HOOK_DECL_INT(career_mission_sound, (int kind));
+PC_HOOK_DECL(career_mission_section, (int section));
+PC_HOOK_DECL(career_event_rider, (struct cRider* rider, int on));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

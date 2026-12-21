@@ -21,7 +21,7 @@ enum {
  * A descriptor's career lines (round K1; absent: all 0, a race as before). Text, written only when on:
  *   career 1                     a career segment: the humans ride their online careers (CTM3_TECH.md 5.2)
  *   career 2                     round K9: a co-op world segment, two humans, each on their own career, with
- *                                shared credit (CTM3.md answer 14: either one's collectible counts for both careers)
+ *                                shared credit (CTM3_TECH.md 11: either one's collectible counts for both careers)
  *   career_rec <slot> <hex64>    that human's career, named by its hash (the career file's, 0x50; one per human)
  *   career_commit <ticks>        a world segment's commit interval (60 or more; absent: kPcCtmCommitDefault)
  */

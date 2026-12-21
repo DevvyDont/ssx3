@@ -24,26 +24,46 @@
 //    A rider's offer of a challenge its own career shows no icon for is dropped.
 //  - updateWorld skips a mission either rider runs (career_mission_skip; the game skips its local one only).
 //  - The offer (the trigger's menu entry) does not pause the shared world (S7): the banks' menu queues are taken at
-//    the tick's end into an offer per rider (simulation state); the owner's machine shows a card, its answer is a
-//    career command the server schedules at a tick (kPcCtmCmdMissionAt; a client that ran past it rolls back), and
-//    the answer runs as the game's own overlay's does (the offer's id as LocalMissionId, startLocalMission or
-//    cancelLocalMission) in the owner's bank. A failed challenge (the menu queue's fail entry) fails in its owner's
-//    bank and is given up as the failed card's "no" does (cancelLocalMission); no retry card in co-op yet.
-//  - Credit to both (answer 14; hook career_mission_end): a pass completes the challenge in each record that lacks
-//    it and pays that career's rider in full (flagEventMissionSuccess, with that career's award targets, K9's banks),
-//    unlocks the next challenge of its chain in each record, and runs the pass script and the world's update once; a
-//    fail makes it available again in its owner's record only.
+//    the tick's end into an offer per rider (simulation state); the owner's machine shows a card (and plays the game's
+//    offer chime), its answer is a career command the server schedules at a tick (kPcCtmCmdMissionAt; a client that
+//    ran past it rolls back), and the answer runs as the game's own overlay's does (the offer's id as LocalMissionId,
+//    startLocalMission or cancelLocalMission) in the owner's bank. A failed challenge (the menu queue's fail entry) fails in its owner's bank as the game's updateUI fails it,
+//    then the retry card is that rider's offer (round K10b): Cross restarts the challenge as the failed card's "yes"
+//    does (restartLocalMission), Triangle or 15 s gives it up as its "no" does (cancelLocalMission).
+//  - Credit to both (CTM3_TECH.md 11, shared credit; hook career_mission_end): a pass completes the challenge in each
+//    record that lacks it and pays that career's rider in full (flagEventMissionSuccess, with that career's award
+//    targets, K9's banks), unlocks the next challenge of its chain in each record, and runs the pass script and the
+//    world's update once; a fail makes it available again in its owner's record only. The partner's alert ("Partner:
+//    Big Challenge complete") shows on the partner's screen when its record was credited.
 //  - The rider-along rule: a process cannot run twice, so a challenge one rider runs is not offered to the other
 //    ("Partner is on this Big Challenge" on that rider's screen); the partner rides along and is credited by the pass.
+// Round K10b (CTM3_TECH.md 11):
+//  - The challenge's HUD per local rider: the HUD's update and its 2D pass read the shown rider's bank (hook
+//    career_hud_bank in host/drafts' cOVStateHUD1P::onUpdate, PcCtmMissionHudBank around onRender2D): goal, count,
+//    height, trick, clock and the mission indicator are each screen's own rider's (drawing only; the swap is exact).
+//  - Sounds per machine (hook career_mission_sound in cSSXAudio's BigChallengeBegin, BigChallengeComplete,
+//    BigChallengeFailed): a challenge's start music, pass jingle and fail sound play on the machine that shows its
+//    rider (the bank the manager holds when the game calls them); the partner's machine stays silent and has the
+//    partner's alert.
+//  - A location change ends only the leaving rider's challenge (PcCtmMissionLocationLeft: rider 0's location start in
+//    pc/ctm/world.cpp's ApplyLocation before its purge, rider 1's in ApplyPartnerLocation), as the game's give-up does
+//    without the rider's reset (End, the world's update, the challenge's music ended on its machine); rider 0's purge
+//    and setup keep rider 1's bank (its running processes, state, offer) and add no second process for its challenge.
+//  - The banks' edge cases: a section unloaded while the other bank holds its processes (hook career_mission_section
+//    in cWScriptMan::purgeSection: they are unlinked and deleted there too, a challenge among them ended); a rider
+//    placed outside its pass (pc/net/freeride.cpp's finish-zone reset: PcCtmMissionEventRider) pushes its reset event
+//    into its own bank; a setup with rider k's bank held is set up as the host's (logged).
+//  - Mission riders' playback: the game's mission rider (cAI::MissionRiders, cAI::initMissionRiders) is the Big
+//    Challenge preview's playback rider only (cPlaybackMan::startPreview / stopPreview are initMissionRiders' only
+//    callers; no running challenge loads one or reads the playback); previews stay refused in a career segment (S21:
+//    a world rewind), so a co-op world has no mission rider, and one loaded would be logged (PcCtmMissionTickEnd).
 // Everything that decides is simulation state: one page in the rollback set and in the state hash (pointers left out
-// of the hash). The cards and notices are per machine.
-// Left for K10b (CTM3_TECH.md 11): the challenge's HUD (goal, clock, points) is the bank the manager holds at the
-// frame's end (rider 0's) on both screens; a timer pass or fail's sounds play on both machines; rider 0's location
-// change sets the missions up again and ends both riders' challenges (logged, no notice); no retry card in co-op;
-// events pushed outside the riders' passes go to rider 0's bank; mission riders (previews) stay refused (S21).
-// Tests (SSX3_CTM_COOP_OFFER="rider:tick:id,...", SSX3_CTM_COOP_ANSWER="yes,no,...", SSX3_CTM_COOP_ANSWER_DELAY,
-// SSX3_CTM_COOP_PASS_TEST="tick0,tick1") and the log (SSX3_CTM_MISSION_LOG=1: the scripts' mission questions and
-// icon calls with their context, each bank's running processes, the icons' drawing per screen).
+// of the hash). The cards, notices, the HUD's swap and the sounds are per machine.
+// Tests (SSX3_CTM_COOP_OFFER="rider:tick:id,...", SSX3_CTM_COOP_ANSWER="yes,no,..." (each rider's offers and retry
+// cards in turn), SSX3_CTM_COOP_ANSWER_DELAY, SSX3_CTM_COOP_PASS_TEST="tick0,tick1", SSX3_CTM_COOP_LEAVE=
+// "rider:tick:location,...": a location start, as a Section gate's) and the log
+// (SSX3_CTM_MISSION_LOG=1: the scripts' mission questions and icon calls with their context, each bank's running
+// processes, the icons' drawing per screen, the HUD's bank per screen, the challenge sounds played or silent).
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -113,6 +133,9 @@ extern "C" void PcNetCardEnd(void);
 extern "C" void PcNetCardText(cOVStateHUD1P* h, int fe, const char* text, float x, float y, int align, float scale,
                               const float argb[4]);
 extern "C" void PcHook_career_awards(int aiIndex, int on);  // pc/ctm/coop.cpp: a career's award targets (K9)
+extern "C" void* cAudioInterface_bxAudio();
+extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float);  // (as pc/ctm/coop.cpp's chime)
+extern "C" void cSSXAudio_BigChallengeFailed(void* audio, int keep);
 extern "C" int cRenderToggles_m_DisableHUD;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cInput_getState(void* input, int state) __asm__("cInput_getState__FPvi");     // input/input.h (as pause.cpp)
@@ -132,7 +155,11 @@ enum {
     kMakeObject = 0,                ///< the world scripts' C functions MakeObjectFunc and HideInstanceFunc
     kHideInstance = 29,
     kUiNext = 122,                  ///< the UI's input states (cFEInput::isNext: Cross; isPrevious: Triangle)
-    kUiPrevious = 123
+    kUiPrevious = 123,
+    kOfferStart = 0,                ///< an offer's kind: the trigger's offer (Start / Decline)
+    kOfferRetry = 1,                ///< round K10b: the failed card's (Retry / Give up)
+    kIconSoundOffer = 4,            ///< cSSXAudio::PlayIconSound's sound at an offer (cGame::updateUI's MenuStart)
+    kSoundBegin = 0, kSoundComplete = 1, kSoundFailed = 2   ///< career_mission_sound's kinds
 };
 const float kNoticeSeconds = 3.0f;
 
@@ -155,6 +182,9 @@ struct MSim {
     int serial[kRiders];            ///< rider k's offers so far (an answer names its offer)
     int along[kRiders];             ///< the last challenge rider k was told the partner runs (-1 none)
     int passes[kRiders], fails[kRiders], credits[kRiders];  ///< this segment: passes by owner, fails, credits by career
+    int offerKind[kRiders];         ///< round K10b: rider k's open offer's kind (kOfferStart, kOfferRetry)
+    int retries[kRiders], ended[kRiders];   ///< round K10b: retries by owner; challenges ended by a location change or
+                                            ///< an unloaded section
     Bank bank[kRiders];
 } __attribute__((aligned(4096)));
 MSim sM;
@@ -193,6 +223,8 @@ struct MCfg {
     int lead;                       ///< the server's lead (kLeadTicks; SSX3_CTM_COOP_LEAD, a test of the late echo)
     int passTest[kRiders];          ///< SSX3_CTM_COOP_PASS_TEST="tick0,tick1": rider k's running challenge passed then
     int offerTest[8][3], offerTests;    ///< SSX3_CTM_COOP_OFFER="rider:tick:id,...": offers made then (as triggers do)
+    int leaveTest[8][3], leaveTests;    ///< round K10b: SSX3_CTM_COOP_LEAVE="rider:tick:location,...": that rider's
+                                        ///< location start then (as a Section gate's Activate: PcCtmWorldActivate)
     int log;                        ///< SSX3_CTM_MISSION_LOG=1: the world scripts' mission calls (probe P3b)
     unsigned int worldCtx;          ///< the mission whose world-update script runs (the log's), -1 none
     unsigned int seenProc[kSeen];
@@ -204,6 +236,12 @@ struct MCfg {
     signed char iconHidden[kIcons]; ///< the log's: the last drawing decision per icon (-1 none yet)
     int icons;
     int iconRider;                  ///< the rider a world script's IsShowIcon answered for (its next questions')
+    // round K10b (per machine)
+    int hudWas;                     ///< the bank held before career_hud_bank's swap (-1: no swap open)
+    int eventWas;                   ///< the bank held before career_event_rider's swap (-1: none open)
+    int soundOwner;                 ///< a challenge's rider for the sound hook when its bank is not held (-1: the held)
+    unsigned int hudLogged;         ///< the log's: the challenge the HUD last showed
+    int missionRiders;              ///< mission riders seen loaded (a co-op world never has one: logged once)
 };
 MCfg sC;
 
@@ -298,6 +336,15 @@ cWScriptProcess* ActiveOf(int b)
     return b == sM.cur ? WM()->ActiveList.List : sM.bank[b].active;
 }
 
+/** Round K10b: rider @p b's bank runs a process of id @p id. */
+bool Runs(int b, unsigned int id)
+{
+    for (const cWScriptProcess* p = ActiveOf(b); p; p = p->Next)
+        if (p->ProcessId == id)
+            return true;
+    return false;
+}
+
 /** A notice for rider @p rider's machine (shown there once its tick is confirmed). */
 void Notify(int rider, const char* text)
 {
@@ -326,6 +373,19 @@ void MissionName(unsigned int id, char* out, int size)
 
 // ---- the offers and their answers ------------------------------------------------------------------------------
 
+/** Opens offer @p kind of challenge @p id to rider @p b (simulation state: its card on that rider's machine). */
+void OpenOffer(int b, unsigned int id, int kind)
+{
+    sM.offer[b] = (int)id;
+    sM.offerKind[b] = kind;
+    sM.offerTick[b] = Tick();
+    sM.serial[b] = (sM.serial[b] + 1) & 0x7F;
+    // the game's chime at its card (cGame::updateUI's MenuStart), on the owner's machine only; every run of the tick
+    // alike (no First(): a re-simulation's call matches the first run's in pc/net/sndseam.cpp, as the game's sounds)
+    if (b == PcNetViewRider() && kind == kOfferStart && cAudioInterface_bxAudio())
+        cSSXAudio_PlayIconSound(cAudioInterface_bxAudio(), kIconSoundOffer, 0, 1.0f);
+}
+
 /** The trigger's offer of challenge @p id to rider @p b (its bank's menu entry). */
 void Offer(int b, unsigned int id)
 {
@@ -352,9 +412,7 @@ void Offer(int b, unsigned int id)
     }
     if (sM.offer[b] >= 0)
         return;                             // (the first offer stands until answered)
-    sM.offer[b] = (int)id;
-    sM.offerTick[b] = Tick();
-    sM.serial[b] = (sM.serial[b] + 1) & 0x7F;
+    OpenOffer(b, id, kOfferStart);
     if (First()) {
         char name[48];
         MissionName(id, name, sizeof name);
@@ -363,24 +421,37 @@ void Offer(int b, unsigned int id)
     }
 }
 
-/** A challenge failed in rider @p b's bank (its menu entry): failed there, then given up as the failed card's "no". */
+/**
+ * A challenge failed in rider @p b's bank (its menu entry): failed there as the game's updateUI fails it (the Fail
+ * command: the record's available flag, the fail script, the fail sound), then the retry card is rider @p b's offer.
+ */
 void Failed(int b, unsigned int id)
 {
     cWScriptMan* wm = WM();
     const int was = sM.cur;
     SwitchTo(b);
     wm->doMissionCmd(id, kMissionCmd_Fail, b);
+    wm->LocalMissionId = id;                // (the card's mission, as the game's: still the local one)
+    SwitchTo(was);
+    sM.fails[b]++;
+    OpenOffer(b, id, kOfferRetry);          // (replaces nothing: a rider running a challenge has no offer open)
+    if (First())
+        HostLog("ctm", "co-op: rider %d's Big Challenge %u failed at tick %d: the retry card (offer %d; the world runs "
+                "on)", b, id, Tick(), sM.serial[b]);
+}
+
+/** Rider @p b's challenge @p id given up as the failed card's "no" does (its bank: cancelLocalMission). */
+void GiveUp(int b, unsigned int id)
+{
+    cWScriptMan* wm = WM();
+    const int was = sM.cur;
+    SwitchTo(b);
     wm->LocalMissionId = id;
     wm->cancelLocalMission();
     SwitchTo(was);
-    sM.fails[b]++;
-    if (First())
-        HostLog("ctm", "co-op: rider %d's Big Challenge %u failed at tick %d (given up: no retry card in co-op)", b, id,
-                Tick());
-    Notify(b, "Big Challenge failed");
 }
 
-/** The banks' menu queues taken: offers and fails (the game's updateState would pause the shared world for them). */
+/** The banks' menu queues taken: offers and fails (the game's updateUI would pause the shared world for them). */
 void Drain()
 {
     for (int b = 0; b < kRiders; b++) {
@@ -396,10 +467,14 @@ void Drain()
     }
     for (int b = 0; b < kRiders; b++)
         if (sM.offer[b] >= 0 && Tick() - sM.offerTick[b] >= kOfferTicks) {
-            if (First())
-                HostLog("ctm", "co-op: rider %d's offer of Big Challenge %d not answered in %d ticks: declined", b,
-                        sM.offer[b], kOfferTicks);
+            const unsigned int id = (unsigned int)sM.offer[b];
             sM.offer[b] = -1;
+            if (First())
+                HostLog("ctm", "co-op: rider %d's %s of Big Challenge %u not answered in %d ticks: %s", b,
+                        sM.offerKind[b] == kOfferRetry ? "retry card" : "offer", id, kOfferTicks,
+                        sM.offerKind[b] == kOfferRetry ? "given up" : "declined");
+            if (sM.offerKind[b] == kOfferRetry)
+                GiveUp(b, id);
         }
 }
 
@@ -409,12 +484,28 @@ void Apply(int slot, int yes, int serial)
     if (slot < 0 || slot >= kRiders || sM.offer[slot] < 0 || sM.serial[slot] != serial) {
         if (First())
             HostLog("ctm", "co-op: rider %d's answer to offer %d at tick %d: no such offer open (dropped)", slot,
-                    serial,
-                    Tick());
+                    serial, Tick());
         return;
     }
     const unsigned int id = (unsigned int)sM.offer[slot];
     sM.offer[slot] = -1;
+    cWScriptMan* wm = WM();
+    if (sM.offerKind[slot] == kOfferRetry) {    // as the failed card's yes / no (cOVState_BIGCHALLENGE_FAIL)
+        const int was = sM.cur;
+        SwitchTo(slot);
+        wm->LocalMissionId = id;
+        if (yes)
+            wm->restartLocalMission();
+        else
+            wm->cancelLocalMission();
+        SwitchTo(was);
+        if (yes)
+            sM.retries[slot]++;
+        if (First())
+            HostLog("ctm", "co-op: rider %d %s Big Challenge %u at tick %d", slot, yes ? "retried" : "gave up", id,
+                    Tick());
+        return;
+    }
     if (yes && LocalOf(1 - slot) == id) {
         sM.along[slot] = (int)id;
         if (First())
@@ -423,7 +514,6 @@ void Apply(int slot, int yes, int serial)
         Notify(slot, "Partner is on this Big Challenge");
         return;
     }
-    cWScriptMan* wm = WM();
     const int was = sM.cur;
     SwitchTo(slot);
     wm->LocalMissionId = id;                // as the offer overlay's Yes / No (cOVState_BIGCHALLENGE_START)
@@ -718,6 +808,8 @@ extern "C" void PcCtmMissionBegin(int on)
         sC.answeredSerial[b] = -1;
     }
     sC.lastSeq[kRiders] = -1;
+    sC.hudWas = sC.eventWas = sC.soundOwner = -1;
+    sC.hudLogged = 0xFFFFFFFFu;
     const char* lg = getenv("SSX3_CTM_MISSION_LOG");
     sC.log = (lg && atoi(lg) > 0) || log;
     if (!on)
@@ -736,6 +828,13 @@ extern "C" void PcCtmMissionBegin(int on)
             t[2] = (int)id;
             sC.offerTests++;
         }
+        o = strchr(o, ',');
+        o = o ? o + 1 : 0;
+    }
+    for (const char* o = getenv("SSX3_CTM_COOP_LEAVE"); o && *o && sC.leaveTests < 8;) {
+        int* t = sC.leaveTest[sC.leaveTests];
+        if (sscanf(o, "%d:%d:%d", &t[0], &t[1], &t[2]) == 3 && t[0] >= 0 && t[0] < kRiders)
+            sC.leaveTests++;
         o = strchr(o, ',');
         o = o ? o + 1 : 0;
     }
@@ -817,6 +916,21 @@ extern "C" void PcCtmMissionTickEnd(struct cGame* game)
         }
     Drain();
     sC.worldCtx = 0xFFFFFFFFu;
+    for (int i = 0; i < sC.leaveTests; i++)    // a test: a rider's location start (applied at the next tick's end)
+        if (sC.leaveTest[i][1] == Tick()) {
+            if (First())
+                HostLog("ctm", "SSX3_CTM_COOP_LEAVE: rider %d enters location %d at tick %d (a test)", sC.leaveTest[i][0],
+                        sC.leaveTest[i][2], Tick());
+            PcCtmWorldActivate(sC.leaveTest[i][0], sC.leaveTest[i][2]);
+        }
+    // mission riders: the preview's playback rider only (cPlaybackMan::startPreview / stopPreview); previews are refused
+    // in a career segment (S21), and cAI::update with one loaded runs Players[0] and it only (rider 1 would stop)
+    const cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    if (ai && ai->NumberOfMissionRidersLoaded > 0 && !sC.missionRiders && First()) {
+        sC.missionRiders = ai->NumberOfMissionRidersLoaded;
+        HostLog("ctm", "co-op: %d mission rider(s) loaded at tick %d (a preview's playback; never expected in a co-op "
+                "world: cAI::update would run rider 0 and the mission rider only)", sC.missionRiders, Tick());
+    }
 }
 
 extern "C" int PcCtmMissionSkip(unsigned int id)
@@ -909,51 +1023,62 @@ extern "C" int PcHook_career_missions_setup(struct cWScriptMan* wm)
 {
     if (!On())
         return 0;
-    if (sM.ready)                           // the other bank's running processes (purgeMissions took the manager's)
-        for (int b = 0; b < kRiders; b++)
-            if (b != sM.cur && sM.bank[b].active) {
-                struct { cWScriptProcess* List; } tmp = {sM.bank[b].active};   // (a cProcessList of the bank's)
-                cProcessList_deleteAll(&tmp);
-                sM.bank[b].active = 0;
-            }
-    if (sM.cur != 0) {                      // (never expected: setups run at rest)
-        HostLog("ctm", "co-op: the missions set up with rider %d's bank held: taken as the host's", sM.cur);
+    // Round K10b: a setup again (rider 0's location start: PcCtmMissionLocationLeft(0) ended its challenge before the
+    // purge) keeps rider 1's bank whole: its state, its local mission, its running processes, its offer.
+    const bool again = sM.ready;
+    if (again && sM.cur != 0) {             // (never expected: setups run at rest, rider 0's bank held)
+        const int c = sM.cur;
+        HostLog("ctm", "co-op: the missions set up again with rider %d's bank held: its processes went with the purge",
+                c);
+        Store(c);
+        sM.bank[c].active = 0;
+        sM.bank[c].localId = 0xFFFFFFFFu;
+        sM.bank[c].localCmd = 0;
+        Load(0);
+        cProcessList_deleteAll(&wm->ActiveList);    // (rider 0's, stored: not the purge's)
         sM.cur = 0;
     }
-    for (int b = 0; b < kRiders; b++)       // (a location change's purge ends a running challenge: K10b's notice)
-        if (sM.ready && LocalOf(b) != 0xFFFFFFFFu)
-            HostLog("ctm", "co-op: rider %d's Big Challenge %u ended by the missions' setup (rider 0's location)",
-                    b, LocalOf(b));
+    if (again && wm->LocalMissionId != 0xFFFFFFFFu && First())
+        HostLog("ctm", "co-op: rider 0's Big Challenge %u ended by the missions' setup (rider 0's location)",
+                wm->LocalMissionId);
     sM.ready = 0;
-    wm->LocalMissionId = 0xFFFFFFFFu;       // (purgeMissions deleted every process: no challenge runs)
+    wm->LocalMissionId = 0xFFFFFFFFu;       // (purgeMissions deleted the manager's processes: rider 0 runs none)
     wm->LocalMissionCmd = 0;
-    Store(0);                               // the purged manager: both banks' start
-    sM.bank[1] = sM.bank[0];
-    sM.bank[1].active = 0;
-    cWScriptManState* s1 = &sM.bank[1].state;
-    s1->Being = 1;
-    ((tWScriptEventList*)s1->Events)->NumEvents = 0;
-    s1->MissionMenuQueue.Current = s1->MissionMenuQueue.Next = 0;
+    Store(0);                               // the purged manager: rider 0's bank (both banks' at the first setup)
+    if (!again) {
+        sM.bank[1] = sM.bank[0];
+        sM.bank[1].active = 0;
+        cWScriptManState* s1 = &sM.bank[1].state;
+        s1->Being = 1;
+        ((tWScriptEventList*)s1->Events)->NumEvents = 0;
+        s1->MissionMenuQueue.Current = s1->MissionMenuQueue.Next = 0;
+    }
     sM.bank[0].state.Being = 0;
     Load(0);
     sM.cur = 0;
     sM.ready = 1;
-    for (int b = 0; b < kRiders; b++)
-        sM.offer[b] = -1;
+    sM.offer[0] = -1;
+    if (!again)
+        sM.offer[1] = -1;
     // cWScriptMan::setupMissions with its one-player gate open for the co-op world's two humans (S23)
     cPlaybackMan_purgeLocation(SSXApp->Game->PlaybackMan);
-    int n = 0;
+    int n = 0, kept = 0;
     const int sections = (int)wm->World->m_pWorldCache->m_WorldView.getNumSections();
     for (int i = 0; i < sections; i++) {
         const int cnt = wm->World->getNumMissionScripts(i);
         tWScriptMissionData* defs = (tWScriptMissionData*)(unsigned long)wm->World->getMissionScripts(i);
-        for (int j = 0; j < cnt; j++, n++)
+        for (int j = 0; j < cnt; j++, n++) {
+            if (again && Runs(1, defs[j].ProcessId)) {
+                kept++;                     // (rider 1 runs it: its process stays in its bank, no second one)
+                continue;
+            }
             cWScriptMan_addProcess1(wm, i, &defs[j], (i << 16) + i, 0);
+        }
     }
     cPlaybackMan_initLocation(SSXApp->Game->PlaybackMan, ((tBELocationDB*)cBENewRaceInterface_getLocation())->fileName);
     cWScriptMan_updateWorld(wm);
-    HostLog("ctm", "co-op: %d Big Challenges set up at location %d for both riders (a bank each)", n,
-            PcCtmWorldRiderLocation(0));
+    HostLog("ctm", "co-op: %d Big Challenges set up at location %d for both riders (a bank each)%s", n,
+            PcCtmWorldRiderLocation(0), kept ? "; rider 1's running one kept in its bank" : "");
     return 1;
 }
 
@@ -1103,6 +1228,149 @@ extern "C" int PcCtmMissionClientEcho(int kind, int arg, int seq, int tick)
     return 1;
 }
 
+extern "C" void PcHook_career_hud_bank(int on)
+{
+    if (!sC.on || !On() || !sM.ready)
+        return;
+    if (!on) {
+        if (sC.hudWas >= 0)
+            SwitchTo(sC.hudWas);
+        sC.hudWas = -1;
+        return;
+    }
+    const int view = PcNetViewRider();
+    if (sC.hudWas >= 0 || sC.inUpdate || view < 0 || view >= kRiders || view == sM.cur)
+        return;
+    sC.hudWas = sM.cur;                     // (the swap is exact: Store and Load copy the bank both ways)
+    SwitchTo(view);
+    if (sC.log && WM()->LocalMissionId != sC.hudLogged) {
+        sC.hudLogged = WM()->LocalMissionId;
+        HostLog("ctm", "mission log: tick %d: the HUD shows rider %d's bank (Big Challenge %d)", Tick(), view,
+                (int)sC.hudLogged);
+    }
+}
+
+extern "C" void PcCtmMissionHudBank(struct cUIState* state, int on)
+{
+    static int hud;
+    if (!sC.on || !On() || !state)
+        return;
+    if (!hud)
+        hud = GetHashValue32("hud");
+    if (state->mHashName == hud)
+        PcHook_career_hud_bank(on);
+}
+
+extern "C" int PcHook_career_mission_sound(int kind)
+{
+    if (!sC.on || !On() || !sM.ready)
+        return 0;
+    const int owner = sC.soundOwner >= 0 ? sC.soundOwner : sM.cur;
+    const int view = PcNetViewRider();
+    const int skip = view >= 0 && view < kRiders && owner != view;     // (per machine: every run of a tick alike)
+    if (sC.log && First())
+        HostLog("ctm", "mission log: tick %d: rider %d's Big Challenge %s sound: %s here (this machine shows rider %d)",
+                Tick(), owner, kind == kSoundBegin ? "start" : kind == kSoundComplete ? "complete" : "end",
+                skip ? "silent" : "played", view);
+    return skip;
+}
+
+extern "C" void PcHook_career_mission_section(int section)
+{
+    if (!On() || !sM.ready)
+        return;
+    for (int b = 0; b < kRiders; b++) {
+        const bool held = b == sM.cur;
+        const unsigned int id = LocalOf(b);
+        bool local = false;
+        int n = 0;
+        if (held) {                         // the game's own unload takes the held bank's: its local one noted only
+            for (const cWScriptProcess* p = WM()->ActiveList.List; p; p = p->Next)
+                local |= p->SectionId == (unsigned int)section && p->ProcessId == id;
+        } else {
+            for (cWScriptProcess** pp = &sM.bank[b].active; *pp;) {   // (unlinked, then deleted as the game's)
+                cWScriptProcess* p = *pp;
+                if (p->SectionId != (unsigned int)section) {
+                    pp = &p->Next;
+                    continue;
+                }
+                *pp = p->Next;
+                local |= p->ProcessId == id;
+                delete p;
+                n++;
+            }
+        }
+        if (!local && !n)
+            continue;
+        if (local) {                        // its challenge's process went: the challenge ends there (no reset)
+            if (held)
+                WM()->LocalMissionId = 0xFFFFFFFFu;
+            else
+                sM.bank[b].localId = 0xFFFFFFFFu;
+            sM.ended[b]++;
+            sC.soundOwner = b;
+            cSSXAudio_BigChallengeFailed(cAudioInterface_bxAudio(), 1);    // (its music, on its machine)
+            sC.soundOwner = -1;
+            Notify(b, "Big Challenge ended");
+        }
+        if (First())
+            HostLog("ctm", "co-op: section %d unloaded at tick %d: rider %d's bank %s%s", section, Tick(), b,
+                    held ? "(held: the game's unload)" : "", local ? "; its running Big Challenge ended" : "");
+    }
+}
+
+extern "C" void PcHook_career_event_rider(struct cRider* rider, int on)
+{
+    if (!On() || !sM.ready || sC.inUpdate)
+        return;                             // (in the scripts' update the bank's own rider is placed: no swap there)
+    if (!on) {
+        if (sC.eventWas >= 0)
+            SwitchTo(sC.eventWas);
+        sC.eventWas = -1;
+        return;
+    }
+    const int idx = rider ? rider->mAIIndex : -1;
+    if (sC.eventWas >= 0 || idx < 0 || idx >= kRiders || idx == sM.cur)
+        return;                             // (in its pass: its bank is held)
+    sC.eventWas = sM.cur;
+    SwitchTo(idx);
+}
+
+extern "C" void PcCtmMissionLocationLeft(int rider)
+{
+    cWScriptMan* wm = WM();
+    if (!On() || !sM.ready || !wm || rider < 0 || rider >= kRiders || sC.inUpdate)
+        return;
+    const int was = sM.cur;
+    if (sM.offer[rider] >= 0) {
+        const bool retry = sM.offerKind[rider] == kOfferRetry;
+        if (First())
+            HostLog("ctm", "co-op: rider %d left its location at tick %d: its %s of Big Challenge %d gone", rider,
+                    Tick(), retry ? "retry card" : "offer", sM.offer[rider]);
+        sM.offer[rider] = -1;
+        if (retry) {                        // (the failed one stayed the local mission, as the card's: given up, no reset)
+            SwitchTo(rider);
+            wm->LocalMissionId = 0xFFFFFFFFu;
+            SwitchTo(was);
+        }
+    }
+    const unsigned int id = LocalOf(rider);
+    if (id == 0xFFFFFFFFu || !Runs(rider, id))
+        return;
+    SwitchTo(rider);                        // as the give-up's command (kLocalMissionCmd_Cancel), without its reset:
+    wm->doMissionCmd(id, kMissionCmd_End, rider);   // the rider rides on into its new location
+    wm->LocalMissionId = 0xFFFFFFFFu;
+    wm->LocalMissionCmd = kLocalMissionCmd_None;
+    cWScriptMan_updateWorld(wm);
+    cSSXAudio_BigChallengeFailed(cAudioInterface_bxAudio(), 1);    // its music ended, no fail sound (its machine)
+    SwitchTo(was);
+    sM.ended[rider]++;
+    if (First())
+        HostLog("ctm", "co-op: rider %d left its location at tick %d: its Big Challenge %u ended (the partner's bank "
+                "untouched)", rider, Tick(), id);
+    Notify(rider, "Big Challenge ended");
+}
+
 extern "C" int PcCtmMissionCardOpen(void)
 {
     const int view = PcNetViewRider();
@@ -1129,8 +1397,13 @@ extern "C" void PcCtmMissionHudRender(struct cUIState* state)
     if (sM.offer[view] >= 0) {
         char name[48];
         MissionName((unsigned int)sM.offer[view], name, sizeof name);
-        snprintf(line[lines++], sizeof line[0], "Big Challenge: %s", name);
-        snprintf(line[lines++], sizeof line[0], "Cross: Start   Triangle: Decline");
+        if (sM.offerKind[view] == kOfferRetry) {    // round K10b: the failed card's (cOVState_BIGCHALLENGE_FAIL)
+            snprintf(line[lines++], sizeof line[0], "Big Challenge failed: %s", name);
+            snprintf(line[lines++], sizeof line[0], "Cross: Retry   Triangle: Give up");
+        } else {
+            snprintf(line[lines++], sizeof line[0], "Big Challenge: %s", name);
+            snprintf(line[lines++], sizeof line[0], "Cross: Start   Triangle: Decline");
+        }
     }
     Notice* show = 0;
     for (int i = 0; i < sC.notices && !show; i++) {

@@ -1,5 +1,5 @@
 // pc/ctm/coopmission.h: online Conquer the Mountain, co-op Big Challenges: both riders at once, credited to both
-// (round K10, 2026-12-21; docs/online/CTM3_TECH.md 11, shared credit). Host build only; behind the race
+// (rounds K10 and K10b, 2026-12-21; docs/online/CTM3_TECH.md 11, shared credit). Host build only; behind the race
 // descriptor's "career 2" (a co-op world segment): inert without it.
 #ifndef PC_CTM_COOPMISSION_H
 #define PC_CTM_COOPMISSION_H
@@ -52,6 +52,19 @@ int PcCtmMissionCardOpen(void);
 
 /** After the HUD's onRender2D (PcCtmCoopHudRender): the offer card and the notices on this machine's HUD. */
 void PcCtmMissionHudRender(struct cUIState* state);
+
+/**
+ * Round K10b: around the HUD's onRender2D (host/gfx/uigroups.cpp's render2D, @p on 1 before, 0 after): the HUD state's
+ * 2D pass reads the shown rider's bank of the mission state (its challenge's goal, points, count, height, trick).
+ */
+void PcCtmMissionHudBank(struct cUIState* state, int on);
+
+/**
+ * Round K10b: rider @p rider leaves its location (pc/ctm/world.cpp: rider 0's location start before its purge, rider
+ * 1's ApplyPartnerLocation; a tick's end, every machine): that rider's running challenge ends as the give-up ends it
+ * (without the rider's reset), its open offer or retry card goes; the other rider's bank is untouched.
+ */
+void PcCtmMissionLocationLeft(int rider);
 
 struct cMoveNode;
 /**

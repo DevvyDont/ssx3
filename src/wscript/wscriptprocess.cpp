@@ -1482,6 +1482,7 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_purgeSection);
  */
 void cWScriptMan::purgeSection(int section)
 {
+    PC_HOOK(career_mission_section, section); // PC: a co-op career: the other rider's bank's processes too (pc/ctm)
     IdleList.unloadSection(section);
     ActiveList.unloadSection(section);
     AddList.unloadSection(section);

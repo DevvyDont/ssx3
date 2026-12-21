@@ -3,7 +3,7 @@
 // co-op world segment: two humans, rider 0 on the host's career in profile 0, rider 1 on the partner's in profile 1):
 // without it every hook here answers "not handled" and nothing changes.
 //
-// The user's answer 14 (CTM3.md): each player rides and plays on their own, and whatever either one collects counts
+// Shared credit (CTM3_TECH.md 11): each player rides and plays on their own, and whatever either one collects counts
 // for both careers (a co-op 100 % run), with an alert to the partner. The game has one write site for a collectible,
 // cWScriptMan::collect (the script's Collect: the pool's bit in profile 0's record at the race's location, the pickup
 // chime, the taker's cash event); here, in a co-op world (hook career_collect):
@@ -429,8 +429,10 @@ extern "C" int PcHook_career_collect(int rider, int poolId, int inst)
                 id, rider, Tick(), NodeType(id), loc, bit, found ? "its pool" : "in NO pool",
                 found ? (int)HasBit(Record(0), loc, bit) : -1, found ? (int)HasBit(Record(1), loc, bit) : -1);
     }
-    if (rider == PcNetViewRider() && First())
-        cSSXAudio_PlayIconSound(cAudioInterface_bxAudio(), 5, 0, 1.0f);   // the game's chime, the own take only
+    // the game's chime, the own take only; every run of the tick alike (round K10b: no First(), so a re-simulation's
+    // call matches the first run's in pc/net/sndseam.cpp rather than undoing it: a rollback cut the chime)
+    if (rider == PcNetViewRider())
+        cSSXAudio_PlayIconSound(cAudioInterface_bxAudio(), 5, 0, 1.0f);
     const int peak = found ? cBELibrary_locationDB[loc].segmentID : cBENewRaceInterface_newRace.iLocationIdx >= 0
                      ? cBELibrary_locationDB[cBENewRaceInterface_newRace.iLocationIdx].segmentID : 0;
     const int cash = cBEEconInterface_getCollectableCash(cBE_getInterface_Fv(cBE_getBE(), 11), peak);
