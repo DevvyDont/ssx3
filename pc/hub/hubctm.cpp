@@ -81,6 +81,7 @@ struct HandOff {
     PcHubCtm seg;               ///< ... it (its connect token until handed on)
     int fileReq;                ///< the career file's download (0: none)
     int fileError;              ///< its answer (-1: none yet)
+    int fetches;                ///< round K9: downloads for this segment (a co-op segment's two careers)
     int session, handed;        ///< the session and segment last handed to the race hand-off
     int back;                   ///< segments this process came back from (hub_return)
     bool racing;                ///< a segment's game module was started (its return is a segment's)
@@ -202,8 +203,17 @@ void HandOn()
         Fail("the career file is not readable");
         return;
     }
-    const int given = PcCtmProvide(0, data, (int)n);
+    int given = PcCtmProvide(0, data, (int)n);
     free(data);
+    if (given && gHo.seg.segCareer2[0]) {       // round K9: a co-op segment: the partner's career in slot 1 too
+        data = 0;
+        if (!CachedCareer(gHo.seg.segCareer2, &data, &n)) {
+            Fail("the career file is not readable");
+            return;
+        }
+        given = PcCtmProvide(1, data, (int)n);
+        free(data);
+    }
     if (!given) {
         Fail("the career file is too large");
         return;
@@ -247,6 +257,7 @@ void PcHubCtmHeard(const PcHubCtm& s)
     gHo.pending = true;
     gHo.step = kIdle;
     gHo.fileReq = 0;
+    gHo.fetches = 0;
     HostLog("hub", "career: segment %d of session %d is up (%s at location %d)", s.number, s.id,
             s.kind == kPcHubCtmEvent ? "an event" : "the world", s.location);
 }
@@ -414,25 +425,34 @@ void PcHubCtmFrame(void)
         return;                             // (a segment's game module or its session still runs: wait for its end)
     if (gHo.step == kIdle) {
         char path[kSaveFsPathMax + 80];
-        if (!CachePath(gHo.seg.segCareer, path, sizeof path)) {
-            Fail("the segment names no career");
+        const char* need[2] = {gHo.seg.segCareer, gHo.seg.segCareer2};  // (round K9: a co-op segment's two)
+        for (int i = 0; i < 2; i++) {
+            if (i && !need[i][0])
+                break;
+            if (!CachePath(need[i], path, sizeof path)) {
+                Fail("the segment names no career");
+                return;
+            }
+            SaveFsInfo info;
+            if (SaveFsStat(path, &info) == 0 && CachedCareer(need[i]))
+                continue;
+            if (++gHo.fetches > 4) {
+                Fail("the career file did not come");
+                return;
+            }
+            gHo.fileError = -1;
+            gHo.fileReq = PcHubCareerFileGet(need[i], path);
+            gHo.step = kFile;
             return;
         }
-        SaveFsInfo info;
-        if (SaveFsStat(path, &info) == 0 && CachedCareer(gHo.seg.segCareer)) {
-            HandOn();
-            return;
-        }
-        gHo.fileError = -1;
-        gHo.fileReq = PcHubCareerFileGet(gHo.seg.segCareer, path);
-        gHo.step = kFile;
+        HandOn();
         return;
     }
     if (gHo.step == kFile && gHo.fileError >= 0) {
         if (gHo.fileError)
             Fail("the career file did not come");
         else
-            HandOn();
+            gHo.step = kIdle;               // (the next career, or the hand-off: round K9)
     }
 }
 

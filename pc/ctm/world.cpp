@@ -122,6 +122,7 @@ struct WSim {
     int on;
     int loc;                        ///< the race's location as the career follows it
     int pendLoc;                    ///< the rider's Activate this tick (-1: none): applied at the tick's end
+    int loc1, pendLoc1;             ///< round K9: the co-op partner's (rider 1's) location and its Activate
     int boundary, boundaryArg, boundaryLoc, boundaryTick;   ///< the segment's boundary request (0: none)
     int locChanges;
     int n;                          ///< instances recorded
@@ -292,6 +293,26 @@ void ApplyLocation(int loc)
                 "the collectibles' pool %d instances, the missions set up again%s)", AiTick(), was, loc,
                 loc >= kHubFirst && loc <= kHubLast ? ", the last hub" : "", WM() ? WM()->CollectPools[0].NumInstIds
                 : -1, active ? "; a Big Challenge ran: purged, as offline" : "");
+}
+
+/**
+ * Round K9: the co-op partner (rider 1, profile 1) enters location @p loc: its record's visited flag and (a station)
+ * its last hub, as the location start sets them for rider 0 (ApplyLocation). The race's location, the collectibles'
+ * pool and the missions stay the host's (rider 0's): the shared-credit collect finds each instance's own location
+ * (pc/ctm/coop.cpp).
+ */
+void ApplyPartnerLocation(int loc)
+{
+    const int was = sW.loc1;
+    sW.loc1 = loc;
+    sW.locChanges++;
+    void* player = cBE_getInterface_Fv(cBE_getBE(), 1);
+    if (loc >= kHubFirst && loc <= kHubLast)
+        cBENewPlayerInterface_setLastHub(player, 1, loc);
+    cBENewPlayerInterface_setFirstTimeOnTrack(player, 0, 1, loc);   // the visited flag (loseFocus's, rider 1)
+    if (First())
+        HostLog("ctm", "AI tick %d: the partner's location %d -> %d (its record: visited%s)", AiTick(), was, loc,
+                loc >= kHubFirst && loc <= kHubLast ? ", the last hub" : "");
 }
 
 const char* BoundaryName(int kind)
@@ -627,6 +648,8 @@ extern "C" void PcCtmWorldBegin(int on, int humans, int location)
     memset(&sC, 0, sizeof sC);
     sW.loc = -1;
     sW.pendLoc = -1;
+    sW.loc1 = -1;
+    sW.pendLoc1 = -1;
     sC.sectionWs = -1;
     sC.sectionLoc = -1;
     sC.wantFreezeAt = -1;
@@ -641,6 +664,7 @@ extern "C" void PcCtmWorldBegin(int on, int humans, int location)
     sW.on = 1;
     sC.authority = !PcNetSessionOn() || PcNetIsServer();
     sW.loc = location;
+    sW.loc1 = humans > 1 ? location : -1;  // round K9: the co-op partner starts where its host does
     sC.promptTest = getenv("SSX3_CTM_PROMPT");
     const char* lim = getenv("SSX3_CTM_PAUSE_LIMIT");       // a test: the pause's limit in seconds
     sC.pauseLimitS = lim && atoi(lim) > 0 ? atoi(lim) : kPauseLimitS;
@@ -720,9 +744,22 @@ extern "C" int PcCtmBoundaryDue(char* why, int size)
 
 extern "C" void PcCtmWorldActivate(int rider, int location)
 {
-    if (!PcCtmWorldOn() || rider != 0 || location < 0 || location >= kLocations)
+    if (!PcCtmWorldOn() || location < 0 || location >= kLocations)
         return;
-    sW.pendLoc = location;
+    if (rider == 0)
+        sW.pendLoc = location;
+    else if (rider == 1 && PcCtmCoop())
+        sW.pendLoc1 = location;             // round K9: the co-op partner's own location (its record's)
+}
+
+extern "C" int PcCtmWorldRiderLocation(int rider)
+{
+    return !PcCtmWorldOn() ? -1 : rider == 0 ? sW.loc : rider == 1 && PcCtmCoop() ? sW.loc1 : -1;
+}
+
+extern "C" int PcCtmWorldPoolOf(int location, unsigned int* ids)
+{
+    return PcCtmWorldOn() && location >= 0 && location < kLocations ? PoolOf(location, -1, ids) : 0;
 }
 
 extern "C" void PcCtmWorldTickEnd(struct cGame* game)
@@ -733,6 +770,9 @@ extern "C" void PcCtmWorldTickEnd(struct cGame* game)
     if (sW.pendLoc >= 0 && sW.pendLoc != sW.loc)
         ApplyLocation(sW.pendLoc);
     sW.pendLoc = -1;
+    if (sW.pendLoc1 >= 0 && sW.pendLoc1 != sW.loc1)
+        ApplyPartnerLocation(sW.pendLoc1);  // round K9: the co-op partner's record (its visited flag, last hub)
+    sW.pendLoc1 = -1;
     if (sC.offerAt >= 0 && Tick() == sC.offerAt && WM() && WM()->World) {
         // the test: the first Big Challenge of the rider's location offered, as its trigger script does (every
         // machine at this tick: simulation)
@@ -773,6 +813,10 @@ extern "C" void PcCtmCollectSection(int ws, struct cCollectPool* pool)
     // else the lowest location with the section (a location left behind, or one beside the path)
     const int next = PcNetFreeRideRiderLocation(0, 1), cur = PcNetFreeRideRiderLocation(0, 0);
     int loc = next >= 0 && HasSection(next, ws) ? next : cur >= 0 && HasSection(cur, ws) ? cur : -1;
+    if (loc < 0 && PcCtmCoop()) {           // round K9: else the co-op partner's next or current location
+        const int n1 = PcNetFreeRideRiderLocation(1, 1), c1 = PcNetFreeRideRiderLocation(1, 0);
+        loc = n1 >= 0 && HasSection(n1, ws) ? n1 : c1 >= 0 && HasSection(c1, ws) ? c1 : -1;
+    }
     for (int l = 0; loc < 0 && l < kLocations; l++)
         if (HasSection(l, ws))
             loc = l;
@@ -991,6 +1035,9 @@ extern "C" void PcCtmLocalPause(int open)
 {
     if (!PcCtmWorldOn() || sC.authority || (open != 0) == (sC.localPause != 0))
         return;
+    if (PcCtmCoop())
+        return;                             // round K9: co-op: the world runs on under one player's menu (the freeze
+                                            // when both pause: round K12, CTM3.md answer 17)
     sC.localPause = open != 0;
     if (open) {
         sC.menuSeen = 0;
@@ -1101,8 +1148,9 @@ extern "C" unsigned int PcCtmWorldHash(unsigned int h)
 {
     if (!PcCtmWorldOn())
         return h;
-    const int w[] = {sW.loc, sW.pendLoc, sW.boundary, sW.boundaryArg, sW.boundaryLoc, sW.n};
-    for (unsigned int i = 0; i < sizeof w / sizeof w[0]; i++)
+    const int w[] = {sW.loc, sW.pendLoc, sW.boundary, sW.boundaryArg, sW.boundaryLoc, sW.n, sW.loc1, sW.pendLoc1};
+    const unsigned int n = PcCtmCoop() ? 8 : 6;     // (round K9: the partner's two in co-op only: solo's as before)
+    for (unsigned int i = 0; i < n; i++)
         h = (h ^ (unsigned int)w[i]) * 16777619u;
     for (int i = 0; i < sW.n; i++)
         h = (h ^ sW.id[i] ^ ((unsigned int)sW.ws[i] << 24)) * 16777619u;

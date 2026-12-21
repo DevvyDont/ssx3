@@ -1144,7 +1144,8 @@ struct PcHubCtm {
     int kind;                   ///< PcHubCtmKind
     int location, start;        ///< where it rides (start -1: the game's; -2: a course's bottom)
     bool live;                  ///< the segment's server listens: server, slot, token below
-    char segCareer[65];         ///< the career the segment started from (its descriptor's)
+    char segCareer[65];         ///< the career the segment started from (its descriptor's; co-op: slot 0's)
+    char segCareer2[65];        ///< round K9: a co-op segment's slot 1 career (its "careers"; "" solo): both loaded
     char server[32];
     int slot;
     int wireId;                 ///< the segment's race id on the wire (the token's)

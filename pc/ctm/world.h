@@ -76,8 +76,18 @@ void PcCtmBoundary(int kind, int arg, int location);
 /** The free ride's tick end: 1 (with @p why filled) when a boundary request ends the segment at this tick. */
 int PcCtmBoundaryDue(char* why, int size);
 
-/** freeroam_section's Activate for rider @p rider (in a script): its new location, applied at the tick's end. */
+/**
+ * freeroam_section's Activate for rider @p rider (in a script): its new location, applied at the tick's end. Round
+ * K9: rider 1 too in a co-op world (its own record's location: PcCtmWorldRiderLocation).
+ */
 void PcCtmWorldActivate(int rider, int location);
+/** Round K9: rider @p rider's (0, or 1 in a co-op world) location as its career follows it; -1 when none. */
+int PcCtmWorldRiderLocation(int rider);
+/**
+ * Round K9: location @p location's collectibles' pool as its start builds it (the recorded instances of its sections
+ * in world section order; at most 64) into @p ids (64). @return the count (0 outside a career world)
+ */
+int PcCtmWorldPoolOf(int location, unsigned int* ids);
 
 /**
  * The collectibles' pools (S3, S4, S17, S19). Before a section's global scripts (RunSectionScripts, sections in world

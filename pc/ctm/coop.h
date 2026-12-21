@@ -1,0 +1,35 @@
+// pc/ctm/coop.h: online Conquer the Mountain, the co-op world and shared credit (round K9, 2026-12-21;
+// docs/online/CTM3.md answer 14, CTM3_TECH.md 8.2, 11). Host build only; behind the race descriptor's "career 2" (a
+// co-op world segment: two humans, each on their own career): inert without it.
+#ifndef PC_CTM_COOP_H
+#define PC_CTM_COOP_H
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+struct cGame;
+struct cUIState;
+
+/** The segment's start (PcCtmLoad: @p on 1 for "career 2") and end (0). */
+void PcCtmCoopBegin(int on);
+
+/** The co-op page of the rollback set (the award banks, the shared takes); empty when off. */
+void PcCtmCoopRollRange(unsigned int* lo, unsigned int* hi);
+
+/** The co-op page's words for the state hash (PcCtmSimHash); @p h unchanged when off. */
+unsigned int PcCtmCoopHash(unsigned int h);
+
+/** tick_end (PcCtmTickEnd; re-simulated ticks too): the award banks' start, the flake log (a test's). */
+void PcCtmCoopTickEnd(struct cGame* game);
+
+/**
+ * After a UI state's onRender2D (host/gfx/uigroups.cpp, after the HUD's): the partner's alert on this machine's HUD
+ * ("Partner: Collectible 13/30" for a collectible the other rider took). Presentation only: it reads the simulation's
+ * records, nothing else; nothing outside a co-op world or on a machine with no rider (the server).
+ */
+void PcCtmCoopHudRender(struct cUIState* state);
+
+#ifdef __cplusplus
+}
+#endif
+#endif /* PC_CTM_COOP_H */

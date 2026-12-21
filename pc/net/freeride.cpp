@@ -1653,6 +1653,10 @@ extern "C" int PcHook_freeroam_collect_inst(unsigned int inst)
 extern "C" void PcHook_freeroam_hud(int* flags, int* timer)
 {
     PcNetMarathonHud(flags);                    // round MH: a Marathon run's progress bar
+    if (PcNetFreeRideOn() && flags && PcCtmCoop()) {
+        *flags &= ~(kHudOpponent | kHudPlace);  // round K9: a co-op career world: no comparison, no place
+        return;
+    }
     if (!PcNetFreeRideOn() || !flags || !timer || PcCtmWorldOn())
         return;                                 // (round K2: a career's world shows the career's own HUD)
     *flags &= ~(kHudCollectibles | kHudMoney | kHudOpponent | kHudPlace);

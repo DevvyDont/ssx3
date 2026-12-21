@@ -20,11 +20,13 @@ enum {
 /**
  * A descriptor's career lines (round K1; absent: all 0, a race as before). Text, written only when on:
  *   career 1                     a career segment: the humans ride their online careers (CTM3_TECH.md 5.2)
+ *   career 2                     round K9: a co-op world segment, two humans, each on their own career, with
+ *                                shared credit (CTM3.md answer 14: either one's collectible counts for both careers)
  *   career_rec <slot> <hex64>    that human's career, named by its hash (the career file's, 0x50; one per human)
  *   career_commit <ticks>        a world segment's commit interval (60 or more; absent: kPcCtmCommitDefault)
  */
 typedef struct PcCtmDesc {
-    int on;                                         ///< "career 1"
+    int on;                                         ///< "career 1" (2: round K9's co-op world, two careers)
     unsigned int recSet;                            ///< a bit per slot with a career_rec line
     unsigned char rec[kPcCtmSlots][kPcCtmHashBytes];    ///< each human's career hash
     int commitTicks;                                ///< career_commit (0: the default)
@@ -54,6 +56,11 @@ int PcCtmCheck(const struct PcRaceDesc* d, char* err, int errSize);
 void PcCtmLoad(const struct PcRaceDesc* d);
 /** 1 while a career segment's records are pinned (from PcCtmLoad to PcCtmSegmentEnd), else 0. */
 int PcCtmOn(void);
+/** Round K9: 1 while a co-op world segment ("career 2": two humans, two careers in profiles 0 and 1) runs, else 0. */
+int PcCtmCoop(void);
+/** Round K9: career @p p's (0, 1) human slot and character while pinned; -1 when none. */
+int PcCtmCareerSlot(int p);
+int PcCtmCareerCharacter(int p);
 /** tick_end (pc/hooks.cpp; re-simulated ticks too): a commit tick's commit (CTM3_TECH.md 8.1). */
 void PcCtmTickEnd(struct cGame* game);
 /**

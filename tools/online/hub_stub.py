@@ -18879,6 +18879,15 @@ class CareerStore:
         commit (kind 1 or 2) of SEG's slot and character, made from the career SEG started from (its base), newer than
         SEG's last, and the career is still at SEG's last stored hash (no other writer moved it). @return (dict: seq,
         kind, hash, delta; "") or (None, why)"""
+        c, why = self.commit_check(seg, data)
+        if c is None:
+            return None, why
+        with self.mu, self.tx():
+            return self.commit_apply(account_id, seg, c, data)
+
+    def commit_check(self, seg, data):
+        """commit's checks of DATA against SEG that need no row (its parse, kind, base, slot, character, order).
+        @return (the parsed file, "") or (None, why)"""
         CR = career_rec()
         try:
             c = CR.parse(data)
@@ -18892,31 +18901,60 @@ class CareerStore:
             return None, f"slot {c['slot']} character {c['character']}, the segment's {seg.slot} {seg.character}"
         if c["seq"] <= seg.last_seq:
             return None, f"commit {c['seq']}: not newer than the segment's {seg.last_seq}"
+        c["summ"] = self.summary_json(c["records"], c["ext"])     # (outside self.mu: it reads the meta)
+        return c, ""
+
+    def commit_apply(self, account_id, seg, c, data):
+        """commit's write of checked file C (DATA) into ACCOUNT_ID's career, under self.mu in a transaction.
+        @return as commit"""
+        CR = career_rec()
         ext, h, now = data[CR.HEADER + CR.CAREER:], c["hash"].hex(), time.time()
-        kind = "segment" if c["kind"] == 2 else "interim"
-        summ = self.summary_json(c["records"], c["ext"])
-        with self.mu, self.tx():
-            row = self.db.execute("SELECT seq, hash, summary FROM careers WHERE account_id = ?",
-                                  (account_id,)).fetchone()
-            if row is None:
-                return None, "no career"
-            if row["hash"] != seg.last_hash:
-                return None, f"the career is at {row['hash'][:12]}, the segment's last {seg.last_hash[:12]}"
-            delta = career_delta(json.loads(row["summary"]), json.loads(summ), seg.character)
-            seq = row["seq"] + 1
-            self.db.execute("INSERT INTO career_commits (account_id, seq, run_key, kind, character, hash_before, "
-                            "hash_after, delta, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                            (account_id, seq, seg.run_key, kind, seg.character, row["hash"], h,
-                             json.dumps(dict(delta, commit=c["seq"], tick=c["tick"]), sort_keys=True), now))
-            if h != row["hash"]:
-                self.keep_blob(h, c["records"] + ext, now)
-                self.db.execute("UPDATE careers SET records = ?, ext = ?, seq = ?, hash = ?, summary = ?, updated_at = "
-                                "? WHERE account_id = ?", (c["records"], ext, seq, h, summ, now, account_id))
-                self.progress_put(account_id, summ, now)    # round K8
-            else:
-                self.db.execute("UPDATE careers SET seq = ?, updated_at = ? WHERE account_id = ?",
-                                (seq, now, account_id))
+        kind, summ = "segment" if c["kind"] == 2 else "interim", c["summ"]
+        row = self.db.execute("SELECT seq, hash, summary FROM careers WHERE account_id = ?", (account_id,)).fetchone()
+        if row is None:
+            return None, "no career"
+        if row["hash"] != seg.last_hash:
+            return None, f"the career is at {row['hash'][:12]}, the segment's last {seg.last_hash[:12]}"
+        delta = career_delta(json.loads(row["summary"]), json.loads(summ), seg.character)
+        seq = row["seq"] + 1
+        self.db.execute("INSERT INTO career_commits (account_id, seq, run_key, kind, character, hash_before, "
+                        "hash_after, delta, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (account_id, seq, seg.run_key, kind, seg.character, row["hash"], h,
+                         json.dumps(dict(delta, commit=c["seq"], tick=c["tick"]), sort_keys=True), now))
+        if h != row["hash"]:
+            self.keep_blob(h, c["records"] + ext, now)
+            self.db.execute("UPDATE careers SET records = ?, ext = ?, seq = ?, hash = ?, summary = ?, updated_at = "
+                            "? WHERE account_id = ?", (c["records"], ext, seq, h, summ, now, account_id))
+            self.progress_put(account_id, summ, now)    # round K8
+        else:
+            self.db.execute("UPDATE careers SET seq = ?, updated_at = ? WHERE account_id = ?",
+                            (seq, now, account_id))
         return {"seq": seq, "kind": kind, "hash": h, "delta": delta, "commit": c["seq"]}, ""
+
+    class _Refused(Exception):
+        pass
+
+    def commit_pair(self, items):
+        """Round K9: a co-op segment's commit of both careers, ITEMS = [(account_id, part, data)] (part: what commit
+        checks for that career), in one transaction: both stored or neither (the first refusal's why). @return
+        ([dict per item], "") or (None, why)"""
+        checked = []
+        for account_id, part, data in items:
+            c, why = self.commit_check(part, data)
+            if c is None:
+                return None, f"slot {part.slot}: {why}"
+            checked.append((account_id, part, c, data))
+        got = []
+        try:
+            with self.mu, self.tx():
+                for account_id, part, c, data in checked:
+                    g, why = self.commit_apply(account_id, part, c, data)
+                    if g is None:
+                        raise CareerStore._Refused(f"slot {part.slot}: {why}")
+                    got.append(g)
+        except CareerStore._Refused as e:
+            return None, str(e)
+        return got, ""
 
 
     def shop(self, account_id, base, character, data, run_key):
@@ -18955,9 +18993,20 @@ class CareerStore:
         return {"seq": seq, "hash": h, "delta": delta}, ""
 
 
+class CtmPart:
+    """Round K9: the partner's career in a co-op segment (slot 1): what CareerStore.commit checks, as the segment
+    itself holds for slot 0's."""
+
+    def __init__(self, acc, start_hash, slot, character, run_key):
+        self.acc, self.start_hash, self.last_hash, self.slot = acc, start_hash, start_hash, slot
+        self.character, self.last_seq, self.run_key = character, 0, run_key
+
+
 class CtmSegment:
     """Round K4: one segment of a CTM session: its server on the session's CTM port, its descriptor and career, the
-    watch on its log (commits stored as they come, the boundary, the career's location), its outcome at the exit."""
+    watch on its log (commits stored as they come, the boundary, the career's location), its outcome at the exit.
+    Round K9: a co-op session's world segment rides two careers ("career 2"): slot 0 the session's player's (the host,
+    its mountain), slot 1 the partner's (self.parts); their commits are stored in pairs, one transaction each."""
 
     def __init__(self, sess, kind, location, start, skip=None):
         sess.number += 1
@@ -18976,11 +19025,26 @@ class CtmSegment:
         self.stored, self.refused, self.read_at = [], [], 0
         self.ai_chars = assign_ai([self.character], 5, self.seed) if kind == "event" else []
         self.started_at, self.records, self.xp = time.time(), None, None    # round K8: the records' race, badges, XP
+        self.acc, self.parts, self.pend, self.tokens = sess.acc, [self], {}, {}
+        if sess.partner is not None:            # round K9: co-op (world segments only: the session's rule)
+            self.parts.append(CtmPart(sess.partner, sess.hash2, 1, sess.character2, self.run_key))
 
     def descriptor(self):
         name = self.sess.acc.name.encode("ascii", "replace")[:12].hex().ljust(24, "0")
         lines = ["ssx3race 1", f"location {self.location}", "path 0"]
-        if self.kind == "world":
+        if len(self.parts) == 2:                # round K9: a co-op world (two humans, two careers; no events yet)
+            p1 = self.parts[1]
+            name1 = p1.acc.name.encode("ascii", "replace")[:12].hex().ljust(24, "0")
+            lines += ["mode 4", "event 12", "difficulty 0", "race_time 0", "bam 1", "humans 2", "mission 0", "ai 0",
+                      "riders 2", "gates 0 1 2 3 4 5", "players 0 1 2 3 4 5", f"seed 0x{self.seed:08x}", "intro 0",
+                      "rider_streams 1", "stats_max 0", "freeride 1", f"start {self.start}", "session 0", "finish 0",
+                      "end 0", "career 2", f"career_rec 0 {self.start_hash}", f"career_rec 1 {p1.start_hash}",
+                      f"career_commit {ARGS.ctm_commit}",
+                      f"slot 0 ctrl 0 char {self.character} cheat 0 map 0 flags 0x02 camera 0 aux 0 name {name}",
+                      f"slot 1 ctrl 1 char {p1.character} cheat 0 map 0 flags 0x03 camera 0 aux 0 name {name1}"]
+            if self.skip:
+                lines.append("career_skip_station %d %d" % self.skip)
+        elif self.kind == "world":
             lines += ["mode 4", "event 12", "difficulty 0", "race_time 0", "bam 1", "humans 1", "mission 0", "ai 0",
                       "riders 1", "gates 0 1 2 3 4 5", "players 0 1 2 3 4 5", f"seed 0x{self.seed:08x}", "intro 0",
                       "rider_streams 1", "stats_max 0", "freeride 1", f"start {self.start}", "session 0", "finish 0",
@@ -19030,11 +19094,12 @@ class CtmSegment:
         os.makedirs(os.path.join(self.dir, "server"), exist_ok=True)
         os.makedirs(os.path.join(self.dir, "careers"), exist_ok=True)
         os.makedirs(os.path.join(self.dir, "out"), exist_ok=True)
-        data = CTM.store.file(self.start_hash)
-        if data is None:
-            raise OSError(f"career {self.start_hash[:12]} is not in the store")
-        with open(os.path.join(self.dir, "careers", f"{self.start_hash}.ssx3car"), "wb") as f:
-            f.write(data)
+        for part in self.parts:                 # (round K9: a co-op segment's two careers)
+            data = CTM.store.file(part.start_hash)
+            if data is None:
+                raise OSError(f"career {part.start_hash[:12]} is not in the store")
+            with open(os.path.join(self.dir, "careers", f"{part.start_hash}.ssx3car"), "wb") as f:
+                f.write(data)
         with open(os.path.join(self.dir, "race.txt"), "w", newline="\n") as f:
             f.write(self.descriptor())
         with open(os.path.join(self.dir, "test.key"), "w") as f:
@@ -19072,6 +19137,10 @@ class CtmSegment:
         thread only: not under LOCK)."""
         m = CTM_COMMIT_RE.search(line)
         if m:
+            if len(self.parts) == 2:            # round K9: co-op: stored when both slots' files of the commit are named
+                self.pend.setdefault(int(m.group(1)), {})[int(m.group(4))] = m.group(8)
+                self.store_pairs()
+                return
             self.store_file(int(m.group(1)), m.group(8))
             return
         m = CTM_BOUNDARY_RE.search(line)
@@ -19117,14 +19186,72 @@ class CtmSegment:
             f"{got['seq']}, {got['hash'][:12]}" + (f"; {json.dumps(got['delta'], sort_keys=True)}" if got["delta"]
                                                      else "; no change"))
 
+    def read_out(self, seq, path):
+        """Commit SEQ's file PATH when it is in the server's out/ folder: (bytes, "") or (None, why)."""
+        out = os.path.realpath(os.path.join(self.dir, "out"))
+        real = os.path.realpath(path if os.path.isabs(path) else os.path.join(self.dir, "server", path))
+        if os.path.dirname(real) != out:
+            return None, "a file outside its out/ folder"
+        try:
+            with open(real, "rb") as f:
+                return f.read(1 << 20), ""
+        except OSError as e:
+            return None, f"cannot read it ({e.strerror})"
+
+    def store_pairs(self):
+        """Round K9: each co-op commit whose two files (slots 0 and 1) are named, in order, into both careers in one
+        transaction (CareerStore.commit_pair): both stored or neither."""
+        for seq in sorted(self.pend):
+            paths = self.pend[seq]
+            if seq <= self.last_seq:
+                del self.pend[seq]
+                continue
+            if len(paths) < 2:
+                return                          # (the other slot's line comes next)
+            del self.pend[seq]
+            items, why = [], ""
+            for part in self.parts:
+                data, why = self.read_out(seq, paths.get(part.slot, ""))
+                if data is None:
+                    break
+                items.append((part.acc.id, part, data))
+            got = None
+            if len(items) == 2:
+                got, why = CTM.store.commit_pair(items)
+            if got is None:
+                self.refused.append((seq, why))
+                log(f"ctm {self.sess.id}: segment {self.number}: co-op commit {seq} refused: {why}")
+                continue
+            for part, g in zip(self.parts, got):
+                part.last_seq, part.last_hash = g["commit"], g["hash"]
+            self.sess.hash, self.sess.hash2 = got[0]["hash"], got[1]["hash"]
+            self.stored.append(got[0])
+            log(f"ctm {self.sess.id}: segment {self.number}: co-op commit {seq} ({got[0]['kind']}) stored for both "
+                f"careers: {got[0]['hash'][:12]} (career commit {got[0]['seq']}), {got[1]['hash'][:12]} (career "
+                f"commit {got[1]['seq']})")
+
     def sweep(self):
         """At the exit: the out/ folder's commits the log did not name (the file written, the line lost: a kill
-        between them), in their order: each into the store as its line would have."""
+        between them), in their order: each into the store as its line would have. Round K9: a co-op segment's
+        in pairs (a commit with one slot's file only is not stored)."""
         out = os.path.join(self.dir, "out")
         try:
-            names = sorted(n for n in os.listdir(out) if re.fullmatch(r"career-\d+-s0\.ssx3car", n))
+            names = sorted(n for n in os.listdir(out) if re.fullmatch(r"career-\d+-s[01]\.ssx3car", n))
         except OSError:
             return
+        if len(self.parts) == 2:
+            for n in names:
+                seq = int(n.split("-")[1])
+                if seq > self.last_seq and int(n[-9]) not in self.pend.get(seq, {}):
+                    log(f"ctm {self.sess.id}: segment {self.number}: co-op commit {seq}'s file {n} without its log "
+                        f"line: taken")
+                    self.pend.setdefault(seq, {})[int(n[-9])] = os.path.join(out, n)
+            self.store_pairs()
+            for seq in sorted(self.pend):
+                log(f"ctm {self.sess.id}: segment {self.number}: co-op commit {seq} has one career's file only: not "
+                    f"stored")
+            return
+        names = [n for n in names if n.endswith("-s0.ssx3car")]
         for n in names:
             seq = int(n.split("-")[1])
             if seq > self.last_seq:
@@ -19135,14 +19262,20 @@ class CtmSegment:
         """career.segment to the player: the server, the slot, the connect token, the career and what the segment is
         (a client of round K5 rides it). Under LOCK."""
         self.token = issue_token(self.key, self.wire_id, [self.server], self.slot, self.sess.acc.id, 3600)
+        self.tokens = {part.acc.id: (part.slot, self.token if part is self else issue_token(
+            self.key, self.wire_id, [self.server], part.slot, part.acc.id, 3600)) for part in self.parts}
         self.state = "running"
-        S.push(self.sess.acc, "career.segment", {"session": self.sess.json()})
+        for part in self.parts:                 # (round K9: each co-op player its own slot and token)
+            S.push(part.acc, "career.segment", {"session": self.sess.json(part.acc)})
 
-    def json(self):
+    def json(self, acc=None):
         out = {"number": self.number, "kind": self.kind, "location": self.location, "start": self.start,
                "state": self.state, "career": self.start_hash, "commits": len(self.stored)}
-        if self.state == "running" and self.token is not None:
-            out.update({"server": self.server, "slot": self.slot, "token": self.token.hex(),
+        if len(self.parts) == 2:                # round K9: the careers by slot (both clients load both)
+            out["careers"] = [part.start_hash for part in self.parts]
+        slot, token = self.tokens.get(acc.id if acc is not None else self.acc.id, (self.slot, self.token))
+        if self.state == "running" and token is not None:
+            out.update({"server": self.server, "slot": slot, "token": token.hex(),
                         "race_id": self.run_key, "wire_id": self.wire_id, "expires_ms": 3600000})
         if self.boundary:
             out["boundary"] = {"kind": self.boundary[0], "arg": self.boundary[1], "location": self.boundary[2]}
@@ -19213,18 +19346,28 @@ class CtmSession:
     next segment's place, and its state: waiting (for a CTM server port), starting (the new career job), running (a
     segment's server up), parked (no port held: the player's continue starts the next segment), ended."""
 
-    def __init__(self, acc, character):
+    def __init__(self, acc, character, partner=None, character2=None):
         CTM.next_id += 1
         self.id, self.acc, self.character = CTM.next_id, acc, character
+        self.partner, self.character2, self.hash2 = partner, character2, None     # round K9: a co-op session's
         self.state, self.port, self.number, self.hash = "waiting", None, 0, None
         self.segments, self.cur, self.next, self.why = [], None, None, ""
         self.started, self.leaving = time.time(), False
         self.station, self.order, self.orders = None, None, 0     # round K6: parked at a station; the last order
 
-    def json(self):
+    def members(self):
+        """Round K9: the session's players (the partner too in co-op)."""
+        return [self.acc] + ([self.partner] if self.partner is not None else [])
+
+    def json(self, acc=None):
+        mine = acc is None or acc is self.acc
         out = {"id": self.id, "state": "ending" if self.leaving and self.state == "running" else self.state,
-               "character": self.character, "career": self.hash,
-               "segment": self.cur.json() if self.cur is not None else None, "segments": len(self.segments)}
+               "character": self.character if mine else self.character2, "career": self.hash if mine else self.hash2,
+               "segment": self.cur.json(acc) if self.cur is not None else None, "segments": len(self.segments)}
+        if self.partner is not None:            # round K9: co-op: the other player and its rider
+            other = self.partner if mine else self.acc
+            out["coop"] = {"partner": other.name, "slot": 0 if mine else 1,
+                           "character": self.character2 if mine else self.character}
         if self.next is not None:
             out["next"] = dict(self.next)
         if self.why:
@@ -19242,16 +19385,22 @@ class CtmSession:
         threading.Thread(target=self.first, daemon=True).start()
 
     def first(self):
-        row = CTM.store.row(self.acc.id)
-        if row is None:
-            ok, why = ctm_new_career(self.acc)
-            if not ok:
-                with LOCK:
-                    self.end(f"no career: {why}")
-                return
-            row = CTM.store.row(self.acc.id)
+        rows = []
+        for a in self.members():                # (round K9: a co-op session's two careers)
+            row = CTM.store.row(a.id)
+            if row is None:
+                ok, why = ctm_new_career(a)
+                if not ok:
+                    with LOCK:
+                        self.end(f"no career: {why}")
+                    return
+                row = CTM.store.row(a.id)
+            rows.append(row)
+        row = rows[0]
         with LOCK:
             self.hash = row["hash"]
+            if self.partner is not None:
+                self.hash2 = rows[1]["hash"]
             summ = json.loads(row["summary"])
             name = career_rec().CHARACTERS[self.character].lower()
             hub = summ["characters"].get(name, {}).get("last_hub", 17)
@@ -19273,7 +19422,8 @@ class CtmSession:
         self.state, self.why, self.next, self.station = "parked", why, nxt, station
         ctm_port_give(self)
         log(f"ctm {self.id}: parked ({why}); next: {nxt['kind']} at location {nxt['location']}")
-        S.push(self.acc, "career.session", {"session": self.json()})
+        for a in self.members():
+            S.push(a, "career.session", {"session": self.json(a)})
         ctm_pool_step()
 
     def end(self, why):
@@ -19281,9 +19431,10 @@ class CtmSession:
         self.state, self.why, self.next = "ended", why, None
         ctm_port_give(self)
         log(f"ctm {self.id}: ended ({why})")
-        S.push(self.acc, "career.session", {"session": self.json()})
-        if CTM.sessions.get(self.acc.id) is self:
-            del CTM.sessions[self.acc.id]
+        for a in self.members():                # (round K9: both co-op players)
+            S.push(a, "career.session", {"session": self.json(a)})
+            if CTM.sessions.get(a.id) is self:
+                del CTM.sessions[a.id]
         CTM.done.append(self)
         del CTM.done[:-16]
         ctm_pool_step()
@@ -19306,10 +19457,14 @@ class CtmSession:
         if seg.kind == "world":
             kind, arg, loc = b if b else ("none", 0, seg.where)
             here["location"] = loc if 0 <= loc < CTM_LOCATIONS else here["location"]
+            if kind == "event" and self.partner is not None:     # round K9: co-op events come with round K11
+                return self.park("co-op events come with a later round", here)
             if kind == "event" and loc in CTM_RACE_COURSES:
                 self.next = {"kind": "event", "location": loc, "start": -1}
             elif kind == "transport" and 0 <= (arg & 0xFF) < CTM_LOCATIONS:
                 self.next = ctm_transport_next(arg)
+                if self.partner is not None and self.next["kind"] != "world":    # (round K9: co-op: the world there)
+                    self.next = {"kind": "world", "location": self.next["location"], "start": -1}
             elif kind == "quit":
                 return self.end("the player's Quit")
             elif kind == "event":
@@ -19341,6 +19496,7 @@ class CtmHub:
         self.equip = {}                         # round K7: each account's last equip order (Customize)
         self.equips = 0
         self.making = set()                     # round K7: accounts whose new career Customize asked for
+        self.pairs = {}                         # round K9: co-op requests waiting for the partner's, by account
 
 
 def ctm_transport_next(arg):
@@ -19594,7 +19750,10 @@ def ctm_shop(sess, order, n, acc=None):
                 st.update(hash=done["hash"], delta=done["delta"])
                 ps = CTM.sessions.get(acc.id)
                 if ps is not None and ps.state == "parked":
-                    ps.hash = done["hash"]      # (a parked session rides on from the career as now)
+                    if acc is ps.partner:       # (round K9: a co-op partner's career)
+                        ps.hash2 = done["hash"]
+                    else:
+                        ps.hash = done["hash"]  # (a parked session rides on from the career as now)
             else:
                 st["why"] = why
             CTM.equip[acc.id] = st
@@ -19660,6 +19819,8 @@ def ctm_route(method, p, acc, body):
         ch = body.get("character", acc.riders[0] if acc.riders else 4)
         if not isinstance(ch, int) or not 0 <= ch < 10:
             raise Fail(400, "bad_request", "character: 0-9")
+        if body.get("coop") is not None:        # round K9: a co-op session
+            return ctm_pair(acc, ch, body.get("coop"))
         sess = CtmSession(acc, ch)
         CTM.sessions[acc.id] = sess
         CTM.queue.append(sess)
@@ -19667,7 +19828,10 @@ def ctm_route(method, p, acc, body):
         ctm_pool_step()
         return {"session": sess.json()}
     if p == ["v1", "career", "session"] and method == "GET":
-        return {"session": sess.json() if sess is not None else None}
+        out = {"session": sess.json(acc) if sess is not None else None}
+        if acc.id in CTM.pairs:                 # round K9: a co-op request waiting for the partner's
+            out["pairing"] = dict(CTM.pairs[acc.id])
+        return out
     if p == ["v1", "career", "orders"] and method == "POST":
         atts = body.get("attributes", [0] * 7) if isinstance(body, dict) else [1]
         equip = isinstance(body, dict) and not body.get("buy") and not body.get("buy_ubers") and not any(
@@ -19676,6 +19840,8 @@ def ctm_route(method, p, acc, body):
             body = dict(body, attributes=[0] * 7)
         lodge = sess is not None and sess.state == "parked" and sess.station is not None \
             and sess.station.get("arg") == 4 and 17 <= sess.station.get("location", -1) <= 21
+        if lodge and sess.partner is not None and not equip:
+            raise Fail(409, "coop_lodge", "No lodge in co-op yet.")  # (round K9: co-op's lodge, a later round)
         if equip and not (lodge and isinstance(body, dict) and body.get("character") == sess.character):
             return ctm_equip_order(acc, sess, body)     # round K7: Customize's equip order (no lodge)
         if not lodge:
@@ -19716,6 +19882,8 @@ def ctm_route(method, p, acc, body):
         ctm_pool_step()
         return {"session": sess.json()}
     if p == ["v1", "career", "session"] and method == "DELETE":
+        if sess is None and CTM.pairs.pop(acc.id, None) is not None:
+            return {"session": None}            # (round K9: a co-op request withdrawn)
         if sess is None:
             raise Fail(404, "not_found", "No career session.")
         if sess.state == "running" and sess.cur is not None and sess.cur.state in ("starting", "running"):
@@ -19728,6 +19896,34 @@ def ctm_route(method, p, acc, body):
     if p == ["v1", "career", "file"] and method == "GET":
         raise Fail(400, "bad_request", "GET /v1/career/file?hash=H")
     raise Fail(404, "not_found", f"No call {method} /{'/'.join(p)}.")
+
+
+def ctm_pair(acc, ch, pid):
+    """Round K9: POST /v1/career/sessions {character, coop: ACCOUNT}: a co-op session (the partner's request's player
+    the host: slot 0, its mountain) when the partner asked for this player in the last 10 minutes, else this request
+    waits for the partner's (CTM.pairs). A stand-in: the party's invite replaces it (CTM3_TECH.md, round K12). Under
+    LOCK. @return the reply"""
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid == acc.id:
+        raise Fail(400, "bad_request", "coop: the partner's account id")
+    other = S.accounts.get(pid)
+    if other is None:
+        raise Fail(404, "not_found", "No such player.")
+    want = CTM.pairs.get(pid)
+    if want is None or want["partner"] != acc.id or time.time() - want["at"] > 600:
+        CTM.pairs[acc.id] = {"partner": pid, "character": ch, "at": time.time()}
+        log(f"ctm: {acc.name} asks for a co-op session with {other.name} (character {ch})")
+        return {"session": None, "pairing": dict(CTM.pairs[acc.id])}
+    if CTM.sessions.get(pid) is not None or other.race is not None or other.lobby is not None:
+        raise Fail(409, "partner_busy", "Your partner is busy.")
+    del CTM.pairs[pid]
+    CTM.pairs.pop(acc.id, None)
+    sess = CtmSession(other, want["character"], acc, ch)
+    CTM.sessions[other.id] = CTM.sessions[acc.id] = sess
+    CTM.queue.append(sess)
+    log(f"ctm {sess.id}: a co-op session: {other.name} (character {want['character']}, the host) and {acc.name} "
+        f"(character {ch})")
+    ctm_pool_step()
+    return {"session": sess.json(acc)}
 
 
 def ctm_equip_order(acc, sess, body):
@@ -20190,6 +20386,10 @@ def ctm_file_call(acc, query):
     with CTM.store.mu:
         mine = CTM.store.db.execute("SELECT 1 FROM career_commits WHERE account_id = ? AND hash_after = ? LIMIT 1",
                                     (acc.id, h)).fetchone()
+    if not mine:                                # round K9: the partner's career that the co-op segment rides
+        sess = CTM.sessions.get(acc.id)
+        mine = sess is not None and sess.partner is not None and sess.cur is not None \
+            and h in [part.start_hash for part in sess.cur.parts]
     data = CTM.store.file(h) if mine else None
     if data is None:
         return 404, {"error": "not_found", "message": "No such career of yours."}
@@ -20219,8 +20419,8 @@ def ctm_stop_all():
         return
     with LOCK:
         CTM.closing = True
-        segs = [s.cur for s in CTM.sessions.values() if s.state == "running" and s.cur is not None
-                and s.cur.proc is not None and s.cur.proc.poll() is None]
+        segs = [s.cur for s in {id(s): s for s in CTM.sessions.values()}.values() if s.state == "running"
+                and s.cur is not None and s.cur.proc is not None and s.cur.proc.poll() is None]
         for seg in segs:
             ctm_end_segment(seg)
     end = time.monotonic() + ARGS.end_grace + 5
@@ -22426,6 +22626,43 @@ if env.get("SSX3_CTM_SHOP"):             # round K6: the shop job (made-up rules
     sys.exit(0)
 lines = open(env["SSX3_RACE"]).read().splitlines()
 desc = {ln.split(" ", 1)[0]: ln.split(" ", 1)[1] for ln in lines if " " in ln and not ln.startswith("slot ")}
+if desc.get("career") == "2":           # round K9: a co-op world: two careers, each collectible paid to both, commits
+    bases = {int(ln.split()[1]): ln.split()[2] for ln in lines if ln.startswith("career_rec ")}   # in pairs
+    chars = {int(ln.split()[1]): int(re.search(r"char (\d+)", ln).group(1)) for ln in lines if ln.startswith("slot ")}
+    cr = {s: bytearray(CR.parse(open(os.path.join(env["SSX3_CAREER_DIR"], bases[s] + ".ssx3car"), "rb").read())
+                       ["records"]) for s in (0, 1)}
+    out = env["SSX3_CAREER_OUT"]
+    say("[net] server: listening on " + env["SSX3_SERVER"])
+    time.sleep(0.2)
+
+    def pay(n):
+        for s in (0, 1):
+            at = chars[s] * CR.RECORD + 0xAC4
+            struct.pack_into("<iI", cr[s], at, struct.unpack_from("<i", cr[s], at)[0] + n,
+                             struct.unpack_from("<I", cr[s], at + 4)[0] + n)
+
+    def pair(seq, kind, tick, why, outside=False):
+        for s in (0, 1):
+            path = os.path.join(out, "career-%03d-s%d.ssx3car" % (seq, s))
+            data = CR.build(bytes(cr[s]), b"", kind, seq, tick, s, chars[s], bytes.fromhex(bases[s]), 1)
+            with open(path, "wb") as f:
+                f.write(data)
+            say("[ctm] commit %d kind %s tick %d slot %d character %d base %s hash %s file %s (%s); money $0 (+0)"
+                % (seq, "end" if kind == 2 else "commit", tick, s, chars[s], bases[s], CR.parse(data)["hash"].hex(),
+                   "/etc/passwd" if outside and s == 1 else path, why))
+        time.sleep(0.1)
+    if "career_skip_station" in desc:   # (the second segment: past the lodge's door, then Quit)
+        pay(250)
+        say("[ctm] boundary quit arg 0 location 17 ai_tick 50 race_tick 50")
+        pair(1, 2, 49, "boundary: Quit")
+    else:                               # (the first: a pair, a pair half outside out/ (neither stored), the door)
+        pay(500)
+        pair(1, 1, 600, "the interval")
+        pay(500)
+        pair(2, 1, 1200, "the interval", outside=True)
+        say("[ctm] boundary station arg 4 location 17 ai_tick 1300 race_tick 1300")
+        pair(3, 2, 1299, "boundary: a station")
+    sys.exit(0)
 loc, world, start = int(desc["location"]), desc.get("freeride") == "1", int(desc.get("start", "-1"))
 base = desc["career_rec"].split()[1]
 ch = int(re.search(r"char (\d+)", [ln for ln in lines if ln.startswith("slot 0 ")][0]).group(1))
@@ -22809,6 +23046,73 @@ def career_self_test():  # noqa: C901
         CTM = keep_ctm
         A.looks[0] = [7]
         S.port, S.next_race = port, nxt
+        # round K9: a co-op session (the stand-in pairing): two careers, commits in pairs, the partner's file
+        P, Q = Account(9300021, "CoopP", "email"), Account(9300022, "CoopQ", "email")
+        for a in (P, Q):
+            a.name_set, a.events, a.riders = True, queue.Queue(), [4]
+            S.accounts[a.id] = a
+        check("K9: co-op with oneself: 400", call(P, "POST", "/v1/career/sessions", {"character": 4, "coop": P.id})[0]
+              == 400)
+        check("K9: co-op with nobody: 404", call(P, "POST", "/v1/career/sessions", {"character": 4, "coop": 1})[0]
+              == 404)
+        st, o = call(P, "POST", "/v1/career/sessions", {"character": 4, "coop": Q.id})
+        check(f"K9: the first request waits for the partner's ({o})", st == 200 and o["session"] is None
+              and o["pairing"]["partner"] == Q.id and call(P, "GET", "/v1/career/session")[1].get("pairing"))
+        st, o = call(Q, "POST", "/v1/career/sessions", {"character": 3, "coop": P.id})
+        check(f"K9: the partner's request: one co-op session, P the host ({o})", st == 200 and o["session"]
+              and o["session"]["coop"] == {"partner": "CoopP", "slot": 1, "character": 4}
+              and CTM.sessions.get(P.id) is CTM.sessions.get(Q.id) and not CTM.pairs)
+        sp = wait(P, lambda s: s and s["state"] == "parked")
+        cs = CTM.sessions.get(P.id)
+        check(f"K9: parked at the lodge's door ({sp and sp.get('why')})", sp is not None
+              and sp.get("station") == {"location": 17, "arg": 4} and cs is not None and len(cs.segments) == 1)
+        g = cs.segments[0] if cs else None
+        d = g.descriptor().splitlines() if g else []
+        check("K9: the co-op descriptor: two humans, career 2, both careers, slot 1 the partner's",
+              g is not None and "humans 2" in d and "riders 2" in d and "career 2" in d
+              and f"career_rec 0 {g.start_hash}" in d and f"career_rec 1 {g.parts[1].start_hash}" in d
+              and any(x.startswith("slot 1 ctrl 1 char 3 ") and " flags 0x03 " in x for x in d))
+        check("K9: both careers' files beside the server", g is not None and all(os.path.exists(os.path.join(
+            g.dir, "careers", f"{part.start_hash}.ssx3car")) for part in g.parts))
+        check(f"K9: the pair half outside out/ refused, neither stored ({g and g.refused})", g is not None
+              and len(g.refused) == 1 and g.refused[0][0] == 2 and "outside" in g.refused[0][1])
+        rp, rq = CTM.store.commits(P.id), CTM.store.commits(Q.id)
+        check("K9: both chains: new, the interval, the end (commits 1 and 3)",
+              [r["kind"] for r in rp] == [r["kind"] for r in rq] == ["new", "interim", "segment"]
+              and [json.loads(r["delta"])["commit"] for r in rp[1:]] == [1, 3]
+              and rp[1]["run_key"] == rq[1]["run_key"] == g.run_key)
+        mp = json.loads(CTM.store.row(P.id)["summary"])["characters"]["zoe"]["money"]
+        mq = json.loads(CTM.store.row(Q.id)["summary"])["characters"]["mac"]["money"]
+        check(f"K9: both careers paid ({mp}, {mq})", rp[-1]["hash_after"] == cs.hash and rq[-1]["hash_after"]
+              == cs.hash2 and json.loads(rp[2]["delta"]).get("money") == json.loads(rq[2]["delta"]).get("money") == 500)
+        check("K9: the partner reads the host's career the segment rode; not a stranger",
+              ctm_file_call(Q, f"hash={g.start_hash}")[0] == 200
+              and ctm_file_call(Account(9300023, "CoopR", "email"), f"hash={g.start_hash}")[0] == 404)
+        check("K9: no lodge in co-op yet: 409", call(Q, "POST", "/v1/career/orders",
+                                                     {"character": 3, "base": cs.hash2, "attributes": [1] + [0] * 6})
+              [1].get("error") == "coop_lodge")
+        st, o = call(Q, "POST", "/v1/career/session/continue", {})
+        check(f"K9: the partner's Continue ({st})", st == 200)
+        sq = wait(Q, lambda s: s is None, 30)
+        g2 = cs.segments[-1]
+        d2 = g2.descriptor().splitlines()
+        check("K9: the next segment from both careers as stored, past the door once",
+              len(cs.segments) == 2 and f"career_rec 0 {rp[-1]['hash_after']}" in d2
+              and f"career_rec 1 {rq[-1]['hash_after']}" in d2 and "career_skip_station 4 17" in d2)
+        check(f"K9: each player its slot and token ({g2.tokens and sorted(v[0] for v in g2.tokens.values())})",
+              sorted(v[0] for v in g2.tokens.values()) == [0, 1] and g2.json(Q).get("careers") == [
+                  g2.start_hash, g2.parts[1].start_hash])
+        check("K9: the Quit ends it for both", sq is None and CTM.sessions.get(P.id) is None
+              and any(x is cs and x.why == "the player's Quit" for x in CTM.done))
+        rp, rq = CTM.store.commits(P.id), CTM.store.commits(Q.id)
+        check("K9: both chains on: each row on the one before, both careers at their last",
+              len(rp) == len(rq) == 4 and all(r[i]["hash_before"] == r[i - 1]["hash_after"] for r in (rp, rq)
+                                              for i in range(1, 4))
+              and CTM.store.row(P.id)["hash"] == rp[-1]["hash_after"] and CTM.store.row(Q.id)["hash"]
+              == rq[-1]["hash_after"])
+        st, o = call(P, "POST", "/v1/career/sessions", {"character": 4, "coop": Q.id})
+        check("K9: a request withdrawn (DELETE)", call(P, "DELETE", "/v1/career/session")[0] == 200
+              and P.id not in CTM.pairs)
         check("no CTM process left", all(g.proc is None or g.proc.poll() is not None
                                          for d in CTM.done for g in d.segments))
         # the looks' migration (the operator's job) on a scratch state and records file
@@ -22864,7 +23168,9 @@ def career_self_test():  # noqa: C901
           "job's result stored on the career's hash, its refusal, the next segment from the shop's career; round K7: "
           "looks and uber tricks checked against the online career, the forward filter, equip orders, the online "
           "cheat character in the descriptor, today's behaviour without --ctm, the looks' migration on a scratch "
-          "state and records file, the notice)")
+          "state and records file, the notice; round K9: a co-op session from two requests, its descriptor and "
+          "both careers, commits in pairs (one refused: neither stored), the partner's file, no co-op lodge, the next "
+          "segment, the Quit for both)")
     return 0
 
 

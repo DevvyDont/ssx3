@@ -52,6 +52,7 @@
 #include "record.h"
 #include "event.h"
 #include "world.h"
+#include "coop.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" unsigned long strtoul(const char* s, char** end, int base);
@@ -144,6 +145,7 @@ struct Cfg {
     int award[kAwardTests][2];      ///< each: the segment tick, the award (tAwardID)
     int location;                   ///< round K4: the descriptor's location (an event's course; a world's start)
     int start;                      ///< round K4: the descriptor's start point (a world's)
+    int coop;                       ///< round K9: "career 2", the co-op world (two careers, shared credit)
 };
 Cfg sCfg;
 
@@ -492,7 +494,7 @@ extern "C" int PcCtmPinRecords(int p, const PcCtmCareer* c, char* err, int errSi
 extern "C" int PcCtmParseKey(const char* key, const char* a, PcCtmDesc* c)
 {
     if (!strcmp(key, "career"))
-        return sscanf(a, "%d", &c->on) == 1 && (c->on == 0 || c->on == 1);
+        return sscanf(a, "%d", &c->on) == 1 && c->on >= 0 && c->on <= 2;   // (2: round K9's co-op world)
     if (!strcmp(key, "career_commit"))
         return sscanf(a, "%d", &c->commitTicks) == 1 && c->commitTicks >= kPcCtmCommitMin;
     if (!strcmp(key, "career_skip_station"))   // round K6: <cmd> <location> (the world scripts' UserSelect 3 or 4)
@@ -513,7 +515,7 @@ extern "C" int PcCtmFormat(const PcCtmDesc* c, char* buf, int size, int n)
 {
     if (!c->on)
         return n;
-    n = Add(buf, size, n, "career 1\n");
+    n = Add(buf, size, n, "career %d\n", c->on);
     for (int i = 0; i < kPcCtmSlots; i++)
         if (c->recSet >> i & 1) {
             char hex[65];
@@ -537,9 +539,15 @@ extern "C" int PcCtmCheck(const PcRaceDesc* d, char* err, int errSize)
         }
         return 1;
     }
-    if (!d->fr.on && !PcCtmEventCheck(d, err, errSize))
+    if (c.on == 2 && (!d->fr.on || d->gamePath != 0 || d->humans != 2 || d->statsMax)) {
+        snprintf(err, (size_t)errSize, "career 2: a co-op world segment of two humans (path 0, freeride 1, humans 2, "
+                 "stats_max 0; co-op events: round K11): path %d, freeride %d, humans %d, stats_max %d",
+                 d->gamePath, d->fr.on, d->humans, d->statsMax);
+        return 0;                               // round K9: the co-op world (pc/ctm/coop.cpp)
+    }
+    if (c.on == 1 && !d->fr.on && !PcCtmEventCheck(d, err, errSize))
         return 0;                               // round K3: an event segment (pc/ctm/event.cpp)
-    if (d->fr.on && (d->gamePath != 0 || d->humans != 1 || d->statsMax)) {
+    if (c.on == 1 && d->fr.on && (d->gamePath != 0 || d->humans != 1 || d->statsMax)) {
         snprintf(err, (size_t)errSize, "career 1: a world segment of one human so far (path 0, freeride 1, humans 1, "
                  "stats_max 0; co-op: round K9): path %d, freeride %d, humans %d, stats_max %d",
                  d->gamePath, d->fr.on, d->humans, d->statsMax);
@@ -567,12 +575,15 @@ extern "C" void PcCtmLoad(const PcRaceDesc* d)
     memset(&sSim, 0, sizeof sSim);
     sCfg.on = 0;
     sCfg.ended = 0;
+    sCfg.coop = 0;
     PcCtmWorldBegin(0, 0, -1);
+    PcCtmCoopBegin(0);
     PcCtmEventBegin(0);
     sFiles.pinnedSize[0] = sFiles.pinnedSize[1] = 0;
     if (!d->ctm.on)
         return;
     sCfg.interval = d->ctm.commitTicks ? d->ctm.commitTicks : kPcCtmCommitDefault;
+    sCfg.coop = d->ctm.on == 2;
     sCfg.seed = d->seed;
     sCfg.location = d->location;
     sCfg.start = d->fr.start;
@@ -619,18 +630,35 @@ extern "C" void PcCtmLoad(const PcRaceDesc* d)
         sFiles.givenSize[i] = 0;                // (a re-run's careers serve one load)
     }
     if (d->fr.on)
-        HostLog("ctm", "career segment: %d career(s), a commit every %d ticks and at the end; %s", d->humans,
-                sCfg.interval, sCfg.writer ? "this process writes the commit files" : "a client: commit hashes only");
+        HostLog("ctm", "career segment: %d career(s)%s, a commit every %d ticks and at the end; %s", d->humans,
+                sCfg.coop ? " (co-op: shared credit)" : "", sCfg.interval, sCfg.writer
+                ? "this process writes the commit files" : "a client: commit hashes only");
     else
         HostLog("ctm", "career segment: %d career(s), a commit at the event's end; %s", d->humans,
                 sCfg.writer ? "this process writes the commit files" : "a client: commit hashes only");
     PcCtmWorldBegin(d->fr.on, d->humans, d->location);  // round K2: the world segment's career parts (world.cpp)
+    PcCtmCoopBegin(sCfg.coop);                          // round K9: the co-op world's shared credit (coop.cpp)
     PcCtmEventBegin(d);                                 // round K3: an event segment's heats and end (event.cpp)
 }
 
 extern "C" int PcCtmOn(void)
 {
     return sCfg.on;
+}
+
+extern "C" int PcCtmCoop(void)
+{
+    return sCfg.on && sCfg.coop;
+}
+
+extern "C" int PcCtmCareerSlot(int p)
+{
+    return sCfg.on && p >= 0 && p < kCareers ? sCfg.slot[p] : -1;
+}
+
+extern "C" int PcCtmCareerCharacter(int p)
+{
+    return sCfg.on && p >= 0 && p < kCareers && sCfg.slot[p] >= 0 ? sCfg.character[p] : -1;
 }
 
 extern "C" void PcCtmTickEnd(struct cGame* game)
@@ -648,6 +676,7 @@ extern "C" void PcCtmTickEnd(struct cGame* game)
     sSim.last = tick;
     PcCtmWorldTickEnd(game);                    // round K2: the rider's location start, as offline (world.cpp)
     PcCtmEventTickEnd(game);                    // round K3: an event segment's heat ends (event.cpp)
+    PcCtmCoopTickEnd(game);                     // round K9: the co-op world's flake log (coop.cpp; a test's)
     if (tick == sCfg.guardTick && !PcRollbackResimulating())
         Guards();
     for (int i = 0; i < sCfg.awards; i++)
@@ -715,6 +744,7 @@ extern "C" unsigned int PcCtmSimHash(void)
         h = (h ^ sSim.draws[p]) * 16777619u;
     }
     h = PcCtmWorldHash(h);                      // round K2: the world segment's location, pools, boundary
+    h = PcCtmCoopHash(h);                       // round K9: the co-op world's award banks, the riders' places
     h = PcCtmEventHash(h);                      // round K3: an event segment's heats
     h = (h ^ sSim.seq) * 16777619u;
     h = (h ^ (unsigned int)sSim.nextCommit) * 16777619u;
@@ -876,14 +906,16 @@ extern "C" int PcCtmDropHold(void)
     }
     if (sDrop.bot || PcRaceTick() < 0 || PcCtmWorldBoundaryPending())
         return 0;                           // (a Quit or a Transport asked: its tick's end ends the segment)
-    const int st = PcNetServerSlotState(sCfg.slot[0]);
+    int who = sCfg.slot[0], st = PcNetServerSlotState(who);
+    if (sCfg.coop && !st && sCfg.slot[1] >= 0)  // round K9: either human of the co-op world (the regroup: K12)
+        st = PcNetServerSlotState(who = sCfg.slot[1]);
     const unsigned long long now = HostMonotonicNs();
-    if (st == 1 && !sDrop.since && PcNetServerSlotHasInput(sCfg.slot[0], PcRaceTick() + 1))
+    if (st == 1 && !sDrop.since && PcNetServerSlotHasInput(who, PcRaceTick() + 1))
         return 0;                           // its inputs sent before it left run first (a boundary they ride into,
                                             // a station's, ends the segment as it ended the client's)
     if (!st) {
         if (sDrop.since)
-            HostLog("ctm", "slot %d is back after %.1f s: the world runs on after race tick %d", sCfg.slot[0],
+            HostLog("ctm", "slot %d is back after %.1f s: the world runs on after race tick %d", who,
                     (now - sDrop.since) / 1e9, PcRaceTick());
         sDrop.since = 0;
         return 0;
@@ -891,11 +923,11 @@ extern "C" int PcCtmDropHold(void)
     if (!sDrop.since) {
         sDrop.since = now;
         HostLog("ctm", "slot %d is %s after race tick %d: the world holds (no bot rides a career; the drop in %d ms)",
-                sCfg.slot[0], st & 2 ? "on the server's bot" : "absent", PcRaceTick(), sDrop.graceMs);
+                who, st & 2 ? "on the server's bot" : "absent", PcRaceTick(), sDrop.graceMs);
     }
     if ((st & 2) || now - sDrop.since >= (unsigned long long)sDrop.graceMs * 1000000ull) {
         HostLog("ctm", "slot %d %s: the segment commits at race tick %d and ends (the solo drop: CTM3_TECH.md 5.6)",
-                sCfg.slot[0], st & 2 ? "is on the server's bot" : "did not come back", PcRaceTick());
+                who, st & 2 ? "is on the server's bot" : "did not come back", PcRaceTick());
         EndNow(kPcCtmBoundaryDrop, "the rider dropped");
     }
     return 1;

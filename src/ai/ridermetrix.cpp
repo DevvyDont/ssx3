@@ -2115,8 +2115,10 @@ float cRiderMetrix::evAddCash(unsigned int kind, int amount)
         return 0.0f;
     if (amount != 0 && !IsBusy119EF8()) {
         void* iface = cBE_getInterface_Fv(cBE_getBE(), 13);
+        PC_HOOK(career_awards, aiIndex_119EF8(this), 1); // PC: co-op: the rider's own career's award targets (pc/ctm)
         queueEarningsMessages(aiIndex_119EF8(this), amount);
         cBERewardInterface_awardUserCash(iface, aiIndex_119EF8(this), amount);
+        PC_HOOK(career_awards, aiIndex_119EF8(this), 0);
         cRiderMetrix_addHUDfx1_i(this, 0x18, amount, 0, 0.7f);
         switch (kind) {
         case kRMCS_Collectible:

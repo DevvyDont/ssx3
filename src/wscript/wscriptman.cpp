@@ -2244,6 +2244,8 @@ void cWScriptMan::collect(int rider, int id, int instId)
 {
     sWSSlot_B9A0* slots = (sWSSlot_B9A0*)CollectPools;
     int i;
+    if (PC_HOOK_HANDLED(career_collect, rider, id, instId)) // PC: an online co-op career's shared credit (pc/ctm)
+        return;
     for (i = 0; i < 1; i++) {
         if (slots[i].id == id) {
             cCollectPool_collect((cCollectPool*)&slots[i], instId);
@@ -2681,6 +2683,9 @@ extern "C" int cBEMissionInterface_getCurrentCollectByType(void* iface, int a1, 
  */
 extern "C" int cCollectPool_collectCount(void* entry)
 {
+    int pcCount;
+    if (PC_HOOK_HANDLED(career_collect_count, *(int*)entry, &pcCount))
+        return pcCount;                 // PC: an online co-op career's count: both records' (pc/ctm); never on the PS2
     return cBEMissionInterface_getCurrentCollectByType(cBE_getInterface_Fv(cBE_getBE(), 10), 0, *(int*)entry);
 }
 #endif
@@ -2762,7 +2767,8 @@ extern "C" void cCollectPool_collectInst(void* ep, unsigned int* instIds, int si
         (&pool->InstIds[0])[pool->NumInstIds] = id; // indexed from the element address: retail's addu order
         cBE_getInterface_C4A8(cBE_getBE(), 0);
         if (beRaceDB->cGamePath == 0 && !PC_HOOK_HANDLED(freeroam_collect_inst, id)) { // PC: online Free Ride (pc/net)
-            if (cBEMissionInterface_isBitSet(iface, 0, pool->NumInstIds, pool->PoolId))
+            if (cBEMissionInterface_isBitSet(iface, 0, pool->NumInstIds, pool->PoolId)
+                && !PC_HOOK_HANDLED(career_collect_keep, pool->NumInstIds, pool->PoolId)) // PC: co-op: both (pc/ctm)
                 respawn_C4A8(*ids);
         } else {
             respawn_C4A8(*ids);

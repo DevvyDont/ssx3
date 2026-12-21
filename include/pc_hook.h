@@ -905,6 +905,20 @@ PC_HOOK_DECL_INT(ctm_transport, (int location, int event));
 struct cFEStateLodge;
 PC_HOOK_DECL_INT(ctm_lodge, (struct cFEStateLodge* state, struct cUIThing* widget, unsigned int event));
 PC_HOOK_DECL(ctm_lodge_item, (struct cFEStateLodge* state, struct cUIThing* widget));
+/* Round K9 (pc/ctm/coop.cpp): an online co-op career's world ("career 2"), shared credit (CTM3.md answer 14).
+ * career_collect (cWScriptMan::collect, first): nonzero when handled: rider @p rider's take of instance @p instId
+ * (pool @p poolId) sets the bit in both careers' records at the instance's own location and pays each career that
+ * lacked it. career_collect_keep (cCollectPool_collectInst, profile 0's bit @p bit found): nonzero keeps the instance
+ * (profile 1 lacks it: dead only when both have it). career_collect_count (cCollectPool_collectCount): nonzero with
+ * *@p out the count both records have. career_awards (cRiderMetrix::evAddCash, around the earnings award): @p on 1
+ * the award targets of AI index @p aiIndex's career in the game's globals, 0 the previous back (S13).
+ * career_hud_location (cOVStateHUD1P::renderCollectibles): the collectibles' row's location, the shown rider's.
+ * All inert outside a co-op world. */
+PC_HOOK_DECL_INT(career_collect, (int rider, int poolId, int instId));
+PC_HOOK_DECL_INT(career_collect_keep, (int bit, int poolId));
+PC_HOOK_DECL_INT(career_collect_count, (int poolId, int* out));
+PC_HOOK_DECL(career_awards, (int aiIndex, int on));
+PC_HOOK_DECL(career_hud_location, (int* id));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

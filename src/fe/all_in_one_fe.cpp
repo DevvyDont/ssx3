@@ -1,3 +1,4 @@
+#include "pc_hook.h"
 #include "common.h"
 #include "eeasm.h"
 #include "eevarargs.h"
@@ -2181,6 +2182,7 @@ void cOVStateHUD1P::renderCollectibles(char* obj, cRider* rider, int x, float an
     char buf[64];
     char* sectionMan = (char*)SSXApp->Game->SectionMan;
     int id = *(int*)(sectionMan + 0x1BC);
+    PC_HOOK(career_hud_location, &id); // PC: an online co-op career: the shown rider's own location (pc/ctm)
     if (cSectionMan_isActive(sectionMan, id)) {
         float pulseScale = 1.0f;
         scale.x = 1.0f;

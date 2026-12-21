@@ -1337,6 +1337,12 @@ struct HttpBackend : public PcHubBackend {
         c.location = d.num(sg, "location", -1);
         c.start = d.num(sg, "start", -1);
         d.str(sg, "career", c.segCareer, sizeof c.segCareer);
+        int cs = d.get(sg, "careers"), c0 = d.at(cs, 0), c1 = d.at(cs, 1);  // round K9: co-op's careers by slot
+        c.segCareer2[0] = 0;
+        if (c0 >= 0 && c1 >= 0 && d.n[c0].type == Node::kStr && d.n[c1].type == Node::kStr) {
+            snprintf(c.segCareer, sizeof c.segCareer, "%s", d.n[c0].str);
+            snprintf(c.segCareer2, sizeof c.segCareer2, "%s", d.n[c1].str);
+        }
         d.str(sg, "result", c.result, sizeof c.result);
         int b = d.get(sg, "boundary");
         if (b >= 0 && d.n[b].type == Node::kObj) {
