@@ -103,6 +103,11 @@ void PcCtmBootJob(const unsigned char* profile0);
  * or with SSX3_CTM_DROP_BOT=1 (tests: the bot rides on, as K3's tests had it).
  */
 int PcCtmHoldsAbsent(const struct PcRaceDesc* d);
+/**
+ * Round K12 (a co-op rider's park, pc/ctm/world.cpp; in a simulated tick): the next commit at this tick's end (the
+ * parked rider's progress to here). @return that commit's number
+ */
+unsigned int PcCtmCommitNow(void);
 /** Round K4: a career world segment's descriptor start point (its "start": -1 the game's, -2 a course's bottom). */
 int PcCtmStartPoint(void);
 /**

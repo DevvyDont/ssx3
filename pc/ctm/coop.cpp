@@ -435,6 +435,8 @@ extern "C" int PcHook_career_collect(int rider, int poolId, int inst)
     cWScriptMan* wm = WM();
     if (!wm || (int)wm->CollectPools[0].PoolId != poolId)
         return 1;                           // (another pool's: the game does nothing either)
+    if (PcCtmWorldRiderParked(rider))
+        return 1;                           // round K12: a parked rider takes nothing (CTM3_TECH.md 5.6)
     const unsigned int id = (unsigned int)inst;
     int loc = -1, bit = -1;
     const int found = Locate(rider, id, &loc, &bit);
@@ -458,6 +460,8 @@ extern "C" int PcHook_career_collect(int rider, int poolId, int inst)
         cGame* g = SSXApp ? SSXApp->Game : 0;
         if (!r || slot < 0 || !g || !g->AI || !g->AI->Riders[slot])
             continue;
+        if (PcCtmWorldRiderParked(slot))
+            continue;                       // round K12: a parked rider's career earns nothing (CTM3_TECH.md 5.6)
         if (found) {
             if (HasBit(r, loc, bit))
                 continue;                   // (this career had it: nothing again)

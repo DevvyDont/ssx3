@@ -376,6 +376,8 @@ void MissionName(unsigned int id, char* out, int size)
 /** Opens offer @p kind of challenge @p id to rider @p b (simulation state: its card on that rider's machine). */
 void OpenOffer(int b, unsigned int id, int kind)
 {
+    if (PcCtmWorldRiderParked(b))
+        return;                             // round K12: a parked rider is offered nothing (it earns nothing)
     sM.offer[b] = (int)id;
     sM.offerKind[b] = kind;
     sM.offerTick[b] = Tick();
@@ -605,6 +607,8 @@ void Pass(cWScriptMission* m, int owner)
         const int slot = PcCtmCareerSlot(p);
         if (!f || slot < 0 || !g || !g->AI || !g->AI->Riders[slot])
             continue;
+        if (p != owner && PcCtmWorldRiderParked(slot))
+            continue;                       // round K12: a parked partner earns nothing (its record stays as parked)
         int money = 0;
         if (!f->bIsCompleted) {
             f->bIsCompleted = 1;
@@ -624,7 +628,7 @@ void Pass(cWScriptMission* m, int owner)
         if (m->MissionScriptCode[1])
             cWScriptMan_runScriptCode(wm, m, m->MissionScriptCode[1]);
         for (int p = 0; p < kRiders; p++) {
-            tBEMissionFlags* n = Flags(p, next);
+            tBEMissionFlags* n = PcCtmWorldRiderParked(PcCtmCareerSlot(p)) ? 0 : Flags(p, next);
             if (n && n->bIsLocked) {
                 n->bIsLocked = 0;
                 n->bIsReady = 1;
@@ -1334,6 +1338,14 @@ extern "C" void PcHook_career_event_rider(struct cRider* rider, int on)
         return;                             // (in its pass: its bank is held)
     sC.eventWas = sM.cur;
     SwitchTo(idx);
+}
+
+extern "C" int PcCtmMissionRunning(int rider)
+{
+    if (!On() || !sM.ready || rider < 0 || rider >= kRiders)
+        return 0;
+    const unsigned int id = LocalOf(rider);
+    return id != 0xFFFFFFFFu && Runs(rider, id);
 }
 
 extern "C" void PcCtmMissionLocationLeft(int rider)

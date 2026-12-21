@@ -496,7 +496,7 @@ enum { kItemMax = 64, kRequestMax = 32 };
 struct Item {
     enum Kind { kReply = 1, kStatus, kMe, kQueue, kMatch, kRace, kLobby, kGone, kResults, kVote, kAuth, kBoards,
                 kBoard, kBests, kProfile, kSocialMark, kPartyMark, kRecent, kReplay, kReplays, kMatchVote,
-                kMatchCancelled, kCareer, kCtm, kCareerOrder } kind;
+                kMatchCancelled, kCareer, kCtm, kCareerOrder, kCareerInvite } kind;
     PcHubRequest req;
     int error;
     char text[kPcHubTextMax];
@@ -795,6 +795,7 @@ struct HttpBackend : public PcHubBackend {
             case Item::kMatchCancelled: out.matchCancelled(it.matchKind, it.text); break;
             case Item::kCareer: out.career(it.u.career); break;        // round K5
             case Item::kCareerOrder: out.careerOrder(); break;          // round K7
+            case Item::kCareerInvite: out.careerInvite(it.text); break; // round K12
             case Item::kCtm: out.ctm(it.u.ctm); memset(&it.u.ctm, 0, sizeof it.u.ctm); break;
             default: break;
             }
@@ -1308,6 +1309,12 @@ struct HttpBackend : public PcHubBackend {
         d.str(o, "career", c.career, sizeof c.career);
         c.segments = d.num(o, "segments", 0);
         d.str(o, "why", c.why, sizeof c.why);
+        int co = d.get(o, "coop");              // round K12: the partner, who is away
+        if (co >= 0 && d.n[co].type == Node::kObj) {
+            d.str(co, "partner", c.partner, sizeof c.partner);
+            d.str(co, "away", c.away, sizeof c.away);
+            d.str(co, "partner_away", c.partnerAway, sizeof c.partnerAway);
+        }
         int nx = d.get(o, "next");
         if (nx >= 0 && d.n[nx].type == Node::kObj) {
             d.str(nx, "kind", word, sizeof word);
@@ -2728,7 +2735,8 @@ struct HttpBackend : public PcHubBackend {
         case kPcHubReqCareer: method = "GET", hasBody = false; snprintf(path, sizeof path, "/v1/me/career"); break;
         case kPcHubReqCtmStart:
             snprintf(path, sizeof path, "/v1/career/sessions");
-            snprintf(body, sizeof body, "{\"character\":%d}", r.flag >= 0 && r.flag < kPcHubCharacters ? r.flag : 4);
+            snprintf(body, sizeof body, "{\"character\":%d%s}", (r.flag & 0xFF) < kPcHubCharacters ? r.flag & 0xFF
+                     : 4, r.flag & 0x100 ? ",\"party\":true" : "");      // (round K12: 0x100 ride together)
             break;
         case kPcHubReqCtmSession:
             method = "GET", hasBody = false;
@@ -2916,6 +2924,9 @@ struct HttpBackend : public PcHubBackend {
             lobbyId = 0;
         } else if (!strcmp(type, "career.order")) {        // round K7: an equip order ended, or the career made
             push(Item::kCareerOrder);
+        } else if (!strcmp(type, "career.invite")) {       // round K12: the party's other rider: ride together
+            Item& it = push(Item::kCareerInvite);
+            d.str(0, "from", it.text, kPcHubNameMax);
         } else if (!strcmp(type, "match.cancelled")) {     // round TV2 (HUB.md 63.3): the vote closed
             Item& it = push(Item::kMatchCancelled);
             it.matchKind = d.num(0, "match_id", 0);

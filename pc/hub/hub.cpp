@@ -30,6 +30,8 @@ void PcHubRaceFrame(void);                                  // and its frame (af
 int PcHubRacesBack(void);                                   // and the races this process came back from
 extern const char kPcHubCodeChars[];                        // pc/hub/hubpage.cpp: the codes' alphabet
 
+void PcHubCtmInviteSet(const char* from);    // round K12: career.invite's rider (below)
+
 namespace {
 
 enum { kQueueMax = 32 };
@@ -699,6 +701,14 @@ struct Client : public PcHubSink {
     {
         HostLog("hub", "career: an order's news: the career asked again");
         PcHubCareerFetch();
+    }
+    virtual void careerInvite(const char* from)     // round K12: career.invite: a toast; the career page's Join
+    {
+        char line[96];
+        PcHubCtmInviteSet(from);
+        HostLog("hub", "career: an invite to ride together");
+        snprintf(line, sizeof line, "%s: Conquer the Mountain together?", from);
+        PcHubToast(line, kPcHubToastSocial, kPcUiToneInfo, 0, "career");
     }
     /** Round K5: the CTM session (career.segment, career.session, a call's answer); a live segment to the hand-off. */
     virtual void ctm(const PcHubCtm& s)
@@ -1886,6 +1896,18 @@ int PcHubCtmStart(int character)
     HostLog("hub", "career: start a session with %s", PcHubCharacterName(character));
     return Send(r);
 }
+int PcHubCtmStartTogether(int character)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqCtmStart;
+    r.flag = (character & 0xFF) | 0x100;
+    HostLog("hub", "career: ride together with %s", PcHubCharacterName(character));
+    return Send(r);
+}
+static char sCtmInvite[kPcHubNameMax];  // round K12: career.invite's rider
+const char* PcHubCtmInviteFrom(void) { return sCtmInvite; }
+void PcHubCtmInviteSet(const char* from) { snprintf(sCtmInvite, sizeof sCtmInvite, "%s", from ? from : ""); }
 int PcHubCtmContinue(void) { return PcHubCtmContinueAt(-1); }
 int PcHubCtmContinueAt(int location)
 {

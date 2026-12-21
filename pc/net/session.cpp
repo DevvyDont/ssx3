@@ -619,15 +619,19 @@ int SrvSendFrom(PcNetServer* s, PcNetServerClient* c, int first, uint64_t nowNs)
     m.endTick = s->endTick;         // round OL1a: the host's end, known ahead of its tick
     m.ctrlFrom = CtrlFromOf(c);
     m.numHashes = 0;
+    const int slot = SlotOf(s, c);  // round K12: a co-op rider parked by its drop: no hash of the ticks after its park
+    const int hold = slot >= 0 && slot < kNetMaxSlots && s->hashHold[slot] ? s->hashHold[slot] - 1 : 0x7FFFFFFF;
     for (h = (first + kNetHashEvery - 1) / kNetHashEvery; h * kNetHashEvery < first + kNetMaxRun && m.numHashes < 2;
          h++) {
-        if (h >= s->hashBase && h - s->hashBase < s->hashCap && s->hashHave[h - s->hashBase]) {
+        if (h >= s->hashBase && h - s->hashBase < s->hashCap && s->hashHave[h - s->hashBase]
+            && h * kNetHashEvery < hold) {
             m.hashTick[m.numHashes] = h * kNetHashEvery;
             m.hash[m.numHashes++] = s->hashLog[h - s->hashBase];
         }
     }
     for (i = 0; i < 2; i++) {
-        if (s->hashTick[i] >= 0 && (m.numHashes == 0 || s->hashTick[i] != m.hashTick[m.numHashes - 1])) {
+        if (s->hashTick[i] >= 0 && s->hashTick[i] < hold
+            && (m.numHashes == 0 || s->hashTick[i] != m.hashTick[m.numHashes - 1])) {
             m.hashTick[m.numHashes] = s->hashTick[i];
             m.hash[m.numHashes++] = s->hash[i];
         }

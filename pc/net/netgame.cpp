@@ -3612,6 +3612,21 @@ extern "C" int PcNetServerSlotHasInput(int slot, int tick)
 }
 
 /**
+ * Round K12 (pc/ctm/world.cpp's park): the dedicated server sends slot @p slot's client no state hash of race tick
+ * @p tick or later (its rider parked there while its link was down: the park's echo may come after the frames it
+ * catches up with, and a hash check before it would be a false desync; the regroup ends the segment soon after).
+ */
+extern "C" void PcNetServerHashHold(int slot, int tick)
+{
+    if (g.mode != kServer || !g.srv || slot < 0 || slot >= g.numSlots || slot >= kNetMaxSlots || tick < 0) {
+        return;
+    }
+    pthread_mutex_lock(&g.mu);
+    g.srv->hashHold[slot] = tick + 1;
+    pthread_mutex_unlock(&g.mu);
+}
+
+/**
  * Round OL4: 1 while the server's bot rides human slot @p slot (AUTO: late at the go, a drop, a reconnect), as the
  * newest tick's inputs say; presentation only (the riders' name tags, pc/net/spectate.cpp), never simulation.
  */

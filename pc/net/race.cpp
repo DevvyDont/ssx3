@@ -89,6 +89,7 @@
 #include "rollback.h"
 #include "watchsound.h"
 #include "../ctm/coopmission.h"
+#include "../ctm/world.h"
 
 extern "C" int PcFreeCamHold(struct cGame* game);             // pc/freecam.cpp (round FCAM: the freeze)
 extern "C" void PcPreRaceBegin(int on);                         // pc/net/prerace.cpp (round N3G)
@@ -3793,6 +3794,8 @@ extern "C" void PcRaceTickInput(struct cGame* game)
         const cRider* rider = pl;                               // the cRider base
         if (rider->mFinishTime >= 0.0f)
             memset(&smp, 0, sizeof smp);
+        if (PcCtmWorldRiderParked(slot))                        // round K12: a parked co-op rider (pc/ctm/world.cpp):
+            memset(&smp, 0, sizeof smp);                        // neutral (simulation state: the same everywhere)
         cInputPad* pad = pl->Input->Pad;
         int prev = (tick - 1) & (kPadRing - 1), cur = tick & (kPadRing - 1);
         if (s.padTick[slot][prev] == tick - 1) {

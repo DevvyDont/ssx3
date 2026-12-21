@@ -65,6 +65,8 @@ void PcCtmMissionHudBank(struct cUIState* state, int on);
  * (without the rider's reset), its open offer or retry card goes; the other rider's bank is untouched.
  */
 void PcCtmMissionLocationLeft(int rider);
+/** Round K12: 1 while co-op rider @p rider's Big Challenge runs (the regroup waits for it), else 0. */
+int PcCtmMissionRunning(int rider);
 
 struct cMoveNode;
 /**

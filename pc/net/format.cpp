@@ -75,6 +75,7 @@
 #include "rollback.h"
 #include "spectate.h"
 #include "jampickups.h"
+#include "../ctm/world.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern int cGameModeMan_iRanking[];         // main/gamemode: each rider's place (0-based)
@@ -948,6 +949,8 @@ extern "C" void PcHook_net_event_finish(int rider)
  */
 extern "C" int PcHook_net_contact_off(struct cRider* a, struct cRider* b)
 {
+    if (a && b && (PcCtmWorldRiderParked(a->mAIIndex) || PcCtmWorldRiderParked(b->mAIIndex)))
+        return 1;                       // round K12: a parked co-op rider is a ghost (pc/ctm/world.cpp)
     if (PcNetMatchContactOff())
         return 1;                       // round OL1a: `contact 0`: every pair ghosted, in races and trick events
     if (Jam())

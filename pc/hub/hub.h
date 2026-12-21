@@ -1163,6 +1163,10 @@ struct PcHubCtm {
     int orderId;                ///< the lodge's last order (0: none)
     int orderState;             ///< PcHubCtmOrderState
     char orderWhy[160];         ///< a refused order's reason (the shop job's)
+    // round K12: a co-op session (its `coop`): the partner, and who is away (dropped, lodge, joining; "": riding)
+    char partner[kPcHubNameMax];
+    char away[12];              ///< this player away (its view: parked; Continue rejoins)
+    char partnerAway[12];
 };
 /** Round K6: a lodge order's states (the session's `order`). */
 enum PcHubCtmOrderState { kPcHubCtmOrderNone = 0, kPcHubCtmOrderRunning, kPcHubCtmOrderDone, kPcHubCtmOrderRefused };
@@ -1215,6 +1219,8 @@ struct PcHubSink {
     virtual void career(const PcHubCareer& c) = 0;
     /** Round K7: career.order (an equip order's state changed, or the career was made): ask for the career again. */
     virtual void careerOrder() {}
+    /** Round K12: career.invite {from}: the party's other rider asks to ride the career together. */
+    virtual void careerInvite(const char* from) { (void)from; }
     /** Round K5: career.segment / career.session, or a session call's answer (before the request's reply). */
     virtual void ctm(const PcHubCtm& s) = 0;
 };
@@ -1856,6 +1862,11 @@ const PcHubCtm& PcHubGetCtm(void);
 void PcHubCareerFetch(void);
 /** POST /v1/career/sessions with character @p character. @return the request id */
 int PcHubCtmStart(int character);
+/** Round K12: POST /v1/career/sessions {character, party: true} (ride together with the party's other rider: a pair,
+ *  or a drop-in on its session). @return the request id */
+int PcHubCtmStartTogether(int character);
+/** Round K12: the party rider whose career.invite came last ("": none). */
+const char* PcHubCtmInviteFrom(void);
 /** POST /v1/career/session/continue. @return the request id */
 int PcHubCtmContinue(void);
 /** Round K5 (a test: SSX3_HUB_TEST ctm:continue:LOC): Continue at location @p location (-1: the hub's next). */

@@ -170,6 +170,7 @@ struct PcNetServer {
     int hashCap;
     uint32_t* grpLog;           ///< the group hashes of every hashed tick (desync reports): kNetMaxGroups per tick / 30
     int grpCap;                 ///< grpLog's capacity in hashed ticks
+    int hashHold[kNetMaxSlots]; ///< round K12: hashes of this tick - 1 on kept from that slot's client (0: none)
     int numGroups;
     int endTick;                ///< the race's end (-1: running)
     PcNetBotFn bot;             ///< null: an absent slot repeats its last input

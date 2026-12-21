@@ -20,7 +20,17 @@ enum PcCtmBoundaryKind {
     kPcCtmBoundaryQuit = 4,         ///< the player's Quit
     kPcCtmBoundaryTransport = 5,    ///< round K4: the pause menu's Transport (a command; arg: PcCtmTransportArg)
     kPcCtmBoundaryDrop = 6,         ///< round K4: the solo rider's client silent past the drop's grace (the server)
-    kPcCtmBoundaryHub = 7           ///< round K4: the hub's end (SSX3_CTL's "end": its stop, a maintenance)
+    kPcCtmBoundaryHub = 7,          ///< round K4: the hub's end (SSX3_CTL's "end": its stop, a maintenance)
+    kPcCtmBoundaryRegroup = 8       ///< round K12: the hub's regroup (SSX3_CTL's "regroup": a co-op rider back from a
+                                    ///< drop or the lodge, a friend's drop-in): both reload at the staying rider's
+                                    ///< place
+};
+
+/** Round K12: why a co-op rider is parked (CTM3_TECH.md 5.6: frozen, a ghost, earning nothing; no bot rides it). */
+enum PcCtmParkKind {
+    kPcCtmParkNone = 0,
+    kPcCtmParkDrop = 1,             ///< its client absent past the drop's grace while the partner rides on
+    kPcCtmParkLodge = 2             ///< it rode into a lodge's door: its player shops while the partner rides on
 };
 
 /** Round K4: a world segment's descriptor "start -2": a course's bottom (its last Session point), after its event. */
@@ -55,10 +65,18 @@ enum PcCtmCmdKind {
     kPcCtmCmdTransport = 6,         ///< round K4: the pause menu's Transport: arg = PcCtmTransportArg (a boundary)
     kPcCtmCmdMission = 7,           ///< round K10: a co-op Big Challenge offer's answer (client -> server): arg = yes
                                     ///< | the offer's serial << 1 (pc/ctm/coopmission.cpp)
+    kPcCtmCmdParkAt = 0x86,         ///< round K12: server -> clients: a co-op rider parked (dropped) from race tick T:
+                                    ///< arg = the slot | PcCtmParkKind << 1 (seq: the server's own)
+    kPcCtmCmdVoteAt0 = 0x87,        ///< round K12: server -> clients: rider 0's Transport proposal opens at race tick
+                                    ///< T: arg = PcCtmTransportArg (seq: the server's own)
+    kPcCtmCmdVoteAt1 = 0x88,        ///< round K12: the same for rider 1
+    kPcCtmCmdPauseNoted = 0x89,     ///< round K12: server -> client: a co-op pause noted (the world runs on until the
+                                    ///< partner pauses too: CTM3_TECH.md 11)
     kPcCtmCmdMissionAt = 0x85,      ///< round K10: server -> clients: an offer's answer to apply at race tick T: arg =
                                     ///< the slot | yes << 1 | the serial << 2 (seq: the server's own)
     kPcCtmCmdTransported = 0x84,    ///< round K4: server -> client: a Transport's answer (arg 1 taken: the segment
-                                    ///< ends at this tick's end, the server's goodbye follows; 0 refused)
+                                    ///< ends at this tick's end, the server's goodbye follows; 0 refused; round K12: 2
+                                    ///< proposed to the co-op partner, a vote)
     kPcCtmCmdFrozen = 0x81,         ///< server -> client: frozen after tick T (the pause's echo)
     kPcCtmCmdResumed = 0x82,        ///< server -> client: resumed (the next tick is T + 1)
     kPcCtmCmdApplied = 0x83         ///< server -> client: a prompt's answer, applied at its frozen tick T
@@ -168,6 +186,42 @@ int PcCtmDropHolds(void);
 void PcCtmWorldEndNow(int kind);
 /** Round K4: a world segment's boundary request is pending (its tick's end ends the segment). */
 int PcCtmWorldBoundaryPending(void);
+
+/**
+ * Round K12 (CTM3_TECH.md 5.6, 11): rider @p rider's park in a co-op world (simulation state):
+ * PcCtmParkKind, 0 when it rides (or not a co-op world). A parked rider is held where it parked at each tick's end,
+ * its pads neutral, no contact, its record earning nothing (no shared credit, no Big Challenge), its location kept.
+ */
+int PcCtmWorldRiderParked(int rider);
+/**
+ * Round K12: a co-op world's commit @p seq writes rider @p rider's career file: 0 for a rider parked before that commit
+ * (its record is frozen from its park commit on; the hub may move its career meanwhile: the lodge's order).
+ */
+int PcCtmWorldCommitsRider(int rider, unsigned int seq);
+/**
+ * Round K12, the co-op drop (the server's PcCtmDropHold, ctm.cpp): slot @p slot's rider parks (kind @p kind) at the
+ * next tick: scheduled here and told to the clients (kPcCtmCmdParkAt; a client past it rolls back). @return 1 taken
+ */
+int PcCtmWorldParkLater(int slot, int kind);
+/** Round K12: the co-op park's kind still to come for @p slot (scheduled, not yet applied); 0 none. */
+int PcCtmWorldParkPending(int slot);
+/**
+ * Round K12 (pc/net/freeride.cpp, a co-op world's station command): rider @p rider at a lodge's door (UserSelect
+ * @p cmd at station @p location) parks for the lodge while its partner rides on; with the partner parked already the
+ * station's boundary ends the segment for both. @return 1 handled (parked or a boundary), 0 not a co-op lodge door
+ */
+int PcCtmWorldLodgeDoor(int rider, int cmd, int location);
+/**
+ * Round K12 (pc/net/freeride.cpp's tick end, after PcCtmBoundaryDue): 1 once on a client whose own rider parked for
+ * the lodge at this tick (it leaves the segment for its lodge: the career page), with @p why filled; else 0.
+ */
+int PcCtmWorldLeaveDue(char* why, int size);
+/**
+ * Round K12: the regroup (the server; ctm.cpp's PcCtmDropHold on SSX3_CTL's "regroup"): 1 when it may end the segment
+ * now (no staying rider's Big Challenge running, or 60 s passed since @p sinceNs); the boundary's location is the
+ * staying rider's. A solo world regroups at once (a friend's drop-in).
+ */
+int PcCtmWorldRegroupReady(unsigned long long sinceNs);
 
 /** The world page of the rollback set (the pools, the location, a boundary request); empty when off. */
 void PcCtmWorldRollRange(unsigned int* lo, unsigned int* hi);

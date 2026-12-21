@@ -606,8 +606,8 @@ void PlaceName(int location, int kind, char* out, int size)
 /** Online Conquer the Mountain's page (see the file comment). */
 struct cPCHubCareer : public cFEState {
     cPCHubCareer(cUIEngine* engine)
-        : cFEState(engine), mLeaving(false), mFrames(0), mLeaveFrame(0), mCharacter(-1), mReq(0), mDialog(0),
-          mAskedMs(0), mLogged(-1)
+        : cFEState(engine), mLeaving(false), mFrames(0), mLeaveFrame(0), mCharacter(-1), mReq(0), mTogether(0),
+          mDialog(0), mAskedMs(0), mLogged(-1)
     {
         mHashName = kPageId;
         mTitle[0] = mBody[0] = mFileHash[0] = 0;
@@ -812,8 +812,13 @@ struct cPCHubCareer : public cFEState {
             const bool lodge = s.stationLocation >= 0 && s.stationArg == 4;
             const bool checking = s.orderState == kPcHubCtmOrderRunning;
             logView(lodge ? kViewLodge : kViewParked, lodge ? "parked at a lodge" : "parked");
-            PcUiText(p.x + 30.0f, p.y + 30.0f, 22.0f, PcUiAlpha(kPcUiSmall, in), lodge ? "LODGE" : "PAUSED",
-                     kPcUiBold);
+            PcUiText(p.x + 30.0f, p.y + 30.0f, 22.0f, PcUiAlpha(kPcUiSmall, in), lodge ? "LODGE" : s.away[0] ? "AWAY"
+                     : "PAUSED", kPcUiBold);   // (round K12: AWAY: dropped from a co-op session, the partner rides)
+            if (s.partner[0]) {
+                snprintf(line, sizeof line, "WITH %s%s", s.partner, s.partnerAway[0] ? " (AWAY)" : "");
+                PcUiText(p.x + p.w - 30.0f, p.y + 30.0f, 22.0f, PcUiAlpha(kPcUiSoft, in), line,
+                         kPcUiBold | kPcUiAlignRight);
+            }
             PlaceName(s.nextLocation, kPcHubCtmWorld, line, sizeof line);
             PcUiText(p.x + 30.0f, p.y + 62.0f, 40.0f, PcUiAlpha(kPcUiWhite, in), line, 0);
             float by = p.y + 160.0f;
@@ -838,7 +843,8 @@ struct cPCHubCareer : public cFEState {
                 }
             }
             PcUiRect b1 = {p.x + 30.0f, by, p.w - 60.0f, 64.0f};
-            st = PcHubUiButton("cont", b1, "Continue", lodge ? 0 : kPcUiDefault, "Ride on from here.", !lodge, in);
+            st = PcHubUiButton("cont", b1, s.away[0] ? "Rejoin" : "Continue", lodge ? 0 : kPcUiDefault,
+                               s.away[0] ? "Ride with your partner again." : "Ride on from here.", !lodge, in);
             if (st.activated && !mReq && !checking) {
                 sound(cUISoundInterface::kMenuSelect);
                 mReq = PcHubCtmContinue();
@@ -890,6 +896,28 @@ struct cPCHubCareer : public cFEState {
                 mReq = PcHubCtmStart(ch);
                 HostLog("hub", "ui: career: start with %s (request %d)", PcHubCharacterName(ch), mReq);
             }
+            // round K12: a party of two rides together (the other's invite: Join; CTM3_DESIGN.md 2.3)
+            const PcHubParty& party = PcHubGetParty();
+            const char* mate = 0;
+            for (int i = 0; party.in && party.count == 2 && i < party.count; i++)
+                if (!party.members[i].you)
+                    mate = party.members[i].name;
+            if (mate) {
+                const bool asked = !strcmp(PcHubCtmInviteFrom(), mate);
+                PcUiRect b2 = {p.x + 30.0f, p.y + 240.0f, p.w - 60.0f, 64.0f};
+                snprintf(line, sizeof line, asked ? "Join %s" : "Ride with %s", mate);
+                st = PcHubUiButton("together", b2, line, 0, "Conquer the Mountain together.", true, in);
+                if (st.activated && !mReq) {
+                    sound(cUISoundInterface::kMenuSelect);
+                    mReq = PcHubCtmStartTogether(ch);
+                    mTogether = 1;
+                    HostLog("hub", "ui: career: ride together with %s (request %d)", PcHubCharacterName(ch), mReq);
+                }
+                if (mTogether && !PcHubCtmActive()) {
+                    snprintf(line, sizeof line, "Waiting for %s", mate);
+                    PcUiText(p.x + 30.0f, p.y + p.h - 64.0f, 24.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
+                }
+            }
         }
         if (mDialog) {
             static const char* const kOk[1] = {"OK"};
@@ -914,6 +942,7 @@ struct cPCHubCareer : public cFEState {
     int mFrames, mLeaveFrame;
     int mCharacter;             ///< the rider picked (-1: not yet: the Riders list's top rider)
     int mReq;                   ///< the session call under way
+    int mTogether;              ///< round K12: a ride-together request sent (its pair waits for the other's)
     int mDialog;
     unsigned int mAskedMs;      ///< when the session was last asked for
     int mLogged;                ///< the view last logged

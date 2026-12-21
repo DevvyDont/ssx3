@@ -18763,6 +18763,8 @@ CTM_COMMIT_RE = re.compile(r"\[ctm\] commit (\d+) kind (commit|end) tick (-?\d+)
                            r"([0-9a-f]{64}) hash ([0-9a-f]{64}) file (\S+)")
 CTM_WHERE_RE = re.compile(r"\[ctm\] AI tick \d+: the career's location (-?\d+) -> (-?\d+)")
 CTM_OVER_RE = re.compile(r"\[ctm\] event over: (.*)")
+CTM_PARK_RE = re.compile(r"\[ctm\] park slot (\d) kind (lodge|drop) location (-?\d+) race_tick (-?\d+) commit (\d+)")
+CTM_LODGES = range(17, 22)              # round K12: the lodges' locations (a lodge's door: UserSelect 4)
 
 
 def ctm_trick_event(loc):
@@ -19083,22 +19085,24 @@ class CtmSegment:
         self.dir = os.path.join(ARGS.runs, f"ctm{sess.id}_{self.number:02d}_{kind}{location}_{self.port}"
                                 + time.strftime("_%Y%m%d-%H%M%S"))
         self.run_key = os.path.basename(self.dir)
-        self.start_hash = self.last_hash = sess.hash
-        self.last_seq, self.slot, self.character = 0, 0, sess.character
+        rs = sess.riders() or sess.members()[:1]    # round K12: the riders who ride (a co-op member away: solo)
+        self.start_hash = self.last_hash = sess.hash_of(rs[0])
+        self.last_seq, self.slot, self.character = 0, 0, sess.char_of(rs[0])
         self.state, self.proc, self.token, self.exit = "starting", None, None, None
         self.boundary, self.result, self.where, self.why = None, "", location, ""
         self.stored, self.refused, self.read_at = [], [], 0
-        humans = [self.character] + ([sess.character2] if sess.partner is not None else [])    # (round K11: co-op)
+        humans = [sess.char_of(a) for a in rs]  # (round K11: co-op; K12: the riders who ride)
         self.ai_chars = (assign_ai(humans, 6 - len(humans), self.seed) if kind == "event"
                          and location in CTM_RACE_COURSES else [])     # (round K3d: a Freestyle event has none)
         self.started_at, self.records, self.xp = time.time(), None, None    # round K8: the records' race, badges, XP
         self.records_by, self.xp_by = {}, {}    # round K11: a co-op event's badges and XP by account
-        self.acc, self.parts, self.pend, self.tokens = sess.acc, [self], {}, {}
-        if sess.partner is not None:            # round K9: co-op (world segments only: the session's rule)
-            self.parts.append(CtmPart(sess.partner, sess.hash2, 1, sess.character2, self.run_key))
+        self.acc, self.parts, self.pend, self.tokens = rs[0], [self], {}, {}
+        self.parked = {}                        # round K12: slot -> (kind, location, its last commit): a park line's
+        if len(rs) == 2:                        # round K9: co-op (world segments only: the session's rule)
+            self.parts.append(CtmPart(rs[1], sess.hash_of(rs[1]), 1, sess.char_of(rs[1]), self.run_key))
 
     def descriptor(self):
-        name = self.sess.acc.name.encode("ascii", "replace")[:12].hex().ljust(24, "0")
+        name = self.acc.name.encode("ascii", "replace")[:12].hex().ljust(24, "0")
         lines = ["ssx3race 1", f"location {self.location}", "path 0"]
         if len(self.parts) == 2 and self.kind == "event":   # round K11: a co-op career Race (2v2v2: 2 humans, 4 AI)
             p1 = self.parts[1]
@@ -19204,8 +19208,8 @@ class CtmSegment:
             self.proc = subprocess.Popen(argv, env=env, stdout=subprocess.DEVNULL, stderr=err,
                                          stdin=subprocess.DEVNULL, cwd=os.path.dirname(ARGS.exe))
         log(f"ctm {self.sess.id}: segment {self.number} ({self.kind} at location {self.location}, start "
-            f"{self.start}) server pid {self.proc.pid} on {self.server}, career {self.start_hash[:12]}; log "
-            f"{self.log_path}")
+            f"{self.start}, {len(self.parts)} rider(s)) server pid {self.proc.pid} on {self.server}, career "
+            f"{self.start_hash[:12]}; log {self.log_path}")
 
     def read_log(self):
         """The server log's new lines since the last read (whole lines only)."""
@@ -19240,6 +19244,18 @@ class CtmSegment:
         if m:
             self.where = int(m.group(2))
             return
+        m = CTM_PARK_RE.search(line)
+        if m and len(self.parts) == 2:          # round K12: a co-op rider parked (dropped, or in the lodge)
+            slot, kind, loc, seq = int(m.group(1)), m.group(2), int(m.group(3)), int(m.group(5))
+            self.parked[slot] = (kind, loc, seq)
+            part = next((x for x in self.parts if x.slot == slot), None)
+            log(f"ctm {self.sess.id}: segment {self.number}: slot {slot} parked ({kind}) at location {loc}, its last "
+                f"commit {seq}")
+            if part is not None:
+                with LOCK:
+                    self.sess.on_park(part.acc, kind, loc)
+            self.store_pairs()
+            return
         m = CTM_OVER_RE.search(line)
         if m:
             self.result = m.group(1).strip()[:200]
@@ -19261,13 +19277,13 @@ class CtmSegment:
             self.refused.append((seq, f"cannot read it ({e.strerror})"))
             log(f"ctm {self.sess.id}: segment {self.number}: commit {seq}: cannot read {real} ({e.strerror})")
             return
-        got, why = CTM.store.commit(self.sess.acc.id, self, data)
+        got, why = CTM.store.commit(self.acc.id, self, data)
         if got is None:
             self.refused.append((seq, why))
             log(f"ctm {self.sess.id}: segment {self.number}: commit {seq} refused: {why}")
             return
         self.last_seq, self.last_hash = got["commit"], got["hash"]
-        self.sess.hash = got["hash"]
+        self.sess.set_hash(self.acc, got["hash"])
         self.stored.append(got)
         log(f"ctm {self.sess.id}: segment {self.number}: commit {seq} ({got['kind']}) stored as career commit "
             f"{got['seq']}, {got['hash'][:12]}" + (f"; {json.dumps(got['delta'], sort_keys=True)}" if got["delta"]
@@ -19294,6 +19310,12 @@ class CtmSegment:
                 del self.pend[seq]
                 continue
             if len(paths) < 2:
+                one = [x for x in self.parts if x.slot in paths]
+                gone = [x for x in self.parts if x.slot not in paths]
+                if len(one) == 1 and all(x.slot in self.parked and self.parked[x.slot][2] < seq for x in gone):
+                    del self.pend[seq]          # round K12: the partner parked before it: the riding one's alone
+                    self.store_one(seq, one[0], paths[one[0].slot])
+                    continue
                 return                          # (the other slot's line comes next)
             del self.pend[seq]
             items, why = [], ""
@@ -19311,11 +19333,28 @@ class CtmSegment:
                 continue
             for part, g in zip(self.parts, got):
                 part.last_seq, part.last_hash = g["commit"], g["hash"]
-            self.sess.hash, self.sess.hash2 = got[0]["hash"], got[1]["hash"]
+                self.sess.set_hash(part.acc, g["hash"])
             self.stored.append(got[0])
             log(f"ctm {self.sess.id}: segment {self.number}: co-op commit {seq} ({got[0]['kind']}) stored for both "
                 f"careers: {got[0]['hash'][:12]} (career commit {got[0]['seq']}), {got[1]['hash'][:12]} (career "
                 f"commit {got[1]['seq']})")
+
+    def store_one(self, seq, part, path):
+        """Round K12: co-op commit SEQ of PART alone (the other rider parked before it: its record no longer
+        written), into PART's career as a solo segment's commit."""
+        data, why = self.read_out(seq, path)
+        got = None
+        if data is not None:
+            got, why = CTM.store.commit(part.acc.id, part, data)
+        if got is None:
+            self.refused.append((seq, why))
+            log(f"ctm {self.sess.id}: segment {self.number}: commit {seq} of slot {part.slot} refused: {why}")
+            return
+        part.last_seq, part.last_hash = got["commit"], got["hash"]
+        self.sess.set_hash(part.acc, got["hash"])
+        self.stored.append(got)
+        log(f"ctm {self.sess.id}: segment {self.number}: commit {seq} of slot {part.slot} (the partner parked) stored: "
+            f"{got['hash'][:12]} (career commit {got['seq']})")
 
     def sweep(self):
         """At the exit: the out/ folder's commits the log did not name (the file written, the line lost: a kill
@@ -19348,7 +19387,7 @@ class CtmSegment:
     def ready(self):
         """career.segment to the player: the server, the slot, the connect token, the career and what the segment is
         (a client of round K5 rides it). Under LOCK."""
-        self.token = issue_token(self.key, self.wire_id, [self.server], self.slot, self.sess.acc.id, 3600)
+        self.token = issue_token(self.key, self.wire_id, [self.server], self.slot, self.acc.id, 3600)
         self.tokens = {part.acc.id: (part.slot, self.token if part is self else issue_token(
             self.key, self.wire_id, [self.server], part.slot, part.acc.id, 3600)) for part in self.parts}
         self.state = "running"
@@ -19360,7 +19399,7 @@ class CtmSegment:
                "state": self.state, "career": self.start_hash, "commits": len(self.stored)}
         if len(self.parts) == 2:                # round K9: the careers by slot (both clients load both)
             out["careers"] = [part.start_hash for part in self.parts]
-        slot, token = self.tokens.get(acc.id if acc is not None else self.acc.id, (self.slot, self.token))
+        slot, token = self.tokens.get(acc.id if acc is not None else self.acc.id, (self.slot, None))
         if self.state == "running" and token is not None:
             out.update({"server": self.server, "slot": slot, "token": token.hex(),
                         "race_id": self.run_key, "wire_id": self.wire_id, "expires_ms": 3600000})
@@ -19448,10 +19487,90 @@ class CtmSession:
         self.segments, self.cur, self.next, self.why = [], None, None, ""
         self.started, self.leaving = time.time(), False
         self.station, self.order, self.orders = None, None, 0     # round K6: parked at a station; the last order
+        self.away, self.lodge, self.order_by = {}, {}, {}   # round K12: co-op members away (account -> dropped,
+        self.rejoin = set()                                 # lodge, joining), a lodge's door, its orders; back next
 
     def members(self):
         """Round K9: the session's players (the partner too in co-op)."""
         return [self.acc] + ([self.partner] if self.partner is not None else [])
+
+    def riders(self):
+        """Round K12: the members who ride the next segment (not away: dropped, in the lodge, joining)."""
+        return [a for a in self.members() if a.id not in self.away]
+
+    def other(self, acc):
+        return self.partner if acc is self.acc else self.acc
+
+    def hash_of(self, acc):
+        """Round K12: member ACC's career as stored (the host's, the partner's)."""
+        return self.hash if acc is self.acc else self.hash2
+
+    def char_of(self, acc):
+        return self.character if acc is self.acc else self.character2
+
+    def set_hash(self, acc, h):
+        if acc is self.acc:
+            self.hash = h
+        elif acc is self.partner:
+            self.hash2 = h
+
+    def push_all(self):
+        for a in self.members():
+            S.push(a, "career.session", {"session": self.json(a)})
+
+    def on_park(self, acc, kind, loc):
+        """Round K12, under LOCK: co-op member ACC parked in the running segment (CTM3_TECH.md 5.6): dropped (its
+        client gone: it may rejoin, POST /v1/career/session/continue) or at a lodge's door (its own lodge, then its
+        Continue rejoins); the partner rides on."""
+        if acc not in self.members():
+            return
+        self.away[acc.id] = "dropped" if kind == "drop" else "lodge"
+        if kind == "lodge":
+            self.lodge[acc.id] = {"location": loc, "arg": 4}
+        log(f"ctm {self.id}: {acc.name} {'dropped' if kind == 'drop' else 'is in the lodge'} at location {loc}; "
+            f"{self.other(acc).name} rides on")
+        self.push_all()
+
+    def regroup(self, acc, why):
+        """Round K12, under LOCK: ACC (away, or a friend dropping in) rides again: the running world segment ends for
+        the regroup (SSX3_CTL; the server waits at most 60 s for the staying rider's Big Challenge); after an event
+        or a parked session, its next segment. @return the reply's word"""
+        self.rejoin.add(acc.id)
+        if self.away.get(acc.id) == "lodge":
+            self.away[acc.id] = "joining"
+        seg = self.cur
+        if self.state == "running" and seg is not None and seg.kind == "world" and seg.state == "running":
+            try:
+                with open(os.path.join(seg.dir, "server.ctl"), "a") as f:
+                    f.write("regroup\n")
+            except OSError as e:
+                log(f"ctm {self.id}: the regroup's control file: {e}")
+            log(f"ctm {self.id}: {acc.name} rejoins ({why}): segment {seg.number} ends for the regroup")
+        elif self.state == "parked":
+            log(f"ctm {self.id}: {acc.name} rejoins ({why}): the parked session's next segment")
+            self.state, self.why, self.station = "waiting", "", None
+            CTM.queue.append(self)
+            ctm_pool_step()
+        else:
+            log(f"ctm {self.id}: {acc.name} rejoins ({why}) after segment {seg.number if seg else 0}")
+        self.push_all()
+        return "regroup"
+
+    def leave(self, acc, why):
+        """Round K12, under LOCK: co-op member ACC leaves (CTM3_DESIGN.md 2.3: either leaves any time, the one left
+        keeps riding solo): the session becomes the other's solo session (its host). The running segment rides on."""
+        stay = self.other(acc)
+        if acc is self.acc:
+            self.acc, self.character, self.hash = self.partner, self.character2, self.hash2
+        self.partner, self.character2, self.hash2 = None, None, None
+        for d in (self.away, self.lodge, self.order_by):
+            d.pop(acc.id, None)
+        self.rejoin.discard(acc.id)
+        if CTM.sessions.get(acc.id) is self:
+            del CTM.sessions[acc.id]
+        log(f"ctm {self.id}: {acc.name} left the co-op session ({why}); {stay.name} rides on solo")
+        S.push(acc, "career.session", {"session": None})
+        self.push_all()
 
     def json(self, acc=None):
         mine = acc is None or acc is self.acc
@@ -19460,15 +19579,39 @@ class CtmSession:
                "segment": self.cur.json(acc) if self.cur is not None else None, "segments": len(self.segments)}
         if self.partner is not None:            # round K9: co-op: the other player and its rider
             other = self.partner if mine else self.acc
+            me = acc if acc is not None else self.acc
             out["coop"] = {"partner": other.name, "slot": 0 if mine else 1,
                            "character": self.character2 if mine else self.character}
+            if self.away.get(other.id):         # round K12: who is away (dropped, in the lodge, joining)
+                out["coop"]["partner_away"] = self.away[other.id]
+            away = self.away.get(me.id)
+            if away and self.state in ("running", "waiting", "starting"):
+                # an away member's own view: parked (its Continue rejoins), its lodge's door at a lodge; no segment
+                out["coop"]["away"] = away
+                out["segment"] = None
+                if away == "joining":
+                    out["state"] = "waiting"
+                else:
+                    out["state"] = "parked"
+                    out["why"] = "In the lodge" if away == "lodge" else "You dropped: your partner rides on"
+                    here = self.cur.where if self.cur is not None and self.cur.kind == "world" else (
+                        self.cur.location if self.cur is not None else 17)
+                    lodge = self.lodge.get(me.id)
+                    out["next"] = {"kind": "world", "location": lodge["location"] if lodge else here, "start": -1}
+                    if lodge:
+                        out["station"] = dict(lodge)
+                    if self.order_by.get(me.id):
+                        out["order"] = dict(self.order_by[me.id])
+                return out
         if self.next is not None:
             out["next"] = dict(self.next)
         if self.why:
             out["why"] = self.why
         if self.station is not None:
             out["station"] = dict(self.station)
-        if self.order is not None:
+        if self.partner is not None and self.order_by.get((acc or self.acc).id):
+            out["order"] = dict(self.order_by[(acc or self.acc).id])    # (round K12: each member's own order)
+        elif self.order is not None:
             out["order"] = dict(self.order)
         return out
 
@@ -19512,7 +19655,14 @@ class CtmSession:
 
     def park(self, why, nxt, station=None):
         """Under LOCK: no segment until the player continues (POST /v1/career/session/continue); the port goes back.
-        Round K6: STATION ({location, arg}: the world scripts' UserSelect, 4 a lodge door) opens the lodge's orders."""
+        Round K6: STATION ({location, arg}: the world scripts' UserSelect, 4 a lodge door) opens the lodge's orders.
+        Round K12: a co-op session parks whole: its members away ride again from the Continue (a member in the lodge
+        keeps its lodge: the station's)."""
+        lodge = next((self.lodge[a] for a in self.lodge if self.away.get(a) == "lodge"), None)
+        if station is None and lodge is not None:
+            station, nxt = dict(lodge), {"kind": "world", "location": lodge["location"], "start": -1}
+        self.away = {a: w for a, w in self.away.items() if w == "joining" and self.hash2 is None}
+        self.lodge, self.rejoin = {}, set()
         self.state, self.why, self.next, self.station = "parked", why, nxt, station
         ctm_port_give(self)
         log(f"ctm {self.id}: parked ({why}); next: {nxt['kind']} at location {nxt['location']}")
@@ -19542,6 +19692,11 @@ class CtmSession:
             return
         if self.leaving:
             return self.end("the player left")
+        for aid in list(self.rejoin):           # round K12: who rejoins rides the next segment (a career to ride)
+            if self.partner is None or aid != self.partner.id or self.hash2 is not None:
+                self.away.pop(aid, None)
+                self.lodge.pop(aid, None)
+                self.rejoin.discard(aid)
         b = seg.boundary
         here = {"kind": "world", "location": seg.where if seg.kind == "world" else seg.location, "start": -1}
         if seg.state in ("crashed", "failed"):
@@ -19551,7 +19706,7 @@ class CtmSession:
         if seg.kind == "world":
             kind, arg, loc = b if b else ("none", 0, seg.where)
             here["location"] = loc if 0 <= loc < CTM_LOCATIONS else here["location"]
-            coop = self.partner is not None
+            coop = len(self.riders()) == 2      # (round K12: a member away: the one who rides, solo)
             if kind == "event" and ctm_event_course(loc, coop):   # (round K11: a co-op Race; K3d: solo Freestyle)
                 self.next = {"kind": "event", "location": loc, "start": -1}
             elif kind == "transport" and 0 <= (arg & 0xFF) < CTM_LOCATIONS:
@@ -19559,6 +19714,17 @@ class CtmSession:
                 if coop and (self.next["kind"] not in ("world", "event") or (self.next["kind"] == "event" and not
                              ctm_event_course(self.next["location"], coop))):   # (K9; K11: an event too; K3d)
                     self.next = {"kind": "world", "location": self.next["location"], "start": -1}
+            elif kind == "regroup":             # round K12: a rider back, a friend dropping in: both at the place
+                for a in [a for a in self.away if self.away[a] == "dropped"]:
+                    del self.away[a]
+                self.next = {"kind": "world", "location": here["location"], "start": -1}
+            elif kind == "quit" and self.partner is not None:   # round K12: that player leaves; the other rides on
+                who = next((x.acc for x in seg.parts if x.slot == arg), seg.acc)
+                if who in self.members():
+                    self.leave(who, "its Quit")
+                if not self.riders():
+                    return self.park("your partner left", here)
+                self.next = here
             elif kind == "quit":
                 return self.end("the player's Quit")
             elif kind == "event":
@@ -19575,6 +19741,8 @@ class CtmSession:
             if kind == "hub":
                 return self.park("the hub's end", here)
             self.next = {"kind": "world", "location": seg.location, "start": ARGS.ctm_event_exit}
+        if not self.riders():                   # round K12: every member away (one dropped, one in the lodge)
+            return self.park("nobody rides", here)
         self.go()
 
 
@@ -19692,7 +19860,7 @@ def ctm_new_career_job(ident):
     return data, ""
 
 
-def ctm_order_check(body, sess):
+def ctm_order_check(body, sess, mine=None):
     """Round K6: an order's shape (POST /v1/career/orders {character, base, attributes: 7 counts, buy: item ids, worn?:
     the worn set}); the shop job checks what it buys. Round K7: ubers? (six second-tier variants, the uber grabs' chosen
     ones) and cheat? (the chosen cheat character, 0 none); an order of worn, ubers and cheat alone is an equip order
@@ -19722,7 +19890,7 @@ def ctm_order_check(body, sess):
             return None, "attributes are bought at a lodge"
         if buy or buy_ubers:
             return None, "gear and uber tricks are bought at a lodge"
-    elif not isinstance(ch, int) or ch != sess.character:
+    elif not isinstance(ch, int) or ch != (sess.character if mine is None else mine):
         return None, "character: the session's rider"
     if not isinstance(base, str) or not re.fullmatch(r"[0-9a-f]{64}", base):
         return None, "base: the career's hash (64 hex digits)"
@@ -19802,8 +19970,8 @@ def ctm_shop(sess, order, n, acc=None):
         with open(os.path.join(careers, order["base"] + ".ssx3car"), "wb") as f:
             f.write(data)
         lines = ["ssx3shop 1", f"base {order['base']}", f"character {order['character']}"]
-        if sess is not None:
-            lines.append(f"station {sess.station['location']}")
+        if sess is not None:                    # (round K12: a co-op member's own lodge)
+            lines.append(f"station {(ctm_lodge_of(sess, acc) or sess.station or {'location': 17})['location']}")
         lines += [f"attribute {a} {k}" for a, k in enumerate(order["attributes"]) if k]
         lines += [f"buy {i}" for i in order["buy"]]
         if order["worn"] is not None:
@@ -19856,17 +20024,23 @@ def ctm_shop(sess, order, n, acc=None):
                 + (f": {done['hash'][:12]}" if done else f": {why}"))
             S.push(acc, "career.order", {"order": st})
             return
-        if sess.order is None or sess.order.get("id") != n:
+        coop = sess.partner is not None and acc in sess.members() and acc.id in sess.order_by
+        last = sess.order_by.get(acc.id) if coop else sess.order
+        if last is None or last.get("id") != n:
             return
-        sess.order = {"id": n, "state": state}
+        o = {"id": n, "state": state}
         if done:
-            sess.hash = done["hash"]
-            sess.order.update(hash=done["hash"], delta=done["delta"])
+            sess.set_hash(acc, done["hash"])    # (round K12: the member's own career)
+            o.update(hash=done["hash"], delta=done["delta"])
         else:
-            sess.order["why"] = why
+            o["why"] = why
+        if coop:
+            sess.order_by[acc.id] = o
+        else:
+            sess.order = o
         log(f"ctm {sess.id}: order {n} {state} in {time.monotonic() - t0:.1f} s"
             + (f": {done['hash'][:12]} {done['delta']}" if done else f": {why}"))
-        S.push(sess.acc, "career.session", {"session": sess.json()})
+        S.push(acc, "career.session", {"session": sess.json(acc)})
 
 
 def ctm_route(method, p, acc, body):
@@ -19914,6 +20088,8 @@ def ctm_route(method, p, acc, body):
         ch = body.get("character", acc.riders[0] if acc.riders else 4)
         if not isinstance(ch, int) or not 0 <= ch < 10:
             raise Fail(400, "bad_request", "character: 0-9")
+        if body.get("party"):                   # round K12: ride together with the party's other rider
+            return ctm_party_start(acc, ch)
         if body.get("coop") is not None:        # round K9: a co-op session
             return ctm_pair(acc, ch, body.get("coop"))
         sess = CtmSession(acc, ch)
@@ -19933,29 +20109,42 @@ def ctm_route(method, p, acc, body):
             atts if isinstance(atts, list) else [1])
         if equip and isinstance(body, dict) and "attributes" not in body:
             body = dict(body, attributes=[0] * 7)
-        lodge = sess is not None and sess.state == "parked" and sess.station is not None \
-            and sess.station.get("arg") == 4 and 17 <= sess.station.get("location", -1) <= 21
-        if lodge and sess.partner is not None and not equip:
-            raise Fail(409, "coop_lodge", "No lodge in co-op yet.")  # (round K9: co-op's lodge, a later round)
-        if equip and not (lodge and isinstance(body, dict) and body.get("character") == sess.character):
+        st = ctm_lodge_of(sess, acc)            # (round K12: a co-op member's own lodge, the partner riding on)
+        lodge = st is not None
+        mine = sess.char_of(acc) if sess is not None else None
+        if equip and not (lodge and isinstance(body, dict) and body.get("character") == mine):
             return ctm_equip_order(acc, sess, body)     # round K7: Customize's equip order (no lodge)
         if not lodge:
             raise Fail(409, "not_at_lodge", "The lodge opens at a lodge's door.")
-        if sess.order is not None and sess.order.get("state") == "running":
+        last = sess.order_by.get(acc.id) if sess.partner is not None else sess.order
+        if last is not None and last.get("state") == "running":
             raise Fail(409, "order_running", "Your last order is still being checked.")
         if S.maintenance:
             raise Fail(503, "maintenance", S.maintenance)
-        order, why = ctm_order_check(body, sess)
+        order, why = ctm_order_check(body, sess, mine)
         if order is None:
             raise Fail(400, "bad_request", why)
-        if order["base"] != sess.hash:
+        if order["base"] != sess.hash_of(acc):
             raise Fail(409, "stale", "Your career changed since the lodge opened.")
         sess.orders += 1
-        sess.order = {"id": sess.orders, "state": "running"}
+        if sess.partner is not None:            # (round K12: each co-op member's order its own)
+            sess.order_by[acc.id] = {"id": sess.orders, "state": "running"}
+        else:
+            sess.order = {"id": sess.orders, "state": "running"}
         log(f"ctm {sess.id}: order {sess.orders}: {len(order['buy'])} item(s), {sum(order['attributes'])} attribute "
             f"point(s), worn {'set' if order['worn'] is not None else 'unchanged'}: the shop job")
-        threading.Thread(target=ctm_shop, args=(sess, order, sess.orders), daemon=True).start()
-        return {"session": sess.json()}
+        threading.Thread(target=ctm_shop, args=(sess, order, sess.orders, acc), daemon=True).start()
+        return {"session": sess.json(acc)}
+    if p[:3] == ["v1", "career", "session"] and p[3:] in (["continue"], ["regroup"]) and method == "POST" \
+            and sess is not None and sess.partner is not None and sess.away.get(acc.id) in ("dropped", "lodge"):
+        if (sess.order_by.get(acc.id) or {}).get("state") == "running":     # round K12: an away member rejoins
+            raise Fail(409, "order_running", "Your order is still being checked.")
+        if S.maintenance:
+            raise Fail(503, "maintenance", S.maintenance)
+        sess.regroup(acc, "its Continue")
+        return {"session": sess.json(acc)}
+    if p == ["v1", "career", "session", "regroup"] and method == "POST":
+        raise Fail(409, "not_away", "You are riding.")
     if p == ["v1", "career", "session", "continue"] and method == "POST":
         if sess is None or sess.state != "parked":
             raise Fail(409, "not_parked", "No career session waits.")
@@ -19981,6 +20170,11 @@ def ctm_route(method, p, acc, body):
             return {"session": None}            # (round K9: a co-op request withdrawn)
         if sess is None:
             raise Fail(404, "not_found", "No career session.")
+        if sess.partner is not None:            # round K12: a co-op member leaves; the other rides on solo
+            sess.leave(acc, "its End session")
+            if sess.state == "parked" or sess.state == "waiting":
+                sess.push_all()
+            return {"session": None}
         if sess.state == "running" and sess.cur is not None and sess.cur.state in ("starting", "running"):
             sess.leaving = True                 # (its end commit first: the session ends after the segment's end)
             if sess.cur.proc is not None and sess.cur.proc.poll() is None:
@@ -19991,6 +20185,62 @@ def ctm_route(method, p, acc, body):
     if p == ["v1", "career", "file"] and method == "GET":
         raise Fail(400, "bad_request", "GET /v1/career/file?hash=H")
     raise Fail(404, "not_found", f"No call {method} /{'/'.join(p)}.")
+
+
+def ctm_lodge_of(sess, acc):
+    """Round K12: the lodge's door ACC stands at ({location, arg 4}): its co-op lodge while the partner rides on, or
+    the parked session's station at a lodge's door. @return it, or None"""
+    if sess is None:
+        return None
+    if sess.partner is not None and sess.away.get(acc.id) == "lodge" and acc.id in sess.lodge:
+        return sess.lodge[acc.id]
+    st = sess.station
+    if sess.state == "parked" and st is not None and st.get("arg") == 4 and st.get("location", -1) in CTM_LODGES:
+        return st
+    return None
+
+
+def ctm_party_start(acc, ch):
+    """Round K12 (CTM3_DESIGN.md 2.3; SOCIAL.md 4): POST /v1/career/sessions {character, party: true}: ride together
+    with the other rider of ACC's party of two: when that rider rides a solo session, ACC drops in (its next segment
+    at the host's place: a world segment ends for the regroup, an event first ends); else the pair as round K9's (the
+    first request waits for the other's; career.invite tells the other). Under LOCK. @return the reply"""
+    pt = party_of(acc)
+    if pt is None or pt.size() != 2:
+        raise Fail(409, "no_party", "Ride together needs a party of two.")
+    other = next(a for a in pt.accs() if a is not acc)
+    host = CTM.sessions.get(other.id)
+    if host is not None:
+        if host.partner is not None or host.state == "ended":
+            raise Fail(409, "partner_busy", "Your partner is busy.")
+        host.partner, host.character2, host.hash2 = acc, ch, None
+        host.away[acc.id] = "joining"
+        CTM.sessions[acc.id] = host
+        CTM.pairs.pop(acc.id, None)
+        log(f"ctm {host.id}: {acc.name} drops in on {other.name}'s session (character {ch})")
+        threading.Thread(target=ctm_join_career, args=(host, acc), daemon=True).start()
+        S.push(other, "career.session", {"session": host.json(other)})
+        return {"session": host.json(acc)}
+    r = ctm_pair(acc, ch, other.id)
+    if r.get("session") is None:
+        S.push(other, "career.invite", {"from": acc.name, "character": ch})
+    return r
+
+
+def ctm_join_career(sess, acc):
+    """Round K12: a friend's drop-in: its career (the new career job first when it has none), then the regroup."""
+    row = CTM.store.row(acc.id)
+    if row is None:
+        ok, why = ctm_new_career(acc)
+        row = CTM.store.row(acc.id) if ok else None
+    with LOCK:
+        if sess.partner is not acc or sess.state == "ended":
+            return
+        if row is None:
+            sess.leave(acc, "no career")
+            return
+        sess.hash2 = row["hash"]
+        sess.regroup(acc, "a friend drops in")
 
 
 def ctm_pair(acc, ch, pid):
@@ -22773,6 +23023,40 @@ if desc.get("career") == "2":           # round K9: a co-op world: two careers, 
                    "/etc/passwd" if outside and s == 1 else path, why))
         time.sleep(0.1)
     gate = os.path.exists(os.path.join(os.path.dirname(os.path.dirname(out)), "coop_gate"))   # (round K11's test)
+    runs = os.path.dirname(os.path.dirname(out))
+
+    def one(seq, s, kind, tick, why):   # (round K12: one slot's commit: the other parked)
+        path = os.path.join(out, "career-%03d-s%d.ssx3car" % (seq, s))
+        data = CR.build(bytes(cr[s]), b"", kind, seq, tick, s, chars[s], bytes.fromhex(bases[s]), 1)
+        with open(path, "wb") as f:
+            f.write(data)
+        say("[ctm] commit %d kind %s tick %d slot %d character %d base %s hash %s file %s (%s); money $0 (+0)"
+            % (seq, "end" if kind == 2 else "commit", tick, s, chars[s], bases[s], CR.parse(data)["hash"].hex(),
+               path, why))
+        time.sleep(0.1)
+    stage = int(open(os.path.join(runs, "k12_stage")).read()) if os.path.exists(os.path.join(runs, "k12_stage")) \
+        else -1
+    if stage >= 0:
+        open(os.path.join(runs, "k12_stage"), "w").write(str(stage + 1))
+    if stage in (0, 1):                 # round K12: a park (0: slot 1 drops; 1: slot 0 at a lodge's door), the
+        pk, rd = (1, 0) if stage == 0 else (0, 1)   # rider's commits alone, the hub's regroup
+        pay(500)
+        pair(1, 1, 600, "the interval")
+        say("[ctm] park slot %d kind %s location %d race_tick 650 commit 1: rider %d is held (a test)"
+            % (pk, "drop" if stage == 0 else "lodge", 14 if stage == 0 else 17, pk))
+        at = chars[rd] * CR.RECORD + 0xAC4
+        struct.pack_into("<i", cr[rd], at, struct.unpack_from("<i", cr[rd], at)[0] + 300)
+        one(2, rd, 1, 1200, "the interval")
+        end = time.time() + 20
+        while time.time() < end and "regroup" not in open(env["SSX3_CTL"]).read():
+            time.sleep(0.1)
+        say("[ctm] boundary regroup arg 0 location %d ai_tick 1300 race_tick 1300" % (17 if stage == 0 else 18))
+        one(3, rd, 2, 1299, "boundary: the regroup")
+        sys.exit(0)
+    if stage == 2 or stage == 10:       # round K12: a co-op Quit (2: slot 1's; 10: the drop-in's host, slot 0)
+        say("[ctm] boundary quit arg %d location 1 ai_tick 50 race_tick 50" % (1 if stage == 2 else 0))
+        pair(1, 2, 49, "boundary: Quit")
+        sys.exit(0)
     if desc.get("freeride") != "1":     # round K11: a co-op Race (2v2v2): three heats, the duo's gold for both
         ai = [int(re.search(r"char (\d+)", ln).group(1)) for ln in lines if re.match(r"slot [2-5] ", ln)]
         for h, (p0, p1) in enumerate([(2, 3), (5, 4), (1, 3)], 1):
@@ -22842,6 +23126,7 @@ def commit(kind, tick, why, logged=True):
 
 marker = os.path.join(os.path.dirname(os.path.dirname(out)), "crashed_once")
 trick = os.path.exists(os.path.join(os.path.dirname(os.path.dirname(out)), "trick_gate"))     # (round K3d's test)
+k12 = os.path.join(os.path.dirname(os.path.dirname(out)), "k12_stage")
 if trick and world and start == -1:     # (round K3d: the first world rides into R&B's gate)
     say("[ctm] boundary event arg 0 location 5 ai_tick 300 race_tick 300")
     commit(2, 299, "boundary: an event gate")
@@ -22861,6 +23146,14 @@ elif trick:                             # (round K3d: R&B's Slopestyle: heat 1 6
     say("[ctm] event over: the event's end: gold, place 1 in the final (heat 3 of the segment); medal gold, cash "
         "$10000")
     commit(2, 27001, "the event's end")
+elif world and os.path.exists(k12) and open(k12).read() == "9":     # (round K12: a friend drops in: the hub's regroup)
+    open(k12, "w").write("10")
+    money(70)
+    end = time.time() + 20
+    while time.time() < end and "regroup" not in open(env["SSX3_CTL"]).read():
+        time.sleep(0.1)
+    say("[ctm] boundary regroup arg 0 location 3 ai_tick 90 race_tick 90")
+    commit(2, 89, "boundary: the regroup")
 elif world and loc == 17:
     money(100)
     commit(1, 600, "the interval")
@@ -23258,26 +23551,31 @@ def career_self_test():  # noqa: C901
         check("K9: the partner reads the host's career the segment rode; not a stranger",
               ctm_file_call(Q, f"hash={g.start_hash}")[0] == 200
               and ctm_file_call(Account(9300023, "CoopR", "email"), f"hash={g.start_hash}")[0] == 404)
-        check("K9: no lodge in co-op yet: 409", call(Q, "POST", "/v1/career/orders",
-                                                     {"character": 3, "base": cs.hash2, "attributes": [1] + [0] * 6})
-              [1].get("error") == "coop_lodge")
+        check("K12: a parked co-op session's lodge opens for each player (a stale base: 409 stale)",
+              call(Q, "POST", "/v1/career/orders", {"character": 3, "base": "0" * 64, "attributes": [1] + [0] * 6})
+              [1].get("error") == "stale")
         st, o = call(Q, "POST", "/v1/career/session/continue", {})
         check(f"K9: the partner's Continue ({st})", st == 200)
-        sq = wait(Q, lambda s: s is None, 30)
-        g2 = cs.segments[-1]
+        sq = wait(Q, lambda s: s and s["state"] == "running" and len(cs.segments) >= 3 and s["segment"]
+                  and s["segment"].get("server"), 30)   # (round K12: slot 0's Quit: P leaves, Q rides on solo)
+        g2 = cs.segments[1]
         d2 = g2.descriptor().splitlines()
         check("K9: the next segment from both careers as stored, past the door once",
-              len(cs.segments) == 2 and f"career_rec 0 {rp[-1]['hash_after']}" in d2
+              len(cs.segments) >= 2 and f"career_rec 0 {rp[-1]['hash_after']}" in d2
               and f"career_rec 1 {rq[-1]['hash_after']}" in d2 and "career_skip_station 4 17" in d2)
         check(f"K9: each player its slot and token ({g2.tokens and sorted(v[0] for v in g2.tokens.values())})",
               sorted(v[0] for v in g2.tokens.values()) == [0, 1] and g2.json(Q).get("careers") == [
                   g2.start_hash, g2.parts[1].start_hash])
-        check("K9: the Quit ends it for both", sq is None and CTM.sessions.get(P.id) is None
-              and any(x is cs and x.why == "the player's Quit" for x in CTM.done))
+        check(f"K12: slot 0's Quit: P leaves, Q rides on solo ({sq and sq.get('coop')})", sq is not None
+              and CTM.sessions.get(P.id) is None and CTM.sessions.get(Q.id) is cs and "coop" not in sq
+              and len(cs.segments[2].parts) == 1 and cs.segments[2].acc is Q)
+        call(Q, "DELETE", "/v1/career/session")
+        sq = wait(Q, lambda s: s is None, 30)
+        check("K12: Q's End session ends it", sq is None and CTM.sessions.get(Q.id) is None)
         rp, rq = CTM.store.commits(P.id), CTM.store.commits(Q.id)
         check("K9: both chains on: each row on the one before, both careers at their last",
-              len(rp) == len(rq) == 4 and all(r[i]["hash_before"] == r[i - 1]["hash_after"] for r in (rp, rq)
-                                              for i in range(1, 4))
+              len(rp) == 4 and len(rq) >= 4 and all(r[i]["hash_before"] == r[i - 1]["hash_after"] for r in (rp, rq)
+                                                    for i in range(1, len(r)))
               and CTM.store.row(P.id)["hash"] == rp[-1]["hash_after"] and CTM.store.row(Q.id)["hash"]
               == rq[-1]["hash_after"])
         st, o = call(P, "POST", "/v1/career/sessions", {"character": 4, "coop": Q.id})
@@ -23291,13 +23589,15 @@ def career_self_test():  # noqa: C901
         st, o = call(Q, "POST", "/v1/career/sessions", {"character": 3, "coop": P.id})
         cs = CTM.sessions.get(P.id)
         check(f"K11: a co-op session ({st})", st == 200 and cs is not None)
+        wait(Q, lambda s: s and cs is not None and len(cs.segments) >= 4 and s["state"] == "running", 60)
+        call(Q, "DELETE", "/v1/career/session")     # (round K12: P's Quit left Q riding solo: its End session)
         sq = wait(Q, lambda s: s is None, 60)
         segs = cs.segments if cs else []
-        check(f"K11: world -> the co-op event at Snow Jam's gate -> the world at its bottom -> the Quit "
+        check(f"K11: world -> the co-op event at Snow Jam's gate -> the world at its bottom -> P's Quit (K12: Q solo) "
               f"({[(g.kind, g.location, g.start) for g in segs]})", sq is None and [(g.kind, g.location, g.start)
-                                                                                  for g in segs[1:]]
+                                                                                  for g in segs[1:3]]
               == [("event", 0, -1), ("world", 0, ARGS.ctm_event_exit)] and segs[0].kind == "world"
-              and any(x is cs and x.why == "the player's Quit" for x in CTM.done))
+              and len(segs[3].parts) == 1 and segs[3].acc is Q and CTM.sessions.get(P.id) is None)
         ev = segs[1] if len(segs) > 1 else None
         d = ev.descriptor().splitlines() if ev else []
         ai = [int(x.split()[5]) for x in d if x.startswith(("slot 2 ", "slot 3 ", "slot 4 ", "slot 5 "))]
@@ -23352,6 +23652,86 @@ def career_self_test():  # noqa: C901
             (n, sl[0]["value"]) for n, sl in ctm_event_heats(open(ev.log_path).read())]
               == [(1, 3560), (2, 160000), (3, 310000)])
         os.remove(os.path.join(ARGS.runs, "trick_gate"))
+        # round K12: a party of two rides together (career.invite, the pair); a drop parks the partner, its Continue
+        # regroups; the lodge in co-op (one player's order while the other rides on); a co-op Quit: that player
+        # leaves, the other rides on solo; then a friend's drop-in on a solo session
+        open(os.path.join(ARGS.runs, "k12_stage"), "w").write("0")
+        pt = Party(P)
+        pt.members.append([Q, time.monotonic()])
+        Q.party = pt
+        while not Q.events.empty():
+            Q.events.get_nowait()
+        hp, hq = CTM.store.row(P.id)["hash"], CTM.store.row(Q.id)["hash"]
+        st, o = call(P, "POST", "/v1/career/sessions", {"character": 4, "party": True})
+        ev = []
+        while not Q.events.empty():
+            ev.append(Q.events.get_nowait())
+        check(f"K12: ride together: the first request waits, the partner invited ({st}, {o})", st == 200
+              and o["session"] is None and any("career.invite" in str(e) and "CoopP" in str(e) for e in ev))
+        check("K12: ride together without a party of two: 409", call(A, "POST", "/v1/career/sessions",
+                                                                    {"character": 4, "party": True})[0] == 409)
+        st, o = call(Q, "POST", "/v1/career/sessions", {"character": 3, "party": True})
+        cs = CTM.sessions.get(P.id)
+        check(f"K12: the partner's: one co-op session ({st})", st == 200 and cs is not None
+              and CTM.sessions.get(Q.id) is cs and o["session"]["coop"]["partner"] == "CoopP")
+        sq = wait(Q, lambda x: x and x.get("coop", {}).get("away") == "dropped", 30)
+        sp = call(P, "GET", "/v1/career/session")[1]["session"]
+        check(f"K12: the drop parks the partner: its view parked, away; the host's riding ({sq}, {sp})",
+              sq is not None and sq["state"] == "parked" and sq["segment"] is None
+              and sp["state"] == "running" and sp["coop"].get("partner_away") == "dropped")
+        time.sleep(0.5)
+        g = cs.segments[0] if cs else None
+        rq = [r for r in CTM.store.commits(Q.id) if g and r["run_key"] == g.run_key]
+        rp = [r for r in CTM.store.commits(P.id) if g and r["run_key"] == g.run_key]
+        check(f"K12: after the park the riding career's commits alone ({len(rp)}, {len(rq)})",
+              len(rq) == 1 and len(rp) == 2 and json.loads(rp[1]["delta"]).get("money") == 300)
+        st, o = call(Q, "POST", "/v1/career/session/continue", {})
+        check(f"K12: the dropped player's Continue: the regroup ({st})", st == 200)
+        sp = wait(P, lambda x: x and x.get("coop", {}).get("away") == "lodge", 30)
+        g = cs.segments[-1] if cs else None
+        check(f"K12: the regroup: the next segment co-op again at the boundary's place "
+              f"({[x.location for x in cs.segments]})",
+              len(cs.segments) == 2 and cs.segments[0].boundary[0] == "regroup" and g.location == 17
+              and len(g.parts) == 2 and g.parts[1].acc is Q)
+        check(f"K12: at a lodge's door: its own lodge, the partner riding ({sp})", sp is not None
+              and sp["state"] == "parked" and sp.get("station") == {"location": 17, "arg": 4})
+        time.sleep(0.5)
+        st, o = call(P, "POST", "/v1/career/orders", {"character": 4, "base": cs.hash, "attributes": [1] + [0] * 6})
+        check(f"K12: the lodge's order in co-op ({st}, {o.get('error')})", st == 200)
+        sp = wait(P, lambda x: x and (x.get("order") or {}).get("state") in ("done", "refused"), 30)
+        check(f"K12: the order done on the player's own career ({sp and sp.get('order')})", sp is not None
+              and sp["order"]["state"] == "done" and cs.hash == sp["order"]["hash"])
+        shop = cs.hash
+        st, o = call(P, "POST", "/v1/career/session/continue", {})
+        check(f"K12: the lodge's Continue: the regroup ({st})", st == 200)
+        wait(P, lambda x: x is None, 40)
+        sq = wait(Q, lambda x: x is None, 5)
+        segs = cs.segments
+        check(f"K12: the next co-op segment from the shop's career; Q's Quit: Q leaves, P rides on solo, then its Quit "
+              f"({[(x.location, len(x.parts)) for x in segs]})", sq is None and len(segs) == 4
+              and segs[2].location == 18 and segs[2].start_hash == shop and len(segs[2].parts) == 2
+              and len(segs[3].parts) == 1 and segs[3].acc is P and segs[3].location == 1
+              and any(x is cs and x.why == "the player's Quit" for x in CTM.done))
+        rp, rq = CTM.store.commits(P.id), CTM.store.commits(Q.id)
+        check("K12: both chains whole (each row on the one before)", all(
+            r[i]["hash_before"] == r[i - 1]["hash_after"] for r in (rp, rq) for i in range(1, len(r))))
+        # a friend drops in: P rides solo, Q (its party) asks to ride together: the world ends for the regroup, the
+        # next segment co-op; P's Quit: Q rides on solo
+        open(os.path.join(ARGS.runs, "k12_stage"), "w").write("9")
+        st, o = call(P, "POST", "/v1/career/sessions", {"character": 4})
+        wait(P, lambda x: x and x["state"] == "running" and x["segment"] and x["segment"].get("server"), 30)
+        time.sleep(0.3)
+        st, o = call(Q, "POST", "/v1/career/sessions", {"character": 3, "party": True})
+        cs = CTM.sessions.get(P.id)
+        check(f"K12: the drop-in: Q joins P's session ({st}, {o.get('session', {}).get('coop')})", st == 200
+              and cs is not None and CTM.sessions.get(Q.id) is cs and o["session"]["coop"].get("away") == "joining")
+        sq = wait(Q, lambda x: x is None, 40)
+        segs = cs.segments if cs else []
+        check(f"K12: the drop-in's regroup, the co-op segment, P's Quit, Q solo "
+              f"({[(x.location, len(x.parts)) for x in segs]})",
+              sq is None and len(segs) == 3 and segs[0].boundary[0] == "regroup" and len(segs[1].parts) == 2
+              and segs[1].location == 3 and len(segs[2].parts) == 1 and segs[2].acc is Q)
+        os.remove(os.path.join(ARGS.runs, "k12_stage"))
         check("no CTM process left", all(g.proc is None or g.proc.poll() is not None
                                          for d in CTM.done for g in d.segments))
         # the looks' migration (the operator's job) on a scratch state and records file
@@ -23408,8 +23788,9 @@ def career_self_test():  # noqa: C901
           "looks and uber tricks checked against the online career, the forward filter, equip orders, the online "
           "cheat character in the descriptor, today's behaviour without --ctm, the looks' migration on a scratch "
           "state and records file, the notice; round K9: a co-op session from two requests, its descriptor and "
-          "both careers, commits in pairs (one refused: neither stored), the partner's file, no co-op lodge, the next "
-          "segment, the Quit for both)")
+          "both careers, commits in pairs (one refused: neither stored), the partner's file, the next segment; round "
+          "K12: ride together from a party of two, the drop's park and regroup, the lodge in co-op, "
+          "a co-op Quit, a friend's drop-in)")
     return 0
 
 

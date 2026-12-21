@@ -61,6 +61,7 @@ extern "C" int atoi(const char* s);
 extern "C" void exit(int code) __attribute__((noreturn));
 extern "C" unsigned long long HostMonotonicNs(void);
 extern "C" volatile int gHostCtlEnd;                    // host/plat/eekernel.c: SSX3_CTL's "end" (round K4)
+extern "C" volatile int gHostCtlRegroup;                // and its "regroup" (round K12)
 extern "C" int PcNetServerSlotState(int slot);         // pc/net/netgame.cpp (round K4)
 extern "C" int PcNetServerSlotHasInput(int slot, int tick);
 extern "C" int PcNetCareerTake(int* slot, int* kind, int* arg, int* seq, int* tick);
@@ -105,6 +106,7 @@ enum {
     kBERewardInterface = 13,        ///< cBE_getInterface's reward interface (main/gamemode.cpp raceFinish's)
     kBESaveInterface = 5,           ///< cBE_getInterface's save interface (movie/movieplayer.cpp's)
     kDropGraceMs = 5000,            ///< round K4: an absent human holds the world this long before the drop ends it
+    kBackMs = 1000,                 ///< round K12: a dropped co-op rider back: the regroup after this long
     kTravelLocations = 22           ///< round K4: a Transport's targets, locations 0-21 (22 is the debug track)
 };
 
@@ -156,6 +158,8 @@ struct Drop {
     int graceMs;                    ///< SSX3_CTM_DROP_MS (default kDropGraceMs)
     int bot;                        ///< SSX3_CTM_DROP_BOT=1 (tests): the server's bot rides on, as before round K4
     int done;                       ///< the segment was ended here
+    unsigned long long regroupNs;   ///< round K12: SSX3_CTL's regroup asked (0: none)
+    unsigned long long backNs;      ///< round K12: a rider parked by its drop is back (its client's link; 0: not)
 };
 Drop sDrop;
 
@@ -706,8 +710,8 @@ extern "C" void PcCtmTickEnd(struct cGame* game)
     if (PcRollbackResimulating())
         return;                                 // (decided again, written once: the first run's)
     for (int p = 0; p < kCareers; p++)
-        if (sCfg.slot[p] >= 0)
-            Commit(p, kPcCtmKindCommit, tick, "the interval");
+        if (sCfg.slot[p] >= 0 && PcCtmWorldCommitsRider(sCfg.slot[p], sSim.seq))   // (round K12: not a parked one's)
+            Commit(p, kPcCtmKindCommit, tick, PcCtmWorldRiderParked(sCfg.slot[p]) ? "the park" : "the interval");
 }
 
 extern "C" void PcCtmSegmentEnd(const char* why)
@@ -719,7 +723,7 @@ extern "C" void PcCtmSegmentEnd(const char* why)
     PcCtmEventEnd();                            // round K3: an event segment's outcome (event.cpp; logged)
     why = PcCtmEventWhy(why);
     for (int p = 0; p < kCareers; p++)
-        if (sCfg.slot[p] >= 0)
+        if (sCfg.slot[p] >= 0 && PcCtmWorldCommitsRider(sCfg.slot[p], sSim.seq))   // (round K12: not a parked one's)
             Commit(p, kPcCtmKindEnd, sSim.last, why);
     sCfg.on = 0;
     sSim.on = 0;
@@ -881,6 +885,64 @@ void EndNow(int kind, const char* what)
     PcRaceSessionOver(why);
 }
 
+
+/**
+ * Round K12, the co-op world's drop (CTM3_TECH.md 5.6, 11), the server: a rider's absence holds
+ * the world for the drop's grace as solo; past it, with the partner riding, the absent rider parks (frozen, a ghost,
+ * earning nothing) and the partner rides on; a parked rider's absence holds nothing. Both absent: the solo drop (the
+ * end commit, the session parks). A rider parked by its drop whose client is back (its link, the same process)
+ * regroups (both reload at the partner's place). @return nonzero while the world holds
+ */
+int CoopDropHold(unsigned long long now)
+{
+    int st[2], absent = 0, riding = 0;
+    for (int k = 0; k < 2; k++) {
+        st[k] = sCfg.slot[k] >= 0 ? PcNetServerSlotState(sCfg.slot[k]) : 1;
+        const int parked = PcCtmWorldRiderParked(k) || PcCtmWorldParkPending(sCfg.slot[k]);
+        if (parked && !st[k] && PcCtmWorldRiderParked(k) == kPcCtmParkDrop) {
+            if (!sDrop.backNs) {            // (a second first: its park's echo reaches it and its re-run takes it)
+                sDrop.backNs = now;
+                HostLog("ctm", "co-op: slot %d is back after its drop (race tick %d): the regroup in %d ms",
+                        sCfg.slot[k], PcRaceTick(), kBackMs);
+            }
+            if (now - sDrop.backNs >= kBackMs * 1000000ull && !PcCtmWorldBoundaryPending()) {
+                EndNow(kPcCtmBoundaryRegroup, "the regroup");
+                return 1;
+            }
+        }
+        if (parked)
+            continue;
+        riding |= 1 << k;
+        if (st[k] && !(st[k] == 1 && !sDrop.since && PcNetServerSlotHasInput(sCfg.slot[k], PcRaceTick() + 1)))
+            absent |= 1 << k;               // (its inputs sent before it left run first, as solo)
+    }
+    if (!absent) {
+        if (sDrop.since)
+            HostLog("ctm", "co-op: back after %.1f s: the world runs on after race tick %d", (now - sDrop.since) / 1e9,
+                    PcRaceTick());
+        sDrop.since = 0;
+        return 0;
+    }
+    if (!sDrop.since) {
+        sDrop.since = now;
+        HostLog("ctm", "co-op: slot(s)%s%s absent after race tick %d: the world holds (no bot rides a career; the drop "
+                "in %d ms)", absent & 1 ? " 0" : "", absent & 2 ? " 1" : "", PcRaceTick(), sDrop.graceMs);
+    }
+    if (now - sDrop.since < (unsigned long long)sDrop.graceMs * 1000000ull)
+        return 1;
+    if (absent == riding) {                 // (nobody rides on: the solo drop)
+        HostLog("ctm", "co-op: nobody rides on: the segment commits at race tick %d and ends (the drop)", PcRaceTick());
+        EndNow(kPcCtmBoundaryDrop, "the riders dropped");
+        return 1;
+    }
+    const int k = absent & 1 ? 0 : 1;       // (one of two: it parks, the partner rides on)
+    HostLog("ctm", "co-op: slot %d did not come back in %d ms after race tick %d: it parks, the partner rides on",
+            sCfg.slot[k], sDrop.graceMs, PcRaceTick());
+    PcCtmWorldParkLater(sCfg.slot[k], kPcCtmParkDrop);
+    sDrop.since = 0;
+    return 0;
+}
+
 } // namespace
 
 extern "C" int PcCtmHoldsAbsent(const PcRaceDesc* d)
@@ -909,8 +971,21 @@ extern "C" int PcCtmDropHold(void)
         EndNow(kPcCtmBoundaryHub, "the hub's end");
         return 1;
     }
+    if (gHostCtlRegroup && PcRaceTick() >= 0 && PcCtmWorldOn() && !PcCtmWorldBoundaryPending()) {
+        if (!sDrop.regroupNs) {             // round K12: the hub's regroup (a rider back, a friend's drop-in)
+            sDrop.regroupNs = HostMonotonicNs();
+            HostLog("ctm", "the hub's regroup (SSX3_CTL) at race tick %d", PcRaceTick());
+        }
+        if (PcCtmWorldRegroupReady(sDrop.regroupNs)) {
+            HostLog("ctm", "the regroup: the segment commits at race tick %d and ends", PcRaceTick());
+            EndNow(kPcCtmBoundaryRegroup, "the regroup");
+            return 1;
+        }
+    }
     if (sDrop.bot || PcRaceTick() < 0 || PcCtmWorldBoundaryPending())
         return 0;                           // (a Quit or a Transport asked: its tick's end ends the segment)
+    if (sCfg.coop && PcCtmWorldOn())
+        return CoopDropHold(HostMonotonicNs());     // round K12: the partner rides on; the drop parks
     int who = sCfg.slot[0], st = PcNetServerSlotState(who);
     if (sCfg.coop && !st && sCfg.slot[1] >= 0)  // round K9: either human of the co-op world (the regroup: K12)
         st = PcNetServerSlotState(who = sCfg.slot[1]);
@@ -936,6 +1011,14 @@ extern "C" int PcCtmDropHold(void)
         EndNow(kPcCtmBoundaryDrop, "the rider dropped");
     }
     return 1;
+}
+
+extern "C" unsigned int PcCtmCommitNow(void)
+{
+    if (!sCfg.on || sCfg.ended)
+        return 0;
+    sSim.nextCommit = sSim.last;                // (PcCtmTickEnd's commit test follows the world's tick end)
+    return sSim.seq + 1;
 }
 
 extern "C" int PcCtmStartPoint(void)
