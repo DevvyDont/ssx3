@@ -59,6 +59,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "jampickups.h"
+#include "../ctm/coopmission.h"
 #include "rollback.h"
 
 struct cSSXAudio;
@@ -499,7 +500,7 @@ extern "C" int PcHook_jam_pickup_touch(struct cMagnetModifier* magnet, int being
 extern "C" int PcHook_wscript_callc(int func, int numArgs, void* args, void* ret)
 {
     if (!sTake.on)
-        return 0;
+        return PcCtmMissionCallC(func, numArgs, args, ret);    // round K10: a mission log (pc/ctm; never handled)
     if (func == kFuncCurrentInstance || func == kFuncIsIconEnabled)
         return 0;
     luno_cLunoVar* r = (luno_cLunoVar*)ret;
@@ -576,7 +577,9 @@ extern "C" void PcNetJamPickupsTick(struct cGame* game)
 extern "C" int PcHook_jam_pickup_hidden(struct cMoveNode* node)
 {
     PcJamPickups* s = PcNetFormatJamPickups();
-    if (!s || !node || !node->Instance || !MagnetOf(node))
+    if (!s)
+        return PcCtmMissionIconHidden(node);    // round K10: a co-op career's Big Challenge icons per rider (pc/ctm)
+    if (!node || !node->Instance || !MagnetOf(node))
         return 0;
     const int slot = PcNetFormatJamShownSlot();
     const PcJamPickup* p = slot >= 0 ? Find(s, node->Instance->m_RID, 0) : 0;

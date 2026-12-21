@@ -63,6 +63,7 @@
 #include "ctm.h"
 #include "event.h"
 #include "world.h"
+#include "coopmission.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" int atoi(const char* s);
@@ -518,6 +519,8 @@ void ServerCommand(int slot, int kind, int arg, int seq, int tick)
 {
     if (kind == kPcCtmCmdHeld)
         return;                             // (a life sign only: the session counted it)
+    if (PcCtmMissionServerCommand(slot, kind, arg, seq, tick))
+        return;                             // round K10: a co-op Big Challenge offer's answer (its own sequence)
     if (sC.echoKind && sC.echoSeq == seq && sC.echoSlot == slot) {
         sC.echoSends = 0;                   // (a resend of one answered: answered again)
         return;
@@ -617,7 +620,7 @@ void Traffic(cGame* game)
     while (PcNetCareerTake(&slot, &kind, &arg, &seq, &tick)) {
         if (PcNetIsServer())
             ServerCommand(slot, kind, arg, seq, tick);
-        else
+        else if (!PcCtmMissionClientEcho(kind, arg, seq, tick))    // round K10: a co-op answer's tick
             ClientEcho(kind, arg, seq, tick);
     }
     if (!PcNetIsServer()) {
@@ -885,8 +888,10 @@ extern "C" int PcCtmHold(struct cGame* game)
 extern "C" int PcCtmServerFrame(void)
 {
     const bool world = PcCtmWorldOn() && PcNetSessionOn() && PcNetIsServer();
-    if (world)
+    if (world) {
         Traffic(0);                         // (first: a Quit's or a Transport's boundary before an absence's hold)
+        PcCtmMissionFrame(0);               // round K10: the co-op answers' echoes to both clients
+    }
     if (PcCtmDropHold())
         return 1;                           // round K4: an absent human, an event's Quit, the hub's end (ctm.cpp)
     if (!world)
@@ -978,6 +983,7 @@ extern "C" void PcCtmFrame(struct cGame* game)
         sC.promptFrames++;
     if (PcNetSessionOn() && !PcNetIsServer())
         Traffic(game);                      // (the server's: PcCtmServerFrame, before its frame closes)
+    PcCtmMissionFrame(game);                // round K10: a co-op Big Challenge offer's answer, its resends
     // the tests' local choices (as the player's menu would make them)
     if (open && sC.promptTest && !(PcNetSessionOn() && PcNetIsServer()) && sC.promptFrames == kPromptTestFrames
         && !sC.pendKind && sC.localArg < 0) {

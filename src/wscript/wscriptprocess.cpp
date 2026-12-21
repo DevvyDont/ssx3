@@ -10,6 +10,7 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "ai/ai.h"
+#include "pc_hook.h"
 #include "world/worldcache.h"
 #include "replay/bxreplayframe.h"
 #include "luno/lunotable.h"
@@ -1370,6 +1371,8 @@ static inline void* wsPlayback8C60()
 void cWScriptMan::setupMissions()
 {
     void* iface;
+    if (PC_HOOK_HANDLED(career_missions_setup, this)) // PC: an online co-op career: both riders' (pc/ctm)
+        return;
     cPlaybackMan_purgeLocation(wsPlayback8C60());
     iface = cBE_getInterface_Fv(cBE_getBE(), 0);
     if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE
@@ -1419,6 +1422,8 @@ void cWScriptMan::updateWorld()
         tWScriptMissionData* defs = (tWScriptMissionData*)cWorld_getMissionScripts(World, i);
         int j;
         for (j = 0; j < cnt; j++) {
+            if (PC_HOOK_HANDLED(career_mission_skip, (int)defs[j].ProcessId)) // PC: co-op: either rider's (pc/ctm)
+                continue;
             if (defs[j].ProcessId != LocalMissionId) {
                 luno_cLunoTable* table = new (str_SetupLocalTable, 0x20000000, 0) luno_cLunoTable(8);
                 int scriptCode = cWScriptMan_getScriptCode_2(this, defs[j].MissionScriptId[3]);
@@ -1436,6 +1441,7 @@ void cWScriptMan::updateWorld()
             }
         }
     }
+    PC_HOOK(career_mission_skip, -1); // PC: the world-update scripts are over (pc/ctm)
     Inst = 0;
     CollideInfo = 0;
     IntersectInfo = 0;
@@ -1673,6 +1679,8 @@ static inline void* lookup_309270(sRefWorld_309270* w, unsigned int id)
  */
 void cWScriptMan::update()
 {
+    if (PC_HOOK_HANDLED(career_missions_update, this)) // PC: an online co-op career: each rider's bank in turn (pc/ctm)
+        return;
     processLocalMissionCmd();
     MissionPointsEnable = 0;
     MissionCountEnable = 0;

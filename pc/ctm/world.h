@@ -53,6 +53,10 @@ enum PcCtmCmdKind {
     kPcCtmCmdHeld = 5,              ///< client -> server, every 100 ms while its world holds: alive (no sequence; a
                                     ///< held client sends no inputs, and a silent one is absent after 500 ms)
     kPcCtmCmdTransport = 6,         ///< round K4: the pause menu's Transport: arg = PcCtmTransportArg (a boundary)
+    kPcCtmCmdMission = 7,           ///< round K10: a co-op Big Challenge offer's answer (client -> server): arg = yes
+                                    ///< | the offer's serial << 1 (pc/ctm/coopmission.cpp)
+    kPcCtmCmdMissionAt = 0x85,      ///< round K10: server -> clients: an offer's answer to apply at race tick T: arg =
+                                    ///< the slot | yes << 1 | the serial << 2 (seq: the server's own)
     kPcCtmCmdTransported = 0x84,    ///< round K4: server -> client: a Transport's answer (arg 1 taken: the segment
                                     ///< ends at this tick's end, the server's goodbye follows; 0 refused)
     kPcCtmCmdFrozen = 0x81,         ///< server -> client: frozen after tick T (the pause's echo)

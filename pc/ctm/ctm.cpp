@@ -53,6 +53,7 @@
 #include "event.h"
 #include "world.h"
 #include "coop.h"
+#include "coopmission.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" unsigned long strtoul(const char* s, char** end, int base);
@@ -578,6 +579,7 @@ extern "C" void PcCtmLoad(const PcRaceDesc* d)
     sCfg.coop = 0;
     PcCtmWorldBegin(0, 0, -1);
     PcCtmCoopBegin(0);
+    PcCtmMissionBegin(0);
     PcCtmEventBegin(0);
     sFiles.pinnedSize[0] = sFiles.pinnedSize[1] = 0;
     if (!d->ctm.on)
@@ -638,6 +640,7 @@ extern "C" void PcCtmLoad(const PcRaceDesc* d)
                 sCfg.writer ? "this process writes the commit files" : "a client: commit hashes only");
     PcCtmWorldBegin(d->fr.on, d->humans, d->location);  // round K2: the world segment's career parts (world.cpp)
     PcCtmCoopBegin(sCfg.coop);                          // round K9: the co-op world's shared credit (coop.cpp)
+    PcCtmMissionBegin(sCfg.coop && d->fr.on);           // round K10: co-op Big Challenges (coopmission.cpp)
     PcCtmEventBegin(d);                                 // round K3: an event segment's heats and end (event.cpp)
 }
 
@@ -677,6 +680,7 @@ extern "C" void PcCtmTickEnd(struct cGame* game)
     PcCtmWorldTickEnd(game);                    // round K2: the rider's location start, as offline (world.cpp)
     PcCtmEventTickEnd(game);                    // round K3: an event segment's heat ends (event.cpp)
     PcCtmCoopTickEnd(game);                     // round K9: the co-op world's flake log (coop.cpp; a test's)
+    PcCtmMissionTickEnd(game);                  // round K10: the banks' offers and fails (coopmission.cpp)
     if (tick == sCfg.guardTick && !PcRollbackResimulating())
         Guards();
     for (int i = 0; i < sCfg.awards; i++)
@@ -745,6 +749,7 @@ extern "C" unsigned int PcCtmSimHash(void)
     }
     h = PcCtmWorldHash(h);                      // round K2: the world segment's location, pools, boundary
     h = PcCtmCoopHash(h);                       // round K9: the co-op world's award banks, the riders' places
+    h = PcCtmMissionHash(h);                    // round K10: the co-op Big Challenges' banks and offers
     h = PcCtmEventHash(h);                      // round K3: an event segment's heats
     h = (h ^ sSim.seq) * 16777619u;
     h = (h ^ (unsigned int)sSim.nextCommit) * 16777619u;

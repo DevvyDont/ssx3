@@ -928,6 +928,24 @@ PC_HOOK_DECL_INT(career_collect_keep, (int bit, int poolId));
 PC_HOOK_DECL_INT(career_collect_count, (int poolId, int* out));
 PC_HOOK_DECL(career_awards, (int aiIndex, int on));
 PC_HOOK_DECL(career_hud_location, (int* id));
+/* Round K10 (pc/ctm/coopmission.cpp): an online co-op career's Big Challenges, both riders at once (CTM3.md answer 14;
+ * CTM3_TECH.md 11). career_mission_cmd (cWScriptMan::doMissionCmd, first): nonzero with *@p answer when a mission
+ * question (@p cmd 12-16, 19) is answered from the asking rider's own record; with 0 *@p force may be set: the two
+ * one-player gates open (S23). career_missions_setup (cWScriptMan::setupMissions, first): nonzero when handled: the
+ * missions set up for both riders. career_mission_skip (cWScriptMan::updateWorld, each mission): nonzero skips mission
+ * @p id's world-update script (it runs for either rider). career_missions_update (cWScriptMan::update, first): nonzero
+ * when handled: the update runs once per rider's bank of the mission state. All inert outside a co-op world. */
+PC_HOOK_DECL_INT(career_mission_cmd, (int id, int cmd, int* ctx, int* answer, int* force));
+struct cWScriptMan;
+PC_HOOK_DECL_INT(career_missions_setup, (struct cWScriptMan* wm));
+PC_HOOK_DECL_INT(career_mission_skip, (int id));
+PC_HOOK_DECL_INT(career_missions_update, (struct cWScriptMan* wm));
+/* Round K10: career_mission_end (cWScriptMission::missionPass with @p pass 1, missionFail with 0; first): nonzero when
+ * handled: a pass credits both careers (each record that lacks it completed, paid and its next unlocked; the pass
+ * script and the world's update once), a fail makes it available in its owner's record only. Inert outside a co-op
+ * world. */
+struct cWScriptMission;
+PC_HOOK_DECL_INT(career_mission_end, (struct cWScriptMission* mission, int pass));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

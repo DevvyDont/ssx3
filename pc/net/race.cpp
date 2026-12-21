@@ -88,6 +88,7 @@
 #include "track.h"
 #include "rollback.h"
 #include "watchsound.h"
+#include "../ctm/coopmission.h"
 
 extern "C" int PcFreeCamHold(struct cGame* game);             // pc/freecam.cpp (round FCAM: the freeze)
 extern "C" void PcPreRaceBegin(int on);                         // pc/net/prerace.cpp (round N3G)
@@ -3600,6 +3601,7 @@ extern "C" void PcHook_ai_rider(struct cRider* rider)
 {
     sRoll.cur = rider && sRoll.on ? rider->mAIIndex : -1;
     PcNetMarathonRider(rider);      // round MR: a Marathon rider's own path system in gPaths (null: the game's)
+    PcCtmMissionRider(rider);       // round K10: a co-op career's rider's own Big Challenge bank (pc/ctm)
 }
 
 /**

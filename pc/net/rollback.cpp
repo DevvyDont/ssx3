@@ -125,6 +125,7 @@
 #include "../ctm/event.h"
 #include "../ctm/world.h"
 #include "../ctm/coop.h"
+#include "../ctm/coopmission.h"
 #include "../tracks/sim.h"
 #include "format.h"
 #include "match.h"
@@ -584,6 +585,8 @@ void BuildRanges(cGame* game)
     AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "career event");
     PcCtmCoopRollRange(&lo, &hi);           // round K9: a co-op career world's award banks (pc/ctm/coop.cpp)
     AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "career co-op");
+    PcCtmMissionRollRange(&lo, &hi);        // round K10: a co-op world's Big Challenge banks (pc/ctm/coopmission.cpp)
+    AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "career missions");
     s.setBytes = s.setPages = 0;
     for (i = 0; i < s.nset; i++) {
         s.tracked[i][0] = s.set[i].lo & ~(kPage - 1u);

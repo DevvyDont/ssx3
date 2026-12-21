@@ -9728,6 +9728,8 @@ extern "C" void cReplay_startRace(void* replay);
 void cWScriptMission::missionPass()
 {
     int money = 0;
+    if (PC_HOOK_HANDLED(career_mission_end, this, 1)) // PC: an online co-op career: credited to both (pc/ctm)
+        return;
     void* missions = cBE_getInterface_Fv(cBE_getBE(), 10);
     if (cBEMissionInterface_isMissionCompleted(missions, (int)ProcessId) == 0) {
         cBEMissionInterface_setIsCompleted(missions, (int)ProcessId, 1);
@@ -9777,6 +9779,8 @@ extern "C" void cWScriptMan_runScriptCode(cWScriptMan*, void *, char* scriptCode
  */
 void cWScriptMission::missionFail()
 {
+    if (PC_HOOK_HANDLED(career_mission_end, this, 0)) // PC: an online co-op career: the owner's record (pc/ctm)
+        return;
     int iface = cBE_getInterface_Fv_74C0(cBE_getBE_74C0(), 10);
     if (!cBEMissionInterface_isMissionAvailable_74C0(iface, ProcessId))
         cBEMissionInterface_setIsAvailable_74C0(iface, ProcessId, 1);

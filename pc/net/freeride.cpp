@@ -98,6 +98,7 @@
 #include "rollback.h"
 #include "viewer.h"
 #include "../tracks/tracks.h"
+#include "../ctm/coopmission.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" int atoi(const char* s);
@@ -616,7 +617,8 @@ int RunMissionWorldScripts(cWScriptMan* wm, int ws)
     const tWScriptMissionData* defs = (const tWScriptMissionData*)(unsigned long)wm->World->getMissionScripts(ws);
     int ran = 0;
     for (int j = 0; defs && j < n; j++) {
-        const int code = defs[j].ProcessId != wm->LocalMissionId ? wm->getScriptCode(defs[j].MissionScriptId[3]) : 0;
+        const int code = defs[j].ProcessId != wm->LocalMissionId && !PcCtmMissionSkip(defs[j].ProcessId)
+                         ? wm->getScriptCode(defs[j].MissionScriptId[3]) : 0;   // round K10: co-op, either rider's
         if (!code)
             continue;
         luno_cLunoTable table(8);

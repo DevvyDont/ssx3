@@ -1169,6 +1169,9 @@ int cWScriptMan::doMissionCmd(unsigned int id, unsigned int cmd, int ctx)
     int force = 0;
     if (PC_HOOK_HANDLED(freeroam_mission, (int)cmd)) // PC: no missions in a multi-rider free ride (pc/net)
         return 0;
+    int pcAnswer;
+    if (PC_HOOK_HANDLED(career_mission_cmd, (int)id, (int)cmd, &ctx, &pcAnswer, &force))
+        return pcAnswer;                // PC: an online co-op career's Big Challenges, per rider (pc/ctm)
     if (cmd == kMissionCmd_IsCompleted || cmd == kMissionCmd_IsLast) {
         force = 1;
     }

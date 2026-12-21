@@ -62,6 +62,7 @@
 #include "../net/viewer.h"
 #include "ctm.h"
 #include "coop.h"
+#include "coopmission.h"
 #include "world.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
@@ -531,6 +532,7 @@ extern "C" void PcHook_career_hud_location(int* id)
 extern "C" void PcCtmCoopHudRender(struct cUIState* state)
 {
     static int hud;
+    PcCtmMissionHudRender(state);           // round K10: the Big Challenge offer's card, the notices (coopmission.cpp)
     if (!sC.on || !PcCtmCoop() || !state || !sC.alerts || cRenderToggles_m_DisableHUD)
         return;
     if (!hud)

@@ -37,6 +37,7 @@
 #include "../classic.h"
 #include "../hub/hub.h"
 #include "../../host/plat/input.h"
+#include "../ctm/coopmission.h"
 
 extern "C" int PcNetClientRacing(void);                         // pc/net/netgame.cpp
 extern "C" void PcNetClientQuit(const char* why);               // pc/net/netgame.cpp
@@ -615,7 +616,7 @@ extern "C" int PcNetPauseForceClose(const char* why)
 extern "C" int PcNetPauseNeutral(const float* v, int n)
 {
     PauseAtTest();
-    if (MenuOpen()) {
+    if (MenuOpen() || PcCtmMissionCardOpen()) {   // round K10: a co-op Big Challenge offer's card has the pad (pc/ctm)
         sNeutral = 1;
         sNeutralTicks = 0;
         return 1;
