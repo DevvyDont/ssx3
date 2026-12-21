@@ -87,6 +87,18 @@
                 <TextBlock Name="OnlineHead" FontWeight="SemiBold" FontSize="18" />
               </StackPanel>
               <TextBlock Name="OnlineMessage" Classes="mut" FontSize="16" TextWrapping="Wrap" Margin="21,6,0,0" />
+              <!-- Round AV3: the online sign-in (the launcher's): signed out, the code while it waits, signed in -->
+              <StackPanel Name="AccountPanel" Margin="0,14,0,0" IsVisible="False">
+                <TextBlock Name="AccountLine" FontSize="16" TextWrapping="Wrap" />
+                <TextBlock Name="AccountCode" FontFamily="{StaticResource Audiowide}" FontSize="30" LetterSpacing="4"
+                           Margin="0,6,0,0" IsVisible="False" />
+                <TextBlock Name="AccountDetail" Classes="mut" FontSize="15" TextWrapping="Wrap" Margin="0,4,0,0"
+                           IsVisible="False" />
+                <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,10,0,0">
+                  <Button Name="SignInButton" Theme="{StaticResource HubButton}" />
+                  <Button Name="SignInCancel" Theme="{StaticResource HubButton}" Content="Cancel" IsVisible="False" />
+                </StackPanel>
+              </StackPanel>
             </StackPanel>
           </Panel>
           <Panel Margin="0,16,0,0">

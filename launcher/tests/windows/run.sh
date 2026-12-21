@@ -111,9 +111,10 @@ done
 S=$W/standin.txt
 tr -d '\r' < "$S" > "$S.lf"        # the stand-in writes text mode (CRLF)
 crash=$(win "$W/local")\\SSX3\\crashes
-if grep -qx "SSX3_LAUNCHER=1.0.0" "$S.lf" && grep -qxF "SSX3_CRASH_DIR=$crash" "$S.lf" && grep -qx "args=0" "$S.lf" \
+VER=$(tr -d '\r\n' < "$(dirname "$0")/../../VERSION")    # the launcher's own version (not state.txt's)
+if grep -qx "SSX3_LAUNCHER=$VER" "$S.lf" && grep -qxF "SSX3_CRASH_DIR=$crash" "$S.lf" && grep -qx "args=0" "$S.lf" \
    && grep -qxF "cwd=$(win "$W/i1/game/$ID")" "$S.lf"; then
-    ok "2e: the game saw SSX3_LAUNCHER=1.0.0, SSX3_CRASH_DIR=%LOCALAPPDATA%\\SSX3\\crashes, its folder, no arguments"
+    ok "2e: the game saw SSX3_LAUNCHER=$VER, SSX3_CRASH_DIR=%LOCALAPPDATA%\\SSX3\\crashes, its folder, no arguments"
 else bad "2e: $(tr '\n' ' ' < "$S.lf")"; fi
 # Not suspended: while the stand-in sleeps, its thread waits on the delay (Sleep), never "Suspended"
 rm -f "$S"

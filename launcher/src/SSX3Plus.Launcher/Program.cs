@@ -87,6 +87,10 @@ public sealed class Options
     /// ends; --unlink: Unlink at the first frame (no notice first); --key-selftest: the DPAPI store's self-test on a
     /// throwaway key beside the key file, then the exit (0: passed).</summary>
     public bool Link, Unlink, KeySelfTest;
+    /// <summary>Round AV3: --sign-in: the online sign-in started at the first frame (its page through
+    /// SSX3PLUS_TEST_BROWSER only), the launcher quits when it ends (a shot first, with --shot); --sign-out: Sign out
+    /// at the first frame (no notice first), then the exit.</summary>
+    public bool SignIn, SignOut;
     /// <summary>Round L1f: --notice-first: the start's notice's first button pressed (after the shot, with --shot),
     /// as a player would (the 0.7.x files' Delete old files).</summary>
     public bool NoticeFirst;
@@ -146,6 +150,8 @@ public sealed class Options
                 case "--no-auto": o.NoAuto = true; break;
                 case "--link": o.Link = true; break;
                 case "--unlink": o.Unlink = true; break;
+                case "--sign-in": o.SignIn = true; break;
+                case "--sign-out": o.SignOut = true; break;
                 case "--key-selftest": o.KeySelfTest = true; break;
                 case "--notice-first": o.NoticeFirst = true; break;
                 case "--first-start": o.FirstStart = true; break;

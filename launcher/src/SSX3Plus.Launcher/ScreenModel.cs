@@ -43,6 +43,8 @@ public sealed class ScreenModel
     public DiscsView Discs { get; set; } = DiscsView.None;
     public string PacksDir { get; set; } = "";
     public bool FirstRun { get; set; }
+    /// <summary>Round AV3: the online sign-in (Home's SSX 3 Online panel); Off when the build has no origin.</summary>
+    public SignInView SignIn { get; set; } = SignInView.Off;
 }
 
 /// <summary>Where an update stands (DESIGN.md 4.5's Home: up to date, downloading, update ready, ...).</summary>
@@ -64,7 +66,7 @@ public sealed record UpdateView(UpdateStage Stage, string Head, string Body, dou
 
 /// <summary>What a notice's button does.</summary>
 public enum NoticeAction { Dismiss, OpenCrashFolder, OpenLogs, Play, Repair, Unlink, DeleteOldGame, RemoveTricky,
-                           RemoveOg, ChooseIso, ShowReport }
+                           RemoveOg, ChooseIso, ShowReport, SignOut }
 
 public sealed record NoticeButton(string Text, NoticeAction Action);
 
@@ -89,19 +91,30 @@ public sealed record Notice(string Title, string Body, IReadOnlyList<NoticeButto
                  [new("Open logs folder", NoticeAction.OpenLogs), Ok]),
     };
 
-    /// <summary>Play when the install isn't ready.</summary>
-    public static Notice NotReady(Installed i) => new("SSX 3 isn't installed here",
-        $"{i.Problem}. Unzip the release from the website into this folder again; the launcher's next version "
-        + "installs and repairs it by itself.", [Ok]);
+    /// <summary>Round AV3: what to do when Windows Security removed the game's exe (Home's line, Play's
+    /// notice).</summary>
+    public const string RestoreText = "Windows Security may have quarantined it. To restore it: Windows Security > "
+                                      + "Virus & threat protection > Protection history > Restore.";
+
+    /// <summary>Play when the install isn't ready (round AV3: the exe missing has its own notice).</summary>
+    public static Notice NotReady(Installed i) => i.Status == InstallStatus.GameMissing
+        ? new("ssx3.exe is missing", RestoreText, [Ok])
+        : new("SSX 3 isn't installed here",
+              $"{i.Problem}. Unzip the release from the website into this folder again; the launcher's next version "
+              + "installs and repairs it by itself.", [Ok]);
+
+    /// <summary>Round AV3: Sign out asks first.</summary>
+    public static Notice ConfirmSignOut() => new("Sign out of SSX 3 Online?", "Sign in here again to play online.",
+        [new("Sign out", NoticeAction.SignOut), new("Back", NoticeAction.Dismiss)]);
 
     /// <summary>Play's check (DESIGN.md 6.1, R-14) found the exe or its DLL missing or changed: repair waits for
     /// the player.</summary>
     public static Notice FilesChanged(IReadOnlyList<FileProblem> bad, bool canRepair) => new(
         "SSX 3's files changed",
         $"Windows Security may have removed {string.Join(" and ", bad.Select(b => b.Path))}"
-        + (bad.Any(b => !b.Missing) ? " (or something changed it)" : "") + ". In Windows Security, Virus & threat "
-        + "protection, Protection history names the file and the detection; the launcher never downloads it again by "
-        + "itself." + (canRepair ? " Repair downloads this release's files once." : ""),
+        + (bad.Any(b => !b.Missing) ? " (or something changed it)" : "") + ". To restore it: Windows Security > "
+        + "Virus & threat protection > Protection history > Restore. The launcher never downloads it again by itself."
+        + (canRepair ? " Repair downloads this release's files once." : ""),
         canRepair ? [new("Repair", NoticeAction.Repair), Ok] : [Ok]);
 
     /// <summary>Settings > Updates' Unlink asks first (DESIGN.md 2.4's end of a link).</summary>
@@ -190,6 +203,12 @@ public interface ILauncherActions
     void FirstRunAnswer(bool now);
     /// <summary>The thumbnails' run now (the missing or stale course pictures).</summary>
     void MakePictures();
+    /// <summary>Round AV3: the online sign-in: a code from the hub, its page in the browser, Cancel, Sign out (after
+    /// its notice).</summary>
+    void StartSignIn();
+    void OpenSignInPage();
+    void CancelSignIn();
+    void SignOut();
 }
 
 /// <summary>A pack's action.</summary>

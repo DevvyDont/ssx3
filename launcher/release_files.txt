@@ -70,6 +70,7 @@ launcher/bin/System.IO.Compression.ZipFile.dll	ours	publish
 launcher/bin/System.IO.FileSystem.DriveInfo.dll	ours	publish
 launcher/bin/System.IO.MemoryMappedFiles.dll	ours	publish
 launcher/bin/System.IO.Pipelines.dll	ours	publish
+launcher/bin/System.IO.Pipes.dll	ours	publish
 launcher/bin/System.Linq.dll	ours	publish
 launcher/bin/System.Linq.Expressions.dll	ours	publish
 launcher/bin/System.Memory.dll	ours	publish
@@ -85,6 +86,7 @@ launcher/bin/System.Private.Uri.dll	ours	publish
 launcher/bin/System.Reflection.Metadata.dll	ours	publish
 launcher/bin/System.Runtime.InteropServices.dll	ours	publish
 launcher/bin/System.Runtime.Numerics.dll	ours	publish
+launcher/bin/System.Security.AccessControl.dll	ours	publish
 launcher/bin/System.Security.Claims.dll	ours	publish
 launcher/bin/System.Security.Cryptography.dll	ours	publish
 launcher/bin/System.Security.Principal.Windows.dll	ours	publish

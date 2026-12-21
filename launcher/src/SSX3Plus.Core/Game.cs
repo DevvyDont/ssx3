@@ -2,9 +2,12 @@
 // folder as the working directory, not suspended (Process.Start never passes CREATE_SUSPENDED), no console window
 // (CREATE_NO_WINDOW, round L1f), the launcher's environment plus SSX3_LAUNCHER and SSX3_CRASH_DIR, no arguments. The
 // launcher keeps the process's handle (Play is greyed while it runs) and never ends it: closing the launcher leaves the
-// game running (no job object).
+// game running (no job object). Round AV3: with a sign-in channel (GameChannel), SSX3_LAUNCHER_PIPE names its two pipe
+// ends in the game (handle numbers, never a token).
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Pipes;
+using System.Text;
 
 namespace SSX3Plus.Core;
 
@@ -71,12 +74,19 @@ public sealed class GameRun : IDisposable
     public int ProcessId => _p.Id;
 
     /// <summary>The environment the launcher adds (DESIGN.md 5.1); nothing is removed: a developer's variables
-    /// still reach the game.</summary>
-    public static IReadOnlyDictionary<string, string> AddedEnvironment(string launcherVersion, string crashDir) =>
-        new Dictionary<string, string> { ["SSX3_LAUNCHER"] = launcherVersion, ["SSX3_CRASH_DIR"] = crashDir };
+    /// still reach the game. Round AV3: SSX3_LAUNCHER_PIPE with a sign-in channel.</summary>
+    public static IReadOnlyDictionary<string, string> AddedEnvironment(string launcherVersion, string crashDir,
+                                                                       string? pipe = null)
+    {
+        var env = new Dictionary<string, string> { ["SSX3_LAUNCHER"] = launcherVersion, ["SSX3_CRASH_DIR"] = crashDir };
+        if (pipe is not null)
+            env["SSX3_LAUNCHER_PIPE"] = pipe;
+        return env;
+    }
 
-    /// <summary>Starts <paramref name="exe"/> in its own folder with the added environment.</summary>
-    public static GameRun Start(string exe, string launcherVersion, string crashDir)
+    /// <summary>Starts <paramref name="exe"/> in its own folder with the added environment (and
+    /// <paramref name="channel"/>'s pipe ends, inherited: then closed on this side).</summary>
+    public static GameRun Start(string exe, string launcherVersion, string crashDir, GameChannel? channel = null)
     {
         Directory.CreateDirectory(crashDir);
         var psi = new ProcessStartInfo(exe) {
@@ -87,9 +97,13 @@ public sealed class GameRun : IDisposable
             // (no console; the flag is ignored), which logs when it has no stderr (host/plat/logfile.c).
             CreateNoWindow = true,
         };
-        foreach (var (k, v) in AddedEnvironment(launcherVersion, crashDir))
+        foreach (var (k, v) in AddedEnvironment(launcherVersion, crashDir, channel?.GameEnds))
             psi.Environment[k] = v;
-        return new GameRun(Process.Start(psi) ?? throw new InvalidOperationException("the game did not start"));
+        try {
+            return new GameRun(Process.Start(psi) ?? throw new InvalidOperationException("the game did not start"));
+        } finally {
+            channel?.Started();
+        }
     }
 
     /// <summary>Waits for the game to end.</summary>
@@ -100,4 +114,79 @@ public sealed class GameRun : IDisposable
     }
 
     public void Dispose() => _p.Dispose();
+}
+
+/// <summary>Round AV3: the game's sign-in channel (pc/launcher.h): two anonymous pipes, their game ends inheritable and
+/// named in SSX3_LAUNCHER_PIPE=READ,WRITE (the game reads what the launcher writes, and the other way). Only the game
+/// holds them (anonymous: no name another process could open); a token travels in them only, one line per request,
+/// and the channel ends when the game does.</summary>
+public sealed class GameChannel : IDisposable
+{
+    /// <summary>The longest request line the launcher reads (the game's are a few words).</summary>
+    const int RequestMax = 256;
+    readonly AnonymousPipeServerStream _toGame = new(PipeDirection.Out, HandleInheritability.Inheritable);
+    readonly AnonymousPipeServerStream _fromGame = new(PipeDirection.In, HandleInheritability.Inheritable);
+    bool _started;
+
+    /// <summary>SSX3_LAUNCHER_PIPE's value: the game's read end, then its write end (handle numbers).</summary>
+    public string GameEnds => _toGame.GetClientHandleAsString() + "," + _fromGame.GetClientHandleAsString();
+
+    /// <summary>The game started (or failed to): this side's copies of the game's ends are closed, so the channel
+    /// ends when the game's process does.</summary>
+    public void Started()
+    {
+        if (_started)
+            return;
+        _started = true;
+        _toGame.DisposeLocalCopyOfClientHandle();
+        _fromGame.DisposeLocalCopyOfClientHandle();
+    }
+
+    /// <summary>Answers the game's lines until it closes its end (or a line is not the protocol's), on a thread of
+    /// its own: anonymous pipes have no overlapped I/O (Windows) and no async path (.NET on Linux), so the reads and
+    /// writes block that thread only.</summary>
+    public Task ServeAsync(Func<string, Task<string?>> answer, Action<string> log) => Task.Factory.StartNew(() => {
+        int n = 0;
+        try {
+            for (;;) {
+                var line = ReadLine();
+                if (line is null)
+                    break;
+                var reply = answer(line).GetAwaiter().GetResult();
+                if (reply is null)
+                    break;
+                var bytes = Encoding.UTF8.GetBytes(reply + "\n");
+                _toGame.Write(bytes);
+                _toGame.Flush();
+                System.Security.Cryptography.CryptographicOperations.ZeroMemory(bytes);
+                n++;
+            }
+        } catch (Exception x) when (x is IOException or ObjectDisposedException) {
+            log($"channel: {x.GetType().Name}");
+        }
+        log($"channel: ended after {n} requests");
+    }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+    string? ReadLine()
+    {
+        var buf = new List<byte>();
+        var one = new byte[1];
+        for (;;) {
+            int k = _fromGame.Read(one);
+            if (k == 0)
+                return null;
+            if (one[0] == (byte)'\n')
+                return Encoding.UTF8.GetString(buf.ToArray()).TrimEnd('\r');
+            if (buf.Count >= RequestMax)
+                return null;
+            buf.Add(one[0]);
+        }
+    }
+
+    public void Dispose()
+    {
+        Started();
+        _toGame.Dispose();
+        _fromGame.Dispose();
+    }
 }

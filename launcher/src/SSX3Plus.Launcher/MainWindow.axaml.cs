@@ -104,6 +104,18 @@ public partial class MainWindow : Window
             }
         };
         RowCheckNow.Click += (_, _) => _a.Update(UpdateAction.CheckNow);
+        SignInButton.Click += (_, _) => {           // round AV3
+            switch (_m.SignIn.State) {
+            case SignInState.SignedIn:
+                _m.Notice = Notice.ConfirmSignOut();
+                Refresh();
+                FocusFirst();
+                break;
+            case SignInState.Code: _a.OpenSignInPage(); break;
+            case SignInState.SignedOut: _a.StartSignIn(); break;
+            }
+        };
+        SignInCancel.Click += (_, _) => _a.CancelSignIn();
         RowVerify.Click += (_, _) => {
             if (_m.Update.Stage == UpdateStage.Problems && _m.Update.Action == UpdateAction.Repair)
                 _a.Update(UpdateAction.Repair);
@@ -201,7 +213,8 @@ public partial class MainWindow : Window
         var (dot, _) = OnlineLook(_m.Online.State);
         ChipDot.Fill = dot;
         ChipText.Text = _m.Online.Chip;
-        VersionChip.Text = ready ? inst.Label : "Not installed";
+        bool missing = inst.Status == InstallStatus.GameMissing;       // round AV3: quarantined, most likely
+        VersionChip.Text = ready ? inst.Label : missing ? "ssx3.exe missing" : "Not installed";
         FooterVersion.Text = $"SSX3+ Launcher {_m.LauncherVersion}";
 
         // Home: PLAY and the version's state
@@ -212,10 +225,10 @@ public partial class MainWindow : Window
         StateTick.IsVisible = ready;
         StateBang.IsVisible = !ready;
         StateDot.Fill = !ready ? Brush("Bad") : _m.GameRunning ? Brush("Warn") : Brush("Lime");
-        StateLabel.Text = ready ? inst.Label : "SSX 3 isn't installed here";
+        StateLabel.Text = ready ? inst.Label : missing ? "ssx3.exe is missing" : "SSX 3 isn't installed here";
         StateWord.Text = !ready ? "" : _m.GameRunning ? "Running" : "Ready";
         StateWord.Foreground = _m.GameRunning ? Brush("Warn") : Brush("Lime");
-        StateDetail.Text = !ready ? inst.Problem
+        StateDetail.Text = missing ? Notice.RestoreText : !ready ? inst.Problem
             : _m.GameRunning ? "SSX 3 is running. The launcher comes back when it closes."
             : converting ? "Play now stops the conversion: the courses done stay, the rest converts next time."
             : pk.Job == PackJobKind.Pictures ? "Play stops the course pictures: the game makes the rest later."
@@ -228,6 +241,7 @@ public partial class MainWindow : Window
         OnlineHead.Text = head;
         OnlineMessage.Text = OnlineText(_m.Online);
         OnlineMessage.IsVisible = OnlineMessage.Text.Length > 0;
+        RefreshSignIn();
         InfoGame.Text = ready ? inst.Label : "-";
         InfoBuild.Text = inst.State?.Game ?? "-";
         InfoLauncher.Text = _m.LauncherVersion;
@@ -570,7 +584,36 @@ public partial class MainWindow : Window
             case NoticeAction.RemoveTricky: _a.PackAction(PackDef.Tricky, PackDo.Remove); break;
             case NoticeAction.RemoveOg: _a.PackAction(PackDef.Og, PackDo.Remove); break;
             case NoticeAction.ChooseIso: _a.ChooseDisc("iso"); break;
+            case NoticeAction.SignOut: _a.SignOut(); break;
         }
+    }
+
+    // Round AV3: Home's sign-in lines and buttons (UI text concise)
+    void RefreshSignIn()
+    {
+        var s = _m.SignIn;
+        AccountPanel.IsVisible = s.State != SignInState.Off;
+        AccountLine.Text = s.State switch {
+            SignInState.SignedIn => s.Name.Length > 0 ? $"Signed in as {s.Name}" : "Signed in",
+            SignInState.Checking => "Signing in...",
+            SignInState.Starting => "Getting a code...",
+            SignInState.Code => s.Opened ? "Confirm this code in your browser:"
+                                         : "Confirm this code on the sign-in page:",
+            _ => "Not signed in",
+        };
+        AccountCode.Text = s.UserCode;
+        AccountCode.IsVisible = s.State == SignInState.Code;
+        AccountDetail.Text = s.Detail;
+        AccountDetail.IsVisible = s.Detail.Length > 0;
+        AccountDetail.Foreground = s.State == SignInState.SignedOut ? Brush("Bad") : Brush("Muted");
+        SignInButton.Content = s.State switch {
+            SignInState.SignedIn => "Sign out",
+            SignInState.Code => "Open page",
+            _ => "Sign in with Discord",
+        };
+        SignInButton.IsVisible = s.State is SignInState.SignedIn or SignInState.SignedOut or SignInState.Code;
+        SignInButton.IsEnabled = !(_m.GameRunning && s.State == SignInState.SignedIn);
+        SignInCancel.IsVisible = s.Running;
     }
 
     void ChangeChoice(Button row, int d)
@@ -596,7 +639,8 @@ public partial class MainWindow : Window
         else if (OfferLayer.IsVisible)
             rows = [[OfferConvert, OfferChoose, OfferLater]];
         else if (CurrentScreen == Screen.Home)
-            rows = [[PlayButton], [UpdateButton], [PacksButton], [SettingsButton, LogsButton, QuitButton]];
+            rows = [[PlayButton], [UpdateButton], [PacksButton], [SettingsButton, LogsButton, QuitButton],
+                    [SignInButton, SignInCancel]];
         else if (CurrentScreen == Screen.Settings && _tab == SettingsTab.Packs)
             rows = [[RowPackTricky, RemoveTricky], [RowPackOg, RemoveOg], [RowPictures], [RowPacksFolder]];
         else if (CurrentScreen == Screen.Link)
@@ -703,5 +747,9 @@ public partial class MainWindow : Window
         public void SearchDiscs() { }
         public void FirstRunAnswer(bool now) { }
         public void MakePictures() { }
+        public void StartSignIn() { }
+        public void OpenSignInPage() { }
+        public void CancelSignIn() { }
+        public void SignOut() { }
     }
 }

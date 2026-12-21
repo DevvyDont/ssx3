@@ -48,6 +48,10 @@ sealed class Recorder : ILauncherActions
     public void SearchDiscs() => Calls.Add("search");
     public void FirstRunAnswer(bool now) => Calls.Add(now ? "offer now" : "offer later");
     public void MakePictures() => Calls.Add("pictures");
+    public void StartSignIn() => Calls.Add("sign-in");
+    public void OpenSignInPage() => Calls.Add("sign-in page");
+    public void CancelSignIn() => Calls.Add("sign-in cancel");
+    public void SignOut() => Calls.Add("sign-out");
 }
 
 public sealed class ScreenTests
@@ -224,6 +228,27 @@ public sealed class ScreenTests
             ("35_notice_remove", Model(m => {
                 PacksModel(m, Packs(PackState.Ready, PackState.Ready));
                 m.Notice = Notice.ConfirmRemove(PackDef.Og);
+            }), null),
+            // round AV3: the online sign-in on Home, and the game's exe removed (Windows Security)
+            ("36_signin_signed_out", Model(m => m.SignIn = SignInView.SignedOut), null),
+            ("37_signin_code", Model(m => m.SignIn = new SignInView(SignInState.Code, UserCode: "BCDF-GHJK",
+                                                                   Opened: true)), null),
+            ("38_signin_signed_in", Model(m => m.SignIn = new SignInView(SignInState.SignedIn, "Rider7")), null),
+            ("39_signin_ended", Model(m => m.SignIn = SignInView.SignedOut with {
+                Detail = "The code expired. Sign in again for a new one." }), null),
+            ("40_notice_sign_out", Model(m => {
+                m.SignIn = new SignInView(SignInState.SignedIn, "Rider7");
+                m.Notice = Notice.ConfirmSignOut();
+            }), null),
+            ("41_home_exe_missing", Model(m => {
+                m.Installed = new Installed(InstallStatus.GameMissing, m.Installed.State, null, null,
+                                            $@"game\{Id}\ssx3.exe is missing");
+                m.SignIn = new SignInView(SignInState.SignedIn, "Rider7");
+            }), null),
+            ("42_notice_exe_missing", Model(m => {
+                m.Installed = new Installed(InstallStatus.GameMissing, m.Installed.State, null, null,
+                                            $@"game\{Id}\ssx3.exe is missing");
+                m.Notice = Notice.NotReady(m.Installed);
             }), null),
         };
         var got = await HeadlessApp.Session.Dispatch(() => {

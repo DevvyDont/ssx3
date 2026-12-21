@@ -3,7 +3,9 @@
 // environment, its process held, the window hidden to the notification area (or minimized) while it runs and back
 // with the outcome when it ends. Round L1d: the link screen's actions (DESIGN.md 2.4) and their test switches.
 // Round L1b: the Track Packs work (Packs.cs) after the update work, Play stopping it first, the discs chosen or
-// dropped, and the test switches of its shots.
+// dropped, and the test switches of its shots. Round AV3: the online sign-in (HubSession: the device flow, the stored
+// token, its renewals) and the game's sign-in channel at Play; while a game holds the channel, Quit hides the launcher
+// to the notification area until the game closes (it renews the game's sign-in).
 using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia;
@@ -38,6 +40,12 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
     readonly PacksController _packs;
     readonly object _settingsGate = new();
     bool _packsStarted, _quitting;
+    // round AV3: the sign-in, a device flow running, the game's channel, a Quit waiting for the game's end
+    readonly HubSession? _hub;
+    readonly HttpClient? _hubHttp;
+    CancellationTokenSource? _signInCts;
+    GameChannel? _channel;
+    bool _quitAfterGame;
     int _shotN;
     StartReport? _start;
 
@@ -166,6 +174,16 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         }
         Model.Installed = Installed.Read(_layout);
         Model.UpdateSource = "";
+        if (_origin is not null) {                  // round AV3: the online sign-in is the launcher's
+            _hubHttp = StatusClient.NewClient(version);
+            _hub = new HubSession(new HttpHubAuthApi(_hubHttp, _origin, () => Model.Installed.State?.Game ?? ""),
+                                  SessionStores.ForThisPlatform(SignInNames.SaveRoot()), SignInNames.Service(_origin),
+                                  _log.Line);
+            _hub.Changed += v => Dispatcher.UIThread.Post(() => OnSignIn(v));
+            Model.SignIn = _hub.FromStore();
+            _log.Line($"sign-in: {(Model.SignIn.State == SignInState.SignedIn ? "one stored" : "none")} "
+                      + $"({_hub.Store.Describe})");
+        }
         _log.Line(Model.Installed.Status == InstallStatus.Ready
             ? $"installed: {Model.Installed.State!.Game} ({Model.Installed.Label}), channel "
               + $"{Model.Installed.State.Channel}, seq {Model.Installed.State.Seq}"
@@ -233,12 +251,14 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         };
         w.Closed += (_, _) => _log.Line("the window closed");
         w.Closing += (_, e) => {                    // a conversion stops cleanly first (the rest next time)
-            if (_packs.Busy && !_quitting) {
+            if ((_packs.Busy || _channel is not null && Model.GameRunning) && !_quitting) {
                 e.Cancel = true;
                 Quit();
             }
         };
         _ = RefreshStatusAsync();
+        if (_hub?.View.State == SignInState.SignedIn)
+            _ = _hub.RenewAsync(false);             // round AV3: the stored sign-in checked (and its name) at the start
         return w;
     }
 
@@ -259,6 +279,10 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         }
         if (_o.Link)
             LinkTest();
+        else if (_o.SignIn)                         // round AV3
+            StartSignIn();
+        else if (_o.SignOut)
+            _ = SignOutTest();
         else if (_o.Unlink)
             _ = UnlinkTest();
         else if (_o.PadSelfTest)
@@ -347,13 +371,21 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             Refresh();
             return;
         }
+        var channel = _hub is null ? null : new GameChannel();
         try {
-            _game = GameRun.Start(inst.Exe!, _version, _layout.CrashDir);
+            _game = GameRun.Start(inst.Exe!, _version, _layout.CrashDir, channel);
         } catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException) {
+            channel?.Dispose();
             _log.Line($"play: the game did not start: {e.Message}");
             Model.Notice = Notice.StartFailed(e.Message);
             Refresh();
             return;
+        }
+        if (channel is not null) {                  // round AV3: the game's sign-in, answered until it closes
+            _channel = channel;
+            var hub = _hub!;
+            _ = Task.Run(() => channel.ServeAsync(l => ChannelProtocol.AnswerAsync(l, hub, _log.Line), _log.Line));
+            _log.Line("play: the game's sign-in channel is open");
         }
         _log.Line($"play: started game\\{inst.State!.Game}\\ssx3.exe, pid {_game.ProcessId} (SSX3_LAUNCHER={_version}, "
                   + $"SSX3_CRASH_DIR={_layout.CrashDir})");
@@ -385,7 +417,16 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
                       + (outcome.CrashName is null ? "" : $" ({outcome.CrashName})"));
             run.Dispose();
             _game = null;
+            _channel?.Dispose();
+            _channel = null;
             Model.GameRunning = false;
+            if (_hub is not null)
+                Model.SignIn = _hub.FromStore();    // the game may have signed out, or its sign-in ended
+            if (_quitAfterGame) {
+                _log.Line("play: the game closed: the launcher quits as asked");
+                Quit();
+                return;
+            }
             Model.Notice = Notice.ForOutcome(outcome);
             WhileGameRuns(false);
             if (outcome.Kind == GameEnd.UpdateRequested)
@@ -411,9 +452,10 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
                 _log.Line("while playing: minimized");
                 return;
             }
-            Tray().IsVisible = true;
+            ShowTray();
             _w.Hide();
-            _log.Line("while playing: hidden to the notification area");
+            _log.Line("while playing: hidden to the notification area"
+                      + (_o.Background ? " (a test run: no icon)" : ""));
             return;
         }
         if (_tray is not null)
@@ -423,6 +465,14 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             _w.WindowState = WindowState.Normal;
         if (!_o.Background)
             _w.Activate();
+    }
+
+    /// <summary>The icon in the notification area while the window hides; none in a test run (--background: the window
+    /// is off screen and nothing of a test may show on the desktop).</summary>
+    void ShowTray()
+    {
+        if (!_o.Background)
+            Tray().IsVisible = true;
     }
 
     TrayIcon Tray()
@@ -450,6 +500,15 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
                 await _packs.BeforePlayAsync("Quit");
                 Dispatcher.UIThread.Post(Quit);
             });
+            return;
+        }
+        if (Model.GameRunning && _channel is not null && !_quitAfterGame) {
+            // round AV3: the game's sign-in renews through this launcher: it stays, hidden, until the game closes
+            _quitAfterGame = true;
+            _log.Line("quit (the game keeps running): the launcher stays in the notification area until SSX 3 closes "
+                      + "(it renews the game's online sign-in)");
+            ShowTray();
+            _w?.Hide();
             return;
         }
         _quitting = true;
@@ -539,6 +598,85 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
     public void OpenLinkPage() => _upd.OpenLinkPage();
 
     public void LeaveLink() => _upd.LeaveLink();
+
+    // ---- the online sign-in (round AV3) ----------------------------------------------------------------------------
+
+    void OnSignIn(SignInView v)
+    {
+        var was = Model.SignIn;
+        Model.SignIn = v;
+        if (v.State == SignInState.Code && was.State != SignInState.Code)
+            OpenSignInPage();                       // the browser opens the page once per code
+        Refresh();
+        if (_o.SignIn && was.Running && !v.Running) {
+            _log.Line($"test: --sign-in ended: {v.State}{(v.Name.Length > 0 ? " (a rider name)" : "")}"
+                      + (v.Detail.Length > 0 ? $": {v.Detail}" : ""));
+            DispatcherTimer.RunOnce(() => { ShotNow(); Quit(); }, TimeSpan.FromMilliseconds(300));
+        }
+    }
+
+    async Task SignOutTest()
+    {
+        if (_hub is null) {
+            _log.Line("test: --sign-out: no origin");
+            Quit();
+            return;
+        }
+        var r = await _hub.SignOutAsync();
+        _log.Line($"test: --sign-out ended (the hub said {r.Status})");
+        Dispatcher.UIThread.Post(Quit);
+    }
+
+    public void StartSignIn()
+    {
+        if (_hub is null || _hub.View.Running)
+            return;
+        _log.Line("sign-in: the player chose Sign in");
+        _signInCts?.Dispose();
+        var cts = _signInCts = new CancellationTokenSource();
+        _ = _hub.SignInAsync(cts.Token);
+    }
+
+    /// <summary>The hub's sign-in page with the code: on the launcher's origin only; a test run opens it only through
+    /// SSX3PLUS_TEST_BROWSER, never the player's browser. The log never names the code.</summary>
+    public void OpenSignInPage()
+    {
+        if (_hub?.Page is not { } page || _origin is null
+            || page.GetLeftPart(UriPartial.Authority) != _origin.GetLeftPart(UriPartial.Authority))
+            return;
+        try {
+            if (_o.IsTest) {
+                var browser = Environment.GetEnvironmentVariable("SSX3PLUS_TEST_BROWSER");
+                if (!string.IsNullOrEmpty(browser) && File.Exists(browser)) {
+                    var psi = new ProcessStartInfo(browser) { UseShellExecute = false };
+                    psi.ArgumentList.Add(page.AbsoluteUri);
+                    Process.Start(psi)?.Dispose();
+                }
+                _log.Line("sign-in: the page " + (string.IsNullOrEmpty(browser) ? "(a test run: no browser opened)"
+                                                                                : "opened in the test's browser"));
+            } else {
+                Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+                _log.Line("sign-in: the page opened in the default browser");
+            }
+            _hub.MarkOpened();
+        } catch (Exception x) when (x is Win32Exception or InvalidOperationException) {
+            _log.Line($"sign-in: the browser didn't open ({x.Message})");
+        }
+    }
+
+    public void CancelSignIn()
+    {
+        _log.Line("sign-in: the player chose Cancel");
+        _signInCts?.Cancel();
+    }
+
+    public void SignOut()
+    {
+        if (_hub is null)
+            return;
+        _log.Line("sign-in: the player chose Sign out");
+        _ = _hub.SignOutAsync();
+    }
 
     public async void Unlink()
     {
@@ -779,6 +917,9 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         _pad?.Dispose();
         _tray?.Dispose();
         _show?.Dispose();
+        _signInCts?.Dispose();
+        _channel?.Dispose();
+        _hubHttp?.Dispose();
         if (_lock is not null) {
             RunningMarker.End(_layout.RunningPath);
             _lock.Dispose();
