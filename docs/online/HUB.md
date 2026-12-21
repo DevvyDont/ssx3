@@ -5512,3 +5512,35 @@ same fixture.
   differ, the same times): the career event's rider may not take slot 0's pad in a re-run (or on the server), so the
   check proves the event's results but not yet its inputs (TODO); a career event's replay; the game client's Records
   tab shows no tag; the cheat character on the boards.
+## 78. K9: online Conquer the Mountain in co-op, the world (round K9, 2026-12-21; CTM3.md (private notes) answer 14, CTM3_TECH.md 11)
+
+A co-op career session: two players, each on their own online career, ride one world segment (`career 2`).
+Behind the hub's CTM switch (`hub_stub.py --ctm`) like the rest of CTM; solo sessions are unchanged.
+
+- **The start (a stand-in):** `POST /v1/career/sessions {character, coop: <the partner's account id>}`. The first
+  request waits (`{"session": null, "pairing": {...}}`; `GET /v1/career/session` shows it, `DELETE` withdraws it, 10
+  minutes old: forgotten); the partner's request naming the first player makes one session for both, the first
+  player the host (slot 0, its mountain: the next location is its last hub). Refused: oneself (400), an unknown
+  account (404), a partner in a session, lobby or event (409 `partner_busy`). The party's invite replaces this at K12.
+- **The segment:** both careers made first if missing (the new career job), both files beside the server, the
+  descriptor `humans 2`, `riders 2`, `career 2`, `career_rec 0` (the host's) and `career_rec 1` (the partner's),
+  slot 1 `ctrl 1 ... flags 0x03`. `career.segment` goes to both players with their own slot and connect token and
+  `careers` (the two start hashes by slot; the client downloads and loads both). The partner may read the host's
+  career file that the segment rides, nobody else's (`GET /v1/career/file`).
+- **The commits:** the server writes one file per slot and commit (`career-NNN-s0`, `-s1`); the hub stores a commit
+  when both slots' lines are in, in one transaction (`CareerStore.commit_pair`): both careers move or neither (a
+  refusal of either refuses both, logged). The exit's sweep takes both slots' files; a commit with one file only is
+  not stored.
+- **The flow:** a Transport goes to the world at its target (no event segment), an event's gate parks the session
+  ("co-op events come with a later round": K11), a station parks it as before and either player continues; the
+  lodge in co-op is refused (409 `coop_lodge`), an equip order of a parked partner moves the partner's career.
+  Either player's DELETE or Quit ends the session for both.
+- **Functions touched** (tools/online/hub_stub.py): `CareerStore.commit` (split into `commit_check` and
+  `commit_apply`; behaviour unchanged) and the new `commit_pair`; the new `CtmPart`; `CtmSegment.__init__`,
+  `descriptor`, `launch`, `take`, `sweep`, `ready`, `json` and the new `read_out`, `store_pairs`; `CtmSession.__init__`,
+  `json`, `first`, `park`, `end`, `after` and the new `members`; `CtmHub.__init__` (`pairs`); `ctm_route` (sessions,
+  session, orders, DELETE); the new `ctm_pair`; `ctm_file_call`; `ctm_stop_all`; the equip order's parked session in
+  `ctm_shop`; `career_self_test` and its stand-in server (`CTM_FAKE_SERVER`).
+- **Tests:** the career self-test's co-op part (the stand-in server's co-op world: a pair, a pair with one file
+  outside out/ refused whole, a station, the next segment from both stored careers, the Quit for both; the partner's
+  file; the co-op lodge refused).

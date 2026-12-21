@@ -1,5 +1,5 @@
 // pc/ctm/coop.h: online Conquer the Mountain, the co-op world and shared credit (round K9, 2026-12-21;
-// docs/online/CTM3.md answer 14, CTM3_TECH.md 8.2, 11). Host build only; behind the race descriptor's "career 2" (a
+// docs/online/CTM3_TECH.md 8.2 and 11 (shared credit)). Host build only; behind the race descriptor's "career 2" (a
 // co-op world segment: two humans, each on their own career): inert without it.
 #ifndef PC_CTM_COOP_H
 #define PC_CTM_COOP_H

@@ -1,5 +1,5 @@
 // pc/ctm/coop.cpp: online Conquer the Mountain, the co-op world and shared credit (round K9, 2026-12-21;
-// docs/online/CTM3.md answer 14, CTM3_TECH.md 8.2, 11). Host build only; behind the race descriptor's "career 2" (a
+// docs/online/CTM3_TECH.md 8.2 and 11 (shared credit)). Host build only; behind the race descriptor's "career 2" (a
 // co-op world segment: two humans, rider 0 on the host's career in profile 0, rider 1 on the partner's in profile 1):
 // without it every hook here answers "not handled" and nothing changes.
 //
