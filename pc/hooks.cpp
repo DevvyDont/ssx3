@@ -56,7 +56,8 @@
 // sun_place, sun_flare (pc/framerate.cpp, round F2).
 // track_sun (pc/tracks/sun.cpp, round SUN).
 // start_sequence, track_intro (pc/net/intro.cpp, round IS).
-// countdown_beep, nis_skip_prompt, rider_reset, event_music (pc/net/dropin.cpp, rounds HB, HB2 and DT).
+// countdown_beep, nis_skip_prompt, event_music (pc/net/dropin.cpp, rounds HB, HB2 and DT).
+// gate_sit, gate_getup, gate_countdown (pc/sitstart.cpp, round GS1).
 // net_podium, net_podium_load, net_podium_anchor, net_podium_reset (pc/net/podium.cpp, rounds PO, MP and MPD).
 // net_heat_standings, net_heat_standings_focus (pc/net/match.cpp, round HR).
 // net_tracker_rider (pc/net/spectate.cpp, round SU); net_panel_flags (pc/net/spectate.cpp, round SV1).
@@ -66,12 +67,13 @@
 // music_pick (pc/musicorder.cpp, round SHF); options_sound_screen, options_sound_change (pc/options.cpp, round SHF).
 // music_songs, music_song_path, music_owned_songs, music_playlist_load, music_list_order, music_playlist_save,
 // music_playlist_created, music_preview, music_active_songs, music_ramp (pc/packmusic.cpp, rounds MI, MI2, MI3).
-// Hooks shared by several features dispatch here: tick_input, tick_end and snd_update; pad_line dispatches here to
-// the controls' driver (pc/controls/state.cpp, round C1).
+// Hooks shared by several features dispatch here: tick_input, tick_end, snd_update and rider_reset; pad_line
+// dispatches here to the controls' driver (pc/controls/state.cpp, round C1).
 #include "net/format.h"
 #include "net/jampickups.h"
 #include "net/freeride.h"
 #include "net/race.h"
+#include "sitstart.h"
 #include "net/rollback.h"
 #include "net/spectate.h"
 #include "net/watchsound.h"
@@ -90,6 +92,7 @@ extern "C" void PcFreeRideMusicSndUpdate(struct cSSXAudio* audio);  // pc/freeri
 extern "C" void PcPackMusicSndUpdate(struct cSSXAudio* audio);     // pc/packmusic.cpp
 extern "C" void PcControlsTickEnd(struct cGame* game);              // pc/controls/state.cpp (round C1)
 extern "C" void PcControlsPadLine(int pad, int count, float* values);   // pc/controls/state.cpp (round C1)
+extern "C" void PcNetDropInRiderReset(struct cRider* rider);       // pc/net/dropin.cpp (round HB2)
 
 /**
  * tick_input (cGame::update, just before cAI::update): the console's rider changes kept by tick, so the replay makes
@@ -153,6 +156,18 @@ extern "C" void PcHook_tick_end(struct cGame* game)
     PcStateHashTickEnd(game);
     PcRaceTickTablesOut();      // a results tick's tables, after its hash (pc/net/race.cpp, round RP1)
     PcRaceTickEnd(game);
+}
+
+/**
+ * rider_reset (cRider::initAlways, at its end: a race rider reset for a new run): a drop-in start holds it in the air
+ * above its spot (pc/net/dropin.cpp, round HB2), or the sit-down start sits it down at its start (pc/sitstart.cpp,
+ * round GS1: every Free Ride, the courses with no gate of their own; never a drop-in race).
+ * @param rider the rider just reset
+ */
+extern "C" void PcHook_rider_reset(struct cRider* rider)
+{
+    PcNetDropInRiderReset(rider);
+    PcSitStartRiderReset(rider);
 }
 
 /**

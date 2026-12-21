@@ -746,6 +746,14 @@ PC_HOOK_DECL_INT(nis_skip_prompt, (int unused));
  * drop-in race from the helicopter's end to the gate's opening, the rider is held in the air above its spot instead
  * (the event start's and the gate's restarts run in frames without a tick). */
 PC_HOOK_DECL(rider_reset, (struct cRider* rider));
+/* Round GS1 (pc/sitstart.cpp; the sit-down start): rider_reset also sits a race rider down at its start (every Free
+ * Ride; the courses with no gate of their own) as a Big Challenge's rider sits (cRider::initForMission). gate_sit
+ * (cGateControl::doSit, the sitting rider's tick: nonzero, handled: its get-up timed by the countdown, the pad not
+ * read), gate_getup (cGateControl::doGetupFromSit: nonzero, handled: the rider held until GO, then pushed off) and
+ * gate_countdown (cGFGateState::gainFocus, game modes 4-6, which skip the gate: nonzero, the countdown runs). */
+PC_HOOK_DECL_INT(gate_sit, (struct cRider* rider));
+PC_HOOK_DECL_INT(gate_getup, (struct cRider* rider));
+PC_HOOK_DECL_INT(gate_countdown, (int mode));
 /* Round DT (pc/net/dropin.cpp; docs/online/MODES_ONLINE.md section 16.7; fork issue #102): event_music
  * (cOVState_MULTI_PREEVENT::onLoseFocus, the pre-event overlay's close: cSSXAudio::StartEventWithNoStartGate, the
  * event's song): nonzero, left out (a later heat of the backcountry's drop-in trick event closes it at its restart:

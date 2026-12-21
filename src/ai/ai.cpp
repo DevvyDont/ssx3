@@ -2355,6 +2355,8 @@ extern "C" int cRiderAnimBase_play_i(void* self, int anim, int flags, float blen
  */
 void cGateControl::doSit(tGateCmd* cmd)
 {
+    if (PC_HOOK_HANDLED(gate_sit, static_cast<cRider*>(this))) // PC: a sit-down start's timed get-up (pc/sitstart.cpp)
+        return;
     if (cmd->Anticipate * 0.032258063554763794f > 0.0f)
     {
         cRiderAnimBase_play_i(mRiderAnim, 2, 0, -1.0f);
@@ -2413,6 +2415,8 @@ static inline t4Vector vu0Scale_12C130(const t4Vector& in, float s)
  */
 void cGateControl::doGetupFromSit(tGateCmd* cmd)
 {
+    if (PC_HOOK_HANDLED(gate_getup, static_cast<cRider*>(this))) // PC: a sit-down start held to GO (pc/sitstart.cpp)
+        return;
     setupCrouchBrake(1.0f, 0.0f);
     if (mRiderAnim->getCurrentAnimID(2) == kAID_SitToCruiseFwd)
     {

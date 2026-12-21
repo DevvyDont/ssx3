@@ -548,12 +548,13 @@ extern "C" int PcHook_event_music(int unused)
 }
 
 /**
- * Hook rider_reset (cRider::initAlways, at its end): the event start's and the gate's restarts (cAI::restart) stand
- * every rider at the gate, the pre-event's in frames that run no tick, so in the hold (Holding) a race rider just reset
- * is held in the air at once, before anything is drawn (a mission rider, if any, is left alone).
+ * Hook rider_reset's drop-in part (cRider::initAlways, at its end; pc/hooks.cpp dispatches the hook): the event
+ * start's and the gate's restarts (cAI::restart) stand every rider at the gate, the pre-event's in frames that run no
+ * tick, so in the hold (Holding) a race rider just reset is held in the air at once, before anything is drawn (a
+ * mission rider, if any, is left alone).
  * @param rider the rider just reset
  */
-extern "C" void PcHook_rider_reset(struct cRider* rider)
+extern "C" void PcNetDropInRiderReset(struct cRider* rider)
 {
     const int base = PcRaceDropInBase();
     cGame* game = SSXApp ? SSXApp->Game : 0;

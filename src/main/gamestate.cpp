@@ -84,7 +84,8 @@ void cGFGateState::gainFocus(int)
     cReplay_startRace(cGameState_mpGame->Replay);
     cBE_getInterface_Fv(cBE_getBE(), 0);
     int mode = cBENewRaceInterface_newRace.cGameMode;
-    if (mode >= 4 && mode <= 6) {
+    // PC: a sit-down start's countdown in a mode with no gate (pc/sitstart.cpp)
+    if (mode >= 4 && mode <= 6 && !PC_HOOK_HANDLED(gate_countdown, mode)) {
         PC_HOOK(freeride_start, mode); // PC: a standalone free ride's run starts (pc/tracks/freeride.cpp)
         cGameState_gotoNextState(this);
         return;

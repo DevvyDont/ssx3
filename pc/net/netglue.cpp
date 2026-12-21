@@ -22,6 +22,7 @@
 #include "watchsound.h"
 #include "statehash.h"
 #include "../tracks/tracks.h"
+#include "../sitstart.h"
 #include "../../host/gfx/nullgraphicsman.h"
 #include "../../host/plat/audioout.h"
 #include "../../host/plat/eekernel.h"
@@ -145,7 +146,8 @@ struct BotState {
  * the left stick toward the race's AI path ahead (cRider::IntersectPos, the look-ahead path point), stick up (tuck)
  * on the ground, a jump (Cross) after two seconds slow on the ground or, on an imported track, through the AI path's
  * jump zones (round TF2: PcTracksBotJump), and the fall line for ten seconds when the rider
- * has not dropped 400 units in ten seconds (stuck). No tricks. It reads the state after the previous tick.
+ * has not dropped 400 units in ten seconds (stuck). No tricks. Round GS1: stick up at a Free Ride's sit-down start,
+ * so the rider gets up (pc/sitstart.cpp). It reads the state after the previous tick.
  * @param game  the game module (null: no input)
  * @param rider the human's rider (cRider::mAIIndex)
  * @param v     receives the 24 pad values (cInputPad order)
@@ -159,8 +161,11 @@ extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v)
         return 0;
     BotState& b = sBot[rider];
     int ms = r->getMotionState(), tick = game->AI->AITick;
-    if (ms == 3)
-        return 1;                                       // the autopilot's hands-off motion state
+    if (ms == 3) {                                      // the autopilot's hands-off motion state (a gate)
+        if (PcSitStartWaiting(r))
+            v[22] = 1.0f;   // round GS1: a Free Ride's sit-down start waits for its player's push up (stick up)
+        return 1;
+    }
     if (tick - b.refTick >= 600 || tick < b.refTick) {
         if (b.fall == 0 && b.refZ - r->mPosition.z < 400.0f && b.refTick != 0 && tick > b.refTick)
             b.fall = 600;                               // stuck: the fall line for ten seconds
