@@ -262,11 +262,14 @@ ticks 0-2999), and the release-style GUI exe on the user's Windows 11 (hidden, l
 by a .bat) identical too. The launcher: 178 unit tests pass (2 skipped: the E2E link tests), the 2 UI tests pass;
 logfile.c's scrub vectors pass (Linux rule). On real Windows: the disc-image prompt (the release exe started as
 Explorer starts it, no disc.ini, no SSX3_ISO, not hidden) showed its message box (a top-level "SSX 3" window, class
-#32770, after 500 ms; then stopped by its PID). **Not run in AV2** (the user's own game was open on that PC for
-the round's last 90 minutes; the round's Windows runs wait for it to close): the launcher's start of the GUI
-release (launcher/tests/windows/console.sh), the launcher's thumbnails' run with the GUI game and the start-time
-run (packs.sh, its test 5), a crash report and minidump from the GUI release, scrub_check's Windows half.
-They come before the round lands.
+#32770, after 500 ms; then stopped by its PID). After the user closed their game (2026-12-21, on AV2's fork as landed;
+all hidden): launcher/tests/windows/console.sh passes (the launcher started the GUI release with no console; it
+exited 0 and wrote its log with no SSX3_LOG_FILE); packs.sh passes all 11 checks: the thumbnails' run with the GUI
+game made the 20 pictures, its progress lines reaching the launcher through the redirected stdout; test 5: a start
+with one picture deleted ran the run (exit 0, 1 made), and the next start ran none. A crash in the GUI release
+(a scratch-only build with a test crash command, started as Explorer starts it, no standard handles): exit
+0xC0000005, the report (.txt, the log's last lines in it) and the minidump (.dmp) in the crash folder, and the log
+ending with the crash. scrub_check's Windows rule: 13 lines, 0 failed.
 
 **Other traits a release doesn't need (not changed; recommendations):**
 - `.reloc` (358,400 bytes, entropy 6.72) in an image without ASLR at a fixed base: the base relocations are never

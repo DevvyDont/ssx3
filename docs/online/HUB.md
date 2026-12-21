@@ -5232,3 +5232,52 @@ sees). release.sh copies tools/online/career_rec.py beside the hub (the hub load
   gives it back when it parks or ends. `--ctm-commit TICKS` (18000), `--ctm-event-exit START` (-2: the course's
   bottom), `--ctm-server-env KIND:K=V` (tests: world, event or all segments' servers).
 - **The hub's stop** ends every running segment with its end commit first (the players resume from it).
+
+## 74. K5: online Conquer the Mountain in the client (round K5, 2026-12-21; CTM3_TECH.md 11)
+
+The client's side of section 73: nothing of it shows unless the hub says so.
+
+- **The gate:** `/v1/status`'s `features` names `ctm` only on a hub started with `--ctm` (PcHubStatus.ctm,
+  PcHubCtmOffered). Only then does the Play tab show a third row, a Conquer the Mountain tile (below Create / Join
+  lobby; "In progress" / "Paused" while a session is on), which opens the career page. A 0.9.x hub shows the hub as
+  before.
+- **The career page** (pc/hub/hubctm.cpp, on pc/ui): the rider card on the left (the portrait, the rider, money,
+  collectibles, the 7 attributes as levels of 11, each peak's Race and Freestyle medals, Locked for a locked peak; the
+  completion from `GET /v1/me/career`), read from the career's own file (`GET /v1/career/file`, cached under the save
+  folder's pc/ctm/HASH.ssx3car, its hash checked); on the right what comes next: Rider (Left / Right; the Riders list's
+  first rider to start) and Ride (`POST /v1/career/sessions`) with no session; Continue (`POST
+  /v1/career/session/continue`) and End session (`DELETE`) when parked; the loading card (the next place, its picture,
+  Waiting for a server / Loading) between segments. Back: the hub. The session is asked for again every 3 s while
+  the page waits on it (a dropped event stream does not leave it waiting).
+- **The hand-off:** `career.segment` with a connect token (or the same session from a poll) brings the career file
+  the segment starts from (downloaded when not cached), gives it to pc/ctm (PcCtmProvide: the segment pins it, its
+  hash checked against the descriptor's) and hands the segment to the race hand-off (hubrace.cpp: PcHubRaceReady, the
+  race id the segment's `wire_id`, new in the segment JSON); only a running session's segment, and only once
+  pc/net's session of the last one is off. At the segment's end (the server's goodbye) a world segment goes back to
+  the menus with no results (pc/net/race.cpp, once pc/net has ended its session), an event after its results;
+  `hub_return` opens the career page while a session is on, where the next `career.segment` starts the next segment.
+  A hand-off that ends before its game module (refused, no reply) shows "Can't reach your session" there and asks
+  for the session again.
+- **The loading screen** (hubload.cpp) of a career segment: "Conquer the Mountain - Free Roam" or "... - Race - Heat 1
+  of 3"; one card, the rider card above with the player's name, read from the pinned record; the panel as an online
+  race's (the place, its picture, riders, the server, the load and READY) with career hints.
+- **The career menus on the online record:** in a world segment the records are pinned into profile 0, so the game's
+  own screens read the online career. The online pause menu there: Return, Transport, Options, Quit (Quit's help: Save
+  and end the session). Transport opens the game's map (MAP style 2: peaks, goals, events, locks from the record); its
+  Yes is a career command (hook `ctm_transport` in host/drafts/cUITemplate_MAP_onWidgetEvent.cpp, both Yes answers;
+  pc/ctm/world.cpp) in place of the offline travel: to the location's game start, or for a Race event its event
+  segment (start 254 in the Transport's argument: the hub's `ctm_transport_next` starts a Race course's event at once,
+  as its gate would; elsewhere the world from the game's start). The map closes as the offline Yes closes it. The
+  pause menu's world freeze holds under the map (the pause menu stays on the UI stack beneath it); the server's world
+  runs again at the Transport or a Quit (pc/ctm/world.cpp Unfreeze: a frozen world never reaches the boundary's tick
+  end). Quit ends the session at once (the segment's end commit; the hub's Quit rule, section 73).
+- **The offline profiles:** the race layer puts the player's own tables back after every segment (UnpinProfiles,
+  RestorePlayers, RestoreHighScores), so the offline career's save is unchanged by a session (the test below).
+- **Test steps** (SSX3_HUB_TEST): `ctm:open` (the Play tab's tile), `ctm:start[:C]`, `ctm:continue[:LOC]`, `ctm:end`
+  (it also runs while a segment's hand-off is under way; the hub is not pumped during a segment itself, so the
+  steps wait for its end), `ctm:wait:STATE` (none, waiting, starting, running, ending, parked,
+  ended), `ctm:segments:N` (N segments came back), `ctm:save`. Knobs: `SSX3_CTM_SAVE_TEST=DIR` (the game's own
+  profile and options saves, as Save game builds them, into DIR/save_N_*.bin with their hashes and the race tables'
+  hash logged: at ctm:save and after each segment; the options save's 23 free bits per player are the game's
+  uninitialized stack and are zeroed), `SSX3_CTM_MENU_TEST=TICK:FRAMES:KEYS[;...]` (pad presses in each world segment:
+  the pause menu and the map driven as a player would).

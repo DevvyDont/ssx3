@@ -694,7 +694,7 @@ proves the trusted pipeline end to end; co-op builds on it.
 | K2 | **Done (2026-12-21):** the career world segment (`career 1` + `freeride 1`, one human): the career's hooks on (Big Challenges, HUD, money, flakes), the rider's location followed as the offline location start does it (race location, visited, last hub, missions set up again), per-location collectibles' pools rebuilt from per-section records (S3, S4, S17, S19), event gates and station menus as boundaries (the end commit names them, then the session ends), the solo pause and the Big Challenge prompts as commands (protocol 15's CAREER message), the frame logs, hashes and cost samples bounded (no input log); a station start goes through the barrier (K2's notes below) | passed: ~/ssx-scratch-backup/k2/final/REPORT.md |
 | K3 | **Done (2026-12-21):** a career Race (path 0, locations 0-13, one human and 5 AI) as a race session from the record (`career 1`, no `fr`): the track start goes on to EventStart with the gate's start flag, cGMRaceHandler's own heats, line-ups, difficulty and rewards; a heat ends at its first finish-line tick E as a match's heat (held after E + 1 until confirmed, 1.5 s), the next heat (or the same again) restarts as a match's (`cGame::restart`: the handler's line-up, EventStart loads its riders, the computer riders set up again as the offline next heat's new ones); the end commit (kind end) at E + 1 of the deciding heat, then the race's end; at most 8 heats; the message picks on the career's stream (S12); input log v3 with the careers, read back by the re-run; against the real offline career from the same record: the same heats' medal, cash, difficulty rule and award levels (K3's notes) | ~/ssx-scratch-backup/k3/final/REPORT.md |
 | K4 | **Done (2026-12-21):** the hub's career store and the segment chain behind `hub_stub.py --ctm` (off by default): results.db's careers, career_commits and career_blobs (meta `career_schema` 1; RECORDS_SCHEMA unchanged), one writer, a commit stored only on the career's hash now; career_rec.py's summary (per character: money, attributes, gear owned and worn, medals, best scores, collectibles, Big Challenges, peaks, completion as the stats screen computes it); a new career from the server (`SSX3_CTM_NEW_CAREER`: the boot's profile 0 and the completion's totals, once per exe); world -> event at a Race course's gate -> world at the course's bottom (`start -2`), Transport as a command and a boundary (-> the world at its target), Quit ends the session; a station, a long pause, the solo drop (no bot rides a career: the world holds 5 s, then the end commit), the hub's end, another event's gate or a crash park it (`POST /v1/career/session/continue`); a crash keeps the last stored commit (files without their log line swept in); the CTM pool (`--ctm-ports`, `--max-ctm`, its own waiting state) | passed: ~/ssx-scratch-backup/k4/final/REPORT.md |
-| K5 | The client: the CTM entry in the hub, the hand-offs and loading screens, the career menus on the online record, the offline profiles back after a session | Windows hidden: a session, then the offline career in the same process saves byte-identical to before |
+| K5 | **Done (2026-12-21):** the client (host-only, pc/hub/hubctm.cpp): the Play tab's Conquer the Mountain tile only when `/v1/status` names `ctm`; the career page (the rider card from the career file: money, collectibles, 7 attributes as levels of 11, peak medals; Ride / Continue / End session); the hand-offs on `career.segment` with the career file from `GET /v1/career/file` (cached by hash); the loading screen's career card and hints; the pause menu's Transport through the game's own map on the online record (hook `ctm_transport`; a Race event's Transport starts its event segment, start 254) and Quit ending the session; the offline profiles back after every segment (HUB.md 74) | Windows hidden: a session, then the offline career in the same process saves byte-identical to before. **Passed:** the final Windows exe hidden in %TEMP% with the hub on Windows (a fixture save; sign-in, Ride, a world that parks at its station, Continue, a world, pause > Quit): the game's profile save, options save and race tables identical before, after each segment and after the session (equal to Linux's); on Linux the map's Transport to Snow Jam's event started its event segment: ~/ssx-scratch-backup/k5/final/REPORT.md |
 | K6 | The lodge: the client's lodge on a scratch copy, the order, the shop job (the back end's tables at boot; `buyAttribute` checks money and the cap itself, `buyBolt` nothing: the store screen's list and price checks re-applied in the job, K0) | an attribute and a jacket bought; forged orders refused (another character's item, too little money, a locked store, an owned item); the next segment rides the new attribute (the state hash) |
 | K7 | Looks and ubers from the online career; Customize on the online record; the looks' migration | an unowned item refused; a lobby and its race show the online look |
 | K8 | Boards and progress: `races.kind`, career runs on **the open boards tagged** Career / Co-op (the user), progress boards, v3 logs kept for top-10 runs, inputlog_check on career events, the website's tags; the alpha epoch's wipe job | a career event on its open board, tagged; inputlog_check MATCH |
@@ -858,6 +858,46 @@ proves the trusted pipeline end to end; co-op builds on it.
     (parked; it comes with a later round); an event segment's input log (version 3, written at the exit) is not
     re-run after a crash (a kill -9 leaves none: written only at the exit, CTM3_TECH 5.6's option needs periodic
     writes); the careers' boards and the event runs in records (K8); the per-epoch wipe and a restore from blobs.
+- **K5's notes for K6 on** (fork pc/hub/hubctm.cpp, the hand-off; pc/ctm/world.cpp, the map's Transport; HUB.md 74;
+  tests in the report):
+  - The client shows CTM only when `/v1/status` names `ctm` (a hub with `--ctm`): the Play tab's Conquer the
+    Mountain tile, then the career page (pc/ui: the rider card from the career's own file, Ride / Continue / End
+    session, the loading card between segments). The page and the hand-off are host-only (pc/hub); no src change.
+  - The hand-off: a `career.segment` (or a poll's session) with a connect token and state running -> the career file
+    (`GET /v1/career/file`, cached by hash under the save folder's pc/ctm/) -> `PcCtmProvide` -> the race hand-off
+    (the segment's `wire_id` as the race id). An ending or ended session's segment is never handed on. The next
+    hand-off waits until pc/net's session of the last segment is off (`PcNetSessionOn`): a world segment leaves for
+    the menus at the server's goodbye only once pc/net's next frame has ended its session (otherwise the next connect
+    is refused "a session runs"). A hand-off that ends before its game module (refused, no reply) shows "Can't reach
+    your session" on the career page and asks for the session again (the server's drop parks it).
+  - A world segment has no results (straight back to the career page); an event keeps the game's results and
+    standings, then the career page.
+  - Transport: the pause menu of a world segment is Return, Transport, Options, Quit; Transport opens the game's map
+    (style 2) over the frozen world (the pause menu stays beneath it). Its Yes is hook `ctm_transport`
+    (host/drafts/cUITemplate_MAP_onWidgetEvent.cpp, both Yes popups): the career command 6 with start 254
+    (`kPcCtmStartEvent`) for a Race event, which the hub turns into that event's segment at once
+    (`ctm_transport_next`), else the location's game start (-1). This stands in for K4's open item (a Transport
+    to an event lands before the gate): no spawn before the gate is needed. A Transport to a Slopestyle, Big Air,
+    Super Pipe or rival event goes to the world at its location (those events are parked, K3). `Unfreeze` runs at
+    the Transport and the Quit (a frozen server world never reached the boundary's end).
+  - Quit in a world segment ends the session at once (no popup; help line "Save and end the session."); the end
+    commit is the segment's. The hub's DELETE while the next segment's server is still loading is not answered by
+    that server (an `end` before its race starts): the hub tells it to exit after 60 s and logs it as crashed with
+    no commit; the career is unchanged (stays at the last stored commit). K13 or later: answer `end` at the barrier.
+  - A new career's first world (location 17, start -1) meets a station at tick ~374, so a first session parks at
+    once ("a station's menu"), and Continue starts the same place again: K6's station menu is the way on (today a
+    test continues at another location: `ctm:continue:0`).
+  - The offline profiles: the race layer's own restore after every segment (UnpinProfiles, RestorePlayers,
+    RestoreHighScores) is enough; K5 found nothing to add. The test compares the game's own save data
+    (`SSX3_CTM_SAVE_TEST`): the options save carries 23 uninitialized bits per player (generateSaveGame's bit
+    fields: stack garbage that differs run to run) which the dump zeroes before hashing.
+  - Test knobs: `SSX3_HUB_TEST` ctm: steps (HUB.md 74; the hub is not pumped during a segment, so steps wait for
+    its end), `SSX3_CTM_SAVE_TEST=DIR`, `SSX3_CTM_MENU_TEST=TICK:FRAMES:KEYS[;...]` (pad presses per world segment;
+    90 frames between presses; the map's state logged), `SSX3_CTM_PROMPT=no` (K2) for headless clients.
+  - Open for K6: the station menus (the lodge, the shop) on the career page or in the world; the career page's
+    summary (`/v1/me/career`) shows completion only; Options from the pause menu (the offline Options screen, on the
+    online record); the event's heat standings between heats; End session during a segment (the pause menu's Quit
+    is the way today).
 - **Before co-op:** K1-K4 and K9. K5-K8 can run beside K9-K10 (other files).
 - **Later:** model B (v2 CTM8, after P4b), a warm server across segments if boundaries feel slow (K0: 3-4 s after
   the server is up, Linux and Windows alike, 2.5 s of it the go's clock sync), re-checking solo logs (b) if the box ever runs short.
