@@ -38,6 +38,7 @@
 #include "ui/uistatestack.h"
 #include "ui/uithing.h"
 #include "util/list.h"
+#include "be/beintbagt.h"
 #include "../ctm/ctm.h"
 #include "../ctm/record.h"
 #include "../net/nethub.h"
@@ -62,6 +63,7 @@ enum {
     kRecMedals = 0xBA0,         ///< mPeakMainEventMedals[3]: race, freestyle words per peak
     kRecPeakFlags = 0x278,      ///< the peaks' lock bits (career_rec.py PEAK2_LOCKED, PEAK3_LOCKED)
     kRecCollect = 0x004,        ///< mCollectibles[23]: 12 bytes a location, the count first
+    kRecTricks = 0xBE6,         ///< round K7: mTrickChoices (six bytes a grab: first, second choice, the masks)
     kPeak2Locked = 1 << 12,     ///< (tools/online/career_rec.py PEAK2_LOCKED)
     kPeak3Locked = 1 << 13,
     kPointsPerLevel = 5,        ///< an attribute's points per level (a new career's 5 each: level 1; 55: level 11)
@@ -259,8 +261,144 @@ void PcHubCtmReply(const PcHubRequest& req, int error)
     }
 }
 
+// ---- round K7: online looks, uber tricks and cheat characters from the online career (HUB.md 76) ----
+int PcHubCtmCheatOf(const PcCtmCareer* c, int character);
+namespace {
+
+/** The account's online career (GET /v1/me/career's hash) as cached: its own parsed copy (the career page's and the
+ *  hand-off's CachedCareer may hold a session's newer one). 0: none, or not here yet. */
+const PcCtmCareer* OnlineCareer()
+{
+    static PcCtmCareer* sC;
+    static char sHash[65];
+    const PcHubCareer& k = PcHubGetCareer();
+    if (!PcHubCtmLooksOnline() || !k.known || !k.has || !k.hash[0])
+        return 0;
+    if (sC && !strcmp(sHash, k.hash))
+        return sC;
+    char path[kSaveFsPathMax + 80], err[160], hex[65];
+    unsigned char* data = 0;
+    unsigned int n = 0;
+    if (!CachePath(k.hash, path, sizeof path) || SaveFsReadAll(path, &data, &n) != 0)
+        return 0;
+    if (!sC && !(sC = (PcCtmCareer*)malloc(sizeof *sC))) {
+        free(data);
+        return 0;
+    }
+    bool ok = PcCtmFileParse(data, n, sC, 0, err, sizeof err) != 0;
+    free(data);
+    if (ok) {
+        PcCtmHex(sC->hash, hex);
+        ok = !strcmp(hex, k.hash);
+    }
+    if (!ok) {
+        sHash[0] = 0;
+        return 0;
+    }
+    snprintf(sHash, sizeof sHash, "%s", k.hash);
+    return sC;
+}
+
+/**
+ * Each frame: the online looks follow the online career. With CTM on and signed in, the career is asked for once,
+ * its file brought when not cached, and the Riders list sent again (PUT /v1/me/riders: its looks and uber tricks
+ * filled from the online record, PcHubLooksFill) whenever the career's hash changes (a Customize, a lodge, a segment),
+ * never during a race or a segment.
+ */
+void LooksFollow()
+{
+    static bool sAsked;
+    static char sSent[65], sFetching[65];
+    if (!PcHubCtmLooksOnline()) {
+        sAsked = false;
+        sSent[0] = 0;
+        return;
+    }
+    if (!sAsked) {
+        sAsked = true;
+        PcHubCareerFetch();
+        return;
+    }
+    const PcHubCareer& k = PcHubGetCareer();
+    if (!k.known || PcHubRacing() || PcNetSessionOn() || gHo.pending)
+        return;
+    const char* want = k.has ? k.hash : "none";
+    if (!strcmp(sSent, want))
+        return;
+    if (k.has && !OnlineCareer()) {
+        if (strcmp(sFetching, k.hash)) {
+            char path[kSaveFsPathMax + 80];
+            snprintf(sFetching, sizeof sFetching, "%s", k.hash);
+            if (CachePath(k.hash, path, sizeof path))
+                PcHubCareerFileGet(k.hash, path);
+        }
+        return;
+    }
+    snprintf(sSent, sizeof sSent, "%s", want);
+    HostLog("hub", "career: the online looks follow career %.12s: the Riders list sent again", want);
+    PcHubSetRiders(PcHubGetRiders());       // (PUT /v1/me/riders: looks and ubers filled at the send)
+}
+
+} // namespace
+
+int PcHubCtmLooksOnline(void)
+{
+    return PcHubCtmOffered() && PcHubGetMe().known && PcHubGetMe().nameSet;
+}
+
+const unsigned char* PcHubCtmOnlineRecord(int character)
+{
+    const PcCtmCareer* c = character >= 0 && character < kPcCtmRecords ? OnlineCareer() : 0;
+    return c ? c->records[character] : 0;
+}
+
+int PcHubCtmOnlineCheat(int character)
+{
+    return PcHubCtmCheatOf(character >= 0 && character < kPcCtmRecords ? OnlineCareer() : 0, character);
+}
+
+/** Round K7: career @p c's chosen cheat character for @p character (the ext's "cheats": ten ids; 0 none). */
+int PcHubCtmCheatOf(const PcCtmCareer* c, int character)
+{
+    int len = 0;
+    const char* v = c ? PcCtmExtGet(c, "cheats", &len) : 0;
+    for (int k = 0; v && len > 0 && k <= character; k++) {
+        const int id = atoi(v);
+        if (k == character)
+            return id >= 10 && id < 34 ? id : 0;
+        while (len > 0 && *v != ' ')
+            v++, len--;
+        while (len > 0 && *v == ' ')
+            v++, len--;
+    }
+    return 0;
+}
+
+/** Round K7: the cache's file of career @p hash (pc/hub/hublodge.cpp). @return 1 with @p out */
+int PcHubCtmCachePath(const char* hash, char* out, int size)
+{
+    return CachePath(hash, out, size) ? 1 : 0;
+}
+
+void PcHubCtmUbersOf(int character, unsigned char out[kPcHubUberGrabs])
+{
+    memset(out, 0, kPcHubUberGrabs);
+    const unsigned char* rec = PcHubCtmOnlineRecord(character);
+    if (!rec)
+        return;
+    for (int g = 0; g < kPcHubUberGrabs; g++) {
+        const int grab = PcRaceUberGrab(g), v = rec[kRecTricks + grab * 6 + 1];
+        if (grab < 0 || v < 2 || v >= kGrabDB[grab].numUbers) {
+            memset(out, 0, kPcHubUberGrabs);    // (as PcRaceOwnUbers: one not offered, the defaults)
+            return;
+        }
+        out[g] = (unsigned char)v;
+    }
+}
+
 void PcHubCtmFrame(void)
 {
+    LooksFollow();
     if (gHo.step == kHanded && gHo.racing && !PcHubRacing()) {
         // the race hand-off ended before its game module came back (refused, or no reply from the server): the
         // session as the hub has it (a segment without its rider ends with the drop: parked)

@@ -28,6 +28,12 @@ enum {
  *   buy <id>                       an item bought from the lodge's store (in the order bought)
  *   worn <id> <id> ...             the gear worn afterwards, the whole set (absent: unchanged)
  *   station <loc>                  the lodge (17-21: where the session parked; the record's last hub must be it)
+ *   buyuber <g> <v>                round K7: uber variant v of uber grab g (0-5: L2, L1, R1, R2, L2 + L1, R1 + R2)
+ *                                  bought at the lodge (the uber-trick screen's buy: offered, for sale, its price)
+ *   uber <g> <v>                   round K7: uber grab g's chosen second-tier variant (owned, or unchanged)
+ *   cheat <c>                      round K7: the rider's chosen cheat character (0 none, or one it owns: 10-33)
+ * An order with no attribute, buy or buyuber line is an equip order (round K7: Customize on the online record): no
+ * station and none of the lodge's checks; worn, uber and cheat only change what the record already owns.
  */
 typedef struct PcCtmOrder {
     unsigned char base[kPcCtmHashBytes];
@@ -39,7 +45,20 @@ typedef struct PcCtmOrder {
     int numWorn;
     int worn[kPcCtmShopWornMax];
     int station;                    ///< the lodge's location (the hub's: where the session parked; -1: not given)
+    int numBuyUber;                 ///< round K7: uber tricks bought (grab, variant)
+    int buyUber[6 * 16][2];
+    int uberSet[6];                 ///< round K7: an uber line for grab g was given
+    int uber[6];
+    int cheatSet;                   ///< round K7: a cheat line was given
+    int cheat;
 } PcCtmOrder;
+
+/** Round K7: an order that buys nothing (no attribute, buy or buyuber line): an equip order, no lodge. */
+int PcCtmOrderEquipOnly(const PcCtmOrder* o);
+/** Round K7: the kGrabDB index of uber grab @p g (0-5), -1 when out of range. */
+int PcCtmUberGrab(int g);
+/** Round K7: record @p record (a cBECharProfileDB's bytes) owns cheat character @p c (cBERewardInterface's rule). */
+int PcCtmCheatOwned(const void* record, int c);
 
 /** Parses order text @p text into @p o. @return 1, or 0 with @p err set */
 int PcCtmOrderParse(const char* text, PcCtmOrder* o, char* err, int errSize);

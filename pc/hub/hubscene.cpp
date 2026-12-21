@@ -4,8 +4,8 @@
 // on the front end's backdrop, each in its player's look, with a name tag above the head. The riders are the front
 // end's own (cFERiderManager, six on the host: fe/feridermanager.h), so they load, update and draw on the manager's
 // path, as character select's do:
-//   - you are FE rider 0: your career gear (the gear Customize edits), its ids built on look profile
-//     kPcHubLookProfile by the rule every look takes, as the race builds them (round N9);
+//   - you are FE rider 0: your career gear (the gear Customize edits; round K7: online, the online career's), its
+//     ids built on look profile kPcHubLookProfile by the rule every look takes, as the race builds them (round N9);
 //   - the other players are FE riders 2-5, then 1, each on a look profile (kPcHubLookProfile + its FE rider index):
 //     hook look_profile (cBEBoltInterface::getCharProfile) answers those with a character record built here from the
 //     member's look (their equipped bolt ids), so the bolt file cache, the file-index table and the bolt-on effects
@@ -744,6 +744,16 @@ int PcHubLookOf(int character, unsigned short* items)
     memset(items, 0, sizeof(unsigned short) * kPcHubLookItems);
     if (character < 0 || character >= kPcHubCharacters)
         return 0;
+    if (PcHubCtmLooksOnline()) {
+        // round K7 (HUB.md 76): online, the online career's worn gear (flag 4, as saved; a career file's working copy
+        // 0x10 is restored from it at a pin), never the offline save's; no career yet (or not here yet): the default
+        const cBECharProfileDB* o = (const cBECharProfileDB*)PcHubCtmOnlineRecord(character);
+        int n = 0;
+        for (int i = 0; o && i < o->mNumBolts && i < 525 && n < kPcHubLookItems; i++)
+            if ((o->mBolts[i].flags & 4) && o->mBolts[i].id >= 0)
+                items[n++] = (unsigned short)(o->mBolts[i].id + 1);
+        return n;
+    }
     cBECharProfileDB* p = Profile0(character);
     if (!p || !p->mpBoltsMap)
         return 0;

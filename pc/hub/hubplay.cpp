@@ -1741,6 +1741,8 @@ struct cPCHubPlay : public cFEState {
             records("*");
         if (!over && PcHubTestOpen("replays"))      // round RP3: SSX3_HUB_TEST's open:replays (frames)
             setTab(kTabReplays);
+        if (!over && PcHubTestOpen("customize"))    // round K7: open:customize (your first rider's Customize)
+            go(PcHubCustomize(mpEngine, 0, kPcHubFromRidersTab, mCtrlBits));
         if (mMatch && mTab == kTabPlay)
             matchSheet(safe, PcHubGetStatus().known && PcHubGetStatus().error != kPcHubOk);    // round MM
         PcHubProfileSheetBuild();                   // round R3: another rider's profile, when one is open

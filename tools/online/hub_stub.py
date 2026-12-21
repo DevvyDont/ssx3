@@ -2192,6 +2192,7 @@ class Account:
         self.stale_lobby = None
         self.tracks = None                     # round TO: the pack tracks its client has ({engine: hash's first
                                                # hex digits}: PUT /v1/me/tracks); None: it sent none (none, then)
+        self.notice = ""                       # round K7: a one-time notice for the client (the looks' migration)
         self.prefs = dict(PREFS_DEFAULT)       # round R1: the profile's prefs (RANKED.md 6.2, 7.1: hidden, title,
                                                # frame, banner, featured_run)
         # round S2 (SOCIAL.md 4): its party (Party or None), its busy flag (what, until: monotonic), when its last race
@@ -2866,7 +2867,8 @@ def save_state():
             "accounts": [{"id": a.id, "name": a.name, "name_set": a.name_set, "name_changed": a.name_changed,
                           "provider": a.provider, "riders": a.riders, "looks": a.looks,
                           "discord_id": a.discord_id, "discord_name": a.discord_name, "created": a.created,
-                          "banned": a.banned, "invite": a.invite, "prefs": a.prefs}
+                          "banned": a.banned, "invite": a.invite, "prefs": a.prefs,
+                          **({"notice": a.notice} if a.notice else {})}     # round K7 (an older hub ignores it)
                          for a in S.accounts.values() if a.provider != "dev"],
             "identities": [[k, a.id] for k, a in S.identities.items()],
             "families": [{"id": f.id, "account": f.acc.id, "device": f.device, "current": f.current,
@@ -2893,7 +2895,7 @@ def load_state():
         acc = Account(a["id"], a["name"], a["provider"])
         acc.name_set, acc.name_changed, acc.riders = a["name_set"], a["name_changed"], a["riders"]
         acc.looks = a.get("looks") or acc.looks
-        for k in ("discord_id", "discord_name", "created", "banned", "invite"):     # round AH (version 2)
+        for k in ("discord_id", "discord_name", "created", "banned", "invite", "notice"):  # round AH (v2); K7
             setattr(acc, k, a.get(k, getattr(acc, k)))
         acc.prefs = dict(PREFS_DEFAULT, **{k: v for k, v in (a.get("prefs") or {}).items() if k in PREFS_DEFAULT})
         S.accounts[acc.id] = acc
@@ -3342,8 +3344,8 @@ def member_json(acc, order=0, assigned=-1, host=False, ready=False, again=False,
     "update": pack_need). Round SV2: a lobby's `spectators` rows say `spectator: true` (never in `members`)."""
     # round R3: the level (the records' when they are on: the lobby's and the line-up's hexagons; 0 without them)
     level = RM.levels.get(acc.id, 1) if RECORDS is not None else 0
-    out = {"id": acc.id, "name": acc.name, "level": level, "progress": 0, "riders": acc.riders, "looks": acc.looks,
-           "order": order,
+    out = {"id": acc.id, "name": acc.name, "level": level, "progress": 0, "riders": acc.riders,
+           "looks": looks_forward(acc), "order": order,
            "assigned": assigned, "host": host, "ready": ready, "again": again, "needs": needs}
     if spectator:
         out["spectator"] = True
@@ -3710,12 +3712,14 @@ class Race:
             ch = self.chars[s] if human else self.ai_chars[s - h] if s < n else 4
             fl = 2 | (s & 1) if human else 2
             name = self.humans[s].name.encode("ascii", "replace")[:12] if human else b""
-            lines.append(f"slot {s} ctrl {1 if s == 1 else 0} char {ch} cheat 0 map 0 flags 0x0{fl} camera 0 aux 0 "
-                         f"name {name.hex().ljust(24, '0')}")
+            cheat = ctm_cheat(self.humans[s], ch) if human else 0   # round K7: the online career's (--ctm)
+            lines.append(f"slot {s} ctrl {1 if s == 1 else 0} char {ch} cheat {cheat} map 0 flags 0x0{fl} camera 0 "
+                         f"aux 0 name {name.hex().ljust(24, '0')}")
         for s in range(h):                      # round N8: each human's look of the rider assigned (the lobby's)
             acc, ch = self.humans[s], self.chars[s]
             k = acc.riders.index(ch) if ch in acc.riders else -1
-            look = acc.looks[k] if 0 <= k < len(acc.looks or []) else []
+            looks = looks_forward(acc)          # round K7: only what the online career owns (--ctm)
+            look = looks[k] if 0 <= k < len(looks or []) else []
             if look:
                 lines.append(f"look {s} " + " ".join(str(i) for i in look[:LOOK_MAX]))
         lines += self.uber_lines()
@@ -3769,7 +3773,7 @@ class Race:
         for s, (acc, ch) in enumerate(zip(self.humans, self.chars)):
             k = acc.riders.index(ch) if ch in acc.riders else -1
             u = acc.ubers[k] if 0 <= k < len(acc.ubers) else []
-            if uber_ok(u) and u:
+            if uber_ok(u) and u and ubers_owned(ctm_owned(acc), ch, u):     # round K7: owned online (--ctm)
                 lines.append(f"ubers {s} " + " ".join(str(v) for v in u))
         return lines
 
@@ -12914,7 +12918,7 @@ def party_json(p, v):
     if p is None:
         return None
     return {"leader": p.leader.name, "open": p.open(), "state": p.state(),
-            "members": [{"name": a.name, "level": social_level(a), "riders": a.riders, "looks": a.looks,
+            "members": [{"name": a.name, "level": social_level(a), "riders": a.riders, "looks": looks_forward(a),
                          "leader": a is p.leader, "you": a is v, "away": a.events is None, "busy": busy_of(a)}
                         for a in p.accs()]}
 
@@ -18380,11 +18384,13 @@ def me_json(acc, packs=False):
     watching = racing and acc in getattr(acc.race, "spectators", ())   # round SV2: Watch again, not Rejoin event
     out = {"id": acc.id, "name": acc.name if acc.name_set else "", "name_set": acc.name_set,
            "account": PROVIDERS.get(acc.provider, "Test name"), "level": 0, "progress": 0, "riders": acc.riders,
-           "looks": acc.looks, "lobby": acc.lobby.code if acc.lobby else None,
+           "looks": looks_forward(acc), "lobby": acc.lobby.code if acc.lobby else None,
            "active_race": acc.race.id if racing else None,
            "party": party_json(acc.party, acc) if social_on() else None}     # round S2 (SOCIAL.md 7.2)
     if watching:
         out["active_spectate"] = True
+    if acc.notice:                              # round K7: once, until DELETE /v1/me/notice (the looks' migration)
+        out["notice"] = acc.notice
     if packs:
         out["tracks"] = [pack_track_json(r, acc) for r in PACKS["tracks"]]
     return out
@@ -18431,8 +18437,8 @@ LOOK_MAX = 64          # a look's bolt ids (the client's kPcHubLookItems)
 
 
 def look_ok(look):
-    """A look: at most LOOK_MAX distinct bolt ids. Online cosmetics are all unlocked for now (HUB.md section 11), so
-    ownership is not checked; the real service will check each id exists and belongs to the rider (section 4.5)."""
+    """A look: at most LOOK_MAX distinct bolt ids. Without --ctm online cosmetics are all unlocked (HUB.md section 11);
+    round K7 (HUB.md 76): with --ctm each id must be one the rider's online career owns (riders_of, set_look)."""
     return (isinstance(look, list) and len(look) <= LOOK_MAX and len(set(look)) == len(look)
             and all(isinstance(i, int) and 0 <= i < 65535 for i in look))
 
@@ -18448,19 +18454,31 @@ def uber_ok(u):
         isinstance(v, int) and not isinstance(v, bool) and 2 <= v < n for v, n in zip(u, UBER_VARIANTS)))
 
 
-def riders_of(body, acc):
+def riders_of(body, acc, strict=False):
     """The Riders list and (round H4) its looks, in rank order; round DS: each rank's career uber tricks ("ubers",
-    a rank that is not valid: its defaults). @return True when the riders or looks changed."""
+    a rank that is not valid: its defaults). Round K7 (--ctm): a looks list with an item the online career does not
+    own for that rank's character is not taken (STRICT, PUT /v1/me/riders: refused, 403 not_owned), and ubers it does
+    not own are the rank's defaults. @return True when the riders or looks changed."""
     before = (list(acc.riders), [list(x) for x in acc.looks])
     r = body.get("riders")
     if isinstance(r, list) and len(r) == 6 and len(set(r)) == 6 and all(isinstance(c, int) and 0 <= c < 10 for c in r):
         acc.riders = r
     looks = body.get("looks")
+    owned = ctm_owned(acc)                      # round K7: with --ctm, only what the online career owns
     if isinstance(looks, list) and len(looks) == 6 and all(look_ok(x) for x in looks):
-        acc.looks = looks
+        bad = [(k, look_unowned(owned, acc.riders[k], x)) for k, x in enumerate(looks)] if owned is not None else []
+        bad = [(k, b) for k, b in bad if b]
+        if bad:
+            log(f"career: {acc.name}'s looks refused: rank {bad[0][0] + 1} wears {len(bad[0][1])} item(s) the online "
+                f"career does not own ({len(bad)} rank(s))")
+            if strict:
+                raise Fail(403, "not_owned", "That look has gear your online career doesn't own.")
+        else:
+            acc.looks = looks
     ubers = body.get("ubers")
     if isinstance(ubers, list) and len(ubers) == 6:
-        acc.ubers = [list(u) if uber_ok(u) else [] for u in ubers]
+        acc.ubers = [list(u) if uber_ok(u) and ubers_owned(owned, acc.riders[k], u) else []
+                     for k, u in enumerate(ubers)]
     return before != (acc.riders, acc.looks)
 
 
@@ -18471,6 +18489,12 @@ def set_look(body, acc):
         raise Fail(400, "bad_rider", "That rider is not in your Riders list.")
     if not look_ok(look):
         raise Fail(400, "bad_look", "That look is not valid.")
+    owned = ctm_owned(acc)                      # round K7: with --ctm, only what the online career owns
+    bad = look_unowned(owned, rider, look) if owned is not None else []
+    if bad:
+        log(f"career: {acc.name}'s look of {career_rec().CHARACTERS[rider]} refused: {len(bad)} item(s) the online "
+            "career does not own")
+        raise Fail(403, "not_owned", "That look has gear your online career doesn't own.")
     k = acc.riders.index(rider)
     changed = acc.looks[k] != look
     acc.looks[k] = look
@@ -18482,6 +18506,91 @@ def look_changed(acc):
     save_state()
     if acc.lobby is not None:
         acc.lobby.broadcast()
+
+
+# ---- round K7: online looks, uber tricks and cheat characters only from the online career (--ctm; CTM3_DESIGN.md
+# 10.4, CTM3_TECH.md 6.4, 9; HUB.md 76) ----
+
+def ctm_template_summary():
+    """A new career's summary (the new career job's template for the hub's exe: meta career_new), cached by its hash;
+    None before the job ran once."""
+    tmpl = CTM.store.meta("career_new") if CTM is not None else None
+    if not tmpl:
+        return None
+    if CTM.tmpl_summary is None or CTM.tmpl_summary[0] != tmpl["hash"]:
+        b = CTM.store.blob(tmpl["hash"])
+        if b is None:
+            return None
+        CTM.tmpl_summary = (tmpl["hash"], career_rec().summary_of(b[0], ext_dict(b[1])))
+    return CTM.tmpl_summary[1]
+
+
+def ext_dict(ext):
+    """A career's ext bytes ("key value" lines) as a dict."""
+    return dict(ln.split(" ", 1) for ln in ext.decode("ascii", "replace").split("\n") if " " in ln)
+
+
+def ctm_owned(acc):
+    """Round K7: what ACC owns online, per character 0-9 (CTM3_DESIGN.md 10.4): {c: {"owned": item ids (the record's
+    flag 2: store items the online career bought, reward items it won, and the free ones every new career owns),
+    "ubers": per uber grab the variants it may ride (owned, or the record's own choice), "cheat": the chosen cheat
+    character (one the record owns; 0 none)}}, from its online career's summary; with no career, a new career's (the
+    template); before the new career job ever ran, nothing (only default looks pass). None without --ctm (no check)."""
+    if CTM is None:
+        return None
+    row = CTM.store.row(acc.id)
+    summ = json.loads(row["summary"]) if row else ctm_template_summary()
+    out = {}
+    for c, name in enumerate(career_rec().CHARACTERS):
+        s = ((summ or {}).get("characters") or {}).get(name.lower()) or {}
+        u = s.get("ubers") if isinstance(s.get("ubers"), dict) else {}
+        chosen, owned = u.get("chosen", []), u.get("owned", [])
+        out[c] = {"owned": set(s.get("owned", [])), "cheat": s.get("cheat", 0) or 0,
+                  "ubers": [set(owned[g] if g < len(owned) else []) | ({chosen[g]} if g < len(chosen) else set())
+                            for g in range(6)]}
+    return out
+
+
+def look_unowned(owned, character, look):
+    """Round K7: the ids of LOOK that OWNED (ctm_owned) does not hold for CHARACTER; [] without --ctm."""
+    if owned is None:
+        return []
+    have = owned.get(character, {}).get("owned", set())
+    return [i for i in look if i not in have]
+
+
+def ubers_owned(owned, character, u):
+    """Round K7: uber tricks U ([] the defaults, or six second-tier variants) are ones CHARACTER's online career may
+    ride (each owned, or its own choice); always without --ctm."""
+    if owned is None or not u:
+        return True
+    allowed = owned.get(character, {}).get("ubers", [set()] * 6)
+    return len(u) == 6 and all(v in allowed[g] for g, v in enumerate(u))
+
+
+def looks_forward(acc):
+    """Round K7: ACC's six looks as the hub forwards them (lobbies, parties, the profile, races): with --ctm a look
+    with an item the online career does not own is the default ([]) and logged (the career may have been wiped or
+    restored since the look came: never forwarded); as they are without --ctm."""
+    owned = ctm_owned(acc)
+    if owned is None:
+        return acc.looks
+    out = []
+    for k, look in enumerate(acc.looks):
+        ch = acc.riders[k] if k < len(acc.riders) else -1
+        bad = look_unowned(owned, ch, look or [])
+        if bad:
+            log(f"career: {acc.name}'s rank {k + 1} look not forwarded: {len(bad)} item(s) not owned online (the "
+                "default look)")
+        out.append([] if bad else look)
+    return out
+
+
+def ctm_cheat(acc, character):
+    """Round K7: the cheat character ACC's online career chose for CHARACTER (owned; 0 none), what a race's slot line
+    carries with --ctm (CTM_CHEATS_ONLINE); 0 without --ctm (as before: no cheat characters online)."""
+    owned = ctm_owned(acc) if CTM_CHEATS_ONLINE else None
+    return owned.get(character, {}).get("cheat", 0) if owned is not None else 0
 
 
 def leave_everything(acc):
@@ -18581,6 +18690,7 @@ def presence_sweep(now):
 
 CAREER_REC = None           # tools/online/career_rec.py (round K4), loaded by its path beside this file with --ctm
 CTM = None                  # the CtmHub with --ctm (None: no career calls)
+CTM_CHEATS_ONLINE = True    # round K7: a race's slot lines carry the online career's chosen cheat characters (--ctm)
 
 CTM_RACE_COURSES = (0, 1, 2, 3, 4)      # COURSES' "race" rows: the career events round K3's segment runs
 CTM_COMMIT_TICKS = 18000                # a world segment's commit every 5 minutes (CTM3_TECH.md 4.3)
@@ -19174,6 +19284,10 @@ class CtmHub:
         self.sessions, self.done, self.queue = {}, [], []
         self.next_id, self.closing = 0, False
         self.job = threading.Lock()             # one new career job at a time
+        self.tmpl_summary = None                # round K7: (hash, summary) of the new career template
+        self.equip = {}                         # round K7: each account's last equip order (Customize)
+        self.equips = 0
+        self.making = set()                     # round K7: accounts whose new career Customize asked for
 
 
 def ctm_transport_next(arg):
@@ -19276,16 +19390,35 @@ def ctm_new_career_job(ident):
 
 def ctm_order_check(body, sess):
     """Round K6: an order's shape (POST /v1/career/orders {character, base, attributes: 7 counts, buy: item ids, worn?:
-    the worn set}); the shop job checks what it buys. @return (order, "") or (None, why)"""
+    the worn set}); the shop job checks what it buys. Round K7: ubers? (six second-tier variants, the uber grabs' chosen
+    ones) and cheat? (the chosen cheat character, 0 none); an order of worn, ubers and cheat alone is an equip order
+    (Customize: any rider, SESS None: no lodge). @return (order, "") or (None, why)"""
     if not isinstance(body, dict):
         return None, "an object"
     ch, base = body.get("character"), body.get("base")
     attrs, buy, worn = body.get("attributes", [0] * 7), body.get("buy", []), body.get("worn")
+    ubers, cheat, buy_ubers = body.get("ubers"), body.get("cheat"), body.get("buy_ubers", [])
 
     def ints(v, lo, hi, most):
         return isinstance(v, list) and len(v) <= most and all(isinstance(x, int) and not isinstance(x, bool)
                                                               and lo <= x <= hi for x in v)
-    if not isinstance(ch, int) or ch != sess.character:
+    if ubers is not None and (not isinstance(ubers, list) or len(ubers) != 6 or not uber_ok(ubers)):
+        return None, "ubers: six second-tier variants (2 to the grab's variants - 1)"
+    if not isinstance(buy_ubers, list) or len(buy_ubers) > 60 or not all(
+            ints(x, 0, 15, 2) and len(x) == 2 and x[0] <= 5 and 2 <= x[1] < UBER_VARIANTS[x[0]] for x in buy_ubers) \
+            or len({tuple(x) for x in buy_ubers}) != len(buy_ubers):
+        return None, "buy_ubers: [grab 0-5, a second-tier variant] pairs, each once"
+    if cheat is not None and (not isinstance(cheat, int) or isinstance(cheat, bool)
+                              or not (cheat == 0 or 10 <= cheat < 34)):
+        return None, "cheat: 0 or a cheat character (10-33)"
+    if sess is None:
+        if not isinstance(ch, int) or isinstance(ch, bool) or not 0 <= ch < 10:
+            return None, "character: 0-9"
+        if any(attrs) if isinstance(attrs, list) else True:
+            return None, "attributes are bought at a lodge"
+        if buy or buy_ubers:
+            return None, "gear and uber tricks are bought at a lodge"
+    elif not isinstance(ch, int) or ch != sess.character:
         return None, "character: the session's rider"
     if not isinstance(base, str) or not re.fullmatch(r"[0-9a-f]{64}", base):
         return None, "base: the career's hash (64 hex digits)"
@@ -19295,9 +19428,10 @@ def ctm_order_check(body, sess):
         return None, "buy: item ids, 0-65535, each once, at most 600"
     if worn is not None and (not ints(worn, 0, 65535, 128) or len(set(worn)) != len(worn)):
         return None, "worn: item ids, 0-65535, each once, at most 128"
-    if not any(attrs) and not buy and worn is None:
+    if not any(attrs) and not buy and worn is None and ubers is None and cheat is None and not buy_ubers:
         return None, "nothing ordered"
-    return {"character": ch, "base": base, "attributes": attrs, "buy": buy, "worn": worn}, ""
+    return {"character": ch, "base": base, "attributes": attrs, "buy": buy, "worn": worn, "ubers": ubers,
+            "cheat": cheat, "buy_ubers": buy_ubers}, ""
 
 
 def ctm_job(d, extra, timeout=120):
@@ -19343,12 +19477,16 @@ CTM_SHOP_OK_RE = re.compile(r"\[ctm\] shop ok base ([0-9a-f]{64}) hash ([0-9a-f]
 CTM_SHOP_REFUSED_RE = re.compile(r"\[ctm\] shop refused: (.*)")
 
 
-def ctm_shop(sess, order, n):
+def ctm_shop(sess, order, n, acc=None):
     """Round K6, the shop job (CTM3_TECH.md 5.5): the release's server with SSX3_CTM_SHOP applies ORDER (number N of
     SESS) to the stored career through the game's own functions behind the store's checks, or refuses it whole; the
-    result is stored as a commit of kind shop on the career's hash. Not under LOCK (the job runs seconds)."""
+    result is stored as a commit of kind shop on the career's hash. Not under LOCK (the job runs seconds).
+    Round K7: SESS None is ACC's equip order (Customize: worn, ubers, cheat; no lodge), its state in CTM.equip and
+    pushed as career.order; a parked session's career follows it."""
     t0 = time.monotonic()
-    d = os.path.join(ARGS.runs, f"ctm{sess.id}_shop{n:02d}" + time.strftime("_%Y%m%d-%H%M%S"))
+    acc = acc or sess.acc
+    d = os.path.join(ARGS.runs, (f"ctm{sess.id}_shop{n:02d}" if sess is not None else f"ctm_equip{n:03d}")
+                     + time.strftime("_%Y%m%d-%H%M%S"))
     careers, out = os.path.join(d, "careers"), os.path.join(d, "out")
     os.makedirs(careers, exist_ok=True)
     os.makedirs(out, exist_ok=True)
@@ -19359,12 +19497,18 @@ def ctm_shop(sess, order, n):
     else:
         with open(os.path.join(careers, order["base"] + ".ssx3car"), "wb") as f:
             f.write(data)
-        lines = ["ssx3shop 1", f"base {order['base']}", f"character {order['character']}",
-                 f"station {sess.station['location']}"]
+        lines = ["ssx3shop 1", f"base {order['base']}", f"character {order['character']}"]
+        if sess is not None:
+            lines.append(f"station {sess.station['location']}")
         lines += [f"attribute {a} {k}" for a, k in enumerate(order["attributes"]) if k]
         lines += [f"buy {i}" for i in order["buy"]]
         if order["worn"] is not None:
             lines.append("worn " + " ".join(str(i) for i in order["worn"]))
+        lines += [f"buyuber {g} {v}" for g, v in order.get("buy_ubers", [])]    # round K7: the lodge's ubers
+        if order.get("ubers") is not None:      # round K7: the chosen uber tricks, the chosen cheat character
+            lines += [f"uber {g} {v}" for g, v in enumerate(order["ubers"])]
+        if order.get("cheat") is not None:
+            lines.append(f"cheat {order['cheat']}")
         with open(os.path.join(d, "order.txt"), "w", newline="\n") as f:
             f.write("\n".join(lines) + "\n")
         code, text = ctm_job(d, {"SSX3_CTM_SHOP": os.path.join(d, "order.txt"), "SSX3_CAREER_DIR": careers,
@@ -19383,7 +19527,7 @@ def ctm_shop(sess, order, n):
             if got != m.group(2):
                 why = "the shop job's file is not the one it logged"
             else:
-                done, why = CTM.store.shop(sess.acc.id, order["base"], order["character"], result,
+                done, why = CTM.store.shop(acc.id, order["base"], order["character"], result,
                                            os.path.basename(d))
                 state = "done" if done else "refused"
         elif r:
@@ -19391,6 +19535,20 @@ def ctm_shop(sess, order, n):
         else:
             why = f"the shop job failed (exit {code}; see {d}/server.log)"
     with LOCK:
+        if sess is None:                        # round K7: an equip order
+            st = {"id": n, "state": state}
+            if done:
+                st.update(hash=done["hash"], delta=done["delta"])
+                ps = CTM.sessions.get(acc.id)
+                if ps is not None and ps.state == "parked":
+                    ps.hash = done["hash"]      # (a parked session rides on from the career as now)
+            else:
+                st["why"] = why
+            CTM.equip[acc.id] = st
+            log(f"ctm: equip order {n} ({acc.name}) {state} in {time.monotonic() - t0:.1f} s"
+                + (f": {done['hash'][:12]}" if done else f": {why}"))
+            S.push(acc, "career.order", {"order": st})
+            return
         if sess.order is None or sess.order.get("id") != n:
             return
         sess.order = {"id": n, "state": state}
@@ -19410,11 +19568,30 @@ def ctm_route(method, p, acc, body):
     POST /v1/career/session/continue {location?, start?} (a parked session's next segment), DELETE
     /v1/career/session (the session ends after its segment's end commit: the hub's end), GET
     /v1/career/file?hash=H (the player's own career file, read only). @return the reply, or None (not a CTM call)"""
-    if p == ["v1", "me", "career"] and method == "GET":
+    if p == ["v1", "me", "career"] and method in ("GET", "POST"):
         row = CTM.store.row(acc.id)
-        return {"career": None if row is None else {"hash": row["hash"], "seq": row["seq"], "epoch": row["epoch"],
-                                                    "summary": json.loads(row["summary"]),
-                                                    "updated_at": row["updated_at"]}}
+        out = {"career": None if row is None else {"hash": row["hash"], "seq": row["seq"], "epoch": row["epoch"],
+                                                   "summary": json.loads(row["summary"]),
+                                                   "updated_at": row["updated_at"]}}
+        if acc.id in CTM.equip:                 # round K7: the last equip order (Customize)
+            out["order"] = dict(CTM.equip[acc.id])
+        if method == "POST" and row is None:    # round K7: Customize's first: the new career (a thread: the job)
+            if S.maintenance:
+                raise Fail(503, "maintenance", S.maintenance)
+            if acc.id not in CTM.making:
+                CTM.making.add(acc.id)
+
+                def make(a=acc):
+                    ok, why = ctm_new_career(a)
+                    with LOCK:
+                        CTM.making.discard(a.id)
+                        r = CTM.store.row(a.id)
+                        if not ok:
+                            log(f"ctm: {a.name}'s new career for Customize failed: {why}")
+                        S.push(a, "career.order", {"made": r["hash"] if r else None})
+                threading.Thread(target=make, daemon=True).start()
+            out["making"] = True
+        return out
     if p[:2] != ["v1", "career"]:
         return None
     sess = CTM.sessions.get(acc.id)
@@ -19425,6 +19602,8 @@ def ctm_route(method, p, acc, body):
             raise Fail(409, "in_session", "Your career session is still on.")
         if acc.race is not None or acc.lobby is not None:
             raise Fail(409, "busy", "Leave your lobby or event first.")
+        if (CTM.equip.get(acc.id) or {}).get("state") == "running" or acc.id in CTM.making:
+            raise Fail(409, "order_running", "Your last order is still being checked.")     # round K7
         ch = body.get("character", acc.riders[0] if acc.riders else 4)
         if not isinstance(ch, int) or not 0 <= ch < 10:
             raise Fail(400, "bad_request", "character: 0-9")
@@ -19437,8 +19616,16 @@ def ctm_route(method, p, acc, body):
     if p == ["v1", "career", "session"] and method == "GET":
         return {"session": sess.json() if sess is not None else None}
     if p == ["v1", "career", "orders"] and method == "POST":
-        if sess is None or sess.state != "parked" or sess.station is None or sess.station.get("arg") != 4 \
-                or not 17 <= sess.station.get("location", -1) <= 21:
+        atts = body.get("attributes", [0] * 7) if isinstance(body, dict) else [1]
+        equip = isinstance(body, dict) and not body.get("buy") and not body.get("buy_ubers") and not any(
+            atts if isinstance(atts, list) else [1])
+        if equip and isinstance(body, dict) and "attributes" not in body:
+            body = dict(body, attributes=[0] * 7)
+        lodge = sess is not None and sess.state == "parked" and sess.station is not None \
+            and sess.station.get("arg") == 4 and 17 <= sess.station.get("location", -1) <= 21
+        if equip and not (lodge and isinstance(body, dict) and body.get("character") == sess.character):
+            return ctm_equip_order(acc, sess, body)     # round K7: Customize's equip order (no lodge)
+        if not lodge:
             raise Fail(409, "not_at_lodge", "The lodge opens at a lodge's door.")
         if sess.order is not None and sess.order.get("state") == "running":
             raise Fail(409, "order_running", "Your last order is still being checked.")
@@ -19458,7 +19645,8 @@ def ctm_route(method, p, acc, body):
     if p == ["v1", "career", "session", "continue"] and method == "POST":
         if sess is None or sess.state != "parked":
             raise Fail(409, "not_parked", "No career session waits.")
-        if sess.order is not None and sess.order.get("state") == "running":
+        if sess.order is not None and sess.order.get("state") == "running" \
+                or (CTM.equip.get(acc.id) or {}).get("state") == "running":
             raise Fail(409, "order_running", "Your order is still being checked.")
         if S.maintenance:
             raise Fail(503, "maintenance", S.maintenance)
@@ -19487,6 +19675,96 @@ def ctm_route(method, p, acc, body):
     if p == ["v1", "career", "file"] and method == "GET":
         raise Fail(400, "bad_request", "GET /v1/career/file?hash=H")
     raise Fail(404, "not_found", f"No call {method} /{'/'.join(p)}.")
+
+
+def ctm_equip_order(acc, sess, body):
+    """Round K7 (CTM3_TECH.md 6.4): an equip order (POST /v1/career/orders with worn, ubers and cheat alone): Customize
+    on the online record, any rider, no lodge; the shop job applies it with the game's equip rules on the stored
+    career (owned items, uber tricks and cheat characters only). Refused while a segment runs (its commits would find
+    the career moved) or another order is checked. Under LOCK. @return the reply"""
+    if sess is not None and sess.state != "parked":
+        raise Fail(409, "in_session", "Your career session is still on.")
+    if (CTM.equip.get(acc.id) or {}).get("state") == "running" or \
+            (sess is not None and (sess.order or {}).get("state") == "running"):
+        raise Fail(409, "order_running", "Your last order is still being checked.")
+    if S.maintenance:
+        raise Fail(503, "maintenance", S.maintenance)
+    order, why = ctm_order_check(body, None)
+    if order is None:
+        raise Fail(400, "bad_request", why)
+    row = CTM.store.row(acc.id)
+    if row is None:
+        raise Fail(409, "no_career", "Your online career isn't made yet.")
+    if order["base"] != row["hash"]:
+        raise Fail(409, "stale", "Your career changed since Customize opened.")
+    CTM.equips += 1
+    CTM.equip[acc.id] = {"id": CTM.equips, "state": "running"}
+    log(f"ctm: equip order {CTM.equips} ({acc.name}, character {order['character']}): worn "
+        f"{'set' if order['worn'] is not None else 'unchanged'}, ubers {'set' if order['ubers'] is not None else '-'}, "
+        f"cheat {order['cheat'] if order['cheat'] is not None else '-'}: the shop job")
+    threading.Thread(target=ctm_shop, args=(None, order, CTM.equips, acc), daemon=True).start()
+    return {"order": dict(CTM.equip[acc.id])}
+
+
+LOOKS_NOTICE = "Your online looks were reset: online gear now comes from Conquer the Mountain. Alpha Tester title " \
+               "unlocked."
+
+
+def ctm_migrate_looks(dry_run=False, force=False):
+    """Round K7 (CTM3.md answer 3, CTM3_DESIGN.md 10.4 A, CTM3_TECH.md 9): the looks' migration, a job the operator runs
+    once when online CTM ships (the hub stopped; never at a hub's start): every account's six looks keep only the items
+    its online career owns for that rider (with no career, a new career's: the free items), the others reset to the
+    default; every account (the alpha's testers) gets the Alpha Tester title (RANKED.md 5.5: it stays once earned);
+    an account whose looks changed gets a one-time notice. Logged per account; meta ctm_looks_migrated in the records
+    file (a second run needs --force). @return 0, or 1"""
+    done = CTM.store.meta("ctm_looks_migrated")
+    if done and not force:
+        log(f"career: looks: the migration ran already ({done}); --force to run it again")
+        return 1
+    if ctm_template_summary() is None:
+        st = os.stat(ARGS.exe) if ARGS.exe and os.path.isfile(ARGS.exe) else None
+        if st is None:
+            log("career: looks: no new career template yet: --exe (the release's server) makes one")
+            return 1
+        data, why = ctm_new_career_job(f"{st.st_size}:{int(st.st_mtime)}")
+        if data is None:
+            log(f"career: looks: {why}")
+            return 1
+    now, accounts, items, marked = time.time(), 0, 0, 0
+    for acc in sorted(S.accounts.values(), key=lambda a: a.id):
+        if acc.provider == "dev":
+            continue
+        owned = ctm_owned(acc)
+        new, reset = [], 0
+        for k, look in enumerate(acc.looks):
+            ch = acc.riders[k] if k < len(acc.riders) else -1
+            bad = set(look_unowned(owned, ch, look or []))
+            new.append([i for i in (look or []) if i not in bad])
+            reset += len(bad)
+        accounts += 1
+        items += reset
+        if reset:
+            log(f"career: looks: {reset} item(s) {'to reset' if dry_run else 'reset'} for account {acc.id}")
+            if not dry_run:
+                acc.looks, acc.notice = new, LOOKS_NOTICE
+        if RECORDS is not None and dry_run:     # (what a run would mark)
+            with RECORDS.mu:
+                marked += RECORDS.db.execute("SELECT 1 FROM unlocks WHERE account_id = ? AND kind = 'title' AND "
+                                             "id = 'alpha-tester'", (acc.id,)).fetchone() is None
+        elif RECORDS is not None:
+            with RECORDS.mu, RECORDS.tx():
+                c = RECORDS.db.execute("INSERT OR IGNORE INTO unlocks VALUES (?, 'title', 'alpha-tester', ?)",
+                                       (acc.id, now)).rowcount
+            marked += c
+            if c and not reset:
+                acc.notice = acc.notice or "Alpha Tester title unlocked."
+    if not dry_run:
+        save_state()
+        CTM.store.meta_set("ctm_looks_migrated", {"at": round(now), "accounts": accounts, "items_reset": items,
+                                                  "marked": marked})
+    log(f"career: looks: {'(dry run) ' if dry_run else ''}{accounts} account(s), {items} item(s) "
+        f"{'to reset' if dry_run else 'reset'}, {marked} {'to mark' if dry_run else 'marked'} Alpha Tester")
+    return 0
 
 
 def ctm_file_call(acc, query):
@@ -19534,6 +19812,17 @@ def ctm_stop_all():
     end = time.monotonic() + ARGS.end_grace + 5
     while time.monotonic() < end and any(seg.proc.poll() is None for seg in segs):
         time.sleep(0.2)
+
+
+def ctm_setup_store(records):
+    """Round K7's offline jobs without --exe: the store only (no pool). @return "" or why it cannot run"""
+    global CTM
+    try:
+        career_rec()
+    except (OSError, ImportError, SyntaxError) as e:
+        return f"--ctm: career_rec.py beside the hub: {e}"
+    CTM = CtmHub(CareerStore(records), [], 1)
+    return ""
 
 
 def ctm_setup(records):
@@ -19612,11 +19901,16 @@ def route(method, path, acc, body):
     if obj is not None:
         return obj
     if p == ["v1", "me", "riders"] and method == "PUT":
-        if riders_of(body, acc):
+        if riders_of(body, acc, strict=True):
             look_changed(acc)
         return {"me": me_json(acc)}
     if p == ["v1", "me", "profile", "prefs"] and method == "PUT":      # round R1 (RANKED.md 6.2)
         return {"prefs": prefs_set(acc, body)[0]}
+    if p == ["v1", "me", "notice"] and method == "DELETE":     # round K7: the client showed it
+        if acc.notice:
+            acc.notice = ""
+            save_state()
+        return {"me": me_json(acc)}
     if p == ["v1", "me", "look"] and method == "PUT":
         if set_look(body, acc):
             look_changed(acc)
@@ -21633,6 +21927,14 @@ if env.get("SSX3_CTM_NEW_CAREER"):
         struct.pack_into("<i", recs, b + 0, 1)
         for i in range(26):
             struct.pack_into("<bbHI", recs, b + 0xAD0 + 8 * i, 0, -1, 0, 0)
+        # round K7: gear 7 (owned), 8 (owned, worn), 9 (not owned); each uber grab's variant 2 owned and chosen,
+        # grab 0's 4 owned and 3 for sale; cheat character 12 owned
+        struct.pack_into("<i", recs, b + 0x28C, 3)
+        struct.pack_into("<hHhHhH", recs, b + 0x290, 7, 2, 8, 6, 9, 0)
+        for grab in CR.UBER_GRABS:
+            struct.pack_into("<BBHH", recs, b + CR.TRICKS + 6 * grab, 2, 2, 8 if grab == 0 else 0,
+                             0x1C if grab == 0 else 4)
+        recs[b + CR.REWARDS + 0x27] = 1 << 2
     data = CR.build(bytes(recs))
     with open(env["SSX3_CTM_NEW_CAREER"], "wb") as f:
         f.write(data)
@@ -21643,9 +21945,11 @@ if env.get("SSX3_CTM_NEW_CAREER"):
 if env.get("SSX3_CTM_SHOP"):             # round K6: the shop job (made-up rules: $100 a point, $500 an item; 9999
     order = open(env["SSX3_CTM_SHOP"]).read().splitlines()  # is another rider's)
     base, ch = order[1].split()[1], int(order[2].split()[1])
-    recs = bytearray(CR.parse(open(os.path.join(env["SSX3_CAREER_DIR"], base + ".ssx3car"), "rb").read())["records"])
-    at = ch * CR.RECORD + 0xAC4
+    old = CR.parse(open(os.path.join(env["SSX3_CAREER_DIR"], base + ".ssx3car"), "rb").read())
+    recs, cheats = bytearray(old["records"]), CR.cheat_choices(old["ext"])
+    at, rb = ch * CR.RECORD + 0xAC4, ch * CR.RECORD
     cash = struct.unpack_from("<i", recs, at)[0]
+    rec = bytes(recs[rb:rb + CR.RECORD])
     for ln in order[3:]:
         k, *v = ln.split()
         cost = 100 * int(v[1]) if k == "attribute" else 500 if k == "buy" else 0
@@ -21658,8 +21962,30 @@ if env.get("SSX3_CTM_SHOP"):             # round K6: the shop job (made-up rules
         cash -= cost
         if k == "attribute":
             recs[ch * CR.RECORD + 0xBDF + int(v[0])] += int(v[1])
+        elif k == "worn":                  # round K7: equip (owned only), as the game's rules
+            n = struct.unpack_from("<i", recs, rb + 0x28C)[0]
+            ids = [int(x) for x in v]
+            for i in range(n):
+                bid, fl = struct.unpack_from("<hH", recs, rb + 0x290 + 4 * i)
+                if bid in ids and not fl & 2:
+                    say("[ctm] shop refused: item %d: not owned" % bid)
+                    sys.exit(4)
+                struct.pack_into("<hH", recs, rb + 0x290 + 4 * i, bid, (fl | 4) if bid in ids else (fl & ~4))
+        elif k == "uber":
+            g, var = int(v[0]), int(v[1])
+            if var != CR.ubers_of(rec)["chosen"][g] and var not in CR.ubers_of(rec)["owned"][g]:
+                say("[ctm] shop refused: uber trick %d of grab %d: not owned" % (var, g))
+                sys.exit(4)
+            recs[rb + CR.TRICKS + 6 * CR.UBER_GRABS[g] + 1] = var
+        elif k == "cheat":
+            if int(v[0]) and int(v[0]) not in CR.cheats_of(rec):
+                say("[ctm] shop refused: cheat character %s: not unlocked" % v[0])
+                sys.exit(4)
+            cheats[ch] = int(v[0])
     struct.pack_into("<i", recs, at, cash)
-    data = CR.build(bytes(recs), b"", 3, 1, -1, -1, ch, bytes.fromhex(base), 0)
+    ext = dict(old["ext"], cheats=" ".join(str(c) for c in cheats)) if any(cheats) else dict(old["ext"])
+    ext_b = "".join("%s %s\n" % kv for kv in sorted(ext.items())).encode()
+    data = CR.build(bytes(recs), ext_b, 3, 1, -1, -1, ch, bytes.fromhex(base), 0)
     path = os.path.join(env["SSX3_CAREER_OUT"], "shop-%s.ssx3car" % CR.parse(data)["hash"].hex()[:12])
     with open(path, "wb") as f:
         f.write(data)
@@ -21745,7 +22071,7 @@ def career_self_test():  # noqa: C901
     S = State()
     saved = {k: getattr(ARGS, k) for k in ("exe", "runs", "race_addr", "race_bind", "sandbox", "server_env",
                                            "ctm_server_env", "ctm_ports", "max_ctm", "end_grace", "race_hi",
-                                           "race_lo", "load_wait", "ctm_event_exit", "ctm_commit")}
+                                           "race_lo", "load_wait", "ctm_event_exit", "ctm_commit", "state")}
     saved_g = (CTM, RECORDS)
     tmp = tempfile.mkdtemp(prefix="ssx3_career_test_")
     fails = []
@@ -21962,8 +22288,134 @@ def career_self_test():  # noqa: C901
         check("the career file: its owner's", ctm_file_call(A, q)[0] == 200)
         check("the career file: not another account's", ctm_file_call(B, q)[0] == 404)
         check("the career file: a malformed hash 400", ctm_file_call(A, "hash=zz")[0] == 400)
+        # round K7: online looks, uber tricks and cheat characters from the online career (the stand-in's records:
+        # gear 7 and 8 owned, 9 not; each grab's variant 2 owned, grab 0's 4 too and 3 for sale; cheat 12 unlocked)
+        A.riders, A.looks, A.ubers = [4, 0, 8, 5, 9, 6], [[] for _ in range(6)], None
+        ow = ctm_owned(A)
+        check(f"K7: owned online: the record's flag-2 items, the ubers owned or chosen ({ow[4]})",
+              ow[4]["owned"] == {7, 8} and ow[4]["ubers"][0] == {2, 4} and ow[4]["ubers"][5] == {2}
+              and ow[4]["cheat"] == 0)
+        check("K7: a forged look (PUT /v1/me/look): 403 not_owned",
+              call(A, "PUT", "/v1/me/look", {"rider": 4, "cosmetics": [7, 9]})[1].get("error") == "not_owned"
+              and A.looks[0] == [])
+        check("K7: an owned look taken", call(A, "PUT", "/v1/me/look", {"rider": 4, "cosmetics": [7]})[0] == 200
+              and A.looks[0] == [7])
+        st, o = call(A, "PUT", "/v1/me/riders", {"riders": A.riders, "looks": [[8], [9], [], [], [], []]})
+        check(f"K7: a forged Riders list's looks: 403, none taken ({st})", st == 403 and A.looks[:2] == [[7], []])
+        call(A, "PUT", "/v1/me/riders", {"riders": A.riders, "looks": [[7]] + [[]] * 5,
+                                          "ubers": [[3, 2, 2, 2, 2, 2], [4, 2, 2, 2, 2, 2]] + [[]] * 4})
+        check(f"K7: uber tricks not owned are the defaults ({A.ubers[:2]})",
+              A.ubers[:2] == [[], [4, 2, 2, 2, 2, 2]])
+        A.looks[1] = [9]                        # (a look stored before the career moved: never forwarded)
+        check("K7: an unowned stored look forwarded as the default", looks_forward(A)[:2] == [[7], []]
+              and member_json(A)["looks"][1] == [] and me_json(A)["looks"][1] == [])
+        A.looks[1] = []
+        # the equip orders (Customize: any rider, no lodge, no session running)
+        hA = CTM.store.row(A.id)["hash"]
+
+        def equip(body, ok=True):
+            st, o = call(A, "POST", "/v1/career/orders", dict({"character": 4, "base": CTM.store.row(A.id)["hash"]},
+                                                              **body))
+            if st != 200:
+                return st, o
+            end = time.monotonic() + 20
+            while time.monotonic() < end and (CTM.equip.get(A.id) or {}).get("state") == "running":
+                time.sleep(0.05)
+            return st, call(A, "GET", "/v1/me/career")[1]
+
+        st, o = call(A, "POST", "/v1/career/orders", {"character": 4, "base": hA, "worn": [7]})
+        check(f"K7: an equip order: 200, running ({st} {o})", st == 200 and o.get("order", {}).get("state") == "running")
+        check("K7: a second order while one runs: 409", call(A, "POST", "/v1/career/orders",
+                                                             {"character": 4, "base": hA, "worn": [8]})[0] == 409)
+        check("K7: a session during the order: 409 order_running",
+              call(A, "POST", "/v1/career/sessions", {"character": 4})[1].get("error") == "order_running")
+        end = time.monotonic() + 20
+        while time.monotonic() < end and (CTM.equip.get(A.id) or {}).get("state") == "running":
+            time.sleep(0.05)
+        o = call(A, "GET", "/v1/me/career")[1]
+        zoe = o["career"]["summary"]["characters"]["zoe"]
+        evs = []
+        while not A.events.empty():
+            evs.append(A.events.get_nowait()[0])
+        check(f"K7: the order done: worn 7, a shop commit, career.order pushed ({o.get('order')}, {zoe['worn']})",
+              o.get("order", {}).get("state") == "done" and zoe["worn"] == [7] and o["career"]["hash"] != hA
+              and CTM.store.commits(A.id)[-1]["kind"] == "shop" and "career.order" in evs)
+        st, o = equip({"worn": [9]})
+        check(f"K7: an unowned item worn: the shop's refusal, the career unchanged ({o.get('order')})",
+              o.get("order", {}).get("state") == "refused" and "not owned" in o["order"].get("why", ""))
+        st, o = equip({"ubers": [4, 2, 2, 2, 2, 2], "cheat": 12})
+        zoe = o["career"]["summary"]["characters"]["zoe"]
+        check(f"K7: uber tricks and a cheat character equipped ({zoe['ubers']['chosen']}, {zoe.get('cheat')})",
+              o.get("order", {}).get("state") == "done" and zoe["ubers"]["chosen"][0] == 4 and zoe.get("cheat") == 12
+              and ctm_cheat(A, 4) == 12 and ctm_cheat(A, 0) == 0)
+        st, o = equip({"cheat": 13})
+        check("K7: a cheat character not unlocked: refused", o.get("order", {}).get("state") == "refused")
+        check("K7: an uber trick out of range: 400", equip({"ubers": [1, 2, 2, 2, 2, 2]})[0] == 400)
+        check("K7: an equip order on another career: 409 stale",
+              call(A, "POST", "/v1/career/orders", {"character": 4, "base": hA, "worn": []})[1].get("error")
+              == "stale")
+        check("K7: attributes outside a lodge: 409 not_at_lodge",
+              equip({"attributes": [1, 0, 0, 0, 0, 0, 0]})[1].get("error") == "not_at_lodge")
+        check("K7: an uber trick bought outside a lodge: 409 not_at_lodge",
+              equip({"buy_ubers": [[0, 3]]})[1].get("error") == "not_at_lodge")
+        # a race's descriptor: the online look, the online cheat character (without --ctm: today's)
+        port, nxt = S.port, S.next_race
+        B.riders, B.looks = [2, 0, 8, 5, 9, 6], [[] for _ in range(6)]
+        race = Race([A, B], {"pack": -1, "location": 15, "engine": "", "title": "", "mode": 0}, None)
+        d = race.descriptor().splitlines()
+        check(f"K7: the descriptor: A's look and cheat character from the online career ({race.chars})",
+              race.chars[0] == 4 and "look 0 7" in d and any(x.startswith("slot 0 ") and " cheat 12 " in x for x in d)
+              and any(x.startswith("slot 1 ") and " cheat 0 " in x for x in d))
+        A.looks[0] = [9]
+        check("K7: the descriptor leaves an unowned look out", not any(x.startswith("look 0") for x in race.descriptor()
+                                                                       .splitlines()))
+        keep_ctm, CTM = CTM, None               # (a hub without --ctm: today's looks, no check, no cheat characters)
+        d = race.descriptor().splitlines()
+        check("K7: without --ctm: any look forwarded and taken, no cheat character",
+              "look 0 9" in d and any(x.startswith("slot 0 ") and " cheat 0 " in x for x in d)
+              and call(A, "PUT", "/v1/me/look", {"rider": 4, "cosmetics": [9, 123]})[0] == 200)
+        CTM = keep_ctm
+        A.looks[0] = [7]
+        S.port, S.next_race = port, nxt
         check("no CTM process left", all(g.proc is None or g.proc.poll() is not None
                                          for d in CTM.done for g in d.segments))
+        # the looks' migration (the operator's job) on a scratch state and records file
+        ARGS.state = os.path.join(tmp, "state.json")
+        RECORDS = Records(os.path.join(tmp, "results.db"), "test")
+        check("K7 migration: the store on the scratch records file", ctm_setup(RECORDS) == "")
+        C, D, E = (Account(9300011, "MigC", "discord"), Account(9300012, "MigD", "email"),
+                   Account(9300013, "MigE", "dev"))
+        for a in (C, D, E):
+            a.name_set, a.events = True, queue.Queue()
+            a.looks = [[7, 9], [], [8], [], [], [9]] if a is not D else [[7], [], [], [], [], []]
+        S.accounts = {a.id: a for a in (C, D, E)}
+        check("K7 migration: a dry run changes nothing", ctm_migrate_looks(True) == 0 and C.looks[0] == [7, 9]
+              and CTM.store.meta("ctm_looks_migrated") is None)
+        check("K7 migration: made the template (the new career job), reset the unowned items",
+              ctm_migrate_looks() == 0 and C.looks == [[7], [], [8], [], [], []] and D.looks[0] == [7]
+              and E.looks[0] == [7, 9] and CTM.store.meta("career_new") is not None)
+        check("K7 migration: the notices", (C.notice, D.notice, E.notice)
+              == (LOOKS_NOTICE, "Alpha Tester title unlocked.", ""))
+        with RECORDS.mu:
+            got = RECORDS.db.execute("SELECT account_id FROM unlocks WHERE kind = 'title' AND id = 'alpha-tester' "
+                                     "ORDER BY account_id").fetchall()
+        check(f"K7 migration: Alpha Tester for every tester, not a dev account ({got})",
+              [r[0] for r in got] == [C.id, D.id])
+        m = CTM.store.meta("ctm_looks_migrated") or {}
+        check(f"K7 migration: its record ({m})", (m.get("accounts"), m.get("items_reset"), m.get("marked"))
+              == (2, 2, 2))
+        with open(ARGS.state) as f:
+            kept = {a["id"]: a for a in json.load(f)["accounts"]}
+        check("K7 migration: the state file keeps the looks and the notice",
+              kept[C.id]["looks"][0] == [7] and kept[C.id].get("notice") == LOOKS_NOTICE and E.id not in kept)
+        check("K7 migration: a second run refused", ctm_migrate_looks() == 1)
+        C.looks[0] = [7, 9]
+        check("K7 migration: --force runs again (the title kept once)", ctm_migrate_looks(force=True) == 0
+              and C.looks[0] == [7] and (CTM.store.meta("ctm_looks_migrated") or {}).get("marked") == 0)
+        check("K7: GET /v1/me carries the notice; DELETE /v1/me/notice clears it",
+              call(C, "GET", "/v1/me")[1]["me"].get("notice") == LOOKS_NOTICE
+              and call(C, "DELETE", "/v1/me/notice")[0] == 200 and C.notice == ""
+              and not call(C, "GET", "/v1/me")[1]["me"].get("notice"))
     finally:
         sys.stdout = real
         for k, v in saved.items():
@@ -21976,7 +22428,10 @@ def career_self_test():  # noqa: C901
     print("career self-test passed (round K4: career_rec's summary and completion, the store's chain and refusals, a "
           "solo session world -> Transport -> world -> event -> world -> crash -> continue -> Quit, the pool's cap, "
           "the career file; round K5: the status feature, a Transport to an event; round K6: the lodge's orders, the shop "
-          "job's result stored on the career's hash, its refusal, the next segment from the shop's career)")
+          "job's result stored on the career's hash, its refusal, the next segment from the shop's career; round K7: "
+          "looks and uber tricks checked against the online career, the forward filter, equip orders, the online "
+          "cheat character in the descriptor, today's behaviour without --ctm, the looks' migration on a scratch "
+          "state and records file, the notice)")
     return 0
 
 
@@ -22856,6 +23311,10 @@ def main():
     ap.add_argument("--social", choices=("on", "off"), default="on",
                     help="round S1 (SOCIAL.md 7.7): friends, blocks and presence (off: the social calls answer 503 "
                          "social_off and /v1/status's features lack social)")
+    ap.add_argument("--ctm-migrate-looks", action="store_true",
+                    help="round K7: the looks' migration when online CTM ships (the hub stopped; --state, --records, "
+                         "--exe for the new career template; --dry-run; --force to run it again)")
+    ap.add_argument("--force", action="store_true", help="round K7: with --ctm-migrate-looks, run it again")
     ap.add_argument("--self-test", action="store_true")
     # round AH: the alpha hub (notes/online/ALPHA.md section 4)
     ap.add_argument("--alpha", action="store_true",
@@ -23010,6 +23469,19 @@ def main():
         RECORDS = Records(path, ARGS.records_epoch, ARGS.records_epoch_label)
         boards_refresh()
         return xp_rebuild(RECORDS, ARGS.dry_run, {a.id: a.name for a in S.accounts.values()})
+    if ARGS.ctm_migrate_looks:                  # round K7: offline (the hub stopped)
+        path = ARGS.records or (os.path.join(os.path.dirname(os.path.abspath(ARGS.state)), "results.db")
+                                if ARGS.state else "")
+        if not ARGS.state or not os.path.isfile(ARGS.state) or not path or not os.path.isfile(path):
+            ap.error("--ctm-migrate-looks: --state FILE and --records FILE (or results.db beside the state)")
+        if ARGS.exe:
+            ARGS.exe = os.path.abspath(ARGS.exe)
+        load_state()
+        RECORDS = Records(path, ARGS.records_epoch, ARGS.records_epoch_label)
+        why = ctm_setup(RECORDS) if ARGS.exe else ctm_setup_store(RECORDS)
+        if why:
+            ap.error(why)
+        return ctm_migrate_looks(ARGS.dry_run, ARGS.force)
     if ARGS.records_dump is not None:           # round LB1: offline, read-only
         path = ARGS.records or (os.path.join(os.path.dirname(os.path.abspath(ARGS.state)), "results.db")
                                 if ARGS.state else "")

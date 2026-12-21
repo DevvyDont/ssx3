@@ -18,6 +18,7 @@
 
 #define SKIP_ASM 1
 #define HOST 1
+#include "be/beintbagt.h"
 #include "be/bedbbolt.h"
 #include "be/bedbprofile.h"
 #include "be/beintbolt.h"
@@ -132,7 +133,40 @@ void ListStore(cBECharProfileDB* r, int c, int store)
     HostLog("ctm", "shop list: %d items for sale in store %d", listed, store);
 }
 
+/** Round K7: grab @p grab's entry in record @p r's trick choices (mTrickChoices: {first, second, for sale, offered}). */
+unsigned char* Tricks(cBECharProfileDB* r, int grab)
+{
+    return (unsigned char*)r->mTrickChoices + grab * 6;
+}
+
+unsigned short Mask(const unsigned char* e, int at)
+{
+    return (unsigned short)(e[at] | e[at + 1] << 8);
+}
+
 } // namespace
+
+extern "C" int PcCtmUberGrab(int g)
+{
+    static const int kGrab[6] = {kGrabButtons_L2, kGrabButtons_L1, kGrabButtons_R1, kGrabButtons_R2,
+                                 kGrabButtons_L2L1, kGrabButtons_R1R2};
+    return g >= 0 && g < 6 ? kGrab[g] : -1;
+}
+
+extern "C" int PcCtmCheatOwned(const void* record, int c)
+{
+    const cBECharProfileDB* r = (const cBECharProfileDB*)record;
+    const int bit = c - 10;                     // (cBERewardInterface::isCheatCharOwned: isRewardOwned(bit - 10))
+    return bit >= 0 && bit < 24 && (r->mRewards.bCheatChars[bit / 8] >> (bit % 8) & 1);
+}
+
+extern "C" int PcCtmOrderEquipOnly(const PcCtmOrder* o)
+{
+    for (int a = 0; a < 7; a++)
+        if (o->points[a])
+            return 0;
+    return !o->numBuy && !o->numBuyUber;
+}
 
 extern "C" int PcCtmShopStore(int lastHub)
 {
@@ -202,6 +236,25 @@ extern "C" int PcCtmOrderParse(const char* text, PcCtmOrder* o, char* err, int e
             if (end == v || *end || id < 0 || id > 65535 || o->numBuy >= kPcCtmShopBuyMax)
                 return Refuse(err, errSize, "line %d: buy <id> (at most %d)", line, kPcCtmShopBuyMax);
             o->buy[o->numBuy++] = (int)id;
+        } else if (!strcmp(key, "uber") || !strcmp(key, "buyuber")) {      // round K7
+            long g = strtol(v, &end, 10), u = end ? strtol(end, &end, 10) : -1;
+            const bool buy = key[0] == 'b';
+            if (!end || *end || g < 0 || g > 5 || u < 0 || u > 15 || (!buy && o->uberSet[g])
+                || (buy && o->numBuyUber >= (int)(sizeof o->buyUber / sizeof o->buyUber[0])))
+                return Refuse(err, errSize, "line %d: %s <0-5> <0-15>%s", line, key, buy ? "" : ", once each");
+            if (buy) {
+                o->buyUber[o->numBuyUber][0] = (int)g;
+                o->buyUber[o->numBuyUber++][1] = (int)u;
+            } else {
+                o->uberSet[g] = 1;
+                o->uber[g] = (int)u;
+            }
+        } else if (!strcmp(key, "cheat")) {                                 // round K7
+            long c = strtol(v, &end, 10);
+            if (end == v || *end || o->cheatSet || !(c == 0 || (c >= 10 && c < 34)))
+                return Refuse(err, errSize, "line %d: cheat 0 or 10-33, once", line);
+            o->cheatSet = 1;
+            o->cheat = (int)c;
         } else if (!strcmp(key, "worn")) {
             if (o->wornSet)
                 return Refuse(err, errSize, "line %d: one worn line", line);
@@ -244,8 +297,11 @@ extern "C" int PcCtmShopApply(const PcCtmOrder* o, char* why, int whySize)
     memcpy(sStats, cBEStatInterface_currentStat, sizeof sStats);
     int ok = 1;
     const int store = PcCtmShopStore(r->locLastHub);
+    const bool lodge = !PcCtmOrderEquipOnly(o) || o->station >= 0;    // round K7: an equip order needs no lodge
     // the lodge: a station's (the session parks at one; the hub checks that), its store and the store's peak
-    if (r->locLastHub < kLOCATION_HUB_A || r->locLastHub > kLOCATION_HUB_E)
+    if (!lodge)
+        ;
+    else if (r->locLastHub < kLOCATION_HUB_A || r->locLastHub > kLOCATION_HUB_E)
         ok = Refuse(why, whySize, "the rider's last station is location %d, no lodge", r->locLastHub);
     else if (o->station >= 0 && o->station != r->locLastHub)
         ok = Refuse(why, whySize, "the rider's last station is location %d, the order's lodge %d", r->locLastHub,
@@ -285,6 +341,43 @@ extern "C" int PcCtmShopApply(const PcCtmOrder* o, char* why, int whySize)
                 bolts->buyBolt(0, c, id, 1);
         }
     }
+    // round K7: uber tricks bought (the uber-trick screen's buy, cFEStateUberTrick::onWidgetEvent / onPopupEvent: an
+    // offered variant still for sale whose price the money covers; then reduceMoney and clearUberForSale with the
+    // interface's submit: here on the record itself, the staged copy's source)
+    for (int i = 0; ok && i < o->numBuyUber; i++) {
+        const int g = o->buyUber[i][0], v = o->buyUber[i][1], grab = PcCtmUberGrab(g);
+        unsigned char* e = Tricks(r, grab);
+        if (v < 2 || v >= kGrabDB[grab].numUbers || !(Mask(e, 4) >> v & 1))
+            ok = Refuse(why, whySize, "uber %d variant %d: not offered to this rider", g, v);
+        else if (!(Mask(e, 2) >> v & 1))
+            ok = Refuse(why, whySize, "uber %d variant %d: owned already", g, v);
+        else if (r->mMoney < (int)kGrabDB[grab].ubers[v].cost)
+            ok = Refuse(why, whySize, "uber %d variant %d: $%d, too little money ($%d)", g, v,
+                        (int)kGrabDB[grab].ubers[v].cost, r->mMoney);
+        else {
+            econ->reduceMoney(0, c, (int)kGrabDB[grab].ubers[v].cost);
+            const unsigned short m = (unsigned short)(Mask(e, 2) & ~(1 << v));
+            e[2] = (unsigned char)m;
+            e[3] = (unsigned char)(m >> 8);
+        }
+    }
+    // round K7: the chosen uber tricks (the uber-trick screen's equip: an offered variant no longer for sale, through
+    // setSuperUberVar and submit: the entry's second byte); the record's own choice may stay
+    for (int g = 0; ok && g < 6; g++) {
+        if (!o->uberSet[g])
+            continue;
+        const int grab = PcCtmUberGrab(g), v = o->uber[g];
+        unsigned char* e = Tricks(r, grab);
+        if (v == e[1])
+            continue;
+        if (v < 2 || v >= kGrabDB[grab].numUbers || !(Mask(e, 4) >> v & 1) || (Mask(e, 2) >> v & 1))
+            ok = Refuse(why, whySize, "uber %d variant %d: not owned", g, v);
+        else
+            e[1] = (unsigned char)v;
+    }
+    // round K7: the chosen cheat character (Rider Details' cheat character list: the ones the record owns)
+    if (ok && o->cheatSet && o->cheat && !PcCtmCheatOwned(r, o->cheat))
+        ok = Refuse(why, whySize, "cheat character %d: not owned by this rider", o->cheat);
     // the worn set (the equip screen's toggleSelectedItem: trySetBoltVisible, then storeVisibleFlags)
     if (ok && o->wornSet) {
         for (int i = 0; ok && i < o->numWorn; i++) {
@@ -387,10 +480,37 @@ extern "C" void PcCtmShopJob(const unsigned char* profile0)
         HostLog("ctm", "shop refused: %s", why);
         exit(4);
     }
-    // the result: profile 0's records as a career (each +0x288 zero), the base's ext unchanged
+    // the result: profile 0's records as a career (each +0x288 zero), the base's ext (round K7: with the chosen cheat
+    // character in its "cheats": ten ids, 0 none)
     memcpy(c->records, cBELibrary_profileLib[0], sizeof c->records);
     for (int i = 0; i < kPcCtmRecords; i++)
         memset(c->records[i] + kPcCtmBoltsMapAt, 0, 4);
+    if (sOrder.cheatSet) {
+        int ids[kPcCtmRecords] = {0}, len = 0;
+        const char* had = PcCtmExtGet(c, "cheats", &len);
+        char buf[96];
+        if (had && len < (int)sizeof buf) {
+            memcpy(buf, had, (size_t)len);
+            buf[len] = 0;
+            int k = 0;
+            for (char* q = buf; k < kPcCtmRecords && *q; k++) {
+                char* e = 0;
+                long id = strtol(q, &e, 10);
+                if (e == q)
+                    break;
+                ids[k] = id >= 10 && id < 34 ? (int)id : 0;
+                q = e;
+            }
+        }
+        ids[sOrder.character] = sOrder.cheat;
+        int n = 0;
+        for (int k = 0; k < kPcCtmRecords; k++)
+            n += snprintf(buf + n, sizeof buf - (size_t)n, "%s%d", k ? " " : "", ids[k]);
+        if (!PcCtmExtSet(c, "cheats", buf)) {
+            HostLog("ctm", "shop refused: the career's ext is full");
+            exit(4);
+        }
+    }
     PcCtmCareerHash(c);
     PcCtmCommitInfo out;
     memset(&out, 0, sizeof out);
@@ -413,8 +533,13 @@ extern "C" void PcCtmShopJob(const unsigned char* profile0)
     for (int a = 0; a < 7; a++)
         pts += sOrder.points[a];
     // the hub's line (tools/online/hub_stub.py reads it): the fields first, then the summary
+    int ubers = 0;
+    for (int g = 0; g < 6; g++)
+        ubers += sOrder.uberSet[g];
     HostLog("ctm", "shop ok base %s hash %s file %s character %d; money $%d (%+d), attribute points %d (+%d), items "
-            "bought %d, worn %s", hex, hash, opath, sOrder.character, r->mMoney, r->mMoney - money0, Points(r), pts,
-            bought, sOrder.wornSet ? "set" : "unchanged");
+            "bought %d, worn %s, uber tricks bought %d, chosen %s, cheat %s%s", hex, hash, opath, sOrder.character,
+            r->mMoney, r->mMoney - money0, Points(r), pts, bought, sOrder.wornSet ? "set" : "unchanged",
+            sOrder.numBuyUber, ubers ? "set" : "unchanged", sOrder.cheatSet ? "set" : "unchanged",
+            PcCtmOrderEquipOnly(&sOrder) ? " (an equip order)" : "");
     exit(0);
 }

@@ -496,7 +496,7 @@ enum { kItemMax = 64, kRequestMax = 32 };
 struct Item {
     enum Kind { kReply = 1, kStatus, kMe, kQueue, kMatch, kRace, kLobby, kGone, kResults, kVote, kAuth, kBoards,
                 kBoard, kBests, kProfile, kSocialMark, kPartyMark, kRecent, kReplay, kReplays, kMatchVote,
-                kMatchCancelled, kCareer, kCtm } kind;
+                kMatchCancelled, kCareer, kCtm, kCareerOrder } kind;
     PcHubRequest req;
     int error;
     char text[kPcHubTextMax];
@@ -794,6 +794,7 @@ struct HttpBackend : public PcHubBackend {
             case Item::kMatchVote: out.matchVote(it.u.match, it.matchKind); break;     // round TV2
             case Item::kMatchCancelled: out.matchCancelled(it.matchKind, it.text); break;
             case Item::kCareer: out.career(it.u.career); break;        // round K5
+            case Item::kCareerOrder: out.careerOrder(); break;          // round K7
             case Item::kCtm: out.ctm(it.u.ctm); memset(&it.u.ctm, 0, sizeof it.u.ctm); break;
             default: break;
             }
@@ -994,6 +995,7 @@ struct HttpBackend : public PcHubBackend {
         it.u.me.activeRace = d.num(o, "active_race", 0);
         it.u.me.activeSpectate = d.flag(o, "active_spectate");     // round SV2: Watch again
         it.u.me.nameSet = nameSet = d.num(o, "name_set", 1) != 0;  // round H5 (a stub without it: named)
+        d.str(o, "notice", it.u.me.notice, sizeof it.u.me.notice);  // round K7: the looks' migration's notice
         d.str(o, "account", it.u.me.account, sizeof it.u.me.account);
         snprintf(it.text, sizeof it.text, "%s", it.u.me.name);
         int pt = d.get(o, "party");         // round S3: your party (null: none; SOCIAL.md 7.2)
@@ -1254,13 +1256,23 @@ struct HttpBackend : public PcHubBackend {
         memset(hex, 0, sizeof hex);
     }
     /** Round K5: GET /v1/me/career's `career` (null before the first session). */
-    void career(const Doc& d, int o)
+    void career(const Doc& d, int o, int root)
     {
         Item& it = push(Item::kCareer);
         PcHubCareer& c = it.u.career;
         c.known = true;
         for (int i = 0; i < kPcHubCharacters; i++)
             c.completion[i] = -1;
+        c.making = d.flag(root, "making");      // round K7: the career being made; the last equip order
+        int eo = d.get(root, "order");
+        if (eo >= 0 && d.n[eo].type == Node::kObj) {
+            char st[16] = "";
+            c.equipId = d.num(eo, "id", 0);
+            d.str(eo, "state", st, sizeof st);
+            c.equipState = !strcmp(st, "running") ? kPcHubCtmOrderRunning : !strcmp(st, "done") ? kPcHubCtmOrderDone
+                           : !strcmp(st, "refused") ? kPcHubCtmOrderRefused : kPcHubCtmOrderNone;
+            d.str(eo, "why", c.equipWhy, sizeof c.equipWhy);
+        }
         if (d.n[o].type != Node::kObj)
             return;                             // (null: no career yet)
         c.has = true;
@@ -2039,7 +2051,9 @@ struct HttpBackend : public PcHubBackend {
         if ((o = d.get(root, "social")) >= 0)      // round S3: friends.updated, a social call's snapshot
             social(d, o);
         if ((o = d.get(root, "career")) >= 0)      // round K5: GET /v1/me/career
-            career(d, o);
+            career(d, o, root);
+        else if (d.get(root, "order") >= 0 && d.get(root, "session") < 0)
+            push(Item::kCareerOrder);               // round K7: an equip order's answer (running): ask again
         if ((o = d.get(root, "session")) >= 0)     // round K5: career.segment, career.session, the session calls'
             ctm(d, o);
         if ((o = d.get(root, "party")) >= 0) {     // round S3: party.updated, a party call's, a join's
@@ -2727,6 +2741,11 @@ struct HttpBackend : public PcHubBackend {
             snprintf(path, sizeof path, "/v1/career/orders");
             snprintf(body, sizeof body, "%s", r.order[0] == '{' ? r.order : "{}");
             break;
+        case kPcHubReqCareerMake: snprintf(path, sizeof path, "/v1/me/career"); break;     // round K7
+        case kPcHubReqNoticeSeen:
+            method = "DELETE", hasBody = false;
+            snprintf(path, sizeof path, "/v1/me/notice");
+            break;
         case kPcHubReqCareerFile: {         // (a hash keeps to hex digits: nothing to escape)
             method = "GET", hasBody = false;
             bool hex = strlen(r.career) == 64;
@@ -2889,6 +2908,8 @@ struct HttpBackend : public PcHubBackend {
             it.u.goneType = type[6] == 'k' ? kPcHubLobbyKicked : type[6] == 'l' ? kPcHubLobbyLeft : kPcHubLobbyClosed;
             d.str(0, "reason", it.text, sizeof it.text);
             lobbyId = 0;
+        } else if (!strcmp(type, "career.order")) {        // round K7: an equip order ended, or the career made
+            push(Item::kCareerOrder);
         } else if (!strcmp(type, "match.cancelled")) {     // round TV2 (HUB.md 63.3): the vote closed
             Item& it = push(Item::kMatchCancelled);
             it.matchKind = d.num(0, "match_id", 0);

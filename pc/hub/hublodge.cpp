@@ -25,7 +25,11 @@
 #include "be/bedbbolt.h"
 #include "be/bedbprofile.h"
 #include "be/beinterface.h"
+#include "be/beintbagt.h"
 #include "be/beintbolt.h"
+#include "be/beintnewrace.h"
+#include "be/beintplayer.h"
+#include "be/beintsavefile.h"
 #include "fe/fecustom.h"
 #include "fe/fereal.h"
 #include "fe/feridermanager.h"
@@ -39,6 +43,7 @@
 #include "../ctm/record.h"
 #include "../ctm/shop.h"
 #include "../../host/plat/hostlog.h"
+#include "../../host/plat/savefs.h"
 
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
@@ -52,6 +57,8 @@ int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENew
 extern "C" int cBENewPlayerInterface_getPlayerCtrlID(void* iface, int rider);
 extern "C" signed char cBENewPlayerInterface_getPlayerCheatCharID(void* iface, int rider);
 extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* iface, int rider, int id);
+extern "C" void cBENewPlayerInterface_setPlayerName(void* self, int a1, const char* name);
+extern "C" char* cBENewPlayerInterface_getPlayerName(void* self, int a1);
 extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, int a3);
 extern "C" void cFECustom_setPlayerCtrlMask(void* self, int rider, unsigned char mask);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
@@ -59,7 +66,11 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 extern tBEStatDB cBEStatInterface_currentStat[][10];
 extern int gInLodge;                        // main: the lodge's screens go back to the lodge while set
+extern unsigned char cBEBAGTInterface_stagedTricks[];   // be/beintbagt, [3][10] records of 0x1FE: the ubers' working
+                                                        // copy (the uber-trick screen edits it, submit copies it out)
 const PcCtmCareer* PcHubCtmCareerCached(const char* hash);     // pc/hub/hubctm.cpp
+int PcHubCtmCheatOf(const PcCtmCareer* c, int character);       // (round K7)
+int PcHubCtmCachePath(const char* hash, char* out, int size);
 
 namespace {
 
@@ -70,8 +81,15 @@ enum {
     kRecords = 10
 };
 
+enum { kModeLodge = 0, kModeCustomize = 1 };   ///< round K7: the lodge, or Customize on the online record
+enum { kTrickBytes = 0x1FE, kTricksAll = 3 * 10 * kTrickBytes };
+
 struct Lodge {
     bool on;
+    int mode;                               ///< round K7: kModeLodge or kModeCustomize
+    int gamePath0;                          ///< round K7: newRace.cGamePath before (the uber-trick screen's buy rule)
+    int cheatStart;                         ///< round K7: the career's chosen cheat character as opened
+    char name0[16];                         ///< round K7: player 1's name before (Rider Details can edit it)
     cUIEngine* engine;
     int character;
     char base[65];                          ///< the career the lodge opened on
@@ -92,6 +110,8 @@ struct Lodge {
 unsigned char gSaved[kRecords][kPcCtmRecordBytes] __attribute__((aligned(16)));    ///< player 1's offline profile
                                                                                     ///< while the lodge is up
 tBEStatDB gSavedStats[3][10];
+unsigned char gSavedTricks[kTricksAll];    ///< round K7: the staged uber tricks, put back byte for byte
+unsigned char gSavedPlayer0[sizeof(cBEPlayerDB)];  ///< round K7: player 1's player row (the profile save's name, flag)
 
 void* NewPlayer() { return cBE_getInterface_Fv(cBE_getBE(), 1); }
 
@@ -106,16 +126,29 @@ void Restore()
 {
     memcpy(cBELibrary_profileLib[0], gSaved, sizeof gSaved);
     memcpy(cBEStatInterface_currentStat, gSavedStats, sizeof gSavedStats);
+    memcpy(cBEBAGTInterface_stagedTricks, gSavedTricks, sizeof gSavedTricks);     // round K7
+    memcpy(&cBELibrary_playerDB[0], gSavedPlayer0, sizeof gSavedPlayer0);
+    cBENewRaceInterface_newRace.cGamePath = (signed char)gL.gamePath0;
     void* np = NewPlayer();
     cBENewPlayerInterface_setPlayerCtrlID(np, 0, gL.ctrl0);
     cBENewPlayerInterface_setPlayerCharID(np, 0, gL.character0);
     cBENewPlayerInterface_setPlayerCheatCharID(np, 0, gL.cheat0);
+    cBENewPlayerInterface_setPlayerName(np, 0, gL.name0);
     cFECustom_setPlayerCtrlMask(gL.engine->mpCustom, 0, gL.mask0);
     gInLodge = gL.inLodge0;
     gL.on = false;
     const bool same = !memcmp(cBELibrary_profileLib[0], gSaved, sizeof gSaved)
-                      && !memcmp(cBEStatInterface_currentStat, gSavedStats, sizeof gSavedStats);
-    HostLog("hub", "lodge: the offline profile put back (%s)", same ? "byte for byte" : "DIFFERS");
+                      && !memcmp(cBEStatInterface_currentStat, gSavedStats, sizeof gSavedStats)
+                      && !memcmp(cBEBAGTInterface_stagedTricks, gSavedTricks, sizeof gSavedTricks)
+                      && !memcmp(&cBELibrary_playerDB[0], gSavedPlayer0, sizeof gSavedPlayer0);
+    HostLog("hub", "%s: the offline profile put back (%s)", gL.mode == kModeCustomize ? "customize" : "lodge",
+            same ? "byte for byte" : "DIFFERS");
+}
+
+/** Round K7: grab @p grab's trick entry of record @p r (mTrickChoices: first, second choice, for sale, offered). */
+const unsigned char* Tricks(const cBECharProfileDB* r, int grab)
+{
+    return (const unsigned char*)r->mTrickChoices + grab * 6;
 }
 
 /**
@@ -141,6 +174,24 @@ int OrderJson(const cBECharProfileDB* was, const cBECharProfileDB* now, int c, c
     const signed char* a0 = &was->statDB.cSpeed;
     const signed char* a1 = &now->statDB.cSpeed;
     int k = 0;
+    // round K7: the uber tricks bought (an offered variant no longer for sale) and the chosen ones, the cheat character
+    char ubers[160] = "";
+    int nu = 0, ku = 0, uberChanged = 0;
+    for (int g = 0; g < 6; g++) {
+        const unsigned char* e0 = Tricks(was, PcCtmUberGrab(g));
+        const unsigned char* e1 = Tricks(now, PcCtmUberGrab(g));
+        const unsigned short sale0 = (unsigned short)(e0[2] | e0[3] << 8), sale1 = (unsigned short)(e1[2] | e1[3] << 8);
+        for (int v = 2; v < 16; v++)
+            if ((sale0 >> v & 1) && !(sale1 >> v & 1))
+                ku += snprintf(ubers + ku, sizeof ubers - (size_t)ku, "%s[%d,%d]", nu++ ? "," : "", g, v);
+        uberChanged |= e0[1] != e1[1];
+    }
+    // (the player table itself: Rider Details' cheat character select sets it and submits; an interface discard
+    // meanwhile refreshes the staged copy from it)
+    const int cheat = cBELibrary_playerDB[0].cCheatCharacterID;
+    const bool cheatChanged = cheat != gL.cheatStart;
+    if (gL.mode == kModeCustomize && nu)
+        return HostLog("hub", "customize: an uber trick bought outside a lodge: no order"), -1;
     Put(out, size, &k, "{\"character\":%d,\"base\":\"%s\",\"attributes\":[", c, gL.base);
     int any = 0;
     for (int i = 0; i < 7; i++) {
@@ -181,10 +232,22 @@ int OrderJson(const cBECharProfileDB* was, const cBECharProfileDB* now, int c, c
                 Put(out, size, &k, "%s%d", nw++ ? "," : "", now->mBolts[b].id);
         Put(out, size, &k, "]");
     }
+    if (nu)
+        Put(out, size, &k, ",\"buy_ubers\":[%s]", ubers);
+    if (uberChanged || nu) {
+        Put(out, size, &k, ",\"ubers\":[");
+        for (int g = 0; g < 6; g++)
+            Put(out, size, &k, "%s%d", g ? "," : "", Tricks(now, PcCtmUberGrab(g))[1]);
+        Put(out, size, &k, "]");
+    }
+    if (cheatChanged)
+        Put(out, size, &k, ",\"cheat\":%d", cheat);
     Put(out, size, &k, "}");
     if (k >= size)
         return HostLog("hub", "lodge: the order is too large (%d bytes): no order", k), -1;
-    return any || nb || wornChanged ? 1 : 0;
+    if (gL.mode == kModeCustomize && (any || nb))
+        return HostLog("hub", "customize: attributes or gear bought outside a lodge: no order"), -1;
+    return any || nb || wornChanged || nu || uberChanged || cheatChanged ? 1 : 0;
 }
 
 /** Leaves the lodge: @p send the order (Return to Game) or not (Quit); the career page next. */
@@ -195,18 +258,72 @@ void Leave(bool send)
     const char* forge = getenv("SSX3_CTM_LODGE_FORGE");
     int o = send ? OrderJson((const cBECharProfileDB*)gL.start, now, gL.character, forge, json, sizeof json) : 0;
     cUIEngine* engine = gL.engine;
+    const int mode = gL.mode;
+    const char* who = mode == kModeCustomize ? "customize" : "lodge";
     Restore();
     PcHubSetBusy(false);
     if (o > 0) {
         gL.sent = PcHubCtmOrder(json);
-        HostLog("hub", "lodge: order sent (request %d, %d bytes)", gL.sent, (int)strlen(json));
-        if (getenv("SSX3_CTM_LODGE_TEST"))  // (a test's log: ids and counts only)
-            HostLog("hub", "lodge: order %s", json);
+        HostLog("hub", "%s: order sent (request %d, %d bytes)", who, gL.sent, (int)strlen(json));
+        if (getenv("SSX3_CTM_LODGE_TEST") || getenv("SSX3_CTM_CUSTOM_TEST"))   // (a test's log: ids and counts)
+            HostLog("hub", "%s: order %s", who, json);
     } else {
-        HostLog("hub", "lodge: %s", !send ? "left (Quit): nothing ordered" : o < 0 ? "left: no order (see above)"
-                                                                               : "left: nothing bought");
+        HostLog("hub", "%s: %s", who, !send ? "left (Quit): nothing ordered" : o < 0 ? "left: no order (see above)"
+                                                                               : "left: nothing changed");
     }
-    engine->mStateStack.push(PcHubNewCareer(engine));
+    if (mode == kModeLodge)
+        engine->mStateStack.push(PcHubNewCareer(engine));
+}
+
+/**
+ * Round K7: the scratch copy of the online record for the lodge or Customize: player 1's offline profile (profile 0's
+ * ten records, the working attributes, the staged uber tricks, player 1's rider, controller, cheat character, name
+ * and pad mask, gInLodge, the game path) put aside byte for byte, career @p c pinned into profile 0 and its uber
+ * tricks staged (the uber-trick screen reads the staged copy), player 1 riding @p character with the career's cheat
+ * character. @return 1, or 0 with @p why
+ */
+int Pin(cUIEngine* engine, int mode, const PcCtmCareer* c, const char* base, int character, char* why, int whySize)
+{
+    char err[200];
+    memcpy(gSaved, cBELibrary_profileLib[0], sizeof gSaved);
+    memcpy(gSavedStats, cBEStatInterface_currentStat, sizeof gSavedStats);
+    memcpy(gSavedTricks, cBEBAGTInterface_stagedTricks, sizeof gSavedTricks);
+    memcpy(gSavedPlayer0, &cBELibrary_playerDB[0], sizeof gSavedPlayer0);
+    if (!PcCtmPinRecords(0, c, err, sizeof err)) {
+        memcpy(cBELibrary_profileLib[0], gSaved, sizeof gSaved);
+        HostLog("hub", "%s: the career does not fit this game's records (%s)", mode ? "customize" : "lodge", err);
+        snprintf(why, whySize, "Your career doesn't fit this game's records.");
+        return 0;
+    }
+    for (int k = 0; k < kRecords; k++)          // (cBEBAGTInterface::discard's copy, profile 0's records)
+        memcpy(cBEBAGTInterface_stagedTricks + k * kTrickBytes, cBELibrary_profileLib[0][k].mTrickChoices,
+               kTrickBytes);
+    gL.on = true;
+    gL.mode = mode;
+    gL.engine = engine;
+    gL.character = character;
+    snprintf(gL.base, sizeof gL.base, "%s", base);
+    memcpy(gL.start, &cBELibrary_profileLib[0][character], sizeof gL.start);
+    void* np = NewPlayer();
+    gL.character0 = cBENewPlayerInterface_getPlayerCharID(np, 0);
+    gL.ctrl0 = cBENewPlayerInterface_getPlayerCtrlID(np, 0);
+    gL.cheat0 = cBENewPlayerInterface_getPlayerCheatCharID(np, 0);
+    const char* nm = cBENewPlayerInterface_getPlayerName(np, 0);
+    snprintf(gL.name0, sizeof gL.name0, "%.12s", nm ? nm : "");
+    gL.mask0 = cFECustom_getPlayerCtrlMask(engine->mpCustom, 0);
+    gL.inLodge0 = gInLodge;
+    gL.gamePath0 = cBENewRaceInterface_newRace.cGamePath;
+    gL.frames = 0;
+    gL.cheatStart = PcHubCtmCheatOf(c, character);
+    // the lodge sells uber tricks on the career's path (0); Customize only equips them (on another path the uber-trick
+    // screen's buy plays the error sound)
+    cBENewRaceInterface_newRace.cGamePath = (signed char)(mode == kModeLodge ? kGAMEPATH_WORLDCIRCUIT
+                                                                             : kGAMEPATH_SINGLEEVENT);
+    cBENewPlayerInterface_setPlayerCtrlID(np, 0, 0);
+    cBENewPlayerInterface_setPlayerCharID(np, 0, character);
+    cBENewPlayerInterface_setPlayerCheatCharID(np, 0, gL.cheatStart);
+    cBELibrary_playerDB[0].cCheatCharacterID = (signed char)gL.cheatStart;     // (the table too: see OrderJson)
+    return 1;
 }
 
 /**
@@ -259,7 +376,6 @@ void TestSteps(const char* t)
 cUIState* PcHubLodgeOpen(cUIEngine* engine, char* why, int whySize)
 {
     const PcHubCtm& s = PcHubGetCtm();
-    char err[200];
     if (gL.on)
         return snprintf(why, whySize, "The lodge is open."), (cUIState*)0;
     if (!s.known || s.state != kPcHubCtmParked || s.stationLocation < 0 || s.stationArg != 4)
@@ -267,32 +383,12 @@ cUIState* PcHubLodgeOpen(cUIEngine* engine, char* why, int whySize)
     const PcCtmCareer* c = PcHubCtmCareerCached(s.career);
     if (!c)
         return snprintf(why, whySize, "Your career is still loading."), (cUIState*)0;
-    memcpy(gSaved, cBELibrary_profileLib[0], sizeof gSaved);
-    memcpy(gSavedStats, cBEStatInterface_currentStat, sizeof gSavedStats);
-    if (!PcCtmPinRecords(0, c, err, sizeof err)) {
-        memcpy(cBELibrary_profileLib[0], gSaved, sizeof gSaved);
-        HostLog("hub", "lodge: the career does not fit this game's records (%s)", err);
-        return snprintf(why, whySize, "Your career doesn't fit this game's records."), (cUIState*)0;
-    }
-    gL.on = true;
-    gL.engine = engine;
-    gL.character = s.character;
-    snprintf(gL.base, sizeof gL.base, "%s", s.career);
+    if (!Pin(engine, kModeLodge, c, s.career, s.character, why, whySize))
+        return (cUIState*)0;
     gL.stationLocation = s.stationLocation;
-    memcpy(gL.start, &cBELibrary_profileLib[0][s.character], sizeof gL.start);
-    void* np = NewPlayer();
-    gL.character0 = cBENewPlayerInterface_getPlayerCharID(np, 0);
-    gL.ctrl0 = cBENewPlayerInterface_getPlayerCtrlID(np, 0);
-    gL.cheat0 = cBENewPlayerInterface_getPlayerCheatCharID(np, 0);
-    gL.mask0 = cFECustom_getPlayerCtrlMask(engine->mpCustom, 0);
-    gL.inLodge0 = gInLodge;
-    gL.frames = 0;
     gL.opens++;
     // the lodge's screens read player 1: the session's rider, its pads (as Setup Character's opener)
     cFECustom_setPlayerCtrlMask(engine->mpCustom, 0, gL.mask0 ? gL.mask0 : (unsigned char)1);
-    cBENewPlayerInterface_setPlayerCtrlID(np, 0, 0);
-    cBENewPlayerInterface_setPlayerCharID(np, 0, s.character);
-    cBENewPlayerInterface_setPlayerCheatCharID(np, 0, 0);
     cFERiderManager_setHumanCharacter(&SSXApp->RealFE->mRiderManager, 0, s.character, 0);
     gInLodge = 1;
     const cBECharProfileDB& r = cBELibrary_profileLib[0][s.character];
@@ -331,6 +427,8 @@ void PcHubLodgeFrame(void)
     if (!gL.on)
         return;
     gL.frames++;
+    if (gL.mode == kModeCustomize)          // round K7: Customize's own screens (its test: at the leave)
+        return;
     const char* t = getenv("SSX3_CTM_LODGE_TEST");
     if (t && *t && gL.frames == kTestFrames)
         TestSteps(t);
@@ -346,13 +444,14 @@ extern "C" int PcHook_ctm_lodge(struct cFEStateLodge* state, struct cUIThing* wi
     if (!gL.on || !widget || event != cUIState::kONNEXT)
         return 0;
     (void)state;
+    if (gL.mode != kModeLodge)
+        return 0;
     switch (widget->mMiscData) {
     case 0:
     case 6:
         HostLog("hub", "lodge: %s", widget->mMiscData == 0 ? "Return to Game" : "Quit");
         Leave(widget->mMiscData == 0);
         return 1;
-    case 4:
     case 5:
     case 7:
     case 8:
@@ -362,15 +461,90 @@ extern "C" int PcHook_ctm_lodge(struct cFEStateLodge* state, struct cUIThing* wi
     }
 }
 
-/** ctm_lodge_item (cFEStateLodge::onWidgetCreate, last): the online lodge hides Rider Details, Music and Save Game. */
+/** ctm_lodge_item (cFEStateLodge::onWidgetCreate, last): the online lodge hides Music and Save Game (round K7: Rider
+ *  Details shows: its uber tricks and cheat characters go in the order). */
 extern "C" void PcHook_ctm_lodge_item(struct cFEStateLodge* state, struct cUIThing* widget)
 {
     (void)state;
     if (!gL.on || !widget)
         return;
     const int h = widget->mHashName;
-    if (h == GetHashValue32("option_4") || h == GetHashValue32("option_5") || h == GetHashValue32("option_5b")) {
+    if (h == GetHashValue32("option_5") || h == GetHashValue32("option_5b")) {
         widget->setStatic(1);
         widget->setVisible(0);
     }
+}
+
+// ---- round K7: Customize on the online record (HUB.md 76) ----
+
+int PcHubOnlineCustomizeOpen(cUIEngine* engine, int character, char* why, int whySize)
+{
+    const PcHubCareer& k = PcHubGetCareer();
+    if (gL.on)
+        return snprintf(why, whySize, "Customize is open."), 0;
+    if (!k.known || !k.has) {
+        if (!k.making)
+            PcHubCtmCareerMake();
+        return snprintf(why, whySize, "Making your online career. Try again in a moment."), 0;
+    }
+    if (k.equipState == kPcHubCtmOrderRunning)
+        return snprintf(why, whySize, "Your last change is still being saved."), 0;
+    const PcCtmCareer* c = PcHubCtmCareerCached(k.hash);
+    if (!c) {
+        char path[kSaveFsPathMax + 80];
+        if (PcHubCtmCachePath(k.hash, path, sizeof path))
+            PcHubCareerFileGet(k.hash, path);
+        return snprintf(why, whySize, "Your career is still loading. Try again in a moment."), 0;
+    }
+    if (!Pin(engine, kModeCustomize, c, k.hash, character, why, whySize))
+        return 0;
+    const cBECharProfileDB& r = cBELibrary_profileLib[0][character];
+    HostLog("hub", "customize: %s on the online career %.12s (money $%d, cheat character %d)",
+            PcHubCharacterName(character), k.hash, r.mMoney, gL.cheatStart);
+    return 1;
+}
+
+int PcHubOnlineCustomizeOn(void) { return gL.on && gL.mode == kModeCustomize; }
+
+int PcHubScratchOwn(const unsigned char** records, const unsigned char** player)
+{
+    if (!gL.on)
+        return 0;
+    *records = &gSaved[0][0];
+    *player = gSavedPlayer0;
+    return 1;
+}
+
+void PcHubOnlineCustomizeLeave(void)
+{
+    if (!PcHubOnlineCustomizeOn())
+        return;
+    const char* t = getenv("SSX3_CTM_CUSTOM_TEST");
+    if (t && *t) {          // (a test: wear:ID, uber:G:V, cheat:C as the screens set them, at Setup Character's back)
+        cBEBoltInterface* bolts = (cBEBoltInterface*)cBE_getInterface_Fv(cBE_getBE(), 9);
+        for (const char* q = t; q && *q;) {
+            int a = 0, b = 0;
+            if (!strncmp(q, "wear:", 5) && bolts->trySetBoltVisible(0, gL.character, atoi(q + 5), 1))
+                bolts->storeVisibleFlags(0, gL.character);
+            else if (sscanf(q, "uber:%d:%d", &a, &b) == 2 && a >= 0 && a < 6)
+                ((unsigned char*)cBELibrary_profileLib[0][gL.character].mTrickChoices)[PcCtmUberGrab(a) * 6 + 1] =
+                    (unsigned char)b;
+            else if (sscanf(q, "cheat:%d", &a) == 1) {    // (as Rider Details' select: the interface, submitted)
+                cBENewPlayerInterface_setPlayerCheatCharID(NewPlayer(), 0, a);
+                cBELibrary_playerDB[0].cCheatCharacterID = (signed char)a;
+            }
+            else if (!strncmp(q, "save", 4)) {  // the game's profile save meanwhile (Options' save): the own profile
+                cBESaveInterface* sv = (cBESaveInterface*)cBE_getInterface_Fv(cBE_getBE(), 5);
+                const unsigned char* b = sv ? (const unsigned char*)sv->generateSaveProfile(0) : 0;
+                const bool own = b && !memcmp(b + 12, gSaved, sizeof gSaved);
+                const bool online = b && !memcmp(b + 12, cBELibrary_profileLib[0], sizeof gSaved);
+                HostLog("hub", "customize: test: the profile save holds %s", own && !online
+                        ? "the player's own profile 0: ok" : online ? "THE ONLINE CAREER: FAILED" : "other bytes: FAILED");
+            }
+            q = strchr(q, ',');
+            q = q ? q + 1 : 0;
+        }
+        HostLog("hub", "customize: test steps \"%s\" applied", t);
+    }
+    Leave(true);
 }

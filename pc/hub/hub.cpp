@@ -587,6 +587,11 @@ struct Client : public PcHubSink {
             HostLog("hub", "me: race %d is over (its results are in): no Rejoin", me_.activeRace);
             me_.activeRace = 0;
         }
+        if (m.notice[0]) {              // round K7: a one-time notice (the looks' migration): shown, then gone
+            HostLog("hub", "me: a notice from the hub: %s", m.notice);
+            PcHubToastNow(m.notice, kPcUiToneInfo);
+            PcHubNoticeSeen();
+        }
         add(kPcHubMeChanged, 0, 0, 0, m.name);
     }
     virtual void queue(const PcHubQueue& q)
@@ -679,8 +684,21 @@ struct Client : public PcHubSink {
     {
         if (!career_.known || career_.has != c.has || strcmp(career_.hash, c.hash))
             HostLog("hub", "career: %s", c.has ? c.hash : "none yet");
+        if (c.equipId && (c.equipId != career_.equipId || c.equipState != career_.equipState)) {
+            HostLog("hub", "career: equip order %d %s%s%s", c.equipId, c.equipState == kPcHubCtmOrderRunning
+                    ? "running" : c.equipState == kPcHubCtmOrderDone ? "done" : "refused",
+                    c.equipWhy[0] ? ": " : "", c.equipWhy);     // round K7
+            if (career_.known && c.equipId == career_.equipId && c.equipState != kPcHubCtmOrderRunning)
+                PcHubToastNow(c.equipState == kPcHubCtmOrderDone ? "Customize saved." : "Customize not saved.",
+                              c.equipState == kPcHubCtmOrderDone ? kPcUiToneInfo : kPcUiToneBad);
+        }
         career_ = c;
         add(kPcHubCareerChanged, 0, 0, 0, "");
+    }
+    virtual void careerOrder()          // round K7: career.order, or an equip order's answer: the career again
+    {
+        HostLog("hub", "career: an order's news: the career asked again");
+        PcHubCareerFetch();
     }
     /** Round K5: the CTM session (career.segment, career.session, a call's answer); a live segment to the hand-off. */
     virtual void ctm(const PcHubCtm& s)
@@ -3045,9 +3063,15 @@ void PcHubLooksFill(PcHubRiders* r)
 
 void PcHubUbersFill(const PcHubRiders* r, unsigned char out[kPcHubSlots][kPcHubUberGrabs])
 {
-    for (int i = 0; i < kPcHubSlots; i++)
-        PcRaceOwnUbers(r->rank[i].character, out[i]);
+    for (int i = 0; i < kPcHubSlots; i++) {
+        if (PcHubCtmLooksOnline())          // round K7: the online career's (none yet: the defaults)
+            PcHubCtmUbersOf(r->rank[i].character, out[i]);
+        else
+            PcRaceOwnUbers(r->rank[i].character, out[i]);
+    }
 }
+int PcHubCtmCareerMake(void) { return Simple(kPcHubReqCareerMake); }
+int PcHubNoticeSeen(void) { return Simple(kPcHubReqNoticeSeen); }
 
 void PcHubDefaultRiders(PcHubRiders* r)
 {

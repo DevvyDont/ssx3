@@ -22,7 +22,8 @@ career-<seq>-s<slot>.ssx3car in SSX3_CAREER_OUT. The hub (round K4) stores caree
                                                             T: a new career job's totals line (the completion)
 
 Round K4: summary_of() is the hub's careers.summary (the store's JSON per character: money, attributes, gear owned and
-worn, medals, best scores, collectibles, Big Challenges, peaks, completion); totals_of() reads the new career job's
+worn, medals, best scores, collectibles, Big Challenges, peaks, completion; round K7: the uber tricks chosen and owned,
+the cheat characters owned and the one chosen); totals_of() reads the new career job's
 "[ctm] totals ..." line (each location's peak, collectibles and Big Challenges: the game's tables, read at runtime:
 the hub keeps them in its records file, never in git).
 
@@ -175,6 +176,44 @@ def completion(rec: bytes, totals: dict | None):
     return 100 if pct == 100.0 else min(int(pct), 99) if pct >= 99.0 else int(pct)
 
 
+UBER_GRABS = (0, 1, 2, 3, 4, 9)  # round DS / K7: the grabs with ubers (kGrabButtons L2, L1, R1, R2, L2+L1, R1+R2)
+UBER_VARIANTS = (6, 6, 6, 6, 11, 11)    # kGrabDB's numUbers of each (the store offers 2 .. n - 1)
+TRICKS = 0xBE6                  # mTrickChoices: 85 six-byte grab entries {first, second choice, for sale, offered}
+REWARDS = 0xF30                 # mRewards (tRewardBits); its bCheatChars at +0x27: bit id - 10 (cBERewardInterface)
+CHEAT_FIRST, CHEAT_BITS = 10, 24
+
+
+def ubers_of(rec: bytes) -> dict:
+    """Round K7: the record's uber tricks (cBEBAGTInterface's view of mTrickChoices): each uber grab's chosen
+    second-tier variant (the entry's second byte: chooseUberVar, setSuperUberVar) and the variants it owns (offered,
+    isUberOffered's mask at +4, and no longer for sale, isUberForSale's at +2: the uber-trick store's equip rule)."""
+    chosen, owned = [], []
+    for g, n in zip(UBER_GRABS, UBER_VARIANTS):
+        _, second, sale, offered = struct.unpack_from("<BBHH", rec, TRICKS + 6 * g)
+        chosen.append(second)
+        owned.append([v for v in range(2, n) if offered >> v & 1 and not sale >> v & 1])
+    return {"chosen": chosen, "owned": owned}
+
+
+def cheats_of(rec: bytes) -> list:
+    """Round K7: the cheat characters this character owns (cBERewardInterface::isCheatCharOwned: bCheatChars' bit
+    id - 10), as ids."""
+    bits = rec[REWARDS + 0x27:REWARDS + 0x27 + 3]
+    return [CHEAT_FIRST + b for b in range(CHEAT_BITS) if bits[b // 8] >> (b % 8) & 1]
+
+
+def cheat_choices(ext: dict | None) -> list:
+    """Round K7: each character's chosen cheat character (the ext's "cheats": ten ids, 0 none; the shop job's equip
+    order writes it, checked against the record's owned ones), [0] * 10 when absent or malformed."""
+    v = (ext or {}).get("cheats", "").split()
+    try:
+        out = [int(x) for x in v]
+    except ValueError:
+        return [0] * RECORDS
+    return out if len(out) == RECORDS and all(x == 0 or CHEAT_FIRST <= x < CHEAT_FIRST + CHEAT_BITS for x in out) \
+        else [0] * RECORDS
+
+
 def character_summary(rec: bytes, totals: dict | None = None) -> dict:
     """One character's record as the hub's summary keeps it (CTM3_TECH.md 6.3)."""
     money, earned = struct.unpack_from("<iI", rec, 0xAC4)
@@ -198,7 +237,7 @@ def character_summary(rec: bytes, totals: dict | None = None) -> dict:
     out = {"money": money, "earned": earned,
            "attributes": dict(zip(ATTRIBUTES, struct.unpack_from("<7b", rec, 0xBDF))),
            "owned": owned, "worn": worn,
-           "ubers": hashlib.sha256(rec[0xBE6:0xBE6 + 0x1FE]).hexdigest()[:16],    # (not decoded: CTM3_TECH 6.3)
+           "ubers": ubers_of(rec), "cheats": cheats_of(rec),
            "medals": medals, "scores": scores, "collectibles": flakes, "collectibles_total": sum(flakes),
            "big_challenges": missions, "peak2": not peak_flags & PEAK2_LOCKED, "peak3": not peak_flags & PEAK3_LOCKED,
            "last_hub": last_hub, "visited": "%08x" % struct.unpack_from("<I", rec, 0xACC)[0],
@@ -217,9 +256,12 @@ def character_summary(rec: bytes, totals: dict | None = None) -> dict:
 def summary_of(records: bytes, ext: dict | None = None, totals: dict | None = None) -> dict:
     """The hub's careers.summary (round K4): each character's (character_summary, by name) and the ext's values."""
     assert len(records) == CAREER
-    return {"format": FORMAT, "ext": dict(ext or {}),
-            "characters": {CHARACTERS[r].lower(): character_summary(records[r * RECORD:(r + 1) * RECORD], totals)
-                           for r in range(RECORDS)}}
+    chars = {CHARACTERS[r].lower(): character_summary(records[r * RECORD:(r + 1) * RECORD], totals)
+             for r in range(RECORDS)}
+    for r, c in enumerate(cheat_choices(ext)):  # round K7: the chosen cheat character, only one the record owns
+        s = chars[CHARACTERS[r].lower()]
+        s["cheat"] = c if c in s["cheats"] else 0
+    return {"format": FORMAT, "ext": dict(ext or {}), "characters": chars}
 
 
 def records_of(path: Path) -> bytes:

@@ -2338,6 +2338,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             setView(kViewLobby, "SSX3_HUB_TEST");
         if (!mDialog && !mSheet && PcHubTestOpen("last"))
             setView(kViewLast, "SSX3_HUB_TEST");
+        if (!mDialog && !mSheet && PcHubTestOpen("customize"))     // round K7: open:customize from here too
+            go(PcHubCustomize(mpEngine, 0, kPcHubFromRidersTab, 0));
         char rider[24];                 // round R3: SSX3_HUB_TEST's open:rider:NAME (me: yours), the profile sheet
         if (!mDialog && !mSheet && !PcHubProfileSheetShown() && PcHubTestOpenArg("rider", rider, sizeof rider))
             PcHubProfileSheetOpen(strcmp(rider, "me") ? rider : 0, "SSX3_HUB_TEST");

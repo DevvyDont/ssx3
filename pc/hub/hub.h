@@ -176,7 +176,9 @@ enum PcHubRequestKind {
     kPcHubReqCtmContinue,       ///< POST /v1/career/session/continue {} (a parked session's next segment)
     kPcHubReqCtmEnd,            ///< DELETE /v1/career/session (the session ends after its segment's end commit)
     kPcHubReqCareerFile,        ///< GET /v1/career/file?hash=H (career) into file (written whole, then renamed)
-    kPcHubReqCtmOrder           ///< round K6 (HUB.md 75): POST /v1/career/orders (order: the body, built by the lodge)
+    kPcHubReqCtmOrder,          ///< round K6 (HUB.md 75): POST /v1/career/orders (order: the body, built by the lodge)
+    kPcHubReqCareerMake,        ///< round K7 (HUB.md 76): POST /v1/me/career (the online career made when none)
+    kPcHubReqNoticeSeen         ///< round K7: DELETE /v1/me/notice (the one-time notice was shown)
 };
 
 /** Round H5: where the sign-in page signs in (POST /v1/auth/device's provider). */
@@ -312,6 +314,7 @@ struct PcHubMe {
     bool packsKnown;            ///< round TO: this answer carries the hub's Track Packs tracks (`tracks`)
     int packCount;
     PcHubPackTrack packs[kPcHubPackTracksMax];  ///< round TO: the hub's Track Packs tracks, the menu's order
+    char notice[200];           ///< round K7: a one-time notice (the looks' migration; "": none), shown as a toast
 };
 
 /** Round H5: the sign-in (PcHubGetAuth; kPcHubAuthChanged). The tokens stay in the back end, never here. */
@@ -1111,6 +1114,10 @@ struct PcHubCareer {
     int seq;                    ///< its commits
     char hash[65];              ///< its hash (the career file's name)
     int completion[kPcHubCharacters];   ///< each character's completion in tenths of a percent (-1: not known)
+    bool making;                ///< round K7: the hub makes the career (POST /v1/me/career)
+    int equipId;                ///< round K7: the last equip order (Customize; 0: none)
+    int equipState;             ///< PcHubCtmOrderState
+    char equipWhy[160];         ///< a refused equip order's reason (the shop job's)
 };
 /** A CTM session's states (GET /v1/career/session's `state`). */
 enum PcHubCtmState {
@@ -1205,6 +1212,8 @@ struct PcHubSink {
     virtual void matchCancelled(int matchId, const char* why) = 0;
     /** Round K5: GET /v1/me/career answered (before the request's reply). */
     virtual void career(const PcHubCareer& c) = 0;
+    /** Round K7: career.order (an equip order's state changed, or the career was made): ask for the career again. */
+    virtual void careerOrder() {}
     /** Round K5: career.segment / career.session, or a session call's answer (before the request's reply). */
     virtual void ctm(const PcHubCtm& s) = 0;
 };
@@ -1910,6 +1919,37 @@ int PcHubCtmSegmentsBack(void);
 void PcHubCtmSaveDump(const char* why);
 /** The ridden record pinned in this game (profile 0's career character) as a card. @return 1 in a career segment */
 int PcHubCtmRiderPinned(PcHubCtmRider* out);
+
+// ---- round K7: looks, uber tricks and cheat characters from the online career (HUB.md 76; CTM3_DESIGN.md 10.4) ----
+/** 1 when online looks come from the online career: the hub offers CTM and this player is signed in. */
+int PcHubCtmLooksOnline(void);
+/** The online career's record of @p character (its file cached), or 0 (no career yet, or not here yet). */
+const unsigned char* PcHubCtmOnlineRecord(int character);
+/** The online career's chosen cheat character for @p character (its ext's "cheats"; 0 none). */
+int PcHubCtmOnlineCheat(int character);
+/** The online career's uber tricks of @p character (the six grabs' chosen second-tier variants; all 0: the defaults,
+ *  when there is no career or it is not here yet) into @p out. */
+void PcHubCtmUbersOf(int character, unsigned char out[kPcHubUberGrabs]);
+/** Round K7: DELETE /v1/me/notice (the one-time notice shown). @return the request id */
+int PcHubNoticeSeen(void);
+/** POST /v1/me/career (the online career made when there is none). @return the request id */
+int PcHubCtmCareerMake(void);
+/**
+ * Customize on the online record (pc/hub/hublodge.cpp): player 1's offline profile, staged uber tricks and choices
+ * put aside byte for byte, the online career pinned into profile 0, player 1 rides @p character. @return 1, or 0
+ * with @p why (a career not made or not here yet)
+ */
+int PcHubOnlineCustomizeOpen(struct cUIEngine* engine, int character, char* why, int whySize);
+/** 1 while an online Customize is up. */
+int PcHubOnlineCustomizeOn(void);
+/**
+ * While the lodge or an online Customize holds a scratch copy of the online career in profile 0: the player's own
+ * profile 0 put aside (its ten records' bytes, player 1's player row) for a save made meanwhile (pc/ctm/ctm.cpp's
+ * career_save: the online career never reaches the card). @return 1 then
+ */
+int PcHubScratchOwn(const unsigned char** records, const unsigned char** player);
+/** Leaves an online Customize: the equip order (worn, ubers, cheat) when something changed, then everything put back. */
+void PcHubOnlineCustomizeLeave(void);
 
 /** Round H7: 1 when the lobby code is hidden (the lobby's Show / Hide; pc/hub.txt's code_hidden, every start). */
 int PcHubCodeHidden(void);

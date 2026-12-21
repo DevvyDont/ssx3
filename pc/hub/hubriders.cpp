@@ -11,7 +11,8 @@
 // Customize opens the game's own Setup Character ("09set_char": the outfit, board and equip screens) on that rider,
 // as character select's accept does (the back end's player 1 rides it, the front end's rider 0 loads it); its back
 // and its Continue return here (hook char_setup_event), and player 1's character is restored. The gear chosen there
-// is player 1's offline profile's: what online gear still needs is in HUB.md section 12.
+// is player 1's offline profile's; round K7 (HUB.md 76): with a hub that offers CTM, Customize opens on a scratch copy
+// of the online career instead and sends an equip order (pc/hub/hublodge.cpp).
 // Every change is saved at once (PcHubSetRiders: pc/hub.txt in the PC save, and PUT /v1/me/riders). Back walks the
 // steps back, then leaves for the hub (or Quick Match, when it opened the menu).
 #include <stdio.h>
@@ -320,12 +321,24 @@ cUIState* PcHubCustomize(cUIEngine* engine, int rank, int from, unsigned char ct
 {
     int c = PcHubGetRiders().rank[rank % kPcHubSlots].character;
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 1);         // the new-player interface, as character select
+    const int before = cBENewPlayerInterface_getPlayerCharID(iface, 0);
+    const unsigned char mask = cFECustom_getPlayerCtrlMask(engine->mpCustom, 0);
+    if (PcHubCtmLooksOnline()) {
+        // round K7 (HUB.md 76): online gear comes from the online career: Setup Character on a scratch copy of it
+        // (pc/hub/hublodge.cpp), the changes sent as an equip order; the offline save is never written here
+        char why[120];
+        if (!PcHubOnlineCustomizeOpen(engine, c, why, sizeof why)) {
+            HostLog("hub", "riders: customize %s: %s", PcHubCharacterName(c), why);
+            PcHubToastNow(why, kPcUiToneInfo);
+            return 0;
+        }
+    }
     gCustom.on = true;
     gCustom.rank = rank;
     gCustom.from = from;
     gCustom.character = c;
-    gCustom.before = cBENewPlayerInterface_getPlayerCharID(iface, 0);
-    gCustom.mask = cFECustom_getPlayerCtrlMask(engine->mpCustom, 0);
+    gCustom.before = before;
+    gCustom.mask = mask;
     // Setup Character takes the pads of player 1's mask (character select's accept sets it): the opener's
     cFECustom_setPlayerCtrlMask(engine->mpCustom, 0, ctrlBits ? ctrlBits : (unsigned char)1);
     cBENewPlayerInterface_setPlayerCtrlID(iface, 0, 0);
@@ -394,6 +407,7 @@ extern "C" int PcHook_char_setup_event(struct cFEStateCharSetup* state, struct c
     if (!gCustom.on || !(event == cUIState::kONPREV || (event == cUIState::kONNEXT && widget->mMiscData == 0)))
         return 0;
     gCustom.on = false;
+    PcHubOnlineCustomizeLeave();            // round K7: the equip order, the offline profile put back
     cBENewPlayerInterface_setPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), 0, gCustom.before);
     cFECustom_setPlayerCtrlMask(state->mpEngine->mpCustom, 0, gCustom.mask);
     state->show3DCharacter(0);

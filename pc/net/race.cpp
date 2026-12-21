@@ -2551,6 +2551,8 @@ void Submit()
         ((unsigned char*)&p)[0x10] = (unsigned char)o.flags;
         p.cCharacterID = (signed char)o.character;
         p.cCheatCharacterID = (signed char)o.cheatCharacter;
+        if (o.cheatCharacter)               // round K7: the online career's chosen cheat character (HUB.md 76)
+            HostLog("race", "slot %d rides cheat character %d (character %d)", i, o.cheatCharacter, o.character);
         p.cControlMap = (signed char)o.controlMap;
         p.iCamera = o.camera;
         p.unk_018 = o.aux;

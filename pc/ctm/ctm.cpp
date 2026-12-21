@@ -85,6 +85,8 @@ typedef char CheckRecord[sizeof(cBECharProfileDB) == kPcCtmRecordBytes ? 1 : -1]
 typedef char CheckMap[offsetof(cBECharProfileDB, mpBoltsMap) == kPcCtmBoltsMapAt ? 1 : -1];
 typedef char CheckSlots[kPcCtmSlots == kPcRaceSlots ? 1 : -1];
 
+int PcHubScratchOwn(const unsigned char** records, const unsigned char** player);   // pc/hub/hublodge.cpp (K7)
+
 namespace {
 
 enum {
@@ -387,22 +389,27 @@ void Pin(int p, int slot, int character, const unsigned char want[kPcCtmHashByte
 }
 
 /** Builds the player's own profile save (cBESaveInterface::generateSaveProfile's bytes) for profile @p idx. */
+/** A profile save's bytes (cBESaveInterface::generateSaveProfile's) from @p records (ten) and player row @p pl. */
+void* ProfileSaveFrom(const unsigned char* records, const unsigned char* pl)
+{
+    unsigned char* b = (unsigned char*)Heap((void**)&sOwnSave, kProfileSaveBytes);
+    memset(b, 0, kProfileSaveBytes);
+    for (int i = 0; i < 12 && pl[i]; i++)           // (strncpy: the name, its NULs after)
+        b[i] = pl[i];
+    memcpy(b + 12, records, kProfileBytes);
+    b[12 + kProfileBytes] = pl[0x11];               // cBEPlayerDB::cCharacterID, the profile's flag byte
+    const int crc = MEM_crc16(b, kProfileSaveBytes - 4, kSaveSeed);
+    memcpy(b + kProfileSaveBytes - 4, &crc, 4);
+    return b;
+}
+
 void* OwnProfileSave(int idx)
 {
     const unsigned char *profiles, *players, *scores;
     if (!PcRaceOwnTables(&profiles, &players, &scores) || idx < 0 || idx > 2)
         HostFatal("ctm", "a profile save (%d) in a career segment without the player's own tables: stopped (S14)",
                   idx);
-    unsigned char* b = (unsigned char*)Heap((void**)&sOwnSave, kProfileSaveBytes);
-    memset(b, 0, kProfileSaveBytes);
-    const unsigned char* pl = players + idx * kPlayerBytes;
-    for (int i = 0; i < 12 && pl[i]; i++)           // (strncpy: the name, its NULs after)
-        b[i] = pl[i];
-    memcpy(b + 12, profiles + idx * kProfileBytes, kProfileBytes);
-    b[12 + kProfileBytes] = pl[0x11];               // cBEPlayerDB::cCharacterID, the profile's flag byte
-    const int crc = MEM_crc16(b, kProfileSaveBytes - 4, kSaveSeed);
-    memcpy(b + kProfileSaveBytes - 4, &crc, 4);
-    return b;
+    return ProfileSaveFrom(profiles + idx * kProfileBytes, players + idx * kPlayerBytes);
 }
 
 /** Builds the player's own options save (cBESaveInterface::generateSaveGame's bytes, the free bits 0). */
@@ -780,6 +787,15 @@ extern "C" void PcHook_career_rand(int profile, int on)
  */
 extern "C" int PcHook_career_save(int profile, void** out)
 {
+    const unsigned char *recs, *pl;
+    if (!sCfg.on && profile == 0 && PcHubScratchOwn(&recs, &pl)) {
+        // round K7: the lodge or an online Customize (Rider Details' Options can offer a save): profile 0 holds a
+        // scratch copy of the online career; the card gets the player's own, as put aside
+        *out = ProfileSaveFrom(recs, pl);
+        HostLog("ctm", "the game's profile save during the lodge or an online Customize: the player's own profile 0, "
+                "as put aside (the online career never reaches the card)");
+        return 1;
+    }
     if (!sCfg.on)
         return 0;
     *out = profile < 0 ? OwnGameSave() : OwnProfileSave(profile);
