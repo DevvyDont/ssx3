@@ -238,7 +238,10 @@ targets (0 findings); the classic race identical at -O0 and -O2; net_selftest; w
 - The packs' folder rule is one function, PcPackRoot (packlock.cpp), for FindRoot and the thumbnails' run.
 - The thumbnails' run: `ssx3.exe --thumbs-run` (StartThumbRun's or the launcher's) sets StartThumbRun's list itself
   at its start, names its save folder `TrackPacks\thumbrun` and copies the player's disc.ini into it, so a run the
-  launcher starts finds SSX 3's image as a game-started one does (that one passes SSX3_ISO).
+  launcher starts finds SSX 3's image as a game-started one does (that one passes SSX3_ISO). **Round AV2
+  (2026-12-21; port/ANTIVIRUS.md 7):** the game no longer starts it (StartThumbRun, ChildStart and PcPackmanThumbs
+  gone): the launcher runs it after its conversions and at any start where a picture may be stale or missing
+  (THUMBNAILS.md 4).
 - The game's mutex `Local\SSX3.Game` (pc/launcher.cpp; not in the thumbnails' run): the launcher's GameGuard sees a
   game started by hand. `SSX3_LAUNCHER` set: the hub's "old build" popup (HTTP 426) offers "Close SSX 3 and update?"
   and exits 20 (the launcher's update); started by hand it opens the website's /get page.

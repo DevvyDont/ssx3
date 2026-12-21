@@ -244,6 +244,11 @@ symbols only; `.rsrc` stays). The link log says `version information, manifest a
 
 ### Child processes
 
+**Since round AV2 (2026-12-21; ANTIVIRUS.md 7)** a release starts none and is a GUI program: the converter went to
+the SSX3+ launcher in round TPC, the thumbnails' run in AV2 (packman.cpp's ChildStart, StartThumbRun gone), and a
+release has no DLSS helper (D6), so winchild.c compiles to nothing under `SSX3_RELEASE_BUILD`; development builds keep
+it for the helper. The history:
+
 The game starts three children, each in a job object of its own with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` (the game's
 end, a crash included, ends them): the Track Packs converter (`converter\python\python.exe -I`) and the thumbnails'
 run (the game's own exe, hidden), both from pc/tracks/packman.cpp `ChildStart`, and the DLSS helper (ssx3_dlss.exe,

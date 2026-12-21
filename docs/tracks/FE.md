@@ -24,8 +24,9 @@ the PS2 build gains three `PC_HOOK` lines that compile to nothing there. Base: f
     4 lines, "..." after) and the mode list ("- Race") in the help line's dark text.
   - **Round TH (THUMBNAILS.md):** the picture is the course's thumbnail when it has one (a square as high as the
     disc's picture, centred, its frame and name baked in, made on the player's PC from their disc); else the disc's
-    loading picture as before. The menu starts
-    the thumbnails' run when a mounted course has none (THUMBNAILS.md section 4) and shows each as it comes.
+    loading picture as before. The menu started
+    the thumbnails' run when a mounted course had none (THUMBNAILS.md section 4) and showed each as it came; since
+    round AV2 the SSX3+ launcher alone runs it, before the game starts.
   - An empty tab shows "No tracks yet" and a help line: "SSX (2000) tracks appear here once imported from your
     disc.", "SSX Tricky tracks appear here once imported from your disc.", "Custom tracks appear here once compiled
     and mounted." (round T7G: one per pack).
@@ -238,7 +239,7 @@ objects hidden but the art, as the hub's pc/ui screens do), the same route, hook
   "Custom tracks appear here once compiled and mounted." in the sheet and the help line; no filters, Back only.
   Switching tabs puts the focus on the new tab's first card (else its first pack button).
 - **Thumbnails' run:** started from this menu as before (`PcPackmanThumbs` when a course has none); the cards show
-  each as it lands (`PcUiThumbReload`).
+  each as it lands (`PcUiThumbReload`). *Round AV2:* no longer: the SSX3+ launcher runs it (THUMBNAILS.md 4).
 - **Input:** pad (d-pad / stick, Cross, Triangle, L1 / R1, left / right on a filter), keyboard (the game's mapping)
   and mouse (hover focuses, click picks; the tabs, the filters' arrows, the more-above / below hints scroll).
 

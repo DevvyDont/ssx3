@@ -12,7 +12,8 @@ user does either).
 **Decided (the user, 2026-12-20) and built in round LT:** the token in Windows Credential Manager (section 4,
 option B; everyone signs in once) and the launcher as a folder publish (section 5); 1.1.2 refuses the folder release
 (its manifest is format 2) and testers reinstall from /get (launcher/DESIGN.md 9.4). Section 6's questions 3 and 4
-were decided on 2026-12-21 (round AV2).
+were decided on 2026-12-21 and built in round AV2 (section 7): a release starts no child process (the launcher alone
+runs the thumbnails' run) and is a GUI program.
 
 Marks: [M] measured on the files (tools: ~/ssx-scratch-backup/av/tools/pe_inv.py, a standard-library PE reader:
 headers, sections and their entropy, imports, debug entries, TLS callbacks, resources, the overlay; signers.py: who
@@ -76,7 +77,7 @@ until the backend rules on it); they can tell within the hour when a release has
 | .gnu_debuglink section, the COFF string table and the 512-byte overlay it needs | release.sh's `objcopy --add-gnu-debuglink` | no: crash reports are read with the unstripped exe or ssx3.exe.debug in releases/<id>/symbols (OPS.md (private notes)) | **gone** (release.sh); symbols/ keeps both files |
 | MiniDumpWriteDump (dbghelp) | wincrash.c: the minidump of our own process (GetCurrentProcess) at a crash | yes: the crash's every thread and stack, for the user's reading of a tester's crash | **kept**: credential dumpers pair it with OpenProcess on another process; the release no longer imports OpenProcess |
 | CryptProtectData, CryptUnprotectData (crypt32) with WinHTTP | pc/hub/hubstore.cpp: the hub's refresh token under DPAPI; pc/hub/hubhttp.cpp | the token's storage: the user decides (section 4) | unchanged |
-| CreateProcessW, CreatePipe, SetHandleInformation, TerminateProcess, CreateJobObjectW, SetInformationJobObject, TerminateJobObject, *ProcThreadAttribute* | pc/tracks/packman.cpp + host/plat/winchild.c: the game's own thumbnails' run (the game hidden, CREATE_NO_WINDOW, in a kill-on-close job); TerminateProcess also mingwex's stack-protector failure | yes today: the game's menus start the run for thumbnails the launcher left (DESIGN.md 1.1) | unchanged; leaving that run to the launcher alone would remove them all (section 5, a question) |
+| CreateProcessW, CreatePipe, SetHandleInformation, TerminateProcess, CreateJobObjectW, SetInformationJobObject, TerminateJobObject, *ProcThreadAttribute* | pc/tracks/packman.cpp + host/plat/winchild.c: the game's own thumbnails' run (the game hidden, CREATE_NO_WINDOW, in a kill-on-close job); TerminateProcess also mingwex's stack-protector failure | no: the launcher runs it (decided 2026-12-21) | unchanged in AV; **gone in AV2** (section 7), TerminateProcess and GetExitCodeProcess with them |
 | ShellExecuteW | hubstore.cpp: the sign-in page in the browser | yes | kept |
 | K32EnumProcessModules | libunwind (finds each module's .eh_frame for C++ exceptions: i686 mingw unwinds with DWARF) [M: llvm-nm] | yes | kept (its own process) |
 | K32GetProcessMemoryInfo, VirtualQuery | pc/net/procmem.c (the online gates' memory line), wincrash.c, hwmap.c | yes (own process) | kept |
@@ -86,7 +87,7 @@ until the backend rules on it); they can tell within the hour when a release has
 | BCryptGenRandom, ws2_32, WinHTTP | pc/net/secure.cpp; the race's UDP; the hub | yes | kept |
 | Fixed base without ASLR, the 127 MB `.arena` (raw size 0), .data's 3.4 MB virtual / 0.4 MB raw | the port's memory layout (WIN32.md "Memory layout") | yes | kept. A large section with no file bytes is also UPX's first section's shape; ours is not executable |
 | .eh_fram, .gcc_exc (lld's 8-character cuts of .eh_frame and .gcc_except_table), .buildid (lld's CodeView record) | llvm-mingw's i686 C++ (DWARF exceptions) | yes: libunwind finds .eh_fram by name | kept |
-| CUI (console) subsystem | the build's default | the log tee needs a valid stderr (section 3) | kept this round; a release as a GUI program is section 3's follow-up |
+| CUI (console) subsystem | the build's default | no (section 3) | kept in AV; **a release is a GUI program in AV2** (section 7); development builds stay console programs |
 
 **Before / after** (release-style: `host_build.py --target win32 --opt 2 --clean --build-id 0.9.6-alpha+dd5017ae
 --service https://hub.example.invalid`, stripped as release.sh strips it; "before" is import-for-import 0.9.6's
@@ -113,7 +114,7 @@ classic race (tools/pc/classic_check.sh's set-up: the debug front end, lockstep,
 script) of 0.9.6's exe, round AV's release-style exe and its -O0 development exe, each under wine 9 in WSL: race ticks
 0-2999 identical in all three and to tools/.harness/baseline/classic.txt (the Linux host's reference).
 
-## 3. The console subsystem (not changed: a follow-up) [C]
+## 3. The console subsystem (round AV: the plan; built in round AV2, section 7) [C]
 
 The release exe could be a GUI program (`-Wl,--subsystem,windows`; mingw's CRT still calls main). What depends on the
 console today: the log tee (host/plat/logfile.c) duplicates fd 2 and points it at its pipe. Started by the launcher
@@ -206,9 +207,79 @@ first move: still needed), the Windows suites (updates.sh, migration.sh). The us
    reinstall).
 3. The game's own thumbnails' run (section 2): leave it to the launcher alone (the game then imports no
    CreateProcessW, pipes or job objects; thumbnails left after an early Play wait for the next launcher start)?
-   **Decided: the launcher alone** (the user, 2026-12-21; round AV2).
+   **Decided: the launcher alone** (the user, 2026-12-21; built in round AV2, section 7).
 4. The release exe as a GUI program (section 3): worth a round of its own?
-   **Decided: yes** (the user, 2026-12-21; round AV2).
+   **Decided: yes** (the user, 2026-12-21; built in round AV2, section 7).
+
+## 7. Round AV2 (2026-12-21): no child processes, a GUI program [M, C]
+
+The user's decisions on section 6's questions 3 and 4, built:
+
+- **Thumbnails by the launcher alone.** pc/tracks/packman.cpp lost the game's own thumbnails' run (StartThumbRun,
+  ChildStart and its pipes and job, ThumbReader, ThumbKill, PcPackmanThumbs) and its callers (the Track Packs menu,
+  the online track browser, the hub's leaderboards; thumbs.cpp's `SSX3_THUMBS_SPAWN`); `ssx3.exe --thumbs-run`, the
+  launcher's way in, is unchanged. host/plat/winchild.c (the job-at-creation start) compiles to nothing in a release
+  (`SSX3_RELEASE_BUILD`): only the DLSS helper used it there, and a release has none (D6); development builds keep it
+  for the helper. Linux keeps nothing of the run (its tests use `--thumbs-run` and `SSX3_THUMBS` in one process); one
+  behaviour on every build. **Nothing lost:** the launcher runs the thumbnails' run at a start with nothing to convert
+  whenever a picture may be stale or missing (launcher/DESIGN.md 1.2 "Round AV2": the key of the game's id, the packs'
+  manifests and the courses with no picture files, against launcher.ini's `pictures_for`), as well as after its
+  conversions and from Make now; the game's menus show what they showed for a course with no thumbnail (its loading
+  picture, the empty box) until the launcher's next start makes it (tracks/THUMBNAILS.md 4). Games started without
+  the launcher (development runs) make none: `ssx3.exe --thumbs-run` by hand does.
+- **A GUI program.** A release links with `-Wl,--subsystem,windows` (tools/pc/host_win32.py RELEASE_LINK, host_build.py
+  for `--build-id` / `--clean`); the entry is mingw's `WinMainCRTStartup`, which calls `main` as before. Development
+  builds stay console programs (play.sh's console). host/plat/logfile.c: the log is due when stderr is a console **or
+  absent** (a GUI program started by the launcher or Explorer has no standard handles); before the tee, a stderr stream
+  with no descriptor (the UCRT's -2) is reopened on NUL (`freopen`), and the tee and the drain's restore use
+  `_fileno(stderr)` instead of 2. host/plat/wincrash.c: `_set_error_mode(_OUT_TO_STDERR)`, so the C runtime's
+  assertion and runtime-error messages (it imports `_assert`) go to stderr and the log as in a console program, never
+  a message box. Launcher: Game.cs's CREATE_NO_WINDOW stays (ignored for a GUI program; a console development build
+  started by it still gets no window).
+
+**Before / after** (release-style: `host_build.py --target win32 --opt 2 --clean --build-id 0.9.8-alpha+av2test
+--service https://hub.example.invalid` on fork e1fd4a98 + AV2, stripped as release.sh strips it; "before" is 0.9.8's
+shipped exe, sha256 fa1bde81073c322c..., from its zip):
+
+| | 0.9.8 (fork 10d12f6a) | round AV2 |
+|---|---|---|
+| Size | 8,205,312 bytes | 8,258,560 bytes (the fork's own growth since 0.9.8: K2 / K3's CTM code) |
+| Subsystem | CUI (console) | **GUI**; entry WinMainCRTStartup |
+| Imports | 26 DLLs / 369 | 26 DLLs / 359 (kernel32 91 -> 79) |
+| Gone | | **CreateProcessW, CreatePipe, SetHandleInformation, CreateJobObjectW, SetInformationJobObject, TerminateJobObject, InitializeProcThreadAttributeList, UpdateProcThreadAttribute, DeleteProcThreadAttributeList**, TerminateProcess, GetExitCodeProcess, SetLastError |
+| New | | `_set_error_mode`, `freopen` (the C runtime's) |
+| Of pe_inv's watch list | 27 names | 22: CreateProcessW, TerminateProcess, CreatePipe, SetHandleInformation, CreateJobObjectW gone; none new |
+| Sections, TLS callbacks, overlay, base, ASLR, NX | the ten of section 2, 0, none, 0x100000, off, on | unchanged |
+
+A development build (no `--build-id`, no `--clean`) is a console program and keeps the DLSS helper's start
+(CreateProcessW, the job object, the attribute list); CreatePipe and SetHandleInformation are gone from it too.
+
+**Checks [M]:** the default PS2 build byte-identical (elf_check: the plain build's checksum and the hybrid build); the
+determinism audit (0 findings), trap (0), ODR, fmt, override, pun (91 283 55 0 1) and offset (55 0) at their
+baselines on the -O0 development and -O2 release-style builds; win32 (both), Linux and the race server link. The
+classic race (classic_check.sh's set-up): Linux -O0 and -O2 identical to tools/.harness/baseline/classic.txt (race
+ticks 0-2999), and the release-style GUI exe on the user's Windows 11 (hidden, lockstep, audio null, stderr redirected
+by a .bat) identical too. The launcher: 178 unit tests pass (2 skipped: the E2E link tests), the 2 UI tests pass;
+logfile.c's scrub vectors pass (Linux rule). On real Windows: the disc-image prompt (the release exe started as
+Explorer starts it, no disc.ini, no SSX3_ISO, not hidden) showed its message box (a top-level "SSX 3" window, class
+#32770, after 500 ms; then stopped by its PID). **Not run in AV2** (the user's own game was open on that PC for
+the round's last 90 minutes; the round's Windows runs wait for it to close): the launcher's start of the GUI
+release (launcher/tests/windows/console.sh), the launcher's thumbnails' run with the GUI game and the start-time
+run (packs.sh, its test 5), a crash report and minidump from the GUI release, scrub_check's Windows half.
+They come before the round lands.
+
+**Other traits a release doesn't need (not changed; recommendations):**
+- `.reloc` (358,400 bytes, entropy 6.72) in an image without ASLR at a fixed base: the base relocations are never
+  applied (the game can't run elsewhere: WIN32.md "Memory layout"). lld's `--disable-reloc-section` drops them (and
+  marks the image RELOCS_STRIPPED). **Recommended to try** in a measured round (check first that no tool of ours reads
+  .reloc); whether the models weigh either form is unknown [U].
+- Keeping the symbol table (`--strip-debug` instead of `--strip-all`, 10.0 MB): the COFF symbols land after the image
+  as a 1.76 MB overlay, the shape round AV removed [M]. **Not recommended.**
+- The CodeView entry with an empty PDB path (lld's build id in `.buildid`): it ties a minidump to the symbols in
+  releases/<id>/symbols. **Keep.**
+- The rest stays: unsigned (the user's decision: no certificate), low prevalence (a new file each release), the fixed
+  base, `.arena`'s size, WinHTTP, sockets, ShellExecuteW, MiniDumpWriteDump, VirtualProtect, the vectored handler
+  (section 2's reasons).
 
 ## Sources
 

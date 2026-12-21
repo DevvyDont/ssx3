@@ -103,18 +103,26 @@ developer's own (`thumbcams.txt`), the track's JSON, the built-in table.
 
 ## 4. When the game makes them: the thumbnails' run
 
-- **Who starts it:** the Track Packs menu, the online track browser and (round HUI) the hub's leaderboards while they
-  list a Track Pack's boards, each frame (`PcPackmanThumbs`): once at start (the packs change only between runs since
-  round TPC), when a mounted course with a camera or a picture has no current thumbnail, the game starts itself again,
-  hidden: `SSX3_THUMBS=stale`, the debug front end (no title or menus), no sound or movies, its own save folder
-  (`<TrackPacks>/thumbrun`: the player's settings, memory cards and sign-in are never touched), the same disc and
-  packs (`SSX3_PACKS_DIR`); a developer's frame dumps, pad script and web pictures are not passed on.
+- **Who starts it (round AV2, 2026-12-21; docs/port/ANTIVIRUS.md 7):** the SSX3+ launcher alone, `ssx3.exe
+  --thumbs-run` (below): after its conversions, at a start with nothing to convert whenever a picture may be stale or
+  missing (launcher/DESIGN.md 1.2: the key of the game's id, the packs' manifests and the courses with no picture
+  files, against launcher.ini's `pictures_for` from the last run that made them all), and from Settings > Track Packs'
+  Make now. The game no longer starts it (that was the only child process a release started: CreateProcessW, pipes, a
+  job object). A course with no current thumbnail shows what it showed before one came (section 3, item 6) until the
+  launcher's next start makes it; a game started without the launcher makes none (`ssx3.exe --thumbs-run` by hand, or
+  `SSX3_THUMBS=stale` with `SSX3_DEBUGFE=1`, does). *Until AV2* the Track Packs menu, the online track browser and
+  (round HUI) the hub's leaderboards started it, each frame (`PcPackmanThumbs`): once at start (the packs change only
+  between runs since round TPC), when a mounted course with a camera or a picture had no current thumbnail, the game
+  started itself again, hidden: `SSX3_THUMBS=stale`, the debug front end (no title or menus), no sound or movies,
+  its own save folder (`<TrackPacks>/thumbrun`: the player's settings, memory cards and sign-in are never touched),
+  the same disc and packs (`SSX3_PACKS_DIR`); a developer's frame dumps, pad script and web pictures are not passed
+  on (the run's list, now set by `--thumbs-run` itself).
 - **What it does:** for each stale course a one-rider race of the camera's world (the descriptor as
   tools/online/track_check.sh writes it; the course's content hash), the camera held from the race's tick 30, 50 frames
   for the stream and the levels of detail, one capture, the files (section 3), the race left; then it exits (0: all
-  made). Its lines go to the game's log (`[thumbs] the thumbnails' run: done 3 20 TRK_MESA`); the menus read each
-  thumbnail as it comes. About 3 seconds a course on Windows (the 20: about a minute); ended after 15 minutes.
-  `SSX3_THUMBS_RUN=0` never starts it.
+  made). Its lines went to the game's log (`[thumbs] the thumbnails' run: done 3 20 TRK_MESA`); the menus read each
+  thumbnail as it came. About 3 seconds a course on Windows (the 20: about a minute); ended after 15 minutes (the
+  launcher's limit too). `SSX3_THUMBS_RUN=0` never started it (gone with AV2, as `SSX3_THUMBS_SPAWN`).
 - **A conversion or a removal** (round TL, a 0.7.3 hotfix; history since round TPC, below): Update courses, Add from
   disc, Add the rest and Remove courses end the run first and wait for its end (`StopThumbRun`; at most 5 s: 61 ms on
   Windows, 10 ms on Linux): its process has the packs' files open, and Windows refuses to delete them (0.7.3: the
@@ -150,7 +158,8 @@ developer's own (`thumbcams.txt`), the track's JSON, the built-in table.
   **`SSX3_THUMBS_WEB=DIR`** also writes each raw picture, 16:9 at 1280 x 720 from a 16:9 window: the website's.
   **`SSX3_THUMBS_SURVEY="TICK,..;B U P F/.."`** (with `SSX3_TRACK_AUTOPILOT=1`) shoots candidate cameras along each
   course from the riding camera, for picking (thumbs.cpp).
-  **`SSX3_THUMBS_SPAWN=1`** (tests) starts the menus' background run (section 4) without opening either menu.
+  *`SSX3_THUMBS_SPAWN=1`* (tests) started the menus' background run without opening either menu (gone with round AV2:
+  the game starts no run).
 - **The website's pictures** (rule 1's 2026-12-14 exception): the same cameras, raw (no frame or name), made on the
   developer's machine from their discs; served from the box, never in git, never in the client download.
   *The website's set (round WLB, 2026-12-15; WEB.md 6.9):* `SSX3_THUMBS_WEB=DIR` gives the packs' 20 as

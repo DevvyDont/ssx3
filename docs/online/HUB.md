@@ -3781,7 +3781,7 @@ SSX (2000), 5: SSX Tricky). host/plat/overlay: PlatOverlayMountDir (a mount's fo
 `packs:N`, rules' `pack=ENGINE`.
 **Round TH:** the pack cards show the courses' thumbnails (`PcUiThumbImage`: the pack's THUMBS/<ENGINE>.PNG halved
 into 32 atlas slots; tracks/THUMBNAILS.md), an empty box until a course has one; the browser starts the thumbnails'
-run as the Track Packs menu does (`PcPackmanThumbs`).
+run as the Track Packs menu does (`PcPackmanThumbs`; round AV2: no longer, the SSX3+ launcher runs it).
 
 ### 47.7 Checks (round TO)
 - **The hub's `--self-test`:** every suite OK; the new packs suite: the catalogue from a made-up pack set (modes from
@@ -3930,7 +3930,7 @@ kept the empty box.
 **The fix:** a board with an engine shows its course's thumbnail (`PcUiThumbImage`, the small slots: the one the
 game made on this PC from the player's disc, THUMBNAILS.md, as the track browser's card); a Track Packs "peak"
 (SSX Tricky, SSX (2000)) starts the thumbnails' run when one is missing (`PcPackmanThumbs`, as the browser and the
-Track Packs menu do) and reads them in as they come. A course this PC has no thumbnail for (its pack not added, the
+Track Packs menu do; round AV2: no longer, the SSX3+ launcher runs it) and reads them in as they come. A course this PC has no thumbnail for (its pack not added, the
 run not done yet) keeps the empty box. The board panel on the right has no picture (unchanged).
 
 ### 49.3 The start button says Start event (fork issue #85; pc/hub, tools/online/hub_stub.py)
