@@ -24,6 +24,14 @@ void PcNetWatchSoundTick(struct cGame* game);
  */
 void PcNetWatchSoundBoostBar(int view, struct cRider** rider);
 
+struct cSSXAudio;
+/**
+ * Round RM1, hook audio_world_painter (pc/net/netglue.cpp; cSSXAudio::UpdateAudioWorldPainter for the local rider's
+ * view 0): while the view is on another rider W and the local rider rides, the world painter's music triggers, mix
+ * presets and ambience regions are queried at W's place. @return 1 when done here (the game's own query left out)
+ */
+int PcNetWatchSoundPainter(struct cSSXAudio* audio, struct cRider* rider);
+
 #ifdef __cplusplus
 }
 #endif

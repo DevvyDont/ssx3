@@ -62,7 +62,6 @@
 // net_tracker_rider (pc/net/spectate.cpp, round SU); net_panel_flags (pc/net/spectate.cpp, round SV1).
 // arcade_milestone, speech_play, monster_trick_hud, monster_speech, trick_name_hud (pc/monstertricks.cpp, rounds MT
 // and AU2).
-// player_reset_sound (pc/freeridemusic.cpp, round AU2).
 // speech_request (pc/net/announcer.cpp, round ANN).
 // music_pick (pc/musicorder.cpp, round SHF); options_sound_screen, options_sound_change (pc/options.cpp, round SHF).
 // music_songs, music_song_path, music_owned_songs, music_playlist_load, music_list_order, music_playlist_save,

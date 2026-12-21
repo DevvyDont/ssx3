@@ -253,7 +253,9 @@ void PlatInputSetNeutral(int on);
 /**
  * Round N3G: the PS2 buttons player 1 pressed (released, then down) while the samples were held neutral, since the
  * last call; cleared by it. A button already down when the hold began counts only after a release. Presentation only
- * (pc/net/race.cpp: the intro's skip, which the game never sees). Any thread.
+ * (pc/net/race.cpp: the intro's skip, which the game never sees; the replay viewer's controls). Round RM1: in the menu
+ * context the buttons as the menus read them (sPlatPadLine::menu: the pads by position with menu_back's swap, the
+ * fixed menu keys), so they match the prompts there; in gameplay the bindings'. Any thread.
  */
 unsigned int PlatInputNeutralPresses(void);
 

@@ -2848,11 +2848,16 @@ void cSSXAudio::Wipeout(cRider* rider, float intensity)
         idx = 0;
     } else {
         int ok = rider->mIsHuman != 0 && rider->mIsLocal != 0;
+        if (PC_HOOK_HANDLED(snd_player, (struct cRider*)rider, __func__)) // PC: spectating, the watched rider's
+            ok = !ok;
         if (ok) {
             idx = rider->mViewIndex;
+            PC_HOOK(snd_player_view, (struct cRider*)rider, &idx); // PC: spectating, the watched rider's view (pc/net)
         }
     }
-    if (cSSXAudio_GetFocusRider_p(this, idx) != rider) {
+    cRider* focus = cSSXAudio_GetFocusRider_p(this, idx);
+    PC_HOOK(snd_focus_rider, (struct cRider**)&focus); // PC: spectating, the watched rider (pc/net)
+    if (focus != rider) {
         return;
     }
     float magnitude = AbsF(intensity);
@@ -4604,15 +4609,15 @@ void cSSXAudio::PlayerResetEvent(cRider* obj)
         ok = !ok;
     if (ok && cSSXAudio_ReplayMode(this) == 0) {
         sndA220AddVoice(this, 0, 123, 5);
-        // PC: in Free Ride, a reset moves the music to the next song (pc/freeridemusic.cpp)
-        PC_HOOK(player_reset_sound, (struct cSSXAudio*)this, (struct cRider*)obj);
     }
     WipeoutSlideEnd(obj);
     WipeoutTumbleEnd(obj);
     if (mTurboRef > 0) {
         this->TurboOff(obj);
     }
-    if (((void*)obj) == cSSXAudio_GetFocusRider_p(this, -1)) {
+    void* focus = cSSXAudio_GetFocusRider_p(this, -1);
+    PC_HOOK(snd_focus_rider, (struct cRider**)&focus); // PC: spectating, the watched rider (pc/net)
+    if (((void*)obj) == focus) {
         func_0028F108(this, obj);
     }
 }

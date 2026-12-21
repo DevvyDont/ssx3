@@ -139,7 +139,7 @@ void EndFast(const char* why)
  * The black quad over the whole picture (cFadeScreen::drawFade's draw, any alpha), in 2D layer @p layer (0-31: the
  * draw state's layer bits; 31, the top, over everything; round SP: 8, the game's transitions' layer, under the HUD).
  */
-void DrawBlack(float alpha, int layer = 31)
+void DrawFill(float alpha, int layer, float r, float g, float b)
 {
     if (alpha <= 0.0f || !sPreG2D || !sPreGrMan)
         return;
@@ -154,9 +154,14 @@ void DrawBlack(float alpha, int layer = 31)
     gm->m_pCurrentDrawState->m_bitGroups[1] = (gm->m_pCurrentDrawState->m_bitGroups[1] & ~0x1800000) | 0x1000000;
     gm->m_pCurrentDrawState->m_bitGroups[1] &= ~0x300000;
     gm->m_pCurrentDrawState->m_bitGroups[1] &= ~0xFF000;
-    float lo[2] = {-1.0f, -1.0f}, hi[2] = {1.0f, 1.0f}, col[4] = {Clamp01(alpha), 0.0f, 0.0f, 0.0f};
+    float lo[2] = {-1.0f, -1.0f}, hi[2] = {1.0f, 1.0f}, col[4] = {Clamp01(alpha), r, g, b};  // (a, r, g, b)
     sPreG2D->drawRect4(lo, hi, col, 0.0f);
     gm->m_pCurrentDrawState--;
+}
+
+void DrawBlack(float alpha, int layer = 31)
+{
+    DrawFill(alpha, layer, 0.0f, 0.0f, 0.0f);
 }
 
 /** The real camera's fields the wait's camera stands in for during a held frame's render (Swap / Unswap). */
@@ -493,9 +498,9 @@ extern "C" void PcHook_game_render_views(struct cGame* game)
  */
 extern "C" void PcHook_transition_alpha(struct cTransitionMan* tm, float* alpha)
 {
-    (void)tm;
     if (s.on && alpha && (s.waiting || (s.releaseNs && MsSince(s.releaseNs) < kAfterMs)))
         *alpha = 0.0f;
+    PcNetSpectateTransitionAlpha(tm, alpha);    // round RM1: the local rider's reset fade not over another rider
     PcHubLoadTransition(alpha);     // round LS: the intro's fade from black not drawn under the loading's crossfade
     if (alpha && sPreGrMan) {                   // round N3J: what is drawn, for PcNetTransitionAlpha
         sFade.frame = sPreGrMan->getCurrentFrameCount();
@@ -515,6 +520,21 @@ extern "C" void PcNetDrawBlackUnderHud(float alpha)
     sPreGrMan->PushViewport();
     sPreGrMan->PushView();
     DrawBlack(alpha, 8);
+    sPreGrMan->PopViewport();
+    sPreGrMan->PopView();
+}
+
+/**
+ * Round RM1 (pc/net/spectate.cpp: the reset fade of the rider shown): a quad of colour @p r @p g @p b (0-1) over the
+ * whole picture at @p alpha in the transitions' layer (8: under the HUD), as PcNetDrawBlackUnderHud.
+ */
+extern "C" void PcNetDrawFillUnderHud(float alpha, float r, float g, float b)
+{
+    if (alpha <= 0.0f || !sPreGrMan)
+        return;
+    sPreGrMan->PushViewport();
+    sPreGrMan->PushView();
+    DrawFill(alpha, 8, r, g, b);
     sPreGrMan->PopViewport();
     sPreGrMan->PopView();
 }

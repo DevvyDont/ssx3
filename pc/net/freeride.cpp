@@ -831,7 +831,7 @@ void Respawn(cGame* game, int r)
     if (!Quiet())
         HostLog("freeroam", "AI tick %d: rider %d resets to the %s (its reset button at a finish zone; the run "
                 "before: %d points; from location %d)", game->AI->AITick, r, Course() ? "gate" : "start", points, was);
-    if (!Quiet() && rider->mIsHuman && rider->mIsLocal)
+    if (!Quiet() && r == PcNetViewRider())  // round RM1: the rider this machine shows (its own, or the one watched)
         PcFreeRideMusicReset("finish-zone reset");  // round AU2: the next song (pc/freeridemusic.cpp)
 }
 

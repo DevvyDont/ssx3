@@ -697,6 +697,8 @@ static int gForceConnected[kPlatInputPlayers];   // online N1: ports whose pad t
 static volatile int gNeutral;                     // round N3F: every sample neutral (PlatInputSetNeutral)
 static unsigned int gNeutralDown;                   // round N3G: player 1's buttons down at the last held sample
 static volatile unsigned int gNeutralPresses;       // round N3G: presses since PlatInputNeutralPresses
+static unsigned int gNeutralMenuDown;               // round RM1: the same of the menu line (sPlatPadLine::menu)
+static volatile unsigned int gNeutralMenuPresses;
 static int gRumblePort = 0;                         // online N1: the port whose rumble reaches player 1's device
 
 void PlatInputSetConnected(int player, int on)
@@ -1180,6 +1182,8 @@ int PlatInputSampleLine(int player, int line, float* values, int maxValues)
     if (gNeutral && player == 0) {      // round N3G: the presses the hold hides, for the presentation
         __atomic_fetch_or(&gNeutralPresses, st.buttons & ~gNeutralDown, __ATOMIC_RELAXED);
         gNeutralDown = st.buttons;
+        __atomic_fetch_or(&gNeutralMenuPresses, menu.buttons & ~gNeutralMenuDown, __ATOMIC_RELAXED);
+        gNeutralMenuDown = menu.buttons;    // round RM1: and as the menus read them (the menu layout, menu_back)
     }
     if (gCapState != kCapIdle || gNeutral || gFreeCam || gFreeCamGuard) {  // round K2: a rebinding's capture;
         memset(&st, 0, sizeof st);      // round N3F: an online pre-race; round FCAM: the free camera has the pad
@@ -1222,13 +1226,18 @@ void PlatInputSetActuator(int player, int actuator, float level)
 void PlatInputSetNeutral(int on)
 {
     if (on && !gNeutral)
-        gNeutralDown = ~0u;             // round N3G: a button down at the hold's start counts after a release
+        gNeutralDown = gNeutralMenuDown = ~0u;  // round N3G: a button down at the hold's start counts after a release
     gNeutral = on != 0;
 }
 
 unsigned int PlatInputNeutralPresses(void)
 {
-    return __atomic_exchange_n(&gNeutralPresses, 0u, __ATOMIC_RELAXED);
+    // Round RM1: in the menu context (the replay viewer, the loads) the presses as the menus read them, the table the
+    // prompts show there (PlatInputPadSource, PlatInputKeysFor: the pads by position, Triangle and Circle swapped by
+    // menu_back, the fixed menu keys); in gameplay the bindings', as before. Both are taken, so a press is seen once.
+    const unsigned int game = __atomic_exchange_n(&gNeutralPresses, 0u, __ATOMIC_RELAXED);
+    const unsigned int menu = __atomic_exchange_n(&gNeutralMenuPresses, 0u, __ATOMIC_RELAXED);
+    return MenuPrompts() ? menu : game;
 }
 
 int PlatInputFrame(void)

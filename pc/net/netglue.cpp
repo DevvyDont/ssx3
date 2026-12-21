@@ -19,6 +19,7 @@
 
 #include "marathon.h"
 #include "sndseam.h"
+#include "watchsound.h"
 #include "statehash.h"
 #include "../tracks/tracks.h"
 #include "../../host/gfx/nullgraphicsman.h"
@@ -455,15 +456,14 @@ extern "C" int PcHook_audio_duck(struct cSSXAudio* audio, int mask, float level)
 /**
  * Round AU, hook audio_world_painter (cSSXAudio::UpdateAudioWorldPainter, a local rider's every tick): under the
  * catch-up's music hold the world painter's music, mix and ambience triggers are left out (the next tick after the
- * hold reads the rider's region afresh).
+ * hold reads the rider's region afresh). Round RM1: else, while the view is on another rider, they are read at its
+ * place (pc/net/watchsound.cpp).
  * @return 1 to leave them out
  */
 extern "C" int PcHook_audio_world_painter(struct cSSXAudio* audio, struct cRider* rider)
 {
-    (void)audio;
-    (void)rider;
     if (!gMusic.on || !gMusic.opt)
-        return 0;
+        return PcNetWatchSoundPainter(audio, rider);    // round RM1: spectating, at the watched rider's place
     gMusic.painter++;
     return 1;
 }
@@ -520,11 +520,17 @@ static double PcNetGlueMusicSecs(void)
 
 extern "C" int PcRaceTick(void);
 
-/** Round MU, hook music_song (cMusicSys::StartSong, at its end): a song starts (the trace's count). */
+extern "C" void PcFreeRideMusicSongStart(void);     // pc/freeridemusic.cpp (round RM1)
+
+/**
+ * Round MU, hook music_song (cMusicSys::StartSong, at its end): a song starts (the trace's count). Round RM1: Free
+ * Ride's least time per song counts from here.
+ */
 extern "C" void PcHook_music_song(struct cMusicSys* music)
 {
     (void)music;
     gTrace.starts++;
+    PcFreeRideMusicSongStart();
 }
 
 /**

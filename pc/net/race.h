@@ -213,6 +213,11 @@ int PcRaceLocalSlot(void);
 void PcRaceSetSpectator(int on);
 /** Round SV1: 1 when this machine's race is a live spectator's (PcRaceSetSpectator), else 0. */
 int PcRaceSpectator(void);
+/**
+ * Round RM1 (pc/net/spectate.cpp): the pad's rumble follows the rider shown: @p slot's port (a human watched), -1 none
+ * (a computer watched: no pad), -2 the local rider's again. A live spectator's pad never rumbles (unchanged).
+ */
+void PcRaceRouteRumble(int slot);
 /** Round SV1: the slot this machine rides: PcRaceLocalSlot, but -1 for a live spectator (its slot only presented). */
 int PcRaceOwnSlot(void);
 

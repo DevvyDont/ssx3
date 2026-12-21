@@ -23,7 +23,14 @@
 // cRiderMetrix gets HUD effects only for a rider with a view (cRiderMetrix::linkToRider), so the sounds the game ties
 // to them (the points ticks, max power, the uber spin, the bar's ticks) never happen for it; its boosts, tweaks, uber
 // landings and recover taps do. The music, the finish, the crowd, the ambience, the world triggers and the PA stay the
-// local player's (rounds HS, MUS, ANN).
+// local player's (rounds HS, MUS, ANN), except, since round RM1 (the user's 2026-12-21 list: a reset of the local
+// rider's moved the music of the rider watched), what a rider's own riding does to them:
+//  - the world painter's music triggers (the dynamic music zones), mix presets and ambience regions
+//    (cSSXAudio::UpdateAudioWorldPainter, hook audio_world_painter: PcNetWatchSoundPainter) are queried at W's place
+//    while the local rider rides (after its finish, the finish's music rules: round HS);
+//  - the music's dip after a crash or a reset (func_0028F108: the music ramp from silence; cSSXAudio::Wipeout's crowd
+//    fall cheer with it, cSSXAudio::PlayerResetEvent) and its duck in a long air (cSSXAudio::UpdateAirTimeVolume: the
+//    wind, the song's base volume and overlay): W's, through snd_player, snd_player_view and snd_focus_rider there.
 //
 // Determinism. Every hooked function is void and changes only the sound object's members, monitors and speech
 // requests (outside the rollback set: gSSXAudio is a kept range); the simulation reads none of it. The answers come
@@ -47,6 +54,7 @@
 #include "ai/player.h"
 #include "ai/rider.h"
 #include "ai/ridermetrix.h"
+#include "worldpainter/worldpainterquery.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "sound/ssxaudio.h"
@@ -63,6 +71,7 @@
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's (as race.cpp)
 extern "C" int atoi(const char* s);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
+extern "C" void func_0028D988(void* self, void* rider, const void* obj);  // host/drafts (the music triggers)
 
 namespace {
 
@@ -251,4 +260,24 @@ extern "C" void PcNetWatchSoundTick(struct cGame* game)
             "of the watched rider played, %u of the local rider silenced", PcRaceTick(), p ? IndexOf(p) : -1,
             w ? "the rider watched" : "the local rider", s.played, s.silenced);
     s.player = now;
+}
+
+extern "C" int PcNetWatchSoundPainter(struct cSSXAudio* audio, struct cRider* rider)
+{
+    cRider* me = 0;
+    cRider* w = audio && rider ? Watched(&me) : 0;
+    if (!w || rider != me || rider->mViewIndex != 0 || me->mFinishTime >= 0.0f)
+        return 0;                       // the game's own (the local rider's region; after its finish, round HS's)
+    // As cSSXAudio::UpdateAudioWorldPainter does at the local rider's place, at W's: the local rider stays the rider
+    // passed, the focus rider the music, mix and ambience answer to (GetFocusRider(-1)), so the triggers' owner and
+    // their memory (the last region: a switch to W reacts to W's region) stay the game's
+    const t4Vector pos = *w->getPosition();
+    const float k = -99999.0f;
+    if (audio->IsMusicRadioMode()) {
+        func_0028D988(audio, me, audio->mpMusicTriggerQuery[0]->queryPosition(pos.x, pos.y, k));
+        audio->ReactToWPMixEvent(me, (tWPInGameData*)audio->mpMixQuery[0]->queryPosition(pos.x, pos.y, k));
+    }
+    if (audio->NeedWPAmbience())
+        audio->ReactToWPAmbienceEvent(me, (tWPInGameData*)audio->mpAmbienceQuery[0]->queryPosition(pos.x, pos.y, k));
+    return 1;
 }

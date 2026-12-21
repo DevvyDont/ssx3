@@ -15,9 +15,10 @@
 //  - The sky (pc/net/freeride.cpp, hooks sky_swap and sky_view) draws the sky of PcNetViewRider's rider.
 // Already per machine (unchanged): fog, the screen tint, the weather and the world painter's lighting follow each
 // view's camera (cVisualEffectsMan::commonUpdate); the camera shake goes to the local riders' cameras
-// (CameraShakeFunc); world sounds play at their instances (heard from the camera); the audio world painter (ambience,
-// music triggers) runs for the local rider (cSSXAudio::UpdateAudioWorldPainter: view 0 or 1; another machine's rider
-// has view -2), also while this machine watches another rider.
+// (CameraShakeFunc: by the local rider's distance, also while this machine watches another rider); world sounds play
+// at their instances (heard from the camera); the audio world painter (ambience, music triggers, mix) runs for the
+// local rider (cSSXAudio::UpdateAudioWorldPainter: view 0 or 1; another machine's rider has view -2), at the watched
+// rider's place while this machine watches another one (round RM1: pc/net/watchsound.cpp PcNetWatchSoundPainter).
 
 #include <stdio.h>
 #include <string.h>

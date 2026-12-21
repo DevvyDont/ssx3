@@ -1768,6 +1768,16 @@ extern "C" int PcRaceSpectator(void)
     return s.phase != kIdle && s.spectator;
 }
 
+extern "C" void PcRaceRouteRumble(int slot)
+{
+    if (s.phase == kIdle || s.spectator)
+        return;                                 // (a live spectator's pad never rumbles: round SV1)
+    const int port = slot == -2 ? s.local : slot;
+    PlatInputRouteRumble(port);
+    HostLog("race", "rumble: %s", slot == -2 ? "the local rider's" : slot < 0 ? "none (the rider shown is a computer)"
+                                                                               : "the rider shown's slot");
+}
+
 extern "C" int PcRaceOwnSlot(void)
 {
     return PcRaceSpectator() ? -1 : PcRaceLocalSlot();

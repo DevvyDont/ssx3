@@ -1,5 +1,6 @@
-// pc/freeridemusic.cpp: in Free Ride, a reset moves the music to the next song (round AU2, fork issue #92;
-// docs/tracks/FREERIDE.md, docs/port/AUDIO.md). Host build only; never compiled by the PS2 build.
+// pc/freeridemusic.cpp: in Free Ride, a full reset to the start moves the music to the next song (round AU2, fork
+// issue #92; round RM1; docs/tracks/FREERIDE.md 8, docs/port/AUDIO.md). Host build only; never compiled by the PS2
+// build.
 //
 // The game's own rule, in the career's free ride: the world painter's music triggers (func_0028D988, a region the
 // focus rider enters). A transition spot's trigger (value 18), in free ride and outside the peak challenges, once
@@ -7,15 +8,21 @@
 // state changed and the spot is not the last trigger, moves to the next song: cSSXAudio::SwitchToNextSong(0) sends
 // the playing song its music state 18 (its ending), fades it out over 2 s (unless the DJ speaks), picks the next song
 // of the playlist (PickRandomSong) and, 2 s later, starts it (PostMusicRequest -> HandleMusicRequest ->
-// StartLocationMusic, music state 0); with an arcade line playing it tries once more 100 ms later.
-// Free Ride on one course has no such spots, so one song played for the whole session (the user's report). Here a
-// reset asks for the same move: in Free Ride (Track Packs' standalone free ride, PcFreeRideStandalone; online's Free
-// Ride and a descriptor's, on SSX 3's courses, the backcountry or a pack's course, PcNetFreeRideOn), a reset of a
-// local human outside a replay (the reset button or an automatic one: cRider::checkForReset ->
-// cSSXAudio::PlayerResetEvent, hook player_reset_sound; online's finish-zone reset, pc/net/freeride.cpp's Respawn)
-// asks for the next song, and the next audio update (hook snd_update, inside cSSXAudio::Update: the sound subsystem's
-// own call) makes the transition spot's move: SetLastMusicState(18) (so a spot right after the reset does not switch
-// again), then SwitchToNextSong(0).
+// StartLocationMusic, music state 0); with an arcade line playing it tries once more 100 ms later. A bail or a reset
+// (the reset button, an automatic reset: cRider::checkForReset) never changes the song there.
+// Free Ride on one course has no such spots, so one song played for the whole session (the user's report, #92).
+// Round RM1 (the user, 2026-12-21): only a full reset to the start asks for the same move: online's (and a
+// descriptor's) Free Ride finish-zone reset (pc/net/freeride.cpp's Respawn: the reset button at a finish zone takes
+// the rider back to its start as a new run), for the rider this machine shows. A bail, an automatic reset and the
+// reset button away from a finish zone (back onto the course: Tab, the Share button) keep the song, as the game's
+// own free ride does (round AU2 had moved on at each of them: the user's "the song changes every time you bail or
+// respawn"). The next audio update (hook snd_update, inside cSSXAudio::Update: the sound subsystem's own call) makes
+// the transition spot's move: SetLastMusicState(18) (so a spot right after the reset does not switch again), then
+// SwitchToNextSong(0).
+// Round RM1: a song plays at least kMinSongTicks (2 min 30 s of race ticks) from its start before a reset moves on
+// (Super Pipe's and Big Air's runs reach their finish zones every 30-60 s); a reset before that keeps the song (the
+// log says so). The song's start is any song's (the session's first, ours, or the next after a song's own end:
+// hook music_song, PcFreeRideMusicSongStart). SSX3_FREERIDE_SONG_MIN=S (tests): S seconds instead.
 // One switch at a time: a reset while a switch is under way (from SwitchToNextSong until the next song plays: the old
 // song in its state 18, then no song until PostMusicRequest's start 2 s later) asks for nothing more; once the next
 // song plays, the next reset moves on again. Two resets close together thus make one change, never a song skipped
@@ -27,12 +34,14 @@
 // later (the song started again: 46 restarts in 71 songs over a 40,000-tick session with a reset every 5 s). With
 // the radio off (the mountain radio: the peaks' ambience) a reset changes nothing, as a transition spot does
 // (cSSXAudio::Update queries the music triggers only when IsMusicRadioMode).
-// Online: presentation only, each machine's own music. PlayerResetEvent is a sound seam call (pc/net/sndseam.cpp):
-// run once in a first-run frame, never again in a re-simulation (a re-simulation's own call, when a misprediction
-// moved the reset, comes within the switch's time: nothing more). The finish-zone reset asks only on a first-run
-// tick. The career's free ride (Conquer the Mountain) keeps the PS2's rule: the spots only.
+// Online: presentation only, each machine's own music. The finish-zone reset asks only on a first-run tick. The
+// career's free ride (Conquer the Mountain) and Track Packs' standalone free ride (offline: its finish ends the run, and
+// its full reset is the game's own Restart, which starts the music afresh) keep the game's rule: the spots only.
 #include <stdio.h>
 #include <string.h>
+
+extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's (as race.cpp)
+extern "C" int atoi(const char* s);
 
 #define SKIP_ASM 1
 #define HOST 1
@@ -58,6 +67,23 @@ namespace {
 
 enum { kMusicNextSong = 18 };   ///< SwitchToNextSong's music state, and the transition spots' (func_0028D988)
 const int kGiveUpTicks = 600;   ///< a switch no song follows (the music off) is over after this many race ticks
+const int kMinSongTicks = 150 * 60;     ///< round RM1: a song's least time before a reset moves on (2:30, race ticks)
+
+/** Round RM1: kMinSongTicks, or SSX3_FREERIDE_SONG_MIN seconds (tests). */
+int MinSongTicks(void)
+{
+    static int ticks = -1;
+    if (ticks < 0) {
+        const char* e = getenv("SSX3_FREERIDE_SONG_MIN");
+        ticks = e && *e ? atoi(e) * 60 : kMinSongTicks;
+        if (ticks < 0)
+            ticks = kMinSongTicks;
+        if (ticks != kMinSongTicks)
+            HostLog("music", "free ride: a song plays at least %d s before a reset moves on (SSX3_FREERIDE_SONG_MIN)",
+                    ticks / 60);
+    }
+    return ticks;
+}
 
 struct sMusic {
     const char* asked;          ///< a reset asked for the next song (what reset), 0: none
@@ -65,8 +91,10 @@ struct sMusic {
     int atTick;                 ///< its race tick
     int switches, held;         ///< switches made, resets that came during one
     int endTick;                ///< round MUS: the race tick music state 18 was first seen (-1: another state)
+    int songTick;               ///< round RM1: the race tick the current song started (-1: none seen)
+    int early;                  ///< round RM1: resets that came before kMinSongTicks
 };
-sMusic s = {0, 0, 0, 0, 0, -1};
+sMusic s = {0, 0, 0, 0, 0, -1, -1, 0};
 
 /** True in a Free Ride this file serves (the file comment): not the career's. */
 bool FreeRide()
@@ -136,8 +164,9 @@ const char* UnderWay(cSSXAudio* audio)
 } // namespace
 
 /**
- * A local human's reset in Free Ride (@p why: what reset, for the log) asks for the next song, made at the next audio
- * update (PcFreeRideMusicSndUpdate). Elsewhere, in a replay or with classic = 1: nothing.
+ * A full reset to the start in Free Ride (@p why: what reset, for the log; round RM1: the finish-zone reset of the
+ * rider this machine shows) asks for the next song, made at the next audio update (PcFreeRideMusicSndUpdate).
+ * Elsewhere, in the game's own replay or with classic = 1: nothing.
  */
 extern "C" void PcFreeRideMusicReset(const char* why)
 {
@@ -150,15 +179,13 @@ extern "C" void PcFreeRideMusicReset(const char* why)
 }
 
 /**
- * Hook player_reset_sound: cSSXAudio::PlayerResetEvent for a local human's reset (pressed or automatic) outside a
- * replay, after its sound. In Free Ride it asks for the next song.
+ * Round RM1, hook music_song (cMusicSys::StartSong, at its end; pc/net/netglue.cpp calls it): a song starts, any song
+ * (the session's first, a switch's, the next after a song's own end): kMinSongTicks count from here.
  */
-extern "C" void PcHook_player_reset_sound(struct cSSXAudio* audio, struct cRider* rider)
+extern "C" void PcFreeRideMusicSongStart(void)
 {
-    (void)audio;
-    if (rider && !(rider->mIsHuman && rider->mIsLocal))
-        return;     // round SS: a watched rider's reset makes its sound (pc/net/watchsound.cpp); the music stays ours
-    PcFreeRideMusicReset("reset");
+    const int tick = PcRaceTick();
+    s.songTick = tick < 0 ? 0 : tick;       // (before the race's first tick: its start)
 }
 
 /**
@@ -191,6 +218,14 @@ extern "C" void PcFreeRideMusicSndUpdate(struct cSSXAudio* audio)
         s.held++;
         HostLog("music", "free ride: the rider's %s at race tick %d: a switch is under way (%s): no other song", why,
                 PcRaceTick(), busy);
+        return;
+    }
+    const int tick = PcRaceTick();
+    if (s.songTick >= 0 && tick >= s.songTick && tick - s.songTick < MinSongTicks()) {
+        s.early++;                      // round RM1: the song has played less than 2:30
+        HostLog("music", "free ride: the rider's %s at race tick %d: the song started at race tick %d, %d s ago (under "
+                "%d s): no other song (%d kept so)", why, tick, s.songTick, (tick - s.songTick) / 60,
+                MinSongTicks() / 60, s.early);
         return;
     }
     const int was = music->mSongPlaying ? music->mMusicState : -1;

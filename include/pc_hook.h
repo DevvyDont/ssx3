@@ -369,7 +369,9 @@ PC_HOOK_DECL_INT(snd_one_view, (struct cBankMonitorInstance* source));
  * player?" differs from the game's (mIsHuman and mIsLocal); @p site, the function, for the trace. snd_player_view
  * (where those sounds index their per-view state by the rider's mViewIndex): *view, 0 for the watched rider, 1 for the
  * local rider (a view a descriptor race never shows). snd_focus_rider (after cSSXAudio::GetFocusRider(-1) in the arcade
- * voice's checks, ChangePosition and UpdateLandedUber): *rider, the watched rider. */
+ * voice's checks, ChangePosition and UpdateLandedUber): *rider, the watched rider. Round RM1: the three in
+ * cSSXAudio::Wipeout (the crowd's fall cheer, the music's dip), snd_focus_rider in PlayerResetEvent (the dip) and
+ * UpdateAirTimeVolume (the long air's duck) too. */
 PC_HOOK_DECL_INT(snd_player, (struct cRider* rider, const char* site));
 PC_HOOK_DECL(snd_player_view, (struct cRider* rider, int* view));
 PC_HOOK_DECL(snd_focus_rider, (struct cRider** rider));
@@ -625,11 +627,13 @@ struct SNDMIXVOICE;
 PC_HOOK_DECL_INT(mix_voice_ramp, (struct SNDMIXVOICE* voice));
 /* Round AU (fork issue #41): audio_world_painter (cSSXAudio::UpdateAudioWorldPainter, a local rider's tick, before
  * the painter's queries): under an online catch-up's music hold the world's music, mix and ambience triggers are left
- * out (nonzero: skipped; pc/net/netglue.cpp PcNetGlueMusicHold). */
+ * out (nonzero: skipped; pc/net/netglue.cpp PcNetGlueMusicHold). Round RM1: while the view is on another rider they
+ * are read at its place instead (pc/net/watchsound.cpp PcNetWatchSoundPainter; nonzero: done there). */
 PC_HOOK_DECL_INT(audio_world_painter, (struct cSSXAudio* audio, struct cRider* rider));
 /* Round N3G (pc/net/prerace.cpp; docs/online/SESSION.md section 16): an online race's way from the intro to the
  * countdown. transition_alpha (cTransitionMan::render, the alpha just computed, after its world painter reset): the
- * alpha drawn (the intro's held fade is not drawn while the start is shown); game_render_top (cGame::render, after the
+ * alpha drawn (the intro's held fade is not drawn while the start is shown; round RM1: nor the local rider's reset
+ * fade while the view shows another rider); game_render_top (cGame::render, after the
  * UI): the skip's fade to black, the barrier's fade in and "WAITING FOR PLAYERS". Offline both do nothing. */
 struct cTransitionMan;
 PC_HOOK_DECL(transition_alpha, (struct cTransitionMan* tm, float* alpha));
@@ -821,9 +825,6 @@ PC_HOOK_DECL(snd_update, (struct cSSXAudio* audio));
 PC_HOOK_DECL_INT(monster_trick_hud, (struct cOVStateHUD1P* hud, struct tHUDDef* defs, int riderIndex, float p,
                                      struct cRiderMetrix* metrix));
 PC_HOOK_DECL_INT(trick_name_hud, (struct cOVStateHUD1P* hud, struct tHUDDef* defs, int riderIndex, const char* text));
-/* Round AU2 (fork issue #92; pc/freeridemusic.cpp): player_reset_sound (cSSXAudio::PlayerResetEvent, a local human's
- * reset outside a replay, after its sound): in Free Ride, the music moves to the next song. */
-PC_HOOK_DECL(player_reset_sound, (struct cSSXAudio* audio, struct cRider* rider));
 /* Round ANN (pc/net/announcer.cpp): speech_request (cSpeechSys::AddRequest, first: speech instance @p instance asked
  * for line @p requestId spoken by @p identity: 10 the DJ, 11 the PA, 12 the arcade voice, else a rider's character):
  * nonzero, refused (the request is not added; the caller posts nothing). Online, the PA's lines are refused on the

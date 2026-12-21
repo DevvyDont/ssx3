@@ -69,6 +69,18 @@
 // spectate from race tick T as if its rider had finished there (its rider rides on: frames of any rider mid-race).
 // Round SR: "T:N" (a digit) watches rider N from race tick T, once this machine spectates.
 //
+// Round RM1 (the user's 2026-12-21 list): the effects of a rider's own reset follow the rider shown. A reset (the
+// reset button, an automatic one: out of bounds, a bad crash; cRider::checkForReset) fades the screen to white and
+// back on its rider's view (cResetControl::gainFocus: the view's cTransitionMan, driven by the rider's FadePercent;
+// only for a local rider with a view, cResetControl::shouldTransition). While this machine's view is on another rider
+// W (spectating, the replay viewer), the local rider's resets faded W's picture and W's own resets showed nothing.
+// Now, at the render only (the simulation, the transition manager's state and what it decides are untouched): the
+// local rider's reset fade is not drawn while the view shows W (hook transition_alpha, PcNetSpectateTransitionAlpha),
+// and W's reset draws the same white fade from W's own FadePercent (the transition's curve: in over the first half,
+// out over the second) in the transitions' layer (8, under the HUD). The pad's rumble follows the rider shown too
+// (PcRaceRouteRumble: a human's port; a computer has no pad, so none), as its sounds do (pc/net/watchsound.cpp, which
+// also moves the world painter's music, mix and ambience triggers to W's place).
+//
 // Round RP1 (the replay viewer, pc/net/replayview.cpp; docs/online/REPLAYS.md 5.3): in a viewer the spectating runs
 // from the race's first tick (no finish to wait for, no prompt's wait), the local slot's rider is one of the riders
 // the presses go round (its own view, the game's camera: no finish camera while it rides), the presses come from the
@@ -82,6 +94,7 @@
 #include "ai/ai.h"
 #include "ai/player.h"
 #include "ai/rider.h"
+#include "ai/riderhandler.h"
 #include "be/beintnewrace.h"
 #include "camera/camera.h"
 #include "camera/race/racecontroller.h"
@@ -99,6 +112,7 @@
 #include "ui/uiengine.h"
 #include "ui/uistate.h"
 #include "ui/uistatestack.h"
+#include "visualfx/transitionman.h"
 #include "pc_hook.h"
 
 #include "../../host/plat/hostlog.h"
@@ -124,6 +138,7 @@ extern "C" float PcFovScale(float halfFov);              // pc/fov.cpp
 extern "C" float PcNetTransitionAlpha(void);             // pc/net/prerace.cpp: the game's fade drawn this frame
 extern "C" float PcNetMatchBlack(void);                  // pc/net/match.cpp: the heat transition's black (HS2)
 extern "C" void PcNetDrawBlackUnderHud(float alpha);     // pc/net/prerace.cpp (round SP)
+extern "C" void PcNetDrawFillUnderHud(float alpha, float r, float g, float b);  // pc/net/prerace.cpp (round RM1)
 extern "C" int cGameViewMan_isStreamReady(void* viewMan);
 extern "C" unsigned long long HostMonotonicNs(void);     // host/plat/eekernel.c
 extern "C" void makeTextPictLineAscii(tTextPictLine* self, char* str, cFont* font, const t2Vector& scale);
@@ -210,6 +225,7 @@ struct {
     sChoice hist[kHistory];
     int nHist;
     int applied;                ///< the rider the camera and HUD were last set to (-1: own), for the log
+    int rumble;                 ///< round RM1: the slot whose rumble reaches the pad (PcRaceRouteRumble), -3 unset
     int hudHash;
     sTest tests[kTests];
     int nTests;
@@ -220,7 +236,7 @@ struct {
     int pick;                   ///< round SR (tests): a "T:N" test's rider N + 1 not yet used (0: none)
     int leader;                 ///< round SV1: a live spectator's first view taken at the race's start (the leader)
     int reported;               ///< round SV1: the rider last told to the server (PcNetWatchReport), -2 none
-} s = {-1, -1, -1, 0, 0, 0, -1, {}, 0, -2, 0, {}, 0, 0, 0, 0, 0, 0, -2};
+} s = {-1, -1, -1, 0, 0, 0, -1, {}, 0, -2, -3, 0, {}, 0, 0, 0, 0, 0, 0, -2};
 
 /** Round SP: a switch between riders far apart, this machine's presentation (first runs, wall clock). */
 enum eFade { kFadeNone, kFadeOut, kFadeBlack, kFadeIn };
@@ -264,6 +280,7 @@ void Reset()
     s.press = 0;
     s.nHist = 0;
     s.applied = -2;
+    s.rumble = -3;
     s.leader = 0;
     s.reported = -2;
     for (int i = 0; i < s.nTests; i++)
@@ -635,6 +652,12 @@ void Apply(cGame* game, cAI* ai, cRider* me, int tick)
         }
     }
     int shown = to == me ? -1 : want;
+    // round RM1: the pad's rumble follows the rider shown: a human's port, none for a computer (no pad)
+    const int rumble = shown < 0 ? -2 : SlotOf(ai, to);
+    if (rumble != s.rumble) {
+        s.rumble = rumble;
+        PcRaceRouteRumble(rumble);
+    }
     if (shown != s.applied && !PcRollbackResimulating()) {
         char label[24] = "";
         if (shown >= 0)
@@ -773,6 +796,26 @@ bool PodiumShown(cGame*& game, cAI*& ai)
     game = g;
     ai = a;
     return a && sSpecGrMan && PcRaceActive() && PcNetPodiumOn() && g->ViewMan && g->ViewMan->m_uiNumView == 1;
+}
+
+/** Round RM1: rider @p r's reset fade (FadePercent; cResetControl), 0 while it is not resetting. */
+float ResetFade(const cRider* r)
+{
+    cRider* rider = const_cast<cRider*>(r);
+    if (!rider || !rider->mRiderHandler || rider->getControlState() != CS_Reset)
+        return 0.0f;
+    const float p = static_cast<cResetControl*>(rider->mRiderHandler)->FadePercent;
+    // cTransitionMan::render's curve for gainFocus's transition (in 0.5, hold 0, out 0.5, the time p): in, then out
+    const float a = p < 0.5f ? p / 0.5f : 1.0f - (p - 0.5f) / 0.5f;
+    return a < 0.0f ? 0.0f : a > 1.0f ? 1.0f : a;
+}
+
+/** Round RM1: the rider the view shows when it is not the local rider @p me (the choice of race tick @p tick), or 0. */
+cRider* ShownOther(cAI* ai, cRider* me, int tick)
+{
+    const int want = ChoiceAt(tick);
+    cRider* w = want >= 0 && want < kPcRaceSlots && want < ai->NumberOfRidersAllocated ? ai->Riders[want] : 0;
+    return w && w != me ? w : 0;
 }
 
 } // namespace
@@ -1148,6 +1191,18 @@ extern "C" void PcNetSpectateRender(struct cUIState* state)
     PcNetDrawBlackUnderHud(FadeAlpha());
     cRider* me = LocalRider(ai);
     int tick = PcRaceTick();
+    if (cRider* w = me ? ShownOther(ai, me, tick) : 0) {
+        // round RM1: the rider shown resets: its white fade, as the game draws a local rider's (cResetControl)
+        static int sLogged = -1;
+        const float a = ResetFade(w);
+        if (a > 0.0f && sLogged != w->getAIIndex()) {
+            sLogged = w->getAIIndex();
+            HostLog("spectate", "race tick %d: rider %d (shown) resets: its white fade drawn", tick, sLogged);
+        } else if (a <= 0.0f && sLogged == w->getAIIndex()) {
+            sLogged = -1;
+        }
+        PcNetDrawFillUnderHud(a, 1.0f, 1.0f, 1.0f);
+    }
     if (!h->mpHUDFont || !me || tick < s.finishTick + (Viewer() ? 0 : kPromptTicks))
         return;
     // round SP: a fade-out names the rider it leads to (the view still the old one)
@@ -1182,4 +1237,30 @@ extern "C" void PcNetSpectateRender(struct cUIState* state)
     Text(h, line, 320.0f, kPromptY, 0.5f, rgb, 1.0f, -1);
     Buttons(h, 320.0f, kButtonsY);
     End2D();
+}
+
+/**
+ * Round RM1 (pc/net/prerace.cpp's hook transition_alpha: cTransitionMan::render, the alpha it draws): while the view
+ * shows another rider, the local rider's own reset fade (the transition its cResetControl::gainFocus started, driven
+ * by its FadePercent) is not drawn; its state and what it decides are untouched. The rider shown's reset draws its own
+ * (PcNetSpectateRender).
+ */
+extern "C" void PcNetSpectateTransitionAlpha(struct cTransitionMan* tm, float* alpha)
+{
+    cGame* game;
+    cAI* ai;
+    if (!tm || !alpha || *alpha <= 0.0f || !RaceShown(game, ai))
+        return;
+    cRider* me = LocalRider(ai);
+    if (!me || !me->mRiderHandler || !ShownOther(ai, me, PcRaceTick()))
+        return;
+    if (tm->mExternalTimePercentage != &static_cast<cResetControl*>(me->mRiderHandler)->FadePercent)
+        return;                                 // another transition (a script's, a teleport's): drawn as before
+    static int sLastTick = -1000;
+    const int tick = PcRaceTick();
+    if (tick < sLastTick || tick > sLastTick + 120)     // (once a reset: its fade lasts 40 ticks)
+        HostLog("spectate", "race tick %d: the local rider %d resets: its white fade not drawn (the view shows another "
+                "rider)", tick, me->getAIIndex());
+    sLastTick = tick;
+    *alpha = 0.0f;
 }

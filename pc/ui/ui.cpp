@@ -219,10 +219,15 @@ int PadCell(int action, int device)
     return action >= 0 && action < kPcUiActions ? kOwn[action] : -1;
 }
 
-/** The key cap's text for @p action: the bound key's name. */
+/**
+ * The key cap's text for @p action: the key the context gives it (round RM1: PlatInputKeysFor, as GfxPromptKeyCell
+ * picks the cap's cell: in the menus their fixed keys), else the bound key's name.
+ */
 const char* KeyName(int action, char* buf, int size)
 {
-    int value = PadValue(action);
+    int value = PadValue(action), keys[1];
+    if (value >= 0 && PlatInputKeysFor(value, keys, 1) > 0 && PlatInputKeyLabel(keys[0], buf, size))
+        return buf;
     const char* key = value >= 0 ? PlatInputBindKey(kPlatBindKeys, value) : 0;
     const char* binding = key ? PlatSetting(key) : 0;
     if (!binding || !*binding)

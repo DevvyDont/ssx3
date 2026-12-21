@@ -1017,6 +1017,7 @@ void cSSXAudio::UpdateAirTimeVolume()
     if (mJumpCountdown > 0)
         mJumpCountdown--;
     cRider* rider = cSSXAudio_GetFocusRider_p(this, -1);
+    PC_HOOK(snd_focus_rider, (struct cRider**)&rider); // PC: spectating, the watched rider's air (pc/net)
     float airTime;
     if (rider->getMotionState() == MS_Air) {
         int simState = rider->mAirPredictor->SimState;

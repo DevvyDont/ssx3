@@ -65,6 +65,13 @@ void PcNetSpectateRender(struct cUIState* state);
  */
 void PcNetWatchersDraw(void);
 
+struct cTransitionMan;
+/**
+ * Round RM1 (pc/net/prerace.cpp's hook transition_alpha: cTransitionMan::render, the alpha it draws, in and out):
+ * while the view shows another rider, the local rider's own reset fade is not drawn (0); anything else is kept.
+ */
+void PcNetSpectateTransitionAlpha(struct cTransitionMan* tm, float* alpha);
+
 #ifdef __cplusplus
 }
 #endif
