@@ -28,6 +28,11 @@ What Tricky does (SLUS_203.26, read only; described, not transcribed):
   their hits go to `force_hits` (the force behaviour's `instance`), which the port plays when the force reaches the
   rider (pc/tracks/race.cpp). Tricky's boost nodes themselves play nothing (0x140688, 0x141cd8, 0x140b90, 0x1418a8).
 
+- **An object's emitters play whatever the object is** (round PF1, TRICKY.md 51): 0x22b370 reads the object's position
+  (+48) from the grid cell and tests its emitters; no object flag is read. So the emitters of an object the IR leaves
+  out (undrawn, not solid: Megaplex's air-shaft volumes, Alaska's wind volume, Mesa's waterfall event) are kept with
+  `at`, the object's PBD position, in place of `instance` (IR 1.55): the port plays them there in every mode.
+
 The IR keeps the subset of the course bank those two use (the patches' headers as they are, their samples packed
 again), so a compiled world carries only what it plays.
 """
@@ -417,12 +422,11 @@ def build(world, up, sd, pbd_data, pbd_mod, unsupported, prov, forces=()):
                                                                      pbd_mod.table_spans))
     emitters, em_other, crowd_keep, swaps = [], {}, set(), []
     big_dir = _bigf(big)
+    pinst = pbd_mod.table(pbd_data, "instances", pbd_mod.decode_instance, pbd_mod.INSTANCE.size,
+                          pbd_mod.header(pbd_data))
     for inst, em in ems_src:
         bp, iid, sid = sw.get(em["id"]), "tricky:%s.PBD:instance:%d" % (up, inst), em["id"]
         snd = None
-        if iid not in in_ir:
-            em_other["on an instance the IR leaves out"] = em_other.get("on an instance the IR leaves out", 0) + 1
-            continue
         if bp and bp[0] == BANK_COURSE:
             snd = {"bank": "course", "patch": bp[1], "id": sid}
         elif bp and bp[0] == BANK_CROWD and CROWD_IDS[0] <= sid <= CROWD_IDS[1]:
@@ -441,8 +445,10 @@ def build(world, up, sd, pbd_data, pbd_mod, unsupported, prov, forces=()):
         if snd["bank"] == "crowd":
             crowd_keep.add(snd["patch"])
         f = lambda xs: ["%08x" % struct.unpack("<I", struct.pack("<f", x))[0] for x in xs]
-        emitters.append({"instance": iid, "type": em["type"], "sound": snd, "offset": f(em["offset"]),
-                         "radii": f(em["radii"]), "axis": f(em["axis"]), "class": int(em["class"])})
+        # round PF1: an object the IR leaves out: its PBD position (0x22b370 reads the object's +48, its translation)
+        where = {"instance": iid} if iid in in_ir else {"at": f(pinst[inst]["matrix"][12:15])}
+        emitters.append(dict(where, type=em["type"], sound=snd, offset=f(em["offset"]), radii=f(em["radii"]),
+                             axis=f(em["axis"]), **{"class": int(em["class"])}))
     keep = set(sids) | {h["patch"] for h in hits + force_hits} | {e["sound"]["patch"] for e in emitters
                                                      if e["sound"]["bank"] == "course"}
     out, sizes = subset(bank, keep)

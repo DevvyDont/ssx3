@@ -24,6 +24,12 @@
 //    bank into the one swap slot first and waits while a slot of another swap id holds it (0x22dc38).
 //    Members: the .snd's version-2 emitters, data/worlds/<world>.cbk (the crowd bank, slot 9) and .swp (the swap
 //    banks, one at a time in slot 27, the last of cSSXAudio's 28 after the script banks' 17-26).
+//    Round PF1 (TRICKY.md 51): 0x22d260's caller marks every sphere and ellipsoid slot positional (its +20 = 1), and
+//    0x22bf60 then starts the voice with the external volume on (the monitor's mExternalVol 1, mCloseOnEnd 0, its
+//    mPosition the slot's): the volume is the falloff's gain x 127 wherever the camera is, the position only pans.
+//    (SSX 3's own fade, Dist2Vol over 30 m from the voice, made an emitter wider than that silent: Megaplex's tube
+//    top, 102 m, heard nowhere.) An emitter of an object the IR leaves out has no handle (0xFFFFFFFF): its offset is
+//    its world position (0x22b370 tests no object flag: it plays whatever the object is).
 //  - The crowd (round R2I; TRICKY.md 31): Tricky's crowd system is SSX 3's cCrowdSys (sound/crowdsys.h: the same
 //    0x190-byte instances, CROWD.INF the same file, its cheers' .eam files the same bytes). A crowd source is a crowd
 //    object of its view's instance, as 0x22bf60 makes it: cCrowdSys::OpenObjectOpts, the volume gain x 127, the
@@ -146,8 +152,10 @@ struct Emitter {
     unsigned int handle;
     int type, bank, swap, cls, patch, id;   ///< bank: 0 the course bank, 1 the crowd bank, 2 a swap bank
     float off[3], rad[3], axis[3];
-    tInstanceRecord* inst;              ///< resolved per presented tick
+    tInstanceRecord* inst;              ///< resolved per presented tick (a placed emitter: none)
 };
+
+const unsigned int kPlaced = 0xFFFFFFFFu;   ///< an emitter's handle when it has no instance: its offset is its place
 
 /** A slot of 0x22d260's table. */
 struct Ambient {
@@ -397,7 +405,7 @@ void AddHistory(const void* key, int ticks)
  * @p key in the play history for @p history ticks.
  */
 int PlayIn(cSSXAudio* self, int slot, int patch, t4Vector* pos, int vol, float radius, int viewport,
-           float vanish = 0.0f)
+           float vanish = 0.0f, int external = 0)
 {
     cBankManager& m = *(cBankSys*)self;
     cBankMonitor& s = m;
@@ -430,6 +438,10 @@ int PlayIn(cSSXAudio* self, int slot, int patch, t4Vector* pos, int vol, float r
     m.mPosStatic[m.mInst] = 1;
     if (radius > 0.0f || vanish > 0.0f)
         cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(self), radius, vanish > 0.0f ? vanish : -1.0f);
+    if (external) {                     // 0x22bf60's positional slot: the volume as given, the position pans
+        s.mExternalVol[m.mInst] = 1;
+        s.mCloseOnEnd[m.mInst] = 0;
+    }
     cStreamSys* ss = static_cast<cStreamSys*>(self);
     ss->mViewport[ss->mInst] = viewport;
     return ((cBankSys*)self)->SFX_End();
@@ -495,7 +507,8 @@ float Falloff(int cls, float x)
  */
 float Gain(const Emitter& e, const t4Vector& cam, t4Vector* at)
 {
-    const float* m = e.inst->m_fmTransform.m[3];
+    static const float kOrigin[3] = {0.0f, 0.0f, 0.0f};
+    const float* m = e.inst ? e.inst->m_fmTransform.m[3] : kOrigin;     // a placed emitter: the offset alone
     at->x = m[0] + e.off[0];
     at->y = m[1] + e.off[1];
     at->z = m[2] + e.off[2];
@@ -694,7 +707,7 @@ void Update(cSSXAudio* audio, Ambient& a)
     } else if (!Attached(audio)) {
         return;
     }
-    a.voice = PlayIn(audio, slot, e.patch, &a.pos, Volume(a.gain), 0.0f, a.view);
+    a.voice = PlayIn(audio, slot, e.patch, &a.pos, Volume(a.gain), 0.0f, a.view, 0.0f, 1);
     sSnd.ambStarted++;
     if (Log())
         HostLog("tracks", "sounds: ambient %d (id %d, bank %d patch %d) at (%.0f, %.0f, %.0f) gain %.3f: voice %d",
@@ -721,8 +734,8 @@ void AmbientTick(void)
         for (int k = 0; k < sSnd.nEm; k++) {
             Emitter& e = sSnd.em[k];
             if (v == 0)
-                e.inst = Instance(e.handle);
-            if (!e.inst)
+                e.inst = e.handle == kPlaced ? 0 : Instance(e.handle);
+            if (!e.inst && e.handle != kPlaced)
                 continue;
             t4Vector at;
             const float g = Gain(e, *cam, &at);

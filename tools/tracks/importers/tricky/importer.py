@@ -43,7 +43,7 @@ import screens  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 50           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 51           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -124,6 +124,10 @@ IMPORTER_VERSION = 50           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # and scripts as Tricky's data has them); every rail takes Tricky's modes from the
                                 # type-25 lists, not the boxes around it; a chain's record 25 is SSX 3's Rail
                                 # (Mesa's fallen trees: off from the countdown, on 3.56 s after the trigger's hit)
+                                # 51: round PF1 (TRICKY.md 51): an object the IR leaves out keeps its ambient
+                                # emitters (placed at its PBD position: IR 1.55's sounds `at`; 0x22b370 tests no
+                                # object flag) and its start chain's particle emitters (`world` rows at its PBD
+                                # matrix): Alaska's fan-ramp clouds and wind, Megaplex's air shafts' gusts and fans
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -453,7 +457,7 @@ def build(world):
     # the particles chunk (IR 1.15; TRICKY.md 24): the emitters, their fires, PARTICLE.SSH's images they draw
     iid_of = lambda n: "tricky:%s.PBD:instance:%d" % (up, n) if n in ir_of else None
     out.particles, out.particle_images = particles.build(
-        world, up, sd, fires, iid_of, scripts.slot_effect, unsupported, out.provenance)
+        world, up, sd, fires, iid_of, scripts.slot_effect, unsupported, out.provenance, ssf.mode_hidden(sd))
     # the screens chunk (IR 1.19; TRICKY.md 26): Tricky's waving flags and the jumbotron's video
     out.screens, out.screen_frames = screens.build(world, up, sd, data, pinst, iid_of, names, world_objects._bake,
                                                    unsupported, out.provenance)

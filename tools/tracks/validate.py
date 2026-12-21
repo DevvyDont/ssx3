@@ -823,7 +823,10 @@ def check_sounds(ir, errs, info):
     for e in ems:
         s = e.get("sound", {})
         bank = s.get("bank")
-        ok = e.get("instance") in ids and e.get("type") in (0, 1) and 0 <= e.get("class", -1) < 6 and \
+        hx3 = lambda v: isinstance(v, list) and len(v) == 3 and \
+            all(isinstance(x, str) and len(x) == 8 and all(c in "0123456789abcdef" for c in x) for x in v)
+        where = e.get("instance") in ids if "at" not in e else "instance" not in e and hx3(e["at"])  # IR 1.55: `at`
+        ok = where and e.get("type") in (0, 1) and 0 <= e.get("class", -1) < 6 and \
             len(e.get("offset", [])) == 3 and len(e.get("radii", [])) == 3 and len(e.get("axis", [])) == 3
         if bank == "course":
             ok = ok and s.get("patch") in have

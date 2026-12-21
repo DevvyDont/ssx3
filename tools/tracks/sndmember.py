@@ -24,6 +24,9 @@
   hit sounds: IR 1.47; other worlds keep version 2 or 3 byte for byte): version 3's layout, then after the box hits
   u32 the force-hit count and per force hit u32 the force's index in the behaviour member (its place among the IR's
   force behaviours, the order the member lists them in), u32 the patch, sorted by index.
+- Round PF1 (COMPILER.md 63; IR 1.55), any version from 2: an emitter whose handle is 0xFFFFFFFF has no instance (an
+  object the IR leaves out: sounds.json's `at`); its offset is its world position (cm), the object's position plus the
+  emitter's offset, and it is in every mode's world. The layouts are unchanged.
 - `.cbk`: the crowd bank (sounds_banks.bin's crowd entry: a BNKl version 5 subset, Tricky's numbering kept).
 - `.swp` (little-endian): "PCSW", u32 version 1, u32 the bank count, then per bank u32 the offset from the member's
   start, u32 the size, char[32] the name; then the banks (whole one-patch BNKl version 5 banks).
@@ -34,6 +37,7 @@ SND_VERSION = 2
 SND_VERSION_BOX = 3             # with SSX 2000's box hits (IR 1.36)
 SND_VERSION_FORCE = 4           # with Tricky's boost volumes' hit sounds (IR 1.47)
 BANK_CODE = {"course": 0, "crowd": 1, "swap": 2}
+NO_HANDLE = 0xFFFFFFFF          # an emitter placed in the world (round PF1: an object the IR leaves out)
 
 
 def members(ir, low, handles_of):
@@ -50,12 +54,17 @@ def members(ir, low, handles_of):
     w, t = so["world"], so["hit"]
     ems = []
     for e in so.get("emitters", []):
-        hs = (handles_of or {}).get(ids.get(e["instance"]), [])
+        if "at" in e:           # round PF1: no instance: the object's position plus the offset, in f32 as Tricky adds
+            hs = [NO_HANDLE]
+            off = [struct.unpack("<f", struct.pack("<f", f(a) + f(o)))[0] for a, o in zip(e["at"], e["offset"])]
+        else:
+            hs = (handles_of or {}).get(ids.get(e["instance"]), [])
+            off = [f(x) for x in e["offset"]]
         if not hs:
             continue            # an instance this mode's world leaves out
         s = e["sound"]
         ems.append(struct.pack("<I4BII9f", hs[0], e["type"], BANK_CODE[s["bank"]], s.get("swap", 0), e["class"],
-                               s["patch"], s["id"], *[f(x) for x in e["offset"] + e["radii"] + e["axis"]]))
+                               s["patch"], s["id"], *off, *[f(x) for x in e["radii"] + e["axis"]]))
     amb = so.get("ambient", {"slots": 40, "fade": "3e800000", "scale": "42fe0000"})
     boxes = so.get("box_hits", [])
     order = [b["instance"] for b in (ir.behaviours or {}).get("behaviours", []) if b["kind"] == "force"]

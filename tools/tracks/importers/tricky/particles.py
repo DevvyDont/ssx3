@@ -31,6 +31,12 @@ The port (TRICKY.md 24.3): each emitter becomes an SSX 3 tParticleData (SizeFina
   a speed or trick boost, records 14 / 17 / 18: pc/tracks/race.cpp's pickup fires it when Tricky's static-object test
   takes it in the tick; round R5, TRICKY.md 28) or `hit` (a rider's object hit on the instance). Round R2H's `boost`
   rows (IR 1.19 / 1.20: the boost's box, tested again on presented ticks) are no longer written.
+- in the start chain (slot 0) of an object the IR leaves out (undrawn and not solid: Alaska's `WindDebrisEmitter`,
+  Megaplex's `twinAirShaft_BOOST` volumes, Untracked's `Emitter_HeliSpray`), a `world` row (IR 1.38, SSX 2000's form):
+  fired once at the world's start at the object's PBD matrix (round PF1, TRICKY.md 51). Tricky runs that chain when
+  the world starts, as any start chain; the node lives while its object is in the world (0x147e60's 0x900 test), and
+  nothing in the data takes such an object out of it. An object one of the mode events hides keeps its emitters out
+  (counted), as the port has no per-mode world rows.
 """
 
 import struct
@@ -141,12 +147,14 @@ def _tables(world):
     return names, blend
 
 
-def build(world, up, s, fires, ir_id, slot_effect, unsupported, prov):
+def build(world, up, s, fires, ir_id, slot_effect, unsupported, prov, hidden=None):
     """The particles chunk (particles.json's object, particles.bin's bytes) or (None, None): @p fires holds the script
     carriers' fires (scripts.build ran), @p ir_id: Tricky instance -> its IR instance id or None, @p slot_effect: (s,
     n, slot) -> effect. A hit chain holding a pickup (a gem or a boost) makes `pickup` rows: the pickup behaviour's
-    hit fires them (pc/tracks/race.cpp; round R5: a boost's too, so one test takes it)."""
+    hit fires them (pc/tracks/race.cpp; round R5: a boost's too, so one test takes it). @p hidden: ssf.mode_hidden's
+    {mode event: (instances, other)}: a left-out object a mode hides makes no `world` rows (round PF1)."""
     rows, lost = [], {}
+    moded = {n for hid, _ in (hidden or {}).values() for n in hid}
     for n in range(len(s["instances"])):
         iid = ir_id(n)
         for slot, event in ((0, "start"), (1, "hit"), (4, "output")):
@@ -157,6 +165,14 @@ def build(world, up, s, fires, ir_id, slot_effect, unsupported, prov):
                 continue
             found, pickup = walk(s, e, n)
             if not found:
+                continue
+            if iid is None and event == "start" and n not in moded:
+                for obj, eff, rec, t in found:      # round PF1: a left-out object's start chain, at its matrix
+                    if obj != n and ir_id(obj) is not None:
+                        why = "applied to an IR instance from a left-out object's start chain"
+                        lost[why] = lost.get(why, 0) + 1
+                        continue
+                    rows.append({"event": "world", "fire": fires.fire(rec, eff, t, at=obj)})
                 continue
             if iid is None or event == "output":
                 why = "on an instance the IR leaves out" if iid is None else "in an output chain not emitted"
