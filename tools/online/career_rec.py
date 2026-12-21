@@ -18,6 +18,13 @@ career-<seq>-s<slot>.ssx3car in SSX3_CAREER_OUT. The hub (round K4) stores caree
                                                             (mBolts.visible: gear items whose flag 0x10 alone changed,
                                                             the working visible flag a load restores from flag 4)
     tools/online/career_rec.py hash FILE                    the hash (checked against the header)
+    tools/online/career_rec.py summary FILE [--totals T]    the hub's summary (round K4, CTM3_TECH.md 6.3) as JSON;
+                                                            T: a new career job's totals line (the completion)
+
+Round K4: summary_of() is the hub's careers.summary (the store's JSON per character: money, attributes, gear owned and
+worn, medals, best scores, collectibles, Big Challenges, peaks, completion); totals_of() reads the new career job's
+"[ctm] totals ..." line (each location's peak, collectibles and Big Challenges: the game's tables, read at runtime:
+the hub keeps them in its records file, never in git).
 
 A dump, a save and a career file hold the game's own records (disc data): keep them outside the repos.
 """
@@ -123,6 +130,98 @@ def summary(rec: bytes) -> dict:
             "visited": "%08x" % struct.unpack_from("<I", rec, 0xACC)[0]}
 
 
+ATTRIBUTES = ("speed", "accel", "trick", "edging", "spin", "tough", "stability")    # tBEStatDB, eBEAttributes
+MEDALS = ("platinum", "gold", "silver", "bronze")   # tBETrackScore.BestMedal 0-3 (eBEMedalID); -1 none
+LOCATIONS = 23                  # mCollectibles[23]
+SCORE_TYPES = 26                # mScoreStats[26] (be/belibrary getScoreType: 0-11 the backcountry's, 12-25 the events')
+MISSIONS = 88                   # mMissions[88]
+PEAK2_LOCKED, PEAK3_LOCKED = 1 << 12, 1 << 13       # the bitfield at 0x278
+KNOWN_TOTALS = ("peaks", "collectibles", "big_challenges", "missions")
+
+
+def totals_of(line: str) -> dict:
+    """The new career job's totals ("[ctm] totals peaks P,.. collectibles C,.. big_challenges B,.. [missions L,..]",
+    pc/ctm/ctm.cpp PcCtmBootJob; the line or its part from "peaks") as lists of ints; {} when it is not one."""
+    words = line[line.find("peaks"):].split() if "peaks" in line else []
+    out = {}
+    for k, v in zip(words[::2], words[1::2]):
+        if k in KNOWN_TOTALS:
+            try:
+                out[k] = [int(x) for x in v.split(",")]
+            except ValueError:
+                return {}
+    return out if {"peaks", "collectibles", "big_challenges"} <= set(out) else {}
+
+
+def completion(rec: bytes, totals: dict | None):
+    """The career's percentage as the game's own stats screen computes it (src/fe/uitemplatemap.cpp): the events won
+    (score types 12-25, gold or platinum: of 14), the backcountry's medals (types 0-11, any: of 12), Big Challenges
+    done of all, collectibles found of all, the highlights' levels (of 24); each a fifth. None without totals."""
+    if not totals:
+        return None
+    scores = [struct.unpack_from("<bbHI", rec, 0xAD0 + 8 * i) for i in range(SCORE_TYPES)]
+    done = sum(1 for _, m, _, _ in scores[12:26] if 0 <= m < 2)
+    gold = sum(1 for _, m, _, _ in scores[0:12] if m >= 0)
+    peaks = totals["peaks"]
+    on = [loc for loc in range(min(len(peaks), LOCATIONS)) if 0 <= peaks[loc] < 3]
+    bc_total = sum(totals["big_challenges"][loc] for loc in on if loc < len(totals["big_challenges"]))
+    col_total = sum(totals["collectibles"][loc] for loc in on if loc < len(totals["collectibles"]))
+    bc = sum(1 for m in range(MISSIONS) if struct.unpack_from("<I", rec, 0x118 + 4 * m)[0] & 8)
+    col = sum(struct.unpack_from("<b", rec, 0x004 + 12 * loc)[0] for loc in on)
+    hl = sum(struct.unpack_from("<8b", rec, 0xBB8))
+    f32 = lambda x: struct.unpack("<f", struct.pack("<f", x))[0]   # noqa: E731 (the game's single precision)
+    pct = f32((f32(done * f32(1 / 14)) + f32(gold * f32(1 / 12)) + f32(bc / bc_total if bc_total else 0)
+               + f32(col / col_total if col_total else 0) + f32(hl * f32(1 / 24))) * 20)
+    return 100 if pct == 100.0 else min(int(pct), 99) if pct >= 99.0 else int(pct)
+
+
+def character_summary(rec: bytes, totals: dict | None = None) -> dict:
+    """One character's record as the hub's summary keeps it (CTM3_TECH.md 6.3)."""
+    money, earned = struct.unpack_from("<iI", rec, 0xAC4)
+    nbolts = struct.unpack_from("<i", rec, 0x28C)[0]
+    owned, worn = [], []
+    for b in range(min(max(nbolts, 0), 525)):
+        bid, flags = struct.unpack_from("<hH", rec, 0x290 + 4 * b)
+        if bid >= 0 and flags & 2:
+            owned.append(bid)
+        if bid >= 0 and flags & 4:
+            worn.append(bid)
+    medals = [list(struct.unpack_from("<II", rec, 0xBA0 + 8 * p)) for p in range(3)]
+    scores = []
+    for i in range(SCORE_TYPES):
+        played, medal, golds, high = struct.unpack_from("<bbHI", rec, 0xAD0 + 8 * i)
+        scores.append({"played": bool(played), "medal": MEDALS[medal] if 0 <= medal < 4 else None,
+                       "golds": golds, "best": high})
+    flakes = [struct.unpack_from("<b", rec, 0x004 + 12 * loc)[0] for loc in range(LOCATIONS)]
+    missions = [m for m in range(MISSIONS) if struct.unpack_from("<I", rec, 0x118 + 4 * m)[0] & 8]
+    peak_flags, last_hub = struct.unpack_from("<Ii", rec, 0x278)
+    out = {"money": money, "earned": earned,
+           "attributes": dict(zip(ATTRIBUTES, struct.unpack_from("<7b", rec, 0xBDF))),
+           "owned": owned, "worn": worn,
+           "ubers": hashlib.sha256(rec[0xBE6:0xBE6 + 0x1FE]).hexdigest()[:16],    # (not decoded: CTM3_TECH 6.3)
+           "medals": medals, "scores": scores, "collectibles": flakes, "collectibles_total": sum(flakes),
+           "big_challenges": missions, "peak2": not peak_flags & PEAK2_LOCKED, "peak3": not peak_flags & PEAK3_LOCKED,
+           "last_hub": last_hub, "visited": "%08x" % struct.unpack_from("<I", rec, 0xACC)[0],
+           "highlights": list(struct.unpack_from("<8b", rec, 0xBB8)),
+           "first_time": bool(struct.unpack_from("<i", rec, 0)[0])}
+    if totals and totals.get("missions"):
+        locs = totals["missions"]
+        out["big_challenges_by_location"] = [sum(1 for m in missions if m < len(locs) and locs[m] == loc)
+                                             for loc in range(LOCATIONS)]
+    pct = completion(rec, totals)
+    if pct is not None:
+        out["completion"] = pct
+    return out
+
+
+def summary_of(records: bytes, ext: dict | None = None, totals: dict | None = None) -> dict:
+    """The hub's careers.summary (round K4): each character's (character_summary, by name) and the ext's values."""
+    assert len(records) == CAREER
+    return {"format": FORMAT, "ext": dict(ext or {}),
+            "characters": {CHARACTERS[r].lower(): character_summary(records[r * RECORD:(r + 1) * RECORD], totals)
+                           for r in range(RECORDS)}}
+
+
 def records_of(path: Path) -> bytes:
     data = path.read_bytes()
     return parse(data)["records"] if data[:8] == MAGIC else data
@@ -194,6 +293,14 @@ def cmd_diff(args) -> int:
     return 1 if bad else 0
 
 
+def cmd_summary(args) -> int:
+    import json
+    c = parse(Path(args.file).read_bytes())
+    totals = totals_of(Path(args.totals).read_text()) if args.totals else None
+    print(json.dumps(summary_of(c["records"], c["ext"], totals), indent=1, sort_keys=True))
+    return 0
+
+
 def cmd_hash(args) -> int:
     print(parse(Path(args.file).read_bytes())["hash"].hex())
     return 0
@@ -220,13 +327,17 @@ def main() -> int:
     p.add_argument("--expect", default="")
     p = sub.add_parser("hash")
     p.add_argument("file")
+    p = sub.add_parser("summary")
+    p.add_argument("file")
+    p.add_argument("--totals", default="", help="a file holding the new career job's totals line")
     args = ap.parse_args()
     try:
         if args.cmd == "from-dump":
             return cmd_from(args, 0, CAREER)
         if args.cmd == "from-save":
             return cmd_from(args, 12, SAVE)
-        return {"store": cmd_store, "show": cmd_show, "diff": cmd_diff, "hash": cmd_hash}[args.cmd](args)
+        return {"store": cmd_store, "show": cmd_show, "diff": cmd_diff, "hash": cmd_hash,
+                "summary": cmd_summary}[args.cmd](args)
     except (ValueError, OSError) as e:
         print("career_rec: %s" % e, file=sys.stderr)
         return 2

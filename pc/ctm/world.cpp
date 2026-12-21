@@ -61,6 +61,7 @@
 #include "../net/race.h"
 #include "../net/rollback.h"
 #include "ctm.h"
+#include "event.h"
 #include "world.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
@@ -152,6 +153,8 @@ struct WCfg {
     int pauseAt, pauseFrames, pauseFrame;   ///< SSX3_CTM_PAUSE_TEST=tick:frames (a client)
     int previewTest;                ///< SSX3_CTM_PREVIEW_TEST=1: a preview tried before the offer's answer (S21)
     int offerAt;                    ///< SSX3_CTM_OFFER_TEST=tick: a Big Challenge offered then (as its trigger does)
+    int transportAt, transportLoc, transportStart;  ///< round K4: SSX3_CTM_TRANSPORT_TEST=tick:location[:start]
+    int gateAt;                     ///< round K4: SSX3_CTM_GATE_TEST=tick (the server, a course's world at its gate)
     int poolLogs;
     int ansTick[16], ansArg[16], ansN;  ///< the prompts' answers applied here, by tick (re-applied when re-simulated)
     unsigned int heldA[kHeldRuns], heldB[kHeldRuns];  ///< a client's runs of frames its solo pause held (first and last frame numbers)
@@ -293,6 +296,9 @@ const char* BoundaryName(int kind)
     case kPcCtmBoundaryStation: return "station";
     case kPcCtmBoundaryPause: return "pause";
     case kPcCtmBoundaryQuit: return "quit";
+    case kPcCtmBoundaryTransport: return "transport";
+    case kPcCtmBoundaryDrop: return "drop";
+    case kPcCtmBoundaryHub: return "hub";
     }
     return "none";
 }
@@ -379,6 +385,25 @@ int TestAnswer(int nth, int kind)
 
 // ---- commands ------------------------------------------------------------------------------------------------
 
+/**
+ * Round K4: a Transport to PcCtmTransportArg @p arg (the authority's): a boundary when the ridden record may go there
+ * (PcCtmTravelOk: no locked peak); else logged and nothing happens, on every machine alike (CTM3_TECH.md 3.3).
+ * @return 1 taken, 0 refused
+ */
+int Transport(int arg, const char* who)
+{
+    char why[96];
+    const int target = arg & 0xFF;
+    if (!PcCtmTravelOk(target, why, sizeof why)) {
+        HostLog("ctm", "a Transport to location %d refused (%s; %s)", target, why, who);
+        return 0;
+    }
+    HostLog("ctm", "a Transport to location %d (start %d) from location %d at tick %d (%s)", target, (arg >> 8) - 1,
+            sW.loc, Tick(), who);
+    PcCtmBoundary(kPcCtmBoundaryTransport, arg, sW.loc);
+    return 1;
+}
+
 /** This machine's command @p kind (@p arg): offline applied at once; a client sends it until answered. */
 void Command(int kind, int arg)
 {
@@ -387,6 +412,8 @@ void Command(int kind, int arg)
             sC.localArg = arg;
         else if (kind == kPcCtmCmdQuit)
             PcCtmBoundary(kPcCtmBoundaryQuit, 0, sW.loc);
+        else if (kind == kPcCtmCmdTransport)
+            Transport(arg, "offline: the local menu");
         return;
     }
     sC.pendKind = kind;
@@ -452,6 +479,9 @@ void ServerCommand(int slot, int kind, int arg, int seq, int tick)
         HostLog("ctm", "slot %d's Quit (seq %d) at tick %d", slot, seq, Tick());
         PcCtmBoundary(kPcCtmBoundaryQuit, 0, sW.loc);
         return;
+    case kPcCtmCmdTransport:                // round K4: a boundary when the ridden record may go there
+        Echo(slot, kPcCtmCmdTransported, Transport(arg, "the client's command"), seq, Tick());
+        return;
     }
 }
 
@@ -484,6 +514,10 @@ void ClientApply()
         break;
     case kPcCtmCmdResumed:
         HostLog("ctm", "the server resumed the world after tick %d (seq %d)", sC.inTick, sC.inSeq);
+        break;
+    case kPcCtmCmdTransported:              // round K4: the session ends (the server's goodbye: netgame.cpp)
+        HostLog("ctm", "the server %s the Transport (seq %d) at tick %d", sC.inArg ? "took" : "refused", sC.inSeq,
+                sC.inTick);
         break;
     case kPcCtmCmdApplied:
         // at the prompt's frozen tick, every input up to it final: no rollback can go back past the answer
@@ -555,6 +589,15 @@ extern "C" void PcCtmWorldBegin(int on, int humans, int location)
         sC.pauseAt = -1;
     const char* ot = getenv("SSX3_CTM_OFFER_TEST");
     sC.offerAt = ot && atoi(ot) > 0 ? atoi(ot) : -1;
+    // round K4 (tests): the ride into a course's start gate, which a world segment spawned at the course's gate cannot
+    // ride into (Free Ride's course start is past it): SSX3_CTM_GATE_TEST=tick, the server's, a course (0-13) at its
+    // descriptor's start -1 only
+    const char* gt = getenv("SSX3_CTM_GATE_TEST");
+    sC.gateAt = gt && *gt && location >= 0 && location <= 13 && PcCtmStartPoint() == -1 ? atoi(gt) : -1;
+    const char* tt = getenv("SSX3_CTM_TRANSPORT_TEST");     // round K4 (a client or offline): "tick:location[:start]"
+    sC.transportStart = -1;
+    if (!tt || sscanf(tt, "%d:%d:%d", &sC.transportAt, &sC.transportLoc, &sC.transportStart) < 2)
+        sC.transportAt = -1;
     const char* pv = getenv("SSX3_CTM_PREVIEW_TEST");
     sC.previewTest = pv && atoi(pv) > 0;
     HostLog("ctm", "the world segment: %d human(s) at location %d; Big Challenges, the career's HUD, per-location "
@@ -587,6 +630,17 @@ extern "C" int PcCtmBoundaryDue(char* why, int size)
     case kPcCtmBoundaryStation:
         snprintf(sC.boundaryWhy, sizeof sC.boundaryWhy, "boundary: a station's menu (UserSelect %d) at location %d",
                  sW.boundaryArg, sW.boundaryLoc);
+        break;
+    case kPcCtmBoundaryTransport:           // round K4
+        snprintf(sC.boundaryWhy, sizeof sC.boundaryWhy,
+                 "boundary: Transport to location %d (start %d) from location %d", sW.boundaryArg & 0xFF,
+                 (sW.boundaryArg >> 8) - 1, sW.boundaryLoc);
+        break;
+    case kPcCtmBoundaryDrop:                // round K4
+        snprintf(sC.boundaryWhy, sizeof sC.boundaryWhy, "boundary: the rider dropped at location %d", sW.boundaryLoc);
+        break;
+    case kPcCtmBoundaryHub:                 // round K4
+        snprintf(sC.boundaryWhy, sizeof sC.boundaryWhy, "boundary: the hub's end at location %d", sW.boundaryLoc);
         break;
     default:
         snprintf(sC.boundaryWhy, sizeof sC.boundaryWhy, "boundary: %s at location %d", BoundaryName(sW.boundary),
@@ -701,6 +755,8 @@ extern "C" int PcCtmCollectInst(unsigned int inst)
 extern "C" int PcCtmHold(struct cGame* game)
 {
     (void)game;
+    if (PcCtmDropHolds())
+        return 1;                           // round K4: an absent human holds the world (any career segment)
     if (!PcCtmWorldOn() || PcRollbackResimulating())
         return 0;
     if (!PcNetSessionOn() || !PcNetIsServer())
@@ -723,9 +779,18 @@ extern "C" int PcCtmHold(struct cGame* game)
 
 extern "C" int PcCtmServerFrame(void)
 {
-    if (!PcCtmWorldOn() || !PcNetSessionOn() || !PcNetIsServer())
+    const bool world = PcCtmWorldOn() && PcNetSessionOn() && PcNetIsServer();
+    if (world)
+        Traffic(0);                         // (first: a Quit's or a Transport's boundary before an absence's hold)
+    if (PcCtmDropHold())
+        return 1;                           // round K4: an absent human, an event's Quit, the hub's end (ctm.cpp)
+    if (!world)
         return 0;
-    Traffic(0);
+    if (sC.gateAt >= 0 && AiTick() >= sC.gateAt && !sW.boundary) {  // round K4 (tests): a course's gate
+        HostLog("ctm", "SSX3_CTM_GATE_TEST: the course's gate at AI tick %d (location %d)", AiTick(), sW.loc);
+        sC.gateAt = -1;
+        PcCtmBoundary(kPcCtmBoundaryEvent, 0, sW.loc);
+    }
     if (sC.wantFreezeAt >= 0 && Tick() >= sC.wantFreezeAt && !sC.frozen) {
         sC.frozen = 1;
         sC.frozenTick = Tick();
@@ -821,6 +886,12 @@ extern "C" void PcCtmFrame(struct cGame* game)
         if (open)
             ApplyPrompt(arg, "offline: the local menu");
     }
+    if (sC.transportAt >= 0 && game && Tick() >= sC.transportAt && !(PcNetSessionOn() && PcNetIsServer())) {
+        HostLog("ctm", "SSX3_CTM_TRANSPORT_TEST: Transport to location %d (start %d) at tick %d", sC.transportLoc,
+                sC.transportStart, Tick());
+        sC.transportAt = -1;
+        PcCtmLocalTransport(sC.transportLoc, sC.transportStart);
+    }
     if (!sC.authority && sC.pauseAt >= 0 && game && Tick() >= sC.pauseAt) {
         if (!sC.pauseFrame) {               // the test: Start opens the pause menu (pause_open: PcCtmLocalPause)
             HostLog("ctm", "SSX3_CTM_PAUSE_TEST: Start at tick %d; Return after %d frames", Tick(), sC.pauseFrames);
@@ -855,13 +926,46 @@ extern "C" void PcCtmLocalPause(int open)
 
 extern "C" int PcCtmLocalQuit(void)
 {
-    if (!PcCtmWorldOn())
+    if (!PcCtmWorldOn() && !(PcCtmOn() && PcCtmEventOn() && PcNetSessionOn() && !PcNetIsServer()))
+        return 0;                           // (round K4: an event segment's Quit is a command too: ctm.cpp)
+    if (!PcCtmWorldOn()) {
+        PcNetCareerSend(0, kPcCtmCmdQuit, 0, ++sC.seq & 0xFFFF, Tick());
+        PcNetCareerSend(0, kPcCtmCmdQuit, 0, sC.seq & 0xFFFF, Tick());
         return 0;
+    }
     if (!sC.authority) {
         PcNetCareerSend(0, kPcCtmCmdQuit, 0, ++sC.seq & 0xFFFF, Tick());
         PcNetCareerSend(0, kPcCtmCmdQuit, 0, sC.seq & 0xFFFF, Tick());
     }
     return 0;                               // (the pause menu's own Quit follows: the client leaves)
+}
+
+extern "C" int PcCtmLocalTransport(int location, int start)
+{
+    if (!PcCtmWorldOn() || location < 0 || location >= kLocations - 1 || start < -1 || start > 250)
+        return 0;
+    Command(kPcCtmCmdTransport, PcCtmTransportArg(location, start));
+    return 1;
+}
+
+extern "C" int PcCtmWorldBoundaryPending(void)
+{
+    return PcCtmWorldOn() && sW.boundary != 0;
+}
+
+extern "C" void PcCtmWorldEndNow(int kind)
+{
+    if (!PcCtmWorldOn())
+        return;
+    if (!sW.boundary) {                     // (no tick runs any more: ended here, after the last simulated tick)
+        sW.boundary = kind;
+        sW.boundaryArg = 0;
+        sW.boundaryLoc = sW.loc;
+        sW.boundaryTick = AiTick();
+    }
+    char why[160];
+    PcCtmBoundaryDue(why, sizeof why);
+    PcRaceSessionOver(why);
 }
 
 /**

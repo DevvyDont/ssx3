@@ -62,7 +62,7 @@
 # 6. Round DP2: the alpha VPS's release folder, DIR/<id>/vps/<id>: start-hub, ssx3_server (the clean server: it reads
 #    the disc at SSX3_ISO, as the client does), race_sandbox.py (round P12: the Landlock launcher start-hub starts every
 #    race server through), inputlog_check.py (round L4: ssx3-ops inputlog-check), replays_check.py (round RP2: ssx3-ops
-#    replays-check, which release-add runs), hub/hub_stub.py and hub/hub_admin.py
+#    replays-check, which release-add runs), hub/hub_stub.py, hub/hub_admin.py and hub/career_rec.py (round K4)
 #    (the fork commit's), converter/ (round TO: the zip's converter/tools/ and converter/VERSION, its converter
 #    version: `ssx3-ops packs-build` converts the box's own Tricky and SSX (2000) discs with it, the Track Packs the
 #    hub's lobbies offer; the box's python is its runtime image's CPython 3.12) and
@@ -365,7 +365,8 @@ mkdir -p "$V/hub"
 cp "$FORK/tools/online/vps/start-hub" "$R/ssx3_server" "$FORK/tools/online/race_sandbox.py" "$V/"
 cp "$FORK/tools/online/inputlog_check.py" "$V/"     # round L4: ssx3-ops inputlog-check (OPS.md section 17)
 cp "$FORK/tools/online/replays_check.py" "$V/"      # round RP2: ssx3-ops replays-check (OPS.md section 19)
-cp "$FORK/tools/online/hub_stub.py" "$FORK/tools/online/hub_admin.py" "$V/hub/"
+# round K4: career_rec.py beside the hub (its --ctm loads it by path; off by default, nothing reads it then)
+cp "$FORK/tools/online/hub_stub.py" "$FORK/tools/online/hub_admin.py" "$FORK/tools/online/career_rec.py" "$V/hub/"
 chmod 0755 "$V/start-hub" "$V/ssx3_server"
 # round TO: the converter the game ships, for the box's own packs (ssx3-ops packs-build; OPS.md section 18)
 mkdir -p "$V/converter"

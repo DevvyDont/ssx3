@@ -17,8 +17,20 @@ enum PcCtmBoundaryKind {
     kPcCtmBoundaryEvent = 1,        ///< an event gate (SetGameMode): the next segment is that event's (round K3 / K4)
     kPcCtmBoundaryStation = 2,      ///< a station's menu (the world scripts' UserSelect): Transport / the lodge (K4, K6)
     kPcCtmBoundaryPause = 3,        ///< the solo pause held past its limit (the user's answer 17 in CTM3: 10 minutes)
-    kPcCtmBoundaryQuit = 4          ///< the player's Quit
+    kPcCtmBoundaryQuit = 4,         ///< the player's Quit
+    kPcCtmBoundaryTransport = 5,    ///< round K4: the pause menu's Transport (a command; arg: PcCtmTransportArg)
+    kPcCtmBoundaryDrop = 6,         ///< round K4: the solo rider's client silent past the drop's grace (the server)
+    kPcCtmBoundaryHub = 7           ///< round K4: the hub's end (SSX3_CTL's "end": its stop, a maintenance)
 };
+
+/** Round K4: a world segment's descriptor "start -2": a course's bottom (its last Session point), after its event. */
+enum { kPcCtmStartBottom = -2 };
+
+/** Round K4: a Transport's argument: the target location (0-21) and its start point + 1 (0: the game's start). */
+static inline int PcCtmTransportArg(int location, int start)
+{
+    return location | (start + 1) << 8;
+}
 
 /** A career command's kind (CTM3_TECH.md 8.1: every decision is simulation input; protocol 15's kNetMsgCareer). */
 enum PcCtmCmdKind {
@@ -29,6 +41,9 @@ enum PcCtmCmdKind {
     kPcCtmCmdQuit = 4,              ///< the pause menu's Quit: a boundary (the segment commits and ends)
     kPcCtmCmdHeld = 5,              ///< client -> server, every 100 ms while its world holds: alive (no sequence; a
                                     ///< held client sends no inputs, and a silent one is absent after 500 ms)
+    kPcCtmCmdTransport = 6,         ///< round K4: the pause menu's Transport: arg = PcCtmTransportArg (a boundary)
+    kPcCtmCmdTransported = 0x84,    ///< round K4: server -> client: a Transport's answer (arg 1 taken: the segment
+                                    ///< ends at this tick's end, the server's goodbye follows; 0 refused)
     kPcCtmCmdFrozen = 0x81,         ///< server -> client: frozen after tick T (the pause's echo)
     kPcCtmCmdResumed = 0x82,        ///< server -> client: resumed (the next tick is T + 1)
     kPcCtmCmdApplied = 0x83         ///< server -> client: a prompt's answer, applied at its frozen tick T
@@ -93,8 +108,31 @@ void PcCtmDiag(int what, unsigned int a, int b);
 void PcCtmFrame(struct cGame* game);
 /** The pause menu opened (pause_open) or closed (Return) on this machine in a career world segment. */
 void PcCtmLocalPause(int open);
-/** The pause menu's Quit in a career world segment: a boundary (the segment commits and ends). @return 1 handled */
+/** The pause menu's Quit in a career segment (round K4: an event's too): a boundary (the segment commits and ends). */
 int PcCtmLocalQuit(void);
+/**
+ * Round K4: the pause menu's Transport in a career world segment (the menu itself: round K5): a command, a boundary
+ * where the server takes it (offline at once). The server refuses a target the ridden record cannot go to (a locked
+ * peak, no such location): nothing happens. @param location 0-21 @param start a start point of it, -1 the game's
+ * @return 1 sent (or applied), 0 not a world segment or a bad target
+ */
+int PcCtmLocalTransport(int location, int start);
+/**
+ * Round K4, the solo drop (CTM3_TECH.md 5.6; the server's frame entry, before PcCtmServerFrame's world part, in any
+ * career segment): the human's client absent (silent past kNetAbsentMs, or its goodbye) holds the world (no tick
+ * closes; no bot rides a career: session.cpp's holdAbsent); back within the grace (SSX3_CTM_DROP_MS, default 5 s) it
+ * rides on; past it the segment commits at its last tick and ends (the boundary "drop"), and the server exits. The
+ * server's bot riding the slot for another reason (a rejoin's catch-up) ends it at once. SSX3_CTM_DROP_BOT=1 (tests):
+ * the bot rides on, as before round K4. Also an event segment's career commands (its Quit) and the hub's end.
+ * @return nonzero while the world holds (no frame closes)
+ */
+int PcCtmDropHold(void);
+/** Round K4: the server's race_hold (PcCtmHold) while an absent human holds the world: 1, drawn, not simulated. */
+int PcCtmDropHolds(void);
+/** Round K4: a world segment's drop or the hub's end at this moment (PcCtmDropHold): the boundary, the end commit. */
+void PcCtmWorldEndNow(int kind);
+/** Round K4: a world segment's boundary request is pending (its tick's end ends the segment). */
+int PcCtmWorldBoundaryPending(void);
 
 /** The world page of the rollback set (the pools, the location, a boundary request); empty when off. */
 void PcCtmWorldRollRange(unsigned int* lo, unsigned int* hi);

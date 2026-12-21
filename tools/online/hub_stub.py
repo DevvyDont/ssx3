@@ -4573,7 +4573,9 @@ def inputlog_header(path):
     """Round L4: an input log's header (pc/net/inputlog.h) as a dict of its lines' values ("finish": the crossings'
     tuples; "bytes": the file's size), its payload's size and sum checked. Round RP2: versions 1 and 2 (round RP1:
     version 2's header lines "hash_version H M" and "motion N", its N motion hashes after the state hashes, in the
-    payload and its sum). @return (dict, "") or (None, why)"""
+    payload and its sum). Round K4: version 3 too (round K3: an online career segment's; its "career <slot> <bytes>
+    <coded bytes>" lines, a list in "careers", and their coded bytes after the motion hashes in the payload).
+    @return (dict, "") or (None, why)"""
     try:
         with open(path, "rb") as f:
             data = f.read()
@@ -4582,19 +4584,27 @@ def inputlog_header(path):
     end = data.find(b"\n.\n")
     if not data.startswith(b"ssx3inputlog ") or end < 0:
         return None, "not an input log"
-    head = {"finish": [], "bytes": len(data)}
-    for line in data[:end].decode("ascii", "replace").split("\n"):
-        k, _, v = line.partition(" ")
-        if k == "finish":
-            head["finish"].append(tuple(int(x) for x in v.split()))
-        else:
-            head[k] = v
-    version = (head.get("ssx3inputlog") or "").split()[0] if head.get("ssx3inputlog") else ""
-    if version not in ("1", "2"):
-        return None, f"an input log of version {version or '?'} (this hub reads versions 1 and 2)"
+    head = {"finish": [], "careers": [], "bytes": len(data)}
     try:
-        motion = int(head.get("motion", "0")) if version == "2" else 0
-        n = int(head["desc"]) + int(head["frames"]) + 8 * (int(head["hashes"]) + motion)
+        for line in data[:end].decode("ascii", "replace").split("\n"):
+            k, _, v = line.partition(" ")
+            if k == "finish":
+                head["finish"].append(tuple(int(x) for x in v.split()))
+            elif k == "career":                 # round K4 (version 3): slot, the file's bytes, its coded bytes
+                head["careers"].append(tuple(int(x) for x in v.split()))
+            else:
+                head[k] = v
+    except ValueError:
+        return None, "its header is malformed"
+    version = (head.get("ssx3inputlog") or "").split()[0] if head.get("ssx3inputlog") else ""
+    if version not in ("1", "2", "3"):
+        return None, f"an input log of version {version or '?'} (this hub reads versions 1 to 3)"
+    if version != "3" and head["careers"] or any(len(c) != 3 for c in head["careers"]):
+        return None, "its header is malformed"
+    try:
+        motion = int(head.get("motion", "0")) if version in ("2", "3") else 0
+        n = int(head["desc"]) + int(head["frames"]) + 8 * (int(head["hashes"]) + motion) \
+            + sum(c[2] for c in head["careers"])
         total = int(head["sum"], 16)
     except (KeyError, ValueError):
         return None, "its header is incomplete"
@@ -18553,6 +18563,813 @@ def presence_sweep(now):
             a.ticket = None
 
 
+# ---- round K4: online Conquer the Mountain, the career store and the segment chain (CTM3_TECH.md 6, 11) -------------
+#
+# Behind --ctm (off: no career calls, no career tables, career_rec.py not loaded). A CTM session is a chain of
+# segments, each its own dedicated server from a descriptor with `career 1`: a world segment (free roam, `freeride
+# 1`) or an event segment (a career Race at a course: round K3). The server pins the career the descriptor names (its
+# file in the segment's careers/ folder, written from the store), writes its commits in the segment's out/ folder and
+# logs each ("[ctm] commit N kind commit|end ... file F"); the hub stores each in results.db's career tables, refusing
+# a commit not made on the career's current hash. A segment ends at a boundary ("[ctm] boundary KIND arg A location
+# L ...", the end commit, then the server exits) and the hub starts the next: world -> event at a Race course's gate,
+# event -> world at its course, a Transport -> world at its target. A station's menu, a long pause, the solo drop, an
+# event no round runs yet, the hub's end or a crashed server park the session (POST /v1/career/session/continue starts
+# the next segment from the last commit); a world segment's Quit ends it. The CTM servers have their own pool
+# (--ctm-ports, --max-ctm: a session holds a port while it runs) and their own "waiting" state.
+
+CAREER_REC = None           # tools/online/career_rec.py (round K4), loaded by its path beside this file with --ctm
+CTM = None                  # the CtmHub with --ctm (None: no career calls)
+
+CTM_RACE_COURSES = (0, 1, 2, 3, 4)      # COURSES' "race" rows: the career events round K3's segment runs
+CTM_COMMIT_TICKS = 18000                # a world segment's commit every 5 minutes (CTM3_TECH.md 4.3)
+CTM_EVENT_EXIT = -2                     # the world's start after an event: its course's bottom (kPcCtmStartBottom)
+CTM_LOCATIONS = 22                      # a world segment's locations (22: the debug track / Track Packs)
+CTM_BOUNDARY_RE = re.compile(r"\[ctm\] boundary (\w+) arg (-?\d+) location (-?\d+) ai_tick (-?\d+) race_tick (-?\d+)")
+CTM_COMMIT_RE = re.compile(r"\[ctm\] commit (\d+) kind (commit|end) tick (-?\d+) slot (\d+) character (\d+) base "
+                           r"([0-9a-f]{64}) hash ([0-9a-f]{64}) file (\S+)")
+CTM_WHERE_RE = re.compile(r"\[ctm\] AI tick \d+: the career's location (-?\d+) -> (-?\d+)")
+CTM_OVER_RE = re.compile(r"\[ctm\] event over: (.*)")
+
+
+def career_rec():
+    """career_rec.py from this file's folder (the release copies it beside the hub), loaded once by its path."""
+    global CAREER_REC
+    if CAREER_REC is None:
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "career_rec.py")
+        spec = importlib.util.spec_from_file_location("ssx3_career_rec", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        CAREER_REC = mod
+    return CAREER_REC
+
+
+def career_delta(old, new, character):
+    """What changed for the ridden CHARACTER between two summaries (career_rec.summary_of): the numbers' differences
+    (money, earned, collectibles, attribute points, gear owned, Big Challenges, medals, completion); {} when none."""
+    name = career_rec().CHARACTERS[character].lower() if 0 <= character < 10 else ""
+    a, b = (old or {}).get("characters", {}).get(name), new.get("characters", {}).get(name)
+    if not a or not b:
+        return {}
+    pick = {"money": lambda s: s["money"], "earned": lambda s: s["earned"],
+            "collectibles": lambda s: s["collectibles_total"], "points": lambda s: sum(s["attributes"].values()),
+            "owned": lambda s: len(s["owned"]), "big_challenges": lambda s: len(s["big_challenges"]),
+            "medals": lambda s: sum(sum(p) for p in s["medals"]), "completion": lambda s: s.get("completion", 0)}
+    return {k: f(b) - f(a) for k, f in pick.items() if f(b) != f(a)}
+
+
+class CareerStore:
+    """Round K4 (CTM3_TECH.md 6.1): the online careers in the records file (results.db; an in-memory one without
+    --records): careers (one per account: the ten records, the ext, its commits' count, the hash, the summary, the
+    epoch it was made in), career_commits (each change: the hashes before and after, its kind: new, interim (a
+    segment's commit), segment (its end); a delta), career_blobs (each career's bytes by hash, zlib: what a descriptor
+    names and a restore needs). One writer, this hub; a commit goes in only on the career's hash now. The records
+    file's RECORDS_SCHEMA stays; these tables come with --ctm (meta career_schema; the schema bump when CTM ships)."""
+
+    VERSION = 1
+    SCHEMA = """
+    CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+    CREATE TABLE IF NOT EXISTS careers (account_id INTEGER PRIMARY KEY, created_at REAL NOT NULL, epoch TEXT,
+        format INTEGER NOT NULL, records BLOB NOT NULL, ext BLOB NOT NULL, seq INTEGER NOT NULL, hash TEXT NOT NULL,
+        summary TEXT NOT NULL, updated_at REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS career_commits (id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL,
+        seq INTEGER NOT NULL, run_key TEXT, kind TEXT NOT NULL, character INTEGER, hash_before TEXT,
+        hash_after TEXT NOT NULL, delta TEXT, at REAL NOT NULL, UNIQUE (account_id, seq));
+    CREATE TABLE IF NOT EXISTS career_blobs (hash TEXT PRIMARY KEY, bytes BLOB NOT NULL, kept_at REAL NOT NULL);
+    """
+
+    def __init__(self, records):
+        import sqlite3
+        if records is not None and not getattr(records, "readonly", False):
+            self.db, self.mu, self.tx = records.db, records.mu, records.tx
+        else:
+            self.db = sqlite3.connect(":memory:", check_same_thread=False, isolation_level=None)
+            self.db.row_factory = sqlite3.Row
+            self.mu = threading.Lock()
+            self.tx = lambda: Records.tx(self)
+        with self.mu:
+            self.db.executescript(self.SCHEMA)
+        with self.mu, self.tx():
+            self.db.execute("INSERT OR REPLACE INTO meta VALUES ('career_schema', ?)", (str(self.VERSION),))
+
+    def meta(self, key):
+        with self.mu:
+            r = self.db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        return json.loads(r[0]) if r else None
+
+    def meta_set(self, key, value):
+        with self.mu, self.tx():
+            self.db.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, json.dumps(value, sort_keys=True)))
+
+    def row(self, account_id):
+        with self.mu:
+            r = self.db.execute("SELECT * FROM careers WHERE account_id = ?", (account_id,)).fetchone()
+        return dict(r) if r else None
+
+    def commits(self, account_id):
+        with self.mu:
+            return [dict(r) for r in self.db.execute("SELECT * FROM career_commits WHERE account_id = ? ORDER BY seq",
+                                                     (account_id,))]
+
+    def blob(self, h):
+        """The career of hash H as (records, ext bytes), or None."""
+        import zlib
+        with self.mu:
+            r = self.db.execute("SELECT bytes FROM career_blobs WHERE hash = ?", (h,)).fetchone()
+        if r is None:
+            return None
+        data = zlib.decompress(r[0])
+        return data[:career_rec().CAREER], data[career_rec().CAREER:]
+
+    def file(self, h):
+        """The career file (kind 0) of hash H, what a segment's server reads (its careers/H.ssx3car); None: unknown."""
+        b = self.blob(h)
+        return career_rec().build(b[0], b[1]) if b else None
+
+    def keep_blob(self, h, data, now):
+        import zlib
+        self.db.execute("INSERT OR IGNORE INTO career_blobs (hash, bytes, kept_at) VALUES (?, ?, ?)",
+                        (h, zlib.compress(data, 6), now))
+
+    def summary_json(self, records, ext):
+        return json.dumps(career_rec().summary_of(records, ext, self.meta("career_totals")), sort_keys=True,
+                          separators=(",", ":"))
+
+    def create(self, account_id, data, epoch):
+        """A new career for ACCOUNT_ID from career file DATA (the new career job's, kind 0). @return its row; the
+        account's career stays when it has one (None)"""
+        CR = career_rec()
+        c = CR.parse(data)
+        if c["kind"] != 0:
+            raise ValueError(f"not a career (kind {c['kind']})")
+        ext, h, now = data[CR.HEADER + CR.CAREER:], c["hash"].hex(), time.time()
+        summ = self.summary_json(c["records"], c["ext"])
+        with self.mu, self.tx():
+            if self.db.execute("SELECT 1 FROM careers WHERE account_id = ?", (account_id,)).fetchone():
+                return None
+            self.db.execute("INSERT INTO careers (account_id, created_at, epoch, format, records, ext, seq, hash, "
+                            "summary, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)",
+                            (account_id, now, epoch, CR.FORMAT, c["records"], ext, h, summ, now))
+            self.db.execute("INSERT INTO career_commits (account_id, seq, run_key, kind, character, hash_before, "
+                            "hash_after, delta, at) VALUES (?, 0, NULL, 'new', NULL, NULL, ?, NULL, ?)",
+                            (account_id, h, now))
+            self.keep_blob(h, c["records"] + ext, now)
+        return self.row(account_id)
+
+    def commit(self, account_id, seg, data):
+        """Segment SEG's commit file DATA into ACCOUNT_ID's career: refused unless it parses (its hash holds), is a
+        commit (kind 1 or 2) of SEG's slot and character, made from the career SEG started from (its base), newer than
+        SEG's last, and the career is still at SEG's last stored hash (no other writer moved it). @return (dict: seq,
+        kind, hash, delta; "") or (None, why)"""
+        CR = career_rec()
+        try:
+            c = CR.parse(data)
+        except ValueError as e:
+            return None, f"not a career file ({e})"
+        if c["kind"] not in (1, 2):
+            return None, f"not a commit (kind {c['kind']})"
+        if c["base"].hex() != seg.start_hash:
+            return None, f"made from career {c['base'].hex()[:12]}, the segment started from {seg.start_hash[:12]}"
+        if c["slot"] != seg.slot or c["character"] != seg.character:
+            return None, f"slot {c['slot']} character {c['character']}, the segment's {seg.slot} {seg.character}"
+        if c["seq"] <= seg.last_seq:
+            return None, f"commit {c['seq']}: not newer than the segment's {seg.last_seq}"
+        ext, h, now = data[CR.HEADER + CR.CAREER:], c["hash"].hex(), time.time()
+        kind = "segment" if c["kind"] == 2 else "interim"
+        summ = self.summary_json(c["records"], c["ext"])
+        with self.mu, self.tx():
+            row = self.db.execute("SELECT seq, hash, summary FROM careers WHERE account_id = ?",
+                                  (account_id,)).fetchone()
+            if row is None:
+                return None, "no career"
+            if row["hash"] != seg.last_hash:
+                return None, f"the career is at {row['hash'][:12]}, the segment's last {seg.last_hash[:12]}"
+            delta = career_delta(json.loads(row["summary"]), json.loads(summ), seg.character)
+            seq = row["seq"] + 1
+            self.db.execute("INSERT INTO career_commits (account_id, seq, run_key, kind, character, hash_before, "
+                            "hash_after, delta, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            (account_id, seq, seg.run_key, kind, seg.character, row["hash"], h,
+                             json.dumps(dict(delta, commit=c["seq"], tick=c["tick"]), sort_keys=True), now))
+            if h != row["hash"]:
+                self.keep_blob(h, c["records"] + ext, now)
+                self.db.execute("UPDATE careers SET records = ?, ext = ?, seq = ?, hash = ?, summary = ?, updated_at = "
+                                "? WHERE account_id = ?", (c["records"], ext, seq, h, summ, now, account_id))
+            else:
+                self.db.execute("UPDATE careers SET seq = ?, updated_at = ? WHERE account_id = ?",
+                                (seq, now, account_id))
+        return {"seq": seq, "kind": kind, "hash": h, "delta": delta, "commit": c["seq"]}, ""
+
+
+class CtmSegment:
+    """Round K4: one segment of a CTM session: its server on the session's CTM port, its descriptor and career, the
+    watch on its log (commits stored as they come, the boundary, the career's location), its outcome at the exit."""
+
+    def __init__(self, sess, kind, location, start):
+        sess.number += 1
+        self.sess, self.kind, self.location, self.start, self.number = sess, kind, location, start, sess.number
+        self.port = sess.port
+        self.server, self.bind = f"{ARGS.race_addr}:{self.port}", f"{ARGS.race_bind}:{self.port}"
+        self.key, self.wire_id, self.seed = os.urandom(32), secrets.randbits(31) + 1, secrets.randbits(31) | 1
+        self.dir = os.path.join(ARGS.runs, f"ctm{sess.id}_{self.number:02d}_{kind}{location}_{self.port}"
+                                + time.strftime("_%Y%m%d-%H%M%S"))
+        self.run_key = os.path.basename(self.dir)
+        self.start_hash = self.last_hash = sess.hash
+        self.last_seq, self.slot, self.character = 0, 0, sess.character
+        self.state, self.proc, self.token, self.exit = "starting", None, None, None
+        self.boundary, self.result, self.where, self.why = None, "", location, ""
+        self.stored, self.refused, self.read_at = [], [], 0
+        self.ai_chars = assign_ai([self.character], 5, self.seed) if kind == "event" else []
+
+    def descriptor(self):
+        name = self.sess.acc.name.encode("ascii", "replace")[:12].hex().ljust(24, "0")
+        lines = ["ssx3race 1", f"location {self.location}", "path 0"]
+        if self.kind == "world":
+            lines += ["mode 4", "event 12", "difficulty 0", "race_time 0", "bam 1", "humans 1", "mission 0", "ai 0",
+                      "riders 1", "gates 0 1 2 3 4 5", "players 0 1 2 3 4 5", f"seed 0x{self.seed:08x}", "intro 0",
+                      "rider_streams 1", "stats_max 0", "freeride 1", f"start {self.start}", "session 0", "finish 0",
+                      "end 0", "career 1", f"career_rec 0 {self.start_hash}", f"career_commit {ARGS.ctm_commit}",
+                      f"slot 0 ctrl 0 char {self.character} cheat 0 map 0 flags 0x02 camera 0 aux 0 name {name}"]
+        else:                   # a career Race (round K3: path 0, one human and 5 AI, no rules; intro 1, as K3 needs)
+            lines += ["mode 0", "event 0", "difficulty 0", "race_time 0", "bam 1", "humans 1", "mission 0", "ai 5",
+                      "riders 6", "gates 0 1 2 3 4 5", "players 0 1 2 3 4 5", f"seed 0x{self.seed:08x}", "intro 1",
+                      "rider_streams 1", "stats_max 0", "career 1", f"career_rec 0 {self.start_hash}",
+                      f"slot 0 ctrl 0 char {self.character} cheat 0 map 0 flags 0x02 camera 0 aux 0 name {name}"]
+            lines += [f"slot {s} ctrl 0 char {self.ai_chars[s - 1]} cheat 0 map 0 flags 0x02 camera 0 aux 0 name "
+                      + "0" * 24 for s in range(1, 6)]
+        return "\n".join(lines) + "\n"
+
+    def env(self):
+        env = dict(os.environ)
+        env.update({"SSX3_SERVER": self.bind, "SSX3_RACE": os.path.join(self.dir, "race.txt"),
+                    "SSX3_DEDICATED": "1", "SSX3_NET_KEY_FILE": os.path.join(self.dir, "test.key"),
+                    "SSX3_NET_RACE_ID": str(self.wire_id), "SSX3_HIDDEN": "1", "SSX3_AUDIO": "null",
+                    "SSX3_GFX": "null", "SSX3_MOVIES": "0", "SSX3_INTRO_MOVIES": "0", "SSX3_NET_LOG": "1800",
+                    "SSX3_CTL": os.path.join(self.dir, "server.ctl"),
+                    "SSX3_SAVE_DIR": os.path.join(self.dir, "server"),
+                    "SSX3_SETTINGS": os.path.join(self.dir, "server", "settings.ini"),
+                    "SSX3_CRASH_DIR": self.dir, "SSX3_NET_LOAD_WAIT": str(ARGS.load_wait),
+                    "SSX3_NET_INPUT_LOG": os.path.join(self.dir, INPUTLOG_NAME),
+                    "SSX3_NET_EPOCH": RECORDS.epoch if RECORDS is not None else "-",
+                    "SSX3_CAREER_DIR": os.path.join(self.dir, "careers"),
+                    "SSX3_CAREER_OUT": os.path.join(self.dir, "out")})
+        for k in [k for k in env if k.startswith(("DISCORD_", "SSX3_CTM_", "SSX3_PAD", "SSX3_TEXT_", "SSX3_FRAME_"))
+                  or k in ("SSX3_CONNECT", "SSX3_NET_TOKEN", "SSX3_NET_SLOT", "SSX3_RACE_EXIT", "SSX3_NET_PAD",
+                           "SSX3_HUB_TEST", "SSX3_RACE_RESULTS", "SSX3_ONLINE", "SSX3_ONLINE_HUB",
+                           "SSX3_ONLINE_SERVICE", "SSX3_ONLINE_NAME", "SSX3_NET_REPLAY", "SSX3_MOUNTS")]:
+            env.pop(k)
+        if self.bind != self.server:
+            env["SSX3_NET_PUBLIC"] = self.server
+        for kv in ARGS.server_env + [kv.split(":", 1)[1] for kv in ARGS.ctm_server_env
+                                     if kv.split(":", 1)[0] in (self.kind, "all")]:
+            k, _, v = kv.partition("=")
+            env[k] = v
+        return env
+
+    def launch(self):
+        """The segment's server on its folder (race.txt, test.key, careers/HASH.ssx3car), as Race.launch starts a
+        race server (with --sandbox: through race_sandbox.py, read-write only this folder and /tmp)."""
+        os.makedirs(os.path.join(self.dir, "server"), exist_ok=True)
+        os.makedirs(os.path.join(self.dir, "careers"), exist_ok=True)
+        os.makedirs(os.path.join(self.dir, "out"), exist_ok=True)
+        data = CTM.store.file(self.start_hash)
+        if data is None:
+            raise OSError(f"career {self.start_hash[:12]} is not in the store")
+        with open(os.path.join(self.dir, "careers", f"{self.start_hash}.ssx3car"), "wb") as f:
+            f.write(data)
+        with open(os.path.join(self.dir, "race.txt"), "w", newline="\n") as f:
+            f.write(self.descriptor())
+        with open(os.path.join(self.dir, "test.key"), "w") as f:
+            f.write(self.key.hex() + "\n")
+        env = self.env()
+        open(env["SSX3_CTL"], "w").close()
+        argv = [ARGS.exe]
+        if ARGS.sandbox:
+            ro = [os.path.dirname(os.path.abspath(env["SSX3_ISO"]))] if env.get("SSX3_ISO") else []
+            argv = [sys.executable, "-I", ARGS.sandbox, "--race", self.dir] \
+                + [x for p in ro + ARGS.sandbox_ro for x in ("--ro", p)] \
+                + (["--optional"] if ARGS.sandbox_optional else []) + ["--", ARGS.exe]
+        self.log_path = os.path.join(self.dir, "server.log")
+        with open(self.log_path, "wb") as err:
+            self.proc = subprocess.Popen(argv, env=env, stdout=subprocess.DEVNULL, stderr=err,
+                                         stdin=subprocess.DEVNULL, cwd=os.path.dirname(ARGS.exe))
+        log(f"ctm {self.sess.id}: segment {self.number} ({self.kind} at location {self.location}, start "
+            f"{self.start}) server pid {self.proc.pid} on {self.server}, career {self.start_hash[:12]}; log "
+            f"{self.log_path}")
+
+    def read_log(self):
+        """The server log's new lines since the last read (whole lines only)."""
+        try:
+            with open(self.log_path, "rb") as f:
+                f.seek(self.read_at)
+                data = f.read()
+        except OSError:
+            return []
+        end = data.rfind(b"\n") + 1
+        self.read_at += end
+        return data[:end].decode("ascii", "replace").splitlines()
+
+    def take(self, line):
+        """One log line: a commit (stored), the boundary, the event's end, the career's location (this segment's
+        thread only: not under LOCK)."""
+        m = CTM_COMMIT_RE.search(line)
+        if m:
+            self.store_file(int(m.group(1)), m.group(8))
+            return
+        m = CTM_BOUNDARY_RE.search(line)
+        if m:
+            self.boundary = (m.group(1), int(m.group(2)), int(m.group(3)))
+            log(f"ctm {self.sess.id}: segment {self.number}: boundary {m.group(1)} arg {m.group(2)} at location "
+                f"{m.group(3)} (race tick {m.group(5)})")
+            return
+        m = CTM_WHERE_RE.search(line)
+        if m:
+            self.where = int(m.group(2))
+            return
+        m = CTM_OVER_RE.search(line)
+        if m:
+            self.result = m.group(1).strip()[:200]
+
+    def store_file(self, seq, path):
+        """Commit SEQ's file (the server's out/ folder only) into the store, the chain checked."""
+        if seq <= self.last_seq:
+            return
+        out = os.path.realpath(os.path.join(self.dir, "out"))
+        real = os.path.realpath(path if os.path.isabs(path) else os.path.join(self.dir, "server", path))
+        if os.path.dirname(real) != out:
+            self.refused.append((seq, "a file outside its out/ folder"))
+            log(f"ctm {self.sess.id}: segment {self.number}: commit {seq} refused (a file outside its out/ folder)")
+            return
+        try:
+            with open(real, "rb") as f:
+                data = f.read(1 << 20)
+        except OSError as e:
+            self.refused.append((seq, f"cannot read it ({e.strerror})"))
+            log(f"ctm {self.sess.id}: segment {self.number}: commit {seq}: cannot read {real} ({e.strerror})")
+            return
+        got, why = CTM.store.commit(self.sess.acc.id, self, data)
+        if got is None:
+            self.refused.append((seq, why))
+            log(f"ctm {self.sess.id}: segment {self.number}: commit {seq} refused: {why}")
+            return
+        self.last_seq, self.last_hash = got["commit"], got["hash"]
+        self.sess.hash = got["hash"]
+        self.stored.append(got)
+        log(f"ctm {self.sess.id}: segment {self.number}: commit {seq} ({got['kind']}) stored as career commit "
+            f"{got['seq']}, {got['hash'][:12]}" + (f"; {json.dumps(got['delta'], sort_keys=True)}" if got["delta"]
+                                                     else "; no change"))
+
+    def sweep(self):
+        """At the exit: the out/ folder's commits the log did not name (the file written, the line lost: a kill
+        between them), in their order: each into the store as its line would have."""
+        out = os.path.join(self.dir, "out")
+        try:
+            names = sorted(n for n in os.listdir(out) if re.fullmatch(r"career-\d+-s0\.ssx3car", n))
+        except OSError:
+            return
+        for n in names:
+            seq = int(n.split("-")[1])
+            if seq > self.last_seq:
+                log(f"ctm {self.sess.id}: segment {self.number}: commit {seq}'s file without its log line: stored")
+                self.store_file(seq, os.path.join(out, n))
+
+    def ready(self):
+        """career.segment to the player: the server, the slot, the connect token, the career and what the segment is
+        (a client of round K5 rides it). Under LOCK."""
+        self.token = issue_token(self.key, self.wire_id, [self.server], self.slot, self.sess.acc.id, 3600)
+        self.state = "running"
+        S.push(self.sess.acc, "career.segment", {"session": self.sess.json()})
+
+    def json(self):
+        out = {"number": self.number, "kind": self.kind, "location": self.location, "start": self.start,
+               "state": self.state, "career": self.start_hash, "commits": len(self.stored)}
+        if self.state == "running" and self.token is not None:
+            out.update({"server": self.server, "slot": self.slot, "token": self.token.hex(),
+                        "race_id": self.run_key, "expires_ms": 3600000})
+        if self.boundary:
+            out["boundary"] = {"kind": self.boundary[0], "arg": self.boundary[1], "location": self.boundary[2]}
+        if self.result:
+            out["result"] = self.result
+        return out
+
+    def run(self):
+        """The segment's thread: the server's start, its log while it runs, its outcome, the session's next step."""
+        try:
+            self.launch()
+        except OSError as e:
+            with LOCK:
+                self.state, self.why = "failed", f"the server did not start ({e})"
+                log(f"ctm {self.sess.id}: segment {self.number}: {self.why}")
+                self.sess.after(self)
+            return
+        up, busy, end = False, False, time.monotonic() + 90
+        while self.proc.poll() is None and time.monotonic() < end and not up and not busy:
+            try:
+                with open(self.log_path, "rb") as f:
+                    text = f.read()
+                up = b"[net] server: listening on" in text
+                busy = re.search(rb"\[net\] bind \S+ failed", text) is not None     # (another process's port)
+            except OSError:
+                pass
+            time.sleep(0.1)
+        if not up:
+            if self.proc.poll() is None:
+                self.proc.kill()
+                self.proc.wait()
+            with LOCK:
+                self.state = "failed"
+                self.why = f"the server did not start{f': port {self.port} is taken' if busy else ''}"
+                log(f"ctm {self.sess.id}: segment {self.number}: the server did not start (see {self.log_path})")
+                self.sess.after(self)
+            return
+        with LOCK:
+            self.ready()
+        while True:                             # (the store outside LOCK: its rule, LOCK never inside it)
+            alive = self.proc.poll() is None
+            for line in self.read_log():
+                self.take(line)
+            if not alive:
+                break
+            time.sleep(0.25)
+        self.exit = self.proc.returncode
+        self.sweep()
+        with LOCK:
+            ended = any(c["kind"] == "segment" for c in self.stored)
+            self.state = "done" if ended else "crashed"
+            if not ended:
+                self.why = (f"the server stopped (exit {self.exit}) without its end commit: the career stays at commit "
+                            f"{self.last_seq} of the segment")
+            log(f"ctm {self.sess.id}: segment {self.number} {self.state}: exit {self.exit}, {len(self.stored)} "
+                f"commit(s) stored" + (f", {len(self.refused)} refused" if self.refused else "")
+                + (f"; {self.why}" if self.why else ""))
+            self.sess.after(self)
+
+
+class CtmSession:
+    """Round K4: one player's solo CTM session (co-op: K12): its segments in order, the career's hash as stored, the
+    next segment's place, and its state: waiting (for a CTM server port), starting (the new career job), running (a
+    segment's server up), parked (no port held: the player's continue starts the next segment), ended."""
+
+    def __init__(self, acc, character):
+        CTM.next_id += 1
+        self.id, self.acc, self.character = CTM.next_id, acc, character
+        self.state, self.port, self.number, self.hash = "waiting", None, 0, None
+        self.segments, self.cur, self.next, self.why = [], None, None, ""
+        self.started, self.leaving = time.time(), False
+
+    def json(self):
+        out = {"id": self.id, "state": "ending" if self.leaving and self.state == "running" else self.state,
+               "character": self.character, "career": self.hash,
+               "segment": self.cur.json() if self.cur is not None else None, "segments": len(self.segments)}
+        if self.next is not None:
+            out["next"] = dict(self.next)
+        if self.why:
+            out["why"] = self.why
+        return out
+
+    def begin(self):
+        """Under LOCK, the session admitted (its port): the first segment from the career, which the new career job
+        makes first when the account has none (a thread: the job runs seconds)."""
+        self.state = "starting"
+        threading.Thread(target=self.first, daemon=True).start()
+
+    def first(self):
+        row = CTM.store.row(self.acc.id)
+        if row is None:
+            ok, why = ctm_new_career(self.acc)
+            if not ok:
+                with LOCK:
+                    self.end(f"no career: {why}")
+                return
+            row = CTM.store.row(self.acc.id)
+        with LOCK:
+            self.hash = row["hash"]
+            summ = json.loads(row["summary"])
+            name = career_rec().CHARACTERS[self.character].lower()
+            hub = summ["characters"].get(name, {}).get("last_hub", 17)
+            loc = hub if isinstance(hub, int) and 0 <= hub < CTM_LOCATIONS else 17
+            self.next = self.next or {"kind": "world", "location": loc, "start": -1}
+            self.go()
+
+    def go(self):
+        """Under LOCK: the next segment's server (self.next) on the session's port."""
+        n, self.next = self.next, None
+        self.state, self.why = "running", ""
+        self.cur = CtmSegment(self, n["kind"], n["location"], n["start"])
+        self.segments.append(self.cur)
+        threading.Thread(target=self.cur.run, daemon=True).start()
+
+    def park(self, why, nxt):
+        """Under LOCK: no segment until the player continues (POST /v1/career/session/continue); the port goes back."""
+        self.state, self.why, self.next = "parked", why, nxt
+        ctm_port_give(self)
+        log(f"ctm {self.id}: parked ({why}); next: {nxt['kind']} at location {nxt['location']}")
+        S.push(self.acc, "career.session", {"session": self.json()})
+        ctm_pool_step()
+
+    def end(self, why):
+        """Under LOCK: the session is over (the career stays as stored)."""
+        self.state, self.why, self.next = "ended", why, None
+        ctm_port_give(self)
+        log(f"ctm {self.id}: ended ({why})")
+        S.push(self.acc, "career.session", {"session": self.json()})
+        if CTM.sessions.get(self.acc.id) is self:
+            del CTM.sessions[self.acc.id]
+        CTM.done.append(self)
+        del CTM.done[:-16]
+        ctm_pool_step()
+
+    def after(self, seg):
+        """Under LOCK, segment SEG over: the next step (CTM3_TECH.md 3.3, 5.6). World: an event gate at a Race course
+        -> its event; a Transport -> the world at its target; Quit -> the session ends; a station, a long pause, the
+        drop, the hub's end, another event's gate -> parked. Event: its end or its Quit -> the world at its course; the
+        drop -> parked. A crashed or failed server -> parked at the place last known (the career as last stored)."""
+        if self.state == "ended" or seg is not self.cur:
+            return
+        if self.leaving:
+            return self.end("the player left")
+        b = seg.boundary
+        here = {"kind": "world", "location": seg.where if seg.kind == "world" else seg.location, "start": -1}
+        if seg.state in ("crashed", "failed"):
+            return self.park(seg.why, here)
+        if CTM.closing:
+            return self.park("the hub stops", here)
+        if seg.kind == "world":
+            kind, arg, loc = b if b else ("none", 0, seg.where)
+            here["location"] = loc if 0 <= loc < CTM_LOCATIONS else here["location"]
+            if kind == "event" and loc in CTM_RACE_COURSES:
+                self.next = {"kind": "event", "location": loc, "start": -1}
+            elif kind == "transport" and 0 <= (arg & 0xFF) < CTM_LOCATIONS:
+                self.next = {"kind": "world", "location": arg & 0xFF, "start": (arg >> 8) - 1}
+            elif kind == "quit":
+                return self.end("the player's Quit")
+            elif kind == "event":
+                return self.park(f"the event at location {loc} comes with a later round", here)
+            else:
+                return self.park({"station": "a station's menu", "pause": "a long pause", "drop": "the rider dropped",
+                                  "hub": "the hub's end"}.get(kind, f"the segment ended ({kind})"), here)
+        else:
+            kind = b[0] if b else "end"
+            if kind == "drop":
+                return self.park("the rider dropped", here)
+            if kind == "hub":
+                return self.park("the hub's end", here)
+            self.next = {"kind": "world", "location": seg.location, "start": ARGS.ctm_event_exit}
+        self.go()
+
+
+class CtmHub:
+    """Round K4: the CTM side of the hub (--ctm): the store, the sessions by account, the CTM server pool."""
+
+    def __init__(self, store, ports, cap):
+        self.store, self.ports, self.cap = store, ports, cap
+        self.sessions, self.done, self.queue = {}, [], []
+        self.next_id, self.closing = 0, False
+        self.job = threading.Lock()             # one new career job at a time
+
+
+def ctm_port_take(sess):
+    """Under LOCK: a CTM port for SESS (none free, or --max-ctm sessions running: False; it waits)."""
+    used = {s.port for s in CTM.sessions.values() if s.port is not None}
+    if len(used) >= CTM.cap:
+        return False
+    port = next((p for p in CTM.ports if p not in used), None)
+    if port is None:
+        return False
+    sess.port = port
+    return True
+
+
+def ctm_port_give(sess):
+    sess.port = None
+
+
+def ctm_pool_step():
+    """Under LOCK: the waiting sessions, oldest first, into the ports freed."""
+    for sess in list(CTM.queue):
+        if sess.state != "waiting":
+            CTM.queue.remove(sess)
+            continue
+        if not ctm_port_take(sess):
+            break
+        CTM.queue.remove(sess)
+        log(f"ctm {sess.id}: a CTM server port {sess.port} ({sess.acc.name})")
+        if sess.hash is None:
+            sess.begin()
+        else:
+            sess.go()
+
+
+def ctm_new_career(acc):
+    """The new career job (CTM3_TECH.md 3.3): the release's server makes it from the box's disc (SSX3_CTM_NEW_CAREER:
+    the boot's profile 0, then it exits), once per exe (meta career_new: the template's hash and the exe's size and
+    time); the job's totals line (each location's peak, collectibles and Big Challenges) into meta career_totals.
+    Not under LOCK. @return (True, "") or (False, why)"""
+    with CTM.job:
+        st = os.stat(ARGS.exe)
+        ident = f"{st.st_size}:{int(st.st_mtime)}"
+        tmpl = CTM.store.meta("career_new")
+        data = CTM.store.file(tmpl["hash"]) if tmpl and tmpl.get("exe") == ident else None
+        if data is None:
+            data, why = ctm_new_career_job(ident)
+            if data is None:
+                return False, why
+        try:
+            row = CTM.store.create(acc.id, data, RECORDS.epoch if RECORDS is not None else "-")
+        except ValueError as e:
+            return False, f"the new career job's file: {e}"
+    log(f"ctm: a new career for {acc.name}" + (f": {row['hash'][:12]}" if row else " (it has one)"))
+    return True, ""
+
+
+def ctm_new_career_job(ident):
+    """The server with SSX3_CTM_NEW_CAREER in a folder of its own (sandboxed as a race server). @return (career file
+    bytes, "") or (None, why)"""
+    d = os.path.join(ARGS.runs, "ctm_new_career" + time.strftime("_%Y%m%d-%H%M%S"))
+    os.makedirs(os.path.join(d, "server"), exist_ok=True)
+    with open(os.path.join(d, "race.txt"), "w", newline="\n") as f:     # (read, not raced: the job exits first)
+        f.write("ssx3race 1\nlocation 0\npath 2\nmode 0\nevent 0\ndifficulty 0\nrace_time 0\nbam 1\nhumans 1\n"
+                "mission 0\nai 0\nriders 1\ngates 0 1 2 3 4 5\nplayers 0 1 2 3 4 5\nseed 0x00000001\nintro 0\n"
+                "rider_streams 1\nstats_max 1\nslot 0 ctrl 0 char 4 cheat 0 map 0 flags 0x02 camera 0 aux 0 name "
+                + "0" * 24 + "\n")
+    env = dict(os.environ)
+    env.update({"SSX3_RACE": os.path.join(d, "race.txt"), "SSX3_HIDDEN": "1", "SSX3_AUDIO": "null",
+                "SSX3_GFX": "null", "SSX3_MOVIES": "0", "SSX3_INTRO_MOVIES": "0",
+                "SSX3_SAVE_DIR": os.path.join(d, "server"), "SSX3_SETTINGS": os.path.join(d, "server", "settings.ini"),
+                "SSX3_CRASH_DIR": d, "SSX3_CTM_NEW_CAREER": os.path.join(d, "new.ssx3car")})
+    for k in [k for k in env if k.startswith(("DISCORD_", "SSX3_NET_", "SSX3_CTM_TEST")) or k in
+              ("SSX3_SERVER", "SSX3_CONNECT", "SSX3_DEDICATED", "SSX3_CAREER_DIR", "SSX3_CAREER_OUT")]:
+        env.pop(k)
+    for kv in ARGS.server_env:
+        k, _, v = kv.partition("=")
+        env[k] = v
+    argv = [ARGS.exe]
+    if ARGS.sandbox:
+        ro = [os.path.dirname(os.path.abspath(env["SSX3_ISO"]))] if env.get("SSX3_ISO") else []
+        argv = [sys.executable, "-I", ARGS.sandbox, "--race", d] + [x for p in ro + ARGS.sandbox_ro
+                                                                     for x in ("--ro", p)] \
+            + (["--optional"] if ARGS.sandbox_optional else []) + ["--", ARGS.exe]
+    t0 = time.monotonic()
+    try:
+        r = subprocess.run(argv, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
+                           cwd=os.path.dirname(ARGS.exe), timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, f"the new career job did not run ({type(e).__name__})"
+    text = r.stderr.decode("ascii", "replace")
+    with open(os.path.join(d, "server.log"), "w") as f:
+        f.write(text)
+    m = re.search(r"\[ctm\] new career ([0-9a-f]{64}) file ", text)
+    if r.returncode != 0 or not m:
+        return None, f"the new career job failed (exit {r.returncode}; see {d}/server.log)"
+    try:
+        with open(os.path.join(d, "new.ssx3car"), "rb") as f:
+            data = f.read(1 << 20)
+        c = career_rec().parse(data)
+    except (OSError, ValueError) as e:
+        return None, f"the new career job's file: {e}"
+    if c["hash"].hex() != m.group(1):
+        return None, "the new career job's file is not the one it logged"
+    t = re.search(r"\[ctm\] totals (.*)", text)
+    totals = career_rec().totals_of(t.group(1)) if t else {}
+    if totals:
+        CTM.store.meta_set("career_totals", totals)
+    with CTM.store.mu, CTM.store.tx():          # the template, kept as a blob (no account's commit)
+        CTM.store.keep_blob(m.group(1), c["records"] + data[career_rec().HEADER + career_rec().CAREER:], time.time())
+    CTM.store.meta_set("career_new", {"hash": m.group(1), "exe": ident})
+    log(f"ctm: the new career job made {m.group(1)[:12]} in {time.monotonic() - t0:.1f} s"
+        + (" (the totals kept)" if totals else " (no totals line)"))
+    return data, ""
+
+
+def ctm_route(method, p, acc, body):
+    """Round K4's calls (with --ctm; under LOCK): GET /v1/me/career (the summary; null before the first session),
+    POST /v1/career/sessions {character} (a solo session: the new career first when none), GET /v1/career/session,
+    POST /v1/career/session/continue {location?, start?} (a parked session's next segment), DELETE
+    /v1/career/session (the session ends after its segment's end commit: the hub's end), GET
+    /v1/career/file?hash=H (the player's own career file, read only). @return the reply, or None (not a CTM call)"""
+    if p == ["v1", "me", "career"] and method == "GET":
+        row = CTM.store.row(acc.id)
+        return {"career": None if row is None else {"hash": row["hash"], "seq": row["seq"], "epoch": row["epoch"],
+                                                    "summary": json.loads(row["summary"]),
+                                                    "updated_at": row["updated_at"]}}
+    if p[:2] != ["v1", "career"]:
+        return None
+    sess = CTM.sessions.get(acc.id)
+    if p == ["v1", "career", "sessions"] and method == "POST":
+        if S.maintenance:
+            raise Fail(503, "maintenance", S.maintenance)
+        if sess is not None:
+            raise Fail(409, "in_session", "Your career session is still on.")
+        if acc.race is not None or acc.lobby is not None:
+            raise Fail(409, "busy", "Leave your lobby or event first.")
+        ch = body.get("character", acc.riders[0] if acc.riders else 4)
+        if not isinstance(ch, int) or not 0 <= ch < 10:
+            raise Fail(400, "bad_request", "character: 0-9")
+        sess = CtmSession(acc, ch)
+        CTM.sessions[acc.id] = sess
+        CTM.queue.append(sess)
+        log(f"ctm {sess.id}: {acc.name}'s solo session, character {ch}")
+        ctm_pool_step()
+        return {"session": sess.json()}
+    if p == ["v1", "career", "session"] and method == "GET":
+        return {"session": sess.json() if sess is not None else None}
+    if p == ["v1", "career", "session", "continue"] and method == "POST":
+        if sess is None or sess.state != "parked":
+            raise Fail(409, "not_parked", "No career session waits.")
+        if S.maintenance:
+            raise Fail(503, "maintenance", S.maintenance)
+        loc, start = body.get("location", sess.next["location"]), body.get("start", sess.next["start"])
+        if not isinstance(loc, int) or not 0 <= loc < CTM_LOCATIONS or not isinstance(start, int) \
+                or not -1 <= start <= 250:
+            raise Fail(400, "bad_request", "location 0-21, start -1-250")
+        sess.next = {"kind": "world", "location": loc, "start": start}
+        sess.state, sess.why = "waiting", ""
+        CTM.queue.append(sess)
+        ctm_pool_step()
+        return {"session": sess.json()}
+    if p == ["v1", "career", "session"] and method == "DELETE":
+        if sess is None:
+            raise Fail(404, "not_found", "No career session.")
+        if sess.state == "running" and sess.cur is not None and sess.cur.state in ("starting", "running"):
+            sess.leaving = True                 # (its end commit first: the session ends after the segment's end)
+            if sess.cur.proc is not None and sess.cur.proc.poll() is None:
+                ctm_end_segment(sess.cur)
+            return {"session": sess.json()}
+        sess.end("the player left")
+        return {"session": sess.json()}
+    if p == ["v1", "career", "file"] and method == "GET":
+        raise Fail(400, "bad_request", "GET /v1/career/file?hash=H")
+    raise Fail(404, "not_found", f"No call {method} /{'/'.join(p)}.")
+
+
+def ctm_file_call(acc, query):
+    """GET /v1/career/file?hash=H: the career file of H when it is the player's own (its career now, or one in its
+    commits), as bytes (the client's segment reads it). @return (status, bytes or error object)"""
+    h = (urllib.parse.parse_qs(query).get("hash") or [""])[0]
+    if not re.fullmatch(r"[0-9a-f]{64}", h):
+        return 400, {"error": "bad_request", "message": "hash: 64 hex digits"}
+    with CTM.store.mu:
+        mine = CTM.store.db.execute("SELECT 1 FROM career_commits WHERE account_id = ? AND hash_after = ? LIMIT 1",
+                                    (acc.id, h)).fetchone()
+    data = CTM.store.file(h) if mine else None
+    if data is None:
+        return 404, {"error": "not_found", "message": "No such career of yours."}
+    return 200, data
+
+
+def ctm_end_segment(seg):
+    """The hub's end of segment SEG: "end" in its control file (the server commits and ends: the boundary hub), and
+    its exit after --end-grace seconds if it has not ended (no commit then: the career as last stored)."""
+    ctl = os.path.join(seg.dir, "server.ctl")
+    with open(ctl, "w") as f:
+        f.write("end\n")
+    log(f"ctm {seg.sess.id}: segment {seg.number}: the hub ends it ('end' to its server)")
+
+    def fallback():
+        time.sleep(ARGS.end_grace)
+        if seg.proc is not None and seg.proc.poll() is None:
+            with open(ctl, "w") as f:
+                f.write("exit\n")
+            log(f"ctm {seg.sess.id}: segment {seg.number}: no end in {ARGS.end_grace} s: told to exit")
+    threading.Thread(target=fallback, daemon=True).start()
+
+
+def ctm_stop_all():
+    """The hub's stop: every running segment ends with its end commit (the players resume from it)."""
+    if CTM is None:
+        return
+    with LOCK:
+        CTM.closing = True
+        segs = [s.cur for s in CTM.sessions.values() if s.state == "running" and s.cur is not None
+                and s.cur.proc is not None and s.cur.proc.poll() is None]
+        for seg in segs:
+            ctm_end_segment(seg)
+    end = time.monotonic() + ARGS.end_grace + 5
+    while time.monotonic() < end and any(seg.proc.poll() is None for seg in segs):
+        time.sleep(0.2)
+
+
+def ctm_setup(records):
+    """--ctm: the store on the records file (or in memory), the pool's ports. @return "" or why it cannot run"""
+    global CTM
+    m = re.fullmatch(r"(\d+)-(\d+)", ARGS.ctm_ports)
+    if not m or not 1024 <= int(m.group(1)) <= int(m.group(2)) <= min(65535, int(m.group(1)) + 63):
+        return "--ctm-ports A-B (1024-65535, at most 64 ports)"
+    ports = list(range(int(m.group(1)), int(m.group(2)) + 1))
+    if ARGS.race_hi is not None and set(ports) & set(range(ARGS.race_lo, ARGS.race_hi + 1)) \
+            or ARGS.race_hi is None and ARGS.race_lo in ports:
+        return "--ctm-ports: not the race ports"
+    if not ARGS.exe:
+        return "--ctm needs --exe"
+    try:
+        career_rec()
+    except (OSError, ImportError, SyntaxError) as e:
+        return f"--ctm: career_rec.py beside the hub: {e}"
+    CTM = CtmHub(CareerStore(records), ports, max(1, min(ARGS.max_ctm, len(ports))))
+    log(f"ctm: online Conquer the Mountain on (round K4): {CTM.cap} session(s) at once on ports {ARGS.ctm_ports}; "
+        f"careers in {'the records file' if records is not None else 'memory (no --records)'}")
+    return ""
+
+
 def route(method, path, acc, body):
     """One call. @return the reply object (200), or raises Fail."""
     p = path.strip("/").split("/")
@@ -18595,6 +19412,12 @@ def route(method, path, acc, body):
         return {"me": me_json(acc)}
     if not acc.name_set and p[:2] != ["v1", "me"]:
         raise Fail(403, "name_required", "Choose your rider name first.")
+    if CTM is not None:                         # round K4: online Conquer the Mountain's calls (--ctm)
+        if gated and acc.id in CTM.sessions:
+            raise Fail(409, "in_session", "Your career session is still on.")
+        obj = ctm_route(method, p, acc, body)
+        if obj is not None:
+            return obj
     obj = social_route(method, p, acc, body)    # round S1: friends, requests, blocks, prefs (SOCIAL.md 7.2)
     if obj is None:
         obj = party_route(method, p, acc, body)     # round S2: the party, invites, busy (SOCIAL.md 7.2)
@@ -19039,6 +19862,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.recent_call(method)                         # round S1: Recent riders (results.db)
         if path == "/v1/me/replays" or path.startswith("/v1/replays/"):
             return self.replays_call(method, path)                  # round RP2: replays (results.db)
+        if path == "/v1/career/file" and method == "GET" and CTM is not None:
+            return self.career_file_call(split.query)               # round K4: a career file (bytes)
         BUILD.set(self.headers.get("X-SSX3-Build", "")[:64])
         DATA.set(self.headers.get("X-SSX3-Data", "")[:16])
         FEATURES.set(self.headers.get("X-SSX3-Features", "")[:256])     # round TV1 (HUB.md 63.1)
@@ -19272,6 +20097,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply_file(data, f"{rp['code']}.ssx3il", rp["sha256"] or hashlib.sha256(data).hexdigest())
         except Fail as f:
             return self.reply(f.status, dict(f.extra, error=f.word, message=f.message), {"Cache-Control": "no-store"})
+
+    def career_file_call(self, query):
+        """Round K4: GET /v1/career/file?hash=H (ctm_file_call), signed in: the bytes, or the error object."""
+        with LOCK:
+            acc = self.account()
+            if acc is None:
+                return self.reply(401, {"error": "signed_out", "message": "Sign in first."})
+            try:
+                rate_check(("acc", acc.id), ARGS.rate[0], ARGS.rate[1])
+            except Fail as f:
+                return self.reply(f.status, dict(f.extra, error=f.word, message=f.message))
+        st, obj = ctm_file_call(acc, query)
+        if st != 200:
+            return self.reply(st, obj, {"Cache-Control": "no-store"})
+        return self.reply_file(obj, f"{query[-64:]}.ssx3car", hashlib.sha256(obj).hexdigest())
 
     def reply_file(self, data, name, sha):
         """Round RP2: a replay's log (application/octet-stream; ETag: its sha256's first 32 hex digits; 304 for a
@@ -20582,6 +21422,294 @@ def records_fixture(out, announce=False):
     return 0
 
 
+CTM_FAKE_SERVER = r'''#!/usr/bin/env python3
+"""career_self_test's stand-in for a CTM server (round K4): the new career job, then each segment as its descriptor
+says (world 17: a Transport to 0; world 0 at -1: Snow Jam's gate; event 0: won; world 0 after the event: a crash once,
+a commit file left without its line; world 1: Quit). Made-up records, never the game's."""
+import os, re, struct, sys, time
+sys.path.insert(0, CR_DIR)
+import career_rec as CR
+env = os.environ
+
+
+def say(line):
+    print(line, file=sys.stderr, flush=True)
+
+
+if env.get("SSX3_CTM_NEW_CAREER"):
+    recs = bytearray(CR.CAREER)
+    for r in range(10):
+        b = r * CR.RECORD
+        recs[b + 0xBDF:b + 0xBE6] = bytes([5] * 7)
+        struct.pack_into("<IiI", recs, b + 0x278, 3 << 12, 17, 0)
+        struct.pack_into("<i", recs, b + 0, 1)
+        for i in range(26):
+            struct.pack_into("<bbHI", recs, b + 0xAD0 + 8 * i, 0, -1, 0, 0)
+    data = CR.build(bytes(recs))
+    with open(env["SSX3_CTM_NEW_CAREER"], "wb") as f:
+        f.write(data)
+    say("[ctm] new career %s file %s (written)" % (CR.parse(data)["hash"].hex(), env["SSX3_CTM_NEW_CAREER"]))
+    say("[ctm] totals peaks " + ",".join(["0"] * 22) + " collectibles " + ",".join(["10"] * 22)
+        + " big_challenges " + ",".join(["4"] * 22))
+    sys.exit(0)
+lines = open(env["SSX3_RACE"]).read().splitlines()
+desc = {ln.split(" ", 1)[0]: ln.split(" ", 1)[1] for ln in lines if " " in ln and not ln.startswith("slot ")}
+loc, world, start = int(desc["location"]), desc.get("freeride") == "1", int(desc.get("start", "-1"))
+base = desc["career_rec"].split()[1]
+ch = int(re.search(r"char (\d+)", [ln for ln in lines if ln.startswith("slot 0 ")][0]).group(1))
+recs = bytearray(CR.parse(open(os.path.join(env["SSX3_CAREER_DIR"], base + ".ssx3car"), "rb").read())["records"])
+out, seq = env["SSX3_CAREER_OUT"], 0
+say("[net] server: listening on " + env["SSX3_SERVER"])
+time.sleep(0.2)
+
+
+def money(n):
+    at = ch * CR.RECORD + 0xAC4
+    struct.pack_into("<iI", recs, at, struct.unpack_from("<i", recs, at)[0] + n,
+                     struct.unpack_from("<I", recs, at + 4)[0] + max(n, 0))
+
+
+def commit(kind, tick, why, logged=True):
+    global seq
+    seq += 1
+    path = os.path.join(out, "career-%03d-s0.ssx3car" % seq)
+    data = CR.build(bytes(recs), b"", kind, seq, tick, 0, ch, bytes.fromhex(base), 1)
+    with open(path + ".tmp", "wb") as f:
+        f.write(data)
+    os.replace(path + ".tmp", path)
+    if logged:
+        say("[ctm] commit %d kind %s tick %d slot 0 character %d base %s hash %s file %s (%s); money $0 (+0)"
+            % (seq, "end" if kind == 2 else "commit", tick, ch, base, CR.parse(data)["hash"].hex(), path, why))
+    time.sleep(0.1)
+
+
+marker = os.path.join(os.path.dirname(os.path.dirname(out)), "crashed_once")
+if world and loc == 17:
+    money(100)
+    commit(1, 600, "the interval")
+    say("[ctm] commit 9 kind commit tick 700 slot 0 character %d base %s hash %s file /etc/passwd (a test)"
+        % (ch, base, "0" * 64))
+    say("[ctm] boundary transport arg %d location 17 ai_tick 901 race_tick 901" % (0 | 0 << 8))
+    commit(2, 900, "boundary: Transport")
+elif world and loc == 0 and start == -1:
+    say("[ctm] boundary event arg 0 location 0 ai_tick 300 race_tick 300")
+    commit(2, 299, "boundary: an event gate")
+elif not world and loc == 0:
+    money(1000)
+    struct.pack_into("<bbHI", recs, ch * CR.RECORD + 0xAD0 + 8 * 12, 1, 1, 1, 12345)    # Snow Jam: gold
+    say("[ctm] event over: the event's end: gold, place 1 in the final (heat 3 of the segment); medal gold, cash $1000")
+    commit(2, 30000, "the event's end")
+elif world and loc == 0 and not os.path.exists(marker):
+    open(marker, "w").close()
+    money(50)
+    commit(1, 600, "the interval")
+    say("[ctm] AI tick 700: the career's location 0 -> 1 (a test)")
+    money(25)
+    commit(1, 1200, "the interval", logged=False)
+    os._exit(9)
+elif world and loc == 1:
+    say("[ctm] boundary quit arg 0 location 1 ai_tick 50 race_tick 50")
+    commit(2, 49, "boundary: Quit")
+else:
+    say("[ctm] boundary station arg 3 location %d ai_tick 50 race_tick 50" % loc)
+    commit(2, 49, "boundary: a station")
+'''
+
+
+def career_self_test():  # noqa: C901
+    """Round K4 (CTM3_TECH.md 6, 11): the career store and the segment chain, with a stand-in CTM server (a script):
+    career_rec's summary and completion; the store's chain (a new career, commits on the career's hash, every
+    refusal: another base, slot, an older commit, a moved career, a damaged file, a career for a commit); a solo
+    session through world -> Transport -> world -> event gate -> event -> world -> a crash (a commit file without its
+    line swept in) -> parked -> continue -> Quit -> ended, the commit chain consistent and the summary right; the
+    new career job's template reused; the CTM pool's cap (a second session waits for the port); the career file only
+    for its own account; GET /v1/me/career; a session refused while one runs and Quick Match refused during it."""
+    global S, CTM, RECORDS
+    import io
+    import struct
+    import types
+    S = State()
+    saved = {k: getattr(ARGS, k) for k in ("exe", "runs", "race_addr", "race_bind", "sandbox", "server_env",
+                                           "ctm_server_env", "ctm_ports", "max_ctm", "end_grace", "race_hi",
+                                           "race_lo", "load_wait", "ctm_event_exit", "ctm_commit")}
+    saved_g = (CTM, RECORDS)
+    tmp = tempfile.mkdtemp(prefix="ssx3_career_test_")
+    fails = []
+    out, real = io.StringIO(), sys.stdout
+
+    def check(what, cond):
+        if not cond:
+            fails.append(what)
+
+    CR = career_rec()
+    # 1. career_rec: the summary and the completion (made-up records and totals)
+    rec = bytearray(CR.RECORD)
+    rec[0xBDF:0xBE6] = bytes([5, 6, 7, 8, 9, 10, 11])
+    struct.pack_into("<iI", rec, 0xAC4, 1234, 5678)
+    struct.pack_into("<i", rec, 0x28C, 3)
+    struct.pack_into("<hHhHhH", rec, 0x290, 7, 2, 8, 6, 9, 0x10)
+    for i in range(26):
+        struct.pack_into("<bbHI", rec, 0xAD0 + 8 * i, 0, -1, 0, 0)
+    totals = {"peaks": [0] * 17 + [0, 0, 1, 1, 2], "collectibles": [10] * 22, "big_challenges": [4] * 22}
+    s0 = CR.character_summary(bytes(rec), totals)
+    check("summary: money, earned, attributes", (s0["money"], s0["earned"], s0["attributes"]["stability"])
+          == (1234, 5678, 11))
+    check("summary: owned (flag 2) and worn (flag 4)", (s0["owned"], s0["worn"]) == ([7, 8], [8]))
+    check("completion: nothing done 0", s0["completion"] == 0)
+    for i in range(26):                         # every event won, every Big Challenge, flake and highlight
+        struct.pack_into("<bbHI", rec, 0xAD0 + 8 * i, 1, 0, 1, 100)
+    for m in range(88):
+        struct.pack_into("<I", rec, 0x118 + 4 * m, 8)
+    for loc in range(23):
+        struct.pack_into("<b", rec, 0x004 + 12 * loc, 10)
+    rec[0xBB8:0xBC0] = bytes([3] * 8)
+    tot88 = dict(totals, big_challenges=[4] * 22)   # (88 done of 88: 4 x 22)
+    check("completion: everything 100", CR.character_summary(bytes(rec), tot88)["completion"] == 100)
+    for i in range(12, 26):                     # the events silver: none of the 14 done, 4 fifths left: 80
+        struct.pack_into("<bbHI", rec, 0xAD0 + 8 * i, 1, 2, 0, 100)
+    check("completion: the events silver 80", CR.character_summary(bytes(rec), tot88)["completion"] == 80)
+    check("totals_of: the job's line", CR.totals_of("12:00 [ctm] totals peaks 0,1 collectibles 3,4 big_challenges "
+                                                    "5,6")["collectibles"] == [3, 4])
+    check("totals_of: not a totals line {}", CR.totals_of("[ctm] commit 1") == {})
+
+    # 2. the store's chain (in memory)
+    RECORDS = None
+    store = CareerStore(None)
+    base_recs = bytearray(CR.CAREER)
+    car = CR.build(bytes(base_recs))
+    h0 = CR.parse(car)["hash"].hex()
+    check("store: a new career", store.create(7, car, "test")["hash"] == h0)
+    check("store: a second create keeps the first (None)", store.create(7, car, "test") is None)
+    seg = types.SimpleNamespace(start_hash=h0, last_hash=h0, last_seq=0, slot=0, character=4, run_key="t1")
+
+    def commit_file(recs, seq, base=h0, kind=1, slot=0, ch=4):
+        return CR.build(bytes(recs), b"", kind, seq, 600 * seq, slot, ch, bytes.fromhex(base), 1)
+
+    r1 = bytearray(base_recs)
+    struct.pack_into("<i", r1, 4 * CR.RECORD + 0xAC4, 500)
+    got, why = store.commit(7, seg, commit_file(r1, 1))
+    check(f"store: commit 1 stored ({why})", got is not None and got["delta"].get("money") == 500)
+    seg.last_seq, seg.last_hash = 1, got["hash"] if got else h0
+    check("store: another base refused", store.commit(7, seg, commit_file(r1, 2, base="11" * 32))[0] is None)
+    check("store: another slot refused", store.commit(7, seg, commit_file(r1, 2, slot=1))[0] is None)
+    check("store: another character refused", store.commit(7, seg, commit_file(r1, 2, ch=5))[0] is None)
+    check("store: an older commit refused", store.commit(7, seg, commit_file(r1, 1))[0] is None)
+    check("store: a career file refused", store.commit(7, seg, CR.build(bytes(r1)))[0] is None)
+    bad = bytearray(commit_file(r1, 2))
+    bad[0x80 + 100] ^= 1
+    check("store: a damaged file refused", store.commit(7, seg, bytes(bad))[0] is None)
+    other = types.SimpleNamespace(**dict(vars(seg), last_hash=h0, last_seq=0, run_key="t2"))
+    check("store: a commit on a career moved on refused", store.commit(7, other, commit_file(r1, 3))[0] is None)
+    got2, _ = store.commit(7, seg, commit_file(r1, 2, kind=2))
+    check("store: an unchanged end commit recorded", got2 is not None and got2["kind"] == "segment"
+          and store.row(7)["seq"] == 2 and store.row(7)["hash"] == seg.last_hash)
+    check("store: the file of a stored hash", store.file(seg.last_hash) is not None and
+          CR.parse(store.file(seg.last_hash))["hash"].hex() == seg.last_hash)
+
+    # 3. the session chain with the stand-in server (HTTP calls through ctm_route under LOCK)
+    fake = os.path.join(tmp, "fake_server.py")
+    with open(fake, "w") as f:
+        f.write(CTM_FAKE_SERVER.replace("CR_DIR", repr(os.path.dirname(os.path.abspath(__file__)))))
+    os.chmod(fake, 0o755)
+    ARGS.exe, ARGS.runs, ARGS.race_addr, ARGS.race_bind = fake, os.path.join(tmp, "runs"), "127.0.0.1", "127.0.0.1"
+    ARGS.sandbox, ARGS.server_env, ARGS.ctm_server_env = None, [], []
+    ARGS.ctm_ports, ARGS.max_ctm, ARGS.end_grace, ARGS.race_lo, ARGS.race_hi = "47990-47991", 1, 2, 47900, None
+    ARGS.load_wait, ARGS.ctm_event_exit, ARGS.ctm_commit = 15000, 5, 600
+    os.makedirs(ARGS.runs)
+    sys.stdout = out
+    try:
+        check("ctm_setup: refuses the race ports", "race ports" in (lambda: (setattr(ARGS, "ctm_ports", "47900-47901"),
+                                                                             ctm_setup(None))[1])())
+        ARGS.ctm_ports = "47990-47991"
+        check("ctm_setup", ctm_setup(None) == "")
+        A, B = Account(9300001, "CtmA", "email"), Account(9300002, "CtmB", "email")
+        for a in (A, B):
+            a.name_set, a.events = True, queue.Queue()
+            S.accounts[a.id] = a
+
+        def call(acc, method, path, body=None):
+            try:
+                with LOCK:
+                    return 200, route(method, path, acc, body or {})
+            except Fail as e:
+                return e.status, {"error": e.word}
+
+        check("GET /v1/me/career before any: null", call(A, "GET", "/v1/me/career")[1].get("career", 1) is None)
+        st, o = call(A, "POST", "/v1/career/sessions", {"character": 4})
+        check(f"POST /v1/career/sessions: 200 ({o})", st == 200)
+        check("a second session: 409", call(A, "POST", "/v1/career/sessions", {"character": 4})[0] == 409)
+        check("Quick Match during a session: 409 in_session", call(A, "POST", "/v1/queue", {})[1].get("error")
+              == "in_session")
+        st, o = call(B, "POST", "/v1/career/sessions", {"character": 2})
+        check("B's session waits for the port (--max-ctm 1)", st == 200 and o["session"]["state"] == "waiting")
+
+        def wait(acc, cond, secs=30):
+            end = time.monotonic() + secs
+            while time.monotonic() < end:
+                st, o = call(acc, "GET", "/v1/career/session")
+                if cond(o.get("session")):
+                    return o.get("session")
+                time.sleep(0.1)
+            return o.get("session")
+
+        sa = wait(A, lambda s: s and s["state"] == "parked")
+        check(f"A parked after the crash ({sa and sa.get('why')})", sa is not None and sa["state"] == "parked"
+              and "without its end commit" in sa.get("why", "") and sa["next"]["location"] == 1)
+        check("B still waits while A is parked? no: A's port went back, B runs",
+              wait(B, lambda s: s and s["state"] in ("running", "parked")) is not None)
+        segs = CTM.sessions[A.id].segments
+        check("A's segments: world 17, world 0, event 0, world 0",
+              [(g.kind, g.location) for g in segs] == [("world", 17), ("world", 0), ("event", 0), ("world", 0)])
+        check("a file outside out/ refused", any("outside" in w for _, w in segs[0].refused))
+        check("the crashed segment's unlogged commit swept in", [c["commit"] for c in segs[3].stored] == [1, 2])
+        check("the event's result read", segs[2].result.startswith("the event's end: gold"))
+        st, o = call(A, "POST", "/v1/career/session/continue", {})
+        check("continue: 200 (waiting for the port B holds)", st == 200)
+        sb = wait(B, lambda s: s and s["state"] == "parked")
+        check("B's session parks (its world 17 -> 0 -> event ... crash marker set: a station)", sb is not None)
+        call(B, "DELETE", "/v1/career/session")
+        sa = wait(A, lambda s: s is None, 30)
+        check("A's session ends at its Quit (world 1)", sa is None and CTM.done
+              and any(d.acc is A and d.why == "the player's Quit" for d in CTM.done))
+        # the chain: hash_before = the previous hash_after; the career at the last; every blob's hash holds
+        rows = CTM.store.commits(A.id)
+        check("A's chain: new, then each commit on the one before",
+              rows[0]["kind"] == "new" and all(rows[i]["hash_before"] == rows[i - 1]["hash_after"]
+                                               for i in range(1, len(rows))))
+        check("A's chain: 8 rows (new, 2 + 1 + 1 + 2 + 1 commits)", len(rows) == 8)
+        row = CTM.store.row(A.id)
+        check("A's career at the chain's last", row["hash"] == rows[-1]["hash_after"] and row["seq"] == 7)
+        check("every blob's hash holds", all(hashlib.sha256(b"".join(CTM.store.blob(r["hash_after"]))).hexdigest()
+                                             == r["hash_after"] for r in rows))
+        summ = call(A, "GET", "/v1/me/career")[1]["career"]["summary"]["characters"]["zoe"]
+        check(f"A's summary: money 100 + 1000 + 50 + 25 ({summ['money']})", summ["money"] == 1175)
+        check("A's summary: Snow Jam gold, completion from the job's totals",
+              summ["scores"][12]["medal"] == "gold" and summ["completion"] == 1)
+        check("the new career job ran once (B took the template)",
+              len([d for d in os.listdir(ARGS.runs) if d.startswith("ctm_new_career")]) == 1
+              and CTM.store.commits(B.id)[:1] and CTM.store.commits(B.id)[0]["hash_after"] == rows[0]["hash_after"])
+        q = f"hash={row['hash']}"
+        check("the career file: its owner's", ctm_file_call(A, q)[0] == 200)
+        check("the career file: not another account's", ctm_file_call(B, q)[0] == 404)
+        check("the career file: a malformed hash 400", ctm_file_call(A, "hash=zz")[0] == 400)
+        check("no CTM process left", all(g.proc is None or g.proc.poll() is not None
+                                         for d in CTM.done for g in d.segments))
+    finally:
+        sys.stdout = real
+        for k, v in saved.items():
+            setattr(ARGS, k, v)
+        CTM, RECORDS = saved_g
+        shutil.rmtree(tmp, ignore_errors=True)
+    if fails:
+        print("career self-test FAILED:\n  " + "\n  ".join(fails) + "\n--- log ---\n" + out.getvalue()[-6000:])
+        return 1
+    print("career self-test passed (round K4: career_rec's summary and completion, the store's chain and refusals, a "
+          "solo session world -> Transport -> world -> event -> world -> crash -> continue -> Quit, the pool's cap, "
+          "the career file)")
+    return 0
+
+
+
 def sandbox_self_test():
     """Rounds P12 / P12b: the admin socket's and the internal API's uid guards (--admin-uid, --internal-uid) on a
     socket pair (SO_PEERCRED: this process's uid), and the race servers' launcher's own test (race_sandbox.py
@@ -21351,6 +22479,18 @@ def main():
                          "first free one; --max-races at most B - A + 1)")
     ap.add_argument("--race-minutes", type=float, default=12)
     ap.add_argument("--server-env", action="append", default=[], metavar="K=V")
+    ap.add_argument("--ctm", action="store_true",
+                    help="round K4: online Conquer the Mountain's career store and segment chain (CTM3_TECH.md 6, "
+                         "11): the career tables, /v1/me/career and /v1/career/...; off: none of it")
+    ap.add_argument("--ctm-ports", default="37600-37611", metavar="A-B",
+                    help="round K4: the CTM servers' ports (their own pool; not the race ports)")
+    ap.add_argument("--max-ctm", type=int, default=12, help="round K4: CTM sessions running at once (12)")
+    ap.add_argument("--ctm-commit", type=int, default=CTM_COMMIT_TICKS, metavar="TICKS",
+                    help="round K4: a world segment's commit interval (18000: 5 minutes)")
+    ap.add_argument("--ctm-event-exit", type=int, default=CTM_EVENT_EXIT, metavar="START",
+                    help="round K4: the world's start point after an event at its course (-2: its bottom)")
+    ap.add_argument("--ctm-server-env", action="append", default=[], metavar="KIND:K=V",
+                    help="round K4 (tests): K=V in the CTM servers' environment, KIND world, event or all")
     ap.add_argument("--code", help="the first lobby's code (tests)")
     ap.add_argument("--track", type=int, choices=range(len(POOL)), default=None,
                     help="tests: every lobby races POOL[N] (SSX 3 location N, 0-4)")
@@ -21563,7 +22703,7 @@ def main():
                           records_self_test, xp_self_test, ranked_self_test, rated_self_test, inputlog_self_test,
                           replays_self_test, internal_self_test, sandbox_self_test, packs_self_test,
                           social_self_test, party_self_test, matchmaking_self_test, trackvote_self_test,
-                          spectators_self_test):
+                          spectators_self_test, career_self_test):
                 try:
                     if suite():
                         return 1
@@ -21644,6 +22784,10 @@ def main():
     load_state()
     load_social()                               # round S1: the social file, after the accounts
     RECORDS = records_open()                    # round LB1 (fork issue #20)
+    if ARGS.ctm:                                # round K4: online Conquer the Mountain (off by default)
+        why = ctm_setup(RECORDS)
+        if why:
+            ap.error(why)
     replays_startup()                           # round RP2: the replays folder, its saved copies, the sweep
     ranked_startup()                            # round R2: --ranked-level, the ranked queue's memory
     packs_load(ARGS.packs)                      # round TO: the Track Packs catalogue and its boards
@@ -21676,6 +22820,7 @@ def main():
     STOP.set()
     if isrv is not None:
         internal_stop(isrv)
+    ctm_stop_all()                              # round K4: each segment's end commit first (--ctm)
     stop_races()
     if ARGS.alpha:                              # (their exits within a few seconds; the container's end takes the rest)
         end = time.monotonic() + 10

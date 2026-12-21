@@ -84,6 +84,9 @@ struct PcNetServerCfg {
                                 ///< with fewer connected then, each slot not connected is logged as a no-show and the
                                 ///< race is called off (PcNetServer::calledOff) before its go; 0: none (every race
                                 ///< but a ranked one)
+    int holdAbsent;             ///< round K4: a career segment (pc/ctm PcCtmHoldsAbsent): an absent player (silent,
+                                ///< its goodbye) is only marked absent, no bot takes its slot (pc/ctm holds the world
+                                ///< and ends the segment past its grace); 0: the bot drives, as every race
 };
 
 /**

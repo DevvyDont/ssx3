@@ -1473,7 +1473,12 @@ extern "C" void PcHook_freeroam_spawn(struct cRider* rider, struct tPathStartpoi
     const int idx = r->mAIIndex;
     if (idx < 0 || idx >= kRiders)
         return;
-    const int pick = sCfg.spawnAt[idx] >= 0 ? sCfg.spawnAt[idx] : sCfg.fr.start;   // SSX3_FREEROAM_SPAWN: a test
+    int pick = sCfg.spawnAt[idx] >= 0 ? sCfg.spawnAt[idx] : sCfg.fr.start;   // SSX3_FREEROAM_SPAWN: a test
+    if (pick == kPcCtmStartBottom && PcCtmWorldOn()) {  // round K4: a course's bottom, after its event (a career world)
+        for (int i = count - 1; i >= 0 && pick == kPcCtmStartBottom; i--)
+            if (points[i].Type == 2)
+                pick = i;                   // (the last Session point: the run's end, as the start points' order goes)
+    }
     if (pick < 0 && Course()) {                     // round FC: a course's start is its gate
         if (tPathStartpoint* gate = CourseSpawn(idx))
             *start = gate;

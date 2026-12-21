@@ -36,8 +36,11 @@
 #include "ai/ai.h"
 #include "be/bedbprofile.h"
 #include "be/beintplayer.h"
+#include "be/beintmission.h"
+#include "be/beintnewrace.h"
 #include "be/beintsavefile.h"
 #include "main/game.h"
+#include "main/ssxapp.h"
 #include "replay/replay.h"
 
 #include "../../host/plat/hostlog.h"
@@ -52,6 +55,16 @@
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" unsigned long strtoul(const char* s, char** end, int base);
+extern "C" int atoi(const char* s);
+extern "C" void exit(int code) __attribute__((noreturn));
+extern "C" unsigned long long HostMonotonicNs(void);
+extern "C" volatile int gHostCtlEnd;                    // host/plat/eekernel.c: SSX3_CTL's "end" (round K4)
+extern "C" int PcNetServerSlotState(int slot);         // pc/net/netgame.cpp (round K4)
+extern "C" int PcNetServerSlotHasInput(int slot, int tick);
+extern "C" int PcNetCareerTake(int* slot, int* kind, int* arg, int* seq, int* tick);
+extern tBELocationDB cBELibrary_locationDB[];          // be/beintnewrace: the 23 locations (their peak)
+extern tBEMissionInfo cBELibrary_missionInfo[];        // be/beintmission: the 88 Big Challenges (their location)
+extern signed char cBELibrary_secCollectibles[];       // be/beintmission: each location's collectibles
 extern "C" void* malloc(unsigned int n);
 extern "C" void free(void* p);
 extern cBECharProfileDB cBELibrary_profileLib[][10];    // be/belibrary, [3][10]: players 1, 2, the computers
@@ -86,7 +99,9 @@ enum {
     kDeferLog = 600,                ///< a commit deferred this many ticks is logged (S20: a replay playing back)
     kAwardTests = 8,                ///< SSX3_CTM_AWARD_TEST's entries
     kBERewardInterface = 13,        ///< cBE_getInterface's reward interface (main/gamemode.cpp raceFinish's)
-    kBESaveInterface = 5            ///< cBE_getInterface's save interface (movie/movieplayer.cpp's)
+    kBESaveInterface = 5,           ///< cBE_getInterface's save interface (movie/movieplayer.cpp's)
+    kDropGraceMs = 5000,            ///< round K4: an absent human holds the world this long before the drop ends it
+    kTravelLocations = 22           ///< round K4: a Transport's targets, locations 0-21 (22 is the debug track)
 };
 
 /** Simulation state: restored with the game by the rollback (one page, PcCtmRollRange). */
@@ -123,8 +138,19 @@ struct Cfg {
     int guardTick;                  ///< SSX3_CTM_GUARD_TEST's segment tick (-1: none)
     int awards;                     ///< SSX3_CTM_AWARD_TEST's entries
     int award[kAwardTests][2];      ///< each: the segment tick, the award (tAwardID)
+    int location;                   ///< round K4: the descriptor's location (an event's course; a world's start)
+    int start;                      ///< round K4: the descriptor's start point (a world's)
 };
 Cfg sCfg;
+
+/** Round K4: the solo drop (PcCtmDropHold); per process, never rolled back. */
+struct Drop {
+    unsigned long long since;       ///< the human's absence's start (HostMonotonicNs; 0: present)
+    int graceMs;                    ///< SSX3_CTM_DROP_MS (default kDropGraceMs)
+    int bot;                        ///< SSX3_CTM_DROP_BOT=1 (tests): the server's bot rides on, as before round K4
+    int done;                       ///< the segment was ended here
+};
+Drop sDrop;
 
 /**
  * Round K3: each slot's career file as pinned (the input log's version 3 carries them) and a re-run's careers from its
@@ -521,6 +547,13 @@ extern "C" void PcCtmLoad(const PcRaceDesc* d)
         return;
     sCfg.interval = d->ctm.commitTicks ? d->ctm.commitTicks : kPcCtmCommitDefault;
     sCfg.seed = d->seed;
+    sCfg.location = d->location;
+    sCfg.start = d->fr.start;
+    memset(&sDrop, 0, sizeof sDrop);
+    const char* dm = getenv("SSX3_CTM_DROP_MS");        // round K4: the drop's grace (tests)
+    sDrop.graceMs = dm && atoi(dm) > 0 ? atoi(dm) : kDropGraceMs;
+    const char* db = getenv("SSX3_CTM_DROP_BOT");
+    sDrop.bot = db && atoi(db) > 0;
     sCfg.deferredLogged = 0;
     sCfg.randLogs = 0;
     sCfg.slot[0] = sCfg.slot[1] = -1;
@@ -750,4 +783,145 @@ extern "C" int PcHook_career_preview(int mission)
         return 0;
     HostLog("ctm", "Big Challenge %d's preview refused in a career segment (S21: it rewinds the world)", mission);
     return 1;
+}
+
+// ---- round K4: the drop, an event's Quit, the hub's end, Transport's check, the new career -------------------------
+
+namespace {
+
+/** The segment ends now, between ticks (the server; no tick runs any more): its boundary, the end commit, the exit. */
+void EndNow(int kind, const char* what)
+{
+    sDrop.done = 1;
+    if (PcCtmWorldOn()) {
+        PcCtmWorldEndNow(kind);             // (world.cpp: the boundary's line and the end commit, the session over)
+        return;
+    }
+    static const char* const kName[] = {"none", "event", "station", "pause", "quit", "transport", "drop", "hub"};
+    char why[160];
+    snprintf(why, sizeof why, "boundary: %s in the event at location %d", what, sCfg.location);
+    const int ai = SSXApp && SSXApp->Game && SSXApp->Game->AI ? SSXApp->Game->AI->AITick : -1;
+    // the hub's line (as world.cpp's): the kind, its argument, the location, the ticks
+    HostLog("ctm", "boundary %s arg 0 location %d ai_tick %d race_tick %d", kind >= 0 && kind <= kPcCtmBoundaryHub
+            ? kName[kind] : "none", sCfg.location, ai, PcRaceTick());
+    PcCtmSegmentEnd(why);                   // (an event's reason: event.cpp's "a quit in heat N")
+    PcRaceSessionOver(why);
+}
+
+} // namespace
+
+extern "C" int PcCtmHoldsAbsent(const PcRaceDesc* d)
+{
+    const char* b = getenv("SSX3_CTM_DROP_BOT");
+    return d && d->ctm.on && !(b && atoi(b) > 0);
+}
+
+extern "C" int PcCtmDropHold(void)
+{
+    if (!sCfg.on || sCfg.ended || sDrop.done || !PcNetSessionOn() || !PcNetIsServer())
+        return 0;
+    if (PcCtmEventOn()) {                   // an event segment's commands (a world segment's: world.cpp's Traffic)
+        int slot, kind, arg, seq, tick;
+        while (PcNetCareerTake(&slot, &kind, &arg, &seq, &tick))
+            if (kind == kPcCtmCmdQuit) {
+                HostLog("ctm", "slot %d's Quit (seq %d) at race tick %d: the event segment ends", slot, seq,
+                        PcRaceTick());
+                EndNow(kPcCtmBoundaryQuit, "the player's Quit");
+                return 1;
+            }
+    }
+    if (gHostCtlEnd && PcRaceTick() >= 0) { // the hub's end (netgame.cpp's ServerHostEnd leaves it here; before the
+                                            // first tick: the hub's exit after its grace, no commit)
+        HostLog("ctm", "the hub's end (SSX3_CTL) at race tick %d: the segment commits and ends", PcRaceTick());
+        EndNow(kPcCtmBoundaryHub, "the hub's end");
+        return 1;
+    }
+    if (sDrop.bot || PcRaceTick() < 0 || PcCtmWorldBoundaryPending())
+        return 0;                           // (a Quit or a Transport asked: its tick's end ends the segment)
+    const int st = PcNetServerSlotState(sCfg.slot[0]);
+    const unsigned long long now = HostMonotonicNs();
+    if (st == 1 && !sDrop.since && PcNetServerSlotHasInput(sCfg.slot[0], PcRaceTick() + 1))
+        return 0;                           // its inputs sent before it left run first (a boundary they ride into,
+                                            // a station's, ends the segment as it ended the client's)
+    if (!st) {
+        if (sDrop.since)
+            HostLog("ctm", "slot %d is back after %.1f s: the world runs on after race tick %d", sCfg.slot[0],
+                    (now - sDrop.since) / 1e9, PcRaceTick());
+        sDrop.since = 0;
+        return 0;
+    }
+    if (!sDrop.since) {
+        sDrop.since = now;
+        HostLog("ctm", "slot %d is %s after race tick %d: the world holds (no bot rides a career; the drop in %d ms)",
+                sCfg.slot[0], st & 2 ? "on the server's bot" : "absent", PcRaceTick(), sDrop.graceMs);
+    }
+    if ((st & 2) || now - sDrop.since >= (unsigned long long)sDrop.graceMs * 1000000ull) {
+        HostLog("ctm", "slot %d %s: the segment commits at race tick %d and ends (the solo drop: CTM3_TECH.md 5.6)",
+                sCfg.slot[0], st & 2 ? "is on the server's bot" : "did not come back", PcRaceTick());
+        EndNow(kPcCtmBoundaryDrop, "the rider dropped");
+    }
+    return 1;
+}
+
+extern "C" int PcCtmStartPoint(void)
+{
+    return sCfg.on ? sCfg.start : -1;
+}
+
+extern "C" int PcCtmDropHolds(void)
+{
+    return sCfg.on && !sCfg.ended && !sDrop.done && sDrop.since && PcNetSessionOn() && PcNetIsServer()
+           && !PcRollbackResimulating();
+}
+
+extern "C" int PcCtmTravelOk(int location, char* why, int size)
+{
+    if (location < 0 || location >= kTravelLocations) {
+        snprintf(why, (size_t)size, "no such location");
+        return 0;
+    }
+    if (!sCfg.on || sCfg.slot[0] < 0) {
+        snprintf(why, (size_t)size, "no career pinned");
+        return 0;
+    }
+    const cBECharProfileDB& r = cBELibrary_profileLib[0][sCfg.character[0]];
+    const int peak = cBELibrary_locationDB[location].segmentID;
+    if ((peak == 1 && r.bPeak2Locked) || (peak == 2 && r.bPeak3Locked)) {
+        snprintf(why, (size_t)size, "Peak %d is locked for this rider", peak + 1);
+        return 0;
+    }
+    return 1;
+}
+
+extern "C" void PcCtmBootJob(const unsigned char* profile0)
+{
+    const char* out = getenv("SSX3_CTM_NEW_CAREER");
+    if (!out || !*out || !profile0)
+        return;
+    PcCtmCareer& c = *(PcCtmCareer*)Heap((void**)&sCfg.now, sizeof(PcCtmCareer));
+    memset(&c, 0, sizeof c);
+    memcpy(c.records, profile0, sizeof c.records);
+    for (int r = 0; r < kPcCtmRecords; r++)
+        memset(c.records[r] + kPcCtmBoltsMapAt, 0, 4);
+    PcCtmCareerHash(&c);
+    unsigned char* file = (unsigned char*)Heap((void**)&sCfg.commit, kPcCtmFileMax);
+    const unsigned int n = PcCtmFileBuild(&c, 0, file);
+    const int ok = SaveFsWriteAtomic(out, file, n) == 0;
+    char hash[65];
+    PcCtmHex(c.hash, hash);
+    HostLog("ctm", "new career %s file %s (%s; the boot's profile 0: the game's own init and starting gear)", hash, out,
+            ok ? "written" : SaveFsError());
+    // the completion's denominators, from the game's tables (the hub's summary: CTM3_TECH.md 6.3)
+    char peaks[3 * kTravelLocations + 1], flakes[4 * kTravelLocations + 1], bcs[4 * kTravelLocations + 1];
+    int np = 0, nf = 0, nb = 0;
+    for (int l = 0; l < kTravelLocations; l++) {
+        int missions = 0;
+        for (int m = 0; m < 88; m++)
+            missions += cBELibrary_missionInfo[m].locationID == l;
+        np += snprintf(peaks + np, sizeof peaks - (size_t)np, "%s%d", l ? "," : "", cBELibrary_locationDB[l].segmentID);
+        nf += snprintf(flakes + nf, sizeof flakes - (size_t)nf, "%s%d", l ? "," : "", cBELibrary_secCollectibles[l]);
+        nb += snprintf(bcs + nb, sizeof bcs - (size_t)nb, "%s%d", l ? "," : "", missions);
+    }
+    HostLog("ctm", "totals peaks %s collectibles %s big_challenges %s", peaks, flakes, bcs);
+    exit(ok ? 0 : 3);
 }

@@ -215,6 +215,21 @@ void BotTakes(PcNetServer* s, PcNetServerClient* c, const char* why)
 }
 
 /**
+ * Round K4: player @p c is absent (silent, its goodbye): the bot takes its slot (BotTakes), but not in a career segment
+ * (cfg.holdAbsent: no bot rides a career; pc/ctm holds the world and ends the segment past its grace).
+ */
+void AbsentTakes(PcNetServer* s, PcNetServerClient* c, const char* why)
+{
+    if (!s->cfg.holdAbsent) {
+        BotTakes(s, c, why);
+        return;
+    }
+    if (!c->spectator && s->started) {
+        fprintf(stderr, "[net] server: slot %d: %s: a career segment: no bot (the world holds)\n", SlotOf(s, c), why);
+    }
+}
+
+/**
  * Round SV1: spectator @p c has left (@p why: its goodbye, its silence): its entry and its peer are freed, so another
  * spectator (or this one again) can take the place, and the riders' counts drop (WATCHERS).
  */
@@ -1116,7 +1131,7 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
             }
             fprintf(stderr, "[net] server: slot %d said goodbye\n", SlotOf(s, c));
             c->absent = 1;
-            BotTakes(s, c, "a goodbye");
+            AbsentTakes(s, c, "a goodbye");
         }
     }
     for (i = 0; i < kNetMaxClients; i++) {
@@ -1137,7 +1152,7 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
         if (s->started && !c->absent && !c->spectator && nowNs - c->lastInNs > (uint64_t)kNetAbsentMs * 1000000ull) {
             c->absent = 1;
             fprintf(stderr, "[net] server: slot %d is absent (silent %d ms)\n", i, kNetAbsentMs);
-            BotTakes(s, c, "absent");
+            AbsentTakes(s, c, "absent");
         }
         // (the fast resends for a second from the go's decision: round LS's sync holds the go's time 2.5 s ahead)
         if (s->goNs && !c->spectator && !c->ready && !c->started

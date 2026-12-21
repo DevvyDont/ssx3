@@ -1266,6 +1266,7 @@ int Open()
         }
         g.numSlots = cfg.numSlots = d.humans;
         cfg.minHumans = d.minHumans;    // round R2: a ranked match's fewest players at the go (0: none)
+        cfg.holdAbsent = PcCtmHoldsAbsent(&d);  // round K4: a career segment: no bot rides an absent player (pc/ctm)
         for (i = 0; i < d.humans && i < kNetMaxSlots; i++) {
             cfg.slotRider[i] = (uint8_t)i;
         }
@@ -1385,6 +1386,9 @@ void ServerHostEnd(int gap)
     const int slot = srv->endReqSlot;
     if (g.endDone || (!gHostCtlEnd && slot < 0)) {
         return;
+    }
+    if (PcCtmOn()) {
+        return;                     // round K4: a career segment ends by its own path (pc/ctm PcCtmDropHold)
     }
     if (!gHostCtlEnd && slot != PcNetMatchHostSlot()) {
         fprintf(stderr, "[net] server: slot %d asked to end the match, but the host is slot %d: refused\n", slot,
@@ -2818,6 +2822,10 @@ void Frame(struct cGame* game)
             ClientDone();           // round N3D (a race-exit client has exited at its race's end)
         } else {
             ClientFrame(game, PlatNetNowNs());
+            if (g.mode == kClient && g.cli && g.started && g.cli->state == kNetEnded && PcCtmOn()
+                && !PcRaceFinished()) {
+                PcRaceSessionOver("the server's goodbye: the career segment is over");   // round K4 (a Transport,
+            }                                                                            // the hub's end, the drop)
             if (g.mode == kClient && g.cli) {
                 Reconnect(g.cli, PlatNetNowNs());
                 CoverFrame(g.cli, PlatNetNowNs());  // round RJ
@@ -3356,6 +3364,37 @@ extern "C" int PcNetRequestEnd(void)
     }
     pthread_mutex_unlock(&g.mu);
     return sent;
+}
+
+/**
+ * Round K4 (pc/ctm PcCtmDropHold): the dedicated server's human slot @p slot: 1 absent (silent past kNetAbsentMs, its
+ * goodbye, or no client), | 2 the bot drives it; 0 present, or not a server.
+ */
+extern "C" int PcNetServerSlotState(int slot)
+{
+    if (g.mode != kServer || !g.srv || slot < 0 || slot >= g.numSlots || slot >= kNetMaxSlots) {
+        return 0;
+    }
+    pthread_mutex_lock(&g.mu);
+    const PcNetServerClient* c = &g.srv->cl[slot];
+    const int st = (c->absent || !c->used ? 1 : 0) | (c->autoMode ? 2 : 0);
+    pthread_mutex_unlock(&g.mu);
+    return st;
+}
+
+/**
+ * Round K4 (pc/ctm PcCtmDropHold): 1 when the dedicated server holds slot @p slot's own input for race tick @p tick
+ * (sent before its goodbye or its silence: the world runs those ticks before it holds); 0 otherwise.
+ */
+extern "C" int PcNetServerSlotHasInput(int slot, int tick)
+{
+    if (g.mode != kServer || !g.srv || slot < 0 || slot >= g.numSlots || slot >= kNetMaxSlots || tick < 0) {
+        return 0;
+    }
+    pthread_mutex_lock(&g.mu);
+    const int has = g.srv->cl[slot].inTick[tick & (kNetRing - 1)] == tick;
+    pthread_mutex_unlock(&g.mu);
+    return has;
 }
 
 /**

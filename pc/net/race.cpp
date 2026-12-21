@@ -1034,6 +1034,7 @@ void PinBootProfiles(const char* where)
         HostLog("race", "the boot's profile 0 written to %s (%s)", dump,
                 fwrite(sBootProfiles, 1, n, f) == n && fclose(f) == 0 ? "ok" : (fclose(f), "failed"));
     }
+    PcCtmBootJob(sBootProfiles);            // round K4: SSX3_CTM_NEW_CAREER, the hub's new career (pc/ctm; exits)
 }
 
 /** Reads SSX3_RACE once, at the first front-end frame. */

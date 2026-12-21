@@ -75,6 +75,28 @@ int PcCtmCareerFile(int slot, const unsigned char** data);
  * descriptor's). @return 1, or 0 (too large)
  */
 int PcCtmProvide(int slot, const unsigned char* data, int size);
+/**
+ * Round K4: 1 when the ridden record (profile 0's career character) may travel to @p location (0-21): its peak open
+ * (Peak 2 and 3: the record's peak passes); else 0 with @p why. A Transport's check (pc/ctm/world.cpp).
+ */
+int PcCtmTravelOk(int location, char* why, int size);
+/**
+ * Round K4, the hub's new career (CTM3_TECH.md 3.3: the server makes it from the box's disc): with
+ * SSX3_CTM_NEW_CAREER=FILE the boot's profile 0 (pc/net/race.cpp PinBootProfiles: the game's own init and starting
+ * gear) is written to FILE as a career (kind 0), the line "[ctm] new career <hash> file <path>" and each location's
+ * totals (collectibles, Big Challenges, its peak: the completion's denominators, read from the game's tables) are
+ * logged, and the process exits (0, or 3 when the file could not be written). Nothing without the variable.
+ * @param profile0 the boot's profile 0 (ten records as copied)
+ */
+void PcCtmBootJob(const unsigned char* profile0);
+/**
+ * Round K4 (pc/net/netgame.cpp's server open: the session's holdAbsent): 1 for a career segment, whose absent human
+ * holds the world instead of the server's bot riding the career (pc/ctm/world.h PcCtmDropHold); 0 for any other race,
+ * or with SSX3_CTM_DROP_BOT=1 (tests: the bot rides on, as K3's tests had it).
+ */
+int PcCtmHoldsAbsent(const struct PcRaceDesc* d);
+/** Round K4: a career world segment's descriptor start point (its "start": -1 the game's, -2 a course's bottom). */
+int PcCtmStartPoint(void);
 
 #ifdef __cplusplus
 }
