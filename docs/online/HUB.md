@@ -5582,3 +5582,21 @@ Behind the hub's CTM switch (`hub_stub.py --ctm`) like the rest of CTM; solo ses
 - **Tests:** the career self-test's co-op part (the stand-in server's co-op world: a pair, a pair with one file
   outside out/ refused whole, a station, the next segment from both stored careers, the Quit for both; the partner's
   file; the co-op lodge refused).
+
+## 79. SR1: a solo event's restart in the records (round SR1, 2026-12-21; MODES_ONLINE.md 28)
+
+- **The run after the last restart.** A solo event may restart from its pause menu (MODES_ONLINE.md 28). The race
+  server logs `[match] restart N at race tick R:` where an attempt is abandoned; the run starts again at R + 2.
+  `run_text` (tools/online/hub_stub.py) gives the log from the last such line on. `heat_results` (the heat lines,
+  the crossings from R + 2), `ride_lines` (XP's ride time) and `standings`' AUTO read only that. An abandoned attempt
+  enters no board, no race_heats row and no ride time; the race's row and outcome are the run's.
+- **A solo race's heats at the race's end.** `record_heats` (live, each second) skips a race with one human, and
+  `record_results` takes its heats at the end, so a finished heat of an attempt that is then restarted never reaches a
+  board.
+- **The time limit** starts again at each restart (`--race-minutes` per heat, as at the start), up to
+  `RESTART_MINUTES_CAP` (180 min) from the race's start.
+- **The self-test:** records_self_test 4d: a solo 2-heat Big Air restarted in its heat 2. The abandoned heat 1
+  (50,000) is on no board; the run's heats (6,000, 6,500) are on the board and in race_heats; a crossing at R + 1 is
+  not the run's; `run_text` and `ride_lines` give the run's.
+- **inputlog_check.py** starts its re-run's crossings and heats again at each restart line. The log's header already
+  holds only the run's heats and finish lines (MODES_ONLINE.md 28.4).

@@ -627,3 +627,11 @@ reset at race ticks 1,200, 2,400 and 3,600 and takes an automatic reset at 3,438
   238 at the peak); with RM1 the same frames stay as they were (the four "not drawn" lines; luma 168).
 - Slot 1 watching slot 0: on fork main nothing showed at slot 0's resets; with RM1 its white fade (luma 175 -> 240).
 - Every run MATCH (state and motion hashes, 0 differ). Frames in the round's scratch (final/shots).
+
+## 17. A solo event's restart in a replay (round SR1, 2026-12-21; MODES_ONLINE.md 28)
+
+A restarted solo event's input log holds every attempt's frames from tick 0: a re-run must simulate them. The log's
+heats line starts at the run's first tick (R + 2), and its finish lines are the run's. The viewer fast-forwards from
+the start to that tick when it is after tick 0, as its skip does (pc/net/netgame.cpp ReplayFrame skips the attempts
+before it), so a kept run's replay opens on the run. Square then skips through the run's own heats. The hub's
+kept log and replay need no change.

@@ -3509,3 +3509,127 @@ at once and rides as before (pc/net/netglue.cpp PcNetGlueBot). No descriptor key
 events with them), and the race server and its clients run one build. The courses with the timed countdown start
 (Tricky's Untracked and Trick Tutorial, SSX (2000)'s Untracked) offer no online event but Free Ride today; a Race or
 Slopestyle there online would need the key.
+
+## 28. A solo event's Restart (round SR1, 2026-12-21; the user's bug list for 0.9.10)
+
+The user: a solo online event (one human) is practice, so it should restart as quickly as offline; a restart vote for
+events with 2+ humans may come later (leave a seam), but only the solo restart is built now.
+
+### 28.1 What the player sees
+
+- **The pause menu** of a solo event: Return, Restart, Options, Quit (a private lobby's host also has End Match
+  before Quit). Restart keeps the game's own icon (rstarticon); End Match, which had borrowed it (round PM: no online
+  menu had Restart), takes sessionicon (an S) in a menu that has Restart. Events with 2+ humans keep no Restart.
+- **Restart** opens the game's own dialog. Its Yes closes the menu and asks the race server. A dark card ("RESTARTING",
+  the heat card's backdrop and title) fades in at once (300 ms) over the race, which runs on under it until the
+  server's restart tick (about half a second). The event then restarts under the card, and the card fades out as
+  the countdown begins. On loopback the card was up 1.4 s from the attempt's end. No loading screen: the event
+  restarts as the game's own Restart does offline (cGame::restart), and as a match's next heat does online.
+- A request the server does not grant (the finish came first, the match is ending) lets the card fade out after
+  2.5 s; the race goes on.
+
+### 28.2 How the server restarts the event (the decision)
+
+Two ways were weighed:
+- **A new race on the same server and seed.** That means a new load (10-20 s with the loading screen), the hub's
+  hand-off again and a second session.
+- **A reset of the running race. Chosen.** It is the heat path (cGame::restart under the race's load and barrier;
+  pc/net/race.cpp), which is deterministic, fenced against rollbacks, and already proven by every heats match.
+
+The flow (every machine reaches the same result from the same inputs):
+1. **Client.** The dialog's Yes (hook net_end_yes, type 0: the game's own restart never runs online, a re-simulated
+   Yes included) sends RESTART (protocol 16, kNetMsgRestartReq: the stage the request is for), three datagrams as
+   END's.
+2. **Server.** Before closing its next tick C, ServerRestart (pc/net/netgame.cpp) grants it when the request is for
+   the stage under way and PcNetMatchCanRestart says yes: a solo event (one human; not a Free Ride, a Marathon run or
+   a career event), riding (not before the start, between heats or past the finish), no host's end due, no restart
+   under way, fewer than 50 restarts. The grant is a frame flag, kNetSlotRestart, on the slot in frame C:
+   simulation input, so FRAME, the input log, a rejoin's catch-up and a re-run all carry it with no new field. Each
+   refusal is logged with its reason.
+3. **Every machine** then restarts at R = C + 32 (kPcMatchCommitTicks, as the host's end):
+   - the server right after closing C;
+   - a client while reading its newly confirmed frames before it runs a tick (its prediction reaches at most 22 ticks
+     past its confirmed tick, so no client has run R yet);
+   - a re-run, and the replay viewer, from the log.
+4. **At R**, if the game flow still rides, the attempt ends (sSim.endTick = R; "[match] restart N at race tick R").
+   Otherwise the event's end came first and the restart is void.
+5. **R and R + 1** run in lockstep on a client. Once R + 1 is confirmed, the card is up. Once it is opaque (a server
+   at once), AttemptRestart (pc/net/match.cpp):
+   - clears the match's heats, results and standings;
+   - goes back to heat 1 with the load's seeds (not a heat's);
+   - restarts the event (PcRaceEventRestart: cGame::restart, a rollback fence).
+   The barrier and the server's START follow, no sooner than the card's 1 s showing, and the run's first race tick
+   is R + 2.
+6. **Race ticks run on** across the restart, as across heats. The session counts a stage per heat start, restarts
+   included (PcNetMatchStage: START's and READY's heat byte, the per-heat keys). PcNetMatchHeat stays the match's
+   heat. 50 restarts keep the stage under 255.
+
+**The vote's seam.** The server keeps each human slot's newest request (PcNetServer.restartReq). RestartVotes(stage)
+decides which request carries: today the one request of a solo event, since 2+ humans are refused in
+PcNetMatchCanRestart. A vote would count those slots there (a majority, a time to answer), drop the 2+ humans
+refusal, and grant through the same frame flag. No client or replay change is needed: every machine restarts on the
+flag.
+
+### 28.3 The other modes
+
+| Event | Restart |
+|---|---|
+| Race (one heat) | From the countdown at the gate (a backcountry Race's first attempt drops in from the helicopter. A restart starts as a later heat does: `dropin 2` held in the air above the riders' spots, else at the gate) |
+| Heats (2-3; races and trick events) | Always from heat 1, from any heat: the abandoned attempt's finished heats are dropped with it |
+| Slopestyle, Big Air, Super Pipe (solo; a Jam of one) | As a Race. The heat clock starts again at the run's first tick (HeatClock), an imported course's clock is set again (keyed by the stage), the format's per-heat state is reset (PcNetFormatHeatRestart) |
+| Free Ride | No Restart (no objective; its finish-zone reset is section 26's) |
+| Marathon runs | No Restart (offline, the game reloads the peak for its Restart. Online the run is one clock) |
+| Career events | No Restart (pc/ctm's own heats and Quit) |
+| 2+ humans | No Restart row; a request is refused (<not a solo event (a restart vote is not built)>) |
+
+### 28.4 The abandoned attempt: the hub, boards, replays and the check
+
+- **The hub** (tools/online/hub_stub.py, HUB.md 79). The run's results come from the race server's log after its
+  last "[match] restart" line (run_text): the heat lines, the finish crossings from R + 2 on, the riding lines
+  (XP's ride time) and the standings' AUTO. An abandoned attempt has no board entry, no race_heats row and no ride
+  time. A solo race's heats go into the records at the race's end, not live, so an attempt's finished heat never
+  reaches a board before a restart drops it. The race's row and outcome are the run's. The server's time limit starts
+  again at each restart (at most 180 min in all).
+- **The input log** keeps every frame from tick 0, all attempts included: a re-run must simulate them. Its header
+  describes the run: its heats line starts at R + 2 (heat 1's first tick) and its finish lines are the run's. At the
+  restart's start the server resets the log's heats and crossings, and the finish lines' heat is the match's.
+- **Replays.** The kept log and its replay are the whole log. The viewer fast-forwards the abandoned attempts at its
+  start, as its skip does (the log's first heat starting after tick 0 marks them); its skip then goes to the run's
+  heats.
+- **inputlog_check** compares the re-run's crossings and heats after its last restart line with the log's (the
+  state hashes over the whole log, as before).
+
+### 28.5 Measured
+
+| Run (Linux -O2, loopback: a race server and one headless client) | Result |
+|---|---|
+| Race (Snow Jam, 5 AI), restarts at race ticks 1,500 and 1,500 of two attempts (SSX3_NET_RESTART_AT) | R = 1,532 and 3,066; the runs start at 1,534 and 3,068; the card up 1.4 s each; the race finished (17,415 ticks); 580 hashes checked, 0 bad; the log's heats line 3,068, its finish line the run's |
+| inputlog_check on that log | re-run 0 .. 17,415 in 21.9 s; 580 hashes, 0 differ; crossings equal: MATCH |
+| A 2-heat trick event (best of 2), restarted in heat 2 at its tick 600 (2:600) | attempt 1's heat 1 (1,947) and heat 2 abandoned at 2,572; the run's heats from 2,574 and 4,566; ended complete; 258 hashes, 0 bad; inputlog_check MATCH (258 hashes, 2 crossings) |
+| A request before the start | refused: <not riding (before the start, between heats or past the finish)> |
+| 2 humans (slot 1 the server's bot) | refused: <not a solo event (a restart vote is not built)>; the race unchanged |
+| The pause menu (SSX3_PAUSE_AT=1500, keys D X U X: Restart, Yes; software frames) | the request sent at 1,755, R = 1,786, the run from 1,788; frames: the menu with its Restart row, the game's dialog, the card over the race, the card over the gate, the countdown |
+| Forced rollbacks at the lockstep (SSX3_NET_FORCE_ROLLBACK=lock, lat=130,jit=30) | R = 1,531: the lockstep ticks 1,531 and 1,532 each rolled back one tick; the run from 1,533; 203 hashes, 0 bad; the server: desyncs 0 |
+| Windows (-O2 exe) through a local hub (hub_check, a 1-human lobby race, the pause keys) | the restart at 1,788 (run from 1,790); the hub: <restart 1: the run starts again>; the run's finish on the board (race-ara1 #1); 534 hashes, 0 bad; hub_check PASS |
+
+**Is a restarted run a fresh run?** Not bit for bit. Measured from the per-tick rider positions of two re-runs, a
+fresh race against a restarted one with the same (neutral) inputs:
+- The fresh race and the restarted race's first attempt are identical.
+- A restarted attempt starts with the riders a few centimetres from the fresh load's spots (13 cm for rider 0). The
+  game's restart stands them at the gate after 3 ticks of pre-race; the load's pre-race runs 419.
+- Two restarted attempts are identical for 226 ticks, then part by a float's last digit: cGame::restart leaves some
+  state from the attempt before, as it does between heats and offline.
+
+So a restart is the same kind of run as a match's later heat, which boards already take. It is deterministic,
+server-authoritative and re-run exact: inputlog_check MATCH. Its AI is seeded as the load's, so nothing in it is
+systematically faster. The finish times of the two runs above differ (13,727 against 15,029 for the human rider)
+because with neutral input the human rider crashed more in one (more ticks in a crash's motion state); the AI
+riders' times moved with the human rider's.
+
+### 28.6 Open
+
+- The vote (the seam above), for events with 2+ humans.
+- End Match's icon beside Restart (sessionicon) is this round's choice; the user may pick another (pc/net/pause.cpp
+  lists the unused icons; fork issue #45).
+- A restart that comes after the human rider's finish is refused ("past the finish"), as offline's Restart is not in
+  the results' menu online.
