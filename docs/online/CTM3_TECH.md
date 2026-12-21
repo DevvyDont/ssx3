@@ -701,7 +701,7 @@ proves the trusted pipeline end to end; co-op builds on it.
 | K3c | **Done (2026-12-21):** K8's open question answered by measurement: a career event's rider takes slot 0's pad on the server, the client and the re-run (every heat), as a race's does; no simulation change. K8's tampered log re-ran identically because the online autopilot sends neutral pads (the client samples its pad at the frame's start, before the autopilot writes it at tick_input; its rider rides hands off, not as a computer) and the right stick (pad values 16-19) is read by no race. tools/online/inputlog_check.py: a career log without --records wants an end commit only after a heat that decided the event (it said MISMATCH for every undecided log); `--tamper --hold N`; `--info` counts pressed ticks; its notes: tamper a value the rider reads, ride test logs with scripted input; HUB.md 77 | passed: a Snow Jam career event ridden with scripted input (`SSX3_NET_PAD`, release_race.sh's ride; 2 heats, Linux -O2 loopback, 0 bad hashes on the client): untampered MATCH; left stick, forward released, a jump held, each over 2,000 ticks: MISMATCH (986 of 1,052 hashes, from the range's first check), in heat 2 too; the right stick: equal; the same on an autopilot event and an autopilot race; the hub's self-tests |
 | K9 | **Done (2026-12-21):** the co-op world (`career 2`: `freeride 1`, two humans; a co-op event is refused: K11): rider 0 rides the host's career (profile 0: the race's location, pools and missions), rider 1 the partner's (profile 1, its own location for its visited places and last hub). **Shared credit** (fork pc/ctm/coop.cpp): a collectible either rider takes sets its bit at the instance's own location in each record that lacks it and pays that career's rider as the game pays a taker (cash, popup, the explore check); a take neither lacks pays nobody; a section's collectible stays dead at load only when both records have it; the scripts' count is both records'; each career's award targets (S13) its own; the partner's alert ("Partner: Collectible N/T", 3 s, once its tick is confirmed); the HUD without the opponent and the place, its collectibles row the shown rider's location. One player's pause does not freeze a co-op world. The hub: a stand-in co-op start (both players ask for each other), the co-op descriptor with both careers, both commits stored in one transaction, the partner's career file, a token per slot; the client loads both careers. First step: a taken flake goes DEBOUNCE, then DEAD 60 ticks later, and stays dead while its section stays loaded, whoever is near (no drawing per rider needed) | ~/ssx-scratch-backup/k9/final/REPORT.md |
 | K10 | **Done (2026-12-21):** co-op Big Challenges, both riders at once, credited to both (v2 CTM4b; fork pc/ctm/coopmission.cpp): two banks of the mission state (cWScriptManState, the local mission, the running processes), the manager holding rider k's while rider k is updated and while the world scripts' update runs once per bank; both one-player gates open; a question read from the asking rider's record (the shared world's for both, icons drawn per local rider); updateWorld skipping either rider's; offers that never pause the world (a card, a command the server schedules at a tick); a pass completes, pays and unlocks in both records; the rider-along rule; P3b's log (K10's notes) | each rider runs its own challenge at the same time: both passes credited to both records (offline, sync test, loopback); one challenge, two riders: the rider-along rule (~/ssx-scratch-backup/k10/final/REPORT.md) |
-| K10b | (K10's second round: the banks' edge cases, the HUD per local rider, two mission riders' playback) | as K10, under the sync test and a loopback at 65 ms |
+| K10b | **Done (2026-12-21):** K10's second round (fork pc/ctm/coopmission.cpp): the challenge's HUD per local rider (the HUD's update and 2D pass read the shown rider's bank); a retry card per rider (a fail fails as the game's updateUI fails it, then Cross restarts, Triangle or 15 s gives up; the answer path of the offers); a challenge's start music, pass jingle and fail sound only on the machine that shows its rider, the partner's alert on the other; a location change ends only the leaving rider's challenge (rider 0's purge and setup keep rider 1's bank); the banks' edge cases (an unloaded section's processes in the other bank, a placed rider's reset event, a setup with rider 1's bank held); mission riders: the preview's playback rider only, refused in co-op (K10b's notes) | each rider's retry, fail, give-up and location change at the same time as the partner's challenge (offline, both screens), the HUD per screen; the sync test; a loopback at 65 ms (~/ssx-scratch-backup/k10b/final/REPORT.md) |
 | K11 | Co-op events with CTM-D's rules (v2 CTM5, 5t, 5r: S25, S16, S18; the join at the gate) | both riders through an event with the design's scoring: each record right |
 | K12 | Co-op flow: the co-op lobby, the Transport vote, drops (park) and regroups, drop-in, the lodge in co-op, Session points per rider; v2 CTM3's travel routine only if the design wants a solo Transport in co-op | a 20-minute loopback co-op session at 65 ms with a drop and a regroup; both careers right |
 | K12b | **The snapshot join** (5.6): the server's commit list, the joiner's commit replay, the page and chunk exchange relayed by the server (copy instructions for chunks the joiner holds), the cross-process restore (K0's probe made real), the host objects at a fixed address on Windows (host/plat/hostobj.cpp), the check that no received chunk lies in unmodified section memory, the regroup as its fallback | Windows: a co-op loopback where one client's process is killed mid-free-roam and a new one joins from the partner's snapshot: 0 bad hashes after, the partner never reloads; the bytes sent logged |
@@ -1015,12 +1015,42 @@ proves the trusted pipeline end to end; co-op builds on it.
     at one tick: rider 0's starts, rider 1 rides along. The pass credits a record that lacks the challenge (completed,
     `getMissionCash` paid to that career's rider with its award targets, the next unlocked where locked); a record that
     has it gets nothing again.
-  - Open for K10b: the challenge's HUD per local rider (today the HUD shows rider 0's bank on both screens); the
-    retry card (a fail is given up); a timer pass's or fail's sounds play on both machines; rider 0's location change
-    sets the missions up again and ends both riders' challenges (logged only); events pushed outside the riders'
-    passes land in rider 0's bank; mission riders' playback (previews stay refused, S21); the loopback at 65 ms. The
+  - Open for K10b (done: K10b's notes below): the challenge's HUD per local rider (today the HUD shows rider 0's
+    bank on both screens); the retry card (a fail is given up); a timer pass's or fail's sounds play on both machines;
+    rider 0's location change sets the missions up again and ends both riders' challenges (logged only); events pushed
+    outside the riders' passes land in rider 0's bank; mission riders' playback (previews stay refused, S21); the
+    loopback at 65 ms. The
     test switches: `SSX3_CTM_COOP_OFFER`, `SSX3_CTM_COOP_ANSWER`, `SSX3_CTM_COOP_ANSWER_DELAY`,
     `SSX3_CTM_COOP_PASS_TEST`, `SSX3_CTM_COOP_LEAD` (the server's lead: 1 makes the clients roll back to the answer).
+- **K10b's notes for K11 on** (fork pc/ctm/coopmission.cpp; hooks in src/sound/soundsys.cpp, src/ai/rider.cpp,
+  src/wscript/wscriptprocess.cpp, host/drafts/cOVStateHUD1P_onUpdate.cpp; host/gfx/uigroups.cpp calls
+  PcCtmMissionHudBank around the HUD's onRender2D; pc/ctm/world.cpp calls PcCtmMissionLocationLeft):
+  - The HUD per local rider: `career_hud_bank` puts the shown rider's bank in the manager around the onUpdate draft's
+    mission reads (the goal flags, the clock) and around the HUD state's 2D pass (points, count, height, trick), then
+    the held one back (Store / Load both ways: exact; the per-tick hashes of rider 1's screen equal rider 0's but for
+    `rand.bx`, which differs per screen on fork main already).
+  - The retry card: the failed challenge fails in its owner's bank (`doMissionCmd(Fail)`: the record, the fail script,
+    the fail sound), stays that bank's `LocalMissionId` as the game's card keeps it, and opens an offer of kind retry
+    (simulation state, hashed); its answer takes the offers' path (`kPcCtmCmdMission` / `kPcCtmCmdMissionAt`, no
+    protocol change): yes `restartLocalMission`, no or 15 s `cancelLocalMission` (the game's reset of that rider).
+  - Sounds: `career_mission_sound` (BigChallengeBegin, BigChallengeComplete, BigChallengeFailed) skips the call where
+    the bank's rider is not the one this machine shows, on every run of a tick alike (pc/net/sndseam matches a
+    re-simulation's call); the offer's chime (the game's `PlayIconSound(4)` at its card) on the owner's machine. K9's
+    collectible chime lost its `First()` for the same reason: a rollback across the take used to stop it.
+  - A location change: `PcCtmMissionLocationLeft(rider)` ends that rider's running challenge as the give-up's command
+    does but without the rider's reset (End, the world's update, the music's end), drops its offer or retry card and
+    shows "Big Challenge ended"; rider 0's (before ApplyLocation's purge) is followed by a setup that keeps rider 1's
+    bank whole and adds no second process for its running challenge. Test switch: `SSX3_CTM_COOP_LEAVE=
+    "rider:tick:location"` (a location start, as a Section gate's).
+  - Edge cases: `career_mission_section` (cWScriptMan::purgeSection) unlinks and deletes the section's processes from
+    the bank the manager does not hold (the game's own unload takes the held one's), and ends a challenge among them
+    in either bank; `career_event_rider` (cRider::cleanupAfterPutAt) pushes a reset event outside the riders' passes
+    into the placed rider's bank (not during the scripts' update, where the bank's own rider is placed).
+  - Mission riders: the game's one mission rider (`cAI::MissionRiders`) is the preview's playback rider only
+    (`cPlaybackMan::startPreview` / `stopPreview` are `initMissionRiders`' only callers; a running challenge loads none
+    and reads no playback). With one loaded, `cAI::update` runs Players[0] and the mission rider only, so rider 1 would
+    stop: previews stay refused in a career segment (S21) and a co-op world logs one if it ever appears. A preview per
+    rider would need cAI::update's rider list and a playback per rider: not built (no running challenge needs it).
 - **Before co-op:** K1-K4 and K9. K5-K8 can run beside K9-K10 (other files).
 - **Later:** model B (v2 CTM8, after P4b), a warm server across segments if boundaries feel slow (K0: 3-4 s after
   the server is up, Linux and Windows alike, 2.5 s of it the go's clock sync), re-checking solo logs (b) if the box ever runs short.
