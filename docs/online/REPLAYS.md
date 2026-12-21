@@ -123,6 +123,8 @@ and re-ran each log on its own build, the next release and main, with the build 
   the converter changes that course, unless the change is drawn only: round AK (2026-12-17) changed 7 Tricky courses'
   hashes for their drawn objects and kept their boards through the manifest's `board` (LEADERBOARDS.md 14.5,
   checked unchanged races). The viewer takes the same map: a log of hash X plays on a conversion whose `board` is X.
+  *(Round RH1, section 18: no longer. A kept board may be the user's choice where the ride changed (AK2); a log of
+  another conversion plays only on one whose manifest lists its hash in `replays`, a proven identical race.)*
 
 **The log's version 2** (round RP1): beside the state hash, a **motion hash** every 30 ticks: the riders' position,
 rotation and velocity groups only (+8 bytes per 30 ticks, 16 B/s), whose definition changes far less often, and a
@@ -190,8 +192,8 @@ race: the replay plays on. Version 1 logs (0.6.0-0.9.x) fall back to the crossin
 ### 5.2 Loading
 - `GET /v1/replays/{code}` (8): the match's facts, the names, whether it plays on this build, the log's size; then the
   log itself. The game checks the build answer and, for a Track Packs race, that the course's content hash is in the
-  player's packs, or a conversion whose `board` names it (3.1) ("Update Track Packs to watch" otherwise; a
-  conversion that changed the course: not playable).
+  player's packs, or a conversion whose `replays` names it (18; was its `board`, 3.1) ("Update Track Packs to
+  watch" otherwise; a conversion that changed the course: not playable).
 - The game loads the race from the descriptor as an online race loads it (no server, no lobby) and runs the log's
   frames: a third net mode beside client and server, "viewer", server-like for input (the frames from the file),
   client-like for presentation (the camera, HUD, nametags, sound).
@@ -361,7 +363,8 @@ Section 5 as built, from a file (RP3 adds the hub's Replays page, the download a
   whose manifest's `board` names the log's hash (round AK's map) plays it, its hash put in the race's place
   (`PcNetTrackBoardKept`, pc/net/track.cpp; logged); where a reconversion changed the ride (round AK2's boards kept
   by the user's choice) the check stops the replay there. Only the board's own hash maps: a log made on a conversion
-  that itself kept an older board (its hash not the board) needs that conversion.
+  that itself kept an older board (its hash not the board) needs that conversion. *(Round RH1, section 18: the map
+  is the manifest's `replays` now, `PcNetTrackReplayKept`; the board opens no replay.)*
 - **Cameras and HUD** (pc/net/spectate.cpp in viewer mode): spectating's chase camera and spectator HUD from the race's
   first tick, L1 / R1 round every rider still racing, the local slot's rider among them (its own camera while it
   rides); the label names the rider shown, whoever it is; the nametags over every human but the one shown.
@@ -505,7 +508,8 @@ Section 5 as built, with these details (the code: pc/hub/hubreplays.cpp, the hub
   rider", "Deleted rider", YOU, AUTO, the time or score), **Watch**, **Save** / **Remove from Saved** (a rider of the
   match only: `can_save`), **Copy code**. When it can't play here, Watch is dimmed and the reason shows in amber:
   "Preparing", "Changed in X", "Needs the SSX Tricky pack" (no course of that engine in the player's packs), "Update
-  Track Packs to watch" (the manifest's hash of the course is another and its `board` is not the replay's: 3.1),
+  Track Packs to watch" (the manifest's hash of the course is another and its `replays` don't list the replay's:
+  18; was its `board`),
   "Not available here" (a process that can't run a view). A 404 shows "No replay with that code" and the code.
 - **The Last match card** (HUB.md 60) has a band at its foot when race.results' `replay` is set (66 px; the card
   that much taller): REPLAY, the code, Copy; Save / Saved; Watch, "Preparing" until the hub has the log, "Gone" on
@@ -635,3 +639,66 @@ heats line starts at the run's first tick (R + 2), and its finish lines are the 
 the start to that tick when it is after tick 0, as its skip does (pc/net/netgame.cpp ReplayFrame skips the attempts
 before it), so a kept run's replay opens on the run. Square then skips through the run's own heats. The hub's
 kept log and replay need no change.
+
+## 18. Replays across a conversion (round RH1, 2026-12-21; LEADERBOARDS.md 14.5, PACKAGING.md)
+
+Round PF1 re-converted Alaska, Megaplex, Mesa and Untracked (importer 51, TRICKY.md 51) without changing their race,
+and the boards carried over. But Alaska's and Mesa's replays saved on 0.9.3-0.9.9 stopped playing:
+
+- **Why only those two.** A log carries its conversion's content hash; the viewer mapped a log only when that hash
+  was the new conversion's `board` (3.1, `PcNetTrackBoardKept`). Alaska's and Mesa's 0.9.3-0.9.9 conversions
+  (importer 50, round AK2) themselves kept 0.9.1's boards, so PF1's `board` is 0.9.1's hash, not the logs'
+  (ac777dce, c9fb8e24). Megaplex's and Untracked's boards are their 0.9.9 hashes, the logs' own, so theirs mapped.
+- **The race server had no map at all.** Its re-run (inputlog_check, the box's replays-check) loads the course by
+  the log's hash and stopped at the start on any other conversion: every re-converted course's saved replay was
+  `unknown` at a release check, so a release could never mark it `plays`.
+- **A board is no proof.** AK2 kept the boards though the ride changed (the user's choice): a log of 0.9.1's
+  Alaska re-run on a later conversion is another race. The board map played it anyway (the hash check stopped it
+  at the first difference).
+
+**The rule.** A conversion plays a log of another conversion's hash only when the race is proven identical:
+compare_runs identical on the course (PF1's re-run, TRICKY.md 51.4) and a real saved log of the old conversion
+MATCH on the new one. tools/tracks/convert_pack.py's `REPLAYS_KEPT`, beside BOARDS_KEPT, lists per pack and course
+{a conversion's content hash: [the hashes whose races it re-runs identically]}; the manifest carries it as the
+track's `replays` (PACKAGING.md), and check_pack refuses a list the converter does not make. Never a blanket list of
+the course's hashes: a converter change to a listed course states its own list after its own check. PF1's lines: each
+importer 51 conversion plays its 0.9.9 conversion's replays (Alaska ac777dce, Mesa c9fb8e24, Megaplex 95c3ebb6,
+Untracked 62d32c80). Not Alaska's and Mesa's 0.9.1 / 0.9.2 conversions: their ride differs (AK2).
+
+**Where it applies.** pc/net/track.cpp `PcNetTrackReplayKept` (the course's files must hash to the manifest's
+`hash`, or the list proves nothing) and `PcNetTrackReplaysListed`, in place of `PcNetTrackBoardKept`:
+
+- the viewer (`--replay` and the hub's view; ViewerOpen): the race loads the listed conversion, logged;
+- the Replays tab's course check (pc/hub/hubreplays.cpp CourseNeeds): such a replay is watchable, not "Update Track
+  Packs to watch";
+- the race server's re-run (netgame.cpp Open; race.cpp's SSX3_RACE load, only with SSX3_NET_REPLAY): so
+  inputlog_check and replays-check re-run it; inputlog_check prints a `course:` line, and a refusal now names the
+  server's FATAL line;
+- `ssx3-ops inputlog-check` passes the release's own Track Packs set (OPS.md (private notes) 18), so `--release` re-runs an earlier
+  release's run on its conversion.
+
+The hub needs nothing: it serves the log and the release check's verdict (`plays`). **Stricter than before:** a
+kept board opens no replay. Alaska's and Mesa's 0.9.1 / 0.9.2 logs (no replay code: codes start at 0.9.3) are
+refused up front instead of stopping at the first difference.
+
+**Measured** (real replays made on the 0.9.9 release's hub, server and Linux client on 0.9.9's conversion, then
+checked on RH1's build and conversion; fork main before RH1 beside it):
+
+| Check | Alaska 6KQF (26,758 ticks) | Mesa S48U (17,387) | Megaplex AKXU (26,693) | Fork main |
+|---|---|---|---|---|
+| viewer `--replay` | MATCH, 891 / 0 | MATCH, 579 / 0 | MATCH, 889 / 0 | Alaska, Mesa refused |
+| hub: save, Saved, watch | MATCH | MATCH | MATCH | - |
+| inputlog_check `--any-build` | MATCH | MATCH | MATCH | stopped (FATAL) |
+| replays-check (3 saved) | plays | plays | plays | 3 unknown |
+
+(state hashes compared / differing; the motion hashes the same.) The hub (RH1's hub_stub, the 0.9.9 records copied)
+listed the three as Track Packs courses, ready and watchable, and after the verdicts as playing; the board rows
+(0.9.1's Alaska and Mesa boards, Megaplex's 0.9.9 board) kept their runs with their logs. Refused as they should be:
+a log carrying Alaska's board hash (fork main played it through the board map), a manifest without the line, and a
+manifest whose `hash` is not the files'. The 0.9.9 server re-runs its logs on the old set and stops on the new one,
+hence the ops change. Untracked: no 0.9.9 Slopestyle replay was made (the 0.9.9 hub's test steps could not pick its
+Slopestyle); a real 0.9.9 Free Ride log of it (36,002 ticks; Free Ride keeps no replay) loads the listed conversion
+and re-runs all of it with no difference with `SSX3_SIT_START=0`. Without that switch it differs at tick 30 on the old
+and the new conversion alike: round GS1's sit-down start, a build change (RIDER.md), which by its code also changes
+Untracked's Slopestyle (game mode 6, a countdown; Tricky's and SSX's Untracked): such replays from 0.9.9 and before
+re-run another race on a build with GS1, whatever the conversion (notes/TODO.md (private notes)).

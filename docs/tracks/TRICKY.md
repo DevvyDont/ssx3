@@ -4489,6 +4489,10 @@ unchanged (51.4). The hub on the real manifests (0.9.9's packs against these): t
 `current`, no second board. A saved replay keeps playing in the game's viewer when the log's hash is the board's
 own (Megaplex, Untracked); Alaska's and Mesa's replays saved on 0.9.2-0.9.9 (on AK2's conversions, which themselves
 kept 0.9.1's boards) do not: the viewer maps only the board's own hash (REPLAYS.md 3.1, PcNetTrackBoardKept).
+*(Round RH1, REPLAYS.md 18: fixed. REPLAYS_KEPT gives each of the 4 conversions its 0.9.9 conversion's hash (the
+manifest's `replays`, this section's proof); the viewer, the Replays tab and the race server's re-run take it, and
+the board opens no replay. 0.9.9's real replays of Alaska, Mesa and Megaplex play MATCH on importer 51's
+conversions; Untracked's Slopestyle replays meet round GS1's start, a build change: REPLAYS.md 18.)*
 
 ### 51.6 Not done
 

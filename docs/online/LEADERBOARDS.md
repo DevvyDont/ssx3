@@ -824,6 +824,15 @@ name. Boards with `current` false are not listed in the game.
   the board its 0.9.9 conversion keeps: Alaska's and Mesa's 0.9.1 boards (their AK / AK2 lines stay), Megaplex's and
   Untracked's 0.9.9 hashes (their first lines). The hub on the real manifests (0.9.9's packs and PF1's): the same
   29 pack board ids, all `current`. Saved replays: TRICKY.md 51.5.
+- **Replays across a conversion (round RH1, REPLAYS.md 18):** a kept board is no proof that the race is the same
+  (AK2's are kept though the ride changed), so it opens no replay. Beside BOARDS_KEPT, convert_pack.py's
+  `REPLAYS_KEPT` lists, per pack and course, {a conversion's content hash: [the hashes whose races it re-runs
+  identically]}, the manifest's `replays`; a line only with the proof (compare_runs identical on the course, and a
+  saved log of the old conversion MATCH on the new one). The game's viewer, its Replays tab and the race server's
+  re-run (inputlog_check, the replays' check) take a log of a listed hash on that conversion; any other hash of the
+  course needs its own conversion. PF1's lines (its re-run the proof, TRICKY.md 51.4): Alaska and Mesa 0.9.9's
+  conversions (importer 50, 0.9.3 on), Megaplex and Untracked their 0.9.9 hashes. A converter change to a listed
+  course states its own list after its own check (the earlier line's hashes too when the race is the same).
 - **Checks:** the converter selftest 9 / 9b; the hub's packs self-test `keep:` (a third conversion keeps the
   second's boards; no board of its own; a new race on the kept board; the member still needs the conversion).
 

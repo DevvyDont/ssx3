@@ -73,6 +73,12 @@ The manifest, `DIR/manifest.json` (indent 1, sorted keys):
   (LEADERBOARDS.md 14.5); absent otherwise.
   Several conversions may name the same board (Alaska's importer 49 and 50 both keep 0.9.1's). The game reads only
   "hash".
+- **The kept replays** ("replays", round RH1): on a track that REPLAYS_KEPT lists, the sorted content hashes of
+  earlier conversions whose races this one re-runs identically (proven: compare_runs on the course and an old log's
+  MATCH; LEADERBOARDS.md 14.5, REPLAYS.md 18); absent otherwise. The game (the replay viewer, the Replays tab's
+  course check: pc/net/track.cpp `PcNetTrackReplayKept`, `PcNetTrackReplaysListed`) and the race server's re-run
+  read it, and trust it only when the track's files hash to its "hash"; check_pack refuses a list the converter does
+  not make. Round PF1's 4 courses carry one (Alaska, Megaplex, Mesa, Untracked: their 0.9.9 conversions).
 - **The content hash** ("hash"; BRIEF_TN's definition): BLAKE2b-256 over the track's files in sorted name order, each
   as its name in UTF-8 (the bare file name, e.g. `TRK_GARI_R.BIG`), a 0 byte, its size as u64 little-endian, then its
   bytes. The files: `<ENGINE>.JSON`, `<ENGINE>.SSH`, `<ENGINE>_F/_R/_S.BIG` that exist. "files" holds each file's
