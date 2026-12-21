@@ -62,9 +62,7 @@ void PcThumbCommand(int argc, char** argv);
 /**
  * Each frame's end (host/plat/cheats.cpp PlatCheatsFrame, the game thread): a shot being taken (the frames the
  * stream and the levels of detail take to settle, the capture, the picture's files), the preview's time, and the
- * thumbnail run (SSX3_THUMBS: every course of the mounts loaded in turn, shot and left; then the process exits);
- * SSX3_THUMBS_SPAWN=1 (tests): the background run the Track Packs menu and the online browser start (PcPackmanThumbs),
- * without opening either.
+ * thumbnail run (SSX3_THUMBS: every course of the mounts loaded in turn, shot and left; then the process exits).
  */
 void PcThumbsFrame(void);
 /** The preview of the last shot (pc/ui, at the picture's top right, for a few seconds after `thumbcam shot`). */

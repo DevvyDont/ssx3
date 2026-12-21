@@ -373,7 +373,6 @@ void cPCStateTrackPacks::start(const PcPackTrack* t, int mode)
 
 void cPCStateTrackPacks::build()
 {
-    PcPackmanThumbs();                      // round TH: the courses' thumbnails made in the background when missing
     float in = PcUiAppear("track packs", 220.0f);
     float w = PcUiWidth(), sw = w < 1600.0f ? 1180.0f : w < 2200.0f ? 1400.0f : 1860.0f;
     PcUiRect dim = {0.0f, 0.0f, w, 1080.0f};

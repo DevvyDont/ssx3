@@ -2,32 +2,24 @@
 // game only reads the packs, the SSX3+ launcher writes them; packman.h has the design, docs/tracks/PACKAGING.md the
 // player's view). Host build only.
 //
-// Threads: the game's thread calls everything; a reader thread follows the thumbnails' run (ThumbReader). They share
-// gLock's fields.
+// Round AV2 (docs/port/ANTIVIRUS.md): the game no longer starts its own thumbnails' run (this game again, hidden, its
+// output piped, in a job object: the only child process a release started). The SSX3+ launcher runs it (`ssx3.exe
+// --thumbs-run`, docs/tracks/THUMBNAILS.md 4), so the game imports no process, pipe or job-object functions for it.
+// The game's thread calls everything here.
 #ifdef _WIN32
 #include <windows.h>
 #else
-#include <fcntl.h>
-#include <signal.h>
-#include <spawn.h>
-#include <sys/wait.h>
 #include <unistd.h>
-extern char** environ;
 #endif
-#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "../../host/plat/eekernel.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/savefs.h"
-#include "../../host/plat/winchild.h"
 #include "packlock.h"
 #include "packman.h"
 #include "packs.h"
-#include "thumbs.h"
-#include "../ui/ui.h"
 
 namespace {
 
@@ -47,17 +39,6 @@ const Pack kPacks[kPcPackCount] = {
     {0, 0, 0, {0}},
 };
 
-/** A child process (the thumbnails' run): its handles, its stdin and stdout pipes. */
-struct Child {
-#ifdef _WIN32
-    HANDLE process, job, in, out;
-#else
-    pid_t pid;
-    int in, out;
-#endif
-    int running;
-};
-
 /** A pack's state from its manifest (the game's thread). */
 struct PackState {
     int known;                  // the manifest was read
@@ -65,23 +46,11 @@ struct PackState {
     char converter[72];         // the manifest's "converter"
 };
 
-pthread_mutex_t gLock = PTHREAD_MUTEX_INITIALIZER;
 PackState gPack[kPcPackCount];
 unsigned int gGen = 1;
 char gRoot[1024];
 char gRelease[72];              // this version's converter (release.txt beside the exe), "" when unknown
 int gReleaseRead;
-int gThumbsTried;               // round TH: the thumbnails were checked this run
-
-void Lock()
-{
-    pthread_mutex_lock(&gLock);
-}
-
-void Unlock()
-{
-    pthread_mutex_unlock(&gLock);
-}
 
 int Exists(const char* path, int dir)
 {
@@ -183,200 +152,6 @@ void ReadManifest(int pack)
     free(m);
 }
 
-// ---- child processes ----------------------------------------------------------------------------------------------
-
-#ifdef _WIN32
-/** Appends @p arg to the command line @p cmd, quoted as CommandLineToArgvW reads it. */
-void QuoteArg(wchar_t* cmd, size_t cap, const char* arg)
-{
-    wchar_t w[2048];
-    size_t n = wcslen(cmd);
-    MultiByteToWideChar(CP_UTF8, 0, arg, -1, w, 2048);
-    if (n && n + 1 < cap)
-        cmd[n++] = L' ';
-    if (n + 1 < cap)
-        cmd[n++] = L'"';
-    for (const wchar_t* p = w; *p && n + 4 < cap; p++) {
-        int slashes = 0;
-        while (*p == L'\\')
-            slashes++, p++;
-        if (!*p || *p == L'"') {        // backslashes before a quote or the closing quote are doubled
-            for (int i = 0; i < slashes * 2 && n + 2 < cap; i++)
-                cmd[n++] = L'\\';
-            if (!*p)
-                break;
-            cmd[n++] = L'\\';
-            cmd[n++] = L'"';
-        } else {
-            for (int i = 0; i < slashes && n + 2 < cap; i++)
-                cmd[n++] = L'\\';
-            cmd[n++] = *p;
-        }
-    }
-    if (n + 1 < cap)
-        cmd[n++] = L'"';
-    cmd[n] = 0;
-}
-#endif
-
-/**
- * Starts @p argv (UTF-8, 0-terminated) hidden, its stdin and stdout piped, with this process's environment (round L1B:
- * the thumbnails' run sets its own, `--thumbs-run`). @return 1, or 0
- */
-int ChildStart(Child* c, const char* const* argv)
-{
-    memset(c, 0, sizeof *c);
-#ifdef _WIN32
-    static wchar_t cmd[16384];
-    cmd[0] = 0;
-    for (int i = 0; argv[i]; i++)
-        QuoteArg(cmd, sizeof cmd / sizeof cmd[0], argv[i]);
-    SECURITY_ATTRIBUTES sa = {sizeof sa, 0, TRUE};
-    HANDLE inRead = 0, inWrite = 0, outRead = 0, outWrite = 0;
-    if (!CreatePipe(&inRead, &inWrite, &sa, 0) || !CreatePipe(&outRead, &outWrite, &sa, 0))
-        return 0;
-    SetHandleInformation(inWrite, HANDLE_FLAG_INHERIT, 0);
-    SetHandleInformation(outRead, HANDLE_FLAG_INHERIT, 0);
-    c->job = CreateJobObjectW(0, 0);
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION li;
-    memset(&li, 0, sizeof li);
-    li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;     // the game's end ends the child
-    if (c->job)
-        SetInformationJobObject(c->job, JobObjectExtendedLimitInformation, &li, sizeof li);
-    // round DF: the child starts in the job (host/plat/winchild.c), never suspended; only the pipe ends inherited
-    HANDLE inherit[2] = {inRead, outWrite};
-    STARTUPINFOW si;
-    memset(&si, 0, sizeof si);
-    si.dwFlags = STARTF_USESTDHANDLES;
-    si.hStdInput = inRead;
-    si.hStdOutput = outWrite;
-    si.hStdError = outWrite;
-    PROCESS_INFORMATION pi;
-    DWORD flags = CREATE_NO_WINDOW;     // (the game is a console program too: no console window for its run)
-    int ok = PlatWinStartChild(0, cmd, flags, 0, &si, c->job, inherit, 2, &pi);
-    if (!ok && c->job) {        // a system that refuses the job at creation: outside it, as when it was assigned after
-        ok = PlatWinStartChild(0, cmd, flags, 0, &si, 0, inherit, 2, &pi);
-        if (ok)
-            HostLog("packs", "the child is not in the game's job (it may outlive a crash)");
-    }
-    CloseHandle(inRead);
-    CloseHandle(outWrite);
-    if (!ok) {
-        CloseHandle(inWrite);
-        CloseHandle(outRead);
-        if (c->job)
-            CloseHandle(c->job);
-        c->job = 0;
-        return 0;
-    }
-    CloseHandle(pi.hThread);
-    c->process = pi.hProcess;
-    c->in = inWrite;
-    c->out = outRead;
-#else
-    int in[2], out[2];
-    if (pipe(in) || pipe(out))
-        return 0;
-    fcntl(in[1], F_SETFD, FD_CLOEXEC);
-    fcntl(out[0], F_SETFD, FD_CLOEXEC);
-    posix_spawn_file_actions_t fa;
-    posix_spawn_file_actions_init(&fa);
-    posix_spawn_file_actions_adddup2(&fa, in[0], 0);
-    posix_spawn_file_actions_adddup2(&fa, out[1], 1);
-    posix_spawn_file_actions_adddup2(&fa, out[1], 2);
-    int rc = posix_spawnp(&c->pid, argv[0], &fa, 0, (char* const*)argv, environ);
-    posix_spawn_file_actions_destroy(&fa);
-    close(in[0]);
-    close(out[1]);
-    if (rc) {
-        close(in[1]);
-        close(out[0]);
-        return 0;
-    }
-    c->in = in[1];
-    c->out = out[0];
-#endif
-    c->running = 1;
-    return 1;
-}
-
-/** Reads one line of the child's stdout into @p line (blocking). @return 1, or 0 at its end */
-int ChildLine(Child* c, char* line, int cap)
-{
-    int n = 0, any = 0;
-    for (;;) {
-        char ch;
-#ifdef _WIN32
-        DWORD got = 0;
-        if (!ReadFile(c->out, &ch, 1, &got, 0) || got == 0)
-            break;
-#else
-        if (read(c->out, &ch, 1) != 1)
-            break;
-#endif
-        any = 1;
-        if (ch == '\n')
-            break;
-        if (ch != '\r' && n + 1 < cap)
-            line[n++] = ch;
-    }
-    line[n] = 0;
-    return any;
-}
-
-/** Closes the child's stdin (the thumbnails' run reads none). */
-void ChildCloseIn(Child* c)
-{
-#ifdef _WIN32
-    if (c->in)
-        CloseHandle(c->in);
-    c->in = 0;
-#else
-    if (c->in > 0)
-        close(c->in);
-    c->in = -1;
-#endif
-}
-
-void ChildKill(Child* c)
-{
-#ifdef _WIN32
-    if (c->job)
-        TerminateJobObject(c->job, 9);
-    else if (c->process)
-        TerminateProcess(c->process, 9);
-#else
-    if (c->pid > 0)
-        kill(c->pid, SIGKILL);
-#endif
-}
-
-/** Waits for the child's end. @return its exit code (-1 when unknown) */
-int ChildWait(Child* c)
-{
-    int code = -1;
-#ifdef _WIN32
-    DWORD x = 0;
-    WaitForSingleObject(c->process, INFINITE);
-    if (GetExitCodeProcess(c->process, &x))
-        code = (int)x;
-    CloseHandle(c->process);
-    CloseHandle(c->out);
-    ChildCloseIn(c);
-    if (c->job)
-        CloseHandle(c->job);
-    c->process = c->out = c->job = 0;
-#else
-    int st = 0;
-    if (waitpid(c->pid, &st, 0) == c->pid && WIFEXITED(st))
-        code = WEXITSTATUS(st);
-    close(c->out);
-    ChildCloseIn(c);
-#endif
-    c->running = 0;
-    return code;
-}
-
 /**
  * This version's converter (release.txt beside the exe: "converter=<64 hex digits>", tools/pc/release.sh; the
  * launcher reads the same line) into gRelease, once; "" when there is none (a development build).
@@ -410,148 +185,6 @@ void ReadRelease()
 }
 
 } // namespace
-
-// ---- round TH: the thumbnails' run (pc/tracks/thumbs.h; docs/tracks/THUMBNAILS.md section 4) ----------------------
-
-namespace {
-
-/** How long the thumbnails' run may take before it is ended (ns): 20 courses take about 4 minutes. */
-const unsigned long long kThumbRunNs = 15ull * 60 * 1000000000ull;
-
-struct ThumbRun {
-    Child child;
-    int active;                 // started, the reader not finished
-    int exited, code;
-    int reaping;                // round TL: the reader waits for its end (ChildWait closes its handles): no kill
-    int made, failed, total;
-    int reload;                 // a thumbnail was written: the atlas reads them again
-    unsigned long long startNs;
-    pthread_t reader;
-} gThumbRun;
-
-/** The reader thread: the run's lines ("thumb", "done", "failed", "finished") into gThumbRun, then its exit code. */
-void* ThumbReader(void*)
-{
-    ThumbRun* r = &gThumbRun;
-    char line[512];
-    while (ChildLine(&r->child, line, sizeof line)) {
-        int i = 0, n = 0;
-        Lock();
-        if (sscanf(line, "done %d %d", &i, &n) == 2)
-            r->made++, r->reload = 1, r->total = n;
-        else if (sscanf(line, "failed %d %d", &i, &n) == 2)
-            r->failed++, r->total = n;
-        Unlock();
-        if (!strncmp(line, "thumb ", 6) || !strncmp(line, "done ", 5) || !strncmp(line, "failed ", 7)
-            || !strncmp(line, "finished ", 9))
-            HostLog("thumbs", "the thumbnails' run: %s", line);
-    }
-    Lock();
-    r->reaping = 1;
-    Unlock();
-    int code = ChildWait(&r->child);
-    Lock();
-    r->exited = 1;
-    r->code = code;
-    Unlock();
-    return 0;
-}
-
-/** Ends the run's process, unless its reader is reaping it already (its handles closed or closing). */
-void ThumbKill()
-{
-    Lock();
-    if (!gThumbRun.reaping)
-        ChildKill(&gThumbRun.child);
-    Unlock();
-}
-
-/** The courses whose thumbnail is missing or stale (they have a camera or a picture). */
-int StaleThumbs()
-{
-    int n = 0;
-    for (int p = 0; p < kPcPackCount; p++)
-        for (int i = 0; i < PcPacksCount(p); i++)
-            n += PcThumbStale(PcPacksTrack(p, i)->engine);
-    return n;
-}
-
-/**
- * Starts the thumbnails' run: this game again, hidden, with no sound or movies and its own save folder (beside the
- * packs: the player's settings, memory cards and sign-in untouched), the same disc and packs; it renders the stale
- * thumbnails (SSX3_THUMBS=stale) and exits. @return 1
- */
-int StartThumbRun(int stale)
-{
-    char exe[1024];
-#ifdef _WIN32
-    wchar_t w[MAX_PATH + 1];
-    DWORD wn = GetModuleFileNameW(0, w, MAX_PATH);
-    if (!wn || wn >= MAX_PATH || WideCharToMultiByte(CP_UTF8, 0, w, -1, exe, sizeof exe, 0, 0) <= 0)
-        return 0;
-#else
-    ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
-    if (n <= 0)
-        return 0;
-    exe[n] = 0;
-#endif
-    // round L1B: --thumbs-run sets the run's variables inside it (packlock.cpp's list: its save folder beside the
-    // packs, hidden, no sound or movies, a developer's test variables off), as when the SSX3+ launcher starts it; the
-    // packs' folder is found from this process's environment, which the run inherits
-    const char* argv[] = {exe, "--thumbs-run", 0};
-    ThumbRun* r = &gThumbRun;
-    memset(r, 0, sizeof *r);
-    if (!ChildStart(&r->child, argv)) {
-        HostLog("thumbs", "the thumbnails' run did not start");
-        return 0;
-    }
-    ChildCloseIn(&r->child);
-    r->active = 1;
-    r->startNs = HostMonotonicNs();
-    if (pthread_create(&r->reader, 0, ThumbReader, 0) != 0) {
-        ChildKill(&r->child);
-        ChildWait(&r->child);
-        r->active = 0;
-        return 0;
-    }
-    pthread_detach(r->reader);
-    HostLog("thumbs", "the thumbnails' run started: %d courses lack theirs", stale);
-    return 1;
-}
-
-} // namespace
-
-extern "C" int PcPackmanThumbs(void)
-{
-    ThumbRun* r = &gThumbRun;
-    if (r->active) {
-        Lock();
-        int reload = r->reload, exited = r->exited;
-        r->reload = 0;
-        Unlock();
-        if (reload)
-            PcUiThumbReload(0);
-        if (!exited && HostMonotonicNs() - r->startNs > kThumbRunNs) {
-            HostLog("thumbs", "the thumbnails' run took too long: ended");
-            ThumbKill();
-            r->startNs = HostMonotonicNs();
-        }
-        if (exited) {
-            r->active = 0;
-            PcUiThumbReload(0);
-            HostLog("thumbs", "the thumbnails' run ended (exit %d): %d made, %d failed", r->code, r->made, r->failed);
-        }
-        return 1;
-    }
-    if (gThumbsTried || getenv("SSX3_THUMBS") || getenv("SSX3_DEDICATED"))
-        return 0;
-    gThumbsTried = 1;
-    const char* off = getenv("SSX3_THUMBS_RUN");    // 0: never (tests)
-    if (off && *off == '0')
-        return 0;
-    int stale = StaleThumbs();
-    return stale > 0 && StartThumbRun(stale);
-}
 
 extern "C" unsigned int PcPackmanGeneration(void)
 {

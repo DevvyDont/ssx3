@@ -110,6 +110,10 @@ LINK = [CXX, "-fuse-ld=lld", "-static", "-Wl,--disable-dynamicbase", f"-Wl,--ima
 # (gfx/perfoverlay.cpp), winhttp (pc/hub/hubhttp.cpp), ole32 and shell32 (pc/hub/hubstore.cpp). SDL3.dll imports
 # gdi32, ole32 and shell32 already; all are in every Windows 10. Round LT (docs/port/ANTIVIRUS.md 4): no crypt32 (the
 # sign-in moved from DPAPI to Credential Manager: advapi32's Cred* calls).
+# Round AV2 (docs/port/ANTIVIRUS.md 3): a release (host_build.py --build-id / --clean) is a GUI program: no console
+# window, no console of its own when the SSX3+ launcher or Explorer starts it (mingw's CRT still calls main; the log
+# tee gives stderr a descriptor first: host/plat/logfile.c). Development builds stay console programs (play.sh).
+RELEASE_LINK = ["-Wl,--subsystem,windows"]
 LIBS = ["-lwinmm", "-lws2_32", "-lbcrypt", str(SDL3 / "lib/libSDL3.dll.a"), "-ld3d11", "-ldxgi",
         "-ld3dcompiler_47", "-ldbghelp", "-lgdi32", "-lwinhttp", "-ladvapi32", "-lole32", "-lshell32"]
 # Round DF (WIN32.md, "Resources"): the port's name (the user's choice, 2026-12-14), the one place to rename it: the

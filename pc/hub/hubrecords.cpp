@@ -23,7 +23,6 @@
 #include <string.h>
 #include "hubui.h"
 #include "hub.h"
-#include "../tracks/packman.h"
 #include "../tracks/packs.h"
 #include "../ui/ui.h"
 #include "../../host/plat/hostlog.h"
@@ -467,8 +466,6 @@ void Picker(const PcUiRect& r, float in)
     y += 76.0f;
     // the tracks
     int n = Tracks(gView.peak, tracks);
-    if (gView.peak >= kPcHubRecordsPackPeak)
-        PcPackmanThumbs();      // round HUI (fork issue #84): a Track Packs peak's missing thumbnails, as the browser's
     const float pitch = n > 0 ? ((r.y + r.h - 14.0f - y) / n < 84.0f ? (r.y + r.h - 14.0f - y) / n : 84.0f) : 84.0f;
     for (int t = 0; t < n; t++) {
         const Track& tr = tracks[t];

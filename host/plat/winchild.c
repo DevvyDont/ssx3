@@ -1,18 +1,20 @@
 // Host platform layer, Windows only: starting a child process inside a job (round DF; docs/port/WIN32.md, "Child
 // processes").
 //
-// The game starts two children (round TPC: the SSX3+ launcher runs the Track Packs converter now): the thumbnails'
-// run (the game's own exe, hidden; pc/tracks/packman.cpp) and the DLSS helper (ssx3_dlss.exe, host/gfx/
-// dlssbridge.cpp). Each lives in a job object of the game's with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, so the game's
-// end (a crash included) ends it. Until round DF each was created suspended (CREATE_SUSPENDED), put in its job with
-// AssignProcessToJobObject and resumed (ResumeThread): the order a job given after creation needs, and also the shape
-// antivirus heuristics associate with process hollowing (a child created suspended, then resumed). The job is now
-// given at creation (PROC_THREAD_ATTRIBUTE_JOB_LIST, Windows 10 and later; the game needs Windows 10): the child is
-// in it from its first instruction, so nothing is suspended or resumed, and the kill-on-close and the job's limits
-// hold as before.
+// The game starts one child, in development builds only: the DLSS helper (ssx3_dlss.exe, host/gfx/dlssbridge.cpp).
+// Round TPC moved the Track Packs converter to the SSX3+ launcher and round AV2 (docs/port/ANTIVIRUS.md) the
+// thumbnails' run (`ssx3.exe --thumbs-run`); a release ships no DLSS helper (round AV), so a release build compiles
+// nothing here and imports no CreateProcessW or *ProcThreadAttribute*. The child lives in a job object of the game's
+// with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, so the game's end (a crash included) ends it. Until round DF each child was
+// created suspended (CREATE_SUSPENDED), put in its job with AssignProcessToJobObject and resumed (ResumeThread): the
+// order a job given after creation needs, and also the shape antivirus heuristics associate with process hollowing (a
+// child created suspended, then resumed). The job is now given at creation (PROC_THREAD_ATTRIBUTE_JOB_LIST, Windows
+// 10 and later; the game needs Windows 10): the child is in it from its first instruction, so nothing is suspended or
+// resumed, and the kill-on-close and the job's limits hold as before.
 //
-// The PS2 build never compiles this file (configure.py globs only src/ and asm/); on Linux it is empty.
-#ifdef _WIN32
+// The PS2 build never compiles this file (configure.py globs only src/ and asm/); on Linux and in a Windows release
+// (SSX3_RELEASE_BUILD) it is empty.
+#if defined(_WIN32) && !defined(SSX3_RELEASE_BUILD)
 
 #include "winchild.h"
 

@@ -1260,7 +1260,8 @@ def win32_link(out: Path, inputs: list, cats: dict, log) -> bool:
     if not res:
         log(f"win32 link FAILED: resources: {why}")
         return False
-    r = run(hw.LINK + seam_wraps() + [str(o) for o in inputs] + [str(res)] + libs + ["-o", str(exe)])
+    r = run(hw.LINK + (hw.RELEASE_LINK if RELEASE else []) + seam_wraps() + [str(o) for o in inputs] + [str(res)]
+            + libs + ["-o", str(exe)])
     (out / "win/link.log").write_text(r.stderr)
     raw = sorted(set(re.findall(r"undefined symbol: (\S+)", r.stderr)))
     und = sorted({n[1:] if n.startswith("_") else n for n in raw})
@@ -1296,7 +1297,7 @@ def win32_link(out: Path, inputs: list, cats: dict, log) -> bool:
         shutil.rmtree(out / "prompts", ignore_errors=True)
         shutil.copytree(prompts, out / "prompts", ignore=shutil.ignore_patterns("*.md"))
     log(f"win32 link OK: {exe} ({exe.stat().st_size:,} bytes; version information, manifest and icon: "
-        f"{hw.PRODUCT} {BUILD_REV}), {hw.SDL3_DLL.name} copied"
+        f"{hw.PRODUCT} {BUILD_REV}{'; GUI subsystem' if RELEASE else ''}), {hw.SDL3_DLL.name} copied"
         + (", prompts/ copied" if prompts.is_dir() else "") + (", ssx3_dlss.exe + nvngx_dlss.dll" if dlss else ""))
     return True
 

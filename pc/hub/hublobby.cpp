@@ -40,7 +40,6 @@
 #include "ui/uithing.h"
 #include "util/list.h"
 #include "../net/colours.h"
-#include "../tracks/packman.h"
 #include "../tracks/packs.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/textinput.h"
@@ -1794,7 +1793,6 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcUiGridHeads(g, gx, gy, mFirstLine, vis, typeNames, in);
         const PcHubTrack& cur = lobby.settings.track;
         int curRow = PcHubCourseIndex(cur);         // (round TO: a Track Packs track's row too)
-        PcPackmanThumbs();                          // round TH: missing thumbnails made in the background
         int focusLine = -1;
         filterOk = mModeFilter < 0 || PcHubModePlayable(mModeFilter, lobby.count, why, sizeof why);   // (flipped now?)
         for (int i = 0; i < g.n; i++) {

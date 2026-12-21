@@ -37,6 +37,9 @@ enum {
 static int gOn;                     // the tee runs
 static int gStarted;                // PlatLogFileStart ran
 static int gOrigFd = -1;            // stderr before the tee (the console)
+#ifdef _WIN32
+static int gErrFd = 2;              // the descriptor the stderr stream writes to (ErrFd), which the tee takes
+#endif
 static int gReadFd = -1;            // the pipe's reading end (the thread's)
 static FILE* gFile;
 static char gShownPath[600];        // the file's path, scrubbed
@@ -213,8 +216,8 @@ void PlatLogFileDrain(void)
     fflush(stderr);
     // stderr back on the console: the pipe's only writing end closes, so the thread reads it to its end
 #ifdef _WIN32
-    _dup2(gOrigFd, 2);
-    SetStdHandle(STD_ERROR_HANDLE, (HANDLE)_get_osfhandle(2));
+    _dup2(gOrigFd, gErrFd);
+    SetStdHandle(STD_ERROR_HANDLE, (HANDLE)_get_osfhandle(gErrFd));
 #else
     dup2(gOrigFd, 2);
 #endif
@@ -347,7 +350,11 @@ static void MakeDirs(char* path)
 }
 #endif
 
-/** True when the log file is due: SSX3_LOG_FILE, else stderr is a console. */
+/**
+ * True when the log file is due: SSX3_LOG_FILE, else stderr is a console, or (Windows) there is no stderr at all: round
+ * AV2, a release is a GUI program, and one started with no standard handles (by the SSX3+ launcher, from Explorer)
+ * logs as the console program did in its hidden console.
+ */
 static int Due(void)
 {
     const char* e = getenv("SSX3_LOG_FILE");
@@ -355,11 +362,34 @@ static int Due(void)
         return atoi(e) != 0;
 #ifdef _WIN32
     HANDLE h = GetStdHandle(STD_ERROR_HANDLE);
-    return h && h != INVALID_HANDLE_VALUE && GetFileType(h) == FILE_TYPE_CHAR;
+    DWORD type = h && h != INVALID_HANDLE_VALUE ? GetFileType(h) : FILE_TYPE_UNKNOWN;
+    return type == FILE_TYPE_CHAR || type == FILE_TYPE_UNKNOWN;
 #else
     return isatty(2);
 #endif
 }
+
+#ifdef _WIN32
+/**
+ * Round AV2 (docs/port/ANTIVIRUS.md 3): the descriptor the stderr stream writes to, into gErrFd. A GUI program started
+ * with no standard handles has a stderr stream with no descriptor (the UCRT's -2: its writes are dropped), and a
+ * _dup2 onto fd 2 afterwards does not give the stream one, so the stream is reopened on NUL first and the tee takes
+ * that descriptor. A console program's (a development build's) is fd 2, as before. @return 1, or 0 with none
+ */
+static int ErrFd(void)
+{
+    int fd = _fileno(stderr);
+    if (fd < 0 || (fd <= 2 && _get_osfhandle(fd) < 0)) {      // (0-2 are always open in the UCRT's table)
+        if (!freopen("NUL", "w", stderr))
+            return 0;
+        fd = _fileno(stderr);
+        if (fd < 0)
+            return 0;
+    }
+    gErrFd = fd;
+    return 1;
+}
+#endif
 
 void PlatLogFileStart(void)
 {
@@ -402,16 +432,16 @@ void PlatLogFileStart(void)
         CreateDirectoryW(dir, NULL);
         gFile = OpenIn(dir, shown);
     }
-    if (!gFile || _pipe(fds, 65536, _O_BINARY | _O_NOINHERIT) != 0) {
+    if (!gFile || !ErrFd() || _pipe(fds, 65536, _O_BINARY | _O_NOINHERIT) != 0) {
         if (gFile)
             fclose(gFile);
         gFile = NULL;
         gShownPath[0] = 0;
         return;
     }
-    gOrigFd = _dup(2);
+    gOrigFd = _dup(gErrFd);
     fflush(stderr);
-    if (_dup2(fds[1], 2) != 0) {
+    if (gOrigFd < 0 || _dup2(fds[1], gErrFd) != 0) {
         _close(fds[0]);
         _close(fds[1]);
         fclose(gFile);
@@ -420,7 +450,7 @@ void PlatLogFileStart(void)
         return;
     }
     _close(fds[1]);
-    SetStdHandle(STD_ERROR_HANDLE, (HANDLE)_get_osfhandle(2));
+    SetStdHandle(STD_ERROR_HANDLE, (HANDLE)_get_osfhandle(gErrFd));
 #else
     {
         const char* home = getenv("HOME");
@@ -459,8 +489,8 @@ void PlatLogFileStart(void)
     if (pthread_create(&gThread, NULL, Drain, NULL) != 0) {
         // (no thread: stderr back to the console, no file)
 #ifdef _WIN32
-        _dup2(gOrigFd, 2);
-        SetStdHandle(STD_ERROR_HANDLE, (HANDLE)_get_osfhandle(2));
+        _dup2(gOrigFd, gErrFd);
+        SetStdHandle(STD_ERROR_HANDLE, (HANDLE)_get_osfhandle(gErrFd));
 #else
         dup2(gOrigFd, 2);
 #endif

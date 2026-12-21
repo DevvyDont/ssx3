@@ -426,6 +426,9 @@ __attribute__((constructor(101))) static void WinSetup(void)
     gImageHi = gImageLo + nt->OptionalHeader.SizeOfCode;
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+    // round AV2 (docs/port/ANTIVIRUS.md 3): a release is a GUI program, whose C runtime would show an assertion's or a
+    // runtime error's message in a message box; on stderr (the log) instead, as in a console program
+    _set_error_mode(_OUT_TO_STDERR);
     DumpSetup();
     SetUnhandledExceptionFilter(OnCrash);
     AddVectoredExceptionHandler(1, OnHeapCorruption);

@@ -30,7 +30,6 @@
 #include "../net/track.h"
 #include "../ui/ui.h"
 #include "../freecam.h"
-#include "packman.h"
 #include "packs.h"
 #include "thumbs.h"
 
@@ -1511,9 +1510,6 @@ extern "C" void PcThumbsFrame(void)
 {
     ShotFrame();
     RunFrame();
-    static const char* spawn = getenv("SSX3_THUMBS_SPAWN");   // tests: the menus' background run, unopened
-    if (spawn && *spawn == '1')
-        PcPackmanThumbs();
 }
 
 extern "C" int PcThumbsPreviewReady(float uv[4])

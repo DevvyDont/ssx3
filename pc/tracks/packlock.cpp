@@ -31,8 +31,7 @@ const unsigned long long kLockRetryNs = 2000000000ull;
  */
 const char* const kThumbsRunEnv[] = {"SSX3_THUMBS=stale", "SSX3_DEBUGFE=1", "SSX3_HIDDEN=1", "SSX3_AUDIO=null",
                                      "SSX3_MOVIES=0", "SSX3_INTRO_MOVIES=0", "SSX3_FRAME_DIR=", "SSX3_FRAME_WINDOW=",
-                                     "SSX3_PAD_SCRIPT=", "SSX3_PAD_SCRIPT_FILE=", "SSX3_THUMBS_WEB=",
-                                     "SSX3_THUMBS_SPAWN=", 0};
+                                     "SSX3_PAD_SCRIPT=", "SSX3_PAD_SCRIPT_FILE=", "SSX3_THUMBS_WEB=", 0};
 
 int gHeld[kPcPackCount];
 #ifdef _WIN32

@@ -11,7 +11,8 @@
 //   - reads each pack's manifest.json (convert_pack.py writes it) for its state (PcPackmanGet): whole, some courses
 //     missing, or made by another converter than this version's (release.txt's "converter", beside the exe): the menu
 //     then says to open the launcher;
-//   - makes the courses' missing or stale thumbnails in the background (PcPackmanThumbs: this game again, hidden).
+//   - shows the courses' thumbnails the launcher's thumbnails' run made (`ssx3.exe --thumbs-run`, thumbs.h); round AV2
+//     (docs/port/ANTIVIRUS.md): the game no longer starts that run itself.
 // With SSX3_MOUNTS set (the dev flow, tests) no pack is mounted and no state is known: the mounts are the developer's.
 #ifndef PC_TRACKS_PACKMAN_H
 #define PC_TRACKS_PACKMAN_H
@@ -45,13 +46,6 @@ int PcPackmanGet(int pack, PcPackmanInfo* out);
  */
 unsigned int PcPackmanGeneration(void);
 
-/**
- * Round TH (thumbs.h): the menus that show the courses' thumbnails (Track Packs, the online track browser), each
- * frame: once, when a mounted course's thumbnail is missing or stale, starts the thumbnails' run in the background
- * (this game again, hidden: it renders them from the player's disc and exits); the pictures are read again as they
- * come. SSX3_THUMBS_RUN=0: never. @return 1 while the run is going
- */
-int PcPackmanThumbs(void);
 /** The file overlay at boot (host/plat/overlay.c, no SSX3_MOUNTS): calls @p mount for each installed pack's folder. */
 void PcPackmanBootMounts(void (*mount)(const char* dir));
 

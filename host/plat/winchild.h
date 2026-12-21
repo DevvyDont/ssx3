@@ -1,9 +1,10 @@
-// Host platform layer, Windows only: starting a child process inside a job (round DF; docs/port/WIN32.md, "Child
-// processes"). Never compiled by the PS2 build; on Linux the header declares nothing.
+// Host platform layer, Windows development builds only: starting a child process inside a job (round DF;
+// docs/port/WIN32.md, "Child processes"; the DLSS helper's). Never compiled by the PS2 build; on Linux and in a
+// Windows release (round AV2: SSX3_RELEASE_BUILD, no child processes) the header declares nothing.
 #ifndef HOST_PLAT_WINCHILD_H
 #define HOST_PLAT_WINCHILD_H
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(SSX3_RELEASE_BUILD)
 #include <windows.h>
 
 #ifdef __cplusplus
