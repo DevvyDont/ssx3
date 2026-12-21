@@ -13,7 +13,9 @@ user does either).
 option B; everyone signs in once) and the launcher as a folder publish (section 5); 1.1.2 refuses the folder release
 (its manifest is format 2) and testers reinstall from /get (launcher/DESIGN.md 9.4). Section 6's questions 3 and 4
 were decided on 2026-12-21 and built in round AV2 (section 7): a release starts no child process (the launcher alone
-runs the thumbnails' run) and is a GUI program.
+runs the thumbnails' run) and is a GUI program. **Round AV3 (2026-12-21, section 8):** the sign-in moved to the
+launcher, releases write text-only crash reports, the arena is standard `.bss`, and the launcher explains a
+quarantined exe.
 
 Marks: [M] measured on the files (tools: ~/ssx-scratch-backup/av/tools/pe_inv.py, a standard-library PE reader:
 headers, sections and their entropy, imports, debug entries, TLS callbacks, resources, the overlay; signers.py: who
@@ -283,6 +285,89 @@ ending with the crash. scrub_check's Windows rule: 13 lines, 0 failed.
 - The rest stays: unsigned (the user's decision: no certificate), low prevalence (a new file each release), the fixed
   base, `.arena`'s size, WinHTTP, sockets, ShellExecuteW, MiniDumpWriteDump, VirtualProtect, the vectored handler
   (section 2's reasons).
+
+## 8. Round AV3 (2026-12-21): no sign-in, no dump writer, no custom section [M, C]
+
+The user's four changes (2026-12-21), built on top of round AV2 (section 7):
+
+- **The sign-in is the launcher's** (launcher/DESIGN.md 7.3; online/HUB.md 16.9). A release exe (`SSX3_RELEASE_BUILD` on
+  Windows: pc/hub/hubstore.h `PC_HUB_OWN_SIGNIN` 0) has no Credential Manager call, no DPAPI, no device flow, no refresh
+  or logout call of its own and no Discord sign-in screen or text: it asks the launcher that started it, over two
+  anonymous pipes the launcher creates (their handle numbers in `SSX3_LAUNCHER_PIPE`, cleared by the game at once; never
+  a token on a command line, in the environment or in a file), for each renewal; the launcher spends and stores the
+  refresh token (the same credential as before, so nobody signs in again) and hands back the hub's answer without it.
+  The game's access tokens live in its memory only. Started alone, a release plays offline as before and its online menu
+  says "Start SSX 3 from the SSX3+ launcher to play online." Development builds keep their own sign-in (and the dev
+  hub's name sign-in); with a launcher's channel they use it too (tools/online/launcher_check.py). So does a release's
+  Linux build (release.sh's build_win/ssx3_host, never shipped): the VPS's release_race.sh signs its clients in through
+  the fake Discord.
+- **Text-only crash reports in releases.** host/plat/wincrash.c writes no minidump in a release (`MiniDumpWriteDump`
+  and `<dbghelp.h>` only in development builds; tools/pc/host_build.py drops `-ldbghelp` for a release). The text
+  report keeps the exception, the registers, the stack walk and now **the loaded modules** (base, size, path, from
+  `K32EnumProcessModules` and each module's own PE header), so `releases/<id>/symbols` and the module bases resolve
+  every frame as a minidump did. Development builds still write both.
+- **The arena in standard `.bss` shape.** host/plat/mem.c's 127 MB image arena was a custom section `.arena`
+  ("bw": uninitialised, written). It is now `.bss$~arena`: the linker merges `.bss` into `.data` (lld's default for
+  mingw) and sorts a section's `$` groups by their suffix, `~` (0x7E) after every other name, so the arena is the
+  last thing in `.data`: the image's sections are the standard ones, `.data`'s virtual size covers the arena, it has
+  no file bytes. **Every PS2 address stays:** the image base is fixed (0x100000, no ASLR) and the arena must cover
+  `ARENA_BASE` (0x01400000) to `ARENA_BASE + ARENA_SIZE`; how it is guaranteed: (1) the build (tools/pc/host_win32.py
+  `arena_start`, run by every win32 link and by layout_check.py) finds the writable section that covers ARENA_BASE,
+  takes `start = its end - ARENA_SPAN` and checks the COFF symbol `_gArenaImage` (the arena's label) is exactly there,
+  and that `start <= ARENA_BASE` (as for `.arena` before); (2) at run time MemMapRam checks the section holding the
+  arena ends at the arena's end (anything placed after it stops the game at once, naming the section .bss$~arena),
+  then maps as before. Measured: `_gArenaImage` at the end of `.data` in both the -O0 development and the -O2
+  release-style builds, the layout check passing.
+- **The launcher's message when the game's exe is missing.** Home says "ssx3.exe is missing" and how to restore it
+  ("Windows Security may have quarantined it. To restore it: Windows Security > Virus & threat protection >
+  Protection history > Restore."; the top chip "ssx3.exe missing"), and Play shows the same in its notice instead of
+  "Unzip the release from the website into this folder again". The updater's full check (the start's, after an
+  unclean end, and Check files) reports a missing file as a problem with Repair offered **once per release**
+  (Attempts.Repaired; the files-changed notice at Play says the same and that the launcher never downloads it again by
+  itself): no automatic re-download, so no loop. The restore path is now in that notice too.
+
+**Before / after** (release-style: `host_build.py --target win32 --opt 2 --clean --build-id 0.9.8-alpha+av3test
+--service https://hub.example.invalid` on fork 98b2348b (K5) + AV3, stripped as release.sh strips it; 0.9.8's
+shipped exe and AV2's measurement (on fork e1fd4a98) as in section 7):
+
+| | 0.9.8 (fork 10d12f6a) | round AV2 | round AV3 |
+|---|---|---|---|
+| Size | 8,205,312 bytes | 8,258,560 bytes | 8,290,816 bytes (K4's and K5's code in) |
+| Imports | 26 DLLs / 369 | 26 DLLs / 359 | **24 DLLs / 355** |
+| Gone (from AV2) | | | **advapi32.dll** (CredDeleteW, CredFree, CredReadW, CredWriteW), **dbghelp.dll** (MiniDumpWriteDump), GetCurrentProcessId |
+| New (from AV2) | | | PeekNamedPipe, SetEnvironmentVariableA (kernel32: the channel) |
+| Of pe_inv's watch list | 27 names | 22 | **19**: CredReadW, CredWriteW, MiniDumpWriteDump gone; none new |
+| Sections | .text .rdata .buildid .data .arena .eh_fram .gcc_exc .tls .rsrc .reloc | the same | **no `.arena`**: `.data` RW, virtual 136,781,824 bytes (the arena inside), 420,864 file bytes, entropy 0.18 |
+| Strings (`strings -n 5`, ASCII + UTF-16) | "discord" 4, "Sign in with" 3, "credential" 4, "ssx3-session" 1, "online sign-in" 2, `"refresh"` 2, /v1/auth/refresh 1, /v1/auth/logout 1, /v1/auth/device 2, "minidump" 5, ".dmp" 1 | (not measured) | **all 0** |
+| Subsystem, TLS callbacks, overlay, base, ASLR, NX | CUI, 0, none, 0x100000, off, on | GUI, the rest unchanged | unchanged |
+
+The launcher gains two framework assemblies from its publish (System.IO.Pipes.dll, System.Security.AccessControl.dll;
+release_files.txt) and its own Credential Manager calls through LibraryImport (resolved at run time: in no import
+table, as its DPAPI key store).
+
+Section 7's "the rest stays" list no longer holds `.arena` or MiniDumpWriteDump (above).
+
+**Checks [M]** (on fork 98b2348b + AV3): the default PS2 build byte-identical (elf_check: the plain build's checksum
+and the hybrid build); the determinism audit (0 findings), trap (0), ODR, fmt, override, pun (91 283 55 0 1) and
+offset (55 0) at their baselines on the -O0 development and -O2 release-style builds; win32 (both), Linux and the race
+server link; the classic race identical to the baseline at -O0 and -O2 (Linux); net_selftest passed;
+tools/pc/hubstore_check (Linux) passed; tools/online/launcher_check.py passed (12 of 12) with the Linux development
+host and with the release's Linux host. The launcher: 192 unit tests pass (2 skipped: the E2E link tests), the UI
+tests pass with 42 screens (15's text changed, 36-42 new; looked at before accepting); its publish passes build.sh
+check. On the user's Windows 11 (everything hidden, in a scratch folder of %TEMP% with its own APPDATA, LOCALAPPDATA
+and save folder, so its own Credential Manager target; the hub stub in alpha mode with tools/online/fake_discord.py on
+WSL's loopback; the launcher's test publish and the stripped release-style exe): the launcher's sign-in (`--sign-in`:
+the device flow, the page through the test browser, the credential stored, no code in its log); Play (the game said
+hello, its first renewal was its sign-in, it set its rider name, opened a lobby and changed a rule after its access
+token had expired: a renewal through the launcher, the channel ended after 3 requests; the credential rotated by the
+launcher; no refresh token in the game's log, no session file); the launcher's Sign out (the hub's logout, the
+credential deleted); signed in again, the game's own Sign out went through the launcher (the credential deleted). The
+release started alone: offline as before, and Online opens the panel "SSX 3 Online / Start SSX 3 from the SSX3+
+launcher to play online. / Play offline" (no channel, no hub sign-in call; the window dump looked at). A crash of the
+GUI release started as Explorer starts it (a scratch build with a crash command): the text report (165 lines, 81
+modules with base, size and %USERPROFILE%-scrubbed path), no minidump. The classic race on the GUI release: identical.
+hubstore_check's Windows half passed; the launcher's Windows suite (launcher/tests/windows/run.sh) passed, its test 2e
+now expecting the launcher's own version (it still expected 1.0.0).
 
 ## Sources
 

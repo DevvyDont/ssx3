@@ -1092,6 +1092,9 @@ identity provider: the stub's own page stands in for Discord and email.
 
 ### 16.3 The stored refresh token (pc/hub/hubstore.cpp)
 
+**Since round AV3 a release keeps none (16.9):** the launcher holds this credential and does every renewal; what
+follows is the development builds' store (and the launcher's format).
+
 - **What:** the text `ssx3-session 1`, `service ADDRESS`, `refresh TOKEN`.
 - **Windows, since round LT (2026-12-20; port/ANTIVIRUS.md 4, option B, the user's decision):** Windows Credential
   Manager, a generic credential (CredWriteW / CredReadW / CredDeleteW, advapi32), `CRED_PERSIST_LOCAL_MACHINE` (this
@@ -1281,6 +1284,37 @@ identity provider: the stub's own page stands in for Discord and email.
   note when no minidump came with it.
 - **The scripted ride** (`SSX3_NET_PAD`'s forward-and-jump) does not finish every track: Snow Jam always, Metro-City
   not always.
+
+### 16.9 Round AV3: a Windows release signs in through the launcher (2026-12-21)
+
+The user's decision (port/ANTIVIRUS.md 8; the launcher's side: launcher/DESIGN.md 7.3). **No hub change.**
+
+- **pc/hub/hubstore.h `PC_HUB_OWN_SIGNIN`:** 0 in a Windows release (`SSX3_RELEASE_BUILD` and `_WIN32`), 1 otherwise (a
+  release's Linux build too: tools/online/vps/release_race.sh signs its clients in through the fake Discord). At 0,
+  hubstore.cpp's store (wincred, the old file's removal, the Linux file) compiles to stubs (nothing loaded, saved or
+  forgotten), and hubhttp.cpp has no device flow (SignIn's code, Poll), no refresh or logout call of its own;
+  hubsignin.cpp has no Discord / email step. The browser opener (`PcHubStoreOpenUrl`, for /get) stays.
+- **pc/launcher.cpp's channel:** `SSX3_LAUNCHER_PIPE=READ,WRITE` (Windows handles, Linux descriptors), checked to be
+  pipes, then the variable is cleared. `PcLauncherSignIn` (at the backend's start: `hello 1`, 5 s) and
+  `PcLauncherAsk` (a line, its `reply STATUS BODY`, the buffer wiped; -1 only when the channel is gone), one request at
+  a time under a mutex; 64 KB lines at most.
+- **hubhttp.cpp:** with a channel whose service equals the backend's (`viaLauncher`), the start state is Checking
+  when the launcher is signed in; `renew()` asks `renew boot` / `renew` (30 s) and takes the answer as the hub's (the
+  access token, `me`; no refresh token in it, none stored); a refusal signs out with the hub's message; the channel
+  gone signs out with `kPcHubWhyNoLauncher` ("The SSX3+ launcher closed. Start SSX 3 from it to play online.").
+  Sign out asks `logout`; `auth.revoked` sends `forget`. Sign in (Try again) asks the launcher again. A Windows
+  release with no channel starts signed out with `kPcHubWhyNoLauncher` and never calls the hub's auth endpoints.
+- **hubsignin.cpp `launcherAccount()`:** "SSX 3 Online", one line ("Start SSX 3 from the SSX3+ launcher to play
+  online.", or "Sign in on the SSX3+ launcher to play online." when a launcher started it, or the reason a sign-in
+  ended), "Signing in..." while it asks, Try again (with a launcher) and Play offline. The name step is unchanged.
+- **Development builds** are unchanged without a channel (the device flow, the store, `online_name`'s dev sign-in);
+  with one (not with `online_name`) they use it like a release.
+- **The check:** `tools/online/launcher_check.py --exe EXE --out DIR` (Linux): a Python launcher signs in with the
+  stub's device flow (`--auto-approve`), holds the token in memory, starts the game with the channel; the game's
+  steps: the name, signed in, a lobby, a call after the access token expired (`--access-ttl 12`: the 401 renews
+  through the launcher), Sign out; then a game without the channel signs in by itself. Checked: hello first, `renew
+  boot` next, each renewal rotated, the hub's logout, no refresh token in the game's log, no stored sign-in in its
+  save folder. Passed 12/12 [M AV3]. On Windows: the launcher's own sign-in and Play (port/ANTIVIRUS.md 8).
 
 ## 17. H4: the rider scene (rounds H4 and H4B, 2026-12-06)
 

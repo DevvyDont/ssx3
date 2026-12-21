@@ -43,7 +43,7 @@ x86_64 Linux host) and SDL3-devel 3.4.18-mingw (unused so far), the newest relea
 | Data imports | - | `-fno-auto-import` (no `.refptr` indirection), `--disable-auto-import` |
 | Assembler text | GNU as, ELF | `coff_asm`: `_` prefixes, no .type / .size, `.rodata` -> `.rdata`; an equate to an undefined symbol becomes `.drectve -alternatename` (lld refuses the equate) |
 | `__CTOR_LIST__` | hostdata's retail table | the MinGW linker defines its own (clang's ctors): hostdata's is renamed `ee_CTOR_LIST__` and the shim `__main` runs both (crash 2) |
-| Link | ld.lld | lld, static, image base 0x400000, no ASLR, 8 MB stack; `-lpthread -lwinmm`; arena in `.arena` |
+| Link | ld.lld | lld, static, image base 0x400000, no ASLR, 8 MB stack; `-lpthread -lwinmm`; arena in `.arena` (round AV3: the tail of `.data`, Memory layout) |
 
 Flags (game): `-msse2 -mfpmath=sse -ffp-contract=off -fno-auto-import -mno-ms-bitfields -O0 -g -DSKIP_ASM -DHOST
 -fno-strict-aliasing -fwrapv -Wno-error=incompatible-pointer-types` (clang 23 makes that warning an error in C).
@@ -130,6 +130,14 @@ DWARF after `.arena`), .data / .bss 0x7F4000-0xA60304, the main stack 0x09800000
 loader's allocations ending at 0x0DBC0000: all below the hardware windows at 0x10000000. The 64 MB constraint below is
 lifted: a world cache address at or above 64 MB is stored far (include/world/wctag.h); 128 MB (MEMSYS_validaddress)
 is the bound now.
+
+Round AV3 (2026-12-21; port/ANTIVIRUS.md 8): no `.arena` section any more. mem.c puts the arena in
+`.bss$~arena`: the linker merges `.bss` into `.data` and sorts `$` groups by suffix (`~` last), so the arena is the
+tail of `.data` (its virtual size; no file bytes). The addresses are unchanged: the build's check
+(host_win32.arena_start: the writable section covering ARENA_BASE, `start = its end - ARENA_SPAN`, the COFF symbol
+`_gArenaImage` exactly there, `start <= ARENA_BASE`) and MemMapRam's (the section holding the arena must end at the
+arena's end) keep it so; the startup line says "in the image's .bss". Where this file says `.arena` below, read the
+tail of `.data`.
 
 **Constraints.** The game's memory must lie below 64 MB: the world cache stores a stream block's address as
 (address >> 2) in 24 bits (RACE.md crash 3), and it stores the static `cStreamMan_NULLCHUNK` (.bss) the same way
