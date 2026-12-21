@@ -217,3 +217,36 @@ two cases: a switch held by an arcade or DJ line (`RetrySwitchToNextSong` every 
 picking a song and restarting the last pick), and under a long line the retries filled the monitor's 48 callbacks and
 the music stopped changing. Fixed in pc/freeridemusic.cpp; with the mountain radio a reset now changes nothing. The
 song pick is the PS2's (AUDIO.md, "The song order, and the next song between heats").
+
+**Round RM1 (2026-12-21): only a full reset, and a song plays 2:30 first.** The user's 0.9.9 report: online Free Ride
+changed the song at every bail or manual respawn (Tab, the Share button); the song should change only at the full
+course reset to the start, and no sooner than 2 min 30 s after the last change (Super Pipe's and Big Air's runs reach
+their finish zones every 30-60 s).
+- **The game's own rule** (above): resets never change the song in SSX 3's free ride, only its transition spots. The
+  reset switch was ours (round AU2), and offline too: Track Packs' standalone free ride changed songs at each reset.
+  Fixed there as well: offline (classic or not) the resets keep the song again, as SSX 3 does; its full reset is the
+  game's own Restart, unchanged.
+- **Now** (pc/freeridemusic.cpp): the hook `player_reset_sound` is gone (it moved on at every reset: the reset
+  button away from a finish zone, an automatic reset, a bail's). Only online's (and a descriptor's) finish-zone reset
+  (section 7, `Respawn`: back to the start as a new run) asks for the next song, for the rider this machine shows
+  (`PcNetViewRider`: its own, or the rider it watches: REPLAYS.md 16). And only once the playing song has played
+  2:30 of race ticks since it started (any song's start: the session's first, a switch's, the next after a song's
+  end; hook `music_song`); an earlier one keeps the song and says so in the log. `SSX3_FREERIDE_SONG_MIN=S` (tests):
+  S seconds instead. One switch at a time (round MUS) still holds.
+- **Measured** (Linux -O2 loopbacks, `tools/online/track_check.sh --retail --event freeride --humans 1 --finish 1`:
+  Snow Jam, the fixed ride, the reset button every 15 s from race tick 4,800, and at 1,500 and 3,000):
+  fork main, a 200 s session: each of the 10 resets changed the song (12 songs started); RM1, a 420 s session: the
+  other 24 presses of the reset button kept the song, the one finish-zone reset (race tick 15,601, after the finish
+  line at 14,821) changed it ('Deep' from 15,726); 3 songs started in all (the session's, the start's, that one). With
+  `SSX3_FREERIDE_SONG_MIN=300` the same reset kept the song (its log: the song started at race tick 350,
+  254 s earlier, under 300 s). Every run PASS, 0 bad hashes.
+
+## 9. The sit-down start (round GS1, 2026-12-21; port/RIDER.md "The sit-down start")
+
+Every Free Ride now starts sitting: Track Packs' standalone free ride and every descriptor (online) Free Ride, SSX 3's
+courses included. The rider sits in the career's Big Challenge idle (kGS_Sit, kAID_SitCycle) with no countdown, as
+before, until its player pushes up; then the game's own get-up (kAID_SitToCruiseFwd, 1.733 s) runs and pushes it
+off at its halfway. Measured on Untracked: the push read on AI tick 257, the get-up from 258, pushed off on 310.
+The session clock runs while the rider sits. A reset to the start (a finish zone's, Select's) sits it again: it is
+the game's reset for a new run (cRider::initAlways). Track Packs' Untracked Slopestyle (game mode 6) gets the timed
+countdown start instead (RIDER.md). Open for the user: a push-up prompt; the clock waiting for the get-up.

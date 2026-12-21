@@ -767,6 +767,14 @@ Measured in round C1:
   Restore defaults (also Triangle back). Direction bindings show their name ("LS up", "D-pad left"): the atlases have no direction
   cells. The menu context's other readers (the hub, the online pause overlay, the replay viewers) take the menu line
   as the game's own menus do.
+- **Round RM1 (2026-12-21): the replay viewer's buttons.** The viewer holds the game's pads neutral and reads player
+  1's presses itself (`PlatInputNeutralPresses`), and those came from the bindings' line, while its prompts (in menu
+  context) showed the menu line: with Menu back = Circle the prompt showed Circle for Leave, but Circle changed the
+  speed and Triangle left (the user's 0.9.8 report). `PlatInputNeutralPresses` now gives, in menu context (not
+  classic), the presses of the menu line (by position, menu_back's swap, the fixed menu keys), in gameplay the
+  bindings' as before; both are drained at each call. The viewer and the online intro's skip read it. pc/ui's key
+  caps without a picture (`KeyName`: the Linux build, a key with no cell) name the key `PlatInputKeysFor` gives (the
+  menu keys in menus) before the bound key.
 - **Tests.** `tools/pc/menus_selftest.sh` (the idle and the filter: 55 checks). In round C2's scratch: an SDL
   virtual-gamepad test of input.c on Windows (2,218 checks: every source on every value with the page's swap, the
   menu line by position, Circle back, the context-following prompts and keys, the capture of directions, classic).

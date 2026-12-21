@@ -3498,3 +3498,14 @@ Share and the DualShock's Select; the rider at the gate after the reset.
   Free Ride has one view per machine.
 - Online, a rider's scripted ride (forward, a jump every 5 s) did not reach Aloha Ice Jam's line in the loopback; a
   player steers. Not a fault of the course (offline the same ride crosses at 11,900).
+
+## 27. Online Free Ride's sit-down start (round GS1, 2026-12-21; port/RIDER.md "The sit-down start")
+
+Every online Free Ride's rider starts sitting (the career's Big Challenge idle) and gets up when its own player pushes
+up: the game's doSit reads that rider's gate command from the tick's input, so each player goes when ready, the
+server and the clients alike (a re-simulation reads the same inputs). No countdown, as before. A finish zone's reset
+sits the rider again. The server's input bot for an absent human holds the stick up at the sit, so that rider gets up
+at once and rides as before (pc/net/netglue.cpp PcNetGlueBot). No descriptor key: Free Ride has no replay, board or kept log (REPLAYS.md 3.1's rule is for
+events with them), and the race server and its clients run one build. The courses with the timed countdown start
+(Tricky's Untracked and Trick Tutorial, SSX (2000)'s Untracked) offer no online event but Free Ride today; a Race or
+Slopestyle there online would need the key.

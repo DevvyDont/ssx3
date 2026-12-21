@@ -124,6 +124,9 @@ the ack (state 37) and the FE showed the "!" load animation forever. offset_chec
 
 ## Open
 
+- Round GS1 (2026-12-21) reuses the Big Challenge's sit (cRider::initForMission: kGS_Sit, the get-up
+  kAID_SitToCruiseFwd) for the sit-down start of every Free Ride and of Tricky's / SSX (2000)'s Untracked and the
+  Trick Tutorial (RIDER.md "The sit-down start"); the career's own starts, offline and online, are unchanged.
 - Peaks 2 and 3: locked in a new career (a pass per peak goal). No debug unlock looked for yet.
 - One continuous 10-minute free roam (see Runs): needs an autopilot that handles PreEvent / Big Challenge prompts,
   or a way to keep it off event gates.

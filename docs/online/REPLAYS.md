@@ -579,3 +579,51 @@ Section 7 as built, with these details:
 **Proof (round RP4):** `web/build.sh ci` green (components 390, 40 new; contract 14, 1 new; e2e 153 + 1 skipped, 5
 new); screenshots at 1440 and 390 of the board, the race, a profile and the admin's race page (removed, ready),
 looked at.
+
+## 16. RM1: the watched rider's effects, the back button (round RM1, 2026-12-21)
+
+The user's 0.9.9 reports: (1) in a replay, the main player's (the viewer's slot's) out-of-bounds warp or manual
+respawn hit the watched rider's camera, and the dynamic music zones did the same: every effect of the kind must
+follow the rider watched; (2) the viewer's Triangle / Circle prompts ignored Options > Controls > General > Menu back
+button (a regression from the controls rework, round C2).
+
+**The reset's white fade.** A reset (the reset button, an automatic one: out of bounds, a bad crash;
+`cRider::checkForReset`) fades its rider's view to white and back (`cResetControl::gainFocus`: two white
+`cFade_TObj` on the view's `cTransitionMan`, driven by the rider's `FadePercent`; only for a local rider with a view,
+`shouldTransition`). The viewer's slot rider is the local rider, so its resets whitened the rider shown, and the
+shown rider's own resets drew nothing. Now, at the render only (pc/net/spectate.cpp; the simulation and the
+transition manager's state untouched): while the view is on another rider W, the local rider's reset fade is not
+drawn (hook `transition_alpha`, `PcNetSpectateTransitionAlpha`: the transition whose external time is its
+`FadePercent`), and W's reset draws the same fade (white, in over the first half of `FadePercent`, out over the
+second) in the transitions' layer under the HUD. The same holds when spectating after the finish online.
+
+**Every other effect of the kind, checked:**
+
+| Effect | Follows | How |
+|---|---|---|
+| The chase camera, its snap at a reset | the rider shown | spectate (RP1); `cleanupAfterPutAt`'s snap moves only the camera that follows that rider (the result camera and the splash reset at any rider's reset are the game's, for computers too) |
+| The reset's white fade | the rider shown | new (above) |
+| Fog, the screen tint, the world painter's light glow | the camera | `cVisualEffectsMan::commonUpdate` by the camera's place (round MW) |
+| Lightning, the sky | the rider shown | round MW (`world_flash`, `PcNetViewRider`) |
+| Snow splashes and impacts | the camera | by distance |
+| The rider's own sounds (the reset sound included) | the rider shown | round SS (AUDIO.md) |
+| Music zones, mix and ambience regions, the music's dip after a crash or reset, its duck in a long air, the crowd's fall cheer | the rider shown | new (AUDIO.md, "The watched rider's music and crowd") |
+| Free Ride's finish-zone song change | the rider shown | new (FREERIDE.md 8) |
+| Rumble | the rider shown | new: the pad gets the shown human's motors (`PcRaceRouteRumble`), none while a computer is shown (no pad); a live spectator's pad never rumbles (round SV1, unchanged) |
+| The HUD (panel, tracker, boost bar) | the rider shown | spectate (RP1, SS) |
+| The finish's music, the PA | the local player | rounds HS, ANN (the PA is silent while watching) |
+| A world script's camera shake (`CameraShakeFunc`) | the local rider's distance | left (TODO.md (private notes)): the shakes come from a few course scripts |
+
+**The back button.** The viewer holds the game's pads neutral and reads player 1's presses itself
+(`PlatInputNeutralPresses`), and those came from the bindings, while its prompts (the menu context) show the menu
+layout: with Menu back = Circle the Leave prompt showed Circle, but Circle cycled the speed and Triangle left.
+`PlatInputNeutralPresses` now gives, in the menu context (not classic), the menus' presses (CONTROLS.md 12.1), so
+the viewer's Leave is Circle and its Speed Triangle with Circle back, as its prompts say, and the keyboard's are the
+menu keys the prompts show (Esc / Backspace leave, R the speed).
+
+**Measured** (Linux -O2, software frames; a loopback race on Snow Jam, 2 humans and 4 computers; slot 0 presses
+reset at race ticks 1,200, 2,400 and 3,600 and takes an automatic reset at 3,438; the viewer of its log):
+- Slot 0 watching slot 1: on fork main the screen went white over slot 1 at each of slot 0's resets (mean luma 166 ->
+  238 at the peak); with RM1 the same frames stay as they were (the four "not drawn" lines; luma 168).
+- Slot 1 watching slot 0: on fork main nothing showed at slot 0's resets; with RM1 its white fade (luma 175 -> 240).
+- Every run MATCH (state and motion hashes, 0 differ). Frames in the round's scratch (final/shots).

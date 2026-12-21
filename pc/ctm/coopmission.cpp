@@ -1,5 +1,5 @@
 // pc/ctm/coopmission.cpp: online Conquer the Mountain, co-op Big Challenges: both riders at once, credited to both
-// (round K10, 2026-12-21; docs/online/CTM3.md answer 14, CTM3_TECH.md 8.2, 11; CTM.md 2.5, CTM4b). Host build only;
+// (round K10, 2026-12-21; docs/online/CTM3_TECH.md 8.2 and 11 (shared credit); CTM.md 2.5, CTM4b). Host build only;
 // behind the race descriptor's "career 2" (a co-op world: rider 0 on the host's career in profile 0, rider 1 on the
 // partner's in profile 1): without it every hook here answers "not handled" and nothing changes.
 //

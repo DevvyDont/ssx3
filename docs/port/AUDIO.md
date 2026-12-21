@@ -1452,7 +1452,9 @@ rider W (the spectate choice of the simulated tick; the replay viewer's too), W 
   turbo and uber spin loops stop, and the new one's bar, uber timer, uber level and points state are taken up, so the
   switch makes no tick, beep or line; a boost under way starts its loop;
 - C, D and E are unchanged (positional at the camera, or the local player's: rounds HS, MUS, ANN), and Free Ride's
-  reset song change (round AU2) stays the local rider's.
+  reset song change (round AU2) stays the local rider's. *Since round RM1 (below): the music zones, the mix and
+  ambience regions, the music's dip after a crash or reset, its duck in a long air, the crowd's fall cheer and Free
+  Ride's finish-zone song change follow W.*
 
 **Determinism.** Every hooked function is void and changes only the sound object (a kept range, outside the rollback
 set), monitors and speech requests; speech's random draws are the presentation stream (rand.bx), which the session's
@@ -1494,6 +1496,30 @@ computer from 7,000, back on the human from 9,000, home at the local rider's fin
   boost presses were mostly denied: `TurboDeny`). Monster tricks and a human's uber landing: the scripts make none.
 - The PS2 build is unchanged (tools/elf_check.sh: byte-identical); the determinism audit, trap, ODR, fmt, override
   and pun checks pass at -O0 and -O2; net_selftest passes; the win32, Linux and server builds link.
+
+## The watched rider's music and crowd (round RM1, 2026-12-21)
+
+The play-test report (0.9.9): in a replay, the main player's (the viewer's own slot's) out-of-bounds warp or reset hit
+the watched rider's picture, and the user suspected the dynamic music zones did the same. Round SS had left family E (the music, the crowd,
+the world triggers) the local player's; what a rider's own riding does to the music now follows W too
+(pc/net/watchsound.cpp, src/sound host-only lines; the reset's white fade: REPLAYS.md 16):
+
+| Effect | The game's rule | Since RM1, while the view is on W |
+|---|---|---|
+| Music zones, mix presets, ambience regions (`cSSXAudio::UpdateAudioWorldPainter`: the music triggers `func_0028D988`, `ReactToWPMixEvent`, `ReactToWPAmbienceEvent`) | queried at the rider of view 0 / 1 (the local rider) | queried at W's place (hook `audio_world_painter`, `PcNetWatchSoundPainter`); the local rider stays the rider passed, so the focus and owner checks and the trigger's memory are the game's. After the local rider's finish the game's own (round HS's finish music). |
+| The music's dip after a crash or a reset (`func_0028F108`: the music ramp from silence), the crowd's fall cheer (`cSSXAudio::Wipeout`) | the focus rider's (`GetFocusRider`) | W's: `snd_player`, `snd_player_view` and `snd_focus_rider` in `Wipeout`, `snd_focus_rider` in `PlayerResetEvent` |
+| The duck and wind in a long air (`cSSXAudio::UpdateAirTimeVolume`) | the focus rider's air | W's (`snd_focus_rider`) |
+| Free Ride's finish-zone song change (FREERIDE.md 8) | (ours) the local rider's | the rider shown's (`PcNetViewRider`) |
+
+Unchanged (the local player's): the finish's music (round HS), the PA (silent while watching), and the length of
+the music's ramp back (`UpdateMusicRamp` reads the focus rider's character level).
+
+**Measured** (Linux -O2, the viewer at 4x on one loopback log of Snow Jam's race, 2 humans and 4 computers, to race
+tick 12,200; `SSX3_MUSIC_TRACE=2`): the music zones' state changes (0 -> 1 -> 2 -> 9) came at race ticks 4,723,
+7,883 and 11,699 as slot 0 (as on the live client) and at 4,148, 6,201 and 9,640 as slot 1. Slot 0 watching slot 1
+from race tick 300: fork main 4,723 / 7,883 / 11,699 (the local rider's zones: the report), RM1 4,148 / 6,201 / 9,640
+(the watched rider's); its finish's state 36 (slot 1's own finish at 11,011) did not follow, as intended. Every run:
+406 state hashes compared, 0 differ.
 
 ## Song packs: SSX Tricky's and SSX (2000)'s songs (rounds MI, MO, MI2, 2026-12-18)
 

@@ -1,5 +1,5 @@
 // pc/ctm/coopmission.h: online Conquer the Mountain, co-op Big Challenges: both riders at once, credited to both
-// (round K10, 2026-12-21; docs/online/CTM3.md answer 14, CTM3_TECH.md 11). Host build only; behind the race
+// (round K10, 2026-12-21; docs/online/CTM3_TECH.md 11, shared credit). Host build only; behind the race
 // descriptor's "career 2" (a co-op world segment): inert without it.
 #ifndef PC_CTM_COOPMISSION_H
 #define PC_CTM_COOPMISSION_H

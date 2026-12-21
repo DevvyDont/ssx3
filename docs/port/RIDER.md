@@ -157,3 +157,96 @@ spelling that keeps the codegen.
 - The FX and audio NaN sites above, for a later round.
 - The debug tools (scratch only, not for the fork): the zz_dbg_* patches (the pose dump, the blend log, the trick
   autopilot) and race4's autopilot input.c.
+
+## The sit-down start (round GS1, 2026-12-21: the user's idea, a proof of concept to watch and refine)
+
+The user's idea (2026-12-21): on the starts with no gate or no countdown, all riders sit, the countdown plays, and
+the get-up is timed to complete as GO! appears; in Free Ride there is no countdown and each player gets up when
+ready. Fork: pc/sitstart.cpp (new), three host-only hooks, rider_reset shared.
+
+**The game's own sit.** The career's Big Challenges start sitting (CAREER.md): cRider::initForMission puts the rider
+static (MS_Static), sets the gate control's state kGS_Sit and the control state CS_Gate; cGateControl::gainFocus then
+plays kAID_SitCycle (the idle) instead of the gate rock. Each tick cGateControl::doSit reads the gate command (a
+human's forward push: cPlayer::getControlCmd's Anticipate from input 26) and, on a push, plays kAID_SitToCruiseFwd
+(the get-up) and goes to kGS_GetupFromSit; cGateControl::doGetupFromSit pushes the rider off at the get-up's halfway
+(555.56 cm/s along its front, the gate's plain 20 km/h; MS_Ground) and hands it to CS_Cruise when the animation ends.
+The get-up is 53 frames at 30 per second: 1.733 s, 104 ticks at the rider's time scale 1.
+
+**Where it applies** (pc/sitstart.cpp Mode, from the race's mode and course only):
+
+- *Every Free Ride*: Track Packs' standalone free ride (PcFreeRideStandalone) and every descriptor free ride
+  (PcNetFreeRideOn: online Free Ride on any course, SSX 3's own included, and an offline SSX3_RACE one). Not the
+  career's free roam (path 0) nor the online career's world (PcCtmWorldOn). No countdown (as before); each rider sits
+  until its player pushes up, then the game's own get-up runs (doSit / doGetupFromSit unchanged). Online that is
+  each player's own pad from the tick's input, so each gets up on its own.
+- *The countdown courses* (kCountdownCourses, location 22's world): SSX Tricky's Untracked (TRK_UNTRACK) and Trick
+  Tutorial (TRK_TRICK), SSX (2000)'s Untracked (OG_UNTRACK), every event but Free Ride. Today that is one start:
+  Untracked's Slopestyle, which runs SSX 3's Happiness Jam (game mode 6, FREESTYLE.md 3.2), whose start skips the
+  gate state's countdown (cGFGateState::gainFocus: modes 4-6); hook gate_countdown runs the race's countdown there.
+  Trick Tutorial's Big Air and Untracked's Rival Challenge are not ported; they get it when they are. SSX (2000)'s
+  Untracked has Free Ride only.
+
+**Hooks.** rider_reset (cRider::initAlways's end: the event start, a restart, a heat, a Free Ride's finish-zone
+reset) now dispatches in pc/hooks.cpp to the drop-in hold (pc/net/dropin.cpp, renamed PcNetDropInRiderReset) and
+PcSitStartRiderReset, which sits a race rider as initForMission does (no speed). gate_sit (doSit) keeps a sitting
+rider still and its sit cycle playing (an online finish zone's reset places the rider after initAlways: its
+cleanupAfterPutAt pushes it and stops the current animation); it and gate_getup (doGetupFromSit) take over only in
+the countdown start; gate_countdown (gainFocus) runs the countdown there. The
+input bot (pc/net/netglue.cpp PcNetGlueBot: the race server's stand-in for an absent human, and the test autopilot)
+holds the stick up while its rider waits at a Free Ride's sit (PcSitStartWaiting), so an absent player's rider gets
+up at once and rides as before; it stays hands-off at a gate and at the career's Big Challenge sit.
+
+**The countdown start, timed.** The countdown is the race's: 180 ticks, the beeps 3 / 2 / 1 at its ticks 0, 60
+and 120, the riders let go (AIS_Race) on tick 180. The gate state's update sends the HUD its GO event at the start of
+tick 180's frame and the HUD first draws GO! in tick 181's frame (measured: one software frame per tick, frame 2979
+of the clip run, the frame after tick 181's update). So each rider's get-up starts on tick 78 (102 ticks before the
+let-go, 18 after the "2" beep), plays its 104 steps at its natural speed (its sequence's time scale fitted to the
+ticks left each tick: 1.0001 at its start, a get-up of another length would end on time too) and ends on tick 181,
+GO!'s first frame. The rider is held static while it gets up and pushed off on tick 180 (the let-go), at the
+get-up's 1.700 of 1.733 s, as the game's get-up pushes; it cruises (the player's controls) from tick 182, when the
+game's doGetupFromSit sees the get-up over. The pad is not read while
+sitting there, so a held button never starts it early. The AI rival gets up with the player. The event clock runs
+from GO (race tick 0 until then), as before; the song starts at the pre-event's close as before (no change in the
+music log at GO); the gate-drop sound plays at GO as in any race.
+
+**Free Ride, measured** (Untracked's Free Ride from Track Packs, the pad's up held from pad frame 2700): the rider
+sat from AI tick 0, got up from tick 258 (the tick after doSit saw the push) and was pushed off on tick 310, 0.883 s
+into the get-up (the game's halfway rule), the rest of the get-up played while riding. Free Ride's session clock
+runs while the rider sits (unchanged).
+
+**Determinism.** Every input is simulation state: the race's mode and course, the AI's countdown, the riders' pads;
+the hooks write only game memory (the gate state, the motion state, the velocity, the get-up's time scale), which
+rollback snapshots carry. The file's own state is logging only. SSX3_SIT_START=0 (a test switch, read once) gives the
+old starts; both ends of an online race must agree, as every simulation change: the race server and its clients run
+one build (the session refuses another). No descriptor key: the replay rule (REPLAYS.md 3.1: a gameplay change rides
+on a descriptor line so old logs re-run the old start) does not bite, as Free Ride has no replay, no board and no
+kept log, and no online event runs on the countdown courses. If Race or Slopestyle ever come to them online, the
+change needs its key then. SSX3_SIT_TRACE=1 logs rider 0's get-up tick by tick.
+
+**Checks.** Offline Linux -O2 lockstep: Untracked's Slopestyle from Track Packs (the countdown start, 2 riders) and
+its Free Ride (above). The sync test (SSX3_SYNCTEST=8, SSX3_SYNCTEST_WRONG=2: every second rollback mispredicted) on
+both starts: 0 failures (the countdown start to race tick 400, a Free Ride's push and get-up to race tick 1,500).
+Online loopback (tools/online/track_check.sh --event freeride on Untracked): server and client agree (0 bad hashes,
+PASS), the client's rider up on tick 3 (its pad holds up from the start), the absent human's rider up through the
+bot. SSX3_SIT_START=0 rides off at once as before. classic_check -O0 / -O2 identical. Not exercised: the sit after
+an online finish zone's reset (no rider crossed Untracked's finish in the loopback's 150 s). Found on the way, not
+this round's: `track_check.sh --event freeride --autopilot` desyncs at tick 30 on fork main as well (the client's
+autopilot rider in a Free Ride; TODO). The review clips in
+~/ssx-scratch-backup/gs1/review/ (never in git): the countdown start in real time with sound, its last 1.4 s and GO!
+at a quarter speed, and a Free Ride start (the rider sits 4.3 s, the player pushes up).
+
+**Other starts with no gate or no countdown** (for the user; unchanged):
+
+- SSX 3's own offline Happiness Jams, backcountry Jams and peak challenges (game modes 5 and 6: no gate, no
+  countdown, the riders off at once) and the career's free roam: the classic game, left as it is.
+- Online, the backcountry's trick events (Backcountry Jam and Showoff) keep round DT's drop-in start (MODES_ONLINE.md
+  16.7).
+- Track Packs' Slopestyle on the timed courses (Garibaldi, Snowdream, Megaplex, Pipedream, Elysium, Mesa, Merqury,
+  Aloha, Alaska) has the countdown; whether its worlds show a start gate was not checked (Tricky hides its gate in
+  Showoff: HideStartGate runs from NoCountDown, TRICKY.md 49.2). SSX (2000)'s Megaplex start gates are an open item
+  (OG.md 26.4).
+
+**Open (for the user):** whether the get-up should finish at GO! (as asked) or push off at GO! with its second half
+after it (the game's own get-up moves from its halfway); a prompt to push up in Free Ride; whether Free Ride's clock
+should wait for the get-up; whether a finish-zone or Select reset should sit the rider again (it does: it is the
+game's reset for a new run); the countdown start on other courses.
