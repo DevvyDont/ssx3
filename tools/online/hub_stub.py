@@ -4569,7 +4569,7 @@ RECORDS = None                          # the open Records (main; the self-test'
 HEAT_RE = re.compile(r"\[match\] heat (\d+) of (\d+) over at race tick (\d+): (.*)")
 HEAT_ROW_RE = re.compile(r"(\d+): place (\d+), (time|score) (-?\d+), dnf (\d)")
 CROSS_RE = re.compile(r"slot (\d+) crossed the finish line at race tick (\d+) \((the bot|the player) driving")
-# round SR1 (MODES_ONLINE.md section 27): a solo event's restart (pc/net/match.cpp): the run starts again at R + 2
+# round SR1 (MODES_ONLINE.md section 28): a solo event's restart (pc/net/match.cpp): the run starts again at R + 2
 RESTART_RE = re.compile(r"\[match\] restart (\d+) at race tick (\d+):")
 RESTART_MINUTES_CAP = 180               # round SR1: a restarted race server's most minutes (grows per restart)
 BUILD_LINE_RE = re.compile(r"^\[build\] (.*?), build id (\S+)", re.M)
@@ -11081,7 +11081,7 @@ def records_self_test():
         rb = res.get(B.id, {}).get("riders", [{}])[0]
         check("solo: a Jam of one recorded (#1, new best)", [(x[0], x[1]) for x in board_runs("bigair-cba2")]
               == [(B.id, 7000)] and rb.get("rank") == 1 and rb.get("new_best") is True)
-        # 4d. round SR1 (MODES_ONLINE.md 27): a solo 2-heat Big Air restarted in its heat 2: the abandoned attempt's
+        # 4d. round SR1 (MODES_ONLINE.md 28): a solo 2-heat Big Air restarted in its heat 2: the abandoned attempt's
         # heat 1 (50000) enters no board and no race_heats row; the run's heats do; a crossing at R + 1 is not the run's
         sr = (cross(0, 1200) + "[match] heat 1 of 2 over at race tick 1434: 0: place 1, score 50000, dnf 0\n"
               + "[net] server: heat 2 riding (slot: ride ms, bot ms, idle ms, the bot at the end) to race tick 1999, "

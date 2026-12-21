@@ -10,7 +10,7 @@
 // that closed it is released). The menu's rows are the 2003 network game's (gOnlinePauseMenu: Return, Options, Quit;
 // no Restart: it would run a race no other machine runs), and Quit leaves the race at once, as a drop: the session
 // says goodbye, the server's bot takes the slot, and the game goes back to the menus (pc/net/race.cpp's leave).
-// Round SR1 (docs/online/MODES_ONLINE.md section 27): a solo event's menu has Restart (Return, Restart, Options, Quit;
+// Round SR1 (docs/online/MODES_ONLINE.md section 28): a solo event's menu has Restart (Return, Restart, Options, Quit;
 // a host's End Match before Quit): its dialog's Yes asks the server, which restarts the event on every machine
 // (pc/net/match.cpp); the game's own restart never runs online.
 //

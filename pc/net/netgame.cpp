@@ -1071,7 +1071,7 @@ void ViewerFast(int on)
 }
 
 /**
- * Round SR1 (docs/online/MODES_ONLINE.md section 27): slot @p slot's flags in race tick @p t's closed frame: a granted
+ * Round SR1 (docs/online/MODES_ONLINE.md section 28): slot @p slot's flags in race tick @p t's closed frame: a granted
  * restart (kNetSlotRestart) ends the attempt at t + kPcMatchCommitTicks on this machine (the server, a re-run, the
  * replay's viewer, a client: RestartScan).
  */
@@ -3548,7 +3548,7 @@ extern "C" int PcNetRequestEnd(void)
 }
 
 /**
- * Round SR1 (pc/net/pause.cpp; docs/online/MODES_ONLINE.md section 27): a solo event's pause menu chose Restart (and
+ * Round SR1 (pc/net/pause.cpp; docs/online/MODES_ONLINE.md section 28): a solo event's pause menu chose Restart (and
  * Yes): the request goes to the server, which grants it into its next frame (netgame ServerRestart); every machine
  * restarts the event at that tick + kPcMatchCommitTicks.
  * @return 1 when sent (an online client whose race may restart), 0 otherwise

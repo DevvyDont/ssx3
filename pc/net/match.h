@@ -127,7 +127,7 @@ int PcNetMatchNextHeat(void);
 int PcNetMatchStage(void);
 
 /**
- * Round SR1 (docs/online/MODES_ONLINE.md section 27): whether the race may restart now: a solo event (one human; no
+ * Round SR1 (docs/online/MODES_ONLINE.md section 28): whether the race may restart now: a solo event (one human; no
  * free ride, Marathon run or career), its restarts not used up, none under way, the game flow riding. The pause
  * menu's Restart row and the server's grant (the seam for a later vote: the server's rule, pc/net/netgame.cpp
  * ServerRestart). @p why (may be null) receives the reason in words.

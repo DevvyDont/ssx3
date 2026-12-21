@@ -63,7 +63,7 @@ EXIT_REFUSED = 6                # the race server's refusal (pc/net/netgame.cpp 
 CROSS_RE = re.compile(r"slot (\d+) crossed the finish line at race tick (\d+) \((the bot|the player) driving")
 HEAT_START_RE = re.compile(r"\[replay\] heat (\d+) starts at race tick (-?\d+) \(the log: (-?\d+)\)")
 HEAT_RE = re.compile(r"\[match\] heat (\d+) of (\d+) over at race tick (\d+): (.*)")
-# round SR1 (MODES_ONLINE.md section 27): a solo event's restart: the run starts again at R + 2 (the log's heats and
+# round SR1 (MODES_ONLINE.md section 28): a solo event's restart: the run starts again at R + 2 (the log's heats and
 # crossings are the run's; the re-run's from there are compared)
 RESTART_RE = re.compile(r"\[match\] restart (\d+) at race tick (\d+):")
 HEAT_ROW_RE = re.compile(r"(\d+): place (\d+), (time|score) (-?\d+), dnf (\d)")

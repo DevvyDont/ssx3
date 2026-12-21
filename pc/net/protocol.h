@@ -62,7 +62,7 @@ enum PcNetMsg {
     kNetMsgCareer = 17,            ///< round K2: either way: an online career's command or its echo (resent until
                                    ///< answered; pc/ctm/world.cpp, docs/online/CTM3_TECH.md 8.1)
     kNetMsgRestartReq = 18         ///< round SR1: client -> server: the pause menu's Restart (the stage it is for;
-                                   ///< a solo event's: docs/online/MODES_ONLINE.md section 27)
+                                   ///< a solo event's: docs/online/MODES_ONLINE.md section 28)
 };
 /** kNetMsgBye's reasons (the byte after the type; 0 a plain goodbye). */
 enum {

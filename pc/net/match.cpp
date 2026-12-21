@@ -52,7 +52,7 @@
 // match through the server) or the descriptor's `end T`: at race tick T on every machine the results so far are
 // logged, marked "ended by the host", and the race is left for the lobby. Between heats the match ends at once.
 //
-// The restart (round SR1; docs/online/MODES_ONLINE.md section 27). A solo event (one human; not a free ride, a
+// The restart (round SR1; docs/online/MODES_ONLINE.md section 28). A solo event (one human; not a free ride, a
 // Marathon run or a career's event) restarts from its pause menu's Restart, as offline: the request goes to the
 // server, which grants it by flagging the slot's next closed frame C (kNetSlotRestart: simulation input, so the input
 // log, a rejoin's catch-up and a re-run carry it). Every machine then ends the attempt at R = C + kPcMatchCommitTicks
