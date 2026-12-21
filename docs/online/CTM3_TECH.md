@@ -692,7 +692,7 @@ proves the trusted pipeline end to end; co-op builds on it.
 | K0 | **Done (2026-12-20):** the snapshot join (5.6), the trim (4.3), shared credit and P2b (8.2), both Big Challenges (8.2), the prompts (no: commands), the shop job (the store's checks are FE code), a boundary's time | ~/ssx-scratch-backup/k0/final/REPORT.md |
 | K1 | **Done (2026-12-20):** `career 1` and its lines, the career file (6.5), the records pinned into profile 0 at the race's submit with the stats / looks / ubers from them, commits at commit ticks and the end, S12's stream (per profile, in the rollback set, `reward_draws` in the ext), S14 / S20 / S21 guards, the career word in the state hash's clock group; free ride with `career 1` earns money and takes the start location's flakes (K1's notes below) | passed: ~/ssx-scratch-backup/k1/final/REPORT.md |
 | K2 | **Done (2026-12-21):** the career world segment (`career 1` + `freeride 1`, one human): the career's hooks on (Big Challenges, HUD, money, flakes), the rider's location followed as the offline location start does it (race location, visited, last hub, missions set up again), per-location collectibles' pools rebuilt from per-section records (S3, S4, S17, S19), event gates and station menus as boundaries (the end commit names them, then the session ends), the solo pause and the Big Challenge prompts as commands (protocol 15's CAREER message), the frame logs, hashes and cost samples bounded (no input log); a station start goes through the barrier (K2's notes below) | passed: ~/ssx-scratch-backup/k2/final/REPORT.md |
-| K3 | The solo event segment: a career event as a race session from a record (the retail path-0 handlers, one human, 5 AI), its heats, the rewards into the record, the commit at the end, input log v3 with the records | Snow Jam's three heats: medal, money and difficulty as offline for the same finish; the log re-runs alone to MATCH |
+| K3 | **Done (2026-12-21):** a career Race (path 0, locations 0-13, one human and 5 AI) as a race session from the record (`career 1`, no `fr`): the track start goes on to EventStart with the gate's start flag, cGMRaceHandler's own heats, line-ups, difficulty and rewards; a heat ends at its first finish-line tick E as a match's heat (held after E + 1 until confirmed, 1.5 s), the next heat (or the same again) restarts as a match's (`cGame::restart`: the handler's line-up, EventStart loads its riders, the computer riders set up again as the offline next heat's new ones); the end commit (kind end) at E + 1 of the deciding heat, then the race's end; at most 8 heats; the message picks on the career's stream (S12); input log v3 with the careers, read back by the re-run; against the real offline career from the same record: the same heats' medal, cash, difficulty rule and award levels (K3's notes) | ~/ssx-scratch-backup/k3/final/REPORT.md |
 | K4 | The hub's career store and the segment chain: the tables, the decoder and summary, a new career from the server, start / commit / end, world <-> event <-> world, Transport as a boundary, the solo drop, a crashed segment's recovery, the CTM server pool | a 20-minute loopback solo session through two events and a Transport, a `kill -9` of one segment's server: the commit chain consistent, the summary right |
 | K5 | The client: the CTM entry in the hub, the hand-offs and loading screens, the career menus on the online record, the offline profiles back after a session | Windows hidden: a session, then the offline career in the same process saves byte-identical to before |
 | K6 | The lodge: the client's lodge on a scratch copy, the order, the shop job (the back end's tables at boot; `buyAttribute` checks money and the cap itself, `buyBolt` nothing: the store screen's list and price checks re-applied in the job, K0) | an attribute and a jacket bought; forged orders refused (another character's item, too little money, a locked store, an owned item); the next segment rides the new attribute (the state hash) |
@@ -756,6 +756,57 @@ proves the trusted pipeline end to end; co-op builds on it.
   - Open: the paths stay the start's (finish-zone resets elsewhere differ from offline); the Message Center stays
     shut; `cReplay_reset` at a location change is not done; `bFirstTimeWorldCircuit` and S13's globals still K3;
     a boundary's line (`[ctm] boundary <kind> arg ... location ... ai_tick ...`) is K4's input.
+- **K3's notes for K4 on** (fork pc/ctm/event.cpp; tests in the report):
+  - Built: `event.cpp` checks the descriptor (path 0, Race, location 0-13, 1 human, 5 AI, 6 riders, no format,
+    match heats, host or drop-in), turns the track start into EventStart with the gate's start flag 1 (the offline
+    gate's `cSectionMan::eventbegin` path; a path-0 descriptor race went straight to Riding, with no PreEvent, no
+    barrier and a Finishline that waits for the heat standings forever), answers pc/net/match.cpp's heat functions
+    while it runs (the session's heat START, the input log's heats and the replay come unchanged), keeps each heat's
+    result in its rollback page and ends the segment at E + 1 of the deciding heat (race.cpp's finish rule). The
+    commit's reason names the medal and the place; `career_commit` is refused in an event (it commits at its end only).
+  - Not the heat standings' own "next heat" (`kGFSM_NextHeat`): its transport waits on the world's streaming (the
+    focus box's distance) while the AI ticks, so the state at the next barrier hung on the load's frames: a re-run of
+    a loopback event's log parted from the live run after heat 1. `cGame::restart` (a match's) gives the same
+    line-ups, places and rewards; between heats the camera's transport is not shown (K13 if wanted). But
+    `cGame::restart` keeps the computer riders, where the offline next heat (cGFNextHeatState) purges them and
+    `cAI::initComputerRiders` makes new ones: so after a restart every computer gets what a new one gets
+    (`cComputer::Init`, `setAttributeLevels`, `updateRiderDifficulty` for the new heat and the record's difficulty,
+    the custom rules; event.cpp `PcCtmEventHeatComputers`, from race.cpp's heat restart). Without it heats 2 and 3 rode
+    heat 1's computers: in the final the peak's rival had no shortcuts (path 1 where offline has 2) and every rider
+    difficulty stayed at the record's old level. Each heat's computers are now the offline career's, value for value.
+  - Two message picks wrote the presentation stream into the record: the foreshadow message
+    (`pickForeshadowMessage`, from calculateUserTrackMedalRewards) and the rival challenge messages
+    (`queueRivalChallengeMessages`, from processRiderRanking) draw BXrandom, so the commit's `mMessages` depended on
+    the frames drawn (a headless server, its re-run and a rendering client differ). Both now draw from the career's
+    stream (`career_rand`, two more sites; hooks.tsv).
+  - Input log version 3: the careers ride in the log (the whole career file, its hash checks it: 39,888 bytes, 26.7
+    KB coded with the log's byte runs; the design's 3,976 bytes zlib per record would need zlib in the build, K8 may
+    want it). The writer writes 2 without careers. tools/online/hub_stub.py reads versions 1 and 2 only: K4 / K8.
+  - Test knobs: `SSX3_CTM_EVENT_LOG=1` (each heat's result, the record's medal, money and difficulty, the award
+    levels, the game flow's changes with pad frames, each heat's computer riders' difficulty at its ride's start),
+    `SSX3_CTM_TEST_MAXSTATS=1` (the human at the character's maximum attributes from each heat's start: the autopilot
+    places 6th at the fixture's own), `SSX3_CTM_TEST_DUMP=FILE` (the offline career's records at its event's start, for
+    `career_rec.py from-dump`, and its race as a descriptor). An event segment's descriptor says `intro 1`, as the
+    hub's races do (with `intro 0` the PreEvent overlay waits for a Cross).
+  - Against the real offline career (round K3b): the S0f route (Transport to Snow Jam; Cross only between rides) rode
+    the event through the game's own heat standings and `kGFSM_NextHeat`; its records at the event's start
+    (`SSX3_CTM_TEST_DUMP`) made the segment's career, so both started from one record. Both with
+    `SSX3_CTM_TEST_MAXSTATS` and the autopilot: the same places give the same medal and cash (gold $10,000; a 2nd in
+    the final silver $5,000), the same difficulty steps (the game's win margins: 600 / 300 / 180 ticks; the offline
+    final's margin was 122, so no step there, the segment's 354, so one), the same award levels in every heat
+    (earnings 100,000, collectibles 40 / 60 / 70, Big Challenges 12 / 12 / 12; K3's first run's "offline 10,000" did
+    not come back), and $500 flakes taken in the rides (the rides differ: the line-ups are drawn on other streams).
+    Windows = Linux on an event segment: every simulation group of 33,796 ticks equal, the commit byte-identical.
+  - Open: the event's quit or drop (the server's bot rides on: K4 decides), the client's results after the final and
+    the heat standings between heats (the server restarts after 1.5 s; K5 / K13), Slopestyle / Big Air / Super Pipe
+    and the rival events (not allowed by the check: their handlers' heats and scores), an event's replay in the
+    client's viewer (the careers come only to SSX3_NET_REPLAY's re-run: K8), the online autopilot's frame of lag (a
+    test matter: the session samples the pad at preUpdate, the autopilot writes it at tick_input).
+  - S13 (K1's and K2's notes): the track start (`cGFTrackStartState::gainFocus`) runs
+    `cBERewardInterface::clearUserAwards` after the records are pinned at the race's submit, so `gNextEarningsLimit`
+    and the collectible and Big Challenge limits come from the ridden record and the awards log starts empty, in a
+    world segment as in an event (read in the code; the event log prints the earnings award's level, the same
+    offline and online).
 - **Before co-op:** K1-K4 and K9. K5-K8 can run beside K9-K10 (other files).
 - **Later:** model B (v2 CTM8, after P4b), a warm server across segments if boundaries feel slow (K0: 3-4 s after
   the server is up, Linux and Windows alike, 2.5 s of it the go's clock sync), re-checking solo logs (b) if the box ever runs short.
