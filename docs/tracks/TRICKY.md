@@ -4389,3 +4389,117 @@ kept though the ride changes"); AK's lines stay. The hub on the real manifests (
   0.9.2's) and SSX (2000)'s 9 byte-identical; check_pack ok; compiler 66 against 67 on the new IRs (only Mesa
   differs); net_selftest PASSED; the rides, sync tests and loopbacks above. Not run: elf_check, the C++ gates, the
   classic race (no game code changed).
+
+## 51. The fans' effects: the emitters of objects the IR leaves out, the ambient voices' level (round PF1, 2026-12-21)
+
+The user (2026-12-21, for 0.9.10): Alaska's fan ramp has no fog; Megaplex's fan grates beside the green pipe, on both
+sides of the underground pipe, have neither their air gusts nor their sound; the mega tube's fan sound is not heard
+after the tube shoots the rider through (the user: the mini fans' sound). The boards carry over (memory: pack fixes
+keep boards), so the simulation must not change.
+
+### 51.1 What Tricky has there [verified: ALASKA / MEGAPLE .SSF, .ADL, .PBD; 0x22b370]
+
+- **Alaska's fan ramp.** `Mdl_WindDebrisEmitter_5000` (PBD instance 787, at (244010, 129980, -244831): undrawn, left
+  out of the IR) has a slot-0 start chain (effect 112) of two endless emitters, both additive: 1000 small streaks
+  (6 blur) and 500 clouds 4 m wide (image 2, white, alpha 0.1 to 0), both blown along +x at about 64 m/s and lifted
+  (force (5300, 0, 10000)), up the ramp the fans blow the riders up: the fog. `Mdl_ForceWind_5003` (791, a force
+  volume, left out) carries an ambient sphere: id 107 (the swap bank Tunnel1.bnk, a loop), radius 186.5 m, centred
+  at (249095, 129980, -236321) (the volume's position plus the record's offset), class 0.
+- **Megaplex's twin air shaft.** `Mdl_twinAirShaft_BOOST_5` (1013, at (-21303, 17366, -13533)) and `_0` (1212, at
+  (-21954, 24656, -13488)) are the ZBoost volumes of the two green shafts beside the underground pipe (23.5), each
+  over a round fan grate; as forces they are not instances, so the IR leaves them out. Each has a slot-0 endless
+  emitter (effect 376: 150 streaks of 10 cm, 10 blur, 0.3 s, from 10 m under the grate straight up at 100 m/s,
+  white, alpha 0.15) and an ambient ellipsoid of id 151 (course patch 9, the mini fans' loop), class 2, radii
+  15.5 x 20 x 91 m and 15.5 x 9.25 x 83.25 m (the long one up the shaft).
+- **The mega tube.** `Mdl_FanGrating_Top_1005` (619, in the IR) has an ambient sphere of id 151 (patch 9, the 13
+  `Mdl_Exaust_Fan` mini fans' sound, as the user said), radius 101.75 m, at (278, -7127, 4838) above the tube's exit.
+  It has been imported since R2D and its voice starts as the tube's snap brings the camera in (the log: gain 0.49),
+  but it was silent (51.2).
+- 0x22b370 tests no object flag: an emitter plays whatever its object is (drawn, hidden or a volume). A start chain
+  of an undrawn object fires as any other (section 24's Pipedream show and SSX (2000)'s undrawn objects already fire
+  at their PBD matrices: IR 1.38's `world` rows).
+
+### 51.2 The ambient voice's level [verified: 0x22bf60, 0x22c3ac, 0x22c498..0x22c4f0]
+
+- 0x22b370 calls 0x22d260 with t1 = 1 for a sphere and an ellipsoid: the slot's +20 = 1 (a positional slot). For
+  such a slot 0x22bf60 sets, on the play options before the play (0x20c948): +120[inst] = 1 (0x22c4e0: the external
+  volume), +40[inst] = the slot's position (0x22c4ec) and +124[inst] = 0 (0x22c4f0: no close at the end). The volume
+  is the gain x 127 (0x22c3ac); the monitor does not fade it with the distance, the position only pans. 22.8's
+  "default radii" missed this.
+- The port's PlayIn kept SSX 3's default, mExternalVol 0, so cBankMonitorInstance::Update3D faded the voice over 30 m
+  (Dist2Vol(mBaseVol, distance, 30 m)): an emitter was heard only where the camera came within 30 m of its centre,
+  whatever its own radius. The tube top's sphere is 102 m wide around a point the camera never comes that close to:
+  never heard.
+- sounds.cpp now starts every ambient voice with mExternalVol 1 and mCloseOnEnd 0 (Update -> PlayIn), as its crowd
+  objects already did (R2I). The tube top's voice on the SPU2 (Megaplex Race, Linux, SSX3_AUDIO_LOG, its key-on just
+  after the snap): vol 0/0 before, 27/30 after. Every Tricky course's ambient loops (Megaplex 139, Garibaldi 56,
+  Merqury 102, ...) now play at Tricky's level, the falloff's gain x 127 x the SFX volume, where 0.9.9 faded them out
+  past 30 m: louder than before away from an emitter's centre.
+
+### 51.3 The port (importer 51, IR 1.55, compiler 68)
+
+- **sounds.py:** an ambient emitter of an object the IR leaves out is imported with `at` (the object's PBD position)
+  in place of `instance` (IR 1.55, IR.md 62). The compiler writes it with handle 0xFFFFFFFF and its world position
+  (at + offset) as the offset, in every mode's world (COMPILER.md 63); sounds.cpp places such an emitter there (no
+  instance to follow: all of them are static volumes). R2D's "N ambient emitters on an instance the IR leaves out"
+  line is gone.
+- **particles.py:** a left-out object's start chain (slot 0) fires its emitters as `world` rows at the object's PBD
+  matrix (IR 1.38's rows: fired once at the first presented tick, pc/tracks/particles.cpp `worldLit`), unless a mode
+  event hides the object (none of these) or the emitter is applied to an IR instance (counted as before). The hit
+  chains of left-out objects stay unsupported (51.6).
+- **What changes** (importer 50 against 51 on the 11 worlds): Alaska (2 world rows, 1 placed emitter: the fog and
+  the wind; Tunnel1.bnk joins its banks), Megaplex (2 + 2: the air shafts), Mesa (1 placed emitter:
+  `Mdl_Waterfall_Event_7002`'s id 89, RiverSmall.bnk, a 83 m sphere), Untracked (3 world rows: the helicopters'
+  `Mdl_Emitter_HeliSpray` at the start and at the end). Only particles.json, sounds.json and (Alaska) sounds_banks.bin
+  change; the other 7 IRs are byte-identical. The compiled worlds' simulation is the same: compile.py's sim id hashes
+  the manifest's unsupported list, whose "left out" lines went; with 0.9.9's list put back, the sim ids of the 3 mode
+  worlds of all 4 courses are identical, and so are the behaviour members.
+
+### 51.4 Checks
+
+- **The simulation:** compare_runs (Linux -O0, offline, 6 riders with the autopilot; Untracked: Slopestyle, 1 AI),
+  fork main's exe and pack against this round's: identical on all 64 field groups at every tick of the race and of
+  the results' replay that follows it, as far as both runs went (Alaska 31,610 ticks, the race to 19,558 and its
+  replay; Megaplex 29,271, to 18,587; Mesa 22,194, to 12,780; Untracked 19,768); the tick logs identical. A saved
+  replay: a Megaplex Race's input log, kept by fork main's race server on 0.9.9's conversion (a track_check
+  loopback, the autopilot), plays in this round's viewer on the new conversion (its `board` the log's hash): 750
+  state hashes and 750 motion hashes compared, 0 differ (MATCH).
+- **Frames** (Linux, kept on the developer's PC, rule 1): Alaska's ramp from the rider's camera at race tick ~17,300
+  (the clouds over the fan ramp after, none before); Megaplex's shafts from a held camera inside each shaft (the
+  streaks rising over the grate after) and from the rider's camera at race tick ~2,800; the tube top's spot has
+  nothing to draw.
+- **The sound log** (SSX3_TRACK_SOUND_LOG): the placed emitters' voices start at their positions (Alaska's wind at
+  (249095, 129980, -236321) as the camera enters the ramp's 186 m sphere; Megaplex's `_0` shaft at (-21954, 24656,
+  -13488)); the tube top's as before, now audible (51.2).
+- **Gates:** the Tricky and SSX (2000) selftests, the converter selftest (14 of 14); validate on the 11 new IRs;
+  importer `check` 0 failures on the 11 worlds; the final conversion (converter 17a5fda7) has the tested hashes and
+  `check ok`; SSX (2000)'s 9 hashes unchanged; the sync test (Linux -O0, K = 8, WRONG = 2, 6 riders, the autopilot) on
+  Alaska to race tick 17,700 (past the fan ramp) 0 failures over 17,871 rollbacks and on Megaplex to 3,400 (past the
+  shafts) 0 over 3,571; the track_check loopback on Megaplex's Race (the autopilot) PASS, 750 hashes 0 bad over 1,326
+  rollbacks; the classic race identical at -O0 and -O2; net_selftest PASSED; elf_check byte-identical (the plain
+  build's checksum and the hybrid build; a private WINEPREFIX: the shared one's wineserver dropped a compile twice
+  while other rounds built); the determinism audit (both targets, -O0 and -O2), trap, ODR, fmt, override, pun, abi and
+  offset at their baselines; the win32 and Linux builds link.
+
+### 51.5 The boards (LEADERBOARDS.md 14.5)
+
+BOARDS_KEPT gains a line for each of the 4 courses, importer 51's conversion -> the board its 0.9.9 conversion keeps
+(Alaska's and Mesa's 0.9.1 boards, as AK and AK2; Megaplex's and Untracked's own 0.9.9 hashes): the ride is
+unchanged (51.4). The hub on the real manifests (0.9.9's packs against these): the same 29 pack board ids, all
+`current`, no second board. A saved replay keeps playing in the game's viewer when the log's hash is the board's
+own (Megaplex, Untracked); Alaska's and Mesa's replays saved on 0.9.2-0.9.9 (on AK2's conversions, which themselves
+kept 0.9.1's boards) do not: the viewer maps only the board's own hash (REPLAYS.md 3.1, PcNetTrackBoardKept).
+
+### 51.6 Not done
+
+- Alaska's `Mdl_ForceWind_5000` hit chain (effect 102: a Boost node and three applies) fires red fireworks on
+  `Mdl_FireworkCylindar_Red_5003` / `_5004` / `_5005` at the ramp's top when a rider takes the wind: a left-out
+  object's hit chain, like the hit-only triggers' fireworks of Mesa, Snowdream and Merqury (section 24). Not ported:
+  the rule of a force's hit re-firing is unread.
+- Id 102, the rider's chant (31.4); Alaska's 3, Mesa's 2 and Megaplex's 1 emitter of it stay out.
+
+### 51.7 Changed files
+
+- Fork: tools/tracks/importers/tricky/importer.py (51), particles.py, sounds.py; tools/tracks/ir.py (1.55),
+  validate.py; tools/tracks/sndmember.py, compile.py (68); tools/tracks/convert_pack.py (`BOARDS_KEPT`);
+  pc/tracks/sounds.cpp (placed emitters; the ambient voices' external volume).

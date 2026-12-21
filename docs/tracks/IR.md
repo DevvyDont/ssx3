@@ -1249,3 +1249,13 @@ types (unique flags, finite radius > 0), the sprites, the limits and every light
 - A toggle may carry `ops` (one trigger, no actions, script or delay) and, with them, `rearm` -1: armed again only by
   an `arm` op. A force may carry `node`: the index of its Boost (a plain force; each Boost exactly one force).
 - validate.py checks the above; `ir.py` writes 1.54.0 when a `nodes` behaviour is there: Megaplex only.
+
+## 62. Schema 1.55: a sounds emitter placed with `at` (round PF1, Tricky importer 51)
+
+- sounds.json's `emitters` may carry `at` (3 float32 hex: a world position, cm) in place of `instance`: the ambient
+  emitter of an object the IR leaves out (Tricky's ADL entries on undrawn objects and force volumes: Megaplex's air
+  shafts, Alaska's fan-ramp wind, Mesa's waterfall event; TRICKY.md 51). `offset`, `radii`, `axis`, `type`, `class`
+  and `sound` are as before; `offset` is from `at`.
+- validate.py: an emitter has an IR `instance` or, without one, `at`.
+- `ir.py` writes 1.55.0 when an emitter has `at`: Alaska, Megaplex and Mesa. Importer 51's other addition, a left-out
+  object's start chain as `world` particle rows, is IR 1.38's (section 47) and needs no schema of its own.

@@ -819,6 +819,11 @@ name. Boards with `current` false are not listed in the game.
   Tricky's modes, so these races differ; the records are casual). AK's lines stay (a box still on 0.9.2's packs
   keeps the boards too). The hub on the real manifests (0.9.2's packs and AK2's): the same 29 pack board ids, all
   `current`, no second board.
+- **Round PF1's lines** (importer 51, TRICKY.md 51): the fans' particles and ambient sounds on Alaska, Megaplex,
+  Mesa and Untracked; the races are unchanged (compare_runs identical, TRICKY.md 51.4). Each new conversion keeps
+  the board its 0.9.9 conversion keeps: Alaska's and Mesa's 0.9.1 boards (their AK / AK2 lines stay), Megaplex's and
+  Untracked's 0.9.9 hashes (their first lines). The hub on the real manifests (0.9.9's packs and PF1's): the same
+  29 pack board ids, all `current`. Saved replays: TRICKY.md 51.5.
 - **Checks:** the converter selftest 9 / 9b; the hub's packs self-test `keep:` (a third conversion keeps the
   second's boards; no board of its own; a new race on the kept board; the member still needs the conversion).
 

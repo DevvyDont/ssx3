@@ -1920,3 +1920,14 @@ pc/tracks/snowfall.cpp (OG.md 22).*
   -> the compiled spline; a call whose rail the world leaves out is still dropped).
 - Only Mesa's worlds change (importer 50's IRs of the 7 changed courses compiled by 66 and 67: the other 6
   byte-identical, all three modes); every other course of the 20 is byte-identical.
+
+## 63. PF1: compiler 68, placed ambient emitters (2026-12-21)
+
+- **sndmember.py** (round PF1, TRICKY.md 51): an emitter with IR 1.55's `at` is written with handle 0xFFFFFFFF
+  (`NO_HANDLE`) and its world position as the offset (`at` + `offset`, added in float32 as Tricky adds the object's
+  position), in every mode's world (no instance to leave out). The .snd's layout and version stay; pc/tracks/sounds.cpp
+  reads handle 0xFFFFFFFF as a placed emitter whose offset is its position.
+- **.ptc:** importer 51's `world` rows (Alaska, Megaplex, Untracked) are the version 4 world fires of compiler 50
+  (section 44), unchanged.
+- An IR without `at` compiles as before: the 7 Tricky courses importer 51 leaves alone and SSX (2000)'s 9 keep their
+  content hashes.

@@ -68,7 +68,9 @@ The manifest, `DIR/manifest.json` (indent 1, sorted keys):
 
 - **The kept boards** ("board", round AK): on a track that BOARDS_KEPT lists (round AK: a conversion that changes
   only what is drawn; round AK2, importer 50: the user, 2026-12-17: kept though the ride changes, the second line of
-  each of the 7 courses), the content hash whose online boards it keeps (LEADERBOARDS.md 14.5); absent otherwise.
+  each of the 7 courses; round PF1, importer 51: the fans' effects, drawn and heard only, the ride unchanged: a line
+  on Alaska, Megaplex, Mesa and Untracked, TRICKY.md 51.5), the content hash whose online boards it keeps
+  (LEADERBOARDS.md 14.5); absent otherwise.
   Several conversions may name the same board (Alaska's importer 49 and 50 both keep 0.9.1's). The game reads only
   "hash".
 - **The content hash** ("hash"; BRIEF_TN's definition): BLAKE2b-256 over the track's files in sorted name order, each
