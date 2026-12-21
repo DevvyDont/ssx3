@@ -5600,3 +5600,34 @@ Behind the hub's CTM switch (`hub_stub.py --ctm`) like the rest of CTM; solo ses
   not the run's; `run_text` and `ride_lines` give the run's.
 - **inputlog_check.py** starts its re-run's crossings and heats again at each restart line. The log's header already
   holds only the run's heats and finish lines (MODES_ONLINE.md 28.4).
+
+## 80. K11: online Conquer the Mountain in co-op, the events (round K11, 2026-12-21; CTM3_DESIGN.md 5, CTM3_TECH.md 11)
+
+A co-op career session's event: both players ride the career's Race at a Race course (locations 0-4) together,
+two humans and 4 AI, each on their own career. Behind the hub's CTM switch like the rest of CTM; solo sessions and
+their events are unchanged.
+
+- **The flow:** in a co-op world either rider's event gate opens the partner's card in the game (Join / Not now, 10
+  s; HUB.md 78's park at a gate is gone). Join ends the world segment at the gate (`[ctm] boundary event`), and the
+  session's next segment is the event for both; Not now or no answer and the world rides on. After the event the
+  session goes on as a solo one does (the world at the course's bottom); either player's Quit ends it for both.
+  Freestyle events, rivals and peak runs are refused in co-op as in solo (their segments come later).
+- **The segment:** the descriptor `mode 0`, `event 0`, `humans 2`, `ai 4`, `riders 6`, `intro 1`, `career 2`,
+  `career_rec 0` (the host's) and `career_rec 1` (the partner's), no `freeride`; slots 0-1 the humans (slot 1
+  `ctrl 1`), slots 2-5 the AI riders (`assign_ai`, none a human's character). Each player gets its own slot's token;
+  both commits are stored as a pair at the event's end (`commit_pair`, HUB.md 78).
+- **The records** (`ctm_record_event`): the race has both humans (slot 0 the host, slot 1 the partner) and 4 AI, kind
+  `ctm`, so it reads Co-op; each human's heats are runs on the course's open board (one per heat, the crossing the
+  player's own); each rider row's career JSON has its own base, end and medal (the server's `partner medal` for slot
+  1); XP for both (xp_award with two humans); the badges and XP go on the segment per account (`records_by`,
+  `xp_by`), and the session JSON gives each player its own.
+- **inputlog_check.py:** a co-op event's log re-runs as a solo one's; each human slot's end commit is compared with
+  its own rider's stored commit (race_riders' account for the slot), slot 0's as before.
+- **Functions touched** (tools/online/hub_stub.py): `CtmSegment.__init__` (the AI for an event: 6 minus the humans),
+  `descriptor`, `json`; `CtmSession.after` (no park at a co-op gate); the Transport kinds in co-op; the new
+  `CTM_PARTNER_MEDAL_RE`; `ctm_record_event`; `CTM_FAKE_SERVER` (a co-op gate, the event's three heats and the duo's
+  gold, the world after it); `career_self_test` (K11's part) and `ctm_boards_self_test` (the co-op event's race).
+- **Tests:** the career self-test's K11 part (a co-op session: the gate, the event's descriptor with both careers and
+  4 AI, both end commits each paid its own, the gold in both summaries, the world after it and the Quit); the boards
+  self-test's co-op event (a race with two humans and 4 AI read Co-op, both humans' runs per heat, slot 1's career
+  JSON with its own medal, XP for both); the wipe's counts with it.
