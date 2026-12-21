@@ -1,0 +1,94 @@
+// pc/ctm/event.h: online Conquer the Mountain, the solo event segment (round K3, 2026-12-21; docs/online/CTM3_TECH.md
+// 5.2, 7.3, 8.1, 11). Host build only. Everything is behind the race descriptor's "career 1" without "freeride 1"
+// (pc/net/race.cpp, pc/ctm/ctm.cpp): inert without it.
+#ifndef PC_CTM_EVENT_H
+#define PC_CTM_EVENT_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+struct cGame;
+struct PcRaceDesc;
+
+enum {
+    kPcCtmEventRuns = 8,            ///< the most heats an event segment runs, repeats included (the input log's heats)
+};
+
+/** How an event segment ended (its end commit names it; the "[ctm] event" line). */
+enum PcCtmEventOutcome {
+    kPcCtmEventRunning = 0,         ///< not over (a quit or a lost session ends it there)
+    kPcCtmEventDone = 1,            ///< the handler's own end: the final heat placed (the medal decided)
+    kPcCtmEventRunsOut = 2          ///< kPcCtmEventRuns heats without the final placed: over as a quit
+};
+
+/**
+ * A career event's descriptor rules (pc/ctm/ctm.cpp PcCtmCheck, "career 1" without "freeride 1"): one human, path 0,
+ * stats_max 0, an event K3 runs (a Race at a race course, 5 AI riders), none of the online formats' lines.
+ * @return 1 when fine, 0 with @p err set
+ */
+int PcCtmEventCheck(const struct PcRaceDesc* d, char* err, int errSize);
+/** The segment's start (PcCtmLoad, the records pinned) and its end (PcCtmSegmentEnd, before the end commit). */
+void PcCtmEventBegin(const struct PcRaceDesc* d);
+void PcCtmEventEnd(void);
+/** 1 in a career event segment (its records pinned), else 0. */
+int PcCtmEventOn(void);
+/** The end commit's reason ("the event's end: gold in heat 3", "a quit in heat 2", ...): @p why when not an event. */
+const char* PcCtmEventWhy(const char* why);
+
+/**
+ * The event's heats: the game's own (the retail path-0 handler: cGMRaceHandler's three heats, a heat not placed in
+ * the top 3 run again), one session. The online match layer (pc/net/match.cpp) answers the session (pc/net/netgame.cpp)
+ * from these while an event segment runs:
+ *  - PcCtmEventHeats: kPcCtmEventRuns until the event is decided, then the heats run (so the last one is the last);
+ *  - PcCtmEventHeat: the heat under way (a run: 1, 2, ...; a repeated heat counts again);
+ *  - PcCtmEventTickEnd: a heat's end at the first finish-line tick (every machine, re-simulated too): its result, and
+ *    whether the event is over (cGameModeMan::bIsEventDone, set by the handler at the final's top-3 finish);
+ *  - PcCtmEventHold: after a heat with another to come: no tick past its end + 1 (a client: until confirmed), a short
+ *    wait, then the next heat restarted as a match's (cGame::restart: the handler's next heat or the same again, the
+ *    AI riders of its line-up loaded), its load and barrier as a heat restart's (pc/net/race.cpp).
+ */
+int PcCtmEventHeats(void);
+int PcCtmEventHeat(void);
+void PcCtmEventTickEnd(struct cGame* game);
+int PcCtmEventHold(struct cGame* game);
+unsigned long long PcCtmEventCardDueNs(void);
+/**
+ * Right after a next heat's cGame::restart (pc/net/race.cpp PcRaceCareerHeatRestart; the handler's next heat set):
+ * every computer rider gets what the offline career's next heat gives its fresh computers (cGFNextHeatState purges
+ * them; cAI::initComputerRiders makes new ones: cComputer::Init, setAttributeLevels, updateRiderDifficulty for the new
+ * heat and the record's difficulty, the custom rules). cGame::restart keeps them, so the segment's heats 2 and 3 rode
+ * against heat 1's computers (no shortcuts for the final's rival, heat 1's path and rider difficulty).
+ */
+void PcCtmEventHeatComputers(struct cGame* game);
+int PcCtmEventHeatBase(void);
+int PcCtmEventBetweenHeats(void);
+int PcCtmEventLockFrom(void);
+int PcCtmEventNextHeat(void);
+/**
+ * The race's end (pc/net/race.cpp race_hold): 1 once the event's last heat ended (decided, or out of heats) and its
+ * E + 1 ran (an online client: confirmed); the flow stays at the finish line (the career's results overlays), so the
+ * race layer ends there.
+ */
+int PcCtmEventOver(void);
+/** The event page of the rollback set (its heats' results, the outcome); empty when off. */
+void PcCtmEventRollRange(unsigned int* lo, unsigned int* hi);
+/** The event page's words for the state hash (PcCtmSimHash). */
+unsigned int PcCtmEventHash(unsigned int h);
+
+/**
+ * SSX3_CTM_EVENT_LOG=1 (a test's log, the career path offline too, the comparison's other side): at each heat's end
+ * of a career event (path 0, a heat handler; the first finish-line tick) one line: the heat, the next, the event's
+ * end, each rider's character, place and time, and the ridden record's medal, money and difficulty; and each change
+ * of the game flow with its pad frame (a pad script's frame numbers). Never re-simulated. SSX3_CTM_TEST_MAXSTATS=1
+ * (a test): the human's attributes at the character's maximum from each heat's start (event.cpp TestMaxStats);
+ * SSX3_CTM_TEST_DUMP=FILE (a test, offline only): profile 0's records at the career event's start (TestDump). Also
+ * each heat's computer riders' difficulty as its ride starts (the offline career's side of the comparison).
+ */
+void PcCtmEventDiag(struct cGame* game);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* PC_CTM_EVENT_H */

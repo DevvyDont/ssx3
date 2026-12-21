@@ -11,13 +11,19 @@
  * descriptor's text, the frames' encoding, the state hashes, then (version 2) the motion hashes: 8 bytes each,
  * little-endian, 0 for a tick not hashed):
  *
- *     ssx3inputlog 2
+ *     ssx3inputlog 2                 (3: with careers)
  *     build <SSX3_BUILD_REV>         build_id <8 hex>       data <8 hex>      tables <8 hex>     epoch <id | ->
  *     slots <human slots>            ticks <frames: race ticks 0 .. N - 1>
  *     heats <N> <first tick of heat 1> ...                  end <closed tick> <end tick>  (-1 -1: no host's end)
  *     finish <heat> <slot> <race tick> <1: the bot drove it>   (one line per crossing, in order)
  *     hash_every <ticks>   hashes <count>   hash_version <state> <motion>   motion <count>
+ *     career <slot> <bytes> <coded bytes>                 (version 3: one line per career, in slot order)
  *     desc <bytes>   frames <bytes>   sum <FNV-1a 64 of the payload, 16 hex>
+ *
+ * Version 3 (round K3, docs/online/CTM3_TECH.md 5.2, 7.3): an online career segment's careers, the career files
+ * (pc/ctm/record.h) its humans rode, each run-length coded as the frames are (the token scheme below, over its bytes),
+ * after the motion hashes in the payload, so a re-run needs no career file (SSX3_NET_REPLAY). Written only for a log
+ * with careers (every other race's stays version 2); a reader takes 1 to 3.
  *
  * Version 2 (round RP1, docs/online/REPLAYS.md 3.1): beside each state hash a motion hash (the riders' pos and vel
  * groups only, pc/net/statehash.h kMotionHashVersion), after the state hashes in the payload, and the definitions'
@@ -40,7 +46,9 @@ extern "C" {
 #endif
 
 enum {
-    kPcInputLogVersion = 2,     ///< the format's version the writer writes (the header's first line; round RP1)
+    kPcInputLogVersion = 3,     ///< the newest version (round K3: careers); the writer writes 2 for a log without
+                                ///< careers, so a race's log reads as before
+    kPcInputLogCareerMax = 65536,   ///< a career file's largest size a log takes (pc/ctm/record.h kPcCtmFileMax: less)
     kPcInputLogOldest = 1,      ///< the oldest version a reader takes (round L4's: no motion hashes)
     kPcInputLogHeats = 8,       ///< heats a log can hold (a match has 1-3)
     kPcInputLogFinish = 64,     ///< finish crossings a log can hold (6 slots x 3 heats, and a rejoin's)
@@ -79,6 +87,10 @@ typedef struct PcInputLog {
     char* desc;                 ///< the descriptor's text (NUL-terminated), the player names blank
     int descLen;
     PcNetFrameRec* frames;      ///< ticks frames (tick, flags and pads of slots 0 .. slots - 1)
+    int numCareers;             ///< round K3 (version 3): careers in the log (0: none, versions 1-2)
+    int careerSlot[kNetMaxSlots];       ///< each career's human slot
+    int careerLen[kNetMaxSlots];        ///< and its file's size
+    unsigned char* career[kNetMaxSlots];    ///< its file's bytes (read: allocated; written: the caller's)
 } PcInputLog;
 
 /**
@@ -110,6 +122,12 @@ long PcInputLogEncode(const PcNetFrameRec* frames, int ticks, int slots, unsigne
  */
 int PcInputLogDecode(const unsigned char* in, long n, int ticks, int slots, PcNetFrameRec* frames);
 
+/**
+ * Round K3: @p n bytes run-length coded with the frames' tokens into @p out (null: the size only). @return the size
+ */
+long PcInputLogEncodeBytes(const unsigned char* in, long n, unsigned char* out);
+/** Round K3: decodes @p n coded bytes into exactly @p want bytes at @p out. @return 1, or 0 when they are not that */
+int PcInputLogDecodeBytes(const unsigned char* in, long n, unsigned char* out, long want);
 /** FNV-1a 64 of @p n bytes, continued from @p h (start: 14695981039346656037). */
 uint64_t PcInputLogFnv64(const void* data, long n, uint64_t h);
 

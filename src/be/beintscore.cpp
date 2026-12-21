@@ -314,8 +314,10 @@ void cBEScoreInterface::processRiderRanking(int rider, int result, int score)
         return;
     if (cBELibrary_raceDB.cGamePath == 0) {
         sendPendingChallengeMessages();
+        PC_HOOK(career_rand, profile, 1); // PC: an online career's message pick: its stream (pc/ctm)
         if (cBELibrary_raceDB.cGamePath == 0 && mode != kGAMEEVENT_RIVALTIME && mode != kGAMEEVENT_RIVALPOINTS)
             queueRivalChallengeMessages();
+        PC_HOOK(career_rand, profile, 0);
     }
     void* reward = cBE_getInterface_Fv(cBE_getBE(), 13);
     if (cBELibrary_raceDB.cGamePath != 0)

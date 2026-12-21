@@ -61,7 +61,7 @@ class Refused(Exception):
 # ---- the format (pc/net/inputlog.h) ---------------------------------------------------------------------------------
 # Version 1 (round L4); version 2 (round RP1, docs/online/REPLAYS.md 3.1): "hash_version <state> <motion>" and
 # "motion <count>" after "hashes", the motion hashes after the state hashes in the payload (0 or one per state hash).
-VERSIONS = ("1", "2")
+VERSIONS = ("1", "2", "3")     # round K3: 3, a career segment's log (its career lines and bytes)
 
 def fnv64(data, h=0xCBF29CE484222325):
     for b in data:
@@ -71,17 +71,18 @@ def fnv64(data, h=0xCBF29CE484222325):
 
 def read_log(path, check_sum=True):
     """The log at PATH: (header dict, desc bytes, encoded frames, hashes bytes). "finish": [(heat, slot, tick, bot)];
-    "motion_bytes": version 2's motion hashes (b"" in version 1)."""
+    "motion_bytes": version 2's motion hashes (b"" in version 1); "career": version 3's [(slot, bytes, coded)] and
+    "career_bytes" their coded bytes (b"" before)."""
     with open(path, "rb") as f:
         data = f.read()
     end = data.find(b"\n.\n")
     if not data.startswith(b"ssx3inputlog ") or end < 0:
         raise Refused(f"{path}: not an input log")
-    head = {"finish": [], "bytes": len(data)}
+    head = {"finish": [], "career": [], "bytes": len(data)}
     for line in data[:end].decode("ascii", "replace").split("\n"):
         k, _, v = line.partition(" ")
-        if k == "finish":
-            head["finish"].append(tuple(int(x) for x in v.split()))
+        if k in ("finish", "career"):
+            head[k].append(tuple(int(x) for x in v.split()))
         else:
             head[k] = v
     if head.get("ssx3inputlog") not in VERSIONS:
@@ -95,13 +96,17 @@ def read_log(path, check_sum=True):
         raise Refused(f"{path}: its header is incomplete")
     if (head["ssx3inputlog"] == "1" and ("motion" in head or "hash_version" in head)) or nm not in (0, nh):
         raise Refused(f"{path}: its header is bad (the motion hashes)")
+    if head["career"] and head["ssx3inputlog"] != "3":
+        raise Refused(f"{path}: its header is bad (careers before version 3)")
+    nc = sum(c[2] for c in head["career"])
     p = data[end + 3:]
-    size = nd + nf + 8 * nh + 8 * nm
+    size = nd + nf + 8 * nh + 8 * nm + nc
     if len(p) != size:
         raise Refused(f"{path}: its payload is {len(p)} bytes, its header says {size} (cut or changed)")
     if check_sum and fnv64(p) != total:
         raise Refused(f"{path}: its sum does not hold: the log was changed or damaged after the race server wrote it")
-    head["motion_bytes"] = p[nd + nf + 8 * nh:]
+    head["motion_bytes"] = p[nd + nf + 8 * nh:nd + nf + 8 * nh + 8 * nm]
+    head["career_bytes"] = p[nd + nf + 8 * nh + 8 * nm:]
     return head, p[:nd], p[nd:nd + nf], p[nd + nf:nd + nf + 8 * nh]
 
 
@@ -167,13 +172,15 @@ def write_log(path, head, desc, enc, hashes, keep_sum=False):
         lines.append(f"{k} {head[k]}")
     lines += [f"finish {' '.join(map(str, f))}" for f in head["finish"]]
     motion = head.get("motion_bytes", b"")
-    total = head["sum"] if keep_sum else f"{fnv64(desc + enc + hashes + motion):016x}"
+    careers = head.get("career_bytes", b"")       # round K3: version 3's
+    total = head["sum"] if keep_sum else f"{fnv64(desc + enc + hashes + motion + careers):016x}"
     lines += [f"hash_every {head['hash_every']}", f"hashes {len(hashes) // 8}"]
     if head["ssx3inputlog"] != "1":     # version 2 (round RP1)
         lines += [f"hash_version {head.get('hash_version', '1 1')}", f"motion {len(motion) // 8}"]
+    lines += [f"career {' '.join(map(str, c))}" for c in head.get("career", [])]
     lines += [f"desc {len(desc)}", f"frames {len(enc)}", f"sum {total}", "."]
     with open(path, "wb") as f:
-        f.write(("\n".join(lines) + "\n").encode("ascii") + desc + enc + hashes + motion)
+        f.write(("\n".join(lines) + "\n").encode("ascii") + desc + enc + hashes + motion + careers)
 
 
 # ---- the re-run ------------------------------------------------------------------------------------------------------

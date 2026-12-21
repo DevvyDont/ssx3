@@ -166,6 +166,72 @@ extern "C" int PcInputLogDecode(const unsigned char* in, long n, int ticks, int 
     return x == total;
 }
 
+extern "C" long PcInputLogEncodeBytes(const unsigned char* in, long n, unsigned char* out)
+{
+    long o = 0, i = 0, lit = 0;     // as PcInputLogEncode, over plain bytes
+    while (i <= n) {
+        long r = 0;
+        if (i < n) {
+            r = 1;
+            while (i + r < n && in[i + r] == in[i]) {
+                r++;
+            }
+        }
+        if (r >= 3 || i == n) {
+            if (i > lit) {
+                o = PutToken(out, o, (unsigned long)(i - lit) << 1);
+                for (long x = lit; x < i; x++, o++) {
+                    if (out) {
+                        out[o] = in[x];
+                    }
+                }
+            }
+            if (i == n) {
+                break;
+            }
+            o = PutToken(out, o, ((unsigned long)r << 1) | 1);
+            if (out) {
+                out[o] = in[i];
+            }
+            o++;
+            lit = i + r;
+        }
+        i += r;
+    }
+    return o;
+}
+
+extern "C" int PcInputLogDecodeBytes(const unsigned char* in, long n, unsigned char* out, long want)
+{
+    long p = 0, x = 0;
+    while (p < n) {
+        unsigned long v = 0;
+        int shift = 0;
+        unsigned char b;
+        do {
+            if (p >= n || shift > 56) {
+                return 0;
+            }
+            b = in[p++];
+            v |= (unsigned long)(b & 0x7F) << shift;
+            shift += 7;
+        } while (b & 0x80);
+        const long len = (long)(v >> 1);
+        if (len <= 0 || x + len > want || (v & 1 ? p + 1 : p + len) > n) {
+            return 0;
+        }
+        if (v & 1) {
+            memset(out + x, in[p], (size_t)len);
+            p++;
+        } else {
+            memcpy(out + x, in + p, (size_t)len);
+            p += len;
+        }
+        x += len;
+    }
+    return x == want;
+}
+
 extern "C" int PcInputLogBlankNames(const char* desc, char* out, int size)
 {
     int n = 0;
@@ -204,15 +270,26 @@ extern "C" int PcInputLogWrite(const char* path, const PcInputLog* log, long* by
     const long encN = PcInputLogEncode(log->frames, log->ticks, log->slots, NULL);
     const int v1 = log->version == 1 && !log->motion;   // round RP1: a version 1 file (the self test's old log)
     const int motionN = log->motion ? log->numHashes : 0;    // round RP1: version 2's motion hashes
+    const int careers = v1 ? 0 : log->numCareers;          // round K3: version 3's careers
+    long carN[kNetMaxSlots], carAll = 0;
+    for (int i = 0; i < careers; i++) {
+        carN[i] = PcInputLogEncodeBytes(log->career[i], log->careerLen[i], NULL);
+        carAll += carN[i];
+    }
+    unsigned char* car = (unsigned char*)malloc((size_t)carAll + 1);
     unsigned char* enc = (unsigned char*)malloc((size_t)encN + 1);
     unsigned char* hb = (unsigned char*)calloc((size_t)(log->numHashes + motionN) + 1, 8);
     FILE* f;
     int ok;
-    if (!enc || !hb) {
+    if (!enc || !hb || !car) {
         free(enc);
         free(hb);
+        free(car);
         snprintf(err, (size_t)errSize, "out of memory");
         return 0;
+    }
+    for (long i = 0, at = 0; i < careers; i++) {
+        at += PcInputLogEncodeBytes(log->career[i], log->careerLen[i], car + at);
     }
     PcInputLogEncode(log->frames, log->ticks, log->slots, enc);
     for (int k = 0; k < log->numHashes + motionN; k++) {
@@ -225,9 +302,10 @@ extern "C" int PcInputLogWrite(const char* path, const PcInputLog* log, long* by
     uint64_t sum = PcInputLogFnv64(log->desc, log->descLen, kFnvBasis);
     sum = PcInputLogFnv64(enc, encN, sum);
     sum = PcInputLogFnv64(hb, hbN, sum);
+    sum = PcInputLogFnv64(car, carAll, sum);
     h.n = 0;
     Add(&h, "ssx3inputlog %d\nbuild %s\nbuild_id %08x\ndata %08x\ntables %08x\nepoch %s\nslots %d\nticks %d\nheats %d",
-        v1 ? 1 : kPcInputLogVersion, log->build[0] ? log->build : "-", log->buildId, log->dataHash, log->tablesHash,
+        v1 ? 1 : careers ? 3 : 2, log->build[0] ? log->build : "-", log->buildId, log->dataHash, log->tablesHash,
         log->epoch[0] ? log->epoch : "-", log->slots, log->ticks, log->heats);
     for (int i = 0; i < log->heats && i < kPcInputLogHeats; i++) {
         Add(&h, " %d", log->heatFirst[i]);
@@ -241,21 +319,25 @@ extern "C" int PcInputLogWrite(const char* path, const PcInputLog* log, long* by
     if (!v1) {
         Add(&h, "hash_version %d %d\nmotion %d\n", log->hashVersion, log->motionVersion, motionN);
     }
+    for (int i = 0; i < careers; i++) {
+        Add(&h, "career %d %d %ld\n", log->careerSlot[i], log->careerLen[i], carN[i]);
+    }
     Add(&h, "desc %d\nframes %ld\nsum %016llx\n.\n", log->descLen, encN, (unsigned long long)sum);
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
     f = h.n < (int)sizeof h.buf ? fopen(tmp, "wb") : NULL;
     ok = f && Put(f, h.buf, (size_t)h.n) && Put(f, log->desc, (size_t)log->descLen) && Put(f, enc, (size_t)encN)
-         && Put(f, hb, (size_t)hbN);
+         && Put(f, hb, (size_t)hbN) && Put(f, car, (size_t)carAll);
     ok = f && fclose(f) == 0 && ok;
     free(enc);
     free(hb);
+    free(car);
     if (!ok || !MoveOver(tmp, path)) {
         remove(tmp);
         snprintf(err, (size_t)errSize, "cannot write %s", path);
         return 0;
     }
     if (bytes) {
-        *bytes = h.n + log->descLen + encN + hbN;
+        *bytes = h.n + log->descLen + encN + hbN + carAll;
     }
     return 1;
 }
@@ -266,6 +348,9 @@ extern "C" void PcInputLogFree(PcInputLog* log)
     free(log->motion);
     free(log->desc);
     free(log->frames);
+    for (int i = 0; i < log->numCareers && i < kNetMaxSlots; i++) {
+        free(log->career[i]);
+    }
     memset(log, 0, sizeof *log);
 }
 
@@ -287,6 +372,7 @@ extern "C" int PcInputLogRead(const char* path, PcInputLog* log, char* err, int 
     char line[256];
     long encN = -1;
     int version = -1, hashes = -1, descN = -1, motionN = 0, ok = 1;
+    long carN[kNetMaxSlots], carAll = 0;   // round K3: version 3's careers, coded
     unsigned long long sum = 0;
     unsigned char* enc = NULL;
     unsigned char* hb = NULL;
@@ -345,6 +431,16 @@ extern "C" int PcInputLogRead(const char* path, PcInputLog* log, char* err, int 
             ok = sscanf(line + m, "%d %d", &log->hashVersion, &log->motionVersion) == 2;    // round RP1 (version 2)
         } else if (!strcmp(key, "motion")) {
             ok = sscanf(line + m, "%d", &motionN) == 1 && motionN >= 0 && motionN <= 4000000;
+        } else if (!strcmp(key, "career")) {     // round K3 (version 3)
+            const int i = log->numCareers;
+            ok = i < kNetMaxSlots
+                 && sscanf(line + m, "%d %d %ld", &log->careerSlot[i], &log->careerLen[i], &carN[i]) == 3
+                 && log->careerSlot[i] >= 0 && log->careerSlot[i] < kNetMaxSlots && log->careerLen[i] > 0
+                 && log->careerLen[i] <= kPcInputLogCareerMax && carN[i] > 0 && carN[i] <= 2L * kPcInputLogCareerMax;
+            if (ok) {
+                carAll += carN[i];
+                log->numCareers++;
+            }
         } else if (!strcmp(key, "desc")) {
             ok = sscanf(line + m, "%d", &descN) == 1 && descN >= 0 && descN < kNetMaxDesc;
         } else if (!strcmp(key, "frames")) {
@@ -362,6 +458,9 @@ extern "C" int PcInputLogRead(const char* path, PcInputLog* log, char* err, int 
     if (ok && version < 2 && (motionN || log->hashVersion || log->motionVersion)) {
         ok = 0;                     // (version 1 has neither: a changed header)
     }
+    if (ok && version < 3 && log->numCareers) {
+        ok = 0;                     // (careers are version 3's)
+    }
     if (ok && motionN && motionN != hashes) {
         ok = 0;                     // round RP1: a motion hash for each state hash, or none
     }
@@ -369,7 +468,13 @@ extern "C" int PcInputLogRead(const char* path, PcInputLog* log, char* err, int 
     if (!ok || log->slots < 0 || log->ticks < 0 || hashes < 0 || descN < 0 || encN < 0) {
         snprintf(err, (size_t)errSize, "the header is not an input log's (line \"%.60s\")", line);
         fclose(f);
+        log->numCareers = 0;
         return 0;
+    }
+    unsigned char* car = (unsigned char*)malloc((size_t)carAll + 1);
+    for (int i = 0; i < log->numCareers; i++) {
+        log->career[i] = (unsigned char*)malloc((size_t)log->careerLen[i]);
+        ok = ok && log->career[i];
     }
     log->numHashes = hashes;
     log->descLen = descN;
@@ -380,9 +485,9 @@ extern "C" int PcInputLogRead(const char* path, PcInputLog* log, char* err, int 
     log->motion = motionN ? (uint64_t*)calloc((size_t)motionN + 1, sizeof *log->motion) : NULL;
     log->frames = (PcNetFrameRec*)calloc((size_t)log->ticks + 1, sizeof *log->frames);
     const size_t hbN = 8 * (size_t)(hashes + motionN);
-    ok = log->desc && enc && hb && log->hashes && log->frames && (!motionN || log->motion)
+    ok = ok && car && log->desc && enc && hb && log->hashes && log->frames && (!motionN || log->motion)
          && fread(log->desc, 1, (size_t)descN, f) == (size_t)descN && fread(enc, 1, (size_t)encN, f) == (size_t)encN
-         && fread(hb, 1, hbN, f) == hbN && fgetc(f) == EOF;
+         && fread(hb, 1, hbN, f) == hbN && fread(car, 1, (size_t)carAll, f) == (size_t)carAll && fgetc(f) == EOF;
     fclose(f);
     if (!ok) {
         snprintf(err, (size_t)errSize, "the payload's size is not the header's (a cut or a changed file)");
@@ -390,6 +495,7 @@ extern "C" int PcInputLogRead(const char* path, PcInputLog* log, char* err, int 
         uint64_t s = PcInputLogFnv64(log->desc, descN, kFnvBasis);
         s = PcInputLogFnv64(enc, encN, s);
         s = PcInputLogFnv64(hb, (long)hbN, s);
+        s = PcInputLogFnv64(car, carAll, s);
         if (s != sum) {
             ok = 0;
             snprintf(err, (size_t)errSize, "the payload's sum is %016llx, the header's %016llx: the log was changed "
@@ -398,6 +504,12 @@ extern "C" int PcInputLogRead(const char* path, PcInputLog* log, char* err, int 
             ok = 0;
             snprintf(err, (size_t)errSize, "the frames' encoding does not hold %d ticks of %d slots", log->ticks,
                      log->slots);
+        }
+        for (long i = 0, at = 0; ok && i < log->numCareers; at += carN[i], i++) {
+            if (!PcInputLogDecodeBytes(car + at, carN[i], log->career[i], log->careerLen[i])) {
+                ok = 0;
+                snprintf(err, (size_t)errSize, "career %ld's coding does not hold its %d bytes", i, log->careerLen[i]);
+            }
         }
     }
     for (int k = 0; ok && k < hashes + motionN; k++) {
@@ -413,6 +525,7 @@ extern "C" int PcInputLogRead(const char* path, PcInputLog* log, char* err, int 
     }
     free(enc);
     free(hb);
+    free(car);
     if (!ok) {
         PcInputLogFree(log);
     }

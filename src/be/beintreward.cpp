@@ -2656,8 +2656,10 @@ void cBERewardInterface::calculateUserTrackMedalRewards(int profile, int charID,
         int kind = gMedalsInfo_1591E8[group][tier][i].kind;
         int track = gMedalsInfo_1591E8[group][tier][i].track;
         if (track == kMEDALSINFO_END) {
+            PC_HOOK(career_rand, profile, 1); // PC: an online career's message pick: its stream (pc/ctm)
             if (cBELibrary_raceDB_1591E8.cGamePath == 0)
                 queueForeshadowMessage(group);
+            PC_HOOK(career_rand, profile, 0);
             break;
         }
         if ((unsigned int)(track - 4) < 2) {
@@ -2671,8 +2673,10 @@ void cBERewardInterface::calculateUserTrackMedalRewards(int profile, int charID,
             if (!this->isBetterMedal(-1, this->getTrackMedal(profile, charID,
                     track, kind))) {
                 if (!any) {
+                    PC_HOOK(career_rand, profile, 1); // PC: an online career's message pick: its stream (pc/ctm)
                     if (cBELibrary_raceDB_1591E8.cGamePath == 0)
                         queueForeshadowMessage(group);
+                    PC_HOOK(career_rand, profile, 0);
                     okA = 0;
                     okB = 0;
                 }

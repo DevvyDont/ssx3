@@ -83,6 +83,7 @@
 #include "match.h"
 #include "race.h"
 #include "rollback.h"
+#include "../ctm/event.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" int atoi(const char* s);
@@ -572,13 +573,20 @@ extern "C" void PcNetMatchLoad(const PcRaceDesc* d)
         HostLog("match", "the descriptor's end: the host's end at race tick %d (a test stand-in)", sCfg.endAt);
 }
 
+// Round K3: a career event segment's heats are the career's own (pc/ctm/event.cpp): the session's functions below
+// answer from there while one runs (its descriptor has no match lines: this module stays off).
+
 extern "C" int PcNetMatchHeats(void)
 {
+    if (PcCtmEventOn())
+        return PcCtmEventHeats();
     return PcRaceActive() ? sCfg.heats : 0;
 }
 
 extern "C" int PcNetMatchHeat(void)
 {
+    if (PcCtmEventOn())
+        return PcCtmEventHeat();
     return PcRaceActive() ? sSim.heat : 0;
 }
 
@@ -736,6 +744,8 @@ extern "C" void PcNetMatchTickEnd(struct cGame* game)
 
 extern "C" int PcNetMatchHold(struct cGame* game)
 {
+    if (PcCtmEventOn())
+        return PcCtmEventHold(game);            // round K3: a career event's next heat (pc/ctm/event.cpp)
     if (!sSim.on || sSim.endTick < 0 || sSim.heat >= sCfg.heats || !game || sSim.ended)
         return 0;
     if (PcRaceTick() <= sSim.endTick)
@@ -800,6 +810,8 @@ extern "C" int PcNetMatchHold(struct cGame* game)
 
 extern "C" unsigned long long PcNetMatchCardDueNs(void)
 {
+    if (PcCtmEventOn())
+        return PcCtmEventCardDueNs();
     return sSim.on && sCfg.cardNs && !sSim.ended ? sCfg.cardNs + (unsigned long long)sCfg.cardMs * 1000000ull : 0;
 }
 
@@ -810,22 +822,30 @@ extern "C" int PcNetMatchCardShown(void)
 
 extern "C" int PcNetMatchHeatBase(void)
 {
+    if (PcCtmEventOn())
+        return PcCtmEventHeatBase();
     return sSim.on && sSim.heat > 1 ? sSim.base : 0;
 }
 
 extern "C" int PcNetMatchBetweenHeats(void)
 {
+    if (PcCtmEventOn())
+        return PcCtmEventBetweenHeats();
     return sSim.on && sSim.endTick >= 0 && sSim.heat < sCfg.heats && !sSim.ended && PcRaceActive()
            && PcRaceTick() > sSim.endTick;
 }
 
 extern "C" int PcNetMatchLockFrom(void)
 {
+    if (PcCtmEventOn())
+        return PcCtmEventLockFrom();
     return sSim.on && sSim.endTick >= 0 && sSim.heat < sCfg.heats && !sSim.ended ? sSim.endTick + 1 : -1;
 }
 
 extern "C" int PcNetMatchNextHeat(void)
 {
+    if (PcCtmEventOn())
+        return PcCtmEventNextHeat();
     return sSim.on && PcRaceActive() ? sSim.heat : 0;
 }
 

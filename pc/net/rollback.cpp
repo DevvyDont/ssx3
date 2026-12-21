@@ -122,6 +122,7 @@
 #include "../../host/plat/eekernel.h"
 #include "../../host/plat/hostlog.h"
 #include "../ctm/ctm.h"
+#include "../ctm/event.h"
 #include "../ctm/world.h"
 #include "../tracks/sim.h"
 #include "format.h"
@@ -578,6 +579,8 @@ void BuildRanges(cGame* game)
     AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "career");
     PcCtmWorldRollRange(&lo, &hi);          // round K2: a career world segment's pools, location, boundary (pc/ctm)
     AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "career world");
+    PcCtmEventRollRange(&lo, &hi);          // round K3: a career event segment's heats (pc/ctm/event.cpp)
+    AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "career event");
     s.setBytes = s.setPages = 0;
     for (i = 0; i < s.nset; i++) {
         s.tracked[i][0] = s.set[i].lo & ~(kPage - 1u);

@@ -63,6 +63,7 @@
 #include "ai/ridermetrix.h"
 #include "input/input.h"
 #include "main/game.h"
+#include "main/gamemode.h"
 #include "main/gamestate.h"
 #include "main/sectionman.h"
 #include "replay/replay.h"
@@ -1592,6 +1593,16 @@ extern "C" int PcHook_freeroam_paths(int section)
  */
 extern "C" void PcHook_freeroam_track_start(int* next, int* startup)
 {
+    if (PcCtmEventOn() && next && startup && *next == kGFSM_Riding) {
+        // round K3 (pc/ctm/event.cpp): a career event segment starts its event as the event's gate does offline
+        // (cSectionMan::eventbegin: cGame::setState(kGFSM_EventStart, 1, 0)), on the handler its load set up
+        *next = kGFSM_EventStart;
+        *startup = 1;
+        const cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
+        HostLog("freeroam", "a career event: the track start goes on to the event start (start flag 1, as the "
+                "event's gate); handler %d, heat %d", gm ? gm->iCurrModeHandler : -1, gm ? gm->iNextHeat : -1);
+        return;
+    }
     if (!PcNetFreeRideOn() || !(Course() || PcCtmWorldOn()) || !next || !startup || *next != kGFSM_Riding)
         return;                 // (round K2: a career world segment's station start, the lodge door, likewise)
     *next = kGFSM_EventStart;

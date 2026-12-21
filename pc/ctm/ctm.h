@@ -64,6 +64,17 @@ void PcCtmSegmentEnd(const char* why);
 void PcCtmRollRange(unsigned int* lo, unsigned int* hi);
 /** The state hash's career word (pc/net/statehash.cpp, the clock group): 0 when off (no change to any race). */
 unsigned int PcCtmSimHash(void);
+/**
+ * Round K3, the input log's careers (CTM3_TECH.md 7.3, pc/net/inputlog.h version 3): slot @p slot's career file as
+ * the segment pinned it (the bytes as read), in @p data. @return its size, or 0 (no career pinned in that slot)
+ */
+int PcCtmCareerFile(int slot, const unsigned char** data);
+/**
+ * Round K3: a re-run's career (SSX3_NET_REPLAY: the log's bytes, pc/net/netgame.cpp ReplayOpen) for slot @p slot,
+ * kept (copied) for the segment's load, which takes it in place of SSX3_CAREER_DIR's file (its hash still the
+ * descriptor's). @return 1, or 0 (too large)
+ */
+int PcCtmProvide(int slot, const unsigned char* data, int size);
 
 #ifdef __cplusplus
 }

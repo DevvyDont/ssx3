@@ -42,10 +42,12 @@
 
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/savefs.h"
+#include "../net/inputlog.h"
 #include "../net/race.h"
 #include "../net/rollback.h"
 #include "ctm.h"
 #include "record.h"
+#include "event.h"
 #include "world.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
@@ -123,6 +125,18 @@ struct Cfg {
     int award[kAwardTests][2];      ///< each: the segment tick, the award (tAwardID)
 };
 Cfg sCfg;
+
+/**
+ * Round K3: each slot's career file as pinned (the input log's version 3 carries them) and a re-run's careers from its
+ * log (PcCtmProvide: taken in place of SSX3_CAREER_DIR's files). Heap blocks of kPcCtmFileMax; sizes 0: none.
+ */
+struct Files {
+    unsigned char* pinned[kCareers];
+    unsigned int pinnedSize[kCareers];
+    unsigned char* given[kCareers];
+    unsigned int givenSize[kCareers];
+};
+Files sFiles;
 
 /** The player's own save, built for the card while a segment runs (career_save; Heap). */
 unsigned char* sOwnSave;
@@ -268,6 +282,30 @@ int FitsDisc(const PcCtmCareer* c, int p, char* err, int errSize)
 }
 
 /** Reads, checks and pins slot @p slot's career (hash @p want) into profile @p p. Stops the process on a failure. */
+/**
+ * Round K3: a re-run (SSX3_NET_REPLAY, the server's offline replay: tools/online/inputlog_check.py) takes its careers
+ * from the input log itself (version 3's career lines), read here at the race's load: the server's replay opens its
+ * log at the barrier, after the records are pinned. A log with no careers leaves SSX3_CAREER_DIR's files (a log of
+ * version 2); a log that does not read leaves the pin to fail (the replay's own open then refuses it).
+ */
+void ReplayCareers(void)
+{
+    const char* path = getenv("SSX3_NET_REPLAY");
+    if (!path || !*path)
+        return;
+    static PcInputLog sLog;     // (its arrays on the heap: PcInputLogFree)
+    char err[200];
+    if (!PcInputLogRead(path, &sLog, err, (int)sizeof err)) {
+        HostLog("ctm", "the re-run's input log does not read (%s): no careers from it", err);
+        return;
+    }
+    for (int i = 0; i < sLog.numCareers; i++)
+        if (!PcCtmProvide(sLog.careerSlot[i], sLog.career[i], sLog.careerLen[i]))
+            HostFatal("ctm", "the input log's career of slot %d (%d bytes) cannot be kept", sLog.careerSlot[i],
+                      sLog.careerLen[i]);
+    PcInputLogFree(&sLog);
+}
+
 void Pin(int p, int slot, int character, const unsigned char want[kPcCtmHashBytes])
 {
     char hex[65], path[kSaveFsPathMax + 80], err[256];
@@ -275,12 +313,26 @@ void Pin(int p, int slot, int character, const unsigned char want[kPcCtmHashByte
     snprintf(path, sizeof path, "%s" SAVEFS_SEP "%s.ssx3car", Where(), hex);
     unsigned char* data = 0;
     unsigned int n = 0;
-    if (SaveFsReadAll(path, &data, &n) != 0)
+    if (sFiles.givenSize[p]) {                  // round K3: a re-run's career, from its input log
+        snprintf(path, sizeof path, "the input log's career of slot %d", slot);
+        n = sFiles.givenSize[p];
+        data = (unsigned char*)malloc(n);
+        if (data)
+            memcpy(data, sFiles.given[p], n);
+    } else if (SaveFsReadAll(path, &data, &n) != 0) {
         HostFatal("ctm", "slot %d's career %.12s: no career file %s (%s): stopped, no other career may ride", slot,
                   hex, path, SaveFsError());
+    }
+    if (!data)
+        HostFatal("ctm", "slot %d's career %.12s: out of memory: stopped", slot, hex);
     PcCtmCareer& c = sCfg.career[p];
     PcCtmCommitInfo info;
     const int ok = PcCtmFileParse(data, n, &c, &info, err, sizeof err);
+    sFiles.pinnedSize[p] = 0;                   // round K3: kept for the input log (version 3)
+    if (ok && n <= kPcCtmFileMax && Heap((void**)&sFiles.pinned[p], kPcCtmFileMax)) {
+        memcpy(sFiles.pinned[p], data, n);
+        sFiles.pinnedSize[p] = n;
+    }
     free(data);
     if (!ok)
         HostFatal("ctm", "slot %d's career file %s: %s: stopped", slot, path, err);
@@ -432,9 +484,11 @@ extern "C" int PcCtmCheck(const PcRaceDesc* d, char* err, int errSize)
         }
         return 1;
     }
-    if (d->gamePath != 0 || !d->fr.on || d->humans != 1 || d->statsMax) {
+    if (!d->fr.on && !PcCtmEventCheck(d, err, errSize))
+        return 0;                               // round K3: an event segment (pc/ctm/event.cpp)
+    if (d->fr.on && (d->gamePath != 0 || d->humans != 1 || d->statsMax)) {
         snprintf(err, (size_t)errSize, "career 1: a world segment of one human so far (path 0, freeride 1, humans 1, "
-                 "stats_max 0; events: round K3, co-op: round K9): path %d, freeride %d, humans %d, stats_max %d",
+                 "stats_max 0; co-op: round K9): path %d, freeride %d, humans %d, stats_max %d",
                  d->gamePath, d->fr.on, d->humans, d->statsMax);
         return 0;
     }
@@ -461,6 +515,8 @@ extern "C" void PcCtmLoad(const PcRaceDesc* d)
     sCfg.on = 0;
     sCfg.ended = 0;
     PcCtmWorldBegin(0, 0, -1);
+    PcCtmEventBegin(0);
+    sFiles.pinnedSize[0] = sFiles.pinnedSize[1] = 0;
     if (!d->ctm.on)
         return;
     sCfg.interval = d->ctm.commitTicks ? d->ctm.commitTicks : kPcCtmCommitDefault;
@@ -488,17 +544,26 @@ extern "C" void PcCtmLoad(const PcRaceDesc* d)
     }
     Heap((void**)&sCfg.career, kCareers * sizeof(PcCtmCareer));
     Heap((void**)&sCfg.commit, kPcCtmFileMax);
+    ReplayCareers();
     for (int i = 0; i < d->humans && i < kCareers; i++)
         Pin(i, i, d->slot[i].character, d->ctm.rec[i]);
     sSim.on = 1;
     sSim.cur = -1;
-    sSim.nextCommit = sCfg.interval;
+    sSim.nextCommit = d->fr.on ? sCfg.interval : 0x7FFFFFFF;    // (round K3: an event commits at its end only)
     sSim.startAi = -1;
     sSim.last = -1;
     sCfg.on = 1;
-    HostLog("ctm", "career segment: %d career(s), a commit every %d ticks and at the end; %s", d->humans,
-            sCfg.interval, sCfg.writer ? "this process writes the commit files" : "a client: commit hashes only");
+    for (int i = 0; i < kCareers; i++) {
+        sFiles.givenSize[i] = 0;                // (a re-run's careers serve one load)
+    }
+    if (d->fr.on)
+        HostLog("ctm", "career segment: %d career(s), a commit every %d ticks and at the end; %s", d->humans,
+                sCfg.interval, sCfg.writer ? "this process writes the commit files" : "a client: commit hashes only");
+    else
+        HostLog("ctm", "career segment: %d career(s), a commit at the event's end; %s", d->humans,
+                sCfg.writer ? "this process writes the commit files" : "a client: commit hashes only");
     PcCtmWorldBegin(d->fr.on, d->humans, d->location);  // round K2: the world segment's career parts (world.cpp)
+    PcCtmEventBegin(d);                                 // round K3: an event segment's heats and end (event.cpp)
 }
 
 extern "C" int PcCtmOn(void)
@@ -508,15 +573,19 @@ extern "C" int PcCtmOn(void)
 
 extern "C" void PcCtmTickEnd(struct cGame* game)
 {
+    PcCtmEventDiag(game);                       // round K3: SSX3_CTM_EVENT_LOG (a test's log, offline careers too)
     if (!sCfg.on || sCfg.ended)
         return;
     if (!game || !game->AI || PcRaceTick() < 0)
         return;                                 // (from the barrier on: the race layer's first shared tick)
     if (sSim.startAi < 0)
         sSim.startAi = game->AI->AITick;        // (the game's clock, rolled back with the game: the event timer does
-    const int tick = game->AI->AITick - sSim.startAi;   // not run in a free ride)
+    int tick = game->AI->AITick - sSim.startAi; // not run in a free ride)
+    if (PcCtmEventOn())
+        tick = PcRaceTick();                    // round K3: an event's heats restart the AI's clock; race ticks run on
     sSim.last = tick;
     PcCtmWorldTickEnd(game);                    // round K2: the rider's location start, as offline (world.cpp)
+    PcCtmEventTickEnd(game);                    // round K3: an event segment's heat ends (event.cpp)
     if (tick == sCfg.guardTick && !PcRollbackResimulating())
         Guards();
     for (int i = 0; i < sCfg.awards; i++)
@@ -552,6 +621,8 @@ extern "C" void PcCtmSegmentEnd(const char* why)
         return;
     sCfg.ended = 1;
     sSim.seq++;
+    PcCtmEventEnd();                            // round K3: an event segment's outcome (event.cpp; logged)
+    why = PcCtmEventWhy(why);
     for (int p = 0; p < kCareers; p++)
         if (sCfg.slot[p] >= 0)
             Commit(p, kPcCtmKindEnd, sSim.last, why);
@@ -582,10 +653,34 @@ extern "C" unsigned int PcCtmSimHash(void)
         h = (h ^ sSim.draws[p]) * 16777619u;
     }
     h = PcCtmWorldHash(h);                      // round K2: the world segment's location, pools, boundary
+    h = PcCtmEventHash(h);                      // round K3: an event segment's heats
     h = (h ^ sSim.seq) * 16777619u;
     h = (h ^ (unsigned int)sSim.nextCommit) * 16777619u;
     h = (h ^ (unsigned int)sSim.startAi) * 16777619u;
     return h | 1u;
+}
+
+extern "C" int PcCtmCareerFile(int slot, const unsigned char** data)
+{
+    for (int p = 0; p < kCareers; p++)
+        if (sCfg.slot[p] == slot && sFiles.pinnedSize[p]) {  // (after the end too: the log at the session's end)
+            *data = sFiles.pinned[p];
+            return (int)sFiles.pinnedSize[p];
+        }
+    *data = 0;
+    return 0;
+}
+
+extern "C" int PcCtmProvide(int slot, const unsigned char* data, int size)
+{
+    if (slot < 0 || slot >= kCareers || size <= 0 || size > kPcCtmFileMax || !data
+        || !Heap((void**)&sFiles.given[slot], kPcCtmFileMax))
+        return 0;
+    memcpy(sFiles.given[slot], data, (size_t)size);
+    sFiles.givenSize[slot] = (unsigned int)size;
+    HostLog("ctm", "slot %d's career: %d bytes from the input log (a re-run: in place of SSX3_CAREER_DIR's file)", slot,
+            size);
+    return 1;
 }
 
 /**

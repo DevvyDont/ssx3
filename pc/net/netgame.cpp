@@ -789,10 +789,19 @@ void WriteInputLog(const char* when)
     }
     L.desc = desc;
     L.descLen = (int)strlen(desc);
+    for (int i = 0; i < L.slots && i < kNetMaxSlots; i++) {
+        const unsigned char* car = NULL;            // round K3: a career segment's careers (version 3)
+        const int n = PcCtmCareerFile(i, &car);
+        if (n > 0) {
+            L.careerSlot[L.numCareers] = i;
+            L.careerLen[L.numCareers] = n;
+            L.career[L.numCareers++] = (unsigned char*)car;
+        }
+    }
     if (PcInputLogWrite(sLog.path, &L, &bytes, err, (int)sizeof err)) {
         fprintf(stderr, "[net] server: the input log (%s): %d ticks of %d human slot(s), %d heat(s), %d crossing(s), "
-                "%ld bytes (the frames raw %ld) in %s\n", when, L.ticks, L.slots, L.heats, L.numFinish, bytes,
-                (long)L.ticks * L.slots * kPcInputLogColumns, sLog.path);
+                "%d career(s), %ld bytes (the frames raw %ld) in %s\n", when, L.ticks, L.slots, L.heats, L.numFinish,
+                L.numCareers, bytes, (long)L.ticks * L.slots * kPcInputLogColumns, sLog.path);
     } else {
         fprintf(stderr, "[net] server: the input log (%s): %s\n", when, err);
     }
@@ -871,9 +880,9 @@ void ReplayOpen(const PcNetServerCfg* cfg)
     sLog.firstBad = -1;
     g.pump = 0;
     PcRollbackGateOnly();           // the server's results gate (finish + 32), as Open's
-    fprintf(stderr, "[replay] %s: %d ticks of %d human slot(s), %d heat(s), %d crossing(s), %d hashes; build %s, "
-            "data %08x, epoch %s\n", sLog.replay, L->ticks, L->slots, L->heats, L->numFinish, L->numHashes, L->build,
-            L->dataHash, L->epoch);
+    fprintf(stderr, "[replay] %s: %d ticks of %d human slot(s), %d heat(s), %d crossing(s), %d hashes, %d career(s); "
+            "build %s, data %08x, epoch %s\n", sLog.replay, L->ticks, L->slots, L->heats, L->numFinish, L->numHashes,
+            L->numCareers, L->build, L->dataHash, L->epoch);
     if (L->buildId != cfg->buildId) {
         sLog.byMotion = L->motion && L->motionVersion == kMotionHashVersion;
         fprintf(stderr, "[replay] another build's log (SSX3_NET_REPLAY_ANY_BUILD; this server is build %s): %s\n",

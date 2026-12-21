@@ -1192,11 +1192,32 @@ void TestInputLog(void)
           && R.desc && !strcmp(R.desc, desc) && R.frames && !memcmp(R.frames[1234].pad, fr[1234].pad,
                                                                      sizeof fr[0].pad),
           "input log: the file does not give back what was written");
-    CHECK(R.version == kPcInputLogVersion && R.hashVersion == kStateHashVersion
+    CHECK(R.version == 2 && R.numCareers == 0 && R.hashVersion == kStateHashVersion
           && R.motionVersion == kMotionHashVersion && R.motion
           && !memcmp(R.motion, motion, sizeof(uint64_t) * (size_t)L.numHashes),
           "input log: version 2's motion hashes do not come back");
     PcInputLogFree(&R);
+    {
+        // round K3: version 3's careers (a career file's runs of zeros, a literal stretch, a run at the very end)
+        static unsigned char car[2][9000];
+        for (k = 0; k < 9000; k++) {
+            car[0][k] = k < 128 ? (unsigned char)Mix((uint32_t)k) : k % 977 == 0 ? (unsigned char)k : 0;
+            car[1][k] = k > 8990 ? 0x5a : (unsigned char)(k * 7);
+        }
+        L.numCareers = 2;
+        L.careerSlot[0] = 0, L.careerLen[0] = 9000, L.career[0] = car[0];
+        L.careerSlot[1] = 1, L.careerLen[1] = 8999, L.career[1] = car[1];
+        long coded = 0;
+        CHECK(PcInputLogWrite(path, &L, &coded, err, (int)sizeof err), "input log: careers not written: %s", err);
+        CHECK(PcInputLogRead(path, &R, err, (int)sizeof err), "input log: careers not read: %s", err);
+        CHECK(R.version == 3 && R.numCareers == 2 && R.careerSlot[1] == 1 && R.careerLen[0] == 9000
+              && R.careerLen[1] == 8999 && !memcmp(R.career[0], car[0], 9000) && !memcmp(R.career[1], car[1], 8999)
+              && R.motion && R.frames && !memcmp(R.frames[1234].pad, fr[1234].pad, sizeof fr[0].pad),
+              "input log: version 3's careers do not come back");
+        fprintf(stderr, "[selftest] input log: two careers (9,000 and 8,999 bytes): the file %ld bytes\n", coded);
+        PcInputLogFree(&R);
+        L.numCareers = 0;
+    }
     // round RP1: a version 1 file (no motion hashes, no hash versions) still reads
     L.version = 1;
     L.motion = NULL;
@@ -1232,10 +1253,10 @@ void TestInputLog(void)
           "taken (%s)", err);
     f = fopen(path, "wb");
     if (f) {
-        fputs("ssx3inputlog 3\nslots 1\nticks 0\nhashes 0\ndesc 0\nframes 0\nsum 0\n.\n", f);
+        fputs("ssx3inputlog 4\nslots 1\nticks 0\nhashes 0\ndesc 0\nframes 0\nsum 0\n.\n", f);
         fclose(f);
     }
-    CHECK(!PcInputLogRead(path, &R, err, (int)sizeof err) && strstr(err, "version"), "input log: version 3 is "
+    CHECK(!PcInputLogRead(path, &R, err, (int)sizeof err) && strstr(err, "version"), "input log: version 4 is "
           "taken (%s)", err);
     remove(path);
     free(fr), free(back), free(hashes), free(motion);

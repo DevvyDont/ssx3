@@ -1613,7 +1613,9 @@ extern "C" void PcRaceHeatEndSign(struct cGame* game)
     }
 }
 
-extern "C" int PcRaceHeatRestart(struct cGame* game, int heat, int base)
+namespace {
+/** PcRaceHeatRestart's and PcRaceCareerHeatRestart's restart (@p career 1: a career event's, for the log). */
+int HeatRestart(struct cGame* game, int heat, int base, int career)
 {
     s.phase = kLoading;
     s.started = 0;
@@ -1633,7 +1635,8 @@ extern "C" int PcRaceHeatRestart(struct cGame* game, int heat, int base)
     PcNetDropInReset();
     SetPadHold(s.desc.intro);
     PcPreRaceBegin(s.desc.intro && s.local >= 0);
-    HostLog("race", "heat %d: the event restarts (cGame::restart); its first race tick will be %d", heat, base);
+    HostLog("race", "heat %d: the event restarts (%s); its first race tick will be %d", heat,
+            career ? "cGame::restart: the career handler's next heat and its line-up" : "cGame::restart", base);
     // (the hub's DROPIN_HEATS_MARK, tools/online/hub_stub.py, is the Race's "every heat drops in" below)
     if (s.dropIn == kDropInLater && PcRaceDropInTrick())    // round DT: the backcountry's trick event, no gate
         HostLog("race", "drop-in: heat %d of the trick event: its riders held in the air above their spots from the "
@@ -1642,10 +1645,33 @@ extern "C" int PcRaceHeatRestart(struct cGame* game, int heat, int base)
         HostLog("race", "drop-in: every heat drops in (round HB4): heat %d's riders held in the air above their spots "
                 "from the restart to the gate's opening (race tick %d)", heat, base + kPcDropInCountdown);
     SeedStreams(s.desc.seed ^ (0x85EBCA6Bu * (unsigned int)heat), "the heat's seeds");
-    PcRollbackFence("a match's next heat");                    // no rollback reaches back past the restart
+    PcRollbackFence(career ? "a career event's next heat" : "a match's next heat");    // none reaches back past it
     PcRaceHeatEndSign(game);                                   // (round HT1: down at the card's start)
+    // round K3: a career event's next heat restarts as a match's: cGame::restart's restartHeat runs the handler's next
+    // heat (or the same one) with its line-up, and EventStart on path 0 loads its AI riders (initAIRiders,
+    // loadRiders). Not the heat standings' own choice (kGFSM_NextHeat): its transport waits on the world's streaming
+    // (the focus box's distance) and the AI ticks through it, so the state at the barrier hung on the load's frames (a
+    // re-run of a loopback event's log parted from the live run after heat 1's restart; docs/online/CTM3_TECH.md, K3)
     game->restart();
+    if (career)
+        PcCtmEventHeatComputers(game);  // round K3b: the computers as the offline next heat's new ones (pc/ctm)
     return 1;
+}
+} // namespace
+
+extern "C" int PcRaceHeatRestart(struct cGame* game, int heat, int base)
+{
+    return HeatRestart(game, heat, base, 0);
+}
+
+/**
+ * Round K3 (pc/ctm/event.cpp): a career event's next heat @p run (a repeated heat counts again) restarts as a match's
+ * (cGame::restart: the career handler's next heat and line-up), under the race's load and barrier as
+ * PcRaceHeatRestart's; its first race tick @p base. @return 1
+ */
+extern "C" int PcRaceCareerHeatRestart(struct cGame* game, int run, int base)
+{
+    return HeatRestart(game, run, base, 1);
 }
 
 extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
@@ -3468,7 +3494,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         return Abandon(game);                                   // PcRaceAbort: the online client's resync
     if (s.phase == kRunning && game->mCurrentStateID == kGFSM_Finishline)
         s.atFinish = 1;
-    if (s.phase == kRunning && !s.finished && s.atFinish && game->mCurrentStateID != kGFSM_Finishline) {
+    if (s.phase == kRunning && !s.finished && s.atFinish
+        && (game->mCurrentStateID != kGFSM_Finishline || PcCtmEventOver())) {  // (round K3: a career event's end)
         s.finished = 1;                                         // the flow left the finish line (results, or a restart)
         KeepRaceTables();                                       // round G2: the results' ticks ride on them
         UnpinProfiles();
