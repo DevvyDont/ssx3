@@ -582,6 +582,14 @@ int ReadDescriptor()
         g.desc[n + 8] = (char)('0' + PcRaceDropInEnv());
         n += 10;
     }
+    // round GS1b: "sit_start 1", the sit-down start (pc/sitstart.cpp), rides on the descriptor its clients and its
+    // input log take (race.cpp's own load of the file adds the same); not for a kept log's re-run (SSX3_NET_REPLAY:
+    // the log's own descriptor names its start, none for a log made before: the old starts)
+    if (n > 0 && PcRaceSitStartAppend(g.desc, (int)sizeof g.desc - 1) < 0) {
+        fprintf(stderr, "[net] server: SSX3_RACE: no room for the descriptor's sit_start line\n");
+        return 0;
+    }
+    n = strlen(g.desc);
     return n > 0 && n < sizeof g.desc - 1;
 }
 

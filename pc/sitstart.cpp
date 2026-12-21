@@ -16,8 +16,12 @@
 //    rider is held until the let-go (hook gate_getup), then pushed off as the game's get-up pushes.
 // The rider is put down at the end of the game's own reset for a new run (hook rider_reset, cRider::initAlways): the
 // event's start, a restart, a heat, a Free Ride's finish-zone reset. Simulation state only (the race's mode and course,
-// the AI's countdown, the riders' pads), the same on every machine; SSX3_SIT_START=0 is a test switch (the old starts;
-// both ends of an online race must agree). The career (Conquer the Mountain, offline or online) is unchanged.
+// the AI's countdown, the riders' pads), the same on every machine. The career (Conquer the Mountain, offline or
+// online) is unchanged.
+// Round GS1b: a descriptor race (online, a replay, a kept log's re-run, an SSX3_RACE run) takes the start its
+// descriptor names: "sit_start 1" (its race server writes it since GS1b: pc/net/race.h PcRaceSitStartEnv) the sit-down
+// start, none the old starts, so a log made before re-runs the race it recorded. SSX3_SIT_START=0 is a test switch:
+// the old starts in a race from the menus (Track Packs), and no sit_start in a descriptor made on this machine.
 #include <string.h>
 
 #define SKIP_ASM 1
@@ -40,6 +44,7 @@
 #include "sitstart.h"
 #include "ctm/world.h"
 #include "net/freeride.h"
+#include "net/race.h"
 #include "net/rollback.h"
 #include "tracks/tracks.h"
 
@@ -72,6 +77,7 @@ struct State {
     int off;                    ///< SSX3_SIT_START=0: the old starts (a test switch)
     int trace;                  ///< SSX3_SIT_TRACE=1: rider 0's get-up, tick by tick (a test switch)
     int lastLog[6];             ///< the AI tick of each rider's last sit log (one per start)
+    int oldLogged;              ///< PcRaceNumber of the last descriptor race logged as keeping the old start
 } s;
 
 void Read()
@@ -86,7 +92,8 @@ void Read()
     for (int i = 0; i < 6; i++)
         s.lastLog[i] = -1;
     if (s.off)
-        HostLog("sitstart", "SSX3_SIT_START=0: the old starts (a test switch)");
+        HostLog("sitstart", "SSX3_SIT_START=0: the old starts in a race from the menus, and no sit_start in a "
+                "descriptor made here (a test switch)");
 }
 
 /** 1 when location 22 holds one of kCountdownCourses (an imported course with no gate of its own). */
@@ -101,15 +108,25 @@ int CountdownCourse()
     return 0;
 }
 
-/** This race's sit-down start: kSitFreeRide, kSitCountdown or kSitNone (from the race's mode and course only). */
-int Mode()
+/** The sit-down start this race's mode and course call for: kSitFreeRide, kSitCountdown or kSitNone. */
+int Wanted()
 {
-    Read();
-    if (s.off)
-        return kSitNone;
     if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE)
         return (PcFreeRideStandalone() || PcNetFreeRideOn()) && !PcCtmWorldOn() ? kSitFreeRide : kSitNone;
     return CountdownCourse() ? kSitCountdown : kSitNone;
+}
+
+/**
+ * This race's sit-down start: Wanted's, if the race has it (round GS1b): a descriptor race's sit_start (none: the old
+ * starts, a log made before), a race from the menus unless SSX3_SIT_START=0. Simulation state only: the descriptor's
+ * line is the same on every machine of the race.
+ */
+int Mode()
+{
+    Read();
+    if (PcRaceActive() ? PcRaceSitStart() < 1 : s.off)
+        return kSitNone;
+    return Wanted();
 }
 
 /** The race's AI, or 0. */
@@ -192,6 +209,12 @@ extern "C" void PcSitStartRiderReset(struct cRider* rider)
     const int mode = Mode();
     cRider* r = rider;
     const int slot = Slot(r);
+    if (!mode && slot >= 0 && PcRaceActive() && !PcRaceSitStart() && s.oldLogged != PcRaceNumber() && Wanted()
+        && !PcRollbackResimulating()) {
+        s.oldLogged = PcRaceNumber();   // (once a race: the descriptor without the line, a log made before GS1b)
+        HostLog("sitstart", "the old start (the race's descriptor has no sit_start: made before round GS1b, or with "
+                "SSX3_SIT_START=0)");
+    }
     if (!mode || slot < 0 || !r->mRiderHandler || !r->mRiderAnim)
         return;
     r->setControlState(CS_Void);

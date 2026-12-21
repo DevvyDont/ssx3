@@ -118,7 +118,13 @@ typedef struct PcRaceDesc {
                                 ///< "min_humans N", 1 .. humans, written only when set; a build before R2 refuses
                                 ///< it): fewer connected then, the race server logs each missing slot as a no-show and
                                 ///< calls the race off (pc/net/session.cpp); 0: none (every unranked race)
-    PcCtmDesc ctm;              ///< round K1: an online career segment (pc/ctm/ctm.h: "career 1", "career_rec", written
+    int sitStart;               ///< round GS1b: 1: the starts of round GS1 (pc/sitstart.cpp: every Free Ride sits until
+                                ///< its player pushes up; Tricky's Untracked and Trick Tutorial and SSX (2000)'s
+                                ///< Untracked sit through a countdown, up at GO). Text "sit_start 1", written only
+                                ///< when on: the machine making the descriptor adds it (PcRaceSitStartEnv; a build
+                                ///< before GS1b refuses it); 0 (absent: a log made before): the old starts, so the
+                                ///< log re-runs the race it recorded
+    PcCtmDesc ctm;             ///< round K1: an online career segment (pc/ctm/ctm.h: "career 1", "career_rec", written
                                 ///< only when on; a build before K1 refuses them); off: all 0
 } PcRaceDesc;
 
@@ -333,6 +339,20 @@ void PcNetDropInDraw(struct cGame* game);
 void PcNetDropInRenderViews(struct cGame* game);
 void PcNetDropInRenderTop(struct cGame* game);
 void PcNetDropInReset(void);
+
+/**
+ * Round GS1b (docs/port/RIDER.md "The sit-down start"): the sit-down start rides on the descriptor, so a log re-runs
+ * the start it recorded. PcRaceSitStartEnv: the sit_start a descriptor made on this machine without one gets (the
+ * race server's text, which its clients and its input log take: netgame.cpp ReadDescriptor; an SSX3_RACE run's load):
+ * kPcSitStartVersion, or 0 for a kept log's re-run (SSX3_NET_REPLAY: the log's own descriptor decides) and with
+ * SSX3_SIT_START=0 (a test switch). PcRaceSitStartAppend: adds that line to descriptor text @p text (room for @p size
+ * bytes) when it has no sit_start line; @return 1 when added, 0 when not wanted, -1 with no room. PcRaceSitStart: the
+ * loaded race's sit_start (0: the old starts), 0 with no descriptor race.
+ */
+enum { kPcSitStartVersion = 1 };
+int PcRaceSitStartEnv(void);
+int PcRaceSitStartAppend(char* text, int size);
+int PcRaceSitStart(void);
 
 /** Round N3H: the number of the race loaded last (1 for the process's first; a reload keeps it), 0 before any. */
 int PcRaceNumber(void);

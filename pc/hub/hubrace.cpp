@@ -203,13 +203,14 @@ void PcHubRaceOver(const PcHubLastRace& r)
  * line: every key but the slots', the seed's and the fixed ones: the event's (location, path, mode, event, humans) and
  * the rules' (format, heats, heat_score, race_score, contact, freeride, start, session, finish: whichever this build's
  * parser takes). hub_check compares each member's line with the lobby's rules. (Not a list of the rules' keys: the
- * service reads this exe's strings to see which keys its parser takes.)
+ * service reads this exe's strings to see which keys its parser takes.) Round GS1b: not sit_start, which the race
+ * server adds itself (not a rule: the hub's descriptor never has it).
  */
 static void LogRules()
 {
     static const char* const kSkip[] = {"ssx3race", "difficulty", "race_time", "bam", "mission", "ai", "riders",
                                         "gates", "players", "seed", "intro", "rider_streams", "stats_max", "slot",
-                                        "name", "look", "ubers"};
+                                        "name", "look", "ubers", "sit_start"};
     PcRaceDesc d;
     char text[kPcRaceTextMax], out[256];
     if (!PcRaceGetDesc(&d) || PcRaceFormat(&d, text, sizeof text) <= 0)

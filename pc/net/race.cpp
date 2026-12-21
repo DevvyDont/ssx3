@@ -846,7 +846,17 @@ char* ReadFile(const char* path)
     return buf;
 }
 
-// ---- the input files ------------------------------------------------------------------------------------------------
+/** Round GS1b: whether descriptor text @p text has a line of key @p key (the key, then a space or a tab). */
+bool HasKey(const char* text, const char* key)
+{
+    const size_t k = strlen(key);
+    for (const char* p = text; p && *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : 0)
+        if (!strncmp(p, key, k) && (p[k] == ' ' || p[k] == '\t'))
+            return true;
+    return false;
+}
+
+// ---- the input files------------------------------------------------------------------------------------------------
 
 /** Appends (tick, sample) to @p t. */
 void TrackAdd(FileTrack* t, int tick, const PcPadSample* smp)
@@ -951,12 +961,16 @@ int RequestNextFromList()
     PcRaceDesc d;
     char err[160];
     int ok = PcRaceParse(text, &d, err, sizeof err);
+    const bool sitKey = HasKey(text, "sit_start");
     free(text);
     if (!ok)
         HostFatal("race", "SSX3_RACE: %s: %s", path, err);
     if (PcRaceDropInEnv())
         d.dropIn = PcRaceDropInEnv();   // round HB: SSX3_NET_DROPIN=1 (2: round HB4; 3: round DT; a race server's
                                         // descriptor carries it: netgame.cpp)
+    if (!sitKey)
+        d.sitStart = PcRaceSitStartEnv();   // round GS1b: as the race server's text has it (netgame.cpp
+                                            // ReadDescriptor; none for a kept log's re-run: the log decides)
     char why[240], kept[300];
     if (!PcNetTrackReady(&d.track, why, sizeof why)) {  // round TN: before any load, with the reason (a server's:
         // the hub passes it on; PcRaceLoad would only refuse). Round RH1: a race server's re-run of a kept log
@@ -1293,6 +1307,8 @@ extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
         n = Add(buf, size, n, "dropin %d\n", d->dropIn);
     if (d->minHumans)   // round R2: a ranked match's (older builds refuse it)
         n = Add(buf, size, n, "min_humans %d\n", d->minHumans);
+    if (d->sitStart)    // round GS1b: the sit-down start (older builds refuse it)
+        n = Add(buf, size, n, "sit_start %d\n", d->sitStart);
     for (int i = 0; i < kPcRaceSlots; i++) {
         const PcRaceSlot& o = d->slot[i];
         n = Add(buf, size, n, "slot %d ctrl %d char %d cheat %d map %d flags 0x%02x camera %d aux %d name ", i,
@@ -1437,10 +1453,10 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
         unsigned int u;
         int* const ints[] = {&d->version, &d->location, &d->gamePath, &d->gameMode, &d->gameEvent, &d->difficulty,
                              &d->raceTime, &d->bamLocation, &d->humans, &d->mission, &d->ai, &d->riders, &d->intro,
-                             &d->riderStreams, &d->statsMax, &d->dropIn};
+                             &d->riderStreams, &d->statsMax, &d->dropIn, &d->sitStart};
         const char* const names[] = {"ssx3race", "location", "path", "mode", "event", "difficulty", "race_time", "bam",
                                      "humans", "mission", "ai", "riders", "intro", "rider_streams", "stats_max",
-                                     "dropin"};
+                                     "dropin", "sit_start"};
         int k = 0;
         while (k < (int)(sizeof names / sizeof names[0]) && strcmp(key, names[k]))
             k++;
@@ -1512,6 +1528,10 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
     }
     if (d->dropIn < 0 || d->dropIn > 3) {
         snprintf(err, errSize, "dropin %d (0-3)", d->dropIn);   // round HB; 2: round HB4; 3: round DT
+        return 0;
+    }
+    if (d->sitStart < 0 || d->sitStart > kPcSitStartVersion) {
+        snprintf(err, errSize, "sit_start %d (0-%d)", d->sitStart, kPcSitStartVersion);    // round GS1b
         return 0;
     }
     if (d->humans < 1 || d->humans > kHumans || d->riders > kPcRaceSlots || d->intro < 0 || d->intro > 1
@@ -1765,6 +1785,8 @@ extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
     HostLog("race", "load: location %d, path %d, mode %d, event %d, %d human%s + %d AI, seed 0x%08x, intro %d, "
             "rider streams %d, local slot %d", d->location, d->gamePath, d->gameMode, d->gameEvent, d->humans,
             d->humans == 1 ? "" : "s", d->ai, d->seed, d->intro, d->riderStreams, localSlot);
+    HostLog("race", "load: the starts: %s", d->sitStart ? "sit_start 1, the sit-down start where it applies (round GS1)"
+            : "no sit_start, the old ones (a descriptor made before round GS1b, a re-run of its log, SSX3_SIT_START=0)");
     return 1;
 }
 
@@ -1835,6 +1857,32 @@ extern "C" int PcRaceDropInEnv(void)
         on = e && *e >= '1' && *e <= '3' ? *e - '0' : 0;   // round HB4: 2, every heat and the Marathon; round DT: 3
     }
     return on;
+}
+
+extern "C" int PcRaceSitStartEnv(void)
+{
+    const char* off = getenv("SSX3_SIT_START");
+    const char* replay = getenv("SSX3_NET_REPLAY");
+    return (off && !strcmp(off, "0")) || (replay && *replay) ? 0 : kPcSitStartVersion;
+}
+
+extern "C" int PcRaceSitStartAppend(char* text, int size)
+{
+    const int v = PcRaceSitStartEnv();
+    const int n = (int)strlen(text);
+    if (!v || HasKey(text, "sit_start"))
+        return 0;
+    const int w = snprintf(text + n, (size_t)(size - n), "%ssit_start %d\n", n > 0 && text[n - 1] != '\n' ? "\n" : "", v);
+    if (w <= 0 || n + w >= size) {
+        text[n] = 0;                // (no room: the caller refuses the race; its own load would add the key)
+        return -1;
+    }
+    return 1;
+}
+
+extern "C" int PcRaceSitStart(void)
+{
+    return s.phase != kIdle ? s.desc.sitStart : 0;
 }
 
 namespace {
