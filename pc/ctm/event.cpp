@@ -22,6 +22,8 @@
 //    E + 1 (pc/net/race.cpp race_hold) and the segment's end commit (pc/ctm/ctm.cpp) writes the record with the
 //    event's rewards; a dedicated server exits after it.
 //  - The rollback keeps the event page (its heats' results); the state hash takes it (PcCtmSimHash).
+//  - Round K3d: a Freestyle event (Slopestyle, Big Air, Super Pipe) rides this same segment on cGMBigAirHandler; its
+//    descriptor rules, decision, heat line and test knobs are pc/ctm/event_trick.cpp's (dispatched on the event kind).
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -49,6 +51,7 @@
 #include "../net/rollback.h"
 #include "coop.h"
 #include "event.h"
+#include "event_trick.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" unsigned long long PlatNetNowNs(void);       // host/plat/udp.h
@@ -134,12 +137,18 @@ struct Cfg {
 };
 Cfg sCfg;
 
-/** The heat under way is the event's last: decided (the game's own flag, live: set at the human's finish), or out of
- *  heats. */
-int Last()
+/** The event decided at the heat under way: the game's own flag (live: set at the human's finish); round K3d: a
+ *  Freestyle event's handler has none, its decision is the final placed (event_trick.cpp). */
+int Decided()
 {
     const cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
-    return (gm && gm->bIsEventDone) || sSim.outcome != kPcCtmEventRunning || sSim.run >= kPcCtmEventRuns;
+    return PcCtmTrickOn() ? PcCtmTrickDecided() : gm && gm->bIsEventDone;
+}
+
+/** The heat under way is the event's last: decided, or out of heats. */
+int Last()
+{
+    return Decided() || sSim.outcome != kPcCtmEventRunning || sSim.run >= kPcCtmEventRuns;
 }
 
 const char* MedalName(int m)
@@ -360,6 +369,8 @@ void CoopDifficulty(int p, int up)
 
 extern "C" int PcCtmEventCheck(const PcRaceDesc* d, char* err, int errSize)
 {
+    if (PcCtmTrickEvent(d))                             // round K3d: a Freestyle event (event_trick.cpp)
+        return PcCtmTrickCheck(d, err, errSize);
     const int coop = d->ctm.on == 2;                    // round K11: a co-op Race (two humans, 4 AI, a Race course)
     if (coop && (d->gamePath != 0 || d->fr.on || d->humans != 2 || d->statsMax || d->gameMode != kGAMEMODE_RACE
                  || d->gameEvent != kGAMEEVENT_RACE || d->location < 0 || d->location > kLastRaceCourse
@@ -388,6 +399,7 @@ extern "C" void PcCtmEventBegin(const PcRaceDesc* d)
 {
     memset(&sSim, 0, sizeof sSim);
     memset(&sCfg, 0, sizeof sCfg);
+    PcCtmTrickBegin(d);                                 // round K3d: a Freestyle event's part (event_trick.cpp)
     if (!d || !d->ctm.on || d->fr.on)
         return;
     sSim.on = 1;
@@ -400,6 +412,8 @@ extern "C" void PcCtmEventBegin(const PcRaceDesc* d)
     if (sSim.coop)
         CoopScoreTest();
     sCfg.location = d->location;
+    if (PcCtmTrickOn())                                 // (round K3d: its line is event_trick.cpp's)
+        return;
     if (sSim.coop)
         HostLog("ctm", "event segment: location %d, the career's Race in co-op (path 0: 2v2v2, the humans' duo and two "
                 "AI duos, place points 10/8/6/4/2/1; the duo's medal for both careers); the event starts as its gate "
@@ -471,8 +485,8 @@ extern "C" void PcCtmEventTickEnd(struct cGame* game)
     r.heat = gm->iHeatNum;
     r.next = gm->iNextHeat;
     r.place = cGameModeMan_iRanking[kHumanRider] + 1;
-    r.time = (int)cGameModeMan::uiFinalScores[kHumanRider];
-    r.done = gm->bIsEventDone != 0;
+    r.time = (int)cGameModeMan::uiFinalScores[kHumanRider];    // (round K3d: a Freestyle event's score, below)
+    r.done = Decided();
     r.endTick = tick;
     if (sSim.coop) {                                            // round K11: the partner (its medal: the lock's)
         CoopRun& c = sSim.coopRuns[sSim.run - 1];
@@ -488,6 +502,11 @@ extern "C" void PcCtmEventTickEnd(struct cGame* game)
     }
     sCfg.cardNs = 0;
     sCfg.waitLogged = 0;
+    if (PcCtmTrickOn()) {                                       // round K3d: the heat's score and line (its own)
+        r.time = PcCtmTrickHeatEnd(sSim.run, tick, r.place, r.next, r.done ? "the event decided"
+                                   : sSim.run >= kPcCtmEventRuns ? "out of heats" : "another heat");
+        return;
+    }
     if (PcRollbackResimulating())
         return;
     char who[200];
@@ -691,6 +710,7 @@ extern "C" void PcCtmEventDiag(struct cGame* game)
     static int sOn = -1, sWas = -1;
     TestMaxStats(game);
     TestDump(game);
+    PcCtmTrickDiag(game);           // round K3d: a Freestyle event's log and test knob (event_trick.cpp)
     if (sOn < 0) {
         const char* e = getenv("SSX3_CTM_EVENT_LOG");
         sOn = e && *e == '1';

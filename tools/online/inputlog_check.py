@@ -80,8 +80,8 @@ TIME_EVENTS = ("race", "peakrace")  # the boards of a finish time (hub_stub.py's
 # round K8: a career event's heats (pc/ctm/event.cpp; hub_stub.py ctm_event_heats reads the same lines) and the end
 # commit a re-run writes (pc/ctm/ctm.cpp), compared with the career store's (career_commits, kind 'segment')
 CTM_HEAT_RE = re.compile(r"\[ctm\] event heat (\d+) \(segment heat (\d+)\) over at race tick (\d+): place (\d+), "
-                         r"time (-?\d+); next heat (-?\d+); ([^;]*); riders (.*)")
-CTM_RIDER_RE = re.compile(r"(\d+): c(-?\d+) p(\d+) t(\d+)")
+                         r"(time|score) (-?\d+); next heat (-?\d+); ([^;]*); riders (.*)")
+CTM_RIDER_RE = re.compile(r"(\d+): c(-?\d+) p(\d+) ([ts])(-?\d+)")     # (round K3d: s, a Freestyle event's score)
 CTM_COMMIT_RE = re.compile(r"\[ctm\] commit (\d+) kind end tick (-?\d+) slot (\d+) character (\d+) base ([0-9a-f]{64}) "
                            r"hash ([0-9a-f]{64})")
 
@@ -298,12 +298,13 @@ def rerun_results(text):
                                       for s, p, k, v, d in HEAT_ROW_RE.findall(m.group(4))}
             continue
         m = CTM_HEAT_RE.search(line)    # round K8: a career event's heat (each segment heat its own, as the hub's)
-        if m:
-            rows = {int(s): (int(p), int(t) * 1000 // 60 if int(t) > 0 else -1, int(int(t) <= 0))
-                    for s, _, p, t in CTM_RIDER_RE.findall(m.group(8))}
+        if m:                           # (round K3d: a Freestyle event's scores, as hub_stub.py ctm_event_heats)
+            def val(kind, v):
+                return (v if v >= 0 else -1, int(v < 0)) if kind in ("s", "score") else \
+                    (v * 1000 // 60 if v > 0 else -1, int(v <= 0))
+            rows = {int(s): (int(p),) + val(k, int(t)) for s, _, p, k, t in CTM_RIDER_RE.findall(m.group(9))}
             if 0 in rows:
-                t = int(m.group(5))
-                rows[0] = (int(m.group(4)), t * 1000 // 60 if t > 0 else -1, int(t <= 0))
+                rows[0] = (int(m.group(4)),) + val(m.group(5), int(m.group(6)))
             heats[int(m.group(2))] = rows
             ctm = True
     if not heats:                       # one heat: the standings, and a trick format's own line
@@ -573,7 +574,7 @@ def check(a):
             want_h = want.get(0, r[0] if r else None)
         # round K3c: without the records, the re-run's last event heat says whether the event was decided in the
         # simulation (an end commit wanted) or the log ends at an undecided heat's end or within a heat (none)
-        heat_ends = [m.group(7) for m in CTM_HEAT_RE.finditer(text)]
+        heat_ends = [m.group(8) for m in CTM_HEAT_RE.finditer(text)]
         decided = bool(heat_ends) and heat_ends[-1] in ("the event decided", "out of heats")
         outside = race["outcome"] != "finished" if race is not None else not decided
         print(f"career: the re-run's end commit {cm.group(6)[:12] if cm else 'none'}"
