@@ -82,8 +82,9 @@ public sealed class GameRun : IDisposable
         var psi = new ProcessStartInfo(exe) {
             WorkingDirectory = Path.GetDirectoryName(exe)!,
             UseShellExecute = false,
-            // Round L1f: ssx3.exe is a console program; started by a GUI launcher it would open a console window of
-            // its own. CREATE_NO_WINDOW gives it a console with no window (its log rule: host/plat/logfile.c).
+            // Round L1f: ssx3.exe was a console program; started by a GUI launcher it would open a console window of
+            // its own, and CREATE_NO_WINDOW gave it a console with no window. Round AV2: a release is a GUI program
+            // (no console; the flag is ignored), which logs when it has no stderr (host/plat/logfile.c).
             CreateNoWindow = true,
         };
         foreach (var (k, v) in AddedEnvironment(launcherVersion, crashDir))

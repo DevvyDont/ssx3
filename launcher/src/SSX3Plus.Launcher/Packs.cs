@@ -1,10 +1,11 @@
 // Round L1B (DESIGN.md 1.2-1.4, 2.7, 4.5): the launcher's Track Packs work behind the screens. After the update work
 // at the start: the discs (disc.ini's paths, else the images beside SSX 3's, each named by the installed converter's
 // --identify), the first start's offer, the packs a new converter left outdated converted in place before Play, the
-// ones put off with "finish next time" resumed, then the thumbnails' run. A conversion holds its pack's writer lock
-// from its first file to its last manifest write and never starts while a game of this install runs; "Play now"
-// cancels it (the converter exits 3, the courses done stay) and the next start resumes it. disc.ini is written only
-// while no game runs. The work runs off the UI thread; the screens read PacksView and DiscsView.
+// ones put off with "finish next time" resumed, then the thumbnails' run (round AV2: also at a start with nothing to
+// convert, whenever a picture may be stale or missing: PackPictures; the game no longer starts it). A conversion holds
+// its pack's writer lock from its first file to its last manifest write and never starts while a game of this install
+// runs; "Play now" cancels it (the converter exits 3, the courses done stay) and the next start resumes it. disc.ini
+// is written only while no game runs. The work runs off the UI thread; the screens read PacksView and DiscsView.
 using Avalonia.Threading;
 using SSX3Plus.Core;
 
@@ -239,9 +240,20 @@ public sealed class PacksController
             _log.Line($"packs: converting before Play: {string.Join(", ", auto.Select(p => p.Name))} (converter "
                       + $"{_converter[..16]})");
             Convert(auto, thenPictures: !_o.NoPictures);
+        } else if (!_o.NoPictures && PicturesDue()) {
+            _log.Line("packs: some course pictures may be stale or missing: the thumbnails' run");
+            MakePictures();
         } else {
             Ended();
         }
+    }
+
+    /// <summary>Round AV2: a picture may be stale or missing (PackPictures' key is not the one launcher.ini keeps from
+    /// the last run that made them all).</summary>
+    bool PicturesDue()
+    {
+        var key = PackPictures.Key(_l.PacksDir, _gameId);
+        return key.Length > 0 && key != _settings().PicturesFor;
     }
 
     /// <summary>The first start's answer: convert the found discs now, or later (Settings > Track Packs).</summary>
@@ -388,9 +400,10 @@ public sealed class PacksController
                     }
                 }
             }
+            bool due = !any && PicturesDue();       // (round AV2: nothing converted, a picture missing all the same)
             bool pictures;
             lock (_gate) {
-                pictures = _thumbsAfter && any && !_deferRun;
+                pictures = _thumbsAfter && !_deferRun && (any || due);
                 _thumbsAfter = false;
                 _deferRun = false;
             }
@@ -632,6 +645,8 @@ public sealed class PacksController
         Show();
         int code = await run.Exited;
         run.Dispose();
+        if (code == 0)                              // round AV2: every picture made (or there already)
+            _save(_settings() with { PicturesFor = PackPictures.Key(_l.PacksDir, _gameId) });
         lock (_gate) {
             _thumbs = null;
             _pictures = made + failed == 0 ? $"Checked at {DateTime.Now:HH:mm}: every picture was there."

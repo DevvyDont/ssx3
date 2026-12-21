@@ -1,10 +1,11 @@
-// Round L1B (DESIGN.md 1.2; docs/tracks/THUMBNAILS.md 4): the thumbnails' run after the launcher's conversions:
+// Round L1B (DESIGN.md 1.2; docs/tracks/THUMBNAILS.md 4): the thumbnails' run after the launcher's conversions (round
+// AV2: and at a start whenever a picture may be stale or missing, PackPictures; the game no longer starts it):
 // game\<id>\ssx3.exe --thumbs-run, hidden (no window, no console window), not suspended, its folder as the working
 // directory. The game sets the run's variables itself (pc/tracks/packlock.cpp: its own save folder beside the packs,
 // hidden, no sound or movies), renders each course's missing or stale thumbnail from the player's disc, writes
 // "thumb I N ENGINE", "done I N ENGINE", "failed I N ENGINE WHY" and "finished OK FAILED N" on stdout, and exits (0:
 // all made). It is a reader like any game (it takes the packs' reader locks) and makes no game mutex. Play ends it: a
-// thumbnail is written whole or made again later (the game's menus run it again for the ones left).
+// thumbnail is written whole or made again later (the launcher's next start runs it again for the ones left).
 using System.Diagnostics;
 
 namespace SSX3Plus.Core;

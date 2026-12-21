@@ -83,9 +83,11 @@ public enum WhilePlaying { Tray, Minimize }
 /// <summary>%APPDATA%\SSX3\launcher\launcher.ini: the player's choices. Round L1B: the Track Packs' memory (the
 /// first start's offer made; the packs whose conversion the player put off with "finish next time"; per pack, the
 /// converter whose conversion ended with the pack still not current, so it isn't tried again at every start, R-22).
+/// Round AV2: pictures_for, the packs' pictures' key (PackPictures) after the last thumbnails' run that made them all.
 /// Those keys are written only when set.</summary>
 public sealed record LauncherSettings(bool CheckUpdates, WhilePlaying WhilePlaying, bool PacksOffered = false,
-                                      string PacksNext = "", string TriedTricky = "", string TriedOg = "")
+                                      string PacksNext = "", string TriedTricky = "", string TriedOg = "",
+                                      string PicturesFor = "")
 {
     const string Header = "SSX3+ Launcher: your choices (Settings > General writes this file)";
 
@@ -118,6 +120,11 @@ public sealed record LauncherSettings(bool CheckUpdates, WhilePlaying WhilePlayi
                     throw new MalformedFileException($"{key} is not a converter version");
                 s = og ? s with { TriedOg = v } : s with { TriedTricky = v };
             }
+        if (m.TryGetValue("pictures_for", out var pf)) {
+            if (pf.Length > 0 && (pf.Length != 16 || !pf.All(char.IsAsciiHexDigitLower)))
+                throw new MalformedFileException("pictures_for is not 16 hex digits");
+            s = s with { PicturesFor = pf };
+        }
         return s;
     }
 
@@ -151,6 +158,8 @@ public sealed record LauncherSettings(bool CheckUpdates, WhilePlaying WhilePlayi
             pairs.Add(new("tried_tricky", TriedTricky));
         if (TriedOg.Length > 0)
             pairs.Add(new("tried_ssx", TriedOg));
+        if (PicturesFor.Length > 0)
+            pairs.Add(new("pictures_for", PicturesFor));
         return KeyValueText.Format(Header, pairs);
     }
 

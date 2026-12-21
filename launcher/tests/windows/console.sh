@@ -12,7 +12,8 @@
 #    Meanwhile the visible top-level console windows (ConsoleWindowClass, Windows Terminal's) are listed.
 # 2. With GAME_DIR (a release's game folder) and GAME_ISO (a Windows path to the user's disc image, written into the
 #    scratch disc.ini): the real game, hidden (SSX3_HIDDEN) and stopped through SSX3_CTL, no SSX3_LOG_FILE: no
-#    visible console window while it runs, and its log in the scratch LOCALAPPDATA\SSX3\logs.
+#    visible console window while it runs, and its log in the scratch LOCALAPPDATA\SSX3\logs. Round AV2: a release's
+#    ssx3.exe is a GUI program (no console, no standard handles from the launcher); it logs all the same.
 # Never while a game of the user's runs (an ssx3.exe or ssx3_host-*.exe from outside %TEMP%, by its path).
 set -uo pipefail
 PUBLISH=$(realpath "$1"); STANDIN=$(realpath "$2"); GAME_DIR=${3:-}; GAME_ISO=${4:-}

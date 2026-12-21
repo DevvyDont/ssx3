@@ -93,6 +93,39 @@ public sealed class PacksTests : IDisposable
         Assert.Equal(PackState.NotAdded, PackInfo.Read(packs, PackDef.Og, V1).State);
     }
 
+    // ---- round AV2: when the launcher runs the thumbnails' run -------------------------------------------------
+
+    [Fact]
+    public void ThePicturesKeyChangesWithTheGameTheConversionsAndTheMissingPictures()
+    {
+        const string G1 = "0.9.9-alpha+11111111", G2 = "0.9.9-alpha+22222222";
+        var packs = Path.Combine(_dir, "TrackPacks");
+        Assert.Equal("", PackPictures.Key(packs, G1));                     // no pack: nothing to picture
+        Manifest("ssx", V1, 0, 9);
+        Assert.Equal("", PackPictures.Key(packs, G1));                     // no course
+        Manifest("tricky", V1, 2, 9);
+        var none = PackPictures.Key(packs, G1);
+        Assert.Matches("^[0-9a-f]{16}$", none);
+        Assert.Equal(none, PackPictures.Key(packs, G1));
+        Assert.NotEqual(none, PackPictures.Key(packs, G2));                // another game version (its cameras)
+        var thumbs = Path.Combine(packs, "tricky", "THUMBS");
+        Directory.CreateDirectory(thumbs);
+        foreach (var e in new[] { "T00", "T01" }) {
+            File.WriteAllBytes(Path.Combine(thumbs, e + ".PNG"), [1]);
+            File.WriteAllText(Path.Combine(thumbs, e + ".TXT"), "format 1\n");
+        }
+        var made = PackPictures.Key(packs, G1);
+        Assert.NotEqual(none, made);                                       // both made
+        File.Delete(Path.Combine(thumbs, "T01.TXT"));                      // a run ended halfway, a file deleted
+        var half = PackPictures.Key(packs, G1);
+        Assert.NotEqual(made, half);
+        Assert.NotEqual(none, half);
+        File.WriteAllText(Path.Combine(thumbs, "T01.TXT"), "format 1\n");
+        Assert.Equal(made, PackPictures.Key(packs, G1));                   // the pictures' contents don't count
+        Manifest("tricky", V2, 2, 9);                                      // another conversion: the courses' files
+        Assert.NotEqual(made, PackPictures.Key(packs, G1));
+    }
+
     // ---- the writer lock ---------------------------------------------------------------------------------------
 
     [Fact]
@@ -386,5 +419,11 @@ public sealed class PacksTests : IDisposable
         Assert.Throws<MalformedFileException>(() => LauncherSettings.Parse("packs_next=tricky onTour\n"u8));
         Assert.Throws<MalformedFileException>(() => LauncherSettings.Parse("tried_ssx=abc\n"u8));
         Assert.Throws<MalformedFileException>(() => LauncherSettings.Parse("packs_offered=yes\n"u8));
+        // round AV2: the pictures' key of the last thumbnails' run that made them all
+        s = s with { PicturesFor = "0123456789abcdef" };
+        Assert.Contains("\npictures_for=0123456789abcdef\n", Encoding.UTF8.GetString(s.Format()));
+        Assert.Equal(s, LauncherSettings.Parse(s.Format()));
+        Assert.Throws<MalformedFileException>(() => LauncherSettings.Parse("pictures_for=0123456789ABCDEF\n"u8));
+        Assert.Throws<MalformedFileException>(() => LauncherSettings.Parse("pictures_for=abc\n"u8));
     }
 }

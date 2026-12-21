@@ -195,8 +195,8 @@ public sealed class ConversionRun : IDisposable
     }
 }
 
-/// <summary>A Windows job object with KILL_ON_JOB_CLOSE (the game's ChildStart does the same): the converter and
-/// the steps it starts end when the launcher ends, even in a crash.</summary>
+/// <summary>A Windows job object with KILL_ON_JOB_CLOSE (as the game's DLSS helper start in development builds): the
+/// converter and the steps it starts end when the launcher ends, even in a crash.</summary>
 sealed partial class JobObject : IDisposable
 {
     readonly IntPtr _h;

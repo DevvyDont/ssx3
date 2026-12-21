@@ -16,6 +16,8 @@
 #   3. A new converter (faked: the manifests name another one): the launcher updates the packs before Play; Play now
 #      at the third course cancels (the converter exits 3), the game starts, then ends.
 #   4. The next start resumes: only the courses not yet converted by this converter; both packs ready.
+#   5. Round AV2 (the game no longer starts the thumbnails' run): a start with nothing to convert and a picture missing
+#      runs the thumbnails' run (the picture made again); the next start, nothing changed, runs none.
 #
 # Never while a game or launcher of the player's runs (checked first: an ssx3.exe, ssx3_host*.exe or SSX3Plus.exe
 # from outside %TEMP%, by its path). Prints PASS / FAIL per test; exit 1 when any failed.
@@ -174,6 +176,21 @@ if [ "$(manifest tricky converter)" = "$CONV" ] && [ "$(manifest ssx converter)"
    && [ "$(manifest tricky convs)" = "$CONV" ] && grep -q "kept" <<<"$kept" && ! grep -q " 0 kept" <<<"$kept"; then
     ok "4: the next start resumed: $kept; both packs current"
 else bad "4: $(grep 'packs:' "$LAST" | tail -4 | tr '\n' ' ')"; fi
+
+# 5. Round AV2: the launcher's start runs the thumbnails' run when a picture is missing, and only then
+gone=$(ls "$P"/tricky/THUMBS/*.PNG | head -1)
+rm -f -- "$gone"
+run 900 --exit-when-idle --no-auto
+nt=$(ls "$P"/tricky/THUMBS/*.PNG "$P"/ssx/THUMBS/*.PNG 2>/dev/null | wc -l)
+if grep -q "packs: some course pictures may be stale or missing: the thumbnails' run" "$LAST" \
+   && grep -q "the thumbnails' run ended: exit 0" "$LAST" && [ "$nt" -eq 20 ] && [ -f "$gone" ] \
+   && grep -q '^pictures_for=[0-9a-f]\{16\}$' "$W/appdata/SSX3/launcher/launcher.ini"; then
+    ok "5a: a start with $(basename "$gone") missing ran the thumbnails' run: $(grep -o "exit 0, [0-9]* made" "$LAST")"
+else bad "5a: $nt pictures; $(grep "packs:" "$LAST" | tail -3 | tr '\n' ' ')"; fi
+run 300 --exit-when-idle --no-auto
+if ! grep -q "thumbnails' run started" "$LAST" && grep -q "packs:" "$LAST"; then
+    ok "5b: the next start, nothing changed, ran no thumbnails' run"
+else bad "5b: $(grep "packs:" "$LAST" | tail -3 | tr '\n' ' ')"; fi
 
 cp "$LOGS"/ssx3-*.log "$SHOTS/" 2>/dev/null
 [ "$SHOTS" = "$W/shots" ] || rm -rf -- "${W:?}"

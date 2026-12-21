@@ -5,6 +5,8 @@
 // against the installed game's (release.txt's "converter", the manifest's game.converter: no Python started), and the
 // courses missing. The writer's lock (TrackPacks\<pack>.lock, held alone for the whole conversion) keeps every reader
 // (a game mounting the pack, the thumbnails' run) out; the game's readers keep the writer out (pc/tracks/packlock.cpp).
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 namespace SSX3Plus.Core;
@@ -86,6 +88,51 @@ public sealed record PackInfo(PackDef Pack, PackState State, int Have, int Missi
             : missing > 0 || have < def.Courses ? PackState.Partial
             : PackState.Ready;
         return new(def, state, have, missing, conv, size);
+    }
+}
+
+/// <summary>Round AV2 (docs/port/ANTIVIRUS.md; docs/tracks/THUMBNAILS.md 4): when the launcher runs the thumbnails'
+/// run at its start. The game no longer starts that run itself, so the launcher runs it whenever a thumbnail may be
+/// stale or missing: a thumbnail goes stale only with another game version (its cameras, the picture format) or another
+/// conversion (the course's files: the manifest changes), and goes missing when a run was ended (Play) or failed, or a
+/// file was deleted. The key covers all of that: the game's id, each pack's manifest (its SHA-256) and the courses with
+/// no THUMBS\&lt;ENGINE&gt;.PNG and .TXT; launcher.ini's pictures_for keeps the key of the last run that ended with
+/// every picture made (exit 0), so a course the game can't picture (none of the 20 today) doesn't start a run each
+/// time.
+/// Settings > Track Packs' Make now runs it whatever the key.</summary>
+public static class PackPictures
+{
+    /// <summary>The key of the packs' pictures in <paramref name="packsDir"/> for game <paramref name="gameId"/>: 16
+    /// hex digits; "" when no pack has a course.</summary>
+    public static string Key(string packsDir, string gameId)
+    {
+        var text = new StringBuilder($"game {gameId}\n");
+        bool any = false;
+        foreach (var def in PackDef.All) {
+            var dir = Path.Combine(packsDir, def.Id);
+            byte[] bytes;
+            try {
+                bytes = File.ReadAllBytes(Path.Combine(dir, "manifest.json"));
+            } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+                text.Append($"pack {def.Id} none\n");
+                continue;
+            }
+            var engines = new List<string>();
+            try {
+                using var doc = JsonDocument.Parse(bytes);
+                if (doc.RootElement.ValueKind == JsonValueKind.Object
+                    && doc.RootElement.TryGetProperty("tracks", out var t) && t.ValueKind == JsonValueKind.Object)
+                    engines.AddRange(t.EnumerateObject().Select(p => p.Name));
+            } catch (JsonException) {
+            }
+            any |= engines.Count > 0;
+            var lacking = engines.Where(e => !File.Exists(Path.Combine(dir, "THUMBS", e + ".PNG"))
+                                             || !File.Exists(Path.Combine(dir, "THUMBS", e + ".TXT")))
+                                 .Order(StringComparer.Ordinal);
+            text.Append($"pack {def.Id} {Convert.ToHexStringLower(SHA256.HashData(bytes))}\n");
+            text.Append($"lacking {string.Join(' ', lacking)}\n");
+        }
+        return any ? Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())))[..16] : "";
     }
 }
 
