@@ -5508,10 +5508,48 @@ same fixture.
   notice; a second run refused (exit 1); `--force` ran with nothing left. The hub's self-tests (with
   `ctm_boards_self_test`), the website's component tests (402) and contract tests (15, a --ctm hub among them) pass;
   `--fixture DIR` without --ctm gives the same data as fork main's.
-- **Open:** a stick held for 2,000 ticks in that log's slot 0 (tampered copies) left the re-run identical (0 hashes
-  differ, the same times): the career event's rider may not take slot 0's pad in a re-run (or on the server), so the
-  check proves the event's results but not yet its inputs (TODO); a career event's replay; the game client's Records
-  tab shows no tag; the cheat character on the boards.
+- **Open:** a career event's replay; the game client's Records tab shows no tag; the cheat character on the boards.
+  The tampered copies of that log (a stick held for 2,000 ticks in slot 0, the re-run identical) were the test's
+  doing, not the event's: round K3c, next.
+- **K3c: a career event's inputs (round K3c, 2026-12-21).** The career event's rider takes slot 0's pad on the server,
+  the client and the re-run, as a race's rider does, in every heat. K8's tampered copies re-ran identically because of
+  two things in the test:
+  1. **The development autopilot (`SSX3_TRACK_AUTOPILOT`) sends nothing online.** The client samples its pad at the
+     frame's start (pc/net/netgame.cpp: the device pad as cSSXApp::preUpdate left it). The autopilot writes the device
+     pad later, at tick_input, and the next preUpdate samples the device again. So an autopilot client sends neutral
+     pads, and its rider rides hands off on slot 0's neutral pad. It is not a computer rider, and it still finishes (a
+     race in 6th, 4:10.48; the event's heats in 6th and 5th). Its log's frames code to 16 bytes, with no pressed tick
+     (`--info` counts 0 pressed ticks for the slot). This is the online autopilot's frame of lag in K3's notes.
+  2. **The right stick (pad values 16-19) is read by no race.** Held for 2,000 ticks, even at 255, it re-runs equal, in
+     a race and in an event. The left stick at 16 of 255 already changes the re-run. K8's report doesn't record its
+     command; its "stick value 16" fits pad value 16.
+
+  Measured (Linux -O2 server and headless -O2 client on loopback, a new career, Snow Jam: the event `career 1` on
+  path 0, seed 0x5101, and a plain race on path 2; slot 0's value held over race ticks 2,000-3,999; `inputlog_check.py
+  --log`, state hashes every 30 ticks):
+
+  | Log (how ridden) | untampered | left stick 255 (20) | left stick 16 (20) | forward (22) | a jump held (10) | right stick (16) |
+  |---|---|---|---|---|---|---|
+  | race, autopilot (15,650 ticks) | MATCH | 455 of 521 differ | differ | 255: differ | - | 16: equal |
+  | event, autopilot (2 heats, 29,463 ticks) | MATCH | 916 of 982 differ | differ | 255: differ | - | 16 and 255: equal |
+  | event, scripted (2 heats, 31,589 ticks) | MATCH | 986 of 1,052 differ | differ | released: differ | differ | 255: equal |
+
+  In the scripted event the second heat (after the career's restart) takes the pad too: left stick 255 or forward
+  released over race ticks 20,000-21,999, the hashes differ from tick 20,010 or 20,070 on. The scripted event's client
+  checked 1,052 hashes with 0 bad. Its ride was release_race.sh's: forward held, a jump every 5 s (`SSX3_NET_PAD`).
+  Every differing re-run differs at the tampered range's first check, 10 or 40 ticks in. Again on fork d0870ceb
+  (K9 landed) with K3c's tool: the scripted event rode the same two heats (1,041 hashes on the client, 0 bad);
+  untampered MATCH; left stick 255 or forward released in heat 1 and left stick 255 in heat 2: MISMATCH; the
+  right stick: equal.
+- **inputlog_check (K3c):** without `--records`, a career log re-ran to "MISMATCH: the re-run wrote no end commit"
+  whenever it ended at an undecided heat, as every log a server writes at a heat's end does (fork main's tool on the
+  scripted log above). Now the re-run's last event heat decides: an end commit is wanted only after a heat that decided
+  the event or ran out of heats. With `--records`, as K8 made it (the race's outcome). Also new: `--tamper ... --hold
+  N` holds the value for N ticks, and `--info` gives each slot's pressed ticks.
+- **Tests:** a log for inputlog_check, a tamper test or a replay test must be ridden with scripted input (the client's
+  `SSX3_NET_PAD`), never the autopilot. release_race.sh already rides scripted input (`ride.txt`). K8's end-to-end
+  session should do the same when it is run again. The online autopilot itself rides hands off wherever the tests
+  lean on it (track_check.sh `--autopilot`, hub_check.sh's vote profile): TODO.
 ## 78. K9: online Conquer the Mountain in co-op, the world (round K9, 2026-12-21; CTM3.md (private notes) answer 14, CTM3_TECH.md 11)
 
 A co-op career session: two players, each on their own online career, ride one world segment (`career 2`).
