@@ -46,6 +46,7 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "ui/uiengine.h"
+#include "ui/uiscreen.h"
 #include "ui/uistate.h"
 #include "ui/uistatestack.h"
 #include "ui/uithing.h"
@@ -78,8 +79,9 @@ extern "C" void cWScriptMan_doMissionCmd(void* p, int a, int b, int c);
 extern "C" int cOVStateManager_pauseOverlayActive(void);
 // the host's vtables of the two prompts (the Itanium C++ ABI's: offset-to-top, the type info, then the slots; emitted
 // with the overlays' constructors in src/fe/all_in_one_fe.cpp)
-extern "C" void* _ZTV27cOVState_BIGCHALLENGE_START[];
-extern "C" void* _ZTV26cOVState_BIGCHALLENGE_FAIL[];
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
+extern char str_63bc_start[]; // the Big Challenge offer's screen (cOVState_BIGCHALLENGE_START::onCreateScreen)
+extern char str_90bc_fail[];  // the failed card's (cOVState_BIGCHALLENGE_FAIL::onCreateScreen)
 extern "C" int cPauseState_StackIdx;
 extern "C" int cPauseState_Stack[];
 extern "C" int PcNetSessionOn(void);                    // pc/net/netgame.cpp
@@ -304,12 +306,15 @@ cUIState* FindPrompt(int* kind)
         return 0;
     cUIStateStack* st = &SSXApp->Game->UI->mStateStack;
     cList* lists[2] = {&st->mStack, &st->mExplicitStack};
+    // Each overlay is known by its screen (the name its onCreateScreen adds), not by its vtable: the same test on
+    // both layouts, no read of the object's first word (tools/pc/pun_check.py, offset_check.py).
+    const int offer = GetHashValue32(str_63bc_start), fail = GetHashValue32(str_90bc_fail);
     for (int l = 0; l < 2; l++) {
         cUIState* n = (cUIState*)lists[l]->first();
         for (; n && !((cListNode*)n)->isSentinel(); n = (cUIState*)n->mpNext) {
-            void** vt = *(void***)n;        // (the host's vptr: the first word of cListNode, the first base)
-            if (vt == _ZTV27cOVState_BIGCHALLENGE_START + 2 || vt == _ZTV26cOVState_BIGCHALLENGE_FAIL + 2) {
-                *kind = vt == _ZTV26cOVState_BIGCHALLENGE_FAIL + 2;
+            const int h = n->mpScreen ? n->mpScreen->getHashName() : 0;
+            if (h != 0 && (h == offer || h == fail)) {
+                *kind = h == fail;
                 return n;
             }
         }
