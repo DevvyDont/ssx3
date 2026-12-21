@@ -120,10 +120,14 @@ BOARDS_KEPT = {
         # importer 49 (TRICKY.md 49): drawn-only instances the spline records' old reading hid; from the 0.9.1
         # conversions (converter 5852dbb1). Importer 50 (round AK2, TRICKY.md 50): the solid and hit-taking ones
         # too, the rails in Tricky's modes, Mesa's fallen trees switched on by their trigger; the user, 2026-12-17:
-        # kept though the ride changes (the second line of each course)
+        # kept though the ride changes (the second line of each course). Importer 51 (round PF1, TRICKY.md 51): the
+        # ambient emitters and start particles of objects the IR leaves out, drawn and heard only (the sim chunks and
+        # the behaviour member identical); kept (the third line; Megaplex's and Untracked's first)
         "TRK_ALASKA": {"e9141f53004511d91e18e2ef56689bbe2d149a32d6e3d73cc7f7d9f7b4929877":
             "4998085f849badc518b45989c741027f53bc6d2e6d83af4826b7a7efbce347b0",
             "ac777dcea6f47c742bceff519eee55ba7f00f8cbc1955a0f12fdea298eaab1a9":
+            "4998085f849badc518b45989c741027f53bc6d2e6d83af4826b7a7efbce347b0",
+            "25953114063d7ac674083253e2ea3ebfc488779a67a9963c525c2c1035ca2dd6":
             "4998085f849badc518b45989c741027f53bc6d2e6d83af4826b7a7efbce347b0"},
         "TRK_ALOHA": {"d91f3f390535d2beee646e0ab9feea7b860e4cb613e6013a527c2e04db6d2382":
             "54715a162edabc4bf02668ef3ac77e44088fd4dfb56e94c30ac9b71a598a1c16",
@@ -137,6 +141,8 @@ BOARDS_KEPT = {
             "8aaa40d4de50d04bf2d57db2ee356a2c121bc31152a8026f765e0e07efe638f3",
             "696fbc9781547b8217d0aa778e98a518a1cb528635222645bc8bb0e6a079c77a":
             "8aaa40d4de50d04bf2d57db2ee356a2c121bc31152a8026f765e0e07efe638f3"},
+        "TRK_MEGAPLE": {"3640d188695cb4ecfbdd0720262dcd2ae90a8c975680e08020749c7db53d46c1":
+            "95c3ebb6c52a674743358261fb0e09ca5ef9b448561ed6adbe492b9926253e58"},
         "TRK_MERQUER": {"73d787e29c2c1b9eec1144f6ac7487a7ff6756ab3cf018bf3f9cb0117fa04e6b":
             "e8b4413fc78411a2adf6370e0f8f56d2617458f3dc8d8d517146b616bdbc8045",
             "468f8793041e84d424d016eeb672610bee61eac87ab1f9e0dfbc21d24ba497ad":
@@ -144,11 +150,15 @@ BOARDS_KEPT = {
         "TRK_MESA": {"dd66c61b279637ee8862aeaa8c19582614ddc1416d5191d9910c4d1b783b1b5d":
             "5c3c125116ee3db04974040588b6959e8fc6b9001f0c61559e259bec46b367e3",
             "c9fb8e24c71ba178d6650ad13746bb55aae58e81379d30dc00a5190048e56eb8":
+            "5c3c125116ee3db04974040588b6959e8fc6b9001f0c61559e259bec46b367e3",
+            "16ad138d22cdd8a2f2fb2d279dc6d89f29239068ee4a4bafd4fa9583338dd7c7":
             "5c3c125116ee3db04974040588b6959e8fc6b9001f0c61559e259bec46b367e3"},
         "TRK_SNOW": {"191b5d2ea3bb1c814fde16450c6f04f3596c2f6c9d018d7f740138c0361cf3a5":
             "c3b3407556e67f78013a1ddec278e72e124098d6e13ca122fae7334cb9a63c5d",
             "ab4634475e9cba899f6925f05bc557d3ec6592b9318039266b59a86d7711c3f6":
             "c3b3407556e67f78013a1ddec278e72e124098d6e13ca122fae7334cb9a63c5d"},
+        "TRK_UNTRACK": {"38e970996148219afee8743bcb72662bd10e7a2aa7f0edbc9342bc9bb019099a":
+            "62d32c80a8fbff3fbed020c7757158b2d16f529f1d9c2c8a6d168a14b50345cc"},
     },
 }
 KINDS = (("F", "freeride"), ("R", "race"), ("S", "freestyle"))
