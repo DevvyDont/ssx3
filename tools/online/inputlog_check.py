@@ -11,7 +11,12 @@ hub starts race servers (--sandbox), and compares:
   difference in the simulation;
 - each finish crossing (heat, slot, race tick, the bot or the player) with the log's;
 - with --records: each rider's heat result (place, finish time or trick score, DNF) with results.db's race_heats, and
-  each of the race's runs on a board (runs.value) with the re-run's.
+  each of the race's runs on a board (runs.value) with the re-run's;
+- round K8: a career event's log (version 3: the careers ride in it; the re-run takes them from the log): its heats
+  (each segment heat, pc/ctm/event.cpp's lines) as above, and the re-run's end commit with the career store's
+  (career_commits, kind 'segment', of the race) when the records hold one. An event that ended outside the simulation
+  (the hub's end, a quit, a drop: its race not "finished") has no end commit in the re-run, which stops at the log's
+  last tick: not compared.
 It prints MATCH (exit 0) or MISMATCH with the first difference (exit 1). It refuses (exit 3, saying why) a log that is
 damaged or changed (its sum), from another build, data hash or race tables than the server's (the server's own
 refusal), or of another epoch than the run's in the records, or than --epoch.
@@ -52,6 +57,13 @@ STANDING_RE = re.compile(r"(\d+): place (\d+), score (-?\d+)( \(did not finish\)
 FORMAT_RE = re.compile(r"format (?:showoff|jam): event (\w+), location (\d+), outcome (\w+), winner (-?\d+)(.*)")
 FORMAT_ROW_RE = re.compile(r"; (\d+): score (-?\d+), dnf (\d), auto (\d)")
 TIME_EVENTS = ("race", "peakrace")  # the boards of a finish time (hub_stub.py's)
+# round K8: a career event's heats (pc/ctm/event.cpp; hub_stub.py ctm_event_heats reads the same lines) and the end
+# commit a re-run writes (pc/ctm/ctm.cpp), compared with the career store's (career_commits, kind 'segment')
+CTM_HEAT_RE = re.compile(r"\[ctm\] event heat (\d+) \(segment heat (\d+)\) over at race tick (\d+): place (\d+), "
+                         r"time (-?\d+); next heat (-?\d+); ([^;]*); riders (.*)")
+CTM_RIDER_RE = re.compile(r"(\d+): c(-?\d+) p(\d+) t(\d+)")
+CTM_COMMIT_RE = re.compile(r"\[ctm\] commit (\d+) kind end tick (-?\d+) slot (\d+) character (\d+) base ([0-9a-f]{64}) "
+                           r"hash ([0-9a-f]{64})")
 
 
 class Refused(Exception):
@@ -205,6 +217,11 @@ def rerun(a, log_path, head, desc, out):
         env["SSX3_MOUNTS"] = pack
     if getattr(a, "any_build", False):  # round RP2: a replay's release check (replays_check.py)
         env["SSX3_NET_REPLAY_ANY_BUILD"] = "1"
+    if head.get("career"):              # round K8: a career event's log (version 3): its careers from the log itself
+        os.makedirs(os.path.join(out, "careers"), exist_ok=True)    # (pc/ctm ReplayCareers: none from this folder)
+        os.makedirs(os.path.join(out, "career_out"), exist_ok=True)
+        env.update({"SSX3_CAREER_DIR": os.path.join(out, "careers"),
+                    "SSX3_CAREER_OUT": os.path.join(out, "career_out")})
     exe = os.path.abspath(a.server)
     argv = [exe]
     if a.sandbox:
@@ -239,7 +256,7 @@ def rerun_results(text):
     board's units (time: ms on the game's clock; score: points), or for one heat {1: {slot: (place, score, finished,
     the format line's (score, dnf) or None)}} (single_heat makes the values); single; the hash summary; the first
     difference."""
-    heat, crossings, heats = 1, [], {}
+    heat, crossings, heats, ctm = 1, [], {}, False
     for line in text.splitlines():
         m = HEAT_START_RE.search(line)
         if m:
@@ -253,6 +270,16 @@ def rerun_results(text):
         if m:
             heats[int(m.group(1))] = {int(s): (int(p), int(v) * 1000 // 60 if k == "time" else int(v), int(d))
                                       for s, p, k, v, d in HEAT_ROW_RE.findall(m.group(4))}
+            continue
+        m = CTM_HEAT_RE.search(line)    # round K8: a career event's heat (each segment heat its own, as the hub's)
+        if m:
+            rows = {int(s): (int(p), int(t) * 1000 // 60 if int(t) > 0 else -1, int(int(t) <= 0))
+                    for s, _, p, t in CTM_RIDER_RE.findall(m.group(8))}
+            if 0 in rows:
+                t = int(m.group(5))
+                rows[0] = (int(m.group(4)), t * 1000 // 60 if t > 0 else -1, int(t <= 0))
+            heats[int(m.group(2))] = rows
+            ctm = True
     if not heats:                       # one heat: the standings, and a trick format's own line
         m = STANDINGS_RE.search(text)
         fm = FORMAT_RE.search(text)
@@ -262,7 +289,7 @@ def rerun_results(text):
             s, p, v, fin = int(s), int(p), int(v), not dnf
             rows[s] = (p, v, fin, fmt.get(s))
         heats[1] = rows                 # (made into values by single_heat: the board's kind decides)
-    single = not any(HEAT_RE.search(x) for x in text.splitlines())
+    single = not ctm and not any(HEAT_RE.search(x) for x in text.splitlines())
     m = re.search(r"\[replay\] done \(([^)]*)\): race ticks 0 \.\. (-?\d+) re-run of the log's (\d+); state hashes "
                   r"compared (\d+), differ (\d+)", text)
     bad = re.search(r"\[replay\] MISMATCH: (.*)", text)
@@ -487,6 +514,25 @@ def check(a):
             if not ok:
                 first.append(f"run {r['id']} (slot {r['slot']}, heat {r['heat']}): the records have "
                              f"{fmt_value(r['value'], timed)}, the re-run " + (fmt_value(g[1], timed) if g else "none"))
+    if head.get("career"):              # round K8: a career event: the re-run's end commit against the store's
+        cm = CTM_COMMIT_RE.search(text)
+        want_h = None
+        if race is not None and "kind" in race.keys() and race["kind"] == "ctm" and db.execute(
+                "SELECT 1 FROM sqlite_master WHERE name = 'career_commits'").fetchone():
+            r = db.execute("SELECT hash_after FROM career_commits WHERE run_key = ? AND kind = 'segment'",
+                           (run_key,)).fetchone()
+            want_h = r[0] if r else None
+        outside = race is not None and race["outcome"] != "finished"
+        print(f"career: the re-run's end commit {cm.group(6)[:12] if cm else 'none'}"
+              + (f", the store's {want_h[:12]}" if want_h else " (no stored end commit to compare)" if race is not None
+                 else "")
+              + (" (the event ended outside the simulation: the hub's end, a quit or a drop at the log's last tick; "
+                 "the re-run stops there and writes no end commit, so it is not compared)" if cm is None and outside
+                 else ""))
+        if cm is None and not outside:
+            first.append("the re-run wrote no end commit")
+        elif cm is not None and want_h and cm.group(6) != want_h:
+            first.append(f"the career: the re-run's end commit is {cm.group(6)[:12]}, the store's {want_h[:12]}")
     if first:
         print(f"MISMATCH: {first[0]}")
         return 1

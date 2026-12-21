@@ -10,7 +10,7 @@ namespace Ssx3Web.Contract.Tests;
 internal sealed record Reply(int Status, HttpResponseHeaders Headers, JsonElement? Json, string Text);
 
 /// <summary>Round WB1: a hub for the tests, and raw calls to it through the site's own connection code.</summary>
-public abstract class HubFixture(bool writes) : IAsyncLifetime
+public abstract class HubFixture(bool writes, bool ctm = false) : IAsyncLifetime
 {
     private HubProcess? hub;
     private HttpClient? http;
@@ -20,7 +20,7 @@ public abstract class HubFixture(bool writes) : IAsyncLifetime
     /// <inheritdoc />
     public async ValueTask InitializeAsync()
     {
-        hub = await HubProcess.StartAsync(writes, TestContext.Current.CancellationToken);
+        hub = await HubProcess.StartAsync(writes, TestContext.Current.CancellationToken, ctm);
         http = new HttpClient(HubConnection.CreateHandler(hub.SocketPath, TimeSpan.FromSeconds(5)))
         {
             BaseAddress = HubConnection.BaseAddress,
@@ -91,6 +91,9 @@ public sealed class ReadHub() : HubFixture(writes: false);
 
 /// <summary>A hub with --internal-writes, for the writes (they change its fixture).</summary>
 public sealed class WriteHub() : HubFixture(writes: true);
+
+/// <summary>Round K8: a hub with --ctm on the fixture made with --ctm (HUB.md 77): the career boards.</summary>
+public sealed class CtmHub() : HubFixture(writes: false, ctm: true);
 
 /// <summary>Round WB1: a call the tests make, and which operation of the contract it is.</summary>
 internal sealed record Case(string Op, string Method, string Path, int Status, string? Body = null)

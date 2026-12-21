@@ -13,7 +13,7 @@
             if (i < Rows.Count)
             {
                 var row = Rows[i];
-                var tag = BoardText.Tag(row.Format);
+                var tag = BoardText.Tag(row.Format, row.Career);
                 var value = BoardIndex.Number(Kind, row.Value);
                 var css = $"podium__step podium__step--{step} podium__step--r{Math.Min(row.Rank, 3)} lb-ring"
                     + (row.You ? " podium__step--you" : "");

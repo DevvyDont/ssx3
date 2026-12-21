@@ -42,12 +42,14 @@ internal sealed class HubProcess : IAsyncDisposable
         }
     }
 
-    /// <summary>Builds a fixture and starts a hub on it; <paramref name="writes"/> passes --internal-writes.</summary>
-    internal static async Task<HubProcess> StartAsync(bool writes, CancellationToken cancel)
+    /// <summary>Builds a fixture and starts a hub on it; <paramref name="writes"/> passes --internal-writes; round K8:
+    /// <paramref name="ctm"/> passes --ctm to both (online Conquer the Mountain's career boards on the fixture).
+    /// </summary>
+    internal static async Task<HubProcess> StartAsync(bool writes, CancellationToken cancel, bool ctm = false)
     {
         var dir = Directory.CreateTempSubdirectory("ssx3h").FullName;
         Directory.CreateDirectory(Path.Combine(dir, "runs"));
-        var build = await RunAsync(["--fixture", dir], cancel);
+        var build = await RunAsync(ctm ? ["--fixture", dir, "--ctm"] : ["--fixture", dir], cancel);
         if (build.Code != 0)
         {
             throw new InvalidOperationException("hub_stub.py --fixture failed: " + build.Output);
@@ -62,6 +64,10 @@ internal sealed class HubProcess : IAsyncDisposable
         if (writes)
         {
             args.Add("--internal-writes");
+        }
+        if (ctm)
+        {
+            args.Add("--ctm");
         }
         var output = new StringBuilder();
         var process = Start(args, output, stdin: true);

@@ -8,7 +8,7 @@
     var fresh = BoardIndex.IsNew(Record.Board, Now);
     var part = t.Own ? TrackText.PeakName(t.Peak) : "Track Packs";
     var where = $"{BoardText.GameName(t.Game)} · {part}".TrimEnd(' ', '·');
-    var tag = BoardText.Tag(r.Format);
+    var tag = BoardText.Tag(r.Format, r.Career);
 }
 <section class="hero" aria-labelledby="hero-title" data-test="hero">
     <div class="hero__media" aria-hidden="true">

@@ -40,6 +40,8 @@ namespace Ssx3Web.Hub;
 [JsonSerializable(typeof(HubBoards))]
 [JsonSerializable(typeof(HubBoardPage))]
 [JsonSerializable(typeof(HubBests))]
+[JsonSerializable(typeof(HubProgress))]
+[JsonSerializable(typeof(HubProgressPage))]
 [JsonSerializable(typeof(HubRunList))]
 [JsonSerializable(typeof(HubRunChanged))]
 [JsonSerializable(typeof(HubAccountRunsChanged))]

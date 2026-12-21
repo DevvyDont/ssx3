@@ -862,6 +862,128 @@
         }
       }
     },
+    "/i/v1/progress": {
+      "get": {
+        "operationId": "listProgress",
+        "summary": "Round K8: the career progress boards (as /v1/progress); --ctm only.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Top"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/i/v1/progress/{board}": {
+      "get": {
+        "operationId": "getProgressBoard",
+        "summary": "Round K8: one career progress board (as /v1/progress/{board}); only with --ctm.",
+        "parameters": [
+          {
+            "name": "board",
+            "in": "path",
+            "required": true,
+            "description": "A progress board.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z-]+$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "1-50; 25 by default.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "The first row.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Instead of offset.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "around",
+            "in": "query",
+            "required": false,
+            "description": "An account id: the rows around its row.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,12}$"
+            }
+          },
+          {
+            "name": "viewer",
+            "in": "query",
+            "required": false,
+            "description": "An account id: its rows are you, and viewer_row.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,12}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressBoardReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
     "/i/v1/runs": {
       "get": {
         "operationId": "listRuns",
@@ -3201,7 +3323,8 @@
         "properties": {
           "run_key": {
             "type": "string",
-            "pattern": "^race[0-9]+_[0-9]+_[0-9]{8}-[0-9]{6}$"
+            "pattern": "^(race[0-9]+_[0-9]+|ctm[0-9]+_[0-9]+_event[0-9]+_[0-9]+)_[0-9]{8}-[0-9]{6}$",
+            "description": "Round K8: a career event's too (ctm...)."
           },
           "started_at": {
             "$ref": "#/components/schemas/Time"
@@ -3246,6 +3369,18 @@
               "showoff",
               ""
             ]
+          },
+          "career": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "solo",
+              "coop",
+              null
+            ],
+            "description": "Round K8: a career event (solo, coop), else null; --ctm only."
           },
           "from_lobby": {
             "type": "boolean",
@@ -3318,7 +3453,8 @@
         "properties": {
           "run_key": {
             "type": "string",
-            "pattern": "^race[0-9]+_[0-9]+_[0-9]{8}-[0-9]{6}$"
+            "pattern": "^(race[0-9]+_[0-9]+|ctm[0-9]+_[0-9]+_event[0-9]+_[0-9]+)_[0-9]{8}-[0-9]{6}$",
+            "description": "Round K8: a career event's too (ctm...)."
           },
           "started_at": {
             "$ref": "#/components/schemas/Time"
@@ -3363,6 +3499,18 @@
               "showoff",
               ""
             ]
+          },
+          "career": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "solo",
+              "coop",
+              null
+            ],
+            "description": "Round K8: a career event (solo, coop), else null; --ctm only."
           },
           "from_lobby": {
             "type": "boolean",
@@ -3876,6 +4024,18 @@
             ],
             "description": "Round LE: the run's format; showoff: a Showoff's run (the 1v1 tag). An older hub omits it."
           },
+          "career": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "solo",
+              "coop",
+              null
+            ],
+            "description": "Round K8: a career event's run (solo, coop), else null; --ctm only."
+          },
           "you": {
             "type": "boolean",
             "description": "The viewer's row."
@@ -3958,6 +4118,18 @@
               "showoff"
             ],
             "description": "Round LE: the run's format; showoff: a Showoff's run (the 1v1 tag). An older hub omits it."
+          },
+          "career": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "solo",
+              "coop",
+              null
+            ],
+            "description": "Round K8: a career event's run (solo, coop), else null; --ctm only."
           },
           "you": {
             "type": "boolean",
@@ -4114,6 +4286,179 @@
           "bests"
         ]
       },
+      "ProgressRow": {
+        "type": "object",
+        "description": "Round K8: a progress board's row: an account's online career (HUB.md 77).",
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "description": "One value, one rank; the earlier to reach it first."
+          },
+          "name": {
+            "type": "string",
+            "description": "The rider's name now; \"Deleted rider\" for a deleted account."
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "character": {
+            "type": "integer",
+            "description": "The character whose career holds the value (0-9)."
+          },
+          "character_name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "integer"
+          },
+          "at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          },
+          "you": {
+            "type": "boolean",
+            "description": "The viewer's row."
+          }
+        },
+        "required": [
+          "rank",
+          "name",
+          "deleted",
+          "character",
+          "character_name",
+          "value",
+          "at",
+          "you"
+        ]
+      },
+      "ProgressBoard": {
+        "type": "object",
+        "description": "Round K8: a career progress board (HUB.md 77).",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "medals",
+              "completion",
+              "collectibles",
+              "big-challenges"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "points",
+              "percent",
+              "count"
+            ]
+          },
+          "better": {
+            "type": "string",
+            "enum": [
+              "higher"
+            ]
+          },
+          "of": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Its most; null before the hub knows it."
+          },
+          "entries": {
+            "type": "integer"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/TimeOrNull"
+          },
+          "top": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgressRow"
+            },
+            "description": "With top=: its first rows."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "better",
+          "of",
+          "entries",
+          "updated_at"
+        ]
+      },
+      "ProgressReply": {
+        "type": "object",
+        "description": "Round K8: /v1/progress' reply.",
+        "properties": {
+          "boards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgressBoard"
+            }
+          }
+        },
+        "required": [
+          "boards"
+        ]
+      },
+      "ProgressBoardReply": {
+        "type": "object",
+        "description": "Round K8: /v1/progress/{board}'s reply.",
+        "properties": {
+          "board": {
+            "$ref": "#/components/schemas/ProgressBoard"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgressRow"
+            }
+          },
+          "around": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ProgressRow"
+            },
+            "description": "around={account}: the rows around its row."
+          },
+          "viewer_row": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProgressRow"
+              }
+            ]
+          }
+        },
+        "required": [
+          "board",
+          "total",
+          "offset",
+          "limit",
+          "rows",
+          "around",
+          "viewer_row"
+        ]
+      },
       "Removed": {
         "type": "object",
         "properties": {
@@ -4191,6 +4536,18 @@
               "showoff"
             ],
             "description": "Round LE: the run's format; showoff: a Showoff's run (the 1v1 tag). An older hub omits it."
+          },
+          "career": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "solo",
+              "coop",
+              null
+            ],
+            "description": "Round K8: a career event's run (solo, coop), else null; --ctm only."
           },
           "you": {
             "type": "boolean",

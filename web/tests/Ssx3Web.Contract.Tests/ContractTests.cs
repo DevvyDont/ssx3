@@ -7,8 +7,10 @@ namespace Ssx3Web.Contract.Tests;
 /// Round WB1 (WEB.md 3.5 H2, 8): every call of web/contracts/internal-api.json against the real hub on its fixture
 /// (HUB.md 40.7): each reply's status and shape. The fixture's ids are HUB.md 40.7's.
 /// </summary>
-public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<ReadHub>, IClassFixture<WriteHub>
+public sealed class ContractTests(ReadHub read, WriteHub write, CtmHub ctm)
+    : IClassFixture<ReadHub>, IClassFixture<WriteHub>, IClassFixture<CtmHub>
 {
+    private const string CareerRace = "ctm1_02_event0_37490_20261202-140000";    // round K8: the --ctm fixture's
     private const string HeatsRace = "race14_37414_20261202-130600";
     private const string AiRace = "race1_37401_20261201-130100";
     private const string DeletedRace = "race15_37415_20261202-131600";
@@ -168,6 +170,25 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
             """{"discord_id": "100000000000001001", "invite": "AAAAA-BBBBB", "name": "Newbie_1"}"""),
     ];
 
+    /// <summary>Round K8: the reads of a hub with --ctm (HUB.md 77): the career progress boards, and the records with
+    /// their career tag.</summary>
+    internal static readonly Case[] CtmReads =
+    [
+        new("listProgress", "GET", "/i/v1/progress", 200),
+        new("listProgress", "GET", "/i/v1/progress?top=3", 200),
+        new("listProgress", "GET", "/i/v1/progress?top=9", 400),
+        new("getProgressBoard", "GET", "/i/v1/progress/medals", 200),
+        new("getProgressBoard", "GET", "/i/v1/progress/medals?viewer=1001&around=1001&limit=1&page=2", 200),
+        new("getProgressBoard", "GET", "/i/v1/progress/collectibles?viewer=1003", 200),
+        new("getProgressBoard", "GET", "/i/v1/progress/nope", 404),
+        new("getProgressBoard", "GET", "/i/v1/progress/medals?limit=0", 400),
+        new("getBoard", "GET", "/i/v1/records/race-ara1?viewer=1001", 200),
+        new("listBoards", "GET", "/i/v1/records?top=3", 200),
+        new("getAccountRecords", "GET", "/i/v1/accounts/1001/records", 200),
+        new("listRuns", "GET", "/i/v1/runs?board=race-ara1", 200),
+        new("getRace", "GET", "/i/v1/races/" + CareerRace, 200),
+    ];
+
     /// <summary>The contract uses only its keyword subset, and every reference resolves.</summary>
     [Fact]
     public void Contract_is_well_formed()
@@ -183,7 +204,7 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
     [Fact]
     public void Every_operation_is_tested()
     {
-        var tested = Reads.Concat(Writes).Select(c => c.Op).ToHashSet();
+        var tested = Reads.Concat(Writes).Concat(CtmReads).Select(c => c.Op).ToHashSet();
         var all = Expect.Contract.Operations().Select(o => o.Id).ToHashSet();
         Assert.Empty(all.Except(tested));
         Assert.Empty(tested.Except(all));
@@ -194,7 +215,7 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
     public void Cases_name_their_operations()
     {
         var ops = Expect.Contract.Operations().ToList();
-        foreach (var c in Reads.Concat(Writes))
+        foreach (var c in Reads.Concat(Writes).Concat(CtmReads))
         {
             var path = c.Path.Split('?')[0];
             var matches = ops.Where(o => o.Method == c.Method && PathMatches(o.Path, path)).ToList();
@@ -214,6 +235,34 @@ public sealed class ContractTests(ReadHub read, WriteHub write) : IClassFixture<
             problems.AddRange(Expect.Matches(c, await read.CallAsync(c.Method, c.Path)));
         }
         Assert.True(problems.Count == 0, string.Join("\n", problems));
+    }
+
+    /// <summary>Round K8: every read of a hub with --ctm has the contract's shape; the career run is tagged solo
+    /// beside the open runs (null), and a hub without --ctm has neither the tag nor the progress calls.</summary>
+    [Fact]
+    public async Task Ctm_reads_match_the_contract_and_tag_career_runs()
+    {
+        var problems = new List<string>();
+        foreach (var c in CtmReads)
+        {
+            problems.AddRange(Expect.Matches(c, await ctm.CallAsync(c.Method, c.Path)));
+        }
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
+        var runs = (await ctm.CallAsync("GET", "/i/v1/runs?board=race-ara1")).Json!.Value.GetProperty("items")
+            .EnumerateArray().ToList();
+        Assert.Contains(runs, r => r.GetProperty("run_key").GetString() == CareerRace
+                                   && r.GetProperty("career").GetString() == "solo");
+        Assert.Contains(runs, r => r.GetProperty("career").ValueKind == JsonValueKind.Null);
+        var race = (await ctm.CallAsync("GET", "/i/v1/races/" + CareerRace)).Json!.Value.GetProperty("race");
+        Assert.Equal("solo", race.GetProperty("career").GetString());
+        var medals = (await ctm.CallAsync("GET", "/i/v1/progress/medals?viewer=1001")).Json!.Value;
+        Assert.Equal(["Kestrel", "Zephyr"], medals.GetProperty("rows").EnumerateArray()
+            .Select(r => r.GetProperty("name").GetString()));
+        Assert.True(medals.GetProperty("viewer_row").GetProperty("you").GetBoolean());
+
+        Assert.Equal(404, (await read.CallAsync("GET", "/i/v1/progress")).Status);
+        var plain = (await read.CallAsync("GET", "/i/v1/runs?board=race-ara1")).Json!.Value.GetProperty("items");
+        Assert.All(plain.EnumerateArray(), r => Assert.False(r.TryGetProperty("career", out _)));
     }
 
     /// <summary>Every write's reply has the contract's shape; a repeated write answers changed: false.</summary>

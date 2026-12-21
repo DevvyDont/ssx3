@@ -76,6 +76,23 @@ public sealed partial class HubClient
                 ("around", around?.ToString(CultureInfo.InvariantCulture))),
             HubJson.Default.HubBoardPage, null, cancel);
 
+    /// <summary>Round K8: the career progress boards, each with its first <paramref name="top"/> rows (1-3)
+    /// (GET /i/v1/progress); 404 from a hub without online Conquer the Mountain.</summary>
+    public Task<HubResult<HubProgress>> GetProgressAsync(int top = 3, CancellationToken cancel = default) =>
+        GetAsync("i/v1/progress" + Query(("top", Math.Clamp(top, 1, 3).ToString(CultureInfo.InvariantCulture))),
+            HubJson.Default.HubProgress, null, cancel);
+
+    /// <summary>Round K8: one progress board's page (GET /i/v1/progress/{board}), as <see cref="GetBoardAsync"/>.
+    /// </summary>
+    public Task<HubResult<HubProgressPage>> GetProgressBoardAsync(string board, int page = 1, int limit = 25,
+        long? viewer = null, long? around = null, CancellationToken cancel = default) =>
+        GetAsync("i/v1/progress/" + Uri.EscapeDataString(board) + Query(
+                ("page", Math.Max(page, 1).ToString(CultureInfo.InvariantCulture)),
+                ("limit", Math.Clamp(limit, 1, 50).ToString(CultureInfo.InvariantCulture)),
+                ("viewer", viewer?.ToString(CultureInfo.InvariantCulture)),
+                ("around", around?.ToString(CultureInfo.InvariantCulture))),
+            HubJson.Default.HubProgressPage, null, cancel);
+
     /// <summary>An account's best on each board it has a row on (GET /i/v1/accounts/{id}/records).</summary>
     public Task<HubResult<HubBests>> GetBestsAsync(long account, string? epoch = null, CancellationToken cancel = default) =>
         GetAsync("i/v1/accounts/" + account.ToString(CultureInfo.InvariantCulture) + "/records" + Query(("epoch", epoch)),

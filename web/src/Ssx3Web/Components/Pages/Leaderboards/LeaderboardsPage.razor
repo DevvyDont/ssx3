@@ -7,7 +7,9 @@
    as the hero, the next four as the latest records, the games as picture tiles, the Peak and Event chips, then every
    course as a tile with its picture (the box's in-game shot, else the site's art) and its boards' records over it, 2nd
    and 3rd on hover, focus or the tile's "Top 3". Static SSR, no script. Signed-in only until the site is public. Round
-   R4: a link to the ranked ladders (/ranked) above the filters (round UR: Race and Freestyle). *@
+   R4: a link to the ranked ladders (/ranked) above the filters (round UR: Race and Freestyle). Round K8: beside it a
+   link to the career progress boards (/leaderboards/career), only while the game server has online Conquer the
+   Mountain on (its progress call answers). *@
 @attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
 @inject HubClient Hub
 @inject NavigationManager Navigation
@@ -47,6 +49,11 @@
 
         <p class="site-links lb-ranked" data-test="ranked-link"><a class="admin-link" href="ranked">The
             ladders</a> <span class="hub-muted">Race and Freestyle ranks, by season</span></p>
+        @if (career)
+        {
+            <p class="site-links lb-ranked" data-test="career-link"><a class="admin-link"
+                href="leaderboards/career">Career progress</a> <span class="hub-muted">Conquer the Mountain</span></p>
+        }
         <div class="lb-filters" data-test="filters">
             @if (games.Count > 1)
             {
@@ -160,6 +167,7 @@
     private HubBoards? boards;
     private bool off;
     private bool earlier;
+    private bool career;
     private string game = TrackText.Ssx3;
     private string? epochQuery;
     private int? peak;
@@ -190,7 +198,9 @@
     protected override async Task OnInitializedAsync()
     {
         var cancel = Context?.RequestAborted ?? CancellationToken.None;
+        var progressRead = Hub.GetProgressAsync(1, cancel);     // round K8: 404 without online CTM
         var reply = await Hub.GetBoardsWithTopAsync(Epoch, 3, cancel);
+        career = await progressRead is { Outcome: HubOutcome.Ok, Value.Boards: not null };
         if (reply is not { Outcome: HubOutcome.Ok, Value: { Boards: not null, Epochs: not null } })
         {
             if (reply.Status == 404)

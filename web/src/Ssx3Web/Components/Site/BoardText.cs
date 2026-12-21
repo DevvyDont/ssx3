@@ -58,8 +58,15 @@ public static class BoardText
     public static string Value(string kind, long value) =>
         kind == "time_ms" ? HubFormat.Time(value) : HubFormat.Score(value);
 
-    /// <summary>The tag after a run's name: "1v1" for a Showoff's run (round LE), else none.</summary>
-    public static string? Tag(string? format) => format == "showoff" ? "1v1" : null;
+    /// <summary>The tag after a run's name: round K8, "Career" for a run of an online career's event, "Co-op" for
+    /// a co-op career's (<paramref name="career"/> solo, coop: only a hub with online Conquer the Mountain on sends
+    /// it); "1v1" for a Showoff's run (round LE); else none.</summary>
+    public static string? Tag(string? format, string? career = null) => career switch
+    {
+        "solo" => "Career",
+        "coop" => "Co-op",
+        _ => format == "showoff" ? "1v1" : null,
+    };
 
     /// <summary>How a board is ordered, for people.</summary>
     public static string Order(HubBoard board) => board.Better == "lower" ? "fastest first" : "most points first";

@@ -100,7 +100,8 @@ public sealed class LeaderboardIndexTests : HubTestContext
         Assert.Equal("48,210pts", latest[1].QuerySelector(".mini__value")!.TextContent.Trim());
         Assert.Contains("yesterday", latest[0].QuerySelector(".mini__who")!.TextContent, StringComparison.Ordinal);
         Assert.Contains("2 days ago", latest[1].QuerySelector(".mini__who")!.TextContent, StringComparison.Ordinal);
-        Assert.Equal(["/i/v1/records?top=3"], Requests.Select(r => r.Path));      // one read: the rows came with the list
+        Assert.Equal(["/i/v1/progress?top=1", "/i/v1/records?top=3"],             // one read: the rows came with the list
+            Requests.Select(r => r.Path).Order(StringComparer.Ordinal));           // (round K8: and the progress boards')
     }
 
     [Fact]
@@ -222,7 +223,8 @@ public sealed class LeaderboardIndexTests : HubTestContext
 
         Assert.Equal(["/i/v1/records/bigair-aba1?page=1&limit=3", "/i/v1/records/race-abc1?page=1&limit=3",
                       "/i/v1/records/race-ara1?page=1&limit=3"],
-            Requests.Skip(1).Select(r => r.Path).Order(StringComparer.Ordinal));      // never the empty boards
+            Requests.Select(r => r.Path).Where(p => p.StartsWith("/i/v1/records/", StringComparison.Ordinal))
+                .Order(StringComparer.Ordinal));      // never the empty boards
         Assert.Equal("Snow Jam", page.Find("[data-test=hero] .hero__track").TextContent);
         Assert.Equal(2, page.FindAll("#tile-ssx3-snow-jam .rec__list li").Count);
     }

@@ -8,7 +8,7 @@
     var track = BoardView.Track(b);
     var record = Top.Count > 0 ? Top[0] : null;
     var fresh = record is not null && Now - record.At < BoardIndex.Fresh;
-    var tag = record is null ? null : BoardText.Tag(record.Format);
+    var tag = record is null ? null : BoardText.Tag(record.Format, record.Career);
 }
 <section class="hero hero--board" aria-labelledby="board-title" data-test="board-head">
     <div class="hero__media" aria-hidden="true">

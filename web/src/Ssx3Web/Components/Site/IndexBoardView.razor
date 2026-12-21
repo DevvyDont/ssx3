@@ -22,7 +22,7 @@
 else
 {
     var fresh = BoardIndex.IsNew(Board, Now);
-    var tag = BoardText.Tag(first.Format);
+    var tag = BoardText.Tag(first.Format, first.Career);
     var value = BoardIndex.Number(b.Kind, first.Value);
     <div class="@(fresh ? "rec rec--new" : "rec")" data-test="record">
         <a class="rec__link" href="@href"><span class="hub-visually-hidden">@hidden</span><span

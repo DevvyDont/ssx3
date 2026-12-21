@@ -106,6 +106,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -4561,6 +4562,12 @@ BUILD_LINE_RE = re.compile(r"^\[build\] (.*?), build id (\S+)", re.M)
 INPUTLOG_NAME = "inputs.ssx3il"         # round L4: the race server's input log in its runs/ folder (pc/net/inputlog.h)
 # round LE: a run row's race format (races.format, the same file since LB1: derived, no schema change; run_format)
 RUN_FORMAT_SQL = "(SELECT races.format FROM races WHERE races.run_key = {0}.run_key) AS race_format"
+# round K8 (CTM3_TECH.md 7.3; the user's answer 22): with --ctm a row's race also says whether it was a career event
+# (races.kind 'ctm', a column only a --ctm hub adds): "solo" (one human: the Career tag), "coop" (two: Co-op), else
+# NULL; ctm_records_on appends it to RUN_FORMAT_SQL, so every read that gives `format` gives `career` too
+RUN_FORMAT_BASE = RUN_FORMAT_SQL
+RUN_CAREER_SQL = ("(SELECT CASE WHEN races.kind = 'ctm' THEN CASE WHEN races.humans > 1 THEN 'coop' ELSE 'solo' END "
+                  "END FROM races WHERE races.run_key = {0}.run_key) AS race_career")
 # round RP2: a row's race's replay code (a log in, not removed; the sweep drops expired ones), or NULL
 REPLAY_SQL = ("(SELECT replays.code FROM replays WHERE replays.run_key = {0}.run_key AND replays.file IS NOT NULL AND "
               "replays.removed_at IS NULL) AS replay")
@@ -5467,6 +5474,8 @@ def row_json(r, viewer=None, admin=False):
            "epoch": r["epoch"], "run_key": r["run_key"], "heat": r["heat"],
            "format": run_format(r["board"], r["race_format"] if "race_format" in r.keys() else None),
            "you": viewer is not None and r["account_id"] == viewer}
+    if "race_career" in r.keys():               # round K8 (--ctm only): a career run's tag, "solo" / "coop", or null
+        out["career"] = r["race_career"]
     if "replay" in r.keys():                    # round RP2: its race's replay code (null: none, removed or expired)
         out["replay"] = r["replay"]
     if admin:
@@ -18749,7 +18758,11 @@ class CareerStore:
         seq INTEGER NOT NULL, run_key TEXT, kind TEXT NOT NULL, character INTEGER, hash_before TEXT,
         hash_after TEXT NOT NULL, delta TEXT, at REAL NOT NULL, UNIQUE (account_id, seq));
     CREATE TABLE IF NOT EXISTS career_blobs (hash TEXT PRIMARY KEY, bytes BLOB NOT NULL, kept_at REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS career_progress (account_id INTEGER NOT NULL, board TEXT NOT NULL,
+        value INTEGER NOT NULL, character INTEGER, reached_at REAL NOT NULL, PRIMARY KEY (account_id, board));
     """
+    # round K8: career_progress, the progress boards' rows (CTM_PROGRESS: each account's best character's value and
+    # when it got there, written with every change of its career; CREATE IF NOT EXISTS: a K4-K7 file gains it on open)
 
     def __init__(self, records):
         import sqlite3
@@ -18764,6 +18777,13 @@ class CareerStore:
             self.db.executescript(self.SCHEMA)
         with self.mu, self.tx():
             self.db.execute("INSERT OR REPLACE INTO meta VALUES ('career_schema', ?)", (str(self.VERSION),))
+            # round K8: a career of a K4-K7 file without its progress rows gets them now (once: then every write)
+            for r in self.db.execute("SELECT account_id, summary, updated_at FROM careers WHERE account_id NOT IN "
+                                     "(SELECT account_id FROM career_progress)").fetchall():
+                try:
+                    self.progress_put(r["account_id"], r["summary"], r["updated_at"])
+                except (ValueError, KeyError, TypeError):
+                    pass
 
     def meta(self, key):
         with self.mu:
@@ -18808,6 +18828,30 @@ class CareerStore:
         return json.dumps(career_rec().summary_of(records, ext, self.meta("career_totals")), sort_keys=True,
                           separators=(",", ":"))
 
+    def progress_put(self, account_id, summ, now):
+        """Round K8: ACCOUNT_ID's progress boards' rows from its career's summary SUMM (JSON text), under self.mu in
+        the career's write transaction: a value that changed takes NOW as the time it was reached (the boards' tie
+        order: the earlier first); the same value keeps its time (a new holder character only renamed); 0: no row."""
+        tot = self.db.execute("SELECT value FROM meta WHERE key = 'career_totals'").fetchone()     # (self.mu held)
+        vals = ctm_progress_values(json.loads(summ), json.loads(tot[0]) if tot else None)
+        for board, _, _ in CTM_PROGRESS:
+            v, ch = vals.get(board, (0, None))
+            old = self.db.execute("SELECT value, character FROM career_progress WHERE account_id = ? AND board = ?",
+                                  (account_id, board)).fetchone()
+            if v <= 0:
+                if old is not None:
+                    self.db.execute("DELETE FROM career_progress WHERE account_id = ? AND board = ?",
+                                    (account_id, board))
+            elif old is None:
+                self.db.execute("INSERT INTO career_progress (account_id, board, value, character, reached_at) "
+                                "VALUES (?, ?, ?, ?, ?)", (account_id, board, v, ch, now))
+            elif old["value"] != v:
+                self.db.execute("UPDATE career_progress SET value = ?, character = ?, reached_at = ? WHERE "
+                                "account_id = ? AND board = ?", (v, ch, now, account_id, board))
+            elif old["character"] != ch:
+                self.db.execute("UPDATE career_progress SET character = ? WHERE account_id = ? AND board = ?",
+                                (ch, account_id, board))
+
     def create(self, account_id, data, epoch):
         """A new career for ACCOUNT_ID from career file DATA (the new career job's, kind 0). @return its row; the
         account's career stays when it has one (None)"""
@@ -18827,6 +18871,7 @@ class CareerStore:
                             "hash_after, delta, at) VALUES (?, 0, NULL, 'new', NULL, NULL, ?, NULL, ?)",
                             (account_id, h, now))
             self.keep_blob(h, c["records"] + ext, now)
+            self.progress_put(account_id, summ, now)    # round K8
         return self.row(account_id)
 
     def commit(self, account_id, seg, data):
@@ -18867,6 +18912,7 @@ class CareerStore:
                 self.keep_blob(h, c["records"] + ext, now)
                 self.db.execute("UPDATE careers SET records = ?, ext = ?, seq = ?, hash = ?, summary = ?, updated_at = "
                                 "? WHERE account_id = ?", (c["records"], ext, seq, h, summ, now, account_id))
+                self.progress_put(account_id, summ, now)    # round K8
             else:
                 self.db.execute("UPDATE careers SET seq = ?, updated_at = ? WHERE account_id = ?",
                                 (seq, now, account_id))
@@ -18905,6 +18951,7 @@ class CareerStore:
             self.keep_blob(h, c["records"] + ext, now)
             self.db.execute("UPDATE careers SET records = ?, ext = ?, seq = ?, hash = ?, summary = ?, updated_at = ? "
                             "WHERE account_id = ?", (c["records"], ext, seq, h, summ, now, account_id))
+            self.progress_put(account_id, summ, now)    # round K8
         return {"seq": seq, "hash": h, "delta": delta}, ""
 
 
@@ -18928,6 +18975,7 @@ class CtmSegment:
         self.boundary, self.result, self.where, self.why = None, "", location, ""
         self.stored, self.refused, self.read_at = [], [], 0
         self.ai_chars = assign_ai([self.character], 5, self.seed) if kind == "event" else []
+        self.started_at, self.records, self.xp = time.time(), None, None    # round K8: the records' race, badges, XP
 
     def descriptor(self):
         name = self.sess.acc.name.encode("ascii", "replace")[:12].hex().ljust(24, "0")
@@ -19100,6 +19148,10 @@ class CtmSegment:
             out["boundary"] = {"kind": self.boundary[0], "arg": self.boundary[1], "location": self.boundary[2]}
         if self.result:
             out["result"] = self.result
+        if self.records:                        # round K8: an event's run on its board (best, rank, new_best)
+            out["records"] = dict(self.records)
+        if self.xp is not None:
+            out["xp"] = self.xp
         return out
 
     def run(self):
@@ -19143,6 +19195,7 @@ class CtmSegment:
             time.sleep(0.25)
         self.exit = self.proc.returncode
         self.sweep()
+        ctm_record_event(self)                  # round K8: an event's race, runs, kept log and XP (outside LOCK)
         with LOCK:
             ended = any(c["kind"] == "segment" for c in self.stored)
             self.state = "done" if ended else "crashed"
@@ -19767,6 +19820,367 @@ def ctm_migrate_looks(dry_run=False, force=False):
     return 0
 
 
+# ---- round K8: boards and progress (CTM3_TECH.md 7, 11; CTM3.md answers 6, 22; HUB.md 77) ------------------------
+# A career event (an event segment: round K3's Race) goes into the records as a race of kind 'ctm' (races.kind, a
+# column a --ctm hub adds): its heats, riders and XP as a match's (never rated: it gets no ladder), each heat the player
+# finished a run on the course's open board (the user's answer 22: the open boards, tagged Career / Co-op), the input
+# log (version 3: the careers inside) kept when a run enters the top 10. The progress boards (career_progress) rank
+# the careers themselves. The alpha's wipe (--ctm-wipe) is the operator's job at the first public season.
+
+CTM_EVENT_HEAT_RE = re.compile(r"\[ctm\] event heat (\d+) \(segment heat (\d+)\) over at race tick (\d+): place (\d+), "
+                               r"time (-?\d+); next heat (-?\d+); ([^;]*); riders (.*)")
+CTM_EVENT_RIDER_RE = re.compile(r"(\d+): c(-?\d+) p(\d+) t(\d+)")
+CTM_MEDAL_RE = re.compile(r"medal (platinum|gold|silver|bronze|no medal)")
+CTM_RECORD_COLUMNS = (("races", "kind", "TEXT"), ("race_riders", "career", "TEXT"))
+CTM_MEDAL_POINTS = {"platinum": 4, "gold": 3, "silver": 2, "bronze": 1}      # CTM3_DESIGN.md 11 C
+# the progress boards: (id, name, kind); each account's best character's value (the career is per account, its
+# records per character: CTM3.md answer 2)
+CTM_PROGRESS = (("medals", "Medal points", "points"), ("completion", "Completion", "percent"),
+                ("collectibles", "Collectibles", "count"), ("big-challenges", "Big Challenges", "count"))
+CTM_WIPE_NOTICE = "Your online career was reset for the new season: Conquer the Mountain starts again."
+
+
+def ctm_tag(kind, humans):
+    """A race's career tag (the rows' and races' `career`): "solo" (one human: Career), "coop" (Co-op), or None."""
+    return ("coop" if (humans or 0) > 1 else "solo") if kind == "ctm" else None
+
+
+def ctm_records_on(rec):
+    """--ctm on records file REC: races.kind and race_riders.career (added once: nothing reads them without --ctm, and
+    an older hub's named columns ignore them), and every board read's `career` (RUN_FORMAT_SQL). A read-only file
+    (--records-dump) is left as it is."""
+    global RUN_FORMAT_SQL
+    if rec is None or getattr(rec, "readonly", False):
+        return
+    added = []
+    with rec.mu:
+        for table, col, kind in CTM_RECORD_COLUMNS:
+            if col not in [c[1] for c in rec.db.execute(f"PRAGMA table_info({table})")]:
+                rec.db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {kind}")
+                added.append(f"{table}.{col}")
+    if added:
+        log(f"records: round K8: {', '.join(added)} added (career events; the file's schema_version stays)")
+    RUN_FORMAT_SQL = RUN_FORMAT_BASE + ", " + RUN_CAREER_SQL
+
+
+def ctm_records_off():
+    """The board reads as a hub without --ctm reads them (the self-tests' restore)."""
+    global RUN_FORMAT_SQL
+    RUN_FORMAT_SQL = RUN_FORMAT_BASE
+
+
+def ctm_event_heats(text):
+    """A career event's heats in its server's log TEXT (pc/ctm/event.cpp's "[ctm] event heat H (segment heat N) over at
+    race tick T: place P, time X; ...; riders S: cC pP tT; ..."): [(N, {slot: {place, value, dnf, auto, character}})],
+    a heat per segment heat (a repeated heat again), the value the finish time in ms (1/60 s ticks); a rider with no
+    time yet (0: still riding at the human's finish) did not finish. AUTO: the bot drove the slot's finish crossing in
+    the heat's ticks (round VF's rule, as Race.heat_results); -1 no crossing seen."""
+    cross = [(int(s), int(t), who == "the bot") for s, t, who in CROSS_RE.findall(text)]
+    out, prev = [], -1
+    for m in CTM_EVENT_HEAT_RE.finditer(text):
+        end = int(m.group(3))
+        slots = {}
+        for s, ch, place, t in CTM_EVENT_RIDER_RE.findall(m.group(8)):
+            s, t = int(s), int(t)
+            c = [bot for cs, ct, bot in cross if cs == s and prev < ct <= end + 1]
+            slots[s] = {"place": int(place), "value": t * 1000 // 60 if t > 0 else -1, "dnf": int(t <= 0),
+                        "auto": int(c[-1]) if c else -1, "character": int(ch)}
+        if 0 in slots:                          # (the human's own time, as the line's head says)
+            t = int(m.group(5))
+            slots[0].update(place=int(m.group(4)), value=t * 1000 // 60 if t > 0 else -1, dnf=int(t <= 0))
+        out.append((int(m.group(2)), slots))
+        prev = end + 1
+    return out
+
+
+def ctm_attribute_levels(h, character):
+    """The attribute levels (points / 5, 1-11 each; of 77) of CHARACTER in stored career H, or None."""
+    b = CTM.store.blob(h) if CTM is not None and h else None
+    if b is None:
+        return None
+    CR = career_rec()
+    rec = b[0][character * CR.RECORD:(character + 1) * CR.RECORD]
+    return sum(max(0, int(p)) // 5 for p in struct.unpack_from("<7b", rec, 0xBDF))
+
+
+def ctm_record_event(seg):
+    """Round K8: event segment SEG's race into the records at its server's exit (its thread, outside LOCK; never
+    raises): the race (kind 'ctm', its segment's start), its riders (the human's career JSON: the career it started
+    from and ended at, the attribute levels, the medal), each heat; the player's finished heats (not AUTO, a time) as
+    runs on the course's open board, tagged by their race; the input log kept for a run in the top 10; the XP (a solo
+    match's; never a rating: no ladder). Its badges (best, rank, new_best) go on the segment (seg.records)."""
+    if RECORDS is None or seg.kind != "event":
+        return
+    who = f"ctm {seg.sess.id}: segment {seg.number}"
+    try:
+        try:
+            text = open(seg.log_path, "rb").read().decode("ascii", "replace")
+        except OSError:
+            text = ""
+        acc, loc = seg.sess.acc, seg.location
+        heats = ctm_event_heats(text)
+        res = seg.result or ""
+        ended = any(c["kind"] == "segment" for c in seg.stored)
+        outcome = "finished" if res.startswith("the event's end") else "ended" if ended else "crashed"
+        bid = f"race-{LOCATION_CODES[loc].lower()}" if loc in CTM_RACE_COURSES else ""
+        why = "" if bid in BOARDS else f"no board for a career event at location {loc}"
+        bid = bid if not why else None
+        m = BUILD_LINE_RE.search(text)
+        build = m.group(2) if m else acc.build
+        track = dict(POOL[loc]) if 0 <= loc < len(POOL) else {"pack": -1, "location": loc, "engine": "",
+                                                               "title": "", "mode": 0}
+        rr = types.SimpleNamespace(run_key=seg.run_key, id=seg.wire_id, track=track,
+                                   rules={"format": "", "heats": len(heats) or 1}, event="race", lobby=None,
+                                   humans=[acc], ai=5, board=bid, board_why=why, ladder="", season=None,
+                                   no_shows=set())
+        RECORDS.race_start(rr)
+        last = heats[-1][1] if heats else {}
+        rows = []
+        for s, v in sorted(last.items()):
+            rows.append({"slot": s, "id": acc.id if s == 0 else -1, "name": acc.name if s == 0 else "AI rider",
+                         "character": seg.character if s == 0 else v["character"], "place": v["place"],
+                         "finished": not v["dnf"], "dnf": bool(v["dnf"]), "auto": v["auto"] == 1,
+                         "time_ms": v["value"], "score": -1})
+        medal = CTM_MEDAL_RE.search(res)
+        career = {"base": seg.start_hash, "end": seg.last_hash, "medal": medal.group(1) if medal and
+                  medal.group(1) != "no medal" else None, "attributes": ctm_attribute_levels(seg.start_hash,
+                                                                                            seg.character)}
+        RECORDS.race_end(rr, rows, [(h, {s: dict(v) for s, v in sl.items()}) for h, sl in heats], outcome, build,
+                         ride_lines(text))
+        with RECORDS.mu, RECORDS.tx():
+            RECORDS.db.execute("UPDATE races SET kind = 'ctm', started_at = ? WHERE run_key = ?",
+                               (seg.started_at, seg.run_key))
+            RECORDS.db.execute("UPDATE race_riders SET career = ? WHERE run_key = ? AND slot = 0",
+                               (json.dumps(career, sort_keys=True), seg.run_key))
+        runs = [{"account_id": acc.id, "name": acc.name, "character": seg.character, "value": sl[0]["value"],
+                 "run_key": seg.run_key, "heat": h, "slot": 0, "build": build, "at": time.time()}
+                for h, sl in heats if 0 in sl and not sl[0]["dnf"] and sl[0]["auto"] == 0 and sl[0]["value"] > 0]
+        n = RECORDS.add_runs(bid, runs) if bid and runs else 0
+        log(f"{who}: records: the career event (location {loc}, {outcome}, {len(heats)} heat(s)): {n} run(s) on "
+            f"{bid or 'no board'}{'' if bid else f' ({why})'}")
+        if n:
+            with RECORDS.mu:
+                ids = [x[0] for x in RECORDS.db.execute("SELECT id FROM runs WHERE run_key = ?", (seg.run_key,))]
+            top = RECORDS.top10(bid, RECORDS.epoch, ids)
+            if top:
+                log(f"{who}: records: run(s) {', '.join(map(str, top))} in the top 10 of {bid}: the event's input log "
+                    "will be kept")
+                inputlog_keep(seg.run_key, os.path.join(seg.dir, INPUTLOG_NAME), top, who)
+            b = records_badges(rr, {acc.id}).get(acc.id)
+            if b:
+                seg.records = dict(b, board=bid, epoch=RECORDS.epoch)
+                log(f"{who}: records: {acc.name} #{b['rank']}{' NEW BEST' if b['new_best'] else ''} on {bid}")
+        got = xp_award(RECORDS, seg.run_key, {acc.id: acc.tracks})
+        if acc.id in got:
+            with LOCK:
+                RM.levels[acc.id] = got[acc.id]["level"]
+            seg.xp = got[acc.id]["gained"]
+            log(f"{who}: records: XP {acc.name} +{got[acc.id]['gained']} (level {got[acc.id]['level']})")
+    except Exception as e:                      # (the records never stop a session)
+        log(f"{who}: records: {type(e).__name__}: {e}")
+
+
+def ctm_peak_locations(totals):
+    """The locations of the three peaks in the new career job's TOTALS (as the completion counts them), or None."""
+    peaks = (totals or {}).get("peaks")
+    return [loc for loc, p in enumerate(peaks) if 0 <= p < 3] if peaks else None
+
+
+def ctm_progress_values(summ, totals=None):
+    """The progress boards' values of a career's summary (career_rec.summary_of): {board: (value, character)}, each
+    the best of the ten characters' (the first on a tie): medal points (platinum 4, gold 3, silver 2, bronze 1 over
+    the 26 score types: 104 at most), completion (the stats screen's percent; none without the totals), collectibles
+    (the peaks' locations with TOTALS, as the completion counts them), Big Challenges done."""
+    best = {}
+    names = [c.lower() for c in career_rec().CHARACTERS]
+    on = ctm_peak_locations(totals)
+    for ch, name in enumerate(names):
+        s = summ.get("characters", {}).get(name)
+        if not s:
+            continue
+        flakes = s.get("collectibles", [])
+        vals = {"medals": sum(CTM_MEDAL_POINTS.get(x.get("medal") or "", 0) for x in s.get("scores", [])),
+                "collectibles": int(s.get("collectibles_total", 0)) if on is None
+                else sum(max(0, flakes[loc]) for loc in on if loc < len(flakes)),
+                "big-challenges": len(s.get("big_challenges", []))}
+        if s.get("completion") is not None:
+            vals["completion"] = int(s["completion"])
+        for k, v in vals.items():
+            if v > best.get(k, (0, None))[0]:
+                best[k] = (v, ch)
+    return best
+
+
+def ctm_progress_of():
+    """The progress boards' "of" (their most): medal points 104, completion 100, collectibles and Big Challenges from
+    the new career job's totals (results.db's meta career_totals: the peaks' locations, as the completion counts
+    them), else None."""
+    tot = CTM.store.meta("career_totals") if CTM is not None else None
+    out = {"medals": 4 * career_rec().SCORE_TYPES, "completion": 100, "collectibles": None, "big-challenges": None}
+    on = ctm_peak_locations(tot)
+    if on is not None:
+        out["collectibles"] = sum(tot["collectibles"][loc] for loc in on if loc < len(tot.get("collectibles", [])))
+        out["big-challenges"] = sum(tot["big_challenges"][loc] for loc in on
+                                    if loc < len(tot.get("big_challenges", [])))
+    return out
+
+
+def ctm_progress_rows(board):
+    """BOARD's ranked rows (each account with a career and a value above 0; one value, one rank; the earlier to reach
+    it first, then the account)."""
+    with CTM.store.mu:
+        return CTM.store.db.execute("SELECT *, RANK() OVER (ORDER BY value DESC) AS rank FROM career_progress WHERE "
+                                    "board = ? AND value > 0 ORDER BY value DESC, reached_at, account_id",
+                                    (board,)).fetchall()
+
+
+def ctm_progress_row(r, viewer=None):
+    """One progress row as the API gives it: never an account id; the name the account has now."""
+    ch = r["character"] if r["character"] is not None else -1
+    name, deleted = rider_shown(r["account_id"], "")
+    return {"rank": r["rank"], "name": name, "deleted": deleted, "character": ch,
+            "character_name": NAMES[ch] if 0 <= ch < len(NAMES) else "", "value": r["value"],
+            "at": iso(r["reached_at"]), "you": viewer is not None and r["account_id"] == viewer}
+
+
+def ctm_progress_meta(board, rows, of):
+    name, kind = next((n, k) for b, n, k in CTM_PROGRESS if b == board)
+    return {"id": board, "name": name, "kind": kind, "better": "higher", "of": of.get(board), "entries": len(rows),
+            "updated_at": iso(max((r["reached_at"] for r in rows), default=None))}
+
+
+def ctm_progress_json(top=0):
+    """GET /v1/progress (round K8, --ctm): the progress boards, each with its entries and its most (`of`); TOP (1-3)
+    gives each its first TOP rows (`top`)."""
+    of, boards = ctm_progress_of(), []
+    for b, _, _ in CTM_PROGRESS:
+        rows = ctm_progress_rows(b)
+        meta = ctm_progress_meta(b, rows, of)
+        if top:
+            meta["top"] = [ctm_progress_row(r) for r in rows[:top]]
+        boards.append(meta)
+    return {"boards": boards}
+
+
+def ctm_progress_board_json(board, offset=0, limit=25, viewer=None, around=None):
+    """GET /v1/progress/{board} (round K8, --ctm): its rows OFFSET .. OFFSET + LIMIT, the total, VIEWER's row marked
+    `you` (and `viewer_row`), AROUND's rows (two above, two below), as a records board's page (LEADERBOARDS.md 9.3)."""
+    rows = ctm_progress_rows(board)
+    out = {"board": ctm_progress_meta(board, rows, ctm_progress_of()), "total": len(rows), "offset": offset,
+           "limit": limit, "rows": [ctm_progress_row(r, viewer) for r in rows[offset:offset + limit]],
+           "around": None, "viewer_row": None}
+    if around is not None:
+        k = next((i for i, r in enumerate(rows) if r["account_id"] == around), None)
+        out["around"] = [] if k is None else [ctm_progress_row(r, viewer) for r in rows[max(0, k - 2):k + 3]]
+    if viewer is not None:
+        mine = next((r for r in rows if r["account_id"] == viewer), None)
+        out["viewer_row"] = ctm_progress_row(mine, viewer) if mine else None
+    return out
+
+
+def ctm_progress_read(r, arg, viewer=None, around=None):
+    """Both APIs' progress reads: R the path's words after "progress" ([] the list, [board] one board), ARG(name) a
+    query value. @return the object, or raises Fail"""
+    if not r:
+        return ctm_progress_json(records_top(arg("top")))
+    if len(r) != 1 or r[0] not in [b for b, _, _ in CTM_PROGRESS]:
+        raise Fail(404, "not_found", "No such board.")
+    offset, limit = records_paging(arg)
+    return ctm_progress_board_json(r[0], offset, limit, viewer, around)
+
+
+def ctm_wipe(epoch, dry_run=False, force=False):
+    """Round K8 (CTM3.md answer 6; CTM3_TECH.md 9): the alpha's wipe, the operator's job at the first public season
+    (the hub stopped; never at a hub's start): the careers made in EPOCH (careers.epoch) go, with their commits, their
+    progress rows and the blobs no career left needs (the new career template's kept); the career runs of EPOCH (runs
+    whose race is of kind 'ctm') go, and the kept input logs only they needed; their races, riders, heats and XP stay
+    (the history and the rider level). Each wiped account's stored looks keep only what a new career owns (the free
+    items: as the forward filter would) and it gets a one-time notice. Logged per account; meta ctm_wiped (per epoch)
+    in the records file: a second run for EPOCH needs --force. --dry-run prints the counts. @return 0, or 1"""
+    db, done = CTM.store.db, (CTM.store.meta("ctm_wiped") or {})
+    if done.get(epoch) and not force:
+        log(f"career: wipe: epoch {epoch} was wiped already ({done[epoch]}); --force to run it again")
+        return 1
+    with CTM.store.mu:
+        aids = [r[0] for r in db.execute("SELECT account_id FROM careers WHERE epoch = ? ORDER BY account_id",
+                                         (epoch,))]
+        ncommits = db.execute(f"SELECT COUNT(*) FROM career_commits WHERE account_id IN "
+                              f"({', '.join('?' * len(aids))})", aids).fetchone()[0] if aids else 0
+    runs, files = [], []
+    with RECORDS.mu:
+        kinds = "kind" in [c[1] for c in RECORDS.db.execute("PRAGMA table_info(races)")]
+    if kinds:
+        with RECORDS.mu:
+            runs = [r[0] for r in RECORDS.db.execute(
+                "SELECT id FROM runs WHERE epoch = ? AND run_key IN (SELECT run_key FROM races WHERE kind = 'ctm')",
+                (epoch,))]
+            files = [r[0] for r in RECORDS.db.execute(
+                "SELECT DISTINCT input_log FROM runs WHERE input_log IS NOT NULL AND id IN "
+                f"({', '.join('?' * len(runs))}) AND input_log NOT IN (SELECT input_log FROM runs WHERE input_log IS "
+                f"NOT NULL AND id NOT IN ({', '.join('?' * len(runs))}))", runs + runs)] if runs else []
+    looks = 0
+    tmpl = ctm_template_summary() if aids else None
+    owned = {c: {"owned": set(((tmpl or {}).get("characters") or {}).get(name.lower(), {}).get("owned", []))}
+             for c, name in enumerate(career_rec().CHARACTERS)}       # (a new career's: what a wiped account owns)
+    for aid in aids:
+        acc = S.accounts.get(aid)
+        reset = 0
+        if acc is not None and tmpl is not None:
+            new = []
+            for k, look in enumerate(acc.looks):
+                bad = set(look_unowned(owned, acc.riders[k] if k < len(acc.riders) else -1, look or []))
+                new.append([i for i in (look or []) if i not in bad])
+                reset += len(bad)
+            if not dry_run:
+                acc.looks, acc.notice = new, CTM_WIPE_NOTICE
+        looks += reset
+        log(f"career: wipe: account {aid}: its career {'to wipe' if dry_run else 'wiped'}"
+            + (f", {reset} look item(s) {'to reset' if dry_run else 'reset'}" if reset else ""))
+    if dry_run:
+        log(f"career: wipe: (dry run) epoch {epoch}: {len(aids)} career(s), {ncommits} commit(s), {len(runs)} career "
+            f"run(s), {len(files)} kept input log(s), {looks} look item(s)")
+        return 0
+    now, nblobs = time.time(), 0
+    with CTM.store.mu, CTM.store.tx():
+        if aids:
+            q = ", ".join("?" * len(aids))
+            for t in ("career_commits", "career_progress", "careers"):
+                db.execute(f"DELETE FROM {t} WHERE account_id IN ({q})", aids)
+        keep = {r[0] for r in db.execute("SELECT hash_after FROM career_commits UNION SELECT hash FROM careers")}
+        tmpl_h = (CTM.store.db.execute("SELECT value FROM meta WHERE key = 'career_new'").fetchone() or [None])[0]
+        if tmpl_h:
+            keep.add((json.loads(tmpl_h) or {}).get("hash"))
+        for (h,) in db.execute("SELECT hash FROM career_blobs").fetchall():
+            if h not in keep:
+                db.execute("DELETE FROM career_blobs WHERE hash = ?", (h,))
+                nblobs += 1
+    if runs:
+        with RECORDS.mu, RECORDS.tx():
+            boards = [r[0] for r in RECORDS.db.execute(
+                f"SELECT DISTINCT board FROM runs WHERE id IN ({', '.join('?' * len(runs))})", runs)]
+            RECORDS.db.execute(f"DELETE FROM runs WHERE id IN ({', '.join('?' * len(runs))})", runs)
+            for b in boards:
+                RECORDS.db.execute("UPDATE boards SET updated_at = ? WHERE id = ?", (now, b))
+            RECORDS.db.execute("INSERT INTO mod_log (at, actor, action, target, reason, runs) VALUES (?, 'ops', "
+                               "'wipe', ?, ?, ?)", (now, f"epoch {epoch}", "the alpha careers wiped (round K8)",
+                                                    len(runs)))
+        for f in files:
+            if inputlogs_dir():
+                try:
+                    os.remove(os.path.join(inputlogs_dir(), f))
+                except OSError:
+                    pass
+            RECORDS.inputlog_drop(f)
+    if aids:
+        save_state()
+    done[epoch] = {"at": round(now), "careers": len(aids), "commits": ncommits, "blobs": nblobs, "runs": len(runs),
+                   "input_logs": len(files), "look_items": looks}
+    CTM.store.meta_set("ctm_wiped", done)
+    log(f"career: wipe: epoch {epoch}: {len(aids)} career(s), {ncommits} commit(s), {nblobs} blob(s), {len(runs)} "
+        f"career run(s), {len(files)} kept input log(s), {looks} look item(s) reset")
+    return 0
+
+
 def ctm_file_call(acc, query):
     """GET /v1/career/file?hash=H: the career file of H when it is the player's own (its career now, or one in its
     commits), as bytes (the client's segment reads it). @return (status, bytes or error object)"""
@@ -19822,6 +20236,7 @@ def ctm_setup_store(records):
     except (OSError, ImportError, SyntaxError) as e:
         return f"--ctm: career_rec.py beside the hub: {e}"
     CTM = CtmHub(CareerStore(records), [], 1)
+    ctm_records_on(records)                     # round K8: races.kind, the rows' career tag
     return ""
 
 
@@ -19842,6 +20257,7 @@ def ctm_setup(records):
     except (OSError, ImportError, SyntaxError) as e:
         return f"--ctm: career_rec.py beside the hub: {e}"
     CTM = CtmHub(CareerStore(records), ports, max(1, min(ARGS.max_ctm, len(ports))))
+    ctm_records_on(records)                     # round K8: races.kind, the rows' career tag
     log(f"ctm: online Conquer the Mountain on (round K4): {CTM.cap} session(s) at once on ports {ARGS.ctm_ports}; "
         f"careers in {'the records file' if records is not None else 'memory (no --records)'}")
     return ""
@@ -20336,6 +20752,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.events()
         if path in ("/v1/records", "/v1/me/records") or path.startswith("/v1/records/"):
             return self.records_call(method, path, split.query)     # round LB1: public reads (no sign-in, no LOCK)
+        if CTM is not None and (path == "/v1/progress" or path.startswith("/v1/progress/")):
+            return self.records_call(method, path, split.query)     # round K8: the progress boards (--ctm only)
         if path == "/v1/me/profile" or (path.startswith("/v1/riders/") and path.endswith("/profile")):
             return self.profile_call(method, path, split.query)     # round R1: the profiles' reads
         if path.startswith("/v1/ranked/"):
@@ -20397,6 +20815,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 obj = bests_json(acc.id, epoch)
             elif p == ["v1", "records"]:
                 obj = boards_json(epoch, records_top(arg("top")))     # (round WLB: top=)
+            elif p[:2] == ["v1", "progress"] and CTM is not None:      # round K8 (--ctm): the progress boards
+                around = arg("around")
+                if around not in ("", "me"):
+                    raise Fail(400, "bad_request", "around: me (the signed-in rider) only.")
+                if around and acc is None:
+                    raise Fail(401, "signed_out", "Sign in first (around=me).")
+                obj = ctm_progress_read(p[2:], arg, acc.id if acc else None, acc.id if around else None)
             elif len(p) == 3 and p[:2] == ["v1", "records"] and urllib.parse.unquote(p[2]) in BOARDS:
                 offset, limit = records_paging(arg)
                 around = arg("around")
@@ -20935,6 +21360,8 @@ def race_json(row, riders, detail=None):
            "ai": row["ai"], "heats": row["heats"], "build": b, "build_label": build_label(b) if b else "",
            "epoch": row["epoch"], "board": row["board"] or None,
            "replay": row["replay"] if "replay" in row.keys() else None}     # round RP2: its replay's code
+    if CTM is not None and "kind" in row.keys():    # round K8 (--ctm only): a career event's tag, or null
+        out["career"] = ctm_tag(row["kind"], row["humans"])
     if detail is None:
         out["riders"] = [race_rider_json(x) for x in riders]
         return out
@@ -21211,6 +21638,9 @@ def internal_reads(r, q, tagged):
         race = race_json(row, RECORDS.race_riders([r[1]])[r[1]], RECORDS.race_detail(r[1]))
         race["replay_info"] = replay_admin_of_run(r[1])     # round RP2: its replay in any state (a moderator's view)
         return tagged({"race": race})
+    if r[:1] == ["progress"] and CTM is not None:
+        records_on()                            # round K8 (--ctm): the progress boards, as /v1/progress
+        return tagged(ctm_progress_read(r[1:], q.get, q.account("viewer"), q.account("around")))
     if r == ["records"] or (len(r) == 2 and r[0] == "records"):
         records_on()                            # (the API v1's reads: the same functions, LEADERBOARDS.md 9)
         epoch = records_epoch(q.get("epoch"))
@@ -21659,9 +22089,8 @@ def records_fixture(out, announce=False):
     clock with fixed ids, so two runs give the same data and the same ETags: DIR/state/hub_state.json, DIR/state/
     results.db, DIR/crash/. No game data. HUB.md 40.7 lists what it holds; a hub on it: --state
     DIR/state/hub_state.json --crash-dir DIR/crash. @return 0"""
-    global S, RECORDS, RM, REPLAY_RNG
+    global S, RECORDS, RM, REPLAY_RNG, CTM
     import io
-    import types
     out = os.path.abspath(out)
     sd, cd = os.path.join(out, "state"), os.path.join(out, "crash")
     for d in ("replays", "replays-saved"):     # round RP2: the replays' files (state/replays/: a hub's default)
@@ -21886,6 +22315,8 @@ def records_fixture(out, announce=False):
                     "  at FixtureFunction (fixture.cpp:1)\n")
         os.chmod(os.path.join(cd, name + ".txt"), 0o600)
         os.utime(os.path.join(cd, name + ".txt"), (FIXTURE_T0 + 90000.0, FIXTURE_T0 + 90000.0))
+        if ARGS.ctm:                            # round K8: the career boards' data (HUB.md 77)
+            ctm_fixture([zephyr, kestrel], tmp, clock)
         save_state()
         with RECORDS.mu:
             RECORDS.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
@@ -21894,7 +22325,8 @@ def records_fixture(out, announce=False):
         time.time, sys.stdout, RM, REPLAY_RNG = real_time, real_out, real_rm, real_rng
         for k, v in keep.items():
             setattr(ARGS, k, v)
-        RECORDS = None
+        RECORDS = CTM = None                    # (round K8: the career boards' store with --ctm)
+        ctm_records_off()
         S = State()
         shutil.rmtree(tmp, ignore_errors=True)
     if announce:
@@ -22421,6 +22853,7 @@ def career_self_test():  # noqa: C901
         for k, v in saved.items():
             setattr(ARGS, k, v)
         CTM, RECORDS = saved_g
+        ctm_records_off()                       # round K8: the scratch file's --ctm reads end with it
         shutil.rmtree(tmp, ignore_errors=True)
     if fails:
         print("career self-test FAILED:\n  " + "\n  ".join(fails) + "\n--- log ---\n" + out.getvalue()[-6000:])
@@ -22434,6 +22867,366 @@ def career_self_test():  # noqa: C901
           "state and records file, the notice)")
     return 0
 
+
+
+def ctm_made_up_records(medals=(), flakes=0, missions=0, money=0, character=4):
+    """Round K8's tests and fixture: made-up career records (never the game's): CHARACTER (4: Zoe) with MEDALS
+    [(score type, medal 0-3)], FLAKES collectibles at location 0, MISSIONS Big Challenges done, MONEY; every character
+    with attribute points 5-35, gear 7 owned and worn. @return the records' bytes"""
+    CR = career_rec()
+    r = bytearray(CR.CAREER)
+    for c in range(10):
+        b = c * CR.RECORD
+        r[b + 0xBDF:b + 0xBE6] = bytes([5, 10, 15, 20, 25, 30, 35])
+        for i in range(CR.SCORE_TYPES):
+            struct.pack_into("<bbHI", r, b + 0xAD0 + 8 * i, 0, -1, 0, 0)
+        struct.pack_into("<i", r, b + 0x28C, 1)
+        struct.pack_into("<hH", r, b + 0x290, 7, 6)
+    b = character * CR.RECORD
+    for i, m in medals:
+        struct.pack_into("<bbHI", r, b + 0xAD0 + 8 * i, 1, m, 1, 100)
+    struct.pack_into("<b", r, b + 0x004, flakes)
+    for m in range(missions):
+        struct.pack_into("<I", r, b + 0x118 + 4 * m, 8)
+    struct.pack_into("<iI", r, b + 0xAC4, money, money)
+    return bytes(r)
+
+
+def ctm_fixture(accs, tmp, clock):
+    """--fixture DIR --ctm (round K8; HUB.md 77): the website's career test data on the fixture's records file, through
+    the hub's own paths on made-up records (never the game's): ACCS[0]'s and ACCS[1]'s online careers (the progress
+    boards: medal points 9 and 3, collectibles, Big Challenges, completion from made-up totals) and ACCS[0]'s career
+    event at Snow Jam (two heats; heat 1 a run on race-ara1 tagged solo). CLOCK: the fixture's."""
+    why = ctm_setup_store(RECORDS)
+    if why:
+        raise RuntimeError(why)
+    CTM.store.meta_set("career_totals", {"peaks": [0] * 6 + [1] * 6 + [2] * 5 + [-1] * 5,
+                                         "collectibles": [10] * 22, "big_challenges": [4] * 22})
+    CR = career_rec()
+    a, b = accs[0], accs[1]
+    CTM.store.create(b.id, CR.build(ctm_made_up_records(medals=[(12, 1), (13, 0), (14, 2)], flakes=6, missions=3)),
+                     RECORDS.epoch)
+    clock[0] += 60
+    car0 = CR.build(ctm_made_up_records())
+    h0 = CR.parse(car0)["hash"].hex()
+    CTM.store.create(a.id, car0, RECORDS.epoch)
+    clock[0] += 60
+    d = os.path.join(tmp, "ctm1_02_event0_37490_20261202-140000")
+    os.makedirs(d, exist_ok=True)
+    riders = lambda me, t0: "; ".join([f"0: c4 p{me} t{t0}"] + [f"{s}: c{s} p{s + (s >= me)} t{12000 + 100 * s}"  # noqa
+                                                                for s in range(1, 6)])
+    with open(os.path.join(d, "server.log"), "w") as f:
+        f.write(f"[build] ALPHA 0.6.0 (f1x7u4e0), build id {FIXTURE_BUILD}\n"
+                "[net] server: slot 0 crossed the finish line at race tick 12950 (the player driving; the bot drove 0 "
+                "ticks)\n[ctm] event heat 1 (segment heat 1) over at race tick 12951: place 2, time 12050; next heat "
+                f"2; another heat; riders {riders(2, 12050)}\n"
+                "[ctm] event heat 2 (segment heat 2) over at race tick 25901: place 6, time 0; next heat 3; another "
+                f"heat; riders {riders(6, 0)}\n"
+                "[ctm] event over: a quit in heat 3 of the segment (the event not decided); medal no medal, cash $0\n")
+    car1 = CR.build(ctm_made_up_records(medals=[(12, 1)], money=500), b"", 2, 1, 25950, 0, 4, bytes.fromhex(h0), 1)
+    seg = types.SimpleNamespace(kind="event", sess=types.SimpleNamespace(id=1, acc=a), number=2, location=0,
+                                character=4, run_key=os.path.basename(d), wire_id=1002, dir=d,
+                                log_path=os.path.join(d, "server.log"), result="a quit in heat 3 of the segment (the "
+                                "event not decided); medal no medal, cash $0", stored=[{"kind": "segment"}],
+                                start_hash=h0, last_hash=CR.parse(car1)["hash"].hex(), started_at=clock[0] - 600,
+                                records=None, xp=None)
+    CTM.store.commit(a.id, types.SimpleNamespace(start_hash=h0, last_hash=h0, last_seq=0, slot=0, character=4,
+                                                 run_key=seg.run_key), car1)
+    ctm_record_event(seg)
+    clock[0] += 60
+
+
+def ctm_boards_self_test():  # noqa: C901
+    """Round K8 (CTM3_TECH.md 7, 11; HUB.md 77): a career event in the records (a made-up event segment's server log
+    and version 3 input log: three heats, the second's finish by the bot): its race of kind 'ctm' with every rider and
+    heat, the player's finished heats as runs on the open board (race-ara1), tagged "solo" on every read that gives
+    `format` (boards, the top, bests, moderation, the race) beside an ordinary run (null), a co-op race's "coop"; the
+    input log kept for the top-10 run; the XP paid, no rating; the segment's badges; without --ctm no `career` and no
+    progress calls; the progress boards (each account's best character, the tie order, `of`, paging, around, errors;
+    both APIs); the wipe (dry run, the careers, commits, blobs and progress of the epoch, its career runs and their
+    kept log, the template kept, the looks reset with a notice, a second run refused, --force)."""
+    global S, CTM, RECORDS
+    import io
+    S = State()
+    saved = {k: getattr(ARGS, k) for k in ("state", "input_logs", "input_logs_cap", "alpha", "test_force_event",
+                                           "rate", "builds", "data")}
+    saved_g = (CTM, RECORDS)
+    tmp = tempfile.mkdtemp(prefix="ssx3_k8_test_")
+    ARGS.state, ARGS.input_logs, ARGS.input_logs_cap = os.path.join(tmp, "hub_state.json"), None, 512.0
+    ARGS.alpha, ARGS.test_force_event, ARGS.rate, ARGS.builds, ARGS.data = False, None, (1000.0, 1000.0), "", ""
+    out, real = io.StringIO(), sys.stdout
+    fails = []
+    logs = os.path.join(tmp, "inputlogs")
+    httpd = None
+
+    def check(what, cond):
+        if not cond:
+            fails.append(what)
+
+    CR = career_rec()
+    A, B, C = (Account(9400001, "CareerA", "discord"), Account(9400002, "OpenB", "discord"),
+               Account(9400003, "CareerC", "discord"))
+    for a in (A, B, C):
+        a.name_set, a.events = True, queue.Queue()
+        S.accounts[a.id] = a
+    lobby = types.SimpleNamespace(code="K8TEST", host=B, settings={"empty_slots": 0})
+
+    recs = ctm_made_up_records
+
+    def v3_log(path, bad=False):
+        """A version 3 input log as pc/net writes it (one slot, 90 ticks, one career's coded bytes)."""
+        desc, enc, hashes = b"ssx3race 1\n", bytes([(90 * 25) << 1 & 0x7F | 0x80, ((90 * 25) << 1) >> 7]) \
+            + bytes([3] * (90 * 25)), bytes(8 * 3)
+        car = bytes(range(40))
+        head = ("ssx3inputlog 3\nbuild 0.9.9-alpha.dev+0123abcd\nbuild_id 01234567\ndata 89abcdef\ntables 0\n"
+                "epoch alpha\nslots 1\nticks 90\nheats 3 0 30 60\nend -1 -1\nfinish 1 0 20 0\nfinish 3 0 80 0\n"
+                "hash_every 30\nhashes 3\nhash_version 1 1\nmotion 0\ncareer 0 39888 40\n"
+                f"desc {len(desc)}\nframes {len(enc)}\nsum {fnv64(desc + enc + hashes + car) ^ bad:016x}\n.\n")
+        with open(path, "wb") as f:
+            f.write(head.encode() + desc + enc + hashes + car)
+
+    def heat_line(h, end, place, t, riders, what="another heat"):
+        return (f"[ctm] event heat {min(h, 3)} (segment heat {h}) over at race tick {end}: place {place}, time {t}; "
+                f"next heat {h + 1}; {what}; riders " + "; ".join(f"{s}: c{c} p{p} t{tt}" for s, c, p, tt in riders))
+
+    def event_seg(acc, number, base, end_hash, text, result, loc=0, ended=True):
+        d = os.path.join(tmp, "runs", f"ctm1_{number:02d}_event{loc}_47990_20261221-1200{number:02d}")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "server.log"), "w") as f:
+            f.write(text)
+        v3_log(os.path.join(d, INPUTLOG_NAME))
+        return types.SimpleNamespace(kind="event", sess=types.SimpleNamespace(id=1, acc=acc), number=number,
+                                     location=loc, character=4, run_key=os.path.basename(d), wire_id=1000 + number,
+                                     dir=d, log_path=os.path.join(d, "server.log"), result=result,
+                                     stored=[{"kind": "segment"}] if ended else [], start_hash=base,
+                                     last_hash=end_hash, started_at=time.time() - 900, records=None, xp=None)
+
+    def call(path, token=""):
+        h = {"Authorization": "Bearer " + token} if token else {}
+        req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers=h)
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                raw, code = resp.read(), resp.status
+        except urllib.error.HTTPError as e:
+            raw, code = e.read(), e.code
+        return code, (json.loads(raw) if raw else None)
+
+    sys.stdout = out
+    try:
+        RECORDS = Records(os.path.join(tmp, "results.db"), "alpha")
+        httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        httpd.daemon_threads = True
+        port = httpd.server_address[1]
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        # 0. an ordinary race of B (the open board's run) before --ctm: no `career`, no progress calls
+        r = Race([B], {"pack": -1, "location": 0, "engine": "", "title": "loc 0", "mode": 0}, lobby)
+        r.dir = os.path.join(tmp, "runs", r.run_key)
+        os.makedirs(r.dir, exist_ok=True)
+        r.log_path = os.path.join(r.dir, "server.log")
+        with open(r.log_path, "w") as f:
+            f.write("[build] ALPHA 0.9.9 (0123abcd), build id 0.9.9-alpha+0123abcd\n[net] server: slot 0 crossed the "
+                    "finish line at race tick 12000 (the player driving; the bot drove 0 ticks)\n[race] race 1 "
+                    "standings (rider: place, final score): " + "; ".join(f"{s}: place {s + 1}, score {12000 + s}"
+                                                                         for s in range(6))
+                    + "\n[race] race 1 characters (rider: character): " + "; ".join(f"{s}: {s}" for s in range(6))
+                    + "\n")
+        r.proc, B.race = None, r
+        r.records_start()
+        r.finish()
+        B.race = None
+        rows0 = board_json("race-ara1")["rows"]
+        check("without --ctm: the open run, no `career` on its row",
+              len(rows0) == 1 and "career" not in rows0[0] and rows0[0]["value"] == 200000)
+        check("without --ctm: no races.kind",
+              "kind" not in [c[1] for c in RECORDS.db.execute("PRAGMA table_info(races)")])
+        nocall = call("/v1/progressx")
+        check(f"without --ctm: /v1/progress is no call (as any unknown path: {nocall[0]})",
+              call("/v1/progress") == nocall and call("/v1/progress/medals")[0] == nocall[0])
+        # 1. --ctm: the columns, the tag on the ordinary run (null), the career store
+        check("ctm_setup_store", ctm_setup_store(RECORDS) == "")
+        check("--ctm: races.kind and race_riders.career added",
+              "kind" in [c[1] for c in RECORDS.db.execute("PRAGMA table_info(races)")]
+              and "career" in [c[1] for c in RECORDS.db.execute("PRAGMA table_info(race_riders)")])
+        check("--ctm: the ordinary run's career null", board_json("race-ara1")["rows"][0].get("career", 1) is None)
+        CTM.store.meta_set("career_totals", {"peaks": [0] * 18 + [1, 1, 2, -1], "collectibles": [10] * 22,
+                                             "big_challenges": [4] * 22})
+        car_a = CR.build(recs())
+        h0 = CR.parse(car_a)["hash"].hex()
+        CTM.store.create(A.id, car_a, "alpha")
+        CTM.store.meta_set("career_new", {"hash": h0, "exe": "test"})
+        # 2. a career event: heats 1 (4th) and 2 (3rd, the bot at the finish) and the final (1st, gold)
+        riders = lambda p0, t0: [(0, 4, p0, t0)] + [(s, s, (s + (s >= p0)) if s < 6 else 6, 12000 + 100 * s if s < 4
+                                                     else 0) for s in range(1, 6)]   # noqa: E731
+        text = ("[build] ALPHA 0.9.9 dev (0123abcd), build id 0.9.9-alpha.dev+0123abcd\n"
+                "[net] server: slot 0 crossed the finish line at race tick 12950 (the player driving; the bot drove 0 "
+                "ticks)\n" + heat_line(1, 12951, 4, 12950, riders(4, 12950)) + "\n"
+                "[net] server: heat 1 riding (slot: ride ms, bot ms, idle ms, the bot at the end) to race tick 12951, "
+                "the next heat began: 0: 215000, 0, 0, 0\n"
+                "[net] server: slot 0 crossed the finish line at race tick 25900 (the bot driving; the bot drove 300 "
+                "ticks)\n" + heat_line(2, 25901, 3, 12700, riders(3, 12700)) + "\n"
+                "[net] server: heat 2 riding (slot: ride ms, bot ms, idle ms, the bot at the end) to race tick 25901, "
+                "the next heat began: 0: 205000, 5000, 0, 1\n"
+                "[net] server: slot 0 crossed the finish line at race tick 38500 (the player driving; the bot drove "
+                "300 ticks)\n" + heat_line(3, 38501, 1, 11800, riders(1, 11800), "the event decided") + "\n"
+                "[net] server: heat 3 riding (slot: ride ms, bot ms, idle ms, the bot at the end) to race tick 38501, "
+                "the race's end: 0: 196000, 0, 0, 0\n"
+                "[ctm] event over: the event's end: gold, place 1 in the final (heat 3 of the segment); medal gold, "
+                "cash $10000\n")
+        check("ctm_event_heats: three heats, the human's times and places, AUTO by the crossing",
+              [(h, sl[0]["place"], sl[0]["value"], sl[0]["auto"]) for h, sl in ctm_event_heats(text)]
+              == [(1, 4, 215833, 0), (2, 3, 211666, 1), (3, 1, 196666, 0)]
+              and ctm_event_heats(text)[0][1][5] == {"place": 6, "value": -1, "dnf": 1, "auto": -1, "character": 5})
+        car_a1 = CR.build(recs(medals=[(12, 1)], money=10000), b"", 2, 1, 38502, 0, 4, bytes.fromhex(h0), 1)
+        h1 = CR.parse(car_a1)["hash"].hex()
+        seg = event_seg(A, 2, h0, h1, text, "the event's end: gold, place 1 in the final (heat 3 of the segment); "
+                        "medal gold, cash $10000")
+        got, why = CTM.store.commit(A.id, types.SimpleNamespace(start_hash=h0, last_hash=h0, last_seq=0, slot=0,
+                                                                character=4, run_key=seg.run_key), car_a1)
+        check(f"the event's end commit stored ({why})", got is not None)
+        ctm_record_event(seg)
+        with RECORDS.mu:
+            race = RECORDS.db.execute("SELECT * FROM races WHERE run_key = ?", (seg.run_key,)).fetchone()
+            heats = RECORDS.db.execute("SELECT heat, slot, place, value, dnf, auto FROM race_heats WHERE run_key = ? "
+                                       "ORDER BY heat, slot", (seg.run_key,)).fetchall()
+            runs = RECORDS.db.execute("SELECT * FROM runs WHERE run_key = ? ORDER BY heat", (seg.run_key,)).fetchall()
+            rider0 = RECORDS.db.execute("SELECT * FROM race_riders WHERE run_key = ? AND slot = 0",
+                                        (seg.run_key,)).fetchone()
+            xp = RECORDS.db.execute("SELECT SUM(xp) FROM xp_events WHERE run_key = ?", (seg.run_key,)).fetchone()[0]
+            rated = RECORDS.db.execute("SELECT COUNT(*) FROM rating_events WHERE run_key = ?",
+                                       (seg.run_key,)).fetchone()[0]
+        check(f"the race: kind ctm, finished, the board, one human and 5 AI, 3 heats ({dict(race) if race else None})",
+              race is not None and (race["kind"], race["outcome"], race["board"], race["humans"], race["ai"],
+                                    race["heats"], race["event"]) == ("ctm", "finished", "race-ara1", 1, 5, 3, "race")
+              and abs(race["started_at"] - seg.started_at) < 1 and race["ranked"] is None)
+        check(f"its heats: 3 x 6 riders ({len(heats)})", len(heats) == 18 and heats[0]["value"] == 215833)
+        check("its human rider: the account, the final's place, the career (base, end, medal, attribute levels)",
+              rider0["account_id"] == A.id and rider0["place"] == 1 and json.loads(rider0["career"])
+              == {"base": h0, "end": h1, "medal": "gold", "attributes": 1 + 2 + 3 + 4 + 5 + 6 + 7}
+              and rider0["ride_ms"] == 616000)
+        check(f"runs: heats 1 and 3 on race-ara1, not the bot's heat 2 ({[r['heat'] for r in runs]})",
+              [(r["heat"], r["value"], r["board"]) for r in runs]
+              == [(1, 215833, "race-ara1"), (3, 196666, "race-ara1")])
+        check("the top-10 run keeps the version 3 log", os.path.isfile(os.path.join(logs, seg.run_key + ".ssx3il"))
+              and runs[1]["input_log"] == seg.run_key + ".ssx3il")
+        check(f"XP paid ({xp}), never rated ({rated})", (xp or 0) > 0 and rated == 0 and seg.xp == xp)
+        check(f"the segment's badges ({seg.records})", seg.records is not None and seg.records["rank"] == 1
+              and seg.records["new_best"] and seg.records["board"] == "race-ara1")
+        rows = board_json("race-ara1")["rows"]
+        check(f"the board: the career run #1 tagged solo, the open run null "
+              f"({[(x['name'], x.get('career')) for x in rows]})",
+              [(x["name"], x["career"], x["format"]) for x in rows] == [("CareerA", "solo", "race"),
+                                                                         ("OpenB", None, "race")])
+        top = boards_json(top=2)
+        check("the boards list's top carries the tag",
+              next(b for b in top["boards"] if b["id"] == "race-ara1")["top"][0]["career"] == "solo")
+        check("bests carry the tag", bests_json(A.id)["bests"][0]["career"] == "solo"
+              and bests_json(B.id)["bests"][0]["career"] is None)
+        check("moderation's runs carry the tag", run_admin_json(RECORDS.run_one(runs[1]["id"]))["career"] == "solo")
+        rj = race_json(RECORDS.race_one(seg.run_key), RECORDS.race_riders([seg.run_key])[seg.run_key])
+        check("the race reads tagged (career solo); an open race null",
+              rj["career"] == "solo" and race_json(RECORDS.race_one(r.run_key), [])["career"] is None)
+        with RECORDS.mu, RECORDS.tx():          # a co-op race (two humans, K11's): "coop"
+            RECORDS.db.execute("INSERT INTO races (run_key, outcome, humans, kind, event) VALUES ('ctmco', 'finished', "
+                               "2, 'ctm', 'race')")
+            RECORDS.db.execute("INSERT INTO runs (board, epoch, account_id, name_at_time, character, value, sv, "
+                               "run_key, heat, slot, at) VALUES ('race-bra2', 'alpha', ?, 'CareerC', 2, 300000, "
+                               "300000, 'ctmco', 1, 1, 1)", (C.id,))
+        check("a co-op race's run: coop", board_json("race-bra2")["rows"][0]["career"] == "coop")
+        st, d = call("/v1/records/race-ara1")
+        check("/v1/records/race-ara1 over HTTP: the tag", st == 200 and d["rows"][0]["career"] == "solo")
+        # a quit (no end of the event, no run: its heat 1 ran) and a crash
+        seg2 = event_seg(A, 3, h1, h1, "[build] x, build id 0.9.9-alpha.dev+0123abcd\n" + heat_line(
+            1, 9000, 6, 0, [(0, 4, 6, 0)]) + "\n[ctm] event over: a quit in heat 2 of the segment (the event not "
+            "decided); medal no medal, cash $0\n", "a quit in heat 2 of the segment (the event not decided); medal no "
+            "medal, cash $0", loc=1)
+        ctm_record_event(seg2)
+        with RECORDS.mu:
+            q = RECORDS.db.execute("SELECT outcome, board FROM races WHERE run_key = ?", (seg2.run_key,)).fetchone()
+            nq = RECORDS.db.execute("SELECT COUNT(*) FROM runs WHERE run_key = ?", (seg2.run_key,)).fetchone()[0]
+        check(f"a quit: ended, no run ({dict(q) if q else None}, {nq})", q is not None and q["outcome"] == "ended"
+              and q["board"] == "race-bra2" and nq == 0)
+        # 3. the progress boards
+        car_c = CR.build(recs(medals=[(12, 1), (13, 0), (14, 2)], flakes=5, missions=2))
+        CTM.store.create(C.id, car_c, "alpha")
+        pj = ctm_progress_json(top=2)
+        meds = next(b for b in pj["boards"] if b["id"] == "medals")
+        check(f"progress: medal points, C (3 + 4 + 2) over A (3) ({meds})",
+              [(x["name"], x["value"], x["character_name"]) for x in meds["top"]] == [("CareerC", 9, "Zoe"),
+                                                                                      ("CareerA", 3, "Zoe")]
+              and meds["of"] == 104 and meds["entries"] == 2)
+        of = {b["id"]: b["of"] for b in pj["boards"]}
+        check(f"progress: `of` from the totals ({of})", of == {"medals": 104, "completion": 100,
+                                                              "collectibles": 10 * 21, "big-challenges": 4 * 21})
+        cols = next(b for b in pj["boards"] if b["id"] == "collectibles")
+        check("progress: collectibles: only C", [x["value"] for x in cols["top"]] == [5])
+        car_a2 = CR.build(recs(medals=[(12, 1), (13, 0), (14, 2)], money=10000), b"", 2, 1, 600, 0, 4,
+                          bytes.fromhex(h1), 1)
+        CTM.store.commit(A.id, types.SimpleNamespace(start_hash=h1, last_hash=h1, last_seq=0, slot=0, character=4,
+                                                     run_key="later"), car_a2)
+        pb = ctm_progress_board_json("medals", viewer=A.id, around=A.id)
+        check(f"progress: a tie (9): the earlier first, one rank ({[(x['name'], x['rank']) for x in pb['rows']]})",
+              [(x["name"], x["rank"], x["you"]) for x in pb["rows"]] == [("CareerC", 1, False), ("CareerA", 1, True)]
+              and pb["viewer_row"]["name"] == "CareerA" and len(pb["around"]) == 2)
+        st, d = call("/v1/progress")
+        check("/v1/progress: 200, four boards", st == 200 and [b["id"] for b in d["boards"]] == [
+            "medals", "completion", "collectibles", "big-challenges"])
+        check("/v1/progress/medals?limit=1&page=2: CareerA", call("/v1/progress/medals?limit=1&page=2")[1]["rows"][0]
+              ["name"] == "CareerA")
+        check("/v1/progress errors: no board 404, limit 400, around=me signed out 401",
+              call("/v1/progress/nope")[0] == 404 and call("/v1/progress/medals?limit=99")[0] == 400
+              and call("/v1/progress/medals?around=me")[0] == 401 and call("/v1/progress?top=9")[0] == 400)
+        check("the internal API's progress (viewer)", internal_reads(["progress", "medals"], types.SimpleNamespace(
+            get=lambda k: "", account=lambda k: A.id if k == "viewer" else None, number=lambda *a: 0),
+            lambda o: (200, o, {}))[1]["viewer_row"]["name"] == "CareerA")
+        # 4. the wipe (the operator's, offline): the careers of epoch alpha and its career runs
+        A.riders, A.looks = [4, 0, 8, 5, 9, 6], [[7, 99], [], [], [], [], []]
+        nb = CTM.store.db.execute("SELECT COUNT(*) FROM career_blobs").fetchone()[0]
+        check("wipe: a dry run changes nothing", ctm_wipe("alpha", dry_run=True) == 0 and CTM.store.row(A.id)
+              is not None and A.looks[0] == [7, 99] and len(board_json("race-ara1")["rows"]) == 2)
+        check("wipe: runs", ctm_wipe("alpha") == 0)
+        with RECORDS.mu:
+            left = RECORDS.db.execute("SELECT run_key FROM runs ORDER BY id").fetchall()
+            nr = RECORDS.db.execute("SELECT COUNT(*) FROM races WHERE kind = 'ctm'").fetchone()[0]
+            prog = RECORDS.db.execute("SELECT COUNT(*) FROM career_progress").fetchone()[0]
+            blobs = [x[0] for x in RECORDS.db.execute("SELECT hash FROM career_blobs")]
+            ml = RECORDS.db.execute("SELECT action, runs FROM mod_log ORDER BY id DESC").fetchone()
+        check(f"wipe: the careers, commits and progress gone ({prog})", CTM.store.row(A.id) is None
+              and CTM.store.row(C.id) is None and not CTM.store.commits(A.id) and prog == 0)
+        check(f"wipe: the blobs but the template's ({len(blobs)} of {nb})", blobs == [h0])
+        check(f"wipe: the career runs gone, the open run and the races kept ({[x[0] for x in left]}, {nr})",
+              [x[0] for x in left] == [r.run_key] and nr == 3 and ml["action"] == "wipe" and ml["runs"] == 3)
+        check("wipe: the career run's kept log gone", not os.path.exists(os.path.join(logs, seg.run_key + ".ssx3il")))
+        check("wipe: the looks keep a new career's items, a notice", A.looks[0] == [7] and A.notice == CTM_WIPE_NOTICE)
+        check("wipe: the board", [x["name"] for x in board_json("race-ara1")["rows"]] == ["OpenB"])
+        check("wipe: the progress boards empty", all(b["entries"] == 0 for b in ctm_progress_json()["boards"]))
+        m = (CTM.store.meta("ctm_wiped") or {}).get("alpha", {})
+        check(f"wipe: its record ({m})", (m.get("careers"), m.get("runs"), m.get("input_logs")) == (2, 3, 1))
+        check("wipe: a second run refused, --force runs (nothing left)", ctm_wipe("alpha") == 1
+              and ctm_wipe("alpha", force=True) == 0)
+        # 5. --ctm off again: the reads as today
+        keep_ctm, CTM = CTM, None
+        ctm_records_off()
+        check("without --ctm again: no `career`", "career" not in board_json("race-ara1")["rows"][0]
+              and "career" not in race_json(RECORDS.race_one(r.run_key), []))
+        check("without --ctm again: /v1/progress as an unknown path", call("/v1/progress") == nocall)
+        CTM = keep_ctm
+    finally:
+        sys.stdout = real
+        if httpd is not None:
+            httpd.shutdown()
+            httpd.server_close()
+        ctm_records_off()
+        for k, v in saved.items():
+            setattr(ARGS, k, v)
+        CTM, RECORDS = saved_g
+        shutil.rmtree(tmp, ignore_errors=True)
+    if fails:
+        print("career boards self-test FAILED:\n  " + "\n  ".join(fails) + "\n--- log ---\n" + out.getvalue()[-6000:])
+        return 1
+    print("career boards self-test passed (round K8: a career event's race of kind ctm, its heats and riders, the runs "
+          "on the open board tagged solo beside an open run, coop, the top-10 version 3 log kept, XP and no rating, "
+          "the badges, a quit; the progress boards, both APIs; the wipe; today's reads without --ctm)")
+    return 0
 
 
 def sandbox_self_test():
@@ -23314,7 +24107,12 @@ def main():
     ap.add_argument("--ctm-migrate-looks", action="store_true",
                     help="round K7: the looks' migration when online CTM ships (the hub stopped; --state, --records, "
                          "--exe for the new career template; --dry-run; --force to run it again)")
-    ap.add_argument("--force", action="store_true", help="round K7: with --ctm-migrate-looks, run it again")
+    ap.add_argument("--ctm-wipe", default="", metavar="EPOCH",
+                    help="round K8: the alpha's wipe at the first public season (CTM3.md answer 6; the hub stopped; "
+                         "--state, --records): the careers made in records epoch EPOCH, their commits and progress, "
+                         "and EPOCH's career runs (their kept input logs); --dry-run; --force to run it again")
+    ap.add_argument("--force", action="store_true", help="round K7: with --ctm-migrate-looks (round K8: --ctm-wipe), "
+                    "run it again")
     ap.add_argument("--self-test", action="store_true")
     # round AH: the alpha hub (notes/online/ALPHA.md section 4)
     ap.add_argument("--alpha", action="store_true",
@@ -23433,7 +24231,7 @@ def main():
                           records_self_test, xp_self_test, ranked_self_test, rated_self_test, inputlog_self_test,
                           replays_self_test, internal_self_test, sandbox_self_test, packs_self_test,
                           social_self_test, party_self_test, matchmaking_self_test, trackvote_self_test,
-                          spectators_self_test, career_self_test):
+                          spectators_self_test, career_self_test, ctm_boards_self_test):
                 try:
                     if suite():
                         return 1
@@ -23482,6 +24280,19 @@ def main():
         if why:
             ap.error(why)
         return ctm_migrate_looks(ARGS.dry_run, ARGS.force)
+    if ARGS.ctm_wipe:                           # round K8: offline (the hub stopped), the operator's at launch
+        path = ARGS.records or (os.path.join(os.path.dirname(os.path.abspath(ARGS.state)), "results.db")
+                                if ARGS.state else "")
+        if not ARGS.state or not os.path.isfile(ARGS.state) or not path or not os.path.isfile(path):
+            ap.error("--ctm-wipe: --state FILE and --records FILE (or results.db beside the state)")
+        if not re.fullmatch(r"[a-z0-9-]{1,32}", ARGS.ctm_wipe):
+            ap.error("--ctm-wipe EPOCH: an epoch's id (1-32 of a-z 0-9 -)")
+        load_state()
+        RECORDS = Records(path, ARGS.records_epoch, ARGS.records_epoch_label)
+        why = ctm_setup_store(RECORDS)
+        if why:
+            ap.error(why)
+        return ctm_wipe(ARGS.ctm_wipe, ARGS.dry_run, ARGS.force)
     if ARGS.records_dump is not None:           # round LB1: offline, read-only
         path = ARGS.records or (os.path.join(os.path.dirname(os.path.abspath(ARGS.state)), "results.db")
                                 if ARGS.state else "")
@@ -23528,7 +24339,8 @@ def main():
     load_social()                               # round S1: the social file, after the accounts
     RECORDS = records_open()                    # round LB1 (fork issue #20)
     if ARGS.ctm:                                # round K4: online Conquer the Mountain (off by default)
-        why = ctm_setup(RECORDS)
+        # (round K8: on the website's internal-only hub, no --exe: the store and the boards, no sessions)
+        why = ctm_setup(RECORDS) if ARGS.exe or not ARGS.internal_sock else ctm_setup_store(RECORDS)
         if why:
             ap.error(why)
     replays_startup()                           # round RP2: the replays folder, its saved copies, the sweep

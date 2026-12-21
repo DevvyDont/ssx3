@@ -1,0 +1,60 @@
+@* Round K8 (HUB.md 77): a career progress board's places as a table in the leaderboards' style (BoardTable's): the
+   place, the rider (their profile; "Deleted rider" unlinked), the character whose career holds the value, the value
+   (with its most: "52 of 104") and the day it was reached. The signed-in rider's row has the hub's "You" wash. *@
+<table class="bp-table" data-test="@Test">
+    <caption class="hub-visually-hidden">@Caption</caption>
+    <thead>
+        <tr>
+            <th scope="col" class="bp-table__place">Place</th>
+            <th scope="col">Rider</th>
+            <th scope="col" class="bp-col-char">Character</th>
+            <th scope="col" class="bp-table__value">@Board.Name</th>
+            <th scope="col" class="bp-col-date">Date</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var row in Rows)
+        {
+            <tr class="@(row.You ? "bp-row bp-row--you" : "bp-row")">
+                <td class="bp-table__place"><IndexPlace Rank="row.Rank" /></td>
+                <th scope="row" class="bp-table__who">
+                    <span class="bp-table__name">@if (row.Deleted)
+                        {
+                            <span class="bp-table__deleted">@row.Name</span>
+                        }
+                        else
+                        {
+                            <a class="site-rowlink" href="@RaceResult.Profile(row.Name)">@row.Name</a>
+                        }@if (row.You)
+                        {
+                            <HubBadge Kind="HubBadgeKind.You" />
+                        }</span>
+                    <span class="bp-table__sub">@row.CharacterName@(row.At is { } at ? $" · {AdminText.Day(at)}" : "")</span>
+                </th>
+                <td class="bp-col-char"><span class="lb-char">@row.CharacterName</span></td>
+                <td class="bp-table__value" data-test="value">@Value(row.Value)</td>
+                <td class="bp-col-date">@if (row.At is { } day)
+                    {
+                        <time datetime="@BoardIndex.Iso(day)">@AdminText.Day(day)</time>
+                    }</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    /// <summary>The rows.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HubProgressRow> Rows { get; set; } = [];
+
+    /// <summary>The board (its name and its most).</summary>
+    [Parameter, EditorRequired] public HubProgressBoard Board { get; set; } = null!;
+
+    /// <summary>What the table holds, for screen readers.</summary>
+    [Parameter, EditorRequired] public string Caption { get; set; } = "";
+
+    /// <summary>The table's test hook.</summary>
+    [Parameter] public string? Test { get; set; }
+
+    private string Value(long value) => Board.Kind == "percent" ? $"{value}%"
+        : Board.Of is { } of ? $"{value} of {of}" : value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}

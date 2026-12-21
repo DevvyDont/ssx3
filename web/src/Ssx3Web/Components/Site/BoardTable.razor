@@ -21,7 +21,7 @@
     <tbody>
         @foreach (var row in Rows)
         {
-            var tag = BoardText.Tag(row.Format);
+            var tag = BoardText.Tag(row.Format, row.Career);
             var value = BoardText.Value(Kind, row.Value);
             <tr class="@(row.You ? "bp-row bp-row--you" : "bp-row")">
                 <td class="bp-table__place"><IndexPlace Rank="row.Rank" /></td>

@@ -1,0 +1,143 @@
+@page "/leaderboards/career"
+@page "/leaderboards/career/{Board}"
+@* Round K8 (HUB.md 77, CTM3_TECH.md 7): the career progress boards of online Conquer the Mountain, only while the game
+   server has it on (another hub answers 404: the page is not found). /leaderboards/career: the four boards (Medal
+   points, Completion, Collectibles, Big Challenges), each with its first three riders and a link to it;
+   /leaderboards/career/{board}: one board, 25 rows a page (?page=): place (ties share one), rider (their profile;
+   "Deleted rider" unlinked), the character whose career holds the value, the value ("of" its most when the hub knows
+   it) and the day it was reached. The signed-in rider's row has the hub's wash; "Around you" when it isn't on the page.
+   Never cached: the rows are each viewer's. Signed-in only until the site is public. *@
+@attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
+@inject HubClient Hub
+@inject NavigationManager Navigation
+
+<PageTitle>@(page?.Board.Name ?? "Career progress") - SSX3+</PageTitle>
+<HeadContent><link rel="stylesheet" href="@Assets["css/leaderboards.css"]" /></HeadContent>
+
+<HubPlate>Leaderboards</HubPlate>
+<div class="site-wrap lb-page bp-page" data-test="career">
+    <p class="site-links bp-back">
+        <a class="bp-back__link" href="@(Board is null ? "/leaderboards" : "/leaderboards/career")">@(Board is null
+            ? "All leaderboards" : "Career progress")</a>
+    </p>
+    @if (failed)
+    {
+        <HubPanel Cut="HubCut.M">
+            <p class="site-notice">Career progress couldn't be read from the game server. Try again later.</p>
+        </HubPanel>
+    }
+    else if (list is not null)
+    {
+        <h1 class="hub-caption">Career progress</h1>
+        @foreach (var b in list.Boards)
+        {
+            <section class="bp-board" aria-labelledby="@($"cp-{b.Id}")" data-test="@($"progress-{b.Id}")">
+                <h2 class="hub-caption" id="@($"cp-{b.Id}")"><a class="site-rowlink"
+                    href="@($"/leaderboards/career/{b.Id}")">@b.Name</a> <span class="bp-around__best">@($"· {Riders(b.Entries)}")</span></h2>
+                @if (b.Top is { Count: > 0 } top)
+                {
+                    <ProgressTable Rows="top" Board="b" Caption="@($"{b.Name}, the first {top.Count}")" />
+                }
+                else
+                {
+                    <p class="site-text">No careers on this board yet.</p>
+                }
+            </section>
+        }
+    }
+    else if (page is not null)
+    {
+        var b = page.Board;
+        var first = page.Offset + 1;
+        var last = page.Offset + page.Rows.Count;
+        <h1 class="hub-caption">@b.Name</h1>
+        <section class="bp-board" aria-labelledby="places-title" data-test="board">
+            <h2 class="hub-caption" id="places-title">@(page.Rows.Count > 0 ? $"Places {first} to {last} of {page.Total}" : "Places")</h2>
+            @if (page.Rows.Count > 0)
+            {
+                <ProgressTable Rows="page.Rows" Board="b" Test="places"
+                               Caption="@($"{b.Name}, places {first} to {last} of {page.Total}")" />
+            }
+            else
+            {
+                <p class="site-text">No careers on this board yet.</p>
+            }
+            @if (pages > 1)
+            {
+                <BoardPager Current="current" Pages="pages" Href="@(n => $"/leaderboards/career/{b.Id}?page={n}")" />
+            }
+        </section>
+        @if (page.ViewerRow is { } mine && page.Rows.All(r => !r.You) && page.Around is { Count: > 0 } around)
+        {
+            <section class="bp-board bp-around" aria-labelledby="around-title" data-test="around">
+                <h2 class="hub-caption" id="around-title">Around you <span
+                    class="bp-around__best">@($"· place {mine.Rank} of {page.Total}")</span></h2>
+                <ProgressTable Rows="around" Board="b" Caption="Your place and the riders beside you" />
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private const int PageSize = 25;
+    private HubProgress? list;
+    private HubProgressPage? page;
+    private bool failed;
+    private int current = 1;
+    private int pages = 1;
+
+    /// <summary>The board's id (medals, completion, collectibles, big-challenges), or none: the list.</summary>
+    [Parameter] public string? Board { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")] private int? PageNumber { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? Auth { get; set; }
+
+    [CascadingParameter] private HttpContext? Context { get; set; }
+
+    private static string Riders(int n) => n == 1 ? "1 rider" : $"{n} riders";
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        var cancel = Context?.RequestAborted ?? CancellationToken.None;
+        if (Board is null)
+        {
+            var reply = await Hub.GetProgressAsync(3, cancel);
+            if (reply is { Outcome: HubOutcome.Ok, Value.Boards: not null })
+            {
+                list = reply.Value;
+            }
+            else if (reply.Status is 404)
+            {
+                Navigation.NotFound();
+            }
+            else
+            {
+                failed = true;
+            }
+            return;
+        }
+        if (!System.Text.RegularExpressions.Regex.IsMatch(Board, "^[a-z-]{1,20}$"))
+        {
+            Navigation.NotFound();
+            return;
+        }
+        var me = Auth is null ? null : (await Auth).User.AccountId();
+        current = Math.Max(PageNumber ?? 1, 1);
+        var read = await Hub.GetProgressBoardAsync(Board, current, PageSize, me, me, cancel);
+        if (read is { Outcome: HubOutcome.Ok, Value: { Board: not null, Rows: not null } value })
+        {
+            pages = Math.Max(1, (value.Total + PageSize - 1) / PageSize);
+            page = value;
+        }
+        else if (read.Status is 404 or 400)
+        {
+            Navigation.NotFound();
+        }
+        else
+        {
+            failed = true;
+        }
+    }
+}

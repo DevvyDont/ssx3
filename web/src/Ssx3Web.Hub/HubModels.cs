@@ -272,7 +272,9 @@ public sealed record HubCrashReply(HubCrashDetail Crash);
 public sealed record HubByName(string Status, long? Id = null, string? Name = null);
 
 // Round WB5a (WEB.md 4 "/leaderboards", LEADERBOARDS.md 9): the records. `format` on rows is round LE's (race, jam,
-// showoff: "showoff" is the "1v1" tag); an older hub sends none, read as the board's.
+// showoff: "showoff" is the "1v1" tag); an older hub sends none, read as the board's. Round K8 (HUB.md 77): `career`
+// on rows and races, a career event's run (solo: the "Career" tag, coop: "Co-op"); only a hub with online Conquer the
+// Mountain on sends it (null or absent: no tag).
 
 /// <summary>An epoch [Epoch]: the alpha's is "alpha".</summary>
 public sealed record HubEpoch(string Id, string Label, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, bool Current);
@@ -297,7 +299,7 @@ public sealed record HubBoards(string Epoch, IReadOnlyList<HubEpoch> Epochs, IRe
 /// <see cref="HubRace.Replay"/>).</summary>
 public sealed record HubRecordRow(int Rank, long RunId, string Name, bool Deleted, int Character, string CharacterName,
     long Value, DateTimeOffset At, string Build, string BuildLabel, string Epoch, string RunKey, int Heat, bool You,
-    string? Format = null, string? Replay = null);
+    string? Format = null, string? Replay = null, string? Career = null);
 
 /// <summary>GET /i/v1/records/{board} [BoardReply].</summary>
 public sealed record HubBoardPage(HubBoard Board, string Epoch, int Total, int Offset, int Limit,
@@ -306,10 +308,30 @@ public sealed record HubBoardPage(HubBoard Board, string Epoch, int Total, int O
 /// <summary>An account's best on one board [BestRow].</summary>
 public sealed record HubBestRow(int Rank, long RunId, string Name, bool Deleted, int Character, string CharacterName,
     long Value, DateTimeOffset At, string Build, string BuildLabel, string Epoch, string RunKey, int Heat, bool You,
-    string Board, string BoardName, string Kind, int Entries, string? Format = null, string? Replay = null);
+    string Board, string BoardName, string Kind, int Entries, string? Format = null, string? Replay = null,
+    string? Career = null);
 
 /// <summary>GET /i/v1/accounts/{id}/records [BestsReply].</summary>
 public sealed record HubBests(string Epoch, IReadOnlyList<HubBestRow> Bests);
+
+// Round K8 (HUB.md 77, CTM3_TECH.md 7): the career progress boards, only on a hub with online Conquer the Mountain on
+// (another hub answers 404). Each ranks the accounts' online careers by their best character's value, higher first.
+
+/// <summary>A progress board's row [ProgressRow]: one rank for one value; the earlier to reach it first.</summary>
+public sealed record HubProgressRow(int Rank, string Name, bool Deleted, int Character, string CharacterName,
+    long Value, DateTimeOffset? At, bool You);
+
+/// <summary>A progress board [ProgressBoard]: medals (points), completion (percent), collectibles, big-challenges
+/// (counts); <see cref="Of"/> its most (null when the hub doesn't know it yet); <see cref="Top"/> with top=.</summary>
+public sealed record HubProgressBoard(string Id, string Name, string Kind, string Better, long? Of, int Entries,
+    DateTimeOffset? UpdatedAt, IReadOnlyList<HubProgressRow>? Top = null);
+
+/// <summary>GET /i/v1/progress [ProgressReply].</summary>
+public sealed record HubProgress(IReadOnlyList<HubProgressBoard> Boards);
+
+/// <summary>GET /i/v1/progress/{board} [ProgressBoardReply].</summary>
+public sealed record HubProgressPage(HubProgressBoard Board, int Total, int Offset, int Limit,
+    IReadOnlyList<HubProgressRow> Rows, IReadOnlyList<HubProgressRow>? Around, HubProgressRow? ViewerRow);
 
 // Round WB5c (WEB.md 3.7, 4 "/admin/boards", LEADERBOARDS.md 9.8): the boards' moderation.
 
@@ -321,7 +343,7 @@ public sealed record HubRemoved(DateTimeOffset At, string By, string Reason);
 public sealed record HubRun(int? Rank, long RunId, string Name, bool Deleted, int Character, string CharacterName,
     long Value, DateTimeOffset At, string Build, string BuildLabel, string Epoch, string RunKey, int Heat, bool You,
     long AccountId, string NameAtTime, HubRemoved? Removed, string Board, string BoardName, string Kind, bool Best,
-    string? Format = null);
+    string? Format = null, string? Career = null);
 
 /// <summary>GET /i/v1/runs [RunList]: newest first, keyset pages.</summary>
 public sealed record HubRunList(IReadOnlyList<HubRun> Items, string? Next);
