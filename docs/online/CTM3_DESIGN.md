@@ -467,7 +467,8 @@ drawn per career (each their own; CTM-T: S12).
 - **Owned online** = the store items the online career bought, the reward items it won, the free (store 0) items. Rec.
 - **The online looks** (lobby, hub scene, races, profile) come only from the online career's worn items. The hub's
   Customize lists only owned items, and the hub checks every look it forwards against the account's owned list. Rec.
-  (Today Customize edits the offline record and nothing is checked: CTM-T.)
+  (Today Customize edits the offline record and nothing is checked: CTM-T. Round K7 built it behind the hub's
+  `--ctm`: HUB.md 76.)
 - **Per rider**: gear belongs to a character (the bolt file's), so each of the 6 riders has its own owned set, bought
   from the account's wallet (2.2 B).
 - **Cheat characters**: playable online (in normal matches too) once the online career unlocks them. Rec. Today none is

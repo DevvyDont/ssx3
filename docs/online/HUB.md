@@ -5375,3 +5375,73 @@ stored career behind the store's own rules. The client never uploads a record.
   rider's item, too little money, another store's item, a locked store, another lodge, a stale base, a worn item not
   owned, an attribute without the money, bad text, an owned item, an item twice; Windows gives the same hashes and
   refusals.
+
+## 76. K7: online looks, uber tricks and cheat characters from the online career (round K7, 2026-12-21; CTM3_DESIGN.md 10.4, CTM3_TECH.md 11)
+
+Online gear comes only from the online career, behind the hub's CTM switch (`hub_stub.py --ctm`). Without it the
+looks, Customize and lobbies are today's (section 12.4, H4: the offline profile's gear, nothing checked).
+
+- **Owned online** (tools/online/career_rec.py, the summary): per character, the record's flag-2 items (bought,
+  won, and the free ones a new career owns: applyStartingBolts gives price-0 and built-in items flag 2), the worn set
+  (flag 4), the uber tricks (`ubers`: each uber grab's chosen second-tier variant, `chosen`, and the variants offered
+  and no longer for sale, `owned`; grabs L2, L1, R1, R2, L2+L1, R1+R2), the cheat characters the record unlocked
+  (`cheats`, mRewards' bCheatChars) and the chosen one (`cheat`: the career ext's `cheats`, ten ids, written by the
+  shop job; one no longer owned reads 0). A new career's chosen uber tricks are owned (checked on every character).
+- **The hub checks** (hub_stub.py `ctm_owned`): an account with no career is checked against a new career's summary
+  (the new career job's template). `PUT /v1/me/look` and a lobby's `look` verb with an item not owned: 403
+  `not_owned`; `PUT /v1/me/riders`: its looks not taken (403 `not_owned`), its uber tricks not owned: that rank's
+  defaults. Every look the hub forwards (lobby members, parties, `/v1/me`, a race's `look` lines) passes
+  `looks_forward`: a stored look with an item the career no longer owns goes out as the default (logged). The race's
+  slot lines carry the career's chosen cheat character for that rider (`cheat N`; `CTM_CHEATS_ONLINE` turns it off);
+  without `--ctm` they stay 0 as before.
+- **The client** (pc/hub): with a hub that offers CTM and a signed-in player, `PcHubLookOf` reads your rider's look
+  from the online career's record (cached by hash, its file fetched when new), never the offline save; no career yet:
+  the default look. `PcHubUbersFill` likewise (all defaults unless the six variants are valid). The Riders list goes
+  to the hub again whenever the career's hash changes (a Customize, a lodge, a segment), never during a race or a
+  segment (`career: the online looks follow career H`).
+- **Customize on the online record** (pc/hub/hublodge.cpp, the lodge's code with a mode): the Riders tab's Customize
+  puts player 1's offline profile aside byte for byte (the K6 set plus the staged uber tricks, the player name and
+  the game path), pins the online career into profile 0, stages its uber tricks and opens Setup Character on it (Equip
+  Gear, Rider Details: uber tricks and cheat characters, the name). The game path is single event while it is up, so
+  the uber-trick screen equips owned variants and sells none (its buy plays the error sound off game path 0); the
+  store and the attributes are the lodge's. Its back (or Continue) sends an equip order when something changed and puts everything
+  back (logged "byte for byte"); the offline save is never written. With no career yet the first Customize asks the
+  hub to make one (`POST /v1/me/career`, the new career job in a thread, `making`) and says so in a toast; the hub's
+  `career.order` event brings the career, and the next Customize opens on it. While the lodge or Customize is up,
+  profile 0 holds the scratch copy: a profile save then (Rider Details' Options can offer one) writes the player's own
+  profile 0 as put aside (pc/ctm/ctm.cpp's `career_save` hook, logged), never the online career. The cheat character
+  is read from player 1's player row (Rider Details' select writes it there) and put back with the row.
+- **The equip order** (`POST /v1/career/orders` with `worn`, `ubers` (six variants) and `cheat` alone): any rider, no
+  lodge, refused while a segment runs (409 `in_session`) or another order is checked (409 `order_running`); session
+  starts and Continue wait for it. The shop job applies it as K6's orders (`uber G V`: an offered variant no longer for
+  sale, or the record's own; `cheat C`: one the record unlocked, 0 none, into the ext's `cheats`; `worn`: the equip
+  rules), with no lodge checks; a stale base, a malformed order: 409 / 400. The state is in `GET /v1/me/career`'s
+  `order` (`{id, state, hash or why}`) and pushed as `career.order`; the client toasts "Customize saved." or "Customize
+  not saved.". The lodge (K6) now shows Rider Details: its uber tricks bought (`buy_ubers: [[grab, variant]]`, the
+  job's `buyuber G V`: offered, for sale, the money; reduceMoney, the sale bit cleared), the chosen ones and the cheat
+  character go in its order too; outside a lodge `buy_ubers` is 409 `not_at_lodge`.
+- **The looks' migration** (`hub_stub.py --ctm-migrate-looks --state S [--records R] [--exe SERVER] [--dry-run]
+  [--force]`): the operator's job when online CTM ships, the hub stopped, never at a hub's start. Every non-dev
+  account's six looks keep only what its online career owns (no career: a new career's, so the free items; the
+  template made with `--exe` if missing); every account gets the Alpha Tester title (`unlocks`, RANKED.md 5.5: it
+  stays once earned); an account whose looks changed gets a one-time notice ("Your online looks were reset: ...",
+  `/v1/me`'s `notice`, shown as a toast, cleared by `DELETE /v1/me/notice`), one only marked gets "Alpha Tester title
+  unlocked.". Logged per account by id; meta `ctm_looks_migrated` {at, accounts, items_reset, marked}; a second run
+  needs `--force` (the meta then holds the last run's numbers). `--dry-run` prints what a run would reset and mark.
+- **Test steps and knobs:** `open:customize` (your first rider's Customize, from the hub's Play tab or the lobby
+  screen); `SSX3_CTM_CUSTOM_TEST=wear:ID,uber:G:V,cheat:C,save` (applied on the scratch record at Setup Character's
+  back, as the screens set them; `save` makes the game's profile save and checks it holds the own profile; the back
+  itself is the pad's).
+- **Evidence (Linux, a local hub_stub --ctm with the -O2 server):** forged looks through the hub (a jacket the career
+  doesn't own) refused on `PUT /v1/me/look`, `PUT /v1/me/riders` and a lobby's `look` (403), an owned one taken; the
+  first Customize made the career (the job 4.9 s), the next one's equip order was done in 5.0 s, the offline profile
+  came back byte for byte, and the next client run and a hub restart showed the stored look (the hub's stored look
+  for that rider = the career's worn set); a cheat character chosen in Customize, then a gear change that kept it; a
+  lobby race: the descriptor's slot line `cheat 12`, its `look` and `ubers` lines from the career, the same look hash
+  in the hub's scene and the client's race, the same worn line on the client and the server, 460 hashes checked, 0
+  bad; a profile save during Customize
+  held the own profile. The shop job's 11 orders (a lodge buying an uber trick, equip orders, 8 refusals) gave the
+  same results and hashes with the Linux -O0 / -O2 servers and the Windows -O0 / -O2 exes. The migration on a
+  scratch copy of a test hub's files (6 accounts, 2 with an unowned item injected): the dry run changed nothing, the
+  run reset the 2 items and marked 6, a second run was refused, `--force` ran with nothing to do. A hub without
+  `--ctm`: forged looks taken (today's behaviour), a client's offline looks sent as before.

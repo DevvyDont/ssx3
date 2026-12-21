@@ -592,7 +592,8 @@ only with the user's say).
     a #1 on a board with 5 or more riders on it: v2, since with three riders it was nearly automatic), Showoff (25
     Showoff wins), Jam Session (50 Jams), Heat Seeker (every heat of a 3-heat match won);
   - by rank, given at the season's close (3.5): "<tier> Racer" / "<tier> Showoff" for the season's peak tier ("Gold
-    Racer"), Champion (the season ended in Champion), Alpha Tester (raced in the alpha season).
+    Racer"), Champion (the season ended in Champion), Alpha Tester (raced in the alpha season; round K7's looks
+    migration also gives it to every account when online CTM ships: HUB.md 76).
 - **After a void, a replay or a removal for cheating** (v2; the review's S11): the level follows the XP (it can
   drop); titles and frames are derived again from what remains (one no longer earned goes; Alpha Tester stays);
   Champion numbers follow the replayed ladder. Toasts already shown aren't taken back.
