@@ -497,6 +497,7 @@ void Decode(const uint8_t* d, int n)
     case kNetMsgGo: PcNetReadGo(&b, &go); break;
     case kNetMsgWatch: PcNetReadWatch(&b, &r); break;           // round SV1
     case kNetMsgWatchers: PcNetReadWatchers(&b, watchers); break;
+    case kNetMsgRestartReq: PcNetReadRestartReq(&b, &r); break;  // round SR1
     default: break;
     }
 }
@@ -590,6 +591,7 @@ int PcSecFuzz(int seconds)
         SEED(PcNetWriteDesync(&b, &k, &ds))
         SEED(PcNetWriteReady(&b, &k))
         SEED(PcNetWriteEndReq(&b, &k))
+        SEED(PcNetWriteRestartReq(&b, &k, 2))
         SEED(PcNetWriteLoading(&b, &k, 50))
         ls.numSlots = 6;
         ls.deadlineMs = 9000;

@@ -304,6 +304,17 @@ void TestCodecs(void)
         PcNetBufInit(&b, buf, sizeof buf, n - 1);
         CHECK(PcNetReadHead(&b, &k2) == kNetMsgCareer && !PcNetReadCareer(&b, &cm2), "career: short refused");
     }
+    {   // round SR1: protocol 16's RESTART (a solo event's restart request, the stage it is for)
+        int stage = -1;
+        PcNetBufInit(&b, buf, sizeof buf, 0);
+        n = PcNetWriteRestartReq(&b, &k, 131);
+        PcNetBufInit(&b, buf, sizeof buf, n);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgRestartReq && PcNetReadRestartReq(&b, &stage) && stage == 131,
+              "restart round trip");
+        PcNetBufInit(&b, buf, sizeof buf, n - 1);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgRestartReq && !PcNetReadRestartReq(&b, &stage),
+              "restart: short refused");
+    }
     {   // round OL1a: protocol 10's heats: START's heat and first tick, READY's heat, the host's END request
         PcNetStartMsg st = {5, 16683333, 0, 2, 4050}, st2;
         int heat = -1;

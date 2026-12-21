@@ -11,7 +11,7 @@
 #include <stdint.h>
 
 enum {
-    kNetProtocolVersion = 15,   ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
+    kNetProtocolVersion = 16,   ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
                                 ///< N3C: 4, the hashes are chained over every tick since the last check; H3: 5, the
                                 ///< load progress messages and START's late flag; N6: 6, the race tables' hash; N8:
                                 ///< 7, the accept's descriptor in parts: the riders' looks made it outgrow one; OF1:
@@ -23,7 +23,8 @@ enum {
                                 ///< OL4: 12, GO's reason kNetGoStall, LOADSTATE's deadline the go's next time;
                                 ///< LS: 13, LOADSTATE's round trip per slot: every loading card's ping;
                                 ///< SV1: 14, WATCH and WATCHERS: each spectator's watched rider, each rider's count;
-                                ///< K2: 15, CAREER: an online career's commands and their echoes, pc/ctm/world.cpp)
+                                ///< K2: 15, CAREER: an online career's commands and their echoes, pc/ctm/world.cpp;
+                                ///< SR1: 16, RESTART: a solo event's restart request, the frames' kNetSlotRestart)
     kNetButtons = 24,           ///< a cInputPad sample's values (INPUT.md: 0-13 buttons, 14-15 triggers, 16-23 sticks)
     kNetMaxSlots = 6,           ///< human slots a frame can carry (a race has 6 riders)
     kNetRiders = 6,             ///< round SV1: a race's riders (humans and computers): WATCH's and WATCHERS' indices
@@ -58,8 +59,10 @@ enum PcNetMsg {
     kNetMsgGo = 14,                ///< round OL3: server -> client: every loading screen is left, the intros begin
     kNetMsgWatch = 15,             ///< round SV1: spectator -> server: the rider it shows (presentation only; resent)
     kNetMsgWatchers = 16,          ///< round SV1: server -> client: each rider's spectators watching it (resent)
-    kNetMsgCareer = 17             ///< round K2: either way: an online career's command or its echo (resent until
+    kNetMsgCareer = 17,            ///< round K2: either way: an online career's command or its echo (resent until
                                    ///< answered; pc/ctm/world.cpp, docs/online/CTM3_TECH.md 8.1)
+    kNetMsgRestartReq = 18         ///< round SR1: client -> server: the pause menu's Restart (the stage it is for;
+                                   ///< a solo event's: docs/online/MODES_ONLINE.md section 27)
 };
 /** kNetMsgBye's reasons (the byte after the type; 0 a plain goodbye). */
 enum {
@@ -190,7 +193,9 @@ enum {
     kNetSlotLate = 1,           ///< the slot's input had not arrived: the server repeated its last one
     kNetSlotCarried = 2,        ///< a press edge lost in a late input was carried into this tick
     kNetSlotAbsent = 4,         ///< the player is away (no packets for 500 ms)
-    kNetSlotAuto = 8            ///< the server's bot drove the slot (a drop, a rejoin or a desync: DESIGN 4.6.1)
+    kNetSlotAuto = 8,           ///< the server's bot drove the slot (a drop, a rejoin or a desync: DESIGN 4.6.1)
+    kNetSlotRestart = 16        ///< round SR1: the slot's restart was granted: the event restarts at this tick +
+                                ///< kPcMatchCommitTicks on every machine (simulation input; the input log keeps it)
 };
 
 /** kNetMsgInput: inputs firstTick .. firstTick + count - 1 of the client's slot. */
@@ -280,6 +285,8 @@ int PcNetWriteReady(PcNetBuf* b, const PcNetClock* c);
 int PcNetWriteReadyHeat(PcNetBuf* b, const PcNetClock* c, int heat);
 /** Round OL1a: the host's END request (no body). */
 int PcNetWriteEndReq(PcNetBuf* b, const PcNetClock* c);
+/** Round SR1: RESTART: the restart request for stage @p stage (pc/net/match.h PcNetMatchStage: each heat's start). */
+int PcNetWriteRestartReq(PcNetBuf* b, const PcNetClock* c, int stage);
 int PcNetWriteStart(PcNetBuf* b, const PcNetClock* c, const PcNetStartMsg* m);
 int PcNetWriteBye(PcNetBuf* b, const PcNetClock* c, int reason);
 int PcNetWriteCaughtUp(PcNetBuf* b, const PcNetClock* c, int32_t simTick);
@@ -313,6 +320,8 @@ int PcNetReadLoadState(PcNetBuf* b, PcNetLoadStateMsg* m);
 int PcNetReadGo(PcNetBuf* b, PcNetGoMsg* m);
 int PcNetReadWatch(PcNetBuf* b, int* rider);
 int PcNetReadWatchers(PcNetBuf* b, uint8_t* counts);
+/** Round SR1: RESTART's stage. */
+int PcNetReadRestartReq(PcNetBuf* b, int* stage);
 /**
  * kNetMsgCareer (round K2): an online career's command (client -> server: kind PcCtmCmdKind 1-4, the client's
  * sequence number, the tick it asks for) or the server's echo (kind 0x81-0x83: the tick it was stamped at). arg: a

@@ -270,6 +270,8 @@ struct Net {
     int endDone;                ///< the host's end is handled (server: announced; client: taken)
     int endBye;                 ///< server: the host's end between heats was said (the goodbye)
     int endAsked;               ///< client: SSX3_NET_END_AT's request is sent (a test of End match)
+    int restartScanned;         ///< round SR1: client: the newest confirmed tick whose frame's flags were read
+    int restartAsked;           ///< round SR1: client: SSX3_NET_RESTART_AT's request is sent (a test of Restart)
     int loadHold;               ///< round OL3: client: 1 while the loading screen is held for the go; 2 once left
     uint64_t loadDoneNs;        ///< round OL3: client: when the load was done (the hold's first frame)
     int loadDelaySaid;          ///< round OL3: SSX3_NET_LOAD_DELAY's log line is out
@@ -392,6 +394,7 @@ struct ViewState {
     int crossSeen;              ///< the re-run's crossings compared with the log's
     unsigned int hashChanged;   ///< state hashes that differed where the motion hash matched (the hash, not the race)
     int fast;                   ///< PcNetViewerFast: the fast-forward under way
+    int skipRestarts;           ///< round SR1: the run's first race tick, fast-forwarded to (0: none)
     PcRaceDesc desc;            ///< the race as loaded (the side file's names; a kept board's conversion)
     char why[240];              ///< why the log cannot play here ("": it can)
     int hub;                    ///< round RP3: the online hub's in-process view (PcNetHubReplayOpen .. End)
@@ -412,7 +415,8 @@ struct ViewState {
  * whether the bot drove its last tick counted (its finish crossing, else the line's tick): away at the end.
  */
 struct RideState {
-    int heat;                   ///< the heat counted (1 ..; 0: none yet)
+    int heat;                   ///< the heat counted (the session's: 1 ..; 0: none yet)
+    int shown;                  ///< round SR1: its match heat, as the line says it (a restart's heat 1 again)
     int logged;                 ///< the heat whose line is out (0: none)
     int lastTick;               ///< the newest race tick counted (the countdown's ticks all have race tick 0)
     unsigned int ride[kNetMaxSlots], bot[kNetMaxSlots], idle[kNetMaxSlots];    ///< ticks, this heat
@@ -443,7 +447,7 @@ void RideLine(const char* why)
                       (unsigned int)(sRide.idle[i] * 1000ull / 60), sRide.botEnd[i]);
     }
     fprintf(stderr, "[net] server: heat %d riding (slot: ride ms, bot ms, idle ms, the bot at the end) to race tick "
-            "%d, %s: %s\n", sRide.heat, sRide.lastTick, why, n ? line : "none");
+            "%d, %s: %s\n", sRide.shown > 0 ? sRide.shown : sRide.heat, sRide.lastTick, why, n ? line : "none");
 }
 
 /**
@@ -464,6 +468,7 @@ void RideCount(struct cGame* game, int t)
         RideLine("the next heat began");
         memset(&sRide, 0, sizeof sRide);
         sRide.heat = g.heat;
+        sRide.shown = PcNetMatchHeat();
     }
     sRide.lastTick = t;
     for (int i = 0; i < g.numSlots && i < kNetMaxSlots; i++) {
@@ -1049,6 +1054,119 @@ int ViewerOpen()
     return 1;
 }
 
+void SfxMute(int on, const char* why);  // below
+
+/** PcNetViewerFast's change, under g.mu (round SR1: ReplayFrame's skip of a restart's abandoned attempts too). */
+void ViewerFast(int on)
+{
+    if (!g.viewer || on == sView.fast) {
+        return;
+    }
+    sView.fast = on;
+    HostSetVblankRate(on ? (double)kReplayRate : (double)PcReplayViewRate());
+    PcNetGlueDiscard(on ? 2 : 0);   // (2: pc/ui's pictures alone: the viewer's own)
+    SfxMute(on, on ? "the replay's skip" : "the skip's end");
+    fprintf(stderr, "[replay] viewer: %s at race tick %d\n", on ? "fast-forward (the skip)" : "the skip ends",
+            PcRaceTick());
+}
+
+/**
+ * Round SR1 (docs/online/MODES_ONLINE.md section 27): slot @p slot's flags in race tick @p t's closed frame: a granted
+ * restart (kNetSlotRestart) ends the attempt at t + kPcMatchCommitTicks on this machine (the server, a re-run, the
+ * replay's viewer, a client: RestartScan).
+ */
+void RestartSeen(int flags, int slot, int t, const char* who)
+{
+    if (flags < 0 || !(flags & kNetSlotRestart)) {
+        return;
+    }
+    char why[80];
+    if (slot >= 0) {
+        snprintf(why, sizeof why, "%s, slot %d's Restart at race tick %d", who, slot, t);
+    } else {
+        snprintf(why, sizeof why, "%s, a Restart at race tick %d", who, t);
+    }
+    if (PcRaceTick() >= t + kPcMatchCommitTicks) {
+        fprintf(stderr, "[net] the restart at race tick %d came too late (race tick %d): this machine desyncs\n",
+                t + kPcMatchCommitTicks, PcRaceTick());
+    }
+    PcNetMatchRestartAt(t + kPcMatchCommitTicks, why);
+}
+
+/**
+ * Round SR1: the vote's seam. Whether the humans' newest requests for @p stage carry a restart: today a solo event's
+ * one request (PcNetMatchCanRestart refuses 2+ humans); a later vote counts its slots here (a majority, the time to
+ * answer) and the grant below stays as it is.
+ * @return the slot whose request is granted, -1 none
+ */
+int RestartVotes(const PcNetServer* srv, int stage)
+{
+    for (int i = 0; i < g.numSlots && i < kNetMaxSlots; i++) {
+        if (srv->restartReq[i] == stage) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/**
+ * Round SR1: the server's grant of a Restart (before closing a tick): a human slot asked for the stage under way, the
+ * race may restart (PcNetMatchCanRestart: a solo event riding, no host's end), so the frame about to close carries
+ * the slot's kNetSlotRestart and every machine restarts at its tick + kPcMatchCommitTicks. A request that cannot be
+ * granted is logged and dropped. Under g.mu.
+ */
+void ServerRestart(void)
+{
+    PcNetServer* srv = g.srv;
+    const int stage = PcNetMatchStage();
+    int any = 0;
+    for (int i = 0; i < g.numSlots && i < kNetMaxSlots; i++) {
+        any |= srv->restartReq[i] != 0;
+    }
+    if (!any) {
+        return;
+    }
+    const int slot = RestartVotes(srv, stage);
+    const char* why = "allowed";
+    const int can = slot >= 0 && !g.endDone && srv->endTick < 0 && PcNetMatchCanRestart(&why);
+    if (slot < 0) {
+        why = "it was for another heat";
+    }
+    if (can) {
+        PcNetServerRestartMark(srv, slot);
+        fprintf(stderr, "[net] server: slot %d's Restart is granted: the event restarts at race tick %d\n", slot,
+                g.lastClosed + 1 + kPcMatchCommitTicks);
+    } else {
+        for (int i = 0; i < g.numSlots && i < kNetMaxSlots; i++) {
+            if (srv->restartReq[i]) {
+                fprintf(stderr, "[net] server: slot %d's Restart (stage %d) is refused: %s\n", i, srv->restartReq[i],
+                        g.endDone || srv->endTick >= 0 ? "the match is ending" : why);
+            }
+        }
+    }
+    memset(srv->restartReq, 0, sizeof srv->restartReq);
+}
+
+/**
+ * Round SR1: a client's newly confirmed frames (up to @p t, the tick about to run), read for a granted restart before
+ * the tick runs: it ends the attempt at the flagged tick + kPcMatchCommitTicks, past any tick a client predicts
+ * (holdDepth < kPcMatchCommitTicks). Under g.mu.
+ */
+void RestartScan(PcNetClient* c, int t)
+{
+    const int upTo = PcNetClientConfirmed(c) < t ? PcNetClientConfirmed(c) : t;
+    for (int u = g.restartScanned + 1; u <= upTo; u++) {
+        const int flags = PcNetClientFrameFlags(c, u);
+        if (flags < 0) {
+            continue;               // (not held: a trimmed window's; a race's frames are all held)
+        }
+        RestartSeen(flags, -1, u, "the server's frame");     // (the slots' flags together)
+    }
+    if (upTo > g.restartScanned) {
+        g.restartScanned = upTo;
+    }
+}
+
 /**
  * Round L4: a replay between heats (ServerHeat's part): the host's end where the log has it between heats; the next
  * heat starts once the race is at its barrier and the card's shortest showing is over.
@@ -1072,8 +1190,9 @@ int ReplayHeat(uint64_t now)
         return 1;
     }
     if (PcRaceAtBarrier() && now >= PcNetMatchCardDueNs()) {
-        fprintf(stderr, "[replay] heat %d starts at race tick %d (the log: %d)\n", next, PcNetMatchHeatBase(),
-                next - 1 < L->heats ? L->heatFirst[next - 1] : -1);
+        const int mh = PcNetMatchHeat();    // round SR1: the match's heat (next is the stage: a restart's counts)
+        fprintf(stderr, "[replay] heat %d starts at race tick %d (the log: %d)\n", mh, PcNetMatchHeatBase(),
+                mh >= 1 && mh - 1 < L->heats ? L->heatFirst[mh - 1] : -1);
         PcRaceStart();
         g.heat = next;
         memset(g.finished, 0, sizeof g.finished);
@@ -1104,6 +1223,14 @@ void ReplayFrame(struct cGame* game, uint64_t now)
         PcRaceStart();              // this frame leaves the barrier: it simulates tick 0
         g.started = 1;
         g.heat = 1;
+        sView.skipRestarts = 0;
+        if (g.viewer && L->heats > 0 && L->heatFirst[0] > 0) {
+            // round SR1: a restarted solo event: the abandoned attempts fast-forwarded (as the skip), to the run
+            sView.skipRestarts = L->heatFirst[0];
+            fprintf(stderr, "[replay] viewer: the run starts at race tick %d (a restart): the attempts before it "
+                    "are skipped\n", sView.skipRestarts);
+            ViewerFast(1);
+        }
     }
     if (!game || ReplayHeat(now)) {
         return;
@@ -1136,9 +1263,14 @@ void ReplayFrame(struct cGame* game, uint64_t now)
         fprintf(stderr, "[net] server: the log's host's end: the match ends at race tick %d\n", L->endTick);
         PcNetMatchEndAt(L->endTick, "the log's host's end");
     }
+    if (sView.skipRestarts > 0 && t >= sView.skipRestarts) {
+        sView.skipRestarts = 0;
+        ViewerFast(0);              // round SR1: the run's own start
+    }
     g.game = game;
     for (int i = 0; i < g.numSlots; i++) {
         PcNetServerClient* c = &g.srv->cl[i];
+        RestartSeen(L->frames[t].flags[i], i, t, "the log's");    // round SR1: a granted restart
         const int bot = (L->frames[t].flags[i] & kNetSlotAuto) != 0;
         c->autoMode = bot;
         c->botTicks += (unsigned)bot;
@@ -1455,7 +1587,7 @@ int ServerHeat(struct cGame* game, uint64_t now)
             g.heatAnnounced = 1;
             g.heatStartNs = at;
             PcNetServerHeatStart(g.srv, next, PcNetMatchHeatBase(), g.heatStartNs);
-            fprintf(stderr, "[net] server: heat %d: %s: it starts in %d ms at race tick %d%s\n", next,
+            fprintf(stderr, "[net] server: heat %d: %s: it starts in %d ms at race tick %d%s\n", PcNetMatchHeat(),
                     all ? "every player is at its barrier" : "the wait is over (late players: the bot)",
                     (int)((at - now) / 1000000ull), PcNetMatchHeatBase(),
                     at > now + (uint64_t)kStartLeadMs * 1000000ull ? " (the card's shortest showing)" : "");
@@ -1467,14 +1599,57 @@ int ServerHeat(struct cGame* game, uint64_t now)
     }
     PcRaceStart();                  // this frame leaves the barrier; the heat's ticks close from the next
     g.heat = next;
-    if (next - 1 < kPcInputLogHeats) {
-        sLog.heatFirst[next - 1] = PcNetMatchHeatBase();     // round L4: the input log's heats
-        sLog.heats = next;
+    const int mh = PcNetMatchHeat();    // round SR1: the match's heat (next is the stage)
+    if (mh == 1 && PcNetMatchRestarts() > 0) {
+        // round SR1: a restart: the log's heats and crossings are the run's from here (its frames stay: a re-run and
+        // the replay's viewer re-simulate the abandoned attempts; the viewer skips them)
+        sLog.heats = 0;
+        sLog.numFinish = 0;
+        fprintf(stderr, "[net] server: restart %d: the run starts again at race tick %d (the input log's heats and "
+                "crossings from here)\n", PcNetMatchRestarts(), PcNetMatchHeatBase());
+    }
+    if (mh >= 1 && mh - 1 < kPcInputLogHeats) {
+        sLog.heatFirst[mh - 1] = PcNetMatchHeatBase();       // round L4: the input log's heats
+        sLog.heats = mh;
     }
     g.heatAnnounced = 0;
     g.heatBarrierNs = 0;
     memset(g.finished, 0, sizeof g.finished);   // round HT1: each heat's finish crossings are logged
     return 1;
+}
+
+/**
+ * Round SR1: SSX3_NET_RESTART_AT=[H:]T[,...] (a test): the pause menu's Restart (its Yes) T race ticks into heat H
+ * (default 1) of the attempt under way (from that heat's first race tick: the first attempt's 0, a restart's R + 2),
+ * each entry in turn after the restart before it.
+ */
+void RestartTest(PcNetClient* c, uint64_t now)
+{
+    static const char* const at = getenv("SSX3_NET_RESTART_AT");
+    if (!at || !*at || !g.started || g.resyncing) {
+        return;
+    }
+    const char* p = at;
+    for (int k = 0; k < g.restartAsked && p; k++) {
+        p = strchr(p, ',');
+        p = p ? p + 1 : NULL;
+    }
+    if (!p || !*p) {
+        return;
+    }
+    const char* colon = strchr(p, ':');
+    const char* comma = strchr(p, ',');
+    const int heat = colon && (!comma || colon < comma) ? atoi(p) : 1;
+    const int ticks = atoi(colon && (!comma || colon < comma) ? colon + 1 : p);
+    const int base = PcNetMatchHeat() == heat ? PcNetMatchHeatBase() : -1;
+    if (base < 0 || PcRaceTick() < base + ticks || PcNetMatchRestartPending() >= 0
+        || PcNetMatchRestarts() != g.restartAsked) {
+        return;
+    }
+    g.restartAsked++;
+    fprintf(stderr, "[net] client: SSX3_NET_RESTART_AT=%s: Restart (the request) at race tick %d (the run's %d)\n",
+            at, PcRaceTick(), PcRaceTick() - base);
+    PcNetClientRestartReq(c, PcNetMatchStage(), now);
 }
 
 /**
@@ -1495,6 +1670,7 @@ int ClientHeat(PcNetClient* c, struct cGame* game, uint64_t now)
                 PcRaceTick());
         PcNetClientEndReq(c, now);
     }
+    RestartTest(c, now);            // round SR1: SSX3_NET_RESTART_AT (a test of Restart)
     if (!g.endDone && c->byeReason == kNetByeHostEnd) {
         g.endDone = 1;
         PcNetMatchEndAt(-1, "the host ended the match between heats");
@@ -1549,7 +1725,8 @@ int ClientHeat(PcNetClient* c, struct cGame* game, uint64_t now)
                         "race tick %d\n", next, first, g.desyncHeat[k], g.desync[k]);
             }
         }
-        fprintf(stderr, "[net] client: heat %d starts at race tick %d\n", next, first);
+        // (round SR1: the match's heat, not the session's stage)
+        fprintf(stderr, "[net] client: heat %d starts at race tick %d\n", PcNetMatchHeat(), first);
     }
     (void)game;
     return 1;
@@ -1630,10 +1807,12 @@ void ServerFrame(struct cGame* game, uint64_t now)
     }
     PcRaceCrashTest("tick", t);     // round N10: a test fault (SSX3_NET_SERVER_CRASH=T)
     g.game = game;
+    ServerRestart();                // round SR1: a slot's Restart, granted into this tick's frame
     PcNetServerClose(g.srv, t, now, pads, !PcNetGlueInputsLive(game));
     for (i = 0; i < g.numSlots; i++) {
         const PcNetServerClient* c = &g.srv->cl[i];
         const PcNetFrameRec* fr = PcNetServerFrame(g.srv, t);
+        RestartSeen(fr ? fr->flags[i] : 0, i, t, "the server's grant");
         Feed(i, t, &pads[i]);
         PcNetFormatSetAuto(i, t, fr && (fr->flags[i] & kNetSlotAuto));     // round OM1a: a Showoff's input
         if (c->desyncTick >= 0 && c->desyncTick != g.loggedDesync[i]) {
@@ -2659,6 +2838,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
         PcRaceStart();
         g.started = 1;
         g.heat = 1;                 // round OL1a: the first heat
+        g.restartScanned = -1;      // round SR1: (a reload's catch-up reads every frame's flags again)
         g.maxReach = 0;
         CoReset(!g.resyncing);      // round NC: (a resynchronisation's reload keeps the statistics)
         g.sampledTick = g.finishTickSeen = -1;
@@ -2689,6 +2869,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
     }
     if (t > g.lastBegun && c->state == kNetStarted) {
         CatchUpRing(c, t, now);
+        RestartScan(c, t);                      // round SR1: a granted restart in the confirmed frames
         c->lockFrom = PcNetMatchLockFrom();     // round OL1a: a heat's last tick in lockstep
         c->tapAware = g.tapAware;               // round SR
         {
@@ -3367,6 +3548,26 @@ extern "C" int PcNetRequestEnd(void)
 }
 
 /**
+ * Round SR1 (pc/net/pause.cpp; docs/online/MODES_ONLINE.md section 27): a solo event's pause menu chose Restart (and
+ * Yes): the request goes to the server, which grants it into its next frame (netgame ServerRestart); every machine
+ * restarts the event at that tick + kPcMatchCommitTicks.
+ * @return 1 when sent (an online client whose race may restart), 0 otherwise
+ */
+extern "C" int PcNetRequestRestart(void)
+{
+    int sent = 0;
+    const char* why = "not an online race";
+    pthread_mutex_lock(&g.mu);
+    if (g.mode == kClient && g.cli && g.started && !g.spectate && PcNetMatchCanRestart(&why)) {
+        PcNetClientRestartReq(g.cli, PcNetMatchStage(), PlatNetNowNs());
+        sent = 1;
+    }
+    fprintf(stderr, "[net] client: Restart: %s\n", sent ? "the request is sent to the server" : why);
+    pthread_mutex_unlock(&g.mu);
+    return sent;
+}
+
+/**
  * Round K4 (pc/ctm PcCtmDropHold): the dedicated server's human slot @p slot: 1 absent (silent past kNetAbsentMs, its
  * goodbye, or no client), | 2 the bot drives it; 0 present, or not a server.
  */
@@ -3569,7 +3770,7 @@ extern "C" void PcNetTickEnd(struct cGame* game)
                 g.finished[i] = 1;
                 if (sLog.numFinish < kPcInputLogFinish) {
                     PcInputLogFinish* x = &sLog.finish[sLog.numFinish++];   // round L4: the input log's
-                    x->heat = g.heat;
+                    x->heat = PcNetMatchHeat() > 0 ? PcNetMatchHeat() : g.heat;   // (round SR1: the match's)
                     x->slot = i;
                     x->tick = t;
                     x->bot = g.srv->cl[i].autoMode != 0;
@@ -4153,11 +4354,6 @@ extern "C" void PcNetViewerFast(int on)
         return;
     }
     pthread_mutex_lock(&g.mu);
-    sView.fast = on;
-    HostSetVblankRate(on ? (double)kReplayRate : (double)PcReplayViewRate());
-    PcNetGlueDiscard(on ? 2 : 0);   // (2: pc/ui's pictures alone: the viewer's own)
-    SfxMute(on, on ? "the replay's skip" : "the skip's end");
-    fprintf(stderr, "[replay] viewer: %s at race tick %d\n", on ? "fast-forward (the skip)" : "the skip ends",
-            PcRaceTick());
+    ViewerFast(on);
     pthread_mutex_unlock(&g.mu);
 }

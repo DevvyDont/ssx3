@@ -10,6 +10,9 @@
 // that closed it is released). The menu's rows are the 2003 network game's (gOnlinePauseMenu: Return, Options, Quit;
 // no Restart: it would run a race no other machine runs), and Quit leaves the race at once, as a drop: the session
 // says goodbye, the server's bot takes the slot, and the game goes back to the menus (pc/net/race.cpp's leave).
+// Round SR1 (docs/online/MODES_ONLINE.md section 27): a solo event's menu has Restart (Return, Restart, Options, Quit;
+// a host's End Match before Quit): its dialog's Yes asks the server, which restarts the event on every machine
+// (pc/net/match.cpp); the game's own restart never runs online.
 //
 // The 2003 game's own network pause (cOVStateManager_triggerPauseMenu with bIsNetworkGame) opened kOVSTATE_PAUSE_ONLINE
 // and sent a pause command to the other machines (cGameComm_sendPauseCmd, a 60 s pause time-out and a 30 s overlay
@@ -53,6 +56,9 @@ extern "C" int PcRaceLocalSlot(void);                           // pc/net/race.c
 extern "C" int PcNetMatchHeats(void);                           // pc/net/match.cpp
 extern "C" int PcNetMatchBetweenHeats(void);
 extern "C" int PcNetPauseForceClose(const char* why);           // below
+extern "C" int PcNetRequestRestart(void);                       // pc/net/netgame.cpp (round SR1)
+extern "C" int PcNetMatchRestartRow(void);                      // pc/net/match.cpp (round SR1)
+extern "C" void PcNetMatchRestartAsked(void);
 struct cUIText;
 struct cUIThing;
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -75,6 +81,7 @@ namespace {
 
 enum {
     kOptReturn = 1,                 ///< str_H_J's option ids (cOVTemplate_PauseMenu::onWidgetEvent)
+    kOptRestart = 2,                ///< round SR1: a solo event's Restart (its dialog: kDialogRestart)
     kOptOptions = 3,
     kOptQuit = 5,
     kOptQuitOnline = 13,
@@ -88,7 +95,8 @@ enum {
     kDownButton = 0x0040,           ///< its DOWN (SSX3_PAUSE_DOWN)
     kTestPressSamples = 4,
     kTestSelectSamples = 8,         ///< round FRC: Cross and Circle (a menu's choice: SSX3_NET_PAUSE's 8)
-    kAppInputs = 2                  ///< round CF: cSSXApp::Inputs' pads (cPadDevice_construct's 2 ports)
+    kAppInputs = 2,                 ///< round CF: cSSXApp::Inputs' pads (cPadDevice_construct's 2 ports)
+    kDialogRestart = 0              ///< round SR1: cOVTemplate_Dialog::kDialogRestart (the pause menu's Restart)
 };
 
 /**
@@ -99,6 +107,7 @@ enum {
  * sessionicon (an S), mapicon (peaks), messicon (an envelope), radioicon (headphones).
  */
 char kEndIcon[] = "rstarticon";
+char kEndIconSolo[] = "sessionicon";    ///< round SR1: End Match's beside a solo event's Restart (rstarticon is its)
 const char kEndLabel[] = "End Match";  ///< the rows' case ("Return", "Options", "Quit")
 const char kStopLabel[] = "Stop Watching";  ///< round SV1: a live spectator's Quit (back to the lobby)
 const float kBackdropAlpha = 0.45f; ///< the PDA template (the full-screen MComm backdrop) over the live race
@@ -110,6 +119,7 @@ int sOpens;                         ///< menus opened this run (logged)
 int sEndRow;                        ///< round OL1a: this pause menu shows End match (the private lobby's host)
 int sEndAsk;                        ///< round OL1a: End match chose: the game's Quit dialog asks it
 int sTestRows;                      ///< round PM: SSX3_PAUSE_ROWS set this menu's rows (a test: option 13 labelled)
+int sRestartRow;                    ///< round SR1: this pause menu shows Restart (a solo event)
 
 /**
  * Round PM: SSX3_PAUSE_AT=T (a test) presses START on player 1's pad at this machine's first-run race tick T (heats
@@ -215,9 +225,12 @@ int TestRows(int* options, int* count)
  */
 void EndIcon(const int* options, int count)
 {
+    bool restart = false;
+    for (int i = 0; i < count; i++)
+        restart |= options[i] == kOptRestart;
     for (int i = 0; i < count; i++)
         if (options[i] == kOptQuitOnline)
-            gMenuItemIcons[kOptQuitOnline] = kEndIcon;
+            gMenuItemIcons[kOptQuitOnline] = restart ? kEndIconSolo : kEndIcon;
 }
 
 /**
@@ -353,12 +366,17 @@ extern "C" void PcHook_pause_menu(int* options, int* count)
         *count = 4;
         return;
     }
-    if (sEndRow) {
-        options[2] = kOptQuitOnline;    // round OL1a: End match (its label: pause_menu_text), then Quit
-        options[3] = kOptQuit;
-        *count = 4;
+    sRestartRow = PcNetMatchRestartRow() && !PcRaceSpectator();
+    int n = 1;
+    if (sRestartRow)
+        options[n++] = kOptRestart;     // round SR1: a solo event: Restart, as offline (net_end_yes asks the server)
+    options[n++] = kOptOptions;
+    if (sEndRow)
+        options[n++] = kOptQuitOnline;  // round OL1a: End match (its label: pause_menu_text), then Quit
+    options[n++] = kOptQuit;
+    *count = n;
+    if (sEndRow)
         EndIcon(options, *count);
-    }
 }
 
 /**
@@ -441,6 +459,13 @@ extern "C" void PcHook_net_end_title(cUIText* title, int type)
  */
 extern "C" int PcHook_net_end_yes(int type)
 {
+    if (type == kDialogRestart && PcNetClientRacing()) {
+        // round SR1: Restart's Yes online: the request goes to the server (first runs only; a re-simulated Yes is
+        // handled the same way, so the game's own restart never runs); the restart card comes up at once
+        if (!PcRollbackResimulating() && PcNetRequestRestart())
+            PcNetMatchRestartAsked();
+        return 1;
+    }
     if (!EndAsked(type))
         return 0;
     sEndAsk = 0;

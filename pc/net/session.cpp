@@ -137,6 +137,7 @@ int PcNetServerOpen(PcNetServer* s, const PcNetServerCfg* cfg)
     s->endTick = -1;
     s->heat = 1;
     s->endReqSlot = -1;
+    s->restartMark = -1;
     s->loadCapNs = cfg->loadCapMs > 0 ? PlatNetNowNs() + (uint64_t)cfg->loadCapMs * 1000000ull : 0;
     s->hashTick[0] = s->hashTick[1] = -1;
     if (cfg->numSlots < 1 || cfg->numSlots > kNetMaxSlots || PcNetTransportOpen(&s->tr, &cfg->bind, cfg->sim) < 0) {
@@ -1117,6 +1118,11 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
             if (s->endReqSlot < 0 && !c->spectator) {
                 s->endReqSlot = SlotOf(s, c);   // round OL1a: the caller checks it is the private lobby's host
             }
+        } else if (type == kNetMsgRestartReq) {
+            int stage;
+            if (PcNetReadRestartReq(&b, &stage) && !c->spectator && stage > 0 && SlotOf(s, c) < kNetMaxSlots) {
+                s->restartReq[SlotOf(s, c)] = stage;    // round SR1: the caller grants it (netgame ServerRestart)
+            }
         } else if (type == kNetMsgWatch) {
             int r;
             if (PcNetReadWatch(&b, &r) && c->spectator && r != c->watching) {
@@ -1414,6 +1420,10 @@ void PcNetServerClose(PcNetServer* s, int tick, uint64_t nowNs, PcNetPad* out, i
         c->appliedTick[R(tick)] = tick;
         f->pad[i] = p;
         out[i] = p;
+    }
+    if (s->restartMark >= 0 && s->restartMark < s->cfg.numSlots) {
+        f->flags[s->restartMark] |= kNetSlotRestart;    // round SR1: the granted restart, in the frame and the log
+        s->restartMark = -1;
     }
     s->lastClosed = tick;
     s->lastCloseNs = nowNs;
@@ -2276,6 +2286,36 @@ void PcNetClientEndReq(PcNetClient* c, uint64_t nowNs)
         PcNetBufInit(&b, out, sizeof out, 0);
         CliSend(c, out, PcNetWriteEndReq(&b, &k), nowNs);
     }
+}
+
+void PcNetClientRestartReq(PcNetClient* c, int stage, uint64_t nowNs)
+{
+    unsigned char out[64];
+    int r;
+    for (r = 0; r < 3 && c->peer >= 0; r++) {
+        PcNetBuf b;
+        PcNetClock k = CliClock(nowNs);
+        PcNetBufInit(&b, out, sizeof out, 0);
+        CliSend(c, out, PcNetWriteRestartReq(&b, &k, stage), nowNs);
+    }
+}
+
+int PcNetClientFrameFlags(const PcNetClient* c, int tick)
+{
+    const PcNetFrameRec* f = Held(c, tick);
+    int k, flags = 0;
+    if (!f) {
+        return -1;
+    }
+    for (k = 0; k < kNetMaxSlots; k++) {
+        flags |= f->flags[k];
+    }
+    return flags;
+}
+
+void PcNetServerRestartMark(PcNetServer* s, int slot)
+{
+    s->restartMark = slot;
 }
 
 void PcNetClientLoaded(PcNetClient* c)

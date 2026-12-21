@@ -3898,13 +3898,20 @@ class Race:
         self.records_start()                    # round LB1: the race's row in the records
         # the results at the race's end: the server's standings line (it exits just after; a real service gets them
         # from the server's report), else its exit; a server past --race-minutes is told to exit
-        end = time.monotonic() + self.limit_minutes() * 60
-        polls = 0
+        t_start = time.monotonic()
+        end = t_start + self.limit_minutes() * 60
+        polls, restarts = 0, 0
         while self.proc.poll() is None and not self.standings() and time.monotonic() < end:
             time.sleep(0.25)
             polls += 1
             if polls % 4 == 0:
                 self.record_heats()             # round LB1: each heat's runs at the heat's end
+                n = len(RESTART_RE.findall(self.log_text())) if len(self.humans) == 1 else 0
+                if n > restarts:                # round SR1: each restart gives the run its own time again
+                    end = min(time.monotonic() + self.limit_minutes() * 60, t_start + RESTART_MINUTES_CAP * 60)
+                    log(f"race {self.id}: restart {n}: the run starts again; the server may run "
+                        f"{(end - time.monotonic()) / 60:.0f} min more")
+                    restarts = n
         if self.proc.poll() is None and not self.standings():
             self.told_exit = True
             with open(os.path.join(self.dir, "server.ctl"), "w") as f:
@@ -4049,9 +4056,9 @@ class Race:
                 places[int(pm.group(1))] = (int(pm.group(2)), int(pm.group(3)), pm.group(4) is None)
         # round VF (fork issue #8): AUTO is the bot at the rider's finish (away at its end), not any bot ticks: a
         # rider who came back (a reconnect, Rejoin Race) and finished is its own result
-        auto = {int(s): w == "the bot driving"
+        auto = {int(s): w == "the bot driving"     # (round SR1: the run's crossings, after any restart)
                 for s, w in re.findall(r"slot (\d+) crossed the finish line at race tick \d+ \(([^;]+); the bot "
-                                       r"drove \d+", text)}
+                                       r"drove \d+", run_text(text)[0])}
         out = []
         fr = re.search(r"race \d+ free ride: (.*?) at race tick (\d+); riders (\d+); finished ([0-9 ]*)", text)
         if fr is not None and not places:
@@ -4267,8 +4274,10 @@ class Race:
         """Each heat's results in the server's log TEXT: [(heat, {slot: {place, value, dnf, auto}})], the value in
         the board's units (a race's ms: its 1/60 s ticks; a trick event's points). A match over heats: its "[match]
         heat H of N over at race tick T" lines. One heat (no such line): the standings ROWS (none: []). AUTO: the bot
-        drove the slot's finish crossing in the heat's ticks (round VF's rule); -1: no crossing seen."""
-        cross = [(int(s), int(t), who == "the bot") for s, t, who in CROSS_RE.findall(text)]
+        drove the slot's finish crossing in the heat's ticks (round VF's rule); -1: no crossing seen. Round SR1: after a
+        restart, the run's lines alone (run_text)."""
+        text, first = run_text(text)
+        cross = [(int(s), int(t), who == "the bot") for s, t, who in CROSS_RE.findall(text) if int(t) >= first]
         out, prev = [], -1
         for h, _, end, rest in HEAT_RE.findall(text):
             end = int(end)
@@ -4324,6 +4333,8 @@ class Race:
         """A match's heats that have ended (their lines in the server's log): their eligible runs, once each."""
         if RECORDS is None or self.board is None or not self.in_records:
             return
+        if len(self.humans) == 1:
+            return                              # round SR1: a solo event may restart: its heats at the race's end
         try:
             text = self.log_text()
             for h, slots in self.heat_results(text):
@@ -4558,6 +4569,9 @@ RECORDS = None                          # the open Records (main; the self-test'
 HEAT_RE = re.compile(r"\[match\] heat (\d+) of (\d+) over at race tick (\d+): (.*)")
 HEAT_ROW_RE = re.compile(r"(\d+): place (\d+), (time|score) (-?\d+), dnf (\d)")
 CROSS_RE = re.compile(r"slot (\d+) crossed the finish line at race tick (\d+) \((the bot|the player) driving")
+# round SR1 (MODES_ONLINE.md section 27): a solo event's restart (pc/net/match.cpp): the run starts again at R + 2
+RESTART_RE = re.compile(r"\[match\] restart (\d+) at race tick (\d+):")
+RESTART_MINUTES_CAP = 180               # round SR1: a restarted race server's most minutes (grows per restart)
 BUILD_LINE_RE = re.compile(r"^\[build\] (.*?), build id (\S+)", re.M)
 INPUTLOG_NAME = "inputs.ssx3il"         # round L4: the race server's input log in its runs/ folder (pc/net/inputlog.h)
 # round LE: a run row's race format (races.format, the same file since LB1: derived, no schema change; run_format)
@@ -6447,11 +6461,23 @@ FRAME_NAMES = dict([(FRAME_PLAIN, "Plain")] + [(f[1], f[2]) for f in FRAMES])
 PREFS_DEFAULT = {"hidden": False, "title": None, "frame": None, "banner": 0, "featured_run": None}
 
 
+def run_text(text):
+    """Round SR1: the race server's log TEXT from its last restart on (pc/net/match.cpp's "[match] restart N at race
+    tick R" line; none: all of it) and the run's first race tick (R + 2; 0 without a restart). An abandoned attempt
+    enters no board, no race_heats row and no riding time: the results are the run's alone."""
+    last = None
+    for m in RESTART_RE.finditer(text):
+        last = m
+    if last is None:
+        return text, 0
+    return text[last.end():], int(last.group(2)) + 2
+
+
 def ride_lines(text):
     """The race server's riding lines in its log TEXT (pc/net/netgame.cpp RideLine, round R1; one per heat): {heat:
     {slot: (ride ms, bot ms, idle ms, 1 when the bot drove the slot's last tick counted)}}; {} before 0.9.0."""
     out = {}
-    for h, _, rest in RIDE_RE.findall(text):
+    for h, _, rest in RIDE_RE.findall(run_text(text)[0]):     # (round SR1: the run's, after any restart)
         out[int(h)] = {int(sl): (int(r), int(b), int(i), int(a)) for sl, r, b, i, a in RIDE_ROW_RE.findall(rest)}
     return out
 
@@ -11055,6 +11081,30 @@ def records_self_test():
         rb = res.get(B.id, {}).get("riders", [{}])[0]
         check("solo: a Jam of one recorded (#1, new best)", [(x[0], x[1]) for x in board_runs("bigair-cba2")]
               == [(B.id, 7000)] and rb.get("rank") == 1 and rb.get("new_best") is True)
+        # 4d. round SR1 (MODES_ONLINE.md 27): a solo 2-heat Big Air restarted in its heat 2: the abandoned attempt's
+        # heat 1 (50000) enters no board and no race_heats row; the run's heats do; a crossing at R + 1 is not the run's
+        sr = (cross(0, 1200) + "[match] heat 1 of 2 over at race tick 1434: 0: place 1, score 50000, dnf 0\n"
+              + "[net] server: heat 2 riding (slot: ride ms, bot ms, idle ms, the bot at the end) to race tick 1999, "
+                "the restart: 0: 9000, 0, 0, 0\n"
+              + "[match] restart 1 at race tick 2000: attempt 1 is abandoned in heat 2 of 2; the event restarts from "
+                "heat 1 at race tick 2002 (after the barrier)\n" + cross(0, 2001, bot=True)
+              + cross(0, 3000) + "[match] heat 1 of 2 over at race tick 3434: 0: place 1, score 6000, dnf 0\n"
+              + "[net] server: heat 1 riding (slot: ride ms, bot ms, idle ms, the bot at the end) to race tick 3434, "
+                "the heat's end: 0: 23000, 0, 0, 0\n"
+              + cross(0, 5000) + "[match] heat 2 of 2 over at race tick 5434: 0: place 1, score 6500, dnf 0\n"
+              + standings([(0, 1, 12500, 1)], [(0, 3)])
+              + "[race] race 1 format jam: event bigair, location 9, outcome win, winner 0; 0: score 12500, dnf 0, "
+                "auto 0, bot_ticks 0, spells 0, place 1, checkpoints 0, clock_ext 0\n")
+        rs, _ = race([C], 9, sr, rules={"format": "jam", "heats": 2}, mode=2)
+        with RECORDS.mu:
+            hs = RECORDS.db.execute("SELECT heat, slot, value FROM race_heats WHERE run_key = ? ORDER BY heat",
+                                    (rs.run_key,)).fetchall()
+        check("restart: the run's heats on the board (6000, 6500), the abandoned 50000 not",
+              sorted((x[1], x[2]) for x in board_runs("bigair-cba2") if x[0] == C.id) == [(6000, 1), (6500, 2)])
+        check("restart: race_heats the run's two", [tuple(x) for x in hs] == [(1, 0, 6000), (2, 0, 6500)])
+        check("restart: run_text from the last restart; the riding lines the run's",
+              run_text(sr)[1] == 2002 and "score 50000" not in run_text(sr)[0] and run_text("x")[1] == 0
+              and ride_lines(sr) == {1: {0: (23000, 0, 0, 0)}})
         # 4c. round LM (RANKED.md 21): each row's best heat (the BEST HEAT column) and the heats' rules kept in the
         # results' match beside a trick format's outcome (scoring total); the records left out (RECORDS None)
         jam_lm = jam.replace("[race] race 1 format jam", "[race] race 1 match: heats 2, played 2, scoring total, "

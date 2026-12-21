@@ -63,6 +63,9 @@ EXIT_REFUSED = 6                # the race server's refusal (pc/net/netgame.cpp 
 CROSS_RE = re.compile(r"slot (\d+) crossed the finish line at race tick (\d+) \((the bot|the player) driving")
 HEAT_START_RE = re.compile(r"\[replay\] heat (\d+) starts at race tick (-?\d+) \(the log: (-?\d+)\)")
 HEAT_RE = re.compile(r"\[match\] heat (\d+) of (\d+) over at race tick (\d+): (.*)")
+# round SR1 (MODES_ONLINE.md section 27): a solo event's restart: the run starts again at R + 2 (the log's heats and
+# crossings are the run's; the re-run's from there are compared)
+RESTART_RE = re.compile(r"\[match\] restart (\d+) at race tick (\d+):")
 HEAT_ROW_RE = re.compile(r"(\d+): place (\d+), (time|score) (-?\d+), dnf (\d)")
 STANDINGS_RE = re.compile(r"standings \(rider: place, final score\): (.*)")
 STANDING_RE = re.compile(r"(\d+): place (\d+), score (-?\d+)( \(did not finish\))?")
@@ -268,14 +271,18 @@ def rerun_results(text):
     board's units (time: ms on the game's clock; score: points), or for one heat {1: {slot: (place, score, finished,
     the format line's (score, dnf) or None)}} (single_heat makes the values); single; the hash summary; the first
     difference."""
-    heat, crossings, heats, ctm = 1, [], {}, False
+    heat, crossings, heats, ctm, first = 1, [], {}, False, 0
     for line in text.splitlines():
+        m = RESTART_RE.search(line)
+        if m:                           # round SR1: an abandoned attempt: the run's lines start again
+            heat, crossings, heats, first = 1, [], {}, int(m.group(2)) + 2
+            continue
         m = HEAT_START_RE.search(line)
         if m:
             heat = int(m.group(1))
             continue
         m = CROSS_RE.search(line)
-        if m and "[net] server:" in line:
+        if m and "[net] server:" in line and int(m.group(2)) >= first:
             crossings.append((heat, int(m.group(1)), int(m.group(2)), int(m.group(3) == "the bot")))
             continue
         m = HEAT_RE.search(line)
@@ -301,7 +308,7 @@ def rerun_results(text):
             s, p, v, fin = int(s), int(p), int(v), not dnf
             rows[s] = (p, v, fin, fmt.get(s))
         heats[1] = rows                 # (made into values by single_heat: the board's kind decides)
-    single = not ctm and not any(HEAT_RE.search(x) for x in text.splitlines())
+    single = not ctm and not any(HEAT_RE.search(x) for x in text.splitlines())   # (a restart's run alike)
     m = re.search(r"\[replay\] done \(([^)]*)\): race ticks 0 \.\. (-?\d+) re-run of the log's (\d+); state hashes "
                   r"compared (\d+), differ (\d+)", text)
     bad = re.search(r"\[replay\] MISMATCH: (.*)", text)

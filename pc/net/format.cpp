@@ -425,9 +425,10 @@ void ImportedClock(cGameModeMan* gm, int tick)
     if (!gm || cBENewRaceInterface_newRace.iLocationIdx != 22)
         return;
     const int heat = PcNetMatchHeat() > 0 ? PcNetMatchHeat() : 1;
-    if (sSim.clockHeat == heat)
+    const int stage = PcNetMatchStage() > 0 ? PcNetMatchStage() : 1;   // round SR1: a restart's heat 1 is set again
+    if (sSim.clockHeat == stage)
         return;
-    sSim.clockHeat = heat;
+    sSim.clockHeat = stage;
     const int cs = PcTracksShowoffClock();
     const unsigned int was = gm->uiTimeLimit;
     gm->uiTimeLimit = (unsigned int)(cs * 60 / 100);

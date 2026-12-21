@@ -197,7 +197,7 @@ int PcNetReadHead(PcNetBuf* b, PcNetClock* c)
     c->sendUs = R32(b);
     c->echoUs = R32(b);
     c->holdUs = R32(b);
-    return b->ok && t >= kNetMsgConnect && t <= kNetMsgCareer ? t : 0;       // up to CAREER (round K2; SV1: WATCHERS)
+    return b->ok && t >= kNetMsgConnect && t <= kNetMsgRestartReq ? t : 0;   // up to RESTART (round SR1; K2: CAREER)
 }
 
 /** The written length, or 0 when the message did not fit. */
@@ -332,6 +332,19 @@ int PcNetWriteEndReq(PcNetBuf* b, const PcNetClock* c)
 {
     WHead(b, kNetMsgEndReq, c);
     return Done(b);
+}
+
+int PcNetWriteRestartReq(PcNetBuf* b, const PcNetClock* c, int stage)
+{
+    WHead(b, kNetMsgRestartReq, c);
+    W32(b, (uint32_t)stage);
+    return Done(b);
+}
+
+int PcNetReadRestartReq(PcNetBuf* b, int* stage)
+{
+    *stage = (int)R32(b);
+    return b->ok;
 }
 
 int PcNetWriteStart(PcNetBuf* b, const PcNetClock* c, const PcNetStartMsg* m)

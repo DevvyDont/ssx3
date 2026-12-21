@@ -51,6 +51,16 @@
 // The host's end. The session's (pc/net/netgame.cpp: the hub's command on the server, or the host's pause menu's End
 // match through the server) or the descriptor's `end T`: at race tick T on every machine the results so far are
 // logged, marked "ended by the host", and the race is left for the lobby. Between heats the match ends at once.
+//
+// The restart (round SR1; docs/online/MODES_ONLINE.md section 27). A solo event (one human; not a free ride, a
+// Marathon run or a career's event) restarts from its pause menu's Restart, as offline: the request goes to the
+// server, which grants it by flagging the slot's next closed frame C (kNetSlotRestart: simulation input, so the input
+// log, a rejoin's catch-up and a re-run carry it). Every machine then ends the attempt at R = C + kPcMatchCommitTicks
+// (the game flow still riding; else the restart is void) as a heat ends: R + 1 runs, an online client takes R and
+// R + 1 only once confirmed, and under a short black card the event restarts as a match's next heat does
+// (cGame::restart), from heat 1 with the load's seeds, its first race tick R + 2. The abandoned attempt's heats are
+// cleared; race ticks run on, and the session counts a stage per heat start (PcNetMatchStage: its START and READY).
+// The log line "[match] restart N at race tick R" is where the hub's results begin again (hub_stub.py).
 #include <stdio.h>
 #include <string.h>
 
@@ -93,6 +103,10 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_timePointspct_d[];          // "timePoints%d": a results row's score
 extern "C" int PcRaceHeatRestart(struct cGame* game, int heat, int base);  // pc/net/race.cpp
+extern "C" int PcRaceEventRestart(struct cGame* game, int base);           // pc/net/race.cpp (round SR1)
+extern "C" int PcNetMarathonKind(const struct PcRaceDesc* d);              // pc/net/marathon.cpp
+extern "C" int PcNetPauseForceClose(const char* why);                      // pc/net/pause.cpp
+extern "C" int PcCtmOn(void);                                              // pc/ctm/ctm.cpp
 extern "C" int PcNetConfirmedTick(void);    // pc/net/netgame.cpp: an online client's confirmed tick (else INT_MAX)
 extern "C" int PcNetIsServer(void);         // pc/net/netgame.cpp
 extern "C" void PcNetClientQuit(const char* why);
@@ -157,6 +171,10 @@ enum {
     kUIIcon = 0x11,             ///< cUIIcon::getType (the menu's button picture)
     kUIText = 0x17,             ///< cUIText::getType
     kNever = 0x7FFFFFFF,
+    kRestartInMs = 300,         ///< round SR1: the restart card's fade in (the restart follows, under it)
+    kRestartCardMs = 1000,      ///< its shortest showing from its start (the attempt's START is not earlier)
+    kRestartOutMs = 400,        ///< its fade out as the attempt's countdown begins
+    kRestartAskMs = 2500,       ///< the asking client's card waits this long for the server's grant, then goes
 };
 
 const int kPlacePoints[kRiders] = {10, 8, 6, 4, 2, 1};     // main's table (MODES_ONLINE.md section 10)
@@ -204,6 +222,15 @@ struct Cfg {
     float black;                // round HS2: the black drawn under them in the last frame (the nametags fade with it)
     int waitLogged;
     char endWhy[64];
+    int solo;                   // round SR1: the descriptor's event may restart (one human; no free ride, Marathon run
+                                // or career)
+    int restartAt;              // the decided restart's tick R (-1: none): the server's flag at R - kPcMatchCommitTicks
+    int restarts;               // restarts done in this race
+    unsigned long long restartAskNs;    // the local Restart's Yes (the asking client's card; 0: none)
+    unsigned long long restartNs;       // the restart card's start at the attempt's end (0: none)
+    unsigned long long restartOutNs;    // its fade out's start (the next attempt's countdown; 0: not yet)
+    int restartDone;            // the restart under the card has run
+    int restartCard;            // the restart (1 ..) whose card state this is
 };
 Cfg sCfg;
 
@@ -220,6 +247,9 @@ struct Sim {
     int fin[kRiders];           // heats finished
     int ended;                  // the host's end: 1 at its tick (the race is left)
     int endedTick;
+    int stage;                  // round SR1: heat starts in this race, restarts included (1: the first)
+    int restart;                // round SR1: the attempt ended at endTick by a restart (not a heat's end)
+    int attempt;                // round SR1: the attempt under way (1: the first)
 } __attribute__((aligned(4096)));  // (one page)
 Sim sSim;
 
@@ -435,6 +465,7 @@ void HeatRestart(cGame* game)
     const int base = sSim.endTick + 2;
     sCfg.waitLogged = 0;
     sSim.heat++;
+    sSim.stage++;                                               // round SR1: the session's heat (START, READY)
     sSim.base = base;
     sSim.endTick = -1;
     PcNetSpectateHeatRestart(game);                             // round HT1: no spectating carried into the heat
@@ -442,6 +473,36 @@ void HeatRestart(cGame* game)
     PcRaceHeatRestart(game, sSim.heat, base);
 }
 int TransitionFrame(cGame* game, unsigned long long now);   // round HS: the heat transition's held frames
+
+/**
+ * Round SR1: the restart under its card (every machine at the attempt's end R, after R + 1): the abandoned attempt's
+ * heats cleared, the event back to heat 1 (cGame::restart, the load's seeds: pc/net/race.cpp PcRaceEventRestart), its
+ * first race tick R + 2.
+ */
+void AttemptRestart(cGame* game)
+{
+    const int base = sSim.endTick + 2, was = sSim.heat;
+    sCfg.waitLogged = 0;
+    sCfg.restarts++;
+    sCfg.restartAt = -1;
+    sCfg.restartDone = 1;
+    memset(sSim.res, 0, sizeof sSim.res);
+    memset(sSim.total, 0, sizeof sSim.total);
+    memset(sSim.fin, 0, sizeof sSim.fin);
+    sSim.recorded = 0;
+    sSim.standings = 0;
+    sSim.heat = 1;
+    sSim.stage++;
+    sSim.attempt++;
+    sSim.base = base;
+    sSim.endTick = -1;
+    sSim.restart = 0;
+    HostLog("match", "restart %d: attempt %d starts again from heat 1 of %d (heat %d abandoned) at race tick %d "
+            "(stage %d)", sCfg.restarts, sSim.attempt, sCfg.heats, was, base, sSim.stage);
+    PcNetSpectateHeatRestart(game);
+    PcNetFormatHeatRestart(1, base);
+    PcRaceEventRestart(game, base);
+}
 
 } // namespace
 
@@ -558,9 +619,14 @@ extern "C" void PcNetMatchLoad(const PcRaceDesc* d)
     const char* e = getenv("SSX3_HEAT_CARD_MS");
     sCfg.cardMs = e && *e ? atoi(e) : sCfg.standingsMs ? sCfg.standingsMs + kCardInMs + kReadyMs : kCardMs;
     sSim.heat = 1;
+    sSim.stage = 1;
+    sSim.attempt = 1;
     sSim.endTick = -1;
     sSim.endedTick = -1;
-    sSim.on = sCfg.heats > 1 || sCfg.contact == 0 || sCfg.endAt > 0 || d->match.host >= 0;
+    sCfg.restartAt = -1;
+    // round SR1: a solo event may restart (its page in the rollback set from the load: the restart's state is kept)
+    sCfg.solo = d->humans == 1 && !d->fr.on && !d->ctm.on && !PcNetMarathonKind(d);
+    sSim.on = sCfg.heats > 1 || sCfg.contact == 0 || sCfg.endAt > 0 || d->match.host >= 0 || sCfg.solo;
     if (!sSim.on)
         return;
     const char* scoring = sCfg.heats < 2 ? "" : sCfg.trick ? (d->match.heatScore == kPcMatchTotal
@@ -720,12 +786,35 @@ extern "C" void PcNetMatchTickEnd(struct cGame* game)
     const int tick = PcRaceTick();
     if (tick < 0)
         return;
-    if (sCfg.trick && sCfg.heats > 1 && tick == (sSim.heat > 1 ? sSim.base : 0))
+    if (sCfg.trick && sCfg.heats > 1 && tick == sSim.base)     // (round SR1: a restarted attempt's heat 1 too)
         HeatClock(tick);
+    if (sCfg.restartNs && sCfg.restartDone && !sCfg.restartOutNs && tick >= sSim.base && !PcRollbackResimulating()) {
+        sCfg.restartOutNs = PlatNetNowNs();     // round SR1: the next attempt's countdown: the card's fade out
+        if (PcNetIsServer())
+            sCfg.restartNs = sCfg.restartAskNs = 0;     // (a server draws no card)
+    }
     const int endAt = sCfg.sessionEnd >= 0 ? sCfg.sessionEnd : sCfg.endAt;
     if (endAt > 0 && tick >= endAt && sSim.endTick < 0) {
         EndByHost(game->AI, sCfg.sessionEnd >= 0 ? sCfg.endWhy : "the descriptor's end");
         return;
+    }
+    if (sCfg.restartAt >= 0 && tick == sCfg.restartAt && sSim.endTick < 0 && !sSim.restart) {
+        // round SR1: the attempt ends here on every machine while the game flow rides (else the event's end came
+        // first: the restart is void, PcNetMatchHold forgets it); restarted under the card after R + 1
+        if (game->mCurrentStateID == kGFSM_Riding) {
+            sSim.endTick = tick;
+            sSim.restart = 1;
+            if (!PcRollbackResimulating()) {
+                PcNetRideLog("the restart");    // round R1: the server's riding line for the abandoned heat
+                HostLog("match", "restart %d at race tick %d: attempt %d is abandoned in heat %d of %d; the event "
+                        "restarts from heat 1 at race tick %d (after the barrier)", sCfg.restarts + 1, tick,
+                        sSim.attempt, sSim.heat, sCfg.heats, tick + 2);
+            }
+            return;
+        }
+        if (!PcRollbackResimulating())
+            HostLog("match", "the restart at race tick %d is void: the game flow is at state %d (the event's end "
+                    "came first)", tick, game->mCurrentStateID);
     }
     if (sSim.endTick >= 0 || game->mCurrentStateID != kGFSM_Finishline || sCfg.heats < 2)
         return;
@@ -742,11 +831,64 @@ extern "C" void PcNetMatchTickEnd(struct cGame* game)
     }
 }
 
+namespace {
+
+int MsSince(unsigned long long now, unsigned long long t);  // below
+bool RestartCardUp();                                       // below (round SR1)
+
+/**
+ * Round SR1: race_hold's restart part. A void restart (the event ended first) is forgotten once its tick has run.
+ * After the attempt's end R and R + 1 (an online client's only once confirmed), the card begins (the asking client's
+ * may be up already), and once it is opaque (a dedicated server at once) the event restarts under it.
+ * @return 1 to skip the frame
+ */
+int RestartHold(cGame* game)
+{
+    if (!sSim.on || !game || sSim.ended)
+        return 0;
+    if (sCfg.restartAt >= 0 && !sSim.restart && PcRaceTick() > sCfg.restartAt) {
+        sCfg.restartAt = -1;                    // (void: TickEnd said why)
+        return 0;
+    }
+    if (!sSim.restart || sSim.endTick < 0 || PcRaceTick() <= sSim.endTick)
+        return 0;                               // R + 1 runs first
+    if (sCfg.sessionEnd >= 0) {
+        EndByHost(game->AI, sCfg.endWhy);       // the host's end, due later: now
+        return 1;
+    }
+    const int confirmed = PcNetConfirmedTick();
+    if (confirmed < sSim.endTick + 1) {
+        if (!sCfg.waitLogged++)
+            HostLog("match", "the restart at race tick %d: waiting for it to be confirmed (confirmed %d)",
+                    sSim.endTick, confirmed);
+        return 1;
+    }
+    const unsigned long long now = PlatNetNowNs();
+    if (sCfg.restartCard != sCfg.restarts + 1) {
+        sCfg.restartCard = sCfg.restarts + 1;   // (the card's state is this restart's)
+        sCfg.restartNs = now;
+        sCfg.restartOutNs = 0;
+        sCfg.restartDone = 0;
+        PcNetPauseForceClose("the restart");    // (a menu opened again since the Restart's Yes)
+        HostLog("match", "the restart at race tick %d: the card, the restart under it", sSim.endTick);
+    }
+    const unsigned long long from = sCfg.restartAskNs && sCfg.restartAskNs < sCfg.restartNs ? sCfg.restartAskNs
+                                                                                           : sCfg.restartNs;
+    const int opaque = PcNetIsServer() || getenv("SSX3_DEDICATED") || MsSince(now, from) >= kRestartInMs;
+    if (!sCfg.restartDone && opaque)
+        AttemptRestart(game);                   // (the race goes back to its load: race_hold calls no more)
+    return 1;
+}
+
+} // namespace
+
 extern "C" int PcNetMatchHold(struct cGame* game)
 {
     if (PcCtmEventOn())
         return PcCtmEventHold(game);            // round K3: a career event's next heat (pc/ctm/event.cpp)
-    if (!sSim.on || sSim.endTick < 0 || sSim.heat >= sCfg.heats || !game || sSim.ended)
+    if (RestartHold(game))
+        return 1;                               // round SR1: the restart's card, then the restart under it
+    if (!sSim.on || sSim.endTick < 0 || sSim.heat >= sCfg.heats || !game || sSim.ended || sSim.restart)
         return 0;
     if (PcRaceTick() <= sSim.endTick)
         return 0;                                               // the heat's last tick (E + 1) runs first
@@ -812,33 +954,37 @@ extern "C" unsigned long long PcNetMatchCardDueNs(void)
 {
     if (PcCtmEventOn())
         return PcCtmEventCardDueNs();
+    if (sSim.on && sCfg.restartNs && !sCfg.restartOutNs && !sSim.ended)
+        return sCfg.restartNs + (unsigned long long)kRestartCardMs * 1000000ull;  // round SR1: the restart's card
     return sSim.on && sCfg.cardNs && !sSim.ended ? sCfg.cardNs + (unsigned long long)sCfg.cardMs * 1000000ull : 0;
 }
 
 extern "C" int PcNetMatchCardShown(void)
 {
-    return sCfg.cardNs != 0 && sSim.on && !sSim.ended && PcRaceActive();
+    return (sCfg.cardNs != 0 || RestartCardUp()) && sSim.on && !sSim.ended && PcRaceActive();
 }
 
 extern "C" int PcNetMatchHeatBase(void)
 {
     if (PcCtmEventOn())
         return PcCtmEventHeatBase();
-    return sSim.on && sSim.heat > 1 ? sSim.base : 0;
+    return sSim.on ? sSim.base : 0;     // (0 in the first attempt's first heat; round SR1: a restart's heat 1 too)
 }
 
 extern "C" int PcNetMatchBetweenHeats(void)
 {
     if (PcCtmEventOn())
         return PcCtmEventBetweenHeats();
-    return sSim.on && sSim.endTick >= 0 && sSim.heat < sCfg.heats && !sSim.ended && PcRaceActive()
-           && PcRaceTick() > sSim.endTick;
+    return sSim.on && sSim.endTick >= 0 && (sSim.heat < sCfg.heats || sSim.restart) && !sSim.ended
+           && PcRaceActive() && PcRaceTick() > sSim.endTick;   // (round SR1: a restart's gap too)
 }
 
 extern "C" int PcNetMatchLockFrom(void)
 {
     if (PcCtmEventOn())
         return PcCtmEventLockFrom();
+    if (sSim.on && !sSim.ended && (sSim.restart || sCfg.restartAt >= 0))
+        return sSim.restart ? sSim.endTick : sCfg.restartAt;   // round SR1: R and R + 1 confirmed only
     return sSim.on && sSim.endTick >= 0 && sSim.heat < sCfg.heats && !sSim.ended ? sSim.endTick + 1 : -1;
 }
 
@@ -846,7 +992,7 @@ extern "C" int PcNetMatchNextHeat(void)
 {
     if (PcCtmEventOn())
         return PcCtmEventNextHeat();
-    return sSim.on && PcRaceActive() ? sSim.heat : 0;
+    return sSim.on && PcRaceActive() ? sSim.stage : 0;    // round SR1: the stage (each heat start, restarts too)
 }
 
 extern "C" void PcNetMatchEndAt(int tick, const char* why)
@@ -877,6 +1023,80 @@ extern "C" int PcNetMatchEnded(void)
 extern "C" int PcNetMatchEndTick(void)
 {
     return sCfg.sessionEnd >= 0 ? sCfg.sessionEnd : sCfg.endAt > 0 ? sCfg.endAt : -1;
+}
+
+// ---- the restart (round SR1) ------------------------------------------------------------------------------------
+
+extern "C" int PcNetMatchStage(void)
+{
+    if (PcCtmEventOn())
+        return PcCtmEventHeat();
+    return PcRaceActive() ? (sSim.stage > 0 ? sSim.stage : sSim.heat) : 0;
+}
+
+extern "C" int PcNetMatchCanRestart(const char** why)
+{
+    const char* no = 0;
+    const cGame* game = SSXApp ? SSXApp->Game : 0;
+    if (!PcRaceActive())
+        no = "no descriptor race";
+    else if (!sCfg.solo)
+        no = sCfg.humans != 1 ? "not a solo event (a restart vote is not built)" : "this event does not restart online";
+    else if (!sSim.on)
+        no = "no match state";
+    else if (PcCtmOn())
+        no = "a career's event";
+    else if (sSim.ended)
+        no = "the match has ended";
+    else if (sCfg.restarts >= kPcMatchMaxRestarts)
+        no = "the race's restarts are used up";
+    else if (sCfg.restartAt >= 0 || sSim.restart)
+        no = "a restart is under way";
+    else if (sSim.endTick >= 0 || PcRaceTick() < 0 || !game || game->mCurrentStateID != kGFSM_Riding)
+        no = "not riding (before the start, between heats or past the finish)";
+    if (why)
+        *why = no ? no : "allowed";
+    return no == 0;
+}
+
+extern "C" int PcNetMatchRestartRow(void)
+{
+    return PcRaceActive() && sSim.on && sCfg.solo && !PcCtmOn() && sCfg.restarts < kPcMatchMaxRestarts;
+}
+
+extern "C" void PcNetMatchRestartAt(int tick, const char* why)
+{
+    if (!PcRaceActive() || sSim.ended || tick < 0 || tick == sCfg.restartAt)
+        return;
+    if (sCfg.restartAt >= 0 || sSim.restart) {
+        HostLog("match", "a restart at race tick %d while one is under way (at %d): ignored", tick,
+                sCfg.restartAt >= 0 ? sCfg.restartAt : sSim.endTick);
+        return;
+    }
+    if (!sSim.on) {                                             // (a server's grant follows its own rule: on)
+        sSim.on = 1;
+        sSim.heat = sSim.heat > 0 ? sSim.heat : 1;
+        sSim.endTick = -1;
+    }
+    sCfg.restartAt = tick;
+    HostLog("match", "restart %d decided (%s): the attempt ends at race tick %d (the race tick now %d)",
+            sCfg.restarts + 1, why ? why : "the server's", tick, PcRaceTick());
+}
+
+extern "C" int PcNetMatchRestartPending(void)
+{
+    return sCfg.restartAt >= 0 ? sCfg.restartAt : sSim.restart ? sSim.endTick : -1;
+}
+
+extern "C" int PcNetMatchRestarts(void)
+{
+    return PcRaceActive() ? sCfg.restarts : 0;
+}
+
+extern "C" void PcNetMatchRestartAsked(void)
+{
+    sCfg.restartAskNs = PlatNetNowNs();
+    sCfg.restartOutNs = 0;
 }
 
 extern "C" int PcNetMatchSlotTotal(int slot, int* score, int* finished)
@@ -1110,8 +1330,79 @@ float TransitionBlack(unsigned long long now, int* over)
 
 } // namespace
 
+namespace {
+
+/**
+ * Round SR1: the restart card's alpha now (0: not shown). It fades in from the Restart's Yes on the asking client
+ * (the request's round trip and the attempt's last half second under it) or from the attempt's end, stays through
+ * the restart, its load and the barrier, and fades out as the next attempt's countdown begins; an ask the server did
+ * not grant within kRestartAskMs fades out again. @p over receives 1 when it is done (its state can go).
+ */
+float RestartAlpha(unsigned long long now, int* over)
+{
+    *over = 0;
+    const unsigned long long ask = sCfg.restartAskNs, at = sCfg.restartNs;
+    if (!ask && !at)
+        return 0.0f;
+    const unsigned long long from = ask && (!at || ask < at) ? ask : at;
+    const float in = (float)MsSince(now, from) / (float)kRestartInMs;
+    float a = in < 1.0f ? in : 1.0f;
+    const int refused = !at && sCfg.restartAt < 0 && !sSim.restart && MsSince(now, ask) > kRestartAskMs;
+    if (!sCfg.restartOutNs && refused) {        // (a granted one's fade out: the next attempt's first tick, TickEnd)
+        sCfg.restartOutNs = now;
+        HostLog("match", "the Restart was not granted in %d ms: the card goes", kRestartAskMs);
+    }
+    if (sCfg.restartOutNs) {
+        const float out = 1.0f - (float)MsSince(now, sCfg.restartOutNs) / (float)kRestartOutMs;
+        if (out <= 0.0f) {
+            *over = 1;
+            return 0.0f;
+        }
+        a = a < out ? a : out;
+    }
+    return a;
+}
+
+bool RestartCardUp()
+{
+    return sCfg.restartAskNs || sCfg.restartNs;
+}
+
+/** Round SR1: the restart card (a dark backdrop over the whole picture, "RESTARTING"). @return 1 when it drew */
+int RestartCardFrame(struct cGame* game)
+{
+    if (!sCfg.restartAskNs && !sCfg.restartNs)
+        return 0;
+    int over = 0;
+    const unsigned long long now = PlatNetNowNs();
+    const float alpha = RestartAlpha(now, &over);
+    if (over || sSim.ended || !PcRaceActive() || PcRaceFinished()) {
+        if (sCfg.restartNs && !sSim.ended && PcRaceActive())
+            HostLog("match", "restart %d: the card is gone (%.1f s shown); attempt %d's countdown runs", sCfg.restarts,
+                    MsSince(now, sCfg.restartNs) / 1000.0, sSim.attempt);
+        sCfg.restartAskNs = sCfg.restartNs = 0;
+        return 0;
+    }
+    static int hud;
+    if (!hud)
+        hud = GetHashValue32("hud");
+    cOVStateHUD1P* h = game && game->UI ? (cOVStateHUD1P*)game->UI->mStateStack.findState(hud) : 0;
+    if (!h || alpha <= 0.0f || !PcNetCardBegin(h))
+        return 1;
+    const float back[4] = {alpha, 0.01f, 0.02f, 0.06f};         // (the heat card's backdrop and title)
+    const float gold[4] = {alpha, 1.0f, 0.75f, 0.2f};
+    PcNetCardQuad(h, 0.0f, -16.0f, 640.0f, 512.0f, back);      // (past the 448 lines' layout at both ends)
+    PcNetCardText(h, 0, "RESTARTING", 320.0f, 214.0f, 0, 1.1f, gold);
+    PcNetCardEnd();
+    return 1;
+}
+
+} // namespace
+
 extern "C" void PcNetMatchRenderTop(struct cGame* game)
 {
+    if (RestartCardFrame(game))
+        return;                                                 // round SR1: the restart's card
     if (!sCfg.cardNs)
         return;
     int over = 0;

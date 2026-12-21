@@ -36,7 +36,9 @@ enum PcMatchRaceScore { kPcMatchPoints = 0, kPcMatchTime = 1 };
 
 enum {
     kPcMatchMaxHeats = 3,       ///< heats a match may have
-    kPcMatchCommitTicks = 32    ///< the host's end: this many ticks after the server's newest closed tick
+    kPcMatchCommitTicks = 32,   ///< the host's end: this many ticks after the server's newest closed tick; round SR1:
+                                ///< a granted restart's, after the flagged frame's
+    kPcMatchMaxRestarts = 50    ///< round SR1: restarts a race may have (the stage fits START's and READY's byte)
 };
 
 /** A descriptor with no match lines (the parser's start). */
@@ -114,8 +116,45 @@ int PcNetMatchBetweenHeats(void);
  */
 int PcNetMatchLockFrom(void);
 
-/** The heat whose barrier is next (the online session's ready and start), 0 when none. */
+/** The heat whose barrier is next (the online session's ready and start), 0 when none. Round SR1: the stage. */
 int PcNetMatchNextHeat(void);
+
+/**
+ * Round SR1: the race's stage: each heat's start counts one, a restart's too (1: the first heat). The online
+ * session's heat (START, READY, the input log's crossings) and every per-heat key that must not repeat across a
+ * restart; PcNetMatchHeat stays the match's heat (1 again after a restart).
+ */
+int PcNetMatchStage(void);
+
+/**
+ * Round SR1 (docs/online/MODES_ONLINE.md section 27): whether the race may restart now: a solo event (one human; no
+ * free ride, Marathon run or career), its restarts not used up, none under way, the game flow riding. The pause
+ * menu's Restart row and the server's grant (the seam for a later vote: the server's rule, pc/net/netgame.cpp
+ * ServerRestart). @p why (may be null) receives the reason in words.
+ */
+int PcNetMatchCanRestart(const char** why);
+
+/**
+ * Round SR1: the pause menu's Restart row (pc/net/pause.cpp): a solo event whose restarts are not used up. A rule of
+ * the race alone (its menu's rows the same in a re-simulated frame); PcNetMatchCanRestart decides at the Yes.
+ */
+int PcNetMatchRestartRow(void);
+
+/**
+ * Round SR1: the granted restart: the attempt ends at race tick @p tick on every machine (the server's frame flag
+ * kNetSlotRestart at @p tick - kPcMatchCommitTicks; a re-run's and a rejoin's alike) and the event restarts from heat 1
+ * under a short card. Not simulation state (as the host's end): a re-simulated tick takes it again.
+ */
+void PcNetMatchRestartAt(int tick, const char* why);
+
+/** Round SR1: the restart decided and not yet done: its tick (-1: none). */
+int PcNetMatchRestartPending(void);
+
+/** Round SR1: restarts done in this race. */
+int PcNetMatchRestarts(void);
+
+/** Round SR1: the local Restart's Yes (presentation): the asking client's card fades in at once. */
+void PcNetMatchRestartAsked(void);
 
 /**
  * The online session's host's end: the match ends for everyone at race tick @p tick (the server's frames carry it).

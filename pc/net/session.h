@@ -180,6 +180,9 @@ struct PcNetServer {
     int heat;                   ///< round OL1a: the heat started last (1: the first; START carries it)
     int heatFirst;              ///< round OL1a: its first race tick
     int endReqSlot;             ///< round OL1a: the slot whose END request came (-1: none; the caller checks the host)
+    int restartReq[kNetMaxSlots];   ///< round SR1: each human slot's newest RESTART: the stage it is for (0: none;
+                                    ///< the caller decides: a solo event's, later a vote)
+    int restartMark;            ///< round SR1: the slot whose granted restart the next closed tick flags (-1: none)
     PcNetCareerMsg careerIn[16];    ///< round K2: CAREER messages received, in order (PcNetServerCareerTake)
     uint8_t careerSlot[16];         ///< each one's slot
     int careerN;
@@ -279,6 +282,8 @@ void PcNetServerReport(const PcNetServer* s, char* buf, int cap);
 
 /** The closed frame of tick @p t, or null when it is not closed (or before the log). */
 const PcNetFrameRec* PcNetServerFrame(const PcNetServer* s, int t);
+/** Round SR1: the next closed tick flags @p slot's frame kNetSlotRestart (the restart granted), once. */
+void PcNetServerRestartMark(PcNetServer* s, int slot);
 /**
  * Round K2 (docs/online/CTM3_TECH.md 4.3): a world segment keeps only the last @p ticks of its frame log (and of its
  * hashes): the older go once the log passes the window by 4,096 ticks. No rejoin or spectator from tick 0 then; a
@@ -437,6 +442,13 @@ void PcNetClientHeatWait(PcNetClient* c, int heat);
 int PcNetClientHeatStartDue(PcNetClient* c, uint64_t nowNs);
 /** Round OL1a: the private lobby's host asks the server to end the match (End match). */
 void PcNetClientEndReq(PcNetClient* c, uint64_t nowNs);
+/** Round SR1: the pause menu's Restart: RESTART for stage @p stage (sent three times; the server decides). */
+void PcNetClientRestartReq(PcNetClient* c, int stage, uint64_t nowNs);
+/**
+ * Round SR1: the flags of every slot of confirmed frame @p tick or'ed together (kNetSlotRestart: the event restarts
+ * at @p tick + kPcMatchCommitTicks), or -1 when the frame is not held.
+ */
+int PcNetClientFrameFlags(const PcNetClient* c, int tick);
 /**
  * Round K2 (protocol 15): an online career's CAREER message to the server (a client's command), or to slot @p slot's
  * client (the server's echo); sent once (the caller resends until answered). PcNetServerCareerTake /

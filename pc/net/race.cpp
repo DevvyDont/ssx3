@@ -301,6 +301,7 @@ struct State {
     int resultsPressed;             // round CF: SSX3_RESULTS_PRESS's presses made in these results (ResultsPress)
     char leaveWhy[80];              // round CF: a leave asked inside a game frame, done at its end (LeaveAsk)
     int heatBase;                   // round OL1a: the race tick the barrier's release starts (a later heat's: E + 1)
+    int restarted;                  // round SR1: the event restarted (pc/net/match.cpp): no first heat's drop-in
     int dropIn;                     // round HB: this heat's barrier was the drop-in's (pc/net/dropin.cpp); round HB4:
                                     // kDropIn* (below)
 };
@@ -1619,9 +1620,17 @@ extern "C" void PcRaceHeatEndSign(struct cGame* game)
 }
 
 namespace {
-/** PcRaceHeatRestart's and PcRaceCareerHeatRestart's restart (@p career 1: a career event's, for the log). */
+/**
+ * PcRaceHeatRestart's, PcRaceCareerHeatRestart's and PcRaceEventRestart's restart (@p career 1: a career event's, for
+ * the log; round SR1: 2, a solo event's restart: heat 1 again with the load's seeds).
+ */
 int HeatRestart(struct cGame* game, int heat, int base, int career)
 {
+    const int restart = career == 2;
+    if (restart) {
+        career = 0;
+        s.restarted = 1;            // (before the drop-in's choice: a restart is a later heat's start)
+    }
     s.phase = kLoading;
     s.started = 0;
     s.introEnded = 0;
@@ -1641,7 +1650,8 @@ int HeatRestart(struct cGame* game, int heat, int base, int career)
     SetPadHold(s.desc.intro);
     PcPreRaceBegin(s.desc.intro && s.local >= 0);
     HostLog("race", "heat %d: the event restarts (%s); its first race tick will be %d", heat,
-            career ? "cGame::restart: the career handler's next heat and its line-up" : "cGame::restart", base);
+            career ? "cGame::restart: the career handler's next heat and its line-up"
+            : restart ? "cGame::restart: a restart, the load's seeds" : "cGame::restart", base);
     // (the hub's DROPIN_HEATS_MARK, tools/online/hub_stub.py, is the Race's "every heat drops in" below)
     if (s.dropIn == kDropInLater && PcRaceDropInTrick())    // round DT: the backcountry's trick event, no gate
         HostLog("race", "drop-in: heat %d of the trick event: its riders held in the air above their spots from the "
@@ -1649,8 +1659,11 @@ int HeatRestart(struct cGame* game, int heat, int base, int career)
     else if (s.dropIn == kDropInLater)
         HostLog("race", "drop-in: every heat drops in (round HB4): heat %d's riders held in the air above their spots "
                 "from the restart to the gate's opening (race tick %d)", heat, base + kPcDropInCountdown);
-    SeedStreams(s.desc.seed ^ (0x85EBCA6Bu * (unsigned int)heat), "the heat's seeds");
-    PcRollbackFence(career ? "a career event's next heat" : "a match's next heat");    // none reaches back past it
+    if (restart)
+        SeedStreams(s.desc.seed, "the restart's seeds (the load's)");   // round SR1: as the first attempt's
+    else
+        SeedStreams(s.desc.seed ^ (0x85EBCA6Bu * (unsigned int)heat), "the heat's seeds");
+    PcRollbackFence(career ? "a career event's next heat" : restart ? "a restart" : "a match's next heat");
     PcRaceHeatEndSign(game);                                   // (round HT1: down at the card's start)
     // round K3: a career event's next heat restarts as a match's: cGame::restart's restartHeat runs the handler's next
     // heat (or the same one) with its line-up, and EventStart on path 0 loads its AI riders (initAIRiders,
@@ -1677,6 +1690,15 @@ extern "C" int PcRaceHeatRestart(struct cGame* game, int heat, int base)
 extern "C" int PcRaceCareerHeatRestart(struct cGame* game, int run, int base)
 {
     return HeatRestart(game, run, base, 1);
+}
+
+/**
+ * Round SR1 (pc/net/match.cpp): a solo event's restart: the event restarts from heat 1 as a match's next heat does
+ * (cGame::restart, its load and barrier), its streams seeded as the load's; its first race tick @p base. @return 1
+ */
+extern "C" int PcRaceEventRestart(struct cGame* game, int base)
+{
+    return HeatRestart(game, 1, base, 2);
 }
 
 extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
@@ -1831,14 +1853,15 @@ extern "C" int PcRaceDropInWanted(void)
     // "dropin 3" the backcountry's trick event too (it opens with the helicopter, as the Race: pc/net/intro.cpp)
     const bool event = d.gameMode == kGAMEMODE_RACE || (d.dropIn >= 2 && PcNetMarathonKind(&d)) || DropInTrick(d);
     return s.phase != kIdle && d.dropIn && d.location >= 14 && d.location <= 16 && event && !d.fr.on && d.intro
-           && PcNetMatchHeat() <= 1;
+           && PcNetMatchHeat() <= 1 && !s.restarted;   // (round SR1: a restart is a later heat's start)
 }
 
 extern "C" int PcRaceDropInLaterWanted(void)
 {
     const PcRaceDesc& d = s.desc;
     return s.phase != kIdle && d.dropIn >= 2 && d.location >= 14 && d.location <= 16
-           && (d.gameMode == kGAMEMODE_RACE || DropInTrick(d)) && !d.fr.on && d.intro && PcNetMatchHeat() >= 2;
+           && (d.gameMode == kGAMEMODE_RACE || DropInTrick(d)) && !d.fr.on && d.intro
+           && (PcNetMatchHeat() >= 2 || s.restarted);
 }
 
 extern "C" int PcRaceDropInTrick(void)
@@ -2142,8 +2165,8 @@ extern "C" int PcRaceMissTest(int rider)
     if (sMiss < 0 || rider != sMiss || s.phase == kIdle)
         return 0;
     static int sLogged = -1;
-    if (sLogged != s.races * 16 + PcNetMatchHeat() && !PcRollbackResimulating()) {
-        sLogged = s.races * 16 + PcNetMatchHeat();
+    if (sLogged != s.races * 1024 + PcNetMatchStage() && !PcRollbackResimulating()) {
+        sLogged = s.races * 1024 + PcNetMatchStage();  // (round SR1: the stage: a restart's heat 1 is new)
         HostLog("race", "race %d: rider %d misses the finish line at race tick %d (SSX3_RACE_MISS_TEST, a test fault)",
                 s.races, rider, s.curTick);
     }
@@ -2187,8 +2210,8 @@ extern "C" void PcRaceEventFinish(int rider)
         dnf[i] = !crossed[i] && (was || key[i] <= latest);
         act |= dnf[i] && (was ? key[i] != kRaceDnfTicks : 1);  // (the handler re-estimates a marked rider each time)
     }
-    if (sFinishLogged != s.races * 16 + PcNetMatchHeat() && !PcRollbackResimulating()) {
-        sFinishLogged = s.races * 16 + PcNetMatchHeat();
+    if (sFinishLogged != s.races * 1024 + PcNetMatchStage() && !PcRollbackResimulating()) {
+        sFinishLogged = s.races * 1024 + PcNetMatchStage();    // (round SR1: the stage, as above)
         char line[400];
         int k = 0;
         for (int i = 0; i < n && k < (int)sizeof line - 70; i++) {
