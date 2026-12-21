@@ -5445,3 +5445,70 @@ looks, Customize and lobbies are today's (section 12.4, H4: the offline profile'
   scratch copy of a test hub's files (6 accounts, 2 with an unowned item injected): the dry run changed nothing, the
   run reset the 2 items and marked 6, a second run was refused, `--force` ran with nothing to do. A hub without
   `--ctm`: forged looks taken (today's behaviour), a client's offline looks sent as before.
+
+## 77. K8: career boards and progress (round K8, 2026-12-21; CTM3_TECH.md 7, 11; CTM3.md (private notes) answers 6, 22)
+
+Online Conquer the Mountain on the boards, behind the hub's CTM switch (`hub_stub.py --ctm`). Without it the records,
+the boards, the API and the website are today's: no `career` field, no progress calls (an unknown path's reply), the
+same fixture.
+
+- **A career event in the records** (`ctm_record_event`, at the event segment's server exit, outside LOCK): a race
+  row (`run_key` the segment's folder, `ctm1_02_event0_PORT_TIME`; the course's track; event race; 1 human, 5 AI;
+  outcome finished when the event was decided, ended for a quit or the hub's end, crashed without the segment's end
+  commit) with `kind` 'ctm'; its riders (the player's `career` JSON: the career it started from and ended at, the
+  attribute levels of 77, the medal); each segment heat as a heat (`[ctm] event heat H (segment heat N) over ...`:
+  places and times, a rider still riding at the player's finish a DNF; a repeated heat is another heat). The player's
+  finished heats whose finish the player drove go on the course's open board (`race-ara1` .. `race-era5`) as runs;
+  a run in the top 10 keeps the event's input log (version 3, the careers inside). XP by xp_award; never rated (no
+  ladder). The segment JSON carries `records` ({best, rank, new_best, board, epoch}) and `xp`. No replay code.
+- **The columns:** `races.kind` (TEXT, 'ctm' or NULL) and `race_riders.career` (TEXT), added by a --ctm hub when it
+  opens the records file (logged once); RECORDS_SCHEMA stays 4 (its bump comes when CTM ships, TODO). An older hub
+  reads the file as before (its named columns ignore them).
+- **The tag:** with --ctm every read that gives a row's `format` also gives `career` (RUN_FORMAT_SQL + RUN_CAREER_SQL):
+  "solo" for a career event's run (one human: Career), "coop" for a co-op career's (two humans: Co-op, K11), null
+  otherwise; on `/v1/records`'s `top`, `/v1/records/{board}`, bests, the moderation's runs and the race (`career`).
+- **The progress boards** (`career_progress (account_id, board, value, character, reached_at)` in the career store,
+  written in the transaction of every career write: create, segment commit, shop job; a K4-K7 file gains its rows
+  when the store opens): `medals` (Medal points: platinum 4, gold 3, silver 2, bronze 1 over the 26 score types, of
+  104), `completion` (the stats screen's percent, of 100), `collectibles` and `big-challenges` (of the new career
+  job's totals over the peaks' locations; `of` null before that job ran). Each account's value is its best
+  character's (that character shown); one value one rank, the earlier to reach it first; no epoch (the careers as
+  they are). `GET /v1/progress[?top=1-3]` and `GET /v1/progress/{board}` (paging, `around=me` signed in, the viewer's
+  row as `you` and `viewer_row`), and the internal API's `/i/v1/progress[/{board}]` (`viewer`, `around` account ids);
+  never an account id in a reply. Only with --ctm: otherwise both are unknown paths.
+- **The alpha's wipe** (`hub_stub.py --ctm-wipe EPOCH --state S [--records R] [--dry-run] [--force]`, CTM3.md (private notes) answer
+  6): the operator's job at the first public season, the hub stopped, never at a hub's start. The careers made in
+  EPOCH go with their commits, progress rows and the blobs nothing else needs (the new career template kept); EPOCH's
+  career runs go (runs whose race is of kind 'ctm'), with the kept input logs no other run needs; the races, riders,
+  heats and XP stay. Each wiped account's stored looks keep a new career's items and it gets a one-time notice ("Your
+  online career was reset for the new season: ..."). Logged per account by id and in the moderation log (actor ops,
+  action wipe); meta `ctm_wiped` {EPOCH: {at, careers, commits, blobs, runs, input_logs, look_items}}; a second run
+  for EPOCH needs `--force`; `--dry-run` prints the counts.
+- **inputlog_check on a career event:** a version-3 log runs with an empty career folder (the re-run takes the
+  careers from the log); its heats are the `[ctm] event heat` lines (each segment heat), compared with race_heats and
+  the runs as a match's; the re-run's end commit (`[ctm] commit N kind end ... hash H`) is compared with the store's
+  (career_commits, kind segment, of the race).
+- **The website** (web/): the tag after a run's name reads "Career" / "Co-op" (`BoardText.Tag(format, career)`; the
+  Showoff's "1v1" otherwise) on the board's rows, podium and header, the leaderboards' tiles, a profile's bests and
+  the admin's runs; `/leaderboards/career` (the four boards, each with its first three) and
+  `/leaderboards/career/{board}` (25 a page, "Around you"), linked from the leaderboards beside the ladders only
+  while the hub answers `/i/v1/progress` (404: not found). The contract lists `career` and the two progress calls;
+  its tests run a third hub with `--ctm` on `--fixture DIR --ctm` (made-up careers and one career event; an
+  internal-only hub may run --ctm without --exe: the store and the boards, no sessions).
+- **Evidence (Linux, the -O2 server and a headless -O2 client, a local `hub_stub.py --ctm`):** a session (a new
+  career, the station at 17, Continue to Snow Jam, the gate by the server's `SSX3_CTM_GATE_TEST`, the event ridden by
+  the client's autopilot for two heats, then the hub's end): the race `ctm1_03_event0_...` of kind ctm, outcome
+  ended, 2 heats x 6 riders; runs 4:04.30 and 3:53.71 on race-ara1 (the second the account's best: #1, NEW BEST, its
+  v3 log kept, 45,072 bytes); `/v1/records/race-ara1` with --ctm tags the row solo, without it has no `career`;
+  `inputlog_check.py --run 2`: 1,074 state hashes, 0 differ, both crossings, 12 rider-heats and both runs equal,
+  MATCH (the end commit not compared: the hub's end). The same records and state read by fork main's hub and by
+  this hub without --ctm: `/v1/records`, three boards and `/v1/progress` (401, an unknown path) byte-identical.
+  The wipe on scratch copies: the dry run changed nothing; the run removed the career, its 4 commits, 3 of 4 blobs
+  (the template kept), its progress, both career runs and the kept log, kept the race, reset 1 look item and set the
+  notice; a second run refused (exit 1); `--force` ran with nothing left. The hub's self-tests (with
+  `ctm_boards_self_test`), the website's component tests (402) and contract tests (15, a --ctm hub among them) pass;
+  `--fixture DIR` without --ctm gives the same data as fork main's.
+- **Open:** a stick held for 2,000 ticks in that log's slot 0 (tampered copies) left the re-run identical (0 hashes
+  differ, the same times): the career event's rider may not take slot 0's pad in a re-run (or on the server), so the
+  check proves the event's results but not yet its inputs (TODO); a career event's replay; the game client's Records
+  tab shows no tag; the cheat character on the boards.
