@@ -5315,3 +5315,63 @@ The client's side of section 73: nothing of it shows unless the hub says so.
   hash logged: at ctm:save and after each segment; the options save's 23 free bits per player are the game's
   uninitialized stack and are zeroed), `SSX3_CTM_MENU_TEST=TICK:FRAMES:KEYS[;...]` (pad presses in each world segment:
   the pause menu and the map driven as a player would).
+
+## 75. K6: online Conquer the Mountain's lodge (round K6, 2026-12-21; CTM3_TECH.md 5.5, 11)
+
+The lodge between segments: the client shops on a scratch copy, the hub's shop job re-applies the order on the
+stored career behind the store's own rules. The client never uploads a record.
+
+- **The station menu** (the career page, pc/hub/hubctm.cpp): a session parked at a station shows it (the session's
+  `station`: `{location, arg}`, the world scripts' UserSelect; 4 a lodge's door, 3 a station's DJ). At a lodge's
+  door: LODGE, the place, then Enter the lodge, Continue, End session; at another station Continue and End session as
+  before. Continue at the station's own place rides on past it: the next world's descriptor names it
+  (`career_skip_station CMD LOCATION`, pc/ctm/ctm.cpp), and that segment's first such station command before race
+  tick 1800 passes without a boundary (the rider rode on from the menu). K5's open item (a new career parked at
+  once on its first station and Continue met it again) is closed by this.
+- **The lodge** (pc/hub/hublodge.cpp): Enter the lodge puts player 1's offline profile aside byte for byte (profile
+  0's ten records, the working attributes, player 1's rider, controller, cheat character and pad mask, gInLodge),
+  pins the session's career file into profile 0 (PcCtmPinRecords, as a segment pins it; a career that does not fit
+  this game's records is refused), makes player 1 the session's rider and pushes the game's own lodge
+  (cFEStateLodge, "28lodge"). Equip Gear, Buy Gear and Buy Attributes are the game's screens with the game's rules
+  (the store by the record's last hub, the price, the polygon budget). Rider Details, Music and Save Game are hidden
+  (hook `ctm_lodge_item`; Rider Details and its uber tricks come with K7, a save must never write the online record to
+  the card). Hook `ctm_lodge` (cFEStateLodge::onWidgetEvent, first): Return to Game sends the order, Quit leaves
+  without one; both put the offline profile back (logged "byte for byte") and return to the career page.
+- **The order** (`POST /v1/career/orders`): `{character, base, attributes: [7 counts], buy: [item ids], worn?: [the
+  whole worn set]}`, the scratch record's gains over the career as pinned: attribute points, items newly owned
+  (leaving out the ones a bought item brings along: a negative price names the item they come with), the worn set
+  when it changed. Nothing changed: nothing sent. The hub answers 409 `not_at_lodge` unless the session is parked at a
+  lodge's door (arg 4, location 17-21), 409 `stale` when base is not the session's career, 409 `order_running` while
+  one is checked (Continue waits too), 400 for a bad shape (another rider, ids twice, negative counts, nothing).
+- **The shop job** (tools/online/hub_stub.py ctm_shop, pc/ctm/shop.cpp): the release's server binary with
+  `SSX3_CTM_SHOP=ORDER` (SSX3_CAREER_DIR, SSX3_CAREER_OUT), run as the new career job is (one-shot, sandboxed as a race
+  server, no course). It boots to the back end's tables (the bolt database and the prices, from the disc), pins the
+  base career into profile 0 as a segment does and applies the order through the game's own calls, all or nothing:
+  the lodge must be the record's last hub (17-21, the order's `station` line, from the session) and its store not
+  behind a locked peak; attributes through cBEEconInterface::buyAttribute a point at a time (it checks the money and
+  the cap); each item through the store screen's checks re-applied (this rider's named item, not a category, sold in
+  this lodge's store, not owned, a price, the money) before cBEBoltInterface::buyBolt, which checks nothing itself;
+  the worn set through cBEBoltInterface::trySetBoltVisible and storeVisibleFlags (owned items only, the game's equip
+  rules must give exactly that set, the polygon budget). It logs `[ctm] shop ok base B hash H file F ...` (exit 0) or
+  `[ctm] shop refused: WHY` (exit 4). The result is a career file of kind 3 (shop) on the base; the hub stores it as
+  a commit of kind `shop` when the career is still at the base, and the session's career moves to it. The session's
+  `order`: `{id, state: running | done | refused, why?, hash?, delta?}`, pushed as `career.session`; the career page
+  shows Checking your order, Order complete, or a popup with the refusal.
+- **Test steps and knobs:** `ctm:lodge` (Enter the lodge), `ctm:order:STATE` (none, running, done, refused);
+  `SSX3_CTM_LODGE_TEST=attr:A:N,buy:ID,wear:ID[,quit]` (the lodge's purchases through the same checks as the job;
+  wear as the equip screen toggles an item, so what it replaces comes off; then Return to Game or Quit; ticked from
+  host/plat/cheats.cpp's frame, since no hub page pumps while the lodge is up), `SSX3_CTM_LODGE_FORGE=fbuy:ID,fattr:A:N` (lines added to the order unapplied: a forged
+  order through the real client), `SSX3_CTM_SHOP_LIST=1` (the job logs this rider's items and categories: local logs
+  only, they name the disc's items).
+- **Copies of a record are bytes.** The lodge's put-aside profile, its "before" record and the job's refusal copy are
+  `unsigned char` arrays, never cBECharProfileDB objects: their bolt map pointer is the live record's, and a static
+  cBECharProfileDB's destructor at exit freed the game's map (the first runs aborted at SSX3_CTL exit after a lodge:
+  the baton check (EE thread 0's host thread in the kernel without the baton), from ~cBECharProfileDB -> cMemMan_free).
+- **Evidence (Linux, a local hub_stub --ctm):** a new career parks at the lodge door at location 17 (race tick 374);
+  the lodge buys 1 point of attribute 0 and a store-1 jacket and wears it (money $100000 -> $97750); the offline
+  profile comes back byte for byte; the shop job takes 4.9 s; the next segment rides the shop result past the door
+  (`career_skip_station 4 17`), 41 hashes checked, 0 bad, the same end commit hash on client and server; the offline
+  saves unchanged at all 6 save points. Buying 5 points rides segment 2 at speed level 2/11. The job's refusals: another
+  rider's item, too little money, another store's item, a locked store, another lodge, a stale base, a worn item not
+  owned, an attribute without the money, bad text, an owned item, an item twice; Windows gives the same hashes and
+  refusals.
