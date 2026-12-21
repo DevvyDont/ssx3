@@ -16,7 +16,9 @@ hub starts race servers (--sandbox), and compares:
   (each segment heat, pc/ctm/event.cpp's lines) as above, and the re-run's end commit with the career store's
   (career_commits, kind 'segment', of the race) when the records hold one. An event that ended outside the simulation
   (the hub's end, a quit, a drop: its race not "finished") has no end commit in the re-run, which stops at the log's
-  last tick: not compared.
+  last tick: not compared. Round K3c: without --records the re-run's own last event heat says it (an end commit is
+  wanted only when that heat decided the event or ran out of heats; a log a server wrote at an undecided heat's end
+  has none), so a career log alone re-runs to MATCH as a race's does.
 It prints MATCH (exit 0) or MISMATCH with the first difference (exit 1). It refuses (exit 3, saying why) a log that is
 damaged or changed (its sum), from another build, data hash or race tables than the server's (the server's own
 refusal), or of another epoch than the run's in the records, or than --epoch.
@@ -24,8 +26,9 @@ refusal), or of another epoch than the run's in the records, or than --epoch.
     inputlog_check.py --server EXE --iso ISO (--log FILE | --run ID --records DB [--logs DIR]) [--records DB]
                       [--epoch ID] [--sandbox race_sandbox.py] [--out DIR] [--keep] [--timeout S] [--any-build]
     inputlog_check.py --info FILE                     # the header and the frames' summary
-    inputlog_check.py --tamper FILE --to NEW [--tick T --slot S --value K=V] [--keep-sum] [--build TEXT --build-id HEX]
-                                                      # tests: one command changed, the sum kept or redone; a build
+    inputlog_check.py --tamper FILE --to NEW [--tick T --slot S --value K=V [--hold N]] [--keep-sum]
+                      [--build TEXT --build-id HEX]   # tests: one command changed (or held N ticks from T), the sum
+                                                      # kept or redone; a build
 
 --log FILE: a kept log (its name, <run_key>.ssx3il, names the race in the records; else --run-key). --run ID: the run's
 kept log, looked up in --records (results.db, read only) and --logs (default: inputlogs/ beside it). --out: the scratch
@@ -34,6 +37,15 @@ server.log). --any-build (round RP2: replays_check.py, a saved replay's check at
 server whatever its build (SSX3_NET_REPLAY_ANY_BUILD=1; the server still refuses another disc's data; round
 RP1: a version 2 log's motion hashes then decide, its state hashes' differences only reported), and the records'
 build and epoch are not compared. Python's standard library only; run it with -I.
+
+Tampering for tests (round K3c, docs/online/HUB.md 77): a race reads the left stick (pad values 20-23) and the buttons,
+not the right stick (16-19: a value held there 2,000 ticks, even 255, re-runs equal, in a race and in a career event
+alike), so change a value the rider reads, in a tick it rides (after the gate, before its finish). And make the log
+with scripted input (the client's SSX3_NET_PAD, as release_race.sh's ride), not the development autopilot
+(SSX3_TRACK_AUTOPILOT): an online client samples its pad at the frame's start (the device pad as cSSXApp::preUpdate
+left it), before the autopilot writes it at tick_input, and the next preUpdate samples the device again, so an
+autopilot client sends neutral pads and its rider rides hands off; its log's slot holds no pressed value (--info's
+"pressed" count), and a tamper there adds input to a rider that had none rather than changing what the player did.
 """
 import argparse
 import os
@@ -359,6 +371,7 @@ def main():
     ap.add_argument("--tick", type=int, default=-1)
     ap.add_argument("--slot", type=int, default=0)
     ap.add_argument("--value", default="", help="--tamper: K=V, pad value K (0-23) of --slot at --tick set to V")
+    ap.add_argument("--hold", type=int, default=1, help="--tamper: --value held over N ticks from --tick (round K3c)")
     ap.add_argument("--keep-sum", action="store_true", help="--tamper: keep the old sum (a damaged file)")
     ap.add_argument("--build", help="--tamper: another build (its text)")
     ap.add_argument("--build-id", help="--tamper: another build id (8 hex)")
@@ -388,7 +401,9 @@ def info(path):
     for s in range(slots):
         flags = raw[s * COLUMNS * ticks:(s * COLUMNS + 1) * ticks]
         auto = sum(1 for b in flags if b & AUTO)
-        print(f"  slot {s}: the bot drove {auto:,} tick(s)")
+        pads = [raw[(s * COLUMNS + 1 + k) * ticks:(s * COLUMNS + 2 + k) * ticks] for k in range(24)]
+        pressed = sum(1 for t in range(ticks) if any(col[t] for col in pads))   # round K3c: an autopilot's log: 0
+        print(f"  slot {s}: the bot drove {auto:,} tick(s); a value pressed in {pressed:,} tick(s)")
     for f in head["finish"]:
         print(f"  finish: heat {f[0]}, slot {f[1]} at race tick {f[2]} ({'the bot' if f[3] else 'the player'})")
     return 0
@@ -400,11 +415,17 @@ def tamper(a):
     if a.value:
         k, v = (int(x) for x in a.value.split("="))
         raw = decode(enc, ticks, slots)
+        if not 0 <= k < 24 or not 0 <= a.slot < slots or not 0 <= a.tick < ticks or a.hold < 1:
+            raise Refused(f"--tamper: no pad value {k} of slot {a.slot} at race tick {a.tick} (hold {a.hold}) in the "
+                          f"log's {slots} slot(s) and {ticks} ticks")
         i = (a.slot * COLUMNS + 1 + k) * ticks + a.tick
         was = raw[i]
-        raw[i] = v & 0xFF
+        n = min(a.hold, ticks - a.tick)     # round K3c: --hold N, the value held over N ticks
+        changed = sum(1 for x in range(i, i + n) if raw[x] != v & 0xFF)
+        raw[i:i + n] = bytes([v & 0xFF]) * n
         enc = encode(raw)
-        print(f"tamper: slot {a.slot}'s pad value {k} at race tick {a.tick}: {was} -> {v & 0xFF}")
+        print(f"tamper: slot {a.slot}'s pad value {k} at race tick {a.tick}: {was} -> {v & 0xFF}"
+              + (f", held {n} ticks ({changed} changed)" if n > 1 else ""))
     if a.build:
         head["build"] = a.build
     if a.build_id:
@@ -522,12 +543,17 @@ def check(a):
             r = db.execute("SELECT hash_after FROM career_commits WHERE run_key = ? AND kind = 'segment'",
                            (run_key,)).fetchone()
             want_h = r[0] if r else None
-        outside = race is not None and race["outcome"] != "finished"
+        # round K3c: without the records, the re-run's last event heat says whether the event was decided in the
+        # simulation (an end commit wanted) or the log ends at an undecided heat's end or within a heat (none)
+        heat_ends = [m.group(7) for m in CTM_HEAT_RE.finditer(text)]
+        decided = bool(heat_ends) and heat_ends[-1] in ("the event decided", "out of heats")
+        outside = race["outcome"] != "finished" if race is not None else not decided
         print(f"career: the re-run's end commit {cm.group(6)[:12] if cm else 'none'}"
               + (f", the store's {want_h[:12]}" if want_h else " (no stored end commit to compare)" if race is not None
                  else "")
-              + (" (the event ended outside the simulation: the hub's end, a quit or a drop at the log's last tick; "
-                 "the re-run stops there and writes no end commit, so it is not compared)" if cm is None and outside
+              + ((" (the event ended outside the simulation: the hub's end, a quit or a drop at the log's last tick; "
+                  "the re-run stops there and writes no end commit, so it is not compared)" if race is not None else
+                  " (the log ends before the event was decided: no end commit is wanted)") if cm is None and outside
                  else ""))
         if cm is None and not outside:
             first.append("the re-run wrote no end commit")
