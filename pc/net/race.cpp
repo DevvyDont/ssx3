@@ -957,9 +957,15 @@ int RequestNextFromList()
     if (PcRaceDropInEnv())
         d.dropIn = PcRaceDropInEnv();   // round HB: SSX3_NET_DROPIN=1 (2: round HB4; 3: round DT; a race server's
                                         // descriptor carries it: netgame.cpp)
-    char why[240];
-    if (!PcNetTrackReady(&d.track, why, sizeof why))    // round TN: before any load, with the reason (a server's:
-        HostFatal("race", "SSX3_RACE: %s: %s", path, why);  // the hub passes it on; PcRaceLoad would only refuse)
+    char why[240], kept[300];
+    if (!PcNetTrackReady(&d.track, why, sizeof why)) {  // round TN: before any load, with the reason (a server's:
+        // the hub passes it on; PcRaceLoad would only refuse). Round RH1: a race server's re-run of a kept log
+        // (SSX3_NET_REPLAY) takes a conversion that re-runs the log's races identically (its manifest's "replays")
+        const char* replay = getenv("SSX3_NET_REPLAY");
+        if (!replay || !*replay || !PcNetTrackReplayKept(&d.track, kept, (int)sizeof kept))
+            HostFatal("race", "SSX3_RACE: %s: %s", path, why);
+        HostLog("race", "SSX3_RACE: %s", kept);
+    }
     const char* slot = getenv("SSX3_RACE_SLOT");
     int local = slot ? atoi(slot) : 0;
     if (getenv("SSX3_DEDICATED"))

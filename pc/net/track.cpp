@@ -101,6 +101,56 @@ const PcPackTrack* Find(const PcRaceTrack* t)
     return 0;
 }
 
+/** Whether @p p starts with 64 lowercase hex digits and a closing quote (a content hash in the manifest). */
+int Hex64(const char* p)
+{
+    for (int i = 0; i < 2 * kPcTrackHashBytes; i++)
+        if (!((p[i] >= '0' && p[i] <= '9') || (p[i] >= 'a' && p[i] <= 'f')))
+            return 0;
+    return p[2 * kPcTrackHashBytes] == '"';
+}
+
+/** The first @p needle in [@p b, @p e), or 0. */
+const char* Within(const char* b, const char* e, const char* needle)
+{
+    const size_t n = strlen(needle);
+    for (const char* p = b; p + n <= e; p++)
+        if (*p == *needle && !memcmp(p, needle, n))
+            return p;
+    return 0;
+}
+
+/**
+ * Round RH1: track @p engine's object in pack manifest @p text (the converter's json.dumps: "<ENGINE>": {...} in
+ * "tracks"), [@p *b, @p *e) from its key to its closing brace (strings skipped). @return 1, or 0 when it has none
+ */
+int ManifestTrack(const char* text, const char* engine, const char** b, const char** e)
+{
+    char key[40];
+    snprintf(key, sizeof key, "\"%s\": {", engine);
+    const char* at = strstr(text, key);
+    if (!at)
+        return 0;
+    int depth = 0, quoted = 0;
+    for (const char* p = at + strlen(key) - 1; *p; p++) {
+        if (quoted) {
+            if (*p == '\\' && p[1])
+                p++;
+            else if (*p == '"')
+                quoted = 0;
+        } else if (*p == '"') {
+            quoted = 1;
+        } else if (*p == '{' || *p == '[') {
+            depth++;
+        } else if ((*p == '}' || *p == ']') && --depth == 0) {
+            *b = at;
+            *e = p + 1;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /** One file of a track: its game path and its name in the hash (its file name). */
 struct File {
     char path[64];
@@ -283,44 +333,72 @@ extern "C" int PcNetTrackReady(const PcRaceTrack* t, char* why, int whySize)
     return 1;
 }
 
-extern "C" int PcNetTrackBoardKept(PcRaceTrack* t, char* note, int noteSize)
+extern "C" int PcNetTrackReplaysListed(const char* engine, const char* hex, char* own)
 {
-    char path[64], hex[2 * kPcTrackHashBytes + 1], key[32];
-    if (!t->on || !Find(t))
-        return 0;
-    for (int k = 0; k < kPcTrackHashBytes; k++)
-        snprintf(hex + 2 * k, 3, "%02x", t->hash[k]);
-    snprintf(path, sizeof path, "/DATA/WORLDS/%s.JSON", t->engine);
+    char path[64], file[1100];
+    if (own)
+        own[0] = 0;
+    if (!engine || !EngineName(engine) || !hex || strlen(hex) != 2 * kPcTrackHashBytes)
+        return -1;
+    snprintf(path, sizeof path, "/DATA/WORLDS/%s.JSON", engine);
     const char* dir = PlatOverlayMountDir(PlatOverlayMountOf(path));
-    char file[1100];
     unsigned char* data = 0;
     unsigned int size = 0;
     if (!dir || snprintf(file, sizeof file, "%s" SAVEFS_SEP "manifest.json", dir) >= (int)sizeof file
         || SaveFsReadAll(file, &data, &size) < 0 || !data)
-        return 0;
-    // the converter's own layout (json.dumps, sorted keys): "tracks": {"<ENGINE>": {"board": "<64 hex>", "clock": ..,
-    // "files": {..}, "hash": "<64 hex>", ...}}: the track's "board", when it has one, comes before its "hash"
+        return -1;
     char* text = (char*)malloc(size + 1);
-    int kept = 0;
+    const char *b = 0, *e = 0;
+    int listed = -1;
     if (text) {
         memcpy(text, data, size);
         text[size] = 0;
-        snprintf(key, sizeof key, "\"%s\": {", t->engine);
-        const char* at = strstr(text, key);
-        const char* hash = at ? strstr(at, "\"hash\": \"") : 0;
-        const char* board = at ? strstr(at, "\"board\": \"") : 0;
-        kept = board && hash && board < hash && !strncmp(board + 10, hex, 2 * kPcTrackHashBytes)
-               && board[10 + 2 * kPcTrackHashBytes] == '"';
+    }
+    if (text && ManifestTrack(text, engine, &b, &e)) {
+        // the track's own keys ("files" holds file names only): "hash": "<64 hex>", "replays": ["<64 hex>", ...]
+        const char* h = Within(b, e, "\"hash\": \"");
+        if (h && own && Hex64(h + 9)) {
+            memcpy(own, h + 9, 2 * kPcTrackHashBytes);
+            own[2 * kPcTrackHashBytes] = 0;
+        }
+        listed = h ? 0 : -1;
+        const char* r = Within(b, e, "\"replays\": [");
+        for (const char* q = r ? r + 12 : e; q < e && *q != ']'; q++)
+            if (*q == '"' && Hex64(q + 1) && !strncmp(q + 1, hex, 2 * kPcTrackHashBytes)) {
+                listed = 1;
+                break;
+            }
     }
     free(text);
     free(data);
-    unsigned char mine[kPcTrackHashBytes];
-    if (!kept || !PcNetTrackHash(t->engine, mine, 0, 0))
+    return listed;
+}
+
+extern "C" int PcNetTrackReplayKept(PcRaceTrack* t, char* note, int noteSize)
+{
+    char hex[2 * kPcTrackHashBytes + 1], own[2 * kPcTrackHashBytes + 1], real[2 * kPcTrackHashBytes + 1];
+    if (!t->on || !Find(t))
         return 0;
+    for (int k = 0; k < kPcTrackHashBytes; k++)
+        snprintf(hex + 2 * k, 3, "%02x", t->hash[k]);
+    if (PcNetTrackReplaysListed(t->engine, hex, own) != 1)
+        return 0;
+    unsigned char mine[kPcTrackHashBytes];
+    if (!PcNetTrackHash(t->engine, mine, 0, 0))
+        return 0;
+    for (int k = 0; k < kPcTrackHashBytes; k++)
+        snprintf(real + 2 * k, 3, "%02x", mine[k]);
     char was[9], now[9];
-    snprintf(note, (size_t)noteSize, "the race's imported track %s: this conversion (%s) keeps the boards of the "
-             "race's (%s): the race loads it (the hash check stops a replay where the ride differs)", t->engine,
-             Short(mine, now), Short(t->hash, was));
+    if (strcmp(real, own)) {
+        // the manifest's list is its "hash"'s: files that are not that conversion prove nothing
+        HostLog("net", "the race's imported track %s: its manifest lists the log's conversion (%s) among the races "
+                "its conversion re-runs, but the files here (%s) are not that conversion: not played", t->engine,
+                Short(t->hash, was), Short(mine, now));
+        return 0;
+    }
+    snprintf(note, (size_t)noteSize, "the race's imported track %s: this conversion (%s) re-runs the races of the "
+             "log's (%s) identically (its manifest's \"replays\"): the race loads it", t->engine, Short(mine, now),
+             Short(t->hash, was));
     memcpy(t->hash, mine, kPcTrackHashBytes);
     return 1;
 }

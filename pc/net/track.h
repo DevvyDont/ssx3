@@ -40,13 +40,22 @@ int PcNetTrackCheck(const PcRaceDesc* d, char* err, int errSize);
 int PcNetTrackReady(const PcRaceTrack* t, char* why, int whySize);
 
 /**
- * Round RP1 (a replay of an older conversion; docs/online/REPLAYS.md 3.1, round AK's map): when this machine's
- * conversion of @p t's course is another than @p t's hash but its pack's manifest says the conversion keeps the boards
- * of @p t's hash (the track's "board": the boards kept across a reconversion, the ride the same or, by the user's
- * choice, changed), @p t's hash becomes this conversion's, so the race loads it; a replay's hash check then stops it
- * where the ride differs. @return 1 with a log line in @p note, else 0 (@p t unchanged)
+ * Round RH1 (a replay of an earlier conversion; docs/online/REPLAYS.md 18): when this machine's conversion of @p t's
+ * course is another than @p t's hash but re-runs that conversion's races identically (its pack manifest's "replays"
+ * lists @p t's hash: tools/tracks/convert_pack.py REPLAYS_KEPT, each line proven by compare_runs) and its files are
+ * the manifest's (their content hash its "hash"), @p t's hash becomes this conversion's, so the race loads it. A kept
+ * board ("board") proves nothing of the kind (the user may keep a board though the ride changed): it opens no replay.
+ * For a replay only: the game's viewer and the race server's re-run of a kept log. @return 1 with a log line in
+ * @p note, else 0 (@p t unchanged)
  */
-int PcNetTrackBoardKept(PcRaceTrack* t, char* note, int noteSize);
+int PcNetTrackReplayKept(PcRaceTrack* t, char* note, int noteSize);
+
+/**
+ * Round RH1: whether the pack manifest beside track @p engine's files lists the content hash @p hex (64 lowercase hex
+ * digits) in the track's "replays" (manifest.json read at each call). @p own (65 bytes, may be null) receives the
+ * track's "hash" there ("" without one). @return 1 listed, 0 not listed, -1 no manifest or no such track in it
+ */
+int PcNetTrackReplaysListed(const char* engine, const char* hex, char* own);
 
 /**
  * Before a descriptor race is written into the back end (pc/net/race.cpp's Submit): a Track Packs pick left over is

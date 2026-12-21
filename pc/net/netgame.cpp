@@ -967,7 +967,7 @@ int ViewerSlot(const PcInputLog* L, int humans)
 
 /**
  * Round RP1: a viewer's start (Open's, after the data hash): reads the log and makes the race from it: its descriptor
- * with the side file's names, its course here (a conversion that keeps the log's board: PcNetTrackBoardKept), the
+ * with the side file's names, its course here (or one re-running the log's races: PcNetTrackReplayKept), the
  * slot the view starts on, and what checks it (ViewState). A log that cannot play here (unreadable, another disc's
  * data, other race tables, a descriptor this build refuses, a course not here) is refused: the reason logged, the
  * process exits (kExitReplayRefused). Round RP3: the hub's in-process view (its page checks the build and the course
@@ -1003,10 +1003,10 @@ int ViewerOpen()
             snprintf(why, (size_t)whySize, "the log has %d human slot(s) and a hash every %d ticks; its descriptor %d, "
                      "this build %d", L->slots, L->hashEvery, d.humans, kNetHashEvery);
         } else if (d.track.on && !PcNetTrackReady(&d.track, why, whySize)) {
-            char kept[240];
-            if (PcNetTrackBoardKept(&d.track, kept, (int)sizeof kept)) {
+            char kept[300];
+            if (PcNetTrackReplayKept(&d.track, kept, (int)sizeof kept)) {
                 fprintf(stderr, "[replay] %s\n", kept);
-                why[0] = 0;         // round AK's map: this conversion keeps the log's (drawn changes only)
+                why[0] = 0;         // round RH1: this conversion re-runs the log's races identically (REPLAYS_KEPT)
             }
         }
     }
@@ -1387,11 +1387,16 @@ int Open()
             fprintf(stderr, "[net] SSX3_SERVER needs SSX3_RACE=descriptor: off\n");
             return g.mode = kOff, 0;
         }
-        char why[240];
+        char why[240], kept[300];
         if (!PcNetTrackReady(&d.track, why, sizeof why)) {
             // round TN: a server without the race's imported track (or with another hash) would race another
-            // course than the one the hub offered: it stops before it listens (the hub reads the line)
-            HostFatal("net", "server: %s", why);
+            // course than the one the hub offered: it stops before it listens (the hub reads the line). Round RH1: a
+            // re-run of a kept log (SSX3_NET_REPLAY: inputlog_check, the replays' check at a release) takes a
+            // conversion that re-runs the log's races identically (its manifest's "replays")
+            if (!sLog.replay || !PcNetTrackReplayKept(&d.track, kept, (int)sizeof kept)) {
+                HostFatal("net", "server: %s", why);
+            }
+            fprintf(stderr, "[replay] %s\n", kept);
         }
         if (PlatNetParse(g.addr, "127.0.0.1", &cfg.bind) < 0 || cfg.bind.port < 1024) {
             PlatNetParse("7777", "127.0.0.1", &cfg.bind);

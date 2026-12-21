@@ -36,7 +36,10 @@ folder (default a temp folder, removed after unless --keep): the server's race f
 server.log). --any-build (round RP2: replays_check.py, a saved replay's check at a release): the log re-runs on this
 server whatever its build (SSX3_NET_REPLAY_ANY_BUILD=1; the server still refuses another disc's data; round
 RP1: a version 2 log's motion hashes then decide, its state hashes' differences only reported), and the records'
-build and epoch are not compared. Python's standard library only; run it with -I.
+build and epoch are not compared. Round RH1: a Track Packs race whose course --packs holds in another conversion
+re-runs there when the pack's manifest lists the log's conversion in the course's "replays" (the same race: the
+server says so, and so does the "course:" line); else the server stops at its start (refused, with its FATAL line).
+Python's standard library only; run it with -I.
 
 Tampering for tests (round K3c, docs/online/HUB.md 77): a race reads the left stick (pad values 20-23) and the buttons,
 not the right stick (16-19: a value held there 2,000 ticks, even 255, re-runs equal, in a race and in a career event
@@ -262,7 +265,9 @@ def rerun(a, log_path, head, desc, out):
     if m:
         raise Refused(m.group(0).strip())
     if "[replay] done" not in text:
-        raise Refused(f"the race server stopped before the re-run's end (exit {code}; see {out}/server.log)")
+        m = re.search(r"\[\w+\] FATAL: ([^\n]*)", text)  # (round RH1: e.g. the course here another conversion)
+        raise Refused(f"the race server stopped before the re-run's end (exit {code}"
+                      + (f": {m.group(1).strip()[:200]}" if m else "") + f"; see {out}/server.log)")
     return text, time.time() - t0
 
 
@@ -500,6 +505,13 @@ def check(a):
         if not a.out and not a.keep:
             shutil.rmtree(out, ignore_errors=True)
     crossings, heats, single, (compared, differ, last), bad, kind = rerun_results(text)
+    # round RH1: a Track Packs course of an earlier conversion, re-run on one that re-runs its races identically (the
+    # pack manifest's "replays": convert_pack.py REPLAYS_KEPT)
+    kept = re.search(r"\[replay\] the race's imported track (\S+): this conversion \((\w+)\) re-runs the races of the "
+                     r"log's \((\w+)\)", text)
+    if kept:
+        print(f"course: {kept.group(1)}, the log's conversion {kept.group(3)} re-run on {kept.group(2)} (the pack's "
+              "\"replays\": the same race)")
     print(f"re-run: race ticks 0 .. {last:,} in {secs:.1f} s{' (sandboxed)' if a.sandbox else ''}; {kind} hashes "
           f"{compared} compared, {differ} differ" + (" (another build's log: the motion hash decides)"
                                                     if kind == "motion" else ""))

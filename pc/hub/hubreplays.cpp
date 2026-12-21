@@ -5,8 +5,8 @@
 //   your saved replays (GET /v1/me/replays), and the replay picked: its course, mode, date and riders (GET
 //   /v1/replays/{code}: today's names), Watch, Save / Remove from Saved, Copy code. A replay this build cannot play
 //   says why instead of Watch: "Preparing" (the log is still being saved), "Changed in 0.9.3" (the hub's `plays`),
-//   "Update Track Packs to watch" (another conversion of a Track Packs course, unless its manifest's "board" keeps the
-//   replay's), "Needs the SSX Tricky pack".
+//   "Update Track Packs to watch" (another conversion of a Track Packs course, unless its manifest's "replays" lists
+//   the replay's: round RH1, a conversion that re-runs its races identically), "Needs the SSX Tricky pack".
 // - The lobby's Last match card has a replay band (PcHubReplayBand): the match's code with Copy, Save / Saved, Watch
 //   ("Preparing" until the hub has the log: its info is asked for again every 2 s meanwhile).
 // - Watching (PcHubWatchStart): the log into the save folder's replay cache (pc/replays/<CODE>-<sha12>.ssx3il, kept:
@@ -33,6 +33,7 @@
 
 #include "../net/nethub.h"
 #include "../net/replayview.h"
+#include "../net/track.h"
 #include "../tracks/packman.h"
 #include "../tracks/packs.h"
 #include "../../host/plat/hostlog.h"
@@ -188,7 +189,8 @@ void Open()
 /**
  * Whether this PC has replay @p r's Track Packs course as the replay rode it: kPcHubNeedsNothing (or an SSX 3
  * course; or a course with no manifest to read: the viewer's own check decides), kPcHubNeedsPack, kPcHubNeedsUpdate.
- * The manifest's track hash (or the "board" a reconversion keeps: round AK's map) against the replay's.
+ * The manifest's track hash against the replay's, or (round RH1) the manifest's "replays": a conversion that re-runs
+ * the replay's races identically (pc/net/track.h PcNetTrackReplaysListed; a kept "board" is no such proof).
  */
 int CourseNeeds(const PcHubReplay& r)
 {
@@ -209,32 +211,13 @@ int CourseNeeds(const PcHubReplay& r)
             have = !strcmp(PcPacksTrack(p, i)->engine, r.track.engine);
     if (!have)
         return lastNeeds = kPcHubNeedsPack;
-    char path[64], file[1100], key[32];
-    snprintf(path, sizeof path, "/DATA/WORLDS/%s.JSON", r.track.engine);
-    const char* dir = PlatOverlayMountDir(PlatOverlayMountOf(path));
-    unsigned char* data = 0;
-    unsigned int size = 0;
-    if (!dir || snprintf(file, sizeof file, "%s" SAVEFS_SEP "manifest.json", dir) >= (int)sizeof file
-        || SaveFsReadAll(file, &data, &size) < 0 || !data)
-        return lastNeeds = kPcHubNeedsNothing;
-    char* text = (char*)malloc(size + 1);
-    int needs = kPcHubNeedsNothing;
-    if (text) {
-        memcpy(text, data, size);
-        text[size] = 0;
-        // the converter's layout (json.dumps, sorted keys): "<ENGINE>": {"board": "<hex>", ..., "hash": "<hex>"}
-        snprintf(key, sizeof key, "\"%s\": {", r.track.engine);
-        const char* at = strstr(text, key);
-        const char* hash = at ? strstr(at, "\"hash\": \"") : 0;
-        const char* board = at ? strstr(at, "\"board\": \"") : 0;
-        bool same = hash && !strncmp(hash + 9, r.trackHash, kPcHubReplayHashHex);
-        bool kept = board && hash && board < hash && !strncmp(board + 10, r.trackHash, kPcHubReplayHashHex);
-        needs = !hash || same || kept ? kPcHubNeedsNothing : kPcHubNeedsUpdate;
-    }
-    free(text);
-    free(data);
+    char own[kPcHubReplayHashHex + 1];
+    const int listed = PcNetTrackReplaysListed(r.track.engine, r.trackHash, own);
+    const int needs = listed < 0 || !own[0] || listed == 1 || !strcmp(own, r.trackHash) ? kPcHubNeedsNothing
+                      : kPcHubNeedsUpdate;
     HostLog("hub", "replays: %.4s-%.4s's course %s here: %s", r.code, r.code + 4, r.track.engine,
-            needs ? "another conversion" : "the replay's (or one that keeps its boards)");
+            needs ? "another conversion" : listed == 1 ? "one that re-runs the replay's races (its \"replays\")"
+            : "the replay's");
     return lastNeeds = needs;
 }
 

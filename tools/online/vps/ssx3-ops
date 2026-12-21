@@ -31,7 +31,8 @@
 #   ssx3-ops inputlog-check RUN_ID [--release ID] [ARG...]   round L4: re-run a run's kept input log with the
 #                                      running release (or release ID: an earlier race's), in the hub's image and
 #                                      sandbox, offline, against a copy of the records: MATCH / MISMATCH / REFUSED
-#                                      (ARGs to inputlog_check.py: --epoch ID)
+#                                      (ARGs to inputlog_check.py: --epoch ID, --any-build); the release's own
+#                                      Track Packs set when the box has it (round RH1), else packs/current
 #   ssx3-ops replays-check [ID] [--all]   round RP2: the saved replays re-run on release ID's race server (the
 #                                      current's), in the hub's image and sandbox, offline; the verdicts (plays /
 #                                      changed) go to the running hub (`admin replays`); release-add runs it
@@ -211,7 +212,7 @@ packs_list() {
 # hub's image as the hub runs it (Landlock: race_sandbox.py), with no network, against a copy of the records (the
 # hub's consistent copy: `records backup`); the scratch folder (/srv/ssx3/loadtest/inputlog-RUN) is removed after.
 inputlog_check() {
-    local run=${1:?inputlog-check RUN_ID} R T U G IMG log rc
+    local run=${1:?inputlog-check RUN_ID} R T U G IMG log rc pk v
     shift
     [[ $run =~ ^[0-9]+$ ]] || die "inputlog-check: RUN_ID is a number (sudo ssx3-ops admin records board BOARD)"
     if [ "${1:-}" = --release ]; then
@@ -240,14 +241,24 @@ print(r[0] if r and r[0] else "")' "$T/state/results.db" "$run")
     fi
     cp "$ROOT/state/inputlogs/$log" "$T/state/inputlogs/"
     chown -R "$U:$G" "$T"
+    # the Track Packs set: the release's own (packs-build's packs/<its converter's 16 hex>, kept on the box), so an
+    # earlier release's server re-runs its own races on its own conversions; else packs/current (round RH1: the
+    # current release's server re-runs an earlier conversion's log where the current pack's "replays" lists it)
+    pk= v=
+    if grep -q -- '--packs' "$R/inputlog_check.py"; then
+        [ ! -f "$R/converter/VERSION" ] || v=$(tr -dc '0-9a-f' < "$R/converter/VERSION")
+        if [ ${#v} = 64 ] && [ -d "$ROOT/packs/${v:0:16}" ]; then pk=/packs/${v:0:16}
+        elif [ -d $ROOT/packs/current ]; then pk=/packs/current
+        fi
+    fi
     docker run --rm --pull never --init --network none --user "$U:$G" --read-only \
         --tmpfs /tmp:rw,nosuid,nodev,size=256m --memory 2500m --memory-swap 2500m --pids-limit 512 --cap-drop ALL \
         --security-opt no-new-privileges --log-driver none -v /srv/ssx3/discs:/discs:ro -v "$R":/opt/ssx3:ro \
         -v "$T/state":/state:ro -v "$T/runs":/runs -v $ROOT/packs:/packs:ro "$IMG" \
         python3 -I /opt/ssx3/inputlog_check.py \
         --server /opt/ssx3/ssx3_server --iso /discs/ssx3_usa.iso --records /state/results.db --run "$run" \
-        --sandbox /opt/ssx3/race_sandbox.py --out /runs/check $(grep -q -- '--packs' "$R/inputlog_check.py" \
-        && [ -d $ROOT/packs/current ] && echo "--packs /packs/current") "$@" && rc=0 || rc=$?   # (0 MATCH, 1, 3)
+        --sandbox /opt/ssx3/race_sandbox.py --out /runs/check ${pk:+--packs "$pk"} "$@" \
+        && rc=0 || rc=$?        # (0 MATCH, 1, 3)
     rm -rf -- "${T:?}"
     return $rc
 }

@@ -72,7 +72,7 @@ int PcNetHubReplaying(void);
 /** Round RP3: 1 when the view is to load its race again (Watch again: the viewer's restart, back at the front end). */
 int PcNetHubReplayAgain(void);
 struct PcRaceDesc;
-/** Round RP3: the view's race (its descriptor as loaded: the names, a kept board's conversion) into @p out. @return 1,
+/** Round RP3: the view's race (its descriptor as loaded: the names, the conversion it rides) into @p out. @return 1,
  *  or 0 without a view that opened */
 int PcNetHubReplayDesc(struct PcRaceDesc* out);
 /** Round RP3: the slot the view started on (the loaded race's local slot), -1 without a view. */

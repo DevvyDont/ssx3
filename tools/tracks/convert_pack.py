@@ -63,6 +63,9 @@ The manifest (rounds TN and TO depend on its fields):
   the songs: the courses' files are unchanged).
 - Round AK: "board", on a track only: the content hash whose online boards this conversion keeps (BOARDS_KEPT: one
   that changed only what is drawn); none when the track's boards are its own (LEADERBOARDS.md 14.5).
+- Round RH1: "replays", on a track only: the content hashes of the earlier conversions whose races this one re-runs
+  identically (REPLAYS_KEPT, sorted): a replay or kept input log made on one of them plays and checks on this one (the
+  game's viewer, the race server's re-run); none when only its own hash's do (REPLAYS.md 18).
 Standard library only; no timestamps or absolute paths in the output.
 """
 import argparse
@@ -159,6 +162,30 @@ BOARDS_KEPT = {
             "c3b3407556e67f78013a1ddec278e72e124098d6e13ca122fae7334cb9a63c5d"},
         "TRK_UNTRACK": {"38e970996148219afee8743bcb72662bd10e7a2aa7f0edbc9342bc9bb019099a":
             "62d32c80a8fbff3fbed020c7757158b2d16f529f1d9c2c8a6d168a14b50345cc"},
+    },
+}
+# Round RH1 (REPLAYS.md 18; LEADERBOARDS.md 14.5): a conversion listed here re-runs the races of earlier ones
+# identically, so their replays and kept input logs play and check on it. Per pack and course, {this conversion's
+# content hash: [the content hashes whose races it re-runs identically]} (the manifest's "replays"). Unlike a kept
+# board, which the user may grant though the ride changes (round AK2), a line here needs the proof that the simulation
+# is the same: compare_runs identical on the course (tools/online/compare_runs.py, every field group at every tick of a
+# race and of its results' replay, the old conversion's against the new) and a saved log of the old conversion playing
+# MATCH on the new one. A round whose conversion changes a listed course adds its own line after its own proof, and
+# lists the earlier line's hashes too when its race is the same as theirs (the relation is transitive); else the
+# course's older replays end with that conversion (REPLAYS.md 3.1). Never a course's every hash.
+REPLAYS_KEPT = {
+    "tricky": {
+        # importer 51 (round PF1, TRICKY.md 51.4: compare_runs identical on the 4 courses, a saved Megaplex log MATCH):
+        # the 0.9.9 conversions (Alaska's and Mesa's importer 50, from 0.9.3 on; Megaplex's and Untracked's the hashes
+        # their boards carry). Not Alaska's and Mesa's 0.9.1 / 0.9.2 conversions: importer 50 changed their ride (AK2).
+        "TRK_ALASKA": {"25953114063d7ac674083253e2ea3ebfc488779a67a9963c525c2c1035ca2dd6":
+            ["ac777dcea6f47c742bceff519eee55ba7f00f8cbc1955a0f12fdea298eaab1a9"]},
+        "TRK_MEGAPLE": {"3640d188695cb4ecfbdd0720262dcd2ae90a8c975680e08020749c7db53d46c1":
+            ["95c3ebb6c52a674743358261fb0e09ca5ef9b448561ed6adbe492b9926253e58"]},
+        "TRK_MESA": {"16ad138d22cdd8a2f2fb2d279dc6d89f29239068ee4a4bafd4fa9583338dd7c7":
+            ["c9fb8e24c71ba178d6650ad13746bb55aae58e81379d30dc00a5190048e56eb8"]},
+        "TRK_UNTRACK": {"38e970996148219afee8743bcb72662bd10e7a2aa7f0edbc9342bc9bb019099a":
+            ["62d32c80a8fbff3fbed020c7757158b2d16f529f1d9c2c8a6d168a14b50345cc"]},
     },
 }
 KINDS = (("F", "freeride"), ("R", "race"), ("S", "freestyle"))
@@ -459,7 +486,7 @@ def course_clock(work, engine):
 
 def track_entry(worlds, engine, order=0, clock=0, version="", pack=""):
     """Track @p engine's manifest entry; @p version: the converter that built it (fork issue #72); "board" when
-    BOARDS_KEPT lists this conversion of @p pack's course (round AK)."""
+    BOARDS_KEPT lists this conversion of @p pack's course (round AK); "replays" when REPLAYS_KEPT does (round RH1)."""
     files = track_files(worlds, engine)
     with open(files["%s.JSON" % engine], "rb") as f:
         desc = json.loads(f.read().decode("utf-8"))
@@ -469,7 +496,15 @@ def track_entry(worlds, engine, order=0, clock=0, version="", pack=""):
     board = BOARDS_KEPT.get(pack, {}).get(engine, {}).get(e["hash"])
     if board:
         e["board"] = board
+    replays = kept_replays(pack, engine, e["hash"])
+    if replays:
+        e["replays"] = replays
     return e
+
+
+def kept_replays(pack, engine, h):
+    """REPLAYS_KEPT's hashes for conversion @p h of @p pack's course @p engine, sorted ([]: none listed)."""
+    return sorted(set(REPLAYS_KEPT.get(pack, {}).get(engine, {}).get(h, [])) - {h})
 
 
 def entry_intact(worlds, engine, entry):
@@ -509,6 +544,8 @@ def check_pack(out, version=None):
             bad.append("%s: no order or clock (a converter before round TO)" % engine)
         elif "board" in entry and entry["board"] != BOARDS_KEPT.get(m["pack"], {}).get(engine, {}).get(entry["hash"]):
             bad.append("%s: its kept boards (\"board\") are not this converter's" % engine)
+        elif entry.get("replays", []) != kept_replays(m["pack"], engine, entry["hash"]):
+            bad.append("%s: its kept replays (\"replays\") are not this converter's" % engine)
     if not m.get("tracks"):
         bad.append("no tracks")
     if m.get("music"):
@@ -674,6 +711,9 @@ def convert(pack, image, out, work, log_path, force=False, emit=print, runner=No
                     if tracks[engine].get("board"):
                         log.write("%s keeps the online boards of %s (BOARDS_KEPT)\n"
                                   % (engine, tracks[engine]["board"][:12]))
+                    if tracks[engine].get("replays"):
+                        log.write("%s plays the replays of %s (REPLAYS_KEPT)\n"
+                                  % (engine, " ".join(x[:12] for x in tracks[engine]["replays"])))
                     write_manifest(out, manifest())
                     ok += 1
                     emit("done %d %d %s" % (i, len(courses), engine))

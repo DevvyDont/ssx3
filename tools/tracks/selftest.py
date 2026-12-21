@@ -21,6 +21,9 @@ converter version that "built" them, so every check reads which version made eac
 8. --force converts every course;
 9. round AK: a conversion BOARDS_KEPT lists carries "board" (the content hash whose online boards it keeps), the other
    courses none, check_pack accepts it and refuses a "board" the converter does not list;
+9c. round RH1: a conversion REPLAYS_KEPT lists carries "replays" (the hashes whose races it re-runs identically,
+   sorted, never its own), the other courses none; check_pack accepts it and refuses "replays" the converter does not
+   list (one added, or a listed one dropped);
 10. round MI2: the pack's songs ("music") are kept while their own converter version (music_version) built them,
    whatever the courses' converter; converted again by a new songs' converter, with no progress line of their own.
 This file is not part of the converter (convert_pack.py's NOT_CONVERTER): adding or changing it never changes the
@@ -204,6 +207,26 @@ def main():
         cp.write_manifest(out, m)
         check("9b check_pack refuses a board the converter does not list",
               any("kept boards" in x for x in cp.check_pack(out, "V4")), str(cp.check_pack(out, "V4")))
+        m, by = look(out)
+        own = m["tracks"][engine]["hash"]
+        cp.REPLAYS_KEPT = {PACK: {engine: {own: ["cd" * 32, own, "12" * 32]}}}
+        rc, lines = run(out, "V4", force=True)
+        m, by = look(out)
+        replays = {e: t["replays"] for e, t in m["tracks"].items() if "replays" in t}
+        check("9c a listed conversion plays the replays of the hashes listed (sorted, not its own)", rc == 0
+              and replays == {engine: ["12" * 32, "cd" * 32]} and cp.check_pack(out, "V4") == [],
+              "replays %s, check %s" % (replays, cp.check_pack(out, "V4")))
+        m["tracks"][PREFIX + COURSES[2]]["replays"] = ["cd" * 32]
+        cp.write_manifest(out, m)
+        bad1 = cp.check_pack(out, "V4")
+        m["tracks"][PREFIX + COURSES[2]].pop("replays")
+        m["tracks"][engine]["replays"] = ["cd" * 32]
+        cp.write_manifest(out, m)
+        check("9d check_pack refuses replays the converter does not list (added; one dropped)",
+              any("kept replays" in x for x in bad1) and any("kept replays" in x for x in cp.check_pack(out, "V4")),
+              "%s; %s" % (bad1, cp.check_pack(out, "V4")))
+        cp.REPLAYS_KEPT = {}
+        rc, lines = run(out, "V4", force=True)
         state["music_built"] = 0
         rc, lines = run(out, "V4")
         m, by = look(out)
