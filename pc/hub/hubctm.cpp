@@ -87,6 +87,7 @@ struct HandOff {
     bool testOpen;              ///< SSX3_HUB_TEST's ctm:open asked (the Play tab opens the page)
     bool pageOpened;
     int saves;                  ///< SSX3_CTM_SAVE_TEST's dumps
+    int orderSeen;              ///< round K6: the lodge's order last shown on the career page (its done or refused)
 } gHo;
 
 /** The career files' cache: the save folder's pc/ctm (created on first use). @return it, or 0 */
@@ -300,6 +301,12 @@ void PcHubCtmFrame(void)
 int PcHubCtmHandingOff(void)
 {
     return gHo.pending || (gHo.step == kHanded && PcHubRacing());
+}
+
+/** Round K6 (the lodge, pc/hub/hublodge.cpp): career @p hash as cached (0: not there). */
+const PcCtmCareer* PcHubCtmCareerCached(const char* hash)
+{
+    return hash && hash[0] ? CachedCareer(hash) : 0;
 }
 
 int PcHubCtmRiderFrom(const char* hash, int character, PcHubCtmRider* out)
@@ -573,7 +580,7 @@ struct cPCHubCareer : public cFEState {
     }
 
     /** What the page shows (logged once per change: the tests read it). */
-    enum View { kViewStart, kViewLoading, kViewParked };
+    enum View { kViewStart, kViewLoading, kViewParked, kViewLodge };
 
     void logView(int v, const char* line)
     {
@@ -618,7 +625,7 @@ struct cPCHubCareer : public cFEState {
         }
         // the right column: what comes next
         float px = safe.x + safe.w - 560.0f + (1.0f - in) * 60.0f;
-        PcUiRect p = {px, 186.0f, 560.0f, 380.0f};
+        PcUiRect p = {px, 186.0f, 560.0f, 470.0f};
         PcUiPanel(p, in);
         int actions[4];
         const char* labels[4];
@@ -643,23 +650,64 @@ struct cPCHubCareer : public cFEState {
             PcUiText(p.x + 30.0f, p.y + p.h - 84.0f, 26.0f, PcUiAlpha(kPcUiMuted, in),
                      s.state == kPcHubCtmWaiting ? "Waiting for a server" : "Loading", 0);
         } else if (s.known && s.state == kPcHubCtmParked) {
-            logView(kViewParked, "parked");
-            PcUiText(p.x + 30.0f, p.y + 30.0f, 22.0f, PcUiAlpha(kPcUiSmall, in), "PAUSED", kPcUiBold);
+            // round K6: at a lodge's door, Enter the lodge first; Continue rides on past the station
+            const bool lodge = s.stationLocation >= 0 && s.stationArg == 4;
+            const bool checking = s.orderState == kPcHubCtmOrderRunning;
+            logView(lodge ? kViewLodge : kViewParked, lodge ? "parked at a lodge" : "parked");
+            PcUiText(p.x + 30.0f, p.y + 30.0f, 22.0f, PcUiAlpha(kPcUiSmall, in), lodge ? "LODGE" : "PAUSED",
+                     kPcUiBold);
             PlaceName(s.nextLocation, kPcHubCtmWorld, line, sizeof line);
             PcUiText(p.x + 30.0f, p.y + 62.0f, 40.0f, PcUiAlpha(kPcUiWhite, in), line, 0);
-            PcUiRect b1 = {p.x + 30.0f, p.y + 160.0f, p.w - 60.0f, 64.0f};
-            PcUiItemState st = PcHubUiButton("cont", b1, "Continue", kPcUiDefault, "Ride on from here.", true, in);
-            if (st.activated && !mReq) {
+            float by = p.y + 160.0f;
+            PcUiItemState st;
+            bool enter = false;
+            if (lodge) {
+                PcUiRect b0 = {p.x + 30.0f, by, p.w - 60.0f, 64.0f};
+                st = PcHubUiButton("lodge", b0, "Enter the lodge", kPcUiDefault, "Gear and attributes.", true, in);
+                enter = (st.activated || PcHubLodgeTakeTestOpen()) && !mReq && !checking;
+                by += 80.0f;
+            }
+            if (enter) {
+                char why[120];
+                sound(cUISoundInterface::kMenuSelect);
+                cUIState* next = PcHubLodgeOpen(mpEngine, why, sizeof why);
+                if (next) {
+                    HostLog("hub", "ui: career: enter the lodge");
+                    go(next);
+                } else {
+                    HostLog("hub", "ui: career: the lodge did not open (%s)", why);
+                    error("The lodge", why);
+                }
+            }
+            PcUiRect b1 = {p.x + 30.0f, by, p.w - 60.0f, 64.0f};
+            st = PcHubUiButton("cont", b1, "Continue", lodge ? 0 : kPcUiDefault, "Ride on from here.", !lodge, in);
+            if (st.activated && !mReq && !checking) {
                 sound(cUISoundInterface::kMenuSelect);
                 mReq = PcHubCtmContinue();
                 HostLog("hub", "ui: career: continue (request %d)", mReq);
             }
-            PcUiRect b2 = {p.x + 30.0f, p.y + 240.0f, p.w - 60.0f, 64.0f};
+            by += 80.0f;
+            PcUiRect b2 = {p.x + 30.0f, by, p.w - 60.0f, 64.0f};
             st = PcHubUiButton("end", b2, "End session", 0, "Your progress is kept.", false, in);
             if (st.activated && !mReq) {
                 sound(cUISoundInterface::kMenuSelect);
                 mReq = PcHubCtmEnd();
                 HostLog("hub", "ui: career: end (request %d)", mReq);
+            }
+            // the lodge's order: checked by the hub (a spinner), then in (the card shows the new record) or refused
+            if (checking) {
+                PcUiSpinner(p.x + p.w - 70.0f, p.y + p.h - 50.0f, 22.0f);
+                PcUiText(p.x + 30.0f, p.y + p.h - 64.0f, 24.0f, PcUiAlpha(kPcUiMuted, in), "Checking your order", 0);
+            } else if (s.orderState == kPcHubCtmOrderDone) {
+                PcUiText(p.x + 30.0f, p.y + p.h - 64.0f, 24.0f, PcUiAlpha(kPcUiSoft, in), "Order complete", 0);
+            }
+            if (s.orderId != gHo.orderSeen && (s.orderState == kPcHubCtmOrderDone
+                                            || s.orderState == kPcHubCtmOrderRefused)) {
+                gHo.orderSeen = s.orderId;
+                HostLog("hub", "ui: career: order %d %s%s%s", s.orderId, s.orderState == kPcHubCtmOrderDone ? "done"
+                        : "refused", s.orderWhy[0] ? ": " : "", s.orderWhy);
+                if (s.orderState == kPcHubCtmOrderRefused)
+                    error("Order refused", s.orderWhy[0] ? s.orderWhy : "The lodge's order was refused.");
             }
         } else {
             logView(kViewStart, "start");

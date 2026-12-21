@@ -80,6 +80,7 @@
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/input.h"
 #include "../hub/hub.h"
+#include "../ctm/shop.h"
 #include "format.h"
 #include "marathon.h"
 #include "race.h"
@@ -1036,6 +1037,7 @@ void PinBootProfiles(const char* where)
                 fwrite(sBootProfiles, 1, n, f) == n && fclose(f) == 0 ? "ok" : (fclose(f), "failed"));
     }
     PcCtmBootJob(sBootProfiles);            // round K4: SSX3_CTM_NEW_CAREER, the hub's new career (pc/ctm; exits)
+    PcCtmShopJob(sBootProfiles);            // round K6: SSX3_CTM_SHOP, the hub's shop job (pc/ctm/shop.cpp; exits)
 }
 
 /** Reads SSX3_RACE once, at the first front-end frame. */

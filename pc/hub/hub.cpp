@@ -1260,7 +1260,9 @@ void TestRules(const char* text, PcHubLobbySettings* s)
  * runs while a segment's hand-off is under way: the hub is not pumped during the segment itself), ctm:wait:STATE
  * (until the session's state is STATE: none, waiting, starting, running, ending, parked or ended; none matches ended
  * too), ctm:segments:N (until N segments came back to the front end in this process), ctm:save (the offline saves'
- * dump, SSX3_CTM_SAVE_TEST). @return true when done
+ * dump, SSX3_CTM_SAVE_TEST); round K6: ctm:lodge (the career page's Enter the lodge, at a lodge's door; its steps:
+ * SSX3_CTM_LODGE_TEST), ctm:order:STATE (until the lodge's last order is none, running, done or refused).
+ * @return true when done
  */
 bool CtmStep(Client& c, const char* step)
 {
@@ -1279,6 +1281,13 @@ bool CtmStep(Client& c, const char* step)
         return PcHubCtmSegmentsBack() >= atoi(step + 13);
     if (!strcmp(step, "ctm:save"))
         return PcHubCtmSaveDump("SSX3_HUB_TEST"), true;
+    if (!strcmp(step, "ctm:lodge"))                 // round K6: the career page's Enter the lodge
+        return PcHubLodgeTestOpen();
+    if (!strncmp(step, "ctm:order:", 10)) {         // round K6: until the lodge's last order is STATE
+        static const char* const kOrder[] = {"none", "running", "done", "refused"};
+        int st = s.known && s.orderState >= 0 && s.orderState <= kPcHubCtmOrderRefused ? s.orderState : 0;
+        return !strcmp(step + 10, kOrder[st]);
+    }
     if (c.testReq && c.testReplied) {
         HostLog("hub", "SSX3_HUB_TEST: %s: %s", step, c.testError ? PcHubErrorText(c.testError) : "done");
         c.testReq = 0;
@@ -1869,6 +1878,16 @@ int PcHubCtmContinueAt(int location)
     return Send(r);
 }
 int PcHubCtmEnd(void) { return Simple(kPcHubReqCtmEnd); }
+int PcHubCtmOrder(const char* json)
+{
+    static PcHubRequest r;                      // (2 KB of body: not on the stack)
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqCtmOrder;
+    if (!json || strlen(json) >= sizeof r.order)
+        return 0;
+    snprintf(r.order, sizeof r.order, "%s", json);
+    return Send(r);
+}
 int PcHubCtmActive(void)
 {
     const PcHubCtm& s = Get().ctm_;

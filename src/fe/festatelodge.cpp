@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "pc_hook.h"
 #include "be/beinterface.h"
 #include "fe/fepopupconfirm.h"
 #include "fe/festateprofile.h"
@@ -133,6 +134,7 @@ void cFEStateLodge::onWidgetCreate(cUIThing* w)
         }
         cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_TITLELodgePeak3));
     }
+    PC_HOOK(ctm_lodge_item, this, w);
 }
 #endif
 
@@ -174,6 +176,9 @@ extern char str_TransitionOut_b[];
 void cFEStateLodge::onWidgetEvent(cUIThing* w, unsigned int event)
 {
     if (((char*)w) == 0) {
+        return;
+    }
+    if (PC_HOOK_HANDLED(ctm_lodge, this, w, event)) {
         return;
     }
     if (event != cUIState::kONNEXT) {

@@ -172,6 +172,9 @@ cUIState* PcHubNewPlay(cUIEngine* engine, int focus);
  * End, and the loading card between a session's segments (hub_return opens it while a session is on).
  */
 cUIState* PcHubNewCareer(cUIEngine* engine);
+/** Round K6 (pc/hub/hublodge.cpp): the game's lodge on a scratch copy of the session's career (parked at a lodge's
+ *  door). @return the lodge's state to push, or 0 with @p why (the career page's popup) */
+cUIState* PcHubLodgeOpen(cUIEngine* engine, char* why, int whySize);
 /** Round RP3: PcHubNewHub's focus for the Replays tab (the pc/ui hub's; H1's pages open on Play). */
 enum { kPcHubFocusReplays = 7 };
 

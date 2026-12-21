@@ -28,6 +28,7 @@ typedef struct PcCtmDesc {
     unsigned int recSet;                            ///< a bit per slot with a career_rec line
     unsigned char rec[kPcCtmSlots][kPcCtmHashBytes];    ///< each human's career hash
     int commitTicks;                                ///< career_commit (0: the default)
+    int skipCmd, skipLocation;                      ///< round K6: career_skip_station <cmd> <location> (cmd 0: none)
 } PcCtmDesc;
 
 struct PcRaceDesc;
@@ -97,6 +98,19 @@ void PcCtmBootJob(const unsigned char* profile0);
 int PcCtmHoldsAbsent(const struct PcRaceDesc* d);
 /** Round K4: a career world segment's descriptor start point (its "start": -1 the game's, -2 a course's bottom). */
 int PcCtmStartPoint(void);
+/**
+ * Round K6 (pc/net/freeride.cpp, a world's station command): 1 when this station command passes without a boundary:
+ * the descriptor's career_skip_station names it (the rider rode on from that station's menu: the hub's Continue) and
+ * it is the segment's first such command, before race tick kPcCtmStationSkipTicks. Simulation state (the rollback's).
+ */
+int PcCtmStationSkip(int cmd, int location);
+enum { kPcCtmStationSkipTicks = 1800 };
+/**
+ * Round K6: career @p c's ten records into profile @p p (0-2) as a segment pins them (each record's bolt map pointer
+ * kept, its visible flags restored), refused when a record does not fit this disc's records there (another disc or
+ * build). @return 1, or 0 with @p err set
+ */
+int PcCtmPinRecords(int p, const struct PcCtmCareer* c, char* err, int errSize);
 /** Round K5: profile @p profile's record of character @p character (0xF88 bytes) while a segment's careers are
  *  pinned (the career menus and the loading card read the online record there), else 0. */
 const unsigned char* PcCtmRecordNow(int profile, int character);

@@ -1305,6 +1305,17 @@ struct HttpBackend : public PcHubBackend {
         } else {
             c.nextLocation = -1;
         }
+        int st = d.get(o, "station");           // round K6: parked at a station; the lodge's last order
+        c.stationLocation = st >= 0 && d.n[st].type == Node::kObj ? d.num(st, "location", -1) : -1;
+        c.stationArg = c.stationLocation >= 0 ? d.num(st, "arg", 0) : 0;
+        int od = d.get(o, "order");
+        if (od >= 0 && d.n[od].type == Node::kObj) {
+            c.orderId = d.num(od, "id", 0);
+            d.str(od, "state", word, sizeof word);
+            c.orderState = !strcmp(word, "running") ? kPcHubCtmOrderRunning : !strcmp(word, "done")
+                ? kPcHubCtmOrderDone : !strcmp(word, "refused") ? kPcHubCtmOrderRefused : kPcHubCtmOrderNone;
+            d.str(od, "why", c.orderWhy, sizeof c.orderWhy);
+        }
         int sg = d.get(o, "segment");
         if (sg < 0 || d.n[sg].type != Node::kObj)
             return;
@@ -2711,6 +2722,10 @@ struct HttpBackend : public PcHubBackend {
         case kPcHubReqCtmEnd:
             method = "DELETE", hasBody = false;
             snprintf(path, sizeof path, "/v1/career/session");
+            break;
+        case kPcHubReqCtmOrder:             // round K6 (the lodge's JSON: numbers and a hex hash, nothing to escape)
+            snprintf(path, sizeof path, "/v1/career/orders");
+            snprintf(body, sizeof body, "%s", r.order[0] == '{' ? r.order : "{}");
             break;
         case kPcHubReqCareerFile: {         // (a hash keeps to hex digits: nothing to escape)
             method = "GET", hasBody = false;

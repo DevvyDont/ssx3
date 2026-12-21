@@ -175,7 +175,8 @@ enum PcHubRequestKind {
     kPcHubReqCtmSession,        ///< GET /v1/career/session
     kPcHubReqCtmContinue,       ///< POST /v1/career/session/continue {} (a parked session's next segment)
     kPcHubReqCtmEnd,            ///< DELETE /v1/career/session (the session ends after its segment's end commit)
-    kPcHubReqCareerFile         ///< GET /v1/career/file?hash=H (career) into file (written whole, then renamed)
+    kPcHubReqCareerFile,        ///< GET /v1/career/file?hash=H (career) into file (written whole, then renamed)
+    kPcHubReqCtmOrder           ///< round K6 (HUB.md 75): POST /v1/career/orders (order: the body, built by the lodge)
 };
 
 /** Round H5: where the sign-in page signs in (POST /v1/auth/device's provider). */
@@ -1069,6 +1070,7 @@ struct PcHubEvent {
 };
 
 /** A request as the back end sees it. */
+enum { kPcHubOrderMax = 2048 };  ///< round K6: a lodge order's body (JSON), at most
 struct PcHubRequest {
     int id;
     int kind;                   ///< PcHubRequestKind
@@ -1096,6 +1098,7 @@ struct PcHubRequest {
                                 ///< party_open (-1: kept)
     char replay[12];            ///< round RP3: the kPcHubReqReplay* calls' code (8 characters, capitals)
     char career[65];            ///< round K5: kPcHubReqCareerFile's career hash (64 hex digits)
+    char order[kPcHubOrderMax]; ///< round K6: kPcHubReqCtmOrder's body (pc/hub/hublodge.cpp's JSON)
     char file[512];             ///< round RP3: kPcHubReqReplayLog: the file the log goes to (UTF-8)
 };
 
@@ -1146,7 +1149,15 @@ struct PcHubCtm {
     // parked
     int nextKind, nextLocation, nextStart;
     char why[100];
+    // round K6: parked at a station (the world scripts' UserSelect: 4 a lodge's door, 3 a station's DJ; HUB.md 75)
+    int stationLocation;        ///< -1: not at a station
+    int stationArg;
+    int orderId;                ///< the lodge's last order (0: none)
+    int orderState;             ///< PcHubCtmOrderState
+    char orderWhy[160];         ///< a refused order's reason (the shop job's)
 };
+/** Round K6: a lodge order's states (the session's `order`). */
+enum PcHubCtmOrderState { kPcHubCtmOrderNone = 0, kPcHubCtmOrderRunning, kPcHubCtmOrderDone, kPcHubCtmOrderRefused };
 
 /** Where a back end puts what it has for the client (main thread, during pump). */
 struct PcHubSink {
@@ -1841,6 +1852,18 @@ int PcHubCtmContinue(void);
 int PcHubCtmContinueAt(int location);
 /** DELETE /v1/career/session. @return the request id */
 int PcHubCtmEnd(void);
+/** Round K6 (pc/hub/hublodge.cpp): 1 while the online lodge is up (the offline profile put aside). */
+int PcHubLodgeOn(void);
+/** Each frame (host/plat/cheats.cpp PlatCheatsFrame: no hub page pumps while the lodge is up): the online lodge's
+ *  test steps (SSX3_CTM_LODGE_TEST). */
+void PcHubLodgeFrame(void);
+/** SSX3_HUB_TEST's ctm:lodge: the career page opens the lodge. @return 1 once it opened */
+int PcHubLodgeTestOpen(void);
+/** The career page: 1 once after ctm:lodge asked (it opens the lodge as its Enter the lodge would). */
+int PcHubLodgeTakeTestOpen(void);
+/** Round K6: POST /v1/career/orders with body @p json (the lodge's order, pc/hub/hublodge.cpp). @return the request id,
+ *  0 when it does not fit */
+int PcHubCtmOrder(const char* json);
 /** 1 while a CTM session is on for this player (waiting, starting, running, ending or parked). */
 int PcHubCtmActive(void);
 /** 1 while the CTM hand-off waits for or starts a segment (the career page shows the loading card). */

@@ -21,7 +21,8 @@ enum {
 enum PcCtmKind {
     kPcCtmKindCareer = 0,           ///< a career: what the hub stores and names in a descriptor (or a new one)
     kPcCtmKindCommit = 1,           ///< a segment's commit at a commit tick (every few minutes)
-    kPcCtmKindEnd = 2               ///< a segment's last commit, at its end
+    kPcCtmKindEnd = 2,              ///< a segment's last commit, at its end
+    kPcCtmKindShopFile = 3          ///< round K6: a shop job's result (pc/ctm/shop.h kPcCtmKindShop), its base the order's
 };
 
 /**

@@ -18763,12 +18763,48 @@ class CareerStore:
         return {"seq": seq, "kind": kind, "hash": h, "delta": delta, "commit": c["seq"]}, ""
 
 
+    def shop(self, account_id, base, character, data, run_key):
+        """Round K6: a shop job's result DATA (a career file of kind 3) into ACCOUNT_ID's career: refused unless it
+        parses (its hash holds), is a shop result for CHARACTER made on BASE, and the career is still at BASE (no
+        segment or other order moved it). @return (dict: seq, hash, delta; "") or (None, why)"""
+        CR = career_rec()
+        try:
+            c = CR.parse(data)
+        except ValueError as e:
+            return None, f"not a career file ({e})"
+        if c["kind"] != 3:
+            return None, f"not a shop result (kind {c['kind']})"
+        if c["base"].hex() != base or c["character"] != character:
+            return None, f"made on {c['base'].hex()[:12]} for character {c['character']}, the order's {base[:12]} " \
+                         f"{character}"
+        ext, h, now = data[CR.HEADER + CR.CAREER:], c["hash"].hex(), time.time()
+        summ = self.summary_json(c["records"], c["ext"])
+        with self.mu, self.tx():
+            row = self.db.execute("SELECT seq, hash, summary FROM careers WHERE account_id = ?",
+                                  (account_id,)).fetchone()
+            if row is None:
+                return None, "no career"
+            if row["hash"] != base:
+                return None, f"the career is at {row['hash'][:12]}, the order was made on {base[:12]}"
+            delta = career_delta(json.loads(row["summary"]), json.loads(summ), character)
+            seq = row["seq"] + 1
+            self.db.execute("INSERT INTO career_commits (account_id, seq, run_key, kind, character, hash_before, "
+                            "hash_after, delta, at) VALUES (?, ?, ?, 'shop', ?, ?, ?, ?, ?)",
+                            (account_id, seq, run_key, character, row["hash"], h, json.dumps(delta, sort_keys=True),
+                             now))
+            self.keep_blob(h, c["records"] + ext, now)
+            self.db.execute("UPDATE careers SET records = ?, ext = ?, seq = ?, hash = ?, summary = ?, updated_at = ? "
+                            "WHERE account_id = ?", (c["records"], ext, seq, h, summ, now, account_id))
+        return {"seq": seq, "hash": h, "delta": delta}, ""
+
+
 class CtmSegment:
     """Round K4: one segment of a CTM session: its server on the session's CTM port, its descriptor and career, the
     watch on its log (commits stored as they come, the boundary, the career's location), its outcome at the exit."""
 
-    def __init__(self, sess, kind, location, start):
+    def __init__(self, sess, kind, location, start, skip=None):
         sess.number += 1
+        self.skip = skip                        # round K6: (UserSelect cmd, location): career_skip_station
         self.sess, self.kind, self.location, self.start, self.number = sess, kind, location, start, sess.number
         self.port = sess.port
         self.server, self.bind = f"{ARGS.race_addr}:{self.port}", f"{ARGS.race_bind}:{self.port}"
@@ -18792,6 +18828,8 @@ class CtmSegment:
                       "rider_streams 1", "stats_max 0", "freeride 1", f"start {self.start}", "session 0", "finish 0",
                       "end 0", "career 1", f"career_rec 0 {self.start_hash}", f"career_commit {ARGS.ctm_commit}",
                       f"slot 0 ctrl 0 char {self.character} cheat 0 map 0 flags 0x02 camera 0 aux 0 name {name}"]
+            if self.skip:
+                lines.append("career_skip_station %d %d" % self.skip)
         else:                   # a career Race (round K3: path 0, one human and 5 AI, no rules; intro 1, as K3 needs)
             lines += ["mode 0", "event 0", "difficulty 0", "race_time 0", "bam 1", "humans 1", "mission 0", "ai 5",
                       "riders 6", "gates 0 1 2 3 4 5", "players 0 1 2 3 4 5", f"seed 0x{self.seed:08x}", "intro 1",
@@ -19018,6 +19056,7 @@ class CtmSession:
         self.state, self.port, self.number, self.hash = "waiting", None, 0, None
         self.segments, self.cur, self.next, self.why = [], None, None, ""
         self.started, self.leaving = time.time(), False
+        self.station, self.order, self.orders = None, None, 0     # round K6: parked at a station; the last order
 
     def json(self):
         out = {"id": self.id, "state": "ending" if self.leaving and self.state == "running" else self.state,
@@ -19027,6 +19066,10 @@ class CtmSession:
             out["next"] = dict(self.next)
         if self.why:
             out["why"] = self.why
+        if self.station is not None:
+            out["station"] = dict(self.station)
+        if self.order is not None:
+            out["order"] = dict(self.order)
         return out
 
     def begin(self):
@@ -19056,14 +19099,15 @@ class CtmSession:
     def go(self):
         """Under LOCK: the next segment's server (self.next) on the session's port."""
         n, self.next = self.next, None
-        self.state, self.why = "running", ""
-        self.cur = CtmSegment(self, n["kind"], n["location"], n["start"])
+        self.state, self.why, self.station, self.order = "running", "", None, None
+        self.cur = CtmSegment(self, n["kind"], n["location"], n["start"], n.get("skip"))
         self.segments.append(self.cur)
         threading.Thread(target=self.cur.run, daemon=True).start()
 
-    def park(self, why, nxt):
-        """Under LOCK: no segment until the player continues (POST /v1/career/session/continue); the port goes back."""
-        self.state, self.why, self.next = "parked", why, nxt
+    def park(self, why, nxt, station=None):
+        """Under LOCK: no segment until the player continues (POST /v1/career/session/continue); the port goes back.
+        Round K6: STATION ({location, arg}: the world scripts' UserSelect, 4 a lodge door) opens the lodge's orders."""
+        self.state, self.why, self.next, self.station = "parked", why, nxt, station
         ctm_port_give(self)
         log(f"ctm {self.id}: parked ({why}); next: {nxt['kind']} at location {nxt['location']}")
         S.push(self.acc, "career.session", {"session": self.json()})
@@ -19107,6 +19151,8 @@ class CtmSession:
                 return self.end("the player's Quit")
             elif kind == "event":
                 return self.park(f"the event at location {loc} comes with a later round", here)
+            elif kind == "station":
+                return self.park("a station's menu", here, {"location": loc, "arg": arg})
             else:
                 return self.park({"station": "a station's menu", "pause": "a long pause", "drop": "the rider dropped",
                                   "hub": "the hub's end"}.get(kind, f"the segment ended ({kind})"), here)
@@ -19201,41 +19247,13 @@ def ctm_new_career_job(ident):
     """The server with SSX3_CTM_NEW_CAREER in a folder of its own (sandboxed as a race server). @return (career file
     bytes, "") or (None, why)"""
     d = os.path.join(ARGS.runs, "ctm_new_career" + time.strftime("_%Y%m%d-%H%M%S"))
-    os.makedirs(os.path.join(d, "server"), exist_ok=True)
-    with open(os.path.join(d, "race.txt"), "w", newline="\n") as f:     # (read, not raced: the job exits first)
-        f.write("ssx3race 1\nlocation 0\npath 2\nmode 0\nevent 0\ndifficulty 0\nrace_time 0\nbam 1\nhumans 1\n"
-                "mission 0\nai 0\nriders 1\ngates 0 1 2 3 4 5\nplayers 0 1 2 3 4 5\nseed 0x00000001\nintro 0\n"
-                "rider_streams 1\nstats_max 1\nslot 0 ctrl 0 char 4 cheat 0 map 0 flags 0x02 camera 0 aux 0 name "
-                + "0" * 24 + "\n")
-    env = dict(os.environ)
-    env.update({"SSX3_RACE": os.path.join(d, "race.txt"), "SSX3_HIDDEN": "1", "SSX3_AUDIO": "null",
-                "SSX3_GFX": "null", "SSX3_MOVIES": "0", "SSX3_INTRO_MOVIES": "0",
-                "SSX3_SAVE_DIR": os.path.join(d, "server"), "SSX3_SETTINGS": os.path.join(d, "server", "settings.ini"),
-                "SSX3_CRASH_DIR": d, "SSX3_CTM_NEW_CAREER": os.path.join(d, "new.ssx3car")})
-    for k in [k for k in env if k.startswith(("DISCORD_", "SSX3_NET_", "SSX3_CTM_TEST")) or k in
-              ("SSX3_SERVER", "SSX3_CONNECT", "SSX3_DEDICATED", "SSX3_CAREER_DIR", "SSX3_CAREER_OUT")]:
-        env.pop(k)
-    for kv in ARGS.server_env:
-        k, _, v = kv.partition("=")
-        env[k] = v
-    argv = [ARGS.exe]
-    if ARGS.sandbox:
-        ro = [os.path.dirname(os.path.abspath(env["SSX3_ISO"]))] if env.get("SSX3_ISO") else []
-        argv = [sys.executable, "-I", ARGS.sandbox, "--race", d] + [x for p in ro + ARGS.sandbox_ro
-                                                                     for x in ("--ro", p)] \
-            + (["--optional"] if ARGS.sandbox_optional else []) + ["--", ARGS.exe]
     t0 = time.monotonic()
-    try:
-        r = subprocess.run(argv, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
-                           cwd=os.path.dirname(ARGS.exe), timeout=120)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return None, f"the new career job did not run ({type(e).__name__})"
-    text = r.stderr.decode("ascii", "replace")
-    with open(os.path.join(d, "server.log"), "w") as f:
-        f.write(text)
+    code, text = ctm_job(d, {"SSX3_CTM_NEW_CAREER": os.path.join(d, "new.ssx3car")})
+    if code is None:
+        return None, f"the new career job did not run ({text})"
     m = re.search(r"\[ctm\] new career ([0-9a-f]{64}) file ", text)
-    if r.returncode != 0 or not m:
-        return None, f"the new career job failed (exit {r.returncode}; see {d}/server.log)"
+    if code != 0 or not m:
+        return None, f"the new career job failed (exit {code}; see {d}/server.log)"
     try:
         with open(os.path.join(d, "new.ssx3car"), "rb") as f:
             data = f.read(1 << 20)
@@ -19254,6 +19272,136 @@ def ctm_new_career_job(ident):
     log(f"ctm: the new career job made {m.group(1)[:12]} in {time.monotonic() - t0:.1f} s"
         + (" (the totals kept)" if totals else " (no totals line)"))
     return data, ""
+
+
+def ctm_order_check(body, sess):
+    """Round K6: an order's shape (POST /v1/career/orders {character, base, attributes: 7 counts, buy: item ids, worn?:
+    the worn set}); the shop job checks what it buys. @return (order, "") or (None, why)"""
+    if not isinstance(body, dict):
+        return None, "an object"
+    ch, base = body.get("character"), body.get("base")
+    attrs, buy, worn = body.get("attributes", [0] * 7), body.get("buy", []), body.get("worn")
+
+    def ints(v, lo, hi, most):
+        return isinstance(v, list) and len(v) <= most and all(isinstance(x, int) and not isinstance(x, bool)
+                                                              and lo <= x <= hi for x in v)
+    if not isinstance(ch, int) or ch != sess.character:
+        return None, "character: the session's rider"
+    if not isinstance(base, str) or not re.fullmatch(r"[0-9a-f]{64}", base):
+        return None, "base: the career's hash (64 hex digits)"
+    if not ints(attrs, 0, 50, 7) or len(attrs) != 7:
+        return None, "attributes: 7 counts, 0-50"
+    if not ints(buy, 0, 65535, 600) or len(set(buy)) != len(buy):
+        return None, "buy: item ids, 0-65535, each once, at most 600"
+    if worn is not None and (not ints(worn, 0, 65535, 128) or len(set(worn)) != len(worn)):
+        return None, "worn: item ids, 0-65535, each once, at most 128"
+    if not any(attrs) and not buy and worn is None:
+        return None, "nothing ordered"
+    return {"character": ch, "base": base, "attributes": attrs, "buy": buy, "worn": worn}, ""
+
+
+def ctm_job(d, extra, timeout=120):
+    """Rounds K4 / K6: the release's server as a one-shot job in folder D (sandboxed as a race server): a descriptor
+    it reads but never races (the job exits at the boot's profile copy), EXTRA's variables. Not under LOCK.
+    @return (exit code, its log), or (None, why it did not run)"""
+    os.makedirs(os.path.join(d, "server"), exist_ok=True)
+    with open(os.path.join(d, "race.txt"), "w", newline="\n") as f:     # (read, not raced: the job exits first)
+        f.write("ssx3race 1\nlocation 0\npath 2\nmode 0\nevent 0\ndifficulty 0\nrace_time 0\nbam 1\nhumans 1\n"
+                "mission 0\nai 0\nriders 1\ngates 0 1 2 3 4 5\nplayers 0 1 2 3 4 5\nseed 0x00000001\nintro 0\n"
+                "rider_streams 1\nstats_max 1\nslot 0 ctrl 0 char 4 cheat 0 map 0 flags 0x02 camera 0 aux 0 name "
+                + "0" * 24 + "\n")
+    env = dict(os.environ)
+    env.update({"SSX3_RACE": os.path.join(d, "race.txt"), "SSX3_HIDDEN": "1", "SSX3_AUDIO": "null",
+                "SSX3_GFX": "null", "SSX3_MOVIES": "0", "SSX3_INTRO_MOVIES": "0",
+                "SSX3_SAVE_DIR": os.path.join(d, "server"), "SSX3_SETTINGS": os.path.join(d, "server", "settings.ini"),
+                "SSX3_CRASH_DIR": d})
+    for k in [k for k in env if k.startswith(("DISCORD_", "SSX3_NET_", "SSX3_CTM_")) or k in
+              ("SSX3_SERVER", "SSX3_CONNECT", "SSX3_DEDICATED", "SSX3_CAREER_DIR", "SSX3_CAREER_OUT")]:
+        env.pop(k)
+    for kv in ARGS.server_env:
+        k, _, v = kv.partition("=")
+        env[k] = v
+    env.update(extra)
+    argv = [ARGS.exe]
+    if ARGS.sandbox:
+        ro = [os.path.dirname(os.path.abspath(env["SSX3_ISO"]))] if env.get("SSX3_ISO") else []
+        argv = [sys.executable, "-I", ARGS.sandbox, "--race", d] + [x for p in ro + ARGS.sandbox_ro
+                                                                     for x in ("--ro", p)] \
+            + (["--optional"] if ARGS.sandbox_optional else []) + ["--", ARGS.exe]
+    try:
+        r = subprocess.run(argv, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
+                           cwd=os.path.dirname(ARGS.exe), timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, type(e).__name__
+    text = r.stderr.decode("ascii", "replace")
+    with open(os.path.join(d, "server.log"), "w") as f:
+        f.write(text)
+    return r.returncode, text
+
+
+CTM_SHOP_OK_RE = re.compile(r"\[ctm\] shop ok base ([0-9a-f]{64}) hash ([0-9a-f]{64}) file (\S+) ")
+CTM_SHOP_REFUSED_RE = re.compile(r"\[ctm\] shop refused: (.*)")
+
+
+def ctm_shop(sess, order, n):
+    """Round K6, the shop job (CTM3_TECH.md 5.5): the release's server with SSX3_CTM_SHOP applies ORDER (number N of
+    SESS) to the stored career through the game's own functions behind the store's checks, or refuses it whole; the
+    result is stored as a commit of kind shop on the career's hash. Not under LOCK (the job runs seconds)."""
+    t0 = time.monotonic()
+    d = os.path.join(ARGS.runs, f"ctm{sess.id}_shop{n:02d}" + time.strftime("_%Y%m%d-%H%M%S"))
+    careers, out = os.path.join(d, "careers"), os.path.join(d, "out")
+    os.makedirs(careers, exist_ok=True)
+    os.makedirs(out, exist_ok=True)
+    data = CTM.store.file(order["base"])
+    state, why, done = "refused", "", None
+    if data is None:
+        why = "the career is not stored"
+    else:
+        with open(os.path.join(careers, order["base"] + ".ssx3car"), "wb") as f:
+            f.write(data)
+        lines = ["ssx3shop 1", f"base {order['base']}", f"character {order['character']}",
+                 f"station {sess.station['location']}"]
+        lines += [f"attribute {a} {k}" for a, k in enumerate(order["attributes"]) if k]
+        lines += [f"buy {i}" for i in order["buy"]]
+        if order["worn"] is not None:
+            lines.append("worn " + " ".join(str(i) for i in order["worn"]))
+        with open(os.path.join(d, "order.txt"), "w", newline="\n") as f:
+            f.write("\n".join(lines) + "\n")
+        code, text = ctm_job(d, {"SSX3_CTM_SHOP": os.path.join(d, "order.txt"), "SSX3_CAREER_DIR": careers,
+                                 "SSX3_CAREER_OUT": out})
+        m, r = (CTM_SHOP_OK_RE.search(text), CTM_SHOP_REFUSED_RE.search(text)) if code is not None else (None, None)
+        if code is None:
+            why = f"the shop job did not run ({text})"
+        elif code == 0 and m and m.group(1) == order["base"] \
+                and os.path.dirname(os.path.abspath(m.group(3))) == os.path.abspath(out):
+            try:
+                with open(m.group(3), "rb") as f:
+                    result = f.read(1 << 20)
+                got = career_rec().parse(result)["hash"].hex()
+            except (OSError, ValueError) as e:
+                result, got = None, f"({e})"
+            if got != m.group(2):
+                why = "the shop job's file is not the one it logged"
+            else:
+                done, why = CTM.store.shop(sess.acc.id, order["base"], order["character"], result,
+                                           os.path.basename(d))
+                state = "done" if done else "refused"
+        elif r:
+            why = r.group(1).strip()
+        else:
+            why = f"the shop job failed (exit {code}; see {d}/server.log)"
+    with LOCK:
+        if sess.order is None or sess.order.get("id") != n:
+            return
+        sess.order = {"id": n, "state": state}
+        if done:
+            sess.hash = done["hash"]
+            sess.order.update(hash=done["hash"], delta=done["delta"])
+        else:
+            sess.order["why"] = why
+        log(f"ctm {sess.id}: order {n} {state} in {time.monotonic() - t0:.1f} s"
+            + (f": {done['hash'][:12]} {done['delta']}" if done else f": {why}"))
+        S.push(sess.acc, "career.session", {"session": sess.json()})
 
 
 def ctm_route(method, p, acc, body):
@@ -19288,9 +19436,30 @@ def ctm_route(method, p, acc, body):
         return {"session": sess.json()}
     if p == ["v1", "career", "session"] and method == "GET":
         return {"session": sess.json() if sess is not None else None}
+    if p == ["v1", "career", "orders"] and method == "POST":
+        if sess is None or sess.state != "parked" or sess.station is None or sess.station.get("arg") != 4 \
+                or not 17 <= sess.station.get("location", -1) <= 21:
+            raise Fail(409, "not_at_lodge", "The lodge opens at a lodge's door.")
+        if sess.order is not None and sess.order.get("state") == "running":
+            raise Fail(409, "order_running", "Your last order is still being checked.")
+        if S.maintenance:
+            raise Fail(503, "maintenance", S.maintenance)
+        order, why = ctm_order_check(body, sess)
+        if order is None:
+            raise Fail(400, "bad_request", why)
+        if order["base"] != sess.hash:
+            raise Fail(409, "stale", "Your career changed since the lodge opened.")
+        sess.orders += 1
+        sess.order = {"id": sess.orders, "state": "running"}
+        log(f"ctm {sess.id}: order {sess.orders}: {len(order['buy'])} item(s), {sum(order['attributes'])} attribute "
+            f"point(s), worn {'set' if order['worn'] is not None else 'unchanged'}: the shop job")
+        threading.Thread(target=ctm_shop, args=(sess, order, sess.orders), daemon=True).start()
+        return {"session": sess.json()}
     if p == ["v1", "career", "session", "continue"] and method == "POST":
         if sess is None or sess.state != "parked":
             raise Fail(409, "not_parked", "No career session waits.")
+        if sess.order is not None and sess.order.get("state") == "running":
+            raise Fail(409, "order_running", "Your order is still being checked.")
         if S.maintenance:
             raise Fail(503, "maintenance", S.maintenance)
         loc, start = body.get("location", sess.next["location"]), body.get("start", sess.next["start"])
@@ -19298,7 +19467,10 @@ def ctm_route(method, p, acc, body):
                 or not -1 <= start <= 250:
             raise Fail(400, "bad_request", "location 0-21, start -1-250")
         sess.next = {"kind": "world", "location": loc, "start": start}
-        sess.state, sess.why = "waiting", ""
+        st = sess.station                       # round K6: ride on from a station's menu: past its door once
+        if st is not None and loc == st["location"] and start == -1:
+            sess.next["skip"] = (st["arg"], st["location"])
+        sess.state, sess.why, sess.station = "waiting", "", None
         CTM.queue.append(sess)
         ctm_pool_step()
         return {"session": sess.json()}
@@ -21468,6 +21640,32 @@ if env.get("SSX3_CTM_NEW_CAREER"):
     say("[ctm] totals peaks " + ",".join(["0"] * 22) + " collectibles " + ",".join(["10"] * 22)
         + " big_challenges " + ",".join(["4"] * 22))
     sys.exit(0)
+if env.get("SSX3_CTM_SHOP"):             # round K6: the shop job (made-up rules: $100 a point, $500 an item; 9999
+    order = open(env["SSX3_CTM_SHOP"]).read().splitlines()  # is another rider's)
+    base, ch = order[1].split()[1], int(order[2].split()[1])
+    recs = bytearray(CR.parse(open(os.path.join(env["SSX3_CAREER_DIR"], base + ".ssx3car"), "rb").read())["records"])
+    at = ch * CR.RECORD + 0xAC4
+    cash = struct.unpack_from("<i", recs, at)[0]
+    for ln in order[3:]:
+        k, *v = ln.split()
+        cost = 100 * int(v[1]) if k == "attribute" else 500 if k == "buy" else 0
+        if k == "buy" and v[0] == "9999":
+            say("[ctm] shop refused: item 9999: not this rider's gear")
+            sys.exit(4)
+        if cost > cash:
+            say("[ctm] shop refused: too little money")
+            sys.exit(4)
+        cash -= cost
+        if k == "attribute":
+            recs[ch * CR.RECORD + 0xBDF + int(v[0])] += int(v[1])
+    struct.pack_into("<i", recs, at, cash)
+    data = CR.build(bytes(recs), b"", 3, 1, -1, -1, ch, bytes.fromhex(base), 0)
+    path = os.path.join(env["SSX3_CAREER_OUT"], "shop-%s.ssx3car" % CR.parse(data)["hash"].hex()[:12])
+    with open(path, "wb") as f:
+        f.write(data)
+    say("[ctm] shop ok base %s hash %s file %s character %d; money $%d" % (base, CR.parse(data)["hash"].hex(), path,
+                                                                           ch, cash))
+    sys.exit(0)
 lines = open(env["SSX3_RACE"]).read().splitlines()
 desc = {ln.split(" ", 1)[0]: ln.split(" ", 1)[1] for ln in lines if " " in ln and not ln.startswith("slot ")}
 loc, world, start = int(desc["location"]), desc.get("freeride") == "1", int(desc.get("start", "-1"))
@@ -21526,8 +21724,8 @@ elif world and loc == 0 and not os.path.exists(marker):
 elif world and loc == 1:
     say("[ctm] boundary quit arg 0 location 1 ai_tick 50 race_tick 50")
     commit(2, 49, "boundary: Quit")
-else:
-    say("[ctm] boundary station arg 3 location %d ai_tick 50 race_tick 50" % loc)
+else:                                   # (round K6: a lodge's door at a station, as the first world's)
+    say("[ctm] boundary station arg 4 location %d ai_tick 50 race_tick 50" % (17 if loc == 0 else loc))
     commit(2, 49, "boundary: a station")
 '''
 
@@ -21691,6 +21889,54 @@ def career_self_test():  # noqa: C901
         check("continue: 200 (waiting for the port B holds)", st == 200)
         sb = wait(B, lambda s: s and s["state"] == "parked")
         check("B's session parks (its world 17 -> 0 -> event ... crash marker set: a station)", sb is not None)
+        # round K6: the lodge's orders (B parked at a station; the stand-in's shop: $100 a point, $500 an item)
+        check(f"B parked at a station: the session says so ({sb and sb.get('station')})",
+              sb is not None and sb.get("station") == {"location": 17, "arg": 4})
+        hb = sb["career"] if sb else ""
+        money0 = CTM.store.row(B.id) and json.loads(CTM.store.row(B.id)["summary"])["characters"]["allegra"]["money"]
+        good = {"character": 2, "base": hb, "attributes": [1, 0, 0, 0, 0, 0, 0], "buy": [77]}
+        check("an order from A (not at a station): 409 not_at_lodge",
+              call(A, "POST", "/v1/career/orders", dict(good, character=4))[1].get("error") == "not_at_lodge")
+        check("an order for another rider: 400", call(B, "POST", "/v1/career/orders", dict(good, character=3))[0]
+              == 400)
+        check("an order on another career: 409 stale",
+              call(B, "POST", "/v1/career/orders", dict(good, base="ab" * 32))[1].get("error") == "stale")
+        check("an empty order: 400", call(B, "POST", "/v1/career/orders", dict(good, attributes=[0] * 7, buy=[]))[0]
+              == 400)
+        check("an order buying an item twice: 400", call(B, "POST", "/v1/career/orders", dict(good, buy=[5, 5]))[0]
+              == 400)
+        check("negative points: 400", call(B, "POST", "/v1/career/orders",
+                                           dict(good, attributes=[-1, 0, 0, 0, 0, 0, 0]))[0] == 400)
+        st, o = call(B, "POST", "/v1/career/orders", good)
+        check(f"an order: 200, running ({o})", st == 200 and o["session"]["order"]["state"] == "running")
+        check("a second order while one runs: 409", call(B, "POST", "/v1/career/orders", good)[0] == 409)
+        check("Continue while an order runs: 409", call(B, "POST", "/v1/career/session/continue", {})[0] == 409)
+        sb = wait(B, lambda s: s and s.get("order", {}).get("state") != "running")
+        rowb = CTM.store.row(B.id)
+        check(f"the order done: the career's new hash ({sb and sb.get('order')})",
+              sb is not None and sb["order"]["state"] == "done" and sb["career"] == rowb["hash"] != hb)
+        cb = CTM.store.commits(B.id)[-1]
+        sumb = json.loads(rowb["summary"])["characters"]["allegra"]
+        check(f"a shop commit on the career's hash ({cb['kind']}, {cb['delta']})",
+              cb["kind"] == "shop" and cb["hash_before"] == hb and cb["character"] == 2)
+        check(f"the shop's money and point ({sumb['money']} from {money0}, speed {sumb['attributes']['speed']})",
+              sumb["money"] == money0 - 600 and sumb["attributes"]["speed"] == 6)
+        hb2 = sb["career"] if sb else ""
+        check("the old base refused now: 409 stale", call(B, "POST", "/v1/career/orders", good)[1].get("error")
+              == "stale")
+        st, o = call(B, "POST", "/v1/career/orders", dict(good, base=hb2, buy=[9999]))
+        sb = wait(B, lambda s: s and s.get("order", {}).get("state") != "running")
+        check(f"the shop's refusal passed on, the career unchanged ({sb and sb.get('order')})",
+              sb is not None and sb["order"]["state"] == "refused" and "9999" in sb["order"].get("why", "")
+              and CTM.store.row(B.id)["hash"] == hb2)
+        st, o = call(B, "POST", "/v1/career/session/continue", {})
+        check(f"Continue after the lodge: the next segment from the shop's career ({st})",
+              st == 200 and CTM.sessions[B.id].hash == hb2)
+        wait(B, lambda s: s and s["state"] != "waiting")
+        segb = CTM.sessions[B.id].segments[-1] if CTM.sessions.get(B.id) else None
+        check("... its descriptor names it and rides past the station once", segb is not None
+              and segb.start_hash == hb2 and f"career_rec 0 {hb2}" in segb.descriptor()
+              and "career_skip_station 4 17" in segb.descriptor())
         call(B, "DELETE", "/v1/career/session")
         sa = wait(A, lambda s: s is None, 30)
         check("A's session ends at its Quit (world 1)", sa is None and CTM.done
@@ -21729,7 +21975,8 @@ def career_self_test():  # noqa: C901
         return 1
     print("career self-test passed (round K4: career_rec's summary and completion, the store's chain and refusals, a "
           "solo session world -> Transport -> world -> event -> world -> crash -> continue -> Quit, the pool's cap, "
-          "the career file; round K5: the status feature, a Transport to an event)")
+          "the career file; round K5: the status feature, a Transport to an event; round K6: the lodge's orders, the shop "
+          "job's result stored on the career's hash, its refusal, the next segment from the shop's career)")
     return 0
 
 

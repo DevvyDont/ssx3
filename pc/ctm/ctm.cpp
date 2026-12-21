@@ -115,7 +115,8 @@ struct Sim {
     int nextCommit;                 ///< the segment tick from which the next interval commit is due
     int startAi;                    ///< the AI tick of the segment's first simulated tick (-1: none yet)
     int last;                       ///< the segment tick last simulated (its ticks: AI ticks since startAi)
-    char pad[4096 - 4 - kCareers * 6 * 4 - kCareers * 4 - 8 - 6 * 4 - 4 - 4 - 8];
+    int stationSkipped;             ///< round K6: the descriptor's career_skip_station passed once
+    char pad[4096 - 4 - kCareers * 6 * 4 - kCareers * 4 - 8 - 6 * 4 - 4 - 4 - 8 - 4];
 } __attribute__((aligned(4096)));
 Sim sSim;
 
@@ -135,6 +136,7 @@ struct Cfg {
     int writer;                     ///< 1: this process writes commit files (the server, or offline)
     int deferredLogged;
     int randLogs;
+    int skipCmd, skipLocation;      ///< round K6: the descriptor's career_skip_station
     int guardTick;                  ///< SSX3_CTM_GUARD_TEST's segment tick (-1: none)
     int awards;                     ///< SSX3_CTM_AWARD_TEST's entries
     int award[kAwardTests][2];      ///< each: the segment tick, the award (tAwardID)
@@ -364,15 +366,8 @@ void Pin(int p, int slot, int character, const unsigned char want[kPcCtmHashByte
         HostFatal("ctm", "slot %d's career file %s: %s: stopped", slot, path, err);
     if (memcmp(c.hash, want, kPcCtmHashBytes))
         HostFatal("ctm", "slot %d: %s holds another career than the descriptor's %.12s: stopped", slot, path, hex);
-    if (!FitsDisc(&c, p, err, sizeof err))
+    if (!PcCtmPinRecords(p, &c, err, sizeof err))
         HostFatal("ctm", "slot %d's career %.12s does not fit this disc's records (%s): stopped", slot, hex, err);
-    for (int r = 0; r < kPcCtmRecords; r++) {
-        cBECharProfileDB* rec = &cBELibrary_profileLib[p][r];
-        short* keep = rec->mpBoltsMap;          // (the boot's: built from the same bolt list on every machine)
-        memcpy(rec, c.records[r], kPcCtmRecordBytes);
-        rec->mpBoltsMap = keep;
-        rec->restoreVisibleFlags();             // as cBESaveInterface::loadSaveProfile after its copy
-    }
     int len = 0;
     const char* d = PcCtmExtGet(&c, "reward_draws", &len);
     sCfg.drawsBase[p] = d ? (unsigned int)strtoul(d, 0, 10) : 0;
@@ -467,12 +462,35 @@ void Guards()
 
 } // namespace
 
+/**
+ * Round K6 (the factored pin, also the shop job's and the client lodge's): career @p c's ten records into profile @p p,
+ * each record's own bolt map pointer kept (the boot's: built from the same bolt list on every machine), each
+ * record's visible flags restored as cBESaveInterface::loadSaveProfile does after its copy; refused (nothing copied)
+ * when a record does not fit this disc's records in that profile (FitsDisc). @return 1, or 0 with @p err set
+ */
+extern "C" int PcCtmPinRecords(int p, const PcCtmCareer* c, char* err, int errSize)
+{
+    if (p < 0 || p > 2 || !FitsDisc(c, p, err, errSize))
+        return 0;
+    for (int r = 0; r < kPcCtmRecords; r++) {
+        cBECharProfileDB* rec = &cBELibrary_profileLib[p][r];
+        short* keep = rec->mpBoltsMap;
+        memcpy(rec, c->records[r], kPcCtmRecordBytes);
+        rec->mpBoltsMap = keep;
+        rec->restoreVisibleFlags();
+    }
+    return 1;
+}
+
 extern "C" int PcCtmParseKey(const char* key, const char* a, PcCtmDesc* c)
 {
     if (!strcmp(key, "career"))
         return sscanf(a, "%d", &c->on) == 1 && (c->on == 0 || c->on == 1);
     if (!strcmp(key, "career_commit"))
         return sscanf(a, "%d", &c->commitTicks) == 1 && c->commitTicks >= kPcCtmCommitMin;
+    if (!strcmp(key, "career_skip_station"))   // round K6: <cmd> <location> (the world scripts' UserSelect 3 or 4)
+        return sscanf(a, "%d %d", &c->skipCmd, &c->skipLocation) == 2 && (c->skipCmd == 3 || c->skipCmd == 4)
+               && c->skipLocation >= 0 && c->skipLocation < 23;
     if (strcmp(key, "career_rec"))
         return -1;
     int slot, m = 0;
@@ -497,6 +515,8 @@ extern "C" int PcCtmFormat(const PcCtmDesc* c, char* buf, int size, int n)
         }
     if (c->commitTicks)
         n = Add(buf, size, n, "career_commit %d\n", c->commitTicks);
+    if (c->skipCmd)
+        n = Add(buf, size, n, "career_skip_station %d %d\n", c->skipCmd, c->skipLocation);
     return n;
 }
 
@@ -549,6 +569,8 @@ extern "C" void PcCtmLoad(const PcRaceDesc* d)
     sCfg.seed = d->seed;
     sCfg.location = d->location;
     sCfg.start = d->fr.start;
+    sCfg.skipCmd = d->ctm.skipCmd;
+    sCfg.skipLocation = d->ctm.skipLocation;
     memset(&sDrop, 0, sizeof sDrop);
     const char* dm = getenv("SSX3_CTM_DROP_MS");        // round K4: the drop's grace (tests)
     sDrop.graceMs = dm && atoi(dm) > 0 ? atoi(dm) : kDropGraceMs;
@@ -866,6 +888,18 @@ extern "C" int PcCtmDropHold(void)
 extern "C" int PcCtmStartPoint(void)
 {
     return sCfg.on ? sCfg.start : -1;
+}
+
+extern "C" int PcCtmStationSkip(int cmd, int location)
+{
+    if (!sCfg.on || !sCfg.skipCmd || cmd != sCfg.skipCmd || location != sCfg.skipLocation || sSim.stationSkipped
+        || PcRaceTick() >= kPcCtmStationSkipTicks)
+        return 0;
+    sSim.stationSkipped = 1;
+    if (!PcRollbackResimulating())
+        HostLog("ctm", "race tick %d: the station (UserSelect %d) at location %d passes: the rider rode on from its "
+                "menu (career_skip_station)", PcRaceTick(), cmd, location);
+    return 1;
 }
 
 extern "C" int PcCtmDropHolds(void)

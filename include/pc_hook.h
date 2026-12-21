@@ -898,6 +898,13 @@ PC_HOOK_DECL_INT(career_prompt, (int kind, void* overlay, struct cUIThing* item,
  * @p location (its game start, or its event with @p event: a Race course's event segment) in place of the offline
  * travel, and the map only closes. Inert outside a career world segment. */
 PC_HOOK_DECL_INT(ctm_transport, (int location, int event));
+/* Round K6 (pc/hub/hublodge.cpp): the online lodge, the game's lodge on a scratch copy of the online record. ctm_lodge
+ * (cFEStateLodge::onWidgetEvent, first: nonzero, handled): Return to Game sends the order and Quit leaves without
+ * one, both back to the career page; Rider Details, Music and Save Game do nothing. ctm_lodge_item
+ * (cFEStateLodge::onWidgetCreate, last): those three hidden. */
+struct cFEStateLodge;
+PC_HOOK_DECL_INT(ctm_lodge, (struct cFEStateLodge* state, struct cUIThing* widget, unsigned int event));
+PC_HOOK_DECL(ctm_lodge_item, (struct cFEStateLodge* state, struct cUIThing* widget));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

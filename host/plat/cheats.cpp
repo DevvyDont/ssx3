@@ -865,6 +865,8 @@ void PlatCheatsTick(int resimulated)
             ApplyOp(gOps.op[i]);
 }
 
+void PcHubLodgeFrame(void);     // pc/hub/hublodge.cpp (round K6)
+
 void PlatCheatsFrame(void)
 {
     SpectralFrame();
@@ -875,4 +877,5 @@ void PlatCheatsFrame(void)
     FpGuardTestFrame();
     PcFreeCamFrame();           // round FCAM: the free camera's inputs, pose and freeze (pc/freecam.cpp)
     PcThumbsFrame();            // round TH: a thumbnail shot, the thumbnail run (pc/tracks/thumbs.cpp)
+    PcHubLodgeFrame();          // round K6: the online lodge's test steps (pc/hub/hublodge.cpp; no hub page pumps)
 }

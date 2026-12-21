@@ -44,7 +44,7 @@ BOLTS_MAP = 0x288               # mpBoltsMap, a host pointer: zero in a career f
 EXT_MAX = 1024
 CAREER = RECORDS * RECORD       # 39,760: a dump's size
 SAVE = 12 + CAREER + 1 + 4      # 39,777: the rider name, the records, the flag byte, MEM_crc16 as a word
-KINDS = {0: "career", 1: "commit", 2: "end"}
+KINDS = {0: "career", 1: "commit", 2: "end", 3: "shop"}     # 3: round K6, a shop job's result (pc/ctm/shop.h)
 CHARACTERS = ("Moby", "Kaori", "Allegra", "Mac", "Zoe", "Griff", "Elise", "Nate", "Psymon", "Viggo")  # pc/hub
 
 # cBECharProfileDB's members (include/be/bedbprofile.h): offset, size, name
