@@ -12,12 +12,43 @@ user does either).
 **Decided (the user, 2026-12-20) and built in round LT:** the token in Windows Credential Manager (section 4,
 option B; everyone signs in once) and the launcher as a folder publish (section 5); 1.1.2 refuses the folder release
 (its manifest is format 2) and testers reinstall from /get (launcher/DESIGN.md 9.4). Section 6's questions 3 and 4
-are still open.
+were decided on 2026-12-21 (round AV2).
 
 Marks: [M] measured on the files (tools: ~/ssx-scratch-backup/av/tools/pe_inv.py, a standard-library PE reader:
 headers, sections and their entropy, imports, debug entries, TLS callbacks, resources, the overlay; signers.py: who
 signed a file, without verifying), [C] read in the code, [U] unconfirmed (vendors don't publish their models: "why it
 may weigh" is the common reading, not a fact), [W] a web page (below).
+
+**The detection (2026-12-21, a tester's Protection history on 0.9.8):** `Trojan:Win32/Wacatac.C!ml` (Severe,
+quarantined), the affected item `game\<id>\ssx3.exe` only. The launcher (1.2.0, a folder publish) is **not**
+flagged. The `!ml` suffix marks a cloud machine-learning verdict [W 2], so the game exe's traits and its low
+prevalence (a new unsigned file on a handful of PCs each release) are what count. The user was given the restore
+steps and the false-positive submission (launcher/DESIGN.md 6.2); only the user submits.
+
+**The test PC (2026-12-21, Defender's Operational log, read only: no scan, nothing sent by us) [M]:** the same
+0.9.8 exe (sha256 fa1bde81073c322c..., the signed manifest's) flagged as **`Trojan:Win32/Bearfoos.A!ml`** (a
+different model from the tester's `Wacatac.C!ml`), Detection Source Real-Time Protection, security intelligence
+1.467.97.0. The timeline: definitions 1.467.97.0 installed 12-20 19:43 local; the install written 12-21 01:04 (no
+detection); the game started 04:11:02; at 04:13:46 **another program opening the exe** (a peripheral vendor's
+agent that matches running games) made Defender scan it: detected; 04:14:12 the running process detected and the
+file quarantined. The same bytes were written on that PC on 12-20 by the update test (older definitions) without
+a detection. The install has **no Mark of the Web** (the zip was extracted by a tool that doesn't pass it on), so
+the browser download's zone wasn't a factor there. The log goes back to July 2026: **no build was ever flagged on
+that PC before** (dev builds, 0.9.6 / 0.9.7 exes run from scratch folders). Cloud protection is on with automatic
+sample submission. The likeliest reading [U: Microsoft doesn't publish it]: the cloud now holds a verdict on this
+exact file, reached after the tester's detection at 00:08 the same night, so any later scan of it on any PC is
+flagged; our own builds are unique files it never judged. So the false-positive submission of the release exe
+(both detection names) is the direct fix per release; round AV2 lowers the traits a new release is judged on.
+
+**Report-only scans on the test PC (2026-12-21; the user allowed them with automatic sample submission off;
+MpCmdRun `-Scan -ScanType 3 -File <WSL path> -DisableRemediation`: nothing quarantined; the files scanned on the
+WSL drive so real-time protection never acts; ~/ssx-scratch-backup/avscan/scan.sh) [M]:** of the shipped and the
+unstripped exes of 0.8.0, 0.9.0, 0.9.6, 0.9.7 and 0.9.8, **only 0.9.8's shipped exe is detected**
+(Bearfoos.A!ml). Its copies with **one byte changed** (the COFF timestamp + 1; one letter of a log message) are
+**clean**. So the verdict belongs to that exact file, not to traits the local models weigh: Microsoft's backend
+judged the release after testers' PCs sent it (the Windows default is to send samples), and the verdict reached
+every PC that night. Local scans can't predict that judgement for a new build (every new file is clean locally
+until the backend rules on it); they can tell within the hour when a release has been judged.
 
 ## 1. The shipped binaries (0.9.6) [M]
 
@@ -175,7 +206,9 @@ first move: still needed), the Windows suites (updates.sh, migration.sh). The us
    reinstall).
 3. The game's own thumbnails' run (section 2): leave it to the launcher alone (the game then imports no
    CreateProcessW, pipes or job objects; thumbnails left after an early Play wait for the next launcher start)?
+   **Decided: the launcher alone** (the user, 2026-12-21; round AV2).
 4. The release exe as a GUI program (section 3): worth a round of its own?
+   **Decided: yes** (the user, 2026-12-21; round AV2).
 
 ## Sources
 

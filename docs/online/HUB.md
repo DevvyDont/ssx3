@@ -5205,3 +5205,30 @@ The rules and the words: SPECTATORS.md 9 (the user's decisions: 8). The code:
   Stop Watching back to the lobby (Watch again shown), Watch again to the end, the loading screen's "1 SPECTATING".
 - **Match found** (hublobby.cpp, both panels) read "Ready - slot 256" for a spectator (slot 0xFF shown 1-based); it
   reads "Ready - spectating".
+
+## 73. K4: online Conquer the Mountain's career store and segments (round K4, 2026-12-21; CTM3_TECH.md 11)
+
+Behind `--ctm` (off by default: no career calls, no career tables, career_rec.py not loaded; nothing a 0.9.x client
+sees). release.sh copies tools/online/career_rec.py beside the hub (the hub loads it by its path only with `--ctm`).
+
+- **Tables** (results.db with `--records`, else in memory; created with `--ctm`, meta `career_schema` 1, the file's
+  schema_version stays 4): `careers` (account_id, created_at, epoch, format, records, ext, seq, hash, summary JSON,
+  updated_at), `career_commits` (account_id, seq, run_key, kind new / interim / segment, character, hash_before,
+  hash_after, delta JSON, at; unique (account_id, seq)), `career_blobs` (hash, zlib bytes, kept_at). meta
+  `career_totals` (the new career job's totals: the completion's denominators, disc data, never git) and
+  `career_new` (the template's hash and the exe's size and time).
+- **Calls** (signed in, a rider name set): `GET /v1/me/career` (hash, seq, epoch, summary; null before the first
+  session), `POST /v1/career/sessions {character}` (a solo session: 409 when one runs, or from a lobby or event; 503
+  in maintenance), `GET /v1/career/session` (state waiting / starting / running / ending / parked; its segment with
+  server, slot, token and career hash while it runs; `next` and `why` when parked), `POST
+  /v1/career/session/continue {location?, start?}` (a parked session's next segment, a world), `DELETE
+  /v1/career/session` (the hub's end: `end` to the segment's server, its end commit, then the session ends), `GET
+  /v1/career/file?hash=H` (bytes: a career of the caller's own chain only; 404 otherwise). Quick Match, lobbies and
+  invites answer 409 `in_session` while a session runs.
+- **Events:** `career.segment {session}` when a segment's server listens (the client connects with its token),
+  `career.session {session}` when the session parks or ends.
+- **Pool:** `--ctm-ports A-B` (default 37600-37611; never the race ports), `--max-ctm N` sessions holding a port at
+  once (12; CTM3_TECH 4.2's estimate); a session waits for a port (state waiting), keeps it across its segments, and
+  gives it back when it parks or ends. `--ctm-commit TICKS` (18000), `--ctm-event-exit START` (-2: the course's
+  bottom), `--ctm-server-env KIND:K=V` (tests: world, event or all segments' servers).
+- **The hub's stop** ends every running segment with its end commit first (the players resume from it).
