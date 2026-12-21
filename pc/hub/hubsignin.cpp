@@ -14,6 +14,9 @@
 //      suggestions (the service's for a taken name, else made from the #1 rider), Continue. The keyboard's Accept
 //      takes the name (as Enter did on the old key grid). Back asks first: the account stays signed in, and the name
 //      comes next time.
+// Round AV3: when the SSX3+ launcher holds the sign-in (always in a release: docs/port/ANTIVIRUS.md 8), step 1 says
+// where to sign in instead (on the launcher; a release started by hand: start it from the launcher), with Try again
+// (the launcher asked again) and Play offline; step 2 never comes. A release has no Discord or email sign-in here.
 // Signed in with a name: the hub (pc/hub/hubplay.cpp; round H6: H1's pages with online_ui = h1) with a toast. The hub
 // and the lobby screens (H1's pages too, since H6) come here whenever the sign-in ends (PcHubNeedsSignIn).
 #include <stdio.h>
@@ -34,6 +37,7 @@
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/textinput.h"
 #include "../textentry.h"
+#include "hubstore.h"
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
@@ -351,9 +355,62 @@ struct cPCHubSignIn : public cFEState {
         }
     }
 
+    /** Round AV3: step 1 when the launcher holds the sign-in (or a release started without it). */
+    void launcherAccount(const PcUiRect& r, float y, float in)
+    {
+        const PcHubAuth& a = PcHubGetAuth();
+        float x = r.x + 40.0f, w = r.w - 80.0f;
+        bool checking = a.state == kPcHubAuthChecking || a.state == kPcHubAuthUnknown;
+        PcUiText(x, y, 44.0f, PcUiAlpha(kPcUiWhite, in), "SSX 3 Online", kPcUiBold);
+        y += 62.0f;
+        const char* line = !a.launcher ? "Start SSX 3 from the SSX3+ launcher to play online."
+                         : a.why == kPcHubWhyEnded && a.text[0] ? a.text
+                         : a.why == kPcHubWhyNoLauncher && a.text[0] ? a.text
+                         : "Sign in on the SSX3+ launcher to play online.";
+        if (checking) {
+            PcUiSpinner(x + 14.0f, y + 16.0f, 12.0f);
+            PcUiText(x + 40.0f, y + 2.0f, 24.0f, PcUiAlpha(kPcUiAmber, in), "Signing in...", kPcUiBold);
+            y += 44.0f;
+        } else {
+            y += PcUiTextWrap(x, y, w, 24.0f, PcUiAlpha(kPcUiSoft, in), line, kPcUiBold) + 22.0f;
+        }
+        int n = 0;
+        const char* rows[2];
+        const char* ids[2];
+        if (a.launcher)
+            rows[n] = "Try again", ids[n++] = "st";
+        rows[n] = "Play offline", ids[n++] = "so";
+        for (int i = 0; i < n; i++) {
+            PcUiRect row = {x, y, w, 70.0f};
+            bool retry = ids[i][1] == 't';
+            int flags = (i == 0 ? kPcUiDefault : 0) | (checking && retry ? kPcUiDisabled : 0);
+            PcUiItemState st = PcHubUiButton(ids[i], row, rows[i], flags, 0, i == 0, in);
+            if (st.activated && retry) {
+                mStartReq = PcHubSignIn(kPcHubDiscord);
+                sound(cUISoundInterface::kMenuSelect);
+                HostLog("hub", "ui: sign-in: the launcher asked again");
+            } else if (st.activated) {
+                sound(cUISoundInterface::kMenuSelect);
+                leave();
+            } else if (st.refused) {
+                sound(cUISoundInterface::kMenuError);
+            }
+            y += 82.0f;
+        }
+        if (!mDialog && PcUiTake(kPcUiBack)) {
+            sound(cUISoundInterface::kMenuCancel);
+            leave();
+        }
+    }
+
     void account(const PcUiRect& r, float y, float in)
     {
         const PcHubAuth& a = PcHubGetAuth();
+        if (a.launcher || !PC_HUB_OWN_SIGNIN) {
+            launcherAccount(r, y, in);
+            return;
+        }
+#if PC_HUB_OWN_SIGNIN
         float x = r.x + 40.0f, w = r.w - 80.0f;
         PcUiText(x, y, 44.0f, PcUiAlpha(kPcUiWhite, in), "Sign in to SSX 3 Online", kPcUiBold);
         y += 62.0f;
@@ -394,10 +451,12 @@ struct cPCHubSignIn : public cFEState {
             sound(cUISoundInterface::kMenuCancel);
             leave();
         }
+#endif /* PC_HUB_OWN_SIGNIN */
     }
 
     void confirm(const PcUiRect& r, float y, float in)
     {
+#if PC_HUB_OWN_SIGNIN
         const PcHubAuth& a = PcHubGetAuth();
         float x = r.x + 40.0f, w = r.w - 80.0f;
         bool waiting = a.state == kPcHubAuthWaiting;
@@ -463,6 +522,9 @@ struct cPCHubSignIn : public cFEState {
             PcHubSignInCancel();
             HostLog("hub", "ui: sign-in cancelled");
         }
+#else
+        (void)r, (void)y, (void)in;     // round AV3: a release never shows a code (no device flow)
+#endif
     }
 
     void nameStep(const PcUiRect& r, float y, float in)
@@ -569,13 +631,15 @@ struct cPCHubSignIn : public cFEState {
         }
         PcHubUiPlate("Online", in);
         float w = safe.w < 1000.0f ? safe.w : 1000.0f;
-        float h = at == 2 ? (twoRows(w - 80.0f) ? 536.0f : 490.0f) : at == 1 ? 600.0f : 560.0f;
+        bool viaLauncher = PcHubGetAuth().launcher || !PC_HUB_OWN_SIGNIN;     // round AV3: no code step
+        float h = at == 2 ? (twoRows(w - 80.0f) ? 536.0f : 490.0f) : at == 1 ? 600.0f : viaLauncher ? 440.0f : 560.0f;
         PcUiRect r = {0.5f * (PcUiWidth() - w), 0.5f * (1080.0f - 108.0f - h) + 40.0f + (1.0f - in) * 30.0f, w, h};
         if (r.y < 170.0f)
             r.y = 170.0f;
         PcUiPanel(r, in);
-        steps(r.x + 40.0f, r.y + 28.0f, at, in);
-        float y = r.y + 96.0f;
+        if (!viaLauncher)
+            steps(r.x + 40.0f, r.y + 28.0f, at, in);
+        float y = r.y + (viaLauncher ? 40.0f : 96.0f);
         if (at == 0)
             account(r, y, in);
         else if (at == 1)

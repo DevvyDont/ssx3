@@ -45,6 +45,7 @@
 
 #include "hub.h"
 #include "hubstore.h"
+#include "../launcher.h"
 #include "hubui.h"
 #include "../net/nethub.h"
 #include "../tracks/packs.h"
@@ -578,6 +579,10 @@ struct HttpBackend : public PcHubBackend {
     char service[160];              ///< "host:port" (round AH: "https://host:port"): the stored token's service
     PcHubAuth authNow;              ///< round H5: the sign-in as last pushed
     bool dev;                       ///< online_name: the stand-in sign-in (POST /v1/auth/dev)
+    /** Round AV3: the SSX3+ launcher holds the sign-in (pc/launcher.h): it renews, this game asks it for access
+     *  tokens and never sees the refresh token (a release has no other way in). */
+    bool viaLauncher;
+    bool launcherIn;                ///< ... and it had a sign-in at its last answer (under mu)
     bool nameSet;                   ///< the account has its rider name (the last me)
     int session;                    ///< bumps when the account signed in changes: an older event stream is dropped
     int myId;
@@ -610,7 +615,8 @@ struct HttpBackend : public PcHubBackend {
     int voteCallFrom;               ///< voteEvents when the vote call being answered went out (the worker's)
 
     HttpBackend(const char* address, const char* name)
-        : port(0), threads(false), reqHead(0), reqCount(0), itemHead(0), itemCount(0), dev(false), nameSet(true),
+        : port(0), threads(false), reqHead(0), reqCount(0), itemHead(0), itemCount(0), dev(false), viaLauncher(false),
+          launcherIn(false), nameSet(true),
           session(0), myId(0), lobbyId(0), ticket(0), raceId(0), signIns(0), booted(false), voteLastKnown(false),
           voteEvents(0), voteEventMatch(0), voteEventMine(-1), voteCallFrom(0)
     {
@@ -636,9 +642,21 @@ struct HttpBackend : public PcHubBackend {
         memset(&authNow, 0, sizeof authNow);
         dev = name_[0] != 0;
         authNow.dev = dev;
+        // round AV3: the launcher's sign-in when it started this game, for this service (a release has no other)
+        char lsvc[160];
+        int lin = 0;
+        viaLauncher = !dev && PcLauncherSignIn(lsvc, sizeof lsvc, &lin);
+        if (viaLauncher && strcmp(lsvc, service) != 0) {
+            HostLog("hub", "http: the launcher signs in to %s, not this game's %s: not used", lsvc, service);
+            viaLauncher = false;
+        }
+        launcherIn = viaLauncher && lin;
+        authNow.launcher = viaLauncher;
         // round H5: a stored sign-in renews at the first call (Checking); none: the sign-in screen at once
-        authNow.state = dev || PcHubStoreLoad(service, refresh, sizeof refresh) ? kPcHubAuthChecking
-                                                                                : kPcHubAuthSignedOut;
+        authNow.state = dev || launcherIn || (!viaLauncher && PcHubStoreLoad(service, refresh, sizeof refresh))
+                        ? kPcHubAuthChecking : kPcHubAuthSignedOut;
+        if (!dev && !viaLauncher && !PC_HUB_OWN_SIGNIN)
+            authNow.why = kPcHubWhyNoLauncher;      // a release started by hand: "start from the launcher"
         items = new Item[kItemMax];
         socialSlot = new PcHubSocial;
         partySlot = new PcHubParty;
@@ -2078,7 +2096,7 @@ struct HttpBackend : public PcHubBackend {
         setAuth(nameSet ? kPcHubAuthSignedIn : kPcHubAuthNeedName, kPcHubWhyNone, "");
         pthread_cond_broadcast(&cv);
         pthread_mutex_unlock(&mu);
-        if (rt[0] && !PcHubStoreSave(service, rt))
+        if (rt[0] && !viaLauncher && !PcHubStoreSave(service, rt))
             HostLog("hub", "http: the sign-in works for this run only (not stored)");
         PcHubWipe(rt, sizeof rt);
     }
@@ -2090,7 +2108,7 @@ struct HttpBackend : public PcHubBackend {
     bool signIn(int* failSt = 0, Buf* failReply = 0)
     {
         pthread_mutex_lock(&mu);
-        bool in = access[0] != 0, test = dev, have = refresh[0] != 0;
+        bool in = access[0] != 0, test = dev, have = viaLauncher ? launcherIn : refresh[0] != 0;
         int state = authNow.state;
         if (!in && !test && !have && state != kPcHubAuthStarting && state != kPcHubAuthWaiting)
             setAuth(kPcHubAuthSignedOut, authNow.why, authNow.text);    // nothing to renew: the sign-in screen
@@ -2131,21 +2149,59 @@ struct HttpBackend : public PcHubBackend {
         return access[0] != 0;
     }
 
+    /**
+     * Round AV3: the launcher's renewal (pc/launcher.h "renew"): it spends its stored refresh token, keeps the rotated
+     * one and answers with the hub's reply without it. @return the hub's status (-1: the hub unreached, or the channel
+     * gone: then @p gone), the reply's body in @p reply
+     */
+    int renewByLauncher(Buf& reply, bool* gone)
+    {
+        pthread_mutex_lock(&mu);    // round HL (fork issue #6): the game's first renewal is its sign-in ("boot")
+        bool boot = !booted;
+        pthread_mutex_unlock(&mu);
+        char* body = (char*)malloc(kPcLauncherLineMax);
+        if (!body)
+            return -1;
+        int st = PcLauncherAsk(boot ? "renew boot" : "renew", body, kPcLauncherLineMax, 30000);
+        *gone = st < 0;
+        reply.add(body, (int)strlen(body));
+        PcHubWipe(body, kPcLauncherLineMax);
+        free(body);
+        return st > 0 ? st : -1;
+    }
+
     /** Round H5: POST /v1/auth/refresh {refresh}: the silent sign-in, or a 401's renewal. @return 1 when in */
     bool renew(int* failSt, Buf* failReply)
     {
         Buf own;
         Buf& reply = failReply ? *failReply : own;
         reply.clear();
-        char* body = (char*)malloc(kPcHubTokenMax + 48);
-        if (!body)
+        int st;
+        bool gone = false;
+        if (viaLauncher || !PC_HUB_OWN_SIGNIN) {     // round AV3: a release renews only through the launcher
+            st = viaLauncher ? renewByLauncher(reply, &gone) : -1;
+        } else {
+#if PC_HUB_OWN_SIGNIN
+            char* body = (char*)malloc(kPcHubTokenMax + 48);
+            if (!body)
+                return false;
+            pthread_mutex_lock(&mu);    // round HL (fork issue #6): the game's first renewal is its sign-in ("boot")
+            snprintf(body, kPcHubTokenMax + 48, "{\"refresh\":\"%s\"%s}", refresh, booted ? "" : ",\"boot\":true");
+            pthread_mutex_unlock(&mu);
+            st = call("POST", "/v1/auth/refresh", body, &reply);
+            PcHubWipe(body, kPcHubTokenMax + 48);
+            free(body);
+#endif
+        }
+        if (gone) {                 // round AV3: the launcher closed (or stopped answering): no renewal any more
+            pthread_mutex_lock(&mu);
+            launcherIn = false;
+            signedOut(kPcHubWhyNoLauncher, "The SSX3+ launcher closed. Start SSX 3 from it to play online.");
+            pthread_mutex_unlock(&mu);
+            if (failSt)
+                *failSt = 401;
             return false;
-        pthread_mutex_lock(&mu);    // round HL (fork issue #6): the game's first renewal is its sign-in ("boot")
-        snprintf(body, kPcHubTokenMax + 48, "{\"refresh\":\"%s\"%s}", refresh, booted ? "" : ",\"boot\":true");
-        pthread_mutex_unlock(&mu);
-        int st = call("POST", "/v1/auth/refresh", body, &reply);
-        PcHubWipe(body, kPcHubTokenMax + 48);
-        free(body);
+        }
         Doc d;
         bool json = st >= 0 && d.parse(reply.c_str());
         if (st == 200 && json) {
@@ -2161,9 +2217,11 @@ struct HttpBackend : public PcHubBackend {
             if (json)
                 d.str(0, "message", text, sizeof text);
             pthread_mutex_lock(&mu);
+            launcherIn = false;     // round AV3: the launcher forgot it already (or had none)
             signedOut(kPcHubWhyEnded, text[0] ? text : "Your sign-in ended. Sign in again.");
             pthread_mutex_unlock(&mu);
-            PcHubStoreForget();
+            if (!viaLauncher)
+                PcHubStoreForget();
             if (failSt)
                 *failSt = 401;
         }
@@ -2186,7 +2244,17 @@ struct HttpBackend : public PcHubBackend {
             pthread_mutex_unlock(&mu);
             return kPcHubOk;
         }
+        if (r.kind == kPcHubReqSignOut && viaLauncher) {     // round AV3: the launcher signs out (and forgets)
+            st = PcLauncherAsk("logout", 0, 0, 30000);
+            pthread_mutex_lock(&mu);
+            launcherIn = false;
+            signedOut(kPcHubWhyPlayer, "");
+            pthread_mutex_unlock(&mu);
+            HostLog("hub", "http: signed out through the launcher (the service said %d)", st);
+            return kPcHubOk;
+        }
         if (r.kind == kPcHubReqSignOut) {
+#if PC_HUB_OWN_SIGNIN
             char* out = (char*)malloc(kPcHubTokenMax + 32);
             if (out) {
                 pthread_mutex_lock(&mu);
@@ -2196,6 +2264,7 @@ struct HttpBackend : public PcHubBackend {
                 PcHubWipe(out, kPcHubTokenMax + 32);
                 free(out);
             }
+#endif
             pthread_mutex_lock(&mu);
             signedOut(kPcHubWhyPlayer, "");
             pthread_mutex_unlock(&mu);
@@ -2203,6 +2272,20 @@ struct HttpBackend : public PcHubBackend {
             HostLog("hub", "http: signed out (the service said %d)", st);
             return kPcHubOk;
         }
+        if (r.kind == kPcHubReqSignIn && (viaLauncher || !PC_HUB_OWN_SIGNIN)) {
+            // round AV3: the launcher holds the sign-in: ask it again (the player signed in there meanwhile)
+            pthread_mutex_lock(&mu);
+            launcherIn = viaLauncher;
+            if (viaLauncher)
+                setAuth(kPcHubAuthChecking, kPcHubWhyNone, "");
+            else
+                setAuth(kPcHubAuthSignedOut, kPcHubWhyNoLauncher, "");
+            pthread_mutex_unlock(&mu);
+            if (viaLauncher && renew(&st, 0))
+                HostLog("hub", "http: signed in through the launcher (account %d)", myId);
+            return kPcHubOk;
+        }
+#if PC_HUB_OWN_SIGNIN
         if (r.kind == kPcHubReqSignIn) {
             pthread_mutex_lock(&mu);
             device[0] = 0;
@@ -2236,6 +2319,8 @@ struct HttpBackend : public PcHubBackend {
             return error;
         }
         // kPcHubReqSignInPoll: POST /v1/auth/device/token {device_code}
+        if (viaLauncher)
+            return kPcHubOk;
         pthread_mutex_lock(&mu);
         snprintf(dc, sizeof dc, "%s", device);
         pthread_mutex_unlock(&mu);
@@ -2271,6 +2356,10 @@ struct HttpBackend : public PcHubBackend {
                 text[0] ? text : PcHubErrorText(error));
         pthread_mutex_unlock(&mu);
         return error;
+#else
+        (void)reply, (void)d, (void)body, (void)word, (void)dc, (void)error;
+        return kPcHubOk;            // round AV3: a release has no device flow (no code is ever polled)
+#endif
     }
 
     /** Round H5: a name reply's suggestions (a taken name) into the sign-in's model. Under mu. */
@@ -2771,9 +2860,13 @@ struct HttpBackend : public PcHubBackend {
         if (!strcmp(type, "auth.revoked")) {    // round H5: the service ended this account's sign-ins
             char why[kPcHubTextMax];
             d.str(0, "reason", why, sizeof why);
+            launcherIn = false;
             signedOut(kPcHubWhyEnded, why[0] ? why : "You were signed out. Sign in again.");
             pthread_mutex_unlock(&mu);
-            PcHubStoreForget();
+            if (viaLauncher)
+                PcLauncherAsk("forget", 0, 0, 5000);   // round AV3: the launcher forgets the revoked sign-in
+            else
+                PcHubStoreForget();
             return false;
         }
         if (!strcmp(type, "lobby.closed") || !strcmp(type, "lobby.kicked") || !strcmp(type, "lobby.left")) {

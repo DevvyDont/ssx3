@@ -200,7 +200,8 @@ enum PcHubSignOutWhy {
     kPcHubWhyCancelled,         ///< the player cancelled the code
     kPcHubWhyCodeExpired,       ///< the code expired unconfirmed
     kPcHubWhyDeclined,          ///< the code was declined on the web page
-    kPcHubWhyFailed             ///< the service refused or could not be reached while asking for a code
+    kPcHubWhyFailed,            ///< the service refused or could not be reached while asking for a code
+    kPcHubWhyNoLauncher         ///< round AV3: a release started without the SSX3+ launcher (it holds the sign-in)
 };
 
 /** A rider's look: the character and its gear (HUB.md section 5.2's look). */
@@ -324,6 +325,7 @@ struct PcHubAuth {
     unsigned int expiresAt;     ///< the client's clock (PcHubNowMs) when it expires
     int intervalMs;             ///< the poll interval the service asks for
     bool dev;                   ///< the test name (online_name) signs in: no code, no sign-out
+    bool launcher;              ///< round AV3: the SSX3+ launcher holds the sign-in (pc/launcher.h): no code here
     char suggest[3][kPcHubNameMax];     ///< free names near the last one the service refused as taken
 };
 
@@ -1346,7 +1348,11 @@ const PcHubMember* PcHubLobbyYou(void);
 
 /** The sign-in's state. */
 const PcHubAuth& PcHubGetAuth(void);
-/** Asks the service for a code to confirm on the web page (@p provider: PcHubProvider). @return the request id */
+/**
+ * Asks the service for a code to confirm on the web page (@p provider: PcHubProvider). Round AV3: when the launcher
+ * holds the sign-in (PcHubAuth::launcher; always in a release), asks the launcher for it again instead (Try again).
+ * @return the request id
+ */
 int PcHubSignIn(int provider);
 /** Drops the waiting code: the player cancelled it (the sign-in screen's step 1 again). */
 void PcHubSignInCancel(void);

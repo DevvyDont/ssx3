@@ -11,23 +11,41 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "hubstore.h"
+
 #ifdef _WIN32
 #include <windows.h>
 #include <objbase.h>
 #include <shellapi.h>
+#if PC_HUB_OWN_SIGNIN
 #include <wincred.h>
+#endif
 #else
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
 
-#include "hubstore.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/savefs.h"
 
 namespace {
 
+#ifdef _WIN32
+/** The browser's thread: COM on it, then ShellExecuteW (the URL, wide, freed here). */
+void* OpenMain(void* arg)
+{
+    wchar_t* url = (wchar_t*)arg;
+    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    INT_PTR rc = (INT_PTR)ShellExecuteW(NULL, L"open", url, NULL, NULL, SW_SHOWNORMAL);
+    if (rc <= 32)
+        HostLog("hub", "sign-in page: the browser did not open (%d)", (int)rc);
+    free(url);
+    return NULL;
+}
+#endif
+
+#if PC_HUB_OWN_SIGNIN
 const char kHeader[] = "ssx3-session 1";
 
 void Path(char* path, int n)
@@ -57,17 +75,6 @@ void Target(wchar_t* out, int n)
     out[n - 1] = 0;
 }
 
-/** The browser's thread: COM on it, then ShellExecuteW (the URL, wide, freed here). */
-void* OpenMain(void* arg)
-{
-    wchar_t* url = (wchar_t*)arg;
-    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
-    INT_PTR rc = (INT_PTR)ShellExecuteW(NULL, L"open", url, NULL, NULL, SW_SHOWNORMAL);
-    if (rc <= 32)
-        HostLog("hub", "sign-in page: the browser did not open (%d)", (int)rc);
-    free(url);
-    return NULL;
-}
 #endif
 
 #ifdef _WIN32
@@ -209,6 +216,8 @@ const char* Where(void)
 #endif
 }
 
+#endif /* PC_HUB_OWN_SIGNIN */
+
 } // namespace
 
 void PcHubWipe(void* p, int n)
@@ -218,6 +227,7 @@ void PcHubWipe(void* p, int n)
         b[i] = 0;
 }
 
+#if PC_HUB_OWN_SIGNIN
 int PcHubStoreLoad(const char* service, char* token, int size)
 {
     token[0] = 0;
@@ -283,6 +293,23 @@ void PcHubStoreForget(void)
     }
 #endif
 }
+
+#else /* !PC_HUB_OWN_SIGNIN: a release keeps no sign-in (round AV3: the launcher's) */
+
+int PcHubStoreLoad(const char*, char* token, int)
+{
+    token[0] = 0;
+    return 0;
+}
+
+int PcHubStoreSave(const char*, const char*)
+{
+    return 0;
+}
+
+void PcHubStoreForget(void) {}
+
+#endif /* PC_HUB_OWN_SIGNIN */
 
 int PcHubStoreOpenUrl(const char* url)
 {
