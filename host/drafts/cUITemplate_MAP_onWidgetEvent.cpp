@@ -246,9 +246,9 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
             }
             if (self->popup != 0) {
                 snd->playSound(6);
-                // PC: an online career's world segment: a career command (pc/ctm/world.cpp); a Race is its event
-                const int race0 = self->desc.w[1] == 0;
-                if (*(int*)(item + 0x18) == 0 && PC_HOOK_HANDLED(ctm_transport, self->desc.w[0], race0)) {
+                // PC: an online career's world segment: a career command (pc/ctm/world.cpp) with the entry's event
+                // + 1 (1 a Race; round K3e: 5-12 the backcountry events 4-11)
+                if (*(int*)(item + 0x18) == 0 && PC_HOOK_HANDLED(ctm_transport, self->desc.w[0], self->desc.w[2] + 1)) {
                     MapCloseCareer();
                     func_00201868(self);
                     break;

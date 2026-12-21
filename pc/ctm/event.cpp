@@ -52,6 +52,7 @@
 #include "coop.h"
 #include "event.h"
 #include "event_trick.h"
+#include "event_peak.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" unsigned long long PlatNetNowNs(void);       // host/plat/udp.h
@@ -145,10 +146,10 @@ int Decided()
     return PcCtmTrickOn() ? PcCtmTrickDecided() : gm && gm->bIsEventDone;
 }
 
-/** The heat under way is the event's last: decided, or out of heats. */
+/** The heat under way is the event's last: decided, or out of heats (round K3e: a peak run's segment runs it once). */
 int Last()
 {
-    return Decided() || sSim.outcome != kPcCtmEventRunning || sSim.run >= kPcCtmEventRuns;
+    return Decided() || sSim.outcome != kPcCtmEventRunning || sSim.run >= PcCtmPeakHeatsMax(kPcCtmEventRuns);
 }
 
 const char* MedalName(int m)
@@ -371,6 +372,8 @@ extern "C" int PcCtmEventCheck(const PcRaceDesc* d, char* err, int errSize)
 {
     if (PcCtmTrickEvent(d))                             // round K3d: a Freestyle event (event_trick.cpp)
         return PcCtmTrickCheck(d, err, errSize);
+    if (PcCtmPeakEvent(d))                              // round K3e: a rival event or a peak run (event_peak.cpp)
+        return PcCtmPeakCheck(d, err, errSize);
     const int coop = d->ctm.on == 2;                    // round K11: a co-op Race (two humans, 4 AI, a Race course)
     if (coop && (d->gamePath != 0 || d->fr.on || d->humans != 2 || d->statsMax || d->gameMode != kGAMEMODE_RACE
                  || d->gameEvent != kGAMEEVENT_RACE || d->location < 0 || d->location > kLastRaceCourse
@@ -412,7 +415,8 @@ extern "C" void PcCtmEventBegin(const PcRaceDesc* d)
     if (sSim.coop)
         CoopScoreTest();
     sCfg.location = d->location;
-    if (PcCtmTrickOn())                                 // (round K3d: its line is event_trick.cpp's)
+    if (PcCtmTrickOn() || PcCtmPeakBegin(d))            // (round K3d's line is event_trick.cpp's; round K3e's
+                                                        //  rival event or peak run: event_peak.cpp's)
         return;
     if (sSim.coop)
         HostLog("ctm", "event segment: location %d, the career's Race in co-op (path 0: 2v2v2, the humans' duo and two "
@@ -429,7 +433,11 @@ extern "C" void PcCtmEventEnd(void)
         return;
     const Run* r = sSim.run >= 1 && sSim.run <= kPcCtmEventRuns ? &sSim.runs[sSim.run - 1] : 0;
     const CoopRun* c = r ? &sSim.coopRuns[sSim.run - 1] : 0;
-    if (sSim.coop && sSim.outcome == kPcCtmEventDone)  // round K11: the duo's
+    const int peak = sSim.outcome == kPcCtmEventDone ? 1 : sSim.outcome == kPcCtmEventRunsOut ? 2 : 0;
+    if (PcCtmPeakWhy(sCfg.why, (int)sizeof sCfg.why, peak, MedalName(sSim.medal), r ? r->place : 0, r ? r->time : 0,
+                     sSim.run))
+        ;                                               // round K3e: a rival event's or a peak run's (event_peak.cpp)
+    else if (sSim.coop && sSim.outcome == kPcCtmEventDone)  // round K11: the duo's
         snprintf(sCfg.why, sizeof sCfg.why, "the event's end: the duo's %s, the duo %d of 3 in the final (places %d "
                  "and %d; heat %d of the segment)", MedalName(c && c->medal >= 0 && c->medal < 3 ? c->medal + 1 : -1),
                  c ? c->duo : 0, r ? r->place : 0, c ? c->place1 : 0, sSim.run);
@@ -446,6 +454,7 @@ extern "C" void PcCtmEventEnd(void)
                 MedalName(sSim.medal), sSim.cash, MedalName(sSim.medal1), sSim.cash1);
     else
         HostLog("ctm", "event over: %s; medal %s, cash $%u", sCfg.why, MedalName(sSim.medal), sSim.cash);
+    PcCtmPeakEnd();
     sCfg.on = 0;
     sSim.on = 0;
 }
@@ -464,7 +473,7 @@ extern "C" int PcCtmEventHeats(void)
 {
     if (!sCfg.on || !PcRaceActive())
         return 0;
-    return Last() ? sSim.run : kPcCtmEventRuns;
+    return Last() ? sSim.run : PcCtmPeakHeatsMax(kPcCtmEventRuns);   // (round K3e: a peak run's 1)
 }
 
 extern "C" int PcCtmEventHeat(void)
@@ -476,6 +485,7 @@ extern "C" void PcCtmEventTickEnd(struct cGame* game)
 {
     if (!sCfg.on || !game || !game->AI || sSim.endTick >= 0)
         return;
+    PcCtmPeakTickEnd(game);                     // round K3e: a peak run's locations in the record (event_peak.cpp)
     const int tick = PcRaceTick();
     if (tick < 0 || game->mCurrentStateID != kGFSM_Finishline)
         return;
@@ -493,7 +503,8 @@ extern "C" void PcCtmEventTickEnd(struct cGame* game)
         c.place1 = cGameModeMan_iRanking[kPartner] + 1;
         c.time1 = (int)cGameModeMan::uiFinalScores[kPartner];
     }
-    if (r.done || sSim.run >= kPcCtmEventRuns) {
+    const int heats = PcCtmPeakHeatsMax(kPcCtmEventRuns);    // round K3e: a peak run's segment runs it once
+    if (r.done || sSim.run >= heats) {
         sSim.outcome = r.done ? kPcCtmEventDone : kPcCtmEventRunsOut;
         if (!sSim.coop) {
             sSim.medal = r.done && cBERewardInterface_instance ? cBERewardInterface_instance->mLastEventMedal : -1;
@@ -519,7 +530,7 @@ extern "C" void PcCtmEventTickEnd(struct cGame* game)
     }
     HostLog("ctm", "event heat %d (segment heat %d) over at race tick %d: place %d, time %d; next heat %d; %s; "
             "riders %s", r.heat, sSim.run, tick, r.place, r.time, r.next, r.done ? "the event decided"
-            : sSim.run >= kPcCtmEventRuns ? "out of heats" : "another heat", who);
+            : sSim.run >= heats ? "out of heats" : "another heat", who);
     if (sSim.coop) {
         const CoopRun& c = sSim.coopRuns[sSim.run - 1];
         HostLog("ctm", "co-op event heat %d (segment heat %d): partner place %d, time %d; the duo %d of 3, points %d / "
@@ -711,6 +722,7 @@ extern "C" void PcCtmEventDiag(struct cGame* game)
     TestMaxStats(game);
     TestDump(game);
     PcCtmTrickDiag(game);           // round K3d: a Freestyle event's log and test knob (event_trick.cpp)
+    PcCtmPeakDiag(game);            // round K3e: the backcountry events' tests (event_peak.cpp)
     if (sOn < 0) {
         const char* e = getenv("SSX3_CTM_EVENT_LOG");
         sOn = e && *e == '1';

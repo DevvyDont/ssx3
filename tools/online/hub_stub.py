@@ -18758,6 +18758,17 @@ CTM_COMMIT_TICKS = 18000                # a world segment's commit every 5 minut
 CTM_EVENT_EXIT = -2                     # the world's start after an event: its course's bottom (kPcCtmStartBottom)
 CTM_LOCATIONS = 22                      # a world segment's locations (22: the debug track / Track Packs)
 CTM_START_EVENT = 254                   # round K5: a Transport's start: to its event (pc/ctm kPcCtmStartEvent)
+# round K3e: the backcountry events (4 rival time, 5 rival points at a backcountry; 6-8 the time runs, 9-11 the points
+# runs from their peak's backcountry): a Transport's start CTM_START_EVENT_KIND + the event (pc/ctm
+# kPcCtmStartEventKind), checked by the server against the record (the map's locks) before its boundary
+CTM_START_EVENT_KIND = 240
+CTM_BACKCOUNTRIES = (14, 15, 16)
+CTM_RIVALS = ((3, 5), (7, 4), (8, 6))   # cBENewRaceInterface::getRival by peak: Mac (Griff for Mac), Nate (Zoe), Psymon
+CTM_PEAK_EVENTS = {4: ("race", 5), 5: ("bcjam", 6), 6: ("peakrace", 5), 7: ("peakrace", 5), 8: ("peakrace", 5),
+                   9: ("peakjam", 6), 10: ("peakjam", 6), 11: ("peakjam", 6)}  # event: (its board's event, mode)
+CTM_DNF_TICKS = 360000                  # a time handler's did-not-finish time (a peak run out of its clock)
+CTM_RUN_TRIES = 8                       # a peak run's segments in a row while each misses its goal (K3's 8 heats)
+CTM_RUN_MISSED_RE = re.compile(r"the event's end: the .* missed its goal")
 CTM_BOUNDARY_RE = re.compile(r"\[ctm\] boundary (\w+) arg (-?\d+) location (-?\d+) ai_tick (-?\d+) race_tick (-?\d+)")
 CTM_COMMIT_RE = re.compile(r"\[ctm\] commit (\d+) kind (commit|end) tick (-?\d+) slot (\d+) character (\d+) base "
                            r"([0-9a-f]{64}) hash ([0-9a-f]{64}) file (\S+)")
@@ -19075,8 +19086,9 @@ class CtmSegment:
     Round K9: a co-op session's world segment rides two careers ("career 2"): slot 0 the session's player's (the host,
     its mountain), slot 1 the partner's (self.parts); their commits are stored in pairs, one transaction each."""
 
-    def __init__(self, sess, kind, location, start, skip=None):
+    def __init__(self, sess, kind, location, start, skip=None, event=0):
         sess.number += 1
+        self.event = event                      # round K3e: an event segment's game event (0 a Race; 4-11)
         self.skip = skip                        # round K6: (UserSelect cmd, location): career_skip_station
         self.sess, self.kind, self.location, self.start, self.number = sess, kind, location, start, sess.number
         self.port = sess.port
@@ -19094,6 +19106,9 @@ class CtmSegment:
         humans = [sess.char_of(a) for a in rs]  # (round K11: co-op; K12: the riders who ride)
         self.ai_chars = (assign_ai(humans, 6 - len(humans), self.seed) if kind == "event"
                          and location in CTM_RACE_COURSES else [])     # (round K3d: a Freestyle event has none)
+        if kind == "event" and event in (4, 5):     # round K3e: the rival (the handler's own line-up: getRival)
+            peak = CTM_RIVALS[location - 14]
+            self.ai_chars = [peak[1] if self.character == peak[0] else peak[0]]
         self.started_at, self.records, self.xp = time.time(), None, None    # round K8: the records' race, badges, XP
         self.records_by, self.xp_by = {}, {}    # round K11: a co-op event's badges and XP by account
         self.acc, self.parts, self.pend, self.tokens = rs[0], [self], {}, {}
@@ -19143,6 +19158,15 @@ class CtmSegment:
                       f"slot 0 ctrl 0 char {self.character} cheat 0 map 0 flags 0x02 camera 0 aux 0 name {name}"]
             if self.skip:
                 lines.append("career_skip_station %d %d" % self.skip)
+        elif self.event:        # round K3e: a rival event (the human and the rival) or a peak run (the human alone)
+            ai = 1 if self.event in (4, 5) else 0
+            lines += [f"mode {CTM_PEAK_EVENTS[self.event][1]}", f"event {self.event}", "difficulty 0", "race_time 0",
+                      "bam 1", "humans 1", "mission 0", f"ai {ai}", f"riders {1 + ai}", "gates 0 1 2 3 4 5",
+                      "players 0 1 2 3 4 5", f"seed 0x{self.seed:08x}", "intro 1", "rider_streams 1", "stats_max 0",
+                      "career 1", f"career_rec 0 {self.start_hash}",
+                      f"slot 0 ctrl 0 char {self.character} cheat 0 map 0 flags 0x02 camera 0 aux 0 name {name}"]
+            lines += [f"slot 1 ctrl 0 char {c} cheat 0 map 0 flags 0x02 camera 0 aux 0 name " + "0" * 24
+                      for c in self.ai_chars[:ai]]
         else:                   # a career Race (round K3: path 0, one human and 5 AI, no rules; intro 1, as K3 needs)
             lines += ["mode 0", "event 0", "difficulty 0", "race_time 0", "bam 1", "humans 1", "mission 0", "ai 5",
                       "riders 6", "gates 0 1 2 3 4 5", "players 0 1 2 3 4 5", f"seed 0x{self.seed:08x}", "intro 1",
@@ -19649,7 +19673,7 @@ class CtmSession:
         """Under LOCK: the next segment's server (self.next) on the session's port."""
         n, self.next = self.next, None
         self.state, self.why, self.station, self.order = "running", "", None, None
-        self.cur = CtmSegment(self, n["kind"], n["location"], n["start"], n.get("skip"))
+        self.cur = CtmSegment(self, n["kind"], n["location"], n["start"], n.get("skip"), n.get("event", 0))
         self.segments.append(self.cur)
         threading.Thread(target=self.cur.run, daemon=True).start()
 
@@ -19712,7 +19736,8 @@ class CtmSession:
             elif kind == "transport" and 0 <= (arg & 0xFF) < CTM_LOCATIONS:
                 self.next = ctm_transport_next(arg)
                 if coop and (self.next["kind"] not in ("world", "event") or (self.next["kind"] == "event" and not
-                             ctm_event_course(self.next["location"], coop))):   # (K9; K11: an event too; K3d)
+                             ctm_event_course(self.next["location"], coop)) or self.next.get("event", 0)):
+                    # (K9; K11: an event too; K3d; K3e: K11b's co-op backcountry events)
                     self.next = {"kind": "world", "location": self.next["location"], "start": -1}
             elif kind == "regroup":             # round K12: a rider back, a friend dropping in: both at the place
                 for a in [a for a in self.away if self.away[a] == "dropped"]:
@@ -19740,7 +19765,18 @@ class CtmSession:
                 return self.park("the rider dropped", here)
             if kind == "hub":
                 return self.park("the hub's end", here)
-            self.next = {"kind": "world", "location": seg.location, "start": ARGS.ctm_event_exit}
+            # (round K3e: a peak run's world goes on where it left the rider: its server's "career's location" line;
+            # a run that missed its goal runs again from the top, a new segment, as the offline Retry reloads it,
+            # up to CTM_RUN_TRIES in a row: the player's Quit from the pause menu goes to the world instead)
+            tries = getattr(self, "run_tries", 0) + 1
+            if kind == "end" and getattr(seg, "event", 0) >= 6 and CTM_RUN_MISSED_RE.match(seg.result or "") \
+                    and tries < CTM_RUN_TRIES and self.riders():
+                self.run_tries = tries
+                self.next = {"kind": "event", "location": seg.location, "start": -1, "event": seg.event}
+                return self.go()
+            self.run_tries = 0
+            self.next = {"kind": "world", "location": seg.where if 0 <= seg.where < CTM_LOCATIONS else seg.location,
+                         "start": ARGS.ctm_event_exit}
         if not self.riders():                   # round K12: every member away (one dropped, one in the lodge)
             return self.park("nobody rides", here)
         self.go()
@@ -19766,11 +19802,18 @@ def ctm_transport_next(arg):
     start CTM_START_EVENT is the pause menu's Transport to an event: a Race course's event (CTM_RACE_COURSES) or a
     Freestyle course's (CTM_TRICK_COURSES, round K3d; CtmSession.after keeps co-op at the world there) is its event
     segment at once, as its gate would start it (a world spawned there starts past the gate); another event's place is
-    the world at its location from the game's start (the rider rides to its gate)."""
+    the world at its location from the game's start (the rider rides to its gate). Round K3e: start
+    CTM_START_EVENT_KIND + E (E 4-11) is backcountry event E's segment (a rival event at its backcountry, a peak run
+    from its own peak's): {"event": E} beside the kind."""
     loc, start = arg & 0xFF, ((arg >> 8) & 0xFF) - 1
     if start == CTM_START_EVENT:
         if ctm_event_course(loc):
             return {"kind": "event", "location": loc, "start": -1}
+        start = -1
+    ev = start - CTM_START_EVENT_KIND           # round K3e: a backcountry's rival event, or the peak run from it
+    if ev in CTM_PEAK_EVENTS and loc in CTM_BACKCOUNTRIES and (ev < 6 or loc == 14 + (ev - 6) % 3):
+        return {"kind": "event", "location": loc, "start": -1, "event": ev}
+    if ev in CTM_PEAK_EVENTS:
         start = -1
     return {"kind": "world", "location": loc, "start": start}
 
@@ -20411,21 +20454,23 @@ def ctm_records_off():
     RUN_FORMAT_SQL = RUN_FORMAT_BASE
 
 
-def ctm_event_heats(text):
+def ctm_event_heats(text, timed=True):
     """A career event's heats in its server's log TEXT (pc/ctm/event.cpp's "[ctm] event heat H (segment heat N) over at
     race tick T: place P, time X; ...; riders S: cC pP tT; ..."): [(N, {slot: {place, value, dnf, auto, character}})],
     a heat per segment heat (a repeated heat again), the value the finish time in ms (1/60 s ticks); a rider with no
     time yet (0: still riding at the human's finish) did not finish. AUTO: the bot drove the slot's finish crossing in
     the heat's ticks (round VF's rule, as Race.heat_results); -1 no crossing seen. Round K3d: a Freestyle event's line
     says "score S" and its riders "sS" (slots 1-5 the handler's simulated scores): the value the points, -1 (a
-    did-not-finish: the time ran out) none."""
+    did-not-finish: the time ran out) none. Round K3e: TIMED False (a points event: rival points, a points run) keeps
+    a "time" as the score (the handler's final score); a timed run at CTM_DNF_TICKS ran out of its clock."""
     cross = [(int(s), int(t), who == "the bot") for s, t, who in CROSS_RE.findall(text)]
     out, prev = [], -1
 
     def value(kind, v):
         if kind in ("s", "score"):
             return {"value": v if v >= 0 else -1, "dnf": int(v < 0)}
-        return {"value": v * 1000 // 60 if v > 0 else -1, "dnf": int(v <= 0)}
+        gone = v <= 0 or (timed and v >= CTM_DNF_TICKS)
+        return {"value": -1 if gone else v * 1000 // 60 if timed else v, "dnf": int(gone)}
     for m in CTM_EVENT_HEAT_RE.finditer(text):
         end = int(m.group(3))
         slots = {}
@@ -20469,12 +20514,18 @@ def ctm_record_event(seg):
         except OSError:
             text = ""
         acc, loc = seg.sess.acc, seg.location
-        heats = ctm_event_heats(text)
+        ev = getattr(seg, "event", 0)           # round K3e: a backcountry event's board: its course's (the same
+        bev = CTM_PEAK_EVENTS[ev][0] if ev in CTM_PEAK_EVENTS else "race"      # course and measure as online's)
         res = seg.result or ""
         ended = any(c["kind"] == "segment" for c in seg.stored)
         outcome = "finished" if res.startswith("the event's end") else "ended" if ended else "crashed"
-        ev = ctm_trick_event(loc) or "race"      # (round K3d: a Freestyle event's score board, its Jam's)
-        bid = f"{ev}-{LOCATION_CODES[loc].lower()}" if ctm_event_course(loc, len(parts) > 1) else ""
+        if ev in CTM_PEAK_EVENTS:               # round K3e: a backcountry event's board (its course's, as online's)
+            bid = f"{bev}-{LOCATION_CODES[loc].lower()}"
+        else:                                    # (round K3d: a Freestyle event's score board, its Jam's)
+            bev = ctm_trick_event(loc) or "race"
+            bid = f"{bev}-{LOCATION_CODES[loc].lower()}" if ctm_event_course(loc, len(parts) > 1) else ""
+        timed = bev in TIME_EVENTS
+        heats = ctm_event_heats(text, timed)
         why = "" if bid in BOARDS else f"no board for a career event at location {loc}"
         bid = bid if not why else None
         m = BUILD_LINE_RE.search(text)
@@ -20483,9 +20534,8 @@ def ctm_record_event(seg):
                                                                "title": "", "mode": 0}
         accs = [acc] + [p.acc for p in parts[1:]]      # (round K11: slot k's account, character, careers)
         chars = [seg.character] + [p.character for p in parts[1:]]
-        timed = ev in TIME_EVENTS
         rr = types.SimpleNamespace(run_key=seg.run_key, id=seg.wire_id, track=track,
-                                   rules={"format": "", "heats": len(heats) or 1}, event=ev, lobby=None,
+                                   rules={"format": "", "heats": len(heats) or 1}, event=bev, lobby=None,
                                    humans=accs, ai=6 - len(accs), board=bid, board_why=why, ladder="", season=None,
                                    no_shows=set())     # (a Freestyle event's AI: the five simulated scores)
         RECORDS.race_start(rr)
@@ -24242,6 +24292,110 @@ def ctm_boards_self_test():  # noqa: C901
     return 0
 
 
+def ctm_peak_self_test():
+    """Round K3e (CTM3_TECH.md 11): the backcountry events' routing: a Transport's start CTM_START_EVENT_KIND + E
+    (ctm_transport_next: a rival event at a backcountry, a peak run only from its own peak's, anything else the world
+    there; a Race course's event as before); each segment's descriptor (mode, event, the rival in slot 1 by getRival's
+    rule, a run alone; descriptor_problem passes it); CtmSession.after (a solo session's event segment, a co-op
+    session's world, K11b's; the world after a peak run where its server says it left the rider, from start -2); a
+    points event's heats as scores; each event's board."""
+    global CTM
+    fails = []
+
+    def check(what, cond):
+        if not cond:
+            fails.append(what)
+
+    def arg(loc, start):
+        return loc | (start + 1) << 8
+
+    T = ctm_transport_next
+    check("a Race course's event as K5's", T(arg(0, CTM_START_EVENT)) == {"kind": "event", "location": 0, "start": -1})
+    check("rival time at Happiness", T(arg(14, 244)) == {"kind": "event", "location": 14, "start": -1, "event": 4})
+    check("rival points at Ruthless", T(arg(15, 245)).get("event") == 5)
+    check("Peak 1's time run from Happiness", T(arg(14, 246)).get("event") == 6)
+    check("Peak 1's time run not from Ruthless", T(arg(15, 246)) == {"kind": "world", "location": 15, "start": -1})
+    check("All Peaks' points run from The Throne", T(arg(16, 251)).get("event") == 11)
+    check("a backcountry event at a course: the world", T(arg(3, 244)) == {"kind": "world", "location": 3, "start": -1})
+    check("a plain Transport", T(arg(5, -1)) == {"kind": "world", "location": 5, "start": -1})
+    saved = (CTM, ARGS.runs)
+    CTM, ARGS.runs = types.SimpleNamespace(closing=False), tempfile.gettempdir()
+    try:
+        me = types.SimpleNamespace(name="tester", id=1)
+        sess = object.__new__(CtmSession)       # (the session's own members / riders / hash_of / char_of: K12's)
+        sess.number, sess.port, sess.id, sess.hash, sess.hash2 = 0, 1, 1, "ab" * 32, None
+        sess.character, sess.character2, sess.partner, sess.acc = 3, None, None, me
+        sess.away, sess.lodge, sess.order_by, sess.rejoin = {}, {}, {}, set()   # (round K12's)
+        for ev, loc, want in ((4, 14, ["mode 5", "event 4", "ai 1", "riders 2", "location 14"]),
+                              (5, 15, ["mode 6", "event 5", "ai 1", "riders 2", "location 15"]),
+                              (7, 15, ["mode 5", "event 7", "ai 0", "riders 1", "location 15"]),
+                              (9, 14, ["mode 6", "event 9", "ai 0", "riders 1", "location 14"])):
+            d = CtmSegment(sess, "event", loc, -1, None, ev).descriptor()
+            lines = d.splitlines()
+            check(f"event {ev}'s descriptor {want}", all(w in lines for w in want) and "career 1" in lines
+                  and descriptor_problem(d) is None)
+            slot1 = [x for x in lines if x.startswith("slot 1 ")]
+            rival = {14: 5, 15: 7}.get(loc) if ev in (4, 5) else None   # (Mac rides: Griff at Peak 1; Nate at Peak 2)
+            check(f"event {ev}'s slot 1", slot1 == [] if rival is None else
+                  len(slot1) == 1 and f" char {rival} " in slot1[0])
+        sess.character = 4
+        d = CtmSegment(sess, "event", 15, -1, None, 4).descriptor()
+        check("Zoe's rival at Peak 2: Nate", any(x.startswith("slot 1 ") and " char 7 " in x for x in d.splitlines()))
+        went = []
+        s = object.__new__(CtmSession)
+        s.state, s.leaving, s.partner, s.next, s.acc = "running", False, None, None, me
+        s.away, s.lodge, s.order_by, s.rejoin = {}, {}, {}, set()
+        s.go = lambda: went.append(s.next)
+        s.park = lambda why, nxt, station=None: went.append(("park", why))
+        s.end = lambda why: went.append(("end", why))
+        w = types.SimpleNamespace(kind="world", boundary=("transport", arg(14, 244), 17), state="done", where=17,
+                                  location=17)
+        s.cur = w
+        s.after(w)
+        check("a world's Transport to a rival event", went[-1:] == [{"kind": "event", "location": 14, "start": -1,
+                                                                    "event": 4}])
+        s.partner = types.SimpleNamespace(name="partner", id=2)
+        s.after(w)
+        check("a co-op session's: the world there (K11b)", went[-1:] == [{"kind": "world", "location": 14,
+                                                                         "start": -1}])
+        s.partner = None
+        e = types.SimpleNamespace(kind="event", boundary=None, state="done", where=1, location=14, event=6,
+                                  result="the event's end: silver, the Peak 1 time run inside its goal, time 41402")
+        s.cur = e
+        s.after(e)
+        check("after a peak run: the world where it left the rider", went[-1:] == [{"kind": "world", "location": 1,
+                                                                                   "start": ARGS.ctm_event_exit}])
+        e.result = ("the event's end: the Peak 1 time run missed its goal (time 360000): no medal, the run again "
+                    "from the top")
+        for i in range(CTM_RUN_TRIES - 1):
+            s.after(e)
+        check("a missed run again from the top, 7 times", went[-7:] == [{"kind": "event", "location": 14, "start": -1,
+                                                                         "event": 6}] * 7)
+        s.after(e)
+        check("then the world where it left the rider", went[-1:] == [{"kind": "world", "location": 1,
+                                                                       "start": ARGS.ctm_event_exit}])
+        e.result, e.where = "the event's end: gold, the rival time won against the rival, place 1", 14
+        s.after(e)
+        check("after a rival event: its backcountry", went[-1:] == [{"kind": "world", "location": 14,
+                                                                     "start": ARGS.ctm_event_exit}])
+    finally:
+        CTM, ARGS.runs = saved
+    text = ("[ctm] event heat 1 (segment heat 1) over at race tick 900: place 1, time 54321; next heat 0; the event "
+            "decided; riders 0: c4 p1 t54321; 1: c3 p2 t40000\n")
+    h = ctm_event_heats(text, False)
+    check("a points event's heats as scores", h and h[0][1][0]["value"] == 54321 and h[0][1][1]["value"] == 40000)
+    check("a timed event's heats in ms", ctm_event_heats(text)[0][1][0]["value"] == 54321 * 1000 // 60)
+    h = ctm_event_heats(text.replace("time 54321", "time 360000").replace("t54321", "t360000"))
+    check("a run out of its clock: no time", h[0][1][0]["dnf"] == 1 and h[0][1][0]["value"] == -1)
+    for ev, loc, bid in ((4, 14, "race-abc1"), (5, 15, "bcjam-dbc2"), (6, 14, "peakrace-abc1"),
+                         (8, 16, "peakrace-ebc3"), (10, 15, "peakjam-dbc2")):
+        check(f"event {ev}'s board {bid}", f"{CTM_PEAK_EVENTS[ev][0]}-{LOCATION_CODES[loc].lower()}" == bid
+              and bid in BOARDS)
+    print("career backcountry events self-test:", "OK (round K3e: the Transport's start, the descriptors, the routing, "
+          "the scores, the boards)" if not fails else "FAIL: " + "; ".join(fails))
+    return 1 if fails else 0
+
+
 def sandbox_self_test():
     """Rounds P12 / P12b: the admin socket's and the internal API's uid guards (--admin-uid, --internal-uid) on a
     socket pair (SO_PEERCRED: this process's uid), and the race servers' launcher's own test (race_sandbox.py
@@ -25244,7 +25398,7 @@ def main():
                           records_self_test, xp_self_test, ranked_self_test, rated_self_test, inputlog_self_test,
                           replays_self_test, internal_self_test, sandbox_self_test, packs_self_test,
                           social_self_test, party_self_test, matchmaking_self_test, trackvote_self_test,
-                          spectators_self_test, career_self_test, ctm_boards_self_test):
+                          spectators_self_test, career_self_test, ctm_boards_self_test, ctm_peak_self_test):
                 try:
                     if suite():
                         return 1

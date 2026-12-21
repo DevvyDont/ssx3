@@ -48,6 +48,7 @@
 #pragma clang diagnostic pop
 
 #include "../../host/plat/hostlog.h"
+#include "../ctm/event.h"
 #include "format.h"
 #include "freeride.h"
 #include "marathon.h"
@@ -946,8 +947,8 @@ void RankAll(const cAI* ai)
 extern "C" void PcNetMarathonEventFinish(int rider)
 {
     cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
-    if (!PcNetMarathonOn() || !HandlerOn() || !ai || rider < 0 || rider >= kRiders)
-        return;
+    if (!PcNetMarathonOn() || !HandlerOn() || !ai || rider < 0 || rider >= kRiders || PcCtmEventOn())
+        return;                             // (round K3e: an online career's peak run: the handler grades its rider)
     int dnf;
     const unsigned int v = ResultOf(rider, &dnf);
     if (!Quiet())
@@ -1009,8 +1010,8 @@ extern "C" void PcNetMarathonTestBots(struct cGame* game, int tick)
  */
 extern "C" int PcHook_marathon_rewards(int rider)
 {
-    if (!PcNetMarathonOn())
-        return 0;
+    if (!PcNetMarathonOn() || PcCtmEventOn())
+        return 0;                           // (round K3e: an online career's peak run: the career's own medal, prize)
     HostLog("marathon", "rider %d: no career medal or prize (a Marathon run)", rider);
     return 1;
 }
@@ -1048,7 +1049,8 @@ extern "C" void PcHook_marathon_lineup(struct cGameModeMan* gm)
         return;
     static const int kClockMinutes[3] = {30, 45, 60};
     const int peak = PeakOf(sCfg.event);
-    if (!Points() && peak >= 0 && gm->iCurrModeHandler == kTimeHandler && cGameModeMan_aHandler[kTimeHandler]) {
+    if (!Points() && peak >= 0 && gm->iCurrModeHandler == kTimeHandler && cGameModeMan_aHandler[kTimeHandler]
+        && !PcCtmEventOn()) {               // (round K3e: an online career's peak run keeps the career's goal)
         cGMTimeHandler* h = static_cast<cGMTimeHandler*>(cGameModeMan_aHandler[kTimeHandler]);
         const unsigned int career = h->uiTimeToBeat, ticks = (unsigned int)kClockMinutes[peak] * 60u * 60u;
         h->uiTimeToBeat = ticks;

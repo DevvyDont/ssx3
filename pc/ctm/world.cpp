@@ -63,6 +63,7 @@
 #include "../net/rollback.h"
 #include "ctm.h"
 #include "event.h"
+#include "event_peak.h"
 #include "world.h"
 #include "coopmission.h"
 
@@ -762,7 +763,9 @@ int Transport(int arg, const char* who)
 {
     char why[96];
     const int target = arg & 0xFF;
-    if (!PcCtmTravelOk(target, why, sizeof why)) {
+    const int kind = PcCtmTransportEvent(arg);  // round K3e: a backcountry event only where the record unlocked it
+    if (!PcCtmTravelOk(target, why, sizeof why)
+        || (kind > 0 && !PcCtmPeakUnlocked(kind, target, PcCtmCareerCharacter(0), why, sizeof why))) {
         HostLog("ctm", "a Transport to location %d refused (%s; %s)", target, why, who);
         return 0;
     }
@@ -1709,10 +1712,17 @@ extern "C" int PcHook_ctm_transport(int location, int event)
 {
     if (!PcCtmWorldOn())
         return 0;
-    HostLog("ctm", "the map's Transport to location %d%s at tick %d", location, event ? ", its event" : "", Tick());
+    // EVENT: the map entry's game event + 1 (0 none). A course's event (a Race, K5; Slopestyle, Super Pipe or Big
+    // Air, K3d) sends kPcCtmStartEvent: the hub starts the course's event segment; a backcountry event's (5-12: kinds
+    // 4-11) its own start (round K3e); anything else is the world at the location
+    const int kind = event - 1;
+    const int start = kind >= kGAMEEVENT_RACE && kind <= kGAMEEVENT_BIGAIR ? kPcCtmStartEvent
+                      : PcCtmPeakKindOf(kind) != kPcCtmPeakNone ? kPcCtmStartEventKind + kind : -1;
+    HostLog("ctm", "the map's Transport to location %d%s at tick %d", location,
+            start == kPcCtmStartEvent ? ", its event" : start >= 0 ? ", a backcountry event" : "", Tick());
     PcCtmLocalPause(0);                     // (its resume is overtaken: the Transport unfreezes the server's world)
     if (location >= 0 && location < kLocations - 1)
-        Command(kPcCtmCmdTransport, PcCtmTransportArg(location, event ? kPcCtmStartEvent : -1));
+        Command(kPcCtmCmdTransport, PcCtmTransportArg(location, start));
     return 1;
 }
 

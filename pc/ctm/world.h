@@ -43,6 +43,19 @@ enum { kPcCtmStartBottom = -2 };
  * from the game's start). The argument stays 16 bits (kNetMsgCareer's).
  */
 enum { kPcCtmStartEvent = 254 };
+/**
+ * Round K3e: start kPcCtmStartEventKind + K (244-251) is the Transport to backcountry event K (4-11: a rival event at
+ * the location, or the peak run from it; pc/ctm/event_peak.h): the hub starts that event's segment there.
+ */
+enum { kPcCtmStartEventKind = 240 };
+/** Round K3e: the event a Transport argument @p arg goes to: 0 a course's event (kPcCtmStartEvent: a Race or a
+ *  Freestyle event, by the location), 4-11 a backcountry's, -1 none (the world there). */
+static inline int PcCtmTransportEvent(int arg)
+{
+    const int start = ((arg >> 8) & 0xFF) - 1;
+    return start == kPcCtmStartEvent ? 0 : start >= kPcCtmStartEventKind + 4 && start <= kPcCtmStartEventKind + 11
+           ? start - kPcCtmStartEventKind : -1;
+}
 static inline int PcCtmTransportArg(int location, int start)
 {
     return location | (start + 1) << 8;

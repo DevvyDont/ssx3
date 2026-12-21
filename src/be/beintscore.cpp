@@ -308,8 +308,10 @@ void cBEScoreInterface::processRiderRanking(int rider, int result, int score)
     int medal = convertRankToMedal(result);
     if (mode == kGAMEEVENT_RIVALTIME || mode == kGAMEEVENT_RIVALPOINTS)
         medal = result == 0 ? kMEDAL_GOLD : kMEDAL_NONE;
+    PC_HOOK(ctm_rival_rand, profile, 1); // PC: an online career's rival result message pick: its stream (pc/ctm)
     if (cBELibrary_raceDB.cGamePath == 0)
         queueRivalResultMessage(mode, event, result);
+    PC_HOOK(ctm_rival_rand, profile, 0);
     if (medal == kMEDAL_NONE)
         return;
     if (cBELibrary_raceDB.cGamePath == 0) {

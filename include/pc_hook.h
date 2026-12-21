@@ -897,6 +897,11 @@ PC_HOOK_DECL(career_rand, (int profile, int on));
 PC_HOOK_DECL_INT(career_save, (int profile, void** out));
 PC_HOOK_DECL_INT(career_load, (int profile));
 PC_HOOK_DECL_INT(career_preview, (int mission));
+/* Round K3e (pc/ctm/event_peak.cpp; docs/online/CTM3_TECH.md 11): ctm_rival_rand (cBEScoreInterface::
+ * processRiderRanking, around queueRivalResultMessage: the rival events' result message picks its text with BXrand):
+ * in a career segment's rival event (4, 5) career_rand's swap, so the pick comes from the career's own stream, not
+ * from the presentation's (which differs between machines and the input log's re-run); inert for other events. */
+PC_HOOK_DECL(ctm_rival_rand, (int profile, int on));
 /* An online career's world segment (round K2, pc/ctm/world.cpp; docs/online/CTM3_TECH.md 5.4, 8.1): career_prompt
  * (cOVState_BIGCHALLENGE_START::onWidgetEvent with @p kind 0, cOVState_BIGCHALLENGE_FAIL::onWidgetEvent with 1): nonzero
  * when the local menu's choice (@p item's misc data, @p msg) became a career command, applied at the frozen tick on
@@ -904,8 +909,9 @@ PC_HOOK_DECL_INT(career_preview, (int mission));
 PC_HOOK_DECL_INT(career_prompt, (int kind, void* overlay, struct cUIThing* item, unsigned int msg));
 /* Round K5 (pc/ctm/world.cpp): ctm_transport (cUITemplate_MAP::onWidgetEvent's two Yes answers, the pause menu's
  * Transport; a host draft): nonzero in a career world segment, where the choice is a Transport command to location
- * @p location (its game start, or its event with @p event: a Race course's event segment) in place of the offline
- * travel, and the map only closes. Inert outside a career world segment. */
+ * @p location (its game start, or its event: @p event the map entry's game event + 1, 0 none; a Race course's event
+ * segment, round K3e: a backcountry's rival event or a peak run) in place of the offline travel, and the map only
+ * closes. Inert outside a career world segment. */
 PC_HOOK_DECL_INT(ctm_transport, (int location, int event));
 /* Round K6 (pc/hub/hublodge.cpp): the online lodge, the game's lodge on a scratch copy of the online record. ctm_lodge
  * (cFEStateLodge::onWidgetEvent, first: nonzero, handled): Return to Game sends the order and Quit leaves without
