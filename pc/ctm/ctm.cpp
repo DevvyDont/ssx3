@@ -540,14 +540,14 @@ extern "C" int PcCtmCheck(const PcRaceDesc* d, char* err, int errSize)
         }
         return 1;
     }
-    if (c.on == 2 && (!d->fr.on || d->gamePath != 0 || d->humans != 2 || d->statsMax)) {
+    if (c.on == 2 && d->fr.on && (d->gamePath != 0 || d->humans != 2 || d->statsMax)) {
         snprintf(err, (size_t)errSize, "career 2: a co-op world segment of two humans (path 0, freeride 1, humans 2, "
-                 "stats_max 0; co-op events: round K11): path %d, freeride %d, humans %d, stats_max %d",
+                 "stats_max 0): path %d, freeride %d, humans %d, stats_max %d",
                  d->gamePath, d->fr.on, d->humans, d->statsMax);
         return 0;                               // round K9: the co-op world (pc/ctm/coop.cpp)
     }
-    if (c.on == 1 && !d->fr.on && !PcCtmEventCheck(d, err, errSize))
-        return 0;                               // round K3: an event segment (pc/ctm/event.cpp)
+    if (!d->fr.on && !PcCtmEventCheck(d, err, errSize))
+        return 0;                               // round K3: an event segment; K11: a co-op one (pc/ctm/event.cpp)
     if (c.on == 1 && d->fr.on && (d->gamePath != 0 || d->humans != 1 || d->statsMax)) {
         snprintf(err, (size_t)errSize, "career 1: a world segment of one human so far (path 0, freeride 1, humans 1, "
                  "stats_max 0; co-op: round K9): path %d, freeride %d, humans %d, stats_max %d",

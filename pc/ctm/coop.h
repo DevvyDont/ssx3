@@ -29,6 +29,14 @@ void PcCtmCoopTickEnd(struct cGame* game);
  */
 void PcCtmCoopHudRender(struct cUIState* state);
 
+/**
+ * Round K11 (pc/ctm/event.cpp, a co-op event's medals): with @p profile's award targets in the game's globals (the
+ * earnings, collectibles and Big Challenges awards' next levels, S13), around a reward paid to that profile's career;
+ * Leave puts the previous ones back (nested as career_awards). Nothing outside a co-op segment.
+ */
+void PcCtmCoopAwardsEnter(int profile);
+void PcCtmCoopAwardsLeave(void);
+
 #ifdef __cplusplus
 }
 #endif

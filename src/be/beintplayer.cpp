@@ -16,6 +16,7 @@
 #include "placementnew.h"
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
+#include "pc_hook.h"
 extern int cBELibrary_raceDB[];
 
 
@@ -1669,6 +1670,9 @@ int cBELibrary_getCharacterID(int);
  */
 short cBENewPlayerInterface::getDifficultyLevel(int which)
 {
+    short level;
+    if (PC_HOOK_HANDLED(career_difficulty, which, &level)) // PC: an online co-op career event: the higher (pc/ctm)
+        return level;
     int charId = cBELibrary_getCharacterID(0);
     if (which != 0)
     {

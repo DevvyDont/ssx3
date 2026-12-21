@@ -957,6 +957,20 @@ PC_HOOK_DECL(career_hud_bank, (int on));
 PC_HOOK_DECL_INT(career_mission_sound, (int kind));
 PC_HOOK_DECL(career_mission_section, (int section));
 PC_HOOK_DECL(career_event_rider, (struct cRider* rider, int on));
+/* Round K11 (pc/ctm/event.cpp): an online co-op career event (CTM3_DESIGN.md 5; CTM3_TECH.md 11), a Race as 2v2v2.
+ * career_coop_heat (cGMRaceHandler::init, first): nonzero when handled: the heat set up for two humans and four AI
+ * riders (two AI duos: the line-ups of CTM3_DESIGN.md 5). career_coop_finish (cGMRaceHandler::raceFinish, first):
+ * nonzero when handled: rider @p idx's time stored and, once both humans are across, every rider ranked, the duos'
+ * place points added and the heat decided (the duo goes on unless last; the final's medal by the duo's place).
+ * career_coop_ranking (cGameModeMan::raceFinish, at the results' lock): nonzero when handled: both humans' records
+ * take the duo's medal (platinum on the faster rider's time), each by its own rules. career_difficulty
+ * (cBENewPlayerInterface::getDifficultyLevel, first): nonzero with *@p level the higher of the two careers' levels.
+ * All inert outside a co-op career event. */
+struct cGMRaceHandler;
+PC_HOOK_DECL_INT(career_coop_heat, (struct cGMRaceHandler* handler));
+PC_HOOK_DECL_INT(career_coop_finish, (struct cGMRaceHandler* handler, int idx));
+PC_HOOK_DECL_INT(career_coop_ranking, (int idx));
+PC_HOOK_DECL_INT(career_difficulty, (int which, short* level));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

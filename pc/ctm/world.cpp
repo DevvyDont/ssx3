@@ -100,6 +100,13 @@ extern "C" int PcNetFreeRideRiderLocation(int rider, int next);
 extern "C" unsigned long long HostMonotonicNs(void);
 extern "C" int PcNetConfirmedTick(void);
 extern "C" void PlatInputTestPress(int port, unsigned int buttons, int frames);
+extern tBELocationDB cBELibrary_locationDB[];          // be/beintnewrace: the 23 locations (round K11: the names)
+extern "C" int PcNetViewRider(void);                    // pc/net/viewer.h
+struct cOVStateHUD1P;
+extern "C" int PcNetCardBegin(cOVStateHUD1P* h);        // pc/net/notice.cpp: the HUD's 2D pass (its 640 x 480 view)
+extern "C" void PcNetCardEnd(void);
+extern "C" void PcNetCardText(cOVStateHUD1P* h, int fe, const char* text, float x, float y, int align, float scale,
+                              const float argb[4]);
 
 namespace {
 
@@ -115,7 +122,10 @@ enum {
     kPromptTestFrames = 30,         ///< SSX3_CTM_PROMPT: frames a prompt shows before the test's answer
     kStartButton = 0x0008,          ///< PlatInputTestPress's button word: Start, Cross
     kCrossButton = 0x4000,
-    kTestPressFrames = 4
+    kTestPressFrames = 4,
+    kGateAskTicks = 600,            ///< round K11: the gate's ask waits 10 s for the partner's answer (CTM.md 2.6)
+    kPadTriangle = 8,               ///< the pad sample's values (cInputPad order, host/plat/input.c): Triangle, Cross
+    kPadCross = 10
 };
 
 /** Simulation state: restored with the game by the rollback (PcCtmWorldRollRange). */
@@ -126,6 +136,9 @@ struct WSim {
     int loc1, pendLoc1;             ///< round K9: the co-op partner's (rider 1's) location and its Activate
     int boundary, boundaryArg, boundaryLoc, boundaryTick;   ///< the segment's boundary request (0: none)
     int locChanges;
+    int gateRider;                  ///< round K11: a co-op event gate's ask: the rider at the gate (-1: none open)
+    int gateMode, gateLoc, gateTick;    ///< its SetGameMode, the gate's location, the AI tick it opened at
+    int gateHeld;                   ///< the partner's Cross / Triangle held at the last tick read (a press is new)
     int n;                          ///< instances recorded
     unsigned int id[kMaxCollect];   ///< each one's resource id, in the order the scripts registered them
     unsigned char ws[kMaxCollect];  ///< its section (world section id)
@@ -162,6 +175,8 @@ struct WCfg {
     int transportAt, transportLoc, transportStart;  ///< round K4: SSX3_CTM_TRANSPORT_TEST=tick:location[:start]
     int menuAt, menuEvery, menuFrame, menuKeys, menuKey[24];  ///< round K5: SSX3_CTM_MENU_TEST (a client)
     int gateAt;                     ///< round K4: SSX3_CTM_GATE_TEST=tick (the server, a course's world at its gate)
+    int gateAskAt;                  ///< round K11: SSX3_CTM_GATE_ASK_TEST=tick[:rider] (co-op, every machine)
+    int gateAskRider;
     int poolLogs;
     int ansTick[16], ansArg[16], ansN;  ///< the prompts' answers applied here, by tick (re-applied when re-simulated)
     unsigned int heldA[kHeldRuns], heldB[kHeldRuns];  ///< a client's runs of frames its solo pause held (first and last frame numbers)
@@ -684,6 +699,12 @@ extern "C" void PcCtmWorldBegin(int on, int humans, int location)
     // descriptor's start -1 only
     const char* gt = getenv("SSX3_CTM_GATE_TEST");
     sC.gateAt = gt && *gt && location >= 0 && location <= 13 && PcCtmStartPoint() == -1 ? atoi(gt) : -1;
+    // round K11 (tests): a co-op gate's ask at race tick T, as rider R's gate opens it (every machine: simulation)
+    const char* ga = getenv("SSX3_CTM_GATE_ASK_TEST");
+    sC.gateAskRider = 0;
+    if (!ga || sscanf(ga, "%d:%d", &sC.gateAskAt, &sC.gateAskRider) < 1 || humans < 2)
+        sC.gateAskAt = -1;
+    sW.gateRider = -1;
     const char* tt = getenv("SSX3_CTM_TRANSPORT_TEST");     // round K4 (a client or offline): "tick:location[:start]"
     sC.transportStart = -1;
     if (!tt || sscanf(tt, "%d:%d:%d", &sC.transportAt, &sC.transportLoc, &sC.transportStart) < 2)
@@ -757,6 +778,86 @@ extern "C" void PcCtmWorldActivate(int rider, int location)
         sW.pendLoc1 = location;             // round K9: the co-op partner's own location (its record's)
 }
 
+/** Location @p loc's name (the game's location table), or "" outside the courses. */
+const char* EventName(int loc)
+{
+    return loc >= 0 && loc <= 16 ? cBELibrary_locationDB[loc].locationName : "";
+}
+
+/**
+ * Round K11 (CTM.md 2.6 model A, CTM3_DESIGN.md 5): the partner's answer to an open gate's ask, read at each tick's
+ * end from its pad as the simulation fed it (rollback re-reads it): a new Cross joins (the event's boundary, as the
+ * gate's own), a new Triangle or 10 s without an answer cancels the start for both (the gate rider rides on).
+ */
+void GateTick()
+{
+    if (sW.gateRider < 0)
+        return;
+    if (sW.boundary) {                      // (another boundary came first: the ask is moot)
+        sW.gateRider = -1;
+        return;
+    }
+    const int partner = 1 - sW.gateRider;
+    PcPadSample p;
+    const int held = PcRaceSampleAt(partner, Tick(), &p) ? (p.v[kPadCross] >= 0.5f) | (p.v[kPadTriangle] >= 0.5f) << 1
+                                                          : 0;
+    const int press = held & ~sW.gateHeld;
+    sW.gateHeld = held;
+    const int left = sW.gateTick + kGateAskTicks - AiTick();
+    if (!(press & 3) && left > 0)
+        return;
+    const int join = (press & 1) != 0;
+    if (First())
+        HostLog("ctm", "co-op: tick %d: rider %d %s the gate's ask (rider %d's, mode %d at location %d)%s", Tick(),
+                partner, join ? "joins" : press & 2 ? "declines (Not now)" : "did not answer", sW.gateRider,
+                sW.gateMode, sW.gateLoc, join ? ": the event for both" : ": the start cancelled for both");
+    const int mode = sW.gateMode, loc = sW.gateLoc;
+    sW.gateRider = -1;
+    if (join)
+        PcCtmBoundary(kPcCtmBoundaryEvent, mode, loc);
+}
+
+extern "C" int PcCtmGateAsk(int mode, int location, int rider)
+{
+    if (!PcCtmWorldOn() || !PcCtmCoop())
+        return 0;                           // (solo: the gate's boundary at once, as before)
+    if (sW.boundary || sW.gateRider >= 0 || rider < 0 || rider > 1)
+        return 1;                           // (one ask at a time; a boundary pending: nothing more)
+    sW.gateRider = rider;
+    sW.gateMode = mode;
+    sW.gateLoc = location;
+    sW.gateTick = AiTick();
+    PcPadSample p;
+    sW.gateHeld = PcRaceSampleAt(1 - rider, Tick(), &p) ? (p.v[kPadCross] >= 0.5f) | (p.v[kPadTriangle] >= 0.5f) << 1
+                                                        : 0;
+    if (First())
+        HostLog("ctm", "co-op: AI tick %d: rider %d at an event gate (mode %d, location %d): the partner's card (Join "
+                "/ Not now, %d s)", AiTick(), rider, mode, location, kGateAskTicks / 60);
+    return 1;
+}
+
+extern "C" void PcCtmGateHudRender(struct cOVStateHUD1P* h)
+{
+    const int view = PcNetViewRider();
+    if (!PcCtmWorldOn() || !PcCtmCoop() || sW.gateRider < 0 || view < 0 || view > 1 || !h)
+        return;
+    const int left = (sW.gateTick + kGateAskTicks - AiTick() + 59) / 60;
+    char line[2][72];
+    if (view == sW.gateRider) {
+        snprintf(line[0], sizeof line[0], "Waiting for Partner");
+        snprintf(line[1], sizeof line[1], "%d", left < 0 ? 0 : left);
+    } else {
+        snprintf(line[0], sizeof line[0], "Partner: %s", EventName(sW.gateLoc));
+        snprintf(line[1], sizeof line[1], "Cross: Join   Triangle: Not now   %d", left < 0 ? 0 : left);
+    }
+    if (!PcNetCardBegin(h))
+        return;
+    const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    for (int i = 0; i < 2; i++)
+        PcNetCardText(h, 1, line[i], 320.0f, 140.0f + 30.0f * i, 0, i ? 0.8f : 1.0f, white);
+    PcNetCardEnd();
+}
+
 extern "C" int PcCtmWorldRiderLocation(int rider)
 {
     return !PcCtmWorldOn() ? -1 : rider == 0 ? sW.loc : rider == 1 && PcCtmCoop() ? sW.loc1 : -1;
@@ -778,6 +879,13 @@ extern "C" void PcCtmWorldTickEnd(struct cGame* game)
     if (sW.pendLoc1 >= 0 && sW.pendLoc1 != sW.loc1)
         ApplyPartnerLocation(sW.pendLoc1);  // round K9: the co-op partner's record (its visited flag, last hub)
     sW.pendLoc1 = -1;
+    if (sC.gateAskAt >= 0 && Tick() == sC.gateAskAt) {
+        if (First())
+            HostLog("ctm", "SSX3_CTM_GATE_ASK_TEST: tick %d: rider %d at an event gate (location %d)", Tick(),
+                    sC.gateAskRider, PcCtmWorldRiderLocation(sC.gateAskRider));
+        PcCtmGateAsk(0, PcCtmWorldRiderLocation(sC.gateAskRider), sC.gateAskRider);
+    }
+    GateTick();                             // round K11: the partner's answer to a gate's ask
     if (sC.offerAt >= 0 && Tick() == sC.offerAt && WM() && WM()->World) {
         // the test: the first Big Challenge of the rider's location offered, as its trigger script does (every
         // machine at this tick: simulation)
@@ -1156,8 +1264,9 @@ extern "C" unsigned int PcCtmWorldHash(unsigned int h)
 {
     if (!PcCtmWorldOn())
         return h;
-    const int w[] = {sW.loc, sW.pendLoc, sW.boundary, sW.boundaryArg, sW.boundaryLoc, sW.n, sW.loc1, sW.pendLoc1};
-    const unsigned int n = PcCtmCoop() ? 8 : 6;     // (round K9: the partner's two in co-op only: solo's as before)
+    const int w[] = {sW.loc, sW.pendLoc, sW.boundary, sW.boundaryArg, sW.boundaryLoc, sW.n, sW.loc1, sW.pendLoc1,
+                     sW.gateRider, sW.gateMode, sW.gateLoc, sW.gateTick, sW.gateHeld};
+    const unsigned int n = PcCtmCoop() ? 13 : 6;    // (round K9: the partner's two, K11: the gate's ask, in co-op only)
     for (unsigned int i = 0; i < n; i++)
         h = (h ^ (unsigned int)w[i]) * 16777619u;
     for (int i = 0; i < sW.n; i++)

@@ -265,6 +265,13 @@ void PcRaceSetInput(int slot, int tick, const PcPadSample* s);
 int PcRaceGetInput(int slot, int tick, PcPadSample* s);
 
 /**
+ * Round K11: slot @p slot's pad of race tick @p tick as the simulation feeds it (its own sample, the file's, else the
+ * prediction: the newest earlier one), into @p s. Simulation state may be decided from it (a re-run reads the same).
+ * @return 1, or 0 for a bad slot or tick
+ */
+int PcRaceSampleAt(int slot, int tick, PcPadSample* s);
+
+/**
  * The AI tick (cAI::AITick before the tick's update) race tick @p raceTick ran at, the countdown's reset of the AI tick
  * taken into account; -1 for a tick not simulated yet (or before the barrier).
  */

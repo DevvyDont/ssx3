@@ -1946,6 +1946,14 @@ extern "C" int PcRaceGetInput(int slot, int tick, PcPadSample* smp)
     return t != 0;
 }
 
+extern "C" int PcRaceSampleAt(int slot, int tick, PcPadSample* smp)
+{
+    if (slot < 0 || slot >= kPcRaceSlots || tick < 0 || !smp)
+        return 0;
+    *smp = SampleFor(slot, tick);           // round K11: as the simulation feeds the slot (its prediction too)
+    return 1;
+}
+
 extern "C" int PcRaceAiTick(int raceTick)
 {
     if (s.phase != kRunning || raceTick < 0 || raceTick > s.curTick)

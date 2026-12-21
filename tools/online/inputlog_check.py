@@ -19,6 +19,8 @@ hub starts race servers (--sandbox), and compares:
   last tick: not compared. Round K3c: without --records the re-run's own last event heat says it (an end commit is
   wanted only when that heat decided the event or ran out of heats; a log a server wrote at an undecided heat's end
   has none), so a career log alone re-runs to MATCH as a race's does.
+- round K11: a co-op career event's log (two careers): each human slot's end commit with its own rider's stored
+  commit (race_riders' account for the slot).
 It prints MATCH (exit 0) or MISMATCH with the first difference (exit 1). It refuses (exit 3, saying why) a log that is
 damaged or changed (its sum), from another build, data hash or race tables than the server's (the server's own
 refusal), or of another epoch than the run's in the records, or than --epoch.
@@ -555,13 +557,20 @@ def check(a):
                 first.append(f"run {r['id']} (slot {r['slot']}, heat {r['heat']}): the records have "
                              f"{fmt_value(r['value'], timed)}, the re-run " + (fmt_value(g[1], timed) if g else "none"))
     if head.get("career"):              # round K8: a career event: the re-run's end commit against the store's
-        cm = CTM_COMMIT_RE.search(text)
-        want_h = None
+        cms = {}                        # round K11: a co-op event's re-run writes one per human slot
+        for m in CTM_COMMIT_RE.finditer(text):
+            cms.setdefault(int(m.group(3)), m)
+        cm = cms.get(0) or CTM_COMMIT_RE.search(text)
+        want_h, want = None, {}
         if race is not None and "kind" in race.keys() and race["kind"] == "ctm" and db.execute(
                 "SELECT 1 FROM sqlite_master WHERE name = 'career_commits'").fetchone():
+            # round K11: each rider's own commit (a co-op event stores one per account: the slot's)
+            want = {s: h for s, h in db.execute(
+                "SELECT r.slot, c.hash_after FROM career_commits c JOIN race_riders r ON r.run_key = c.run_key AND "
+                "r.account_id = c.account_id WHERE c.run_key = ? AND c.kind = 'segment'", (run_key,))}
             r = db.execute("SELECT hash_after FROM career_commits WHERE run_key = ? AND kind = 'segment'",
                            (run_key,)).fetchone()
-            want_h = r[0] if r else None
+            want_h = want.get(0, r[0] if r else None)
         # round K3c: without the records, the re-run's last event heat says whether the event was decided in the
         # simulation (an end commit wanted) or the log ends at an undecided heat's end or within a heat (none)
         heat_ends = [m.group(7) for m in CTM_HEAT_RE.finditer(text)]
@@ -578,6 +587,15 @@ def check(a):
             first.append("the re-run wrote no end commit")
         elif cm is not None and want_h and cm.group(6) != want_h:
             first.append(f"the career: the re-run's end commit is {cm.group(6)[:12]}, the store's {want_h[:12]}")
+        for s_, m in sorted(cms.items()):       # round K11: a co-op event's partner (slot 1)
+            if s_ == 0:
+                continue
+            w = want.get(s_)
+            print(f"career: slot {s_}'s re-run end commit {m.group(6)[:12]}"
+                  + (f", the store's {w[:12]}" if w else " (no stored end commit to compare)" if race is not None
+                     else ""))
+            if w and m.group(6) != w:
+                first.append(f"the career: slot {s_}'s re-run end commit is {m.group(6)[:12]}, the store's {w[:12]}")
     if first:
         print(f"MISMATCH: {first[0]}")
         return 1

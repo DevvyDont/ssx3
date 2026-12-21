@@ -62,6 +62,7 @@
 #include "../net/viewer.h"
 #include "ctm.h"
 #include "coop.h"
+#include "event.h"
 #include "coopmission.h"
 #include "world.h"
 
@@ -236,6 +237,20 @@ float Distance(int r, unsigned int rid)
  */
 int Locate(int rider, unsigned int inst, int* loc, int* bit)
 {
+    if (!PcCtmWorldOn()) {          // round K11: a co-op event: the race's own pool, as cCollectPool::collect's bit
+        const cWScriptMan* wm = WM();
+        if (!wm)
+            return 0;
+        const cCollectPool& pool = wm->CollectPools[0];
+        const int l = cBELibrary_raceDB.iLocationIdx + (int)pool.PoolId;
+        for (int i = 0; i < pool.NumInstIds && i < kPoolIds && l >= 0 && l < kLocations; i++)
+            if ((unsigned int)pool.InstIds[i] == inst) {
+                *loc = l;
+                *bit = i;
+                return 1;
+            }
+        return 0;
+    }
     int order[6 + kLocations], n = 0;
     order[n++] = PcCtmWorldRiderLocation(rider);
     order[n++] = PcNetFreeRideRiderLocation(rider, 1);
@@ -415,7 +430,7 @@ extern "C" void PcCtmCoopTickEnd(struct cGame* game)
  */
 extern "C" int PcHook_career_collect(int rider, int poolId, int inst)
 {
-    if (!sS.on || !PcCtmCoop() || !PcCtmWorldOn())
+    if (!sS.on || !PcCtmCoop() || (!PcCtmWorldOn() && !PcCtmEventOn()))   // (round K11: a co-op event's too)
         return 0;
     cWScriptMan* wm = WM();
     if (!wm || (int)wm->CollectPools[0].PoolId != poolId)
@@ -472,7 +487,7 @@ extern "C" int PcHook_career_collect(int rider, int poolId, int inst)
  */
 extern "C" int PcHook_career_collect_keep(int bit, int poolId)
 {
-    if (!sS.on || !PcCtmCoop() || !PcCtmWorldOn() || bit < 0 || bit >= kPoolIds)
+    if (!sS.on || !PcCtmCoop() || (!PcCtmWorldOn() && !PcCtmEventOn()) || bit < 0 || bit >= kPoolIds)
         return 0;
     const int loc = cBELibrary_raceDB.iLocationIdx + poolId;
     if (loc < 0 || loc >= kLocations)
@@ -486,7 +501,7 @@ extern "C" int PcHook_career_collect_keep(int bit, int poolId)
  */
 extern "C" int PcHook_career_collect_count(int poolId, int* out)
 {
-    if (!sS.on || !PcCtmCoop() || !PcCtmWorldOn() || !out)
+    if (!sS.on || !PcCtmCoop() || (!PcCtmWorldOn() && !PcCtmEventOn()) || !out)
         return 0;
     const int loc = cBELibrary_raceDB.iLocationIdx + poolId;
     const cBECharProfileDB *a = Record(0), *b = Record(1);
@@ -518,6 +533,18 @@ extern "C" void PcHook_career_awards(int aiIndex, int on)
     Enter(p);
 }
 
+extern "C" void PcCtmCoopAwardsEnter(int profile)
+{
+    if (sS.on && PcCtmCoop())
+        Enter(profile);
+}
+
+extern "C" void PcCtmCoopAwardsLeave(void)
+{
+    if (sS.on && PcCtmCoop())
+        Leave();
+}
+
 /**
  * career_hud_location (cOVStateHUD1P::renderCollectibles; pc_hook.h): in a co-op world the collectibles' row reads the
  * shown rider's own location into @p id (presentation).
@@ -535,6 +562,13 @@ extern "C" void PcCtmCoopHudRender(struct cUIState* state)
 {
     static int hud;
     PcCtmMissionHudRender(state);           // round K10: the Big Challenge offer's card, the notices (coopmission.cpp)
+    if (PcCtmCoop() && state && !cRenderToggles_m_DisableHUD) {     // round K11: the gate's ask (world.cpp)
+        static int hudName;
+        if (!hudName)
+            hudName = GetHashValue32("hud");
+        if (state->mHashName == hudName)
+            PcCtmGateHudRender((cOVStateHUD1P*)state);
+    }
     if (!sC.on || !PcCtmCoop() || !state || !sC.alerts || cRenderToggles_m_DisableHUD)
         return;
     if (!hud)

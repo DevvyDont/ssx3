@@ -1244,8 +1244,11 @@ extern "C" int PcHook_freeroam_game_mode(int mode)
     if (!WorldOn())
         return 0;
     if (PcCtmWorldOn() && PcRaceTick() >= 0) {  // round K2: a career's event gate leaves the world: a boundary (the
-                                                // event's segment)
-        PcCtmBoundary(kPcCtmBoundaryEvent, mode, sSim.cur[0]);
+                                                // event's segment); round K11: in co-op the partner's Join first
+        const cWScriptMan* wm = sFrWScriptMan;
+        const int being = wm && wm->Being >= 0 && wm->Being < 2 ? wm->Being : 0;
+        if (!PcCtmGateAsk(mode, sSim.cur[being], being))
+            PcCtmBoundary(kPcCtmBoundaryEvent, mode, sSim.cur[0]);
         return 1;
     }
     if (!Quiet())

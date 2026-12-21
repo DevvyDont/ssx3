@@ -421,7 +421,7 @@ void cGameModeMan::raceFinish(int idx, int pRiderStats)
                     }
                 }
             }
-            if (bAreResultsLocked) {
+            if (bAreResultsLocked && !PC_HOOK_HANDLED(career_coop_ranking, idx)) { // PC: co-op: both medals (pc/ctm)
                 cBEScoreInterface_processRiderRanking(score, idx, cGameModeMan_iRanking[idx], riderScore);
             }
         }
@@ -1489,6 +1489,8 @@ static inline void fillOthers_23A108(int* dst, int p)
  */
 void cGMRaceHandler::init()
 {
+    if (PC_HOOK_HANDLED(career_coop_heat, this)) // PC: an online co-op career Race: 2v2v2's line-ups (pc/ctm)
+        return;
     cGameModeMan* gameModeMan = cGameModeHandler_pManager;
     gameModeMan->bAreResultsLocked = 0;
     gameModeMan->iHeatNum = gameModeMan->iNextHeat;
@@ -1772,6 +1774,8 @@ extern "C" void cGameModeMan_sortTimes_A760(void* self, int n) __asm__("cGameMod
 // cGMRaceHandler slot 7: records rider idx's heat time, ranks the heat and moves the heat state on.
 void cGMRaceHandler::raceFinish(int idx)
 {
+    if (PC_HOOK_HANDLED(career_coop_finish, this, idx)) // PC: an online co-op career Race: 2v2v2's heats (pc/ctm)
+        return;
     void* player = cBE_getInterface_Fv(cBE_getBE(), 1);
     cBE_getInterface_Fv(cBE_getBE(), 0);
     int n = cBENewPlayerInterface_getHumanRider(player, 0);

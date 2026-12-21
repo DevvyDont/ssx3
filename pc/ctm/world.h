@@ -77,6 +77,16 @@ int PcCtmWorldOn(void);
  * @param location  the rider's location
  */
 void PcCtmBoundary(int kind, int arg, int location);
+/**
+ * Round K11 (CTM.md 2.6 model A: together only): rider @p rider's event gate (SetGameMode @p mode) at location
+ * @p location in a co-op world opens the gate's ask (simulation state): the partner's card, Join (Cross) or Not now
+ * (Triangle), 10 s; Join is the gate's boundary for both, Not now or no answer cancels the start for both.
+ * @return 1 handled (co-op: asked, or ignored while an ask or a boundary is open), 0 solo (the boundary at once)
+ */
+int PcCtmGateAsk(int mode, int location, int rider);
+struct cOVStateHUD1P;
+/** Round K11: the gate's ask on the view rider's HUD (the partner's card; the gate rider's wait), presentation. */
+void PcCtmGateHudRender(struct cOVStateHUD1P* h);
 /** The free ride's tick end: 1 (with @p why filled) when a boundary request ends the segment at this tick. */
 int PcCtmBoundaryDue(char* why, int size);
 
