@@ -77,6 +77,7 @@ enum {
     kOptOptions = 3,
     kOptQuit = 5,
     kOptQuitOnline = 13,
+    kOptTransport = 11,             ///< round K5: an online career's world segment: the game's map (MAP style 2)
     kReleaseTicks = 60,             ///< after the menu, neutral until the pad is released (at most this long)
     kUiUp = 114,                    ///< the UI's input states (cFEInput::isUp, isDown: cInput_getState)
     kUiDown = 115,
@@ -344,6 +345,13 @@ extern "C" void PcHook_pause_menu(int* options, int* count)
     *count = 3;
     sEndAsk = 0;
     sEndRow = HostRacing();
+    if (PcCtmWorldOn()) {               // round K5: a career world segment: Transport on the online record (pc/ctm)
+        options[1] = kOptTransport;
+        options[2] = kOptOptions;
+        options[3] = kOptQuit;
+        *count = 4;
+        return;
+    }
     if (sEndRow) {
         options[2] = kOptQuitOnline;    // round OL1a: End match (its label: pause_menu_text), then Quit
         options[3] = kOptQuit;
@@ -388,6 +396,8 @@ extern "C" void PcHook_pause_menu_help(cUIText* text, int option)
     const char* help = 0;
     if (option == kOptQuitOnline && sEndRow)
         help = "End the match for everyone.";
+    else if (option == kOptQuit && PcCtmOn())
+        help = "Save and end the session.";     // round K5: an online career segment
     else if (option == kOptQuit)
         help = "Back to the lobby.";       // a rider's Quit and a spectator's Stop Watching alike
     if (help)

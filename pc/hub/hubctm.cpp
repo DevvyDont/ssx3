@@ -1,0 +1,724 @@
+// pc/hub/hubctm.cpp: online Conquer the Mountain in the client (round K5; docs/online/HUB.md section 74,
+// CTM3_TECH.md 11, CTM3_DESIGN.md 9). Host build only.
+//
+// A hub started with --ctm names "ctm" in /v1/status's features (PcHubCtmOffered); only then does the hub's Play tab
+// show the Conquer the Mountain entry, which opens this page. Nothing of it otherwise: a hub without --ctm (a 0.9.x
+// box) shows the hub as before.
+//   - The page: the rider card (the career's record of the chosen rider: money, the seven attributes as levels of 11,
+//     each peak's medals), then Start (a solo session, POST /v1/career/sessions), Continue / End for a parked session,
+//     and between segments the loading card (the same card, the next place, a spinner).
+//   - The hand-off: a session's segment is a race server's descriptor race with `career 1` (pc/ctm). career.segment
+//     with a connect token brings the career file the segment starts from (GET /v1/career/file, cached under the save
+//     folder's pc/ctm), gives it to pc/ctm (PcCtmProvide: the segment pins it, its hash checked) and hands the segment
+//     to the race hand-off (pc/hub/hubrace.cpp: PcHubRaceReady), which connects, starts the game module and, at the
+//     segment's end (a boundary: the server's goodbye), brings the front end back: hub_return opens this page while
+//     the session is on, and the next career.segment starts the next segment from here.
+//   - The game's own career screens on the online record: in a segment the records are pinned into profile 0
+//     (pc/ctm), so the pause menu's Transport (the game's map: peaks, goals, events, All Mountain's completion) reads
+//     the online record; its choice is a command (pc/ctm/world.cpp PcCtmLocalTransportMenu, hook ctm_transport).
+//   - The offline profiles: the race layer puts the player's own profiles back after each segment
+//     (pc/net/race.cpp UnpinProfiles); SSX3_CTM_SAVE_TEST dumps the offline save before and after a session.
+#define SKIP_ASM 1
+#define HOST 1
+#include "pc_hook.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "hub.h"
+#include "hubpage.h"
+#include "hubui.h"
+#include "fe/fecustom.h"
+#include "fe/festate.h"
+#include "fe/festatetransition.h"
+#include "ui/uiengine.h"
+#include "ui/uiinput.h"
+#include "ui/uiscreen.h"
+#include "ui/uistatestack.h"
+#include "ui/uithing.h"
+#include "util/list.h"
+#include "../ctm/ctm.h"
+#include "../ctm/record.h"
+#include "../net/nethub.h"
+#include "../net/race.h"
+#include "../ui/ui.h"
+#include "../../host/plat/hostlog.h"
+#include "../../host/plat/savefs.h"
+
+void PcHubRaceReady(const PcHubRace& r);    // pc/hub/hubrace.cpp: the race hand-off (as hub.cpp's race.ready)
+extern "C" int PcNetSessionOn(void);        // pc/net/netgame.cpp: a race session (the last segment's) still runs
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
+extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
+extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+
+namespace {
+
+enum {
+    kRecMoney = 0xAC4,          ///< cBECharProfileDB::mMoney (include/be/bedbprofile.h)
+    kRecStats = 0xBDF,          ///< statDB: the seven attribute bytes
+    kRecMedals = 0xBA0,         ///< mPeakMainEventMedals[3]: race, freestyle words per peak
+    kRecPeakFlags = 0x278,      ///< the peaks' lock bits (career_rec.py PEAK2_LOCKED, PEAK3_LOCKED)
+    kRecCollect = 0x004,        ///< mCollectibles[23]: 12 bytes a location, the count first
+    kPeak2Locked = 1 << 12,     ///< (tools/online/career_rec.py PEAK2_LOCKED)
+    kPeak3Locked = 1 << 13,
+    kPointsPerLevel = 5,        ///< an attribute's points per level (a new career's 5 each: level 1; 55: level 11)
+    kRetryMs = 3000             ///< the session asked again while the page waits (the event stream may have dropped)
+};
+
+const char* const kAttributeNames[7] = {"Speed", "Acceleration", "Trick", "Edging", "Spin", "Toughness", "Stability"};
+
+/** The hand-off's steps. */
+enum Step { kIdle = 0, kFile, kHanded };
+
+struct HandOff {
+    int step;
+    bool pending;               ///< a live segment waits to be handed on
+    PcHubCtm seg;               ///< ... it (its connect token until handed on)
+    int fileReq;                ///< the career file's download (0: none)
+    int fileError;              ///< its answer (-1: none yet)
+    int session, handed;        ///< the session and segment last handed to the race hand-off
+    int back;                   ///< segments this process came back from (hub_return)
+    bool racing;                ///< a segment's game module was started (its return is a segment's)
+    char failWhy[120];          ///< the newest hand-off failure (the page's popup)
+    bool failNew;
+    bool testOpen;              ///< SSX3_HUB_TEST's ctm:open asked (the Play tab opens the page)
+    bool pageOpened;
+    int saves;                  ///< SSX3_CTM_SAVE_TEST's dumps
+} gHo;
+
+/** The career files' cache: the save folder's pc/ctm (created on first use). @return it, or 0 */
+const char* CacheDir()
+{
+    static char dir[kSaveFsPathMax];
+    snprintf(dir, sizeof dir, "%s" SAVEFS_SEP "pc" SAVEFS_SEP "ctm", SaveFsRoot());
+    return SaveFsMkdirs(dir) == 0 ? dir : 0;
+}
+
+/** Career @p hash's cache file into @p out. @return 1, or 0 (a bad hash, no folder) */
+bool CachePath(const char* hash, char* out, int size)
+{
+    bool hex = hash && strlen(hash) == 64;
+    for (const char* q = hash; hex && *q; q++)
+        hex = (*q >= '0' && *q <= '9') || (*q >= 'a' && *q <= 'f');
+    const char* dir = hex ? CacheDir() : 0;
+    if (!dir)
+        return false;
+    snprintf(out, size, "%s" SAVEFS_SEP "%s.ssx3car", dir, hash);
+    return true;
+}
+
+/** The parsed career of @p hash from the cache (its hash checked), in a heap block kept for the next call. */
+const PcCtmCareer* CachedCareer(const char* hash, unsigned char** fileOut = 0, unsigned int* sizeOut = 0)
+{
+    static PcCtmCareer* sC;
+    static char sHash[65];
+    char path[kSaveFsPathMax + 80], err[160], hex[65];
+    if (!CachePath(hash, path, sizeof path))
+        return 0;
+    if (!sC && !(sC = (PcCtmCareer*)malloc(sizeof *sC)))
+        return 0;
+    unsigned char* data = 0;
+    unsigned int n = 0;
+    if (!fileOut && !strcmp(sHash, hash))
+        return sC;                          // (parsed last time: the page reads it every frame)
+    if (SaveFsReadAll(path, &data, &n) != 0)
+        return 0;
+    bool ok = PcCtmFileParse(data, n, sC, 0, err, sizeof err) != 0;
+    if (ok) {
+        PcCtmHex(sC->hash, hex);
+        ok = !strcmp(hex, hash);
+    }
+    if (!ok) {
+        HostLog("hub", "career: the cached file %.12s is not that career (%s): dropped", hash, err);
+        SaveFsRemove(path);
+        free(data);
+        sHash[0] = 0;
+        return 0;
+    }
+    snprintf(sHash, sizeof sHash, "%s", hash);
+    if (fileOut) {
+        *fileOut = data;
+        *sizeOut = n;
+    } else {
+        free(data);
+    }
+    return sC;
+}
+
+/** A record's card. */
+void RiderOf(const unsigned char* rec, int character, PcHubCtmRider* out)
+{
+    memset(out, 0, sizeof *out);
+    out->character = character;
+    memcpy(&out->money, rec + kRecMoney, 4);
+    for (int i = 0; i < 7; i++)
+        out->attributes[i] = (signed char)rec[kRecStats + i];
+    for (int p = 0; p < 3; p++) {
+        unsigned int race, trick;
+        memcpy(&race, rec + kRecMedals + 8 * p, 4);
+        memcpy(&trick, rec + kRecMedals + 8 * p + 4, 4);
+        out->raceMedals[p] = (int)race;
+        out->trickMedals[p] = (int)trick;
+    }
+    for (int loc = 0; loc < 23; loc++)
+        out->collectibles += (signed char)rec[kRecCollect + 12 * loc];
+    unsigned int peaks;
+    memcpy(&peaks, rec + kRecPeakFlags, 4);
+    out->peak2 = !(peaks & kPeak2Locked);
+    out->peak3 = !(peaks & kPeak3Locked);
+}
+
+/** Wipes the hand-off's copy of a connect token. */
+void Wipe(PcHubCtm* s)
+{
+    volatile unsigned char* t = s->token;
+    for (int i = 0; i < kPcHubTokenBytes; i++)
+        t[i] = 0;
+    s->tokenBytes = 0;
+}
+
+void Fail(const char* why)
+{
+    HostLog("hub", "career: hand-off of segment %d failed: %s", gHo.seg.number, why);
+    snprintf(gHo.failWhy, sizeof gHo.failWhy, "%s", why);
+    gHo.failNew = true;
+    Wipe(&gHo.seg);
+    gHo.pending = false;
+    gHo.step = kIdle;
+}
+
+/** The career file is here: to pc/ctm, then the segment to the race hand-off. */
+void HandOn()
+{
+    unsigned char* data = 0;
+    unsigned int n = 0;
+    if (!CachedCareer(gHo.seg.segCareer, &data, &n)) {
+        Fail("the career file is not readable");
+        return;
+    }
+    const int given = PcCtmProvide(0, data, (int)n);
+    free(data);
+    if (!given) {
+        Fail("the career file is too large");
+        return;
+    }
+    PcHubRace r;
+    memset(&r, 0, sizeof r);
+    r.known = true;
+    r.raceId = gHo.seg.wireId;
+    r.slot = gHo.seg.slot;
+    snprintf(r.server, sizeof r.server, "%s", gHo.seg.server);
+    r.expiresMs = 3600000;
+    r.tokenBytes = gHo.seg.tokenBytes;
+    memcpy(r.token, gHo.seg.token, sizeof r.token);
+    HostLog("hub", "career: session %d's segment %d (%s at location %d): to the race hand-off (%s, slot %d)",
+            gHo.seg.id, gHo.seg.number, gHo.seg.kind == kPcHubCtmEvent ? "an event" : "the world", gHo.seg.location,
+            gHo.seg.server, gHo.seg.slot);
+    PcHubRaceReady(r);
+    memset(r.token, 0, sizeof r.token);
+    Wipe(&gHo.seg);
+    gHo.session = gHo.seg.id;
+    gHo.handed = gHo.seg.number;
+    gHo.pending = false;
+    gHo.step = kHanded;
+    gHo.racing = PcHubRacing() != 0;
+    if (!gHo.racing)
+        Fail("the race hand-off did not take it");
+}
+
+} // namespace
+
+void PcHubCtmHeard(const PcHubCtm& s)
+{
+    if (!s.live || s.tokenBytes != kPcHubTokenBytes || s.state != kPcHubCtmRunning)
+        return;                             // (a session ending or ended: its last segment is the hub's to end)
+    if (s.id == gHo.session && s.number <= gHo.handed)
+        return;                             // (handed on already: a repeat of its event)
+    if (gHo.pending && gHo.seg.id == s.id && gHo.seg.number == s.number)
+        return;
+    Wipe(&gHo.seg);
+    gHo.seg = s;
+    gHo.pending = true;
+    gHo.step = kIdle;
+    gHo.fileReq = 0;
+    HostLog("hub", "career: segment %d of session %d is up (%s at location %d)", s.number, s.id,
+            s.kind == kPcHubCtmEvent ? "an event" : "the world", s.location);
+}
+
+void PcHubCtmReply(const PcHubRequest& req, int error)
+{
+    if (req.kind == kPcHubReqCareerFile && req.id == gHo.fileReq)
+        gHo.fileError = error;
+    if (req.kind == kPcHubReqCtmStart || req.kind == kPcHubReqCtmContinue || req.kind == kPcHubReqCtmEnd) {
+        if (error)
+            HostLog("hub", "career: call %d refused (error %d)", req.kind, error);
+    }
+}
+
+void PcHubCtmFrame(void)
+{
+    if (gHo.step == kHanded && gHo.racing && !PcHubRacing()) {
+        // the race hand-off ended before its game module came back (refused, or no reply from the server): the
+        // session as the hub has it (a segment without its rider ends with the drop: parked)
+        char why[200];
+        if (!PcHubTakeRaceFailure(why, sizeof why))
+            snprintf(why, sizeof why, "the segment's hand-off ended");
+        gHo.racing = false;
+        Fail(why);
+        PcHubCareerFetch();
+        return;
+    }
+    if (!gHo.pending || PcHubRacing() || PcNetSessionOn())
+        return;                             // (a segment's game module or its session still runs: wait for its end)
+    if (gHo.step == kIdle) {
+        char path[kSaveFsPathMax + 80];
+        if (!CachePath(gHo.seg.segCareer, path, sizeof path)) {
+            Fail("the segment names no career");
+            return;
+        }
+        SaveFsInfo info;
+        if (SaveFsStat(path, &info) == 0 && CachedCareer(gHo.seg.segCareer)) {
+            HandOn();
+            return;
+        }
+        gHo.fileError = -1;
+        gHo.fileReq = PcHubCareerFileGet(gHo.seg.segCareer, path);
+        gHo.step = kFile;
+        return;
+    }
+    if (gHo.step == kFile && gHo.fileError >= 0) {
+        if (gHo.fileError)
+            Fail("the career file did not come");
+        else
+            HandOn();
+    }
+}
+
+int PcHubCtmHandingOff(void)
+{
+    return gHo.pending || (gHo.step == kHanded && PcHubRacing());
+}
+
+int PcHubCtmRiderFrom(const char* hash, int character, PcHubCtmRider* out)
+{
+    const PcCtmCareer* c = hash && hash[0] && character >= 0 && character < kPcCtmRecords ? CachedCareer(hash) : 0;
+    if (!c)
+        return 0;
+    RiderOf(c->records[character], character, out);
+    return 1;
+}
+
+int PcHubCtmRiderPinned(PcHubCtmRider* out)
+{
+    PcRaceDesc d;
+    if (!PcCtmOn() || !PcRaceGetDesc(&d) || !d.ctm.on)
+        return 0;
+    const int character = d.slot[0].character;
+    const unsigned char* rec = PcCtmRecordNow(0, character);
+    if (!rec)
+        return 0;
+    RiderOf(rec, character, out);
+    return 1;
+}
+
+int PcHubCtmTestOpen(void)
+{
+    gHo.testOpen = !gHo.pageOpened;
+    return gHo.pageOpened;
+}
+
+int PcHubCtmSegmentsBack(void)
+{
+    return gHo.back;
+}
+
+void PcHubCtmSaveDump(const char* why)
+{
+    if (PcCtmSaveDump(gHo.saves, why))
+        gHo.saves++;
+}
+
+/**
+ * hub_return's question (pc/hub/hubrace.cpp): a segment's game module came back. @return 1 when the career page opens
+ * in place of the hub (the session is on, or this was its last segment: the page shows how it ended)
+ */
+int PcHubCtmReturn(void)
+{
+    if (gHo.step != kHanded || !gHo.racing)
+        return 0;
+    gHo.racing = false;
+    gHo.step = kIdle;
+    gHo.back++;
+    HostLog("hub", "career: back from segment %d (%d this process)", gHo.handed, gHo.back);
+    PcHubCareerFetch();                     // (the session as it stands, the career's new hash)
+    return 1;
+}
+
+/** 1 once after SSX3_HUB_TEST's ctm:open (the Play tab opens the page). */
+int PcHubCtmTakeTestOpen(void)
+{
+    if (!gHo.testOpen)
+        return 0;
+    gHo.testOpen = false;
+    return 1;
+}
+
+/** The rider card at @p r (the page's, the loading screen's): the portrait, @p player's name (0: none), the rider,
+ *  money, collectibles, the attributes as levels of 11, each peak's medals (@p rider 0: a new career's). */
+void PcHubCtmCard(const PcUiRect& r, const PcHubCtmRider* rider, int character, const char* player, float a)
+{
+    PcUiPanel(r, a);
+    PcUiRect pic = {r.x + 24.0f, r.y + 24.0f, 320.0f, 160.0f};
+    PcHubUiPortrait(pic, character, false, a);
+    float tx = pic.x + pic.w + 28.0f, ty = r.y + 30.0f;
+    if (player && player[0]) {
+        PcUiText(tx, ty - 6.0f, 20.0f, PcUiAlpha(kPcUiSmall, a), player, kPcUiBold);
+        ty += 22.0f;
+    }
+    PcUiText(tx, ty, 44.0f, PcUiAlpha(kPcUiWhite, a), PcHubCharacterName(character), 0);
+    char line[64];
+    if (rider) {
+        snprintf(line, sizeof line, "$%d", rider->money);
+        PcUiText(tx, ty + 60.0f, 34.0f, PcUiAlpha(kPcUiLime, a), line, kPcUiBold);
+        snprintf(line, sizeof line, "%d collectibles", rider->collectibles);
+        PcUiText(tx, ty + 104.0f, 24.0f, PcUiAlpha(kPcUiSoft, a), line, 0);
+    } else {
+        PcUiText(tx, ty + 60.0f, 26.0f, PcUiAlpha(kPcUiMuted, a), "New career", 0);
+    }
+    float y = pic.y + pic.h + 30.0f;
+    for (int i = 0; i < 7; i++) {
+        PcUiText(r.x + 30.0f, y, 24.0f, PcUiAlpha(kPcUiSoft, a), kAttributeNames[i], 0);
+        int level = rider ? rider->attributes[i] / kPointsPerLevel : 0;
+        level = level < 0 ? 0 : level > 11 ? 11 : level;
+        for (int k = 0; k < 11; k++) {
+            PcUiRect pip = {r.x + 260.0f + k * 32.0f, y + 4.0f, 26.0f, 18.0f};
+            unsigned int c = k < level ? kPcUiOrange : 0x38FFFFFFu;
+            PcUiSlantBox(pip, PcUiAlpha(c, a), PcUiAlpha(c, a), 0.25f);
+        }
+        y += 38.0f;
+    }
+    y += 12.0f;
+    for (int p = 0; p < 3; p++) {
+        bool open = !rider || p == 0 || (p == 1 ? rider->peak2 : rider->peak3);
+        snprintf(line, sizeof line, "Peak %d", p + 1);
+        PcUiText(r.x + 30.0f, y, 24.0f, PcUiAlpha(open ? kPcUiSoft : kPcUiMuted, a), line, 0);
+        if (!open)
+            snprintf(line, sizeof line, "Locked");
+        else
+            snprintf(line, sizeof line, "Race %d   Freestyle %d", rider ? rider->raceMedals[p] : 0,
+                     rider ? rider->trickMedals[p] : 0);
+        PcUiText(r.x + 260.0f, y, 24.0f, PcUiAlpha(open ? kPcUiWhite : kPcUiMuted, a), line, 0);
+        y += 36.0f;
+    }
+}
+
+
+// ---- the page ----
+
+namespace {
+
+/** The page's id: the hub's (the front end's Back from it is handled here). */
+const int kPageId = 9;
+
+void Go(cUIState* from, cUIState* next)
+{
+    cFEStateTransition* c = static_cast<cFECustom*>(from->mpEngine->mpCustom)->mpTransitionState;
+    if (c)
+        c->handleEvent(1, 0);
+    from->mpEngine->mStateStack.push(next);
+}
+
+/** A place's name: SSX 3's location ("Snow Jam"), the peak's run past the courses. */
+void PlaceName(int location, int kind, char* out, int size)
+{
+    const char* name = PcHubLocationName(location);
+    snprintf(out, size, "%s%s", name && name[0] ? name : "The mountain", kind == kPcHubCtmEvent ? "  -  Race" : "");
+}
+
+/** Online Conquer the Mountain's page (see the file comment). */
+struct cPCHubCareer : public cFEState {
+    cPCHubCareer(cUIEngine* engine)
+        : cFEState(engine), mLeaving(false), mFrames(0), mLeaveFrame(0), mCharacter(-1), mReq(0), mDialog(0),
+          mAskedMs(0), mLogged(-1)
+    {
+        mHashName = kPageId;
+        mTitle[0] = mBody[0] = mFileHash[0] = 0;
+    }
+
+    virtual void onCreateScreen()
+    {
+        mpScreen = (cUIScreen*)cUIEngine_addScreenByHashName(mpEngine, this, GetHashValue32("11my_rules"), 0);
+        if (mpScreen)
+            cUIScreen_playFrame(mpScreen, 0, 0);
+        PcUiReset();
+        PcHubFlush();
+        PcHubCareerFetch();
+        mAskedMs = PcHubNowMs();
+        gHo.pageOpened = true;
+        HostLog("hub", "ui: the career page opens");
+    }
+
+    virtual void onUpdate()
+    {
+        cFEState::onUpdate();
+        mFrames++;
+        if (mLeaving)
+            return;
+        PcHubUpdate();
+        PcHubEvent ev;
+        while (!mLeaving && PcHubPoll(&ev)) {
+            if (ev.type == kPcHubReply && ev.request == mReq) {
+                mReq = 0;
+                if (ev.error)
+                    error("Not now", ev.text[0] ? ev.text : PcHubErrorText(ev.error));
+            }
+        }
+        if (gHo.failNew && !mDialog) {
+            gHo.failNew = false;
+            error("Can't reach your session", gHo.failWhy);
+        }
+        // the session asked again while waiting (a dropped event stream must not leave the page waiting forever)
+        const PcHubCtm& s = PcHubGetCtm();
+        bool waits = s.known && (s.state == kPcHubCtmWaiting || s.state == kPcHubCtmStarting
+                                 || s.state == kPcHubCtmRunning || s.state == kPcHubCtmEnding);
+        if (waits && !gHo.pending && PcHubNowMs() - mAskedMs > kRetryMs) {
+            mAskedMs = PcHubNowMs();
+            PcHubCareerFetch();
+        }
+        if (!PcHubRacing() && PcHubNeedsSignIn()) {
+            HostLog("hub", "ui: the career page: not signed in: the sign-in screen");
+            go(PcHubNewSignIn(mpEngine));
+        } else if (!PcHubCtmOffered() && PcHubGetStatus().known && !PcHubCtmActive()) {
+            HostLog("hub", "ui: the career page: the service does not offer it: the hub");
+            go(PcHubNewHub(mpEngine, 0));
+        }
+    }
+
+    virtual bool onInputBegin(cUIInput* input)
+    {
+        if (!input || mLeaving)
+            return true;
+        if (input->isNext())
+            PcUiPushAction(kPcUiConfirm);
+        if (input->isPrevious())
+            PcUiPushAction(kPcUiBack);
+        if (input->isOption())
+            PcUiPushAction(kPcUiAlt);
+        if (input->isUp())
+            PcUiPushAction(kPcUiUp);
+        if (input->isDown())
+            PcUiPushAction(kPcUiDown);
+        if (input->isLeft())
+            PcUiPushAction(kPcUiLeft);
+        if (input->isRight())
+            PcUiPushAction(kPcUiRight);
+        return true;
+    }
+
+    virtual void onRender2D()
+    {
+        if (mpScreen) {
+            static const int kKeep[] = {0x00000687, 0x00006894, 0x08FD646E, 0x0832D0CE};  // bg, art, the ice art
+            for (cListNode* n = mpScreen->mRootGroup.mList.first(); n && !cListNode_isSentinel(n); n = n->mpNext) {
+                cUIThing* thing = static_cast<cUIThing*>(n);
+                bool keep = false;
+                for (unsigned i = 0; i < sizeof kKeep / sizeof kKeep[0]; i++)
+                    keep = keep || thing->mHashName == kKeep[i];
+                thing->setVisible(keep);
+            }
+            cFEState::onRender2D();
+        }
+        build();
+    }
+
+  private:
+    void sound(int which)
+    {
+        if (mpEngine->mpSound)
+            mpEngine->mpSound->playSound(which);
+    }
+
+    void go(cUIState* next)
+    {
+        if (!next || mLeaving)
+            return;
+        mLeaving = true;
+        mLeaveFrame = mFrames;
+        Go(this, next);
+    }
+
+    void error(const char* title, const char* body)
+    {
+        mDialog = 1;
+        snprintf(mTitle, sizeof mTitle, "%s", title);
+        snprintf(mBody, sizeof mBody, "%s", body);
+        sound(cUISoundInterface::kMenuError);
+        HostLog("hub", "ui: career: dialog: %s: %s", title, body);
+    }
+
+    /** The rider the page shows: the session's, else the one picked (first: the Riders list's top rider). */
+    int rider()
+    {
+        const PcHubCtm& s = PcHubGetCtm();
+        if (PcHubCtmActive())
+            return s.character;
+        if (mCharacter < 0) {
+            int c = PcHubGetRiders().rank[0].character;
+            mCharacter = c >= 0 && c < kPcHubCharacters ? c : 4;
+        }
+        return mCharacter;
+    }
+
+    /** What the page shows (logged once per change: the tests read it). */
+    enum View { kViewStart, kViewLoading, kViewParked };
+
+    void logView(int v, const char* line)
+    {
+        if (v == mLogged)
+            return;
+        mLogged = v;
+        HostLog("hub", "ui: career: %s", line);
+    }
+
+    void build()
+    {
+        PcUiBegin();
+        PcUiRect safe = PcUiSafe();
+        float in = PcUiAppear("career", 300.0f);
+        in = 1.0f - (1.0f - in) * (1.0f - in);
+        if (mLeaving)
+            PcUiSetOpacity(1.0f - (mFrames - mLeaveFrame) / 12.0f);
+        if (PcUiFocusMoved())
+            sound(cUISoundInterface::kMenuNavVertical);
+        PcHubUiPlate("Conquer the Mountain", in);
+        const PcHubCtm& s = PcHubGetCtm();
+        const PcHubCareer& c = PcHubGetCareer();
+        const int ch = rider();
+        // the record: the session's career, else the account's (its file cached by a segment, or asked for here)
+        const char* hash = PcHubCtmActive() && s.career[0] ? s.career : c.has ? c.hash : "";
+        PcHubCtmRider card;
+        bool have = hash[0] && PcHubCtmRiderFrom(hash, ch, &card);
+        if (hash[0] && !have && strcmp(mFileHash, hash) && !PcHubCtmHandingOff()) {
+            char path[kSaveFsPathMax + 80];     // (once per career, not while a hand-off brings its own: a refusal
+                                                // leaves the card's record out)
+            snprintf(mFileHash, sizeof mFileHash, "%s", hash);
+            if (CachePath(hash, path, sizeof path))
+                PcHubCareerFileGet(hash, path);
+        }
+        float x = safe.x + (1.0f - in) * -60.0f;
+        PcUiRect r = {x, 186.0f, 720.0f, 680.0f};
+        PcHubCtmCard(r, have ? &card : 0, ch, 0, in);
+        if (have && c.has && c.completion[ch] >= 0 && !strcmp(hash, c.hash)) {
+            char pct[32];
+            snprintf(pct, sizeof pct, "%d.%d%% complete", c.completion[ch] / 10, c.completion[ch] % 10);
+            PcUiText(r.x + r.w - 30.0f, r.y + 30.0f, 24.0f, PcUiAlpha(kPcUiSoft, in), pct, kPcUiAlignRight);
+        }
+        // the right column: what comes next
+        float px = safe.x + safe.w - 560.0f + (1.0f - in) * 60.0f;
+        PcUiRect p = {px, 186.0f, 560.0f, 380.0f};
+        PcUiPanel(p, in);
+        int actions[4];
+        const char* labels[4];
+        int n = 0;
+        bool over = mDialog != 0;
+        bool loading = s.known && (s.state == kPcHubCtmWaiting || s.state == kPcHubCtmStarting
+                                   || s.state == kPcHubCtmRunning || s.state == kPcHubCtmEnding);
+        char line[140];
+        if (loading || PcHubCtmHandingOff()) {
+            // between segments: the loading card (the next place, a spinner); the hand-off starts the segment
+            logView(kViewLoading, "loading");
+            int loc = s.number ? s.location : s.nextLocation;
+            PlaceName(loc, s.number ? s.kind : s.nextKind, line, sizeof line);
+            PcUiText(p.x + 30.0f, p.y + 30.0f, 22.0f, PcUiAlpha(kPcUiSmall, in), "NEXT", kPcUiBold);
+            PcUiText(p.x + 30.0f, p.y + 62.0f, 40.0f, PcUiAlpha(kPcUiWhite, in), loc >= 0 ? line : "Your session",
+                     0);
+            float uv[4];
+            PcUiRect pic = {p.x + 30.0f, p.y + 130.0f, 300.0f, 150.0f};
+            if (loc >= 0 && loc <= 16 && PcHubUiCoursePicture(loc, 0, uv))
+                PcUiImage(pic, uv, PcUiAlpha(kPcUiWhite, in), 10.0f, false);
+            PcUiSpinner(p.x + p.w - 70.0f, p.y + p.h - 70.0f, 26.0f);
+            PcUiText(p.x + 30.0f, p.y + p.h - 84.0f, 26.0f, PcUiAlpha(kPcUiMuted, in),
+                     s.state == kPcHubCtmWaiting ? "Waiting for a server" : "Loading", 0);
+        } else if (s.known && s.state == kPcHubCtmParked) {
+            logView(kViewParked, "parked");
+            PcUiText(p.x + 30.0f, p.y + 30.0f, 22.0f, PcUiAlpha(kPcUiSmall, in), "PAUSED", kPcUiBold);
+            PlaceName(s.nextLocation, kPcHubCtmWorld, line, sizeof line);
+            PcUiText(p.x + 30.0f, p.y + 62.0f, 40.0f, PcUiAlpha(kPcUiWhite, in), line, 0);
+            PcUiRect b1 = {p.x + 30.0f, p.y + 160.0f, p.w - 60.0f, 64.0f};
+            PcUiItemState st = PcHubUiButton("cont", b1, "Continue", kPcUiDefault, "Ride on from here.", true, in);
+            if (st.activated && !mReq) {
+                sound(cUISoundInterface::kMenuSelect);
+                mReq = PcHubCtmContinue();
+                HostLog("hub", "ui: career: continue (request %d)", mReq);
+            }
+            PcUiRect b2 = {p.x + 30.0f, p.y + 240.0f, p.w - 60.0f, 64.0f};
+            st = PcHubUiButton("end", b2, "End session", 0, "Your progress is kept.", false, in);
+            if (st.activated && !mReq) {
+                sound(cUISoundInterface::kMenuSelect);
+                mReq = PcHubCtmEnd();
+                HostLog("hub", "ui: career: end (request %d)", mReq);
+            }
+        } else {
+            logView(kViewStart, "start");
+            PcUiText(p.x + 30.0f, p.y + 30.0f, 22.0f, PcUiAlpha(kPcUiSmall, in), "RIDER", kPcUiBold);
+            PcUiRect fr = {p.x + 30.0f, p.y + 62.0f, p.w - 60.0f, 64.0f};
+            PcUiItemState st = PcUiItem("rider", fr, kPcUiFlip, "Change rider.");
+            PcUiRect shown = {fr.x + 6.0f * st.focus, fr.y, fr.w, fr.h};
+            PcUiBox(shown, PcUiAlpha(0x40000000u, in), PcUiAlpha(0x40000000u, in), false, -12.0f, 0, 0.0f);
+            PcUiFocusBox(shown, st.focus * in, st.shine, false);
+            snprintf(line, sizeof line, "<   %s   >", PcHubCharacterName(ch));
+            PcUiText(shown.x + shown.w * 0.5f, shown.y + 14.0f, 32.0f, PcUiAlpha(kPcUiWhite, in), line,
+                     kPcUiAlignCentre);
+            if (st.flip && !PcHubCtmActive()) {
+                mCharacter = (ch + st.flip + kPcHubCharacters) % kPcHubCharacters;
+                sound(cUISoundInterface::kMenuNavVertical);
+            }
+            PcUiRect b1 = {p.x + 30.0f, p.y + 160.0f, p.w - 60.0f, 64.0f};
+            st = PcHubUiButton("start", b1, c.known && !c.has ? "Start career" : "Ride", kPcUiDefault,
+                               "Ride your online career.", true, in);
+            if (st.activated && !mReq) {
+                sound(cUISoundInterface::kMenuSelect);
+                mReq = PcHubCtmStart(ch);
+                HostLog("hub", "ui: career: start with %s (request %d)", PcHubCharacterName(ch), mReq);
+            }
+        }
+        if (mDialog) {
+            static const char* const kOk[1] = {"OK"};
+            if (PcUiDialog(mTitle, mBody, kOk, 1, 0, kPcUiToneBad) >= 0) {
+                mDialog = 0;
+                sound(cUISoundInterface::kMenuCancel);
+            }
+        }
+        if (!over && PcUiTake(kPcUiBack)) {
+            sound(cUISoundInterface::kMenuCancel);
+            HostLog("hub", "ui: career: back to the hub");
+            go(PcHubNewHub(mpEngine, 0));
+        }
+        actions[n] = kPcUiConfirm, labels[n++] = "Select";
+        actions[n] = kPcUiBack, labels[n++] = mDialog ? "OK" : "Hub";
+        PcUiPromptBar(mDialog ? "" : PcUiHelp(), actions, labels, n);
+        PcHubReturnTop();
+        PcUiEnd();
+    }
+
+    bool mLeaving;
+    int mFrames, mLeaveFrame;
+    int mCharacter;             ///< the rider picked (-1: not yet: the Riders list's top rider)
+    int mReq;                   ///< the session call under way
+    int mDialog;
+    unsigned int mAskedMs;      ///< when the session was last asked for
+    int mLogged;                ///< the view last logged
+    char mFileHash[65];         ///< the career whose file was asked for (the card's record)
+    char mTitle[64];
+    char mBody[kPcHubTextMax + 40];
+};
+
+} // namespace
+
+cUIState* PcHubNewCareer(cUIEngine* engine)
+{
+    return new ("cPCHubCareer", 0, 0) cPCHubCareer(engine);
+}

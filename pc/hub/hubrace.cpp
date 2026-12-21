@@ -380,6 +380,16 @@ extern "C" int PcHook_hub_return(struct cUIEngine* ui)
     PcHubSearchOver();      // and the Quick Match search that found the race is over (no stale "Searching")
     // the lobby screen: the lobby's post-race state, or (pc/ui's screens) a quick match's standings and its vote when
     // the results are in (the server reports at the race's end, so usually during this client's results screen)
+    if (PcHubCtmReturn()) {
+        // round K5: an online Conquer the Mountain segment came back (a boundary: the server's goodbye): the career
+        // page, where the next segment's hand-off starts (pc/hub/hubctm.cpp), or how the session ended
+        ui->mStateStack.push(PcHubNewCareer(ui));
+        PcFeMenuMusic("the career page");
+        HostLog("hub", "back from race %d: a career segment: the career page; the account asked again (request %d)",
+                gRace.raceId, meReq);
+        PcHubCtmSaveDump("back from a career segment");
+        return 1;
+    }
     const PcHubLastRace& lr = PcHubGetLastRace();
     bool lobby = PcHubGetLobby().state != kPcHubLobbyNone;
     // (round TV2: a voted match's lobby is the lobby above; without it, the late rider's note on the Play tab)

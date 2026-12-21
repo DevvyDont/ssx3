@@ -711,8 +711,8 @@ extern "C" int PcCtmProvide(int slot, const unsigned char* data, int size)
         return 0;
     memcpy(sFiles.given[slot], data, (size_t)size);
     sFiles.givenSize[slot] = (unsigned int)size;
-    HostLog("ctm", "slot %d's career: %d bytes from the input log (a re-run: in place of SSX3_CAREER_DIR's file)", slot,
-            size);
+    HostLog("ctm", "slot %d's career: %d bytes given (a re-run's input log; round K5: the hub's download), in place "
+            "of SSX3_CAREER_DIR's file", slot, size);
     return 1;
 }
 
@@ -924,4 +924,61 @@ extern "C" void PcCtmBootJob(const unsigned char* profile0)
     }
     HostLog("ctm", "totals peaks %s collectibles %s big_challenges %s", peaks, flakes, bcs);
     exit(ok ? 0 : 3);
+}
+
+/** Round K5: profile @p profile's record of character @p character while a segment's careers are pinned, else 0. */
+extern "C" const unsigned char* PcCtmRecordNow(int profile, int character)
+{
+    if (!sCfg.on || profile < 0 || profile >= kCareers || character < 0 || character >= kPcCtmRecords)
+        return 0;
+    return (const unsigned char*)&cBELibrary_profileLib[profile][character];
+}
+
+/**
+ * Round K5 (a test: SSX3_CTM_SAVE_TEST=DIR): the game's own save of profile 0 and the options, as Save game builds
+ * them for the card (cBESaveInterface::generateSaveProfile(0), generateSaveGame()), into DIR/save_N_profile.bin and
+ * DIR/save_N_game.bin, with their SHA-256s logged (@p why: where). In a segment the hooks build the player's own (S14).
+ * @return 1 written, 0 without the variable or on a fault
+ */
+extern "C" int PcCtmSaveDump(int n, const char* why)
+{
+    const char* dir = getenv("SSX3_CTM_SAVE_TEST");
+    cBESaveInterface* save = (cBESaveInterface*)cBE_getInterface_Fv(cBE_getBE(), kBESaveInterface);
+    if (!dir || !*dir || !save)
+        return 0;
+    static const char* const kNames[2] = {"profile", "game"};
+    static unsigned char sGame[kGameSaveBytes];
+    char line[2][20];
+    for (int k = 0; k < 2; k++) {
+        const unsigned char* b = (const unsigned char*)(k ? save->generateSaveGame() : save->generateSaveProfile(0));
+        const unsigned int size = k ? kGameSaveBytes : kProfileSaveBytes;
+        if (k && b) {
+            // the options save's six player words keep 23 bits of the game's uninitialized stack (generateSaveGame's
+            // bit fields; on the card too): zeroed here, as OwnGameSave's, and the checksum made again
+            memcpy(sGame, b, kGameSaveBytes);
+            for (int i = 0; i < 6; i++) {
+                unsigned int w;
+                memcpy(&w, sGame + kOptionBytes + kHighScoreBytes + 4 * i, 4);
+                w &= 0x1FFu;                    // iUseDualShock (bit 0), cControlMap (bits 1-8)
+                memcpy(sGame + kOptionBytes + kHighScoreBytes + 4 * i, &w, 4);
+            }
+            const int crc = MEM_crc16(sGame, kGameSaveBytes - 4, kSaveSeed);
+            memcpy(sGame + kGameSaveBytes - 4, &crc, 4);
+            b = sGame;
+        }
+        char path[kSaveFsPathMax + 64];
+        unsigned char sum[kPcCtmHashBytes];
+        char hex[65];
+        snprintf(path, sizeof path, "%s" SAVEFS_SEP "save_%d_%s.bin", dir, n, kNames[k]);
+        if (!b || SaveFsWriteAtomic(path, b, size) != 0) {
+            HostLog("ctm", "SSX3_CTM_SAVE_TEST: save %d's %s could not be written (%s)", n, kNames[k], why);
+            return 0;
+        }
+        PcCtmSha256(b, size, sum);
+        PcCtmHex(sum, hex);
+        snprintf(line[k], sizeof line[k], "%.16s", hex);
+    }
+    HostLog("ctm", "SSX3_CTM_SAVE_TEST: save %d (%s): the profile save %s, the options save %s, the race tables now "
+            "%08x", n, why, line[0], line[1], PcRaceOwnTablesHashNow());
+    return 1;
 }

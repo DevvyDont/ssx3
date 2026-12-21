@@ -89,6 +89,18 @@ const char* const kShowoffTips[] = {
     "A trick scores only when you land it: a wipeout loses the points still in the air.",
     "Lose the connection mid-run and AUTO rides for you: your score holds until you are back.",
 };
+/** Round K5: an online Conquer the Mountain segment's (CTM3_DESIGN.md 9: a hint line). */
+const char* const kCtmTips[] = {
+    "Your career is saved on the server as you ride.",
+    "Pause freezes the mountain. Transport takes you to any peak you have unlocked.",
+    "Medals, flakes and Big Challenges pay cash for attributes and gear.",
+};
+const char* const kCtmEventTips[] = {
+    "Three heats: your place in the final decides the medal.",
+    "Your career's attributes ride with you: earn and buy more to go faster.",
+    "Your career is saved on the server at the end of the event.",
+};
+
 const char* const kFreeRideTips[] = {
     "Free Ride: no clock to beat and no score. Ride the mountain together.",
     "Lose the connection and AUTO rides for you until you are back.",
@@ -157,6 +169,10 @@ int Event(const PcRaceDesc& d)
  */
 void EventLabel(const PcRaceDesc& d, bool heat, char* buf, int size)
 {
+    if (d.ctm.on && d.fr.on) {
+        snprintf(buf, size, "Free Roam");   // round K5: an online career's world segment
+        return;
+    }
     int e = Event(d);
     int n = (int)strlen(PcHubEventLabel(e, d.format, d.location >= 14 && d.location <= 16, buf, size));
     if (heat && d.match.heats > 1 && !gLoad.lateJoin && n > 0 && n < size)
@@ -167,7 +183,9 @@ void EventLabel(const PcRaceDesc& d, bool heat, char* buf, int size)
 int Tips(const PcRaceDesc& d, const char* const** out)
 {
     int e = Event(d);
-    if (e == kPcHubEventFreeRide)
+    if (d.ctm.on)
+        *out = d.fr.on ? kCtmTips : kCtmEventTips;     // round K5
+    else if (e == kPcHubEventFreeRide)
         *out = kFreeRideTips;
     else if (!PcHubEventTrick(e))
         *out = kRaceTips;
@@ -586,13 +604,29 @@ void Draw(float opacity)
     int k = 0;
     for (; k < 3; k++) {
         EventLabel(gLoad.desc, k == 0, event, sizeof event);
-        snprintf(plate, sizeof plate, k < 2 ? (PcNetHubReplaying() ? "Replay  -  %s" : "Online  -  %s") : "%s",
-                 event);                    // (round RP3: a replay's)
+        snprintf(plate, sizeof plate, k < 2 ? (PcNetHubReplaying() ? "Replay  -  %s"
+                                               : gLoad.desc.ctm.on ? "Conquer the Mountain  -  %s" : "Online  -  %s")
+                                    : "%s", event);   // (round RP3: a replay's; round K5: an online career's)
         if (safe.x + PcUiTextWidth(54.0f, plate) + 74.0f + 24.0f <= safe.x + safe.w - panelW)
             break;                          // (its end at least 24 short of the panel)
     }
     gLoad.heatInMode = k > 0;
     PcHubUiPlate(plate, t / 0.2f > 1.0f ? 1.0f : t / 0.2f);
+    if (gLoad.desc.ctm.on) {
+        // round K5 (CTM3_DESIGN.md 9, solo): one card, the career's rider on the online record (the pinned one)
+        float in = t / 0.2f > 1.0f ? 1.0f : t / 0.2f, ease = 1.0f - (1.0f - in) * (1.0f - in);
+        PcHubCtmRider rider;
+        char name[40];
+        bool have = PcHubCtmRiderPinned(&rider) != 0;
+        SlotName(0, name, sizeof name);
+        PcUiRect r = {safe.x - (1.0f - ease) * 120.0f, 172.0f, colW < 780.0f ? colW : 780.0f, 680.0f};
+        PcHubCtmCard(r, have ? &rider : 0, have ? rider.character : gLoad.desc.slot[0].character, name, ease);
+        float pin = t / 0.2f > 1.0f ? 1.0f : t / 0.2f;
+        PcUiRect p = {safe.x + safe.w - panelW + (1.0f - pin) * 80.0f, 54.0f, panelW, 1080.0f - 128.0f - 54.0f};
+        Panel(p, pin, localPercent, now);
+        PcUiEnd();
+        return;
+    }
     int n = gLoad.desc.riders < 1 ? 1 : gLoad.desc.riders > kPcRaceSlots ? kPcRaceSlots : gLoad.desc.riders;
     float ch = (780.0f - 10.0f * (n - 1)) / n;
     ch = ch > 160.0f ? 160.0f : (float)(int)ch;

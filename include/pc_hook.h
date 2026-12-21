@@ -893,6 +893,11 @@ PC_HOOK_DECL_INT(career_preview, (int mission));
  * when the local menu's choice (@p item's misc data, @p msg) became a career command, applied at the frozen tick on
  * every machine through the same function; nothing is done now. Inert outside a career segment. */
 PC_HOOK_DECL_INT(career_prompt, (int kind, void* overlay, struct cUIThing* item, unsigned int msg));
+/* Round K5 (pc/ctm/world.cpp): ctm_transport (cUITemplate_MAP::onWidgetEvent's two Yes answers, the pause menu's
+ * Transport; a host draft): nonzero in a career world segment, where the choice is a Transport command to location
+ * @p location (its game start, or its event with @p event: a Race course's event segment) in place of the offline
+ * travel, and the map only closes. Inert outside a career world segment. */
+PC_HOOK_DECL_INT(ctm_transport, (int location, int event));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

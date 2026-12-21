@@ -167,6 +167,11 @@ int PcHubNewUi(void);
 /** The hub on pc/ui: the frame and the Play tab (@p focus 3: the Riders tab, as PcHubNewHub's; round RP3:
  *  kPcHubFocusReplays, the Replays tab). */
 cUIState* PcHubNewPlay(cUIEngine* engine, int focus);
+/**
+ * Round K5 (HUB.md 74): online Conquer the Mountain's page (pc/hub/hubctm.cpp): the rider card, Start / Continue /
+ * End, and the loading card between a session's segments (hub_return opens it while a session is on).
+ */
+cUIState* PcHubNewCareer(cUIEngine* engine);
 /** Round RP3: PcHubNewHub's focus for the Replays tab (the pc/ui hub's; H1's pages open on Play). */
 enum { kPcHubFocusReplays = 7 };
 

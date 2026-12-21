@@ -426,6 +426,8 @@ void PcRaceSnapPut(int tick, const void* buf, int size);
  * when nothing has yet (@p where names the moment in the log).
  */
 unsigned int PcRaceTablesHash(const char* where);
+/** Round K5 (a test): FNV-1a of every table a race pins and puts back, as they are now (pc/net/race.cpp). */
+unsigned int PcRaceOwnTablesHashNow(void);
 
 #ifdef __cplusplus
 }

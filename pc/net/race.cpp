@@ -106,6 +106,7 @@ extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes
 extern "C" int setenv(const char* name, const char* value, int overwrite);
 extern "C" int atoi(const char* s);
 extern "C" void PcNetLogKeep(int ticks);       // pc/net/netgame.cpp (round K2)
+extern "C" int PcNetSessionOn(void);           // pc/net/netgame.cpp (round K5)
 extern "C" double strtod(const char* s, char** end);
 extern "C" void* malloc(unsigned int n);
 extern "C" void* realloc(void* p, unsigned int n);
@@ -2711,6 +2712,31 @@ extern "C" unsigned int PcRaceTablesHash(const char* where)
     return sTablesHash;
 }
 
+/**
+ * Round K5 (a test: pc/ctm SSX3_CTM_SAVE_TEST): FNV-1a of every table a race pins and puts back (UnpinProfiles,
+ * PinOwnTables): the three profiles' records (each less its bolt map's pointer), the attributes, the uber tricks, the
+ * rules, the top-5 tables and the six player records, as they are now.
+ */
+extern "C" unsigned int PcRaceOwnTablesHashNow(void)
+{
+    const unsigned char* pr = (const unsigned char*)cBELibrary_profileLib;
+    const unsigned int skip = offsetof(cBECharProfileDB, mpBoltsMap), rec = sizeof(cBECharProfileDB);
+    unsigned int h = 2166136261u;
+    for (unsigned int i = 0; i < kProfileBytes; i++)
+        if (i % rec < skip || i % rec >= skip + sizeof(void*))
+            h = (h ^ pr[i]) * 16777619u;
+    const struct {
+        const void* p;
+        unsigned int n;
+    } more[] = {{cBEStatInterface_currentStat, kStatBytes}, {cBEBAGTInterface_stagedTricks, kTrickBytes},
+                {&cBERules_mRules, sizeof cBERules_mRules}, {cBELibrary_highScores, kHighScoreBytes},
+                {cBELibrary_playerDB, kPlayerBytes}};
+    for (unsigned int k = 0; k < sizeof more / sizeof more[0]; k++)
+        for (unsigned int i = 0; i < more[k].n; i++)
+            h = (h ^ ((const unsigned char*)more[k].p)[i]) * 16777619u;
+    return h;
+}
+
 /** race_boot (cSSXApp::startFELoad, every front end's start; round H2): the boot's profiles, at the first. */
 extern "C" void PcHook_race_boot(struct cSSXApp* app)
 {
@@ -3538,6 +3564,11 @@ extern "C" int PcHook_race_hold(struct cGame* game)
                 HostLog("race", "the replay is left: exiting");
                 exit(0);
             }
+        } else if (!s.leaving && s.desc.ctm.on && s.desc.fr.on) {
+            // round K5: an online career's world segment has no results: back to the menus (the next segment's
+            // hand-off) once the session is over (pc/net's next frame ends it: ClientDone)
+            if (!PcNetSessionOn())
+                LeaveToMenus(game, "a career world segment's end");
         } else if (!s.leaving && ResultsSeconds() > 0) {
             ResultsFrame(game);                                 // round N3D: the results, then the menus
         } else if (!s.leaving) {

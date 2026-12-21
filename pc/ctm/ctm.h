@@ -97,6 +97,11 @@ void PcCtmBootJob(const unsigned char* profile0);
 int PcCtmHoldsAbsent(const struct PcRaceDesc* d);
 /** Round K4: a career world segment's descriptor start point (its "start": -1 the game's, -2 a course's bottom). */
 int PcCtmStartPoint(void);
+/** Round K5: profile @p profile's record of character @p character (0xF88 bytes) while a segment's careers are
+ *  pinned (the career menus and the loading card read the online record there), else 0. */
+const unsigned char* PcCtmRecordNow(int profile, int character);
+/** Round K5 (a test): SSX3_CTM_SAVE_TEST's dump number @p n of the game's own saves (@p why: where). @return 1 */
+int PcCtmSaveDump(int n, const char* why);
 
 #ifdef __cplusplus
 }

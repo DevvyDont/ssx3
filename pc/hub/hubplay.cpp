@@ -1392,6 +1392,23 @@ struct cPCHubPlay : public cFEState {
         if (st.refused)
             sound(cUISoundInterface::kMenuError);
         y += lobbyH + 14.0f;
+        if (PcHubCtmOffered() || PcHubCtmActive()) {
+            // round K5 (HUB.md 74): online Conquer the Mountain, only when the hub says so (/v1/status's features)
+            const PcHubCtm& cs = PcHubGetCtm();
+            static const char* const kParked[1] = {"Paused"};
+            static const char* const kOn[1] = {"In progress"};
+            halfTile("ctm", x, y, w, lobbyH, 0, "Conquer the Mountain",
+                     PcHubCtmActive() ? (cs.state == kPcHubCtmParked ? kParked : kOn) : 0,
+                     busy ? kPcUiDisabled : 0, busy ? why : "Your online career.", &st, in, 0, 0);
+            if ((st.activated || (!busy && !over && PcHubCtmTakeTestOpen())) && !mLeaving) {
+                sound(cUISoundInterface::kMenuSelect);
+                HostLog("hub", "ui: Conquer the Mountain");
+                go(PcHubNewCareer(mpEngine));
+            }
+            if (st.refused)
+                sound(cUISoundInterface::kMenuError);
+            y += lobbyH + 14.0f;
+        }
         if (PcHubSocialOn() && !PcHubInParty()) {   // round MM: alone, the party as one line (Invite: Friends)
             PcUiRect r = {x, y, w, 64.0f};
             PcUiItemState p = PcUiItem("pinv", r, 0, "Invite a friend: your online friends are in the Friends tab.");

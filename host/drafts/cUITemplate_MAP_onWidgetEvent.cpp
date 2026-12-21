@@ -1,4 +1,5 @@
 #include "main/game.h"
+#include "pc_hook.h"
 // Declarations the unit gave this draft when it was scored (retyped or renamed since), bound by asm labels.
 extern "C" void cUITemplate_MAP_setShowInfo_raw(void* self, int show) __asm__("cUITemplate_MAP_setShowInfo");
 extern "C" void cUITemplate_MAP_setupLayout_raw(void* self) __asm__("cUITemplate_MAP_setupLayout");
@@ -110,6 +111,20 @@ static inline void raiseMarker_2018A8(sMapTmpl_2018A8* self, char* item, char* n
 }
 
 // PORT: later in the unit cUITemplate_MAP_onWidgetEvent is declared (void*); the body takes (self, item, input).
+/**
+ * Round K5: the map's Transport in an online career's world segment (ctm_transport took it: a career command): the
+ * map closes as the offline Yes closes it (the overlay's exit; from the pause menu, its pause state popped), with no
+ * travel of its own: the segment's boundary brings the next segment.
+ */
+static void MapCloseCareer()
+{
+    cOVStateManager_mStatus = 3;
+    if (cUITemplate_MAP_mMapStyle == 2) {
+        cPauseState_StackIdx--;
+        cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[cPauseState_StackIdx]];
+    }
+}
+
 extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item, int input) __asm__("cUITemplate_MAP_onWidgetEvent");
 
 extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item, int input)
@@ -161,7 +176,9 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
                 }
             } else {
                 snd->playSound(6);
-                if (*(int*)(item + 0x18) == 0) {
+                if (*(int*)(item + 0x18) == 0 && PC_HOOK_HANDLED(ctm_transport, self->desc.w[0], 0)) {
+                    MapCloseCareer();   // PC: an online career's world segment: a career command (pc/ctm/world.cpp)
+                } else if (*(int*)(item + 0x18) == 0) {
                     cBEInterface* race = (cBEInterface*)cBE_getInterface_Fv_raw(*(void**)((char*)SSXApp + 0x78), 0);
                     void* gm = *(void**)((char*)SSXApp + 0xC0);
                     cBE_setState(0);
@@ -229,6 +246,13 @@ extern "C" int cUITemplate_MAP_onWidgetEvent_r(sMapTmpl_2018A8* self, char* item
             }
             if (self->popup != 0) {
                 snd->playSound(6);
+                // PC: an online career's world segment: a career command (pc/ctm/world.cpp); a Race is its event
+                const int race0 = self->desc.w[1] == 0;
+                if (*(int*)(item + 0x18) == 0 && PC_HOOK_HANDLED(ctm_transport, self->desc.w[0], race0)) {
+                    MapCloseCareer();
+                    func_00201868(self);
+                    break;
+                }
                 if (*(int*)(item + 0x18) == 0) {
                     if ((unsigned int)(self->desc.w[1] - 5) < 2) {
                         cBEInterface* race = (cBEInterface*)cBE_getInterface_Fv_raw(*(void**)((char*)SSXApp + 0x78), 0);

@@ -26,10 +26,21 @@ enum PcCtmBoundaryKind {
 /** Round K4: a world segment's descriptor "start -2": a course's bottom (its last Session point), after its event. */
 enum { kPcCtmStartBottom = -2 };
 
-/** Round K4: a Transport's argument: the target location (0-21) and its start point + 1 (0: the game's start). */
+/**
+ * Round K4: a Transport's argument: the target location (0-21) and its start point + 1 (0: the game's start). Round
+ * K5: start kPcCtmStartEvent is the pause menu's Transport to an event (the hub starts a Race course's event segment
+ * at once, as its gate would: a world spawned there starts past the gate; another event's place is the world there,
+ * from the game's start). The argument stays 16 bits (kNetMsgCareer's).
+ */
+enum { kPcCtmStartEvent = 254 };
 static inline int PcCtmTransportArg(int location, int start)
 {
     return location | (start + 1) << 8;
+}
+/** Round K5: a Transport argument's start point (-1: the game's). */
+static inline int PcCtmTransportStart(int arg)
+{
+    return ((arg >> 8) & 0xFF) - 1;
 }
 
 /** A career command's kind (CTM3_TECH.md 8.1: every decision is simulation input; protocol 15's kNetMsgCareer). */

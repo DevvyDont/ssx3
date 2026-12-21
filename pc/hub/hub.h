@@ -101,7 +101,10 @@ enum PcHubEventType {
     // round TV2 (HUB.md 63.3): matchmaking's track vote, on the match PcHubGetMatch() holds (its `ballot`)
     kPcHubMatchVoted,           ///< match.vote (or a vote call's answer): a vote cast or changed, a joiner, a leaver
     kPcHubMatchDecided,         ///< match.decided: the winner (PcHubBallot::decided, winner, drawnTrack)
-    kPcHubMatchCancelled        ///< match.cancelled: the vote closed without an event (text: why)
+    kPcHubMatchCancelled,       ///< match.cancelled: the vote closed without an event (text: why)
+    // round K5 (HUB.md 73, 74): online Conquer the Mountain
+    kPcHubCareerChanged,        ///< GET /v1/me/career answered: PcHubGetCareer()
+    kPcHubCtmChanged            ///< career.segment / career.session, or a session call's answer: PcHubGetCtm()
 };
 
 /** The requests (PcHubRequest::kind). */
@@ -165,7 +168,14 @@ enum PcHubRequestKind {
     kPcHubReqMatchLeave,        ///< POST /v1/matches/{id}/leave: out of the vote (no penalty)
     kPcHubReqLobbyBack,         ///< POST /v1/lobbies/{id}/back: the match lobby's screen opened after the event
     kPcHubReqLobbyAgain,        ///< POST /v1/lobbies/{id}/again {yes} (flag 1 Go again, 0 Leave)
-    kPcHubReqLobbySpectate      ///< round SV2: POST /v1/lobbies/{id}/spectate {on, member} (flag: on; member 0 you)
+    kPcHubReqLobbySpectate,     ///< round SV2: POST /v1/lobbies/{id}/spectate {on, member} (flag: on; member 0 you)
+    // round K5 (HUB.md 73, 74): online Conquer the Mountain (a hub with --ctm: /v1/status's features name "ctm")
+    kPcHubReqCareer,            ///< GET /v1/me/career: the career's hash and completion (PcHubCareer)
+    kPcHubReqCtmStart,          ///< POST /v1/career/sessions {character} (flag: the character)
+    kPcHubReqCtmSession,        ///< GET /v1/career/session
+    kPcHubReqCtmContinue,       ///< POST /v1/career/session/continue {} (a parked session's next segment)
+    kPcHubReqCtmEnd,            ///< DELETE /v1/career/session (the session ends after its segment's end commit)
+    kPcHubReqCareerFile         ///< GET /v1/career/file?hash=H (career) into file (written whole, then renamed)
 };
 
 /** Round H5: where the sign-in page signs in (POST /v1/auth/device's provider). */
@@ -259,6 +269,7 @@ struct PcHubStatus {
     char need[kPcHubBuildMax];  ///< round VS: the build id the service needs (its 426's "need"; "": not known)
     bool social;                ///< round S3: `features` names "social" (SOCIAL.md 7.7; none: an older hub, no social)
     bool spectate;              ///< round SV2: `features` names "spectate" (lobby spectators; none: an older hub)
+    bool ctm;                   ///< round K5: `features` names "ctm" (online Conquer the Mountain: its entry shows)
     char instance[20];          ///< round S3: the hub's `instance` (new at each start: a party ends with a restart)
 };
 
@@ -1082,7 +1093,57 @@ struct PcHubRequest {
     int prefs[3];               ///< round S3: kPcHubReqSocialPrefs: requests (PcHubRequestsFrom), appear_offline,
                                 ///< party_open (-1: kept)
     char replay[12];            ///< round RP3: the kPcHubReqReplay* calls' code (8 characters, capitals)
+    char career[65];            ///< round K5: kPcHubReqCareerFile's career hash (64 hex digits)
     char file[512];             ///< round RP3: kPcHubReqReplayLog: the file the log goes to (UTF-8)
+};
+
+// ---- round K5: online Conquer the Mountain (HUB.md 73, 74; the screens and the hand-offs: pc/hub/hubctm.cpp) ----
+
+/** GET /v1/me/career: the online career (one per account; its records come with the career file, by hash). */
+struct PcHubCareer {
+    bool known;                 ///< answered at least once
+    bool has;                   ///< a career exists (null before the first session)
+    int seq;                    ///< its commits
+    char hash[65];              ///< its hash (the career file's name)
+    int completion[kPcHubCharacters];   ///< each character's completion in tenths of a percent (-1: not known)
+};
+/** A CTM session's states (GET /v1/career/session's `state`). */
+enum PcHubCtmState {
+    kPcHubCtmNone = 0,          ///< no session
+    kPcHubCtmWaiting,           ///< waiting for a CTM server port
+    kPcHubCtmStarting,          ///< the new career job (the first session)
+    kPcHubCtmRunning,           ///< a segment's server is up (or starting)
+    kPcHubCtmEnding,            ///< the player's end: the segment's end commit first
+    kPcHubCtmParked,            ///< no segment until Continue (why says why)
+    kPcHubCtmEnded              ///< over (the career stays as stored)
+};
+/** A CTM segment's kinds. */
+enum PcHubCtmKind { kPcHubCtmWorld = 0, kPcHubCtmEvent = 1 };
+/** The player's CTM session (GET /v1/career/session; career.segment, career.session). */
+struct PcHubCtm {
+    bool known;
+    int id;                     ///< the session's id (0: none)
+    int state;                  ///< PcHubCtmState
+    int character;              ///< the rider (0-9)
+    char career[65];            ///< the career's hash as stored
+    int segments;               ///< segments started
+    // its segment
+    int number;                 ///< 1, 2, ... (0: none yet)
+    int kind;                   ///< PcHubCtmKind
+    int location, start;        ///< where it rides (start -1: the game's; -2: a course's bottom)
+    bool live;                  ///< the segment's server listens: server, slot, token below
+    char segCareer[65];         ///< the career the segment started from (its descriptor's)
+    char server[32];
+    int slot;
+    int wireId;                 ///< the segment's race id on the wire (the token's)
+    int tokenBytes;
+    unsigned char token[kPcHubTokenBytes];  ///< the connect token (secret: never logged)
+    char boundary[16];          ///< how it ended ("transport", "event", "quit", ...; "" while it runs)
+    int boundaryLocation;
+    char result[100];           ///< an event's outcome (the server's "event over" line)
+    // parked
+    int nextKind, nextLocation, nextStart;
+    char why[100];
 };
 
 /** Where a back end puts what it has for the client (main thread, during pump). */
@@ -1129,6 +1190,10 @@ struct PcHubSink {
     virtual void matchVote(const PcHubMatch& m, int kind) = 0;
     /** Round TV2: match.cancelled {match_id, reason}: the vote @p matchId closed without an event (@p why). */
     virtual void matchCancelled(int matchId, const char* why) = 0;
+    /** Round K5: GET /v1/me/career answered (before the request's reply). */
+    virtual void career(const PcHubCareer& c) = 0;
+    /** Round K5: career.segment / career.session, or a session call's answer (before the request's reply). */
+    virtual void ctm(const PcHubCtm& s) = 0;
 };
 
 /** A back end: the Fake (in process) or the Http one (round H2). */
@@ -1752,6 +1817,70 @@ int PcHubReplayAnswer(int req, char* text, int size);
 int PcHubReplayCodeFrom(const char* text, char* code);
 /** Replay code @p code as people read it (ABCD-EFGH) into @p out (10 bytes). @return out */
 const char* PcHubReplayCodeShown(const char* code, char* out);
+
+// ---- round K5: online Conquer the Mountain (pc/hub/hubctm.cpp; HUB.md 74) ----
+/** 1 when the service offers online Conquer the Mountain (/v1/status's features name "ctm"): its entry shows. */
+int PcHubCtmOffered(void);
+/** The online career as last answered (PcHubCareerFetch). */
+const PcHubCareer& PcHubGetCareer(void);
+/** The CTM session as last heard. */
+const PcHubCtm& PcHubGetCtm(void);
+/** Asks for the career and the session (GET /v1/me/career, GET /v1/career/session). */
+void PcHubCareerFetch(void);
+/** POST /v1/career/sessions with character @p character. @return the request id */
+int PcHubCtmStart(int character);
+/** POST /v1/career/session/continue. @return the request id */
+int PcHubCtmContinue(void);
+/** Round K5 (a test: SSX3_HUB_TEST ctm:continue:LOC): Continue at location @p location (-1: the hub's next). */
+int PcHubCtmContinueAt(int location);
+/** DELETE /v1/career/session. @return the request id */
+int PcHubCtmEnd(void);
+/** 1 while a CTM session is on for this player (waiting, starting, running, ending or parked). */
+int PcHubCtmActive(void);
+/** 1 while the CTM hand-off waits for or starts a segment (the career page shows the loading card). */
+int PcHubCtmHandingOff(void);
+/**
+ * Each frame (PcHubUpdate): the CTM hand-off. A live segment (career.segment) brings its career file
+ * (GET /v1/career/file, cached under the save folder's pc/ctm), gives it to pc/ctm (PcCtmProvide) and hands the
+ * segment to the race hand-off (PcHubRaceReady), which connects and starts the game module.
+ */
+void PcHubCtmFrame(void);
+/**
+ * The career card of character @p character from career file @p hash (cached under the save folder; 0 when not
+ * there): money, the seven attributes, each peak's medals. @return 1 with them filled
+ */
+struct PcHubCtmRider {
+    int character;
+    int money;
+    int attributes[7];          ///< points (5 a level: levels of 11)
+    int raceMedals[3], trickMedals[3];  ///< each peak's main-event medals (race, freestyle)
+    int collectibles;
+    bool peak2, peak3;
+};
+int PcHubCtmRiderFrom(const char* hash, int character, PcHubCtmRider* out);
+// (between pc/hub/hub.cpp and hubctm.cpp)
+/** A request's reply (the client's sink): the career file's download. */
+void PcHubCtmReply(const PcHubRequest& req, int error);
+/** A session heard (the client's sink, before the model takes it): a live segment's token for the hand-off. */
+void PcHubCtmHeard(const PcHubCtm& s);
+/** The career file download of @p hash into @p file (kPcHubReqCareerFile). @return the request id */
+int PcHubCareerFileGet(const char* hash, const char* file);
+/** SSX3_HUB_TEST's ctm:open: the hub's Play tab opens the career page. @return 1 once it did */
+int PcHubCtmTestOpen(void);
+/** hub_return (pc/hub/hubrace.cpp): a segment's game module came back. @return 1: the career page opens instead */
+int PcHubCtmReturn(void);
+/** The hub's Play tab: 1 once after SSX3_HUB_TEST's ctm:open (it opens the career page). */
+int PcHubCtmTakeTestOpen(void);
+/** The segments this process rode and came back from (SSX3_HUB_TEST's ctm:segments:N). */
+int PcHubCtmSegmentsBack(void);
+/**
+ * SSX3_CTM_SAVE_TEST=DIR (a test): the game's own save of the offline profile and options (cBESaveInterface's
+ * generateSaveProfile(0) and generateSaveGame(): the bytes Save game writes to the card) into DIR/save_N_profile.bin
+ * and save_N_game.bin, N counting up, with a log line of their hashes (@p why: where). No-op without it.
+ */
+void PcHubCtmSaveDump(const char* why);
+/** The ridden record pinned in this game (profile 0's career character) as a card. @return 1 in a career segment */
+int PcHubCtmRiderPinned(PcHubCtmRider* out);
 
 /** Round H7: 1 when the lobby code is hidden (the lobby's Show / Hide; pc/hub.txt's code_hidden, every start). */
 int PcHubCodeHidden(void);

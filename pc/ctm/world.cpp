@@ -84,6 +84,10 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_63bc_start[]; // the Big Challenge offer's screen (cOVState_BIGCHALLENGE_START::onCreateScreen)
 extern char str_90bc_fail[];  // the failed card's (cOVState_BIGCHALLENGE_FAIL::onCreateScreen)
 extern "C" int cPauseState_StackIdx;
+extern "C" int cUITemplate_MAP_mMapState;      // fe/uitemplatemap: the map's menus (SSX3_CTM_MENU_TEST's log)
+extern "C" int cUITemplate_MAP_mMapStyle;
+extern "C" int cUITemplate_MAP_mPeak;
+extern "C" int cUITemplate_MAP_mSelectedEvent;
 extern "C" int cPauseState_Stack[];
 extern "C" int PcNetSessionOn(void);                    // pc/net/netgame.cpp
 extern "C" int PcNetIsServer(void);
@@ -154,6 +158,7 @@ struct WCfg {
     int previewTest;                ///< SSX3_CTM_PREVIEW_TEST=1: a preview tried before the offer's answer (S21)
     int offerAt;                    ///< SSX3_CTM_OFFER_TEST=tick: a Big Challenge offered then (as its trigger does)
     int transportAt, transportLoc, transportStart;  ///< round K4: SSX3_CTM_TRANSPORT_TEST=tick:location[:start]
+    int menuAt, menuEvery, menuFrame, menuKeys, menuKey[24];  ///< round K5: SSX3_CTM_MENU_TEST (a client)
     int gateAt;                     ///< round K4: SSX3_CTM_GATE_TEST=tick (the server, a course's world at its gate)
     int poolLogs;
     int ansTick[16], ansArg[16], ansN;  ///< the prompts' answers applied here, by tick (re-applied when re-simulated)
@@ -383,6 +388,44 @@ int TestAnswer(int nth, int kind)
     return 0 | cUIState::kONPREV << 8;
 }
 
+/**
+ * Round K5 (a test, a client): SSX3_CTM_MENU_TEST=TICK:FRAMES:KEY.KEY...[;...] presses the pad's KEYs (start, cross,
+ * circle, triangle, square, up, down, left, right) one every FRAMES frames from world tick TICK on, the frames counted
+ * while the world is frozen too: the pause menu and the map driven as a player would. Entry N (from 0, ';'-separated)
+ * is the process's world segment N's; an empty entry presses nothing there.
+ */
+void MenuTestParse(const char* all)
+{
+    static int sSegments;                   // the process's world segments so far
+    const char* e = all;
+    for (int i = 0; e && i < sSegments; i++)
+        e = (e = strchr(e, ';')) ? e + 1 : 0;
+    sSegments++;
+    static const struct {
+        const char* name;
+        int bits;
+    } kKeys[] = {{"start", 0x0008}, {"up", 0x0010}, {"right", 0x0020}, {"down", 0x0040}, {"left", 0x0080},
+                 {"triangle", 0x1000}, {"circle", 0x2000}, {"cross", 0x4000}, {"square", 0x8000}};
+    int n = 0;
+    sC.menuAt = -1;
+    sC.menuKeys = sC.menuFrame = 0;
+    if (!e || sscanf(e, "%d:%d:%n", &sC.menuAt, &sC.menuEvery, &n) != 2 || n <= 0 || sC.menuEvery < 1) {
+        sC.menuAt = -1;
+        return;
+    }
+    for (const char* p = e + n; *p && sC.menuKeys < (int)(sizeof sC.menuKey / sizeof sC.menuKey[0]);) {
+        size_t len = strcspn(p, ".;");
+        if (!len)
+            break;
+        for (unsigned k = 0; k < sizeof kKeys / sizeof kKeys[0]; k++)
+            if (strlen(kKeys[k].name) == len && !strncmp(p, kKeys[k].name, len))
+                sC.menuKey[sC.menuKeys++] = kKeys[k].bits;
+        p += len + (p[len] == '.');
+    }
+    if (!sC.menuKeys)
+        sC.menuAt = -1;
+}
+
 // ---- commands ------------------------------------------------------------------------------------------------
 
 /**
@@ -398,8 +441,8 @@ int Transport(int arg, const char* who)
         HostLog("ctm", "a Transport to location %d refused (%s; %s)", target, why, who);
         return 0;
     }
-    HostLog("ctm", "a Transport to location %d (start %d) from location %d at tick %d (%s)", target, (arg >> 8) - 1,
-            sW.loc, Tick(), who);
+    HostLog("ctm", "a Transport to location %d (start %d) from location %d at tick %d (%s)", target,
+            PcCtmTransportStart(arg), sW.loc, Tick(), who);
     PcCtmBoundary(kPcCtmBoundaryTransport, arg, sW.loc);
     return 1;
 }
@@ -433,6 +476,20 @@ void Echo(int slot, int kind, int arg, int seq, int tick)
     sC.echoSlot = slot;
     sC.echoSends = 0;
     sC.echoFrames = kResend;                // (sent this frame)
+}
+
+/**
+ * Round K5: the server's world runs again (a Quit or a Transport from the pause menu: the client's pause is over, and
+ * the boundary is at a tick's end, which a frozen world never reaches).
+ */
+void Unfreeze(const char* why)
+{
+    if (!sC.frozen && sC.wantFreezeAt < 0)
+        return;
+    HostLog("ctm", "the world runs again after tick %d (%s; %.1f s paused)", Tick(), why,
+            sC.frozen ? (HostMonotonicNs() - sC.frozenNs) / 1e9 : 0.0);
+    sC.frozen = 0;
+    sC.wantFreezeAt = -1;
 }
 
 /** The server: a client's command. */
@@ -477,9 +534,11 @@ void ServerCommand(int slot, int kind, int arg, int seq, int tick)
         return;
     case kPcCtmCmdQuit:
         HostLog("ctm", "slot %d's Quit (seq %d) at tick %d", slot, seq, Tick());
+        Unfreeze("its Quit");               // round K5: its tick runs (the boundary is at a tick's end)
         PcCtmBoundary(kPcCtmBoundaryQuit, 0, sW.loc);
         return;
     case kPcCtmCmdTransport:                // round K4: a boundary when the ridden record may go there
+        Unfreeze("its Transport");          // round K5: the pause menu's Transport closed the client's pause
         Echo(slot, kPcCtmCmdTransported, Transport(arg, "the client's command"), seq, Tick());
         return;
     }
@@ -575,6 +634,7 @@ extern "C" void PcCtmWorldBegin(int on, int humans, int location)
     sC.localArg = -1;
     sC.appliedSeq = -1;
     sC.pauseAt = -1;
+    sC.menuAt = -1;
     if (!on)
         return;
     sC.on = 1;
@@ -587,6 +647,7 @@ extern "C" void PcCtmWorldBegin(int on, int humans, int location)
     const char* pt = getenv("SSX3_CTM_PAUSE_TEST");         // a test (a client): "tick:frames"
     if (!pt || sscanf(pt, "%d:%d", &sC.pauseAt, &sC.pauseFrames) != 2)
         sC.pauseAt = -1;
+    MenuTestParse(getenv("SSX3_CTM_MENU_TEST"));
     const char* ot = getenv("SSX3_CTM_OFFER_TEST");
     sC.offerAt = ot && atoi(ot) > 0 ? atoi(ot) : -1;
     // round K4 (tests): the ride into a course's start gate, which a world segment spawned at the course's gate cannot
@@ -634,7 +695,7 @@ extern "C" int PcCtmBoundaryDue(char* why, int size)
     case kPcCtmBoundaryTransport:           // round K4
         snprintf(sC.boundaryWhy, sizeof sC.boundaryWhy,
                  "boundary: Transport to location %d (start %d) from location %d", sW.boundaryArg & 0xFF,
-                 (sW.boundaryArg >> 8) - 1, sW.boundaryLoc);
+                 PcCtmTransportStart(sW.boundaryArg), sW.boundaryLoc);
         break;
     case kPcCtmBoundaryDrop:                // round K4
         snprintf(sC.boundaryWhy, sizeof sC.boundaryWhy, "boundary: the rider dropped at location %d", sW.boundaryLoc);
@@ -902,6 +963,24 @@ extern "C" void PcCtmFrame(struct cGame* game)
         }
         sC.pauseFrame++;
     }
+    if (!sC.authority && sC.menuAt >= 0 && game && (sC.menuFrame > 0 || Tick() >= sC.menuAt)) {
+        if (sC.menuFrame % sC.menuEvery == 0) {     // round K5: the menus by the pad (the world may be frozen)
+            const int k = sC.menuFrame / sC.menuEvery;
+            HostLog("ctm", "SSX3_CTM_MENU_TEST: press %d of %d (%#x) at tick %d", k + 1, sC.menuKeys, sC.menuKey[k],
+                    Tick());
+            PlatInputTestPress(0, (unsigned int)sC.menuKey[k], kTestPressFrames);
+            if (k + 1 >= sC.menuKeys)
+                sC.menuAt = -1;
+        }
+        sC.menuFrame++;
+        static int sWas = -1;                       // the map's place in its menus, logged as it moves
+        const int now = cUITemplate_MAP_mMapState | cUITemplate_MAP_mMapStyle << 4 | cUITemplate_MAP_mPeak << 8
+                        | cUITemplate_MAP_mSelectedEvent << 12 | (cOVStateManager_pauseOverlayActive() ? 1 << 20 : 0);
+        if (now != sWas)
+            HostLog("ctm", "SSX3_CTM_MENU_TEST: the map's state %d, style %d, peak %d, event %d; pause menu %d",
+                    now & 15, now >> 4 & 15, now >> 8 & 15, now >> 12 & 15, now >> 20 & 1);
+        sWas = now;
+    }
     if (sC.localPause && cOVStateManager_pauseOverlayActive())
         sC.menuSeen = 1;
     else if (sC.localPause && sC.menuSeen)
@@ -945,6 +1024,17 @@ extern "C" int PcCtmLocalTransport(int location, int start)
     if (!PcCtmWorldOn() || location < 0 || location >= kLocations - 1 || start < -1 || start > 250)
         return 0;
     Command(kPcCtmCmdTransport, PcCtmTransportArg(location, start));
+    return 1;
+}
+
+extern "C" int PcHook_ctm_transport(int location, int event)
+{
+    if (!PcCtmWorldOn())
+        return 0;
+    HostLog("ctm", "the map's Transport to location %d%s at tick %d", location, event ? ", its event" : "", Tick());
+    PcCtmLocalPause(0);                     // (its resume is overtaken: the Transport unfreezes the server's world)
+    if (location >= 0 && location < kLocations - 1)
+        Command(kPcCtmCmdTransport, PcCtmTransportArg(location, event ? kPcCtmStartEvent : -1));
     return 1;
 }
 

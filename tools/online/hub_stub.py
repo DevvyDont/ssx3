@@ -18358,7 +18358,9 @@ def status_json():
     each start: a client tells a restart by it); Appear offline riders are left out of `online.riders`."""
     racing = sum(r.state == "racing" for r in S.races.values())
     # round SV2: "spectate", lobby spectators (a 0.9.6 client shows the Spectate / Ride toggle only then)
-    extra = {"features": (["social"] if social_on() else []) + [SPECTATE_FEATURE], "instance": S.instance}
+    # round K5: "ctm" with --ctm (a client shows its Conquer the Mountain entry only then: CTM3_TECH.md 11)
+    extra = {"features": (["social"] if social_on() else []) + [SPECTATE_FEATURE] + (["ctm"] if CTM is not None else []),
+             "instance": S.instance}
     if ARGS is not None and ARGS.alpha:          # round AH: the alpha's message, maintenance and build
         return dict({"message": S.maintenance or ARGS.message, "region": ARGS.region, "ping_ms": 0,
                      "maintenance": bool(S.maintenance), "min_build": ARGS.builds.split(",")[0] if ARGS.builds != "*"
@@ -18584,6 +18586,7 @@ CTM_RACE_COURSES = (0, 1, 2, 3, 4)      # COURSES' "race" rows: the career event
 CTM_COMMIT_TICKS = 18000                # a world segment's commit every 5 minutes (CTM3_TECH.md 4.3)
 CTM_EVENT_EXIT = -2                     # the world's start after an event: its course's bottom (kPcCtmStartBottom)
 CTM_LOCATIONS = 22                      # a world segment's locations (22: the debug track / Track Packs)
+CTM_START_EVENT = 254                   # round K5: a Transport's start: to its event (pc/ctm kPcCtmStartEvent)
 CTM_BOUNDARY_RE = re.compile(r"\[ctm\] boundary (\w+) arg (-?\d+) location (-?\d+) ai_tick (-?\d+) race_tick (-?\d+)")
 CTM_COMMIT_RE = re.compile(r"\[ctm\] commit (\d+) kind (commit|end) tick (-?\d+) slot (\d+) character (\d+) base "
                            r"([0-9a-f]{64}) hash ([0-9a-f]{64}) file (\S+)")
@@ -18944,7 +18947,7 @@ class CtmSegment:
                "state": self.state, "career": self.start_hash, "commits": len(self.stored)}
         if self.state == "running" and self.token is not None:
             out.update({"server": self.server, "slot": self.slot, "token": self.token.hex(),
-                        "race_id": self.run_key, "expires_ms": 3600000})
+                        "race_id": self.run_key, "wire_id": self.wire_id, "expires_ms": 3600000})
         if self.boundary:
             out["boundary"] = {"kind": self.boundary[0], "arg": self.boundary[1], "location": self.boundary[2]}
         if self.result:
@@ -19099,7 +19102,7 @@ class CtmSession:
             if kind == "event" and loc in CTM_RACE_COURSES:
                 self.next = {"kind": "event", "location": loc, "start": -1}
             elif kind == "transport" and 0 <= (arg & 0xFF) < CTM_LOCATIONS:
-                self.next = {"kind": "world", "location": arg & 0xFF, "start": (arg >> 8) - 1}
+                self.next = ctm_transport_next(arg)
             elif kind == "quit":
                 return self.end("the player's Quit")
             elif kind == "event":
@@ -19125,6 +19128,19 @@ class CtmHub:
         self.sessions, self.done, self.queue = {}, [], []
         self.next_id, self.closing = 0, False
         self.job = threading.Lock()             # one new career job at a time
+
+
+def ctm_transport_next(arg):
+    """Round K5: a Transport boundary's next segment. ARG = location | (start + 1) << 8 (16 bits: kNetMsgCareer's);
+    start CTM_START_EVENT is the pause menu's Transport to an event: a Race course's event (CTM_RACE_COURSES) is its
+    event segment at once, as its gate would start it (a world spawned there starts past the gate); another event's
+    place is the world at its location from the game's start (the rider rides to its gate)."""
+    loc, start = arg & 0xFF, ((arg >> 8) & 0xFF) - 1
+    if start == CTM_START_EVENT:
+        if loc in CTM_RACE_COURSES:
+            return {"kind": "event", "location": loc, "start": -1}
+        start = -1
+    return {"kind": "world", "location": loc, "start": start}
 
 
 def ctm_port_take(sess):
@@ -21635,6 +21651,14 @@ def career_self_test():  # noqa: C901
                 return e.status, {"error": e.word}
 
         check("GET /v1/me/career before any: null", call(A, "GET", "/v1/me/career")[1].get("career", 1) is None)
+        # round K5: the client's gate (/v1/status's features name "ctm" only with --ctm) and the Transport rule
+        check("/v1/status's features name ctm", "ctm" in status_json().get("features", []))
+        check("a Transport to Snow Jam's Race: its event segment",
+              ctm_transport_next(0 | (CTM_START_EVENT + 1) << 8) == {"kind": "event", "location": 0, "start": -1})
+        check("a Transport to an event elsewhere: the world there",
+              ctm_transport_next(8 | (CTM_START_EVENT + 1) << 8) == {"kind": "world", "location": 8, "start": -1})
+        check("a Transport to a start point: the world there",
+              ctm_transport_next(17 | 4 << 8) == {"kind": "world", "location": 17, "start": 3})
         st, o = call(A, "POST", "/v1/career/sessions", {"character": 4})
         check(f"POST /v1/career/sessions: 200 ({o})", st == 200)
         check("a second session: 409", call(A, "POST", "/v1/career/sessions", {"character": 4})[0] == 409)
@@ -21705,7 +21729,7 @@ def career_self_test():  # noqa: C901
         return 1
     print("career self-test passed (round K4: career_rec's summary and completion, the store's chain and refusals, a "
           "solo session world -> Transport -> world -> event -> world -> crash -> continue -> Quit, the pool's cap, "
-          "the career file)")
+          "the career file; round K5: the status feature, a Transport to an event)")
     return 0
 
 

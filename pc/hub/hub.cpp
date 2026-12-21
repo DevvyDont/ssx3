@@ -172,6 +172,8 @@ struct Client : public PcHubSink {
         char text[kPcHubTextMax];
     } answers_[4];                  ///< round RP3: the newest log downloads' and saves' answers (PcHubReplayAnswer)
     int answerAt_;
+    PcHubCareer career_;            ///< round K5: the online career (GET /v1/me/career)
+    PcHubCtm ctm_;                  ///< round K5: the CTM session as last heard (its token: the hand-off's copy only)
 
     /** Round RP3: replay @p code's slot; @p make: the least recently used one becomes its. @return it, or 0 */
     ReplaySlot* replaySlot(const char* code, bool make)
@@ -332,6 +334,7 @@ struct Client : public PcHubSink {
         }
         if (req.id == testReq)
             testReplied = true, testError = error;
+        PcHubCtmReply(req, error);      // round K5: the CTM hand-off's calls (pc/hub/hubctm.cpp)
         if (req.kind == kPcHubReqLobbySpectate && req.member <= 0 && error)
             spectWant = 0;              // round SV2: your own switch refused: nothing asked
         bool over = req.kind == kPcHubReqRejoin && (error == kPcHubNotAllowed || error == kPcHubLobbyNotFound);
@@ -670,6 +673,35 @@ struct Client : public PcHubSink {
         if (match_.known && match_.id == matchId)
             match_.ballot.known = false;        // (no vote to show: the screen goes back)
         add(kPcHubMatchCancelled, 0, 0, 0, why);
+    }
+    /** Round K5: GET /v1/me/career answered. */
+    virtual void career(const PcHubCareer& c)
+    {
+        if (!career_.known || career_.has != c.has || strcmp(career_.hash, c.hash))
+            HostLog("hub", "career: %s", c.has ? c.hash : "none yet");
+        career_ = c;
+        add(kPcHubCareerChanged, 0, 0, 0, "");
+    }
+    /** Round K5: the CTM session (career.segment, career.session, a call's answer); a live segment to the hand-off. */
+    virtual void ctm(const PcHubCtm& s)
+    {
+        static const char* const kStates[] = {"none", "waiting", "starting", "running", "ending", "parked", "ended"};
+        char line[200];
+        snprintf(line, sizeof line, "session %d %s, segment %d (%s at %d, start %d)%s%s%s%s", s.id,
+                 kStates[s.state >= 0 && s.state <= kPcHubCtmEnded ? s.state : 0], s.number,
+                 s.kind == kPcHubCtmEvent ? "event" : "world", s.location, s.start, s.live ? ", live" : "",
+                 s.boundary[0] ? ", ended: " : "", s.boundary, s.why[0] ? "; parked or ended: why given" : "");
+        static char sLast[200];
+        if (strcmp(line, sLast)) {
+            snprintf(sLast, sizeof sLast, "%s", line);
+            HostLog("hub", "career: %s%s%s", line, s.why[0] ? ": " : "", s.why);
+        }
+        PcHubCtmHeard(s);               // (the hand-off keeps the token: pc/hub/hubctm.cpp)
+        ctm_ = s;
+        ctm_.known = true;
+        memset(ctm_.token, 0, sizeof ctm_.token);
+        ctm_.tokenBytes = 0;
+        add(kPcHubCtmChanged, 0, 0, 0, s.why);
     }
     virtual void race(const PcHubRace& r)
     {
@@ -1221,6 +1253,51 @@ void TestRules(const char* text, PcHubLobbySettings* s)
     PcHubRulesFit(&s->rules, PcHubTrackEvent(s->track), s->track.location);
 }
 
+/**
+ * Round K5: SSX3_HUB_TEST's ctm: steps (HUB.md 74), once the service offers CTM: ctm:open (the career page opens from
+ * the hub's Play tab: its entry's Confirm), ctm:start[:C] (a session with character C, default 4; the reply waited
+ * for and logged), ctm:continue[:LOC] (at location LOC, else the session's own place), ctm:end (likewise; it also
+ * runs while a segment's hand-off is under way: the hub is not pumped during the segment itself), ctm:wait:STATE
+ * (until the session's state is STATE: none, waiting, starting, running, ending, parked or ended; none matches ended
+ * too), ctm:segments:N (until N segments came back to the front end in this process), ctm:save (the offline saves'
+ * dump, SSX3_CTM_SAVE_TEST). @return true when done
+ */
+bool CtmStep(Client& c, const char* step)
+{
+    static const char* const kStates[] = {"none", "waiting", "starting", "running", "ending", "parked", "ended"};
+    const PcHubCtm& s = c.ctm_;
+    if (!PcHubCtmOffered())
+        return false;
+    if (!strcmp(step, "ctm:open"))
+        return PcHubCtmTestOpen();
+    if (!strncmp(step, "ctm:wait:", 9)) {
+        int st = s.known ? s.state : 0;
+        return !strcmp(step + 9, kStates[st >= 0 && st <= kPcHubCtmEnded ? st : 0])
+               || (!strcmp(step + 9, "none") && st == kPcHubCtmEnded);
+    }
+    if (!strncmp(step, "ctm:segments:", 13))
+        return PcHubCtmSegmentsBack() >= atoi(step + 13);
+    if (!strcmp(step, "ctm:save"))
+        return PcHubCtmSaveDump("SSX3_HUB_TEST"), true;
+    if (c.testReq && c.testReplied) {
+        HostLog("hub", "SSX3_HUB_TEST: %s: %s", step, c.testError ? PcHubErrorText(c.testError) : "done");
+        c.testReq = 0;
+        return true;
+    }
+    if (c.testReq)
+        return false;
+    c.testReplied = false;
+    if (!strncmp(step, "ctm:start", 9))
+        c.testReq = PcHubCtmStart(step[9] == ':' ? atoi(step + 10) : 4);
+    else if (!strncmp(step, "ctm:continue", 12))
+        c.testReq = step[12] == ':' ? PcHubCtmContinueAt(atoi(step + 13)) : PcHubCtmContinue();
+    else if (!strcmp(step, "ctm:end"))
+        c.testReq = PcHubCtmEnd();
+    else
+        return HostLog("hub", "SSX3_HUB_TEST: %s: no such step", step), true;
+    return false;
+}
+
 void TestStep()
 {
     if (!gTest.read) {
@@ -1233,8 +1310,8 @@ void TestStep()
     }
     if (!gTest.at || PcHubNowMs() < gTest.nextTry)
         return;
-    if (PcHubRacing() && strncmp(gTest.at, "end", 3) != 0)
-        return;                             // round OL1b: only End match runs during this client's race
+    if (PcHubRacing() && strncmp(gTest.at, "end", 3) != 0 && strncmp(gTest.at, "ctm:end", 7) != 0)
+        return;                             // round OL1b: only End match runs during a race's hand-off (K5: ctm:end)
     char step[96];
     const char* comma = strchr(gTest.at, ',');
     int len = comma ? (int)(comma - gTest.at) : (int)strlen(gTest.at);
@@ -1479,6 +1556,8 @@ void TestStep()
             PcHubRaceAgain(true);
             done = true;
         }
+    } else if (!strncmp(step, "ctm:", 4)) {         // round K5: online Conquer the Mountain (HUB.md 74)
+        done = CtmStep(c, step);
     } else {
         HostLog("hub", "SSX3_HUB_TEST: unknown step \"%s\"", step);
         done = true;
@@ -1731,6 +1810,7 @@ void PcHubUpdate(void)
             Simple(kPcHubReqSignInPoll);
         }
     }
+    PcHubCtmFrame();                        // round K5: the CTM hand-off (a live segment into the race hand-off)
     PcHubRaceFrame();                       // round H2: the hand-off to pc/net, while one runs
     PcHubWatchFrame();                      // round RP3: a replay's watch (the download, the view's start)
     TracksSend(c);
@@ -1756,6 +1836,54 @@ void PcHubFlush(void)
 }
 
 int PcHubRequestStatus(void) { return Simple(kPcHubReqStatus); }
+
+// ---- round K5: online Conquer the Mountain's model and calls (the hand-off and the page: pc/hub/hubctm.cpp) ----
+int PcHubCtmOffered(void)
+{
+    const PcHubStatus& s = Get().status_;
+    return s.known && s.error == kPcHubOk && s.ctm;
+}
+const PcHubCareer& PcHubGetCareer(void) { return Get().career_; }
+const PcHubCtm& PcHubGetCtm(void) { return Get().ctm_; }
+void PcHubCareerFetch(void)
+{
+    Simple(kPcHubReqCareer);
+    Simple(kPcHubReqCtmSession);
+}
+int PcHubCtmStart(int character)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqCtmStart;
+    r.flag = character;
+    HostLog("hub", "career: start a session with %s", PcHubCharacterName(character));
+    return Send(r);
+}
+int PcHubCtmContinue(void) { return PcHubCtmContinueAt(-1); }
+int PcHubCtmContinueAt(int location)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqCtmContinue;
+    r.flag = location;
+    return Send(r);
+}
+int PcHubCtmEnd(void) { return Simple(kPcHubReqCtmEnd); }
+int PcHubCtmActive(void)
+{
+    const PcHubCtm& s = Get().ctm_;
+    return s.known && s.state >= kPcHubCtmWaiting && s.state <= kPcHubCtmParked;
+}
+/** Round K5: the career file download (kPcHubReqCareerFile) of hash @p hash into @p file. @return the request id */
+int PcHubCareerFileGet(const char* hash, const char* file)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqCareerFile;
+    snprintf(r.career, sizeof r.career, "%s", hash);
+    snprintf(r.file, sizeof r.file, "%s", file);
+    return Send(r);
+}
 int PcHubRequestMe(void) { return Simple(kPcHubReqMe); }
 int PcHubQueueCancel(void) { return Simple(kPcHubReqQueueCancel); }
 int PcHubLobbyLeave(void) { return Simple(kPcHubReqLobbyLeave); }

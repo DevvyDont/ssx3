@@ -495,7 +495,7 @@ enum { kItemMax = 64, kRequestMax = 32 };
 struct Item {
     enum Kind { kReply = 1, kStatus, kMe, kQueue, kMatch, kRace, kLobby, kGone, kResults, kVote, kAuth, kBoards,
                 kBoard, kBests, kProfile, kSocialMark, kPartyMark, kRecent, kReplay, kReplays, kMatchVote,
-                kMatchCancelled } kind;
+                kMatchCancelled, kCareer, kCtm } kind;
     PcHubRequest req;
     int error;
     char text[kPcHubTextMax];
@@ -517,6 +517,8 @@ struct Item {
         PcHubRecent recent;         ///< round S3: Recent riders (the snapshot and the party ride in slots: markers)
         PcHubReplay replay;         ///< round RP3: a replay's info
         PcHubReplays replays;       ///< round RP3: your replays (smaller than PcHubBoards)
+        PcHubCareer career;         ///< round K5: the online career
+        PcHubCtm ctm;               ///< round K5: the CTM session (its connect token: wiped once handed on)
     } u;
     int yesIds[kPcHubSlots];        ///< kVote: the accounts voting yes
     int yesCount;
@@ -773,6 +775,8 @@ struct HttpBackend : public PcHubBackend {
             case Item::kReplays: out.replays(it.u.replays); break;
             case Item::kMatchVote: out.matchVote(it.u.match, it.matchKind); break;     // round TV2
             case Item::kMatchCancelled: out.matchCancelled(it.matchKind, it.text); break;
+            case Item::kCareer: out.career(it.u.career); break;        // round K5
+            case Item::kCtm: out.ctm(it.u.ctm); memset(&it.u.ctm, 0, sizeof it.u.ctm); break;
             default: break;
             }
         }
@@ -956,6 +960,7 @@ struct HttpBackend : public PcHubBackend {
         for (int c = d.at(f, 0); c >= 0; c = d.n[c].next) {
             s.social = s.social || (d.n[c].type == Node::kStr && !strcmp(d.n[c].str, "social"));
             s.spectate = s.spectate || (d.n[c].type == Node::kStr && !strcmp(d.n[c].str, "spectate"));  // round SV2
+            s.ctm = s.ctm || (d.n[c].type == Node::kStr && !strcmp(d.n[c].str, "ctm"));     // round K5
         }
         d.str(o, "instance", s.instance, sizeof s.instance);
         socialOn = s.social;
@@ -1227,6 +1232,90 @@ struct HttpBackend : public PcHubBackend {
                 r.token[i] = (unsigned char)b;
             }
             r.tokenBytes = kPcHubTokenBytes;
+        }
+        memset(hex, 0, sizeof hex);
+    }
+    /** Round K5: GET /v1/me/career's `career` (null before the first session). */
+    void career(const Doc& d, int o)
+    {
+        Item& it = push(Item::kCareer);
+        PcHubCareer& c = it.u.career;
+        c.known = true;
+        for (int i = 0; i < kPcHubCharacters; i++)
+            c.completion[i] = -1;
+        if (d.n[o].type != Node::kObj)
+            return;                             // (null: no career yet)
+        c.has = true;
+        c.seq = d.num(o, "seq", 0);
+        d.str(o, "hash", c.hash, sizeof c.hash);
+        int chars = d.get(d.get(o, "summary"), "characters");
+        for (int i = 0; i < kPcHubCharacters; i++) {
+            char name[16];
+            snprintf(name, sizeof name, "%s", PcHubCharacterName(i));
+            for (char* q = name; *q; q++)
+                *q = (char)(*q >= 'A' && *q <= 'Z' ? *q + 32 : *q);
+            int k = d.get(d.get(chars, name), "completion");
+            if (k >= 0 && d.n[k].type == Node::kNum)
+                c.completion[i] = (int)(d.n[k].num * 10.0 + 0.5);
+        }
+    }
+    /** Round K5: a CTM session (career.segment, career.session, the session calls' `session`; null: none). */
+    void ctm(const Doc& d, int o)
+    {
+        static const char* const kStates[] = {"", "waiting", "starting", "running", "ending", "parked", "ended"};
+        Item& it = push(Item::kCtm);
+        PcHubCtm& c = it.u.ctm;
+        c.known = true;
+        if (d.n[o].type != Node::kObj)
+            return;                             // (null: no session)
+        char word[16];
+        c.id = d.num(o, "id", 0);
+        d.str(o, "state", word, sizeof word);
+        for (int i = 1; i < (int)(sizeof kStates / sizeof kStates[0]); i++)
+            if (!strcmp(word, kStates[i]))
+                c.state = i;
+        c.character = d.num(o, "character", 0);
+        d.str(o, "career", c.career, sizeof c.career);
+        c.segments = d.num(o, "segments", 0);
+        d.str(o, "why", c.why, sizeof c.why);
+        int nx = d.get(o, "next");
+        if (nx >= 0 && d.n[nx].type == Node::kObj) {
+            d.str(nx, "kind", word, sizeof word);
+            c.nextKind = !strcmp(word, "event") ? kPcHubCtmEvent : kPcHubCtmWorld;
+            c.nextLocation = d.num(nx, "location", -1);
+            c.nextStart = d.num(nx, "start", -1);
+        } else {
+            c.nextLocation = -1;
+        }
+        int sg = d.get(o, "segment");
+        if (sg < 0 || d.n[sg].type != Node::kObj)
+            return;
+        c.number = d.num(sg, "number", 0);
+        d.str(sg, "kind", word, sizeof word);
+        c.kind = !strcmp(word, "event") ? kPcHubCtmEvent : kPcHubCtmWorld;
+        c.location = d.num(sg, "location", -1);
+        c.start = d.num(sg, "start", -1);
+        d.str(sg, "career", c.segCareer, sizeof c.segCareer);
+        d.str(sg, "result", c.result, sizeof c.result);
+        int b = d.get(sg, "boundary");
+        if (b >= 0 && d.n[b].type == Node::kObj) {
+            d.str(b, "kind", c.boundary, sizeof c.boundary);
+            c.boundaryLocation = d.num(b, "location", -1);
+        }
+        d.str(sg, "state", word, sizeof word);
+        char hex[2 * kPcHubTokenBytes + 2];
+        d.str(sg, "token", hex, sizeof hex);
+        if (!strcmp(word, "running") && (int)strlen(hex) == 2 * kPcHubTokenBytes) {
+            for (int i = 0; i < kPcHubTokenBytes; i++) {
+                unsigned int v;
+                sscanf(hex + 2 * i, "%2x", &v);
+                c.token[i] = (unsigned char)v;
+            }
+            c.tokenBytes = kPcHubTokenBytes;
+            c.live = true;
+            d.str(sg, "server", c.server, sizeof c.server);
+            c.slot = d.num(sg, "slot", 0);
+            c.wireId = d.num(sg, "wire_id", 0);
         }
         memset(hex, 0, sizeof hex);
     }
@@ -1920,6 +2009,10 @@ struct HttpBackend : public PcHubBackend {
             race(d, o);
         if ((o = d.get(root, "social")) >= 0)      // round S3: friends.updated, a social call's snapshot
             social(d, o);
+        if ((o = d.get(root, "career")) >= 0)      // round K5: GET /v1/me/career
+            career(d, o);
+        if ((o = d.get(root, "session")) >= 0)     // round K5: career.segment, career.session, the session calls'
+            ctm(d, o);
         if ((o = d.get(root, "party")) >= 0) {     // round S3: party.updated, a party call's, a join's
             char why[kPcHubTextMax];
             d.str(root, "reason", why, sizeof why);
@@ -2511,6 +2604,33 @@ struct HttpBackend : public PcHubBackend {
             snprintf(path, sizeof path, "/v1/replays/%s/save", PcHubReplayCodeFrom(r.replay, set) ? set : "-");
             break;
         case kPcHubReqReplays: method = "GET", hasBody = false; snprintf(path, sizeof path, "/v1/me/replays"); break;
+        // round K5: online Conquer the Mountain (HUB.md 73)
+        case kPcHubReqCareer: method = "GET", hasBody = false; snprintf(path, sizeof path, "/v1/me/career"); break;
+        case kPcHubReqCtmStart:
+            snprintf(path, sizeof path, "/v1/career/sessions");
+            snprintf(body, sizeof body, "{\"character\":%d}", r.flag >= 0 && r.flag < kPcHubCharacters ? r.flag : 4);
+            break;
+        case kPcHubReqCtmSession:
+            method = "GET", hasBody = false;
+            snprintf(path, sizeof path, "/v1/career/session");
+            break;
+        case kPcHubReqCtmContinue:
+            snprintf(path, sizeof path, "/v1/career/session/continue");
+            if (r.flag >= 0 && r.flag < 23)     // (a test's place: SSX3_HUB_TEST ctm:continue:LOC)
+                snprintf(body, sizeof body, "{\"location\":%d}", r.flag);
+            break;
+        case kPcHubReqCtmEnd:
+            method = "DELETE", hasBody = false;
+            snprintf(path, sizeof path, "/v1/career/session");
+            break;
+        case kPcHubReqCareerFile: {         // (a hash keeps to hex digits: nothing to escape)
+            method = "GET", hasBody = false;
+            bool hex = strlen(r.career) == 64;
+            for (const char* q = r.career; *q && hex; q++)
+                hex = (*q >= '0' && *q <= '9') || (*q >= 'a' && *q <= 'f');
+            snprintf(path, sizeof path, "/v1/career/file?hash=%s", hex ? r.career : "-");
+            break;
+        }
         case kPcHubReqBusy:
             method = "PUT";
             snprintf(path, sizeof path, "/v1/me/busy");
@@ -2543,6 +2663,19 @@ struct HttpBackend : public PcHubBackend {
             st = -1;
             if (signIn(&st, &reply))
                 st = call(method, path, hasBody ? body : 0, &reply);
+        }
+        if (r.kind == kPcHubReqCareerFile && st == 200) {
+            // round K5: the career file (application/octet-stream) into its file, whole
+            int ok = reply.len > 0 && SaveFsWriteAtomic(r.file, reply.p, (unsigned int)reply.len) == 0;
+            HostLog("hub", "http: career %.12s: the file (%d bytes) %s", r.career, reply.len,
+                    ok ? "saved" : "could not be saved");
+            pthread_mutex_lock(&mu);
+            Item& it = push(Item::kReply);
+            it.req = r;
+            it.error = ok ? kPcHubOk : kPcHubNotAllowed;
+            snprintf(it.text, sizeof it.text, "%s", ok ? "" : "The career could not be saved on this PC.");
+            pthread_mutex_unlock(&mu);
+            return;
         }
         if (r.kind == kPcHubReqReplayLog && st == 200) {
             // round RP3: the log (application/octet-stream) into its file, whole (a reader never sees half of it)
