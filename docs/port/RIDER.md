@@ -216,12 +216,23 @@ runs while the rider sits (unchanged).
 
 **Determinism.** Every input is simulation state: the race's mode and course, the AI's countdown, the riders' pads;
 the hooks write only game memory (the gate state, the motion state, the velocity, the get-up's time scale), which
-rollback snapshots carry. The file's own state is logging only. SSX3_SIT_START=0 (a test switch, read once) gives the
-old starts; both ends of an online race must agree, as every simulation change: the race server and its clients run
-one build (the session refuses another). No descriptor key: the replay rule (REPLAYS.md 3.1: a gameplay change rides
-on a descriptor line so old logs re-run the old start) does not bite, as Free Ride has no replay, no board and no
-kept log, and no online event runs on the countdown courses. If Race or Slopestyle ever come to them online, the
-change needs its key then. SSX3_SIT_TRACE=1 logs rider 0's get-up tick by tick.
+rollback snapshots carry. The file's own state is logging only. SSX3_SIT_TRACE=1 logs rider 0's get-up tick by tick.
+
+**The descriptor's `sit_start 1`** (round GS1b, 2026-12-21; REPLAYS.md 19). GS1 keyed the start on nothing a log
+records, so a log made before it (0.9.9 and earlier) re-ran another race on a build with it: a real 0.9.9 Free Ride
+log on Untracked differed at race tick 30 (round RH1). Now the start rides on the descriptor, as REPLAYS.md 3.1's
+rule asks of a gameplay change (`dropin 2`, `dropin 3`): a descriptor race (online, the viewer, a kept log's re-run,
+an SSX3_RACE run) has the sit-down start only with `sit_start 1` (pc/net/race.h `PcRaceSitStart`); without it, the old
+starts. The machine that makes the descriptor adds the line: the race server to the text its clients and its input
+log take (pc/net/netgame.cpp ReadDescriptor) and race.cpp's own load of the same file, never a re-run (SSX3_NET_REPLAY:
+the log's own descriptor decides) and not with SSX3_SIT_START=0 (`PcRaceSitStartEnv`). The hub writes nothing, and the
+client's rules line leaves the key out (pc/hub/hubrace.cpp: not a rule, hub_check compares that line with the hub's
+descriptor). A race from the menus (Track Packs' standalone Free Ride and Slopestyle) keeps no log: it has the start
+unless SSX3_SIT_START=0, which no longer changes a descriptor race (the descriptor alone decides, the same on every
+machine). The line goes into every descriptor a GS1b server makes (a few bytes, one rule for every event); the start
+still applies only where `Mode` says. A build before GS1b refuses the key, as it must (it cannot ride the new start).
+Each race's load logs `load: the starts: ...`, and a race the start would have had logs `the old start (the race's
+descriptor has no sit_start ...)` once.
 
 **Checks.** Offline Linux -O2 lockstep: Untracked's Slopestyle from Track Packs (the countdown start, 2 riders) and
 its Free Ride (above). The sync test (SSX3_SYNCTEST=8, SSX3_SYNCTEST_WRONG=2: every second rollback mispredicted) on

@@ -3505,10 +3505,18 @@ Every online Free Ride's rider starts sitting (the career's Big Challenge idle) 
 up: the game's doSit reads that rider's gate command from the tick's input, so each player goes when ready, the
 server and the clients alike (a re-simulation reads the same inputs). No countdown, as before. A finish zone's reset
 sits the rider again. The server's input bot for an absent human holds the stick up at the sit, so that rider gets up
-at once and rides as before (pc/net/netglue.cpp PcNetGlueBot). No descriptor key: Free Ride has no replay, board or kept log (REPLAYS.md 3.1's rule is for
-events with them), and the race server and its clients run one build. The courses with the timed countdown start
-(Tricky's Untracked and Trick Tutorial, SSX (2000)'s Untracked) offer no online event but Free Ride today; a Race or
-Slopestyle there online would need the key.
+at once and rides as before (pc/net/netglue.cpp PcNetGlueBot). The courses with the timed countdown start
+(Tricky's Untracked and Trick Tutorial, SSX (2000)'s Untracked) offer no online event but Free Ride today.
+
+Round GS1b: the start rides on the descriptor's `sit_start 1`, which the race server adds (port/RIDER.md "The
+descriptor's sit_start 1", REPLAYS.md 19): a log made before (0.9.9 and earlier) has none and re-runs with the old
+start, as it was raced. Measured on the 0.9.9 hub (the same rules as fork main's): the pack tracks offer Slopestyle
+(Jam, Showoff) only with a Showoff clock, and Tricky's Untracked and Trick Tutorial have none (the Tutorial's worlds
+are Big Air and Free Ride, Big Air is not offered on a pack track), SSX (2000)'s Untracked has a Free Ride world only;
+the matchmaker's pool takes the same rows. So no online event with a board, a replay or a kept log has ever run on
+these courses, and Free Ride, the one that has the sit-down start everywhere, has none of the three (`board_of`:
+"Free Ride (no objective)"; `replay_reserve`: never Free Ride; the kept logs are top-10 runs only): only its server's
+own log in the race's runs folder, which nothing re-runs unless asked.
 
 ## 28. A solo event's Restart (round SR1, 2026-12-21; the user's bug list for 0.9.10)
 

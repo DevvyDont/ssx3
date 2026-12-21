@@ -112,7 +112,8 @@ and re-ran each log on its own build, the next release and main, with the build 
 - **What does break a replay:** a change to the event it shows. HB4 (0.8.3) changed every backcountry heat's start;
   DT (0.9.2) changes the backcountry trick events' start. Both are switched on by a descriptor line (`dropin 2`,
   `dropin 3`), so an older log, whose descriptor lacks it, re-runs the old start on the new build. Keep that rule for
-  gameplay changes; it is what makes replays (and the kept logs' checks) survive releases.
+  gameplay changes; it is what makes replays (and the kept logs' checks) survive releases. Round GS1b's
+  `sit_start 1` follows it (section 19).
 - **A whole race too:** a full 0.8.0 Snow Jam race (2 humans + 4 AI, to both humans' finish and the log's end,
   16,542 ticks) re-ran on main: 551 hashes, MATCH. And today's fork main (b50c33fa: DT and AK landed) re-ran
   section 2's logs from 6777870b, the 3-heat Jam (1,070 hashes) and the 3-heat Showoff (478) among them: all MATCH.
@@ -701,4 +702,62 @@ Slopestyle); a real 0.9.9 Free Ride log of it (36,002 ticks; Free Ride keeps no 
 and re-runs all of it with no difference with `SSX3_SIT_START=0`. Without that switch it differs at tick 30 on the old
 and the new conversion alike: round GS1's sit-down start, a build change (RIDER.md), which by its code also changes
 Untracked's Slopestyle (game mode 6, a countdown; Tricky's and SSX's Untracked): such replays from 0.9.9 and before
-re-run another race on a build with GS1, whatever the conversion (notes/TODO.md (private notes)).
+re-run another race on a build with GS1, whatever the conversion (notes/TODO.md (private notes)). *(Round GS1b, section 19: the start
+now rides on the descriptor's `sit_start 1`, so these logs re-run as raced; and no Untracked Slopestyle replay exists:
+the course has no Showoff clock, so the hub never offered it online.)*
+
+## 19. The sit-down start in old logs (round GS1b, 2026-12-21; port/RIDER.md "The sit-down start", MODES_ONLINE.md 27)
+
+Round GS1 changed how some starts run (every Free Ride sits until its player pushes up; Tricky's Untracked and Trick
+Tutorial and SSX (2000)'s Untracked sit through a countdown, up at GO) and keyed it on nothing a log records, against
+3.1's rule. So a log made before it re-ran another race on a build with it (section 18's Free Ride log, at tick 30).
+
+**Which online events it reaches** (measured on the 0.9.9 hub, whose rules fork main's hub keeps):
+
+| Course | Its worlds, Showoff clock | Online events (lobby, matchmaker) | Board / replay / kept log |
+|---|---|---|---|
+| Tricky's Untracked | freestyle, rival, free ride; no clock | Free Ride only (Slopestyle needs the clock) | none |
+| Tricky's Trick Tutorial | big air, free ride; no clock | Free Ride only (no Big Air on a pack track) | none |
+| SSX (2000)'s Untracked | free ride | Free Ride only | none |
+| Every course's Free Ride | | private lobbies only, never the matchmaker | none: `board_of` "Free Ride (no objective)", `replay_reserve` never Free Ride, kept logs are top-10 runs only |
+
+So no board, saved replay or kept log was ever made of an event the new start changes, and the box's replays-check
+and inputlog-check never meet one. What it did reach: each Free Ride's own server log (runs/<race>/inputs.ssx3il)
+and anyone re-running one (the viewer's `--replay`, inputlog_check), and offline the countdown courses' Slopestyle
+from the Track Packs menu, which keeps no log.
+
+**The fix: `sit_start 1` in the descriptor.** The race server adds the line to every descriptor it makes (pc/net/
+netgame.cpp ReadDescriptor: the text its clients take and its input log keeps), and race.cpp's own load of the same
+file does too; a kept log's re-run (SSX3_NET_REPLAY) adds nothing: the log's own descriptor decides. pc/sitstart.cpp
+then runs the sit-down start in a descriptor race only with the line (pc/net/race.h `PcRaceSitStart`), the old
+starts without it, the same on every machine; the viewer, the server's re-run, inputlog_check and replays-check (which
+runs inputlog_check) honour it with no change of their own. SSX3_SIT_START=0 is no longer needed for an old log: it
+now only keeps the line out of a descriptor made on that machine and the menus' races on the old starts. The hub
+writes nothing; the client's rules line leaves the key out (hub_check compares it with the hub's descriptor). No
+protocol change (16): the line travels in the accept's descriptor, whose builds already match. A build before GS1b
+refuses a log with the line (an unknown key), as it should: it cannot ride the new start. Fork main's dev logs made
+between GS1 and GS1b (no release had GS1: 0.9.9 is the box's) re-run with the old start: not for the box.
+
+**Measured** (GS1b on fork main 4a0e6391, Linux -O2; real 0.9.9 logs from the 0.9.9 release's hub and race server and
+a Linux client of its commit, 2 humans, a 300 s session each, on 0.9.9's conversion of the packs):
+
+| Log (Free Ride, 18,002 ticks) | Fork main before GS1b (viewer, inputlog_check) | GS1b (viewer, inputlog_check) |
+|---|---|---|
+| 0.9.9, Tricky's Untracked | MISMATCH at race tick 30 (600 of 600 motion hashes differ) | MATCH: 600 motion and 600 state hashes, 0 differ; the load logs `no sit_start, the old ones` |
+| 0.9.9, Peak 1 (an SSX 3 course: every Free Ride sits) | MISMATCH at race tick 30 | MATCH (as above) |
+| 0.9.9, SSX (2000)'s Untracked | MISMATCH at race tick 30 | MATCH (as above) |
+| GS1b's own, Tricky's Untracked through the hub | refused: unknown key "sit_start" | MATCH; the descriptor in the log has `sit_start 1`, the hub's race.txt and the clients' rules line have not, both riders sat and got up |
+| the same log with the line taken out (the sum redone) | | MISMATCH at race tick 30: the line alone decides |
+
+No SSX3_SIT_START anywhere in these runs. The viewer has no end for a Free Ride (it goes back to the menus at the
+session's timer, its "[replay] done" line then given on exit), as before.
+
+**The boards.** None to carry over: no online board exists on Untracked (either game) or the Trick Tutorial, as no
+boarded event runs there, and Free Ride has no board anywhere. If the user later opens Slopestyle there online (a
+Showoff clock for Untracked), its board starts with GS1b's start and needs no epoch. Offline, Track Packs' Slopestyle
+on Untracked (SSX 3's Happiness Jam, game mode 6) keeps each player's own best in pc/tracks.txt: the old start sends the riders off on the event's first tick with no warning,
+GS1's sits through the 3 s countdown and pushes off at GO! at the gate's 20 km/h (GS1's measurement: the get-up ends
+on GO!'s first frame), both with the event's 300 s from the let-go. That moves a run's start by under a second in a
+5-minute points event: comparable, by the code and GS1's timing (not measured here: the race server
+refuses game mode 6 on a pack's freestyle world, and Track Packs' own start has no scripted path). Whether those
+local bests carry over is the user's call; nothing in them records the start.
