@@ -57,7 +57,7 @@
 // size costs address space, not memory.
 // The executable sits below it on both hosts, and its code and static data grow with the PC features: at fork
 // b4a5bd9a the -O0 images ended near 16 MB. Linux's C library brk heap starts right after the image and stops at the
-// arena (NoRandomize, ReserveArena below); the Windows image's .arena section holds the arena's range (MemMapRam
+// arena (NoRandomize, ReserveArena below); the Windows image's .bss (gArenaImage) holds the arena's range (MemMapRam
 // below). tools/pc/layout_check.py (tools/full_check.sh) fails a build whose image ends less than 2 MB below it.
 // The executable starts at IMAGE_BASE on both hosts, the PS2 executable's own address (round B2: 3 MB more room than
 // the linkers' default 0x400000; tools/pc/host_build.py's Linux link, host_win32.IMAGE_BASE).
@@ -115,15 +115,22 @@ static void LayoutCheck(unsigned int dataLo, unsigned int dataHi, unsigned int s
 // Windows hands out free address space bottom-up, and before the image's first instruction runs the loader has placed
 // the initial thread's stack, the process heap, the NLS tables, its worker threads' stacks and some section mappings
 // in the lowest free ranges, across 16-64 MB (WIN32.md, "Memory layout": in every measured run). The image is the one
-// thing mapped before all of them, so it holds the arena's range itself: an uninitialised section `.arena` (no bytes
-// in the file), which lld places right after .data. It starts below ARENA_BASE (after code and data) and is long
-// enough to cover the arena's range up to 128 MB from any start above the image base (IMAGE_BASE,
+// thing mapped before all of them, so it holds the arena's range itself: a zero-filled array, gArenaImage (no bytes
+// in the file), the last of the image's uninitialised data. It starts below ARENA_BASE (after code and data) and is
+// long enough to cover the arena's range up to 128 MB from any start above the image base (IMAGE_BASE,
 // host_win32.IMAGE_BASE); the arena is that range of it (round MEM1: 127 MB; the image now ends past 128 MB, and the
 // loader's later allocations, the main stack first, follow it, all below the hardware windows at 0x10000000). Image
 // pages cannot be aliased, so the arena's mirrors are emulated as .data / .bss's are: the game made no arena mirror
 // access at the title, in the FE or loading a race (hwmap.c counts them).
+//
+// Round AV3 (docs/port/ANTIVIRUS.md 8): the array is ordinary .bss, as compilers give big zero-filled data: lld
+// merges .bss into .data (its default rule, as link.exe's), so the image has no section of its own for it (it was a
+// custom-named `.arena` section with no file bytes, UPX's first section's shape). Its place is still fixed: COFF's
+// grouped sections sort by the name after '$', so `.bss$~arena` ('~' after every letter, digit and '_') comes after
+// every other .bss contribution, the last thing in .data; MemMapRam checks that nothing follows it in its section
+// (game data past it would lie above 128 MB) and host_win32.check_layout checks the linked image.
 #define ARENA_SPAN 0x07F00000u      // ARENA_BASE + ARENA_SIZE - the image base
-__asm__(".section .arena,\"bw\"\n.p2align 12\n.globl _gArenaImage\n_gArenaImage:\n.zero 0x7F00000\n.text");
+__asm__(".section \".bss$~arena\",\"bw\"\n.p2align 12\n.globl _gArenaImage\n_gArenaImage:\n.zero 0x7F00000\n.text");
 typedef char ArenaSpanCheck[ARENA_SPAN == ARENA_BASE + ARENA_SIZE - IMAGE_BASE ? 1 : -1];
 extern char gArenaImage[];
 
@@ -153,11 +160,12 @@ static void ReserveMirrors(unsigned int lo, unsigned int hi)
 }
 
 /**
- * The image's writable sections below @p below (.data with .bss: the game's data; not .arena, nor the unwind tables
- * and .tls after it) -> [lo, hi), and the whole image -> [imgLo, imgHi).
+ * The image's writable data below @p below (.data with .bss up to the arena, which @p below starts: the game's data;
+ * not the arena, nor the unwind tables and .tls after it) -> [lo, hi), and the whole image -> [imgLo, imgHi). Round
+ * AV3: @p end gets the end of the section holding @p below (the arena's: nothing may follow it there).
  */
 static void ImageData(unsigned int below, unsigned int* lo, unsigned int* hi, unsigned int* imgLo,
-                      unsigned int* imgHi)
+                      unsigned int* imgHi, unsigned int* end)
 {
     unsigned char* base = (unsigned char*)GetModuleHandleA(NULL);
     IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + ((IMAGE_DOS_HEADER*)base)->e_lfanew);
@@ -167,10 +175,15 @@ static void ImageData(unsigned int below, unsigned int* lo, unsigned int* hi, un
     *hi = 0;
     *imgLo = (unsigned int)(unsigned long)base;
     *imgHi = *imgLo + nt->OptionalHeader.SizeOfImage;
+    *end = 0;
     for (i = 0; i < nt->FileHeader.NumberOfSections; i++, sec++) {
         unsigned int a = (unsigned int)(unsigned long)base + sec->VirtualAddress, b = a + sec->Misc.VirtualSize;
         if (!(sec->Characteristics & IMAGE_SCN_MEM_WRITE) || a >= below)
             continue;
+        if (b > below) {            // round AV3: the arena's section (.data, .bss merged in): its data stops there
+            *end = b;
+            b = below;
+        }
         if (a < *lo)
             *lo = a;
         if (b > *hi)
@@ -179,27 +192,31 @@ static void ImageData(unsigned int below, unsigned int* lo, unsigned int* hi, un
 }
 
 /**
- * Before the game's constructors (priority 102, after hwmap.c's windows): the arena is the image's .arena section
- * (checked: it must cover the arena's range), the mirror space is reserved for emulation, and the layout is checked.
+ * Before the game's constructors (priority 102, after hwmap.c's windows): the arena is the image's gArenaImage
+ * (checked: it must cover the arena's range and end the image's data), the mirror space is reserved for emulation,
+ * and the layout is checked.
  */
 __attribute__((constructor(102))) static void MemMapRam(void)
 {
-    unsigned int sec = (unsigned int)(unsigned long)gArenaImage, lo, hi, imgLo, imgHi;
+    unsigned int sec = (unsigned int)(unsigned long)gArenaImage, lo, hi, imgLo, imgHi, end;
     NT_TIB* tib = (NT_TIB*)NtCurrentTeb();
     MEMORY_BASIC_INFORMATION stack;
     int i;
     if (sec > ARENA_BASE || sec + ARENA_SPAN < ARENA_BASE + ARENA_SIZE)
-        HostFatal("mem", "layout: the image's .arena section %#x..%#x does not cover the game arena %#x..%#x (image "
+        HostFatal("mem", "layout: the image's arena %#x..%#x does not cover the game arena %#x..%#x (image "
                   "base moved, or the code and data before it grew past the arena: WIN32.md, Memory layout)", sec,
                   sec + ARENA_SPAN, ARENA_BASE, ARENA_BASE + ARENA_SIZE);
     gArena = (char*)(unsigned long)ARENA_BASE;
     for (i = 0; i < 2; i++)
         ReserveMirrors(kMirrors[i], kMirrors[i] + 0x10000000u);
-    ImageData(sec, &lo, &hi, &imgLo, &imgHi);
+    ImageData(sec, &lo, &hi, &imgLo, &imgHi, &end);
+    if (end > sec + ARENA_SPAN)     // round AV3: the arena must be the last of .data / .bss (see gArenaImage)
+        HostFatal("mem", "layout: the image's data goes on past the arena's end %#x (to %#x): the arena must be the "
+                  "last .bss (the section .bss$~arena: WIN32.md, Memory layout)", sec + ARENA_SPAN, end);
     LayoutCheck(lo, hi, (unsigned int)(unsigned long)tib->StackBase);
     if (!VirtualQuery(tib->StackLimit, &stack, sizeof stack))
         stack.AllocationBase = tib->StackLimit;
-    HostLog("mem", "game arena %p (%u MB) in the image's .arena section; image %#x..%#x (.data / .bss %#x..%#x, %u KB "
+    HostLog("mem", "game arena %p (%u MB) in the image's .bss; image %#x..%#x (.data / .bss %#x..%#x, %u KB "
             "below the arena), main stack %#x..%#x: mirrors at +0x20000000 and +0x30000000 emulated", gArena,
             ARENA_SIZE >> 20, imgLo, imgHi, lo, hi, (ARENA_BASE - hi) >> 10,
             (unsigned int)(unsigned long)stack.AllocationBase, (unsigned int)(unsigned long)tib->StackBase);

@@ -1256,6 +1256,8 @@ def win32_link(out: Path, inputs: list, cats: dict, log) -> bool:
     if exe.exists():
         exe.unlink()
     libs = hw.LIBS + (["-lcomdlg32", "-lole32"] if CLEAN else [])      # --clean: host/clean's file dialog
+    if RELEASE:     # round AV3 (docs/port/ANTIVIRUS.md 8): a release's crash report is text only (no minidump)
+        libs = [x for x in libs if x != "-ldbghelp"]
     res, why = hw.resources(out / "win/res", read_version(), BUILD_REV)   # round DF: version, manifest, icon
     if not res:
         log(f"win32 link FAILED: resources: {why}")

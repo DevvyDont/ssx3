@@ -11,7 +11,10 @@
 // <exe name>.crash-<date>-<time>.dmp and .txt (SSX3_CRASH_DIR: another folder). play.sh names each build's .exe by
 // its version and commit and keeps the ones with a crash beside them, so a report and its dump always have their
 // executable: `llvm-symbolizer --obj=<that exe> ADDR`, or `lldb <that exe> --core <dump>` (llvm-mingw's lldb: the
-// stacks with source lines and locals).
+// stacks with source lines and locals). Round AV3 (docs/port/ANTIVIRUS.md 8): a release writes the text report only
+// (no MiniDumpWriteDump, no dbghelp import: credential dumpers write minidumps with it); the report lists the process's
+// modules (base, size, path) as the dump did, and stays readable with releases/<id>/symbols (OPS.md). Development
+// builds keep the minidump.
 //
 // Also: 1 ms timer resolution for the EE kernel's sleeps (the default 15.6 ms tick would stretch the vblank waits),
 // and a sampling profiler for stalls (the Linux scratch prof.so's twin): SSX3_PROF=START,SECONDS samples every thread
@@ -37,7 +40,10 @@
 #include <windows.h>
 #include <timeapi.h>
 #include <tlhelp32.h>
+#include <psapi.h>
+#ifndef SSX3_RELEASE_BUILD
 #include <dbghelp.h>
+#endif
 
 #if _WIN32_WINNT < 0x0602   // round AV: declared from Windows 8's _WIN32_WINNT (the build's default is 0x0601)
 WINBASEAPI WINBOOL WINAPI SetProcessInformation(HANDLE, PROCESS_INFORMATION_CLASS, LPVOID, DWORD);
@@ -105,7 +111,38 @@ static void OpenReport(void)
     gReport = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
 }
 
-/** Writes the crash's minidump (gCrashBase.dmp) and names it in the report. */
+/** Round AV3: the process's modules in the report (each one's base, size and path, scrubbed): what the minidump
+ *  listed. */
+static void ReportModules(void)
+{
+    static HMODULE mods[512];
+    char line[MAX_PATH + 64], path[MAX_PATH], shown[MAX_PATH + 16];
+    DWORD need = 0, n, i;
+
+    if (!K32EnumProcessModules(GetCurrentProcess(), mods, sizeof mods, &need))
+        return;
+    n = need / sizeof mods[0];
+    if (n > sizeof mods / sizeof mods[0])
+        n = sizeof mods / sizeof mods[0];
+    Say("[crash] modules (base, size, path):\n");
+    for (i = 0; i < n; i++) {
+        unsigned int b = (unsigned int)(unsigned long)mods[i], size = 0;
+        if (Readable(b) && Readable(b + 0x3C)) {
+            unsigned int pe = b + (unsigned int)((IMAGE_DOS_HEADER*)(unsigned long)b)->e_lfanew;
+            IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(unsigned long)pe;
+            if (Readable((unsigned int)(unsigned long)nt))
+                size = nt->OptionalHeader.SizeOfImage;
+        }
+        if (!GetModuleFileNameA(mods[i], path, sizeof path))
+            snprintf(path, sizeof path, "?");
+        PlatLogScrub(path, shown, (int)sizeof shown);     // the user's folder as %USERPROFILE%, as the log's lines
+        snprintf(line, sizeof line, "[crash]   %08X %08X %s\n", b, size, shown);
+        Say(line);
+    }
+}
+
+#ifndef SSX3_RELEASE_BUILD
+/** Writes the crash's minidump (gCrashBase.dmp) and names it in the report (development builds: round AV3). */
 static void WriteDump(EXCEPTION_POINTERS* ep)
 {
     MINIDUMP_EXCEPTION_INFORMATION mei;
@@ -137,8 +174,11 @@ static void WriteDump(EXCEPTION_POINTERS* ep)
     Say(path);
     Say("\n");
 }
+#endif
 
-/** At start-up: the dump's folder and name (WriteDump; dbghelp.dll is linked: round DF). */
+
+/** At start-up: the report's (and a development build's dump's) folder and name (dbghelp.dll is linked in development
+ *  builds: round DF; round AV3). */
 static void DumpSetup(void)
 {
     const char* dir = getenv("SSX3_CRASH_DIR");
@@ -208,8 +248,11 @@ static LONG WINAPI OnCrash(EXCEPTION_POINTERS* ep)
     Say(line);
     Say(gExePath);
     Say("\n");
+    ReportModules();
     HwDumpCounts();
+#ifndef SSX3_RELEASE_BUILD
     WriteDump(ep);
+#endif
     ReportTail();
     if (gReport != INVALID_HANDLE_VALUE) {
         CloseHandle(gReport);

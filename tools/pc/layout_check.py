@@ -9,8 +9,9 @@ OUT: a tools/pc/host_build.py output directory; its ssx3_host (Linux ELF), ssx3_
 ssx3_host.exe (Windows PE) are read, whichever are there.
 - Linux: the image ends at the end of its last writable LOAD segment (.bss), page aligned. The executable's .data /
   .bss must lie below the arena (host/plat/mem.c LayoutCheck), and the C library's brk heap starts right there.
-- Windows: the image's `.arena` section starts right after .data / .bss; the arena is the part of it from ARENA_BASE
-  up, so the section must start at or below ARENA_BASE (MemMapRam, host_win32.check_layout).
+- Windows: the image's arena array (gArenaImage: the end of .data / .bss since round AV3; a section `.arena` of its
+  own before) starts right after the game's data; the arena is the part of it from ARENA_BASE up, so it must start at
+  or below ARENA_BASE (MemMapRam, host_win32.check_layout and arena_start).
 The arena's base and size come from MEM_C (host/plat/mem.c of the host tree that was built; default the fork's), and
 tools/pc/host_win32.py's ARENA must agree with them, as its IMAGE_BASE must with MEM_C's (round B2; both hosts' base).
 Static data (round B2): the five host/ and pc/ objects with the most .data + .bss (OUT/host/*.o, the Linux build's),
@@ -95,17 +96,10 @@ def elf_span(path: Path):
 
 
 def pe_span(path: Path):
-    """A PE32 image -> (its ImageBase, its `.arena` section's start or None without one)."""
-    b = path.read_bytes()[:4096]
-    pe, = struct.unpack_from("<I", b, 0x3C)
-    nsec, = struct.unpack_from("<H", b, pe + 6)
-    opt, = struct.unpack_from("<H", b, pe + 20)
-    base, = struct.unpack_from("<I", b, pe + 24 + 28)
-    for i in range(nsec):
-        h = pe + 24 + opt + 40 * i
-        if b[h:h + 8].rstrip(b"\0") == b".arena":
-            return base, base + struct.unpack_from("<I", b, h + 12)[0]
-    return base, None
+    """A PE32 image -> (its ImageBase, its arena array's start or None without one: host_win32.arena_start)."""
+    import host_win32
+    base, start, _ = host_win32.arena_start(path)
+    return base, start
 
 
 def obj_static(path: Path) -> int:
@@ -198,7 +192,7 @@ def main() -> int:
         bad = 1
     if want_base is not None and host_win32.IMAGE_BASE != want_base:
         print(f"layout: FAIL: tools/pc/host_win32.py IMAGE_BASE {host_win32.IMAGE_BASE:#x} differs from "
-              f"{a.mem.name}'s {want_base:#x} (which sizes the Windows image's .arena section)")
+              f"{a.mem.name}'s {want_base:#x} (which sizes the Windows image's arena)")
         bad = 1
     limit = game_limit(a.mem)
     if limit is not None and (base + size > limit or limit > MEMSYS_END):

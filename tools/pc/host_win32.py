@@ -28,12 +28,13 @@ host build at the object level, and this module handles both:
    vutext.s, the PROVIDE aliases) for COFF: '_' on every symbol, no .type / .size / .note.GNU-stack, .rodata ->
    .rdata.
 5. The memory layout (docs/port/WIN32.md, "Memory layout"). The game arena lies at 0x01400000-0x08000000 as on Linux
-   (round MEM1; 0x04000000 before, round B1; 0x01000000 before that), inside the image: host/plat/mem.c defines an
-   uninitialised `.arena` section (127 MB, no file bytes) that lld places right after .data, so the image (IMAGE_BASE)
-   holds the range from process creation, before the loader's stacks and heaps can take it, and the game's .data /
-   .bss stay below the arena (MEMSYS_validaddress wants game memory below 128 MB). `check_layout` fails the link
-   when the section no longer covers the range; tools/pc/layout_check.py (full_check) when it starts less than 2 MB
-   below the arena.
+   (round MEM1; 0x04000000 before, round B1; 0x01000000 before that), inside the image: host/plat/mem.c defines a
+   zero-filled array, gArenaImage (127 MB, no file bytes), the last of the image's .bss (round AV3: the section
+   `.bss$~arena`, which lld merges into .data after every other .bss; until then a section `.arena` of its own), so
+   the image (IMAGE_BASE) holds the range from process creation, before the loader's stacks and heaps can take it,
+   and the game's .data / .bss stay below the arena (MEMSYS_validaddress wants game memory below 128 MB).
+   `check_layout` fails the link when the array no longer covers the range or is not the end of its section;
+   tools/pc/layout_check.py (full_check) when it starts less than 2 MB below the arena.
 """
 import re
 import sys
@@ -99,6 +100,7 @@ HOST_FLAGS = ["-msse2", "-mfpmath=sse", "-ffp-contract=off", "-fno-auto-import",
 # layout").
 IMAGE_BASE = 0x100000
 ARENA = (0x01400000, 0x08000000)    # host/plat/mem.c's ARENA_BASE, ARENA_BASE + ARENA_SIZE
+ARENA_SPAN = ARENA[1] - IMAGE_BASE  # host/plat/mem.c's ARENA_SPAN: gArenaImage's size
 LINK = [CXX, "-fuse-ld=lld", "-static", "-Wl,--disable-dynamicbase", f"-Wl,--image-base,{IMAGE_BASE:#x}",
         "-Wl,--stack,0x800000", "-Wl,--large-address-aware", "-Wl,--error-limit=0", "-Wl,--disable-auto-import"]
 # timeBeginPeriod (plat/wincrash.c), SDL3 (plat/window.c), D3D11 / DXGI (gfx/d3d11backend.cpp). Round AV
@@ -106,7 +108,8 @@ LINK = [CXX, "-fuse-ld=lld", "-static", "-Wl,--disable-dynamicbase", f"-Wl,--ima
 # uses on Win32's primitives; winpthreads' thread and scheduling objects imported SuspendThread, Get/SetThreadContext,
 # OpenProcess and SetSystemTime with them (a new pthread function: add it there). Round DF (WIN32.md, "Imports"): the
 # system DLLs the port used to load at run time (LoadLibrary + GetProcAddress, which weighs with antivirus
-# heuristics) are linked: d3dcompiler_47 (gfx/: the shaders), dbghelp (plat/wincrash.c: the minidump), gdi32
+# heuristics) are linked: d3dcompiler_47 (gfx/: the shaders), dbghelp (plat/wincrash.c: the minidump; round AV3:
+# development builds only, host_build.py leaves it out of a release, whose crash report is text only), gdi32
 # (gfx/perfoverlay.cpp), winhttp (pc/hub/hubhttp.cpp), ole32 and shell32 (pc/hub/hubstore.cpp). SDL3.dll imports
 # gdi32, ole32 and shell32 already; all are in every Windows 10. Round LT (docs/port/ANTIVIRUS.md 4): no crypt32 (the
 # sign-in moved from DPAPI to Credential Manager: advapi32's Cred* calls).
@@ -143,25 +146,61 @@ MANIFEST = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 """
 
 
-def check_layout(exe: Path):
-    """-> None when the PE image holds the game arena in its `.arena` section (part 5), else what is wrong. An image
-    without the section (host/ trees before round W0, whose arena was a mapping at 0x08000000) passes."""
+def arena_start(exe: Path):
+    """Round AV3: a PE image -> (its ImageBase, where its arena array starts, what is wrong or None). The arena is the
+    end of the writable section that covers ARENA[0] (.data, with .bss merged in; `.arena` in images before round
+    AV3), so it starts ARENA_SPAN before that section's end; with a COFF symbol table (an unstripped build) its
+    `_gArenaImage` must be that address, or data follows the arena. (None, None, None): no section covers the arena
+    (host/ trees before round W0, whose arena was a mapping at 0x08000000)."""
     import struct
-    b = exe.read_bytes()[:4096]
+    b = exe.read_bytes()
     pe, = struct.unpack_from("<I", b, 0x3C)
     nsec, = struct.unpack_from("<H", b, pe + 6)
+    symtab, nsym = struct.unpack_from("<II", b, pe + 12)
     opt, = struct.unpack_from("<H", b, pe + 20)
-    base, = struct.unpack_from("<I", b, pe + 24 + 28)       # PE32 optional header: ImageBase
+    base, = struct.unpack_from("<I", b, pe + 24 + 28)
+    secs = []
     for i in range(nsec):
         h = pe + 24 + opt + 40 * i
         name = b[h:h + 8].rstrip(b"\0")
         vsize, va = struct.unpack_from("<II", b, h + 8)
-        if name == b".arena":
-            lo, hi = base + va, base + va + vsize
-            if lo > ARENA[0] or hi < ARENA[1]:
-                return (f"the image's .arena section {lo:#x}..{hi:#x} does not cover the game arena "
-                        f"{ARENA[0]:#x}..{ARENA[1]:#x} (image base, or code and data past the arena: WIN32.md)")
-            return None
+        chars, = struct.unpack_from("<I", b, h + 36)
+        secs.append((name, base + va, base + va + vsize, chars))
+        if name == b".arena":                               # before round AV3: the arena's own section
+            return base, base + va, None
+    for name, lo, hi, chars in secs:
+        if lo <= ARENA[0] < hi and chars & 0x80000000:      # IMAGE_SCN_MEM_WRITE
+            start = hi - ARENA_SPAN
+            for k in range(nsym if symtab else 0):
+                s = symtab + 18 * k
+                if b[s:s + 4] == b"\0\0\0\0":
+                    off, = struct.unpack_from("<I", b, s + 4)
+                    sname = b[symtab + 18 * nsym + off:].split(b"\0", 1)[0]
+                else:
+                    sname = b[s:s + 8].rstrip(b"\0")
+                if sname == b"_gArenaImage":
+                    value, sec = struct.unpack_from("<Ih", b, s + 8)
+                    at = secs[sec - 1][1] + value if 0 < sec <= len(secs) else None
+                    if at != start:
+                        return base, start, (f"the arena array _gArenaImage at {at:#x} is not the end of "
+                                             f"{name.decode()} ({hi:#x}): data follows it (WIN32.md)")
+                    break
+            return base, start, None
+    return base, None, None
+
+
+def check_layout(exe: Path):
+    """-> None when the PE image holds the game arena in its arena array (part 5), else what is wrong. An image
+    without one (host/ trees before round W0, whose arena was a mapping at 0x08000000) passes."""
+    base, lo, bad = arena_start(exe)
+    if bad:
+        return bad
+    if lo is None:
+        return None
+    hi = lo + ARENA_SPAN
+    if lo > ARENA[0] or hi < ARENA[1]:
+        return (f"the image's arena {lo:#x}..{hi:#x} does not cover the game arena "
+                f"{ARENA[0]:#x}..{ARENA[1]:#x} (image base, or code and data past the arena: WIN32.md)")
     return None
 
 
