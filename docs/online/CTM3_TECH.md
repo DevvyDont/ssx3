@@ -691,7 +691,7 @@ proves the trusted pipeline end to end; co-op builds on it.
 |---|---|---|
 | K0 | **Done (2026-12-20):** the snapshot join (5.6), the trim (4.3), shared credit and P2b (8.2), both Big Challenges (8.2), the prompts (no: commands), the shop job (the store's checks are FE code), a boundary's time | ~/ssx-scratch-backup/k0/final/REPORT.md |
 | K1 | **Done (2026-12-20):** `career 1` and its lines, the career file (6.5), the records pinned into profile 0 at the race's submit with the stats / looks / ubers from them, commits at commit ticks and the end, S12's stream (per profile, in the rollback set, `reward_draws` in the ext), S14 / S20 / S21 guards, the career word in the state hash's clock group; free ride with `career 1` earns money and takes the start location's flakes (K1's notes below) | passed: ~/ssx-scratch-backup/k1/final/REPORT.md |
-| K2 | The solo world segment: Free Ride's world with the career's hooks on for one rider, per-location collect pools (S3, S4, S17, S19), Big Challenges (the game's own), the station menus and gates as boundary requests, the solo pause and the prompts as commands (K0: the overlays cannot read the timeline while frozen), **the trimmed frame logs** (the hashes and cost arrays too; no input log) | CAREER.md's autopilot route from the lodge door through flakes and a Big Challenge: the record's bits, money and flags as the offline career's own run sets them; sync test; a 60-minute loopback world with every log bounded |
+| K2 | **Done (2026-12-21):** the career world segment (`career 1` + `freeride 1`, one human): the career's hooks on (Big Challenges, HUD, money, flakes), the rider's location followed as the offline location start does it (race location, visited, last hub, missions set up again), per-location collectibles' pools rebuilt from per-section records (S3, S4, S17, S19), event gates and station menus as boundaries (the end commit names them, then the session ends), the solo pause and the Big Challenge prompts as commands (protocol 15's CAREER message), the frame logs, hashes and cost samples bounded (no input log); a station start goes through the barrier (K2's notes below) | passed: ~/ssx-scratch-backup/k2/final/REPORT.md |
 | K3 | The solo event segment: a career event as a race session from a record (the retail path-0 handlers, one human, 5 AI), its heats, the rewards into the record, the commit at the end, input log v3 with the records | Snow Jam's three heats: medal, money and difficulty as offline for the same finish; the log re-runs alone to MATCH |
 | K4 | The hub's career store and the segment chain: the tables, the decoder and summary, a new career from the server, start / commit / end, world <-> event <-> world, Transport as a boundary, the solo drop, a crashed segment's recovery, the CTM server pool | a 20-minute loopback solo session through two events and a Transport, a `kill -9` of one segment's server: the commit chain consistent, the summary right |
 | K5 | The client: the CTM entry in the hub, the hand-offs and loading screens, the career menus on the online record, the offline profiles back after a session | Windows hidden: a session, then the offline career in the same process saves byte-identical to before |
@@ -730,6 +730,32 @@ proves the trusted pipeline end to end; co-op builds on it.
     end the server process after it.
   - The state hash takes the ridden record (less +0x288) and the streams every tick (6.2 said every 60; 4 KB of FNV a
     tick is cheap), only with `career 1`; the hash file's version is unchanged.
+- **K2's notes for K3 on** (fork pc/ctm/world.cpp; tests in the report):
+  - Built: pc/ctm/world.cpp; `PC_HOOK career_prompt` (the two prompts' onWidgetEvent: the local choice becomes a
+    command); protocol 15 (`kNetMsgCareer`: pause, resume, prompt, quit; the server's echoes); `PcNetLogKeep` (the
+    server's and the client's frame logs and hashes keep 3,600 ticks, trimmed 4,096 past it; `SSX3_NET_LOG_KEEP`
+    for tests); race.cpp's cost samples in a 10 us histogram; freeride.cpp's hooks pass the career's own rules.
+  - Pools: every instance the scripts register is kept with its section (a commit's running section, the start's by
+    its resource id's bank byte); a location's pool is its sections' instances in world section order, and a commit's
+    sections run their scripts in that order from their location's pool so far, so the game's own collect check (S5)
+    and bit (S3) hold. Offline career vs segment: locations 14 (44), 17 (5) and 8 (2) identical, bit for bit.
+  - Prompts freeze every machine at their tick (online the race otherwise runs on under a pause overlay; the server
+    holds in race_hold); the server applies the answer through the overlay's own onWidgetEvent and echoes it; a
+    client applies it at that tick once its inputs are confirmed; a rollback's re-run re-applies it. The solo pause:
+    the client holds under its menu (the menu reads the device pad between ticks), the server at max(its tick, the
+    client's) in race_hold; 10 minutes paused ends the segment (`pause` boundary). A held client sends a life sign
+    (CAREER `held`) every 100 ms, or the server's bot takes its rider after 500 ms. A rollback's re-run holds the frames
+    its first run held (kept by frame number: `PcRollbackFrameNo`; the held frames are outside the rolled-back state).
+  - The sync test (8 ticks) passes on a segment with a Big Challenge (4,191 rollbacks) and across a location change
+    and an event gate; it does no rollback across a prompt's answer (an answer is applied between ticks).
+  - S20: a Big Challenge keeps the replay recording (startLocalMission resets it), so commits stay live; the only
+    playback, the preview, is refused (S21, tested): the deferral never triggers in K2's flows.
+  - Test knobs: `SSX3_CTM_OFFER_TEST=tick` (the location's first Big Challenge offered, as its trigger does),
+    `SSX3_CTM_PROMPT=yes,no,...`, `SSX3_CTM_PREVIEW_TEST=1`, `SSX3_CTM_PAUSE_TEST=tick:frames` (a client's Start
+    and Return), `SSX3_CTM_PAUSE_LIMIT=s`, `SSX3_CTM_POOL_LOG=1` (pools and money, offline careers too).
+  - Open: the paths stay the start's (finish-zone resets elsewhere differ from offline); the Message Center stays
+    shut; `cReplay_reset` at a location change is not done; `bFirstTimeWorldCircuit` and S13's globals still K3;
+    a boundary's line (`[ctm] boundary <kind> arg ... location ... ai_tick ...`) is K4's input.
 - **Before co-op:** K1-K4 and K9. K5-K8 can run beside K9-K10 (other files).
 - **Later:** model B (v2 CTM8, after P4b), a warm server across segments if boundaries feel slow (K0: 3-4 s after
   the server is up, Linux and Windows alike, 2.5 s of it the go's clock sync), re-checking solo logs (b) if the box ever runs short.
