@@ -5665,3 +5665,40 @@ unchanged.
   its event); the boards self-test's Freestyle event (the score lines read, a time-out a DNF, the race on
   `slopestyle-ass1` with one human and 5 simulated, the heats' points as runs, the board's best first, no co-op
   Freestyle board yet); the wipe's counts with it.
+
+## 83. K12: online Conquer the Mountain in co-op, the flow (round K12, 2026-12-21; CTM3_DESIGN.md 2.3, CTM3_TECH.md 11)
+
+How two players start, leave, drop, shop and come back in a co-op career session. Behind the hub's CTM switch like
+the rest of CTM; solo sessions, their events and parties for other modes are unchanged.
+
+- **Ride together:** `POST /v1/career/sessions {character, party: true}` in a party of exactly two (409 `no_party`
+  otherwise). The other member riding a solo session: a **drop-in** (the session gains the partner, `away: joining`
+  until its career is in, then the hub's regroup: the world segment ends, the next one is co-op at the host's
+  place; during an event, after it). Else a pair as K9's (the first request waits; the other gets `career.invite`
+  `{from, character}`; its request makes the session, the first requester the host). K9's `{coop: account}` pairing
+  stays for tests. The client: the career page's second button "Ride with NAME" ("Join NAME" after the invite's
+  toast), "Waiting for NAME" while the pair waits.
+- **The session's members:** `away` per account: `dropped` (the game parked its rider after the drop's grace),
+  `lodge` (its rider at a lodge's door), `joining`. Each segment rides the members who are not away: two, a co-op
+  segment; one, a solo segment of that player's career and character in slot 0 (a token for each rider only). An
+  away player's own `GET /v1/career/session` shows the session parked (no segment): `coop.away`, the place, a lodge's
+  `station` and its own `order`; the partner's shows `coop.partner_away`. The client: AWAY over the parked card,
+  "Rejoin" for Continue, "WITH NAME (AWAY)".
+- **Rejoin:** `POST /v1/career/session/continue` (or `.../regroup`) by an away player: the hub writes `regroup` to the
+  running world segment's control file; the server ends it (`[ctm] boundary regroup ... location L`, L the staying
+  rider's) once the staying rider's Big Challenge is over (60 s at most), both commits stored, and the next segment
+  is co-op at L, start -1. A dropped rider whose client comes back in the same process regroups without the hub.
+- **Park lines:** `[ctm] park slot S kind drop|lodge location L race_tick T commit C`: commit C is that career's last
+  in the segment; the hub stores later commits for the riding career alone (`store_one`), and the segment's end
+  commit too.
+- **The lodge:** the parked rider's client leaves for its lodge; `POST /v1/career/orders` takes its own career
+  (`base`: its hash), its own order state (`order_by`), the shop job with its lodge's location; its Continue rejoins.
+  Both away (the partner drops while one shops): the session parks with the lodge's station. K9's 409 `coop_lodge` is
+  gone.
+- **Quit and End session:** a co-op world's Quit carries the quitter's slot (`boundary quit arg S`): that player
+  leaves, the session becomes the other's solo session (its host) and rides on from the boundary's place; End
+  session (`DELETE`) by a co-op player is its leaving too (the running segment rides on). Nobody left riding: parked.
+- **Tests:** the career self-test's K12 part (ride together and the invite, a drop's park and the riding career's
+  commits alone, the dropped player's Continue regrouping, a lodge order in co-op on the player's own career and its
+  Continue, the next segment from the shop's career, a co-op Quit leaving the other solo, a friend's drop-in on a
+  solo session); K9's and K11's parts follow the new Quit (the quitter leaves, the other's End session ends it).

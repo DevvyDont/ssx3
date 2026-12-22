@@ -706,7 +706,7 @@ proves the trusted pipeline end to end; co-op builds on it.
 | K10b | **Done (2026-12-21):** K10's second round (fork pc/ctm/coopmission.cpp): the challenge's HUD per local rider (the HUD's update and 2D pass read the shown rider's bank); a retry card per rider (a fail fails as the game's updateUI fails it, then Cross restarts, Triangle or 15 s gives up; the answer path of the offers); a challenge's start music, pass jingle and fail sound only on the machine that shows its rider, the partner's alert on the other; a location change ends only the leaving rider's challenge (rider 0's purge and setup keep rider 1's bank); the banks' edge cases (an unloaded section's processes in the other bank, a placed rider's reset event, a setup with rider 1's bank held); mission riders: the preview's playback rider only, refused in co-op (K10b's notes) | each rider's retry, fail, give-up and location change at the same time as the partner's challenge (offline, both screens), the HUD per screen; the sync test; a loopback at 65 ms (~/ssx-scratch-backup/k10b/final/REPORT.md) |
 | K11 | **Done (2026-12-21):** co-op Races (`career 2` without `freeride`: two humans, 4 AI; fork pc/ctm/event.cpp) by CTM3.md (private notes) answers 10-11: 2v2v2 with the game's own three heats (the humans' duo and two AI duos, line-ups by the game's draws; the final's AI duo the peak's rival pair, a stand-in when a human rides one of them), place points 10/8/6/4/2/1, not last moves on in heats 1-2, the final's medal by the duo's place (bronze only with a human top 3), platinum on the faster rider's time; both humans medalled at the lock (S25), each in its own record (cash full or half by its own best medal, rewards, peak medals, trophies, the mountain check S18, its own award targets), the difficulty from the higher record moving both (S16), shared credit for collectibles; **the join at the gate** (CTM.md 2.6 model A): a co-op gate opens the partner's card (Cross Join, Triangle Not now, 10 s; Join: the event for both). The hub: the co-op event's descriptor, both commits as a pair, the race recorded with both humans (runs, careers, XP, badges per account). Open (K11's notes): Freestyle events, rivals, peak runs | both riders through a Race with the design's scoring: each record right (offline, loopback, the hub's self-tests; ~/ssx-scratch-backup/k11/final/REPORT.md) |
 | K11b | Co-op Freestyle, rivals and peak runs (CTM3.md (private notes) answers 8, 9, 12, 13) on K3d's and K3e's segments, as K11's Races | both riders through each kind with the design's scoring: each record right |
-| K12 | Co-op flow: the co-op lobby, the Transport vote, drops (park) and regroups, drop-in, the lodge in co-op, Session points per rider; v2 CTM3's travel routine only if the design wants a solo Transport in co-op | a 20-minute loopback co-op session at 65 ms with a drop and a regroup; both careers right |
+| K12 | **Done (2026-12-21):** the co-op flow (fork pc/ctm/world.cpp, ctm.cpp; tools/online/hub_stub.py; pc/hub/hubctm.cpp) by CTM3.md (private notes) answers 15-19 and CTM3_DESIGN.md 2.3, 7: **ride together** from a party of two (`POST /v1/career/sessions {party: true}`: the pair, `career.invite` to the other; a friend's **drop-in** on a solo session: its world segment ends for the regroup, both reload at the host's place); **the Transport vote** (every Transport a proposal opened at a server-stamped tick on every machine, the partner's Cross accepts, Triangle or 15 s declines; the partner parked: a Transport at once); **drops park**: past the drop's grace the absent rider is held where it is (neutral pads, no contact, earning nothing, its challenge ended, its record written one last time) and the partner rides on; its return (the same client) or its Rejoin (the hub's `regroup`) ends the segment and both reload at the staying rider's place (the regroup waits at most 60 s for its Big Challenge); **the lodge in co-op** (a lodge's door parks that rider, its client leaves for its own lodge and orders on its own career, its Continue regroups; both away: the station for both); **the both-pause freeze** (one pause runs on, the second freezes every machine at a tick stamped 30 ticks ahead, either Return runs both; 10 minutes as solo); **a co-op Quit or End session**: that player leaves, the other rides on solo. Session points per rider: not built (K2's per-location paths first) | a 20-minute loopback co-op session at 65 ms with a drop and a regroup; both careers right (~/ssx-scratch-backup/k12/final/REPORT.md) |
 | K12b | **The snapshot join** (5.6): the server's commit list, the joiner's commit replay, the page and chunk exchange relayed by the server (copy instructions for chunks the joiner holds), the cross-process restore (K0's probe made real), the host objects at a fixed address on Windows (host/plat/hostobj.cpp), the check that no received chunk lies in unmodified section memory, the regroup as its fallback | Windows: a co-op loopback where one client's process is killed mid-free-roam and a new one joins from the partner's snapshot: 0 bad hashes after, the partner never reloads; the bytes sent logged |
 | K13 | Presentation: the partner's marker and notices, the two-player loading screen, results for two | by eye, frame dumps |
 
@@ -1139,6 +1139,43 @@ proves the trusted pipeline end to end; co-op builds on it.
     the offline career routes (R&B's Freestyle, Snow Jam's Race) and a classic race (-O0 too), tick for tick.
   - Open: co-op Freestyle (K11b: CTM3.md (private notes) answer 8); the heat standings and results on the client between heats
     (K13, as K3's); the lost final's retry (TODO.md (private notes)).
+- **K12's notes for K12b on** (fork pc/ctm/world.cpp's park, vote and co-op pause, pc/ctm/ctm.cpp's co-op drop and
+  regroup, pc/net/race.cpp / format.cpp / freeride.cpp's parked rider, host/plat/eekernel.c's `regroup` control word;
+  tools/online/hub_stub.py; pc/hub/hubctm.cpp; HUB.md 83; tests in the report):
+  - Park (`Park`, simulation state in the world page, hashed in co-op): the rider's place and heading kept, `putAt`
+    each tick's end (dropin.cpp's hold), its pads neutral in `PcRaceTickInput`, no contact (`net_contact_off`), no
+    credit and no takes (coop.cpp; coopmission.cpp's pass, unlock and offers), `PcCtmMissionLocationLeft` (its
+    challenge ends as K10b's location change). Its commit at that tick's end is its last: `PcCtmWorldCommitsRider`
+    keeps its files out after it, and the hub stores the riding career's commits alone once the park line (`[ctm] park slot S kind
+    drop|lodge location L race_tick T commit C`) names a commit before them.
+  - Server-stamped decisions (K10's pattern): a park (the drop's, after the grace) and a Transport proposal are
+    scheduled at a tick ahead (`Decide`: the server's own sequence 0x8000|n, sent to both slots, resent), kept per
+    process, applied at that tick on the first run and every re-run; a client past it rolls back to it. The co-op
+    echoes go through a queue per slot (two clients' commands count apart: per-slot sequences on the server). A drop's
+    park is decided while its client's link is down: the server resends it to that slot until the segment's end, sends
+    that client no state hash of the park's tick or later (pc/net `PcNetServerHashHold`: the echo may come after the
+    frames it catches up with; the 20-minute test's first drop desynchronised that way before it), and the regroup
+    comes 1 s after the client is back (it takes the park and rolls back to it first). The park's tick is 15 ahead
+    of the server's: the partner's client ran ahead while the world held, and a park at the next tick let the
+    server's hash of it reach that client before the echo (a false desync, once in three runs).
+  - The vote answers from the partner's pad as the simulation fed it (the gate ask's way): no new message, protocol 16.
+    Its HUD card shares the gate card's place (`PcCtmGateHudRender`). A gate while the partner is parked is the solo
+    gate (the hub runs the event for the rider who rides); a parked rider's gate and a gate under a proposal do nothing.
+  - The co-op freeze must hold every machine at one tick (the solo rule): a freeze at the server's tick lands behind
+    the clients (they run ahead) and desynchronised both in the first test; stamped 30 ticks ahead and told at once it
+    holds both at the same tick. A Return runs the resumer at once and the partner on the echo: the server waits
+    (at most 2 s) until both clients' next inputs are in (the life signs carry each client's held tick), else the
+    partner's inputs come late and the server's bot takes its rider.
+  - The hub: a session's members, who is away (`dropped`, `lodge`, `joining`), each segment from the riders who ride
+    (one: a solo segment of that player's career and character as slot 0; two: co-op); an away player sees its session
+    parked (Continue / Rejoin regroups; End session leaves); co-op lodge orders per player (`order_by`); the
+    `regroup` control word to the segment's server (`SSX3_CTL`), which ends it when the staying rider's Big
+    Challenge is over (60 s at most) or at once in solo.
+  - Open: Session points per rider (the session popup teleports `Players[0]` from `gPaths`, which holds only the start
+    location's paths in a world segment: K2's open item; Marathon's per-location paths are the way); the gate rider
+    still rides on during the partner's card (K11; recommended to keep: the partner answers within 10 s and holding
+    would need a hold the partner's rollback can replay); the snapshot join (K12b) replaces the regroup's reload; a
+    lodge rider's Continue while the partner rides an event waits for the event's end.
 - **Before co-op:** K1-K4 and K9. K5-K8 can run beside K9-K10 (other files).
 - **Later:** model B (v2 CTM8, after P4b), a warm server across segments if boundaries feel slow (K0: 3-4 s after
   the server is up, Linux and Windows alike, 2.5 s of it the go's clock sync), re-checking solo logs (b) if the box ever runs short.
