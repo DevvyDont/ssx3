@@ -95,6 +95,11 @@ sit_start 2                     optional (round GS1b; port/RIDER.md "The sit-dow
                                 1: GS1's countdown start (held to GO; 0.9.10's logs); 2 (round GS1c, written since):
                                 its riders pushed off at their get-up's halfway, controls at GO; a build before GS1c
                                 refuses 2
+leavers 1                       optional (round DR1; MODES_ONLINE.md 30): the event doesn't wait for a rider whose
+                                player is gone; added and refused as sit_start (SSX3_LEAVERS=0; never in a Free Ride's
+                                or an online career's); absent: it waits for the bot
+reset_loops 1                   optional (round DR1; tracks/TRICKY.md 52): on an imported course a reset that leads back
+                                to itself lands ahead; added the same way beside a track line (SSX3_RESET_LOOPS=0)
 ```
 
 - `PcRaceDescribe` fills one from the race the back end holds (the offline selection). `SSX3_RACE_DUMP=file` writes

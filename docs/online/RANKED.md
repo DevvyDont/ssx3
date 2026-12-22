@@ -1832,7 +1832,8 @@ solo unrated, the setting to hide ranks, the gap rule. The rest was decided by m
 - **Unchanged:** placement (5 rated matches per rating before the rank shows), seasons and the soft reset (3.4, 3.5).
 
 ### 19.3 Leaving and no-shows (replaces 3.6's queue penalties)
-- **Leaving after the start:** in any rated match, you're rated last.
+- **Leaving after the start:** in any rated match, you're rated last. *(Round DR1: also when the match ended without
+  the leaver's rider, an estimated time in the standings: MODES_ONLINE.md 30.3.)*
 - **Cooldown (Quick Match only):** the 5 / 15 / 60 minute cooldown starts at the **second** leave in a day, so a
   first disconnect is forgiven. Private lobbies have no cooldown.
 - **No-shows:** backing out after Match Found in Quick Match isn't rated and counts as a leave toward that

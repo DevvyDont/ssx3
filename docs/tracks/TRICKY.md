@@ -4507,3 +4507,28 @@ conversions; Untracked's Slopestyle replays meet round GS1's start, a build chan
 - Fork: tools/tracks/importers/tricky/importer.py (51), particles.py, sounds.py; tools/tracks/ir.py (1.55),
   validate.py; tools/tracks/sndmember.py, compile.py (68); tools/tracks/convert_pack.py (`BOARDS_KEPT`);
   pc/tracks/sounds.cpp (placed emitters; the ambient voices' external volume).
+
+## 52. A reset that leads back to itself: Aloha Ice Jam's log (round DR1, 2026-12-22)
+
+**What was seen.** The race server's input bot looped through resets near the top of Aloha Ice Jam (round BC1b), about 5
+of 18 bots in the sweep of MODES_ONLINE.md 30.4; computers too (27.8: 131 resets of one).
+
+**The cause is the course's reset, not the bot.** The AI paths cross a gap on a log there (at about x 21,600, y -2,500,
+z 40,450). A rider who falls beside it is reset by SSX 3's rule, in place on its AI path: over the gap, 10 m above its
+floor. The put-down finds the floor, a steep slope into the reset surface 4 m further down, and 0.7 s later the rider is
+reset to the same place. 36 pads tried there (twelve directions with and without the tuck, jumps at five rates, boost):
+none gets out. **So a player who falls there is trapped as well**, and holds the race for everyone.
+
+SSX Tricky lands a reset ahead (27: the speed x 0.8 s along the path, past a take-off's span); that rule is held for
+every course (30.5: slower on some).
+
+**The fix (pc/tracks/aipath.cpp).** From a rider's third automatic reset in a row, each within 10 m and 10 s of the one
+before, the reset lands ahead by Tricky's own placement, 8 m at the least, further with each more. Every other reset is
+as before. On both packs' courses, for players, computers and the bot. The rows sit in the track's simulation page
+(sim.h, a new part at its end, all 0 without the rule: the hashes of other races are unchanged).
+
+- **Online** it rides on the descriptor (`reset_loops 1`, added by the race server beside a `track` line), so a log
+  made before re-runs its resets. Offline it is always on.
+- **Measured:** the 5 trapped bots of 18 all get out at the third reset (3-4 s) and finish (150-166 s, the others'
+  times); the sync test over a loop: 0 failures of 14,421 rollbacks.
+- Not looked for: other places a player can fall to that the bots of the sweep did not reach.

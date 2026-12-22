@@ -3871,3 +3871,117 @@ line, leads to the bottom again. *(BC1's stuck riders were these; its logs were 
 | Matchmaking, 2 clients, Big Air ticked (the draw steered) | the pool: Crow's Nest, Launch Time, Much-2-Much, Trick Tutorial; the Tutorial's Jam and Showoff voted, ridden (2 heats) and rated, 130 and 127 hashes, 0 bad |
 | Through the hub | SSX (2000)'s Race with 6 (594 hashes each) and with 2 + 4 AI (554), its Jam with 3 (616); Tricky's Race with 2 (478, 494) and with 6 (499); the two dropped-player races (631, 708): 0 bad, all to their results; the kept logs MATCH |
 | Gates | determinism audit, trap, ODR, ctor order (-O2, -O0) OK; pun, offset, abi, fmt, override at baseline; classic identical at -O2 and -O0; net_selftest PASSED, none skipped; the hub's self-test OK |
+
+## 30. An event doesn't wait for a player who left (round DR1, 2026-12-22; for 0.9.12)
+
+A dropped player's rider rides on under the race server's input bot, and the game ends an event only when every human's
+rider is home, the bot's too. On Tricky's courses a bot could get stuck, and one race stayed open 5.9 minutes after the
+last player was home (29.7).
+
+### 30.1 The rule
+
+- **Once a player is home, the event waits only for riders whose player may still ride.** A player is **gone** after 10
+  s away: no packet, a goodbye (Quit), or never there. (A client gives up on a silent server after 10 s too.) A player
+  who is back, loading or catching up counts as there from the first packet, however long that takes.
+- **A Race** then ends as it does with computers still out: the gone players' riders get the game's estimate
+  (`cRider_estimateFinishTick`: the clock plus the distance left at the pace so far) and a place by it, never ahead of a
+  rider who crossed (16.5). Their estimate stays as it was at the race's end; the computers' own change while the finish
+  line's scene runs, as in the 2003 game (30.5).
+- **Jam, Showoff and the Marathon** have no computers: the gone players' clocks run out at once, with the results a
+  time-out under the bot had before: the score frozen at the drop; in a Marathon Race a did-not-finish.
+- **With no player left to wait** (those home have left too), the riders still out have two minutes from the first
+  finish on, SSX 3's own online rule (`cAI::onlineAICheck`: 7,200 ticks), so a crashed game can come back; then the
+  event ends for those who finished. With no rider home it goes on as before, to the hub's limit.
+
+| Case | Before | Now |
+|---|---|---|
+| A drop, a crash, a quit | the bot rides from 0.5 s (a quit: at once) to the finish; the event waits for it; Rejoin Race works while it runs | the same while another player still rides or loads; once those are home and the player is gone (10 s), the event ends |
+| A cut of less than 10 s at the end | the client takes its rider back | the same: the event waits |
+| Back in time (Rejoin Race, a late loader), or on AUTO but connected (catching up; watching after a second desync) | waited for | the same: its player is there |
+| Every player gone | the bot rides them all home, or the hub ends the server after 12 minutes a heat: then no result counts, a home rider's neither | two minutes from the first finish; nobody home: as before |
+| Heats | a gone player's rider lines up in every heat; the next heat doesn't wait for its player, who can come back in any | the same; the rule holds in each heat, and an out rider's estimate is that heat's time and place |
+| Jam, Showoff | every rider has a clock (Big Air 60 s to the backcountry's 300 s and more), so the wait was bounded; the score frozen at the drop | the wait ends with the last player home |
+| Marathon | the run's clock: 30, 45, 60 minutes | the same as Jam's |
+| Ghosts (`contact 0`) | no part in it | no part in it |
+| Free Ride, an online career | no end by the finish; its own parks and regroups | unchanged |
+| Rating, XP, boards | a gone player is last in the rating, gets no XP, and the bot's time enters no board | the same (30.3) |
+
+### 30.2 How it is built
+
+- **pc/net/leaver.cpp.** Every machine decides alike: from who is home (simulation state) and from the frames' flags 32
+  ticks before the tick (`kNetSlotAuto` with `kNetSlotAbsent`), which every client has confirmed by then. No protocol
+  change (18): the flags were on the wire and in the input log already. The server now also flags a slot nobody ever
+  came to as absent.
+- **The descriptor's `leavers 1`**, which the race server adds as it adds `sit_start`: a kept log without it re-runs
+  the race it recorded (REPLAYS.md 3.1). Never in a Free Ride's or a career's descriptor.
+- **Hooks:** `net_leaver_out` (`cAI::isRaceFinished`), `net_leaver_finish` (`cGameModeMan::raceFinish`),
+  `net_leaver_coasts` (`cGFFinishlineState::update`: the finish line's scene waits until every human is nearly still),
+  and `net_rider_clock` (the clocks). The outcome sits in the race's page of the rollback set.
+- **A rider the race ended without gets a neutral pad from the next tick on.** The rollback ring stops at the finish
+  line because no pad of anyone's matters there; the bot's still did (a desync 33 ticks on, found by the first test).
+
+### 30.3 The hub
+
+The server's log says `slot K is out at race tick T: its player is gone, ...` in place of the crossing line. The hub
+reads it as the bot's crossing (hub_stub.py `OUT_RE`): AUTO in the results, no board run (the standings hold an
+estimate there), no XP, last in the rating. A rider out in heat 1 who comes back in heat 2 has heat 2 as its own.
+
+### 30.4 The bot, course by course
+
+The bot on all six slots of a Race, as ghosts, to the finish or 12 minutes (`SSX3_RACE_BOTS=1`, offline).
+
+Three casts, 18 rides a course, before and after this round's two fixes (seconds after GO, the fastest and the slowest
+rider home):
+
+| Course | Home after | Never home, before | Now |
+|---|---|---|---|
+| Snow Jam / Metro-City / Ruthless Ridge / Intimidator / Gravitude | 173-182 / 169-172 / 185-207 / 195-223 / 169-192 | 0 | 0 |
+| Happiness / Ruthless / The Throne | 185-189 / 196-210 / 154-182 | 0 | 0 |
+| The Marathon: Peak 1 / Peak 2 / All Peaks | 685-702 / 986-1,116 / 1,546-1,703 | 0 | 0 |
+| Tricky's Garibaldi / Snow Dream / Mesa Blanca / Merqury City | 236-240 / 156-163 / 194-253 / 277-328 | 0 | 0 |
+| Tricky's Megaplex / Alaska / Untracked | 271-322 / 307-330 / 215-264 | 0 | 0 |
+| **Tricky's Aloha Ice Jam** | 149-170 | **5 of 18** | 0 |
+| **Tricky's Elysium Alps** | 325-357 | **3 of 18** | 0 |
+| SSX (2000)'s Snow Dream / Elysium Alps / Mesa Blanca / Merqury City | 138-178 / 315-362 / 200-226 / 219-262 | 0 | 0 |
+| SSX (2000)'s Megaplex / Aloha / Untracked | 258-316 / 154-179 / 253-324 | 0 | 0 |
+
+- **Aloha Ice Jam: the course's reset, not the bot** (tracks/TRICKY.md 52): a rider who falls beside the log near the
+  top is reset under it, for good. A player is trapped there too. The third reset in one place now lands ahead (it also
+  cut one rider's loops on SSX (2000)'s Merqury City: 246 to 238 s).
+- **Elysium Alps: a cable's dip** (x 120,900, y 70,100, z -113,350, about 190 s after GO): the bot slid to and fro on
+  it; it jumped only on the ground. Slow and stuck on a rail, it now jumps each second.
+- **Slow spots left** (40 s to 105 s inside 100 m, then on): Tricky's Untracked's hollow (29.7), Mesa Blanca (82,000,
+  37,800, -70,600), SSX (2000)'s Elysium Alps (52,000, 45,700, -40,750) and Merqury (800, 41,000, -13,600), All Peaks
+  (-190,100, 37,700, 262,100) and Peak 2 / All Peaks (-31,000, 25,000, -196,600).
+- *Not covered:* the bot taking over in mid-course (off the line, in the air, on a rail), contact, other starts.
+
+### 30.5 Tests
+
+*(Linux -O2 unless said. `0 bad`: the clients' hash checks. The players who leave are clients without a game: the
+session's code alone.)*
+
+| Run | Result |
+|---|---|
+| Race, a client and 3 computers; two players killed at 1,200 and 2,400 | the client home at race tick 10,691: over at that tick, the two by their estimates; 400 hashes, 0 bad, its results and medals |
+| A quit at 11,000, after the client was home | over 632 ticks later (10.5 s); 402 hashes, 0 bad |
+| A cut of 5 s at 11,000 (the client home); a quit at 11,300 | waits for the cut player, who rides home at 12,900; 444 hashes, 0 bad |
+| A crash at 1,200 and back 15 s later | its rider again from 2,288, waited for |
+| Two heats on Aloha Ice Jam, a quit in heat 1; two heats, back in heat 2 | heat 1 ends without the quitter, heat 2 lines it up again; the other rides heat 2 as its own; 676 hashes, 0 bad over both |
+| A spectator over a leaver's end | 458 hashes, 0 bad |
+| Everyone gone (offline, Aloha's trap on) | over 7,200 ticks after the first finish |
+| Jam, Showoff over 2 heats, Super Pipe, the backcountry, the Marathon (offline) | the Showoff's heat over a tick after its player's finish, the frozen score as before; the Marathon's leaver a DNF; with everyone on the clock nothing changes |
+| Rollback sync test (K 8, every 2nd tick mispredicted) to the end | 0 failures: the Race with two leavers (22,405 rollbacks), with a reset loop (14,421), the Showoff over 2 heats (6,297) |
+| Logs | a log of the build before (a leaver home 83 ticks after the last player) re-runs as it was ridden: MATCH; four of this round's: MATCH |
+| Unchanged | 11 races, Jams and Free Rides on both packs and Happiness against the build before: every state hash identical (Trick Tutorial's too but for the picture's own random stream) |
+| Windows -O2 = Linux -O2 | identical, 14,809 ticks: a leaver's end and a reset loop in one race |
+| Through the hub: a client and five players who never came, Aloha Ice Jam | over as the client came home, third (331 hashes, 0 bad); two bots home before it, three out: AUTO in the results, one run on the board (the client's), no XP for the others; the kept log: MATCH |
+| Gates | elf_check byte-identical; determinism audit, trap, ODR, ctor order (-O2, -O0) OK; pun, offset, abi, fmt, override at baseline; classic identical at -O2 and -O0; net_selftest PASSED, none skipped; the hub's self-test OK (2 new checks) |
+
+### 30.6 Open
+
+- **An estimate can rise after the end (the 2003 game's own):** the race's clock stops at the end while the riders ride
+  on, and each computer that crosses later has the others estimated again: one near the line then gets almost the
+  winner's time (a computer 11,907 at the end read 11,391 in the standings). Computers only; not changed.
+- A connected player who doesn't ride (idle, stuck) still holds the event, to the hub's limit.
+- The 10 s run from the last packet or the goodbye: a quit after everyone else is home still costs them 10 s. A frame
+  flag of its own for a goodbye would end it at once (a protocol change: not made).

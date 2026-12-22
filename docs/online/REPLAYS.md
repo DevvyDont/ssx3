@@ -114,6 +114,7 @@ and re-ran each log on its own build, the next release and main, with the build 
   `dropin 3`), so an older log, whose descriptor lacks it, re-runs the old start on the new build. Keep that rule for
   gameplay changes; it is what makes replays (and the kept logs' checks) survive releases. Round GS1b's
   `sit_start 1` follows it (section 19), and round GS1c's `sit_start 2` (the countdown start's new roll; 1 keeps GS1's).
+  Round DR1's `leavers 1` (MODES_ONLINE.md 30) and `reset_loops 1` (tracks/TRICKY.md 52) too.
 - **A whole race too:** a full 0.8.0 Snow Jam race (2 humans + 4 AI, to both humans' finish and the log's end,
   16,542 ticks) re-ran on main: 551 hashes, MATCH. And today's fork main (b50c33fa: DT and AK landed) re-ran
   section 2's logs from 6777870b, the 3-heat Jam (1,070 hashes) and the 3-heat Showoff (478) among them: all MATCH.

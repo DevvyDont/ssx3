@@ -353,6 +353,9 @@ From the next open tick, `PcNetServerClose` fills the slot from `PcNetBotFn` and
 - the fall line (`mGroundNormal`) for 10 s when the rider has dropped less than 400 units in 10 s (stuck);
 - nothing once the rider has finished.
 
+*Since: a way out of a hollow (round BC1b) and, stuck on a rail, a jump each second (round DR1): MODES_ONLINE.md 29.7,
+30.4. Once the players still there are home, the event no longer waits for a rider the bot drives (30).*
+
 It drives about as well as N1A's scripted pad. In the A race it brought slot 1 from tick 3,028 to the line at
 11,588.
 
