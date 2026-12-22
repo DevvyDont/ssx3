@@ -132,6 +132,7 @@ enum {
     kCrossButton = 0x4000,
     kTestPressFrames = 4,
     kGateAskTicks = 600,            ///< round K11: the gate's ask waits 10 s for the partner's answer (CTM.md 2.6)
+    kGatePassTicks = 600,           ///< round K18b: after an event alone, a gate in the first 10 s passes (PcCtmGateAsk)
     kPadTriangle = 8,               ///< the pad sample's values (cInputPad order, host/plat/input.c): Triangle, Cross
     kPadCross = 10,
     kVoteTicks = 900,               ///< round K12: a Transport proposal waits 15 s for the partner (CTM3_DESIGN.md 7)
@@ -1507,6 +1508,13 @@ void GateTick()
 
 extern "C" int PcCtmGateAsk(int mode, int location, int rider)
 {
+    if (PcCtmWorldOn() && !PcCtmCoop() && PcCtmStartPoint() == kPcCtmStartBottom && AiTick() < kGatePassTicks) {
+        // round K18b: Crow's Nest's last Session point is its gate: alone, each event there led straight into the next
+        if (First())
+            HostLog("ctm", "AI tick %d: the event gate at location %d (mode %d) passes: the rider comes from its event",
+                    AiTick(), location, mode);
+        return 1;
+    }
     if (!PcCtmWorldOn() || !PcCtmCoop())
         return 0;                           // (solo: the gate's boundary at once, as before)
     if (sW.boundary || sW.gateRider >= 0 || rider < 0 || rider > 1)
