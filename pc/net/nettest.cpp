@@ -27,6 +27,7 @@ enum {
 };
 
 int gFails;
+int gSkipped;                    ///< secure races skipped: a build without Monocypher (PcSecAvailable 0)
 
 #define CHECK(cond, ...)                                                                                              \
     do {                                                                                                              \
@@ -780,6 +781,15 @@ int Race(const char* spec, int ticks)
     uint64_t t0 = PlatNetNowNs(), deadline;
     static SecureRace sr;
     ParseScenario(spec, &sc, simSpec, sizeof simSpec);
+    if (sc.secure && !PcSecAvailable()) {
+        // a build without Monocypher (a clone outside the workspace finds no refs/toolchains: tools/pc/env.sh,
+        // SSX3_DEPS): its server can't open sealed, so the race is skipped and said so, not failed at "server open"
+        fprintf(stderr, "[selftest] race '%s': SKIPPED (built without Monocypher: tools/pc/fetch_deps.sh, or set "
+                "SSX3_DEPS to the workspace's refs/toolchains)\n", spec);
+        gSkipped++;
+        free(node);
+        return 0;
+    }
     memset(&none, 0, sizeof none);
     if (PcNetSimParse(simSpec, &sim) < 0) {
         CHECK(0, "bad conditioner '%s'", simSpec);
@@ -1298,6 +1308,7 @@ int PcNetSelfTest(int ticks, const char* const* sims)
                                             "lat=50,jit=10,loss=2,spect=600x5", NULL };
     int i;
     gFails = 0;
+    gSkipped = 0;
     TestQuantise();
     TestCodecs();
     TestFinishAndCap();
@@ -1310,7 +1321,11 @@ int PcNetSelfTest(int ticks, const char* const* sims)
     for (i = 0; (sims ? sims : kDefault)[i]; i++) {
         Race((sims ? sims : kDefault)[i], ticks > 0 && ticks < kMaxTicks - 400 ? ticks : 1200);
     }
-    fprintf(stderr, "[selftest] %s: %d failed checks\n", gFails ? "FAILED" : "PASSED", gFails);
+    fprintf(stderr, "[selftest] %s: %d failed checks", gFails ? "FAILED" : "PASSED", gFails);
+    if (gSkipped) {
+        fprintf(stderr, "; %d secure races SKIPPED (no Monocypher in this build)", gSkipped);
+    }
+    fprintf(stderr, "\n");
     return gFails;
 }
 

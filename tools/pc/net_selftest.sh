@@ -30,7 +30,8 @@ SRC="$SRC $FORK/pc/net/secure.cpp $FORK/pc/net/sectest.cpp $FORK/pc/net/inputlog
 # -msse2 -mfpmath=sse as the host build compiles pc/: x87 excess precision changes the quantisation
 FLAGS="-O1 -g -Wall -Wextra -Wno-unused-parameter -std=gnu++98 -msse2 -mfpmath=sse -DPC_NET_SELFTEST_MAIN"
 # round N3A: Monocypher (tools/pc/fetch_deps.sh) at -O2, as host_build.py compiles it; without it the secure tests
-# are skipped. SAN=1: an AddressSanitizer + UndefinedBehaviorSanitizer build (Linux).
+# are skipped (each says SKIPPED and the summary counts them; a clone outside the workspace: set SSX3_DEPS).
+# SAN=1: an AddressSanitizer + UndefinedBehaviorSanitizer build (Linux).
 MONO=$DEPS/monocypher/src
 MFLAGS=""
 [ -f "$MONO/monocypher.c" ] && MFLAGS="-isystem $MONO -DHOST_MONOCYPHER=1"
