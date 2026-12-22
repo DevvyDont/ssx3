@@ -5764,3 +5764,42 @@ hash or commit change; solo sessions and other modes look as before.
 - **Code:** fork pc/ctm/coophud.cpp (new), pc/net/spectate.cpp (the marker), pc/hub/hubload.cpp and hubctm.cpp (the
   loading screen), hubreturn.cpp (the results screen's duo); the texts in pc/ctm/coop.cpp, coopmission.cpp and
   world.cpp.
+## 85. K12b: the snapshot join (round K12b, 2026-12-21; CTM3_TECH.md 5.6, 11)
+
+A co-op rider whose game process died mid-free-roam rejoins the running world segment from its partner's snapshot,
+relayed by the race server; the partner never reloads. K12's regroup stays its fallback. Only `career 2` world
+segments; an event segment's drop is K12's park and regroup; solo, races, Free Ride and other online play unchanged.
+
+- **The hub:** a dropped member's Continue (or Rejoin) while the partner rides the world on (the session running,
+  the current segment a running two-rider world) no longer writes `regroup`: the member's away state becomes
+  `snapjoin`, its own view shows the running segment with its same token and slot (`career.segment`: its new game
+  connects to it), the partner's view `partner_away: joining`. The server's line `[ctm] unpark slot S race_tick T`
+  (its rider rides again) clears it; the segment's commits are stored in pairs again from there (the park's
+  `parked` entry goes). A join not done in `CTM_SNAPJOIN_S` (150 s) falls back to the regroup (the control word,
+  once); the server regroups by itself when the join cannot run or fails (`[ctm] boundary regroup ...`), and the hub's
+  K12 handling takes it from there. `SSX3_HUB_SNAPJOIN=0` gives K12's regroup for every Continue.
+- **The server** (fork pc/net/snapjoin.cpp, pc/ctm/ctm.cpp's co-op drop): takes the join when the slot's rider is
+  drop-parked, the partner rides and is connected, and the connecting client is a fresh process (SESSION.md 44);
+  relays the exchange between the two clients only; once the joiner's DONE comes, schedules the unpark 15 ticks ahead
+  (`kPcCtmCmdUnparkAt`, the park's way) and logs `the snapshot join is complete`. `SSX3_NET_SNAPJOIN=0` turns it off
+  (the rejoin regroups as in K12).
+- **The clients:** the joiner loads the segment's start, replays the server's section commit list from its own disc,
+  sends its blocks' hashes (HELLO), gets the partner's snapshot hashes (DIFF), sends the 64-bit hashes of the 16-byte
+  chunks of the blocks that differ, gets the chunks as bytes, zeros or copies of its own chunks (DATA), checks each
+  rebuilt block's hash and restores the whole at once; then the catch-up from the server's frames. The partner serves
+  from a hash-confirmed snapshot at or after the park (its ring keeps eight); its game is not held.
+- **Measured** (loopback, -O2, the drop 40-70 s in, the new process 10-15 s later): Linux, no section commit yet:
+  348-448 blocks differ, 0.61-0.65 MB down and 0.78-0.92 MB up for the joiner (1.4-1.8 MB relayed in all), restored
+  1.1 s after its start, riding again 0.8 s after the restore; Linux with two section commits before the drop
+  (`SSX3_FREEROAM_PLACE`, the joiner replaying both from its disc in 0.1 s): 699 blocks, 0.77 MB down, 1.5 MB up,
+  2.3 MB relayed, restored 1.7 s after its start. 0 bad state hashes after on both clients, no desync, the partner
+  never reloads, both careers' end commits stored. Windows (the server and both clients the Windows exe): 364-369
+  blocks, 0.67-0.68 MB down, 0.84 MB up, 1.5 MB relayed, the same results.
+- **Fallback forced:** `SSX3_NET_SNAPJOIN_FAIL=hello|data|partner` (a test: the joiner before its HELLO or after the
+  DATA, the partner's refusal) and `SSX3_NET_SNAPJOIN=0`: each time the server's `boundary regroup` (both reload at
+  the staying rider's place), the partner 0 bad hashes. A real failure took the same path while testing (an early
+  build refused section bytes after a commit replay: the regroup).
+- **Trust:** see the round's notes in CTM3_TECH.md 11 (K12b): the joiner writes bytes its partner sent into its own
+  game memory, bounded to its own rollback set; the career record and boards stay the server's (CTM3_TECH.md 3).
+- **Tests:** the career self-test's K12b part (the drop's park, the Continue's same token and no regroup, the unpark
+  line, the commits in pairs again, the chain whole); K12's regroup part runs with the join off.

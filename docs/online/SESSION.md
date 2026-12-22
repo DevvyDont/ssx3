@@ -4018,3 +4018,29 @@ game's half in its section 10 and RACE.md 18). Protocol 14.
   `lat=50,jit=10,loss=2,secure,spect=600x4,spectcrash=800:1200,spectbye=950` (3 places at the end, one reclaimed,
   counts 1 / 2) and `lat=50,jit=10,loss=2,spect=600x5` (the fifth refused, counts 2 / 2). The codecs' round trips
   and refusals in `TestCodecs`; the fuzz decoder reads both (sectest.cpp).
+
+## 44. JOIN: a co-op rider's snapshot join, relayed by the server (round K12b, 2026-12-21; protocol 17)
+
+A co-op career world rider whose process died rejoins from its partner's snapshot instead of both reloading
+(CTM3_TECH.md 5.6; the flow and its numbers: HUB.md section 85). The session's part:
+
+- **`kNetConnJoin`** (2, CONNECT's flags): a client that has not loaded or started a race (a fresh process) may join
+  by a snapshot. A secure connect keeps the flag through the handshake.
+- **ACCEPT's `started` = `kNetAcceptJoin`** (2): the server takes the snapshot join (a rejoin of a drop-parked co-op
+  rider whose partner rides: the `joinWanted` callback, pc/net/snapjoin.cpp). Until the join ends the server sends
+  that client no frames (`SrvSendFrom`), and reports the slot absent to the game. Otherwise the rejoin is today's.
+- **JOIN** (`kNetMsgJoin` 19, both ways): kind, slot, stream, flags (the attempt), a, b, a 64-bit bitmap and up to
+  `kNetJoinPart` (1,024) bytes. Kinds: REQ and COMMITS (the server's section commit list, 85 a message), DATA (a
+  stream's part: a = its length, b = the offset), ACK (a = the parts held in order, the bitmap the 64 after), FAIL
+  (a = why), DONE (a = the restored race tick; the server echoes it), RETRY (the partner has more commits: fetch the
+  rest). The slot field names the destination going in and the source coming out; `kNetJoinServer` (0xFF) is the
+  server's own. The server relays DATA, ACK, RETRY and FAIL only between the joiner and its partner slot, at most
+  64 MB a join; every length is bounded on read (`PcNetReadJoin`: the part's length, the room) and each stream has a
+  cap (4 MB, 4 MB, 8 MB, 24 MB).
+- **The join's end** (`PcNetServerJoinEnd`): DONE(T) inside the server's log window makes the slot restored: its
+  frame acknowledgement and sent mark at T (frames from T + 1 go out in bulk), the hash hold cleared. The client
+  (`PcNetClientJoinAt`): its log starts at T with a neutral stand-in frame (the prediction's base), confirmed T, the
+  catch-up from T + 1 (`PcNetClientRestartAt`). A failure (FAIL from either side, the 90 s time-out, the partner
+  absent) ends the segment for K12's regroup.
+- **net_selftest:** JOIN's round trip, its short and over-long refusals (TestCodecs), and the fuzz decoder's seed
+  (sectest.cpp). `PcNetReadHead` reads types up to JOIN.
