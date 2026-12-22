@@ -89,6 +89,7 @@ const int kGetupSteps = kGetupTicks + kGoDrawLag + 1;
  * Counted on the race clock, so every rider (human or AI) is pushed on the same tick.
  */
 const int kPushTicks = kGetupTicks - kGetupSteps / 2 - 1;
+const int kNoSection = 49;          ///< a new rider's mGroundMaterial (cRider::cRider): no section ridden yet
 
 struct State {
     int read;                   ///< SSX3_SIT_START / SSX3_SIT_TRACE read
@@ -272,6 +273,24 @@ int HeldGetup(cRider* r, cAI* ai)
 }
 
 /**
+ * Round BC1: what a rider still has of the run before, cleared for the push, so that a later heat's and a Restart's
+ * start is the first heat's (the game's reset leaves these to the ride):
+ *  - the tick it last left the ground: cGroundMotion::gainFocus takes the push for a landing and cuts its speed to 0.7
+ *    when that is 40 AI ticks ago or less, and the AI's tick counts from 0 again at every start (a tick of the last
+ *    run lies ahead: "ago" is below 0, cut: 15.7 km/h instead of 20.6 after the push);
+ *  - the section it last rode (mGroundMaterial, named so by our header; cGroundMotion::getBoostForce reads it): a new
+ *    rider's is 49, none, for the push's tick;
+ *  - the held jump and the smoothed heading.
+ */
+void FreshGround(cRider* r)
+{
+    static_cast<cGroundMotion*>(r->mRiderHandler)->AITickOnLoseFocus = 0;
+    r->mGroundMaterial = kNoSection;
+    r->JumpHeldSec = 0.0f;
+    r->mSmoothedHeading = 0.0f;
+}
+
+/**
  * Round GS1c's countdown get-up (sit_start 2): the game's get-up on the race clock. Its time scale fitted each tick
  * (it ends on GO!'s first frame, as GS1's); the rider pushed off along its front kPushTicks before the let-go (the
  * get-up's halfway, as doGetupFromSit pushes: 555.56 cm/s, MS_Ground), every rider on the same tick; then it rolls
@@ -296,6 +315,7 @@ int RollingGetup(cRider* r, cAI* ai)
         r->mVelocity.y *= kPush;
         r->mVelocity.z *= kPush;
         r->mVelocity.w *= kPush;
+        FreshGround(r);
         r->setMotionState(MS_Ground);
         Trace(r, "pushed off");
         if (!PcRollbackResimulating() && slot >= 0) {
