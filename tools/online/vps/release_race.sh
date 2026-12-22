@@ -10,7 +10,8 @@
 #   (in the container) /opt/test/release_race.sh [SECONDS] [CLIENTS] [RULES]   # default 1200 s, 2 clients
 #   /opt/ssx3 = the release (ro); /opt/test = this, ssx3_host (release.sh's build_win/ssx3_host), fake_discord.py,
 #   hub_bots.py unused; /out = results (hub.log, fake.log, cN/client.log, runs/raceN_*/server.log)
-# Round TO (OPS.md 18): RULES (e.g. pack=TRK_GARI, pack=OG_SNOW/mode=jam/heats=2) races a Track Packs track instead
+# Round TO (OPS.md 18): RULES (e.g. pack=TRK_GARI, pack=OG_SNOW/mode=jam/heats=2;
+# a backcountry course needs its mode: pack=OG_UNTRACK/mode=race, else it is Free Ride) races a Track Packs track instead
 # of Quick Match: a pack set mounted at /packs (read only; ssx3-ops packs-build's, or a staging conversion) is the
 # hub's --packs and every client's installed packs (SSX3_PACKS_DIR); client 1 makes a lobby (code K7M2QA) on RULES,
 # the others join it, all ready, client 1 starts. The race server reads the pack through its sandbox (--ro).
@@ -71,6 +72,11 @@ while [ $SECONDS -lt $end ] && ! grep -q 'the race is over' $O/hub.log 2> /dev/n
 sleep 20
 rc=0
 grep -q 'the race is over' $O/hub.log || { echo "release_race: no race ended in time"; rc=1; }
+# 0.9.11's deploy (OPS.md 12.17): a race the hub's time limit ended is "over (failed)" with no standings, and is no pass.
+# The scripted riders never steer: on a course with a hollow (Untracked) one may not get home, so look before you ship.
+if grep -q 'race 1: the race is over' $O/hub.log && ! grep -q 'race 1: the race is over (finished)' $O/hub.log; then
+    echo "release_race: the race ended without a result (a rider not home at the time limit, or a failure)"; rc=1
+fi
 grep -aE 'quick match|packs: |race 1: (server pid|race.ready|the race is over)' $O/hub.log | sed 's/, seed [^,]*//' \
     | cut -c1-200
 for ((c = 1; c <= N; c++)); do
