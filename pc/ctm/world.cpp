@@ -784,15 +784,15 @@ int ServerSeq()
 }
 
 /**
- * The server or offline: command @p kind (1 park, 2 proposal) for rider @p slot (@p arg) at race tick @p at, kept and
- * told to both clients (a client past it rolls back to it).
+ * The server or offline: command @p kind (1 park, 2 proposal, 3 unpark, 4 Session point: a solo world's too) for rider
+ * @p slot (@p arg) at race tick @p at, kept and told to every client (one past it rolls back to it).
  */
 void Decide(int kind, int slot, int arg, int at)
 {
     WCfg::Sched c = {at, kind, slot, arg, ServerSeq()};
     SchedKeep(c);
-    HostLog("ctm", "co-op: %s for rider %d scheduled at tick %d", kind == 1 ? "a park" : kind == 3 ? "an unpark"
-            : kind == 4 ? "a Session point" : "a Transport proposal", slot, at);
+    HostLog("ctm", "%s%s for rider %d scheduled at tick %d", PcCtmCoop() ? "co-op: " : "", kind == 1 ? "a park"
+            : kind == 3 ? "an unpark" : kind == 4 ? "a Session point" : "a Transport proposal", slot, at);
     if (!(PcNetSessionOn() && PcNetIsServer()))
         return;
     const int k = kind == 1 ? kPcCtmCmdParkAt : kind == 3 ? kPcCtmCmdUnparkAt : kind == 4 ? kPcCtmCmdSessionAt
@@ -835,7 +835,7 @@ int ClientSchedEcho(int kind, int arg, int seq, int tick)
                      : kind == kPcCtmCmdVoteAt1, two ? arg >> 1 : arg, seq};
     SchedKeep(c);
     const int now = Tick();
-    HostLog("ctm", "co-op: the server scheduled %s for rider %d at tick %d (here tick %d)%s",
+    HostLog("ctm", "%sthe server scheduled %s for rider %d at tick %d (here tick %d)%s", PcCtmCoop() ? "co-op: " : "",
             c.kind == 1 ? "a park" : c.kind == 4 ? "a Session point" : "a Transport proposal", c.slot, tick, now,
             now >= tick ? ": rolled back to it" : "");
     if (now >= tick) {

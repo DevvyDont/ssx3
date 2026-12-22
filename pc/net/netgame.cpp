@@ -767,6 +767,36 @@ void WriteResume(const PcNetClient* c)
 }
 
 /**
+ * Round K14b: the test switches that change what a race's inputs give and travel in neither its descriptor nor its
+ * frames, so its input log names them ("test NAME=value ...") and a re-run without them is not taken for the race
+ * (tools/online/inputlog_check.py). A new switch of that kind goes here.
+ */
+const char* const kTestKnobs[] = {
+    "SSX3_CTM_TEST_SCORES", "SSX3_CTM_TEST_SCORES1",    // a career Freestyle heat's points (pc/ctm/event_trick.cpp)
+    "SSX3_CTM_TEST_MAXSTATS",                           // a career event's rider at maximum attributes (event.cpp)
+    "SSX3_CTM_AWARD_TEST",                              // awards at given ticks (pc/ctm/ctm.cpp)
+    "SSX3_RACE_MISS_TEST", "SSX3_RACE_STATS_TEST",      // test faults (pc/net/race.cpp)
+};
+
+/** The set kTestKnobs as "NAME=value ..." into @p out (@p size bytes; blanks in a value as '_'). @return out */
+const char* TestKnobs(char* out, int size)
+{
+    int n = 0;
+    out[0] = 0;
+    for (size_t i = 0; i < sizeof kTestKnobs / sizeof kTestKnobs[0] && n < size; i++) {
+        const char* v = getenv(kTestKnobs[i]);
+        if (v && *v) {
+            const int from = n;
+            n += snprintf(out + n, (size_t)(size - n), "%s%s=%s", n ? " " : "", kTestKnobs[i], v);
+            for (int k = from + (from > 0); k < n && k < size && out[k]; k++) {
+                out[k] = (unsigned char)out[k] <= ' ' ? '_' : out[k];
+            }
+        }
+    }
+    return out;
+}
+
+/**
  * Round L4: writes the server's input log (SSX3_NET_INPUT_LOG) as it stands: frames 0 .. the newest closed tick, the
  * hashes, the heats, the host's end and the crossings so far; the descriptor with its player names blank.
  * @param when for the log line
@@ -828,6 +858,13 @@ void WriteInputLog(const char* when)
     }
     L.desc = desc;
     L.descLen = (int)strlen(desc);
+    if (*TestKnobs(L.test, (int)sizeof L.test)) {
+        static int sSaid;           // round K14b
+        if (!sSaid++) {
+            fprintf(stderr, "[net] server: the input log names this race's test knobs (%s): not a run for the boards, "
+                    "and a re-run needs them set\n", L.test);
+        }
+    }
     for (int i = 0; i < L.slots && i < kNetMaxSlots; i++) {
         const unsigned char* car = NULL;            // round K3: a career segment's careers (version 3)
         const int n = PcCtmCareerFile(i, &car);
@@ -922,6 +959,11 @@ void ReplayOpen(const PcNetServerCfg* cfg)
     fprintf(stderr, "[replay] %s: %d ticks of %d human slot(s), %d heat(s), %d crossing(s), %d hashes, %d career(s); "
             "build %s, data %08x, epoch %s\n", sLog.replay, L->ticks, L->slots, L->heats, L->numFinish, L->numHashes,
             L->numCareers, L->build, L->dataHash, L->epoch);
+    char knobs[sizeof L->test];
+    if (strcmp(L->test, TestKnobs(knobs, (int)sizeof knobs)) != 0) {     // round K14b
+        fprintf(stderr, "[replay] TEST KNOBS: the race rode with %s; this re-run has %s: another race, a difference is "
+                "the knobs'\n", L->test[0] ? L->test : "none", knobs[0] ? knobs : "none");
+    }
     if (L->buildId != cfg->buildId) {
         sLog.byMotion = L->motion && L->motionVersion == kMotionHashVersion;
         fprintf(stderr, "[replay] another build's log (SSX3_NET_REPLAY_ANY_BUILD; this server is build %s): %s\n",

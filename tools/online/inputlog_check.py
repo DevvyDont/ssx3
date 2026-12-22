@@ -27,6 +27,7 @@ refusal), or of another epoch than the run's in the records, or than --epoch.
 
     inputlog_check.py --server EXE --iso ISO (--log FILE | --run ID --records DB [--logs DIR]) [--records DB]
                       [--epoch ID] [--sandbox race_sandbox.py] [--out DIR] [--keep] [--timeout S] [--any-build]
+                      [--test-knobs]
     inputlog_check.py --info FILE                     # the header and the frames' summary
     inputlog_check.py --tamper FILE --to NEW [--tick T --slot S --value K=V [--hold N]] [--keep-sum]
                       [--build TEXT --build-id HEX]   # tests: one command changed (or held N ticks from T), the sum
@@ -41,6 +42,11 @@ RP1: a version 2 log's motion hashes then decide, its state hashes' differences 
 build and epoch are not compared. Round RH1: a Track Packs race whose course --packs holds in another conversion
 re-runs there when the pack's manifest lists the log's conversion in the course's "replays" (the same race: the
 server says so, and so does the "course:" line); else the server stops at its start (refused, with its FATAL line).
+Test knobs (round K14b): the re-run starts without any SSX3_* setting of the caller's, so a race ridden with a test
+switch that changes the simulation (SSX3_CTM_TEST_SCORES holds a rider's points, SSX3_CTM_TEST_MAXSTATS its attributes)
+re-runs as another race. The race server names such switches in the log's header ("test NAME=value ..."); this tool
+refuses that log (it is no run for the boards) unless --test-knobs sets them for the re-run too, and then its result
+says so. A log older than round K14b names none.
 Python's standard library only; run it with -I.
 
 Tampering for tests (round K3c, docs/online/HUB.md 77): a race reads the left stick (pad values 20-23) and the buttons,
@@ -61,6 +67,8 @@ import sys
 import tempfile
 import time
 
+TEST_KNOB_RE = re.compile(r"SSX3_[A-Z0-9_]*TEST[A-Z0-9_]*=\S+")      # round K14b: the log's test knobs
+TEST_LINE_MAX = 239             # (the server's line, cut there: pc/net/inputlog.h)
 COLUMNS = 25                    # a slot's bytes per tick: its flags, then its pad's 24 values (pc/net/inputlog.h)
 AUTO = 8                        # kNetSlotAuto: the server's bot drove the slot
 EXIT_REFUSED = 6                # the race server's refusal (pc/net/netgame.cpp kExitReplayRefused)
@@ -209,12 +217,27 @@ def write_log(path, head, desc, enc, hashes, keep_sum=False):
     if head["ssx3inputlog"] != "1":     # version 2 (round RP1)
         lines += [f"hash_version {head.get('hash_version', '1 1')}", f"motion {len(motion) // 8}"]
     lines += [f"career {' '.join(map(str, c))}" for c in head.get("career", [])]
+    if head.get("test"):                # round K14b
+        lines.append(f"test {head['test']}")
     lines += [f"desc {len(desc)}", f"frames {len(enc)}", f"sum {total}", "."]
     with open(path, "wb") as f:
         f.write(("\n".join(lines) + "\n").encode("ascii") + desc + enc + hashes + motion + careers)
 
 
 # ---- the re-run ------------------------------------------------------------------------------------------------------
+
+def test_knobs(head, use):
+    """Round K14b: the log's test knobs as {NAME: value} ({}: none), refused unless USE (--test-knobs)."""
+    line = head.get("test", "").strip()
+    if not line:
+        return {}
+    if not use:
+        raise Refused(f"the race was ridden with test knobs that change it ({line}): no run for the boards, and a "
+                      "re-run without them is another race (--test-knobs sets them, a test's check)")
+    if len(line) >= TEST_LINE_MAX or not all(TEST_KNOB_RE.fullmatch(k) for k in line.split()):
+        raise Refused(f"the log's test knobs can't be set again ({line})")
+    return dict(k.split("=", 1) for k in line.split())
+
 
 def rerun(a, log_path, head, desc, out):
     """Runs the race server on the log (through the sandbox with --sandbox). @return (server.log text, seconds)"""
@@ -229,6 +252,7 @@ def rerun(a, log_path, head, desc, out):
                 "SSX3_GFX": "null", "SSX3_MOVIES": "0", "SSX3_INTRO_MOVIES": "0",
                 "SSX3_CTL": os.path.join(out, "server.ctl"), "SSX3_SAVE_DIR": os.path.join(out, "server"),
                 "SSX3_SETTINGS": os.path.join(out, "server", "settings.ini"), "SSX3_CRASH_DIR": out})
+    env.update(test_knobs(head, getattr(a, "test_knobs", False)))   # round K14b (none: nothing set)
     # round TO: a Track Packs race (its descriptor's track line) re-runs on its pack from --packs (the hub's set)
     m = re.search(rb"^track (ssx|tricky) [A-Z0-9_]+ ", desc, re.M)
     pack = os.path.join(os.path.realpath(a.packs), m.group(1).decode()) if m and a.packs else ""
@@ -378,6 +402,8 @@ def main():
     ap.add_argument("--any-build", action="store_true", help="round RP2 (ssx3-ops replays-check): a log of another "
                     "build or epoch re-run anyway (SSX3_NET_REPLAY_ANY_BUILD=1 to the race server); the records' "
                     "build and epoch not compared")
+    ap.add_argument("--test-knobs", action="store_true", help="round K14b: a log ridden with test knobs (its \"test\" "
+                    "line) re-run with them set; refused without this")
     ap.add_argument("--timeout", type=int, default=0, help="seconds for the re-run (default 180 + 1 per 60 ticks)")
     ap.add_argument("--info", metavar="FILE", help="print FILE's header and frames' summary")
     ap.add_argument("--tamper", metavar="FILE", help="tests: write a changed copy of FILE to --to")
@@ -418,6 +444,8 @@ def info(path):
         pads = [raw[(s * COLUMNS + 1 + k) * ticks:(s * COLUMNS + 2 + k) * ticks] for k in range(24)]
         pressed = sum(1 for t in range(ticks) if any(col[t] for col in pads))   # round K3c: an autopilot's log: 0
         print(f"  slot {s}: the bot drove {auto:,} tick(s); a value pressed in {pressed:,} tick(s)")
+    if head.get("test"):
+        print(f"  ridden with test knobs: {head['test']}")
     for f in head["finish"]:
         print(f"  finish: heat {f[0]}, slot {f[1]} at race tick {f[2]} ({'the bot' if f[3] else 'the player'})")
     return 0
@@ -596,10 +624,12 @@ def check(a):
                      else ""))
             if w and m.group(6) != w:
                 first.append(f"the career: slot {s_}'s re-run end commit is {m.group(6)[:12]}, the store's {w[:12]}")
+    knobs = f" (the log's test knobs set: {head['test']}: a test's race, no run for the boards)" if head.get("test") \
+        else ""
     if first:
-        print(f"MISMATCH: {first[0]}")
+        print(f"MISMATCH: {first[0]}{knobs}")
         return 1
-    print("MATCH")
+    print(f"MATCH{knobs}")
     return 0
 
 

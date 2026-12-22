@@ -18,6 +18,7 @@
  *     finish <heat> <slot> <race tick> <1: the bot drove it>   (one line per crossing, in order)
  *     hash_every <ticks>   hashes <count>   hash_version <state> <motion>   motion <count>
  *     career <slot> <bytes> <coded bytes>                 (version 3: one line per career, in slot order)
+ *     test <NAME=value> ...          (only a log ridden with test knobs: round K14b, below)
  *     desc <bytes>   frames <bytes>   sum <FNV-1a 64 of the payload, 16 hex>
  *
  * Version 3 (round K3, docs/online/CTM3_TECH.md 5.2, 7.3): an online career segment's careers, the career files
@@ -29,6 +30,11 @@
  * groups only, pc/net/statehash.h kMotionHashVersion), after the state hashes in the payload, and the definitions'
  * versions (hash_version): a later build whose state hash differs where the motion hash matches changed the hash, not
  * the race. A reader takes version 1 too (no motion hashes, hash_version 0 0).
+ *
+ * The test line (round K14b): the test switches set on the race server that change the simulation and are in neither
+ * the descriptor nor the frames (SSX3_CTM_TEST_SCORES holds a rider's points, say: pc/net/netgame.cpp kTestKnobs). A
+ * re-run without them rides another race, so inputlog_check.py refuses such a log unless it is told to set them. No
+ * version of its own: a reader ignores a line it doesn't know.
  *
  * The frames' encoding: the slots' columns one after another (slot 0's flags byte over every tick, then its pad's 24
  * values, then slot 1's ...), run-length coded: a token n (LEB128) is followed by one byte repeated n >> 1 times when
@@ -91,6 +97,7 @@ typedef struct PcInputLog {
     int careerSlot[kNetMaxSlots];       ///< each career's human slot
     int careerLen[kNetMaxSlots];        ///< and its file's size
     unsigned char* career[kNetMaxSlots];    ///< its file's bytes (read: allocated; written: the caller's)
+    char test[240];             ///< round K14b: the test knobs the race rode with, "NAME=value ..." ("": none)
 } PcInputLog;
 
 /**

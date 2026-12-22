@@ -322,6 +322,9 @@ extern "C" int PcInputLogWrite(const char* path, const PcInputLog* log, long* by
     for (int i = 0; i < careers; i++) {
         Add(&h, "career %d %d %ld\n", log->careerSlot[i], log->careerLen[i], carN[i]);
     }
+    if (log->test[0]) {
+        Add(&h, "test %s\n", log->test);       // round K14b
+    }
     Add(&h, "desc %d\nframes %ld\nsum %016llx\n.\n", log->descLen, encN, (unsigned long long)sum);
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
     f = h.n < (int)sizeof h.buf ? fopen(tmp, "wb") : NULL;
@@ -441,6 +444,8 @@ extern "C" int PcInputLogRead(const char* path, PcInputLog* log, char* err, int 
                 carAll += carN[i];
                 log->numCareers++;
             }
+        } else if (!strcmp(key, "test")) {       // round K14b
+            snprintf(log->test, sizeof log->test, "%s", line + m);
         } else if (!strcmp(key, "desc")) {
             ok = sscanf(line + m, "%d", &descN) == 1 && descN >= 0 && descN < kNetMaxDesc;
         } else if (!strcmp(key, "frames")) {

@@ -1252,6 +1252,7 @@ void TestInputLog(void)
             car[0][k] = k < 128 ? (unsigned char)Mix((uint32_t)k) : k % 977 == 0 ? (unsigned char)k : 0;
             car[1][k] = k > 8990 ? 0x5a : (unsigned char)(k * 7);
         }
+        snprintf(L.test, sizeof L.test, "SSX3_CTM_TEST_SCORES=200000,10 SSX3_CTM_TEST_MAXSTATS=1");   // (round K14b)
         L.numCareers = 2;
         L.careerSlot[0] = 0, L.careerLen[0] = 9000, L.career[0] = car[0];
         L.careerSlot[1] = 1, L.careerLen[1] = 8999, L.career[1] = car[1];
@@ -1262,9 +1263,11 @@ void TestInputLog(void)
               && R.careerLen[1] == 8999 && !memcmp(R.career[0], car[0], 9000) && !memcmp(R.career[1], car[1], 8999)
               && R.motion && R.frames && !memcmp(R.frames[1234].pad, fr[1234].pad, sizeof fr[0].pad),
               "input log: version 3's careers do not come back");
+        CHECK(!strcmp(R.test, L.test), "input log: the test knobs' line does not come back (%s)", R.test);
         fprintf(stderr, "[selftest] input log: two careers (9,000 and 8,999 bytes): the file %ld bytes\n", coded);
         PcInputLogFree(&R);
         L.numCareers = 0;
+        L.test[0] = 0;
     }
     // round RP1: a version 1 file (no motion hashes, no hash versions) still reads
     L.version = 1;
