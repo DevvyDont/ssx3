@@ -5699,6 +5699,106 @@
                 "saved_at"
               ]
             }
+          },
+          "career": {
+            "description": "Round K17 (0.10.0): the online career, null without one. An older hub omits it.",
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "created_at": {
+                    "$ref": "#/components/schemas/Time"
+                  },
+                  "updated_at": {
+                    "$ref": "#/components/schemas/Time"
+                  },
+                  "epoch": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "summary": {
+                    "type": "object",
+                    "description": "As the hub keeps it: each character's money, gear, medals and more.",
+                    "additionalProperties": true
+                  },
+                  "progress": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "board": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "integer"
+                        },
+                        "character": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "reached_at": {
+                          "$ref": "#/components/schemas/Time"
+                        }
+                      },
+                      "required": [
+                        "board",
+                        "value",
+                        "character",
+                        "reached_at"
+                      ]
+                    }
+                  },
+                  "saves": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "$ref": "#/components/schemas/Time"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "run_key": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "changes": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": true
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "kind",
+                        "run_key",
+                        "changes"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "created_at",
+                  "updated_at",
+                  "epoch",
+                  "summary",
+                  "progress",
+                  "saves"
+                ]
+              }
+            ]
           }
         },
         "required": [

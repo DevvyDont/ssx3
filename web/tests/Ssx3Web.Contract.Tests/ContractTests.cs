@@ -187,6 +187,7 @@ public sealed class ContractTests(ReadHub read, WriteHub write, CtmHub ctm)
         new("getAccountRecords", "GET", "/i/v1/accounts/1001/records", 200),
         new("listRuns", "GET", "/i/v1/runs?board=race-ara1", 200),
         new("getRace", "GET", "/i/v1/races/" + CareerRace, 200),
+        new("exportAccount", "GET", "/i/v1/accounts/1001/export", 200),    // round K17: with an online career
     ];
 
     /// <summary>The contract uses only its keyword subset, and every reference resolves.</summary>
@@ -259,6 +260,11 @@ public sealed class ContractTests(ReadHub read, WriteHub write, CtmHub ctm)
         Assert.Equal(["Kestrel", "Zephyr"], medals.GetProperty("rows").EnumerateArray()
             .Select(r => r.GetProperty("name").GetString()));
         Assert.True(medals.GetProperty("viewer_row").GetProperty("you").GetBoolean());
+        var career = (await ctm.CallAsync("GET", "/i/v1/accounts/1001/export")).Json!.Value.GetProperty("export")
+            .GetProperty("career");
+        Assert.Equal(JsonValueKind.Object, career.ValueKind);       // round K17: the data export holds the career
+        Assert.NotEmpty(career.GetProperty("summary").EnumerateObject());
+        Assert.NotEmpty(career.GetProperty("progress").EnumerateArray());
 
         Assert.Equal(404, (await read.CallAsync("GET", "/i/v1/progress")).Status);
         var plain = (await read.CallAsync("GET", "/i/v1/runs?board=race-ara1")).Json!.Value.GetProperty("items");
