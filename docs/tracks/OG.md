@@ -958,7 +958,7 @@ animations stay still. Addresses are SLUS_200.95's, read in a scratch disassembl
 | Tokyo Megaplex | Race, Showoff, Freeride | Race, Slopestyle (listed, not built: below), Free Ride |
 | Pipe Dream | Showoff, Freeride | Slopestyle, Free Ride |
 | Aloha Ice Jam | Race, Freeride | Race, Free Ride |
-| Untracked | Freeride | Free Ride |
+| Untracked | Freeride | Free Ride; since round BC1 the backcountry's Race and Jam too (section 37) |
 
   No Big Air (Big Air Dome, course 7, is not on the disc) and no Super Pipe: OG has no such kind of course.
 - **Slopestyle = OG's Showoff.** OG's Showoff rides the race's own .aip (the world loader's names: no other paths file,
@@ -3095,3 +3095,23 @@ its yaw at pitch 5 and at 60, fov 75. Frames and sheets stay local.)*
 - **Not done:** the D3D11 back end's frames (the user's launcher ran on this PC through the round). Tricky's courses
   use the same member and hook on D3D11 since round R4.
 - **Open:** the user's look at the four courses after the release's reconversion.
+
+## 37. Round BC1: Untracked's race and freestyle worlds (2026-12-22)
+
+- **The ask:** Untracked is a backcountry course (the user; online/MODES_ONLINE.md 29): Race, Jam, Showoff, Free Ride.
+  Its pack held the Free Ride world only (18.1: SSX (2000) offers it in Freeride alone).
+- **The converter:** the importer's `offers` gives the menu's modes, now `freestyle, rival, freeride` for Untracked
+  (`PORT_COURSES`, as SSX Tricky's Untracked in track_fe.py; every other course's stay SSX (2000)'s own table), and
+  `worlds` the worlds to compile (`rival` rides the race world). convert_pack.py and play.sh ask `worlds`.
+- **What changed:** over all 20 courses of both packs, converted by main's converter and by this one from the same
+  images, 19 content hashes are identical; Untracked's goes 68a5cb490e38 -> 0bf1275cef64 (its JSON, `_R` and `_S` new;
+  its `_F` byte-identical, so its Free Ride rides as before: a line in `REPLAYS_KEPT`, a 0.9.9 Free Ride's log MATCH). It
+  had no boards to carry. The converter's
+  version changes, so players' launchers convert both packs again once, and the box rebuilds its set.
+- **The data:** its race lines and AI paths were always there (14.1, 14.6). The course table's Showoff clock for it is
+  66,000 (660 s), unused by the game itself; the port's event runs SSX 3's 300 s (MODES_ONLINE.md 29.2).
+- **The start** (6): lanes 0 and 1 stand on the floor of an aircraft's hold, 6 m over the snow and 0.3-0.7 m from its
+  opening; lanes 2-5 are outside it on the snow's height (3 and 4 face back). So a 1v1 takes lanes 0 and 1, and more
+  riders stand between and behind them (MODES_ONLINE.md 29.3).
+- **The computers:** 5 of 5 reach the finish in four races (seeds 1-4), 16,000-23,700 race ticks (4:24 - 6:32 from GO);
+  the autopilot in about 19,000.

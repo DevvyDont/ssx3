@@ -2855,6 +2855,8 @@ clock it read from the course's IR (the manifest's `clock`, 1/100 s):
 - Not offered: Big Air (Trick Tutorial: TP's manifest says `bigair`; the online Big Air needs SSX 3's Big Air rules
   for an imported world, not checked), the head-to-head `rival` world (Tricky's Untracked and Pipedream), Quick Match
   (SSX 3's courses only: a tester without the packs would never be matched).
+  *(Round BC1, section 29: both Untracked now offer the backcountry's Race, Jam and Showoff, Trick Tutorial Big Air as
+  Jam and Showoff.)*
 - The Records: Race and Slopestyle boards per course and conversion (LEADERBOARDS.md 14); Free Ride none.
 
 ## 24. The transition between heats (round HS, 2026-12-12: a design for the user; nothing lands before the video)
@@ -3651,3 +3653,138 @@ riders' times moved with the human rider's.
   option the career's menus show (pc/net/pause.cpp lists them; fork issue #45).
 - A restart that comes after the human rider's finish is refused ("past the finish"), as offline's Restart is not in
   the results' menu online.
+
+## 29. Both Untracked courses as backcountry courses, Trick Tutorial as a Big Air course (round BC1, 2026-12-22; 0.9.11)
+
+The user's ask: SSX Tricky's and SSX (2000)'s Untracked are backcountry courses, as Happiness, Ruthless and The Throne
+are, and SSX Tricky's Trick Tutorial is a Big Air course, as Crow's Nest, Launch Time and Much-2-Much are: the same
+events by the same rules, online and in the Track Packs menu. The hub's half: HUB.md 88; the menu's: tracks/FE.md 4; the
+SSX (2000) converter's: tracks/OG.md 37.
+
+### 29.1 The kind of a course
+
+- **One table** in the game, `kCourseKinds` (pc/tracks/packs.cpp): `TRK_UNTRACK` and `OG_UNTRACK` backcountry,
+  `TRK_TRICK` Big Air; any other imported course is a race course (`PcPacksCourseKind`, by engine name). The hub's twin
+  is `PACK_KINDS` (its self-test compares the two). It is a table and not data because neither source game offers these
+  events there: Tricky's Untracked and SSX (2000)'s are Free Ride only, the Tutorial a lesson. A pack course's Jam and
+  Showoff used to mean Slopestyle everywhere; now its event comes from its kind (`PcHubPackType`, `track_event`).
+- **What asks the kind** (every place that tested 14-16, or that a pack's trick event is Slopestyle):
+
+| Where | Before | Now |
+|---|---|---|
+| pc/net/track.cpp `PcNetTrackCheck` | the freestyle world runs Slopestyle | the kind's event: Slopestyle, the backcountry's trick event (mode 6, event 5), Big Air (2 / 3); no Race on a Big Air course |
+| pc/net/format.cpp `ImportedClock` | the course's Showoff clock (0: untimed) | the event's clock (29.2) |
+| pc/net/format.cpp, freeride.cpp (the start places) | the gate's row on 14-16 | also a row on both Untracked (29.3) |
+| pc/net/announcer.cpp | no PA on 14-16 | `PcNetBackcountry`: both Untracked too (any event) |
+| pc/hub/hubrules.cpp, hublobby.cpp, hubload.cpp, hubvote.cpp | "Backcountry" and the AI riders' default off on 14-16 | `PcHubBackcountry`, `PcNetBackcountry`: both Untracked too |
+| pc/hub/hubtracks.cpp | every pack course of type Track Packs | its row's type is its kind's (the card's heading, its modes' events); the wire's stays `pack` |
+| pc/tracks/music.cpp | a pack event's songs are Snow Jam's list | the backcountry's or Big Air's list (Free Ride: as before) |
+| 14-16 only, unchanged | | the helicopter, the drop-in (dropin.cpp, race.cpp), the opening (intro.cpp), Free Ride's start points, the Marathon, CTM, Jam's pickups; no podium on either (podium.cpp) |
+
+### 29.2 The rules: SSX 3's, and what the source games have
+
+- **Race** (both Untracked): the online Race (mode 0, event 0), 2-6 humans, heats, contact, the AI riders off at first
+  and the host may turn them on (HUB.md 49.1). It rides the course's race world.
+- **The trick event** (both Untracked): SSX 3's Rival Points event (mode 6, event 5, `cGMRivalPointHandler`), as on
+  14-16: Jam (1-6, ghosts) and Showoff (1v1); the hub offers no contact version without a format on 14-16 either. One
+  clock of **300 s**, no checkpoints: simDB's value, the same in all three backcountry rows (14-16). *The source games' data:*
+  Tricky's course table has 0 for Untracked (no Showoff clock); SSX (2000)'s table has 660 s (66,000) at Untracked,
+  though its front end never offers Showoff there. Used: SSX 3's 300 s, as the user asked for SSX 3's rules.
+- **Big Air** (Trick Tutorial): mode 2, event 3 as Jam and Showoff, 2 heats by default. One clock of **60 s**: simDB's
+  value, the same in all three Big Air rows (8-10); Tricky's table has 0. A run ends at the finish or when the 60 s are
+  up (did not finish, 0 points), as SSX 3's. No goal or medal: 29.4.
+- **How the Tutorial feels against SSX 3's three:** about half as long. The autopilot reaches the finish 16 s after GO
+  (one ramp and a landing) against 27, 30 and 39 s at Launch Time, Crow's Nest and Much-2-Much; the 60 s clock never
+  matters there. A rider holding forward with a jump and a grab every 2.7 s scored 770-840 in a heat against 1,080-4,821
+  on SSX 3's.
+- **No drop-in** (`dropin` is never written for them): there is no helicopter. Every start is the sit-down countdown
+  start (pc/sitstart.cpp's `kCountdownCourses` names all three courses).
+
+### 29.3 The start places
+
+- **1v1 and two riders:** the course's own lanes: Tricky's centred lanes 2 and 3 (113 cm apart), SSX (2000)'s lanes 0
+  and 1 (214 cm).
+- **3-6 riders on an Untracked** (`PcNetPackRowSpawn`, format.cpp `kPackRows`): the course's six lanes can't hold them
+  (Tricky's stand as little as 21 cm apart, three of its freestyle lanes on one point; SSX (2000)'s lanes 2-5 hang
+  outside the aircraft, two of them facing back). As on 14-16, riders 0 and 1 take the two 1v1 spots and riders 2-5
+  places beside them, but not 250 cm outward: there is no room (the ground was measured on a 50-100 cm grid). Tricky's
+  race starts in an aircraft's hold 8 m wide, its trick event on the slope under it: one row, 120 cm apart. SSX (2000)'s
+  starts in a hold 5 m wide at its opening: two rows of three, 107 cm apart, the second 5 m behind the first (right
+  behind it a rider sat in the front row's camera).
+- **Trick Tutorial:** the course's own six lanes (180-187 cm apart).
+- **SSX (2000)'s riders in game modes 5 and 6** both stood on lane 0: `cRider::initAlways` names each rider's own point
+  on 14-16 only, one point for all anywhere else; Tricky's centred lanes hid it. `PcTracksStartLane` names them now.
+
+**The starts under `sit_start 2`** (the riders sit, the push at AI tick 131, control at 180, GO! drawn from 181; offline
+lockstep, `SSX3_SIT_TRACE`, no pad; every rider sits from the first frame, none bails or lands before GO):
+
+| Start | At GO (tick 180) | Then |
+|---|---|---|
+| Trick Tutorial, Big Air, 2 and 6 riders | 54-55 km/h on the snow, 9.3 m rolled | on the snow; the nearest two 180 cm apart |
+| Tricky's Untracked, the trick event, 2 and 6 | 46-48 km/h on the snow | on the snow; 99 cm (ghosts) |
+| Tricky's Untracked, Race, 2 and 6 (and the rival race) | 43-44 km/h, in a hop off the hold's edge (0.2 s, 0.4 m) with control | down again at ticks 185-189 at 43 km/h, no bail; then the hold's end, a jump of its own |
+| SSX (2000)'s Untracked, front row (2-6 riders) | 49-58 km/h, in the air with control | over the edge at ticks 132-139, landing at 197-206 (0.3-0.4 s after GO), a fall of 11 m along the slope, no bail |
+| ... back row (4-6 riders) | 24 km/h, still in the hold with control | over the edge at 182-185, landing at 248-251, 0.8 s after the front row |
+
+SSX (2000)'s Untracked so looks like SSX 3's own drop-in: out of an aircraft, GO! in the air. It keeps `sit_start 2` as
+every course (no value of its own); the user's to judge (the strips of the round's review folder).
+
+**Every heat and a Restart start as heat 1** (pc/sitstart.cpp `FreshGround`): round GS1c had seen a later heat's push
+leave the riders at 15.7 km/h, not 20.6. The rider's front was right; the ground motion's gain of focus took the push for
+a landing within 40 ticks of leaving the ground (`cGroundMotion::gainFocus`: the speed times 0.7), because the tick a
+rider last left the ground was still the last run's while the AI's tick starts at 0 again. The push clears that tick and
+the three other things a run leaves that the first steps read (the section last ridden, the held jump, the smoothed
+heading): heat 2 then rides heat 1's positions and speeds exactly to GO + 20. `sit_start 1` is unchanged: a whole
+Untracked jam with it, before and after, 0 of 14,230 ticks differ.
+
+### 29.4 Offline: the Track Packs menu
+
+- **Backcountry Race** (the course's "rival" mode, until now listed and greyed): SSX 3's rival race (mode 5, event 4,
+  `cGMRivalTimeHandler`): the player against Mac (Griff when the player rides Mac), retail's rules page, pre-event,
+  results and gold for a win. Tricky's Pipedream lists the mode too (the user's list of 2026-12-05), so its Rival
+  Challenge starts as well.
+- **Backcountry Jam** (its freestyle mode): Happiness Jam's rules since round T5F4 (tracks/FREESTYLE.md 8.1) on
+  Tricky's; now on SSX (2000)'s too.
+- **Big Air** (Trick Tutorial): one run alone against the 60 s clock; the best score is kept (pc/freestyle.txt, rule
+  `bigair`). SSX 3's single event ranks the rider against five simulated scores and gives the medals by them, from
+  simDB's row of each course: there is no such row for this course and Tricky has no Showoff medals for it either, so
+  there is no opponent, goal or medal (none was invented).
+- **Multi Play:** the two-player Slopestyle and Big Air take the event's clock too (hook `freestyle_multi`): location 22
+  has no row in simDB, so they had none.
+
+### 29.5 Older clients and old logs
+
+- **An older client never enters these events:** the hub lists them only for a client that says it has them, a start
+  with an older member is refused by name, and an older race server or client refuses the descriptor itself
+  (`PcNetTrackCheck`: a freestyle world takes a Slopestyle only) or its build (reason 2). HUB.md 88.2.
+- **Old logs:** no kept log or replay is on these events (they did not exist; Free Ride keeps none). Every other
+  course's events are untouched; SSX 3's backcountry is identical (29.6).
+
+### 29.6 Tests
+
+*(Linux -O2 unless said; the race through the hub: tools/online/hub_stub.py, its race server and headless clients on
+loopback, 35-85 ms and 8 ms jitter, the autopilot, or a pad script with a jump and a grab where points are needed.)*
+
+| Run | Result |
+|---|---|
+| Race, 2 humans, 2 heats | Tricky's: both heats home (13,515 / 14,273 and 27,774 / 28,184); SSX (2000)'s: 1,107 hashes each; 0 bad |
+| Race, 6 humans | SSX (2000)'s: all six home (15,661-19,621), 668 hashes each, 0 bad; Tricky's: five home (13,219-16,267), the sixth's autopilot stuck to the run's time-out, 1,918 hashes each, 0 bad |
+| Race, AI riders on | SSX (2000)'s, 1 human + 5 AI: 580 hashes, 0 bad; Tricky's, 2 + 4 AI: one human home, the other's autopilot stuck to the time-out |
+| The trick event: Jam with 3, Showoff | both courses: 566-616 hashes each, 0 bad; the 300 s clock ends a rider who has not finished; points on both boards |
+| Big Air: Jam with 3 and with 6, Showoff, 2 heats each | 105-133 hashes each, 0 bad; runs of both heats on the board |
+| A solo Restart (heat 1; Big Air also in heat 2) | all three courses and Crow's Nest: the match rides to its end, 185-1,248 hashes, 0 bad |
+| The boards | rows on all five (`race-tricky-62d32c80a8fb`: the kept hash's; `bcjam-tricky-...`, `race-ssx-0bf1275cef64`, `bcjam-ssx-...`, `bigair-tricky-6f5d7e077ea1`) |
+| inputlog_check, every kept log | MATCH (11 logs, their scores and times too); the replay viewer on a Big Air Showoff: 105 hashes, 0 differ |
+| Old logs | 0.9.9's Free Ride on both Untracked (SSX (2000)'s on its earlier conversion) and 0.9.10's on Tricky's: MATCH |
+| Rollback sync test (K 8, every 2nd tick mispredicted) | 0 failures: Tricky's Race (2 + 4 AI, 16,171 rollbacks), SSX (2000)'s Race with 6, Tricky's Jam with 3, SSX (2000)'s Showoff (9,171 each), Big Air with 6 over 2 heats (4,102) |
+| Windows -O2 = Linux -O2 | offline lockstep, 5 events on the 3 courses, 4,144-5,185 ticks: the simulation identical; a Windows client on the Linux race server (Big Air Showoff): PASS, 87 hashes, 120 rollbacks, 0 bad |
+| Unchanged courses (compare_runs, main against the round) | identical: Happiness's, The Throne's Race and Ruthless's Jam, Happiness's Showoff with their drop-ins, Crow's Nest's Showoff (the simulation); Garibaldi's and Mesa Blanca's Race, Snow Dream's and Pipedream's Slopestyle, Tricky's Untracked Free Ride |
+| The computers in the Race (1 human standing, 5 AI, seeds 1-4) | 5 of 5 finish on both: 13,560-25,380 race ticks on Tricky's, 15,960-23,700 on SSX (2000)'s. (Tricky's "3 of 6 finish", tracks/TRICKY.md, was a race that ended with its human.) The autopilot, a test bot, gets stuck on Tricky's now and then |
+| Offline from Track Packs | to their results: both Untracked's Backcountry Race (gold for a win) and Jam, Big Air, Pipedream's Rival Challenge; in Multi Play Big Air (60 s), Tricky's Untracked's Jam (300 s) and Race |
+| Gates | elf_check byte-identical; determinism audit, trap, ODR, ctor order (-O2, -O0) OK; pun, offset, abi, fmt, override at baseline; classic_check identical at -O2 and -O0; net_selftest PASSED, none skipped; the hub's self-test OK; the website's tests pass |
+
+- **Found here, older than this round:** after a solo Restart in the first heat of a match of 2 or more heats, the
+  player's game crashed at the next heat's load (a null screen in match.cpp `StPulse`) and the server's bot rode the
+  heat; the same at Crow's Nest on main (0.9.10 has it). The heat standings, still the UI's current state there and
+  being created again (mode 3), were not retired by the pre-event's push, so what lay over them never got a screen.
+  `StandingsRetire` retires them. After it: both heats the player's, Crow's Nest and Trick Tutorial.

@@ -5914,3 +5914,46 @@ flag) is in CTM3_TECH.md 11, K14's notes; two of its parts reach the hub:
   stand-in server and its chain (the first world at 14).
 - **Tests:** the career self-test (a new career's first world at 14, then the chain as before), the boards and
   backcountry suites, the other suites unchanged.
+
+## 88. BC1: pack courses that are backcountry or Big Air courses (round BC1, 2026-12-22; MODES_ONLINE.md 29; 0.9.11)
+
+### 88.1 What the hub offers
+
+- **`PACK_KINDS`** (tools/online/hub_stub.py): `TRK_UNTRACK` and `OG_UNTRACK` "backcountry", `TRK_TRICK` "bigair"; any
+  other pack course "pack". `pack_type(engine)` names the type whose events a course runs (`TYPE_EVENTS`): everything
+  that read `TYPE_EVENTS["pack"]` asks it (`track_event`, `pack_problem`, the boards, the vote's pool, Collector). The
+  game's twin is pc/tracks/packs.cpp `kCourseKinds`; the self-test compares them.
+- **The catalogue** (`pack_modes`): a backcountry course offers Race (its manifest's `rival` and a race world), Jam and
+  Showoff (its `freestyle`; no Showoff clock needed) and Free Ride; a Big Air course Jam, Showoff (its `bigair`) and
+  Free Ride. A race server without round BC1's mark (`PACK_KINDS_MARK`), or a pack set from before it (SSX (2000)'s
+  Untracked has only its Free Ride world there), leaves Free Ride alone.
+- **The descriptor:** location 22, path 2, the event's codes (Race 0 / 0, `bcjam` 6 / 5, `bigair` 2 / 3), the track line
+  with the race or freestyle world. No `dropin`.
+- **The rules** follow the event as on SSX 3's courses; the Race's AI riders start off (`is_backcountry`: 14-16 and both
+  Untracked). Every 2+ human match is rated and pays XP by its event, as before; replays and kept logs as any course's.
+- **Boards:** `race-<game>-<hash>` and `bcjam-<game>-<hash>` for each Untracked, `bigair-tricky-<hash>` for the
+  Tutorial. Their `type` is the kind ("backcountry", "bigair"), so the website groups them as SSX 3's; other pack boards
+  keep "". Recorded races' tracks carry it too (`track_json`), and the race page reads "Backcountry · Race" (the
+  website's one change: `AdminText.Event`).
+- **Matchmaking's vote:** both Untracked are in the pools SSX 3's backcountry is in (Race, and the Slopestyle tick), for
+  riders who all have the course, as every pack course. Trick Tutorial is left out: Big Air's pool stays SSX 3's courses.
+- **Collector** (RANKED.md 5.5: a run on every board of the packs you have) needs the five new boards too: a rider who
+  owns it loses it at the next event until they have ridden them. *(Not changed; the user's call.)*
+
+### 88.2 Older clients (0.9.8 - 0.9.10)
+
+- A client with these events says so: `packkinds` in `X-SSX3-Features` (63.1's header).
+- Without it, `GET /v1/me`'s `tracks` shows the three courses with Free Ride only, as before.
+- In a lobby whose host picks one of the new events, the older member's row is marked `needs: "update"` (the word it
+  knows: it asks for the launcher's update, which updates the game), and the start is refused: 409, "NAME needs the
+  game's update for Untracked (Track Packs)." (`pack_need` "game", `need_wire`). Riders and spectators alike; the vote's
+  pool leaves the courses out for a match with one.
+- SSX (2000)'s Untracked has a new content hash (tracks/OG.md 37), so an older client reads "needs updating" on its Free
+  Ride too, until the launcher has updated the game and converted the pack again.
+
+### 88.3 Tests
+
+`packs_kinds_self_test` (in the packs' self-test; the made-up pack set now has both Untracked and the Tutorial as the
+converter writes them): the twin table, the mark and the feature in the game's sources; each mode's event; what runs and
+what is refused; the defaults; an older client's catalogue, mark, refusals and its Free Ride start; the descriptors; the
+boards; the vote's pools; an older race server's catalogue. The races through the hub: MODES_ONLINE.md 29.6.

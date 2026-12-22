@@ -119,8 +119,8 @@ Merquery City, Tokyo Megaplex, Pipe Dream, Aloha Ice Jam, Untracked).
 |---|---|---|---|---|
 | Race | `_R` | 0 / 0 | starts | the race path the T0-T5 rounds run |
 | Freestyle | `_S` | 1 / 1 (Untracked: 6 / 5) | starts | since round T5F (FREESTYLE.md): solo slopestyle through My Rules' slopestyle page, Showoff's clock, time gates as checkpoints, the gems, Megaplex's laps; results with the rider alone. Round T5F4 (FREESTYLE.md 8): the medal by points from Tricky's thresholds, the bests in pc/freestyle.txt, the pre-event's goal and clock; a course with no Showoff clock (Untracked) runs SSX 3's Happiness Jam (game mode 6, event 5: 1v1 against Mac, 300 s, retail's screens) |
-| Big Air | `_S` | 2 / 3 | listed, disabled | not built for imported worlds |
-| Rival Challenge (`kT_TITLERivalChallenge`) | `_R` | 0 / 4 | listed, disabled | the 1v1 race's rival setup is not proven |
+| Big Air | `_S` | 2 / 3 | starts | since round BC1 (online/MODES_ONLINE.md 29.4): alone, SSX 3's 60 s Big Air clock, the best score kept; no opponent, goal or medal (no data for them) |
+| Rival Challenge (`kT_TITLERivalChallenge`) | `_R` | 5 / 4 | starts | since round BC1: SSX 3's rival race (`cGMRivalTimeHandler`) against Mac (Griff when the player rides Mac), retail's rules page, pre-event, results and gold for a win; on both Untracked it reads "Backcountry Race" |
 | Free Ride | `_F` | 4 / 12 | starts | free ride through 22 (T0C); the menu skips My Rules (§2). A standalone event since FR1 (FREERIDE.md): the points challenge's HUD, finish overlay and results (time, points, Restart, Quit), the single events' pause menu, the race music past its intro, Quit back to Track Packs |
 
 **Tricky's per-course mode list.** The tracks list the manifest's modes (race, freestyle, freeride for every course).
@@ -147,6 +147,13 @@ Untracked (free ride only), Pipedream (freestyle and free ride) and Trick Tutori
 
 The 1v1 race keeps SSX 3's own text, "Rival Challenge" (`kT_TITLERivalChallenge`).
 
+**Round BC1 (the user, 2026-12-22):** both games' Untracked are backcountry courses and Trick Tutorial a Big Air course
+(pc/tracks/packs.cpp `kCourseKinds`, `PcPacksCourseKind`; online/MODES_ONLINE.md 29). In the menu both Untracked stand
+under a **Backcountry** heading, their modes named "Backcountry Jam", "Backcountry Race" and "Free Ride"
+(`PcPacksTrackModeLabel`), Trick Tutorial under Big Air; the Mode filter keeps the modes' own names (Slopestyle finds
+Untracked's Jam, Rival Challenge its Race). SSX (2000)'s Untracked has the three modes too (OG.md 37). A quit Big Air
+comes back to this menu as a Slopestyle does; a rival race leaves to the title, as a race.
+
 ## 5. Checks (round FE2, win32 -O2, hidden, lockstep, 2026-12-05)
 
 Builds at fork 622339d4 + FE2 (win32 and Linux, -O2). Mounts: the 11 converted Tricky courses plus their JSON /
@@ -172,7 +179,8 @@ SSH (Tricky's text and pictures from the user's disc). Frames for the user: revi
 1. **Tricky's per-course modes** (§4): no table; every course lists race, freestyle and free ride. The user's checks
    (Trick Tutorial: its lesson only; Pipedream: Freestyle and the 1v1 race) need either a rule from the user, written
    into track_fe.py's modes, or more reverse engineering of Tricky's front end code.
-2. **Freestyle, Big Air, Rival Challenge** are listed and disabled until their events run on imported worlds.
+2. ~~**Freestyle, Big Air, Rival Challenge** are listed and disabled until their events run on imported worlds.~~
+   Freestyle since round T5F, Big Air and the Rival Challenge since round BC1.
 3. **Free Ride skips My Rules**, and Bragging Rights in Multi Play (no rules exist for it). Its end, HUD and music:
    FREERIDE.md (round FR1); its open items there.
 4. **Select Peak's picture** stays the mountain while Track Packs is focused. A course picture there needs a picture
