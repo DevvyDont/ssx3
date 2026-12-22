@@ -89,6 +89,12 @@ int PcCtmCoopHudEnd(void);
  *  (the game's table has the duo's sum and simulated riders). @return 0 at another event's end */
 int PcCtmCoopResultsOwn(int rider, int* points, int* place);
 int PcCtmCoopResultsScreen(struct cUIState* state);
+/** Round K16: a career's peak run: its riders' places set (the podium's, the results'); its results list's name, medals
+ *  and line. @return 1 when the event was one */
+void PcCtmRunPlaces(void);
+int PcCtmRunResultsScreen(struct cUIState* state);
+/** Round K16: a frame of the results, @p top the UI's top state: the list's medal icons kept on the players' rows. */
+void PcCtmCoopResultsFrame(const struct cUIState* top);
 
 #ifdef __cplusplus
 }

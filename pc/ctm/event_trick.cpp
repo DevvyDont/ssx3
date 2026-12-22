@@ -517,8 +517,11 @@ void TestScoresTick(cGame* game)
         sTest.offline++;
     sTest.was = state;
     const int replay = game->Replay ? game->Replay->State : 0;
-    if ((!sTest.n && !sTest.n1) || !riding || (replay > 0 && replay < 10) || !Handler() || !game->AI)
-        return;
+    const int e = cBENewRaceInterface_newRace.cGameEvent;
+    const int points = PcCtmEventOn() && (e == kGAMEEVENT_RIVALPOINTS || (e >= kGAMEEVENT_POINTS_PEAK1
+                                                                          && e <= kGAMEEVENT_POINTS_PEAK3));
+    if ((!sTest.n && !sTest.n1) || !riding || (replay > 0 && replay < 10) || !(Handler() || points) || !game->AI)
+        return;                                 // (round K16: the backcountry's points events too)
     const int heat = PcCtmEventOn() ? PcCtmEventHeat() : sTest.offline;    // (1-based; a segment's heat run)
     for (int k = 0; k < 2; k++) {
         const int n = k ? sTest.n1 : sTest.n;

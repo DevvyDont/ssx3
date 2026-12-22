@@ -1012,6 +1012,7 @@ bool cBERewardInterface::isMountainConquered(int iProfileIndex, int iCharacterID
     {
         total += cBEScoreInterface_getCurrentHighlightLevel(score, i);
     }
+    PC_HOOK(career_highlights, iProfileIndex, iCharacterID, &total); // PC: a co-op partner's own highlights (pc/ctm)
     return total >= 24;
 }
 #endif
@@ -2128,6 +2129,7 @@ extern "C" int cBEMissionInterface_getNumberCompletedMissionsOnPeakByChar(void* 
 int cBERewardInterface::getBigChallengesMedal(int iProfileIndex, int iCharacterID, int kind)
 {
     int completed = cBEMissionInterface_getNumberCompletedMissionsOnPeakByChar(cBE_getInterface_Fv(cBE_getBE(), 10), iProfileIndex, iCharacterID, kind);
+    PC_HOOK(career_missions_done, iProfileIndex, iCharacterID, kind, &completed); // PC: a co-op partner's own (pc/ctm)
     int* thresholds = gBigChallengesMedalLevel[kind];
     for (int i = 0; i < 4; i++)
     {
@@ -2882,6 +2884,7 @@ extern int gBigChallengesMedalLevel_2d[][4] __asm__("gBigChallengesMedalLevel");
 void cBERewardInterface::awardUserBigChallenge(int rider, int k)
 {
     int cur = cBEMissionInterface_getNumberCompletedMissionsOnPeak(cBE_getInterface_Fv(cBE_getBE(), 10), k);
+    PC_HOOK(career_missions_done, cBELibrary_getProfileIndex(rider), cBELibrary_getCharacterID(rider), k, &cur); // PC
     int* nextLimit = &gNextBigChallengesLimit[k];
     if (*nextLimit <= 0)
         return;

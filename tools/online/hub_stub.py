@@ -2679,6 +2679,19 @@ def ctl_command(line):
             k = w[1].partition("=")[0]
             ARGS.ctm_server_env[:] = [x for x in ARGS.ctm_server_env if x.partition("=")[0] != k] + [w[1]]
         return f"ctm-env: {' '.join(ARGS.ctm_server_env) or 'none'}"
+    if w[0] == "ctm-career" and CTM is not None and not ARGS.alpha and len(w) == 3:     # round K16 (tests): an account
+        acc, why = find_one(w[1])               # without a career starts on a career file's (ctm-career RIDER FILE)
+        if acc is None:
+            return f"ctm-career: {why}"
+        if CTM.store.meta("career_totals") is None:     # (the summary's completion: the new career job's totals)
+            st = os.stat(ARGS.exe)
+            ctm_new_career_job(f"{st.st_size}:{int(st.st_mtime)}")
+        try:
+            with open(w[2], "rb") as f:
+                row = CTM.store.create(acc.id, f.read(1 << 20), RECORDS.epoch if RECORDS is not None else "-")
+        except (OSError, ValueError) as e:
+            return f"ctm-career: {e}"
+        return f"ctm-career: {acc.name}: {row['hash'][:12]}" if row else f"ctm-career: {acc.name} has one"
     return f"unknown command {line!r} (help: the commands)"
 
 
@@ -2952,6 +2965,12 @@ def auth_tick():
                     del book[k]
 
 
+def account_lasts(a):
+    """Whether account A goes into the state files: not a test name's (auth/dev), but with --keep-runs (round K16,
+    tests: a client of such a name plays on after the hub's restart, with nothing in Windows Credential Manager)."""
+    return a.provider != "dev" or ARGS.keep_runs
+
+
 def save_state():
     """--state FILE: accounts, names, Riders lists, identity hashes and the live families' hashes (0600, atomic)."""
     if not ARGS or not ARGS.state:
@@ -2963,7 +2982,7 @@ def save_state():
                           "discord_id": a.discord_id, "discord_name": a.discord_name, "created": a.created,
                           "banned": a.banned, "invite": a.invite, "prefs": a.prefs,
                           **({"notice": a.notice} if a.notice else {})}     # round K7 (an older hub ignores it)
-                         for a in S.accounts.values() if a.provider != "dev"],
+                         for a in S.accounts.values() if account_lasts(a)],
             "identities": [[k, a.id] for k, a in S.identities.items()],
             "families": [{"id": f.id, "account": f.acc.id, "device": f.device, "current": f.current,
                           "spent": f.spent, "expires": f.expires, "created": f.created, "used": f.used}
@@ -12832,7 +12851,7 @@ def social_expire(wall):
 
 def social_data():
     """The social file's content (accounts that last: not the test names of auth/dev)."""
-    keep = {a.id for a in S.accounts.values() if a.provider != "dev"}
+    keep = {a.id for a in S.accounts.values() if account_lasts(a)}
     return {"version": SOCIAL_VERSION,
             "friends": sorted([a, b, since] for a, m in S.friends.items() for b, since in m.items()
                               if a < b and a in keep and b in keep),
@@ -22556,6 +22575,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 S.next_id += 1
                 S.accounts[acc.id] = acc
                 log(f"account {acc.id}: {acc.name}")
+                if ARGS.keep_runs:
+                    save_state()                    # (round K16: account_lasts)
             for k in [k for k, (a, _, _) in S.tokens.items() if a is acc]:
                 del S.tokens[k]                     # one test sign-in at a time per name, as before
             if body.get("boot"):                    # round HL (fork issue #6): the game's first sign-in
@@ -26379,7 +26400,8 @@ def main():
     ap.add_argument("--ctm-event-exit", type=int, default=CTM_EVENT_EXIT, metavar="START",
                     help="round K4: the world's start point after an event at its course (-2: its bottom)")
     ap.add_argument("--keep-runs", action="store_true",
-                    help="tests (round K15): the last run's race folders stay at the start, as with --alpha")
+                    help="tests (round K15): the last run's race folders stay at the start, as with --alpha; "
+                         "round K16: the test names' accounts (auth/dev) too")
     ap.add_argument("--ctm-server-env", action="append", default=[], metavar="KIND:K=V",
                     help="round K4 (tests): K=V in the CTM servers' environment, KIND world, event or all")
     ap.add_argument("--code", help="the first lobby's code (tests)")

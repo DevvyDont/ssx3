@@ -251,6 +251,12 @@ enum { kPcUiRiders = 10 };      ///< the riders with a portrait: character ids 0
  */
 int PcUiPortrait(int character, float uv[4]);
 /**
+ * Round K16: the face of cheat character @p cheat (the reward database's ids, 10 Brodi .. 29 Far East Myth), as the
+ * game's cheat character menu shows it (100 x 128, FE_1.SSH's CharsOnline pages), read when first asked for into one of
+ * five slots. @return 1 with its atlas rect in @p uv, else 0
+ */
+int PcUiFace(int cheat, float uv[4]);
+/**
  * Round UX4: the course picture of SSX 3 location @p location (eBELocationID 0 .. 16: COURSPIC.BIG's `<code>.ssh`,
  * 256 x 256), read when first asked for into one of eight slots. @return 1 with its atlas rect in @p uv, else 0
  */

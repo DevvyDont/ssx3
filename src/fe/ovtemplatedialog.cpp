@@ -220,6 +220,7 @@ extern "C" void cOVStateManager_gotoOverlay(int mode)
                 state = cOVStateManager_getResultsOverlay(kind, type);
             }
         }
+        PC_HOOK(career_rewards, kind, type, &state); // PC: an online career's event: this rider's awards (pc/ctm)
         int z = !isKind_A8F8(kind, 6) && !isKind_A8F8(kind, 7) && !isKind_A8F8(kind, 8) && !isKind_A8F8(kind, 9) &&
                 !isKind_A8F8(kind, 10) && !isKind_A8F8(kind, 11);
         if (z) cReplay_startAutoReplay(SSXApp->Game->Replay);

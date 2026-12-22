@@ -39,30 +39,41 @@
 #include "ai/rider.h"
 #include "be/bedbbolt.h"
 #include "be/bedbprofile.h"
+#include "be/beintnewrace.h"
 #include "be/beintoption.h"
+#include "be/beintreward.h"
+#include "be/beuserawards.h"
 #include "fe/ovstatehud.h"
 #include "fe/textpictline.h"
 #include "main/game.h"
+#include "main/gamemode.h"
 #include "main/gameviewman.h"
 #include "main/ssxapp.h"
 #include "render/font.h"
 #include "render/graphicsman.h"
+#include "ui/uiengine.h"
 #include "ui/uistate.h"
+#include "ui/uistatestack.h"
 #include "ui/uitext.h"
 #pragma clang diagnostic pop
 
 #include "../../host/plat/hostlog.h"
 #include "../net/race.h"
 #include "../net/viewer.h"
+#include "coop.h"
 #include "coophud.h"
 #include "ctm.h"
 #include "coopmission.h"
 #include "event.h"
+#include "event_peak.h"
 #include "world.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" int PcNetSessionOn(void);                    // pc/net/netgame.cpp
 extern "C" int PcNetIsServer(void);
+extern "C" int cOVStateManager_pauseOverlayActive(void);
+extern int cGameModeMan_iRanking[];                     // main/gamemode: each rider's place (0-based)
+const char* PcHubCtmEventName(int location, int event); // pc/hub/hubctm.cpp (round K15)
 extern "C" int PcNetConfirmedTick(void);                // an online client's confirmed tick (else INT_MAX)
 extern "C" int PcNetCardBegin(cOVStateHUD1P* h);        // pc/net/notice.cpp: the HUD's 2D pass (its 640 x 480 view)
 extern "C" void PcNetCardEnd(void);
@@ -98,6 +109,9 @@ const float kColW = 190.0f;         ///< its text's width at most: clear of the 
 const float kColScale = 0.85f;      ///< its text's scale: the message box's times this
 const float kColTop = 112.0f;       ///< its top: under the collectibles (a race's place) at the top left
 const float kHeatTop = 176.0f;      ///< a heat's card at the next heat's start: under the countdown's digit (y 100-150)
+const float kPausedX = 440.0f;      ///< round K16: the box beside the pause menu's rows (PausedDraw): its middle, its
+const float kPausedTop = 104.0f;    ///< top (the first row's), its text's width at most
+const float kPausedW = 220.0f;
 const float kFinishTop = 290.0f;    ///< at a heat's end: under the finish's text (elements 0x3A / 0x3B, 0x3F at 270)
 /// the button page's Cross and Triangle elements (host/gfx/prompts.cpp kSlotRect: texels of the 256 x 256 page)
 const float kCrossRect[4] = {56.5f, 123.5f, 76.5f, 142.5f};
@@ -133,6 +147,8 @@ struct HCfg {
 } sH;
 PcCtmCoopResult sEnd;           ///< the last co-op event's end on this machine (EndLines; PcCtmCoopEndSummary)
 int sEndValid;                  ///< sEnd holds it (cleared at the next segment's load)
+int sSoloMedal = -1;            ///< round K16: a solo career event's medal (the awards' list clears the game's)
+tUserAwardsData sEndAwards;     ///< round K16: the partner's awards log then (the host's is the game's own)
 
 const char* const kPlaceSuffix[7] = {"th", "st", "nd", "rd", "th", "th", "th"};
 
@@ -427,6 +443,28 @@ const char* DuoMedal(const PcCtmCoopResult& r)
     return r.medal[0] == r.medal[1] && MedalWord(r.medal[0]) ? MedalWord(r.medal[0]) : MedalWord(r.duoMedal + 1);
 }
 
+/** A peak run's places in its end @p r by the two riders' times or points (it holds the medal's tier as each one's
+ *  place: "2nd" for both with a silver). */
+void RunOrder(PcCtmCoopResult* r)
+{
+    PcRaceDesc d;
+    if (r->kind != kPcCtmCoopResultRun || !PcRaceGetDesc(&d))
+        return;
+    const unsigned int a = cGameModeMan::uiFinalScores[0], b = cGameModeMan::uiFinalScores[1];
+    const int first = d.gameEvent <= kGAMEEVENT_TIME_PEAK3 ? a <= b : a >= b;
+    r->place[0] = first ? 1 : 2;
+    r->place[1] = first ? 2 : 1;
+}
+
+/** The event's end @p r kept for the results after it (the module's own is over with the segment). */
+void KeepEnd(const PcCtmCoopResult& r)
+{
+    sEnd = r;
+    RunOrder(&sEnd);
+    sEndAwards = *PcCtmCoopAwardsLog();
+    sEndValid = 1;
+}
+
 /**
  * The event's end in three lines (the duo's medal; each career's place, medal and cash: K11's numbers from
  * PcCtmEventCoopResult, any event kind) once the event's last heat is over and its end confirmed. @return 3, 0: none
@@ -436,8 +474,8 @@ int EndLines(char l[3][72])
     PcCtmCoopResult r;
     if (!PcCtmEventCoopResult(&r) || !r.last || !r.over || PcNetConfirmedTick() < r.endTick)
         return 0;
-    sEnd = r;                                   // (the results screen's, after the race: PcCtmCoopEndSummary)
-    sEndValid = 1;
+    KeepEnd(r);                                 // (the results screen's, after the race: PcCtmCoopEndSummary)
+    r = sEnd;
     const char* medal = DuoMedal(r);
     if (r.kind == kPcCtmCoopResultDuel)         // round K11b: a duel has no duo medal (each its own, below)
         snprintf(l[0], sizeof l[0], "%s   Duel", HeatName(r.heat));
@@ -557,6 +595,32 @@ void SegmentNotice(int view)
     }
 }
 
+/**
+ * Round K16: the pause menu stands over the HUD's left (the notices were drawn over its rows): the notices wait, and
+ * beside the rows stands what the player at the menu should know: that the world stands still (both players paused;
+ * with one paused it runs on under the menu), or what the partner asks (its answer is the pad's in the game, so
+ * without its buttons). Nothing over the map.
+ */
+void PausedDraw(cOVStateHUD1P* h)
+{
+    static char kPauseMenu[] = "cOVTemplate_PauseMenu";
+    cUIEngine* ui = SSXApp && SSXApp->Game ? SSXApp->Game->UI : 0;
+    const cUIState* top = ui ? (const cUIState*)ui->mStateStack.getCurrentState() : 0;
+    if (!PcCtmCoop() || !top || top->mHashName != GetHashValue32(kPauseMenu))
+        return;
+    char text[72] = "", buttons[96];
+    if (PcCtmPauseHolds())
+        snprintf(text, sizeof text, "Both paused");
+    else if (!PcCtmGateCard(text, (int)sizeof text, buttons, (int)sizeof buttons)
+             && !PcCtmMissionCard(text, (int)sizeof text, buttons, (int)sizeof buttons))
+        return;
+    if (!text[0] || !PcNetCardBegin(h))
+        return;
+    const char* lines[1] = {text};
+    Box(h, lines, 1, 0, kPausedX, kPausedTop, 0, 1.0f, kColScale, kPausedW);
+    PcNetCardEnd();
+}
+
 } // namespace
 
 extern "C" void PcCtmNotice(int kind, int key, int tick, const char* text)
@@ -614,10 +678,8 @@ extern "C" int PcCtmOutfitText(const unsigned char* rec, int character, char* ou
 extern "C" int PcCtmCoopHudEnd(void)
 {
     PcCtmCoopResult r;
-    if (!sEndValid && PcCtmEventCoopResult(&r) && r.last && r.over) {
-        sEnd = r;
-        sEndValid = 1;
-    }
+    if (!sEndValid && PcCtmEventCoopResult(&r) && r.last && r.over)
+        KeepEnd(r);
     return sEndValid;
 }
 
@@ -641,10 +703,76 @@ extern "C" int PcCtmCoopEndSummary(char* duo, int duoSize, int place[2], char me
 // round K15: the game's results list (cOVState_FINAL_STANDINGS) after a co-op event's end; strings and calls the game's
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIState_hideObjSafe(void* state, char* name);
+extern "C" void cUIState_showObjSafe(void* state, char* name);
+extern "C" void cUIIcon_setTextureByHashValue(void* self, int hash);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_gold[], str_silver[], str_bronze[], str_helptext_b[];
+extern char str_gold[], str_silver[], str_bronze[], str_helptext_b[], str_title_b[], str_kT_OVRFinalResults[];
 extern char str_kT_HELPCongratWonChal[], str_kT_OVRHELPSorryLose[], str_kT_OVRCongratulationsPlatinum[];
 extern char str_kT_OVRCongratulationsGold[], str_kT_OVRCongratulationsSilver[], str_kT_OVRCongratulationsBronze[];
+
+// round K16: the awards an event gave (cOVState_REWARDS: the cash, a new jacket, a trophy, the Peak 2 pass), which the
+// game lists before the results; online the list came only when no record was set, with both careers' awards in it
+extern cBEUserAwards cBELibrary_userAwards;
+extern "C" int cOVStateManager_getResultsOverlay(int currentGameEvent, int currentHeat);
+extern "C" void PcCtmRunPlaces(void);                   // (below)
+
+namespace {
+
+/** This machine's rider's awards after a career's event: the log, the cash and the medal (its own in co-op). @return
+ *  the log, or null (not a career's event) */
+const cBEUserAwards* OwnAwards(int* cash, int* medal, int* rider)
+{
+    static cBEUserAwards partner;           // (the bit arrays its constructor points at are its own)
+    PcRaceDesc d;
+    if (!PcRaceGetDesc(&d) || !d.ctm.on || d.fr.on || !cBERewardInterface_instance)
+        return 0;
+    *rider = 0;
+    *cash = (int)cBERewardInterface_instance->mLastEventCashReward;
+    *medal = cBERewardInterface_instance->mLastEventMedal;
+    if (d.ctm.on != 2)
+        return &cBELibrary_userAwards;
+    if (!PcCtmCoopHudEnd())
+        return 0;
+    *rider = PcNetViewRider() == 1 ? 1 : 0;
+    *cash = (int)sEnd.cash[*rider];
+    *medal = sEnd.medal[*rider];
+    if (!*rider)
+        return &cBELibrary_userAwards;
+    partner.mAwards = sEndAwards;
+    return &partner;
+}
+
+} // namespace
+
+/**
+ * career_rewards (cOVStateManager_gotoOverlay, an event's end; pc_hook.h): the overlay after an online career's event:
+ * the awards' list when this rider was given anything, as offline (there the records screen comes first, which online
+ * leaves out), else the results.
+ */
+extern "C" void PcHook_career_rewards(int kind, int heat, int* state)
+{
+    int cash, medal, rider;
+    cBEUserAwards* log = const_cast<cBEUserAwards*>(OwnAwards(&cash, &medal, &rider));
+    if (!log || PcNetIsServer())
+        return;
+    sSoloMedal = medal;
+    PcCtmRunPlaces();                       // (no podium came before: the results' places)
+    const int n = log->getTotalNumAwards();
+    *state = n > 0 || cash != 0 ? kOVSTATE_REWARDS : cOVStateManager_getResultsOverlay(kind, heat);
+    HostLog("ctm", "results: %d award(s) and $%d for this rider: %s", n, cash, *state == kOVSTATE_REWARDS
+            ? "the awards' list first" : "the results");
+}
+
+/** career_rewards_list (cOVState_REWARDS_checkRewardList, host/drafts; pc_hook.h): the list is this rider's. */
+extern "C" void PcHook_career_rewards_list(void** log, int* cash, int* medal, int* rider)
+{
+    int c, m, r;
+    const cBEUserAwards* own = OwnAwards(&c, &m, &r);
+    if (!own)
+        return;
+    *log = const_cast<cBEUserAwards*>(own);
+    *cash = c, *medal = m, *rider = r;
+}
 
 extern "C" int PcCtmCoopResultsDuo(void)
 {
@@ -668,6 +796,147 @@ extern "C" int PcCtmCoopResultsRows(int* count)
     return 1;
 }
 
+namespace {
+
+/** The results list's line for medal @p medal (the record's; none: the game's for a loss). */
+char* MedalLine(int medal)
+{
+    return medal == 0 ? str_kT_OVRCongratulationsPlatinum : medal == 1 ? str_kT_OVRCongratulationsGold
+           : medal == 2 ? str_kT_OVRCongratulationsSilver : medal == 3 ? str_kT_OVRCongratulationsBronze
+           : str_kT_OVRHELPSorryLose;
+}
+
+/** Round K16: the results list's medal icons ("gold", "silver", "bronze": one each, on the first three rows). */
+struct ListIcons {
+    cUIState* state;                ///< the list they were set for
+    cUIThing* thing[3];
+    int row[3];                     ///< the row each one goes to (0-based; its own: where the screen has it)
+    float step;                     ///< a row's height (0: not known yet)
+} sIcons;
+
+/** Puts the icons that left their own rows on the rows they mark, by one that did not (every frame: the screen's
+ *  "TransitionIn" moves the things it has). */
+void PlaceListIcons()
+{
+    ListIcons& s = sIcons;
+    int own = 0;
+    while (own < 3 && s.row[own] != own)
+        own++;
+    for (int i = 0; i < 3 && own < 3; i++)
+        if (s.row[i] != i) {
+            s.thing[i]->mPosition.x = s.thing[own]->mPosition.x;
+            s.thing[i]->mPosition.y = s.thing[own]->mPosition.y + s.step * (float)(s.row[i] - own);
+        }
+}
+
+/**
+ * Round K16: the rows @p place (1 .. ; @p n of them) of the results list @p state wear their career's medal @p medals: a
+ * row among the first three by its own icon, another by one no player's row needs; the picture is the medal's (the
+ * game's own by name, as it shows a platinum).
+ */
+void MedalIcons(cUIState* state, int n, const int* place, const int* medals)
+{
+    static char kPlatinum[] = "platinum";
+    char* const icon[3] = {str_gold, str_silver, str_bronze};
+    char* const texture[4] = {kPlatinum, str_gold, str_silver, str_bronze};     // (the record's medals, 0 platinum)
+    ListIcons& s = sIcons;
+    s.state = 0;
+    int used[3] = {0, 0, 0};
+    for (int i = 0; i < 3; i++) {
+        cUIState_hideObjSafe(state, icon[i]);
+        s.thing[i] = cUIScreen_getObjectByHashName(state->mpScreen, GetHashValue32(icon[i]));
+        s.row[i] = i;
+        if (!s.thing[i])
+            return;
+    }
+    s.step = s.thing[1]->mPosition.y - s.thing[0]->mPosition.y;
+    for (int pass = 0; pass < 2; pass++)            // (the rows with an icon of their own first)
+        for (int k = 0; k < n; k++) {
+            const int row = place[k] - 1, medal = medals[k];
+            if (medal < 0 || medal > 3 || row < 0 || (row < 3) != (pass == 0))
+                continue;
+            int i = row;
+            if (pass)
+                for (i = 2; i > 0 && used[i]; i--) {
+                }
+            used[i] = 1;
+            s.row[i] = row;
+            cUIIcon_setTextureByHashValue(s.thing[i], GetHashValue32(texture[medal]));
+            cUIState_showObjSafe(state, icon[i]);
+        }
+    s.state = state;
+    PlaceListIcons();
+}
+
+} // namespace
+
+/** The career's peak run (events 6-11) this descriptor race is. @return 1 with its descriptor in @p d */
+static int CareerRun(PcRaceDesc* d)
+{
+    return PcRaceGetDesc(d) && d->ctm.on && !d->fr.on && PcCtmPeakKindOf(d->gameEvent) == kPcCtmPeakRun;
+}
+
+/**
+ * Round K16: a career's peak run ranks nobody (the handler grades each rider against the goal), so what lists its riders
+ * after it (the podium, the results, the hub's screen) read places that were never set: their places by their time or
+ * points, once the event is over (a client's presentation).
+ */
+extern "C" void PcCtmRunPlaces(void)
+{
+    PcRaceDesc d;
+    cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
+    if (!CareerRun(&d) || !gm || PcNetIsServer())
+        return;
+    if (d.gameEvent <= kGAMEEVENT_TIME_PEAK3)
+        gm->sortTimes(d.humans);
+    else
+        gm->sortScores(d.humans);
+}
+
+/**
+ * Round K16: the results of a career's peak run (the final standings: the game's own peak screen offers Transport and
+ * Restart, which online can't take): the run's name as the career has it, each player's row with its career's medal (it
+ * went by place: the first gold, the second silver), and the line under it by this rider's medal.
+ * @return 1 when it was one
+ */
+extern "C" int PcCtmRunResultsScreen(struct cUIState* state)
+{
+    static char kTrackEvent[] = "track_event";
+    PcRaceDesc d;
+    if (!state || !state->mpScreen || !CareerRun(&d))
+        return 0;
+    int place[2] = {1, 0}, medal[2] = {sSoloMedal, -1}, mine = sSoloMedal;
+    if (d.ctm.on == 2) {
+        if (!PcCtmCoopHudEnd())
+            return 0;
+        for (int k = 0; k < 2; k++)
+            place[k] = cGameModeMan_iRanking[k] + 1, medal[k] = sEnd.medal[k];
+        mine = medal[PcNetViewRider() == 1 ? 1 : 0];
+    }
+    MedalIcons(state, d.ctm.on == 2 ? 2 : 1, place, medal);
+    cUIThing* ev = cUIScreen_getObjectByHashName(state->mpScreen, GetHashValue32(kTrackEvent));
+    if (ev)
+        ((cUIText*)ev)->setAsciiString(PcHubCtmEventName(d.location, d.gameEvent));
+    cUIThing* title = cUIScreen_getObjectByHashName(state->mpScreen, GetHashValue32(str_title_b));
+    if (title)                              // (a Marathon run's reads Multi Play Results)
+        ((cUIText*)title)->setUnicodeStringByID(GetHashValue32(str_kT_OVRFinalResults));
+    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(state->mpScreen, GetHashValue32(str_helptext_b));
+    if (text) {
+        text->setVisible(1);
+        text->setUnicodeStringByID(GetHashValue32(MedalLine(mine)));
+    }
+    HostLog("ctm", "results: the run's list: this rider's medal %s", MedalWord(mine) ? MedalWord(mine) : "none");
+    return 1;
+}
+
+extern "C" void PcCtmCoopResultsFrame(const struct cUIState* top)
+{
+    if (sIcons.state && top == sIcons.state)
+        PlaceListIcons();
+    else
+        sIcons.state = 0;                   // (the list is gone, its things with it)
+}
+
 extern "C" int PcCtmCoopResultsScreen(struct cUIState* state)
 {
     if (!state || !state->mpScreen || !PcCtmCoopHudEnd() || sEnd.kind == kPcCtmCoopResultRun)
@@ -679,14 +948,9 @@ extern "C" int PcCtmCoopResultsScreen(struct cUIState* state)
     char* line = str_kT_OVRHELPSorryLose;
     if (duel || rival)
         line = medal == 0 || medal == 1 ? str_kT_HELPCongratWonChal : str_kT_OVRHELPSorryLose;
-    else if (medal >= 0 && medal < 4)
-        line = medal == 0 ? str_kT_OVRCongratulationsPlatinum : medal == 1 ? str_kT_OVRCongratulationsGold
-               : medal == 2 ? str_kT_OVRCongratulationsSilver : str_kT_OVRCongratulationsBronze;
-    if (!duel) {                            // (the medal is the duo's, not a row's)
-        cUIState_hideObjSafe(state, str_gold);
-        cUIState_hideObjSafe(state, str_silver);
-        cUIState_hideObjSafe(state, str_bronze);
-    }
+    else
+        line = MedalLine(medal);
+    MedalIcons(state, 2, sEnd.place, sEnd.medal);
     cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(state->mpScreen, GetHashValue32(str_helptext_b));
     if (text)
         text->setUnicodeStringByID(GetHashValue32(line));
@@ -773,6 +1037,10 @@ extern "C" void PcCtmCoopHudDraw(struct cUIState* state)
     cOVStateHUD1P* h = (cOVStateHUD1P*)state;
     if (!h->mpFEFont)
         return;
+    if (cOVStateManager_pauseOverlayActive()) {
+        PausedDraw(h);
+        return;
+    }
     // the card: a co-op prompt (the world's gate ask or vote, a Big Challenge's offer), else a heat's results
     char title[2][72] = {"", ""}, buttons[96] = "", heat[3][72] = {"", "", ""};
     int cardLines = 0;

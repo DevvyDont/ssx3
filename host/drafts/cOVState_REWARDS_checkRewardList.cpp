@@ -1,3 +1,5 @@
+// Host (round K16): the log, cash, medal and rider are locals, which an online career replaces (career_rewards_list).
+#include "pc_hook.h"
 void* cBE_getInterface_Fv_raw(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBELibrary_getRiderIndex(int i);
 int cBELibrary_getCharacterID(int i);
@@ -56,6 +58,8 @@ extern "C" void cOVState_REWARDS_checkRewardList(void* self, int a1, int idx)
     void* iface = cBE_getInterface_Fv_raw(cBE_getBE(), 0xD);
     void* q = func_00158F20(iface);
     void* r = func_0015A478();
+    int cash = *(int*)((char*)iface + 0x10), medal = *(int*)((char*)iface + 0x14), rider = 0;
+    PC_HOOK(career_rewards_list, &q, &cash, &medal, &rider); // PC: an online career: this rider's (pc/ctm)
     int k = 0;
     int count = 0;
     int want = idx + 1;
@@ -63,9 +67,9 @@ extern "C" void cOVState_REWARDS_checkRewardList(void* self, int a1, int idx)
     unsigned short tmp[0x68];
     unsigned short tmp2[0x68];
     unsigned short tmp3[0x68];
-    if (func_0015A6F0(q) != 0 || *(void**)((char*)iface + 0x10) != 0) {
+    if (func_0015A6F0(q) != 0 || cash != 0) {
         func_00416210(buf, 0, 0x28);
-        if (*(void**)((char*)iface + 0x10) != 0) {
+        if (cash != 0) {
             count++;
             k++;
             if (want == count) {
@@ -74,7 +78,7 @@ extern "C" void cOVState_REWARDS_checkRewardList(void* self, int a1, int idx)
                     unsigned short* str = LocStr_F7B8(GetHashValue32(D_00470400));
                     strcpy1(t, str);
                 }
-                sprintf1(out, t, getDollarString(*(void**)((char*)iface + 0x10)));
+                sprintf1(out, t, getDollarString((void*)(long)cash));
                 return;
             }
         }
@@ -100,7 +104,7 @@ extern "C" void cOVState_REWARDS_checkRewardList(void* self, int a1, int idx)
                     if (n > 0) {
                         count++;
                         if (want == count) {
-                            int cid = cBELibrary_getCharacterID(cBELibrary_getRiderIndex(0));
+                            int cid = cBELibrary_getCharacterID(cBELibrary_getRiderIndex(rider));
                             int s = *(short*)((char*)q + 4);
                             char* m = (char*)func_0014BDB8_F7B8();
                             int e = func_0014D448(m, cid, s);
@@ -150,11 +154,7 @@ extern "C" void cOVState_REWARDS_checkRewardList(void* self, int a1, int idx)
             if (k != count) {
                 if (k == want) {
                     char* fmt = D_004A22A0;
-                    int v = -1;
-                    void* f = cBE_getInterface_Fv_raw(cBE_getBE(), 0xD);
-                    if (f)
-                        v = *(int*)((char*)f + 0x14);
-                    if ((unsigned)(i - 0x11) < 3 && v == 0) {
+                    if ((unsigned)(i - 0x11) < 3 && medal == 0) {
                         unsigned short* str = LocStr_F7B8(GetHashValue32(D_00470450));
                         sprintf2_F7B8(out, fmt, str);
                         return;

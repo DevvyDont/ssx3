@@ -1874,6 +1874,12 @@ void PcHubUpdate(void)
     TestStep();
 }
 
+void PcHubListen(void)
+{
+    Client& c = Get();
+    c.backend->pump(PcHubNowMs(), c);
+}
+
 int PcHubPoll(PcHubEvent* ev)
 {
     Client& c = Get();

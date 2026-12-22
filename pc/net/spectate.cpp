@@ -1171,7 +1171,8 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
         float c[3];
         for (int e = 0; e < 3; e++)
             c[e] = p[0] * (&m.row[0].x)[e] + p[1] * (&m.row[1].x)[e] + p[2] * (&m.row[2].x)[e] + (&m.row[3].x)[e];
-        if (ri == mark) {                       // round K13: beyond its tag's range or off the picture, the marker
+        if (ri == mark && !preRace) {           // round K13: beyond its tag's range or off the picture, the marker
+                                                // (round K16: not over a first visit's opening: "1.8 MI" beside it)
             const float z = c[2] < 1.0f ? 1.0f : c[2];
             const float mx = 320.0f + kx * c[0] / z;
             const float my = (224.0f - ky * (448.0f * 1.3333334f / 640.0f) * c[1] / z) * (480.0f / 448.0f);

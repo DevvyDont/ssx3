@@ -432,6 +432,7 @@ typedef struct PcRaceResultRow {
     int character;      ///< the character ridden (-1: not known)
     char guest[16];     ///< round K15: a computer rider that is a cheat character (a career's): its name ("Marty",
                         ///< `character` is the one it is built on), else ""
+    int cheat;          ///< round K16: its cheat character's id (PcUiFace's), else 0
 } PcRaceResultRow;
 
 /**

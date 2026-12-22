@@ -168,6 +168,7 @@ enum {
     kHoldSliceUs = 10000,       ///< a frame waits this long inside the hook before it is skipped (drawn, no tick)
     kNoticeAfterMs = 300,       ///< a hold this long shows the notice (shorter ones are hitches)
     kSilentMs = 500,            ///< nothing received for this long: the notice says the connection is lost
+    kGoneAskMs = 250,           ///< round K16: a hub session's link is lost: the service's news asked this often
     kSilentHeldMs = 2000,       ///< round K15: ... in a co-op career, whose server holds the world for an absent rider
                                 ///< and then says something once a second only
     kHeldSayMs = 1600,          ///< round K15: such a hold this long says whom it waits for (PcNetHeldForPartner)
@@ -249,6 +250,7 @@ struct Net {
     uint64_t holdNs;            ///< client: when the hold under way began (0: none)
     unsigned int holdSkips;     ///< client: frames skipped by the hold under way
     int notice;                 ///< client: the notice shown (0 none, 1 waiting, 2 connection lost)
+    uint64_t goneNs;            ///< round K16: client: when the lost link last asked for the service's news
     const char* resumePath;
     int snapRace;               ///< round N4: the race (PcRaceNumber) the snapshot fields below belong to
     int snapSeen;               ///< client: the session's hashGood as last seen (a snapshot is due at a new one)
@@ -2254,7 +2256,8 @@ int SnapResync(PcNetClient* c, struct cGame* game)
     return 1;
 }
 
-/** The on-screen notice of a hold (the performance overlay's notice line): @p kind 0 none, 1 waiting, 2 lost. */
+/** The on-screen notice of a hold (the performance overlay's notice line): @p kind 0 none, 1 waiting, 2 lost. Round
+ *  K16: a hub session draws it with the overlay only: RECONNECTING... tells a player. */
 void Notice(int kind)
 {
     static const char* const kText[] = {0, "WAITING FOR THE SERVER", "CONNECTION LOST - WAITING FOR THE SERVER"};
@@ -2262,7 +2265,7 @@ void Notice(int kind)
         return;
     }
     g.notice = kind;
-    PlatPerfSetNotice(kText[kind]);
+    PlatPerfSetNotice(!g.hub || PlatPerfOverlayOn() ? kText[kind] : NULL);
 }
 
 /** The hold under way ends at @p now (frames came, or it gave up): its time, the notice off. */
@@ -2363,6 +2366,18 @@ int Hold(PcNetClient* c, int t, uint64_t* now)
         // (round DC2: none at a settled end: its short wait ends in the podium, not in a lost connection)
         const bool coop = PcCtmOn() && PcCtmCoop();     // (round K15: "Waiting for <partner>" says it: coophud.cpp)
         Notice(*now - c->lastRecvNs >= (uint64_t)(coop ? kSilentHeldMs : kSilentMs) * 1000000ull ? 2 : coop ? 0 : 1);
+        if (g.notice == 2 && g.hub && *now - g.goneNs >= (uint64_t)kGoneAskMs * 1000000ull) {
+            // round K16: the link is lost and the service says the event (the career's segment) is over: its server
+            // is gone, so nothing will answer: out now, not RECONNECTING... until the session's 10 s of silence
+            g.goneNs = *now;
+            if (PcHubRaceGone()) {
+                fprintf(stderr, "[net] client: the service says it is over (the server silent for %u ms): giving up\n",
+                        (unsigned int)((*now - c->lastRecvNs) / 1000000ull));
+                c->state = kNetFailed;
+                EndHold(c, *now, "the server is gone");
+                return 0;
+            }
+        }
     }
     g.holdSkips++;
     PcRaceSkipFrame();
@@ -4153,6 +4168,7 @@ void ResetForHub()
     g.holdNs = 0;
     g.holdSkips = 0;
     g.notice = 0;
+    g.goneNs = 0;
     g.quit = 0;
     g.failNs = 0;
     g.failText[0] = 0;

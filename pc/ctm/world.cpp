@@ -415,6 +415,38 @@ void ApplyPartnerLocation(int loc)
 
 } // namespace
 
+extern "C" void PcNetFreeRideStartAgain(struct cGame* game, int rider);     // pc/net/freeride.cpp
+extern "C" int PcNetFreeRideSpawnOf(int rider, float* xy);
+extern "C" int PcCtmRiderPlace(int rider, float* xyz);                      // (below)
+
+/**
+ * Round K16: a first visit opens with the game's scripts (a new career's first ride: 15 s of helicopter), which hold
+ * and place one rider, the career's own: rider 0. The partner stood free on its start all that time and slid off: two
+ * new players began their first ride together 280 m apart. Once the scripts have put the host on its start (before
+ * that it stands wherever they need it), or at the first shared tick at the latest (@p start), a partner far from it
+ * starts as the host does (cRider::initAlways: its own record's drop-off, or its place beside the host's). Before the
+ * race's ticks every machine runs the same ones, so the place is the same everywhere.
+ */
+extern "C" void PcCtmPartnerPlace(struct cGame* game, int start)
+{
+    if (!PcCtmWorldOn() || !game || !game->AI || game->AI->NumberOfRidersAllocated < 2)
+        return;
+    const float kApart = 1500.0f;           // (cm; the starts stand 250 to 330 apart)
+    float a[3], b[3], s[2];
+    if (!PcCtmRiderPlace(0, a) || !PcCtmRiderPlace(1, b))
+        return;
+    const float dx = a[0] - b[0], dy = a[1] - b[1];
+    if (dx * dx + dy * dy <= kApart * kApart)
+        return;
+    if (!start && (!PcNetFreeRideSpawnOf(0, s) || (a[0] - s[0]) * (a[0] - s[0]) + (a[1] - s[1]) * (a[1] - s[1])
+                                                      > 0.25f * kApart * kApart))
+        return;                             // (the host is still in the opening)
+    PcNetFreeRideStartAgain(game, 1);
+    if (First())
+        HostLog("ctm", "co-op: the partner rode off during the opening (%.0f from the host): put back at the start",
+                __builtin_sqrtf(dx * dx + dy * dy));
+}
+
 extern "C" void PcCtmPartnerStart(int loc)
 {
     if (loc < 0 || loc >= kLocations)

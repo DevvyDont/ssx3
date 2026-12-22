@@ -36,6 +36,7 @@
 #include "ai/player.h"
 #include "ai/rider.h"
 #include "be/bedbprofile.h"
+#include "be/beintmission.h"
 #include "be/beintnewrace.h"
 #include "be/beintplayer.h"
 #include "be/beintreward.h"
@@ -58,12 +59,15 @@
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" unsigned long long PlatNetNowNs(void);       // host/plat/udp.h
 extern "C" int PlatInputFrame(void);                    // host/plat/input.h: the last sample's pad frame
+extern "C" int PcNetIsServer(void);         // pc/net/netgame.cpp
 extern "C" int PcNetConfirmedTick(void);    // pc/net/netgame.cpp: an online client's confirmed tick (else INT_MAX)
 extern "C" void PcRaceHeatEndSign(struct cGame* game);  // pc/net/race.cpp
 extern "C" int PcRaceCareerHeatRestart(struct cGame* game, int run, int base);
 signed char cBELibrary_getCharacterID(int index);       // be/belibrary: a race rider's character
 extern int cGameModeMan_iRanking[];                     // main/gamemode: each rider's place (0-based)
 extern cBECharProfileDB cBELibrary_profileLib[][10];    // be/belibrary, [3][10]: players 1, 2, the computers
+extern tBEMissionInfo cBELibrary_missionInfo[];        // be/beintmission: the 88 Big Challenges
+extern tBELocationDB cBELibrary_locationDB[];          // be/beintnewrace: the 23 locations
 extern tBEStatDefault cBELibrary_statDefault[];         // be/belibrary: each character's start and maximum levels
 extern tBEStatDB cBEStatInterface_currentStat[][10];    // be/beintplayer, [3][10]: the attributes a race reads
 extern unsigned int gNextEarningsLimit;                 // be/beintreward: the next earnings award's level (S13)
@@ -179,6 +183,7 @@ int LostFinal()
  *  banner and overlays come after): co-op, Freestyle. */
 struct Shown {
     int coop, trick;
+    int given, medal[2];            ///< round K16: the ranking's: each career's medal (a duel's differ)
 } sShown;
 
 /** The heat under way is the event's last: decided, or out of heats (round K3e: a peak run's segment runs it once). */
@@ -498,6 +503,7 @@ extern "C" void PcCtmEventBegin(const PcRaceDesc* d)
     PcCtmTrickBegin(d);                                 // round K3d: a Freestyle event's part (event_trick.cpp)
     sShown.coop = d && d->ctm.on == 2 && !d->fr.on;     // round K15
     sShown.trick = PcCtmTrickOn();
+    sShown.given = 0;
     if (!d || !d->ctm.on || d->fr.on)
         return;
     sSim.on = 1;
@@ -1209,6 +1215,9 @@ extern "C" int PcHook_career_coop_ranking(int idx)
         (k ? sSim.medal1 : sSim.medal) = m;
         (k ? sSim.cash1 : sSim.cash) = cash;
     }
+    sShown.given = 1;                               // (round K16: the finish overlays': career_coop_rider)
+    sShown.medal[0] = sSim.medal;
+    sShown.medal[1] = sSim.medal1;
     if (sSim.run >= 1 && sSim.run <= kPcCtmEventRuns && !CoopRace())   // (the heat's record: the duo's medal rank)
         sSim.coopRuns[sSim.run - 1].medal = rank[0] < 3 && (!rival || rank[0] == 0) ? rank[0] : 3;
     if (!PcRollbackResimulating())
@@ -1246,13 +1255,54 @@ extern "C" void PcHook_career_coop_total(int idx, int* value)
         *value = (int)cGameModeMan::uiFinalScores[0];
 }
 
+extern "C" int PcCtmEventGaveMedal(void)
+{
+    if (sShown.coop)
+        return sShown.given && (sShown.medal[0] >= 0 || sShown.medal[1] >= 0);
+    return cBERewardInterface_instance && cBERewardInterface_instance->mLastEventMedal >= 0;
+}
+
 /** career_coop_rider (the finish overlays' onCreateScreen; pc_hook.h), round K15: the partner's screen shows its own
  *  place and time or points in a co-op Race, rival event or peak run (rider 0's there: the host's); Freestyle: the
- *  duo's, column 0. The medal beside it is the duo's either way. Drawing only. */
+ *  duo's, column 0. The medal beside it is the duo's either way; round K16: in a duel each player's own (the game reads
+ *  the last one given, the partner's: the winner's banner wore the loser's silver). Drawing only (the segment's end
+ *  commit is made by then). */
 extern "C" void PcHook_career_coop_rider(int* rider)
 {
+    if (sShown.coop && sShown.given && cBERewardInterface_instance && !PcNetIsServer())
+        cBERewardInterface_instance->mLastEventMedal = sShown.medal[PcNetViewRider() == 1 ? 1 : 0];
     if (sShown.coop && !sShown.trick && PcNetViewRider() == 1)
         *rider = 1;
+}
+
+/**
+ * career_highlights (cBERewardInterface::isMountainConquered; pc_hook.h): the co-op partner's mountain asks its own
+ * highlights: the game sums the record of profile 0 for every profile (S18), so the partner's last medal, collectible
+ * or challenge never gave it the mountain.
+ */
+extern "C" void PcHook_career_highlights(int profile, int character, int* total)
+{
+    if (!PcCtmCoop() || profile != 1 || character < 0 || character >= 10 || !total)
+        return;
+    *total = 0;
+    for (int i = 0; i < 8; i++)
+        *total += cBELibrary_profileLib[1][character].mCareerHighlights[i];
+}
+
+/**
+ * career_missions_done (cBERewardInterface::getBigChallengesMedal, awardUserBigChallenge; pc_hook.h): in a co-op career
+ * a peak's completed Big Challenges are the asked profile's own. The game counts rider 0's record for anyone
+ * (cBEMissionInterface::isMissionCompleted), so the partner's explore trophy (and the pass it gives), its peaks and its
+ * mountain followed the host's challenges, and in an event's ranking the host's record of the partner's character.
+ */
+extern "C" void PcHook_career_missions_done(int profile, int character, int peak, int* count)
+{
+    if (!PcCtmCoop() || profile < 0 || profile > 1 || character < 0 || character >= 10 || !count)
+        return;
+    *count = 0;
+    for (int i = 0; i < 88; i++)
+        if (cBELibrary_locationDB[cBELibrary_missionInfo[i].locationID].segmentID == peak)
+            *count += cBELibrary_profileLib[profile][character].mMissions[i].bIsCompleted;
 }
 
 /**

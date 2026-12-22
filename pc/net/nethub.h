@@ -157,6 +157,12 @@ int PcNetCatchUpCover(int* percent);
  * kPcHubFailCrashed when the service's race.results says the server crashed; kPcHubFailOver for @p over).
  */
 void PcHubRaceLost(const char* why, int over);
+/**
+ * Round K16 (pc/hub/hubrace.cpp): a hub session's link is lost: whether the service says what it rides is over (an
+ * event: its race.results; a career's segment: the session parked, over, or on its next segment), so its server is
+ * gone. The service's news come in with the call (no hub page asks for them during a race).
+ */
+int PcHubRaceGone(void);
 
 #ifdef __cplusplus
 }

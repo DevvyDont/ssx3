@@ -2301,6 +2301,11 @@ extern "C" void PcHook_net_results_medals(struct cUIState* state)
         return;                                                 // round K15: a co-op career's event (pc/ctm)
     PcNetMatchResultsScreen(state);                             // round OL1a: a match's rows read its totals
     const int marathon = MarathonResults(state);                // round MR: a Marathon run's title and help line
+    if (PcCtmRunResultsScreen(state)) {                         // round K16: a career's peak run (pc/ctm)
+        if (ai && cBENewRaceInterface_newRace.cGameMode == 5)
+            MarkRaceDnfRows(state, ai);
+        return;
+    }
     if (!s.results || !ai || PcNetFormatResultsScreen(state))  // round OM1a: a Showoff's medals and outcome line
         return;
     if ((cBENewRaceInterface_newRace.cGameMode == 0 || marathon) && PcNetMatchHeats() < 2) {
@@ -2620,11 +2625,13 @@ int StandingsNow(const cGame* game, PcRaceResultRow* rows, int maxRows)
         r.autoRode = i < s.desc.humans && (PcNetSlotOnAuto(i) || PcNetLeaverOut(i));   // (round DR1: out for good)
         r.character = rd ? (int)cBELibrary_getCharacterID(rd->mAIIndex) : -1;
         r.guest[0] = 0;
+        r.cheat = 0;
         const cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
         if (i >= s.desc.humans && gm && gm->iCheatCharacters[i] > 0) {
             const char* n = cBECharacterInterface_getShortNameByCharacter(cBE_getInterface_Fv(cBE_getBE(), 2),
                                                                           gm->iCharacters[i], gm->iCheatCharacters[i]);
             snprintf(r.guest, sizeof r.guest, "%s", n ? n : "");
+            r.cheat = gm->iCheatCharacters[i];
         }
         int sc, pl, dnf, au, fin;
         if (i < s.desc.humans && PcNetFormatSlotResult(i, &sc, &pl, &dnf, &au)) {
@@ -2642,6 +2649,7 @@ void KeepResults(const cGame* game)
     sLast.race = s.races;
     sLast.local = s.local;
     sLast.desc = s.desc;
+    PcCtmRunPlaces();                           // round K16: a career's peak run: by its riders' times or points
     sLast.count = StandingsNow(game, sLast.row, kPcRaceSlots);
     int coop = sLast.count;                     // round K15: a co-op career's rival event: not its podium's actors
     if (PcCtmCoopResultsRows(&coop) && coop < sLast.count)
@@ -2785,6 +2793,7 @@ void ResultsFrame(struct cGame* game)
                 ResultsSeconds());
     }
     ResultsPress(game, (now - s.resultsNs) / 1e9);
+    PcCtmCoopResultsFrame(game && game->UI ? (const cUIState*)game->UI->mStateStack.getCurrentState() : 0);   // (K16)
     int ov = TopOverlay(game);
     if (ov != s.resultsOverlay) {
         HostLog("race", "the results: overlay %d on top (%.1f s)", ov, (now - s.resultsNs) / 1e9);

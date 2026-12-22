@@ -280,6 +280,10 @@ void PcCtmWorldTickEnd(struct cGame* game);
  *  visited flag and (a station) its last hub, as the game's track start sets rider 0's (cGFTrackStartState). Without it
  *  the partner's lodge refused its orders ("the rider's last station is ...") after a Transport to another station. */
 void PcCtmPartnerStart(int loc);
+/** Round K16 (each tick's end before the race's first, and that one's, @p start): a co-op world's partner put back at
+ *  the start when the segment's opening let it ride off (a first visit's: the helicopter at Happiness, a peak's
+ *  arrival). */
+void PcCtmPartnerPlace(struct cGame* game, int start);
 
 #ifdef __cplusplus
 }

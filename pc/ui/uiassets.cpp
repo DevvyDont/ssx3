@@ -86,8 +86,8 @@ int PutShape(const unsigned char* rec, int maxW, int maxH, int ax, int ay, int* 
     return ok;
 }
 
-/** Shape @p name (its 4-letter id @p tag) of SHPS file @p path, decoded into the atlas at (@p ax, @p ay). */
-int LoadShape(const char* path, const char* tag, const char* name, int ax, int ay)
+/** Shape @p name (its 4-letter id @p tag) of SHPS file @p path: its record (malloc'd; free it), or 0. */
+unsigned char* ReadShape(const char* path, const char* tag, const char* name)
 {
     unsigned char head[16];
     unsigned int size = 0;
@@ -101,8 +101,8 @@ int LoadShape(const char* path, const char* tag, const char* name, int ax, int a
         free(dir);
         return 0;
     }
-    int ok = 0;
-    for (unsigned int i = 0; i < n && !ok; i++) {
+    unsigned char* out = 0;
+    for (unsigned int i = 0; i < n && !out; i++) {
         if (memcmp(dir + 8 * i, tag, 4))
             continue;
         unsigned int at = Le32(dir + 8 * i + 4), end = size;
@@ -124,10 +124,20 @@ int LoadShape(const char* path, const char* tag, const char* name, int ax, int a
             b += next;
         }
         if (named)
-            ok = PutShape(rec, 256, 256, ax, ay, 0, 0);
-        free(rec);
+            out = rec;
+        else
+            free(rec);
     }
     free(dir);
+    return out;
+}
+
+/** Shape @p name (its 4-letter id @p tag) of SHPS file @p path, decoded into the atlas at (@p ax, @p ay). */
+int LoadShape(const char* path, const char* tag, const char* name, int ax, int ay)
+{
+    unsigned char* rec = ReadShape(path, tag, name);
+    const int ok = rec && PutShape(rec, 256, 256, ax, ay, 0, 0);
+    free(rec);
     HostLog("ui", "%s: %s %s", path, name, ok ? "loaded" : "not found");
     return ok;
 }
@@ -502,6 +512,78 @@ int PcUiPortrait(int character, float uv[4])
     float x = (float)((character % 4) * kPortraitW), y = (float)(kPortraitY + (character / 4) * kPortraitH);
     uv[0] = x / kAtlas, uv[1] = y / kAtlasH;
     uv[2] = (x + kPortraitW) / kAtlas, uv[3] = (y + kPortraitH) / kAtlasH;
+    return 1;
+}
+
+// ---- round K16: the cheat characters' faces ----
+
+namespace {
+
+enum {
+    kFaceFirst = 10, kFaces = 20,           ///< the cheat characters' ids (the reward database's, in its order)
+    kFaceW = 100, kFaceH = 128,             ///< a face of the pages (whole texels)
+    kFaceSlots = 5, kFaceX = 512, kFaceY = kPortraitY + 2 * kPortraitH  ///< beside the portraits' last two
+};
+/** Each one's place on FE_1.SSH's face pages (CharsOnline01 .. 05), which the game's cheat character menu shows
+ *  (the texture table's "<name>face"): Brodi, Eddie, JP, Luther, Marisol, Marty, Seeiah, Hiro, Jurgen, Svelte Luther,
+ *  Stretch, Cudmore, Bunny San, Churchill, Gutless, Snowballs, NW Legend, Unknown Rider, Canhuck, Far East Myth. */
+const struct { unsigned char page, col, row; } kFaceAt[kFaces] = {
+    {1, 4, 0}, {1, 0, 1}, {1, 4, 1}, {1, 1, 2}, {1, 3, 2}, {1, 4, 2}, {1, 4, 3}, {1, 3, 1}, {3, 1, 1}, {1, 1, 3},
+    {2, 0, 1}, {1, 3, 0}, {3, 0, 1}, {5, 0, 0}, {2, 1, 0}, {2, 0, 0}, {3, 0, 0}, {4, 0, 0}, {1, 2, 0}, {1, 0, 0}};
+int gFace[kFaceSlots];                      // the slot's face (its id; 0: empty)
+unsigned int gFaceUsed[kFaceSlots], gFaceClock;
+unsigned int gFaceMissing;                  // bit per face: tried, not on the disc
+
+/** Face @p f's texels into the atlas at (@p ax, @p ay). @return 1 when put there */
+int PutFace(int f, int ax, int ay)
+{
+    char name[16];
+    snprintf(name, sizeof name, "CharsOnline%02d", kFaceAt[f].page);
+    unsigned char* rec = ReadShape("DATA/UI/FE_1.SSH", "Char", name);
+    sGfxTexSource src;
+    const int sx = kFaceAt[f].col * kFaceW, sy = kFaceAt[f].row * kFaceH;
+    int ok = 0;
+    if (rec && GfxShapeTexture(rec, &src) && sx + kFaceW <= src.mWidth && sy + kFaceH <= src.mHeight) {
+        unsigned char* rgba = (unsigned char*)malloc((size_t)src.mWidth * src.mHeight * 4);
+        if (rgba && GfxDecodeTexels(&src, 0, rgba, src.mWidth * 4)) {
+            for (int y = 0; y < kFaceH; y++)
+                for (int x = 0; x < kFaceW; x++) {
+                    const unsigned char* s = rgba + ((size_t)(sy + y) * src.mWidth + sx + x) * 4;
+                    unsigned char* p = gPixels + ((size_t)(ay + y) * kAtlas + ax + x) * 4;
+                    p[0] = s[0], p[1] = s[1], p[2] = s[2], p[3] = 255;
+                }
+            ok = 1;
+        }
+        free(rgba);
+    }
+    free(rec);
+    HostLog("ui", "FE_1.SSH: cheat character %d's face (%s) %s", kFaceFirst + f, name, ok ? "loaded" : "not found");
+    return ok;
+}
+
+} // namespace
+
+int PcUiFace(int cheat, float uv[4])
+{
+    const int f = cheat - kFaceFirst;
+    if (gState <= 0 || f < 0 || f >= kFaces || (gFaceMissing >> f & 1))
+        return 0;
+    int slot = 0;
+    for (int i = 0; i < kFaceSlots; i++)            // its own slot, else the empty or least recently used one
+        if (gFace[i] == cheat || (gFace[slot] != cheat && gFaceUsed[i] < gFaceUsed[slot]))
+            slot = i;
+    const int ax = kFaceX + slot * kFaceW;
+    if (gFace[slot] != cheat) {
+        if (!PutFace(f, ax, kFaceY)) {
+            gFaceMissing |= 1u << f;
+            return 0;
+        }
+        gFace[slot] = cheat;
+        GfxUiSetAtlas(gPixels, ++gVersion);
+    }
+    gFaceUsed[slot] = ++gFaceClock;
+    uv[0] = (float)ax / kAtlas, uv[1] = (float)kFaceY / kAtlasH;
+    uv[2] = (float)(ax + kFaceW) / kAtlas, uv[3] = (float)(kFaceY + kFaceH) / kAtlasH;
     return 1;
 }
 

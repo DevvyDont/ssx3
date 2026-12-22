@@ -64,6 +64,7 @@ bool gFailSpectate;             ///< round SV2: ... of a spectator's hand-off
 int gLostRace;                  ///< round N10: the race whose server this client lost (PcHubRaceLost), else 0
 int gCrashedRace;               ///< round N10: the newest race the service said crashed (race.results), else 0
 int gEndedRace;                 ///< round OL1b: the newest race the service said the host ended, else 0
+int gOverRace;                  ///< round K16: the newest race the service said is over (race.results), else 0
 unsigned int gReadyMs;          ///< when race.ready came (SSX3_HUB_TEST_HOLD)
 unsigned int gConnectMs;        ///< round H3: when the connect began, or the data hash was done if later
 const unsigned int kConnectWaitMs = 10000;
@@ -146,6 +147,7 @@ void PcHubRaceReady(const PcHubRace& r)
  */
 void PcHubRaceOver(const PcHubLastRace& r)
 {
+    gOverRace = r.raceId;
     if (r.rankedQueue && r.outcome == kPcHubRaceCalledOff && gLostRace == r.raceId && gFailNew
         && gFailKind == kPcHubFailOver) {
         // round R3: a ranked match called off at the go (too few riders came): the hub's toast says so and that
@@ -300,6 +302,17 @@ void PcHubRaceLost(const char* why, int over)
     gFailNew = true;
     gFailKind = kind;
     gLostRace = gRace.raceId;
+}
+
+int PcHubRaceGone(void)
+{
+    if (gStep != kStepRacing)
+        return 0;
+    PcHubListen();
+    int over = 0;
+    if (PcHubCtmSegmentOver(&over))
+        return over;
+    return gOverRace == gRace.raceId;
 }
 
 int PcHubRacing(void)

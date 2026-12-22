@@ -1276,6 +1276,11 @@ struct cPCHubPlay : public cFEState {
         if (n >= 2) {                           // a tag that would show under the column or the right column: none
             PcUiRect avoid[2] = {{safe.x, 150.0f, 640.0f, 1080.0f - 278.0f},
                                  {safe.x + safe.w - 400.0f, 130.0f, 400.0f, 1080.0f - 258.0f}};
+            if (n == 2) {       // round K16: a party of two stands in the free space as a pair: the second rider (one
+                const float kHalfPair = 180.0f, kRiderW = 225.0f;   // spot to the left) stood behind the tiles
+                float room = 0.5f * (frame.w - kRiderW);
+                frame.x += room > kHalfPair ? kHalfPair : room > 0.0f ? room : 0.0f;
+            }
             PcHubSceneHero(party, n, frame, -1, tags, tagTop, avoid, 2);
             return;
         }

@@ -1002,6 +1002,20 @@ PC_HOOK_DECL_INT(career_coop_heat, (struct cGMRaceHandler* handler));
 PC_HOOK_DECL_INT(career_coop_finish, (struct cGMRaceHandler* handler, int idx));
 PC_HOOK_DECL_INT(career_coop_ranking, (int idx));
 PC_HOOK_DECL_INT(career_difficulty, (int which, short* level));
+/* Round K16 (pc/ctm/event.cpp): the mountain conquered (cBERewardInterface::isMountainConquered, the highlights
+ * summed): the game reads rider 0's highlights whoever is asked about (S18); career_highlights sums the co-op
+ * partner's own. */
+PC_HOOK_DECL(career_highlights, (int profile, int character, int* total));
+/* Round K16 (pc/ctm/event.cpp): a peak's Big Challenges completed (cBERewardInterface::getBigChallengesMedal,
+ * awardUserBigChallenge): the game counts rider 0's record whoever is asked about; in an online co-op career @p count
+ * is that profile's own. */
+PC_HOOK_DECL(career_missions_done, (int profile, int character, int peak, int* count));
+/* Round K16 (pc/ctm/coophud.cpp): the awards an online career's event gave. career_rewards
+ * (cOVStateManager_gotoOverlay, the event's end, its overlay chosen): *@p state the awards' list when this machine's
+ * rider was given anything, else the results. career_rewards_list (host/drafts' cOVState_REWARDS_checkRewardList): the
+ * list's log, cash, medal and rider are this machine's rider's (a co-op partner's are not the game's globals'). */
+PC_HOOK_DECL(career_rewards, (int kind, int heat, int* state));
+PC_HOOK_DECL(career_rewards_list, (void** log, int* cash, int* medal, int* rider));
 /* Round K11b (pc/ctm/event_trick.cpp, event_peak.cpp; CTM3_DESIGN.md 3, 4, 8; CTM3_TECH.md 11): the co-op Freestyle
  * events, rival events and peak runs. career_coop_event_finish (cGameModeMan::raceFinish, around the handler's
  * raceFinish): nonzero when handled: rider @p idx's result kept and, once both humans are across, the heat decided by

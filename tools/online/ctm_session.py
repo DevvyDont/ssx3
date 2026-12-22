@@ -22,6 +22,7 @@ import shutil
 import signal
 import socket
 import sqlite3
+import struct
 import subprocess
 import sys
 import threading
@@ -33,9 +34,9 @@ sys.path.insert(0, str(HERE))
 import career_rec as CR  # noqa: E402
 
 PLACES = ("Snow Jam", "Metro-City", "Ruthless Ridge", "Intimidator", "Gravitude", "R&B", "Style Mile", "Kick Doubt",
-          "Crow's Nest", "Launch Time", "Much-3-Much", "The Junction", "Schizophrenia", "Perpendiculous",
-          "Happiness", "Ruthless", "The Throne", "Green Base Station", "Green Station", "Blue Station", "Red Station",
-          "Top Station")
+          "Crow's Nest", "Launch Time", "Much-2-Much", "The Junction", "Schizophrenia", "Perpendiculous",
+          "Happiness", "Ruthless", "The Throne", "Green Base Station", "Blue Base Station", "Yellow Mid Station",
+          "Red Mid Station", "Black Top Station")
 T0 = time.monotonic()
 
 
@@ -208,8 +209,15 @@ class Run:
         if a.windows:
             self.win_setup()
         self.a1, self.b1 = Client(self, "RiderA", a.char_a), Client(self, "RiderB", a.char_b)
+        self.c1 = None                      # a third player (scenario third)
+        self.solo = False                   # the first player rides alone (solo_start)
         self.mem_stop = threading.Event()
+        self.member_s = 30                  # the hub's --member-timeout (its default)
         self.event_env = {}                 # the test switches an event under way keeps on its server
+
+    def players(self):
+        """The players who ride: both, or the first alone."""
+        return [self.a1] if self.solo else [self.a1, self.b1]
 
     # ---- lines, waits, steps ----
 
@@ -315,7 +323,7 @@ class Run:
                  "--race-addr", self.host, "--race-bind", self.host, "--race-ports", str(p + 1), "--runs",
                  str(d / "runs"), "--records", str(d / "results.db"), "--state", str(d / "state.json"), "--ctl",
                  str(self.ctl), "--auto-approve", "1", "--keep-runs", "--ctm", "--ctm-ports", f"{p + 2}-{p + 5}",
-                 "--max-ctm", "2",
+                 "--max-ctm", "2", "--member-timeout", str(self.member_s),
                  "--ctm-commit", str(a.commit)] + (["--sandbox", str(HERE / "race_sandbox.py")] if a.sandbox else []),
                 env=env, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
         self.hublog = Log(log)
@@ -395,7 +403,25 @@ class Run:
         """Whether segment SEG's race started with every rider's game in it, no bot riding. @return its first line"""
         self.until(lambda: self.server_log().find(r"^\[net\] tick 0:") or not self.running(seg), secs)
         m = self.server_log().find(r"^\[net\] tick 0:.*")
+        if m and seg["kind"] == "world" and seg["riders"] == 2:
+            self.apart(seg)
         return bool(m) and not re.search(r"bot [1-9]", m.group(0))
+
+    def places(self, c):
+        """Both riders' places now as client C has them (the test control's `where`): [(location, x, y, z)] or []."""
+        since = c.log.mark()
+        c.send("where")
+        rx = r"rider (\d) at location (-?\d+), \((-?\d+) (-?\d+) (-?\d+)\)"
+        self.until(lambda: len(c.log.all(rx, since)) > 1, 2, 0.05)
+        return [tuple(int(x) for x in m.groups()[1:]) for m in c.log.all(rx, since)[:2]]
+
+    def apart(self, seg):
+        """How far apart a co-op world's riders stand at its start (round K16: noted, never a step)."""
+        p = self.places(self.a1)
+        if len(p) == 2:
+            d = sum((p[0][i] - p[1][i]) ** 2 for i in (1, 2, 3)) ** 0.5
+            self.note(f"  the two start {d:.0f} units apart at {PLACES[seg['location']]}, start {seg['start']} "
+                      f"(tick {self.ticks(seg)})")
 
     def running(self, seg):
         return Path(f"/proc/{seg['pid']}").exists()
@@ -488,8 +514,9 @@ class Run:
             text = p.read_text(errors="replace")
             for g in re.findall(r"DESYNC \d+ at tick \d+ \(groups (\w+)\)", text):
                 des, late = des + (int(g, 16) != 0), late + (int(g, 16) == 0)   # (no group: a correction past the
-            left += len(re.findall(r"(?i)leaver", text))    # (an online event's rule, MODES_ONLINE.md 30: never here)
-        self.step(f"no career segment ended by the leavers' rule: {label}", not left, f"{left} lines")
+            left += len(re.findall(r"(?i)leaver|finish.?clock", text))  # (an online event's rules, MODES_ONLINE.md 30
+        self.step(f"no career segment ended by the leavers' rule or the finish clock: {label}", not left,   # and on:
+                  f"{left} lines")                                                                         # never here)
         if late:                                # ring after a cut link: the client asked for the state again)
             self.note(f"  {late} resynchronised after a correction too old for the ring (no state differed)")
         return self.step(f"hashes: {label}", n and not bad and not des, f"{n} checked, {bad} bad, {des} desync lines")
@@ -546,11 +573,47 @@ class Run:
         for c in (a, b):
             ok = self.until(lambda c=c: c.log.find(r"SSX3_HUB_TEST: party:2$") or not c.alive(), 150)
             self.need(f"{c.name} signs in, a friend, a party of two (the hub's menus)", ok and c.alive())
+        self.start_careers()
+
+    def new_career(self):
+        """A new career's file and its totals, made by the server as the hub's job makes them. @return (bytes, dict)"""
+        d = self.out / "new_career"
+        shutil.rmtree(d, ignore_errors=True)
+        (d / "server").mkdir(parents=True)
+        slot = "slot 0 ctrl 0 char 4 cheat 0 map 0 flags 0x02 camera 0 aux 0 name " + "0" * 24
+        (d / "race.txt").write_text("ssx3race 1\nlocation 0\npath 2\nmode 0\nevent 0\ndifficulty 0\nrace_time 0\n"
+                                    "bam 1\n"
+                                    "humans 1\nmission 0\nai 0\nriders 1\ngates 0 1 2 3 4 5\nplayers 0 1 2 3 4 5\n"
+                                    "seed 0x00000001\nintro 0\nrider_streams 1\nstats_max 1\n" + slot + "\n")
+        env = {k: v for k, v in os.environ.items() if not k.startswith("SSX3_")}
+        env.update({"SSX3_ISO": self.iso, "SSX3_RACE": str(d / "race.txt"), "SSX3_HIDDEN": "1", "SSX3_AUDIO": "null",
+                    "SSX3_GFX": "null", "SSX3_MOVIES": "0", "SSX3_INTRO_MOVIES": "0",
+                    "SSX3_SAVE_DIR": str(d / "server"),
+                    "SSX3_SETTINGS": str(d / "server" / "settings.ini"), "SSX3_CRASH_DIR": str(d),
+                    "SSX3_CTM_NEW_CAREER": str(d / "new.ssx3car")})
+        text = subprocess.run([self.a.server], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.PIPE, timeout=120).stderr.decode("ascii", "replace")
+        return (d / "new.ssx3car").read_bytes(), CR.totals_of(re.search(r"\[ctm\] totals (.*)", text).group(1))
+
+    def start_careers(self):
+        """--career-a / --career-b (a test switch): each account's career starts on a file, or on craft()'s preset."""
+        for c, what in ((self.a1, self.a.career_a), (self.b1, self.a.career_b)):
+            if not what or what == "new":
+                continue
+            p = Path(what)
+            if what in ("peaks", "last"):
+                data, totals = self.new_career()
+                p = self.out / f"start_{c.name}.ssx3car"
+                p.write_bytes(craft(data, what, totals, c.character))
+            since = self.hublog.mark()
+            self.hub_cmd(f"ctm-career {c.name} {p}")
+            m = self.until(lambda: self.hublog.find(r"ctl: .*ctm-career.*", since), 5)
+            self.note(f"  {c.name}'s career starts as {what} (a test switch): {m.group(0)[-60:] if m else 'NOT TAKEN'}")
 
     def end(self):
         self.mem_stop.set()
-        for c in (self.a1, self.b1):
-            if c.proc is not None:
+        for c in (self.a1, self.b1, self.c1):
+            if c is not None and c.proc is not None:
                 self.note(f"{c.name}: game exit {c.quit()}")
         self.hub_stop()
         for p in {m.group(1) for n in range(1, self.hubs + 1)
@@ -564,6 +627,50 @@ class Run:
         self.note(f"{len(self.steps) - len(bad)} of {len(self.steps)} steps passed" + (": FAILED: " + ", ".join(
             s[0] for s in bad) if bad else ""))
         return 1 if bad or not self.steps else 0
+
+
+# ---- a start career of a test's making (round K16) ------------------------------------------------------------------
+
+PEAK2_LOCK, PEAK3_LOCK, ALL_LOCKS = 1 << 12, 1 << 13, 0xFFFC0      # cBECharProfileDB's flags (career_rec.py)
+LAST_EVENT = 22                         # the "last" preset's one medal to win: Much-2-Much's Big Air (a score type)
+
+
+def craft(data, preset, totals, character):
+    """A new career's file DATA with CHARACTER's record as PRESET has it (a test switch, never a player's):
+    "peaks": the three peaks and all their events open, no medal, attributes 40, $400,000;
+    "last": the mountain done but for LAST_EVENT's medal: gold elsewhere (the backcountry's events silver: any medal
+    counts there), every collectible and Big Challenge (TOTALS: career_rec's), the highlights, attributes 55."""
+    c = CR.parse(data)
+    rec = bytearray(c["records"])
+    b = character * CR.RECORD
+    peaks, col = totals["peaks"], totals["collectibles"]
+    flags = struct.unpack_from("<I", rec, b + 0x278)[0]
+    struct.pack_into("<I", rec, b + 0x278, flags & ~ALL_LOCKS)
+    struct.pack_into("<i", rec, b, 0)                           # (not its first ride)
+    rec[b + 0xBDF:b + 0xBE6] = bytes([55 if preset == "last" else 40] * 7)
+    struct.pack_into("<iI", rec, b + 0xAC4, 400000, 400000)
+    struct.pack_into("<I", rec, b + 0xACC, (1 << 22) - 1)       # (every place seen: no first visits' intros)
+    if preset == "last":
+        struct.pack_into("<iI", rec, b + 0xAC4, 100000, 2000000)
+        counts = [[0, 0] for _ in range(3)]
+        for t in range(CR.SCORE_TYPES):
+            if t == LAST_EVENT:
+                continue
+            struct.pack_into("<bbHI", rec, b + 0xAD0 + 8 * t, 1, 2 if t < 12 else 1, 0 if t < 12 else 1,
+                             0 if t < 3 or 6 <= t < 9 or 12 <= t < 17 else 1000)
+            if t >= 12:
+                counts[peaks[t - 12]][t >= 17] += 1
+        for p in range(3):
+            struct.pack_into("<II", rec, b + 0xBA0 + 8 * p, *counts[p])
+        for loc in range(min(len(col), CR.LOCATIONS)):
+            n = max(col[loc], 0)
+            struct.pack_into("<bxxxQ", rec, b + 4 + 12 * loc, n, (1 << n) - 1)
+        for m in range(CR.MISSIONS):
+            w = struct.unpack_from("<I", rec, b + 0x118 + 4 * m)[0]
+            struct.pack_into("<I", rec, b + 0x118 + 4 * m, (w & ~1) | 8)
+        rec[b + 0xBB8:b + 0xBC0] = bytes([3] * 8)
+    ext = data[CR.HEADER + CR.CAREER:]
+    return CR.build(bytes(rec), ext)
 
 
 # ---- the scenarios ---------------------------------------------------------------------------------------------------
@@ -632,7 +739,7 @@ def propose(r, who, loc, event, answer="cross", shots=""):
     log = r.server_log()
     mark = log.mark()
     who.send(f"transport {loc} {event}")
-    if not r.until(lambda: log.find(r"proposes a Transport", mark), 8):
+    if r.solo or not r.until(lambda: log.find(r"proposes a Transport", mark), 8):
         return mark
     time.sleep(1.2)
     if shots:
@@ -652,18 +759,21 @@ def go(r, who, loc, event=-1, shots="", kind=None, secs=60):
         if seg:
             break
         time.sleep(3)
-    name = f"Transport to {PLACES[loc]}" + (f", {event_name(loc, event)}" if event >= 0 else "") + ", accepted"
-    ok = seg and seg["location"] == loc and seg["riders"] == 2 and seg["kind"] == (kind or ("event" if event >= 0
+    name = f"Transport to {PLACES[loc]}" + (f", {event_name(loc, event)}" if event >= 0 else "") \
+        + ("" if r.solo else ", accepted")
+    n = len(r.players())
+    ok = seg and seg["location"] == loc and seg["riders"] == n and seg["kind"] == (kind or ("event" if event >= 0
                                                                                               else "world"))
     if not r.step(name, ok, "" if ok else str(seg)):
         return None
     if shots:
-        for c in (r.a1, r.b1):
+        for c in r.players():
             r.until(lambda c=c: c.log.find(r"loading: pc/ui's loading screen", len(c.log.lines) - 60), 15, 0.05)
         time.sleep(0.3)
-        for c in (r.a1, r.b1):
+        for c in r.players():
             c.shot(shots + "_loading")
-    if not r.step(f"both ride segment {seg['number']} ({seg['kind']} at {PLACES[loc]})", r.ridden(seg)):
+    if not r.step(f"{'RiderA rides' if r.solo else 'both ride'} segment {seg['number']} ({seg['kind']} at "
+                  f"{PLACES[loc]})", r.ridden(seg)):
         return None
     return seg
 
@@ -698,24 +808,41 @@ def gate(r, loc, shots=""):
     return seg if r.step(f"both ride segment {seg['number']} (event at {PLACES[loc]})", r.ridden(seg)) else None
 
 
+def tricks(r, seg):
+    """While SEG runs: a jump with a grab or a spin by each player's pad every 8 s, the autopilot between them (the
+    second player a few more: a duel's scores are never the same)."""
+    n, log = 0, Log(seg["log"])                 # (its own: this is another thread)
+    while r.running(seg) and not log.find(r"\[ctm\] event over"):
+        for k, c in enumerate(r.players()):
+            if c.alive() and (k or n % 4):
+                c.send("press cross.cross.cross.cross.none." + ("l1.l1.l1.l1.l1.l1" if n % 2 else
+                                                                 "left.left.left.left.left.left") + " 5", wait=1)
+        n += 1
+        time.sleep(8)
+
+
 def event_name(loc, event):
     return EVENTS.get(event) or ("Race", "Slopestyle", "Super Pipe", "Big Air")[map_event(loc)]
 
 
-def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, shots="", by_gate=False):
-    """The event at LOC from its Transport to the mountain again: its heats, its end, both records right."""
+def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, shots="", by_gate=False,
+               seg=None):
+    """The event at LOC from its Transport (SEG: it runs already) to the mountain again: its heats, its end, both
+    records right."""
     label = f"{event_name(loc, event)} at {PLACES[loc]}"
     if scores:                                  # (the points of each heat forced on the server and both clients alike)
         r.event_env = {"event__SSX3_CTM_TEST_SCORES": scores[0], "event__SSX3_CTM_TEST_SCORES1": scores[1]}
         r.server_env(**r.event_env)
-        for c in (r.a1, r.b1):
+        for c in r.players():
             c.send(f"env SSX3_CTM_TEST_SCORES={scores[0]}", f"env SSX3_CTM_TEST_SCORES1={scores[1]}")
-    before = {c.name: r.summary(c.name) for c in (r.a1, r.b1)}
-    seg = gate(r, loc, shots) if by_gate else go(r, who, loc, event, shots)
+    before = {c.name: r.summary(c.name) for c in r.players()}
+    seg = seg or (gate(r, loc, shots) if by_gate else go(r, who, loc, event, shots))
     if not seg:
         return None
     log, heats, t0 = r.server_log(), 0, time.monotonic()
-    while True:                                 # (a missed peak run is another segment: followed by the caller)
+    if event in (5, 9, 10, 11) and not scores:  # (points without a switch: the pad's own jumps, grabs and spins)
+        threading.Thread(target=tricks, args=(r, seg), daemon=True).start()
+    while True:
         r.until(lambda: len(log.all(r"\[ctm\] event heat (\d+)")) > heats or log.find(r"\[ctm\] event over")
                 or not r.running(seg) or time.monotonic() - t0 > limit, limit, 0.5)
         ms = log.all(r"\[ctm\] event heat (\d+) \(segment heat (\d+)\) over at race tick (\d+): place (\d+), "
@@ -724,7 +851,7 @@ def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, sho
             r.note(f"  heat {m.group(1)}: place {m.group(4)}, {m.group(5)} {m.group(6)}")
             time.sleep(1.0)
             if shots:
-                for c in (r.a1, r.b1):
+                for c in r.players():
                     c.shot(f"{shots}_heat{m.group(2)}")
         heats = max(heats, len(ms))
         if log.find(r"\[ctm\] event over") or not r.running(seg) or time.monotonic() - t0 > limit:
@@ -732,37 +859,48 @@ def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, sho
     over = log.find(r"\[ctm\] event over: (.*)")
     if shots:
         time.sleep(1.0)
-        for c in (r.a1, r.b1):
+        for c in r.players():
             c.shot(shots + "_end")
-        since = {c.name: len(c.log.lines) - 40 for c in (r.a1, r.b1)}
-        for c in (r.a1, r.b1):                  # (the podium, then the game's list of the riders: Cross leaves it)
-            r.until(lambda c=c: c.log.find(r"the results: overlay (11|22) on top", since[c.name]), 45, 0.1)
+        since = {c.name: len(c.log.lines) - 40 for c in r.players()}
+        for c in r.players():                   # (the podium, what this rider was given, then the game's list of the
+            r.until(lambda c=c: c.log.find(r"the results: overlay (11|16|22) on top", since[c.name]), 45, 0.1)
+        time.sleep(1.5)                         # riders: Cross leaves each)
+        for c in r.players():
+            if c.log.find(r"the results: overlay 16 on top", since[c.name]):
+                c.shot(shots + "_awards")
+                c.send("press cross")
+        for c in r.players():
+            r.until(lambda c=c: c.log.find(r"the results: overlay (11|22) on top", since[c.name]), 20, 0.1)
         time.sleep(1.5)
-        for c in (r.a1, r.b1):
+        for c in r.players():
             c.shot(shots + "_list")
-    for c in (r.a1, r.b1):
-        c.send("press cross.none.cross 40")
+    for c in r.players():
+        c.send("press cross.none.cross.none.cross 40")
     if shots:                                   # (our results screen, as the menus load behind it)
-        for c in (r.a1, r.b1):
+        for c in r.players():
             r.until(lambda c=c: c.log.find(r"back to the menus: the front end is loaded", since[c.name]), 45, 0.1)
             c.shot(shots + "_results")
     text = over.group(1) if over else "no end line"
     ok = r.step(f"{label} ridden to its end", over, f"{heats} heat(s) in {time.monotonic() - t0:.0f} s; {text[:150]}")
     nxt = r.next_segment(seg, 60)
-    r.step(f"the mountain again after it", nxt and nxt["kind"] == "world" and nxt["riders"] == 2 and r.ridden(nxt),
+    if nxt and nxt["kind"] == "event" and "missed its goal" in text:
+        r.step("a missed run starts again from the top", nxt["riders"] == len(r.players()) and r.ridden(nxt), "")
+        return ride_event(r, who, loc, event, scores, limit, want_medal, shots, seg=nxt)
+    r.step("the mountain again after it", nxt and nxt["kind"] == "world" and nxt["riders"] == len(r.players())
+           and r.ridden(nxt),
            f"{PLACES[nxt['location']]}, start {nxt['start']}" if nxt else "no segment")
     if scores:
         r.event_env = {}
         r.server_env()
-        for c in (r.a1, r.b1):
+        for c in r.players():
             c.send("env SSX3_CTM_TEST_SCORES=", "env SSX3_CTM_TEST_SCORES1=")
     medals = {}
-    for c in (r.a1, r.b1):
+    for c in r.players():
         now = r.summary(c.name)
         medals[c.name] = medal_change(before[c.name], now)
         r.note(f"  {c.name}: money ${before[c.name].get('money')} -> ${now.get('money')}, medals {medals[c.name]}")
     if want_medal is not None:
-        r.step(f"{label}: a medal in both careers", all(medals.values()), str(medals))
+        r.step(f"{label}: a medal in {"the career" if r.solo else "both careers"}", all(medals.values()), str(medals))
     r.store_check(f"after {label}")
     return text if ok else None
 
@@ -983,8 +1121,15 @@ def pause(r):
            froze and ran and froze.group(1) == ran.group(1), ran.group(0) if ran else "")
     time.sleep(1)
     a.shot("after_return")
-    a.send("press cross")
-    time.sleep(2)
+    m = propose(r, b, 5, -1, "")                # (the first player still stands in the menu)
+    a.shot("paused_asked")
+    a.send("press cross")                       # (Return, then the answer: the card's buttons are the game's)
+    time.sleep(1.2)
+    a.shot("asked_after_return")
+    a.send("press triangle")
+    r.step("a Transport asked of a player in the menu: answered after the Return",
+           r.until(lambda: log.find(r"declines rider 1's Transport", m), 8) and r.running(r.segment()), "")
+    time.sleep(3)
 
 
 def race(r):
@@ -1093,12 +1238,14 @@ def solo_start(r):
     s = r.next_segment(None, 90)
     r.need("a solo session starts", s and s["riders"] == 1 and s["kind"] == "world", "")
     r.need("RiderA rides it", r.ridden(s))
+    r.solo = True
     time.sleep(20)
 
 
 def dropin(r):
     """The friend drops in on the solo session from the career page: a short load for both, then co-op."""
     a, b, was = r.a1, r.b1, r.segment()
+    r.solo = False
     career_page(r, b)
     time.sleep(1)
     b.shot("friend_rides")
@@ -1310,13 +1457,14 @@ def records(r):
     a.send("hub press:back")
     r.until(lambda: a.log.find(r"ui: the hub opens", since), 20)
     a.send("hub sleep:2,press:tabnext,press:tabnext,sleep:3")
-    m = r.until(lambda: a.log.find(r"(board \S+: .* career|bests: .*)", since), 25)
+    r.until(lambda: a.log.find(r"board \S+: ", since), 15)
     time.sleep(2)
     a.shot("records")
-    r.step("the Records tab marks the career's runs", m and "career" in m.group(0), m.group(0)[:120] if m else "")
     a.send("hub focus:rb,press:confirm,sleep:2")
-    time.sleep(4)
+    m = r.until(lambda: a.log.find(r"(board \S+: .* career|bests: .*career.*)", since), 15)
+    time.sleep(2)
     a.shot("records_bests")
+    r.step("the Records tab marks the career's runs", m, m.group(0)[:120] if m else "")
 
 
 def release(r):
@@ -1346,6 +1494,385 @@ def release(r):
     r.store_check("the release builds' session")
 
 
+# round K16: the whole mountain, peak by peak: each event as (location, event), its Freestyle points forced (a test
+# switch: the autopilot rides no tricks), the rest ridden
+
+PEAKS = (((0, 0), (1, 0), (14, 4), (14, 6), (5, 1), (8, 3), (11, 2), (14, 5), (14, 9)),
+         ((2, 0), (3, 0), (15, 4), (15, 7), (6, 1), (9, 3), (12, 2), (15, 5), (15, 10)),
+         ((4, 0), (16, 4), (16, 8), (7, 1), (10, 3), (13, 2), (16, 5), (16, 11)))
+EVENT_POINTS = {(14, 5): 150, (14, 9): 400, (15, 5): 250, (15, 10): 650, (16, 5): 350, (16, 11): 1500}
+POINTS = {5: 350, 6: 700, 7: 900, 8: 150, 9: 150, 10: 150, 11: 500, 12: 600, 13: 700}    # (thousands, each player's)
+
+
+PRICES = (250, 500, 750, 1000, 1250, 1500, 1750, 2000, 2500, 5000)  # an attribute point's, by level (CTM3_DESIGN.md)
+
+
+def peak_events(r, p, which, shots=True):
+    """The events WHICH (indexes of PEAKS[P]) in co-op, turn about who asks; every medal in both careers."""
+    for k in which:
+        loc, event = PEAKS[p][k]
+        n = EVENT_POINTS.get((loc, event), POINTS.get(loc))
+        pts = ",".join([str(n * 1000)] * 3) if n else None
+        for n_try in range(4):                  # (a lost final or run is no fault: ridden again, as a player would)
+            before = {c.name: r.summary(c.name) for c in r.players()}
+            text = ride_event(r, r.players()[k % len(r.players())], loc, event, scores=(pts, pts) if pts else None,
+                              limit=4500, shots=f"p{p + 1}_{loc}_{event}" if shots else "")
+            if not r.segment() or not r.running(r.segment()):
+                raise Stop("no segment runs")
+            won = {c.name: medal_change(before[c.name], r.summary(c.name)) for c in r.players()}
+            if all(won.values()) or not text:
+                break
+            r.note(f"  no medal yet ({text[:80]}): ridden again")
+        r.step(f"{event_name(loc, event)} at {PLACES[loc]}: a medal in {'the career' if r.solo else 'both careers'}",
+               all(won.values()), f"{won}, {n_try + 1} time(s)")
+
+
+def peak_open(r, p, trophy):
+    """Peak P (1, 2) opened by the peak before it: its pass in both careers, no switch."""
+    now = {c.name: r.summary(c.name) for c in r.players()}
+    r.step(f"Peak {p + 1} opens with Peak {p}'s {trophy} trophy{'' if r.solo else ', in both careers'}",
+           all(v.get(f"peak{p + 1}") for v in now.values()), str({k: v.get(f"peak{p + 1}") for k, v in now.items()}))
+
+
+def firstride(r):
+    """Two new careers' first ride together, its opening pictured on both screens: side by side at the go."""
+    r.begin()
+    a, b = r.a1, r.b1
+    career_page(r, a)
+    a.send("hub focus:together," + CLICK)
+    time.sleep(2)
+    career_page(r, b)
+    b.send("hub focus:together," + CLICK)
+    s = r.next_segment(None, 90)
+    r.need("the first segment is a co-op world", s and s["kind"] == "world" and s["riders"] == 2, "")
+    for k in range(9):
+        time.sleep(2.2)
+        for c in (a, b):
+            c.shot(f"opening{k}")
+    r.need("both ride it", r.ridden(s))
+    p = r.places(a)
+    d = ((p[0][1] - p[1][1]) ** 2 + (p[0][2] - p[1][2]) ** 2) ** 0.5 if len(p) == 2 else -1
+    r.step("the two start side by side", 0 <= d < 2000, f"{d:.0f} units apart")
+    for k in range(3):
+        time.sleep(1.5)
+        for c in (a, b):
+            c.shot(f"first{k}")
+
+
+def locked2(r):
+    """A new career: Transports to Peaks 2 and 3 refused, the riders ride on."""
+    seg, log = r.segment(), r.server_log()
+    for loc, event in ((2, -1), (19, -1), (4, 0), (16, 8)):
+        m = log.mark()
+        r.a1.send(f"transport {loc} {event}")
+        got = r.until(lambda: log.find(r"refused.*", m), 6)
+        r.step(f"{PLACES[loc]} is refused while its peak is locked", got and r.running(seg), got.group(0)[:110] if got
+               else "")
+        time.sleep(1.2)
+        r.a1.shot(f"locked_{loc}")
+        time.sleep(3)
+
+
+def peak1race(r):
+    """Peak 1's Races, rival race and peak run: the race trophy, which opens Peak 2."""
+    peak_events(r, 0, range(0, 4))
+    peak_open(r, 1, "race")
+
+
+def peak1free(r):
+    """Peak 1's Freestyle events, rival freestyle and points run."""
+    peak_events(r, 0, range(4, 9))
+
+
+def peak2race(r):
+    """Peak 2's Races, rival race and peak run: the race trophy, which opens Peak 3."""
+    peak_events(r, 1, range(0, 4))
+    peak_open(r, 2, "race")
+
+
+def peak2free(r):
+    """Peak 2's Freestyle events, rival freestyle and points run."""
+    peak_events(r, 1, range(4, 9))
+
+
+def peak3race(r):
+    """Peak 3's Race, rival race and the All Peaks run."""
+    peak_events(r, 2, range(0, 3))
+
+
+def peak3free(r):
+    """Peak 3's Freestyle events, rival freestyle and the All Peaks points run."""
+    peak_events(r, 2, range(3, 8))
+
+
+def duel(r):
+    """The peak's rivals as partners (Mac and Griff: --char-a 5 --char-b 3): each rival event is their duel, the
+    winner's gold and the loser's silver."""
+    for loc, event in ((14, 4), (14, 5)):
+        before = {c.name: r.summary(c.name) for c in (r.a1, r.b1)}
+        text = ride_event(r, r.a1, loc, event, limit=2400, shots=f"duel_{event}")
+        got = {c.name: medal_change(before[c.name], r.summary(c.name)) for c in (r.a1, r.b1)}
+        r.step(f"{EVENTS[event]}: the winner's gold (or platinum), the loser's silver", text and sorted(
+            m for v in got.values() for m in v.values()) in (["gold", "silver"], ["platinum", "silver"]), str(got))
+
+
+def lostrun(r):
+    """A peak run that misses its goal: no medal, the run again from the top; one player's Quit there goes back to the
+    mountain for both."""
+    a, b = r.a1, r.b1
+    before = {c.name: r.summary(c.name) for c in (a, b)}
+    seg = go(r, a, 14, 9)                       # (Peak 1 Freestyle: the autopilots score too little)
+    if not seg:
+        return
+    log = r.server_log()
+    over = r.until(lambda: log.find(r"\[ctm\] event over: (.*)") or not r.running(seg), 1300, 0.5)
+    text = over.group(1) if hasattr(over, "group") else "no end line"
+    r.step("a peak run under its goal: no medal", "missed its goal" in text and "no medal" in text, text[:150])
+    for k in range(5):
+        time.sleep(1.5)
+        for c in (a, b):
+            c.shot(f"lostrun_end{k}")
+    for c in (a, b):
+        c.send("press cross.none.cross.none.cross 40")
+    nxt = r.next_segment(seg, 90)
+    r.step("the run again from the top, for both", nxt and nxt["kind"] == "event" and nxt["riders"] == 2
+           and r.ridden(nxt), str(nxt and (nxt["kind"], nxt["location"])))
+    if not nxt or nxt["kind"] != "event":
+        return
+    r.until(lambda: r.ticks() > 1500 or not r.running(nxt), 60, 0.5)
+    b.send("press start")
+    time.sleep(1.5)
+    b.shot("lostrun_pause")
+    b.send("press up.none.cross 24")            # (Quit, the menu's last row)
+    w = r.next_segment(nxt, 60)
+    r.step("one Quit in the run: the mountain again for both", w and w["kind"] == "world" and w["riders"] == 2
+           and r.ridden(w), str(w and (w["kind"], w["location"], w["riders"])))
+    time.sleep(3)
+    for c in (a, b):
+        c.shot("lostrun_after_quit")
+    now = {c.name: r.summary(c.name) for c in (a, b)}
+    r.step("no medal in either career", not any(medal_change(before[k], now[k]) for k in now), "")
+    r.store_check("after a lost run")
+
+
+def conquered(r):
+    """The last medal of a career finished but for it (--career-a last --career-b last): Much-2-Much's Big Air (its
+    points: a test switch), what the game shows then, and the two careers after it."""
+    a, b = r.a1, r.b1
+    pts = ",".join(["900000"] * 3)
+    r.event_env = {"event__SSX3_CTM_TEST_SCORES": pts, "event__SSX3_CTM_TEST_SCORES1": pts}
+    r.server_env(**r.event_env)
+    for c in (a, b):
+        c.send(f"env SSX3_CTM_TEST_SCORES={pts}", f"env SSX3_CTM_TEST_SCORES1={pts}")
+    seg = go(r, a, 10, 3)
+    if not seg:
+        return
+    log = r.server_log()
+    over = r.until(lambda: log.find(r"\[ctm\] event over: (.*)") or not r.running(seg), 900, 0.5)
+    r.step("the last medal", hasattr(over, "group"), over.group(1)[:150] if hasattr(over, "group") else "")
+    for k in range(12):                         # (every overlay to the menus: the finish, the podium, the awards)
+        time.sleep(2.0)
+        for c in (a, b):
+            c.shot(f"conquered{k:02d}")
+        if k >= 5:
+            for c in (a, b):
+                c.send("press cross")
+    r.event_env = {}
+    r.server_env()
+    for c in (a, b):
+        c.send("env SSX3_CTM_TEST_SCORES=", "env SSX3_CTM_TEST_SCORES1=")
+    nxt = r.next_segment(seg, 60)
+    r.step("the mountain again after it", nxt and nxt["kind"] == "world" and nxt["riders"] == 2 and r.ridden(nxt), "")
+    for k in range(4):
+        time.sleep(4)
+        for c in (a, b):
+            c.shot(f"conquered_world{k}")
+    for c in (a, b):
+        s = r.summary(c.name)
+        r.step(f"{c.name}'s mountain: 100 %, the cheat characters of its end (29 conquered, 24 completed)",
+               s.get("completion") == 100 and {29, 24} <= set(s["cheats"]),
+               f"{s.get('completion')} %, cheat characters {s['cheats']}")
+    r.store_check("after the last medal")
+
+
+def third(r):
+    """A third player: a party of three on the career page (two ride together), then the third's own way in."""
+    r.member_s = 900                            # (RiderC's game is away: it stays in the party)
+    r.hub_start()
+    r.usage_start()
+    a, b = r.a1, r.b1
+    c = r.c1 = Client(r, "RiderC", 9)
+    # RiderC first: a friend of RiderA's, then away (two games at a time); the party of three with RiderB away
+    c.start(f"signin,name:{c.name},signedin,accept:{a.name},friends:1,acceptinvite,party:2")
+    r.until(lambda: c.log.find(r"http: signed in to") or not c.alive(), 90)
+    a.start(f"signin,name:{a.name},signedin,friend:{c.name},friends:1,invite:{c.name},party:2")
+    ok = r.until(lambda: a.log.find(r"SSX3_HUB_TEST: party:2$") and c.log.find(r"SSX3_HUB_TEST: party:2$"), 150)
+    r.need("RiderA and RiderC are a party", ok)
+    c.kill()
+    b.start(f"signin,name:{b.name},signedin,accept:{a.name},friends:1,acceptinvite,party:3")
+    r.until(lambda: b.log.find(r"http: signed in to") or not b.alive(), 90)
+    time.sleep(2)
+    a.send(f"hub friend:{b.name},friends:2,invite:{b.name},party:3")
+    ok = r.until(lambda: a.log.find(r"SSX3_HUB_TEST: party:3$") and b.log.find(r"SSX3_HUB_TEST: party:3$"), 150)
+    r.need("RiderB too: a party of three", ok)
+    career_page(r, a)
+    time.sleep(1)
+    a.shot("three_career_page")
+    a.send("hub focus:together," + CLICK)
+    time.sleep(3)
+    a.shot("three_ride_together")
+    r.step("a party of three starts no co-op session", r.segment() is None and a.alive(), "")
+    a.send("hub focus:start," + CLICK)
+    s = r.next_segment(None, 90)
+    r.step("RiderA rides alone", s and s["riders"] == 1 and r.ridden(s), "")
+    career_page(r, b, rider=False)
+    time.sleep(1)
+    b.shot("three_friend_rides")
+    b.send("hub focus:together," + CLICK)
+    time.sleep(4)
+    b.shot("three_friend_asks")
+    r.step("... and nobody of the three drops in", r.segment()["number"] == s["number"] and r.running(s), "")
+
+
+def lobbycrash(r):
+    """An online event (no career: a lobby of the party's two): its race server killed: RECONNECTING, gone as soon as
+    the service says that the event is over."""
+    r.begin()
+    a, b = r.a1, r.b1
+    a.send("hub create")
+    ok = r.until(lambda: r.hublog.find(r"lobby \S+"), 15)
+    time.sleep(5)
+    b.send("hub ready")
+    a.send("hub start:2")
+    m = r.until(lambda: r.hublog.find(r"race (\d+).*server pid (\d+)"), 90)
+    r.need("a lobby's event starts", ok and m, m.group(0)[:110] if m else "")
+    d = r.until(lambda: sorted((r.out / "hub" / "runs").glob("race*/server.log")), 30)
+    log = Log(d[-1]) if d else Log("/nonexistent")
+    r.need("both ride it", r.until(lambda: log.find(r"^\[net\] tick [1-9]\d*:"), 120))
+    time.sleep(12)
+    since = {c.name: c.log.mark() for c in (a, b)}
+    os.kill(int(m.group(2)), signal.SIGKILL)
+    t0 = time.monotonic()
+    r.note(f"  the race server (pid {m.group(2)}) killed")
+    time.sleep(1.2)
+    a.shot("event_reconnecting")
+    ok = r.until(lambda: all(c.log.find(r"the session failed|back from race", since[c.name]) for c in (a, b)), 30, 0.1)
+    s = time.monotonic() - t0
+    r.step("both leave the dead event at once", ok and s < 6, f"{s:.1f} s after the kill")
+    time.sleep(8)
+    for c in (a, b):
+        c.shot("event_dead_page")
+        r.step(f"{c.name} is back on the hub", c.alive() and c.log.find(r"back from race", since[c.name]), "")
+
+
+def solo23(r):
+    """The first player alone on Peaks 2 and 3 (after solo_start): a Race, a rival race, a peak run, a Super Pipe, a Big
+    Air and a rival freestyle; then its Quit."""
+    peak_events(r, 1, (1, 2, 3, 6))
+    peak_events(r, 2, (4, 6))
+    r.a1.send("press start.none.none.up.none.cross 24")
+    r.step("the Quit: the session is over", r.until(lambda: r.hublog.find(r"ctm \d+: ended"), 40), "")
+    time.sleep(6)
+    r.a1.shot("solo_over")
+    r.store_check("after the session's end")
+    r.hashes("the whole session")
+
+
+def free23(r):
+    """The Freestyle events of Peaks 2 and 3, and all three peaks' points events but the longest (the points: a test
+    switch)."""
+    peak_events(r, 1, range(4, 9))
+    peak_events(r, 2, range(3, 7))
+    peak_events(r, 0, (7, 8))
+
+
+def allpeaks(r):
+    """The All Peaks points run, 35 minutes on the clock (its points: a test switch)."""
+    peak_events(r, 2, (7,))
+
+
+def duelrace(r):
+    """The duel's rival race alone (duel)."""
+    ride_event(r, r.a1, 14, 4, limit=2400, shots="duel")
+
+
+def spend(r):
+    """Both players buy attributes with what they earned (each at a lodge's door by a test switch)."""
+    for k, who in enumerate((r.a1, r.b1)):
+        other = r.b1 if who is r.a1 else r.a1
+        door = f"SSX3_CTM_LODGE_TEST=600:{k}"
+        r.server_env(**{"world__" + door.split("=")[0]: door.split("=")[1]})
+        for c in (r.a1, r.b1):
+            c.send(f"env {door}")
+        seg = go(r, who, 17)
+        r.server_env()
+        if not seg:
+            return
+        who.page = who.log.mark()
+        other.send("env SSX3_CTM_LODGE_TEST=")
+        before = r.summary(who.name)
+        level, n = before["attributes"]["speed"], 0     # (every attribute alike: as far as the money goes)
+        while level + n < 55 and 7 * sum(PRICES[(level + i) // 5 - 1] for i in range(n + 1)) <= before["money"]:
+            n += 1
+        who.send("env SSX3_CTM_LODGE_TEST=" + ",".join(f"attr:{i}:{n}" for i in range(7)))
+        p = r.until(lambda: r.server_log().find(rf"park slot {k} kind lodge"), 60)
+        r.step(f"{who.name} at the lodge's door (a test switch)", p, "")
+        r.until(lambda: who.log.find(r"ui: career: parked at a lodge", who.page), 40)
+        time.sleep(1.5)
+        who.send("hub focus:lodge," + CLICK)
+        ok = r.until(lambda: who.log.find(r"order \d+ (done|refused)", who.page), 60)
+        time.sleep(1)
+        now = r.summary(who.name)
+        r.step(f"{who.name} buys attributes", ok and "done" in ok.group(0), f"${before['money']} -> ${now['money']}, "
+               f"{list(before['attributes'].values())} -> {list(now['attributes'].values())}")
+        who.send("env SSX3_CTM_LODGE_TEST=", "hub focus:cont," + CLICK)
+        nxt = r.next_segment(seg, 90)
+        r.step(f"{who.name} rejoins from the lodge", nxt and nxt["riders"] == 2 and r.ridden(nxt), "")
+
+
+def stations(r):
+    """The stations of Peaks 2 and 3 and their lodges: both ride there; each lodge's page and shop opened."""
+    for k, loc in enumerate((18, 19, 20, 21)):
+        who, other = (r.a1, r.b1) if k % 2 == 0 else (r.b1, r.a1)
+        slot = 0 if who is r.a1 else 1
+        r.server_env(world__SSX3_CTM_LODGE_TEST=f"900:{slot}")
+        for c in (r.a1, r.b1):
+            c.send(f"env SSX3_CTM_LODGE_TEST=900:{slot}")
+        seg = go(r, who, loc)
+        r.server_env()
+        if not seg:
+            continue
+        time.sleep(3)
+        for c in (who, other):
+            c.shot(f"station_{loc}")
+        who.page = who.log.mark()
+        p = r.until(lambda: r.server_log().find(rf"park slot {slot} kind lodge location (\d+)"), 60)
+        for c in (r.a1, r.b1):
+            c.send("env SSX3_CTM_LODGE_TEST=")
+        r.step(f"the lodge at {PLACES[loc]} (its door: a test switch), the partner rides on", p and int(p.group(1)) ==
+               loc and r.running(seg), p.group(0) if p else "")
+        r.until(lambda: who.log.find(r"ui: career: parked at a lodge", who.page), 40)
+        time.sleep(1.5)
+        who.shot(f"station_{loc}_page")
+        who.send("hub focus:lodge," + CLICK)
+        time.sleep(5)
+        who.send("press down.none.down.none.cross 30")  # (Buy Gear: the store of this lodge's peak)
+        time.sleep(5)
+        who.shot(f"station_{loc}_store")
+        who.send("press triangle.none.none 30")
+        time.sleep(3)
+        who.shot(f"station_{loc}_back")
+        who.send("press up.none.up.none.cross 30")
+        r.step(f"{who.name} returns from the lodge", r.until(lambda: who.log.find(r"lodge: Return to Game", who.page),
+                                                              10), "")
+        time.sleep(4)
+        who.send("hub focus:cont," + CLICK)
+        nxt = r.next_segment(seg, 90)
+        r.step(f"{who.name} rejoins from {PLACES[loc]}'s lodge", nxt and nxt["riders"] == 2 and r.ridden(nxt),
+               PLACES[nxt["location"]] if nxt else "")
+    r.store_check("after the stations")
+
+
 def hold(r):
     """Waits for DIR/stop (the session driven by hand: commands into ca/test.ctl and cb/test.ctl)."""
     r.until(lambda: (r.out / "stop").exists(), 7200, 0.5)
@@ -1354,7 +1881,10 @@ def hold(r):
 SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challenges, race, race2, slopestyle, bigair,
                                      superpipe, rival, run, lodge, session, pause, cruise, usage, solo_start, dropin,
                                      killed, loss7, loss10, loss120, eventloss, quits, crash, hubstop, hubkill, finish,
-                                     records, release, hold)}
+                                     records, release, locked2, peak1race, peak1free, peak2race, peak2free, peak3race,
+                                     peak3free, spend, stations, duel, lostrun, conquered, third, lobbycrash, firstride,
+                                     solo23, duelrace, free23, allpeaks,
+                                     hold)}
 
 
 def iso_path():
@@ -1384,6 +1914,9 @@ def main():
     ap.add_argument("--sandbox", action="store_true", help="the servers in the box's sandbox (race_sandbox.py)")
     ap.add_argument("--char-a", type=int, default=4, help="the first player's rider (0-9)")
     ap.add_argument("--char-b", type=int, default=3, help="the second player's rider (0-9)")
+    ap.add_argument("--career-a", default="", help="the first player's start career: a career file, or a preset of "
+                    "craft()'s: peaks (all open), last (all done but one event) (a test switch)")
+    ap.add_argument("--career-b", default="", help="the second player's")
     ap.add_argument("--iso", default=iso_path(), help="the disc (SSX3_ISO)")
     ap.add_argument("--list", action="store_true", help="the scenarios")
     a = ap.parse_args()

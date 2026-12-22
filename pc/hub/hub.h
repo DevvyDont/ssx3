@@ -1267,6 +1267,9 @@ PcHubBackend* PcHubNewHttp(const char* address, const char* name);
 int PcHubEnabled(void);
 /** Advances the back end and moves what is due into the model and the event queue. Once a frame (the pages). */
 void PcHubUpdate(void);
+/** Round K16: moves what is due into the model and the event queue, nothing else (during a race, whose link is lost:
+ *  PcHubRaceGone). */
+void PcHubListen(void);
 /** The next event, or 0 when none is waiting (@p ev filled). */
 int PcHubPoll(PcHubEvent* ev);
 /** Drops every waiting event (a page that opens starts from the model). */
@@ -1940,6 +1943,8 @@ int PcHubCareerFileGet(const char* hash, const char* file);
 int PcHubCtmTestOpen(void);
 /** hub_return (pc/hub/hubrace.cpp): a segment's game module came back. @return 1: the career page opens instead */
 int PcHubCtmReturn(void);
+/** Round K16 (PcHubRaceGone): 1 while a career's segment runs here, @p over: the session as heard says it is over. */
+int PcHubCtmSegmentOver(int* over);
 /** The hub's Play tab: 1 once after SSX3_HUB_TEST's ctm:open (it opens the career page). */
 int PcHubCtmTakeTestOpen(void);
 /** The segments this process rode and came back from (SSX3_HUB_TEST's ctm:segments:N). */

@@ -36,6 +36,9 @@ void PcCtmCoopHudRender(struct cUIState* state);
  */
 void PcCtmCoopAwardsEnter(int profile);
 void PcCtmCoopAwardsLeave(void);
+/** Round K16: the partner's awards log (tUserAwardsData: what its record was given since the segment's start; the
+ *  game's own log is the host's). */
+const struct tUserAwardsData* PcCtmCoopAwardsLog(void);
 
 #ifdef __cplusplus
 }

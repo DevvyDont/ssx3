@@ -383,7 +383,9 @@ namespace {
  * Round K11b: a co-op backcountry event's descriptor (career 2): path 0, the event's mode, two humans (slots 0-1). A
  * rival event at a backcountry: the rival pair's members neither human rides in slots 2-3 (pair order), a stand-in
  * (a character neither human nor of the pair) for a human of the pair, 4 riders; both humans the pair: the duel, 2
- * riders. A peak run from its peak's backcountry, 2 riders. No stats_max, format, match, dropin, career_commit lines.
+ * riders. A peak run from its peak's backcountry, 2 riders. Round K16: both humans on the same rider too (each on its
+ * own career; one of the pair twice: its other half and a stand-in). No stats_max, format, match, dropin,
+ * career_commit lines.
  */
 int CoopCheck(const PcRaceDesc* d, int rival, char* err, int errSize)
 {
@@ -401,7 +403,7 @@ int CoopCheck(const PcRaceDesc* d, int rival, char* err, int errSize)
                               : c >= 0 && c < 10 && c != h0 && c != h1 && c != pair[0] && c != pair[1];
     }
     if (d->gamePath != 0 || d->fr.on || d->humans != 2 || d->statsMax || d->gameMode != ModeOf(d->gameEvent) || !at
-        || h0 == h1 || d->ai != ai || d->riders != 2 + ai || d->mission || d->format || d->match.heats > 1
+        || d->ai != ai || d->riders != 2 + ai || d->mission || d->format || d->match.heats > 1
         || d->match.host >= 0 || d->dropIn || d->ctm.commitTicks || !lineup) {
         snprintf(err, (size_t)errSize, "career 2 without freeride 1: a co-op career %s (round K11b: path 0, mode %d, "
                  "%s, two humans%s, stats_max 0, no format, match, dropin or career_commit lines): path %d, mode %d, "

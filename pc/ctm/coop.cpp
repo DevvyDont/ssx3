@@ -60,6 +60,7 @@
 #include "../net/race.h"
 #include "../net/rollback.h"
 #include "../net/viewer.h"
+#include "be/beuserawards.h"
 #include "ctm.h"
 #include "coop.h"
 #include "coophud.h"
@@ -86,6 +87,7 @@ extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float);
 extern "C" int PcNetFreeRideRiderLocation(int rider, int next);   // pc/net/freeride.cpp
 extern "C" t4Vector* cObjectInterface_getPosition(int id);
 extern cBERaceDB cBELibrary_raceDB;
+extern cBEUserAwards cBELibrary_userAwards;             // be/beintreward: the awards the game lists after an event
 
 namespace {
 
@@ -105,6 +107,7 @@ struct CSim {
     int banksReady;                 ///< bank[1] computed from profile 1's record (at its first award)
     unsigned int bank[kCareers][kBankWords];    ///< each profile's award targets (S13); the globals hold cur's
     int cur;                        ///< the profile whose targets the game's globals hold (0 outside a swap)
+    tUserAwardsData log[kCareers];  ///< round K16: each profile's awards log (cBELibrary_userAwards holds cur's)
     int depth;
     int stack[kSwapDepth];
     int takes;                      ///< shared takes this segment (the collect hook's)
@@ -255,6 +258,7 @@ int Locate(int rider, unsigned int inst, int* loc, int* bit)
 
 void BankLoad(int p)
 {
+    cBELibrary_userAwards.mAwards = sS.log[p];  // (round K16: its own awards listed, not both careers' in one list)
     gNextEarningsLimit = sS.bank[p][0];
     for (int k = 0; k < 3; k++) {
         gNextCollectiblesLimit[k] = (int)sS.bank[p][1 + k];
@@ -264,6 +268,7 @@ void BankLoad(int p)
 
 void BankStore(int p)
 {
+    sS.log[p] = cBELibrary_userAwards.mAwards;
     sS.bank[p][0] = gNextEarningsLimit;
     for (int k = 0; k < 3; k++) {
         sS.bank[p][1 + k] = (unsigned int)gNextCollectiblesLimit[k];
@@ -365,6 +370,7 @@ extern "C" void PcCtmCoopBegin(int on)
 {
     memset(&sS, 0, sizeof sS);
     memset(&sC, 0, sizeof sC);
+    sS.log[1].iCharBoltID = -1;                 // (cBEUserAwards::clear's empty log)
     if (!on)
         return;
     sS.on = 1;
@@ -523,6 +529,11 @@ extern "C" void PcCtmCoopAwardsEnter(int profile)
 {
     if (sS.on && PcCtmCoop())
         Enter(profile);
+}
+
+extern "C" const struct tUserAwardsData* PcCtmCoopAwardsLog(void)
+{
+    return &sS.log[1];
 }
 
 extern "C" void PcCtmCoopAwardsLeave(void)

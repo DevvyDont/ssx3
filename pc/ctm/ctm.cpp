@@ -682,10 +682,14 @@ extern "C" void PcCtmTickEnd(struct cGame* game)
     PcCtmEventDiag(game);                       // round K3: SSX3_CTM_EVENT_LOG (a test's log, offline careers too)
     if (!sCfg.on || sCfg.ended)
         return;
+    if (sCfg.coop && game && game->AI && PcRaceTick() < 0)
+        PcCtmPartnerPlace(game, 0);             // round K16: the opening is over for the host: the partner beside it
     if (!game || !game->AI || PcRaceTick() < 0)
         return;                                 // (from the barrier on: the race layer's first shared tick)
     if (sSim.startAi < 0 && sCfg.coop)
         PcCtmPartnerStart(sCfg.location);       // round K15: the partner's record at the start, as the host's
+    if (sSim.startAi < 0 && sCfg.coop)
+        PcCtmPartnerPlace(game, 1);             // round K16: ... and the partner beside the host
     if (sSim.startAi < 0)
         sSim.startAi = game->AI->AITick;        // (the game's clock, rolled back with the game: the event timer does
     int tick = game->AI->AITick - sSim.startAi; // not run in a free ride)

@@ -72,6 +72,8 @@
 #include "pc_hook.h"
 
 #include "../../host/plat/hostlog.h"
+#include "../ctm/coophud.h"
+#include "../ctm/event.h"
 #include "marathon.h"
 #include "match.h"
 #include "podium.h"
@@ -396,6 +398,11 @@ extern "C" int PcHook_net_podium(struct cSSXScriptEngine* engine)
                 PcNetMatchHeat(), PcNetMatchHeats());
         return 1;
     }
+    if (d.ctm.on && !PcCtmEventGaveMedal()) {   // round K16: as the career's own rule (a player among the first three)
+        HostLog("podium", "race %d: no podium (a career's event without a medal)", PcRaceNumber());
+        return 1;
+    }
+    PcCtmRunPlaces();                           // (round K16: a career's peak run sets no places of its own)
     PcRaceResultRow rows[kPcRaceSlots];
     int n = PcRaceStandingsNow(rows, kPcRaceSlots);
     int cast[3];

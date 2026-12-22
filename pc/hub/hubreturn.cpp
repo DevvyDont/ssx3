@@ -212,16 +212,40 @@ void Card(int k, const PcUiRect& r, float in)
     PcUiText(r.x + 33.0f, r.y + 0.5f * ch - 0.5f * ns - 4.0f, ns, PcUiAlpha(numInk, a), num,
              kPcUiAlignCentre | kPcUiBold | kPcUiShadow);
     PcUiRect pic = {r.x + 60.0f, r.y, 2.0f * ch, ch};
-    PcHubUiPortrait(pic, ai ? (row.character >= 0 && !row.guest[0] ? row.character : -1)
-                            : gRet.desc.slot[row.rider].character, false,
-                    a);
+    float face[4];
+    if (row.guest[0] && PcUiFace(row.cheat, face)) {    // round K16: a cheat character: its face in a portrait's frame
+        PcUiBox(pic, PcUiAlpha(0xFFFFFFFFu, a), PcUiAlpha(0xFFFFFFFFu, a), false, 0.0f, 0, 0.0f);
+        PcUiRect in1 = {pic.x + 3.0f, pic.y + 3.0f, pic.w - 6.0f, pic.h - 6.0f};
+        PcUiBox(in1, PcUiAlpha(0xFFE9EBB2u, a), PcUiAlpha(0xFFB2AC44u, a), true, 0.0f, 0, 0.0f);
+        const float fw = in1.h * 100.0f / 128.0f;
+        PcUiRect fr = {in1.x + 0.5f * (in1.w - fw), in1.y, fw, in1.h};
+        PcUiImage(fr, face, PcUiAlpha(kPcUiWhite, a), 0.0f, false);
+    } else {
+        PcHubUiPortrait(pic, ai ? (row.character >= 0 && !row.guest[0] ? row.character : -1)
+                                : gRet.desc.slot[row.rider].character, false,
+                        a);
+    }
     float x = pic.x + pic.w + 20.0f, right = r.x + r.w - 24.0f, y = r.y + 0.5f * ch;
     float nameS = 28.0f * s, subS = 20.0f, resS = 34.0f * s;
     float top = y - 0.5f * (nameS * 1.15f + subS * 1.3f);
-    char name[24];
+    char name[24], res[32];
     Name(row, name, sizeof name);
+    Result(row, res, sizeof res);
+    // round K16: long points beside the name on a narrow card (4:3) ran into it: the result gets smaller, then the name
+    const float room = right - x - 16.0f;
+    while (resS > 22.0f && PcUiTextWidth(nameS, name) + PcUiTextWidth(resS, res) > room)
+        resS -= 1.0f;
+    while (nameS > 18.0f && PcUiTextWidth(nameS, name) + PcUiTextWidth(resS, res) > room)
+        nameS -= 1.0f;
     float nw = PcUiText(x, top, nameS, ai ? PcUiAlpha(kPcUiSoft, a) : PcUiAlpha(kPcUiWhite, a), name, kPcUiBold);
     float bx = x + nw + 12.0f, by = top + 0.5f * nameS * 1.1f;
+    // (the badge goes to the second line where the first has no room for it)
+    const float resX = right - PcUiTextWidth(resS, res);
+    if (you && bx + PcUiTextWidth(16.0f, "YOU") + 18.0f > resX - 8.0f) {
+        const char* c2 = PcHubCharacterName(gRet.desc.slot[row.rider].character);
+        bx = x + PcUiTextWidth(subS, c2) + 12.0f;
+        by = top + nameS * 1.15f + 0.6f * subS;
+    }
     if (you)
         bx += PcHubUiBadge(bx, by, "YOU", kPcUiWhite, 0xFF0C41C2u, a) + 8.0f;
     else if (ai)
@@ -231,8 +255,6 @@ void Card(int k, const PcUiRect& r, float in)
     int c = row.character >= 0 ? row.character : ai ? -1 : gRet.desc.slot[row.rider].character;
     PcUiText(x, top + nameS * 1.15f, subS, PcUiAlpha(kPcUiMuted, a),
              row.guest[0] ? row.guest : c >= 0 ? PcHubCharacterName(c) : "AI", 0);
-    char res[32];
-    Result(row, res, sizeof res);
     bool dnf = !strcmp(res, "DNF");
     PcUiText(right, y - 0.5f * resS - 2.0f, resS, PcUiAlpha(dnf ? 0xFFA3E0FFu : you ? kPcUiLime : kPcUiWhite, a), res,
              kPcUiAlignRight | kPcUiBold | kPcUiShadow);

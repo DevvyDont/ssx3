@@ -637,12 +637,11 @@ void Draw(float opacity)
     // round LS: the plate names the event as the lobby does, and a match's heat; what would run under the panel
     // goes, the heat first (to the panel's mode line), then "Online"
     char plate[96], event[64];
-    int k = 0;
-    for (; k < 3; k++) {
+    int k = gLoad.desc.ctm.on ? 2 : 0;      // round K16: a career's names its event alone ("Conquer the Mountain  -"
+    for (; k < 3; k++) {                    // fitted before some events only); the heat in the mode line
         EventLabel(gLoad.desc, k == 0, event, sizeof event);
-        snprintf(plate, sizeof plate, k < 2 ? (PcNetHubReplaying() ? "Replay  -  %s"
-                                               : gLoad.desc.ctm.on ? "Conquer the Mountain  -  %s" : "Online  -  %s")
-                                    : "%s", event);   // (round RP3: a replay's; round K5: an online career's)
+        snprintf(plate, sizeof plate, k < 2 ? (PcNetHubReplaying() ? "Replay  -  %s" : "Online  -  %s") : "%s",
+                 event);                    // (round RP3: a replay's)
         if (safe.x + PcUiTextWidth(54.0f, plate) + 74.0f + 24.0f <= safe.x + safe.w - panelW)
             break;                          // (its end at least 24 short of the panel)
     }

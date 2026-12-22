@@ -152,6 +152,7 @@ enum {
                                 // what riders left (round MEM1, the arena past 64 MB: MODES_ONLINE.md 12.6, LIMITS.md)
     kBlockMargin = 2,           // the estimate's blocks per section on top of its global page's size (packing)
     kSpacing = 250,             // the spawn row's spacing (world units)
+    kCoopSpacing = 300,         // round K16: a co-op career's two riders on a course's gate, at least
     kCourseFirst = 0,           // round FC: SSX 3's courses, eBELocationID 0-13 (races ARA1-ERA5, Slopestyle ASS1-ESS3,
     kCourseLast = 13,           // Big Air ABA1-EBA3, Super Pipe BHP1-EHP3)
     kImported = 22,             // round TN: an imported track (pc/tracks: the Track Packs' courses), one course too
@@ -833,6 +834,21 @@ int CourseSpots(int n)
 tPathStartpoint* CourseSpawn(int idx)
 {
     const int riders = sCfg.humans < kRiders ? sCfg.humans : kRiders;
+    if (idx == 1 && PcCtmWorldOn() && PcCtmCoop()) {
+        // round K16: a co-op career's world: a gate's first two spots stand 150 apart, shoulder to shoulder, and the
+        // two riders fell over each other at once; the second one's moves out on their line
+        const tPathStartpoint* a = (const tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, 0);
+        const tPathStartpoint* b = (const tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, 1);
+        const float dx = b ? b->Pos.x - a->Pos.x : 0.0f, dy = b ? b->Pos.y - a->Pos.y : 0.0f;
+        const float len = __builtin_sqrtf(dx * dx + dy * dy);
+        if (len > 1.0f && len < (float)kCoopSpacing) {
+            tPathStartpoint& sp = sCfg.spawn[1];
+            sp = *b;
+            sp.Pos.x = a->Pos.x + dx * ((float)kCoopSpacing / len);
+            sp.Pos.y = a->Pos.y + dy * ((float)kCoopSpacing / len);
+            return &sp;
+        }
+    }
     if (CourseSpots(riders) == riders || idx < 2)
         return (tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, CourseSpots(riders) == riders ? idx : idx & 1);
     return PcNetGateRow(idx, &sCfg.spawn[idx]) ? &sCfg.spawn[idx] : 0;
@@ -846,7 +862,7 @@ tPathStartpoint* CourseSpawn(int idx)
  * Round FZ: the finish-zone reset the rider asked for (finish zones on), on a course or the backcountry (its start:
  * the host's start point, at the start's location: the rider's location, next location and sky become the start's).
  */
-void Respawn(cGame* game, int r)
+void Respawn(cGame* game, int r, bool zone = true)
 {
     cRider* rider = r < game->AI->NumberOfRidersAllocated ? game->AI->Riders[r] : 0;
     sSim.zone[r] = kZoneNone;
@@ -856,11 +872,13 @@ void Respawn(cGame* game, int r)
     sSim.cur[r] = sSim.startLoc;
     sSim.next[r] = -1;
     sSim.sky[r] = sSim.startLoc;
-    sSim.resets++;
+    sSim.resets += zone;
     const int points = rider->mMetrix ? (int)rider->mMetrix->Totals.TotalPoints : 0;
     rider->initAlways();
     rider->cleanupAfterPutAt(1);
     PcTracksRiderPlaced(r);     // an imported course's forces let go of it (round MX: a ZBoost catch held it)
+    if (!zone)
+        return;
     if (!Quiet())
         HostLog("freeroam", "AI tick %d: rider %d resets to the %s (its reset button at a finish zone; the run "
                 "before: %d points; from location %d)", game->AI->AITick, r, Course() ? "gate" : "start", points, was);
@@ -1214,6 +1232,21 @@ extern "C" void PcNetFreeRideTickEnd(struct cGame* game)
     for (int r = 0; r < sCfg.humans && r < kRiders; r++)
         if (sSim.zone[r] == kZoneAsked && (sSim.committed & start) == start)
             Respawn(game, r);
+}
+
+extern "C" int PcNetFreeRideSpawnOf(int rider, float* xy)
+{
+    if (!PcNetFreeRideOn() || rider < 0 || rider >= kRiders)
+        return 0;
+    const tPathStartpoint& sp = sCfg.spawn[rider];
+    xy[0] = sp.Pos.x, xy[1] = sp.Pos.y;
+    return xy[0] != 0.0f || xy[1] != 0.0f;
+}
+
+extern "C" void PcNetFreeRideStartAgain(struct cGame* game, int rider)
+{
+    if (PcNetFreeRideOn() && sSim.on && game && game->AI && rider >= 0 && rider < kRiders)
+        Respawn(game, rider, false);
 }
 
 extern "C" void PcNetFreeRideTickInput(struct cGame* game)

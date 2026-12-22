@@ -542,6 +542,18 @@ const char* PcHubCtmEventName(int location, int event)
            : location >= 11 && location <= 13 ? "Super Pipe" : "Race";
 }
 
+int PcHubCtmSegmentOver(int* over)
+{
+    if (!gHo.racing)
+        return 0;
+    // a drop of this player's own leaves the segment to the partner, and this rider is back in it when the link is
+    // (s.away): the server's to say. Else a parked session, another segment or none: this one is over
+    const PcHubCtm& s = PcHubGetCtm();
+    *over = s.known && !s.away[0] && (s.id != gHo.session || s.number > gHo.handed || s.state == kPcHubCtmParked
+                                      || s.state == kPcHubCtmEnded);
+    return 1;
+}
+
 int PcHubCtmTestOpen(void)
 {
     gHo.testOpen = !gHo.pageOpened;
@@ -640,15 +652,20 @@ void PcHubCtmStrip(const PcUiRect& r, const PcHubCtmRider* rider, const char* ou
     char line[64];
     float x = r.x + 24.0f, y = r.y + 14.0f;
     if (rider) {
+        char col[32], med[48];
         snprintf(line, sizeof line, "$%d", rider->money);
-        float w = PcUiText(x, y, 30.0f, PcUiAlpha(kPcUiLime, a), line, kPcUiBold);
-        snprintf(line, sizeof line, "%d collectible%s", rider->collectibles, rider->collectibles == 1 ? "" : "s");
-        w += PcUiText(x + w + 28.0f, y + 6.0f, 22.0f, PcUiAlpha(kPcUiSoft, a), line, 0) + 28.0f;
+        snprintf(col, sizeof col, "%d collectible%s", rider->collectibles, rider->collectibles == 1 ? "" : "s");
         int race = 0, trick = 0;
         for (int p = 0; p < 3; p++)
             race += rider->raceMedals[p], trick += rider->trickMedals[p];
-        snprintf(line, sizeof line, "Medals: Race %d   Freestyle %d", race, trick);
-        PcUiText(x + w + 28.0f, y + 6.0f, 22.0f, PcUiAlpha(kPcUiSoft, a), line, 0);
+        snprintf(med, sizeof med, "Medals: Race %d   Freestyle %d", race, trick);
+        float s = 22.0f, gap = 28.0f;           // round K16: a long career's line ran out of a narrow strip (4:3)
+        const float mw = PcUiTextWidth(30.0f, line);
+        while (s > 16.0f && mw + 2.0f * gap + PcUiTextWidth(s, col) + PcUiTextWidth(s, med) > r.w - 48.0f)
+            s -= 1.0f, gap = 16.0f;
+        float w = PcUiText(x, y, 30.0f, PcUiAlpha(kPcUiLime, a), line, kPcUiBold);
+        w += PcUiText(x + w + gap, y + 6.0f, s, PcUiAlpha(kPcUiSoft, a), col, 0) + gap;
+        PcUiText(x + w + gap, y + 6.0f, s, PcUiAlpha(kPcUiSoft, a), med, 0);
     } else {
         PcUiText(x, y + 4.0f, 24.0f, PcUiAlpha(kPcUiMuted, a), "New career", 0);
     }
@@ -1011,6 +1028,11 @@ struct cPCHubCareer : public cFEState {
                     snprintf(line, sizeof line, "Waiting for %s", mate);
                     PcUiText(p.x + 30.0f, p.y + p.h - 64.0f, 24.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
                 }
+            } else if (party.in && party.count > 2) {   // round K16: a larger party: the button says why it can't
+                PcUiRect b2 = {p.x + 30.0f, p.y + 240.0f, p.w - 60.0f, 64.0f};
+                st = PcHubUiButton("together", b2, "Ride together", kPcUiDisabled, "For a party of two.", true, in);
+                if (st.refused)
+                    sound(cUISoundInterface::kMenuError);
             }
         }
         if (mDialog) {
