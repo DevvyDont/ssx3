@@ -20,6 +20,19 @@
 // has no twin here), the heat's line with the scores, and the tests' knobs. Co-op Freestyle (career 2: the duo's score
 // against the podium doubled, CTM3_DESIGN.md 3) is round K11b's: refused here, but each human's part (the score read,
 // the standings line) takes a human index so a second human's run slots in.
+//
+// Round K11b: co-op Freestyle ("career 2": two humans, each on its own career; CTM3_DESIGN.md 3 A; the user's answers
+// 8, 11 in CTM3_TECH.md 11). Both ride the course at once (no contact between them: pc/net/format.cpp's
+// net_contact_off), and the handler ranks one duo score (both riders' points added) against its own five simulated
+// scores doubled: gold beats twice the 1st, silver twice the 2nd, bronze twice the 3rd, and heats 1-2 qualify at twice
+// the 3rd, so the game's balance per head stays exactly the solo one. The handler is the game's (its heats, draws,
+// line-up and time limit); the co-op part is four hooks: the simulated scores doubled where the game makes them
+// (career_coop_podium, the end of fillScoreTable), each rider's finish kept in the handler's unused columns 6-7 and,
+// once both are across, the duo's score in rider 0's column decided by the game's own heat rules
+// (career_coop_event_finish), each rider's stats and best with its own heat score (career_coop_score), and at the
+// final's lock both careers ranked with the duo's place, platinum at twice the platinum score (pc/ctm/event.cpp
+// career_coop_ranking). The Freestyle difficulty moves both records, the simulated scores read the higher one (S16,
+// career_difficulty).
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -61,15 +74,20 @@ extern int gNextBigChallengesLimit[];                   //   and Big Challenges 
 namespace {
 
 enum {
-    kHumans = 1,                    ///< the humans of a Freestyle event segment (round K11b: 2, the duo)
+    kHumans = 1,                    ///< the humans of a solo Freestyle event segment (round K11b: 2, the duo)
     kSims = 5,                      ///< the handler's simulated riders (iSimAI 5: riders 1-5 of its tables)
     kHeats = 3,                     ///< the handler's heats (uiScore's rows)
-    kTestScores = 16                ///< SSX3_CTM_TEST_SCORES's values at most
+    kTestScores = 16,               ///< SSX3_CTM_TEST_SCORES's values at most
+    kDuoCol = 0,                    ///< round K11b: co-op, the duo's score in rider 0's column (the handler ranks it)
+    kOwnCol = 6,                    ///< round K11b: co-op, human k's own heat score in column 6 + k (unused by the
+                                    ///<   handler: its table is 10 riders wide, a Freestyle event uses 6)
+    kBars = 3                       ///< the podium's places that give a medal
 };
 
 /** Not simulation state: the segment's kind and the tests' settings (the decision reads the game's own state). */
 struct Cfg {
     int on;                         ///< a Freestyle event segment runs (PcCtmTrickBegin)
+    int coop;                       ///< round K11b: "career 2", the duo
 };
 Cfg sCfg;
 
@@ -114,11 +132,18 @@ int HumanRider(int k)
     return k;
 }
 
-/** Human @p k's score in the heat under way (the handler's own, set at its finish), 0 before. */
+/** Round K11b: a co-op Freestyle event's heat runs (the career's handler, two humans). */
+int Coop()
+{
+    return sCfg.on && sCfg.coop && Handler() != 0;
+}
+
+/** Human @p k's score in the heat under way (the handler's own, set at its finish), 0 before. Round K11b: in co-op
+ *  each rider's own (column 6 + k; rider 0's column holds the duo's score). */
 int HumanScore(int k)
 {
     const cGMBigAirHandler* h = Handler();
-    return h ? (int)h->uiScore[HeatRow()][HumanRider(k)] : 0;
+    return !h ? 0 : (int)h->uiScore[HeatRow()][Coop() ? kOwnCol + k : HumanRider(k)];
 }
 
 /** Rider @p i's score as the heat's line gives it: the handler's, -1 for a human's did-not-finish (the time ran out:
@@ -126,6 +151,55 @@ int HumanScore(int k)
 int LineScore(const cGMBigAirHandler* h, int i)
 {
     return i < kHumans && cGameModeMan::bDidNotFinish[HumanRider(i)] ? -1 : (int)h->uiScore[HeatRow()][i];
+}
+
+/** Round K11b: human @p k's character (the descriptor's, as the race loaded it). */
+int HumanChar(int k)
+{
+    return cBENewPlayerInterface_instance ? (int)cBENewPlayerInterface_instance->getRiderCharID(HumanRider(k)) : -1;
+}
+
+/** Round K11b: the three best simulated scores (doubled in co-op) of row @p row, or with @p sum of rows 0 + 1 (heat
+ *  2's ranking), into @p out (best first). */
+void Bars(const cGMBigAirHandler* h, int row, int sum, unsigned int out[kBars])
+{
+    unsigned int v[kSims];
+    for (int i = 0; i < kSims; i++)
+        v[i] = sum ? h->uiScore[0][i + 1] + h->uiScore[1][i + 1] : h->uiScore[row][i + 1];
+    for (int b = 0; b < kBars; b++) {
+        int best = b;
+        for (int i = b + 1; i < kSims; i++)
+            if (v[i] > v[best])
+                best = i;
+        const unsigned int t = v[b];
+        v[b] = v[best];
+        v[best] = t;
+        out[b] = v[b];
+    }
+}
+
+/**
+ * Round K11b: the co-op heat's standings into @p out: the humans as slots 0 and 1 (each its own character and score,
+ * -1 for its did-not-finish, the duo's place), the simulated riders as slots 2-6 (their characters, places and
+ * doubled scores as the handler ranked them against the duo).
+ */
+void CoopStandings(char* out, int size)
+{
+    const cGMBigAirHandler* h = Handler();
+    const cGameModeMan* gm = cGameModeHandler_pManager;
+    int n = 0;
+    out[0] = 0;
+    if (!h || !gm)
+        return;
+    for (int k = 0; k < 2; k++)
+        n += snprintf(out + n, (size_t)(size - n), "%s%d: c%d p%d s%d", k ? "; " : "", k, HumanChar(k),
+                      cGameModeMan_iRanking[kDuoCol] + 1,
+                      cGameModeMan::bDidNotFinish[HumanRider(k)] ? -1 : (int)h->uiScore[HeatRow()][kOwnCol + k]);
+    for (int i = 1; i <= kSims && n < size - 40; i++) {
+        const int ch = gm->iCheatCharacters[i] ? gm->iCheatCharacters[i] : gm->iCharacters[i];
+        n += snprintf(out + n, (size_t)(size - n), "; %d: c%d p%d s%d", i + 1, ch, cGameModeMan_iRanking[i] + 1,
+                      (int)h->uiScore[HeatRow()][i]);
+    }
 }
 
 /**
@@ -164,19 +238,15 @@ extern "C" int PcCtmTrickEvent(const PcRaceDesc* d)
 extern "C" int PcCtmTrickCheck(const PcRaceDesc* d, char* err, int errSize)
 {
     const Kind* k = KindOf(d->gameEvent);
-    if (d->ctm.on == 2) {
-        snprintf(err, (size_t)errSize, "career 2 without freeride 1: a co-op Freestyle event (event %d at location %d) "
-                 "is round K11b's (the duo's score against the podium doubled); co-op events are Races so far",
-                 d->gameEvent, d->location);
-        return 0;
-    }
-    if (!k || d->gamePath != 0 || d->fr.on || d->humans != kHumans || d->statsMax || d->gameMode != k->mode
-        || d->location < k->first || d->location > k->last || d->ai != 0 || d->riders != kHumans || d->mission
+    const int humans = d->ctm.on == 2 ? 2 : kHumans;    // round K11b: co-op, the duo (two humans, no AI rider)
+    if (!k || d->gamePath != 0 || d->fr.on || d->humans != humans || d->statsMax || d->gameMode != k->mode
+        || d->location < k->first || d->location > k->last || d->ai != 0 || d->riders != humans || d->mission
         || d->format || d->match.heats > 1 || d->match.host >= 0 || d->dropIn || d->ctm.commitTicks) {
-        snprintf(err, (size_t)errSize, "career 1 without freeride 1: a Freestyle career event (round K3d: Slopestyle "
+        snprintf(err, (size_t)errSize, "career %d without freeride 1: a Freestyle career event (round K3d: Slopestyle "
                  "mode 1 event 1 at 5-7, Big Air mode 2 event 3 at 8-10, Super Pipe mode 3 event 2 at 11-13; path 0, "
-                 "one human and no AI rider, stats_max 0, no format, match, dropin or career_commit lines): path %d, "
-                 "mode %d, event %d, location %d, humans %d, ai %d, riders %d, stats_max %d", d->gamePath,
+                 "%s and no AI rider, stats_max 0, no format, match, dropin or career_commit lines): path %d, "
+                 "mode %d, event %d, location %d, humans %d, ai %d, riders %d, stats_max %d", d->ctm.on,
+                 humans == 2 ? "two humans (round K11b: co-op)" : "one human", d->gamePath,
                  d->gameMode, d->gameEvent, d->location, d->humans, d->ai, d->riders, d->statsMax);
         return 0;
     }
@@ -189,9 +259,16 @@ extern "C" void PcCtmTrickBegin(const PcRaceDesc* d)
     if (!d || !d->ctm.on || d->fr.on || !PcCtmTrickEvent(d))
         return;
     sCfg.on = 1;
-    HostLog("ctm", "event segment: location %d, the career's %s (path 0: cGMBigAirHandler's heats against five "
-            "simulated scores, its medal, cash, Freestyle difficulty and awards); the event starts as its gate starts "
-            "it offline", d->location, KindOf(d->gameEvent)->name);
+    sCfg.coop = d->ctm.on == 2;
+    if (sCfg.coop)
+        HostLog("ctm", "event segment: location %d, the career's %s in co-op (path 0: cGMBigAirHandler's heats; the "
+                "duo's score, both riders' points added, against its five simulated scores doubled; the duo's medal "
+                "for both careers, platinum at twice the platinum score); the event starts as its gate starts it "
+                "offline", d->location, KindOf(d->gameEvent)->name);
+    else
+        HostLog("ctm", "event segment: location %d, the career's %s (path 0: cGMBigAirHandler's heats against five "
+                "simulated scores, its medal, cash, Freestyle difficulty and awards); the event starts as its gate "
+                "starts it offline", d->location, KindOf(d->gameEvent)->name);
 }
 
 extern "C" int PcCtmTrickOn(void)
@@ -211,21 +288,194 @@ extern "C" int PcCtmTrickHeatEnd(int run, int tick, int place, int next, const c
     const int score = HumanScore(0);
     if (!sCfg.on || PcRollbackResimulating())
         return score;
-    char who[320];
-    Standings(who, (int)sizeof who);
+    char who[400];
     const cGameModeMan* gm = cGameModeHandler_pManager;
+    const cGMBigAirHandler* h = Handler();
+    if (Coop() && h) {                              // round K11b: the duo's heat (slots 0-1 the humans, 2-6 the bars)
+        CoopStandings(who, (int)sizeof who);
+        const int row = HeatRow();
+        HostLog("ctm", "event heat %d (segment heat %d) over at race tick %d: place %d, score %d; next heat %d; %s; "
+                "riders %s", gm ? gm->iHeatNum : 0, run, tick, place,
+                cGameModeMan::bDidNotFinish[HumanRider(0)] ? -1 : score, next, state, who);
+        unsigned int bars[kBars], sums[kBars];      // the doubled podium's 1st-3rd: this heat's, heats 1 + 2's
+        Bars(h, row, 0, bars);
+        Bars(h, 0, 1, sums);
+        HostLog("ctm", "co-op event heat %d (segment heat %d): the duo's score %u (%d + %d) against the podium "
+                "doubled (this heat's bars %u / %u / %u; on heats 1 + 2: %u / %u / %u, the duo's %u), the duo %d of 6; "
+                "partner score %d", gm ? gm->iHeatNum : 0, run, h->uiScore[row][kDuoCol], HumanScore(0),
+                HumanScore(1), bars[0], bars[1], bars[2], sums[0], sums[1], sums[2],
+                h->uiScore[0][kDuoCol] + h->uiScore[1][kDuoCol], cGameModeMan_iRanking[kDuoCol] + 1,
+                cGameModeMan::bDidNotFinish[HumanRider(1)] ? -1 : HumanScore(1));
+        return score;
+    }
+    Standings(who, (int)sizeof who);
     HostLog("ctm", "event heat %d (segment heat %d) over at race tick %d: place %d, score %d; next heat %d; %s; "
-            "riders %s", gm ? gm->iHeatNum : 0, run, tick, place, Handler() ? LineScore(Handler(), 0) : score, next,
+            "riders %s", gm ? gm->iHeatNum : 0, run, tick, place, h ? LineScore(h, 0) : score, next,
             state, who);
     return score;
+}
+
+// ---- Round K11b: co-op Freestyle (CTM3_DESIGN.md 3 A; CTM3_TECH.md 11) ------------------------------------------
+
+/**
+ * career_coop_podium (cGMBigAirHandler::fillScoreTable, last; pc_hook.h): in a co-op Freestyle event the five simulated
+ * scores of every heat doubled where the game makes them (heat 1 of a new event): the bars of the duo's score, so the
+ * handler's own ranking reads "gold beats twice the 1st, silver twice the 2nd, bronze twice the 3rd, heats 1-2
+ * qualify at twice the 3rd". A simulated rider the game named after the partner's character takes the line-up's next
+ * one (iCharacters 6), so no bar wears a human's name. No draw of its own: the game's line-up and scores stay the solo
+ * event's (the same seed gives the same five, doubled).
+ */
+extern "C" void PcHook_career_coop_podium(struct cGMBigAirHandler* h)
+{
+    if (!Coop() || !h || h != Handler())
+        return;
+    cGameModeMan* gm = cGameModeHandler_pManager;
+    for (int row = 0; row < kHeats; row++)
+        for (int i = 1; i <= kSims; i++)
+            h->uiScore[row][i] *= 2u;
+    for (int i = 1; i <= kSims; i++)
+        cGameModeMan::uiFinalScores[i] = h->uiScore[0][i];
+    const int partner = HumanChar(1);
+    int moved = -1;
+    for (int i = 1; i <= kSims; i++)
+        if (gm->iCharacters[i] == partner && gm->iCheatCharacters[i] == 0) {
+            gm->iCharacters[i] = gm->iCharacters[kSims + 1];
+            gm->iCharacters[kSims + 1] = partner;
+            moved = i;
+        }
+    if (!PcRollbackResimulating())
+        HostLog("ctm", "co-op Freestyle: the podium doubled: heat 1's simulated scores %u %u %u %u %u (the duo's "
+                "bars); %s", h->uiScore[0][1], h->uiScore[0][2], h->uiScore[0][3], h->uiScore[0][4], h->uiScore[0][5],
+                moved > 0 ? "a simulated rider named after the partner renamed" : "no simulated rider is a human");
+}
+
+extern "C" int PcCtmTrickCoopFinish(int idx)
+{
+    cGMBigAirHandler* h = Handler();
+    if (!Coop() || !h)
+        return 0;
+    cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    const int k = idx == HumanRider(0) ? 0 : idx == HumanRider(1) ? 1 : -1;
+    if (!ai || k < 0 || !ai->Riders[idx] || !ai->Riders[idx]->mMetrix)
+        return 1;
+    cGameModeMan* gm = cGameModeHandler_pManager;
+    const int row = HeatRow(), n = gm->iNumberAI + 1;
+    cRider* r = ai->Riders[idx];
+    const int dnf = r->mDidNotFinish != 0;
+    h->uiScore[row][kOwnCol + k] = dnf ? 0u : (unsigned int)r->mMetrix->Totals.TotalPoints;
+    cGameModeMan::bDidNotFinish[idx] = dnf ? 1 : 0;
+    unsigned int duo = 0;                           // the duo's score: the riders across so far (the other's later)
+    for (int j = 0; j < 2; j++) {
+        const cRider* x = ai->Riders[HumanRider(j)];
+        if (j == k || (x && x->mFinishTime >= 0.0f))
+            duo += h->uiScore[row][kOwnCol + j];
+    }
+    h->uiScore[row][kDuoCol] = duo;
+    if (!ai->isRaceFinished())
+        return 1;                                   // (the partner still rides: its finish decides)
+    // both across: the game's heat rules (cGMBigAirHandler::raceFinish on path 0) with the duo's column as the human's
+    int on = 0, win = 0, loss = 0;
+    switch (gm->iHeatNum) {
+    case cGameModeMan::kHeat1: {
+        gm->iRestoreHeat = gm->iNextHeat;
+        for (int i = 0; i < n; i++)
+            cGameModeMan::uiFinalScores[i] = h->uiScore[0][i] + h->uiScore[1][i];
+        gm->sortScores(n);
+        const int top = cGameModeMan_iRanking[kDuoCol] < kBars;
+        gm->iNextHeat = top ? cGameModeMan::kFinalHeat : gm->iHeatNum + 1;
+        for (int i = 0; i < n; i++)
+            cGameModeMan::uiFinalScores[i] = h->uiScore[0][i];
+        if (!top)
+            gm->sortScores(n);
+        on = top || cGameModeMan_iRanking[kDuoCol] < kBars;
+        break;
+    }
+    case cGameModeMan::kHeat2:
+        for (int i = 0; i < n; i++)
+            cGameModeMan::uiFinalScores[i] = h->uiScore[0][i] + h->uiScore[1][i];
+        gm->sortScores(n);
+        for (int i = 0; i < n; i++)
+            cGameModeMan::uiFinalScores[i] = h->uiScore[1][i];
+        gm->iRestoreHeat = gm->iNextHeat;
+        on = cGameModeMan_iRanking[kDuoCol] < kBars;
+        gm->iNextHeat = on ? cGameModeMan::kFinalHeat : cGameModeMan::kHeat1;
+        win = on && cGameModeMan_iRanking[kDuoCol] == 0;
+        loss = !on;
+        break;
+    case cGameModeMan::kFinalHeat:
+        gm->bAreResultsLocked = 1;
+        for (int i = 0; i < n; i++)
+            cGameModeMan::uiFinalScores[i] = h->uiScore[2][i];
+        gm->sortScores(n);
+        gm->iRestoreHeat = gm->iNextHeat;
+        on = cGameModeMan_iRanking[kDuoCol] < kBars;
+        gm->iNextHeat = on ? 0 : cGameModeMan::kFinalHeat;
+        if (on)
+            gm->iRestoreHeat = 0;
+        win = on;
+        loss = !on;
+        break;
+    }
+    if (win || loss) {                              // (each record's Freestyle difficulty, as the game moves profile 0)
+        PcCtmEventCoopDifficulty(0, 0, win);
+        PcCtmEventCoopDifficulty(1, 0, win);
+    }
+    const int place = cGameModeMan_iRanking[kDuoCol];
+    for (int j = 0; j < 2; j++) {
+        cRider* x = ai->Riders[HumanRider(j)];
+        if (x)
+            x->ShouldCelebrateAtFinish = on;
+        if (ai->Players[j])
+            ai->Players[j]->BoostPowerBar = place == 0 ? 0.699999988079071f : place == 1 ? 0.3499999940395355f : 0.0f;
+    }
+    if (!PcRollbackResimulating())
+        HostLog("ctm", "co-op Freestyle heat %d decided: the duo's %u (%u + %u), place %d of %d; %s%s",
+                gm->iHeatNum, h->uiScore[row][kDuoCol], h->uiScore[row][kOwnCol], h->uiScore[row][kOwnCol + 1],
+                place + 1, n, gm->iHeatNum == cGameModeMan::kFinalHeat ? (on ? "the medal decided" : "the final again")
+                : gm->iNextHeat == cGameModeMan::kFinalHeat ? "on to the final" : gm->iNextHeat == cGameModeMan::kHeat2
+                ? "heat 2 next" : "heat 1 again", win ? "; a Freestyle difficulty win for both" : loss
+                ? "; a Freestyle difficulty loss for both" : "");
+    return 1;
+}
+
+extern "C" int PcCtmTrickCoopScore(int idx, unsigned int* score)
+{
+    const cGMBigAirHandler* h = Handler();
+    const int k = idx == HumanRider(0) ? 0 : idx == HumanRider(1) ? 1 : -1;
+    if (!Coop() || !h || k < 0 || !score)
+        return 0;
+    *score = h->uiScore[HeatRow()][kOwnCol + k];
+    return 1;
+}
+
+extern "C" int PcCtmTrickCoopRank(int* rank, int* score)
+{
+    const cGMBigAirHandler* h = Handler();
+    if (!Coop() || !h)
+        return 0;
+    const int place = cGameModeMan_iRanking[kDuoCol];
+    *rank = place >= 0 && place < kBars ? place : 3;
+    *score = (int)(h->uiScore[cGameModeMan::kFinalHeat - 1][kDuoCol] / 2u);   // (the duo's at twice the target)
+    return 1;
+}
+
+extern "C" int PcCtmTrickCoopHeat(int* place1, int* score1)
+{
+    const cGMBigAirHandler* h = Handler();
+    if (!Coop() || !h)
+        return 0;
+    *place1 = cGameModeMan_iRanking[kDuoCol] + 1;
+    *score1 = cGameModeMan::bDidNotFinish[HumanRider(1)] ? -1 : HumanScore(1);
+    return 1;
 }
 
 namespace {
 
 /** SSX3_CTM_TEST_SCORES (PcCtmTrickDiag): the list, read once. */
 struct TestScores {
-    int read, n;
+    int read, n, n1;
     int v[kTestScores];
+    int v1[kTestScores];            ///< round K11b: SSX3_CTM_TEST_SCORES1, the co-op partner's (rider 1)
     int offline;                    ///< the Freestyle heats started offline (no segment: the n-th heat's count)
     int was;                        ///< the game flow at the last tick (an EventStart counts an offline heat; the
                                     ///< results' background replay rides from the gate again without one)
@@ -245,9 +495,18 @@ void TestScoresTick(cGame* game)
             p += used;
             p += *p == ',';
         }
-        if (sTest.n)
-            HostLog("ctm", "SSX3_CTM_TEST_SCORES: the human's points in its career Freestyle heats held at %d value(s) "
-                    "(a test)", sTest.n);
+        const char* e1 = getenv("SSX3_CTM_TEST_SCORES1");      // round K11b: the co-op partner's
+        for (const char* p = e1; p && *p && sTest.n1 < kTestScores;) {
+            int v, used = 0;
+            if (sscanf(p, "%d%n", &v, &used) != 1 || used <= 0)
+                break;
+            sTest.v1[sTest.n1++] = v;
+            p += used;
+            p += *p == ',';
+        }
+        if (sTest.n || sTest.n1)
+            HostLog("ctm", "SSX3_CTM_TEST_SCORES: the human's points in its career Freestyle heats held at %d "
+                    "value(s), the co-op partner's at %d (a test)", sTest.n, sTest.n1);
     }
     const int state = game->mCurrentStateID;
     const int riding = state == kGFSM_Riding;
@@ -255,13 +514,16 @@ void TestScoresTick(cGame* game)
         sTest.offline++;
     sTest.was = state;
     const int replay = game->Replay ? game->Replay->State : 0;
-    if (!sTest.n || !riding || (replay > 0 && replay < 10) || !Handler() || !game->AI || !game->AI->Riders[0]
-        || !game->AI->Riders[0]->mMetrix)
+    if ((!sTest.n && !sTest.n1) || !riding || (replay > 0 && replay < 10) || !Handler() || !game->AI)
         return;
     const int heat = PcCtmEventOn() ? PcCtmEventHeat() : sTest.offline;    // (1-based; a segment's heat run)
-    if (heat < 1 || heat > sTest.n)
-        return;
-    game->AI->Riders[0]->mMetrix->Totals.TotalPoints = sTest.v[heat - 1];
+    for (int k = 0; k < 2; k++) {
+        const int n = k ? sTest.n1 : sTest.n;
+        cRider* r = k < game->AI->NumberOfPlayersAllocated ? game->AI->Riders[HumanRider(k)] : 0;
+        if (heat < 1 || heat > n || !r || !r->mMetrix)
+            continue;
+        r->mMetrix->Totals.TotalPoints = k ? sTest.v1[heat - 1] : sTest.v[heat - 1];
+    }
 }
 
 } // namespace

@@ -129,6 +129,8 @@ enum {
     kPadCross = 10,
     kVoteTicks = 900,               ///< round K12: a Transport proposal waits 15 s for the partner (CTM3_DESIGN.md 7)
     kVoteShowTicks = 180,           ///< round K12: "Partner declined" / "No answer" on the proposer's screen, 3 s
+    kPcCtmTransportLocked = 3,      ///< round K11b: ProposeTransport's (and kPcCtmCmdTransported's arg): refused, the
+                                    ///< host's record has the backcountry event locked
     kVoteLead = 30,                 ///< round K12: the server opens a proposal this far ahead (its echo's way)
     kSched = 16,                    ///< round K12: the scheduled parks and proposals a process keeps (by tick)
     kOut = 8,                       ///< round K12: the server's co-op echoes in flight (each to one slot)
@@ -140,6 +142,8 @@ enum {
                                     ///< there: they run ahead of it)
     kParkLead = 15                  ///< round K12: a park's tick ahead of the server's (its echo before its hash)
 };
+
+const unsigned long long kLockedShowNs = 3000000000ull;   ///< round K11b: "Event locked" shows 3 s
 
 /** Simulation state: restored with the game by the rollback (PcCtmWorldRollRange). */
 struct WSim {
@@ -228,6 +232,8 @@ struct WCfg {
     int parkLogged[2];
     int joinedAt;                   ///< round K12b: a snapshot joiner: -1 joining, else its snapshot's race tick (0:
                                     ///< none); echoes of ticks up to it are in the state it restored
+    unsigned long long lockedNs;    ///< round K11b: "Event locked" on this machine's screen until then (0: none; the
+                                    ///< host's record has the proposed backcountry event locked)
 };
 WCfg sC;
 
@@ -833,6 +839,20 @@ int ProposeTransport(int k, int arg, int at, const char* who)
         HostLog("ctm", "a Transport to location %d refused (%s; %s)", target, why, who);
         return 0;
     }
+    // round K11b: a backcountry event (a rival event, a peak run) on the host's mountain (CTM3_DESIGN.md 2.3 A): the
+    // host's record must have it open (the solo Transport's check: else refused, "Event locked" on the proposer's
+    // screen); the partner's record locked is carried (it rides the host's event, paid by its own record's walk)
+    const int kind = PcCtmTransportEvent(arg);
+    if (kind > 0) {
+        if (!PcCtmPeakUnlockedFor(0, kind, target, PcCtmCareerCharacter(0), why, sizeof why)) {
+            HostLog("ctm", "rider %d's Transport to event %d at location %d refused: the host's record has it locked "
+                    "(%s; the host's mountain; %s)", k, kind, target, why, who);
+            return kPcCtmTransportLocked;
+        }
+        if (!PcCtmPeakUnlockedFor(1, kind, target, PcCtmCareerCharacter(1), why, sizeof why))
+            HostLog("ctm", "rider %d's Transport to event %d at location %d: the partner's record has it locked (%s): "
+                    "carried, the host's mountain (%s)", k, kind, target, why, who);
+    }
     if (k < 0 || k > 1 || sW.parked[k])
         return 0;
     if (sW.parked[1 - k])
@@ -854,8 +874,11 @@ void Command(int kind, int arg)
             sC.localArg = arg;
         else if (kind == kPcCtmCmdQuit)
             PcCtmBoundary(kPcCtmBoundaryQuit, 0, sW.loc);
-        else if (kind == kPcCtmCmdTransport && PcCtmCoop())     // round K12: the co-op vote (the view rider's)
-            ProposeTransport(PcNetViewRider() == 1 ? 1 : 0, arg, Tick() + 1, "offline: the local menu");
+        else if (kind == kPcCtmCmdTransport && PcCtmCoop()) {   // round K12: the co-op vote (the view rider's)
+            if (ProposeTransport(PcNetViewRider() == 1 ? 1 : 0, arg, Tick() + 1, "offline: the local menu")
+                == kPcCtmTransportLocked)
+                sC.lockedNs = HostMonotonicNs() + kLockedShowNs;    // round K11b: the notice (this screen's)
+        }
         else if (kind == kPcCtmCmdTransport)
             Transport(arg, "offline: the local menu");
         return;
@@ -1084,8 +1107,11 @@ void ClientApply()
                 sC.inSeq);
         break;
     case kPcCtmCmdTransported:              // round K4: the session ends (the server's goodbye: netgame.cpp)
-        HostLog("ctm", "the server %s the Transport (seq %d) at tick %d", sC.inArg ? "took" : "refused", sC.inSeq,
-                sC.inTick);
+        HostLog("ctm", "the server %s the Transport (seq %d) at tick %d", sC.inArg == kPcCtmTransportLocked
+                ? "refused (the host's record has the event locked)" : sC.inArg == 2 ? "proposed" : sC.inArg ? "took"
+                : "refused", sC.inSeq, sC.inTick);
+        if (sC.inArg == kPcCtmTransportLocked)
+            sC.lockedNs = HostMonotonicNs() + kLockedShowNs;        // round K11b: the notice (this screen's)
         break;
     case kPcCtmCmdApplied:
         // at the prompt's frozen tick, every input up to it final: no rollback can go back past the answer
@@ -1347,6 +1373,12 @@ extern "C" int PcCtmGateCard(char* title, int titleSize, char* buttons, int butt
     title[0] = buttons[0] = 0;
     char partner[32];
     PcCtmPartnerName(1 - view, partner, sizeof partner);
+    if (sC.lockedNs && HostMonotonicNs() < sC.lockedNs && sW.voteRider < 0) {
+        // round K11b: this player's Transport to a backcountry event the host's record has locked (not simulation
+        // state: this screen's notice only)
+        snprintf(title, titleSize, "Event locked");
+        return 1;
+    }
     if (sW.voteRider >= 0 || (sW.voteOutRider == view && sW.voteOutcome >= 2
                               && AiTick() - sW.voteEnd < kVoteShowTicks)) {
         // round K12: a Transport proposal: the partner's card (Accept / Decline), the proposer's wait, its answer

@@ -86,13 +86,30 @@ struct PcCtmCoopResult {
     int medal[2];                   ///< each career's medal at the event's end (mLastEventMedal: 0 platinum .. 3
                                     ///< bronze; -1 none)
     unsigned int cash[2];           ///< each career's cash for it
+    int kind;                       ///< round K11b: the event's kind (kPcCtmCoopResult*): what points[] holds
 };
+/** Round K11b: PcCtmCoopResult::kind. Race: points[] each duo's place points; Freestyle: points[0] the duo's score
+ *  (both riders' own added); rival: points[0] / [1] the duo's and the pair's place points (rival time) or scores
+ *  (rival points), duo 1 won, 2 not; duel: duo the winner (1 the host, 2 the partner, 0 a tie), no duo medal; run:
+ *  one run a segment (its end only). */
+enum { kPcCtmCoopResultRace = 0, kPcCtmCoopResultFreestyle, kPcCtmCoopResultRival, kPcCtmCoopResultDuel,
+       kPcCtmCoopResultRun };
 /** Round K13: fills @p out (presentation only). @return 0 outside a co-op event or before its first heat's end */
 int PcCtmEventCoopResult(struct PcCtmCoopResult* out);
 /** The event page of the rollback set (its heats' results, the outcome); empty when off. */
 void PcCtmEventRollRange(unsigned int* lo, unsigned int* hi);
 /** The event page's words for the state hash (PcCtmSimHash). */
 unsigned int PcCtmEventHash(unsigned int h);
+
+/**
+ * Round K11b: a co-op event's difficulty step for profile @p profile's record of its rider's character, as
+ * cBENewPlayerInterface::recordDifficultyWin / recordDifficultyLoss step profile 0's (S16): @p which 1 the Race
+ * difficulty, 0 the Freestyle one; @p up 1 a win, 0 a loss.
+ */
+void PcCtmEventCoopDifficulty(int profile, int which, int up);
+/** Round K11b: 1 while a co-op career event runs whose humans are ghosts of each other (a Freestyle event, a peak run:
+ *  CTM3_DESIGN.md 3, 8; pc/net/format.cpp's net_contact_off), else 0. */
+int PcCtmEventGhosts(void);
 
 /**
  * SSX3_CTM_EVENT_LOG=1 (a test's log, the career path offline too, the comparison's other side): at each heat's end

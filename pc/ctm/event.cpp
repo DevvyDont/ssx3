@@ -338,19 +338,37 @@ void CoopScoreTest()
             perm[b] = t;
         }
     }
+    // round K11b: two orders seen on K13's screens, named: the humans 1st and 3rd (10 + 6 = 16 points against 12 and
+    // 3: the duo 1st, on in heats 1-2, gold in the final) and the humans 5th and 6th (2 + 1 = 3 points against 18 and
+    // 10: the duo 3rd, the heat again; no medal in the final)
+    static const int kCase[2][kRaceRiders] = {{0, 2, 1, 3, 4, 5}, {4, 5, 0, 1, 2, 3}};
+    static const int kWant[2][5] = {{16, 1, 1, 0, 1}, {3, 3, 0, 3, 0}};   // points, the duo, on (heats), medal, on
+    for (int c = 0; c < 2; c++) {
+        int pts[kDuos], duo, medal, medalF;
+        const int onH = CoopScore(kCase[c], 0, pts, &duo, &medal);
+        const int onF = CoopScore(kCase[c], 1, pts, &duo, &medalF);
+        const int ok = pts[0] == kWant[c][0] && duo == kWant[c][1] && onH == kWant[c][2] && medalF == kWant[c][3]
+                       && onF == kWant[c][4];
+        bad += !ok;
+        HostLog("ctm", "SSX3_CTM_COOP_SCORE_TEST: the humans %d and %d: points %d / %d / %d, the duo %d, heats 1-2 %s, "
+                "the final's %s: %s", kCase[c][0] + 1, kCase[c][1] + 1, pts[0], pts[1], pts[2], duo,
+                onH ? "on" : "again", medalF < 3 ? MedalName(medalF + 1) : "no medal", ok ? "as the rules" : "WRONG");
+    }
     HostLog("ctm", "SSX3_CTM_COOP_SCORE_TEST: %d orders: heats 1-2 go on %d; the final gold %d, silver %d, bronze %d, "
             "again %d; rule check failures %d", n, onHeat, medals[0], medals[1], medals[2], medals[3], bad);
 }
 
 /** A career's difficulty step for a Race win (@p up 1) or loss (0), as cBENewPlayerInterface::recordDifficultyWin /
- *  recordDifficultyLoss do for profile 0's (S16): here profile @p p's record of its rider's character. */
-void CoopDifficulty(int p, int up)
+ *  recordDifficultyLoss do for profile 0's (S16): here profile @p p's record of its rider's character; round K11b:
+ *  @p which 0 the Freestyle difficulty (a co-op Freestyle event's). */
+void CoopDifficulty(int p, int up, int which = 1)
 {
     const int c = HumanChar(p);
     if (c < 0 || c >= 10)
         return;
     cBECharProfileDB& r = cBELibrary_profileLib[p][c];
-    short level = r.mDifficulty, difference = r.mDifference;
+    short level = which ? r.mDifficulty : r.mFreestyleDifficulty;
+    short difference = which ? r.mDifference : r.mFreestyleDifference;
     if (up) {
         if (++difference >= 2) {
             if (level < 2)
@@ -362,11 +380,22 @@ void CoopDifficulty(int p, int up)
             level--;
         difference = 0;
     }
-    r.mDifficulty = level;
-    r.mDifference = difference;
+    (which ? r.mDifficulty : r.mFreestyleDifficulty) = level;
+    (which ? r.mDifference : r.mFreestyleDifference) = difference;
 }
 
 } // namespace
+
+extern "C" void PcCtmEventCoopDifficulty(int profile, int which, int up)
+{
+    if (profile == 0 || profile == 1)
+        CoopDifficulty(profile, up, which);
+}
+
+extern "C" int PcCtmEventGhosts(void)
+{
+    return sCfg.on && sSim.coop && (PcCtmTrickOn() || PcCtmPeakGhosts());
+}
 
 extern "C" int PcCtmEventCheck(const PcRaceDesc* d, char* err, int errSize)
 {
@@ -437,6 +466,11 @@ extern "C" void PcCtmEventEnd(void)
     if (PcCtmPeakWhy(sCfg.why, (int)sizeof sCfg.why, peak, MedalName(sSim.medal), r ? r->place : 0, r ? r->time : 0,
                      sSim.run))
         ;                                               // round K3e: a rival event's or a peak run's (event_peak.cpp)
+    else if (sSim.coop && sSim.outcome == kPcCtmEventDone && PcCtmTrickOn())     // round K11b: the duo's Freestyle
+        snprintf(sCfg.why, sizeof sCfg.why, "the event's end: the duo's %s, the duo %d of 6 in the final (the duo's "
+                 "score %d; heat %d of the segment)", MedalName(c && c->medal >= 0 && c->medal < 3 ? c->medal + 1
+                 : -1), c ? c->duo : 0, (r && r->time > 0 ? r->time : 0) + (c && c->time1 > 0 ? c->time1 : 0),
+                 sSim.run);
     else if (sSim.coop && sSim.outcome == kPcCtmEventDone)  // round K11: the duo's
         snprintf(sCfg.why, sizeof sCfg.why, "the event's end: the duo's %s, the duo %d of 3 in the final (places %d "
                  "and %d; heat %d of the segment)", MedalName(c && c->medal >= 0 && c->medal < 3 ? c->medal + 1 : -1),
@@ -502,6 +536,17 @@ extern "C" void PcCtmEventTickEnd(struct cGame* game)
         CoopRun& c = sSim.coopRuns[sSim.run - 1];
         c.place1 = cGameModeMan_iRanking[kPartner] + 1;
         c.time1 = (int)cGameModeMan::uiFinalScores[kPartner];
+        int duo, p0, p1;
+        if (PcCtmTrickCoopHeat(&c.place1, &c.time1)) {          // round K11b: Freestyle: the duo's place, own score
+            r.place = c.place1;
+            c.duo = c.place1;
+        } else if (PcCtmPeakCoopHeat(&duo, &p0, &p1)) {         // a rival event's, a peak run's
+            c.duo = duo;
+            c.points[0] = p0;
+            c.points[1] = p1;
+        }
+        if (!CoopRace() && !r.done)
+            c.medal = -1;                                       // (undecided: no duo medal; the ranking sets one)
     }
     const int heats = PcCtmPeakHeatsMax(kPcCtmEventRuns);    // round K3e: a peak run's segment runs it once
     if (r.done || sSim.run >= heats) {
@@ -516,13 +561,18 @@ extern "C" void PcCtmEventTickEnd(struct cGame* game)
     if (PcCtmTrickOn()) {                                       // round K3d: the heat's score and line (its own)
         r.time = PcCtmTrickHeatEnd(sSim.run, tick, r.place, r.next, r.done ? "the event decided"
                                    : sSim.run >= kPcCtmEventRuns ? "out of heats" : "another heat");
+        if (sSim.coop) {                                        // round K11b: the duo's score (the screens' points)
+            CoopRun& c = sSim.coopRuns[sSim.run - 1];
+            c.points[0] = (r.time > 0 ? r.time : 0) + (c.time1 > 0 ? c.time1 : 0);
+        }
         return;
     }
     if (PcRollbackResimulating())
         return;
     char who[200];
     int n = 0;
-    for (int i = 0; i < game->AI->NumberOfRidersAllocated && i < kRaceRiders && n < (int)sizeof who - 32; i++) {
+    const int racing = PcCtmPeakCoopRiders() ? PcCtmPeakCoopRiders() : kRaceRiders;   // round K11b: no podium actors
+    for (int i = 0; i < game->AI->NumberOfRidersAllocated && i < racing && n < (int)sizeof who - 32; i++) {
         const cRider* rd = game->AI->Riders[i];
         n += snprintf(who + n, sizeof who - (size_t)n, "%s%d: c%d p%d t%u", i ? "; " : "", i,
                       rd ? (int)cBELibrary_getCharacterID(rd->mAIIndex) : -1, cGameModeMan_iRanking[i] + 1,
@@ -531,10 +581,16 @@ extern "C" void PcCtmEventTickEnd(struct cGame* game)
     HostLog("ctm", "event heat %d (segment heat %d) over at race tick %d: place %d, time %d; next heat %d; %s; "
             "riders %s", r.heat, sSim.run, tick, r.place, r.time, r.next, r.done ? "the event decided"
             : sSim.run >= heats ? "out of heats" : "another heat", who);
-    if (sSim.coop) {
+    if (sSim.coop && CoopRace()) {
         const CoopRun& c = sSim.coopRuns[sSim.run - 1];
         HostLog("ctm", "co-op event heat %d (segment heat %d): partner place %d, time %d; the duo %d of 3, points %d / "
                 "%d / %d", r.heat, sSim.run, c.place1, c.time1, c.duo, c.points[0], c.points[1], c.points[2]);
+    } else if (sSim.coop) {                                     // round K11b: a rival event's, a peak run's
+        const CoopRun& c = sSim.coopRuns[sSim.run - 1];
+        HostLog("ctm", "co-op event heat %d (segment heat %d): partner place %d, %s %d; the duo's result %d (%d / %d)",
+                r.heat, sSim.run, c.place1, gm->iCurrModeHandler == cGameModeMan::kHANDLER_RIVALPOINT
+                || gm->iCurrModeHandler == cGameModeMan::kHANDLER_POINT ? "score" : "time", c.time1, c.duo,
+                c.points[0], c.points[1]);
     }
 }
 
@@ -644,6 +700,8 @@ extern "C" int PcCtmEventCoopResult(struct PcCtmCoopResult* out)
     out->medal[1] = sSim.medal1;
     out->cash[0] = sSim.cash;
     out->cash[1] = sSim.cash1;
+    const int peak = PcCtmPeakCoopKind();                  // round K11b: what points[] holds, by the event's kind
+    out->kind = PcCtmTrickOn() ? kPcCtmCoopResultFreestyle : peak ? peak : kPcCtmCoopResultRace;
     return 1;
 }
 
@@ -1009,38 +1067,83 @@ extern "C" int PcHook_career_coop_finish(struct cGMRaceHandler* h, int idx)
  * human's time (platinum: CTM3_DESIGN.md 5), so each record is paid and walked by its own rules (a better medal in
  * full, a repeat half; its trophies, unlocks, messages and the mountain's check, S18); the partner's inside its own
  * award targets (S13: PcCtmCoopAwardsEnter).
- * @return 1 when handled (a co-op Race), else 0
+ * Round K11b: the other co-op events the same way, each kind's rank and score from its own file: Freestyle the duo's
+ * place, platinum at twice the target (PcCtmTrickCoopRank); a rival event the duo's win (the faster human's time, the
+ * duo's score halved), the duel the winner's gold and the loser's silver; a peak run the slower (lower) rider's tier
+ * (PcCtmPeakCoopRank).
+ * @return 1 when handled (a co-op event), else 0
  */
 extern "C" int PcHook_career_coop_ranking(int idx)
 {
     (void)idx;
-    if (!CoopRace())
+    if (!sCfg.on || !sSim.coop)
         return 0;
+    int rank[2] = {3, 3}, score[2] = {0, 0}, extra[2] = {-1, -1};
+    const char* kind = "the faster time";
+    if (CoopRace()) {
+        if (sSim.run < 1 || sSim.run > kPcCtmEventRuns)
+            return 1;
+        const CoopRun& c = sSim.coopRuns[sSim.run - 1];
+        rank[0] = rank[1] = c.medal >= 0 && c.medal < 3 ? c.medal : 3;
+        const unsigned int t0 = cGameModeMan::uiFinalScores[HumanRider(0)];
+        const unsigned int t1 = cGameModeMan::uiFinalScores[HumanRider(1)];
+        score[0] = score[1] = (int)(t0 < t1 ? t0 : t1);
+    } else if (PcCtmTrickCoopRank(&rank[0], &score[0])) {       // round K11b: co-op Freestyle
+        rank[1] = rank[0];
+        score[1] = score[0];
+        kind = "half the duo's score";
+    } else if (PcCtmPeakCoopRank(0, &rank[0], &score[0], &extra[0])) {   // a rival event, a peak run
+        PcCtmPeakCoopRank(1, &rank[1], &score[1], &extra[1]);
+        kind = "the platinum check's";
+    } else {
+        return 0;
+    }
     if (sSim.ranked == sSim.run || sSim.run < 1 || sSim.run > kPcCtmEventRuns || !cBEScoreInterface_instance)
         return 1;                                   // (once per heat; the later finishers nothing)
     sSim.ranked = sSim.run;
-    const CoopRun& c = sSim.coopRuns[sSim.run - 1];
-    const int rank = c.medal >= 0 && c.medal < 3 ? c.medal : 3;
-    const int h0 = HumanRider(0), h1 = HumanRider(1);
-    const unsigned int t0 = cGameModeMan::uiFinalScores[h0], t1 = cGameModeMan::uiFinalScores[h1];
-    const unsigned int faster = t0 < t1 ? t0 : t1;
+    const int ev = cBENewRaceInterface_newRace.cGameEvent;
+    const int rival = ev == kGAMEEVENT_RIVALTIME || ev == kGAMEEVENT_RIVALPOINTS;
     for (int k = 0; k < 2; k++) {
         if (k == 1)
             PcCtmCoopAwardsEnter(1);
-        cBEScoreInterface_instance->processRiderRanking(HumanRider(k), rank, (int)faster);
+        cBEScoreInterface_instance->processRiderRanking(HumanRider(k), rank[k], score[k]);
+        if (extra[k] == kMEDAL_SILVER)              // (round K11b: the duel's loser: silver)
+            PcCtmPeakCoopSilver(k, HumanRider(k));
         if (k == 1)
             PcCtmCoopAwardsLeave();
-        const int m = rank < 3 && cBERewardInterface_instance ? cBERewardInterface_instance->mLastEventMedal : -1;
-        const unsigned int cash = rank < 3 && cBERewardInterface_instance
+        const int paid = extra[k] >= 0 || (rival ? rank[k] == 0 : rank[k] < 3);
+        const int m = paid && cBERewardInterface_instance ? cBERewardInterface_instance->mLastEventMedal : -1;
+        const unsigned int cash = paid && cBERewardInterface_instance
                                   ? cBERewardInterface_instance->mLastEventCashReward : 0;
         (k ? sSim.medal1 : sSim.medal) = m;
         (k ? sSim.cash1 : sSim.cash) = cash;
     }
+    if (sSim.run >= 1 && sSim.run <= kPcCtmEventRuns && !CoopRace())   // (the heat's record: the duo's medal rank)
+        sSim.coopRuns[sSim.run - 1].medal = rank[0] < 3 && (!rival || rank[0] == 0) ? rank[0] : 3;
     if (!PcRollbackResimulating())
-        HostLog("ctm", "co-op event: the duo's %s for both careers (the faster time %u): host %s $%u, partner %s $%u",
-                rank < 3 ? MedalName(rank + 1) : "no medal", faster, MedalName(sSim.medal), sSim.cash,
-                MedalName(sSim.medal1), sSim.cash1);
+        HostLog("ctm", "co-op event: the duo's %s for both careers (%s %d / %d): host %s $%u, partner %s $%u",
+                rank[0] != rank[1] ? "duel" : rank[0] < 3 && (!rival || rank[0] == 0) ? MedalName(rank[0] + 1)
+                : "no medal", kind, score[0], score[1], MedalName(sSim.medal), sSim.cash, MedalName(sSim.medal1),
+                sSim.cash1);
     return 1;
+}
+
+/** career_coop_event_finish (cGameModeMan::raceFinish, in place of the handler's raceFinish; pc_hook.h), round K11b:
+ *  a co-op Freestyle event, rival event or peak run (each file's). @return 1 handled, else 0 (a co-op Race keeps the
+ *  Race handler's hooks: career_coop_heat, career_coop_finish) */
+extern "C" int PcHook_career_coop_event_finish(int idx)
+{
+    if (!sCfg.on || !sSim.coop)
+        return 0;
+    return PcCtmTrickCoopFinish(idx) || PcCtmPeakCoopFinish(idx);
+}
+
+/** career_coop_score (cGameModeMan::raceFinish, the score its stats and best take; pc_hook.h), round K11b: in a co-op
+ *  Freestyle event each rider's own heat score (the handler's rider 0 column holds the duo's). */
+extern "C" void PcHook_career_coop_score(int idx, unsigned int* score)
+{
+    if (sCfg.on && sSim.coop)
+        PcCtmTrickCoopScore(idx, score);
 }
 
 /**

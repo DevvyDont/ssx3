@@ -977,6 +977,21 @@ PC_HOOK_DECL_INT(career_coop_heat, (struct cGMRaceHandler* handler));
 PC_HOOK_DECL_INT(career_coop_finish, (struct cGMRaceHandler* handler, int idx));
 PC_HOOK_DECL_INT(career_coop_ranking, (int idx));
 PC_HOOK_DECL_INT(career_difficulty, (int which, short* level));
+/* Round K11b (pc/ctm/event_trick.cpp, event_peak.cpp; CTM3_DESIGN.md 3, 4, 8; CTM3_TECH.md 11): the co-op Freestyle
+ * events, rival events and peak runs. career_coop_event_finish (cGameModeMan::raceFinish, around the handler's
+ * raceFinish): nonzero when handled: rider @p idx's result kept and, once both humans are across, the heat decided by
+ * the co-op rules (the duo's score against the podium doubled; 2v2 against the rival pair or the duel; both riders
+ * inside the run's goal, the slower one's tier). career_coop_score (cGameModeMan::raceFinish, before the rider's
+ * stats): *@p score the rider's own heat score (co-op Freestyle: the handler's rider-1 column is a simulated
+ * score). career_coop_podium (cGMBigAirHandler::fillScoreTable, last): the simulated scores doubled (the bars of the
+ * duo's score), no simulated rider named as the partner. career_coop_rivals (cGMRivalTimeHandler::init,
+ * cGMRivalPointHandler::init, last): the co-op line-up (the humans, the rival pair or a stand-in; none in a duel).
+ * All inert outside a co-op career event. */
+struct cGMBigAirHandler;
+PC_HOOK_DECL_INT(career_coop_event_finish, (int idx));
+PC_HOOK_DECL(career_coop_score, (int idx, unsigned int* score));
+PC_HOOK_DECL(career_coop_podium, (struct cGMBigAirHandler* handler));
+PC_HOOK_DECL(career_coop_rivals, (struct cGameModeMan* gm));
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)

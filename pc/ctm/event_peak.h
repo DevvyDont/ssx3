@@ -28,7 +28,8 @@ int PcCtmPeakEvent(const struct PcRaceDesc* d);
  * rival event: path 0, its mode (5 rival time, 6 rival points), a backcountry (14-16), one human and one AI (the
  * rival: the handler's own getRival), 2 riders. A peak run: path 0, its mode (5 time, 6 points) at its peak's
  * backcountry (Peak 1 at 14, Peak 2 at 15, All Peaks at 16), one human, no AI. Neither takes stats_max, a format,
- * match, dropin or career_commit lines. "career 2" (co-op) is refused (round K11b).
+ * match, dropin or career_commit lines. Round K11b: "career 2" (co-op) with two humans: a rival event with the rival
+ * pair in slots 2-3 (a stand-in for a human of the pair; both humans the pair: the duel, no AI), a peak run alone.
  * @return -1 when @p d is no backcountry event (the caller's rules), 1 when fine, 0 with @p err set
  */
 int PcCtmPeakCheck(const struct PcRaceDesc* d, char* err, int errSize);
@@ -47,6 +48,37 @@ int PcCtmPeakOn(void);
  * @return 1 when it may, 0 with @p why set
  */
 int PcCtmPeakUnlocked(int event, int location, int character, char* why, int size);
+/** Round K11b: PcCtmPeakUnlocked for rider @p rider's record (0 the host's, profile 0; 1 the co-op partner's). */
+int PcCtmPeakUnlockedFor(int rider, int event, int location, int character, char* why, int size);
+/**
+ * Round K11b: the co-op rival events and peak runs (CTM3_DESIGN.md 4, 8). Each returns 0 outside a co-op backcountry
+ * event's heat.
+ *  - PcCtmPeakCoopFinish (career_coop_event_finish's dispatch): rider @p idx's result kept as its handler keeps it
+ *    (a time, or a score; a did-not-finish's); once both humans are across, the heat decided: a rival event's 2v2 by
+ *    place points 3/2/1/0 (a tie by who crossed first) or the added scores, the duel by the better result; a peak
+ *    run by both riders inside the goal, the slower time's (the lower score's) tier. @return 1 handled
+ *  - PcCtmPeakCoopRank (career_coop_ranking's, at the lock): human @p k's medal rank (*@p rank: 0 first / gold, 1
+ *    silver, 2 bronze, 3 none, the game's processRiderRanking reads it), the score its platinum check takes (the
+ *    faster human's time; the duo's score halved: at twice the target; the duel: its own), and *@p medal a medal the
+ *    game's rival rule cannot give (the duel's silver for the loser), else -1.
+ *  - PcCtmPeakCoopHeat (the event page's heat record at E): *@p duo 1 the duo's win, 2 not (the duel: the winner's
+ *    rider + 1, 0 none), *@p pts0 / *@p pts1 the duo's and the pair's place points or scores (a run: the graded
+ *    value and the tier).
+ *  - PcCtmPeakGhosts: 1 in a co-op peak run (no contact between the riders: CTM3_DESIGN.md 8).
+ */
+int PcCtmPeakCoopFinish(int idx);
+int PcCtmPeakCoopRank(int k, int* rank, int* score, int* medal);
+int PcCtmPeakCoopHeat(int* duo, int* pts0, int* pts1);
+int PcCtmPeakGhosts(void);
+/** Round K11b: a co-op rival event's or run's PcCtmCoopResult::kind (event.h: rival, duel, run); 0 otherwise. */
+int PcCtmPeakCoopKind(void);
+/** Round K11b: a co-op rival event's or run's racing riders (the humans and the handler's AI: a duel's and a run's
+ *  race also loads the game's two podium actors after them, cAI::initAIActors); 0 otherwise. */
+int PcCtmPeakCoopRiders(void);
+/** Round K11b: the duel's loser's silver for record @p k (rider @p rider): processRiderRanking's medal path (its
+ *  messages out, cBERewardInterface::calculateUserTrackMedalRewards with kMEDAL_SILVER), which the game's rival rule
+ *  (first place gold, else none) cannot reach. The caller is inside the record's award targets. */
+void PcCtmPeakCoopSilver(int k, int rider);
 /**
  * The most heats an event segment runs (pc/ctm/event.cpp): 1 for a peak run (a run that misses its goal ends the
  * segment: the game's restart does not survive the Marathon's world, so the hub starts the run again as a new

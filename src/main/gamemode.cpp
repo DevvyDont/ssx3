@@ -402,7 +402,8 @@ signed char cBELibrary_getCharacterID(int index);
 void cGameModeMan::raceFinish(int idx, int pRiderStats)
 {
     cGameModeHandler* obj = cGameModeMan_aHandler[iCurrModeHandler];
-    obj->raceFinish(idx);
+    if (!PC_HOOK_HANDLED(career_coop_event_finish, idx)) // PC: co-op Freestyle, rivals, peak runs (pc/ctm)
+        obj->raceFinish(idx);
     PC_HOOK(net_event_finish, idx); // PC: online: the backcountry Jam's places; a Race's non-finishers last (pc/net)
     if (*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0)) < 17) {
         int n = *(int*)SSXApp->Game->Replay;
@@ -410,6 +411,7 @@ void cGameModeMan::raceFinish(int idx, int pRiderStats)
         if (!ok) {
             void* score = cBE_getInterface_Fv(cBE_getBE(), 8);
             unsigned int riderScore = uiFinalScores[idx];
+            PC_HOOK(career_coop_score, idx, &riderScore); // PC: co-op Freestyle: each rider's own score (pc/ctm)
             cBEScoreInterface_processEventRiderStats(score, idx, pRiderStats, riderScore);
             if (idx == 0) {
                 int prof = cBELibrary_getProfileIndex(0);
@@ -1201,6 +1203,7 @@ void cGMBigAirHandler::fillScoreTable()
         k++;
     }
     cGameModeHandler_pManager->sortScores(nA + nB);
+    PC_HOOK(career_coop_podium, this); // PC: co-op Freestyle: the podium's scores doubled (pc/ctm)
 }
 #endif
 
@@ -2481,6 +2484,7 @@ void cGMRivalTimeHandler::init()
         cGameModeHandler_pManager->iCharacters[cBENewPlayerInterface_getHumanRider(player, 0) + 1] = cBENewRaceInterface_getRival(race);
         cGameModeHandler_pManager->iCheatCharacters[cBENewPlayerInterface_getHumanRider(player, 0) + 1] = 0;
     }
+    PC_HOOK(career_coop_rivals, cGameModeHandler_pManager); // PC: co-op: the rival pair, a duel (pc/ctm)
 }
 #endif
 
@@ -2653,6 +2657,7 @@ void cGMRivalPointHandler::init()
         cGameModeHandler_pManager->iCheatCharacters[cBENewPlayerInterface_getHumanRider(player, 0) + 1] = 0;
     }
     PC_HOOK(freestyle_jam, cGameModeHandler_pManager); // PC: Untracked's Freestyle, the jam's time limit (pc/tracks)
+    PC_HOOK(career_coop_rivals, cGameModeHandler_pManager); // PC: co-op: the rival pair, a duel (pc/ctm)
 }
 #endif
 

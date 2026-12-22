@@ -430,7 +430,10 @@ int EndLines(char l[3][72])
     sEnd = r;                                   // (the results screen's, after the race: PcCtmCoopEndSummary)
     sEndValid = 1;
     const char* medal = r.duoMedal >= 0 && r.duoMedal < 3 ? MedalWord(r.duoMedal + 1) : 0;
-    snprintf(l[0], sizeof l[0], "%s   Duo: %s", HeatName(r.heat), medal ? medal : "No medal");
+    if (r.kind == kPcCtmCoopResultDuel)         // round K11b: a duel has no duo medal (each its own, below)
+        snprintf(l[0], sizeof l[0], "%s   Duel", HeatName(r.heat));
+    else
+        snprintf(l[0], sizeof l[0], "%s   Duo: %s", HeatName(r.heat), medal ? medal : "No medal");
     for (int k = 0; k < 2; k++) {
         char name[32], place[8];
         Name(k, name, sizeof name);
@@ -469,7 +472,12 @@ int HeatCard(char l[3][72], float* top)
     Place(r.place[0], p0, sizeof p0);
     Place(r.place[1], p1, sizeof p1);
     Place(r.duo, duo, sizeof duo);
-    snprintf(l[0], sizeof l[0], "%s   Duo %s   %d pts", HeatName(r.heat), duo, r.points[0]);
+    if (r.kind == kPcCtmCoopResultRival)        // round K11b: the duo against the rival pair (place points or scores)
+        snprintf(l[0], sizeof l[0], "%s   Duo %d   Pair %d", HeatName(r.heat), r.points[0], r.points[1]);
+    else if (r.kind == kPcCtmCoopResultDuel)    // (a duel's heat again: a tie)
+        snprintf(l[0], sizeof l[0], "%s   Duel: a tie", HeatName(r.heat));
+    else                                        // a Race: the duo's place points; Freestyle: the duo's score
+        snprintf(l[0], sizeof l[0], "%s   Duo %s   %d pts", HeatName(r.heat), duo, r.points[0]);
     snprintf(l[1], sizeof l[1], "%s %s   %s %s", n0, p0, n1, p1);
     if (r.next == r.heat)
         snprintf(l[2], sizeof l[2], "%s again", HeatName(r.heat));
@@ -603,7 +611,7 @@ extern "C" int PcCtmCoopEndSummary(char* duo, int duoSize, int place[2], char me
     else if (!PcCtmEventCoopResult(&r) || !r.last || !r.over)
         return 0;
     const char* d = r.duoMedal >= 0 && r.duoMedal < 3 ? MedalWord(r.duoMedal + 1) : 0;
-    snprintf(duo, (size_t)duoSize, "%s", d ? d : "");
+    snprintf(duo, (size_t)duoSize, "%s", r.kind == kPcCtmCoopResultDuel ? "Duel" : d ? d : "");  // round K11b
     for (int k = 0; k < 2; k++) {
         place[k] = r.place[k];
         const char* m = MedalWord(r.medal[k]);
