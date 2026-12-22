@@ -137,7 +137,14 @@ float Wrap(float a)
 struct BotState {
     int slow, jump, fall, refTick;
     float refZ;
+    int spells;                 ///< round BC1b: the stuck spells in a row without a step down the course
+    float left;                 ///< the rider's lowest track distance left (MinDistanceLeft) as the first of them began
 } sBot[6];
+
+const float kBotStep = 3000.0f;         ///< cm down the course that end a row of stuck spells
+/** Round BC1b: where a rider still stuck after the fall line's spell heads, from the way to its path ahead, a spell
+ *  each: to the sides, back, on (the fall line only leads to the bottom of a hollow). */
+const float kBotTurn[4] = {-1.57079637f, 1.57079637f, 3.14159265f, 0.0f};
 
 } // namespace
 
@@ -146,8 +153,10 @@ struct BotState {
  * the left stick toward the race's AI path ahead (cRider::IntersectPos, the look-ahead path point), stick up (tuck)
  * on the ground, a jump (Cross) after two seconds slow on the ground or, on an imported track, through the AI path's
  * jump zones (round TF2: PcTracksBotJump), and the fall line for ten seconds when the rider
- * has not dropped 400 units in ten seconds (stuck). No tricks. Round GS1: stick up at a Free Ride's sit-down start,
- * so the rider gets up (pc/sitstart.cpp). It reads the state after the previous tick.
+ * has not dropped 400 units in ten seconds (stuck). Round BC1b: while it stays stuck (no 30 m down the course since),
+ * a new way each ten seconds, to the sides, back and on (kBotTurn): the fall line only led back to the bottom of the
+ * hollow on Tricky's Untracked, whose far side a tucked rider can't climb. No tricks. Round GS1: stick up at a Free
+ * Ride's sit-down start, so the rider gets up (pc/sitstart.cpp). It reads the state after the previous tick.
  * @param game  the game module (null: no input)
  * @param rider the human's rider (cRider::mAIIndex)
  * @param v     receives the 24 pad values (cInputPad order)
@@ -167,8 +176,16 @@ extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v)
         return 1;
     }
     if (tick - b.refTick >= 600 || tick < b.refTick) {
-        if (b.fall == 0 && b.refZ - r->mPosition.z < 400.0f && b.refTick != 0 && tick > b.refTick)
+        if (b.fall == 0 && b.refZ - r->mPosition.z < 400.0f && b.refTick != 0 && tick > b.refTick) {
             b.fall = 600;                               // stuck: the fall line for ten seconds
+            if (b.spells == 0 || b.left - r->MinDistanceLeft > kBotStep) {
+                b.spells = 0;
+                b.left = r->MinDistanceLeft;
+            }
+            b.spells++;
+        }
+        if (tick < b.refTick)
+            b.spells = 0;                               // (a new race, a heat, a restart)
         b.refTick = tick;
         b.refZ = r->mPosition.z;
     }
@@ -178,7 +195,8 @@ extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v)
     if (b.fall > 0) {
         b.fall--;
         if (!run)
-            tgt = Atan2(r->mGroundNormal.y, r->mGroundNormal.x);
+            tgt = b.spells < 2 ? Atan2(r->mGroundNormal.y, r->mGroundNormal.x)
+                               : Wrap(tgt + kBotTurn[(b.spells - 2) % 4]);
     }
     float lx = -Wrap(tgt - Atan2(r->mMatrix.row[1].y, r->mMatrix.row[1].x)) * 3.0f;
     lx = lx > 1.0f ? 1.0f : lx < -1.0f ? -1.0f : lx;
