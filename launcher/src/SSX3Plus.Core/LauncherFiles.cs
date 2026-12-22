@@ -84,10 +84,11 @@ public enum WhilePlaying { Tray, Minimize }
 /// first start's offer made; the packs whose conversion the player put off with "finish next time"; per pack, the
 /// converter whose conversion ended with the pack still not current, so it isn't tried again at every start, R-22).
 /// Round AV2: pictures_for, the packs' pictures' key (PackPictures) after the last thumbnails' run that made them all.
-/// Those keys are written only when set.</summary>
+/// Round LC1: ask_sign_in, whether Play asks to sign in first when signed out (Settings > General; "Don't ask again" in
+/// that question). Those keys are written only when set (ask_sign_in only when off).</summary>
 public sealed record LauncherSettings(bool CheckUpdates, WhilePlaying WhilePlaying, bool PacksOffered = false,
                                       string PacksNext = "", string TriedTricky = "", string TriedOg = "",
-                                      string PicturesFor = "")
+                                      string PicturesFor = "", bool AskSignIn = true)
 {
     const string Header = "SSX3+ Launcher: your choices (Settings > General writes this file)";
 
@@ -125,6 +126,10 @@ public sealed record LauncherSettings(bool CheckUpdates, WhilePlaying WhilePlayi
                 throw new MalformedFileException("pictures_for is not 16 hex digits");
             s = s with { PicturesFor = pf };
         }
+        if (m.TryGetValue("ask_sign_in", out var a))
+            s = s with { AskSignIn = a switch {
+                "1" => true, "0" => false,
+                _ => throw new MalformedFileException($"ask_sign_in '{a}' is not 0 or 1") } };
         return s;
     }
 
@@ -160,6 +165,8 @@ public sealed record LauncherSettings(bool CheckUpdates, WhilePlaying WhilePlayi
             pairs.Add(new("tried_ssx", TriedOg));
         if (PicturesFor.Length > 0)
             pairs.Add(new("pictures_for", PicturesFor));
+        if (!AskSignIn)
+            pairs.Add(new("ask_sign_in", "0"));
         return KeyValueText.Format(Header, pairs);
     }
 

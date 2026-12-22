@@ -137,6 +137,25 @@ public sealed class SignInTests
         Assert.Equal(new SignInView(SignInState.SignedOut, Detail: "Your sign-in expired."), hub.View);
     }
 
+    /// <summary>Round LC1: why a sign-in ended stays on the screens when the store is read again (a game's end), until
+    /// the next sign-in.</summary>
+    [Fact]
+    public async Task TheReasonASignInEndedStays()
+    {
+        var store = new MemoryStore { S = new StoredSession(Svc, "rt_1", "Rider7") };
+        var api = new FakeApi();
+        var hub = Session(api, store);
+        Assert.Equal(new SignInView(SignInState.SignedIn, "Rider7"), hub.FromStore());
+        api.Refresh.Enqueue(FakeApi.Of(401, "{\"error\":\"bad_refresh\"}"));
+        await hub.RenewAsync(false, Ct);
+        Assert.Equal("Your sign-in ended. Sign in again.", hub.View.Detail);
+        Assert.Equal(SignInView.SignedOut with { Detail = "Your sign-in ended. Sign in again." }, hub.FromStore());
+        store.S = new StoredSession(Svc, "rt_2", "Rider7");
+        Assert.Equal(new SignInView(SignInState.SignedIn, "Rider7"), hub.FromStore());
+        await hub.SignOutAsync(Ct);
+        Assert.Equal(SignInView.SignedOut, hub.FromStore());
+    }
+
     [Fact]
     public async Task AnotherServicesTokenReadsAsNone()
     {

@@ -14,6 +14,9 @@ internal static unsafe partial class Sdl
                      ButtonRightShoulder = 10, ButtonDpadUp = 11, ButtonDpadDown = 12, ButtonDpadLeft = 13,
                      ButtonDpadRight = 14;
     public const int AxisLeftX = 0, AxisLeftY = 1;
+    // SDL_GamepadType (SDL_gamepad.h, 3.4.18)
+    public const int TypePs3 = 4, TypePs4 = 5, TypePs5 = 6, TypeSwitchPro = 7, TypeJoyconLeft = 8, TypeJoyconRight = 9,
+                     TypeJoyconPair = 10, TypeGameCube = 11;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct VirtualJoystickDesc   // SDL_VirtualJoystickDesc: 136 bytes on 64-bit (SDL_joystick.h's assert)
@@ -34,11 +37,17 @@ internal static unsafe partial class Sdl
     [return: MarshalAs(UnmanagedType.U1)]
     public static partial bool PollEvent(byte* ev);
     [LibraryImport(Lib, EntryPoint = "SDL_OpenGamepad")] public static partial nint OpenGamepad(uint id);
+    [LibraryImport(Lib, EntryPoint = "SDL_CloseGamepad")] public static partial void CloseGamepad(nint pad);
+    [LibraryImport(Lib, EntryPoint = "SDL_GetGamepadType")] public static partial int GetGamepadType(nint pad);
     [LibraryImport(Lib, EntryPoint = "SDL_GetGamepadName")] public static partial byte* GetGamepadName(nint pad);
     [LibraryImport(Lib, EntryPoint = "SDL_GetError")] public static partial byte* GetError();
     [LibraryImport(Lib, EntryPoint = "SDL_AttachVirtualJoystick")]
     public static partial uint AttachVirtualJoystick(VirtualJoystickDesc* desc);
     [LibraryImport(Lib, EntryPoint = "SDL_OpenJoystick")] public static partial nint OpenJoystick(uint id);
+    [LibraryImport(Lib, EntryPoint = "SDL_CloseJoystick")] public static partial void CloseJoystick(nint joystick);
+    [LibraryImport(Lib, EntryPoint = "SDL_DetachVirtualJoystick")]
+    [return: MarshalAs(UnmanagedType.U1)]
+    public static partial bool DetachVirtualJoystick(uint id);
     [LibraryImport(Lib, EntryPoint = "SDL_SetJoystickVirtualButton")]
     [return: MarshalAs(UnmanagedType.U1)]
     public static partial bool SetJoystickVirtualButton(nint joystick, int button,

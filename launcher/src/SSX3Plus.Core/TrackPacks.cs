@@ -11,13 +11,14 @@ using System.Text.Json;
 
 namespace SSX3Plus.Core;
 
-/// <summary>A pack the converter makes (convert_pack.py's PACKS; pc/tracks/packman.cpp's kPacks).</summary>
+/// <summary>A pack the converter makes (convert_pack.py's PACKS; pc/tracks/packman.cpp's kPacks). Its size and time are
+/// for the screens (round LC1: measured with the songs, converter of 0.9.11).</summary>
 public sealed record PackDef(string Id, string Name, string IniKey, string Serial, string SerialShown,
                              int Courses, int ApproxMb, int ApproxMinutes)
 {
     public static readonly PackDef Tricky = new("tricky", "SSX Tricky", "tricky_path", "SLUS_203.26", "SLUS-20326",
-                                                11, 400, 2);
-    public static readonly PackDef Og = new("ssx", "SSX (2000)", "ssx_path", "SLUS_200.95", "SLUS-20095", 9, 210, 3);
+                                                11, 800, 2);
+    public static readonly PackDef Og = new("ssx", "SSX (2000)", "ssx_path", "SLUS_200.95", "SLUS-20095", 9, 470, 3);
     /// <summary>The packs in the launcher's order (the game's menu's tabs: Tricky first).</summary>
     public static readonly IReadOnlyList<PackDef> All = [Tricky, Og];
 

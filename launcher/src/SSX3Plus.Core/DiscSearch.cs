@@ -97,7 +97,7 @@ public static class DiscSearch
         if (id.Pack == "ssx3")
             return $"That is SSX 3's own disc, not {def.Name}. Choose your {def.Name} disc image.";
         if (id.Serial == def.Other.Serial)
-            return $"That is {def.Other.Name}, not {def.Name}. Choose it on the {def.Other.Name} row.";
+            return $"That is {def.Other.Name}, not {def.Name}. Choose it on the {def.Other.Name} card.";
         return $"That disc ({id.Serial}) is not {def.Name} for North America ({def.SerialShown}). Only the USA disc "
                + "works for now.";
     }

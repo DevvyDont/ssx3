@@ -52,7 +52,8 @@ public sealed class Options
 {
     /// <summary>--install DIR: the install folder (default: the exe's).</summary>
     public string? Install;
-    /// <summary>--background: off screen, never activated, no taskbar button (a test beside the user's work).</summary>
+    /// <summary>--background: off screen, never activated, no taskbar button, no controller of the PC opened (a test
+    /// beside the user's work).</summary>
     public bool Background;
     /// <summary>--shot PATH: the window as a PNG, after the first frame (or after the game's end, with
     /// --exit-after-game).</summary>
@@ -67,8 +68,8 @@ public sealed class Options
     public bool ExitAfterGame;
     /// <summary>--hold MS: quit after MS milliseconds.</summary>
     public int HoldMs;
-    /// <summary>--pad-selftest: an SDL3 virtual gamepad: a press while the window is not active does nothing, then
-    /// D-pad down and right move the focus.</summary>
+    /// <summary>--pad-selftest: SDL3 virtual gamepads (Xbox, PlayStation 5 and 4, Switch): LauncherSession's
+    /// PadSelfTest.</summary>
     public bool PadSelfTest;
     /// <summary>--updated N: started by the old launcher after a self-update's moves (DESIGN.md 2.6): prove, signal,
     /// take the lock, commit. Not a test switch.</summary>
@@ -102,6 +103,13 @@ public sealed class Options
     public bool FirstStart, ConvertNow, NoPictures;
     public int PlayNowAt;
     public string? ShotsDir;
+    /// <summary>Round LC1: --then-play (with --sign-in): as Sign in in Play's question does; --size WxH: the window's
+    /// size; --screen home|general|updates|games|about: the screen of the first shot (-1: Home, else the tab).</summary>
+    public bool ThenPlay;
+    /// <summary>--shot-after MS: the shot that long after the first frame (default 300 ms).</summary>
+    public int ShotAfterMs = 300;
+    public Avalonia.Size? Size;
+    public int? Screen;
     /// <summary>--choose-disc KEY=PATH (iso, tricky, ssx): a disc image chosen as the file dialog would.</summary>
     public readonly List<(string Key, string Path)> ChooseDiscs = [];
     /// <summary>A test that drives the link: the update work's idle end waits for it.</summary>
@@ -159,6 +167,17 @@ public sealed class Options
                 case "--play-now-at": o.PlayNowAt = int.TryParse(Next(), out int at) ? at : 0; break;
                 case "--shots": o.ShotsDir = Next(); break;
                 case "--no-pictures": o.NoPictures = true; break;
+                case "--then-play": o.ThenPlay = true; break;
+                case "--shot-after": o.ShotAfterMs = int.TryParse(Next(), out int after) ? after : 300; break;
+                case "--size":
+                    if (Next()?.Split('x') is [var sw, var sh] && int.TryParse(sw, out int wide)
+                        && int.TryParse(sh, out int high))
+                        o.Size = new Avalonia.Size(wide, high);
+                    break;
+                case "--screen":
+                    o.Screen = Next() switch { "general" => SettingsTab.General, "updates" => SettingsTab.Updates,
+                                               "games" => SettingsTab.Games, "about" => SettingsTab.About, _ => -1 };
+                    break;
                 case "--choose-disc":
                     if (Next() is { } kv && kv.IndexOf('=') is int eq and > 0)
                         o.ChooseDiscs.Add((kv[..eq], kv[(eq + 1)..]));

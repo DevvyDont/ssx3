@@ -46,6 +46,8 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
     CancellationTokenSource? _signInCts;
     GameChannel? _channel;
     bool _quitAfterGame;
+    DispatcherTimer? _statusRetry;                  // round LC1: while SSX 3 Online can't be used
+    bool _renewed;                                  // the stored sign-in was checked with the hub once (or is now)
     int _shotN;
     StartReport? _start;
 
@@ -239,6 +241,10 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
     {
         _desktop = desktop;
         var w = _w = new MainWindow(Model, this);
+        if (_o.Size is { } size)
+            (w.MinWidth, w.MinHeight, w.Width, w.Height) = (0, 0, size.Width, size.Height);
+        else
+            w.FitToScreen();
         if (_o.Background) {
             w.WindowStartupLocation = WindowStartupLocation.Manual;
             w.Position = new PixelPoint(-4000, -4000);
@@ -257,9 +263,18 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             }
         };
         _ = RefreshStatusAsync();
-        if (_hub?.View.State == SignInState.SignedIn)
-            _ = _hub.RenewAsync(false);             // round AV3: the stored sign-in checked (and its name) at the start
+        _ = CheckSignInAsync();
         return w;
+    }
+
+    // Round AV3: the stored sign-in checked (and its name) at the start; round LC1: and, when the hub wasn't reached
+    // then, once it is (a sign-in that ended meanwhile shows as "Not signed in" before Play, not in the game)
+    async Task CheckSignInAsync()
+    {
+        if (_renewed || _hub?.View.State != SignInState.SignedIn)
+            return;
+        _renewed = true;
+        _renewed = (await _hub.RenewAsync(false)).Status != 0;
     }
 
     void FirstFrame()
@@ -269,7 +284,13 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         _firstFrame = true;
         _log.Line($"first frame: {Program.SinceProcessStart():F0} ms after the process started; focus "
                   + $"{_w.FocusedName}; working set {Environment.WorkingSet / 1048576} MB");
-        _pad = new PadInput(() => _w.IsActive, _w.Do, _log.Line, _o.PadSelfTest);
+        _log.Line(FormattableString.Invariant(
+            $"window: {_w.ClientSize.Width:F0} x {_w.ClientSize.Height:F0} at {_w.RenderScaling * 100:F0} %"));
+        _w.PromptsSetting = PadPrompts.OfSetting(GameSettings.Read(SignInNames.SaveRoot(), "button_prompts"));
+        _pad = new PadInput(() => _w.IsActive, _w.DoPad, _log.Line, _w.PadGone,
+                            virtualOnly: _o.PadSelfTest || _o.Background);
+        if (_o.Screen is { } screen)
+            _w.ShowScreen(screen < 0 ? Screen.Home : Screen.Settings, Math.Max(screen, 0));
         if (_start is not null && !_o.PadSelfTest && !_o.AutoPlay) {
             _upd.Idle = OnUpdatesIdle;
             _upd.BeforeGameChange = () => _packs.BeforePlayAsync("an update");
@@ -280,7 +301,7 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         if (_o.Link)
             LinkTest();
         else if (_o.SignIn)                         // round AV3
-            StartSignIn();
+            StartSignIn(_o.ThenPlay);
         else if (_o.SignOut)
             _ = SignOutTest();
         else if (_o.Unlink)
@@ -291,7 +312,7 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             Play();
         else if (_o.ShotPath is not null && !_o.ExitAfterGame)
             DispatcherTimer.RunOnce(() => { ShotNow(); NoticeFirstTest(); if (_o.Exit) Quit(); },
-                                    TimeSpan.FromMilliseconds(300));
+                                    TimeSpan.FromMilliseconds(_o.ShotAfterMs));
         else
             NoticeFirstTest();
         if (_o.HoldMs > 0)
@@ -320,7 +341,16 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             _w.Activate();
     }
 
-    async Task RefreshStatusAsync()
+    /// <summary>Home's Try again: the online status asked for again.</summary>
+    public void RetryStatus()
+    {
+        _log.Line("online status: the player chose Try again");
+        _ = RefreshStatusAsync();
+    }
+
+    // quiet: a retry by itself, every minute while SSX 3 Online isn't reached or is in maintenance (round LC1): the
+    // screen keeps what it says meanwhile
+    async Task RefreshStatusAsync(bool quiet = false)
     {
         var inst = Model.Installed;
         if (_origin is null || inst.State is null) {
@@ -328,15 +358,26 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             _w?.Refresh();
             return;
         }
-        Model.Online = new OnlineStatus(OnlineState.Checking);
-        _w?.Refresh();
+        if (!quiet) {
+            Model.Online = new OnlineStatus(OnlineState.Checking);
+            _w?.Refresh();
+        }
         using var http = StatusClient.NewClient(_version);
         var st = await StatusClient.FetchAsync(http, _origin, inst.State.Game, CancellationToken.None);
         var counts = st.State == OnlineState.Open ? $", {st.Riders} riders, {st.Races} races" : "";
-        _log.Line($"online status: {st.State}{counts}");
+        if (!quiet || st.State != Model.Online.State)
+            _log.Line($"online status: {st.State}{counts}"
+                      + (st.State == OnlineState.Unreachable ? $" ({st.Message})" : ""));
         Dispatcher.UIThread.Post(() => {
             Model.Online = st;
             _w?.Refresh();
+            if (st.State != OnlineState.Unreachable)
+                _ = CheckSignInAsync();
+            _statusRetry ??= new DispatcherTimer(TimeSpan.FromSeconds(60), DispatcherPriority.Background, (_, _) => {
+                if (!Model.GameRunning)
+                    _ = RefreshStatusAsync(quiet: true);
+            });
+            _statusRetry.IsEnabled = st.State is OnlineState.Unreachable or OnlineState.Maintenance;
         });
     }
 
@@ -428,6 +469,8 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
                 return;
             }
             Model.Notice = Notice.ForOutcome(outcome);
+            if (_w is not null)                     // (the player may have changed the game's Button prompts)
+                _w.PromptsSetting = PadPrompts.OfSetting(GameSettings.Read(SignInNames.SaveRoot(), "button_prompts"));
             WhileGameRuns(false);
             if (outcome.Kind == GameEnd.UpdateRequested)
                 _upd.Act(UpdateAction.CheckNow);
@@ -605,10 +648,22 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
     {
         var was = Model.SignIn;
         Model.SignIn = v;
+        if (v.State == SignInState.SignedIn && was.State != SignInState.SignedIn && !Model.Settings.AskSignIn)
+            SaveSettings(Model.Settings with { AskSignIn = true });     // round LC1: signed out again later: asks again
         if (v.State == SignInState.Code && was.State != SignInState.Code)
             OpenSignInPage();                       // the browser opens the page once per code
         Refresh();
-        if (_o.SignIn && was.Running && !v.Running) {
+        if (was.Running && v.State == SignInState.SignedIn && Model.SignInThenPlay) {
+            Model.SignInThenPlay = false;           // round LC1: signed in for Play: the game starts, or its notice why
+            _log.Line("sign-in: signed in for Play: the game starts");
+            if (Model.Update.Busy) {
+                Model.Notice = Notice.PlayWaits();
+                Refresh();
+            } else {
+                Play();
+            }
+        }
+        if (_o.SignIn && was.Running && !v.Running && !(_o.ThenPlay && v.State == SignInState.SignedIn)) {
             _log.Line($"test: --sign-in ended: {v.State}{(v.Name.Length > 0 ? " (a rider name)" : "")}"
                       + (v.Detail.Length > 0 ? $": {v.Detail}" : ""));
             DispatcherTimer.RunOnce(() => { ShotNow(); Quit(); }, TimeSpan.FromMilliseconds(300));
@@ -627,11 +682,12 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         Dispatcher.UIThread.Post(Quit);
     }
 
-    public void StartSignIn()
+    public void StartSignIn(bool thenPlay)
     {
         if (_hub is null || _hub.View.Running)
             return;
-        _log.Line("sign-in: the player chose Sign in");
+        Model.SignInThenPlay = thenPlay;
+        _log.Line("sign-in: the player chose Sign in" + (thenPlay ? " (at Play)" : ""));
         _signInCts?.Dispose();
         var cts = _signInCts = new CancellationTokenSource();
         _ = _hub.SignInAsync(cts.Token);
@@ -731,7 +787,7 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
     {
         if (_w is null)
             return;
-        _w.ShowScreen(Screen.Settings, updates: true);
+        _w.ShowScreen(Screen.Settings, SettingsTab.Updates);
         var n = await _upd.UnlinkAsync();
         Model.Notice = n;
         Refresh();
@@ -769,7 +825,7 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             }, TimeSpan.FromMilliseconds(_o.ShotsDir is null ? 400 : 2500));
     }
 
-    // --shots DIR: a shot at each milestone of the pack work; at its end Settings > Discs and Track Packs too;
+    // --shots DIR: a shot at each milestone of the pack work; at its end Settings > Games too;
     // --play-now-at N: Play pressed as course N starts converting
     void OnPacksMilestone(string name)
     {
@@ -782,13 +838,10 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             return;
         DispatcherTimer.RunOnce(() => PacksShot(dir, name), TimeSpan.FromMilliseconds(350));
         if (name == "done" && !Model.GameRunning) {
-            DispatcherTimer.RunOnce(() => _w.ShowScreen(Screen.Settings, tab: SettingsTab.Discs),
+            DispatcherTimer.RunOnce(() => _w.ShowScreen(Screen.Settings, SettingsTab.Games),
                                     TimeSpan.FromMilliseconds(700));
-            DispatcherTimer.RunOnce(() => PacksShot(dir, "settings_discs"), TimeSpan.FromMilliseconds(1100));
-            DispatcherTimer.RunOnce(() => _w.ShowScreen(Screen.Settings, tab: SettingsTab.Packs),
-                                    TimeSpan.FromMilliseconds(1400));
-            DispatcherTimer.RunOnce(() => PacksShot(dir, "settings_packs"), TimeSpan.FromMilliseconds(1800));
-            DispatcherTimer.RunOnce(() => _w.ShowScreen(Screen.Home), TimeSpan.FromMilliseconds(2100));
+            DispatcherTimer.RunOnce(() => PacksShot(dir, "settings_games"), TimeSpan.FromMilliseconds(1100));
+            DispatcherTimer.RunOnce(() => _w.ShowScreen(Screen.Home), TimeSpan.FromMilliseconds(1400));
         }
     }
 
@@ -819,11 +872,7 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         _log.Line($"packs: the player chose {what} for {pack.Name}");
         if (what == PackDo.Remove)
             _ = _packs.RemoveAsync(pack);
-        else if (what == PackDo.AskRemove) {
-            Model.Notice = Notice.ConfirmRemove(pack);
-            Refresh();
-            _w?.FocusFirst();
-        } else
+        else
             _packs.Convert([pack], thenPictures: !_o.NoPictures);
     }
 
@@ -856,8 +905,8 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
 
     public void SearchDiscs()
     {
-        _log.Line("discs: the player chose Search now");
-        _ = _packs.SearchAsync();
+        _log.Line("discs: the player chose Find my discs");
+        _ = _packs.FindAsync();
     }
 
     public void FirstRunAnswer(bool now) => _packs.Offer(now);
@@ -874,15 +923,18 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
         try {
             settings.Write(_layout.SettingsPath);
             _log.Line($"settings: check_updates={(settings.CheckUpdates ? 1 : 0)}, "
-                      + $"while_playing={settings.WhilePlaying}");
+                      + $"while_playing={settings.WhilePlaying}, ask_sign_in={(settings.AskSignIn ? 1 : 0)}");
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
             _log.Line($"settings: not saved: {e.Message}");
         }
     }
 
-    // The self-test (DESIGN.md 8.2 test 4): an SDL3 virtual gamepad, no real controller opened. First a press while
-    // the window is not active (the test window is never activated): the focus must stay; then, the focus rule
-    // lifted, D-pad down and right: PLAY -> Settings -> Logs folder.
+    // The self-test (DESIGN.md 8.2 test 4; round LC1): SDL3 virtual gamepads, no real controller opened. An Xbox one:
+    // a press while the window is not active (the test window never is) leaves the focus and the bottom bar alone; then,
+    // the focus rule lifted, D-pad down and right move the focus and the bar shows its buttons. Then a PlayStation 5, a
+    // PlayStation 4 and a Switch one, each plugged in beside the others: nothing changes until it is used, then the bar
+    // shows its own. The one in use goes away: the bar goes; the Xbox one, still there, brings it back when used; the
+    // mouse's turn (InputMode) hides it.
     async Task PadSelfTest()
     {
         if (_pad is not { Available: true } pad || _w is null) {
@@ -890,24 +942,59 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
             Quit();
             return;
         }
-        bool attached = pad.AttachVirtual();
+        int failed = 0;
+        void Check(bool ok, string what)
+        {
+            failed += ok ? 0 : 1;
+            _log.Line($"selftest: {(ok ? "ok" : "FAILED")}: {what}");
+        }
+        async Task Press(uint id, int button)
+        {
+            pad.Press(id, button, true); await Task.Delay(100);
+            pad.Press(id, button, false); await Task.Delay(150);
+        }
+        void PadShot(string name)
+        {
+            if (_o.ShotPath is { } p)
+                _w!.Shot(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(p))!,
+                                      $"{Path.GetFileNameWithoutExtension(p)}_{name}.png"));
+        }
+        uint xbox = pad.AttachVirtual(0x045E, 0x0B12);
         await Task.Delay(300);
         var start = _w.FocusedName;
         _log.Line($"selftest: window active {_w.IsActive}; focus {start}");
-        pad.Press(Sdl.ButtonDpadDown, true); await Task.Delay(100);
-        pad.Press(Sdl.ButtonDpadDown, false); await Task.Delay(150);
-        bool inactiveIgnored = !_w.IsActive && _w.FocusedName == start;
-        _log.Line($"selftest: a press while not active: focus {_w.FocusedName} "
-                  + (inactiveIgnored ? "(stayed: PASS)" : "(FAIL)"));
+        await Press(xbox, Sdl.ButtonDpadDown);
+        Check(!_w.IsActive && _w.FocusedName == start && _w.PromptsText == "",
+              $"a press while not active: focus {_w.FocusedName}, no prompts");
         pad.IgnoreFocusRule = true;
         var path = new List<string> { _w.FocusedName };
         foreach (int button in new[] { Sdl.ButtonDpadDown, Sdl.ButtonDpadRight }) {
-            pad.Press(button, true); await Task.Delay(100);
-            pad.Press(button, false); await Task.Delay(150);
+            await Press(xbox, button);
             path.Add(_w.FocusedName);
         }
-        bool ok = attached && inactiveIgnored && string.Join(">", path) == "PlayButton>SettingsButton>LogsButton";
-        _log.Line($"selftest: {(ok ? "PASS" : "FAIL")} focus {string.Join(" > ", path)}");
+        Check(string.Join(">", path) == "PlayButton>LogsButton>QuitButton", $"focus {string.Join(" > ", path)}");
+        Check(_w.PromptsText == "A Select, Y Settings", $"Xbox: {_w.PromptsText}");
+        PadShot("xbox");
+        uint used = xbox;
+        foreach (var (name, vendor, product, want) in new[] {
+                     ("ps5", 0x054C, 0x0CE6, "Cross Select, Triangle Settings"),
+                     ("ps4", 0x054C, 0x09CC, "Cross Select, Triangle Settings"),
+                     ("switch", 0x057E, 0x2009, "B Select, X Settings") }) {
+            string before = _w.PromptsText;
+            uint id = used = pad.AttachVirtual((ushort)vendor, (ushort)product);
+            await Task.Delay(300);
+            Check(id != 0 && _w.PromptsText == before, $"{name} plugged in, not used: still {_w.PromptsText}");
+            await Press(id, Sdl.ButtonDpadLeft);
+            Check(_w.PromptsText == want, $"{name}: {_w.PromptsText}");
+            PadShot(name);
+        }
+        Check(pad.DetachVirtual(used), "the Switch pad unplugged");
+        await Task.Delay(300);
+        Check(_w.PromptsText == "" && _w.Mode == InputMode.Mouse, $"no prompts: \"{_w.PromptsText}\"");
+        await Press(xbox, Sdl.ButtonNorth);
+        Check(_w.CurrentScreen == Screen.Settings && _w.PromptsText == "A Select, LB RB Tabs, B Back",
+              $"the Xbox pad again: {_w.CurrentScreen}: {_w.PromptsText}");
+        _log.Line($"selftest: {(failed == 0 ? "PASS" : $"FAIL ({failed})")}");
         ShotNow();
         Quit();
     }
@@ -915,6 +1002,7 @@ public sealed class LauncherSession : ILauncherActions, IDisposable
     public void Dispose()
     {
         _pad?.Dispose();
+        _statusRetry?.Stop();
         _tray?.Dispose();
         _show?.Dispose();
         _signInCts?.Dispose();

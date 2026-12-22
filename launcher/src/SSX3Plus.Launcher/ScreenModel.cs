@@ -37,14 +37,23 @@ public sealed class ScreenModel
     public bool LinkEnded { get; set; }
     /// <summary>The build has an origin to link with (else the link rows say why not).</summary>
     public bool CanLink { get; set; } = true;
-    /// <summary>Round L1B: the Track Packs (Home's panel, Settings > Track Packs), the discs (Settings > Discs) and
-    /// the first start's offer.</summary>
+    /// <summary>Round L1B: the Track Packs and the discs (Home's panel, Settings > Games) and the first start's
+    /// offer.</summary>
     public PacksView Packs { get; set; } = PacksView.None;
     public DiscsView Discs { get; set; } = DiscsView.None;
     public string PacksDir { get; set; } = "";
     public bool FirstRun { get; set; }
-    /// <summary>Round AV3: the online sign-in (Home's SSX 3 Online panel); Off when the build has no origin.</summary>
+    /// <summary>Round AV3: the online sign-in; Off when the build has no origin.</summary>
     public SignInView SignIn { get; set; } = SignInView.Off;
+    /// <summary>Round LC1: the sign-in running (or just ended) was asked for by Play: the game starts once it is
+    /// done.</summary>
+    public bool SignInThenPlay { get; set; }
+
+    /// <summary>Signed out with SSX 3 Online open (or not known yet): signing in is worth offering first. Not while it is
+    /// unreachable, in maintenance or needs an update: then the screens already say why there is no online
+    /// play.</summary>
+    public bool SignInHelps => SignIn.State is not (SignInState.Off or SignInState.SignedIn or SignInState.Checking)
+                               && Online.State is OnlineState.Open or OnlineState.Checking;
 }
 
 /// <summary>Where an update stands (DESIGN.md 4.5's Home: up to date, downloading, update ready, ...).</summary>
@@ -66,12 +75,14 @@ public sealed record UpdateView(UpdateStage Stage, string Head, string Body, dou
 
 /// <summary>What a notice's button does.</summary>
 public enum NoticeAction { Dismiss, OpenCrashFolder, OpenLogs, Play, Repair, Unlink, DeleteOldGame, RemoveTricky,
-                           RemoveOg, ChooseIso, ShowReport, SignOut }
+                           RemoveOg, ChooseIso, SignOut, SignInToPlay, PlayOffline }
 
-public sealed record NoticeButton(string Text, NoticeAction Action);
+/// <summary>A notice's button; <paramref name="Main"/>: the orange one.</summary>
+public sealed record NoticeButton(string Text, NoticeAction Action, bool Main = false);
 
-/// <summary>A notice over the screen: a title, plain text and its buttons (the last one is "Back"'s).</summary>
-public sealed record Notice(string Title, string Body, IReadOnlyList<NoticeButton> Buttons)
+/// <summary>A notice over the screen: a title, plain text, its buttons and an optional tick. Its close button, Esc and
+/// a controller's back button dismiss it.</summary>
+public sealed record Notice(string Title, string Body, IReadOnlyList<NoticeButton> Buttons, string Tick = "")
 {
     static readonly NoticeButton Ok = new("OK", NoticeAction.Dismiss);
 
@@ -82,9 +93,8 @@ public sealed record Notice(string Title, string Body, IReadOnlyList<NoticeButto
             $"Error {o.CodeText}{(o.CrashName is null ? "" : $" ({o.CrashName})")}. The game wrote a crash report in "
             + "its crash folder; it stays on this PC.", [new("Open crash folder", NoticeAction.OpenCrashFolder), Ok]),
         GameEnd.DiscCheckFailed => new("SSX 3 couldn't check your disc image",
-            "Your SSX 3 (USA) disc image is not where disc.ini says, or it is another disc. Choose it here (Settings > "
-            + "Discs), then press Play; started again, SSX 3 also asks for it.",
-            [new("Choose disc image...", NoticeAction.ChooseIso), new("Play", NoticeAction.Play), Ok]),
+            "Your SSX 3 (USA) disc image isn't where it was, or it is another disc. Choose it (Settings > Games), then "
+            + "press Play.", [new("Choose disc image...", NoticeAction.ChooseIso, true), Ok]),
         GameEnd.UpdateRequested => new("SSX 3 needs an update",
             "SSX 3 Online asked for a newer version: the launcher checks for it now.", [Ok]),
         _ => new($"SSX 3 ended with code {o.CodeText}", "Its log is in the logs folder.",
@@ -107,6 +117,17 @@ public sealed record Notice(string Title, string Body, IReadOnlyList<NoticeButto
     public static Notice ConfirmSignOut() => new("Sign out of SSX 3 Online?", "Sign in here again to play online.",
         [new("Sign out", NoticeAction.SignOut), new("Back", NoticeAction.Dismiss)]);
 
+    /// <summary>Round LC1: Play while signed out: sign in first, or play offline (<paramref name="why"/>: why the last
+    /// sign-in ended, if known).</summary>
+    public static Notice NotSignedIn(string why) => new("You're not signed in",
+        why.Length > 0 ? why : "Online play needs a sign-in.",
+        [new("Sign in", NoticeAction.SignInToPlay, true), new("Play offline", NoticeAction.PlayOffline)],
+        "Don't ask again");
+
+    /// <summary>Round LC1: signed in for Play, but the game can't start this moment.</summary>
+    public static Notice PlayWaits() => new("You're signed in",
+        "An update is installing: press Play when it ends.", [Ok]);
+
     /// <summary>Play's check (DESIGN.md 6.1, R-14) found the exe or its DLL missing or changed: repair waits for
     /// the player.</summary>
     public static Notice FilesChanged(IReadOnlyList<FileProblem> bad, bool canRepair) => new(
@@ -115,7 +136,7 @@ public sealed record Notice(string Title, string Body, IReadOnlyList<NoticeButto
         + (bad.Any(b => !b.Missing) ? " (or something changed it)" : "") + ". To restore it: Windows Security > "
         + "Virus & threat protection > Protection history > Restore. The launcher never downloads it again by itself."
         + (canRepair ? " Repair downloads this release's files once." : ""),
-        canRepair ? [new("Repair", NoticeAction.Repair), Ok] : [Ok]);
+        canRepair ? [new("Repair", NoticeAction.Repair, true), Ok] : [Ok]);
 
     /// <summary>Settings > Updates' Unlink asks first (DESIGN.md 2.4's end of a link).</summary>
     public static Notice ConfirmUnlink(string pc) => new("Unlink this PC?",
@@ -153,10 +174,10 @@ public sealed record Notice(string Title, string Body, IReadOnlyList<NoticeButto
         + "version (0.7.x) in another folder, you can delete that folder: nothing in it is needed any more. From now "
         + "on the launcher updates SSX 3 and itself; there are no zips to download.", [Ok]);
 
-    /// <summary>Round L1B: Settings > Track Packs' Remove asks first.</summary>
+    /// <summary>Round L1B: Settings > Games' Remove asks first.</summary>
     public static Notice ConfirmRemove(PackDef p) => new($"Remove {p.Name}'s courses?",
-        $"The launcher deletes the courses it converted from your {p.Name} disc ({p.Courses} courses). Your disc image "
-        + "stays where it is: Add converts them again.",
+        $"The launcher deletes the courses it made from your {p.Name} disc. Your disc image stays: Add makes "
+        + "them again.",
         [new("Remove", p == PackDef.Og ? NoticeAction.RemoveOg : NoticeAction.RemoveTricky),
          new("Back", NoticeAction.Dismiss)]);
 
@@ -187,7 +208,7 @@ public interface ILauncherActions
     void Unlink();
     /// <summary>Round L1f: delete a 0.7.x game's files at the root (after the notice).</summary>
     void DeleteOldGame();
-    /// <summary>Round L1B: a pack's action (Settings > Track Packs, Home): add, update or add the rest (the converter
+    /// <summary>Round L1B: a pack's action (Settings > Games): add, update or add the rest (the converter
     /// skips what is current), remove (after its notice).</summary>
     void PackAction(PackDef pack, PackDo what);
     /// <summary>Finish next time: the running conversion cancelled (the courses done stay), the rest at the next
@@ -204,12 +225,14 @@ public interface ILauncherActions
     /// <summary>The thumbnails' run now (the missing or stale course pictures).</summary>
     void MakePictures();
     /// <summary>Round AV3: the online sign-in: a code from the hub, its page in the browser, Cancel, Sign out (after
-    /// its notice).</summary>
-    void StartSignIn();
+    /// its notice). Round LC1: <paramref name="thenPlay"/>: the game starts once signed in.</summary>
+    void StartSignIn(bool thenPlay);
     void OpenSignInPage();
     void CancelSignIn();
     void SignOut();
+    /// <summary>Round LC1: ask SSX 3 Online's status again.</summary>
+    void RetryStatus();
 }
 
 /// <summary>A pack's action.</summary>
-public enum PackDo { Convert, Remove, AskRemove }
+public enum PackDo { Convert, Remove }

@@ -345,7 +345,7 @@ public sealed class PacksTests : IDisposable
                      DiscSearch.Refusal(PackDef.Tricky, TrickyRaw));
         Assert.Equal("That is SSX 3's own disc, not SSX Tricky. Choose your SSX Tricky disc image.",
                      DiscSearch.Refusal(PackDef.Tricky, Ssx3));
-        Assert.Equal("That is SSX (2000), not SSX Tricky. Choose it on the SSX (2000) row.",
+        Assert.Equal("That is SSX (2000), not SSX Tricky. Choose it on the SSX (2000) card.",
                      DiscSearch.Refusal(PackDef.Tricky, Og));
         Assert.Equal("That disc (SLES_503.18) is not SSX (2000) for North America (SLUS-20095). Only the USA disc "
                      + "works for now.", DiscSearch.Refusal(PackDef.Og, Pal));
@@ -425,5 +425,12 @@ public sealed class PacksTests : IDisposable
         Assert.Equal(s, LauncherSettings.Parse(s.Format()));
         Assert.Throws<MalformedFileException>(() => LauncherSettings.Parse("pictures_for=0123456789ABCDEF\n"u8));
         Assert.Throws<MalformedFileException>(() => LauncherSettings.Parse("pictures_for=abc\n"u8));
+        // round LC1: Play asks to sign in unless the player said not to; written only then
+        Assert.True(LauncherSettings.Parse("check_updates=1\n"u8).AskSignIn);
+        Assert.DoesNotContain("ask_sign_in", Encoding.UTF8.GetString(s.Format()), StringComparison.Ordinal);
+        s = s with { AskSignIn = false };
+        Assert.Contains("\nask_sign_in=0\n", Encoding.UTF8.GetString(s.Format()));
+        Assert.Equal(s, LauncherSettings.Parse(s.Format()));
+        Assert.Throws<MalformedFileException>(() => LauncherSettings.Parse("ask_sign_in=no\n"u8));
     }
 }

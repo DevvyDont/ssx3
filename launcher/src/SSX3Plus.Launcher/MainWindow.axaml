@@ -1,32 +1,52 @@
-<!-- The launcher's window (notes/launcher/DESIGN.md 4.5, 8.2; the mockups in ~/ssx-scratch-backup/ld3/final/mockups/):
-     the top bar with the SSX3+ brand, the online status and the version; Home, Settings (General, Updates,
-     Discs, Track Packs, About), Link this PC (L1d), the first start's Track Packs offer (L1b), the "already open"
-     screen and the notice layer (the outcome of a game run); the prompt bar. Laid out
-     at 1280 x 720 and scaled as a whole (a Viewbox): the UI keeps its proportions at 1280 x 800 and full screen. The
-     texts are set by MainWindow.axaml.cs from the ScreenModel. -->
+<!-- The launcher's window (notes/launcher/DESIGN.md 4.5): the top bar (the SSX3+ brand, the online status, the version,
+     the sign-in, the settings cog), then one screen: Home, Settings (General, Updates, Games, About), Link this PC, or
+     "already open"; over them the layers: the first start's offer, the sign-in, a notice. The bottom bar shows a
+     controller's own buttons, only while one is used (round LC1: the launcher is for the mouse first). Laid out at
+     1280 x 720 or more and scaled to the window (Controls/ScaleHost.cs); whatever can grow scrolls. The texts are set by
+     MainWindow.axaml.cs from the ScreenModel. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="using:SSX3Plus.Launcher.Controls"
+        xmlns:p="using:SSX3Plus.Launcher.Pad"
         x:Class="SSX3Plus.Launcher.MainWindow"
         Title="SSX3+ Launcher" Width="1280" Height="720" MinWidth="960" MinHeight="540"
         Icon="avares://SSX3Plus/Assets/Brand/ssx3plus.ico"
         Background="#04141E" WindowStartupLocation="CenterScreen">
-  <Viewbox Stretch="Uniform">
-    <Grid Width="1280" Height="720">
-      <c:Backdrop />
+  <c:ScaleHost>
+    <Grid Name="Canvas" RowDefinitions="64,*,Auto">
+      <c:Backdrop Grid.RowSpan="3" />
 
-      <!-- The top bar: the brand; the online status and the installed version -->
-      <Border Height="64" VerticalAlignment="Top" Background="#59020A12" BorderBrush="{StaticResource BarLine}"
-              BorderThickness="0,0,0,1" Padding="32,0">
+      <!-- The top bar -->
+      <Border Name="TopBar" Background="#59020A12" BorderBrush="{StaticResource BarLine}" BorderThickness="0,0,0,1"
+              Padding="32,0,24,0">
         <DockPanel>
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-            <Border Classes="chip">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+            <Border Classes="chip" VerticalAlignment="Center">
               <StackPanel Orientation="Horizontal">
                 <Ellipse Name="ChipDot" Width="9" Height="9" Margin="0,1,8,0" VerticalAlignment="Center" />
                 <TextBlock Name="ChipText" />
               </StackPanel>
             </Border>
-            <Border Classes="chip"><TextBlock Name="VersionChip" /></Border>
+            <Border Classes="chip" VerticalAlignment="Center"><TextBlock Name="VersionChip" MaxWidth="240"
+                                                                                    TextTrimming="CharacterEllipsis" /></Border>
+            <Border Name="AccountChip" Classes="chip" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal">
+                <Ellipse Name="AccountDot" Width="9" Height="9" Margin="0,1,8,0" VerticalAlignment="Center" />
+                <TextBlock Name="AccountText" />
+              </StackPanel>
+            </Border>
+            <Button Name="AccountButton" Theme="{StaticResource ChipButton}" VerticalAlignment="Center"
+                    ToolTip.Tip="Sign in with Discord">
+              <StackPanel Orientation="Horizontal">
+                <Ellipse Width="9" Height="9" Margin="0,1,8,0" VerticalAlignment="Center"
+                         Fill="{StaticResource Warn}" />
+                <TextBlock Text="Not signed in" FontWeight="SemiBold" FontSize="14" />
+              </StackPanel>
+            </Button>
+            <Button Name="SettingsButton" Theme="{StaticResource IconButton}" VerticalAlignment="Center"
+                    ToolTip.Tip="Settings" AutomationProperties.Name="Settings">
+              <Path Data="{StaticResource Cog}" Fill="{Binding $parent[Button].Foreground}" Width="24" Height="24" />
+            </Button>
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
             <Image Source="avares://SSX3Plus/Assets/Brand/ssx3plus_128.png" Width="40" Height="40" />
@@ -35,404 +55,437 @@
         </DockPanel>
       </Border>
 
-      <!-- Home: PLAY, the version and its state, the update area (L1c fills it), the buttons; the online status and
-           this install on the right -->
-      <Panel Name="HomeScreen">
-        <StackPanel Width="560" Margin="32,96,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
-          <Button Name="PlayButton" Theme="{StaticResource PlateButton}" Width="560" Height="112">
-            <TextBlock Name="PlayText" Text="PLAY" FontFamily="{StaticResource Audiowide}" FontSize="52"
-                       LetterSpacing="3" Foreground="{Binding $parent[Button].Foreground}" />
-          </Button>
-          <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,16,0,0">
-            <Panel Width="22" Height="22" VerticalAlignment="Center">
-              <Ellipse Name="StateDot" />
-              <Path Name="StateTick" Data="M6.5,11.5 L9.8,14.8 L16,7.5" Stroke="{StaticResource Night}"
-                    StrokeThickness="3" />
-              <TextBlock Name="StateBang" Text="!" FontWeight="Bold" FontSize="16" Foreground="{StaticResource Night}"
-                         HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Panel>
-            <TextBlock Name="StateLabel" FontWeight="SemiBold" FontSize="17" VerticalAlignment="Center" />
-            <TextBlock Name="StateWord" FontWeight="SemiBold" FontSize="17" VerticalAlignment="Center" />
+      <!-- Home: Play (signed out: Sign in first, Play offline beside it), the version and its state, the updates; the
+           online status and the Track Packs on the right -->
+      <Grid Name="HomeScreen" Grid.Row="1" ColumnDefinitions="560*,40,616*" Margin="32,32,32,20" MaxWidth="1560">
+        <Grid RowDefinitions="Auto,Auto,*,Auto">
+          <Grid Name="Plates" Height="112">
+            <Button Name="PlayButton" Theme="{StaticResource PlateButton}">
+              <TextBlock Name="PlayText" Text="PLAY" FontFamily="{StaticResource Audiowide}" FontSize="52"
+                         LetterSpacing="3" Foreground="{Binding $parent[Button].Foreground}" />
+            </Button>
+            <Button Name="SignInButton" Theme="{StaticResource PlateButton}">
+              <TextBlock Name="SignInText" Text="SIGN IN" FontFamily="{StaticResource Audiowide}" FontSize="36"
+                         LetterSpacing="2" Foreground="{Binding $parent[Button].Foreground}" />
+            </Button>
+          </Grid>
+          <StackPanel Grid.Row="1" Margin="0,16,0,0">
+            <Grid ColumnDefinitions="Auto,Auto,Auto">
+              <Panel Width="22" Height="22" Margin="0,0,12,0" VerticalAlignment="Center">
+                <Ellipse Name="StateDot" />
+                <Path Name="StateTick" Data="M6.5,11.5 L9.8,14.8 L16,7.5" Stroke="{StaticResource Night}"
+                      StrokeThickness="3" />
+                <TextBlock Name="StateBang" Text="!" FontWeight="Bold" FontSize="16" LineHeight="22"
+                           Foreground="{StaticResource Night}" HorizontalAlignment="Center"
+                           VerticalAlignment="Center" />
+              </Panel>
+              <TextBlock Name="StateLabel" Grid.Column="1" FontWeight="SemiBold" FontSize="17" MaxWidth="430"
+                         TextTrimming="CharacterEllipsis" />
+              <TextBlock Name="StateWord" Grid.Column="2" FontWeight="SemiBold" FontSize="17" Margin="12,0,0,0" />
+            </Grid>
+            <TextBlock Name="StateDetail" Classes="mut" FontSize="16" Margin="34,6,0,0" TextWrapping="Wrap" />
+            <TextBlock Name="SignInDetail" FontSize="16" Margin="34,6,0,0" TextWrapping="Wrap"
+                       Foreground="{StaticResource Bad}" />
           </StackPanel>
-          <TextBlock Name="StateDetail" Classes="mut" FontSize="16" Margin="34,6,0,0" TextWrapping="Wrap" />
-          <Panel Margin="0,24,0,0">
+          <Panel Name="UpdatesPanel" Grid.Row="2" Margin="0,20,0,0" VerticalAlignment="Top">
             <c:Chamfer Cut="14" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
                        TopLight="{StaticResource TopLight}" />
-            <StackPanel Margin="20,14,20,16">
+            <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="20,14,20,16">
               <TextBlock Name="UpdatesHead" Classes="h2" Text="Updates" FontSize="18" TextWrapping="Wrap" />
-              <TextBlock Name="UpdatesText" Classes="mut" FontSize="15" TextWrapping="Wrap" Margin="0,6,0,0" />
-              <Panel Name="UpdatesBar" Height="8" Margin="0,12,0,0" IsVisible="False">
+              <!-- an update's notes can be long: they scroll -->
+              <ScrollViewer Name="UpdatesScroll" Grid.Row="1" Classes="page" Margin="0,6,0,0" MaxHeight="190">
+                <TextBlock Name="UpdatesText" Classes="mut" FontSize="15" TextWrapping="Wrap" Margin="0,0,16,0" />
+              </ScrollViewer>
+              <Panel Name="UpdatesBar" Grid.Row="2" Height="8" Margin="0,12,0,0">
                 <Rectangle Fill="#33FFFFFF" />
-                <Rectangle Name="UpdatesFill" Fill="{StaticResource Orange}" HorizontalAlignment="Left" Width="0" />
+                <c:Progress Name="UpdatesFill" />
               </Panel>
-              <Button Name="UpdateButton" Theme="{StaticResource HubButton}" Margin="0,14,0,0" IsVisible="False"
+              <Button Name="UpdateButton" Grid.Row="3" Theme="{StaticResource HubButton}" Margin="0,14,0,0"
                       HorizontalAlignment="Left" />
-            </StackPanel>
+            </Grid>
           </Panel>
-          <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,26,0,0">
-            <Button Name="SettingsButton" Theme="{StaticResource HubButton}" Content="Settings" />
-            <Button Name="LogsButton" Theme="{StaticResource HubButton}" Content="Logs folder" />
-            <Button Name="QuitButton" Theme="{StaticResource HubButton}" Content="Quit" />
-          </StackPanel>
-        </StackPanel>
+          <DockPanel Grid.Row="3" Margin="0,18,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Name="LogsButton" Theme="{StaticResource HubButton}" Content="Logs folder" />
+              <Button Name="QuitButton" Theme="{StaticResource HubButton}" Content="Quit" />
+            </StackPanel>
+            <TextBlock Name="LauncherText" Classes="mut" FontSize="15" HorizontalAlignment="Right"
+                       VerticalAlignment="Center" />
+          </DockPanel>
+        </Grid>
 
-        <StackPanel Margin="632,96,32,0" VerticalAlignment="Top">
-          <Panel>
-            <c:Chamfer Cut="18" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
-                       TopLight="{StaticResource TopLight}" />
-            <StackPanel Margin="26,20,26,22">
-              <TextBlock Classes="h2" Text="SSX 3 Online" />
-              <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,12,0,0">
-                <Ellipse Name="OnlineDot" Width="11" Height="11" VerticalAlignment="Center" />
-                <TextBlock Name="OnlineHead" FontWeight="SemiBold" FontSize="18" />
-              </StackPanel>
-              <TextBlock Name="OnlineMessage" Classes="mut" FontSize="16" TextWrapping="Wrap" Margin="21,6,0,0" />
-              <!-- Round AV3: the online sign-in (the launcher's): signed out, the code while it waits, signed in -->
-              <StackPanel Name="AccountPanel" Margin="0,14,0,0" IsVisible="False">
-                <TextBlock Name="AccountLine" FontSize="16" TextWrapping="Wrap" />
-                <TextBlock Name="AccountCode" FontFamily="{StaticResource Audiowide}" FontSize="30" LetterSpacing="4"
-                           Margin="0,6,0,0" IsVisible="False" />
-                <TextBlock Name="AccountDetail" Classes="mut" FontSize="15" TextWrapping="Wrap" Margin="0,4,0,0"
-                           IsVisible="False" />
-                <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,10,0,0">
-                  <Button Name="SignInButton" Theme="{StaticResource HubButton}" />
-                  <Button Name="SignInCancel" Theme="{StaticResource HubButton}" Content="Cancel" IsVisible="False" />
+        <ScrollViewer Name="HomeRight" Grid.Column="2" Classes="page" Margin="0,0,-24,0">
+          <StackPanel Margin="0,0,24,0" Spacing="16">
+            <Panel>
+              <c:Chamfer Cut="18" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
+                         TopLight="{StaticResource TopLight}" />
+              <StackPanel Margin="26,18,26,20">
+                <DockPanel>
+                  <Button Name="RetryButton" DockPanel.Dock="Right" Theme="{StaticResource HubButton}"
+                          Content="Try again" />
+                  <TextBlock Classes="h2" Text="SSX 3 Online" VerticalAlignment="Center" />
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,10,0,0">
+                  <Ellipse Name="OnlineDot" Width="11" Height="11" VerticalAlignment="Center" />
+                  <TextBlock Name="OnlineHead" FontWeight="SemiBold" FontSize="18" />
+                </StackPanel>
+                <TextBlock Name="OnlineMessage" Classes="mut" FontSize="16" TextWrapping="Wrap" Margin="21,4,0,0" />
+                <!-- Round AV3: the online sign-in is the launcher's -->
+                <StackPanel Name="AccountPanel">
+                  <Rectangle Height="1" Fill="{StaticResource Rule}" Margin="0,14,0,10" />
+                  <DockPanel>
+                    <Button Name="SignOutButton" DockPanel.Dock="Right" Theme="{StaticResource HubButton}"
+                            Content="Sign out" />
+                    <TextBlock Name="AccountLine" FontWeight="SemiBold" FontSize="17" VerticalAlignment="Center" />
+                  </DockPanel>
                 </StackPanel>
               </StackPanel>
-            </StackPanel>
-          </Panel>
-          <Panel Margin="0,16,0,0">
-            <c:Chamfer Cut="18" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
-                       TopLight="{StaticResource TopLight}" />
-            <StackPanel Margin="26,20,26,22">
-              <TextBlock Classes="h2" Text="This install" Margin="0,0,0,8" />
-              <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto,Auto">
-                <TextBlock Classes="mut" FontSize="15" Text="Game" Margin="0,4" />
-                <TextBlock Grid.Column="1" Name="InfoGame" FontSize="16" Margin="0,3" />
-                <TextBlock Grid.Row="1" Classes="mut" FontSize="15" Text="Build" Margin="0,4" />
-                <TextBlock Grid.Row="1" Grid.Column="1" Name="InfoBuild" FontSize="16" Margin="0,3" />
-                <TextBlock Grid.Row="2" Classes="mut" FontSize="15" Text="Launcher" Margin="0,4" />
-                <TextBlock Grid.Row="2" Grid.Column="1" Name="InfoLauncher" FontSize="16" Margin="0,3" />
-                <TextBlock Grid.Row="3" Classes="mut" FontSize="15" Text="Folder" Margin="0,4" />
-                <TextBlock Grid.Row="3" Grid.Column="1" Name="InfoFolder" FontSize="16" Margin="0,3"
-                           TextWrapping="Wrap" />
-              </Grid>
-            </StackPanel>
-          </Panel>
-          <!-- Round L1b: the Track Packs (DESIGN.md 1.2): each pack's state, or the work running (a conversion, the
-               course pictures) with its progress and Finish next time -->
-          <Panel Name="PacksPanel" Margin="0,16,0,0" IsVisible="False">
-            <c:Chamfer Cut="18" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
-                       TopLight="{StaticResource TopLight}" />
-            <StackPanel Margin="26,16,26,20">
-              <DockPanel>
-                <Button Name="PacksButton" DockPanel.Dock="Right" Theme="{StaticResource HubButton}"
-                        VerticalAlignment="Center" />
-                <TextBlock Classes="h2" Text="Track Packs" VerticalAlignment="Center" />
-              </DockPanel>
-              <StackPanel Name="PacksLines" Margin="0,6,0,0" Spacing="4">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                  <Ellipse Name="PackDotTricky" Width="11" Height="11" VerticalAlignment="Center" />
-                  <TextBlock Name="PackLineTricky" FontSize="16" />
+            </Panel>
+            <!-- Round L1b: the Track Packs (DESIGN.md 1.2): each pack's state, or the work running with its progress and
+                 Finish next time -->
+            <Panel Name="PacksPanel">
+              <c:Chamfer Cut="18" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
+                         TopLight="{StaticResource TopLight}" />
+              <StackPanel Margin="26,16,26,20">
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12">
+                    <Button Name="FinishButton" Theme="{StaticResource HubButton}" Content="Finish next time" />
+                    <Button Name="PacksButton" Theme="{StaticResource HubButton}" Content="Manage" />
+                  </StackPanel>
+                  <TextBlock Classes="h2" Text="Track Packs" VerticalAlignment="Center" />
+                </DockPanel>
+                <StackPanel Name="PacksLines" Margin="0,8,0,0" Spacing="4">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Ellipse Name="PackDotTricky" Width="11" Height="11" VerticalAlignment="Center" />
+                    <TextBlock Name="PackLineTricky" FontSize="16" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Ellipse Name="PackDotOg" Width="11" Height="11" VerticalAlignment="Center" />
+                    <TextBlock Name="PackLineOg" FontSize="16" />
+                  </StackPanel>
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                  <Ellipse Name="PackDotOg" Width="11" Height="11" VerticalAlignment="Center" />
-                  <TextBlock Name="PackLineOg" FontSize="16" />
+                <StackPanel Name="PacksJob" Margin="0,8,0,0">
+                  <TextBlock Name="PacksJobHead" FontWeight="SemiBold" FontSize="17"
+                             Foreground="{StaticResource Warn}" />
+                  <TextBlock Name="PacksJobBody" Classes="mut" FontSize="15" TextWrapping="Wrap" Margin="0,4,0,0" />
+                  <Panel Name="PacksBar" Height="8" Margin="0,10,0,0">
+                    <Rectangle Fill="#33FFFFFF" />
+                    <c:Progress Name="PacksFill" />
+                  </Panel>
                 </StackPanel>
+                <TextBlock Name="PacksNote" Classes="mut" FontSize="15" TextWrapping="Wrap" Margin="0,8,0,0" />
               </StackPanel>
-              <StackPanel Name="PacksJob" Margin="0,6,0,0" IsVisible="False">
-                <TextBlock Name="PacksJobHead" FontWeight="SemiBold" FontSize="17" Foreground="{StaticResource Warn}" />
-                <TextBlock Name="PacksJobBody" Classes="mut" FontSize="15" TextWrapping="Wrap" Margin="0,4,0,0" />
-                <Panel Name="PacksBar" Height="8" Margin="0,10,0,0">
-                  <Rectangle Fill="#33FFFFFF" />
-                  <Rectangle Name="PacksFill" Fill="{StaticResource Orange}" HorizontalAlignment="Left" Width="0" />
-                </Panel>
-              </StackPanel>
-              <TextBlock Name="PacksNote" Classes="mut" FontSize="15" TextWrapping="Wrap" Margin="0,6,0,0" />
-            </StackPanel>
-          </Panel>
-        </StackPanel>
-      </Panel>
-
-      <!-- Settings (mockup 04): General and About in L1a, Updates in L1c2, Discs and Track Packs in L1b -->
-      <Panel Name="SettingsScreen" IsVisible="False">
-        <StackPanel Margin="32,84,32,0" VerticalAlignment="Top">
-          <TextBlock Classes="h1" Text="Settings" />
-          <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-            <Border Name="TabGeneralBox" Padding="22,6,22,9" BorderThickness="0,0,0,2">
-              <TextBlock Name="TabGeneral" Classes="tab" Text="General" />
-            </Border>
-            <Border Name="TabUpdatesBox" Padding="22,6,22,9" BorderThickness="0,0,0,2">
-              <TextBlock Name="TabUpdates" Classes="tab" Text="Updates" />
-            </Border>
-            <Border Name="TabDiscsBox" Padding="22,6,22,9" BorderThickness="0,0,0,2">
-              <TextBlock Name="TabDiscs" Classes="tab" Text="Discs" />
-            </Border>
-            <Border Name="TabPacksBox" Padding="22,6,22,9" BorderThickness="0,0,0,2">
-              <TextBlock Name="TabPacks" Classes="tab" Text="Track Packs" />
-            </Border>
-            <Border Name="TabAboutBox" Padding="22,6,22,9" BorderThickness="0,0,0,2">
-              <TextBlock Name="TabAbout" Classes="tab" Text="About" />
-            </Border>
+            </Panel>
           </StackPanel>
-          <Rectangle Height="1" Fill="{StaticResource Rule}" />
-          <Panel Margin="0,16,0,0">
-            <c:Chamfer Cut="18" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
-                       TopLight="{StaticResource TopLight}" />
-            <StackPanel Name="GeneralRows" Margin="0,2,0,6">
-              <Button Name="RowCheck" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*,Auto">
-                  <TextBlock Classes="rowlabel" Text="Check for updates" />
-                  <TextBlock Grid.Column="1" Name="CheckValue" Classes="rowvalue" />
-                  <TextBlock Grid.Column="2" Name="CheckChoice" Classes="rowvalue" />
-                </Grid>
-              </Button>
-              <Button Name="RowWhile" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*,Auto">
-                  <TextBlock Classes="rowlabel" Text="While SSX 3 runs" />
-                  <TextBlock Grid.Column="1" Name="WhileValue" Classes="rowvalue" />
-                  <TextBlock Grid.Column="2" Name="WhileChoice" Classes="rowvalue" />
-                </Grid>
-              </Button>
-              <Button Name="RowLogs" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*,Auto">
-                  <TextBlock Classes="rowlabel" Text="Logs" />
-                  <TextBlock Grid.Column="1" Name="LogsValue" Classes="rowvalue" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="2" Classes="rowvalue" Text="Open folder" />
-                </Grid>
-              </Button>
-              <Button Name="RowCrash" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*,Auto">
-                  <TextBlock Classes="rowlabel" Text="Crash reports" />
-                  <TextBlock Grid.Column="1" Name="CrashValue" Classes="rowvalue" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="2" Classes="rowvalue" Text="Open folder" />
-                </Grid>
-              </Button>
+        </ScrollViewer>
+      </Grid>
+
+      <!-- Settings: Back, the tabs, the tab's page (it scrolls when taller than its area) -->
+      <Grid Name="SettingsScreen" Grid.Row="1" RowDefinitions="Auto,Auto,Auto,*" Margin="32,18,32,0" MaxWidth="1560">
+        <StackPanel Orientation="Horizontal" Spacing="20">
+          <Button Name="BackButton" Theme="{StaticResource HubButton}" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Path Data="{StaticResource ChevronLeft}" Stroke="{StaticResource Ink}" StrokeThickness="2.4"
+                    VerticalAlignment="Center" />
+              <TextBlock Text="Back" />
             </StackPanel>
-            <StackPanel Name="UpdatesRows" Margin="0,2,0,6" IsVisible="False">
-              <Button Name="RowSource" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*,Auto">
-                  <TextBlock Classes="rowlabel" Text="Updates from" />
-                  <TextBlock Grid.Column="1" Name="SourceValue" Classes="rowvalue" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="2" Classes="rowvalue" Text="signed releases only" />
-                </Grid>
-              </Button>
-              <Button Name="RowCheckNow" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*,Auto">
-                  <TextBlock Classes="rowlabel" Text="Check for updates" />
-                  <TextBlock Grid.Column="1" Name="CheckNowValue" Classes="rowvalue" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="2" Classes="rowvalue" Text="Check now" />
-                </Grid>
-              </Button>
-              <Button Name="RowVerify" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*,Auto">
-                  <TextBlock Classes="rowlabel" Text="Installed" />
-                  <TextBlock Grid.Column="1" Name="VerifyValue" Classes="rowvalue" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="2" Name="VerifyChoice" Classes="rowvalue" Text="Verify files" />
-                </Grid>
-              </Button>
-              <Button Name="RowLink" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*,Auto">
-                  <TextBlock Classes="rowlabel" Text="Download access" />
-                  <TextBlock Grid.Column="1" Name="LinkValue" Classes="rowvalue" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="2" Name="LinkChoice" Classes="rowvalue" />
-                </Grid>
-              </Button>
-              <Button Name="RowFile" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*,Auto">
-                  <TextBlock Classes="rowlabel" Text="Install from a file" />
-                  <TextBlock Grid.Column="1" Classes="rowvalue" TextWrapping="Wrap"
-                             Text="The release zip from the website (works offline)" />
-                  <TextBlock Grid.Column="2" Classes="rowvalue" Text="Choose zip..." />
-                </Grid>
-              </Button>
-            </StackPanel>
-            <!-- Round L1b: the disc images (disc.ini: the game reads them; the converter reads the packs' discs) -->
-            <StackPanel Name="DiscsRows" Margin="0,2,0,6" IsVisible="False">
-              <Button Name="RowDiscIso" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*,Auto">
-                  <TextBlock Classes="rowlabel" Text="SSX 3" />
-                  <TextBlock Grid.Column="1" Name="DiscIsoValue" Classes="rowvalue" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="2" Classes="rowvalue" Text="Choose..." />
-                </Grid>
-              </Button>
-              <Button Name="RowDiscTricky" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*,Auto">
-                  <TextBlock Classes="rowlabel" Text="SSX Tricky" />
-                  <TextBlock Grid.Column="1" Name="DiscTrickyValue" Classes="rowvalue" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="2" Classes="rowvalue" Text="Choose..." />
-                </Grid>
-              </Button>
-              <Button Name="RowDiscOg" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*,Auto">
-                  <TextBlock Classes="rowlabel" Text="SSX (2000)" />
-                  <TextBlock Grid.Column="1" Name="DiscOgValue" Classes="rowvalue" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="2" Classes="rowvalue" Text="Choose..." />
-                </Grid>
-              </Button>
-              <Button Name="RowDiscSearch" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*,Auto">
-                  <TextBlock Classes="rowlabel" Text="Find my discs" />
-                  <TextBlock Grid.Column="1" Name="DiscSearchValue" Classes="rowvalue" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="2" Name="DiscSearchChoice" Classes="rowvalue" />
-                </Grid>
-              </Button>
-            </StackPanel>
-            <!-- Round L1b: the Track Packs: each pack's state and action (Add, Update, Add the rest), Remove beside
-                 it; the course pictures; the folder -->
-            <StackPanel Name="PacksRows" Margin="0,2,0,6" IsVisible="False">
-              <DockPanel>
-                <Button Name="RemoveTricky" DockPanel.Dock="Right" Theme="{StaticResource HubButton}" Content="Remove"
-                        Margin="26,6,14,6" VerticalAlignment="Center" />
-                <Button Name="RowPackTricky" Theme="{StaticResource RowButton}">
-                  <Grid ColumnDefinitions="318,*,Auto">
-                    <TextBlock Classes="rowlabel" Text="SSX Tricky" />
-                    <TextBlock Grid.Column="1" Name="PackTrickyValue" Classes="rowvalue" TextWrapping="Wrap" />
-                    <TextBlock Grid.Column="2" Name="PackTrickyChoice" Classes="rowvalue" />
-                  </Grid>
-                </Button>
-              </DockPanel>
-              <DockPanel>
-                <Button Name="RemoveOg" DockPanel.Dock="Right" Theme="{StaticResource HubButton}" Content="Remove"
-                        Margin="26,6,14,6" VerticalAlignment="Center" />
-                <Button Name="RowPackOg" Theme="{StaticResource RowButton}">
-                  <Grid ColumnDefinitions="318,*,Auto">
-                    <TextBlock Classes="rowlabel" Text="SSX (2000)" />
-                    <TextBlock Grid.Column="1" Name="PackOgValue" Classes="rowvalue" TextWrapping="Wrap" />
-                    <TextBlock Grid.Column="2" Name="PackOgChoice" Classes="rowvalue" />
-                  </Grid>
-                </Button>
-              </DockPanel>
-              <Button Name="RowPictures" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*,Auto">
-                  <TextBlock Classes="rowlabel" Text="Course pictures" />
-                  <TextBlock Grid.Column="1" Name="PicturesValue" Classes="rowvalue" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="2" Name="PicturesChoice" Classes="rowvalue" />
-                </Grid>
-              </Button>
-              <Button Name="RowPacksFolder" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*,Auto">
-                  <TextBlock Classes="rowlabel" Text="Packs folder" />
-                  <TextBlock Grid.Column="1" Name="PacksFolderValue" Classes="rowvalue" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="2" Classes="rowvalue" Text="Open folder" />
-                </Grid>
-              </Button>
-            </StackPanel>
-            <StackPanel Name="AboutRows" Margin="0,2,0,6" IsVisible="False">
-              <Button Name="RowAboutLauncher" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*">
-                  <TextBlock Classes="rowlabel" Text="SSX3+ Launcher" />
-                  <TextBlock Grid.Column="1" Name="AboutLauncher" Classes="rowvalue" />
-                </Grid>
-              </Button>
-              <Button Name="RowAboutGame" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*">
-                  <TextBlock Classes="rowlabel" Text="SSX 3 PC" />
-                  <TextBlock Grid.Column="1" Name="AboutGame" Classes="rowvalue" />
-                </Grid>
-              </Button>
-              <Button Name="RowAboutInstall" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*,Auto">
-                  <TextBlock Classes="rowlabel" Text="Install folder" />
-                  <TextBlock Grid.Column="1" Name="AboutInstall" Classes="rowvalue" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="2" Classes="rowvalue" Text="Open folder" />
-                </Grid>
-              </Button>
-              <Button Name="RowAboutData" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*,Auto">
-                  <TextBlock Classes="rowlabel" Text="Settings and saves" />
-                  <TextBlock Grid.Column="1" Name="AboutData" Classes="rowvalue" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="2" Classes="rowvalue" Text="Open folder" />
-                </Grid>
-              </Button>
-              <Button Name="RowAboutLicences" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*">
-                  <TextBlock Classes="rowlabel" Text="Licences" />
-                  <TextBlock Grid.Column="1" Name="AboutLicences" Classes="rowvalue" TextWrapping="Wrap" />
-                </Grid>
-              </Button>
-              <Button Name="RowAboutSource" Theme="{StaticResource RowButton}">
-                <Grid ColumnDefinitions="318,*">
-                  <TextBlock Classes="rowlabel" Text="Source code" />
-                  <TextBlock Grid.Column="1" Name="AboutSource" Classes="rowvalue" TextWrapping="Wrap" />
-                </Grid>
-              </Button>
-            </StackPanel>
-          </Panel>
+          </Button>
+          <TextBlock Classes="h1" Text="Settings" VerticalAlignment="Center" />
         </StackPanel>
-        <TextBlock Name="SettingsNote" Classes="mut" FontSize="14" Margin="32,0,32,60" VerticalAlignment="Bottom"
-                   TextWrapping="Wrap" />
-      </Panel>
+        <StackPanel Name="Tabs" Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,0">
+          <Button Name="TabGeneral" Theme="{StaticResource TabButton}" Content="General" />
+          <Button Name="TabUpdates" Theme="{StaticResource TabButton}" Content="Updates" />
+          <Button Name="TabGames" Theme="{StaticResource TabButton}" Content="Games" />
+          <Button Name="TabAbout" Theme="{StaticResource TabButton}" Content="About" />
+        </StackPanel>
+        <Rectangle Grid.Row="2" Height="1" Fill="{StaticResource Rule}" />
+        <ScrollViewer Name="SettingsScroll" Grid.Row="3" Classes="page" Margin="0,0,-24,0">
+          <Panel Margin="0,16,24,20" VerticalAlignment="Top">
+            <Panel Name="GeneralPage">
+              <c:Chamfer Cut="18" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
+                         TopLight="{StaticResource TopLight}" />
+              <StackPanel Margin="0,4">
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="250,*,Auto">
+                    <TextBlock Classes="rowlabel" Text="Updates" />
+                    <TextBlock Grid.Column="1" Classes="rowvalue" Text="Check when the launcher opens" />
+                    <ToggleButton Grid.Column="2" Name="CheckSwitch" Theme="{StaticResource Switch}"
+                                  AutomationProperties.Name="Check for updates when the launcher opens" />
+                  </Grid>
+                </Border>
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="250,*,Auto">
+                    <TextBlock Classes="rowlabel" Text="While SSX 3 runs" />
+                    <TextBlock Grid.Column="1" Classes="rowvalue" Text="The launcher's window" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                      <Button Name="WhileTray" Theme="{StaticResource HubButton}"
+                              Content="Hides in the notification area" />
+                      <Button Name="WhileMinimize" Theme="{StaticResource HubButton}" Content="Minimizes" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+                <Border Name="AskRow" Classes="row">
+                  <Grid ColumnDefinitions="250,*,Auto">
+                    <TextBlock Classes="rowlabel" Text="Sign-in" />
+                    <TextBlock Grid.Column="1" Classes="rowvalue"
+                               Text="Ask to sign in when I press Play signed out" />
+                    <ToggleButton Grid.Column="2" Name="AskSwitch" Theme="{StaticResource Switch}"
+                                  AutomationProperties.Name="Ask to sign in when I press Play signed out" />
+                  </Grid>
+                </Border>
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="250,*,Auto">
+                    <TextBlock Classes="rowlabel" Text="Logs" />
+                    <TextBlock Grid.Column="1" Name="LogsValue" Classes="rowvalue" />
+                    <Button Grid.Column="2" Name="LogsOpen" Theme="{StaticResource HubButton}" Content="Open folder" />
+                  </Grid>
+                </Border>
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="250,*,Auto">
+                    <TextBlock Classes="rowlabel" Text="Crash reports" />
+                    <TextBlock Grid.Column="1" Name="CrashValue" Classes="rowvalue" />
+                    <Button Grid.Column="2" Name="CrashOpen" Theme="{StaticResource HubButton}"
+                            Content="Open folder" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Panel>
+
+            <Panel Name="UpdatesPage">
+              <c:Chamfer Cut="18" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
+                         TopLight="{StaticResource TopLight}" />
+              <StackPanel Margin="0,4">
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="250,*,Auto">
+                    <TextBlock Classes="rowlabel" Text="Updates" />
+                    <TextBlock Grid.Column="1" Name="CheckNowValue" Classes="rowvalue" />
+                    <Button Grid.Column="2" Name="CheckNowButton" Theme="{StaticResource HubButton}"
+                            Content="Check now" />
+                  </Grid>
+                </Border>
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="250,*,Auto">
+                    <TextBlock Classes="rowlabel" Text="Installed" />
+                    <TextBlock Grid.Column="1" Name="VerifyValue" Classes="rowvalue" />
+                    <Button Grid.Column="2" Name="VerifyButton" Theme="{StaticResource HubButton}"
+                            Content="Verify files" />
+                  </Grid>
+                </Border>
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="250,*,Auto">
+                    <TextBlock Classes="rowlabel" Text="Download access" />
+                    <TextBlock Grid.Column="1" Name="LinkValue" Classes="rowvalue" />
+                    <Button Grid.Column="2" Name="LinkButton" Theme="{StaticResource HubButton}" />
+                  </Grid>
+                </Border>
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="250,*,Auto">
+                    <TextBlock Classes="rowlabel" Text="Install from a file" />
+                    <TextBlock Grid.Column="1" Classes="rowvalue"
+                               Text="The release zip from the website (works offline)" />
+                    <Button Grid.Column="2" Name="FileButton" Theme="{StaticResource HubButton}"
+                            Content="Choose zip..." />
+                  </Grid>
+                </Border>
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="250,*">
+                    <TextBlock Classes="rowlabel" Text="Updates from" />
+                    <TextBlock Grid.Column="1" Name="SourceValue" Classes="rowvalue" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Panel>
+
+            <!-- Round LC1: the games: each disc and the courses made from it together (Discs and Track Packs before) -->
+            <StackPanel Name="GamesPage" Spacing="12">
+              <TextBlock Name="GamesMessage" FontSize="16" FontWeight="Medium" TextWrapping="Wrap" />
+              <c:GameCard Name="CardSsx3" />
+              <c:GameCard Name="CardTricky" />
+              <c:GameCard Name="CardOg" />
+              <DockPanel Margin="0,4,0,0">
+                <Button Name="FindDiscs" Theme="{StaticResource HubButton}" Content="Find my discs" />
+                <TextBlock Name="FindText" Classes="mut" FontSize="15" TextWrapping="Wrap" Margin="16,0,0,0"
+                           VerticalAlignment="Center" />
+              </DockPanel>
+              <Button Name="AdvancedButton" Theme="{StaticResource TabButton}" Padding="4,7" Margin="0,2,0,0"
+                      HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock Text="Advanced" FontWeight="SemiBold" FontSize="16"
+                             Foreground="{Binding $parent[Button].Foreground}" />
+                  <Path Name="AdvancedMark" Data="{StaticResource ChevronDown}" StrokeThickness="2.2"
+                        Stroke="{Binding $parent[Button].Foreground}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Panel Name="AdvancedPanel">
+                <c:Chamfer Cut="18" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
+                           TopLight="{StaticResource TopLight}" />
+                <StackPanel Margin="0,4">
+                  <Border Classes="row">
+                    <Grid ColumnDefinitions="250,*,Auto">
+                      <TextBlock Classes="rowlabel" Text="Course pictures" />
+                      <TextBlock Grid.Column="1" Name="PicturesValue" Classes="rowvalue" />
+                      <Button Grid.Column="2" Name="PicturesButton" Theme="{StaticResource HubButton}"
+                              Content="Make now" />
+                    </Grid>
+                  </Border>
+                  <Border Classes="row">
+                    <Grid ColumnDefinitions="250,*,Auto">
+                      <TextBlock Classes="rowlabel" Text="Track Packs folder" />
+                      <TextBlock Grid.Column="1" Name="PacksFolderValue" Classes="rowvalue" />
+                      <Button Grid.Column="2" Name="PacksFolderOpen" Theme="{StaticResource HubButton}"
+                              Content="Open folder" />
+                    </Grid>
+                  </Border>
+                </StackPanel>
+              </Panel>
+            </StackPanel>
+
+            <Panel Name="AboutPage">
+              <c:Chamfer Cut="18" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
+                         TopLight="{StaticResource TopLight}" />
+              <StackPanel Margin="0,4">
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="250,*">
+                    <TextBlock Classes="rowlabel" Text="SSX3+ Launcher" />
+                    <TextBlock Grid.Column="1" Name="AboutLauncher" Classes="rowvalue" />
+                  </Grid>
+                </Border>
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="250,*">
+                    <TextBlock Classes="rowlabel" Text="SSX 3 PC" />
+                    <TextBlock Grid.Column="1" Name="AboutGame" Classes="rowvalue" />
+                  </Grid>
+                </Border>
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="250,*,Auto">
+                    <TextBlock Classes="rowlabel" Text="Install folder" />
+                    <TextBlock Grid.Column="1" Name="AboutInstall" Classes="rowvalue" />
+                    <Button Grid.Column="2" Name="InstallOpen" Theme="{StaticResource HubButton}"
+                            Content="Open folder" />
+                  </Grid>
+                </Border>
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="250,*,Auto">
+                    <TextBlock Classes="rowlabel" Text="Settings and saves" />
+                    <TextBlock Grid.Column="1" Name="AboutData" Classes="rowvalue" />
+                    <Button Grid.Column="2" Name="DataOpen" Theme="{StaticResource HubButton}" Content="Open folder" />
+                  </Grid>
+                </Border>
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="250,*,Auto">
+                    <TextBlock Classes="rowlabel" Text="Licences" />
+                    <TextBlock Grid.Column="1" Name="AboutLicences" Classes="rowvalue" />
+                    <Button Grid.Column="2" Name="LicencesOpen" Theme="{StaticResource HubButton}"
+                            Content="Open folder" />
+                  </Grid>
+                </Border>
+                <Border Classes="row">
+                  <Grid ColumnDefinitions="250,*">
+                    <TextBlock Classes="rowlabel" Text="Source code" />
+                    <TextBlock Grid.Column="1" Name="AboutSource" Classes="rowvalue" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Panel>
+          </Panel>
+        </ScrollViewer>
+      </Grid>
 
       <!-- Link this PC (round L1d; DESIGN.md 2.4, mockup 05): the code from the website, the two steps, the poll's
-           state; Open the website, Install from a file instead, Later. The texts per state: MainWindow.axaml.cs. -->
-      <Panel Name="LinkScreen" IsVisible="False">
-        <StackPanel Margin="32,84,32,0" VerticalAlignment="Top" HorizontalAlignment="Left" Width="760">
-          <TextBlock Classes="h1" Text="Link this PC for updates" />
-          <TextBlock Name="LinkIntro" Classes="mut" FontSize="17" TextWrapping="Wrap" LineHeight="26"
-                     Margin="0,12,0,0" />
-        </StackPanel>
-        <Panel Margin="32,208,0,0" Width="740" MinHeight="278" HorizontalAlignment="Left" VerticalAlignment="Top">
-          <c:Chamfer Cut="18" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
-                     TopLight="{StaticResource TopLight}" />
-          <StackPanel Margin="30,24,30,22">
-            <StackPanel Name="LinkSteps" Spacing="12">
-              <TextBlock FontWeight="Bold" FontSize="17" TextWrapping="Wrap" LineHeight="27">
-                <Run Text="1. On the website, signed in, open " /><Run Text="Link a PC"
-                     Foreground="{StaticResource Orange}" /><Run
-                     Text=" (the button below opens it with the code filled in)" />
-              </TextBlock>
-              <TextBlock FontWeight="Bold" FontSize="17" TextWrapping="Wrap"
-                         Text="2. Check that it shows this code, then press Link" />
+           state; Open the website, Install from a file instead, Later -->
+      <Grid Name="LinkScreen" Grid.Row="1" RowDefinitions="Auto,*" Margin="32,18,32,0" MaxWidth="1560">
+        <StackPanel Orientation="Horizontal" Spacing="20">
+          <Button Name="LinkBack" Theme="{StaticResource HubButton}" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Path Data="{StaticResource ChevronLeft}" Stroke="{StaticResource Ink}" StrokeThickness="2.4"
+                    VerticalAlignment="Center" />
+              <TextBlock Text="Back" />
             </StackPanel>
-            <TextBlock Name="LinkHead" Classes="h2" FontSize="24" TextWrapping="Wrap" />
-            <TextBlock Name="LinkBody" FontSize="17" TextWrapping="Wrap" LineHeight="26" Margin="0,12,0,0" />
-            <TextBlock Name="LinkCode" FontFamily="{StaticResource Audiowide}" FontSize="72" LetterSpacing="9"
-                       Margin="0,18,0,0" />
-            <TextBlock Name="LinkStatus" Classes="mut" FontSize="16" TextWrapping="Wrap" Margin="0,8,0,0" />
-          </StackPanel>
-        </Panel>
-        <StackPanel Margin="812,198,32,0" VerticalAlignment="Top" Spacing="14">
-          <Button Name="LinkPrimary" Theme="{StaticResource PlateButton}" Height="60" HorizontalAlignment="Stretch">
-            <TextBlock Name="LinkPrimaryText" FontFamily="{StaticResource Audiowide}" FontSize="20" LetterSpacing="1"
-                       Foreground="{Binding $parent[Button].Foreground}" />
           </Button>
-          <Button Name="LinkFile" Theme="{StaticResource HubButton}" Height="50" HorizontalAlignment="Stretch"
-                  HorizontalContentAlignment="Center" Margin="0,2,0,0">
-            <TextBlock Text="Install from a file instead" HorizontalAlignment="Center" />
-          </Button>
-          <Button Name="LinkLater" Theme="{StaticResource HubButton}" Height="50" HorizontalAlignment="Stretch">
-            <TextBlock Text="Later" HorizontalAlignment="Center" />
-          </Button>
-          <TextBlock Name="LinkNote" Classes="mut" FontSize="15" TextWrapping="Wrap" LineHeight="24"
-                     Margin="0,8,0,0" />
+          <TextBlock Classes="h1" Text="Link this PC for updates" VerticalAlignment="Center" />
+        </StackPanel>
+        <ScrollViewer Name="LinkScroll" Grid.Row="1" Classes="page" Margin="0,0,-24,0">
+          <Grid ColumnDefinitions="740*,40,436*" RowDefinitions="Auto,Auto" Margin="0,14,24,20">
+            <TextBlock Name="LinkIntro" Classes="mut" FontSize="17" TextWrapping="Wrap" LineHeight="26" />
+            <Panel Grid.Row="1" MinHeight="278" Margin="0,18,0,0" VerticalAlignment="Top">
+              <c:Chamfer Cut="18" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
+                         TopLight="{StaticResource TopLight}" />
+              <StackPanel Margin="30,24,30,22">
+                <StackPanel Name="LinkSteps" Spacing="12">
+                  <TextBlock FontWeight="Bold" FontSize="17" TextWrapping="Wrap" LineHeight="27">
+                    <Run Text="1. On the website, signed in, open " /><Run Text="Link a PC"
+                         Foreground="{StaticResource Orange}" /><Run
+                         Text=" (the button here opens it with the code filled in)" />
+                  </TextBlock>
+                  <TextBlock FontWeight="Bold" FontSize="17" TextWrapping="Wrap"
+                             Text="2. Check that it shows this code, then press Link" />
+                </StackPanel>
+                <TextBlock Name="LinkHead" Classes="h2" FontSize="24" TextWrapping="Wrap" />
+                <TextBlock Name="LinkBody" FontSize="17" TextWrapping="Wrap" LineHeight="26" Margin="0,12,0,0" />
+                <TextBlock Name="LinkCode" FontFamily="{StaticResource Audiowide}" FontSize="72" LetterSpacing="9"
+                           Margin="0,18,0,0" />
+                <TextBlock Name="LinkStatus" Classes="mut" FontSize="16" TextWrapping="Wrap" Margin="0,8,0,0" />
+              </StackPanel>
+            </Panel>
+            <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,18,0,0" VerticalAlignment="Top" Spacing="14">
+              <Button Name="LinkPrimary" Theme="{StaticResource PlateButton}" Height="60">
+                <TextBlock Name="LinkPrimaryText" FontFamily="{StaticResource Audiowide}" FontSize="20"
+                           LetterSpacing="1" Foreground="{Binding $parent[Button].Foreground}" />
+              </Button>
+              <Button Name="LinkFile" Theme="{StaticResource HubButton}" Height="50" HorizontalAlignment="Stretch"
+                      Content="Install from a file instead" />
+              <Button Name="LinkLater" Theme="{StaticResource HubButton}" Height="50" HorizontalAlignment="Stretch"
+                      Content="Later" />
+              <TextBlock Name="LinkNote" Classes="mut" FontSize="15" TextWrapping="Wrap" LineHeight="24"
+                         Margin="0,8,0,0" />
+            </StackPanel>
+          </Grid>
+        </ScrollViewer>
+      </Grid>
+
+      <!-- Another launcher holds this install (DESIGN.md 5.2): in another Windows session, or still starting -->
+      <Panel Name="AlreadyScreen" Grid.Row="1" Width="720" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <c:Chamfer Cut="22" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
+                   TopLight="{StaticResource TopLight}" />
+        <StackPanel Margin="34,28,34,30">
+          <TextBlock Classes="h2" FontSize="24" Text="The SSX3+ Launcher is already open" TextWrapping="Wrap" />
+          <TextBlock Name="AlreadyBody" FontSize="17" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="26" />
+          <Button Name="AlreadyQuit" Theme="{StaticResource HubButton}" Content="Quit" Margin="0,24,0,0"
+                  HorizontalAlignment="Left" />
         </StackPanel>
       </Panel>
 
-      <!-- Round L1b: the first start's Track Packs offer (DESIGN.md 1.2): the discs found beside SSX 3's, then
-           convert now, choose the discs, or later -->
-      <Panel Name="OfferLayer" IsVisible="False">
-        <Rectangle Fill="#B8020A12" />
+      <!-- Round L1b: a disc image dragged over the window -->
+      <Border Name="DropHint" Grid.Row="1" IsVisible="False" Background="#D9020A12" IsHitTestVisible="False"
+              BorderBrush="{StaticResource Orange}" BorderThickness="3" Margin="24,12,24,12">
+        <TextBlock Classes="h2" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Text="Drop a disc image: SSX 3, SSX Tricky or SSX (2000)" />
+      </Border>
+
+      <!-- The layers cover the bottom bar's place too, so a dialog doesn't move when the bar comes or goes; the bar is
+           drawn over them. Round L1b: the first start's Track Packs offer (DESIGN.md 1.2) -->
+      <Panel Name="OfferLayer" Grid.RowSpan="3" IsVisible="False" KeyboardNavigation.TabNavigation="Cycle">
+        <Rectangle Fill="#C0020A12" />
         <Panel Width="760" HorizontalAlignment="Center" VerticalAlignment="Center">
-          <c:Chamfer Cut="22" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
+          <c:Chamfer Cut="22" Fill="{StaticResource Dialog}" Line="{StaticResource PanelLine}"
                      TopLight="{StaticResource TopLight}" />
           <StackPanel Margin="34,28,34,30">
             <TextBlock Classes="h2" FontSize="24" Text="Add the Track Packs?" />
             <TextBlock Name="OfferBody" FontSize="17" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="26" />
             <StackPanel Margin="0,16,0,0" Spacing="6">
-              <StackPanel Orientation="Horizontal" Spacing="10">
-                <Ellipse Name="OfferDotTricky" Width="11" Height="11" VerticalAlignment="Center" />
-                <TextBlock Name="OfferTricky" FontSize="17" TextWrapping="Wrap" MaxWidth="660" />
-              </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="10">
-                <Ellipse Name="OfferDotOg" Width="11" Height="11" VerticalAlignment="Center" />
-                <TextBlock Name="OfferOg" FontSize="17" TextWrapping="Wrap" MaxWidth="660" />
-              </StackPanel>
+              <DockPanel>
+                <Ellipse Name="OfferDotTricky" Width="11" Height="11" Margin="0,8,10,0" VerticalAlignment="Top" />
+                <TextBlock Name="OfferTricky" FontSize="17" TextWrapping="Wrap" />
+              </DockPanel>
+              <DockPanel>
+                <Ellipse Name="OfferDotOg" Width="11" Height="11" Margin="0,8,10,0" VerticalAlignment="Top" />
+                <TextBlock Name="OfferOg" FontSize="17" TextWrapping="Wrap" />
+              </DockPanel>
             </StackPanel>
             <TextBlock Name="OfferNote" Classes="mut" FontSize="15" TextWrapping="Wrap" Margin="0,14,0,0"
                        LineHeight="23" />
             <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,24,0,0">
-              <Button Name="OfferConvert" Theme="{StaticResource HubButton}" Content="Convert now" />
+              <Button Name="OfferAdd" Classes="main" Theme="{StaticResource HubButton}" Content="Add now" />
               <Button Name="OfferChoose" Theme="{StaticResource HubButton}" Content="Choose discs..." />
               <Button Name="OfferLater" Theme="{StaticResource HubButton}" Content="Later" />
             </StackPanel>
@@ -440,65 +493,79 @@
         </Panel>
       </Panel>
 
-      <!-- Another launcher holds this install (DESIGN.md 5.2): in another Windows session, or still starting -->
-      <Panel Name="AlreadyScreen" IsVisible="False">
-        <Panel Width="720" HorizontalAlignment="Center" VerticalAlignment="Center">
-          <c:Chamfer Cut="22" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
+      <!-- Round LC1: the online sign-in, over any screen: the code while it waits, or why it ended -->
+      <Panel Name="SignInLayer" Grid.RowSpan="3" IsVisible="False" KeyboardNavigation.TabNavigation="Cycle">
+        <Rectangle Fill="#C0020A12" />
+        <Panel Width="620" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <c:Chamfer Cut="22" Fill="{StaticResource Dialog}" Line="{StaticResource PanelLine}"
                      TopLight="{StaticResource TopLight}" />
           <StackPanel Margin="34,28,34,30">
-            <TextBlock Classes="h2" FontSize="24" Text="The SSX3+ Launcher is already open" />
-            <TextBlock Name="AlreadyBody" FontSize="17" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="26" />
+            <TextBlock Classes="h2" FontSize="24" Text="Sign in with Discord" />
+            <TextBlock Name="SignInLine" FontSize="17" TextWrapping="Wrap" Margin="0,14,0,0" />
+            <TextBlock Name="SignInCode" FontFamily="{StaticResource Audiowide}" FontSize="46" LetterSpacing="6"
+                       Margin="0,10,0,0" />
+            <TextBlock Name="SignInNote" FontSize="16" TextWrapping="Wrap" Margin="0,8,0,0" />
             <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,24,0,0">
-              <Button Name="AlreadyQuit" Theme="{StaticResource HubButton}" Content="Quit" />
+              <Button Name="SignInPage" Classes="main" Theme="{StaticResource HubButton}" />
+              <Button Name="SignInAgain" Classes="main" Theme="{StaticResource HubButton}" Content="Try again" />
+              <Button Name="SignInOffline" Theme="{StaticResource HubButton}" Content="Play offline" />
+              <Button Name="SignInCancel" Theme="{StaticResource HubButton}" />
             </StackPanel>
           </StackPanel>
         </Panel>
       </Panel>
 
-      <!-- Round L1b: a disc image dragged over the window -->
-      <Border Name="DropHint" IsVisible="False" Background="#D9020A12" BorderBrush="{StaticResource Orange}"
-              BorderThickness="3" Margin="24,76,24,58">
-        <TextBlock Classes="h2" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"
-                   Text="Drop a disc image: SSX 3, SSX Tricky or SSX (2000)" />
-      </Border>
-
-      <!-- The notice layer: a game run's outcome (DESIGN.md 5.4), or why Play can't start -->
-      <Panel Name="NoticeLayer" IsVisible="False">
-        <Rectangle Fill="#B8020A12" />
-        <Panel Width="720" HorizontalAlignment="Center" VerticalAlignment="Center">
-          <c:Chamfer Cut="22" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
+      <!-- The notice layer: a game run's outcome (DESIGN.md 5.4), why Play can't start, a question -->
+      <Panel Name="NoticeLayer" Grid.RowSpan="3" IsVisible="False" KeyboardNavigation.TabNavigation="Cycle">
+        <Rectangle Fill="#C0020A12" />
+        <Panel Width="720" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,56">
+          <c:Chamfer Cut="22" Fill="{StaticResource Dialog}" Line="{StaticResource PanelLine}"
                      TopLight="{StaticResource TopLight}" />
-          <StackPanel Margin="34,28,34,30">
-            <TextBlock Name="NoticeTitle" Classes="h2" FontSize="24" TextWrapping="Wrap" />
-            <TextBlock Name="NoticeBody" FontSize="17" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="26" />
-            <StackPanel Name="NoticeButtons" Orientation="Horizontal" Spacing="14" Margin="0,24,0,0" />
-          </StackPanel>
+          <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="34,28,34,30">
+            <TextBlock Name="NoticeTitle" Classes="h2" FontSize="24" TextWrapping="Wrap" Margin="0,0,44,0" />
+            <Button Name="NoticeClose" Theme="{StaticResource IconButton}" HorizontalAlignment="Right"
+                    VerticalAlignment="Top" Margin="0,-8,-10,0" AutomationProperties.Name="Close">
+              <Path Data="{StaticResource Cross}" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="2.4"
+                    Width="14" Height="14" />
+            </Button>
+            <ScrollViewer Name="NoticeScroll" Grid.Row="1" Classes="page" Margin="0,12,-18,0">
+              <TextBlock Name="NoticeBody" FontSize="17" TextWrapping="Wrap" LineHeight="26" Margin="0,0,18,0" />
+            </ScrollViewer>
+            <CheckBox Name="NoticeTick" Grid.Row="2" Theme="{StaticResource Tick}" Margin="0,18,0,0"
+                      HorizontalAlignment="Left" />
+            <StackPanel Name="NoticeButtons" Grid.Row="3" Orientation="Horizontal" Spacing="14" Margin="0,24,0,0" />
+          </Grid>
         </Panel>
       </Panel>
 
-      <!-- The prompt bar: pad glyphs and keys -->
-      <Border Height="46" VerticalAlignment="Bottom" Background="#8C020A12" BorderBrush="{StaticResource BarLine}"
-              BorderThickness="0,1,0,0" Padding="32,0">
-        <DockPanel>
-          <TextBlock Name="FooterVersion" DockPanel.Dock="Right" Classes="mut" FontWeight="Medium" FontSize="15"
-                     VerticalAlignment="Center" />
-          <ItemsControl Name="Prompts" VerticalAlignment="Center">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="26" /></ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="c:Prompt">
-                <StackPanel Orientation="Horizontal">
-                  <Border Classes="glyph"><TextBlock Text="{Binding Glyph}" /></Border>
-                  <Border Classes="key"><TextBlock Text="{Binding Key}" /></Border>
-                  <TextBlock Text="{Binding Text}" FontWeight="SemiBold" FontSize="15"
-                             Foreground="{StaticResource Soft}" VerticalAlignment="Center" />
-                </StackPanel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </DockPanel>
+      <!-- The controller's buttons: only while a controller is used -->
+      <Border Name="PadBar" Grid.Row="2" Height="46" IsVisible="False" Background="#A8020A12"
+              BorderBrush="{StaticResource BarLine}" BorderThickness="0,1,0,0" Padding="26,0" VerticalAlignment="Bottom">
+        <ItemsControl Name="Prompts" VerticalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="24" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="p:Prompt">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <ItemsControl ItemsSource="{Binding Pictures}" VerticalAlignment="Center">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="CroppedBitmap">
+                      <Image Source="{Binding}" Width="36" Height="36"
+                             RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding Text}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"
+                           Foreground="{StaticResource Soft}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </Border>
     </Grid>
-  </Viewbox>
+  </c:ScaleHost>
 </Window>

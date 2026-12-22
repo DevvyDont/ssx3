@@ -32,6 +32,9 @@ public class Chamfer : Control
     public static readonly StyledProperty<double> GlowRadiusProperty =
         AvaloniaProperty.Register<Chamfer, double>(nameof(GlowRadius));
 
+    // The button behind the shape is what the mouse hits (its template's own rectangle), never the ring or the glow.
+    public Chamfer() => IsHitTestVisible = false;
+
     static Chamfer() => AffectsRender<Chamfer>(CutProperty, FillProperty, LineProperty, TopLightProperty, RingProperty,
                                                RingThicknessProperty, RingOffsetProperty, InsetProperty, GlowProperty,
                                                GlowRadiusProperty);

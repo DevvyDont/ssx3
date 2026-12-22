@@ -98,6 +98,8 @@ public sealed class PacksController
         var inst = Installed.Read(_l);
         _gameId = inst.State?.Game ?? "";
         _converter = inst.Release?.Converter ?? "";
+        lock (_gate)
+            _held.Clear();                          // (a game that held a pack's lock may be gone: the next try says)
         _tool = inst.Status == InstallStatus.Ready ? ConverterTool.ForGame(_l, inst.State!.Game, _o.IsTest) : null;
         if (_tool is not null && !_tool.Present) {
             _log.Line($"packs: no converter in game\\{_gameId}\\converter (a development folder): Track Packs off");
@@ -137,12 +139,15 @@ public sealed class PacksController
                 return new PackRow(p.Pack, p.State, p.Have, p.Megabytes, disc?.Path is { } d ? Path.GetFileName(d) : "",
                                    disc?.Gone == true, job, _held.Contains(p.Pack.Id));
             }).ToList();
-            var (kind, head, body, progress) = Job();
+            var (kind, head, body, progress) = Job(p => packs.First(i => i.Pack == p).State == PackState.NeedsUpdate);
             v = new PacksView(_tool is not null, rows, kind, head, body, progress, _pictures, _message, _messageBad,
-                              _searching);
+                              _searching, kind == PackJobKind.Converting ? _jobCourse : "",
+                              kind == PackJobKind.Converting && _run is not null
+                                  ? Math.Min(_jobDone + 1, Math.Max(_jobTotal, 1)) : 0, _jobTotal);
             var iso = Ini(DiscIni.IsoKey);
             dv = new DiscsView(iso ?? "", _discs.GetValueOrDefault(PackDef.Tricky.Id),
-                               _discs.GetValueOrDefault(PackDef.Og.Id), _searching);
+                               _discs.GetValueOrDefault(PackDef.Og.Id), _searching,
+                               iso is { Length: > 0 } && !File.Exists(iso));
         }
         Dispatcher.UIThread.Post(() => {
             _m.Packs = v;
@@ -151,24 +156,23 @@ public sealed class PacksController
         });
     }
 
-    // the job line's texts (under _gate)
-    (PackJobKind, string, string, double?) Job()
+    // the job line's texts (under _gate); a pack an earlier converter made is updated, else added
+    (PackJobKind, string, string, double?) Job(Func<PackDef, bool> outdated)
     {
+        string Doing(PackDef d) => $"{(outdated(d) ? "Updating" : "Adding")} {d.Name}";
         if (_run is not null && _runPack is { } p) {
             var after = _queue.Where(q => q != p).Select(q => q.Name).ToList();   // (the running one stays first)
             string next = after.Count > 0 ? $" {string.Join(" and ", after)} next." : "";
             string at = _jobCourse.Length > 0 ? $"{_jobCourse}: " : "";
-            return (PackJobKind.Converting, $"Converting {p.Name}",
+            return (PackJobKind.Converting, Doing(p),
                     $"{at}{Math.Min(_jobDone + 1, Math.Max(_jobTotal, 1))} of {(_jobTotal > 0 ? _jobTotal : p.Courses)}"
-                    + $" courses, from your own disc.{next}", _jobTotal > 0 ? (double)_jobDone / _jobTotal : 0);
+                    + $" courses.{next}", _jobTotal > 0 ? (double)_jobDone / _jobTotal : 0);
         }
         if (_queue.Count > 0)
-            return (PackJobKind.Converting, $"Converting {_queue[0].Name}", "Starting...", 0);
+            return (PackJobKind.Converting, Doing(_queue[0]), "Starting...", 0);
         if (_thumbs is not null)
             return (PackJobKind.Pictures, "Making the course pictures",
-                    _jobTotal > 0 ? $"{Math.Min(_jobDone + 1, _jobTotal)} of {_jobTotal} courses, drawn hidden from "
-                                    + "your own disc."
-                                  : "Starting SSX 3 hidden to draw them...",
+                    _jobTotal > 0 ? $"{Math.Min(_jobDone + 1, _jobTotal)} of {_jobTotal} courses." : "Starting...",
                     _jobTotal > 0 ? (double)_jobDone / _jobTotal : null);
         if (_searching)
             return (PackJobKind.Searching, "Looking for your discs", "Beside your SSX 3 disc image.", null);
@@ -228,10 +232,10 @@ public sealed class PacksController
                 auto.Add(p.Pack);
             else if (next || outdated)
                 _log.Line($"packs: {p.Pack.Name} {(outdated ? "needs updating" : "was put off")}, but its disc image "
-                          + "is not there: Settings > Discs asks for it");
+                          + "is not there: Settings > Games asks for it");
             else if (p.State == PackState.NeedsUpdate)
                 _log.Line($"packs: {p.Pack.Name} still needs updating after its last conversion with this converter: "
-                          + "not tried again by itself (Settings > Track Packs, Update)");
+                          + "not tried again by itself (Settings > Games, Update)");
         }
         if (_o.ConvertNow)
             auto = PackDef.All.Where(p => _discs.GetValueOrDefault(p.Id)?.Path is not null
@@ -256,7 +260,7 @@ public sealed class PacksController
         return key.Length > 0 && key != _settings().PicturesFor;
     }
 
-    /// <summary>The first start's answer: convert the found discs now, or later (Settings > Track Packs).</summary>
+    /// <summary>The first start's answer: convert the found discs now, or later (Settings > Games).</summary>
     public void Offer(bool now)
     {
         _m.FirstRun = false;
@@ -288,6 +292,17 @@ public sealed class PacksController
             _searching = false;
         }
         Show();
+    }
+
+    /// <summary>Find my discs (round LC1): the search, then what it found said.</summary>
+    public async Task FindAsync()
+    {
+        await SearchAsync();
+        List<string> none;
+        lock (_gate)
+            none = [.. PackDef.All.Where(d => _discs.GetValueOrDefault(d.Id)?.Path is null).Select(d => d.Name)];
+        Say(none.Count == 0 ? "Every disc is there."
+                            : $"{string.Join(" and ", none)}: no disc image beside SSX 3's.", none.Count > 0);
     }
 
     DiscId SafeIdentify(ConverterTool tool, string path)
@@ -422,12 +437,11 @@ public sealed class PacksController
     {
         var disc = _discs.GetValueOrDefault(p.Id)?.Path;
         if (_tool is null || disc is null) {
-            Say($"{p.Name}: choose its disc image first (Settings > Discs).", true);
+            Say($"{p.Name}: choose its disc image first (Settings > Games).", true);
             return -1;
         }
         if (_gameOpen()) {
-            Say($"SSX 3 is running: {p.Name} converts when it closes (the launcher never changes a pack a game "
-                + "reads).", true);
+            Say($"SSX 3 is running: close it, then add {p.Name}'s courses.", true);
             _log.Line($"packs: {p.Name}: a game runs: not converted");
             return -1;
         }
@@ -504,18 +518,18 @@ public sealed class PacksController
         var s = _settings();
         if (code == 3) {
             _save(s.WithNext(p, true));           // a cancel (Play now, finish next time) resumes at the next start
-            Say($"{p.Name}: {after.Have} of {p.Courses} courses are here; the rest converts at the next start.", false);
+            Say($"{p.Name}: {after.Have} of {p.Courses} courses ready; the rest are added at the next start.", false);
         } else if (code == 0 && after.State == PackState.Ready) {
             _save(s.WithNext(p, false).WithTried(p, ""));
-            Say($"{p.Name}: {after.Have} courses ready ({after.Megabytes} MB).", false);
+            Say("", false);                         // (its card says so)
         } else if (code == 2) {
             _save(s.WithNext(p, false));
-            Say($"{p.Name}: {(error.Length > 0 ? error : "the disc image was not converted.")}", true);
+            Say($"{p.Name}: {(error.Length > 0 ? error : "nothing could be added from its disc image.")}", true);
         } else {
             // some failed, or a mismatch left: logged; not tried again by itself with this converter (R-22)
             _save(s.WithNext(p, false).WithTried(p, _converter));
             Say($"{p.Name}: {failed} {(failed == 1 ? "course" : "courses")} failed; {after.Have} of {p.Courses} are "
-                + $"here. Its log: TrackPacks\\{p.Id}.log.", true);
+                + $"ready. The log: TrackPacks\\{p.Id}.log.", true);
         }
         return code;
     }
@@ -584,7 +598,7 @@ public sealed class PacksController
 
     // ---- the thumbnails' run ------------------------------------------------------------------------------------
 
-    /// <summary>Settings > Track Packs' Make now: the thumbnails' run alone.</summary>
+    /// <summary>Settings > Games > Advanced's Make now: the thumbnails' run alone.</summary>
     public void MakePictures()
     {
         lock (_gate) {
@@ -705,10 +719,11 @@ public enum PackJobKind { None, Searching, Converting, Pictures }
 public sealed record PackRow(PackDef Pack, PackState State, int Have, long Megabytes, string DiscName, bool DiscGone,
                              PackJob Job, bool Held);
 
-/// <summary>The Track Packs panel and Settings > Track Packs (round L1B).</summary>
+/// <summary>Home's Track Packs panel and Settings > Games (round L1B); while a pack is added or updated: the course, and
+/// which of how many (round LC1).</summary>
 public sealed record PacksView(bool Available, IReadOnlyList<PackRow> Packs, PackJobKind Job, string JobHead,
                                string JobBody, double? Progress, string Pictures, string Message, bool MessageBad,
-                               bool Searching)
+                               bool Searching, string JobCourse = "", int JobAt = 0, int JobOf = 0)
 {
     public static readonly PacksView None = new(false, [], PackJobKind.None, "", "", null, "", "", false, false);
 
@@ -718,8 +733,9 @@ public sealed record PacksView(bool Available, IReadOnlyList<PackRow> Packs, Pac
     public bool Busy => Job != PackJobKind.None || Packs.Any(r => r.Job != PackJob.None);
 }
 
-/// <summary>Settings > Discs (round L1B): SSX 3's image (disc.ini's iso_path) and the packs' discs.</summary>
-public sealed record DiscsView(string Iso, DiscFound? Tricky, DiscFound? Og, bool Searching)
+/// <summary>The discs (round L1B): SSX 3's image (disc.ini's iso_path; <paramref name="IsoGone"/>: no file there) and
+/// the packs' discs.</summary>
+public sealed record DiscsView(string Iso, DiscFound? Tricky, DiscFound? Og, bool Searching, bool IsoGone = false)
 {
     public static readonly DiscsView None = new("", null, null, false);
 

@@ -1,0 +1,33 @@
+<!-- Round LC1: one game of Settings > Games: its name, its state (a dot and a line), its disc's file (the full path in the
+     tooltip), its progress while courses are added, and its buttons: the one its state needs in orange, the others
+     quiet. Filled by MainWindow.Games.cs. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:SSX3Plus.Launcher.Controls"
+             x:Class="SSX3Plus.Launcher.Controls.GameCard">
+  <Panel>
+    <c:Chamfer Cut="18" Fill="{StaticResource Panel}" Line="{StaticResource PanelLine}"
+               TopLight="{StaticResource TopLight}" />
+    <Grid ColumnDefinitions="190,*,Auto" RowDefinitions="Auto,Auto" Margin="26,12,20,12">
+      <TextBlock Name="GameName" Classes="h2" FontSize="20" VerticalAlignment="Center" />
+      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" Margin="0,0,20,0">
+        <DockPanel>
+          <Ellipse Name="Dot" Width="11" Height="11" Margin="0,8,10,0" VerticalAlignment="Top" />
+          <TextBlock Name="Status" FontWeight="SemiBold" FontSize="17" TextWrapping="Wrap" />
+        </DockPanel>
+        <TextBlock Name="Disc" Classes="mut" FontSize="15" Margin="21,0,0,0" TextTrimming="CharacterEllipsis"
+                   HorizontalAlignment="Left" />
+      </StackPanel>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <Button Name="Main" Classes="main" Theme="{StaticResource HubButton}" />
+        <Button Name="Finish" Theme="{StaticResource HubButton}" Content="Finish next time" />
+        <Button Name="Change" Theme="{StaticResource HubButton}" Content="Change disc" />
+        <Button Name="Remove" Theme="{StaticResource HubButton}" Content="Remove" />
+      </StackPanel>
+      <Panel Name="Bar" Grid.Row="1" Grid.ColumnSpan="3" Height="8" Margin="0,12,6,2">
+        <Rectangle Fill="#33FFFFFF" />
+        <c:Progress Name="Fill" />
+      </Panel>
+    </Grid>
+  </Panel>
+</UserControl>

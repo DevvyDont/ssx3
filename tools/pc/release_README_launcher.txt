@@ -9,10 +9,11 @@ reads your own SSX 3 disc image every time it starts.
 1. Start here
 -------------
 Unzip the whole zip into a new folder of your own, outside Program Files (C:\Games\SSX3Plus, for example), and run
-SSX3Plus.exe, the SSX3+ Launcher. Press PLAY to start SSX 3. From now on the launcher updates the game and itself:
-there are no more zips to download.
-The first time, SSX 3 asks for your SSX 3 (USA) disc image (.iso): how to make one from your own disc, and the rest
-of the game's guide (controls, signing in, Track Packs), is in game\{ID}\README.txt.
+SSX3Plus.exe, the SSX3+ Launcher. SIGN IN (with Discord) to play online, then press PLAY; PLAY OFFLINE works without
+signing in. From now on the launcher updates the game and itself: there are no more zips to download.
+The first time, SSX 3 asks for your SSX 3 (USA) disc image (.iso), or choose it in the launcher: the cog at the top
+right, then Games. How to make one from your own disc, and the rest of the game's guide (controls, Track Packs), is
+in game\{ID}\README.txt.
 The program is not signed, so Windows SmartScreen may say "Windows protected your PC": click "More info", then "Run
 anyway". If your antivirus doubts a new program, compare the zip's SHA-256 with the one on the download page.
 
@@ -21,7 +22,7 @@ anyway". If your antivirus doubts a new program, compare the zip's SHA-256 with 
 Launchers up to 1.1.2 can't update themselves to this one: their Updates say "The update failed" (format 2). Unzip
 this zip into a new folder (section 1), then delete the old folder: nothing in it is needed any more. Your settings,
 saves and disc images' paths stay in %APPDATA%\SSX3, the Track Packs and logs in %LOCALAPPDATA%\SSX3, and this
-version uses them. Sign in once more in SSX 3's online menu: the sign-in is now kept in Windows Credential Manager
+version uses them. Sign in once more in the launcher: the sign-in is now kept in Windows Credential Manager
 (section 5), and the old sign-in file is deleted unread. Link this PC again if the launcher asks (section 3).
 
 3. Link this PC (once, for updates)

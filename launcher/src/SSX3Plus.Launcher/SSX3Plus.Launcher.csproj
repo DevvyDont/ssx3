@@ -49,6 +49,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../SSX3Plus.Core/SSX3Plus.Core.csproj" />
+    <!-- the UI tests click and measure the window's named controls (round LC1) -->
+    <InternalsVisibleTo Include="SSX3Plus.UiTests" />
   </ItemGroup>
   <ItemGroup>
     <!-- The fonts (SIL OFL 1.1: Audiowide unmodified; Saira's static instances 400 to 700 at width 100, cut by
@@ -60,6 +62,8 @@
     <AvaloniaResource Include="$(SSX3PlusIcon)" Link="Assets/Brand/ssx3plus.ico" />
     <AvaloniaResource Include="$(SSX3PlusBrand)ssx3plus_128.png" Link="Assets/Brand/ssx3plus_128.png" />
     <AvaloniaResource Include="Assets/Brand/ssx3plus_text.png" />
+    <!-- The controllers' button pictures (round LC1; CC0), cut from the game's prompt atlases by tools/prompts.py -->
+    <AvaloniaResource Include="Assets/Prompts/pads.png" />
   </ItemGroup>
   <!-- The pinned SDL3 (tools/pc/fetch_deps.sh: 3.4.18), x86-64, beside the exe: gamepads. build.sh passes its path;
        a build without it runs with the keyboard and mouse only. -->

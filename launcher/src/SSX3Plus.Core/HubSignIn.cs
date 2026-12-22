@@ -393,11 +393,12 @@ public sealed class HubSession(IHubAuthApi api, ISessionStore store, string serv
     }
 
     /// <summary>The view from the store alone (the start, a game's end): signed in with the stored name, or
-    /// signed out.</summary>
+    /// signed out (round LC1: still with its reason, when one is known).</summary>
     public SignInView FromStore()
     {
         var s = Stored();
-        var v = s is null ? SignInView.SignedOut : new SignInView(SignInState.SignedIn, s.Name);
+        var v = s is not null ? new SignInView(SignInState.SignedIn, s.Name)
+            : View.State == SignInState.SignedOut ? View : SignInView.SignedOut;
         if (!View.Running)
             Set(v);
         return v;
