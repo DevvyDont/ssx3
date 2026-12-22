@@ -1831,11 +1831,32 @@ void StandingsClose(cGame* game)
     HostLog("match", "the heat standings closed under the card: the restart follows");
 }
 
-/** The local rider's row and its latest heat pulse (the career pulses human 1's: its focus, below). */
+/**
+ * Round BC1: the standings @p old, still on the UI's stack in their entrance under the next heat's pre-event overlay,
+ * retired as the overlay's push retires them when they are in kUPDATE (cUIStateStack::pushSpecial). After a solo
+ * Restart they were being created again there (mode 3), and stayed the current state: the pre-event and the standings
+ * opened over it waited behind them for ever, without a screen (a null screen in StPulse: the client crashed at the
+ * load of the heat after a restarted one).
+ */
+void StandingsRetire(cGame* game, cUIState* old)
+{
+    if (game->UI->mStateStack.getCurrentState() != old || old->mAttrBits.mMode >= cUIState::kUPDATE)
+        return;
+    HostLog("match", "heat %d's load: the old standings are still the UI's current state (mode %d): retired", sSim.heat,
+            (int)old->mAttrBits.mMode);
+    old->mAttrBits.mMode = cUIState::kLOSEFOCUS;
+    old->mAttrBits.mPendingDelete = 1;
+}
+
+/**
+ * The local rider's row and its latest heat pulse (the career pulses human 1's: its focus, below). Round BC1: not
+ * before the state has its screen: the standings opened again at a heat's restart may still wait for theirs (after a
+ * solo Restart in a match of 2 or more heats: the text fade read a null screen and the client crashed there).
+ */
 void StPulse(cUIState* state)
 {
     cAI* ai = Ai();
-    const int local = ai && state ? LocalRider(ai) : -1;
+    const int local = ai && state && state->mpScreen ? LocalRider(ai) : -1;
     if (local < 0)
         return;
     int place[kRiders];
@@ -2074,6 +2095,7 @@ extern "C" void PcNetMatchGapFrame(struct cGame* game, int loading)
     if (sStState && game->UI->mStateStack.findState(sStHash) != sStState) {
         HostLog("match", "heat %d's load: the standings were purged (%s)", sSim.heat, loading ? "opened again" :
                 "at the barrier: not opened again");
+        StandingsRetire(game, sStState);
         sStState = 0;
         sCfg.standings = 0;
     }
