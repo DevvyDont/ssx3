@@ -2657,6 +2657,13 @@ def ctl_command(line):
                 if r.lobby is None and r.end_by_host():
                     ended.append(f"race {r.id}")
         return f"end: {', '.join(ended) or 'no match under way'}"
+    if w[0] == "ctm-env" and CTM is not None and not ARGS.alpha:    # round K15 (tests): the next segments' servers'
+        if w[1:] == ["clear"]:                  # variables as --ctm-server-env's: ctm-env KIND:K=V, ctm-env clear
+            ARGS.ctm_server_env[:] = []
+        elif len(w) == 2 and re.fullmatch(r"(world|event|all):SSX3_[A-Z0-9_]+=\S*", w[1]):
+            k = w[1].partition("=")[0]
+            ARGS.ctm_server_env[:] = [x for x in ARGS.ctm_server_env if x.partition("=")[0] != k] + [w[1]]
+        return f"ctm-env: {' '.join(ARGS.ctm_server_env) or 'none'}"
     return f"unknown command {line!r} (help: the commands)"
 
 
@@ -19046,6 +19053,12 @@ CTM_FIRST_RIDE = 14                 # round K14: a career's first ride (its reco
 CTM_BOUNDARY_RE = re.compile(r"\[ctm\] boundary (\w+) arg (-?\d+) location (-?\d+) ai_tick (-?\d+) race_tick (-?\d+)")
 CTM_COMMIT_RE = re.compile(r"\[ctm\] commit (\d+) kind (commit|end) tick (-?\d+) slot (\d+) character (\d+) base "
                            r"([0-9a-f]{64}) hash ([0-9a-f]{64}) file (\S+)")
+CTM_NOTES = (("the server", "The server stopped"), ("a long pause", "Paused for 10 minutes"),     # round K15: why a
+             ("the rider dropped", "Connection lost"), ("the hub", "The service stopped"),      # session is parked,
+             ("your partner left", "Your partner left"))     # for the player (a station's menu says so itself)
+CTM_TOKEN_S = 12 * 3600     # round K15: a segment's connect tokens: a free ride goes on for hours, and a player whose
+                            # link was lost comes back with the same token
+CTM_OPEN = "career_open:"   # round K15: meta keys: a segment under way ([account, slot, character, start career] each)
 CTM_WHERE_RE = re.compile(r"\[ctm\] AI tick \d+: the career's location (-?\d+) -> (-?\d+)")
 CTM_OVER_RE = re.compile(r"\[ctm\] event over: (.*)")
 CTM_PARK_RE = re.compile(r"\[ctm\] park slot (\d) kind (lodge|drop) location (-?\d+) race_tick (-?\d+) commit (\d+)")
@@ -19163,6 +19176,15 @@ class CareerStore:
             r = self.db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
         return json.loads(r[0]) if r else None
 
+    def meta_del(self, key):
+        with self.mu, self.tx():
+            self.db.execute("DELETE FROM meta WHERE key = ?", (key,))
+
+    def meta_keys(self, prefix):
+        with self.mu:
+            return [r[0] for r in self.db.execute("SELECT key FROM meta WHERE substr(key, 1, ?) = ? ORDER BY key",
+                                                  (len(prefix), prefix))]
+
     def meta_set(self, key, value):
         with self.mu, self.tx():
             self.db.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, json.dumps(value, sort_keys=True)))
@@ -19176,6 +19198,13 @@ class CareerStore:
         with self.mu:
             return [dict(r) for r in self.db.execute("SELECT * FROM career_commits WHERE account_id = ? ORDER BY seq",
                                                      (account_id,))]
+
+    def last_rider(self, account_id):
+        """Round K15: the character the career last rode in a segment (the career page starts on it), or None."""
+        with self.mu:
+            r = self.db.execute("SELECT character FROM career_commits WHERE account_id = ? AND kind IN ('interim', "
+                                "'segment') ORDER BY seq DESC LIMIT 1", (account_id,)).fetchone()
+        return r[0] if r else None
 
     def blob(self, h):
         """The career of hash H as (records, ext bytes), or None."""
@@ -19410,6 +19439,7 @@ class CtmSegment:
         self.records_by, self.xp_by = {}, {}    # round K11: a co-op event's badges and XP by account
         self.acc, self.parts, self.pend, self.tokens = rs[0], [self], {}, {}
         self.parked = {}                        # round K12: slot -> (kind, location, its last commit): a park line's
+        self.rode = False                       # round K15: its race started (a tick ran: there may be progress)
         if len(rs) == 2:                        # round K9: co-op (world segments only: the session's rule)
             self.parts.append(CtmPart(rs[1], sess.hash_of(rs[1]), 1, sess.char_of(rs[1]), self.run_key))
 
@@ -19523,6 +19553,8 @@ class CtmSegment:
             f.write(self.descriptor())
         with open(os.path.join(self.dir, "test.key"), "w") as f:
             f.write(self.key.hex() + "\n")
+        CTM.store.meta_set(CTM_OPEN + self.run_key, [[part.acc.id, part.slot, part.character, part.start_hash]
+                                                     for part in self.parts])   # round K15: ctm_recover's
         env = self.env()
         open(env["SSX3_CTL"], "w").close()
         argv = [ARGS.exe]
@@ -19554,6 +19586,7 @@ class CtmSegment:
     def take(self, line):
         """One log line: a commit (stored), the boundary, the event's end, the career's location (this segment's
         thread only: not under LOCK)."""
+        self.rode = self.rode or line.startswith("[net] tick ")
         m = CTM_COMMIT_RE.search(line)
         if m:
             if len(self.parts) == 2:            # round K9: co-op: stored when both slots' files of the commit are named
@@ -19571,6 +19604,9 @@ class CtmSegment:
         m = CTM_WHERE_RE.search(line)
         if m:
             self.where = int(m.group(2))
+            if self.sess.id:                    # (round K15; not ctm_recover's)
+                with LOCK:
+                    ctm_sessions_keep()
             return
         m = CTM_PARK_RE.search(line)
         if m and len(self.parts) == 2:          # round K12: a co-op rider parked (dropped, or in the lodge)
@@ -19705,9 +19741,10 @@ class CtmSegment:
         except OSError:
             return
         if len(self.parts) == 2:
-            for n in names:
+            last = {part.slot: part.last_seq for part in self.parts}    # (round K15: each career's own: one parked
+            for n in names:                                             # earlier has its last commit earlier)
                 seq = int(n.split("-")[1])
-                if seq > self.last_seq and int(n[-9]) not in self.pend.get(seq, {}):
+                if seq > last.get(int(n[-9]), 0) and int(n[-9]) not in self.pend.get(seq, {}):
                     log(f"ctm {self.sess.id}: segment {self.number}: co-op commit {seq}'s file {n} without its log "
                         f"line: taken")
                     self.pend.setdefault(seq, {})[int(n[-9])] = os.path.join(out, n)
@@ -19726,9 +19763,9 @@ class CtmSegment:
     def ready(self):
         """career.segment to the player: the server, the slot, the connect token, the career and what the segment is
         (a client of round K5 rides it). Under LOCK."""
-        self.token = issue_token(self.key, self.wire_id, [self.server], self.slot, self.acc.id, 3600)
+        self.token = issue_token(self.key, self.wire_id, [self.server], self.slot, self.acc.id, CTM_TOKEN_S)
         self.tokens = {part.acc.id: (part.slot, self.token if part is self else issue_token(
-            self.key, self.wire_id, [self.server], part.slot, part.acc.id, 3600)) for part in self.parts}
+            self.key, self.wire_id, [self.server], part.slot, part.acc.id, CTM_TOKEN_S)) for part in self.parts}
         self.state = "running"
         for part in self.parts:                 # (round K9: each co-op player its own slot and token)
             S.push(part.acc, "career.segment", {"session": self.sess.json(part.acc)})
@@ -19736,12 +19773,14 @@ class CtmSegment:
     def json(self, acc=None):
         out = {"number": self.number, "kind": self.kind, "location": self.location, "start": self.start,
                "state": self.state, "career": self.start_hash, "commits": len(self.stored)}
+        if self.event:                          # round K15: a backcountry's event (4-11), for the client's texts
+            out["event"] = self.event
         if len(self.parts) == 2:                # round K9: the careers by slot (both clients load both)
             out["careers"] = [part.start_hash for part in self.parts]
         slot, token = self.tokens.get(acc.id if acc is not None else self.acc.id, (self.slot, None))
         if self.state == "running" and token is not None:
             out.update({"server": self.server, "slot": slot, "token": token.hex(),
-                        "race_id": self.run_key, "wire_id": self.wire_id, "expires_ms": 3600000})
+                        "race_id": self.run_key, "wire_id": self.wire_id, "expires_ms": CTM_TOKEN_S * 1000})
         if self.boundary:
             out["boundary"] = {"kind": self.boundary[0], "arg": self.boundary[1], "location": self.boundary[2]}
         if self.result:
@@ -19803,6 +19842,7 @@ class CtmSegment:
             time.sleep(0.25)
         self.exit = self.proc.returncode
         self.sweep()
+        CTM.store.meta_del(CTM_OPEN + self.run_key)     # round K15: all it wrote is stored or refused
         ctm_record_event(self)                  # round K8: an event's race, runs, kept log and XP (outside LOCK)
         with LOCK:
             ended = any(c["kind"] == "segment" for c in self.stored)
@@ -19816,18 +19856,31 @@ class CtmSegment:
             self.sess.after(self)
 
 
+def ctm_party_again(a, b):
+    """Round K15, under LOCK: A and B ride a co-op segment together: a party again when neither is in one (one was gone
+    past --member-timeout, or the hub restarted: parties are in memory only), so that after a Quit either finds the
+    other on the career page ("Ride with ..."). Nothing for one in a lobby, or when one blocked the other."""
+    if any(getattr(x, "party", None) is not None or getattr(x, "lobby", None) is not None for x in (a, b)) \
+            or blocked_either(a.id, b.id):
+        return
+    party_join(Party(a), b, "the co-op session")
+    social_mark(a.id)
+    social_mark(b.id)
+
+
 class CtmSession:
     """Round K4: one player's solo CTM session (co-op: K12): its segments in order, the career's hash as stored, the
     next segment's place, and its state: waiting (for a CTM server port), starting (the new career job), running (a
     segment's server up), parked (no port held: the player's continue starts the next segment), ended."""
 
     def __init__(self, acc, character, partner=None, character2=None):
-        CTM.next_id += 1
+        CTM.next_id += 1                        # (round K15: never one again after the hub's restart: a client still
+        CTM.store.meta_set("career_next_id", CTM.next_id)   # running took the new session's segments for old ones)
         self.id, self.acc, self.character = CTM.next_id, acc, character
         self.partner, self.character2, self.hash2 = partner, character2, None     # round K9: a co-op session's
         self.state, self.port, self.number, self.hash = "waiting", None, 0, None
         self.segments, self.cur, self.next, self.why = [], None, None, ""
-        self.started, self.leaving = time.time(), False
+        self.started, self.leaving, self.note = time.time(), False, ""
         self.station, self.order, self.orders = None, None, 0     # round K6: parked at a station; the last order
         self.snapjoin = {}                                  # round K12b: account -> when its snapshot join began
         self.away, self.lodge, self.order_by = {}, {}, {}   # round K12: co-op members away (account -> dropped,
@@ -19951,6 +20004,7 @@ class CtmSession:
         log(f"ctm {self.id}: {acc.name} left the co-op session ({why}); {stay.name} rides on solo")
         S.push(acc, "career.session", {"session": None})
         self.push_all()
+        ctm_sessions_keep()
 
     def json(self, acc=None):
         mine = acc is None or acc is self.acc
@@ -19975,6 +20029,8 @@ class CtmSession:
                 else:
                     out["state"] = "parked"
                     out["why"] = "In the lodge" if away == "lodge" else "You dropped: your partner rides on"
+                    if away == "dropped":
+                        out["note"] = "Connection lost"
                     here = self.cur.where if self.cur is not None and self.cur.kind == "world" else (
                         self.cur.location if self.cur is not None else 17)
                     lodge = self.lodge.get(me.id)
@@ -19988,6 +20044,8 @@ class CtmSession:
             out["next"] = dict(self.next)
         if self.why:
             out["why"] = self.why
+        if self.state == "parked" and self.note:
+            out["note"] = self.note
         if self.station is not None:
             out["station"] = dict(self.station)
         if self.partner is not None and self.order_by.get((acc or self.acc).id):
@@ -20033,8 +20091,13 @@ class CtmSession:
         """Under LOCK: the next segment's server (self.next) on the session's port."""
         n, self.next = self.next, None
         self.state, self.why, self.station, self.order = "running", "", None, None
+        self.order_by = {a: o for a, o in self.order_by.items() if self.away.get(a) == "lodge"
+                         or o.get("state") == "running"}        # (round K15: the last visit's order said no more)
         self.cur = CtmSegment(self, n["kind"], n["location"], n["start"], n.get("skip"), n.get("event", 0))
         self.segments.append(self.cur)
+        if len(self.cur.parts) == 2:
+            ctm_party_again(self.acc, self.partner)
+        ctm_sessions_keep()
         threading.Thread(target=self.cur.run, daemon=True).start()
 
     def park(self, why, nxt, station=None):
@@ -20048,8 +20111,10 @@ class CtmSession:
         self.away = {a: w for a, w in self.away.items() if w == "joining" and self.hash2 is None}
         self.lodge, self.rejoin, self.snapjoin = {}, set(), {}
         self.state, self.why, self.next, self.station = "parked", why, nxt, station
+        self.note = next((t for k, t in CTM_NOTES if why.startswith(k)), "")    # round K15
         ctm_port_give(self)
         log(f"ctm {self.id}: parked ({why}); next: {nxt['kind']} at location {nxt['location']}")
+        ctm_sessions_keep()
         for a in self.members():
             S.push(a, "career.session", {"session": self.json(a)})
         ctm_pool_step()
@@ -20065,6 +20130,7 @@ class CtmSession:
                 del CTM.sessions[a.id]
         CTM.done.append(self)
         del CTM.done[:-16]
+        ctm_sessions_keep()
         ctm_pool_step()
 
     def after(self, seg):
@@ -20124,6 +20190,14 @@ class CtmSession:
         else:
             kind = b[0] if b else "end"
             if kind == "drop":
+                gone = [x.acc for x in seg.parts if b[1] >> x.slot & 1]     # (round K15: the absent slots, a bit each)
+                if len(seg.parts) == 2 and len(gone) == 1 and gone[0] in self.members() and self.riders():
+                    # a co-op event's drop: the partner rides on (the world at the course), the dropped one may rejoin
+                    self.away[gone[0].id] = "dropped"
+                    self.rejoin.discard(gone[0].id)
+                    log(f"ctm {self.id}: {gone[0].name} dropped in the event; {self.other(gone[0]).name} rides on")
+                    self.next = here
+                    return self.go()
                 return self.park("the rider dropped", here)
             if kind == "hub":
                 return self.park("the hub's end", here)
@@ -20150,7 +20224,7 @@ class CtmHub:
     def __init__(self, store, ports, cap):
         self.store, self.ports, self.cap = store, ports, cap
         self.sessions, self.done, self.queue = {}, [], []
-        self.next_id, self.closing = 0, False
+        self.next_id, self.closing = store.meta("career_next_id") or 0, False
         self.job = threading.Lock()             # one new career job at a time
         self.tmpl_summary = None                # round K7: (hash, summary) of the new career template
         self.equip = {}                         # round K7: each account's last equip order (Customize)
@@ -20458,6 +20532,7 @@ def ctm_route(method, p, acc, body):
         row = CTM.store.row(acc.id)
         out = {"career": None if row is None else {"hash": row["hash"], "seq": row["seq"], "epoch": row["epoch"],
                                                    "summary": json.loads(row["summary"]),
+                                                   "rider": CTM.store.last_rider(acc.id),
                                                    "updated_at": row["updated_at"]}}
         if acc.id in CTM.equip:                 # round K7: the last equip order (Customize)
             out["order"] = dict(CTM.equip[acc.id])
@@ -20553,8 +20628,12 @@ def ctm_route(method, p, acc, body):
     if p == ["v1", "career", "session", "continue"] and method == "POST":
         if sess is None or sess.state != "parked":
             raise Fail(409, "not_parked", "No career session waits.")
-        if sess.order is not None and sess.order.get("state") == "running" \
-                or (CTM.equip.get(acc.id) or {}).get("state") == "running":
+        if any(a.race is not None or a.lobby is not None for a in sess.members()):     # (round K15)
+            raise Fail(409, "busy", "Leave your lobby or event first." if acc.race is not None or acc.lobby
+                       is not None else "Your partner is busy.")
+        if (sess.order or {}).get("state") == "running" \
+                or any((x or {}).get("state") == "running" for a in sess.members()     # (round K15: either player's)
+                       for x in (sess.order_by.get(a.id), CTM.equip.get(a.id))):
             raise Fail(409, "order_running", "Your order is still being checked.")
         if S.maintenance:
             raise Fail(503, "maintenance", S.maintenance)
@@ -20569,10 +20648,14 @@ def ctm_route(method, p, acc, body):
         sess.state, sess.why, sess.station = "waiting", "", None
         CTM.queue.append(sess)
         ctm_pool_step()
-        return {"session": sess.json()}
+        return {"session": sess.json(acc)}      # (round K15: a co-op partner's own view)
     if p == ["v1", "career", "session"] and method == "DELETE":
-        if sess is None and CTM.pairs.pop(acc.id, None) is not None:
-            return {"session": None}            # (round K9: a co-op request withdrawn)
+        pair = CTM.pairs.pop(acc.id, None) if sess is None else None
+        if pair is not None:                    # (round K9: a co-op request withdrawn)
+            other = S.accounts.get(pair["partner"])
+            if other is not None and party_of(acc) is not None and party_of(other) is party_of(acc):
+                S.push(other, "career.invite", {"from": ""})    # round K15: its invite taken back
+            return {"session": None}
         if sess is None:
             raise Fail(404, "not_found", "No career session.")
         if sess.partner is not None:            # round K12: a co-op member leaves; the other rides on solo
@@ -21184,9 +21267,9 @@ def ctm_end_segment(seg):
     """The hub's end of segment SEG: "end" in its control file (the server commits and ends: the boundary hub), and
     its exit after --end-grace seconds if it has not ended (no commit then: the career as last stored)."""
     ctl = os.path.join(seg.dir, "server.ctl")
-    with open(ctl, "w") as f:
-        f.write("end\n")
-    log(f"ctm {seg.sess.id}: segment {seg.number}: the hub ends it ('end' to its server)")
+    with open(ctl, "w") as f:                   # (round K15: one still loading has nothing to commit: its exit)
+        f.write("end\n" if seg.rode else "exit\n")
+    log(f"ctm {seg.sess.id}: segment {seg.number}: the hub ends it ('{'end' if seg.rode else 'exit'}' to its server)")
 
     def fallback():
         time.sleep(ARGS.end_grace)
@@ -21210,6 +21293,89 @@ def ctm_stop_all():
     end = time.monotonic() + ARGS.end_grace + 5
     while time.monotonic() < end and any(seg.proc.poll() is None for seg in segs):
         time.sleep(0.2)
+
+
+def ctm_sessions_keep():
+    """Round K15, under LOCK: the sessions as they stand (who rides which character, where) into the store, at each
+    change: a restarted hub has them parked (ctm_sessions_back), so its players only press Continue."""
+    out = []
+    for s in {id(s): s for s in CTM.sessions.values()}.values():
+        if s.state == "ended" or s.hash is None:
+            continue
+        seg = s.cur
+        place = s.next["location"] if s.next is not None else 17 if seg is None else seg.where if seg.kind == "world" \
+            else seg.location
+        out.append({"host": s.acc.id, "character": s.character, "partner": s.partner.id if s.partner else None,
+                    "character2": s.character2, "location": place if 0 <= place < CTM_LOCATIONS else 17,
+                    "at": int(time.time())})
+    CTM.store.meta_set("career_sessions", out)
+
+
+def ctm_sessions_back(max_age=86400):
+    """Round K15: at the hub's start, the sessions its last run had, parked at the place they were (a day old at most).
+    @return how many"""
+    n = 0
+    for k in CTM.store.meta("career_sessions") or []:
+        acc, partner = S.accounts.get(k["host"]), S.accounts.get(k["partner"]) if k["partner"] else None
+        rows = [CTM.store.row(a.id) if a is not None else None for a in (acc, partner)]
+        if acc is None or rows[0] is None or time.time() - k["at"] > max_age or acc.id in CTM.sessions:
+            continue
+        coop = partner is not None and rows[1] is not None and partner.id not in CTM.sessions
+        s = CtmSession(acc, k["character"], partner if coop else None, k["character2"] if coop else None)
+        s.hash, s.hash2 = rows[0]["hash"], rows[1]["hash"] if coop else None
+        s.state, s.why, s.note = "parked", "the hub restarted", "The service restarted"
+        s.next = {"kind": "world", "location": k["location"], "start": -1}
+        for a in s.members():
+            CTM.sessions[a.id] = s
+        n += 1
+        log(f"ctm {s.id}: {' and '.join(a.name for a in s.members())}'s session from before the restart: parked at "
+            f"location {k['location']}")
+    return n
+
+
+class _CtmGone:
+    """Round K15: the session of a segment whose hub died: what CtmSegment's log reading asks of one."""
+
+    def __init__(self):
+        self.id, self.snapjoin = 0, {}
+
+    def on_park(self, *_):
+        pass
+
+    on_unpark = set_hash = on_park
+
+
+def ctm_recover():
+    """Round K15: at the hub's start, the segments its last run left behind (killed or crashed: a segment's end takes
+    its meta key away): the commits their servers wrote and no hub stored, from their folders in ARGS.runs, through the
+    same checks as a running segment's (the career still at the segment's last stored commit, or at its start), so a
+    career never moves back and no commit counts twice. @return the commits stored"""
+    n = 0
+    for key in CTM.store.meta_keys(CTM_OPEN):
+        riders, d = CTM.store.meta(key), os.path.join(ARGS.runs, key[len(CTM_OPEN):])
+        seg = CtmSegment.__new__(CtmSegment)
+        seg.sess, seg.dir, seg.run_key, seg.number = _CtmGone(), d, os.path.basename(d), 0
+        seg.log_path, seg.read_at, seg.parts, seg.pend = os.path.join(d, "server.log"), 0, [], {}
+        seg.parked, seg.stored, seg.refused, seg.rode = {}, [], [], False
+        seg.boundary, seg.result, seg.where = None, "", -1
+        for account, slot, character, start in riders:
+            part = seg if slot == 0 else CtmPart(None, start, slot, character, seg.run_key)
+            part.acc = S.accounts.get(account)
+            part.slot, part.character, part.start_hash, part.last_hash, part.last_seq = slot, character, start, start, 0
+            for c in CTM.store.commits(account):
+                if c["run_key"] == seg.run_key and c["kind"] in ("interim", "segment"):
+                    part.last_hash, part.last_seq = c["hash_after"], json.loads(c["delta"]).get("commit", 0)
+            seg.parts.append(part)
+        if all(p.acc is not None for p in seg.parts) and os.path.isdir(d):
+            log(f"ctm: {seg.run_key}: left behind by the last hub: what its server wrote since is read now")
+            for line in seg.read_log():
+                seg.take(line)
+            seg.sweep()
+            n += len(seg.stored)
+        CTM.store.meta_del(key)
+    if n:
+        log(f"ctm: {n} commit(s) of the segments left behind stored")
+    return n
 
 
 def ctm_setup_store(records):
@@ -21291,7 +21457,15 @@ def route(method, path, acc, body):
         raise Fail(403, "name_required", "Choose your rider name first.")
     if CTM is not None:                         # round K4: online Conquer the Mountain's calls (--ctm)
         if gated and acc.id in CTM.sessions:
-            raise Fail(409, "in_session", "Your career session is still on.")
+            sess = CTM.sessions[acc.id]
+            if sess.state != "parked" or any((x or {}).get("state") == "running"
+                                             for x in (sess.order, sess.order_by.get(acc.id))):
+                raise Fail(409, "in_session", "Your career session is still on.")
+            # round K15: a paused one ends (the career is stored) where the player goes on to something else
+            if sess.partner is not None:
+                sess.leave(acc, "another event")
+            else:
+                sess.end("another event")
         obj = ctm_route(method, p, acc, body)
         if obj is not None:
             return obj
@@ -23482,6 +23656,14 @@ if desc.get("career") == "2":           # round K9: a co-op world: two careers, 
         say("[ctm] boundary quit arg 1 location 1 ai_tick 1900 race_tick 1900")
         pair(4, 2, 1899, "boundary: Quit")
         sys.exit(0)
+    if stage == 40:                     # round K15: a co-op world's gate, then (41) slot 1 gone in the event
+        say("[ctm] boundary event arg 0 location 0 ai_tick 50 race_tick 50")
+        pair(1, 2, 49, "boundary: the gate")
+        sys.exit(0)
+    if stage == 41:
+        say("[ctm] boundary drop arg 2 location 0 ai_tick 900 race_tick 900")
+        pair(1, 2, 899, "boundary: the rider dropped in the event at location 0")
+        sys.exit(0)
     if stage == 2 or stage == 10:       # round K12: a co-op Quit (2: slot 1's; 10: the drop-in's host, slot 0)
         say("[ctm] boundary quit arg %d location 1 ai_tick 50 race_tick 50" % (1 if stage == 2 else 0))
         pair(1, 2, 49, "boundary: Quit")
@@ -24174,6 +24356,7 @@ def career_self_test():  # noqa: C901
               f"({[x.location for x in cs.segments]})",
               len(cs.segments) == 2 and cs.segments[0].boundary[0] == "regroup" and g.location == 17
               and len(g.parts) == 2 and g.parts[1].acc is Q)
+        check("K15: ... and the two are a party again", party_of(P) is not None and party_of(P) is party_of(Q))
         check(f"K12: at a lodge's door: its own lodge, the partner riding ({sp})", sp is not None
               and sp["state"] == "parked" and sp.get("station") == {"location": 17, "arg": 4})
         time.sleep(0.5)
@@ -24246,6 +24429,81 @@ def career_self_test():  # noqa: C901
         rq = CTM.store.commits(Q.id)
         check("K12b: Q's chain whole", all(rq[i]["hash_before"] == rq[i - 1]["hash_after"]
                                           for i in range(1, len(rq))))
+        # round K15: the partner gone in a co-op event: the other rides on alone on the mountain, the dropped one may
+        # rejoin; an invite taken back; the career's last rider; a killed hub's segment
+        while not Q.events.empty():
+            Q.events.get_nowait()
+        call(P, "POST", "/v1/career/sessions", {"character": 4, "party": True})
+        st, o = call(P, "DELETE", "/v1/career/session")
+        ev = []
+        while not Q.events.empty():
+            ev.append(Q.events.get_nowait())
+        check(f"K15: an invite taken back is told ({st})", st == 200 and o["session"] is None and P.id not in CTM.pairs
+              and [('"from": "CoopP"' in str(e) or "'from': 'CoopP'" in str(e)) for e in ev if "career.invite"
+                   in str(e)] == [True, False])
+        open(os.path.join(ARGS.runs, "k12_stage"), "w").write("40")
+        call(P, "POST", "/v1/career/sessions", {"character": 4, "party": True})
+        st, o = call(Q, "POST", "/v1/career/sessions", {"character": 3, "party": True})
+        cs = CTM.sessions.get(P.id)
+        sq = wait(Q, lambda x: x and x.get("coop", {}).get("away") == "dropped", 40)
+        segs = list(cs.segments) if cs else []
+        check(f"K15: a drop in a co-op event: the other rides on, on the mountain "
+              f"({[(x.kind, x.location, len(x.parts)) for x in segs]}, {sq and sq.get('note')})",
+              sq is not None and sq["state"] == "parked" and sq.get("note") == "Connection lost"
+              and [(x.kind, x.location, len(x.parts)) for x in segs[:3]]
+              == [("world", segs[0].location, 2), ("event", 0, 2), ("world", 0, 1)] and segs[2].acc is P)
+        for a in (Q, P):
+            call(a, "DELETE", "/v1/career/session")
+        wait(P, lambda x: x is None, 40)
+        check("K15: the career's last rider", call(Q, "GET", "/v1/me/career")[1]["career"]["rider"] == 3)
+        # (the hub killed with a segment under way: its two last commits only in the segment's folder)
+        d = os.path.join(ARGS.runs, "ctm99_01_world1_1_test")
+        os.makedirs(os.path.join(d, "out"))
+        row, lines, prev = CTM.store.row(P.id), [], None
+        for seq, kind in ((1, 1), (2, 2)):
+            r = bytearray(CTM.store.blob(row["hash"])[0])
+            struct.pack_into("<i", r, 4 * career_rec().RECORD + 0xAC4, 7000 + seq)
+            data = career_rec().build(bytes(r), b"", kind, seq, 60 * seq, 0, 4, bytes.fromhex(row["hash"]), 1)
+            path = os.path.join(d, "out", f"career-{seq:03d}-s0.ssx3car")
+            with open(path, "wb") as f:
+                f.write(data)
+            prev = career_rec().parse(data)["hash"].hex()
+            if seq == 1:                        # (the second one's line never came)
+                lines.append(f"[ctm] commit 1 kind commit tick 60 slot 0 character 4 base {row['hash']} hash {prev} "
+                             f"file {path} (the interval)")
+        with open(os.path.join(d, "server.log"), "w") as f:
+            f.write("\n".join(lines) + "\n")
+        CTM.store.meta_set(CTM_OPEN + os.path.basename(d), [[P.id, 0, 4, row["hash"]]])
+        CTM.store.meta_set(CTM_OPEN + "ctm98_01_world1_1_gone", [[Q.id, 0, 3, "0" * 64]])
+        n = ctm_recover()
+        now = CTM.store.row(P.id)
+        check(f"K15: a killed hub's segment: its commits stored at the next start, once ({n})", n == 2
+              and now["hash"] == prev and now["seq"] == row["seq"] + 2 and not CTM.store.meta_keys(CTM_OPEN)
+              and ctm_recover() == 0 and CTM.store.row(P.id)["seq"] == now["seq"])
+        CTM.store.meta_set(CTM_OPEN + os.path.basename(d), [[P.id, 0, 4, row["hash"]]])
+        check("K15: ... and nothing twice, or on a career that moved", ctm_recover() == 0
+              and CTM.store.row(P.id)["hash"] == prev)
+        # ... and its session: parked for both, with the next id (a running client drops an id it had)
+        CTM.store.meta_set("career_sessions", [{"host": P.id, "character": 4, "partner": Q.id, "character2": 3,
+                                                "location": 5, "at": int(time.time())},
+                                               {"host": A.id, "character": 4, "partner": None, "character2": None,
+                                                "location": 5, "at": int(time.time()) - 90000}])
+        was = CTM.next_id
+        n, sq = ctm_sessions_back(), call(Q, "GET", "/v1/career/session")[1]["session"]
+        check(f"K15: a session kept over the hub's restart ({n}, {sq})", n == 1 and sq is not None
+              and sq["state"] == "parked" and sq["note"] == "The service restarted" and sq["id"] == was + 1
+              and sq["coop"]["partner"] == "CoopP" and sq["next"]["location"] == 5 and sq["character"] == 3
+              and CTM.store.meta("career_next_id") == was + 1)
+        P.party = Q.party = None
+        st, o = call(Q, "POST", "/v1/lobbies", {})
+        sp = call(P, "GET", "/v1/career/session")[1]["session"]
+        check(f"K15: a paused session: the partner's lobby takes it out of it ({st}, {o.get('error')})", st == 200
+              and Q.lobby is not None and CTM.sessions.get(Q.id) is None and sp["state"] == "parked"
+              and "coop" not in sp)
+        call(Q, "POST", f"/v1/lobbies/{Q.lobby.id if Q.lobby is not None else 0}/leave", {})
+        call(P, "DELETE", "/v1/career/session")
+        check("K15: ... and none once they left", CTM.sessions.get(P.id) is None and CTM.sessions.get(Q.id) is None
+              and not CTM.store.meta("career_sessions"))
         os.remove(os.path.join(ARGS.runs, "k12_stage"))
         check("no CTM process left", all(g.proc is None or g.proc.poll() is not None
                                          for d in CTM.done for g in d.segments))
@@ -24307,7 +24565,8 @@ def career_self_test():  # noqa: C901
           "K12: ride together from a party of two, the drop's park and regroup, the lodge in co-op, "
           "a co-op Quit, a friend's drop-in; round K12b: the dropped player's Continue joins the running segment "
           "from the partner's snapshot, no regroup; round K11b: a co-op Transport to a rival event, its 2v2 "
-          "descriptor, both end commits)")
+          "descriptor, both end commits; round K15: a drop in a co-op event, an invite taken back, the last rider, a "
+          "killed hub's segment)")
     return 0
 
 
@@ -25742,6 +26001,8 @@ def main():
                     help="round K4: a world segment's commit interval (18000: 5 minutes)")
     ap.add_argument("--ctm-event-exit", type=int, default=CTM_EVENT_EXIT, metavar="START",
                     help="round K4: the world's start point after an event at its course (-2: its bottom)")
+    ap.add_argument("--keep-runs", action="store_true",
+                    help="tests (round K15): the last run's race folders stay at the start, as with --alpha")
     ap.add_argument("--ctm-server-env", action="append", default=[], metavar="KIND:K=V",
                     help="round K4 (tests): K=V in the CTM servers' environment, KIND world, event or all")
     ap.add_argument("--code", help="the first lobby's code (tests)")
@@ -26064,7 +26325,7 @@ def main():
                 httpd.server_close()
             return 2
     ARGS.port = servers[0].server_address[1]    # (round LB2: --port 0, a free port: the tests')
-    if not ARGS.alpha:                          # round AH: the alpha keeps its runs (a timer deletes old ones)
+    if not ARGS.alpha and not ARGS.keep_runs:   # round AH: the alpha keeps its runs (a timer deletes old ones)
         shutil.rmtree(ARGS.runs, ignore_errors=True)
     os.makedirs(ARGS.runs, exist_ok=True)
     if ARGS.crash_dir:
@@ -26077,6 +26338,9 @@ def main():
         why = ctm_setup(RECORDS) if ARGS.exe or not ARGS.internal_sock else ctm_setup_store(RECORDS)
         if why:
             ap.error(why)
+        if ARGS.exe:
+            ctm_recover()                       # round K15: the segments a killed hub left behind; then its sessions
+            ctm_sessions_back()
     replays_startup()                           # round RP2: the replays folder, its saved copies, the sweep
     ranked_startup()                            # round R2: --ranked-level, the ranked queue's memory
     packs_load(ARGS.packs)                      # round TO: the Track Packs catalogue and its boards

@@ -89,6 +89,7 @@
 #include "track.h"
 #include "rollback.h"
 #include "watchsound.h"
+#include "../ctm/coophud.h"
 #include "../ctm/coopmission.h"
 #include "../ctm/world.h"
 
@@ -127,6 +128,9 @@ extern char cBELibrary_highScores[];                    // be/belibrary: the 26 
 extern "C" void* cBELibrary_getHighScoreTable(int location, int event);    // be/belibrary: one of them, or null
 int cBELibrary_getProfileIndex(int index);              // be/belibrary: a race rider's profile (2: a computer)
 signed char cBELibrary_getCharacterID(int index);       // be/belibrary: a race rider's character
+extern "C" void* cBE_getBE();
+cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
+extern "C" char* cBECharacterInterface_getShortNameByCharacter(void* iface, int character, int cheat);
 extern int cBENewRaceInterface_bIsBamLocation;
 extern "C" unsigned int AIrandom[6];                    // bx/bxrandom.cpp: the AI's shared generator (cBxPseudoRng)
 extern "C" unsigned int BXrandom[6];                    // bx/bxrandom.cpp: the main (presentation) generator's state
@@ -813,6 +817,7 @@ void LogReplayCaches(const struct cGame* game)
 
 void (*sFrameHook)(struct cGame* game);     // PcRaceSetFrameHook
 void LeaveToMenus(struct cGame* game, const char* why);
+void KeepResults(const cGame* game);
 void LeaveAsk(const char* why);
 int LeaveAsked(struct cGame* game);
 int sManual;                                // PcRaceManualStart: SSX3_RACE's races wait for PcRaceStart
@@ -1637,6 +1642,8 @@ extern "C" void PcRaceSessionOver(const char* why)
     if (s.phase != kRunning || s.finished || s.leaving)
         return;
     s.finished = 1;
+    if (PcCtmCoopHudEnd())
+        KeepResults(SSXApp->Game);          // round K15: a co-op career's event ended: the results screen after it
     UnpinProfiles();
     HostLog("race", "race %d over after race tick %d (%s)", s.races, s.curTick, why);
 }
@@ -2122,6 +2129,11 @@ extern "C" void PcHook_net_results_name(struct cUIText* text, int rider)
     cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
     if (s.phase == kIdle || !text || !ai)
         return;
+    if (PcCtmCoopResultsDuo()) {            // round K15: co-op Freestyle: the duo's row, then the simulated riders'
+        if (rider == 0)
+            text->setAsciiString("Duo");
+        return;
+    }
     for (int k = 0; k < s.desc.humans && k < kPcRaceSlots; k++) {
         cRider* r = ai->Players[k];
         char name[24];
@@ -2154,7 +2166,7 @@ extern "C" void PcHook_net_results_highlight(struct cUIState* state, int* first,
     }
     if (!s.results || !ai || s.view < 0 || s.view >= kHumans || !ai->Players[s.view] || (!*first && !*second))
         return;
-    int row = cGameModeMan_iRanking[ai->Players[s.view]->mAIIndex] + 1;
+    int row = cGameModeMan_iRanking[PcCtmCoopResultsDuo() ? 0 : ai->Players[s.view]->mAIIndex] + 1;
     char buf[32];
     snprintf(buf, sizeof buf, str_riderpct_d, row);
     cOVState_triggerTextFade(state, buf, str_at_TextPulseWhiteOrange);
@@ -2241,6 +2253,8 @@ int MarathonResults(const cUIState* st)
 extern "C" void PcHook_net_results_medals(struct cUIState* state)
 {
     cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    if (PcCtmCoopResultsScreen(state))
+        return;                                                 // round K15: a co-op career's event (pc/ctm)
     PcNetMatchResultsScreen(state);                             // round OL1a: a match's rows read its totals
     const int marathon = MarathonResults(state);                // round MR: a Marathon run's title and help line
     if (!s.results || !ai || PcNetFormatResultsScreen(state))  // round OM1a: a Showoff's medals and outcome line
@@ -2539,6 +2553,13 @@ int StandingsNow(const cGame* game, PcRaceResultRow* rows, int maxRows)
         r.dnf = cGameModeMan::bDidNotFinish[i] != 0;
         r.autoRode = i < s.desc.humans && (PcNetSlotOnAuto(i) || PcNetLeaverOut(i));   // (round DR1: out for good)
         r.character = rd ? (int)cBELibrary_getCharacterID(rd->mAIIndex) : -1;
+        r.guest[0] = 0;
+        const cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
+        if (i >= s.desc.humans && gm && gm->iCheatCharacters[i] > 0) {
+            const char* n = cBECharacterInterface_getShortNameByCharacter(cBE_getInterface_Fv(cBE_getBE(), 2),
+                                                                          gm->iCharacters[i], gm->iCheatCharacters[i]);
+            snprintf(r.guest, sizeof r.guest, "%s", n ? n : "");
+        }
         int sc, pl, dnf, au, fin;
         if (i < s.desc.humans && PcNetFormatSlotResult(i, &sc, &pl, &dnf, &au)) {
             r.score = sc, r.place = pl, r.dnf = dnf, r.autoRode = au;  // round VF: the format's word (issue #8)
@@ -2556,6 +2577,14 @@ void KeepResults(const cGame* game)
     sLast.local = s.local;
     sLast.desc = s.desc;
     sLast.count = StandingsNow(game, sLast.row, kPcRaceSlots);
+    int coop = sLast.count;                     // round K15: a co-op career's rival event: not its podium's actors
+    if (PcCtmCoopResultsRows(&coop) && coop < sLast.count)
+        sLast.count = coop;
+    for (int i = 0; i < 2; i++)                 // ... co-op Freestyle: each player's own points
+        if (PcCtmCoopResultsOwn(i, &sLast.row[i].score, &sLast.row[i].place)) {
+            sLast.row[i].dnf = 0;
+            sLast.count = 2;
+        }
     char tags[64];                              // round VF (fork issue #8): the results screen's AUTO tags
     int n = 0;
     for (int i = 0; i < sLast.count && n < (int)sizeof tags - 8; i++)

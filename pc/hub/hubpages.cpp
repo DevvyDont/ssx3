@@ -269,7 +269,7 @@ struct cPCHubHome : public cPCHubPage {
             }
         } else if (ev.kind == kPcHubReqMe && ev.error) {
             ask(kAskInfo, ev.text);
-        } else if (ev.request == mCreateReq || ev.request == mJoinReq) {
+        } else if (ev.request && (ev.request == mCreateReq || ev.request == mJoinReq)) {     // (K15: 0: none of ours)
             bool join = ev.request == mJoinReq;
             mCreateReq = mJoinReq = 0;
             refresh();

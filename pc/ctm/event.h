@@ -90,6 +90,7 @@ struct PcCtmCoopResult {
                                     ///< bronze; -1 none)
     unsigned int cash[2];           ///< each career's cash for it
     int kind;                       ///< round K11b: the event's kind (kPcCtmCoopResult*): what points[] holds
+    int own[2];                     ///< round K15: each human's own time (ticks) or points in that heat (-1: none)
 };
 /** Round K11b: PcCtmCoopResult::kind. Race: points[] each duo's place points; Freestyle: points[0] the duo's score
  *  (both riders' own added); rival: points[0] / [1] the duo's and the pair's place points (rival time) or scores

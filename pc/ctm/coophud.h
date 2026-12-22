@@ -74,6 +74,22 @@ void PcCtmCoopHudDraw(struct cUIState* state);
  */
 void PcCtmCoopHudBegin(const struct PcRaceDesc* d);
 
+/** Round K15: the game's results list after a co-op event's end (pc/net/format.cpp's row count, pc/net/race.cpp's
+ *  net_results_medals): a rival event's four riders (the game lists two), and the medal and line by the duo's rule
+ *  (a duel: each its own), where the game goes by rider 0's place ("Sorry, you didn't win." under a gold).
+ *  @return 1 when it is one (the online race's own rules stay out) */
+int PcCtmCoopResultsRows(int* count);
+/** @return 1 in co-op Freestyle's results list: rider 0's row is the duo's, rider 1's a simulated rider's (both pages
+ *  mark the duo's row, and only it is named after the players) */
+int PcCtmCoopResultsDuo(void);
+/** The co-op event's end kept for the results list and the results screen after the race (PcCtmSegmentEnd, before the
+ *  event's state goes; else at the first question). @return 1 when one is kept */
+int PcCtmCoopHudEnd(void);
+/** Co-op Freestyle's end: human @p rider's own points in the final and the duo's place, for the hub's results screen
+ *  (the game's table has the duo's sum and simulated riders). @return 0 at another event's end */
+int PcCtmCoopResultsOwn(int rider, int* points, int* place);
+int PcCtmCoopResultsScreen(struct cUIState* state);
+
 #ifdef __cplusplus
 }
 #endif

@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "framedump.h"
+#include "../plat/hostlog.h"
 
 static unsigned int sCrcTable[256];
 
@@ -168,4 +169,27 @@ unsigned char* GfxCaptureTake(int* width, int* height)
     }
     CaptureUnlock();
     return out;
+}
+
+// ---- round K15: a named shot (framedump.h) -----------------------------------------------------------------------
+
+static char sShotName[64];
+static volatile int sShotAsked;
+static int sShotFrame = -1;
+
+void GfxShotAsk(const char* name)
+{
+    snprintf(sShotName, sizeof sShotName, "%s", name);
+    __atomic_store_n(&sShotAsked, 1, __ATOMIC_RELEASE);
+}
+
+int GfxShotWanted(int frame)
+{
+    if (frame == sShotFrame)
+        return 1;
+    if (!__atomic_exchange_n(&sShotAsked, 0, __ATOMIC_ACQ_REL))
+        return 0;
+    sShotFrame = frame;
+    HostLog("gfx", "shot %s: frame %d", sShotName, frame);
+    return 1;
 }

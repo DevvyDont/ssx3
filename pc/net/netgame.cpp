@@ -151,6 +151,9 @@ extern "C" void PcNetGlueMusicHold(int on, int raceTick);       // round AU: and
 extern "C" int PcNetSpectateFrom(void);                         // pc/net/spectate.cpp
 extern "C" uint32_t PcNetDataHash(unsigned long long* bytes);   // pc/net/datahash.cpp
 extern "C" int PcNetPauseNeutral(const float* v, int n);       // pc/net/pause.cpp
+extern "C" int PcTestCtlPadHeld(void);                         // pc/testctl.cpp (round K15)
+extern "C" int PcTestCtlAutopilot(void);
+extern "C" int PcTestCtlPad(float* v, int n);
 extern "C" volatile int gHostCtlEnd;                            // host/plat/eekernel.c: SSX3_CTL's "end"
 
 namespace {
@@ -165,6 +168,10 @@ enum {
     kHoldSliceUs = 10000,       ///< a frame waits this long inside the hook before it is skipped (drawn, no tick)
     kNoticeAfterMs = 300,       ///< a hold this long shows the notice (shorter ones are hitches)
     kSilentMs = 500,            ///< nothing received for this long: the notice says the connection is lost
+    kSilentHeldMs = 2000,       ///< round K15: ... in a co-op career, whose server holds the world for an absent rider
+                                ///< and then says something once a second only
+    kHeldSayMs = 1600,          ///< round K15: such a hold this long says whom it waits for (PcNetHeldForPartner)
+    kHeldSettleMs = 1000,       ///< round K15: a hold this long ends with the prediction back at its cap (HeldDeep)
     kEndSilentMs = 1500,        ///< round DC2: at a settled end (EndSettled), a server silent this long has ended
     kFastDrawEvery = 16,        ///< while fast-forwarding, one picture in this many is drawn
     kFailShowMs = 8000,         ///< a refused client shows why this long, then exits
@@ -2269,6 +2276,18 @@ bool EndSettled(const PcNetClient* c)
 }
 
 /**
+ * Round K15: a career's server holds the world for an absent rider, and this client stands a ring's reach ahead of the
+ * last frame by then. When the world runs on, its frames come one a tick: a client that ran on with them stayed that
+ * far ahead, and the first correction was past the ring (an event waited for the partner, then ended on the staying
+ * player's "desync"). So after a hold of kHeldSettleMs the frame waits until the prediction is back at its cap.
+ */
+bool HeldDeep(const PcNetClient* c, int t, uint64_t now)
+{
+    return PcCtmOn() && g.holdNs && now - g.holdNs >= (uint64_t)kHeldSettleMs * 1000000ull && c->state == kNetStarted
+           && c->ctrl == kNetCtrlPlayer && c->confirmed >= 0 && t - c->confirmed > (c->cap > 0 ? c->cap : 8);
+}
+
+/**
  * Holds the frame that would begin tick @p t while the session says so (the prediction at the ring's reach; catching
  * up or watching, the tick's frame not here yet). The frame waits here up to kHoldSliceUs, polling and acknowledging;
  * if the hold goes on, the frame is skipped (pc/net/race PcRaceSkipFrame: no tick, no ring point, its picture drawn
@@ -2283,7 +2302,7 @@ bool EndSettled(const PcNetClient* c)
 int Hold(PcNetClient* c, int t, uint64_t* now)
 {
     uint64_t end = *now + kHoldSliceUs * 1000ull;
-    if (!PcNetClientMustHold(c, t, *now)) {
+    if (!PcNetClientMustHold(c, t, *now) && !HeldDeep(c, t, *now)) {
         EndHold(c, *now, "frames came");
         return 0;
     }
@@ -2295,8 +2314,8 @@ int Hold(PcNetClient* c, int t, uint64_t* now)
         PlatNetSleepUs(500);
         *now = PlatNetNowNs();
         PcNetClientKeepAlive(c, *now);
-    } while (c->state == kNetStarted && *now < end && PcNetClientMustHold(c, t, *now));
-    if (c->state != kNetStarted || !PcNetClientMustHold(c, t, *now)) {
+    } while (c->state == kNetStarted && *now < end && (PcNetClientMustHold(c, t, *now) || HeldDeep(c, t, *now)));
+    if (c->state != kNetStarted || (!PcNetClientMustHold(c, t, *now) && !HeldDeep(c, t, *now))) {
         EndHold(c, *now, "frames came");
         return 0;
     }
@@ -2318,7 +2337,8 @@ int Hold(PcNetClient* c, int t, uint64_t* now)
     }
     if (*now - g.holdNs >= (uint64_t)kNoticeAfterMs * 1000000ull && !settled) {
         // (round DC2: none at a settled end: its short wait ends in the podium, not in a lost connection)
-        Notice(*now - c->lastRecvNs >= (uint64_t)kSilentMs * 1000000ull ? 2 : 1);
+        const bool coop = PcCtmOn() && PcCtmCoop();     // (round K15: "Waiting for <partner>" says it: coophud.cpp)
+        Notice(*now - c->lastRecvNs >= (uint64_t)(coop ? kSilentHeldMs : kSilentMs) * 1000000ull ? 2 : coop ? 0 : 1);
     }
     g.holdSkips++;
     PcRaceSkipFrame();
@@ -3066,9 +3086,13 @@ void ClientFrame(struct cGame* game, uint64_t now)
             if (PcNetGlueInputsLive(game)) {
                 float dev[kNetButtons];
                 PcNetGlueDevicePad(dev);
-                if (sPadEv) {
+                const int test = PcTestCtlPadHeld();        // round K15: a test's press, as the player's own pad
+                if (sPadEv && !test) {
                     ScriptedPad(c->acc.slot, t, v);
-                } else if (!AutopilotPad(game, c->acc.slot, t, v)) {    // round AP1: the autopilot's, if it drives
+                } else if (!test && PcTestCtlPad(v, kNetButtons)) {
+                    // (round K15: a test's steady pad)
+                } else if (test || !PcTestCtlAutopilot()
+                           || !AutopilotPad(game, c->acc.slot, t, v)) {     // round AP1: the autopilot's, if it drives
                     memcpy(v, dev, sizeof v);
                 }
                 if (PcNetPauseNeutral(dev, kNetButtons)) {
@@ -3115,6 +3139,46 @@ void ClientDone();
 /** Round PO: the session ended with a desync not recovered (watching on: this machine's standings may differ). */
 int sEndUnchecked;
 
+/**
+ * Round K15: a career segment's goodbye comes with the server's last frames, and a rider past the finish line is drawn
+ * some ticks behind them (round SR; a machine that hitched, more): the frames held are ridden first, fast, so an event
+ * reaches its own end here too (its medals and results; it was "a quit" on every second client).
+ * @return the frames held and not ridden yet (0: none, no career, or the session runs)
+ */
+int CareerByeBehind(const PcNetClient* c)
+{
+    enum { kCareerByeTicks = 1800 };    // (further behind, a rejoin's catch-up: the segment ends where it is)
+    const int behind = c->confirmed - PcRaceTick();
+    return c->state == kNetEnded && PcCtmOn() && !PcRaceFinished() && behind > 0 && behind <= kCareerByeTicks
+           ? behind : 0;
+}
+
+/** @return the pace of those last frames: as a catch-up's (CliRate), 1 when there are none */
+double CareerByeRate(const PcNetClient* c)
+{
+    const double r = 1.0 + CareerByeBehind(c) / 8.0;
+    return r > 32.0 ? 32.0 : r;
+}
+
+/** @return 1 when nothing is left to ride before the segment ends here (kCareerByeMs at most) */
+int CareerByeRidden(const PcNetClient* c)
+{
+    enum { kCareerByeMs = 3000 };
+    static const PcNetClient* seen;
+    static uint64_t seenNs;
+    static int seenConfirmed;
+    const int behind = CareerByeBehind(c);
+    if (seen != c || seenConfirmed != c->confirmed) {
+        seen = c;
+        seenConfirmed = c->confirmed;
+        seenNs = PlatNetNowNs();
+        if (behind > 0)
+            fprintf(stderr, "[net] client: the career segment's last %d ticks are here: ridden before its end\n",
+                    behind);
+    }
+    return behind <= 0 || PlatNetNowNs() - seenNs > kCareerByeMs * 1000000ull;
+}
+
 /** The race's frame hook (pc/net/race PcRaceSetFrameHook): every frame's entry, held frames included. */
 void Frame(struct cGame* game)
 {
@@ -3146,7 +3210,7 @@ void Frame(struct cGame* game)
         } else {
             ClientFrame(game, PlatNetNowNs());
             if (g.mode == kClient && g.cli && g.started && g.cli->state == kNetEnded && PcCtmOn()
-                && !PcRaceFinished()) {
+                && !PcRaceFinished() && CareerByeRidden(g.cli)) {
                 PcRaceSessionOver("the server's goodbye: the career segment is over");   // round K4 (a Transport,
             }                                                                            // the hub's end, the drop)
             if (g.mode == kClient && g.cli) {
@@ -3560,6 +3624,19 @@ extern "C" int PcNetReconnectNotice(float* age)
     return g.recon;
 }
 
+/**
+ * Round K15 (pc/ctm/world.cpp's card): 1 while the server holds a career's world for an absent rider (this client's
+ * hold has lasted kHeldSayMs with the server's packets still coming); a lost link of its own is RECONNECTING's.
+ */
+extern "C" int PcNetHeldForPartner(void)
+{
+    if (g.mode != kClient || !g.cli || !g.started || !g.holdNs)
+        return 0;
+    const uint64_t now = PlatNetNowNs();
+    return now - g.holdNs >= (uint64_t)kHeldSayMs * 1000000ull
+           && now - g.cli->lastRecvNs < (uint64_t)kSilentHeldMs * 1000000ull;
+}
+
 /** Round OL1a (pc/net/match.cpp): an online client's confirmed tick (every input up to it final); else INT_MAX. */
 extern "C" int PcNetConfirmedTick(void)
 {
@@ -3923,7 +4000,7 @@ extern "C" void PcNetTickEnd(struct cGame* game)
             conf = c->pendingRollback - 1;  // round NC: a correction put off: the state from it on is not final
         }
         PcNetClientEndTick(c, t, PlatNetNowNs());
-        HostSetVblankRate(c->state == kNetStarted ? c->rate : 1.0);
+        HostSetVblankRate(c->state == kNetStarted ? c->rate : CareerByeRate(c));
         fast = c->state == kNetStarted && c->rate > 1.5;
         g.fastFrames += fast;
         sCo.drawn = !g.frozen && !(fast && (t + 1) % kFastDrawEvery != 0);     // round NC: the next tick's picture

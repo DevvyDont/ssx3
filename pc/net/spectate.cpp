@@ -834,7 +834,8 @@ cRider* ShownOther(cAI* ai, cRider* me, int tick)
 int PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRider* me, const float c[3], float x,
                 float y, const float p[3], const float toLayout[4][4], int away, float fade, bool& begun)
 {
-    const float kEdgeL = 200.0f, kEdgeR = 440.0f, kEdgeY = 88.0f;   // under the top's middle (4:3 layout)
+    const float kEdgeL = 200.0f, kEdgeR = 440.0f, kEdgeY = 94.0f;   // under the top's middle (4:3 layout; K15: clear
+                                                                    // of the Big Challenge logo, above the cards)
     const float kEdgeScale = 0.62f;
     const bool inView = c[2] >= 100.0f && x >= 0.0f && x <= 640.0f && y >= 0.0f && y <= 480.0f;
     if (inView && c[2] <= kFar)
@@ -1146,6 +1147,8 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
     bool begun = false;
     int away = 0;
     const int mark = podium ? -1 : PcCtmPartnerMarkRider(&away);   // round K13: a co-op world's partner (its marker)
+    if (mark >= 0 && cOVStateManager_pauseOverlayActive())
+        return;                             // round K15: not over the career's pause menu and map
     const int riders = ai->NumberOfRidersAllocated < kPcRaceSlots ? ai->NumberOfRidersAllocated : kPcRaceSlots;
     for (int ri = 0; ri < riders; ri++) {
         cRider* r = ai->Riders[ri];

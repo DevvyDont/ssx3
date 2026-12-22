@@ -420,7 +420,9 @@ struct cPCHubPlay : public cFEState {
                 error("Can't rejoin", ev.text[0] ? ev.text : "That event is over.");
         } else if (ev.request == mStatusReq) {
             mStatusReq = 0;
-        } else if (ev.request == mCreateReq || ev.request == mJoinReq) {
+        } else if (ev.request && (ev.request == mCreateReq || ev.request == mJoinReq)) {
+            // (round K15: request 0 is the service's own, the event stream's GET /v1/me as it connects: with a status
+            // call on its way it passed for a lobby made, and an empty lobby opened)
             bool joining = ev.request == mJoinReq;
             mCreateReq = mJoinReq = 0;
             if (ev.error == kPcHubOk) {
@@ -1395,19 +1397,30 @@ struct cPCHubPlay : public cFEState {
         if (PcHubCtmOffered() || PcHubCtmActive()) {
             // round K5 (HUB.md 74): online Conquer the Mountain, only when the hub says so (/v1/status's features)
             const PcHubCtm& cs = PcHubGetCtm();
-            static const char* const kParked[1] = {"Paused"};
-            static const char* const kOn[1] = {"In progress"};
-            halfTile("ctm", x, y, w, lobbyH, 0, "Conquer the Mountain",
-                     PcHubCtmActive() ? (cs.state == kPcHubCtmParked ? kParked : kOn) : 0,
-                     busy ? kPcUiDisabled : 0, busy ? why : "Your online career.", &st, in, 0, 0);
-            if ((st.activated || (!busy && !over && PcHubCtmTakeTestOpen())) && !mLeaving) {
+            static const char* const kParked[2] = {"Paused", 0};
+            static const char* const kOn[2] = {"In progress", 0};
+            // round K15: a party's member opens it too (its partner's "Ride with" waits for this rider's Join), and an
+            // invite waiting shows on the tile (its toast is gone after a few seconds)
+            const bool off = down || searching;
+            static char asks[kPcHubNameMax + 16];
+            const char* const kAsks[2] = {asks, 0};
+            const bool asked = !PcHubCtmActive() && PcHubInParty() && PcHubCtmInviteFrom()[0];
+            const bool away = PcHubCtmActive() && cs.away[0] && cs.partner[0];      // (dropped, or in the lodge)
+            snprintf(asks, sizeof asks, away ? "%s rides on" : "%s is waiting",
+                     away ? cs.partner : PcHubCtmInviteFrom());
+            const char* const* lines = away ? kAsks : PcHubCtmActive() ? (cs.state == kPcHubCtmParked ? kParked : kOn)
+                                       : asked ? kAsks : 0;
+            const float h = lines ? lobbyH + 28.0f : lobbyH;    // (round K15: the line under the title inside it)
+            halfTile("ctm", x, y, w, h, 0, "Conquer the Mountain", lines,
+                     off ? kPcUiDisabled : 0, off ? why : "Your online career.", &st, in, 0, 0);
+            if ((st.activated || (!off && !over && PcHubCtmTakeTestOpen())) && !mLeaving) {
                 sound(cUISoundInterface::kMenuSelect);
                 HostLog("hub", "ui: Conquer the Mountain");
                 go(PcHubNewCareer(mpEngine));
             }
             if (st.refused)
                 sound(cUISoundInterface::kMenuError);
-            y += lobbyH + 14.0f;
+            y += h + 14.0f;
         }
         if (PcHubSocialOn() && !PcHubInParty()) {   // round MM: alone, the party as one line (Invite: Friends)
             PcUiRect r = {x, y, w, 64.0f};

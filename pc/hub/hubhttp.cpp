@@ -1266,6 +1266,7 @@ struct HttpBackend : public PcHubBackend {
         c.known = true;
         for (int i = 0; i < kPcHubCharacters; i++)
             c.completion[i] = -1;
+        c.rider = -1;
         c.making = d.flag(root, "making");      // round K7: the career being made; the last equip order
         int eo = d.get(root, "order");
         if (eo >= 0 && d.n[eo].type == Node::kObj) {
@@ -1281,6 +1282,8 @@ struct HttpBackend : public PcHubBackend {
         c.has = true;
         c.seq = d.num(o, "seq", 0);
         d.str(o, "hash", c.hash, sizeof c.hash);
+        c.rider = Change(d, o, "rider");            // (null: none yet)
+        c.rider = c.rider >= 0 && c.rider < kPcHubCharacters ? c.rider : -1;
         int chars = d.get(d.get(o, "summary"), "characters");
         for (int i = 0; i < kPcHubCharacters; i++) {
             char name[16];
@@ -1311,6 +1314,7 @@ struct HttpBackend : public PcHubBackend {
         d.str(o, "career", c.career, sizeof c.career);
         c.segments = d.num(o, "segments", 0);
         d.str(o, "why", c.why, sizeof c.why);
+        d.str(o, "note", c.note, sizeof c.note);    // round K15
         int co = d.get(o, "coop");              // round K12: the partner, who is away
         if (co >= 0 && d.n[co].type == Node::kObj) {
             d.str(co, "partner", c.partner, sizeof c.partner);
@@ -1321,6 +1325,7 @@ struct HttpBackend : public PcHubBackend {
         if (nx >= 0 && d.n[nx].type == Node::kObj) {
             d.str(nx, "kind", word, sizeof word);
             c.nextKind = !strcmp(word, "event") ? kPcHubCtmEvent : kPcHubCtmWorld;
+            c.nextEvent = d.num(nx, "event", 0);
             c.nextLocation = d.num(nx, "location", -1);
             c.nextStart = d.num(nx, "start", -1);
         } else {
@@ -1343,6 +1348,7 @@ struct HttpBackend : public PcHubBackend {
         c.number = d.num(sg, "number", 0);
         d.str(sg, "kind", word, sizeof word);
         c.kind = !strcmp(word, "event") ? kPcHubCtmEvent : kPcHubCtmWorld;
+        c.event = d.num(sg, "event", 0);        // (round K15: a backcountry's event, 4-11)
         c.location = d.num(sg, "location", -1);
         c.start = d.num(sg, "start", -1);
         d.str(sg, "career", c.segCareer, sizeof c.segCareer);
@@ -1706,6 +1712,9 @@ struct HttpBackend : public PcHubBackend {
         char format[16];                            // round LE: race | jam | showoff (an older hub: none)
         d.str(o, "format", format, sizeof format);
         row->showoff = !strcmp(format, "showoff");
+        d.str(o, "career", format, sizeof format);  // round K15 (HUB.md 77): solo | coop (a hub with CTM)
+        row->career = !strcmp(format, "coop") ? kPcHubRunCoop : !strcmp(format, "solo") ? kPcHubRunCareer
+                      : kPcHubRunOpen;
     }
     /** Round LB3: a records read's answer (@p r: which) into the model. Under mu. */
     void records(const PcHubRequest& r, const Doc& d)

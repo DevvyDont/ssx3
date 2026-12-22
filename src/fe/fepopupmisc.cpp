@@ -5574,6 +5574,7 @@ extern "C" void queueAggressionMessage(int charID, int level)
         return;
     int id = getAggressionGroup(charID);
     sMessageGroup* aggressionGroup = &messageCenter_groupTable[id];
+    PC_HOOK(career_rand, 0, 1); // PC: an online career's message pick: its stream (pc/ctm)
     if (isMessageFlagSet(id)) {
         if (level < 5)
             setMessageFlag(id, 0);
@@ -5581,6 +5582,7 @@ extern "C" void queueAggressionMessage(int charID, int level)
         queueMessage(aggressionGroup->start + BXrand() % aggressionGroup->count, 0);
         setMessageFlag(id, 1);
     }
+    PC_HOOK(career_rand, 0, 0);
 }
 #endif
 
@@ -5895,8 +5897,10 @@ extern "C" void queueMessage(int id, unsigned char flag)
     sMessageList* messageList = getMessageList();
     if (messageList->count == 25)
         removeMessageAt(0);
+    PC_HOOK(career_rand, 0, 1); // PC: an online career's message variant: its stream (pc/ctm)
     if (messageCenter_messageTable[id].kind == 1)
         flag = pickMessageVariant(id);
+    PC_HOOK(career_rand, 0, 0);
     messageList->entries[messageList->count].messageId = id;
     messageList->entries[messageList->count].variant = flag;
     messageList->readMask &= ~(1 << messageList->count);
@@ -9106,6 +9110,7 @@ void cOVState_RACE_FINISHOV::onCreateScreen()
     cBEScoreInterface* iface8 = (cBEScoreInterface*)cBE_getInterface_Fv(cBE_getBE(), 8);
     cBERewardInterface* ifaceD = (cBERewardInterface*)cBE_getInterface_Fv(cBE_getBE(), 13);
     int pl = cBENewPlayerInterface_getHumanRider(iface1, 0);
+    PC_HOOK(career_coop_rider, &pl); // PC: a co-op career's partner sees its own finish (pc/ctm)
     int mode = *modeData;
     int sel = cGameModeMan_iRanking[pl];
     cUIState_hideObjSafe(this, str_firstrun);
@@ -9346,6 +9351,7 @@ void cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen()
         }
     }
     int pl = cBENewPlayerInterface_getHumanRider(iface1, 0);
+    PC_HOOK(career_coop_rider, &pl); // PC: a co-op career's partner sees its own finish (pc/ctm)
     int sel = cGameModeMan_iRanking[pl];
     if (ifaceD->mLastEventMedal == kMEDAL_PLATINUM
         && (mode == 3 || cBENewRaceInterface_newRace.cGameEvent == kGAMEEVENT_RIVALTIME
@@ -9602,6 +9608,7 @@ void cOVState_PEAKCHAL_RESULTS::onCreateScreen()
     cGameModeMan* modeData = SSXApp->GameModeMan;
     int trk = cBENewRaceInterface_newRace.cGameEvent;
     int pl = cBENewPlayerInterface_getHumanRider(iface1, 0);
+    PC_HOOK(career_coop_rider, &pl); // PC: a co-op career's partner sees its own finish (pc/ctm)
     cUIText* uiText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_title1));
     uiText->setUnicodeStringByID(GetHashValue32(str_kT_TITLERivalChallenge));
     uiText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_title2));

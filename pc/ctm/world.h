@@ -276,6 +276,10 @@ unsigned int PcCtmWorldHash(unsigned int h);
 void PcCtmWorldBegin(int on, int humans, int location);
 /** PcCtmTickEnd: a location change applied at the tick's end (the game's own location start, as offline). */
 void PcCtmWorldTickEnd(struct cGame* game);
+/** Round K15: a co-op segment's first tick (a world's or an event's), at location @p loc: the partner's record gets its
+ *  visited flag and (a station) its last hub, as the game's track start sets rider 0's (cGFTrackStartState). Without it
+ *  the partner's lodge refused its orders ("the rider's last station is ...") after a Transport to another station. */
+void PcCtmPartnerStart(int loc);
 
 #ifdef __cplusplus
 }

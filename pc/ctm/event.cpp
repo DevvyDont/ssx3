@@ -51,6 +51,7 @@
 #include "../net/rollback.h"
 #include "coop.h"
 #include "event.h"
+#include "../net/viewer.h"
 #include "event_trick.h"
 #include "event_peak.h"
 
@@ -173,6 +174,12 @@ int LostFinal()
     return sCfg.on && gm && !PcCtmPeakOn() && gm->iHeatNum == cGameModeMan::kFinalHeat && gm->bAreResultsLocked
            && gm->iNextHeat == cGameModeMan::kFinalHeat && !Decided();
 }
+
+/** Round K15: the event as the screens still show it once its part is over (sCfg goes with the end commit; the finish
+ *  banner and overlays come after): co-op, Freestyle. */
+struct Shown {
+    int coop, trick;
+} sShown;
 
 /** The heat under way is the event's last: decided, or out of heats (round K3e: a peak run's segment runs it once). */
 int Last()
@@ -489,6 +496,8 @@ extern "C" void PcCtmEventBegin(const PcRaceDesc* d)
     memset(&sSim, 0, sizeof sSim);
     memset(&sCfg, 0, sizeof sCfg);
     PcCtmTrickBegin(d);                                 // round K3d: a Freestyle event's part (event_trick.cpp)
+    sShown.coop = d && d->ctm.on == 2 && !d->fr.on;     // round K15
+    sShown.trick = PcCtmTrickOn();
     if (!d || !d->ctm.on || d->fr.on)
         return;
     sSim.on = 1;
@@ -773,6 +782,8 @@ extern "C" int PcCtmEventCoopResult(struct PcCtmCoopResult* out)
     out->medal[1] = sSim.medal1;
     out->cash[0] = sSim.cash;
     out->cash[1] = sSim.cash1;
+    out->own[0] = r.time;
+    out->own[1] = c.time1;
     const int peak = PcCtmPeakCoopKind();                  // round K11b: what points[] holds, by the event's kind
     out->kind = PcCtmTrickOn() ? kPcCtmCoopResultFreestyle : peak ? peak : kPcCtmCoopResultRace;
     return 1;
@@ -1224,6 +1235,24 @@ extern "C" void PcHook_career_coop_score(int idx, unsigned int* score)
 {
     if (sCfg.on && sSim.coop)
         PcCtmTrickCoopScore(idx, score);
+}
+
+/** career_coop_total (cOVStateHUD1P::renderFinishMessage; pc_hook.h), round K15: the finish banner's number on rider
+ *  @p idx's screen in a co-op Freestyle event: the duo's score, as on the host's (column 0). Drawing only; the event's
+ *  part is over by then (its end commit), so what it was is kept in sShown. */
+extern "C" void PcHook_career_coop_total(int idx, int* value)
+{
+    if (sShown.coop && sShown.trick && idx == 1)
+        *value = (int)cGameModeMan::uiFinalScores[0];
+}
+
+/** career_coop_rider (the finish overlays' onCreateScreen; pc_hook.h), round K15: the partner's screen shows its own
+ *  place and time or points in a co-op Race, rival event or peak run (rider 0's there: the host's); Freestyle: the
+ *  duo's, column 0. The medal beside it is the duo's either way. Drawing only. */
+extern "C" void PcHook_career_coop_rider(int* rider)
+{
+    if (sShown.coop && !sShown.trick && PcNetViewRider() == 1)
+        *rider = 1;
 }
 
 /**

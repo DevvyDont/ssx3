@@ -393,6 +393,8 @@ typedef struct PcRaceResultRow {
     int dnf;            ///< did not finish (over heats: finished no heat)
     int autoRode;       ///< the server's bot rode it (AUTO)
     int character;      ///< the character ridden (-1: not known)
+    char guest[16];     ///< round K15: a computer rider that is a cheat character (a career's): its name ("Marty",
+                        ///< `character` is the one it is built on), else ""
 } PcRaceResultRow;
 
 /**

@@ -86,6 +86,8 @@ int PcCtmShopApply(const PcCtmOrder* o, char* why, int whySize);
 
 /** The lodge's store (1-3) for last hub @p lastHub, as cFEStateCharEquip's constructor picks it. */
 int PcCtmShopStore(int lastHub);
+/** Round K15 (a test's): the first item for sale at record @p r's lodge that its money buys, or -1. */
+int PcCtmShopFirst(struct cBECharProfileDB* r, int c);
 
 #ifdef __cplusplus
 }

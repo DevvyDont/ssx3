@@ -112,6 +112,7 @@ extern "C" int PcNetConfirmedTick(void);
 extern "C" void PlatInputTestPress(int port, unsigned int buttons, int frames);
 extern tBELocationDB cBELibrary_locationDB[];          // be/beintnewrace: the 23 locations (round K11: the names)
 extern "C" int PcNetViewRider(void);                    // pc/net/viewer.h
+extern "C" int PcNetHeldForPartner(void);               // pc/net/netgame.cpp: the world held for the partner
 
 namespace {
 
@@ -411,6 +412,24 @@ void ApplyPartnerLocation(int loc)
         HostLog("ctm", "AI tick %d: the partner's location %d -> %d (its record: visited%s)", AiTick(), was, loc,
                 loc >= kHubFirst && loc <= kHubLast ? ", the last hub" : "");
 }
+
+} // namespace
+
+extern "C" void PcCtmPartnerStart(int loc)
+{
+    if (loc < 0 || loc >= kLocations)
+        return;
+    void* player = cBE_getInterface_Fv(cBE_getBE(), 1);
+    const bool hub = loc >= kHubFirst && loc <= kHubLast;
+    if (hub)
+        cBENewPlayerInterface_setLastHub(player, 1, loc);
+    cBENewPlayerInterface_setFirstTimeOnTrack(player, 0, 1, loc);
+    if (First())
+        HostLog("ctm", "co-op: the start at location %d in the partner's record too: visited%s", loc,
+                hub ? ", the last hub" : "");
+}
+
+namespace {
 
 const char* BoundaryName(int kind)
 {
@@ -1238,6 +1257,8 @@ void Traffic(cGame* game)
 
 } // namespace
 
+const char* PcHubCtmEventName(int location, int event);     // pc/hub/hubctm.cpp (round K15)
+
 extern "C" int PcCtmWorldOn(void)
 {
     return sC.on && PcCtmOn();
@@ -1483,11 +1504,17 @@ extern "C" int PcCtmGateAsk(int mode, int location, int rider)
 extern "C" int PcCtmGateCard(char* title, int titleSize, char* buttons, int buttonsSize)
 {
     const int view = PcNetViewRider();
-    if (!PcCtmWorldOn() || !PcCtmCoop() || view < 0 || view > 1 || !title || !buttons)
+    if (!PcCtmCoop() || view < 0 || view > 1 || !title || !buttons)
         return 0;
     title[0] = buttons[0] = 0;
     char partner[32];
     PcCtmPartnerName(1 - view, partner, sizeof partner);
+    if (PcNetHeldForPartner()) {            // round K15: the world (or the event) stands still: whom it waits for
+        snprintf(title, titleSize, "Waiting for %s", partner);
+        return 1;
+    }
+    if (!PcCtmWorldOn())
+        return 0;
     if (sC.lockedNs && HostMonotonicNs() < sC.lockedNs && sW.voteRider < 0) {
         // round K11b: this player's Transport to a backcountry event the host's record has locked (not simulation
         // state: this screen's notice only)
@@ -1501,15 +1528,16 @@ extern "C" int PcCtmGateCard(char* title, int titleSize, char* buttons, int butt
         left = left < 0 ? 0 : left;
         const int loc = sW.voteArg & 0xFF;
         const char* place = PlaceName(loc);
-        const bool event = PcCtmTransportStart(sW.voteArg) == kPcCtmStartEvent;
+        // round K15: which event ("(Rival Race)"): a course's own, or a backcountry's (kinds 4-11)
+        const int kind = PcCtmTransportEvent(sW.voteArg);
         if (sW.voteRider < 0)
             snprintf(title, titleSize, sW.voteOutcome == 2 ? "%s declined" : "%s did not answer", partner);
         else if (view == sW.voteRider) {
             snprintf(title, titleSize, "Waiting for %s", partner);
             snprintf(buttons, buttonsSize, "%d", left);
         } else {
-            snprintf(title, titleSize, "%s: Transport to %s%s", partner, place[0] ? place : "the mountain",
-                     event ? " (event)" : "");
+            snprintf(title, titleSize, "%s: Transport to %s%s%s%s", partner, place[0] ? place : "the mountain",
+                     kind >= 0 ? " (" : "", kind >= 0 ? PcHubCtmEventName(loc, kind) : "", kind >= 0 ? ")" : "");
             snprintf(buttons, buttonsSize, "@cross Accept  @triangle Decline  %d", left);
         }
         return 1;
@@ -1531,6 +1559,31 @@ extern "C" int PcCtmGateCard(char* title, int titleSize, char* buttons, int butt
 extern "C" int PcCtmWorldRiderLocation(int rider)
 {
     return !PcCtmWorldOn() ? -1 : rider == 0 ? sW.loc : rider == 1 && PcCtmCoop() ? sW.loc1 : -1;
+}
+
+/** Round K15 (tests: SSX3_CTM_COOP_OFFER's id N under 1000): the N-th Big Challenge (from 1) of rider @p rider's
+ *  location, by the sections' order. @return its id, or 0 */
+extern "C" unsigned int PcCtmWorldMissionOf(int rider, int nth)
+{
+    const int loc = PcCtmWorldRiderLocation(rider);
+    if (loc < 0 || !WM() || !WM()->World)
+        return 0;
+    const int n = (int)WM()->World->m_pWorldCache->m_WorldView.getNumSections();
+    for (int i = 0; i < n; i++)
+        for (int k = 0, m = HasSection(loc, i) ? (int)WM()->World->getNumMissionScripts(i) : 0; k < m; k++)
+            if (--nth <= 0)
+                return ((const tWScriptMissionData*)(unsigned long)WM()->World->getMissionScripts(i))[k].ProcessId;
+    return 0;
+}
+
+/** Round K15 (pc/testctl.cpp's where): rider @p rider's position. @return 1 with @p xyz */
+extern "C" int PcCtmRiderPlace(int rider, float* xyz)
+{
+    const cRider* r = PcCtmWorldOn() ? RiderOf(rider) : 0;
+    if (!r)
+        return 0;
+    xyz[0] = r->mPosition.x, xyz[1] = r->mPosition.y, xyz[2] = r->mPosition.z;
+    return 1;
 }
 
 extern "C" int PcCtmWorldPoolOf(int location, unsigned int* ids)

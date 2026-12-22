@@ -76,6 +76,7 @@
 #include "rollback.h"
 #include "spectate.h"
 #include "jampickups.h"
+#include "../ctm/coophud.h"
 #include "../ctm/event.h"
 #include "../ctm/world.h"
 #include "../tracks/packs.h"
@@ -1038,6 +1039,8 @@ extern "C" void PcNetFormatLogResults(const struct cGame* game, int race)
 
 extern "C" void PcNetFormatResultsRows(int* count)
 {
+    if (PcCtmCoopResultsRows(count))
+        return;                                     // round K15: a co-op career's rival event (pc/ctm/coophud.cpp)
     const cAI* ai = Ai();
     if (!ai || !(Jam() || Wide() || PcNetMarathonOn()))   // round MR: a Marathon run's too (the game lists 2)
         return;

@@ -15,7 +15,8 @@
 //   - your bests (right, from the picker's first row): your rank and value on every board you have run; Confirm on
 //     one opens its board;
 //   - round LE: a Showoff's run (the API's `format` showoff; it shares its event's Jam board) carries a small "1v1"
-//     tag after its row's text, on a board and in your bests; the columns stay where they are;
+//     tag after its row's text, on a board and in your bests; the columns stay where they are; round K15 (HUB.md
+//     77): an online career's run (the API's `career`) reads "Career", a co-op career's "Co-op", as on the website;
 //   - the empty, loading and error states (no runs yet; only you; the service unreachable, with Try again).
 // Rows are shown as the API gives them ("Deleted rider" included); round R3: a row with a rider's name opens their
 // profile sheet (pc/hub/hubprofile.cpp; the screen hosting the view builds the sheet).
@@ -189,10 +190,18 @@ bool Error(const PcUiRect& r, const PcHubReadState& st, float in)
     return s.activated;
 }
 
-/** Round LE: the "1v1" tag of a Showoff's run at (@p x, @p cy), discreet (the epoch badge's look). @return its width */
-float ShowoffTag(float x, float cy, float in)
+/** A run's tag, as the website's (BoardText.Tag): round K15, "Career" or "Co-op" (an online career's event), else
+ *  round LE's "1v1" of a Showoff's; 0: none. */
+const char* TagOf(const PcHubRecordRow& row)
 {
-    return PcHubUiBadge(x, cy, "1v1", 0x40FFFFFFu, kPcUiInk, in);
+    return row.career == kPcHubRunCareer ? "Career" : row.career == kPcHubRunCoop ? "Co-op" : row.showoff ? "1v1" : 0;
+}
+
+/** Round LE: @p row's tag at (@p x, @p cy), discreet (the epoch badge's look). @return its width (0: none) */
+float RowTag(const PcHubRecordRow& row, float x, float cy, float in)
+{
+    const char* tag = TagOf(row);
+    return tag ? PcHubUiBadge(x, cy, tag, 0x40FFFFFFu, kPcUiInk, in) : 0.0f;
 }
 
 /**
@@ -222,8 +231,7 @@ void Row(const PcUiRect& r, float y, const PcHubRecordRow& row, bool time, float
     if (row.character >= 0 && row.character < kPcHubCharacters)
         tx += 10.0f + PcUiText(tx + 10.0f, y + 10.0f, 18.0f, PcUiAlpha(kPcUiMuted, in),
                                PcHubCharacterName(row.character), 0);
-    if (row.showoff)                            // round LE: after the row's text (the columns stay put)
-        ShowoffTag(tx + 12.0f, y + 18.0f, in);
+    RowTag(row, tx + 12.0f, y + 18.0f, in);     // round LE: after the row's text (the columns stay put)
     PcUiText(x + w, y + 6.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), PcHubRecordValue(row.value, time, val, sizeof val),
              kPcUiAlignRight | kPcUiBold);
 }
@@ -280,13 +288,14 @@ void Board(const PcUiRect& r, const char* id, float in)
     PcUiText(x + w, y, 16.0f, PcUiAlpha(kPcUiSmall, in), time ? "TIME" : "SCORE", kPcUiAlignRight | kPcUiBold);
     y += 28.0f;
     bool youTop = false;
-    int tagged = 0;                             // round LE: the top's Showoff runs (the log's "K 1v1")
+    int tagged = 0, career = 0;                 // round LE: the top's Showoff runs; K15: careers' (the log's)
     for (int i = 0; i < b->count; i++) {
         char rid[8];
         snprintf(rid, sizeof rid, "rr%d", i);
         Row(r, y, b->rows[i], time, in, rid);
         youTop = youTop || b->rows[i].you;
         tagged += b->rows[i].showoff;
+        career += b->rows[i].career != 0;
         y += 37.0f;
     }
     y += 10.0f;
@@ -316,7 +325,9 @@ void Board(const PcUiRect& r, const char* id, float in)
         snprintf(you, sizeof you, "you #%d", b->you.rank);
     int n = snprintf(log, sizeof log, "board %s: %d of %d rows, %d around, %s", id, b->count, b->total, shown, you);
     if (tagged && n > 0 && n < (int)sizeof log)
-        snprintf(log + n, sizeof log - (size_t)n, ", %d 1v1", tagged);
+        n += snprintf(log + n, sizeof log - (size_t)n, ", %d 1v1", tagged);
+    if (career && n > 0 && n < (int)sizeof log)
+        snprintf(log + n, sizeof log - (size_t)n, ", %d career", career);
     LogState(log);
 }
 
@@ -388,8 +399,7 @@ void Bests(const PcUiRect& r, float in)
         PcHubUiBadge(bx, cy, rk, be.row.rank <= 3 ? 0xFF3CC8F5u : kPcUiMuted, 0xFF50350Bu, in);
         float nx = bx + BadgeColumn() + 14.0f;
         nx += PcUiText(nx, row.y + 10.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), info ? info->name : be.board, kPcUiBold);
-        if (be.row.showoff)                     // round LE: after the board's name (the columns stay put)
-            ShowoffTag(nx + 12.0f, cy, in);
+        RowTag(be.row, nx + 12.0f, cy, in);     // round LE: after the board's name (the columns stay put)
         bool time = info ? info->time : true;
         const float vx = row.x + row.w - 14.0f;        // the value's column, right-aligned, as wide as the widest
         PcUiText(vx, row.y + 10.0f, 23.0f, PcUiAlpha(kPcUiWhite, in),
@@ -403,13 +413,17 @@ void Bests(const PcUiRect& r, float in)
     if (gView.firstBest + fit < n)
         PcUiText(x + w, r.y + r.h - 30.0f, 18.0f, PcUiAlpha(kPcUiSmall, in), "more below", kPcUiAlignRight);
     int tagged = 0;                             // round LE: your bests set in a Showoff (the log's "K 1v1")
-    for (int j = 0; j < n; j++)
+    int career = 0;                             // round K15: ... or in an online career
+    for (int j = 0; j < n; j++) {
         tagged += bs.bests[order[j]].row.showoff;
+        career += bs.bests[order[j]].row.career != 0;
+    }
     char log[64];
+    int k = snprintf(log, sizeof log, "bests: %d board(s)", n);
     if (tagged)
-        snprintf(log, sizeof log, "bests: %d board(s), %d 1v1", n, tagged);
-    else
-        snprintf(log, sizeof log, "bests: %d board(s)", n);
+        k += snprintf(log + k, sizeof log - (size_t)k, ", %d 1v1", tagged);
+    if (career)
+        snprintf(log + k, sizeof log - (size_t)k, ", %d career", career);
     LogState(log);
 }
 

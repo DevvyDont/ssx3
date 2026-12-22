@@ -181,6 +181,21 @@ extern "C" int PcCtmShopStore(int lastHub)
     }
 }
 
+/** Round K15 (the lodge's test steps): the first item for sale in this lodge's store that record @p r's money buys.
+ *  @return its id, or -1 */
+extern "C" int PcCtmShopFirst(struct cBECharProfileDB* r, int c)
+{
+    const int n = cBELibrary_boltDB.getNumCharBolts(c), store = PcCtmShopStore(r->locLastHub);
+    const tBEBoltDef* d = cBELibrary_boltDB.getCharBolts(c);
+    for (int i = 0; i < n; i++, d++) {
+        const tBEProfileBolt* e = Entry(r, d->id);
+        if ((d->flags & kItemFlag) && !(d->flags & kCategoryFlag) && d->name && e && !(e->flags & kOwned)
+            && d->storeNum == store && d->price > 0 && d->price * 10 <= r->mMoney)
+            return d->id;
+    }
+    return -1;
+}
+
 extern "C" int PcCtmOrderParse(const char* text, PcCtmOrder* o, char* err, int errSize)
 {
     memset(o, 0, sizeof *o);

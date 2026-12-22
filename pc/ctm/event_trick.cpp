@@ -471,9 +471,9 @@ extern "C" int PcCtmTrickCoopHeat(int* place1, int* score1)
 
 namespace {
 
-/** SSX3_CTM_TEST_SCORES (PcCtmTrickDiag): the list, read once. */
+/** SSX3_CTM_TEST_SCORES (PcCtmTrickDiag): the list, read once (an event segment's: at its start). */
 struct TestScores {
-    int read, n, n1;
+    int read, race, n, n1;
     int v[kTestScores];
     int v1[kTestScores];            ///< round K11b: SSX3_CTM_TEST_SCORES1, the co-op partner's (rider 1)
     int offline;                    ///< the Freestyle heats started offline (no segment: the n-th heat's count)
@@ -484,8 +484,11 @@ TestScores sTest;
 
 void TestScoresTick(cGame* game)
 {
-    if (!sTest.read) {
+    // (round K15: read again for each event segment: a client rides many in one process, a test's switches with them)
+    if (!sTest.read || (PcCtmEventOn() && sTest.race != PcRaceNumber())) {
         sTest.read = 1;
+        sTest.race = PcRaceNumber();
+        sTest.n = sTest.n1 = 0;
         const char* e = getenv("SSX3_CTM_TEST_SCORES");
         for (const char* p = e; p && *p && sTest.n < kTestScores;) {
             int v, used = 0;

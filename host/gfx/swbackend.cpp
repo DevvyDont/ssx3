@@ -90,7 +90,7 @@ void cGfxSoftwareBackend::BeginFrame(const sGfxDrawList& list)
         mStencil = (unsigned char*)malloc((size_t)kGfxScreenWidth * kGfxScreenHeight);
     }
     mCapture = mCapture && mFrame && mDepth && mStencil;
-    mActive = (mDir != 0 && list.mFrame % mEvery == 0) || mCapture;
+    mActive = (mDir != 0 && (list.mFrame % mEvery == 0 || GfxShotWanted(list.mFrame))) || mCapture;  // (K15: a shot)
     if (!mActive)
         return;
     for (int i = 0; i < kGfxScreenWidth * kGfxScreenHeight; i++) {
@@ -159,7 +159,7 @@ void cGfxSoftwareBackend::EndFrame(const sGfxDrawList& list)
     if (mCapture)                           // round TH: the picture before pc/ui, as the D3D11 back end's
         GfxCapturePut(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4);
     mCapture = 0;
-    if (!mDir || list.mFrame % mEvery) {
+    if (!mDir || (list.mFrame % mEvery && !GfxShotWanted(list.mFrame))) {
         mActive = 0;
         return;
     }

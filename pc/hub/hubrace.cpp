@@ -388,6 +388,7 @@ extern "C" int PcHook_hub_return(struct cUIEngine* ui)
         // page, where the next segment's hand-off starts (pc/hub/hubctm.cpp), or how the session ended
         ui->mStateStack.push(PcHubNewCareer(ui));
         PcFeMenuMusic("the career page");
+        PcHubReturnOpened();    // round K15: an event's results dissolve over the page
         HostLog("hub", "back from race %d: a career segment: the career page; the account asked again (request %d)",
                 gRace.raceId, meReq);
         PcHubCtmSaveDump("back from a career segment");

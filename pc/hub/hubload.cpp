@@ -65,8 +65,6 @@ extern "C" int PcPreRaceFastForward(void);         // pc/net/prerace.cpp: a skip
 extern tBELocationDB cBELibrary_locationDB[];
 extern "C" int cRenderToggles_m_DisableHUD;     // the debug menu's HUD toggle: cGame::render's UI pass
 
-/** Round K13b: the location table's last place (21: the fifth station; pc/ctm/world.cpp's PlaceName). */
-const int kCtmLastLocation = 21;
 
 namespace {
 
@@ -192,6 +190,12 @@ void EventLabel(const PcRaceDesc& d, bool heat, char* buf, int size)
         snprintf(buf, size, "Free Roam");   // round K5: an online career's world segment
         return;
     }
+    if (d.ctm.on) {                         // round K15: a career's event by its own name ("Rival Race")
+        const int n = snprintf(buf, size, "%s", PcHubCtmEventName(d.location, d.gameEvent >= 4 ? d.gameEvent : 0));
+        if (heat && !gLoad.lateJoin && (d.gameEvent < 4) && n > 0 && n < size)
+            snprintf(buf + n, size - n, "  -  Heat 1 of 3");
+        return;
+    }
     int e = Event(d);
     int n = (int)strlen(PcHubEventLabel(e, d.format, PcNetBackcountry(&d), buf, size));
     if (heat && d.match.heats > 1 && !gLoad.lateJoin && n > 0 && n < size)
@@ -218,17 +222,6 @@ int Tips(const PcRaceDesc& d, const char* const** out)
 }
 
 #undef TIPS
-
-/**
- * Round K13b: a career segment's place: the game's location table's name (the courses, the backcountry, the five
- * stations), or "The mountain" (pc/hub/hubctm.cpp's page says so too).
- */
-const char* CtmPlace(const PcRaceDesc& d)
-{
-    const bool known = d.location >= 0 && d.location <= kCtmLastLocation;
-    const char* name = known ? cBELibrary_locationDB[d.location].locationName : 0;
-    return name && name[0] ? name : "The mountain";
-}
 
 bool On()
 {
@@ -413,7 +406,8 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     const bool box = pic || !ctm;       // round K13b: a career place with no picture: the text takes its room
     const PcHubMatch& m = PcHubGetMatch();
     bool hub = m.known && PcHubEnabled() && !PcReplayViewOn() && !ctm;  // (round RW: a replay's course, not the match)
-    const char* track = ctm ? CtmPlace(d) : hub && m.track.title[0] ? m.track.title : PcHubLoadTrackName(d);
+    const char* track = ctm ? PcHubCtmPlaceName(d.location) : hub && m.track.title[0] ? m.track.title
+                        : PcHubLoadTrackName(d);
     float tx = box ? x + art + (narrow ? 16.0f : 24.0f) : x, tw = p.x + p.w - pad - tx, ty = y + 4.0f;
     const char* pack = (hub ? m.track.pack >= 0 : d.track.on != 0) ? "Track Packs" : "SSX 3";
     float cw = PcUiTextWidth(17.0f, pack) + 20.0f;

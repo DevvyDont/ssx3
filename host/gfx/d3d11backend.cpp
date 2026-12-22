@@ -3917,7 +3917,7 @@ int cGfxD3D11Backend::WaitDisplay(unsigned long long untilNs)
 /** Round S10: 1 when frame @p frame is dumped (SSX3_FRAME_EVERY, or a SSX3_FRAME_RANGES step). */
 int cGfxD3D11Backend::wantDump(int frame) const
 {
-    if (frame % mDumpEvery == 0)
+    if (frame % mDumpEvery == 0 || GfxShotWanted(frame))    // (round K15: a test's named shot)
         return 1;
     for (int i = 0; i < 8 && mDumpRanges[i][1]; i++) {
         const int* r = mDumpRanges[i];

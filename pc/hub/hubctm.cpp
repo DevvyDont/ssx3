@@ -39,6 +39,7 @@
 #include "ui/uithing.h"
 #include "util/list.h"
 #include "be/beintbagt.h"
+#include "be/beintnewrace.h"
 #include "../ctm/coophud.h"
 #include "../ctm/ctm.h"
 #include "../ctm/record.h"
@@ -48,6 +49,7 @@
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/savefs.h"
 
+extern tBELocationDB cBELibrary_locationDB[];
 void PcHubRaceReady(const PcHubRace& r);    // pc/hub/hubrace.cpp: the race hand-off (as hub.cpp's race.ready)
 extern "C" int PcNetSessionOn(void);        // pc/net/netgame.cpp: a race session (the last segment's) still runs
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
@@ -67,6 +69,7 @@ enum {
     kRecTricks = 0xBE6,         ///< round K7: mTrickChoices (six bytes a grab: first, second choice, the masks)
     kPeak2Locked = 1 << 12,     ///< (tools/online/career_rec.py PEAK2_LOCKED)
     kPeak3Locked = 1 << 13,
+    kLastPlace = 21,            ///< the game's location table: 0-16 the courses, 17-21 the stations
     kPointsPerLevel = 5,        ///< an attribute's points per level (a new career's 5 each: level 1; 55: level 11)
     kRetryMs = 3000             ///< the session asked again while the page waits (the event stream may have dropped)
 };
@@ -92,6 +95,7 @@ struct HandOff {
     bool pageOpened;
     int saves;                  ///< SSX3_CTM_SAVE_TEST's dumps
     int orderSeen;              ///< round K6: the lodge's order last shown on the career page (its done or refused)
+    bool unreachable;           ///< round K15: the last ask for the session got no answer from the service
 } gHo;
 
 /** The career files' cache: the save folder's pc/ctm (created on first use). @return it, or 0 */
@@ -267,6 +271,8 @@ void PcHubCtmReply(const PcHubRequest& req, int error)
 {
     if (req.kind == kPcHubReqCareerFile && req.id == gHo.fileReq)
         gHo.fileError = error;
+    if (req.kind == kPcHubReqCtmSession)
+        gHo.unreachable = error == kPcHubUnreachable;
     if (req.kind == kPcHubReqCtmStart || req.kind == kPcHubReqCtmContinue || req.kind == kPcHubReqCtmEnd) {
         if (error)
             HostLog("hub", "career: call %d refused (error %d)", req.kind, error);
@@ -435,7 +441,7 @@ void PcHubCtmFrame(void)
                 return;
             }
             SaveFsInfo info;
-            if (SaveFsStat(path, &info) == 0 && CachedCareer(need[i]))
+            if (SaveFsStat(path, &info) && CachedCareer(need[i]))
                 continue;
             if (++gHo.fetches > 4) {
                 Fail("the career file did not come");
@@ -517,6 +523,25 @@ int PcHubCtmRiderOf(int slot, PcHubCtmRider* out, char* outfit, int outfitSize)
     return 1;
 }
 
+/** Round K15: a career's place by the game's location table: the courses, the backcountry, the five stations. */
+const char* PcHubCtmPlaceName(int location)
+{
+    const char* name = location >= 0 && location <= kLastPlace ? cBELibrary_locationDB[location].locationName : 0;
+    return name && name[0] ? name : "The mountain";
+}
+
+/** Round K15: a career event's name: the course's own (@p event 0), or a backcountry's (the game's events 4-11). */
+const char* PcHubCtmEventName(int location, int event)
+{
+    static const char* const kBackcountry[8] = {"Rival Race", "Rival Freestyle", "Peak 1 Race", "Peak 2 Race",
+                                                "All Peaks Race", "Peak 1 Freestyle", "Peak 2 Freestyle",
+                                                "All Peaks Freestyle"};
+    if (event >= 4 && event <= 11)
+        return kBackcountry[event - 4];
+    return location >= 5 && location <= 7 ? "Slopestyle" : location >= 8 && location <= 10 ? "Big Air"
+           : location >= 11 && location <= 13 ? "Super Pipe" : "Race";
+}
+
 int PcHubCtmTestOpen(void)
 {
     gHo.testOpen = !gHo.pageOpened;
@@ -540,10 +565,11 @@ void PcHubCtmSaveDump(const char* why)
  */
 int PcHubCtmReturn(void)
 {
-    if (gHo.step != kHanded || !gHo.racing)
-        return 0;
-    gHo.racing = false;
-    gHo.step = kIdle;
+    if (!gHo.racing)
+        return 0;                           // (round K15: an event's results take a while: the next segment is up
+    gHo.racing = false;                     // by then and waits (pending), and this one's return passed for a race's:
+    if (gHo.step == kHanded)                // the hub's page came up in between)
+        gHo.step = kIdle;
     gHo.back++;
     HostLog("hub", "career: back from segment %d (%d this process)", gHo.handed, gHo.back);
     PcHubCareerFetch();                     // (the session as it stands, the career's new hash)
@@ -584,7 +610,7 @@ void PcHubCtmCard(const PcUiRect& r, const PcHubCtmRider* rider, int character, 
     float y = pic.y + pic.h + 30.0f;
     for (int i = 0; i < 7; i++) {
         PcUiText(r.x + 30.0f, y, 24.0f, PcUiAlpha(kPcUiSoft, a), kAttributeNames[i], 0);
-        int level = rider ? rider->attributes[i] / kPointsPerLevel : 0;
+        int level = rider ? rider->attributes[i] / kPointsPerLevel : 1;     // (a new career's: level 1 each)
         level = level < 0 ? 0 : level > 11 ? 11 : level;
         for (int k = 0; k < 11; k++) {
             PcUiRect pip = {r.x + 260.0f + k * 32.0f, y + 4.0f, 26.0f, 18.0f};
@@ -595,7 +621,7 @@ void PcHubCtmCard(const PcUiRect& r, const PcHubCtmRider* rider, int character, 
     }
     y += 12.0f;
     for (int p = 0; p < 3; p++) {
-        bool open = !rider || p == 0 || (p == 1 ? rider->peak2 : rider->peak3);
+        bool open = p == 0 || (rider && (p == 1 ? rider->peak2 : rider->peak3));    // (a new career's: Peak 1)
         snprintf(line, sizeof line, "Peak %d", p + 1);
         PcUiText(r.x + 30.0f, y, 24.0f, PcUiAlpha(open ? kPcUiSoft : kPcUiMuted, a), line, 0);
         if (!open)
@@ -656,19 +682,14 @@ namespace {
 /** The page's id: the hub's (the front end's Back from it is handled here). */
 const int kPageId = 9;
 
-void Go(cUIState* from, cUIState* next)
+/** A place's name: SSX 3's location ("Snow Jam", "Green Base Station"), with an event segment's event after it. */
+void PlaceName(int location, int kind, int event, char* out, int size)
 {
-    cFEStateTransition* c = static_cast<cFECustom*>(from->mpEngine->mpCustom)->mpTransitionState;
-    if (c)
-        c->handleEvent(1, 0);
-    from->mpEngine->mStateStack.push(next);
-}
-
-/** A place's name: SSX 3's location ("Snow Jam"), the peak's run past the courses. */
-void PlaceName(int location, int kind, char* out, int size)
-{
-    const char* name = PcHubLocationName(location);
-    snprintf(out, size, "%s%s", name && name[0] ? name : "The mountain", kind == kPcHubCtmEvent ? "  -  Race" : "");
+    const char* name = PcHubCtmPlaceName(location);
+    if (kind == kPcHubCtmEvent)
+        snprintf(out, size, "%s  -  %s", name, PcHubCtmEventName(location, event));
+    else
+        snprintf(out, size, "%s", name);
 }
 
 /** Online Conquer the Mountain's page (see the file comment). */
@@ -703,7 +724,7 @@ struct cPCHubCareer : public cFEState {
         PcHubUpdate();
         PcHubEvent ev;
         while (!mLeaving && PcHubPoll(&ev)) {
-            if (ev.type == kPcHubReply && ev.request == mReq) {
+            if (ev.type == kPcHubReply && mReq && ev.request == mReq) {
                 mReq = 0;
                 if (ev.error)
                     error("Not now", ev.text[0] ? ev.text : PcHubErrorText(ev.error));
@@ -780,7 +801,8 @@ struct cPCHubCareer : public cFEState {
             return;
         mLeaving = true;
         mLeaveFrame = mFrames;
-        Go(this, next);
+        PcHubGo(this, next);        // (round K15: with the screen's "TransitionOut": a state only goes once it has
+                                    // played; without it Back, the lodge and the sign-in never came up)
     }
 
     void error(const char* title, const char* body)
@@ -792,17 +814,18 @@ struct cPCHubCareer : public cFEState {
         HostLog("hub", "ui: career: dialog: %s: %s", title, body);
     }
 
-    /** The rider the page shows: the session's, else the one picked (first: the Riders list's top rider). */
+    /** The rider the page shows: the session's, else the one picked; before a pick (round K15) the one the career last
+     *  rode, or the Riders list's top rider for a new career. */
     int rider()
     {
         const PcHubCtm& s = PcHubGetCtm();
         if (PcHubCtmActive())
             return s.character;
-        if (mCharacter < 0) {
-            int c = PcHubGetRiders().rank[0].character;
-            mCharacter = c >= 0 && c < kPcHubCharacters ? c : 4;
-        }
-        return mCharacter;
+        if (mCharacter >= 0)
+            return mCharacter;
+        const PcHubCareer& k = PcHubGetCareer();
+        const int c = k.known && k.has && k.rider >= 0 ? k.rider : PcHubGetRiders().rank[0].character;
+        return c >= 0 && c < kPcHubCharacters ? c : 4;
     }
 
     /** What the page shows (logged once per change: the tests read it). */
@@ -864,7 +887,7 @@ struct cPCHubCareer : public cFEState {
             // between segments: the loading card (the next place, a spinner); the hand-off starts the segment
             logView(kViewLoading, "loading");
             int loc = s.number ? s.location : s.nextLocation;
-            PlaceName(loc, s.number ? s.kind : s.nextKind, line, sizeof line);
+            PlaceName(loc, s.number ? s.kind : s.nextKind, s.number ? s.event : s.nextEvent, line, sizeof line);
             PcUiText(p.x + 30.0f, p.y + 30.0f, 22.0f, PcUiAlpha(kPcUiSmall, in), "NEXT", kPcUiBold);
             PcUiText(p.x + 30.0f, p.y + 62.0f, 40.0f, PcUiAlpha(kPcUiWhite, in), loc >= 0 ? line : "Your session",
                      0);
@@ -873,8 +896,9 @@ struct cPCHubCareer : public cFEState {
             if (loc >= 0 && loc <= 16 && PcHubUiCoursePicture(loc, 0, uv))
                 PcUiImage(pic, uv, PcUiAlpha(kPcUiWhite, in), 10.0f, false);
             PcUiSpinner(p.x + p.w - 70.0f, p.y + p.h - 70.0f, 26.0f);
-            PcUiText(p.x + 30.0f, p.y + p.h - 84.0f, 26.0f, PcUiAlpha(kPcUiMuted, in),
-                     s.state == kPcHubCtmWaiting ? "Waiting for a server" : "Loading", 0);
+            PcUiText(p.x + 30.0f, p.y + p.h - 84.0f, 26.0f, PcUiAlpha(gHo.unreachable ? kPcUiAmber : kPcUiMuted, in),
+                     gHo.unreachable ? "Can't reach SSX 3 Online" : s.state == kPcHubCtmWaiting ? "Waiting for a server"
+                     : "Loading", 0);
         } else if (s.known && s.state == kPcHubCtmParked) {
             // round K6: at a lodge's door, Enter the lodge first; Continue rides on past the station
             const bool lodge = s.stationLocation >= 0 && s.stationArg == 4;
@@ -887,8 +911,10 @@ struct cPCHubCareer : public cFEState {
                 PcUiText(p.x + p.w - 30.0f, p.y + 30.0f, 22.0f, PcUiAlpha(kPcUiSoft, in), line,
                          kPcUiBold | kPcUiAlignRight);
             }
-            PlaceName(s.nextLocation, kPcHubCtmWorld, line, sizeof line);
+            PlaceName(s.nextLocation, kPcHubCtmWorld, 0, line, sizeof line);
             PcUiText(p.x + 30.0f, p.y + 62.0f, 40.0f, PcUiAlpha(kPcUiWhite, in), line, 0);
+            if (s.note[0])                      // round K15: why ("Connection lost", "The server stopped")
+                PcUiText(p.x + 30.0f, p.y + 114.0f, 24.0f, PcUiAlpha(kPcUiAmber, in), s.note, 0);
             float by = p.y + 160.0f;
             PcUiItemState st;
             bool enter = false;
@@ -996,6 +1022,10 @@ struct cPCHubCareer : public cFEState {
         }
         if (!over && PcUiTake(kPcUiBack)) {
             sound(cUISoundInterface::kMenuCancel);
+            if (mTogether && !PcHubCtmActive()) {   // round K15: no longer waiting: the request is taken back, or the
+                PcHubCtmEnd();                      // partner's Join would pull this rider out of whatever comes next
+                HostLog("hub", "ui: career: no longer waiting for the partner");
+            }
             HostLog("hub", "ui: career: back to the hub");
             go(PcHubNewHub(mpEngine, 0));
         }
@@ -1008,7 +1038,7 @@ struct cPCHubCareer : public cFEState {
 
     bool mLeaving;
     int mFrames, mLeaveFrame;
-    int mCharacter;             ///< the rider picked (-1: not yet: the Riders list's top rider)
+    int mCharacter;             ///< the rider picked (-1: none picked: rider())
     int mReq;                   ///< the session call under way
     int mTogether;              ///< round K12: a ride-together request sent (its pair waits for the other's)
     int mDialog;

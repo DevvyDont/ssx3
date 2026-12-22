@@ -28,6 +28,11 @@ int GfxCaptureWanted(void);
 void GfxCapturePut(const unsigned char* rgba, int width, int height, int stride);
 /** Game thread: the picture put since the request (malloc'd RGBA, @p width x @p height; the caller frees), or 0. */
 unsigned char* GfxCaptureTake(int* width, int* height);
+/** Round K15 (pc/testctl.cpp's shot; SSX3_FRAME_DIR set): the next frame drawn is dumped too, named in the log ("shot
+ *  NAME: frame N"). Any thread. */
+void GfxShotAsk(const char* name);
+/** Back ends: 1 when frame @p frame is the one a shot asked for (the same answer all through that frame). */
+int GfxShotWanted(int frame);
 #ifdef __cplusplus
 }
 #endif

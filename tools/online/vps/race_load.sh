@@ -2,7 +2,7 @@
 # race_load.sh: the alpha VPS's capacity test (ALPHA.md 3.2, A3's gate; round DP). Runs inside the runtime image:
 #   docker run --rm --network host --user UID:GID -v /srv/ssx3/discs:/discs:ro -v BIN:/opt/load:ro -v OUT:/out \
 #       ssx3-alpha:current /opt/load/race_load.sh N SECS [humans=H] [clients=C] [port0=P] [stagger=S] \
-#       [bind=ADDR public=IP remote=K[,K...]] [idle=1]
+#       [bind=ADDR public=IP remote=K[,K...]] [idle=1] [ctm=1]
 # N scripted races at once, each a dedicated server (ssx3_server, keyed: sealed packets, connect tokens) with six
 # riders (H humans + 6-H AI) and C headless Linux clients (ssx3_host, null graphics and audio) on loopback riding
 # loopback_race.sh's scripted pad; human slots without a client go to the server's bot at the load deadline. Locations
@@ -13,20 +13,50 @@
 # token is /out/raceK/c0.token (issued before the server starts) for a client elsewhere (SSX3_CONNECT=IP:PORT).
 # idle=1: the clients run under SCHED_IDLE (chrt --idle 0), so they take only the CPU time the servers leave: the
 # servers' figures then approach a box that runs servers only (the testers' clients are on their own PCs).
+# ctm=1 (round K15, CTM3_TECH.md 4.4): N co-op Conquer the Mountain worlds instead, as the hub starts them (two new
+# careers from the server's own new career job, a commit every 3600 ticks), both players scripted clients on loopback:
+# what a session costs. Every line then ends with the server's CPU seconds and its peak memory.
 set -u
 N=${1:?N} SECS=${2:?SECS}
 shift 2
-H=2 C=1 P0=37400 STAGGER=3 BIND=127.0.0.1 PUBLIC= REMOTE=, IDLE=()
+H=2 C=1 P0=37400 STAGGER=3 BIND=127.0.0.1 PUBLIC= REMOTE=, IDLE=() CTM=0
 for a in "$@"; do case $a in
     humans=*) H=${a#*=};; clients=*) C=${a#*=};; port0=*) P0=${a#*=};; stagger=*) STAGGER=${a#*=};;
     bind=*) BIND=${a#*=};; public=*) PUBLIC=${a#*=};; remote=*) REMOTE=,${a#*=},;;
+    ctm=1) CTM=1 H=2 C=2;;
     idle=1) IDLE=(chrt --idle 0);; idle=0) IDLE=();;
     *) echo "unknown $a"; exit 2;; esac; done
 TOKADDR=${PUBLIC:-$BIND}
-BIN=/opt/load OUT=/out ISO=${SSX3_ISO:-/discs/ssx3_usa.iso}
+BIN=${SSX3_LOAD_BIN:-/opt/load} OUT=${SSX3_LOAD_OUT:-/out} ISO=${SSX3_ISO:-/discs/ssx3_usa.iso}
 common=(SSX3_ISO="$ISO" SSX3_HIDDEN=1 SSX3_AUDIO=null SSX3_GFX=null SSX3_MOVIES=0 SSX3_INTRO_MOVIES=0 SSX3_NET_LOG=1800)
 
 env SSX3_NET_GENKEY="$OUT/test.key" "$BIN/ssx3_server" > "$OUT/genkey.log" 2>&1
+
+CAREER=
+if [ $CTM = 1 ]; then       # the new career job (hub_stub.py ctm_job): it reads a descriptor, never races
+    mkdir -p "$OUT/careers" "$OUT/job"
+    printf 'ssx3race 1\nlocation 0\npath 2\nmode 0\nevent 0\ndifficulty 0\nrace_time 0\nbam 1\nhumans 1\nmission 0\nai 0
+riders 1\ngates 0 1 2 3 4 5\nplayers 0 1 2 3 4 5\nseed 0x00000001\nintro 0\nrider_streams 1\nstats_max 1
+slot 0 ctrl 0 char 4 cheat 0 map 0 flags 0x02 camera 0 aux 0 name 000000000000000000000000\n' > "$OUT/job/race.txt"
+    (cd "$OUT/job" && env "${common[@]}" SSX3_RACE="$OUT/job/race.txt" SSX3_CTM_NEW_CAREER="$OUT/job/new.ssx3car" \
+        SSX3_SAVE_DIR="$OUT/job" SSX3_SETTINGS="$OUT/job/settings.ini" SSX3_CRASH_DIR="$OUT/job" \
+        timeout 120 "$BIN/ssx3_server" 2> "$OUT/job/log")
+    CAREER=$(grep -a -o 'new career [0-9a-f]\{64\}' "$OUT/job/log" | cut -d' ' -f3)
+    [ -n "$CAREER" ] || { echo "the new career job failed: $OUT/job/log"; exit 1; }
+    cp "$OUT/job/new.ssx3car" "$OUT/careers/$CAREER.ssx3car"
+    common+=(SSX3_CAREER_DIR="$OUT/careers")
+fi
+
+world() {   # world K: a co-op career world's descriptor (hub_stub.py CtmSegment.descriptor)
+    local locs=(14 17 0 5 8)
+    printf 'ssx3race 1\nlocation %d\npath 0\nmode 4\nevent 12\n' "${locs[$(($1 % 5))]}"
+    printf 'difficulty 0\nrace_time 0\nbam 1\nhumans 2\nmission 0\nai 0\nriders 2\n'
+    printf 'gates 0 1 2 3 4 5\nplayers 0 1 2 3 4 5\nseed 0x%08x\nintro 0\nrider_streams 1\n' $((0x5200 + $1))
+    printf 'stats_max 0\nfreeride 1\nstart -1\nsession 0\nfinish 0\nend 0\ncareer 2\n'
+    printf 'career_rec 0 %s\ncareer_rec 1 %s\ncareer_commit 3600\n' "$CAREER" "$CAREER"
+    printf 'slot 0 ctrl 0 char 4 cheat 0 map 0 flags 0x02 camera 0 aux 0 name %024d\n' 0
+    printf 'slot 1 ctrl 1 char 3 cheat 0 map 0 flags 0x03 camera 0 aux 0 name %024d\n' 0
+}
 
 race() {   # race K: one server and its clients
     local k=$1 port=$((P0 + k)) d=$OUT/race$k loc=$((k % 5)) s c ch fl
@@ -43,6 +73,7 @@ race() {   # race K: one server and its clients
                 "$([ $s = 1 ] && echo 1 || echo 0)" "$ch" "$fl" "$(printf '%-24s' '' | tr ' ' 0)"
         done
     } > "$d/race.txt"
+    [ $CTM = 0 ] || { world "$k" > "$d/race.txt"; mkdir -p "$d/out"; }
     {
         for ((s = 0; s < H; s++)); do local sh=$((s * 7)); printf '%d %d 22=1\n' "$sh" "$s"
             for ((t = 270 + sh; t <= 30000; t += 300)); do
@@ -60,7 +91,8 @@ race() {   # race K: one server and its clients
         SSX3_RACE="$d/race.txt" SSX3_DEDICATED=1 \
         SSX3_NET_KEY_FILE="$OUT/test.key" SSX3_NET_RACE_ID=$((1000 + k)) SSX3_NET_LOAD_WAIT=15000 SSX3_RATE_LOG=1 \
         SSX3_CTL="$d/server.ctl" SSX3_SAVE_DIR="$d/server" SSX3_SETTINGS="$d/server/settings.ini" SSX3_CRASH_DIR="$d" \
-        timeout $((SECS + 60)) "$BIN/ssx3_server" 2> "$d/server.log"; echo $? > "$d/server.exit") &
+        SSX3_CAREER_OUT="$d/out" bash -c 'timeout "$0" "$1" 2> "$2"; e=$?; times; exit $e' $((SECS + 60)) \
+        "$BIN/ssx3_server" "$d/server.log" > "$d/server.times"; echo $? > "$d/server.exit") &
     sleep 3
     for ((c = 0; c < C; c++)); do
         [ $c = 0 ] && [[ $REMOTE == *,$k,* ]] && { echo remote > "$d/c$c.exit"; continue; }
@@ -77,7 +109,9 @@ race() {   # race K: one server and its clients
 t0=$(date +%s)
 pids=()
 for ((k = 0; k < N; k++)); do race $k & pids+=($!); sleep "$STAGGER"; done
-(sleep "$SECS"; for f in "$OUT"/race*/*.ctl; do echo exit > "$f"; done) & dog=$!
+(sleep "$SECS"; for ((k = 0; k < N; k++)); do   # (by name: a process takes its control file away as it reads it)
+    [ $CTM = 0 ] || { echo end > "$OUT/race$k/server.ctl"; sleep 2; }     # (a world's own end: its last commit, cost)
+    for f in server c0 c1 c2 c3 c4 c5; do echo exit > "$OUT/race$k/$f.ctl"; done; done) & dog=$!
 wait "${pids[@]}"
 kill $dog 2>/dev/null
 echo "elapsed $(( $(date +%s) - t0 )) s"
@@ -91,5 +125,7 @@ for ((k = 0; k < N; k++)); do
     printf 'race %d (loc %d): server exit %s; %s; late fields in %d race s: %s; clients:' "$k" $((k % 5)) \
         "$(cat "$d/server.exit" 2>/dev/null)" "${cost:-no cost line}${over:+; $over}" "$secs" "$late"
     for ((c = 0; c < C; c++)); do printf ' c%d exit %s' "$c" "$(cat "$d/c$c.exit" 2>/dev/null)"; done
+    [ $CTM = 0 ] || printf '; the server: CPU (user, system) %s in %d s, %s' "$(tail -1 "$d/server.times")" "$SECS" \
+        "$(grep -a -o 'peak working set [0-9.]* MB' "$d/server.log" | tail -1)"
     echo
 done

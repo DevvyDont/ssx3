@@ -48,6 +48,7 @@ extern "C" unsigned long long PlatNetNowNs(void);  // host/plat/udp.h: the monot
 namespace {
 
 const double kHoldMs = 2500.0;  ///< the screen's shortest showing (from its first frame)
+const double kHoldCareerMs = 6000.0;    ///< round K15: an online career's event: its medals and cash are only here
 const double kInMs = 250.0;     ///< its fade in over the black the race left
 const double kCrossMs = 700.0;  ///< its dissolve over the hub's page
 
@@ -211,7 +212,8 @@ void Card(int k, const PcUiRect& r, float in)
     PcUiText(r.x + 33.0f, r.y + 0.5f * ch - 0.5f * ns - 4.0f, ns, PcUiAlpha(numInk, a), num,
              kPcUiAlignCentre | kPcUiBold | kPcUiShadow);
     PcUiRect pic = {r.x + 60.0f, r.y, 2.0f * ch, ch};
-    PcHubUiPortrait(pic, ai ? (row.character >= 0 ? row.character : -1) : gRet.desc.slot[row.rider].character, false,
+    PcHubUiPortrait(pic, ai ? (row.character >= 0 && !row.guest[0] ? row.character : -1)
+                            : gRet.desc.slot[row.rider].character, false,
                     a);
     float x = pic.x + pic.w + 20.0f, right = r.x + r.w - 24.0f, y = r.y + 0.5f * ch;
     float nameS = 28.0f * s, subS = 20.0f, resS = 34.0f * s;
@@ -227,7 +229,8 @@ void Card(int k, const PcUiRect& r, float in)
     if (row.autoRode && !ai)
         PcHubUiBadge(bx, by, "AUTO", 0xFFFF8CB1u, 0xFF330F1Au, a);
     int c = row.character >= 0 ? row.character : ai ? -1 : gRet.desc.slot[row.rider].character;
-    PcUiText(x, top + nameS * 1.15f, subS, PcUiAlpha(kPcUiMuted, a), c >= 0 ? PcHubCharacterName(c) : "AI", 0);
+    PcUiText(x, top + nameS * 1.15f, subS, PcUiAlpha(kPcUiMuted, a),
+             row.guest[0] ? row.guest : c >= 0 ? PcHubCharacterName(c) : "AI", 0);
     char res[32];
     Result(row, res, sizeof res);
     bool dnf = !strcmp(res, "DNF");
@@ -289,8 +292,11 @@ void Panel(const PcUiRect& p, float in)
                 3.0f);
     }
     const PcHubMatch& m = PcHubGetMatch();
-    bool hub = m.known && PcHubEnabled() && !gRet.replay;   // (round RW: a replay's course, not the lobby's match)
-    const char* track = hub && m.track.title[0] ? m.track.title : PcHubLoadTrackName(d);
+    const bool career = d.ctm.on && !gRet.replay;           // round K15: a career's place, never the last match's
+    bool hub = m.known && PcHubEnabled() && !gRet.replay && !career;    // (round RW: a replay's course, not the
+                                                                        // lobby's match)
+    const char* track = career ? PcHubCtmPlaceName(d.location) : hub && m.track.title[0] ? m.track.title
+                        : PcHubLoadTrackName(d);
     float tx = x + art + (narrow ? 16.0f : 24.0f), tw = p.x + p.w - pad - tx, ty = y + 4.0f;
     const char* pack = (hub ? m.track.pack >= 0 : d.track.on != 0) ? "Track Packs" : "SSX 3";
     float cw = PcUiTextWidth(17.0f, pack) + 20.0f;
@@ -355,9 +361,14 @@ void Panel(const PcUiRect& p, float in)
     // after the first one it usually comes in after this screen has left, so the match's vote says so too)
     bool voted = m.known && m.ballot.known && m.id == PcHubGetRace().raceId;
     if (gRet.step == kShown || !gRet.back)
-        gRet.back = gRet.replay ? PcHubWatchBackText() : !PcHubRaceReturning() ? "Back to the menus"
+        gRet.back = gRet.replay ? PcHubWatchBackText() : gRet.desc.ctm.on ? "Back to the mountain"
+                    : !PcHubRaceReturning() ? "Back to the menus"
                     : PcHubGetLobby().state != kPcHubLobbyNone || voted ? "Back to the lobby" : "Back to the hub";
-    PcUiText(x, by, narrow ? 44.0f : 52.0f, PcUiAlpha(kPcUiWhite, in), gRet.back, kPcUiBold | kPcUiShadow);
+    float bs = narrow ? 44.0f : 52.0f;
+    const float bw = PcUiTextWidth(bs, gRet.back), room = 0.97f * (p.w - 2.0f * pad);
+    if (bw > room)
+        bs *= room / bw;                        // round K15: "Back to the mountain" on a narrow panel
+    PcUiText(x, by, bs, PcUiAlpha(kPcUiWhite, in), gRet.back, kPcUiBold | kPcUiShadow);
 }
 
 /** The frame: the backdrop, the plate, the cards, the panel (pc/hub/hubload.cpp's layout). */
@@ -449,11 +460,11 @@ extern "C" int PcHook_fe_load_hold(struct cLoadScreen* screen)
     if (gRet.step != kShown || !screen || screen != gRet.feLoad)
         return 0;
     gRet.loaded = true;
-    double ms = MsSince(gRet.openNs);
-    if (ms < kHoldMs) {
+    double ms = MsSince(gRet.openNs), hold = gRet.desc.ctm.on && !gRet.replay ? kHoldCareerMs : kHoldMs;
+    if (ms < hold) {
         if (!gRet.holdSaid)
             HostLog("hub", "back to the menus: the front end is loaded %.2f s after the results' first frame: held "
-                    "to %.1f s", ms / 1000.0, kHoldMs / 1000.0);
+                    "to %.1f s", ms / 1000.0, hold / 1000.0);
         gRet.holdSaid = true;
         return 1;
     }

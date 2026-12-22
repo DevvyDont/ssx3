@@ -881,6 +881,8 @@ extern "C" void PcCtmMissionRider(struct cRider* rider)
     sC.worldCtx = 0xFFFFFFFFu;
 }
 
+extern "C" unsigned int PcCtmWorldMissionOf(int rider, int nth);        // pc/ctm/world.cpp (round K15)
+
 extern "C" void PcCtmMissionTickEnd(struct cGame* game)
 {
     (void)game;
@@ -901,6 +903,13 @@ extern "C" void PcCtmMissionTickEnd(struct cGame* game)
     for (int i = 0; i < sC.offerTests; i++)    // a test: a trigger's offer to a rider (its bank's menu entry)
         if (sC.offerTest[i][1] == Tick()) {
             const int b = sC.offerTest[i][0];
+            if (sC.offerTest[i][2] < 1000) {    // (round K15: the N-th open to the rider at its location)
+                int nth = sC.offerTest[i][2];
+                unsigned int id = 0;
+                for (int k = 1; nth > 0 && (id = PcCtmWorldMissionOf(b, k)) != 0; k++)
+                    nth -= Question(kMissionCmd_IsShowIcon, id, b) != 0;
+                sC.offerTest[i][2] = (int)id;
+            }
             SwitchTo(b);
             if (First())
                 HostLog("ctm", "SSX3_CTM_COOP_OFFER: Big Challenge %u offered to rider %d at tick %d (a test)",

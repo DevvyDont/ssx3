@@ -48,6 +48,7 @@
 #include "render/font.h"
 #include "render/graphicsman.h"
 #include "ui/uistate.h"
+#include "ui/uitext.h"
 #pragma clang diagnostic pop
 
 #include "../../host/plat/hostlog.h"
@@ -418,6 +419,14 @@ const char* HeatName(int heat)
     return heat >= 3 ? "Final" : heat == 2 ? "Heat 2" : "Heat 1";
 }
 
+/** The duo's medal's word (0: none); round K15: a platinum in both careers reads so (it was "Gold" over the two). */
+const char* DuoMedal(const PcCtmCoopResult& r)
+{
+    if (r.duoMedal < 0 || r.duoMedal > 2)
+        return 0;
+    return r.medal[0] == r.medal[1] && MedalWord(r.medal[0]) ? MedalWord(r.medal[0]) : MedalWord(r.duoMedal + 1);
+}
+
 /**
  * The event's end in three lines (the duo's medal; each career's place, medal and cash: K11's numbers from
  * PcCtmEventCoopResult, any event kind) once the event's last heat is over and its end confirmed. @return 3, 0: none
@@ -429,7 +438,7 @@ int EndLines(char l[3][72])
         return 0;
     sEnd = r;                                   // (the results screen's, after the race: PcCtmCoopEndSummary)
     sEndValid = 1;
-    const char* medal = r.duoMedal >= 0 && r.duoMedal < 3 ? MedalWord(r.duoMedal + 1) : 0;
+    const char* medal = DuoMedal(r);
     if (r.kind == kPcCtmCoopResultDuel)         // round K11b: a duel has no duo medal (each its own, below)
         snprintf(l[0], sizeof l[0], "%s   Duel", HeatName(r.heat));
     else
@@ -602,15 +611,23 @@ extern "C" int PcCtmOutfitText(const unsigned char* rec, int character, char* ou
     return items;
 }
 
+extern "C" int PcCtmCoopHudEnd(void)
+{
+    PcCtmCoopResult r;
+    if (!sEndValid && PcCtmEventCoopResult(&r) && r.last && r.over) {
+        sEnd = r;
+        sEndValid = 1;
+    }
+    return sEndValid;
+}
+
 extern "C" int PcCtmCoopEndSummary(char* duo, int duoSize, int place[2], char medal[2][16],
                                    unsigned int cash[2])
 {
-    PcCtmCoopResult r;
-    if (sEndValid)
-        r = sEnd;
-    else if (!PcCtmEventCoopResult(&r) || !r.last || !r.over)
+    if (!PcCtmCoopHudEnd())
         return 0;
-    const char* d = r.duoMedal >= 0 && r.duoMedal < 3 ? MedalWord(r.duoMedal + 1) : 0;
+    const PcCtmCoopResult& r = sEnd;
+    const char* d = DuoMedal(r);
     snprintf(duo, (size_t)duoSize, "%s", r.kind == kPcCtmCoopResultDuel ? "Duel" : d ? d : "");  // round K11b
     for (int k = 0; k < 2; k++) {
         place[k] = r.place[k];
@@ -618,6 +635,63 @@ extern "C" int PcCtmCoopEndSummary(char* duo, int duoSize, int place[2], char me
         snprintf(medal[k], sizeof medal[k], "%s", m ? m : "");
         cash[k] = r.cash[k];
     }
+    return 1;
+}
+
+// round K15: the game's results list (cOVState_FINAL_STANDINGS) after a co-op event's end; strings and calls the game's
+extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
+extern "C" void cUIState_hideObjSafe(void* state, char* name);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
+extern char str_gold[], str_silver[], str_bronze[], str_helptext_b[];
+extern char str_kT_HELPCongratWonChal[], str_kT_OVRHELPSorryLose[], str_kT_OVRCongratulationsPlatinum[];
+extern char str_kT_OVRCongratulationsGold[], str_kT_OVRCongratulationsSilver[], str_kT_OVRCongratulationsBronze[];
+
+extern "C" int PcCtmCoopResultsDuo(void)
+{
+    return PcCtmCoopHudEnd() && sEnd.kind == kPcCtmCoopResultFreestyle;
+}
+
+extern "C" int PcCtmCoopResultsOwn(int rider, int* points, int* place)
+{
+    if (rider < 0 || rider > 1 || !PcCtmCoopResultsDuo())
+        return 0;
+    *points = sEnd.own[rider] > 0 ? sEnd.own[rider] : 0;
+    *place = sEnd.place[rider];
+    return 1;
+}
+
+extern "C" int PcCtmCoopResultsRows(int* count)
+{
+    if (!PcCtmCoopHudEnd() || (sEnd.kind != kPcCtmCoopResultRival && sEnd.kind != kPcCtmCoopResultDuel))
+        return 0;
+    *count = sEnd.kind == kPcCtmCoopResultRival ? 4 : 2;    // (the game lists a rival event's two)
+    return 1;
+}
+
+extern "C" int PcCtmCoopResultsScreen(struct cUIState* state)
+{
+    if (!state || !state->mpScreen || !PcCtmCoopHudEnd() || sEnd.kind == kPcCtmCoopResultRun)
+        return 0;
+    const bool rival = sEnd.kind == kPcCtmCoopResultRival, duel = sEnd.kind == kPcCtmCoopResultDuel;
+    if (sEnd.kind == kPcCtmCoopResultFreestyle)
+        return 1;                           // (rider 0's row is the duo's: the game's own medal and line are right)
+    const int view = PcNetViewRider() == 1 ? 1 : 0, medal = sEnd.medal[view];   // (View() is over with the event)
+    char* line = str_kT_OVRHELPSorryLose;
+    if (duel || rival)
+        line = medal == 0 || medal == 1 ? str_kT_HELPCongratWonChal : str_kT_OVRHELPSorryLose;
+    else if (medal >= 0 && medal < 4)
+        line = medal == 0 ? str_kT_OVRCongratulationsPlatinum : medal == 1 ? str_kT_OVRCongratulationsGold
+               : medal == 2 ? str_kT_OVRCongratulationsSilver : str_kT_OVRCongratulationsBronze;
+    if (!duel) {                            // (the medal is the duo's, not a row's)
+        cUIState_hideObjSafe(state, str_gold);
+        cUIState_hideObjSafe(state, str_silver);
+        cUIState_hideObjSafe(state, str_bronze);
+    }
+    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(state->mpScreen, GetHashValue32(str_helptext_b));
+    if (text)
+        text->setUnicodeStringByID(GetHashValue32(line));
+    HostLog("ctm", "co-op: the results list: this rider's medal %s, the duo's rule (its line %s)",
+            MedalWord(medal) ? MedalWord(medal) : "none", line);
     return 1;
 }
 

@@ -706,7 +706,9 @@ struct Client : public PcHubSink {
     {
         char line[96];
         PcHubCtmInviteSet(from);
-        HostLog("hub", "career: an invite to ride together");
+        HostLog("hub", "career: %s", from && from[0] ? "an invite to ride together" : "the invite was taken back");
+        if (!from || !from[0])
+            return;                                 // (round K15: the partner stopped waiting)
         snprintf(line, sizeof line, "%s: Conquer the Mountain together?", from);
         PcHubToast(line, kPcHubToastSocial, kPcUiToneInfo, 0, "career");
     }
@@ -727,6 +729,8 @@ struct Client : public PcHubSink {
         PcHubCtmHeard(s);               // (the hand-off keeps the token: pc/hub/hubctm.cpp)
         ctm_ = s;
         ctm_.known = true;
+        if (s.state >= kPcHubCtmWaiting && s.state <= kPcHubCtmParked)
+            PcHubCtmInviteSet("");      // (round K15: a session on: the invite is answered)
         memset(ctm_.token, 0, sizeof ctm_.token);
         ctm_.tokenBytes = 0;
         add(kPcHubCtmChanged, 0, 0, 0, s.why);
@@ -1167,6 +1171,21 @@ TestDriver gTest;
 char gTestOpen[40];                 ///< round OL1b: open:NAME, for the lobby (PcHubTestOpen); R3: open:NAME:ARG
 
 } // namespace
+
+/** Round K15 (pc/testctl.cpp): @p steps after the steps still waiting (SSX3_HUB_TEST's form). */
+extern "C" void PcHubTestSteps(const char* steps)
+{
+    static char next[sizeof gTest.steps];
+    if (!gTest.read) {
+        const char* e = getenv("SSX3_HUB_TEST");
+        snprintf(gTest.steps, sizeof gTest.steps, "%s", e ? e : "");
+        gTest.at = gTest.steps[0] ? gTest.steps : 0;
+        gTest.read = true;
+    }
+    snprintf(next, sizeof next, "%s%s%s", gTest.at ? gTest.at : "", gTest.at ? "," : "", steps);
+    memcpy(gTest.steps, next, sizeof gTest.steps);
+    gTest.at = gTest.steps[0] ? gTest.steps : 0;
+}
 
 int PcHubTestNaming(void)
 {

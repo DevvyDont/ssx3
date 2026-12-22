@@ -85,6 +85,8 @@ extern "C" void* cBE_getBE();
 struct cBEInterface;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cBERewardInterface_awardUser(void* self, int profile, int character, int bit);
+void* cBEAggressionInterface_getThis();
+extern "C" void cBEAggressionInterface_applyAggression(void* agg, int rider1, int rider2, int event);
 
 typedef char CheckRecord[sizeof(cBECharProfileDB) == kPcCtmRecordBytes ? 1 : -1];
 typedef char CheckMap[offsetof(cBECharProfileDB, mpBoltsMap) == kPcCtmBoltsMapAt ? 1 : -1];
@@ -108,6 +110,9 @@ enum {
     kBERewardInterface = 13,        ///< cBE_getInterface's reward interface (main/gamemode.cpp raceFinish's)
     kBESaveInterface = 5,           ///< cBE_getInterface's save interface (movie/movieplayer.cpp's)
     kDropGraceMs = 5000,            ///< round K4: an absent human holds the world this long before the drop ends it
+    kDropGraceEventMs = 11000,      ///< round K15: ... an event: longer, as its drop loses the event for everyone in
+                                    ///< it (a client gives its server up after 10 s; the partner's holds for 15:
+                                    ///< pc/net/netgame.cpp kHoldMaxMs)
     kBackMs = 1000,                 ///< round K12: a dropped co-op rider back: the regroup after this long
     kTravelLocations = 22           ///< round K4: a Transport's targets, locations 0-21 (22 is the debug track)
 };
@@ -600,7 +605,7 @@ extern "C" void PcCtmLoad(const PcRaceDesc* d)
     sCfg.skipLocation = d->ctm.skipLocation;
     memset(&sDrop, 0, sizeof sDrop);
     const char* dm = getenv("SSX3_CTM_DROP_MS");        // round K4: the drop's grace (tests)
-    sDrop.graceMs = dm && atoi(dm) > 0 ? atoi(dm) : kDropGraceMs;
+    sDrop.graceMs = dm && atoi(dm) > 0 ? atoi(dm) : d->fr.on ? kDropGraceMs : kDropGraceEventMs;
     const char* db = getenv("SSX3_CTM_DROP_BOT");
     sDrop.bot = db && atoi(db) > 0;
     sCfg.deferredLogged = 0;
@@ -611,7 +616,8 @@ extern "C" void PcCtmLoad(const PcRaceDesc* d)
     sCfg.writer = !PcNetSessionOn() || PcNetIsServer();
     // a test (round K1): SSX3_CTM_AWARD_TEST="tick:award,..." gives the career's rider an award at those segment ticks
     // (cBERewardInterface::awardUser, as an event's end does: its random picks on the career's stream, S12); every
-    // machine of a test sets the same, as a test's ride file
+    // machine of a test sets the same, as a test's ride file. Round K15: award -1: rider 0's grudge
+    // against rider 1
     const char* guard = getenv("SSX3_CTM_GUARD_TEST");  // a test (round K1): the save guards at that tick (Guards)
     sCfg.guardTick = guard && *guard ? (int)strtoul(guard, 0, 10) : -1;
     sCfg.awards = 0;
@@ -678,6 +684,8 @@ extern "C" void PcCtmTickEnd(struct cGame* game)
         return;
     if (!game || !game->AI || PcRaceTick() < 0)
         return;                                 // (from the barrier on: the race layer's first shared tick)
+    if (sSim.startAi < 0 && sCfg.coop)
+        PcCtmPartnerStart(sCfg.location);       // round K15: the partner's record at the start, as the host's
     if (sSim.startAi < 0)
         sSim.startAi = game->AI->AITick;        // (the game's clock, rolled back with the game: the event timer does
     int tick = game->AI->AITick - sSim.startAi; // not run in a free ride)
@@ -691,7 +699,13 @@ extern "C" void PcCtmTickEnd(struct cGame* game)
     if (tick == sCfg.guardTick && !PcRollbackResimulating())
         Guards();
     for (int i = 0; i < sCfg.awards; i++)
-        if (sCfg.award[i][0] == tick && sCfg.slot[0] >= 0) {
+        if (sCfg.award[i][0] == tick && sCfg.slot[0] >= 0 && sCfg.award[i][1] == -1) {
+            if (!PcRollbackResimulating())
+                HostLog("ctm", "SSX3_CTM_AWARD_TEST: rider 1 knocks rider 0 down four times at segment tick %d (a test "
+                        "of the grudge message, an evening's bumps)", tick);
+            for (int k = 0; k < 4; k++)             // (round K15: 24 points: the message is sure to come)
+                cBEAggressionInterface_applyAggression(cBEAggressionInterface_getThis(), 0, 1, kAGG_BERTUZZI);
+        } else if (sCfg.award[i][0] == tick && sCfg.slot[0] >= 0) {
             if (!PcRollbackResimulating())
                 HostLog("ctm", "SSX3_CTM_AWARD_TEST: award %d to slot %d's character %d at segment tick %d (a test)",
                         sCfg.award[i][1], sCfg.slot[0], sCfg.character[0], tick);
@@ -723,6 +737,7 @@ extern "C" void PcCtmSegmentEnd(const char* why)
         return;
     sCfg.ended = 1;
     sSim.seq++;
+    PcCtmCoopHudEnd();                          // round K15: a co-op event's end kept for the results (coophud.cpp)
     PcCtmEventEnd();                            // round K3: an event segment's outcome (event.cpp; logged)
     why = PcCtmEventWhy(why);
     for (int p = 0; p < kCareers; p++)
@@ -813,8 +828,13 @@ extern "C" void PcHook_career_rand(int profile, int on)
         return;
     if (sSim.cur < 0)
         return;
-    memcpy(sSim.stream[sSim.cur], BXrandom, sizeof sSim.saved);
+    const int drew = memcmp(sSim.stream[sSim.cur], BXrandom, sizeof sSim.saved) != 0;   // (round K15: a message's hook
+    memcpy(sSim.stream[sSim.cur], BXrandom, sizeof sSim.saved);                         // may draw nothing)
     memcpy(BXrandom, sSim.saved, sizeof sSim.saved);
+    if (!drew) {
+        sSim.cur = -1;
+        return;
+    }
     sSim.draws[sSim.cur]++;
     if (!PcRollbackResimulating() && ++sCfg.randLogs <= 20)
         HostLog("ctm", "a reward draw for profile %d on its career's stream (%u this segment, segment tick %d)",
@@ -869,8 +889,9 @@ extern "C" int PcHook_career_preview(int mission)
 
 namespace {
 
-/** The segment ends now, between ticks (the server; no tick runs any more): its boundary, the end commit, the exit. */
-void EndNow(int kind, const char* what)
+/** The segment ends now, between ticks (the server; no tick runs any more): its boundary, the end commit, the exit.
+ *  @param arg an event's argument in the hub's line (round K15: a drop's absent slots, a bit each) */
+void EndNow(int kind, const char* what, int arg = 0)
 {
     sDrop.done = 1;
     if (PcCtmWorldOn()) {
@@ -882,8 +903,8 @@ void EndNow(int kind, const char* what)
     snprintf(why, sizeof why, "boundary: %s in the event at location %d", what, sCfg.location);
     const int ai = SSXApp && SSXApp->Game && SSXApp->Game->AI ? SSXApp->Game->AI->AITick : -1;
     // the hub's line (as world.cpp's): the kind, its argument, the location, the ticks
-    HostLog("ctm", "boundary %s arg 0 location %d ai_tick %d race_tick %d", kind >= 0 && kind <= kPcCtmBoundaryHub
-            ? kName[kind] : "none", sCfg.location, ai, PcRaceTick());
+    HostLog("ctm", "boundary %s arg %d location %d ai_tick %d race_tick %d", kind >= 0 && kind <= kPcCtmBoundaryHub
+            ? kName[kind] : "none", arg, sCfg.location, ai, PcRaceTick());
     PcCtmSegmentEnd(why);                   // (an event's reason: event.cpp's "a quit in heat N")
     PcRaceSessionOver(why);
 }
@@ -1021,7 +1042,11 @@ extern "C" int PcCtmDropHold(void)
     if ((st & 2) || now - sDrop.since >= (unsigned long long)sDrop.graceMs * 1000000ull) {
         HostLog("ctm", "slot %d %s: the segment commits at race tick %d and ends (the solo drop: CTM3_TECH.md 5.6)",
                 who, st & 2 ? "is on the server's bot" : "did not come back", PcRaceTick());
-        EndNow(kPcCtmBoundaryDrop, "the rider dropped");
+        int gone = 0;                       // round K15: whose absence: the hub lets a co-op partner ride on
+        for (int k = 0; k < kCareers; k++)
+            if (sCfg.slot[k] >= 0 && PcNetServerSlotState(sCfg.slot[k]))
+                gone |= 1 << sCfg.slot[k];
+        EndNow(kPcCtmBoundaryDrop, "the rider dropped", gone);
     }
     return 1;
 }

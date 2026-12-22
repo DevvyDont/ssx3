@@ -899,8 +899,9 @@ PC_HOOK_DECL(music_active_songs, (struct cMusicSys* music));
 PC_HOOK_DECL_INT(music_ramp, (struct cSSXAudio* audio));
 /* An online career segment (round K1, pc/ctm/ctm.cpp; docs/online/CTM3_TECH.md 8.1). career_rand
  * (cBERewardInterface's three random picks: getRandomUnownedPeakBolt, getRandomUnownedAwardBolt,
- * getRandomLockedRewardIndex): with @p on 1 a draw for @p profile begins, with 0 it ends; between the two that
- * profile's career stream stands in for BXrandom (the presentation's), as script_cast's (S12). career_save
+ * getRandomLockedRewardIndex; round K15: the messages' picks and variants too, which the career's record keeps:
+ * queueMessage, queueAggressionMessage): with @p on 1 a draw for @p profile begins, with 0 it ends; between the two
+ * that profile's career stream stands in for BXrandom (the presentation's), as script_cast's (S12). career_save
  * (cBESaveInterface::generateSaveProfile with the profile, generateSaveGame with -1): nonzero with *@p out the save
  * built from the player's own tables in a host buffer, no game heap and no interface touched (S14: the card never
  * gets online data); career_load (loadSaveProfile, loadSaveGame with -1): nonzero refuses the load (the career's
@@ -1003,10 +1004,16 @@ PC_HOOK_DECL_INT(career_difficulty, (int which, short* level));
  * score). career_coop_podium (cGMBigAirHandler::fillScoreTable, last): the simulated scores doubled (the bars of the
  * duo's score), no simulated rider named as the partner. career_coop_rivals (cGMRivalTimeHandler::init,
  * cGMRivalPointHandler::init, last): the co-op line-up (the humans, the rival pair or a stand-in; none in a duel).
- * All inert outside a co-op career event. */
+ * career_coop_total (cOVStateHUD1P::renderFinishMessage; round K15): *@p value the duo's score for the partner's finish
+ * banner in co-op Freestyle (rider 1's column is a simulated score). career_coop_rider (onCreateScreen of
+ * cOVState_RACE_FINISHOV, cOVState_BASSSP_QUAL_FINISHOV and cOVState_PEAKCHAL_RESULTS; round K15): *@p rider the rider
+ * whose place and result the finish overlay shows: the partner's own on its screen (a Race, a rival event, a peak run;
+ * Freestyle's is the duo's). All inert outside a co-op career event. */
 struct cGMBigAirHandler;
 PC_HOOK_DECL_INT(career_coop_event_finish, (int idx));
 PC_HOOK_DECL(career_coop_score, (int idx, unsigned int* score));
+PC_HOOK_DECL(career_coop_total, (int idx, int* value));
+PC_HOOK_DECL(career_coop_rider, (int* rider));
 PC_HOOK_DECL(career_coop_podium, (struct cGMBigAirHandler* handler));
 PC_HOOK_DECL(career_coop_rivals, (struct cGameModeMan* gm));
 #else /* the PS2 build */

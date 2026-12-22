@@ -2105,6 +2105,7 @@ void cOVStateHUD1P::renderFinishMessage(int elems, int* rider, int x, int flag)
         cBeing& being = *panelRider;
         int k = being.getAIIndex();
         int val = cGameModeMan_uiFinalScores[k];
+        PC_HOOK(career_coop_total, k, &val); // PC: co-op Freestyle: the duo's score on either screen (pc/ctm)
         if (gameMode == kGAMEMODE_RACE || gameMode == kGAMEMODE_TIMECHALLENGE) {
             int t = (int)((float)val * 0.01666666753590107f);
             int rem = t % 3600;

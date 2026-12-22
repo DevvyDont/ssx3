@@ -272,7 +272,8 @@ void Leave(bool send)
                                                                                : "left: nothing changed");
     }
     if (mode == kModeLodge)
-        engine->mStateStack.push(PcHubNewCareer(engine));
+        PcHubGo(static_cast<cUIState*>(engine->mStateStack.mStack.first()), PcHubNewCareer(engine));   // (from the
+                                            // lodge's screen, its "TransitionOut" played: round K15)
 }
 
 /**
@@ -329,7 +330,8 @@ int Pin(cUIEngine* engine, int mode, const PcCtmCareer* c, const char* base, int
 /**
  * SSX3_CTM_LODGE_TEST (a test): steps on the scratch record through the game's own calls behind the store's checks
  * (PcCtmShopApply, as the job applies them): "attr:A:N" N points of attribute A, "buy:ID", "wear:ID" (put on as the
- * equip screen does: what it replaces comes off), then Return to Game ("quit": Quit instead). Comma separated.
+ * equip screen does: what it replaces comes off), "first" (round K15: buy and wear the store's first item the money
+ * buys), then Return to Game ("quit": Quit instead). Comma separated.
  */
 void TestSteps(const char* t)
 {
@@ -344,7 +346,11 @@ void TestSteps(const char* t)
         int a = 0, n = 0;
         if (sscanf(q, "attr:%d:%d", &a, &n) == 2 && a >= 0 && a < 7 && n > 0)
             o.points[a] += n;
-        else if (!strncmp(q, "buy:", 4) && o.numBuy < kPcCtmShopBuyMax)
+        else if (!strncmp(q, "first", 5)) {     // round K15: the first item the money buys, worn
+            const int id = PcCtmShopFirst(&cBELibrary_profileLib[0][gL.character], gL.character);
+            if (id >= 0 && wear < 8)
+                o.buy[o.numBuy++] = wears[wear++] = id;
+        } else if (!strncmp(q, "buy:", 4) && o.numBuy < kPcCtmShopBuyMax)
             o.buy[o.numBuy++] = atoi(q + 4);
         else if (!strncmp(q, "wear:", 5) && wear < 8)
             wears[wear++] = atoi(q + 5);
@@ -461,15 +467,17 @@ extern "C" int PcHook_ctm_lodge(struct cFEStateLodge* state, struct cUIThing* wi
     }
 }
 
-/** ctm_lodge_item (cFEStateLodge::onWidgetCreate, last): the online lodge hides Music and Save Game (round K7: Rider
- *  Details shows: its uber tricks and cheat characters go in the order). */
+/** ctm_lodge_item (cFEStateLodge::onWidgetCreate, last): the online lodge hides Music, Save Game and Quit (round K7:
+ *  Rider Details shows: its uber tricks and cheat characters go in the order). */
 extern "C" void PcHook_ctm_lodge_item(struct cFEStateLodge* state, struct cUIThing* widget)
 {
     (void)state;
     if (!gL.on || !widget)
         return;
     const int h = widget->mHashName;
-    if (h == GetHashValue32("option_5") || h == GetHashValue32("option_5b")) {
+    // round K15: Quit too ("Quit out to Title screen."): online it left without the order, so what was bought in this
+    // visit was gone; Return to Game is the way out
+    if (h == GetHashValue32("option_5") || h == GetHashValue32("option_5b") || h == GetHashValue32("option_6")) {
         widget->setStatic(1);
         widget->setVisible(0);
     }
@@ -547,4 +555,19 @@ void PcHubOnlineCustomizeLeave(void)
         HostLog("hub", "customize: test steps \"%s\" applied", t);
     }
     Leave(true);
+}
+
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
+
+/** Round K15 (pc/testctl.cpp's states): the front end's state stack, in the log. */
+extern "C" void PcHubTestStates(void)
+{
+    cUIEngine* ui = SSXApp && SSXApp->RealFE ? SSXApp->RealFE->mpUI : 0;
+    int k = 0;
+    for (cListNode* n = ui ? ui->mStateStack.mStack.first() : 0; n && !cListNode_isSentinel(n); n = n->mpNext) {
+        const cUIState* s = static_cast<const cUIState*>(n);
+        HostLog("test", "state %d: hash %#x, mode %d, %s, %s, screen %s", k++, (unsigned)s->mHashName,
+                (int)s->mAttrBits.mMode, s->mAttrBits.mEnabled ? "on" : "off",
+                s->mAttrBits.mVisible ? "shown" : "hidden", s->mpScreen ? "yes" : "none");
+    }
 }

@@ -778,7 +778,10 @@ struct PcHubRecordRow {
     int value;                  ///< ms (a time board) or points
     bool you;                   ///< the viewer's row
     bool showoff;               ///< round LE: a Showoff's run (`format` showoff): the view's "1v1" tag
+    signed char career;         ///< round K15: an online career's run (PcHubRunCareerKind; a hub with CTM)
 };
+/** Round K15: whose run it was: an open event's, a solo online career's, a co-op career's. */
+enum PcHubRunCareerKind { kPcHubRunOpen = 0, kPcHubRunCareer, kPcHubRunCoop };
 /** GET /v1/records/{board}?limit=10&around=me: its top 10, the rows around yours, and yours. */
 struct PcHubBoard {
     char id[kPcHubBoardIdMax];
@@ -1115,6 +1118,7 @@ struct PcHubCareer {
     bool has;                   ///< a career exists (null before the first session)
     int seq;                    ///< its commits
     char hash[65];              ///< its hash (the career file's name)
+    int rider;                  ///< round K15: the character it last rode (-1: none yet): the page starts on it
     int completion[kPcHubCharacters];   ///< each character's completion in tenths of a percent (-1: not known)
     bool making;                ///< round K7: the hub makes the career (POST /v1/me/career)
     int equipId;                ///< round K7: the last equip order (Customize; 0: none)
@@ -1144,6 +1148,7 @@ struct PcHubCtm {
     // its segment
     int number;                 ///< 1, 2, ... (0: none yet)
     int kind;                   ///< PcHubCtmKind
+    int event;                  ///< round K15: an event segment's game event when a backcountry's (4-11), else 0
     int location, start;        ///< where it rides (start -1: the game's; -2: a course's bottom)
     bool live;                  ///< the segment's server listens: server, slot, token below
     char segCareer[65];         ///< the career the segment started from (its descriptor's; co-op: slot 0's)
@@ -1157,8 +1162,9 @@ struct PcHubCtm {
     int boundaryLocation;
     char result[100];           ///< an event's outcome (the server's "event over" line)
     // parked
-    int nextKind, nextLocation, nextStart;
+    int nextKind, nextEvent, nextLocation, nextStart;
     char why[100];
+    char note[40];              ///< round K15: why it is parked, for the player ("Connection lost"; "": none)
     // round K6: parked at a station (the world scripts' UserSelect: 4 a lodge's door, 3 a station's DJ; HUB.md 75)
     int stationLocation;        ///< -1: not at a station
     int stationArg;
@@ -1879,6 +1885,9 @@ int PcHubCtmStart(int character);
 int PcHubCtmStartTogether(int character);
 /** Round K12: the party rider whose career.invite came last ("": none). */
 const char* PcHubCtmInviteFrom(void);
+/** Round K15: a career's place (0-21, the stations too) and its event's name (@p event 0: the course's; 4-11). */
+const char* PcHubCtmPlaceName(int location);
+const char* PcHubCtmEventName(int location, int event);
 /** POST /v1/career/session/continue. @return the request id */
 int PcHubCtmContinue(void);
 /** Round K5 (a test: SSX3_HUB_TEST ctm:continue:LOC): Continue at location @p location (-1: the hub's next). */
