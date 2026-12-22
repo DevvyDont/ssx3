@@ -6,6 +6,7 @@
 
 #include "ai/ai.h"
 #include "ai/rider.h"
+#include "ai/riderhandler.h"
 #include "be/beintnewrace.h"
 #include "input/inputpad.h"
 #include "main/game.h"
@@ -212,8 +213,9 @@ extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v)
     if (ground && b.jump == 0 && PcTracksBotJump(r))
         v[10] = 1.0f;       // round TF2: held on the ground through an imported course's jump zone, the ollie at its
                             // end (aipath.cpp); never over the unstick jump above, whose release is its ollie
-    if (run && b.fall > 0 && b.fall % 60 < 20)
-        v[10] = 1.0f;       // round MR2: stuck in a Marathon run (a rail it stopped on, a hollow): a jump each second
+    if ((run || (ms == MS_Railslide && sp2 < 800.0f * 800.0f)) && b.fall > 0 && b.fall % 60 < 20)
+        v[10] = 1.0f;       // round MR2: stuck in a Marathon run (a rail it stopped on, a hollow): a jump each second;
+                            // round DR1: slow on a rail anywhere (Tricky's Elysium Alps: to and fro in a cable's dip)
     if (ground) {
         v[20] = lx < 0 ? -lx : 0.0f;                    // the left stick: x-, x+, y- (up: forward, the tuck)
         v[21] = lx > 0 ? lx : 0.0f;

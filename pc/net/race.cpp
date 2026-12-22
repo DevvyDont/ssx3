@@ -109,6 +109,7 @@ extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes
 extern "C" int setenv(const char* name, const char* value, int overwrite);
 extern "C" int atoi(const char* s);
 extern "C" void PcNetLogKeep(int ticks);       // pc/net/netgame.cpp (round K2)
+extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v);  // pc/net/netglue.cpp
 extern "C" int PcNetSessionOn(void);           // pc/net/netgame.cpp (round K5)
 extern "C" double strtod(const char* s, char** end);
 extern "C" void* malloc(unsigned int n);
@@ -3749,6 +3750,38 @@ extern "C" void PcRaceFrameEnd(struct cGame* game)
         LeaveAsked(game);
 }
 
+namespace {
+
+/**
+ * Round DR1: SSX3_RACE_BOTS=1 (offline tests: the bot's sweep over the courses): every human slot rides the input bot
+ * (pc/net/netglue.cpp PcNetGlueBot: the race server's for a player who is gone), the local one too; each finish logged.
+ */
+void TestBots(struct cGame* game, int tick)
+{
+    static const char* const on = getenv("SSX3_RACE_BOTS");
+    static int home;                                    // bit k: slot k's finish is logged
+    if (!on || *on != '1' || tick < 0 || PcRollbackResimulating() || PcNetSessionOn())
+        return;
+    for (int k = 0; k < kHumans && k < game->AI->NumberOfPlayersAllocated; k++) {
+        if (PcRaceGetInput(k, tick, 0))
+            continue;                                   // the tick's sample is already kept
+        PcPadSample smp;
+        memset(&smp, 0, sizeof smp);
+        const cRider* rd = game->AI->Players[k];
+        if (rd->mFinishTime < 0.0f) {
+            home &= ~(1 << k);
+        } else if (!(home >> k & 1)) {
+            home |= 1 << k;
+            HostLog("race", "SSX3_RACE_BOTS: slot %d is home, %d ticks after GO (race tick %d)", k, rd->mFinishTick,
+                    tick);
+        }
+        PcNetGlueBot(game, rd->mAIIndex, smp.v);
+        PcRaceSetInput(k, tick, &smp);
+    }
+}
+
+} // namespace
+
 extern "C" void PcRaceTickInput(struct cGame* game)
 {
     RaceTablesIn();                                             // round G2: a results tick (no-op otherwise)
@@ -3771,6 +3804,7 @@ extern "C" void PcRaceTickInput(struct cGame* game)
     s.curTick = tick;
     PcNetDropInTick(game, tick);                                // round HB: the drop-in's countdown and drop
     PcNetMarathonTestBots(game, tick);                          // round MR: SSX3_MARATHON_BOTS (a test switch)
+    TestBots(game, tick);                                       // round DR1: SSX3_RACE_BOTS (a test switch)
     PcPadSample raw;
     memset(&raw, 0, sizeof raw);
     // Round N3F: until the countdown every human's pad is neutral, whatever a slot's samples hold (this machine's
