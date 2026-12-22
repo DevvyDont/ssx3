@@ -53,8 +53,9 @@ The main goal of this project is to decompile the game code to matching source c
   - [x] Spectators in private lobbies: up to 4 beyond the 6 riders, near-live, with no rating change or match history
     (0.9.6)
 - [ ] **9. Co-op Conquer the Mountain.** Play the career mode online with a friend.
-  *Status: designed, not built yet; planned for the alpha's 0.10.0.*
+  *Status: in progress; built and being tested, not in a release yet. Planned for the alpha's 0.10.0.*
 - [ ] **10. Readability pass 2.** Stricter rules, still byte-identical.
+  *Status: planned for the 0.11.0 updates, after 9.*
   - [ ] The original C++ (mangled) symbol names, so the code links as plain C++ with no glue
   - [ ] Real class declarations with inline accessors in the headers
   - [ ] Plain code instead of matching workarounds
