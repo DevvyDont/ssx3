@@ -610,11 +610,12 @@ float sPadNow[kNetButtons];     ///< the scripted pad as of the last tick asked
  * Reads SSX3_NET_PAD=file (tests: a scripted client): pc/net/race's input format, "tick slot k=v ...", a value holding
  * until changed (tools: the n1a round's ride2in.py). Each session's Open reads it afresh (round H3: a hub process
  * races again; the last race's list went on from its count with no room, past its end into the heap). Round SM: a
- * server reads SSX3_NET_BOT_PAD the same way, its input bot's script (Bot). @param var the variable @return 1 when read
+ * server reads SSX3_NET_BOT_PAD the same way, its input bot's script (Bot). @param var the variable (NULL: none, the
+ * list cleared) @return 1 when read
  */
 int ReadPadScript(const char* var)
 {
-    const char* path = getenv(var);
+    const char* path = var ? getenv(var) : NULL;   // NULL: no script (the list cleared)
     char line[512];
     FILE* f = path && *path ? fopen(path, "r") : 0;
     int cap = 0;
@@ -1490,7 +1491,15 @@ int Open()
         const char* tf = getenv("SSX3_NET_TOKEN");
         uint8_t tok[kSecTokenBytes];
         static char addr[32];       // (g.addr points here)
+#if defined(SSX3_RELEASE_BUILD) && defined(_WIN32)
+        // round AP1's open item: the players' release exe takes no scripted pad (a script could ride onto the
+        // boards); the box's Linux release client keeps it for release_race.sh (tools/online/vps)
+        ReadPadScript(NULL);
+        if (getenv("SSX3_NET_PAD"))
+            fprintf(stderr, "[net] SSX3_NET_PAD: ignored (the Windows release build; a test switch)\n");
+#else
         ReadPadScript("SSX3_NET_PAD");  // here, not in the constructor: the host's memory is set up by now
+#endif
         if (g.hubTokenSet) {        // round H2: the hub's race.ready token (in memory), in place of a file
             memcpy(tok, g.hubToken, sizeof tok);
             PcSecWipe(g.hubToken, sizeof g.hubToken);
