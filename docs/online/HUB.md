@@ -5803,3 +5803,40 @@ segments; an event segment's drop is K12's park and regroup; solo, races, Free R
   game memory, bounded to its own rollback set; the career record and boards stay the server's (CTM3_TECH.md 3).
 - **Tests:** the career self-test's K12b part (the drop's park, the Continue's same token and no regroup, the unpark
   line, the commits in pairs again, the chain whole); K12's regroup part runs with the join off.
+
+## 86. K11b: online Conquer the Mountain in co-op, Freestyle, rivals and peak runs (round K11b, 2026-12-21; CTM3_DESIGN.md 3, 4, 8, CTM3_TECH.md 11)
+
+A co-op career session's other events: the Freestyle events (Slopestyle, Big Air, Super Pipe), the rival events and
+the peak runs, for both riders at once, each career paid by its own record. Behind the hub's CTM switch like the
+rest of CTM; solo sessions, co-op Races (K11) and the world are unchanged.
+
+- **The flow:** a co-op world's gate at a Freestyle course, and the vote's Transport to a Freestyle event, now start
+  that course's event segment for both (they went to the world there). The vote's Transport to a backcountry event
+  (start 244-251, K3e) starts that event's segment for both: the server refused it first when the host's record has
+  it locked ("Event locked" on the proposer's screen, the world rides on); the partner's record locked is carried
+  (the host's mountain). After the event both go on as in solo (a rival event: its backcountry; a run: where it left
+  the host, from start -2; a missed run again from the top, up to 8 in a row).
+- **The segments:** `career 2`, no `freeride`, both careers (`career_rec 0`, `career_rec 1`), slot 1 the partner
+  (`ctrl 1`, `flags 0x03`). A Freestyle event: its mode and event, `humans 2`, `ai 0`, `riders 2` (the handler's five
+  simulated scores, doubled by the game). A rival event: `mode 5` / `6`, `event 4` / `5`, `humans 2`, slots 2-3 the
+  peak's rival pair's members neither player rides (pair order), a stand-in for a partner who is one of the pair
+  (`ctm_coop_rivals`: a character neither player's nor the pair's, drawn from the segment's seed): `ai 2`, `riders 4`;
+  both players the pair (Mac and Griff, Nate and Zoe, Psymon and Elise): the duel, `ai 0`, `riders 2`. A run: `mode
+  5` / `6`, `event 6`-`11`, `humans 2`, `ai 0`, `riders 2`, from its peak's backcountry. The server checks each
+  (pc/ctm/event_trick.cpp and event_peak.cpp's descriptor checks).
+- **The lines:** a co-op Freestyle heat's line names slots 0-1 as the players (each its own score, the duo's place)
+  and slots 2-6 as the doubled simulated scores; the head's `score` is the host's own. A rival event's and a run's as
+  K3e's, both players in slots 0-1. The end line carries `medal X` (the host's) and `partner medal Y`.
+- **The records** (`ctm_record_event`): the race of kind `ctm` with both players (read Co-op); each player's heats
+  ridden (its own score or time) as runs on the course's board, as solo; the AI rows the line's (a Freestyle event's
+  five simulated scores, a rival event's two, none in the duel or a run); each career its own medal.
+- **Functions touched** (tools/online/hub_stub.py): `ctm_event_course` (co-op Freestyle has its segment),
+  `ctm_coop_rivals` (new), `CtmSegment.__init__` and `descriptor` (the co-op event's kind), `CtmSession.after` (the
+  co-op Transport to a backcountry event), `ctm_record_event` (the AI count); the fake server's co-op rival event and
+  world Transport; the self-tests.
+- **Tests:** `ctm_peak_self_test` (the co-op routing: a Transport to a rival event, a gate and a Transport at a
+  Freestyle course, a run from the wrong backcountry; each co-op descriptor: Big Air, the pair, the stand-in, the duel
+  at two peaks, a points run; the co-op Race's descriptor as K11's; a co-op Freestyle heat's line), the career
+  self-test's K11b part (a co-op session's Transport to Peak 1's rival time: its 2v2 descriptor with Griff and a
+  stand-in, both end commits, each career paid its own), the boards self-test's co-op Freestyle event (its race,
+  two humans and five AI, both players' runs on the course's board, each career's medal); the other suites unchanged.
