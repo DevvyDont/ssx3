@@ -713,6 +713,7 @@ proves the trusted pipeline end to end; co-op builds on it.
 | K13b | **Done (2026-12-21):** the loading screen's polish (fork pc/hub/hubload.cpp, hubctm.cpp): a career segment's panel names its place from the game's location table (the stations too: "Green Base Station", not "Track"; never the lobby's last match) with its own course picture, or no picture box where the place has none (the five stations: the game's own load screen shows location 0's there), the text taking the room; a world segment's HUD (and the radio's song card) is not drawn under the screen's dissolve into the ride (the UI pass off for those frames, as pc/net/dropin.cpp's held frames); no tip about the career being saved on the server (concise UI text) and co-op segments without the solo-only tips (the pause, the medal); "1 collectible". The partner on the pause map: not built (TODO.md (private notes): not small) | Linux frames before and after (4:3: the software back end has no other shape); Windows 16:9 and 4:3 before only (Defender quarantined the K13b dev exe); hashes and commits unchanged against K13 (~/ssx-scratch-backup/k13b/final/REPORT.md) |
 | K14 | **Done (2026-12-21):** polish (fork pc/ctm/event.cpp, world.cpp, pc/net/marathon.cpp, freeride.cpp, pause.cpp; one `PC_HOOK` line in src/fe/ovstatemap.cpp; tools/online/hub_stub.py; HUB.md 87): **the partner's messages** in its own record: the co-op ranking runs the partner's processRiderRanking as rider 0 (the race table's slots 0 and the partner's swapped around the call, `PartnerAsRiderZero`), so its rival challenges, result and foreshadow messages, message flags, the rival locks and the played checks are its own (K11's Races and K11b's kinds alike); **every location's paths** in a world segment (Marathon's per-location path systems, MR, in a "world" mode: each rider rides the system of the location it rides, rider 0's between the riders' passes, as the offline swap) and **Session points** per rider (the pause menu's Session as offline; the map's Yes a career command stamped at a tick, that rider put at the point of its location's paths, its challenge failed; no partial restart); **a lost final ends the event** as offline (Races and Freestyle, solo and the duo's: no medal, back to the mountain; the next entry starts at heat 1); **`bFirstTimeWorldCircuit`** from the record (cleared at a location change, per rider, at a Transport to another location or a backcountry, and at an event's end, as the offline SectionLoad and PostEvent states; the hub's first segment at Happiness for a first-time character, as fereal.cpp) | each against the offline rules from the same record where they apply (the records with career_rec); loopbacks with scripted input 0 bad hashes; inputlog_check MATCH; Windows = Linux; the hub's self-test: ~/ssx-scratch-backup/k14/final/REPORT.md |
 | K14b | **Done (2026-12-22):** what K14 left unproven: its inputlog_check MISMATCH was the score knob, not the game (the re-run drops the caller's `SSX3_*`): a log now names the test knobs that change its race (`test` line; fork pc/net/inputlog.cpp, netgame.cpp `kTestKnobs`) and inputlog_check refuses it unless `--test-knobs` sets them; knob-free logs of the four event kinds (solo and co-op, Race and Freestyle) MATCH; a Race's lost final ends the event as offline's, solo and co-op, with the hub's next segment; the co-op Race's messages per record; Windows = Linux for co-op events and a co-op world with a Session point; what draws the presentation stream differently between two runs (harmless); a solo Session point's log text (K14b's notes) | the checks themselves: ~/ssx-scratch-backup/k14b/final/REPORT.md |
+| K15 | **Done (2026-12-22):** the rehearsal: whole co-op sessions through a real hub with real clients (tools/online/ctm_session.py, new; fork pc/testctl.cpp, new: a test's live control of a development client), and what they broke: the career page never handed a segment to the game (the career file "did not come"), an invited party member could not open the mode, Back / the lodge / the sign-in froze the page, a hub restart left both players without a session or stuck at Loading, a drop in a co-op event parked the partner too, and a grudge between riders desynced every machine of a segment (K15's notes below; HUB.md 89; the box's private test and load test: OPS.md (private notes) 20) | the scenarios of ctm_session.py, each career's chain compared with every server's commit files after each part; the hub's self-test (K15's part) |
 
 - **K1's notes for K2 on** (fork pc/ctm/ctm.cpp; tests in the report):
   - Built: `PC_HOOK`s `career_rand` (cBERewardInterface's three draws), `career_save` / `career_load`
@@ -1500,6 +1501,53 @@ proves the trusted pipeline end to end; co-op builds on it.
     (`SSX3_RACE_BX_SCRAMBLE=1`) equals the plain run in every simulation column over 34,571 ticks, its end commit
     byte-identical.
   - Small: a solo world's Session point no longer logs that it is co-op's.
+- **K15's notes** (fork tools/online/ctm_session.py, new; pc/testctl.cpp, new; pc/hub/hubctm.cpp, hubplay.cpp, hublodge.cpp,
+  hubload.cpp, hubrecords.cpp, hubhttp.cpp; pc/ctm/ctm.cpp, world.cpp, coopmission.cpp; pc/net/spectate.cpp;
+  tools/online/hub_stub.py; vps/race_load.sh; HUB.md 89; tests in the report):
+  - **Why the rounds before missed it:** K4 to K14b drove the hub's calls from a script and gave each client its segment
+    by environment; the career page's own hand-off had last run in K5 (solo, one career). K9's second career made its
+    loop fetch the file for ever (`SaveFsStat(...) == 0` read as "there"), so from K9 on no segment, solo or co-op,
+    could be ridden from the page. From here on a change to the flow is ridden through ctm_session.py.
+  - **A desync of an evening's length** (the 91-minute run's, in its 25th segment; solo and co-op, since K1): bumps raise
+    one rider's grudge against another (`cBEAggressionInterface::applyAggression`); past 15 points
+    `queueAggressionMessage` draws `BXrand` for whether the rider's message comes and which, and `queueMessage` for its
+    variant. `BXrand` is the presentation's stream (drawn per rendered frame, DETERMINISM.md section 6) and the message
+    lands in the career's record (`mMessages`, `mMessageGroupFlags`), which is in the hash: the server and each client
+    wrote different records. Each client then showed RECONNECTING, tried three snapshots and left for the career page;
+    nothing committed was lost. Both draws come from the career's own stream now (hook `career_rand`, as S12's; it counts
+    a draw only when one was made). Test: scenario `grudge` (`SSX3_CTM_AWARD_TEST=1200:-1`): 2 desyncs without the hooks,
+    none with them.
+  - **The partner's last station:** a segment's start set the last hub and the visited flag in the host's record only (the
+    game's track start does rider 0's), so after a Transport to another station the second player's lodge refused every
+    order (the record's last station was still the old one), and an event's course never counted as
+    visited on that player's own map. Both records get them at the segment's first tick now (`PcCtmPartnerStart`).
+  - **A segment's last ticks:** the server's goodbye comes with its last frames, and a rider past the finish line is
+    drawn a few ticks behind them (SESSION.md, round SR): every second client ended its event there, a quit in heat 2 with the event
+    not decided in its log, so its results had no duo, no medal line and no hub screen (the server's commit
+    was right all along). The client rides the frames it holds first, fast (netgame.cpp `CareerByeRidden`).
+  - **A test build of src/ needs a commit:** host_build.py compiles the game's units from the tree at HEAD, so a hook
+    added to src/ and not committed is not in the exe (`--host-only` never rebuilds them either).
+  - **The front end's rule:** a cFEState leaves only when its screen's "TransitionOut" has played
+    (`cUIState::onLoseTransition` returns 0; the screen's end event moves it on), so a page goes with PcHubGo, never with
+    a bare push. The test control's `states` line shows a page stuck in mode 6.
+  - **A drop in an event:** 11 s of grace there (a client gives its server up after 10 s; the staying client holds for
+    15), the boundary's argument is a bit per absent slot, the hub keeps the partner riding (the world at the course,
+    start -1). The event is lost for both, as before: no heat is kept, no medal.
+  - **A world held for an absent rider** runs on with one frame a tick, and the staying client stood a ring's reach (30
+    ticks) ahead of it by then: it stayed there, and the first correction was past the ring, which the server took for a
+    desync: an event had waited its 8 s for the partner, then ended on the player who had stayed. After a hold of a
+    second or more a career's client now waits until its prediction is back at its cap (netgame.cpp `HeldDeep`). Its
+    screen says "Waiting for NAME" (the card, `PcNetHeldForPartner`); it flickered between RECONNECTING and RECONNECTED,
+    as a holding server speaks once a second and 500 ms of silence counted as a lost link (2 s in a co-op career now).
+  - **After a hub's restart** (its own stop, or killed with its servers as a container ends): the sessions are back,
+    parked; the players press Continue. What a killed hub had not read yet from its servers' folders is stored first.
+    What a race server had not committed is lost with it, at most `--ctm-commit` ticks (18000: five minutes; 3600
+    proposed for the private test: a commit is about 4 KB in the store).
+  - **A Big Challenge's start is seated,** as offline: the player pushes up to go. A test's autopilot waits there
+    (`PcSitStartWaiting` answers for a Free Ride's start only).
+  - Test switches: `SSX3_CTM_COOP_OFFER`'s id under 1000 is the N-th challenge open to that rider at its location;
+    `SSX3_CTM_LODGE_TEST`'s step `first` buys and wears the first item the money buys (this switch and K12's `tick:rider`
+    share the name: the segment reads it at its start, the lodge when it opens).
 - **Before co-op:** K1-K4 and K9. K5-K8 can run beside K9-K10 (other files).
 - **Later:** model B (v2 CTM8, after P4b), a warm server across segments if boundaries feel slow (K0: 3-4 s after
   the server is up, Linux and Windows alike, 2.5 s of it the go's clock sync), re-checking solo logs (b) if the box ever runs short.

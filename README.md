@@ -23,7 +23,8 @@ The main goal of this project is to decompile the game code to matching source c
   drop-in starts on the backcountry. A private alpha of the PC version, **SSX3+**, is running with testers, updated
   through its own launcher.*
 - [ ] **5. Track packs.** Tracks from SSX (2000), SSX Tricky and SSX On Tour, imported from your own discs.
-  - [x] SSX Tricky: all 11 courses (Race, Slopestyle, Free Ride)
+  - [x] SSX Tricky: all 11 courses (Race, Slopestyle, Free Ride; Untracked as a backcountry course and Trick Tutorial
+    as Big Air since 0.9.11)
   - [x] SSX (2000): all 9 courses
   - [x] Track packs online: the game converts your own discs; lobbies race all 20 imported courses, with their own
     leaderboards
@@ -70,8 +71,8 @@ The main goal of this project is to decompile the game code to matching source c
     for two
   - [x] Career and co-op runs marked on the website's leaderboards, with boards there for career progress
   - [x] Gear, uber tricks and cheat characters in online matches earned in the online career
-  - [ ] The last co-op fixes: each player's own career messages, and Session points for each rider
-  - [ ] Career runs marked on the game's own Records page
+  - [x] Each player's own career messages, and Session points for each rider
+  - [x] Career runs marked on the game's own Records page
   - [ ] A load test on the alpha's server
   - [ ] Play-testing by real players, then the 0.10.0 release
 - [ ] **10. Readability pass 2.** Stricter rules, still byte-identical.

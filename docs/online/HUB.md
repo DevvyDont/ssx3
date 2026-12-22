@@ -5965,3 +5965,108 @@ converter writes them): the twin table, the mark and the feature in the game's s
 what is refused; the defaults; an older client's catalogue, mark, refusals and its Free Ride start; the descriptors; the
 boards; the vote's pools (the Tutorial's match too); an older race server's catalogue. Collector's rule: the packs'
 self-test. The races through the hub: MODES_ONLINE.md 29.6.
+
+## 89. K15: whole co-op sessions through a hub (round K15, 2026-12-22; CTM3_TECH.md 11)
+
+Online Conquer the Mountain ridden as two players would: a hub with `--ctm`, its race servers and two real clients that
+sign in, make a party and ride from the game's own menus. Behind the CTM switch like the rest of CTM, except 89.3.
+
+### 89.1 What the hub does now
+
+- **A session outlives the hub.** Each change of a session (who rides which character, where) goes into the store (meta
+  `career_sessions`); at the hub's next start the sessions of the last day are back, parked at their place with "The
+  service restarted": either player's Continue rides on together. Before, both players came back to a career page with
+  no session, no party and no word. Parties and lobbies stay in memory (section 5.2); the party of two comes back with
+  the next segment (below).
+- **Two who ride a co-op segment are a party again** (`ctm_party_again`, at each co-op segment's start): a player gone for
+  more than 30 s had left the party, and after a hub restart there was none, so once one of them quit, neither found
+  "Ride with ..." or "Join ..." again. Nothing for a player who is in a party or a lobby.
+- **Session ids are never used again** (meta `career_next_id`): a client that ran through a hub restart took the new
+  session 1's segments for the ones it had ridden, and waited at "Loading" for good.
+- **Nothing a server committed is lost with the hub** (`ctm_recover`): each segment under way has a meta key
+  (`career_open:RUN`: its accounts, slots, characters and start careers); at the start, the segments the last hub left
+  behind (killed, crashed) are read as a running one's (their log, their `out/` folder) and their commits stored through
+  the same checks: a career never moves back, no commit counts twice. The key goes with the segment's end.
+- **A drop in a co-op event** (the drop's grace in an event is 11 s, a world's stays 5 s: an event's drop costs both
+  players the event): `boundary drop arg MASK` names the absent slots; the player who is left rides on alone in the
+  world at the course, the other's page offers Rejoin. Before, the session parked for both, and Continue then waited
+  a minute at the loading screen for the player who was gone.
+- **Why a session is parked** (`note` in the session JSON, for the player): "Connection lost", "The server stopped",
+  "Paused for 10 minutes", "Your partner left", "The service stopped", "The service restarted".
+- **The segment JSON's `event`** (4-11, a backcountry's event), `GET /v1/me/career`'s `rider` (the character it last
+  rode), a co-op Continue's reply as that player sees it, and Continue waits for either player's lodge or Customize
+  order.
+- **An invite taken back:** a player who stops waiting for the partner (Back on the career page) withdraws the request;
+  the partner gets `career.invite {from: ""}`.
+- **A paused session is no obstacle:** Quick Match, a lobby or an invite taken while the player's session is parked takes
+  the player out of it (the career is stored; a partner keeps the session, solo). It answered 409 `in_session` until
+  End session. A running one still does. Continue answers 409 `busy` while either player is in a lobby or an event.
+- **Connect tokens of a segment live 12 hours** (one hour before: a free ride goes on for longer, and a player whose link
+  was lost comes back with the same token).
+- **The hub's end of a segment that still loads** is an `exit` (nothing to commit): a hub's stop waited 60 s for it.
+- The lodge's "Order complete" goes with the next segment (it stood on every later page of the session).
+- The leavers' rule (MODES_ONLINE.md 30) never acts here: a career descriptor has no `leavers` (the session script checks
+  every segment's log for it).
+- Tests: `--keep-runs` (the race folders of the last run stay, as with `--alpha`), the control line `ctm-env KIND:K=V`
+  (the next segments' server variables; `ctm-env clear`; never with `--alpha`).
+
+### 89.2 The client's career pages
+
+Found broken with the real client (the rounds before drove the hub's calls from a script), fixed:
+
+- **No segment could be ridden from the career page:** the hand-off took the career's file as missing when it
+  was there (`SaveFsStat` gives 1 for a file that exists), fetched it four times and gave up: "Can't reach your session".
+- **A party's member could not open Conquer the Mountain** (the tile followed Create lobby's "the leader picks"), so an
+  invited partner had no way to join. The tile is open to both now and says "NAME is waiting" while an invite waits,
+  "NAME rides on" when the player is away from a co-op session.
+- **Back, Enter the lodge and the lodge's Return left the page standing** with no input: a front-end state goes only once
+  its screen's "TransitionOut" has played, and these pages did not play it.
+- The tile's line arrays were read one entry past their end ("Paused" with whatever followed; a crash with a third line).
+- The page starts on the rider the career last rode (it showed the Riders list's first rider, $0 and no collectibles,
+  after a session with another), shows a new career's level 1 attributes and locked peaks, names each event ("Rival
+  Race", "Slopestyle"; every event read "Race") and the stations, says why a session is parked, and "Can't reach SSX 3
+  Online" while the service does not answer (it stood at the loading text).
+- The lodge has no Quit (it left without the order, so what was bought in that visit was gone).
+- **The hub's results screen after a co-op event** (K13's "THE DUO": the duo's medal, each career's place, medal and cash)
+  never came: a career segment ends with the server's goodbye, and that path kept no standings for it. It comes now
+  (PcRaceSessionOver, PcCtmCoopHudEnd), stays 6 s (2.5 s elsewhere: those numbers are only there), names the career's
+  place, says "Back to the mountain", and lists the two players with their own points after co-op Freestyle.
+- **After an event the career page comes back** (the hub's Play tab came up in between: the next segment was announced
+  while the results still showed, and the return passed for an online race's).
+- **The partner's FINISH number in co-op Freestyle** was a simulated rider's score (the handler's column 1); it is the
+  duo's now, as on the host's screen (hook `career_coop_total`, src/fe/all_in_one_fe.cpp, drawing only).
+- **The partner's finish overlays** ("1st place 03:03 New Record!") showed the host's place and time; they show its own
+  now, the duo's medal beside them (hook `career_coop_rider`, src/fe/fepopupmisc.cpp, drawing only).
+- **The results list after a co-op event** listed two of a rival event's four riders and read "Sorry, you didn't win."
+  under the duo's gold (the game goes by rider 0's place). It lists the four, its line follows the career's medal, and no
+  row wears a medal icon (the medal is the duo's; a duel and Freestyle keep the game's own). In co-op Freestyle it named
+  the second player on a simulated rider's row, gold icon and all; the duo's row reads "Duo" now and is the marked one on
+  both screens, the rest are the simulated riders: pc/ctm/coophud.cpp `PcCtmCoopResultsScreen`, `PcCtmCoopResultsDuo`.
+- The results screen named the career events' cheat characters (Marty, Luther) by the character they are built on ("Zoe",
+  with the portrait); it gives the game's names now, without a portrait.
+- In the world: the partner's tag and marker are not drawn over the pause menu and the map; the Transport vote names the
+  event ("Transport to Happiness (Rival Race)").
+- **The Records tab** tags an online career's runs "Career" and a co-op career's "Co-op" as the website does (77), on
+  a board's rows and in your bests; "1v1" as before.
+
+### 89.3 Not only Conquer the Mountain
+
+- **An empty lobby could open by itself:** the event stream's own `GET /v1/me` (request 0) passed for a "lobby made" reply
+  when it came while a status call was on its way (as the game starts, or as the stream reconnects). Builds up to
+  0.9.11 have it.
+
+### 89.4 The session script
+
+`tools/online/ctm_session.py --server SRV --exe EXE --out DIR --scenario NAME[,NAME...] [--frames] [--windows]` (`--list`
+names the scenarios): one hub, its servers, two clients, a PASS or FAIL line a step, exit 0 when all passed. With
+`--windows` the clients sign in by a test name (`SSX3_ONLINE_NAME`: nothing goes into Windows Credential Manager; such an
+account does not outlive the hub, so the hub restarts are Linux's). The riding
+is the development autopilot's, the menus are the pad's. A step that a test switch forces says so in its line (a
+Freestyle heat's points, a Big Challenge's offer and pass, the second player's way into the lodge's door, the ride into a
+gate's box). After each part it compares the store with every server's commit files: each chain whole, every file in it
+once, the head the newest. `usage.csv` has the memory, handles and disk of each process a minute.
+
+It drives the clients through **`SSX3_TEST_CTL=FILE`** (fork pc/testctl.cpp, a development build's; a release build ignores
+it and says so): commands written into FILE while the game runs (`hub STEPS`, `press KEYS`, `pad K=V`, `auto 0|1`,
+`transport L [E]`, `session P`, `env NAME=VALUE`, `shot NAME`, `where`, `states`). Nothing of it is simulation state: a press
+reaches the game as the pad's own.
