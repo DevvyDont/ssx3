@@ -6853,9 +6853,10 @@ def record_holder(db, aid):
 
 def unlocks_derive(db, aid, level, tracks=None, owned=(), live=True):
     """AID's unlocks now (RANKED.md 5.5): {(kind, id)}: the level's titles, frames and banners, and the play titles
-    (play_stats). TRACKS: the client's pack tracks ({engine: hash prefix}; None unknown: Collector stays as OWNED has
-    it). LIVE: a race's award (Record Holder and Alpha Tester stay once earned); else a derivation again after a void,
-    a removal or a rebuild (Record Holder only while a #1 holds it; Alpha Tester stays)."""
+    (play_stats). OWNED: the ones AID has: Collector and Alpha Tester stay once earned (new boards take Collector from
+    nobody: round BC1b). TRACKS: the client's pack tracks ({engine: hash prefix}): Collector is earned with a run on
+    every board they have now (None unknown: not earned now). LIVE: a race's award (Record Holder stays once earned);
+    else a derivation again after a void, a removal or a rebuild (Record Holder only while a #1 holds it)."""
     out = {("title", tid) for lv, tid, _ in LEVEL_TITLES if level >= lv}
     out |= {("frame", fid) for lv, fid, _ in FRAMES if level >= lv}
     out |= {("banner", str(k)) for k in range(6)} | {("banner", str(6 + i)) for i, lv in enumerate(BANNER_LEVELS)
@@ -6871,10 +6872,9 @@ def unlocks_derive(db, aid, level, tracks=None, owned=(), live=True):
     ssx3 = {b for b, v in BOARDS.items() if v.get("game") == "ssx3"}
     if ssx3 and ssx3 <= st["boards"]:
         out.add(("title", "mountain-guide"))
-    if tracks is None:
-        if ("title", "collector") in owned:
-            out.add(("title", "collector"))
-    else:
+    if ("title", "collector") in owned:
+        out.add(("title", "collector"))
+    elif tracks:
         have = {pack_board_id(TYPE_EVENTS[pack_type(r["engine"])][m], r) for r in PACKS["tracks"]
                 for m in ("race", "jam") if m in r["modes"] and tracks.get(r["engine"]) and r["hash"][:PACK_HASH_SHOWN]
                 == tracks[r["engine"]][:PACK_HASH_SHOWN]}       # (pack_need's rule: the client has this conversion)
@@ -10810,12 +10810,17 @@ def packs_kinds_self_test(check, call, T, tmp):
           and b["kind"] == "score" and b["current"] and b["type"] == "backcountry"
           and BOARDS[pack_board_id("bigair", pack_row(K))]["type"] == "bigair"
           and BOARDS[pack_board_id("race", pack_row(T("TRK_GARI")))]["type"] == "")
-    # Matchmaking's vote: as SSX 3's backcountry for clients that all have them; Trick Tutorial never
+    # Matchmaking's vote: as SSX 3's backcountry and Big Air for clients that all have them
     pool = lambda fmt, evs, who: {t["engine"] for t in mm_pool(fmt, evs, who) if t["pack"] >= 0}     # noqa: E731
     check("kinds: the vote's pool", {"TRK_UNTRACK", "OG_UNTRACK"} <= pool("", {"race"}, [new])
           and {"TRK_UNTRACK", "OG_UNTRACK"} <= pool("jam", {"slopestyle"}, [new])
-          and not {"TRK_UNTRACK", "OG_UNTRACK"} & (pool("", {"race"}, [new, old]) | pool("jam", {"slopestyle"}, [old]))
-          and not pool("jam", {"bigair"}, [new]))
+          and not {"TRK_UNTRACK", "OG_UNTRACK"} & (pool("", {"race"}, [new, old]) | pool("jam", {"slopestyle"}, [old])))
+    air = [pool(f, {"bigair"}, who) for f in ("jam", "showoff") for who in ([new], [new, old], [old])]
+    check(f"kinds: Trick Tutorial in the vote's Big Air ({air})", air == [{"TRK_TRICK"}, set(), set()] * 2
+          and "TRK_TRICK" not in pool("jam", {"slopestyle", "superpipe"}, [new]) | pool("", {"race"}, [new]))
+    t = next(t for t in mm_pool("jam", {"bigair"}, [new]) if t["pack"] >= 0)
+    check(f"kinds: its match ({t}, {mm_rules(t, 'jam')})", track_event(t) == "bigair" and not track_problem(t, "bigair")
+          and (mm_rules(t, "jam")["heats"], mm_rules(t, "jam")["format"]) == (2, "jam"))
     # a race server before round BC1 (no mark in its exe): the courses offer Free Ride only
     exe, keys = ARGS.exe, dict(SERVER_KEYS)
     path = os.path.join(tmp, "old_server")
@@ -11036,6 +11041,23 @@ def packs_self_test():
         bj = bests_json(A.id)["bests"]
         check(f"bests: the game ({[(x['board'], x['game']) for x in bj]})", len(bj) == 2
               and all(x["game"] == "tricky" for x in bj))
+        # Collector (RANKED.md 5.5): a run on every board of the tracks a client has; it stays when it has more
+        collector = lambda a: ("title", "collector") in {(u[0], u[1]) for u in RECORDS.db.execute(      # noqa: E731
+            "SELECT kind, id FROM unlocks WHERE account_id = ?", (a.id,))}
+        full = {row["engine"]: row["hash"] for row in PACKS["tracks"]}
+        check("collector: earned on Garibaldi's two boards, the one track A has", collector(A))
+        for a in (A, D):
+            call(a, "PUT", "/v1/me/tracks", {"tracks": full})
+        run([A, D], T("TRK_GARI"), {"ai": False}, txt)
+        run([A, D], T("TRK_GARI", 1), {"format": "jam"}, jam)
+        check(f"collector: kept with every track's boards to ride, not earned by a rider without it ({collector(A)}, "
+              f"{collector(D)})", collector(A) and not collector(D))
+        level_write(RECORDS.db, A.id, 0, live=False)
+        level_write(RECORDS.db, D.id, 0, live=False)
+        check("collector: a derivation again keeps it, and gives it to nobody", collector(A) and not collector(D))
+        call(D, "PUT", "/v1/me/tracks", {"tracks": {"TRK_GARI": gari["hash"]}})
+        run([A, D], T("TRK_GARI"), {"ai": False}, txt)
+        check("collector: earned once every board D has is ridden", collector(D))
         # another conversion of Garibaldi: new boards; the old ones kept, current false, after the current ones
         packs_fixture_set(root, second=True)
         packs_load(root)
@@ -17998,8 +18020,9 @@ def mm_pool(fmt, events, humans, marathons=True):
     """TRACKVOTE.md 3.1: every track HUMANS can all ride in format FMT ("" Race, "jam", "showoff") on EVENTS: SSX 3's
     (each track table row whose modes run FMT: the races and the backcountry's Race; the trick courses, and the
     backcountry's trick event under Slopestyle), the Marathons (Race and Jam; MARATHONS false: none) and the Track
-    Packs courses every human has in the same conversion (pack_need). Each a track as the lobby's browser names it
-    (its type and the client's PcPackMode), with the format."""
+    Packs courses every human has in the same conversion and whose client runs that event (pack_need), each under its
+    kind's event (PACK_KINDS). Each a track as the lobby's browser names it (its type and the client's PcPackMode),
+    with the format."""
     mode, out = fmt or "race", []
     for c in COURSES:
         if mode not in c.modes or (c.type == "marathon" and (fmt == "showoff" or not marathons)):
@@ -18009,8 +18032,7 @@ def mm_pool(fmt, events, humans, marathons=True):
         if mm_pick_event(t, fmt) in events:
             out.append(t)
     for row in PACKS["tracks"]:
-        # (round BC1: the backcountry courses as SSX 3's; Trick Tutorial stays out: Big Air's pool is SSX 3's own)
-        if mode not in row["modes"] or pack_type(row["engine"]) == "bigair":
+        if mode not in row["modes"]:
             continue
         t = {"pack": row["pack"], "engine": row["engine"], "title": row["title"], "location": 22,
              "mode": pack_mode(TYPE_EVENTS[pack_type(row["engine"])][mode]), "type": "pack", "format": fmt}
