@@ -146,6 +146,10 @@ struct PcNetServerClient {
     uint64_t loadMoveNs;        ///< round OL4: its load's last move (the connect, a LOADING with a new percent)
     int stalled;                ///< round OL4: not loaded, no move for cfg.loadStallMs: the go does not wait for it
     int watching;               ///< round SV1: a spectator's shown rider (WATCH: cAI::Riders index), -1 none
+    int joining;                ///< round K12b: 1 while its new process joins from the partner's snapshot (no frames,
+                                ///< reported absent; pc/net/snapjoin.cpp), 2 once restored (until its rider unparks)
+    int joinTick;               ///< round K12b: the snapshot's race tick it restored (-1: none yet)
+    uint64_t joinNs;            ///< round K12b: when the join began
 };
 
 /** The server. */
@@ -201,6 +205,10 @@ struct PcNetServer {
     int goTimeChecked;          ///< round R5C: the ranked check at the go's time (the loading screens left) ran
     uint8_t watchers[kNetRiders];   ///< round SV1: the spectators watching each rider, as last sent (WATCHERS)
     uint64_t watchersNs;        ///< round SV1: when WATCHERS last went out (0: never)
+    /** Round K12b: a JOIN message from human slot @p slot's client (pc/net/snapjoin.cpp; null: ignored). */
+    void (*joinIn)(struct PcNetServer* s, int slot, const struct PcNetJoinMsg* m, uint64_t nowNs);
+    /** Round K12b: 1 when human slot @p slot's new process may take it back by a snapshot join (null: never). */
+    int (*joinWanted)(int slot);
     int watchersDirty;          ///< round SV1: a spectator's WATCH changed, came or left: WATCHERS at the next poll
 };
 
@@ -361,6 +369,10 @@ struct PcNetClient {
     unsigned char* have;        ///< have[t]: frame t is held
     int logCap;
     int logKeep;                ///< round K2: a world segment's window in ticks (0: the whole race; PcNetClientLogKeep)
+    int joinable;               ///< round K12b: a fresh process: its connect offers a snapshot join (kNetConnJoin)
+    int join;                   ///< round K12b: the accept said: take the slot back by a snapshot join
+    /** Round K12b: a JOIN message from the server (pc/net/snapjoin.cpp; null: ignored). */
+    void (*joinIn)(struct PcNetClient* c, const struct PcNetJoinMsg* m, uint64_t nowNs);
     int logBase;                ///< log[i] / have[i] are tick logBase + i (0 untrimmed)
     int hashBase;               ///< srvHash[i] / srvHashSt[i] are hashed tick hashBase + i (ticks / 30)
     int confirmed;              ///< every frame up to this tick is held (-1: none)
@@ -562,6 +574,22 @@ int PcNetClientMustHold(PcNetClient* c, int tick, uint64_t nowNs);
 
 /** While holding: receives, and sends an acknowledgement (an empty input) every 50 ms. */
 void PcNetClientKeepAlive(PcNetClient* c, uint64_t nowNs);
+
+/** Round K12b (pc/net/snapjoin.cpp): sends JOIN message @p m to the server (its slot field: the one it is for). */
+void PcNetClientSendJoin(PcNetClient* c, const struct PcNetJoinMsg* m, uint64_t nowNs);
+/**
+ * Round K12b: a snapshot join restored the state after race tick @p tick: the frames from tick + 1 on are this
+ * client's (its log starts at @p tick with a neutral stand-in, the confirmed tick), and the catch-up runs from there.
+ * @return 0 out of memory
+ */
+int PcNetClientJoinAt(PcNetClient* c, int tick);
+/** Round K12b: sends JOIN message @p m to human slot @p slot's client (its slot field: where it came from). */
+void PcNetServerSendJoin(PcNetServer* s, int slot, const struct PcNetJoinMsg* m, uint64_t nowNs);
+/**
+ * Round K12b: slot @p slot's snapshot join ends: @p tick >= 0, restored at that race tick (the frames from tick + 1
+ * go to it, its hashes are checked again); -1, failed (the caller's fallback: the regroup).
+ */
+void PcNetServerJoinEnd(PcNetServer* s, int slot, int tick, uint64_t nowNs);
 
 /**
  * The client's state cannot follow the server's any more (DESIGN 4.6.3): a hash mismatch, or a rollback the ring

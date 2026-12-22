@@ -18775,6 +18775,12 @@ CTM_COMMIT_RE = re.compile(r"\[ctm\] commit (\d+) kind (commit|end) tick (-?\d+)
 CTM_WHERE_RE = re.compile(r"\[ctm\] AI tick \d+: the career's location (-?\d+) -> (-?\d+)")
 CTM_OVER_RE = re.compile(r"\[ctm\] event over: (.*)")
 CTM_PARK_RE = re.compile(r"\[ctm\] park slot (\d) kind (lodge|drop) location (-?\d+) race_tick (-?\d+) commit (\d+)")
+# Round K12b (CTM3_TECH.md 5.6): a dropped co-op member's Continue while its partner rides the world on: its new game
+# connects to the running segment with the same token and joins from the partner's snapshot (the server decides; it
+# regroups itself when the join cannot run or fails). The server's line once its rider rides again:
+CTM_UNPARK_RE = re.compile(r"\[ctm\] unpark slot (\d) race_tick (-?\d+)")
+CTM_SNAPJOIN = os.environ.get("SSX3_HUB_SNAPJOIN", "1") != "0"    # 0: K12's regroup for every Continue
+CTM_SNAPJOIN_S = 150                    # a snapshot join's member not riding again by then: the regroup (K12's)
 CTM_LODGES = range(17, 22)              # round K12: the lodges' locations (a lodge's door: UserSelect 4)
 
 
@@ -19280,6 +19286,17 @@ class CtmSegment:
                     self.sess.on_park(part.acc, kind, loc)
             self.store_pairs()
             return
+        m = CTM_UNPARK_RE.search(line)
+        if m and len(self.parts) == 2:          # round K12b: a snapshot join's rider rides (and commits) again
+            slot = int(m.group(1))
+            self.parked.pop(slot, None)
+            part = next((x for x in self.parts if x.slot == slot), None)
+            log(f"ctm {self.sess.id}: segment {self.number}: slot {slot} rides again from race tick {m.group(2)} (its "
+                f"snapshot join)")
+            if part is not None:
+                with LOCK:
+                    self.sess.on_unpark(part.acc)
+            return
         m = CTM_OVER_RE.search(line)
         if m:
             self.result = m.group(1).strip()[:200]
@@ -19480,6 +19497,9 @@ class CtmSegment:
             alive = self.proc.poll() is None
             for line in self.read_log():
                 self.take(line)
+            if self.sess.snapjoin:              # round K12b: a join not done in time: K12's regroup
+                with LOCK:
+                    self.sess.snapjoin_due(self)
             if not alive:
                 break
             time.sleep(0.25)
@@ -19511,6 +19531,7 @@ class CtmSession:
         self.segments, self.cur, self.next, self.why = [], None, None, ""
         self.started, self.leaving = time.time(), False
         self.station, self.order, self.orders = None, None, 0     # round K6: parked at a station; the last order
+        self.snapjoin = {}                                  # round K12b: account -> when its snapshot join began
         self.away, self.lodge, self.order_by = {}, {}, {}   # round K12: co-op members away (account -> dropped,
         self.rejoin = set()                                 # lodge, joining), a lodge's door, its orders; back next
 
@@ -19555,10 +19576,47 @@ class CtmSession:
             f"{self.other(acc).name} rides on")
         self.push_all()
 
-    def regroup(self, acc, why):
+    def on_unpark(self, acc):
+        """Round K12b, under LOCK: ACC's rider rides again in the running segment (its snapshot join)."""
+        if self.snapjoin.pop(acc.id, None) is not None or self.away.get(acc.id) == "dropped":
+            self.away.pop(acc.id, None)
+            self.rejoin.discard(acc.id)
+            log(f"ctm {self.id}: {acc.name} rides again (joined from the partner's snapshot)")
+            self.push_all()
+
+    def snapjoin_due(self, seg):
+        """Round K12b, under LOCK: a snapshot join's member not riding again after CTM_SNAPJOIN_S (its game never
+        came, or the server could not tell): K12's regroup, once."""
+        for aid, t0 in list(self.snapjoin.items()):
+            if time.monotonic() - t0 >= CTM_SNAPJOIN_S:
+                del self.snapjoin[aid]
+                who = next((a for a in self.members() if a.id == aid), None)
+                if who is not None and seg is self.cur and seg.state == "running":
+                    log(f"ctm {self.id}: {who.name}'s snapshot join did not finish in {CTM_SNAPJOIN_S} s: the regroup")
+                    self.regroup(who, "its snapshot join timed out", snapjoin=False)
+
+    def regroup(self, acc, why, snapjoin=True):
         """Round K12, under LOCK: ACC (away, or a friend dropping in) rides again: the running world segment ends for
         the regroup (SSX3_CTL; the server waits at most 60 s for the staying rider's Big Challenge); after an event
-        or a parked session, its next segment. @return the reply's word"""
+        or a parked session, its next segment. Round K12b: a dropped member while the partner rides the world on
+        joins the running segment from the partner's snapshot instead (the same token: its game connects; the
+        server regroups itself when the join cannot run). @return the reply's word"""
+        seg = self.cur
+        if (snapjoin and CTM_SNAPJOIN and self.away.get(acc.id) == "dropped" and self.state == "running"
+                and seg is not None and seg.kind == "world" and seg.state == "running" and len(seg.parts) == 2
+                and acc.id in seg.tokens):
+            self.away[acc.id] = "snapjoin"
+            self.snapjoin[acc.id] = time.monotonic()
+            self.rejoin.add(acc.id)             # (a fallback regroup: it rides the next segment)
+            try:
+                with open(os.path.join(seg.dir, "snapjoin.txt"), "a") as f:
+                    f.write(f"slot {seg.tokens[acc.id][0]}\n")     # (a record: the server needs none)
+            except OSError:
+                pass
+            log(f"ctm {self.id}: {acc.name} rejoins ({why}): joins segment {seg.number} from the partner's snapshot")
+            S.push(acc, "career.segment", {"session": self.json(acc)})
+            self.push_all()
+            return "snapjoin"
         self.rejoin.add(acc.id)
         if self.away.get(acc.id) == "lodge":
             self.away[acc.id] = "joining"
@@ -19607,9 +19665,10 @@ class CtmSession:
             out["coop"] = {"partner": other.name, "slot": 0 if mine else 1,
                            "character": self.character2 if mine else self.character}
             if self.away.get(other.id):         # round K12: who is away (dropped, in the lodge, joining)
-                out["coop"]["partner_away"] = self.away[other.id]
+                out["coop"]["partner_away"] = ("joining" if self.away[other.id] == "snapjoin"   # (round K12b)
+                                               else self.away[other.id])
             away = self.away.get(me.id)
-            if away and self.state in ("running", "waiting", "starting"):
+            if away and away != "snapjoin" and self.state in ("running", "waiting", "starting"):
                 # an away member's own view: parked (its Continue rejoins), its lodge's door at a lodge; no segment
                 out["coop"]["away"] = away
                 out["segment"] = None
@@ -19686,7 +19745,7 @@ class CtmSession:
         if station is None and lodge is not None:
             station, nxt = dict(lodge), {"kind": "world", "location": lodge["location"], "start": -1}
         self.away = {a: w for a, w in self.away.items() if w == "joining" and self.hash2 is None}
-        self.lodge, self.rejoin = {}, set()
+        self.lodge, self.rejoin, self.snapjoin = {}, set(), {}
         self.state, self.why, self.next, self.station = "parked", why, nxt, station
         ctm_port_give(self)
         log(f"ctm {self.id}: parked ({why}); next: {nxt['kind']} at location {nxt['location']}")
@@ -19716,6 +19775,7 @@ class CtmSession:
             return
         if self.leaving:
             return self.end("the player left")
+        self.snapjoin = {}                      # round K12b: a join not done by the segment's end: K12's way
         for aid in list(self.rejoin):           # round K12: who rejoins rides the next segment (a career to ride)
             if self.partner is None or aid != self.partner.id or self.hash2 is not None:
                 self.away.pop(aid, None)
@@ -23103,6 +23163,21 @@ if desc.get("career") == "2":           # round K9: a co-op world: two careers, 
         say("[ctm] boundary regroup arg 0 location %d ai_tick 1300 race_tick 1300" % (17 if stage == 0 else 18))
         one(3, rd, 2, 1299, "boundary: the regroup")
         sys.exit(0)
+    if stage == 20:                     # round K12b: slot 1 drops; its Continue joins from the snapshot (no regroup)
+        pay(500)
+        pair(1, 1, 600, "the interval")
+        say("[ctm] park slot 1 kind drop location 14 race_tick 650 commit 1: rider 1 is held (a test)")
+        one(2, 0, 1, 1200, "the interval")
+        end = time.time() + 20
+        while time.time() < end and not os.path.exists(os.path.join(os.path.dirname(out), "snapjoin.txt")):
+            time.sleep(0.1)
+        say("[net] server: slot 1: the snapshot join from slot 0 is complete (a test)")
+        say("[ctm] unpark slot 1 race_tick 1250: rider 1 rides again (a test)")
+        time.sleep(0.3)
+        pair(3, 1, 1800, "the interval")
+        say("[ctm] boundary quit arg 1 location 1 ai_tick 1900 race_tick 1900")
+        pair(4, 2, 1899, "boundary: Quit")
+        sys.exit(0)
     if stage == 2 or stage == 10:       # round K12: a co-op Quit (2: slot 1's; 10: the drop-in's host, slot 0)
         say("[ctm] boundary quit arg %d location 1 ai_tick 50 race_tick 50" % (1 if stage == 2 else 0))
         pair(1, 2, 49, "boundary: Quit")
@@ -23706,6 +23781,7 @@ def career_self_test():  # noqa: C901
         # regroups; the lodge in co-op (one player's order while the other rides on); a co-op Quit: that player
         # leaves, the other rides on solo; then a friend's drop-in on a solo session
         open(os.path.join(ARGS.runs, "k12_stage"), "w").write("0")
+        globals()["CTM_SNAPJOIN"] = False       # (K12's regroup: the drop's Continue; round K12b's join below)
         pt = Party(P)
         pt.members.append([Q, time.monotonic()])
         Q.party = pt
@@ -23737,6 +23813,7 @@ def career_self_test():  # noqa: C901
               len(rq) == 1 and len(rp) == 2 and json.loads(rp[1]["delta"]).get("money") == 300)
         st, o = call(Q, "POST", "/v1/career/session/continue", {})
         check(f"K12: the dropped player's Continue: the regroup ({st})", st == 200)
+        globals()["CTM_SNAPJOIN"] = True
         sp = wait(P, lambda x: x and x.get("coop", {}).get("away") == "lodge", 30)
         g = cs.segments[-1] if cs else None
         check(f"K12: the regroup: the next segment co-op again at the boundary's place "
@@ -23781,6 +23858,40 @@ def career_self_test():  # noqa: C901
               f"({[(x.location, len(x.parts)) for x in segs]})",
               sq is None and len(segs) == 3 and segs[0].boundary[0] == "regroup" and len(segs[1].parts) == 2
               and segs[1].location == 3 and len(segs[2].parts) == 1 and segs[2].acc is Q)
+        # round K12b: a drop parks Q; its Continue while P rides the world on: the same segment's token again (Q's
+        # new game joins from P's snapshot), no regroup; the server's unpark: Q rides, both commit again
+        open(os.path.join(ARGS.runs, "k12_stage"), "w").write("20")
+        while not Q.events.empty():
+            Q.events.get_nowait()
+        call(P, "POST", "/v1/career/sessions", {"character": 4, "party": True})
+        st, o = call(Q, "POST", "/v1/career/sessions", {"character": 3, "party": True})
+        cs = CTM.sessions.get(P.id)
+        sq = wait(Q, lambda x: x and x.get("coop", {}).get("away") == "dropped", 30)
+        g = cs.segments[0] if cs else None
+        tok = g.tokens.get(Q.id) if g else None
+        check(f"K12b: the drop parks Q ({st}, {sq})", sq is not None and tok is not None and sq["segment"] is None)
+        st, o = call(Q, "POST", "/v1/career/session/continue", {})
+        mine = o.get("session") or {}
+        sp = call(P, "GET", "/v1/career/session")[1]["session"]
+        check(f"K12b: the Continue: the running segment's own token again, no regroup ({st}, {mine.get('state')})",
+              st == 200 and mine.get("state") == "running" and (mine.get("segment") or {}).get("token")
+              == tok[1].hex() and mine["segment"].get("slot") == 1 and cs.away.get(Q.id) == "snapjoin"
+              and sp["coop"].get("partner_away") == "joining" and len(cs.segments) == 1)
+        sq = wait(Q, lambda x: x and x.get("state") == "running" and not x.get("coop", {}).get("away")
+                  and not cs.away, 30)
+        check(f"K12b: the unpark: Q rides again in the same segment ({cs.away}, {len(cs.segments)})",
+              sq is not None and len(cs.segments) == 1 and not cs.snapjoin)
+        wait(P, lambda x: x is None, 40)
+        segs = cs.segments
+        rq = [r for r in CTM.store.commits(Q.id) if r["run_key"] == g.run_key]
+        rp = [r for r in CTM.store.commits(P.id) if r["run_key"] == g.run_key]
+        check(f"K12b: Q's commits before the drop and after the join, P's all; Q's Quit, P solo "
+              f"({len(rq)}, {len(rp)}, {[(x.location, len(x.parts)) for x in segs]})",
+              len(rq) == 3 and len(rp) == 4 and g.boundary[0] == "quit" and len(segs) == 2
+              and len(segs[1].parts) == 1 and segs[1].acc is P)
+        rq = CTM.store.commits(Q.id)
+        check("K12b: Q's chain whole", all(rq[i]["hash_before"] == rq[i - 1]["hash_after"]
+                                          for i in range(1, len(rq))))
         os.remove(os.path.join(ARGS.runs, "k12_stage"))
         check("no CTM process left", all(g.proc is None or g.proc.poll() is not None
                                          for d in CTM.done for g in d.segments))
@@ -23840,7 +23951,8 @@ def career_self_test():  # noqa: C901
           "state and records file, the notice; round K9: a co-op session from two requests, its descriptor and "
           "both careers, commits in pairs (one refused: neither stored), the partner's file, the next segment; round "
           "K12: ride together from a party of two, the drop's park and regroup, the lodge in co-op, "
-          "a co-op Quit, a friend's drop-in)")
+          "a co-op Quit, a friend's drop-in; round K12b: the dropped player's Continue joins the running segment "
+          "from the partner's snapshot, no regroup)")
     return 0
 
 

@@ -11,7 +11,7 @@
 #include <stdint.h>
 
 enum {
-    kNetProtocolVersion = 16,   ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
+    kNetProtocolVersion = 17,   ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
                                 ///< N3C: 4, the hashes are chained over every tick since the last check; H3: 5, the
                                 ///< load progress messages and START's late flag; N6: 6, the race tables' hash; N8:
                                 ///< 7, the accept's descriptor in parts: the riders' looks made it outgrow one; OF1:
@@ -24,7 +24,8 @@ enum {
                                 ///< LS: 13, LOADSTATE's round trip per slot: every loading card's ping;
                                 ///< SV1: 14, WATCH and WATCHERS: each spectator's watched rider, each rider's count;
                                 ///< K2: 15, CAREER: an online career's commands and their echoes, pc/ctm/world.cpp;
-                                ///< SR1: 16, RESTART: a solo event's restart request, the frames' kNetSlotRestart)
+                                ///< SR1: 16, RESTART: a solo event's restart request, the frames' kNetSlotRestart;
+                                ///< K12b: 17, JOIN: a co-op career's snapshot join, CONNECT's kNetConnJoin)
     kNetButtons = 24,           ///< a cInputPad sample's values (INPUT.md: 0-13 buttons, 14-15 triggers, 16-23 sticks)
     kNetMaxSlots = 6,           ///< human slots a frame can carry (a race has 6 riders)
     kNetRiders = 6,             ///< round SV1: a race's riders (humans and computers): WATCH's and WATCHERS' indices
@@ -61,8 +62,10 @@ enum PcNetMsg {
     kNetMsgWatchers = 16,          ///< round SV1: server -> client: each rider's spectators watching it (resent)
     kNetMsgCareer = 17,            ///< round K2: either way: an online career's command or its echo (resent until
                                    ///< answered; pc/ctm/world.cpp, docs/online/CTM3_TECH.md 8.1)
-    kNetMsgRestartReq = 18         ///< round SR1: client -> server: the pause menu's Restart (the stage it is for;
+    kNetMsgRestartReq = 18,        ///< round SR1: client -> server: the pause menu's Restart (the stage it is for;
                                    ///< a solo event's: docs/online/MODES_ONLINE.md section 28)
+    kNetMsgJoin = 19               ///< round K12b: either way: a co-op career's snapshot join (pc/net/snapjoin.cpp):
+                                   ///< the server's commit list, and the joiner's and partner's streams it relays
 };
 /** kNetMsgBye's reasons (the byte after the type; 0 a plain goodbye). */
 enum {
@@ -94,8 +97,12 @@ enum PcNetRejectReason {
 
 /** Connect flags. */
 enum {
-    kNetConnSpectate = 1        ///< watch the race: no slot, frames a few seconds late, no prediction
+    kNetConnSpectate = 1,       ///< watch the race: no slot, frames a few seconds late, no prediction
+    kNetConnJoin = 2            ///< round K12b: a fresh process: it can take its slot back by a snapshot join
 };
+/** Round K12b: ACCEPT's started byte: the race runs, and the slot is taken back by a snapshot join (no frames until
+ *  its restore; pc/net/snapjoin.cpp). */
+enum { kNetAcceptJoin = 2 };
 
 /** A quantised pad sample: each of the 24 values as cInputSync sends it, (unsigned char)(int)(value * 255). */
 struct PcNetPad {
@@ -336,6 +343,35 @@ int PcNetWriteCareer(PcNetBuf* b, const PcNetClock* c, const PcNetCareerMsg* m);
 int PcNetReadCareer(PcNetBuf* b, PcNetCareerMsg* m);
 int PcNetReadInput(PcNetBuf* b, PcNetInputMsg* m);
 int PcNetReadFrame(PcNetBuf* b, PcNetFrameMsg* m);
+
+/**
+ * kNetMsgJoin (round K12b, docs/online/CTM3_TECH.md 5.6): a co-op career's snapshot join. @p slot: client -> server,
+ * the slot it is for (kNetJoinServer: the server itself); server -> client, the slot it came from (kNetJoinServer: the
+ * server's own). The server relays kinds kNetJoinData, kNetJoinAck, kNetJoinRetry and kNetJoinFail between the
+ * joiner's and the partner's clients (it reads none of their bytes); kinds kNetJoinReq / kNetJoinCommits / kNetJoinDone
+ * and a kNetJoinFail to kNetJoinServer are the server's own. a, b and bits are the kind's numbers
+ * (pc/net/snapjoin.cpp).
+ */
+enum {
+    kNetJoinReq = 1,            ///< joiner -> server: the commit list from entry a on
+    kNetJoinCommits = 2,        ///< server -> joiner: entries b .. of a in all (12 bytes each: the tick, the mask)
+    kNetJoinData = 3,           ///< relayed: stream @p stream's bytes [b, b + len) of a in all
+    kNetJoinAck = 4,            ///< relayed: stream @p stream: every part below a held, bits: parts a .. a + 63
+    kNetJoinFail = 5,           ///< a: why (pc/net/snapjoin.h PcJoinWhy); to the server, or relayed
+    kNetJoinDone = 6,           ///< joiner -> server: restored at race tick a (server -> joiner: taken, its echo)
+    kNetJoinRetry = 7,          ///< relayed, partner -> joiner: its commits have moved on to a: the list again
+    kNetJoinPart = 1024,        ///< the most bytes one message carries
+    kNetJoinServer = 0xFF       ///< the slot field's "the server"
+};
+struct PcNetJoinMsg {
+    uint8_t kind, slot, stream, flags;
+    uint32_t a, b;
+    uint64_t bits;
+    uint16_t len;
+    uint8_t data[kNetJoinPart];
+};
+int PcNetWriteJoin(PcNetBuf* b, const PcNetClock* c, const PcNetJoinMsg* m);
+int PcNetReadJoin(PcNetBuf* b, PcNetJoinMsg* m);
 
 /** A 32-bit FNV-1a of @p n bytes (build ids, data hashes, descriptor checks). */
 uint32_t PcNetFnv32(const void* data, int n, uint32_t seed);

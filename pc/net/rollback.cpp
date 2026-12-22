@@ -2906,6 +2906,135 @@ extern "C" void PcRollbackSnapDrop(int raceTick)
     SnapDrop(raceTick, "the resynchronisation from it desynchronised again");
 }
 
+// ---- round K12b: the snapshot join (pc/net/snapjoin.cpp; docs/online/CTM3_TECH.md 5.6) -----------------------------
+
+extern "C" int PcRollbackJoinSet(cGame* game, PcJoinSet* out)
+{
+    memset(out, 0, sizeof *out);
+    if (s.on <= 0 || (s.active && (!s.split || !s.packed)) || (!s.active && !game))
+        return 0;
+    if (!s.active)
+        BuildRanges(game);                  // (the joiner before its ring: Activate builds them again)
+    if (s.nset < 1 || s.nset > kPcJoinMaxRanges)
+        return 0;
+    out->nset = s.nset;
+    for (int i = 0; i < s.nset; i++) {
+        out->lo[i] = s.set[i].lo;
+        out->hi[i] = s.set[i].hi;
+    }
+    unsigned int lo, hi, poolLo, poolHi;
+    PlatArenaRange(&lo, &hi);
+    PlatPresPoolRange(&poolLo, &poolHi);
+    out->arenaLimit = poolLo > s.set[0].lo && poolLo < hi ? poolLo : hi;
+    unsigned int h = 2166136261u;           // the kept-live ranges' list (compared, logged: K0 found them equal)
+    for (int i = 0; i < s.nkeepA + s.nkeepB; i++) {
+        const sRange& k = i < s.nkeepA ? s.keepA[i] : s.keepB[i - s.nkeepA];
+        h = (h ^ k.lo) * 16777619u;
+        h = (h ^ k.hi) * 16777619u;
+    }
+    out->keepHash = h;
+    out->nkeep = s.nkeepA + s.nkeepB;
+    return 1;
+}
+
+extern "C" int PcRollbackJoinPick(int minRaceTick, PcJoinSnap* out)
+{
+    memset(out, 0, sizeof *out);
+    out->index = -1;
+    if (s.on <= 0 || !s.active || !s.split || !s.packed || !s.onlineDepth || s.inResim)
+        return 0;
+    int best = -1;
+    for (int i = 0; i < kMaxSnaps; i++)
+        if (s.snaps[i].raceTick > 0 && s.snaps[i].raceTick >= minRaceTick
+            && (best < 0 || s.snaps[i].raceTick > s.snaps[best].raceTick))
+            best = i;
+    if (best < 0)
+        return 0;
+    const sSnap& p = s.snaps[best];
+    SyncOrd();
+    out->index = best;
+    out->raceTick = p.raceTick;
+    out->aiTick = p.aiTick;
+    out->finishTick = p.finishTick;
+    out->arenaPages = s.arenaPages;
+    memcpy(out->pads, p.pads, sizeof out->pads);
+    return 1;
+}
+
+extern "C" const char* PcRollbackJoinPage(const PcJoinSnap* snap, unsigned int page, unsigned int* rawHash)
+{
+    if (!snap || snap->index < 0 || snap->index >= kMaxSnaps || page >= s.arenaPages)
+        return 0;
+    const sSnap& p = s.snaps[snap->index];
+    const unsigned int o = page < s.arenaPages ? s.ordOf[page] : ~0u;
+    if (o != ~0u && o < s.ordKnown && o < p.pts) {
+        const char* at = p.buf + s.otherBytes + (unsigned long)o * kPage;  // written before the snapshot: its copy
+        *rawHash = PlatPageHash(at);
+        return at;
+    }
+    *rawHash = s.pageHash[page];            // unwritten then: its contents at the ring's start
+    return o != ~0u && o < s.ordKnown ? s.image + (unsigned long)page * kPage
+                                      : (const char*)(unsigned long)(s.set[0].lo + page * kPage);
+}
+
+extern "C" const char* PcRollbackJoinRange(const PcJoinSnap* snap, int range)
+{
+    if (!snap || snap->index < 0 || snap->index >= kMaxSnaps || range < 1 || range >= s.nset)
+        return 0;
+    const char* at = s.snaps[snap->index].buf;
+    for (int i = 1; i < range; i++)
+        at += s.set[i].hi - s.set[i].lo;
+    return at;
+}
+
+extern "C" int PcRollbackJoinApply(struct cGame* game, const PcJoinApply* a)
+{
+    if (s.on <= 0 || !game || !game->AI || s.inResim)
+        return -1;
+    if (!PlatAudioHold(1)) {
+        s.deferred++;
+        return 0;                           // the sound thread is busy: at a later frame
+    }
+    unsigned long long t0 = Now();
+    if (s.active) {
+        AsyncWait(s.frame);
+        PcSndSeamUpdateEnd();
+        Deactivate();                       // (the write protection off: the next frame starts a new ring)
+    }
+    cAppMan* app = cAppMan_TheAppMan;
+    unsigned int off = Keep(s.keepA, s.nkeepA, 0, 1);
+    Keep(s.keepB, s.nkeepB, off, 1);
+    KeepNotes(1);
+    unsigned char pads[2][kPadBytes];       // as PcRollbackSnapRestore: the frame's pads and the clocks stay live
+    for (int i = 0; i < 2; i++)
+        memcpy(pads[i], SSXApp->InputPads[i], kPadBytes);
+    int liveTick = app->Tick, liveTimer = app->TimerTick, liveFrames = GrMan->getCurrentFrameCount();
+    float liveFrac = app->FracTick;
+    for (int i = 0; i < a->n; i++)
+        memcpy((void*)(unsigned long)a->addr[i], a->data + (unsigned long)i * kPage, a->len[i]);
+    Keep(s.keepA, s.nkeepA, 0, 0);
+    Keep(s.keepB, s.nkeepB, off, 0);
+    KeepNotes(0);
+    for (int i = 0; i < 2; i++)
+        memcpy(SSXApp->InputPads[i], pads[i], kPadBytes);
+    app->Tick = liveTick;
+    app->TimerTick = liveTimer;
+    app->FracTick = liveFrac;
+    Gfx()->setFrameCount(liveFrames);
+    PcRaceSnapPut(a->raceTick, a->pads, kPcRaceSnapBytes);
+    PcStateHashRestored(a->aiTick);
+    PlatAudioHold(0);
+    SnapDrop(0, "a snapshot join: this process's own timeline ends");
+    s.request = -1;
+    s.finishTick = a->finishTick;
+    s.lastState = game->mCurrentStateID;
+    if (game->AI->AITick != a->aiTick)
+        HostLog("rollback", "snapshot join: the AI tick is %d, not the snapshot's %d", game->AI->AITick, a->aiTick);
+    HostLog("rollback", "snapshot join: %d blocks put back (race tick %d, AI tick %d) in %.2f ms; the next frame "
+            "starts a new ring", a->n, a->raceTick, a->aiTick, (Now() - t0) / 1e6);
+    return 1;
+}
+
 namespace {
 
 /** Round HS: the state a heat's end left, while the scene runs on for the picture (PcRollbackPresentBegin). */

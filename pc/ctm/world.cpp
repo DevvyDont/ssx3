@@ -226,6 +226,8 @@ struct WCfg {
     unsigned long long resumeNs;
     int regroupLogged;
     int parkLogged[2];
+    int joinedAt;                   ///< round K12b: a snapshot joiner: -1 joining, else its snapshot's race tick (0:
+                                    ///< none); echoes of ticks up to it are in the state it restored
 };
 WCfg sC;
 
@@ -574,6 +576,20 @@ void Park(int k, int kind)
                 kind == kPcCtmParkLodge ? "its player shops in the lodge" : "its player dropped");
 }
 
+/** Round K12b: rider @p k, drop-parked, rides again (its player joined from the partner's snapshot). */
+void Unpark(int k)
+{
+    if (k < 0 || k > 1 || sW.parked[k] != kPcCtmParkDrop)
+        return;
+    sW.parked[k] = 0;
+    for (int i = 0; i < sC.outs; i++)       // (the server: its park's echo is no longer kept for the slot)
+        if (sC.out[i].kind == kPcCtmCmdParkAt && (sC.out[i].arg & 1) == k)
+            sC.out[i].keep = 0;
+    if (First())                            // the hub's line (round K12b reads it): the slot rides and earns again
+        HostLog("ctm", "unpark slot %d race_tick %d: rider %d rides again (its player joined from the partner's "
+                "snapshot; parked at tick %d)", PcCtmCareerSlot(k), Tick(), k, sW.parkTick[k]);
+}
+
 /** Each tick's end: the parked riders held where they parked (velocity 0, on the ground's pose). */
 void HoldParked()
 {
@@ -665,6 +681,8 @@ void SchedDue()
                 Park(sC.sched[i].slot, sC.sched[i].arg);
             else if (sC.sched[i].kind == 2)
                 OpenVote(sC.sched[i].slot, sC.sched[i].arg);
+            else if (sC.sched[i].kind == 3)
+                Unpark(sC.sched[i].slot);
         }
 }
 
@@ -713,12 +731,13 @@ void Decide(int kind, int slot, int arg, int at)
 {
     WCfg::Sched c = {at, kind, slot, arg, ServerSeq()};
     SchedKeep(c);
-    HostLog("ctm", "co-op: %s for rider %d scheduled at tick %d", kind == 1 ? "a park" : "a Transport proposal", slot,
-            at);
+    HostLog("ctm", "co-op: %s for rider %d scheduled at tick %d", kind == 1 ? "a park" : kind == 3 ? "an unpark"
+            : "a Transport proposal", slot, at);
     if (!(PcNetSessionOn() && PcNetIsServer()))
         return;
-    const int k = kind == 1 ? kPcCtmCmdParkAt : slot ? kPcCtmCmdVoteAt1 : kPcCtmCmdVoteAt0;
-    const int a = kind == 1 ? slot | arg << 1 : arg;
+    const int k = kind == 1 ? kPcCtmCmdParkAt : kind == 3 ? kPcCtmCmdUnparkAt : slot ? kPcCtmCmdVoteAt1
+                                                                                     : kPcCtmCmdVoteAt0;
+    const int a = kind == 1 ? slot | arg << 1 : kind == 3 ? slot : arg;
     for (int s = 0; s < 2; s++)
         if (PcCtmCareerSlot(s) >= 0) {
             OutQueue(PcCtmCareerSlot(s), k, a, c.seq, at);
@@ -729,8 +748,23 @@ void Decide(int kind, int slot, int arg, int at)
 /** A client: a scheduled command's echo (kinds kPcCtmCmdParkAt, kPcCtmCmdVoteAt0/1). @return 1 taken here */
 int ClientSchedEcho(int kind, int arg, int seq, int tick)
 {
-    if (kind != kPcCtmCmdParkAt && kind != kPcCtmCmdVoteAt0 && kind != kPcCtmCmdVoteAt1)
+    if (kind != kPcCtmCmdParkAt && kind != kPcCtmCmdVoteAt0 && kind != kPcCtmCmdVoteAt1 && kind != kPcCtmCmdUnparkAt)
         return 0;
+    if (sC.joinedAt > 0 && tick <= sC.joinedAt)
+        return 1;                           // round K12b: in the snapshot a join restored
+    if (kind == kPcCtmCmdUnparkAt) {        // round K12b
+        WCfg::Sched u = {tick, 3, arg & 1, 0, seq};
+        for (int i = 0; i < sC.seenN && i < kSeen; i++)
+            if (sC.seen[i] == seq)
+                return 1;
+        sC.seen[sC.seenN++ % kSeen] = seq;
+        SchedKeep(u);
+        HostLog("ctm", "co-op: the server scheduled the unpark of rider %d at tick %d (here tick %d)%s", u.slot, tick,
+                Tick(), Tick() >= tick ? ": rolled back to it" : "");
+        if (Tick() >= tick && PcRaceAiTick(tick - 1) >= 0)
+            PcRollbackRequest(PcRaceAiTick(tick - 1));
+        return 1;
+    }
     for (int i = 0; i < sC.seenN && i < kSeen; i++)
         if (sC.seen[i] == seq)
             return 1;                       // (a resend)
@@ -1068,7 +1102,14 @@ void Traffic(cGame* game)
 {
     (void)game;
     int slot, kind, arg, seq, tick;
+    if (sC.joinedAt < 0) {                  // round K12b: joining: the state to restore holds what they said
+        while (PcNetCareerTake(&slot, &kind, &arg, &seq, &tick)) {
+        }
+        return;
+    }
     while (PcNetCareerTake(&slot, &kind, &arg, &seq, &tick)) {
+        if (!PcNetIsServer() && sC.joinedAt > 0 && tick <= sC.joinedAt && kind == kPcCtmCmdMissionAt)
+            continue;                       // round K12b: in the snapshot a join restored
         if (PcNetIsServer())
             ServerCommand(slot, kind, arg, seq, tick);
         else if (!PcCtmMissionClientEcho(kind, arg, seq, tick)     // round K10: a co-op answer's tick
@@ -1780,6 +1821,42 @@ extern "C" int PcCtmWorldParkLater(int slot, int kind)
     if (kind == kPcCtmParkDrop)
         PcNetServerHashHold(slot, Tick() + kParkLead);  // (its own client hears the echo only once it is back)
     return 1;
+}
+
+extern "C" int PcCtmWorldParkTick(int rider)
+{
+    return PcCtmWorldRiderParked(rider) ? sW.parkTick[rider] : -1;
+}
+
+extern "C" int PcCtmWorldUnparkLater(int slot)
+{
+    const int k = RiderOfSlot(slot);
+    if (!PcCtmWorldOn() || !PcCtmCoop() || k < 0 || sW.parked[k] != kPcCtmParkDrop)
+        return 0;
+    for (int i = 0; i < sC.scheds; i++)
+        if (sC.sched[i].kind == 3 && sC.sched[i].slot == k && sC.sched[i].tick > Tick())
+            return 1;                       // (already scheduled)
+    Decide(3, k, 0, Tick() + kParkLead);
+    return 1;
+}
+
+extern "C" void PcCtmWorldJoinEchoes(int slot, int tick)
+{
+    for (int i = 0; i < sC.scheds; i++) {
+        const WCfg::Sched& c = sC.sched[i];
+        if (c.tick <= tick)
+            continue;
+        const int k = c.kind == 1 ? kPcCtmCmdParkAt : c.kind == 3 ? kPcCtmCmdUnparkAt : c.slot ? kPcCtmCmdVoteAt1
+                                                                                             : kPcCtmCmdVoteAt0;
+        OutQueue(slot, k, c.kind == 1 ? c.slot | c.arg << 1 : c.kind == 3 ? c.slot : c.arg, c.seq, c.tick);
+        HostLog("ctm", "co-op: the scheduled command of tick %d (kind %d) told to slot %d again (its snapshot join of "
+                "tick %d)", c.tick, c.kind, slot, tick);
+    }
+}
+
+extern "C" void PcCtmWorldJoined(int tick)
+{
+    sC.joinedAt = tick;
 }
 
 extern "C" int PcCtmWorldLodgeDoor(int rider, int cmd, int location)

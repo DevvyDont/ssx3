@@ -96,6 +96,7 @@
 #include "pc_hook.h"
 #include "race.h"
 #include "rollback.h"
+#include "snapjoin.h"
 #include "viewer.h"
 #include "../tracks/tracks.h"
 #include "../ctm/coopmission.h"
@@ -415,6 +416,23 @@ int sInFlight;
  */
 int sPumping;
 
+/**
+ * Round K12b (pc/net/snapjoin.cpp): this process's section commits in the world, in order (the server sends its list
+ * to a snapshot joiner), and a joiner's replay of the server's list in place of its own decisions. Per process.
+ */
+struct sJoinLog {
+    enum { kMax = 1024 };
+    int n;                          ///< commits logged (past kMax: the list is too long for a join)
+    int aiTick[kMax];
+    Mask mask[kMax];
+    int settleWatch;                ///< a commit's sections settle: its end is noted at a tick's end
+    int settledAi;                  ///< the AI tick the newest commit had settled by (-1: settling)
+    int replay;                     ///< 1: replaying rep[]
+    int repN, repNext;
+    Mask rep[kMax];
+    int repLoaded;                  ///< the replay's sections as loaded: hashed (PcSnapJoinSectionsLoaded)
+} sJl;
+
 /** The session's first tick: every rider at the start location, the committed set what the game loaded for it. */
 void SetUp(cGame* game)
 {
@@ -423,6 +441,9 @@ void SetUp(cGame* game)
     sLockUntil = -1;
     sInFlight = 0;
     sPumping = 0;
+    sJl.n = 0;                      // round K12b: a new world's commit list
+    sJl.settleWatch = 0;
+    sJl.settledAi = game->AI->AITick;
     memset(&sSim, 0, sizeof sSim);
     sSim.on = 1;
     sSim.startTick = game->AI->AITick;
@@ -556,6 +577,15 @@ void Commit(cGame* game, int tick)
                 sSim.pendingTick, MaskText(add, a, sizeof a), MaskText(drop, d,
                 sizeof d), MaskText(sSim.pending, w, sizeof w));
         sCfg.lastLogged = sSim.commits;
+    }
+    if (!PcRollbackResimulating()) {        // round K12b: the list a snapshot joiner replays
+        if (sJl.n < sJoinLog::kMax) {
+            sJl.aiTick[sJl.n] = tick;
+            sJl.mask[sJl.n] = sSim.pending;
+        }
+        sJl.n++;
+        sJl.settleWatch = 1;
+        sJl.settledAi = -1;
     }
     sSim.committed = sSim.pending;
     sSim.pendingTick = -1;
@@ -989,6 +1019,50 @@ extern "C" void PcNetFreeRideRollRange(unsigned int* lo, unsigned int* hi)
     *hi = *lo + sizeof sSim;
 }
 
+extern "C" int PcNetFreeRideCommitList(int from, int* aiTick, unsigned long long* mask, int max)
+{
+    if (!sSim.on || sJl.n > sJoinLog::kMax)
+        return -1;
+    for (int i = 0; i < max && from + i < sJl.n; i++) {
+        aiTick[i] = sJl.aiTick[from + i];
+        mask[i] = sJl.mask[from + i];
+    }
+    return sJl.n;
+}
+
+extern "C" int PcNetFreeRideCommitState(int* settledAi)
+{
+    *settledAi = sJl.settleWatch || PcNetFreeRideSettling() ? -1 : sJl.settledAi;
+    return sSim.on ? sSim.commits : -1;
+}
+
+extern "C" void PcNetFreeRideReplay(const unsigned long long* masks, int n)
+{
+    if (n < 0 || n > sJoinLog::kMax)
+        return;
+    if (!sJl.replay) {
+        sJl.repNext = 0;
+        sJl.repLoaded = 0;
+        HostLog("freeroam", "snapshot join: replaying the server's %d section commit%s", n, n == 1 ? "" : "s");
+    }
+    for (int i = 0; i < n; i++)
+        sJl.rep[i] = masks[i];
+    sJl.repN = n;
+    sJl.replay = 1;
+}
+
+extern "C" int PcNetFreeRideReplayLeft(void)
+{
+    if (!sJl.replay)
+        return -1;
+    return sJl.repN - sJl.repNext + (sSim.pendingTick >= 0) + (sJl.settleWatch || PcNetFreeRideSettling());
+}
+
+extern "C" void PcNetFreeRideReplayEnd(void)
+{
+    sJl.replay = 0;
+}
+
 extern "C" int PcNetFreeRideSettling(void)
 {
     return WorldOn() && sSim.on ? Settling(1) : 0;
@@ -1006,8 +1080,8 @@ extern "C" int PcNetFreeRideHold(struct cGame* game)
         return 0;
     const int next = game->AI->AITick + 1;          // the tick this frame would simulate
     const int last = next - 1;                      // the commit goes between ticks D + kCommitDelay and the next
-    if (Quiet() || last - sSim.pendingTick < kCommitDelay)
-        return 0;
+    if (Quiet() || last - sSim.pendingTick < (sJl.replay ? 1 : kCommitDelay))
+        return 0;                                   // (round K12b: a joiner's replay commits at once)
     // Round OF2: an online client began tick C = D + kCommitDelay only once it was confirmed (PcNetFreeRideLockFrom:
     // the net layer's own hold, which polls and sends while it waits, so nothing deadlocks), so C's state is final
     // here and no correction can reach back past the commit. The server and offline runs commit at once.
@@ -1082,6 +1156,23 @@ extern "C" void PcNetFreeRideTickEnd(struct cGame* game)
     const int t = game->AI->AITick;
     if (sCfg.places)
         Place(t - sSim.startTick);
+    if (sJl.settleWatch && !PcNetFreeRideSettling()) {
+        sJl.settleWatch = 0;                        // round K12b: the newest commit's sections have settled
+        sJl.settledAi = t;
+        if (sJl.replay)
+            PcSnapJoinSectionsLoaded(game);         // (a joiner's own loads: the section check's reference)
+    }
+    if (sJl.replay) {                               // round K12b: a snapshot joiner replays the server's commits
+        if (!sJl.repLoaded) {
+            sJl.repLoaded = 1;
+            PcSnapJoinSectionsLoaded(game);         // (the segment's start, as loaded)
+        }
+        if (sSim.pendingTick < 0 && !sJl.settleWatch && sJl.repNext < sJl.repN) {
+            sSim.pending = sJl.rep[sJl.repNext++];
+            sSim.pendingTick = t;
+        }
+        return;
+    }
     int capped, needBlocks = 0;
     const Mask want = Wanted(game, &capped, &needBlocks);
     if (sSim.pendingTick < 0 && want != sSim.committed) {

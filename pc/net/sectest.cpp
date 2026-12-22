@@ -498,6 +498,11 @@ void Decode(const uint8_t* d, int n)
     case kNetMsgWatch: PcNetReadWatch(&b, &r); break;           // round SV1
     case kNetMsgWatchers: PcNetReadWatchers(&b, watchers); break;
     case kNetMsgRestartReq: PcNetReadRestartReq(&b, &r); break;  // round SR1
+    case kNetMsgJoin: {                                         // round K12b
+        static PcNetJoinMsg jm;
+        PcNetReadJoin(&b, &jm);
+        break;
+    }
     default: break;
     }
 }
@@ -524,7 +529,7 @@ int PcSecSelfTest(void)
  */
 int PcSecFuzz(int seconds)
 {
-    enum { kSeeds = 17 };           // (round OL3: the GO's seed)
+    enum { kSeeds = 18 };           // (round OL3: the GO's seed; K12b: JOIN's)
     static uint8_t seed[kSeeds][kNetWireMax];
     static int seedLen[kSeeds];
     PcSecServer sv;
@@ -592,6 +597,14 @@ int PcSecFuzz(int seconds)
         SEED(PcNetWriteReady(&b, &k))
         SEED(PcNetWriteEndReq(&b, &k))
         SEED(PcNetWriteRestartReq(&b, &k, 2))
+        {
+            static PcNetJoinMsg jm;
+            jm.kind = kNetJoinData;
+            jm.stream = 2;
+            jm.a = 3000;
+            jm.len = 40;
+            SEED(PcNetWriteJoin(&b, &k, &jm))
+        }
         SEED(PcNetWriteLoading(&b, &k, 50))
         ls.numSlots = 6;
         ls.deadlineMs = 9000;

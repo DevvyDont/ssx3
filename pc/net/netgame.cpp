@@ -130,6 +130,7 @@
 #include "replayview.h"
 #include "race.h"
 #include "rollback.h"
+#include "snapjoin.h"
 #include "session.h"
 #include "statehash.h"
 #include "track.h"
@@ -1457,6 +1458,8 @@ int Open()
         }
         PcSecWipe(&sc, sizeof sc);
         g.srv->bot = Bot;
+        g.srv->joinIn = PcSnapJoinServerIn;     // round K12b: a co-op career's snapshot join
+        g.srv->joinWanted = PcSnapJoinWanted;
         ReadPadScript("SSX3_NET_BOT_PAD");  // round SM: a scripted bot (tests)
         PcRollbackGateOnly();       // round N3C: the results at the clients' tick (finish + 32), without a ring
     } else {
@@ -1494,6 +1497,8 @@ int Open()
             return g.mode = kOff, 0;
         }
         PcSecWipe(tok, sizeof tok);
+        g.cli->joinIn = PcSnapJoinClientIn;     // round K12b: a co-op career's snapshot join (the joiner's, the
+        g.cli->joinable = !g.started && !g.loaded;  // partner's); a fresh process may join by one
         g.cli->tablesHash = PcRaceTablesHash("the connect");    // round N6: the first CONNECT goes at the next poll
         const char* tt = getenv("SSX3_NET_TEST_TABLES");
         if (tt && *tt) {
@@ -1757,6 +1762,7 @@ void ServerFrame(struct cGame* game, uint64_t now)
         return;
     }
     PcNetServerPoll(g.srv, now);
+    PcSnapJoinServerFrame(g.srv, now);  // round K12b: a snapshot join's time-out and end
     if (g.srv->logKeep != g.logKeep) {
         PcNetServerLogKeep(g.srv, g.logKeep);   // round K2: a world segment's window (the race's submit set it)
     }
@@ -2868,6 +2874,24 @@ void ClientFrame(struct cGame* game, uint64_t now)
     if (!game) {
         return;
     }
+    switch (PcSnapJoinClientFrame(c, game, now)) {
+    case 1:                         // round K12b: a snapshot join under way (its exchange: no tick)
+        PcRaceSkipFrame();
+        return;
+    case 2:                         // its commit replay: the tick runs on neutral pads (nothing sent, no frame)
+        memset(&p, 0, sizeof p);
+        for (s = 0; s < g.numSlots; s++) {
+            Feed(s, PcRaceTick() + 1, &p);
+        }
+        return;
+    case 3:                         // restored: the frames go on from the snapshot's tick (SnapResync's way)
+        g.lastBegun = PcRaceTick();
+        g.maxReach = 0;
+        PcRaceSkipFrame();
+        return;
+    default:
+        break;
+    }
     if (ClientHeat(c, game, now)) {
         return;                     // round OL1a: between heats, or at the next heat's barrier
     }
@@ -3591,7 +3615,7 @@ extern "C" int PcNetServerSlotState(int slot)
     }
     pthread_mutex_lock(&g.mu);
     const PcNetServerClient* c = &g.srv->cl[slot];
-    const int st = (c->absent || !c->used ? 1 : 0) | (c->autoMode ? 2 : 0);
+    const int st = (c->absent || !c->used || c->joining == 1 ? 1 : 0) | (c->autoMode ? 2 : 0);   // (K12b: joining)
     pthread_mutex_unlock(&g.mu);
     return st;
 }
@@ -3691,6 +3715,10 @@ extern "C" void PcNetTickEnd(struct cGame* game)
         return;
     }
     pthread_mutex_lock(&g.mu);
+    if (g.cli && PcSnapJoinJoining()) {
+        pthread_mutex_unlock(&g.mu);    // round K12b: a joiner's own ticks (its commit replay) are not the session's
+        return;
+    }
     if (g.cli) {
         // round NC: SSX3_NET_SLOW's burn (a test), then the rollback's cost: consecutive re-simulated tick ends in a
         // frame are one re-simulated tick each (its render, point and update); the frame hook's exit to the first is

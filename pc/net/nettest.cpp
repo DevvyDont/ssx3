@@ -316,6 +316,33 @@ void TestCodecs(void)
         CHECK(PcNetReadHead(&b, &k2) == kNetMsgRestartReq && !PcNetReadRestartReq(&b, &stage),
               "restart: short refused");
     }
+    {   // round K12b: protocol 17's JOIN (a snapshot join's part, relayed by the server)
+        static PcNetJoinMsg jm, jm2;
+        memset(&jm, 0, sizeof jm);
+        jm.kind = kNetJoinData;
+        jm.slot = 1;
+        jm.stream = 3;
+        jm.flags = 2;
+        jm.a = 70000;
+        jm.b = 2048;
+        jm.bits = 0x8000000000000001ull;
+        jm.len = kNetJoinPart;
+        for (int i = 0; i < kNetJoinPart; i++)
+            jm.data[i] = (uint8_t)(i * 7);
+        PcNetBufInit(&b, buf, sizeof buf, 0);
+        n = PcNetWriteJoin(&b, &k, &jm);
+        PcNetBufInit(&b, buf, sizeof buf, n);
+        CHECK(n > 0 && n <= kNetMaxPacket && PcNetReadHead(&b, &k2) == kNetMsgJoin && PcNetReadJoin(&b, &jm2)
+              && jm2.kind == kNetJoinData && jm2.slot == 1 && jm2.stream == 3 && jm2.flags == 2 && jm2.a == 70000
+              && jm2.b == 2048 && jm2.bits == jm.bits && jm2.len == kNetJoinPart
+              && !memcmp(jm2.data, jm.data, kNetJoinPart), "join round trip (a whole part fits a datagram)");
+        PcNetBufInit(&b, buf, sizeof buf, n - 1);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgJoin && !PcNetReadJoin(&b, &jm2), "join: short refused");
+        buf[13 + 20] = 0xFF;                // the length past a part
+        buf[13 + 21] = 0xFF;
+        PcNetBufInit(&b, buf, sizeof buf, n);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgJoin && !PcNetReadJoin(&b, &jm2), "join: a length past a part refused");
+    }
     {   // round OL1a: protocol 10's heats: START's heat and first tick, READY's heat, the host's END request
         PcNetStartMsg st = {5, 16683333, 0, 2, 4050}, st2;
         int heat = -1;

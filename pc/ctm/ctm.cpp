@@ -51,6 +51,7 @@
 #include "ctm.h"
 #include "record.h"
 #include "event.h"
+#include "../net/snapjoin.h"
 #include "world.h"
 #include "coop.h"
 #include "coophud.h"
@@ -901,6 +902,16 @@ int CoopDropHold(unsigned long long now)
     for (int k = 0; k < 2; k++) {
         st[k] = sCfg.slot[k] >= 0 ? PcNetServerSlotState(sCfg.slot[k]) : 1;
         const int parked = PcCtmWorldRiderParked(k) || PcCtmWorldParkPending(sCfg.slot[k]);
+        const int join = sCfg.slot[k] >= 0 && PcCtmWorldRiderParked(k) == kPcCtmParkDrop
+                         ? PcSnapJoinServerState(sCfg.slot[k]) : 0;
+        if (join == kPcSnapJoinFailed && !PcCtmWorldBoundaryPending()) {
+            EndNow(kPcCtmBoundaryRegroup, "the regroup (the snapshot join failed)");    // round K12b: the fallback
+            return 1;
+        }
+        if (join == kPcSnapJoinRestored && !st[k])
+            PcCtmWorldUnparkLater(sCfg.slot[k]);        // round K12b: joined and caught up: it rides again
+        if (join)
+            continue;                       // (round K12b: joining, or its unpark on its way: the partner rides on)
         if (parked && !st[k] && PcCtmWorldRiderParked(k) == kPcCtmParkDrop) {
             if (!sDrop.backNs) {            // (a second first: its park's echo reaches it and its re-run takes it)
                 sDrop.backNs = now;

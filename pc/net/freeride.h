@@ -90,6 +90,21 @@ void PcNetFreeRideRollRange(unsigned int* lo, unsigned int* hi);
  */
 int PcNetFreeRideSettling(void);
 
+/**
+ * Round K12b (pc/net/snapjoin.cpp): this process's section commits in the world, entries [@p from, @p from + @p max)
+ * into @p aiTick and @p mask. @return the commits in all (-1: no world, or too many for a join)
+ */
+int PcNetFreeRideCommitList(int from, int* aiTick, unsigned long long* mask, int max);
+/** Round K12b: the commits made (-1: no world); the AI tick the newest had settled by into @p settledAi (-1: not
+ *  yet). */
+int PcNetFreeRideCommitState(int* settledAi);
+/** Round K12b, a snapshot joiner: commits the @p n masks in order (each once the last has settled), not its own. */
+void PcNetFreeRideReplay(const unsigned long long* masks, int n);
+/** Round K12b: the replay's commits still to make or settle (0: done), -1 when none runs. */
+int PcNetFreeRideReplayLeft(void);
+/** Round K12b: the replay ends (the state restored decides from here on). */
+void PcNetFreeRideReplayEnd(void);
+
 #ifdef __cplusplus
 }
 #endif

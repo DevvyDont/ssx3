@@ -197,7 +197,7 @@ int PcNetReadHead(PcNetBuf* b, PcNetClock* c)
     c->sendUs = R32(b);
     c->echoUs = R32(b);
     c->holdUs = R32(b);
-    return b->ok && t >= kNetMsgConnect && t <= kNetMsgRestartReq ? t : 0;   // up to RESTART (round SR1; K2: CAREER)
+    return b->ok && t >= kNetMsgConnect && t <= kNetMsgJoin ? t : 0;   // up to JOIN (SR1: RESTART; K12b: JOIN)
 }
 
 /** The written length, or 0 when the message did not fit. */
@@ -651,6 +651,39 @@ int PcNetReadCareer(PcNetBuf* b, PcNetCareerMsg* m)
     m->arg = (uint16_t)R16(b);
     m->seq = (uint16_t)R16(b);
     m->tick = (int32_t)R32(b);
+    return b->ok;
+}
+
+int PcNetWriteJoin(PcNetBuf* b, const PcNetClock* c, const PcNetJoinMsg* m)
+{
+    WHead(b, kNetMsgJoin, c);
+    W8(b, m->kind);
+    W8(b, m->slot);
+    W8(b, m->stream);
+    W8(b, m->flags);
+    W32(b, m->a);
+    W32(b, m->b);
+    W64(b, m->bits);
+    W16(b, m->len <= kNetJoinPart ? m->len : 0);
+    WBytes(b, m->data, m->len <= kNetJoinPart ? m->len : 0);
+    return Done(b);
+}
+
+int PcNetReadJoin(PcNetBuf* b, PcNetJoinMsg* m)
+{
+    m->kind = (uint8_t)R8(b);
+    m->slot = (uint8_t)R8(b);
+    m->stream = (uint8_t)R8(b);
+    m->flags = (uint8_t)R8(b);
+    m->a = R32(b);
+    m->b = R32(b);
+    m->bits = R64(b);
+    m->len = (uint16_t)R16(b);
+    if (!b->ok || m->len > kNetJoinPart || !Room(b, m->len, 0)) {
+        return 0;
+    }
+    memcpy(m->data, b->p + b->pos, m->len);
+    b->pos += m->len;
     return b->ok;
 }
 

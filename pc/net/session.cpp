@@ -311,7 +311,7 @@ void SrvSendAccept(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs, int kee
     acc.raceId = s->cfg.raceId;
     acc.slot = (uint8_t)(c->spectator ? kNetSpectator : SlotOf(s, c));
     acc.numSlots = (uint8_t)s->cfg.numSlots;
-    acc.started = (uint8_t)(s->started != 0);
+    acc.started = (uint8_t)(s->started == 0 ? 0 : c->joining == 1 ? kNetAcceptJoin : 1);   // (round K12b)
     acc.token = c->token;
     acc.serverTick = s->lastClosed;
     memcpy(acc.slotRider, s->cfg.slotRider, sizeof acc.slotRider);
@@ -363,7 +363,7 @@ void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetCo
     if (sec) {
         // a secure server (round N3A): the connect token decides the slot (or a spectator's place), never the
         // message; the token that holds a slot already takes it back (a rejoin: a new process, a new address)
-        mm.flags = (uint8_t)(sec->flags & kSecTokenSpectate ? kNetConnSpectate : 0);
+        mm.flags = (uint8_t)((sec->flags & kSecTokenSpectate ? kNetConnSpectate : 0) | (m0->flags & kNetConnJoin));
         mm.wantSlot = (int8_t)(sec->slot == 0xFF ? -1 : sec->slot);
         mm.token = 0;
         if (sec->slot < kNetMaxSlots && s->cl[sec->slot].used && s->cl[sec->slot].tokenId == sec->tokenId) {
@@ -459,6 +459,14 @@ void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetCo
             fprintf(stderr, "[net] server: %s rejoins slot %d (server tick %d)\n", PlatNetAddrStr(from, a), slot,
                     s->lastClosed);
             BotTakes(s, c, "a rejoin");   // its new process starts from the race's start: the bot until the handover
+            c->joining = 0;
+            c->joinTick = -1;
+            if ((m->flags & kNetConnJoin) && s->started && s->joinWanted && s->joinWanted(slot)) {
+                c->joining = 1;     // round K12b: a co-op career's dropped rider: its new process joins from the
+                c->joinNs = nowNs;  // partner's snapshot (pc/net/snapjoin.cpp), no frames until then
+                fprintf(stderr, "[net] server: slot %d joins from its partner's snapshot (no frames until it is "
+                        "restored)\n", slot);
+            }
         } else {
             memset(c, 0, sizeof *c);
             SrvFreshPeer(s, c, p, m->nonce, nowNs);
@@ -608,6 +616,9 @@ int SrvSendFrom(PcNetServer* s, PcNetServerClient* c, int first, uint64_t nowNs)
     PcNetBuf b;
     PcNetClock k = SrvClock(c, nowNs);
     int i, h;
+    if (c->joining == 1) {
+        return 0;                   // round K12b: a snapshot join under way: its frames start after the restore
+    }
     if (first < s->logBase) {
         first = s->logBase;         // round K2: a trimmed world segment's window (a catch-up from its first frame)
     }
@@ -992,6 +1003,41 @@ void SrvGoCheck(PcNetServer* s, uint64_t nowNs)
     }
 }
 
+void PcNetServerSendJoin(PcNetServer* s, int slot, const PcNetJoinMsg* m, uint64_t nowNs)
+{
+    unsigned char buf[kNetMaxPacket];
+    PcNetBuf b;
+    PcNetServerClient* c = slot >= 0 && slot < s->cfg.numSlots ? &s->cl[slot] : NULL;
+    if (!c || !c->used || c->absent) {
+        return;
+    }
+    PcNetClock k = SrvClock(c, nowNs);
+    PcNetBufInit(&b, buf, sizeof buf, 0);
+    SrvSend(s, c, buf, PcNetWriteJoin(&b, &k, m), nowNs);
+}
+
+void PcNetServerJoinEnd(PcNetServer* s, int slot, int tick, uint64_t nowNs)
+{
+    PcNetServerClient* c = slot >= 0 && slot < s->cfg.numSlots ? &s->cl[slot] : NULL;
+    if (!c || !c->joining) {
+        return;
+    }
+    if (tick < 0) {
+        c->joining = 0;             // (the caller ends the segment: the regroup)
+        return;
+    }
+    c->joining = 2;
+    c->joinTick = tick;
+    c->frameAck = tick;             // its log starts after the snapshot's tick (PcNetClientJoinAt)
+    c->sentTo = tick;
+    c->ackNs = nowNs;
+    s->hashHold[slot] = 0;          // (K12's hold for its park: the state restored holds the park already)
+    fprintf(stderr, "[net] server: slot %d restored the snapshot of race tick %d (%.1f s after its connect): its "
+            "frames from tick %d (the server at %d)\n", slot, tick, (nowNs - c->joinNs) / 1e9, tick + 1,
+            s->lastClosed);
+    SrvBulk(s, c, nowNs);
+}
+
 void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
 {
     unsigned char msg[kNetMaxPacket];
@@ -1117,6 +1163,11 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
             if (PcNetReadCareer(&b, &m) && !c->spectator && s->careerN < 16) {
                 s->careerSlot[s->careerN] = (uint8_t)SlotOf(s, c);   // round K2: an online career's command
                 s->careerIn[s->careerN++] = m;
+            }
+        } else if (type == kNetMsgJoin) {
+            static PcNetJoinMsg m;
+            if (PcNetReadJoin(&b, &m) && !c->spectator && SlotOf(s, c) < kNetMaxSlots && s->joinIn) {
+                s->joinIn(s, SlotOf(s, c), &m, nowNs);  // round K12b: relayed, or the server's own (snapjoin.cpp)
             }
         } else if (type == kNetMsgEndReq) {
             if (s->endReqSlot < 0 && !c->spectator) {
@@ -1988,6 +2039,7 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
                     c->ctrlFrom = kNever;
                     c->catchUpNs = nowNs;
                 } else if (c->acc.started) {
+                    c->join = c->acc.started == kNetAcceptJoin;     // round K12b: by a snapshot join
                     c->ctrl = kNetCtrlCatchUp;      // a rejoin: the bot drives until the handover
                     c->ctrlFrom = kNever;
                     c->catchUpNs = nowNs;
@@ -2070,6 +2122,11 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
             PcNetCareerMsg m;
             if (PcNetReadCareer(&b, &m) && c->careerN < 16) {
                 c->careerIn[c->careerN++] = m;      // round K2: an online career's echo
+            }
+        } else if (type == kNetMsgJoin) {
+            static PcNetJoinMsg m;
+            if (PcNetReadJoin(&b, &m) && c->joinIn) {
+                c->joinIn(c, &m, nowNs);            // round K12b: the server's, or the partner's through it
             }
         } else if (type == kNetMsgWatchers) {
             uint8_t n[kNetRiders];
@@ -2155,7 +2212,7 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
         m.tablesHash = c->tablesHash;
         m.nonce = c->nonce;
         m.wantSlot = (int8_t)c->wantSlot;
-        m.flags = (uint8_t)(c->spectate ? kNetConnSpectate : 0);
+        m.flags = (uint8_t)((c->spectate ? kNetConnSpectate : 0) | (c->joinable ? kNetConnJoin : 0));
         m.token = c->token;
         k = CliClock(nowNs);
         PcNetBufInit(&b, out, sizeof out, 0);
@@ -2176,7 +2233,7 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
             m.tablesHash = c->tablesHash;
             m.nonce = c->nonce;
             m.wantSlot = (int8_t)Own(c);
-            m.flags = (uint8_t)(c->spectate ? kNetConnSpectate : 0);
+            m.flags = (uint8_t)((c->spectate ? kNetConnSpectate : 0) | (c->joinable ? kNetConnJoin : 0));
             m.token = Own(c) >= 0 ? c->token : 0;
             CliSend(c, out, PcNetWriteConnect(&b, &k, &m), nowNs);
         }
@@ -2694,6 +2751,34 @@ void PcNetClientRestartAt(PcNetClient* c, int from)
     } else {
         fprintf(stderr, "[net] client: the race is reloaded: fast-forwarding %d frames\n", c->confirmed + 1);
     }
+}
+
+int PcNetClientJoinAt(PcNetClient* c, int tick)
+{
+    free(c->log);
+    free(c->have);
+    c->log = NULL;
+    c->have = NULL;
+    c->logCap = 0;
+    c->logBase = tick;              // (the frames before it are in the state restored)
+    if (!Grow2((void**)&c->log, (void**)&c->have, &c->logCap, 0, sizeof *c->log)) {
+        return 0;
+    }
+    memset(&c->log[0], 0, sizeof c->log[0]);    // tick T's stand-in: neutral, the prediction's base until T + 1's
+    c->have[0] = 1;
+    c->confirmed = tick;
+    c->join = 0;
+    PcNetClientRestartAt(c, tick + 1);
+    return 1;
+}
+
+void PcNetClientSendJoin(PcNetClient* c, const PcNetJoinMsg* m, uint64_t nowNs)
+{
+    unsigned char buf[kNetMaxPacket];
+    PcNetBuf b;
+    PcNetClock k = CliClock(nowNs);
+    PcNetBufInit(&b, buf, sizeof buf, 0);
+    CliSend(c, buf, PcNetWriteJoin(&b, &k, m), nowNs);
 }
 
 void PcNetClientRestart(PcNetClient* c)

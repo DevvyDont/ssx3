@@ -129,6 +129,54 @@ int PcRollbackSnapKeepWhy(int raceTick, int aiTick, const char* why);
 int PcRollbackSnapRestore(struct cGame* game, int* raceTick);
 /** Round N4: forgets the snapshots of race tick @p raceTick on (a resynchronisation from one desynchronised again). */
 void PcRollbackSnapDrop(int raceTick);
+
+/** Round K12b (pc/net/snapjoin.cpp, docs/online/CTM3_TECH.md 5.6): the rollback set's ranges for a snapshot join. */
+enum { kPcJoinMaxRanges = 16 };
+typedef struct PcJoinSet {
+    int nset;                       ///< the set's ranges; range 0 is the arena
+    unsigned int lo[kPcJoinMaxRanges], hi[kPcJoinMaxRanges];
+    unsigned int arenaLimit;        ///< the arena's end a join may write up to (the presentation pool's start)
+    unsigned int keepHash;          ///< a hash of the kept-live ranges' list (both processes' should match)
+    int nkeep;
+} PcJoinSet;
+/**
+ * Round K12b: the set as the ring has it (a lean-point ring: the partner's), or, before this process's ring starts,
+ * as @p game's state makes it (the joiner's). @return 0 no join possible here
+ */
+int PcRollbackJoinSet(struct cGame* game, PcJoinSet* out);
+
+/** Round K12b: a snapshot picked for a join (its view lasts until the frame ends). */
+typedef struct PcJoinSnap {
+    int index;                      ///< the chain's entry (-1: none)
+    int raceTick, aiTick, finishTick;
+    unsigned int arenaPages;        ///< the set's arena pages (past them: zero)
+    unsigned char pads[4096];       ///< its rebuilt pads (pc/net/race kPcRaceSnapBytes)
+} PcJoinSnap;
+/** Round K12b, the partner: the newest snapshot of race tick @p minRaceTick or later. @return 0 none */
+int PcRollbackJoinPick(int minRaceTick, PcJoinSnap* out);
+/**
+ * Round K12b: arena page @p page as snapshot @p snap holds it (0 past the set's arena: zero), and its PlatPageHash
+ * into @p rawHash.
+ */
+const char* PcRollbackJoinPage(const PcJoinSnap* snap, unsigned int page, unsigned int* rawHash);
+/** Round K12b: set range @p range (1 ..) as snapshot @p snap holds it. */
+const char* PcRollbackJoinRange(const PcJoinSnap* snap, int range);
+
+/** Round K12b, the joiner: the blocks a snapshot join writes (each kPage bytes apart in data). */
+typedef struct PcJoinApply {
+    int n;
+    const unsigned int* addr;
+    const unsigned short* len;
+    const char* data;
+    int raceTick, aiTick, finishTick;
+    const unsigned char* pads;      ///< kPcRaceSnapBytes
+} PcJoinApply;
+/**
+ * Round K12b: puts a snapshot join's blocks into the set at a frame's entry, as PcRollbackSnapRestore puts a snapshot
+ * back (the kept-live ranges, the noted presentation ranges, the frame's pads and the clocks stay this process's); the
+ * ring ends (the next frame starts one). @return 1 done, 0 not now (the sound thread is busy), -1 not possible
+ */
+int PcRollbackJoinApply(struct cGame* game, const PcJoinApply* a);
 /**
  * Round HS: the scene after an online heat's end, presentation only. PcRollbackPresentBegin keeps the state (the set)
  * once the ring has ended (1: kept, frames may run; 0: not possible: hold as before), PcRollbackPresenting is 1 until

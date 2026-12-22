@@ -83,6 +83,8 @@ enum PcCtmCmdKind {
     kPcCtmCmdVoteAt0 = 0x87,        ///< round K12: server -> clients: rider 0's Transport proposal opens at race tick
                                     ///< T: arg = PcCtmTransportArg (seq: the server's own)
     kPcCtmCmdVoteAt1 = 0x88,        ///< round K12: the same for rider 1
+    kPcCtmCmdUnparkAt = 0x8A,       ///< round K12b: server -> clients: a parked rider rides again from race tick T
+                                    ///< (its player joined from the partner's snapshot): arg = the rider
     kPcCtmCmdPauseNoted = 0x89,     ///< round K12: server -> client: a co-op pause noted (the world runs on until the
                                     ///< partner pauses too: CTM3_TECH.md 11)
     kPcCtmCmdMissionAt = 0x85,      ///< round K10: server -> clients: an offer's answer to apply at race tick T: arg =
@@ -221,6 +223,21 @@ int PcCtmWorldCommitsRider(int rider, unsigned int seq);
 int PcCtmWorldParkLater(int slot, int kind);
 /** Round K12: the co-op park's kind still to come for @p slot (scheduled, not yet applied); 0 none. */
 int PcCtmWorldParkPending(int slot);
+/** Round K12b: the race tick rider @p rider parked at (-1: riding). */
+int PcCtmWorldParkTick(int rider);
+/**
+ * Round K12b (the server, ctm.cpp's PcCtmDropHold): slot @p slot's rider, drop-parked, rides again kParkLead ticks
+ * ahead (its player joined from the partner's snapshot and caught up): scheduled here and told to both clients
+ * (kPcCtmCmdUnparkAt). @return 1 taken
+ */
+int PcCtmWorldUnparkLater(int slot);
+/** Round K12b, the server: the scheduled co-op commands past race tick @p tick echoed to slot @p slot (a joiner). */
+void PcCtmWorldJoinEchoes(int slot, int tick);
+/**
+ * Round K12b, a snapshot joiner: @p tick < 0 while it joins (the career echoes are dropped: the state it restores holds
+ * them), else the state after race tick @p tick restored (echoes of that tick or earlier are in it).
+ */
+void PcCtmWorldJoined(int tick);
 /**
  * Round K12 (pc/net/freeride.cpp, a co-op world's station command): rider @p rider at a lodge's door (UserSelect
  * @p cmd at station @p location) parks for the lodge while its partner rides on; with the partner parked already the
