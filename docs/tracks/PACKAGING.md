@@ -256,5 +256,5 @@ targets (0 findings); the classic race identical at -O0 and -O2; net_selftest; w
 - convert_pack.py's docstring still says "The game runs this" (its lines 28 and 49): the converter version hashes its
   sources, so rewording it would make every player convert again for nothing; it waits for the next converter change
   (TODO.md (private notes)).
-- The launcher's side (DESIGN.md 1.2's "As built"): Settings > Discs, Settings > Track Packs, Home's Track Packs panel,
+- The launcher's side (DESIGN.md 1.2's "As built"): Settings > Games (Discs and Track Packs until 1.4.0), Home's Track Packs panel,
   the first start's offer, conversions before Play with "Play now: finish next time", the thumbnails' run.

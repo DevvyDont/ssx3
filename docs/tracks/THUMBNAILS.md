@@ -106,8 +106,8 @@ developer's own (`thumbcams.txt`), the track's JSON, the built-in table.
 - **Who starts it (round AV2, 2026-12-21; docs/port/ANTIVIRUS.md 7):** the SSX3+ launcher alone, `ssx3.exe
   --thumbs-run` (below): after its conversions, at a start with nothing to convert whenever a picture may be stale or
   missing (launcher/DESIGN.md 1.2: the key of the game's id, the packs' manifests and the courses with no picture
-  files, against launcher.ini's `pictures_for` from the last run that made them all), and from Settings > Track Packs'
-  Make now. The game no longer starts it (that was the only child process a release started: CreateProcessW, pipes, a
+  files, against launcher.ini's `pictures_for` from the last run that made them all), and from Settings > Games >
+  Advanced's Make now. The game no longer starts it (that was the only child process a release started: CreateProcessW, pipes, a
   job object). A course with no current thumbnail shows what it showed before one came (section 3, item 6) until the
   launcher's next start makes it; a game started without the launcher makes none (`ssx3.exe --thumbs-run` by hand, or
   `SSX3_THUMBS=stale` with `SSX3_DEBUGFE=1`, does). *Until AV2* the Track Packs menu, the online track browser and
