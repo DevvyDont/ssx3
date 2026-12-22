@@ -6070,3 +6070,25 @@ It drives the clients through **`SSX3_TEST_CTL=FILE`** (fork pc/testctl.cpp, a d
 it and says so): commands written into FILE while the game runs (`hub STEPS`, `press KEYS`, `pad K=V`, `auto 0|1`,
 `transport L [E]`, `session P`, `env NAME=VALUE`, `shot NAME`, `where`, `states`). Nothing of it is simulation state: a press
 reaches the game as the pad's own.
+
+## 90. K17: Conquer the Mountain on the box (round K17, 2026-12-22; OPS.md (private notes) 20)
+
+What 0.10.0's deployment needed of the hub; the box's part (start-hub, the unit, install.sh, ssx3-ops, the check of a
+release) is OPS.md (private notes) 20. No change for a player who is not kicked, banned or deleted.
+
+- **`admin ctm`** (hub_admin.py; `ssx3-ops ctm`): each career session (its players, riding / waiting / paused, the place, the
+  segment, its minutes and commits, the server's port and pid, who is away) and the store's size (careers, commits, stored
+  versions, their MB). `admin status` has a line of it with `--ctm`: `Conquer the Mountain: 1 of 6 riding, 0 waiting, 0
+  paused`.
+- **`admin ctm end WHO|all`**: a session ended as its player's End session does, after the segment's last commit.
+- **A player kicked, banned, revoked or deleted leaves the mountain** (`ctm_admin_out`, from `revoke_account`): its segment ends
+  with its last commit. Before, its server rode on until the game went. A co-op partner keeps the session, paused.
+- **A deleted account's career goes** (`ctm_forget`, from `account_delete`): its row, commits, progress and the stored versions
+  no other career has, once no server still writes it; the new career template stays; its event runs stay on the boards
+  under the deleted riders' name, as its others. It works with the mode off too (the tables are there). Before, all of it stayed.
+- **Functions touched** (tools/online/hub_stub.py): `adm_help`, `adm_status`, `revoke_account`, `account_delete` (a line each);
+  new, before `route`: `ctm_place`, `ctm_admin_line`, `adm_ctm`, `ctm_admin_out`, `ctm_forget`; the stand-in server's stage 60.
+- **Tests:** the career self-test's K17 part (`ctm` and `status` name a riding pair; a ban in the middle of a co-op segment: both
+  end commits stored, the partner's session paused; `ctm end all`; a deleted account's career gone, a shared version and
+  the template kept); hub_vps_test.py starts the hub with start-hub's career flags; tools/online/vps/release_ctm.py rides a
+  whole session through a release (OPS.md (private notes) 20.2, step 10).
