@@ -30,6 +30,7 @@
 #include "freeride.h"
 #include "protocol.h"
 #include "race.h"
+#include "ptrshape.h"
 #include "rollback.h"
 #include "session.h"
 #include "snapjoin.h"
@@ -43,6 +44,9 @@ extern "C" void free(void* p);
 extern "C" int PcNetServerSlotState(int slot);              // pc/net/netgame.cpp
 extern "C" int PlatHostObjectRanges(unsigned int (*r)[2], int max);     // host/plat/hostobj.cpp
 extern "C" unsigned long long HostMonotonicNs(void);
+extern "C" unsigned long long PcNetGlueHash(struct cGame* game, unsigned int* groups);  // pc/net/netglue.cpp
+extern "C" int PcNetServerInstantHash(int tick, unsigned long long* hash);              // pc/net/netgame.cpp
+extern "C" void PcPtrTabAnchor(void);                                                   // pc/net/ptrtab_data.c
 
 namespace {
 
@@ -68,13 +72,16 @@ const unsigned int kStreamCap[5] = {0, 4u << 20, 4u << 20, kMaxD * 2048u + 64u, 
 /** Why a join failed (the logs; JOIN FAIL's a). */
 enum Why {
     kWhyNone, kWhyTimeout, kWhyRanges, kWhySections, kWhyCommits, kWhyNoSnapshot, kWhyTooMany, kWhyFormat,
-    kWhyBounds, kWhySectionBytes, kWhyHash, kWhyApply, kWhyServer, kWhyGone, kWhyForced, kWhyCount
+    kWhyBounds, kWhySectionBytes, kWhyHash, kWhyApply, kWhyServer, kWhyGone, kWhyForced, kWhyStateHash, kWhyPointer,
+    kWhyNoTable, kWhyCount
 };
 const char* const kWhyText[kWhyCount] = {
     "none", "the time ran out", "the rollback sets differ", "the section tables differ", "the commit list",
     "no snapshot fits", "too many blocks differ", "a malformed stream", "an index or length out of bounds",
     "bytes in unmodified section memory (disc bytes)", "a block's hash after the exchange", "the restore",
-    "the server refused", "the partner left", "forced (SSX3_NET_SNAPJOIN_FAIL)"};
+    "the server refused", "the partner left", "forced (SSX3_NET_SNAPJOIN_FAIL)",
+    "the state hash at the restored tick is not the server's", "a received word's pointer shape",
+    "this executable's pointer table"};
 
 const char* WhyText(unsigned int w)
 {
@@ -569,6 +576,7 @@ struct Joiner {
     unsigned int lits, zeros, copies, secLits, refused;
     int failSent;
     unsigned int why;
+    unsigned long long stateHash;   // round K12c: the state hash at race tick T after the restore (DONE's bits)
 } sJ;
 
 /**
@@ -813,6 +821,239 @@ void JDiff(PcNetClient* c, uint64_t now)
 }
 
 /**
+ * Round K12c: the set as the restore will leave it, word by word at 4-byte aligned addresses: a block may start at
+ * any byte (the set's ranges after the arena do), and a game pointer sits at an aligned address. A word's bytes come
+ * from the staged block that holds them, else (outside the blocks, or in a kept-live range: the restore keeps this
+ * process's own there) from this process's memory.
+ */
+struct View {
+    const char* staged;
+    const unsigned int* addrs;
+    const unsigned short* lens;
+    unsigned int nd;
+    unsigned int* order;            // the blocks by address
+    unsigned int (*kept)[2];        // the kept-live ranges, sorted, merged
+    int nk;
+};
+
+/** The first of @p n sorted, disjoint spans of @p r ending past @p a. */
+int SpanFrom(const unsigned int (*r)[2], int n, unsigned int a)
+{
+    int lo = 0, hi = n;
+    while (lo < hi) {
+        const int mid = (lo + hi) / 2;
+        if (r[mid][1] <= a)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return lo;
+}
+
+/** The staged block holding byte @p a (-1: none). */
+int ViewBlock(const View* v, unsigned int a)
+{
+    int lo = 0, hi = (int)v->nd;
+    while (lo < hi) {
+        const int mid = (lo + hi) / 2;
+        const unsigned int b = v->order[mid];
+        if (v->addrs[b] + v->lens[b] <= a)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    if (lo < (int)v->nd) {
+        const unsigned int b = v->order[lo];
+        if (v->addrs[b] <= a)
+            return (int)b;
+    }
+    return -1;
+}
+
+/** 1 when [@p a, @p a + 4) overlaps a kept-live range. */
+int ViewKept(const View* v, unsigned int a)
+{
+    const int i = SpanFrom(v->kept, v->nk, a);
+    return i < v->nk && v->kept[i][0] < a + 4;
+}
+
+/** The word at aligned @p a after the restore (@p in: the block it starts in, a fast path when it holds all of it). */
+unsigned int ViewGet(const View* v, unsigned int a, int in)
+{
+    if (in >= 0 && a >= v->addrs[in] && a + 4 <= v->addrs[in] + v->lens[in] && !ViewKept(v, a)) {
+        unsigned int w;
+        memcpy(&w, v->staged + (unsigned long)in * kPage + (a - v->addrs[in]), 4);
+        return w;
+    }
+    unsigned char b[4];
+    for (unsigned int k = 0; k < 4; k++) {
+        const unsigned int x = a + k;
+        const int j = SpanFrom(v->kept, v->nk, x);
+        const int i = j < v->nk && v->kept[j][0] <= x ? -1 : ViewBlock(v, x);
+        b[k] = i >= 0 ? (unsigned char)v->staged[(unsigned long)i * kPage + (x - v->addrs[i])]
+                      : *(const unsigned char*)(unsigned long)x;
+    }
+    unsigned int w;
+    memcpy(&w, b, 4);
+    return w;
+}
+
+/** Writes @p w at aligned @p a into the staged bytes that hold it (the others are this process's already). */
+void ViewSet(const View* v, unsigned int a, unsigned int w)
+{
+    for (unsigned int k = 0; k < 4; k++) {
+        const int i = ViewBlock(v, a + k);
+        if (i >= 0)
+            ((char*)v->staged)[(unsigned long)i * kPage + (a + k - v->addrs[i])] = (char)(w >> (8 * k));
+    }
+}
+
+/**
+ * Builds @p v over the staged blocks (order by address; the kept-live ranges: PcRollbackJoinKept, sorted and
+ * merged). @return 0 too many kept-live ranges, or no memory
+ */
+int ViewInit(View* v, const char* staged, const unsigned int* addrs, const unsigned short* lens, unsigned int nd)
+{
+    enum { kMaxKept = 4096 };
+    static unsigned int kept[kMaxKept][2];
+    memset(v, 0, sizeof *v);
+    v->staged = staged;
+    v->addrs = addrs;
+    v->lens = lens;
+    v->nd = nd;
+    v->kept = kept;
+    v->order = (unsigned int*)malloc(nd * 4u + 4u);
+    int nk = PcRollbackJoinKept(kept, kMaxKept);
+    if (!v->order || nk < 0)
+        return 0;
+    for (unsigned int i = 0; i < nd; i++)
+        v->order[i] = i;
+    for (unsigned int i = 1; i < nd; i++) {     // (insertion: the blocks are in address order nearly everywhere)
+        const unsigned int b = v->order[i];
+        unsigned int j = i;
+        for (; j > 0 && addrs[v->order[j - 1]] > addrs[b]; j--)
+            v->order[j] = v->order[j - 1];
+        v->order[j] = b;
+    }
+    SortMasks(kept, nk);
+    int m = 0;
+    for (int i = 0; i < nk; i++) {
+        if (m && kept[i][0] <= kept[m - 1][1]) {
+            kept[m - 1][1] = kept[i][1] > kept[m - 1][1] ? kept[i][1] : kept[m - 1][1];
+        } else {
+            kept[m][0] = kept[i][0];
+            kept[m][1] = kept[i][1];
+            m++;
+        }
+    }
+    v->nk = m;
+    return 1;
+}
+
+/**
+ * Calls @p fn(@p ctx, address, this process's word, the word after the restore, the block) for every aligned word
+ * the staged blocks touch whose two values differ, once each, in address order.
+ */
+template <class F>
+void ViewEach(const View* v, F& fn)
+{
+    unsigned int next = 0;          // the first address not visited yet
+    for (unsigned int o = 0; o < v->nd; o++) {
+        const unsigned int i = v->order[o];
+        unsigned int a = v->addrs[i] & ~3u;
+        if (a < next)
+            a = next;
+        for (; a < v->addrs[i] + v->lens[i]; a += 4) {
+            const unsigned int mine = *(const unsigned int*)(unsigned long)a;
+            const unsigned int after = ViewGet(v, a, (int)i);
+            if (after != mine)
+                fn(a, mine, after);
+        }
+        next = a;
+    }
+}
+
+/** Round K12c: what ShapeCheck saw (the log). */
+struct Shapes {
+    unsigned int words;             // received words that differ from this process's own
+    unsigned int kind[kPcPtrKinds]; // their values' kinds
+    unsigned int vptrs;             // words that hold a vptr here
+    unsigned int refused;           // words refused (ShapeCheck's rules)
+};
+
+/** ShapeCheck's visitor. */
+struct ShapeFn {
+    Shapes* st;
+    void operator()(unsigned int at, unsigned int mine, unsigned int theirs)
+    {
+        const int kt = PcPtrShape(theirs), km = PcPtrShape(mine), ka = PcPtrShape(at);
+        const char* rule = 0;
+        st->words++;
+        st->kind[kt]++;
+        if (ka != kPcPtrOther && ka != kPcPtrImage)
+            rule = "a word in the code or in a vtable";
+        else if (km == kPcPtrVtable && (st->vptrs++, kt != kPcPtrVtable && kt != kPcPtrOther))
+            rule = "a vptr here, another image address there";
+        if (rule && st->refused++ < 8)
+            HostLog("snapjoin", "refused: the word at %#x: %#x here (%s), %#x from the partner (%s): %s", at, mine,
+                    PcPtrKindName(km), theirs, PcPtrKindName(kt), rule);
+    }
+};
+
+/**
+ * Round K12c: every aligned word the restore would change (after the host-object and the free-memory rules; not in
+ * a kept-live range) classified against this executable's pointer table (pc/net/ptrshape.h). Refused: a word in the
+ * code or in a vtable (never in the rollback set), and a word that holds a vptr here (a vtable's address point)
+ * whose new value is another image address (code, the inside of a vtable, read-only or other image data): a freed or
+ * reused object's first word becomes another vptr, the allocator's link (an arena address), zero or a number, never
+ * an image address (none in the measured honest joins: CTM3_TECH.md, K12c's notes). Not refused, as honest joins
+ * carry them (measured): code addresses that are no function's entry (stale return addresses in uninitialised arena
+ * buffers, 16-bit pairs such as 0x00400010), values inside vtables, and a vptr or function pointer here that becomes
+ * an arena address or a number there (frees); the image lies at 1-12 MB, so numbers and pointers look alike. A
+ * crafted vtable in the arena passes (CFG, which would check the call's target, does not fit the Windows layout).
+ * @return kWhyNone or kWhyPointer
+ */
+unsigned int ShapeCheck(const View* v, Shapes* st)
+{
+    memset(st, 0, sizeof *st);
+    ShapeFn fn = {st};
+    ViewEach(v, fn);
+    return st->refused ? kWhyPointer : kWhyNone;
+}
+
+/** The host-object rule's visitor (host/plat/hostobj.cpp): a word that points into one here keeps this process's. */
+struct HostFn {
+    const View* v;
+    const unsigned int (*hr)[2];
+    int nh;
+    unsigned int kept, foreign;
+    void operator()(unsigned int at, unsigned int mine, unsigned int theirs)
+    {
+        int inMine = 0, inTheirs = 0;
+        for (int h = 0; h < nh; h++) {
+            inMine |= mine >= hr[h][0] && mine < hr[h][1];
+            inTheirs |= theirs >= hr[h][0] && theirs < hr[h][1];
+        }
+        if (inMine) {
+            ViewSet(v, at, mine);
+            kept++;
+        } else if (inTheirs) {
+            foreign++;
+        }
+    }
+};
+
+/** SSX3_NET_SNAPJOIN_AUDIT's visitor (a test's aid): address, this process's word, the received one. */
+struct AuditFn {
+    FILE* f;
+    void operator()(unsigned int at, unsigned int mine, unsigned int theirs)
+    {
+        const unsigned int rec[3] = {at, mine, theirs};
+        fwrite(rec, 4, 3, f);
+    }
+};
+
+/**
  * The partner's DATA: every block that differs rebuilt from it (bounded: an op per chunk the bitmap names, a copy
  * only of a chunk of these blocks), checked (its hash the partner's; no bytes in unmodified section memory), then the
  * whole put back at this frame's entry. @return 1 restored
@@ -929,26 +1170,18 @@ int JData(PcNetClient* c, cGame* game, uint64_t now)
     free(now2);
     // Host objects (host/plat/hostobj.cpp): a word that points into one here keeps this process's value
     static unsigned int hr[64][2];
-    const int nh = PlatHostObjectRanges(hr, 64);
-    unsigned int kept = 0, foreign = 0;
-    for (unsigned int i = 0; i < sJ.nd; i++) {
-        unsigned int* w = (unsigned int*)(staged + (unsigned long)i * kPage);
-        for (unsigned int k = 0; k + 4 <= lens[i]; k += 4) {
-            const unsigned int mine = *(const unsigned int*)(unsigned long)(addrs[i] + k);
-            const unsigned int theirs = w[k / 4];
-            int inMine = 0, inTheirs = 0;
-            for (int h = 0; h < nh; h++) {
-                inMine |= mine >= hr[h][0] && mine < hr[h][1];
-                inTheirs |= theirs >= hr[h][0] && theirs < hr[h][1];
-            }
-            if (inMine && theirs != mine) {
-                w[k / 4] = mine;
-                kept++;
-            } else if (inTheirs && !inMine) {
-                foreign++;
-            }
-        }
+    View view;
+    if (!ViewInit(&view, staged, addrs, lens, sJ.nd)) {
+        free(view.order);
+        free(staged);
+        free(addrs);
+        free(lens);
+        JFail(c, kWhyFormat, now);
+        return 0;
     }
+    HostFn host = {&view, hr, PlatHostObjectRanges(hr, 64), 0, 0};
+    ViewEach(&view, host);
+    const unsigned int kept = host.kept, foreign = host.foreign;
     // Free section memory is never written: its bytes stay this process's
     for (unsigned int i = 0; i < sJ.nd; i++) {
         char* page = staged + (unsigned long)i * kPage;
@@ -957,6 +1190,25 @@ int JData(PcNetClient* c, cGame* game, uint64_t now)
             const unsigned int e = l.mask[m][1] < addrs[i] + lens[i] ? l.mask[m][1] : addrs[i] + lens[i];
             memcpy(page + (a - addrs[i]), (const void*)(unsigned long)a, e - a);
         }
+    }
+    if (const char* au = getenv("SSX3_NET_SNAPJOIN_AUDIT")) {   // (a test's aid: tools/pc/ptrtab.py --audit)
+        AuditFn audit = {fopen(au, "wb")};
+        if (audit.f) {
+            ViewEach(&view, audit);
+            fclose(audit.f);
+        }
+    }
+    Shapes shapes;                          // round K12c: the received words' pointer shapes
+    const unsigned int shape = ShapeCheck(&view, &shapes);
+    free(view.order);
+    if (shape || ForcedFail("pointer")) {
+        HostLog("snapjoin", "%u of %u received words that differ here refused by their pointer shape", shapes.refused,
+                shapes.words);
+        free(staged);
+        free(addrs);
+        free(lens);
+        JFail(c, shape ? shape : kWhyForced, now);
+        return 0;
     }
     PcJoinApply ap;
     ap.n = (int)sJ.nd;
@@ -976,6 +1228,16 @@ int JData(PcNetClient* c, cGame* game, uint64_t now)
             JFail(c, kWhyApply, now);
         return 0;                           // (0: the sound thread is busy: the next frame again)
     }
+    // Round K12c: the state hash of the restored tick (the session's platform-independent one, the state itself, not
+    // the checks' chains) goes to the server with DONE; this process runs no tick until the server finds it its own
+    sJ.stateHash = PcNetGlueHash(game, 0);
+    if (ForcedFail("statehash"))
+        sJ.stateHash ^= 1;
+    HostLog("snapjoin", "%u received words differ here: %u no image pointer, %u function entries, %u code but no "
+            "entry, %u vtable address points, %u inside a vtable, %u image data; %u held a vptr here; 0 refused; the "
+            "state hash at race tick %d: %016llx (the server's word decides)", shapes.words, shapes.kind[kPcPtrOther],
+            shapes.kind[kPcPtrFunc], shapes.kind[kPcPtrCode], shapes.kind[kPcPtrVtable], shapes.kind[kPcPtrInVtable],
+            shapes.kind[kPcPtrImage], shapes.vptrs, sJ.T, sJ.stateHash);
     HostLog("snapjoin", "restored the partner's snapshot of race tick %d: %u blocks (%u chunks: %u bytes, %u zeros, %u "
             "copies of chunks held here; %u bytes into section blocks, 0 refused), %u blocks changed here since the "
             "HELLO, %u host pointers kept as this process's, %u foreign; %.1f s after the start; bytes up %llu, down "
@@ -1077,6 +1339,36 @@ void PHello(PcNetClient* c, cGame* game, uint64_t now)
     HostLog("snapjoin", "slot %d's HELLO (attempt %d): %u blocks, %d commits: waiting for a snapshot that fits",
             sP.joiner, sP.attempt, nJ, sP.jCommits);
 }
+
+#ifndef SSX3_RELEASE_BUILD
+/**
+ * Round K12c, SSX3_NET_SNAPJOIN_EVIL (a test's aid on the partner; development builds only): one crafted word in the
+ * snapshot's copy it sends (its hash then covers it, as a malicious partner's would), the first that fits in the
+ * arena's blocks @p out (at @p addr, @p len bytes): "code" puts a code address that is no function's entry (an
+ * anchor's address + 1) over a word that held a vtable address point (an object's vptr). The joiner refuses it
+ * (ShapeCheck: a vptr here, another image address there). @return 1 when it crafted one
+ */
+int Tamper(const Layout* l, char* out, unsigned int b, unsigned int addr, unsigned int len)
+{
+    static int done;
+    const char* e = getenv("SSX3_NET_SNAPJOIN_EVIL");
+    if (done || !e || !*e || b < l->nOther)
+        return 0;
+    for (unsigned int k = 0; k + 4 <= len; k += 4) {
+        unsigned int w;
+        memcpy(&w, out + k, 4);
+        if (PcPtrShape(w) != kPcPtrVtable || Masked(l, addr + k, 4))
+            continue;
+        if (strcmp(e, "code"))
+            return 0;
+        const unsigned int evil = (unsigned int)(unsigned long)&PcPtrTabAnchor + 1;
+        memcpy(out + k, &evil, 4);
+        HostLog("snapjoin", "SSX3_NET_SNAPJOIN_EVIL=%s: the word at %#x crafted: %#x -> %#x", e, addr + k, w, evil);
+        return done = 1;
+    }
+    return 0;
+}
+#endif
 
 /** Waiting: a snapshot past the joiner's park and our newest commit's settle, with the joiner's commits. */
 void PWait(PcNetClient* c, cGame* game, uint64_t now)
@@ -1184,6 +1476,9 @@ void PWait(PcNetClient* c, cGame* game, uint64_t now)
             src = PcRollbackJoinPage(&snap, b - l.nOther, &raw);
         }
         MaskedCopy(&l, out, src, addr, len);
+#ifndef SSX3_RELEASE_BUILD
+        Tamper(&l, out, b, addr, len);      // (round K12c: a test's crafted word)
+#endif
         pHash[b] = PlatPageHash(out);       // (of the copy: a thread's write since the hash above, in a kept-live
     }                                       // range the joiner keeps its own of, would fail the joiner's check)
     Out o = {0, 0, 0, 1};
@@ -1384,12 +1679,20 @@ extern "C" void PcSnapJoinServerIn(PcNetServer* s, int slot, const PcNetJoinMsg*
                 SrvFail(s, slot, kWhyServer, "its tick is outside the server's log", nowNs);
                 return;
             }
+            unsigned long long own = 0;     // round K12c: the restored state's hash must be the server's own
+            if (!PcNetServerInstantHash(t, &own) || own != m->bits) {
+                HostLog("ctm", "snapjoin: slot %d's state hash at race tick %d: %016llx, the server's %016llx%s", slot,
+                        t, (unsigned long long)m->bits, own, own ? "" : " (none kept for that tick)");
+                SrvFail(s, slot, kWhyStateHash, "the server's state hash", nowNs);
+                return;
+            }
             j.phase = kPcSnapJoinRestored;
             j.doneNs = nowNs;
             PcNetServerJoinEnd(s, slot, t, nowNs);
             PcCtmWorldJoinEchoes(slot, t);
-            HostLog("ctm", "snapjoin: slot %d restored its partner's snapshot of race tick %d (%llu bytes relayed): "
-                    "its rider unparks once its player drives", slot, t, (unsigned long long)j.relayed);
+            HostLog("ctm", "snapjoin: slot %d restored its partner's snapshot of race tick %d (%llu bytes relayed), "
+                    "its state hash the server's (%016llx): its rider unparks once its player drives", slot, t,
+                    (unsigned long long)j.relayed, own);
         }
         if (j.phase == kPcSnapJoinRestored) {
             memset(&out, 0, sizeof out - sizeof out.data);
@@ -1508,7 +1811,7 @@ extern "C" void PcSnapJoinClientIn(PcNetClient* c, const PcNetJoinMsg* m, uint64
             sJ.phase = kJFinished;
             HostLog("snapjoin", "the server took the restore of race tick %d: the catch-up runs", sJ.T);
         } else if (m->kind == kNetJoinFail) {
-            if (PcSnapJoinJoining())
+            if (PcSnapJoinJoining() || sJ.phase == kJDone)
                 JFail(c, m->a, nowNs);
             if (sP.phase != kPOff)
                 PFree();
@@ -1659,6 +1962,12 @@ extern "C" int PcSnapJoinClientFrame(PcNetClient* c, cGame* game, uint64_t now)
                 JFail(c, kWhyForced, now);
                 break;
             }
+            const char* why;                // round K12c: the received words are checked against it (the server
+            if (!PcPtrTabReady(&why) || ForcedFail("table")) {     // hears a failure once it has the request)
+                HostLog("snapjoin", "no snapshot join: %s", ForcedFail("table") ? "forced" : why);
+                JFail(c, kWhyNoTable, now);
+                break;
+            }
             HostLog("snapjoin", "the %u commits replayed in %.1f s (AI tick %d)", sJ.total, (now - sJ.phaseNs) / 1e9,
                     game && game->AI ? game->AI->AITick : -1);
             JHello(c, game, now);
@@ -1692,10 +2001,11 @@ extern "C" int PcSnapJoinClientFrame(PcNetClient* c, cGame* game, uint64_t now)
             m.kind = kNetJoinDone;
             m.slot = kNetJoinServer;
             m.a = (uint32_t)sJ.T;
+            m.bits = sJ.stateHash;          // (round K12c: the server's word on the restored state)
             JSend(c, &m, now);
             sJ.reqNs = now;
         }
-        return 0;
+        return 1;                           // (round K12c: no tick until the server takes the restore)
     case kJFailed:
         if (now - sJ.phaseNs > 1000000000ull) {
             sJ.phaseNs = now;               // (resent: the server ends the segment: the regroup)

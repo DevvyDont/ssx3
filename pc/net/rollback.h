@@ -145,6 +145,12 @@ typedef struct PcJoinSet {
  */
 int PcRollbackJoinSet(struct cGame* game, PcJoinSet* out);
 
+/**
+ * Round K12c: the ranges a restore keeps live (the kept ranges, then the presentation's noted ranges), up to @p max
+ * into @p out: a snapshot join's received bytes there are never written. @return their number, -1 more than @p max
+ */
+int PcRollbackJoinKept(unsigned int (*out)[2], int max);
+
 /** Round K12b: a snapshot picked for a join (its view lasts until the frame ends). */
 typedef struct PcJoinSnap {
     int index;                      ///< the chain's entry (-1: none)

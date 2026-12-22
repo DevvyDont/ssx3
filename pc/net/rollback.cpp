@@ -2937,6 +2937,24 @@ extern "C" int PcRollbackJoinSet(cGame* game, PcJoinSet* out)
     return 1;
 }
 
+extern "C" int PcRollbackJoinKept(unsigned int (*out)[2], int max)
+{
+    const unsigned int* addr;
+    const unsigned char* bytes;
+    const int notes = PlatPresNotes(&addr, &bytes);
+    int n = 0;
+    for (int i = 0; i < s.nkeepA + s.nkeepB && n < max; i++, n++) {
+        const sRange& k = i < s.nkeepA ? s.keepA[i] : s.keepB[i - s.nkeepA];
+        out[n][0] = k.lo;
+        out[n][1] = k.hi;
+    }
+    for (int i = 0; i < notes && n < max; i++, n++) {
+        out[n][0] = addr[i];
+        out[n][1] = addr[i] + bytes[i];
+    }
+    return n < max ? n : -1;
+}
+
 extern "C" int PcRollbackJoinPick(int minRaceTick, PcJoinSnap* out)
 {
     memset(out, 0, sizeof *out);

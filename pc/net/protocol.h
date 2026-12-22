@@ -11,7 +11,7 @@
 #include <stdint.h>
 
 enum {
-    kNetProtocolVersion = 17,   ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
+    kNetProtocolVersion = 18,   ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
                                 ///< N3C: 4, the hashes are chained over every tick since the last check; H3: 5, the
                                 ///< load progress messages and START's late flag; N6: 6, the race tables' hash; N8:
                                 ///< 7, the accept's descriptor in parts: the riders' looks made it outgrow one; OF1:
@@ -25,7 +25,8 @@ enum {
                                 ///< SV1: 14, WATCH and WATCHERS: each spectator's watched rider, each rider's count;
                                 ///< K2: 15, CAREER: an online career's commands and their echoes, pc/ctm/world.cpp;
                                 ///< SR1: 16, RESTART: a solo event's restart request, the frames' kNetSlotRestart;
-                                ///< K12b: 17, JOIN: a co-op career's snapshot join, CONNECT's kNetConnJoin)
+                                ///< K12b: 17, JOIN: a co-op career's snapshot join, CONNECT's kNetConnJoin;
+                                ///< K12c: 18, JOIN DONE's bits: the joiner's state hash at the restored tick)
     kNetButtons = 24,           ///< a cInputPad sample's values (INPUT.md: 0-13 buttons, 14-15 triggers, 16-23 sticks)
     kNetMaxSlots = 6,           ///< human slots a frame can carry (a race has 6 riders)
     kNetRiders = 6,             ///< round SV1: a race's riders (humans and computers): WATCH's and WATCHERS' indices
@@ -358,7 +359,9 @@ enum {
     kNetJoinData = 3,           ///< relayed: stream @p stream's bytes [b, b + len) of a in all
     kNetJoinAck = 4,            ///< relayed: stream @p stream: every part below a held, bits: parts a .. a + 63
     kNetJoinFail = 5,           ///< a: why (pc/net/snapjoin.h PcJoinWhy); to the server, or relayed
-    kNetJoinDone = 6,           ///< joiner -> server: restored at race tick a (server -> joiner: taken, its echo)
+    kNetJoinDone = 6,           ///< joiner -> server: restored at race tick a, bits its state hash there (round K12c:
+                                ///< the server takes it only when bits is its own hash of that tick); server ->
+                                ///< joiner: taken, its echo
     kNetJoinRetry = 7,          ///< relayed, partner -> joiner: its commits have moved on to a: the list again
     kNetJoinPart = 1024,        ///< the most bytes one message carries
     kNetJoinServer = 0xFF       ///< the slot field's "the server"

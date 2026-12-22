@@ -302,6 +302,7 @@ struct Net {
     int sendEarly;              ///< round NC: SSX3_NET_SEND_EARLY: 1 the tick's input goes out at its top, 0 at its end
     uint64_t sampleNs;          ///< client: the newest pad sample's clock (the send delay's start; 0: sent)
     int sampledTick;            ///< client: the newest tick whose pad was sampled
+    int instPend;               ///< round K12c: server: a check tick whose instant hash the next frame's entry takes
     int slowUs, slowFrameUs;    ///< round NC: SSX3_NET_SLOW=US[,FRAME_US] (a test: a slow machine), per tick / frame
     int viewer;                 ///< round RP1: a replay viewer (SSX3_REPLAY_VIEW with SSX3_NET_REPLAY): the server's
                                 ///< input path, a client's presentation (PcNetIsServer 0)
@@ -1782,6 +1783,19 @@ int ClientHeat(PcNetClient* c, struct cGame* game, uint64_t now)
     return 1;
 }
 
+/**
+ * Round K12c (pc/net/snapjoin.cpp): the server's instant state hash (PcNetGlueHash of the state, not the checks'
+ * chains, at the entry of the frame after the tick) of every hash check's tick, the last kInstRing of them (17
+ * minutes): a snapshot join's joiner hashes the state it restored at such a tick, and the server takes the restore
+ * only when the hashes are equal.
+ */
+struct InstHash {
+    int tick;                       ///< the race tick (0: none)
+    unsigned long long hash;
+};
+enum { kInstRing = 2048 };
+InstHash sInst[kInstRing];
+
 extern "C" int PcCtmServerFrame(void);  // pc/ctm/world.cpp (round K2)
 
 /** The server's part of a frame's entry: the start, then the coming tick's frame. */
@@ -1795,6 +1809,14 @@ void ServerFrame(struct cGame* game, uint64_t now)
     }
     PcNetServerPoll(g.srv, now);
     PcSnapJoinServerFrame(g.srv, now);  // round K12b: a snapshot join's time-out and end
+    if (g.instPend > 0) {
+        // round K12c: the instant hash of the last check tick's state as a client's snapshot of it holds it (the ring's
+        // point of the frame entered after the tick: rider 1's place differs at the tick itself, measured)
+        InstHash* x = &sInst[(g.instPend / kNetHashEvery) % kInstRing];
+        x->tick = g.instPend;
+        x->hash = PcNetGlueHash(game, 0);
+        g.instPend = 0;
+    }
     if (g.srv->logKeep != g.logKeep) {
         PcNetServerLogKeep(g.srv, g.logKeep);   // round K2: a world segment's window (the race's submit set it)
     }
@@ -3430,6 +3452,9 @@ void TickHash(struct cGame* game, int t)
     uint64_t t0 = PlatNetNowNs(), t1, t2;
     PcNetGlueHash(game, groups);
     t1 = PlatNetNowNs();
+    if (g.srv && !sLog.replay && t % kNetHashEvery == 0) {
+        g.instPend = t;             // round K12c: its instant hash at the next frame's entry (ServerFrame)
+    }
     e->whole = fresh || (prev->tick == t - 1 && prev->whole);
     for (i = 0; i < kStateHashGroups; i++) {
         e->g[i] = Fold(fresh || !e->whole ? 0 : prev->g[i], groups[i]);
@@ -3665,6 +3690,21 @@ extern "C" int PcNetServerSlotHasInput(int slot, int tick)
     const int has = g.srv->cl[slot].inTick[tick & (kNetRing - 1)] == tick;
     pthread_mutex_unlock(&g.mu);
     return has;
+}
+
+/**
+ * Round K12c: the server's instant state hash of race tick @p tick (a hash check's: a multiple of kNetHashEvery, among
+ * the last 2,048 checks) into @p hash (pc/net/snapjoin.cpp: a snapshot join's verdict; the server's frame thread).
+ * @return 1 known, 0 not (another tick, too old, not a server)
+ */
+extern "C" int PcNetServerInstantHash(int tick, unsigned long long* hash)
+{
+    const InstHash* x = &sInst[(tick > 0 ? tick / kNetHashEvery : 0) % kInstRing];
+    if (g.mode != kServer || !g.srv || tick <= 0 || tick % kNetHashEvery != 0 || x->tick != tick) {
+        return 0;
+    }
+    *hash = x->hash;
+    return 1;
 }
 
 /**

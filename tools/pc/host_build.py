@@ -80,6 +80,7 @@ import gen_hostdata as gh  # noqa: E402
 import host_compile as hc  # noqa: E402
 import host_link as hl  # noqa: E402
 import host_win32 as hw  # noqa: E402
+import ptrtab  # noqa: E402  (round K12c: the executable's pointer table)
 
 DROPPED = set(hl.DROPPED) | {"seg/ctor_1218"}
 HOST = SSX3 / "host"       # the host/ tree compiled: --host-dir (default the fork's working tree)
@@ -932,6 +933,9 @@ def link_exe(out: Path, inputs: list, cats: dict, log) -> bool:
         if other:
             log("  other link errors: " + " | ".join(other[:5]))
         return False
+    if not ptrtab.fill(exe, log=log):           # round K12c: the pointer table a snapshot join checks words with
+        log("link FAILED: the pointer table (tools/pc/ptrtab.py)")
+        return False
     log(f"link OK: {exe} ({exe.stat().st_size:,} bytes)")
     return True
 
@@ -1289,6 +1293,9 @@ def win32_link(out: Path, inputs: list, cats: dict, log) -> bool:
     bad = hw.check_layout(exe)                              # the image holds the game arena (host_win32 part 5)
     if bad:
         log(f"win32 link FAILED: layout: {bad}")
+        return False
+    if not ptrtab.fill(exe, log=log):                       # round K12c: the snapshot join's pointer table
+        log("win32 link FAILED: the pointer table (tools/pc/ptrtab.py)")
         return False
     shutil.copy2(hw.SDL3_DLL, out / hw.SDL3_DLL.name)      # the .exe loads it from its own directory
     dlss = win32_dlss(out, log)                             # round D2: the DLSS helper, its DLL, the licences
