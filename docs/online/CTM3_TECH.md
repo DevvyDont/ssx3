@@ -708,7 +708,7 @@ proves the trusted pipeline end to end; co-op builds on it.
 | K11b | Co-op Freestyle, rivals and peak runs (CTM3.md (private notes) answers 8, 9, 12, 13) on K3d's and K3e's segments, as K11's Races | both riders through each kind with the design's scoring: each record right |
 | K12 | **Done (2026-12-21):** the co-op flow (fork pc/ctm/world.cpp, ctm.cpp; tools/online/hub_stub.py; pc/hub/hubctm.cpp) by CTM3.md (private notes) answers 15-19 and CTM3_DESIGN.md 2.3, 7: **ride together** from a party of two (`POST /v1/career/sessions {party: true}`: the pair, `career.invite` to the other; a friend's **drop-in** on a solo session: its world segment ends for the regroup, both reload at the host's place); **the Transport vote** (every Transport a proposal opened at a server-stamped tick on every machine, the partner's Cross accepts, Triangle or 15 s declines; the partner parked: a Transport at once); **drops park**: past the drop's grace the absent rider is held where it is (neutral pads, no contact, earning nothing, its challenge ended, its record written one last time) and the partner rides on; its return (the same client) or its Rejoin (the hub's `regroup`) ends the segment and both reload at the staying rider's place (the regroup waits at most 60 s for its Big Challenge); **the lodge in co-op** (a lodge's door parks that rider, its client leaves for its own lodge and orders on its own career, its Continue regroups; both away: the station for both); **the both-pause freeze** (one pause runs on, the second freezes every machine at a tick stamped 30 ticks ahead, either Return runs both; 10 minutes as solo); **a co-op Quit or End session**: that player leaves, the other rides on solo. Session points per rider: not built (K2's per-location paths first) | a 20-minute loopback co-op session at 65 ms with a drop and a regroup; both careers right (~/ssx-scratch-backup/k12/final/REPORT.md) |
 | K12b | **The snapshot join** (5.6): the server's commit list, the joiner's commit replay, the page and chunk exchange relayed by the server (copy instructions for chunks the joiner holds), the cross-process restore (K0's probe made real), the host objects at a fixed address on Windows (host/plat/hostobj.cpp), the check that no received chunk lies in unmodified section memory, the regroup as its fallback | Windows: a co-op loopback where one client's process is killed mid-free-roam and a new one joins from the partner's snapshot: 0 bad hashes after, the partner never reloads; the bytes sent logged |
-| K13 | Presentation: the partner's marker and notices, the two-player loading screen, results for two | by eye, frame dumps |
+| K13 | **Done (2026-12-21):** the co-op presentation, drawing only (fork pc/ctm/coophud.cpp, new; pc/net/spectate.cpp; pc/hub/hubload.cpp, hubctm.cpp; the texts in coop.cpp, coopmission.cpp, world.cpp; event.cpp's `PcCtmEventCoopResult`): **the partner's marker** (its nametag near; beyond the tags' 140 m in the picture its name and distance over the rider; off the picture "< P2  320 FT" under the top's middle towards its side, "Lodge" / "Away" for a parked partner, the game's units; the map's partner line is not built: TODO.md (private notes)); **notices** in the HUD message box's style (its font and backdrop) in a narrow column at the left under the collectibles: the partner's collectible, Big Challenge (on it, complete, ended), medal, joined / left / is back / riding with, dropped, in the lodge; each from its race tick once confirmed online (a rollback's undone one never shows), 3 s, two at once; K9-K12's placeholder alerts and cards replaced (the gate ask, the Transport vote (its proposer's wait, declined, did not answer) and the Big Challenge offer and retry cards in that column with the pad's Cross and Triangle pictures); **the two-player loading screen** (both riders' cards: name, character, the load or READY, money, collectibles, medals, the outfit's items, the 7 attributes as pips of 11; the place in the middle; the load waits for both as K12's); **results for two** (a heat's card from its confirmed end into the next heat's countdown: the heat, the duo's place and points, both riders' places, what comes next; the event's end: the duo's medal and each career's place, medal and cash, on the HUD after the last heat and on the results screen after the race, any event kind: K11's numbers). No message, hash or commit changes | frame dumps on both hosts at 16:9 and 4:3; hashes and commits unchanged against fork main (~/ssx-scratch-backup/k13/final/REPORT.md) |
 
 - **K1's notes for K2 on** (fork pc/ctm/ctm.cpp; tests in the report):
   - Built: `PC_HOOK`s `career_rand` (cBERewardInterface's three draws), `career_save` / `career_load`
@@ -1230,6 +1230,39 @@ proves the trusted pipeline end to end; co-op builds on it.
     still rides on during the partner's card (K11; recommended to keep: the partner answers within 10 s and holding
     would need a hold the partner's rollback can replay); the snapshot join (K12b) replaces the regroup's reload; a
     lodge rider's Continue while the partner rides an event waits for the event's end.
+- **K13's notes for later rounds** (fork pc/ctm/coophud.cpp, new; pc/net/spectate.cpp's `PartnerMark`;
+  pc/hub/hubload.cpp, hubctm.cpp's `PcHubCtmRiderOf` and `PcHubCtmStrip`; hubreturn.cpp's `CoopBlock`; event.cpp's
+  `PcCtmEventCoopResult`; HUB.md 84; tests in the report):
+  - Drawing only: nothing here is simulation state, hashed or sent. A notice is queued by the simulation's code on
+    its first run (`PcCtmNotice` / `PcCtmNoticeFmt`, a formatter that re-checks the state so a notice a rollback
+    undid is dropped: a collectible's bit, a park, a vote's outcome) with its race tick; it shows once that tick has
+    run and is confirmed online (`PcNetConfirmedTick`), for 180 race ticks. Kinds and keys dedupe (a re-run queues
+    nothing twice). The partner's medal is read from the partner's record at the event's lock.
+  - The segment's notice (riding with / joined / left / is back) compares this process's previous segment
+    (`PcCtmCoopHudBegin`, from the descriptor); a fresh process has no previous segment ("Riding with NAME").
+    `SSX3_CTM_PREV=solo|coop|away` stands in for one (tests).
+  - Place: the game's message box (element 0x3E, bottom centre) is where the trick names and meters' lines go, and
+    the centre band (0x3A / 0x3B) is the game's own messages (a challenge's success, a collectible's cash), so the
+    notices and cards stand in a column at the left under the collectibles, 190 wide, the text at 0.85 of the box's
+    scale and broken at spaces. It follows the HUD's left group at 16:9 (native UI). A heat's card is centred: at
+    the heat's end under the finish's text (y 290), at the next heat's start under the countdown (y 176).
+  - The partner's marker uses the nametags' pass: inside 140 m in the picture the nametag as before; beyond it the
+    name and distance over the rider; off the picture "< NAME  DIST" or "NAME  DIST >" under the timer's band (y 88,
+    x 200-440), the slot's colour, dimmed with "Lodge" / "Away" when parked. Distances in the game's units (MPH
+    players get ft / mi).
+  - The loading screen's outfit line: worn bolts whose definition has an equip category (`categoryId >= 0`), up to
+    four, as the equip screen names them. The bolt library has names only while the load starts (the race's own
+    library, loaded during the load, has none), so the first names read stay for that slot's character.
+  - Results for two read K11's numbers (`PcCtmEventCoopResult`: the run, heat, next, places, the duo's place and
+    points, both medals and cash), so co-op Freestyle, rivals and peak runs (K11b) show with no change here as long
+    as they fill that struct. Online the server restarts 1.5 s after a heat's end: the card stays into the next
+    heat's first 300 ticks (its barrier and countdown). The event's end shows on the HUD from the last heat's
+    confirmed end, and after the race on the results screen (pc/hub/hubreturn.cpp: "THE DUO", its medal, each
+    rider's place, medal and cash under your result; `PcCtmCoopEndSummary` keeps it until the next segment's load).
+    The game's own results overlays (the standings card) draw with the HUD off: nothing of ours over them.
+  - Open: the map's partner line (the pause map's own markers); the drop notice and the partner's medal notice
+    were not seen in a test (the drop is online only; no test event ended with a medal); the vote's "declined" /
+    "did not answer" texts not seen (the scripted partner accepts).
 - **Before co-op:** K1-K4 and K9. K5-K8 can run beside K9-K10 (other files).
 - **Later:** model B (v2 CTM8, after P4b), a warm server across segments if boundaries feel slow (K0: 3-4 s after
   the server is up, Linux and Windows alike, 2.5 s of it the go's clock sync), re-checking solo logs (b) if the box ever runs short.

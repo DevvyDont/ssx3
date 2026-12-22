@@ -5734,3 +5734,30 @@ the rest of CTM; solo sessions, their events and parties for other modes are unc
   commits alone, the dropped player's Continue regrouping, a lodge order in co-op on the player's own career and its
   Continue, the next segment from the shop's career, a co-op Quit leaving the other solo, a friend's drop-in on a
   solo session); K9's and K11's parts follow the new Quit (the quitter leaves, the other's End session ends it).
+
+## 84. K13: online Conquer the Mountain in co-op, the presentation (round K13, 2026-12-21; CTM3_TECH.md 11)
+
+What the two players see of each other in a co-op career session. Drawing only on the clients: no hub, protocol,
+hash or commit change; solo sessions and other modes look as before.
+
+- **The partner's marker:** its nametag when near and in view; farther (past 140 m) its name and distance over the
+  rider; off the screen, under the timer at the top, `< NAME  320 FT` towards its side (m / km with the metric
+  option). A parked partner shows `Lodge` or `Away`, dimmed.
+- **Notices:** short lines in the HUD message box's style at the left under the collectibles, two at a time, 3 s
+  each: `NAME: Collectible 3/44`, `NAME is on this Big Challenge`, `NAME: Big Challenge complete`, `Big Challenge
+  ended`, `NAME: Gold medal` (the partner's medal), `Riding with NAME`, `NAME joined`, `NAME left`, `NAME is back`,
+  `NAME dropped`, `NAME is in the lodge`. Online each shows only once its tick is confirmed (never one a rollback
+  undid).
+- **Cards** (the same column, with the pad's Cross and Triangle): the gate's ask (`NAME: EVENT`, Join / Not
+  now), the Transport vote (`NAME: Transport to Snow Jam`, Accept / Decline; the proposer sees `Waiting for NAME`,
+  then `NAME declined` or `NAME did not answer`), a Big Challenge's offer (Start / Decline) and retry (Retry / Give
+  up).
+- **The loading screen:** a card per rider (name, character, load bar or READY), under each its money, collectibles,
+  medals, outfit items and the 7 attributes as pips of 11; the place and `1 of 2 ready` beside them.
+- **Results for two:** after each heat a card in the middle (`Heat 1   Duo 2nd   14 pts`, both riders' places,
+  `Next: Heat 2` / `Heat 1 again`), into the next heat's countdown; at the event's end `Final   Duo: Gold` and per
+  rider its place, medal and cash, and the same under your result on the results screen after the race (THE DUO).
+  Any event kind that fills K11's result (K11b's Freestyle, rivals and peak runs).
+- **Code:** fork pc/ctm/coophud.cpp (new), pc/net/spectate.cpp (the marker), pc/hub/hubload.cpp and hubctm.cpp (the
+  loading screen), hubreturn.cpp (the results screen's duo); the texts in pc/ctm/coop.cpp, coopmission.cpp and
+  world.cpp.
