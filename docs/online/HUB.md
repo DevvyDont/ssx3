@@ -5893,3 +5893,24 @@ rest of CTM; solo sessions, co-op Races (K11) and the world are unchanged.
   self-test's K11b part (a co-op session's Transport to Peak 1's rival time: its 2v2 descriptor with Griff and a
   stand-in, both end commits, each career paid its own), the boards self-test's co-op Freestyle event (its race,
   two humans and five AI, both players' runs on the course's board, each career's medal); the other suites unchanged.
+
+## 87. K14: online Conquer the Mountain's polish: a first ride at Happiness, the lost final (round K14, 2026-12-21; CTM3_TECH.md 11)
+
+Behind the hub's CTM switch like the rest of CTM. The game side of K14 (the partner's messages in its own record,
+every location's paths in a world segment, Session points per rider, a lost final ending the event, the first-time
+flag) is in CTM3_TECH.md 11, K14's notes; two of its parts reach the hub:
+
+- **A career's first ride:** a session's first segment starts at the career summary's `last_hub` (17 when it has
+  none), now at Happiness (location 14) when the summary says the character's first time (`first_time`, the
+  record's `bFirstTimeWorldCircuit`), as the offline career's start (fereal.cpp: location 14 for a first-time
+  character, else the last hub); start -1 keeps the game's drop-off there. The game clears the flag at the first
+  location change, Transport or event's end, so the next session starts at the last hub.
+- **The lost final:** the event segment ends after a lost final (Races and Freestyle, solo and the duo's: "the event's
+  end: the final lost ... no medal, back to the mountain"); the hub needs no change: the end commit and the boundary
+  are an event's end, routed to the course's bottom (the world, start -2) and recorded with no medal. Lost heats
+  before the final are still retried in place. The peak runs' missed-run retry (K3e, up to `CTM_RUN_TRIES`) stays:
+  offline a missed run's results offer Retry, where a lost final's standings go back to the mountain.
+- **Functions touched** (tools/online/hub_stub.py): `CtmSession.first` (`CTM_FIRST_RIDE`); the career self-test's
+  stand-in server and its chain (the first world at 14).
+- **Tests:** the career self-test (a new career's first world at 14, then the chain as before), the boards and
+  backcountry suites, the other suites unchanged.
