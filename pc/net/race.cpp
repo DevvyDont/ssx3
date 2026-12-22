@@ -92,6 +92,7 @@
 #include "../ctm/coophud.h"
 #include "../ctm/coopmission.h"
 #include "../ctm/event.h"
+#include "../ctm/event_trick.h"
 #include "../ctm/world.h"
 
 extern "C" int PcFreeCamHold(struct cGame* game);             // pc/freecam.cpp (round FCAM: the freeze)
@@ -2608,6 +2609,20 @@ struct LastResults {
     PcRaceResultRow row[kPcRaceSlots];
 } sLast;
 
+/** Rider @p i's cheat character, if a computer rides as one, into its row @p r. */
+void RowGuest(PcRaceResultRow* r, int i)
+{
+    r->guest[0] = 0;
+    r->cheat = 0;
+    const cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
+    if (i >= s.desc.humans && gm && gm->iCheatCharacters[i] > 0) {
+        const char* n = cBECharacterInterface_getShortNameByCharacter(cBE_getInterface_Fv(cBE_getBE(), 2),
+                                                                      gm->iCharacters[i], gm->iCheatCharacters[i]);
+        snprintf(r->guest, sizeof r->guest, "%s", n ? n : "");
+        r->cheat = gm->iCheatCharacters[i];
+    }
+}
+
 /**
  * Round LS: the race's standings now into @p rows (a format's or a match's results over the game's tables; round PO:
  * also the podium's order, pc/net/podium.cpp). @return the rows written
@@ -2625,15 +2640,7 @@ int StandingsNow(const cGame* game, PcRaceResultRow* rows, int maxRows)
         r.dnf = cGameModeMan::bDidNotFinish[i] != 0;
         r.autoRode = i < s.desc.humans && (PcNetSlotOnAuto(i) || PcNetLeaverOut(i));   // (round DR1: out for good)
         r.character = rd ? (int)cBELibrary_getCharacterID(rd->mAIIndex) : -1;
-        r.guest[0] = 0;
-        r.cheat = 0;
-        const cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
-        if (i >= s.desc.humans && gm && gm->iCheatCharacters[i] > 0) {
-            const char* n = cBECharacterInterface_getShortNameByCharacter(cBE_getInterface_Fv(cBE_getBE(), 2),
-                                                                          gm->iCharacters[i], gm->iCheatCharacters[i]);
-            snprintf(r.guest, sizeof r.guest, "%s", n ? n : "");
-            r.cheat = gm->iCheatCharacters[i];
-        }
+        RowGuest(&r, i);
         int sc, pl, dnf, au, fin;
         if (i < s.desc.humans && PcNetFormatSlotResult(i, &sc, &pl, &dnf, &au)) {
             r.score = sc, r.place = pl, r.dnf = dnf, r.autoRode = au;  // round VF: the format's word (issue #8)
@@ -2642,6 +2649,30 @@ int StandingsNow(const cGame* game, PcRaceResultRow* rows, int maxRows)
             r.score = sc, r.dnf = !fin;         // a match: its total over the heats (its places are in the tables)
     }
     return count;
+}
+
+/**
+ * Round K16: a solo career's Freestyle event ranks six, of whom three are there (the player and two for the podium):
+ * the others' rows into sLast, as the game's own list has them.
+ */
+void SimulatedRows(const cGame* game)
+{
+    const cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
+    if (s.desc.ctm.on != 1 || s.desc.humans != 1 || !PcCtmTrickOn() || !gm || !game || !game->AI
+        || sLast.count != game->AI->NumberOfRidersAllocated)
+        return;
+    for (int i = sLast.count; i < kPcRaceSlots; i++) {
+        const int place = cGameModeMan_iRanking[i] + 1;
+        if (place < 1 || place > kPcRaceSlots)
+            break;
+        PcRaceResultRow& r = sLast.row[sLast.count++];
+        memset(&r, 0, sizeof r);
+        r.rider = i;
+        r.place = place;
+        r.score = (int)cGameModeMan::uiFinalScores[i];
+        r.character = gm->iCharacters[i];
+        RowGuest(&r, i);
+    }
 }
 
 /** Round LS: the race's standings into sLast (a format's or a match's results over the game's tables). */
@@ -2655,6 +2686,7 @@ void KeepResults(const cGame* game)
     int coop = sLast.count;                     // round K15: a co-op career's rival event: not its podium's actors
     if (PcCtmCoopResultsRows(&coop) && coop < sLast.count)
         sLast.count = coop;
+    SimulatedRows(game);
     for (int i = 0; i < 2; i++)                 // ... co-op Freestyle: each player's own points
         if (PcCtmCoopResultsOwn(i, &sLast.row[i].score, &sLast.row[i].place)) {
             sLast.row[i].dnf = 0;

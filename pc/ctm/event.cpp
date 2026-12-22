@@ -64,6 +64,7 @@ extern "C" int PcNetConfirmedTick(void);    // pc/net/netgame.cpp: an online cli
 extern "C" void PcRaceHeatEndSign(struct cGame* game);  // pc/net/race.cpp
 extern "C" int PcRaceCareerHeatRestart(struct cGame* game, int run, int base);
 signed char cBELibrary_getCharacterID(int index);       // be/belibrary: a race rider's character
+extern "C" int PcNetSessionOn(void);                    // pc/net/netgame.cpp
 extern int cGameModeMan_iRanking[];                     // main/gamemode: each rider's place (0-based)
 extern cBECharProfileDB cBELibrary_profileLib[][10];    // be/belibrary, [3][10]: players 1, 2, the computers
 extern tBEMissionInfo cBELibrary_missionInfo[];        // be/beintmission: the 88 Big Challenges
@@ -1258,11 +1259,21 @@ extern "C" void PcHook_career_coop_score(int idx, unsigned int* score)
 
 /** career_coop_total (cOVStateHUD1P::renderFinishMessage; pc_hook.h), round K15: the finish banner's number on rider
  *  @p idx's screen in a co-op Freestyle event: the duo's score, as on the host's (column 0). Drawing only; the event's
- *  part is over by then (its end commit), so what it was is kept in sShown. */
+ *  part is over by then (its end commit), so what it was is kept in sShown. Round K16: the next heat's set-up fills the
+ *  table with 9s while the finish still stands on the screen ("701:47:31"): the banner keeps what it showed. */
 extern "C" void PcHook_career_coop_total(int idx, int* value)
 {
+    static int shown[kRaceRiders];
+    const int kCleared = 0x09090909;                    // (cGameModeMan's clear, a memset with 9)
     if (sShown.coop && sShown.trick && idx == 1)
         *value = (int)cGameModeMan::uiFinalScores[0];
+    if (!PcNetSessionOn() || idx < 0 || idx >= kRaceRiders)
+        return;
+    if (*value == kCleared) {
+        *value = shown[idx];
+        HostLog("ctm", "finish banner: rider %d's time is cleared for the next heat: %d kept", idx, *value);
+    } else
+        shown[idx] = *value;
 }
 
 extern "C" int PcCtmEventGaveMedal(void)

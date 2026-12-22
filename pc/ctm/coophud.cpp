@@ -799,6 +799,11 @@ extern "C" int PcCtmCoopResultsOwn(int rider, int* points, int* place)
 
 extern "C" int PcCtmCoopResultsRows(int* count)
 {
+    PcRaceDesc d;
+    if (CareerRun(&d) && d.ctm.on != 2) {       // round K16: a solo peak run lists its rider alone (the game lists
+        *count = 1;                             // two riders at least: a second row without a name, "42107:31")
+        return 1;
+    }
     if (!PcCtmCoopHudEnd() || (sEnd.kind != kPcCtmCoopResultRival && sEnd.kind != kPcCtmCoopResultDuel))
         return 0;
     *count = sEnd.kind == kPcCtmCoopResultRival ? 4 : 2;    // (the game lists a rival event's two)

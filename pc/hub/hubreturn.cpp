@@ -240,11 +240,14 @@ void Card(int k, const PcUiRect& r, float in)
     float nw = PcUiText(x, top, nameS, ai ? PcUiAlpha(kPcUiSoft, a) : PcUiAlpha(kPcUiWhite, a), name, kPcUiBold);
     float bx = x + nw + 12.0f, by = top + 0.5f * nameS * 1.1f;
     // (the badge goes to the second line where the first has no room for it)
-    const float resX = right - PcUiTextWidth(resS, res);
-    if (you && bx + PcUiTextWidth(16.0f, "YOU") + 18.0f > resX - 8.0f) {
-        const char* c2 = PcHubCharacterName(gRet.desc.slot[row.rider].character);
+    const float resX = right - PcUiTextWidth(resS, res), badgeW = PcUiTextWidth(16.0f, you ? "YOU" : "AI") + 18.0f;
+    if ((you || ai) && bx + badgeW > resX - 8.0f) {
+        const char* c2 = row.guest[0] ? row.guest : !ai ? PcHubCharacterName(gRet.desc.slot[row.rider].character)
+                         : row.character >= 0 ? PcHubCharacterName(row.character) : "AI";
         bx = x + PcUiTextWidth(subS, c2) + 12.0f;
         by = top + nameS * 1.15f + 0.6f * subS;
+        while (resS > 22.0f && bx + badgeW > right - PcUiTextWidth(resS, res) - 8.0f)
+            resS -= 1.0f;                       // (a long character's name: the badge beside it clears the points too)
     }
     if (you)
         bx += PcHubUiBadge(bx, by, "YOU", kPcUiWhite, 0xFF0C41C2u, a) + 8.0f;

@@ -1834,6 +1834,20 @@ def solo23(r):
     Air and a rival freestyle; then its Quit."""
     peak_events(r, 1, (1, 2, 3, 6))
     peak_events(r, 2, (4, 6))
+    solo_quit(r)
+
+
+def solofree(r):
+    """The first player alone (after solo_start) in the events of points (a test switch): Peak 2's Super Pipe, Peak 3's
+    Big Air and rival freestyle, Peak 1's run; then its Quit."""
+    peak_events(r, 1, (6,))
+    peak_events(r, 2, (4, 6))
+    peak_events(r, 0, (8,))
+    solo_quit(r)
+
+
+def solo_quit(r):
+    """The lone player's Quit: the session is over, the store whole, the hashes agree."""
     r.a1.send("press start.none.none.up.none.cross 24")
     r.step("the Quit: the session is over", r.until(lambda: r.hublog.find(r"ctm \d+: ended"), 40), "")
     time.sleep(6)
@@ -2245,7 +2259,7 @@ def hold(r):
 
 SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challenges, race, race2, slopestyle, bigair,
                                      superpipe, rival, run, clock, lodge, session, pause, cruise, usage, solo_start,
-                                     dropin,
+                                     dropin, solofree,
                                      killed, loss7, loss10, loss120, eventloss, quits, crash, hubstop, hubkill, finish,
                                      records, release, locked2, peak1race, peak1free, peak2race, peak2free, peak3race,
                                      peak3free, spend, stations, duel, lostrun, conquered, third, lobbycrash, firstride,

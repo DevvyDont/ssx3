@@ -1034,7 +1034,8 @@ PC_HOOK_DECL(career_rewards_list, (void** log, int* cash, int* medal, int* rider
  * banner in co-op Freestyle (rider 1's column is a simulated score). career_coop_rider (onCreateScreen of
  * cOVState_RACE_FINISHOV, cOVState_BASSSP_QUAL_FINISHOV and cOVState_PEAKCHAL_RESULTS; round K15): *@p rider the rider
  * whose place and result the finish overlay shows: the partner's own on its screen (a Race, a rival event, a peak run;
- * Freestyle's is the duo's). All inert outside a co-op career event. */
+ * Freestyle's is the duo's). All inert outside a co-op career event, but career_coop_total: in any online session the
+ * banner keeps its number while the next heat's set-up has cleared the table (round K16). */
 struct cGMBigAirHandler;
 PC_HOOK_DECL_INT(career_coop_event_finish, (int idx));
 PC_HOOK_DECL(career_coop_score, (int idx, unsigned int* score));
