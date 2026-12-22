@@ -21491,6 +21491,28 @@ def ctm_admin_out(acc, why):
         ctm_end_segment(g)
 
 
+def ctm_export(acc):
+    """Round K17: ACC's online career for its data export: the summary (each character's money, attributes, gear, medals,
+    scores, collectibles), the progress boards' values and its commits; None: no career, or no career tables yet."""
+    if RECORDS is None:
+        return None
+    with RECORDS.mu:
+        db = RECORDS.db
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'careers'").fetchone():
+            return None
+        c = db.execute("SELECT created_at, updated_at, epoch, summary FROM careers WHERE account_id = ?",
+                       (acc.id,)).fetchone()
+        if c is None:
+            return None
+        return {"created_at": iso(c[0]), "updated_at": iso(c[1]), "epoch": c[2], "summary": json.loads(c[3]),
+                "progress": [{"board": b, "value": v, "character": k, "reached_at": iso(t)} for b, v, k, t in db.execute(
+                    "SELECT board, value, character, reached_at FROM career_progress WHERE account_id = ? ORDER BY "
+                    "board", (acc.id,))],
+                "saves": [{"at": iso(t), "kind": k, "run_key": r, "changes": json.loads(d) if d else None}
+                          for t, k, r, d in db.execute("SELECT at, kind, run_key, delta FROM career_commits WHERE "
+                                                       "account_id = ? ORDER BY seq", (acc.id,))]}
+
+
 def ctm_forget(acc):
     """Round K17 (CTM3_TECH.md 12): a deleted account's online career: its row, commits, progress, and the stored
     versions no other career has, once no server still writes it. The tables are there after one start with --ctm;
@@ -22759,6 +22781,7 @@ def export_json(acc):
                ratings=ratings, rating_events=revents, replay_saves=saves)
     with LOCK:
         out["social"] = social_export(acc)      # round S1 (SOCIAL.md 7.6): friends, requests, blocks, declines, prefs
+    out["career"] = ctm_export(acc)             # round K17: its online career
     return {"export": out}
 
 
@@ -25797,7 +25820,8 @@ def internal_self_test():
         st, d, _ = call("GET", "/i/v1/accounts/1001/export")
         ex = (d or {}).get("export", {})
         check("export", st == 200 and ex["account"]["discord_id"] and len(ex["runs"]) >= 4 and len(ex["races"]) >= 4
-              and len(ex["crash_reports"]) == 1 and digest("fixture refresh fx1001a") not in json.dumps(ex))
+              and len(ex["crash_reports"]) == 1 and digest("fixture refresh fx1001a") not in json.dumps(ex)
+              and "career" in ex)
         st, d, _ = call("POST", "/i/v1/accounts/1003/delete")
         check("delete", st == 200 and d["changed"] and call("GET", "/i/v1/accounts/by-name/Nimbus")[1]["status"]
               == "none" and call("POST", "/i/v1/accounts/1003/delete")[0] == 404)
