@@ -5549,7 +5549,57 @@ same fixture.
 - **Tests:** a log for inputlog_check, a tamper test or a replay test must be ridden with scripted input (the client's
   `SSX3_NET_PAD`), never the autopilot. release_race.sh already rides scripted input (`ride.txt`). K8's end-to-end
   session should do the same when it is run again. The online autopilot itself rides hands off wherever the tests
-  lean on it (track_check.sh `--autopilot`, hub_check.sh's vote profile): TODO.
+  lean on it (track_check.sh `--autopilot`, hub_check.sh's vote profile): TODO. *(Round AP1, below: it steers now,
+  and its logs hold its input.)*
+- **AP1: the online autopilot steers (round AP1, 2026-12-21).** K3c's point 1 is fixed: an online client sends the
+  development autopilot's pad, its rider steers as offline, and its input log holds that input.
+  - **The fix** (pc/net/netgame.cpp `AutopilotPad`, pc/tracks/race.cpp `PcTracksAutopilotPad`): the client asks the
+    autopilot for its pad at the frame's top, where it samples the device pad (a pad script, `SSX3_NET_PAD`, still
+    comes first). It asks once a tick: the bot's counters count ticks, and a frame that ran no tick gets the same
+    pad. The input bot reads the state as the frame finds it, the newest tick (predicted while a correction waits),
+    as a player reads the picture. That pad is the tick's sample: quantised, sent, ridden by the client's tick,
+    logged by the server and replayed by the re-run, as any pad. With a net session (a client, a server, a replay
+    viewer) the autopilot writes nothing at tick_input. Offline it drives the device pad there as before, and its
+    ring replays re-simulated ticks (the sync test). No protocol change.
+  - **Never on the boards:** a release build (`SSX3_RELEASE_BUILD`: host_build.py `--clean` or `--build-id`, so the
+    testers' exe and the release's servers) ignores `SSX3_TRACK_AUTOPILOT` and logs "SSX3_TRACK_AUTOPILOT: ignored".
+    A player's exe never runs it, so the hub needs no refusal of its own. A development build has its own build id,
+    which the release's race servers refuse. hub_check.sh's vote profile therefore needs a development build: since
+    tools/pc/VERSION passed 0.9.0, its old `--build-id` advice is not needed (a `--build-id` exe fails the check,
+    naming the cause). Not this round's: a release exe still reads the scripted pad (`SSX3_NET_PAD`: release_race.sh
+    rides it), a scripted ride a player could set (TODO).
+  - **Tests updated:** track_check.sh `--autopilot` passes a race only when the client's autopilot held the pad and
+    the client's rider crossed the line (the server's "at the finish" line). hub_check.sh's vote profile wants both
+    clients' autopilot and race 1's two humans across. inputlog_check.py's note: an autopilot log holds the ride's
+    input now; a scripted ride stays the one that is the same on every run.
+  - **Measured** (-O2 development builds; the dedicated server and a headless client on one machine):
+    - **A career event, online as offline** (K3's Snow Jam career descriptor: 1 human, 5 AI, three heats): offline,
+      the autopilot places 1 / 1 / 1 (heat times 11182 / 10981 / 11309 ticks); online it places 1 / 1 / 1 (11182 /
+      10956 / 11309), the event's gold. Before AP1 the hands-off rider placed 6th and 5th. Heats 1 and 3 give every
+      rider the same place and time as offline; heat 1's state equals offline's in all but its first tick and the
+      clock of its last. Heat 2 starts from a slightly different state (online, the results gate's lockstep ends heat
+      1 32 race ticks later, and the leftovers carry over), so its ride differs by 25 ticks. inputlog_check re-runs
+      the server's log to a MATCH (1,136 state hashes, 0 differ, 34,092 ticks); slot 0 pressed in 24,006 ticks (before
+      AP1: none).
+    - **track_check.sh `--autopilot`** on Snowdream (round TK's course; 2 humans, slot 1 the server's bot, lat 40 ms,
+      jitter 10): PASS, the client's rider across at 9529 ticks (TK's hands-off rider circled beside the finish until
+      race tick 14,842: TRICKY.md 47). 338 hashes, 0 bad; 721 rollbacks (3,813 frames re-simulated): mispredictions of
+      the bot's slot, 0 desyncs. Its log re-runs to a MATCH.
+    - **Windows = Linux** (Snowdream, 1 human: no other human to mispredict): the Windows exe as server and client on
+      Windows, and the Linux exes on Linux, both cross at 9458, all 10,078 ticks' state hashes equal; the Windows
+      server's log re-runs to a MATCH on the Linux server, its slot 0 pressed in 6,523 ticks as Linux's. A Linux
+      server with a Windows client through WSL also passes (across at 9532 and 9739 in two runs), on another ride:
+      that client started late (3,830 of its inputs late, 4,776 catch-up ticks), so the server rode some of its ticks
+      on predicted input and the bot saw another race. The autopilot reads the state a client shows, as a player does.
+    - **Rollback with forced mispredictions** (offline, `SSX3_SYNCTEST=8 SSX3_SYNCTEST_WRONG=2` with the autopilot):
+      0 failures over 11,181 rollbacks (3,727 on wrong inputs), the rider across at 10,976 as without the test.
+    - **hub_check.sh's vote profile** (Windows exe, both clients on the autopilot): PASS, race 1's two humans across
+      at 12,619 and 11,750 ticks.
+    - **The release build** (`--build-id`): logs "SSX3_TRACK_AUTOPILOT: ignored", and its rider rides hands off.
+    - **The gates:** the PS2 build byte-identical (elf_check); pun, offset, abi, fmt and override at their baselines;
+      the determinism audit 0 findings; classic_check identical at -O0 and -O2; traps 0, odr and ctor_order in their
+      baselines; net_selftest passed.
+
 ## 78. K9: online Conquer the Mountain in co-op, the world (round K9, 2026-12-21; CTM3.md (private notes) answer 14, CTM3_TECH.md 11)
 
 A co-op career session: two players, each on their own online career, ride one world segment (`career 2`).
@@ -5801,6 +5851,8 @@ segments; an event segment's drop is K12's park and regroup; solo, races, Free R
   build refused section bytes after a commit replay: the regroup).
 - **Trust:** see the round's notes in CTM3_TECH.md 11 (K12b): the joiner writes bytes its partner sent into its own
   game memory, bounded to its own rollback set; the career record and boards stay the server's (CTM3_TECH.md 3).
+  Round K12c: the server takes the restore only when the joiner's state hash of the restored tick is its own, and
+  the joiner refuses received words of two pointer shapes (CTM3_TECH.md 11, K12c's notes: what remains).
 - **Tests:** the career self-test's K12b part (the drop's park, the Continue's same token and no regroup, the unpark
   line, the commits in pairs again, the chain whole); K12's regroup part runs with the join off.
 

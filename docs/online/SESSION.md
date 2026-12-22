@@ -4019,7 +4019,7 @@ game's half in its section 10 and RACE.md 18). Protocol 14.
   counts 1 / 2) and `lat=50,jit=10,loss=2,spect=600x5` (the fifth refused, counts 2 / 2). The codecs' round trips
   and refusals in `TestCodecs`; the fuzz decoder reads both (sectest.cpp).
 
-## 44. JOIN: a co-op rider's snapshot join, relayed by the server (round K12b, 2026-12-21; protocol 17)
+## 44. JOIN: a co-op rider's snapshot join, relayed by the server (round K12b, 2026-12-21; protocol 17; K12c: 18)
 
 A co-op career world rider whose process died rejoins from its partner's snapshot instead of both reloading
 (CTM3_TECH.md 5.6; the flow and its numbers: HUB.md section 85). The session's part:
@@ -4032,7 +4032,8 @@ A co-op career world rider whose process died rejoins from its partner's snapsho
 - **JOIN** (`kNetMsgJoin` 19, both ways): kind, slot, stream, flags (the attempt), a, b, a 64-bit bitmap and up to
   `kNetJoinPart` (1,024) bytes. Kinds: REQ and COMMITS (the server's section commit list, 85 a message), DATA (a
   stream's part: a = its length, b = the offset), ACK (a = the parts held in order, the bitmap the 64 after), FAIL
-  (a = why), DONE (a = the restored race tick; the server echoes it), RETRY (the partner has more commits: fetch the
+  (a = why), DONE (a = the restored race tick, the bitmap the joiner's state hash there: protocol 18; the server
+  echoes it), RETRY (the partner has more commits: fetch the
   rest). The slot field names the destination going in and the source coming out; `kNetJoinServer` (0xFF) is the
   server's own. The server relays DATA, ACK, RETRY and FAIL only between the joiner and its partner slot, at most
   64 MB a join; every length is bounded on read (`PcNetReadJoin`: the part's length, the room) and each stream has a
@@ -4042,5 +4043,9 @@ A co-op career world rider whose process died rejoins from its partner's snapsho
   (`PcNetClientJoinAt`): its log starts at T with a neutral stand-in frame (the prediction's base), confirmed T, the
   catch-up from T + 1 (`PcNetClientRestartAt`). A failure (FAIL from either side, the 90 s time-out, the partner
   absent) ends the segment for K12's regroup.
+- **Round K12c (protocol 18): the server's word.** DONE's 64-bit bitmap carries the joiner's state hash of the
+  restored tick (PcNetGlueHash). The server keeps its own of every check tick (taken at the entry of the frame after
+  it, where a snapshot of that tick is taken; the last 2,048) and ends the join only when they are equal, else FAIL
+  (the regroup). The joiner runs no tick between DONE and the server's echo.
 - **net_selftest:** JOIN's round trip, its short and over-long refusals (TestCodecs), and the fuzz decoder's seed
   (sectest.cpp). `PcNetReadHead` reads types up to JOIN.
