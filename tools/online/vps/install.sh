@@ -74,6 +74,20 @@ if ! grep -q 'SSX3_WEB_UID' /etc/ssx3/hub.env; then
 # SSX3_WEB_UID=
 EOF
 fi
+# Round K17 (OPS.md 20): online Conquer the Mountain, added once, on (the user, 2026-12-22). A release before 0.10.0
+# ignores the lines.
+if ! grep -q 'SSX3_CTM=' /etc/ssx3/hub.env; then
+    [ -z "$(tail -c1 /etc/ssx3/hub.env)" ] || echo >> /etc/ssx3/hub.env
+    cat >> /etc/ssx3/hub.env <<'EOF'
+# Round K17: online Conquer the Mountain (OPS.md 20): 1 on, 0 off (`ssx3-ops ctm off` and `ctm on` set it and restart
+# the hub; the careers stay). Its servers' ports (the firewall allows these twelve), the sessions riding at once, the
+# ticks between two commits (60 a second).
+SSX3_CTM=1
+SSX3_CTM_PORTS=37600-37611
+SSX3_MAX_CTM=6
+SSX3_CTM_COMMIT=3600
+EOF
+fi
 [ -f /etc/ssx3/discord.env ] || echo "note: /etc/ssx3/discord.env is missing (the user's Discord values; OPS.md)"
 # Round LB2: the internal API's bearer secret, one line of discord.env (the hub's and the website's standard input:
 # one copy, one rotation point). Made once, 64 hex characters; never printed. An older hub ignores the line.
@@ -101,6 +115,7 @@ ufw allow 80/tcp >/dev/null
 ufw allow 443/tcp >/dev/null
 ufw allow 443/udp comment "HTTP/3 (Caddy)" >/dev/null
 ufw allow 37400:37403/udp comment "ssx3 race servers" >/dev/null
+ufw allow 37600:37611/udp comment "ssx3 career servers" >/dev/null     # round K17 (Conquer the Mountain's segments)
 ufw delete allow 7777/udp >/dev/null 2>&1 || true
 ufw status | grep -q "^Status: active" || ufw --force enable >/dev/null
 

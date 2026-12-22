@@ -10,6 +10,8 @@
 #   (in the container) /opt/test/release_race.sh [SECONDS] [CLIENTS] [RULES]   # default 1200 s, 2 clients
 #   /opt/ssx3 = the release (ro); /opt/test = this, ssx3_host (release.sh's build_win/ssx3_host), fake_discord.py,
 #   hub_bots.py unused; /out = results (hub.log, fake.log, cN/client.log, runs/raceN_*/server.log)
+# Round K17 (OPS.md 20): RULES ctm=1 rides a co-op Conquer the Mountain session instead (release_ctm.py beside this:
+# its own steps and checks; the career servers on 37620-37621).
 # Round TO (OPS.md 18): RULES (e.g. pack=TRK_GARI, pack=OG_SNOW/mode=jam/heats=2;
 # a backcountry course needs its mode: pack=OG_UNTRACK/mode=race, else it is Free Ride) races a Track Packs track instead
 # of Quick Match: a pack set mounted at /packs (read only; ssx3-ops packs-build's, or a staging conversion) is the
@@ -19,6 +21,7 @@
 # the race ended with every client in it and no desync.
 set -u
 R=/opt/ssx3 T=/opt/test O=/out H=47811 F=47815 N=${2:-2} RULES=${3:-}
+if [ "$RULES" = ctm=1 ]; then export HOME=/tmp; exec python3 -I $T/release_ctm.py "${1:-1200}"; fi
 PK=() LOBBY=()
 if [ -n "$RULES" ]; then                # round TO: a lobby on a Track Packs track
     [ -f /packs/tricky/manifest.json ] || [ -f /packs/ssx/manifest.json ] \

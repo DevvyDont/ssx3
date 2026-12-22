@@ -24,6 +24,12 @@
 # - Round TO (OPS.md 18): /srv/ssx3/packs (root:ssx3 0750; the Track Packs converted from the box's own discs:
 #   ssx3-ops packs-build) is mounted read-only at /packs; start-hub passes /packs/current to the hub when it is there,
 #   and each pack race's server reads its pack through its sandbox (--ro). Disc data: never served or backed up.
+# - Round K17 (OPS.md 20): hub.env's SSX3_CTM=1 turns online Conquer the Mountain on (start-hub's --ctm): SSX3_CTM_PORTS
+#   (a pool of its own beside the race ports; ufw), SSX3_MAX_CTM (sessions riding at once), SSX3_CTM_COMMIT (ticks
+#   between a world's commits). The limits below hold them: a session's server is 35 to 70 MB and 7 threads, so 6
+#   sessions beside 4 races stay under 1 GB with the hub (its 120 MB), and under 400 pids with every HTTP connection in
+#   use.
+#   A stop ends each segment with its last commit first (seconds); what a killed one left is stored at the next start.
 [Unit]
 Description=SSX 3 online alpha: the hub and its race servers
 Documentation=file:///usr/local/share/ssx3/OPS.md
@@ -41,6 +47,7 @@ ExecStart=/usr/bin/docker run --rm --name ssx3-hub --pull never --init --network
     --log-driver none -i \
     -e SSX3_HUB_HTTP -e SSX3_RACE_ADDR -e SSX3_RACE_PORTS -e SSX3_MAX_RACES -e SSX3_INTERNAL_SOCK \
     -e SSX3_INTERNAL_WRITES -e SSX3_WEB_UID \
+    -e SSX3_CTM -e SSX3_CTM_PORTS -e SSX3_MAX_CTM -e SSX3_CTM_COMMIT \
     -e SSX3_ISO=/discs/ssx3_usa.iso \
     -v /srv/ssx3/discs:/discs:ro \
     -v /srv/ssx3/packs:/packs:ro \

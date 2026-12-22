@@ -21,6 +21,8 @@ probes from inside it: state/ and crash/ closed, no file made or removed in web/
 folder readable; its log's first line is the launcher's ruleset (the Landlock ABI); the hub's log names the sandbox.
 The admin socket's --admin-uid is this test's uid (the box's start-hub: 0). Without Landlock here: --sandbox-optional,
 the probes reported, not failed.
+Round K17 (OPS.md 20): Conquer the Mountain on as start-hub turns it on (hub.env SSX3_CTM=1: --ctm and its ports, cap and
+commit interval): /v1/status names it, the admin's `status` and `ctm` count its sessions.
 
     python3 tools/online/hub_vps_test.py [--env] [SCRATCH_DIR]
 """
@@ -72,7 +74,8 @@ hub = subprocess.Popen([sys.executable, os.path.join(O, "hub_stub.py"), "--alpha
     "--ctl", ctl, "--admin-sock", sock, "--crash-dir", os.path.join(T, "crash"), "--builds", "*", "--data", "*",
     "--discord-base", base, "--admin-uid", str(os.getuid()), "--sandbox", SANDBOX]
     + ([] if LANDLOCK else ["--sandbox-optional"]) + ([] if ENV_MODE else ["--discord-env", "-"])
-    + ["--internal-sock", isock, "--internal-secret", "-", "--internal-uid", str(os.getuid())], env=env, stdout=log,
+    + ["--internal-sock", isock, "--internal-secret", "-", "--internal-uid", str(os.getuid())]
+    + ["--ctm", "--ctm-ports", "47320-47325", "--max-ctm", "6", "--ctm-commit", "3600"], env=env, stdout=log,
     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL if ENV_MODE else subprocess.PIPE)
 if not ENV_MODE:                        # as systemd's StandardInput=file: through `docker run -i`
     hub.stdin.write(("# the user's Discord values\n" + "".join(f"{k}={v}\n" for k, v in dvals.items())
@@ -128,6 +131,10 @@ try:
     st, t = call("POST", "/v1/auth/device/token", {"device_code": d["device_code"]})
     tok = t.get("access", ""); check(f"Discord sign-in with the invite ({trail})", st == 200 and tok)
     check("named", call("PUT", "/v1/me/name", {"name": "Deploy"}, tok)[0] == 200)
+    st, d = call("GET", "/v1/status")
+    check("Conquer the Mountain: in /v1/status's features, the admin's status and ctm",
+          "ctm" in d.get("status", {}).get("features", []) and "Conquer the Mountain: 0 of 6 riding" in admin("status")
+          and "no sessions" in admin("ctm") and "0 session(s)" in admin("ctm end all"))
     ctl_write("invite viactl")
     check("ctl's invite refused (the socket only)", "through the admin socket only" in open(log.name).read()
           and "viactl" not in admin("invites"))

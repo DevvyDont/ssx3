@@ -34,6 +34,11 @@
 # copies in state/replays-saved/. No mount (an older unit): the hub's default, state/replays/.
 # Round HB3 (MODES_ONLINE.md 16.6): the backcountry Race's drop-in start is always on (the hub writes "dropin 1"
 # where the race server and every client ride it; no switch to turn it off).
+# Round K17 (OPS.md 20, CTM3_TECH.md 4): online Conquer the Mountain with hub.env's SSX3_CTM=1 (0 or no line: off, the
+# hub as before it: `sudo ssx3-ops ctm off`, the kill switch); SSX3_CTM_PORTS, SSX3_MAX_CTM, SSX3_CTM_COMMIT beside
+# it. The careers are in state/results.db (the nightly backup's copy has them); each segment's server has a port of its
+# own pool, writes only its runs/ folder, and hands the career over every SSX3_CTM_COMMIT ticks (3600: a dead server
+# costs its players a minute at most).
 # The admin's commands: `sudo ssx3-ops admin ...` (the socket state/admin.sock) or `sudo ssx3-ops ctl LINE`.
 set -eu
 R=/opt/ssx3
@@ -52,6 +57,10 @@ set --
 [ ! -d /replays ] || set -- "$@" --replays /replays
 # round TV2p: the race server's start time until the hub has timed one (Loading's countdown; TRACKVOTE.md 15)
 set -- "$@" --server-up "${SSX3_SERVER_UP:-7}"
+if [ "${SSX3_CTM:-0}" = 1 ]; then     # round K17
+    set -- "$@" --ctm --ctm-ports "${SSX3_CTM_PORTS:-37600-37611}" --max-ctm "${SSX3_MAX_CTM:-6}" \
+        --ctm-commit "${SSX3_CTM_COMMIT:-3600}"
+fi
 exec python3 $R/hub/hub_stub.py --alpha --http "$http" --discord-env "$denv" \
     --race-addr "${SSX3_RACE_ADDR:?hub.env: SSX3_RACE_ADDR (the box public IPv4 address)}" --race-bind 0.0.0.0 \
     --race-ports "${SSX3_RACE_PORTS:-37400-37403}" --max-races "${SSX3_MAX_RACES:-4}" \

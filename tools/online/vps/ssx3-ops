@@ -10,8 +10,15 @@
 #   ssx3-ops admin COMMAND...          the alpha hub's admin, with its answer (invite, invites, accounts, kick, ban, ...;
 #                                      `admin help`; round AH: hub_admin.py over state/admin.sock)
 #   ssx3-ops maintenance MESSAGE|off   kill switch 1: the hub refuses queue and lobby calls; races finish
-#   ssx3-ops cut                       kill switch 3: the hub stopped (2), the race ports closed, the placeholder site
-#   ssx3-ops uncut                     the race ports open, the site as before the cut, the hub started
+#   ssx3-ops ctm                       round K17 (OPS.md 20): online Conquer the Mountain: on or off, ports, who rides
+#   ssx3-ops ctm off | on              its own kill switch: hub.env's SSX3_CTM, then the hub restarted (every race
+#                                      ends; the career sessions end at their last commit; the careers stay)
+#   ssx3-ops ctm looks ID [--dry-run] [--force]   once, with the hub stopped, before release ID runs with the mode on:
+#                                      every account's online looks keep the free items, the testers their title
+#   ssx3-ops ctm wipe EPOCH [--dry-run] [--force]   the hub stopped: every career made in EPOCH (alpha), its career
+#                                      runs on the boards and its bought gear gone: a fresh start (HUB.md 77)
+#   ssx3-ops cut                       kill switch 3: the hub stopped (2), the game ports closed, the placeholder site
+#   ssx3-ops uncut                     the game ports open, the site as before the cut, the hub started
 #   ssx3-ops site placeholder|hub|web  what Caddy serves on the alpha's domain (web: the website, round WB1; hub is
 #                                      its rollback)
 #   ssx3-ops web ...                   the website (web/deploy: ssx3-web-ops; `ssx3-ops web help`)
@@ -52,6 +59,8 @@ die() { echo "ssx3-ops: $*" >&2; exit 1; }
 [ -f $ETC/hub.env ] && . $ETC/hub.env
 PORTS=${SSX3_RACE_PORTS:-37400-37403}
 UFW_PORTS="${PORTS/-/:}/udp"
+CTM_PORTS=${SSX3_CTM_PORTS:-37600-37611}          # round K17: the career segments' servers
+UFW_CTM="${CTM_PORTS/-/:}/udp"
 
 site_mode() { basename "$(readlink $CADDY/site.caddy 2>/dev/null || echo none)" .caddy; }
 
@@ -81,7 +90,22 @@ ctl() {
     echo "ctl: $*"
 }
 
-races() { ps -eo comm= | grep -c '^ssx3_server$' || true; }
+# Round K17: the running game servers' folders in runs/, a line each: raceN_... (a race), ctmN_NN_... (a career
+# segment), ctm_new_career..., ctmN_shop..., ctm_equip... (a career job, seconds); "?" for one outside the hub.
+servers() {
+    local p d
+    for p in /proc/[0-9]*; do
+        # (a server that could turn address randomisation off has started itself again: its name is "exe" then)
+        case $(cat "$p/comm" 2>/dev/null || true) in
+            ssx3_server) ;;
+            exe) [[ $(readlink "$p/exe" 2>/dev/null || true) == */ssx3_server ]] || continue ;;
+            *) continue ;;
+        esac
+        d=$(tr '\0' '\n' < "$p/environ" 2>/dev/null | sed -n 's|^SSX3_RACE=.*/runs/\([^/]*\)/.*|\1|p' || true)
+        echo "${d:-?}"
+    done
+}
+races() { servers | wc -l; }            # every game server: a race's, a career segment's or job's
 
 # Round VF (notes/online/OPS.md section 13): the host's pauses, read only. A shared plan's hypervisor can stop the
 # whole machine for seconds (2026-12-08: 1.5 s and 8.9 s in a race); the kernel logs some of them (its clocksource
@@ -330,15 +354,71 @@ replays_check() {
 status() {
     echo "hub: $(systemctl is-active $UNIT) (enabled: $(systemctl is-enabled $UNIT 2>/dev/null || echo no)); release:" \
          "$(basename "$(readlink $ROOT/current 2>/dev/null || echo none)")"
-    echo "race servers running: $(races)"
+    servers | awk '/^race/ { r++; next } /^ctm[0-9]+_[0-9]+_/ { c++; next } /^ctm/ { j++; next } { o++ }
+        END { printf "servers running: %d race(s), %d career segment(s), %d career job(s)%s\n", r, c, j,
+              o ? sprintf(", %d other", o) : "" }'
     if ufw status | grep -q "^${UFW_PORTS%/udp}/udp .*ALLOW"; then echo "race ports $PORTS/udp: open"
     else echo "race ports $PORTS/udp: CLOSED"; fi
+    ctm_line
     echo "site: $(site_mode)"
     # round WB1: the website's line, once web/deploy/install-web.sh has run
     if [ -x /usr/local/sbin/ssx3-web-ops ]; then /usr/local/sbin/ssx3-web-ops status-line || true; fi
     echo "last backup: $(ls -1t $ROOT/backup/state-*.tar.gz 2>/dev/null | head -1 || true)"
     echo "timers:"; systemctl list-timers --no-pager 'ssx3-*' | sed -n '2,3p'
     host_pauses 2
+}
+
+# Round K17 (OPS.md 20): online Conquer the Mountain.
+hub_admin() { python3 $ROOT/current/hub/hub_admin.py --sock $ROOT/state/admin.sock "$@"; }
+ctm_line() {      # the switch, the ports, the hub's own line (who rides: `ssx3-ops ctm`)
+    local sw=off ports=CLOSED say=
+    [ "${SSX3_CTM:-0}" != 1 ] || sw=on
+    ! ufw status | grep -q "^${UFW_CTM%/udp}/udp .*ALLOW" || ports=open
+    if [ $sw = on ] && systemctl is-active -q $UNIT; then
+        say=$(hub_admin status 2>/dev/null | sed -n 's/^Conquer the Mountain: //p' || true)
+        [ -n "$say" ] || say="this hub doesn't offer it (a release before 0.10.0, or hub.env changed since its start)"
+    fi
+    echo "Conquer the Mountain: $sw; ports $CTM_PORTS/udp: $ports${say:+; $say}"
+}
+riding_note() {   # before a restart or a stop
+    local n; n=$(servers | grep -c '^ctm[0-9]*_[0-9]*_' || true)
+    [ "$n" = 0 ] || echo "note: $n career segment(s) under way: each ends at its last commit; its players find their" \
+                         "session paused and press Continue"
+}
+ctm_switch() {    # ctm_switch 1|0: hub.env's line, then the hub restarted when that changed it
+    local v=$1 old=${SSX3_CTM:-0}
+    [ -f $ETC/hub.env ] || die "no $ETC/hub.env"
+    if grep -q '^SSX3_CTM=' $ETC/hub.env; then sed -i "s/^SSX3_CTM=.*/SSX3_CTM=$v/" $ETC/hub.env
+    else echo "SSX3_CTM=$v" >> $ETC/hub.env; fi
+    SSX3_CTM=$v
+    if [ "$old" != "$v" ] && systemctl is-active -q $UNIT; then
+        riding_note
+        systemctl restart $UNIT
+        echo "hub: $(systemctl is-active $UNIT || true), restarted"
+    fi
+    echo "Conquer the Mountain: $([ "$v" = 1 ] && echo on || echo "off (the careers stay in the records)")"
+}
+# The operator's two jobs on the careers, the hub stopped, in the hub's container with no network: the looks' migration
+# (hub_stub.py --ctm-migrate-looks; HUB.md 76), once before the mode's first start, with release ID's own hub and race
+# server (it makes a new career once, to know the free items); the wipe (--ctm-wipe EPOCH; HUB.md 77).
+ctm_offline() {   # ctm_offline RELEASE_DIR ARG...
+    local R=$1 rc
+    shift
+    [ -f "$R/hub/career_rec.py" ] || die "ctm: release $(basename "$R") has no career_rec.py"
+    ! systemctl is-active -q $UNIT || die "ctm: stop the hub first (ssx3-ops stop)"
+    docker run --rm --pull never --init --network none --user "${SSX3_UID:?}:${SSX3_GID:?}" --read-only \
+        --tmpfs /tmp:rw,nosuid,nodev,size=256m --memory 1500m --memory-swap 1500m --pids-limit 128 --cap-drop ALL \
+        --security-opt no-new-privileges --log-driver none -e SSX3_ISO=/discs/ssx3_usa.iso \
+        -v $ROOT/discs:/discs:ro -v "$R":/opt/ssx3:ro -v $ROOT/state:/state -v $ROOT/runs:/runs \
+        "${SSX3_IMAGE:-ssx3-alpha:current}" python3 /opt/ssx3/hub/hub_stub.py --state /state/hub_state.json \
+        --exe /opt/ssx3/ssx3_server --runs /runs --sandbox /opt/ssx3/race_sandbox.py "$@" && rc=0 || rc=$?
+    return $rc
+}
+ctm_looks() {
+    local id=${1:?ctm looks ID [--dry-run] [--force]}
+    shift
+    [[ $id =~ ^[A-Za-z0-9][A-Za-z0-9.+_-]*$ ]] && [ -d "$ROOT/releases/$id" ] || die "ctm looks: no release $id"
+    ctm_offline "$ROOT/releases/$id" --ctm-migrate-looks "$@"
 }
 
 backup() {
@@ -425,6 +505,7 @@ release_use() {
     (cd $ROOT/releases/$id && sha256sum --quiet -c SHA256SUMS) || die "release $id: its files differ from SHA256SUMS"
     ln -sfn "releases/$id" $ROOT/current.new && mv -Tf $ROOT/current.new $ROOT/current
     packs_use $ROOT/releases/$id        # round TO: the hub reads packs/current (start-hub --packs)
+    riding_note                         # round K17
     systemctl restart $UNIT
     echo "release $id in use; hub restarted"
 }
@@ -433,27 +514,44 @@ cmd=${1:-status}
 shift || true
 case $cmd in
     status) status ;;
-    start|stop|restart) systemctl "$cmd" $UNIT; echo "hub: $(systemctl is-active $UNIT || true)" ;;
+    start|stop|restart)
+        [ "$cmd" = start ] || riding_note       # round K17
+        systemctl "$cmd" $UNIT; echo "hub: $(systemctl is-active $UNIT || true)" ;;
     ctl) [ $# -gt 0 ] || die "ctl LINE"; ctl "$@" ;;
     maintenance) [ $# -gt 0 ] || die "maintenance MESSAGE|off"; ctl maintenance "$@" ;;
     admin)
-        python3 $ROOT/current/hub/hub_admin.py --sock $ROOT/state/admin.sock "${@:-help}"
+        hub_admin "${@:-help}"
         if [ "${1:-}" = status ]; then host_pauses 2; fi ;;   # round VF: the host's pauses under the hub's status
     cut)
         echo "$(site_mode)" > $ETC/site.before-cut
         systemctl stop $UNIT || true
         ufw delete allow "$UFW_PORTS" >/dev/null 2>&1 || true
+        ufw delete allow "$UFW_CTM" >/dev/null 2>&1 || true
         site placeholder
-        echo "cut: hub stopped, race ports $PORTS/udp closed, the placeholder served" ;;
+        echo "cut: hub stopped, race ports $PORTS/udp and career ports $CTM_PORTS/udp closed, the placeholder served" ;;
     uncut)
         ufw allow "$UFW_PORTS" comment "ssx3 race servers" >/dev/null
+        ufw allow "$UFW_CTM" comment "ssx3 career servers" >/dev/null
         mode=$(cat $ETC/site.before-cut 2>/dev/null || true)
         # the mode from before the cut; without one, the website when it is installed, else the hub's paths
         [ -n "$mode" ] && [ -f "$CADDY/modes/$mode.caddy" ] \
             || mode=$([ -f $CADDY/modes/web.caddy ] && echo web || echo hub)
         site "$mode"
         systemctl start $UNIT
-        echo "uncut: race ports open, hub $(systemctl is-active $UNIT || true)" ;;
+        echo "uncut: race and career ports open, hub $(systemctl is-active $UNIT || true)" ;;
+    ctm)    # round K17
+        sub=${1:-}
+        shift || true
+        case $sub in
+            '') ctm_line
+                [ "${SSX3_CTM:-0}" != 1 ] || ! systemctl is-active -q $UNIT || hub_admin ctm | tail -n +2 ;;
+            on) ctm_switch 1 ;;
+            off) ctm_switch 0 ;;
+            looks) ctm_looks "$@" ;;
+            wipe) ctm_offline "$(readlink -f $ROOT/current)" --ctm-wipe "${1:?ctm wipe EPOCH [--dry-run] [--force]}" \
+                      "${@:2}" ;;
+            *) die "ctm [on | off | looks ID | wipe EPOCH] (both: [--dry-run] [--force])" ;;
+        esac ;;
     site) site "${1:?site placeholder|hub|web}" ;;
     web)   # round WB1: the website's own script (web/deploy/ssx3-web-ops)
         [ -x /usr/local/sbin/ssx3-web-ops ] || die "the website isn't installed (web/deploy/install-web.sh)"
@@ -473,5 +571,5 @@ case $cmd in
     image)
         docker build --network host --pull -t "ssx3-alpha:$(date -u +%Y%m%d)" -t ssx3-alpha:current $SHARE/image
         echo "image rebuilt; restart the hub (ssx3-ops restart) between races to use it" ;;
-    *) sed -n '2,37p' "$0"; exit 2 ;;
+    *) sed -n '2,45p' "$0"; exit 2 ;;
 esac

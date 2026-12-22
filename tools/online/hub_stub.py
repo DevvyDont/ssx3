@@ -2532,6 +2532,7 @@ def refresh_tokens(token, boot=False):
 
 
 def revoke_account(acc, why, message):
+    ctm_admin_out(acc, why)                     # round K17: its career session ends (its last commit stored)
     party_leave(acc, f"{acc.name} left the party")     # round S2 (SOCIAL.md 4.9): first (the leader's role passes)
     leave_everything(acc)
     for fam in [f for f in S.families.values() if f.acc is acc and not f.revoked]:
@@ -2688,7 +2689,8 @@ def adm_help(w, rest):
     return ("commands: status | invite [NOTE] | invites | uninvite NOTE | accounts | kick WHO | ban WHO [REASON] | "
             "unban WHO | delete WHO | revoke WHO|all | expire WHO|all | maintenance MESSAGE | maintenance off | "
             "max-races N | races | end CODE|all | records ... (round LB1: `records help`) | packs [reload] (round "
-            "TO) | social WHO | social clear-requests WHO (round S1) | replays ... (round RP2: `replays help`)   "
+            "TO) | social WHO | social clear-requests WHO (round S1) | replays ... (round RP2: `replays help`) | "
+            "ctm | ctm end WHO|all (round K17)   "
             "(WHO: an account id, a rider name or discord:ID)")
 
 
@@ -2700,6 +2702,7 @@ def adm_status(w, rest):
             f"searching {len(S.queue)}, lobbies {len(S.lobbies)}, races {len(live)} of "
             f"{S.max_races or 'no cap'}, invites {sum(not i['used_by'] for i in S.invites.values())} unused; "
             f"maintenance: {S.maintenance or 'off'}\n"         # round VS: the builds
+            + (ctm_admin_line() + "\n" if CTM is not None else "") +       # round K17
             f"builds accepted: {accepted}; signed in: {len(on) or 'none'}"
             + "".join(f"\n  {a.name or a.id}: {build_label(a.build)}" for a in on))
 
@@ -2780,6 +2783,7 @@ def account_delete(acc):
                 for t in ("xp_events", "levels", "unlocks", "ratings", "penalties", "rating_events"):
                     RECORDS.db.execute(f"DELETE FROM {t} WHERE account_id = ?", (acc.id,))
             replays_forget(acc.id)              # round RP2: its replay saves (its rides stay)
+            ctm_forget(acc)                     # round K17: its online career (its career runs stay, as its others)
         except Exception as e:
             log(f"admin: account {acc.id}: records: {type(e).__name__}: {e}")
     log(f"admin: account {acc.id} deleted")
@@ -21413,6 +21417,115 @@ def ctm_setup(records):
     return ""
 
 
+# ---- round K17: Conquer the Mountain on the box (notes/online/OPS.md 20): the operator's view, an account's removal ---
+
+def ctm_place(loc):
+    """A career location's name for the operator (the courses, then the five stations: 17-21)."""
+    names = COURSE_TITLES + ("Green Base Station", "Green Station", "Blue Station", "Red Station", "Top Station")
+    return names[loc] if isinstance(loc, int) and 0 <= loc < len(names) else f"location {loc}"
+
+
+def ctm_admin_line():
+    """`status`'s line: the sessions riding (a port each), waiting for a port, paused. Under LOCK."""
+    ss = list({id(s): s for s in CTM.sessions.values()}.values())
+    n = {k: sum(s.state in v for s in ss) for k, v in (("riding", ("running", "starting")), ("waiting", ("waiting",)),
+                                                       ("paused", ("parked",)))}
+    return f"Conquer the Mountain: {n['riding']} of {CTM.cap} riding, {n['waiting']} waiting, {n['paused']} paused"
+
+
+def adm_ctm(w, rest):
+    """Round K17: `ctm`: the career sessions (who, where, since when, the server's port and pid) and the store's size;
+    `ctm end WHO|all`: ends WHO's session, or every one, after its server's last commit (nothing committed is lost)."""
+    if CTM is None:
+        return "ctm: Conquer the Mountain is off on this hub (hub.env SSX3_CTM; OPS.md 20)"
+    ss = list({id(s): s for s in CTM.sessions.values()}.values())
+    if w[:1] == ["end"] and len(w) >= 2:
+        acc, why = (None, "") if w[1] == "all" else find_one(" ".join(w[1:]))
+        if w[1] != "all" and acc is None:
+            return f"ctm end: {why}"
+        ends = ss if acc is None else [s for s in ss if acc in s.members()]
+        for s in ends:
+            log(f"admin: ctm {s.id} ended")
+            for a in list(s.members())[1:] + [s.acc]:
+                ctm_admin_out(a, "the admin")
+        return f"ctm end: {len(ends)} session(s)"
+    with CTM.store.mu:
+        n = [CTM.store.db.execute(f"SELECT COUNT(*){x} FROM {t}").fetchone() for t, x in (
+            ("careers", ""), ("career_commits", ""), ("career_blobs", ", COALESCE(SUM(LENGTH(bytes)), 0)"))]
+    rows = []
+    for s in ss:
+        g = s.cur if s.state == "running" else None
+        place = g.where if g is not None and g.kind == "world" else g.location if g is not None else \
+            (s.next or {}).get("location")
+        rows.append(f"  session {s.id}: {' and '.join(a.name or str(a.id) for a in s.members())}: "
+                    + ("paused" if s.state == "parked" else s.state) + f" at {ctm_place(place)}"
+                    + (f" ({s.why})" if s.why else "")
+                    + (f", {g.kind} segment {g.number} for {max(0, int((time.time() - g.started_at) / 60))} min, "
+                       f"{len(g.stored)} commit(s), port {g.port}, pid {g.proc.pid if g.proc else '-'}" if g else "")
+                    + (f"; away: {', '.join(sorted(s.away.values()))}" if s.away else "")
+                    + f"; the session {max(0, int((time.time() - s.started) / 60))} min")
+    return (ctm_admin_line() + "\n" + ("\n".join(rows) or "  no sessions")
+            + f"\ncareers {n[0][0]}, commits {n[1][0]}, stored versions {n[2][0]} ({n[2][1] / 1e6:.1f} MB)")
+
+
+ADMIN_COMMANDS["ctm"] = adm_ctm
+
+
+def ctm_admin_out(acc, why):
+    """Under LOCK: ACC out of its career session (kicked, banned, deleted, or `ctm end`): its running segment ends
+    with its last commit (the hub's end), as End session does; a co-op partner's session stays, paused."""
+    if CTM is None:
+        return
+    CTM.pairs.pop(acc.id, None)
+    s = CTM.sessions.get(acc.id)
+    if s is None:
+        return
+    g = s.cur if s.state == "running" else None
+    if s.partner is not None:
+        s.leave(acc, why)
+    elif g is not None and g.state in ("starting", "running"):
+        s.leaving = True                        # (the session ends once the segment has: CtmSession.after)
+    else:
+        return s.end(why)
+    if g is not None and g.proc is not None and g.proc.poll() is None:
+        ctm_end_segment(g)
+
+
+def ctm_forget(acc):
+    """Round K17 (CTM3_TECH.md 12): a deleted account's online career: its row, commits, progress, and the stored
+    versions no other career has, once no server still writes it. The tables are there after one start with --ctm;
+    none before."""
+    segs = [] if CTM is None else [s.cur for s in {id(x): x for x in list(CTM.sessions.values()) + CTM.done}.values()
+                                   if s.cur is not None and acc in [x.acc for x in s.cur.parts]]
+
+    def drop():
+        end = time.monotonic() + ARGS.end_grace + 10
+        while time.monotonic() < end and any(g.state in ("starting", "running") for g in segs):
+            time.sleep(0.5)
+        try:
+            with RECORDS.mu, RECORDS.tx():
+                db = RECORDS.db
+                if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'careers'").fetchone():
+                    return
+                gone = [r[0] for r in db.execute("SELECT hash_after FROM career_commits WHERE account_id = ?",
+                                                 (acc.id,))]
+                for t in ("career_commits", "career_progress", "careers"):
+                    db.execute(f"DELETE FROM {t} WHERE account_id = ?", (acc.id,))
+                tmpl = db.execute("SELECT value FROM meta WHERE key = 'career_new'").fetchone()
+                keep = (json.loads(tmpl[0]) or {}).get("hash") if tmpl else None
+                for h in set(gone) - {keep}:
+                    db.execute("DELETE FROM career_blobs WHERE hash = ? AND NOT EXISTS (SELECT 1 FROM career_commits "
+                               "WHERE hash_after = ?)", (h, h))
+            if gone:
+                log(f"admin: account {acc.id}: its online career deleted ({len(gone)} commit(s))")
+        except Exception as e:
+            log(f"admin: account {acc.id}: its online career: {type(e).__name__}: {e}")
+    if any(g.state in ("starting", "running") for g in segs):
+        threading.Thread(target=drop, daemon=True).start()      # (not under LOCK: the segment's thread needs it)
+    else:
+        drop()
+
+
 def route(method, path, acc, body):
     """One call. @return the reply object (200), or raises Fail."""
     p = path.strip("/").split("/")
@@ -23664,6 +23777,15 @@ if desc.get("career") == "2":           # round K9: a co-op world: two careers, 
         say("[ctm] boundary drop arg 2 location 0 ai_tick 900 race_tick 900")
         pair(1, 2, 899, "boundary: the rider dropped in the event at location 0")
         sys.exit(0)
+    if stage == 60:                     # round K17: rides on until the hub ends it
+        say("[net] tick 0: a test")
+        pay(700)
+        end = time.time() + 20
+        while time.time() < end and "end" not in open(env["SSX3_CTL"]).read():
+            time.sleep(0.1)
+        say("[ctm] boundary hub arg 0 location 1 ai_tick 900 race_tick 900")
+        pair(1, 2, 899, "boundary: the hub's end")
+        sys.exit(0)
     if stage == 2 or stage == 10:       # round K12: a co-op Quit (2: slot 1's; 10: the drop-in's host, slot 0)
         say("[ctm] boundary quit arg %d location 1 ai_tick 50 race_tick 50" % (1 if stage == 2 else 0))
         pair(1, 2, 49, "boundary: Quit")
@@ -24504,6 +24626,28 @@ def career_self_test():  # noqa: C901
         call(P, "DELETE", "/v1/career/session")
         check("K15: ... and none once they left", CTM.sessions.get(P.id) is None and CTM.sessions.get(Q.id) is None
               and not CTM.store.meta("career_sessions"))
+        # round K17: the operator's `ctm`, and a player signed out for good in the middle of a co-op segment
+        open(os.path.join(ARGS.runs, "k12_stage"), "w").write("60")
+        call(P, "POST", "/v1/career/sessions", {"character": 4, "coop": Q.id})
+        call(Q, "POST", "/v1/career/sessions", {"character": 3, "coop": P.id})
+        cs = CTM.sessions.get(P.id)
+        wait(P, lambda x: cs.cur is not None and cs.cur.rode, 20)
+        with LOCK:
+            text, line = adm_ctm([], ""), adm_status([], "")
+        check(f"K17: `ctm` and `status` name the session ({text})", "CoopP and CoopQ: running at " in text
+              and "2 rider" not in text and "0 paused" in text and f"port {cs.cur.port}" in text and "careers " in text
+              and "Conquer the Mountain: 1 of 1 riding" in line)
+        hp, hq, seg = CTM.store.row(P.id)["seq"], CTM.store.row(Q.id)["seq"], cs.cur
+        with LOCK:
+            account_ban(Q, "a test")
+        sp = wait(P, lambda x: x and x["state"] == "parked", 20)
+        check(f"K17: a banned player's session ends with both commits stored; the partner's stays, paused ({sp})",
+              sp is not None and "coop" not in sp and CTM.sessions.get(Q.id) is None and seg.boundary[0] == "hub"
+              and (CTM.store.row(P.id)["seq"], CTM.store.row(Q.id)["seq"]) == (hp + 1, hq + 1))
+        with LOCK:
+            account_unban(Q)
+            text = adm_ctm(["end", "all"], "")
+        check(f"K17: `ctm end all` ({text})", text == "ctm end: 1 session(s)" and not CTM.sessions)
         os.remove(os.path.join(ARGS.runs, "k12_stage"))
         check("no CTM process left", all(g.proc is None or g.proc.poll() is not None
                                          for d in CTM.done for g in d.segments))
@@ -24540,6 +24684,23 @@ def career_self_test():  # noqa: C901
         C.looks[0] = [7, 9]
         check("K7 migration: --force runs again (the title kept once)", ctm_migrate_looks(force=True) == 0
               and C.looks[0] == [7] and (CTM.store.meta("ctm_looks_migrated") or {}).get("marked") == 0)
+        # round K17: a deleted account's career goes; what another career needs stays, and the template
+        tmpl = CTM.store.meta("career_new")["hash"]
+        for a in (D, E):
+            CTM.store.create(a.id, CTM.store.file(tmpl), "test")
+        r = bytearray(CTM.store.blob(tmpl)[0])
+        struct.pack_into("<i", r, 4 * career_rec().RECORD + 0xAC4, 4321)
+        CTM.store.commit(D.id, types.SimpleNamespace(start_hash=tmpl, last_hash=tmpl, last_seq=0, slot=0, character=4,
+                                                     run_key="k17"),
+                         career_rec().build(bytes(r), b"", 2, 1, 60, 0, 4, bytes.fromhex(tmpl), 1))
+        own = CTM.store.row(D.id)["hash"]
+        with LOCK:
+            account_delete(D)
+        check("K17: a deleted account's career is gone, its own versions too; another's and the template stay",
+              CTM.store.row(D.id) is None and not CTM.store.commits(D.id) and own != tmpl
+              and CTM.store.blob(own) is None and CTM.store.blob(tmpl) is not None
+              and CTM.store.row(E.id)["hash"] == tmpl and not CTM.store.db.execute(
+                  "SELECT 1 FROM career_progress WHERE account_id = ?", (D.id,)).fetchone())
         check("K7: GET /v1/me carries the notice; DELETE /v1/me/notice clears it",
               call(C, "GET", "/v1/me")[1]["me"].get("notice") == LOOKS_NOTICE
               and call(C, "DELETE", "/v1/me/notice")[0] == 200 and C.notice == ""
