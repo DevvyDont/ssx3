@@ -103,19 +103,36 @@ unsigned int RidersMask(int riders)
     return riders == kRidersAi ? ai : riders == kRidersAlone ? kAllModes & ~ai : kAllModes;
 }
 
+/** The groups (headings), in order: the modes, and the backcountry courses' own (round BC1) before the last two. */
+enum { kGroupBackcountry = kPcModeRival, kGroupCount = kPcModeCount + 1 };
+
+/** Mode @p mode's group. */
+int ModeGroup(int mode)
+{
+    return mode < kGroupBackcountry ? mode : mode + 1;
+}
+
+/** Group @p g's heading. */
+const char* GroupName(int g)
+{
+    return g == kGroupBackcountry ? "Backcountry" : PcPacksModeLabel(g < kGroupBackcountry ? g : g - 1);
+}
+
 /**
  * The group (a heading) of course @p t: its first mode in the modes' order among those the filters show (@p shown),
- * else its first mode (Free Ride's when it lists none). Untracked under "With AI riders" is a Rival Challenge card.
+ * else its first mode (Free Ride's when it lists none). Pipedream under "With AI riders" is a Rival Challenge card.
+ * Round BC1: a backcountry course (both games' Untracked) is under Backcountry unless its Free Ride alone is shown.
  */
 int GroupOf(const PcPackTrack* t, unsigned int shown)
 {
+    const bool backcountry = PcPacksCourseKind(t->engine) == kPcCourseBackcountry;
     for (int m = 0; m < kPcModeCount; m++)
         if ((t->modes & shown) >> m & 1)
-            return m;
+            return backcountry && m != kPcModeFreeRide ? kGroupBackcountry : ModeGroup(m);
     for (int m = 0; m < kPcModeCount; m++)
         if (t->modes >> m & 1)
-            return m;
-    return kPcModeFreeRide;
+            return ModeGroup(m);
+    return ModeGroup(kPcModeFreeRide);
 }
 
 /** The modes of @p modes (a mask), in order, into @p out. @return the count */
@@ -355,7 +372,7 @@ void cPCStateTrackPacks::start(const PcPackTrack* t, int mode)
         return;
     }
     sound(cUISoundInterface::kMenuSelect);
-    HostLog("pc", "track packs: %s on \"%s\" (%s)", PcPacksModeLabel(mode), t->title, PcPacksName(t->pack));
+    HostLog("pc", "track packs: %s on \"%s\" (%s)", PcPacksTrackModeLabel(t, mode), t->title, PcPacksName(t->pack));
     // the map's next state is My Rules (Bragging Rights in Multi Play); My Rules has rule lists for the race, freestyle
     // and rival events only (cFEStateRuleSelect::onCreateScreen), so free ride goes on as My Rules' own accept does:
     // the next state of page 20 sets the loading module (cFECustom::getNextState, cPreGameLoadScreen) and gives none
@@ -423,7 +440,7 @@ void cPCStateTrackPacks::build()
     const bool noted = PackNote(pk, note, sizeof note) != 0;
     float noteY = kBottom - 14.0f - kNoteH, gridBottom = noted ? noteY - 12.0f : kBottom - 14.0f;
     int items[kPcUiGridMax], groups[kPcUiGridMax], n = 0;
-    for (int g = 0; g < kPcModeCount; g++)
+    for (int g = 0; g < kGroupCount; g++)
         for (int i = 0; i < PcPacksCount(pk) && n < kPcUiGridMax; i++) {
             const PcPackTrack* t = PcPacksTrack(pk, i);
             if (GroupOf(t, mask()) == g && listed(t))
@@ -434,9 +451,9 @@ void cPCStateTrackPacks::build()
     PcUiGridLayout(items, groups, n, gw, &g);
     int vis = PcUiGridView(g, gridBottom - (kTop + 150.0f), &mFirstLine);
     int maxFirst = g.lines > vis ? g.lines - vis : 0;
-    const char* groupNames[kPcModeCount];
-    for (int m = 0; m < kPcModeCount; m++)
-        groupNames[m] = PcPacksModeLabel(m);
+    const char* groupNames[kGroupCount];
+    for (int k = 0; k < kGroupCount; k++)
+        groupNames[k] = GroupName(k);
     PcUiGridHeads(g, gx, gy, mFirstLine, vis, groupNames, in);
     char empty[160] = "";                   // the help line when nothing is focusable (an empty tab)
     if (g.n == 0) {
@@ -470,13 +487,14 @@ void cPCStateTrackPacks::build()
         modes[0] = 0;
         for (int j = 0; j < k; j++)
             snprintf(modes + strlen(modes), sizeof modes - strlen(modes), "%s%s", j ? ", " : "",
-                     PcPacksModeLabel(list[j]));
+                     PcPacksTrackModeLabel(t, list[j]));
         const char* why = 0;
         bool ok = mModeFilter < 0 || PcPacksModeReady(t, mModeFilter, &why);
         if (mModeFilter < 0)
             snprintf(help, sizeof help, "%s, %s: %s.", t->title, PcPacksName(pk), k ? modes : "no modes");
         else if (ok)
-            snprintf(help, sizeof help, "%s, %s: plays %s.", t->title, PcPacksName(pk), PcPacksModeLabel(mModeFilter));
+            snprintf(help, sizeof help, "%s, %s: plays %s.", t->title, PcPacksName(pk),
+                     PcPacksTrackModeLabel(t, mModeFilter));
         else
             snprintf(help, sizeof help, "%s", why ? why : "");
         bool def = startShown ? !strcmp(mStart, t->engine) : i == 0;
@@ -515,7 +533,7 @@ void cPCStateTrackPacks::build()
         char sub[32];
         card.title = t->title;
         if (mModeFilter >= 0)
-            snprintf(sub, sizeof sub, "%s", PcPacksModeLabel(mModeFilter));
+            snprintf(sub, sizeof sub, "%s", PcPacksTrackModeLabel(t, mModeFilter));
         else
             snprintf(sub, sizeof sub, k == 1 ? "1 mode" : "%d modes", k);
         card.sub = sub, card.subColour = kPcUiLime, card.subDims = true;
@@ -583,9 +601,9 @@ void cPCStateTrackPacks::popOut(const PcUiRect& sheet, float in)
         def = PcPacksModeReady(t, modes[k], 0) ? k : def;
     const char* labels[kPcModeCount];
     for (int k = 0; k < n; k++)
-        labels[k] = PcPacksModeLabel(modes[k]);
+        labels[k] = PcPacksTrackModeLabel(t, modes[k]);
     char line[64];
-    snprintf(line, sizeof line, "%s  -  %s", PcPacksModeLabel(GroupOf(t, mask())), PcPacksName(t->pack));
+    snprintf(line, sizeof line, "%s  -  %s", GroupName(GroupOf(t, mask())), PcPacksName(t->pack));
     PcUiPopOut po = PcUiPopOutBegin(mPickRect, PcUiPopOutWidth(330.0f, t->title, labels, n), PcUiPopOutHeight(n),
                                     sheet, kBottom, t->title, line, in);
     for (int k = 0; k < n; k++) {
@@ -595,8 +613,7 @@ void cPCStateTrackPacks::popOut(const PcUiRect& sheet, float in)
         char id[8], help[160];
         snprintf(id, sizeof id, "pm%d", m);
         if (ok)
-            snprintf(help, sizeof help, "Start %s on %s.", m == kPcModeRival ? "the Rival Challenge" : labels[k],
-                     t->title);
+            snprintf(help, sizeof help, "Start %s on %s.", labels[k], t->title);
         else
             snprintf(help, sizeof help, "%s", why ? why : "");
         PcUiItemState st = PcHubUiButton(id, PcUiPopOutRow(po, k), labels[k],
@@ -697,9 +714,10 @@ extern "C" void PcHook_track_packs_back(struct cUIState* state, void** next)
 
 /**
  * Hook track_packs_return (cRealFE::loadStartState, the title's case: the front end after a game module): after a
- * Track Packs free ride or Freestyle (round T5F) has ended (Quit from its results or pause menu), the browser opens on
- * that track's modes, that mode focused, in place of the title, so the next run is a Cross away; back leads on as from
- * the browser (step 1, then Select Peak). A race from Track Packs leaves to the title as retail's single events do.
+ * Track Packs free ride, Freestyle (round T5F) or Big Air (round BC1) has ended (Quit from its results or pause menu),
+ * the browser opens on that track's modes, that mode focused, in place of the title, so the next run is a Cross away;
+ * back leads on as from the browser (step 1, then Select Peak). A race from Track Packs leaves to the title as
+ * retail's single events do.
  *
  * The front end is new after a game module: its player 1 controller mask (cFECustom +0x8) is 0 until the title's
  * Press Start sets it (cFEState::setControllerMask), and every retail state copies that mask into its mCtrlBits when
@@ -713,7 +731,7 @@ extern "C" int PcHook_track_packs_return(struct cUIEngine* ui)
 {
     int mode = -1;
     const PcPackTrack* t = PcPacksEnded(&mode);
-    if (!t || (mode != kPcModeFreeRide && mode != kPcModeFreestyle) || !ui)
+    if (!t || (mode != kPcModeFreeRide && mode != kPcModeFreestyle && mode != kPcModeBigAir) || !ui)
         return 0;
     int index = -1;
     for (int i = 0; i < PcPacksCount(t->pack); i++)
@@ -727,6 +745,6 @@ extern "C" int PcHook_track_packs_return(struct cUIEngine* ui)
     ui->mStateStack.push(PcNewTrackPacks(ui, t->pack, index, mode));
     PcFeMenuMusic("Track Packs");   // round AU (fork issue #42)
     HostLog("pc", "track packs: back to \"%s\"'s modes after its %s (player 1 on controller %d)", t->title,
-            mode == kPcModeFreestyle ? "Slopestyle" : "free ride", ctrl);
+            mode == kPcModeFreeRide ? "free ride" : PcPacksTrackModeLabel(t, mode), ctrl);
     return 1;
 }

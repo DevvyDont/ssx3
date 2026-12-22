@@ -34,27 +34,29 @@ public static class AdminText
     }
 
     /// <summary>A live race's event: "Race", "Slopestyle · Jam", "Backcountry · Race" (<see
-    /// cref="Event(string, string, string, int, int)"/>).</summary>
+    /// cref="Event(string, string, string, int, int, string)"/>).</summary>
     public static string Event(HubLiveRace race) =>
         Event(race.Event, race.EventName, race.Format, race.Track.Pack, race.Track.Location);
 
-    /// <summary>A recorded race's event, as <see cref="Event(string, string, string, int, int)"/> says it.</summary>
+    /// <summary>A recorded race's event, as <see cref="Event(string, string, string, int, int, string)"/> says it.</summary>
     public static string Event(HubRace race) =>
-        Event(race.Event, race.EventName, race.Format, race.Track.Pack, race.Track.Location);
+        Event(race.Event, race.EventName, race.Format, race.Track.Pack, race.Track.Location, race.Track.Type);
 
-    /// <summary>A recorded race's event, as <see cref="Event(string, string, string, int, int)"/> says it.</summary>
+    /// <summary>A recorded race's event, as <see cref="Event(string, string, string, int, int, string)"/> says it.</summary>
     public static string Event(HubRaceDetail race) =>
-        Event(race.Event, race.EventName, race.Format, race.Track.Pack, race.Track.Location);
+        Event(race.Event, race.EventName, race.Format, race.Track.Pack, race.Track.Location, race.Track.Type);
 
     /// <summary>
     /// Round MF (fork issue #104): an event with its course type and mode, where the event's name alone leaves one
-    /// out: the backcountry's race (an SSX 3 location 14-16) "Backcountry · Race", a Marathon's time run "Marathon ·
-    /// Race"; the others as <see cref="Event(string, string)"/> ("Backcountry · Jam", "Big Air · Showoff", "Race").
+    /// out: the backcountry's race (an SSX 3 location 14-16, or round BC1 a Track Packs course the hub types so: both
+    /// games' Untracked) "Backcountry · Race", a Marathon's time run "Marathon · Race"; the others as <see
+    /// cref="Event(string, string)"/> ("Backcountry · Jam", "Big Air · Showoff", "Race").
     /// </summary>
-    public static string Event(string eventKind, string eventName, string format, int pack, int location) =>
+    public static string Event(string eventKind, string eventName, string format, int pack, int location,
+        string type = "") =>
         eventKind switch
         {
-            "race" when pack < 0 && location is >= 14 and <= 16 => "Backcountry · Race",
+            "race" when type == "backcountry" || (pack < 0 && location is >= 14 and <= 16) => "Backcountry · Race",
             "peakrace" => "Marathon · Race",
             _ => Event(eventName, format),
         };

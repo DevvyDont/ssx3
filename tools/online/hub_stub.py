@@ -441,7 +441,7 @@ def auth_self_test():
         check("rules: AI riders off by default on the backcountry's Race, the host's ai kept (round HUI, fork #83)",
               [rules_fit({}, "race", x)["ai"] for x in (0, 7, 14, 15, 16, 22)] == [1, 1, 0, 0, 0, 1]
               and rules_fit({"ai": 1}, "race", 16)["ai"] == 1 and rules_fit({"ai": 0}, "race", 0)["ai"] == 0
-              and rules_default("race", location=15)["ai"] == 0 and rules_default("race")["ai"] == 1
+              and rules_default("race", place=15)["ai"] == 0 and rules_default("race")["ai"] == 1
               and preset_settings("bcrace")["rules"]["ai"] == 0
               and preset_settings("event=race/loc=14/ai=1")["rules"]["ai"] == 1)
         # round HL2: an event only on its own courses; the presets; the race server's check on a descriptor
@@ -1442,6 +1442,20 @@ TYPE_EVENTS = {"race": {"race": "race", "freeride": "freeride"},
                # round TO (alpha A7): a Track Packs track (no COURSES row: the box's catalogue, PACKS): its Race, its
                # Slopestyle as Jam or Showoff, its Free Ride
                "pack": {"race": "race", "jam": "slopestyle", "showoff": "slopestyle", "freeride": "freeride"}}
+# Round BC1 (the user, 2026-12-22; HUB.md 88): the Track Packs courses that are not race courses, and the type whose
+# events they run (TYPE_EVENTS): both games' Untracked are backcountry courses, SSX Tricky's Trick Tutorial a Big Air
+# course. The one table here; the game's twin is pc/tracks/packs.cpp kCourseKinds (--self-test compares the two). Any
+# other pack course is of type "pack". A lobby's pack track keeps the type "pack" on the wire.
+PACK_KINDS = {"TRK_UNTRACK": "backcountry", "OG_UNTRACK": "backcountry", "TRK_TRICK": "bigair"}
+PACK_KINDS_MARK = b"backcountry trick event (mode 6, event 5)"  # in a race server that runs those events (track.cpp)
+PACK_KINDS_FEATURE = "packkinds"        # X-SSX3-Features' token: the client has those courses' events (0.9.11)
+
+
+def pack_type(engine):
+    """The type (TYPES) whose events Track Packs course ENGINE runs: PACK_KINDS', else "pack"."""
+    return PACK_KINDS.get(engine, "pack")
+
+
 TYPE_DEFAULT = {"race": "race", "slopestyle": "jam", "bigair": "jam", "superpipe": "jam", "backcountry": "freeride",
                 "marathon": "race", "pack": "race"}
 COURSES = [
@@ -1562,7 +1576,10 @@ def track_event(track):
     table: its row's type and the track's `mode` (0 a race, 4 a free ride, else the type's trick event; a mode the type
     lacks: the row's first). Round EV: so a backcountry track's mode names its event."""
     if int(track.get("pack", -1)) >= 0:
-        return {1: "slopestyle", 2: "bigair", 4: "freeride"}.get(int(track.get("mode", 0)), "race")
+        m = int(track.get("mode", 0))   # (round BC1: the trick mode's event is its course's kind's, by its own mode)
+        ev = TYPE_EVENTS[pack_type(track.get("engine"))].get("jam")
+        return ev if m in (1, 2) and pack_mode(ev) == m else \
+            {1: "slopestyle", 2: "bigair", 4: "freeride"}.get(m, "race")
     c = course_of(track)
     if c is not None:
         if "mode" not in track:         # (round EV: no mode, the location's own: Free Ride on the backcountry)
@@ -1576,23 +1593,35 @@ def track_event(track):
     return "race" if loc < 14 else "freeride"
 
 
-def rules_default(event, fmt="jam", location=None):
+def is_backcountry(place):
+    """PLACE (a track, or an SSX 3 location) is a backcountry course: Happiness, Ruthless or The Throne (14-16), or
+    round BC1 a Track Packs course of that kind (both games' Untracked): the client's PcHubBackcountry."""
+    if isinstance(place, dict):
+        if int(place.get("pack", -1)) >= 0:
+            return pack_type(place.get("engine")) == "backcountry"
+        place = int(place.get("location", 0))
+    return place in BACKCOUNTRY
+
+
+def rules_default(event, fmt="jam", place=None):
     """PcHubRulesDefault: Quick Match's rules, and a new lobby's (D2, D7; main's: Big Air / Super Pipe 2 heats). Round
-    HUI (fork issue #83; PcHubRulesAiDefault): AI riders on for a race, but off for the backcountry's Race (LOCATION
-    14-16: Happiness, Ruthless, The Throne). The client sends its `ai` (the host's choice, or this default) with
+    HUI (fork issue #83; PcHubRulesAiDefault): AI riders on for a race, but off for the backcountry's Race (PLACE, a
+    track or an SSX 3 location: is_backcountry). The client sends its `ai` (the host's choice, or this default) with
     every lobby's rules: this default is the service's own (presets, Race objects without rules, a client without
     it)."""
     fmt = (fmt if fmt in ("jam", "showoff") else "jam") if event in TRICK else ""
-    ai = 1 if event == "race" and location not in BACKCOUNTRY else 0
+    ai = 1 if event == "race" and not is_backcountry(place) else 0
     return {"format": fmt, "heats": 2 if event in ("bigair", "superpipe") else 1, "heat_score": "best",
             "race_score": "points", "contact": 0 if fmt == "jam" else 1, "start": 0 if event == "freeride" else -1,
             "session": 600 if event == "freeride" else 0, "finish": 1, "ai": ai}
 
 
-def rules_fit(rules, event, location):
-    """PcHubRulesFit: RULES (a client's, maybe partial) kept to what EVENT takes; the missing keys the defaults'."""
+def rules_fit(rules, event, place):
+    """PcHubRulesFit: RULES (a client's, maybe partial) kept to what EVENT takes at PLACE (a track, or an SSX 3
+    location); the missing keys the defaults'."""
     rules = rules or {}
-    r = rules_default(event, rules.get("format") or "jam", location)
+    r = rules_default(event, rules.get("format") or "jam", place)
+    location = int(place.get("location", 0)) if isinstance(place, dict) else place
     for k in r:
         if k in rules and rules[k] is not None:
             r[k] = rules[k]
@@ -1690,6 +1719,10 @@ def mode_problem(track, rules):
 # engine, title, modes and content hash. What a pack track offers (row["modes"]): Race where it has a race world;
 # Slopestyle as Jam or Showoff where it has a freestyle world and a Showoff clock (the manifest's "clock", 1/100 s;
 # Tricky's Untracked has none); Free Ride (private lobbies only, as SSX 3's). Never Quick Match (SSX 3's only).
+# Round BC1: a course of another kind (PACK_KINDS) offers that kind's modes instead (pack_modes): both Untracked
+# courses Race (the manifest's "rival": the backcountry's race world), Jam and Showoff (the backcountry's trick event,
+# "bcjam", on SSX 3's clock: no Showoff clock needed), Trick Tutorial Jam and Showoff (Big Air). A client before 0.9.11
+# (no PACK_KINDS_FEATURE) sees their Free Ride only (pack_track_json) and cannot start their events (pack_need "game").
 # A member says which pack tracks it has (PUT /v1/me/tracks: engine -> the first PACK_HASH_SHOWN hex digits of its
 # content hash, from its manifests); a member without the lobby's pack track, or with another conversion, is marked
 # (`needs`: "pack" or "update") and the host's start is refused with the reason. The race server mounts the track's
@@ -1697,13 +1730,31 @@ def mode_problem(track, rules):
 PACK_GAMES = {"ssx": 0, "tricky": 1}            # a track's `pack`: the client's PcPack (kPcPackSsx 0, kPcPackTricky 1)
 PACK_GAME_OF = {v: k for k, v in PACK_GAMES.items()}
 PACK_NAMES = {"ssx": "SSX (2000)", "tricky": "SSX Tricky"}
-PACK_WORLDS = {"race": "race", "slopestyle": "freestyle", "freeride": "freeride"}   # event: the track line's world
+PACK_WORLDS = {"race": "race", "slopestyle": "freestyle", "bcjam": "freestyle", "bigair": "freestyle",
+               "freeride": "freeride"}          # event: the track line's world
 PACK_HASH_SHOWN = 16                            # the hex digits of a content hash a client sends, and /v1 shows
 PACK_TRACKS_MAX = 128                           # the tracks a client may name
 TRACK_MARK = b"the race's imported track"       # round TN: in a race server that takes the descriptor's track line
 ENGINE_RE = re.compile(r"[A-Z0-9_]{1,11}")
 HEX_RE = re.compile(r"[0-9a-f]{8,64}")
 PACKS = {"dir": "", "set": "", "tracks": [], "notes": []}   # the catalogue (packs_load); tracks in the menu's order
+
+
+def pack_modes(engine, modes, has, clock):
+    """The modes (MODES) Track Packs course ENGINE offers: from its manifest's MODES, its worlds (HAS: a suffix's
+    world is there) and its Showoff CLOCK; round BC1: by its kind (PACK_KINDS) when the race server runs its events."""
+    kind = pack_type(engine)
+    kinds = ARGS is None or not ARGS.exe or server_keys().get("pack_kinds")
+    out = []
+    if kind == "pack":
+        out += ["race"] if "race" in modes and has("R") else []
+        out += ["jam", "showoff"] if "freestyle" in modes and has("S") and clock > 0 else []
+    elif kinds:
+        if "race" in TYPE_EVENTS[kind] and "rival" in modes and has("R"):
+            out.append("race")
+        if ("bigair" if kind == "bigair" else "freestyle") in modes and has("S"):
+            out += ["jam", "showoff"]
+    return out + (["freeride"] if "freeride" in modes and has("F") else [])
 
 
 def packs_load(root):
@@ -1744,9 +1795,7 @@ def packs_load(root):
                 clock, order = int(t.get("clock") or 0), int(t.get("order") or 0)
             except (TypeError, ValueError):
                 clock = order = 0
-            modes = (["race"] if "race" in t["modes"] and has("R") else []) \
-                + (["jam", "showoff"] if "freestyle" in t["modes"] and has("S") and clock > 0 else []) \
-                + (["freeride"] if "freeride" in t["modes"] and has("F") else [])
+            modes = pack_modes(engine, t["modes"], has, clock)
             # round AK (LEADERBOARDS.md 14.5): "board", the content hash whose boards a conversion keeps (one that
             # changes only what is drawn: tools/tracks/convert_pack.py BOARDS_KEPT); else its own
             board = str(t.get("board", ""))
@@ -1783,7 +1832,7 @@ def pack_problem(track, event=None):
     if row is None:
         return f"{title} isn't one of this hub's Track Packs tracks." if PACKS["tracks"] else \
             "Track Packs tracks can't be ridden on this hub yet."
-    runs = [TYPE_EVENTS["pack"][m] for m in row["modes"]]
+    runs = [TYPE_EVENTS[pack_type(row["engine"])][m] for m in row["modes"]]
     if event is not None and event not in runs:
         return (f"{EVENT_NAMES[event]} doesn't run on {row['title']} ({PACK_NAMES[row['game']]}): it offers "
                 f"{', '.join(MODE_NAMES[m] for m in row['modes'])}.")
@@ -1804,16 +1853,31 @@ def pack_track_clean(track):
     return track
 
 
+def has_pack_kinds(acc):
+    """ACC's client has the events of the courses in PACK_KINDS (its newest call's X-SSX3-Features): 0.9.11 on."""
+    return acc is None or PACK_KINDS_FEATURE in acc.features
+
+
 def pack_need(acc, track):
-    """What ACC lacks to race TRACK: "" (nothing; an SSX 3 track), "pack" (no such track: the pack is not added), or
-    "update" (another conversion: its content hash differs)."""
+    """What ACC lacks to race TRACK: "" (nothing; an SSX 3 track), "pack" (no such track: the pack is not added),
+    "update" (another conversion: its content hash differs), or round BC1 "game": its game is older than the track's
+    event (a Race, Jam or Showoff on a course in PACK_KINDS; need_wire gives a client "update" for it)."""
     row = pack_row(track)
     if row is None:
         return ""
     have = (acc.tracks or {}).get(row["engine"], "")
     if not have:
         return "pack"
-    return "" if row["hash"][:PACK_HASH_SHOWN] == have[:PACK_HASH_SHOWN] else "update"
+    if row["hash"][:PACK_HASH_SHOWN] != have[:PACK_HASH_SHOWN]:
+        return "update"
+    return "game" if pack_type(row["engine"]) != "pack" and "mode" in track and track_event(track) != "freeride" \
+        and not has_pack_kinds(acc) else ""
+
+
+def need_wire(need):
+    """NEED (pack_need) as the clients read it: "game" is "update" to them (a client before 0.9.11, the only one it is
+    for, says "open the SSX3+ launcher to update", which updates the game too)."""
+    return "update" if need == "game" else need
 
 
 PACK_WORDS_MAX = 95     # the client's text field (pc/hub/hub.h kPcHubTextMax, 96 with its NUL)
@@ -1826,7 +1890,8 @@ def pack_need_words(needs, track):
     pack = PACK_NAMES[row["game"]] if row else "the Track Pack"
     title = row["title"] if row else "this track"
     out = []
-    for need, verb in (("pack", f"{pack} for {title}"), ("update", f"to update {pack}")):
+    for need, verb in (("pack", f"{pack} for {title}"), ("update", f"to update {pack}"),
+                       ("game", f"the game's update for {title}")):
         names = [a.name for a, n in needs if n == need]
         if names:
             out.append(f"{', '.join(names)} {'needs' if len(names) == 1 else 'need'} {verb}")
@@ -1857,10 +1922,12 @@ def tracks_of(body, acc):
 
 def pack_track_json(row, acc=None):
     """A catalogue track as /v1 gives it (the lobby's track browser): its game, engine, title, modes, the content
-    hash's first PACK_HASH_SHOWN hex digits, its place in the menu, and what ACC lacks for it (`needs`)."""
+    hash's first PACK_HASH_SHOWN hex digits, its place in the menu, and what ACC lacks for it (`needs`). Round BC1:
+    a course in PACK_KINDS shows a client before 0.9.11 its Free Ride only."""
     t = {"pack": row["pack"], "engine": row["engine"]}
+    modes = [m for m in row["modes"] if m == "freeride" or pack_type(row["engine"]) == "pack" or has_pack_kinds(acc)]
     return {"game": row["game"], "pack": row["pack"], "engine": row["engine"], "title": row["title"],
-            "modes": list(row["modes"]), "hash": row["hash"][:PACK_HASH_SHOWN], "order": row["order"],
+            "modes": modes, "hash": row["hash"][:PACK_HASH_SHOWN], "order": row["order"],
             "needs": pack_need(acc, t) if acc is not None else ""}
 
 
@@ -2038,7 +2105,7 @@ def preset_settings(spec):
             rules[k] = kv[k]
     if "score" in kv:
         rules["heat_score" if event in TRICK else "race_score"] = kv["score"]
-    rules = rules_fit(rules, event, loc)
+    rules = rules_fit(rules, event, track)
     why = mode_problem(track, rules)            # round TB: a mode the track's row offers
     if why:
         raise ValueError(why)
@@ -2093,6 +2160,7 @@ def server_keys():
         SERVER_KEYS["jam_two"] = OLD_JAM_REFUSAL in exe      # round SJ: a server before SJ: a Jam of 2-6 only
         SERVER_KEYS["ubers"] = UBERS_MARK in exe             # round DS: the descriptor's ubers lines
         SERVER_KEYS["tracks"] = TRACK_MARK in exe            # round TN: the descriptor's track line (Track Packs)
+        SERVER_KEYS["pack_kinds"] = PACK_KINDS_MARK in exe   # round BC1: both Untracked's and Trick Tutorial's events
         SERVER_KEYS["dropin"] = DROPIN_MARK in exe           # round HB3: the drop-in start as 0.8.2 rides it
         SERVER_KEYS["dropin_heats"] = DROPIN_HEATS_MARK in exe   # round HB4: every heat, and the Marathon (0.8.3)
         SERVER_KEYS["dropin_trick"] = DROPIN_TRICK_MARK in exe   # round DT: the backcountry Jam / Showoff (0.9.2)
@@ -3347,7 +3415,7 @@ def member_json(acc, order=0, assigned=-1, host=False, ready=False, again=False,
     level = RM.levels.get(acc.id, 1) if RECORDS is not None else 0
     out = {"id": acc.id, "name": acc.name, "level": level, "progress": 0, "riders": acc.riders,
            "looks": looks_forward(acc), "order": order,
-           "assigned": assigned, "host": host, "ready": ready, "again": again, "needs": needs}
+           "assigned": assigned, "host": host, "ready": ready, "again": again, "needs": need_wire(needs)}
     if spectator:
         out["spectator"] = True
     return out
@@ -3569,9 +3637,8 @@ class Race:
         self.ai = 6 - len(humans) if not lobby or lobby.settings.get("empty_slots", 0) == 0 else 0
         # round OL1b: the rules (the lobby's, or Quick Match's defaults; --showoff's track carries its format)
         self.event = track_event(track)
-        loc = int(track.get("location", 0))
         self.rules = rules_fit(rules if rules is not None else rules_default(self.event, track.get("format") or "jam",
-                                                                             loc), self.event, loc)
+                                                                             track), self.event, track)
         if not self.rules.get("ai", 1):
             self.ai = 0                         # round PM (fork issue #49): the lobby's AI riders off
         if self.event != "race":
@@ -4746,17 +4813,19 @@ def pack_board_id(event, row):
 def pack_boards():
     """Round TO: the boards of the current pack set's tracks (PACKS), in the Track Packs menu's order: a Race board
     where the track offers Race, a Slopestyle board (Jam; a Showoff's runs go on it tagged, as SSX 3's) where it
-    offers Jam; never Free Ride. Location 22, code "", peak None, type "" (SSX 3's track table types only); `name`
+    offers Jam; never Free Ride. Location 22, code "", peak None, type "" (round BC1: a course in PACK_KINDS its kind's,
+    "backcountry" or "bigair", as SSX 3's courses of that kind: the website groups by it); `name`
     says the game ("Snowdream (SSX Tricky) - Race": titles repeat across games)."""
     out = []
     for r in PACKS["tracks"]:
         for mode in ("race", "jam"):
             if mode not in r["modes"]:
                 continue
-            ev = TYPE_EVENTS["pack"][mode]
+            ev = TYPE_EVENTS[pack_type(r["engine"])][mode]     # (round BC1: a backcountry's, a Big Air's own)
             timed = ev in TIME_EVENTS
             out.append({"id": pack_board_id(ev, r), "game": r["game"], "pack": r["pack"], "location": 22, "code": "",
-                        "type": "", "peak": None, "event": ev, "event_name": EVENT_NAMES[ev],
+                        "type": PACK_KINDS.get(r["engine"], ""), "peak": None, "event": ev,
+                        "event_name": EVENT_NAMES[ev],
                         "format": "" if timed else "jam", "title": r["title"],
                         "name": f"{r['title']} ({PACK_NAMES[r['game']]}) - {EVENT_NAMES[ev]}",
                         "kind": "time_ms" if timed else "score", "better": "lower" if timed else "higher",
@@ -6806,8 +6875,8 @@ def unlocks_derive(db, aid, level, tracks=None, owned=(), live=True):
         if ("title", "collector") in owned:
             out.add(("title", "collector"))
     else:
-        have = {pack_board_id(TYPE_EVENTS["pack"][m], r) for r in PACKS["tracks"] for m in ("race", "jam")
-                if m in r["modes"] and tracks.get(r["engine"]) and r["hash"][:PACK_HASH_SHOWN]
+        have = {pack_board_id(TYPE_EVENTS[pack_type(r["engine"])][m], r) for r in PACKS["tracks"]
+                for m in ("race", "jam") if m in r["modes"] and tracks.get(r["engine"]) and r["hash"][:PACK_HASH_SHOWN]
                 == tracks[r["engine"]][:PACK_HASH_SHOWN]}       # (pack_need's rule: the client has this conversion)
         if have and have <= st["boards"]:
             out.add(("title", "collector"))
@@ -10595,13 +10664,15 @@ def xp_self_test():
 def packs_fixture_set(root, second=False, keep=False):
     """A made-up pack set at ROOT (ROOT/{ssx,tricky}/manifest.json and DATA/WORLDS/ files of a few made-up bytes: no
     game data), shaped as tools/tracks/convert_pack.py writes one: SSX (2000)'s Snow Dream (Race, Slopestyle, Free
-    Ride) and Untracked (Free Ride only); SSX Tricky's Garibaldi (all three), Snowdream (no freestyle world: Race and
-    Free Ride) and Untracked (a freestyle world with no Showoff clock: Free Ride only). SECOND: Garibaldi as another
+    Ride) and Untracked (round BC1: a backcountry course: its manifest's freestyle, rival and freeride); SSX Tricky's
+    Garibaldi (all three), Snowdream (no freestyle world: Race and Free Ride), Untracked (as SSX (2000)'s) and Trick
+    Tutorial (round BC1: a Big Air course: its manifest's bigair and freeride). SECOND: Garibaldi as another
     conversion (its content hash differs). KEEP (round AK): Garibaldi as a third conversion that keeps the second's
     boards (the manifest's `board`: it changed only what is drawn). @return ROOT"""
-    tracks = {"ssx": [("OG_SNOW", "Snow Dream", 2, 8845, "RSF"), ("OG_UNTRACK", "Untracked", 9, 0, "F")],
+    tracks = {"ssx": [("OG_SNOW", "Snow Dream", 2, 8845, "RSF"), ("OG_UNTRACK", "Untracked", 9, 66000, "RSF")],
               "tricky": [("TRK_GARI", "Garibaldi", 1, 12000, "RSF"), ("TRK_SNOW", "Snowdream", 2, 0, "RF"),
-                         ("TRK_UNTRACK", "Untracked", 9, 0, "SF")]}
+                         ("TRK_UNTRACK", "Untracked", 9, 0, "RSF"), ("TRK_TRICK", "Trick Tutorial", 11, 0, "RSF")]}
+    kinds_modes = {"backcountry": ["freestyle", "rival", "freeride"], "bigair": ["bigair", "freeride"]}
     names = {"R": "race", "S": "freestyle", "F": "freeride"}
     for game, rows in tracks.items():
         worlds = os.path.join(root, game, "DATA", "WORLDS")
@@ -10617,7 +10688,9 @@ def packs_fixture_set(root, second=False, keep=False):
             for n, data in files.items():
                 with open(os.path.join(worlds, n), "wb") as f:
                     f.write(data)
-            out[engine] = {"title": title, "modes": [names[k] for k in kinds], "order": order, "clock": clock,
+            out[engine] = {"title": title,
+                           "modes": kinds_modes.get(pack_type(engine), [names[k] for k in kinds]),
+                           "order": order, "clock": clock,
                            "hash": hashlib.blake2b(label.encode(), digest_size=32).hexdigest(),
                            "files": {n: hashlib.blake2b(d, digest_size=32).hexdigest()
                                      for n, d in sorted(files.items())}}
@@ -10628,6 +10701,140 @@ def packs_fixture_set(root, second=False, keep=False):
             json.dump({"format": 1, "pack": game, "converter": "0" * 64, "serial": "", "tracks": out, "missing": []},
                       f, indent=1, sort_keys=True)
     return root
+
+
+def packs_kinds_self_test(check, call, T, tmp):
+    """Round BC1 (HUB.md 88), for packs_self_test on its set loaded in PACKS (CHECK, CALL and T its helpers, TMP its
+    folder): the courses in PACK_KINDS offer their kind's events (track_problem, the rules' defaults, the descriptor
+    and its track line, the boards, the vote's pool), and a client before 0.9.11 sees and starts none of them."""
+    global start_race
+    import types
+    send = call
+
+    def call(acc, *a):                      # (as the HTTP handler: each call names its client's features)
+        FEATURES.set(", ".join(sorted(acc.features)))
+        try:
+            return send(acc, *a)
+        finally:
+            FEATURES.set("")
+    # the game's twin table (pc/tracks/packs.cpp kCourseKinds) and the race server's mark, when the fork is beside us
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "pc")
+    if os.path.isdir(src):
+        with open(os.path.join(src, "tracks", "packs.cpp"), encoding="utf-8") as f:
+            rows = re.findall(r'\{"(\w+)", kPcCourse(\w+)\},', f.read())
+        check(f"kinds: packs.cpp's kCourseKinds ({rows})", {e: k.lower() for e, k in rows} == PACK_KINDS)
+        with open(os.path.join(src, "net", "track.cpp"), encoding="utf-8") as f:
+            check("kinds: the race server's mark is in its source", PACK_KINDS_MARK.decode() in f.read())
+        with open(os.path.join(src, "hub", "hubhttp.cpp"), encoding="utf-8") as f:
+            check("kinds: the client sends the feature", re.search(r"X-SSX3-Features: [a-z, ]*\b"
+                                                                   + PACK_KINDS_FEATURE + r"\b", f.read()))
+    U, O, K = T("TRK_UNTRACK"), T("OG_UNTRACK", 0, 0), T("TRK_TRICK")
+    at = lambda t, m: dict(t, mode=m)       # noqa: E731
+    check("kinds: each mode's event", [track_event(at(t, m)) for t in (U, O, K) for m in (0, 1, 2, 4)]
+          == ["race", "bcjam", "bigair", "freeride"] * 2 + ["race", "slopestyle", "bigair", "freeride"])
+    ok = [(U, 0), (U, 1), (U, 4), (O, 0), (O, 1), (O, 4), (K, 2), (K, 4)]
+    check("kinds: the courses' events run", not any(track_problem(at(t, m)) for t, m in ok))
+    check("kinds: no other does", all(track_problem(at(t, m)) for t, m in ((U, 2), (O, 2), (K, 0), (K, 1)))
+          and "Big Air doesn't run" not in (track_problem(at(K, 2), "bigair") or "")
+          and "Race doesn't run on Trick Tutorial" in (track_problem(at(K, 0)) or ""))
+    check("kinds: the Race's AI riders start off, a race course's on", [rules_default("race", "", t)["ai"] for t in
+          (U, O, T("TRK_GARI"), {"pack": -1, "location": 14}, {"pack": -1, "location": 0})] == [0, 0, 1, 0, 1])
+    check("kinds: Big Air's default heats and format", (lambda r: (r["heats"], r["format"], r["contact"]))(
+          rules_fit({}, "bigair", K)) == (2, "jam", 0))
+    new, old = Account(9300011, "Kind_New", "email"), Account(9300012, "Kind_Old", "email")
+    hashes = {r["engine"]: r["hash"] for r in PACKS["tracks"]}
+    for a, f in ((new, {PACK_KINDS_FEATURE}), (old, {"trackvote", "spectate"})):
+        a.name_set, a.features, a.tracks = True, frozenset(f), {e: h[:PACK_HASH_SHOWN] for e, h in hashes.items()}
+        S.accounts[a.id] = a
+    shown = {a.name: {r["engine"]: tuple(pack_track_json(r, a)["modes"]) for r in PACKS["tracks"]} for a in (new, old)}
+    check(f"kinds: an older client's catalogue ({shown['Kind_Old']})",
+          all(shown["Kind_Old"][e] == ("freeride",) for e in PACK_KINDS)
+          and shown["Kind_Old"]["TRK_GARI"] == shown["Kind_New"]["TRK_GARI"]
+          and shown["Kind_New"]["TRK_TRICK"] == ("jam", "showoff", "freeride")
+          and shown["Kind_New"]["OG_UNTRACK"] == ("race", "jam", "showoff", "freeride"))
+    check("kinds: what an older client lacks", [pack_need(old, at(*x)) for x in ok]
+          == ["game", "game", "", "game", "game", "", "game", ""] and not any(pack_need(new, at(*x)) for x in ok)
+          and pack_need(old, T("TRK_GARI", 1)) == "" and need_wire("game") == "update")
+    # a lobby: the new client hosts Untracked's Jam; the older one is marked, and the start names it
+    started, was, jam = [], start_race, server_keys().get("jam")
+    start_race = lambda humans, track, lobby, rules=None: started.append((track, rules))     # noqa: E731
+    SERVER_KEYS["jam"] = True
+    try:
+        st, got = call(new, "POST", "/v1/lobbies", {"settings": {"track": at(U, 1), "rules": {"format": "jam"}}})
+        lb = new.lobby
+        check(f"kinds: a lobby on Untracked's Jam ({st} {got.get('message')})", st == 200
+              and lb.settings["event"] == "bcjam" and lb.settings["track"]["title"] == "Untracked")
+        call(old, "POST", f"/v1/lobbies/{lb.code}/join")
+        check("kinds: the older client's row is marked", {m["name"]: m["needs"] for m in lb.json()["members"]}
+              == {"Kind_New": "", "Kind_Old": "update"})
+        for t, m, ev, fmt, words in ((U, 1, "bcjam", "jam", "Untracked"), (U, 0, "race", "", "Untracked"),
+                                     (O, 0, "race", "", "Untracked"), (K, 2, "bigair", "showoff", "Trick Tutorial")):
+            st, got = call(new, "PUT", f"/v1/lobbies/{lb.id}/settings", {"track": at(t, m), "event": ev,
+                                                                         "rules": {"format": fmt}})
+            check(f"kinds: {ev} on {t['engine']} taken ({got.get('message')})", st == 200
+                  and lb.settings["event"] == ev and lb.settings["rules"]["format"] == fmt)
+            call(old, "POST", f"/v1/lobbies/{lb.id}/ready", {"ready": True})
+            st, got = call(new, "POST", f"/v1/lobbies/{lb.id}/start")
+            check(f"kinds: {ev} on {t['engine']} refused for the older client ({got.get('message')})", st == 409
+                  and got.get("message") == f"Kind_Old needs the game's update for {words} (Track Packs)."
+                  and not started)
+        st, got = call(new, "PUT", f"/v1/lobbies/{lb.id}/settings", {"track": at(U, 4)})
+        call(old, "POST", f"/v1/lobbies/{lb.id}/ready", {"ready": True})
+        st, got = call(new, "POST", f"/v1/lobbies/{lb.id}/start")
+        check(f"kinds: Free Ride starts with the older client ({got.get('message')})", st == 200 and len(started) == 1)
+        lb.state = "open"
+        call(old, "POST", f"/v1/lobbies/{lb.id}/leave")
+        call(new, "POST", f"/v1/lobbies/{lb.id}/leave")
+        # the older client hosts: its own words for such a track are another event's, refused
+        call(old, "POST", "/v1/lobbies", {"settings": {"track": T("TRK_GARI")}})
+        lb = old.lobby
+        for t, m, ev in ((U, 1, "slopestyle"), (K, 1, "slopestyle")):
+            st, got = call(old, "PUT", f"/v1/lobbies/{lb.id}/settings", {"track": at(t, m), "event": ev})
+            check(f"kinds: an older host's {ev} on {t['engine']} refused", st == 409)
+        call(old, "POST", f"/v1/lobbies/{lb.id}/leave")
+    finally:
+        start_race, SERVER_KEYS["jam"] = was, jam
+    # the descriptor: SSX 3's event and codes, the course's world, no drop-in; the boards
+    for t, m, ev, fmt, codes, world in ((U, 0, "race", "", (0, 0), "race"), (O, 1, "bcjam", "jam", (6, 5), "freestyle"),
+                                        (U, 1, "bcjam", "showoff", (6, 5), "freestyle"),
+                                        (K, 2, "bigair", "jam", (2, 3), "freestyle")):
+        r = Race([new, old], at(t, m), types.SimpleNamespace(code="KINDS", host=new, settings={}), {"format": fmt})
+        d, row = r.descriptor(), pack_row(t)
+        check(f"kinds: the descriptor of {ev} {fmt} on {t['engine']} ({descriptor_problem(d)})",
+              descriptor_problem(d) is None and "location 22\n" in d and "path 2\n" in d and "dropin" not in d
+              and f"mode {codes[0]}\nevent {codes[1]}\n" in d and "ai 0\n" in d
+              and f"track {row['game']} {row['engine']} {world} {row['hash']}\n" in d)
+        check(f"kinds: its board ({board_of(r)})", board_of(r)[0] == pack_board_id(ev, row))
+    b = BOARDS[pack_board_id("bcjam", pack_row(O))]
+    check(f"kinds: the board's name and type ({b['name']})", b["name"] == "Untracked (SSX (2000)) - Backcountry"
+          and b["kind"] == "score" and b["current"] and b["type"] == "backcountry"
+          and BOARDS[pack_board_id("bigair", pack_row(K))]["type"] == "bigair"
+          and BOARDS[pack_board_id("race", pack_row(T("TRK_GARI")))]["type"] == "")
+    # Matchmaking's vote: as SSX 3's backcountry for clients that all have them; Trick Tutorial never
+    pool = lambda fmt, evs, who: {t["engine"] for t in mm_pool(fmt, evs, who) if t["pack"] >= 0}     # noqa: E731
+    check("kinds: the vote's pool", {"TRK_UNTRACK", "OG_UNTRACK"} <= pool("", {"race"}, [new])
+          and {"TRK_UNTRACK", "OG_UNTRACK"} <= pool("jam", {"slopestyle"}, [new])
+          and not {"TRK_UNTRACK", "OG_UNTRACK"} & (pool("", {"race"}, [new, old]) | pool("jam", {"slopestyle"}, [old]))
+          and not pool("jam", {"bigair"}, [new]))
+    # a race server before round BC1 (no mark in its exe): the courses offer Free Ride only
+    exe, keys = ARGS.exe, dict(SERVER_KEYS)
+    path = os.path.join(tmp, "old_server")
+    with open(path, "wb") as f:
+        f.write(TRACK_MARK + b"\0")
+    try:
+        ARGS.exe = path
+        SERVER_KEYS.clear()
+        packs_load(PACKS["dir"])
+        check("kinds: an older race server's catalogue", {r["engine"]: r["modes"] for r in PACKS["tracks"]
+                                                          if r["engine"] in PACK_KINDS} == {e: ("freeride",)
+                                                                                            for e in PACK_KINDS})
+    finally:
+        ARGS.exe = exe
+        SERVER_KEYS.clear()
+        SERVER_KEYS.update(keys)
+        packs_load(PACKS["dir"])
+    for a in (new, old):
+        S.accounts.pop(a.id, None)
 
 
 def packs_self_test():
@@ -10684,20 +10891,21 @@ def packs_self_test():
         n = packs_load(root)
         engines = [r["engine"] for r in PACKS["tracks"]]
         check(f"catalogue: the menu's order ({engines})",
-              engines == ["OG_SNOW", "OG_UNTRACK", "TRK_GARI", "TRK_SNOW", "TRK_UNTRACK"] and n == 5)
+              engines == ["OG_SNOW", "OG_UNTRACK", "TRK_GARI", "TRK_SNOW", "TRK_UNTRACK", "TRK_TRICK"] and n == 6)
         modes = {r["engine"]: r["modes"] for r in PACKS["tracks"]}
         check(f"catalogue: the modes ({modes})", modes == {
-            "OG_SNOW": ("race", "jam", "showoff", "freeride"), "OG_UNTRACK": ("freeride",),
+            "OG_SNOW": ("race", "jam", "showoff", "freeride"), "OG_UNTRACK": ("race", "jam", "showoff", "freeride"),
             "TRK_GARI": ("race", "jam", "showoff", "freeride"), "TRK_SNOW": ("race", "freeride"),
-            "TRK_UNTRACK": ("freeride",)})
+            "TRK_UNTRACK": ("race", "jam", "showoff", "freeride"), "TRK_TRICK": ("jam", "showoff", "freeride")})
         gari = pack_row({"pack": 1, "engine": "TRK_GARI"})
         h16 = gari["hash"][:PACK_HASH_SHOWN]
         T = lambda e, m=0, p=1: {"pack": p, "engine": e, "mode": m, "title": "?", "location": 3, "type": "pack"}  # noqa
         check("track_problem: Garibaldi's Race, Slopestyle and Free Ride run",
               not track_problem(T("TRK_GARI")) and not track_problem(T("TRK_GARI", 1))
               and not track_problem(T("TRK_GARI", 4)))
-        check("track_problem: no Slopestyle on Tricky's Untracked (no Showoff clock)",
-              "Slopestyle" in (track_problem(T("TRK_UNTRACK", 1)) or ""))
+        packs_kinds_self_test(check, call, T, tmp)
+        check("track_problem: no Slopestyle on Tricky's Untracked (a backcountry course)",
+              "Slopestyle" in (track_problem(T("TRK_UNTRACK", 1), "slopestyle") or ""))
         check("track_problem: no Big Air on a pack track", track_problem(T("TRK_GARI", 2)) is not None)
         check("track_problem: a track the hub lacks", "isn't one of this hub's" in (track_problem(T("TRK_ALASKA"))
                                                                                        or ""))
@@ -10714,11 +10922,11 @@ def packs_self_test():
             check(f"PUT /v1/me/tracks refuses {str(bad)[:40]}", st == 400)
         st, got = call(A, "PUT", "/v1/me/tracks", {"tracks": {"TRK_GARI": gari["hash"], "OG_SNOW": "00" * 8}})
         mine = {t["engine"]: t for t in got.get("me", {}).get("tracks", [])}
-        check("PUT /v1/me/tracks: the catalogue with what A lacks", st == 200 and len(mine) == 5
+        check("PUT /v1/me/tracks: the catalogue with what A lacks", st == 200 and len(mine) == 6
               and mine["TRK_GARI"]["needs"] == "" and mine["OG_SNOW"]["needs"] == "update"
               and mine["TRK_SNOW"]["needs"] == "pack" and mine["TRK_GARI"]["hash"] == h16
               and mine["TRK_GARI"]["game"] == "tricky" and mine["TRK_GARI"]["modes"] == list(modes["TRK_GARI"]))
-        check("GET /v1/me: the catalogue", len(call(A, "GET", "/v1/me")[1].get("me", {}).get("tracks", [])) == 5)
+        check("GET /v1/me: the catalogue", len(call(A, "GET", "/v1/me")[1].get("me", {}).get("tracks", [])) == 6)
         call(C, "PUT", "/v1/me/tracks", {"tracks": {"TRK_GARI": "ab" * 8}})
         # a lobby on Garibaldi: B lacks it, C has another conversion
         st, got = call(A, "POST", "/v1/lobbies", {"settings": {"track": T("TRK_GARI")}})
@@ -10790,8 +10998,11 @@ def packs_self_test():
         ssx3 = [b["id"] for b in board_catalogue()]
         snow = pack_row({"pack": 0, "engine": "OG_SNOW"})
         tsnow = pack_row({"pack": 1, "engine": "TRK_SNOW"})
-        want = [pack_board_id("race", snow), pack_board_id("slopestyle", snow), pack_board_id("race", gari),
-                pack_board_id("slopestyle", gari), pack_board_id("race", tsnow)]
+        ogu, tun = (pack_row({"pack": p, "engine": e}) for p, e in ((0, "OG_UNTRACK"), (1, "TRK_UNTRACK")))
+        want = [pack_board_id("race", snow), pack_board_id("slopestyle", snow), pack_board_id("race", ogu),
+                pack_board_id("bcjam", ogu), pack_board_id("race", gari),
+                pack_board_id("slopestyle", gari), pack_board_id("race", tsnow), pack_board_id("race", tun),
+                pack_board_id("bcjam", tun), pack_board_id("bigair", pack_row({"pack": 1, "engine": "TRK_TRICK"}))]
         check(f"boards: SSX 3's, then the packs' in the menu's order ({ids[len(ssx3):]})",
               ids == ssx3 + want and all(re.fullmatch(r"[a-z0-9-]{1,40}", b) for b in ids))
         g = BOARDS[pack_board_id("race", gari)]
@@ -17798,10 +18009,11 @@ def mm_pool(fmt, events, humans, marathons=True):
         if mm_pick_event(t, fmt) in events:
             out.append(t)
     for row in PACKS["tracks"]:
-        if mode not in row["modes"]:
+        # (round BC1: the backcountry courses as SSX 3's; Trick Tutorial stays out: Big Air's pool is SSX 3's own)
+        if mode not in row["modes"] or pack_type(row["engine"]) == "bigair":
             continue
         t = {"pack": row["pack"], "engine": row["engine"], "title": row["title"], "location": 22,
-             "mode": pack_mode(TYPE_EVENTS["pack"][mode]), "type": "pack", "format": fmt}
+             "mode": pack_mode(TYPE_EVENTS[pack_type(row["engine"])][mode]), "type": "pack", "format": fmt}
         if mm_pick_event(t, fmt) in events and all(not pack_need(a, t) for a in humans):
             out.append(t)
     return out
@@ -17851,7 +18063,7 @@ def mm_rules(track, fmt):
     every race track (the backcountry's Race too: TRACKVOTE.md 6; a lobby's default there stays off), a Marathon run
     is humans only by its event."""
     ev = track_event(track)
-    r = rules_default(ev, fmt or "jam", int(track.get("location", 0)))
+    r = rules_default(ev, fmt or "jam", track)
     if ev == "race":
         r["ai"] = 1
     return r
@@ -21136,14 +21348,13 @@ def route(method, path, acc, body):
         settings.setdefault("empty_slots", 0)
         settings.setdefault("visibility", 1)    # round S1 (SOCIAL.md 4.5, Q-S3): new lobbies: friends can join
         settings["rules"] = rules_fit(settings.get("rules"), track_event(settings["track"]),     # round OL1b
-                                      int(settings["track"].get("location", 0)))
+                                      settings["track"])
         settings["event"] = track_event(settings["track"])     # round HL2: the course's, for every member to read
         settings.pop("mode", None)
         notice = ""
         if pt is not None and pt.size() > 2 and settings["rules"]["format"] == "showoff":
             # round S2 (4.3): a party of 3+ can't play a Showoff (a 1v1): the new lobby plays Jam (a toast says so)
-            settings["rules"] = rules_fit(dict(settings["rules"], format="jam"), settings["event"],
-                                          int(settings["track"].get("location", 0)))
+            settings["rules"] = rules_fit(dict(settings["rules"], format="jam"), settings["event"], settings["track"])
             notice = f"Showoff is a 1v1: your party of {pt.size()} plays Jam."
         lb = Lobby(acc, settings, new_code())
         S.lobbies[lb.code] = lb
@@ -21234,7 +21445,7 @@ def route(method, path, acc, body):
             pack_track_clean(new["track"])      # round TO: a Track Packs track as the catalogue names it
             new["event"] = track_event(new["track"])
             # round OL1b: the rules fit the track's event; Showoff only with two riders at most
-            new["rules"] = rules_fit(new.get("rules"), track_event(new["track"]), int(new["track"].get("location", 0)))
+            new["rules"] = rules_fit(new.get("rules"), track_event(new["track"]), new["track"])
             why = mode_problem(new["track"], new["rules"])  # round TB: a mode the track table offers on the track
             if why:
                 log(f"lobby {lb.code}: settings refused: {why}")
@@ -22026,14 +22237,15 @@ def game_of(pack):
 
 def track_json(row):
     """A recorded race's track: SSX 3's location, code and title (the board catalogue's), its type and peak. Round
-    TO: `game` (ssx3, tricky, ssx) and `engine`; a Track Packs track's location is 22, its code "", its type "" and
-    its peak None, its title the catalogue's when it raced."""
+    TO: `game` (ssx3, tricky, ssx) and `engine`; a Track Packs track's location is 22, its code "", its type "" (round
+    BC1: PACK_KINDS' for a course there) and its peak None, its title the catalogue's when it raced."""
     loc, pack, typ = row["location"], row["pack"], row["type"] or ""
     ssx3 = pack == -1 and isinstance(loc, int) and 0 <= loc < len(LOCATION_CODES)
     c = next((c for c in COURSES if ssx3 and c.location == loc and c.type == typ), None)
     title = (c.title if c is not None and c.title else COURSE_TITLES[loc]) if ssx3 else (row["title"] or "")
     return {"pack": pack, "location": loc, "code": LOCATION_CODES[loc] if ssx3 else "", "title": title,
-            "type": typ if typ in TYPES and typ != "pack" else "", "peak": c.peak if c is not None else None,
+            "type": PACK_KINDS.get(row["engine"] or "", "") if not ssx3 and pack is not None and pack >= 0
+            else typ if typ in TYPES and typ != "pack" else "", "peak": c.peak if c is not None else None,
             "game": game_of(pack), "engine": "" if pack is None or pack < 0 else (row["engine"] or "")}
 
 

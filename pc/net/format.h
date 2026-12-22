@@ -88,6 +88,22 @@ int PcNetFormatJamSpawn(struct cRider* rider, struct tPathStartpoint** start);
 int PcNetGateSpawn(struct cRider* rider, struct tPathStartpoint** start);
 
 /**
+ * Round BC1: whether the race @p d is on a backcountry course: Happiness, Ruthless or The Throne (locations 14-16), or
+ * an imported course of that kind (both games' Untracked: pc/tracks/packs.h PcPacksCourseKind). The one test the
+ * backcountry's rules ask that are not its helicopter's (the drop-in and the opening stay 14-16's own).
+ */
+int PcNetBackcountry(const PcRaceDesc* d);
+
+/**
+ * Round BC1: an imported backcountry course's start for 3-6 riders (hook freeroam_spawn, before Tricky's own start
+ * lanes): riders 0 and 1 on the course's two 1v1 spots (PcTracksPairLane), riders 2-5 on the gate's row beside them, as
+ * PcNetGateSpawn's on 14-16: Untracked's six lanes stand as little as 21 cm apart (its freestyle lanes: three on one
+ * point; SSX (2000)'s face each other). A Jam's too (its ghosts sit side by side at the start).
+ * @return 1 when *start was replaced
+ */
+int PcNetPackRowSpawn(struct cRider* rider, struct tPathStartpoint** start);
+
+/**
  * Round FC: rider @p idx's (2-5) place on the gate's line beside the start's two spots (the type-1 points 0 and 1 of
  * the loaded path system), as PcNetGateSpawn places it: beside spot idx & 1, outward, 250 cm x (idx / 2) across its
  * direction. A course's Free Ride uses it where the course has fewer spots than riders (pc/net/freeride.cpp).

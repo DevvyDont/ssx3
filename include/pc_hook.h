@@ -595,6 +595,9 @@ PC_HOOK_DECL(freestyle_rules, (struct cGameModeMan* gm));
 /* Round T5F4: freestyle_jam (cGMRivalPointHandler::init, at its end): a Track Packs Freestyle on a course with no
  * Showoff clock (Untracked) runs SSX 3's Happiness Jam (game mode 6, event 5); its time limit is simDB row 14's. */
 PC_HOOK_DECL(freestyle_jam, (struct cGameModeMan* gm));
+/* Round BC1: freestyle_multi (cGMMPSlopeHandler::init, at its end): a Track Packs trick event in Multi Play runs on
+ * its event's clock (location 22 has no time limit of its own: the handler's was none). */
+PC_HOOK_DECL(freestyle_multi, (struct cGameModeMan* gm));
 /* freestyle_hud (cOVStateHUD1P::onUpdate, its flags just taken from the event's row): no standings panel (0x10) for
  * one rider. cOVState_FINAL_STANDINGS::onGainTransition: freestyle_results (the rider rows' count just chosen) lists
  * the rider alone; freestyle_results_medal (the medals and the help text just set): no medal, no medal text

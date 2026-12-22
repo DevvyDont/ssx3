@@ -1554,6 +1554,8 @@ extern "C" void PcHook_freeroam_spawn(struct cRider* rider, struct tPathStartpoi
 {
     if (PcNetMarathonReattaching())                // round MR: a Marathon rider re-attached to its location's paths:
         return;                                    // its system's own start point (the game's swap), no row
+    if (PcNetPackRowSpawn(rider, start))           // round BC1: 3-6 riders on an imported backcountry course
+        return;
     if (!PcNetFreeRideOn() && PcTracksStartLane(rider, start))  // round TS: an imported Tricky course's centred
         return;                                                   // start lanes (not the free ride's own row)
     if (PcNetFormatJamSpawn(rider, start))         // round OM1b: a Jam's riders across the gate's two spots

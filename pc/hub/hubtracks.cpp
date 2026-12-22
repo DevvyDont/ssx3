@@ -21,6 +21,8 @@
 //   - Round TO (alpha A7; HUB.md section 47): the hub's Track Packs tracks (GET /v1/me's `tracks`, its catalogue of
 //     the packs its race servers mount) are rows past the table's, of type Track Packs (kPcHubTypePack: Race, Jam and
 //     Showoff on its Slopestyle, Free Ride), each with its pack, engine, content hash and what this PC lacks for it.
+//     Round BC1: a course of another kind (pc/tracks/packs.cpp kCourseKinds) is a row of that type, with its events:
+//     both games' Untracked Backcountry, SSX Tricky's Trick Tutorial Big Air (PcHubPackType).
 //     The browser lists them under their game's tab. This PC's own pack tracks and their hashes (from the packs'
 //     manifests) go to the hub as PUT /v1/me/tracks (PcHubInstalledTracks).
 #include <stdio.h>
@@ -106,6 +108,17 @@ PcHubPackTrack gPacks[kPcHubPackTracksMax];
 PcHubCourse gPackRows[kPcHubPackTracksMax];
 int gPackCount;
 
+} // namespace
+
+int PcHubPackType(const char* engine)
+{
+    const int kind = PcPacksCourseKind(engine);
+    return kind == kPcCourseBackcountry ? kPcHubTypeBackcountry : kind == kPcCourseBigAir ? kPcHubTypeBigAir
+                                                                                          : kPcHubTypePack;
+}
+
+namespace {
+
 /** The PcPackMode a track carries for event @p event (PcHubTrack::mode: race, free ride, else the trick events'). */
 int PackMode(int event)
 {
@@ -138,7 +151,7 @@ void PcHubSetPacks(const PcHubPackTrack* t, int n)
     gPackCount = n < 0 ? 0 : n > kPcHubPackTracksMax ? kPcHubPackTracksMax : n;
     for (int i = 0; i < gPackCount; i++) {
         gPacks[i] = t[i];
-        PcHubCourse c = {kPcTracksLocation, kPcHubTypePack, 0, t[i].modes, gPacks[i].title};
+        PcHubCourse c = {kPcTracksLocation, PcHubPackType(t[i].engine), 0, t[i].modes, gPacks[i].title};
         gPackRows[i] = c;
     }
 }
@@ -257,7 +270,7 @@ void PcHubCourseTrack(int row, int mode, PcHubTrack* t)
         snprintf(t->engine, sizeof t->engine, "%s", p->engine);
     }
     t->location = c->location;
-    t->type = c->type;
+    t->type = t->pack >= 0 ? (int)kPcHubTypePack : c->type;     // (round BC1: the wire's; the row has its kind's type)
     int event = PcHubModeEvent(c->type, mode);
     t->mode = PackMode(event >= 0 ? event : kPcHubEventRace);
     snprintf(t->title, sizeof t->title, "%s", PcHubCourseTitle(*t));

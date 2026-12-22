@@ -277,14 +277,24 @@ extern "C" int PcNetTrackCheck(const PcRaceDesc* d, char* err, int errSize)
                  kPcTracksLocation, d->location);
         return 0;
     }
-    const int race = d->gameMode == kGAMEMODE_RACE && d->gameEvent == kGAMEEVENT_RACE && !d->fr.on;
-    const int slope = d->gameMode == kGAMEMODE_SLOPESTYLE && d->gameEvent == kGAMEEVENT_SLOPESTYLE && !d->fr.on;
+    // round BC1: the freestyle world's event is its course's kind's (PcPacksCourseKind): Slopestyle, the backcountry's
+    // trick event (both Untracked courses) or Big Air (Trick Tutorial, which has no Race)
+    static const struct {
+        int mode, event;
+        const char* name;
+    } kTrick[] = {{kGAMEMODE_SLOPESTYLE, kGAMEEVENT_SLOPESTYLE, "Slopestyle (mode 1, event 1)"},
+                  {kGAMEMODE_PNTSCHALLENGE, kGAMEEVENT_RIVALPOINTS, "backcountry trick event (mode 6, event 5)"},
+                  {kGAMEMODE_BIGAIR, kGAMEEVENT_BIGAIR, "Big Air (mode 2, event 3)"}};
+    const int kind = PcPacksCourseKind(t.engine);
+    const int race = d->gameMode == kGAMEMODE_RACE && d->gameEvent == kGAMEEVENT_RACE && !d->fr.on
+                     && kind != kPcCourseBigAir;
+    const int trick = d->gameMode == kTrick[kind].mode && d->gameEvent == kTrick[kind].event && !d->fr.on;
     const int ride = d->gameMode == kGAMEMODE_FREERIDE && d->gameEvent == kGAMEEVENT_FREERIDE && d->fr.on;
-    if (!(t.mode == kPcModeRace ? race : t.mode == kPcModeFreestyle ? slope : ride)) {
+    if (!(t.mode == kPcModeRace ? race : t.mode == kPcModeFreestyle ? trick : ride)) {
         snprintf(err, (size_t)errSize, "the race's imported track %s rides its %s world: a %s, not mode %d, event %d%s",
                  t.engine, ModeOf(t.mode) ? ModeOf(t.mode)->key : "?", t.mode == kPcModeRace ? "Race (mode 0, event "
-                 "0)" : t.mode == kPcModeFreestyle ? "Slopestyle (mode 1, event 1)" : "Free Ride (mode 4, event 12, "
-                 "freeride 1)", d->gameMode, d->gameEvent, d->fr.on ? " (freeride 1)" : "");
+                 "0; no Big Air course's)" : t.mode == kPcModeFreestyle ? kTrick[kind].name : "Free Ride (mode 4, "
+                 "event 12, freeride 1)", d->gameMode, d->gameEvent, d->fr.on ? " (freeride 1)" : "");
         return 0;
     }
     if (d->bamLocation != 1) {

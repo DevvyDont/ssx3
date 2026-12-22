@@ -187,6 +187,12 @@ REPLAYS_KEPT = {
         "TRK_UNTRACK": {"38e970996148219afee8743bcb72662bd10e7a2aa7f0edbc9342bc9bb019099a":
             ["62d32c80a8fbff3fbed020c7757158b2d16f529f1d9c2c8a6d168a14b50345cc"]},
     },
+    "ssx": {
+        # round BC1 (OG.md 37): Untracked's race and freestyle worlds are new; its Free Ride world, the only one the
+        # earlier conversion had (so the only races on it), is byte-identical, and a 0.9.9 Free Ride's log MATCHes
+        "OG_UNTRACK": {"0bf1275cef647eff0d03c06fbb85e471c8f4a03ccaad86dc062b100a057a3bd5":
+            ["68a5cb490e38cb2e1a998b63e141b95fcfbb6d8e9e977cf5e049e897d344ff03"]},
+    },
 }
 KINDS = (("F", "freeride"), ("R", "race"), ("S", "freestyle"))
 
@@ -436,7 +442,7 @@ def build_course(r, pack, code, order, image, work):
     if pack == "tricky":
         modes = [m for _, m in KINDS]
     else:
-        modes = ["freeride"] + [m for m in load_importer(pack).offers(code) if m != "freeride"]
+        modes = load_importer(pack).worlds(code)
     for k, m in KINDS:
         if m not in modes:
             continue

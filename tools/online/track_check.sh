@@ -4,14 +4,16 @@
 # UDP; graphics and audio null; the disc from tools/.harness/iso_path or SSX3_ISO): the client is slot 0, the other
 # human slots never connect (the server's bot drives them from tick 0, as heat_start_check.sh's).
 #   tools/online/track_check.sh --exe OUT/ssx3_host --out DIR --mount MOUNT --pack tricky|ssx --engine NAME
-#       [--event race|jam|freeride] [--humans H] [--heats N] [--client-exe EXE] [--win-exe WIN/ssx3_host.exe]
+#       [--event race|jam|showoff|freeride] [--humans H] [--heats N] [--client-exe EXE] [--win-exe WIN/ssx3_host.exe]
 #       [--client-mount MOUNT|none] [--hash HEX] [--retail] [--expect pass|refused|server-refused]
 #       [--desync N] [--sim SIM] [--port P] [--secs S] [--finish 0|1] [--reset-at T[,T...]]
 # MOUNT: a folder the game mounts (SSX3_MOUNTS) holding DATA/WORLDS/<NAME>.JSON and its worlds: a converted course,
 # made at run time (tools/pc/play.sh's track_world, Track Packs' converter), game data: never in git; none: the server
 # has no mounts (with --hash: the server refuses the race; with --retail: a retail server). The race:
 #   race  a Race, H humans (default 2) + 6 - H AI, on the track's race world (<NAME>_R);
-#   jam   a Slopestyle Jam of H humans (default 2), N heats (default 2, best), on its freestyle world (<NAME>_S);
+#   jam   a Slopestyle Jam of H humans (default 2), N heats (default 2, best), on its freestyle world (<NAME>_S).
+#         Round BC1: a backcountry course's trick event is the backcountry Jam (both games' Untracked: mode 6, event 5),
+#         Trick Tutorial's Big Air (mode 2, event 3); showoff: the same event as a Showoff (2 humans, contact);
 #   freeride  a Free Ride of H humans (default 2) on its free ride world (<NAME>_F): the gate's spots, finish zones
 #         on (--finish 1, the default: a finish line offers a reset to the gate, round FZ) or off (--finish 0), a
 #         session of S seconds (--session, default 150). --reset-at T,...: the client's pad script presses the reset
@@ -79,7 +81,9 @@ while [ $# -gt 0 ]; do
     esac
 done
 [ -x "$EXE" ] && [ -n "$OUT" ] && [ -n "$MOUNT" ] && [ -n "$ENGINE" ] || usage
-case "$EVENT:$PACK" in race:tricky|race:ssx|jam:tricky|jam:ssx|freeride:tricky|freeride:ssx) ;; *) usage ;; esac
+case "$EVENT" in race|jam|showoff|freeride) ;; *) usage ;; esac
+case "$PACK" in tricky|ssx) ;; *) usage ;; esac
+[ "$EVENT" = showoff ] && HUMANS=2
 case "$EXPECT" in pass|refused|server-refused) ;; *) usage ;; esac
 [ "$CMOUNT" = - ] && CMOUNT=$MOUNT
 [ -n "$CEXE" ] || CEXE=$EXE
@@ -112,7 +116,11 @@ if [ "$EVENT" = race ]; then
 elif [ "$EVENT" = freeride ]; then
     mode=4 ev=12 world=freeride more="freeride 1;start -1;session $SESSION;finish $FINISH"
 else
-    mode=1 ev=1 world=freestyle more="format jam;heats $HEATS;heat_score best;contact 0"
+    mode=1 ev=1 world=freestyle more="format $EVENT;heats $HEATS;heat_score best;contact $([ $EVENT = jam ]; echo $?)"
+    case "$ENGINE" in       # round BC1: the course's kind's event (pc/tracks/packs.cpp kCourseKinds)
+        TRK_UNTRACK|OG_UNTRACK) mode=6 ev=5 ;;
+        TRK_TRICK) mode=2 ev=3 ;;
+    esac
 fi
 [ "$RETAIL" = 1 ] && loc=0
 {
@@ -265,7 +273,7 @@ else
         grep -a -h -o 'rider [0-9] crosses a finish line\|rider [0-9] resets to the gate' "$V" | sort | uniq -c \
             | head -6
     fi
-    if [ "$EVENT" = jam ]; then
+    if [ "$EVENT" = jam ] || [ "$EVENT" = showoff ]; then
         mu=$(grep -a -o 'match: heats [0-9]*, .*' "$U" | tail -1)
         ms=$(grep -a -o 'match: heats [0-9]*, .*' "$V" | tail -1)
         [ -n "$ms" ] && [ "$mu" = "$ms" ] && [[ "$ms" == *"ended complete"* ]] || fail "match lines: '$ms' / '$mu'"
@@ -280,7 +288,7 @@ else
     fi
     echo "client: $h; $(grep -a -o 'online: [0-9]* rollbacks[^;]*' "$U" | tail -1 | cut -c1-120)"
     grep -a -h -E "$loaded|resynchronising from" "$V" "$U" | cut -c1-160 | awk '!seen[$0]++'
-    grep -a -h -o 'race [0-9]* format jam: .*' "$V" | tail -1 | cut -c1-200
+    grep -a -h -o 'race [0-9]* format [js][a-z]*: .*' "$V" | tail -1 | cut -c1-200
 fi
 [ $bad = 0 ] && echo "RESULT: PASS" || echo "RESULT: FAIL ($bad)"
 exit $((bad > 0))

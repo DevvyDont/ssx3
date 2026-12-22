@@ -171,9 +171,24 @@ POOL_WORDS = ((0x1d691c, 0x3405c000, 'li a1,0xc000'), (0x1d6068, 0x24030018, 'li
 ELF_SHA256 = '899a586a'         # the executable these addresses belong to (its sha256's first digits, OG.md 1)
 
 
+# Round BC1 (the user, 2026-12-22; OG.md 37): Untracked, which OG itself offers in Freeride only (LEFT_OUT), is a
+# backcountry course in the port, as SSX Tricky's: SSX 3's backcountry Jam (its freestyle world), the backcountry's 1v1
+# race ("rival", its race world) and free ride (tools/pc/track_fe.py COURSE_MODES gives Tricky's the same)
+PORT_COURSES = {'UNTRACK': ('freestyle', 'rival', 'freeride')}
+# the world (compile.py --modes) each menu mode rides
+WORLD_OF = {'race': 'race', 'rival': 'race', 'freestyle': 'freestyle', 'freeride': 'freeride'}
+
+
 def offers(name):
-    """The port's modes OG offers on track @p name (LEFT_OUT; OG.md 18.1), in the browser's order."""
+    """The port's modes on track @p name, in the browser's order: OG's own (LEFT_OUT; OG.md 18.1), or PORT_COURSES'."""
+    if name in PORT_COURSES:
+        return list(PORT_COURSES[name])
     return [m for m, og in PORT_MODES if any(not LEFT_OUT[k] >> COURSE[name] & 1 for k in og)]
+
+
+def worlds(name):
+    """The worlds track @p name's modes ride (compile.py --modes): free ride's always, then its other modes'."""
+    return ['freeride'] + [w for w in ('race', 'freestyle') if w in {WORLD_OF[m] for m in offers(name)}]
 
 
 # sha256 of each track archive on the user's disc (SLUS_200.95 VER 1.00)

@@ -58,9 +58,24 @@ const struct {
 } kModes[kPcModeCount] = {
     {"race", 'R', kGAMEMODE_RACE, kGAMEEVENT_RACE, "Race", 1},
     {"freestyle", 'S', kGAMEMODE_SLOPESTYLE, kGAMEEVENT_SLOPESTYLE, "Slopestyle", 1},
-    {"bigair", 'S', kGAMEMODE_BIGAIR, kGAMEEVENT_BIGAIR, "Big Air", 0},
-    {"rival", 'R', kGAMEMODE_RACE, kGAMEEVENT_RIVALTIME, "kT_TITLERivalChallenge", 0},
+    {"bigair", 'S', kGAMEMODE_BIGAIR, kGAMEEVENT_BIGAIR, "Big Air", 1},
+    {"rival", 'R', kGAMEMODE_TIMECHALLENGE, kGAMEEVENT_RIVALTIME, "kT_TITLERivalChallenge", 1},
     {"freeride", 'F', kGAMEMODE_FREERIDE, kGAMEEVENT_FREERIDE, "Free Ride", 1},
+};
+
+/**
+ * Round BC1: the imported courses that are not race courses (PcCourseKind; the user, 2026-12-22): both games' Untracked
+ * is a backcountry course and SSX Tricky's Trick Tutorial a Big Air course. The kind is the port's (neither source game
+ * offers these events there: docs/online/MODES_ONLINE.md 29.1), so it is named here, not read from the course. One row
+ * a line, in this form (tools/online/hub_stub.py --self-test compares it with PACK_KINDS).
+ */
+const struct {
+    const char* engine;
+    int kind;
+} kCourseKinds[] = {
+    {"TRK_UNTRACK", kPcCourseBackcountry},
+    {"OG_UNTRACK", kPcCourseBackcountry},
+    {"TRK_TRICK", kPcCourseBigAir},
 };
 
 const char* const kPackKeys[kPcPackCount] = {"ssx", "tricky", "custom"};
@@ -307,6 +322,24 @@ extern "C" const PcPackTrack* PcPacksTrack(int pack, int index)
     return &s.tracks[s.byPack[pack][index]];
 }
 
+extern "C" int PcPacksCourseKind(const char* engine)
+{
+    for (unsigned k = 0; engine && k < sizeof kCourseKinds / sizeof kCourseKinds[0]; k++) {
+        const size_t n = strlen(kCourseKinds[k].engine);
+        if (!strncmp(engine, kCourseKinds[k].engine, n) && (engine[n] == 0 || (engine[n] == '_' && engine[n + 1]
+                                                                               && engine[n + 2] == 0)))
+            return kCourseKinds[k].kind;
+    }
+    return kPcCourseStandard;
+}
+
+extern "C" int PcPacksRaceKind(void)
+{
+    if (cBENewRaceInterface_newRace.iLocationIdx != kPcTracksLocation || !PcTracksActive())
+        return kPcCourseStandard;
+    return PcPacksCourseKind(cBELibrary_locationDB[kPcTracksLocation].bigfileName);
+}
+
 extern "C" const char* PcPacksName(int pack)
 {
     return pack >= 0 && pack < kPcPackCount ? kPackNames[pack] : "";
@@ -328,6 +361,17 @@ extern "C" const char* PcPacksModeLabel(int mode)
     // the game's English for the "kT_" names (pc/ui draws ASCII only): kT_TITLERivalChallenge's "Rival Challenge"
     static const char* const kLabels[kPcModeCount] = {"Race", "Slopestyle", "Big Air", "Rival Challenge", "Free Ride"};
     return mode >= 0 && mode < kPcModeCount ? kLabels[mode] : "";
+}
+
+extern "C" const char* PcPacksTrackModeLabel(const PcPackTrack* t, int mode)
+{
+    if (t && PcPacksCourseKind(t->engine) == kPcCourseBackcountry) {
+        if (mode == kPcModeFreestyle)
+            return "Backcountry Jam";
+        if (mode == kPcModeRival || mode == kPcModeRace)
+            return "Backcountry Race";
+    }
+    return PcPacksModeLabel(mode);
 }
 
 extern "C" int PcPacksModeReady(const PcPackTrack* t, int mode, const char** why)
@@ -356,8 +400,10 @@ extern "C" int PcPacksStart(const PcPackTrack* t, int mode)
     PcTracksRaceLoad(loc.engine, path);
     PcTracksSkyLoad(loc.engine, path);  // the sky's clear colour (R4), as the dev selector loads it
     int gameMode = kModes[mode].gameMode, gameEvent = kModes[mode].gameEvent;
-    if (mode == kPcModeFreestyle && PcTracksShowoffClock() == 0) {
-        // a course with no Showoff clock (Untracked) runs SSX 3's Happiness Jam (round T5F4; FREESTYLE.md 3.2, 7.3)
+    if (mode == kPcModeFreestyle && (PcPacksCourseKind(t->engine) == kPcCourseBackcountry
+                                     || PcTracksShowoffClock() == 0)) {
+        // a backcountry course (Untracked; round BC1), or any other with no Showoff clock, runs SSX 3's Happiness Jam
+        // (round T5F4; FREESTYLE.md 3.2, 7.3)
         gameMode = kGAMEMODE_PNTSCHALLENGE;
         gameEvent = kGAMEEVENT_RIVALPOINTS;
     }

@@ -1338,6 +1338,7 @@ void cGMMPSlopeHandler::init()
     cGameModeHandler_pManager->iCheatCharacters[1] = cBENewPlayerInterface_getPlayerCheatCharID(player, 1);
     LastCheckpointHit[0] = 0;
     LastCheckpointHit[1] = 0;
+    PC_HOOK(freestyle_multi, cGameModeHandler_pManager); // PC: a Track Packs event in Multi Play, its clock (pc/tracks)
 }
 #endif
 

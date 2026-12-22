@@ -57,6 +57,9 @@ int PcTracksResetMoving(void);
 struct cRider;
 struct tPathStartpoint;
 int PcTracksStartLane(struct cRider* rider, struct tPathStartpoint** start);
+/** Round BC1: the type-1 start point of rider @p idx in a 1v1 on the picked world: Tricky's centred lane (2 or 3) on a
+ *  world with that rule (PcTracksStartLane's), else @p idx itself: the two spots a backcountry course's gate has. */
+int PcTracksPairLane(int idx);
 int PcTracksPathWeights(void);
 /** Round TF2: 1 while the input bot holds the jump for a jump zone of rider @p r's AI path (an imported track only). */
 int PcTracksBotJump(struct cRider* r);
@@ -343,6 +346,13 @@ int PcFreestyleStandalone(void);
 int PcFreestyleJam(void);
 /** Showoff's clock of the picked world (its behaviour member, version 6): 1/100 s; 0 none (pc/tracks/race.cpp). */
 int PcTracksShowoffClock(void);
+/**
+ * Round BC1: the clock of game event @p gameEvent (eBEGameEvent) on the picked world, 1/100 s; 0 none. Slopestyle: the
+ * world's own Showoff clock. The backcountry's trick event and Big Air: SSX 3's own, from its simDB (getTimeLimit's
+ * table), whose three backcountry rows (locations 14-16) all hold 300 s and whose three Big Air rows (8-10) all 60 s:
+ * neither source game runs those events, so neither has a clock for them (pc/tracks/freestyle.cpp).
+ */
+int PcTracksEventClock(int gameEvent);
 /**
  * Showoff's medals of the picked world (its behaviour member, version 7; round T5F4): @p least gets the least score
  * of gold, silver and bronze (Tricky's points). @return 1, or 0 when the world has none (0 0 0)

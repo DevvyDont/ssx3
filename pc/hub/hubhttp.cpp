@@ -19,7 +19,8 @@
 // The transport: WinHTTP on Windows (winhttp.dll, linked since round DF: it was loaded at the first call before, and
 // LoadLibrary with GetProcAddress weighs with antivirus heuristics; docs/port/WIN32.md), BSD sockets on Linux (loopback
 // only). Every call sends X-SSX3-Build (the build id), and (round TV2) X-SSX3-Features: the screens this build has
-// (HUB.md 63.1: `trackvote`, matchmaking's track vote and the match lobby; round SV2: `spectate`, lobby spectators).
+// (HUB.md 63.1: `trackvote`, matchmaking's track vote and the match lobby; round SV2: `spectate`, lobby spectators;
+// round BC1: `packkinds`, the events of the Track Packs courses that are backcountry or Big Air courses, HUB.md 88).
 // Round AH (notes/online/ALPHA.md 3.6): online_service = https://host[:port] is the alpha hub behind Caddy: WinHTTP's
 // TLS (WINHTTP_FLAG_SECURE; the certificate checked against Windows' roots, a bad one refused); http://host:port and
 // host:port stay plain HTTP (loopback, the two-PC test). Linux has no TLS here: an https address is unreachable.
@@ -343,7 +344,8 @@ struct Conn {
         if (__atomic_load_n(&gDataKnown, __ATOMIC_ACQUIRE))
             snprintf(data, sizeof data, "X-SSX3-Data: %08x\r\n", gDataHash);   // round H3: TOKENS.md 5's check
         // (round TV2, HUB.md 63.1: the capability; a match votes only when every human's client sends it)
-        snprintf(headers, sizeof headers, "X-SSX3-Build: %s\r\nX-SSX3-Features: trackvote, spectate\r\n%s%s%s%s%s%s",
+        snprintf(headers, sizeof headers, "X-SSX3-Build: %s\r\n"
+                 "X-SSX3-Features: trackvote, spectate, packkinds\r\n%s%s%s%s%s%s",
                  SSX3_BUILD_REV, data,
                  auth[0] ? "Authorization: Bearer " : "", auth, auth[0] ? "\r\n" : "",
                  body ? "Content-Type: application/json\r\n" : "", extra ? extra : "");

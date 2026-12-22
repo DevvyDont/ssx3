@@ -77,6 +77,7 @@
 #include "jampickups.h"
 #include "../ctm/event.h"
 #include "../ctm/world.h"
+#include "../tracks/packs.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern int cGameModeMan_iRanking[];         // main/gamemode: each rider's place (0-based)
@@ -163,6 +164,34 @@ struct AutoIn {
     int on;
 };
 
+/**
+ * Round BC1: where riders 2-5 of an imported backcountry course stand beside its two 1v1 spots (PcNetPackRowSpawn).
+ * SSX 3's backcountry gate has room for a row 250 cm apart; these starts have not (measured: the ground under each
+ * place). SSX Tricky's Untracked starts in an aircraft's hold 8 m wide (its freestyle world on the slope under it,
+ * which falls away at the row's left end): one row, 120 cm apart, about as the race courses' own lanes stand (127-140).
+ * SSX (2000)'s starts in a hold 5 m wide at its opening: two rows of three, 107 cm apart, the second 5 m behind the
+ * first, past the first row's cameras (its own lanes 2-5 hang outside the hold, two of them facing back).
+ */
+struct PackRow {
+    const char* engine;
+    struct {
+        float right, back;      // cm from the middle of the two spots: toward the odd one, and against the start
+    } place[kSlots - kShowoffSlots];
+};
+const PackRow kPackRows[] = {
+    {"TRK_UNTRACK", {{-176.5f, 0.0f}, {176.5f, 0.0f}, {-296.5f, 0.0f}, {296.5f, 0.0f}}},
+    {"OG_UNTRACK", {{0.0f, 0.0f}, {-107.0f, 500.0f}, {107.0f, 500.0f}, {0.0f, 500.0f}}},
+};
+
+/** kPackRows' row of imported course @p engine, or 0. */
+const PackRow* PackRowOf(const char* engine)
+{
+    for (const PackRow& r : kPackRows)
+        if (!strcmp(r.engine, engine))
+            return &r;
+    return 0;
+}
+
 /** The format's settings and input (not simulation state: kept across rollbacks). */
 struct Cfg {
     int format;                         // PcRaceFormat of the loaded descriptor race
@@ -189,6 +218,8 @@ struct Cfg {
                                         // across the gate beside the game's two spots (PcNetGateSpawn)
     tPathStartpoint gateSpot[kSlots];   // ... their start points (the game's, moved across the slope)
     int gateLogged;                     // ... logged once a race: a bit per rider
+    const struct PackRow* row;          // round BC1: 3-6 riders on an imported backcountry course: riders 2-5's
+                                        // places beside its two spots (PcNetPackRowSpawn), else 0
 };
 Cfg sCfg;
 
@@ -415,7 +446,8 @@ void RankAll(const cAI* ai)
     sSim.outcome = tie ? kOutcomeDraw : kOutcomeWin;
 }
 
-extern "C" int PcTracksShowoffClock(void);     // pc/tracks: the imported course's own Showoff clock (1/100 s)
+extern "C" int PcTracksEventClock(int gameEvent);   // pc/tracks: the event's clock on the imported course (1/100 s)
+extern "C" int PcTracksPairLane(int idx);           // pc/tracks: a 1v1's start points on the imported course
 
 /**
  * An imported course (location 22) in a Showoff or a Jam: each heat's clock is the course's own (Tricky's Showoff
@@ -431,13 +463,14 @@ void ImportedClock(cGameModeMan* gm, int tick)
     if (sSim.clockHeat == stage)
         return;
     sSim.clockHeat = stage;
-    const int cs = PcTracksShowoffClock();
+    const int cs = PcTracksEventClock(sCfg.event);  // round BC1: a backcountry's or a Big Air's: SSX 3's own
     const unsigned int was = gm->uiTimeLimit;
     gm->uiTimeLimit = (unsigned int)(cs * 60 / 100);
     gm->bIsTimedEvent = cs > 0;
     if (!PcRollbackResimulating())
-        HostLog("jam", "an imported course, heat %d: the clock %u s (the track's own Showoff clock; the handler's "
-                "%u s) at race tick %d", heat, gm->uiTimeLimit / 60, was / 60, tick);
+        HostLog("jam", "an imported course, heat %d: the clock %u s (%s; the handler's %u s) at race tick %d", heat,
+                gm->uiTimeLimit / 60, sCfg.event == kGAMEEVENT_SLOPESTYLE ? "the track's own Showoff clock"
+                : "the event's own in SSX 3", was / 60, tick);
 }
 
 /** True while the loaded descriptor race is a Jam. */
@@ -651,6 +684,7 @@ extern "C" void PcNetFormatLoad(const PcRaceDesc* d)
     sCfg.gate = (d->gamePath == 2 || PcNetMarathonKind(d)) && d->location >= kLOCATION_ABC1
                 && d->location <= kLOCATION_EBC3 && d->riders > kShowoffSlots && d->format != kPcRaceFormatJam;
     sCfg.gateLogged = 0;
+    sCfg.row = d->track.on && !d->fr.on && d->riders > kShowoffSlots ? PackRowOf(d->track.engine) : 0;   // round BC1
     sCfg.ghostAlpha = 0.45f, sCfg.ghostNear = 300.0f, sCfg.ghostFar = 1200.0f;
     if (const char* g = getenv("SSX3_JAM_GHOST"))           // tests: "alpha,near,far" (cm)
         sscanf(g, "%f,%f,%f", &sCfg.ghostAlpha, &sCfg.ghostNear, &sCfg.ghostFar);
@@ -1446,5 +1480,67 @@ extern "C" int PcNetGateRow(int idx, struct tPathStartpoint* out)
     const float off = kGateSpacing * (float)(idx / 2);
     out->Pos.x += ax * off;
     out->Pos.y += ay * off;
+    return 1;
+}
+
+/**
+ * Round BC1: rider @p idx's (2-5) place @p out on an imported backcountry course (kPackRows' @p row): from the middle
+ * of the course's two 1v1 spots, along the line across their mean direction and against it, facing that direction; the
+ * height and the paths are its own side's spot's (cRider_putAt drops the rider onto the ground).
+ * @return 1 when written
+ */
+static int PackPlace(int idx, const PackRow& row, struct tPathStartpoint* out)
+{
+    const tPathStartpoint* even = (const tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, PcTracksPairLane(0));
+    const tPathStartpoint* odd = (const tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, PcTracksPairLane(1));
+    if (!even || !odd || even == odd)
+        return 0;
+    float dx = even->Dir.x + odd->Dir.x, dy = even->Dir.y + odd->Dir.y;
+    const float len = dx * dx + dy * dy;
+    if (len < 1e-6f)
+        return 0;                                   // the spots face each other
+    const float inv = 1.0f / __builtin_sqrtf(len);
+    dx *= inv, dy *= inv;
+    float rx = dy, ry = -dx;                        // across, toward the odd spot
+    if (rx * (odd->Pos.x - even->Pos.x) + ry * (odd->Pos.y - even->Pos.y) < 0.0f)
+        rx = -rx, ry = -ry;
+    const float right = row.place[idx - kShowoffSlots].right, back = row.place[idx - kShowoffSlots].back;
+    *out = right > 0.0f ? *odd : *even;
+    out->Pos.x = 0.5f * (even->Pos.x + odd->Pos.x) + rx * right - dx * back;
+    out->Pos.y = 0.5f * (even->Pos.y + odd->Pos.y) + ry * right - dy * back;
+    out->Dir.x = dx;
+    out->Dir.y = dy;
+    return 1;
+}
+
+extern "C" int PcNetBackcountry(const PcRaceDesc* d)
+{
+    return (d->location >= kLOCATION_ABC1 && d->location <= kLOCATION_EBC3)
+           || (d->track.on && PcPacksCourseKind(d->track.engine) == kPcCourseBackcountry);
+}
+
+extern "C" int PcNetPackRowSpawn(struct cRider* rider, struct tPathStartpoint** start)
+{
+    if (!sCfg.row || !PcRaceActive() || !rider || !start)
+        return 0;
+    const cRider* r = rider;
+    const int idx = r->mAIIndex;
+    if (idx < 0 || idx >= kSlots)
+        return 0;
+    tPathStartpoint& sp = sCfg.gateSpot[idx];
+    if (idx < kShowoffSlots) {
+        const tPathStartpoint* p = (const tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, PcTracksPairLane(idx));
+        if (!p)
+            return 0;
+        sp = *p;
+    } else if (!PackPlace(idx, *sCfg.row, &sp)) {
+        return 0;
+    }
+    *start = &sp;
+    if (!(sCfg.gateLogged & (1 << idx)) && !PcRollbackResimulating()) {
+        sCfg.gateLogged |= 1 << idx;
+        HostLog("race", "the backcountry's start on an imported course: rider %d at (%.0f, %.0f, %.0f)", idx,
+                (double)sp.Pos.x, (double)sp.Pos.y, (double)sp.Pos.z);
+    }
     return 1;
 }

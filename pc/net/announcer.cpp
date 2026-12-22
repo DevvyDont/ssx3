@@ -27,8 +27,9 @@
 //  3. A Marathon run (round MR: the career's peak events 6-11 from a descriptor) asked for 8389 at its finish.
 // The user's rules (2026-12-15): while spectating, no such line (or only about the watched rider, at its own events);
 // no PA at all on the backcountry or in a Marathon run, the DJ and the music unchanged. So, in a descriptor race, the
-// PA's requests (identity 11) are refused (hook speech_request): on the backcountry (the race's location 14-16, any
-// event: the Race, Backcountry Jam and Showoff, Free Ride), in a Marathon run (events 6-11), and once this machine has
+// PA's requests (identity 11) are refused (hook speech_request): on the backcountry (the race's location 14-16, or an
+// imported course of that kind since round BC1: PcNetBackcountry; any event: the Race, Backcountry Jam and Showoff,
+// Free Ride), in a Marathon run (events 6-11), and once this machine has
 // switched its view to another rider (PcNetSpectateStarted: to the race's end, the view back on the local rider
 // included, so no switch ever speaks). A refused 8388 is as a played one for its trigger (SpeakPAPlace returns true:
 // the trigger instance plays nothing more while the camera stays in the spot). The riders' own lines, the DJ and the
@@ -44,6 +45,7 @@
 #include "pc_hook.h"
 
 #include "../../host/plat/hostlog.h"
+#include "format.h"
 #include "race.h"
 #include "replayview.h"
 #include "spectate.h"
@@ -71,7 +73,7 @@ const char* Silence()
         return 0;
     if (d.gameEvent >= kGAMEEVENT_TIME_PEAK1 && d.gameEvent <= kGAMEEVENT_POINTS_PEAK3)
         return "a Marathon run";
-    if (d.location >= kLOCATION_ABC1 && d.location <= kLOCATION_EBC3)
+    if (PcNetBackcountry(&d))       // (round BC1: both games' Untracked too)
         return "the backcountry";
     if (PcNetSpectateStarted())
         return "spectating";

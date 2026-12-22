@@ -75,9 +75,11 @@ bool Trick(int event)
 
 int PcHubTrackEvent(const PcHubTrack& t)
 {
-    if (t.pack >= 0) {                      // a Track Packs track: its mode
-        return t.mode == kPcModeFreestyle ? kPcHubEventSlopestyle : t.mode == kPcModeBigAir ? kPcHubEventBigAir
-               : t.mode == kPcModeFreeRide ? kPcHubEventFreeRide : kPcHubEventRace;
+    if (t.pack >= 0) {                      // a Track Packs track: its mode; round BC1: its course's kind names the
+        int e = PcHubModeEvent(PcHubPackType(t.engine), t.mode == kPcModeRace       // trick event (Slopestyle, the
+                               ? kPcHubModeRace : t.mode == kPcModeFreeRide         // backcountry's, Big Air)
+                               ? kPcHubModeFreeRide : kPcHubModeJam);
+        return e >= 0 ? e : kPcHubEventRace;
     }
     int row = PcHubCourseIndex(t);          // round TB: the track table's row (pc/hub/hubtracks.cpp)
     if (row >= 0) {
@@ -134,11 +136,15 @@ int PcHubEventTakesAi(int event)
     return event == kPcHubEventRace ? 1 : 0;
 }
 
+int PcHubBackcountry(const PcHubTrack& t)
+{
+    return t.pack >= 0 ? PcPacksCourseKind(t.engine) == kPcCourseBackcountry : t.location >= 14 && t.location <= 16;
+}
+
 int PcHubRulesAiDefault(const PcHubTrack& t)
 {
     // round HUI (fork issue #83): a race at 14-16 is the backcountry's (its peak runs are the Marathon's own events)
-    int backcountry = t.pack < 0 && t.location >= 14 && t.location <= 16;
-    return PcHubEventTakesAi(PcHubTrackEvent(t)) && !backcountry ? 1 : 0;
+    return PcHubEventTakesAi(PcHubTrackEvent(t)) && !PcHubBackcountry(t) ? 1 : 0;
 }
 
 int PcHubRulesHaveContact(const PcHubRules& r, int event)
@@ -166,7 +172,7 @@ const char* PcHubEventLabel(int event, int format, int backcountry, char* buf, i
 
 const char* PcHubTrackLabel(const PcHubTrack& t, int format, char* buf, int size)
 {
-    return PcHubEventLabel(PcHubTrackEvent(t), format, t.pack < 0 && t.location >= 14 && t.location <= 16, buf, size);
+    return PcHubEventLabel(PcHubTrackEvent(t), format, PcHubBackcountry(t), buf, size);
 }
 
 void PcHubRulesDefault(PcHubRules* r, int event, int format)

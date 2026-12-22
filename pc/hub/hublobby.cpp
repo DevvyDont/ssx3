@@ -881,8 +881,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             snprintf(line, sizeof line, "%s  -  %s", lr.track.title, PcHubEventName(event));
         // round MF (fork issue #104): the backcountry's race names its course type too ("Happiness  -  Race",
         // "Backcountry"), as a trick event's does ("Happiness  -  Jam", "Backcountry")
-        const bool bcRace = event == kPcHubEventRace && lr.track.pack < 0 && lr.track.location >= 14
-                            && lr.track.location <= 16;
+        const bool bcRace = event == kPcHubEventRace && PcHubBackcountry(lr.track);
         const char* type = trick && !PcHubEventMarathon(event) ? PcHubEventName(event) : bcRace ? "Backcountry" : "";
         if (type[0] && played > 1)
             snprintf(sub, sizeof sub, "%s, %d heats", type, played);
@@ -1061,8 +1060,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         int next = PcHubTrackEvent(t);
         y = r.y + r.h - 22.0f - 54.0f - 40.0f;
         char label[48];                 // (round MF: the course type and the mode: "Backcountry  -  Race")
-        PcHubEventLabel(next, l.settings.rules.format, t.pack < 0 && t.location >= 14 && t.location <= 16, label,
-                        sizeof label);
+        PcHubEventLabel(next, l.settings.rules.format, PcHubBackcountry(t), label, sizeof label);
         snprintf(line, sizeof line, "Next: %s  -  %s", t.title, label);
         PcUiText(x, y, 21.0f, PcUiAlpha(0xFFCCE0FFu, in), line, 0);
         PcUiRect b = {x, r.y + r.h - 22.0f - 54.0f, 300.0f, 54.0f};
@@ -1672,15 +1670,19 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     /**
      * Lays out tab @p tab's grid @p width wide: each type's listed rows under its heading, a group beside the one
      * before when it fits, else on the next line. Round TO: a Track Packs tab lists the hub's tracks of that pack
-     * (one group, the Track Packs menu's order).
+     * (the Track Packs menu's order); round BC1: its race courses first ("Track Packs"), then the courses of another
+     * kind under theirs (Big Air, Backcountry).
      */
     void layout(int tab, float width, Grid* g) const
     {
+        typedef char PackTypeLast[(int)kPcHubTypePack == (int)kPcHubTypeCount - 1 ? 1 : -1];
         int rows[kGridMax], types[kGridMax], n = 0;     // the listed rows, by type (round FE3: PcUiGridLayout)
-        for (int type = 0; type < kPcHubTypeCount; type++)
+        for (int g = 0; g < kPcHubTypeCount; g++) {
+            const int type = tab == 0 ? g : g == 0 ? (int)kPcHubTypePack : g - 1;   // (PackTypeLast)
             for (int i = 0, k = 0; i < PcHubCourseCount() && k < kGridMax && n < kGridMax; i++)
                 if (PcHubCourseAt(i)->type == type && listed(i, tab))
                     rows[n] = i, types[n++] = type, k++;
+        }
         PcUiGridLayout(rows, types, n, width, g);
     }
 
@@ -1939,7 +1941,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         for (int k = 0; k < n; k++)
             names[k] = PcHubModeLabel(c->type, modes[k], labels[k], sizeof labels[k]);
         char line[64];
-        snprintf(line, sizeof line, "%s  -  Peak %d", PcHubTypeName(c->type), c->peak);
+        if (const PcHubPackTrack* pk = PcHubCoursePack(mPickRow))   // round BC1: a pack's (it read "Peak 0")
+            snprintf(line, sizeof line, "%s  -  %s", PcHubTypeName(c->type), PcPacksName(pk->pack));
+        else
+            snprintf(line, sizeof line, "%s  -  Peak %d", PcHubTypeName(c->type), c->peak);
         // round FE3: pc/ui/uibrowser.h's pop-out (as wide as its longest mode and the title, grown out of the card)
         PcUiPopOut po = PcUiPopOutBegin(mPickRect, PcUiPopOutWidth(330.0f, t.title, names, n), PcUiPopOutHeight(n),
                                         sheetRect, kSheetBottom, t.title, line, in);

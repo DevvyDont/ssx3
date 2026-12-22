@@ -2544,12 +2544,24 @@ extern "C" int PcHook_board_fx_off(cRider* rider)
  * rules word has kRuleStartCentred takes Tricky's lane: the type-1 start point i + (6 - n) / 2 (the compiled lanes in
  * the start list's order), n the race's riders (cBENewRaceInterface_newRace's iNumberRiders). The humans are placed
  * before a race's computers are added, so once every rider exists those placed for another count are placed again.
+ * Round BC1: on a world without the rule (SSX 2000's: rider i on lane i) an event of game mode 5 or 6 (a backcountry
+ * course's rival race and trick event) needs its lanes named too: cRider::initAlways places those modes' riders again,
+ * each on its own type-1 point at SSX 3's backcountry only (locations 14-16) and all on one point anywhere else.
  * @return 1 when *start was replaced
  */
 extern "C" int PcTracksStartLane(cRider* rider, tPathStartpoint** start)
 {
-    if (!PcTracksActive() || (sRace.rules & kRuleStartCentred) == 0 || !rider || !start)
+    if (!PcTracksActive() || !rider || !start)
         return 0;
+    if ((sRace.rules & kRuleStartCentred) == 0) {
+        const int mode = cBENewRaceInterface_newRace.cGameMode;
+        if (mode != kGAMEMODE_TIMECHALLENGE && mode != kGAMEMODE_PNTSCHALLENGE)
+            return 0;
+        tPathStartpoint* own = (tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, rider->mAIIndex);
+        if (own)
+            *start = own;
+        return own != 0;
+    }
     const int n = cBENewRaceInterface_newRace.iNumberRiders;
     const int idx = rider->mAIIndex;
     if (n < 1 || n > kMaxRaceRiders || idx < 0 || idx >= n)
@@ -2576,6 +2588,11 @@ extern "C" int PcTracksStartLane(cRider* rider, tPathStartpoint** start)
     }
     sStartLaneAgain = 0;
     return 1;
+}
+
+extern "C" int PcTracksPairLane(int idx)
+{
+    return PcTracksActive() && (sRace.rules & kRuleStartCentred) != 0 ? idx + (kMaxRaceRiders - 2) / 2 : idx;
 }
 
 /**

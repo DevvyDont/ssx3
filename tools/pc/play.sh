@@ -212,7 +212,8 @@ track_fatal_lines() {
 # set to your SSX (USA) image (the .bin of its .bin / .cue; default: builds/SSX (USA).bin when it is there), each
 # course is converted (tools/tracks: the OG importer, then the compiler) into builds/x/tracks/og_<code>/ (gitignored)
 # when missing or older than the converter: OG_<CODE>_F (free ride) always, _R (race) and _S (Slopestyle: OG's
-# Showoff) where SSX (2000) itself offers that mode on the course (its track select screen's table, importer.offers),
+# Showoff) where SSX (2000) itself offers that mode on the course (its track select screen's table, importer.worlds;
+# round BC1: Untracked's too, a backcountry course in the port),
 # and the menu's JSON / picture from your disc (track_fe.py --og). In SSX (2000)'s order: Warm Up (its first mode),
 # then its track select screen's list (SLUS_200.95 0x283860).
 OG_ORDER="WARMUP SNOW ELYSIUM MESA MERQUERY MEGAPLEX PIPE ALOHA UNTRACK"
@@ -232,7 +233,7 @@ og_world() {
         python3 -I "$tt/importers/og/importer.py" --image "$SSX3_OG_ISO" --track "$code" import -o "$dir/ir" \
             > /dev/null || return 1
         modes=$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import importer
-print(" ".join(importer.offers(sys.argv[2])))' "$tt/importers/og" "$code") || return 1
+print(" ".join(importer.worlds(sys.argv[2])))' "$tt/importers/og" "$code") || return 1
         # free ride's world is required; another mode's world the compiler refuses is left out (its mode shows the
         # JSON's "unbuilt" line: Tokyo Megaplex's Slopestyle, 8 time gate passes over SSX 3's 6 checkpoints)
         for k in F:freeride R:race S:freestyle; do

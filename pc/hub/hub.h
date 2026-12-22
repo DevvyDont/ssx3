@@ -427,7 +427,9 @@ enum PcHubTrackType {
     kPcHubTypeSuperPipe = 3,
     kPcHubTypeBackcountry = 4,
     kPcHubTypeMarathon = 5,
-    kPcHubTypePack = 6,         ///< round TO (alpha A7): a Track Packs track (the hub's catalogue: PcHubPackTrack)
+    kPcHubTypePack = 6,         ///< round TO (alpha A7): a Track Packs track (the hub's catalogue: PcHubPackTrack).
+                                ///< Round BC1: a lobby's track carries it for every pack course; its row in the table
+                                ///< (PcHubCourseAt) is Backcountry or Big Air for the courses of that kind
     kPcHubTypeCount = 7
 };
 /**
@@ -1521,7 +1523,12 @@ const char* PcHubFormatName(int format);
  * "Slopestyle  -  Jam", "Marathon  -  Showoff"; Jam when none); "Free Ride". Into @p buf. @return buf
  */
 const char* PcHubEventLabel(int event, int format, int backcountry, char* buf, int size);
-/** Round MF: PcHubEventLabel of track @p t (its event; the backcountry's race at an SSX 3 location 14-16). */
+/**
+ * Round BC1: whether track @p t is a backcountry course: Happiness, Ruthless or The Throne (locations 14-16), or an
+ * imported course of that kind (both games' Untracked: pc/tracks/packs.h PcPacksCourseKind).
+ */
+int PcHubBackcountry(const PcHubTrack& t);
+/** Round MF: PcHubEventLabel of track @p t (its event; the race of a backcountry course says so: PcHubBackcountry). */
 const char* PcHubTrackLabel(const PcHubTrack& t, int format, char* buf, int size);
 /**
  * Fills @p r with @p event's defaults in @p format (Quick Match's, and a new lobby's): a race 1 heat, points per
@@ -1575,6 +1582,11 @@ int PcHubCourseIndex(const PcHubTrack& t);
 const char* PcHubCourseTitle(const PcHubTrack& t);
 /** The type's name ("Race", "Slopestyle", "Big Air", "Super Pipe", "Backcountry", "Marathon"). */
 const char* PcHubTypeName(int type);
+/**
+ * Round BC1: the type whose events Track Packs course @p engine runs (its row's in the track table): Backcountry, Big
+ * Air (pc/tracks/packs.h PcPacksCourseKind) or Track Packs (a race course: Race, Slopestyle, Free Ride).
+ */
+int PcHubPackType(const char* engine);
 /** The type's key on the wire ("race", "slopestyle", "bigair", "superpipe", "backcountry", "marathon"). */
 const char* PcHubTypeKey(int type);
 /** The type of key @p key (PcHubTypeKey's), or -1. */

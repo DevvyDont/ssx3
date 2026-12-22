@@ -81,7 +81,7 @@ void PcHubVoteLine(const PcHubBallotOption& o, int format, char* buf, int size)
         snprintf(buf, size, "Marathon  -  %s", format != kPcHubFormatNone ? PcHubFormatName(format) : "Race");
     } else if (o.track.pack >= 0) {     // a Track Packs course: its event and mode, and its pack
         int event = o.event >= 0 ? o.event : PcHubTrackEvent(o.track);
-        snprintf(buf, size, "%s  -  %s", PcHubEventLabel(event, format, 0, label, sizeof label),
+        snprintf(buf, size, "%s  -  %s", PcHubEventLabel(event, format, PcHubBackcountry(o.track), label, sizeof label),
                  PcPacksName(o.track.pack));
     } else {                            // round MF (fork issue #104): the course type and the mode ("Backcountry  -
         snprintf(buf, size, "%s", PcHubTrackLabel(o.track, format, label, sizeof label));     // Jam"; a race "Race")

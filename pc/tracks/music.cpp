@@ -60,6 +60,7 @@
 #pragma clang diagnostic ignored "-Weverything"
 #include "ai/ai.h"
 #include "ai/rider.h"
+#include "be/beintnewrace.h"
 #include "main/game.h"
 #include "main/gamestate.h"
 #include "path/pathsys.h"
@@ -71,6 +72,7 @@
 #include "../../host/plat/overlay.h"
 #include "../classic.h"
 #include "pc_hook.h"
+#include "packs.h"
 #include "tracks.h"
 
 extern "C" cGame* cAudioInterface_getGame();
@@ -81,14 +83,20 @@ extern char gPaths[];           // the race's cPathSys (path/pathsys): its track
 /**
  * Hook track_music_location (cSSXAudio::StartLocationMusic, after it copies the race's location record;
  * cSSXAudio::GetSongCategory, after it reads the race's location): location 22, while a track holds it, is answered
- * as the host event's location.
+ * as the host event's location. Round BC1: an event on a backcountry or Big Air course (both games' Untracked, Trick
+ * Tutorial: PcPacksRaceKind) as Happiness or Crow's Nest, so its songs are the ones SSX 3 plays there
+ * (GetSongCategory); a Free Ride keeps the host's.
  * @param location  the race's location id, replaced for location 22
  */
 extern "C" void PcHook_track_music_location(int* location)
 {
     const int host = PcTracksHostLocation();
-    if (host >= 0 && *location == kPcTracksLocation)
-        *location = host;
+    if (host < 0 || *location != kPcTracksLocation)
+        return;
+    const int kind = cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE ? (int)kPcCourseStandard
+                                                                                : PcPacksRaceKind();
+    *location = kind == kPcCourseBackcountry ? (int)kLOCATION_ABC1
+                : kind == kPcCourseBigAir ? (int)kLOCATION_ABA1 : host;
 }
 
 /**

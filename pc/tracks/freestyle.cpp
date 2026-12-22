@@ -60,6 +60,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/savefs.h"
+#include "../net/race.h"
 #include "../net/rollback.h"
 #include "pc_hook.h"
 #include "packs.h"
@@ -102,6 +103,7 @@ const char* const kMedalName[4] = {"gold", "silver", "bronze", "none"};
 /** The rules a track's Freestyle runs: Showoff's (a solo course) or the jam's. */
 const char kRuleShowoff[] = "showoff";
 const char kRuleJam[] = "jam";
+const char kRuleBigAir[] = "bigair";        // round BC1: SSX Tricky's Trick Tutorial, SSX 3's Big Air
 /**
  * The results' event line ("track_event": SSX 3's "<location> - <event>", kT_cmnSlopeCaps for a slopestyle): a solo
  * course names the imported track and SSX 3's own event, "SLOPESTYLE" (the user, 2026-12-06: the mode is Slopestyle
@@ -109,6 +111,7 @@ const char kRuleJam[] = "jam";
  */
 const char kEventLine[] = "track_event";
 const char kSlopestyleCaps[] = "SLOPESTYLE";
+const char kBigAirCaps[] = "BIG AIR";       // round BC1 (kT_cmnBigAirCaps's English)
 /** The results' help text for a rider outside the medals (cOVState_FINAL_STANDINGS: rank 4 and below, a DNF's). */
 const char kSorryLose[] = "kT_OVRHELPSorryLose";
 
@@ -286,6 +289,8 @@ extern sRaceLookup_00440B38 cBELibrary_simDB[];
 namespace {
 /** Happiness Jam's location (kLOCATION_ABC1): its simDB row is the jam's time limit (FREESTYLE.md 7.3). */
 const int kJamLocation = 14;
+/** Round BC1: Crow's Nest (kLOCATION_ABA1): its simDB row is Big Air's time limit (60 s, as the other two's). */
+const int kBigAirLocation = 8;
 /** The simDB's rows (getTimeLimit scans 30). */
 const int kSimRows = 30;
 
@@ -298,6 +303,14 @@ int SimTimeLimit(int location)
     return -1;
 }
 } // namespace
+
+extern "C" int PcTracksEventClock(int gameEvent)
+{
+    if (gameEvent != kGAMEEVENT_RIVALPOINTS && gameEvent != kGAMEEVENT_BIGAIR)
+        return PcTracksShowoffClock();
+    const int s = SimTimeLimit(gameEvent == kGAMEEVENT_BIGAIR ? kBigAirLocation : kJamLocation);
+    return s > 0 ? s * 100 : 0;
+}
 
 namespace {
 /**
@@ -365,13 +378,19 @@ extern "C" int PcFreestyleJam(void)
     return PcPacksPicked(&mode) != 0 && mode == kPcModeFreestyle;
 }
 
+/** Round BC1: 1 while the standalone event is Big Air (SSX Tricky's Trick Tutorial), else 0 (Slopestyle). */
+static int BigAir()
+{
+    return cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_BIGAIR;
+}
+
 extern "C" int PcFreestyleStandalone(void)
 {
-    if (cBENewRaceInterface_newRace.cGameMode != kGAMEMODE_SLOPESTYLE ||
+    if ((cBENewRaceInterface_newRace.cGameMode != kGAMEMODE_SLOPESTYLE && !BigAir()) ||
         cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_WORLDCIRCUIT)
         return 0;
     int mode = -1;
-    return PcPacksPicked(&mode) != 0 && mode == kPcModeFreestyle;
+    return PcPacksPicked(&mode) != 0 && mode == (BigAir() ? kPcModeBigAir : kPcModeFreestyle);
 }
 
 /**
@@ -383,7 +402,7 @@ extern "C" void PcHook_freestyle_rules(struct cGameModeMan* gm)
 {
     if (!gm || !PcFreestyleStandalone())
         return;
-    const int cs = PcTracksShowoffClock();         // 1/100 s
+    const int cs = PcTracksEventClock(cBENewRaceInterface_newRace.cGameEvent);     // 1/100 s
     gm->iNumberAI = 0;
     gm->iSimAI = 0;
     memset(sFrameLimit, 0, sizeof sFrameLimit);     // a new run's frames
@@ -393,7 +412,8 @@ extern "C" void PcHook_freestyle_rules(struct cGameModeMan* gm)
     cGameModeMan::uiFinalScores[0] = 0;
     gm->sortScores(1);
     HostLog("freestyle", "solo, heat %d: %s", gm->iHeatNum,
-            cs > 0 ? "timed by Showoff's clock" : "untimed (the track has no Showoff clock)");
+            BigAir() ? "Big Air on SSX 3's own Big Air clock (its simDB)"
+            : cs > 0 ? "timed by Showoff's clock" : "untimed (the track has no Showoff clock)");
     if (cs > 0)
         HostLog("freestyle", "time limit %d.%02d s (%u ticks)", cs / 100, cs % 100, gm->uiTimeLimit);
 }
@@ -411,7 +431,7 @@ extern "C" void PcHook_freestyle_jam(struct cGameModeMan* gm)
 {
     if (!gm || !PcFreestyleJam())
         return;
-    const int s = SimTimeLimit(kJamLocation);
+    const int s = PcTracksEventClock(kGAMEEVENT_RIVALPOINTS) / 100;
     if (s <= 0) {
         HostLog("freestyle", "Happiness Jam: simDB has no time limit for location %d; the handler's %u ticks kept",
                 kJamLocation, gm->uiTimeLimit);
@@ -420,6 +440,25 @@ extern "C" void PcHook_freestyle_jam(struct cGameModeMan* gm)
     gm->uiTimeLimit = (unsigned int)(s * 60);
     HostLog("freestyle", "Happiness Jam's rule: characters %d vs %d, %d computer(s), time limit %d s (simDB row %d), "
             "heat %d", gm->iCharacters[0], gm->iCharacters[1], gm->iNumberAI, s, kJamLocation, gm->iHeatNum);
+}
+
+/**
+ * Hook freestyle_multi (cGMMPSlopeHandler::init, at its end; round BC1): a Track Packs Slopestyle or Big Air for two
+ * players (Multi Play). The handler's limit is getTimeLimit(3) of the race's location, and location 22 has no simDB
+ * row (-1: no limit in effect): the event's own clock here, as the solo event's. An online race sets its own
+ * (pc/net/format.cpp ImportedClock).
+ * @param gm  the game-mode manager the handler set up
+ */
+extern "C" void PcHook_freestyle_multi(struct cGameModeMan* gm)
+{
+    int mode = -1;
+    if (!gm || PcRaceActive() || cBENewRaceInterface_newRace.cGamePath != kGAMEPATH_MULTIPLAYER || !PcPacksPicked(&mode)
+        || (mode != kPcModeFreestyle && mode != kPcModeBigAir))
+        return;
+    const int cs = PcTracksEventClock(cBENewRaceInterface_newRace.cGameEvent);     // 1/100 s
+    gm->uiTimeLimit = (unsigned int)(cs * 60 / 100);
+    gm->bIsTimedEvent = cs > 0;
+    HostLog("freestyle", "Multi Play: time limit %d.%02d s", cs / 100, cs % 100);
 }
 
 /**
@@ -471,7 +510,7 @@ extern "C" void PcHook_freestyle_results_medal(struct cUIState* state)
         return;
     }
     char line[64];
-    snprintf(line, sizeof line, "%s - %s", t->title, kSlopestyleCaps);
+    snprintf(line, sizeof line, "%s - %s", t->title, BigAir() ? kBigAirCaps : kSlopestyleCaps);
     SetAscii(state, kEventLine, line);
     char* const hide[] = {str_gold, str_silver, str_bronze, str_helptext_b};
     for (unsigned i = 0; i < sizeof hide / sizeof hide[0]; i++)
@@ -487,7 +526,7 @@ extern "C" void PcHook_freestyle_results_medal(struct cUIState* state)
     unsigned int least[3];
     if (!PcTracksShowoffMedals(least)) {
         HostLog("freestyle", "results: %u points, the rider alone; the world has no medal thresholds", score);
-        RecordBest(t->engine, kRuleShowoff, kNoMedal, score);
+        RecordBest(t->engine, BigAir() ? kRuleBigAir : kRuleShowoff, kNoMedal, score);
         return;
     }
     const int medal = MedalByScore(score, least);
@@ -532,13 +571,15 @@ extern "C" void PcHook_freestyle_preevent(struct cUIState* state)
         snprintf(text, sizeof text, "Medals: gold %s, silver %s, bronze %s points.", Thousands(least[0], g),
                  Thousands(least[1], sv), Thousands(least[2], b));
         SetAscii(state, str_objText1, text);
+    } else if (BigAir()) {      // round BC1: SSX 3's goal line (its medals) goes with its simulated riders
+        SetAscii(state, str_objText1, "Score as many points as you can.");
     }
-    const int cs = PcTracksShowoffClock();
+    const int cs = PcTracksEventClock(cBENewRaceInterface_newRace.cGameEvent);
     const int gates = reinterpret_cast<cPathSys*>(gPaths)->CheckpointList[0].DistanceLeft != 0.0f;
     snprintf(text, sizeof text, "Time limit %d:%02d.%s", cs / 6000, cs / 100 % 60,
              gates ? " Each checkpoint adds time." : "");
     SetAscii(state, str_objText2, text);
-    const Best* best = t ? FindBest(t->engine, kRuleShowoff) : 0;
+    const Best* best = t ? FindBest(t->engine, BigAir() ? kRuleBigAir : kRuleShowoff) : 0;
     snprintf(text, sizeof text, "%u", best ? best->score : 0u);
     SetAscii(state, str_topScore, text);
     HostLog("freestyle", "pre-event: the goal and the clock (%d:%02d); best %u points, %s", cs / 6000, cs / 100 % 60,

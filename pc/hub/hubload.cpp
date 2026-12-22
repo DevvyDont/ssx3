@@ -49,6 +49,7 @@
 #include "hubpage.h"
 #include "hubui.h"
 #include "../classic.h"
+#include "../net/format.h"
 #include "../net/marathon.h"
 #include "../net/nethub.h"
 #include "../net/race.h"
@@ -192,7 +193,7 @@ void EventLabel(const PcRaceDesc& d, bool heat, char* buf, int size)
         return;
     }
     int e = Event(d);
-    int n = (int)strlen(PcHubEventLabel(e, d.format, d.location >= 14 && d.location <= 16, buf, size));
+    int n = (int)strlen(PcHubEventLabel(e, d.format, PcNetBackcountry(&d), buf, size));
     if (heat && d.match.heats > 1 && !gLoad.lateJoin && n > 0 && n < size)
         snprintf(buf + n, size - n, "  -  Heat 1 of %d", d.match.heats);
 }

@@ -32,6 +32,17 @@ enum PcPackMode {
     kPcModeCount = 5
 };
 
+/**
+ * Round BC1 (the user, 2026-12-22): what kind of SSX 3 course an imported course is: the events its trick mode and its
+ * race run (docs/online/MODES_ONLINE.md section 29). One answer for the menus, the race and the hub's screens
+ * (PcPacksCourseKind; the hub's twin: tools/online/hub_stub.py PACK_KINDS).
+ */
+enum PcCourseKind {
+    kPcCourseStandard = 0,      /**< a race course: a Race, Slopestyle on its Showoff clock */
+    kPcCourseBackcountry = 1,   /**< as Happiness, Ruthless and The Throne: the backcountry's race and trick event */
+    kPcCourseBigAir = 2         /**< as Crow's Nest, Launch Time and Much-2-Much: Big Air, no race */
+};
+
 /** The longest description a track's JSON may give (bytes, with the end). */
 enum { kPcPackDescMax = 200, kPcPackMaxTracks = 64 };
 
@@ -58,6 +69,15 @@ int PcPacksCount(int pack);
 /** Track @p index of pack @p pack (in the pack's order), or 0. */
 const PcPackTrack* PcPacksTrack(int pack, int index);
 
+/**
+ * Round BC1: the kind (PcCourseKind) of the imported course @p engine: an engine name, with its world's suffix or not
+ * ("TRK_UNTRACK", "TRK_UNTRACK_R"). The one table (packs.cpp kCourseKinds).
+ */
+int PcPacksCourseKind(const char* engine);
+
+/** Round BC1: PcPacksCourseKind of the imported course the race is on (location 22's world); standard for any other. */
+int PcPacksRaceKind(void);
+
 /** The pack's name as the tabs show it. */
 const char* PcPacksName(int pack);
 
@@ -65,6 +85,9 @@ const char* PcPacksName(int pack);
 const char* PcPacksModeName(int mode);
 /** Round FE3: the mode's name in ASCII for pc/ui ("Rival Challenge" for the game's kT_TITLERivalChallenge). */
 const char* PcPacksModeLabel(int mode);
+/** Round BC1: PcPacksModeLabel of mode @p mode on course @p t: a backcountry course's are "Backcountry Jam" and
+ *  "Backcountry Race" (its Slopestyle and Rival Challenge). */
+const char* PcPacksTrackModeLabel(const PcPackTrack* t, int mode);
 
 /**
  * 1 when the browser can start mode @p mode on @p t: its world is mounted and the port runs that kind of event. Else

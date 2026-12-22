@@ -655,6 +655,8 @@ public sealed class AdminPageTests : HubTestContext
         Assert.Equal("Slopestyle · Jam", AdminText.Event("Slopestyle", "jam"));
         // round MF (fork issue #104): the course type and the mode where the event's name alone leaves one out
         Assert.Equal("Backcountry · Race", AdminText.Event("race", "Race", "", -1, 14));
+        Assert.Equal("Backcountry · Race", AdminText.Event("race", "Race", "", 1, 22, "backcountry"));
+        Assert.Equal("Race", AdminText.Event("race", "Race", "", 1, 22));
         Assert.Equal("Race", AdminText.Event("race", "Race", "", -1, 4));
         Assert.Equal("Race", AdminText.Event("race", "Race", "", 1, 22));
         Assert.Equal("Backcountry · Jam", AdminText.Event("bcjam", "Backcountry", "jam", -1, 15));
