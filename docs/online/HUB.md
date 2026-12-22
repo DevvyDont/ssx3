@@ -5753,7 +5753,10 @@ hash or commit change; solo sessions and other modes look as before.
   then `NAME declined` or `NAME did not answer`), a Big Challenge's offer (Start / Decline) and retry (Retry / Give
   up).
 - **The loading screen:** a card per rider (name, character, load bar or READY), under each its money, collectibles,
-  medals, outfit items and the 7 attributes as pips of 11; the place and `1 of 2 ready` beside them.
+  medals, outfit items and the 7 attributes as pips of 11; the place and `1 of 2 ready` beside them. Round K13b: the
+  place by its own name (`Green Base Station`) with its course picture, or no picture box at a station; the HUD is not
+  drawn under the screen's dissolve into the ride; no tip on where the career is saved, and none of the solo tips that
+  do not hold for two (the solo screen keeps its own).
 - **Results for two:** after each heat a card in the middle (`Heat 1   Duo 2nd   14 pts`, both riders' places,
   `Next: Heat 2` / `Heat 1 again`), into the next heat's countdown; at the event's end `Final   Duo: Gold` and per
   rider its place, medal and cash, and the same under your result on the results screen after the race (THE DUO).
