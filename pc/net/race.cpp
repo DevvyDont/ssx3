@@ -1308,7 +1308,7 @@ extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
         n = Add(buf, size, n, "dropin %d\n", d->dropIn);
     if (d->minHumans)   // round R2: a ranked match's (older builds refuse it)
         n = Add(buf, size, n, "min_humans %d\n", d->minHumans);
-    if (d->sitStart)    // round GS1b: the sit-down start (older builds refuse it)
+    if (d->sitStart)    // round GS1b: the sit-down start (older builds refuse it; 2: round GS1c's, 0.9.10 refuses it)
         n = Add(buf, size, n, "sit_start %d\n", d->sitStart);
     for (int i = 0; i < kPcRaceSlots; i++) {
         const PcRaceSlot& o = d->slot[i];
@@ -1532,7 +1532,7 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
         return 0;
     }
     if (d->sitStart < 0 || d->sitStart > kPcSitStartVersion) {
-        snprintf(err, errSize, "sit_start %d (0-%d)", d->sitStart, kPcSitStartVersion);    // round GS1b
+        snprintf(err, errSize, "sit_start %d (0-%d)", d->sitStart, kPcSitStartVersion);    // round GS1b; 2: GS1c
         return 0;
     }
     if (d->humans < 1 || d->humans > kHumans || d->riders > kPcRaceSlots || d->intro < 0 || d->intro > 1
@@ -1786,8 +1786,10 @@ extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
     HostLog("race", "load: location %d, path %d, mode %d, event %d, %d human%s + %d AI, seed 0x%08x, intro %d, "
             "rider streams %d, local slot %d", d->location, d->gamePath, d->gameMode, d->gameEvent, d->humans,
             d->humans == 1 ? "" : "s", d->ai, d->seed, d->intro, d->riderStreams, localSlot);
-    HostLog("race", "load: the starts: %s", d->sitStart ? "sit_start 1, the sit-down start where it applies (round GS1)"
-            : "no sit_start, the old ones (a descriptor made before round GS1b, a re-run of its log, SSX3_SIT_START=0)");
+    HostLog("race", "load: the starts: %s", d->sitStart >= 2 ? "sit_start 2, the sit-down start where it applies, the "
+            "countdown's riders pushed off at their get-up's halfway (round GS1c)" : d->sitStart == 1 ? "sit_start 1, "
+            "the sit-down start where it applies, the countdown's riders held to GO (round GS1)" : "no sit_start, the "
+            "old ones (a descriptor made before round GS1b, a re-run of its log, SSX3_SIT_START=0)");
     return 1;
 }
 
@@ -1862,9 +1864,11 @@ extern "C" int PcRaceDropInEnv(void)
 
 extern "C" int PcRaceSitStartEnv(void)
 {
-    const char* off = getenv("SSX3_SIT_START");
+    const char* v = getenv("SSX3_SIT_START");
     const char* replay = getenv("SSX3_NET_REPLAY");
-    return (off && !strcmp(off, "0")) || (replay && *replay) ? 0 : kPcSitStartVersion;
+    if ((v && !strcmp(v, "0")) || (replay && *replay))
+        return 0;
+    return v && !strcmp(v, "1") ? 1 : kPcSitStartVersion;  // (round GS1c: SSX3_SIT_START=1, GS1's held get-up: a test)
 }
 
 extern "C" int PcRaceSitStartAppend(char* text, int size)

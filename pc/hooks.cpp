@@ -128,7 +128,8 @@ extern "C" void PcHook_tick_input(struct cGame* game)
  * inert offline), the rollback's record or check of the tick's state hash
  * (pc/net/rollback.cpp); for a tick simulated the first time, the state hash line and the scripted stop
  * (pc/net/statehash.cpp), then a results tick's tables back (round RP1: after the hash, which reads the tables the
- * tick ran on) and a descriptor race's pre-race count and end (pc/net/race.cpp).
+ * tick ran on) and a descriptor race's pre-race count and end (pc/net/race.cpp). Round GS1c: the sit-down start's
+ * test trace (pc/sitstart.cpp, SSX3_SIT_TRACE=1; read only).
  * @param game the game module that has just simulated a tick
  */
 extern "C" void PcHook_tick_end(struct cGame* game)
@@ -149,6 +150,7 @@ extern "C" void PcHook_tick_end(struct cGame* game)
     PcNetFormatTickEnd(game);   // a Showoff's frozen scores and its log (pc/net/format.cpp; re-simulated too)
     PcNetMatchTickEnd(game);    // a match's heat ends, its standings, the host's end (pc/net/match.cpp; re-simulated)
     PcCtmTickEnd(game);         // a career segment's commit ticks (pc/ctm/ctm.cpp, round K1; re-simulated too)
+    PcSitStartTickEnd(game);    // SSX3_SIT_TRACE=1's log of a countdown start (pc/sitstart.cpp, round GS1c; read only)
     if (PcRollbackTickEnd(game)) {
         PcRaceTickTablesOut();
         return;

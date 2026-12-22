@@ -17,6 +17,11 @@ void PcSitStartRiderReset(struct cRider* rider);
  */
 int PcSitStartWaiting(const struct cRider* rider);
 
+struct cGame;
+
+/** tick_end's part (pc/hooks.cpp): SSX3_SIT_TRACE=1's per-tick log of a countdown start's riders (round GS1c; read only). */
+void PcSitStartTickEnd(struct cGame* game);
+
 #ifdef __cplusplus
 }
 #endif

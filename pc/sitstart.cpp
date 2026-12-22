@@ -22,6 +22,14 @@
 // descriptor names: "sit_start 1" (its race server writes it since GS1b: pc/net/race.h PcRaceSitStartEnv) the sit-down
 // start, none the old starts, so a log made before re-runs the race it recorded. SSX3_SIT_START=0 is a test switch:
 // the old starts in a race from the menus (Track Packs), and no sit_start in a descriptor made on this machine.
+// Round GS1c (2026-12-22, the user's word on GS1's clips: the countdown start's held get-up is awkward): "sit_start 2"
+// (what a race server writes since GS1c, and a race from the menus) pushes the countdown's riders off at their get-up's
+// halfway, as Free Ride's get-up pushes (the game's doGetupFromSit), on the same tick for every rider (the race
+// clock's), so they roll forward through the rest of the countdown with no control (the gate control's state: the pad
+// is not read, the AI rides no line), and hands every rider its controls on the let-go tick: the cruise control reads
+// the pad from the next tick, GO!'s first frame. "sit_start 1" keeps GS1's held get-up exactly (the logs of 0.9.10);
+// Free Ride is the same in both. SSX3_SIT_START=1 (a test switch) gives GS1's in a race from the menus and in a
+// descriptor made on this machine.
 #include <string.h>
 
 #define SKIP_ASM 1
@@ -59,8 +67,8 @@ enum { kSitNone = 0, kSitCountdown = 1, kSitFreeRide = 2 };
  *  suffix (_R, _S, _F). */
 const char* const kCountdownCourses[] = {"TRK_UNTRACK_", "TRK_TRICK_", "OG_UNTRACK_"};
 
-const float kPush = 555.5555419921875f;     ///< cm/s along the rider's front at GO: the get-up's push
-                                            ///< (cGateControl::doGetupFromSit; the gate's plain launch, 20 km/h)
+const float kPush = 555.5555419921875f;     ///< cm/s along the rider's front: the get-up's push (cGateControl::
+                                            ///< doGetupFromSit; the gate's plain launch, 20 km/h)
 const float kAnimStep = 0.01666666753590107f;  ///< an AI tick's animation step at the rider's time scale 1
                                                 ///< (cRiderAnim::onUpdateFWD: the rider's mTimeScale / 60)
 /** GO! is first drawn one tick after the riders are let go: the gate state's update sends the HUD its GO event at the
@@ -71,10 +79,22 @@ const int kGoDrawLag = 1;
  *  steps of 1/60 s to GO!'s first frame, kAID_SitToCruiseFwd's 53 frames at 30 per second (1.733 s; measured, round
  *  GS1). Its scale is fitted to the ticks left each tick (Fit): a get-up of another length ends on GO! too. */
 const int kGetupTicks = 102;
+/** The get-up's steps: kGetupTicks + kGoDrawLag + 1 (104: from its start tick's animation pass to GO!'s first frame's). */
+const int kGetupSteps = kGetupTicks + kGoDrawLag + 1;
+/**
+ * Round GS1c (sit_start 2): the push's tick, as many ticks before the let-go: the game's get-up pushes the rider off
+ * once its control pass sees more than half of the get-up played (doGetupFromSit: the frame percent over 0.5). A
+ * tick's control pass runs before its animation pass, so it sees (kGetupTicks - ticks) steps played: more than half
+ * of kGetupSteps from 49 ticks before the let-go (the get-up's tick 78 start: tick 131, 11 ticks after the "1" beep).
+ * Counted on the race clock, so every rider (human or AI) is pushed on the same tick.
+ */
+const int kPushTicks = kGetupTicks - kGetupSteps / 2 - 1;
 
 struct State {
     int read;                   ///< SSX3_SIT_START / SSX3_SIT_TRACE read
     int off;                    ///< SSX3_SIT_START=0: the old starts (a test switch)
+    int menuVersion;            ///< a race from the menus' start: kPcSitStartVersion, 1 with SSX3_SIT_START=1 (round
+                                ///< GS1's held get-up: a test switch), 0 with SSX3_SIT_START=0
     int trace;                  ///< SSX3_SIT_TRACE=1: rider 0's get-up, tick by tick (a test switch)
     int lastLog[6];             ///< the AI tick of each rider's last sit log (one per start)
     int oldLogged;              ///< PcRaceNumber of the last descriptor race logged as keeping the old start
@@ -87,12 +107,16 @@ void Read()
     s.read = 1;
     const char* e = getenv("SSX3_SIT_START");
     s.off = e && !strcmp(e, "0");
+    s.menuVersion = s.off ? 0 : e && !strcmp(e, "1") ? 1 : kPcSitStartVersion;
     e = getenv("SSX3_SIT_TRACE");
     s.trace = e && !strcmp(e, "1");
     for (int i = 0; i < 6; i++)
         s.lastLog[i] = -1;
     if (s.off)
         HostLog("sitstart", "SSX3_SIT_START=0: the old starts in a race from the menus, and no sit_start in a "
+                "descriptor made here (a test switch)");
+    else if (s.menuVersion == 1)
+        HostLog("sitstart", "SSX3_SIT_START=1: round GS1's held get-up in a race from the menus, and sit_start 1 in a "
                 "descriptor made here (a test switch)");
 }
 
@@ -117,14 +141,20 @@ int Wanted()
 }
 
 /**
- * This race's sit-down start: Wanted's, if the race has it (round GS1b): a descriptor race's sit_start (none: the old
- * starts, a log made before), a race from the menus unless SSX3_SIT_START=0. Simulation state only: the descriptor's
- * line is the same on every machine of the race.
+ * This race's sit-down start's version: a descriptor race's sit_start (round GS1b; 0: none, the old starts, a log made
+ * before; 1: round GS1's; 2: round GS1c's), a race from the menus' s.menuVersion. Simulation state only: the
+ * descriptor's line is the same on every machine of the race.
  */
-int Mode()
+int Version()
 {
     Read();
-    if (PcRaceActive() ? PcRaceSitStart() < 1 : s.off)
+    return PcRaceActive() ? PcRaceSitStart() : s.menuVersion;
+}
+
+/** This race's sit-down start: Wanted's, if the race has it (Version 1 or later). */
+int Mode()
+{
+    if (Version() < 1)
         return kSitNone;
     return Wanted();
 }
@@ -194,6 +224,104 @@ void Trace(cRider* r, const char* what)
             r->mRiderHandler->GateState, r->getMotionState(), r->getControlState(), r->mRiderAnim->getCurrentAnimID(2),
             seq ? (double)seq->SubAnims[0].Time : -1.0, seq ? (double)seq->SubAnims[0].TotalTime : -1.0,
             seq ? (double)seq->TimeScale : -1.0);
+}
+
+/** The rider's speed, cm/s. */
+float Speed(const cRider* r)
+{
+    const t4Vector& v = r->mVelocity;
+    return __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+}
+
+/** Round GS1c: the riders' positions at their push (cm; the distance rolled to GO is logged from it), logging only. */
+t4Vector sPushedAt[6];
+
+/**
+ * Round GS1's countdown get-up (sit_start 1, kept exactly: the logs of 0.9.10 re-run on it): held static, its get-up
+ * playing (its time scale fitted each tick), until the riders are let go, then pushed off along its front as the
+ * game's get-up pushes it (MS_Ground); the game's own code then ends the get-up (CS_Cruise once its animation is over,
+ * from the tick after GO!'s first frame).
+ * @return 1 (handled) while it holds the rider or pushes it, 0 once pushed (the game's own)
+ */
+int HeldGetup(cRider* r, cAI* ai)
+{
+    if (r->getMotionState() != MS_Static)
+        return 0;
+    const int ticks = TicksToGo(ai);
+    r->setupCrouchBrake(1.0f, 0.0f);
+    cAnimSequence* seq = GetupSequence(r);
+    if (ticks != 0) {
+        if (seq)
+            Fit(r, seq, ticks);
+        Trace(r, "getting up");
+        return 1;
+    }
+    if (seq)
+        Fit(r, seq, 0);             // (its last steps: this tick's and GO!'s first frame's)
+    r->mVelocity = r->mMatrix.row[1];
+    r->mVelocity.x *= kPush;
+    r->mVelocity.y *= kPush;
+    r->mVelocity.z *= kPush;
+    r->mVelocity.w *= kPush;
+    r->setMotionState(MS_Ground);
+    Trace(r, "GO: pushed off");
+    if (!PcRollbackResimulating() && Slot(r) == 0)
+        HostLog("sitstart", "AI tick %d: GO: rider 0 pushed off (its get-up at %.3f of %.3f s)", ai->AITick,
+                seq ? (double)seq->SubAnims[0].Time : -1.0, seq ? (double)seq->SubAnims[0].TotalTime : -1.0);
+    return 1;
+}
+
+/**
+ * Round GS1c's countdown get-up (sit_start 2): the game's get-up on the race clock. Its time scale fitted each tick
+ * (it ends on GO!'s first frame, as GS1's); the rider pushed off along its front kPushTicks before the let-go (the
+ * get-up's halfway, as doGetupFromSit pushes: 555.56 cm/s, MS_Ground), every rider on the same tick; then it rolls
+ * on in the gate control (the get-up's crouch, no brake, no lean: the gate command's only axis is not read here, the
+ * cruise command not built, so neither a player's pad nor the AI's line steers it); on the let-go tick it is handed
+ * its controls as the game's get-up hands them at its end (CS_Cruise, or CS_NaturalAir in the air; the gate state
+ * back to the gate rock), so the cruise control reads the pad from the next tick, GO!'s first frame (the HUD draws
+ * GO! in the frame after the let-go tick: kGoDrawLag).
+ * @return 1 (handled)
+ */
+int RollingGetup(cRider* r, cAI* ai)
+{
+    const int ticks = TicksToGo(ai);
+    r->setupCrouchBrake(1.0f, 0.0f);
+    cAnimSequence* seq = GetupSequence(r);
+    if (seq)
+        Fit(r, seq, ticks);
+    const int slot = Slot(r);
+    if (r->getMotionState() == MS_Static && ticks <= kPushTicks) {
+        r->mVelocity = r->mMatrix.row[1];
+        r->mVelocity.x *= kPush;
+        r->mVelocity.y *= kPush;
+        r->mVelocity.z *= kPush;
+        r->mVelocity.w *= kPush;
+        r->setMotionState(MS_Ground);
+        Trace(r, "pushed off");
+        if (!PcRollbackResimulating() && slot >= 0) {
+            sPushedAt[slot] = r->mPosition;
+            HostLog("sitstart", "AI tick %d: rider %d pushed off, %d tick(s) before GO (its get-up at %.3f of %.3f s)",
+                    ai->AITick, slot, ticks, seq ? (double)seq->SubAnims[0].Time : -1.0,
+                    seq ? (double)seq->SubAnims[0].TotalTime : -1.0);
+        }
+    } else {
+        Trace(r, r->getMotionState() == MS_Static ? "getting up" : "rolling");
+    }
+    if (ticks != 0)
+        return 1;
+    r->setControlState(r->getMotionState() == MS_Air ? CS_NaturalAir : CS_Cruise);
+    r->mRiderHandler->GateState = cGateControlState::kGS_GateRock;
+    Trace(r, "GO: its controls");
+    if (!PcRollbackResimulating() && slot >= 0) {
+        const t4Vector& p = r->mPosition;
+        const t4Vector& q = sPushedAt[slot];
+        const float dx = p.x - q.x, dy = p.y - q.y, dz = p.z - q.z;
+        HostLog("sitstart", "AI tick %d: GO: rider %d takes its controls (from the next tick, GO!'s first frame): "
+                "%.2f km/h, rolled %.2f m since its push, motion %d, at (%.1f %.1f %.1f)", ai->AITick, slot,
+                (double)(Speed(r) * 0.036f), (double)(__builtin_sqrtf(dx * dx + dy * dy + dz * dz) * 0.01f),
+                r->getMotionState(), (double)p.x, (double)p.y, (double)p.z);
+    }
+    return 1;
 }
 
 } // namespace
@@ -278,12 +406,12 @@ extern "C" int PcHook_gate_sit(struct cRider* rider)
 }
 
 /**
- * Hook gate_getup (cGateControl::doGetupFromSit, the rider getting up). The countdown start: held (static, its get-up
- * playing, its time scale fitted each tick) until the riders are let go, then pushed off along its front as the game's
- * get-up pushes it (MS_Ground); the game's own code then ends the get-up (CS_Cruise once its animation is over).
- * Free Ride: the game's own (logged: the get-up's first tick, the push at its halfway).
+ * Hook gate_getup (cGateControl::doGetupFromSit, the rider getting up). The countdown start: sit_start 2 (round GS1c)
+ * RollingGetup, the push at the get-up's halfway and the controls at GO; sit_start 1 (round GS1) HeldGetup, held to
+ * the let-go and pushed off there. Free Ride: the game's own (logged: the get-up's first tick, the push at its
+ * halfway).
  * @param rider the rider getting up
- * @return 1 (handled) while the countdown start holds it, else 0
+ * @return 1 (handled) while the countdown start runs it, else 0
  */
 extern "C" int PcHook_gate_getup(struct cRider* rider)
 {
@@ -299,30 +427,13 @@ extern "C" int PcHook_gate_getup(struct cRider* rider)
             HostLog("sitstart", "AI tick %d: rider %d pushed off (its get-up at %.3f of %.3f s)", ai->AITick, Slot(r),
                     (double)seq->SubAnims[0].Time, (double)seq->SubAnims[0].TotalTime);
     }
-    if (mode != kSitCountdown || !r || !ai || r->getMotionState() != MS_Static)
+    if (mode != kSitCountdown || !r || !ai)
         return 0;
-    const int ticks = TicksToGo(ai);
-    r->setupCrouchBrake(1.0f, 0.0f);
-    cAnimSequence* seq = GetupSequence(r);
-    if (ticks != 0) {
-        if (seq)
-            Fit(r, seq, ticks);
-        Trace(r, "getting up");
-        return 1;
-    }
-    if (seq)
-        Fit(r, seq, 0);             // (its last steps: this tick's and GO!'s first frame's)
-    r->mVelocity = r->mMatrix.row[1];
-    r->mVelocity.x *= kPush;
-    r->mVelocity.y *= kPush;
-    r->mVelocity.z *= kPush;
-    r->mVelocity.w *= kPush;
-    r->setMotionState(MS_Ground);
-    Trace(r, "GO: pushed off");
-    if (!PcRollbackResimulating() && Slot(r) == 0)
-        HostLog("sitstart", "AI tick %d: GO: rider 0 pushed off (its get-up at %.3f of %.3f s)", ai->AITick,
-                seq ? (double)seq->SubAnims[0].Time : -1.0, seq ? (double)seq->SubAnims[0].TotalTime : -1.0);
-    return 1;
+    if (Version() < 2)
+        return HeldGetup(r, ai);
+    if (TicksToGo(ai) < 0)
+        return 0;                   // (no get-up of the countdown start: it starts in the countdown)
+    return RollingGetup(r, ai);
 }
 
 /**
@@ -337,4 +448,32 @@ extern "C" int PcHook_gate_countdown(int mode)
         return 0;
     HostLog("sitstart", "game mode %d: the countdown runs (the sit-down start)", mode);
     return 1;
+}
+
+/**
+ * Round GS1c: SSX3_SIT_TRACE=1 (a test switch) also logs every race rider at the end of each tick of a countdown
+ * start's get-up and the 30 ticks after GO (pc/hooks.cpp's tick_end; ticks simulated the first time only): its control,
+ * motion and gate states, position (cm), speed (km/h) and lean (its first slewed channel). Read only.
+ * @param game the game module that has just simulated a tick
+ */
+extern "C" void PcSitStartTickEnd(struct cGame* game)
+{
+    (void)game;
+    cAI* ai = Ai();
+    if (!s.trace || !ai || PcRollbackResimulating() || Mode() != kSitCountdown)
+        return;
+    const int ticks = TicksToGo(ai);
+    if (ticks < 0 || (ai->CurrentAIState == AIS_Countdown && ticks > kGetupTicks + 1)
+        || (ai->CurrentAIState == AIS_Race && ai->EventTimerTick > 30))
+        return;
+    for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6; i++) {
+        cRider* r = ai->Riders[i];
+        if (!r || !r->mRiderHandler)
+            continue;
+        const t4Vector& p = r->mPosition;
+        HostLog("sitstart", "trace: after AI tick %d (race tick %d): rider %d control %d motion %d gate %d at (%.2f %.2f "
+                "%.2f) %.3f km/h lean %.4f", ai->AITick - 1, ai->EventTimerTick, i, r->getControlState(),
+                r->getMotionState(), r->mRiderHandler->GateState, (double)p.x, (double)p.y, (double)p.z,
+                (double)(Speed(r) * 0.036f), (double)r->mSlewed[0].cur);
+    }
 }

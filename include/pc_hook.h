@@ -749,7 +749,9 @@ PC_HOOK_DECL(rider_reset, (struct cRider* rider));
 /* Round GS1 (pc/sitstart.cpp; the sit-down start): rider_reset also sits a race rider down at its start (every Free
  * Ride; the courses with no gate of their own) as a Big Challenge's rider sits (cRider::initForMission). gate_sit
  * (cGateControl::doSit, the sitting rider's tick: nonzero, handled: its get-up timed by the countdown, the pad not
- * read), gate_getup (cGateControl::doGetupFromSit: nonzero, handled: the rider held until GO, then pushed off) and
+ * read), gate_getup (cGateControl::doGetupFromSit: nonzero, handled: the descriptor's sit_start 1 holds the rider
+ * until GO, then pushes it off; sit_start 2, round GS1c, pushes it off at its get-up's halfway and hands it its controls
+ * at GO) and
  * gate_countdown (cGFGateState::gainFocus, game modes 4-6, which skip the gate: nonzero, the countdown runs). */
 PC_HOOK_DECL_INT(gate_sit, (struct cRider* rider));
 PC_HOOK_DECL_INT(gate_getup, (struct cRider* rider));
