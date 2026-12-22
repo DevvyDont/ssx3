@@ -52,8 +52,28 @@ The main goal of this project is to decompile the game code to matching source c
   - [ ] Chat
   - [x] Spectators in private lobbies: up to 4 beyond the 6 riders, near-live, with no rating change or match history
     (0.9.6)
-- [ ] **9. Co-op Conquer the Mountain.** Play the career mode online with a friend.
-  *Status: in progress; built and being tested, not in a release yet. Planned for the alpha's 0.10.0.*
+- [ ] **9. Online Conquer the Mountain.** The career mode online, solo or with a friend.
+  *Status: in progress, planned for the alpha's 0.10.0. A tick means built and passing our own tests; none of it is
+  in a release yet.*
+  - [x] An online career kept on the server: money, attributes, gear, medals and progress, apart from your offline
+    saves
+  - [x] The mountain online: free ride, collectibles, Big Challenges, Transport and the lodge's shop
+  - [x] Every career event: Races, Slopestyle, Big Air, Super Pipe, rival challenges and peak runs, with the game's
+    own heats, medals and rewards
+  - [x] Co-op for two, each on their own career: ride together or apart, with collectibles, Big Challenges and
+    medals counting for both
+  - [x] Co-op events as a duo: 2v2v2 Races, one combined Freestyle score, 2v2 against the peak's rivals, and peak
+    runs together
+  - [x] Join and leave as you go: start from a party or drop in on a friend's session with a short load; if one
+    leaves, the other rides on
+  - [x] Your partner on screen: a marker with the distance, notices of what they do, and loading and results screens
+    for two
+  - [x] Career and co-op runs marked on the website's leaderboards, with boards there for career progress
+  - [x] Gear, uber tricks and cheat characters in online matches earned in the online career
+  - [ ] The last co-op fixes: each player's own career messages, and Session points for each rider
+  - [ ] Career runs marked on the game's own Records page
+  - [ ] A load test on the alpha's server
+  - [ ] Play-testing by real players, then the 0.10.0 release
 - [ ] **10. Readability pass 2.** Stricter rules, still byte-identical.
   *Status: planned for the 0.11.0 updates, after 9.*
   - [ ] The original C++ (mangled) symbol names, so the code links as plain C++ with no glue
