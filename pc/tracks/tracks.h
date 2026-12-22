@@ -265,10 +265,20 @@ void PcTracksSunLoad(const char* world);
 void PcTracksSunCommand(int argc, char** argv);
 
 /**
- * Hook tick_input, each AI tick before cAI::update (pc/hooks.cpp, first): the development autopilot
+ * Hook tick_input, each AI tick before cAI::update (pc/hooks.cpp, first): the development autopilot offline
  * (SSX3_TRACK_AUTOPILOT=1) and the reset volumes (a rider inside one resets: cRider::checkForReset, eAR_Scripted).
  */
 void PcTracksTickInput(struct cGame* game);
+
+/**
+ * Round AP1: the development autopilot's pad for an online client (pc/net/netgame.cpp, at the frame's top where it
+ * samples a device pad; once a tick): the input bot's values for slot @p slot's rider while the race is live, so the
+ * client sends them and its tick, the server and the log's re-run ride them. Offline the autopilot writes the device
+ * pad at tick_input instead (PcTracksTickInput); with a session it writes nothing there.
+ * @return 1 when the autopilot holds the pad (@p v: its 24 values), 0 when it is off (a release build ignores
+ *         SSX3_TRACK_AUTOPILOT) or lets go (the rider finished, the race over, a replay)
+ */
+int PcTracksAutopilotPad(struct cGame* game, int slot, float* v);
 
 /**
  * Rider @p rider was put somewhere new by a host-side respawn (pc/net/freeride.cpp's next run from the gate): the

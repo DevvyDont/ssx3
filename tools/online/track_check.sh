@@ -32,10 +32,14 @@
 # server-refused: the server stops before it listens (its FATAL line names the track) and the client never races.
 # --desync N: the client moves its rider N ticks after the start (SSX3_NET_DESYNC=N): passes when that one desync is
 # recovered from a snapshot (no reload) and the race ends as above.
-# --autopilot: the client's rider is driven by the input bot (SSX3_TRACK_AUTOPILOT=1, pc/tracks Autopilot, replayed
-# on re-simulated ticks) instead of the fixed ride (forward, a press every 5 s, no steering): the pad script has no
-# changes then (pc/net/netgame.cpp sends a scripted pad in place of the device pad), so a course whose fixed ride ends
-# off the course still finishes (round TK: Snowdream once its crash bags roll).
+# --autopilot: the client's rider is driven by the input bot (SSX3_TRACK_AUTOPILOT=1, pc/tracks Autopilot; a
+# development build's switch, which a release build ignores) instead of the fixed ride (forward, a press every 5 s, no
+# steering): the pad script has no changes then (a script's pad takes the autopilot's place), so a course whose fixed
+# ride ends off the course still finishes (round TK: Snowdream once its crash bags roll). Round AP1: the client's
+# session samples the autopilot's pad at the frame's top and sends it (pc/net/netgame.cpp AutopilotPad; before, the
+# online rider rode hands off), so a race passes only when the client's autopilot held the pad ("autopilot: holds
+# the pad" in its log) and the client's rider (slot 0's, rider 0) crossed the line by the server's "at the finish"
+# line (a time, not "not across").
 # Exit 0: pass; 1: a check failed; 2: usage. DIR holds the logs (game memory never; no disc data).
 set -u
 . "$(dirname "$0")/../pc/env.sh"   # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
@@ -266,6 +270,13 @@ else
         ms=$(grep -a -o 'match: heats [0-9]*, .*' "$V" | tail -1)
         [ -n "$ms" ] && [ "$mu" = "$ms" ] && [[ "$ms" == *"ended complete"* ]] || fail "match lines: '$ms' / '$mu'"
         echo "match: ${ms:-none}"
+    fi
+    if [ "$AUTOPILOT" = 1 ] && [ "$EVENT" = race ]; then     # round AP1: the autopilot steered the rider home
+        grep -a -q 'SSX3_TRACK_AUTOPILOT: ignored' "$U" && fail "the client ignored the autopilot (a release build)"
+        grep -a -q 'autopilot: holds the pad' "$U" || fail "the client's autopilot never held the pad"
+        fin=$(grep -a -o 'at the finish (race tick [0-9]*; rider: state, time): 0: [a-z ]*, [0-9]*' "$V" | tail -1)
+        [[ "$fin" == *": 0: crossed, "* ]] || fail "the client's rider did not cross the line: '${fin:-no finish line}'"
+        echo "autopilot: rider 0 ${fin##*: 0: }"
     fi
     echo "client: $h; $(grep -a -o 'online: [0-9]* rollbacks[^;]*' "$U" | tail -1 | cut -c1-120)"
     grep -a -h -E "$loaded|resynchronising from" "$V" "$U" | cut -c1-160 | awk '!seen[$0]++'

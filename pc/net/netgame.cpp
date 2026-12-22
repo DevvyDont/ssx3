@@ -29,7 +29,8 @@
 //
 // Options: SSX3_NET_SIM (the conditioner, pc/net/transport.h; cut=MS,cutat=TICK cuts a client's link), SSX3_NET_LOG=N
 // (a statistics line every N ticks), SSX3_NET_PAD=file (tests: a scripted client's pad, pc/net/race's input format, in
-// place of the device; round SM: SSX3_NET_BOT_PAD=file, the same for a server's input bot, every slot it drives),
+// place of the device; round SM: SSX3_NET_BOT_PAD=file, the same for a server's input bot, every slot it drives; round
+// AP1: without a script, SSX3_TRACK_AUTOPILOT=1's pad in place of the device, AutopilotPad: the development autopilot),
 // SSX3_NET_RESUME=file (a client's slot and resume token: written after the accept, read at
 // the start, so a restarted process rejoins), SSX3_NET_SPECTATE=1 (watch), SSX3_NET_CAP=N|adaptive (the prediction
 // cap), SSX3_NET_RING=N (the rollback ring's depth, default 24), SSX3_NET_PUMP=0 (no receive pump), SSX3_NET_SLOT=N
@@ -139,6 +140,7 @@ extern "C" int PcNetGlueInputsLive(struct cGame* game);        // pc/net/netglue
 extern "C" void PcNetGlueDevicePad(float* v);
 extern "C" unsigned long long PcNetGlueHash(struct cGame* game, unsigned int* groups);
 extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v);
+extern "C" int PcTracksAutopilotPad(struct cGame* game, int slot, float* v);   // pc/tracks/race.cpp (round AP1)
 extern "C" int PcNetGlueRiderFinished(struct cGame* game, int rider);
 extern "C" int PcNetGlueRiderSlow(struct cGame* game, int rider, float limit);   // round R1
 extern "C" void PcNetGluePerturb(struct cGame* game, int rider);
@@ -672,6 +674,27 @@ void ScriptedPad(int slot, int tick, float* v)
         sPadNext++;
     }
     memcpy(v, sPadNow, sizeof sPadNow);
+}
+
+/**
+ * Round AP1: the development autopilot's pad (SSX3_TRACK_AUTOPILOT, pc/tracks/race.cpp; a release build ignores it) for
+ * this client's slot @p slot at tick @p tick, in place of the device pad: the input bot reads the state as the frame
+ * finds it (the newest tick, predicted), as a player reads the picture, and its pad is the tick's sample, sent and
+ * logged as any. Asked once a tick (the bot's counters count ticks; a frame that ran no tick asks again for the same
+ * tick: the same pad). @return 1 when the autopilot holds the pad (@p v: its values), 0 when off or let go
+ */
+int AutopilotPad(struct cGame* game, int slot, int tick, float* v)
+{
+    static int sTick = -1, sHeld;
+    static float sV[kNetButtons];
+    if (tick != sTick) {
+        sTick = tick;
+        sHeld = PcTracksAutopilotPad(game, slot, sV);
+    }
+    if (sHeld) {
+        memcpy(v, sV, sizeof sV);
+    }
+    return sHeld;
 }
 
 /** Feeds the quantised pad @p p to slot @p slot's tick @p tick of the race's input timeline. */
@@ -2963,7 +2986,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
                 PcNetGlueDevicePad(dev);
                 if (sPadEv) {
                     ScriptedPad(c->acc.slot, t, v);
-                } else {
+                } else if (!AutopilotPad(game, c->acc.slot, t, v)) {    // round AP1: the autopilot's, if it drives
                     memcpy(v, dev, sizeof v);
                 }
                 if (PcNetPauseNeutral(dev, kNetButtons)) {

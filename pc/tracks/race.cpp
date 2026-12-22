@@ -65,7 +65,11 @@
 //    pad comes from pc/net's input bot (PcNetGlueBot: the stick toward the AI path ahead, tuck, a jump when slow) in a
 //    descriptor race (SSX3_RACE: the bot's values become the device pad that pc/net/race.cpp samples). Off by default;
 //    it never runs in a retail path. It lets go of the pad once the rider has finished, the race is over or a replay
-//    plays (round FR1), so a pad script (or no input) drives the results and their replay.
+//    plays (round FR1), so a pad script (or no input) drives the results and their replay. Round AP1: online the
+//    client's session takes the autopilot's pad at the frame's top, where it samples a device pad
+//    (PcTracksAutopilotPad, pc/net/netgame.cpp), so the client sends it, the server logs it and the rider steers; the
+//    tick itself then writes nothing. A release build (SSX3_RELEASE_BUILD: --clean, --build-id) ignores the switch,
+//    so a player's exe never rides a bot's run onto the boards.
 #include <stdio.h>
 #include <string.h>
 
@@ -116,6 +120,7 @@
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" void* malloc(unsigned long size);
 extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v);   // pc/net/netglue.cpp
+extern "C" int PcNetSessionOn(void);                                    // pc/net/netgame.cpp (round AP1)
 extern "C" void cAirPredictor_startLaunchIntoAir(void* self, void* pos, void* vel, float gravity);
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern cGraphicsMan* sTrkGrMan __asm__("GrMan");
@@ -934,29 +939,73 @@ const int kAutopilotRing = 256;                 ///< ticks kept (deeper than any
 AutopilotTick sAutopilotRing[kAutopilotRing];
 
 /**
- * The autopilot: the local human's pad from the input bot, as the device pad (SSX3_TRACK_AUTOPILOT=1). It holds the
- * pad only while the race is live: once the rider has finished (the bot releases it), the race is over (AIS_EndRace,
- * cAI::isRaceFinished) or a replay plays or has played (cReplay::State 1-9, 13, 14: the results' background replay),
- * it writes nothing, so the device pad (a pad script, or no input) drives the results (round FR1). The replay plays
- * its recorded input either way (it leaves the race's path with or without the autopilot: docs/online/RACE.md,
- * section 12).
+ * Whether the autopilot is on: SSX3_TRACK_AUTOPILOT=1, read once (with the ring's reset). Round AP1: a release build
+ * (SSX3_RELEASE_BUILD, host_build.py --clean or --build-id) ignores it: the switch is a development build's.
  */
-void Autopilot(cGame* game)
+int AutopilotOn()
 {
     if (!sRace.autopilotRead) {
         const char* e = getenv("SSX3_TRACK_AUTOPILOT");
-        sRace.autopilot = e && !strcmp(e, "1");
         sRace.autopilotRead = 1;
         for (int k = 0; k < kAutopilotRing; k++)
             sAutopilotRing[k].tick = -1;
+#ifdef SSX3_RELEASE_BUILD
+        sRace.autopilot = 0;
+        if (e && *e)
+            HostLog("tracks", "SSX3_TRACK_AUTOPILOT: ignored (a release build; the test switch is a development "
+                    "build's)");
+#else
+        sRace.autopilot = e && !strcmp(e, "1");
         if (sRace.autopilot)
             HostLog("tracks", "SSX3_TRACK_AUTOPILOT: the input bot drives player 1 (a test switch)");
+#endif
     }
+    return sRace.autopilot;
+}
+
+/**
+ * The autopilot's pad for slot @p slot's rider (game->AI->Players[slot], present) from the state as it is: the input
+ * bot's values while the race is live; none once the rider has finished (the bot releases it), the race is over
+ * (AIS_EndRace, cAI::isRaceFinished) or a replay plays or has played (cReplay::State 1-9, 13, 14: the results'
+ * background replay), so the device pad (a pad script, or no input) drives the results (round FR1). The replay plays
+ * its recorded input either way (it leaves the race's path with or without the autopilot: docs/online/RACE.md,
+ * section 12). Its takes and let-gos are logged.
+ * @return 1 when it holds the pad (@p v: its 24 values), 0 when it lets go
+ */
+int AutopilotDrive(cGame* game, int slot, float* v)
+{
+    const int replay = game->Replay ? game->Replay->State : 0;
+    const bool replayed = (replay > 0 && replay < 10) || replay == 13 || replay == 14;
+    if (replayed || game->AI->CurrentAIState == AIS_EndRace || game->AI->isRaceFinished() ||
+        !PcNetGlueBot(game, static_cast<cRider*>(game->AI->Players[slot])->mAIIndex, v)) {
+        if (sRace.autopilotHeld)
+            HostLog("tracks", "autopilot: lets go of the pad at AI tick %d (AI state %d, replay state %d)",
+                    game->AI->AITick, game->AI->CurrentAIState, replay);
+        sRace.autopilotHeld = 0;
+        return 0;
+    }
+    if (!sRace.autopilotHeld)
+        HostLog("tracks", "autopilot: holds the pad from AI tick %d (replay state %d)", game->AI->AITick, replay);
+    sRace.autopilotHeld = 1;
+    return 1;
+}
+
+/**
+ * The autopilot offline (hook tick_input): the local human's pad from the input bot, as the device pad
+ * (SSX3_TRACK_AUTOPILOT=1), which pc/net/race.cpp samples next (AutopilotDrive says when it holds it). Round AP1:
+ * with a net session (a client, a server, a replay viewer) the tick writes nothing: a client's session took the
+ * autopilot's pad at the frame's top (PcTracksAutopilotPad) and its tick runs on that input, as on the server and in
+ * the log's re-run; a re-simulated tick takes it from the race's input timeline.
+ */
+void Autopilot(cGame* game)
+{
+    if (!AutopilotOn() || PcNetSessionOn())
+        return;
     cInputPad* dev = SSXApp ? SSXApp->InputPads[0] : 0;
     // round MR2: the local slot's player (SSX3_RACE_SLOT); Players[0] is slot 0's: it steered another slot's rider
     const int local = PcRaceLocalSlot() > 0 && game->AI && PcRaceLocalSlot() < game->AI->NumberOfPlayersAllocated
                           ? PcRaceLocalSlot() : 0;
-    if (!sRace.autopilot || !dev || !game->AI || !game->AI->Players[local])
+    if (!dev || !game->AI || !game->AI->Players[local])
         return;
     // The input bot keeps counters of its own (pc/net/netglue.cpp: the server's, which never rolls back), so a
     // re-simulated tick replays the pad its first run drove, as a recorded human pad is replayed; computed again,
@@ -972,20 +1021,9 @@ void Autopilot(cGame* game)
     }
     rec.tick = tick;
     rec.held = 0;
-    const int replay = game->Replay ? game->Replay->State : 0;
     float v[24];
-    const bool replayed = (replay > 0 && replay < 10) || replay == 13 || replay == 14;
-    if (replayed || game->AI->CurrentAIState == AIS_EndRace || game->AI->isRaceFinished() ||
-        !PcNetGlueBot(game, static_cast<cRider*>(game->AI->Players[local])->mAIIndex, v)) {
-        if (sRace.autopilotHeld)
-            HostLog("tracks", "autopilot: lets go of the pad at AI tick %d (AI state %d, replay state %d)",
-                    game->AI->AITick, game->AI->CurrentAIState, replay);
-        sRace.autopilotHeld = 0;
+    if (!AutopilotDrive(game, local, v))
         return;
-    }
-    if (!sRace.autopilotHeld)
-        HostLog("tracks", "autopilot: holds the pad from AI tick %d (replay state %d)", game->AI->AITick, replay);
-    sRace.autopilotHeld = 1;
     rec.held = 1;
     for (int k = 0; k < 24; k++)
         rec.v[k] = v[k];
@@ -2420,6 +2458,14 @@ extern "C" void PcTracksTickInput(struct cGame* game)
         }
     }
     PcTracksMachinesForcesDone(game);   // round OM5: a Boost node no rider touched and out of time dies
+}
+
+extern "C" int PcTracksAutopilotPad(struct cGame* game, int slot, float* v)
+{
+    if (!AutopilotOn() || !game || !game->AI || slot < 0 || slot >= game->AI->NumberOfPlayersAllocated
+        || !game->AI->Players[slot])
+        return 0;
+    return AutopilotDrive(game, slot, v);
 }
 
 /**

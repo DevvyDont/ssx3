@@ -45,12 +45,11 @@ Python's standard library only; run it with -I.
 
 Tampering for tests (round K3c, docs/online/HUB.md 77): a race reads the left stick (pad values 20-23) and the buttons,
 not the right stick (16-19: a value held there 2,000 ticks, even 255, re-runs equal, in a race and in a career event
-alike), so change a value the rider reads, in a tick it rides (after the gate, before its finish). And make the log
-with scripted input (the client's SSX3_NET_PAD, as release_race.sh's ride), not the development autopilot
-(SSX3_TRACK_AUTOPILOT): an online client samples its pad at the frame's start (the device pad as cSSXApp::preUpdate
-left it), before the autopilot writes it at tick_input, and the next preUpdate samples the device again, so an
-autopilot client sends neutral pads and its rider rides hands off; its log's slot holds no pressed value (--info's
-"pressed" count), and a tamper there adds input to a rider that had none rather than changing what the player did.
+alike), so change a value the rider reads, in a tick it rides (after the gate, before its finish). Make the log with
+input the rider took: scripted input (the client's SSX3_NET_PAD, as release_race.sh's ride: the same input every run)
+or, since round AP1, the development autopilot (SSX3_TRACK_AUTOPILOT, a development build's switch: the client sends
+the input bot's pad, so its slot's --info "pressed" count is the ride's). Before AP1 an autopilot client sent neutral
+pads (its rider rode hands off), and a tamper there added input to a rider that had none.
 """
 import argparse
 import os

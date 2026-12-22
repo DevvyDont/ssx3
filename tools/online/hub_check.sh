@@ -174,7 +174,9 @@
 # The exe must be 0.9.0 or later (the stub refuses a ranked search from an older build, 426): before tools/pc/VERSION
 # says so, build the test exe with host_build.py --build-id 0.9.0-alpha.dev+<fork8> (round R5C: build metadata of 8
 # hex digits, as host_build.py's own ids; the stub reads a race server's ids from its exe in that form, and with
-# "+test" it took every backcountry race's clients for another build: the gate's own start, no drop-in).
+# "+test" it took every backcountry race's clients for another build: the gate's own start, no drop-in). Round AP1:
+# tools/pc/VERSION is past 0.9.0, so a development build passes; a --build-id build is a release build, which ignores
+# the autopilot that the default Quick Match's track vote rides (below).
 set -u
 . "$(dirname "$0")/../pc/env.sh"   # FORK, WS, DEPS, HARNESS, iso_path (tools/pc/env.sh)
 PACKS= BOTTRACKS= BOTFIX= RANKED= BOTH=0 PICKS=0
@@ -296,7 +298,10 @@ extra_env() {
 
 # autopilot (round P94): the vote's race rides any course of the pool, and the fixed ride (forward, a jump every 5 s,
 # no steering) is slow on some (Intimidator: not across in race 1's 420 s): a client's rider by the input bot
-# instead (SSX3_TRACK_AUTOPILOT, pc/tracks Autopilot: it writes the device pad, so no SSX3_NET_PAD), env.bat lines
+# instead (SSX3_TRACK_AUTOPILOT, pc/tracks Autopilot; no SSX3_NET_PAD, whose script would take its place), env.bat
+# lines. Round AP1: the client's session sends the autopilot's pad (before, the rider rode hands off online), and
+# check_vote_band wants race 1's two humans across the line; a development build's switch (a release build, --clean or
+# --build-id, ignores it: the check says so)
 autopilot() {
     printf 'set "SSX3_NET_PAD="\r\nset "SSX3_TRACK_AUTOPILOT=1"\r\n'
 }
@@ -756,6 +761,21 @@ if tv:
             ok.append(f"lobby {lb.group(1)} went again with both (vote {again.group(1)})")
         if not re.search(r"ui: vote update: .*; yours 0;", partner) or "ui: match lobby: Go again" not in partner:
             bad.append("the partner's screens: no vote on its first card or no Go again")
+        # round AP1: both clients' autopilot drove (its pad reaches the session), and race 1's humans (riders 0 and 1)
+        # crossed the line: finish times, not "not across"
+        for who, text in (("you", you), ("the partner", partner)):
+            if "SSX3_TRACK_AUTOPILOT: ignored" in text:
+                bad.append(f"{who}: the autopilot ignored (a release build: run a development build)")
+            elif "autopilot: holds the pad" not in text:
+                bad.append(f"{who}: the autopilot never held the pad")
+        logs = sorted(glob.glob(os.path.join(r, f"race{mid}_*.server.log")))
+        fin = re.findall(r"at the finish \(race tick \d+; rider: state, time\): (.*)",
+                         open(logs[0], errors="replace").read()) if logs else []
+        rows = dict(re.findall(r"(\d+): (crossed, \d+|not across[^;]*)", fin[-1])) if fin else {}
+        if not all(rows.get(k, "").startswith("crossed") for k in ("0", "1")):
+            bad.append(f"race {mid}: the humans not across ({'; '.join(f'{k}: {rows.get(k)}' for k in '01')})")
+        else:
+            ok.append(f"race {mid}: the humans across at {rows['0'][9:]} and {rows['1'][9:]}")
 if band:
     m = re.search(r"race (\d+): replay ([A-Z0-9]{4}-[A-Z0-9]{4}): ", stub)
     shown = re.findall(r"ui: lobby: last match's replay ([A-Z0-9-]+): watchable", you)
