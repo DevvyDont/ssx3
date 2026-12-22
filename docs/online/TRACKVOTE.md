@@ -53,7 +53,9 @@ Junction always Super Pipe. So for Jam and Showoff the ballot is a track select,
 | Showoff | as Jam, without the marathons |
 
 - **Track Packs:** a pack's course is in the pool when every human in the match has that pack in the same conversion
-  (the hub knows: `pack_need`). There is no setting: the pool is everything the match can ride.
+  (the hub knows: `pack_need`). There is no setting: the pool is everything the match can ride. *(Rounds BC1, BC1b: each
+  under its kind's event: both Untracked with the backcountry peaks, Trick Tutorial with Big Air; the rest race courses
+  and Slopestyle.)*
 - **The events a match can draw** are the ones every rider ticked in Matchmaking's Trick events (Slopestyle, Big
   Air, Super Pipe; Slopestyle now includes the backcountry). So Jam and Showoff no longer queue per event. Each format
   is one queue, and two riders match when their ticked events overlap (section 9).

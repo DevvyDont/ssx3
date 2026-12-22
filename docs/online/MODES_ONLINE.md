@@ -3716,18 +3716,20 @@ SSX (2000) converter's: tracks/OG.md 37.
   on 14-16 only, one point for all anywhere else; Tricky's centred lanes hid it. `PcTracksStartLane` names them now.
 
 **The starts under `sit_start 2`** (the riders sit, the push at AI tick 131, control at 180, GO! drawn from 181; offline
-lockstep, `SSX3_SIT_TRACE`, no pad; every rider sits from the first frame, none bails or lands before GO):
+lockstep, `SSX3_SIT_TRACE`, no pad; every rider sits from the first frame, none lands before GO). *(Round BC1b: SSX
+(2000)'s two rows are as BC1 built them; its riders 0, 2, 3 and 5 then landed bent over on their hands. 29.7 has the
+cause, the fix and today's numbers.)*
 
 | Start | At GO (tick 180) | Then |
 |---|---|---|
 | Trick Tutorial, Big Air, 2 and 6 riders | 54-55 km/h on the snow, 9.3 m rolled | on the snow; the nearest two 180 cm apart |
 | Tricky's Untracked, the trick event, 2 and 6 | 46-48 km/h on the snow | on the snow; 99 cm (ghosts) |
 | Tricky's Untracked, Race, 2 and 6 (and the rival race) | 43-44 km/h, in a hop off the hold's edge (0.2 s, 0.4 m) with control | down again at ticks 185-189 at 43 km/h, no bail; then the hold's end, a jump of its own |
-| SSX (2000)'s Untracked, front row (2-6 riders) | 49-58 km/h, in the air with control | over the edge at ticks 132-139, landing at 197-206 (0.3-0.4 s after GO), a fall of 11 m along the slope, no bail |
+| SSX (2000)'s Untracked, front row (2-6 riders) | 49-58 km/h, in the air with control | over the edge at ticks 132-139, landing at 197-206 (0.3-0.4 s after GO), a fall of 11 m along the slope |
 | ... back row (4-6 riders) | 24 km/h, still in the hold with control | over the edge at 182-185, landing at 248-251, 0.8 s after the front row |
 
-SSX (2000)'s Untracked so looks like SSX 3's own drop-in: out of an aircraft, GO! in the air. It keeps `sit_start 2` as
-every course (no value of its own); the user's to judge (the strips of the round's review folder).
+SSX (2000)'s Untracked so looks like SSX 3's own drop-in: out of an aircraft, GO! in the air. It keeps `sit_start 2`'s
+ticks as every course, with a direction of its own (29.7); the user's to judge (the strips of the review folder).
 
 **Every heat and a Restart start as heat 1** (pc/sitstart.cpp `FreshGround`): round GS1c had seen a later heat's push
 leave the riders at 15.7 km/h, not 20.6. The rider's front was right; the ground motion's gain of focus took the push for
@@ -3788,3 +3790,84 @@ loopback, 35-85 ms and 8 ms jitter, the autopilot, or a pad script with a jump a
   heat; the same at Crow's Nest on main (0.9.10 has it). The heat standings, still the UI's current state there and
   being created again (mode 3), were not retired by the pre-event's push, so what lay over them never got a screen.
   `StandingsRetire` retires them. After it: both heats the player's, Crow's Nest and Trick Tutorial.
+
+### 29.7 Round BC1b: SSX (2000)'s landing, the computer's first punch, the bot in the hollow (2026-12-22)
+
+**The landing.** BC1's strips showed a rider of the front row land, bend over sideways onto the hands with the board on
+edge and slide so for a second. BC1 had counted wipeouts only (none) and missed it. The game calls it a **medium
+landing** (`kAID_LandMedium`, tAIAnimID 62): `cAirMotion::chooseLandAnim` grades a landing by its speed into the snow,
+normal below 1,250 cm/s, medium from there, hard from 2,222. It is no wipeout and costs no speed of its own (a normal
+landing takes the same share, about 15 %, and the player steers in both); it shows for 61 ticks (1.0 s) against 51.
+
+| Slot (row) | BC1: into the snow, landing | Now |
+|---|---|---|
+| 0 (front, left) | 1,243-1,268, medium | 1,196-1,204, normal |
+| 1 (front, right) | 1,086-1,099, normal | 1,071-1,079, normal |
+| 2 (front, middle) | 1,259-1,268, medium | 1,125-1,133, normal |
+| 3 (back, left) | 1,279-1,304, medium | 1,062-1,079, normal |
+| 4 (back, right) | 1,200-1,223, normal | 1,049-1,067, normal |
+| 5 (back, middle) | 1,249-1,275, medium | 1,038-1,053, normal |
+
+*(cm/s; ten casts, every character in every slot, Race and Jam, no pad: 78 of 120 landings medium before, 0 of 120 now.
+Stick up from the first tick: at most 1,212. With 5 computers: at most 1,215.)*
+
+- **The cause** is the slope they land on, not the get-up, a yaw or the board (upright on the snow's normal, 0.99 and
+  up; the front within 20 degrees of the travel). The hold is about 11 m over the landing; to its right the snow is
+  steeper. Along the course's own lanes (lane 0 faces 20 degrees left, lane 1 12 right, the back row their mean, 4 left)
+  slots 0, 2, 3 and 5 met 39-41 degrees of slope, just over the grade. The push's speed does not help: from 300 to 1,400
+  cm/s the hardest of the six stays over 1,250.
+- **The fix** (pc/sitstart.cpp `kFacings`, `PcSitStartFacing`): on this course, under `sit_start 2`, every rider faces
+  14 degrees right of the hold's opening (0.25, 0.97) and lands on 41-52 degrees. The same push, the same ticks (131,
+  180). It covers every start in the hold: the online Race, Jam and Showoff, Track Packs, Multi Play and Free Ride.
+- **Free Ride** on the course had the same landing for rider 0 (1,255); now 1,203. `sit_start 1` had it too (riders 3 and
+  5 of 6; rider 0 at 1,246) and keeps it, for 0.9.10's logs: 0.9.9's and 0.9.10's Free Ride logs MATCH.
+- **The other starts:** Tricky's Untracked, Race: a hop of 0.3-0.4 m at the hold's edge, a normal landing (302-360) at
+  ticks 185-189. *Its cliff further on, 50-55 m, lands at 1,393-1,565 (medium) at ticks 352-412: the course's own drop,
+  which every ride down it takes, Free Ride too; not changed.* The trick event and Trick Tutorial start on the snow: no
+  fall.
+
+**The computer's first punch.** With computers in the race, Tricky's Untracked had riders knocked down half a second
+after GO. A computer punches a rider it dislikes within 200 cm at its side, once 120 ticks have passed since its last
+punch, and the game counts those from the start's reset: over before GO. SSX 3's backcountry gate stands its riders 250
+cm apart; these stand 113-120 (107 on SSX (2000)'s). Under `sit_start 2` the wait now runs from GO.
+
+| Race, 10 casts each | Knocked down within 3 s of GO, before | Now |
+|---|---|---|
+| Tricky's Untracked, 1 human + 5 AI / 2 + 4 | 20 / 14 | 2 / 1 |
+| SSX (2000)'s Untracked, 1 + 5 / 2 + 4 | 8 / 5 | 1 / 0 |
+| Happiness, Ruthless, The Throne; Garibaldi, Tokyo Megaplex | 0 | - |
+| Mesa Blanca, Snow Dream (SSX (2000)'s); Snow Jam, Metro-City | 1, 2; 4, 3 | - |
+
+**The bot in the hollow.** Tricky's Untracked dips a third of the way down (about x 81,000, y 15,000, z -70,700; 74 s
+after GO) and climbs 8-10 m out. The input bot (`PcNetGlueBot`: the server's for a dropped player, and the tests'
+autopilot) rides at its tuck's 80 km/h without boost; on some lines the climb's foot takes half its speed, it stops a
+metre under the top and slides back. In the hollow it never has the run-up, and its way out, ten seconds along the fall
+line, leads to the bottom again. *(BC1's stuck riders were these; its logs were gone, so the round reproduced them.)*
+
+- **It matters:** a Race ends when every human's rider has crossed, a dropped player's too. Two 6-player races whose
+  players 2-6 dropped at race tick 450: in each one bot-driven rider stayed in the hollow; in the first the one player
+  left was home at 13,746 and the race was still open at 34,920, 5.9 minutes on (the hub ends a race server after 12
+  minutes a heat).
+- **The fix** (`PcNetGlueBot`): while the rider stays stuck (no 30 m down the course since), each further ten seconds
+  try another way: to the right of its path ahead, the left, back, on. The hollow's way out is to the south. It is the
+  bot's pad only: a kept log replays the pads it holds, and a player's client sees it as any input.
+- *Two dropped-player races again with it:* one rider went into the hollow in each and came out after 73 s and 2 min;
+  both races finished, at 18,943 and 21,258.
+- *Offline, the bot on each slot in turn, 6 casts, to race tick 15,000:* before, 5 of 36 riders were still in the
+  hollow; now none, the longest 70 s. Every rider that was never stuck rides the same to the tick, and so does the bot
+  on slots 0 and 3 of 26 other courses (SSX 3's races and backcountry, both packs) but one: **on Tricky's Aloha Ice Jam
+  slot 0's rider loops through resets near the top** (x 21,900, y -2,100, z 39,500, from race tick 1,560 to the end),
+  with the old bot and the new. Not looked at further (TODO.md (private notes)).
+
+**Tests** (Linux -O2 unless said):
+
+| Run | Result |
+|---|---|
+| `sit_start 1` against BC1's build | identical, every state hash: SSX (2000)'s Race (6; 2 + 4 AI) and Free Ride, Tricky's Race (2 + 4 AI) and Jam (2 heats), 3,000-6,000 ticks |
+| Other courses, and the other starts of `sit_start 2` | Garibaldi's, Mesa Blanca's and Happiness's Race identical; Tricky's Untracked and the Tutorial without computers: every position identical (the hash holds the punch's tick) |
+| Old logs in the viewer | 0.9.9's Free Ride on both Untracked and 0.9.10's on Tricky's: MATCH |
+| Rollback sync test (K 8, every 2nd tick mispredicted) | 0 failures: SSX (2000)'s Race (6; 1 + 5 AI), Tricky's (2 + 4 AI) 6,171 rollbacks each; its Free Ride 2,991; Big Air 1,671 |
+| Windows -O2 = Linux -O2 | identical: SSX (2000)'s Race (6; 1 + 5 AI), Jam, Free Ride; Tricky's Race with AI |
+| Matchmaking, 2 clients, Big Air ticked (the draw steered) | the pool: Crow's Nest, Launch Time, Much-2-Much, Trick Tutorial; the Tutorial's Jam and Showoff voted, ridden (2 heats) and rated, 130 and 127 hashes, 0 bad |
+| Through the hub | SSX (2000)'s Race with 6 (594 hashes each) and with 2 + 4 AI (554), its Jam with 3 (616); Tricky's Race with 2 (478, 494) and with 6 (499); the two dropped-player races (631, 708): 0 bad, all to their results; the kept logs MATCH |
+| Gates | determinism audit, trap, ODR, ctor order (-O2, -O0) OK; pun, offset, abi, fmt, override at baseline; classic identical at -O2 and -O0; net_selftest PASSED, none skipped; the hub's self-test OK |

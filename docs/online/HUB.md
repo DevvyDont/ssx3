@@ -5941,9 +5941,11 @@ flag) is in CTM3_TECH.md 11, K14's notes; two of its parts reach the hub:
   keep "". Recorded races' tracks carry it too (`track_json`), and the race page reads "Backcountry · Race" (the
   website's one change: `AdminText.Event`).
 - **Matchmaking's vote:** both Untracked are in the pools SSX 3's backcountry is in (Race, and the Slopestyle tick), for
-  riders who all have the course, as every pack course. Trick Tutorial is left out: Big Air's pool stays SSX 3's courses.
-- **Collector** (RANKED.md 5.5: a run on every board of the packs you have) needs the five new boards too: a rider who
-  owns it loses it at the next event until they have ridden them. *(Not changed; the user's call.)*
+  riders who all have the course, as every pack course. Trick Tutorial is in Jam's and Showoff's under the Big Air tick,
+  as SSX 3's three (round BC1b; BC1 had left it out).
+- **Collector** (RANKED.md 5.5) stays once earned: new boards no longer take it from a rider who has it (round BC1b;
+  BC1's five would have). A rider who has not earned it needs a run on every board of the packs they have, the new ones
+  too.
 
 ### 88.2 Older clients (0.9.8 - 0.9.10)
 
@@ -5961,4 +5963,5 @@ flag) is in CTM3_TECH.md 11, K14's notes; two of its parts reach the hub:
 `packs_kinds_self_test` (in the packs' self-test; the made-up pack set now has both Untracked and the Tutorial as the
 converter writes them): the twin table, the mark and the feature in the game's sources; each mode's event; what runs and
 what is refused; the defaults; an older client's catalogue, mark, refusals and its Free Ride start; the descriptors; the
-boards; the vote's pools; an older race server's catalogue. The races through the hub: MODES_ONLINE.md 29.6.
+boards; the vote's pools (the Tutorial's match too); an older race server's catalogue. Collector's rule: the packs'
+self-test. The races through the hub: MODES_ONLINE.md 29.6.

@@ -288,6 +288,11 @@ rider already rolls during the countdown, with the player's full control exactly
   2. A build before GS1c refuses `sit_start 2` (0.9.10: "sit_start 2 (0-1)"). SSX3_SIT_START=1 (a test switch) gives
   GS1's start in a race from the menus and in a descriptor made on that machine; SSX3_SIT_TRACE=1 now also logs every
   countdown rider each tick from its get-up to 30 ticks after GO (pc/hooks.cpp tick_end; read only).
+- *Round BC1b (2026-12-22), `sit_start 2` only* (online/MODES_ONLINE.md 29.7): on SSX (2000)'s Untracked the riders face
+  14 degrees right of the hold's opening (`kFacings`), where the fall ends in a normal landing, not a medium one (over
+  1,250 cm/s into the snow: the rider bent over on the hands for a second); Free Ride too. The computer's riders throw
+  their first punch 120 ticks after GO, not from GO on. SSX3_SIT_TRACE=1 logs 4 s after GO now, with the animation, the
+  landing's speed into the snow and the board's angles, and a Free Ride's start too.
 - *Measured on the logs* (REPLAYS.md 19): a 0.9.10 online Jam on Untracked (`sit_start 1`, 2 clients) re-runs on GS1c
   to MATCH (544 motion and state hashes, 0 differ; the same log set to `sit_start 2`: MISMATCH at tick 150, the first
   hash after the push); GS1c's own online Jam (`sit_start 2`, 2 clients, 0 bad hashes on each) to MATCH (592; set to

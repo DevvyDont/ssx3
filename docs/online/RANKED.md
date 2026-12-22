@@ -588,7 +588,8 @@ only with the user's say).
     Legend (75), Summit (100);
   - by play: Century (100 finished events), Thousand Club (1,000), Podium Regular (50 podiums), Freerider (10 h of
     Free Ride with others), Mountain Guide (a finished run on every SSX 3 board), Collector (a finished run on every
-    Track Packs board the rider has, at least one: v2), Peak to Peak (the All Peak Race finished), Record Holder (held
+    Track Packs board the rider has, at least one: v2; kept once earned, also when new boards come: round BC1b), Peak to
+    Peak (the All Peak Race finished), Record Holder (held
     a #1 on a board with 5 or more riders on it: v2, since with three riders it was nearly automatic), Showoff (25
     Showoff wins), Jam Session (50 Jams), Heat Seeker (every heat of a 3-heat match won);
   - by rank, given at the season's close (3.5): "<tier> Racer" / "<tier> Showoff" for the season's peak tier ("Gold
@@ -1348,9 +1349,9 @@ finding: SSX 3 rides an untouched rider down the course, so the idle rule catche
   epoch closes it and opens its own (3.5's default, `new`). R2's `--ranked-season` will choose.
 - **The profile's ranks in R1:** each ladder `locked` below level 5 (the alpha season's gate), else `unranked`; the
   numbers null until R2. A banned rider's `ranked` is null.
-- **Unlocks:** Collector counts the boards of the Track Packs tracks the client reports (PUT /v1/me/tracks) and is
-  kept when the hub doesn't know them; Record Holder and Alpha Tester stay once earned at a live award (a rebuild or
-  a void derives Record Holder again from the boards).
+- **Unlocks:** Collector is earned on the boards of the Track Packs tracks the client reports (PUT /v1/me/tracks), and
+  stays once earned (round BC1b: before, new boards took it away at the next event); Record Holder and Alpha Tester
+  stay once earned at a live award (a rebuild or a void derives Record Holder again from the boards).
 - **Known approximations:** a later heat's countdown (about 3 s) counts as riding (race ticks run through it); the
   rider's own Free Ride minutes before the riding line are the race's length less 30 s.
 - **Rollback:** an 0.8.x hub on a schema-3 file can't record races (its inserts into race_riders and race_heats are

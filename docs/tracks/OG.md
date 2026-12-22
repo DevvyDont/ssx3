@@ -3112,6 +3112,7 @@ its yaw at pitch 5 and at 60, fov 75. Frames and sheets stay local.)*
   66,000 (660 s), unused by the game itself; the port's event runs SSX 3's 300 s (MODES_ONLINE.md 29.2).
 - **The start** (6): lanes 0 and 1 stand on the floor of an aircraft's hold, 6 m over the snow and 0.3-0.7 m from its
   opening; lanes 2-5 are outside it on the snow's height (3 and 4 face back). So a 1v1 takes lanes 0 and 1, and more
-  riders stand between and behind them (MODES_ONLINE.md 29.3).
+  riders stand between and behind them (MODES_ONLINE.md 29.3). Round BC1b: all of them, Free Ride's too, face 14
+  degrees right of the opening, onto the steeper snow (29.7).
 - **The computers:** 5 of 5 reach the finish in four races (seeds 1-4), 16,000-23,700 race ticks (4:24 - 6:32 from GO);
   the autopilot in about 19,000.
