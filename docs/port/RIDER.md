@@ -196,7 +196,8 @@ input bot (pc/net/netglue.cpp PcNetGlueBot: the race server's stand-in for an ab
 holds the stick up while its rider waits at a Free Ride's sit (PcSitStartWaiting), so an absent player's rider gets
 up at once and rides as before; it stays hands-off at a gate and at the career's Big Challenge sit.
 
-**The countdown start, timed.** The countdown is the race's: 180 ticks, the beeps 3 / 2 / 1 at its ticks 0, 60
+**The countdown start, timed** (GS1's, kept as the descriptor's `sit_start 1`; round GS1c's below is `sit_start 2`,
+what new races run). The countdown is the race's: 180 ticks, the beeps 3 / 2 / 1 at its ticks 0, 60
 and 120, the riders let go (AIS_Race) on tick 180. The gate state's update sends the HUD its GO event at the start of
 tick 180's frame and the HUD first draws GO! in tick 181's frame (measured: one software frame per tick, frame 2979
 of the clip run, the frame after tick 181's update). So each rider's get-up starts on tick 78 (102 ticks before the
@@ -234,6 +235,68 @@ still applies only where `Mode` says. A build before GS1b refuses the key, as it
 Each race's load logs `load: the starts: ...`, and a race the start would have had logs `the old start (the race's
 descriptor has no sit_start ...)` once.
 
+**The countdown start's roll (round GS1c, 2026-12-22; `sit_start 2`).** The user watched GS1's clips: Free Ride's
+start is right as it is; the countdown's was awkward (the rider held still through its whole get-up, pushed off only
+at GO). The user's ask: a bit of forward momentum as the rider stands up, the way Free Ride's get-up pushes off, so the
+rider already rolls during the countdown, with the player's full control exactly at GO. pc/sitstart.cpp RollingGetup:
+
+- *The get-up* is GS1's: from tick 78, its 104 steps fitted to end on tick 181, GO!'s first frame (kept: the push then
+  falls where Free Ride's does, below).
+- *The push*, as the game's doGetupFromSit pushes in Free Ride: once a tick's control pass sees more than half of the
+  get-up played, the rider gets 555.56 cm/s along its front and MS_Ground. Counted on the race clock (kPushTicks: 49
+  ticks before the let-go), so every rider, human or AI, is pushed on the same tick: **tick 131**, 11 ticks after
+  the "1" beep, at the get-up's 0.883 of 1.733 s (Free Ride's own push measured 0.883 s too).
+- *The roll*: the rider stays in the gate control (CS_Gate, kGS_GetupFromSit) with the get-up's crouch and no brake.
+  Nothing reads the pad there: the gate command's one axis (the push forward) is ignored by the hook, and the cruise
+  command, which holds the steering, jump, tuck, boost, tricks and reset, is only built in CS_Cruise. The AI's
+  command is the same gate command, so it rides no line either. Measured: the face and shoulder buttons and the stick
+  held from tick about 50 through GO (cross, square, circle, triangle, L1, R1, L2, R2, stick up-left) give the same
+  riders' states, tick by tick to tick 180, as no input at all.
+- *The controls at GO*: on the let-go tick (180) the hook hands the rider over as the game's get-up does at its end
+  (CS_Cruise, or CS_NaturalAir in the air; the gate state back to the gate rock), so the cruise control reads the
+  pad from **tick 181**, the frame that first shows GO!: the first frame with GO! on screen is the first that can show
+  the player's input (the held cross put the rider in CS_Prewind on tick 181; the AI rival leaned from tick 181).
+  Before, cruise was set on tick 182 and read the pad from tick 183. Tick 181 rather than 180: the player sees GO!
+  drawn first in tick 181's frame (kGoDrawLag), the get-up ends there, and the let-go tick's own frame would show a
+  steer one frame before GO! appears.
+- *The roll's numbers* (Linux -O2 lockstep; from the push to the let-go tick's end):
+
+| Start | Riders | Speed at GO | Rolled | Before GO |
+|---|---|---|---|---|
+| Tricky's Untracked, Slopestyle from Track Packs (mode 6) | 2 (player, AI rival) | 46.3, 47.0 km/h | 7.8, 7.9 m (5.6-5.9 m down) | rolling only; 1.0 m apart at the closest |
+| the same course, an online Jam (mode 1, 2 clients) | 2 | 46.5, 47.2 km/h | 7.8, 7.9 m | rolling only |
+| the same, a 6-human Jam (descriptor; ghosted) | 6 | 46.4-48.1 km/h | 7.8-8.0 m | rolling only; two lanes overlap (ghosted) |
+| Tricky's Trick Tutorial, race and freestyle worlds (descriptor only) | 6 | 54.5 km/h | 9.5 m (4.6 m down) | rolling only; 1.8 m apart |
+| Tricky's Untracked, race (rival) world (descriptor only) | 6 (1 human, 5 AI) | 43-44 km/h | 7.8-8.5 m | airborne from tick 172-174 off a lip, in the air at GO (CS_NaturalAir) |
+
+- *Fairness*: Untracked's start is steep (about 45 degrees): the riders reach about 46 km/h by GO, as a Free Ride
+  rider on the same start does when its get-up hands it control (52 ticks from its push there, 49 here).
+  Every rider gets the same push on the same tick, so nobody gains on anyone; the lanes' own slopes differ a little
+  (up to 1.7 km/h between Untracked's lanes at GO), as they did after GO before. Against GS1's start the race is the
+  same one 49 ticks (0.82 s, about 8 m) further on at GO. No rider crashed, bumped, left the course or touched a wall
+  before GO on any of them. The Untracked race world's airborne start and its overlapping lanes come from the converted
+  start lanes; no menu or hub offers that world (Rival Challenge is not ported), so it is a note for when it is.
+- *A Jam's second heat* (tools/online/track_check.sh --event jam, 2 heats, Untracked; PASS, 0 bad hashes): the
+  riders sit on the same spot as in heat 1 and are pushed on the same tick, but the push leaves them at 15.7 km/h
+  after its tick against heat 1's 20.6 (both riders alike), so heat 2 reaches GO at 43.2 / 43.9 km/h, 6.7 m rolled,
+  against heat 1's 46.5 / 47.2 km/h, 7.6 m. The push goes along the rider's front (as the game's get-up push does),
+  so the rider's front after the heat's restart is likely not along the slope as it is at the race's load; GS1's
+  push at GO uses the same front (not measured). Within a heat every rider is alike; open (notes/TODO.md (private notes)).
+- *The descriptor*: `sit_start 2` (pc/net/race.h kPcSitStartVersion), written by every race server and SSX3_RACE
+  run since GS1c (PcRaceSitStartEnv), and what a race from the menus runs. `sit_start 1` keeps GS1's held get-up
+  exactly (HeldGetup), so 0.9.10's logs re-run as raced; 0 or none, the old starts. Free Ride is the same under 1 and
+  2. A build before GS1c refuses `sit_start 2` (0.9.10: "sit_start 2 (0-1)"). SSX3_SIT_START=1 (a test switch) gives
+  GS1's start in a race from the menus and in a descriptor made on that machine; SSX3_SIT_TRACE=1 now also logs every
+  countdown rider each tick from its get-up to 30 ticks after GO (pc/hooks.cpp tick_end; read only).
+- *Measured on the logs* (REPLAYS.md 19): a 0.9.10 online Jam on Untracked (`sit_start 1`, 2 clients) re-runs on GS1c
+  to MATCH (544 motion and state hashes, 0 differ; the same log set to `sit_start 2`: MISMATCH at tick 150, the first
+  hash after the push); GS1c's own online Jam (`sit_start 2`, 2 clients, 0 bad hashes on each) to MATCH (592; set to
+  1: MISMATCH at tick 150); 0.9.10's and GS1c's online Free Rides to MATCH, each under both 1 and 2.
+- *Clips* (local only, ~/ssx-scratch-backup/gs1c/review/, never in git): the countdown start in real time with
+  sound, the get-up to GO at a quarter speed, GS1's and GS1c's starts side by side, a 3 x 2 frame strip (3, 2, the
+  push, the roll, the let-go, GO!) with rider 0's distance and speed, and the two-client online Jam's log played in the
+  viewer.
+
 **Checks.** Offline Linux -O2 lockstep: Untracked's Slopestyle from Track Packs (the countdown start, 2 riders) and
 its Free Ride (above). The sync test (SSX3_SYNCTEST=8, SSX3_SYNCTEST_WRONG=2: every second rollback mispredicted) on
 both starts: 0 failures (the countdown start to race tick 400, a Free Ride's push and get-up to race tick 1,500).
@@ -257,7 +320,7 @@ at a quarter speed, and a Free Ride start (the rider sits 4.3 s, the player push
   Showoff: HideStartGate runs from NoCountDown, TRICKY.md 49.2). SSX (2000)'s Megaplex start gates are an open item
   (OG.md 26.4).
 
-**Open (for the user):** whether the get-up should finish at GO! (as asked) or push off at GO! with its second half
-after it (the game's own get-up moves from its halfway); a prompt to push up in Free Ride; whether Free Ride's clock
+**Open (for the user):** (round GS1c answered the countdown's push: at the get-up's halfway, the controls at GO); a
+prompt to push up in Free Ride; whether Free Ride's clock
 should wait for the get-up; whether a finish-zone or Select reset should sit the rider again (it does: it is the
 game's reset for a new run); the countdown start on other courses.

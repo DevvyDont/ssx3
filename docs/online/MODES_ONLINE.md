@@ -3518,6 +3518,15 @@ these courses, and Free Ride, the one that has the sit-down start everywhere, ha
 "Free Ride (no objective)"; `replay_reserve`: never Free Ride; the kept logs are top-10 runs only): only its server's
 own log in the race's runs folder, which nothing re-runs unless asked.
 
+Round GS1c (2026-12-22): the countdown start's riders now push off at their get-up's halfway (AI tick 131, every
+rider on the same tick), roll on with no control and take their controls at GO (the cruise control reads the pad from
+tick 181, GO!'s first frame); Free Ride's start is unchanged. It rides on the descriptor's `sit_start 2`, which the
+race server writes since GS1c; a `sit_start 1` log (0.9.10's) keeps GS1's held get-up and re-runs as raced; a build
+before GS1c refuses `sit_start 2`. Online it reaches only a descriptor-made event on those three courses (Jam on a
+freestyle world, Race on a race world): the hub offers none of them, as above. Measured with a Windows D3D11 client and
+a Linux client in one Jam on Tricky's Untracked: 0 bad hashes on both, the two clients' countdown traces identical tick
+by tick; port/RIDER.md "The countdown start's roll", REPLAYS.md 19.
+
 ## 28. A solo event's Restart (round SR1, 2026-12-21; the user's bug list for 0.9.10)
 
 The user: a solo online event (one human) is practice, so it should restart as quickly as offline; a restart vote for

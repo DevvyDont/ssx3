@@ -113,7 +113,7 @@ and re-ran each log on its own build, the next release and main, with the build 
   DT (0.9.2) changes the backcountry trick events' start. Both are switched on by a descriptor line (`dropin 2`,
   `dropin 3`), so an older log, whose descriptor lacks it, re-runs the old start on the new build. Keep that rule for
   gameplay changes; it is what makes replays (and the kept logs' checks) survive releases. Round GS1b's
-  `sit_start 1` follows it (section 19).
+  `sit_start 1` follows it (section 19), and round GS1c's `sit_start 2` (the countdown start's new roll; 1 keeps GS1's).
 - **A whole race too:** a full 0.8.0 Snow Jam race (2 humans + 4 AI, to both humans' finish and the log's end,
   16,542 ticks) re-ran on main: 551 hashes, MATCH. And today's fork main (b50c33fa: DT and AK landed) re-ran
   section 2's logs from 6777870b, the 3-heat Jam (1,070 hashes) and the 3-heat Showoff (478) among them: all MATCH.
@@ -761,3 +761,23 @@ on GO!'s first frame), both with the event's 300 s from the let-go. That moves a
 5-minute points event: comparable, by the code and GS1's timing (not measured here: the race server
 refuses game mode 6 on a pack's freestyle world, and Track Packs' own start has no scripted path). Whether those
 local bests carry over is the user's call; nothing in them records the start.
+
+**Round GS1c (2026-12-22): `sit_start 2`.** The countdown start changed again (port/RIDER.md "The countdown start's
+roll": the riders pushed off at their get-up's halfway, tick 131, controls at GO), so it took a new value, as 3.1's
+rule asks: the race server writes `sit_start 2` since GS1c (pc/net/race.h kPcSitStartVersion), `sit_start 1` keeps
+GS1's held get-up exactly (pc/sitstart.cpp HeldGetup), Free Ride is the same under both. Measured (GS1c on fork main
+2863aa93, Linux -O2; real 0.9.10 logs from a 0.9.10 build, commit 8a2921d7, its server and 2 Linux clients, and
+GS1c's own; Tricky's Untracked; inputlog_check `--any-build` for a log of the other build):
+
+| Log | Re-run on 0.9.10 | Re-run on GS1c |
+|---|---|---|
+| 0.9.10 Jam (descriptor, 2 humans; `sit_start 1`; 0 bad hashes on both clients) | MATCH | MATCH: 544 motion and 544 state hashes, 0 differ; finish crossings equal |
+| the same log set to `sit_start 2` (the sum redone) | refused: "sit_start 2 (0-1)" | MISMATCH at race tick 150 (the first hash after the push): the line decides |
+| GS1c Jam (`sit_start 2`; 0 bad hashes on both clients) | | MATCH: 592 hashes, 0 differ |
+| the same log set to `sit_start 1` | | MISMATCH at race tick 150 |
+| GS1c Jam, a Windows D3D11 client and a Linux client (`sit_start 2`) | | 0 bad hashes on both; the clients' countdown traces identical tick by tick |
+| 0.9.10 and GS1c Free Rides (2 humans each), each under 1 and 2 | | MATCH (4 of 4) |
+
+The boards: still none on these courses (above); offline, Track Packs' Untracked Slopestyle runs now start about 8 m
+and 46 km/h further on at GO than GS1's, with the event's 300 s from the let-go as before: whether the local bests
+in pc/tracks.txt carry over stays the user's call (notes/TODO.md (private notes)).

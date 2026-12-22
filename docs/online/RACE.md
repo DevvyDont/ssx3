@@ -88,10 +88,13 @@ contact 0                       optional (OL1a): 0 ghosts every pair of riders; 
                                 Showoff 1, Jam 0)
 host 0                          optional (OL1a): the private lobby's host's slot (a human): its pause menu's End match
 end 1500                        optional (OF1; OL1a: any event): the host's end at this race tick (a test stand-in)
-sit_start 1                     optional (round GS1b; port/RIDER.md "The sit-down start"): the sit-down start (every
+sit_start 2                     optional (round GS1b; port/RIDER.md "The sit-down start"): the sit-down start (every
                                 Free Ride; Untracked's and the Trick Tutorial's countdown); the race server and an
                                 SSX3_RACE run add it themselves (not with SSX3_SIT_START=0, never a kept log's
-                                re-run); absent: the old starts, so a log made before re-runs as it was raced
+                                re-run); absent: the old starts, so a log made before re-runs as it was raced.
+                                1: GS1's countdown start (held to GO; 0.9.10's logs); 2 (round GS1c, written since):
+                                its riders pushed off at their get-up's halfway, controls at GO; a build before GS1c
+                                refuses 2
 ```
 
 - `PcRaceDescribe` fills one from the race the back end holds (the offline selection). `SSX3_RACE_DUMP=file` writes
