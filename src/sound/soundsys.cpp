@@ -5650,7 +5650,7 @@ void cSSXAudio::UpdateTimedEvent()
     if (gameModeMan->bIsTimedEvent != 0) {
         ok = ((cBERules_mRules.MyRules.Flags >> 9) & 1) ^ 1;
     }
-    if (!ok) {
+    if (!ok && !PC_HOOK_HANDLED(net_finish_clock_sound)) { // PC: online, a Race's countdown (pc/net/leaver.cpp)
         return;
     }
     int elapsedSec = (int)((float)((cAI*)cAudioInterface_getAI())->EventTimerTick * 0.01666666753590107f);

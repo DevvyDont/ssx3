@@ -463,6 +463,27 @@ void RideLine(const char* why)
 }
 
 /**
+ * Round DR2: rider @p rider's own result, for its finish line's log line ("; time T" in 1/60 s, "; score P" or
+ * "; did not finish"): with the server gone before the standings, the hub still has what each rider home rode.
+ * @return 1 when it did not finish
+ */
+int FinishResult(int rider, char* buf, size_t size)
+{
+    unsigned int value;
+    int points, dnf;
+    buf[0] = 0;
+    if (!PcRaceRiderResult(rider, &value, &points, &dnf)) {
+        return 0;
+    }
+    if (dnf) {
+        snprintf(buf, size, "; did not finish");
+    } else {
+        snprintf(buf, size, "; %s %u", points ? "score" : "time", value);
+    }
+    return dnf;
+}
+
+/**
  * Round R1: race tick @p t's riding time per human slot (sRide; logging only: it reads the closed frame's pads and
  * flags and the riders' speeds, and writes nothing the simulation reads). A slot whose rider has crossed the heat's
  * finish line counts no more; the server's bot (the frame's kNetSlotAuto) counts as the bot's; else the tick is the
@@ -602,10 +623,13 @@ int ReadDescriptor()
         return 0;
     }
     // round DR1: "leavers 1", the event that doesn't wait for a player who left (pc/net/leaver.cpp), the same way
-    // and "reset_loops 1", an imported course's reset that leads back to itself (pc/tracks/aipath.cpp)
+    // and "reset_loops 1", an imported course's reset that leads back to itself (pc/tracks/aipath.cpp); round DR2:
+    // "finish_clock ...", the time the riders still out have once one is home (pc/net/leaver.cpp)
     if (n > 0 && (PcRaceLeaversAppend(g.desc, (int)sizeof g.desc - 1) < 0
-                  || PcRaceResetLoopsAppend(g.desc, (int)sizeof g.desc - 1) < 0)) {
-        fprintf(stderr, "[net] server: SSX3_RACE: no room for the descriptor's leavers and reset_loops lines\n");
+                  || PcRaceResetLoopsAppend(g.desc, (int)sizeof g.desc - 1) < 0
+                  || PcRaceFinishClockAppend(g.desc, (int)sizeof g.desc - 1) < 0)) {
+        fprintf(stderr, "[net] server: SSX3_RACE: no room for the descriptor's leavers, reset_loops and finish_clock "
+                "lines\n");
         return 0;
     }
     n = strlen(g.desc);
@@ -4031,14 +4055,25 @@ extern "C" void PcNetTickEnd(struct cGame* game)
                     x->tick = t;
                     x->bot = g.srv->cl[i].autoMode != 0;
                 }
-                fprintf(stderr, "[net] server: slot %d crossed the finish line at race tick %d (%s; the bot drove %u "
-                        "ticks)\n", i, t, g.srv->cl[i].autoMode ? "the bot driving" : "the player driving",
-                        g.srv->cl[i].botTicks);
+                char res[60];
+                fprintf(stderr, "[net] server: slot %d %s at race tick %d (%s; the bot drove %u ticks)%s\n", i,
+                        FinishResult(g.srv->cfg.slotRider[i], res, sizeof res) && PcNetFinishClockOver()
+                            ? "ran out of time" : "crossed the finish line", t,
+                        g.srv->cl[i].autoMode ? "the bot driving" : "the player driving", g.srv->cl[i].botTicks, res);
             } else if (!g.finished[i] && PcNetLeaverOut(i)) {
                 // round DR1: no crossing (the hub reads the line: the slot's result is the bot's, not the player's)
                 g.finished[i] = 1;
                 fprintf(stderr, "[net] server: slot %d is out at race tick %d: its player is gone, the event ended "
                         "without its rider (the bot drove %u ticks)\n", i, t, g.srv->cl[i].botTicks);
+            }
+        }
+        for (i = g.numSlots; i < kNetMaxSlots; i++) {
+            // round DR2: the computers' crossings (a Race's), so the lines alone prove a rider's place
+            char res[60];
+            if (!g.finished[i] && PcRaceHasComputer(i) && PcNetGlueRiderFinished(game, i)) {
+                g.finished[i] = 1;
+                FinishResult(i, res, sizeof res);
+                fprintf(stderr, "[net] server: computer %d crossed the finish line at race tick %d%s\n", i, t, res);
             }
         }
         ViewerCrossings(t);         // round RP1: a version 1 log on another build

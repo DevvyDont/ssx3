@@ -1261,6 +1261,7 @@ extern "C" void PcHook_net_sound_clock(int* secsLeft)
     const int k = Jam() ? ViewSlot() : -1;
     if (k >= 0)
         *secsLeft += sSim.ext[k];
+    PcNetFinishClockSound(secsLeft);            // round DR2: a Race's countdown (pc/net/leaver.cpp)
 }
 
 // ---- round UX2: the HUD's live standings (MODES_ONLINE.md L5; presentation only) --------------------------------

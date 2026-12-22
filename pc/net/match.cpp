@@ -885,6 +885,8 @@ int RestartHold(cGame* game)
 
 } // namespace
 
+static void LogMatch(int race, bool soFar);
+
 extern "C" int PcNetMatchHold(struct cGame* game)
 {
     if (PcCtmEventOn())
@@ -910,6 +912,7 @@ extern "C" int PcNetMatchHold(struct cGame* game)
     if (!sCfg.cardNs) {
         int place[kRiders];
         Totals(Riders(game->AI), place);                        // the standings the card shows
+        LogMatch(PcRaceNumber(), true);                         // round DR2: for the hub, should this server not end
         sCfg.cardNs = now;
         sCfg.outNs = 0;
         sCfg.cardStatus = -1;
@@ -1172,7 +1175,8 @@ extern "C" int PcNetMatchResultsScreen(struct cUIState* state)
     return 0;                                                   // (the medals: the caller's rule, on these places)
 }
 
-extern "C" void PcNetMatchLogResults(int race)
+/** The match's line: its rules, and each rider's place, total and heats, at its end or (@p soFar) after a heat. */
+static void LogMatch(int race, bool soFar)
 {
     cAI* ai = Ai();
     if (!sSim.on || !ai || (sCfg.heats < 2 && !sSim.ended))
@@ -1191,10 +1195,16 @@ extern "C" void PcNetMatchLogResults(int race)
             k += snprintf(line + k, sizeof line - (size_t)k, " %d/%d/%d", sSim.res[h][r].place + 1,
                           sSim.res[h][r].score, sSim.res[h][r].dnf);
     }
-    HostLog("race", "race %d match: heats %d, played %d, scoring %s, contact %d, ended %s%s", race, sCfg.heats,
-            sSim.recorded, sCfg.trick ? (sCfg.m.heatScore == kPcMatchTotal ? "total" : "best")
+    HostLog("race", "race %d match%s: heats %d, played %d, scoring %s, contact %d, ended %s%s", race,
+            soFar ? " so far" : "", sCfg.heats, sSim.recorded,
+            sCfg.trick ? (sCfg.m.heatScore == kPcMatchTotal ? "total" : "best")
             : (sCfg.m.raceScore == kPcMatchTime ? "time" : "points"), sCfg.contact,
-            sSim.ended ? "by the host" : "complete", line);
+            sSim.ended ? "by the host" : soFar ? "not yet" : "complete", line);
+}
+
+extern "C" void PcNetMatchLogResults(int race)
+{
+    LogMatch(race, false);
 }
 
 namespace {

@@ -259,7 +259,7 @@ for ((i = 0; i < RUNS; i++)); do
         case "$h" in *", 0 bad"|"") ;; *) fail=1;; esac
     done
     seam=$(grep -a -h -o 'sound seam [a-z]*' "$d/bot.log" 2> /dev/null | tail -1)
-    fin=$(grep -a -c 'crossed the finish line' "$d/server.log" 2> /dev/null || true)
+    fin=$(grep -a -c 'slot [0-9] crossed the finish line' "$d/server.log" 2> /dev/null || true)
     sec=plain; grep -a -q 'connect tokens required' "$d/server.log" 2> /dev/null && sec=secure
     ends=""
     for r in server $ROLES; do

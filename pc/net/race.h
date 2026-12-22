@@ -40,6 +40,17 @@ typedef struct PcPadSample {
     float v[kPcPadValues];
 } PcPadSample;
 
+/** Round DR2: the finish clock's numbers, in its line's order (PcRaceDesc::finishClock; pc/net/leaver.cpp). */
+enum PcFinishClockNumber {
+    kPcFinishPercent,           ///< the riders still out have this % of the winner's time after the winner's finish ...
+    kPcFinishLeast,             ///< ... and at least this many seconds (a very short course)
+    kPcFinishCountdown,         ///< seconds: the countdown the stopwatch turns into, the last ones of that time ...
+    kPcFinishStill,             ///< ... or, seconds without input or without progress, from when no rider out is riding
+    kPcFinishStep,              ///< metres down the course that count as progress
+    kPcFinishRaceEnd,           ///< seconds after GO a Race ends at the latest
+    kPcFinishClockNumbers
+};
+
 /** One rider slot of a race (the back end's cBEPlayerDB record for it). */
 typedef struct PcRaceSlot {
     int controller;             ///< cBEPlayerDB::iControllerID: the pad of a human (>= 0), -1 for a computer rider
@@ -134,6 +145,10 @@ typedef struct PcRaceDesc {
     int resetLoops;             ///< round DR1: 1: on an imported course a reset that leads back to itself lands ahead
                                 ///< (pc/tracks/aipath.cpp). Text "reset_loops 1", added and refused as leavers; 0
                                 ///< (absent: a log made before): every reset in place
+    int finishClock[kPcFinishClockNumbers];     ///< round DR2: the finish clock (PcFinishClockNumber): the time the
+                                ///< riders still out have once one is home (pc/net/leaver.cpp). Text "finish_clock
+                                ///< 75 60 30 15 10 903", written only when on, added and refused as leavers; all 0
+                                ///< (absent: a log made before): no clock
     PcCtmDesc ctm;             ///< round K1: an online career segment (pc/ctm/ctm.h: "career 1", "career_rec", written
                                 ///< only when on; a build before K1 refuses them); off: all 0
 } PcRaceDesc;
@@ -381,6 +396,28 @@ void PcRaceLeaversClear(void);
 int PcRaceResetLoopsEnv(void);
 int PcRaceResetLoopsAppend(char* text, int size);
 int PcRaceResetLoops(void);
+/**
+ * Round DR2 (pc/net/leaver.cpp): "finish_clock P L C I D M" the same way (SSX3_FINISH_CLOCK=0: off; =P:L:C:I:D:M: other
+ * numbers, tests), on a Race or a Marathon Race that is not a Free Ride's or an online career's. PcRaceFinishClockEnv:
+ * the numbers into @p c, 1 when wanted. PcRaceRollFinishClock: the clock's state in the rollback set (the race's page;
+ * PcRaceLeaversClear clears it). Times are ticks of the race's clock (cAI::EventTimerTick).
+ */
+typedef struct PcFinishClock {
+    int zero;                   ///< when the riders still out run out of time (0: nobody is home; -1: they have)
+    int stillZero;              ///< the same while nobody out is riding (0: somebody is)
+    int left;                   ///< the countdown's ticks left while it shows, else 0
+    int inputAt[kPcRaceSlots];  ///< by the slot: its pad's last tick off neutral
+    int movedAt[kPcRaceSlots];  ///< and its rider's last tick with progress down the course
+    float mark[kPcRaceSlots];   ///< the distance to the finish that progress counts from
+} PcFinishClock;
+int PcRaceFinishClockEnv(int* c);
+int PcRaceFinishClockAppend(char* text, int size);
+PcFinishClock* PcRaceRollFinishClock(void);
+/** Round DR2: rider @p rider's own result as the event's handler stored it at its finish: a time (1/60 s), or points
+ *  in a trick event (@p points); @p dnf its did-not-finish. @return 0 with no such rider or no race */
+int PcRaceRiderResult(int rider, unsigned int* value, int* points, int* dnf);
+/** Round DR2: whether rider @p rider is a computer in the loaded online Race (not a career's). */
+int PcRaceHasComputer(int rider);
 
 /** Round N3H: the number of the race loaded last (1 for the process's first; a reload keeps it), 0 before any. */
 int PcRaceNumber(void);

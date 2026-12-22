@@ -203,7 +203,8 @@ struct RollState {
     int castOn;                             // 1 while a descriptor race is loaded (from its race_seed)
     int leavers;                            // round DR1: the slots the event ended without (pc/net/leaver.cpp)
     int leaverTime[kPcRaceSlots];           // and, by the rider, a Race's time for it at that end (0: none)
-    char pad[4096 - kPcRaceSlots * 6 * 4 - 8 - 6 * 4 - 8 - kPcRaceSlots * 4];
+    PcFinishClock finishClock;              // round DR2: the time the riders out still have (pc/net/leaver.cpp)
+    char pad[4096 - kPcRaceSlots * 6 * 4 - 8 - 6 * 4 - 8 - kPcRaceSlots * 4 - sizeof(PcFinishClock)];
 } __attribute__((aligned(4096)));
 RollState sRoll;
 
@@ -866,6 +867,13 @@ bool HasKey(const char* text, const char* key)
     return false;
 }
 
+/** The events round DR2's finish clock is for, by the descriptor's mode: a Race (0) and a Marathon Race (5); the
+ *  others have a clock of their own from GO. */
+bool FinishClockEvent(int mode)
+{
+    return mode == 0 || mode == 5;
+}
+
 // ---- the input files------------------------------------------------------------------------------------------------
 
 /** Appends (tick, sample) to @p t. */
@@ -972,7 +980,7 @@ int RequestNextFromList()
     char err[160];
     int ok = PcRaceParse(text, &d, err, sizeof err);
     const bool sitKey = HasKey(text, "sit_start"), leaversKey = HasKey(text, "leavers"),
-               loopsKey = HasKey(text, "reset_loops");
+               loopsKey = HasKey(text, "reset_loops"), clockKey = HasKey(text, "finish_clock");
     free(text);
     if (!ok)
         HostFatal("race", "SSX3_RACE: %s: %s", path, err);
@@ -986,6 +994,8 @@ int RequestNextFromList()
         d.leavers = PcRaceLeaversEnv() && !d.fr.on && !d.ctm.on;    // round DR1: the same way
     if (!loopsKey)
         d.resetLoops = PcRaceResetLoopsEnv() && d.track.on;         // round DR1
+    if (!clockKey && FinishClockEvent(d.gameMode) && !d.fr.on && !d.ctm.on)
+        PcRaceFinishClockEnv(d.finishClock);                        // round DR2
     char why[240], kept[300];
     if (!PcNetTrackReady(&d.track, why, sizeof why)) {  // round TN: before any load, with the reason (a server's:
         // the hub passes it on; PcRaceLoad would only refuse). Round RH1: a race server's re-run of a kept log
@@ -1328,6 +1338,9 @@ extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
         n = Add(buf, size, n, "leavers %d\n", d->leavers);
     if (d->resetLoops)  // round DR1: an imported course's reset that leads back to itself (older builds refuse it)
         n = Add(buf, size, n, "reset_loops %d\n", d->resetLoops);
+    if (d->finishClock[0])  // round DR2: the riders still out have a clock once one is home (older builds refuse it)
+        n = Add(buf, size, n, "finish_clock %d %d %d %d %d %d\n", d->finishClock[0], d->finishClock[1],
+                d->finishClock[2], d->finishClock[3], d->finishClock[4], d->finishClock[5]);
     for (int i = 0; i < kPcRaceSlots; i++) {
         const PcRaceSlot& o = d->slot[i];
         n = Add(buf, size, n, "slot %d ctrl %d char %d cheat %d map %d flags 0x%02x camera %d aux %d name ", i,
@@ -1484,6 +1497,11 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
             ok = sscanf(a, "%d", ints[k]) == 1;
         } else if (!strcmp(key, "min_humans")) {
             ok = sscanf(a, "%d", &d->minHumans) == 1 && d->minHumans >= 1 && d->minHumans <= kPcRaceSlots;
+        } else if (!strcmp(key, "finish_clock")) {      // round DR2
+            int* c = d->finishClock;
+            ok = sscanf(a, "%d %d %d %d %d %d", &c[0], &c[1], &c[2], &c[3], &c[4], &c[5]) == kPcFinishClockNumbers;
+            for (int i = 0; i < kPcFinishClockNumbers; i++)
+                ok = ok && c[i] >= 1 && c[i] <= 36000;
         } else if (!strcmp(key, "seed")) {
             ok = sscanf(a, "%i", (int*)&u) == 1;
             d->seed = u;
@@ -1923,11 +1941,11 @@ static int NewKeys(const char* env)
     return !(v && !strcmp(v, "0")) && !(replay && *replay);
 }
 
-/** Adds the line "@p key 1" to descriptor text @p text. @return 1 added, -1 with no room (@p text as it was) */
-static int AppendKey(char* text, int size, const char* key)
+/** Adds the line "@p key @p v" to descriptor text @p text. @return 1 added, -1 with no room (@p text as it was) */
+static int AppendKey(char* text, int size, const char* key, int v = 1)
 {
     const int n = (int)strlen(text);
-    const int w = snprintf(text + n, (size_t)(size - n), "%s%s 1\n", n > 0 && text[n - 1] != '\n' ? "\n" : "", key);
+    const int w = snprintf(text + n, (size_t)(size - n), "%s%s %d\n", n > 0 && text[n - 1] != '\n' ? "\n" : "", key, v);
     if (w <= 0 || n + w >= size) {
         text[n] = 0;                // (no room: the caller refuses the race, as sit_start's)
         return -1;
@@ -1957,6 +1975,32 @@ extern "C" int PcRaceResetLoopsAppend(char* text, int size)
     if (!PcRaceResetLoopsEnv() || HasKey(text, "reset_loops") || !HasKey(text, "track"))
         return 0;
     return AppendKey(text, size, "reset_loops");
+}
+
+extern "C" int PcRaceFinishClockEnv(int* c)
+{
+    const char* v = getenv("SSX3_FINISH_CLOCK");
+    // the numbers (PcFinishClockNumber; what they were measured on: docs/online/MODES_ONLINE.md 31.2): a new value here
+    // changes the races from then on, not the logs kept before; 903 s is the 2003 network game's (cAI::onlineAICheck)
+    static const int kNumbers[kPcFinishClockNumbers] = {75, 60, 30, 15, 10, 903};
+    if (!NewKeys("SSX3_FINISH_CLOCK"))
+        return 0;
+    memcpy(c, kNumbers, sizeof kNumbers);
+    if (v && *v)
+        sscanf(v, "%d:%d:%d:%d:%d:%d", &c[0], &c[1], &c[2], &c[3], &c[4], &c[5]);
+    return 1;
+}
+
+extern "C" int PcRaceFinishClockAppend(char* text, int size)
+{
+    int c[kPcFinishClockNumbers], mode = -1;
+    const char* m = strstr(text, "\nmode ");
+    if (HasKey(text, "finish_clock") || HasKey(text, "freeride") || HasKey(text, "career") || !m
+        || sscanf(m, " mode %d", &mode) != 1 || !FinishClockEvent(mode) || !PcRaceFinishClockEnv(c))
+        return 0;
+    char line[60];
+    snprintf(line, sizeof line, "finish_clock %d %d %d %d %d", c[0], c[1], c[2], c[3], c[4]);
+    return AppendKey(text, size, line, c[5]);
 }
 
 extern "C" int PcRaceResetLoops(void)
@@ -2499,9 +2543,31 @@ extern "C" int* PcRaceRollLeavers(void)
     return &sRoll.leavers;
 }
 
+extern "C" PcFinishClock* PcRaceRollFinishClock(void)
+{
+    return &sRoll.finishClock;
+}
+
+extern "C" int PcRaceRiderResult(int rider, unsigned int* value, int* points, int* dnf)
+{
+    if (s.phase == kIdle || rider < 0 || rider >= kPcRaceSlots)
+        return 0;
+    *points = (s.desc.gameMode >= 1 && s.desc.gameMode <= 3) || s.desc.gameMode == 6;
+    *dnf = cGameModeMan::bDidNotFinish[rider] != 0;
+    *value = cGameModeMan::uiFinalScores[rider];
+    return 1;
+}
+
+extern "C" int PcRaceHasComputer(int rider)
+{
+    return s.phase != kIdle && s.desc.gameMode == 0 && !s.desc.ctm.on && rider >= s.desc.humans && rider < kPcRaceSlots
+           && rider < s.desc.humans + s.desc.ai;
+}
+
 extern "C" void PcRaceLeaversClear(void)
 {
     sRoll.leavers = 0;
+    memset(&sRoll.finishClock, 0, sizeof sRoll.finishClock);
     memset(sRoll.leaverTime, 0, sizeof sRoll.leaverTime);
 }
 
@@ -3882,6 +3948,7 @@ namespace {
 /**
  * Round DR1: SSX3_RACE_BOTS=1 (offline tests: the bot's sweep over the courses): every human slot rides the input bot
  * (pc/net/netglue.cpp PcNetGlueBot: the race server's for a player who is gone), the local one too; each finish logged.
+ * Round DR2: SSX3_RACE_IDLE=slot:from:to[,...] (race ticks; to -1: to the end) leaves that slot's pad neutral then.
  */
 void TestBots(struct cGame* game, int tick)
 {
@@ -3902,7 +3969,14 @@ void TestBots(struct cGame* game, int tick)
             HostLog("race", "SSX3_RACE_BOTS: slot %d is home, %d ticks after GO (race tick %d)", k, rd->mFinishTick,
                     tick);
         }
-        PcNetGlueBot(game, rd->mAIIndex, smp.v);
+        bool idle = false;
+        static const char* const spells = getenv("SSX3_RACE_IDLE");
+        for (const char* p = spells; p && *p && !idle; p = strchr(p, ',') ? strchr(p, ',') + 1 : 0) {
+            int slot, from, to;
+            idle = sscanf(p, "%d:%d:%d", &slot, &from, &to) == 3 && slot == k && tick >= from && (to < 0 || tick < to);
+        }
+        if (!idle)
+            PcNetGlueBot(game, rd->mAIIndex, smp.v);
         PcRaceSetInput(k, tick, &smp);
     }
 }
@@ -3937,6 +4011,7 @@ extern "C" void PcRaceTickInput(struct cGame* game)
     // Round N3F: until the countdown every human's pad is neutral, whatever a slot's samples hold (this machine's
     // device is held neutral there: SetPadHold), so the frames between the release and the gate record no press.
     const bool preRace = s.desc.intro && PreRaceFlow(game, tick);
+    int pads = 0;                                               // round DR2: the slots with an input, bit k slot k
     const cInputPad* dev = preRace ? 0 : SSXApp->InputPads[0];  // this machine's pad (player 1's port)
     for (int k = 0; dev && k < dev->NumButtons && k < kPcPadValues; k++)
         raw.v[k] = dev->Buttons[k].Value;
@@ -3962,6 +4037,9 @@ extern "C" void PcRaceTickInput(struct cGame* game)
             memset(&smp, 0, sizeof smp);                        // no pad of anyone's past the finish line (no ring)
         if (PcCtmWorldRiderParked(slot))                        // round K12: a parked co-op rider (pc/ctm/world.cpp):
             memset(&smp, 0, sizeof smp);                        // neutral (simulation state: the same everywhere)
+        for (int k = 0; k < kPcPadValues; k++)
+            if (smp.v[k] != 0.0f)
+                pads |= 1 << slot;
         cInputPad* pad = pl->Input->Pad;
         int prev = (tick - 1) & (kPadRing - 1), cur = tick & (kPadRing - 1);
         if (s.padTick[slot][prev] == tick - 1) {
@@ -3979,7 +4057,7 @@ extern "C" void PcRaceTickInput(struct cGame* game)
     if (tick > s.loggedTick)
         s.loggedTick = tick;
     PcNetFormatTickBegin(game);                                 // round OM1a: a Showoff's AUTO spells (inert else)
-    PcNetLeaverTick(game, tick);                                // round DR1: only gone players' riders out: the end
+    PcNetLeaverTick(game, tick, pads);                          // round DR1: only gone players' riders out: the end
 }
 
 extern "C" void PcRaceTickEnd(struct cGame* game)

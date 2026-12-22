@@ -72,7 +72,9 @@ TEST_LINE_MAX = 239             # (the server's line, cut there: pc/net/inputlog
 COLUMNS = 25                    # a slot's bytes per tick: its flags, then its pad's 24 values (pc/net/inputlog.h)
 AUTO = 8                        # kNetSlotAuto: the server's bot drove the slot
 EXIT_REFUSED = 6                # the race server's refusal (pc/net/netgame.cpp kExitReplayRefused)
-CROSS_RE = re.compile(r"slot (\d+) crossed the finish line at race tick (\d+) \((the bot|the player) driving")
+# (round DR2: a rider the finish clock timed out is in the log's crossings too)
+CROSS_RE = re.compile(r"slot (\d+) (?:crossed the finish line|ran out of time) at race tick (\d+) "
+                      r"\((the bot|the player) driving")
 HEAT_START_RE = re.compile(r"\[replay\] heat (\d+) starts at race tick (-?\d+) \(the log: (-?\d+)\)")
 HEAT_RE = re.compile(r"\[match\] heat (\d+) of (\d+) over at race tick (\d+): (.*)")
 # round SR1 (MODES_ONLINE.md section 28): a solo event's restart: the run starts again at R + 2 (the log's heats and

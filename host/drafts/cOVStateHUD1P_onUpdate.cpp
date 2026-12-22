@@ -411,6 +411,8 @@ extern "C" void cOVStateHUD1P_onUpdate(void* vself)
             self->flags |= 8;
         }
         PC_HOOK(freeroam_hud_clock, &t, &warn); // PC: a multi-rider free ride's session time left (pc/net)
+        int low = 600;                          // PC: online, the stopwatch turned countdown (pc/net/leaver.cpp)
+        PC_HOOK(net_finish_clock, &t, &warn, &self->flags, &low);
         if (t <= 0) {
             self->hours = 0;
             self->mins = 0;
@@ -432,7 +434,9 @@ extern "C" void cOVStateHUD1P_onUpdate(void* vself)
             self->mins = rem / 60;
             self->secs = rem % 60;
         }
-        if (warn && t <= 600) {
+        if (warn && low < 0) {
+            self->f3D0 = 0.5f;
+        } else if (warn && t <= low) {
             if (t > 0) {
                 float& ph = self->f3D0;
                 if (ph < 0.0f) {

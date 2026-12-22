@@ -548,6 +548,13 @@ PC_HOOK_DECL(rider_draw, (struct cRider* rider, int begin));
 PC_HOOK_DECL_INT(net_leaver_out, (int player));
 PC_HOOK_DECL_INT(net_leaver_finish, (int rider));
 PC_HOOK_DECL_INT(net_leaver_coasts, (int player));
+/* Round DR2 (pc/net/leaver.cpp; docs/online/MODES_ONLINE.md 31): the finish clock, a Race's stopwatch turned into the
+ * last seconds the riders still out have. net_finish_clock (cOVStateHUD1P::onUpdate, the race clock's value): *ticks
+ * the time left, *warn 1 (a countdown), *flags without the hundredths, *low the ticks its colour flashes below, or -1:
+ * steady in it. net_finish_clock_sound (cSSXAudio::UpdateTimedEvent, an event without a time limit): nonzero while it
+ * counts down, so the countdown's beeps sound (net_sound_clock has the seconds). */
+PC_HOOK_DECL(net_finish_clock, (int* ticks, int* warn, int* flags, int* low));
+PC_HOOK_DECL_INT(net_finish_clock_sound, (void));
 /* Round UX2 (pc/net/format.cpp; docs/online/MODES_ONLINE.md L5): the HUD's live standings in a Showoff, a Jam or a
  * 3-6 rider trick event. net_hud_standings (cOVStateHUD1P::onUpdate, after the flags for two riders or more): nonzero,
  * the standings panel (flag 0x10) is shown instead of the course place (flag 1) with the riders' live scores (the

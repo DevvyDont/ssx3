@@ -61,7 +61,8 @@ enum {
     kPcInputLogColumns = 1 + kNetButtons    ///< a slot's bytes per tick: its flags, then its pad
 };
 
-/** One finish crossing as the race server logged it ("slot S crossed the finish line at race tick T"). */
+/** One finish crossing as the race server logged it ("slot S crossed the finish line at race tick T"; since round DR2
+ *  also "slot S ran out of time at race tick T": its event ended with its rider out, pc/net/leaver.cpp). */
 typedef struct PcInputLogFinish {
     int heat, slot, tick, bot;
 } PcInputLogFinish;
