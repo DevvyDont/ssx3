@@ -23,9 +23,9 @@ unsigned int PcCtmCoopHash(unsigned int h);
 void PcCtmCoopTickEnd(struct cGame* game);
 
 /**
- * After a UI state's onRender2D (host/gfx/uigroups.cpp, after the HUD's): the partner's alert on this machine's HUD
- * ("Partner: Collectible 13/30" for a collectible the other rider took). Presentation only: it reads the simulation's
- * records, nothing else; nothing outside a co-op world or on a machine with no rider (the server).
+ * After a UI state's onRender2D (host/gfx/uigroups.cpp, after the HUD's): round K13's co-op presentation on this
+ * machine's screen (pc/ctm/coophud.cpp: the cards, the partner's notices, the results for two). Presentation only:
+ * it reads the simulation, nothing else; nothing outside a career segment or on a machine with no rider (the server).
  */
 void PcCtmCoopHudRender(struct cUIState* state);
 

@@ -619,6 +619,34 @@ extern "C" int PcCtmEventOver(void)
            && PcNetConfirmedTick() >= sSim.endTick + 1;
 }
 
+extern "C" int PcCtmEventCoopResult(struct PcCtmCoopResult* out)
+{
+    if (!sCfg.on || !sSim.coop || !out)
+        return 0;
+    const int run = sSim.endTick >= 0 ? sSim.run : sSim.run - 1;
+    if (run < 1 || run > kPcCtmEventRuns)
+        return 0;
+    const Run& r = sSim.runs[run - 1];
+    const CoopRun& c = sSim.coopRuns[run - 1];
+    out->run = run;
+    out->heat = r.heat;
+    out->next = r.next;
+    out->over = run == sSim.run && sSim.endTick >= 0;
+    out->last = out->over && Last();
+    out->endTick = r.endTick;
+    out->place[0] = r.place;
+    out->place[1] = c.place1;
+    out->duo = c.duo;
+    for (int d = 0; d < kDuos; d++)
+        out->points[d] = c.points[d];
+    out->duoMedal = c.medal;
+    out->medal[0] = sSim.medal;
+    out->medal[1] = sSim.medal1;
+    out->cash[0] = sSim.cash;
+    out->cash[1] = sSim.cash1;
+    return 1;
+}
+
 extern "C" void PcCtmEventRollRange(unsigned int* lo, unsigned int* hi)
 {
     *lo = (unsigned int)(size_t)&sSim;

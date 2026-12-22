@@ -50,8 +50,11 @@ int PcCtmMissionClientEcho(int kind, int arg, int seq, int tick);
 /** The local rider's offer card is up: its rider's input is neutral (pc/net/pause.cpp's PcNetPauseNeutral). */
 int PcCtmMissionCardOpen(void);
 
-/** After the HUD's onRender2D (PcCtmCoopHudRender): the offer card and the notices on this machine's HUD. */
-void PcCtmMissionHudRender(struct cUIState* state);
+/**
+ * The local rider's offer or retry card's text (round K13: drawn by pc/ctm/coophud.cpp; @p buttons "@cross Start
+ * @triangle Decline"). Presentation. @return 1 when it shows
+ */
+int PcCtmMissionCard(char* title, int titleSize, char* buttons, int buttonsSize);
 
 /**
  * Round K10b: around the HUD's onRender2D (host/gfx/uigroups.cpp's render2D, @p on 1 before, 0 after): the HUD state's

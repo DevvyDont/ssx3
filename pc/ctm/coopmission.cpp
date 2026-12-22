@@ -97,6 +97,7 @@
 #include "../net/rollback.h"
 #include "../net/viewer.h"
 #include "ctm.h"
+#include "coophud.h"
 #include "coopmission.h"
 #include "world.h"
 
@@ -125,21 +126,14 @@ extern "C" void cReplay_reset(void* replay);
 extern "C" void cReplay_startRace(void* replay);
 extern "C" int PcNetSessionOn(void);                    // pc/net/netgame.cpp
 extern "C" int PcNetIsServer(void);
-extern "C" int PcNetConfirmedTick(void);
 extern "C" int PcNetCareerSend(int slot, int kind, int arg, int seq, int tick);
 extern "C" int PcRollbackRequest(int aiTick);
-extern "C" int PcNetCardBegin(cOVStateHUD1P* h);        // pc/net/notice.cpp: the HUD's 2D pass (its 640 x 480 view)
-extern "C" void PcNetCardEnd(void);
-extern "C" void PcNetCardText(cOVStateHUD1P* h, int fe, const char* text, float x, float y, int align, float scale,
-                              const float argb[4]);
 extern "C" void PcHook_career_awards(int aiIndex, int on);  // pc/ctm/coop.cpp: a career's award targets (K9)
 extern "C" void* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float);  // (as pc/ctm/coop.cpp's chime)
 extern "C" void cSSXAudio_BigChallengeFailed(void* audio, int keep);
-extern "C" int cRenderToggles_m_DisableHUD;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cInput_getState(void* input, int state) __asm__("cInput_getState__FPvi");     // input/input.h (as pause.cpp)
-extern "C" unsigned long long HostMonotonicNs(void);
 
 namespace {
 
@@ -149,7 +143,6 @@ enum {
     kLeadTicks = 30,                ///< the server schedules an answer this far ahead (its echo's way to the clients)
     kCmds = 16,                     ///< answers kept per process (applied in re-runs too)
     kResend = 6, kSends = 20,       ///< a command's (and an echo's) resends: every 6 frames, 20 times
-    kNotices = 6,
     kSeen = 64,                     ///< SSX3_CTM_MISSION_LOG: (process, function) pairs logged once
     kIcons = 64,                    ///< Big Challenge icon instances known (a location has 2 per challenge)
     kMakeObject = 0,                ///< the world scripts' C functions MakeObjectFunc and HideInstanceFunc
@@ -161,7 +154,6 @@ enum {
     kIconSoundOffer = 4,            ///< cSSXAudio::PlayIconSound's sound at an offer (cGame::updateUI's MenuStart)
     kSoundBegin = 0, kSoundComplete = 1, kSoundFailed = 2   ///< career_mission_sound's kinds
 };
-const float kNoticeSeconds = 3.0f;
 
 /** One rider's mission state: the manager's cWScriptManState, its local mission and its running processes. */
 struct Bank {
@@ -194,14 +186,6 @@ struct Cmd {
     int tick, slot, yes, serial, seq;
 };
 
-/** A notice on this machine's HUD (never rolled back). */
-struct Notice {
-    char text[64];
-    int rider, tick;                ///< the rider it is for, the tick it was made at (shown once confirmed)
-    unsigned long long shownNs;
-    int done;
-};
-
 /** Per process (never rolled back). */
 struct MCfg {
     int on;
@@ -212,8 +196,6 @@ struct MCfg {
     int sendKind, sendArg, sendSeq, sendTick, sends, sendFrames, sendSlot;  ///< the command or echo being sent
     int seq;                        ///< a client's commands' sequence
     int lastSeq[kRiders + 1];       ///< the newest command taken per slot (the server), echo (a client: [kRiders])
-    Notice notice[kNotices];
-    int notices;
     // tests and the log
     const char* answerTest;         ///< SSX3_CTM_COOP_ANSWER="yes,no,...": rider k's offers answered in turn
     int answered[kRiders];
@@ -345,20 +327,30 @@ bool Runs(int b, unsigned int id)
     return false;
 }
 
-/** A notice for rider @p rider's machine (shown there once its tick is confirmed). */
-void Notify(int rider, const char* text)
+/** The notices of a co-op Big Challenge (Notify). */
+enum NoticeText {
+    kNoticeOnIt,                    ///< "NAME is on this Big Challenge" (the rider-along rule)
+    kNoticeComplete,                ///< "NAME: Big Challenge complete" (the partner's pass credited this career)
+    kNoticeEnded                    ///< "Big Challenge ended" (this rider's challenge given up or its place left)
+};
+
+/**
+ * A notice for rider @p rider's machine (round K13: pc/ctm/coophud.cpp's queue, shown there once its tick is
+ * confirmed): @p text with the partner's name.
+ */
+void Notify(int rider, NoticeText text)
 {
     if (rider != PcNetViewRider() || !First())
         return;
-    if (sC.notices >= kNotices) {
-        memmove(&sC.notice[0], &sC.notice[1], (kNotices - 1) * sizeof(Notice));
-        sC.notices--;
-    }
-    Notice& n = sC.notice[sC.notices++];
-    memset(&n, 0, sizeof n);
-    snprintf(n.text, sizeof n.text, "%s", text);
-    n.rider = rider;
-    n.tick = Tick();
+    char partner[32], line[72];
+    PcCtmPartnerName(1 - rider, partner, sizeof partner);
+    if (text == kNoticeOnIt)
+        snprintf(line, sizeof line, "%s is on this Big Challenge", partner);
+    else if (text == kNoticeComplete)
+        snprintf(line, sizeof line, "%s: Big Challenge complete", partner);
+    else
+        snprintf(line, sizeof line, "Big Challenge ended");
+    PcCtmNotice(kPcCtmNoticeMission, -1, Tick(), line);
 }
 
 /** The challenge's short description in ASCII (the offer card's). */
@@ -409,7 +401,7 @@ void Offer(int b, unsigned int id)
         if (First())
             HostLog("ctm", "co-op: Big Challenge %u offered to rider %d at tick %d: the partner runs it (rider-along; "
                     "the pass credits both)", id, b, Tick());
-        Notify(b, "Partner is on this Big Challenge");
+        Notify(b, kNoticeOnIt);
         return;
     }
     if (sM.offer[b] >= 0)
@@ -513,7 +505,7 @@ void Apply(int slot, int yes, int serial)
         if (First())
             HostLog("ctm", "co-op: rider %d accepted Big Challenge %u at tick %d, but the partner started it first "
                     "(rider-along)", slot, id, Tick());
-        Notify(slot, "Partner is on this Big Challenge");
+        Notify(slot, kNoticeOnIt);
         return;
     }
     const int was = sM.cur;
@@ -647,10 +639,8 @@ void Pass(cWScriptMission* m, int owner)
         HostLog("ctm", "co-op: rider %d passed Big Challenge %u at tick %d: the host's career %s, the partner's %s%s",
                 owner, id, Tick(), paid[0] < 0 ? "had it" : "credited", paid[1] < 0 ? "had it" : "credited",
                 next != 0xFFFFFFFFu ? " (its next unlocked where locked)" : "");
-    char text[64];
-    snprintf(text, sizeof text, "Partner: Big Challenge complete");
     if (paid[1 - owner] >= 0)
-        Notify(1 - owner, text);
+        Notify(1 - owner, kNoticeComplete);
 }
 
 /** cWScriptMission::missionFail in its owner's record. */
@@ -1315,7 +1305,7 @@ extern "C" void PcHook_career_mission_section(int section)
             sC.soundOwner = b;
             cSSXAudio_BigChallengeFailed(cAudioInterface_bxAudio(), 1);    // (its music, on its machine)
             sC.soundOwner = -1;
-            Notify(b, "Big Challenge ended");
+            Notify(b, kNoticeEnded);
         }
         if (First())
             HostLog("ctm", "co-op: section %d unloaded at tick %d: rider %d's bank %s%s", section, Tick(), b,
@@ -1380,7 +1370,7 @@ extern "C" void PcCtmMissionLocationLeft(int rider)
     if (First())
         HostLog("ctm", "co-op: rider %d left its location at tick %d: its Big Challenge %u ended (the partner's bank "
                 "untouched)", rider, Tick(), id);
-    Notify(rider, "Big Challenge ended");
+    Notify(rider, kNoticeEnded);
 }
 
 extern "C" int PcCtmMissionCardOpen(void)
@@ -1389,66 +1379,19 @@ extern "C" int PcCtmMissionCardOpen(void)
     return sC.on && On() && view >= 0 && view < kRiders && sM.offer[view] >= 0;
 }
 
-extern "C" void PcCtmMissionHudRender(struct cUIState* state)
+extern "C" int PcCtmMissionCard(char* title, int titleSize, char* buttons, int buttonsSize)
 {
-    static int hud;
-    if (!sC.on || !On() || !state || cRenderToggles_m_DisableHUD)
-        return;
-    if (!hud)
-        hud = GetHashValue32("hud");
-    if (state->mHashName != hud)
-        return;
     const int view = PcNetViewRider();
-    if (view < 0 || view >= kRiders)
-        return;
-    const bool online = PcNetSessionOn() && !PcNetIsServer();
-    const unsigned long long now = HostMonotonicNs();
-    cOVStateHUD1P* h = (cOVStateHUD1P*)state;
-    char line[2][72];
-    int lines = 0;
-    if (sM.offer[view] >= 0) {
-        char name[48];
-        MissionName((unsigned int)sM.offer[view], name, sizeof name);
-        if (sM.offerKind[view] == kOfferRetry) {    // round K10b: the failed card's (cOVState_BIGCHALLENGE_FAIL)
-            snprintf(line[lines++], sizeof line[0], "Big Challenge failed: %s", name);
-            snprintf(line[lines++], sizeof line[0], "Cross: Retry   Triangle: Give up");
-        } else {
-            snprintf(line[lines++], sizeof line[0], "Big Challenge: %s", name);
-            snprintf(line[lines++], sizeof line[0], "Cross: Start   Triangle: Decline");
-        }
+    if (!sC.on || !On() || view < 0 || view >= kRiders || sM.offer[view] < 0 || !title || !buttons)
+        return 0;
+    char name[48];
+    MissionName((unsigned int)sM.offer[view], name, sizeof name);
+    if (sM.offerKind[view] == kOfferRetry) {    // round K10b: the failed card's (cOVState_BIGCHALLENGE_FAIL)
+        snprintf(title, titleSize, "Big Challenge failed: %s", name);
+        snprintf(buttons, buttonsSize, "@cross Retry  @triangle Give up");
+    } else {
+        snprintf(title, titleSize, "Big Challenge: %s", name);
+        snprintf(buttons, buttonsSize, "@cross Start  @triangle Decline");
     }
-    Notice* show = 0;
-    for (int i = 0; i < sC.notices && !show; i++) {
-        Notice& n = sC.notice[i];
-        if (n.done)
-            continue;
-        if (!n.shownNs) {
-            if (online && PcNetConfirmedTick() < n.tick)
-                continue;                   // (not confirmed yet)
-            n.shownNs = now;
-        }
-        if ((now - n.shownNs) / 1e9 >= kNoticeSeconds) {
-            n.done = 1;
-            continue;
-        }
-        show = &n;
-    }
-    while (sC.notices && sC.notice[0].done) {
-        memmove(&sC.notice[0], &sC.notice[1], (kNotices - 1) * sizeof(Notice));
-        sC.notices--;
-    }
-    if (!lines && !show)
-        return;
-    if (!PcNetCardBegin(h))
-        return;
-    const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    for (int i = 0; i < lines; i++)
-        PcNetCardText(h, 1, line[i], 320.0f, 150.0f + 18.0f * i, 0, 1.0f, white);
-    if (show) {
-        const float age = (float)((now - show->shownNs) / 1e9);
-        const float fade = age > kNoticeSeconds - 0.5f ? (kNoticeSeconds - age) * 2.0f : 1.0f;
-        const float argb[4] = {fade < 0.0f ? 0.0f : fade, 1.0f, 1.0f, 1.0f};
-        PcNetCardText(h, 1, show->text, 320.0f, 132.0f, 0, 1.0f, argb);
-    }
-    PcNetCardEnd();
+    return 1;
 }

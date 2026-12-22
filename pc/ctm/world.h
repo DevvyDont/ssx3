@@ -115,9 +115,12 @@ void PcCtmBoundary(int kind, int arg, int location);
  * @return 1 handled (co-op: asked, or ignored while an ask or a boundary is open), 0 solo (the boundary at once)
  */
 int PcCtmGateAsk(int mode, int location, int rider);
-struct cOVStateHUD1P;
-/** Round K11: the gate's ask on the view rider's HUD (the partner's card; the gate rider's wait), presentation. */
-void PcCtmGateHudRender(struct cOVStateHUD1P* h);
+/**
+ * Round K11: the gate's ask on the view rider's HUD (the partner's card; the gate rider's wait); round K12: the
+ * Transport vote's; round K13: their text for pc/ctm/coophud.cpp's card (@p buttons: "@cross Join   @triangle Not now
+ * 9", the seconds left). Presentation. @return 1 when a card shows
+ */
+int PcCtmGateCard(char* title, int titleSize, char* buttons, int buttonsSize);
 /** The free ride's tick end: 1 (with @p why filled) when a boundary request ends the segment at this tick. */
 int PcCtmBoundaryDue(char* why, int size);
 

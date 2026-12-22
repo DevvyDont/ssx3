@@ -65,6 +65,7 @@
 #include "event.h"
 #include "event_peak.h"
 #include "world.h"
+#include "coophud.h"
 #include "coopmission.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
@@ -107,11 +108,6 @@ extern "C" int PcNetConfirmedTick(void);
 extern "C" void PlatInputTestPress(int port, unsigned int buttons, int frames);
 extern tBELocationDB cBELibrary_locationDB[];          // be/beintnewrace: the 23 locations (round K11: the names)
 extern "C" int PcNetViewRider(void);                    // pc/net/viewer.h
-struct cOVStateHUD1P;
-extern "C" int PcNetCardBegin(cOVStateHUD1P* h);        // pc/net/notice.cpp: the HUD's 2D pass (its 640 x 480 view)
-extern "C" void PcNetCardEnd(void);
-extern "C" void PcNetCardText(cOVStateHUD1P* h, int fe, const char* text, float x, float y, int align, float scale,
-                              const float argb[4]);
 
 namespace {
 
@@ -526,6 +522,18 @@ const char* PlaceName(int loc)
     return loc >= 0 && loc < kLocations - 1 ? cBELibrary_locationDB[loc].locationName : "";
 }
 
+/** Round K13: the partner's park notice (pc/ctm/coophud.cpp) as it shows: 0 when rider @p k is no longer parked so. */
+int ParkText(char* out, int size, int k, int kind, int unused)
+{
+    (void)unused;
+    if (k < 0 || k > 1 || sW.parked[k] != kind)
+        return 0;
+    char name[32];
+    PcCtmPartnerName(k, name, sizeof name);
+    snprintf(out, size, kind == kPcCtmParkLodge ? "%s is in the lodge" : "%s dropped", name);
+    return 1;
+}
+
 /**
  * Rider @p k parks (kind @p kind; simulation state, at a tick's end, the first run and any re-run alike): it is held
  * where it is from here (HoldParked), its pads neutral (race.cpp), no contact (format.cpp), its record earning nothing
@@ -557,6 +565,8 @@ void Park(int k, int kind)
     }
     if (sW.gateRider >= 0)
         sW.gateRider = -1;
+    if (PcNetViewRider() == 1 - k)          // round K13: the partner's notice on this screen (presentation)
+        PcCtmNoticeFmt(kPcCtmNoticePark, k * 4 + kind, Tick(), ParkText, k, kind, 0);
     if (First())                            // the hub's line (round K12 reads it): the slot, the kind, the place
         HostLog("ctm", "park slot %d kind %s location %d race_tick %d commit %u: rider %d is held where it is (%s; the "
                 "partner rides on)", PcCtmCareerSlot(k), kind == kPcCtmParkLodge ? "lodge" : "drop",
@@ -1288,55 +1298,46 @@ extern "C" int PcCtmGateAsk(int mode, int location, int rider)
     return 1;
 }
 
-extern "C" void PcCtmGateHudRender(struct cOVStateHUD1P* h)
+extern "C" int PcCtmGateCard(char* title, int titleSize, char* buttons, int buttonsSize)
 {
     const int view = PcNetViewRider();
-    if (!PcCtmWorldOn() || !PcCtmCoop() || view < 0 || view > 1 || !h)
-        return;
-    char line[2][72];
-    line[1][0] = 0;
+    if (!PcCtmWorldOn() || !PcCtmCoop() || view < 0 || view > 1 || !title || !buttons)
+        return 0;
+    title[0] = buttons[0] = 0;
+    char partner[32];
+    PcCtmPartnerName(1 - view, partner, sizeof partner);
     if (sW.voteRider >= 0 || (sW.voteOutRider == view && sW.voteOutcome >= 2
                               && AiTick() - sW.voteEnd < kVoteShowTicks)) {
         // round K12: a Transport proposal: the partner's card (Accept / Decline), the proposer's wait, its answer
-        const int left = (sW.voteTick + kVoteTicks - AiTick() + 59) / 60;
+        int left = (sW.voteTick + kVoteTicks - AiTick() + 59) / 60;
+        left = left < 0 ? 0 : left;
         const int loc = sW.voteArg & 0xFF;
         const char* place = PlaceName(loc);
         const bool event = PcCtmTransportStart(sW.voteArg) == kPcCtmStartEvent;
         if (sW.voteRider < 0)
-            snprintf(line[0], sizeof line[0], "%s", sW.voteOutcome == 2 ? "Partner declined" : "No answer");
+            snprintf(title, titleSize, sW.voteOutcome == 2 ? "%s declined" : "%s did not answer", partner);
         else if (view == sW.voteRider) {
-            snprintf(line[0], sizeof line[0], "Waiting for Partner");
-            snprintf(line[1], sizeof line[1], "%d", left < 0 ? 0 : left);
+            snprintf(title, titleSize, "Waiting for %s", partner);
+            snprintf(buttons, buttonsSize, "%d", left);
         } else {
-            snprintf(line[0], sizeof line[0], "Partner: Transport to %s%s", place[0] ? place : "the mountain",
+            snprintf(title, titleSize, "%s: Transport to %s%s", partner, place[0] ? place : "the mountain",
                      event ? " (event)" : "");
-            snprintf(line[1], sizeof line[1], "Cross: Accept   Triangle: Decline   %d", left < 0 ? 0 : left);
+            snprintf(buttons, buttonsSize, "@cross Accept  @triangle Decline  %d", left);
         }
-        if (!PcNetCardBegin(h))
-            return;
-        const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-        for (int i = 0; i < 2; i++)
-            if (line[i][0])
-                PcNetCardText(h, 1, line[i], 320.0f, 140.0f + 30.0f * i, 0, i ? 0.8f : 1.0f, white);
-        PcNetCardEnd();
-        return;
+        return 1;
     }
     if (sW.gateRider < 0)
-        return;
-    const int left = (sW.gateTick + kGateAskTicks - AiTick() + 59) / 60;
+        return 0;
+    int left = (sW.gateTick + kGateAskTicks - AiTick() + 59) / 60;
+    left = left < 0 ? 0 : left;
     if (view == sW.gateRider) {
-        snprintf(line[0], sizeof line[0], "Waiting for Partner");
-        snprintf(line[1], sizeof line[1], "%d", left < 0 ? 0 : left);
+        snprintf(title, titleSize, "Waiting for %s", partner);
+        snprintf(buttons, buttonsSize, "%d", left);
     } else {
-        snprintf(line[0], sizeof line[0], "Partner: %s", EventName(sW.gateLoc));
-        snprintf(line[1], sizeof line[1], "Cross: Join   Triangle: Not now   %d", left < 0 ? 0 : left);
+        snprintf(title, titleSize, "%s: %s", partner, EventName(sW.gateLoc));
+        snprintf(buttons, buttonsSize, "@cross Join  @triangle Not now  %d", left);
     }
-    if (!PcNetCardBegin(h))
-        return;
-    const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    for (int i = 0; i < 2; i++)
-        PcNetCardText(h, 1, line[i], 320.0f, 140.0f + 30.0f * i, 0, i ? 0.8f : 1.0f, white);
-    PcNetCardEnd();
+    return 1;
 }
 
 extern "C" int PcCtmWorldRiderLocation(int rider)

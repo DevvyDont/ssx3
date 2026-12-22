@@ -97,6 +97,9 @@ struct PcHubCtmRider;
 /** The career's rider card at @p r (the career page's, the loading screen's): the portrait, @p player's name (0:
  *  none), the rider, money, collectibles, the 7 attributes as levels of 11, each peak's medals (@p rider 0: new). */
 void PcHubCtmCard(const PcUiRect& r, const PcHubCtmRider* rider, int character, const char* player, float a);
+/** Round K13: a co-op loading screen's career strip under a rider's load card (money, collectibles, medals, the outfit,
+ *  the attributes as levels of 11; @p rider 0: a new career's). */
+void PcHubCtmStrip(const PcUiRect& r, const PcHubCtmRider* rider, const char* outfit, float a);
 
 // ---- round TV2: matchmaking's track vote and the match lobby (pc/hub/hubvote.cpp; HUB.md section 65) ----
 struct PcHubBallotOption;

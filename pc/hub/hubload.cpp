@@ -612,6 +612,29 @@ void Draw(float opacity)
     }
     gLoad.heatInMode = k > 0;
     PcHubUiPlate(plate, t / 0.2f > 1.0f ? 1.0f : t / 0.2f);
+    if (gLoad.desc.ctm.on == 2) {
+        // round K13 (CTM3_DESIGN.md 9, co-op): both riders, each its load card (the player, the rider, its load and
+        // READY) over its career strip (money, collectibles, medals, the outfit, the attributes); the destination in
+        // the panel; the load waits for both (round K12's flow)
+        for (int i = 0; i < 2; i++) {
+            float in = (t - 0.05f * i) / 0.2f;
+            in = in < 0.0f ? 0.0f : in > 1.0f ? 1.0f : in;
+            float ease = 1.0f - (1.0f - in) * (1.0f - in);
+            float top = 172.0f + i * 395.0f;
+            PcUiRect r = {safe.x - (1.0f - ease) * 120.0f, top, colW, 160.0f};
+            Card(i, r, ease, localPercent, now);
+            PcHubCtmRider rider;
+            char outfit[96];
+            bool have = PcHubCtmRiderOf(i, &rider, outfit, sizeof outfit) != 0;
+            PcUiRect strip = {r.x, top + 170.0f, colW, 215.0f};
+            PcHubCtmStrip(strip, have ? &rider : 0, have ? outfit : 0, ease);
+        }
+        float pin = t / 0.2f > 1.0f ? 1.0f : t / 0.2f;
+        PcUiRect p = {safe.x + safe.w - panelW + (1.0f - pin) * 80.0f, 54.0f, panelW, 1080.0f - 128.0f - 54.0f};
+        Panel(p, pin, localPercent, now);
+        PcUiEnd();
+        return;
+    }
     if (gLoad.desc.ctm.on) {
         // round K5 (CTM3_DESIGN.md 9, solo): one card, the career's rider on the online record (the pinned one)
         float in = t / 0.2f > 1.0f ? 1.0f : t / 0.2f, ease = 1.0f - (1.0f - in) * (1.0f - in);

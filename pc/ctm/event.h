@@ -71,6 +71,24 @@ int PcCtmEventNextHeat(void);
  * race layer ends there.
  */
 int PcCtmEventOver(void);
+/** Round K13: a co-op event's newest finished heat and the event's end (pc/ctm/coophud.cpp's results for two). */
+struct PcCtmCoopResult {
+    int run;                        ///< its segment heat (1, 2, ...)
+    int heat;                       ///< the game's heat (3: the final)
+    int next;                       ///< the game's next heat (the same: the heat again)
+    int over;                       ///< the heat under way is this one, over (between heats, or the event's end)
+    int last;                       ///< it ended the event (decided, or out of heats)
+    int endTick;                    ///< its end E (race tick)
+    int place[2];                   ///< each human's place (1-6): rider 0 (the host's career), rider 1 (the partner's)
+    int duo;                        ///< the humans' duo's place among the three (1-3)
+    int points[3];                  ///< each duo's place points: the humans', AI duo A, AI duo B
+    int duoMedal;                   ///< the final's duo medal as a rank (0 gold, 1 silver, 2 bronze, 3 none; -1)
+    int medal[2];                   ///< each career's medal at the event's end (mLastEventMedal: 0 platinum .. 3
+                                    ///< bronze; -1 none)
+    unsigned int cash[2];           ///< each career's cash for it
+};
+/** Round K13: fills @p out (presentation only). @return 0 outside a co-op event or before its first heat's end */
+int PcCtmEventCoopResult(struct PcCtmCoopResult* out);
 /** The event page of the rollback set (its heats' results, the outcome); empty when off. */
 void PcCtmEventRollRange(unsigned int* lo, unsigned int* hi);
 /** The event page's words for the state hash (PcCtmSimHash). */

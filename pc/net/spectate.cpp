@@ -40,6 +40,10 @@
 // of a tick and then jumped (the user's "stuttery ... jagged"). Each tag's draws are now a world mark
 // (GfxWorldMarkBegin: its anchor and its projection as a matrix), which the pacer moves in every picture to where
 // the point between the two ticks' anchors projects through the camera between theirs, as the rider is drawn.
+// Round K13: in a co-op career world the partner (pc/ctm/coophud.cpp PcCtmPartnerMarkRider) has a marker where its tag
+// is not drawn (PartnerMark): beyond the tags' range in the picture, its name and distance (the game's units) at a
+// tag's size, a world mark too; behind the camera or off the picture, larger, under the top's middle (between the
+// collectibles and the money, under the timer) towards its side; a parked partner's line "Lodge" or "Away", dimmed.
 //
 // Heats (round HT1). A match's heats run on in one race (pc/net/match.cpp): each heat restarts the event, so the
 // finish, the choices and the latched presses are the heat's, cleared at its restart (PcNetSpectateHeatRestart) and
@@ -128,6 +132,8 @@
 #include "replayview.h"
 #include "smooth.h"
 #include "spectate.h"
+#include "../ctm/coophud.h"
+#include "../ctm/world.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's (as race.cpp)
 extern "C" int atoi(const char* s);
@@ -818,6 +824,56 @@ cRider* ShownOther(cAI* ai, cRider* me, int tick)
     return w && w != me ? w : 0;
 }
 
+/**
+ * Round K13: the co-op partner's marker (@p ri, its camera point @p c, its layout point @p x, @p y) where its nametag
+ * is not drawn: beyond the tags' range in the picture, its name and distance over the rider at a tag's size (a world
+ * mark); behind the camera or off the picture, larger, under the top's middle (the timer's and the top messages'
+ * band, elements 0x1A, 0x02 and 0x0D, ends at y 80) towards its side. @p away its park.
+ * @return 1 when drawn here (no nametag), 0 for the nametag as usual
+ */
+int PartnerMark(cOVStateHUD1P* h, cAI* ai, int ri, const cRider* r, const cRider* me, const float c[3], float x,
+                float y, const float p[3], const float toLayout[4][4], int away, float fade, bool& begun)
+{
+    const float kEdgeL = 200.0f, kEdgeR = 440.0f, kEdgeY = 88.0f;   // under the top's middle (4:3 layout)
+    const float kEdgeScale = 0.62f;
+    const bool inView = c[2] >= 100.0f && x >= 0.0f && x <= 640.0f && y >= 0.0f && y <= 480.0f;
+    if (inView && c[2] <= kFar)
+        return 0;
+    float dist = c[2];
+    if (me) {
+        const float dx = r->mPosition.x - me->mPosition.x, dy = r->mPosition.y - me->mPosition.y;
+        const float dz = r->mPosition.z - me->mPosition.z;
+        dist = __builtin_sqrtf(dx * dx + dy * dy + dz * dz);
+    }
+    char label[24], line[24], text[56];
+    Label(ai, ri, label, sizeof label);
+    if (away)
+        snprintf(line, sizeof line, "%s", away == kPcCtmParkLodge ? "Lodge" : "Away");
+    else
+        PcCtmDistanceText(dist, line, sizeof line);
+    unsigned char rgb[3] = {255, 255, 255};
+    const int slot = SlotOf(ai, r);
+    if (slot >= 0)
+        PcNetSlotColour(slot, rgb);
+    const float alpha = (away ? 0.75f : 0.95f) * fade, s = inView ? kTagScale : kEdgeScale;
+    if (!begun) {
+        Begin2D();
+        begun = true;
+    }
+    if (inView) {
+        GfxWorldMarkBegin(r, p, toLayout);
+        Text(h, label, x, y, s, rgb, alpha, kTagLayer);
+        Text(h, line, x, y + 16.0f, s * 0.8f, rgb, alpha, kTagLayer);
+        GfxWorldMarkEnd();
+        return 1;
+    }
+    const bool left = c[2] < 100.0f ? c[0] < 0.0f : x < 320.0f;
+    const float ex = c[2] < 100.0f ? (left ? kEdgeL : kEdgeR) : x < kEdgeL ? kEdgeL : x > kEdgeR ? kEdgeR : x;
+    snprintf(text, sizeof text, left ? "< %s  %s" : "%s  %s >", label, line);
+    Text(h, text, ex, kEdgeY, s, rgb, alpha, kTagLayer);
+    return 1;
+}
+
 } // namespace
 
 extern "C" void PcNetSpectateInput(struct cGame* game)
@@ -1088,6 +1144,8 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
         toLayout[i][3] = row.z;
     }
     bool begun = false;
+    int away = 0;
+    const int mark = podium ? -1 : PcCtmPartnerMarkRider(&away);   // round K13: a co-op world's partner (its marker)
     const int riders = ai->NumberOfRidersAllocated < kPcRaceSlots ? ai->NumberOfRidersAllocated : kPcRaceSlots;
     for (int ri = 0; ri < riders; ri++) {
         cRider* r = ai->Riders[ri];
@@ -1110,6 +1168,13 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
         float c[3];
         for (int e = 0; e < 3; e++)
             c[e] = p[0] * (&m.row[0].x)[e] + p[1] * (&m.row[1].x)[e] + p[2] * (&m.row[2].x)[e] + (&m.row[3].x)[e];
+        if (ri == mark) {                       // round K13: beyond its tag's range or off the picture, the marker
+            const float z = c[2] < 1.0f ? 1.0f : c[2];
+            const float mx = 320.0f + kx * c[0] / z;
+            const float my = (224.0f - ky * (448.0f * 1.3333334f / 640.0f) * c[1] / z) * (480.0f / 448.0f);
+            if (PartnerMark(h, ai, ri, r, me, c, mx, my, p, toLayout, away, fade, begun))
+                continue;
+        }
         if (c[2] < 100.0f || c[2] > kFar)
             continue;
         float x = 320.0f + kx * c[0] / c[2];

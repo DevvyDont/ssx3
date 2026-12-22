@@ -23,10 +23,10 @@
 //    bit (one found by one partner in an earlier session stays for the other; taking it credits the other).
 //  - The scripts' count (S19, hook career_collect_count): the instances both records have.
 //  - The chime plays for the machine's own rider's take only (presentation; the partner hears nothing of a far take).
-//  - The alert (presentation): a take by the other rider shows "Partner: Collectible N/T" (the shown rider's record at
-//    that location, the location's total) on this machine's HUD for 3 s, once per instance, when the take's tick is
-//    confirmed (online: the partner's take mostly comes to a client through a rollback's re-run) and the record still
-//    holds the bit (a take a rollback undid is dropped).
+//  - The alert (presentation): a take by the other rider queues the notice "NAME: Collectible N/T" (the shown rider's
+//    record at that location, the location's total; round K13: pc/ctm/coophud.cpp's queue and box) on this machine,
+//    once per instance, shown when the take's tick is confirmed (online: the partner's take mostly comes to a client
+//    through a rollback's re-run) and the record still holds the bit (a take a rollback undid is dropped).
 //  - The HUD's collectibles' row reads the shown rider's own location (hook career_hud_location).
 // Everything that decides (the banks) is simulation state: one page in the rollback set (PcCtmCoopRollRange) and in
 // the state hash (PcCtmCoopHash). The alerts' queue and the chime are per machine, never rolled back.
@@ -62,6 +62,7 @@
 #include "../net/viewer.h"
 #include "ctm.h"
 #include "coop.h"
+#include "coophud.h"
 #include "event.h"
 #include "coopmission.h"
 #include "world.h"
@@ -82,17 +83,7 @@ extern "C" int cBEEconInterface_getCollectableCash(void* self, int level);
 extern "C" void cRider_flagEventAddCollectible(void* rider, int level, int money);
 extern "C" void* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float);
-extern "C" int PcNetSessionOn(void);                    // pc/net/netgame.cpp
-extern "C" int PcNetIsServer(void);
-extern "C" int PcNetConfirmedTick(void);
 extern "C" int PcNetFreeRideRiderLocation(int rider, int next);   // pc/net/freeride.cpp
-extern "C" int PcNetCardBegin(cOVStateHUD1P* h);        // pc/net/notice.cpp: the HUD's 2D pass (its 640 x 480 view)
-extern "C" void PcNetCardEnd(void);
-extern "C" void PcNetCardText(cOVStateHUD1P* h, int fe, const char* text, float x, float y, int align, float scale,
-                              const float argb[4]);
-extern "C" int cRenderToggles_m_DisableHUD;             // the debug menu's HUD toggle
-int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" unsigned long long HostMonotonicNs(void);
 extern "C" t4Vector* cObjectInterface_getPosition(int id);
 extern cBERaceDB cBELibrary_raceDB;
 
@@ -104,11 +95,9 @@ enum {
     kPoolIds = 64,                  ///< cCollectPool::InstIds
     kBankWords = 7,                 ///< gNextEarningsLimit, gNextCollectiblesLimit[3], gNextBigChallengesLimit[3]
     kSwapDepth = 4,                 ///< career_awards' nesting (an award inside an award)
-    kAlerts = 8,                    ///< the partner's alerts queued on this machine
     kWatch = 16,                    ///< SSX3_CTM_FLAKE_LOG's watched instances
     kTypes = 32                     ///< tObjNodeType's values tried for the log
 };
-const float kAlertSeconds = 3.0f;   ///< an alert's time on screen (its last 0.5 s fading)
 
 /** Simulation state: restored with the game by the rollback (PcCtmCoopRollRange). */
 struct CSim {
@@ -123,24 +112,13 @@ struct CSim {
 } __attribute__((aligned(4096)));
 CSim sS;
 
-/** A partner's take waiting to be shown on this machine (never rolled back). */
-struct Alert {
-    unsigned int inst;
-    int loc, bit, taker, tick;
-    unsigned long long shownNs;     ///< 0: not shown yet
-    int done;
-};
-
 /** Per process (never rolled back). */
 struct CCfg {
     int on;
-    Alert alert[kAlerts];
-    int alerts;
     int flakeLog;                   ///< SSX3_CTM_FLAKE_LOG=1: the takes and the taken instances' nodes (a test's log)
     unsigned int watch[kWatch];
     int watchType[kWatch];
     int watched;
-    int alertLogs;
 };
 CCfg sC;
 
@@ -347,23 +325,27 @@ void Leave()
     sS.cur = was;
 }
 
-/** Queues a partner's take for this machine's alert (once per instance; the oldest dropped when full). */
+/**
+ * Round K13: the partner's take's notice when it shows (pc/ctm/coophud.cpp): "NAME: Collectible N/T" (the shown rider's
+ * record at location @p loc, the location's total). @return 0 when the record lacks bit @p bit (undone by a rollback)
+ */
+int CollectText(char* out, int size, int loc, int bit, int taker)
+{
+    const int view = PcNetViewRider();
+    const cBECharProfileDB* r = view >= 0 && view < kCareers ? Record(view) : 0;
+    if (!r || !HasBit(r, loc, bit))
+        return 0;
+    char name[32];
+    PcCtmPartnerName(taker, name, sizeof name);
+    snprintf(out, size, "%s: Collectible %d/%d", name, r->mCollectibles[loc].cTotalCollected,
+             cBELibrary_secCollectibles[loc]);
+    return 1;
+}
+
+/** Queues a partner's take for this machine's notice (once per instance: a re-run's post is the same one). */
 void QueueAlert(unsigned int inst, int loc, int bit, int taker)
 {
-    for (int i = 0; i < sC.alerts; i++)
-        if (sC.alert[i].inst == inst)
-            return;                         // (a re-run of a take already queued)
-    if (sC.alerts >= kAlerts) {
-        memmove(&sC.alert[0], &sC.alert[1], (kAlerts - 1) * sizeof(Alert));
-        sC.alerts--;
-    }
-    Alert& a = sC.alert[sC.alerts++];
-    memset(&a, 0, sizeof a);
-    a.inst = inst;
-    a.loc = loc;
-    a.bit = bit;
-    a.taker = taker;
-    a.tick = Tick();
+    PcCtmNoticeFmt(kPcCtmNoticeCollect, (int)(inst & 0x7FFFFFFF), Tick(), CollectText, loc, bit, taker);
 }
 
 void Watch(unsigned int inst)
@@ -564,66 +546,5 @@ extern "C" void PcHook_career_hud_location(int* id)
 
 extern "C" void PcCtmCoopHudRender(struct cUIState* state)
 {
-    static int hud;
-    PcCtmMissionHudRender(state);           // round K10: the Big Challenge offer's card, the notices (coopmission.cpp)
-    if (PcCtmCoop() && state && !cRenderToggles_m_DisableHUD) {     // round K11: the gate's ask (world.cpp)
-        static int hudName;
-        if (!hudName)
-            hudName = GetHashValue32("hud");
-        if (state->mHashName == hudName)
-            PcCtmGateHudRender((cOVStateHUD1P*)state);
-    }
-    if (!sC.on || !PcCtmCoop() || !state || !sC.alerts || cRenderToggles_m_DisableHUD)
-        return;
-    if (!hud)
-        hud = GetHashValue32("hud");
-    if (state->mHashName != hud)
-        return;
-    const int view = PcNetViewRider();
-    const cBECharProfileDB* r = view >= 0 && view < kCareers ? Record(view) : 0;
-    if (!r)
-        return;
-    const bool online = PcNetSessionOn() && !PcNetIsServer();
-    const unsigned long long now = HostMonotonicNs();
-    Alert* show = 0;
-    for (int i = 0; i < sC.alerts && !show; i++) {
-        Alert& a = sC.alert[i];
-        if (a.done)
-            continue;
-        if (!a.shownNs) {
-            if (online && PcNetConfirmedTick() < a.tick)
-                continue;                   // (not confirmed yet: a rollback may still undo it)
-            if (!HasBit(r, a.loc, a.bit)) {
-                a.done = 1;                 // (undone by a rollback)
-                continue;
-            }
-            a.shownNs = now;
-            if (sC.alertLogs++ < 50)
-                HostLog("ctm", "co-op: the partner's alert on this screen: rider %d's collectible %#x (location %d, "
-                        "%d/%d), taken at tick %d", a.taker, a.inst, a.loc, r->mCollectibles[a.loc].cTotalCollected,
-                        cBELibrary_secCollectibles[a.loc], a.tick);
-        }
-        if ((now - a.shownNs) / 1e9 >= kAlertSeconds) {
-            a.done = 1;
-            continue;
-        }
-        show = &a;
-    }
-    while (sC.alerts && sC.alert[0].done) {
-        memmove(&sC.alert[0], &sC.alert[1], (kAlerts - 1) * sizeof(Alert));
-        sC.alerts--;
-    }
-    if (!show)
-        return;
-    cOVStateHUD1P* h = (cOVStateHUD1P*)state;
-    const float age = (float)((now - show->shownNs) / 1e9);
-    char text[64];
-    snprintf(text, sizeof text, "Partner: Collectible %d/%d", r->mCollectibles[show->loc].cTotalCollected,
-             cBELibrary_secCollectibles[show->loc]);
-    const float fade = age > kAlertSeconds - 0.5f ? (kAlertSeconds - age) * 2.0f : 1.0f;
-    const float argb[4] = {fade < 0.0f ? 0.0f : fade, 1.0f, 1.0f, 1.0f};
-    if (!PcNetCardBegin(h))
-        return;
-    PcNetCardText(h, 1, text, 320.0f, 112.0f, 0, 1.0f, argb);
-    PcNetCardEnd();
+    PcCtmCoopHudDraw(state);                // round K13: the cards, the notices, the results for two (coophud.cpp)
 }

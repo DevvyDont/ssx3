@@ -1931,6 +1931,13 @@ int PcHubCtmSegmentsBack(void);
 void PcHubCtmSaveDump(const char* why);
 /** The ridden record pinned in this game (profile 0's career character) as a card. @return 1 in a career segment */
 int PcHubCtmRiderPinned(PcHubCtmRider* out);
+/**
+ * Round K13: rider @p slot's pinned record (a co-op segment's slot 1: profile 1, the partner's career) as a card, and
+ * its worn outfit's items (pc/ctm/coophud.cpp PcCtmOutfitText: their names, comma-separated) into @p outfit (may be
+ * 0).
+ * @return 1 in a career segment with that rider
+ */
+int PcHubCtmRiderOf(int slot, PcHubCtmRider* out, char* outfit, int outfitSize);
 
 // ---- round K7: looks, uber tricks and cheat characters from the online career (HUB.md 76; CTM3_DESIGN.md 10.4) ----
 /** 1 when online looks come from the online career: the hub offers CTM and this player is signed in. */

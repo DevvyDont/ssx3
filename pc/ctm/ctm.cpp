@@ -53,6 +53,7 @@
 #include "event.h"
 #include "world.h"
 #include "coop.h"
+#include "coophud.h"
 #include "coopmission.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
@@ -585,6 +586,7 @@ extern "C" void PcCtmLoad(const PcRaceDesc* d)
     PcCtmCoopBegin(0);
     PcCtmMissionBegin(0);
     PcCtmEventBegin(0);
+    PcCtmCoopHudBegin(d);                   // round K13: this process's segments (the partner's notices; coophud.cpp)
     sFiles.pinnedSize[0] = sFiles.pinnedSize[1] = 0;
     if (!d->ctm.on)
         return;

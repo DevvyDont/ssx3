@@ -19,6 +19,7 @@
 // ssx3_online.bat race) the screen fades out with the load screen's own fade, and the front end fades in as before.
 // The data: the race's standings as this machine ended it (pc/net/race.h PcRaceLastResults: the places, the scores, a
 // format's or a match's results); no network. Presentation only: nothing here reaches a race.
+// Round K13: after a co-op career event, under your result the duo's medal and each rider's place, medal and cash.
 // Round RP3: after a replay watched from the hub (pc/hub/hubreplays.cpp), the same screen: the plate "Replay", your
 // row (when you rode in it) as yours, "Back to Replays" or "Back to the lobby"; a replay left before its end shows the
 // panel alone (no standings), and Watch again (the viewer's restart) shows no screen.
@@ -37,6 +38,7 @@
 #include "hubpage.h"
 #include "hubui.h"
 #include "../classic.h"
+#include "../ctm/coophud.h"
 #include "../net/nethub.h"
 #include "../net/race.h"
 
@@ -233,6 +235,42 @@ void Card(int k, const PcUiRect& r, float in)
              kPcUiAlignRight | kPcUiBold | kPcUiShadow);
 }
 
+/**
+ * Round K13: a co-op career event's end under your result (pc/ctm/coophud.cpp PcCtmCoopEndSummary, K11's numbers):
+ * the duo's medal, then each rider's name, place, medal and cash. @return its height (0: not a co-op event's end)
+ */
+float CoopBlock(float x, float y, float w, float in)
+{
+    char duo[16], medal[2][16];
+    int place[2];
+    unsigned int cash[2];
+    if (gRet.replay || !PcCtmCoopEndSummary(duo, (int)sizeof duo, place, medal, cash))
+        return 0.0f;
+    const float h = 62.0f + 2.0f * 34.0f + 12.0f;
+    PcUiRect box = {x, y, w, h};
+    PcUiBox(box, PcUiAlpha(0x0FFFFFFFu, in), PcUiAlpha(0x0FFFFFFFu, in), false, 0.0f, 0, 0.0f);
+    PcUiText(x + 14.0f, y + 6.0f, 15.0f, PcUiAlpha(kPcUiSmall, in), "THE DUO", kPcUiBold);
+    char v[64];
+    snprintf(v, sizeof v, "%s", duo[0] ? duo : "No medal");
+    PcUiText(x + 14.0f, y + 28.0f, 23.0f, PcUiAlpha(duo[0] ? kPcUiLime : kPcUiWhite, in), v, kPcUiBold);
+    for (int k = 0; k < 2; k++) {
+        const PcRaceResultRow* row = 0;
+        for (int i = 0; i < gRet.count; i++)
+            row = gRet.row[i].rider == k ? &gRet.row[i] : row;
+        char name[40];
+        if (row)
+            Name(*row, name, sizeof name);
+        else
+            snprintf(name, sizeof name, "Player %d", k + 1);
+        const float ry = y + 66.0f + k * 34.0f;
+        PcUiText(x + 14.0f, ry, 20.0f, PcUiAlpha(k == gRet.local ? kPcUiInk : kPcUiWhite, in), name, 0);
+        const char* th = place[k] == 1 ? "st" : place[k] == 2 ? "nd" : place[k] == 3 ? "rd" : "th";
+        snprintf(v, sizeof v, "%d%s   %s   $%u", place[k], th, medal[k][0] ? medal[k] : "-", cash[k]);
+        PcUiText(x + w - 14.0f - PcUiTextWidth(20.0f, v), ry, 20.0f, PcUiAlpha(0xFFF2E6CFu, in), v, 0);
+    }
+    return h;
+}
+
 /** The event panel on the right: the course, the event, "Back to the lobby" and the front end's load. */
 void Panel(const PcUiRect& p, float in)
 {
@@ -295,6 +333,7 @@ void Panel(const PcUiRect& p, float in)
     else
         snprintf(v, sizeof v, "-");
     PcUiText(f2.x + 14.0f, fy + 28.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), v, kPcUiBold);
+    CoopBlock(x, fy + 62.0f + 8.0f, p.w - 2.0f * pad, in);     // (round K13: a co-op career event's end)
     // the foot: "Back to the lobby" and the front end's load
     int pct = SSXApp ? (int)(SSXApp->LoadTimer.loadpercent + 0.5f) : 0;
     pct = pct < 0 ? 0 : pct > 100 ? 100 : pct;

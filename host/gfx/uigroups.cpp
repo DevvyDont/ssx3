@@ -45,7 +45,7 @@
 
 extern "C" void PcTracksHudRender(cUIState* state);    // pc/tracks/race.cpp: an imported track's lap texts
 extern "C" void PcNetHudRender(cUIState* state);       // pc/net/notice.cpp: an online race's RECONNECTING...
-extern "C" void PcCtmCoopHudRender(cUIState* state);   // pc/ctm/coop.cpp: a co-op career's partner alert (round K9)
+extern "C" void PcCtmCoopHudRender(cUIState* state);   // pc/ctm/coop.cpp: a co-op career's cards and notices (K13)
 extern "C" void PcCtmMissionHudBank(cUIState* state, int on);  // pc/ctm/coopmission.cpp: the shown rider's challenge
 extern "C" void PcNetHudUnder(cUIState* state);        // pc/net/spectate.cpp: nametags, under the HUD
 extern "C" void PcNetSpectateRender(cUIState* state);  // pc/net/spectate.cpp: the spectate prompt
@@ -246,7 +246,7 @@ void cUIStateStack::render2D()
                 PcNetHudRender(n);                          // and an online race's notice (pc/net, round N3E)
                 PcNetSpectateRender(n);                     // and its spectate prompt (pc/net, round N3H)
                 PcNetFreeRidePromptRender(n);               // and a free ride's reset prompt (pc/net, round FZ)
-                PcCtmCoopHudRender(n);                      // and a co-op career's partner alert (pc/ctm, round K9)
+                PcCtmCoopHudRender(n);                      // and a co-op career's cards, notices (pc/ctm, K9, K13)
                 SetNow(0, 0, 0, 0, 0, 0);
             }
             n = (cUIState*)n->mpNext;

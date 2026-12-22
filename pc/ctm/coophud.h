@@ -1,0 +1,80 @@
+// pc/ctm/coophud.h: online Conquer the Mountain, the co-op presentation (round K13, 2026-12-21; docs/online/
+// CTM3_TECH.md 11, CTM3_DESIGN.md 6, 9): the partner's notices and marker, the co-op cards, the results for two.
+// Host build only; presentation only (it reads the simulation, never writes it); inert outside a co-op career segment.
+#ifndef PC_CTM_COOPHUD_H
+#define PC_CTM_COOPHUD_H
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+struct PcRaceDesc;
+struct cUIState;
+
+/** A notice's kind (the queue keeps one notice per kind and key). */
+enum PcCtmNoticeKind {
+    kPcCtmNoticeCollect = 1,        ///< the partner took a collectible (round K9's shared credit)
+    kPcCtmNoticeMission = 2,        ///< a Big Challenge notice (round K10: the partner's pass, the rider-along, ended)
+    kPcCtmNoticePark = 3,           ///< the partner dropped or went into the lodge (round K12's park)
+    kPcCtmNoticeSegment = 4,        ///< at a segment's start: the partner joined, left, is back, won a medal
+    kPcCtmNoticeVote = 5            ///< a Transport proposal's outcome on the proposer's screen
+};
+
+/**
+ * Formats a notice's text when it is about to show (@p a, @p b, @p c: its arguments). @return 0 when it no longer
+ * holds (a rollback undid it): the notice is dropped
+ */
+typedef int (*PcCtmNoticeText)(char* out, int size, int a, int b, int c);
+
+/**
+ * A notice on this machine's HUD from race tick @p tick on (shown once that tick is confirmed online), @p text as is;
+ * a second notice of the same @p kind and @p key is the same one (a re-simulated tick posts it again).
+ */
+void PcCtmNotice(int kind, int key, int tick, const char* text);
+
+/** As PcCtmNotice, the text made by @p fmt (a, b, c) when it shows; it may drop the notice. */
+void PcCtmNoticeFmt(int kind, int key, int tick, PcCtmNoticeText fmt, int a, int b, int c);
+
+/** The partner's display name for rider @p rider (its slot's player name, "Player N" without one). */
+void PcCtmPartnerName(int rider, char* out, int size);
+
+/**
+ * Round K13: the partner's marker (pc/net/spectate.cpp's nametags pass, once a frame, in the world's tag): the rider
+ * the marker follows (-1: none: not a co-op world, or no partner); @p away its park (kPcCtmPark*).
+ */
+int PcCtmPartnerMarkRider(int* away);
+
+/**
+ * The outfit record @p rec (a pinned cBECharProfileDB of character @p character) wears: the names of its worn items
+ * of the equip screen's categories (the model parts under them left out), at most four, comma-separated, into @p out.
+ * @return the items named
+ */
+int PcCtmOutfitText(const unsigned char* rec, int character, char* out, int size);
+
+/**
+ * Round K13: the last co-op event's end as this machine saw it (K11's numbers: pc/ctm/event.cpp
+ * PcCtmEventCoopResult, kept from its confirmed end until the next segment's load), for pc/hub/hubreturn.cpp's results
+ * screen: the duo's medal ("Gold", "" for none) into @p duo, each rider's place, medal ("" none) and cash.
+ * @return 1 when there is one
+ */
+int PcCtmCoopEndSummary(char* duo, int duoSize, int place[2], char medal[2][16], unsigned int cash[2]);
+
+/** Distance @p units (world units: centimetres) in the game's units (its metric option): "350 m", "0.4 mi". */
+void PcCtmDistanceText(float units, char* out, int size);
+
+/**
+ * After a UI state's onRender2D (pc/ctm/coop.cpp's PcCtmCoopHudRender): over the HUD the card (a co-op prompt: the
+ * world's gate ask or vote, a Big Challenge's offer; else a heat's results) and the notices; over the results overlays
+ * the event's end for two.
+ */
+void PcCtmCoopHudDraw(struct cUIState* state);
+
+/**
+ * A race's load (pc/ctm/ctm.cpp PcCtmLoad, every race: @p d's "career" 0, 1 or 2): this process's segments, for the
+ * next one's start notice (the partner joined, left, is back); the queue emptied.
+ */
+void PcCtmCoopHudBegin(const struct PcRaceDesc* d);
+
+#ifdef __cplusplus
+}
+#endif
+#endif /* PC_CTM_COOPHUD_H */
