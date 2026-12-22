@@ -92,6 +92,7 @@
 #include "format.h"
 #include "freeride.h"
 #include "marathon.h"
+#include "../sitstart.h"
 #include "../tracks/tracks.h"
 #include "pc_hook.h"
 #include "race.h"
@@ -1542,7 +1543,7 @@ extern "C" int PcHook_freeroam_collectible(struct cRider* rider)
 }
 
 /**
- * Hook freeroam_spawn (cRider::initPath, the rider's start point): every rider starts at the host's start point, in a
+ * The start point of @p rider (hook freeroam_spawn below): every rider starts at the host's start point, in a
  * row across its direction (rider 0 in the middle, then right, left, ...). The path system's start points are listed
  * once (the candidates the host can pick, by index). Round FC: on a course with no start picked (-1), the course's
  * gate (CourseSpawn), at the session's start and at each new run (Respawn). Round TS: an imported Tricky course (the
@@ -1550,7 +1551,7 @@ extern "C" int PcHook_freeroam_collectible(struct cRider* rider)
  * @param rider  the rider being placed
  * @param start  the start point initPath uses, replaced
  */
-extern "C" void PcHook_freeroam_spawn(struct cRider* rider, struct tPathStartpoint** start)
+static void SpawnPoint(struct cRider* rider, struct tPathStartpoint** start)
 {
     if (PcNetMarathonReattaching())                // round MR: a Marathon rider re-attached to its location's paths:
         return;                                    // its system's own start point (the game's swap), no row
@@ -1604,6 +1605,18 @@ extern "C" void PcHook_freeroam_spawn(struct cRider* rider, struct tPathStartpoi
         sp.Pos.y += dx * inv * (float)(kRow[idx] * kSpacing);
     }
     *start = &sp;
+}
+
+/**
+ * Hook freeroam_spawn (cRider::initPath and the start point placements of cRider::initAlways: the rider's start
+ * point): SpawnPoint's, then the way the rider faces there (round BC1b: PcSitStartFacing, pc/sitstart.cpp).
+ * @param rider  the rider being placed
+ * @param start  the start point the game uses, replaced
+ */
+extern "C" void PcHook_freeroam_spawn(struct cRider* rider, struct tPathStartpoint** start)
+{
+    SpawnPoint(rider, start);
+    PcSitStartFacing(rider, start);
 }
 
 /**

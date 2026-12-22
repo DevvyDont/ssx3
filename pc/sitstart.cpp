@@ -30,6 +30,10 @@
 // the pad from the next tick, GO!'s first frame. "sit_start 1" keeps GS1's held get-up exactly (the logs of 0.9.10);
 // Free Ride is the same in both. SSX3_SIT_START=1 (a test switch) gives GS1's in a race from the menus and in a
 // descriptor made on this machine.
+// Round BC1b (2026-12-22): the riders of SSX (2000)'s Untracked face 14 degrees right of its hold's opening in
+// sit_start 2 (kFacings, PcSitStartFacing), Free Ride included: straight out of it they fall 11 m onto the top of the
+// slope and just reach the game's medium landing (a second bent over on the hands); a little right of it they meet
+// the steeper slope beside it, a normal landing. sit_start 1 keeps the starts of 0.9.10's logs.
 #include <string.h>
 
 #define SKIP_ASM 1
@@ -45,6 +49,7 @@
 #include "be/beintnewrace.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
+#include "path/pathsys.h"
 #pragma clang diagnostic pop
 #include "pc_hook.h"
 
@@ -57,6 +62,8 @@
 #include "tracks/tracks.h"
 
 extern "C" char* getenv(const char* name);      // not <stdlib.h>: its ulong clashes with common.h's
+extern "C" void* cPathSys_getStartpoint(void* paths, int type, int index);
+extern char gPaths[];                           // the loaded world's path system
 extern tBELocationDB cBELibrary_locationDB[];   // the 23 location records (location 22's: the imported world)
 
 namespace {
@@ -66,6 +73,22 @@ enum { kSitNone = 0, kSitCountdown = 1, kSitFreeRide = 2 };
 /** The courses whose every start but Free Ride's is the countdown start: their worlds' engine names, less the mode's
  *  suffix (_R, _S, _F). */
 const char* const kCountdownCourses[] = {"TRK_UNTRACK_", "TRK_TRICK_", "OG_UNTRACK_"};
+
+/**
+ * Round BC1b: the way the riders of a course's sit-down start face, for a course whose own lanes send them badly.
+ * SSX (2000)'s Untracked drops its riders about 11 m from an aircraft's hold onto a slope that steepens to the right.
+ * The game grades a landing by its speed into the snow (cAirMotion::chooseLandAnim: from 1250 cm/s kAID_LandMedium,
+ * the rider bent over on the hands for a second; from 2222 kAID_LandHard). Along the course's own directions (lane 0's
+ * 20 degrees left, lane 1's 12 right, the back row's their mean) riders 0, 2, 3 and 5 met 39 to 41 degrees of slope at
+ * 1243 to 1304; facing 14 degrees right all six meet 41 to 52 degrees at 1038 to 1204 (every character in every
+ * place). The push's speed does not do it: from 300 to 1400 cm/s the hardest of the six stays over 1250.
+ */
+struct Facing {
+    const char* world;          ///< the world's engine name, less the mode's suffix
+    float x, y;                 ///< the direction (the world's axes, unit length)
+};
+const Facing kFacings[] = {{"OG_UNTRACK_", 0.25f, 0.96824584f}};
+const float kFacingReach = 800.0f;          ///< cm from the lanes' middle: the riders who start in the hold or by it
 
 const float kPush = 555.5555419921875f;     ///< cm/s along the rider's front: the get-up's push (cGateControl::
                                             ///< doGetupFromSit; the gate's plain launch, 20 km/h)
@@ -89,6 +112,7 @@ const int kGetupSteps = kGetupTicks + kGoDrawLag + 1;
  * Counted on the race clock, so every rider (human or AI) is pushed on the same tick.
  */
 const int kPushTicks = kGetupTicks - kGetupSteps / 2 - 1;
+const int kTraceTicks = 240;        ///< SSX3_SIT_TRACE's ticks after GO (4 s)
 const int kNoSection = 49;          ///< a new rider's mGroundMaterial (cRider::cRider): no section ridden yet
 
 struct State {
@@ -121,14 +145,26 @@ void Read()
                 "descriptor made here (a test switch)");
 }
 
-/** 1 when location 22 holds one of kCountdownCourses (an imported course with no gate of its own). */
-int CountdownCourse()
+/** 1 when @p world, a world's engine name, starts with @p name. */
+int Named(const char* world, const char* name)
+{
+    return !strncmp(world, name, strlen(name));
+}
+
+/** The engine name of the imported world the race is on (location 22), or 0. */
+const char* ImportedWorld()
 {
     if (cBENewRaceInterface_newRace.iLocationIdx != kPcTracksLocation || !PcTracksActive())
         return 0;
-    const char* world = cBELibrary_locationDB[kPcTracksLocation].bigfileName;
-    for (unsigned int k = 0; k < sizeof kCountdownCourses / sizeof kCountdownCourses[0]; k++)
-        if (!strncmp(world, kCountdownCourses[k], strlen(kCountdownCourses[k])))
+    return cBELibrary_locationDB[kPcTracksLocation].bigfileName;
+}
+
+/** 1 when location 22 holds one of kCountdownCourses (an imported course with no gate of its own). */
+int CountdownCourse()
+{
+    const char* world = ImportedWorld();
+    for (unsigned int k = 0; world && k < sizeof kCountdownCourses / sizeof kCountdownCourses[0]; k++)
+        if (Named(world, kCountdownCourses[k]))
             return 1;
     return 0;
 }
@@ -225,6 +261,12 @@ void Trace(cRider* r, const char* what)
             r->mRiderHandler->GateState, r->getMotionState(), r->getControlState(), r->mRiderAnim->getCurrentAnimID(2),
             seq ? (double)seq->SubAnims[0].Time : -1.0, seq ? (double)seq->SubAnims[0].TotalTime : -1.0,
             seq ? (double)seq->TimeScale : -1.0);
+}
+
+/** The dot product of @p a and @p b's directions (x, y, z). */
+float Dot(const t4Vector& a, const t4Vector& b)
+{
+    return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
 /** The rider's speed, cm/s. */
@@ -380,6 +422,31 @@ extern "C" void PcSitStartRiderReset(struct cRider* rider)
     }
 }
 
+extern "C" void PcSitStartFacing(struct cRider* rider, struct tPathStartpoint** start)
+{
+    static tPathStartpoint sFacing[6];          // the turned copies (made again at every placement)
+    const cRider* const r = rider;
+    if (Version() < 2 || !Wanted() || !r || r->mAIIndex < 0 || r->mAIIndex >= 6 || !start || !*start)
+        return;
+    const char* world = ImportedWorld();
+    const Facing* f = 0;
+    for (const Facing& e : kFacings)
+        if (world && Named(world, e.world))
+            f = &e;
+    const tPathStartpoint* a = (const tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, 0);
+    const tPathStartpoint* b = (const tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, 1);
+    if (!f || !a || !b)
+        return;
+    tPathStartpoint& sp = sFacing[r->mAIIndex];
+    sp = **start;
+    const float dx = sp.Pos.x - 0.5f * (a->Pos.x + b->Pos.x), dy = sp.Pos.y - 0.5f * (a->Pos.y + b->Pos.y);
+    if (dx * dx + dy * dy > kFacingReach * kFacingReach)
+        return;                                 // (a Free Ride started elsewhere on the course)
+    sp.Dir.x = f->x;
+    sp.Dir.y = f->y;
+    *start = &sp;
+}
+
 extern "C" int PcSitStartWaiting(const struct cRider* rider)
 {
     cRider* r = const_cast<cRider*>(rider);
@@ -472,28 +539,36 @@ extern "C" int PcHook_gate_countdown(int mode)
 
 /**
  * Round GS1c: SSX3_SIT_TRACE=1 (a test switch) also logs every race rider at the end of each tick of a countdown
- * start's get-up and the 30 ticks after GO (pc/hooks.cpp's tick_end; ticks simulated the first time only): its control,
- * motion and gate states, position (cm), speed (km/h) and lean (its first slewed channel). Read only.
+ * start's get-up and the 4 s after GO (pc/hooks.cpp's tick_end; ticks simulated the first time only): its control,
+ * motion and gate states, position (cm), speed (km/h) and lean (its first slewed channel); round BC1b: its animation
+ * (tAIAnimID: 61 to 63 are the normal, medium and hard landings), its last landing's speed into the snow (cm/s, what
+ * the game grades it by), and three cosines, its board's up to the ground's normal, its front to its velocity and the
+ * ground's normal to the vertical. A Free Ride's sit-down start is logged from its first tick. Read only.
  * @param game the game module that has just simulated a tick
  */
 extern "C" void PcSitStartTickEnd(struct cGame* game)
 {
     (void)game;
     cAI* ai = Ai();
-    if (!s.trace || !ai || PcRollbackResimulating() || Mode() != kSitCountdown)
+    if (!s.trace || !ai || PcRollbackResimulating() || !Mode())
         return;
     const int ticks = TicksToGo(ai);
     if (ticks < 0 || (ai->CurrentAIState == AIS_Countdown && ticks > kGetupTicks + 1)
-        || (ai->CurrentAIState == AIS_Race && ai->EventTimerTick > 30))
+        || (ai->CurrentAIState == AIS_Race && ai->EventTimerTick > kTraceTicks))
         return;
     for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6; i++) {
         cRider* r = ai->Riders[i];
         if (!r || !r->mRiderHandler)
             continue;
         const t4Vector& p = r->mPosition;
-        HostLog("sitstart", "trace: after AI tick %d (race tick %d): rider %d control %d motion %d gate %d at (%.2f %.2f "
-                "%.2f) %.3f km/h lean %.4f", ai->AITick - 1, ai->EventTimerTick, i, r->getControlState(),
-                r->getMotionState(), r->mRiderHandler->GateState, (double)p.x, (double)p.y, (double)p.z,
-                (double)(Speed(r) * 0.036f), (double)r->mSlewed[0].cur);
+        const t4Vector& n = r->mGroundNormal;
+        const float v = Speed(r);
+        HostLog("sitstart", "trace: after AI tick %d (race tick %d): rider %d control %d motion %d gate %d at "
+                "(%.2f %.2f %.2f) %.3f km/h lean %.4f anim %d impact %.0f up %.3f front %.3f ground %.3f",
+                ai->AITick - 1, ai->EventTimerTick, i, r->getControlState(), r->getMotionState(),
+                r->mRiderHandler->GateState, (double)p.x, (double)p.y, (double)p.z, (double)(v * 0.036f),
+                (double)r->mSlewed[0].cur, r->mRiderAnim ? r->mRiderAnim->getCurrentAnimID(2) : -1,
+                (double)r->LastLandSpeed, (double)Dot(r->mMatrix.row[2], n),
+                v > 0.0f ? (double)(Dot(r->mMatrix.row[1], r->mVelocity) / v) : 0.0, (double)n.z);
     }
 }
