@@ -80,6 +80,11 @@ grep -q 'the race is over' $O/hub.log || { echo "release_race: no race ended in 
 if grep -q 'race 1: the race is over' $O/hub.log && ! grep -q 'race 1: the race is over (finished)' $O/hub.log; then
     echo "release_race: the race ended without a result (a rider not home at the time limit, or a failure)"; rc=1
 fi
+# Round DR2: a race the limit or a crash stopped keeps the results of the riders home ("finished" too): no pass either.
+# (A scripted rider the race's own finish clock timed out is a result.)
+if grep -q 'race 1: no standings' $O/hub.log; then
+    grep 'race 1: no standings' $O/hub.log | cut -c1-160; echo "release_race: the race server did not end the race"; rc=1
+fi
 grep -aE 'quick match|packs: |race 1: (server pid|race.ready|the race is over)' $O/hub.log | sed 's/, seed [^,]*//' \
     | cut -c1-200
 for ((c = 1; c <= N; c++)); do

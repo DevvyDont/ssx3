@@ -766,6 +766,19 @@ def auth_self_test():
               "run has its clock (round MH)",
               [r.limit_minutes() for r in runs] == [55.0, 22.0]
               and set(MARATHON_CLOCK) == {(e, loc) for e in MARATHON for loc in BACKCOUNTRY})
+        keep = dict(SERVER_KEYS)                        # round DR2: a Race on a server that ends it itself
+        port, limits = S.port, []
+        for has in (True, False):
+            SERVER_KEYS["finish_clock"] = has
+            for spec in ({}, {"heats": 3}, {"format": "jam"}):
+                tr = {"pack": -1, "location": 8 if spec.get("format") else 0, "engine": "", "title": "",
+                      "mode": 2 if spec.get("format") else 0}
+                limits.append(round(Race(two, tr, None, spec).limit_minutes(), 2))
+        S.next_race, S.port = S.next_race - len(limits), port
+        SERVER_KEYS.clear()
+        SERVER_KEYS.update(keep)
+        check(f"round DR2: a Race's limit: its server's 15:03 a heat and 5; else, and a Jam's, 12 a heat ({limits})",
+              limits == [20.05, 50.15, 24.0, 12.0, 36.0, 24.0])
         check("marathon: a Race's descriptor (path 0, mode 5, event 7, no AI) and a Jam's (mode 6, event 10)",
               all(x in texts[0] for x in ("location 15", "path 0", "mode 5", "event 7", "ai 0", "riders 2"))
               and all(x in texts[1] for x in ("location 15", "path 0", "mode 6", "event 10", "ai 0", "riders 2")))
@@ -2165,6 +2178,7 @@ def server_keys():
         SERVER_KEYS["dropin_heats"] = DROPIN_HEATS_MARK in exe   # round HB4: every heat, and the Marathon (0.8.3)
         SERVER_KEYS["dropin_trick"] = DROPIN_TRICK_MARK in exe   # round DT: the backcountry Jam / Showoff (0.9.2)
         SERVER_KEYS["min_humans"] = MIN_HUMANS_MARK in exe   # round R2: a ranked match's min_humans and call-off
+        SERVER_KEYS["finish_clock"] = FINISH_CLOCK_MARK in exe   # round DR2: it ends a Race itself (limit_minutes)
         # round HB3: its build id (not pc/net/nettest.cpp's input log's 0.0.0-test+00000000)
         SERVER_KEYS["builds"] = {m.decode() for m in BUILD_ID_IN_EXE.findall(exe) if not m.startswith(b"0.0.0-")}
         log(f"race server: Jam {'runs' if SERVER_KEYS['jam'] else 'not available yet (round OM1b)'}"
@@ -3594,6 +3608,7 @@ def new_code():
 
 # ---- races ---------------------------------------------------------------------------------------------------------
 
+RACE_MINUTES = 12.0     # a race server's limit per heat (--race-minutes)
 CALLED_OFF_EXIT = 5     # round H6: the race server's exit when its load cap calls the race off (pc/net kExitCalledOff)
 
 
@@ -3706,8 +3721,13 @@ class Race:
         """How long this race server may run before the stub tells it to exit: --race-minutes (12) per heat, and
         longer for the events whose own clock runs past it: a Marathon run (its clock, MARATHON_CLOCK: round MH, per
         run) and a Free Ride session (its timer; no timer: 3 hours, the host ends it), each with 10 min for the
-        loading, the results and slow riders."""
-        base = ARGS.race_minutes * max(1, int(self.rules.get("heats", 1) or 1))
+        loading, the results and slow riders. Round DR2: a Race on a server that ends it itself (its finish clock: at
+        15:03 after GO at the latest, each heat) has those minutes and 5 for the loading and the results, so this limit
+        only ends a server that hangs; --race-minutes, when given, stays every race's."""
+        heats = max(1, int(self.rules.get("heats", 1) or 1))
+        base = (ARGS.race_minutes or RACE_MINUTES) * heats
+        if self.event == "race" and not ARGS.race_minutes and server_keys().get("finish_clock"):
+            base = RACE_CLOCK_MINUTES * heats + 5.0
         if self.event in MARATHON:
             return max(base, MARATHON_CLOCK.get((self.event, int(self.track.get("location", 0))), 60) + 10.0)
         if self.event == "freeride":
@@ -4135,13 +4155,12 @@ class Race:
         # round VF (fork issue #8): AUTO is the bot at the rider's finish (away at its end), not any bot ticks: a
         # rider who came back (a reconnect, Rejoin Race) and finished is its own result
         auto = {int(s): w == "the bot driving"     # (round SR1: the run's crossings, after any restart)
-                for s, w in re.findall(r"slot (\d+) crossed the finish line at race tick \d+ \(([^;]+); the bot "
-                                       r"drove \d+", run_text(text)[0])}
+                for s, w in re.findall(r"slot (\d+) (?:crossed the finish line|ran out of time) at race tick \d+ "
+                                       r"\(([^;]+); the bot drove \d+", run_text(text)[0])}
         outs = [(int(s), int(t)) for s, t in OUT_RE.findall(run_text(text)[0])]
         if outs:                                # round DR1: out in the last heat, no crossing after it
             last = {int(s): int(t) for s, t, _ in CROSS_RE.findall(run_text(text)[0])}
             auto.update({s: True for s, t in outs if last.get(s, -1) < t})
-        out = []
         fr = re.search(r"race \d+ free ride: (.*?) at race tick (\d+); riders (\d+); finished ([0-9 ]*)", text)
         if fr is not None and not places:
             # round OF2: a Free Ride's end (the timer or the host's; round FZ: no longer every rider's finish): no
@@ -4154,6 +4173,12 @@ class Race:
         if mr is not None and not places and mr["ended_by_host"]:
             # round OL1a: the host ended the match (no standings line): the results so far, from the match line
             places = {r: (v["place"], v["total"], v["finished"] > 0) for r, v in mr["riders"].items()}
+        return self.result_rows(places, chars, auto, so, mr)
+
+    def result_rows(self, places, chars, auto, so, mr):
+        """race.results' rows, by place: PLACES {slot: (place, score, finished)}, CHARS {slot: character} the server
+        named, AUTO {slot: the bot had it at its end}, SO showoff_result's, MR match_result's (None: neither)."""
+        out = []
         for slot, (place, score, fin) in places.items():
             human = slot < len(self.humans)
             a = self.humans[slot] if human else None
@@ -4185,13 +4210,69 @@ class Race:
             out.append(row)
         return sorted(out, key=lambda r: r["place"])
 
-    def match_result(self, text):
-        """Round OL1a: the server's match line ("race N match: heats H, played P, scoring points|time|best|total,
-        contact C, ended complete|by the host; R: place X, total T, finished F, heats p/s/d ..."), or None."""
-        m = re.search(r"race \d+ match: heats (\d+), played (\d+), scoring (\w+), contact (\d), ended "
-                      r"(complete|by the host)(.*)", text)
-        if not m:
+    def cut_results(self):
+        """Round DR2 (MODES_ONLINE.md 31.4): the server stopped with no standings (this hub's limit, a crash) after a
+        rider came home: what its own lines prove, and nothing else. A rider home has the result of its finish's line
+        (FINISH_RE), placed among the riders home (a Race: with the computers home, COMPUTER_RE); after a whole heat of
+        a match the standings are the heats' so far (the server's line), the stopped heat's riders home keep that run.
+        A rider still out did not finish: it is in race.results, not in the records (no rating, no XP). @return None
+        when no player came home (or a server before round DR2), else {rows: race.results', proven: the slots with a
+        result, heats: heat_results' with the stopped one's riders home, ride: ride_lines' with theirs, mr:
+        match_result's}"""
+        text, first = run_text(self.log_text())
+        if self.event == "freeride":
             return None
+        timed = self.event in TIME_EVENTS
+        heats, ride = self.heat_results(text), ride_lines(text)
+        ends = [int(e) for _, _, e, _ in HEAT_RE.findall(text)]
+        after = ends[-1] if ends else first - 1
+        home, bots = {}, {}                     # {slot: the value, 1/60 s or points}, {slot: (tick, bot, its ticks)}
+        for s, at, who, bot, kind, v in FINISH_RE.findall(text):
+            if int(at) > after and int(s) < len(self.humans) and (kind == "time") == timed:
+                home[int(s)], bots[int(s)] = int(v), (int(at), who == "the bot", int(bot))
+        if not heats and all(b[1] for b in bots.values()):
+            return None                         # (nobody home, or the bot alone)
+        if timed:
+            home.update({int(s): int(v) for s, at, v in COMPUTER_RE.findall(text) if int(at) > after})
+        order = sorted(home, key=lambda s: (home[s] if timed else -home[s], s))
+        if order:
+            h = len(heats) + 1
+            heats = heats + [(h, {s: {"place": k + 1, "value": home[s] * 1000 // 60 if timed else home[s], "dnf": 0,
+                                      "auto": int(bots[s][1]) if s in bots else -1} for k, s in enumerate(order)})]
+            ride[h] = {}
+            for s, (at, bot, n) in bots.items():        # (its riding time: to its finish, less the bot's)
+                n = max(0, n * 1000 // 60 - sum(x[s][1] for x in ride.values() if s in x))
+                ride[h][s] = (max(0, (at - max(after, 0)) * 1000 // 60 - n), n, 0, int(bot))
+        mr = self.match_result(text, so_far=True)
+        whole = heats[0][1] if ends else None
+        if mr is not None:
+            places = {s: (v["place"], v["total"], v["finished"] > 0) for s, v in mr["riders"].items()}
+        elif whole:                             # (stopped before the first heat's own line of the standings)
+            places = {s: (v["place"], v["value"] * 60 // 1000 if timed else v["value"], not v["dnf"])
+                      for s, v in whole.items()}
+        else:
+            out = [s for s in range(len(self.humans) + self.ai) if s not in home]
+            places = {s: (k + 1, home.get(s, 0), s in home) for k, s in enumerate(order + out)}
+        so = None if timed or mr is not None else {"slots": {
+            s: {"score": v, "dnf": not fin, "auto": s in bots and bots[s][1], "bot_ticks": bots[s][2] if s in bots
+                else 0} for s, (_, v, fin) in places.items()}}
+        away = {int(s) for s in NO_SHOW_RE.findall(text)}
+        if ends:                                # (the bot's riders: the no-shows, and who left by the last whole heat)
+            away |= {s for s, v in heats[len(ends) - 1][1].items() if v["auto"] == 1}
+        auto = {s: bots[s][1] if s in bots else s in away for s in places}
+        rows = self.result_rows(places, {}, auto, so, mr)
+        return {"rows": rows, "proven": {r["slot"] for r in rows if ends or r["slot"] in home or r["slot"] in away},
+                "heats": heats, "ride": ride, "mr": mr}
+
+    def match_result(self, text, so_far=False):
+        """Round OL1a: the server's match line ("race N match: heats H, played P, scoring points|time|best|total,
+        contact C, ended complete|by the host; R: place X, total T, finished F, heats p/s/d ..."), or None. SO_FAR
+        (round DR2): the last "race N match so far" line instead, logged after each heat but the last."""
+        ms = list(re.finditer(r"race \d+ match%s: heats (\d+), played (\d+), scoring (\w+), contact (\d), ended "
+                              r"(complete|by the host|not yet)(.*)" % (" so far" if so_far else ""), text))
+        if not ms:
+            return None
+        m = ms[-1 if so_far else 0]
         riders = {}
         for r, place, total, fin, heats in re.findall(r"; (\d+): place (\d+), total (-?\d+), finished (\d+), "
                                                       r"heats((?: -?\d+/-?\d+/\d)*)", m.group(6)):
@@ -4238,14 +4319,25 @@ class Race:
         self.state = "done"
         rows = [] if failed else self.standings()
         code = self.proc.poll() if self.proc is not None else None
+        self.cut = None
         # round OL1b: the host ended it (the lobby's End match here, or the host's pause menu: the server says so)
         self.ended = self.ended or bool(re.search(r"ended by the host", self.log_text()))
         crashed = (not rows and not failed and not self.told_exit and not self.ended and code is not None
                    and code not in (0, CALLED_OFF_EXIT))
+        if not rows and not failed and not self.ended:      # round DR2: the riders home keep their results
+            try:
+                self.cut = self.cut_results()
+            except Exception as e:              # (never stops a race's end)
+                log(f"race {self.id}: the server's lines so far: {type(e).__name__}: {e}")
+            if self.cut:
+                rows = self.cut["rows"]
         outcome = ("ended" if self.ended and not failed else "finished" if rows else "crashed" if crashed
                    else "called_off" if code == CALLED_OFF_EXIT and not failed else "failed")
         if crashed:
             self.crash_report(code)
+        if self.cut:
+            log(f"race {self.id}: no standings ({'the server crashed' if crashed else 'its time limit'}): the results "
+                f"are its own lines' so far: {len(self.cut['proven'])} of {len(rows)} riders")
         log(f"race {self.id}: the race is over ({outcome}); standings: "
             + (", ".join(f"{r['place']}. {r['name']}{' AUTO' if r['auto'] else ''}" for r in rows) or "none"))
         if failed:
@@ -4255,6 +4347,8 @@ class Race:
                 pass
         self.results = {"race_id": self.id, "from_lobby": self.lobby is not None, "track": self.track,
                         "outcome": outcome, "riders": rows, "event": self.event, "rules": self.rules}
+        if self.cut:
+            self.results["cut"] = "crash" if crashed else "limit"   # round DR2: no whole event behind these results
         if self.trackvote:
             self.results["matchmade"] = True    # round TV1: its riders go on to the match lobby (lobby.updated)
         if outcome == "failed" and getattr(self, "refusal", ""):
@@ -4262,7 +4356,7 @@ class Race:
         # round RP2 (REPLAYS.md 4.1, 8): the match's replay code (its log comes at the server's exit: keep_replay)
         self.replay = None if failed else replay_reserve(self, outcome)
         self.results["replay"] = self.replay
-        mr = self.match_result(self.log_text()) if rows else None
+        mr = self.cut["mr"] if self.cut else self.match_result(self.log_text()) if rows else None
         if mr is not None:
             # round OL1a: the match's rules and how it ended (the host's end: the results so far)
             self.results["match"] = {k: mr[k] for k in ("heats", "played", "scoring", "contact", "ended_by_host")}
@@ -4437,11 +4531,12 @@ class Race:
         try:
             self.records_start()
             text = self.log_text()
-            heats = self.heat_results(text, rows)
+            cut = getattr(self, "cut", None)    # round DR2: a stopped event: what the server's lines prove
+            heats = cut["heats"] if cut else self.heat_results(text, rows)
             if self.board is None:
                 if rows and any(r["slot"] < len(self.humans) for r in rows):
                     log(f"race {self.id}: records: no board ({self.board_why})")
-            elif HEAT_RE.search(text):
+            elif cut or HEAT_RE.search(text):
                 for h, slots in heats:
                     if h not in self.heats_done:
                         self.heats_done.add(h)
@@ -4450,7 +4545,8 @@ class Race:
                 self.add_heat_runs(1, heats[0][1], text)
             if self.ladder:                     # round R2: the race server's no-shows (RANKED.md 3.6; UR: 19.3)
                 self.no_shows = {int(s) for s in NO_SHOW_RE.findall(text)}
-            RECORDS.race_end(self, rows, heats, outcome, self.build_id(text), ride_lines(text))
+            RECORDS.race_end(self, [r for r in rows if not cut or r["slot"] in cut["proven"]], heats, outcome,
+                             self.build_id(text), cut["ride"] if cut else ride_lines(text))
             self.record_xp(rows)                # round R1: the XP, levels and unlocks (RANKED.md 5, 7.1)
             if self.ladder:
                 ranked_record(self, outcome)    # round R2: the rating, before race.results (RANKED.md 7.1)
@@ -4652,7 +4748,15 @@ RECORDS_SCHEMA = 4                      # round L4: runs.input_log, the table in
 RECORDS = None                          # the open Records (main; the self-test's own)
 HEAT_RE = re.compile(r"\[match\] heat (\d+) of (\d+) over at race tick (\d+): (.*)")
 HEAT_ROW_RE = re.compile(r"(\d+): place (\d+), (time|score) (-?\d+), dnf (\d)")
-CROSS_RE = re.compile(r"slot (\d+) crossed the finish line at race tick (\d+) \((the bot|the player) driving")
+# Round DR2 (MODES_ONLINE.md 31): "ran out of time": the finish clock ended the event with the slot's rider out (a DNF).
+CROSS_RE = re.compile(r"slot (\d+) (?:crossed the finish line|ran out of time) at race tick (\d+) "
+                      r"\((the bot|the player) driving")
+# ... and what each rider home rode, on its finish's own line: (slot, race tick, who, the bot's ticks, kind, value)
+FINISH_RE = re.compile(r"slot (\d+) crossed the finish line at race tick (\d+) \((the bot|the player) driving; the bot "
+                       r"drove (\d+) ticks\); (time|score) (\d+)\r?\n")     # (a whole line: the server may die in one)
+COMPUTER_RE = re.compile(r"computer (\d+) crossed the finish line at race tick (\d+); time (\d+)\r?\n")
+FINISH_CLOCK_MARK = b"the finish clock starts"      # in a race server that ends a Race itself (round DR2)
+RACE_CLOCK_MINUTES = 903 / 60.0         # ... this long after GO at the latest (pc/net/race.cpp PcRaceFinishClockEnv)
 # round DR1 (MODES_ONLINE.md section 30): the event ended without a rider whose player is gone (pc/net/netgame.cpp): no
 # crossing; its standings time is the game's estimate, so the slot's result is the bot's (AUTO), never the player's
 OUT_RE = re.compile(r"slot (\d+) is out at race tick (\d+): its player is gone")
@@ -6687,6 +6791,8 @@ def xp_race(race, riders, heats, ctxs, rankups=None):
             rivals = [x for x in riders if x["account_id"] is not None and x["slot"] != r["slot"]
                       and x["slot"] not in absent]
             won = all(x["place"] is not None and r["place"] is not None and x["place"] > r["place"] for x in rivals)
+            if heats and not any(h["slot"] in human_slots and h["slot"] != r["slot"] for h in heats):
+                won = False                     # (round DR2: a stopped event, nobody else home: no win over them)
             if day not in ctx.day_first:
                 ctx.day_first.add(day)
                 add("day_first", t["day_first"])
@@ -10467,6 +10573,91 @@ def xp_self_test():
         check("round DR1: out in heat 1, back in heat 2: heat 1 the bot's, heat 2 and the result the player's",
               [h[1][1]["auto"] for h in twice.heat_results(twice.log_text())] == [1, 0]
               and next(x for x in twice.results["riders"] if x["slot"] == 1)["auto"] is False)
+        # round DR2: the finish clock ran out on E, stuck: a DNF behind everyone, no run or finish XP, rated a DNF; D as
+        # in any race. On the bot at the time: AUTO too
+        def late(slot, tick, bot=False):
+            return (f"[net] server: slot {slot} ran out of time at race tick {tick} (the {'bot' if bot else 'player'} "
+                    f"driving; the bot drove {900 if bot else 0} ticks); did not finish\n")
+
+        def home(slot, tick, kind, value):
+            return cross(slot, tick).rstrip("\n") + f"; {kind} {value}\n"
+
+        def kept(r):
+            """RACE's records: ({slot: (place, finished, dnf, auto)}, [(account, heat, value)] on the board, the rated
+            order's words or None)."""
+            with RECORDS.mu:
+                q = RECORDS.db.execute
+                rs = q("SELECT * FROM race_riders WHERE run_key = ? ORDER BY slot", (r.run_key,)).fetchall()
+                hs = q("SELECT * FROM race_heats WHERE run_key = ? ORDER BY heat, slot", (r.run_key,)).fetchall()
+                row = q("SELECT * FROM races WHERE run_key = ?", (r.run_key,)).fetchone()
+                runs = [tuple(x) for x in q("SELECT account_id, heat, value FROM runs WHERE run_key = ? ORDER BY heat, "
+                                            "account_id", (r.run_key,))]
+            return ({x["slot"]: (x["place"], x["finished"], x["dnf"], x["auto"]) for x in rs}, runs,
+                    [(h, [(o[1], o[2], o[3]) for o in order]) for h, order in ranked_results(row, rs, hs)])
+        for bot in (False, True):
+            dnf, res = race([D, E], 0, home(0, 7180, "time", 7000) + late(1, 12430, bot)
+                            + riding(1, [(0, 117000, 0, 0, 0), (1, 90000, 15000 if bot else 0, 90000, int(bot))])
+                            + standings([(0, 1, 7000, 1), (1, 6, 360000, 0)]
+                                        + [(s, s, 7400 + s, 1) for s in range(2, 6)]))
+            rs, runs, order = kept(dnf)
+            check(f"round DR2: the finish clock ran out: a DNF, no run or finish XP, rated last (bot {bot})",
+                  (rs[0], rs[1]) == ((1, 1, 0, 0), (6, 0, 1, int(bot))) and runs == [(D.id, 1, 7000 * 1000 // 60)]
+                  and order == [(0, [(0, 1, "finished"), (1, 2, "left" if bot else "dnf")])]
+                  and ("finish", 1) not in lines(dnf, E) and (("ride", 1) in lines(dnf, E)) == (not bot)
+                  and ("win", 1) in lines(dnf, D) and "cut" not in dnf.results)
+        # the server stopped with no standings: D and C home (a computer between them), E out: the two keep their
+        # results; E is in race.results alone. Its riding time ends at the finish, not at the stop
+        cut, res = race([D, E, C], 0, home(0, 7180, "time", 7000)
+                        + "[net] server: computer 4 crossed the finish line at race tick 7300; time 7120\n"
+                        + home(2, 7780, "time", 7600), minutes=20)
+        rs, runs, order = kept(cut)
+        rows = {x["slot"]: x for x in res[D.id]["riders"]}
+        check("round DR2: stopped with riders home: their places, times, runs, XP and rating; nothing for the one out",
+              cut.results["outcome"] == "finished" and cut.results["cut"] == "limit"
+              and rs == {0: (1, 1, 0, 0), 2: (3, 1, 0, 0), 4: (2, 1, 0, 0)} and len(rows) == 6
+              and [rows[s]["place"] for s in (0, 4, 2)] == [1, 2, 3] and not rows[1]["finished"]
+              and rows[2]["time_ms"] == 7600 * 1000 // 60
+              and runs == [(C.id, 1, 7600 * 1000 // 60), (D.id, 1, 7000 * 1000 // 60)]
+              and order == [(0, [(0, 1, "finished"), (2, 2, "finished")])] and lines(cut, E) == {}
+              and lines(cut, D).get(("ride", 1)) == xp_round(20 * 7180 / 3600 * 1.2) and ("win", 1) in lines(cut, D))
+        away, _ = race([D, E], 0, "[net] server: slot 1: no player at the go, a no-show\n"
+                       + home(0, 7180, "time", 7000), minutes=20)
+        check("round DR2: stopped with a no-show: it stays one, and is no rider for the XP",
+              away.no_shows == {1} and kept(away)[0] == {0: (1, 1, 0, 0), 1: (2, 0, 1, 1)} and lines(away, E) == {}
+              and lines(away, D).get(("ride", 1)) == xp_round(20 * 7180 / 3600 * XP_TABLE["solo"]))
+        one, _ = race([D, E], 0, home(0, 7180, "time", 7000), minutes=20)
+        rs, runs, order = kept(one)
+        check("round DR2: one rider home: its run and finish XP, no win over the one out, nothing to rate",
+              list(rs) == [0] and len(runs) == 1 and order == [] and ("finish", 1) in lines(one, D)
+              and ("win", 1) not in lines(one, D) and ("day_win", None) not in lines(one, D))
+        bots, _ = race([D, E], 0, cross(0, 7180, bot=True).rstrip("\n") + "; time 7000\n")
+        old, _ = race([D, E], 0, cross(0, 7180))
+        none, _ = race([D, E], 0, "[race] load: location 0\n")
+        check("round DR2: the bot alone home, an older server's lines, nobody home: failed as before",
+              [x.results["outcome"] for x in (bots, old, none)] == ["failed"] * 3 and kept(bots)[:2] == ({}, [])
+              and kept(old)[:2] == ({}, []) and lines(bots, D) == {})
+        # ... in heat 2 of 3: heat 1 whole, the standings its line so far, D's finish of heat 2 on the board
+        heat1 = (home(0, 7180, "time", 7000) + home(1, 7580, "time", 7400)
+                 + "[match] heat 1 of 3 over at race tick 7614: "
+                 + "; ".join(f"{s}: place {s + 1}, time {v}, dnf 0" for s, v in enumerate(
+                     (7000, 7400, 7500, 7600, 7700, 7800))) + "\n"
+                 + "[race] race 1 match so far: heats 3, played 1, scoring points, contact 1, ended not yet"
+                 + "".join(f"; {s}: place {s + 1}, total {12 - 2 * s}, finished 1, heats {s + 1}/{7000 + 100 * s}/0"
+                           for s in range(6)) + "\n"
+                 + riding(1, [(0, 119000, 0, 0, 0), (1, 126000, 0, 0, 0)], "the next heat began"))
+        two, _ = race([D, E], 0, heat1 + home(0, 14794, "time", 6990), rules={"heats": 3}, minutes=20)
+        rs, runs, order = kept(two)
+        check("round DR2: stopped in heat 2: heat 1's results and rating, heat 2's run of the one home",
+              two.results["match"]["played"] == 1 and [rs[s][0] for s in range(6)] == [1, 2, 3, 4, 5, 6]
+              and runs == [(D.id, 1, 116666), (E.id, 1, 123333), (D.id, 2, 116500)]
+              and order == [(1, [(0, 1, "finished"), (1, 2, "finished")])] and ("finish", 2) in lines(two, D)
+              and ("finish", 2) not in lines(two, E))
+        # ... in a Jam: the points of the one home; how the other would have done is not known
+        pts, _ = race([D, E], 8, home(0, 3780, "score", 52000), rules={"format": "jam"}, mode=2)
+        rs, runs, order = kept(pts)
+        check("round DR2: a Jam stopped: the points of the rider home, no win",
+              rs == {0: (1, 1, 0, 0)} and runs == [(D.id, 1, 52000)] and order == []
+              and pts.results["riders"][0]["score"] == 52000 and ("win", 1) not in lines(pts, D))
         # round R2 (Q-R16): a rider with no input at all rides Snow Jam to the finish (R1's measurement, RANKED.md
         # 12.2); pc/net's line now counts a neutral pad as idle at any speed: no minutes for it; a held tuck all
         still, _ = race([D, E], 0, cross(0, 14288) + cross(1, 13355)
@@ -26174,7 +26365,8 @@ def main():
     ap.add_argument("--race-ports", default="37400", metavar="A[-B]",
                     help="the race servers' UDP ports: A and up (100 in turn), or round AH's range A-B (each race the "
                          "first free one; --max-races at most B - A + 1)")
-    ap.add_argument("--race-minutes", type=float, default=12)
+    ap.add_argument("--race-minutes", type=float, default=0.0,
+                    help="a race server's limit, per heat (0: 12, or a Race's own clock: Race.limit_minutes)")
     ap.add_argument("--server-env", action="append", default=[], metavar="K=V")
     ap.add_argument("--ctm", action="store_true",
                     help="round K4: online Conquer the Mountain's career store and segment chain (CTM3_TECH.md 6, "
