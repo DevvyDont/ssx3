@@ -1545,7 +1545,8 @@ static inline t4Vector Vec4Div(const t4Vector& v, float s)
         : "memory");
     return r;
 #else
-    return Vec4Scale(v, 1.0f / s);
+    // VU0 has no Inf / NaN: vdiv by 0 gives +-max, so a zero vector over its zero length stays 0, not NaN
+    return Vec4Scale(v, s != 0.0f ? 1.0f / s : __builtin_signbit(s) ? -__FLT_MAX__ : __FLT_MAX__);
 #endif
 }
 
