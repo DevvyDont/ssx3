@@ -985,7 +985,7 @@ bool cAI::isRaceFinished()
     for (int i = 0; i < NumberOfPlayersAllocated; i++)
     {
         bool ok = aiRiderOk12A250(((char*)Players[i]));
-        if (!ok)
+        if (!ok && !PC_HOOK_HANDLED(net_leaver_out, i)) // PC: online, a rider whose player is gone (pc/net/leaver.cpp)
         {
             return false;
         }

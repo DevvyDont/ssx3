@@ -68,6 +68,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "format.h"
+#include "leaver.h"
 #include "marathon.h"
 #include "match.h"
 #include "pc_hook.h"
@@ -1191,15 +1192,23 @@ extern "C" int PcHook_net_checkpoint(int player, int* secs)
     return 1;
 }
 
-/** net_rider_clock (cRider::updateFinishTest): a Jam rider's own clock, the event's plus its checkpoints' seconds. */
+/**
+ * net_rider_clock (cRider::updateFinishTest): a Jam rider's own clock, the event's plus its checkpoints' seconds.
+ * Round DR1: in any event with a clock, a rider whose player is gone when the event ends without it has run out of time
+ * (pc/net/leaver.cpp).
+ */
 extern "C" void PcHook_net_rider_clock(struct cRider* rider, int* secs)
 {
-    if (!Jam() || !rider)
+    if (!rider)
         return;
     const cRider* r = rider;
-    const int k = SlotOfRider(Ai(), r->mAIIndex);
+    const int k = Jam() ? SlotOfRider(Ai(), r->mAIIndex) : -1;
     if (k >= 0)
         *secs += sSim.ext[k];
+    const cAI* ai = Ai();
+    for (int i = 0; ai && i < ai->NumberOfPlayersAllocated && i < kSlots; i++)
+        if (ai->Players[i] == rider && PcNetLeaverOut(i))
+            *secs = 0;
 }
 
 /** The slot whose view this machine shows: the watched rider's (spectating), else the local slot; -1: none. */

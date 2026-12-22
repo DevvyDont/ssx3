@@ -402,7 +402,8 @@ signed char cBELibrary_getCharacterID(int index);
 void cGameModeMan::raceFinish(int idx, int pRiderStats)
 {
     cGameModeHandler* obj = cGameModeMan_aHandler[iCurrModeHandler];
-    if (!PC_HOOK_HANDLED(career_coop_event_finish, idx)) // PC: co-op Freestyle, rivals, peak runs (pc/ctm)
+    if (!PC_HOOK_HANDLED(career_coop_event_finish, idx) // PC: co-op Freestyle, rivals, peak runs (pc/ctm)
+        && !PC_HOOK_HANDLED(net_leaver_finish, idx)) // PC: online, only gone players' riders out (pc/net/leaver.cpp)
         obj->raceFinish(idx);
     PC_HOOK(net_event_finish, idx); // PC: online: the backcountry Jam's places; a Race's non-finishers last (pc/net)
     if (*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0)) < 17) {

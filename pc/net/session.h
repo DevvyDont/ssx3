@@ -462,6 +462,8 @@ void PcNetClientRestartReq(PcNetClient* c, int stage, uint64_t nowNs);
  * at @p tick + kPcMatchCommitTicks), or -1 when the frame is not held.
  */
 int PcNetClientFrameFlags(const PcNetClient* c, int tick);
+/** Round DR1: the confirmed frame of @p tick, or NULL when it is not held. */
+const PcNetFrameRec* PcNetClientFrame(const PcNetClient* c, int tick);
 /**
  * Round K2 (protocol 15): an online career's CAREER message to the server (a client's command), or to slot @p slot's
  * client (the server's echo); sent once (the caller resends until answered). PcNetServerCareerTake /

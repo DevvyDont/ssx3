@@ -127,6 +127,10 @@ typedef struct PcRaceDesc {
                                 ///< it (PcRaceSitStartEnv; a build before GS1b refuses it, one before GS1c refuses 2);
                                 ///< 0 (absent: a log made before): the old starts, so each log re-runs the race it
                                 ///< recorded
+    int leavers;                ///< round DR1: 1: the event doesn't wait for a rider whose player is gone (pc/net/
+                                ///< leaver.cpp). Text "leavers 1", written only when on: the race server adds it, as
+                                ///< sit_start (PcRaceLeaversEnv; a build before DR1 refuses it); 0 (absent: a log made
+                                ///< before): the event waits for the bot, so each log re-runs the race it recorded
     PcCtmDesc ctm;             ///< round K1: an online career segment (pc/ctm/ctm.h: "career 1", "career_rec", written
                                 ///< only when on; a build before K1 refuses them); off: all 0
 } PcRaceDesc;
@@ -358,6 +362,17 @@ enum { kPcSitStartVersion = 2 };
 int PcRaceSitStartEnv(void);
 int PcRaceSitStartAppend(char* text, int size);
 int PcRaceSitStart(void);
+
+/**
+ * Round DR1 (pc/net/leaver.cpp): the descriptor's "leavers 1", as sit_start above: PcRaceLeaversEnv: 1, or 0 for a kept
+ * log's re-run and with SSX3_LEAVERS=0 (a test switch); PcRaceLeaversAppend adds the line to a descriptor text without
+ * one (never a Free Ride's or an online career's). PcRaceRollLeavers: the rule's word in the rollback set (the race's
+ * page); PcRaceLeaversClear: a load or a heat's (re)start.
+ */
+int PcRaceLeaversEnv(void);
+int PcRaceLeaversAppend(char* text, int size);
+int* PcRaceRollLeavers(void);
+void PcRaceLeaversClear(void);
 
 /** Round N3H: the number of the race loaded last (1 for the process's first; a reload keeps it), 0 before any. */
 int PcRaceNumber(void);

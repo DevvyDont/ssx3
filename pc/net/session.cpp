@@ -1437,7 +1437,7 @@ void PcNetServerClose(PcNetServer* s, int tick, uint64_t nowNs, PcNetPad* out, i
                 s->bot(i, tick, &p);
             }
             c->last = p;
-            f->flags[i] |= kNetSlotAuto | (c->absent ? kNetSlotAbsent : 0);
+            f->flags[i] |= kNetSlotAuto | (c->absent || !c->used ? kNetSlotAbsent : 0);   // (DR1: !used: nobody came)
             c->botTicks++;
         } else {
             // missing: the newest input received for an earlier tick (a late one is fresher than the last applied)
@@ -2359,6 +2359,11 @@ void PcNetClientRestartReq(PcNetClient* c, int stage, uint64_t nowNs)
         PcNetBufInit(&b, out, sizeof out, 0);
         CliSend(c, out, PcNetWriteRestartReq(&b, &k, stage), nowNs);
     }
+}
+
+const PcNetFrameRec* PcNetClientFrame(const PcNetClient* c, int tick)
+{
+    return Held(c, tick);
 }
 
 int PcNetClientFrameFlags(const PcNetClient* c, int tick)

@@ -4126,6 +4126,10 @@ class Race:
         auto = {int(s): w == "the bot driving"     # (round SR1: the run's crossings, after any restart)
                 for s, w in re.findall(r"slot (\d+) crossed the finish line at race tick \d+ \(([^;]+); the bot "
                                        r"drove \d+", run_text(text)[0])}
+        outs = [(int(s), int(t)) for s, t in OUT_RE.findall(run_text(text)[0])]
+        if outs:                                # round DR1: out in the last heat, no crossing after it
+            last = {int(s): int(t) for s, t, _ in CROSS_RE.findall(run_text(text)[0])}
+            auto.update({s: True for s, t in outs if last.get(s, -1) < t})
         out = []
         fr = re.search(r"race \d+ free ride: (.*?) at race tick (\d+); riders (\d+); finished ([0-9 ]*)", text)
         if fr is not None and not places:
@@ -4341,10 +4345,12 @@ class Race:
         """Each heat's results in the server's log TEXT: [(heat, {slot: {place, value, dnf, auto}})], the value in
         the board's units (a race's ms: its 1/60 s ticks; a trick event's points). A match over heats: its "[match]
         heat H of N over at race tick T" lines. One heat (no such line): the standings ROWS (none: []). AUTO: the bot
-        drove the slot's finish crossing in the heat's ticks (round VF's rule); -1: no crossing seen. Round SR1: after a
-        restart, the run's lines alone (run_text)."""
+        drove the slot's finish crossing in the heat's ticks (round VF's rule), or the heat ended without the slot's
+        rider, its player gone (round DR1); -1: no crossing seen. Round SR1: after a restart, the run's lines alone
+        (run_text)."""
         text, first = run_text(text)
         cross = [(int(s), int(t), who == "the bot") for s, t, who in CROSS_RE.findall(text) if int(t) >= first]
+        cross += [(int(s), int(t), True) for s, t in OUT_RE.findall(text) if int(t) >= first]     # (round DR1)
         out, prev = [], -1
         for h, _, end, rest in HEAT_RE.findall(text):
             end = int(end)
@@ -4636,6 +4642,9 @@ RECORDS = None                          # the open Records (main; the self-test'
 HEAT_RE = re.compile(r"\[match\] heat (\d+) of (\d+) over at race tick (\d+): (.*)")
 HEAT_ROW_RE = re.compile(r"(\d+): place (\d+), (time|score) (-?\d+), dnf (\d)")
 CROSS_RE = re.compile(r"slot (\d+) crossed the finish line at race tick (\d+) \((the bot|the player) driving")
+# round DR1 (MODES_ONLINE.md section 30): the event ended without a rider whose player is gone (pc/net/netgame.cpp): no
+# crossing; its standings time is the game's estimate, so the slot's result is the bot's (AUTO), never the player's
+OUT_RE = re.compile(r"slot (\d+) is out at race tick (\d+): its player is gone")
 # round SR1 (MODES_ONLINE.md section 28): a solo event's restart (pc/net/match.cpp): the run starts again at R + 2
 RESTART_RE = re.compile(r"\[match\] restart (\d+) at race tick (\d+):")
 RESTART_MINUTES_CAP = 180               # round SR1: a restarted race server's most minutes (grows per restart)
@@ -10417,6 +10426,36 @@ def xp_self_test():
                        + standings([(0, 1, 7000, 1), (1, 2, 7100, 1)] + ai_rows(2, 7300)))
         check("anti-AFK: a held tuck's 4 minutes paid; AUTO at the end: nothing", lines(tuck, D).get(("ride", 1))
               == xp_round(80 * 1.1) and lines(tuck, E) == {})
+        # round DR1: the race ended without E's rider, its player gone: an estimated time in the standings, no crossing:
+        # AUTO in the results and the heat, no board run, no XP, last in the rating; D's lines as in any race
+        def outs(slot, tick):
+            return (f"[net] server: slot {slot} is out at race tick {tick}: its player is gone, the event ended "
+                    "without its rider (the bot drove 900 ticks)\n")
+        gone, res = race([D, E], 0, cross(0, 7000) + outs(1, 7001)
+                         + riding(1, [(0, 240000, 0, 0, 0), (1, 60000, 180000, 0, 1)])
+                         + standings([(0, 1, 7000, 1), (1, 2, 7400, 1)] + ai_rows(2, 7500)))
+        with RECORDS.mu:
+            gr = [tuple(x) for x in RECORDS.db.execute("SELECT slot, auto, left_match FROM race_riders WHERE run_key "
+                                                       "= ? AND slot < 2 ORDER BY slot", (gone.run_key,))]
+            gh = [tuple(x) for x in RECORDS.db.execute("SELECT slot, auto FROM race_heats WHERE run_key = ? AND slot "
+                                                       "< 2 ORDER BY slot", (gone.run_key,))]
+            gn = [x[0] for x in RECORDS.db.execute("SELECT account_id FROM runs WHERE run_key = ?", (gone.run_key,))]
+            gq = ranked_order("", RECORDS.db.execute("SELECT * FROM race_riders WHERE run_key = ?",
+                                                     (gone.run_key,)).fetchall())
+        check("round DR1: a rider out with its player gone: AUTO, no run, no XP, rated last as a leaver",
+              gr == [(0, 0, 0), (1, 1, 1)] and gh == [(0, 0), (1, 1)] and gn == [D.id] and lines(gone, E) == {}
+              and lines(gone, D).get(("finish", 1), 0) > 0 and [x[3] for x in gq] == ["finished", "left"]
+              and [x["auto"] for x in res[D.id]["riders"][:2]] == [False, True])
+        twice, _ = race([D, E], 0, cross(0, 7000) + outs(1, 7001)
+                        + "[match] heat 1 of 2 over at race tick 7434: 0: place 1, time 7000, dnf 0; 1: place 2, time "
+                          "7400, dnf 0\n" + riding(1, [(0, 90000, 0, 0, 0), (1, 1000, 89000, 0, 1)], "the heat's end")
+                        + cross(0, 14300) + cross(1, 14400)
+                        + "[match] heat 2 of 2 over at race tick 14834: 0: place 1, time 6900, dnf 0; 1: place 2, time "
+                          "7000, dnf 0\n" + riding(2, [(0, 90000, 0, 0, 0), (1, 90000, 0, 0, 0)])
+                        + standings([(0, 1, 12, 1), (1, 2, 10, 1)] + ai_rows(2, 7500)), rules={"heats": 2})
+        check("round DR1: out in heat 1, back in heat 2: heat 1 the bot's, heat 2 and the result the player's",
+              [h[1][1]["auto"] for h in twice.heat_results(twice.log_text())] == [1, 0]
+              and next(x for x in twice.results["riders"] if x["slot"] == 1)["auto"] is False)
         # round R2 (Q-R16): a rider with no input at all rides Snow Jam to the finish (R1's measurement, RANKED.md
         # 12.2); pc/net's line now counts a neutral pad as idle at any speed: no minutes for it; a held tuck all
         still, _ = race([D, E], 0, cross(0, 14288) + cross(1, 13355)

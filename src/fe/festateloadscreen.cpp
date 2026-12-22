@@ -630,6 +630,8 @@ void cGFFinishlineState::update()
                     *(float*)&cGFFinishlineState_update_kVelocityStopThresholdCPS = 277.77777099609375f;
                     cGFFinishlineState_update_initFlag = 1;
                 }
+                if (PC_HOOK_HANDLED(net_leaver_coasts, i)) // PC: online, a gone player's rider (pc/net/leaver.cpp)
+                    continue;
                 if (cGFFinishlineState_update_kVelocityStopThresholdCPS <
                     Vec4Length(*gameAI->Players[i]->getVelocity())) {
                     return;

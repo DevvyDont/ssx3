@@ -90,6 +90,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "format.h"
+#include "leaver.h"
 #include "match.h"
 #include "race.h"
 #include "rollback.h"
@@ -470,6 +471,7 @@ void HeatRestart(cGame* game)
     sSim.endTick = -1;
     PcNetSpectateHeatRestart(game);                             // round HT1: no spectating carried into the heat
     PcNetFormatHeatRestart(sSim.heat, base);                    // a Showoff's AUTO spells carry on (frozen at 0)
+    PcNetLeaverHeat();                                          // round DR1: a gone player's rider rides again
     PcRaceHeatRestart(game, sSim.heat, base);
 }
 int TransitionFrame(cGame* game, unsigned long long now);   // round HS: the heat transition's held frames
@@ -501,6 +503,7 @@ void AttemptRestart(cGame* game)
             "(stage %d)", sCfg.restarts, sSim.attempt, sCfg.heats, was, base, sSim.stage);
     PcNetSpectateHeatRestart(game);
     PcNetFormatHeatRestart(1, base);
+    PcNetLeaverHeat();
     PcRaceEventRestart(game, base);
 }
 

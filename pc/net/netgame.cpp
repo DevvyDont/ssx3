@@ -127,6 +127,7 @@
 #include "format.h"
 #include "freeride.h"
 #include "inputlog.h"
+#include "leaver.h"
 #include "match.h"
 #include "replayview.h"
 #include "race.h"
@@ -593,6 +594,11 @@ int ReadDescriptor()
         fprintf(stderr, "[net] server: SSX3_RACE: no room for the descriptor's sit_start line\n");
         return 0;
     }
+    // round DR1: "leavers 1", the event that doesn't wait for a player who left (pc/net/leaver.cpp), the same way
+    if (n > 0 && PcRaceLeaversAppend(g.desc, (int)sizeof g.desc - 1) < 0) {
+        fprintf(stderr, "[net] server: SSX3_RACE: no room for the descriptor's leavers line\n");
+        return 0;
+    }
     n = strlen(g.desc);
     return n > 0 && n < sizeof g.desc - 1;
 }
@@ -776,6 +782,7 @@ const char* const kTestKnobs[] = {
     "SSX3_CTM_TEST_MAXSTATS",                           // a career event's rider at maximum attributes (event.cpp)
     "SSX3_CTM_AWARD_TEST",                              // awards at given ticks (pc/ctm/ctm.cpp)
     "SSX3_RACE_MISS_TEST", "SSX3_RACE_STATS_TEST",      // test faults (pc/net/race.cpp)
+    "SSX3_LEAVER_TEST",                                 // players away for given ticks (pc/net/leaver.cpp)
 };
 
 /** The set kTestKnobs as "NAME=value ..." into @p out (@p size bytes; blanks in a value as '_'). @return out */
@@ -3948,6 +3955,11 @@ extern "C" void PcNetTickEnd(struct cGame* game)
                 fprintf(stderr, "[net] server: slot %d crossed the finish line at race tick %d (%s; the bot drove %u "
                         "ticks)\n", i, t, g.srv->cl[i].autoMode ? "the bot driving" : "the player driving",
                         g.srv->cl[i].botTicks);
+            } else if (!g.finished[i] && PcNetLeaverOut(i)) {
+                // round DR1: no crossing (the hub reads the line: the slot's result is the bot's, not the player's)
+                g.finished[i] = 1;
+                fprintf(stderr, "[net] server: slot %d is out at race tick %d: its player is gone, the event ended "
+                        "without its rider (the bot drove %u ticks)\n", i, t, g.srv->cl[i].botTicks);
             }
         }
         ViewerCrossings(t);         // round RP1: a version 1 log on another build
@@ -3958,6 +3970,23 @@ extern "C" void PcNetTickEnd(struct cGame* game)
         }
     }
     pthread_mutex_unlock(&g.mu);
+}
+
+extern "C" int PcNetSlotAway(int slot, int tick)
+{
+    const PcNetFrameRec* f = NULL;
+    if (slot < 0 || slot >= kNetMaxSlots || tick < 0 || (!g.srv && !g.cli)) {
+        return -1;
+    }
+    pthread_mutex_lock(&g.mu);      // (the pump's thread takes frames into a client's log)
+    if (sLog.replay) {
+        f = tick < sLog.rp.ticks ? &sLog.rp.frames[tick] : NULL;
+    } else {
+        f = g.srv ? PcNetServerFrame(g.srv, tick) : PcNetClientFrame(g.cli, tick);
+    }
+    const int away = !f ? -1 : (f->flags[slot] & (kNetSlotAuto | kNetSlotAbsent)) == (kNetSlotAuto | kNetSlotAbsent);
+    pthread_mutex_unlock(&g.mu);
+    return away;
 }
 
 // ---- round H2: hub races (pc/net/nethub.h) --------------------------------------------------------------------------

@@ -540,6 +540,14 @@ PC_HOOK_DECL(net_rider_clock, (struct cRider* rider, int* secs));
 PC_HOOK_DECL(net_hud_clock, (int* ticksLeft));
 PC_HOOK_DECL(net_sound_clock, (int* secsLeft));
 PC_HOOK_DECL(rider_draw, (struct cRider* rider, int begin));
+/* Round DR1 (pc/net/leaver.cpp; docs/online/MODES_ONLINE.md section 30): an online Race doesn't wait for a rider whose
+ * player is gone. net_leaver_out (cAI::isRaceFinished, a human not home): nonzero, the race ended without it, as with
+ * a computer rider still out; net_leaver_finish (cGameModeMan::raceFinish, before the handler): this finish may end
+ * the race so; nonzero, the handler is left out (a rider the race ended without, home after its end);
+ * net_leaver_coasts (cGFFinishlineState::update, the wait for every human to slow down): nonzero, not for this one. */
+PC_HOOK_DECL_INT(net_leaver_out, (int player));
+PC_HOOK_DECL_INT(net_leaver_finish, (int rider));
+PC_HOOK_DECL_INT(net_leaver_coasts, (int player));
 /* Round UX2 (pc/net/format.cpp; docs/online/MODES_ONLINE.md L5): the HUD's live standings in a Showoff, a Jam or a
  * 3-6 rider trick event. net_hud_standings (cOVStateHUD1P::onUpdate, after the flags for two riders or more): nonzero,
  * the standings panel (flag 0x10) is shown instead of the course place (flag 1) with the riders' live scores (the
