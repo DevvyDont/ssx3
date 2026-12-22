@@ -93,6 +93,15 @@ int PcCtmAccountRange(int i, int* at);
 /** Round K18: record @p character's account part into @p c's other nine records (the hash is the caller's to redo). */
 void PcCtmAccountShare(PcCtmCareer* c, int character);
 
+/**
+ * Round K18b: the medals each rider won its item for (gear that can only be won is the rider's who wins it): the ext's
+ * "items_won", ten hex masks in the characters' order, a bit per score type (0-25, cBELibrary_getScoreType: an event of
+ * the career), set by that rider's first gold or platinum there. Absent: none. @return @p character's mask
+ */
+unsigned int PcCtmItemsWon(const PcCtmCareer* c, int character);
+/** Sets @p character's mask in @p c's ext (nothing written while every rider's is 0). @return 1, or 0: ext full */
+int PcCtmItemsWonSet(PcCtmCareer* c, int character, unsigned int mask);
+
 /** The value of ext key @p key in @p c (null when absent), its length in *@p len. */
 const char* PcCtmExtGet(const PcCtmCareer* c, const char* key, int* len);
 /** Sets ext key @p key to @p value in @p c, keeping the lines in key order. @return 1, or 0 when it would not fit */

@@ -27,7 +27,9 @@ the wallet, medals and bests, peaks, collectibles, Big Challenges, awards, messa
 rider's own (attributes, gear, uber tricks, difficulty, relations). The game's commits and shop job put the ridden
 record's account part into the other nine (pc/ctm/record.h PcCtmAccountShare; share() here), shared() checks it, and
 join_riders() makes one career of a stored career from before (ten riders' own: the best of them per field, the money
-added up). `diff` names a changed account field once ("account: ...").
+added up). `diff` names a changed account field once ("account: ..."). Round K18b: the gear that can only be won is the
+rider's who wins it: the ext's "items_won" (ten hex masks, a bit per score type) says which medals gave each rider its
+item (items_won(), the summary's "items_won").
 
 Round K4: summary_of() is the hub's careers.summary (JSON; round K18: "account": money, medals, best scores,
 collectibles, Big Challenges, peaks, completion, the cheat characters owned; "characters": each rider's attributes,
@@ -112,6 +114,29 @@ def shared(records: bytes) -> bool:
     """Round K18: RECORDS is one account's career: all ten hold the same account part."""
     return all(len({records[r * RECORD + off:r * RECORD + off + size] for r in range(RECORDS)}) == 1
                for off, size in account_ranges())
+
+
+def items_won(ext: dict | None) -> list:
+    """Round K18b: each rider's medals that gave it its item (the ext's "items_won": pc/ctm/record.h), as ten lists of
+    score types; ten empty ones when absent or malformed."""
+    try:
+        masks = [int(x, 16) for x in (ext or {}).get("items_won", "").split(" ")]
+    except ValueError:
+        masks = []
+    return [[t for t in range(SCORE_TYPES) if m >> t & 1] for m in masks] if len(masks) == RECORDS \
+        else [[] for _ in range(RECORDS)]
+
+
+def items_won_text(won: list) -> str:
+    """items_won's ext value from ten lists of score types."""
+    return " ".join("%x" % sum(1 << t for t in w) for w in won)
+
+
+def golds_of(records: bytes) -> list:
+    """Round K18b: the score types each of the ten records has a gold or platinum in: for riders with careers of their
+    own (before round K18) the medals that gave each its item."""
+    return [[t for t in range(SCORE_TYPES) if struct.unpack_from("<H", records, r * RECORD + 0xAD0 + 8 * t + 2)[0]]
+            for r in range(RECORDS)]
 
 
 LOWER_BETTER = {0, 1, 2, 6, 8, 10, 12, 13, 14, 15, 16}  # mScoreStats' times (the peak runs, the rivals', the Races';
@@ -373,6 +398,8 @@ def summary_of(records: bytes, ext: dict | None = None, totals: dict | None = No
     chars = {CHARACTERS[r].lower(): rider_summary(records[r * RECORD:(r + 1) * RECORD]) for r in range(RECORDS)}
     for r, c in enumerate(cheat_choices(ext)):  # round K7: the chosen cheat character, only one the account owns
         chars[CHARACTERS[r].lower()]["cheat"] = c if c in acct["cheats"] else 0
+    for r, w in enumerate(items_won(ext)):      # round K18b: the medals that gave this rider its item (score types)
+        chars[CHARACTERS[r].lower()]["items_won"] = w
     return {"format": FORMAT, "ext": dict(ext or {}), "account": acct, "characters": chars}
 
 

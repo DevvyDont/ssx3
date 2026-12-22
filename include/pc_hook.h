@@ -1010,6 +1010,11 @@ PC_HOOK_DECL(career_highlights, (int profile, int character, int* total));
  * awardUserBigChallenge): the game counts rider 0's record whoever is asked about; in an online co-op career @p count
  * is that profile's own. */
 PC_HOOK_DECL(career_missions_done, (int profile, int character, int peak, int* count));
+/* Round K18b (pc/ctm/ctm.cpp): an event's gold or platinum in an online career, before the game gives the first one's
+ * item (cBERewardInterface::calculateUserTrackMedalRewards): the medals are the account's, the gear that can only be
+ * won the rider's, so a rider's own first gold or platinum of the event gives it its item when the account (@p golds:
+ * its count so far) has the medal already. @p mode, @p location the event; @p award its award category (17-31). */
+PC_HOOK_DECL(career_medal_item, (int profile, int character, int mode, int location, int award, int golds));
 /* Round K16 (pc/ctm/coophud.cpp): the awards an online career's event gave. career_rewards
  * (cOVStateManager_gotoOverlay, the event's end, its overlay chosen): *@p state the awards' list when this machine's
  * rider was given anything, else the results. career_rewards_list (host/drafts' cOVState_REWARDS_checkRewardList): the

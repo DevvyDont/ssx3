@@ -121,8 +121,17 @@ void ListStore(cBECharProfileDB* r, int c, int store)
     const int n = cBELibrary_boltDB.getNumCharBolts(c);
     const tBEBoltDef* d = cBELibrary_boltDB.getCharBolts(c);
     int listed = 0;
+    // round K18b: the items only a medal gives (cBERewardInterface's picks: flags 0x100 / 0x200 / 0x400 the peaks'
+    // event medals, 0x800 the rivals' and the peak runs'), how many of each, owned, and also for sale somewhere
+    int won[4] = {0}, had[4] = {0}, sold = 0;
     for (int i = 0; i < n; i++, d++) {
         tBEProfileBolt* e = Entry(r, d->id);
+        for (int k = 0; k < 4; k++)
+            if (d->flags & 0x100 << k) {
+                won[k]++;
+                had[k] += e && (e->flags & kOwned);
+                sold += d->price > 0 && d->storeNum >= 1 && d->storeNum <= 3;
+            }
         if (d->flags & kCategoryFlag)
             HostLog("ctm", "shop list: category bolt %d in %d: %.40s", d->id, d->categoryId, d->name ? d->name : "-");
         if (!(d->flags & kItemFlag) || (d->flags & kCategoryFlag) || !d->name || !e)
@@ -133,6 +142,9 @@ void ListStore(cBECharProfileDB* r, int c, int store)
         listed += d->storeNum == store && !(e->flags & kOwned);
     }
     HostLog("ctm", "shop list: %d items for sale in store %d", listed, store);
+    HostLog("ctm", "shop list: character %d's items won with medals: Peak 1's events %d (%d owned), Peak 2's %d (%d), "
+            "Peak 3's %d (%d), the rivals and peak runs %d (%d); %d of them also sold", c, won[0], had[0], won[1],
+            had[1], won[2], had[2], won[3], had[3], sold);
 }
 
 /** Round K7: grab @p grab's entry in record @p r's trick choices (mTrickChoices: {first, second, for sale, offered}). */

@@ -211,6 +211,7 @@ class Run:
         self.a1, self.b1 = Client(self, "RiderA", a.char_a), Client(self, "RiderB", a.char_b)
         self.c1 = None                      # a third player (scenario third)
         self.solo = False                   # the first player rides alone (solo_start)
+        self.still = False                  # nobody rides between two events (wononly)
         self.mem_stop = threading.Event()
         self.member_s = 30                  # the hub's --member-timeout (its default)
         self.event_env = {}                 # the test switches an event under way keeps on its server
@@ -874,6 +875,9 @@ def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, sho
     seg = seg or (gate(r, loc, shots) if by_gate else go(r, who, loc, event, shots))
     if not seg:
         return None
+    if r.still:
+        for c in r.players():
+            c.send("auto 1")
     log, heats, t0 = r.server_log(), 0, time.monotonic()
     if event in (5, 9, 10, 11) and not scores:  # (points without a switch: the pad's own jumps, grabs and spins)
         threading.Thread(target=tricks, args=(r, seg), daemon=True).start()
@@ -911,6 +915,8 @@ def ride_event(r, who, loc, event, scores=None, limit=2700, want_medal=None, sho
             c.shot(shots + "_list")
     for c in r.players():
         c.send("press cross.none.cross.none.cross 40")
+        if r.still:                             # (nobody rides on from the course's bottom: at Crow's Nest it is the
+            c.send("auto 0")                    # gate's box, and the autopilot's jump would start the event again)
     if shots:                                   # (our results screen, as the menus load behind it)
         for c in r.players():
             r.until(lambda c=c: c.log.find(r"back to the menus: the front end is loaded", since[c.name]), 45, 0.1)
@@ -2068,6 +2074,64 @@ def onecareer(r):
         r.hashes("the whole session")
 
 
+def won_event(r, loc, event, points, want, label, shots=""):
+    """The event with each player's POINTS forced; WANT: per player (the medal, an item won by it, the share of the
+    medal's cash: 1 or 2 for half, the medal's full cash or None: not known yet). @return each player's cash"""
+    before = {c.name: r.summary(c.name) for c in r.players()}
+    pts = ",".join([str(points)] * 3)
+    text = ride_event(r, r.a1, loc, event, scores=(pts, pts), limit=1500, shots=shots) or ""
+    got = re.findall(r"medal (\w+)[^,;]*, cash \$(\d+)", text)
+    paid = []
+    for k, c in enumerate(r.players()):
+        medal, item, share, full = want[k]
+        now, old = r.summary(c.name), before[c.name]
+        gear = sorted(set(now["owned"]) - set(old["owned"]))
+        fresh = sorted(set(now["items_won"]) - set(old["items_won"]))
+        m, cash = (got[k][0], int(got[k][1])) if k < len(got) else ("none", 0)
+        ok = m == medal and bool(gear) == bool(fresh) == item and (full is None or cash == full // share)
+        r.step(f"{label}: {CR.CHARACTERS[c.character]}'s {medal} {'wins its item' if item else 'gives no item'}"
+               f"{', half cash' if share == 2 else ''}", ok, f"{m}, ${cash}, {len(gear)} piece(s) of gear, medals with "
+               f"their item {now['items_won']}, medals {[x['medal'] for x in now['scores'] if x['medal']]}")
+        paid.append(cash)
+    return paid
+
+
+def wononly(r):
+    """Gear only a medal gives is the rider's who wins it (round K18b; --career-a peaks, after solo_start): at Crow's
+    Nest the first rider's silver gives none, its gold one, its platinum none more; Griff's gold there his own, at half
+    cash, and his next none; a rival event and a peak run with both too."""
+    a, r.still = r.a1, True
+    one = lambda *w: [w]  # noqa: E731
+    won_event(r, 8, 3, 60000, one("silver", False, 1, None), "Crow's Nest")
+    air = won_event(r, 8, 3, 150000, one("gold", True, 1, None), "Crow's Nest, better", "won_first")[0]
+    won_event(r, 8, 3, 250000, one("platinum", False, 1, None), "Crow's Nest, better still")
+    rival = won_event(r, 14, 5, 350000, one("gold", True, 1, None), "Rival Freestyle")[0]
+    run = won_event(r, 14, 9, 900000, one("gold", True, 1, None), "Peak 1 Freestyle")[0]
+    switch_rider(r, a, 5, "attr:0:1,first")
+    won_event(r, 8, 3, 150000, one("gold", True, 2, air), "Crow's Nest, the account's medal already", "won_again")
+    won_event(r, 8, 3, 150000, one("gold", False, 2, air), "Crow's Nest once more")
+    won_event(r, 14, 5, 350000, one("gold", True, 2, rival), "Rival Freestyle, the account's medal already",
+              "won_rival")
+    won_event(r, 14, 9, 900000, one("gold", True, 2, run), "Peak 1 Freestyle, the account's medal already", "won_run")
+    r.store_check("the items won by two riders")
+    go(r, a, 14)
+    a.send("press start.none.none.up.none.cross 24")
+    r.step("the Quit: the session is over", r.until(lambda: r.hublog.find(r"ctm \d+: ended"), 40), "")
+    time.sleep(6)
+    r.hashes("the whole session")
+
+
+def woncoop(r):
+    """The same rule for two (--career-a peaks --career-b peaks, after start): both win Crow's Nest and an item each;
+    the first player's other rider wins it again with the partner: its own item, none for the partner's rider."""
+    r.still = True
+    air = won_event(r, 8, 3, 150000, [("gold", True, 1, None)] * 2, "Crow's Nest together", "coop_first")
+    switch_rider(r, r.a1, 5, "attr:0:1,first")
+    won_event(r, 8, 3, 150000, [("gold", True, 2, air[0]), ("gold", False, 2, air[1])],
+              "Crow's Nest again, one player on another rider", "coop_again")
+    r.store_check("the items won in co-op")
+
+
 def riders(r):
     """Each player in turn goes on with another rider from the lodge, the partner riding on (--career-a eve --career-b
     eve: the money for it)."""
@@ -2117,7 +2181,7 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
                                      killed, loss7, loss10, loss120, eventloss, quits, crash, hubstop, hubkill, finish,
                                      records, release, locked2, peak1race, peak1free, peak2race, peak2free, peak3race,
                                      peak3free, spend, stations, duel, lostrun, conquered, third, lobbycrash, firstride,
-                                     solo23, duelrace, free23, allpeaks, onecareer, riders, offline,
+                                     solo23, duelrace, free23, allpeaks, onecareer, riders, offline, wononly, woncoop,
                                      hold)}
 
 

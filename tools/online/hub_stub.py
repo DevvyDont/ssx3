@@ -19398,6 +19398,7 @@ class CareerStore:
         account's career made one (career_rec.join_riders: the best of its riders per field, the money added up; its
         last ridden character's last station), as a commit of kind 'migrate' (the career from before stays a stored
         version), the summaries in the new shape; logged per account. One transaction; nothing on a file of schema 2.
+        Round K18b: each rider keeps the items its own golds won, and which medals those were (the ext's items_won).
         @return the careers joined"""
         CR, n = career_rec(), 0
         with self.mu:
@@ -19411,22 +19412,24 @@ class CareerStore:
                 r = self.db.execute("SELECT * FROM careers WHERE account_id = ?", (aid,)).fetchone()
                 last = self.db.execute("SELECT character FROM career_commits WHERE account_id = ? AND kind IN "
                                        "('interim', 'segment') ORDER BY seq DESC LIMIT 1", (aid,)).fetchone()
-                recs = CR.join_riders(r["records"], totals, last[0] if last else None)
-                summ = json.dumps(CR.summary_of(recs, ext_dict(r["ext"]), totals), sort_keys=True,
-                                  separators=(",", ":"))
-                h, seq = CR.career_hash(recs, r["ext"]).hex(), r["seq"]
+                recs, ext = CR.join_riders(r["records"], totals, last[0] if last else None), ext_dict(r["ext"])
+                if recs != r["records"] and "items_won" not in ext:     # round K18b: a rider's own golds gave its items
+                    ext["items_won"] = CR.items_won_text(CR.golds_of(r["records"]))
+                summ = json.dumps(CR.summary_of(recs, ext, totals), sort_keys=True, separators=(",", ":"))
+                extb = "".join(f"{k} {v}\n" for k, v in sorted(ext.items())).encode("ascii")
+                h, seq = CR.career_hash(recs, extb).hex(), r["seq"]
                 if h != r["hash"]:
                     seq, n, a = seq + 1, n + 1, json.loads(summ)["account"]
                     self.db.execute("INSERT INTO career_commits (account_id, seq, run_key, kind, character, "
                                     "hash_before, hash_after, delta, at) VALUES (?, ?, NULL, 'migrate', NULL, ?, ?, "
                                     "NULL, ?)",
                                     (aid, seq, r["hash"], h, now))
-                    self.keep_blob(h, recs + r["ext"], now)
+                    self.keep_blob(h, recs + extb, now)
                     lines.append(f"career: account {aid}: its riders' careers made one: {r['hash'][:12]} -> {h[:12]}, "
                                  f"${a['money']}, {a['collectibles_total']} collectibles, {len(a['big_challenges'])} "
                                  f"Big Challenges, {sum(x['medal'] is not None for x in a['scores'])} medals")
-                self.db.execute("UPDATE careers SET records = ?, seq = ?, hash = ?, summary = ? WHERE account_id = ?",
-                                (recs, seq, h, summ, aid))
+                self.db.execute("UPDATE careers SET records = ?, ext = ?, seq = ?, hash = ?, summary = ? WHERE "
+                                "account_id = ?", (recs, extb, seq, h, summ, aid))
                 self.progress_put(aid, summ, now)
         for ln in lines:
             log(ln)
@@ -24396,6 +24399,9 @@ def career_self_test():  # noqa: C901
           and (a["scores"][17]["medal"], a["scores"][17]["golds"], a["scores"][17]["best"]) == ("gold", 2, 200000)
           and a["collectibles"][0] == 3 and a["big_challenges"] == [1, 2, 3] and a["last_hub"] == 19 and a["peak2"]
           and not a["peak3"] and a["medals"] == [[1, 1], [0, 0], [0, 0]])
+    check(f"K18b: ... each rider's own golds: the medals that gave it its item ({ch['zoe']['items_won']}, "
+          f"{ch['mac']['items_won']})", (ch["zoe"]["items_won"], ch["mac"]["items_won"], ch["moby"]["items_won"])
+          == ([12], [17], []) and b"items_won 0 0 0 20000 1000 0 0 0 0 0\n" in row["ext"])
     check("K18: ... each rider's attributes its own",
           (ch["zoe"]["attributes"]["speed"], ch["mac"]["attributes"]["speed"], ch["moby"]["attributes"]["speed"])
           == (9, 8, 5))

@@ -2626,6 +2626,7 @@ void cBERewardInterface::calculateUserTrackMedalRewards(int profile, int charID,
         break;
     }
     if ((unsigned int)medal < 2) {
+        PC_HOOK(career_medal_item, profile, charID, mode, event, bit, stats->iNumGoldOrPlat); // PC: a rider's own item
         if (stats->iNumGoldOrPlat == 0)
             awardUser(profile, charID, bit);
     } else if ((unsigned int)(mode - 6) < 6 && cBELibrary_raceDB.cGamePath == 0) {

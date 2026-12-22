@@ -87,6 +87,7 @@ extern "C" void* cBE_getBE();
 struct cBEInterface;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cBERewardInterface_awardUser(void* self, int profile, int character, int bit);
+extern "C" int cBELibrary_getScoreType(int location, int event);
 void* cBEAggressionInterface_getThis();
 extern "C" void cBEAggressionInterface_applyAggression(void* agg, int rider1, int rider2, int event);
 
@@ -140,7 +141,8 @@ struct Sim {
     int startAi;                    ///< the AI tick of the segment's first simulated tick (-1: none yet)
     int last;                       ///< the segment tick last simulated (its ticks: AI ticks since startAi)
     int stationSkipped;             ///< round K6: the descriptor's career_skip_station passed once
-    char pad[4096 - 4 - kCareers * 6 * 4 - kCareers * 4 - 8 - 6 * 4 - 4 - 4 - 8 - 4];
+    unsigned int won[kCareers];     ///< round K18b: the medals each ridden rider won its item for (record.h ItemsWon)
+    char pad[4096 - 4 - kCareers * 6 * 4 - kCareers * 4 - 8 - 6 * 4 - 4 - 4 - 8 - 4 - kCareers * 4];
 } __attribute__((aligned(4096)));
 Sim sSim;
 
@@ -261,6 +263,8 @@ void Current(int p, PcCtmCareer* c)
     snprintf(v, sizeof v, "%u", sCfg.drawsBase[p] + sSim.draws[p]);
     if (!PcCtmExtSet(c, "reward_draws", v))
         HostLog("ctm", "profile %d: the ext is full: reward_draws not updated", p);
+    if (!PcCtmItemsWonSet(c, sCfg.character[p], sSim.won[p]))
+        HostLog("ctm", "profile %d: the ext is full: items_won not updated", p);
     PcCtmCareerHash(c);
 }
 
@@ -402,6 +406,7 @@ void Pin(int p, int slot, int character, const unsigned char want[kPcCtmHashByte
     sCfg.drawsBase[p] = d ? (unsigned int)strtoul(d, 0, 10) : 0;
     sCfg.slot[p] = slot;
     sCfg.character[p] = character;
+    sSim.won[p] = PcCtmItemsWon(&c, character);     // round K18b
     cBxPseudoRng_Seed(sSim.stream[p], sCfg.seed ^ 0xC2B2AE35u ^ (0x27D4EB2Fu * (unsigned int)(p + 1))
                                           ^ (0x165667B1u * sCfg.drawsBase[p]));
     const cBECharProfileDB* r = &cBELibrary_profileLib[p][character];
@@ -785,6 +790,7 @@ extern "C" unsigned int PcCtmSimHash(void)
         for (int k = 0; k < 6; k++)
             h = (h ^ sSim.stream[p][k]) * 16777619u;
         h = (h ^ sSim.draws[p]) * 16777619u;
+        h = (h ^ sSim.won[p]) * 16777619u;      // round K18b
     }
     h = PcCtmWorldHash(h);                      // round K2: the world segment's location, pools, boundary
     h = PcCtmCoopHash(h);                       // round K9: the co-op world's award banks, the riders' places
@@ -857,6 +863,36 @@ extern "C" void PcHook_career_rand(int profile, int on)
         HostLog("ctm", "a reward draw for profile %d on its career's stream (%u this segment, segment tick %d)",
                 sSim.cur, sSim.draws[sSim.cur], sSim.last);
     sSim.cur = -1;
+}
+
+/**
+ * Round K18b, career_medal_item (cBERewardInterface::calculateUserTrackMedalRewards, before the game gives an event's
+ * first gold or platinum its item; pc_hook.h). The medals are the account's, the gear that can only be won the
+ * rider's: each rider wins it by winning the event's medal itself. The game gives it once a record (golds 0; a rival
+ * event's or a peak run's category once at all), so for a rider with its own first gold here and the medal the
+ * account's already, the category counts as not given and the game's own awardUser gives it: the pick among this
+ * rider's items not owned (career_rand's stream, as a first win's), the awards' list, the gear. The rest of the event
+ * is the game's: half cash, no second medal. A rider's later golds here give nothing (its bit in the ridden rider's
+ * mask, simulation state).
+ */
+extern "C" void PcHook_career_medal_item(int profile, int character, int mode, int location, int award, int golds)
+{
+    if (!sCfg.on || !sSim.on || profile < 0 || profile >= kCareers || sCfg.slot[profile] < 0
+        || character != sCfg.character[profile])
+        return;
+    const int type = cBELibrary_getScoreType(location, mode);
+    if (type < 0 || type >= kNumScoreTypes || (sSim.won[profile] >> type & 1))
+        return;
+    sSim.won[profile] |= 1u << type;
+    if (!golds)
+        return;                                 // (the account's first: the game gives it next)
+    cBECharProfileDB& r = cBELibrary_profileLib[profile][character];
+    if (award >= 0 && award < 32)
+        r.mAwardsReceived[award / 8] &= (unsigned char)~(1 << (award % 8));
+    if (!PcRollbackResimulating())
+        HostLog("ctm", "profile %d: character %d's first gold in event %d at location %d, a medal the account has: its "
+                "own item (award %d)", profile, character, mode, location, award);
+    cBERewardInterface_awardUser(cBE_getInterface_Fv(cBE_getBE(), kBERewardInterface), profile, character, award);
 }
 
 /**

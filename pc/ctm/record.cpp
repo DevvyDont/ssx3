@@ -336,6 +336,48 @@ extern "C" const char* PcCtmExtGet(const PcCtmCareer* c, const char* key, int* l
     return 0;
 }
 
+namespace {
+
+const char kItemsWon[] = "items_won";
+
+/** The ext's ten masks into @p m (0 for what is absent or malformed). @return 1 when the key is there */
+int ItemsWon(const PcCtmCareer* c, unsigned int m[kPcCtmRecords])
+{
+    int len = 0;
+    const char* v = PcCtmExtGet(c, kItemsWon, &len);
+    memset(m, 0, kPcCtmRecords * sizeof m[0]);
+    for (int k = 0, i = 0; v && k < kPcCtmRecords && i < len; k++, i++)     // (a space, or the end, after each)
+        for (; i < len && v[i] != ' '; i++) {
+            const char ch = v[i];
+            const int d = ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 : 0;
+            m[k] = m[k] << 4 | (unsigned int)d;
+        }
+    return v != 0;
+}
+
+} // namespace
+
+extern "C" unsigned int PcCtmItemsWon(const PcCtmCareer* c, int character)
+{
+    unsigned int m[kPcCtmRecords];
+    ItemsWon(c, m);
+    return character >= 0 && character < kPcCtmRecords ? m[character] : 0;
+}
+
+extern "C" int PcCtmItemsWonSet(PcCtmCareer* c, int character, unsigned int mask)
+{
+    unsigned int m[kPcCtmRecords];
+    const int had = ItemsWon(c, m);
+    if (character < 0 || character >= kPcCtmRecords || (!had && !mask))
+        return 1;
+    m[character] = mask;
+    char v[kPcCtmRecords * 9 + 1];
+    int n = 0;
+    for (int k = 0; k < kPcCtmRecords; k++)
+        n += snprintf(v + n, sizeof v - (size_t)n, "%s%x", k ? " " : "", m[k]);
+    return PcCtmExtSet(c, kItemsWon, v);
+}
+
 extern "C" int PcCtmExtSet(PcCtmCareer* c, const char* key, const char* value)
 {
     char out[kPcCtmExtMax + 1];
