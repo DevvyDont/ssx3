@@ -264,6 +264,7 @@ public sealed class ContractTests(ReadHub read, WriteHub write, CtmHub ctm)
             .GetProperty("career");
         Assert.Equal(JsonValueKind.Object, career.ValueKind);       // round K17: the data export holds the career
         Assert.NotEmpty(career.GetProperty("summary").EnumerateObject());
+        Assert.True(career.GetProperty("summary").GetProperty("account").TryGetProperty("money", out _));   // K18
         Assert.NotEmpty(career.GetProperty("progress").EnumerateArray());
 
         Assert.Equal(404, (await read.CallAsync("GET", "/i/v1/progress")).Status);

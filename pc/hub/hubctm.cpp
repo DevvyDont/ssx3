@@ -5,8 +5,10 @@
 // show the Conquer the Mountain entry, which opens this page. Nothing of it otherwise: a hub without --ctm (a 0.9.x
 // box) shows the hub as before.
 //   - The page: the rider card (the career's record of the chosen rider: money, the seven attributes as levels of 11,
-//     each peak's medals), then Start (a solo session, POST /v1/career/sessions), Continue / End for a parked session,
-//     and between segments the loading card (the same card, the next place, a spinner).
+//     each peak's medals; round K18: one career per account, so another rider changes the attributes and the gear
+//     alone, here and at a lodge's door, where the session rides on with the one picked), then Start (a solo session,
+//     POST /v1/career/sessions), Continue / End for a parked session, and between segments the loading card (the same
+//     card, the next place, a spinner).
 //   - The hand-off: a session's segment is a race server's descriptor race with `career 1` (pc/ctm). career.segment
 //     with a connect token brings the career file the segment starts from (GET /v1/career/file, cached under the save
 //     folder's pc/ctm), gives it to pc/ctm (PcCtmProvide: the segment pins it, its hash checked) and hands the segment
@@ -845,6 +847,20 @@ struct cPCHubCareer : public cFEState {
         return c >= 0 && c < kPcHubCharacters ? c : 4;
     }
 
+    /** The rider row ("<   Zoe   >") at (@p x, @p y). @return -1, 0 or 1: the way it was turned */
+    int riderRow(float x, float y, float w, int ch, float in)
+    {
+        char line[48];
+        PcUiRect fr = {x, y, w, 64.0f};
+        PcUiItemState st = PcUiItem("rider", fr, kPcUiFlip, "Change rider.");
+        PcUiRect shown = {fr.x + 6.0f * st.focus, fr.y, fr.w, fr.h};
+        PcUiBox(shown, PcUiAlpha(0x40000000u, in), PcUiAlpha(0x40000000u, in), false, -12.0f, 0, 0.0f);
+        PcUiFocusBox(shown, st.focus * in, st.shine, false);
+        snprintf(line, sizeof line, "<   %s   >", PcHubCharacterName(ch));
+        PcUiText(shown.x + shown.w * 0.5f, shown.y + 14.0f, 32.0f, PcUiAlpha(kPcUiWhite, in), line, kPcUiAlignCentre);
+        return st.flip;
+    }
+
     /** What the page shows (logged once per change: the tests read it). */
     enum View { kViewStart, kViewLoading, kViewParked, kViewLodge };
 
@@ -884,14 +900,16 @@ struct cPCHubCareer : public cFEState {
         float x = safe.x + (1.0f - in) * -60.0f;
         PcUiRect r = {x, 186.0f, 720.0f, 680.0f};
         PcHubCtmCard(r, have ? &card : 0, ch, 0, in);
-        if (have && c.has && c.completion[ch] >= 0 && !strcmp(hash, c.hash)) {
+        if (have && c.has && c.completion >= 0 && !strcmp(hash, c.hash)) {
             char pct[32];
-            snprintf(pct, sizeof pct, "%d.%d%% complete", c.completion[ch] / 10, c.completion[ch] % 10);
+            snprintf(pct, sizeof pct, "%d.%d%% complete", c.completion / 10, c.completion % 10);
             PcUiText(r.x + r.w - 30.0f, r.y + 30.0f, 24.0f, PcUiAlpha(kPcUiSoft, in), pct, kPcUiAlignRight);
         }
         // the right column: what comes next
+        const bool lodge = s.known && s.state == kPcHubCtmParked && s.stationLocation >= 0 && s.stationArg == 4
+                           && !PcHubCtmHandingOff();
         float px = safe.x + safe.w - 560.0f + (1.0f - in) * 60.0f;
-        PcUiRect p = {px, 186.0f, 560.0f, 470.0f};
+        PcUiRect p = {px, 186.0f, 560.0f, lodge ? 550.0f : 470.0f};
         PcUiPanel(p, in);
         int actions[4];
         const char* labels[4];
@@ -918,7 +936,6 @@ struct cPCHubCareer : public cFEState {
                      : "Loading", 0);
         } else if (s.known && s.state == kPcHubCtmParked) {
             // round K6: at a lodge's door, Enter the lodge first; Continue rides on past the station
-            const bool lodge = s.stationLocation >= 0 && s.stationArg == 4;
             const bool checking = s.orderState == kPcHubCtmOrderRunning;
             logView(lodge ? kViewLodge : kViewParked, lodge ? "parked at a lodge" : "parked");
             PcUiText(p.x + 30.0f, p.y + 30.0f, 22.0f, PcUiAlpha(kPcUiSmall, in), lodge ? "LODGE" : s.away[0] ? "AWAY"
@@ -935,7 +952,13 @@ struct cPCHubCareer : public cFEState {
             float by = p.y + 160.0f;
             PcUiItemState st;
             bool enter = false;
-            if (lodge) {
+            if (lodge) {                        // round K18: who rides on: the account's career, that rider's own
+                const int turn = riderRow(p.x + 30.0f, by, p.w - 60.0f, ch, in);    // attributes and gear
+                if (turn && !mReq && !checking) {
+                    sound(cUISoundInterface::kMenuNavVertical);
+                    mReq = PcHubCtmSwitchRider((ch + turn + kPcHubCharacters) % kPcHubCharacters);
+                }
+                by += 80.0f;
                 PcUiRect b0 = {p.x + 30.0f, by, p.w - 60.0f, 64.0f};
                 st = PcHubUiButton("lodge", b0, "Enter the lodge", kPcUiDefault, "Gear and attributes.", true, in);
                 enter = (st.activated || PcHubLodgeTakeTestOpen()) && !mReq && !checking;
@@ -987,16 +1010,10 @@ struct cPCHubCareer : public cFEState {
         } else {
             logView(kViewStart, "start");
             PcUiText(p.x + 30.0f, p.y + 30.0f, 22.0f, PcUiAlpha(kPcUiSmall, in), "RIDER", kPcUiBold);
-            PcUiRect fr = {p.x + 30.0f, p.y + 62.0f, p.w - 60.0f, 64.0f};
-            PcUiItemState st = PcUiItem("rider", fr, kPcUiFlip, "Change rider.");
-            PcUiRect shown = {fr.x + 6.0f * st.focus, fr.y, fr.w, fr.h};
-            PcUiBox(shown, PcUiAlpha(0x40000000u, in), PcUiAlpha(0x40000000u, in), false, -12.0f, 0, 0.0f);
-            PcUiFocusBox(shown, st.focus * in, st.shine, false);
-            snprintf(line, sizeof line, "<   %s   >", PcHubCharacterName(ch));
-            PcUiText(shown.x + shown.w * 0.5f, shown.y + 14.0f, 32.0f, PcUiAlpha(kPcUiWhite, in), line,
-                     kPcUiAlignCentre);
-            if (st.flip && !PcHubCtmActive()) {
-                mCharacter = (ch + st.flip + kPcHubCharacters) % kPcHubCharacters;
+            const int turn = riderRow(p.x + 30.0f, p.y + 62.0f, p.w - 60.0f, ch, in);
+            PcUiItemState st;
+            if (turn && !PcHubCtmActive()) {
+                mCharacter = (ch + turn + kPcHubCharacters) % kPcHubCharacters;
                 sound(cUISoundInterface::kMenuNavVertical);
             }
             PcUiRect b1 = {p.x + 30.0f, p.y + 160.0f, p.w - 60.0f, 64.0f};

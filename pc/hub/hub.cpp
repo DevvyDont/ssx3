@@ -1347,6 +1347,8 @@ bool CtmStep(Client& c, const char* step)
         c.testReq = PcHubCtmStart(step[9] == ':' ? atoi(step + 10) : 4);
     else if (!strncmp(step, "ctm:continue", 12))
         c.testReq = step[12] == ':' ? PcHubCtmContinueAt(atoi(step + 13)) : PcHubCtmContinue();
+    else if (!strncmp(step, "ctm:rider:", 10))      // round K18: at a lodge's door
+        c.testReq = PcHubCtmSwitchRider(atoi(step + 10));
     else if (!strcmp(step, "ctm:end"))
         c.testReq = PcHubCtmEnd();
     else
@@ -1940,6 +1942,15 @@ int PcHubCtmContinueAt(int location)
     memset(&r, 0, sizeof r);
     r.kind = kPcHubReqCtmContinue;
     r.flag = location;
+    return Send(r);
+}
+int PcHubCtmSwitchRider(int character)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqCtmRider;
+    r.flag = character;
+    HostLog("hub", "career: %s rides on from the lodge", PcHubCharacterName(character));
     return Send(r);
 }
 int PcHubCtmEnd(void) { return Simple(kPcHubReqCtmEnd); }

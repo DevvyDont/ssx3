@@ -12,6 +12,8 @@
 // price covered). So the job re-applies those before each buyBolt, plus the store's peak (its pass). The worn set goes
 // through cBEBoltInterface::trySetBoltVisible, the equip screen's own call, then its storeVisibleFlags; owned items
 // only and the equip screen's polygon budget. The whole order or nothing: a refusal writes no file.
+// Round K18: the career is the account's (record.h): the order pays from its one wallet, and what it bought is the
+// ordering rider's own.
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -500,6 +502,7 @@ extern "C" void PcCtmShopJob(const unsigned char* profile0)
     memcpy(c->records, cBELibrary_profileLib[0], sizeof c->records);
     for (int i = 0; i < kPcCtmRecords; i++)
         memset(c->records[i] + kPcCtmBoltsMapAt, 0, 4);
+    PcCtmAccountShare(c, sOrder.character);     // round K18: the account's one wallet: what is left, in every record
     if (sOrder.cheatSet) {
         int ids[kPcCtmRecords] = {0}, len = 0;
         const char* had = PcCtmExtGet(c, "cheats", &len);

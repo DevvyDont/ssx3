@@ -4,8 +4,8 @@
    server has it on (another hub answers 404: the page is not found). /leaderboards/career: the four boards (Medal
    points, Completion, Collectibles, Big Challenges), each with its first three riders and a link to it;
    /leaderboards/career/{board}: one board, 25 rows a page (?page=): place (ties share one), rider (their profile;
-   "Deleted rider" unlinked), the character whose career holds the value, the value ("of" its most when the hub knows
-   it) and the day it was reached. The signed-in rider's row has the hub's wash; "Around you" when it isn't on the page.
+   "Deleted rider" unlinked), the value of their one career ("of" its most when the hub knows it) and the day it was
+   reached. The signed-in rider's row has the hub's wash; "Around you" when it isn't on the page.
    Never cached: the rows are each viewer's. Signed-in only until the site is public. *@
 @attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
 @inject HubClient Hub

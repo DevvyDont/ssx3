@@ -174,6 +174,7 @@ enum PcHubRequestKind {
     kPcHubReqCtmStart,          ///< POST /v1/career/sessions {character} (flag: the character)
     kPcHubReqCtmSession,        ///< GET /v1/career/session
     kPcHubReqCtmContinue,       ///< POST /v1/career/session/continue {} (a parked session's next segment)
+    kPcHubReqCtmRider,          ///< round K18: POST /v1/career/session/rider {character} (flag: who rides on)
     kPcHubReqCtmEnd,            ///< DELETE /v1/career/session (the session ends after its segment's end commit)
     kPcHubReqCareerFile,        ///< GET /v1/career/file?hash=H (career) into file (written whole, then renamed)
     kPcHubReqCtmOrder,          ///< round K6 (HUB.md 75): POST /v1/career/orders (order: the body, built by the lodge)
@@ -1119,7 +1120,7 @@ struct PcHubCareer {
     int seq;                    ///< its commits
     char hash[65];              ///< its hash (the career file's name)
     int rider;                  ///< round K15: the character it last rode (-1: none yet): the page starts on it
-    int completion[kPcHubCharacters];   ///< each character's completion in tenths of a percent (-1: not known)
+    int completion;             ///< its completion in tenths of a percent (-1: not known; round K18: the account's)
     bool making;                ///< round K7: the hub makes the career (POST /v1/me/career)
     int equipId;                ///< round K7: the last equip order (Customize; 0: none)
     int equipState;             ///< PcHubCtmOrderState
@@ -1895,6 +1896,9 @@ const char* PcHubCtmEventName(int location, int event);
 int PcHubCtmContinue(void);
 /** Round K5 (a test: SSX3_HUB_TEST ctm:continue:LOC): Continue at location @p location (-1: the hub's next). */
 int PcHubCtmContinueAt(int location);
+/** Round K18: POST /v1/career/session/rider: @p character rides the session on (at a lodge's door). @return the request
+ *  id */
+int PcHubCtmSwitchRider(int character);
 /** DELETE /v1/career/session. @return the request id */
 int PcHubCtmEnd(void);
 /** Round K6 (pc/hub/hublodge.cpp): 1 while the online lodge is up (the offline profile put aside). */

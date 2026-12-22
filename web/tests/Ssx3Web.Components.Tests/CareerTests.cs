@@ -29,7 +29,7 @@ public sealed class CareerTests : HubTestContext
         """;
 
     private static string ProgressRow(int rank, string name, long value, bool you = false) => $$"""
-        {"rank":{{rank}},"name":"{{name}}","deleted":false,"character":4,"character_name":"Zoe","value":{{value}},
+        {"rank":{{rank}},"name":"{{name}}","deleted":false,"value":{{value}},
          "at":"2026-12-09T10:00:00Z","you":{{(you ? "true" : "false")}}}
         """;
 
@@ -104,6 +104,8 @@ public sealed class CareerTests : HubTestContext
         Assert.Equal("/leaderboards/career/medals", medals.QuerySelector("h2 a")!.GetAttribute("href"));
         Assert.Equal(["52 of 104", "9 of 104"], medals.QuerySelectorAll("[data-test=value]").Select(v => v.TextContent));
         Assert.Contains("bp-row--you", medals.QuerySelectorAll("tr.bp-row")[1].ClassName, StringComparison.Ordinal);
+        Assert.Equal(["Place", "Rider", "Medal points", "Date"],         // (round K18: one career, no character)
+            medals.QuerySelectorAll("thead th").Select(h => h.TextContent));
         Assert.Equal("37%", page.Find("[data-test=progress-completion] [data-test=value]").TextContent);
         Assert.Contains("No careers on this board yet.", page.Find("[data-test=progress-collectibles]").TextContent,
             StringComparison.Ordinal);

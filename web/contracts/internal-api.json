@@ -4288,7 +4288,7 @@
       },
       "ProgressRow": {
         "type": "object",
-        "description": "Round K8: a progress board's row: an account's online career (HUB.md 77).",
+        "description": "A progress board's row: an account's one online career (HUB.md 77, 92).",
         "properties": {
           "rank": {
             "type": "integer",
@@ -4300,13 +4300,6 @@
           },
           "deleted": {
             "type": "boolean"
-          },
-          "character": {
-            "type": "integer",
-            "description": "The character whose career holds the value (0-9)."
-          },
-          "character_name": {
-            "type": "string"
           },
           "value": {
             "type": "integer"
@@ -4323,8 +4316,6 @@
           "rank",
           "name",
           "deleted",
-          "character",
-          "character_name",
           "value",
           "at",
           "you"
@@ -5723,7 +5714,7 @@
                   },
                   "summary": {
                     "type": "object",
-                    "description": "As the hub keeps it: each character's money, gear, medals and more.",
+                    "description": "`account` (money, medals, scores ...), `characters` (each rider's own).",
                     "additionalProperties": true
                   },
                   "progress": {
@@ -5737,12 +5728,6 @@
                         "value": {
                           "type": "integer"
                         },
-                        "character": {
-                          "type": [
-                            "integer",
-                            "null"
-                          ]
-                        },
                         "reached_at": {
                           "$ref": "#/components/schemas/Time"
                         }
@@ -5750,7 +5735,6 @@
                       "required": [
                         "board",
                         "value",
-                        "character",
                         "reached_at"
                       ]
                     }

@@ -315,11 +315,10 @@ public sealed record HubBestRow(int Rank, long RunId, string Name, bool Deleted,
 public sealed record HubBests(string Epoch, IReadOnlyList<HubBestRow> Bests);
 
 // Round K8 (HUB.md 77, CTM3_TECH.md 7): the career progress boards, only on a hub with online Conquer the Mountain on
-// (another hub answers 404). Each ranks the accounts' online careers by their best character's value, higher first.
+// (another hub answers 404). Each ranks the accounts' online careers, one per account (round K18), higher first.
 
 /// <summary>A progress board's row [ProgressRow]: one rank for one value; the earlier to reach it first.</summary>
-public sealed record HubProgressRow(int Rank, string Name, bool Deleted, int Character, string CharacterName,
-    long Value, DateTimeOffset? At, bool You);
+public sealed record HubProgressRow(int Rank, string Name, bool Deleted, long Value, DateTimeOffset? At, bool You);
 
 /// <summary>A progress board [ProgressBoard]: medals (points), completion (percent), collectibles, big-challenges
 /// (counts); <see cref="Of"/> its most (null when the hub doesn't know it yet); <see cref="Top"/> with top=.</summary>

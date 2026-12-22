@@ -13,17 +13,25 @@ career-<seq>-s<slot>.ssx3car in SSX3_CAREER_OUT. The hub (round K4) stores caree
     tools/online/career_rec.py from-save SAVE --out FILE    a career save (BASLUS-20772-GAM0001, 39,777 bytes)
     tools/online/career_rec.py store FILE DIR               copies FILE to DIR/<hash>.ssx3car; prints the hash
     tools/online/career_rec.py show FILE [--char N]         the header, each character's money, collectibles, ...
-    tools/online/career_rec.py diff A B [--expect SPEC]     the fields that differ, per record; SPEC: the allowed
-                                                            "char:field,..." ("*" any); exit 1 when another differs
+    tools/online/career_rec.py diff A B [--expect SPEC]     the fields that differ, per record (round K18: the account's
+                                                            once); SPEC: the allowed "char:field,..." ("*" any,
+                                                            "account" the account's); exit 1 when another differs
                                                             (mBolts.visible: gear items whose flag 0x10 alone changed,
                                                             the working visible flag a load restores from flag 4)
     tools/online/career_rec.py hash FILE                    the hash (checked against the header)
     tools/online/career_rec.py summary FILE [--totals T]    the hub's summary (round K4, CTM3_TECH.md 6.3) as JSON;
                                                             T: a new career job's totals line (the completion)
 
-Round K4: summary_of() is the hub's careers.summary (the store's JSON per character: money, attributes, gear owned and
-worn, medals, best scores, collectibles, Big Challenges, peaks, completion; round K7: the uber tricks chosen and owned,
-the cheat characters owned and the one chosen); totals_of() reads the new career job's
+Round K18 (CTM3_DESIGN.md 2.2 B; CTM3_TECH.md 6.1): one career per account. A record's fields are the account's (FIELDS:
+the wallet, medals and bests, peaks, collectibles, Big Challenges, awards, messages: the same in all ten records) or its
+rider's own (attributes, gear, uber tricks, difficulty, relations). The game's commits and shop job put the ridden
+record's account part into the other nine (pc/ctm/record.h PcCtmAccountShare; share() here), shared() checks it, and
+join_riders() makes one career of a stored career from before (ten riders' own: the best of them per field, the money
+added up). `diff` names a changed account field once ("account: ...").
+
+Round K4: summary_of() is the hub's careers.summary (JSON; round K18: "account": money, medals, best scores,
+collectibles, Big Challenges, peaks, completion, the cheat characters owned; "characters": each rider's attributes,
+gear owned and worn, uber tricks chosen and owned, its chosen cheat character); totals_of() reads the new career job's
 "[ctm] totals ..." line (each location's peak, collectibles and Big Challenges: the game's tables, read at runtime:
 the hub keeps them in its records file, never in git).
 
@@ -48,24 +56,39 @@ SAVE = 12 + CAREER + 1 + 4      # 39,777: the rider name, the records, the flag 
 KINDS = {0: "career", 1: "commit", 2: "end", 3: "shop"}     # 3: round K6, a shop job's result (pc/ctm/shop.h)
 CHARACTERS = ("Moby", "Kaori", "Allegra", "Mac", "Zoe", "Griff", "Elise", "Nate", "Psymon", "Viggo")  # pc/hub
 
-# cBECharProfileDB's members (include/be/bedbprofile.h): offset, size, name
+# cBECharProfileDB's members (include/be/bedbprofile.h): offset, size, name, and round K18's owner: ACCOUNT (one for the
+# account: the same in all ten records) or RIDER (each record's own)
+ACCOUNT, RIDER = "account", "rider"
 FIELDS = [
-    (0x000, 4, "bFirstTimeWorldCircuit"), (0x004, 0x114, "mCollectibles"), (0x118, 0x160, "mMissions"),
-    (0x278, 4, "peakFlags"), (0x27C, 4, "locLastHub"), (0x280, 8, "difficulty"), (0x288, 4, "mpBoltsMap"),
-    (0x28C, 4, "mNumBolts"), (0x290, 525 * 4, "mBolts"), (0xAC4, 4, "mMoney"), (0xAC8, 4, "mTotalMoneyEarned"),
-    (0xACC, 4, "mVisitLocFlags"), (0xAD0, 0xD0, "mScoreStats"), (0xBA0, 0x18, "mPeakMainEventMedals"),
-    (0xBB8, 8, "mCareerHighlights"), (0xBC0, 1, "mCharacterID"), (0xBC1, 0x1E, "mRelations"),
-    (0xBDF, 7, "statDB"), (0xBE6, 0x1FE, "mTrickChoices"), (0xDE4, 0x54, "mRiderBest"),
-    (0xE38, 0xC8, "mMessages"), (0xF00, 4, "mMessageReadBits"), (0xF04, 4, "mNumMessages"),
-    (0xF08, 8, "mMessageGroupFlags"), (0xF10, 0x18, "unk_F10"), (0xF28, 4, "mAwardsReceived"),
-    (0xF2C, 4, "unk_F2C"), (0xF30, 0x50, "mRewards"), (0xF80, 8, "mRadioMode"),
+    (0x000, 4, "bFirstTimeWorldCircuit", ACCOUNT), (0x004, 0x114, "mCollectibles", ACCOUNT),
+    (0x118, 0x160, "mMissions", ACCOUNT), (0x278, 4, "peakFlags", ACCOUNT), (0x27C, 4, "locLastHub", ACCOUNT),
+    (0x280, 8, "difficulty", RIDER), (0x288, 4, "mpBoltsMap", RIDER), (0x28C, 4, "mNumBolts", RIDER),
+    (0x290, 525 * 4, "mBolts", RIDER), (0xAC4, 4, "mMoney", ACCOUNT), (0xAC8, 4, "mTotalMoneyEarned", ACCOUNT),
+    (0xACC, 4, "mVisitLocFlags", ACCOUNT), (0xAD0, 0xD0, "mScoreStats", ACCOUNT),
+    (0xBA0, 0x18, "mPeakMainEventMedals", ACCOUNT), (0xBB8, 8, "mCareerHighlights", ACCOUNT),
+    (0xBC0, 1, "mCharacterID", RIDER), (0xBC1, 0x1E, "mRelations", RIDER), (0xBDF, 7, "statDB", RIDER),
+    (0xBE6, 0x1FE, "mTrickChoices", RIDER), (0xDE4, 0x54, "mRiderBest", ACCOUNT), (0xE38, 0xC8, "mMessages", ACCOUNT),
+    (0xF00, 4, "mMessageReadBits", ACCOUNT), (0xF04, 4, "mNumMessages", ACCOUNT),
+    (0xF08, 8, "mMessageGroupFlags", ACCOUNT), (0xF10, 0x18, "unk_F10", RIDER), (0xF28, 4, "mAwardsReceived", ACCOUNT),
+    (0xF2C, 4, "unk_F2C", RIDER), (0xF30, 0x50, "mRewards", ACCOUNT), (0xF80, 8, "mRadioMode", ACCOUNT),
 ]
 assert sum(f[1] for f in FIELDS) == RECORD and all(FIELDS[i][0] + FIELDS[i][1] == FIELDS[i + 1][0]
                                                      for i in range(len(FIELDS) - 1))
 
 
+def account_ranges() -> list:
+    """The account's part of a record as [(offset, size)], adjoining fields as one: pc/ctm/record.cpp's kAccount."""
+    out = []
+    for off, size, _, owner in FIELDS:
+        if owner == ACCOUNT and out and sum(out[-1]) == off:
+            out[-1] = (out[-1][0], out[-1][1] + size)
+        elif owner == ACCOUNT:
+            out.append((off, size))
+    return out
+
+
 def field_of(off: int) -> str:
-    for o, n, name in FIELDS:
+    for o, n, name, _ in FIELDS:
         if o <= off < o + n:
             return name
     return "?"
@@ -73,6 +96,92 @@ def field_of(off: int) -> str:
 
 def career_hash(records: bytes, ext: bytes) -> bytes:
     return hashlib.sha256(records + ext).digest()
+
+
+def share(records: bytes, character: int) -> bytes:
+    """Round K18: RECORDS with CHARACTER's account part in all ten (pc/ctm/record.cpp PcCtmAccountShare)."""
+    recs = bytearray(records)
+    for r in range(RECORDS):
+        for off, size in account_ranges():
+            recs[r * RECORD + off:r * RECORD + off + size] = records[character * RECORD + off:
+                                                                     character * RECORD + off + size]
+    return bytes(recs)
+
+
+def shared(records: bytes) -> bool:
+    """Round K18: RECORDS is one account's career: all ten hold the same account part."""
+    return all(len({records[r * RECORD + off:r * RECORD + off + size] for r in range(RECORDS)}) == 1
+               for off, size in account_ranges())
+
+
+LOWER_BETTER = {0, 1, 2, 6, 8, 10, 12, 13, 14, 15, 16}  # mScoreStats' times (the peak runs, the rivals', the Races';
+                                    # a rival's points come after its time: 7, 9, 11)
+FIRST_EVENT = 12                    # the score types from here on: the event of location type - 12 (0-4 Races, then
+RACES = 5                           # the Freestyle courses)
+BEST_STATS, BEST_RACE_SECS = 10, 8  # mRiderBest's {value, location} pairs; pair 8 the shortest race
+
+
+def join_riders(records: bytes, totals: dict | None = None, last: int | None = None) -> bytes:
+    """Round K18: one career of RECORDS from before it (ten riders, each with its own progress): the best of the riders
+    per field, the money added up. A medal, a Big Challenge, a collectible, an open peak, an award: any rider's; the
+    best score or time and the best stats of all; the last station, the messages' list, the playlist and the radio mode
+    LAST's (the character last ridden; None: the one that earned the most). The riders' own fields stay. A career that
+    is one already comes back unchanged. TOTALS: each location's peak, for the medal counters (else the highest)."""
+    if shared(records):
+        return records
+    recs = [records[r * RECORD:(r + 1) * RECORD] for r in range(RECORDS)]
+
+    def all_of(fmt, off):
+        return [struct.unpack_from(fmt, r, off) for r in recs]
+    if last is None:
+        last = max(range(RECORDS), key=lambda r: struct.unpack_from("<I", recs[r], 0xAC8)[0])
+    out = bytearray(recs[last])
+    struct.pack_into("<i", out, 0, min(v[0] for v in all_of("<i", 0)))          # the first ride: ridden by any
+    for loc in range(LOCATIONS):
+        bits = 0
+        for v in all_of("<Q", 0x008 + 12 * loc):
+            bits |= v[0]
+        struct.pack_into("<b", out, 0x004 + 12 * loc, bin(bits).count("1"))
+        struct.pack_into("<Q", out, 0x008 + 12 * loc, bits)
+    for m in range(MISSIONS):                   # a Big Challenge's word from the rider furthest in it: done (8), open
+        struct.pack_into("<I", out, 0x118 + 4 * m, max((v[0] for v in all_of("<I", 0x118 + 4 * m)),    # (not 1)
+                                                       key=lambda w: (w & 8, not w & 1, w)))
+    played, locked = 0, 0xFFFFFFFF              # the peaks' flags: bits 0-5 a rival's challenge played, 6-19 the locks
+    for v in all_of("<I", 0x278):
+        played, locked = played | v[0] & 0x3F, locked & v[0]
+    struct.pack_into("<I", out, 0x278, played | locked & ~0x3F)
+    struct.pack_into("<iI", out, 0xAC4, min(sum(v[0] for v in all_of("<i", 0xAC4)), 0x7FFFFFFF),
+                     min(sum(v[0] for v in all_of("<I", 0xAC8)), 0xFFFFFFFF))
+    counts = [[0, 0] for _ in range(3)]
+    for i in range(SCORE_TYPES):
+        v = all_of("<bbHI", 0xAD0 + 8 * i)
+        medal = min((x[1] for x in v if x[1] >= 0), default=-1)
+        high = [x[3] for x in v if x[3]]
+        struct.pack_into("<bbHI", out, 0xAD0 + 8 * i, max(x[0] for x in v), medal, max(x[2] for x in v),
+                         (min if i in LOWER_BETTER else max)(high) if high else 0)
+        peak = (totals or {}).get("peaks", [])[i - FIRST_EVENT:i - FIRST_EVENT + 1] if i >= FIRST_EVENT else []
+        if medal >= 0 and peak and 0 <= peak[0] < 3:
+            counts[peak[0]][i - FIRST_EVENT >= RACES] += 1
+    for p in range(3):
+        for k in range(2):
+            off = 0xBA0 + 8 * p + 4 * k
+            struct.pack_into("<I", out, off, counts[p][k] if totals else max(v[0] for v in all_of("<I", off)))
+    for h in range(8):
+        struct.pack_into("<b", out, 0xBB8 + h, max(v[0] for v in all_of("<b", 0xBB8 + h)))
+    for k in range(BEST_STATS):
+        v = [x for x in all_of("<ii", 0xDE4 + 8 * k) if x[0]]
+        if v:
+            struct.pack_into("<ii", out, 0xDE4 + 8 * k, *(min if k == BEST_RACE_SECS else max)(v, key=lambda x: x[0]))
+    struct.pack_into("<i", out, 0xDE4 + 8 * BEST_STATS, max(v[0] for v in all_of("<i", 0xDE4 + 8 * BEST_STATS)))
+    for off, size in ((0xACC, 4), (0xF08, 8), (0xF28, 4), (REWARDS, 0x32), (REWARDS + 0x40, 8)):    # the places seen,
+        for i in range(off, off + size):        # the messages' groups, the awards, the rewards and songs: any rider's
+            out[i] = 0
+            for r in recs:
+                out[i] |= r[i]
+    both = bytearray(records)
+    for off, size in account_ranges():
+        both[last * RECORD + off:last * RECORD + off + size] = out[off:off + size]
+    return share(bytes(both), last)
 
 
 def build(records: bytes, ext: bytes = b"", kind: int = 0, seq: int = 0, tick: int = -1, slot: int = -1,
@@ -214,9 +323,8 @@ def cheat_choices(ext: dict | None) -> list:
         else [0] * RECORDS
 
 
-def character_summary(rec: bytes, totals: dict | None = None) -> dict:
-    """One character's record as the hub's summary keeps it (CTM3_TECH.md 6.3)."""
-    money, earned = struct.unpack_from("<iI", rec, 0xAC4)
+def rider_summary(rec: bytes) -> dict:
+    """Round K18: what is a rider's own in its record: the attributes, the gear owned and worn, the uber tricks."""
     nbolts = struct.unpack_from("<i", rec, 0x28C)[0]
     owned, worn = [], []
     for b in range(min(max(nbolts, 0), 525)):
@@ -225,6 +333,13 @@ def character_summary(rec: bytes, totals: dict | None = None) -> dict:
             owned.append(bid)
         if bid >= 0 and flags & 4:
             worn.append(bid)
+    return {"attributes": dict(zip(ATTRIBUTES, struct.unpack_from("<7b", rec, 0xBDF))), "owned": owned, "worn": worn,
+            "ubers": ubers_of(rec)}
+
+
+def account_summary(rec: bytes, totals: dict | None = None) -> dict:
+    """Round K18: what is the account's in a record (the same in all ten): the money, the progress, the rewards."""
+    money, earned = struct.unpack_from("<iI", rec, 0xAC4)
     medals = [list(struct.unpack_from("<II", rec, 0xBA0 + 8 * p)) for p in range(3)]
     scores = []
     for i in range(SCORE_TYPES):
@@ -234,10 +349,7 @@ def character_summary(rec: bytes, totals: dict | None = None) -> dict:
     flakes = [struct.unpack_from("<b", rec, 0x004 + 12 * loc)[0] for loc in range(LOCATIONS)]
     missions = [m for m in range(MISSIONS) if struct.unpack_from("<I", rec, 0x118 + 4 * m)[0] & 8]
     peak_flags, last_hub = struct.unpack_from("<Ii", rec, 0x278)
-    out = {"money": money, "earned": earned,
-           "attributes": dict(zip(ATTRIBUTES, struct.unpack_from("<7b", rec, 0xBDF))),
-           "owned": owned, "worn": worn,
-           "ubers": ubers_of(rec), "cheats": cheats_of(rec),
+    out = {"money": money, "earned": earned, "cheats": cheats_of(rec),
            "medals": medals, "scores": scores, "collectibles": flakes, "collectibles_total": sum(flakes),
            "big_challenges": missions, "peak2": not peak_flags & PEAK2_LOCKED, "peak3": not peak_flags & PEAK3_LOCKED,
            "last_hub": last_hub, "visited": "%08x" % struct.unpack_from("<I", rec, 0xACC)[0],
@@ -254,14 +366,14 @@ def character_summary(rec: bytes, totals: dict | None = None) -> dict:
 
 
 def summary_of(records: bytes, ext: dict | None = None, totals: dict | None = None) -> dict:
-    """The hub's careers.summary (round K4): each character's (character_summary, by name) and the ext's values."""
+    """The hub's careers.summary (round K4; round K18): the account's part (account_summary: every record's), each
+    rider's own (rider_summary, by name) with its chosen cheat character, and the ext's values."""
     assert len(records) == CAREER
-    chars = {CHARACTERS[r].lower(): character_summary(records[r * RECORD:(r + 1) * RECORD], totals)
-             for r in range(RECORDS)}
-    for r, c in enumerate(cheat_choices(ext)):  # round K7: the chosen cheat character, only one the record owns
-        s = chars[CHARACTERS[r].lower()]
-        s["cheat"] = c if c in s["cheats"] else 0
-    return {"format": FORMAT, "ext": dict(ext or {}), "characters": chars}
+    acct = account_summary(records[:RECORD], totals)
+    chars = {CHARACTERS[r].lower(): rider_summary(records[r * RECORD:(r + 1) * RECORD]) for r in range(RECORDS)}
+    for r, c in enumerate(cheat_choices(ext)):  # round K7: the chosen cheat character, only one the account owns
+        chars[CHARACTERS[r].lower()]["cheat"] = c if c in acct["cheats"] else 0
+    return {"format": FORMAT, "ext": dict(ext or {}), "account": acct, "characters": chars}
 
 
 def records_of(path: Path) -> bytes:
@@ -294,6 +406,7 @@ def cmd_show(args) -> int:
     print("%s: %s %d, tick %d, slot %d, character %d, seed %u" % (args.file, KINDS.get(c["kind"], "?"), c["seq"],
                                                                  c["tick"], c["slot"], c["character"], c["seed"]))
     print("hash %s\nbase %s\next %s" % (c["hash"].hex(), c["base"].hex(), c["ext"]))
+    print("one career for the account (round K18): %s" % ("yes" if shared(c["records"]) else "NO: ten riders' own"))
     for r in range(RECORDS):
         if args.char is not None and r != args.char:
             continue
@@ -311,26 +424,32 @@ def cmd_diff(args) -> int:
         ch, _, name = item.partition(":")
         allowed.add((ch.strip(), name.strip()))
     bad = 0
-    for r in range(RECORDS):
-        ra, rb = a[r * RECORD:(r + 1) * RECORD], b[r * RECORD:(r + 1) * RECORD]
+    one = shared(a) and shared(b)               # round K18: one career an account: its fields named once
+    rows = [("account", "account", a[:RECORD], b[:RECORD])] if one else []
+    rows += [(str(r), "record %d (%s)" % (r, CHARACTERS[r]), a[r * RECORD:(r + 1) * RECORD],
+              b[r * RECORD:(r + 1) * RECORD]) for r in range(RECORDS)]
+    owner = {f[2]: f[3] for f in FIELDS}
+    for key, label, ra, rb in rows:
         fields = {}
         for off in range(RECORD):
             if ra[off] != rb[off] and not BOLTS_MAP <= off < BOLTS_MAP + 4:
                 name = field_of(off)
+                if one and (owner[name] == ACCOUNT) != (key == "account"):
+                    continue
                 if name == "mBolts" and (off - 0x290) % 4 == 2 and ra[off] ^ rb[off] == 0x10 and \
                         ra[off + 1] == rb[off + 1]:
                     name = "mBolts.visible"     # flag 0x10 alone: the working visible flag (a load sets it from 4)
                 fields.setdefault(name, []).append(off)
         for name, offs in fields.items():
-            ok = (str(r), name) in allowed or ("*", name) in allowed or (str(r), "*") in allowed
+            ok = (key, name) in allowed or ("*", name) in allowed or (key, "*") in allowed
             bad += not ok
             extra = ""
             if name in ("mMoney", "mTotalMoneyEarned"):
                 fmt = "<i" if name == "mMoney" else "<I"
                 o = 0xAC4 if name == "mMoney" else 0xAC8
                 extra = " (%d -> %d)" % (struct.unpack_from(fmt, ra, o)[0], struct.unpack_from(fmt, rb, o)[0])
-            print("  record %d (%s): %s: %d bytes at +0x%03x..+0x%03x%s%s" % (r, CHARACTERS[r], name, len(offs),
-                  offs[0], offs[-1], extra, "" if ok else "  UNEXPECTED"))
+            print("  %s: %s: %d bytes at +0x%03x..+0x%03x%s%s" % (label, name, len(offs), offs[0], offs[-1], extra,
+                                                                  "" if ok else "  UNEXPECTED"))
     print("diff: %s" % ("as expected" if not bad else "%d unexpected field(s)" % bad))
     return 1 if bad else 0
 

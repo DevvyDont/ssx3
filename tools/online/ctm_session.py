@@ -465,7 +465,8 @@ class Run:
 
     def store_check(self, label):
         """No commit lost, none twice: each career's chain whole from its first commit to its head (each commit made on
-        the one before), every server's commit file in the store once, in order, and the head its rider's newest."""
+        the one before), every server's commit file in the store once, in order, and the head its rider's newest.
+        Round K18: each of them one career for its account (the ten records the same but for the riders' own)."""
         rows, bad, files, stored = self.careers(), [], {}, 0
         for d in sorted((self.out / "hub" / "runs").glob("ctm*")):
             for f in (d / "out").glob("career-*.ssx3car"):
@@ -475,7 +476,11 @@ class Run:
                     bad.append(f"{f.parent.parent.name}/{f.name}: {e}")
                     continue
                 files[(d.name, c["seq"], c["slot"])] = c["hash"].hex()
+                if not CR.shared(c["records"]):
+                    bad.append(f"{f.parent.parent.name}/{f.name}: not one career for the account")
         for name, r in rows.items():
+            if not CR.shared(r["records"]):
+                bad.append(f"{name}: the stored career is not one for the account")
             prev, seen = None, set()
             for k, c in enumerate(r["commits"]):
                 if c["seq"] != k:
@@ -506,13 +511,18 @@ class Run:
         return s is not None and os.path.basename(s["dir"]) == run_key and Path(f"/proc/{s['pid']}").exists()
 
     def summary(self, name):
-        """Rider NAME's career summary (its session's character)."""
+        """Rider NAME's career summary: the account's part and its session's character's own (round K18)."""
         r = self.careers().get(name)
         c = self.a1 if name == self.a1.name else self.b1
-        return json.loads(r["summary"])["characters"][CR.CHARACTERS[c.character].lower()] if r else {}
+        return self.of_rider(json.loads(r["summary"]), c.character) if r else {}
+
+    @staticmethod
+    def of_rider(summ, character):
+        return {**summ["account"], **summ["characters"][CR.CHARACTERS[character].lower()]}
 
     def hashes(self, label):
-        """Every client's state hashes against the servers' so far: none different, no desync."""
+        """Every client's state hashes against the servers' so far: none different, no desync; round K18: every career a
+        client made at a commit is one its server wrote."""
         n = bad = des = 0
         for c in (self.a1, self.b1):
             for p in sorted(c.dir.glob("log*.txt")):
@@ -520,6 +530,12 @@ class Run:
                 for m in re.finditer(r"client at tick .*hashes (\d+) checked, (\d+) bad", text):
                     n, bad = n + int(m.group(1)), bad + int(m.group(2))
                 des += len(re.findall(r"DESYNC", text))
+        theirs = {m for p in (self.out / "hub" / "runs").glob("ctm*/server.log") for m in re.findall(
+            r"commit \d+ kind \w+ tick .* base \w+ hash (\w{64})", p.read_text(errors="replace"))}
+        mine = [m for c in (self.a1, self.b1) for p in c.dir.glob("log*.txt") for m in re.findall(
+            r"commit \d+ tick -?\d+ slot \d hash (\w{64}) \(.*a client", p.read_text(errors="replace"))]
+        self.step(f"the clients' careers at each commit are the servers': {label}", mine and set(mine) <= theirs,
+                  f"{len(mine)} commits, {len(set(mine) - theirs)} other")
         left = late = 0
         for p in (self.out / "hub" / "runs").glob("ctm*/server.log"):
             text = p.read_text(errors="replace")
@@ -612,7 +628,7 @@ class Run:
             if not what or what == "new":
                 continue
             p = Path(what)
-            if what in ("peaks", "last"):
+            if what in ("peaks", "last", "eve"):
                 data, totals = self.new_career()
                 p = self.out / f"start_{c.name}.ssx3car"
                 p.write_bytes(craft(data, what, totals, c.character))
@@ -643,6 +659,7 @@ class Run:
 # ---- a start career of a test's making (round K16) ------------------------------------------------------------------
 
 PEAK2_LOCK, PEAK3_LOCK, ALL_LOCKS = 1 << 12, 1 << 13, 0xFFFC0      # cBECharProfileDB's flags (career_rec.py)
+EVE_MEDALS = (3, 7, 20, 23)             # "eve": Peak 1's points run, its rival's points, Crow's Nest, The Junction
 LAST_EVENT = 22                         # the "last" preset's one medal to win: Much-2-Much's Big Air (a score type)
 
 
@@ -650,17 +667,24 @@ def craft(data, preset, totals, character):
     """A new career's file DATA with CHARACTER's record as PRESET has it (a test switch, never a player's):
     "peaks": the three peaks and all their events open, no medal, attributes 40, $400,000;
     "last": the mountain done but for LAST_EVENT's medal: gold elsewhere (the backcountry's events silver: any medal
-    counts there), every collectible and Big Challenge (TOTALS: career_rec's), the highlights, attributes 55."""
+    counts there), every collectible and Big Challenge (TOTALS: career_rec's), the highlights, attributes 55;
+    "eve": Peak 1's Freestyle trophy but for R&B's medal, Peaks 2 and 3 locked, $5,000, attributes 40 (round K18).
+    The account's part in all ten records (CR.share)."""
     c = CR.parse(data)
     rec = bytearray(c["records"])
     b = character * CR.RECORD
     peaks, col = totals["peaks"], totals["collectibles"]
     flags = struct.unpack_from("<I", rec, b + 0x278)[0]
-    struct.pack_into("<I", rec, b + 0x278, flags & ~ALL_LOCKS)
+    struct.pack_into("<I", rec, b + 0x278, flags & ~ALL_LOCKS | (PEAK2_LOCK | PEAK3_LOCK if preset == "eve" else 0))
     struct.pack_into("<i", rec, b, 0)                           # (not its first ride)
     rec[b + 0xBDF:b + 0xBE6] = bytes([55 if preset == "last" else 40] * 7)
     struct.pack_into("<iI", rec, b + 0xAC4, 400000, 400000)
     struct.pack_into("<I", rec, b + 0xACC, (1 << 22) - 1)       # (every place seen: no first visits' intros)
+    if preset == "eve":
+        struct.pack_into("<iI", rec, b + 0xAC4, 5000, 5000)
+        for t in EVE_MEDALS:
+            struct.pack_into("<bbHI", rec, b + 0xAD0 + 8 * t, 1, 1, 1, 1000)
+        struct.pack_into("<I", rec, b + 0xBA4, sum(t >= 17 for t in EVE_MEDALS))
     if preset == "last":
         struct.pack_into("<iI", rec, b + 0xAC4, 100000, 2000000)
         counts = [[0, 0] for _ in range(3)]
@@ -668,7 +692,7 @@ def craft(data, preset, totals, character):
             if t == LAST_EVENT:
                 continue
             struct.pack_into("<bbHI", rec, b + 0xAD0 + 8 * t, 1, 2 if t < 12 else 1, 0 if t < 12 else 1,
-                             0 if t < 3 or 6 <= t < 9 or 12 <= t < 17 else 1000)
+                             0 if t in CR.LOWER_BETTER else 1000)
             if t >= 12:
                 counts[peaks[t - 12]][t >= 17] += 1
         for p in range(3):
@@ -681,7 +705,7 @@ def craft(data, preset, totals, character):
             struct.pack_into("<I", rec, b + 0x118 + 4 * m, (w & ~1) | 8)
         rec[b + 0xBB8:b + 0xBC0] = bytes([3] * 8)
     ext = data[CR.HEADER + CR.CAREER:]
-    return CR.build(bytes(rec), ext)
+    return CR.build(CR.share(bytes(rec), character), ext)
 
 
 # ---- the scenarios ---------------------------------------------------------------------------------------------------
@@ -1907,6 +1931,181 @@ def stations(r):
     r.store_check("after the stations")
 
 
+PEAK2_PLACES, PEAK3_PLACES = (2, 3, 6, 9, 12, 15, 19, 20), (4, 7, 10, 13, 16, 21)
+
+
+def flake_cash(got):
+    """What the game pays for collectibles GOT ({(location, bit)}): $500, $1,000 and $2,000 by peak."""
+    return sum(2000 if loc in PEAK3_PLACES else 1000 if loc in PEAK2_PLACES else 500 for loc, _ in got)
+
+
+def flakes(r, name):
+    """NAME's collectibles as stored: a set of (location, bit)."""
+    rec = r.careers()[name]["records"][:CR.RECORD]
+    return {(loc, k) for loc in range(CR.LOCATIONS) for k in range(64)
+            if struct.unpack_from("<Q", rec, 0x008 + 12 * loc)[0] >> k & 1}
+
+
+def collect(r, who, loc):
+    """A ride down from LOC by everyone, the career's commit after it. @return ({(location, bit)} stored before and
+    after, the money the account earned meanwhile, the tricks' few dollars with it)"""
+    was, m0 = flakes(r, who.name), r.summary(who.name)["earned"]
+    seg = go(r, who, loc)
+    if not seg:
+        return was, was, 0
+    n = len(r.careers()[who.name]["commits"])
+    r.until(lambda: len(r.careers()[who.name]["commits"]) > n, 120, 1.0)
+    return was, flakes(r, who.name), r.summary(who.name)["earned"] - m0
+
+
+def switch_rider(r, who, to, steps):
+    """At the lodge's door WHO's page turned to rider TO (CHARACTERS' number), the lodge entered for it and STEPS bought
+    (a test's steps), then Continue: the session rides on with it. The wallet and the progress stay, the attributes and
+    the gear are each rider's own."""
+    old, slot, solo = who.character, 0 if who is r.a1 else 1, r.solo
+    others = [c for c in r.players() if c is not who]
+    if not solo:                                # (the door taken in at tick 600, on every machine: a test switch)
+        r.server_env(world__SSX3_CTM_LODGE_TEST=f"600:{slot}")
+        for c in r.players():
+            c.send(f"env SSX3_CTM_LODGE_TEST=600:{slot}")
+    seg = go(r, who, 17)
+    r.server_env()
+    if not seg:
+        return
+    who.page = who.log.mark()
+    for c in others:
+        c.send("env SSX3_CTM_LODGE_TEST=")
+    who.send("auto 0", f"env SSX3_CTM_LODGE_TEST={steps}", *([] if not solo else ["pad 22=1"]))
+    ok = r.until(lambda: who.log.find(r"ui: career: parked at a lodge", who.page), 90)
+    r.step(f"{who.name} at the lodge's door{'' if solo else ' (a test switch), the partner rides on'}", ok, "")
+    time.sleep(2)
+    who.send("pad", "auto 1")
+    who.shot("rider_page_before")
+    before = json.loads(r.careers()[who.name]["summary"])
+    names = CR.CHARACTERS
+    way = "press:right" if (to - old) % 10 <= 5 else "press:left"
+    for k in range(min((to - old) % 10, (old - to) % 10)):
+        since = r.hublog.mark()
+        who.send("hub focus:rider," + way)
+        if not r.until(lambda: r.hublog.find(rf"{who.name} rides on as (\w+)", since), 10):
+            break
+        time.sleep(0.6)
+    now = json.loads(r.careers()[who.name]["summary"])
+    m = r.hublog.all(rf"{who.name} rides on as (\w+)")
+    r.step(f"{who.name} changes from {names[old]} to {names[to]} at the lodge: nothing of the career moves",
+           m and m[-1].group(1) == names[to] and now == before, m[-1].group(0) if m else "no change")
+    who.character = to
+    time.sleep(1.0)
+    who.shot("rider_page_after")
+    who.send("hub focus:lodge," + CLICK)
+    time.sleep(1.5)
+    who.shot("rider_lodge")
+    ok = r.until(lambda: who.log.find(r"order \d+ (done|refused)", who.page), 60)
+    time.sleep(1.5)
+    after = json.loads(r.careers()[who.name]["summary"])
+    a, b, x = (s["characters"][names[to].lower()] for s in (before, after, now))
+    r.step(f"{names[to]} buys from the one wallet: its own attributes and gear, {names[old]}'s as they were",
+           ok and "done" in ok.group(0) and after["account"]["money"] < before["account"]["money"]
+           and sum(b["attributes"].values()) > sum(a["attributes"].values()) and len(b["owned"]) > len(x["owned"])
+           and all(after["characters"][n.lower()] == before["characters"][n.lower()] for n in names if n != names[to])
+           and {k: v for k, v in after["account"].items() if k != "money"} ==
+           {k: v for k, v in before["account"].items() if k != "money"},
+           f"${before['account']['money']} -> ${after['account']['money']}, points {sum(a['attributes'].values())} -> "
+           f"{sum(b['attributes'].values())}, gear {len(a['owned'])} -> {len(b['owned'])}; {names[old]}'s points "
+           f"{sum(after['characters'][names[old].lower()]['attributes'].values())}")
+    who.shot("rider_page_bought")
+    who.send("env SSX3_CTM_LODGE_TEST=", "hub focus:cont," + CLICK)
+    nxt = r.next_segment(seg, 90)
+    m = r.server_log().find(rf"slot {slot} rides career .*character (\d+): (.*)")
+    r.step(f"the session rides on with {names[to]}", nxt and nxt["riders"] == len(r.players()) and r.ridden(nxt)
+           and m and int(m.group(1)) == to, m.group(2)[:120] if m else "")
+
+
+def onecareer(r):
+    """One career per account (round K18; --career-a eve, co-op --career-b eve too): a medal, a peak and collectibles
+    won with one rider; at the lodge another takes over (attributes and gear its own, the wallet the same), finds the
+    peak open and the collectibles gone, and the same medal pays half. Alone after solo_start, in co-op after start."""
+    who, first = r.a1, r.a1.character
+    log, m = r.server_log(), r.server_log().mark()
+    who.send("transport 6")
+    r.step("Style Mile is refused while Peak 2 is locked", r.until(lambda: log.find(r"refused.*", m), 6), "")
+    time.sleep(4)
+    was, got, cash = collect(r, who, 0)
+    r.step(f"{CR.CHARACTERS[first]} takes collectibles on the way down from Snow Jam", got > was and cash >= flake_cash(
+        got - was), f"{len(got - was)}, earned ${cash}")
+    pts = ",".join(["900000"] * 3)              # (gold for sure, alone and for a duo against the doubled podium)
+    text = ride_event(r, who, 5, 1, scores=(pts, pts), want_medal=True)
+    paid = re.findall(r"cash \$(\d+)", text or "")
+    r.step(f"R&B with {CR.CHARACTERS[first]}: the Freestyle trophy, Peak 2 open",
+           all(r.summary(c.name).get("peak2") for c in r.players()), f"cash {paid}")
+    to = 5 if first != 5 else 6
+    switch_rider(r, who, to, "attr:0:2,first")
+    s = r.summary(who.name)
+    r.step(f"{CR.CHARACTERS[to]} rides the account's career", s["peak2"] and s["scores"][17]["medal"] == "gold"
+           and flakes(r, who.name) >= got, f"${s['money']}, {s['collectibles_total']} collectibles")
+    go(r, who, 6)                               # (Peak 2, which the first rider opened)
+    was2, got2, cash2 = collect(r, who, 0)
+    new = got2 - was2
+    r.step(f"{CR.CHARACTERS[to]} down the same mountain: what {CR.CHARACTERS[first]} took is gone, none paid twice",
+           was2 >= got and flake_cash(new) <= cash2 < flake_cash(new) + 500,
+           f"{len(new)} new ones, earned ${cash2}; {len(got - was)} taken before")
+    text = ride_event(r, who, 5, 1, scores=(pts, pts))
+    paid2 = re.findall(r"cash \$(\d+)", text or "")
+    r.step(f"R&B again with {CR.CHARACTERS[to]}: half the cash (the account has the medal)", paid and paid2
+           and [int(x) for x in paid2] == [int(x) // 2 for x in paid], f"{paid} -> {paid2}")
+    r.store_check("two riders of one account")
+    if r.solo:                                  # (the session's end, and the career page with each rider)
+        go(r, who, 14)
+        who.page = who.log.mark()
+        who.send("press start.none.none.up.none.cross 24")
+        r.step("the Quit: the session is over", r.until(lambda: r.hublog.find(r"ctm \d+: ended"), 40), "")
+        r.until(lambda: who.log.find(r"ui: career: start", who.page), 40)
+        time.sleep(3)
+        who.shot("page_last_rider")             # (it opens on the one last ridden)
+        who.send("hub focus:rider,press:left")
+        time.sleep(1.5)
+        who.shot("page_first_rider")
+        r.hashes("the whole session")
+
+
+def riders(r):
+    """Each player in turn goes on with another rider from the lodge, the partner riding on (--career-a eve --career-b
+    eve: the money for it)."""
+    for c in r.players():
+        switch_rider(r, c, (c.character + 1) % 10, "attr:0:1,first")
+    r.store_check("after both changed riders")
+
+
+def offline(r):
+    """The player's own save around a short solo session with another rider at the lodge: the same bytes before it,
+    after each segment and after its end (the online career never reaches the card)."""
+    r.begin()
+    a = r.a1
+    (r.cdir / "saves").mkdir(exist_ok=True)
+    a.send(f"env SSX3_CTM_SAVE_TEST={a.path(r.cdir / 'saves')}", "hub ctm:save")
+    career_page(r, a)
+    a.shot("offline_page")
+    a.send("hub focus:start," + CLICK)
+    s = r.next_segment(None, 90)
+    r.need("a solo session starts", s and s["riders"] == 1 and r.ridden(s), "")
+    r.solo = True
+    time.sleep(8)
+    switch_rider(r, a, 5 if a.character != 5 else 6, "attr:0:1,first")
+    time.sleep(8)
+    go(r, a, 14)
+    a.send("press start.none.none.up.none.cross 24")
+    r.step("the Quit: the session is over", r.until(lambda: r.hublog.find(r"ctm \d+: ended"), 40), "")
+    time.sleep(8)
+    a.send("hub ctm:save")
+    time.sleep(2)
+    saves = [m.group(1) for m in a.log.all(r"SSX3_CTM_SAVE_TEST: save \d+ \(.*\): (the profile save \w+, the options "
+                                           r"save \w+)")]
+    r.step("the player's own save: the same before, between and after", len(saves) >= 4 and len(set(saves)) == 1,
+           f"{len(saves)} saves, {len(set(saves))} kind(s)")
+    r.store_check("after the session's end")
+    r.hashes("the whole session")
+
+
 def hold(r):
     """Waits for DIR/stop (the session driven by hand: commands into ca/test.ctl and cb/test.ctl)."""
     r.until(lambda: (r.out / "stop").exists(), 7200, 0.5)
@@ -1918,7 +2117,7 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
                                      killed, loss7, loss10, loss120, eventloss, quits, crash, hubstop, hubkill, finish,
                                      records, release, locked2, peak1race, peak1free, peak2race, peak2free, peak3race,
                                      peak3free, spend, stations, duel, lostrun, conquered, third, lobbycrash, firstride,
-                                     solo23, duelrace, free23, allpeaks,
+                                     solo23, duelrace, free23, allpeaks, onecareer, riders, offline,
                                      hold)}
 
 
@@ -1950,7 +2149,8 @@ def main():
     ap.add_argument("--char-a", type=int, default=4, help="the first player's rider (0-9)")
     ap.add_argument("--char-b", type=int, default=3, help="the second player's rider (0-9)")
     ap.add_argument("--career-a", default="", help="the first player's start career: a career file, or a preset of "
-                    "craft()'s: peaks (all open), last (all done but one event) (a test switch)")
+                    "craft()'s: peaks (all open), last (all done but one event), eve (Peak 2 a medal away) (a test "
+                    "switch)")
     ap.add_argument("--career-b", default="", help="the second player's")
     ap.add_argument("--iso", default=iso_path(), help="the disc (SSX3_ISO)")
     ap.add_argument("--list", action="store_true", help="the scenarios")

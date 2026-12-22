@@ -19085,10 +19085,11 @@ def ext_dict(ext):
 
 def ctm_owned(acc):
     """Round K7: what ACC owns online, per character 0-9 (CTM3_DESIGN.md 10.4): {c: {"owned": item ids (the record's
-    flag 2: store items the online career bought, reward items it won, and the free ones every new career owns),
+    flag 2: store items bought for that rider, reward items won with it, and the free ones every new career owns),
     "ubers": per uber grab the variants it may ride (owned, or the record's own choice), "cheat": the chosen cheat
-    character (one the record owns; 0 none)}}, from its online career's summary; with no career, a new career's (the
-    template); before the new career job ever ran, nothing (only default looks pass). None without --ctm (no check)."""
+    character (one the account owns: round K18; 0 none)}}, from its online career's summary; with no career, a new
+    career's (the template); before the new career job ever ran, nothing (only default looks pass). None without --ctm
+    (no check)."""
     if CTM is None:
         return None
     row = CTM.store.row(acc.id)
@@ -19327,10 +19328,12 @@ def career_rec():
 
 
 def career_delta(old, new, character):
-    """What changed for the ridden CHARACTER between two summaries (career_rec.summary_of): the numbers' differences
-    (money, earned, collectibles, attribute points, gear owned, Big Challenges, medals, completion); {} when none."""
+    """What changed between two summaries (career_rec.summary_of): the numbers' differences, the account's (money,
+    earned, collectibles, Big Challenges, medals, completion) and the ridden CHARACTER's (attribute points, gear owned);
+    {} when none."""
     name = career_rec().CHARACTERS[character].lower() if 0 <= character < 10 else ""
-    a, b = (old or {}).get("characters", {}).get(name), new.get("characters", {}).get(name)
+    a, b = ({**s["account"], **s["characters"][name]} if s and s.get("account") and name else None
+            for s in (old, new))                # (round K18: the account's part, then the rider's)
     if not a or not b:
         return {}
     pick = {"money": lambda s: s["money"], "earned": lambda s: s["earned"],
@@ -19346,9 +19349,12 @@ class CareerStore:
     epoch it was made in), career_commits (each change: the hashes before and after, its kind: new, interim (a
     segment's commit), segment (its end); a delta), career_blobs (each career's bytes by hash, zlib: what a descriptor
     names and a restore needs). One writer, this hub; a commit goes in only on the career's hash now. The records
-    file's RECORDS_SCHEMA stays; these tables come with --ctm (meta career_schema; the schema bump when CTM ships)."""
+    file's RECORDS_SCHEMA stays; these tables come with --ctm (meta career_schema; the schema bump when CTM ships).
+    Round K18 (CTM3_TECH.md 6.1): one career per account: every stored career's ten records hold the same account part
+    (career_rec.shared: the server and the shop job write it so, a file that does not is refused); schema 2 made the
+    careers from before it so, once (one_career)."""
 
-    VERSION = 1
+    VERSION = 2
     SCHEMA = """
     CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
     CREATE TABLE IF NOT EXISTS careers (account_id INTEGER PRIMARY KEY, created_at REAL NOT NULL, epoch TEXT,
@@ -19361,8 +19367,9 @@ class CareerStore:
     CREATE TABLE IF NOT EXISTS career_progress (account_id INTEGER NOT NULL, board TEXT NOT NULL,
         value INTEGER NOT NULL, character INTEGER, reached_at REAL NOT NULL, PRIMARY KEY (account_id, board));
     """
-    # round K8: career_progress, the progress boards' rows (CTM_PROGRESS: each account's best character's value and
-    # when it got there, written with every change of its career; CREATE IF NOT EXISTS: a K4-K7 file gains it on open)
+    # round K8: career_progress, the progress boards' rows (CTM_PROGRESS: each account's value and when it got there,
+    # written with every change of its career; CREATE IF NOT EXISTS: a K4-K7 file gains it on open; its character is
+    # NULL since round K18: the value is the account's)
 
     def __init__(self, records):
         import sqlite3
@@ -19375,6 +19382,7 @@ class CareerStore:
             self.tx = lambda: Records.tx(self)
         with self.mu:
             self.db.executescript(self.SCHEMA)
+        self.one_career()
         with self.mu, self.tx():
             self.db.execute("INSERT OR REPLACE INTO meta VALUES ('career_schema', ?)", (str(self.VERSION),))
             # round K8: a career of a K4-K7 file without its progress rows gets them now (once: then every write)
@@ -19384,6 +19392,47 @@ class CareerStore:
                     self.progress_put(r["account_id"], r["summary"], r["updated_at"])
                 except (ValueError, KeyError, TypeError):
                     pass
+
+    def one_career(self):
+        """Round K18: the store's open on a file of career_schema 1 (rounds K4-K17: each character its own career): each
+        account's career made one (career_rec.join_riders: the best of its riders per field, the money added up; its
+        last ridden character's last station), as a commit of kind 'migrate' (the career from before stays a stored
+        version), the summaries in the new shape; logged per account. One transaction; nothing on a file of schema 2.
+        @return the careers joined"""
+        CR, n = career_rec(), 0
+        with self.mu:
+            v = self.db.execute("SELECT value FROM meta WHERE key = 'career_schema'").fetchone()
+            rows = self.db.execute("SELECT account_id FROM careers ORDER BY account_id").fetchall() \
+                if v is not None and v[0] == "1" else []
+        totals = self.meta("career_totals") if rows else None
+        lines, now = [], time.time()
+        with self.mu, self.tx():
+            for (aid,) in rows:
+                r = self.db.execute("SELECT * FROM careers WHERE account_id = ?", (aid,)).fetchone()
+                last = self.db.execute("SELECT character FROM career_commits WHERE account_id = ? AND kind IN "
+                                       "('interim', 'segment') ORDER BY seq DESC LIMIT 1", (aid,)).fetchone()
+                recs = CR.join_riders(r["records"], totals, last[0] if last else None)
+                summ = json.dumps(CR.summary_of(recs, ext_dict(r["ext"]), totals), sort_keys=True,
+                                  separators=(",", ":"))
+                h, seq = CR.career_hash(recs, r["ext"]).hex(), r["seq"]
+                if h != r["hash"]:
+                    seq, n, a = seq + 1, n + 1, json.loads(summ)["account"]
+                    self.db.execute("INSERT INTO career_commits (account_id, seq, run_key, kind, character, "
+                                    "hash_before, hash_after, delta, at) VALUES (?, ?, NULL, 'migrate', NULL, ?, ?, "
+                                    "NULL, ?)",
+                                    (aid, seq, r["hash"], h, now))
+                    self.keep_blob(h, recs + r["ext"], now)
+                    lines.append(f"career: account {aid}: its riders' careers made one: {r['hash'][:12]} -> {h[:12]}, "
+                                 f"${a['money']}, {a['collectibles_total']} collectibles, {len(a['big_challenges'])} "
+                                 f"Big Challenges, {sum(x['medal'] is not None for x in a['scores'])} medals")
+                self.db.execute("UPDATE careers SET records = ?, seq = ?, hash = ?, summary = ? WHERE account_id = ?",
+                                (recs, seq, h, summ, aid))
+                self.progress_put(aid, summ, now)
+        for ln in lines:
+            log(ln)
+        if rows:
+            log(f"career: one career per account (round K18): {n} of {len(rows)} career(s) joined")
+        return n
 
     def meta(self, key):
         with self.mu:
@@ -19447,12 +19496,12 @@ class CareerStore:
     def progress_put(self, account_id, summ, now):
         """Round K8: ACCOUNT_ID's progress boards' rows from its career's summary SUMM (JSON text), under self.mu in
         the career's write transaction: a value that changed takes NOW as the time it was reached (the boards' tie
-        order: the earlier first); the same value keeps its time (a new holder character only renamed); 0: no row."""
+        order: the earlier first); the same value keeps its time; 0: no row."""
         tot = self.db.execute("SELECT value FROM meta WHERE key = 'career_totals'").fetchone()     # (self.mu held)
         vals = ctm_progress_values(json.loads(summ), json.loads(tot[0]) if tot else None)
         for board, _, _ in CTM_PROGRESS:
-            v, ch = vals.get(board, (0, None))
-            old = self.db.execute("SELECT value, character FROM career_progress WHERE account_id = ? AND board = ?",
+            v = vals.get(board, 0)
+            old = self.db.execute("SELECT value FROM career_progress WHERE account_id = ? AND board = ?",
                                   (account_id, board)).fetchone()
             if v <= 0:
                 if old is not None:
@@ -19460,13 +19509,10 @@ class CareerStore:
                                     (account_id, board))
             elif old is None:
                 self.db.execute("INSERT INTO career_progress (account_id, board, value, character, reached_at) "
-                                "VALUES (?, ?, ?, ?, ?)", (account_id, board, v, ch, now))
+                                "VALUES (?, ?, ?, NULL, ?)", (account_id, board, v, now))
             elif old["value"] != v:
-                self.db.execute("UPDATE career_progress SET value = ?, character = ?, reached_at = ? WHERE "
-                                "account_id = ? AND board = ?", (v, ch, now, account_id, board))
-            elif old["character"] != ch:
-                self.db.execute("UPDATE career_progress SET character = ? WHERE account_id = ? AND board = ?",
-                                (ch, account_id, board))
+                self.db.execute("UPDATE career_progress SET value = ?, character = NULL, reached_at = ? WHERE "
+                                "account_id = ? AND board = ?", (v, now, account_id, board))
 
     def create(self, account_id, data, epoch):
         """A new career for ACCOUNT_ID from career file DATA (the new career job's, kind 0). @return its row; the
@@ -19475,6 +19521,8 @@ class CareerStore:
         c = CR.parse(data)
         if c["kind"] != 0:
             raise ValueError(f"not a career (kind {c['kind']})")
+        if not CR.shared(c["records"]):         # round K18
+            raise ValueError("not one career for the account (its records differ in the account's part)")
         ext, h, now = data[CR.HEADER + CR.CAREER:], c["hash"].hex(), time.time()
         summ = self.summary_json(c["records"], c["ext"])
         with self.mu, self.tx():
@@ -19517,6 +19565,8 @@ class CareerStore:
             return None, f"slot {c['slot']} character {c['character']}, the segment's {seg.slot} {seg.character}"
         if c["seq"] <= seg.last_seq:
             return None, f"commit {c['seq']}: not newer than the segment's {seg.last_seq}"
+        if not CR.shared(c["records"]):         # round K18 (a server from before it)
+            return None, "not one career for the account (its records differ in the account's part)"
         c["summ"] = self.summary_json(c["records"], c["ext"])     # (outside self.mu: it reads the meta)
         return c, ""
 
@@ -19587,6 +19637,8 @@ class CareerStore:
         if c["base"].hex() != base or c["character"] != character:
             return None, f"made on {c['base'].hex()[:12]} for character {c['character']}, the order's {base[:12]} " \
                          f"{character}"
+        if not CR.shared(c["records"]):         # round K18
+            return None, "not one career for the account (its records differ in the account's part)"
         ext, h, now = data[CR.HEADER + CR.CAREER:], c["hash"].hex(), time.time()
         summ = self.summary_json(c["records"], c["ext"])
         with self.mu, self.tx():
@@ -20118,6 +20170,13 @@ class CtmSession:
     def char_of(self, acc):
         return self.character if acc is self.acc else self.character2
 
+    def set_char(self, acc, ch):
+        """Round K18: member ACC rides on as character CH (from the next segment)."""
+        if acc is self.acc:
+            self.character = ch
+        elif acc is self.partner:
+            self.character2 = ch
+
     def set_hash(self, acc, h):
         if acc is self.acc:
             self.hash = h
@@ -20291,12 +20350,10 @@ class CtmSession:
             self.hash = row["hash"]
             if self.partner is not None:
                 self.hash2 = rows[1]["hash"]
-            summ = json.loads(row["summary"])
-            name = career_rec().CHARACTERS[self.character].lower()
-            ch = summ["characters"].get(name, {})
-            hub = ch.get("last_hub", 17)
+            own = json.loads(row["summary"])["account"]     # (round K18: the account's, whichever rider rides)
+            hub = own.get("last_hub", 17)
             loc = hub if isinstance(hub, int) and 0 <= hub < CTM_LOCATIONS else 17
-            if ch.get("first_time"):        # round K14: the record's first time in the career (bFirstTimeWorldCircuit):
+            if own.get("first_time"):       # round K14: the record's first time in the career (bFirstTimeWorldCircuit):
                 loc = CTM_FIRST_RIDE        # Happiness, as the offline career's start (fereal.cpp: location 14)
             self.next = self.next or {"kind": "world", "location": loc, "start": -1}
             self.go()
@@ -20739,7 +20796,8 @@ def ctm_shop(sess, order, n, acc=None):
 def ctm_route(method, p, acc, body):
     """Round K4's calls (with --ctm; under LOCK): GET /v1/me/career (the summary; null before the first session),
     POST /v1/career/sessions {character} (a solo session: the new career first when none), GET /v1/career/session,
-    POST /v1/career/session/continue {location?, start?} (a parked session's next segment), DELETE
+    POST /v1/career/session/continue {location?, start?} (a parked session's next segment), POST
+    /v1/career/session/rider {character} (round K18: who rides on from a lodge's door), DELETE
     /v1/career/session (the session ends after its segment's end commit: the hub's end), GET
     /v1/career/file?hash=H (the player's own career file, read only). @return the reply, or None (not a CTM call)"""
     if p == ["v1", "me", "career"] and method in ("GET", "POST"):
@@ -20863,6 +20921,24 @@ def ctm_route(method, p, acc, body):
         CTM.queue.append(sess)
         ctm_pool_step()
         return {"session": sess.json(acc)}      # (round K15: a co-op partner's own view)
+    if p == ["v1", "career", "session", "rider"] and method == "POST":
+        # round K18 (CTM3_DESIGN.md 2.2 B): at a lodge's door another rider rides the session on: the account's career,
+        # that rider's own attributes and gear. A co-op member at its own lodge too (the partner rides on).
+        if ctm_lodge_of(sess, acc) is None:
+            raise Fail(409, "not_at_lodge", "The rider changes at a lodge's door.")
+        if ((sess.order_by.get(acc.id) if sess.partner is not None else sess.order) or {}).get("state") == "running":
+            raise Fail(409, "order_running", "Your order is still being checked.")
+        ch = body.get("character")
+        if not isinstance(ch, int) or isinstance(ch, bool) or not 0 <= ch < 10:
+            raise Fail(400, "bad_request", "character: 0-9")
+        if ch != sess.char_of(acc):
+            sess.set_char(acc, ch)
+            log(f"ctm {sess.id}: {acc.name} rides on as {career_rec().CHARACTERS[ch]}")
+            ctm_sessions_keep()
+            for a in sess.members():
+                if a is not acc:                # (the partner's page names the rider)
+                    S.push(a, "career.session", {"session": sess.json(a)})
+        return {"session": sess.json(acc)}
     if p == ["v1", "career", "session"] and method == "DELETE":
         pair = CTM.pairs.pop(acc.id, None) if sess is None else None
         if pair is not None:                    # (round K9: a co-op request withdrawn)
@@ -21077,8 +21153,7 @@ CTM_MEDAL_RE = re.compile(r"medal (platinum|gold|silver|bronze|no medal)")
 CTM_PARTNER_MEDAL_RE = re.compile(r"partner medal (platinum|gold|silver|bronze|no medal)")   # round K11: co-op
 CTM_RECORD_COLUMNS = (("races", "kind", "TEXT"), ("race_riders", "career", "TEXT"))
 CTM_MEDAL_POINTS = {"platinum": 4, "gold": 3, "silver": 2, "bronze": 1}      # CTM3_DESIGN.md 11 C
-# the progress boards: (id, name, kind); each account's best character's value (the career is per account, its
-# records per character: CTM3.md answer 2)
+# the progress boards: (id, name, kind); each account's one career's value (CTM3_DESIGN.md 2.2 B; round K18)
 CTM_PROGRESS = (("medals", "Medal points", "points"), ("completion", "Completion", "percent"),
                 ("collectibles", "Collectibles", "count"), ("big-challenges", "Big Challenges", "count"))
 CTM_WIPE_NOTICE = "Your online career was reset for the new season: Conquer the Mountain starts again."
@@ -21265,28 +21340,19 @@ def ctm_peak_locations(totals):
 
 
 def ctm_progress_values(summ, totals=None):
-    """The progress boards' values of a career's summary (career_rec.summary_of): {board: (value, character)}, each
-    the best of the ten characters' (the first on a tie): medal points (platinum 4, gold 3, silver 2, bronze 1 over
-    the 26 score types: 104 at most), completion (the stats screen's percent; none without the totals), collectibles
-    (the peaks' locations with TOTALS, as the completion counts them), Big Challenges done."""
-    best = {}
-    names = [c.lower() for c in career_rec().CHARACTERS]
-    on = ctm_peak_locations(totals)
-    for ch, name in enumerate(names):
-        s = summ.get("characters", {}).get(name)
-        if not s:
-            continue
-        flakes = s.get("collectibles", [])
-        vals = {"medals": sum(CTM_MEDAL_POINTS.get(x.get("medal") or "", 0) for x in s.get("scores", [])),
-                "collectibles": int(s.get("collectibles_total", 0)) if on is None
-                else sum(max(0, flakes[loc]) for loc in on if loc < len(flakes)),
-                "big-challenges": len(s.get("big_challenges", []))}
-        if s.get("completion") is not None:
-            vals["completion"] = int(s["completion"])
-        for k, v in vals.items():
-            if v > best.get(k, (0, None))[0]:
-                best[k] = (v, ch)
-    return best
+    """The progress boards' values of a career's summary (career_rec.summary_of's account part: round K18), {board:
+    value}: medal points (platinum 4, gold 3, silver 2, bronze 1 over the 26 score types: 104 at most), completion (the
+    stats screen's percent; none without the totals), collectibles (the peaks' locations with TOTALS, as the completion
+    counts them), Big Challenges done."""
+    s, on = summ.get("account", {}), ctm_peak_locations(totals)
+    flakes = s.get("collectibles", [])
+    vals = {"medals": sum(CTM_MEDAL_POINTS.get(x.get("medal") or "", 0) for x in s.get("scores", [])),
+            "collectibles": int(s.get("collectibles_total", 0)) if on is None
+            else sum(max(0, flakes[loc]) for loc in on if loc < len(flakes)),
+            "big-challenges": len(s.get("big_challenges", []))}
+    if s.get("completion") is not None:
+        vals["completion"] = int(s["completion"])
+    return vals
 
 
 def ctm_progress_of():
@@ -21313,11 +21379,10 @@ def ctm_progress_rows(board):
 
 
 def ctm_progress_row(r, viewer=None):
-    """One progress row as the API gives it: never an account id; the name the account has now."""
-    ch = r["character"] if r["character"] is not None else -1
+    """One progress row as the API gives it: never an account id; the name the account has now; no character (round
+    K18: the account's value, whichever riders earned it)."""
     name, deleted = rider_shown(r["account_id"], "")
-    return {"rank": r["rank"], "name": name, "deleted": deleted, "character": ch,
-            "character_name": NAMES[ch] if 0 <= ch < len(NAMES) else "", "value": r["value"],
+    return {"rank": r["rank"], "name": name, "deleted": deleted, "value": r["value"],
             "at": iso(r["reached_at"]), "you": viewer is not None and r["account_id"] == viewer}
 
 
@@ -21703,8 +21768,9 @@ def ctm_admin_out(acc, why):
 
 
 def ctm_export(acc):
-    """Round K17: ACC's online career for its data export: the summary (each character's money, attributes, gear, medals,
-    scores, collectibles), the progress boards' values and its commits; None: no career, or no career tables yet."""
+    """Round K17: ACC's online career for its data export: the summary (the account's money, medals, scores,
+    collectibles; each rider's attributes and gear), the progress boards' values and its commits; None: no career, or no
+    career tables yet."""
     if RECORDS is None:
         return None
     with RECORDS.mu:
@@ -21716,9 +21782,9 @@ def ctm_export(acc):
         if c is None:
             return None
         return {"created_at": iso(c[0]), "updated_at": iso(c[1]), "epoch": c[2], "summary": json.loads(c[3]),
-                "progress": [{"board": b, "value": v, "character": k, "reached_at": iso(t)} for b, v, k, t in db.execute(
-                    "SELECT board, value, character, reached_at FROM career_progress WHERE account_id = ? ORDER BY "
-                    "board", (acc.id,))],
+                "progress": [{"board": b, "value": v, "reached_at": iso(t)} for b, v, t in db.execute(
+                    "SELECT board, value, reached_at FROM career_progress WHERE account_id = ? ORDER BY board",
+                    (acc.id,))],
                 "saves": [{"at": iso(t), "kind": k, "run_key": r, "changes": json.loads(d) if d else None}
                           for t, k, r, d in db.execute("SELECT at, kind, run_key, delta FROM career_commits WHERE "
                                                        "account_id = ? ORDER BY seq", (acc.id,))]}
@@ -23846,7 +23912,8 @@ def records_fixture(out, announce=False):
 CTM_FAKE_SERVER = r'''#!/usr/bin/env python3
 """career_self_test's stand-in for a CTM server (round K4): the new career job, then each segment as its descriptor
 says (world 17: a Transport to 0; world 0 at -1: Snow Jam's gate; event 0: won; world 0 after the event: a crash once,
-a commit file left without its line; world 1: Quit). Made-up records, never the game's."""
+a commit file left without its line; world 1: Quit). Made-up records, never the game's; the ridden record's account part
+in all ten at every commit, as pc/ctm writes them (round K18: CR.share)."""
 import os, re, struct, sys, time
 sys.path.insert(0, CR_DIR)
 import career_rec as CR
@@ -23924,7 +23991,7 @@ if env.get("SSX3_CTM_SHOP"):             # round K6: the shop job (made-up rules
     struct.pack_into("<i", recs, at, cash)
     ext = dict(old["ext"], cheats=" ".join(str(c) for c in cheats)) if any(cheats) else dict(old["ext"])
     ext_b = "".join("%s %s\n" % kv for kv in sorted(ext.items())).encode()
-    data = CR.build(bytes(recs), ext_b, 3, 1, -1, -1, ch, bytes.fromhex(base), 0)
+    data = CR.build(CR.share(bytes(recs), ch), ext_b, 3, 1, -1, -1, ch, bytes.fromhex(base), 0)
     path = os.path.join(env["SSX3_CAREER_OUT"], "shop-%s.ssx3car" % CR.parse(data)["hash"].hex()[:12])
     with open(path, "wb") as f:
         f.write(data)
@@ -23951,7 +24018,8 @@ if desc.get("career") == "2":           # round K9: a co-op world: two careers, 
     def pair(seq, kind, tick, why, outside=False):
         for s in (0, 1):
             path = os.path.join(out, "career-%03d-s%d.ssx3car" % (seq, s))
-            data = CR.build(bytes(cr[s]), b"", kind, seq, tick, s, chars[s], bytes.fromhex(bases[s]), 1)
+            data = CR.build(CR.share(bytes(cr[s]), chars[s]), b"", kind, seq, tick, s, chars[s],
+                            bytes.fromhex(bases[s]), 1)
             with open(path, "wb") as f:
                 f.write(data)
             say("[ctm] commit %d kind %s tick %d slot %d character %d base %s hash %s file %s (%s); money $0 (+0)"
@@ -23964,7 +24032,8 @@ if desc.get("career") == "2":           # round K9: a co-op world: two careers, 
 
     def one(seq, s, kind, tick, why):   # (round K12: one slot's commit: the other parked)
         path = os.path.join(out, "career-%03d-s%d.ssx3car" % (seq, s))
-        data = CR.build(bytes(cr[s]), b"", kind, seq, tick, s, chars[s], bytes.fromhex(bases[s]), 1)
+        data = CR.build(CR.share(bytes(cr[s]), chars[s]), b"", kind, seq, tick, s, chars[s],
+                        bytes.fromhex(bases[s]), 1)
         with open(path, "wb") as f:
             f.write(data)
         say("[ctm] commit %d kind %s tick %d slot %d character %d base %s hash %s file %s (%s); money $0 (+0)"
@@ -24102,7 +24171,7 @@ def commit(kind, tick, why, logged=True):
     global seq
     seq += 1
     path = os.path.join(out, "career-%03d-s0.ssx3car" % seq)
-    data = CR.build(bytes(recs), b"", kind, seq, tick, 0, ch, bytes.fromhex(base), 1)
+    data = CR.build(CR.share(bytes(recs), ch), b"", kind, seq, tick, 0, ch, bytes.fromhex(base), 1)
     with open(path + ".tmp", "wb") as f:
         f.write(data)
     os.replace(path + ".tmp", path)
@@ -24176,7 +24245,8 @@ else:                                   # (round K6: a lodge's door at a station
 
 def career_self_test():  # noqa: C901
     """Round K4 (CTM3_TECH.md 6, 11): the career store and the segment chain, with a stand-in CTM server (a script):
-    career_rec's summary and completion; the store's chain (a new career, commits on the career's hash, every
+    career_rec's summary and completion; round K18's one career per account (the shared part, the store's conversion of
+    ten riders' careers, another rider at the lodge); the store's chain (a new career, commits on its hash, every
     refusal: another base, slot, an older commit, a moved career, a damaged file, a career for a commit); a solo
     session through world -> Transport -> world -> event gate -> event -> world -> a crash (a commit file without its
     line swept in) -> parked -> continue -> Quit -> ended, the commit chain consistent and the summary right; the
@@ -24209,7 +24279,7 @@ def career_self_test():  # noqa: C901
     for i in range(26):
         struct.pack_into("<bbHI", rec, 0xAD0 + 8 * i, 0, -1, 0, 0)
     totals = {"peaks": [0] * 17 + [0, 0, 1, 1, 2], "collectibles": [10] * 22, "big_challenges": [4] * 22}
-    s0 = CR.character_summary(bytes(rec), totals)
+    s0 = {**CR.account_summary(bytes(rec), totals), **CR.rider_summary(bytes(rec))}
     check("summary: money, earned, attributes", (s0["money"], s0["earned"], s0["attributes"]["stability"])
           == (1234, 5678, 11))
     check("summary: owned (flag 2) and worn (flag 4)", (s0["owned"], s0["worn"]) == ([7, 8], [8]))
@@ -24222,10 +24292,10 @@ def career_self_test():  # noqa: C901
         struct.pack_into("<b", rec, 0x004 + 12 * loc, 10)
     rec[0xBB8:0xBC0] = bytes([3] * 8)
     tot88 = dict(totals, big_challenges=[4] * 22)   # (88 done of 88: 4 x 22)
-    check("completion: everything 100", CR.character_summary(bytes(rec), tot88)["completion"] == 100)
+    check("completion: everything 100", CR.account_summary(bytes(rec), tot88)["completion"] == 100)
     for i in range(12, 26):                     # the events silver: none of the 14 done, 4 fifths left: 80
         struct.pack_into("<bbHI", rec, 0xAD0 + 8 * i, 1, 2, 0, 100)
-    check("completion: the events silver 80", CR.character_summary(bytes(rec), tot88)["completion"] == 80)
+    check("completion: the events silver 80", CR.account_summary(bytes(rec), tot88)["completion"] == 80)
     check("totals_of: the job's line", CR.totals_of("12:00 [ctm] totals peaks 0,1 collectibles 3,4 big_challenges "
                                                     "5,6")["collectibles"] == [3, 4])
     check("totals_of: not a totals line {}", CR.totals_of("[ctm] commit 1") == {})
@@ -24241,7 +24311,7 @@ def career_self_test():  # noqa: C901
     seg = types.SimpleNamespace(start_hash=h0, last_hash=h0, last_seq=0, slot=0, character=4, run_key="t1")
 
     def commit_file(recs, seq, base=h0, kind=1, slot=0, ch=4):
-        return CR.build(bytes(recs), b"", kind, seq, 600 * seq, slot, ch, bytes.fromhex(base), 1)
+        return CR.build(CR.share(bytes(recs), ch), b"", kind, seq, 600 * seq, slot, ch, bytes.fromhex(base), 1)
 
     r1 = bytearray(base_recs)
     struct.pack_into("<i", r1, 4 * CR.RECORD + 0xAC4, 500)
@@ -24263,6 +24333,82 @@ def career_self_test():  # noqa: C901
           and store.row(7)["seq"] == 2 and store.row(7)["hash"] == seg.last_hash)
     check("store: the file of a stored hash", store.file(seg.last_hash) is not None and
           CR.parse(store.file(seg.last_hash))["hash"].hex() == seg.last_hash)
+
+    # round K18: one career per account: the account's part (pc/ctm/record.cpp's table is this one), a career whose
+    # records differ in it refused, and a store from before it made one, once
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "pc", "ctm", "record.cpp")
+    if os.path.isfile(src):                     # (not beside a release's hub)
+        with open(src) as f:
+            table = f.read().split("} kAccount[] = {", 1)[-1].split("};", 1)[0]
+        check("K18: pc/ctm/record.cpp's account part is career_rec's",
+              [(int(a, 16), int(n, 16)) for a, n in re.findall(r"\{(0x[0-9A-F]+), (0x[0-9A-F]+)\}", table)]
+              == CR.account_ranges())
+    check("K18: share and shared", CR.shared(CR.share(bytes(r1), 4)) and not CR.shared(bytes(r1))
+          and [struct.unpack_from("<i", CR.share(bytes(r1), 4), r * CR.RECORD + 0xAC4)[0]
+               for r in (0, 4, 9)] == [500] * 3)
+    loose = CR.build(bytes(r1), b"", 1, 3, 1800, 0, 4, bytes.fromhex(h0), 1)
+    check("K18: a commit whose riders differ in the account's part refused",
+          "not one career" in store.commit(7, seg, loose)[1] and store.row(7)["seq"] == 2)
+    old = bytearray(ctm_made_up_records())
+    for c, cash, earned, flakes, missions, hub, locks, scores in (
+            (4, 1000, 3000, 0b011, (1, 2), 17, 3 << 12, {12: (1, 1, 7000), 17: (3, 0, 90000)}),
+            (3, 500, 700, 0b110, (3,), 19, 2 << 12, {12: (3, 0, 6500), 17: (1, 2, 200000)})):
+        b = c * CR.RECORD
+        struct.pack_into("<iI", old, b + 0xAC4, cash, earned)
+        struct.pack_into("<bxxxQ", old, b + 0x004, bin(flakes).count("1"), flakes)
+        for m in missions:
+            struct.pack_into("<I", old, b + 0x118 + 4 * m, 8)
+        struct.pack_into("<Ii", old, b + 0x278, locks, hub)
+        for i, (medal, golds, best) in scores.items():
+            struct.pack_into("<bbHI", old, b + 0xAD0 + 8 * i, 1, medal, golds, best)
+        old[b + 0xBDF] = 5 + c
+    for c in range(10):                         # (the others: never ridden, both peaks locked)
+        if c not in (3, 4):
+            struct.pack_into("<Ii", old, c * CR.RECORD + 0x278, 3 << 12, 17)
+    old, h = bytes(old), CR.career_hash(bytes(old), b"cheats 0 0 0 0 0 0 0 0 0 0\n").hex()
+    with store.mu, store.tx():
+        for aid in (8, 9):                      # (9: one career already, in the old summary's shape)
+            recs = old if aid == 8 else CR.share(old, 4)
+            store.db.execute("INSERT INTO careers VALUES (?, 1, 'test', 1, ?, ?, 5, ?, '{\"characters\": {}}', 1)",
+                             (aid, recs, b"cheats 0 0 0 0 0 0 0 0 0 0\n", h if aid == 8 else "9" * 64))
+            store.db.execute("INSERT INTO career_commits (account_id, seq, kind, character, hash_before, hash_after, "
+                             "at) VALUES (?, 5, 'segment', 3, '', ?, 1)", (aid, h if aid == 8 else "9" * 64))
+        store.keep_blob(h, old + b"cheats 0 0 0 0 0 0 0 0 0 0\n", 1)
+        store.db.execute("UPDATE careers SET hash = ? WHERE account_id = 9",
+                         (CR.career_hash(CR.share(old, 4), b"cheats 0 0 0 0 0 0 0 0 0 0\n").hex(),))
+        store.db.execute("UPDATE meta SET value = '1' WHERE key = 'career_schema'")
+    store.meta_set("career_totals", totals)
+    same = types.SimpleNamespace(db=store.db, mu=store.mu, tx=store.tx)
+    said, stdout = io.StringIO(), sys.stdout
+    sys.stdout = said
+    try:
+        st2 = CareerStore(same)
+        row = st2.row(8)
+        dump = list(store.db.iterdump())
+        CareerStore(same)                       # (a second open)
+    finally:
+        sys.stdout = stdout
+    a, ch = json.loads(row["summary"])["account"], json.loads(row["summary"])["characters"]
+    check(f"K18: the riders' careers made one: the money added, the best of each ({a['money']}, {a['earned']}, "
+          f"{a['scores'][12]}, {a['scores'][17]}, {a['collectibles'][0]}, {a['big_challenges']}, {a['last_hub']}, "
+          f"{a['peak2']}, {a['medals']})", CR.shared(row["records"]) and (a["money"], a["earned"]) == (1500, 3700)
+          and (a["scores"][12]["medal"], a["scores"][12]["best"]) == ("gold", 6500)
+          and (a["scores"][17]["medal"], a["scores"][17]["golds"], a["scores"][17]["best"]) == ("gold", 2, 200000)
+          and a["collectibles"][0] == 3 and a["big_challenges"] == [1, 2, 3] and a["last_hub"] == 19 and a["peak2"]
+          and not a["peak3"] and a["medals"] == [[1, 1], [0, 0], [0, 0]])
+    check("K18: ... each rider's attributes its own",
+          (ch["zoe"]["attributes"]["speed"], ch["mac"]["attributes"]["speed"], ch["moby"]["attributes"]["speed"])
+          == (9, 8, 5))
+    cm = st2.commits(8)[-1]
+    check(f"K18: ... a commit of its own, the version from before kept, logged ({cm['kind']})",
+          cm["kind"] == "migrate" and cm["hash_before"] == h and cm["hash_after"] == row["hash"] and row["seq"] == 6
+          and st2.blob(h) is not None and st2.file(row["hash"]) is not None
+          and "account 8: its riders' careers made one" in said.getvalue()
+          and "1 of 3 career(s) joined" in said.getvalue())
+    check("K18: one career already: only its summary's shape", st2.row(9)["seq"] == 5
+          and json.loads(st2.row(9)["summary"])["account"]["money"] == 1000 and "account 9:" not in said.getvalue())
+    check("K18: a second open changes nothing", list(store.db.iterdump()) == dump
+          and said.getvalue().count("joined") == 1)
 
     # 3. the session chain with the stand-in server (HTTP calls through ctm_route under LOCK)
     fake = os.path.join(tmp, "fake_server.py")
@@ -24339,7 +24485,7 @@ def career_self_test():  # noqa: C901
         check(f"B parked at a station: the session says so ({sb and sb.get('station')})",
               sb is not None and sb.get("station") == {"location": 17, "arg": 4})
         hb = sb["career"] if sb else ""
-        money0 = CTM.store.row(B.id) and json.loads(CTM.store.row(B.id)["summary"])["characters"]["allegra"]["money"]
+        money0 = CTM.store.row(B.id) and json.loads(CTM.store.row(B.id)["summary"])["account"]["money"]
         good = {"character": 2, "base": hb, "attributes": [1, 0, 0, 0, 0, 0, 0], "buy": [77]}
         check("an order from A (not at a station): 409 not_at_lodge",
               call(A, "POST", "/v1/career/orders", dict(good, character=4))[1].get("error") == "not_at_lodge")
@@ -24362,7 +24508,7 @@ def career_self_test():  # noqa: C901
         check(f"the order done: the career's new hash ({sb and sb.get('order')})",
               sb is not None and sb["order"]["state"] == "done" and sb["career"] == rowb["hash"] != hb)
         cb = CTM.store.commits(B.id)[-1]
-        sumb = json.loads(rowb["summary"])["characters"]["allegra"]
+        sumb = {**json.loads(rowb["summary"])["account"], **json.loads(rowb["summary"])["characters"]["allegra"]}
         check(f"a shop commit on the career's hash ({cb['kind']}, {cb['delta']})",
               cb["kind"] == "shop" and cb["hash_before"] == hb and cb["character"] == 2)
         check(f"the shop's money and point ({sumb['money']} from {money0}, speed {sumb['attributes']['speed']})",
@@ -24375,6 +24521,32 @@ def career_self_test():  # noqa: C901
         check(f"the shop's refusal passed on, the career unchanged ({sb and sb.get('order')})",
               sb is not None and sb["order"]["state"] == "refused" and "9999" in sb["order"].get("why", "")
               and CTM.store.row(B.id)["hash"] == hb2)
+        # round K18: one career per account: another rider at the lodge's door: the wallet and the progress stay, the
+        # attributes and the gear are that rider's own; the session rides on with it
+        ha = CTM.sessions[A.id].hash
+        check("K18: the rider changes at a lodge's door only: 409",
+              call(A, "POST", "/v1/career/session/rider", {"character": 5})[1].get("error") == "not_at_lodge"
+              and CTM.sessions[A.id].hash == ha and CTM.sessions[A.id].character == 4)
+        check("K18: no such rider: 400", call(B, "POST", "/v1/career/session/rider", {"character": 10})[0] == 400)
+        st, o = call(B, "POST", "/v1/career/session/rider", {"character": 5})
+        check(f"K18: Griff rides on from the lodge ({o.get('session', {}).get('character')})",
+              st == 200 and o["session"]["character"] == 5 and o["session"]["career"] == hb2)
+        check("K18: ... Allegra's order: 400 now",
+              call(B, "POST", "/v1/career/orders", dict(good, base=hb2))[0] == 400)
+        cash = json.loads(CTM.store.row(B.id)["summary"])["account"]["money"]
+        call(B, "POST", "/v1/career/orders", dict(good, character=5, base=hb2, buy=[],
+                                                  attributes=[0, 1, 0, 0, 0, 0, 0]))
+        check("K18: the rider stays while its order is checked: 409",
+              call(B, "POST", "/v1/career/session/rider", {"character": 2})[1].get("error") == "order_running")
+        sb = wait(B, lambda s: s and s.get("order", {}).get("state") != "running")
+        now = json.loads(CTM.store.row(B.id)["summary"])
+        at = {n: (now["characters"][n]["attributes"]["speed"], now["characters"][n]["attributes"]["accel"])
+              for n in ("allegra", "griff", "zoe")}
+        check(f"K18: Griff's point from the one wallet, each rider's attributes its own ({sb and sb.get('order')}, "
+              f"${cash} -> ${now['account']['money']}, {at})", sb is not None and sb["order"]["state"] == "done"
+              and now["account"]["money"] == cash - 100 and at == {"allegra": (6, 5), "griff": (5, 6), "zoe": (5, 5)}
+              and CR.shared(CTM.store.row(B.id)["records"]))
+        hb2 = sb["career"] if sb else ""
         st, o = call(B, "POST", "/v1/career/session/continue", {})
         check(f"Continue after the lodge: the next segment from the shop's career ({st})",
               st == 200 and CTM.sessions[B.id].hash == hb2)
@@ -24382,6 +24554,7 @@ def career_self_test():  # noqa: C901
         segb = CTM.sessions[B.id].segments[-1] if CTM.sessions.get(B.id) else None
         check("... its descriptor names it and rides past the station once", segb is not None
               and segb.start_hash == hb2 and f"career_rec 0 {hb2}" in segb.descriptor()
+              and segb.character == 5
               and "career_skip_station 4 17" in segb.descriptor())
         call(B, "DELETE", "/v1/career/session")
         sa = wait(A, lambda s: s is None, 30)
@@ -24397,7 +24570,7 @@ def career_self_test():  # noqa: C901
         check("A's career at the chain's last", row["hash"] == rows[-1]["hash_after"] and row["seq"] == 7)
         check("every blob's hash holds", all(hashlib.sha256(b"".join(CTM.store.blob(r["hash_after"]))).hexdigest()
                                              == r["hash_after"] for r in rows))
-        summ = call(A, "GET", "/v1/me/career")[1]["career"]["summary"]["characters"]["zoe"]
+        summ = call(A, "GET", "/v1/me/career")[1]["career"]["summary"]["account"]
         check(f"A's summary: money 100 + 1000 + 50 + 25 ({summ['money']})", summ["money"] == 1175)
         check("A's summary: Snow Jam gold, completion from the job's totals",
               summ["scores"][12]["medal"] == "gold" and summ["completion"] == 1)
@@ -24532,8 +24705,8 @@ def career_self_test():  # noqa: C901
               [r["kind"] for r in rp] == [r["kind"] for r in rq] == ["new", "interim", "segment"]
               and [json.loads(r["delta"])["commit"] for r in rp[1:]] == [1, 3]
               and rp[1]["run_key"] == rq[1]["run_key"] == g.run_key)
-        mp = json.loads(CTM.store.row(P.id)["summary"])["characters"]["zoe"]["money"]
-        mq = json.loads(CTM.store.row(Q.id)["summary"])["characters"]["mac"]["money"]
+        mp = json.loads(CTM.store.row(P.id)["summary"])["account"]["money"]
+        mq = json.loads(CTM.store.row(Q.id)["summary"])["account"]["money"]
         check(f"K9: both careers paid ({mp}, {mq})", rp[-1]["hash_after"] == cs.hash and rq[-1]["hash_after"]
               == cs.hash2 and json.loads(rp[2]["delta"]).get("money") == json.loads(rq[2]["delta"]).get("money") == 500)
         check("K9: the partner reads the host's career the segment rode; not a stranger",
@@ -24602,8 +24775,8 @@ def career_self_test():  # noqa: C901
               len(ep) == len(eq) == 1 and ep[0]["kind"] == eq[0]["kind"] == "segment"
               and json.loads(ep[0]["delta"]).get("money") == 10000 and json.loads(eq[0]["delta"]).get("money") == 5000
               and ep[0]["hash_before"] != hp and eq[0]["hash_before"] != hq)
-        mp = json.loads(CTM.store.row(P.id)["summary"])["characters"]["zoe"]
-        mq = json.loads(CTM.store.row(Q.id)["summary"])["characters"]["mac"]
+        mp = json.loads(CTM.store.row(P.id)["summary"])["account"]
+        mq = json.loads(CTM.store.row(Q.id)["summary"])["account"]
         check("K11: Snow Jam's gold in both careers' summaries",
               all(any(x.get("medal") == "gold" for x in m.get("scores", [])) for m in (mp, mq)))
         os.remove(os.path.join(ARGS.runs, "coop_gate"))
@@ -24663,7 +24836,7 @@ def career_self_test():  # noqa: C901
               and not any(x.startswith(("slot 1 ", "freeride", "match")) for x in d))
         rt = CTM.store.commits(T.id)
         et = [r for r in rt if ev and r["run_key"] == ev.run_key]
-        mt = json.loads(CTM.store.row(T.id)["summary"])["characters"]["zoe"]
+        mt = json.loads(CTM.store.row(T.id)["summary"])["account"]
         check("K3d: the event's end commit stored: its cash, R&B's gold in the summary (score type 17)",
               len(et) == 1 and et[0]["kind"] == "segment" and json.loads(et[0]["delta"]).get("money") == 10000
               and mt["scores"][17]["medal"] == "gold" and mt["scores"][17]["best"] == 310000)
@@ -24821,7 +24994,8 @@ def career_self_test():  # noqa: C901
         for seq, kind in ((1, 1), (2, 2)):
             r = bytearray(CTM.store.blob(row["hash"])[0])
             struct.pack_into("<i", r, 4 * career_rec().RECORD + 0xAC4, 7000 + seq)
-            data = career_rec().build(bytes(r), b"", kind, seq, 60 * seq, 0, 4, bytes.fromhex(row["hash"]), 1)
+            data = career_rec().build(career_rec().share(bytes(r), 4), b"", kind, seq, 60 * seq, 0, 4,
+                                      bytes.fromhex(row["hash"]), 1)
             path = os.path.join(d, "out", f"career-{seq:03d}-s0.ssx3car")
             with open(path, "wb") as f:
                 f.write(data)
@@ -24928,7 +25102,8 @@ def career_self_test():  # noqa: C901
         struct.pack_into("<i", r, 4 * career_rec().RECORD + 0xAC4, 4321)
         CTM.store.commit(D.id, types.SimpleNamespace(start_hash=tmpl, last_hash=tmpl, last_seq=0, slot=0, character=4,
                                                      run_key="k17"),
-                         career_rec().build(bytes(r), b"", 2, 1, 60, 0, 4, bytes.fromhex(tmpl), 1))
+                         career_rec().build(career_rec().share(bytes(r), 4), b"", 2, 1, 60, 0, 4,
+                                            bytes.fromhex(tmpl), 1))
         own = CTM.store.row(D.id)["hash"]
         with LOCK:
             account_delete(D)
@@ -24988,7 +25163,7 @@ def ctm_made_up_records(medals=(), flakes=0, missions=0, money=0, character=4):
     for m in range(missions):
         struct.pack_into("<I", r, b + 0x118 + 4 * m, 8)
     struct.pack_into("<iI", r, b + 0xAC4, money, money)
-    return bytes(r)
+    return CR.share(bytes(r), character)        # (round K18: one career for the account)
 
 
 def ctm_fixture(accs, tmp, clock):
@@ -25041,7 +25216,7 @@ def ctm_boards_self_test():  # noqa: C901
     heat, the player's finished heats as runs on the open board (race-ara1), tagged "solo" on every read that gives
     `format` (boards, the top, bests, moderation, the race) beside an ordinary run (null), a co-op race's "coop"; the
     input log kept for the top-10 run; the XP paid, no rating; the segment's badges; without --ctm no `career` and no
-    progress calls; the progress boards (each account's best character, the tie order, `of`, paging, around, errors;
+    progress calls; the progress boards (each account's one career, the tie order, `of`, paging, around, errors;
     both APIs); the wipe (dry run, the careers, commits, blobs and progress of the epoch, its career runs and their
     kept log, the template kept, the looks reset with a notice, a second run refused, --force)."""
     global S, CTM, RECORDS
@@ -25375,8 +25550,8 @@ def ctm_boards_self_test():  # noqa: C901
         pj = ctm_progress_json(top=2)
         meds = next(b for b in pj["boards"] if b["id"] == "medals")
         check(f"progress: medal points, C (3 + 4 + 2) over A (3) ({meds})",
-              [(x["name"], x["value"], x["character_name"]) for x in meds["top"]] == [("CareerC", 9, "Zoe"),
-                                                                                      ("CareerA", 3, "Zoe")]
+              [(x["name"], x["value"]) for x in meds["top"]] == [("CareerC", 9), ("CareerA", 3)]
+              and not any("character" in x for x in meds["top"])     # (round K18: the account's, no rider's)
               and meds["of"] == 104 and meds["entries"] == 2)
         of = {b["id"]: b["of"] for b in pj["boards"]}
         check(f"progress: `of` from the totals ({of})", of == {"medals": 104, "completion": 100,

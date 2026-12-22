@@ -17,6 +17,8 @@
 //    back: cBEMissionInterface's replay frames hold profile 0's collect and mission words), and one at the segment's
 //    end (UnpinProfiles). The authority writes <out>/career-<seq>-s<slot>.ssx3car through a temporary file
 //    (SaveFsWriteAtomic) and logs a line the hub reads (round K4); a client logs its hash only, a desync alarm.
+//    Round K18: one career per account: a commit's ten records carry the ridden one's account part (record.h
+//    PcCtmAccountShare: money, medals, peaks, collectibles, ...); the attributes and gear stay each rider's own.
 //  - The reward stream (S12): cBERewardInterface's three random picks draw BXrand, the presentation's stream, which
 //    differs between machines; between the hooks career_rand(profile, 1) and (profile, 0) the career's own stream
 //    stands in for it (as the scripts' cast stream does, pc/net/race.cpp script_cast), seeded from the segment's seed
@@ -91,6 +93,15 @@ extern "C" void cBEAggressionInterface_applyAggression(void* agg, int rider1, in
 typedef char CheckRecord[sizeof(cBECharProfileDB) == kPcCtmRecordBytes ? 1 : -1];
 typedef char CheckMap[offsetof(cBECharProfileDB, mpBoltsMap) == kPcCtmBoltsMapAt ? 1 : -1];
 typedef char CheckSlots[kPcCtmSlots == kPcRaceSlots ? 1 : -1];
+// round K18: the ends of the account's part (record.cpp kAccount) and the rider's between them
+#define CTM_AT(member, offset) typedef char CheckAt_##member[offsetof(cBECharProfileDB, member) == (offset) ? 1 : -1]
+CTM_AT(mDifficulty, 0x280);         // the rider's from here,
+CTM_AT(mMoney, 0xAC4);              // the account's again,
+CTM_AT(mCharacterID, 0xBC0);        // the rider's,
+CTM_AT(mRiderBest, 0xDE4);          // the account's,
+CTM_AT(unk_F10, 0xF10);             // (unused),
+CTM_AT(mAwardsReceived, 0xF28);     // the account's,
+CTM_AT(mRewards, 0xF30);            // and to the end
 
 int PcHubScratchOwn(const unsigned char** records, const unsigned char** player);   // pc/hub/hublodge.cpp (K7)
 
@@ -236,12 +247,14 @@ const char* Where()
     return buf;
 }
 
-/** Profile @p p's records now, as a career (each +0x288 zeroed), with the loaded ext and its draws brought up. */
+/** Profile @p p's records now, as a career (each +0x288 zeroed; round K18: the ridden record's account part in every
+ *  record: one career per account), with the loaded ext and its draws brought up. */
 void Current(int p, PcCtmCareer* c)
 {
     memcpy(c->records, cBELibrary_profileLib[p], sizeof c->records);
     for (int r = 0; r < kPcCtmRecords; r++)
         memset(c->records[r] + kPcCtmBoltsMapAt, 0, 4);
+    PcCtmAccountShare(c, sCfg.character[p]);
     memcpy(c->ext, sCfg.career[p].ext, sizeof c->ext);
     c->extSize = sCfg.career[p].extSize;
     char v[16];
@@ -1115,6 +1128,7 @@ extern "C" void PcCtmBootJob(const unsigned char* profile0)
     memcpy(c.records, profile0, sizeof c.records);
     for (int r = 0; r < kPcCtmRecords; r++)
         memset(c.records[r] + kPcCtmBoltsMapAt, 0, 4);
+    PcCtmAccountShare(&c, 0);                   // round K18 (the game's init gives all ten the same: nothing changes)
     PcCtmCareerHash(&c);
     unsigned char* file = (unsigned char*)Heap((void**)&sCfg.commit, kPcCtmFileMax);
     const unsigned int n = PcCtmFileBuild(&c, 0, file);

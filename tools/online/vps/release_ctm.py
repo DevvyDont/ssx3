@@ -228,7 +228,8 @@ def store_check(label):
 
 
 def character(rows, name, ch):
-    return json.loads(rows[name][0]["summary"])["characters"][CR.CHARACTERS[ch].lower()] if name in rows else {}
+    s = json.loads(rows[name][0]["summary"]) if name in rows else None      # (round K18: the account's part, then the
+    return {**s["account"], **s["characters"][CR.CHARACTERS[ch].lower()]} if s else {}      # rider's own)
 
 
 def paused(a, b, name):

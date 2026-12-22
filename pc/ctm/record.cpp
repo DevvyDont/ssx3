@@ -163,7 +163,38 @@ int ExtOk(const char* ext, int n)
     return 1;
 }
 
+/**
+ * Round K18: a record's account part (record.h), by offset and size (include/be/bedbprofile.h). The rest is the
+ * rider's: 0x280 the difficulty, 0x288 the bolt map (0 in a file), 0x28C the gear, 0xBC0 its id, relations, attributes
+ * and uber tricks; 0xF10 and 0xF2C the game never uses. tools/online/career_rec.py has the same table (the hub's
+ * self-test compares them).
+ */
+const struct { short at, size; } kAccount[] = {
+    {0x000, 0x280},     // the first ride, the collectibles, the Big Challenges, the peaks' flags, the last station
+    {0xAC4, 0x0FC},     // the money and earnings, the places visited, the bests and medals, the highlights
+    {0xDE4, 0x12C},     // the best stats, the messages, their read bits and their groups' flags
+    {0xF28, 0x004},     // the awards received
+    {0xF30, 0x058}      // the rewards (posters .. cheat characters, songs, the playlist), the radio mode
+};
+
 } // namespace
+
+extern "C" int PcCtmAccountRange(int i, int* at)
+{
+    if (i < 0 || i >= (int)(sizeof kAccount / sizeof kAccount[0]))
+        return 0;
+    *at = kAccount[i].at;
+    return kAccount[i].size;
+}
+
+extern "C" void PcCtmAccountShare(PcCtmCareer* c, int character)
+{
+    if (character < 0 || character >= kPcCtmRecords)
+        return;
+    for (int r = 0; r < kPcCtmRecords; r++)
+        for (int i = 0, at, n; r != character && (n = PcCtmAccountRange(i, &at)) != 0; i++)
+            memcpy(c->records[r] + at, c->records[character] + at, (size_t)n);
+}
 
 extern "C" void PcCtmSha256(const void* p, unsigned int n, unsigned char out[kPcCtmHashBytes])
 {

@@ -81,6 +81,18 @@ int PcCtmFileParse(const unsigned char* file, unsigned int n, PcCtmCareer* c, Pc
 /** Builds @p c's career file with @p info's header fields (null: a career's) in @p out. @return its size */
 unsigned int PcCtmFileBuild(const PcCtmCareer* c, const PcCtmCommitInfo* info, unsigned char out[kPcCtmFileMax]);
 
+/**
+ * Round K18 (CTM3_DESIGN.md 2.2 B; CTM3_TECH.md 6.1): one career per account. A record's bytes are the account's (the
+ * wallet, the medals and bests, the peaks, the collectibles, the Big Challenges, the awards, the messages: the same in
+ * all ten records of a career) or its rider's own (the attributes, the gear, the uber tricks, the difficulty and the
+ * relations): PcCtmAccountRange lists the account's. The simulation rides the game's record as it is; the commits and
+ * the shop job put the ridden record's account part into the other nine (PcCtmAccountShare) before the career's hash,
+ * so whichever rider rides next finds it. @return range @p i's size with its start in *@p at, or 0 past the last
+ */
+int PcCtmAccountRange(int i, int* at);
+/** Round K18: record @p character's account part into @p c's other nine records (the hash is the caller's to redo). */
+void PcCtmAccountShare(PcCtmCareer* c, int character);
+
 /** The value of ext key @p key in @p c (null when absent), its length in *@p len. */
 const char* PcCtmExtGet(const PcCtmCareer* c, const char* key, int* len);
 /** Sets ext key @p key to @p value in @p c, keeping the lines in key order. @return 1, or 0 when it would not fit */

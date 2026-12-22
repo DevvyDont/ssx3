@@ -1264,8 +1264,7 @@ struct HttpBackend : public PcHubBackend {
         Item& it = push(Item::kCareer);
         PcHubCareer& c = it.u.career;
         c.known = true;
-        for (int i = 0; i < kPcHubCharacters; i++)
-            c.completion[i] = -1;
+        c.completion = -1;
         c.rider = -1;
         c.making = d.flag(root, "making");      // round K7: the career being made; the last equip order
         int eo = d.get(root, "order");
@@ -1284,16 +1283,9 @@ struct HttpBackend : public PcHubBackend {
         d.str(o, "hash", c.hash, sizeof c.hash);
         c.rider = Change(d, o, "rider");            // (null: none yet)
         c.rider = c.rider >= 0 && c.rider < kPcHubCharacters ? c.rider : -1;
-        int chars = d.get(d.get(o, "summary"), "characters");
-        for (int i = 0; i < kPcHubCharacters; i++) {
-            char name[16];
-            snprintf(name, sizeof name, "%s", PcHubCharacterName(i));
-            for (char* q = name; *q; q++)
-                *q = (char)(*q >= 'A' && *q <= 'Z' ? *q + 32 : *q);
-            int k = d.get(d.get(chars, name), "completion");
-            if (k >= 0 && d.n[k].type == Node::kNum)
-                c.completion[i] = (int)(d.n[k].num * 10.0 + 0.5);
-        }
+        int k = d.get(d.get(d.get(o, "summary"), "account"), "completion");     // (round K18: one per account)
+        if (k >= 0 && d.n[k].type == Node::kNum)
+            c.completion = (int)(d.n[k].num * 10.0 + 0.5);
     }
     /** Round K5: a CTM session (career.segment, career.session, the session calls' `session`; null: none). */
     void ctm(const Doc& d, int o)
@@ -2757,6 +2749,10 @@ struct HttpBackend : public PcHubBackend {
             snprintf(path, sizeof path, "/v1/career/session/continue");
             if (r.flag >= 0 && r.flag < 23)     // (a test's place: SSX3_HUB_TEST ctm:continue:LOC)
                 snprintf(body, sizeof body, "{\"location\":%d}", r.flag);
+            break;
+        case kPcHubReqCtmRider:             // round K18
+            snprintf(path, sizeof path, "/v1/career/session/rider");
+            snprintf(body, sizeof body, "{\"character\":%d}", r.flag);
             break;
         case kPcHubReqCtmEnd:
             method = "DELETE", hasBody = false;
