@@ -28,6 +28,11 @@
 // this screen for a race far behind the server's: its catch-up runs behind it (pc/net PcNetCoverCatchUp: SYNCING,
 // "Catching up  -  N%", the screen whole over each picture), and once the race runs at the server's present
 // the screen dissolves as at a race's start (READY, "Caught up  -  in the race"). The plate names no heat then.
+// Round K13b (online Conquer the Mountain): a career segment's panel names the place from the game's location table
+// (the stations too) with its own course picture, or no picture box when the place has none (the stations: the game's
+// own load screen shows location 0's there); a world segment has no intro, so its HUD is not drawn under the
+// crossfade (PcHubLoadGameFrame / PcHubLoadRenderTop: the UI pass off for those frames, as pc/net/dropin.cpp's held
+// frames); co-op segments leave out the solo tips that do not hold for two (the pause, the medal).
 #define SKIP_ASM 1
 #define HOST 1
 #include "pc_hook.h"
@@ -57,6 +62,10 @@ extern "C" int PcPreRaceFastForward(void);         // pc/net/prerace.cpp: a skip
 #include "../../host/plat/hostlog.h"
 
 extern tBELocationDB cBELibrary_locationDB[];
+extern "C" int cRenderToggles_m_DisableHUD;     // the debug menu's HUD toggle: cGame::render's UI pass
+
+/** Round K13b: the location table's last place (21: the fifth station; pc/ctm/world.cpp's PlaceName). */
+const int kCtmLastLocation = 21;
 
 namespace {
 
@@ -89,16 +98,24 @@ const char* const kShowoffTips[] = {
     "A trick scores only when you land it: a wipeout loses the points still in the air.",
     "Lose the connection mid-run and AUTO rides for you: your score holds until you are back.",
 };
-/** Round K5: an online Conquer the Mountain segment's (CTM3_DESIGN.md 9: a hint line). */
+/**
+ * Round K5: an online Conquer the Mountain segment's (CTM3_DESIGN.md 9: a hint line). Round K13b: no line on where the
+ * career is saved (the user's concise UI text), and a co-op segment's lists without the solo-only lines (one pause
+ * runs on in co-op, the medal is the duo's).
+ */
 const char* const kCtmTips[] = {
-    "Your career is saved on the server as you ride.",
     "Pause freezes the mountain. Transport takes you to any peak you have unlocked.",
     "Medals, flakes and Big Challenges pay cash for attributes and gear.",
 };
 const char* const kCtmEventTips[] = {
     "Three heats: your place in the final decides the medal.",
     "Your career's attributes ride with you: earn and buy more to go faster.",
-    "Your career is saved on the server at the end of the event.",
+};
+const char* const kCtmCoopTips[] = {
+    "Medals, flakes and Big Challenges pay cash for attributes and gear.",
+};
+const char* const kCtmCoopEventTips[] = {
+    "Your career's attributes ride with you: earn and buy more to go faster.",
 };
 
 const char* const kFreeRideTips[] = {
@@ -139,6 +156,7 @@ struct LoadOverlay {
     unsigned int coverUiMs;     ///< round RJ: PcUiNowMs at the cover's start
     unsigned int skewMs;        ///< round RJ: the ms the screen's clock gains on PcUiNowMs (a drawn frame's count:
                                 ///< the cover draws a picture every 33 ms, and SYNCING's sweep keeps the wall's pace)
+    bool hudOff;                ///< round K13b: cRenderToggles_m_DisableHUD set here for this frame's render
 } gLoad;
 
 /** Round LS: the crossfade's timing: the screen stays whole over the world's first frames, then dissolves. */
@@ -179,19 +197,36 @@ void EventLabel(const PcRaceDesc& d, bool heat, char* buf, int size)
         snprintf(buf + n, size - n, "  -  Heat 1 of %d", d.match.heats);
 }
 
+/** A tip list's length. */
+#define TIPS(list) (*out = (list), (int)(sizeof(list) / sizeof((list)[0])))
+
 /** Round LS: the panel's tips for the event. @return their count, @p out the list */
 int Tips(const PcRaceDesc& d, const char* const** out)
 {
     int e = Event(d);
+    if (d.ctm.on == 2)                                  // round K13b: co-op
+        return d.fr.on ? TIPS(kCtmCoopTips) : TIPS(kCtmCoopEventTips);
     if (d.ctm.on)
-        *out = d.fr.on ? kCtmTips : kCtmEventTips;     // round K5
-    else if (e == kPcHubEventFreeRide)
-        *out = kFreeRideTips;
-    else if (!PcHubEventTrick(e))
-        *out = kRaceTips;
-    else
-        *out = d.format == kPcHubFormatJam ? kJamTips : d.format == kPcHubFormatShowoff ? kShowoffTips : kTrickTips;
-    return 3;
+        return d.fr.on ? TIPS(kCtmTips) : TIPS(kCtmEventTips);     // round K5
+    if (e == kPcHubEventFreeRide)
+        return TIPS(kFreeRideTips);
+    if (!PcHubEventTrick(e))
+        return TIPS(kRaceTips);
+    return d.format == kPcHubFormatJam ? TIPS(kJamTips) : d.format == kPcHubFormatShowoff ? TIPS(kShowoffTips)
+           : TIPS(kTrickTips);
+}
+
+#undef TIPS
+
+/**
+ * Round K13b: a career segment's place: the game's location table's name (the courses, the backcountry, the five
+ * stations), or "The mountain" (pc/hub/hubctm.cpp's page says so too).
+ */
+const char* CtmPlace(const PcRaceDesc& d)
+{
+    const bool known = d.location >= 0 && d.location <= kCtmLastLocation;
+    const char* name = known ? cBELibrary_locationDB[d.location].locationName : 0;
+    return name && name[0] ? name : "The mountain";
 }
 
 bool On()
@@ -207,6 +242,8 @@ void Open()
     int n = PcRaceNumber();
     if (gLoad.race == n && n)
         return;
+    if (gLoad.hudOff)
+        cRenderToggles_m_DisableHUD = 0;    // (round K13b: a race left between the frame's update and its render)
     memset(&gLoad, 0, sizeof gLoad);
     gLoad.race = n;
     PcRaceGetDesc(&gLoad.desc);
@@ -363,17 +400,20 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     float x = p.x + pad, y = p.y + pad, art = narrow ? 196.0f : 292.0f;
     float uv[4];
     PcUiRect ar = {x, y, art, art};
-    if (PcHubUiCoursePicture(d.location, d.track.on ? d.track.engine : 0, uv)) {  // (round LU: a pack's thumbnail)
+    const bool ctm = d.ctm.on != 0;     // round K13b: a career segment: its place, never the lobby's last match
+    const bool pic = PcHubUiCoursePicture(d.location, d.track.on ? d.track.engine : 0, uv) != 0;  // (LU: a pack's)
+    if (pic) {
         PcUiShadow(ar, PcUiAlpha(0x70000000u, in), 0.0f, 10.0f);
         PcUiImage(ar, uv, PcUiAlpha(kPcUiWhite, in), 0.0f, false);
-    } else {
+    } else if (!ctm) {
         PcUiBox(ar, PcUiAlpha(0xFFB0805Au, in), PcUiAlpha(0xFF50301Au, in), true, 0.0f, PcUiAlpha(0xFFFEFBF4u, in),
                 3.0f);
     }
+    const bool box = pic || !ctm;       // round K13b: a career place with no picture: the text takes its room
     const PcHubMatch& m = PcHubGetMatch();
-    bool hub = m.known && PcHubEnabled() && !PcReplayViewOn();  // (round RW: a replay's course, not the lobby's match)
-    const char* track = hub && m.track.title[0] ? m.track.title : PcHubLoadTrackName(d);
-    float tx = x + art + (narrow ? 16.0f : 24.0f), tw = p.x + p.w - pad - tx, ty = y + 4.0f;
+    bool hub = m.known && PcHubEnabled() && !PcReplayViewOn() && !ctm;  // (round RW: a replay's course, not the match)
+    const char* track = ctm ? CtmPlace(d) : hub && m.track.title[0] ? m.track.title : PcHubLoadTrackName(d);
+    float tx = box ? x + art + (narrow ? 16.0f : 24.0f) : x, tw = p.x + p.w - pad - tx, ty = y + 4.0f;
     const char* pack = (hub ? m.track.pack >= 0 : d.track.on != 0) ? "Track Packs" : "SSX 3";
     float cw = PcUiTextWidth(17.0f, pack) + 20.0f;
     PcUiRect chip = {tx, ty, cw, 28.0f};
@@ -387,9 +427,9 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
         size_t ml = strlen(mode);
         snprintf(mode + ml, sizeof mode - ml, "  -  stats maxed");
     }
-    PcUiTextWrap(tx, ty, tw, narrow ? 20.0f : 23.0f, PcUiAlpha(0xFFF2E6CFu, in), mode, 0);
-    // the facts: riders, the server
-    float fy = y + art + 16.0f, fw = (p.w - 2.0f * pad - 8.0f) * 0.5f;
+    ty += PcUiTextWrap(tx, ty, tw, narrow ? 20.0f : 23.0f, PcUiAlpha(0xFFF2E6CFu, in), mode, 0);
+    // the facts: riders, the server (round K13b: under the text when there is no picture)
+    float fy = box ? y + art + 16.0f : ty + 24.0f, fw = (p.w - 2.0f * pad - 8.0f) * 0.5f;
     char v[64];
     int aiCount = d.riders - d.humans;
     PcUiRect f1 = {x, fy, fw, 62.0f}, f2 = {x + fw + 8.0f, fy, fw, 62.0f};
@@ -409,7 +449,8 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     // round LS: the race server's region (the hub's status names it: "Alpha"; the match's own name before that) and
     // this client's measured round trip to it (the race connection's), not the match's placeholder ping
     const PcHubStatus& hs = PcHubGetStatus();
-    const char* region = hub && hs.known && hs.region[0] ? hs.region : hub && m.server[0] ? m.server : "Dedicated";
+    const bool status = (hub || ctm) && PcHubEnabled() && hs.known && hs.region[0];  // (round K13b: a career's too)
+    const char* region = status ? hs.region : hub && m.server[0] ? m.server : "Dedicated";
     int ping = gLoad.local >= 0 && gLoad.local < kPcRaceSlots ? gLoad.ping[gLoad.local] : -1;  // (none: a spectator)
     if (replay)
         snprintf(v, sizeof v, "%s", code);
@@ -774,10 +815,22 @@ extern "C" void PcHubLoadGameFrame(struct cGame* game)
 {
     if (gLoad.cross == 1 && game)
         game->FadeTimer = 0.0f;         // the race's fade from black: the loading screen covers its first frames
+    // round K13b: a career world segment has no intro: its HUD (the speed, the cash, the boost meter) would show
+    // through the dissolve, so this frame's render draws no UI pass while the screen covers it (PcHubLoadRenderTop
+    // puts the toggle back). Presentation only, as pc/net/dropin.cpp's held frames; a debug menu's own toggle stays.
+    if ((gLoad.cross == 1 || gLoad.cross == 2) && game && gLoad.desc.ctm.on && gLoad.desc.fr.on
+        && !cRenderToggles_m_DisableHUD) {
+        cRenderToggles_m_DisableHUD = 1;
+        gLoad.hudOff = true;
+    }
 }
 
 extern "C" void PcHubLoadRenderTop(struct cGame* game)
 {
+    if (gLoad.hudOff) {                 // round K13b: the UI pass was off for this render (PcHubLoadGameFrame)
+        cRenderToggles_m_DisableHUD = 0;
+        gLoad.hudOff = false;
+    }
     if (!gLoad.cross || gLoad.cross == 3 || !game)
         return;
     unsigned long long now = PlatNetNowNs();

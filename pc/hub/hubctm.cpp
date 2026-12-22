@@ -576,7 +576,7 @@ void PcHubCtmCard(const PcUiRect& r, const PcHubCtmRider* rider, int character, 
     if (rider) {
         snprintf(line, sizeof line, "$%d", rider->money);
         PcUiText(tx, ty + 60.0f, 34.0f, PcUiAlpha(kPcUiLime, a), line, kPcUiBold);
-        snprintf(line, sizeof line, "%d collectibles", rider->collectibles);
+        snprintf(line, sizeof line, "%d collectible%s", rider->collectibles, rider->collectibles == 1 ? "" : "s");
         PcUiText(tx, ty + 104.0f, 24.0f, PcUiAlpha(kPcUiSoft, a), line, 0);
     } else {
         PcUiText(tx, ty + 60.0f, 26.0f, PcUiAlpha(kPcUiMuted, a), "New career", 0);
@@ -616,7 +616,7 @@ void PcHubCtmStrip(const PcUiRect& r, const PcHubCtmRider* rider, const char* ou
     if (rider) {
         snprintf(line, sizeof line, "$%d", rider->money);
         float w = PcUiText(x, y, 30.0f, PcUiAlpha(kPcUiLime, a), line, kPcUiBold);
-        snprintf(line, sizeof line, "%d collectibles", rider->collectibles);
+        snprintf(line, sizeof line, "%d collectible%s", rider->collectibles, rider->collectibles == 1 ? "" : "s");
         w += PcUiText(x + w + 28.0f, y + 6.0f, 22.0f, PcUiAlpha(kPcUiSoft, a), line, 0) + 28.0f;
         int race = 0, trick = 0;
         for (int p = 0; p < 3; p++)
