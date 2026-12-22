@@ -102,6 +102,8 @@ enum { kPcCtmCoopResultRace = 0, kPcCtmCoopResultFreestyle, kPcCtmCoopResultRiva
 int PcCtmEventCoopResult(struct PcCtmCoopResult* out);
 /** Round K16 (after an event's end): whether it gave a rider of this machine's career segment a medal. */
 int PcCtmEventGaveMedal(void);
+/** Round K16: rider @p i's place in the game's tables, from 1; 0: none set (a career's peak run without a medal). */
+int PcCtmEventPlace(int i);
 /** The event page of the rollback set (its heats' results, the outcome); empty when off. */
 void PcCtmEventRollRange(unsigned int* lo, unsigned int* hi);
 /** The event page's words for the state hash (PcCtmSimHash). */

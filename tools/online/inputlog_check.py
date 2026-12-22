@@ -86,6 +86,7 @@ STANDING_RE = re.compile(r"(\d+): place (\d+), score (-?\d+)( \(did not finish\)
 FORMAT_RE = re.compile(r"format (?:showoff|jam): event (\w+), location (\d+), outcome (\w+), winner (-?\d+)(.*)")
 FORMAT_ROW_RE = re.compile(r"; (\d+): score (-?\d+), dnf (\d), auto (\d)")
 TIME_EVENTS = ("race", "peakrace")  # the boards of a finish time (hub_stub.py's)
+CTM_DNF_TICKS = 360000              # a career run out of its clock (hub_stub.py's)
 # round K8: a career event's heats (pc/ctm/event.cpp; hub_stub.py ctm_event_heats reads the same lines) and the end
 # commit a re-run writes (pc/ctm/ctm.cpp), compared with the career store's (career_commits, kind 'segment')
 CTM_HEAT_RE = re.compile(r"\[ctm\] event heat (\d+) \(segment heat (\d+)\) over at race tick (\d+): place (\d+), "
@@ -298,11 +299,11 @@ def rerun(a, log_path, head, desc, out):
     return text, time.time() - t0
 
 
-def rerun_results(text):
+def rerun_results(text, timed=True):
     """The re-run's lines: crossings [(heat, slot, tick, bot)]; heats {heat: {slot: (place, value, dnf)}} in the
     board's units (time: ms on the game's clock; score: points), or for one heat {1: {slot: (place, score, finished,
     the format line's (score, dnf) or None)}} (single_heat makes the values); single; the hash summary; the first
-    difference."""
+    difference. TIMED False: a career's points event, whose heats' "time" is its points (as hub_stub.py's)."""
     heat, crossings, heats, ctm, first = 1, [], {}, False, 0
     for line in text.splitlines():
         m = RESTART_RE.search(line)
@@ -325,11 +326,13 @@ def rerun_results(text):
         m = CTM_HEAT_RE.search(line)    # round K8: a career event's heat (each segment heat its own, as the hub's)
         if m:                           # (round K3d: a Freestyle event's scores, as hub_stub.py ctm_event_heats)
             def val(kind, v):
-                return (v if v >= 0 else -1, int(v < 0)) if kind in ("s", "score") else \
-                    (v * 1000 // 60 if v > 0 else -1, int(v <= 0))
-            rows = {int(s): (int(p),) + val(k, int(t)) for s, _, p, k, t in CTM_RIDER_RE.findall(m.group(9))}
+                if kind in ("s", "score"):
+                    return (v if v >= 0 else -1, int(v < 0))
+                gone = v <= 0 or (timed and v >= CTM_DNF_TICKS)
+                return (-1 if gone else v * 1000 // 60 if timed else v, int(gone))
+            rows = {int(s): (int(p) or None,) + val(k, int(t)) for s, _, p, k, t in CTM_RIDER_RE.findall(m.group(9))}
             if 0 in rows:
-                rows[0] = (int(m.group(4)),) + val(m.group(5), int(m.group(6)))
+                rows[0] = (int(m.group(4)) or None,) + val(m.group(5), int(m.group(6)))
             heats[int(m.group(2))] = rows
             ctm = True
     if not heats:                       # one heat: the standings, and a trick format's own line
@@ -536,7 +539,7 @@ def check(a):
     finally:
         if not a.out and not a.keep:
             shutil.rmtree(out, ignore_errors=True)
-    crossings, heats, single, (compared, differ, last), bad, kind = rerun_results(text)
+    crossings, heats, single, (compared, differ, last), bad, kind = rerun_results(text, timed is not False)
     # round RH1: a Track Packs course of an earlier conversion, re-run on one that re-runs its races identically (the
     # pack manifest's "replays": convert_pack.py REPLAYS_KEPT)
     kept = re.search(r"\[replay\] the race's imported track (\S+): this conversion \((\w+)\) re-runs the races of the "

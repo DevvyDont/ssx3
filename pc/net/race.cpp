@@ -91,6 +91,7 @@
 #include "watchsound.h"
 #include "../ctm/coophud.h"
 #include "../ctm/coopmission.h"
+#include "../ctm/event.h"
 #include "../ctm/world.h"
 
 extern "C" int PcFreeCamHold(struct cGame* game);             // pc/freecam.cpp (round FCAM: the freeze)
@@ -2674,7 +2675,7 @@ void LogStandings(const cGame* game)
     int n = 0, riders = game && game->AI ? game->AI->NumberOfRidersAllocated : 0;
     for (int i = 0; i < riders && i < kPcRaceSlots && n < (int)sizeof line - 60; i++)
         n += snprintf(line + n, sizeof line - n, "%s%d: place %d, score %u%s", i ? "; " : "", i,
-                      cGameModeMan_iRanking[i] + 1, cGameModeMan::uiFinalScores[i],
+                      PcCtmEventPlace(i), cGameModeMan::uiFinalScores[i],
                       cGameModeMan::bDidNotFinish[i] ? " (did not finish)" : "");
     HostLog("race", "race %d standings (rider: place, final score): %s", s.races, n ? line : "none");
     // round H3: each rider's character (the AI riders' are the game's pick at the load): the service's results

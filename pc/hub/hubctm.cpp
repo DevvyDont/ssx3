@@ -534,8 +534,8 @@ const char* PcHubCtmPlaceName(int location)
 const char* PcHubCtmEventName(int location, int event)
 {
     static const char* const kBackcountry[8] = {"Rival Race", "Rival Freestyle", "Peak 1 Race", "Peak 2 Race",
-                                                "All Peaks Race", "Peak 1 Freestyle", "Peak 2 Freestyle",
-                                                "All Peaks Freestyle"};
+                                                "All Peak Race", "Peak 1 Freestyle", "Peak 2 Freestyle",
+                                                "All Peak Freestyle"};
     if (event >= 4 && event <= 11)
         return kBackcountry[event - 4];
     return location >= 5 && location <= 7 ? "Slopestyle" : location >= 8 && location <= 10 ? "Big Air"

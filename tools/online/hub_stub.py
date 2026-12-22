@@ -6230,7 +6230,7 @@ def replay_json(got, viewer=None, build=""):
         else:
             (name, deleted), ai = rider_shown(r["account_id"], r["name_at_time"]), False
         rows.append({"slot": r["slot"], "name": name, "deleted": deleted, "ai": ai, "character": ch,
-                     "character_name": NAMES[ch] if 0 <= ch < len(NAMES) else "", "place": r["place"],
+                     "character_name": NAMES[ch] if 0 <= ch < len(NAMES) else "", "place": r["place"] or 0,
                      "value": replay_value(ev, r), "finished": bool(r["finished"]), "dnf": bool(r["dnf"]),
                      "auto": bool(r["auto"]), "you": viewer is not None and r["account_id"] == viewer})
     return {"code": rp["code"], "run_key": rp["run_key"], "track": track_json(race),
@@ -21121,7 +21121,8 @@ def ctm_event_heats(text, timed=True):
     the heat's ticks (round VF's rule, as Race.heat_results); -1 no crossing seen. Round K3d: a Freestyle event's line
     says "score S" and its riders "sS" (slots 1-5 the handler's simulated scores): the value the points, -1 (a
     did-not-finish: the time ran out) none. Round K3e: TIMED False (a points event: rival points, a points run) keeps
-    a "time" as the score (the handler's final score); a timed run at CTM_DNF_TICKS ran out of its clock."""
+    a "time" as the score (the handler's final score); a timed run at CTM_DNF_TICKS ran out of its clock. Round K16:
+    place 0 (a peak run without a medal: the handler ranks nobody) is no place (None: no win, podium or XP for one)."""
     cross = [(int(s), int(t), who == "the bot") for s, t, who in CROSS_RE.findall(text)]
     out, prev = [], -1
 
@@ -21136,10 +21137,10 @@ def ctm_event_heats(text, timed=True):
         for s, ch, place, kind, t in CTM_EVENT_RIDER_RE.findall(m.group(9)):
             s, t = int(s), int(t)
             c = [bot for cs, ct, bot in cross if cs == s and prev < ct <= end + 1]
-            slots[s] = dict({"place": int(place), "auto": int(c[-1]) if c else -1, "character": int(ch)},
+            slots[s] = dict({"place": int(place) or None, "auto": int(c[-1]) if c else -1, "character": int(ch)},
                             **value(kind, t))
         if 0 in slots:                          # (the human's own time, as the line's head says)
-            slots[0].update(place=int(m.group(4)), **value(m.group(5), int(m.group(6))))
+            slots[0].update(place=int(m.group(4)) or None, **value(m.group(5), int(m.group(6))))
         out.append((int(m.group(2)), slots))
         prev = end + 1
     return out
@@ -22843,11 +22844,11 @@ def race_rider_json(r, heats=None, runs=None):
         name, deleted = rider_shown(r["account_id"], r["name_at_time"])
         then = DELETED_RIDER if deleted else (r["name_at_time"] or name)
     out = {"slot": r["slot"], "ai": r["account_id"] is None, "name": name, "name_at_time": then, "deleted": deleted,
-           "character": ch, "character_name": NAMES[ch] if 0 <= ch < len(NAMES) else "", "place": r["place"],
+           "character": ch, "character_name": NAMES[ch] if 0 <= ch < len(NAMES) else "", "place": r["place"] or 0,
            "finished": bool(r["finished"]), "dnf": bool(r["dnf"]), "auto": bool(r["auto"]), "time_ms": r["time_ms"],
            "score": r["score"], "match_total": r["match_total"]}
     if heats is not None:
-        out["heats"] = [{"heat": h["heat"], "place": h["place"], "value": h["value"], "dnf": bool(h["dnf"]),
+        out["heats"] = [{"heat": h["heat"], "place": h["place"] or 0, "value": h["value"], "dnf": bool(h["dnf"]),
                          "auto": h["auto"] == 1} for h in heats if h["slot"] == r["slot"]]
     if runs is not None:
         out["runs"] = [{"run_id": x["id"], "heat": x["heat"], "value": x["value"]} for x in runs
@@ -25608,6 +25609,10 @@ def ctm_peak_self_test():
     check("a timed event's heats in ms", ctm_event_heats(text)[0][1][0]["value"] == 54321 * 1000 // 60)
     h = ctm_event_heats(text.replace("time 54321", "time 360000").replace("t54321", "t360000"))
     check("a run out of its clock: no time", h[0][1][0]["dnf"] == 1 and h[0][1][0]["value"] == -1)
+    h = ctm_event_heats("[ctm] event heat 1 (segment heat 1) over at race tick 48035: place 0, time 42000; next heat "
+                        "1; out of heats; riders 0: c4 p0 t42000; 1: c3 p0 t360000\n")
+    check("K16: a peak run without a medal has no place, for either rider (no win, podium or XP bonus for one)",
+          [(v["place"], v["dnf"]) for _, v in sorted(h[0][1].items())] == [(None, 0), (None, 1)])
     for ev, loc, bid in ((4, 14, "race-abc1"), (5, 15, "bcjam-dbc2"), (6, 14, "peakrace-abc1"),
                          (8, 16, "peakrace-ebc3"), (10, 15, "peakjam-dbc2")):
         check(f"event {ev}'s board {bid}", f"{CTM_PEAK_EVENTS[ev][0]}-{LOCATION_CODES[loc].lower()}" == bid

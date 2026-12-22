@@ -383,7 +383,8 @@ void Panel(const PcUiRect& p, float in)
     // after the first one it usually comes in after this screen has left, so the match's vote says so too)
     bool voted = m.known && m.ballot.known && m.id == PcHubGetRace().raceId;
     if (gRet.step == kShown || !gRet.back)
-        gRet.back = gRet.replay ? PcHubWatchBackText() : gRet.desc.ctm.on ? "Back to the mountain"
+        gRet.back = gRet.replay ? PcHubWatchBackText() : gRet.desc.ctm.on && PcCtmRunMissed() ? "The run again"
+                    : gRet.desc.ctm.on ? "Back to the mountain"
                     : !PcHubRaceReturning() ? "Back to the menus"
                     : PcHubGetLobby().state != kPcHubLobbyNone || voted ? "Back to the lobby" : "Back to the hub";
     float bs = narrow ? 44.0f : 52.0f;

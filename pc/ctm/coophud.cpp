@@ -147,6 +147,7 @@ struct HCfg {
 } sH;
 PcCtmCoopResult sEnd;           ///< the last co-op event's end on this machine (EndLines; PcCtmCoopEndSummary)
 int sEndValid;                  ///< sEnd holds it (cleared at the next segment's load)
+int sRunMissed;                 ///< round K16: the event ended was a peak run without a medal: the run again
 int sSoloMedal = -1;            ///< round K16: a solo career event's medal (the awards' list clears the game's)
 tUserAwardsData sEndAwards;     ///< round K16: the partner's awards log then (the host's is the game's own)
 
@@ -715,6 +716,7 @@ extern char str_kT_OVRCongratulationsGold[], str_kT_OVRCongratulationsSilver[], 
 extern cBEUserAwards cBELibrary_userAwards;
 extern "C" int cOVStateManager_getResultsOverlay(int currentGameEvent, int currentHeat);
 extern "C" void PcCtmRunPlaces(void);                   // (below)
+static int CareerRun(PcRaceDesc* d);
 
 namespace {
 
@@ -756,6 +758,8 @@ extern "C" void PcHook_career_rewards(int kind, int heat, int* state)
     if (!log || PcNetIsServer())
         return;
     sSoloMedal = medal;
+    PcRaceDesc d;
+    sRunMissed = CareerRun(&d) && !MedalWord(medal);
     PcCtmRunPlaces();                       // (no podium came before: the results' places)
     const int n = log->getTotalNumAwards();
     *state = n > 0 || cash != 0 ? kOVSTATE_REWARDS : cOVStateManager_getResultsOverlay(kind, heat);
@@ -772,6 +776,11 @@ extern "C" void PcHook_career_rewards_list(void** log, int* cash, int* medal, in
         return;
     *log = const_cast<cBEUserAwards*>(own);
     *cash = c, *medal = m, *rider = r;
+}
+
+extern "C" int PcCtmRunMissed(void)
+{
+    return sRunMissed;
 }
 
 extern "C" int PcCtmCoopResultsDuo(void)
@@ -979,6 +988,7 @@ extern "C" void PcCtmDistanceText(float units, char* out, int size)
 extern "C" void PcCtmCoopHudBegin(const struct PcRaceDesc* d)
 {
     sEndValid = 0;
+    sRunMissed = 0;
     if (!sH.prevRead) {
         sH.prevRead = 1;
         const char* e = getenv("SSX3_CTM_PREV");

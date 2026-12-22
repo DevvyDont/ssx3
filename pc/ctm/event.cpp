@@ -598,6 +598,16 @@ extern "C" int PcCtmEventHeat(void)
     return sCfg.on && PcRaceActive() ? sSim.run : 0;
 }
 
+/**
+ * Rider @p i's place, from 1; 0: none. Round K16: a peak run under its goal ranks nobody: the places keep the 9s they
+ * are cleared to, and the hub's records took 151587082 (0x09090909 + 1) from the server's line.
+ */
+extern "C" int PcCtmEventPlace(int i)
+{
+    const int place = cGameModeMan_iRanking[i] + 1;
+    return place >= 1 && place <= kRaceRiders ? place : 0;
+}
+
 extern "C" void PcCtmEventTickEnd(struct cGame* game)
 {
     if (!sCfg.on || !game || !game->AI || sSim.endTick >= 0)
@@ -611,14 +621,14 @@ extern "C" void PcCtmEventTickEnd(struct cGame* game)
     Run& r = sSim.runs[sSim.run - 1];
     r.heat = gm->iHeatNum;
     r.next = gm->iNextHeat;
-    r.place = cGameModeMan_iRanking[kHumanRider] + 1;
+    r.place = PcCtmEventPlace(kHumanRider);
     r.time = (int)cGameModeMan::uiFinalScores[kHumanRider];    // (round K3d: a Freestyle event's score, below)
     r.done = Decided();
     const int lost = !r.done && LostFinal();                    // round K14: a lost final ends the event (offline's)
     r.endTick = tick;
     if (sSim.coop) {                                            // round K11: the partner (its medal: the lock's)
         CoopRun& c = sSim.coopRuns[sSim.run - 1];
-        c.place1 = cGameModeMan_iRanking[kPartner] + 1;
+        c.place1 = PcCtmEventPlace(kPartner);
         c.time1 = (int)cGameModeMan::uiFinalScores[kPartner];
         int duo, p0, p1;
         if (PcCtmTrickCoopHeat(&c.place1, &c.time1)) {          // round K11b: Freestyle: the duo's place, own score
@@ -662,7 +672,7 @@ extern "C" void PcCtmEventTickEnd(struct cGame* game)
     for (int i = 0; i < game->AI->NumberOfRidersAllocated && i < racing && n < (int)sizeof who - 32; i++) {
         const cRider* rd = game->AI->Riders[i];
         n += snprintf(who + n, sizeof who - (size_t)n, "%s%d: c%d p%d t%u", i ? "; " : "", i,
-                      rd ? (int)cBELibrary_getCharacterID(rd->mAIIndex) : -1, cGameModeMan_iRanking[i] + 1,
+                      rd ? (int)cBELibrary_getCharacterID(rd->mAIIndex) : -1, PcCtmEventPlace(i),
                       cGameModeMan::uiFinalScores[i]);
     }
     HostLog("ctm", "event heat %d (segment heat %d) over at race tick %d: place %d, time %d; next heat %d; %s; "

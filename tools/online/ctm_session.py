@@ -443,6 +443,17 @@ class Run:
             db.close()
         return out
 
+    def record_places(self, seg):
+        """Event segment SEG's human riders in the hub's records, once there: [(slot, place, ms, score, dnf)]."""
+        def read():
+            db = sqlite3.connect(f"file:{self.out / 'hub' / 'results.db'}?mode=ro", uri=True)
+            try:
+                return db.execute("SELECT slot, place, time_ms, score, dnf FROM race_riders WHERE run_key = ? AND "
+                                  "account_id IS NOT NULL ORDER BY slot", (os.path.basename(seg["dir"]),)).fetchall()
+            finally:
+                db.close()
+        return self.until(read, 30, 0.5) or []
+
     def names(self):
         try:
             st = json.loads((self.out / "hub" / "state.json").read_text())
@@ -556,7 +567,7 @@ class Run:
                 rows += [(c.name, c.pid or 0, c.dir) for c in (self.a1, self.b1) if not self.a.windows]
                 for who, pid, d in rows:
                     m = of(pid)
-                    self.usage.append((time.monotonic() - T0, who, m))
+                    self.usage.append((time.monotonic() - T0, who, m, int(t.split(",")[2])))
                     out.write(f"{t},{who},{m[0]:.1f},{m[1]:.1f},{m[2]},{m[3]},{size(d):.1f}\n")
                 out.flush()
 
@@ -1189,17 +1200,24 @@ def cruise(r):
 
 
 def usage(r):
-    """The memory, handles and disk of the hub, the servers and the games over the session (DIR/usage.csv)."""
+    """The memory, handles and disk of the hub, the servers and the games over the session (DIR/usage.csv). A ride's
+    rollback points hold every page it wrote (67 -> 149 MB over the All Peaks run's half hour), and the game keeps the
+    size of its longest ride; so a game's leak shows between the segments, where the last third has to be flat."""
     for who in ("hub", r.a1.name, r.b1.name):
-        us = [(t, m) for t, w, m in r.usage if w == who and m[0]]
+        us = [(t, m) for t, w, m, _ in r.usage if w == who and m[0]]
         if len(us) < 6:
             continue
         k = len(us) // 3                        # (the first third's highest against the last third's: a leak rises)
         a, b = max(m[1] for _, m in us[:k]), max(m[1] for _, m in us[-k:])
         fa, fb = max(m[2] for _, m in us[:k]), max(m[2] for _, m in us[-k:])
-        hours = (us[-1][0] - us[0][0]) / 3600
-        r.step(f"{who}'s memory and handles hold", b - a < 60 and fb - fa < 20,
-               f"private {a:.0f} -> {b:.0f} MB, files {fa} -> {fb} over {hours:.1f} h")
+        hours, ok, text = (us[-1][0] - us[0][0]) / 3600, b - a < 60, ""
+        if who != "hub":
+            low = [m[1] for _, w, m, tick in r.usage if w == who and m[0] and tick <= 0]
+            low = low[-max(2, len(low) // 3):]
+            ok = max(low, default=0) - min(low, default=0) < 30
+            text = f"; between the segments {min(low, default=0):.0f} to {max(low, default=0):.0f} MB in the last third"
+        r.step(f"{who}'s memory and handles hold", ok and fb - fa < 20,
+               f"private {a:.0f} -> {b:.0f} MB at most, files {fa} -> {fb} over {hours:.1f} h{text}")
     size = sum(f.stat().st_size for f in (r.out / "hub").rglob("*") if f.is_file()) / 1e6
     logs = sum(f.stat().st_size for c in (r.a1, r.b1) for f in c.dir.glob("log*.txt")) / 1e6
     r.note(f"  the hub's folder {size:.0f} MB, the two games' logs {logs:.1f} MB")
@@ -1616,14 +1634,23 @@ def duel(r):
             m for v in got.values() for m in v.values()) in (["gold", "silver"], ["platinum", "silver"]), str(got))
 
 
-def lostrun(r):
+def clock(r):
+    """A peak run one player never finishes: the clock (Peak 1 Race: 13:20) ends it for both, no medal, no places; then
+    as lostrun."""
+    lostrun(r, 6, 1)
+
+
+def lostrun(r, event=9, stand=0):
     """A peak run that misses its goal: no medal, the run again from the top; one player's Quit there goes back to the
     mountain for both."""
     a, b = r.a1, r.b1
     before = {c.name: r.summary(c.name) for c in (a, b)}
-    seg = go(r, a, 14, 9)                       # (Peak 1 Freestyle: the autopilots score too little)
+    seg = go(r, a, 14, event)                   # (Peak 1 Freestyle: the autopilots score too little)
     if not seg:
         return
+    if stand:
+        r.until(lambda: r.ticks() > 1200, 60, 0.5)
+        b.send("auto 0")                        # (the partner's autopilot lets go: it stands where it stops)
     log = r.server_log()
     over = r.until(lambda: log.find(r"\[ctm\] event over: (.*)") or not r.running(seg), 1300, 0.5)
     text = over.group(1) if hasattr(over, "group") else "no end line"
@@ -1634,6 +1661,13 @@ def lostrun(r):
             c.shot(f"lostrun_end{k}")
     for c in (a, b):
         c.send("press cross.none.cross.none.cross 40")
+    for c in (a, b):
+        r.until(lambda c=c: c.log.find(r"back to the menus: the front end is loaded"), 45, 0.1)
+        c.shot("lostrun_results")
+    rows = r.record_places(seg)
+    r.step("the records: no place for either rider", rows and all(x[1] is None for x in rows), str(rows))
+    if stand:
+        b.send("auto 1")
     nxt = r.next_segment(seg, 90)
     r.step("the run again from the top, for both", nxt and nxt["kind"] == "event" and nxt["riders"] == 2
            and r.ridden(nxt), str(nxt and (nxt["kind"], nxt["location"])))
@@ -1879,7 +1913,8 @@ def hold(r):
 
 
 SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challenges, race, race2, slopestyle, bigair,
-                                     superpipe, rival, run, lodge, session, pause, cruise, usage, solo_start, dropin,
+                                     superpipe, rival, run, clock, lodge, session, pause, cruise, usage, solo_start,
+                                     dropin,
                                      killed, loss7, loss10, loss120, eventloss, quits, crash, hubstop, hubkill, finish,
                                      records, release, locked2, peak1race, peak1free, peak2race, peak2free, peak3race,
                                      peak3free, spend, stations, duel, lostrun, conquered, third, lobbycrash, firstride,

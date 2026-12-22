@@ -58,6 +58,9 @@ int PcCtmOutfitText(const unsigned char* rec, int character, char* out, int size
  */
 int PcCtmCoopEndSummary(char* duo, int duoSize, int place[2], char medal[2][16], unsigned int cash[2]);
 
+/** Round K16: the career event just ended was a peak run without a medal: the hub starts it again from the top. */
+int PcCtmRunMissed(void);
+
 /** Distance @p units (world units: centimetres) in the game's units (its metric option): "350 m", "0.4 mi". */
 void PcCtmDistanceText(float units, char* out, int size);
 

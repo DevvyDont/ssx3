@@ -1176,7 +1176,7 @@ extern "C" void PcNetMarathonLogResults(const struct cGame* game, int race)
         int d;
         const unsigned int v = ResultOf(r, &d);
         n += snprintf(line + n, sizeof line - (size_t)n, "; %d: %s %u, dnf %d, place %d, location %d", r,
-                      Points() ? "points" : "ticks", d ? 0u : v, d, cGameModeMan_iRanking[r] + 1, sSim.attached[r]);
+                      Points() ? "points" : "ticks", d ? 0u : v, d, PcCtmEventPlace(r), sSim.attached[r]);
     }
     HostLog("race", "race %d marathon: event %d, location %d, %d path switches%s", race, sCfg.event, sCfg.location,
             sSim.switches, line);
