@@ -712,6 +712,7 @@ proves the trusted pipeline end to end; co-op builds on it.
 | K13 | **Done (2026-12-21):** the co-op presentation, drawing only (fork pc/ctm/coophud.cpp, new; pc/net/spectate.cpp; pc/hub/hubload.cpp, hubctm.cpp; the texts in coop.cpp, coopmission.cpp, world.cpp; event.cpp's `PcCtmEventCoopResult`): **the partner's marker** (its nametag near; beyond the tags' 140 m in the picture its name and distance over the rider; off the picture "< P2  320 FT" under the top's middle towards its side, "Lodge" / "Away" for a parked partner, the game's units; the map's partner line is not built: TODO.md (private notes)); **notices** in the HUD message box's style (its font and backdrop) in a narrow column at the left under the collectibles: the partner's collectible, Big Challenge (on it, complete, ended), medal, joined / left / is back / riding with, dropped, in the lodge; each from its race tick once confirmed online (a rollback's undone one never shows), 3 s, two at once; K9-K12's placeholder alerts and cards replaced (the gate ask, the Transport vote (its proposer's wait, declined, did not answer) and the Big Challenge offer and retry cards in that column with the pad's Cross and Triangle pictures); **the two-player loading screen** (both riders' cards: name, character, the load or READY, money, collectibles, medals, the outfit's items, the 7 attributes as pips of 11; the place in the middle; the load waits for both as K12's); **results for two** (a heat's card from its confirmed end into the next heat's countdown: the heat, the duo's place and points, both riders' places, what comes next; the event's end: the duo's medal and each career's place, medal and cash, on the HUD after the last heat and on the results screen after the race, any event kind: K11's numbers). No message, hash or commit changes | frame dumps on both hosts at 16:9 and 4:3; hashes and commits unchanged against fork main (~/ssx-scratch-backup/k13/final/REPORT.md) |
 | K13b | **Done (2026-12-21):** the loading screen's polish (fork pc/hub/hubload.cpp, hubctm.cpp): a career segment's panel names its place from the game's location table (the stations too: "Green Base Station", not "Track"; never the lobby's last match) with its own course picture, or no picture box where the place has none (the five stations: the game's own load screen shows location 0's there), the text taking the room; a world segment's HUD (and the radio's song card) is not drawn under the screen's dissolve into the ride (the UI pass off for those frames, as pc/net/dropin.cpp's held frames); no tip about the career being saved on the server (concise UI text) and co-op segments without the solo-only tips (the pause, the medal); "1 collectible". The partner on the pause map: not built (TODO.md (private notes): not small) | Linux frames before and after (4:3: the software back end has no other shape); Windows 16:9 and 4:3 before only (Defender quarantined the K13b dev exe); hashes and commits unchanged against K13 (~/ssx-scratch-backup/k13b/final/REPORT.md) |
 | K14 | **Done (2026-12-21):** polish (fork pc/ctm/event.cpp, world.cpp, pc/net/marathon.cpp, freeride.cpp, pause.cpp; one `PC_HOOK` line in src/fe/ovstatemap.cpp; tools/online/hub_stub.py; HUB.md 87): **the partner's messages** in its own record: the co-op ranking runs the partner's processRiderRanking as rider 0 (the race table's slots 0 and the partner's swapped around the call, `PartnerAsRiderZero`), so its rival challenges, result and foreshadow messages, message flags, the rival locks and the played checks are its own (K11's Races and K11b's kinds alike); **every location's paths** in a world segment (Marathon's per-location path systems, MR, in a "world" mode: each rider rides the system of the location it rides, rider 0's between the riders' passes, as the offline swap) and **Session points** per rider (the pause menu's Session as offline; the map's Yes a career command stamped at a tick, that rider put at the point of its location's paths, its challenge failed; no partial restart); **a lost final ends the event** as offline (Races and Freestyle, solo and the duo's: no medal, back to the mountain; the next entry starts at heat 1); **`bFirstTimeWorldCircuit`** from the record (cleared at a location change, per rider, at a Transport to another location or a backcountry, and at an event's end, as the offline SectionLoad and PostEvent states; the hub's first segment at Happiness for a first-time character, as fereal.cpp) | each against the offline rules from the same record where they apply (the records with career_rec); loopbacks with scripted input 0 bad hashes; inputlog_check MATCH; Windows = Linux; the hub's self-test: ~/ssx-scratch-backup/k14/final/REPORT.md |
+| K14b | **Done (2026-12-22):** what K14 left unproven: its inputlog_check MISMATCH was the score knob, not the game (the re-run drops the caller's `SSX3_*`): a log now names the test knobs that change its race (`test` line; fork pc/net/inputlog.cpp, netgame.cpp `kTestKnobs`) and inputlog_check refuses it unless `--test-knobs` sets them; knob-free logs of the four event kinds (solo and co-op, Race and Freestyle) MATCH; a Race's lost final ends the event as offline's, solo and co-op, with the hub's next segment; the co-op Race's messages per record; Windows = Linux for co-op events and a co-op world with a Session point; what draws the presentation stream differently between two runs (harmless); a solo Session point's log text (K14b's notes) | the checks themselves: ~/ssx-scratch-backup/k14b/final/REPORT.md |
 
 - **K1's notes for K2 on** (fork pc/ctm/ctm.cpp; tests in the report):
   - Built: `PC_HOOK`s `career_rand` (cBERewardInterface's three draws), `career_save` / `career_load`
@@ -1441,14 +1442,64 @@ proves the trusted pipeline end to end; co-op builds on it.
   - The lost final: `kPcCtmEventLost`; the event's end commit's log line says so (lost,
     no medal, the world next); the hub routes it as any event's end (the course's bottom). Lost heats before the final are still
     retried in place (offline's Retry). Rival events and peak runs have no heats: the hub's missed-run retry (K3e)
-    is the offline results' Retry and stays. A Race's lost final was not forced in a test (the autopilot won the
-    final even at 0 attributes); the co-op Freestyle one was (`SSX3_CTM_TEST_SCORES`), and both handlers end there
-    by the same check (the final locked, its next heat the final again, not decided).
+    is the offline results' Retry and stays. K14 forced the Freestyle one only (`SSX3_CTM_TEST_SCORES`); K14b's
+    notes below show the Races', solo and co-op. Both handlers end there by the same check (the final locked, its next
+    heat the final again, not decided).
   - `bFirstTimeWorldCircuit`: offline the career's first ride for a first-time character is at Happiness (14), the
     helicopter's drop-off (cRider::initAlways); a segment's start -1 already keeps that drop-off. The flag now clears
     as offline: rider 0's location change (and the partner's, per rider), a Transport to another location or a
     backcountry (every rider), an event's end (Done or Lost: every rider, PostEvent). Knob:
     `SSX3_CTM_RESET_LOG=1` (a reset button's press and where the rider is 60 ticks later, offline and online).
+- **K14b's notes** (fork pc/net/inputlog.cpp / .h, netgame.cpp, nettest.cpp, pc/ctm/world.cpp's log texts,
+  tools/online/inputlog_check.py; LEADERBOARDS.md 12; HUB.md 77; tests in the report):
+  - **The MISMATCH was the score knob.** Reproduced (R&B's solo Freestyle, scripted ride, `SSX3_CTM_TEST_SCORES` on the
+    server and the client): the first state hash that differs is the first check after the finish; per tick only the
+    `clock` column (it holds the event's results) differs, from the finish line's tick on, and every rider column stays
+    equal to the log's end. inputlog_check starts its re-run without the caller's `SSX3_*` settings, so the live race
+    locked the knob's 200,000 points and the re-run the ride's own 8,172. The same log re-run with the knob set: 0 of
+    558 hashes differ. A server built before K14 (235c49e3) re-runs that log to the same two results at the same tick:
+    K14 did not bring it. The tools now say so: LEADERBOARDS.md 12.3's test switches. A rider's points are in no state
+    hash before the finish, so a difference in points alone shows at the heat's end only.
+  - **Knob-free events re-run to a MATCH** (the autopilot's pads, AP1; -O2 server and clients on loopback, whole
+    events; every client's checks 0 bad):
+    - R&B's solo Freestyle: 8 heats, out of heats; 2,614 state hashes, 8 crossings, the end commit.
+    - Crow's Nest's co-op Freestyle (Big Air): 8 heats, out of heats; 673 hashes, 16 crossings, both end commits.
+    - Snow Jam's solo Race: three 1st places, gold; 1,137 hashes, 3 crossings, the end commit; its heat times and its
+      commit are the offline lockstep run's.
+    - Snow Jam's co-op Race: the duo 1st three times, gold for both; 1,153 hashes, 6 crossings, both end commits.
+    - No knob-free ride reached a Freestyle final (the bot scores too little); a Big Air event steered to a lost final
+      by the knob MATCHes with `--test-knobs`.
+  - **A Race's lost final** (the autopilot wins heats 1 and 2, then its hands are off the pad in the final):
+    - Offline (the real career's front end, `SSX3_CTM_TEST_MAXSTATS`): 1st, 1st, 6th. The results locked, no medal, no
+      message, a difficulty loss, the standings to PostEvent and the mountain; the next entry starts at heat 1.
+    - A segment from the same start record (loopback): 1st, 1st, 5th; the event over with no medal, one end commit,
+      which changes the fields offline's record changes. The two differ in the flakes taken, the relations and best
+      times of other rides, and the difficulty loss (the game gives it to last place only).
+    - A session through a local hub (a new career, no knob on the server): the world at Happiness, a Transport to Snow
+      Jam, its gate, the event 1st, 1st, 6th; the end commit stored, the event recorded (3 heats, 3 runs, its log
+      kept), the next segment the world at Snow Jam from the course's bottom (start -2) on that career. inputlog_check
+      `--run` against the hub's records: MATCH (18 rider-heats, 3 runs, the store's end commit).
+    - Co-op (two autopilots, both off the pad in the final): the duo 1st, 1st, then 6th and 5th; the event over, no
+      medal and a difficulty loss in both records, both end commits; its log MATCHes. The hub's step after an event's
+      end does not look at the number of riders (`CtmSession.after`); a co-op session through a hub was not run.
+  - **The co-op Race's messages:** a final that gave gold to both records, its log re-run on fork 235c49e3 (before K14)
+    and on this build. Before, the host's record gained 2 messages and the partner's none; now each gains one, its own.
+    Nothing else in the two records differs but the partner's first-time flag (K14's too).
+  - **Windows = Linux** (-O2, offline lockstep, both riders on pad scripts): a co-op Race (5 heats to a lost final,
+    76,678 ticks), a co-op Freestyle event (8 heats, 111,515 ticks) and a co-op world with the partner's Session point
+    (put there at tick 301; 3,006 ticks): every simulation column equal, both commits byte-identical. K14's co-op run
+    on Windows had asked for exit tick 0 and left at once.
+  - **The presentation stream (`rand.bx`) differs between two runs of one build** wherever a descriptor race shows its
+    intro (seen in K11 to K14). The wait's camera blends into the countdown's over 400 ms of wall clock
+    (pc/net/prerace.cpp `Blend`, SESSION.md 16.6). A fast lockstep run simulates hundreds of ticks in that time, so the
+    drawn camera differs from run to run; `cRider::updateLOD` (in renderBody) picks a rider's level of detail a tick
+    earlier or later; `cDynamicSprayFX::selectEmittersForLOD` switches other spray emitters on, and each emitter's
+    update draws BXrand. With `SSX3_WAIT_CAMERA=0` two runs are equal in every column, rand.bx too: use it when a
+    comparison should hold there. It does not reach the simulation: the levels of detail part and no simulation column
+    does, and a whole Race event with the stream reseeded from the clock at every frame and tick
+    (`SSX3_RACE_BX_SCRAMBLE=1`) equals the plain run in every simulation column over 34,571 ticks, its end commit
+    byte-identical.
+  - Small: a solo world's Session point no longer logs that it is co-op's.
 - **Before co-op:** K1-K4 and K9. K5-K8 can run beside K9-K10 (other files).
 - **Later:** model B (v2 CTM8, after P4b), a warm server across segments if boundaries feel slow (K0: 3-4 s after
   the server is up, Linux and Windows alike, 2.5 s of it the go's clock sync), re-checking solo logs (b) if the box ever runs short.

@@ -5546,6 +5546,11 @@ same fixture.
   scripted log above). Now the re-run's last event heat decides: an end commit is wanted only after a heat that decided
   the event or ran out of heats. With `--records`, as K8 made it (the race's outcome). Also new: `--tamper ... --hold
   N` holds the value for N ticks, and `--info` gives each slot's pressed ticks.
+- **K14b: a log ridden with a test knob says so (round K14b, 2026-12-22).** Round K14's MISMATCH on a Freestyle event's
+  log was the score knob: `SSX3_CTM_TEST_SCORES` was set on the live server and client, and inputlog_check's re-run
+  drops every `SSX3_*` setting of the caller. Nothing is wrong with the event or with the re-run (CTM3_TECH.md 11,
+  K14b's notes). The race server now writes the knobs into the log (`test NAME=value ...`); inputlog_check refuses such
+  a log, or re-runs it with them set under `--test-knobs`. The hub reads the header as before (an unknown line).
 - **Tests:** a log for inputlog_check, a tamper test or a replay test must be ridden with scripted input (the client's
   `SSX3_NET_PAD`), never the autopilot. release_race.sh already rides scripted input (`ride.txt`). K8's end-to-end
   session should do the same when it is run again. The online autopilot itself rides hands off wherever the tests

@@ -535,6 +535,7 @@ frames raw 357375) in ...`.
 | `end CLOSED TICK` | `-1 -1` (no host's end) |
 | `finish H S T B` | `finish 1 0 13853 0` (one line per crossing, in order) |
 | `hash_every`, `hashes` | `30`, `477` |
+| `test NAME=value ...` | only a log ridden with test switches that change the race (round K14b, 12.3) |
 | `desc`, `frames`, `sum` | the payload's parts in bytes; the sum in 16 hex |
 
 **Sizes (measured, round L4):**
@@ -604,6 +605,11 @@ N re-run of the log's M; state hashes compared C, differ D: MATCH`.
   in the records, or than the epoch checked (default: the records' open epoch; an older epoch's log is checked with
   that epoch's release: `--epoch`); a build other than the race's in the records; and, through the server, another
   build id, data hash or tables hash.
+- **Test switches (round K14b):** the re-run starts without the caller's `SSX3_*` settings, so a race ridden with a
+  test switch that changes the simulation (`SSX3_CTM_TEST_SCORES`, `SSX3_CTM_TEST_MAXSTATS`, ...: `kTestKnobs`,
+  pc/net/netgame.cpp) re-runs as another race. The race server names the ones set in the log's `test` line; the tool
+  refuses that log (no run for the boards) unless `--test-knobs` sets them for the re-run, and its result then says
+  so. A log older than round K14b names none: it re-runs to a MISMATCH.
 - **It proves** that the records are what these inputs give on this build. It can't tell a human's inputs from a
   program's (section 3); a moderator reads the log for that (`--info`, or a viewer later).
 - **Where:** on the alpha VPS, `sudo ssx3-ops inputlog-check RUN_ID` (OPS.md (private notes) section 17: the running release, in the
