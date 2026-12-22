@@ -23,6 +23,13 @@
 //    goal, is the cut-off), by points in a points run.
 // The riders' path attachments are simulation state (one page in the rollback set); the path systems are made at a
 // section commit's load, which no rollback crosses (freeride.cpp's fence), and are only read after.
+// Round K14: a career world segment (pc/ctm/world.cpp: "career 1/2" with "freeride 1") takes the same per-location
+// path systems (Paths mode "world": none of the run's finish, result, HUD, bot or measure). Offline the career's one
+// path system is the last location's the stream loaded (cAI::swaploadInjectedPathFile on each location's load), so a
+// reset, a finish zone's and the AI read the location the rider rides; a world segment kept its start's (K2's open
+// item). Each rider rides its location's here (the location it approaches once loaded, else its current one: the
+// swap's order), and outside the riders' passes gPaths is rider 0's, the race's location's (the one system offline's
+// world scripts read). Round K14's Session points read a rider's own system (PcNetPathsStartpoint).
 #include <stdio.h>
 #include <string.h>
 
@@ -102,6 +109,7 @@ struct Cfg {
     int botLoc[kRiders];        // round MR2: the location whose run-out the bot last followed, + 1 (the log)
     int character[kRiders];     // the descriptor's characters and cheat characters (marathon_lineup)
     int cheat[kRiders];
+    int world;                  // round K14: a career world segment: the per-location path systems only (no run)
 };
 Cfg sCfg;
 
@@ -117,6 +125,12 @@ int sGamePaths = -1;            // the location whose system is the game's own (
 cPathSys* Paths()
 {
     return (cPathSys*)(void*)gPaths;
+}
+
+/** Round K14: the per-location path systems run (a Marathon run, or a career world segment's). */
+bool PathsOn()
+{
+    return (sCfg.on || sCfg.world) && PcRaceActive();
 }
 
 /** The peak a run's event belongs to: 0-2, or -1. */
@@ -170,8 +184,14 @@ void SetUp()
         sCfg.lastLogged[r] = sGamePaths;
     }
     if (!Quiet())
-        HostLog("marathon", "the run's paths: location %d's (the game's own: %d AI paths, %d track paths)",
-                sGamePaths, Paths()->NumAIPaths, Paths()->NumTrackPaths);
+        HostLog("marathon", "the %s paths: location %d's (the game's own: %d AI paths, %d track paths)",
+                sCfg.world ? "career world's" : "run's", sGamePaths, Paths()->NumAIPaths, Paths()->NumTrackPaths);
+}
+
+/** Round K14: outside the riders' passes: a run's the game's own; a career world's rider 0's (the race's location). */
+int Between()
+{
+    return sCfg.world && sSim.on ? sSim.attached[0] : sGamePaths;
 }
 
 /**
@@ -228,6 +248,14 @@ extern "C" void PcNetMarathonLoad(const PcRaceDesc* d)
     sGamePaths = -1;
     memset(&sCfg, 0, sizeof sCfg);
     ResetMeasure();
+    if (!on && d && d->fr.on && d->ctm.on) {   // round K14: a career world segment: each location's paths
+        sCfg.world = 1;
+        sCfg.location = d->location;
+        sCfg.humans = d->humans;
+        HostLog("marathon", "a career world segment: each location's path system kept, each rider on its location's "
+                "(as the offline career's swap), from location %d", d->location);
+        return;
+    }
     if (!on)
         return;
     sCfg.on = 1;
@@ -310,7 +338,12 @@ extern "C" void PcNetMarathonSubmit(const PcRaceDesc* d)
  */
 extern "C" int PcHook_marathon_paths(int section, char* data)
 {
-    if (!PcNetMarathonOn() || !sSim.on || section < 0 || section >= kLocations || !data)
+    if (sCfg.world && PcRaceActive() && !sSim.on && sGamePaths < 0 && Paths()->m_bIsFileLoaded) {
+        sGamePaths = sCfg.location;             // round K14: a career world: the start's system adopted at the first
+        sSets[sGamePaths] = *Paths();           // other file (a snapshot joiner's replayed commits come before its
+        sHave[sGamePaths] = 1;                  // first rider update)
+    }
+    if (!PathsOn() || (!sSim.on && !(sCfg.world && sGamePaths >= 0)) || section < 0 || section >= kLocations || !data)
         return 0;
     if (sHave[section]) {
         cMemMan_free(data);
@@ -330,18 +363,18 @@ extern "C" int PcHook_marathon_paths(int section, char* data)
 
 extern "C" void PcNetMarathonRider(struct cRider* rider)
 {
-    if (!PcNetMarathonOn())
+    if (!PathsOn())
         return;
     if (!sSim.on) {
-        if (!rider || !Paths()->m_bIsFileLoaded)
+        if (!rider || !(Paths()->m_bIsFileLoaded || (sCfg.world && sGamePaths >= 0)))
             return;
         SetUp();
     }
     cRider* const rd = rider;
     const int r = rd ? rd->mAIIndex : -1;
     if (r < 0 || r >= kRiders || !rd->isHuman()) {
-        Install(sGamePaths);                // between riders (and the run's other riders): the game's own
-        return;
+        Install(Between());                 // between riders (and the run's other riders): the game's own; round
+        return;                             // K14: a career world's rider 0's
     }
     const int want = Replaying() ? sSim.attached[r] : Want(r);   // (a replay: the frames' attachments)
     if (want == sSim.attached[r]) {
@@ -359,7 +392,8 @@ extern "C" void PcNetMarathonRider(struct cRider* rider)
         sCfg.lastLogged[r] = want;
         HostLog("marathon", "AI tick %d: rider %d rides location %d's paths (was %d): distance left %.0f",
                 SSXApp->Game->AI->AITick, r, want, was, rd->MinDistanceLeft);
-        LogPlaces(r);
+        if (sCfg.on)
+            LogPlaces(r);
     }
 }
 
@@ -371,7 +405,7 @@ extern "C" void PcNetMarathonRider(struct cRider* rider)
  */
 extern "C" void PcHook_marathon_replay_paths(struct cRider* rider, int* ids, int write)
 {
-    if (!PcNetMarathonOn() || !sSim.on || !rider || !ids)
+    if (!PathsOn() || !sSim.on || !rider || !ids)
         return;
     cRider* const rd = rider;
     const int r = rd->mAIIndex;
@@ -397,6 +431,27 @@ extern "C" void PcHook_marathon_replay_paths(struct cRider* rider, int* ids, int
 extern "C" int PcNetMarathonReattaching(void)
 {
     return sCfg.reattaching;
+}
+
+extern "C" bool cPathSys_isStartpoint(void* tbl, int kind, int idx);   // path/pathsys
+
+extern "C" int PcNetPathsSession(struct cRider* rider, int id)
+{
+    const int r = rider ? rider->mAIIndex : -1;
+    if (!sCfg.world || !sSim.on || r < 0 || r >= kRiders || id <= 0)
+        return 0;
+    const int loc = sSim.attached[r];
+    Install(loc);
+    const bool ok = cPathSys_isStartpoint(Paths(), 2, id);
+    if (ok) {
+        sCfg.reattaching = 1;               // (freeride.cpp's spawn leaves the point: the game's own)
+        rider->putAtStartpoint(id, 2);
+        rider->cleanupAfterPutAt(1);
+        sCfg.reattaching = 0;
+    }
+    HostLog("marathon", "rider %d %s session point %d of location %d's paths", r, ok ? "put at" : "has no", id, loc);
+    Install(Between());
+    return ok;
 }
 
 namespace {

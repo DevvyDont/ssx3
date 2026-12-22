@@ -19,7 +19,10 @@ enum {
 enum PcCtmEventOutcome {
     kPcCtmEventRunning = 0,         ///< not over (a quit or a lost session ends it there)
     kPcCtmEventDone = 1,            ///< the handler's own end: the final heat placed (the medal decided)
-    kPcCtmEventRunsOut = 2          ///< kPcCtmEventRuns heats without the final placed: over as a quit
+    kPcCtmEventRunsOut = 2,         ///< kPcCtmEventRuns heats without the final placed: over as a quit
+    kPcCtmEventLost = 3             ///< round K14: a Race's or Freestyle event's final lost (solo or the duo): the
+                                    ///< event over with no medal, back to the mountain, as offline (its standings go
+                                    ///< there)
 };
 
 /**

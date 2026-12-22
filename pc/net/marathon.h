@@ -83,6 +83,14 @@ void PcNetMarathonFinish(struct cRider* rider, int type, int* finish);
 int PcNetMarathonReattaching(void);
 
 /**
+ * Round K14: a career world's Session point for @p rider (pc/ctm/world.cpp's kPcCtmCmdSessionAt): the rider put at
+ * session point @p id (startpoint type 2) of the location whose path system it rides, as the offline
+ * cGFSessionTeleportState puts Players[0] (putAtStartpoint, cleanupAfterPutAt), that rider only.
+ * @return 1 put, 0 not (no career world, or no such point in its location's paths)
+ */
+int PcNetPathsSession(struct cRider* rider, int id);
+
+/**
  * The input bot's target (pc/net/netglue.cpp PcNetGlueBot; round MR2): past a finish line that is not the run's, or
  * while the bot is @p stuck, a point ahead on the track paths of the rider's location (past a line: the run-out to
  * the next station), where the game's AI-path look-ahead stays in the finish area.

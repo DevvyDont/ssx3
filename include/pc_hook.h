@@ -913,6 +913,10 @@ PC_HOOK_DECL_INT(career_prompt, (int kind, void* overlay, struct cUIThing* item,
  * segment, round K3e: a backcountry's rival event or a peak run) in place of the offline travel, and the map only
  * closes. Inert outside a career world segment. */
 PC_HOOK_DECL_INT(ctm_transport, (int location, int event));
+/* Round K14 (pc/ctm/world.cpp): ctm_session (cOVState_MAP::onWidgetEvent, the Session map's Yes): nonzero in a career
+ * world segment, where session point @p id is a career command (that rider's, at a stamped tick) in place of the
+ * offline session teleport state, and the map only closes. Inert outside a career world segment. */
+PC_HOOK_DECL_INT(ctm_session, (int id));
 /* Round K6 (pc/hub/hublodge.cpp): the online lodge, the game's lodge on a scratch copy of the online record. ctm_lodge
  * (cFEStateLodge::onWidgetEvent, first: nonzero, handled): Return to Game sends the order and Quit leaves without
  * one, both back to the career page; Rider Details, Music and Save Game do nothing. ctm_lodge_item

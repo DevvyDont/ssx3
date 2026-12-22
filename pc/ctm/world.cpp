@@ -82,9 +82,13 @@ extern "C" void cWScriptMan_purgeMissions(void* a);
 extern "C" void cWScriptMan_setupMissions(void* a);
 extern "C" void cBENewPlayerInterface_setLastHub(void* player, int a, int b);
 extern "C" void cBENewPlayerInterface_setFirstTimeOnTrack(void* iface, int a1, int a2, int a3);
+extern "C" void cBENewPlayerInterface_setIsFirstTimeWC(void* iface, int i, int a);    // round K14 (S13)
+extern "C" int cBENewPlayerInterface_isFirstTimeWC(void* iface, int i);
 extern "C" int cWScriptMan_isLocalMissionActive(void* self);
 extern "C" void cWScriptMan_doMissionCmd(void* p, int a, int b, int c);
 extern "C" int cOVStateManager_pauseOverlayActive(void);
+extern "C" void cWScriptMan_failActiveLocalMission(void* self);                // round K14: a Session point's
+extern "C" int PcNetPathsSession(struct cRider* rider, int id);                // pc/net/marathon.cpp (round K14)
 // the host's vtables of the two prompts (the Itanium C++ ABI's: offset-to-top, the type info, then the slots; emitted
 // with the overlays' constructors in src/fe/all_in_one_fe.cpp)
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
@@ -116,6 +120,8 @@ enum {
     kLocations = 23,                ///< eBELocationID's
     kPoolIds = 64,                  ///< cCollectPool::InstIds
     kHubFirst = 17, kHubLast = 21,  ///< the five stations (kLOCATIONTYPE_HUB: cBELibrary_locationDB)
+    kBackcountryFirst = 14, kBackcountryLast = 16,  ///< round K14: the peaks' backcountries (UserSelect's rule)
+    kResetRiders = 6,               ///< round K14's reset test: a race's riders
     kResend = 6,                    ///< frames between a command's (or an echo's) resends
     kEchoSends = 20,                ///< an echo's sends
     kHeldRuns = 8,                  ///< the held frames' runs a client keeps (a rollback reaches back a few seconds)
@@ -199,6 +205,8 @@ struct WCfg {
     int previewTest;                ///< SSX3_CTM_PREVIEW_TEST=1: a preview tried before the offer's answer (S21)
     int offerAt;                    ///< SSX3_CTM_OFFER_TEST=tick: a Big Challenge offered then (as its trigger does)
     int transportAt, transportLoc, transportStart;  ///< round K4: SSX3_CTM_TRANSPORT_TEST=tick:location[:start]
+    int sessionAt, sessionId;       ///< round K14: SSX3_CTM_SESSION_TEST=tick:point (a client or offline: the
+                                    ///< map's Yes)
     int menuAt, menuEvery, menuFrame, menuKeys, menuKey[24];  ///< round K5: SSX3_CTM_MENU_TEST (a client)
     int gateAt;                     ///< round K4: SSX3_CTM_GATE_TEST=tick (the server, a course's world at its gate)
     int gateAskAt;                  ///< round K11: SSX3_CTM_GATE_ASK_TEST=tick[:rider] (co-op, every machine)
@@ -217,6 +225,7 @@ struct WCfg {
     int srvSeqS[kPcCtmSlots], srvSeqSeenS[kPcCtmSlots];
     int paused[2];                  ///< the server: each co-op player's pause menu open (the world freezes when both)
     struct Sched { int tick, kind, slot, arg, seq; } sched[kSched];  ///< kind 1 a park (arg: its kind), 2 a proposal
+                                    ///< (round K14: 4 a Session point, arg: the point)
     int scheds;
     struct Out { int slot, kind, arg, seq, tick, sends, frames, keep; } out[kOut];  ///< the server's co-op echoes
                                     ///< (keep: resent until the segment's end: a park to its dropped slot)
@@ -334,6 +343,26 @@ void SetLocation(int loc)
     cBELibrary_raceDB.iLocationIdx = loc;
 }
 
+/**
+ * Round K14: rider @p rider's first-time flag (its record's bFirstTimeWorldCircuit; -1: every rider of the race)
+ * cleared, as the offline career's section load does when a rider rides into another location or a Transport takes
+ * it there (cGFSectionLoadState::gainFocus: setIsFirstTimeWC(i, 0) for each of the race's riders). Read from the
+ * record at the segment's start (a new career's first ride: the drop-off at Happiness, cRider::initAlways), it now
+ * leaves the record where offline's would.
+ */
+void ClearFirstTime(int rider)
+{
+    void* player = cBE_getInterface_Fv(cBE_getBE(), 1);
+    for (int i = 0; i < cBENewRaceInterface_newRace.iNumberRiders && i < 6; i++) {
+        if ((rider >= 0 && i != rider) || !cBENewPlayerInterface_isFirstTimeWC(player, i))
+            continue;
+        cBENewPlayerInterface_setIsFirstTimeWC(player, i, 0);
+        if (First())
+            HostLog("ctm", "AI tick %d: rider %d's first time in the career over (its record's bFirstTimeWorldCircuit "
+                    "0, as offline's section load)", AiTick(), i);
+    }
+}
+
 /** The location start's career parts (cGFTrackStartState gainFocus / loseFocus), for location @p loc. */
 void ApplyLocation(int loc)
 {
@@ -345,6 +374,7 @@ void ApplyLocation(int loc)
     if (loc >= kHubFirst && loc <= kHubLast)
         cBENewPlayerInterface_setLastHub(player, 0, loc);
     cBENewPlayerInterface_setFirstTimeOnTrack(player, 0, 0, loc);   // the visited flag (loseFocus)
+    ClearFirstTime(0);              // round K14: the section load's (another location)
     RebuildPool(loc);
     const int active = WM() ? cWScriptMan_isLocalMissionActive(WM()) : 0;
     PcCtmMissionLocationLeft(0);    // round K10b: a co-op world ends rider 0's challenge only (coopmission.cpp)
@@ -375,6 +405,7 @@ void ApplyPartnerLocation(int loc)
     if (loc >= kHubFirst && loc <= kHubLast)
         cBENewPlayerInterface_setLastHub(player, 1, loc);
     cBENewPlayerInterface_setFirstTimeOnTrack(player, 0, 1, loc);   // the visited flag (loseFocus's, rider 1)
+    ClearFirstTime(1);              // round K14: the section load's, its own
     PcCtmMissionLocationLeft(1);    // round K10b: its running Big Challenge ends, as rider 0's (coopmission.cpp)
     if (First())
         HostLog("ctm", "AI tick %d: the partner's location %d -> %d (its record: visited%s)", AiTick(), was, loc,
@@ -677,6 +708,27 @@ void SchedKeep(const WCfg::Sched& c)
     sC.sched[sC.scheds++] = c;
 }
 
+/**
+ * Round K14: rider @p k's Session point @p id (a scheduled command, at its tick's end: first runs and re-runs alike),
+ * as the offline cGFSessionTeleportState for that rider only: its active Big Challenge failed (in co-op its own bank),
+ * then put at the point of the location whose paths it rides (pc/net/marathon.cpp). The offline state's partial
+ * restart of the whole game and its white fade stay out (the world is both riders').
+ */
+void Session(int k, int id)
+{
+    cAI* const ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    cRider* const rd = ai && k >= 0 && k < ai->NumberOfRidersAllocated ? ai->Riders[k] : 0;
+    if (!rd || sW.boundary || (PcCtmCoop() && sW.parked[k & 1]))
+        return;
+    PcHook_career_event_rider(rd, 1);
+    cWScriptMan_failActiveLocalMission(cWScriptMan_TheWScriptMan);
+    PcHook_career_event_rider(rd, 0);
+    const int ok = PcNetPathsSession(rd, id);
+    if (First())
+        HostLog("ctm", "tick %d: rider %d's Session point %d: %s", Tick(), k, id,
+                ok ? "put there, its challenge failed" : "no such point here (its challenge failed)");
+}
+
 /** The scheduled commands due at this tick (its end; first runs and re-runs alike). */
 void SchedDue()
 {
@@ -689,6 +741,8 @@ void SchedDue()
                 OpenVote(sC.sched[i].slot, sC.sched[i].arg);
             else if (sC.sched[i].kind == 3)
                 Unpark(sC.sched[i].slot);
+            else if (sC.sched[i].kind == 4)
+                Session(sC.sched[i].slot, sC.sched[i].arg);
         }
 }
 
@@ -738,12 +792,12 @@ void Decide(int kind, int slot, int arg, int at)
     WCfg::Sched c = {at, kind, slot, arg, ServerSeq()};
     SchedKeep(c);
     HostLog("ctm", "co-op: %s for rider %d scheduled at tick %d", kind == 1 ? "a park" : kind == 3 ? "an unpark"
-            : "a Transport proposal", slot, at);
+            : kind == 4 ? "a Session point" : "a Transport proposal", slot, at);
     if (!(PcNetSessionOn() && PcNetIsServer()))
         return;
-    const int k = kind == 1 ? kPcCtmCmdParkAt : kind == 3 ? kPcCtmCmdUnparkAt : slot ? kPcCtmCmdVoteAt1
-                                                                                     : kPcCtmCmdVoteAt0;
-    const int a = kind == 1 ? slot | arg << 1 : kind == 3 ? slot : arg;
+    const int k = kind == 1 ? kPcCtmCmdParkAt : kind == 3 ? kPcCtmCmdUnparkAt : kind == 4 ? kPcCtmCmdSessionAt
+                  : slot ? kPcCtmCmdVoteAt1 : kPcCtmCmdVoteAt0;
+    const int a = kind == 1 || kind == 4 ? slot | arg << 1 : kind == 3 ? slot : arg;
     for (int s = 0; s < 2; s++)
         if (PcCtmCareerSlot(s) >= 0) {
             OutQueue(PcCtmCareerSlot(s), k, a, c.seq, at);
@@ -754,7 +808,8 @@ void Decide(int kind, int slot, int arg, int at)
 /** A client: a scheduled command's echo (kinds kPcCtmCmdParkAt, kPcCtmCmdVoteAt0/1). @return 1 taken here */
 int ClientSchedEcho(int kind, int arg, int seq, int tick)
 {
-    if (kind != kPcCtmCmdParkAt && kind != kPcCtmCmdVoteAt0 && kind != kPcCtmCmdVoteAt1 && kind != kPcCtmCmdUnparkAt)
+    if (kind != kPcCtmCmdParkAt && kind != kPcCtmCmdVoteAt0 && kind != kPcCtmCmdVoteAt1 && kind != kPcCtmCmdUnparkAt
+        && kind != kPcCtmCmdSessionAt)
         return 0;
     if (sC.joinedAt > 0 && tick <= sC.joinedAt)
         return 1;                           // round K12b: in the snapshot a join restored
@@ -775,12 +830,13 @@ int ClientSchedEcho(int kind, int arg, int seq, int tick)
         if (sC.seen[i] == seq)
             return 1;                       // (a resend)
     sC.seen[sC.seenN++ % kSeen] = seq;
-    WCfg::Sched c = {tick, kind == kPcCtmCmdParkAt ? 1 : 2, kind == kPcCtmCmdParkAt ? arg & 1
-                     : kind == kPcCtmCmdVoteAt1, kind == kPcCtmCmdParkAt ? arg >> 1 : arg, seq};
+    const bool two = kind == kPcCtmCmdParkAt || kind == kPcCtmCmdSessionAt;     // (arg: the rider | its value << 1)
+    WCfg::Sched c = {tick, kind == kPcCtmCmdParkAt ? 1 : kind == kPcCtmCmdSessionAt ? 4 : 2, two ? arg & 1
+                     : kind == kPcCtmCmdVoteAt1, two ? arg >> 1 : arg, seq};
     SchedKeep(c);
     const int now = Tick();
     HostLog("ctm", "co-op: the server scheduled %s for rider %d at tick %d (here tick %d)%s",
-            c.kind == 1 ? "a park" : "a Transport proposal", c.slot, tick, now,
+            c.kind == 1 ? "a park" : c.kind == 4 ? "a Session point" : "a Transport proposal", c.slot, tick, now,
             now >= tick ? ": rolled back to it" : "");
     if (now >= tick) {
         const int ai = PcRaceAiTick(tick - 1);
@@ -881,6 +937,8 @@ void Command(int kind, int arg)
         }
         else if (kind == kPcCtmCmdTransport)
             Transport(arg, "offline: the local menu");
+        else if (kind == kPcCtmCmdSession)  // round K14: the view rider's Session point (the next tick's end)
+            Decide(4, PcCtmCoop() && PcNetViewRider() == 1 ? 1 : 0, arg, Tick() + 1);
         return;
     }
     sC.pendKind = kind;
@@ -990,6 +1048,13 @@ int CoopServerCommand(int slot, int kind, int arg, int seq, int tick)
         Unfreeze("its Quit");
         PcCtmBoundary(kPcCtmBoundaryQuit, slot, k == 0 ? sW.loc : sW.loc1);
         return 1;
+    case kPcCtmCmdSession:                  // round K14: that rider's Session point, both worlds at the same tick
+        sC.paused[k] = 0;                   // (the map's Yes closed its pause menu: its Resume is overtaken)
+        if (sC.frozen)
+            CoopEchoBoth(slot, kPcCtmCmdResumed, ServerSeq());
+        Unfreeze("its Session point");
+        Decide(4, k, arg, Tick() + kVoteLead);
+        return 1;
     case kPcCtmCmdTransport: {
         sC.paused[k] = 0;                   // (the map's Yes closed its pause menu: its Resume is overtaken)
         if (sC.frozen)
@@ -1042,6 +1107,12 @@ void ServerCommand(int slot, int kind, int arg, int seq, int tick)
         sC.frozen = 0;
         sC.wantFreezeAt = -1;
         Echo(slot, kPcCtmCmdResumed, 0, seq, Tick());
+        return;
+    case kPcCtmCmdSession:                  // round K14: the map's Yes closed the pause: the world runs, the point
+        sC.frozen = 0;                      // at a tick ahead (the client rolls back to it if past)
+        sC.wantFreezeAt = -1;
+        Echo(slot, kPcCtmCmdResumed, 0, seq, Tick());
+        Decide(4, RiderOfSlot(slot), arg, Tick() + kVoteLead);
         return;
     case kPcCtmCmdPrompt:
         if (sC.promptKind < 0) {
@@ -1172,6 +1243,43 @@ extern "C" int PcCtmWorldOn(void)
     return sC.on && PcCtmOn();
 }
 
+/**
+ * Round K14's test (SSX3_CTM_RESET_LOG=1, offline and online): a rider's reset button press (cRider::checkForReset,
+ * @p pressed 1) and, 60 AI ticks later (@p pressed 0, each rider's update), where the reset put it: the race's location
+ * and how far it moved (offline the reset puts the rider back on the location it rides, the path system the stream
+ * loaded last).
+ */
+extern "C" void PcCtmResetTest(struct cRider* rider, int pressed)
+{
+    static int sOn = -1, sAt[kResetRiders];
+    static float sPos[kResetRiders][3];
+    if (sOn < 0) {
+        const char* e = getenv("SSX3_CTM_RESET_LOG");
+        sOn = e && *e == '1';
+        memset(sAt, -1, sizeof sAt);
+    }
+    if (!sOn || !rider || !SSXApp || !SSXApp->Game || !SSXApp->Game->AI)
+        return;
+    const int r = rider->mAIIndex, tick = SSXApp->Game->AI->AITick;
+    if (r < 0 || r >= kResetRiders)
+        return;
+    const t4Vector* p = rider->getPosition();
+    if (pressed) {
+        if (sAt[r] >= 0)
+            return;
+        sAt[r] = tick;
+        sPos[r][0] = p->x, sPos[r][1] = p->y, sPos[r][2] = p->z;
+        HostLog("ctm", "reset test: rider %d's reset at AI tick %d at location %d, (%.0f %.0f %.0f)", r, tick,
+                cBENewRaceInterface_newRace.iLocationIdx, p->x, p->y, p->z);
+    } else if (sAt[r] >= 0 && tick >= sAt[r] + 60) {
+        const float dx = p->x - sPos[r][0], dy = p->y - sPos[r][1], dz = p->z - sPos[r][2];
+        HostLog("ctm", "reset test: rider %d at AI tick %d (the reset's + %d) at location %d, (%.0f %.0f %.0f): "
+                "moved %.0f", r, tick, tick - sAt[r], cBENewRaceInterface_newRace.iLocationIdx, p->x, p->y, p->z,
+                __builtin_sqrtf(dx * dx + dy * dy + dz * dz));
+        sAt[r] = -1;
+    }
+}
+
 extern "C" void PcCtmWorldBegin(int on, int humans, int location)
 {
     memset(&sW, 0, sizeof sW);
@@ -1226,6 +1334,9 @@ extern "C" void PcCtmWorldBegin(int on, int humans, int location)
     sC.transportStart = -1;
     if (!tt || sscanf(tt, "%d:%d:%d", &sC.transportAt, &sC.transportLoc, &sC.transportStart) < 2)
         sC.transportAt = -1;
+    const char* st = getenv("SSX3_CTM_SESSION_TEST");       // round K14 (a client or offline): "tick:point"
+    if (!st || sscanf(st, "%d:%d", &sC.sessionAt, &sC.sessionId) < 2)
+        sC.sessionAt = -1;
     const char* pv = getenv("SSX3_CTM_PREVIEW_TEST");
     sC.previewTest = pv && atoi(pv) > 0;
     HostLog("ctm", "the world segment: %d human(s) at location %d; Big Challenges, the career's HUD, per-location "
@@ -1241,6 +1352,10 @@ extern "C" void PcCtmBoundary(int kind, int arg, int location)
     sW.boundaryArg = arg;
     sW.boundaryLoc = location;
     sW.boundaryTick = AiTick();
+    const int target = arg & 0xFF;
+    if (kind == kPcCtmBoundaryTransport && (target != location || (target >= kBackcountryFirst
+                                                                    && target <= kBackcountryLast)))
+        ClearFirstTime(-1);         // round K14: offline's Transport loads the target (UserSelect -> SectionLoad)
     if (First())
         HostLog("ctm", "AI tick %d: a boundary request: %s (%d) at location %d: the segment ends at this tick's end",
                 AiTick(), BoundaryName(kind), arg, location);
@@ -1447,8 +1562,8 @@ extern "C" void PcCtmWorldTickEnd(struct cGame* game)
                     sC.lodgeRider, PcCtmWorldRiderLocation(sC.lodgeRider));
         PcCtmWorldLodgeDoor(sC.lodgeRider, 4, PcCtmWorldRiderLocation(sC.lodgeRider));
     }
+    SchedDue();                             // (round K14: solo too: a Session point)
     if (PcCtmCoop()) {                      // round K12: the parks and proposals due, a proposal's answer, the held
-        SchedDue();
         VoteTick();
         HoldParked();
     }
@@ -1697,6 +1812,11 @@ extern "C" void PcCtmFrame(struct cGame* game)
         sC.transportAt = -1;
         PcCtmLocalTransport(sC.transportLoc, sC.transportStart);
     }
+    if (sC.sessionAt >= 0 && game && Tick() >= sC.sessionAt && !(PcNetSessionOn() && PcNetIsServer())) {
+        HostLog("ctm", "SSX3_CTM_SESSION_TEST: Session point %d at tick %d", sC.sessionId, Tick());
+        sC.sessionAt = -1;
+        PcHook_ctm_session(sC.sessionId);   // (the map's Yes)
+    }
     if (!sC.authority && sC.pauseAt >= 0 && game && Tick() >= sC.pauseAt) {
         if (!sC.pauseFrame) {               // the test: Start opens the pause menu (pause_open: PcCtmLocalPause)
             HostLog("ctm", "SSX3_CTM_PAUSE_TEST: Start at tick %d; Return after %d frames", Tick(), sC.pauseFrames);
@@ -1798,6 +1918,27 @@ extern "C" int PcHook_ctm_transport(int location, int event)
     if (location >= 0 && location < kLocations - 1)
         Command(kPcCtmCmdTransport, PcCtmTransportArg(location, start));
     return 1;
+}
+
+/**
+ * Hook ctm_session (cOVState_MAP::onWidgetEvent, the Session map's Yes): in an online career's world segment the
+ * session point is a career command (that rider's, at a stamped tick: Session above), not the offline state change.
+ * @param id  the session point (startpoint type 2)
+ * @return 1 (taken: the map closes as the offline Yes, with no state change) in a career world, else 0
+ */
+extern "C" int PcHook_ctm_session(int id)
+{
+    if (!PcCtmWorldOn())
+        return 0;
+    HostLog("ctm", "the map's Session point %d at tick %d", id, Tick());
+    PcCtmLocalPause(0);                     // (its resume is overtaken: the command unfreezes the server's world)
+    Command(kPcCtmCmdSession, id);
+    return 1;
+}
+
+extern "C" int PcCtmSessionRow(void)
+{
+    return PcCtmWorldOn() && !sW.boundary && (!PcCtmCoop() || PcNetViewRider() != 1 || sW.loc1 == sW.loc);
 }
 
 extern "C" int PcCtmWorldBoundaryPending(void)

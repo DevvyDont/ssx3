@@ -18769,6 +18769,7 @@ CTM_PEAK_EVENTS = {4: ("race", 5), 5: ("bcjam", 6), 6: ("peakrace", 5), 7: ("pea
 CTM_DNF_TICKS = 360000                  # a time handler's did-not-finish time (a peak run out of its clock)
 CTM_RUN_TRIES = 8                       # a peak run's segments in a row while each misses its goal (K3's 8 heats)
 CTM_RUN_MISSED_RE = re.compile(r"the event's end: the .* missed its goal")
+CTM_FIRST_RIDE = 14                 # round K14: a career's first ride (its record's first time): Happiness (ABC1)
 CTM_BOUNDARY_RE = re.compile(r"\[ctm\] boundary (\w+) arg (-?\d+) location (-?\d+) ai_tick (-?\d+) race_tick (-?\d+)")
 CTM_COMMIT_RE = re.compile(r"\[ctm\] commit (\d+) kind (commit|end) tick (-?\d+) slot (\d+) character (\d+) base "
                            r"([0-9a-f]{64}) hash ([0-9a-f]{64}) file (\S+)")
@@ -19747,8 +19748,11 @@ class CtmSession:
                 self.hash2 = rows[1]["hash"]
             summ = json.loads(row["summary"])
             name = career_rec().CHARACTERS[self.character].lower()
-            hub = summ["characters"].get(name, {}).get("last_hub", 17)
+            ch = summ["characters"].get(name, {})
+            hub = ch.get("last_hub", 17)
             loc = hub if isinstance(hub, int) and 0 <= hub < CTM_LOCATIONS else 17
+            if ch.get("first_time"):        # round K14: the record's first time in the career (bFirstTimeWorldCircuit):
+                loc = CTM_FIRST_RIDE        # Happiness, as the offline career's start (fereal.cpp: location 14)
             self.next = self.next or {"kind": "world", "location": loc, "start": -1}
             self.go()
 
@@ -23325,7 +23329,7 @@ elif world and os.path.exists(k12) and open(k12).read() == "9":     # (round K12
         time.sleep(0.1)
     say("[ctm] boundary regroup arg 0 location 3 ai_tick 90 race_tick 90")
     commit(2, 89, "boundary: the regroup")
-elif world and loc == 17:
+elif world and loc in (14, 17):         # (round K14: a first-time character's first world is at Happiness)
     money(100)
     commit(1, 600, "the interval")
     say("[ctm] commit 9 kind commit tick 700 slot 0 character %d base %s hash %s file /etc/passwd (a test)"
@@ -23509,8 +23513,8 @@ def career_self_test():  # noqa: C901
         check("B still waits while A is parked? no: A's port went back, B runs",
               wait(B, lambda s: s and s["state"] in ("running", "parked")) is not None)
         segs = CTM.sessions[A.id].segments
-        check("A's segments: world 17, world 0, event 0, world 0",
-              [(g.kind, g.location) for g in segs] == [("world", 17), ("world", 0), ("event", 0), ("world", 0)])
+        check("A's segments: world 14 (round K14: the character's first time, as offline), world 0, event 0, world 0",
+              [(g.kind, g.location) for g in segs] == [("world", 14), ("world", 0), ("event", 0), ("world", 0)])
         check("a file outside out/ refused", any("outside" in w for _, w in segs[0].refused))
         check("the crashed segment's unlogged commit swept in", [c["commit"] for c in segs[3].stored] == [1, 2])
         check("the event's result read", segs[2].result.startswith("the event's end: gold"))

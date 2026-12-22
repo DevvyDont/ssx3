@@ -71,6 +71,7 @@ extern int gNextBigChallengesLimit[];                   //   and Big Challenges 
 extern "C" unsigned int GMrand(void);                   // main/gamemode: the game modes' random stream
 extern "C" void shuffleIntArray(int* arr, unsigned int n);
 extern int cGameModeMan_iCharRank[];                    // main/gamemode: the riders in place order (sortTimes)
+extern cBERaceDB cBELibrary_raceDB;                     // be/belibrary: the race's riders (playerID per rider slot)
 
 namespace {
 
@@ -146,6 +147,33 @@ int Decided()
     return PcCtmTrickOn() ? PcCtmTrickDecided() : gm && gm->bIsEventDone;
 }
 
+/**
+ * Round K14: an event's end clears every rider's first-time flag (bFirstTimeWorldCircuit, S13's globals), as the
+ * offline PostEvent state does on the career's path (cGFPostEventState::gainFocus: setIsFirstTimeWC(i, 0) for each of
+ * the race's riders), which an event segment, ended at E + 1, never reaches: so the end commit carries it.
+ */
+void PostEventFirstTime()
+{
+    if (cBENewRaceInterface_newRace.cGamePath != 0 || !cBENewPlayerInterface_instance)
+        return;
+    for (int i = 0; i < cBENewRaceInterface_newRace.iNumberRiders && i < kRaceRiders; i++)
+        cBENewPlayerInterface_instance->setIsFirstTimeWC(i, 0);
+}
+
+/**
+ * Round K14: the heat under way was a lost final (a Race's or a Freestyle event's, solo or the duo's: its results
+ * locked with the final next again). Offline the final's standings then go back to the mountain (Cross and Down +
+ * Cross both lead to PostEvent and the world; K3d's measurement) and the next entry starts at heat 1, so the segment
+ * ends there as offline, where K3's rule retried the final in place. A rival event and a peak run keep theirs (their
+ * own handlers: the repeat of a lost rival heat; a missed run ends its segment, round K3e).
+ */
+int LostFinal()
+{
+    const cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
+    return sCfg.on && gm && !PcCtmPeakOn() && gm->iHeatNum == cGameModeMan::kFinalHeat && gm->bAreResultsLocked
+           && gm->iNextHeat == cGameModeMan::kFinalHeat && !Decided();
+}
+
 /** The heat under way is the event's last: decided, or out of heats (round K3e: a peak run's segment runs it once). */
 int Last()
 {
@@ -176,6 +204,35 @@ int HumanRider(int k)
 int HumanChar(int k)
 {
     return cBENewPlayerInterface_instance ? (int)cBENewPlayerInterface_instance->getRiderCharID(HumanRider(k)) : 0;
+}
+
+/**
+ * Round K14: the partner as the game's rider 0, or back (its own inverse: call it before and after). The message
+ * functions that processRiderRanking and the medal's rewards call (queueRivalResultMessage,
+ * sendPendingChallengeMessages, queueRivalChallengeMessages, setChallengeMessagePending, queueForeshadowMessage:
+ * fe/fepopupmisc.cpp) read and write rider 0's record only (getMessageList, isMessageFlagSet and setMessageFlag
+ * take index 0; the challenges' checks read index 0's locks, played events and character), so the partner's ranking
+ * queued its messages in the host's record (round K11b's finding). Every one of them finds its record through the
+ * race's rider slots (cBELibrary_raceDB's playerID: getProfileIndex, getPlayerID, getHumanRider), so with slots 0 and
+ * the partner's exchanged (and the inverse riderID with them) rider 0 is the partner: its profile 1, its character,
+ * its own messages, flags, locks and played events, as an offline career of the partner's would see them. The
+ * ranking itself then runs for rider 0 (profile 1), paying the partner's record as before. Nothing else runs in
+ * between; the slots are put back at once.
+ */
+void PartnerAsRiderZero()
+{
+    const int h1 = HumanRider(1);
+    if (h1 <= 0 || h1 >= kRaceRiders)
+        return;
+    int* pid = cBELibrary_raceDB.playerID;
+    const int a = pid[0], b = pid[h1];
+    pid[0] = b;
+    pid[h1] = a;
+    if (a >= 0 && a < kRaceRiders && b >= 0 && b < kRaceRiders) {
+        const int t = cBELibrary_raceDB.riderID[a];
+        cBELibrary_raceDB.riderID[a] = cBELibrary_raceDB.riderID[b];
+        cBELibrary_raceDB.riderID[b] = t;
+    }
 }
 
 /** The peak's rival pair (CTM3_DESIGN.md 1.3): Mac and Griff, Nate and Zoe, Psymon and Elise. */
@@ -475,6 +532,17 @@ extern "C" void PcCtmEventEnd(void)
         snprintf(sCfg.why, sizeof sCfg.why, "the event's end: the duo's %s, the duo %d of 3 in the final (places %d "
                  "and %d; heat %d of the segment)", MedalName(c && c->medal >= 0 && c->medal < 3 ? c->medal + 1 : -1),
                  c ? c->duo : 0, r ? r->place : 0, c ? c->place1 : 0, sSim.run);
+    else if (sSim.coop && sSim.outcome == kPcCtmEventLost && PcCtmTrickOn())     // round K14: the duo's lost final
+        snprintf(sCfg.why, sizeof sCfg.why, "the event's end: the duo lost the final, the duo %d of 6 (the duo's score "
+                 "%d; heat %d of the segment): no medal, back to the mountain", c ? c->duo : 0,
+                 (r && r->time > 0 ? r->time : 0) + (c && c->time1 > 0 ? c->time1 : 0), sSim.run);
+    else if (sSim.coop && sSim.outcome == kPcCtmEventLost)
+        snprintf(sCfg.why, sizeof sCfg.why, "the event's end: the duo lost the final, the duo %d of 3 (places %d and "
+                 "%d; heat %d of the segment): no medal, back to the mountain", c ? c->duo : 0, r ? r->place : 0,
+                 c ? c->place1 : 0, sSim.run);
+    else if (sSim.outcome == kPcCtmEventLost)
+        snprintf(sCfg.why, sizeof sCfg.why, "the event's end: the final lost, place %d (heat %d of the segment): no "
+                 "medal, back to the mountain", r ? r->place : 0, sSim.run);
     else if (sSim.outcome == kPcCtmEventDone)
         snprintf(sCfg.why, sizeof sCfg.why, "the event's end: %s, place %d in the final (heat %d of the segment)",
                  MedalName(sSim.medal), r ? r->place : 0, sSim.run);
@@ -531,6 +599,7 @@ extern "C" void PcCtmEventTickEnd(struct cGame* game)
     r.place = cGameModeMan_iRanking[kHumanRider] + 1;
     r.time = (int)cGameModeMan::uiFinalScores[kHumanRider];    // (round K3d: a Freestyle event's score, below)
     r.done = Decided();
+    const int lost = !r.done && LostFinal();                    // round K14: a lost final ends the event (offline's)
     r.endTick = tick;
     if (sSim.coop) {                                            // round K11: the partner (its medal: the lock's)
         CoopRun& c = sSim.coopRuns[sSim.run - 1];
@@ -549,8 +618,10 @@ extern "C" void PcCtmEventTickEnd(struct cGame* game)
             c.medal = -1;                                       // (undecided: no duo medal; the ranking sets one)
     }
     const int heats = PcCtmPeakHeatsMax(kPcCtmEventRuns);    // round K3e: a peak run's segment runs it once
-    if (r.done || sSim.run >= heats) {
-        sSim.outcome = r.done ? kPcCtmEventDone : kPcCtmEventRunsOut;
+    if (r.done || lost || sSim.run >= heats) {
+        sSim.outcome = r.done ? kPcCtmEventDone : lost ? kPcCtmEventLost : kPcCtmEventRunsOut;
+        if (r.done || lost)
+            PostEventFirstTime();                               // round K14: PostEvent's first-time flags (S13)
         if (!sSim.coop) {
             sSim.medal = r.done && cBERewardInterface_instance ? cBERewardInterface_instance->mLastEventMedal : -1;
             sSim.cash = r.done && cBERewardInterface_instance ? cBERewardInterface_instance->mLastEventCashReward : 0;
@@ -560,6 +631,7 @@ extern "C" void PcCtmEventTickEnd(struct cGame* game)
     sCfg.waitLogged = 0;
     if (PcCtmTrickOn()) {                                       // round K3d: the heat's score and line (its own)
         r.time = PcCtmTrickHeatEnd(sSim.run, tick, r.place, r.next, r.done ? "the event decided"
+                                   : lost ? "the final lost: the event over, as offline"
                                    : sSim.run >= kPcCtmEventRuns ? "out of heats" : "another heat");
         if (sSim.coop) {                                        // round K11b: the duo's score (the screens' points)
             CoopRun& c = sSim.coopRuns[sSim.run - 1];
@@ -580,7 +652,8 @@ extern "C" void PcCtmEventTickEnd(struct cGame* game)
     }
     HostLog("ctm", "event heat %d (segment heat %d) over at race tick %d: place %d, time %d; next heat %d; %s; "
             "riders %s", r.heat, sSim.run, tick, r.place, r.time, r.next, r.done ? "the event decided"
-            : sSim.run >= heats ? "out of heats" : "another heat", who);
+            : lost ? "the final lost: the event over, as offline" : sSim.run >= heats ? "out of heats"
+            : "another heat", who);
     if (sSim.coop && CoopRace()) {
         const CoopRun& c = sSim.coopRuns[sSim.run - 1];
         HostLog("ctm", "co-op event heat %d (segment heat %d): partner place %d, time %d; the duo %d of 3, points %d / "
@@ -1071,6 +1144,8 @@ extern "C" int PcHook_career_coop_finish(struct cGMRaceHandler* h, int idx)
  * place, platinum at twice the target (PcCtmTrickCoopRank); a rival event the duo's win (the faster human's time, the
  * duo's score halved), the duel the winner's gold and the loser's silver; a peak run the slower (lower) rider's tier
  * (PcCtmPeakCoopRank).
+ * Round K14: the partner's ranking runs with the partner as the game's rider 0 (PartnerAsRiderZero), so its result,
+ * rival and challenge messages land in its own record (the message functions are rider 0's), not the host's.
  * @return 1 when handled (a co-op event), else 0
  */
 extern "C" int PcHook_career_coop_ranking(int idx)
@@ -1104,9 +1179,14 @@ extern "C" int PcHook_career_coop_ranking(int idx)
     const int ev = cBENewRaceInterface_newRace.cGameEvent;
     const int rival = ev == kGAMEEVENT_RIVALTIME || ev == kGAMEEVENT_RIVALPOINTS;
     for (int k = 0; k < 2; k++) {
-        if (k == 1)
+        if (k == 1) {
             PcCtmCoopAwardsEnter(1);
-        cBEScoreInterface_instance->processRiderRanking(HumanRider(k), rank[k], score[k]);
+            PartnerAsRiderZero();                   // round K14: its messages into its own record (rider 0's view)
+        }
+        cBEScoreInterface_instance->processRiderRanking(k == 1 && HumanRider(1) > 0 ? 0 : HumanRider(k), rank[k],
+                                                        score[k]);
+        if (k == 1)
+            PartnerAsRiderZero();
         if (extra[k] == kMEDAL_SILVER)              // (round K11b: the duel's loser: silver)
             PcCtmPeakCoopSilver(k, HumanRider(k));
         if (k == 1)

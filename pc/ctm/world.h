@@ -78,6 +78,9 @@ enum PcCtmCmdKind {
     kPcCtmCmdTransport = 6,         ///< round K4: the pause menu's Transport: arg = PcCtmTransportArg (a boundary)
     kPcCtmCmdMission = 7,           ///< round K10: a co-op Big Challenge offer's answer (client -> server): arg = yes
                                     ///< | the offer's serial << 1 (pc/ctm/coopmission.cpp)
+    kPcCtmCmdSession = 8,           ///< round K14: the pause menu's Session (the map's Yes): arg = the session point
+    kPcCtmCmdSessionAt = 0x8B,      ///< round K14: server -> clients: a rider's Session point at race tick T: arg =
+                                    ///< the rider | the point << 1 (seq: the server's own)
     kPcCtmCmdParkAt = 0x86,         ///< round K12: server -> clients: a co-op rider parked (dropped) from race tick T:
                                     ///< arg = the slot | PcCtmParkKind << 1 (seq: the server's own)
     kPcCtmCmdVoteAt0 = 0x87,        ///< round K12: server -> clients: rider 0's Transport proposal opens at race tick
@@ -99,6 +102,15 @@ enum PcCtmCmdKind {
 
 /** 1 in a career world segment: "career 1" with "freeride 1", its records pinned (PcCtmOn). */
 int PcCtmWorldOn(void);
+
+/**
+ * Round K14: 1 when the online career world's pause menu shows Session (pc/net/pause.cpp): the map lists the race's
+ * location's points (rider 0's), so a co-op partner has the row while it rides the same location.
+ */
+int PcCtmSessionRow(void);
+struct cRider;
+/** Round K14's test (SSX3_CTM_RESET_LOG=1): a reset's press (@p pressed 1) and where it put the rider (world.cpp). */
+void PcCtmResetTest(struct cRider* rider, int pressed);
 
 /**
  * The world scripts' requests that leave the world (pc/net/freeride.cpp's freeroam_section, freeroam_game_mode; in a

@@ -1646,6 +1646,8 @@ extern "C" void PcHook_freeroam_finish(struct cRider* rider, int type, int* fini
  */
 extern "C" void PcHook_freeroam_reset(struct cRider* rider, int* isResetInput)
 {
+    if (isResetInput && *isResetInput)
+        PcCtmResetTest(rider, 1);       // (round K14's test log: SSX3_CTM_RESET_LOG)
     if (!PcNetFreeRideOn() || !rider || !isResetInput || !*isResetInput || !sSim.on || !sCfg.fr.finish)
         return;
     const int idx = ((const cRider*)rider)->mAIIndex;
@@ -1673,14 +1675,15 @@ extern "C" int PcHook_freeroam_mission(int cmd)
 /**
  * Hook freeroam_paths (cAI::swaploadInjectedPathFile): the path system is one per game, and a location's path file
  * re-attaches every rider to that location's paths. The free ride keeps the one its start loaded (before its first
- * tick); per-rider path systems are the next step (MODES_ONLINE.md 8.5).
+ * tick); per-rider path systems are the next step (MODES_ONLINE.md 8.5). Round K14: a career world segment takes the
+ * game's rule and keeps each location's system (pc/net/marathon.cpp's per-location paths, as a Marathon run's).
  * @param section  the back-end section the file came with
  * @return 1 (refused: the file is freed) once the session runs, else 0
  */
 extern "C" int PcHook_freeroam_paths(int section)
 {
-    if (!PcNetFreeRideOn() || !sSim.on)
-        return 0;
+    if (!PcNetFreeRideOn() || !sSim.on || PcCtmWorldOn())
+        return 0;                       // (round K14: a career world keeps each location's: pc/net/marathon.cpp)
     static int last = -1;               // (a section's files come in threes: UIDs 0, 1 and 2)
     if (!Quiet() && section != last)
         HostLog("freeroam", "section %d's path files refused (the start's paths stay)", section);

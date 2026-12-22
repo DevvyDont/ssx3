@@ -86,6 +86,7 @@ enum {
     kOptQuit = 5,
     kOptQuitOnline = 13,
     kOptTransport = 11,             ///< round K5: an online career's world segment: the game's map (MAP style 2)
+    kOptSession = 10,               ///< round K14: the map's session points (the race's location's)
     kReleaseTicks = 60,             ///< after the menu, neutral until the pad is released (at most this long)
     kUiUp = 114,                    ///< the UI's input states (cFEInput::isUp, isDown: cInput_getState)
     kUiDown = 115,
@@ -360,10 +361,13 @@ extern "C" void PcHook_pause_menu(int* options, int* count)
     sEndAsk = 0;
     sEndRow = HostRacing();
     if (PcCtmWorldOn()) {               // round K5: a career world segment: Transport on the online record (pc/ctm)
-        options[1] = kOptTransport;
-        options[2] = kOptOptions;
-        options[3] = kOptQuit;
-        *count = 4;
+        int n = 1;
+        options[n++] = kOptTransport;
+        if (PcCtmSessionRow())
+            options[n++] = kOptSession; // round K14: Session, as offline (pc/ctm/world.cpp's career command)
+        options[n++] = kOptOptions;
+        options[n++] = kOptQuit;
+        *count = n;
         return;
     }
     sRestartRow = PcNetMatchRestartRow() && !PcRaceSpectator();

@@ -3688,6 +3688,7 @@ extern "C" void PcHook_ai_rider(struct cRider* rider)
     sRoll.cur = rider && sRoll.on ? rider->mAIIndex : -1;
     PcNetMarathonRider(rider);      // round MR: a Marathon rider's own path system in gPaths (null: the game's)
     PcCtmMissionRider(rider);       // round K10: a co-op career's rider's own Big Challenge bank (pc/ctm)
+    PcCtmResetTest(rider, 0);       // round K14's test log (SSX3_CTM_RESET_LOG; pc/ctm/world.cpp)
 }
 
 /**

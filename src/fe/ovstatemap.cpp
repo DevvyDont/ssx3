@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "pc_hook.h"
 #include "be/beinterface.h"
 #include "ui/uistate.h"
 #include "ui/uimenu.h"
@@ -362,7 +363,8 @@ void cOVState_MAP::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
             void* game = SSXApp->Game;
             cOVStateManager_mStatus = 3;
             cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
-            cGame_setState(game, 0xF, 0, 0);
+            if (!PC_HOOK_HANDLED(ctm_session, mSelectedSessionPoint)) // PC: online career: a command (pc/ctm/world.cpp)
+                cGame_setState(game, 0xF, 0, 0);
             cleanupIndicators();
             setupScreenExit();
         } else {
