@@ -33,7 +33,8 @@
 // Round BC1b (2026-12-22): the riders of SSX (2000)'s Untracked face 14 degrees right of its hold's opening in
 // sit_start 2 (kFacings, PcSitStartFacing), Free Ride included: straight out of it they fall 11 m onto the top of the
 // slope and just reach the game's medium landing (a second bent over on the hands); a little right of it they meet
-// the steeper slope beside it, a normal landing. sit_start 1 keeps the starts of 0.9.10's logs.
+// the steeper slope beside it, a normal landing. And the computer's riders throw their first punch two seconds after
+// GO, not on it (RollingGetup). sit_start 1 keeps the starts of 0.9.10's logs.
 #include <string.h>
 
 #define SKIP_ASM 1
@@ -341,6 +342,10 @@ void FreshGround(cRider* r)
  * its controls as the game's get-up hands them at its end (CS_Cruise, or CS_NaturalAir in the air; the gate state
  * back to the gate rock), so the cruise control reads the pad from the next tick, GO!'s first frame (the HUD draws
  * GO! in the frame after the let-go tick: kGoDrawLag).
+ * Round BC1b: the computer's riders may punch from two seconds after GO: the game's own wait between two punches
+ * (LastPunchTick), which it counts from the start's reset, so that it is over before GO. SSX 3's backcountry gate
+ * stands its riders 250 cm apart, out of a punch's reach (200 cm); these stand 107 to 120 apart, and on Tricky's
+ * Untracked the computer's knocked down one or two riders in most races within half a second of GO.
  * @return 1 (handled)
  */
 int RollingGetup(cRider* r, cAI* ai)
@@ -373,6 +378,7 @@ int RollingGetup(cRider* r, cAI* ai)
         return 1;
     r->setControlState(r->getMotionState() == MS_Air ? CS_NaturalAir : CS_Cruise);
     r->mRiderHandler->GateState = cGateControlState::kGS_GateRock;
+    r->LastPunchTick = ai->AITick;              // (a computer's first punch: 120 ticks on, checkForPunching)
     Trace(r, "GO: its controls");
     if (!PcRollbackResimulating() && slot >= 0) {
         const t4Vector& p = r->mPosition;
