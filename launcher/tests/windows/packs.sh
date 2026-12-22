@@ -41,7 +41,7 @@ theirs() {     # the player's game or launcher: by ExecutablePath, outside %TEMP
         ForEach-Object { \$_.ProcessId }" 2>/dev/null | tr -d '\r'
 }
 if [ -n "$(theirs)" ]; then echo "packs: the player's game or launcher is running: not now" >&2; exit 3; fi
-W=$(wslpath "$WTEMP")/ssx3plus-l1b-$$
+W=$(wslpath "${TEST_ROOT:-$WTEMP}")/ssx3plus-l1b-$$      # (TEST_ROOT: a folder of %TEMP%\\ssx3*)
 mkdir -p "$W"
 [ -n "$SHOTS" ] || SHOTS=$W/shots
 mkdir -p "$SHOTS"
@@ -66,8 +66,11 @@ mkdir -p "$W/appdata/SSX3" "$W/local"
 printf 'iso_path = %s\r\n' "$(win "$DISCS/SSX 3 (USA).iso")" > "$W/appdata/SSX3/disc.ini"
 export APPDATA=$(win "$W/appdata") LOCALAPPDATA=$(win "$W/local") SSX3PLUS_TEST=1 SSX3_LOG_FILE=1
 export WSLENV=APPDATA/w:LOCALAPPDATA/w:SSX3PLUS_TEST/w:SSX3_LOG_FILE/w
+. "$FORK/launcher/tests/windows/nopads.sh"      # no controller of this PC is opened
 LOGS=$W/local/SSX3/logs P=$W/local/SSX3/TrackPacks L=$I/SSX3Plus.exe
 run() {        # run TIMEOUT ARGS...: the launcher in the foreground; its log is $LAST
+    # GUARD=SCRIPT: run before every start; not exit 0 (the player's game or launcher runs): stop here (round LC1)
+    [ -z "${GUARD:-}" ] || "$GUARD" >/dev/null 2>&1 || { echo "packs: GUARD says stop" >&2; exit 3; }
     local t=$1 before; shift; before=$(ls "$LOGS" 2>/dev/null)
     (cd "$W" && timeout "$t" "$L" --background "$@" >/dev/null 2>&1); RC=$?
     LAST=$LOGS/$(comm -13 <(echo "$before" | sort) <(ls "$LOGS" | sort) | grep '^launcher-' | head -1)

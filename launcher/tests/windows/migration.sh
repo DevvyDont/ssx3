@@ -16,6 +16,7 @@
 # C. The tester's data is byte for byte what it was (the launcher only adds its own launcher\ and logs).
 # Never while a game of the user's runs (an ssx3.exe or ssx3_host-*.exe from outside %TEMP%, by its path).
 set -uo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 FIRST=$(realpath "$1"); OLD=$(realpath "$2"); SHOTS=${3:-}
 fails=0
 ok() { echo "PASS $*"; }
@@ -51,6 +52,7 @@ printf 'a crash report' > "$W/old/ssx3.crash-20261213-101500.txt"
 O0=$(tree "$W/old")
 export APPDATA=$(win "$W/appdata") LOCALAPPDATA=$(win "$W/local") SSX3PLUS_TEST=1
 export WSLENV=APPDATA/w:LOCALAPPDATA/w:SSX3PLUS_TEST/w
+. "$HERE/nopads.sh"      # no controller of this PC is opened
 LOGS=$W/local/SSX3/logs
 n=0
 launch() {      # launch DIR NAME ARGS...: DIR's SSX3Plus.exe, hidden, until it ends (120 s at most); its log in $RUN

@@ -42,6 +42,7 @@ export SSX3PLUS_TEST_BROWSER=$(win "$W/browser/browser.exe") SSX3_STANDIN_ARG1=1
 export SSX3_STANDIN_OUT=$(win "$W/browser/opened.txt")
 export WSLENV=APPDATA/w:LOCALAPPDATA/w:SSX3PLUS_TEST/w:SSX3PLUS_ORIGIN/w:SSX3PLUS_TEST_BROWSER/w
 WSLENV=$WSLENV:SSX3_STANDIN_ARG1/w:SSX3_STANDIN_MS/w:SSX3_STANDIN_OUT/w
+. "$HERE/nopads.sh"      # no controller of this PC is opened
 LOGS=$W/local/SSX3/logs
 KEYFILE=$W/appdata/SSX3/launcher/download_key.bin
 n=0

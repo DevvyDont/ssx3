@@ -8,12 +8,14 @@
 #     SRV   the server's root (make_releases.sh OUT; its "current" and "faults.txt" are switched here)
 #     PORT  the server's port on 127.0.0.1;  TEST  some of: first game self rollback older badlauncher hang kills
 #           selfkills bad verify file handle (default: all)
+#   V0, V1  make_releases.sh's launcher versions (default 1.0.0 and 1.0.1)
 #
 # Never while a game runs (checked before each test: an ssx3.exe or ssx3_host-*.exe from outside %TEMP%). Prints
 # PASS / FAIL with the measured numbers; the logs of every run in $W/runs/; exit 1 when any failed.
 set -uo pipefail
 SRV=$(realpath "$1"); PORT=$2; shift 2
 TESTS=${*:-first game self rollback older badlauncher hang kills selfkills bad verify file handle}
+V0=${V0:-1.0.0} V1=${V1:-1.0.1}
 fails=0
 ok() { echo "PASS $*"; }
 bad() { echo "FAIL $*"; fails=$((fails + 1)); }
@@ -28,9 +30,13 @@ games() {
         -or \$_.Name -like 'ssx3_host*.exe') -and -not (\"\$(\$_.ExecutablePath)\").StartsWith('$WTEMP\\', \
         [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { \$_.ProcessId }" 2>/dev/null | tr -d '\r'
 }
-guard() { if [ -n "$(games)" ]; then echo "updates: the user's game is running: stopping here" >&2; exit 3; fi; }
+guard() {
+    if [ -n "$(games)" ]; then echo "updates: the user's game is running: stopping here" >&2; exit 3; fi
+    # GUARD=SCRIPT: a check of the caller's, before every start too; not exit 0: stop here (round LC1)
+    [ -z "${GUARD:-}" ] || "$GUARD" >/dev/null 2>&1 || { echo "updates: GUARD says stop" >&2; exit 3; }
+}
 guard
-W=$(wslpath "$WTEMP")/ssx3plus-l1c2-$$
+W=$(wslpath "${TEST_ROOT:-$WTEMP}")/ssx3plus-l1c2-$$      # (TEST_ROOT: a folder of %TEMP%\\ssx3*)
 mkdir -p "$W/appdata" "$W/local" "$W/runs"
 win() { wslpath -w "$1"; }
 export APPDATA=$(win "$W/appdata") LOCALAPPDATA=$(win "$W/local") SSX3PLUS_TEST=1
@@ -49,6 +55,7 @@ unset DK
 export SSX3PLUS_ORIGIN=http://127.0.0.1:$PORT SSX3PLUS_TEST_FAULT= SSX3PLUS_TEST_PAUSE= SSX3PLUS_TEST_HANDOVER_S=
 export SSX3_STANDIN_MS=1000 SSX3_STANDIN_EXIT=0 SSX3_STANDIN_OUT=$(win "$W/standin.txt")
 export WSLENV=APPDATA/w:LOCALAPPDATA/w:SSX3PLUS_TEST/w:SSX3PLUS_ORIGIN/w:SSX3PLUS_TEST_FAULT/w:SSX3PLUS_TEST_PAUSE/w:SSX3PLUS_TEST_HANDOVER_S/w:SSX3_STANDIN_MS/w:SSX3_STANDIN_EXIT/w:SSX3_STANDIN_OUT/w
+. "$FORK/launcher/tests/windows/nopads.sh"      # no controller of this PC is opened
 LOGS=$W/local/SSX3/logs
 serve() { echo "$1" > "$SRV/current"; : > "$SRV/faults.txt"; }
 fault() { echo "$1" >> "$SRV/faults.txt"; }
@@ -63,6 +70,7 @@ newinst() {
 # launch DIR ARGS...: DIR's SSX3Plus.exe (or EXE=...), hidden, until it and any launcher it started end (180 s at
 # most); every log it made is appended to $RUN (also $W/runs/NN-name.log)
 launch() {
+    guard
     local d=$1; shift
     local before; before=$(ls "$LOGS" 2>/dev/null)
     n=$((n + 1)); RUN=$W/runs/$(printf %02d $n)-${TNAME}.log
@@ -111,21 +119,21 @@ t_game() {   # a game update while the old game runs: waits, then installs and s
 t_self() {   # the launcher's self-update: the handover, the new launcher's proof, the commit
     TNAME=self; serve r3
     launch "$W/a"
-    local want; want=$(PUBEXE 1.0.1)
-    if [ "$(st a launcher)" = 1.0.1 ] && [ "$(rootexe a)" = "$want" ] && has "the new launcher proved itself" \
-        && has "self-update: proven" && has "launcher 1.0.1 committed" && [ ! -e "$W/a/launcher/update.txt" ] \
+    local want; want=$(PUBEXE $V1)
+    if [ "$(st a launcher)" = $V1 ] && [ "$(rootexe a)" = "$want" ] && has "the new launcher proved itself" \
+        && has "self-update: proven" && has "launcher $V1 committed" && [ ! -e "$W/a/launcher/update.txt" ] \
         && ! ls -d "$W/a/launcher"/old-* >/dev/null 2>&1; then
         local t1 t2; t1=$(grep -m1 'started the new launcher' "$RUN" | cut -c1-12); t2=$(grep -m1 'self-update: proven' "$RUN" | cut -c1-12)
-        ok "self-update 1.0.0 -> 1.0.1: started $t1, proven $t2, committed; root exe $want; ${MS} ms in all"
+        ok "self-update $V0 -> $V1: started $t1, proven $t2, committed; root exe $want; ${MS} ms in all"
     else bad "self-update ($RUN)"; fi
 }
 
 t_rollback() {   # a re-issue of r1 with seq 4: a lower launcher and a lower game, both taken
     TNAME=rollback; serve r4
     launch "$W/a"
-    if [ "$(st a seq)" = 4 ] && [ "$(st a launcher)" = 1.0.0 ] && [ "$(st a game)" = "$G1" ] \
-        && [ "$(rootexe a)" = "$(PUBEXE 1.0.0)" ] && [ "$(gamedirs a)" = "$G1" ]; then
-        ok "rollback re-issue (seq 4 = r1's parts): launcher 1.0.1 -> 1.0.0 and game $G2 -> $G1, ${MS} ms"
+    if [ "$(st a seq)" = 4 ] && [ "$(st a launcher)" = $V0 ] && [ "$(st a game)" = "$G1" ] \
+        && [ "$(rootexe a)" = "$(PUBEXE $V0)" ] && [ "$(gamedirs a)" = "$G1" ]; then
+        ok "rollback re-issue (seq 4 = r1's parts): launcher $V1 -> $V0 and game $G2 -> $G1, ${MS} ms"
     else bad "rollback ($RUN)"; fi
 }
 
@@ -141,8 +149,8 @@ t_badlauncher() {   # a new launcher that can't verify the manifest (other keys)
     TNAME=badlauncher; serve r5
     local before; before=$(rootexe a)
     launch "$W/a"
-    if [ "$(rootexe a)" = "$before" ] && [ "$(st a launcher)" = 1.0.0 ] && has "proof failed" \
-        && has "handover: ExitedFirst" && has "reverted to 1.0.0" && [ ! -e "$W/a/launcher/update.txt" ]; then
+    if [ "$(rootexe a)" = "$before" ] && [ "$(st a launcher)" = $V0 ] && has "proof failed" \
+        && has "handover: ExitedFirst" && has "reverted to $V0" && [ ! -e "$W/a/launcher/update.txt" ]; then
         ok "a launcher built with another key: $(line 'proof failed' | cut -c1-110); ExitedFirst, reverted (${MS} ms)"
     else bad "bad launcher ($RUN)"; fi
     launch "$W/a" --no-auto    # the next start deletes failed-<n>
@@ -150,10 +158,10 @@ t_badlauncher() {   # a new launcher that can't verify the manifest (other keys)
 }
 
 t_hang() {   # a new launcher that hangs before its proof: ended at the timeout (8 s here), the files back
-    TNAME=hang; mk "$(st a game)" 1.0.1; serve "$REL"
+    TNAME=hang; mk "$(st a game)" $V1; serve "$REL"
     SSX3PLUS_TEST_FAULT=new-hang SSX3PLUS_TEST_HANDOVER_S=8 launch "$W/a"
-    if [ "$(st a launcher)" = 1.0.0 ] && [ "$(rootexe a)" = "$(PUBEXE 1.0.0)" ] && has "handover: TimedOutEnded" \
-        && has "reverted to 1.0.0" && [ -z "$(powershell.exe -NoProfile -Command "Get-Process SSX3Plus -ErrorAction SilentlyContinue | Where-Object { \$_.Path -like '$(win "$W")*' } | ForEach-Object { \$_.Id }" | tr -d '\r')" ]; then
+    if [ "$(st a launcher)" = $V0 ] && [ "$(rootexe a)" = "$(PUBEXE $V0)" ] && has "handover: TimedOutEnded" \
+        && has "reverted to $V0" && [ -z "$(powershell.exe -NoProfile -Command "Get-Process SSX3Plus -ErrorAction SilentlyContinue | Where-Object { \$_.Path -like '$(win "$W")*' } | ForEach-Object { \$_.Id }" | tr -d '\r')" ]; then
         ok "a new launcher hanging past the timeout: ended (TimedOutEnded), reverted, no launcher left (${MS} ms)"
     else bad "hang ($RUN)"; fi
     rm -f "$W/a/launcher/attempts.txt"
@@ -198,23 +206,23 @@ t_selfkills() {   # the self-update killed at each step; the next start (README.
     for step in next-ready journal exe-out moved handover new-proof new-locked new-commit; do
         guard
         TNAME=selfkill-$step
-        mk "$(st a game)" 1.0.1; serve "$REL"
+        mk "$(st a game)" $V1; serve "$REL"
         SSX3PLUS_TEST_FAULT=$step launch "$W/a"
         local killed=$RC exe=yes first=$RUN; [ -e "$W/a/SSX3Plus.exe" ] || exe=no
         # README.txt's way when the root exe is gone (round LT): launcher\bin\SSX3Plus.exe
         if [ $exe = no ]; then EXE=$W/a/launcher/bin/SSX3Plus.exe launch "$W/a" --no-auto
         else launch "$W/a" --no-auto; fi
-        local v okv=1.0.0; v=$(st a launcher)
-        case $step in moved|handover|new-locked|new-commit) okv=1.0.1;; esac
+        local v okv=$V0; v=$(st a launcher)
+        case $step in moved|handover|new-locked|new-commit) okv=$V1;; esac
         if [ $exe = no ] && ! has "the restored launcher started"; then bad "exe-out: no restart from the root ($RUN)"; fi
         if [ "$v" = "$okv" ] && [ "$(rootexe a)" = "$(PUBEXE "$okv")" ] && [ ! -e "$W/a/launcher/update.txt" ] \
             && has "first frame" \
             && ! ls -d "$W/a/launcher"/old-* "$W/a/launcher/next" >/dev/null 2>&1; then
             ok "self-update killed at $step (rc $killed; root exe there: $exe): the next start has launcher $v whole ($(grep -m1 -o 'recovery at the start: [A-Za-z]*' "$RUN" || echo 'no journal')$([ $exe = no ] && echo '; then the root exe restarted'))"
         else bad "self-update kill at $step ($first, $RUN)"; fi
-        if [ "$v" = 1.0.1 ]; then           # back to 1.0.0 for the next step (a newer seq naming 1.0.0)
-            mk "$(st a game)" 1.0.0; serve "$REL"; launch "$W/a"
-            [ "$(st a launcher)" = 1.0.0 ] || bad "back to 1.0.0 after $step ($RUN)"
+        if [ "$v" = $V1 ]; then           # back to $V0 for the next step (a newer seq naming $V0)
+            mk "$(st a game)" $V0; serve "$REL"; launch "$W/a"
+            [ "$(st a launcher)" = $V0 ] || bad "back to $V0 after $step ($RUN)"
         fi
         rm -f "$W/a/launcher/attempts.txt"
     done
@@ -251,8 +259,8 @@ t_file() {   # Install from a file, offline (no origin): a first-install zip of 
     [ "$(st b game)" = "$G2" ] && [ "$(st b seq)" = 2 ] && has "a first-install zip of $G2" \
         && ok "Install from a file (offline): $G1 -> $G2 from first-r2.zip (${MS} ms)" || bad "file r2 ($RUN)"
     SSX3PLUS_ORIGIN= launch "$W/b" --install-file "$(win "$SRV/first-r3.zip")"
-    [ "$(st b launcher)" = 1.0.1 ] && [ "$(rootexe b)" = "$(PUBEXE 1.0.1)" ] && [ "$(st b seq)" = 3 ] \
-        && ok "Install from a file (offline): the launcher 1.0.0 -> 1.0.1 from first-r3.zip, the handover (${MS} ms)" \
+    [ "$(st b launcher)" = $V1 ] && [ "$(rootexe b)" = "$(PUBEXE $V1)" ] && [ "$(st b seq)" = 3 ] \
+        && ok "Install from a file (offline): the launcher $V0 -> $V1 from first-r3.zip, the handover (${MS} ms)" \
         || bad "file r3 ($RUN)"
     SSX3PLUS_ORIGIN= launch "$W/b" --install-file "$(win "$SRV/first-r1.zip")"
     has "refused (Seq:" && ok "an older first-install zip: refused" || bad "file r1 older ($RUN)"

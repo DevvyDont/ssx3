@@ -16,6 +16,7 @@
 #    ssx3.exe is a GUI program (no console, no standard handles from the launcher); it logs all the same.
 # Never while a game of the user's runs (an ssx3.exe or ssx3_host-*.exe from outside %TEMP%, by its path).
 set -uo pipefail
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PUBLISH=$(realpath "$1"); STANDIN=$(realpath "$2"); GAME_DIR=${3:-}; GAME_ISO=${4:-}
 ID=0.8.0-alpha+3f2a91c0
 CONV=4e6e217ebe42cc1f0c879ff0b97fdb077fbf51cd1d77a8c6536b88905d056b9b   # 0.7.3's converter (64 hex digits, L1c1)
@@ -41,6 +42,7 @@ printf 'id=%s\nlabel=ALPHA 0.8.0 (3f2a91c0)\nconverter=%s\n' "$ID" "$CONV" > "$W
 export APPDATA=$(win "$W/appdata") LOCALAPPDATA=$(win "$W/local") SSX3PLUS_TEST=1
 export SSX3_STANDIN_MS=${SSX3_STANDIN_MS:-4000} SSX3_STANDIN_OUT=$(win "$W/standin.txt")
 export WSLENV=APPDATA/w:LOCALAPPDATA/w:SSX3PLUS_TEST/w:SSX3_STANDIN_MS/w:SSX3_STANDIN_OUT/w
+. "$HERE/nopads.sh"      # no controller of this PC is opened
 LOGS=$W/local/SSX3/logs
 
 # The visible top-level console windows: classic (ConsoleWindowClass) and Windows Terminal's, as "class|title"
