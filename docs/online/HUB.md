@@ -5666,6 +5666,38 @@ unchanged.
   `slopestyle-ass1` with one human and 5 simulated, the heats' points as runs, the board's best first, no co-op
   Freestyle board yet); the wipe's counts with it.
 
+## 82. K3e: online Conquer the Mountain, the rival events and peak runs (round K3e, 2026-12-21; CTM3_TECH.md 11)
+
+A solo career session's backcountry events: the rival events (rival time and rival points at Happiness, Ruthless
+and The Throne) and the peak runs (time and points: Peak 1 from Happiness, Peak 2 from Ruthless, All Peaks from The
+Throne). Behind the hub's CTM switch like the rest of CTM. Races, the world and co-op sessions are unchanged.
+
+- **The flow:** the offline game starts these events only from the map. So does the online career: the pause menu's
+  Transport to one of them ends the world segment with a Transport whose start is 240 + the event (244 rival time
+  ... 251 All Peaks' points run). The server checks the record's locks first (the map's own rules; a locked event's
+  Transport is refused and the world rides on). `ctm_transport_next` turns it into that event's segment at its
+  backcountry (a run only from its own peak's). After the event the world goes on where the event left the rider
+  (a rival event: its backcountry; a run: where it finished, e.g. Metro-City after Peak 1), from start -2. A run
+  that misses its goal (over the clock, under the target) ends its segment with no medal; the session starts it
+  again from the top (as the offline Retry), up to 8 in a row; Quit from the pause menu goes to the world. In a
+  co-op session these Transports go to the world there (co-op rivals and runs: K11b).
+- **The segment:** `career 1`, no `freeride`. A rival event: `mode 5` (rival time) or `mode 6` (rival points),
+  `event 4` / `5`, `humans 1`, `ai 1`, `riders 2`, slot 1 the peak's rival (Mac, Nate, Psymon; Griff, Zoe, Elise
+  when the player rides that rival: the server refuses any other). A run: `mode 5` (time) or `6` (points),
+  `event 6`-`11`, `ai 0`, `riders 1`, the location its peak's backcountry (14-16).
+- **The records** (`ctm_record_event`): the race of kind `ctm` as a Race's. Rival time runs go on the backcountry's
+  Race board (`race-abc1`, ...). Rival points scores go on its Backcountry board (`bcjam-*`). Time runs go on the
+  Marathon Race boards (`peakrace-*`) and points runs on the Marathon boards (`peakjam-*`). Each is the same course
+  and measure as online play's. A run out of its clock has no time (not a run on the board).
+- **Functions touched** (tools/online/hub_stub.py): `ctm_transport_next`; `CtmSession.go` and `after` (the event
+  kind in `next`, the world where the run left the rider, a missed run's retries, co-op); `CtmSegment.__init__` (the
+  rival) and `descriptor`; `ctm_event_heats` (a points event's score; a run out of its clock); `ctm_record_event`
+  (the board by the event); the new `CTM_START_EVENT_KIND`, `CTM_BACKCOUNTRIES`, `CTM_RIVALS`, `CTM_PEAK_EVENTS`,
+  `CTM_DNF_TICKS`, `CTM_RUN_TRIES`, `CTM_RUN_MISSED_RE`; `ctm_peak_self_test`.
+- **Tests:** `ctm_peak_self_test` (the Transport's starts, each kind's descriptor and the server's descriptor check,
+  the routing in solo and co-op, a missed run's 7 retries then the world, the scores, the boards); the other suites
+  unchanged.
+
 ## 83. K12: online Conquer the Mountain in co-op, the flow (round K12, 2026-12-21; CTM3_DESIGN.md 2.3, CTM3_TECH.md 11)
 
 How two players start, leave, drop, shop and come back in a co-op career session. Behind the hub's CTM switch like
