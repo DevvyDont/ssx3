@@ -369,6 +369,14 @@ modules with base, size and %USERPROFILE%-scrubbed path), no minidump. The class
 hubstore_check's Windows half passed; the launcher's Windows suite (launcher/tests/windows/run.sh) passed, its test 2e
 now expecting the launcher's own version (it still expected 1.0.0).
 
+## 9. After the rounds (2026-12-22) [M]
+
+0.9.9 (AV2, AV3) and the two releases after it stayed clean: hourly report-only scans of each shipped exe (24 of 0.9.9,
+18 of 0.9.10 and 10 of 0.9.11 so far, two definition sets), and a fresh download from the website onto the test second
+PC ran without Defender trouble (reported by the user; that PC's Defender settings weren't checked). That is the case a
+local scan can't show, since it leaves out the cloud's verdict at first sight. Development builds were still flagged now and then (Contebrew.A!ml). So the check before each signature stays:
+the shipping exe, report only.
+
 ## Sources
 
 - [W 1] https://dylanbeattie.net/2024/12/09/dotnet-9-aot-zip-file-windows-defender-false-positives.html (a .NET 9

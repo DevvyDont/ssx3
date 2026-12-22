@@ -3982,6 +3982,149 @@ session's code alone.)*
 - **An estimate can rise after the end (the 2003 game's own):** the race's clock stops at the end while the riders ride
   on, and each computer that crosses later has the others estimated again: one near the line then gets almost the
   winner's time (a computer 11,907 at the end read 11,391 in the standings). Computers only; not changed.
-- A connected player who doesn't ride (idle, stuck) still holds the event, to the hub's limit.
+- ~~A connected player who doesn't ride (idle, stuck) still holds the event, to the hub's limit.~~ Round DR2: 31.
 - The 10 s run from the last packet or the goodbye: a quit after everyone else is home still costs them 10 s. A frame
   flag of its own for a goodbye would end it at once (a protocol change: not made).
+
+## 31. An event doesn't wait for a player who isn't racing (round DR2, 2026-12-22; for 0.10.0)
+
+A connected player who was stuck, slow or idle held a Race to the hub's limit (12 minutes a heat). The hub then stopped
+the server and called the race failed: no standings, board run, XP or rating, for the riders who had finished too
+(OPS.md (private notes) 12.17: one rider home at 7:53, the other sliding to and fro in a hollow).
+
+### 31.1 The rule
+
+In a **Race** and a **Marathon Race**, once a player is home the others' time is limited. The user's design; its numbers
+are named constants (`PcFinishClockNumber`, pc/net/race.h) and ride on the descriptor:
+
+- **A rider who rides has 75 % of the winner's time** after the winner's finish, at least 60 s. The limit is the same
+  for everyone still out, however many they are. Each heat counts on its own winner.
+- **A rider who doesn't ride holds nobody.** While no rider still out is riding, the event ends in 30 s. *Riding*: in
+  the last 15 s its pad was off neutral, and it came 10 m down the course. So an idle or stuck rider costs nothing while
+  another one rides, and 30 s once it is the last. When it rides again, the 30 s are off and the 75 % count again.
+- **The stopwatch shows it.** For the last 30 s of either, everyone's stopwatch (riders, those home and watching,
+  spectators) is the countdown, in the game's own red for a low clock. It flashes and beeps for the first 3 s, stays
+  red, and flashes again from 10 s with the beeps of a timed event's end (10, 8, 6, 4, 3, 2, 1). No text.
+- **At 0: a did-not-finish** (the game shows TIME'S UP), behind everyone home and behind the computers' estimates. The
+  race ends in that tick, as DR1's does (30.1).
+- **A rider at the line isn't robbed by a tick.** A finish in the tick before 0 counts. At 0, a rider the game's own
+  estimate brings home within 5 s still has those 5 s (the clock reads 0:00); its finish then counts in full.
+- **A Race ends 15:03 after GO at the latest** (the 2003 game's), even with nobody home: everyone out did not finish.
+- **Who starts it:** the first rider home whose player is still there. The bot of a player who left doesn't start it.
+
+| Case | Before | Now |
+|---|---|---|
+| Idle from the start, never a button | rides on with a neutral pad (never AUTO: its packets come); on Metro-City it slides to the finish in about 4 minutes, elsewhere it can stop for good and hold everyone to the limit | the countdown when the last rider who rides is home |
+| Stuck (a hollow, a wall), trying | the same | the countdown once it has been stuck for 15 s |
+| Slow, riding | waited for | waited for up to 75 % of the winner's time |
+| Two or more still out, one of them idle | waited for all | the riding one has its 75 %; the idle one then 30 s |
+| Its player leaves meanwhile | DR1: 10 s, then the event ends without it, an estimated time | the same; still out when the clock runs out: a did-not-finish, AUTO |
+| Heats | each waits | each heat has its own clock; a rider out in heat 1 lines up in heat 2 |
+| Alone in the event | no wait | no clock; the 15:03 |
+| Results of a rider out | none for anyone | as any did-not-finish: rated last, no board run, no finish XP, its riding minutes paid (idle ones not) |
+| Free Ride, an online career | | unchanged |
+
+**The other events can't hold anyone past their own clock**: Jam, Showoff, Super Pipe, the backcountry's and the
+Marathon's points runs time each rider out from GO (`cRider::updateFinishTest`). Shown with a rider idle from the start
+(31.5).
+
+### 31.2 Why these numbers
+
+- **The 2003 network game** (`cAI::onlineAICheck`): 7,200 ticks (2 minutes) from the first player's finish, 54,180 in
+  all, then `mDidNotFinish` and the finish event. Two minutes are short on a long course: of the 20 one-heat races on
+  the live records with two or more human finishers, 11 had the last one home within 2 minutes of the one before, 19
+  within 75 % of the winner's time (few races, test accounts). Of the kept play-test races, the widest: Snow Jam 167 and
+  243 s (46 % more), All Peaks 24:00 and 36:19 (51 % more).
+- **75 % on the courses:** the bot's 81 races (3 casts, every course and Marathon run, 486 rides) have the last of six
+  home at most 30 % after the first (Tricky's Mesa Blanca; SSX (2000)'s Untracked 28 %). No course needs more. What it
+  gives after the bot's best: 2:07 on Metro-City, 4:04 on Tricky's Elysium Alps, 3:10 on SSX (2000)'s Untracked, 19:20
+  on All Peaks.
+- **The least, 60 s,** is twice the countdown, so a rider always has 30 s before it shows. It counts only when the
+  winner took under 80 s: no course today (the fastest bot: 138 s), short custom tracks later.
+- **15 s and 10 m:** the same 486 rides, all of which came home, by their longest time without 10 m of progress
+  (wipeouts, resets and climbs included):
+
+  | At least | 15 s | 20 s | 30 s | 45 s | 60 s |
+  |---|---|---|---|---|---|
+  | Times, in 486 rides | 89 | 39 | 18 | 8 | 4 |
+
+  A did-not-finish needs 45 s (15 + 30) without 10 m. The bot had that in three places only: **the hollow of SSX
+  (2000)'s Untracked** (48 to 63 s, 5 times), one on Peak 2 (94 s) and two on All Peaks (52 and 98 s). It got out each
+  time; there a stuck last rider can be timed out while it still tries.
+- **100 m** further from the finish than its best is another way down (a fork, the Marathon's next course), counted from
+  there.
+
+### 31.3 How it is built
+
+- **pc/net/leaver.cpp** (DR1's file). Every machine decides alike: from the simulation (who is home, the pads as the
+  tick reads them, the distance to the finish) and from the frames' flags 32 ticks back for who is there. No protocol
+  change (18). The clock's state (`PcFinishClock`) is in the race's page of the rollback set, and the countdown also in
+  `cAI::EndOfRaceTimer`, the 2003 game's field for it, so the state hashes cover it.
+- **The descriptor's `finish_clock 75 60 30 15 10 903`**: percent, least, countdown, still, progress (m), a Race's end.
+  The race server adds it to a Race or a Marathon Race, never to a Free Ride's or a career's. A log without it re-runs
+  without it, and one with other numbers with those, so changing a number later breaks no kept race.
+- **The time-out** is the 2003 game's: `mDidNotFinish` and `cRider::doFinishEvent`, before the tick's riders move.
+- **Hooks:** `net_finish_clock` (the HUD's clock in `cOVStateHUD1P::onUpdate`: the value, the countdown's colour),
+  `net_finish_clock_sound` (the countdown's beeps in an event without a time limit), and `net_sound_clock`.
+- **The server's log** has each rider's own result on its finish's line (`...; time 10347`, `; score 52000`, `; did not
+  finish`), `slot K ran out of time at race tick T`, the computers' crossings, and after each heat but the last `race N
+  match so far: ...`.
+- **Test switches:** `SSX3_RACE_IDLE=slot:from:to[,...]` (with `SSX3_RACE_BOTS`: that slot's pad neutral),
+  `SSX3_FINISH_CLOCK=P:L:C:S:M:E` (other numbers; 0: off), `SSX3_FINISH_CLOCK_LOG=ticks` (times without progress).
+
+### 31.4 The hub: riders who came home keep their results
+
+- **Whenever a race stops with no standings** (the hub's limit, a server's crash), its results are what the server's own
+  lines prove (`Race.cut_results`): each rider home has its finish's time or points, placed among the riders home (a
+  Race: with the computers home). Whole heats count: the standings are the last ones logged, and the stopped heat's
+  riders home keep that run.
+- **They get** the board run, the XP (riding time to their finish, not to the stop) and the rating, against the riders
+  home only; with one home there is nothing to rate and no win bonus.
+- **A rider still out** is listed as not finished and gets nothing: no rating loss either.
+- **As before:** nobody home, the bot alone home, a server before this round (its lines have no results), Free Ride.
+- `race.results` says `cut`: `limit` or `crash`; its `outcome` is `finished`, so older clients show the results.
+- **The hub's limit for a Race** is now its server's 15:03 a heat and 5 minutes (20 for one heat, 35 for two), so the
+  server ends a slow Race itself; 12 a heat for a server before this round and for the trick events. The Marathon's
+  limits are unchanged. A match whose riders are all idle keeps its server up to 8 minutes longer than before.
+
+### 31.5 Tests
+
+*(Linux -O2 unless said. `0 bad`: the client's hash checks. The other players are clients without a game: the
+session's code with a neutral pad (idle) or a held tuck. Metro-City with computers unless said.)*
+
+| Run | Result |
+|---|---|
+| A client, an idle player, one in a tuck without steering | the client home at 2:52. The tuck wanders 17 s at the foot of the course, so the countdown starts at 3:50; it comes home at 3:53, and at 4:20 the idle one did not finish; 541 hashes, 0 bad. The build before: the same race waits for the idle one to slide home, at 4:41 |
+| Idle, wakes 9 s into the countdown | the countdown is off at once; it comes home 12 s inside the 75 %, in the limit's own countdown; 608 hashes, 0 bad |
+| Two heats, idle in both | each heat ends 30 s after the client is home; lined up again in heat 2; 842 hashes, 0 bad |
+| Idle, quits 12 s into the countdown | DR1's end 10.5 s later: an estimated time, AUTO; 415 hashes, 0 bad |
+| Slower than 75 % while riding (offline) | did not finish at the limit |
+| Nobody home at a Race's end (offline, the end set to 2:30) | everyone out did not finish, behind the computers |
+| Marathon Race, Peak 1, idle (offline) | the first home at 11:34, the idle one timed out 30 s later (its clock: 30 minutes) |
+| Jam, Showoff, Super Pipe, Big Air, the Marathon's points run, a rider idle from GO who never gets home (offline) | each ends on that rider's own clock (60 to 720 s): a did-not-finish |
+| Rollback sync test (K 8, every 2nd tick mispredicted) to the end | 0 failures: idle (12,918 rollbacks), idle then awake (11,179), the 75 % limit, the Marathon Race (43,434) |
+| Logs | of the build before and of 0.8.0 to 0.9.9, nine (Race, Jam, Showoff, Marathon, Mesa Blanca): MATCH; this round's four: MATCH. One of 0.9.10 (a Jam on Tricky's Untracked) is refused since round BC1 changed that event |
+| Unchanged | 8 races, Jams and Free Rides on SSX 3's and both packs' courses against the build before: every state hash (but for the picture's own random stream, which differs between two runs of one build too) |
+| Through the hub: the limit | the hub's limit set to 6 minutes, the rules off, the other a no-show who misses the line: the client, home at 2:52, is 1st with its board run (its log kept), 338 XP, not rated (nobody else home); 637 hashes, 0 bad. Before: failed, nothing |
+| Through the hub: a crash | the server crashed 11 s after the client's finish: 1st, its board run and XP; the event's log and replay are lost with the server; 383 hashes, 0 bad |
+| Windows -O2 = Linux -O2 (offline) | the idle rider's race to its time-out and the standings: 13,722 ticks, every state hash identical (but for the picture's own random stream) |
+| Gates | elf_check byte-identical; determinism audit, trap, ODR, ctor order (-O2, -O0) OK; pun, offset, abi, fmt, override at baseline; classic identical at -O2 and -O0; net_selftest PASSED, none skipped; the hub's self-test OK (9 new checks) |
+| The countdown seen and heard | D3D11 on Windows (the rider still out) and the software back end (that rider, and one who is home); the beep's sample starts in the ten seconds it should (30, 29, 28, 10, 8, 6, 4 to 1) and in no other |
+| Not shown | a Windows client in a race over the network; the beeps by ear |
+
+**Found and fixed on the way:** a wiped-out rider resting against an object could turn every rider's position into NaN
+and crash the game, in an online race the server and every client (the host's division by a zero length; the PS2's VU0
+has no NaN; include/vu0.h `Vec4Div`). It showed on Metro-City with a rider left without input for 40 s.
+
+### 31.6 Open
+
+- **SSX (2000)'s Untracked:** its hollow can hold a rider for a minute (31.2). A last rider stuck there is timed out
+  while still trying. A longer time without progress (30 s) would cover most of it, for every course.
+- **A neutral pad counts as not riding even when the rider slides on.** Any button within the 30 s takes it back.
+- **The pause menu** leaves the pad neutral: a last rider who pauses for 15 s gets the countdown.
+- **A quit in the countdown** takes it off for the 10 s DR1 waits for the player to come back; then the event ends.
+- **An event where everyone is idle** runs to 15:03 (a Marathon to its own clock): nobody waits, but it holds a server.
+- **Jam, Showoff and the points runs** still wait for a rider's own clock, up to 12 minutes (35 on All Peaks).
+- A crash in the first heat leaves no input log, so a top-10 run from it has none to re-run.
+- *Seen, not changed:* with the test fault SSX3_RACE_MISS_TEST on the backcountry's Jam, a rider past the finish line
+  breaks the event's clock and the replay after it crashes; the build before does the same.

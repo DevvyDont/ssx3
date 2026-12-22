@@ -100,6 +100,11 @@ leavers 1                       optional (round DR1; MODES_ONLINE.md 30): the ev
                                 or an online career's); absent: it waits for the bot
 reset_loops 1                   optional (round DR1; tracks/TRICKY.md 52): on an imported course a reset that leads back
                                 to itself lands ahead; added the same way beside a track line (SSX3_RESET_LOOPS=0)
+finish_clock 75 60 30 15 10 903 optional (round DR2; MODES_ONLINE.md 31): the finish clock of a Race or a Marathon Race:
+                                the percent of the winner's time the riders still out have, its least (s), the
+                                countdown (s), how long without input or progress is not riding (s), the progress (m),
+                                a Race's end after GO (s); added and refused as leavers (SSX3_FINISH_CLOCK=0;
+                                =75:60:30:15:10:903 other numbers, a test); absent: no clock
 ```
 
 - `PcRaceDescribe` fills one from the race the back end holds (the offline selection). `SSX3_RACE_DUMP=file` writes

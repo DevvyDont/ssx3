@@ -1764,7 +1764,9 @@ frames overran their blocks); their client reconnected, gave up and closed the g
 
 - **The service says the server crashed.** The stub's race ends with `outcome` `crashed` when its server exits by
   itself with no standings and an exit code other than 0 and the load cap's 5 (`failed` stays for a server that did
-  not start, or that the stub stopped: `--race-minutes`). Its log names the crash and where the report is:
+  not start, or that the stub stopped: `--race-minutes`). *(Since round DR2 only when nobody had come home: else the
+  riders home keep their results, `outcome` `finished` with `cut`: MODES_ONLINE.md 31.4.)* Its log names the crash and
+  where the report is:
   `race N: the server crashed (exit 0xC0000005): exception ...; crash report: <the race's folder>\ssx3_host.crash-*.txt,
   ...dmp` (Windows: the host's crash handler writes them into `SSX3_CRASH_DIR`, the race's folder; Linux: the
   server's log). The report and the minidump are game memory: they stay on the server's machine. `race.results` goes
