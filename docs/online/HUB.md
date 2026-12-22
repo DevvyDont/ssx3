@@ -5827,11 +5827,12 @@ segments; an event segment's drop is K12's park and regroup; solo, races, Free R
   (its rider rides again) clears it; the segment's commits are stored in pairs again from there (the park's
   `parked` entry goes). A join not done in `CTM_SNAPJOIN_S` (150 s) falls back to the regroup (the control word,
   once); the server regroups by itself when the join cannot run or fails (`[ctm] boundary regroup ...`), and the hub's
-  K12 handling takes it from there. `SSX3_HUB_SNAPJOIN=0` gives K12's regroup for every Continue.
+  K12 handling takes it from there. Off by default since fork f8a4c25b (the user's call,
+  2026-12-22: K12's regroup for every Continue); `SSX3_HUB_SNAPJOIN=1` with the server's `SSX3_NET_SNAPJOIN=1` turns it on.
 - **The server** (fork pc/net/snapjoin.cpp, pc/ctm/ctm.cpp's co-op drop): takes the join when the slot's rider is
   drop-parked, the partner rides and is connected, and the connecting client is a fresh process (SESSION.md 44);
   relays the exchange between the two clients only; once the joiner's DONE comes, schedules the unpark 15 ticks ahead
-  (`kPcCtmCmdUnparkAt`, the park's way) and logs `the snapshot join is complete`. `SSX3_NET_SNAPJOIN=0` turns it off
+  (`kPcCtmCmdUnparkAt`, the park's way) and logs `the snapshot join is complete`. Without `SSX3_NET_SNAPJOIN=1` it is off
   (the rejoin regroups as in K12).
 - **The clients:** the joiner loads the segment's start, replays the server's section commit list from its own disc,
   sends its blocks' hashes (HELLO), gets the partner's snapshot hashes (DIFF), sends the 64-bit hashes of the 16-byte

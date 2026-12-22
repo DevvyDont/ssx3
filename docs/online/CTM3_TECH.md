@@ -1315,8 +1315,8 @@ proves the trusted pipeline end to end; co-op builds on it.
     the block hashes are its own: game state (seen as bad hashes against the server, then the desync's recovery) and
     the game's own pointers in the arena, which a 32-bit host dereferences, so a crafted snapshot can crash the
     joiner's game and might corrupt its process beyond the game. The join only runs between the two members of a
-    co-op party (friends who chose each other); `SSX3_NET_SNAPJOIN=0` (server) and `SSX3_HUB_SNAPJOIN=0` (hub) turn
-    it off.
+    co-op party (friends who chose each other); it needs `SSX3_NET_SNAPJOIN=1` (server) and
+    `SSX3_HUB_SNAPJOIN=1` (hub), both off by default (K12c's notes, below).
   - Open: Windows with Linux in one pair falls back (the tables and layouts differ); an event segment's drop stays
     K12's; the hub's client side (a fresh game picks the running segment up from `career.segment`: hubctm.cpp's
     hand-off, `handed` 0 in a new process) was not run end to end with a real hub here.
@@ -1358,7 +1358,10 @@ proves the trusted pipeline end to end; co-op builds on it.
     the joiner simulates or put a code address over a live object's vptr without the join failing, but it can still
     write unhashed memory, including a fake vtable in the arena for an object whose vptr differs on its side, so a
     crafted snapshot can still crash the joiner's game and might take over its process; party members only, and
-    switchable (`SSX3_NET_SNAPJOIN=0`, `SSX3_HUB_SNAPJOIN=0`).
+    switchable.
+  - **The user's call (2026-12-22): off for 0.10.0.** The server's `SSX3_NET_SNAPJOIN` and the hub's
+    `SSX3_HUB_SNAPJOIN` default to off since fork f8a4c25b (1 turns each on: tests), so a dropped member's
+    Continue regroups (K12's). The code stays, to revisit with the 64-bit build (CFG, a wider image layout).
 - **K11b's notes for later rounds** (fork pc/ctm/event_trick.cpp's and event_peak.cpp's co-op parts, event.cpp's
   co-op ranking and `PcCtmEventCoopResult`'s kind, world.cpp's Transport lock, coophud.cpp's texts by kind, four
   `PC_HOOK` lines in src/main/gamemode.cpp; hub_stub.py; HUB.md 86; tests in the report):
@@ -1428,7 +1431,7 @@ proves the trusted pipeline end to end; co-op builds on it.
 | Windows / Linux divergence in career code never run online (missions, rewards, the station menus) | a divergence costs resyncs | the server's record stands (no progress lost); K1-K3's Windows = Linux runs on the career route; the determinism audit |
 | A segment boundary feels slow | the server's start + connect + load, beside the offline load | K0 measures it; skip the disc hash (known per release); a warm server later |
 | Long world segments (no time limit since K0) | an array not trimmed grows; a new process cannot replay from tick 0 | every per-tick array trimmed to the window (K2's 60-minute test); the snapshot join or a regroup for a new process |
-| A malicious co-op partner's snapshot | it writes the joiner's game memory | the server's state hash before the joiner runs on, the pointer-shape rules (K12c); party members only, switchable; the rest stated in K12c's notes |
+| A malicious co-op partner's snapshot | it writes the joiner's game memory | **off by default (the user's call, 2026-12-22): drops regroup**; when on, the server's state hash before the joiner runs on, the pointer-shape rules (K12c); party members only; the rest stated in K12c's notes |
 | The snapshot join carries disc bytes | rule 1 | the commit replay first (no section is sent); chunk-level exchange; the joiner refuses and logs chunks in unmodified section memory (K12b) |
 | P2b, P3b, P4b (co-op) | v2's unknowns | probes before K9, K10, model B |
 | Retail back-end calls with side effects on the server (the shop job, the bolt map) | S14-like heap writes | the shop job runs in its own process, never inside a segment |

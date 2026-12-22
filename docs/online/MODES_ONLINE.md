@@ -3637,7 +3637,8 @@ riders' times moved with the human rider's.
 ### 28.6 Open
 
 - The vote (the seam above), for events with 2+ humans.
-- End Match's icon beside Restart (sessionicon) is this round's choice; the user may pick another (pc/net/pause.cpp
-  lists the unused icons; fork issue #45).
+- End Match's icon beside Restart (sessionicon) is this round's choice; the user left it to our judgement
+  (2026-12-22): it stays, since the other free icons (transport, map, messages, radio) each belong to a real pause
+  option the career's menus show (pc/net/pause.cpp lists them; fork issue #45).
 - A restart that comes after the human rider's finish is refused ("past the finish"), as offline's Restart is not in
   the results' menu online.
