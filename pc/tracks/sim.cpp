@@ -16,9 +16,10 @@ namespace {
 
 const unsigned int kPartBytes[kPcTracksSimParts] = {kPcTracksSimRaceBytes, kPcTracksSimHitsBytes,
                                                     kPcTracksSimCatchupBytes, kPcTracksSimResetBytes,
-                                                    kPcTracksSimMachinesBytes};
+                                                    kPcTracksSimMachinesBytes, kPcTracksSimLoopsBytes};
 typedef char PartsFit[kPcTracksSimRaceBytes + kPcTracksSimHitsBytes + kPcTracksSimCatchupBytes +
-                      kPcTracksSimResetBytes + kPcTracksSimMachinesBytes <= kPcTracksSimBytes ? 1 : -1];  // they fit
+                      kPcTracksSimResetBytes + kPcTracksSimMachinesBytes + kPcTracksSimLoopsBytes <= kPcTracksSimBytes
+                      ? 1 : -1];            // they fit
 
 struct Page {
     unsigned int words[kPcTracksSimBytes / 4];

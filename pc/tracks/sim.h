@@ -20,7 +20,8 @@ enum PcTracksSimPart {
     kPcTracksSimCatchup = 2,    /**< pc/tracks/catchup.cpp: the rivals and thresholds */
     kPcTracksSimReset = 3,      /**< pc/tracks/aipath.cpp: the reset leads */
     kPcTracksSimMachines = 4,   /**< pc/tracks/machines.cpp: SSX 2000's effect nodes (round OM5) */
-    kPcTracksSimParts = 5
+    kPcTracksSimLoops = 5,      /**< pc/tracks/aipath.cpp: each rider's row of resets in one place (round DR1) */
+    kPcTracksSimParts = 6
 };
 enum {
     kPcTracksSimRaceBytes = 1280,
@@ -28,6 +29,7 @@ enum {
     kPcTracksSimCatchupBytes = 320,
     kPcTracksSimResetBytes = 256,
     kPcTracksSimMachinesBytes = 1280,
+    kPcTracksSimLoopsBytes = 128,
     kPcTracksSimBytes = 8192    /**< two pages (the parts' sum fits: sim.cpp checks; round OM5: 4096 before) */
 };
 

@@ -966,7 +966,8 @@ int RequestNextFromList()
     PcRaceDesc d;
     char err[160];
     int ok = PcRaceParse(text, &d, err, sizeof err);
-    const bool sitKey = HasKey(text, "sit_start"), leaversKey = HasKey(text, "leavers");
+    const bool sitKey = HasKey(text, "sit_start"), leaversKey = HasKey(text, "leavers"),
+               loopsKey = HasKey(text, "reset_loops");
     free(text);
     if (!ok)
         HostFatal("race", "SSX3_RACE: %s: %s", path, err);
@@ -978,6 +979,8 @@ int RequestNextFromList()
                                             // ReadDescriptor; none for a kept log's re-run: the log decides)
     if (!leaversKey)
         d.leavers = PcRaceLeaversEnv() && !d.fr.on && !d.ctm.on;    // round DR1: the same way
+    if (!loopsKey)
+        d.resetLoops = PcRaceResetLoopsEnv() && d.track.on;         // round DR1
     char why[240], kept[300];
     if (!PcNetTrackReady(&d.track, why, sizeof why)) {  // round TN: before any load, with the reason (a server's:
         // the hub passes it on; PcRaceLoad would only refuse). Round RH1: a race server's re-run of a kept log
@@ -1318,6 +1321,8 @@ extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
         n = Add(buf, size, n, "sit_start %d\n", d->sitStart);
     if (d->leavers)     // round DR1: the event doesn't wait for a player who left (older builds refuse it)
         n = Add(buf, size, n, "leavers %d\n", d->leavers);
+    if (d->resetLoops)  // round DR1: an imported course's reset that leads back to itself (older builds refuse it)
+        n = Add(buf, size, n, "reset_loops %d\n", d->resetLoops);
     for (int i = 0; i < kPcRaceSlots; i++) {
         const PcRaceSlot& o = d->slot[i];
         n = Add(buf, size, n, "slot %d ctrl %d char %d cheat %d map %d flags 0x%02x camera %d aux %d name ", i,
@@ -1462,10 +1467,11 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
         unsigned int u;
         int* const ints[] = {&d->version, &d->location, &d->gamePath, &d->gameMode, &d->gameEvent, &d->difficulty,
                              &d->raceTime, &d->bamLocation, &d->humans, &d->mission, &d->ai, &d->riders, &d->intro,
-                             &d->riderStreams, &d->statsMax, &d->dropIn, &d->sitStart, &d->leavers};
+                             &d->riderStreams, &d->statsMax, &d->dropIn, &d->sitStart, &d->leavers,
+                             &d->resetLoops};
         const char* const names[] = {"ssx3race", "location", "path", "mode", "event", "difficulty", "race_time", "bam",
                                      "humans", "mission", "ai", "riders", "intro", "rider_streams", "stats_max",
-                                     "dropin", "sit_start", "leavers"};
+                                     "dropin", "sit_start", "leavers", "reset_loops"};
         int k = 0;
         while (k < (int)(sizeof names / sizeof names[0]) && strcmp(key, names[k]))
             k++;
@@ -1545,6 +1551,10 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
     }
     if (d->leavers < 0 || d->leavers > 1) {
         snprintf(err, errSize, "leavers %d (0 or 1)", d->leavers);     // round DR1
+        return 0;
+    }
+    if (d->resetLoops < 0 || d->resetLoops > 1) {
+        snprintf(err, errSize, "reset_loops %d (0 or 1)", d->resetLoops);      // round DR1
         return 0;
     }
     if (d->humans < 1 || d->humans > kHumans || d->riders > kPcRaceSlots || d->intro < 0 || d->intro > 1
@@ -1928,6 +1938,23 @@ extern "C" int PcRaceLeaversAppend(char* text, int size)
     if (!PcRaceLeaversEnv() || HasKey(text, "leavers") || HasKey(text, "freeride") || HasKey(text, "career"))
         return 0;
     return AppendKey(text, size, "leavers");
+}
+
+extern "C" int PcRaceResetLoopsEnv(void)
+{
+    return NewKeys("SSX3_RESET_LOOPS");
+}
+
+extern "C" int PcRaceResetLoopsAppend(char* text, int size)
+{
+    if (!PcRaceResetLoopsEnv() || HasKey(text, "reset_loops") || !HasKey(text, "track"))
+        return 0;
+    return AppendKey(text, size, "reset_loops");
+}
+
+extern "C" int PcRaceResetLoops(void)
+{
+    return s.phase != kIdle ? s.desc.resetLoops : 1;
 }
 
 extern "C" int PcRaceSitStart(void)

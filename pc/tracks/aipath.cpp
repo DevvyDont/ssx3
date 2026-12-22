@@ -24,6 +24,13 @@
 // rule (TrickyResetPos). Not ported: OG's start speed along the path (833 cm/s, gp-32432): SSX 3's reset puts the
 // rider down from rest and gives its own boost (cResetControl::update).
 //
+// A reset that leads back to itself (round DR1; TRICKY.md 52): SSX 3's own courses are drawn so that a rider put back
+// in place can ride on; on an imported course the AI path can cross a gap on a log, and a reset in place then drops the
+// rider under it, into the next reset, for good (Tricky's Aloha Ice Jam: no pad gets out). So from a rider's third
+// reset in a row (none asked for by the player) within kLoopCm and kLoopTicks, it lands ahead by Tricky's own placement
+// (its lead, 8 m at the least, its reset paths and jump zones), further with each more. Online the descriptor turns it
+// on ("reset_loops 1", pc/net/race.cpp), so a log made before re-runs its resets.
+//
 // Tricky's path switch (0x118830) replaces SSX 3's on a world whose rules word has kRulePathWeights (rider_rules.
 // path_scoring false): hook track_path_switch (cRider::checkAIPathSwitch). SSX 3's computers score a candidate by
 // cComputer::scorePath (nearness, the difficulty bits, how few other computers use the path, a random term); Tricky's
@@ -38,6 +45,7 @@
 #define HOST 1
 #include "ai/ai.h"
 #include "ai/rider.h"
+#include "ai/riderhandler.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "path/aipath.h"
@@ -45,6 +53,8 @@
 #include "path/pathsys.h"
 
 #include "../../host/plat/hostlog.h"
+#include "../net/race.h"
+#include "../net/rollback.h"
 #include "sim.h"
 #include "tracks.h"
 
@@ -73,6 +83,9 @@ const float kAhead = 800.0f;                ///< 0x118d94: the scored point and 
 const float kWeightScore = 23187.357f;      ///< 0x118b0c: lui 0x46b5, ori 0x26b7: cm^2 per point of weight match
 const int kTargetWeight = 50;               ///< 0x11886c: the target weight (li s3, 50)
 const int kWeightShift = 16;                ///< the attributes' bits 16-23: the weight (tools/tracks/paths.py)
+const int kLoopTicks = 600;                 ///< round DR1: a reset this soon after the last (10 s) ...
+const float kLoopCm = 1000.0f;              ///< ... and this near to it is one more of a row
+const int kLoopRow = 2;                     ///< a row this long (the third reset in one place) lands ahead
 const float kPrewindAhead = 50.0f;          ///< cComputer::getPrewindCmd: the jump held to PathParam + 50 cm
 
 /** One reset's lead: the AI tick its reset began at and the distance along the AI path. */
@@ -99,6 +112,19 @@ Resets& Sim()
 {
     return *static_cast<Resets*>(PcTracksSimPart(kPcTracksSimReset));
 }
+
+/** Round DR1: a rider's newest reset. */
+struct LastReset {
+    int tick;                   ///< the AI tick it was placed at (0: none yet)
+    int row;                    ///< the resets before it in its row
+    float x, y, z;              ///< where the rider was reset from
+};
+
+/** Each rider's (by cRider::mAIIndex), in the track's simulation page as the leads are. */
+struct Loops {
+    LastReset r[kRiders];
+};
+typedef char LoopsFit[sizeof(Loops) <= kPcTracksSimLoopsBytes ? 1 : -1];
 
 /** The current AI tick (-1 outside a race). */
 int AiTick()
@@ -171,12 +197,84 @@ t4Vector TrickyResetPos(cAIPath* path, float* param)
     return PcTracksPathPos(path, 0, *param);
 }
 
+/** Tricky's placement (0x118c08, 0x196758) of rider @p r, on an AI path, @p lead cm along it (the file's note). */
+void PlaceAhead(cRider* r, float lead)
+{
+    cAIPath* cur = r->AIPath;
+    // the probe: the lead along the AI path from the rider's path position, on along the last segment past its end
+    const float len = cPath_getLength(cur), to = r->PathParam + lead;
+    t4Vector probe;
+    if (to <= len) {
+        probe = PcTracksPathPos(cur, 0, to);
+    } else {
+        t4Vector dir = cPath_getPathHeading(cur, len), end = PcTracksPathPos(cur, 0, len);
+        float over = to - len;
+        probe = end;
+        probe.x += dir.x * over;
+        probe.y += dir.y * over;
+        probe.z += dir.z * over;
+    }
+    void* paths[kNearPaths];
+    int n = PcTracksNearResetPaths(gPaths, &probe, paths, kNearPaths);
+    cAIPath* best = 0;
+    float bestD = 1e37f;
+    for (int i = 0; i < n; i++) {
+        t4Vector near;
+        float dist;
+        float at = cPath_intersectPath(paths[i], &probe, &near, &dist, 1);
+        if (cPath_getLength(paths[i]) - kEndMargin < at)
+            continue;
+        t4Vector ahead = PcTracksPathPos(paths[i], 0, at + kAhead);
+        float d = Dist2(probe, ahead) + Dist2(probe, near);
+        if (d < bestD) {
+            bestD = d;
+            best = (cAIPath*)paths[i] == cur ? 0 : (cAIPath*)paths[i];
+        }
+    }
+    if (best)
+        r->AIPath = best;
+    r->mAIPathHint->NodeID = -1;
+    float at = cPath_intersectPath1(r->AIPath, &probe, &r->PathPos, &r->PathDistXY, r->mAIPathHint, 1);
+    r->PathParam = at;
+    r->PrevPathParam = at;
+    r->IntersectPos = PcTracksPathPos(r->AIPath, 0, at + kAhead);
+    r->PathPos = TrickyResetPos(r->AIPath, &r->PathParam);
+}
+
+float Speed(const cRider* r)
+{
+    const t4Vector& v = r->mVelocity;
+    return __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+}
+
+/**
+ * Round DR1: rider @p r's reset now, noted in its row. @return how many resets in one place came right before it
+ * (kLoopTicks, kLoopCm)
+ */
+int ResetRow(cRider* r)
+{
+    const int k = r->mAIIndex, tick = AiTick();
+    if (k < 0 || k >= kRiders || tick <= 0)
+        return 0;
+    LastReset& e = static_cast<Loops*>(PcTracksSimPart(kPcTracksSimLoops))->r[k];
+    const float dx = r->mPosition.x - e.x, dy = r->mPosition.y - e.y, dz = r->mPosition.z - e.z;
+    const bool again = e.tick > 0 && tick > e.tick && tick - e.tick <= kLoopTicks
+                       && dx * dx + dy * dy + dz * dz <= kLoopCm * kLoopCm;
+    e.row = again ? e.row + 1 : 0;
+    e.tick = tick;
+    e.x = r->mPosition.x;
+    e.y = r->mPosition.y;
+    e.z = r->mPosition.z;
+    return e.row;
+}
+
 } // namespace
 
 /** Leaving a race: no leads kept (PcTracksRaceClear). */
 extern "C" void PcTracksResetClear(void)
 {
     PcTracksSimClear(kPcTracksSimReset);
+    PcTracksSimClear(kPcTracksSimLoops);
 }
 
 /**
@@ -227,12 +325,27 @@ extern "C" void PcHook_track_reset_end(cRider* r)
  * Hook track_reset_path (cRider::switchToResetPath): on a world with Tricky's reset rule, Tricky's switchToResetPath
  * (0x118c08) and its getResetPos (0x196758) place the rider: AIPath, PathParam, PathPos, PathDistXY, IntersectPos and
  * PrevPathParam as SSX 3's code leaves them for cResetControl::update's putAt. On a world with SSX 2000's rule
- * (kRuleResetOwnPath) the rider keeps its AI path and path position, moved as getResetPos moves it (0x19c0b0).
+ * (kRuleResetOwnPath) the rider keeps its AI path and path position, moved as getResetPos moves it (0x19c0b0). Round
+ * DR1: on either rule but Tricky's, a reset that leads back to itself lands ahead (the file's note).
  * @return 1 (placed: SSX 3's code skipped), 0 (SSX 3's rule)
  */
 extern "C" int PcHook_track_reset_path(cRider* r)
 {
-    if (!r || !(PcTracksResetAhead() || PcTracksResetOwnPath()))
+    if (!r)
+        return 0;
+    const bool ahead = PcTracksResetAhead() != 0;
+    if (!ahead && r->AIPath && r->mRiderHandler->IsAutoReset && PcTracksActive() && PcRaceResetLoops()) {
+        const int row = ResetRow(r) - kLoopRow + 1;
+        if (row > 0) {                          // round DR1: a reset that leads back to itself: past it
+            const float lead = Speed(r) * kLeadSeconds, cm = (lead > kAhead ? lead : kAhead) * (float)row;
+            if (!PcRollbackResimulating())
+                HostLog("tracks", "rider %d: reset %d in a row at (%.0f, %.0f, %.0f): placed %.0f cm ahead",
+                        r->mAIIndex, row + kLoopRow, r->mPosition.x, r->mPosition.y, r->mPosition.z, cm);
+            PlaceAhead(r, cm);
+            return 1;
+        }
+    }
+    if (!(ahead || PcTracksResetOwnPath()))
         return 0;
     cAIPath* cur = r->AIPath;
     if (!cur)
@@ -244,44 +357,7 @@ extern "C" int PcHook_track_reset_path(cRider* r)
         r->PathPos = TrickyResetPos(cur, &r->PathParam);
         return 1;
     }
-    // the probe: the lead along the AI path from the rider's path position, on along the last segment past its end
-    const float lead = LeadAt(r, AiTick()), len = cPath_getLength(cur), to = r->PathParam + lead;
-    t4Vector probe;
-    if (to <= len) {
-        probe = PcTracksPathPos(cur, 0, to);
-    } else {
-        t4Vector dir = cPath_getPathHeading(cur, len), end = PcTracksPathPos(cur, 0, len);
-        float over = to - len;
-        probe = end;
-        probe.x += dir.x * over;
-        probe.y += dir.y * over;
-        probe.z += dir.z * over;
-    }
-    void* paths[kNearPaths];
-    int n = PcTracksNearResetPaths(gPaths, &probe, paths, kNearPaths);
-    cAIPath* best = 0;
-    float bestD = 1e37f;
-    for (int i = 0; i < n; i++) {
-        t4Vector near;
-        float dist;
-        float at = cPath_intersectPath(paths[i], &probe, &near, &dist, 1);
-        if (cPath_getLength(paths[i]) - kEndMargin < at)
-            continue;
-        t4Vector ahead = PcTracksPathPos(paths[i], 0, at + kAhead);
-        float d = Dist2(probe, ahead) + Dist2(probe, near);
-        if (d < bestD) {
-            bestD = d;
-            best = (cAIPath*)paths[i] == cur ? 0 : (cAIPath*)paths[i];
-        }
-    }
-    if (best)
-        r->AIPath = best;
-    r->mAIPathHint->NodeID = -1;
-    float at = cPath_intersectPath1(r->AIPath, &probe, &r->PathPos, &r->PathDistXY, r->mAIPathHint, 1);
-    r->PathParam = at;
-    r->PrevPathParam = at;
-    r->IntersectPos = PcTracksPathPos(r->AIPath, 0, at + kAhead);
-    r->PathPos = TrickyResetPos(r->AIPath, &r->PathParam);
+    PlaceAhead(r, LeadAt(r, AiTick()));
     return 1;
 }
 

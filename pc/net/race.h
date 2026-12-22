@@ -131,6 +131,9 @@ typedef struct PcRaceDesc {
                                 ///< leaver.cpp). Text "leavers 1", written only when on: the race server adds it, as
                                 ///< sit_start (PcRaceLeaversEnv; a build before DR1 refuses it); 0 (absent: a log made
                                 ///< before): the event waits for the bot, so each log re-runs the race it recorded
+    int resetLoops;             ///< round DR1: 1: on an imported course a reset that leads back to itself lands ahead
+                                ///< (pc/tracks/aipath.cpp). Text "reset_loops 1", added and refused as leavers; 0
+                                ///< (absent: a log made before): every reset in place
     PcCtmDesc ctm;             ///< round K1: an online career segment (pc/ctm/ctm.h: "career 1", "career_rec", written
                                 ///< only when on; a build before K1 refuses them); off: all 0
 } PcRaceDesc;
@@ -373,6 +376,11 @@ int PcRaceLeaversEnv(void);
 int PcRaceLeaversAppend(char* text, int size);
 int* PcRaceRollLeavers(void);
 void PcRaceLeaversClear(void);
+/** Round DR1 (pc/tracks/aipath.cpp): "reset_loops 1" the same way, on a race with a "track" line (SSX3_RESET_LOOPS=0:
+ *  a test switch). PcRaceResetLoops: whether the rule is on: the loaded race's, and always with no descriptor race. */
+int PcRaceResetLoopsEnv(void);
+int PcRaceResetLoopsAppend(char* text, int size);
+int PcRaceResetLoops(void);
 
 /** Round N3H: the number of the race loaded last (1 for the process's first; a reload keeps it), 0 before any. */
 int PcRaceNumber(void);

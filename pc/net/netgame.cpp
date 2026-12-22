@@ -595,8 +595,10 @@ int ReadDescriptor()
         return 0;
     }
     // round DR1: "leavers 1", the event that doesn't wait for a player who left (pc/net/leaver.cpp), the same way
-    if (n > 0 && PcRaceLeaversAppend(g.desc, (int)sizeof g.desc - 1) < 0) {
-        fprintf(stderr, "[net] server: SSX3_RACE: no room for the descriptor's leavers line\n");
+    // and "reset_loops 1", an imported course's reset that leads back to itself (pc/tracks/aipath.cpp)
+    if (n > 0 && (PcRaceLeaversAppend(g.desc, (int)sizeof g.desc - 1) < 0
+                  || PcRaceResetLoopsAppend(g.desc, (int)sizeof g.desc - 1) < 0)) {
+        fprintf(stderr, "[net] server: SSX3_RACE: no room for the descriptor's leavers and reset_loops lines\n");
         return 0;
     }
     n = strlen(g.desc);
