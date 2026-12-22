@@ -5631,3 +5631,37 @@ their events are unchanged.
   4 AI, both end commits each paid its own, the gold in both summaries, the world after it and the Quit); the boards
   self-test's co-op event (a race with two humans and 4 AI read Co-op, both humans' runs per heat, slot 1's career
   JSON with its own medal, XP for both); the wipe's counts with it.
+
+## 81. K3d: online Conquer the Mountain's Freestyle events (round K3d, 2026-12-21; CTM3_TECH.md 11)
+
+A solo career session's Freestyle event: the career's Slopestyle (R&B, Style Mile, Kick Doubt: locations 5-7), Big
+Air (8-10) or Super Pipe (11-13) at its gate, the rider alone against the five simulated scores of the game's own
+Freestyle handler, as offline. Behind the hub's CTM switch like the rest of CTM; Races, co-op and the world are
+unchanged.
+
+- **The flow:** in a solo world a Freestyle course's gate (`[ctm] boundary event`) or the map's Transport to its event
+  (start 254) starts the event segment, as a Race course's does; after the event the session goes on at the course's
+  bottom. In co-op both still go to the world: the gate parks as before ("the event at location L comes with a later
+  round") and a Transport to a Freestyle event is the world at its location (K11b).
+- **The segment:** the descriptor `mode` and `event` from the course's type (`EVENT_CODES`: Slopestyle 1 / 1, Big
+  Air 2 / 3, Super Pipe 3 / 2), `humans 1`, `ai 0`, `riders 1`, `intro 1`, `stats_max 0`, `career 1`, `career_rec 0`,
+  slot 0 only (no AI riders: the handler's simulated scores are not riders).
+- **The heat lines:** `[ctm] event heat H (segment heat N) over at race tick T: place P, score S; next heat X; ...;
+  riders 0: cC pP sS; 1: ...` (slots 1-5 the simulated scores; the human's -1 when the time ran out).
+  `CTM_EVENT_HEAT_RE` and `CTM_EVENT_RIDER_RE` read `time` / `t` and `score` / `s`; `ctm_event_heats` gives the
+  points as the value (-1 and dnf for a time-out).
+- **The records** (`ctm_record_event`): the race's event is the course's (`slopestyle`, `bigair`, `superpipe`), its
+  board `{event}-{code}` (the course's open score board, better higher: `slopestyle-ass1` ...), `ai` 5 (the
+  simulated scores), rider rows with `score` (no time). The player's finished heats (its own crossing, points above
+  0) are runs on that board; a time-out is none. XP as a solo event's.
+- **inputlog_check.py:** reads the score lines too (a Freestyle event's log re-runs as a Race's).
+- **Functions touched** (tools/online/hub_stub.py): new `CTM_TRICK_COURSES`, `ctm_trick_event`,
+  `ctm_event_course(loc, coop)`; `CtmSegment.__init__` (no AI characters at a Freestyle course) and `descriptor`;
+  `CtmSession.after`; `ctm_transport_next`; `CTM_EVENT_HEAT_RE`, `CTM_EVENT_RIDER_RE`, `ctm_event_heats`,
+  `ctm_record_event`; `CTM_FAKE_SERVER` (a `trick_gate` marker: R&B's gate, its three heats with scores and gold,
+  the world after it); `career_self_test` and `ctm_boards_self_test` (K3d's parts).
+- **Tests:** the career self-test's K3d part (a solo session: world, R&B's gate, the event's descriptor with no AI,
+  the end commit and R&B's gold in the summary, the world after it, the Quit; a Transport to Crow's Nest's Big Air is
+  its event); the boards self-test's Freestyle event (the score lines read, a time-out a DNF, the race on
+  `slopestyle-ass1` with one human and 5 simulated, the heats' points as runs, the board's best first, no co-op
+  Freestyle board yet); the wipe's counts with it.
