@@ -228,7 +228,11 @@ The game keeps a career per character. Online, the hub's Riders menu ranks 6 rid
 **Rec. B.** One career per account is one row on the boards and one point of progress to match co-op partners on, and
 the wallet can dress any of the 6 riders. Per-rider attributes keep the riders' unmaxed stats meaningful: a second rider
 starts at level 1. A medal won with one rider pays once (the game's half-cash rule then applies to repeats with any
-rider).
+rider). **Built as B by round K18** (every field, the account's or the rider's: CTM3_TECH.md 6.1). What that means for
+two things this table doesn't name: the cheat characters are unlocked for the whole account (online each comes from an
+award: a trophy, a peak, the mountain, a full set; nothing sells them), each rider choosing its own; the gear that can
+only be won (5 / 5 / 4 for event medals, 12 for rival and peak medals) is each rider's to win: its own gold in the event
+gives it the item, though the account has the medal already (the user, 2026-12-22; round K18b).
 
 ### 2.3 Co-op: two careers in one session
 

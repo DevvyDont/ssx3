@@ -5247,8 +5247,8 @@ The rules and the words: SPECTATORS.md 9 (the user's decisions: 8). The code:
 Behind `--ctm` (off by default: no career calls, no career tables, career_rec.py not loaded; nothing a 0.9.x client
 sees). release.sh copies tools/online/career_rec.py beside the hub (the hub loads it by its path only with `--ctm`).
 
-- **Tables** (results.db with `--records`, else in memory; created with `--ctm`, meta `career_schema` 1, the file's
-  schema_version stays 4): `careers` (account_id, created_at, epoch, format, records, ext, seq, hash, summary JSON,
+- **Tables** (results.db with `--records`, else in memory; created with `--ctm`, meta `career_schema` 1 (2 since
+  round K18: section 92), the file's schema_version stays 4): `careers` (account_id, created_at, epoch, format, records, ext, seq, hash, summary JSON,
   updated_at), `career_commits` (account_id, seq, run_key, kind new / interim / segment, character, hash_before,
   hash_after, delta JSON, at; unique (account_id, seq)), `career_blobs` (hash, zlib bytes, kept_at). meta
   `career_totals` (the new career job's totals: the completion's denominators, disc data, never git) and
@@ -5384,7 +5384,8 @@ Online gear comes only from the online career, behind the hub's CTM switch (`hub
 looks, Customize and lobbies are today's (section 12.4, H4: the offline profile's gear, nothing checked).
 
 - **Owned online** (tools/online/career_rec.py, the summary): per character, the record's flag-2 items (bought,
-  won, and the free ones a new career owns: applyStartingBolts gives price-0 and built-in items flag 2), the worn set
+  won, and the free ones a new career owns: applyStartingBolts gives price-0 and built-in items flag 2; the cheat
+  characters owned are the account's since round K18, section 92), the worn set
   (flag 4), the uber tricks (`ubers`: each uber grab's chosen second-tier variant, `chosen`, and the variants offered
   and no longer for sale, `owned`; grabs L2, L1, R1, R2, L2+L1, R1+R2), the cheat characters the record unlocked
   (`cheats`, mRewards' bCheatChars) and the chosen one (`cheat`: the career ext's `cheats`, ten ids, written by the
@@ -5471,10 +5472,10 @@ same fixture.
   otherwise; on `/v1/records`'s `top`, `/v1/records/{board}`, bests, the moderation's runs and the race (`career`).
 - **The progress boards** (`career_progress (account_id, board, value, character, reached_at)` in the career store,
   written in the transaction of every career write: create, segment commit, shop job; a K4-K7 file gains its rows
-  when the store opens): `medals` (Medal points: platinum 4, gold 3, silver 2, bronze 1 over the 26 score types, of
+  when the store opens; round K18: `character` is NULL, the value is the account's one career's: section 92): `medals` (Medal points: platinum 4, gold 3, silver 2, bronze 1 over the 26 score types, of
   104), `completion` (the stats screen's percent, of 100), `collectibles` and `big-challenges` (of the new career
-  job's totals over the peaks' locations; `of` null before that job ran). Each account's value is its best
-  character's (that character shown); one value one rank, the earlier to reach it first; no epoch (the careers as
+  job's totals over the peaks' locations; `of` null before that job ran). Each account's value is its one career's
+  (round K18; until then its best character's, that character shown); one value one rank, the earlier to reach it first; no epoch (the careers as
   they are). `GET /v1/progress[?top=1-3]` and `GET /v1/progress/{board}` (paging, `around=me` signed in, the viewer's
   row as `you` and `viewer_row`), and the internal API's `/i/v1/progress[/{board}]` (`viewer`, `around` account ids);
   never an account id in a reply. Only with --ctm: otherwise both are unknown paths.
@@ -6094,3 +6095,111 @@ release) is OPS.md (private notes) 20. No change for a player who is not kicked,
   end commits stored, the partner's session paused; `ctm end all`; a deleted account's career gone, a shared version and
   the template kept); hub_vps_test.py starts the hub with start-hub's career flags; tools/online/vps/release_ctm.py rides a
   whole session through a release (OPS.md (private notes) 20.2, step 10).
+
+## 91. K16: the rest of the mountain, for two (round K16, 2026-12-22; CTM3_TECH.md 11)
+
+What K15 could not ride (Peaks 2 and 3, the duel, lost and finished careers), and its list of things that looked wrong.
+Behind the CTM switch, except 91.3.
+
+### 91.1 The careers
+
+- **What an event gave is shown again.** The game lists it after an event ("You've been awarded": the cash, a jacket, a
+  trophy, the Peak 2 pass, a cheat character). Online the list came only when no record was set: the records screen is
+  left out online (MODES_ONLINE.md 15) and the list went with it, so a first medal's gear and passes came without a word.
+  It comes first now, as offline, then the results; in co-op each screen lists its own career's (the partner's list held
+  both careers' awards and the host's gear): hooks `career_rewards` (src/fe/ovtemplatedialog.cpp) and
+  `career_rewards_list` (host/drafts), pc/ctm/coophud.cpp, the partner's log in pc/ctm/coop.cpp.
+- **The partner's explore trophy, peaks and mountain are its own.** The game counts a peak's Big Challenges, and the
+  highlights the mountain asks for, in rider 0's record whoever is asked about. So the partner's explore trophy (which
+  opens a peak) followed the host's challenges, and a partner who finished the mountain never got it. Hooks
+  `career_missions_done` and `career_highlights` (src/be/beintreward.cpp), pc/ctm/event.cpp.
+- **Two new careers' first ride** began 280 m apart: Happiness opens with 15 s of helicopter that hold one rider, the
+  host; the partner slid off meanwhile. It is put beside the host as the scripts let the host go (pc/ctm/world.cpp
+  `PcCtmPartnerPlace`).
+- **Two players on the same rider** (each their own career's): a rival event with both on Mac was refused by its server and
+  the session parked. It runs now, against the pair's other half and a stand-in; everything else did already.
+- **A finished career:** with the last medal both see the list "Mountain conquered!" (the cheat characters Far East Myth and
+  Gutless, each peak's), and ride on; the career page says 100 %. Nothing else: the offline game does the same.
+
+### 91.2 The screens
+
+- **A dead server is known at once.** While a client's link to its server is lost it reads the hub's news (it did not
+  during a race): when the service says that the segment or the event is over, the client leaves for its page, about 2 s
+  after a career's server died, 1 s after an event's (10 s before). A drop of the player's own waits as before.
+  pc/net/netgame.cpp `Hold`, nethub.h `PcHubRaceGone`.
+- The development line in the corner ("CONNECTION LOST - WAITING FOR THE SERVER") is gone from every hub session; the
+  performance overlay still has it.
+- **Both paused:** the menu says "Both paused" beside its rows. The notices no longer lie over the pause menu; a partner's
+  ask (a Transport, a gate) shows there without its buttons, which work after the Return.
+- **A peak run's results** are the career's: the list had no places (whoever rode first stood on top, no row marked) and the
+  medals by place; each row wears its career's medal now, under the run's name ("Peak 1 Race"), with the line for it.
+  After a missed run the hub's page showed a place of 151587082 (the 9s the game clears its places to), and the records stored
+  that: the page has the order by time or points now, the records no place (no win, podium or XP bonus for a missed run).
+  The page says "The run again" after a missed run, since that is what comes ("Back to the mountain" before).
+- **No podium without a medal** in a career, as offline: a missed run and a lost final celebrated.
+- **The duel's finish banner** wore the partner's medal on both screens (the winner's a silver).
+- **Two riders start side by side:** on a course's gate the second one stands 3 m from the first (1.5 m: the gate's own
+  spots; they fell over each other at once).
+- The results: the cheat characters have the faces of the game's own cheat character menu; in the game's list of a Race, a
+  rival event and a duel both players' rows wear their career's medal; long points no longer run into the name at 4:3.
+- A career's loading screens name the event alone ("Race", "Rival Race"): the longer form fitted some of them only.
+- The Play tab's party of two stands in the free space between the panels (16:9; at 4:3 there is room for one).
+- **A party of three or more:** the career page shows "Ride together", greyed, "For a party of two." (nothing before).
+
+### 91.3 Not only Conquer the Mountain
+
+- The corner's development line and the dead server above concern every online event.
+
+### 91.4 The session script
+
+tools/online/ctm_session.py (89.4) gained the scenarios for all this (`--list`) and:
+
+- **`--career-a` / `--career-b`** (a test switch): a start career from a career file or a preset: `peaks` (all open, no
+  medal, attributes 40), `last` (all done but one event). They go in through the hub's control line `ctm-career RIDER FILE`
+  (never with `--alpha`).
+- The same scenarios ride solo after `solo_start`.
+- **Memory** (`usage`): a ride's rollback points hold every page it wrote (67 MB at the start, 149 after the All Peak run's
+  half hour), and a game keeps the size of its longest ride: 53 MB between the segments at first, 120 after that run,
+  flat after (a second run and eight worlds added nothing). The check wants the last third flat; over 3 h it sees a leak
+  of 40 MB an hour, not one of 20.
+- **Hub restarts with Windows clients:** with `--keep-runs` (tests) the hub keeps the test names' accounts too, so a
+  Windows client that signs in by a name plays on after the restart and nothing goes into Credential Manager.
+
+## 92. K18: one online career per account (round K18, 2026-12-22; CTM3_DESIGN.md 2.2 B, CTM3_TECH.md 6.1)
+
+The user's answer 2 (one wallet and one progress for the account, only the attributes and gear per rider) as built:
+K1-K17 had kept a career per character, as offline. What is whose, and how the ten records of a career stay one:
+CTM3_TECH.md 6.1. The hub's side:
+
+- **The store refuses a career that is not one:** a segment's commit, a shop result and a new career whose ten records
+  differ in the account's part (its reason in the log). Nothing is repaired on the way in: the server and
+  the shop job write it right, and the hash in their file stays the store's.
+- **The conversion** (`CareerStore.one_career`, meta `career_schema` 1 -> 2, at the store's open): each career from
+  before joined once (the money added up, else the best of its riders), a commit of kind `migrate` on the old hash, one
+  log line per account (`career: account N: ...`, the old and new hash, the money). It runs before
+  `ctm_recover`: a commit that a K4-K17 server wrote and no hub stored is refused afterwards (tests only).
+- **The summary** (`careers.summary`, `GET /v1/me/career`, the data export): `{format, ext, account: {money, earned,
+  cheats, medals, scores, collectibles, collectibles_total, big_challenges, peak2, peak3, last_hub, visited,
+  highlights, first_time, completion}, characters: {moby .. viggo: {attributes, owned, worn, ubers, cheat, items_won}}}`.
+- **Gear won per rider** (round K18b, CTM3_TECH.md 6.1): `items_won` lists the medals (score types) that gave that rider
+  its item: its own first gold or platinum there, whether the account had the medal or not. The masks are the ext's
+  (`items_won M M M M M M M M M M`, hex); the hub never writes them but in the conversion (each rider's golds from
+  before). A career without the key: nobody has won one yet.
+- **The progress boards** rank the accounts' careers: a row is `{rank, name, deleted, value, at, you}`; `character` and
+  `character_name` are gone (both APIs, the contract, the website's table), and `character` from the export's `progress`.
+- **Another rider at the lodge:** `POST /v1/career/session/rider {character}`: at a lodge's door (the parked session's,
+  or a co-op member's own while the partner rides on) the caller rides on as another character from the next segment.
+  409 `not_at_lodge` elsewhere, 409 `order_running` while an order is checked. The career does not change. The career
+  page's lodge view has the rider row ("<  Zoe  >", as the start view's); the card shows that rider's attributes, and
+  Enter the lodge shops for it from the one wallet. Elsewhere: End session, another rider, Ride (it starts at the
+  account's last station).
+- **A gate beside its own event's end** (found on the way, K18b): the world after an event starts at the course's last
+  Session point (`start -2`), which at Crow's Nest stands in the course's own event gate: alone, the next Big Air began
+  48 ticks later, again and again (in co-op the gate asks first). A solo world after an event now lets a gate pass in its
+  first 10 s (pc/ctm/world.cpp PcCtmGateAsk). A Transport to Crow's Nest still leads into its event, as a ride there does.
+- **Tests:** the hub's self-test (the two tables compared, the refusals, the conversion with a second open, another
+  rider at the lodge); `ctm_session.py --scenario solo_start,onecareer --career-a eve` and `start,onecareer --career-a
+  eve --career-b eve` (the start career `eve`: Peak 1's Freestyle trophy but for R&B's medal, Peak 2 locked); `start,riders`
+  (each player changes at the lodge while the other rides on); `solo_start,wononly --career-a peaks` and `start,woncoop
+  --career-a peaks --career-b peaks` (K18b: a medal's item for each rider who wins it); `offline` (the player's own save, the same bytes before,
+  between and after a session).

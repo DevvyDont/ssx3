@@ -32,7 +32,8 @@ term).
   assisted runs nobody can detect), turns any Windows/Linux divergence into lost progress, and needs a pending-
   progress chain; keep it as a moderation tool, not the trust model. Client trust (d) is out: memory edits would
   unlock every cosmetic and fake records.
-- **The career lives on the hub, not on the player's PC.** One online career per account: ten character records
+- **The career lives on the hub, not on the player's PC.** One online career per account (one wallet, one progress;
+  attributes and gear per rider: 6.1): ten character records
   (0xF88 bytes each, the game's own `cBECharProfileDB`, the heap pointer at +0x288 zeroed) as the truth, stored as a
   blob in results.db with a decoded summary beside it (money, stats, owned and equipped gear, medals, completion) for
   the hub's looks, profile and checks. The client never uploads a record; it receives read-only copies. The offline
@@ -169,8 +170,8 @@ The race server's replay mode (`SSX3_NET_REPLAY`, LEADERBOARDS.md 12.3) re-ran e
   slots (`mBolts`: id and flags, owned / visible / equipped), the uber tricks (+0xBE6, 0x1FE bytes:
   `cBEBAGTInterface_stagedTricks` commits there), medals and best scores (`mScoreStats[26]`,
   `mPeakMainEventMedals[3]`), collectibles (`mCollectibles[23]`), Big Challenge flags (`mMissions[88]`), peak passes
-  (+0x278), rewards and songs (`tRewardBits`), relations, messages. Money is per character: each character has its
-  own career, as offline.
+  (+0x278), rewards and songs (`tRewardBits`), relations, messages. Offline, money is per character: each has its own
+  career (online one for the account: 6.1).
 - **The career's randomness** [C src/be/beintreward.cpp]: three `BXrand()` draws (random rewards and bolts: lines 349,
   455, 513). `BXrand` is the presentation stream online (DESIGN.md 4.3), so a reward could differ between the server
   and a client: v2's seeded career stream (S12) is required.
@@ -404,8 +405,41 @@ as they are, with 5 AI), and the boundaries (8.2). That is why solo comes first 
 
 ### 6.1 What is stored
 
-One online career per account (the offline game's profile: ten characters, each with its own career, as SSX 3 has
-it). Stored in results.db (SQLite, WAL, already the hub's transactional store with its backup path: OPS.md (private notes) 6), not in
+One online career per account: one wallet and one progress, whichever of the ten characters rides; each has its own
+attributes and gear (CTM3_DESIGN.md 2.2 B, the user's answer 2; corrected by round K18: this section read it as the
+offline game's profile, ten characters with a career each, and K1-K17 built that). The game's record stays as it is,
+one per character: **all ten records of a stored career hold the same account part**, byte for byte, and each its own
+rider's part:
+
+| Part | Fields (cBECharProfileDB) |
+|---|---|
+| The account's | the first ride (+0x000), collectibles, Big Challenges, the peaks' flags (passes, open events), the last station (..0x27F); the money and lifetime earnings, the places visited, medals and bests, the peaks' medal counts, the highlights (+0xAC4..0xBBF); the best stats, the messages with their read bits and group flags (+0xDE4..0xF0F); the awards received (+0xF28); posters, cards, art, videos, toys, songs, the playlist, the cheat characters owned, the radio mode (+0xF30..0xF87) |
+| The rider's | the AI's difficulty (+0x280: it follows how that rider, with its attributes, does), the gear owned and worn (+0x28C, +0x290), its id, its relations to the other riders, the seven attributes, the uber tricks (+0xBC0..0xDE3); the chosen cheat character (the ext's `cheats`), the medals that gave it its item (the ext's `items_won`, below) |
+| Unused by the game | +0xF10 (0x18), +0xF2C (4): left alone |
+
+The table is in the code twice, compared by the hub's self-test: pc/ctm/record.cpp `kAccount` and tools/online/career_rec.py
+`FIELDS`. **How it stays so:** the simulation rides the pinned records unchanged (one record per human, as before); when
+the server, a client or the re-run builds a commit, the ridden record's account part goes into the other nine before
+the hash (PcCtmAccountShare), and the shop job does the same with the record it shopped for. So the server's file, the
+client's hash, the re-run's end commit and the store agree with no step of the hub's between them, and the next
+segment may ride any character. A new career has it from the game's own init. The hub refuses a commit, a shop result
+or a new career whose ten records differ in the account's part (`career_rec.shared`). Half cash for a medal the
+account has, a peak opened once, a collectible gone for every rider: the game's own rules on that record.
+
+**Gear that can only be won is won per rider** (the user, 2026-12-22; round K18b). The game gives one item for an event's
+first gold or platinum (none for a silver or bronze, none for a platinum after a gold): a random one the rider lacks,
+from the peak's pool for the 14 course events, from a pool of 12 for the 6 rival events and the 6 peak runs. Measured on
+the disc: every rider has 5 / 5 / 4 and 12 of them, none also sold, so the 26 medals give each rider all 26. With one
+career per account the game would give each medal's item once for all ten riders. So the ext keeps which medals gave each
+rider its item: `items_won`, ten hex masks in the characters' order, a bit per score type (0-25). Hook
+`career_medal_item` (cBERewardInterface::calculateUserTrackMedalRewards; pc/ctm/ctm.cpp): at a rider's own first gold or
+platinum of an event whose medal the account has, the event's award category counts as not given and the game's
+`awardUser` runs as on a first win: the pick from the career's reward stream (S12) among the items this rider lacks, the
+item in the awards' list the game shows, the gear. Cash, medal counts, trophies and unlocks stay as on any repeat. The
+ridden rider's mask is simulation state (the rollback page, the state hash), so the server, a client and the re-run
+agree. In co-op each player's own rider and career. A career joined from before K18 has each rider's own golds in it.
+
+Stored in results.db (SQLite, WAL, already the hub's transactional store with its backup path: OPS.md (private notes) 6), not in
 the JSON state file.
 
 ```sql
@@ -418,7 +452,7 @@ CREATE TABLE careers (account_id INTEGER PRIMARY KEY, created_at REAL NOT NULL, 
     updated_at REAL NOT NULL);
 CREATE TABLE career_commits (id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL, seq INTEGER NOT NULL,
     run_key TEXT,                -- the segment (races.run_key) that wrote it; NULL for a shop job or a migration
-    kind TEXT NOT NULL,          -- new | segment | interim | shop | migrate | restore (moderation)
+    kind TEXT NOT NULL,          -- new | segment | interim | shop | migrate (K18's join) | restore (moderation)
     character INTEGER, hash_before TEXT NOT NULL, hash_after TEXT NOT NULL,
     delta TEXT NOT NULL,         -- JSON: money, medals, flakes, items, stats changed (for the audit and the profile)
     at REAL NOT NULL, UNIQUE (account_id, seq));
@@ -433,6 +467,11 @@ CREATE TABLE career_blobs (hash TEXT PRIMARY KEY, bytes BLOB NOT NULL, kept_at R
   commit checks `hash_before` equals the career's current hash (a stale or replayed segment cannot overwrite newer
   progress).
 - **Co-op:** each human's career is its own row; a co-op segment commits two rows in one transaction.
+- **Careers from before round K18** (tests only: the mode was never on for players): joined once, at the first open of
+  the store by a hub with K18 (meta `career_schema` 1 -> 2; `career_rec.join_riders`): money and earnings added up,
+  otherwise the best of the ten per field (the last station, the messages' list, the playlist and the radio mode of the
+  character last ridden), each rider's own part as it was; a `migrate` commit, the version from before kept, one log
+  line per account. A second open changes nothing.
 
 ### 6.2 Format and versioning
 
@@ -452,9 +491,10 @@ CREATE TABLE career_blobs (hash TEXT PRIMARY KEY, bytes BLOB NOT NULL, kept_at R
 ### 6.3 What the hub reads from a record (the summary)
 
 A Python decoder (struct offsets from bedbprofile.h, a self-test against a record the game wrote) fills `summary` at
-each commit: per character the money and lifetime earnings, the attributes, the owned and equipped gear ids
-(`mBolts` flags), the uber choices, medals per peak, best scores per event, collectibles per location, Big Challenges
-done, peak passes, a completion percent (the game's own Mountain stats: the formula read from the FE's code [U]).
+each commit. Round K18: `account`, once: the money and lifetime earnings, medals per peak, best scores per event,
+collectibles per location, Big Challenges done, peak passes, the cheat characters owned, a completion percent (the
+game's own Mountain stats: the formula read from the FE's code [U]); `characters`, each rider's own: the attributes, the
+owned and equipped gear ids (`mBolts` flags), the uber choices, the chosen cheat character.
 Nothing in the summary is ever written back: it is a cache, re-derived from the blob (RANKED.md 7.1's rule for
 derived tables).
 
@@ -714,7 +754,10 @@ proves the trusted pipeline end to end; co-op builds on it.
 | K14 | **Done (2026-12-21):** polish (fork pc/ctm/event.cpp, world.cpp, pc/net/marathon.cpp, freeride.cpp, pause.cpp; one `PC_HOOK` line in src/fe/ovstatemap.cpp; tools/online/hub_stub.py; HUB.md 87): **the partner's messages** in its own record: the co-op ranking runs the partner's processRiderRanking as rider 0 (the race table's slots 0 and the partner's swapped around the call, `PartnerAsRiderZero`), so its rival challenges, result and foreshadow messages, message flags, the rival locks and the played checks are its own (K11's Races and K11b's kinds alike); **every location's paths** in a world segment (Marathon's per-location path systems, MR, in a "world" mode: each rider rides the system of the location it rides, rider 0's between the riders' passes, as the offline swap) and **Session points** per rider (the pause menu's Session as offline; the map's Yes a career command stamped at a tick, that rider put at the point of its location's paths, its challenge failed; no partial restart); **a lost final ends the event** as offline (Races and Freestyle, solo and the duo's: no medal, back to the mountain; the next entry starts at heat 1); **`bFirstTimeWorldCircuit`** from the record (cleared at a location change, per rider, at a Transport to another location or a backcountry, and at an event's end, as the offline SectionLoad and PostEvent states; the hub's first segment at Happiness for a first-time character, as fereal.cpp) | each against the offline rules from the same record where they apply (the records with career_rec); loopbacks with scripted input 0 bad hashes; inputlog_check MATCH; Windows = Linux; the hub's self-test: ~/ssx-scratch-backup/k14/final/REPORT.md |
 | K14b | **Done (2026-12-22):** what K14 left unproven: its inputlog_check MISMATCH was the score knob, not the game (the re-run drops the caller's `SSX3_*`): a log now names the test knobs that change its race (`test` line; fork pc/net/inputlog.cpp, netgame.cpp `kTestKnobs`) and inputlog_check refuses it unless `--test-knobs` sets them; knob-free logs of the four event kinds (solo and co-op, Race and Freestyle) MATCH; a Race's lost final ends the event as offline's, solo and co-op, with the hub's next segment; the co-op Race's messages per record; Windows = Linux for co-op events and a co-op world with a Session point; what draws the presentation stream differently between two runs (harmless); a solo Session point's log text (K14b's notes) | the checks themselves: ~/ssx-scratch-backup/k14b/final/REPORT.md |
 | K15 | **Done (2026-12-22):** the rehearsal: whole co-op sessions through a real hub with real clients (tools/online/ctm_session.py, new; fork pc/testctl.cpp, new: a test's live control of a development client), and what they broke: the career page never handed a segment to the game (the career file "did not come"), an invited party member could not open the mode, Back / the lodge / the sign-in froze the page, a hub restart left both players without a session or stuck at Loading, a drop in a co-op event parked the partner too, and a grudge between riders desynced every machine of a segment (K15's notes below; HUB.md 89; the box's private test and load test: OPS.md (private notes) 20) | the scenarios of ctm_session.py, each career's chain compared with every server's commit files after each part; the hub's self-test (K15's part) |
+| K16 | **Done (2026-12-22):** the rest of the rehearsal: Peaks 2 and 3 in co-op and solo, the unlocks that lead there, the All Peaks run, a lost run, the duel, a finished career, a third player, two on the same rider, and K15's list of what looked wrong. What broke: the awards an event gives were never listed online, and the partner's explore trophy, peaks and mountain were judged by the host's record (K16's notes below; HUB.md 91) | the scenarios of ctm_session.py (HUB.md 91.4); the gates |
 | K17 | **Done (2026-12-22):** 0.10.0's deployment on the one box (OPS.md (private notes) 20): hub.env's switch and pool, the firewall, `ssx3-ops ctm` (who rides, off / on, the looks' reset, the wipe), the operator's `ctm`, a deleted account's career, a co-op session through a release in the box's image (vps/release_ctm.py), the first start on a 0.9.11 state and the way back (HUB.md 90) | the deployment's commands ridden in order in a rehearsal box on a state made by 0.9.11's own hub; release_ctm.py; the hub's self-test (K17's part) |
+| K18 | **Done (2026-12-22):** one online career per account, as the user answered (CTM3.md (private notes) 2, CTM3_DESIGN.md 2.2 B; K1-K17 kept one per character): the money, medals, bests, peaks, collectibles, Big Challenges, awards, messages and cheat characters are the account's, the attributes, gear, uber tricks, relations and the AI's difficulty each rider's (6.1's table). The game's commit and the shop job put the ridden record's account part into the other nine before the hash (pc/ctm/record.cpp `PcCtmAccountShare`), the hub refuses a career that is not one and joined the stored ones once; the summary, the progress boards and the website follow; another rider takes over at a lodge's door (HUB.md 92) | two riders of one account in turn through a hub, solo and co-op, Linux and Windows (ctm_session.py `onecareer`); inputlog_check; the hub's self-test; web ci |
+| K18b | **Done (2026-12-22):** gear that can only be won is won per rider (the user's rule; 6.1): a rider's own first gold or platinum of an event gives it its item though the account has the medal, at half cash and with no second medal; `items_won` in the ext, hook `career_medal_item` | ctm_session.py `wononly` (solo: a course event, a rival event, a peak run, two riders) and `woncoop`; inputlog_check; the hub's self-test |
 
 - **K1's notes for K2 on** (fork pc/ctm/ctm.cpp; tests in the report):
   - Built: `PC_HOOK`s `career_rand` (cBERewardInterface's three draws), `career_save` / `career_load`
@@ -1549,6 +1592,42 @@ proves the trusted pipeline end to end; co-op builds on it.
   - Test switches: `SSX3_CTM_COOP_OFFER`'s id under 1000 is the N-th challenge open to that rider at its location;
     `SSX3_CTM_LODGE_TEST`'s step `first` buys and wears the first item the money buys (this switch and K12's `tick:rider`
     share the name: the segment reads it at its start, the lodge when it opens).
+- **K16's notes** (fork pc/ctm/coophud.cpp, coop.cpp, event.cpp; pc/net/netgame.cpp, freeride.cpp; pc/hub/hubrace.cpp, hubctm.cpp,
+  hubreturn.cpp; pc/net/podium.cpp, race.cpp; pc/ui/uiassets.cpp; hooks in src/be/beintreward.cpp, src/fe/ovtemplatedialog.cpp and
+  host/drafts/cOVState_REWARDS_checkRewardList.cpp; tools/online/ctm_session.py; HUB.md 91; tests in the report):
+  - **Rider 0 asked for everyone, again (S18 and the explore trophy):** `getBigChallengesMedal(profile, ...)` and
+    `isMountainConquered(profile, ...)` take a profile, and inside a running game both end in profile 0's record
+    (`isMissionCompleted`, `getCurrentHighlightLevel`). Under K14's swap that is even the host's record of the partner's
+    character. The hooks `career_missions_done` and `career_highlights` answer for the asked profile in a co-op career.
+    An explore trophy opens the next peak, so a new player beside an advanced host could get a pass early, or none.
+  - **The awards log** (`cBELibrary_userAwards`, what the list after an event reads) is one for the game: the co-op banks of
+    S13 (`PcCtmCoopAwardsEnter` / `Leave`) swap it with the targets now, so the game's holds the host's and the bank the
+    partner's (simulation state, the same on every machine); the list takes this machine's rider's.
+  - **The list after an event** (`kOVSTATE_REWARDS`) comes before the results as offline: `cOVStateManager_gotoOverlay` shows it
+    only on the path without a new record, and online the records path went straight to the results. Any script that
+    drives the results presses Cross once more (ctm_session.py waits for overlay 16).
+  - `mLastEventMedal` holds the last medal given, the partner's: the duel's winner wore the loser's silver on its finish
+    banner. Each screen sets its own rider's before it is drawn (after the segment's end commit, nothing hashes it).
+  - The results list's screen has three medal icons, each on its row, and its "TransitionIn" sets their places every
+    frame: an icon moved once goes back. A row past the third takes an icon no other player's row needs, placed each frame.
+  - **A first visit's opening** (`isFirstTimeWC` at Happiness: 923 ticks of helicopter before race tick 0) is scripted for one
+    rider. The scripts carry rider 0 away and put it back on its start; the partner was simulated all that time from its
+    own start (every machine alike, so no hash could show it). `PcCtmPartnerPlace` runs at each tick's end before race
+    tick 0 and at that one: once rider 0 is back on its spawn spot and the partner is more than 15 m away, the partner
+    gets the game's own new start (`initAlways`). Peak 2's and 3's first visits go the same way.
+  - **A peak run ranks nobody:** `iRanking` keeps the 9s it is cleared to (the handler grades against the goal), and the
+    final standings, the podium and the hub's results read it. A client sets the places by time or points once the event
+    is over (`PcCtmRunPlaces`). A won run's places in the records are its medal's tier for both. A missed one stored
+    151587082 (0x09090909 + 1; `race_riders`, `race_heats`): the server's lines say place 0 now (event.cpp
+    `PcCtmEventPlace`) and the hub stores NULL, which its statistics and XP skip; the API gives the website 0, its "-". Not a
+    1st by order: that would be a win for a lost run, and a bonus for beating one's own partner. inputlog_check.py read
+    a points run's points as ticks and a run out of its clock as finished (MISMATCH): it follows the hub's rule now.
+  - **A dead server:** a client in a race reads nothing from the hub (no page pumps it), so it could not know. While its link
+    is lost it pumps the back end alone (`PcHubListen`, four times a second); a session parked without this player away,
+    a newer segment, or `race.results` for the race it rides ends the client's session at once. A player's own lost link
+    is `away: dropped` and waits as before: the 7 s loss still comes back by itself.
+  - Points events tie easily between two autopilots (both the same few points, and a tie rides the heat again, up to 8):
+    the session script makes the pad jump, grab and spin in them.
 - **Before co-op:** K1-K4 and K9. K5-K8 can run beside K9-K10 (other files).
 - **Later:** model B (v2 CTM8, after P4b), a warm server across segments if boundaries feel slow (K0: 3-4 s after
   the server is up, Linux and Windows alike, 2.5 s of it the go's clock sync), re-checking solo logs (b) if the box ever runs short.
@@ -1580,7 +1659,8 @@ proves the trusted pipeline end to end; co-op builds on it.
 1. **Q-T1 Trust.** Every online CTM session runs on our server, solo too (recommended), or solo runs on the PC and the
    server re-checks the recording afterwards (cheaper for the box, but a recording can be edited with rewinds and
    slow motion, and a mismatch would lose the session's progress)?
-2. **Q-T2 Where the career lives.** One online career per account on the hub (ten characters, as the game's profile),
+2. **Q-T2 Where the career lives.** One online career per account on the hub (ten characters, as the game's profile;
+   built since K18 as one wallet and progress for all ten: 6.1),
    separate from the offline save, starting fresh with no import of offline progress? Recommended: yes.
 3. **Q-T3 Loads.** Accept a short load at each event's start and end, at Transport and the lodge (as offline), and
    after about 45 minutes in free roam at a quiet moment? Recommended: yes (it keeps reconnects, replays and memory
