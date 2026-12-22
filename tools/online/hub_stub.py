@@ -18779,7 +18779,9 @@ CTM_PARK_RE = re.compile(r"\[ctm\] park slot (\d) kind (lodge|drop) location (-?
 # connects to the running segment with the same token and joins from the partner's snapshot (the server decides; it
 # regroups itself when the join cannot run or fails). The server's line once its rider rides again:
 CTM_UNPARK_RE = re.compile(r"\[ctm\] unpark slot (\d) race_tick (-?\d+)")
-CTM_SNAPJOIN = os.environ.get("SSX3_HUB_SNAPJOIN", "1") != "0"    # 0: K12's regroup for every Continue
+# The user's call (2026-12-22, after K12c): off by default for 0.10.0 (its residual risk: CTM3_TECH.md 5.6), so every
+# Continue regroups; 1 turns it on (tests), with the server's SSX3_NET_SNAPJOIN=1.
+CTM_SNAPJOIN = os.environ.get("SSX3_HUB_SNAPJOIN", "0") == "1"
 CTM_SNAPJOIN_S = 150                    # a snapshot join's member not riding again by then: the regroup (K12's)
 CTM_LODGES = range(17, 22)              # round K12: the lodges' locations (a lodge's door: UserSelect 4)
 
@@ -23888,7 +23890,7 @@ def career_self_test():  # noqa: C901
               len(rq) == 1 and len(rp) == 2 and json.loads(rp[1]["delta"]).get("money") == 300)
         st, o = call(Q, "POST", "/v1/career/session/continue", {})
         check(f"K12: the dropped player's Continue: the regroup ({st})", st == 200)
-        globals()["CTM_SNAPJOIN"] = True
+        globals()["CTM_SNAPJOIN"] = True        # (on for K12b's tests below; off by default since the user's call)
         sp = wait(P, lambda x: x and x.get("coop", {}).get("away") == "lodge", 30)
         g = cs.segments[-1] if cs else None
         check(f"K12: the regroup: the next segment co-op again at the boundary's place "

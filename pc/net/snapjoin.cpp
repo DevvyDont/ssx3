@@ -1610,8 +1610,10 @@ void PChunks(PcNetClient* c, uint64_t now)
 
 extern "C" int PcSnapJoinWanted(int slot)
 {
+    // the user's call (2026-12-22, after K12c): off unless SSX3_NET_SNAPJOIN=1 (tests), so a co-op drop regroups
+    // (K12's); the residual risk: CTM3_TECH.md 5.6
     const char* e = getenv("SSX3_NET_SNAPJOIN");
-    if ((e && *e && !atoi(e)) || slot < 0 || slot >= kNetMaxSlots || !PcCtmWorldOn() || !PcCtmCoop())
+    if (!(e && atoi(e) == 1) || slot < 0 || slot >= kNetMaxSlots || !PcCtmWorldOn() || !PcCtmCoop())
         return 0;
     const int k = PcCtmCareerSlot(0) == slot ? 0 : PcCtmCareerSlot(1) == slot ? 1 : -1;
     const int partner = k >= 0 ? PcCtmCareerSlot(1 - k) : -1;
