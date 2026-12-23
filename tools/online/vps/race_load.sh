@@ -30,7 +30,9 @@ TOKADDR=${PUBLIC:-$BIND}
 BIN=${SSX3_LOAD_BIN:-/opt/load} OUT=${SSX3_LOAD_OUT:-/out} ISO=${SSX3_ISO:-/discs/ssx3_usa.iso}
 common=(SSX3_ISO="$ISO" SSX3_HIDDEN=1 SSX3_AUDIO=null SSX3_GFX=null SSX3_MOVIES=0 SSX3_INTRO_MOVIES=0 SSX3_NET_LOG=1800)
 
+export SSX3_ISO="$ISO"        # the key and token steps read the disc too (0.10.0's first run: no key, idle servers)
 env SSX3_NET_GENKEY="$OUT/test.key" "$BIN/ssx3_server" > "$OUT/genkey.log" 2>&1
+[ -s "$OUT/test.key" ] || { echo "FAIL: no test key: $OUT/genkey.log"; exit 1; }
 
 CAREER=
 if [ $CTM = 1 ]; then       # the new career job (hub_stub.py ctm_job): it reads a descriptor, never races
@@ -115,6 +117,7 @@ for ((k = 0; k < N; k++)); do race $k & pids+=($!); sleep "$STAGGER"; done
 wait "${pids[@]}"
 kill $dog 2>/dev/null
 echo "elapsed $(( $(date +%s) - t0 )) s"
+bad=0
 for ((k = 0; k < N; k++)); do
     d=$OUT/race$k
     cost=$(grep -a -o 'cost: .*ms mean, p50 [0-9.]*, p99 [0-9.]*, max [0-9.]*' "$d/server.log" | tail -1)
@@ -122,6 +125,10 @@ for ((k = 0; k < N; k++)); do
     late=$(grep -a 'vblanks (' "$d/server.log" | grep -a 'race: game state' \
         | sed -E 's/.*\(([0-9]+) caught up\).*/\1/' | awk '{s += $1} END {print s + 0}')
     secs=$(grep -a -c 'race: game state' "$d/server.log")
+    # nothing measured: the server simulated no tick (no cost line), or a client was turned away at its token
+    void=; [ -n "$cost" ] || void="no cost line"
+    grep -a -q 'not a connect token' "$d"/c*.log 2>/dev/null && void="${void:+$void, }a client without a token"
+    [ -z "$void" ] || { echo "FAIL: race $k measured nothing ($void)"; bad=1; }
     printf 'race %d (loc %d): server exit %s; %s; late fields in %d race s: %s; clients:' "$k" $((k % 5)) \
         "$(cat "$d/server.exit" 2>/dev/null)" "${cost:-no cost line}${over:+; $over}" "$secs" "$late"
     for ((c = 0; c < C; c++)); do printf ' c%d exit %s' "$c" "$(cat "$d/c$c.exit" 2>/dev/null)"; done
@@ -129,3 +136,4 @@ for ((k = 0; k < N; k++)); do
         "$(grep -a -o 'peak working set [0-9.]* MB' "$d/server.log" | tail -1)"
     echo
 done
+exit $bad
