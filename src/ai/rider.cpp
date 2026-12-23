@@ -667,7 +667,7 @@ struct sPoseInit_C298 : tPose {
 
 // One of the rider's three look controllers (cRider+0x940; doHeadLook's sLook_120378 is the same record).
 struct sLook_C298 {
-    int enabled;            // 0x00 0 while the rider wears a part that must not turn with the bone's look
+    int enabled;            // 0x00 set when one of the parts that need it is worn (cRider_loadRider)
     char pad04[0xC];
     t4Vector rest;          // 0x10 the bone's inverse rotation in the cruise pose
     t4Vector restFlipped;   // 0x20 the same in the flipped (switch) stance
