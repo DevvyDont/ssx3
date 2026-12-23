@@ -3318,7 +3318,6 @@ extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int ha
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cOVState_onCreateScreen(void* self);
-extern "C" void cOVState_REWARDS_checkRewardList(void* self, int a1, int a2);
 extern "C" void cUIMenu_setScrollableMenu(void* self, unsigned char a1);
 extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern char str_62reward_list[];
@@ -3349,7 +3348,7 @@ void cOVState_REWARDS::onCreateScreen()
     }
     cOVState_onCreateScreen(this);
     mItemSize = 0;
-    cOVState_REWARDS_checkRewardList(this, 0, -1);
+    checkRewardList(0, -1);
     cUIMenu* menu = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Menu0000_b));
     if (menu != 0) {
         menu->mAttr.mWrap = false;
@@ -3459,7 +3458,6 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_updateMenu);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" void cOVState_REWARDS_checkRewardList_1FFD08(char* self, unsigned short* out, int idx) __asm__("cOVState_REWARDS_checkRewardList");
 
 struct sName_1FFD08 {
     char c[2];
@@ -3483,7 +3481,7 @@ void cOVState_REWARDS::updateMenu(int base)
     int i;
     for (i = 0; i < 9; i++) {
         name.c[0] = '0' + i;
-        cOVState_REWARDS_checkRewardList_1FFD08(((char*)this), text, i + base);
+        checkRewardList(text, i + base);
         cUIText* textObj = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name.c));
         if (textObj != 0) {
             cUIText_setUnicodeString(textObj, text);

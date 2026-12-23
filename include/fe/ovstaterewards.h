@@ -44,6 +44,7 @@ struct cOVState_REWARDS : public cOVState {
 
     // Methods bound to their retail symbols by asm labels.
     cOVState_REWARDS(cUIEngine* engine, tOVStateEnum overlayId) __asm__("cOVState_REWARDS_cOVState_REWARDS");
+    void checkRewardList(unsigned short* pText, int index) __asm__("cOVState_REWARDS_checkRewardList");
     void updateMenu(int base) __asm__("cOVState_REWARDS_updateMenu");
     virtual ~cOVState_REWARDS();   // g++'s own symbol _$_16cOVState_REWARDS (the retail label renamed)
     virtual void onGainFocus(cUIState*) __asm__("cOVState_REWARDS_onGainFocus");
