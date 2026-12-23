@@ -7266,7 +7266,97 @@ void SNDI_equalpower(float *out, int toAngle, int fromAngle, int angle) {
 }
 #endif
 
+//100%
 INCLUDE_ASM("ealib/seg_2B4578", func_003BC0B0);
+#ifdef SKIP_ASM
+/**
+ * x rounded to the nearest int, halves away from zero (EA's SNDI_ftoiround).
+ *
+ * PORT: EA's own asm, with $f4 as its fixed scratch register (see SNDI_ftoi above). The add belongs to it: retail
+ * never fills the branch before it from the join, as gcc does with an add of its own.
+ */
+static __inline__ int SNDI_ftoiround(float x) {
+#if EE_INLINE_ASM
+    int i;
+    float round = 0.5f;
+    if (x < 0.0f) {
+        round = -0.5f;
+    }
+    __asm__ __volatile__("add.s %1, %1, %2\n\tcvt.w.s $f4, %1\n\tmfc1 %0, $f4" : "=r"(i), "+f"(round) : "f"(x) : "$f4");
+    return i;
+#else
+    return (int)(x + (x < 0.0f ? -0.5f : 0.5f));
+#endif /* EE_INLINE_ASM */
+}
+
+/* the speaker angles per output count, 6 per row (16 bits a turn); sndgs + 0x6C, addressed as its own symbol */
+struct SPKRANGLES_C0B0 { unsigned short angle[6]; };
+extern struct SPKRANGLES_C0B0 D_0050A954[];
+extern char *sndaztospkr_buf_C0B0 __asm__("sndaztospkr_buf");
+extern char *sndaztospkr_C0B0[] __asm__("sndaztospkr");
+extern unsigned char sndgs_C0B0[] __asm__("sndgs");
+#define SPEAKERS_C0B0 sndgs_C0B0[0x47]
+extern char *SNDMEMI_alloc_C0B0(int size) __asm__("SNDMEMI_alloc");
+
+/**
+ * Builds the azimuth to speaker gain tables (EA's SNDI_precalcaztospkrvol): one 256-byte table per output, indexed by
+ * the azimuth's high byte.
+ *
+ * With one output every gain is 0x7F. Otherwise each azimuth lies between two neighbouring speakers, which share it at
+ * equal power (SNDI_equalpower, 0..255); the others get 0. Below the first speaker's angle, five or more outputs pair
+ * the first two speakers and fewer pair the first with the last (its angle less a turn); past the last one likewise.
+ */
+void func_003BC0B0(void) {
+    float gain[2];
+    struct SPKRANGLES_C0B0 *spkr;
+    int i;
+    int k;
+    int azimuth;
+    int turn = 0xFFFF;
+
+    SNDSYS_entercritical();
+    sndaztospkr_buf_C0B0 = SNDMEMI_alloc_C0B0(SPEAKERS_C0B0 << 8);
+    SNDSYS_leavecritical();
+    for (k = 0; k < SPEAKERS_C0B0; k++) {
+        sndaztospkr_C0B0[k] = sndaztospkr_buf_C0B0 + k * 0x100;
+    }
+    for (i = 0; i < 0x100; i++) {
+        azimuth = i << 8;
+        if (SPEAKERS_C0B0 == 1) {
+            sndaztospkr_C0B0[0][i] = 0x7F;
+            continue;
+        }
+        for (k = 0; k < SPEAKERS_C0B0; k++) {
+            sndaztospkr_C0B0[k][i] = 0;
+        }
+        spkr = &D_0050A954[SPEAKERS_C0B0];
+        if (azimuth <= spkr->angle[0]) {
+            if (SPEAKERS_C0B0 >= 5) {
+                SNDI_equalpower(gain, spkr->angle[0], spkr->angle[1], azimuth);
+                sndaztospkr_C0B0[0][i] = SNDI_ftoiround(gain[0] * 65535.0f) >> 8;
+                sndaztospkr_C0B0[1][i] = SNDI_ftoiround(gain[1] * 65535.0f) >> 8;
+            } else {
+                SNDI_equalpower(gain, spkr->angle[0], *(spkr->angle + SPEAKERS_C0B0 - 1) - turn, azimuth);
+                sndaztospkr_C0B0[0][i] = SNDI_ftoiround(gain[0] * 65535.0f) >> 8;
+                sndaztospkr_C0B0[SPEAKERS_C0B0 - 1][i] = SNDI_ftoiround(gain[1] * 65535.0f) >> 8;
+            }
+        } else if (azimuth >= *(spkr->angle + SPEAKERS_C0B0 - 1)) {
+            SNDI_equalpower(gain, spkr->angle[0], *(spkr->angle + SPEAKERS_C0B0 - 1) - turn, azimuth - turn);
+            sndaztospkr_C0B0[0][i] = SNDI_ftoiround(gain[0] * 65535.0f) >> 8;
+            sndaztospkr_C0B0[SPEAKERS_C0B0 - 1][i] = SNDI_ftoiround(gain[1] * 65535.0f) >> 8;
+        } else {
+            for (k = 0; k < SPEAKERS_C0B0; k++) {
+                unsigned short *pair = (unsigned short *)(k * 2 + (int)spkr);
+                if (pair[0] <= azimuth && azimuth <= pair[1]) {
+                    SNDI_equalpower(gain, pair[0], pair[1], azimuth);
+                    sndaztospkr_C0B0[k][i] = SNDI_ftoiround(gain[0] * 65535.0f) >> 8;
+                    sndaztospkr_C0B0[k + 1][i] = SNDI_ftoiround(gain[1] * 65535.0f) >> 8;
+                }
+            }
+        }
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_aztospkrvol);
