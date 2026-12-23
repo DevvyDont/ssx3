@@ -2090,7 +2090,41 @@ void cGMMPRaceHandler::readFromReplayFrame(cReplayFramePtr* stream)
 }
 #endif
 
+//100%
 INCLUDE_ASM("main/gamemode", func_0023B0A8);
+#ifdef SKIP_ASM
+/**
+ * Gives the online race's AI riders random characters.
+ *
+ * Shuffles the characters 0-9 (shuffleIntArray) and fills iCharacters[2..9] with them in that order, leaving out the two
+ * players' (iCharacters[0] and [1]); their cheat characters are 0. Called by cGMMPRaceHandler::init.
+ *
+ * @param self  the handler (unused)
+ */
+extern "C" void func_0023B0A8(void* self)
+{
+    int characters[10];
+    int i;
+    for (i = 0; i < 10; i++) {
+        characters[i] = i;
+    }
+    shuffleIntArray(characters, 10);
+    int slot = 2;
+    for (i = 0; i < 10; i++) {
+        int* player1 = &cGameModeHandler_pManager->iCharacters[0];
+        int* player2 = &cGameModeHandler_pManager->iCharacters[1];
+        if (characters[i] != *player1 && characters[i] != *player2) {
+            int character = characters[i];
+            if (slot >= 10) {
+                break;
+            }
+            cGameModeHandler_pManager->iCharacters[slot] = character;
+            cGameModeHandler_pManager->iCheatCharacters[slot] = 0;
+            slot++;
+        }
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("main/gamemode", cGMFreerideHandler_init);
