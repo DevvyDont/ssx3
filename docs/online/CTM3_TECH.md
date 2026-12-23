@@ -616,6 +616,14 @@ everyone looks), plus a few progress boards from the career summary. New run boa
   unless excluded by `kind`; ratings should exclude them (a 1-human career race against AI is not a match). The
   design decides XP (CTM-D).
 
+### 7.4 The medals each rider has won (round K19)
+
+The career keeps one medal per event for the account (6.1). Beside it the hub counts every medal a rider wins, repeats
+included (the user, 2026-12-22). The count is a query on the records, not a new store: a career event's race row (kind
+`ctm`) names its rider and its medal, so the count starts with the career's first event and always agrees with the
+records after a void, a removed run or a wipe. Not in the career file: it decides nothing in the simulation. The rules,
+the reads and the timing: HUB.md 93.
+
 ## 8. Determinism and the career code (topic 6)
 
 ### 8.1 The rules a trusted career adds
@@ -758,6 +766,7 @@ proves the trusted pipeline end to end; co-op builds on it.
 | K17 | **Done (2026-12-22):** 0.10.0's deployment on the one box (OPS.md (private notes) 20): hub.env's switch and pool, the firewall, `ssx3-ops ctm` (who rides, off / on, the looks' reset, the wipe), the operator's `ctm`, a deleted account's career, a co-op session through a release in the box's image (vps/release_ctm.py), the first start on a 0.9.11 state and the way back (HUB.md 90) | the deployment's commands ridden in order in a rehearsal box on a state made by 0.9.11's own hub; release_ctm.py; the hub's self-test (K17's part) |
 | K18 | **Done (2026-12-22):** one online career per account, as the user answered (CTM3.md (private notes) 2, CTM3_DESIGN.md 2.2 B; K1-K17 kept one per character): the money, medals, bests, peaks, collectibles, Big Challenges, awards, messages and cheat characters are the account's, the attributes, gear, uber tricks, relations and the AI's difficulty each rider's (6.1's table). The game's commit and the shop job put the ridden record's account part into the other nine before the hash (pc/ctm/record.cpp `PcCtmAccountShare`), the hub refuses a career that is not one and joined the stored ones once; the summary, the progress boards and the website follow; another rider takes over at a lodge's door (HUB.md 92) | two riders of one account in turn through a hub, solo and co-op, Linux and Windows (ctm_session.py `onecareer`); inputlog_check; the hub's self-test; web ci |
 | K18b | **Done (2026-12-22):** gear that can only be won is won per rider (the user's rule; 6.1): a rider's own first gold or platinum of an event gives it its item though the account has the medal, at half cash and with no second medal; `items_won` in the ext, hook `career_medal_item` | ctm_session.py `wononly` (solo: a course event, a rival event, a peak run, two riders) and `woncoop`; inputlog_check; the hub's self-test |
+| K19 | **Done (2026-12-22):** the medals each rider has won, repeats included, counted from the records (7.4, HUB.md 93): on the career page's rider card, the website's profile and in the data export; `ctm_medals_won` for the achievement One Trick | the hub's self-test (every kind of event, voids, removals, the wipe); ctm_session.py `medals` (the page's table against the servers' own files); the website's contract |
 
 - **K1's notes for K2 on** (fork pc/ctm/ctm.cpp; tests in the report):
   - Built: `PC_HOOK`s `career_rand` (cBERewardInterface's three draws), `career_save` / `career_load`
@@ -1622,6 +1631,9 @@ proves the trusted pipeline end to end; co-op builds on it.
     `PcCtmEventPlace`) and the hub stores NULL, which its statistics and XP skip; the API gives the website 0, its "-". Not a
     1st by order: that would be a win for a lost run, and a bonus for beating one's own partner. inputlog_check.py read
     a points run's points as ticks and a run out of its clock as finished (MISMATCH): it follows the hub's rule now.
+  - **Who still reads the cleared tables** (looked for in every reader of `uiFinalScores`, `iRanking`, `iCharRank`): a next
+    heat's set-up clears them while the finish scene stands for one more frame, and the final standings list two riders
+    of a one-rider event. Both fixed. The heat score columns of the offline pre-heat screens are not shown online.
   - **A dead server:** a client in a race reads nothing from the hub (no page pumps it), so it could not know. While its link
     is lost it pumps the back end alone (`PcHubListen`, four times a second); a session parked without this player away,
     a newer segment, or `race.results` for the race it rides ends the client's session at once. A player's own lost link

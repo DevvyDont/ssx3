@@ -6136,6 +6136,12 @@ Behind the CTM switch, except 91.3.
   After a missed run the hub's page showed a place of 151587082 (the 9s the game clears its places to), and the records stored
   that: the page has the order by time or points now, the records no place (no win, podium or XP bonus for a missed run).
   The page says "The run again" after a missed run, since that is what comes ("Back to the mountain" before).
+- **The game's cleared times** (a table filled with 9s, 0x09090909 ticks: 701:47:31 as a banner, 42107:31 in a list) no
+  longer reach a screen: the results of a peak run ridden alone list the rider alone (a second row stood there without a
+  name), and the finish banner keeps its time on the last frame before the next heat (third patch: coophud.cpp
+  `PcCtmCoopResultsRows`, event.cpp `PcHook_career_coop_total`; the spectated rider's was round CF's).
+- **A Freestyle event ridden alone** ranks six, of whom three are there (the others are simulated): the hub's page lists
+  all six with their points, as the game's list does ("2 of 6"; it said `2 of 3`).
 - **No podium without a medal** in a career, as offline: a missed run and a lost final celebrated.
 - **The duel's finish banner** wore the partner's medal on both screens (the winner's a silver).
 - **Two riders start side by side:** on a course's gate the second one stands 3 m from the first (1.5 m: the gate's own
@@ -6157,7 +6163,7 @@ tools/online/ctm_session.py (89.4) gained the scenarios for all this (`--list`) 
 - **`--career-a` / `--career-b`** (a test switch): a start career from a career file or a preset: `peaks` (all open, no
   medal, attributes 40), `last` (all done but one event). They go in through the hub's control line `ctm-career RIDER FILE`
   (never with `--alpha`).
-- The same scenarios ride solo after `solo_start`.
+- The same scenarios ride solo after `solo_start`; `solofree` is the events of points alone.
 - **Memory** (`usage`): a ride's rollback points hold every page it wrote (67 MB at the start, 149 after the All Peak run's
   half hour), and a game keeps the size of its longest ride: 53 MB between the segments at first, 120 after that run,
   flat after (a second run and eight worlds added nothing). The check wants the last third flat; over 3 h it sees a leak
@@ -6203,3 +6209,33 @@ CTM3_TECH.md 6.1. The hub's side:
   (each player changes at the lodge while the other rides on); `solo_start,wononly --career-a peaks` and `start,woncoop
   --career-a peaks --career-b peaks` (K18b: a medal's item for each rider who wins it); `offline` (the player's own save, the same bytes before,
   between and after a session).
+
+## 93. K19: the medals each rider has won (round K19, 2026-12-22; CTM3_TECH.md 7.4)
+
+A running count per account and rider: how many platinum, gold, silver and bronze medals that rider has won in the
+online career, repeats included, in four kinds: Race, Freestyle, rivals, peak runs. The career's own medals stay what
+they are: one per event, the account's best.
+
+- **Where it comes from:** the records alone (`ctm_medals_of`): each career event's rider (`race_riders.character`)
+  and its medal (`race_riders.career`, round K8). One medal per event and player, the final's; in co-op each player's
+  own, for the rider it rode (a duel: a gold and a silver). A lost final, a missed run, a quit or drop before the end
+  and a crash have none. Nothing is stored beside the records, so there is nothing to rebuild.
+- **What doesn't count:** a voided event, or that rider's own void (`ranked void`, `--account`), and an event of which a
+  moderator removed a run of that player. Undoing either brings the medal back.
+- **It goes with the career:** only events since the career was made count. After `ctm wipe EPOCH` a new career starts
+  from none, although the old races stay in the records; a deleted account has no career, so no count.
+- **The reads:** `medals_won`, a row per rider with a medal, most medals first: `{character, character_name, race,
+  freestyle, rivals, peak_runs}`, each `{platinum, gold, silver, bronze}`. It is on `GET /v1/me/career`'s `career`, on
+  the profile (both APIs, a --ctm hub's only; null while the stats are hidden, as the totals) and in the data export's
+  `career`. No new call. `ctm_medals_won(account, character, least="gold")` is the achievement One Trick's number.
+- **Speed:** the query runs at each read. On a made-up file of 1.2 million rider rows: 3 ms for an account with 735
+  medals, 50 ms for one with 16,000 (20,000 career events, about three years at two hours a day). No table needed.
+- **The game:** the career page's rider card has the table under the peaks' medals, for the rider picked, on the start
+  view and at a lodge's door (pc/hub/hubctm.cpp `MedalsWon`; the loading screen's card is as before). A hub without the
+  field: the card as before. The client logs each change (`career: medals won by ...`).
+- **The website:** the profile's panel Career medals, a small table per rider (`ProfileMedals.razor`), hidden with the
+  stats. The contract has `MedalsWon`; the --ctm fixture has five such events.
+- **Known gap:** an event that ends while no hub runs (killed, its server riding on) is not in the records (as its run
+  and XP): the career has that medal, the count doesn't.
+- **Tests:** the hub's self-test (`ctm_medals_self_test`); `ctm_session.py --scenario solo_start,medals --career-a
+  peaks` and `start,medals --career-a peaks --career-b peaks`: the page's table against the servers' own files.
