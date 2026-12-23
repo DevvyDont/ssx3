@@ -7349,11 +7349,11 @@ def profile_json(acc, viewer=None, private=False, season=None):
                          "favourite": None if fk is None else {"board": fk["board"], "title": course_title(fk),
                                                                "event": fk["event"]}}
         bmap = {b["board"]: b for b in bests}
-        courses = []
+        played = []
         for c in sorted(cstats, key=lambda c: (-c["races"], -(c["last_at"] or 0))):
             ssx3 = c["pack"] is None or c["pack"] < 0
             b = bmap.get(c["board"] or "")
-            courses.append({"game": game_of(c["pack"]), "pack": c["pack"], "location": c["location"],
+            played.append({"game": game_of(c["pack"]), "pack": c["pack"], "location": c["location"],
                             "code": LOCATION_CODES[c["location"]] if ssx3 and 0 <= c["location"] < len(LOCATION_CODES)
                             else "", "title": course_title(c), "event": c["event"], "board": c["board"],
                             "races": c["races"], "finished": c["finished"] or 0, "wins": c["wins"] or 0,
@@ -7361,7 +7361,7 @@ def profile_json(acc, viewer=None, private=False, season=None):
                             "best": None if b is None else {"value": b["value"], "kind": b["kind"], "rank": b["rank"],
                                                             "entries": b["entries"], "run_id": b["run_id"]},
                             "last_at": iso(c["last_at"])})
-        out["courses"] = courses
+        out["courses"] = played
         recent = []
         codes = replay_codes([r["run_key"] for r in races[:10]])     # round RP2: each match's replay code
         for r in races[:10]:
@@ -19374,10 +19374,10 @@ class CareerStore:
     # written with every change of its career; CREATE IF NOT EXISTS: a K4-K7 file gains it on open; its character is
     # NULL since round K18: the value is the account's)
 
-    def __init__(self, records):
+    def __init__(self, rec):
         import sqlite3
-        if records is not None and not getattr(records, "readonly", False):
-            self.db, self.mu, self.tx = records.db, records.mu, records.tx
+        if rec is not None and not getattr(rec, "readonly", False):
+            self.db, self.mu, self.tx = rec.db, rec.mu, rec.tx
         else:
             self.db = sqlite3.connect(":memory:", check_same_thread=False, isolation_level=None)
             self.db.row_factory = sqlite3.Row
@@ -21111,7 +21111,7 @@ def ctm_migrate_looks(dry_run=False, force=False):
         if data is None:
             log(f"career: looks: {why}")
             return 1
-    now, accounts, items, marked = time.time(), 0, 0, 0
+    now, checked, items, marked = time.time(), 0, 0, 0
     for acc in sorted(S.accounts.values(), key=lambda a: a.id):
         if acc.provider == "dev":
             continue
@@ -21122,7 +21122,7 @@ def ctm_migrate_looks(dry_run=False, force=False):
             bad = set(look_unowned(owned, ch, look or []))
             new.append([i for i in (look or []) if i not in bad])
             reset += len(bad)
-        accounts += 1
+        checked += 1
         items += reset
         if reset:
             log(f"career: looks: {reset} item(s) {'to reset' if dry_run else 'reset'} for account {acc.id}")
@@ -21141,9 +21141,9 @@ def ctm_migrate_looks(dry_run=False, force=False):
                 acc.notice = acc.notice or "Alpha Tester title unlocked."
     if not dry_run:
         save_state()
-        CTM.store.meta_set("ctm_looks_migrated", {"at": round(now), "accounts": accounts, "items_reset": items,
+        CTM.store.meta_set("ctm_looks_migrated", {"at": round(now), "accounts": checked, "items_reset": items,
                                                   "marked": marked})
-    log(f"career: looks: {'(dry run) ' if dry_run else ''}{accounts} account(s), {items} item(s) "
+    log(f"career: looks: {'(dry run) ' if dry_run else ''}{checked} account(s), {items} item(s) "
         f"{'to reset' if dry_run else 'reset'}, {marked} {'to mark' if dry_run else 'marked'} Alpha Tester")
     return 0
 
