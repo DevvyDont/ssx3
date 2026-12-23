@@ -21236,8 +21236,8 @@ struct FXDESC_BEC8 { unsigned char head[8]; int nodeCount[6]; };
 extern struct FXDESC_BEC8 *SNDMIXI_fxDescPtr_BEC8 __asm__("SNDMIXI_fxDescPtr");
 extern void **D_00515D44;
 extern void **SNDMIXI_fxOutputSlots;
-// The names SNDMIXI_fx{Cur,New}{Node,Link}Record are ours, not EA's: they say what the pointers are, and were picked among
-// such names because the compiler orders these four by a hash of their names (func_003CBEC8 matches with them).
+// The names SNDMIXI_fx{Cur,New}{Node,Link}Record are ours, not EA's: they say what the pointers are, and were picked
+// among such names because the compiler orders these four by a hash of their names (func_003CBEC8 matches with them).
 extern unsigned char *SNDMIXI_fxCurNodeRecord;
 extern unsigned char *SNDMIXI_fxCurLinkRecord;
 extern unsigned char *SNDMIXI_fxNewNodeRecord;
@@ -21504,10 +21504,9 @@ extern struct G_C630 sndmix_C630 __asm__("sndmix");
  * Loads a software effect (reverb) and starts it.
  *
  * Removes the current one (MIX_stopSoftwareFx), copies the 0x38-byte header, picks the largest channel layout the effect has
- * nodes for up to the mixer's output count (SNDMIXI_fxChannelCount), finds that layout's node and link lists (SNDMIXI_fxNewNodeRecord,
- * SNDMIXI_fxNewLinkRecord), builds the graph (SNDMIXI_buildFxGraph), installs SNDMIXI_runFx as the mixer's output hook (+0x10) and turns
- * the send on (+0x0F). Called by SNDDRV_applyFxBus.
- *
+ * nodes for up to the mixer's output count (SNDMIXI_fxChannelCount), finds that layout's node and link lists
+ * (SNDMIXI_fxNewNodeRecord, SNDMIXI_fxNewLinkRecord), builds the graph (SNDMIXI_buildFxGraph), installs SNDMIXI_runFx
+ * as the mixer's output hook (+0x10) and turns the send on (+0x0F). Called by SNDDRV_applyFxBus.
  * @param outputRate  the output sample rate
  * @param data  the effect description
  */
