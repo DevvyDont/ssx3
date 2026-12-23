@@ -831,7 +831,7 @@ def gate(r, loc, shots=""):
     if not was:
         return None
     ask = r.until(lambda: r.server_log().find(r"at an event gate \(mode"), 40)
-    time.sleep(1.0)
+    time.sleep(1.0 / r.a.speed)     # (the answer is due in 600 ticks: 10 s, 2.5 s at --speed 4)
     if shots:
         a.shot(shots + "_gate_waits")
         b.shot(shots + "_gate_asked")

@@ -7,7 +7,7 @@ The main goal of this project is to decompile the game code to matching source c
 ## Roadmap
 
 - [x] **1. Matching decompilation.** All game code as C that compiles back into a byte-identical `SLUS_207.72`.
-  *Status (2026-12-09): the full executable rebuilds byte-identical; 15,025 of 15,107 functions are matching C (99.5 %,
+  *Status (2026-12-23): the full executable rebuilds byte-identical; 15,040 of 15,107 functions are matching C (99.6 %,
   92.7 % of the code bytes); the last 82 are still assembly ([progress](#progress)).*
 - [x] **2. Readability pass.** Real types and classes instead of `void*` access and pointer arithmetic, meaningful
   function names, an object-oriented structure.
