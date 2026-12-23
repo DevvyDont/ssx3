@@ -29,6 +29,7 @@
 #include "replay/bxreplayframe.h"
 #include "placementnew.h"
 #include "units.h"
+#include "util/cfm_sav.h"
 #if !RETAIL_VTABLES
 #include "intersect/aifwddiff.h"
 #endif /* !RETAIL_VTABLES */
@@ -4083,70 +4084,8 @@ extern "C" void nash_privy_QueryHelper_helpX7(char* flag, SplineCallback* vctx, 
 //100%
 INCLUDE_ASM("intersect/worldsphtree", func_003400D8);
 #ifdef SKIP_ASM
-// A 16-byte vector global constructed from four floats.
-struct sV4_3400D8 {
-    float x, y, z, w;
-    sV4_3400D8(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-    // Placement form without throw(): g++ then adds no null check (the original was a global's ctor call).
-    void* operator new(unsigned int, void* p) { return p; }
-};
+CFM_SAV_DECLARE(intersect)
 
-extern sV4_3400D8 D_004FF2C0_v __asm__("cfm_sav_Render_Halo_SUN_kSunColour_27");
-extern sV4_3400D8 D_004FF2D0_v __asm__("cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_27");
-extern sV4_3400D8 D_004FF2E0_v __asm__("cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_27");
-extern sV4_3400D8 D_004FF2F0_v __asm__("cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_27");
-extern sV4_3400D8 D_004FF300_v __asm__("cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_27");
-extern sV4_3400D8 D_004FF310_v __asm__("cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_27");
-extern sV4_3400D8 D_004FF320_v __asm__("D_004FF320");
-extern sV4_3400D8 D_004FF330_v __asm__("D_004FF330");
-extern sV4_3400D8 D_004FF340_v __asm__("D_004FF340");
-extern sV4_3400D8 D_004FF350_v __asm__("D_004FF350");
-extern sV4_3400D8 D_004FF360_v __asm__("D_004FF360");
-extern sV4_3400D8 D_004FF370_v __asm__("D_004FF370");
-extern sV4_3400D8 D_004FF380_v __asm__("D_004FF380");
-extern sV4_3400D8 D_004FF390_v __asm__("D_004FF390");
-extern sV4_3400D8 D_004FF3A0_v __asm__("D_004FF3A0");
-extern sV4_3400D8 D_004FF3B0_v __asm__("D_004FF3B0");
-extern sV4_3400D8 D_004FF3C0_v __asm__("D_004FF3C0");
-extern sV4_3400D8 D_004FF3D0_v __asm__("D_004FF3D0");
-extern sV4_3400D8 D_004FF3E0_v __asm__("D_004FF3E0");
-extern sV4_3400D8 D_004FF3F0_v __asm__("D_004FF3F0");
-extern sV4_3400D8 D_004FF400_v __asm__("D_004FF400");
-extern sV4_3400D8 D_004FF410_v __asm__("D_004FF410");
-extern sV4_3400D8 D_004FF420_v __asm__("D_004FF420");
-extern sV4_3400D8 D_004FF430_v __asm__("D_004FF430");
-extern sV4_3400D8 D_004FF440_v __asm__("D_004FF440");
-extern sV4_3400D8 D_004FF450_v __asm__("D_004FF450");
-extern sV4_3400D8 D_004FF460_v __asm__("D_004FF460");
-extern sV4_3400D8 D_004FF470_v __asm__("D_004FF470");
-extern sV4_3400D8 D_004FF480_v __asm__("D_004FF480");
-extern sV4_3400D8 D_004FF490_v __asm__("D_004FF490");
-extern sV4_3400D8 D_004FF4A0_v __asm__("D_004FF4A0");
-extern sV4_3400D8 D_004FF4B0_v __asm__("D_004FF4B0");
-extern sV4_3400D8 D_004FF4C0_v __asm__("D_004FF4C0");
-extern sV4_3400D8 D_004FF4D0_v __asm__("D_004FF4D0");
-extern sV4_3400D8 D_004FF4E0_v __asm__("D_004FF4E0");
-extern sV4_3400D8 D_004FF4F0_v __asm__("D_004FF4F0");
-extern sV4_3400D8 D_004FF500_v __asm__("D_004FF500");
-extern sV4_3400D8 D_004FF510_v __asm__("D_004FF510");
-extern sV4_3400D8 D_004FF520_v __asm__("D_004FF520");
-extern sV4_3400D8 D_004FF530_v __asm__("D_004FF530");
-extern sV4_3400D8 D_004FF540_v __asm__("D_004FF540");
-extern sV4_3400D8 D_004FF550_v __asm__("D_004FF550");
-extern sV4_3400D8 D_004FF560_v __asm__("D_004FF560");
-extern sV4_3400D8 D_004FF570_v __asm__("D_004FF570");
-extern sV4_3400D8 D_004FF580_v __asm__("D_004FF580");
-extern sV4_3400D8 D_004FF590_v __asm__("D_004FF590");
-extern sV4_3400D8 D_004FF5A0_v __asm__("D_004FF5A0");
-extern sV4_3400D8 D_004FF5B0_v __asm__("D_004FF5B0");
-extern sV4_3400D8 D_004FF5C0_v __asm__("D_004FF5C0");
-extern sV4_3400D8 D_004FF5D0_v __asm__("D_004FF5D0");
-extern sV4_3400D8 D_004FF5E0_v __asm__("D_004FF5E0");
-extern sV4_3400D8 D_004FF5F0_v __asm__("D_004FF5F0");
-extern sV4_3400D8 D_004FF600_v __asm__("D_004FF600");
-extern sV4_3400D8 D_004FF610_v __asm__("D_004FF610");
-extern sV4_3400D8 D_004FF620_v __asm__("D_004FF620");
-extern sV4_3400D8 D_004FF630_v __asm__("D_004FF630");
 // gSphTreeAlignAxis: the eight corners (+-1, +-1, +-1, 0), written as one 32-float block.
 struct sCorners_3400D8 {
     float v[32];
@@ -4189,13 +4128,13 @@ struct sCorners_3400D8 {
 extern sCorners_3400D8 gSphTreeAlignAxis_c __asm__("gSphTreeAlignAxis");
 
 
-// Static initialisation of the unit's vector globals cfm_sav_Render_Halo_SUN_kSunColour_27..D_004FF630 and the corner table gSphTreeAlignAxis
+// Static initialisation of the unit's vector globals cfm_sav_* and the corner table gSphTreeAlignAxis
 // (g++ __static_initialization_and_destruction_0).
 /**
  * Constructs the unit's static constants: 56 colours and the eight unit-cube corners.
  *
  * Runs only for @p initialize non-zero and @p priority 0xFFFF (func_00341368 passes 1, 0xFFFF). The colours
- * (cfm_sav_Render_Halo_SUN_kSunColour_27..D_004FF630, four floats each) are the table also built in pathsys, memstd and all_in_one_scripter;
+ * (cfm_sav_*, four floats each) are the table also built in pathsys, memstd and all_in_one_scripter;
  * gSphTreeAlignAxis gets the corners (+-1, +-1, +-1, 0) in x-major order, the default axes riderspheretree's sphere-tree code
  * copies (g++ __static_initialization_and_destruction_0).
  *
@@ -4205,62 +4144,7 @@ extern sCorners_3400D8 gSphTreeAlignAxis_c __asm__("gSphTreeAlignAxis");
 extern "C" void func_003400D8(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&D_004FF2C0_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&D_004FF2D0_v) sV4_3400D8(0.499868f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FF2E0_v) sV4_3400D8(0.129517f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FF2F0_v) sV4_3400D8(0.224269f, 0.940231f, 0.542506f, 0.000403f);
-        new (&D_004FF300_v) sV4_3400D8(0.465208f, 0.321705f, 0.994344f, 0.0f);
-        new (&D_004FF310_v) sV4_3400D8(0.177926f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FF320_v) sV4_3400D8(0.441174f, 0.413886f, 0.321126f, 0.439824f);
-        new (&D_004FF330_v) sV4_3400D8(0.500997f, 0.248496f, 1.0f, 1.0f);
-        new (&D_004FF340_v) sV4_3400D8(0.276873f, 0.639562f, 0.134239f, 0.0f);
-        new (&D_004FF350_v) sV4_3400D8(0.893644f, 0.526347f, 0.505145f, 0.86873f);
-        new (&D_004FF360_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF370_v) sV4_3400D8(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FF380_v) sV4_3400D8(1.0f, 0.55f, 0.535f, 0.55f);
-        new (&D_004FF390_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF3A0_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF3B0_v) sV4_3400D8(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FF3C0_v) sV4_3400D8(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FF3D0_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF3E0_v) sV4_3400D8(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004FF3F0_v) sV4_3400D8(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004FF400_v) sV4_3400D8(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004FF410_v) sV4_3400D8(1.0f, 0.782812f, 0.061719f, 0.039844f);
-        new (&D_004FF420_v) sV4_3400D8(1.0f, 1.0f, 0.798826f, 0.0f);
-        new (&D_004FF430_v) sV4_3400D8(0.988671f, 0.92305f, 0.343117f, 0.0f);
-        new (&D_004FF440_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF450_v) sV4_3400D8(1.0f, 1.0f, 0.797643f, 0.0f);
-        new (&D_004FF460_v) sV4_3400D8(1.0f, 0.922267f, 0.341797f, 0.0f);
-        new (&D_004FF470_v) sV4_3400D8(1.0f, 0.784764f, 0.060547f, 0.040625f);
-        new (&D_004FF480_v) sV4_3400D8(1.0f, 0.8f, 0.45f, 1.0f);
-        new (&D_004FF490_v) sV4_3400D8(1.0f, 0.328126f, 1.0f, 0.353906f);
-        new (&D_004FF4A0_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF4B0_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF4C0_v) sV4_3400D8(1.0f, 0.861329f, 0.381248f, 0.0f);
-        new (&D_004FF4D0_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF4E0_v) sV4_3400D8(1.0f, 0.324438f, 1.0f, 0.0f);
-        new (&D_004FF4F0_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF500_v) sV4_3400D8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FF510_v) sV4_3400D8(0.700706f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FF520_v) sV4_3400D8(1.0f, 0.782853f, 0.061406f, 0.041463f);
-        new (&D_004FF530_v) sV4_3400D8(1.0f, 0.324876f, 1.0f, 0.352801f);
-        new (&D_004FF540_v) sV4_3400D8(1.0f, 1.0f, 0.797736f, 0.0f);
-        new (&D_004FF550_v) sV4_3400D8(1.0f, 0.493749f, 1.0f, 0.491797f);
-        new (&D_004FF560_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF570_v) sV4_3400D8(1.0f, 0.8f, 1.0f, 0.8f);
-        new (&D_004FF580_v) sV4_3400D8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FF590_v) sV4_3400D8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FF5A0_v) sV4_3400D8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FF5B0_v) sV4_3400D8(1.0f, 0.327342f, 1.0f, 0.353905f);
-        new (&D_004FF5C0_v) sV4_3400D8(1.0f, 1.0f, 0.061f, 0.039f);
-        new (&D_004FF5D0_v) sV4_3400D8(1.0f, 1.0f, 0.799998f, 0.0f);
-        new (&D_004FF5E0_v) sV4_3400D8(1.0f, 0.958984f, 0.614379f, 0.0f);
-        new (&D_004FF5F0_v) sV4_3400D8(1.0f, 0.928515f, 0.339984f, 0.0f);
-        new (&D_004FF600_v) sV4_3400D8(1.0f, 0.873825f, 0.249317f, 0.017578f);
-        new (&D_004FF610_v) sV4_3400D8(1.0f, 0.784374f, 0.061328f, 0.039453f);
-        new (&D_004FF620_v) sV4_3400D8(1.0f, 0.0f, 1.0f, 0.0f);
-        new (&D_004FF630_v) sV4_3400D8(1.0f, 1.0f, 0.0f, 0.0f);
+        CFM_SAV_CONSTRUCT(intersect);
         gSphTreeAlignAxis_c.init();
     }
 }

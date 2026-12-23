@@ -28,6 +28,8 @@
 #include "replay/bxreplayframe.h"
 #include "bx/bxstring.h"
 #include "placementnew.h"
+#include "util/cfm_sav.h"
+#include "worldpainter/regiontypes.h"
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", bxLogPrint);
@@ -2006,21 +2008,6 @@ INCLUDE_ASM("bx/seg_1BA100", func_002BAFB0);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-// 8-byte key: a byte id at offset 0, overlaid by the packed word id | (index << 8).
-struct sKey_AFB0 {
-    union {
-        unsigned char id;
-        int packed;
-    };
-    int pad;
-
-    sKey_AFB0(int n)
-    {
-        id = n;
-        packed = (packed & 0xFF) | (n << 8);
-    }
-};
-
 // Zeroed 8-byte header placed before the key table.
 struct sPair_AFB0 {
     int a;
@@ -2033,24 +2020,11 @@ struct sPair_AFB0 {
     }
 };
 
-extern sPair_AFB0 kNullNameField_2;
-extern sKey_AFB0 kWPR_MusicTrigger_3;
-extern sKey_AFB0 kWPR_Mix_3;
-extern sKey_AFB0 kWPR_Ambience_3;
-extern sKey_AFB0 kWPR_Speech_3;
-extern sKey_AFB0 kWPR_Camera_3;
-extern sKey_AFB0 D_004A5310;
-extern sKey_AFB0 D_004A5318;
-extern sKey_AFB0 D_004A5320;
-extern sKey_AFB0 D_004A5328;
-extern sKey_AFB0 D_004A5330;
-extern sKey_AFB0 D_004A5338;
-extern sKey_AFB0 D_004A5340;
-extern sKey_AFB0 D_004A5348;
-extern sKey_AFB0 D_004A5350;
+extern sPair_AFB0 kNullNameField_worldpainterlayer;
+WPR_DECLARE(worldpainterlayer)
 
 /**
- * Constructs a static table of fourteen 8-byte keys (kWPR_MusicTrigger_3..D_004A5350) and zeroes its header kNullNameField_2.
+ * Constructs a static table of fourteen 8-byte keys (kWPR_*) and zeroes its header kNullNameField_worldpainterlayer.
  *
  * Runs only when @p initialize is set and @p priority is DEFAULT_INIT_PRIORITY. Key n (0-13) gets n in its low byte and
  * n << 8 in the rest of its first word. func_002BB0E0 calls it from the constructor table.
@@ -2062,21 +2036,8 @@ extern sKey_AFB0 D_004A5350;
 extern "C" void func_002BAFB0(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&kNullNameField_2) sPair_AFB0();
-        new (&kWPR_MusicTrigger_3) sKey_AFB0(0);
-        new (&kWPR_Mix_3) sKey_AFB0(1);
-        new (&kWPR_Ambience_3) sKey_AFB0(2);
-        new (&kWPR_Speech_3) sKey_AFB0(3);
-        new (&kWPR_Camera_3) sKey_AFB0(4);
-        new (&D_004A5310) sKey_AFB0(5);
-        new (&D_004A5318) sKey_AFB0(6);
-        new (&D_004A5320) sKey_AFB0(7);
-        new (&D_004A5328) sKey_AFB0(8);
-        new (&D_004A5330) sKey_AFB0(9);
-        new (&D_004A5338) sKey_AFB0(10);
-        new (&D_004A5340) sKey_AFB0(11);
-        new (&D_004A5348) sKey_AFB0(12);
-        new (&D_004A5350) sKey_AFB0(13);
+        new (&kNullNameField_worldpainterlayer) sPair_AFB0();
+        WPR_CONSTRUCT(worldpainterlayer);
     }
 }
 #endif
@@ -2623,90 +2584,10 @@ extern "C" int func_002BBBF8(int first, ...) {
 //100%
 INCLUDE_ASM("bx/seg_1BA100", func_002BBC38);
 #ifdef SKIP_ASM
-struct sColor_2BBC38 {
-    float r, g, b, a;
-    sColor_2BBC38(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
-};
+extern tWPNameField kNullNameField_worldpainterman;
+WPR_DECLARE(worldpainterman)
 
-
-struct sFlags_2BBC38 {
-    unsigned char a;
-    unsigned int b : 24;
-    sFlags_2BBC38(unsigned char aa, unsigned int ab) : a(aa), b(ab) {}
-};
-
-extern tWPNameField kNullNameField_3;
-extern sFlags_2BBC38 kWPR_MusicTrigger_4;
-extern sFlags_2BBC38 kWPR_Mix_4;
-extern sFlags_2BBC38 kWPR_Ambience_4;
-extern sFlags_2BBC38 kWPR_Speech_4;
-extern sFlags_2BBC38 D_004A5380;
-extern sFlags_2BBC38 D_004A5388;
-extern sFlags_2BBC38 D_004A5390;
-extern sFlags_2BBC38 D_004A5398;
-extern sFlags_2BBC38 D_004A53A0;
-extern sFlags_2BBC38 D_004A53A8;
-extern sFlags_2BBC38 D_004A53B0;
-extern sFlags_2BBC38 D_004A53B8;
-extern sFlags_2BBC38 D_004A53C0;
-extern sFlags_2BBC38 D_004A53C8;
-
-extern sColor_2BBC38 D_004D42B8;
-extern sColor_2BBC38 D_004D42C8;
-extern sColor_2BBC38 D_004D42D8;
-extern sColor_2BBC38 D_004D42E8;
-extern sColor_2BBC38 D_004D42F8;
-extern sColor_2BBC38 D_004D4308;
-extern sColor_2BBC38 D_004D4318;
-extern sColor_2BBC38 D_004D4328;
-extern sColor_2BBC38 D_004D4338;
-extern sColor_2BBC38 D_004D4348;
-extern sColor_2BBC38 D_004D4358;
-extern sColor_2BBC38 D_004D4368;
-extern sColor_2BBC38 D_004D4378;
-extern sColor_2BBC38 D_004D4388;
-extern sColor_2BBC38 D_004D4398;
-extern sColor_2BBC38 D_004D43A8;
-extern sColor_2BBC38 D_004D43B8;
-extern sColor_2BBC38 D_004D43C8;
-extern sColor_2BBC38 D_004D43D8;
-extern sColor_2BBC38 D_004D43E8;
-extern sColor_2BBC38 D_004D43F8;
-extern sColor_2BBC38 D_004D4408;
-extern sColor_2BBC38 D_004D4418;
-extern sColor_2BBC38 D_004D4428;
-extern sColor_2BBC38 D_004D4438;
-extern sColor_2BBC38 D_004D4448;
-extern sColor_2BBC38 D_004D4458;
-extern sColor_2BBC38 D_004D4468;
-extern sColor_2BBC38 D_004D4478;
-extern sColor_2BBC38 D_004D4488;
-extern sColor_2BBC38 D_004D4498;
-extern sColor_2BBC38 D_004D44A8;
-extern sColor_2BBC38 D_004D44B8;
-extern sColor_2BBC38 D_004D44C8;
-extern sColor_2BBC38 D_004D44D8;
-extern sColor_2BBC38 D_004D44E8;
-extern sColor_2BBC38 D_004D44F8;
-extern sColor_2BBC38 D_004D4508;
-extern sColor_2BBC38 D_004D4518;
-extern sColor_2BBC38 D_004D4528;
-extern sColor_2BBC38 D_004D4538;
-extern sColor_2BBC38 D_004D4548;
-extern sColor_2BBC38 D_004D4558;
-extern sColor_2BBC38 D_004D4568;
-extern sColor_2BBC38 D_004D4578;
-extern sColor_2BBC38 D_004D4588;
-extern sColor_2BBC38 D_004D4598;
-extern sColor_2BBC38 D_004D45A8;
-extern sColor_2BBC38 D_004D45B8;
-extern sColor_2BBC38 D_004D45C8;
-extern sColor_2BBC38 D_004D45D8;
-extern sColor_2BBC38 D_004D45E8;
-extern sColor_2BBC38 D_004D45F8;
-extern sColor_2BBC38 D_004D4608;
-extern sColor_2BBC38 D_004D4618;
-extern sColor_2BBC38 D_004D4628;
+CFM_SAV_DECLARE(worldpainterman)
 
 // The unit declares func_002BBC38 later as returning void*; bind this body by asm label.
 extern "C" void func_002BBC38_impl(int initialize, int priority) __asm__("func_002BBC38");
@@ -2714,10 +2595,10 @@ extern "C" void func_002BBC38_impl(int initialize, int priority) __asm__("func_0
 /**
  * Constructs the world-painter manager unit's static constants (its static initializer).
  *
- * Runs only when @p initialize is set and @p priority is 0xFFFF. Zeroes the 8-byte name field at kNullNameField_3 (On Tour
- * has such per-unit copies of kNullNameField), builds the fourteen 8-byte region-type keys kWPR_MusicTrigger_4..D_004A53C8 with
- * ids 0-13 (the kWPR_MusicTrigger..kWPR_Danger copies in On Tour's layout) and constructs 56 float4 colour
- * constants D_004D42B8..D_004D4628 from literal values. func_002BC4E0 calls it from the constructor table.
+ * Runs only when @p initialize is set and @p priority is 0xFFFF. Zeroes the 8-byte name field at
+ * kNullNameField_worldpainterman (On Tour has such per-unit copies of kNullNameField), builds the fourteen 8-byte
+ * region-type keys kWPR_* with ids 0-13 (the kWPR_MusicTrigger..kWPR_Danger copies in On Tour's layout) and constructs
+ * 56 float4 colour constants cfm_sav_* from literal values. func_002BC4E0 calls it from the constructor table.
  *
  * @param initialize  nonzero to construct (nothing is done for 0)
  * @param priority  the init priority; only DEFAULT_INIT_PRIORITY does anything
@@ -2725,78 +2606,10 @@ extern "C" void func_002BBC38_impl(int initialize, int priority) __asm__("func_0
 extern "C" void func_002BBC38_impl(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        kNullNameField_3.m_nameId[1] = 0;
-        kNullNameField_3.m_nameId[0] = 0;
-        new (&kWPR_MusicTrigger_4) sFlags_2BBC38(0, 0);
-        new (&kWPR_Mix_4) sFlags_2BBC38(1, 1);
-        new (&kWPR_Ambience_4) sFlags_2BBC38(2, 2);
-        new (&kWPR_Speech_4) sFlags_2BBC38(3, 3);
-        new (&D_004A5380) sFlags_2BBC38(4, 4);
-        new (&D_004A5388) sFlags_2BBC38(5, 5);
-        new (&D_004A5390) sFlags_2BBC38(6, 6);
-        new (&D_004A5398) sFlags_2BBC38(7, 7);
-        new (&D_004A53A0) sFlags_2BBC38(8, 8);
-        new (&D_004A53A8) sFlags_2BBC38(9, 9);
-        new (&D_004A53B0) sFlags_2BBC38(10, 10);
-        new (&D_004A53B8) sFlags_2BBC38(11, 11);
-        new (&D_004A53C0) sFlags_2BBC38(12, 12);
-        new (&D_004A53C8) sFlags_2BBC38(13, 13);
-        new (&D_004D42B8) sColor_2BBC38(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&D_004D42C8) sColor_2BBC38(0.499868f, 1.0f, 1.0f, 0.0f);
-        new (&D_004D42D8) sColor_2BBC38(0.129517f, 1.0f, 1.0f, 0.0f);
-        new (&D_004D42E8) sColor_2BBC38(0.224269f, 0.940231f, 0.542506f, 0.000403f);
-        new (&D_004D42F8) sColor_2BBC38(0.465208f, 0.321705f, 0.994344f, 0.0f);
-        new (&D_004D4308) sColor_2BBC38(0.177926f, 1.0f, 1.0f, 0.0f);
-        new (&D_004D4318) sColor_2BBC38(0.441174f, 0.413886f, 0.321126f, 0.439824f);
-        new (&D_004D4328) sColor_2BBC38(0.500997f, 0.248496f, 1.0f, 1.0f);
-        new (&D_004D4338) sColor_2BBC38(0.276873f, 0.639562f, 0.134239f, 0.0f);
-        new (&D_004D4348) sColor_2BBC38(0.893644f, 0.526347f, 0.505145f, 0.86873f);
-        new (&D_004D4358) sColor_2BBC38(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D4368) sColor_2BBC38(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004D4378) sColor_2BBC38(1.0f, 0.55f, 0.535f, 0.55f);
-        new (&D_004D4388) sColor_2BBC38(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D4398) sColor_2BBC38(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D43A8) sColor_2BBC38(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004D43B8) sColor_2BBC38(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004D43C8) sColor_2BBC38(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D43D8) sColor_2BBC38(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004D43E8) sColor_2BBC38(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004D43F8) sColor_2BBC38(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004D4408) sColor_2BBC38(1.0f, 0.782812f, 0.061719f, 0.039844f);
-        new (&D_004D4418) sColor_2BBC38(1.0f, 1.0f, 0.798826f, 0.0f);
-        new (&D_004D4428) sColor_2BBC38(0.988671f, 0.92305f, 0.343117f, 0.0f);
-        new (&D_004D4438) sColor_2BBC38(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D4448) sColor_2BBC38(1.0f, 1.0f, 0.797643f, 0.0f);
-        new (&D_004D4458) sColor_2BBC38(1.0f, 0.922267f, 0.341797f, 0.0f);
-        new (&D_004D4468) sColor_2BBC38(1.0f, 0.784764f, 0.060547f, 0.040625f);
-        new (&D_004D4478) sColor_2BBC38(1.0f, 0.8f, 0.45f, 1.0f);
-        new (&D_004D4488) sColor_2BBC38(1.0f, 0.328126f, 1.0f, 0.353906f);
-        new (&D_004D4498) sColor_2BBC38(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D44A8) sColor_2BBC38(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D44B8) sColor_2BBC38(1.0f, 0.861329f, 0.381248f, 0.0f);
-        new (&D_004D44C8) sColor_2BBC38(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D44D8) sColor_2BBC38(1.0f, 0.324438f, 1.0f, 0.0f);
-        new (&D_004D44E8) sColor_2BBC38(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D44F8) sColor_2BBC38(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004D4508) sColor_2BBC38(0.700706f, 0.0f, 0.0f, 0.0f);
-        new (&D_004D4518) sColor_2BBC38(1.0f, 0.782853f, 0.061406f, 0.041463f);
-        new (&D_004D4528) sColor_2BBC38(1.0f, 0.324876f, 1.0f, 0.352801f);
-        new (&D_004D4538) sColor_2BBC38(1.0f, 1.0f, 0.797736f, 0.0f);
-        new (&D_004D4548) sColor_2BBC38(1.0f, 0.493749f, 1.0f, 0.491797f);
-        new (&D_004D4558) sColor_2BBC38(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D4568) sColor_2BBC38(1.0f, 0.8f, 1.0f, 0.8f);
-        new (&D_004D4578) sColor_2BBC38(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004D4588) sColor_2BBC38(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004D4598) sColor_2BBC38(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004D45A8) sColor_2BBC38(1.0f, 0.327342f, 1.0f, 0.353905f);
-        new (&D_004D45B8) sColor_2BBC38(1.0f, 1.0f, 0.061f, 0.039f);
-        new (&D_004D45C8) sColor_2BBC38(1.0f, 1.0f, 0.799998f, 0.0f);
-        new (&D_004D45D8) sColor_2BBC38(1.0f, 0.958984f, 0.614379f, 0.0f);
-        new (&D_004D45E8) sColor_2BBC38(1.0f, 0.928515f, 0.339984f, 0.0f);
-        new (&D_004D45F8) sColor_2BBC38(1.0f, 0.873825f, 0.249317f, 0.017578f);
-        new (&D_004D4608) sColor_2BBC38(1.0f, 0.784374f, 0.061328f, 0.039453f);
-        new (&D_004D4618) sColor_2BBC38(1.0f, 0.0f, 1.0f, 0.0f);
-        new (&D_004D4628) sColor_2BBC38(1.0f, 1.0f, 0.0f, 0.0f);
+        kNullNameField_worldpainterman.m_nameId[1] = 0;
+        kNullNameField_worldpainterman.m_nameId[0] = 0;
+        WPR_CONSTRUCT(worldpainterman);
+        CFM_SAV_CONSTRUCT(worldpainterman);
     }
 }
 #endif
@@ -3971,7 +3784,7 @@ tWPInGameData_Surface::tWPInGameData_Surface()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Lighting_tWPInGameData_Lighting);
 #ifdef SKIP_ASM
-extern tWPNameField kNullNameField_2BC9B0 __asm__("kNullNameField");
+extern tWPNameField kNullNameField_2BC9B0 __asm__("kNullNameField_worldpainterquery");
 /**
  * Constructs a tWPInGameData_Lighting: m_wpTravelDistance -99999.0f (no position yet), the four irradiance names and
  * their m_last copies (eight tWPNameFields from m_LightIrradianceName on) zeroed word by word and then set to the null
@@ -5188,7 +5001,7 @@ void tWPInGameData_Surface::setDefaults()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Lighting_setDefaults);
 #ifdef SKIP_ASM
-extern tWPNameField kNullNameField;
+extern tWPNameField kNullNameField_worldpainterquery;
 struct sPairSet_002BE1F8
 {
     int flags;              // 0x00
@@ -5215,10 +5028,10 @@ struct sPairSet_002BE1F8
  */
 void tWPInGameData_Lighting::setDefaults()
 {
-    (*(&m_LightIrradianceName)) = kNullNameField;
-    (*(&m_ShadowIrradianceName)) = kNullNameField;
-    (*(&m_TunnelIrradianceName)) = kNullNameField;
-    (*(&m_ObjectIrradianceName)) = kNullNameField;
+    (*(&m_LightIrradianceName)) = kNullNameField_worldpainterquery;
+    (*(&m_ShadowIrradianceName)) = kNullNameField_worldpainterquery;
+    (*(&m_TunnelIrradianceName)) = kNullNameField_worldpainterquery;
+    (*(&m_ObjectIrradianceName)) = kNullNameField_worldpainterquery;
     m_AmbientLightIntensityOffset = 1.0f;
     m_RimLightIntensityOffset = 0.75f;
     m_wpTravelDistance = 0.0f;

@@ -28,6 +28,7 @@
 #include "layout.h"
 #include "vtable.h"
 #include "bx/math3d.h"
+#include "render/argb.h"
 #include "util/list.h"
 
 struct cUIAnimation;
@@ -36,25 +37,6 @@ struct tUIBaseObject;
 struct cUIInput;
 struct cUIRenderContext;
 struct cUIEngine;
-
-// EA's colour (type name from the preview's setColour__8cUIThingRC5tARGB). 16 bytes, only 4-byte aligned on the PS2
-// (it sits at cUIThing+0x1C; copied with two ldl/ldr pairs). Members from On Tour's DWARF (struct tARGB: A R G B).
-// Constructors and operator[] [O] (On Tour: tARGB(), tARGB(float ia, float ir, float ig, float ib), float&
-// operator[](int i)): the default one is empty ([R] cPunchFX's constructor runs an empty loop over its tARGB array);
-// the channel one stores through operator[] ([R] retail's temporaries: member initialisers or stores to A .. B move
-// the temporary's address into a register, as in cSSXApp::init's white load indicator), so operator[] comes first.
-struct tARGB {
-    float A, R, G, B;
-    tARGB() {}
-    float& operator[](int i) { return (&A)[i]; }
-    tARGB(float ia, float ir, float ig, float ib)
-    {
-        (*this)[0] = ia;
-        (*this)[1] = ir;
-        (*this)[2] = ig;
-        (*this)[3] = ib;
-    }
-};
 
 // EA's tAttrThing, the type of cUIThing::mAttr (On Tour struct tAttrThing, size 0x4, LSB first; every access is lw/sw
 // 0x14). [R] tAttrThing::tAttrThing (the ctor: sets bits 0, 1, 3, 6, clears 2, 4, 5, 7,

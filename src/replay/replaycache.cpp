@@ -21,6 +21,8 @@
 #include "camera/camera.h"
 #include "camera/race/racecontroller.h"
 #include "placementnew.h"
+#include "util/cfm_sav.h"
+#include "worldpainter/regiontypes.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1603,28 +1605,17 @@ extern "C" void* func_002718A8(void* self, ...)
 INCLUDE_ASM("replay/replaycache", func_002718E8);
 #ifdef SKIP_ASM
 
-struct sV4_18E8 {
-    float x, y, z, w;
-    sV4_18E8(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
-
-extern char cfm_sav_Render_Halo_SUN_kSunColour_17[], cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_17[], cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_17[], cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_17[], cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_17[], cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_17[], D_004D3450[], D_004D3460[], D_004D3470[], D_004D3480[], D_004D3490[], D_004D34A0[], D_004D34B0[], D_004D34C0[], D_004D34D0[], D_004D34E0[], D_004D34F0[], D_004D3500[], D_004D3510[], D_004D3520[], D_004D3530[], D_004D3540[], D_004D3550[], D_004D3560[], D_004D3570[], D_004D3580[], D_004D3590[], D_004D35A0[], D_004D35B0[], D_004D35C0[], D_004D35D0[], D_004D35E0[], D_004D35F0[], D_004D3600[], D_004D3610[], D_004D3620[], D_004D3630[], D_004D3640[], D_004D3650[], D_004D3660[], D_004D3670[], D_004D3680[], D_004D3690[], D_004D36A0[], D_004D36B0[], D_004D36C0[], D_004D36D0[], D_004D36E0[], D_004D36F0[], D_004D3700[], D_004D3710[], D_004D3720[], D_004D3730[], D_004D3740[], D_004D3750[], D_004D3760[];
-struct sSlot_18E8 {
-    unsigned a : 8;
-    unsigned b : 24;
-    int c;
-    sSlot_18E8(int n) { a = n; b = n; }
-};
-extern int D_004A5160;
-extern int D_004A5164;
-extern sSlot_18E8 D_004A5168, D_004A5170, D_004A5178, D_004A5180, D_004A5188, D_004A5190, D_004A5198, D_004A51A0, D_004A51A8, D_004A51B0, D_004A51B8, D_004A51C0, D_004A51C8, D_004A51D0;
+CFM_SAV_DECLARE(replay)
+extern int kNullNameField_replay;
+extern int kNullNameField_replay_word1;
+WPR_DECLARE(replay)
 
 /**
  * Runs the replay/replaycache unit's static initialisers: builds its 56 float4 constants and 14 two-word slots.
  *
  * Only for @p initialize set and @p priority 0xFFFF (the g++ static-initialisation convention). It constructs the
- * 16-byte vectors cfm_sav_Render_Halo_SUN_kSunColour_17 to D_004D3760 in place, zeroes D_004A5160 and D_004A5164 and fills the 8-byte slots
- * D_004A5168 to D_004A51D0 with 0 to 13 (each slot's low byte and upper 24 bits both get its number). The unit's global
+ * 16-byte vectors cfm_sav_* in place, zeroes kNullNameField_replay and kNullNameField_replay_word1 and fills the 8-byte
+ * slots kWPR_* with 0 to 13 (each slot's low byte and upper 24 bits both get its number). The unit's global
  * constructor func_002722C0 calls it.
  *
  * @param initialize  non-zero to construct (0 would destroy; nothing is done then)
@@ -1633,78 +1624,10 @@ extern sSlot_18E8 D_004A5168, D_004A5170, D_004A5178, D_004A5180, D_004A5188, D_
 extern "C" void func_002718E8(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (cfm_sav_Render_Halo_SUN_kSunColour_17) sV4_18E8(1.0f, 1.0f, 1.0f, 0.5f);
-        new (cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_17) sV4_18E8(0.499868f, 1.0f, 1.0f, 0.0f);
-        new (cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_17) sV4_18E8(0.129517f, 1.0f, 1.0f, 0.0f);
-        new (cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_17) sV4_18E8(0.224269f, 0.940231f, 0.542506f, 0.000403f);
-        new (cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_17) sV4_18E8(0.465208f, 0.321705f, 0.994344f, 0.0f);
-        new (cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_17) sV4_18E8(0.177926f, 1.0f, 1.0f, 0.0f);
-        new (D_004D3450) sV4_18E8(0.441174f, 0.413886f, 0.321126f, 0.439824f);
-        new (D_004D3460) sV4_18E8(0.500997f, 0.248496f, 1.0f, 1.0f);
-        new (D_004D3470) sV4_18E8(0.276873f, 0.639562f, 0.134239f, 0.0f);
-        new (D_004D3480) sV4_18E8(0.893644f, 0.526347f, 0.505145f, 0.86873f);
-        new (D_004D3490) sV4_18E8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D34A0) sV4_18E8(1.0f, 0.0f, 0.0f, 0.0f);
-        new (D_004D34B0) sV4_18E8(1.0f, 0.55f, 0.535f, 0.55f);
-        new (D_004D34C0) sV4_18E8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D34D0) sV4_18E8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D34E0) sV4_18E8(1.0f, 0.0f, 0.0f, 0.0f);
-        new (D_004D34F0) sV4_18E8(1.0f, 0.0f, 0.0f, 0.0f);
-        new (D_004D3500) sV4_18E8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D3510) sV4_18E8(1.0f, 0.5f, 1.0f, 0.5f);
-        new (D_004D3520) sV4_18E8(1.0f, 0.5f, 1.0f, 0.5f);
-        new (D_004D3530) sV4_18E8(1.0f, 0.5f, 1.0f, 0.5f);
-        new (D_004D3540) sV4_18E8(1.0f, 0.782812f, 0.061719f, 0.039844f);
-        new (D_004D3550) sV4_18E8(1.0f, 1.0f, 0.798826f, 0.0f);
-        new (D_004D3560) sV4_18E8(0.988671f, 0.92305f, 0.343117f, 0.0f);
-        new (D_004D3570) sV4_18E8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D3580) sV4_18E8(1.0f, 1.0f, 0.797643f, 0.0f);
-        new (D_004D3590) sV4_18E8(1.0f, 0.922267f, 0.341797f, 0.0f);
-        new (D_004D35A0) sV4_18E8(1.0f, 0.784764f, 0.060547f, 0.040625f);
-        new (D_004D35B0) sV4_18E8(1.0f, 0.8f, 0.45f, 1.0f);
-        new (D_004D35C0) sV4_18E8(1.0f, 0.328126f, 1.0f, 0.353906f);
-        new (D_004D35D0) sV4_18E8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D35E0) sV4_18E8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D35F0) sV4_18E8(1.0f, 0.861329f, 0.381248f, 0.0f);
-        new (D_004D3600) sV4_18E8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D3610) sV4_18E8(1.0f, 0.324438f, 1.0f, 0.0f);
-        new (D_004D3620) sV4_18E8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D3630) sV4_18E8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (D_004D3640) sV4_18E8(0.700706f, 0.0f, 0.0f, 0.0f);
-        new (D_004D3650) sV4_18E8(1.0f, 0.782853f, 0.061406f, 0.041463f);
-        new (D_004D3660) sV4_18E8(1.0f, 0.324876f, 1.0f, 0.352801f);
-        new (D_004D3670) sV4_18E8(1.0f, 1.0f, 0.797736f, 0.0f);
-        new (D_004D3680) sV4_18E8(1.0f, 0.493749f, 1.0f, 0.491797f);
-        new (D_004D3690) sV4_18E8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D36A0) sV4_18E8(1.0f, 0.8f, 1.0f, 0.8f);
-        new (D_004D36B0) sV4_18E8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (D_004D36C0) sV4_18E8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (D_004D36D0) sV4_18E8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (D_004D36E0) sV4_18E8(1.0f, 0.327342f, 1.0f, 0.353905f);
-        new (D_004D36F0) sV4_18E8(1.0f, 1.0f, 0.061f, 0.039f);
-        new (D_004D3700) sV4_18E8(1.0f, 1.0f, 0.799998f, 0.0f);
-        new (D_004D3710) sV4_18E8(1.0f, 0.958984f, 0.614379f, 0.0f);
-        new (D_004D3720) sV4_18E8(1.0f, 0.928515f, 0.339984f, 0.0f);
-        new (D_004D3730) sV4_18E8(1.0f, 0.873825f, 0.249317f, 0.017578f);
-        new (D_004D3740) sV4_18E8(1.0f, 0.784374f, 0.061328f, 0.039453f);
-        new (D_004D3750) sV4_18E8(1.0f, 0.0f, 1.0f, 0.0f);
-        new (D_004D3760) sV4_18E8(1.0f, 1.0f, 0.0f, 0.0f);
-        D_004A5164 = 0;
-        D_004A5160 = 0;
-        new (&D_004A5168) sSlot_18E8(0);
-        new (&D_004A5170) sSlot_18E8(1);
-        new (&D_004A5178) sSlot_18E8(2);
-        new (&D_004A5180) sSlot_18E8(3);
-        new (&D_004A5188) sSlot_18E8(4);
-        new (&D_004A5190) sSlot_18E8(5);
-        new (&D_004A5198) sSlot_18E8(6);
-        new (&D_004A51A0) sSlot_18E8(7);
-        new (&D_004A51A8) sSlot_18E8(8);
-        new (&D_004A51B0) sSlot_18E8(9);
-        new (&D_004A51B8) sSlot_18E8(10);
-        new (&D_004A51C0) sSlot_18E8(11);
-        new (&D_004A51C8) sSlot_18E8(12);
-        new (&D_004A51D0) sSlot_18E8(13);
+        CFM_SAV_CONSTRUCT(replay);
+        kNullNameField_replay_word1 = 0;
+        kNullNameField_replay = 0;
+        WPR_CONSTRUCT(replay);
     }
 }
 #endif

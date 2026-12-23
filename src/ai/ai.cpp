@@ -3801,9 +3801,9 @@ void cWipeoutControl::playWipeoutGroundRecoverAnim()
 //100%
 INCLUDE_ASM("ai/ai", cWipeoutControl_playWipeoutStuckAnim);
 #ifdef SKIP_ASM
-// kAnimIDInvalid_2 is its own 8-byte config struct (config/symbol_addrs.txt), not D_004A4C00 + 8.
+// kAnimIDInvalid_ai is its own 8-byte config struct (config/symbol_addrs.txt), not D_004A4C00 + 8.
 struct sCfg_E010 { int a; int b; };
-extern sCfg_E010 kAnimIDInvalid_2_E010 __asm__("kAnimIDInvalid_2");
+extern sCfg_E010 kAnimIDInvalid_2_E010 __asm__("kAnimIDInvalid_ai");
 extern "C" void func_0030ECD8(void* xf, void* model, void* buf, int a3);
 extern "C" void cRiderAnimBase_changeOrientationOffset(void* self, void* xf);
 extern int D_004A4C00;

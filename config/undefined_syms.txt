@@ -7,28 +7,30 @@ D_0 = 0x0;
 
 /* Static-init table targets named only by config/reloc_addrs.txt (__sti__aivisualeffectsmenu_cpp, __sti__all_in_one_scripter_cpp),
    so, like D_0 above, splat never lists them in undefined_syms_auto.txt. */
-D_004D1C68 = 0x4D1C68;
-cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_18 = 0x4D37A8;
-D_004D3AC8 = 0x4D3AC8;
+cfm_sav_FE_HUD_Trick_kTrickMultAnimColour_aivisualeffectsmenu = 0x4D1C68;
+cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_scripter = 0x4D37A8;
+cfm_sav_FE_HUD_Trick_kTrickColourLevel3_scripter = 0x4D3AC8;
 /* Static-init table targets named only by config/reloc_addrs.txt (__sti__all_in_one_object_cpp, batch b12 round 2). */
-D_004FFAB0 = 0x4FFAB0;
+cfm_sav_FE_HUD_WipeoutMeter_kWipeoutRecoverFillColour_object = 0x4FFAB0;
 D_004FFB00 = 0x4FFB00;
 /* Named only by config/reloc_addrs.txt (2026-10-24): cOVState_REWARDS_updateMenu's str_up / str_down and __sti__all_in_one_camera_cpp's
-   D_004C5100. */
+   cfm_sav_Render_VisualFX_RenderState_kDefaultLightMapColour_camera. */
 str_up = 0x4A2570;
 str_down = 0x4A2578;
-D_004C5100 = 0x4C5100;
+cfm_sav_Render_VisualFX_RenderState_kDefaultLightMapColour_camera = 0x4C5100;
 /* Named only by config/reloc_addrs.txt (2026-11-10): func_003150F8 / func_00315A20 (animation/gameanimmap). */
-D_004FEED0 = 0x4FEED0;
-D_004FEF50 = 0x4FEF50;
+cfm_sav_FE_HUD_Net_kMessageBkgdColour_confman = 0x4FEED0;
+cfm_sav_FE_HUD_SlopeStyle_kSSPlayerRankBoxColour_confman = 0x4FEF50;
 /* Also reloc-only (2026-11-10): func_003AD290 / func_002F6B88 / __sti__all_in_one_ai_cpp / func_003150F8 / func_00315A20 / func_001DBC98. */
-D_004A5FC0 = 0x4A5FC0;
-D_004A5FE0 = 0x4A5FE0;
-D_004A6080 = 0x4A6080;
-D_004A60E0 = 0x4A60E0;
-D_004A6100 = 0x4A6100;
+cfm_sav_FE_HUD_Boost_kBoostBarLowColour_ai = 0x4A5FC0;
+cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_ai = 0x4A5FE0;
+cfm_sav_FE_HUD_Mission_kMissionStatusCompleteColour_ai = 0x4A6080;
+cfm_sav_FE_HUD_OppPointDiff_kOppPointDiffJustBehindColour_ai = 0x4A60E0;
+cfm_sav_FE_HUD_unknown1_ai = 0x4A6100;
 kRiderBoxOffset = 0x4A61E0;
 D_004A6210 = 0x4A6210;
 D_004A6230 = 0x4A6230;
-cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_25 = 0x4FE430;
-D_004FE5A0 = 0x4FE5A0;
+cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_animation = 0x4FE430;
+cfm_sav_FE_HUD_Boost_kUberPowerGlowColour_animation = 0x4FE5A0;
+/* Of EA's saved colours (include/util/cfm_sav.h), what splat doesn't recognise in the asm: a lone %hi / %lo half. */
+cfm_sav_FE_HUD_Boost_kUberGlowColourLevel2_render = 0x501240;

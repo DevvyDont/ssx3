@@ -22,6 +22,7 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "object/being.h"
+#include "worldpainter/regiontypes.h"
 
 extern const char str_LensFX[];
 
@@ -537,15 +538,7 @@ struct sLensRow_ED048 {
 // The unit declares cRenderStateMan_m_state later as tRenderState[]; bind views to the labels.
 extern sLensRow_ED048 D_lensRows_ED048[] __asm__("cRenderStateMan_m_state");
 extern int cRenderStateMan_m_initialized;
-extern const tWorldPainterRegionType kWPR_Camera;
-extern const tWorldPainterRegionType kWPR_Fog;
-extern const tWorldPainterRegionType kWPR_LightGlow;
-extern const tWorldPainterRegionType kWPR_ScreenTint;
-extern const tWorldPainterRegionType kWPR_SkyBox;
-extern const tWorldPainterRegionType kWPR_Sun;
-extern const tWorldPainterRegionType kWPR_Surface;
-extern const tWorldPainterRegionType kWPR_Lighting;
-extern const tWorldPainterRegionType kWPR_Weather;
+WPR_DECLARE(visualfx)
 
 static inline void lensVecOneED048(sLensVec_ED048* v)
 {
@@ -567,15 +560,15 @@ extern "C" void cRenderStateMan_init(void)
 {
     cWorldPainterMan* pm = SSXApp->Game->World->m_pWorldPainterMan;
     int i;
-    const tWorldPainterRegionType* cameraRegion = &kWPR_Camera;
-    const tWorldPainterRegionType* fogRegion = &kWPR_Fog;
-    const tWorldPainterRegionType* lightGlowRegion = &kWPR_LightGlow;
-    const tWorldPainterRegionType* screenTintRegion = &kWPR_ScreenTint;
-    const tWorldPainterRegionType* skyBoxRegion = &kWPR_SkyBox;
-    const tWorldPainterRegionType* sunRegion = &kWPR_Sun;
-    const tWorldPainterRegionType* surfaceRegion = &kWPR_Surface;
-    const tWorldPainterRegionType* lightingRegion = &kWPR_Lighting;
-    const tWorldPainterRegionType* weatherRegion = &kWPR_Weather;
+    const tWorldPainterRegionType* cameraRegion = &kWPR_Camera_visualfx;
+    const tWorldPainterRegionType* fogRegion = &kWPR_Fog_visualfx;
+    const tWorldPainterRegionType* lightGlowRegion = &kWPR_LightGlow_visualfx;
+    const tWorldPainterRegionType* screenTintRegion = &kWPR_ScreenTint_visualfx;
+    const tWorldPainterRegionType* skyBoxRegion = &kWPR_SkyBox_visualfx;
+    const tWorldPainterRegionType* sunRegion = &kWPR_Sun_visualfx;
+    const tWorldPainterRegionType* surfaceRegion = &kWPR_Surface_visualfx;
+    const tWorldPainterRegionType* lightingRegion = &kWPR_Lighting_visualfx;
+    const tWorldPainterRegionType* weatherRegion = &kWPR_Weather_visualfx;
     for (i = 0; i < 8; i++) {
         ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[0] = pm->getQuery(*cameraRegion);
         ((sLensRow_ED048*)&D_lensRows_ED048)[i].m_query[1] = pm->getQuery(*fogRegion);

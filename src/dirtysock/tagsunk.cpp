@@ -28,6 +28,8 @@
 #include "main/loadscreens.h"
 #include "main/gamemode.h"
 #include "placementnew.h"
+#include "util/cfm_sav.h"
+#include "worldpainter/regiontypes.h"
 
 #ifdef SKIP_ASM
 // LobbyMan::mEventList (a std::list<online::Event*>, online/lobbyman.h): the list::insert(pos, x) every event poster
@@ -10382,12 +10384,7 @@ INCLUDE_ASM("dirtysock/tagsunk", func_00267468);
 #ifdef SKIP_ASM
 // Static data of this unit: the 56-entry colour table (the same table is built in
 // camera/trigger/cameratriggerfactory func_00177650 and animation/gameanimmap func_003150F8)
-// and the handle constants (bank, 24-bit index) D_004A50D8..D_004A5150.
-
-struct sColor_267468 {
-    float r, g, b, a;
-    sColor_267468(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
-};
+// and the handle constants (bank, 24-bit index) D_004A50D8..kWPR_Danger_online.
 
 struct sHandle_267468 {
     char bank;
@@ -10401,86 +10398,18 @@ struct sPair_267468 {
     sPair_267468() { b = 0; a = 0; }
 };
 
-extern sColor_267468 cfm_sav_Render_Halo_SUN_kSunColour_15;
-extern sColor_267468 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_15;
-extern sColor_267468 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_15;
-extern sColor_267468 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_15;
-extern sColor_267468 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_15;
-extern sColor_267468 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_15;
-extern sColor_267468 D_004D2C98;
-extern sColor_267468 D_004D2CA8;
-extern sColor_267468 D_004D2CB8;
-extern sColor_267468 D_004D2CC8;
-extern sColor_267468 D_004D2CD8;
-extern sColor_267468 D_004D2CE8;
-extern sColor_267468 D_004D2CF8;
-extern sColor_267468 D_004D2D08;
-extern sColor_267468 D_004D2D18;
-extern sColor_267468 D_004D2D28;
-extern sColor_267468 D_004D2D38;
-extern sColor_267468 D_004D2D48;
-extern sColor_267468 D_004D2D58;
-extern sColor_267468 D_004D2D68;
-extern sColor_267468 D_004D2D78;
-extern sColor_267468 D_004D2D88;
-extern sColor_267468 D_004D2D98;
-extern sColor_267468 D_004D2DA8;
-extern sColor_267468 D_004D2DB8;
-extern sColor_267468 D_004D2DC8;
-extern sColor_267468 D_004D2DD8;
-extern sColor_267468 D_004D2DE8;
-extern sColor_267468 D_004D2DF8;
-extern sColor_267468 D_004D2E08;
-extern sColor_267468 D_004D2E18;
-extern sColor_267468 D_004D2E28;
-extern sColor_267468 D_004D2E38;
-extern sColor_267468 D_004D2E48;
-extern sColor_267468 D_004D2E58;
-extern sColor_267468 D_004D2E68;
-extern sColor_267468 D_004D2E78;
-extern sColor_267468 D_004D2E88;
-extern sColor_267468 D_004D2E98;
-extern sColor_267468 D_004D2EA8;
-extern sColor_267468 D_004D2EB8;
-extern sColor_267468 D_004D2EC8;
-extern sColor_267468 D_004D2ED8;
-extern sColor_267468 D_004D2EE8;
-extern sColor_267468 D_004D2EF8;
-extern sColor_267468 D_004D2F08;
-extern sColor_267468 D_004D2F18;
-extern sColor_267468 D_004D2F28;
-extern sColor_267468 D_004D2F38;
-extern sColor_267468 D_004D2F48;
-extern sColor_267468 D_004D2F58;
-extern sColor_267468 D_004D2F68;
-extern sColor_267468 D_004D2F78;
-extern sColor_267468 D_004D2F88;
-extern sColor_267468 D_004D2F98;
-extern sColor_267468 D_004D2FA8;
+CFM_SAV_DECLARE(online)
 extern sHandle_267468 D_004A50D8;
-extern sPair_267468 D_004A50E0;
-extern sHandle_267468 D_004A50E8;
-extern sHandle_267468 D_004A50F0;
-extern sHandle_267468 D_004A50F8;
-extern sHandle_267468 D_004A5100;
-extern sHandle_267468 D_004A5108;
-extern sHandle_267468 D_004A5110;
-extern sHandle_267468 D_004A5118;
-extern sHandle_267468 D_004A5120;
-extern sHandle_267468 D_004A5128;
-extern sHandle_267468 D_004A5130;
-extern sHandle_267468 D_004A5138;
-extern sHandle_267468 D_004A5140;
-extern sHandle_267468 D_004A5148;
-extern sHandle_267468 D_004A5150;
+extern sPair_267468 kNullNameField_online;
+WPR_DECLARE(online)
 
 /**
  * Constructs the unit's static constants: 56 colours and 16 handle words.
  *
  * Runs only for @p initialize non-zero and @p priority 0xFFFF (func_00269EA0 passes 1, 0xFFFF). The colours
- * (cfm_sav_Render_Halo_SUN_kSunColour_15..D_004D2FA8, four floats each) are the table also built in cameratriggerfactory and gameanimmap; the
- * handles are D_004A50D8 = (-1, 0xFFFFFF) and D_004A50E8..D_004A5150 = (n, n) for n = 0..13, each an 8-bit bank plus a
- * 24-bit index; D_004A50E0 is zeroed.
+ * (cfm_sav_*, four floats each) are the table also built in cameratriggerfactory and gameanimmap; the
+ * handles are D_004A50D8 = (-1, 0xFFFFFF) and kWPR_* = (n, n) for n = 0..13, each an 8-bit bank plus a
+ * 24-bit index; kNullNameField_online is zeroed.
  *
  * @param initialize  non-zero to construct
  * @param priority    the init priority; only DEFAULT_INIT_PRIORITY does anything
@@ -10489,78 +10418,10 @@ extern sHandle_267468 D_004A5150;
 extern "C" void func_00267468(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&cfm_sav_Render_Halo_SUN_kSunColour_15) sColor_267468(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_15) sColor_267468(0.499868f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_15) sColor_267468(0.129517f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_15) sColor_267468(0.224269f, 0.940231f, 0.542506f, 0.000403f);
-        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_15) sColor_267468(0.465208f, 0.321705f, 0.994344f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_15) sColor_267468(0.177926f, 1.0f, 1.0f, 0.0f);
-        new (&D_004D2C98) sColor_267468(0.441174f, 0.413886f, 0.321126f, 0.439824f);
-        new (&D_004D2CA8) sColor_267468(0.500997f, 0.248496f, 1.0f, 1.0f);
-        new (&D_004D2CB8) sColor_267468(0.276873f, 0.639562f, 0.134239f, 0.0f);
-        new (&D_004D2CC8) sColor_267468(0.893644f, 0.526347f, 0.505145f, 0.86873f);
-        new (&D_004D2CD8) sColor_267468(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D2CE8) sColor_267468(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004D2CF8) sColor_267468(1.0f, 0.55f, 0.535f, 0.55f);
-        new (&D_004D2D08) sColor_267468(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D2D18) sColor_267468(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D2D28) sColor_267468(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004D2D38) sColor_267468(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004D2D48) sColor_267468(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D2D58) sColor_267468(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004D2D68) sColor_267468(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004D2D78) sColor_267468(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004D2D88) sColor_267468(1.0f, 0.782812f, 0.061719f, 0.039844f);
-        new (&D_004D2D98) sColor_267468(1.0f, 1.0f, 0.798826f, 0.0f);
-        new (&D_004D2DA8) sColor_267468(0.988671f, 0.92305f, 0.343117f, 0.0f);
-        new (&D_004D2DB8) sColor_267468(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D2DC8) sColor_267468(1.0f, 1.0f, 0.797643f, 0.0f);
-        new (&D_004D2DD8) sColor_267468(1.0f, 0.922267f, 0.341797f, 0.0f);
-        new (&D_004D2DE8) sColor_267468(1.0f, 0.784764f, 0.060547f, 0.040625f);
-        new (&D_004D2DF8) sColor_267468(1.0f, 0.8f, 0.45f, 1.0f);
-        new (&D_004D2E08) sColor_267468(1.0f, 0.328126f, 1.0f, 0.353906f);
-        new (&D_004D2E18) sColor_267468(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D2E28) sColor_267468(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D2E38) sColor_267468(1.0f, 0.861329f, 0.381248f, 0.0f);
-        new (&D_004D2E48) sColor_267468(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D2E58) sColor_267468(1.0f, 0.324438f, 1.0f, 0.0f);
-        new (&D_004D2E68) sColor_267468(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D2E78) sColor_267468(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004D2E88) sColor_267468(0.700706f, 0.0f, 0.0f, 0.0f);
-        new (&D_004D2E98) sColor_267468(1.0f, 0.782853f, 0.061406f, 0.041463f);
-        new (&D_004D2EA8) sColor_267468(1.0f, 0.324876f, 1.0f, 0.352801f);
-        new (&D_004D2EB8) sColor_267468(1.0f, 1.0f, 0.797736f, 0.0f);
-        new (&D_004D2EC8) sColor_267468(1.0f, 0.493749f, 1.0f, 0.491797f);
-        new (&D_004D2ED8) sColor_267468(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D2EE8) sColor_267468(1.0f, 0.8f, 1.0f, 0.8f);
-        new (&D_004D2EF8) sColor_267468(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004D2F08) sColor_267468(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004D2F18) sColor_267468(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004D2F28) sColor_267468(1.0f, 0.327342f, 1.0f, 0.353905f);
-        new (&D_004D2F38) sColor_267468(1.0f, 1.0f, 0.061f, 0.039f);
-        new (&D_004D2F48) sColor_267468(1.0f, 1.0f, 0.799998f, 0.0f);
-        new (&D_004D2F58) sColor_267468(1.0f, 0.958984f, 0.614379f, 0.0f);
-        new (&D_004D2F68) sColor_267468(1.0f, 0.928515f, 0.339984f, 0.0f);
-        new (&D_004D2F78) sColor_267468(1.0f, 0.873825f, 0.249317f, 0.017578f);
-        new (&D_004D2F88) sColor_267468(1.0f, 0.784374f, 0.061328f, 0.039453f);
-        new (&D_004D2F98) sColor_267468(1.0f, 0.0f, 1.0f, 0.0f);
-        new (&D_004D2FA8) sColor_267468(1.0f, 1.0f, 0.0f, 0.0f);
+        CFM_SAV_CONSTRUCT(online);
         new (&D_004A50D8) sHandle_267468(-1, 0xFFFFFF);
-        new (&D_004A50E0) sPair_267468();
-        new (&D_004A50E8) sHandle_267468(0, 0);
-        new (&D_004A50F0) sHandle_267468(1, 1);
-        new (&D_004A50F8) sHandle_267468(2, 2);
-        new (&D_004A5100) sHandle_267468(3, 3);
-        new (&D_004A5108) sHandle_267468(4, 4);
-        new (&D_004A5110) sHandle_267468(5, 5);
-        new (&D_004A5118) sHandle_267468(6, 6);
-        new (&D_004A5120) sHandle_267468(7, 7);
-        new (&D_004A5128) sHandle_267468(8, 8);
-        new (&D_004A5130) sHandle_267468(9, 9);
-        new (&D_004A5138) sHandle_267468(10, 10);
-        new (&D_004A5140) sHandle_267468(11, 11);
-        new (&D_004A5148) sHandle_267468(12, 12);
-        new (&D_004A5150) sHandle_267468(13, 13);
+        new (&kNullNameField_online) sPair_267468();
+        WPR_CONSTRUCT(online);
     }
 }
 #endif

@@ -26,6 +26,8 @@
 #include "replay/replay.h"
 #include "placementnew.h"
 #include "units.h"
+#include "util/cfm_sav.h"
+#include "worldpainter/regiontypes.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -6383,11 +6385,6 @@ extern "C" void* func_001673B8(void* self, ...)
 //100%
 INCLUDE_ASM("camera/camera", __sti__all_in_one_camera_cpp);
 #ifdef SKIP_ASM
-struct sColor_1673F8 {
-    float r, g, b, a;
-    sColor_1673F8(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
-};
-
 struct sFlags_1673F8 {
     unsigned char a;
     unsigned int b : 24;
@@ -6408,80 +6405,12 @@ struct sMatrix_1673F8 {
     }
 };
 
-extern sColor_1673F8 cfm_sav_Render_Halo_SUN_kSunColour_5;
-extern sColor_1673F8 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_5;
-extern sColor_1673F8 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_5;
-extern sColor_1673F8 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_5;
-extern sColor_1673F8 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_5;
-extern sColor_1673F8 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_5;
-extern sColor_1673F8 D_004C5080;
-extern sColor_1673F8 D_004C5090;
-extern sColor_1673F8 D_004C50A0;
-extern sColor_1673F8 D_004C50B0;
-extern sColor_1673F8 D_004C50C0;
-extern sColor_1673F8 D_004C50D0;
-extern sColor_1673F8 D_004C50E0;
-extern sColor_1673F8 D_004C50F0;
-extern sColor_1673F8 D_004C5100;
-extern sColor_1673F8 D_004C5110;
-extern sColor_1673F8 D_004C5120;
-extern sColor_1673F8 D_004C5130;
-extern sColor_1673F8 D_004C5140;
-extern sColor_1673F8 D_004C5150;
-extern sColor_1673F8 D_004C5160;
-extern sColor_1673F8 D_004C5170;
-extern sColor_1673F8 D_004C5180;
-extern sColor_1673F8 D_004C5190;
-extern sColor_1673F8 D_004C51A0;
-extern sColor_1673F8 D_004C51B0;
-extern sColor_1673F8 D_004C51C0;
-extern sColor_1673F8 D_004C51D0;
-extern sColor_1673F8 D_004C51E0;
-extern sColor_1673F8 D_004C51F0;
-extern sColor_1673F8 D_004C5200;
-extern sColor_1673F8 D_004C5210;
-extern sColor_1673F8 D_004C5220;
-extern sColor_1673F8 D_004C5230;
-extern sColor_1673F8 D_004C5240;
-extern sColor_1673F8 D_004C5250;
-extern sColor_1673F8 D_004C5260;
-extern sColor_1673F8 D_004C5270;
-extern sColor_1673F8 D_004C5280;
-extern sColor_1673F8 D_004C5290;
-extern sColor_1673F8 D_004C52A0;
-extern sColor_1673F8 D_004C52B0;
-extern sColor_1673F8 D_004C52C0;
-extern sColor_1673F8 D_004C52D0;
-extern sColor_1673F8 D_004C52E0;
-extern sColor_1673F8 D_004C52F0;
-extern sColor_1673F8 D_004C5300;
-extern sColor_1673F8 D_004C5310;
-extern sColor_1673F8 D_004C5320;
-extern sColor_1673F8 D_004C5330;
-extern sColor_1673F8 D_004C5340;
-extern sColor_1673F8 D_004C5350;
-extern sColor_1673F8 D_004C5360;
-extern sColor_1673F8 D_004C5370;
-extern sColor_1673F8 D_004C5380;
-extern sColor_1673F8 D_004C5390;
-extern int D_004A4D40;
-extern int D_004A4D44;
-extern sFlags_1673F8 D_004A4D48;
-extern sFlags_1673F8 D_004A4D50;
-extern sFlags_1673F8 D_004A4D58;
-extern sFlags_1673F8 D_004A4D60;
-extern sFlags_1673F8 D_004A4D68;
-extern sFlags_1673F8 D_004A4D70;
-extern sFlags_1673F8 D_004A4D78;
-extern sFlags_1673F8 D_004A4D80;
-extern sFlags_1673F8 D_004A4D88;
-extern sFlags_1673F8 D_004A4D90;
-extern sFlags_1673F8 D_004A4D98;
-extern sFlags_1673F8 D_004A4DA0;
-extern sFlags_1673F8 D_004A4DA8;
-extern sFlags_1673F8 D_004A4DB0;
+CFM_SAV_DECLARE(camera)
+extern int kNullNameField_camera;
+extern int kNullNameField_camera_word1;
+WPR_DECLARE(camera)
 extern sMatrix_1673F8 CamAxisFlip;
-extern sFlags_1673F8 D_004A4DC0;
+extern sFlags_1673F8 kAnimIDInvalid_camera;
 extern int persistentPlayerChoiceType[2];
 
 extern "C" void InitCamShakeValuesTable(void);
@@ -6490,12 +6419,12 @@ extern "C" void InitCamShakeValuesTable(void);
 /**
  * Constructs camera/camera.cpp's static constants (its static initializer).
  *
- * Runs only when @p initialize is set and @p priority is 0xFFFF. Zeroes the 8-byte name field D_004A4D40, builds the
- * fourteen region-type keys D_004A4D48..D_004A4DB0 with ids 0-13 and 56 float4 colour constants cfm_sav_Render_Halo_SUN_kSunColour_5..D_004C5390
+ * Runs only when @p initialize is set and @p priority is 0xFFFF. Zeroes the 8-byte name field kNullNameField_camera,
+ * builds the fourteen region-type keys kWPR_* with ids 0-13 and 56 float4 colour constants cfm_sav_*
  * (the same per-unit copies the world-painter unit's func_002BBC38 builds), sets the axis-flip matrix CamAxisFlip (rows
  * (0, 0, 1, 0), (-1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)) that CamMat is built from, fills the camera-shake table
- * (InitCamShakeValuesTable), builds the key D_004A4DC0 with id -1, and sets both views' persistentPlayerChoiceType to 61 (0x3D,
- * no choice). func_00168298 calls it from the constructor table.
+ * (InitCamShakeValuesTable), builds the key kAnimIDInvalid_camera with id -1, and sets both views'
+ * persistentPlayerChoiceType to 61 (0x3D, no choice). func_00168298 calls it from the constructor table.
  *
  * @param initialize  nonzero to construct (nothing is done for 0)
  * @param priority  the init priority; only 0xFFFF does anything
@@ -6503,84 +6432,16 @@ extern "C" void InitCamShakeValuesTable(void);
 extern "C" void __sti__all_in_one_camera_cpp(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&cfm_sav_Render_Halo_SUN_kSunColour_5) sColor_1673F8(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_5) sColor_1673F8(0.499868f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_5) sColor_1673F8(0.129517f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_5) sColor_1673F8(0.224269f, 0.940231f, 0.542506f, 0.000403f);
-        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_5) sColor_1673F8(0.465208f, 0.321705f, 0.994344f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_5) sColor_1673F8(0.177926f, 1.0f, 1.0f, 0.0f);
-        new (&D_004C5080) sColor_1673F8(0.441174f, 0.413886f, 0.321126f, 0.439824f);
-        new (&D_004C5090) sColor_1673F8(0.500997f, 0.248496f, 1.0f, 1.0f);
-        new (&D_004C50A0) sColor_1673F8(0.276873f, 0.639562f, 0.134239f, 0.0f);
-        new (&D_004C50B0) sColor_1673F8(0.893644f, 0.526347f, 0.505145f, 0.86873f);
-        new (&D_004C50C0) sColor_1673F8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C50D0) sColor_1673F8(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004C50E0) sColor_1673F8(1.0f, 0.55f, 0.535f, 0.55f);
-        new (&D_004C50F0) sColor_1673F8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C5100) sColor_1673F8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C5110) sColor_1673F8(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004C5120) sColor_1673F8(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004C5130) sColor_1673F8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C5140) sColor_1673F8(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004C5150) sColor_1673F8(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004C5160) sColor_1673F8(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004C5170) sColor_1673F8(1.0f, 0.782812f, 0.061719f, 0.039844f);
-        new (&D_004C5180) sColor_1673F8(1.0f, 1.0f, 0.798826f, 0.0f);
-        new (&D_004C5190) sColor_1673F8(0.988671f, 0.92305f, 0.343117f, 0.0f);
-        new (&D_004C51A0) sColor_1673F8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C51B0) sColor_1673F8(1.0f, 1.0f, 0.797643f, 0.0f);
-        new (&D_004C51C0) sColor_1673F8(1.0f, 0.922267f, 0.341797f, 0.0f);
-        new (&D_004C51D0) sColor_1673F8(1.0f, 0.784764f, 0.060547f, 0.040625f);
-        new (&D_004C51E0) sColor_1673F8(1.0f, 0.8f, 0.45f, 1.0f);
-        new (&D_004C51F0) sColor_1673F8(1.0f, 0.328126f, 1.0f, 0.353906f);
-        new (&D_004C5200) sColor_1673F8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C5210) sColor_1673F8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C5220) sColor_1673F8(1.0f, 0.861329f, 0.381248f, 0.0f);
-        new (&D_004C5230) sColor_1673F8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C5240) sColor_1673F8(1.0f, 0.324438f, 1.0f, 0.0f);
-        new (&D_004C5250) sColor_1673F8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C5260) sColor_1673F8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004C5270) sColor_1673F8(0.700706f, 0.0f, 0.0f, 0.0f);
-        new (&D_004C5280) sColor_1673F8(1.0f, 0.782853f, 0.061406f, 0.041463f);
-        new (&D_004C5290) sColor_1673F8(1.0f, 0.324876f, 1.0f, 0.352801f);
-        new (&D_004C52A0) sColor_1673F8(1.0f, 1.0f, 0.797736f, 0.0f);
-        new (&D_004C52B0) sColor_1673F8(1.0f, 0.493749f, 1.0f, 0.491797f);
-        new (&D_004C52C0) sColor_1673F8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C52D0) sColor_1673F8(1.0f, 0.8f, 1.0f, 0.8f);
-        new (&D_004C52E0) sColor_1673F8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004C52F0) sColor_1673F8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004C5300) sColor_1673F8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004C5310) sColor_1673F8(1.0f, 0.327342f, 1.0f, 0.353905f);
-        new (&D_004C5320) sColor_1673F8(1.0f, 1.0f, 0.061f, 0.039f);
-        new (&D_004C5330) sColor_1673F8(1.0f, 1.0f, 0.799998f, 0.0f);
-        new (&D_004C5340) sColor_1673F8(1.0f, 0.958984f, 0.614379f, 0.0f);
-        new (&D_004C5350) sColor_1673F8(1.0f, 0.928515f, 0.339984f, 0.0f);
-        new (&D_004C5360) sColor_1673F8(1.0f, 0.873825f, 0.249317f, 0.017578f);
-        new (&D_004C5370) sColor_1673F8(1.0f, 0.784374f, 0.061328f, 0.039453f);
-        new (&D_004C5380) sColor_1673F8(1.0f, 0.0f, 1.0f, 0.0f);
-        new (&D_004C5390) sColor_1673F8(1.0f, 1.0f, 0.0f, 0.0f);
-        D_004A4D44 = 0;
-        D_004A4D40 = 0;
-        new (&D_004A4D48) sFlags_1673F8(0, 0);
-        new (&D_004A4D50) sFlags_1673F8(1, 1);
-        new (&D_004A4D58) sFlags_1673F8(2, 2);
-        new (&D_004A4D60) sFlags_1673F8(3, 3);
-        new (&D_004A4D68) sFlags_1673F8(4, 4);
-        new (&D_004A4D70) sFlags_1673F8(5, 5);
-        new (&D_004A4D78) sFlags_1673F8(6, 6);
-        new (&D_004A4D80) sFlags_1673F8(7, 7);
-        new (&D_004A4D88) sFlags_1673F8(8, 8);
-        new (&D_004A4D90) sFlags_1673F8(9, 9);
-        new (&D_004A4D98) sFlags_1673F8(10, 10);
-        new (&D_004A4DA0) sFlags_1673F8(11, 11);
-        new (&D_004A4DA8) sFlags_1673F8(12, 12);
-        new (&D_004A4DB0) sFlags_1673F8(13, 13);
+        CFM_SAV_CONSTRUCT(camera);
+        kNullNameField_camera_word1 = 0;
+        kNullNameField_camera = 0;
+        WPR_CONSTRUCT(camera);
         new (&CamAxisFlip) sMatrix_1673F8(0.0f, 0.0f, 1.0f, 0.0f,
                                          -1.0f, 0.0f, 0.0f, 0.0f,
                                          0.0f, 1.0f, 0.0f, 0.0f,
                                          0.0f, 0.0f, 0.0f, 1.0f);
         InitCamShakeValuesTable();
-        new (&D_004A4DC0) sFlags_1673F8(-1, -1);
+        new (&kAnimIDInvalid_camera) sFlags_1673F8(-1, -1);
         persistentPlayerChoiceType[0] = 61;
         persistentPlayerChoiceType[1] = 61;
     }

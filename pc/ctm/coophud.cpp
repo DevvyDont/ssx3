@@ -9,8 +9,8 @@
 //    is confirmed online (a rollback may still undo it; a formatter drops one that no longer holds), for 3 s of race
 //    ticks (the last half second fading; a held heat's end holds it), at most two at once, in the style of the HUD's
 //    own message box (element 0x3E, cOVStateHUD1P::onRender2D's handleEvent 12 message: the front end's font, the
-//    box's backdrop colour D_004C87C8 padded 5) but not in its place: the bottom centre is the trick's name and the
-//    meters' lines (elements 0x1D, 0x33-0x37, 0x43-0x49) and the centre band the game's own messages (0x3A / 0x3B:
+//    box's backdrop colour kMessageBkgdColour padded 5) but not in its place: the bottom centre is the trick's name and
+//    the meters' lines (elements 0x1D, 0x33-0x37, 0x43-0x49) and the centre band the game's own messages (0x3A / 0x3B:
 //    a challenge's success, a collectible's cash), so the boxes stand in a narrow column at the left (190 wide, the
 //    text a little smaller than the box's, broken at spaces), under the collectibles (a race's place), a card first.
 //  - The cards (their text from PcCtmGateCard and PcCtmMissionCard): the co-op prompts (the gate's ask and the
@@ -84,7 +84,7 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern tHUDPictureDB gTextPictDB[];                     // the line pictures (cOVStateHUD1P::onCreateScreen fills them)
 extern tHUDDef D_004768B0[];                            // the HUD's element tables: one view, split screen
 extern tHUDDef D_004773F0[];
-extern tARGB sCtmBoxColour __asm__("D_004C87C8");       // the message box's backdrop (cOVStateHUD1P::onRender2D)
+extern tARGB sCtmBoxColour __asm__("kMessageBkgdColour");       // the message box's backdrop (cOVStateHUD1P::onRender2D)
 extern t2Vector sCtmSkipScale __asm__("D_004A4F58");    // the skip prompt's line scale (cOVStateHUD1P::onCreateScreen)
 extern cGraphicsMan* sCtmGrMan __asm__("GrMan");
 extern tBEOptionDB cBEOptionInterface_mOption;          // the game's options (iUseMetricUnits: the HUD's speed)

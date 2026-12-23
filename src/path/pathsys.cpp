@@ -8,6 +8,7 @@
 #include "path/pathsys.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
+#include "util/cfm_sav.h"
 
 //100%
 INCLUDE_ASM("path/pathsys", cPathSys_loadTrackPaths);
@@ -460,13 +461,6 @@ extern "C" void* func_0026BAA8(void* self, ...)
 //100%
 INCLUDE_ASM("path/pathsys", func_0026BAE8);
 #ifdef SKIP_ASM
-// A 16-byte vector global constructed from four floats.
-struct sV4_BAE8 {
-    float x, y, z, w;
-    sV4_BAE8(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-    void* operator new(unsigned int, void* p) { return p; }
-} __attribute__((aligned(16)));
-
 // A 16-byte-aligned three-float vector global.
 struct sV3_BAE8 {
     float x, y, z;
@@ -488,77 +482,22 @@ struct sSlot_BAE8 {
     void* operator new(unsigned int, void* p) { return p; }
 };
 
-extern sV4_BAE8 cfm_sav_Render_Halo_SUN_kSunColour_16;
-extern sV4_BAE8 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_16;
-extern sV4_BAE8 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_16;
-extern sV4_BAE8 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_16;
-extern sV4_BAE8 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_16;
-extern sV4_BAE8 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_16;
-extern sV4_BAE8 D_004D3018;
-extern sV4_BAE8 D_004D3028;
-extern sV4_BAE8 D_004D3038;
-extern sV4_BAE8 D_004D3048;
-extern sV4_BAE8 D_004D3058;
-extern sV4_BAE8 D_004D3068;
-extern sV4_BAE8 D_004D3078;
-extern sV4_BAE8 D_004D3088;
-extern sV4_BAE8 D_004D3098;
-extern sV4_BAE8 D_004D30A8;
-extern sV4_BAE8 D_004D30B8;
-extern sV4_BAE8 D_004D30C8;
-extern sV4_BAE8 D_004D30D8;
-extern sV4_BAE8 D_004D30E8;
-extern sV4_BAE8 D_004D30F8;
-extern sV4_BAE8 D_004D3108;
-extern sV4_BAE8 D_004D3118;
-extern sV4_BAE8 D_004D3128;
-extern sV4_BAE8 D_004D3138;
-extern sV4_BAE8 D_004D3148;
-extern sV4_BAE8 D_004D3158;
-extern sV4_BAE8 D_004D3168;
-extern sV4_BAE8 D_004D3178;
-extern sV4_BAE8 D_004D3188;
-extern sV4_BAE8 D_004D3198;
-extern sV4_BAE8 D_004D31A8;
-extern sV4_BAE8 D_004D31B8;
-extern sV4_BAE8 D_004D31C8;
-extern sV4_BAE8 D_004D31D8;
-extern sV4_BAE8 D_004D31E8;
-extern sV4_BAE8 D_004D31F8;
-extern sV4_BAE8 D_004D3208;
-extern sV4_BAE8 D_004D3218;
-extern sV4_BAE8 D_004D3228;
-extern sV4_BAE8 D_004D3238;
-extern sV4_BAE8 D_004D3248;
-extern sV4_BAE8 D_004D3258;
-extern sV4_BAE8 D_004D3268;
-extern sV4_BAE8 D_004D3278;
-extern sV4_BAE8 D_004D3288;
-extern sV4_BAE8 D_004D3298;
-extern sV4_BAE8 D_004D32A8;
-extern sV4_BAE8 D_004D32B8;
-extern sV4_BAE8 D_004D32C8;
-extern sV4_BAE8 D_004D32D8;
-extern sV4_BAE8 D_004D32E8;
-extern sV4_BAE8 D_004D32F8;
-extern sV4_BAE8 D_004D3308;
-extern sV4_BAE8 D_004D3318;
-extern sV4_BAE8 D_004D3328;
+CFM_SAV_DECLARE(path)
 extern sV3_BAE8 D_004D3338;
 extern sV3_BAE8 D_004D3348;
 extern sV3_BAE8 D_004D3358;
 extern sV3_BAE8 D_004D3368;
 extern sV3x3_BAE8 D_004D3378;
-extern sSlot_BAE8 D_004A5158;
+extern sSlot_BAE8 kAnimIDInvalid_path;
 
 // Static initialisation of the unit's colour globals (g++ __static_initialization_and_destruction_0).
 /**
  * Builds pathsys.cpp's static constants (this unit's g++ static initialisation routine).
  *
  * Acts only when @p initialize is nonzero and @p priority is 0xFFFF; there is no destruction branch. Fills the 56
- * four-float constants cfm_sav_Render_Halo_SUN_kSunColour_16..D_004D3328, the three-float vectors D_004D3338 (1, 0, 0.5), D_004D3348 (0.5, 0, 0),
+ * four-float constants cfm_sav_*, the three-float vectors D_004D3338 (1, 0, 0.5), D_004D3348 (0.5, 0, 0),
  * D_004D3358 (0, 0.5, 1) and D_004D3368 (0, 0, 0.5), the nine floats D_004D3378 (1, 1, 1, 0.5, 0.5, 0.5, 0.8, 0.3,
- * 0.8), and gives the key D_004A5158 -1 in both its fields. func_0026C438 runs it with (1, 0xFFFF).
+ * 0.8), and gives the key kAnimIDInvalid_path -1 in both its fields. func_0026C438 runs it with (1, 0xFFFF).
  *
  * @param initialize  nonzero to build the constants
  * @param priority  initialisation priority; nothing happens unless it is DEFAULT_INIT_PRIORITY
@@ -566,62 +505,7 @@ extern sSlot_BAE8 D_004A5158;
 extern "C" void func_0026BAE8(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&cfm_sav_Render_Halo_SUN_kSunColour_16) sV4_BAE8(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_16) sV4_BAE8(0.499868f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_16) sV4_BAE8(0.129517f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_16) sV4_BAE8(0.224269f, 0.940231f, 0.542506f, 0.000403f);
-        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_16) sV4_BAE8(0.465208f, 0.321705f, 0.994344f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_16) sV4_BAE8(0.177926f, 1.0f, 1.0f, 0.0f);
-        new (&D_004D3018) sV4_BAE8(0.441174f, 0.413886f, 0.321126f, 0.439824f);
-        new (&D_004D3028) sV4_BAE8(0.500997f, 0.248496f, 1.0f, 1.0f);
-        new (&D_004D3038) sV4_BAE8(0.276873f, 0.639562f, 0.134239f, 0.0f);
-        new (&D_004D3048) sV4_BAE8(0.893644f, 0.526347f, 0.505145f, 0.86873f);
-        new (&D_004D3058) sV4_BAE8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D3068) sV4_BAE8(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004D3078) sV4_BAE8(1.0f, 0.55f, 0.535f, 0.55f);
-        new (&D_004D3088) sV4_BAE8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D3098) sV4_BAE8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D30A8) sV4_BAE8(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004D30B8) sV4_BAE8(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004D30C8) sV4_BAE8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D30D8) sV4_BAE8(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004D30E8) sV4_BAE8(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004D30F8) sV4_BAE8(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004D3108) sV4_BAE8(1.0f, 0.782812f, 0.061719f, 0.039844f);
-        new (&D_004D3118) sV4_BAE8(1.0f, 1.0f, 0.798826f, 0.0f);
-        new (&D_004D3128) sV4_BAE8(0.988671f, 0.92305f, 0.343117f, 0.0f);
-        new (&D_004D3138) sV4_BAE8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D3148) sV4_BAE8(1.0f, 1.0f, 0.797643f, 0.0f);
-        new (&D_004D3158) sV4_BAE8(1.0f, 0.922267f, 0.341797f, 0.0f);
-        new (&D_004D3168) sV4_BAE8(1.0f, 0.784764f, 0.060547f, 0.040625f);
-        new (&D_004D3178) sV4_BAE8(1.0f, 0.8f, 0.45f, 1.0f);
-        new (&D_004D3188) sV4_BAE8(1.0f, 0.328126f, 1.0f, 0.353906f);
-        new (&D_004D3198) sV4_BAE8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D31A8) sV4_BAE8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D31B8) sV4_BAE8(1.0f, 0.861329f, 0.381248f, 0.0f);
-        new (&D_004D31C8) sV4_BAE8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D31D8) sV4_BAE8(1.0f, 0.324438f, 1.0f, 0.0f);
-        new (&D_004D31E8) sV4_BAE8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D31F8) sV4_BAE8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004D3208) sV4_BAE8(0.700706f, 0.0f, 0.0f, 0.0f);
-        new (&D_004D3218) sV4_BAE8(1.0f, 0.782853f, 0.061406f, 0.041463f);
-        new (&D_004D3228) sV4_BAE8(1.0f, 0.324876f, 1.0f, 0.352801f);
-        new (&D_004D3238) sV4_BAE8(1.0f, 1.0f, 0.797736f, 0.0f);
-        new (&D_004D3248) sV4_BAE8(1.0f, 0.493749f, 1.0f, 0.491797f);
-        new (&D_004D3258) sV4_BAE8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D3268) sV4_BAE8(1.0f, 0.8f, 1.0f, 0.8f);
-        new (&D_004D3278) sV4_BAE8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004D3288) sV4_BAE8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004D3298) sV4_BAE8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004D32A8) sV4_BAE8(1.0f, 0.327342f, 1.0f, 0.353905f);
-        new (&D_004D32B8) sV4_BAE8(1.0f, 1.0f, 0.061f, 0.039f);
-        new (&D_004D32C8) sV4_BAE8(1.0f, 1.0f, 0.799998f, 0.0f);
-        new (&D_004D32D8) sV4_BAE8(1.0f, 0.958984f, 0.614379f, 0.0f);
-        new (&D_004D32E8) sV4_BAE8(1.0f, 0.928515f, 0.339984f, 0.0f);
-        new (&D_004D32F8) sV4_BAE8(1.0f, 0.873825f, 0.249317f, 0.017578f);
-        new (&D_004D3308) sV4_BAE8(1.0f, 0.784374f, 0.061328f, 0.039453f);
-        new (&D_004D3318) sV4_BAE8(1.0f, 0.0f, 1.0f, 0.0f);
-        new (&D_004D3328) sV4_BAE8(1.0f, 1.0f, 0.0f, 0.0f);
+        CFM_SAV_CONSTRUCT(path);
         new (&D_004D3338) sV3_BAE8(1.0f, 0.0f, 0.5f);
         new (&D_004D3348) sV3_BAE8(0.5f, 0.0f, 0.0f);
         new (&D_004D3358) sV3_BAE8(0.0f, 0.5f, 1.0f);
@@ -635,7 +519,7 @@ extern "C" void func_0026BAE8(int initialize, int priority)
         D_004D3378.v[6] = 0.8f;
         D_004D3378.v[7] = 0.3f;
         D_004D3378.v[8] = 0.8f;
-        new (&D_004A5158) sSlot_BAE8(-1);
+        new (&kAnimIDInvalid_path) sSlot_BAE8(-1);
     }
 }
 #endif

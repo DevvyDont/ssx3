@@ -114,26 +114,26 @@ extern float D_004A22B4;
 extern float D_004A22B8;
 extern float D_004A22BC;
 extern float D_004A22D0;
-extern tARGB_9AD0 D_004C84A8;
-extern tARGB_9AD0 D_004C84C8;
-extern tARGB_9AD0 D_004C84E8;
-extern tARGB_9AD0 D_004C8508;
-extern tARGB_9AD0 D_004C8528;
-extern tARGB_9AD0 D_004C8548;
-extern tARGB_9AD0 D_004C8608;
-extern tARGB_9AD0 D_004C8628;
-extern tARGB_9AD0 D_004C8688;
-extern tARGB_9AD0 D_004C8708;
-extern tARGB_9AD0 D_004C8728;
-extern tARGB_9AD0 D_004C8748;
-extern tARGB_9AD0 D_004C8768;
-extern tARGB_9AD0 D_004C8788;
-extern tARGB_9AD0 D_004C87A8;
-extern tARGB_9AD0 D_004C87C8;
-extern tARGB_9AD0 D_004C87E8;
-extern tARGB_9AD0 D_004C8888;
-extern tARGB_9AD0 D_004C88A8;
-extern tARGB_9AD0 D_004C88C8;
+extern tARGB_9AD0 kUberPowerGlowColour;
+extern tARGB_9AD0 kBoostBarLowColour;
+extern tARGB_9AD0 kBoostBarMidColour;
+extern tARGB_9AD0 kBoostBarHighColour;
+extern tARGB_9AD0 kLandTrickPointColourPeak;
+extern tARGB_9AD0 kLandRepeatTrickPointColourPeak;
+extern tARGB_9AD0 kTrickMultAnimColour;
+extern tARGB_9AD0 kSSPlayerRankBoxColour;
+extern tARGB_9AD0 kTimeExpiryWarningColour;
+extern tARGB_9AD0 kPtChallengeSuccessColour;
+extern tARGB_9AD0 kComboIncreaseAnimColour;
+extern tARGB_9AD0 kBonusIncreaseAnimColour;
+extern tARGB_9AD0 kEarnBonusConfirmAnimColour;
+extern tARGB_9AD0 kMailColourNormal;
+extern tARGB_9AD0 kMailColourHilite;
+extern tARGB_9AD0 kMessageBkgdColour;
+extern tARGB_9AD0 kRiderStatusValueMsgColour;
+extern tARGB_9AD0 kOppPointDiffBehindColour;
+extern tARGB_9AD0 kOppPointDiffJustBehindColour;
+extern tARGB_9AD0 kOppPointDiffAheadColour;
 
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" char* strcpy(char* dst, const char* src);
@@ -281,7 +281,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
         msgDim.y -= 5.0f;
         msgDim.w += 10.0f;
         msgDim.h += 10.0f;
-        tARGB_9AD0 bkgdColour = D_004C87C8;
+        tARGB_9AD0 bkgdColour = kMessageBkgdColour;
         t2Vector bkgdPos(msgDim.x, msgDim.y);
         t2Vector bkgdSize(msgDim.w, msgDim.h);
         setDrawLayer_C3F8(pHUDDef[0x3E].blend - 1);
@@ -356,7 +356,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                         if (currRenderFlags & 0x200000) {
                             tARGB_9AD0 overrideColour;
                             if (pCurrRiderInfo->f64 >= 0.0f) {
-                                overrideColour = D_004C84A8;
+                                overrideColour = kUberPowerGlowColour;
                             } else {
                                 func_001E91A8((void*)&pHUDDef[7], &overrideColour);
                             }
@@ -367,29 +367,29 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                         if (currRenderFlags & 0x200000) {
                             tARGB_9AD0 overrideColour;
                             if (pCurrRiderInfo->f64 >= 0.0f) {
-                                overrideColour = D_004C84A8;
+                                overrideColour = kUberPowerGlowColour;
                             } else if (p <= 0.3500423729419708f) {
-                                overrideColour = D_004C84C8;
+                                overrideColour = kBoostBarLowColour;
                             } else if (p < 0.4500329792499542f) {
                                 float t = (p - 0.4000376760959625f + 0.0499952957034111f) * 10.000941276550293f;
-                                tARGB_9AD0 a = D_004C84C8;
-                                tARGB_9AD0 b = D_004C84E8;
+                                tARGB_9AD0 a = kBoostBarLowColour;
+                                tARGB_9AD0 b = kBoostBarMidColour;
                                 overrideColour.r = a.r + (b.r - a.r) * t;
                                 overrideColour.g = a.g + (b.g - a.g) * t;
                                 overrideColour.b = a.b + (b.b - a.b) * t;
                                 overrideColour.a = a.a + (b.a - a.a) * t;
                             } else if (p <= 0.7499593496322632f) {
-                                overrideColour = D_004C84E8;
+                                overrideColour = kBoostBarMidColour;
                             } else if (p < 0.8499499559402466f) {
                                 float t = (p - 0.7999546527862549f + 0.0499952957034111f) * 10.000941276550293f;
-                                tARGB_9AD0 a = D_004C84E8;
-                                tARGB_9AD0 b = D_004C8508;
+                                tARGB_9AD0 a = kBoostBarMidColour;
+                                tARGB_9AD0 b = kBoostBarHighColour;
                                 overrideColour.r = a.r + (b.r - a.r) * t;
                                 overrideColour.g = a.g + (b.g - a.g) * t;
                                 overrideColour.b = a.b + (b.b - a.b) * t;
                                 overrideColour.a = a.a + (b.a - a.a) * t;
                             } else {
-                                overrideColour = D_004C8508;
+                                overrideColour = kBoostBarHighColour;
                             }
                             func_0021D1A0(p, cashPointClaimScaleMult, 1.0f, self, pHUDDef, 6, 2, pGaugeConfig, &overrideColour, RiderIndex, 0);
                         }
@@ -407,7 +407,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                                 renderText_C3F8(self, self->font, pHUDDef, 0x11, pointMsg, RiderIndex, 0, 0, 0, 0, 0x7F, 0x7F);
                             } else {
                                 t2Vector scale(cashPointClaimScaleMult, cashPointClaimScaleMult);
-                                tARGB_9AD0 overrideColour = D_004C8528;
+                                tARGB_9AD0 overrideColour = kLandTrickPointColourPeak;
                                 renderText_C3F8(self, self->font, pHUDDef, 0x11, pointMsg, RiderIndex, &scale, 0, &overrideColour, 0, 0x7F, 0x7F);
                             }
                             if (currRenderFlags & 0x10) {
@@ -452,7 +452,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                                         func_00391CB0(self->font, placePos.x, placePos.y, medalText);
                                         t2Vector pos(placePos.x, placePos.y);
                                         t2Vector size(scoreX - placePos.x + *(float*)((char*)self + 0x424), placeTextFontHeight);
-                                        tARGB_9AD0 clr = D_004C8628;
+                                        tARGB_9AD0 clr = kSSPlayerRankBoxColour;
                                         setDrawLayer_C3F8(pHUDDef[0x17].blend - 1);
                                         renderQuad_C3F8(self, &pos, &size, &scale1, &clr);
                                     }
@@ -469,7 +469,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                                     scaleMultApplied = t2Vector(scaleMultVal, scaleMultVal);
                                     pScaleMult = &scaleMultApplied;
                                 }
-                                tARGB_9AD0 completeColour = D_004C8708;
+                                tARGB_9AD0 completeColour = kPtChallengeSuccessColour;
                                 renderText_C3F8(self, self->font, pHUDDef, 0x17, strTmp, RiderIndex, pScaleMult, 0, pCurrRiderInfo->f74 ? &completeColour : 0, 0, 0x7F, 0x7F);
                             }
                             if ((currRenderFlags & 0x8000001) == 0x8000001) {
@@ -481,11 +481,11 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                                     pRiderOpp = race->Computers[0];   // retail riders[2] at 0x48
                                 }
                                 int pointDiff = pRiderOpp->mMetrix->Totals.TotalPoints - pRider->mMetrix->Totals.TotalPoints;
-                                tARGB_9AD0 elemColour = D_004C88C8;
+                                tARGB_9AD0 elemColour = kOppPointDiffAheadColour;
                                 if (pointDiff < -5000) {
-                                    elemColour = D_004C8888;
+                                    elemColour = kOppPointDiffBehindColour;
                                 } else if (pointDiff <= 0) {
-                                    elemColour = D_004C88A8;
+                                    elemColour = kOppPointDiffJustBehindColour;
                                 }
                                 renderText_C3F8(self, self->font, pHUDDef, 0x4A, "OPPONENT", RiderIndex, 0, 0, &elemColour, 0, 0x7F, 0x7F);
                                 char buffer[25];
@@ -546,16 +546,16 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                             if (p < 0.5f) {
                                 scaleMult = confirmScale_C3F8(p * 2.0f, 0.1f);
                             }
-                            tARGB_9AD0 clr = D_004C87E8;
+                            tARGB_9AD0 clr = kRiderStatusValueMsgColour;
                             int hudElem = 0x41;
                             void* pElement = self->icons[7];
                             int time = hfx->displayInt;
                             if (hfx->id == 0x2A) {
                                 pElement = self->icons[6];
-                                clr = D_004C88C8;
+                                clr = kOppPointDiffAheadColour;
                                 hudElem = 0x40;
                                 if (time < 0) {
-                                    clr = D_004C8888;
+                                    clr = kOppPointDiffBehindColour;
                                 }
                             }
                             t2Vector pos;
@@ -618,9 +618,9 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                             scale.y *= 1.0001245737075806f;
                             char buffer[25];
                             int points = hfx->displayInt;
-                            tARGB_9AD0 msgColour = D_004C88C8;
+                            tARGB_9AD0 msgColour = kOppPointDiffAheadColour;
                             if (points >= 0) {
-                                msgColour = D_004C8888;
+                                msgColour = kOppPointDiffBehindColour;
                                 sprintf(buffer, D_004A2298, points);
                             } else {
                                 sprintf(buffer, str_pct_d_j, points);
@@ -702,10 +702,10 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                                 renderTextLerp_C3F8(self, p, self->font, pHUDDef, startHUDElement, 0x11, s, RiderIndex, 0, 0, 0, &drawDim, 0x7F, 0x7F);
                             } else {
                                 float currSizeFrame = p * 4.82737398147583f;
-                                tARGB_9AD0 overrideColour = D_004C8528;
+                                tARGB_9AD0 overrideColour = kLandTrickPointColourPeak;
                                 sizeMult = confirmScale_C3F8(currSizeFrame, 0.2f);
                                 if (isRepeatPoints) {
-                                    overrideColour = D_004C8548;
+                                    overrideColour = kLandRepeatTrickPointColourPeak;
                                 }
                                 t2Vector scale(sizeMult, sizeMult);
                                 renderTextLerp_C3F8(self, p, self->font, pHUDDef, startHUDElement, 0x11, s, RiderIndex, &scale, 0, &overrideColour, &drawDim, 0x7F, 0x7F);
@@ -732,7 +732,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                             tARGB_9AD0 appliedColour;
                             func_001E91A8((void*)&pHUDDef[2], &appliedColour);
                             if (p < 0.3f) {
-                                appliedColour = D_004C8768;
+                                appliedColour = kEarnBonusConfirmAnimColour;
                                 scaleMult = confirmScale_C3F8(p * 3.3333332538604736f, 0.2f);
                             }
                             t2Vector scaleMultVect;
@@ -763,7 +763,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                             tARGB_9AD0 appliedColour;
                             func_001E91A8((void*)&pHUDDef[2], &appliedColour);
                             if (p < 0.3f) {
-                                appliedColour = D_004C8768;
+                                appliedColour = kEarnBonusConfirmAnimColour;
                                 scaleMult = confirmScale_C3F8(p * 3.3333332538604736f, 0.2f);
                             }
                             t2Vector scaleMultVect;
@@ -787,7 +787,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                         break;
                     case 3:
                         if (currRenderFlags & 0x4000000) {
-                            const tARGB_9AD0 kComboIncColour = D_004C8728;
+                            const tARGB_9AD0 kComboIncColour = kComboIncreaseAnimColour;
                             float scaleMult = 1.0f;
                             const tARGB_9AD0* pAppliedColour = 0;
                             float p = hfx->getAnimPercent();
@@ -896,7 +896,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                         break;
                     case 2:
                         if (currRenderFlags & 0x4000000) {
-                            const tARGB_9AD0 kBonusIncColour = D_004C8748;
+                            const tARGB_9AD0 kBonusIncColour = kBonusIncreaseAnimColour;
                             float scaleMult = 1.0f;
                             const tARGB_9AD0* pAppliedColour = 0;
                             float p = hfx->getAnimPercent();
@@ -987,7 +987,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                             char buffer[8];
                             sprintf(buffer, D_004A22D8, s);
                             if (p < 1.0f) {
-                                tARGB_9AD0 colour = D_004C8608;
+                                tARGB_9AD0 colour = kTrickMultAnimColour;
                                 float scaleMultVal = confirmScale_C3F8(p, 0.15f);
                                 t2Vector scaleMultVect(scaleMultVal, scaleMultVal);
                                 renderText_C3F8(self, self->font, pHUDDef, 0x1C, buffer, RiderIndex, &scaleMultVect, 0, &colour, 0, 0x7F, 0x7F);
@@ -1056,7 +1056,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                                 t2Vector scale;
                                 scale.x = cashPointClaimScaleMult;
                                 scale.y = cashPointClaimScaleMult;
-                                tARGB_9AD0 overrideColour = D_004C8528;
+                                tARGB_9AD0 overrideColour = kLandTrickPointColourPeak;
                                 renderText_C3F8(self, self->font, pHUDDef, 0x38, getDollarString(hfx->displayInt), RiderIndex, &scale, 0, &overrideColour, 0, 0x7F, 0x7F);
                             }
                         }
@@ -1070,7 +1070,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
                                 renderTextLerp_C3F8(self, p, self->font, pHUDDef, 0x12, 0x38, getDollarString(hfx->displayInt), RiderIndex, 0, 0, 0, 0, 0x7F, 0x7F);
                             } else {
                                 float currSizeFrame = p * 4.82737398147583f;
-                                tARGB_9AD0 overrideColour = D_004C8528;
+                                tARGB_9AD0 overrideColour = kLandTrickPointColourPeak;
                                 float sizeMult = confirmScale_C3F8(currSizeFrame, 0.2f);
                                 t2Vector scale;
                                 scale.x = sizeMult;
@@ -1414,7 +1414,7 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
     }
     if (!noHud) {
         if (self->f3CC & 4) {
-            const tARGB_9AD0 warningColour = D_004C8688;
+            const tARGB_9AD0 warningColour = kTimeExpiryWarningColour;
             // Host (round SU, fork issue #61): renderTime1 sets no layer, so the race clock takes the last element's.
             // With none drawn before it (an online spectator watching a computer: the local rider's finished panel
             // draws nothing) that is the reset draw state's, under the 2D layers (9 and up), and the native 2D layout
@@ -1426,9 +1426,9 @@ extern "C" void cOVStateHUD1P_onRender2D(void* vself)
             renderTimeElem_C3F8(self, self->f17C, self->f180, self->f184, self->f188, (self->f3CC & 8) != 0, pHUDDef, 0x1A, 0, 0, 0, self->f3D0 >= 0.5f ? &warningColour : 0);
         }
         if (self->f3CC & 0x80000) {
-            tARGB_9AD0 colour = D_004C8788;
+            tARGB_9AD0 colour = kMailColourNormal;
             if (*(float*)((char*)self + 0x164) > 0.5f) {
-                colour = D_004C87A8;
+                colour = kMailColourHilite;
             }
             t2Vector startPos;
             t2Vector pos;

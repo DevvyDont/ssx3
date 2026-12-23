@@ -1740,8 +1740,9 @@ struct sVec_27A0D8 {
 } __attribute__((aligned(16)));
 extern int cSSXScriptEngine_GetAnchorOrientation_initFlag;
 extern t3Vector cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[3];
-// D_004D3680[20..22] is cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[0..2]; the lookup indexes by the raw id.
-extern t3Vector D_004D3680[];
+// kPodiumOffsetTable is reached from 20 vectors before its start, as the lookup indexes by the raw id (20 .. 22).
+// Another object stands at that address, one of the unit's colours, and gives it its name.
+extern t3Vector cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_replay[];
 extern "C" void cSSXScriptEngine_FillOrientationFromStartPointInfo_v(void* self, void* obj, sVec_27A0D8* pos, int* flag, float* pitch, float* yaw)
     __asm__("cSSXScriptEngine_FillOrientationFromStartPointInfo");
 extern "C" void cSSXScriptEngine_FillOrientationFromRiderOrientationInfo_v(void* self, void* obj, sVec_27A0D8* pos, int* flag, float* pitch, float* yaw)
@@ -1897,7 +1898,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
             cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[2].z = 280.0f;
             cSSXScriptEngine_GetAnchorOrientation_initFlag = 1;
         }
-        t3Vector* anchorOffset = &D_004D3680[id];
+        t3Vector* anchorOffset = &cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_replay[id];
         sVec_27A0D8 off(anchorOffset->x, anchorOffset->y, anchorOffset->z, 0.0f);
         cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 0, pos, baseRotX, baseRotY, baseRotZ, 50, &off);
         break;

@@ -2686,9 +2686,9 @@ extern sCol_43E0 kLens2Colour;
 extern sCol_43E0 kLens3Colour;
 extern sCol_43E0 kLens4Colour;
 extern sCol_43E0 kLens5Colour;
-extern sCol_43E0 D_004FAC40;
-extern sCol_43E0 D_004FAC60;
-extern sCol_43E0 D_004FAC80;
+extern sCol_43E0 kLens6Colour;
+extern sCol_43E0 kLens7Colour;
+extern sCol_43E0 kLens8Colour;
 
 
 
@@ -2696,7 +2696,7 @@ extern sCol_43E0 D_004FAC80;
  * Sets up the sun's default lens flare: nine lens elements with type, position, scale and colour.
  *
  * Clears the lens count (+0x200; On Tour mNumLens), then fills lens entries 0..8 (0x1C bytes each from +0x30: type,
- * position along the flare axis, scale, colour from kLens0Colour..D_004FAC80, On Tour's kLensNColour) and counts each
+ * position along the flare axis, scale, colour from kLens0Colour..kLens8Colour, On Tour's kLensNColour) and counts each
  * one. Types 1, 3, 0, 2, 0, 0, 1, 3, 1; positions run from 1.3 down to -1.0.
  */
 void cSunHalo::InitLens()
@@ -2735,17 +2735,17 @@ void cSunHalo::InitLens()
     ((&mSunLens[0]))[6].mType = 1;
     ((&mSunLens[0]))[6].mPosition = -0.40145567f;
     ((&mSunLens[0]))[6].mScale = 0.03011895f;
-    (*(sCol_43E0*)&((&mSunLens[0]))[6].mColor[0]) = D_004FAC40;
+    (*(sCol_43E0*)&((&mSunLens[0]))[6].mColor[0]) = kLens6Colour;
     mNumLens++;
     ((&mSunLens[0]))[7].mType = 3;
     ((&mSunLens[0]))[7].mPosition = -0.61608493f;
     ((&mSunLens[0]))[7].mScale = 0.04f;
-    (*(sCol_43E0*)&((&mSunLens[0]))[7].mColor[0]) = D_004FAC60;
+    (*(sCol_43E0*)&((&mSunLens[0]))[7].mColor[0]) = kLens7Colour;
     mNumLens++;
     ((&mSunLens[0]))[8].mType = 1;
     ((&mSunLens[0]))[8].mPosition = -1.0f;
     ((&mSunLens[0]))[8].mScale = 0.02068922f;
-    (*(sCol_43E0*)&((&mSunLens[0]))[8].mColor[0]) = D_004FAC80;
+    (*(sCol_43E0*)&((&mSunLens[0]))[8].mColor[0]) = kLens8Colour;
     mNumLens++;
 }
 #endif
@@ -3128,7 +3128,7 @@ INCLUDE_ASM("seg/seg_1F1548", cWorldLightMan_cWorldLightMan);
 struct cWorldPainterManArg;
 void *cWorldPainterMan_getQuery(void *, cWorldPainterManArg *)
     __asm__("cWorldPainterMan_getQuery__FPvP19cWorldPainterManArg");
-extern char kWPR_Lighting;
+extern char kWPR_Lighting_visualfx;
 
 /**
  * Constructs the world light manager: empty light tables, the light cache and a lighting query.
@@ -3145,7 +3145,7 @@ cWorldLightMan::cWorldLightMan(cBXNash* pNash)
     initLightCache();
     cWorld* world = SSXApp->Game->World;
     m_pWPQuery = (tWorldPainterQuery*)cWorldPainterMan_getQuery(world->m_pWorldPainterMan,
-                                                                (cWorldPainterManArg *)&kWPR_Lighting);
+                                                                (cWorldPainterManArg *)&kWPR_Lighting_visualfx);
 }
 #endif
 

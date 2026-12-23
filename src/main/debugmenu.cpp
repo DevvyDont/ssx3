@@ -1,6 +1,8 @@
 #include "common.h"
 #include "main/debugmenu.h"
 #include "placementnew.h"
+#include "util/cfm_sav.h"
+#include "worldpainter/regiontypes.h"
 
 //100%
 INCLUDE_ASM("main/debugmenu", cRenderTogglesMenu_cRenderTogglesMenu);
@@ -2297,21 +2299,6 @@ extern "C" void cPathArrowMenu__cPathArrowMenu(cPathArrowMenu* self, int flags)
 //100%
 INCLUDE_ASM("main/debugmenu", __sti__visualeffectsmenu_cpp);
 #ifdef SKIP_ASM
-struct sV4_E8D8 {
-    float x, y, z, w;
-    sV4_E8D8(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-    // Class-scope placement new: the unit's global one is defined later (__sti__aivisualeffectsmenu_cpp).
-    void* operator new(unsigned int, void* p) { return p; }
-} __attribute__((aligned(16)));
-
-struct sSlot_E8D8 {
-    unsigned a : 8;
-    unsigned b : 24;
-    int c;
-    sSlot_E8D8(int n) { a = n; b = n; }
-    void* operator new(unsigned int, void* p) { return p; }
-};
-
 extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
 extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 extern "C" void* cRenderTogglesMenu_cRenderTogglesMenu(cRenderTogglesMenu* self);
@@ -2454,66 +2441,11 @@ static inline void cTubeMenu_dtor(void* vself)
     cMenu__cMenu(self, 2);
 }
 
-extern sV4_E8D8 cfm_sav_Render_Halo_SUN_kSunColour;
-extern sV4_E8D8 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour;
-extern sV4_E8D8 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour;
-extern sV4_E8D8 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour;
-extern sV4_E8D8 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour;
-extern sV4_E8D8 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour;
-extern sV4_E8D8 cfm_sav_Render_Halo_SUN_LENS5_kLens5Colour;
-extern sV4_E8D8 cfm_sav_Render_Halo_SUN_LENS6_kLens6Colour;
-extern sV4_E8D8 cfm_sav_Render_Halo_SUN_LENS7_kLens7Colour;
-extern sV4_E8D8 cfm_sav_Render_Halo_SUN_LENS8_kLens8Colour;
-extern sV4_E8D8 cfm_sav_Render_Irradiance_kAmbientModulate;
-extern sV4_E8D8 cfm_sav_Render_Sky_kSkyColor;
-extern sV4_E8D8 D_004C9620;
-extern sV4_E8D8 D_004C9630;
-extern sV4_E8D8 D_004C9640;
-extern sV4_E8D8 D_004C9650;
-extern sV4_E8D8 D_004C9660;
-extern sV4_E8D8 D_004C9670;
-extern sV4_E8D8 D_004C9680;
-extern sV4_E8D8 D_004C9690;
-extern sV4_E8D8 D_004C96A0;
-extern sV4_E8D8 D_004C96B0;
-extern sV4_E8D8 D_004C96C0;
-extern sV4_E8D8 D_004C96D0;
-extern sV4_E8D8 D_004C96E0;
-extern sV4_E8D8 D_004C96F0;
-extern sV4_E8D8 D_004C9700;
-extern sV4_E8D8 D_004C9710;
-extern sV4_E8D8 D_004C9720;
-extern sV4_E8D8 D_004C9730;
-extern sV4_E8D8 D_004C9740;
-extern sV4_E8D8 D_004C9750;
-extern sV4_E8D8 D_004C9760;
-extern sV4_E8D8 D_004C9770;
-extern sV4_E8D8 D_004C9780;
-extern sV4_E8D8 D_004C9790;
-extern sV4_E8D8 D_004C97A0;
-extern sV4_E8D8 D_004C97B0;
-extern sV4_E8D8 D_004C97C0;
-extern sV4_E8D8 D_004C97D0;
-extern sV4_E8D8 D_004C97E0;
-extern sV4_E8D8 D_004C97F0;
-extern sV4_E8D8 D_004C9800;
-extern sV4_E8D8 D_004C9810;
-extern sV4_E8D8 D_004C9820;
-extern sV4_E8D8 D_004C9830;
-extern sV4_E8D8 D_004C9840;
-extern sV4_E8D8 D_004C9850;
-extern sV4_E8D8 D_004C9860;
-extern sV4_E8D8 D_004C9870;
-extern sV4_E8D8 D_004C9880;
-extern sV4_E8D8 D_004C9890;
-extern sV4_E8D8 D_004C98A0;
-extern sV4_E8D8 D_004C98B0;
-extern sV4_E8D8 D_004C98C0;
-extern sV4_E8D8 D_004C98D0;
+CFM_SAV_DECLARE(visualeffectsmenu)
 extern char __RenderTogglesMenu[], __VisualEffectsTestMenu[], __LightGlowMenu[], __PlantsMenu[], __DepthFogMenu[], __HeightFogMenu[], __DetailSystemMenu[], __ScreenTintMenu[], __ShadowMenu[], __SnowSurfaceMenu[], __BoardTrailMenu[], __FlagsMenu[], __PowerUpFXTogglesMenu[], __SnowfallTogglesMenu[], __SplashTogglesMenu[], __TubeMenu[], __PathArrowMenu[];
-extern int D_004A4FE8;
-extern int D_004A4FEC;
-extern sSlot_E8D8 D_004A4FF0, D_004A4FF8, D_004A5000, D_004A5008, D_004A5010, D_004A5018, D_004A5020, D_004A5028, D_004A5030, D_004A5038, D_004A5040, D_004A5048, D_004A5050, D_004A5058;
+extern int kNullNameField_visualeffectsmenu;
+extern int kNullNameField_visualeffectsmenu_word1;
+WPR_DECLARE(visualeffectsmenu)
 
 /**
  * Constructs or destroys the visual-effects debug menus' static objects (the g++ static initialisation and
@@ -2521,9 +2453,9 @@ extern sSlot_E8D8 D_004A4FF0, D_004A4FF8, D_004A5000, D_004A5008, D_004A5010, D_
  *
  * Acts only for the default priority. With @p init set it builds the 56 four-float constants (the same table
  * that opens the static initialisers of path/pathsys and object/railmodifier, probably colours), zeroes
- * D_004A4FE8 and D_004A4FEC, numbers the 14 key objects D_004A4FF0..D_004A5058 from 0 to 13, then constructs the
- * 17 static sub-menus that the "Visual Effects Main Menu" links to. With @p init clear it destroys those 17
- * menus in reverse order with flags 2 (no free), inlining the destructors of seven of them.
+ * kNullNameField_visualeffectsmenu and kNullNameField_visualeffectsmenu_word1, numbers the 14 key objects kWPR_* from 0
+ * to 13, then constructs the 17 static sub-menus that the "Visual Effects Main Menu" links to. With @p init clear it
+ * destroys those 17 menus in reverse order with flags 2 (no free), inlining the destructors of seven of them.
  *
  * @param init  nonzero to construct the static objects, 0 to destroy them
  * @param prio  initialisation priority; nothing happens unless it is DEFAULT_INIT_PRIORITY
@@ -2532,82 +2464,10 @@ extern "C" void __sti__visualeffectsmenu_cpp(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY) {
         if (init != 0) {
-            new (&cfm_sav_Render_Halo_SUN_kSunColour) sV4_E8D8(1.0f, 1.0f, 1.0f, 0.5f);
-            new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour) sV4_E8D8(0.499868f, 1.0f, 1.0f, 0.0f);
-            new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour) sV4_E8D8(0.129517f, 1.0f, 1.0f, 0.0f);
-            new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour) sV4_E8D8(0.224269f, 0.940231f,
-          0.542506f, 0.000403f);
-            new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour) sV4_E8D8(0.465208f, 0.321705f,
-          0.994344f, 0.0f);
-            new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour) sV4_E8D8(0.177926f, 1.0f, 1.0f, 0.0f);
-            new (&cfm_sav_Render_Halo_SUN_LENS5_kLens5Colour) sV4_E8D8(0.441174f, 0.413886f, 0.321126f,
-          0.439824f);
-            new (&cfm_sav_Render_Halo_SUN_LENS6_kLens6Colour) sV4_E8D8(0.500997f, 0.248496f, 1.0f, 1.0f);
-            new (&cfm_sav_Render_Halo_SUN_LENS7_kLens7Colour) sV4_E8D8(0.276873f, 0.639562f, 0.134239f, 0.0f);
-            new (&cfm_sav_Render_Halo_SUN_LENS8_kLens8Colour) sV4_E8D8(0.893644f, 0.526347f, 0.505145f,
-          0.86873f);
-            new (&cfm_sav_Render_Irradiance_kAmbientModulate) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (&cfm_sav_Render_Sky_kSkyColor) sV4_E8D8(1.0f, 0.0f, 0.0f, 0.0f);
-            new (&D_004C9620) sV4_E8D8(1.0f, 0.55f, 0.535f, 0.55f);
-            new (&D_004C9630) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (&D_004C9640) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (&D_004C9650) sV4_E8D8(1.0f, 0.0f, 0.0f, 0.0f);
-            new (&D_004C9660) sV4_E8D8(1.0f, 0.0f, 0.0f, 0.0f);
-            new (&D_004C9670) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (&D_004C9680) sV4_E8D8(1.0f, 0.5f, 1.0f, 0.5f);
-            new (&D_004C9690) sV4_E8D8(1.0f, 0.5f, 1.0f, 0.5f);
-            new (&D_004C96A0) sV4_E8D8(1.0f, 0.5f, 1.0f, 0.5f);
-            new (&D_004C96B0) sV4_E8D8(1.0f, 0.782812f, 0.061719f, 0.039844f);
-            new (&D_004C96C0) sV4_E8D8(1.0f, 1.0f, 0.798826f, 0.0f);
-            new (&D_004C96D0) sV4_E8D8(0.988671f, 0.92305f, 0.343117f, 0.0f);
-            new (&D_004C96E0) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (&D_004C96F0) sV4_E8D8(1.0f, 1.0f, 0.797643f, 0.0f);
-            new (&D_004C9700) sV4_E8D8(1.0f, 0.922267f, 0.341797f, 0.0f);
-            new (&D_004C9710) sV4_E8D8(1.0f, 0.784764f, 0.060547f, 0.040625f);
-            new (&D_004C9720) sV4_E8D8(1.0f, 0.8f, 0.45f, 1.0f);
-            new (&D_004C9730) sV4_E8D8(1.0f, 0.328126f, 1.0f, 0.353906f);
-            new (&D_004C9740) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (&D_004C9750) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (&D_004C9760) sV4_E8D8(1.0f, 0.861329f, 0.381248f, 0.0f);
-            new (&D_004C9770) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (&D_004C9780) sV4_E8D8(1.0f, 0.324438f, 1.0f, 0.0f);
-            new (&D_004C9790) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (&D_004C97A0) sV4_E8D8(1.0f, 1.0f, 0.0f, 0.0f);
-            new (&D_004C97B0) sV4_E8D8(0.700706f, 0.0f, 0.0f, 0.0f);
-            new (&D_004C97C0) sV4_E8D8(1.0f, 0.782853f, 0.061406f, 0.041463f);
-            new (&D_004C97D0) sV4_E8D8(1.0f, 0.324876f, 1.0f, 0.352801f);
-            new (&D_004C97E0) sV4_E8D8(1.0f, 1.0f, 0.797736f, 0.0f);
-            new (&D_004C97F0) sV4_E8D8(1.0f, 0.493749f, 1.0f, 0.491797f);
-            new (&D_004C9800) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (&D_004C9810) sV4_E8D8(1.0f, 0.8f, 1.0f, 0.8f);
-            new (&D_004C9820) sV4_E8D8(1.0f, 1.0f, 0.0f, 0.0f);
-            new (&D_004C9830) sV4_E8D8(1.0f, 1.0f, 0.0f, 0.0f);
-            new (&D_004C9840) sV4_E8D8(1.0f, 1.0f, 0.0f, 0.0f);
-            new (&D_004C9850) sV4_E8D8(1.0f, 0.327342f, 1.0f, 0.353905f);
-            new (&D_004C9860) sV4_E8D8(1.0f, 1.0f, 0.061f, 0.039f);
-            new (&D_004C9870) sV4_E8D8(1.0f, 1.0f, 0.799998f, 0.0f);
-            new (&D_004C9880) sV4_E8D8(1.0f, 0.958984f, 0.614379f, 0.0f);
-            new (&D_004C9890) sV4_E8D8(1.0f, 0.928515f, 0.339984f, 0.0f);
-            new (&D_004C98A0) sV4_E8D8(1.0f, 0.873825f, 0.249317f, 0.017578f);
-            new (&D_004C98B0) sV4_E8D8(1.0f, 0.784374f, 0.061328f, 0.039453f);
-            new (&D_004C98C0) sV4_E8D8(1.0f, 0.0f, 1.0f, 0.0f);
-            new (&D_004C98D0) sV4_E8D8(1.0f, 1.0f, 0.0f, 0.0f);
-            D_004A4FEC = 0;
-            D_004A4FE8 = 0;
-            new (&D_004A4FF0) sSlot_E8D8(0);
-            new (&D_004A4FF8) sSlot_E8D8(1);
-            new (&D_004A5000) sSlot_E8D8(2);
-            new (&D_004A5008) sSlot_E8D8(3);
-            new (&D_004A5010) sSlot_E8D8(4);
-            new (&D_004A5018) sSlot_E8D8(5);
-            new (&D_004A5020) sSlot_E8D8(6);
-            new (&D_004A5028) sSlot_E8D8(7);
-            new (&D_004A5030) sSlot_E8D8(8);
-            new (&D_004A5038) sSlot_E8D8(9);
-            new (&D_004A5040) sSlot_E8D8(10);
-            new (&D_004A5048) sSlot_E8D8(11);
-            new (&D_004A5050) sSlot_E8D8(12);
-            new (&D_004A5058) sSlot_E8D8(13);
+            CFM_SAV_CONSTRUCT(visualeffectsmenu);
+            kNullNameField_visualeffectsmenu_word1 = 0;
+            kNullNameField_visualeffectsmenu = 0;
+            WPR_CONSTRUCT(visualeffectsmenu);
             cRenderTogglesMenu_cRenderTogglesMenu((cRenderTogglesMenu*)__RenderTogglesMenu);
             cVisualEffectsTestMenu_cVisualEffectsTestMenu((cVisualEffectsTestMenu*)__VisualEffectsTestMenu);
             cLightGlowMenu_cLightGlowMenu((cLightGlowMenu*)__LightGlowMenu);
@@ -3751,35 +3611,23 @@ extern "C" void cAvalancheMenu__cAvalancheMenu(cAvalancheMenu* self, int flags)
 INCLUDE_ASM("main/debugmenu", __sti__aivisualeffectsmenu_cpp);
 #ifdef SKIP_ASM
 
-struct sV4_0CB0 {
-    float x, y, z, w;
-    sV4_0CB0(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
-
-struct sSlot_0CB0 {
-    unsigned a : 8;
-    unsigned b : 24;
-    int c;
-    sSlot_0CB0(int n) { a = n; b = n; }
-};
-
 extern "C" void* cAvalancheMenu_cAvalancheMenu(cAvalancheMenu* self);
 extern "C" void cAvalancheMenu__cAvalancheMenu(cAvalancheMenu* self, int flags);
 
-extern char cfm_sav_Render_Halo_SUN_kSunColour_2[], cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_2[], cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_2[], cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_2[], cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_2[], cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_2[], cfm_sav_Render_Halo_SUN_LENS5_kLens5Colour_2[], cfm_sav_Render_Halo_SUN_LENS6_kLens6Colour_2[], cfm_sav_Render_Halo_SUN_LENS7_kLens7Colour_2[], cfm_sav_Render_Halo_SUN_LENS8_kLens8Colour_2[], cfm_sav_Render_Irradiance_kAmbientModulate_2[], cfm_sav_Render_Sky_kSkyColor_2[], D_004D19C8[], D_004D19D8[], D_004D19E8[], D_004D19F8[], D_004D1A08[], D_004D1A18[], D_004D1A28[], D_004D1A38[], D_004D1A48[], D_004D1A58[], D_004D1A68[], D_004D1A78[], D_004D1A88[], D_004D1A98[], D_004D1AA8[], D_004D1AB8[], D_004D1AC8[], D_004D1AD8[], D_004D1AE8[], D_004D1AF8[], D_004D1B08[], D_004D1B18[], D_004D1B28[], D_004D1B38[], D_004D1B48[], D_004D1B58[], D_004D1B68[], D_004D1B78[], D_004D1B88[], D_004D1B98[], D_004D1BA8[], D_004D1BB8[], D_004D1BC8[], D_004D1BD8[], D_004D1BE8[], D_004D1BF8[], D_004D1C08[], D_004D1C18[], D_004D1C28[], D_004D1C38[], D_004D1C48[], D_004D1C58[], D_004D1C68[], D_004D1C78[];
+CFM_SAV_DECLARE(aivisualeffectsmenu)
 extern char __AvalancheMenu[];
-extern int D_004A5060;
-extern int D_004A5064;
-extern sSlot_0CB0 D_004A5068, D_004A5070, D_004A5078, D_004A5080, D_004A5088, D_004A5090, D_004A5098, D_004A50A0, D_004A50A8, D_004A50B0, D_004A50B8, D_004A50C0, D_004A50C8, D_004A50D0;
+extern int kNullNameField_aivisualeffectsmenu;
+extern int kNullNameField_aivisualeffectsmenu_word1;
+WPR_DECLARE(aivisualeffectsmenu)
 
 /**
  * Constructs or destroys the AI visual-effects debug menu's static objects (the g++ static initialisation and
  * destruction routine of aivisualeffectsmenu.cpp).
  *
  * Acts only for the default priority. With @p init set it builds the same 56 four-float constants as
- * __sti__visualeffectsmenu_cpp (its own copies at cfm_sav_Render_Halo_SUN_kSunColour_2..D_004D1C78), zeroes D_004A5060 and D_004A5064,
- * numbers the 14 key objects D_004A5068..D_004A50D0 from 0 to 13 and constructs the static "Avalanche Menu" at
- * __AvalancheMenu. With @p init clear it destroys that menu with flags 2 (no free).
+ * __sti__visualeffectsmenu_cpp (its own copies at cfm_sav_*), zeroes kNullNameField_aivisualeffectsmenu and
+ * kNullNameField_aivisualeffectsmenu_word1, numbers the 14 key objects kWPR_* from 0 to 13 and constructs the static
+ * "Avalanche Menu" at __AvalancheMenu. With @p init clear it destroys that menu with flags 2 (no free).
  *
  * @param init  nonzero to construct the static objects, 0 to destroy them
  * @param prio  initialisation priority; nothing happens unless it is DEFAULT_INIT_PRIORITY
@@ -3788,82 +3636,10 @@ extern "C" void __sti__aivisualeffectsmenu_cpp(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY) {
         if (init != 0) {
-            new (cfm_sav_Render_Halo_SUN_kSunColour_2) sV4_0CB0(1.0f, 1.0f, 1.0f, 0.5f);
-            new (cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_2) sV4_0CB0(0.499868f, 1.0f, 1.0f, 0.0f);
-            new (cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_2) sV4_0CB0(0.129517f, 1.0f, 1.0f, 0.0f);
-            new (cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_2) sV4_0CB0(0.224269f, 0.940231f,
-          0.542506f, 0.000403f);
-            new (cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_2) sV4_0CB0(0.465208f, 0.321705f,
-          0.994344f, 0.0f);
-            new (cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_2) sV4_0CB0(0.177926f, 1.0f, 1.0f, 0.0f);
-            new (cfm_sav_Render_Halo_SUN_LENS5_kLens5Colour_2) sV4_0CB0(0.441174f, 0.413886f, 0.321126f,
-          0.439824f);
-            new (cfm_sav_Render_Halo_SUN_LENS6_kLens6Colour_2) sV4_0CB0(0.500997f, 0.248496f, 1.0f, 1.0f);
-            new (cfm_sav_Render_Halo_SUN_LENS7_kLens7Colour_2) sV4_0CB0(0.276873f, 0.639562f, 0.134239f, 0.0f);
-            new (cfm_sav_Render_Halo_SUN_LENS8_kLens8Colour_2) sV4_0CB0(0.893644f, 0.526347f, 0.505145f,
-          0.86873f);
-            new (cfm_sav_Render_Irradiance_kAmbientModulate_2) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
-            new (cfm_sav_Render_Sky_kSkyColor_2) sV4_0CB0(1.0f, 0.0f, 0.0f, 0.0f);
-            new (D_004D19C8) sV4_0CB0(1.0f, 0.55f, 0.535f, 0.55f);
-            new (D_004D19D8) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004D19E8) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004D19F8) sV4_0CB0(1.0f, 0.0f, 0.0f, 0.0f);
-            new (D_004D1A08) sV4_0CB0(1.0f, 0.0f, 0.0f, 0.0f);
-            new (D_004D1A18) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004D1A28) sV4_0CB0(1.0f, 0.5f, 1.0f, 0.5f);
-            new (D_004D1A38) sV4_0CB0(1.0f, 0.5f, 1.0f, 0.5f);
-            new (D_004D1A48) sV4_0CB0(1.0f, 0.5f, 1.0f, 0.5f);
-            new (D_004D1A58) sV4_0CB0(1.0f, 0.782812f, 0.061719f, 0.039844f);
-            new (D_004D1A68) sV4_0CB0(1.0f, 1.0f, 0.798826f, 0.0f);
-            new (D_004D1A78) sV4_0CB0(0.988671f, 0.92305f, 0.343117f, 0.0f);
-            new (D_004D1A88) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004D1A98) sV4_0CB0(1.0f, 1.0f, 0.797643f, 0.0f);
-            new (D_004D1AA8) sV4_0CB0(1.0f, 0.922267f, 0.341797f, 0.0f);
-            new (D_004D1AB8) sV4_0CB0(1.0f, 0.784764f, 0.060547f, 0.040625f);
-            new (D_004D1AC8) sV4_0CB0(1.0f, 0.8f, 0.45f, 1.0f);
-            new (D_004D1AD8) sV4_0CB0(1.0f, 0.328126f, 1.0f, 0.353906f);
-            new (D_004D1AE8) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004D1AF8) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004D1B08) sV4_0CB0(1.0f, 0.861329f, 0.381248f, 0.0f);
-            new (D_004D1B18) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004D1B28) sV4_0CB0(1.0f, 0.324438f, 1.0f, 0.0f);
-            new (D_004D1B38) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004D1B48) sV4_0CB0(1.0f, 1.0f, 0.0f, 0.0f);
-            new (D_004D1B58) sV4_0CB0(0.700706f, 0.0f, 0.0f, 0.0f);
-            new (D_004D1B68) sV4_0CB0(1.0f, 0.782853f, 0.061406f, 0.041463f);
-            new (D_004D1B78) sV4_0CB0(1.0f, 0.324876f, 1.0f, 0.352801f);
-            new (D_004D1B88) sV4_0CB0(1.0f, 1.0f, 0.797736f, 0.0f);
-            new (D_004D1B98) sV4_0CB0(1.0f, 0.493749f, 1.0f, 0.491797f);
-            new (D_004D1BA8) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004D1BB8) sV4_0CB0(1.0f, 0.8f, 1.0f, 0.8f);
-            new (D_004D1BC8) sV4_0CB0(1.0f, 1.0f, 0.0f, 0.0f);
-            new (D_004D1BD8) sV4_0CB0(1.0f, 1.0f, 0.0f, 0.0f);
-            new (D_004D1BE8) sV4_0CB0(1.0f, 1.0f, 0.0f, 0.0f);
-            new (D_004D1BF8) sV4_0CB0(1.0f, 0.327342f, 1.0f, 0.353905f);
-            new (D_004D1C08) sV4_0CB0(1.0f, 1.0f, 0.061f, 0.039f);
-            new (D_004D1C18) sV4_0CB0(1.0f, 1.0f, 0.799998f, 0.0f);
-            new (D_004D1C28) sV4_0CB0(1.0f, 0.958984f, 0.614379f, 0.0f);
-            new (D_004D1C38) sV4_0CB0(1.0f, 0.928515f, 0.339984f, 0.0f);
-            new (D_004D1C48) sV4_0CB0(1.0f, 0.873825f, 0.249317f, 0.017578f);
-            new (D_004D1C58) sV4_0CB0(1.0f, 0.784374f, 0.061328f, 0.039453f);
-            new (D_004D1C68) sV4_0CB0(1.0f, 0.0f, 1.0f, 0.0f);
-            new (D_004D1C78) sV4_0CB0(1.0f, 1.0f, 0.0f, 0.0f);
-            D_004A5064 = 0;
-            D_004A5060 = 0;
-            new (&D_004A5068) sSlot_0CB0(0);
-            new (&D_004A5070) sSlot_0CB0(1);
-            new (&D_004A5078) sSlot_0CB0(2);
-            new (&D_004A5080) sSlot_0CB0(3);
-            new (&D_004A5088) sSlot_0CB0(4);
-            new (&D_004A5090) sSlot_0CB0(5);
-            new (&D_004A5098) sSlot_0CB0(6);
-            new (&D_004A50A0) sSlot_0CB0(7);
-            new (&D_004A50A8) sSlot_0CB0(8);
-            new (&D_004A50B0) sSlot_0CB0(9);
-            new (&D_004A50B8) sSlot_0CB0(10);
-            new (&D_004A50C0) sSlot_0CB0(11);
-            new (&D_004A50C8) sSlot_0CB0(12);
-            new (&D_004A50D0) sSlot_0CB0(13);
+            CFM_SAV_CONSTRUCT(aivisualeffectsmenu);
+            kNullNameField_aivisualeffectsmenu_word1 = 0;
+            kNullNameField_aivisualeffectsmenu = 0;
+            WPR_CONSTRUCT(aivisualeffectsmenu);
             cAvalancheMenu_cAvalancheMenu((cAvalancheMenu*)__AvalancheMenu);
         } else {
             cAvalancheMenu__cAvalancheMenu((cAvalancheMenu*)__AvalancheMenu, 2);

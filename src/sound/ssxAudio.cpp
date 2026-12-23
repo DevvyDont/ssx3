@@ -26,6 +26,7 @@
 #include "ai/player.h"
 #include "main/gameviewman.h"
 #include "camera/camera.h"
+#include "worldpainter/regiontypes.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for SSXAUDIO_Init's new-expression; the PS2 build calls
 // the constructor by its C name.
@@ -1289,9 +1290,7 @@ extern "C" int cBENewPlayerInterface_isFirstTimeOnTrack(void* self, int index, i
 void cSSXAudio_ResetLastMusicState_C7B0(void* p) __asm__("cSSXAudio_ResetLastMusicState__FPv");
 extern "C" void cSSXAudio_StartEvent(cSSXAudio* self);
 extern "C" void cSSXAudio_ScheduleDJOpening(void* self);
-extern const tWorldPainterRegionType kWPR_MusicTrigger_2;
-extern const tWorldPainterRegionType kWPR_Mix_2;
-extern const tWorldPainterRegionType kWPR_Ambience_2;
+WPR_DECLARE(sound)
 
 static inline int sa_state_867E8()
 {
@@ -1330,9 +1329,9 @@ void cSSXAudio::InGameInit()
         }
     }
     cSSXAudio_ResetLift(((char*)this));
-    const tWorldPainterRegionType* pa = &kWPR_MusicTrigger_2;
-    const tWorldPainterRegionType* pb = &kWPR_Ambience_2;
-    const tWorldPainterRegionType* pc = &kWPR_Mix_2;
+    const tWorldPainterRegionType* pa = &kWPR_MusicTrigger_sound;
+    const tWorldPainterRegionType* pb = &kWPR_Ambience_sound;
+    const tWorldPainterRegionType* pc = &kWPR_Mix_sound;
     cWorldPainterMan* painterMan = SSXApp->Game->World->m_pWorldPainterMan;
     mpMusicTriggerQuery[0] = painterMan->getQuery(*pa);
     mpMusicTriggerQuery[1] = painterMan->getQuery(*pa);

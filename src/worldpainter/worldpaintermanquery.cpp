@@ -4,6 +4,8 @@
 #include "worldpainter/quadtree.h"
 #include "worldpainter/worldpainterquery.h"
 #include "placementnew.h"
+#include "util/cfm_sav.h"
+#include "worldpainter/regiontypes.h"
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" tWorldPainterQuery* cWorldPainterQuery_cWorldPainterQuery(void* self, tWorldPainterRegionType type);
@@ -94,93 +96,18 @@ extern "C" void* func_002C0B30(void* self, ...)
 //100%
 INCLUDE_ASM("worldpainter/worldpaintermanquery", func_002C0B70);
 #ifdef SKIP_ASM
-struct sColor_2C0B70 {
-    float r, g, b, a;
-    sColor_2C0B70(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
-};
+extern int kNullNameField_w[2] __asm__("kNullNameField_worldpainterquery");
+WPR_DECLARE(worldpainterquery)
 
-
-
-extern int kNullNameField_w[2] __asm__("kNullNameField");
-extern tWorldPainterRegionType D_004A53D8;
-extern tWorldPainterRegionType D_004A53E0;
-extern tWorldPainterRegionType D_004A53E8;
-extern tWorldPainterRegionType D_004A53F0;
-extern tWorldPainterRegionType D_004A53F8;
-extern tWorldPainterRegionType D_004A5400;
-extern tWorldPainterRegionType D_004A5408;
-extern tWorldPainterRegionType D_004A5410;
-extern tWorldPainterRegionType D_004A5418;
-extern tWorldPainterRegionType D_004A5420;
-extern tWorldPainterRegionType D_004A5428;
-extern tWorldPainterRegionType D_004A5430;
-extern tWorldPainterRegionType D_004A5438;
-extern tWorldPainterRegionType D_004A5440;
-
-extern sColor_2C0B70 cfm_sav_Render_Halo_SUN_kSunColour_19;
-extern sColor_2C0B70 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_19;
-extern sColor_2C0B70 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_19;
-extern sColor_2C0B70 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_19;
-extern sColor_2C0B70 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_19;
-extern sColor_2C0B70 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_19;
-extern sColor_2C0B70 D_004D4698;
-extern sColor_2C0B70 D_004D46A8;
-extern sColor_2C0B70 D_004D46B8;
-extern sColor_2C0B70 D_004D46C8;
-extern sColor_2C0B70 D_004D46D8;
-extern sColor_2C0B70 D_004D46E8;
-extern sColor_2C0B70 D_004D46F8;
-extern sColor_2C0B70 D_004D4708;
-extern sColor_2C0B70 D_004D4718;
-extern sColor_2C0B70 D_004D4728;
-extern sColor_2C0B70 D_004D4738;
-extern sColor_2C0B70 D_004D4748;
-extern sColor_2C0B70 D_004D4758;
-extern sColor_2C0B70 D_004D4768;
-extern sColor_2C0B70 D_004D4778;
-extern sColor_2C0B70 D_004D4788;
-extern sColor_2C0B70 D_004D4798;
-extern sColor_2C0B70 D_004D47A8;
-extern sColor_2C0B70 D_004D47B8;
-extern sColor_2C0B70 D_004D47C8;
-extern sColor_2C0B70 D_004D47D8;
-extern sColor_2C0B70 D_004D47E8;
-extern sColor_2C0B70 D_004D47F8;
-extern sColor_2C0B70 D_004D4808;
-extern sColor_2C0B70 D_004D4818;
-extern sColor_2C0B70 D_004D4828;
-extern sColor_2C0B70 D_004D4838;
-extern sColor_2C0B70 D_004D4848;
-extern sColor_2C0B70 D_004D4858;
-extern sColor_2C0B70 D_004D4868;
-extern sColor_2C0B70 D_004D4878;
-extern sColor_2C0B70 D_004D4888;
-extern sColor_2C0B70 D_004D4898;
-extern sColor_2C0B70 D_004D48A8;
-extern sColor_2C0B70 D_004D48B8;
-extern sColor_2C0B70 D_004D48C8;
-extern sColor_2C0B70 D_004D48D8;
-extern sColor_2C0B70 D_004D48E8;
-extern sColor_2C0B70 D_004D48F8;
-extern sColor_2C0B70 D_004D4908;
-extern sColor_2C0B70 D_004D4918;
-extern sColor_2C0B70 D_004D4928;
-extern sColor_2C0B70 D_004D4938;
-extern sColor_2C0B70 D_004D4948;
-extern sColor_2C0B70 D_004D4958;
-extern sColor_2C0B70 D_004D4968;
-extern sColor_2C0B70 D_004D4978;
-extern sColor_2C0B70 D_004D4988;
-extern sColor_2C0B70 D_004D4998;
-extern sColor_2C0B70 D_004D49A8;
+CFM_SAV_DECLARE(worldpainterquery)
 
 
 /**
  * Runs the static constructors of the world-painter query unit (g++'s static initialisation and destruction function).
  *
  * Only when @p initialize is nonzero and @p priority is DEFAULT_INIT_PRIORITY: constructs the 56 four-float colour
- * constants cfm_sav_Render_Halo_SUN_kSunColour_19 .. D_004D49A8, zeroes this unit's kNullNameField copy (kNullNameField) and builds its 14
- * region-type constants kWPR_MusicTrigger .. kWPR_Danger (D_004A53D8 .. D_004A5440, each tWorldPainterRegionType(n, n),
+ * constants cfm_sav_*, zeroes this unit's kNullNameField copy (kNullNameField) and builds its 14
+ * region-type constants kWPR_MusicTrigger .. kWPR_Danger (kWPR_*, each tWorldPainterRegionType(n, n),
  * n = 0 .. 13). The destruction pass does nothing. func_002C1688__FPv calls it with (1, 0xFFFF).
  *
  * @param initialize  nonzero for the construction pass
@@ -189,78 +116,10 @@ extern sColor_2C0B70 D_004D49A8;
 extern "C" void func_002C0B70(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&cfm_sav_Render_Halo_SUN_kSunColour_19) sColor_2C0B70(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_19) sColor_2C0B70(0.499868f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_19) sColor_2C0B70(0.129517f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_19) sColor_2C0B70(0.224269f, 0.940231f, 0.542506f, 0.000403f);
-        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_19) sColor_2C0B70(0.465208f, 0.321705f, 0.994344f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_19) sColor_2C0B70(0.177926f, 1.0f, 1.0f, 0.0f);
-        new (&D_004D4698) sColor_2C0B70(0.441174f, 0.413886f, 0.321126f, 0.439824f);
-        new (&D_004D46A8) sColor_2C0B70(0.500997f, 0.248496f, 1.0f, 1.0f);
-        new (&D_004D46B8) sColor_2C0B70(0.276873f, 0.639562f, 0.134239f, 0.0f);
-        new (&D_004D46C8) sColor_2C0B70(0.893644f, 0.526347f, 0.505145f, 0.86873f);
-        new (&D_004D46D8) sColor_2C0B70(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D46E8) sColor_2C0B70(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004D46F8) sColor_2C0B70(1.0f, 0.55f, 0.535f, 0.55f);
-        new (&D_004D4708) sColor_2C0B70(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D4718) sColor_2C0B70(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D4728) sColor_2C0B70(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004D4738) sColor_2C0B70(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004D4748) sColor_2C0B70(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D4758) sColor_2C0B70(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004D4768) sColor_2C0B70(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004D4778) sColor_2C0B70(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004D4788) sColor_2C0B70(1.0f, 0.782812f, 0.061719f, 0.039844f);
-        new (&D_004D4798) sColor_2C0B70(1.0f, 1.0f, 0.798826f, 0.0f);
-        new (&D_004D47A8) sColor_2C0B70(0.988671f, 0.92305f, 0.343117f, 0.0f);
-        new (&D_004D47B8) sColor_2C0B70(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D47C8) sColor_2C0B70(1.0f, 1.0f, 0.797643f, 0.0f);
-        new (&D_004D47D8) sColor_2C0B70(1.0f, 0.922267f, 0.341797f, 0.0f);
-        new (&D_004D47E8) sColor_2C0B70(1.0f, 0.784764f, 0.060547f, 0.040625f);
-        new (&D_004D47F8) sColor_2C0B70(1.0f, 0.8f, 0.45f, 1.0f);
-        new (&D_004D4808) sColor_2C0B70(1.0f, 0.328126f, 1.0f, 0.353906f);
-        new (&D_004D4818) sColor_2C0B70(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D4828) sColor_2C0B70(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D4838) sColor_2C0B70(1.0f, 0.861329f, 0.381248f, 0.0f);
-        new (&D_004D4848) sColor_2C0B70(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D4858) sColor_2C0B70(1.0f, 0.324438f, 1.0f, 0.0f);
-        new (&D_004D4868) sColor_2C0B70(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D4878) sColor_2C0B70(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004D4888) sColor_2C0B70(0.700706f, 0.0f, 0.0f, 0.0f);
-        new (&D_004D4898) sColor_2C0B70(1.0f, 0.782853f, 0.061406f, 0.041463f);
-        new (&D_004D48A8) sColor_2C0B70(1.0f, 0.324876f, 1.0f, 0.352801f);
-        new (&D_004D48B8) sColor_2C0B70(1.0f, 1.0f, 0.797736f, 0.0f);
-        new (&D_004D48C8) sColor_2C0B70(1.0f, 0.493749f, 1.0f, 0.491797f);
-        new (&D_004D48D8) sColor_2C0B70(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004D48E8) sColor_2C0B70(1.0f, 0.8f, 1.0f, 0.8f);
-        new (&D_004D48F8) sColor_2C0B70(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004D4908) sColor_2C0B70(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004D4918) sColor_2C0B70(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004D4928) sColor_2C0B70(1.0f, 0.327342f, 1.0f, 0.353905f);
-        new (&D_004D4938) sColor_2C0B70(1.0f, 1.0f, 0.061f, 0.039f);
-        new (&D_004D4948) sColor_2C0B70(1.0f, 1.0f, 0.799998f, 0.0f);
-        new (&D_004D4958) sColor_2C0B70(1.0f, 0.958984f, 0.614379f, 0.0f);
-        new (&D_004D4968) sColor_2C0B70(1.0f, 0.928515f, 0.339984f, 0.0f);
-        new (&D_004D4978) sColor_2C0B70(1.0f, 0.873825f, 0.249317f, 0.017578f);
-        new (&D_004D4988) sColor_2C0B70(1.0f, 0.784374f, 0.061328f, 0.039453f);
-        new (&D_004D4998) sColor_2C0B70(1.0f, 0.0f, 1.0f, 0.0f);
-        new (&D_004D49A8) sColor_2C0B70(1.0f, 1.0f, 0.0f, 0.0f);
+        CFM_SAV_CONSTRUCT(worldpainterquery);
         kNullNameField_w[1] = 0;
         kNullNameField_w[0] = 0;
-        new (&D_004A53D8) tWorldPainterRegionType(0, 0);
-        new (&D_004A53E0) tWorldPainterRegionType(1, 1);
-        new (&D_004A53E8) tWorldPainterRegionType(2, 2);
-        new (&D_004A53F0) tWorldPainterRegionType(3, 3);
-        new (&D_004A53F8) tWorldPainterRegionType(4, 4);
-        new (&D_004A5400) tWorldPainterRegionType(5, 5);
-        new (&D_004A5408) tWorldPainterRegionType(6, 6);
-        new (&D_004A5410) tWorldPainterRegionType(7, 7);
-        new (&D_004A5418) tWorldPainterRegionType(8, 8);
-        new (&D_004A5420) tWorldPainterRegionType(9, 9);
-        new (&D_004A5428) tWorldPainterRegionType(10, 10);
-        new (&D_004A5430) tWorldPainterRegionType(11, 11);
-        new (&D_004A5438) tWorldPainterRegionType(12, 12);
-        new (&D_004A5440) tWorldPainterRegionType(13, 13);
+        WPR_CONSTRUCT(worldpainterquery);
     }
 }
 #endif

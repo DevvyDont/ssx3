@@ -5,6 +5,7 @@
 #include "replay/bxreplayframe.h"
 #include "pc_hook.h"
 #include "placementnew.h"
+#include "util/cfm_sav.h"
 
 // Table reference: the Data word of a type-4 (table) value (luno_cLunoTable's layout).
 struct cLunoTableRef {
@@ -1560,17 +1561,13 @@ void luno_cLunoVar::readFromReplayFrame(cBxReplayFrame* stream, int base)
 INCLUDE_ASM("luno/lunovm", func_00225DE8);
 #ifdef SKIP_ASM
 
-struct sV4_5DE8 {
-    float x, y, z, w;
-    sV4_5DE8(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
+CFM_SAV_DECLARE(luno)
 
-extern char cfm_sav_Render_Halo_SUN_kSunColour_11[], cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_11[], cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_11[], cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_11[], cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_11[], cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_11[], D_004C8D78[], D_004C8D88[], D_004C8D98[], D_004C8DA8[], D_004C8DB8[], D_004C8DC8[], D_004C8DD8[], D_004C8DE8[], D_004C8DF8[], D_004C8E08[], D_004C8E18[], D_004C8E28[], D_004C8E38[], D_004C8E48[], D_004C8E58[], D_004C8E68[], D_004C8E78[], D_004C8E88[], D_004C8E98[], D_004C8EA8[], D_004C8EB8[], D_004C8EC8[], D_004C8ED8[], D_004C8EE8[], D_004C8EF8[], D_004C8F08[], D_004C8F18[], D_004C8F28[], D_004C8F38[], D_004C8F48[], D_004C8F58[], D_004C8F68[], D_004C8F78[], D_004C8F88[], D_004C8F98[], D_004C8FA8[], D_004C8FB8[], D_004C8FC8[], D_004C8FD8[], D_004C8FE8[], D_004C8FF8[], D_004C9008[], D_004C9018[], D_004C9028[], D_004C9038[], D_004C9048[], D_004C9058[], D_004C9068[], D_004C9078[], D_004C9088[];
 /**
  * Constructs or destroys the unit's static objects: 56 colours and the Luno nil value luno_gLunoNil.
  *
  * Only for @p priority DEFAULT_INIT_PRIORITY (65535). With @p initialize set it builds the colour table
- * cfm_sav_Render_Halo_SUN_kSunColour_11..D_004C9088 (four floats each, the table other units build too) and sets luno_gLunoNil to nil (type 0,
+ * cfm_sav_* (four floats each, the table other units build too) and sets luno_gLunoNil to nil (type 0,
  * word 0); otherwise it destroys luno_gLunoNil (cLunoVar's destructor). func_002267F0 and func_00226810
  * call it as the unit's constructor and destructor (g++ __static_initialization_and_destruction_0).
  *
@@ -1581,62 +1578,7 @@ extern "C" void func_00225DE8(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY) {
         if (initialize != 0) {
-            new (cfm_sav_Render_Halo_SUN_kSunColour_11) sV4_5DE8(1.0f, 1.0f, 1.0f, 0.5f);
-            new (cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_11) sV4_5DE8(0.499868f, 1.0f, 1.0f, 0.0f);
-            new (cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_11) sV4_5DE8(0.129517f, 1.0f, 1.0f, 0.0f);
-            new (cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_11) sV4_5DE8(0.224269f, 0.940231f, 0.542506f, 0.000403f);
-            new (cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_11) sV4_5DE8(0.465208f, 0.321705f, 0.994344f, 0.0f);
-            new (cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_11) sV4_5DE8(0.177926f, 1.0f, 1.0f, 0.0f);
-            new (D_004C8D78) sV4_5DE8(0.441174f, 0.413886f, 0.321126f, 0.439824f);
-            new (D_004C8D88) sV4_5DE8(0.500997f, 0.248496f, 1.0f, 1.0f);
-            new (D_004C8D98) sV4_5DE8(0.276873f, 0.639562f, 0.134239f, 0.0f);
-            new (D_004C8DA8) sV4_5DE8(0.893644f, 0.526347f, 0.505145f, 0.86873f);
-            new (D_004C8DB8) sV4_5DE8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004C8DC8) sV4_5DE8(1.0f, 0.0f, 0.0f, 0.0f);
-            new (D_004C8DD8) sV4_5DE8(1.0f, 0.55f, 0.535f, 0.55f);
-            new (D_004C8DE8) sV4_5DE8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004C8DF8) sV4_5DE8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004C8E08) sV4_5DE8(1.0f, 0.0f, 0.0f, 0.0f);
-            new (D_004C8E18) sV4_5DE8(1.0f, 0.0f, 0.0f, 0.0f);
-            new (D_004C8E28) sV4_5DE8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004C8E38) sV4_5DE8(1.0f, 0.5f, 1.0f, 0.5f);
-            new (D_004C8E48) sV4_5DE8(1.0f, 0.5f, 1.0f, 0.5f);
-            new (D_004C8E58) sV4_5DE8(1.0f, 0.5f, 1.0f, 0.5f);
-            new (D_004C8E68) sV4_5DE8(1.0f, 0.782812f, 0.061719f, 0.039844f);
-            new (D_004C8E78) sV4_5DE8(1.0f, 1.0f, 0.798826f, 0.0f);
-            new (D_004C8E88) sV4_5DE8(0.988671f, 0.92305f, 0.343117f, 0.0f);
-            new (D_004C8E98) sV4_5DE8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004C8EA8) sV4_5DE8(1.0f, 1.0f, 0.797643f, 0.0f);
-            new (D_004C8EB8) sV4_5DE8(1.0f, 0.922267f, 0.341797f, 0.0f);
-            new (D_004C8EC8) sV4_5DE8(1.0f, 0.784764f, 0.060547f, 0.040625f);
-            new (D_004C8ED8) sV4_5DE8(1.0f, 0.8f, 0.45f, 1.0f);
-            new (D_004C8EE8) sV4_5DE8(1.0f, 0.328126f, 1.0f, 0.353906f);
-            new (D_004C8EF8) sV4_5DE8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004C8F08) sV4_5DE8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004C8F18) sV4_5DE8(1.0f, 0.861329f, 0.381248f, 0.0f);
-            new (D_004C8F28) sV4_5DE8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004C8F38) sV4_5DE8(1.0f, 0.324438f, 1.0f, 0.0f);
-            new (D_004C8F48) sV4_5DE8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004C8F58) sV4_5DE8(1.0f, 1.0f, 0.0f, 0.0f);
-            new (D_004C8F68) sV4_5DE8(0.700706f, 0.0f, 0.0f, 0.0f);
-            new (D_004C8F78) sV4_5DE8(1.0f, 0.782853f, 0.061406f, 0.041463f);
-            new (D_004C8F88) sV4_5DE8(1.0f, 0.324876f, 1.0f, 0.352801f);
-            new (D_004C8F98) sV4_5DE8(1.0f, 1.0f, 0.797736f, 0.0f);
-            new (D_004C8FA8) sV4_5DE8(1.0f, 0.493749f, 1.0f, 0.491797f);
-            new (D_004C8FB8) sV4_5DE8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004C8FC8) sV4_5DE8(1.0f, 0.8f, 1.0f, 0.8f);
-            new (D_004C8FD8) sV4_5DE8(1.0f, 1.0f, 0.0f, 0.0f);
-            new (D_004C8FE8) sV4_5DE8(1.0f, 1.0f, 0.0f, 0.0f);
-            new (D_004C8FF8) sV4_5DE8(1.0f, 1.0f, 0.0f, 0.0f);
-            new (D_004C9008) sV4_5DE8(1.0f, 0.327342f, 1.0f, 0.353905f);
-            new (D_004C9018) sV4_5DE8(1.0f, 1.0f, 0.061f, 0.039f);
-            new (D_004C9028) sV4_5DE8(1.0f, 1.0f, 0.799998f, 0.0f);
-            new (D_004C9038) sV4_5DE8(1.0f, 0.958984f, 0.614379f, 0.0f);
-            new (D_004C9048) sV4_5DE8(1.0f, 0.928515f, 0.339984f, 0.0f);
-            new (D_004C9058) sV4_5DE8(1.0f, 0.873825f, 0.249317f, 0.017578f);
-            new (D_004C9068) sV4_5DE8(1.0f, 0.784374f, 0.061328f, 0.039453f);
-            new (D_004C9078) sV4_5DE8(1.0f, 0.0f, 1.0f, 0.0f);
-            new (D_004C9088) sV4_5DE8(1.0f, 1.0f, 0.0f, 0.0f);
+            CFM_SAV_CONSTRUCT(luno);
             luno_gLunoNil.Type = 0;
             luno_gLunoNil.Data.Int = 0;
         } else {

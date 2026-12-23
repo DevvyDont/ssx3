@@ -154,10 +154,10 @@ extern int cGameModeMan_iCharRank[];
 extern char str_pct_d_j[];
 extern cWScriptMan* TheWScriptMan_A930 __asm__("cWScriptMan_TheWScriptMan");
 extern int D_005308D0[];
-extern tARGB_9AD0 D_004C8428;
-extern tARGB_9AD0 D_004C8448;
-extern tARGB_9AD0 D_004C8468;
-extern tARGB_9AD0 D_004C8488;
+extern tARGB_9AD0 kUberGlowColourLevel1;
+extern tARGB_9AD0 kUberGlowColourLevel2;
+extern tARGB_9AD0 kUberGlowColourLevel3;
+extern tARGB_9AD0 kUberGlowColourLevel4;
 extern int cHUDRadar_showRadarFlag;
 
 // In-race HUD update (vtable slot 0x004741C4): HUD flags, title box, score targets, timers, per-rider panels.
@@ -554,13 +554,13 @@ extern "C" void cOVStateHUD1P_onUpdate(void* vself)
         if (isActive_A930(s)) {
             int tier = s->Data;
             if (tier < 5) {
-                p->col = D_004C8428;
+                p->col = kUberGlowColourLevel1;
             } else if (tier < 10) {
-                p->col = D_004C8448;
+                p->col = kUberGlowColourLevel2;
             } else if (tier == 10) {
-                p->col = D_004C8468;
+                p->col = kUberGlowColourLevel3;
             } else {
-                p->col = D_004C8488;
+                p->col = kUberGlowColourLevel4;
             }
             float r = ratio_A930(s);
             if (r == 1.0f) {

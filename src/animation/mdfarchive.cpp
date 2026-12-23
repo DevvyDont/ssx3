@@ -229,7 +229,7 @@ void cGameAnimMap::addSource(int kind, cAdfDataSource* list)
 //100%
 INCLUDE_ASM("animation/mdfarchive", cGameAnimMap_remSource);
 #ifdef SKIP_ASM
-extern void* kAnimIDInvalid;
+extern void* kAnimIDInvalid_animation;
 
 /**
  * Unmaps every animation of an animation bank: sets each of its name hashes to kAnimIDInvalid (cGameAnimMap_setMap).
@@ -242,7 +242,7 @@ void cGameAnimMap::remSource(cAdfDataSource* list)
 {
     for (int i = 0; i < list->Archive->mNumAnims; i++)
     {
-        this->setMap(list->Anims[i].mHashName, kAnimIDInvalid);
+        this->setMap(list->Anims[i].mHashName, kAnimIDInvalid_animation);
     }
 }
 #endif

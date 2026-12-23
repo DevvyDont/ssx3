@@ -66,6 +66,7 @@
 #include "object/instancenode.h"
 #include "placementnew.h"
 #include "units.h"
+#include "util/cfm_sav.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -2309,74 +2310,19 @@ struct sList_FE10 {
 };
 void* cBucketMan_cBucketMan(void* self) __asm__("cBucketMan_cBucketMan__FPv");
 
-extern sV4_FE10 D_004FF740_v __asm__("cfm_sav_Render_Halo_SUN_kSunColour_28");
-extern sV4_FE10 D_004FF750_v __asm__("cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_28");
-extern sV4_FE10 D_004FF760_v __asm__("cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_28");
-extern sV4_FE10 D_004FF770_v __asm__("cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_28");
-extern sV4_FE10 D_004FF780_v __asm__("cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_28");
-extern sV4_FE10 D_004FF790_v __asm__("cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_28");
-extern sV4_FE10 D_004FF7A0_v __asm__("D_004FF7A0");
-extern sV4_FE10 D_004FF7B0_v __asm__("D_004FF7B0");
-extern sV4_FE10 D_004FF7C0_v __asm__("D_004FF7C0");
-extern sV4_FE10 D_004FF7D0_v __asm__("D_004FF7D0");
-extern sV4_FE10 D_004FF7E0_v __asm__("D_004FF7E0");
-extern sV4_FE10 D_004FF7F0_v __asm__("D_004FF7F0");
-extern sV4_FE10 D_004FF800_v __asm__("D_004FF800");
-extern sV4_FE10 D_004FF810_v __asm__("D_004FF810");
-extern sV4_FE10 D_004FF820_v __asm__("D_004FF820");
-extern sV4_FE10 D_004FF830_v __asm__("D_004FF830");
-extern sV4_FE10 D_004FF840_v __asm__("D_004FF840");
-extern sV4_FE10 D_004FF850_v __asm__("D_004FF850");
-extern sV4_FE10 D_004FF860_v __asm__("D_004FF860");
-extern sV4_FE10 D_004FF870_v __asm__("D_004FF870");
-extern sV4_FE10 D_004FF880_v __asm__("D_004FF880");
-extern sV4_FE10 D_004FF890_v __asm__("D_004FF890");
-extern sV4_FE10 D_004FF8A0_v __asm__("D_004FF8A0");
-extern sV4_FE10 D_004FF8B0_v __asm__("D_004FF8B0");
-extern sV4_FE10 D_004FF8C0_v __asm__("D_004FF8C0");
-extern sV4_FE10 D_004FF8D0_v __asm__("D_004FF8D0");
-extern sV4_FE10 D_004FF8E0_v __asm__("D_004FF8E0");
-extern sV4_FE10 D_004FF8F0_v __asm__("D_004FF8F0");
-extern sV4_FE10 D_004FF900_v __asm__("D_004FF900");
-extern sV4_FE10 D_004FF910_v __asm__("D_004FF910");
-extern sV4_FE10 D_004FF920_v __asm__("D_004FF920");
-extern sV4_FE10 D_004FF930_v __asm__("D_004FF930");
-extern sV4_FE10 D_004FF940_v __asm__("D_004FF940");
-extern sV4_FE10 D_004FF950_v __asm__("D_004FF950");
-extern sV4_FE10 D_004FF960_v __asm__("D_004FF960");
-extern sV4_FE10 D_004FF970_v __asm__("D_004FF970");
-extern sV4_FE10 D_004FF980_v __asm__("D_004FF980");
-extern sV4_FE10 D_004FF990_v __asm__("D_004FF990");
-extern sV4_FE10 D_004FF9A0_v __asm__("D_004FF9A0");
-extern sV4_FE10 D_004FF9B0_v __asm__("D_004FF9B0");
-extern sV4_FE10 D_004FF9C0_v __asm__("D_004FF9C0");
-extern sV4_FE10 D_004FF9D0_v __asm__("D_004FF9D0");
-extern sV4_FE10 D_004FF9E0_v __asm__("D_004FF9E0");
-extern sV4_FE10 D_004FF9F0_v __asm__("D_004FF9F0");
-extern sV4_FE10 D_004FFA00_v __asm__("D_004FFA00");
-extern sV4_FE10 D_004FFA10_v __asm__("D_004FFA10");
-extern sV4_FE10 D_004FFA20_v __asm__("D_004FFA20");
-extern sV4_FE10 D_004FFA30_v __asm__("D_004FFA30");
-extern sV4_FE10 D_004FFA40_v __asm__("D_004FFA40");
-extern sV4_FE10 D_004FFA50_v __asm__("D_004FFA50");
-extern sV4_FE10 D_004FFA60_v __asm__("D_004FFA60");
-extern sV4_FE10 D_004FFA70_v __asm__("D_004FFA70");
-extern sV4_FE10 D_004FFA80_v __asm__("D_004FFA80");
-extern sV4_FE10 D_004FFA90_v __asm__("D_004FFA90");
-extern sV4_FE10 D_004FFAA0_v __asm__("D_004FFAA0");
-extern sV4_FE10 D_004FFAB0_v __asm__("D_004FFAB0");
+CFM_SAV_DECLARE(object)
 extern sMat_FE10 CatmullRom_m __asm__("CatmullRom");
 extern sV4_FE10 D_004FFB00_v __asm__("D_004FFB00");
-extern sV4_FE10 D_004FFB10_v __asm__("D_004FFB10");
+extern tARGB D_004FFB10_v __asm__("D_004FFB10");
 extern char gBucketMan;
 
-// Static initialisation of the unit's colour globals cfm_sav_Render_Halo_SUN_kSunColour_28..D_004FFAB0, the spline basis CatmullRom,
+// Static initialisation of the unit's colour globals cfm_sav_*, the spline basis CatmullRom,
 // D_004FFB00/D_004FFB10 and the list gBucketMan (g++ __static_initialization_and_destruction_0).
 /**
  * Runs the railmodifier unit's static initialisation: builds its global vectors and matrices and the bucket manager.
  *
  * Only for priority DEFAULT_INIT_PRIORITY with initialize set. Constructs the colour/parameter vectors
- * cfm_sav_Render_Halo_SUN_kSunColour_28..D_004FFAB0, the Catmull-Rom basis CatmullRom used for rail segment matrices, D_004FFB00/D_004FFB10, and
+ * cfm_sav_*, the Catmull-Rom basis CatmullRom used for rail segment matrices, D_004FFB00/D_004FFB10, and
  * gBucketMan (cBucketMan_cBucketMan).
  *
  * @param initialize  nonzero for construction
@@ -2385,68 +2331,13 @@ extern char gBucketMan;
 extern "C" void __sti__all_in_one_object_cpp(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&D_004FF740_v) sV4_FE10(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&D_004FF750_v) sV4_FE10(0.499868f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FF760_v) sV4_FE10(0.129517f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FF770_v) sV4_FE10(0.224269f, 0.940231f, 0.542506f, 0.000403f);
-        new (&D_004FF780_v) sV4_FE10(0.465208f, 0.321705f, 0.994344f, 0.0f);
-        new (&D_004FF790_v) sV4_FE10(0.177926f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FF7A0_v) sV4_FE10(0.441174f, 0.413886f, 0.321126f, 0.439824f);
-        new (&D_004FF7B0_v) sV4_FE10(0.500997f, 0.248496f, 1.0f, 1.0f);
-        new (&D_004FF7C0_v) sV4_FE10(0.276873f, 0.639562f, 0.134239f, 0.0f);
-        new (&D_004FF7D0_v) sV4_FE10(0.893644f, 0.526347f, 0.505145f, 0.86873f);
-        new (&D_004FF7E0_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF7F0_v) sV4_FE10(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FF800_v) sV4_FE10(1.0f, 0.55f, 0.535f, 0.55f);
-        new (&D_004FF810_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF820_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF830_v) sV4_FE10(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FF840_v) sV4_FE10(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FF850_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF860_v) sV4_FE10(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004FF870_v) sV4_FE10(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004FF880_v) sV4_FE10(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004FF890_v) sV4_FE10(1.0f, 0.782812f, 0.061719f, 0.039844f);
-        new (&D_004FF8A0_v) sV4_FE10(1.0f, 1.0f, 0.798826f, 0.0f);
-        new (&D_004FF8B0_v) sV4_FE10(0.988671f, 0.92305f, 0.343117f, 0.0f);
-        new (&D_004FF8C0_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF8D0_v) sV4_FE10(1.0f, 1.0f, 0.797643f, 0.0f);
-        new (&D_004FF8E0_v) sV4_FE10(1.0f, 0.922267f, 0.341797f, 0.0f);
-        new (&D_004FF8F0_v) sV4_FE10(1.0f, 0.784764f, 0.060547f, 0.040625f);
-        new (&D_004FF900_v) sV4_FE10(1.0f, 0.8f, 0.45f, 1.0f);
-        new (&D_004FF910_v) sV4_FE10(1.0f, 0.328126f, 1.0f, 0.353906f);
-        new (&D_004FF920_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF930_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF940_v) sV4_FE10(1.0f, 0.861329f, 0.381248f, 0.0f);
-        new (&D_004FF950_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF960_v) sV4_FE10(1.0f, 0.324438f, 1.0f, 0.0f);
-        new (&D_004FF970_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF980_v) sV4_FE10(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FF990_v) sV4_FE10(0.700706f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FF9A0_v) sV4_FE10(1.0f, 0.782853f, 0.061406f, 0.041463f);
-        new (&D_004FF9B0_v) sV4_FE10(1.0f, 0.324876f, 1.0f, 0.352801f);
-        new (&D_004FF9C0_v) sV4_FE10(1.0f, 1.0f, 0.797736f, 0.0f);
-        new (&D_004FF9D0_v) sV4_FE10(1.0f, 0.493749f, 1.0f, 0.491797f);
-        new (&D_004FF9E0_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF9F0_v) sV4_FE10(1.0f, 0.8f, 1.0f, 0.8f);
-        new (&D_004FFA00_v) sV4_FE10(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FFA10_v) sV4_FE10(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FFA20_v) sV4_FE10(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FFA30_v) sV4_FE10(1.0f, 0.327342f, 1.0f, 0.353905f);
-        new (&D_004FFA40_v) sV4_FE10(1.0f, 1.0f, 0.061f, 0.039f);
-        new (&D_004FFA50_v) sV4_FE10(1.0f, 1.0f, 0.799998f, 0.0f);
-        new (&D_004FFA60_v) sV4_FE10(1.0f, 0.958984f, 0.614379f, 0.0f);
-        new (&D_004FFA70_v) sV4_FE10(1.0f, 0.928515f, 0.339984f, 0.0f);
-        new (&D_004FFA80_v) sV4_FE10(1.0f, 0.873825f, 0.249317f, 0.017578f);
-        new (&D_004FFA90_v) sV4_FE10(1.0f, 0.784374f, 0.061328f, 0.039453f);
-        new (&D_004FFAA0_v) sV4_FE10(1.0f, 0.0f, 1.0f, 0.0f);
-        new (&D_004FFAB0_v) sV4_FE10(1.0f, 1.0f, 0.0f, 0.0f);
+        CFM_SAV_CONSTRUCT(object);
         new (&CatmullRom_m) sMat_FE10(-0.5f, 1.5f, -1.5f, 0.5f,
                                       1.0f, -2.5f, 2.0f, -0.5f,
                                       -0.5f, 0.0f, 0.5f, 0.0f,
                                       0.0f, 1.0f, 0.0f, 0.0f);
         new (&D_004FFB00_v) sV4_FE10(1.0f, sV3_FE10(0.23f, 0.28f, 0.5f));
-        new (&D_004FFB10_v) sV4_FE10(D_004FF7F0_v);
+        new (&D_004FFB10_v) tARGB(cfm_sav_Render_Sky_kSkyColor_object);
         cBucketMan_cBucketMan(&gBucketMan);
     }
 }

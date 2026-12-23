@@ -23,6 +23,7 @@
 #include "render/graphicsman.h"
 #include "render/2drender.h"
 #include "placementnew.h"
+#include "util/cfm_sav.h"
 
 // Flag words at cUIVector + 0x14 and + 0x74. The setters take an int and store it into a
 // bool bitfield: that int->bool conversion is the `sltu` in their asm.
@@ -406,73 +407,18 @@ extern cUISoundInterface gUISoundNull;
 
 extern t2Vector kDefaultShadowOffset;
 
-extern tARGB cfm_sav_Render_Halo_SUN_kSunColour_29;
-extern tARGB cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_29;
-extern tARGB cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_29;
-extern tARGB cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_29;
-extern tARGB cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_29;
-extern tARGB cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_29;
-extern tARGB D_00508430;
-extern tARGB D_00508440;
-extern tARGB D_00508450;
-extern tARGB D_00508460;
-extern tARGB D_00508470;
-extern tARGB D_00508480;
-extern tARGB D_00508490;
-extern tARGB D_005084A0;
-extern tARGB D_005084B0;
-extern tARGB D_005084C0;
-extern tARGB D_005084D0;
-extern tARGB D_005084E0;
-extern tARGB D_005084F0;
-extern tARGB D_00508500;
-extern tARGB D_00508510;
-extern tARGB D_00508520;
-extern tARGB D_00508530;
-extern tARGB D_00508540;
-extern tARGB D_00508550;
-extern tARGB D_00508560;
-extern tARGB D_00508570;
-extern tARGB D_00508580;
-extern tARGB D_00508590;
-extern tARGB D_005085A0;
-extern tARGB D_005085B0;
-extern tARGB D_005085C0;
-extern tARGB D_005085D0;
-extern tARGB D_005085E0;
-extern tARGB D_005085F0;
-extern tARGB D_00508600;
-extern tARGB D_00508610;
-extern tARGB D_00508620;
-extern tARGB D_00508630;
-extern tARGB D_00508640;
-extern tARGB D_00508650;
-extern tARGB D_00508660;
-extern tARGB D_00508670;
-extern tARGB D_00508680;
-extern tARGB D_00508690;
-extern tARGB D_005086A0;
-extern tARGB D_005086B0;
-extern tARGB D_005086C0;
-extern tARGB D_005086D0;
-extern tARGB D_005086E0;
-extern tARGB D_005086F0;
-extern tARGB D_00508700;
-extern tARGB D_00508710;
-extern tARGB D_00508720;
-extern tARGB D_00508730;
-extern tARGB D_00508740;
+CFM_SAV_DECLARE(ui)
 
 
 /**
  * Constructs or tears down the UI module's static objects (g++'s static initialisation and destruction routine).
  *
- * Only when @p priority is 0xFFFF: with @p initialize set it constructs 59 tARGB colour constants (cfm_sav_Render_Halo_SUN_kSunColour_29 ..
- * D_00508740, A/R/G/B, many 1/1/1/1 or 1/0/0/0), constructs the null UI sound interface gUISoundNull with
- * cUISoundInterface_cUISoundInterface and sets kDefaultShadowOffset, the default text shadow offset that uitext copies into each
- * font, to (2, 2). With @p initialize clear it only puts the base sound-interface vtable cUISoundInterface_vtbl back
- * into gUISoundNull (its destructor). The static initialiser func_003A6648 calls it with (1, 0xFFFF), the static
- * destructor func_003A6668 with (0, 0xFFFF).
+ * Only when @p priority is 0xFFFF: with @p initialize set it constructs 59 tARGB colour constants (cfm_sav_*, A/R/G/B,
+ * many 1/1/1/1 or 1/0/0/0), constructs the null UI sound interface gUISoundNull with
+ * cUISoundInterface_cUISoundInterface and sets kDefaultShadowOffset, the default text shadow offset that uitext copies
+ * into each font, to (2, 2). With @p initialize clear it only puts the base sound-interface vtable
+ * cUISoundInterface_vtbl back into gUISoundNull (its destructor). The static initialiser func_003A6648 calls it with
+ * (1, 0xFFFF), the static destructor func_003A6668 with (0, 0xFFFF).
  *
  * @param initialize  non-zero to construct, zero to destroy
  * @param priority  the init priority; only DEFAULT_INIT_PRIORITY does anything
@@ -481,62 +427,7 @@ extern "C" void __sti__all_in_one_ui_cpp(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY) {
         if (initialize != 0) {
-        new (&cfm_sav_Render_Halo_SUN_kSunColour_29) tARGB(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_29) tARGB(0.499868f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_29) tARGB(0.129517f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_29) tARGB(0.224269f, 0.940231f, 0.542506f, 0.000403f);
-        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_29) tARGB(0.465208f, 0.321705f, 0.994344f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_29) tARGB(0.177926f, 1.0f, 1.0f, 0.0f);
-        new (&D_00508430) tARGB(0.441174f, 0.413886f, 0.321126f, 0.439824f);
-        new (&D_00508440) tARGB(0.500997f, 0.248496f, 1.0f, 1.0f);
-        new (&D_00508450) tARGB(0.276873f, 0.639562f, 0.134239f, 0.0f);
-        new (&D_00508460) tARGB(0.893644f, 0.526347f, 0.505145f, 0.86873f);
-        new (&D_00508470) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_00508480) tARGB(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_00508490) tARGB(1.0f, 0.55f, 0.535f, 0.55f);
-        new (&D_005084A0) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_005084B0) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_005084C0) tARGB(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_005084D0) tARGB(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_005084E0) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_005084F0) tARGB(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_00508500) tARGB(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_00508510) tARGB(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_00508520) tARGB(1.0f, 0.782812f, 0.061719f, 0.039844f);
-        new (&D_00508530) tARGB(1.0f, 1.0f, 0.798826f, 0.0f);
-        new (&D_00508540) tARGB(0.988671f, 0.92305f, 0.343117f, 0.0f);
-        new (&D_00508550) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_00508560) tARGB(1.0f, 1.0f, 0.797643f, 0.0f);
-        new (&D_00508570) tARGB(1.0f, 0.922267f, 0.341797f, 0.0f);
-        new (&D_00508580) tARGB(1.0f, 0.784764f, 0.060547f, 0.040625f);
-        new (&D_00508590) tARGB(1.0f, 0.8f, 0.45f, 1.0f);
-        new (&D_005085A0) tARGB(1.0f, 0.328126f, 1.0f, 0.353906f);
-        new (&D_005085B0) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_005085C0) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_005085D0) tARGB(1.0f, 0.861329f, 0.381248f, 0.0f);
-        new (&D_005085E0) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_005085F0) tARGB(1.0f, 0.324438f, 1.0f, 0.0f);
-        new (&D_00508600) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_00508610) tARGB(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_00508620) tARGB(0.700706f, 0.0f, 0.0f, 0.0f);
-        new (&D_00508630) tARGB(1.0f, 0.782853f, 0.061406f, 0.041463f);
-        new (&D_00508640) tARGB(1.0f, 0.324876f, 1.0f, 0.352801f);
-        new (&D_00508650) tARGB(1.0f, 1.0f, 0.797736f, 0.0f);
-        new (&D_00508660) tARGB(1.0f, 0.493749f, 1.0f, 0.491797f);
-        new (&D_00508670) tARGB(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_00508680) tARGB(1.0f, 0.8f, 1.0f, 0.8f);
-        new (&D_00508690) tARGB(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_005086A0) tARGB(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_005086B0) tARGB(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_005086C0) tARGB(1.0f, 0.327342f, 1.0f, 0.353905f);
-        new (&D_005086D0) tARGB(1.0f, 1.0f, 0.061f, 0.039f);
-        new (&D_005086E0) tARGB(1.0f, 1.0f, 0.799998f, 0.0f);
-        new (&D_005086F0) tARGB(1.0f, 0.958984f, 0.614379f, 0.0f);
-        new (&D_00508700) tARGB(1.0f, 0.928515f, 0.339984f, 0.0f);
-        new (&D_00508710) tARGB(1.0f, 0.873825f, 0.249317f, 0.017578f);
-        new (&D_00508720) tARGB(1.0f, 0.784374f, 0.061328f, 0.039453f);
-        new (&D_00508730) tARGB(1.0f, 0.0f, 1.0f, 0.0f);
-        new (&D_00508740) tARGB(1.0f, 1.0f, 0.0f, 0.0f);
+        CFM_SAV_CONSTRUCT(ui);
 #if RETAIL_VTABLES
             cUISoundInterface_cUISoundInterface(&gUISoundNull);
 #else

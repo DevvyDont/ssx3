@@ -25,10 +25,10 @@ extern unsigned int cRenderStateMan_m_sectionId;
 extern unsigned int cWorldPainterMan_m_iCurrSection;
 // NOTE: cRenderStateMan::m_farPlane (camera.cpp's cRenderStateMan_m_farPlane) under the label this unit's asm uses.
 extern float cRenderStateMan_m_farPlane_D490 __asm__("D_004A3B70");
-// NOTE: two render-state colours set up by the static initializer (worldlightman.cpp's D_004FAB20 / D_004FAB40);
-// names ours: the in-air colour pair and the default light-map colour.
-extern tARGB sInAirColour_D490 __asm__("D_004FAB20");
-extern tARGB sDefaultLightMapColour_D490 __asm__("D_004FAB40");
+// NOTE: two render-state colours set up by the static initializer (worldlightman.cpp's kDefaultGroundColour /
+// kDefaultLightMapColour); names ours: the in-air colour pair and the default light-map colour.
+extern tARGB sInAirColour_D490 __asm__("kDefaultGroundColour");
+extern tARGB sDefaultLightMapColour_D490 __asm__("kDefaultLightMapColour");
 
 // The patch record behind a streamed patch resource id: the section's cache table (low byte), then the patch entry's
 // memory location (the upper 24 bits), or 0 when either is missing.

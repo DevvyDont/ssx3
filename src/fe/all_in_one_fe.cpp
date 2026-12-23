@@ -2129,7 +2129,7 @@ INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderCollectibles);
 struct V2_F9B0 { float x, y; };
 struct V4_F9B0 { float x, y, z, w; };
 extern float cSinCosTable_gSinCosTable[];
-extern V4_F9B0 cOVStateHUD1P_collectibleFlashColour;
+extern V4_F9B0 kGetCollectibleCountChangeColour;
 extern char str_pct_d_pct_d_b[];
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -2154,10 +2154,11 @@ extern "C" void cFont_text(void*, float, float, char*);
  * cSinCosTable_gSinCosTable). Element 57 of @p obj (+0x804) gives position, size (fallback: the texture icons[5], +0x4A8) and scale;
  * cOVStateHUD1P_calcElemPos places the icon with the element's alignment and @p x, and it is drawn white at the element's size
  * (times the pulse) on the element's layer; the element's scale applies to the text only. The text goes right of the
- * icon, centred on it vertically, in the HUD font (+0x42C), coloured cOVStateHUD1P_collectibleFlashColour while @p animFrame <= 0.44 and in the element's
- * colour after. It prints "%d/%d" with cBEMissionInterface_getCurrentCollectForSection (the rider's collected count for the location, from its profile)
- * and cBEMissionInterface_getTotalCollectForSection (the location's total) on back-end interface 10, the rider given by its AI index (cBeing interface
- * at +0x6C0, virtual getAIIndex). The font Scale is then restored to BaseScale.
+ * icon, centred on it vertically, in the HUD font (+0x42C), coloured kGetCollectibleCountChangeColour while @p
+ * animFrame <= 0.44 and in the element's colour after. It prints "%d/%d" with
+ * cBEMissionInterface_getCurrentCollectForSection (the rider's collected count for the location, from its profile) and
+ * cBEMissionInterface_getTotalCollectForSection (the location's total) on back-end interface 10, the rider given by its
+ * AI index (cBeing interface at +0x6C0, virtual getAIIndex). The font Scale is then restored to BaseScale.
  *
  * @param obj  the HUD element table (0x24-byte tHUDDef records)
  * @param rider  the rider (cRider; its cBeing interface at +0x6C0 gives the AI index)
@@ -2206,7 +2207,7 @@ void cOVStateHUD1P::renderCollectibles(char* obj, cRider* rider, int x, float an
         if (animFrame > 0.43995428f) {
             tHUDDef_getColour(obj + 0x804, &col);
         } else {
-            col = cOVStateHUD1P_collectibleFlashColour;
+            col = kGetCollectibleCountChangeColour;
         }
         cFont* tx2 = mpHUDFont;
         tx2->Scale.x = tx2->BaseScale.x * sc.x;
@@ -2247,9 +2248,9 @@ extern float cOVStateHUD1P_renderMissionIndicator_scale;
 extern float D_004A5B3C;
 extern float D_004A5B40;
 extern float D_004A5B44;
-extern sColour D_004C8828;
-extern sColour D_004C8848;
-extern sColour D_004C8868;
+extern sColour kMissionStatusCompleteColour;
+extern sColour kMissionStatusIncompleteColour;
+extern sColour kMissionIDColour;
 extern char str_pct_d_j[];
 extern "C" int cBEMissionInterface_isMissionCompleted(void*, int);
 extern "C" int cBEMissionInterface_getMissionIdx(void*, int);
@@ -2268,10 +2269,10 @@ static inline float* scaleP() { return &cOVStateHUD1P_renderMissionIndicator_sca
  * the time fields). Element 69 of @p obj (+0x9B4) gives position, size (fallback: "bigc", icons[14], +0x4CC) and
  * colour; cOVStateHUD1P_calcElemPos places it with its alignment and no reflection at scale (1, 1) (the function-static cOVStateHUD1P_renderMissionIndicator_scale
  * / D_004A5B3C), on the element's layer. The circle "bigcCIRC" (icons[15], +0x4D0) is 34 by 34 (D_004A5B40 /
- * D_004A5B44) at offset (6, 6) (cOVStateHUD1P_renderMissionIndicator_circleOffset / D_004A5B34), one layer up, in D_004C8828 when
- * cBEMissionInterface_isMissionCompleted (back-end interface 10) says so, else in D_004C8848. The number is
+ * D_004A5B44) at offset (6, 6) (cOVStateHUD1P_renderMissionIndicator_circleOffset / D_004A5B34), one layer up, in kMissionStatusCompleteColour when
+ * cBEMissionInterface_isMissionCompleted (back-end interface 10) says so, else in kMissionStatusIncompleteColour. The number is
  * cBEMissionInterface_getMissionIdx's index of the mission in cBELibrary_missionInfo plus 1, printed "%d" with cFont_centertextf, centred
- * on the element position + (23, 23) in D_004C8868 with the HUD font (+0x42C) at 0.776 times BaseScale, three layers
+ * on the element position + (23, 23) in kMissionIDColour with the HUD font (+0x42C) at 0.776 times BaseScale, three layers
  * up; the font Scale is then restored. The three statics are set once under the guards cOVStateHUD1P_renderMissionIndicator_scaleInitFlag, cOVStateHUD1P_renderMissionIndicator_circleOffsetInitFlag and
  * D_004A4EA4. The local half first holds half the circle size, then the element's placed position.
  *
@@ -2312,9 +2313,9 @@ extern "C" void cOVStateHUD1P_renderMissionIndicator(cOVStateHUD1P* self, char* 
     cOVStateHUD1P_renderBitmap(((char*)self), (int)self->mpGenTexElem[14], &half, &size, scaleP(), &col);
     void* be = cBE_getInterface_Fv(cBE_getBE(), 10);
     if (cBEMissionInterface_isMissionCompleted(be, (int)self->mLastMissionID) == 0) {
-        col = D_004C8848;
+        col = kMissionStatusIncompleteColour;
     } else {
-        col = D_004C8828;
+        col = kMissionStatusCompleteColour;
     }
     circlePos.x = half.x + cOVStateHUD1P_renderMissionIndicator_circleOffset;
     circlePos.y = half.x + D_004A5B34;
@@ -2323,7 +2324,7 @@ extern "C" void cOVStateHUD1P_renderMissionIndicator(cOVStateHUD1P* self, char* 
     cOVStateHUD1P_renderBitmap(((char*)self), (int)self->mpGenTexElem[15], &circlePos, &D_004A5B40, scaleP(), &col);
     float halfTextHeight = (float)self->mpHUDFont->MaxCharHeight * self->mpHUDFont->BaseScale[1] * 0.38805678486824036f;
     int n = cBEMissionInterface_getMissionIdx(be, (int)self->mLastMissionID);
-    col = D_004C8868;
+    col = kMissionIDColour;
     *(sColour*)&self->mpHUDFont->Color[0] = col;
     char* hudFont = (char*)self->mpHUDFont;
     *(float*)(hudFont + 0x38) = *(float*)(hudFont + 0x30) * 0.7761135697364807f;
@@ -2508,9 +2509,9 @@ extern "C" void cOVStateHUD1P_renderSpeed(cOVStateHUD1P* self, char* obj, cRider
 INCLUDE_ASM("fe/all_in_one_fe", func_002204A0);
 #ifdef SKIP_ASM
 // The song lines' colours (tARGB; the static initializer __sti__all_in_one_fe_cpp fills them).
-extern tARGB D_004C86A8_04A0 __asm__("D_004C86A8"); // the first line
-extern tARGB D_004C86C8_04A0 __asm__("D_004C86C8"); // the lines up to mBigRadioTextLineSongIndexMax
-extern tARGB D_004C86E8_04A0 __asm__("D_004C86E8"); // the lines after it
+extern tARGB D_004C86A8_04A0 __asm__("kBigRadioTextHeaderColour"); // the first line
+extern tARGB D_004C86C8_04A0 __asm__("kBigRadioTextSongColour"); // the lines up to mBigRadioTextLineSongIndexMax
+extern tARGB D_004C86E8_04A0 __asm__("kBigRadioTextGeneralColour"); // the lines after it
 
 // Sets the draw layer (bits 5-9 of the current draw state's third word).
 static inline void setDrawLayer_04A0(int layer)

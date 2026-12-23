@@ -2796,7 +2796,7 @@ extern "C" void cSSXAudio_Wipeout(void* mgr, cRider* rider, float v);
 void cRider_setControlState_EB30(void* self, int v) __asm__("cRider_setControlState__FPv");
 void cRider_setMotionState_EB30(void* self, int v) __asm__("cRider_setMotionState__FPv");
 struct sCfg_EB30 { int a; int b; };
-extern sCfg_EB30 kAnimIDInvalid_2;
+extern sCfg_EB30 kAnimIDInvalid_ai;
 
 struct sQuat_EB30
 {
@@ -3064,7 +3064,7 @@ void cRider::flagEventWipeout(int anim, int isPunch, int surf, tCollideInfo* evt
     mSlewed[8].cur = 0.0f;
     mSlewed[8].rate = 0.0f;
     PressMode = kPM_None;
-    tAnimBlendFrame frame = mRiderAnim->getAIAnimFrame(anim, kAnimIDInvalid_2.a, mSlewed[0].target);
+    tAnimBlendFrame frame = mRiderAnim->getAIAnimFrame(anim, kAnimIDInvalid_ai.a, mSlewed[0].target);
     sXf_EB30 animPose;
     func_0030ECD8(&animPose, mAnimModel, &frame, 0);
     cAnimModel* trk = mAnimModel;

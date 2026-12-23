@@ -10,6 +10,7 @@
 #include "util/menusys.h"
 #include "animation/gameanimmap.h"
 #include "placementnew.h"
+#include "util/cfm_sav.h"
 //100%
 INCLUDE_ASM("seg/seg_1D3510", get_float);
 #ifdef SKIP_ASM
@@ -1845,82 +1846,15 @@ extern "C" int func_002D4080(int self, ...) {
 INCLUDE_ASM("seg/seg_1D3510", func_002D40C0);
 #ifdef SKIP_ASM
 
-// The unit's copies of header constants (g++ builds each in every unit that includes the header): 56 colours and an
-// invalid animation id, (-1, -1) like the scripter unit's kAnimIDInvalid. initColour builds a colour in place as EA's
-// tARGB(float ia, float ir, float ig, float ib) constructor does ([O] On Tour struct tARGB); the flat tARGB here has
-// no constructor.
-static inline void initColour(tARGB* c, float a, float r, float g, float b)
-{
-    tARGB* p = new (c) tARGB;
-    p->A = a;
-    p->R = r;
-    p->G = g;
-    p->B = b;
-}
-
-extern tAnimID D_004A54C0;
-extern tARGB cfm_sav_Render_Halo_SUN_kSunColour_20;
-extern tARGB cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_20;
-extern tARGB cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_20;
-extern tARGB cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_20;
-extern tARGB cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_20;
-extern tARGB cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_20;
-extern tARGB D_004D5450;
-extern tARGB D_004D5460;
-extern tARGB D_004D5470;
-extern tARGB D_004D5480;
-extern tARGB D_004D5490;
-extern tARGB D_004D54A0;
-extern tARGB D_004D54B0;
-extern tARGB D_004D54C0;
-extern tARGB D_004D54D0;
-extern tARGB D_004D54E0;
-extern tARGB D_004D54F0;
-extern tARGB D_004D5500;
-extern tARGB D_004D5510;
-extern tARGB D_004D5520;
-extern tARGB D_004D5530;
-extern tARGB D_004D5540;
-extern tARGB D_004D5550;
-extern tARGB D_004D5560;
-extern tARGB D_004D5570;
-extern tARGB D_004D5580;
-extern tARGB D_004D5590;
-extern tARGB D_004D55A0;
-extern tARGB D_004D55B0;
-extern tARGB D_004D55C0;
-extern tARGB D_004D55D0;
-extern tARGB D_004D55E0;
-extern tARGB D_004D55F0;
-extern tARGB D_004D5600;
-extern tARGB D_004D5610;
-extern tARGB D_004D5620;
-extern tARGB D_004D5630;
-extern tARGB D_004D5640;
-extern tARGB D_004D5650;
-extern tARGB D_004D5660;
-extern tARGB D_004D5670;
-extern tARGB D_004D5680;
-extern tARGB D_004D5690;
-extern tARGB D_004D56A0;
-extern tARGB D_004D56B0;
-extern tARGB D_004D56C0;
-extern tARGB D_004D56D0;
-extern tARGB D_004D56E0;
-extern tARGB D_004D56F0;
-extern tARGB D_004D5700;
-extern tARGB D_004D5710;
-extern tARGB D_004D5720;
-extern tARGB D_004D5730;
-extern tARGB D_004D5740;
-extern tARGB D_004D5750;
-extern tARGB D_004D5760;
+extern tAnimID kAnimIDInvalid_unit25;
+CFM_SAV_DECLARE(unit25)
 
 /**
  * Constructs this unit's static four-float values (a g++ static-initialization function).
  *
- * Only for @p initialize nonzero and @p priority 0xFFFF: fills the 56 16-byte values cfm_sav_Render_Halo_SUN_kSunColour_20 to D_004D5760 with
- * their constant floats, and sets both bit-fields of D_004A54C0 (8 and 24 bits) to -1. func_002D48D0 calls it.
+ * Only for @p initialize nonzero and @p priority 0xFFFF: fills the 56 16-byte values cfm_sav_* with
+ * their constant floats, and sets both bit-fields of kAnimIDInvalid_unit25 (8 and 24 bits) to -1. func_002D48D0 calls
+ * it.
  *
  * @param initialize  nonzero to construct
  * @param priority  the init priority; only 0xFFFF does anything
@@ -1928,63 +1862,8 @@ extern tARGB D_004D5760;
 extern "C" void func_002D40C0(int initialize, int priority)
 {
     if (priority == 0xFFFF && initialize != 0) {
-        initColour(&cfm_sav_Render_Halo_SUN_kSunColour_20, 1.0f, 1.0f, 1.0f, 0.5f);
-        initColour(&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_20, 0.499868f, 1.0f, 1.0f, 0.0f);
-        initColour(&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_20, 0.129517f, 1.0f, 1.0f, 0.0f);
-        initColour(&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_20, 0.224269f, 0.940231f, 0.542506f, 0.000403f);
-        initColour(&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_20, 0.465208f, 0.321705f, 0.994344f, 0.0f);
-        initColour(&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_20, 0.177926f, 1.0f, 1.0f, 0.0f);
-        initColour(&D_004D5450, 0.441174f, 0.413886f, 0.321126f, 0.439824f);
-        initColour(&D_004D5460, 0.500997f, 0.248496f, 1.0f, 1.0f);
-        initColour(&D_004D5470, 0.276873f, 0.639562f, 0.134239f, 0.0f);
-        initColour(&D_004D5480, 0.893644f, 0.526347f, 0.505145f, 0.86873f);
-        initColour(&D_004D5490, 1.0f, 1.0f, 1.0f, 1.0f);
-        initColour(&D_004D54A0, 1.0f, 0.0f, 0.0f, 0.0f);
-        initColour(&D_004D54B0, 1.0f, 0.55f, 0.535f, 0.55f);
-        initColour(&D_004D54C0, 1.0f, 1.0f, 1.0f, 1.0f);
-        initColour(&D_004D54D0, 1.0f, 1.0f, 1.0f, 1.0f);
-        initColour(&D_004D54E0, 1.0f, 0.0f, 0.0f, 0.0f);
-        initColour(&D_004D54F0, 1.0f, 0.0f, 0.0f, 0.0f);
-        initColour(&D_004D5500, 1.0f, 1.0f, 1.0f, 1.0f);
-        initColour(&D_004D5510, 1.0f, 0.5f, 1.0f, 0.5f);
-        initColour(&D_004D5520, 1.0f, 0.5f, 1.0f, 0.5f);
-        initColour(&D_004D5530, 1.0f, 0.5f, 1.0f, 0.5f);
-        initColour(&D_004D5540, 1.0f, 0.782812f, 0.061719f, 0.039844f);
-        initColour(&D_004D5550, 1.0f, 1.0f, 0.798826f, 0.0f);
-        initColour(&D_004D5560, 0.988671f, 0.92305f, 0.343117f, 0.0f);
-        initColour(&D_004D5570, 1.0f, 1.0f, 1.0f, 1.0f);
-        initColour(&D_004D5580, 1.0f, 1.0f, 0.797643f, 0.0f);
-        initColour(&D_004D5590, 1.0f, 0.922267f, 0.341797f, 0.0f);
-        initColour(&D_004D55A0, 1.0f, 0.784764f, 0.060547f, 0.040625f);
-        initColour(&D_004D55B0, 1.0f, 0.8f, 0.45f, 1.0f);
-        initColour(&D_004D55C0, 1.0f, 0.328126f, 1.0f, 0.353906f);
-        initColour(&D_004D55D0, 1.0f, 1.0f, 1.0f, 1.0f);
-        initColour(&D_004D55E0, 1.0f, 1.0f, 1.0f, 1.0f);
-        initColour(&D_004D55F0, 1.0f, 0.861329f, 0.381248f, 0.0f);
-        initColour(&D_004D5600, 1.0f, 1.0f, 1.0f, 1.0f);
-        initColour(&D_004D5610, 1.0f, 0.324438f, 1.0f, 0.0f);
-        initColour(&D_004D5620, 1.0f, 1.0f, 1.0f, 1.0f);
-        initColour(&D_004D5630, 1.0f, 1.0f, 0.0f, 0.0f);
-        initColour(&D_004D5640, 0.700706f, 0.0f, 0.0f, 0.0f);
-        initColour(&D_004D5650, 1.0f, 0.782853f, 0.061406f, 0.041463f);
-        initColour(&D_004D5660, 1.0f, 0.324876f, 1.0f, 0.352801f);
-        initColour(&D_004D5670, 1.0f, 1.0f, 0.797736f, 0.0f);
-        initColour(&D_004D5680, 1.0f, 0.493749f, 1.0f, 0.491797f);
-        initColour(&D_004D5690, 1.0f, 1.0f, 1.0f, 1.0f);
-        initColour(&D_004D56A0, 1.0f, 0.8f, 1.0f, 0.8f);
-        initColour(&D_004D56B0, 1.0f, 1.0f, 0.0f, 0.0f);
-        initColour(&D_004D56C0, 1.0f, 1.0f, 0.0f, 0.0f);
-        initColour(&D_004D56D0, 1.0f, 1.0f, 0.0f, 0.0f);
-        initColour(&D_004D56E0, 1.0f, 0.327342f, 1.0f, 0.353905f);
-        initColour(&D_004D56F0, 1.0f, 1.0f, 0.061f, 0.039f);
-        initColour(&D_004D5700, 1.0f, 1.0f, 0.799998f, 0.0f);
-        initColour(&D_004D5710, 1.0f, 0.958984f, 0.614379f, 0.0f);
-        initColour(&D_004D5720, 1.0f, 0.928515f, 0.339984f, 0.0f);
-        initColour(&D_004D5730, 1.0f, 0.873825f, 0.249317f, 0.017578f);
-        initColour(&D_004D5740, 1.0f, 0.784374f, 0.061328f, 0.039453f);
-        initColour(&D_004D5750, 1.0f, 0.0f, 1.0f, 0.0f);
-        initColour(&D_004D5760, 1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004A54C0) tAnimID(-1, -1);
+        CFM_SAV_CONSTRUCT(unit25);
+        new (&kAnimIDInvalid_unit25) tAnimID(-1, -1);
     }
 }
 #endif

@@ -33,6 +33,8 @@
 #include "intersect/overlaplist.h"
 #include "placementnew.h"
 #include "units.h"
+#include "util/cfm_sav.h"
+#include "worldpainter/regiontypes.h"
 
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_initLightCache);
@@ -1040,109 +1042,41 @@ extern "C" void* func_002F6B48(void* self, ...)
 INCLUDE_ASM("visualfx/worldlightman", func_002F6B88);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern float cfm_sav_Render_Halo_SUN_kSunColour_21[4];
-extern float cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[4];
-extern float cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_21[4];
-extern float cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_21[4];
-extern float cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_21[4];
-extern float cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_21[4];
-extern float D_004D5810[4];
-extern float D_004D5820[4];
-extern float D_004D5830[4];
-extern float D_004D5840[4];
-extern float D_004D5850[4];
-extern float D_004D5860[4];
-extern float D_004D5870[4];
-extern float D_004D5880[4];
-extern float D_004D5890[4];
-extern float D_004D58A0[4];
-extern float D_004D58B0[4];
-extern float D_004D58C0[4];
-extern float D_004D58D0[4];
-extern float D_004D58E0[4];
-extern float D_004D58F0[4];
-extern float D_004D5900[4];
-extern float D_004D5910[4];
-extern float D_004D5920[4];
-extern float D_004D5930[4];
-extern float D_004D5940[4];
-extern float D_004D5950[4];
-extern float D_004D5960[4];
-extern float D_004D5970[4];
-extern float D_004D5980[4];
-extern float D_004D5990[4];
-extern float D_004D59A0[4];
-extern float D_004D59B0[4];
-extern float D_004D59C0[4];
-extern float D_004D59D0[4];
-extern float D_004D59E0[4];
-extern float D_004D59F0[4];
-extern float D_004D5A00[4];
-extern float D_004D5A10[4];
-extern float D_004D5A20[4];
-extern float D_004D5A30[4];
-extern float D_004D5A40[4];
-extern float D_004D5A50[4];
-extern float D_004D5A60[4];
-extern float D_004D5A70[4];
-extern float D_004D5A80[4];
-extern float D_004D5A90[4];
-extern float D_004D5AA0[4];
-extern float D_004D5AB0[4];
-extern float D_004D5AC0[4];
-extern float D_004D5AD0[4];
-extern float D_004D5AE0[4];
-extern float D_004D5AF0[4];
-extern float D_004D5B00[4];
-extern float D_004D5B10[4];
-extern float D_004D5B20[4];
+CFM_SAV_DECLARE(visualfx)
 extern float cAngerFX_aggression4Colour[4];
 extern float cAngerFX_aggression3Colour[4];
 extern float cAngerFX_aggression2Colour[4];
 extern float cAngerFX_aggressionLowColour[4];
 extern float D_004FAAF0[4];
-extern float ColourScale[4];
+extern tARGB ColourScale;
 extern float D_004FAB10[4];
-extern float D_004FAB20[4];
+extern tARGB kDefaultGroundColour;
 extern float D_004FAB30[4];
-extern float D_004FAB40[4];
+extern tARGB kDefaultLightMapColour;
 extern float D_004FAB50[4];
-extern float D_004FAB60[4];
+extern tARGB kSunColour;
 extern float D_004FAB70[4];
-extern float kLens0Colour[4];
+extern tARGB kLens0Colour;
 extern float D_004FAB90[4];
-extern float kLens1Colour[4];
+extern tARGB kLens1Colour;
 extern float D_004FABB0[4];
-extern float kLens2Colour[4];
+extern tARGB kLens2Colour;
 extern float D_004FABD0[4];
-extern float kLens3Colour[4];
+extern tARGB kLens3Colour;
 extern float D_004FABF0[4];
-extern float kLens4Colour[4];
+extern tARGB kLens4Colour;
 extern float D_004FAC10[4];
-extern float kLens5Colour[4];
+extern tARGB kLens5Colour;
 extern float D_004FAC30[4];
-extern float D_004FAC40[4];
+extern tARGB kLens6Colour;
 extern float D_004FAC50[4];
-extern float D_004FAC60[4];
+extern tARGB kLens7Colour;
 extern float D_004FAC70[4];
-extern float D_004FAC80[4];
-extern int D_004A5530;
-extern int D_004A5538;
-extern int D_004A553C;
-extern int kWPR_MusicTrigger[2];
-extern int kWPR_Mix[2];
-extern int kWPR_Ambience[2];
-extern int kWPR_Speech[2];
-extern int kWPR_Camera[2];
-extern int kWPR_Fog[2];
-extern int kWPR_LightGlow[2];
-extern int kWPR_ScreenTint[2];
-extern int kWPR_SkyBox[2];
-extern int kWPR_Sun[2];
-extern int kWPR_Surface[2];
-extern int kWPR_Lighting[2];
-extern int kWPR_Weather[2];
-extern int kWPR_Danger[2];
+extern tARGB kLens8Colour;
+extern int kAnimIDInvalid_visualfx;
+extern int kNullNameField_visualfx;
+extern int kNullNameField_visualfx_word1;
+WPR_DECLARE(visualfx)
 extern float kBeamPulseRate;
 extern int cRenderStateMan_m_customIrradiance;
 extern int D_004A55B4;
@@ -1186,11 +1120,6 @@ extern tActiveAvalancheNode cAvalanche_m_activeNodesHost[64] __asm__("cAvalanche
 // one past the end of cAvalanche_m_activeNodes[64] (the linker names that address cRenderStateMan_m_state)
 extern sWlFx cRenderStateMan_m_state_end[] __asm__("cRenderStateMan_m_state");
 extern sWlRsm cRenderStateMan_m_state[];
-static inline void initE(int* p, int n)
-{
-    *(char*)p = n;
-    *p = (*p & 0xFF) | (n << 8);
-}
 // Static constructors/destructors of this lump: the colour table, the avalanche particle
 // arrays and fx objects (vertlist, collisionvertlist, cAvalanche_m_activeNodes), the render-state
 // entries (cRenderStateMan_m_state) and the light colour presets.
@@ -1199,12 +1128,13 @@ void sti_002F6B88(int init, int prio) __asm__("func_002F6B88");
  * Runs the static constructors (@p init nonzero) or destructors (@p init 0) of this visual-effects unit's globals.
  *
  * Acts only for @p prio DEFAULT_INIT_PRIORITY (0xFFFF). Construction fills the colour preset table
- * cfm_sav_Render_Halo_SUN_kSunColour_21..cAngerFX_aggressionLowColour (a, r, g, b), sets the region type constants kWPR_MusicTrigger..kWPR_Danger to 0..13,
- * constructs vertlist (2048), collisionvertlist (64) and cAvalanche_m_activeNodes (64, each with a
+ * cfm_sav_*..cAngerFX_aggressionLowColour (a, r, g, b), sets the region type constants kWPR_MusicTrigger..kWPR_Danger
+ * to 0..13, constructs vertlist (2048), collisionvertlist (64) and cAvalanche_m_activeNodes (64, each with a
  * cDynamicColourEmitter at +0xD0), sets kBeamPulseRate to 2 pi, constructs the 8 cRenderStateMan_m_state rows, clears
- * the custom irradiance name cRenderStateMan_m_customIrradiance, copies presets into the colours D_004FAAF0..D_004FAC80
- * and sets kSplashScreenCenter to (320, 240). Destruction runs tActiveAvalancheNode::~tActiveAvalancheNode on the 64
- * active avalanche nodes, last first. func_002F8370 and func_002F8390 call it.
+ * the custom irradiance name cRenderStateMan_m_customIrradiance, copies presets into the colours
+ * D_004FAAF0..kLens8Colour and sets kSplashScreenCenter to (320, 240). Destruction runs
+ * tActiveAvalancheNode::~tActiveAvalancheNode on the 64 active avalanche nodes, last first. func_002F8370 and
+ * func_002F8390 call it.
  *
  * @param init  nonzero to construct, 0 to destroy
  * @param prio  the init priority; only DEFAULT_INIT_PRIORITY does anything
@@ -1213,264 +1143,29 @@ void sti_002F6B88(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY) {
         if (init) {
-            cfm_sav_Render_Halo_SUN_kSunColour_21[0] = 1.0f;
-            cfm_sav_Render_Halo_SUN_kSunColour_21[1] = 1.0f;
-            cfm_sav_Render_Halo_SUN_kSunColour_21[2] = 1.0f;
-            cfm_sav_Render_Halo_SUN_kSunColour_21[3] = 0.5f;
-            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[0] = 0.499868f;
-            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[1] = 1.0f;
-            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[2] = 1.0f;
-            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[3] = 0.0f;
-            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_21[0] = 0.129517f;
-            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_21[1] = 1.0f;
-            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_21[2] = 1.0f;
-            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_21[3] = 0.0f;
-            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_21[0] = 0.224269f;
-            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_21[1] = 0.940231f;
-            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_21[2] = 0.542506f;
-            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_21[3] = 0.000403f;
-            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_21[0] = 0.465208f;
-            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_21[1] = 0.321705f;
-            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_21[2] = 0.994344f;
-            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_21[3] = 0.0f;
-            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_21[0] = 0.177926f;
-            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_21[1] = 1.0f;
-            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_21[2] = 1.0f;
-            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_21[3] = 0.0f;
-            D_004D5810[0] = 0.441174f;
-            D_004D5810[1] = 0.413886f;
-            D_004D5810[2] = 0.321126f;
-            D_004D5810[3] = 0.439824f;
-            D_004D5820[0] = 0.500997f;
-            D_004D5820[1] = 0.248496f;
-            D_004D5820[2] = 1.0f;
-            D_004D5820[3] = 1.0f;
-            D_004D5830[0] = 0.276873f;
-            D_004D5830[1] = 0.639562f;
-            D_004D5830[2] = 0.134239f;
-            D_004D5830[3] = 0.0f;
-            D_004D5840[0] = 0.893644f;
-            D_004D5840[1] = 0.526347f;
-            D_004D5840[2] = 0.505145f;
-            D_004D5840[3] = 0.86873f;
-            D_004D5850[0] = 1.0f;
-            D_004D5850[1] = 1.0f;
-            D_004D5850[2] = 1.0f;
-            D_004D5850[3] = 1.0f;
-            D_004D5860[0] = 1.0f;
-            D_004D5860[1] = 0.0f;
-            D_004D5860[2] = 0.0f;
-            D_004D5860[3] = 0.0f;
-            D_004D5870[0] = 1.0f;
-            D_004D5870[1] = 0.55f;
-            D_004D5870[2] = 0.535f;
-            D_004D5870[3] = 0.55f;
-            D_004D5880[0] = 1.0f;
-            D_004D5880[1] = 1.0f;
-            D_004D5880[2] = 1.0f;
-            D_004D5880[3] = 1.0f;
-            D_004D5890[0] = 1.0f;
-            D_004D5890[1] = 1.0f;
-            D_004D5890[2] = 1.0f;
-            D_004D5890[3] = 1.0f;
-            D_004D58A0[0] = 1.0f;
-            D_004D58A0[1] = 0.0f;
-            D_004D58A0[2] = 0.0f;
-            D_004D58A0[3] = 0.0f;
-            D_004D58B0[0] = 1.0f;
-            D_004D58B0[1] = 0.0f;
-            D_004D58B0[2] = 0.0f;
-            D_004D58B0[3] = 0.0f;
-            D_004D58C0[0] = 1.0f;
-            D_004D58C0[1] = 1.0f;
-            D_004D58C0[2] = 1.0f;
-            D_004D58C0[3] = 1.0f;
-            D_004D58D0[0] = 1.0f;
-            D_004D58D0[1] = 0.5f;
-            D_004D58D0[2] = 1.0f;
-            D_004D58D0[3] = 0.5f;
-            D_004D58E0[0] = 1.0f;
-            D_004D58E0[1] = 0.5f;
-            D_004D58E0[2] = 1.0f;
-            D_004D58E0[3] = 0.5f;
-            D_004D58F0[0] = 1.0f;
-            D_004D58F0[1] = 0.5f;
-            D_004D58F0[2] = 1.0f;
-            D_004D58F0[3] = 0.5f;
-            D_004D5900[0] = 1.0f;
-            D_004D5900[1] = 0.782812f;
-            D_004D5900[2] = 0.061719f;
-            D_004D5900[3] = 0.039844f;
-            D_004D5910[0] = 1.0f;
-            D_004D5910[1] = 1.0f;
-            D_004D5910[2] = 0.798826f;
-            D_004D5910[3] = 0.0f;
-            D_004D5920[0] = 0.988671f;
-            D_004D5920[1] = 0.92305f;
-            D_004D5920[2] = 0.343117f;
-            D_004D5920[3] = 0.0f;
-            D_004D5930[0] = 1.0f;
-            D_004D5930[1] = 1.0f;
-            D_004D5930[2] = 1.0f;
-            D_004D5930[3] = 1.0f;
-            D_004D5940[0] = 1.0f;
-            D_004D5940[1] = 1.0f;
-            D_004D5940[2] = 0.797643f;
-            D_004D5940[3] = 0.0f;
-            D_004D5950[0] = 1.0f;
-            D_004D5950[1] = 0.922267f;
-            D_004D5950[2] = 0.341797f;
-            D_004D5950[3] = 0.0f;
-            D_004D5960[0] = 1.0f;
-            D_004D5960[1] = 0.784764f;
-            D_004D5960[2] = 0.060547f;
-            D_004D5960[3] = 0.040625f;
-            D_004D5970[0] = 1.0f;
-            D_004D5970[1] = 0.8f;
-            D_004D5970[2] = 0.45f;
-            D_004D5970[3] = 1.0f;
-            D_004D5980[0] = 1.0f;
-            D_004D5980[1] = 0.328126f;
-            D_004D5980[2] = 1.0f;
-            D_004D5980[3] = 0.353906f;
-            D_004D5990[0] = 1.0f;
-            D_004D5990[1] = 1.0f;
-            D_004D5990[2] = 1.0f;
-            D_004D5990[3] = 1.0f;
-            D_004D59A0[0] = 1.0f;
-            D_004D59A0[1] = 1.0f;
-            D_004D59A0[2] = 1.0f;
-            D_004D59A0[3] = 1.0f;
-            D_004D59B0[0] = 1.0f;
-            D_004D59B0[1] = 0.861329f;
-            D_004D59B0[2] = 0.381248f;
-            D_004D59B0[3] = 0.0f;
-            D_004D59C0[0] = 1.0f;
-            D_004D59C0[1] = 1.0f;
-            D_004D59C0[2] = 1.0f;
-            D_004D59C0[3] = 1.0f;
-            D_004D59D0[0] = 1.0f;
-            D_004D59D0[1] = 0.324438f;
-            D_004D59D0[2] = 1.0f;
-            D_004D59D0[3] = 0.0f;
-            D_004D59E0[0] = 1.0f;
-            D_004D59E0[1] = 1.0f;
-            D_004D59E0[2] = 1.0f;
-            D_004D59E0[3] = 1.0f;
-            D_004D59F0[0] = 1.0f;
-            D_004D59F0[1] = 1.0f;
-            D_004D59F0[2] = 0.0f;
-            D_004D59F0[3] = 0.0f;
-            D_004D5A00[0] = 0.700706f;
-            D_004D5A00[1] = 0.0f;
-            D_004D5A00[2] = 0.0f;
-            D_004D5A00[3] = 0.0f;
-            D_004D5A10[0] = 1.0f;
-            D_004D5A10[1] = 0.782853f;
-            D_004D5A10[2] = 0.061406f;
-            D_004D5A10[3] = 0.041463f;
-            D_004D5A20[0] = 1.0f;
-            D_004D5A20[1] = 0.324876f;
-            D_004D5A20[2] = 1.0f;
-            D_004D5A20[3] = 0.352801f;
-            D_004D5A30[0] = 1.0f;
-            D_004D5A30[1] = 1.0f;
-            D_004D5A30[2] = 0.797736f;
-            D_004D5A30[3] = 0.0f;
-            D_004D5A40[0] = 1.0f;
-            D_004D5A40[1] = 0.493749f;
-            D_004D5A40[2] = 1.0f;
-            D_004D5A40[3] = 0.491797f;
-            D_004D5A50[0] = 1.0f;
-            D_004D5A50[1] = 1.0f;
-            D_004D5A50[2] = 1.0f;
-            D_004D5A50[3] = 1.0f;
-            D_004D5A60[0] = 1.0f;
-            D_004D5A60[1] = 0.8f;
-            D_004D5A60[2] = 1.0f;
-            D_004D5A60[3] = 0.8f;
-            D_004D5A70[0] = 1.0f;
-            D_004D5A70[1] = 1.0f;
-            D_004D5A70[2] = 0.0f;
-            D_004D5A70[3] = 0.0f;
-            D_004D5A80[0] = 1.0f;
-            D_004D5A80[1] = 1.0f;
-            D_004D5A80[2] = 0.0f;
-            D_004D5A80[3] = 0.0f;
-            D_004D5A90[0] = 1.0f;
-            D_004D5A90[1] = 1.0f;
-            D_004D5A90[2] = 0.0f;
-            D_004D5A90[3] = 0.0f;
-            D_004D5AA0[0] = 1.0f;
-            D_004D5AA0[1] = 0.327342f;
-            D_004D5AA0[2] = 1.0f;
-            D_004D5AA0[3] = 0.353905f;
-            D_004D5AB0[0] = 1.0f;
-            D_004D5AB0[1] = 1.0f;
-            D_004D5AB0[2] = 0.061f;
-            D_004D5AB0[3] = 0.039f;
-            D_004D5AC0[0] = 1.0f;
-            D_004D5AC0[1] = 1.0f;
-            D_004D5AC0[2] = 0.799998f;
-            D_004D5AC0[3] = 0.0f;
-            D_004D5AD0[0] = 1.0f;
-            D_004D5AD0[1] = 0.958984f;
-            D_004D5AD0[2] = 0.614379f;
-            D_004D5AD0[3] = 0.0f;
-            D_004D5AE0[0] = 1.0f;
-            D_004D5AE0[1] = 0.928515f;
-            D_004D5AE0[2] = 0.339984f;
-            D_004D5AE0[3] = 0.0f;
-            D_004D5AF0[0] = 1.0f;
-            D_004D5AF0[1] = 0.873825f;
-            D_004D5AF0[2] = 0.249317f;
-            D_004D5AF0[3] = 0.017578f;
-            D_004D5B00[0] = 1.0f;
-            D_004D5B00[1] = 0.784374f;
-            D_004D5B00[2] = 0.061328f;
-            D_004D5B00[3] = 0.039453f;
-            D_004D5B10[0] = 1.0f;
-            D_004D5B10[1] = 0.0f;
-            D_004D5B10[2] = 1.0f;
-            D_004D5B10[3] = 0.0f;
-            D_004D5B20[0] = 1.0f;
-            D_004D5B20[1] = 1.0f;
-            D_004D5B20[2] = 0.0f;
-            D_004D5B20[3] = 0.0f;
-            *(char*)&D_004A5530 = -1;
-            D_004A5530 = (D_004A5530 & 0xFF) | 0xFFFFFF00u;
+            CFM_SAV_CONSTRUCT(visualfx);
+            *(char*)&kAnimIDInvalid_visualfx = -1;
+            kAnimIDInvalid_visualfx = (kAnimIDInvalid_visualfx & 0xFF) | 0xFFFFFF00u;
             cAngerFX_aggression4Colour[0] = 1.0f;
             cAngerFX_aggression4Colour[1] = 1.0f;
-            cAngerFX_aggression4Colour[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[3];
-            cAngerFX_aggression4Colour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[3];
+            // LENS0's .B is 0.0f; a plain 0.0f here compiles differently
+            cAngerFX_aggression4Colour[2] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_visualfx.B;
+            cAngerFX_aggression4Colour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_visualfx.B;
             cAngerFX_aggression3Colour[0] = 1.0f;
             cAngerFX_aggression3Colour[1] = 1.0f;
             cAngerFX_aggression3Colour[2] = 0.5f;
-            cAngerFX_aggression3Colour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[3];
+            cAngerFX_aggression3Colour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_visualfx.B;
             cAngerFX_aggression2Colour[0] = 1.0f;
             cAngerFX_aggression2Colour[1] = 1.0f;
             cAngerFX_aggression2Colour[2] = 1.0f;
-            cAngerFX_aggression2Colour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[3];
+            cAngerFX_aggression2Colour[3] = cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_visualfx.B;
             cAngerFX_aggressionLowColour[0] = 1.0f;
             cAngerFX_aggressionLowColour[1] = 1.0f;
             cAngerFX_aggressionLowColour[2] = 1.0f;
             cAngerFX_aggressionLowColour[3] = 1.0f;
-            D_004A553C = 0;
-            D_004A5538 = 0;
-            initE(kWPR_MusicTrigger, 0);
-            initE(kWPR_Mix, 1);
-            initE(kWPR_Ambience, 2);
-            initE(kWPR_Speech, 3);
-            initE(kWPR_Camera, 4);
-            initE(kWPR_Fog, 5);
-            initE(kWPR_LightGlow, 6);
-            initE(kWPR_ScreenTint, 7);
-            initE(kWPR_SkyBox, 8);
-            initE(kWPR_Sun, 9);
-            initE(kWPR_Surface, 10);
-            initE(kWPR_Lighting, 11);
-            initE(kWPR_Weather, 12);
-            initE(kWPR_Danger, 13);
+            kNullNameField_visualfx_word1 = 0;
+            kNullNameField_visualfx = 0;
+            WPR_CONSTRUCT(visualfx);
             new (vertlist) sWlAvElem[2048];
             new (collisionvertlist) sWlAvElem[64];
 #if RETAIL_VTABLES
@@ -1488,66 +1183,66 @@ void sti_002F6B88(int init, int prio)
             D_004FAAF0[1] = 0.55f;
             D_004FAAF0[2] = 0.535f;
             D_004FAAF0[3] = 0.55f;
-            __builtin_memcpy(ColourScale, D_004D5870, 16);
+            new (&ColourScale) tARGB(cfm_sav_Render_VisualFX_RenderState_ColourScale_visualfx);
             D_004FAB10[0] = 1.0f;
             D_004FAB10[1] = 1.0f;
             D_004FAB10[2] = 1.0f;
             D_004FAB10[3] = 1.0f;
-            __builtin_memcpy(D_004FAB20, D_004D5880, 16);
+            new (&kDefaultGroundColour) tARGB(cfm_sav_Render_VisualFX_RenderState_kDefaultGroundColour_visualfx);
             D_004FAB30[0] = 1.0f;
             D_004FAB30[1] = 1.0f;
             D_004FAB30[2] = 1.0f;
             D_004FAB30[3] = 1.0f;
-            __builtin_memcpy(D_004FAB40, D_004D5890, 16);
+            new (&kDefaultLightMapColour) tARGB(cfm_sav_Render_VisualFX_RenderState_kDefaultLightMapColour_visualfx);
             kSplashScreenCenter.x = 320.0f;
             kSplashScreenCenter.y = 240.0f;
             setCol(D_004FAB50, 1.0f, sWlV3(1.0f, 1.0f, 0.5f));
-            __builtin_memcpy(D_004FAB60, cfm_sav_Render_Halo_SUN_kSunColour_21, 16);
+            new (&kSunColour) tARGB(cfm_sav_Render_Halo_SUN_kSunColour_visualfx);
             D_004FAB70[0] = 1.0f;
             D_004FAB70[1] = 1.0f;
             D_004FAB70[2] = 1.0f;
             D_004FAB70[3] = 0.0f;
-            __builtin_memcpy(kLens0Colour, cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21, 16);
+            new (&kLens0Colour) tARGB(cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_visualfx);
             D_004FAB90[0] = 1.0f;
             D_004FAB90[1] = 1.0f;
             D_004FAB90[2] = 1.0f;
             D_004FAB90[3] = 0.0f;
-            __builtin_memcpy(kLens1Colour, cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_21, 16);
+            new (&kLens1Colour) tARGB(cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_visualfx);
             D_004FABB0[0] = 1.0f;
             D_004FABB0[1] = 1.0f;
             D_004FABB0[2] = 1.0f;
             D_004FABB0[3] = 0.0f;
-            __builtin_memcpy(kLens2Colour, cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_21, 16);
+            new (&kLens2Colour) tARGB(cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_visualfx);
             D_004FABD0[0] = 1.0f;
             D_004FABD0[1] = 1.0f;
             D_004FABD0[2] = 1.0f;
             D_004FABD0[3] = 0.0f;
-            __builtin_memcpy(kLens3Colour, cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_21, 16);
+            new (&kLens3Colour) tARGB(cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_visualfx);
             D_004FABF0[0] = 1.0f;
             D_004FABF0[1] = 1.0f;
             D_004FABF0[2] = 1.0f;
             D_004FABF0[3] = 0.0f;
-            __builtin_memcpy(kLens4Colour, cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_21, 16);
+            new (&kLens4Colour) tARGB(cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_visualfx);
             D_004FAC10[0] = 1.0f;
             D_004FAC10[1] = 1.0f;
             D_004FAC10[2] = 1.0f;
             D_004FAC10[3] = 0.0f;
-            __builtin_memcpy(kLens5Colour, D_004D5810, 16);
+            new (&kLens5Colour) tARGB(cfm_sav_Render_Halo_SUN_LENS5_kLens5Colour_visualfx);
             D_004FAC30[0] = 1.0f;
             D_004FAC30[1] = 1.0f;
             D_004FAC30[2] = 1.0f;
             D_004FAC30[3] = 0.0f;
-            __builtin_memcpy(D_004FAC40, D_004D5820, 16);
+            new (&kLens6Colour) tARGB(cfm_sav_Render_Halo_SUN_LENS6_kLens6Colour_visualfx);
             D_004FAC50[0] = 1.0f;
             D_004FAC50[1] = 1.0f;
             D_004FAC50[2] = 1.0f;
             D_004FAC50[3] = 0.0f;
-            __builtin_memcpy(D_004FAC60, D_004D5830, 16);
+            new (&kLens7Colour) tARGB(cfm_sav_Render_Halo_SUN_LENS7_kLens7Colour_visualfx);
             D_004FAC70[0] = 1.0f;
             D_004FAC70[1] = 1.0f;
             D_004FAC70[2] = 1.0f;
             D_004FAC70[3] = 0.0f;
-            __builtin_memcpy(D_004FAC80, D_004D5840, 16);
+            new (&kLens8Colour) tARGB(cfm_sav_Render_Halo_SUN_LENS8_kLens8Colour_visualfx);
         } else {
 #if RETAIL_VTABLES
             if (cAvalanche_m_activeNodes != 0) {
@@ -3980,74 +3675,14 @@ extern "C" void* func_002F9000(void* self, ...)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", func_002F9040);
 #ifdef SKIP_ASM
-struct sColor_2F9040 {
-    float r, g, b, a;
-    sColor_2F9040(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
-};
-
-extern sColor_2F9040 cfm_sav_Render_Halo_SUN_kSunColour_22;
-extern sColor_2F9040 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_22;
-extern sColor_2F9040 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_22;
-extern sColor_2F9040 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_22;
-extern sColor_2F9040 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_22;
-extern sColor_2F9040 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_22;
-extern sColor_2F9040 D_004FACF0;
-extern sColor_2F9040 D_004FAD00;
-extern sColor_2F9040 D_004FAD10;
-extern sColor_2F9040 D_004FAD20;
-extern sColor_2F9040 D_004FAD30;
-extern sColor_2F9040 D_004FAD40;
-extern sColor_2F9040 D_004FAD50;
-extern sColor_2F9040 D_004FAD60;
-extern sColor_2F9040 D_004FAD70;
-extern sColor_2F9040 D_004FAD80;
-extern sColor_2F9040 D_004FAD90;
-extern sColor_2F9040 D_004FADA0;
-extern sColor_2F9040 D_004FADB0;
-extern sColor_2F9040 D_004FADC0;
-extern sColor_2F9040 D_004FADD0;
-extern sColor_2F9040 D_004FADE0;
-extern sColor_2F9040 D_004FADF0;
-extern sColor_2F9040 D_004FAE00;
-extern sColor_2F9040 D_004FAE10;
-extern sColor_2F9040 D_004FAE20;
-extern sColor_2F9040 D_004FAE30;
-extern sColor_2F9040 D_004FAE40;
-extern sColor_2F9040 D_004FAE50;
-extern sColor_2F9040 D_004FAE60;
-extern sColor_2F9040 D_004FAE70;
-extern sColor_2F9040 D_004FAE80;
-extern sColor_2F9040 D_004FAE90;
-extern sColor_2F9040 D_004FAEA0;
-extern sColor_2F9040 D_004FAEB0;
-extern sColor_2F9040 D_004FAEC0;
-extern sColor_2F9040 D_004FAED0;
-extern sColor_2F9040 D_004FAEE0;
-extern sColor_2F9040 D_004FAEF0;
-extern sColor_2F9040 D_004FAF00;
-extern sColor_2F9040 D_004FAF10;
-extern sColor_2F9040 D_004FAF20;
-extern sColor_2F9040 D_004FAF30;
-extern sColor_2F9040 D_004FAF40;
-extern sColor_2F9040 D_004FAF50;
-extern sColor_2F9040 D_004FAF60;
-extern sColor_2F9040 D_004FAF70;
-extern sColor_2F9040 D_004FAF80;
-extern sColor_2F9040 D_004FAF90;
-extern sColor_2F9040 D_004FAFA0;
-extern sColor_2F9040 D_004FAFB0;
-extern sColor_2F9040 D_004FAFC0;
-extern sColor_2F9040 D_004FAFD0;
-extern sColor_2F9040 D_004FAFE0;
-extern sColor_2F9040 D_004FAFF0;
-extern sColor_2F9040 D_004FB000;
+CFM_SAV_DECLARE(emitters0to9)
 
 
 /**
- * Runs the static constructors of a second copy of the visual-effects colour presets (cfm_sav_Render_Halo_SUN_kSunColour_22..D_004FB000).
+ * Runs the static constructors of a second copy of the visual-effects colour presets (cfm_sav_*).
  *
  * Acts only for @p priority DEFAULT_INIT_PRIORITY with @p initialize set: builds the 56 (a, r, g, b) colours, the same
- * presets func_002F6B88 writes to cfm_sav_Render_Halo_SUN_kSunColour_21 onward. func_002F9818__FPv calls it.
+ * presets func_002F6B88 writes to cfm_sav_* onward. func_002F9818__FPv calls it.
  *
  * @param initialize  nonzero to construct; 0 does nothing
  * @param priority  the init priority; only DEFAULT_INIT_PRIORITY does anything
@@ -4055,62 +3690,7 @@ extern sColor_2F9040 D_004FB000;
 extern "C" void func_002F9040(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&cfm_sav_Render_Halo_SUN_kSunColour_22) sColor_2F9040(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_22) sColor_2F9040(0.499868f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_22) sColor_2F9040(0.129517f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_22) sColor_2F9040(0.224269f, 0.940231f, 0.542506f, 0.000403f);
-        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_22) sColor_2F9040(0.465208f, 0.321705f, 0.994344f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_22) sColor_2F9040(0.177926f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FACF0) sColor_2F9040(0.441174f, 0.413886f, 0.321126f, 0.439824f);
-        new (&D_004FAD00) sColor_2F9040(0.500997f, 0.248496f, 1.0f, 1.0f);
-        new (&D_004FAD10) sColor_2F9040(0.276873f, 0.639562f, 0.134239f, 0.0f);
-        new (&D_004FAD20) sColor_2F9040(0.893644f, 0.526347f, 0.505145f, 0.86873f);
-        new (&D_004FAD30) sColor_2F9040(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FAD40) sColor_2F9040(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FAD50) sColor_2F9040(1.0f, 0.55f, 0.535f, 0.55f);
-        new (&D_004FAD60) sColor_2F9040(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FAD70) sColor_2F9040(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FAD80) sColor_2F9040(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FAD90) sColor_2F9040(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FADA0) sColor_2F9040(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FADB0) sColor_2F9040(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004FADC0) sColor_2F9040(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004FADD0) sColor_2F9040(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004FADE0) sColor_2F9040(1.0f, 0.782812f, 0.061719f, 0.039844f);
-        new (&D_004FADF0) sColor_2F9040(1.0f, 1.0f, 0.798826f, 0.0f);
-        new (&D_004FAE00) sColor_2F9040(0.988671f, 0.92305f, 0.343117f, 0.0f);
-        new (&D_004FAE10) sColor_2F9040(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FAE20) sColor_2F9040(1.0f, 1.0f, 0.797643f, 0.0f);
-        new (&D_004FAE30) sColor_2F9040(1.0f, 0.922267f, 0.341797f, 0.0f);
-        new (&D_004FAE40) sColor_2F9040(1.0f, 0.784764f, 0.060547f, 0.040625f);
-        new (&D_004FAE50) sColor_2F9040(1.0f, 0.8f, 0.45f, 1.0f);
-        new (&D_004FAE60) sColor_2F9040(1.0f, 0.328126f, 1.0f, 0.353906f);
-        new (&D_004FAE70) sColor_2F9040(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FAE80) sColor_2F9040(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FAE90) sColor_2F9040(1.0f, 0.861329f, 0.381248f, 0.0f);
-        new (&D_004FAEA0) sColor_2F9040(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FAEB0) sColor_2F9040(1.0f, 0.324438f, 1.0f, 0.0f);
-        new (&D_004FAEC0) sColor_2F9040(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FAED0) sColor_2F9040(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FAEE0) sColor_2F9040(0.700706f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FAEF0) sColor_2F9040(1.0f, 0.782853f, 0.061406f, 0.041463f);
-        new (&D_004FAF00) sColor_2F9040(1.0f, 0.324876f, 1.0f, 0.352801f);
-        new (&D_004FAF10) sColor_2F9040(1.0f, 1.0f, 0.797736f, 0.0f);
-        new (&D_004FAF20) sColor_2F9040(1.0f, 0.493749f, 1.0f, 0.491797f);
-        new (&D_004FAF30) sColor_2F9040(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FAF40) sColor_2F9040(1.0f, 0.8f, 1.0f, 0.8f);
-        new (&D_004FAF50) sColor_2F9040(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FAF60) sColor_2F9040(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FAF70) sColor_2F9040(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FAF80) sColor_2F9040(1.0f, 0.327342f, 1.0f, 0.353905f);
-        new (&D_004FAF90) sColor_2F9040(1.0f, 1.0f, 0.061f, 0.039f);
-        new (&D_004FAFA0) sColor_2F9040(1.0f, 1.0f, 0.799998f, 0.0f);
-        new (&D_004FAFB0) sColor_2F9040(1.0f, 0.958984f, 0.614379f, 0.0f);
-        new (&D_004FAFC0) sColor_2F9040(1.0f, 0.928515f, 0.339984f, 0.0f);
-        new (&D_004FAFD0) sColor_2F9040(1.0f, 0.873825f, 0.249317f, 0.017578f);
-        new (&D_004FAFE0) sColor_2F9040(1.0f, 0.784374f, 0.061328f, 0.039453f);
-        new (&D_004FAFF0) sColor_2F9040(1.0f, 0.0f, 1.0f, 0.0f);
-        new (&D_004FB000) sColor_2F9040(1.0f, 1.0f, 0.0f, 0.0f);
+        CFM_SAV_CONSTRUCT(emitters0to9);
     }
 }
 #endif
@@ -4859,71 +4439,11 @@ extern "C" void* func_002FA600(void* self, ...)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", func_002FA640);
 #ifdef SKIP_ASM
-struct sColor_2FA640 {
-    float r, g, b, a;
-    sColor_2FA640(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
-};
-
-extern sColor_2FA640 cfm_sav_Render_Halo_SUN_kSunColour_23;
-extern sColor_2FA640 cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_23;
-extern sColor_2FA640 cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_23;
-extern sColor_2FA640 cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_23;
-extern sColor_2FA640 cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_23;
-extern sColor_2FA640 cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_23;
-extern sColor_2FA640 D_004FB070;
-extern sColor_2FA640 D_004FB080;
-extern sColor_2FA640 D_004FB090;
-extern sColor_2FA640 D_004FB0A0;
-extern sColor_2FA640 D_004FB0B0;
-extern sColor_2FA640 D_004FB0C0;
-extern sColor_2FA640 D_004FB0D0;
-extern sColor_2FA640 D_004FB0E0;
-extern sColor_2FA640 D_004FB0F0;
-extern sColor_2FA640 D_004FB100;
-extern sColor_2FA640 D_004FB110;
-extern sColor_2FA640 D_004FB120;
-extern sColor_2FA640 D_004FB130;
-extern sColor_2FA640 D_004FB140;
-extern sColor_2FA640 D_004FB150;
-extern sColor_2FA640 D_004FB160;
-extern sColor_2FA640 D_004FB170;
-extern sColor_2FA640 D_004FB180;
-extern sColor_2FA640 D_004FB190;
-extern sColor_2FA640 D_004FB1A0;
-extern sColor_2FA640 D_004FB1B0;
-extern sColor_2FA640 D_004FB1C0;
-extern sColor_2FA640 D_004FB1D0;
-extern sColor_2FA640 D_004FB1E0;
-extern sColor_2FA640 D_004FB1F0;
-extern sColor_2FA640 D_004FB200;
-extern sColor_2FA640 D_004FB210;
-extern sColor_2FA640 D_004FB220;
-extern sColor_2FA640 D_004FB230;
-extern sColor_2FA640 D_004FB240;
-extern sColor_2FA640 D_004FB250;
-extern sColor_2FA640 D_004FB260;
-extern sColor_2FA640 D_004FB270;
-extern sColor_2FA640 D_004FB280;
-extern sColor_2FA640 D_004FB290;
-extern sColor_2FA640 D_004FB2A0;
-extern sColor_2FA640 D_004FB2B0;
-extern sColor_2FA640 D_004FB2C0;
-extern sColor_2FA640 D_004FB2D0;
-extern sColor_2FA640 D_004FB2E0;
-extern sColor_2FA640 D_004FB2F0;
-extern sColor_2FA640 D_004FB300;
-extern sColor_2FA640 D_004FB310;
-extern sColor_2FA640 D_004FB320;
-extern sColor_2FA640 D_004FB330;
-extern sColor_2FA640 D_004FB340;
-extern sColor_2FA640 D_004FB350;
-extern sColor_2FA640 D_004FB360;
-extern sColor_2FA640 D_004FB370;
-extern sColor_2FA640 D_004FB380;
+CFM_SAV_DECLARE(emitters10to19)
 
 
 /**
- * Runs the static constructors of a third copy of the visual-effects colour presets (56 colours from cfm_sav_Render_Halo_SUN_kSunColour_23).
+ * Runs the static constructors of a third copy of the visual-effects colour presets (56 colours from cfm_sav_*).
  *
  * Acts only for @p priority DEFAULT_INIT_PRIORITY with @p initialize set; the same presets as func_002F9040.
  * func_002FAE18__FPv calls it.
@@ -4934,62 +4454,7 @@ extern sColor_2FA640 D_004FB380;
 extern "C" void func_002FA640(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
-        new (&cfm_sav_Render_Halo_SUN_kSunColour_23) sColor_2FA640(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_23) sColor_2FA640(0.499868f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_23) sColor_2FA640(0.129517f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_23) sColor_2FA640(0.224269f, 0.940231f, 0.542506f, 0.000403f);
-        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_23) sColor_2FA640(0.465208f, 0.321705f, 0.994344f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_23) sColor_2FA640(0.177926f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FB070) sColor_2FA640(0.441174f, 0.413886f, 0.321126f, 0.439824f);
-        new (&D_004FB080) sColor_2FA640(0.500997f, 0.248496f, 1.0f, 1.0f);
-        new (&D_004FB090) sColor_2FA640(0.276873f, 0.639562f, 0.134239f, 0.0f);
-        new (&D_004FB0A0) sColor_2FA640(0.893644f, 0.526347f, 0.505145f, 0.86873f);
-        new (&D_004FB0B0) sColor_2FA640(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FB0C0) sColor_2FA640(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FB0D0) sColor_2FA640(1.0f, 0.55f, 0.535f, 0.55f);
-        new (&D_004FB0E0) sColor_2FA640(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FB0F0) sColor_2FA640(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FB100) sColor_2FA640(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FB110) sColor_2FA640(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FB120) sColor_2FA640(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FB130) sColor_2FA640(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004FB140) sColor_2FA640(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004FB150) sColor_2FA640(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004FB160) sColor_2FA640(1.0f, 0.782812f, 0.061719f, 0.039844f);
-        new (&D_004FB170) sColor_2FA640(1.0f, 1.0f, 0.798826f, 0.0f);
-        new (&D_004FB180) sColor_2FA640(0.988671f, 0.92305f, 0.343117f, 0.0f);
-        new (&D_004FB190) sColor_2FA640(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FB1A0) sColor_2FA640(1.0f, 1.0f, 0.797643f, 0.0f);
-        new (&D_004FB1B0) sColor_2FA640(1.0f, 0.922267f, 0.341797f, 0.0f);
-        new (&D_004FB1C0) sColor_2FA640(1.0f, 0.784764f, 0.060547f, 0.040625f);
-        new (&D_004FB1D0) sColor_2FA640(1.0f, 0.8f, 0.45f, 1.0f);
-        new (&D_004FB1E0) sColor_2FA640(1.0f, 0.328126f, 1.0f, 0.353906f);
-        new (&D_004FB1F0) sColor_2FA640(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FB200) sColor_2FA640(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FB210) sColor_2FA640(1.0f, 0.861329f, 0.381248f, 0.0f);
-        new (&D_004FB220) sColor_2FA640(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FB230) sColor_2FA640(1.0f, 0.324438f, 1.0f, 0.0f);
-        new (&D_004FB240) sColor_2FA640(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FB250) sColor_2FA640(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FB260) sColor_2FA640(0.700706f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FB270) sColor_2FA640(1.0f, 0.782853f, 0.061406f, 0.041463f);
-        new (&D_004FB280) sColor_2FA640(1.0f, 0.324876f, 1.0f, 0.352801f);
-        new (&D_004FB290) sColor_2FA640(1.0f, 1.0f, 0.797736f, 0.0f);
-        new (&D_004FB2A0) sColor_2FA640(1.0f, 0.493749f, 1.0f, 0.491797f);
-        new (&D_004FB2B0) sColor_2FA640(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FB2C0) sColor_2FA640(1.0f, 0.8f, 1.0f, 0.8f);
-        new (&D_004FB2D0) sColor_2FA640(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FB2E0) sColor_2FA640(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FB2F0) sColor_2FA640(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FB300) sColor_2FA640(1.0f, 0.327342f, 1.0f, 0.353905f);
-        new (&D_004FB310) sColor_2FA640(1.0f, 1.0f, 0.061f, 0.039f);
-        new (&D_004FB320) sColor_2FA640(1.0f, 1.0f, 0.799998f, 0.0f);
-        new (&D_004FB330) sColor_2FA640(1.0f, 0.958984f, 0.614379f, 0.0f);
-        new (&D_004FB340) sColor_2FA640(1.0f, 0.928515f, 0.339984f, 0.0f);
-        new (&D_004FB350) sColor_2FA640(1.0f, 0.873825f, 0.249317f, 0.017578f);
-        new (&D_004FB360) sColor_2FA640(1.0f, 0.784374f, 0.061328f, 0.039453f);
-        new (&D_004FB370) sColor_2FA640(1.0f, 0.0f, 1.0f, 0.0f);
-        new (&D_004FB380) sColor_2FA640(1.0f, 1.0f, 0.0f, 0.0f);
+        CFM_SAV_CONSTRUCT(emitters10to19);
     }
 }
 #endif

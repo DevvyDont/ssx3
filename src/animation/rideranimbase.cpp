@@ -721,7 +721,7 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getAIAnimFrame);
 extern "C" int cRiderAnimBase_onInput(cRiderAnimBase* self, cAnimSequencer* seq, int anim, int a3, int a4, int a5, float blend);
 extern "C" void cAnimSequence_setSubAnimTime(void* node, int i, float t);
 extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
-extern int kAnimIDInvalid;
+extern int kAnimIDInvalid_animation;
 
 
 
@@ -746,7 +746,7 @@ tAnimBlendFrame cRiderAnimBase::getAIAnimFrame(int anim, int animid, float start
     tAnimBlendFrame states[0x40];
     cAnimSequencer seq;
     seq.init();
-    if (animid == kAnimIDInvalid)
+    if (animid == kAnimIDInvalid_animation)
     {
         // GameAnimMap + gad, not GameAnimMap[gad]: the subscript puts the base first in the addu (retail: index
         // first).

@@ -31,13 +31,9 @@
 //
 // Statics (not declared here: the .cpp files declare these D_ symbols with differing types):
 //   cWorldPainterQuery::m_queryListStart = cWorldPainterQuery_m_queryListStart ([O] static member; [U] ctor, dtor, reset);
-//   kNullNameField (static const tWPNameField, a copy per translation unit: kNullNameField_2 worldpainterlayer,
-//   kNullNameField_3 worldpainterman, kNullNameField worldpainterquery; [O] On Tour globals; [R] the static initializers zero
-//   it, the Lighting ctor/setDefaults copy it into the names);
-//   kWPR_MusicTrigger..kWPR_Danger (static const tWorldPainterRegionType(n, n), n = 0..13, a copy per translation
-//   unit, 8 bytes apart: kWPR_MusicTrigger_3.. worldpainterlayer, kWPR_MusicTrigger_4.. worldpainterman, D_004A53D8.. worldpainterquery,
-//   and the visualfx copy named kWPR_MusicTrigger..kWPR_Danger at 0x4A5540 (worldlightman's static initializer
-//   func_002F6B88 fills it; lensfx's cRenderStateMan_init reads it); [O] On Tour globals kWPR_*).
+//   kNullNameField (static const tWPNameField, a copy per translation unit, kNullNameField_<unit>; [O] On Tour
+//   globals; [R] the static initializers zero it, the Lighting ctor/setDefaults copy it into the names);
+//   kWPR_MusicTrigger..kWPR_Danger (worldpainter/regiontypes.h: a copy per translation unit, kWPR_<name>_<unit>).
 //
 // A FLAT layout, like main/game.h. Evidence tags:
 //   [R] retail's constructors (cWorldPainterQuery_cWorldPainterQuery, tWPInGameData_MusicTrigger_tWPInGameData_MusicTrigger ... tWPInGameData_Danger_tWPInGameData_Danger for the
@@ -48,36 +44,11 @@
 
 #include "layout.h"
 #include "vtable.h"
+#include "worldpainter/regiontypes.h"
 
 struct cWorldPainterLayer;
 struct cReplayFramePtr;
 struct tWPRegion;
-
-// Which painted resource a query reads: m_layer picks the section's layer slot, m_id must equal the region's
-// m_iRegionType and picks the tWPInGameData_<X> (0 MusicTrigger, 1 Mix, 2 Ambience, 3 Speech, 4 Camera, 5 Fog,
-// 6 LightGlow, 7 ScreenTint, 8 SkyBox, 9 Sun, 10 Surface, 11 Lighting, 12 Weather, 13 Danger). Bit fields: no
-// CHECK_OFFSET; the word is at offset 0.
-// The region type ids (tWorldPainterRegionType::m_id; names ours, after On Tour's constants kWPR_<X>). [O] On Tour's
-// kWPR_MusicTrigger .. kWPR_Danger are tWorldPainterRegionType(n, n), n = 0..13 in this order; [U] the
-// cWorldPainterQuery ctor creates the tWPInGameData_<X> of the same name for each id.
-enum eWPRegionId {
-    kWPRID_MusicTrigger = 0, kWPRID_Mix = 1, kWPRID_Ambience = 2, kWPRID_Speech = 3, kWPRID_Camera = 4,
-    kWPRID_Fog = 5, kWPRID_LightGlow = 6, kWPRID_ScreenTint = 7, kWPRID_SkyBox = 8, kWPRID_Sun = 9,
-    kWPRID_Surface = 10, kWPRID_Lighting = 11, kWPRID_Weather = 12, kWPRID_Danger = 13
-};
-
-struct tWorldPainterRegionType {
-    unsigned int m_layer : 8;       // bits 0-7 [O]; [R] the ctor stores the low byte (sb); [U] queryPosition indexes
-                                    //       the header's layer slots with it (lbu)
-    unsigned int m_id : 24;         // bits 8-31 [O]; [R] the ctor switches on it (>> 8); [U] compared with m_iRegionType
-#ifdef __cplusplus
-    // [O] tWorldPainterRegionType(unsigned int layer, unsigned int id); [R] every unit's static init builds the 14
-    // constants kWPR_MusicTrigger .. kWPR_Danger as (n, n), n = 0..13 (views sFlags_2C0B70, sSlot_18E8, sSlot_3E60).
-    tWorldPainterRegionType(unsigned int layer, unsigned int id) { m_layer = layer; m_id = id; }
-#endif
-};
-
-CHECK_SIZE(tWorldPainterRegionType, 0x4);
 
 // A painted name (irradiance map names of tWPInGameData_Lighting). On Tour: one member m_nameId of an 8-byte union
 // type (DWARF name lost); retail copies it with 8-byte moves and compares it as two words (tWPNameField_operatorNotEqual).

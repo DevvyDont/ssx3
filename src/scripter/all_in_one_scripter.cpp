@@ -13,15 +13,12 @@
 #include "scripter/scriptobjcamera.h"
 #include "scripter/ssxscriptengine.h"
 #include "placementnew.h"
+#include "util/cfm_sav.h"
+#include "worldpainter/regiontypes.h"
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", __sti__all_in_one_scripter_cpp);
 #ifdef SKIP_ASM
-
-struct sV4_3E60 {
-    float x, y, z, w;
-    sV4_3E60(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
 
 struct sSlot_3E60 {
     unsigned a : 8;
@@ -32,17 +29,18 @@ struct sSlot_3E60 {
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
-extern char cfm_sav_Render_Halo_SUN_kSunColour_18[], cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_18[], cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_18[], cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_18[], cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_18[], D_004D37E8[], D_004D37F8[], D_004D3808[], D_004D3818[], D_004D3828[], D_004D3838[], D_004D3848[], D_004D3858[], D_004D3868[], D_004D3878[], D_004D3888[], D_004D3898[], D_004D38A8[], D_004D38B8[], D_004D38C8[], D_004D38D8[], D_004D38E8[], D_004D38F8[], D_004D3908[], D_004D3918[], D_004D3928[], D_004D3938[], D_004D3948[], D_004D3958[], D_004D3968[], D_004D3978[], D_004D3988[], D_004D3998[], D_004D39A8[], D_004D39B8[], D_004D39C8[], D_004D39D8[], D_004D39E8[], D_004D39F8[], D_004D3A08[], D_004D3A18[], D_004D3A28[], D_004D3A38[], D_004D3A48[], D_004D3A58[], D_004D3A68[], D_004D3A78[], D_004D3A88[], D_004D3A98[], D_004D3AA8[], D_004D3AB8[], D_004D3AC8[], D_004D3AD8[], D_004D3AE8[], D_004D3AF8[], D_004D3B08[];
+CFM_SAV_DECLARE(scripter)
 extern char str_NoScript[];
-extern int D_004A51E8;
-extern int D_004A51EC;
+extern int kNullNameField_scripter;
+extern int kNullNameField_scripter_word1;
 extern int kNoScriptHashID;
-extern sSlot_3E60 kAnimIDInvalid_3, D_004A51F0, D_004A51F8, D_004A5200, D_004A5208, D_004A5210, D_004A5218, D_004A5220, D_004A5228, D_004A5230, D_004A5238, D_004A5240, D_004A5248, D_004A5250, D_004A5258;
+WPR_DECLARE(scripter)
+extern sSlot_3E60 kAnimIDInvalid_scripter;
 
 /**
  * Runs the static constructors of the scripter unit: colour constants, slot objects and the "NoScript" hash.
  *
- * Builds a slot with -1, 58 four-float constants (cfm_sav_Render_Halo_SUN_kSunColour_18 on), 14 slots numbered 0-13 and stores
+ * Builds a slot with -1, 58 four-float constants (cfm_sav_*), 14 slots numbered 0-13 and stores
  * GetHashValue32("NoScript") in kNoScriptHashID. Only acts for the construction pass at the default priority.
  *
  * @param init  nonzero for the construction pass
@@ -51,79 +49,11 @@ extern sSlot_3E60 kAnimIDInvalid_3, D_004A51F0, D_004A51F8, D_004A5200, D_004A52
 extern "C" void __sti__all_in_one_scripter_cpp(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY && init != 0) {
-        new (&kAnimIDInvalid_3) sSlot_3E60(-1);
-        new (cfm_sav_Render_Halo_SUN_kSunColour_18) sV4_3E60(1.0f, 1.0f, 1.0f, 0.5f);
-        new (cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_18) sV4_3E60(0.499868f, 1.0f, 1.0f, 0.0f);
-        new (cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_18) sV4_3E60(0.129517f, 1.0f, 1.0f, 0.0f);
-        new (cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_18) sV4_3E60(0.224269f, 0.940231f, 0.542506f, 0.000403f);
-        new (cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_18) sV4_3E60(0.465208f, 0.321705f, 0.994344f, 0.0f);
-        new (D_004D37E8) sV4_3E60(0.177926f, 1.0f, 1.0f, 0.0f);
-        new (D_004D37F8) sV4_3E60(0.441174f, 0.413886f, 0.321126f, 0.439824f);
-        new (D_004D3808) sV4_3E60(0.500997f, 0.248496f, 1.0f, 1.0f);
-        new (D_004D3818) sV4_3E60(0.276873f, 0.639562f, 0.134239f, 0.0f);
-        new (D_004D3828) sV4_3E60(0.893644f, 0.526347f, 0.505145f, 0.86873f);
-        new (D_004D3838) sV4_3E60(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D3848) sV4_3E60(1.0f, 0.0f, 0.0f, 0.0f);
-        new (D_004D3858) sV4_3E60(1.0f, 0.55f, 0.535f, 0.55f);
-        new (D_004D3868) sV4_3E60(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D3878) sV4_3E60(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D3888) sV4_3E60(1.0f, 0.0f, 0.0f, 0.0f);
-        new (D_004D3898) sV4_3E60(1.0f, 0.0f, 0.0f, 0.0f);
-        new (D_004D38A8) sV4_3E60(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D38B8) sV4_3E60(1.0f, 0.5f, 1.0f, 0.5f);
-        new (D_004D38C8) sV4_3E60(1.0f, 0.5f, 1.0f, 0.5f);
-        new (D_004D38D8) sV4_3E60(1.0f, 0.5f, 1.0f, 0.5f);
-        new (D_004D38E8) sV4_3E60(1.0f, 0.782812f, 0.061719f, 0.039844f);
-        new (D_004D38F8) sV4_3E60(1.0f, 1.0f, 0.798826f, 0.0f);
-        new (D_004D3908) sV4_3E60(0.988671f, 0.92305f, 0.343117f, 0.0f);
-        new (D_004D3918) sV4_3E60(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D3928) sV4_3E60(1.0f, 1.0f, 0.797643f, 0.0f);
-        new (D_004D3938) sV4_3E60(1.0f, 0.922267f, 0.341797f, 0.0f);
-        new (D_004D3948) sV4_3E60(1.0f, 0.784764f, 0.060547f, 0.040625f);
-        new (D_004D3958) sV4_3E60(1.0f, 0.8f, 0.45f, 1.0f);
-        new (D_004D3968) sV4_3E60(1.0f, 0.328126f, 1.0f, 0.353906f);
-        new (D_004D3978) sV4_3E60(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D3988) sV4_3E60(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D3998) sV4_3E60(1.0f, 0.861329f, 0.381248f, 0.0f);
-        new (D_004D39A8) sV4_3E60(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D39B8) sV4_3E60(1.0f, 0.324438f, 1.0f, 0.0f);
-        new (D_004D39C8) sV4_3E60(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D39D8) sV4_3E60(1.0f, 1.0f, 0.0f, 0.0f);
-        new (D_004D39E8) sV4_3E60(0.700706f, 0.0f, 0.0f, 0.0f);
-        new (D_004D39F8) sV4_3E60(1.0f, 0.782853f, 0.061406f, 0.041463f);
-        new (D_004D3A08) sV4_3E60(1.0f, 0.324876f, 1.0f, 0.352801f);
-        new (D_004D3A18) sV4_3E60(1.0f, 1.0f, 0.797736f, 0.0f);
-        new (D_004D3A28) sV4_3E60(1.0f, 0.493749f, 1.0f, 0.491797f);
-        new (D_004D3A38) sV4_3E60(1.0f, 1.0f, 1.0f, 1.0f);
-        new (D_004D3A48) sV4_3E60(1.0f, 0.8f, 1.0f, 0.8f);
-        new (D_004D3A58) sV4_3E60(1.0f, 1.0f, 0.0f, 0.0f);
-        new (D_004D3A68) sV4_3E60(1.0f, 1.0f, 0.0f, 0.0f);
-        new (D_004D3A78) sV4_3E60(1.0f, 1.0f, 0.0f, 0.0f);
-        new (D_004D3A88) sV4_3E60(1.0f, 0.327342f, 1.0f, 0.353905f);
-        new (D_004D3A98) sV4_3E60(1.0f, 1.0f, 0.061f, 0.039f);
-        new (D_004D3AA8) sV4_3E60(1.0f, 1.0f, 0.799998f, 0.0f);
-        new (D_004D3AB8) sV4_3E60(1.0f, 0.958984f, 0.614379f, 0.0f);
-        new (D_004D3AC8) sV4_3E60(1.0f, 0.928515f, 0.339984f, 0.0f);
-        new (D_004D3AD8) sV4_3E60(1.0f, 0.873825f, 0.249317f, 0.017578f);
-        new (D_004D3AE8) sV4_3E60(1.0f, 0.784374f, 0.061328f, 0.039453f);
-        new (D_004D3AF8) sV4_3E60(1.0f, 0.0f, 1.0f, 0.0f);
-        new (D_004D3B08) sV4_3E60(1.0f, 1.0f, 0.0f, 0.0f);
-        D_004A51EC = 0;
-        D_004A51E8 = 0;
-        new (&D_004A51F0) sSlot_3E60(0);
-        new (&D_004A51F8) sSlot_3E60(1);
-        new (&D_004A5200) sSlot_3E60(2);
-        new (&D_004A5208) sSlot_3E60(3);
-        new (&D_004A5210) sSlot_3E60(4);
-        new (&D_004A5218) sSlot_3E60(5);
-        new (&D_004A5220) sSlot_3E60(6);
-        new (&D_004A5228) sSlot_3E60(7);
-        new (&D_004A5230) sSlot_3E60(8);
-        new (&D_004A5238) sSlot_3E60(9);
-        new (&D_004A5240) sSlot_3E60(10);
-        new (&D_004A5248) sSlot_3E60(11);
-        new (&D_004A5250) sSlot_3E60(12);
-        new (&D_004A5258) sSlot_3E60(13);
+        new (&kAnimIDInvalid_scripter) sSlot_3E60(-1);
+        CFM_SAV_CONSTRUCT(scripter);
+        kNullNameField_scripter_word1 = 0;
+        kNullNameField_scripter = 0;
+        WPR_CONSTRUCT(scripter);
         kNoScriptHashID = GetHashValue32(str_NoScript);
     }
 }
