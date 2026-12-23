@@ -54,8 +54,6 @@ struct sVt22_BW {
     sVtEntBW e[22];
 } __attribute__((aligned(8)));
 
-extern const sVt9_BW cBoardWakeFX_cScriptObject_vtbl;
-extern const sVt22_BW cBoardWakeFX_cRider_vtbl;
 extern char cRider_cScriptObjRider_vtbl[];
 extern "C" void cRider_cRider(void* self);
 extern "C" void cBoardWakeFX_reset(cBoardWakeFX* self);
@@ -2132,7 +2130,6 @@ cDynamicSprayFX::~cDynamicSprayFX()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_reset);
 #ifdef SKIP_ASM
-extern "C" void cDynamicSprayFX_tuneBurstEmitters(cDynamicSprayFX* self);
 extern "C" void cDynamicSprayFX_selectEmittersForLOD(cDynamicSprayFX* self);
 
 /**
@@ -2244,10 +2241,6 @@ void cDynamicSprayFX::lookUpBones()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_update);
 #ifdef SKIP_ASM
-struct sMtxF920 {
-    t4Vector r0, r1, r2, r3;
-};
-
 int cRiderAnimBase_getCurrentAnimID(void*, int) __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
 extern "C" void cDynamicSprayFX_reinitEmitters_F920(void*) __asm__("cDynamicSprayFX_reinitEmitters");
 extern "C" void func_002E02B8_F920(void*) __asm__("func_002E02B8");
@@ -3634,7 +3627,6 @@ void cLightHalo::Render(int idx)
 INCLUDE_ASM("visualfx/boardwakefx", cLightHalo_Process);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char* cGraphicsMan_TheGraphicsMan_boardwakefx __asm__("cGraphicsMan_TheGraphicsMan");
 
 // t3Vector with On Tour's t3Vector(float, float, float) constructor.
 struct t3VectorInit : t3Vector {
@@ -3735,7 +3727,6 @@ void cLightHalo::Process(tViewInfo* viewInfo)
 INCLUDE_ASM("visualfx/boardwakefx", cLensFxMan_cLensFxMan);
 #ifdef SKIP_ASM
 
-extern char* cGraphicsMan_TheGraphicsMan_boardwakefx __asm__("cGraphicsMan_TheGraphicsMan");
 extern int cLensFxMan_mbDrawSun;
 
 /**
@@ -4017,7 +4008,6 @@ extern "C" void cLensFxMan_SampleLens(cLensFxMan* selfp)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/boardwakefx", cLensFxMan_ProcessLens);
 #ifdef SKIP_ASM
-extern "C" void cLightHalo_Process(cLightHalo* part, tViewInfo* viewInfo);
 extern "C" void cSunHalo_Process(void* emit, tViewInfo* viewInfo, int idx);
 
 /**
@@ -4204,8 +4194,6 @@ void cLensFxMan::beginDrawFrame()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cLensFxMan_endDrawFrame);
 #ifdef SKIP_ASM
-extern char* GrMan_boardwakefx __asm__("GrMan");
-
 /**
  * Restores the graphics state after the lens flare effects are drawn.
  *
@@ -4235,12 +4223,6 @@ struct sVt22_3680 {
     sVtEnt3680 e[22];
 } __attribute__((aligned(8)));
 
-extern const sVt9_3680 cPlayerIndicatorFX_cScriptObject_vtbl;
-extern const sVt22_3680 cPlayerIndicatorFX_cRider_vtbl;
-extern char cRider_cScriptObjRider_vtbl[];
-
-struct sWakeFade_3930;
-extern "C" void cRider_cRider(void* self);
 extern "C" void cPlayerIndicatorFX_reset(cPlayerIndicatorFX* self);
 
 /**
@@ -4674,12 +4656,7 @@ INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_StartTransition);
 #ifdef SKIP_ASM
 
 
-extern char* cGraphicsMan_TheGraphicsMan_boardwakefx __asm__("cGraphicsMan_TheGraphicsMan");
 extern "C" void cTransitionMan_EndTransition(cTransitionMan* self);
-
-// PORT: later callers declare this as void (and an int alias); the body returns int.
-extern "C" bool cTransitionMan_StartTransition_def(void* self, int a1, void* o1, void* o2, float f0, float f1,
-        float f2, int a4, float* externalTimePercentage) __asm__("cTransitionMan_StartTransition");
 
 /**
  * Starts a screen transition made of an in part, a hold and an out part.
@@ -4825,8 +4802,6 @@ INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_EndTransition);
 #ifdef SKIP_ASM
 
 
-extern char* cGraphicsMan_TheGraphicsMan_boardwakefx __asm__("cGraphicsMan_TheGraphicsMan");
-
 /**
  * Ends the current transition: deletes its in and out objects and resets the transition state.
  *
@@ -4912,9 +4887,6 @@ float cTransitionMan::GetTransitionTimeLeft()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_update);
 #ifdef SKIP_ASM
-extern char* cGraphicsMan_TheGraphicsMan_boardwakefx __asm__("cGraphicsMan_TheGraphicsMan");
-
-
 /**
  * Advances a screen transition's clock and ends it once the fade in, hold and fade out are over.
  *
@@ -4949,7 +4921,6 @@ void cTransitionMan::update()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_render);
 #ifdef SKIP_ASM
-extern char* cGraphicsMan_TheGraphicsMan_boardwakefx __asm__("cGraphicsMan_TheGraphicsMan");
 extern "C" void FigureOutTransitionUVs(void);
 void cWorldPainterMan_reset_47E8() __asm__("cWorldPainterMan_reset__FPv");
 
@@ -5058,9 +5029,6 @@ extern "C" cTransitionObj* cSSXScriptEngine_MakeTransitionObject(void* tbl, int 
 extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTransitionObj* transitionIn,
         cTransitionObj* transitionOut, float inTime, float holdTime, float outTime, int useScreenGrab,
         float* externalTimePercentage);
-extern "C" void cTransitionMan_StartTransitionScreenGrab(cTransitionMan* self, int initiator,
-        cTransitionObj* transition,
-                                                         float* externalTimePercentage, float transitionTime);
 
 /**
  * Starts the transition a script object describes when a player starts using it.
@@ -5395,8 +5363,6 @@ void cSnowBox::resetWind()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", _$_8cSnowBox);
 #ifdef SKIP_ASM
-void operator_delete(int* p);
-
 /**
  * Destroys a snow box.
  *
@@ -5868,7 +5834,6 @@ cSnowFall::cSnowFall(int bucket) : cObjNode(bucket)
 INCLUDE_ASM("visualfx/boardwakefx", _$_9cSnowFall);
 #ifdef SKIP_ASM
 extern "C" void cMemMan_validate(void);
-extern "C" void _$_8cSnowBox(cSnowBox* self, int flags);
 
 /**
  * Destroys the falling snow: deletes its twelve snow boxes (checking the heap before and after); the cObjNode part does
@@ -6001,7 +5966,6 @@ extern int cRenderToggles_m_DisableSnowFall;
 extern int cSnowfallToggles_m_TestAdditive[1];
 extern sDrawState sDrawState_s_defaultDrawState_6008[] __asm__("sDrawState_s_defaultDrawState");
 extern t4Vector t4vect_Origin;
-extern "C" void cSnowBox_render(cSnowBox* self, const t4Matrix* snowMatrix, float x, float y, float z);
 
 static inline cGameViewMan* riders_6008()
 {
@@ -6095,8 +6059,6 @@ void cSnowFall::readFromReplayFrame(cBxReplayFrame*)
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cSpeedBoostFX_cSpeedBoostFX);
 #ifdef SKIP_ASM
-extern const sVt9_3680 cSpeedBoostFX_cScriptObject_vtbl;
-extern const sVt22_3680 cSpeedBoostFX_cRider_vtbl;
 extern "C" void cSpeedBoostFX_reset(cSpeedBoostFX* self);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");

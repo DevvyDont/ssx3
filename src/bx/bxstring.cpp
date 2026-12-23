@@ -103,8 +103,6 @@ void cBXString::Reset()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_copyBeforeWrite);
 #ifdef SKIP_ASM
-extern "C" void cBXString_Reset(cBXString* self);
-extern "C" void cBXString_Realloc(cBXString* self, int size);
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
 
 /**
@@ -131,9 +129,6 @@ void cBXString::copyBeforeWrite()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_Resize);
 #ifdef SKIP_ASM
-extern "C" void cBXString_Reset(cBXString* self);
-extern "C" void cBXString_Realloc(cBXString* self, int size);
-
 /**
  * Makes sure the string owns a buffer for at least @p size characters, discarding the text if it reallocates.
  *
@@ -159,7 +154,6 @@ void cBXString::Resize(int size)
 INCLUDE_ASM("bx/bxstring", cBXString_allocCopy);
 #ifdef SKIP_ASM
 extern char* cBXString_EmptyString;
-extern "C" void cBXString_Realloc(cBXString* self, int size);
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
 
 /**
@@ -235,7 +229,6 @@ INCLUDE_ASM("bx/bxstring", cBXString_cBXString2);
 #ifdef SKIP_ASM
 extern char* cBXString_EmptyString;
 extern "C" unsigned int strlen(const char* s);
-extern "C" void cBXString_Realloc(cBXString* self, int size);
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
 
 /**
@@ -269,7 +262,6 @@ INCLUDE_ASM("bx/bxstring", cBXString_cBXString3);
 #ifdef SKIP_ASM
 extern char* cBXString_EmptyString;
 extern "C" unsigned int strlen(const char* s);
-extern "C" void cBXString_Realloc(cBXString* self, int size);
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
 
 /**
@@ -361,7 +353,6 @@ cBXString* cBXString::operatorE(cBXString* other)
 INCLUDE_ASM("bx/bxstring", cBXString_operatorE1);
 #ifdef SKIP_ASM
 extern "C" unsigned int strlen(const char* s);
-extern "C" void cBXString_InitFromCString(cBXString* self, int len, const char* str);
 
 /**
  * Constructs a string from a C string.
@@ -386,7 +377,6 @@ cBXString* cBXString::operatorE1(const char* str)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_concatCopy);
 #ifdef SKIP_ASM
-extern "C" void cBXString_Realloc(cBXString* self, int size);
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
 
 /**
@@ -416,8 +406,6 @@ void cBXString::concatCopy(int len1, const char* src1, int len2, const char* src
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus);
 #ifdef SKIP_ASM
-extern "C" void cBXString_concatCopy(cBXString* self, int len1, const char* s1, int len2, const char* s2);
-
 /**
  * Returns the concatenation of two strings (MFC CString's operator+).
  *
@@ -441,7 +429,6 @@ cBXString operator+(const cBXString& left, const cBXString& right)
 INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus1);
 #ifdef SKIP_ASM
 extern "C" unsigned int strlen(const char* s);
-extern "C" void cBXString_concatCopy(cBXString* self, int len1, const char* s1, int len2, const char* s2);
 
 /**
  * Returns a string followed by a C string (null counts as empty).
@@ -474,7 +461,6 @@ cBXString operator+(const cBXString& left, const char* str)
 INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus2);
 #ifdef SKIP_ASM
 extern "C" unsigned int strlen(const char* s);
-extern "C" void cBXString_concatCopy(cBXString* self, int len1, const char* s1, int len2, const char* s2);
 
 /**
  * Returns a C string (null counts as empty) followed by a string.
@@ -551,7 +537,6 @@ cBXString operator+(char ch, const cBXString& right)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_ConcatImpl);
 #ifdef SKIP_ASM
-extern "C" void cBXString_concatCopy(cBXString* self, int len1, const char* s1, int len2, const char* s2);
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
 
 /**
@@ -591,7 +576,6 @@ void cBXString::ConcatImpl(int len, const char* str)
 INCLUDE_ASM("bx/bxstring", cBXString_Concat);
 #ifdef SKIP_ASM
 extern "C" unsigned int strlen(const char* s);
-extern "C" void cBXString_ConcatImpl(cBXString* self, int len, const char* str);
 
 /**
  * Appends a C string to this string.
@@ -635,8 +619,6 @@ cBXString* cBXString::operatorPlusE(char ch)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_operatorPlusE1);
 #ifdef SKIP_ASM
-extern "C" void cBXString_ConcatImpl(cBXString* self, int len, const char* str);
-
 /**
  * Appends another string to this one (cBXString_ConcatImpl with the other's DataLength, read 8 bytes before its text).
  *
@@ -965,8 +947,6 @@ void cBXString::substitute(char from, char to)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_setAt);
 #ifdef SKIP_ASM
-extern "C" void cBXString_copyBeforeWrite(cBXString* self);
-
 /**
  * Sets one character of the string, after detaching it from any shared copy (cBXString_copyBeforeWrite).
  *
@@ -1083,8 +1063,6 @@ cBXString* cBXString::mid1(cBXString* other, int start, int count)
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_right);
 #ifdef SKIP_ASM
-extern "C" void cBXString_allocCopy(cBXString* src, cBXString* dst, int len, int pos, int extra);
-
 /**
  * Returns the last @p count characters of the string, with @p count clamped to 0 and the string's length.
  *
@@ -1115,8 +1093,6 @@ cBXString cBXString::right(int count) const
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/bxstring", cBXString_cBXString5);
 #ifdef SKIP_ASM
-extern "C" void cBXString_allocCopy(cBXString* src, cBXString* dst, int len, int pos, int extra);
-
 /**
  * Returns the first @p count characters of the string, with @p count clamped to 0 and the string's length.
  *

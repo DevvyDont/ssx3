@@ -30,7 +30,6 @@ extern "C" void cUITemplate_MAP_setShowInfo(cUITemplate_MAP* self, int show);
 extern "C" int cFEAsyncManager_GetFreeAsyncFile(void* mgr);
 extern "C" void cUITemplate_MAP_setupPeakUnlock(cUITemplate_MAP* self);
 struct cUITemplate_MAP;
-void cUITemplate_MAP_setupEventUnlock(cUITemplate_MAP* self);
 extern "C" void cUITemplate_MAP_setupLayout(cUITemplate_MAP* self);
 extern "C" void cUITemplate_MAP_setupMapPic(cUITemplate_MAP* self);
 extern "C" void cUITemplate_MAP_setupPopup(cUITemplate_MAP* self);
@@ -927,9 +926,6 @@ void cUITemplate_MAP::setupLayout()
 //100%
 INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupMenuFocus);
 #ifdef SKIP_ASM
-extern "C" void cUITemplate_MAP_setupPeakGoals(cUITemplate_MAP* self);
-
-
 static inline cUIThing* getObj_2030A0(cUITemplate_MAP* self, char* name)
 {
     return (cUIThing*)cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(name));
@@ -1105,7 +1101,6 @@ extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" void* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern int cUITemplate_MAP_mMapState;
 
 /**
@@ -1169,7 +1164,6 @@ INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setShowInfo);
 struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 
 /**
  * Sets whether the map shows info instead of the map, and labels the tab button the other way (show map or
@@ -1644,8 +1638,6 @@ extern tMapLocation kPeakFreestyleLocations_oals[3][5] __asm__("kPeakFreestyleLo
 #endif /* RETAIL_VTABLES */
 
 int cBELibrary_getCharacterID(int);
-
-void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 
 // (prototype from their definition at line 1392)
 extern "C" int cUITemplate_MAP_getMedalStr_oals(void* self, int peak) __asm__("cUITemplate_MAP_getMedalStr");
@@ -2278,7 +2270,6 @@ void cUITemplate_MAP::showEventPath(char* name)
 INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupLocationInfo);
 #ifdef SKIP_ASM
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 int cBERewardInterface_getTrackMedal(void* iface, int player, int charID, int type, int event)
     __asm__("cBERewardInterface_getTrackMedal__FPviiii");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -2295,7 +2286,6 @@ extern "C" void strcpy3(void* dst, char* src);
 extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
 extern "C" void cUIText_setUnicodeStringWrap(void* text, void* wstr);
 extern "C" void cUIText_setUnicodeString(void* text, char* str);
-extern "C" void cUITemplate_MAP_showEventPath(cUITemplate_MAP* tmpl, char* name);
 
 struct sRewardDesc_0388 {
     int w[0x6C / 4];
@@ -2319,9 +2309,6 @@ static inline void* getObj_207430(cUITemplate_MAP* self, char* name)
 {
     return cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(name));
 }
-
-// PORT: the unit declares cUITemplate_MAP_setupLocationInfo(void*).
-extern "C" void cUITemplate_MAP_setupLocationInfo_r(cUITemplate_MAP* self) __asm__("cUITemplate_MAP_setupLocationInfo");
 
 /**
  * Fills the map's location panel for the location selected in the current event list: name, event type, help text, and
@@ -2660,7 +2647,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" void cOVState_onCreateScreen(void* self);
-extern "C" void cUITemplate_MAP_onCreateScreen(cUITemplate_MAP* tmpl, void* screen, cUIState* owner);
 
 /**
  * Builds the transport overlay's screen: adds the "Map" screen, plays its frame 0, then runs the overlay and
@@ -2718,7 +2704,6 @@ bool cOVState_TRANSPORT::onGainTransition(int on)
 INCLUDE_ASM("fe/uitemplatemap", cOVState_TRANSPORT_onGainFocus);
 #ifdef SKIP_ASM
 extern "C" void cUIState_onGainFocus(void* self);
-extern "C" void cUITemplate_MAP_onGainFocus(cUITemplate_MAP* self);
 
 /**
  * Transport overlay's gain-focus hook: runs cUIState_onGainFocus, then cUITemplate_MAP_onGainFocus for the template at
@@ -2734,7 +2719,6 @@ void cOVState_TRANSPORT::onGainFocus(cUIState*)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/uitemplatemap", cOVState_TRANSPORT_onDestroyScreen);
 #ifdef SKIP_ASM
-extern "C" void cUITemplate_MAP_onDestroyScreen(cUITemplate_MAP* self);
 extern "C" void cOVState_onDestroyScreen(void* self);
 
 /**
@@ -2829,7 +2813,6 @@ void cOVState_TRANSPORT::onInputAlways(cUIInput* input)
 INCLUDE_ASM("fe/uitemplatemap", cOVState_TRANSPORT_onUpdate);
 #ifdef SKIP_ASM
 extern "C" void cOVState_onUpdate(void* self);
-extern "C" void cUITemplate_MAP_onUpdate(cUITemplate_MAP* self);
 
 /**
  * Transport overlay's update: runs cOVState_onUpdate, then cUITemplate_MAP_onUpdate for the template at +0x9C.

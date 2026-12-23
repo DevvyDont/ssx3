@@ -140,7 +140,6 @@ void cBXString::vprintf(const char* fmt, va_list args)
 INCLUDE_ASM("seg/seg_21A1C0", cBXString_printf);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cBXString_vprintf(cBXString* str, const char* fmt, va_list ap);
 
 /**
  * Formats text into a string, printf style (sprintf into a cBXString).

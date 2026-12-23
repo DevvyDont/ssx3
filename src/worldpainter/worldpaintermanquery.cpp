@@ -1060,10 +1060,6 @@ void func_002C1688(void* self)
 //100%
 INCLUDE_ASM("worldpainter/worldpaintermanquery", tQuadTreeNode_setLeafNode);
 #ifdef SKIP_ASM
-// LANDING: later declaration (line ~656) is `extern "C" void tQuadTreeNode_setLeafNode(int, int, int);` used by its caller
-// with an int expression; retype it to (void*, int, int) and drop the alias if the lander prefers.
-extern "C" void tQuadTreeNode_setLeafNode_impl(void* self, int a, int b) __asm__("tQuadTreeNode_setLeafNode");
-
 /**
  * Makes a node a leaf: stores @p key in m_key (+0x4) and @p data in m_data (+0x0). cQuadTree::cQuadTree uses it for the
  * root.

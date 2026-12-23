@@ -102,8 +102,6 @@ void cFEStateBuyAttrib::onWidgetCreate(cUIThing* widget)
 //100%
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onGainTransition);
 #ifdef SKIP_ASM
-extern "C" void cFEStateBuyAttrib_updateExperienceDisplay(cFEStateBuyAttrib* self);
-
 /**
  * Refreshes the experience display when the buy-attribute state's gain transition starts.
  *
@@ -274,8 +272,6 @@ INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onInputAlways);
 void cUIState_onInputAlways_2(void* self, void* w) __asm__("cUIState_onInputAlways__FPv");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 int cBEEconInterface_getAttribCost(void* iface, int level) __asm__("cBEEconInterface_getAttribCost__FPvi");
-extern "C" void cFEStateBuyAttrib_updateTotalCost(cFEStateBuyAttrib* self);
-extern "C" void cFEStateBuyAttrib_updateExperienceDisplay(cFEStateBuyAttrib* self);
 
 
 
@@ -404,11 +400,6 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBEEconInterface_getAttribCost(void* iface, int level) __asm__("cBEEconInterface_getAttribCost__FPvi");
-struct sVE4FC0 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
 
 /**
  * Shows the price of one more point for each of the seven attributes in its "cost%d" text.
@@ -525,11 +516,6 @@ INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_buyExperience);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBELibrary_getCharacterID(int);
-extern "C" void cFEStateBuyAttrib_updateTotalCost(cFEStateBuyAttrib* self);
-extern "C" void cFEStateBuyAttrib_updateLevels(cFEStateBuyAttrib* self);
-extern "C" void cFEStateBuyAttrib_updateCostPerLevel(cFEStateBuyAttrib* self);
-extern "C" void cFEStateBuyAttrib_updateExperienceDisplay(cFEStateBuyAttrib* self);
-extern "C" void cFEStateBuyAttrib_updateBank(cFEStateBuyAttrib* self);
 extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" int cBEEconInterface_buyAttribute(void* iface, int a1, int charID, int attr);
 extern const int cFEStateBuyAttrib_attributeOrder[];
@@ -762,9 +748,6 @@ void cFEStateCareerStats::onWidgetEvent(cUIThing* item, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateCareerStats_onInputBegin);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCareerStats_setupHighlightsList(cFEStateCareerStats* self);
-extern "C" void cFEStateCareerStats_setupMenuFocus(cFEStateCareerStats* self, int focus);
-extern "C" void cFEStateCareerStats_setupLayout(cFEStateCareerStats* self);
 extern "C" void cFEStateCareerStats_setupRacePlatinumMedalsList(cFEStateCareerStats* self);
 extern "C" void cFEStateCareerStats_setupFSPlatinumMedalsList(cFEStateCareerStats* self);
 
@@ -939,10 +922,7 @@ void cFEStateCareerStats::setupLayout()
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateCareerStats_setupMenuFocus);
 #ifdef SKIP_ASM
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cFEStateCareerStats_setupHighlightsList(cFEStateCareerStats* self);
 extern "C" void cFEStateCareerStats_setupRidersBest(cFEStateCareerStats* self);
-extern "C" void cFEStateCareerStats_setupRacePlatinumMedalsList(cFEStateCareerStats* self);
-extern "C" void cFEStateCareerStats_setupFSPlatinumMedalsList(cFEStateCareerStats* self);
 
 /**
  * Switches the career stats to a page: focuses that page's dummy menu and fills its list.
@@ -1003,7 +983,6 @@ int cBEScoreInterface_getCurrentHighlightLevel(void* score, int idx)
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" void cUIState_showObjSafe(void* self, char* name);
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void MEM_fill(void* dst, int c, int n);
 struct sTrickId;
@@ -1329,7 +1308,6 @@ extern "C" void* cBE_getBE();
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cBELibrary_getCharacterID(int);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" char* cBENewRaceInterface_getLocationName(void* race, int track);
 extern "C" double fptodp(float v);

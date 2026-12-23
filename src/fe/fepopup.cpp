@@ -193,10 +193,8 @@ void cScreenPopup::onGainFocus(cUIState*)
 INCLUDE_ASM("fe/fepopup", cScreenPopup_onGainTransition);
 #ifdef SKIP_ASM
 struct cUIScreen;
-struct sColor_7738;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
-extern "C" void cScreenPopup_SetTextObjectsAlpha(cScreenPopup* self, float t);
 extern "C" void cScreenPopup_initScreenPopup(cScreenPopup* self, cPopupInfo* p);
 extern "C" void cScreenPopup_scaleBackground(cScreenPopup* self, t3Vector* color);
 
@@ -271,10 +269,7 @@ bool cScreenPopup::onLoseTransition()
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_redrawPopup);
 #ifdef SKIP_ASM
-struct sColor_7738;
 extern "C" void cScreenPopup_restoreElements(cScreenPopup* self);
-extern "C" void cScreenPopup_initScreenPopup(cScreenPopup* self, cPopupInfo* p);
-extern "C" void cScreenPopup_scaleBackground(cScreenPopup* self, t3Vector* color);
 
 /**
  * Rebuilds the popup's layout from its info, once it has been shown at least once.
@@ -604,7 +599,6 @@ void cScreenPopup::setupBackgroundType()
 INCLUDE_ASM("fe/fepopup", cScreenPopup_initScreenPopup);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void cScreenPopup_FillObjectPointers(cScreenPopup* self);
 extern "C" void cScreenPopup_createTitleBar(cScreenPopup* self, cPopupInfo* a1);
 extern "C" void cScreenPopup_setPopupMessage(cScreenPopup* self, cPopupInfo* a1);
 extern "C" void cScreenPopup_FillOptions(cScreenPopup* self, cPopupInfo* a1);
@@ -676,7 +670,6 @@ void cScreenPopup::initScreenPopup(cPopupInfo* info)
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_handleEntryBox);
 #ifdef SKIP_ASM
-struct cUIText;
 extern t3Vector t3vect_Zero_6D30 __asm__("t3vect_Zero");
 extern "C" void cScreenPopup_getStringSize3(cScreenPopup* self, void* obj, tRect* out);
 
@@ -827,8 +820,6 @@ void cScreenPopup::setTextObjectSize(t3Vector* vp)
 INCLUDE_ASM("fe/fepopup", cScreenPopup_setPopupMessage);
 #ifdef SKIP_ASM
 extern t3Vector t3vect_Zero;
-extern "C" void cScreenPopup_setTextObjectSize(cScreenPopup* self, t3Vector* v);
-extern "C" void cScreenPopup_changePivot(cScreenPopup* self, cUIThing* obj, unsigned char state, float t);
 
 /**
  * Places and fills the popup's message text below the title and records the size reached.
@@ -865,8 +856,6 @@ void cScreenPopup::setPopupMessage(cPopupInfo* pInfo)
 INCLUDE_ASM("fe/fepopup", cScreenPopup_FillOptions);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" bool cScreenPopup_handleEntryBox(cScreenPopup* self, cPopupInfo* info);
-extern "C" void cScreenPopup_getStringSize3(cScreenPopup* self, void* obj, tRect* out);
 
 /**
  * Fills the popup's option texts from its description and hides the unused ones.
@@ -1171,7 +1160,6 @@ float cScreenPopup::centerOffset()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopup", cScreenPopup_centerPopup);
 #ifdef SKIP_ASM
-extern "C" float cScreenPopup_centerOffset(cScreenPopup* self);
 void cScreenPopup_determineAndSetScaling_7C20(void* self, t3Vector v) __asm__("cScreenPopup_determineAndSetScaling");
 void cScreenPopup_resizeBackground_7C20(void* self, t3Vector v, float a, float b) __asm__("cScreenPopup_resizeBackground");
 
@@ -1563,7 +1551,6 @@ void cScreenPopup::getStringSize3(void* obj, tRect* out)
 INCLUDE_ASM("fe/fepopup", cScreenPopup_createTitleBar);
 #ifdef SKIP_ASM
 struct cUIText;
-extern "C" void cScreenPopup_changePivot(cScreenPopup* self, cUIThing* obj, unsigned char state, float t);
 
 /**
  * Shows and sizes the popup's title bar from the popup description, or hides it when there is no title.
@@ -1602,8 +1589,6 @@ void cScreenPopup::createTitleBar(cPopupInfo* pInfo)
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_adjustMenuPosition);
 #ifdef SKIP_ASM
-extern "C" void cScreenPopup_changePivot(cScreenPopup* self, cUIThing* obj, unsigned char state, float t);
-
 /**
  * Centres the popup's option menu below the text and remembers the shift for the buttons.
  *
@@ -1701,11 +1686,6 @@ void cScreenPopup::changePivot(cUIThing* obj, unsigned char state, float fOffset
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_restoreElements);
 #ifdef SKIP_ASM
-extern "C" void cScreenPopup_setTextObjectSize(cScreenPopup* self, t3Vector* v);
-extern "C" void cScreenPopup_changePivot(cScreenPopup* self, cUIThing* obj, unsigned char state, float t);
-extern "C" void cScreenPopup_adjustLayer(cScreenPopup* self, int layerOffset);
-
-
 /**
  * Puts the popup's widgets back to their unit scale and home positions before a new layout.
  *
@@ -1861,7 +1841,6 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_getTextBoxSize1);
 extern "C" int USTR_length(const unsigned short* s);
 void cMemMan_free(void* ptr);
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void cScreenPopup_getStringSize2(cScreenPopup* self, cUIText* text, const char* str, tRect* out);
 extern char gUSTRBackSlash1;
 
 /**
@@ -1924,7 +1903,6 @@ struct cUIText;
 extern "C" int strlen(const char* s);
 void cMemMan_free(void* ptr);
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void cScreenPopup_getStringSize1(cScreenPopup* self, cUIText* text, const char* str, tRect* out);
 
 /**
  * Grows a text-box size to fit an ascii string, line by line.
@@ -2516,7 +2494,6 @@ int cScreenPopup::onWidgetMenu(cUIMenu* menu, unsigned int msg, unsigned int)
 INCLUDE_ASM("fe/fepopup", cScreenPopup_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cScreenPopup_createConfirmationPopup(cScreenPopup* self, int idx);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cKeyboardPopup_cKeyboardPopup(cKeyboardPopup* self, cUIEngine* engine, cUIState* owner, int a3, unsigned char a4);
 extern "C" void cKeyboardPopup_setMaxCharacters(cKeyboardPopup* popup, int a1);
@@ -2987,7 +2964,6 @@ void cBuyPopupInfo::initBuyBolt(int boltName, int cost, int money)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopup", cUIStateBuyPopup_cUIStateBuyPopup);
 #ifdef SKIP_ASM
-extern "C" void cBuyPopupInfo_clear(cBuyPopupInfo* self);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1);
 
 /**
@@ -3039,19 +3015,6 @@ void cUIStateBuyPopup::onCreateScreen()
 INCLUDE_ASM("fe/fepopup", cUIStateBuyPopup_onWidgetCreate);
 #ifdef SKIP_ASM
 struct cUIText;
-class cUIObj_AC98 {
-public:
-    int pad[2];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void setStatic(int v);
-    virtual void setVisible(int v);
-};
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cUIText_setUnicodeString(cUIText* text, void* p);
 extern "C" char* getDollarString(int value);  // [O] char* getDollarString(int value)
@@ -3947,7 +3910,6 @@ INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleMovementUpFromNumberRow);
 #ifdef SKIP_ASM
 // PORT: cKeyboardPopup_allowSelection's third parameter is an int* out-param; the unit declares it (void*, int, int).
 int cKeyboardPopup_allowSelection_out(void* self, int idx, int* out) __asm__("cKeyboardPopup_allowSelection");
-extern "C" void cKeyboardPopup_skipRowToBottom(cKeyboardPopup* self, int a1);
 
 /**
  * Moves up from the number row (keys 14-27) to the quick keys or onto the bottom row's wide keys.
@@ -4072,7 +4034,6 @@ INCLUDE_ASM("fe/fepopup", cKeyboardPopup_handleMovementDownToLast);
 #ifdef SKIP_ASM
 // PORT: cKeyboardPopup_allowSelection's third parameter is an int* out-param; the unit declares it (void*, int, int).
 int cKeyboardPopup_allowSelection_out(void* self, int idx, int* out) __asm__("cKeyboardPopup_allowSelection");
-extern "C" void cKeyboardPopup_skipRowToTop(cKeyboardPopup* self);
 
 /**
  * Moves down from the row above the last one onto the space (eKeyboard_SPACE) or arrow-left (eKeyboard_LARROW) key.
@@ -4147,8 +4108,6 @@ void cKeyboardPopup::skipRowToTop()
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_skipRowToBottom);
 #ifdef SKIP_ASM
-extern "C" int cKeyboardPopup_allowSelection(cKeyboardPopup*, int, int);
-
 /**
  * Puts the cursor on the lowest selectable key of a column, searching upwards one 14-key row at a time.
  *
@@ -4173,8 +4132,6 @@ void cKeyboardPopup::skipRowToBottom(int start)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_moveUpRows);
 #ifdef SKIP_ASM
-extern "C" int cKeyboardPopup_allowSelection(cKeyboardPopup*, int, int);
-
 /**
  * Moves the cursor up 14 keys at a time until cKeyboardPopup_allowSelection accepts the key.
  */
@@ -4191,8 +4148,6 @@ void cKeyboardPopup::moveUpRows()
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_moveDownRows);
 #ifdef SKIP_ASM
-extern "C" int cKeyboardPopup_allowSelection(cKeyboardPopup*, int, int);
-
 /**
  * Moves the on-screen keyboard cursor down to the next selectable key in the same column.
  *
@@ -4217,13 +4172,9 @@ extern "C" int strlen(const char* s);
 extern "C" void memset(void* dst, int c, int n);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cKeyboardPopup_setIncludeKey(cKeyboardPopup* self, int i, int v, int mode);
-extern "C" void cKeyboardPopup_redrawScreen(cKeyboardPopup* self);
 extern "C" bool cKeyboardPopup_getObjName(cKeyboardPopup* self, int key, char* out, int a3);
-extern "C" void cKeyboardPopup_updateEdit(cKeyboardPopup* self, int a1);
 extern "C" void cKeyboardPopup_AddCharacterEdit(cKeyboardPopup* self);
 extern "C" void cKeyboardPopup_handleQuickKeyPress(cKeyboardPopup* self, int digit);
-extern "C" void cKeyboardPopup_pressKey(cKeyboardPopup* self, int a1);
 // PORT: cKeyboardPopup_allowSelection's third parameter is an int* out-param; the unit declares it (void*, int, int).
 int cKeyboardPopup_allowSelection_out(void* self, int idx, int* out) __asm__("cKeyboardPopup_allowSelection");
 // cUIStateStack_pop returns its last list node in $v0; the unit declares it void.
@@ -4422,7 +4373,6 @@ void cKeyboardPopup::AddAsciiEdit(int value)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_updateToAscii);
 #ifdef SKIP_ASM
-extern "C" int cKeyboardPopup_allowSelection(cKeyboardPopup*, int, int);
 extern signed char cKeyboardPopup_m_KeyValues[];
 extern signed char cKeyboardPopup_m_AltValues[];
 
@@ -4461,7 +4411,6 @@ bool cKeyboardPopup::updateToAscii(int value)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_AddCharacterEdit);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_AddAsciiEdit(cKeyboardPopup* self, int value);
 extern signed char cKeyboardPopup_m_KeyValues[];
 extern signed char cKeyboardPopup_m_AltValues[];
 
@@ -4498,7 +4447,6 @@ INCLUDE_ASM("fe/fepopup", cKeyboardPopup_updateEdit);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
-struct sPwd_CCE98;
 extern "C" void cKeyboardPopup_setPasswordText(cKeyboardPopup* self, char* str);
 extern "C" void cKeyboardPopup_updateViewable(cKeyboardPopup* self, int a1);
 extern "C" void cKeyboardPopup_updateCursor(cKeyboardPopup* self);
@@ -4631,7 +4579,6 @@ struct sRect_CC30 {
         cFont_textExtent(f, str, this, flag, f->Scale.x, f->Scale.y);
     }
 };
-extern "C" void cKeyboardPopup_setScale(cKeyboardPopup* self, cUIText* obj);
 extern "C" char* strncpy(char* dst, const char* src, int n);
 
 /**
@@ -4915,8 +4862,6 @@ bool cKeyboardPopup::getObjName(int key, char* out, int shifted)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onGainFocus);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_updateCursor(cKeyboardPopup* self);
-
 /**
  * Keeps the keyboard's text cursor inside the text when the keyboard regains focus.
  *
@@ -4943,12 +4888,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern "C" void cKeyboardPopup_redrawScreen(cKeyboardPopup* self);
-extern "C" void cKeyboardPopup_setStatic(cKeyboardPopup* self, unsigned short* str);
-extern "C" void cKeyboardPopup_setInputText(cKeyboardPopup* self, const char* str);
-extern "C" void cKeyboardPopup_setStatic2(cKeyboardPopup* self, const char* str);
-extern "C" void cKeyboardPopup_setStatic1(cKeyboardPopup* self, int a1);
-extern "C" void cKeyboardPopup_updateCursor(cKeyboardPopup* self);
 extern "C" void cBXString_Reset(void* self);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 void cMemMan_free(void* ptr);
@@ -5078,7 +5017,6 @@ INCLUDE_ASM("fe/fepopup", cKeyboardPopup_redrawScreen);
 #ifdef SKIP_ASM
 static inline bool Neg_D708(bool b) { return !b; }
 struct cUIText;
-extern "C" bool cKeyboardPopup_getObjName(cKeyboardPopup* self, int i, char* out, int mode);
 extern "C" void cKeyboardPopup_SetNameForKey(cKeyboardPopup* self, cUIText* text, int i);
 extern "C" void cKeyboardPopup_checkAndFixConflict(cKeyboardPopup* self);
 extern signed char cKeyboardPopup_m_KeyValues[];
@@ -5256,18 +5194,9 @@ void cKeyboardPopup::SetNameForKey(cUIText* text, int key)
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onInputBegin);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" bool cKeyboardPopup_getObjName(cKeyboardPopup* self, int key, char* out, int a3);
-extern "C" void cKeyboardPopup_redrawScreen(cKeyboardPopup* self);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cKeyboardPopup_kbMoveLeft(cKeyboardPopup* self, int a1);
-extern "C" void cKeyboardPopup_kbMoveRight(cKeyboardPopup* self, int a1);
-extern "C" void cKeyboardPopup_kbMoveUp(cKeyboardPopup* self, int a1);
-extern "C" void cKeyboardPopup_kbMoveDown(cKeyboardPopup* self, int a1);
-extern "C" void cKeyboardPopup_pressKey(cKeyboardPopup* self, int a1);
-extern "C" void cKeyboardPopup_AddAsciiEdit(cKeyboardPopup* self, int value);
 extern "C" bool cKeyboardPopup_updateToAscii_b(void* self, int value) __asm__("cKeyboardPopup_updateToAscii");
-extern "C" int cKeyboardPopup_allowSelection(cKeyboardPopup*, int, int);
 extern "C" void* cFEStateNetHelpPopup_cFEStateNetHelpPopup(void* mem, void* engine, void* owner);
 extern "C" void cUIStateStack_pop(void* self, int a1);
 extern int cFEStateNet_fePath;
@@ -5455,7 +5384,6 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_fillSelectableKeys);
 #ifdef SKIP_ASM
-extern "C" void cKeyboardPopup_setIncludeKey(cKeyboardPopup* self, int i, int v, int mode);
 extern "C" void cKeyboardPopup_setIncludeQuickKeyRow(cKeyboardPopup* self, int a1);
 extern "C" int strlen(const char* s);
 extern signed char cKeyboardPopup_m_KeyValues[];
@@ -5574,9 +5502,6 @@ void cKeyboardPopup::setScale(cUIText* obj)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_checkAndFixConflict);
 #ifdef SKIP_ASM
-extern "C" int cKeyboardPopup_allowSelection(cKeyboardPopup*, int, int);
-extern "C" void cKeyboardPopup_kbMoveDown(cKeyboardPopup*, int);
-
 /**
  * Moves the keyboard cursor off its key when that key cannot be selected in the current caps/shift state.
  *

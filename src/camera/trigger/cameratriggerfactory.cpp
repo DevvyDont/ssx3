@@ -616,8 +616,6 @@ extern "C" int get_cCTBoundObjLine(void* reader, cCTBoundObjLine* obj)
 }
 #endif
 
-extern "C" void* get_t3Vector(void* self, void* v);
-
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_cCTBoundObjPoint__FPvP14sBoundObjPoint);
 #ifdef SKIP_ASM
@@ -3122,7 +3120,6 @@ void cDEFAULT_2ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_2ChaseAlgorithm_update);
 #ifdef SKIP_ASM
-struct sCamInfo_00178BB0;
 extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, cChaseSetup* out, float a, float b, float c, float d,
                               float e, float f, float g, float h);
 extern "C" void cLookAtChaseAlgorithm_setupHandplantBlend(void* self, void* info);
@@ -3286,7 +3283,6 @@ void cDEFAULT_3ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_3ChaseAlgorithm_update);
 #ifdef SKIP_ASM
-struct sCamInfo_00178BB0;
 extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, cChaseSetup* out, float a, float b, float c, float d,
                               float e, float f, float g, float h);
 extern "C" void cLookAtChaseAlgorithm_setupHandplantBlend(void* self, void* info);
@@ -3432,7 +3428,6 @@ void cDEFAULT_4ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_4ChaseAlgorithm_update);
 #ifdef SKIP_ASM
-struct sCamInfo_00178BB0;
 extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, cChaseSetup* out, float a, float b, float c, float d,
                               float e, float f, float g, float h);
 extern "C" void cLookAtChaseAlgorithm_setupHandplantBlend(void* self, void* info);
@@ -3519,7 +3514,6 @@ void cDEFAULT_4ChaseAlgorithm::snap(int id)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDirectionChaseAlgorithm_update);
 #ifdef SKIP_ASM
-struct sCamInfo_00178BB0;
 extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, cChaseSetup* out, float a, float b, float c, float d,
                               float e, float f, float g, float h);
 extern "C" void cLookAtChaseAlgorithm_setupHandplantBlend(void* self, void* info);
@@ -3974,10 +3968,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSPOKEChaseAlgorithm_snap);
 
 extern t4Vector t4vect_ZAxis_83E0 __asm__("t4vect_ZAxis");
 
-struct tInstanceRecord;
-
-extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(void* self, float a, float b);
-
 extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
 
 
@@ -4075,9 +4065,6 @@ void cSUPERPIPEChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSUPERPIPEChaseAlgorithm_getIdealPosition);
 #ifdef SKIP_ASM
-
-// The unit declares cSUPERPIPEChaseAlgorithm_getIdealPosition later with its own vector type; bind this body by asm label.
-extern "C" t4Vector cSUPERPIPEChaseAlgorithm_getIdealPosition_impl(char* self) __asm__("cSUPERPIPEChaseAlgorithm_getIdealPosition");
 
 /**
  * Returns the SUPERPIPE camera's ideal eye: on the pipe's axis level with the rider, 1500 units back toward Point2.
@@ -4961,14 +4948,8 @@ cBackgroundMan::cBackgroundMan()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", _$_14cBackgroundMan);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 void cMemMan_free(void* p);
 
-
-struct sIdList_0017ABE0 {
-    int* ids;
-    int count;
-};
 
 /**
  * Destroys a background-image manager: releases its textures and the id array.

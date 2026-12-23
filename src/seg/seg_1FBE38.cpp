@@ -2715,7 +2715,6 @@ INCLUDE_ASM("seg/seg_1FBE38", AddParticleFunc);
 #ifdef SKIP_ASM
 static inline tInstanceRecord *refToPtr_E840(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_E840(unsigned i) { if (i == 0) return 0; return refToPtr_E840(i); }
-extern "C" int checkActiveNode(void*, int, void*);
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 extern "C" void cParticleNode_cParticleNode1_E840(void*, int, void*, void*, int) __asm__("cParticleNode_cParticleNode1");
 void operator_delete(int*);
@@ -2890,9 +2889,6 @@ extern "C" t3Vector AddParticleFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddDynamicParticleFunc);
 #ifdef SKIP_ASM
-static inline char *refToPtr_EE98(unsigned i) { return (char*)(i << 2); }
-static inline char *conv_EE98(unsigned i) { if (i == 0) return 0; return refToPtr_EE98(i); }
-extern "C" int checkActiveNode(void*, int, void*);
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 // A t4Vector built in place, with its 16-byte alignment: cDynamicParticleModifier copies the offset as one quadword
 // (lq on the PS2, an aligned SSE load on the host, which faults on a misaligned stack slot).
@@ -3463,7 +3459,6 @@ CHECK_OFFSET(tAIEventData, Arg, 0x08);
 CHECK_OFFSET(tAIEventData, null, 0x0C);
 CHECK_SIZE(tAIEventData, 0x10);
 extern "C" void MEM_copy(void*, void*, int);
-int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_F850 __asm__("luno_gLunoNil");
 
 extern int AIEventFunc_types_F850[] __asm__("AIEventFunc_types");
@@ -4322,7 +4317,6 @@ CHECK_OFFSET(tRailData, Cmd, 0x04);
 CHECK_OFFSET(tRailData, null, 0x08);
 CHECK_SIZE(tRailData, 0xC);
 extern "C" void MEM_copy(void*, void*, int);
-int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_0B20 __asm__("luno_gLunoNil");
 
 extern int RailFunc_types_0B20[2] __asm__("RailFunc_types");
@@ -4879,7 +4873,6 @@ INCLUDE_ASM("seg/seg_1FBE38", CollectCountFunc);
 #ifdef SKIP_ASM
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
-extern luno_cLunoVar luno_gLunoNil_1560 __asm__("luno_gLunoNil");
 
 extern int CollectCountFunc_types_1560[2] __asm__("CollectCountFunc_types");
 extern "C" int cWScriptMan_collectCount(cWScriptMan*, unsigned);
@@ -5018,16 +5011,6 @@ extern "C" luno_cLunoVar* AnimFrameFunc(luno_cLunoVar *ret, int n, luno_cLunoCAr
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AnimDirFunc);
 #ifdef SKIP_ASM
-static inline tInstanceRecord *look_1830(unsigned id) {
-    if (~id == 0)
-        return cWScriptMan_TheWScriptMan->Inst;
-    cWorldCacheTable *s = cWorld_m_pTheWorld->m_pWorldCache->m_pSectionCacheTable[id & 0xFF];
-    unsigned i;
-    if (!s || (i = s->m_pCacheTable[3].m_pDataTag[id >> 8].m_bfuiMemLoc) == 0)
-        return 0;
-    return (tInstanceRecord*)(i << 2);
-}
-
 int *luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 // The parameter block (On Tour tAnimDirData; same offsets) and its static defaults.
 struct tAnimDirData {
@@ -5320,7 +5303,6 @@ extern int RiderInVolumeFunc_initFlag;
 extern int RiderInVolumeFunc_types[2];
 static inline tInstanceRecord *refToPtr_1D78(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_1D78(unsigned i) { if (i == 0) return 0; return refToPtr_1D78(i); }
-extern t3Vector luno_gLunoNil_1D78 __asm__("luno_gLunoNil");
 extern "C" void* MEM_copy_1D78(void*, void*, int) __asm__("MEM_copy");
 int* luno_cLunoVar_castInt_1D78(void*) __asm__("luno_cLunoVar_castInt__FPv");
 /**
@@ -5760,10 +5742,8 @@ struct cLunoValue {
     int word1;
     int type;
 };
-extern cLunoValue luno_gLunoNil;
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
-extern "C" void* cParticleNode_cParticleNode1(void*, int, void*, void*, void*);
 #define BIND_UNPACK_ARGS_1FBE38(vp, rec, defaults, size, types, n, args) do { \
         vp = rec; \
         MEM_copy(vp, defaults, size); \
@@ -5824,10 +5804,8 @@ extern "C" cLunoValue* IsGamePathFunc(cLunoValue* ret, int n, luno_cLunoCArg* pa
 INCLUDE_ASM("seg/seg_1FBE38", IsGameModeFunc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern cLunoValue luno_gLunoNil;
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
-extern "C" void* cParticleNode_cParticleNode1(void*, int, void*, void*, void*);
 #define BIND_UNPACK_ARGS_1FBE38(vp, rec, defaults, size, types, n, args) do { \
         vp = rec; \
         MEM_copy(vp, defaults, size); \
@@ -5888,10 +5866,8 @@ extern "C" cLunoValue* IsGameModeFunc(cLunoValue* ret, int n, luno_cLunoCArg* pa
 INCLUDE_ASM("seg/seg_1FBE38", IsGameEventFunc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern cLunoValue luno_gLunoNil;
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
-extern "C" void* cParticleNode_cParticleNode1(void*, int, void*, void*, void*);
 #define BIND_UNPACK_ARGS_1FBE38(vp, rec, defaults, size, types, n, args) do { \
         vp = rec; \
         MEM_copy(vp, defaults, size); \
@@ -5953,7 +5929,6 @@ extern "C" cLunoValue* IsGameEventFunc(cLunoValue* ret, int n, luno_cLunoCArg* p
 INCLUDE_ASM("seg/seg_1FBE38", SetCurrentInstanceFunc);
 #ifdef SKIP_ASM
 extern "C" void MEM_copy(void*, void*, int);
-int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_2968 __asm__("luno_gLunoNil");
 
 extern int SetCurrentInstanceFunc_types_2968[2] __asm__("SetCurrentInstanceFunc_types");
@@ -6029,7 +6004,6 @@ CHECK_OFFSET(tProcessData, Cmd, 0x04);
 CHECK_OFFSET(tProcessData, null, 0x08);
 CHECK_SIZE(tProcessData, 0xC);
 extern "C" void MEM_copy(void*, void*, int);
-int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_2AC0 __asm__("luno_gLunoNil");
 
 extern int ProcessFunc_types_2AC0[2] __asm__("ProcessFunc_types");
@@ -6076,7 +6050,6 @@ extern "C" luno_cLunoVar ProcessFunc(int n, luno_cLunoCArg* params) {
 INCLUDE_ASM("seg/seg_1FBE38", EndMissionFunc);
 #ifdef SKIP_ASM
 extern "C" void MEM_copy(void*, void*, int);
-int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_2BD8 __asm__("luno_gLunoNil");
 
 extern int EndMissionFunc_types_2BD8[2] __asm__("EndMissionFunc_types");
@@ -6129,7 +6102,6 @@ extern "C" luno_cLunoVar EndMissionFunc(int n, luno_cLunoCArg* params) {
 INCLUDE_ASM("seg/seg_1FBE38", EndProcessFunc);
 #ifdef SKIP_ASM
 extern "C" void MEM_copy(void*, void*, int);
-int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_2CE8 __asm__("luno_gLunoNil");
 
 extern int EndProcessFunc_types_2CE8[2] __asm__("EndProcessFunc_types");
@@ -6182,7 +6154,6 @@ extern "C" luno_cLunoVar EndProcessFunc(int n, luno_cLunoCArg* params) {
 INCLUDE_ASM("seg/seg_1FBE38", EndTaskFunc);
 #ifdef SKIP_ASM
 extern "C" void MEM_copy(void*, void*, int);
-int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_2DF0 __asm__("luno_gLunoNil");
 
 extern int EndTaskFunc_types_2DF0[2] __asm__("EndTaskFunc_types");
@@ -6448,7 +6419,6 @@ extern "C" void* RiderSpeedFunc(luno_cLunoVar* self) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", CurrentInstanceFunc);
 #ifdef SKIP_ASM
-extern "C" void* cParticleNode_cParticleNode1(void*, int, void*, void*, void*);
 // Int result setter taking the value by const reference; the by-value macro form lets jump1 hoist the -1 arm.
 static inline void setInt_3430(cLunoValue* r, const unsigned& v) {
     r->type = 1;
@@ -6549,8 +6519,6 @@ CHECK_OFFSET(tAIRandomData, Hi, 0x04);
 CHECK_OFFSET(tAIRandomData, null, 0x08);
 CHECK_SIZE(tAIRandomData, 0xC);
 extern "C" void MEM_copy(void*, void*, int);
-int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
-extern luno_cLunoVar luno_gLunoNil_3598 __asm__("luno_gLunoNil");
 
 extern int AIRandomFunc_types_3598[2] __asm__("AIRandomFunc_types");
 float AIrandf(float, float);
@@ -7074,7 +7042,6 @@ CHECK_OFFSET(tUpdateDisplayPointsData, Goal, 0x04);
 CHECK_OFFSET(tUpdateDisplayPointsData, null, 0x08);
 CHECK_SIZE(tUpdateDisplayPointsData, 0xC);
 extern "C" void MEM_copy(void*, void*, int);
-int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_3FF0 __asm__("luno_gLunoNil");
 
 extern int UpdateDisplayPointsFunc_types_3FF0[2] __asm__("UpdateDisplayPointsFunc_types");
@@ -7133,7 +7100,6 @@ CHECK_OFFSET(tUpdateDisplayCountData, Max, 0x04);
 CHECK_OFFSET(tUpdateDisplayCountData, null, 0x08);
 CHECK_SIZE(tUpdateDisplayCountData, 0xC);
 extern "C" void MEM_copy(void*, void*, int);
-int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_4100 __asm__("luno_gLunoNil");
 
 extern int UpdateDisplayCountFunc_types_4100[2] __asm__("UpdateDisplayCountFunc_types");
@@ -7192,7 +7158,6 @@ CHECK_OFFSET(tUpdateDisplayTicksData, Dir, 0x04);
 CHECK_OFFSET(tUpdateDisplayTicksData, null, 0x08);
 CHECK_SIZE(tUpdateDisplayTicksData, 0xC);
 extern "C" void MEM_copy(void*, void*, int);
-int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_4210 __asm__("luno_gLunoNil");
 
 extern int UpdateDisplayTicksFunc_types_4210[2] __asm__("UpdateDisplayTicksFunc_types");
@@ -7338,7 +7303,6 @@ extern "C" cLunoValue UpdateDisplayHeightFunc(int n, luno_cLunoCArg* params) {
 INCLUDE_ASM("seg/seg_1FBE38", PassthroughGateFunc);
 #ifdef SKIP_ASM
 extern "C" void MEM_copy(void*, void*, int);
-int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_44A8 __asm__("luno_gLunoNil");
 
 extern int PassthroughGateFunc_types_44A8[2] __asm__("PassthroughGateFunc_types");
@@ -7580,7 +7544,6 @@ extern "C" t3Vector AddFadeFunc(int n, luno_cLunoCArg *params) {
 INCLUDE_ASM("seg/seg_1FBE38", ReplayFunc);
 #ifdef SKIP_ASM
 extern "C" void MEM_copy(void*, void*, int);
-int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_4B38 __asm__("luno_gLunoNil");
 
 extern int ReplayFunc_types_4B38[2] __asm__("ReplayFunc_types");
@@ -7850,9 +7813,6 @@ CHECK_OFFSET(tCameraShakeData, null, 0x10);
 CHECK_SIZE(tCameraShakeData, 0x14);
 #include "bx/math3d.h"
 extern cLunoValue luno_gLunoNil;
-// A plain (not 16-byte aligned) 4-float vector built in place for the node calls that take a vector pointer.
-struct sVec4_1FBE38 { float x, y, z, w; sVec4_1FBE38(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {} };
-extern void* cMultiParticleMan_TheMultiParticleMan;
 // One script argument as the VM passes it to a binding: the slot index in the defaults record, then the value
 // (cLunoValue layout: value word, second word, type).
 extern "C" void MEM_copy(void*, void*, int);
@@ -8318,7 +8278,6 @@ extern "C" cLunoValue MiniAvalancheFunc(int n, luno_cLunoCArg* params) {
 INCLUDE_ASM("seg/seg_1FBE38", TriggerMiniAvalancheFunc);
 #ifdef SKIP_ASM
 extern "C" void MEM_copy(void*, void*, int);
-int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_5C88 __asm__("luno_gLunoNil");
 
 extern int TriggerMiniAvalancheFunc_types_5C88[2] __asm__("TriggerMiniAvalancheFunc_types");
@@ -8572,7 +8531,6 @@ extern "C" t3Vector SetAvalancheEmitterDataFunc(int n, luno_cLunoCArg *params) {
 INCLUDE_ASM("seg/seg_1FBE38", IsIconEnabledFunc);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern cLunoValue luno_gLunoNil;
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 #define BIND_UNPACK_ARGS_1FBE38(vp, rec, defaults, size, types, n, args) do { \
@@ -8676,7 +8634,6 @@ CHECK_OFFSET(tMessageCenterData, MsgId, 0x04);
 CHECK_OFFSET(tMessageCenterData, null, 0x08);
 CHECK_SIZE(tMessageCenterData, 0xC);
 extern "C" void MEM_copy(void*, void*, int);
-int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_6300 __asm__("luno_gLunoNil");
 
 extern int MessageCenterFunc_types_6300[2] __asm__("MessageCenterFunc_types");
@@ -8873,16 +8830,6 @@ extern "C" t3Vector DangerEndFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", EnableDangerZoneFunc);
 #ifdef SKIP_ASM
-static inline tInstanceRecord *look_6770(unsigned id) {
-    if (~id == 0)
-        return cWScriptMan_TheWScriptMan->Inst;
-    cWorldCacheTable *s = cWorld_m_pTheWorld->m_pWorldCache->m_pSectionCacheTable[id & 0xFF];
-    unsigned i;
-    if (!s || (i = s->m_pCacheTable[3].m_pDataTag[id >> 8].m_bfuiMemLoc) == 0)
-        return 0;
-    return (tInstanceRecord*)(i << 2);
-}
-
 extern t3Vector luno_gLunoNil_6770 __asm__("luno_gLunoNil");
 // World-script data that enables a danger zone (On Tour tEnableDangerZoneData; same offsets): the block below fills it.
 struct tEnableDangerZoneData {
@@ -9437,7 +9384,6 @@ CHECK_OFFSET(tShowMessageIconData, null, 0x08);
 CHECK_SIZE(tShowMessageIconData, 0xC);
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
-extern luno_cLunoVar luno_gLunoNil_7020 __asm__("luno_gLunoNil");
 
 extern int ShowMessageIconFunc_types_7020[2] __asm__("ShowMessageIconFunc_types");
 extern "C" int canOpenMessageCenter(int, int);

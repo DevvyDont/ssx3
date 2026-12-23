@@ -35,7 +35,6 @@
 //100%
 INCLUDE_ASM("sound/soundsys", cBankSys_cBankSys);
 #ifdef SKIP_ASM
-class cController;
 class cBankMonitorInstance;
 // The monitor callback type (tMonitorCallback) under the name cSSXAudio_BigChallengeBegin's block spells it.
 typedef tMonitorCallback sSndCallback;
@@ -43,14 +42,9 @@ typedef tMonitorCallback sSndCallback;
 #define SND_MAX(a, b) ((a) > (b) ? (a) : (b))
 #define SND_OPTS_MAX(a, b) ((a) >= (b) ? (a) : (b))
 
-extern "C" void* cSoundSys_cSoundSys(void* self, int heap);
-extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, int heap);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 #include "ai/ridermetrix.h"
-
-extern char cBankSys_vtbl[];
-extern char cBankMonitor_vtbl[];
 
 /**
  * Constructs the cBankSys part of the audio system and allocates its bank and patch tables.
@@ -74,7 +68,6 @@ cBankSys::cBankSys(int count, int audioMode) : cSoundSys(audioMode), cBankManage
 INCLUDE_ASM("sound/soundsys", _$_8cBankSys);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int*);
 
 /**
  * Destroys the bank SFX system: frees mBank and mPatch and clears gBankSys.
@@ -93,7 +86,6 @@ cBankSys::~cBankSys()
 //100%
 INCLUDE_ASM("sound/soundsys", cBankSys_Play2DCallback);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
@@ -157,11 +149,6 @@ int cBankSys::Play2DCallback(cMonitorInstance* req)
 //100%
 INCLUDE_ASM("sound/soundsys", cBankSys_Play2DCallbackWithPitchMult);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
-
-
-
 #define SND_0358_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_0358_MAX(a, b) ((a) > (b) ? (a) : (b))
 
@@ -332,8 +319,6 @@ int cBankSys::SFX_End()
 INCLUDE_ASM("sound/soundsys", AudioTable_evaluate);
 #ifdef SKIP_ASM
 
-// Named _impl: a later block declares AudioTable_evaluate with its own curve struct.
-extern "C" float AudioTable_evaluate_impl(AudioTable* c, float x) __asm__("AudioTable_evaluate");
 /**
  * Evaluates a 5-point piecewise-linear curve at a value, clamping to the end values outside its keys.
  *
@@ -415,9 +400,7 @@ int cSSXAudio::GetGruntVol(cRider* src)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SFX_Play2D);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 /**
  * Plays a 2D (non-positional) sound effect from a bank at the sound-effects volume.
@@ -517,11 +500,6 @@ int cSSXAudio::GetTrickPowerLevel(int which, int* pitchScale, int* volumeScale)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_BeginWind);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
-
-
 static inline void snd10E0Init(void* vself, int a, int b)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
@@ -616,9 +594,7 @@ void cSSXAudio::HandleWind(cBankMonitorInstance*, float)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_PlayThunder);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
 static inline int snd1438AddVoice(void* vself, int a, int b, int type)
@@ -748,15 +724,12 @@ int cSSXAudio::GetBoardBank(int surfaceType)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_BeginChatter);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" void cSndPlayOpts_OPTS_Radius(void* self, float a, float b);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cSSXAudio_GetBoardBank(cSSXAudio* self, int a1);
 
 /**
  * Starts a local human rider's chatter loop: board-bank patch 0, following the rider, with cSSXAudio_HandleChatter as callback.
@@ -853,15 +826,12 @@ void cSSXAudio::BeginChatter(cRider* obj)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_BeginGlide);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" void cSndPlayOpts_OPTS_Radius(void* self, float a, float b);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cSSXAudio_GetBoardBank(cSSXAudio* self, int a1);
 
 static inline void snd1C88AddVoice(cSSXAudio* self, int a, int b)
 {
@@ -997,15 +967,12 @@ void cSSXAudio::BeginGlide(cRider* obj, int n)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_BeginCarve);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" void cSndPlayOpts_OPTS_Radius(void* self, float a, float b);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cSSXAudio_GetBoardBank(cSSXAudio* self, int a1);
 
 /**
  * Starts a local human rider's carve loop on a surface: board-bank patch n * 8 + 3 with cSSXAudio_HandleCarve.
@@ -1125,7 +1092,6 @@ void cSSXAudio::BeginAllRiderSound()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_BeginRiderSound);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_Surface(void* self, int id);
 extern "C" void cSSXAudio_BeginChatter(void* self, cRider* rider);
 extern "C" void cSSXAudio_BeginGlide(void* self, cRider* rider, int n);
 extern "C" void cSSXAudio_BeginCarve(void* self, cRider* rider, int n);
@@ -1171,7 +1137,6 @@ void cSSXAudio::StopRiderSound(cRider* Rider)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_StopAllRiderSounds);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_EndWind(cSSXAudio* self);
 extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* p, int idx, int a2, float v);
 
 /**
@@ -1366,7 +1331,6 @@ void cSSXAudio::HandleAIGlide(cBankMonitorInstance* obj, float)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_HandleCarve);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_GetSurfaceProgramType(cSSXAudio* self, int id, cRider* rider);
 extern "C" void cSSXAudio_CarveProgram(cSSXAudio* self, int id, cRider* rider, int* out, int* size);
 extern "C" void cBankMonitorInstance_Reset(void*);
 extern "C" void cBankMonitorInstance_PitchUpdate(void*, int);
@@ -1447,7 +1411,6 @@ void cSSXAudio::ChatterProgram(cRider* rider, int* out1, int* out2)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_GlideProgram);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_GetSurfaceProgramType(cSSXAudio* self, int id, cRider* rider);
 void snd_dec_a(void*, void*, int*, int*) __asm__("cSSXAudio_HardGlideProgram");
 void snd_dec_b(void*, void*, int*, int*) __asm__("cSSXAudio_SoftGlideProgram");
 void snd_dec_c(void*, void*, int*, int*) __asm__("cSSXAudio_RailGlideProgram");
@@ -1480,7 +1443,6 @@ void cSSXAudio::GlideProgram(int id, cRider* rider, int* out, int* size)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_AIGlideProgram);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_GetSurfaceProgramType(cSSXAudio* self, int id, cRider* rider);
 void snd_dec_d(void*, void*, int*, int*) __asm__("cSSXAudio_AIHardGlideProgram");
 void snd_dec_e(void*, void*, int*, int*) __asm__("cSSXAudio_AISoftGlideProgram");
 void snd_dec_f(void*, void*, int*, int*) __asm__("cSSXAudio_AIRailGlideProgram");
@@ -1510,7 +1472,6 @@ void cSSXAudio::AIGlideProgram(int id, cRider* rider, int* out, int* size)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_CarveProgram);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_GetSurfaceProgramType(cSSXAudio* self, int id, cRider* rider);
 void snd_dec_g(void*, void*, int*, int*) __asm__("cSSXAudio_HardCarveProgram");
 void snd_dec_h(void*, void*, int*, int*) __asm__("cSSXAudio_SoftCarveProgram");
 void snd_dec_i(void*, void*, int*, int*) __asm__("cSSXAudio_RailCarveProgram");
@@ -2159,17 +2120,6 @@ void cSSXAudio::LiftWithAirTime(cRider* rider)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_UpdateLift);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" void cSSXAudio_SetNeedLift(cSSXAudio* self, int i, int v);
-extern "C" void cSSXAudio_SpeakBigAir(cSSXAudio* self, cRider* rider);
-extern "C" void cCrowdSys_RequestAnticipation(cCrowdSys* self, int i);
-extern "C" int cSSXAudio_ReplayMode(void* self);
-// cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
-cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
-
-
-
-
-extern "C" void cSSXAudio_LiftWithAirTime(cSSXAudio* self, cRider* rider);
 
 /**
  * Runs LiftWithAirTime() for each rider flagged in mNeedLift, clearing the flags of riders that do not exist.
@@ -2768,7 +2718,6 @@ extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
 // cSSXAudio_PlayHistoryExists takes the event pointer here (the unit declares (void*, int, int) later).
 bool cSSXAudio_PlayHistoryExists_p(void* self, void* evt, int idx) __asm__("cSSXAudio_PlayHistoryExists");
 extern "C" int cWorldTriggerManager_HandleCollision(void* mgr, void* evt, int id, void* rider, int vol);
-extern "C" void cSSXAudio_PlayHistoryAdd(cSSXAudio* self, void* evt, int h, int t, int a, int idx);
 
 
 /**
@@ -2810,7 +2759,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_Wipeout);
 #ifdef SKIP_ASM
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" void cCrowdSys_PlayFallCheer(cCrowdSys* self, int a1, int i);
-extern "C" void cCrowdSys_CancelAnticipation(cCrowdSys* self, int i);
 extern "C" void func_0028F108(void* self, void* rider);
 // cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
@@ -2899,11 +2847,8 @@ static inline cBankManager& streamBankManager(cSSXAudio& audio)
 }
 
 // Callees declared by several functions below.
-extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, int heap);
 extern "C" {
-void* memset(void* dst, int c, int n);
 void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-int cBankSys_SFX_End(cBankSys* self);
 int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 int cSSXAudio_ReplayMode(void* self);
 int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
@@ -3025,8 +2970,6 @@ state23:
 INCLUDE_ASM("sound/soundsys", cSSXAudio_WipeoutSlideStart);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-class cController;
-class cBankMonitorInstance;
 // One cSndPlayOpts mDelay[] entry (reset to 100 / 0 / 90 / 50 on every push).
 #define SND_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -3041,7 +2984,6 @@ class cBankMonitorInstance;
 extern "C" void* __15tCrowdEventData(tCrowdEventData* self);
 // cSndPlayOpts::OPTS_Callback (prototype name): sets the handler of the voice being pushed.
 // Callees declared by several functions below.
-extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, int heap);
 extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
 extern "C" unsigned int cSoundSys_SndRand(void* rng);
 
@@ -3164,7 +3106,6 @@ void cSSXAudio::HandleWipeoutSlide(cBankMonitorInstance*, float)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_WipeoutSlideEnd);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* p, int idx, int a2, float v);
 
 /**
  * Stops a rider's wipeout-slide loop with a 0.75 fade and clears its handle.
@@ -3189,8 +3130,6 @@ void cSSXAudio::WipeoutSlideEnd(cRider* obj)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_WipeoutTumbleStart);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-class cController;
-class cBankMonitorInstance;
 // One cSndPlayOpts mDelay[] entry (reset to 100 / 0 / 90 / 50 on every push).
 #define SND_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -3202,12 +3141,9 @@ class cBankMonitorInstance;
 // p74 = mExternalVol, p78 = mMapToMaxVol, p7C = mCloseOnEnd, p80 = mTwoPlayerPan, p84 = mTwoPlayerSide.
 // cBankManager as this unit sees it: only its cSndPlayOpts part at 0x1D8 is used here.
 // handle lists (tCrowdEventData::tCrowdEventData clears them; tCrowdEventData_GetRandomSample picks from one) and their timing floats.
-extern "C" void* __15tCrowdEventData(tCrowdEventData* self);
 // cSndPlayOpts::OPTS_Callback (prototype name): sets the handler of the voice being pushed.
 // Callees declared by several functions below.
-extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, int heap);
 extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
-extern "C" unsigned int cSoundSys_SndRand(void* rng);
 
 extern AudioTable cSSXAudio_wipeoutVolumeCurve;
 /**
@@ -3326,7 +3262,6 @@ void cSSXAudio::HandleWipeoutTumble(cBankMonitorInstance*, float)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_WipeoutTumbleEnd);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* p, int idx, int a2, float v);
 
 /**
  * Stops a rider's wipeout tumble sound, if one is playing.
@@ -3361,12 +3296,7 @@ extern "C" void cSSXAudio_WipeoutEnd(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_WorldSound);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
-
-
-extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 
 #define SND_74A0_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_74A0_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -3415,8 +3345,6 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void*);
-extern "C" bool cSSXAudio_PlayHistoryExists(cSSXAudio* self, int a, int b);
-extern "C" void cSSXAudio_PlayHistoryAdd(cSSXAudio* self, void* evt, int h, int t, int a, int idx);
 
 /**
  * Plays a one-shot positional sound at a world instance, chosen by its patch number.
@@ -3478,8 +3406,6 @@ void cSSXAudio::WorldSound(tInstanceRecord* evt, int n)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_AttachSound);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-class cController;
-class cBankMonitorInstance;
 // One cSndPlayOpts mDelay[] entry (reset to 100 / 0 / 90 / 50 on every push).
 #define SND_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -3491,10 +3417,8 @@ class cBankMonitorInstance;
 // p74 = mExternalVol, p78 = mMapToMaxVol, p7C = mCloseOnEnd, p80 = mTwoPlayerPan, p84 = mTwoPlayerSide.
 // cBankManager as this unit sees it: only its cSndPlayOpts part at 0x1D8 is used here.
 // handle lists (tCrowdEventData::tCrowdEventData clears them; tCrowdEventData_GetRandomSample picks from one) and their timing floats.
-extern "C" void* __15tCrowdEventData(tCrowdEventData* self);
 // cSndPlayOpts::OPTS_Callback (prototype name): sets the handler of the voice being pushed.
 // Callees declared by several functions below.
-extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, int heap);
 static inline void sndPushVoice(cBankSys* self, int a, int b)
 {
     cBankManager& m = *self;
@@ -3730,13 +3654,7 @@ void cSSXAudio::ResetAttachedSounds()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_Punch);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
-
-
-extern "C" bool cSSXAudio_PlayHistoryExists(cSSXAudio* self, int a, int b);
-extern "C" void cSSXAudio_PlayHistoryAdd(cSSXAudio* self, void* evt, int h, int t, int a, int idx);
 extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 
 static inline bool snd8138Active(cRider* o)
@@ -3806,15 +3724,10 @@ void cSSXAudio::Punch(cRider* obj, cRider* obj2)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_RiderCollision);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
 int cSSXAudio_InCameraView_8488(void* self, t4Vector* pos, float radius) __asm__("cSSXAudio_InCameraView");
-extern "C" bool cSSXAudio_PlayHistoryExists(cSSXAudio* self, int a, int b);
-extern "C" void cSSXAudio_PlayHistoryAdd(cSSXAudio* self, void* evt, int h, int t, int a, int idx);
-extern "C" void cSndPlayOpts_OPTS_Radius(void* self, float a, float b);
 extern "C" float AudioTable_evaluateByIndex(int i, float v);
 
 
@@ -3899,15 +3812,8 @@ void cSSXAudio::RiderCollision(cRider* rider, cRider* opponent)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_WallCollision);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
-
-
-extern "C" bool cSSXAudio_PlayHistoryExists(cSSXAudio* self, int a, int b);
-extern "C" void cSSXAudio_PlayHistoryAdd(cSSXAudio* self, void* evt, int h, int t, int a, int idx);
 extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
-extern "C" void cSndPlayOpts_OPTS_Radius(void* self, float a, float b);
 
 static inline int snd89A8AddVoice(void* vself, cRider* obj, int a, int b, int type)
 {
@@ -4013,9 +3919,7 @@ int cSSXAudio::TurboUseCheck(cMonitorInstance*)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_TurboOn);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 extern "C" int cSSXAudio_ReplayMode(void* self);
 
 static inline int snd8D90Add(void* vself, int a, int b)
@@ -4155,9 +4059,7 @@ void cSSXAudio::TurboOff(cRider* obj)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_TurboDeny);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 extern "C" int cSSXAudio_ReplayMode(void* self);
 
@@ -4275,12 +4177,7 @@ void cSSXAudio::MaxPowerEvent(cRider* obj)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_LoseMaxPowerEvent);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
-
-
-extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 
 #define SND_97B8_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_97B8_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -4360,9 +4257,7 @@ void cSSXAudio::LoseMaxPowerEvent(cRider* obj)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_UberRailDeny);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
 static inline int snd9B70AddVoice(void* vself, int a, int b, int type)
@@ -4422,9 +4317,7 @@ void cSSXAudio::UberRailDeny(cRider* obj)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_ChangePosition);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
 static inline int snd9E28AddVoice(void* vself, int a, int b, int type)
@@ -4468,9 +4361,7 @@ extern "C" cGame* cAudioInterface_getGame();
 extern "C" void* cAudioInterface_getAI();
 // cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
-extern "C" bool cSSXAudio_PlayHistoryExists(cSSXAudio* self, int a, int b);
 extern "C" int cSSXAudio_ReplayMode(void* self);
-extern "C" void cSSXAudio_PlayHistoryAdd(cSSXAudio* self, void* evt, int h, int t, int a, int idx);
 extern "C" void cSSXAudio_SpeakOvertake(void* self, void* a, void* b);
 
 /**
@@ -4530,9 +4421,7 @@ void cSSXAudio::ChangePosition(cRider* obj, cRider* pPrevPosRider, cRider* pNext
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_PlayerResetEvent);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
 static inline int sndA220AddVoice(void* vself, int a, int b, int type)
@@ -4571,7 +4460,6 @@ static inline int sndA220AddVoice(void* vself, int a, int b, int type)
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" void cSSXAudio_WipeoutSlideEnd(cSSXAudio* self, cRider* obj);
 extern "C" void cSSXAudio_WipeoutTumbleEnd(cSSXAudio* self, cRider* obj);
-extern "C" void cSSXAudio_TurboOff(cSSXAudio* self, cRider* obj);
 extern "C" void func_0028F108(void* self, void* rider);
 // cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
@@ -4610,9 +4498,7 @@ void cSSXAudio::PlayerResetEvent(cRider* obj)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_Tweak);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
 static inline int sndA530AddVoice(void* vself, int a, int b, int type)
@@ -4667,9 +4553,7 @@ void cSSXAudio::Tweak(cRider* obj)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_PointsEvent);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
 static inline int sndA7D8AddVoice(void* vself, int a, int b, int type)
@@ -4773,9 +4657,7 @@ void cSSXAudio::BoostBar(cRider* obj)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_UpdateBoostBar);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" cGame* cAudioInterface_getGame();
 extern "C" void* cAudioInterface_getAI();
@@ -4913,9 +4795,7 @@ void cSSXAudio::UpdateBoostBar()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_StartUberSpin);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
 static inline int sndB0E0AddVoice(void* vself, int a, int b, int type)
@@ -5012,9 +4892,7 @@ void cSSXAudio::EndUberSpin(cRider* obj)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_LandedUberTrick);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
 static inline int sndB430AddVoice(void* vself, int a, int b, int type)
@@ -5091,7 +4969,6 @@ extern "C" int cSSXAudio_ReplayMode(void* self);
 // cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 extern "C" cGame* cAudioInterface_getGame();
-extern "C" void cSSXAudio_SpeakArcadeUberMilestone(cSSXAudio* self, cRider* obj, int ev);
 
 /**
  * Raises the DJ event cSSXAudio_SpeakArcadeUberMilestone when the focus rider's uber level reaches eUS_SuperUberMax.
@@ -5122,8 +4999,6 @@ void cSSXAudio::UpdateLandedUber()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_LandedMonsterCombo);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_SpeakArcadeUberMilestone(cSSXAudio* self, cRider* obj, int ev);
-
 /**
  * Reports a landed monster combo by a local human rider: cSSXAudio_SpeakArcadeUberMilestone(rider, 8).
  *
@@ -5162,9 +5037,7 @@ void cSSXAudio::SwapBankStopped()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_BindingsOn);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
 extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
@@ -5233,9 +5106,7 @@ void cSSXAudio::BindingsOn(cRider* obj)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_BindingsOff);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
 extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
@@ -5304,9 +5175,7 @@ void cSSXAudio::BindingsOff(cRider* obj)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_UndoBindings);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
 extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
@@ -5388,9 +5257,7 @@ void cSSXAudio::CountdownStart()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_CountdownBeep);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
 static inline int sndC420AddVoice(void* vself, cMusicSys* mon, int a, int b, int type)
@@ -5476,23 +5343,17 @@ void cSSXAudio::CountdownBeep(int mode)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_CountdownGateDrop);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" cGame* cAudioInterface_getGame();
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" bool cSSXAudio_PlayHistoryExists(cSSXAudio* self, int a, int b);
 void cMusicSys_ResumeSong_C7B0(void* p) __asm__("cMusicSys_ResumeSong");
 void cSSXAudio_ResetLastMusicState_C7B0(void* p) __asm__("cSSXAudio_ResetLastMusicState__FPv");
-void cSpeechSys_StartNextSpeech(void* self, int a1) __asm__("cSpeechSys_StartNextSpeech__FPvi");
-int cMusicSys_GetCurrentSongSedValue(void* self) __asm__("cMusicSys_GetCurrentSongSedValue__FPv");
 extern "C" void cSSXAudio_StartDJIntro(cSSXAudio* self);
 extern "C" void cSSXAudio_SpeakPALine8387(cSSXAudio* self);
 extern "C" bool cSSXAudio_IsRaceEvent(void* self);
 extern "C" int cSSXAudio_IsSlopestyleEvent(cSSXAudio* self);
-extern "C" void cSSXAudio_PlayHistoryUpdateTime(cSSXAudio* self, int a, int b, int c);
 
 static inline int snd7B0Add(void* vself, int a, int b)
 {
@@ -5693,9 +5554,7 @@ void cSSXAudio::ResumeSFX()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_PlayIconSound);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
 static inline int sndCED8AddVoice(void* vself, int a, int b, int type)
@@ -5834,9 +5693,7 @@ void cSSXAudio::UpdateTrackBanks()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_StartTone);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
 static inline int sndD370AddVoice(void* vself, int a, int b)
@@ -5894,8 +5751,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_UpdateTone);
 extern "C" void SNDSYS_entercritical(void);
 extern "C" void SNDSYS_leavecritical(void);
 extern "C" int SNDover(int h);
-extern "C" void cSSXAudio_StopTone(cSSXAudio* self, float v);
-extern "C" void cSSXAudio_StartTone(cSSXAudio* self);
 
 /**
  * Restarts the track tone (cSSXAudio_StartTone) once the playing tone voice has finished.
@@ -6060,9 +5915,7 @@ extern "C" void cSSXAudio_BigChallengeBegin(cSSXAudio* self, int mission)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_BigChallengeComplete);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
 static inline int sndD8E0AddVoice(void* vself, int a, int b, int type)
@@ -6101,8 +5954,6 @@ static inline int sndD8E0AddVoice(void* vself, int a, int b, int type)
 extern "C" void* cAudioInterface_getAI();
 extern "C" void cSSXAudio_SpeakArcadeResult(cSSXAudio* self, cRider* obj, int a2);
 
-struct sSndVtEntD8E0 { short delta; short index; void (*fn)(void*, int); };
-
 /**
  * Plays the big-challenge (mission) completion audio.
  *
@@ -6126,13 +5977,6 @@ void cSSXAudio::BigChallengeComplete()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_BigChallengeFailed);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_MenuSound(cSSXAudio* self, int id);
-extern "C" void cSSXAudio_WipeoutSlideEnd(cSSXAudio* self, cRider* obj);
-extern "C" void cSSXAudio_WipeoutTumbleEnd(cSSXAudio* self, cRider* obj);
-extern "C" void cSSXAudio_EndUberSpin(cSSXAudio* self, cRider* obj);
-
-struct sSndVtEnt { short delta; short index; void (*fn)(void*, int); };
-
 /**
  * Ends a big-challenge's audio when the challenge is failed or quit.
  *
@@ -6163,9 +6007,7 @@ void cSSXAudio::BigChallengeFailed(int keep)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_HandPlantSound);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 
 
 static inline int sndDC48AddVoice(void* vself, int a, int b, int type)
@@ -6221,8 +6063,6 @@ void cSSXAudio::HandPlantSound(cRider* obj)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_Avalanche);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-class cController;
-class cBankMonitorInstance;
 // One cSndPlayOpts mDelay[] entry (reset to 100 / 0 / 90 / 50 on every push).
 #define SND_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -6234,12 +6074,8 @@ class cBankMonitorInstance;
 // p74 = mExternalVol, p78 = mMapToMaxVol, p7C = mCloseOnEnd, p80 = mTwoPlayerPan, p84 = mTwoPlayerSide.
 // cBankManager as this unit sees it: only its cSndPlayOpts part at 0x1D8 is used here.
 // handle lists (tCrowdEventData::tCrowdEventData clears them; tCrowdEventData_GetRandomSample picks from one) and their timing floats.
-extern "C" void* __15tCrowdEventData(tCrowdEventData* self);
 // cSndPlayOpts::OPTS_Callback (prototype name): sets the handler of the voice being pushed.
 // Callees declared by several functions below.
-extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, int heap);
-// g++ 2.95 vtable entry for a method taking (self, int).
-struct sSndVtVI { short delta; short index; void (*fn)(void*, int); };
 
 static inline void sndBeginVoice(cSSXAudio* self, int a, int b)
 {
@@ -6391,7 +6227,6 @@ int cSSXAudio::GetAvalancheVolume(tAvalanchePositionalData* snd_)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_HandleAvalanche);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_GetAvalancheVolume(cSSXAudio*, tAvalanchePositionalData*);
 #ifdef HOST
 static inline void cAvalanche_getAvalancheDataByPosition(tAvalanchePositionalData* out, float* pos)
 {
@@ -6487,12 +6322,7 @@ void cSSXAudio::ResetWipeoutRecoverHit(cRider* rider)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_PlayWipeoutRecoverHit);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
-
-
-extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 
 #define SND_E590_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_E590_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -6570,12 +6400,7 @@ void cSSXAudio::PlayWipeoutRecoverHit(cRider* obj, float x)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_PlayWipeoutRecoverFull);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
-
-
-extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 
 #define SND_E970_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_E970_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -6648,7 +6473,6 @@ void cSSXAudio::PlayWipeoutRecoverFull(cRider* obj)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_StopRiderLoops);
 #ifdef SKIP_ASM
 extern "C" void* cAudioInterface_getAI();
-extern "C" void cSSXAudio_EndUberSpin(cSSXAudio* self, cRider* obj);
 extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* p, int idx, int a2, float v);
 
 /**
@@ -7118,9 +6942,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_PlayGrunt);
 extern "C" bool cSSXAudio_IsCharacterSpeaking(cSSXAudio* self, int id);
 extern "C" bool cSSXAudio_StopCharacterSpeech(cSSXAudio* self, int id);
 extern "C" unsigned int cSoundSys_SndRand(void* mon);
-extern "C" void cSSXAudio_PlayHistoryAdd(cSSXAudio* self, void* evt, int h, int t, int a, int idx);
-extern "C" bool cSSXAudio_PlayHistoryExists(cSSXAudio* self, int a, int b);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
 extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* obj);
 
 /**
@@ -7291,9 +7112,7 @@ void cSSXAudio::SpeakBigAir(cRider* rider)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakCheer);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsCharacterSpeechOn(void* self);
 extern "C" int cSSXAudio_ReplayMode(void* self);
-extern "C" int cSSXAudio_GetLocationPeakBit(cSSXAudio* self, unsigned int a1);
 extern "C" int* cBENewRaceInterface_getLocation(void*);
 extern "C" void* cAudioInterface_getBE();
 extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
@@ -7374,7 +7193,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakWipeout);
 #ifdef SKIP_ASM
 extern "C" int cSSXAudio_IsAtHub(cSSXAudio* self);
 extern "C" bool cSSXAudio_IsFreeride(cSSXAudio* self);
-extern "C" int cSSXAudio_GetLocationPeakBit(cSSXAudio* self, unsigned int a1);
 extern "C" int* cBENewRaceInterface_getLocation(void*);
 extern "C" void* cAudioInterface_getBE();
 extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
@@ -7441,7 +7259,6 @@ void cSSXAudio::SpeakWipeout(cRider* rider)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakOvertake);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsCharacterSpeechOn(void* self);
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" int cRider_getCheatIdentity(void*);
 extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
@@ -7476,7 +7293,6 @@ static inline int sndA30Mode0560(int m)
 
 
 
-void cSSXAudio_SpeakOvertake_0560(cSSXAudio* self, cRider* a, cRider* b) __asm__("cSSXAudio_SpeakOvertake");
 /**
  * Requests the speech of two riders when one overtakes the other fast enough: a taunt and a reply.
  *
@@ -7557,14 +7373,12 @@ void cSSXAudio::SpeakOvertake(cRider* passer, cRider* passed)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakRiderHit);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsCharacterSpeechOn(void* self);
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" int cRider_getCheatIdentity(void*);
 extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
 extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern "C" int cRider_getIdentity(void*);
-extern "C" void cSSXAudio_PlayGrunt(cSSXAudio* self, cRider* rider, int a, int b);
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 // PORT: SPCH_postRequestHook is called with 4 args here (the unit's later declaration has 3).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -7652,7 +7466,6 @@ extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern "C" int cRider_getIdentity(void*);
-extern "C" void cSSXAudio_PlayGrunt(cSSXAudio* self, cRider* rider, int a, int b);
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 extern void (*SPCH_postRequestHook)(void*, int, int);
 extern float cSSXAudio_speechCameraRange;
@@ -7775,9 +7588,6 @@ extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_postRequestHook");
 extern float cSSXAudio_speechCameraRange;
 
-// PORT: callers declare cSSXAudio_SpeakScriptEventType0 as (void*, int, int); the body takes (self, rider, obj).
-void cSSXAudio_SpeakScriptEventType0_impl(cSSXAudio* self, cRider* rider, void* obj) __asm__("cSSXAudio_SpeakScriptEventType0");
-
 /**
  * Requests speech line 8403 for a rider, about another rider (script speech event type 0).
  *
@@ -7817,9 +7627,6 @@ int cSSXAudio_GetRiderSubjectBit_i(void* self, void* obj) __asm__("cSSXAudio_Get
 // PORT: SPCH_postRequestHook is called with 4 args here (the unit's later declaration has 3).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
 extern float cSSXAudio_speechCameraRange;
-
-// PORT: callers declare cSSXAudio_SpeakScriptEventType1 as (void*, int, int); the body takes (self, rider, obj).
-void cSSXAudio_SpeakScriptEventType1_impl(cSSXAudio* self, cRider* rider, void* obj) __asm__("cSSXAudio_SpeakScriptEventType1");
 
 /**
  * Requests speech line 8404 for a rider, about another rider (script speech event type 1).
@@ -7880,9 +7687,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakPlace);
 extern "C" int cSSXAudio_GetRiderPlaceBit(void* self, cRider* rider);
 // PORT: callers pass self to cSSXAudio_IsRivalEvent (the unit's later definition takes no args).
 bool cSSXAudio_IsRivalEvent_s(void* self) __asm__("cSSXAudio_IsRivalEvent");
-
-// PORT: callers declare cSSXAudio_SpeakPlace as (void*, int); the body takes (self, rider).
-void cSSXAudio_SpeakPlace_impl(cSSXAudio* self, cRider* rider) __asm__("cSSXAudio_SpeakPlace");
 
 /**
  * Requests a rider's place speech line (8377) with the place class from cSSXAudio_GetRiderPlaceBit.
@@ -7958,7 +7762,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakCharacterSelect);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" bool cSSXAudio_IsCharacterSpeechOn(void* self);
 extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
@@ -7993,7 +7796,6 @@ void cSSXAudio::SpeakCharacterSelect(int identity)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakCustomize);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsCharacterSpeechOn(void* self);
 extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
@@ -8277,8 +8079,6 @@ int cSSXAudio::GetRiderSubjectBit(cRider* rider)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_GetSubjectCharacterBit);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: the unit declares this as void(void*, int, int); defined under an asm label with its real type
-extern "C" int cSSXAudio_GetSubjectCharacterBit_impl(void* self, unsigned int idx, int flag) __asm__("cSSXAudio_GetSubjectCharacterBit");
 /**
  * Returns the character bit of an identity used for the rider spoken about, or 0x1000 for a cheat identity.
  *
@@ -8465,14 +8265,11 @@ int cSSXAudio::GetRiderCharacterGroup(void *obj)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJLine8392);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void*);
-extern "C" int cSSXAudio_GetLocationPeakBit(cSSXAudio* self, unsigned int a1);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -8501,14 +8298,11 @@ void cSSXAudio::SpeakDJLine8392()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJLine8393);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void*);
-extern "C" int cSSXAudio_GetLocationPeakBit(cSSXAudio* self, unsigned int a1);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -8536,15 +8330,12 @@ void cSSXAudio::SpeakDJLine8393()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJLine8394);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getAI();
 extern "C" void* cAudioInterface_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void*);
-extern "C" int cSSXAudio_GetLocationPeakBit(cSSXAudio* self, unsigned int a1);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 5-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_postRequestHook");
@@ -8573,14 +8364,11 @@ void cSSXAudio::SpeakDJLine8394()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJLine8423);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void*);
-extern "C" int cSSXAudio_GetLocationPeakBit(cSSXAudio* self, unsigned int a1);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -8607,14 +8395,11 @@ void cSSXAudio::SpeakDJLine8423()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJLine8424);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void*);
-extern "C" int cSSXAudio_GetLocationPeakBit(cSSXAudio* self, unsigned int a1);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -8641,14 +8426,11 @@ void cSSXAudio::SpeakDJLine8424()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJLine8425);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void*);
-extern "C" int cSSXAudio_GetLocationPeakBit(cSSXAudio* self, unsigned int a1);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -8687,10 +8469,7 @@ void cSSXAudio::SpeakDJLine8425(int mode)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJLocation);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
-extern "C" int cSSXAudio_GetLocationSpeechBit(cSSXAudio* self, int a, int b);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 5-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_postRequestHook");
@@ -8719,14 +8498,11 @@ void cSSXAudio::SpeakDJLocation(int location)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJCurrentLocation);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void*);
-extern "C" int cSSXAudio_GetLocationSpeechBit(cSSXAudio* self, int a, int b);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 5-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_postRequestHook");
@@ -8756,14 +8532,11 @@ void cSSXAudio::SpeakDJCurrentLocation(int subLocation)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJLine8378);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void*);
-extern "C" int cSSXAudio_GetLocationPeakBit(cSSXAudio* self, unsigned int a1);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -8791,10 +8564,8 @@ void cSSXAudio::SpeakDJLine8378()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJChoiceLine);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" void cSpeechSys_PurgeInstance(void*, int);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 5-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_postRequestHook");
@@ -8834,9 +8605,7 @@ void cSSXAudio::SpeakDJChoiceLine(int firstChoice, int secondChoice)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJLine8422);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern void (*SPCH_postRequestHook)(void*, int, int);
 
@@ -8861,9 +8630,7 @@ void cSSXAudio::SpeakDJLine8422()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJSongAnnouncement);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 6-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_6)(void*, int, int, int, int, int) __asm__("SPCH_postRequestHook");
@@ -8903,15 +8670,12 @@ void cSSXAudio::SpeakDJSongAnnouncement(int n)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJWinner);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getAI();
 extern "C" void* cAudioInterface_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void*);
-extern "C" int cSSXAudio_GetLocationPeakBit(cSSXAudio* self, unsigned int a1);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 5-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_postRequestHook");
@@ -8940,9 +8704,7 @@ void cSSXAudio::SpeakDJWinner()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJRival);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -8975,14 +8737,11 @@ void cSSXAudio::SpeakDJRival()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJLine8491);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void*);
-extern "C" int cSSXAudio_GetLocationPeakBit(cSSXAudio* self, unsigned int a1);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -9010,9 +8769,7 @@ void cSSXAudio::SpeakDJLine8491()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJLine8492);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -9041,14 +8798,11 @@ void cSSXAudio::SpeakDJLine8492()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJLine8493);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void*);
-extern "C" int cSSXAudio_GetLocationSpeechBit(cSSXAudio* self, int a, int b);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -9076,10 +8830,7 @@ void cSSXAudio::SpeakDJLine8493()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJFragsResult);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
-extern "C" int cSSXAudio_GetLocationSpeechBit(cSSXAudio* self, int a, int b);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -9108,10 +8859,7 @@ void cSSXAudio::SpeakDJFragsResult(int location)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJUberTricksResult);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
-extern "C" int cSSXAudio_GetLocationSpeechBit(cSSXAudio* self, int a, int b);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -9142,15 +8890,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJBetweenEvents);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" bool cSSXAudio_SpeakDJEventResult(cSSXAudio* self);
-extern "C" void cSSXAudio_SpeakDJLine8394(cSSXAudio* self);
-extern "C" void cSSXAudio_SpeakDJLine8425(cSSXAudio* self, int a1);
-extern "C" void cSSXAudio_SpeakDJLine8392(cSSXAudio* self);
-extern "C" void cSSXAudio_SpeakDJRival(cSSXAudio* self);
-extern "C" void cSSXAudio_SpeakDJLine8492(cSSXAudio* self);
-extern "C" void cSSXAudio_SpeakDJLine8423(cSSXAudio* self);
-extern "C" void cSSXAudio_SpeakDJLine8424(cSSXAudio* self);
-extern "C" void cSSXAudio_SpeakDJLine8393(cSSXAudio* self);
-extern "C" int cSSXAudio_GetLocationPeakBit(cSSXAudio* self, unsigned int a1);
 extern "C" int* cBENewRaceInterface_getLocation(void*);
 extern "C" void* cAudioInterface_getBE();
 extern "C" unsigned int cSoundSys_SndRand(void* rng);
@@ -9263,7 +9002,6 @@ void cSSXAudio::SpeakDJBetweenEvents(int bonus)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_StartDJIntro);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_SpeakDJChoiceLine(cSSXAudio* self, int a, int b);
 void cSpeechSys_StartNextSpeech(void* self, int a1) __asm__("cSpeechSys_StartNextSpeech__FPvi");
 int cMusicSys_GetCurrentSongSedValue(void* self) __asm__("cMusicSys_GetCurrentSongSedValue__FPv");
 
@@ -9286,14 +9024,10 @@ void cSSXAudio::StartDJIntro()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakPAEventStart);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsPASpeechOn(cSSXAudio* self);
-extern "C" bool cSSXAudio_IsFreeride(cSSXAudio* self);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" bool cSSXAudio_PlayHistoryExists(cSSXAudio* self, int a, int b);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -9324,9 +9058,7 @@ void cSSXAudio::SpeakPAEventStart()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakPALine8385);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsPASpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getAI();
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
@@ -9354,9 +9086,7 @@ void cSSXAudio::SpeakPALine8385()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakPALine8386);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsPASpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getAI();
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
@@ -9384,15 +9114,12 @@ void cSSXAudio::SpeakPALine8386()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakPALine8387);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsPASpeechOn(cSSXAudio* self);
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void*);
-extern "C" int cSSXAudio_GetLocationSpeechBit(cSSXAudio* self, int a, int b);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -9537,10 +9264,7 @@ bool cSSXAudio::SpeakPAPlace(cRider *rider, int flag, int which)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakPARiderPlace);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsPASpeechOn(cSSXAudio* self);
 extern "C" int cRider_getCheatIdentity(void*);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
-extern "C" int cSSXAudio_GetRiderPlaceBit(void* self, cRider* rider);
 // PORT: callers pass self to cSSXAudio_IsRivalEvent (the unit's later definition takes no args).
 bool cSSXAudio_IsRivalEvent_s(void* self) __asm__("cSSXAudio_IsRivalEvent");
 // PORT: SPCH_postRequestHook is called with 5 args here (the unit's later declaration has 3).
@@ -9641,14 +9365,11 @@ extern "C" void cSSXAudio_SpeakPAResult(cSSXAudio* self)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakPALine8379);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsPASpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void*);
-extern "C" int cSSXAudio_GetLocationSpeechBit(cSSXAudio* self, int a, int b);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -9709,7 +9430,6 @@ bool cSSXAudio::CheerOnStreamDoneCallback(cMonitorInstance* monitorInst)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakArcadeBoost);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsArcadeSpeechOn(cSSXAudio* self);
 // cSSXAudio_GetFocusRider returns an object pointer here (the unit declares it int).
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 extern "C" int cSSXAudio_ReplayMode(void* self);
@@ -9746,7 +9466,6 @@ void cSSXAudio::SpeakArcadeBoost(cRider* obj, int eventValue)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakArcadeResult);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsArcadeSpeechOn(cSSXAudio* self);
 // cSSXAudio_GetFocusRider returns an object pointer here (the unit declares it int).
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 extern "C" int cSSXAudio_ReplayMode(void* self);
@@ -9827,7 +9546,6 @@ void cSSXAudio::SpeakArcadeCheckpoint(cRider* rider, int n)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakArcadeUberMilestone);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsArcadeSpeechOn(cSSXAudio* self);
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
@@ -9863,7 +9581,6 @@ void cSSXAudio::SpeakArcadeUberMilestone(cRider* obj, int ev)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakArcadeMultiplier);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsArcadeSpeechOn(cSSXAudio* self);
 extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
@@ -10288,15 +10005,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_PlayPendingDJLine);
 extern "C" void* cAudioInterface_getAI();
 extern "C" void cSSXAudio_SpeakScriptEventType0(void* self, int a, int b);
 extern "C" void cSSXAudio_SpeakPlace(void* self, cRider* rider);
-extern "C" void cSSXAudio_SpeakDJChoiceLine(cSSXAudio* self, int a, int b);
-extern "C" void cSSXAudio_SpeakDJCurrentLocation(cSSXAudio* self, int a);
-extern "C" void cSSXAudio_SpeakDJLine8378(cSSXAudio* self);
-extern "C" void cSSXAudio_SpeakDJLine8422(cSSXAudio* self);
-extern "C" void cSSXAudio_SpeakDJSongAnnouncement(cSSXAudio* self, int a);
-extern "C" void cSSXAudio_SpeakDJLine8491(cSSXAudio* self);
-extern "C" void cSSXAudio_SpeakDJLine8492(cSSXAudio* self);
-extern "C" void cSSXAudio_SpeakDJLine8493(cSSXAudio* self);
-extern "C" void cSSXAudio_SpeakDJBetweenEvents(cSSXAudio* self, int a);
 
 /**
  * Plays the most urgent pending DJ line when speech instance 0 is free, then any pending place line.
@@ -10418,9 +10126,7 @@ void cSSXAudio::ResetEventResult(int flag)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_RecordHeatResult);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_ResetEventResult(cSSXAudio* self, int flag);
 extern "C" void* cAudioInterface_getAI();
-extern "C" bool cSSXAudio_IsRaceEvent(void* self);
 extern "C" void cSSXAudio_AddHeatResult(cSSXAudio* self, int id, int a, int b, int c);
 extern int cGameModeMan_iRanking[];
 
@@ -10515,12 +10221,6 @@ bool cSSXAudio::HasTransportTrackChanged()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJEventResult);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsRaceLocation(void* self, unsigned int a1);
-extern "C" bool cSSXAudio_IsSlopestyleLocation(cSSXAudio* self, unsigned int a1);
-extern "C" bool cSSXAudio_IsHalfpipeLocation(void* self, unsigned int a1);
-extern "C" bool cSSXAudio_IsBackCountryLocation(cSSXAudio* self, unsigned int a1);
-extern "C" bool cSSXAudio_IsHubLocation(cSSXAudio* self, unsigned int a1);
-extern "C" void cSSXAudio_SpeakDJBetweenEvents(cSSXAudio* self, int a);
 // bank-monitor method: returns BXrand()
 extern "C" unsigned int cSoundSys_SndRand(void* mon);
 
@@ -10646,8 +10346,6 @@ void cSSXAudio::BeginScriptedDJLine()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_IsScriptedDJLinePlaying);
 #ifdef SKIP_ASM
-extern "C" bool cSSXAudio_IsCharacterSpeaking(cSSXAudio* self, int id);
-
 /**
  * Tells whether a scripted DJ line is playing: mScriptedDJLine is set (cSSXAudio_BeginScriptedDJLine) and speech instance 0 says
  * identity 10.
@@ -10754,7 +10452,6 @@ tCrowdEventData::tCrowdEventData()
 INCLUDE_ASM("sound/soundsys", _$_15tCrowdEventData);
 #ifdef SKIP_ASM
 extern "C" void tCrowdEventData_FreeSamples(tCrowdEventData*);
-void operator_delete(int*);
 
 /**
  * Destroys a crowd sample list: frees its samples (tCrowdEventData_FreeSamples) and, with bit 0 of g++'s delete flag, the list itself.
@@ -10916,7 +10613,6 @@ INCLUDE_ASM("sound/soundsys", _$_14cCrowdInstance);
 #ifdef SKIP_ASM
 extern "C" void cCrowdInstance_StopCheer(cCrowdInstance* self);
 extern "C" void cCrowdInstance_RemoveAllObjects(cCrowdInstance* self, float v);
-void operator_delete(int*);
 
 /**
  * Destroys a crowd instance: stops its cheer (cCrowdInstance_StopCheer), removes all its crowd objects (cCrowdInstance_RemoveAllObjects(self, 0))
@@ -10935,8 +10631,6 @@ cCrowdInstance::~cCrowdInstance()
 INCLUDE_ASM("sound/soundsys", cCrowdInstance_Update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-class cController;
-class cBankMonitorInstance;
 // One cSndPlayOpts mDelay[] entry (reset to 100 / 0 / 90 / 50 on every push).
 #define SND_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -10948,7 +10642,6 @@ class cBankMonitorInstance;
 // p74 = mExternalVol, p78 = mMapToMaxVol, p7C = mCloseOnEnd, p80 = mTwoPlayerPan, p84 = mTwoPlayerSide.
 // cBankManager as this unit sees it: only its cSndPlayOpts part at 0x1D8 is used here.
 // handle lists (tCrowdEventData::tCrowdEventData clears them; tCrowdEventData_GetRandomSample picks from one) and their timing floats.
-extern "C" void* __15tCrowdEventData(tCrowdEventData* self);
 // cSndPlayOpts::OPTS_Callback (prototype name): sets the handler of the voice being pushed.
 // A crowd position vector (16-byte aligned, empty ctor, component access by index).
 struct sCrowdVec {
@@ -11300,20 +10993,9 @@ void cCrowdInstance::SetObjectLoudness(int i, int newValue)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cCrowdInstance_AddObject);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-extern "C" int cBankSys_SFX_End(cBankSys* self);
-
-
-struct sSnd5D08Sys {
-    cBankManager* mgr;
-    int* a4;                 // 0x4
-    int* a8;                 // 0x8
-};
-
 #define SND_5D08_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_5D08_MAX(a, b) ((a) > (b) ? (a) : (b))
 
-int cCrowdInstance_AddObject_5D08(cCrowdInstance* self, cBankMonitor* P, int key) __asm__("cCrowdInstance_AddObject");
 /**
  * Adds a crowd object to a crowd instance and starts or joins the ambient loop of its sample; returns its slot.
  *
@@ -11492,8 +11174,6 @@ void cCrowdInstance::RemoveObject(int idx, float fade)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cCrowdInstance_RemoveAllObjects);
 #ifdef SKIP_ASM
-extern "C" void cCrowdInstance_RemoveObject(cCrowdInstance* voice, int b, float v);
-
 /**
  * Removes every crowd object of a crowd instance (cCrowdInstance_RemoveObject on each used slot) with the given fade.
  *
@@ -11512,7 +11192,6 @@ void cCrowdInstance::RemoveAllObjects(float fade)
 //100%
 INCLUDE_ASM("sound/soundsys", cCrowdInstance_PlayTrickCheer);
 #ifdef SKIP_ASM
-extern "C" void cCrowdInstance_StopCheer(cCrowdInstance* self);
 extern "C" int tCrowdEventData_GetRandomSample(sSndRandList* list);
 
 
@@ -11570,7 +11249,6 @@ void cCrowdInstance::PlayTrickCheer(int idx)
 //100%
 INCLUDE_ASM("sound/soundsys", cCrowdInstance_PlayFallCheer);
 #ifdef SKIP_ASM
-extern "C" void cCrowdInstance_StopCheer(cCrowdInstance* self);
 extern "C" int tCrowdEventData_GetRandomSample(sSndRandList* list);
 
 
@@ -11640,8 +11318,6 @@ void cCrowdInstance::RequestAnticipation()
 //100%
 INCLUDE_ASM("sound/soundsys", cCrowdInstance_CancelAnticipation);
 #ifdef SKIP_ASM
-extern "C" void cCrowdInstance_StopCheer(cCrowdInstance* self);
-
 /**
  * Cancels a crowd instance's anticipation: stops the cheer when one is playing (state 2) and sets the state to 0.
  */
@@ -11657,8 +11333,6 @@ void cCrowdInstance::CancelAnticipation()
 //100%
 INCLUDE_ASM("sound/soundsys", cCrowdInstance_StopCheer);
 #ifdef SKIP_ASM
-extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* p, int idx, int a2, float v);
-
 /**
  * Stops a crowd instance's cheer: caps the cheer time mCheerTimeLeft at 0.25, clears the state and stops the voice
  * mCheerHandle.
@@ -11729,13 +11403,6 @@ void cCrowdInstance::UpdateLoopPitch(cBankMonitorInstance* obj, float dt)
 //100%
 INCLUDE_ASM("sound/soundsys", cCrowdSys_cCrowdSys);
 #ifdef SKIP_ASM
-extern "C" void* cSoundSys_cSoundSys(void* self, int heap);
-extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, int heap);
-extern "C" void* __15tCrowdEventData(tCrowdEventData* self);
-
-extern char cCrowdSys_vtbl[];
-extern char cBankMonitor_vtbl[];
-
 /**
  * Constructs the crowd sound system.
  *
@@ -11758,8 +11425,6 @@ cCrowdSys::cCrowdSys(int count, int maxStreams, int audioMode)
 //100%
 INCLUDE_ASM("sound/soundsys", _$_9cCrowdSys);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-
 /**
  * Destroys the crowd sound system: releases the crowd instances and sample banks (Shutdown) and clears gpCrowdSys.
  *
@@ -11950,8 +11615,6 @@ void cCrowdSys::UnpackHandle(int packedId, int* outInstance, int* outSlot)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cCrowdSys_RemoveObject);
 #ifdef SKIP_ASM
-extern "C" void cCrowdInstance_RemoveObject(cCrowdInstance* voice, int b, float v);
-
 /**
  * Removes a crowd object by its handle (cCrowdInstance_RemoveObject), fading its ambient loop over @p fade.
  *
@@ -11996,9 +11659,6 @@ void cCrowdSys::SetObjectLoudness(int id, int value)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cCrowdSys_PlayTrickCheer);
 #ifdef SKIP_ASM
-extern "C" void cCrowdInstance_PlayTrickCheer(cCrowdInstance* voice, int a1);
-
-
 /**
  * Plays a TRICK cheer at an intensity on the crowd instance of a viewport (cCrowdInstance_PlayTrickCheer), when instances exist.
  *
@@ -12019,8 +11679,6 @@ void cCrowdSys::PlayTrickCheer(int slot, int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cCrowdSys_PlayFallCheer);
 #ifdef SKIP_ASM
-extern "C" void cCrowdInstance_PlayFallCheer(cCrowdInstance* voice, int a1);
-
 /**
  * Plays a FALL cheer at an intensity on the crowd instance of a viewport (cCrowdInstance_PlayFallCheer), when instances exist.
  *
@@ -12041,8 +11699,6 @@ void cCrowdSys::PlayFallCheer(int slot, int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cCrowdSys_RequestAnticipation);
 #ifdef SKIP_ASM
-extern "C" void cCrowdInstance_RequestAnticipation(cCrowdInstance* voice);
-
 /**
  * Asks the crowd instance of a viewport for an anticipation cheer (cCrowdInstance_RequestAnticipation), when instances exist.
  *
@@ -12062,8 +11718,6 @@ void cCrowdSys::RequestAnticipation(int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cCrowdSys_CancelAnticipation);
 #ifdef SKIP_ASM
-extern "C" void cCrowdInstance_CancelAnticipation(cCrowdInstance* voice);
-
 /**
  * Cancels the anticipation cheer of a viewport's crowd instance (cCrowdInstance_CancelAnticipation), when instances exist.
  *
@@ -12083,19 +11737,6 @@ void cCrowdSys::CancelAnticipation(int i)
 //100%
 INCLUDE_ASM("sound/soundsys", cCrowdSys_OpenObjectOpts);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-
-struct sSnd7468Env {
-    int a;
-    int b;
-    int c;
-    int d;
-};
-struct sSnd7468Pair {
-    int a;
-    int b;
-};
-
 /**
  * Opens a play-option level for a crowd object: pushes a level of the bank manager's options with the defaults.
  *
@@ -12167,7 +11808,6 @@ int cCrowdSys::AddObject(int ambientPatch)
 INCLUDE_ASM("sound/soundsys", cCrowdSys_RemoveAllObjects);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cCrowdInstance_RemoveAllObjects(cCrowdInstance* voice, float a1);
 
 
 /**
@@ -12189,8 +11829,6 @@ void cCrowdSys::RemoveAllObjects()
 //100%
 INCLUDE_ASM("sound/soundsys", cCrowdSys_LoopPitchCallback);
 #ifdef SKIP_ASM
-extern "C" void cCrowdInstance_UpdateLoopPitch(cCrowdInstance* self, cBankMonitorInstance* obj, float dt);
-
 /**
  * Monitor callback of the crowd voices: forwards to cCrowdInstance_UpdateLoopPitch for the crowd instance stored in the voice's mPtr.
  *
@@ -12263,7 +11901,6 @@ FileParser::FileParser(const char* name, int flags)
 INCLUDE_ASM("sound/soundsys", _$_10FileParser);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int*);
 
 /**
  * Destroys a file parser: frees the loaded file (mBasePtr), then the object when bit 0 of g++'s delete flag is set.
@@ -12310,11 +11947,7 @@ signed char FileParser::GetChar()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", FileParser_SkipSpace);
 #ifdef SKIP_ASM
-signed char FileParser_GetChar(void* self);
 extern "C" bool FileParser_SkipComment(FileParser* self);
-
-// FileParser_SkipSpace returns int (its body leaves a result in v0); the unit declares it void.
-int FileParser_SkipSpace_r(void*) __asm__("FileParser_SkipSpace");
 
 /**
  * Skips whitespace and comments (On Tour SkipSpace).
@@ -12368,8 +12001,6 @@ bool FileParser::SkipComment()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", FileParser_SkipSectionNames);
 #ifdef SKIP_ASM
-// FileParser_SkipSpace returns int (its body leaves a result in v0); the unit declares it void.
-int FileParser_SkipSpace_r(void*) __asm__("FileParser_SkipSpace");
 extern "C" char* FileParser_FindNextSection(FileParser*);
 extern "C" int FileParser_IsEOF(FileParser*);
 
@@ -12416,8 +12047,6 @@ bool FileParser::FindEOL()
 //100%
 INCLUDE_ASM("sound/soundsys", FileParser_FindNextSection);
 #ifdef SKIP_ASM
-signed char FileParser_GetChar(void* self);
-extern "C" bool FileParser_SkipComment(FileParser* self);
 extern "C" int FileParser_ExpectToken(FileParser* self, const char* s);
 
 /**
@@ -12457,7 +12086,6 @@ char* FileParser::FindNextSection()
 //100%
 INCLUDE_ASM("sound/soundsys", FileParser_FindSection);
 #ifdef SKIP_ASM
-extern "C" char* FileParser_FindNextSection(FileParser*);
 extern "C" int strcasecmp(const char* a, const char* b);
 
 /**
@@ -12481,7 +12109,6 @@ bool FileParser::FindSection(const char* name)
 //100%
 INCLUDE_ASM("sound/soundsys", FileParser_FindPartialSection);
 #ifdef SKIP_ASM
-extern "C" char* FileParser_FindNextSection(FileParser*);
 extern "C" char* strstr(const char* s, const char* sub);
 
 /**
@@ -12506,9 +12133,7 @@ bool FileParser::FindPartialSection(char* name)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", FileParser_GetString);
 #ifdef SKIP_ASM
-signed char FileParser_GetChar(void* self);
 extern "C" void FileParser_SkipSpace(void*);
-extern "C" int FileParser_ExpectToken(FileParser* self, const char* s);
 
 /**
  * Reads a quoted string: skips whitespace, consumes the opening '"', copies characters into mTempStr up to the
@@ -12540,7 +12165,6 @@ char* FileParser::GetString()
 INCLUDE_ASM("sound/soundsys", FileParser_GetName);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" char* FileParser_GetName_t(void* self) __asm__("FileParser_GetName");
 /**
  * Reads a bare token: skips whitespace and comments, then copies characters into mTempStr up to whitespace or the end
  * of the data.
@@ -12613,9 +12237,6 @@ int FileParser::GetInt()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", FileParser_ExpectToken);
 #ifdef SKIP_ASM
-signed char FileParser_GetChar(void* self);
-int FileParser_SkipSpace_r(void*) __asm__("FileParser_SkipSpace");
-
 /**
  * Skips whitespace and comments, then consumes characters while they match @p name.
  *
@@ -12639,8 +12260,6 @@ int FileParser::ExpectToken(const char* name)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", FileParser_IsEOF);
 #ifdef SKIP_ASM
-int FileParser_SkipSpace_r(void*) __asm__("FileParser_SkipSpace");
-
 /**
  * Tells whether the current section is finished: true at the end of the file (mPtr - mBasePtr >= mFileSize) or when,
  * after whitespace and comments, the data ends or a new section ('[') starts.
@@ -12666,8 +12285,6 @@ int FileParser::IsEOF()
 INCLUDE_ASM("sound/soundsys", FileParser_AssignString);
 #ifdef SKIP_ASM
 extern "C" int strcasecmp(const char* a, const char* b);
-extern "C" int FileParser_ExpectToken(FileParser* self, const char* s);
-extern "C" char* FileParser_GetString(FileParser* self);
 extern "C" char* strcpy(char* dst, const char* src);
 
 /**
@@ -12698,8 +12315,6 @@ bool FileParser::AssignString(const char* name, char* out)
 INCLUDE_ASM("sound/soundsys", FileParser_AssignFloat);
 #ifdef SKIP_ASM
 extern "C" int strcasecmp(const char* a, const char* b);
-extern "C" int FileParser_ExpectToken(FileParser* self, const char* s);
-extern "C" float FileParser_GetFloat(FileParser* self);
 
 /**
  * Reads "= value" as a float into @p out when the key last read (mTempStr) equals @p name, ignoring case.
@@ -12725,8 +12340,6 @@ bool FileParser::AssignFloat(const char* name, float* out)
 INCLUDE_ASM("sound/soundsys", FileParser_AssignInt);
 #ifdef SKIP_ASM
 extern "C" int strcasecmp(const char* a, const char* b);
-extern "C" int FileParser_ExpectToken(FileParser* self, const char* s);
-extern "C" int FileParser_GetInt(FileParser* self);
 
 /**
  * Reads "= value" as an int into @p out when the key last read (mTempStr) equals @p name, ignoring case.
@@ -12751,14 +12364,9 @@ bool FileParser::AssignInt(const char* name, int* out)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cMidiSys_cMidiSys);
 #ifdef SKIP_ASM
-extern "C" void* cSoundSys_cSoundSys(void* self, int heap);
-extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, int heap);
 extern "C" void SNDmidiinit();
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-
-extern char cBankSys_vtbl[];
-extern char cBankMonitor_vtbl[];
 
 /**
  * Constructs a cMidiSys, the MIDI part of the audio system.
@@ -12783,7 +12391,6 @@ cMidiSys::cMidiSys(int count, int audioMode)
 INCLUDE_ASM("sound/soundsys", _$_8cMidiSys);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int*);
 extern "C" void SNDmidirestore();
 
 /**
@@ -12803,8 +12410,6 @@ cMidiSys::~cMidiSys()
 //100%
 INCLUDE_ASM("sound/soundsys", cMidiSys_OpenMidiOpts);
 #ifdef SKIP_ASM
-extern "C" void* memset(void* dst, int c, int n);
-
 /**
  * Opens a play-option level for a MIDI sequence: pushes a level with the defaults and records the bank and sequence.
  *
@@ -12856,12 +12461,6 @@ void cBankMonitorInstance_SetMIDI(void* self, int a1, int a2) __asm__("cBankMoni
 #define SND_86B8_MAX(a, b) ((a) > (b) ? (a) : (b))
 #define SND_86B8_FMAX(a, b) ((a) >= (b) ? (a) : (b))
 
-static inline int snd86B8Clamp(int v)
-{
-    if (v > 0x7F) v = 0x7F;
-    if (v < 0) v = 0;
-    return v;
-}
 // On Tour: cBankInstance::GetStatus() / Handle(), cBankManager::BANK_Used(int) / BANK_Handle(int).
 static inline int snd86B8Status(cBankInstance* e)
 {
@@ -13314,15 +12913,6 @@ INCLUDE_ASM("sound/soundsys", cPS2SoundManager_SetSoundMemLoadLimits);
 extern "C" void SNDSYS_setMemLimits(int a, int b);
 
 
-struct sSndPool2A9250 {
-    char pad[0xC];
-    tPS2SoundMemNode entries[32];
-    int unk30C;
-    int freeHead;
-    char pad2[0x31C - 0x314];
-    int unk31C;
-};
-
 /**
  * Restricts sound-memory loading to one memory node's address range.
  *
@@ -13358,13 +12948,6 @@ void cPS2SoundManager::RestoreSoundMemLoadLimits()
 //100%
 INCLUDE_ASM("sound/soundsys", cPS2SoundManager_TakeUnusedNode);
 #ifdef SKIP_ASM
-
-struct s2A92B8 {
-    char pad[0xC];
-    tPS2SoundMemNode entries[32];
-    int unk30C;
-    int freeHead;
-};
 
 /**
  * Takes a node from the PS2 sound manager's chain of unused memory nodes (mUnusedNodeHead), or returns 0 when none is

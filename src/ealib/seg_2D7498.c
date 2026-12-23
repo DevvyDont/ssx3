@@ -2340,7 +2340,6 @@ out:
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_buildCandidates);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int SPCHI_readRow(unsigned char *shp, int idx, struct sShapeInfo *out);
 extern int SPCHI_matchFlags(unsigned char a, unsigned char b, unsigned char *p);
 extern int SPCHI_findTableById(unsigned short arg0);
 extern int SPCHI_findTableBySubId(unsigned short arg0, unsigned short arg1);
@@ -2710,7 +2709,6 @@ struct sFF90 {
     int (*f10)(int, void *);                        /* SPCHI_buildRequest */
     int f14;
 };
-struct sFFA8 { int f00; int f04; int (*f08)(); int f0C; };
 extern struct sFF90 SPCHI_hooks_9830 __asm__("SPCHI_hooks");
 /* A play list line (SPCHI_playListState +0xC, 0x30 of them): its speech table slot, repeat index and row. */
 struct sPlayLine { short x; short idx; unsigned short y; short d; };

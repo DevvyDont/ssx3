@@ -2346,14 +2346,6 @@ signed char cBEStatInterface::getStability(int rider)
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_getStatLevel);
 #ifdef SKIP_ASM
-extern "C" signed char cBEStatInterface_getSpeed(cBEStatInterface* self, int rider);
-extern "C" signed char cBEStatInterface_getAccel(cBEStatInterface* self, int rider);
-extern "C" signed char cBEStatInterface_getTrick(cBEStatInterface* self, int rider);
-extern "C" signed char cBEStatInterface_getEdging(cBEStatInterface* self, int rider);
-extern "C" signed char cBEStatInterface_getSpin(cBEStatInterface* self, int rider);
-extern "C" signed char cBEStatInterface_getToughness(cBEStatInterface* self, int rider);
-extern "C" signed char cBEStatInterface_getStability(cBEStatInterface* self, int rider);
-
 /**
  * Returns a rider's overall stat level: the average of its seven stat levels, at least 1.
  *

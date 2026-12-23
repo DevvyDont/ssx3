@@ -3,7 +3,7 @@
 # the override is re-reviewed against it and `tools/pc/override_check.py --update` rewrites this file.
 # SYMBOL                              HASH          KIND      SOURCE
 SNDPLATFORM_init                      24fac295f197  skip_asm  src/ealib/seg_2B4578.c
-SNDPLATFORM_restore                   75043bbd2df5  skip_asm  src/ealib/seg_2B4578.c
+SNDPLATFORM_restore                   794961e0fa7d  skip_asm  src/ealib/seg_2B4578.c
 SNDPLATFORM_download                  66e23004529d  skip_asm  src/ealib/seg_2B4578.c
 SNDPLATFORM_downloadcomplete          13d5fd36493e  skip_asm  src/ealib/seg_2B4578.c
 SNDDRV_callIopRpc                     0ea5c28d798c  skip_asm  src/ealib/seg_2B4578.c

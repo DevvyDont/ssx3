@@ -30,8 +30,6 @@ cCameraController::cCameraController(cCamera* camera)
 //100%
 INCLUDE_ASM("camera/cameracontroller", _$_17cCameraController);
 #ifdef SKIP_ASM
-extern "C" void _$_15cCameraAlgoList(void* p, int mode);
-
 /**
  * Destroys a camera controller: deletes its algorithm list, then frees the controller when asked to.
  *
@@ -82,12 +80,6 @@ struct sCamCtrlNodeB {
     void* obj;           // 0x0
     char pad_0x04[0x10];
     sCamCtrlNodeB* next; // 0x14
-};
-
-struct sCamCtrlVE0 {
-    short delta;
-    short index;
-    void (*fn)(void*);
 };
 
 void* cCamera_snapResultAlgorithm(void* self) __asm__("cCamera_snapResultAlgorithm__FPv");

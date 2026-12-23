@@ -113,7 +113,6 @@ void * cStreamInstance::cStreamInstance2(int handle)
 INCLUDE_ASM("sound/streamsys", _$_15cStreamInstance);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int* ptr);
 extern "C" int SNDSTRM_destroy(int h);
 extern "C" void* MEM_free(void* self);
 
@@ -284,9 +283,6 @@ extern "C" void cStreamInstance_GetStatus(void*, void*);
 extern "C" void SNDSYS_entercritical();
 extern "C" void SNDSYS_leavecritical();
 extern "C" int SNDSTRM_requeststatus(int h, int a1);
-
-// PORT: returns int and takes (self, int, out); later callers in this unit declare it void(void*, sStatus*, int)
-int cStreamInstance_GetRequestStatus_impl(void* self, int a1, int* out) __asm__("cStreamInstance_GetRequestStatus");
 
 /**
  * Reads the status of a stream's current request: the stream status first (into @p out, or a local buffer), then
@@ -739,8 +735,6 @@ void cStreamSys::STREAM_CreateInstance(int idx, int heap, int extra)
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_CreateInstance1);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" cStreamInstance* cStreamInstance_cStreamInstance1(cStreamInstance* self, cSndPlayOpts* p, char* mem,
-                                                            int size, int n, int m);
 
 /**
  * Creates stream instance @p idx in caller-supplied memory: allocates the 132-byte object ("StreamBuffer") and runs
@@ -766,7 +760,6 @@ void cStreamSys::STREAM_CreateInstance1(int idx, int heap, char* mem, int size, 
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_Create);
 #ifdef SKIP_ASM
 extern "C" void* memset(void* dst, int c, int n);
-extern "C" void cStreamSys_STREAM_CreateInstance(cStreamSys* self, int a1, int a2, int a3);
 
 /**
  * Creates a stream with a volume control: pushes a play-option level with the defaults, sets its volume control,
@@ -814,8 +807,6 @@ void cStreamSys::STREAM_Create(int streamIndex, float* volControl, int memType, 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_SetBigFile);
 #ifdef SKIP_ASM
-extern "C" void cStreamInstance_SetBigFile(cStreamInstance*, const char*);
-
 /**
  * Sets the big file of stream @p i (cStreamInstance_SetBigFile), when that stream exists.
  *
@@ -834,8 +825,6 @@ void cStreamSys::STREAM_SetBigFile(int i, const char* val)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_Destroy);
 #ifdef SKIP_ASM
-extern "C" void _$_15cStreamInstance(cStreamInstance* e, int a1);
-
 /**
  * Destroys stream @p i (cStreamInstance::~cStreamInstance with flags 3) and clears its slot.
  *
@@ -852,8 +841,6 @@ void cStreamSys::STREAM_Destroy(int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_Update);
 #ifdef SKIP_ASM
-extern "C" void cStreamInstance_Update(cStreamInstance* e);
-
 /**
  * Updates every stream instance (cStreamInstance_Update); cController_Update calls it each frame.
  */
@@ -871,8 +858,6 @@ void cStreamSys::STREAM_Update()
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_Pause);
 #ifdef SKIP_ASM
-extern "C" void cStreamInstance_Pause(cStreamInstance* p);
-
 /**
  * Pauses every stream instance (cStreamInstance_Pause).
  */
@@ -890,8 +875,6 @@ void cStreamSys::STREAM_Pause()
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_Resume);
 #ifdef SKIP_ASM
-extern "C" void cStreamInstance_Resume(cStreamInstance* p);
-
 /**
  * Resumes every stream instance (cStreamInstance_Resume).
  */
@@ -910,8 +893,6 @@ void cStreamSys::STREAM_Resume()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_Queue);
 #ifdef SKIP_ASM
-extern "C" int cStreamInstance_Queue(cStreamInstance* e, int a, const char* b, int c);
-
 /**
  * Queues a file on stream @p i (cStreamInstance_Queue); -1 when the stream does not exist.
  *
@@ -934,8 +915,6 @@ int cStreamSys::STREAM_Queue(int i, int holdTime, const char* buf, int offset)
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_Queue1);
 #ifdef SKIP_ASM
-extern "C" int cStreamInstance_Queue1(cStreamInstance*, int, int, int);
-
 /**
  * Queues a big-file element on stream @p idx (cStreamInstance_Queue1); -1 when the stream does not exist.
  *
@@ -958,8 +937,6 @@ int cStreamSys::STREAM_Queue1(int idx, int holdTime, int element, int offset)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_Requests);
 #ifdef SKIP_ASM
-extern "C" int cStreamInstance_Requests(cStreamInstance*);
-
 /**
  * Returns the number of requests queued on stream @p i (cStreamInstance_Requests), or 0 without the stream.
  *
@@ -996,8 +973,6 @@ void cStreamSys::STREAM_Purge(int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_TimeRemaining);
 #ifdef SKIP_ASM
-extern "C" float cStreamInstance_GetTimeRemaining(cStreamInstance* self);
-
 /**
  * Returns the remaining time of stream @p i's current request (cStreamInstance_GetTimeRemaining), or 0.
  *
@@ -1017,8 +992,6 @@ float cStreamSys::STREAM_TimeRemaining(int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_RequestLength);
 #ifdef SKIP_ASM
-extern "C" float cStreamInstance_GetRequestLength(cStreamInstance*);
-
 /**
  * Returns the length of stream @p idx's current request (cStreamInstance_GetRequestLength), or 0.
  *
@@ -1037,8 +1010,6 @@ float cStreamSys::STREAM_RequestLength(int idx)
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_IsBufferFilled);
 #ifdef SKIP_ASM
-extern "C" int cStreamInstance_IsBufferFilled(cStreamInstance*, int);
-
 /**
  * Tells whether stream @p idx has at least @p minVal buffered (cStreamInstance_IsBufferFilled); false without the
  * stream.
@@ -1056,8 +1027,6 @@ bool cStreamSys::STREAM_IsBufferFilled(int idx, int minVal)
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_IsCurrRequestedRead);
 #ifdef SKIP_ASM
-extern "C" int cStreamInstance_IsCurrRequestedRead(cStreamInstance*);
-
 /**
  * Tells whether stream @p idx's current request has been read (cStreamInstance_IsCurrRequestedRead); false without the
  * stream.
@@ -1119,8 +1088,6 @@ bool cStreamSys::STREAM_IsRequestedPlaying(int handle)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_Playing);
 #ifdef SKIP_ASM
-extern "C" int cStreamInstance_Playing(cStreamInstance*);
-
 /**
  * Tells whether stream @p i is playing (cStreamInstance_Playing); false without the stream.
  *
@@ -1140,8 +1107,6 @@ bool cStreamSys::STREAM_Playing(int i)
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_ReleaseHold);
 #ifdef SKIP_ASM
-extern "C" void cStreamInstance_ReleaseHold(cStreamInstance*);
-
 /**
  * Releases the hold on stream @p idx's current request (cStreamInstance_ReleaseHold), when the stream exists.
  *
@@ -1158,8 +1123,6 @@ void cStreamSys::STREAM_ReleaseHold(int idx)
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_ReleaseHold1);
 #ifdef SKIP_ASM
-extern "C" void cStreamInstance_ReleaseHold1(cStreamInstance*, int);
-
 /**
  * Releases the hold on a given request of stream @p idx (cStreamInstance_ReleaseHold1), when the stream exists.
  *
@@ -1232,8 +1195,6 @@ int cStreamSys::STREAM_GetHandle(int idx)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_GetCurrActiveSampleHandle);
 #ifdef SKIP_ASM
-extern "C" int cStreamInstance_GetCurrActiveSampleHandle(cStreamInstance*);
-
 /**
  * Returns stream @p i's current request handle (cStreamInstance_GetCurrActiveSampleHandle), or -1.
  *
@@ -1285,8 +1246,6 @@ int cStreamSys::STREAM_ReleaseHoldCallback(cMonitorInstance* monitorInst)
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_TimeMult);
 #ifdef SKIP_ASM
-extern "C" int cStreamInstance_TimeMult(cStreamInstance*, int);
-
 /**
  * Multiplies the timing of stream @p idx (cStreamInstance_TimeMult); -1 without the stream.
  *
@@ -1460,8 +1419,6 @@ void cBankMonitorInstance::Update(cController* controller, float time)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cController_BANKMONITOR_Update);
 #ifdef SKIP_ASM
-extern "C" void cBankMonitorInstance_Update(cBankMonitorInstance* voice, cController* controller, float v);
-
 /**
  * Updates all 64 bank-monitor instances.
  *
@@ -1533,10 +1490,6 @@ void cController::MONITOR_Update()
 INCLUDE_ASM("sound/streamsys", cController_Update);
 #ifdef SKIP_ASM
 extern "C" void cAsyncSys_ASYNCSYS_Update(void* snd);
-extern "C" void cCrowdSys_Update(void* self);
-extern "C" void cStreamSys_STREAM_Update(cStreamSys* self);
-extern "C" void cSpeechSys_Update(void* self);
-extern "C" void cMusicSys_UpdateSong(void* self);
 
 /**
  * Updates the sound controller each frame: async loads, crowd, bank monitor, music, speech and streams.
@@ -1580,8 +1533,6 @@ cBankMonitorInstance::cBankMonitorInstance()
 //100%
 INCLUDE_ASM("sound/streamsys", _$_20cBankMonitorInstance);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Destroys a bank monitor instance: nothing to release; deletes it when bit 0 of g++'s delete flag is set.
  */
@@ -1664,9 +1615,6 @@ void cBankMonitorInstance::Reset()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_IsFree);
 #ifdef SKIP_ASM
-extern "C" int cBankMonitorInstance_DonePlaying(cBankMonitorInstance* self);
-extern "C" void cBankMonitorInstance_Reset(cBankMonitorInstance* self);
-
 /**
  * Returns whether an instance is free, releasing it if its sound has finished.
  *
@@ -1855,7 +1803,6 @@ void cBankMonitorInstance::SetLastDistance(cBankMonitor* Monitor)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_PosUpdate);
 #ifdef SKIP_ASM
-extern "C" void cStreamInstance_Set3DPosition(cStreamInstance* s, int pos, int a2);
 extern "C" void SNDSYS_entercritical();
 extern "C" void SNDSYS_leavecritical();
 extern "C" void SND3dpos(int h, int pos, int a2);
@@ -1898,7 +1845,6 @@ void cBankMonitorInstance::PosUpdate(int pos, int elevation)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_PitchUpdate);
 #ifdef SKIP_ASM
-extern "C" void cStreamInstance_SetPitch(cStreamInstance* s, int vol);
 extern "C" void SNDSYS_entercritical();
 extern "C" void SNDSYS_leavecritical();
 extern "C" void SNDpitchmult(int h, int vol);
@@ -2181,7 +2127,6 @@ extern "C" void cBankMonitorInstance_RestartSound(cBankMonitorInstance* self, cB
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_CheckActive);
 #ifdef SKIP_ASM
-extern "C" void cBankMonitorInstance_StopSound(cBankMonitorInstance*);
 extern "C" void cBankMonitorInstance_RestartSound(cBankMonitorInstance* self, cBankMonitor* monitor);
 
 /**
@@ -2223,10 +2168,6 @@ extern "C" void SNDSYS_entercritical();
 extern "C" void SNDSYS_leavecritical();
 // PORT: the unit declares SNDSTRM_requeststatus(int, int); its second argument is a status buffer here.
 int SNDSTRM_requeststatus_st(int h, int* st) __asm__("SNDSTRM_requeststatus");
-extern "C" int cBankMonitorInstance_DonePlaying(cBankMonitorInstance* self);
-extern "C" void cBankMonitorInstance_PosUpdate(cBankMonitorInstance* self, int pos, int a2);
-extern "C" void cBankMonitorInstance_PitchUpdate(cBankMonitorInstance* self, int a1);
-extern "C" void cBankMonitorInstance_VolUpdate(cBankMonitorInstance* self, int a1);
 
 /**
  * Updates the 3D audio of an instance: Doppler pitch, position and distance volume.
@@ -2325,9 +2266,6 @@ void cBankMonitorInstance::Update3D(cBankMonitor* bm, float time)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_Pause);
 #ifdef SKIP_ASM
-extern "C" int cBankMonitorInstance_IsFree(cBankMonitorInstance* self);
-extern "C" void cBankMonitorInstance_PitchUpdate(cBankMonitorInstance* self, int a1);
-extern "C" void cBankMonitorInstance_VolUpdate(cBankMonitorInstance* self, int a1);
 extern "C" void SNDseqpause(int h);
 
 /**
@@ -2351,8 +2289,6 @@ void cBankMonitorInstance::Pause()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_Resume);
 #ifdef SKIP_ASM
-extern "C" int cBankMonitorInstance_IsFree(cBankMonitorInstance* self);
-extern "C" void cBankMonitorInstance_PitchUpdate(cBankMonitorInstance* self, int a1);
 extern "C" void SNDseqresume(int h);
 
 /**

@@ -52,10 +52,6 @@ struct tARGBInit : tARGB {
     tARGBInit(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
 };
 
-// cUIThing_vtbl slot 11 (setColour). On Tour's takes the colour by reference (const tARGB&) and the call passes a
-// temporary; the header's pointer form makes the caller build it first, so the call is by hand.
-typedef sVEntry<void(void*, const tARGB&)> tSetColourSlot;
-
 /**
  * Handles select, back and highlight events on the profile select screen.
  *
@@ -256,19 +252,6 @@ INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_hideActionButtons);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern int cFEStateProfileLoad_mScreenAction;
-struct cUIObj_EF70 {
-    int f0;
-    int f4;
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void setVisible(int on);
-};
 
 /**
  * Shows or hides the profile load screen's action buttons.
@@ -303,19 +286,6 @@ INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_hideDeleteButton);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern int cFEStateProfileLoad_mScreenAction;
-struct cUIObj_F0B8 {
-    int f0;
-    int f4;
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void setVisible(int on);
-};
 
 /**
  * Shows or hides the profile load screen's delete button.
@@ -399,7 +369,6 @@ INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_displayOn);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cFEStateProfileLoad_displayOff(cFEStateProfileLoad* self);
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cFEMemCard_callbackDisplayNoCards();
@@ -521,7 +490,6 @@ INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_displayOff);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cFEStateProfileLoad_displayOn(cFEStateProfileLoad* self);
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 
@@ -557,7 +525,6 @@ void cFEStateProfileLoad::displayOff()
 //100%
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_updateDone);
 #ifdef SKIP_ASM
-struct cAppMan;
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -693,7 +660,6 @@ extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" int strlen(const char* s);
 extern "C" void cBENewPlayerInterface_setPlayerName(void* player, int idx, char* name);
 extern "C" void* cBENewPlayerInterface_getPlayerName(void* player, int idx);
-extern "C" void cFEStateProfileLoad_startSave(cFEStateProfileLoad* p);
 extern "C" void* cKeyboardPopup_cKeyboardPopup(void* mem, void* engine, void* owner, int a3, int a4);
 extern "C" void cKeyboardPopup_setInputText(void* kb, void* name);
 extern "C" void cKeyboardPopup_setMaxCharacters(void* kb, int a1);

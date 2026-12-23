@@ -15,11 +15,6 @@
 #include "placementnew.h"
 extern "C" void* cEffectModifier_cEffectModifier1(cEffectModifier* p, cBxReplayFrame* obj);
 
-struct sEffectLinkView {  // this unit's view of cEffectLink (object/effectlink.h); typed members schedule differently
-    sEffectLinkView* next; // 0x0
-    sEffectLinkView* prev; // 0x4
-};
-
 //100%
 INCLUDE_ASM("object/effectlink", cEffectLink_add__FP11cEffectLinkT0);
 #ifdef SKIP_ASM
@@ -89,7 +84,6 @@ void cEffectLink::unlink()
 INCLUDE_ASM("object/effectlink", cEffectModifier_cEffectModifier);
 #ifdef SKIP_ASM
 extern int cEffectModifier_EffectCount;
-extern void* cEffectModifier_vtbl[];
 
 /**
  * Constructs a cEffectModifier for an instance (On Tour cEffectModifier(tInstanceRecord* inst)).
@@ -109,7 +103,6 @@ cEffectModifier::cEffectModifier(tInstanceRecord* inst) : Instance(inst)
 INCLUDE_ASM("object/effectlink", cEffectModifier_cEffectModifier1);
 #ifdef SKIP_ASM
 extern int cEffectModifier_EffectCount;
-extern void* cEffectModifier_vtbl[];
 
 
 /**
@@ -132,9 +125,6 @@ cEffectModifier::cEffectModifier(cBxReplayFrame* obj)
 INCLUDE_ASM("object/effectlink", _$_15cEffectModifier);
 #ifdef SKIP_ASM
 extern int cEffectModifier_EffectCount;
-extern void* cEffectModifier_vtbl[];
-extern void* cEffectLink_vtbl[];
-void operator_delete(int*);
 
 
 /**
@@ -150,12 +140,6 @@ cEffectModifier::~cEffectModifier()
 //100%
 INCLUDE_ASM("object/effectlink", cEffectModifier_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct sEffVEntry {
-    short delta;
-    short index;
-    void (*fn)(void*, void*);
-};
-
 /**
  * Writes an effect modifier's value (offset 0xC) to a replay frame.
  *
@@ -172,11 +156,8 @@ void cEffectModifier::writeToReplayFrame(cBxReplayFrame* obj)
 //100%
 INCLUDE_ASM("object/effectlink", cParticleModifier_cParticleModifier);
 #ifdef SKIP_ASM
-extern "C" void* cEffectModifier_cEffectModifier(cEffectModifier* self, tInstanceRecord* inst);
-extern "C" void* cStaticEmitter_cStaticEmitter(void* self);
 extern "C" void cStaticEmitter_setupEmitter(void* self, void* mat, int a2);
 extern int cParticleModifier_ParticleCount;
-extern void* cParticleModifier_vtbl[];
 
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy); returns dst.
@@ -274,8 +255,6 @@ cParticleModifier::cParticleModifier(cBxReplayFrame* stream) : cEffectModifier(s
 INCLUDE_ASM("object/effectlink", _$_17cParticleModifier);
 #ifdef SKIP_ASM
 extern int cParticleModifier_ParticleCount;
-extern void* cParticleModifier_vtbl[];
-void operator_delete(int*);
 
 /**
  * Destroys a particle modifier: frees its 0xD8-byte buffer (+0x1E0) and decrements the live count
@@ -339,12 +318,6 @@ void cParticleModifier::render()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/effectlink", cParticleModifier_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct sEffectLinkVEntry5BF0 {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
 extern "C" void cStaticEmitter_writeToReplayFrame(void* self, void* stream);
 
 /**
@@ -559,7 +532,6 @@ struct sEffMtx_5EF8 {
     t4Vector r[4];
 };
 
-struct sEffMtx_62A0;
 extern "C" void cInstanceNode_buildMeshMat(void* a, int b, t4Matrix* out);
 
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (matrix * vector).
@@ -594,17 +566,6 @@ static inline t4Vector effMtxApply5EF8(sEffMtx_5EF8* m, t4Vector* v)
     return out;
 #endif /* EE_INLINE_ASM */
 }
-
-struct sEffectLink5EF8 {
-    char pad_0x0[0xC];
-    void* model;            // 0xC
-    int bone;               // 0x10
-    char pad_0x14[0xC];
-    t4Vector localA;   // 0x20
-    t4Vector worldA;   // 0x30
-    t4Vector worldB;   // 0x40
-    t4Vector localB;   // 0x50
-};
 
 /**
  * Moves the effect to follow the mesh it is attached to.
@@ -721,8 +682,6 @@ void cDynamicParticleModifier::writeToReplayFrame(cBxReplayFrame* stream)
 INCLUDE_ASM("object/effectlink", cHaloModifier_cHaloModifier);
 #ifdef SKIP_ASM
 extern int cHaloModifier_HaloCount;
-extern void* cHaloModifier_vtbl[];
-extern "C" void* cEffectModifier_cEffectModifier(cEffectModifier* self, tInstanceRecord* inst);
 
 /**
  * Constructs a halo modifier for an instance from halo make-data.
@@ -750,8 +709,6 @@ cHaloModifier::cHaloModifier(tAddHaloData* src, tInstanceRecord* inst) : cEffect
 INCLUDE_ASM("object/effectlink", cHaloModifier_cHaloModifier1);
 #ifdef SKIP_ASM
 extern int cHaloModifier_HaloCount;
-extern void* cHaloModifier_vtbl[];
-extern "C" void* cEffectModifier_cEffectModifier1(cEffectModifier* p, cBxReplayFrame* obj);
 
 
 /**
@@ -773,7 +730,6 @@ cHaloModifier::cHaloModifier(cBxReplayFrame* stream) : cEffectModifier(stream)
 INCLUDE_ASM("object/effectlink", _$_13cHaloModifier);
 #ifdef SKIP_ASM
 extern int cHaloModifier_HaloCount;
-extern void* cHaloModifier_vtbl[];
 
 
 /**
@@ -829,14 +785,6 @@ void cHaloModifier::render()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/effectlink", cHaloModifier_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct sEffectLinkVEntry {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
-extern "C" void cEffectModifier_writeToReplayFrame(cEffectModifier* self, cBxReplayFrame* stream);
-
 /**
  * Writes a halo modifier's state to a replay frame.
  *
@@ -864,16 +812,6 @@ struct tARGBCtor : tARGB {
     tARGBCtor() {}
 };
 
-
-struct sEffFlags_346350 {
-    unsigned int b0 : 1;
-    unsigned int b1 : 1;
-    unsigned int b2 : 1;
-    unsigned int b3 : 1;
-    unsigned int b4 : 1;
-    unsigned int b5 : 1;
-    unsigned int b6 : 1;
-};
 
 /**
  * Constructs a flexible bridge node for a world instance.
@@ -939,13 +877,8 @@ INCLUDE_ASM("object/effectlink", _$_15cFlexBridgeNode);
 #ifdef SKIP_ASM
 void cMemMan_free(void* ptr);
 extern "C" void* cObjectInterface_getNash();
-extern "C" void _$_7cSpring(void* self, int flags);
 
 extern "C" void nash_Nash_movenode(void* world, int type, void* id, tBoundBox* box, tBoundBox* old);
-
-struct sRCtx_346568 {
-    sVEntry<void(void*, void*)>* vt;
-};
 
 /**
  * Destroys a flexible bridge node: frees its face, normal and vertex arrays, releases the strip mesh (GridMesh) and

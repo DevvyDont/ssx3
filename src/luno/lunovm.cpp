@@ -1472,8 +1472,6 @@ luno::cLunoVar::~cLunoVar()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("luno/lunovm", luno_cLunoVar_writeToReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void luno_cLunoFunc_writeToReplayFrame(luno_cLunoFunc* self, cBxReplayFrame* stream, int base);
-
 /**
  * Saves a Luno value into a replay frame.
  *
@@ -1732,8 +1730,6 @@ void func_002267F0(void* self)
     func_00225DE8(1, 0xffff);
 }
 #endif
-
-extern "C" void func_00225DE8(int, int);
 
 //99.38%
 INCLUDE_ASM("luno/lunovm", func_00226810__FPv);

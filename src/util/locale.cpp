@@ -51,8 +51,6 @@ void cFELocale::addFile(int lang)
 //100%
 INCLUDE_ASM("util/locale", cFELocale_deleteFile);
 #ifdef SKIP_ASM
-extern "C" void _$_11cLocaleFile(void*, int);
-
 struct s195A50Arr {
     void* items[4];
 };
@@ -90,7 +88,6 @@ INCLUDE_ASM("util/locale", cFELocale_setLanguage);
 extern "C" void cFELocale_deleteAllFiles(void* self);
 extern "C" void cFELocale_loadFE(cFELocale* self);
 extern "C" void cFELocale_loadOV(cFELocale* self);
-extern "C" void cFELocale_addFile(cFELocale* self, int lang);
 
 /**
  * Switches the front-end locale to another language and reloads its string files.
@@ -139,8 +136,6 @@ void cFELocale::setLanguage(signed char lang)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/locale", cFELocale_loadCommon);
 #ifdef SKIP_ASM
-extern "C" void cFELocale_addFile(cFELocale* self, int lang);
-
 /**
  * Loads the string file shared by every front-end screen for the current language.
  *
@@ -171,8 +166,6 @@ void cFELocale::loadCommon()
 //100%
 INCLUDE_ASM("util/locale", cFELocale_loadFE);
 #ifdef SKIP_ASM
-extern "C" void cFELocale_addFile(cFELocale* self, int lang);
-
 /**
  * Loads the front-end string files for the current language: sets the module byte (+0x58) to kModuleFrontEnd and adds
  * file entries 4-7, 8-11 and 16-19, the one of each group that matches the language (+0x1, kOPTLANG_English to
@@ -235,8 +228,6 @@ void cFELocale::loadFE()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/locale", cFELocale_unloadFE);
 #ifdef SKIP_ASM
-extern "C" void cFELocale_deleteFile(cFELocale* self, signed char i);
-
 /**
  * Unloads the front-end string files: unless bit 0 of the locale flags (+0x3, mLocaleTest) is set, deletes file entries
  * 4-7 and 16-19 with cFELocale_deleteFile. Entries 8-11, which cFELocale_loadFE also loads, stay loaded, and the module byte is
@@ -261,8 +252,6 @@ void cFELocale::unloadFE()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/locale", cFELocale_loadOV);
 #ifdef SKIP_ASM
-extern "C" void cFELocale_addFile(cFELocale* self, int lang);
-
 /**
  * Loads the in-game string file for the current language: sets the module byte (+0x58) to kModuleInGame and adds
  * file entry 12-15, the one matching the language (+0x1, kOPTLANG_English to kOPTLANG_Spanish), with
@@ -293,8 +282,6 @@ void cFELocale::loadOV()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/locale", cFELocale_unloadOV);
 #ifdef SKIP_ASM
-extern "C" void cFELocale_deleteFile(cFELocale* self, signed char i);
-
 /**
  * Unloads the in-game string files: unless bit 0 of the locale flags (+0x3, mLocaleTest) is set, deletes file entries
  * 12-15 with cFELocale_deleteFile.
@@ -316,13 +303,6 @@ INCLUDE_ASM("util/locale", cFELocale_getStringByHash);
 #ifdef SKIP_ASM
 extern "C" unsigned short* cLocaleFile_getStringByHash(void* file, int key);
 extern "C" void sprintf2(unsigned short* dst, const char* src);
-
-struct cFELocale_getStringByHash_sLocale {
-    signed char useDefault;
-    signed char lang;
-    char pad2[6];
-    signed char* files[20];
-};
 
 /**
  * Returns the front-end string with a given hash.

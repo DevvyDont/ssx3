@@ -75,9 +75,6 @@ extern "C" void cComputer_initRiderDifficulty(void* self);
 extern "C" void cComputer_resetCounters(void* self);
 extern "C" void* MEM_fill_8E88(void* dst, int value, int size) __asm__("MEM_fill");
 
-// PORT: the unit later declares cComputer_Init without parameters; it takes the rider.
-void cComputer_Init_self(char* self) __asm__("cComputer_Init");
-
 /**
  * Resets a computer rider's AI state.
  *
@@ -170,7 +167,6 @@ INCLUDE_ASM("ai/computer", cComputer_getControlCmd);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void MEM_fill(void* dst, int value, int size);
 extern "C" float cComputer_setupWarp(void* self);
-extern "C" void cRider_updateTimeWarp(void* self, float v);
 int cRider_getControlState_A768(void*) __asm__("cRider_getControlState__FPv");
 extern "C" void cComputer_getPrewindCmd(cComputer* self, tPrewindCmd* cmd);
 extern "C" void cComputer_getGateCmd(cComputer* self, tGateCmd* cmd);
@@ -525,7 +521,6 @@ static inline void SetW12_B250(tSpinCmd* pad, int v)
 }
 
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
-extern "C" void cComputer_setupEndSpin(cComputer*, float);
 extern "C" int cComputer_chooseGrabMain(char*, float);
 
 /**
@@ -959,19 +954,6 @@ bool cComputer::checkForTargets(int* isAttack)
 INCLUDE_ASM("ai/computer", cComputer_setupPrewindState);
 #ifdef SKIP_ASM
 extern "C" int cComputer_shouldRiderWipeout(cComputer*);
-
-struct sObj_BFA8 {
-    char pad[0xE0C];
-    int fE0C;
-    int fE10;
-    int fE14;
-    int fE18;
-    int fE1C;
-    int fE20;
-    char padE24[0x14];
-    float fE38;
-    float fE3C;
-};
 
 /**
  * Prepares the trick for a coming jump: which axes to rotate on, whether to mess it up, and where it lands.
@@ -1413,8 +1395,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" int cBENewRaceInterface_getLocationPeak1(void* iface);
 extern "C" void cBEStatInterface_setStatLevel(void* iface, int a1, int a2);
 
-struct sVEntry10C9A8 { short delta; short index; int (*fn)(void*); };
-
 /**
  * Sets every stat of the computer's rider to one level chosen by the current location.
  *
@@ -1504,9 +1484,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" unsigned short cBEBAGTInterface_getGrabAnim(void* self, int a1, int a2);
 extern "C" float cRiderAnimBase_getAIAnimEventTime(char* self, int a1, int frame);
 
-struct sVEntry10CBE0 { short delta; short index; int (*fn)(void*); };
-
-
 /**
  * Picks a random plain grab (slot 0-14) and times it against the air time; clears mIsUber and mIsTweak.
  *
@@ -1551,9 +1528,6 @@ extern "C" unsigned short cBEBAGTInterface_getGrabAnim(void* self, int a1, int a
 extern "C" int cBEBAGTInterface_getTweakAnim(void* self, int a1, int a2);
 extern "C" int cBEBAGTInterface_getUberAnim(void* self, int a1, int a2, int a3);
 extern "C" float cRiderAnimBase_getAIAnimEventTime(char* self, int a1, int frame);
-
-struct sVEntry10CD20 { short delta; short index; int (*fn)(void*); };
-
 
 /**
  * Picks the least-used tweak grab (slots 1-14) whose animation fits in the air time and sets mIsTweak.
@@ -1619,9 +1593,6 @@ extern "C" unsigned short cBEBAGTInterface_getGrabAnim(void* self, int a1, int a
 extern "C" int cBEBAGTInterface_getUberAnim(void* self, int a1, int a2, int a3);
 extern "C" float cRiderAnimBase_getAIAnimEventTime(char* self, int a1, int frame);
 
-struct sVEntry10CF68 { short delta; short index; int (*fn)(void*); };
-
-
 /**
  * Picks the least-used uber grab (slots 0-14) whose animation fits in the air time and sets mIsUber.
  *
@@ -1675,14 +1646,6 @@ int cComputer::chooseRandomUberGrab(float time)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_resetCounters);
 #ifdef SKIP_ASM
-struct sComputer_0010D170
-{
-    char pad[0xE7C];
-    int a[15];
-    int b[15];
-    int c[15];
-};
-
 /**
  * Clears the three grab history tables: GrabHistoryCounter, UberHistoryCounter and TweakHistoryCounter (15
  * entries each).
@@ -2020,8 +1983,6 @@ bool cComputer::isFarBehind()
 //100%
 INCLUDE_ASM("ai/computer", cComputer_isFarAhead);
 #ifdef SKIP_ASM
-extern "C" cRider* cComputer_getRival(cComputer* self);
-
 /**
  * Tells whether this computer rider leads its opponent by more than its rubber-band threshold.
  *
@@ -2324,7 +2285,6 @@ extern "C" void* cBE_getBE();
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" float cBEStatInterface_getTrickAttrib(void* iface, int rider, int b);
 extern "C" void cSSXAudio_BoostBar(void* mgr, void* rider, float cur, float amt);
-extern "C" void cRider_flagEventReaction(cRider* self, int mode, float t);
 
 static inline float clamp_10E098(float v, float lo, float hi)
 {
@@ -2476,7 +2436,6 @@ extern "C" void cSSXAudio_KnockdownSFX(void* snd, void* obj);
 void* cBEAggressionInterface_getThis();
 extern "C" void cBEAggressionInterface_applyAggression(void* agg, int a, int b, int c);
 extern "C" float cRiderMetrix_evFrag(char* self);
-extern "C" void cRider_flagEventBoostPowerUp(cRider*, int, float);
 
 /**
  * Reacts to a punch that knocked this rider down: sounds, the harshest aggression event and a frag reward for the
@@ -2643,7 +2602,6 @@ void cRider::flagEventTrickBoost(float amount)
 INCLUDE_ASM("ai/computer", cRider_flagEventTrickMultiplier);
 #ifdef SKIP_ASM
 extern "C" float cRiderMetrix_evCollectMultiplier(char* self, float value);
-extern "C" void cRider_flagEventBoostPowerUp(cRider*, int, float);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float);
 
@@ -2669,7 +2627,6 @@ void cRider::flagEventTrickMultiplier(float value)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/computer", cRider_flagEventAddPoints);
 #ifdef SKIP_ASM
-extern "C" void cRider_flagEventBoostPowerUp(cRider*, int, float);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float);
 
@@ -2693,7 +2650,6 @@ INCLUDE_ASM("ai/computer", cRider_flagEventLand);
 #ifdef SKIP_ASM
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cRider_flagEventReaction(cRider* self, int mode, float t);
 // cRider::flagEventBoostPowerUp takes (mask, amount); the retail code here sets the amount up first, which this order
 // reproduces (on the PS2 the float travels in $f12 either way). The host passes the definition's order.
 #ifdef HOST
@@ -2704,7 +2660,6 @@ static inline void cRider_flagEventBoostPowerUp_fi(void* self, float amount, int
 #else
 void cRider_flagEventBoostPowerUp_fi(void*, float, int) __asm__("cRider_flagEventBoostPowerUp");
 #endif /* HOST */
-void cRiderHandler_recordSprayBurst_impl(void* self, void* a, void* b, int c, float x) __asm__("cRiderHandler_recordSprayBurst__FPv");
 extern "C" float cRiderMetrix_evLand(void* self, int stance, int alternate, int style, int flag);
 extern "C" int cBEStatInterface_shouldCelebrateTrick(void* self, int rider, int value);
 void cReplay_eventLand_10E910(void* self, int key, void* p) __asm__("cReplay_eventLand");
@@ -3088,7 +3043,6 @@ void cRider::flagEventWipeout(int anim, int isPunch, int surf, tCollideInfo* evt
 INCLUDE_ASM("ai/computer", cRider_flagEventWorld);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cRider_flagEventBoostPowerUp(cRider*, int, float);
 extern "C" void cRider_checkForReset(void* rider, int a, int b);
 
 
@@ -3135,8 +3089,6 @@ void cRider::flagEventWorld(int kind, float amt)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/computer", cRider_flagEventWipeoutRecover);
 #ifdef SKIP_ASM
-extern "C" void cRider_flagEventBoostPowerUp(cRider*, int, float);
-
 /**
  * Tells the rider metrix the rider got up after a wipeout and adds the boost it returns.
  *
@@ -3238,8 +3190,6 @@ INCLUDE_ASM("ai/computer", cAI_RefreshGroupAI);
 #ifdef SKIP_ASM
 extern "C" bool cRider_isLoaded(void*);
 
-// PORT: the unit declares this as returning void*; it returns nothing.
-extern "C" void cAI_RefreshGroupAI_impl(cAI* self) __asm__("cAI_RefreshGroupAI");
 /**
  * Rebuilds every race rider's relation table (mRelations) after the AI's rider list changes.
  *
@@ -3608,9 +3558,6 @@ void cAirMotion_loseFocus_a1(void* motion, int a1) __asm__("cAirMotion_loseFocus
 void cWipeoutMotion_loseFocus_a1(void* motion, int a1) __asm__("cWipeoutMotion_loseFocus__FPv");
 extern "C" void cRailslideMotion_loseFocus(void* motion, int a1);
 extern "C" void cHandplantMotion_loseFocus(void* motion, int a1);
-extern "C" void cGroundMotion_gainFocus(void* self, int a1);
-extern "C" void cRailslideMotion_gainFocus(void* motion, int a1);
-extern "C" void cHandplantMotion_gainFocus(void* motion, int a1);
 
 /**
  * Tells the current motion part (by MotionState) that it is losing focus, through its loseFocus function.
@@ -3645,11 +3592,6 @@ void cRiderHandler::loseMotionState(int a1)
 INCLUDE_ASM("ai/computer", cRiderHandler_gainMotionState);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cGroundMotion_loseFocus(void* self, int a1);
-void cAirMotion_loseFocus_a1(void* motion, int a1) __asm__("cAirMotion_loseFocus__FPv");
-void cWipeoutMotion_loseFocus_a1(void* motion, int a1) __asm__("cWipeoutMotion_loseFocus__FPv");
-extern "C" void cRailslideMotion_loseFocus(void* motion, int a1);
-extern "C" void cHandplantMotion_loseFocus(void* motion, int a1);
 extern "C" void cGroundMotion_gainFocus(void* self, int a1);
 extern "C" void cRailslideMotion_gainFocus(void* motion, int a1);
 extern "C" void cHandplantMotion_gainFocus(void* motion, int a1);
@@ -4040,8 +3982,6 @@ void cRiderHandler::resetRiderFX()
 }
 #endif
 
-extern "C" void* cDynamicSprayFX_recordBurst(void*);
-
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler_updateRiderFX);
 #ifdef SKIP_ASM
@@ -4119,8 +4059,6 @@ INCLUDE_ASM("ai/computer", cRiderHandler_recordSprayBurst__FPv);
 // body forwards them to cDynamicSprayFX_recordBurst with an extra 0 flag. The unit declares
 // cDynamicSprayFX_recordBurst as (void*), so both are bound by asm label.
 void cDynamicSprayFX_recordBurst_impl(void* self, void* a, void* b, int c, int flag, float x) __asm__("cDynamicSprayFX_recordBurst");
-
-void cRiderHandler_recordSprayBurst_impl(void* self, void* a, void* b, int c, float x) __asm__("cRiderHandler_recordSprayBurst__FPv");
 
 /**
  * Spawns the rider handler's landing / impact effect: forwards to cDynamicSprayFX_recordBurst on the effect at self + 0xB40.

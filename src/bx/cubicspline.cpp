@@ -410,7 +410,6 @@ INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_sYSMALLOc);
 // dlmalloc 2.7 sYSMALLOc()
 extern "C" void* cDynamicMemMan_dlmorecore(cDynamicMemMan* self, int64_t incr);
 extern "C" void* cDynamicMemMan_dlmalloc(cDynamicMemMan* ms, unsigned int bytes);
-struct sMState_31EEE8;
 extern "C" void cDynamicMemMan_malloc_consolidate(cDynamicMemMan* ms, malloc_state* av);
 // PORT: the unit declares cDynamicMemMan_dlfree(void*); the body really takes (ms, mem).
 extern "C" void cDynamicMemMan_dlfree_E2D8(void* ms, void* mem) __asm__("cDynamicMemMan_dlfree");
@@ -565,7 +564,6 @@ void* cDynamicMemMan::sYSMALLOc(unsigned int nb, malloc_state* av)
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_sYSTRIm);
 #ifdef SKIP_ASM
-extern "C" void* cDynamicMemMan_dlmorecore(cDynamicMemMan* self, int64_t incr);
 // PORT: libgcc 64-bit helpers called by name so the relocations match
 // (__divdi3 / __muldi3 in the retail ELF's unnamed libgcc copy).
 extern "C" int64_t __divdi3(int64_t a, int64_t b);
@@ -623,8 +621,6 @@ INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlmalloc);
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // dlmalloc 2.7.0 malloc()
 extern "C" int largebin_index(unsigned int sz);
-extern "C" void cDynamicMemMan_malloc_consolidate(cDynamicMemMan* ms, malloc_state* av);
-extern "C" void* cDynamicMemMan_sYSMALLOc(cDynamicMemMan* ms, unsigned int nb, malloc_state* av);
 
 #define bin_at_E818(av, i) ((malloc_chunk*)((char*)&(av)->bins[(i) << 1] - 8))
 
@@ -847,11 +843,6 @@ INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlfree);
 #ifdef SKIP_ASM
 
 
-
-struct sMState_31EEE8;
-struct sMState_31E6D8;
-extern "C" void cDynamicMemMan_malloc_consolidate(cDynamicMemMan* ms, malloc_state* av);
-extern "C" bool cDynamicMemMan_sYSTRIm(cDynamicMemMan* ms, unsigned int pad, malloc_state* av);
 
 // PORT: the unit declares cDynamicMemMan_dlfree(void*); the body really takes (ms, mem).
 
@@ -1161,7 +1152,6 @@ nomem:
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlmemalign);
 #ifdef SKIP_ASM
 // dlmalloc 2.7 mEMALIGn()
-extern "C" void* cDynamicMemMan_dlmalloc(cDynamicMemMan* ms, unsigned int bytes);
 // PORT: the unit declares cDynamicMemMan_dlfree(void*); the body really takes (ms, mem).
 extern "C" void cDynamicMemMan_dlfree_F2C8(void* ms, void* mem) __asm__("cDynamicMemMan_dlfree");
 extern "C" int* __errno();
@@ -1253,7 +1243,6 @@ extern "C" void* cDynamicMemMan_dlmemalign_memalign(void* ms, unsigned int align
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlmemalignhdr);
 #ifdef SKIP_ASM
 // dlmalloc 2.7 mEMALIGn() variant: aligns the address mem + offset instead of mem
-extern "C" void* cDynamicMemMan_dlmalloc(cDynamicMemMan* ms, unsigned int bytes);
 // PORT: the unit declares cDynamicMemMan_dlfree(void*); the body really takes (ms, mem).
 extern "C" void cDynamicMemMan_dlfree_F4E8(void* ms, void* mem) __asm__("cDynamicMemMan_dlfree");
 extern "C" int* __errno();
@@ -1436,8 +1425,6 @@ void* cDynamicMemMan::dlindependent_calloc(unsigned int n, unsigned int elem_siz
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlindependent_comalloc);
 #ifdef SKIP_ASM
-extern "C" void* cDynamicMemMan_iALLOc(cDynamicMemMan* ms, unsigned int n, unsigned int* sizes, int opts, void** chunks);
-
 /**
  * Allocates @p n chunks of the sizes in @p sizes in one block (cDynamicMemMan_iALLOc with options 0).
  *
@@ -1604,11 +1591,6 @@ extern "C" void* cDynamicMemMan_dlpvalloc(void** ms, unsigned int bytes)
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlmalloc_trim);
 #ifdef SKIP_ASM
-struct sMState_31EEE8;
-struct sMState_31E6D8;
-extern "C" void cDynamicMemMan_malloc_consolidate(cDynamicMemMan* ms, malloc_state* av);
-extern "C" bool cDynamicMemMan_sYSTRIm(cDynamicMemMan* ms, unsigned int pad, malloc_state* av);
-
 /**
  * Consolidates the fast bins (cDynamicMemMan_malloc_consolidate) and returns unused top memory beyond @p topPad to the core
  * (cDynamicMemMan_sYSTRIm).
@@ -1659,9 +1641,6 @@ INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_dlmallinfo);
 #ifdef SKIP_ASM
 
 
-
-struct sMState_31EEE8;
-extern "C" void cDynamicMemMan_malloc_consolidate(cDynamicMemMan* ms, malloc_state* av);
 
 /**
  * Returns heap statistics: free and used totals, block counts and the top size (dlmalloc 2.7's mallinfo).
@@ -1813,8 +1792,6 @@ cDynamicMemMan::cDynamicMemMan()
 }
 #endif
 
-void operator_delete(int* ptr);
-
 //100%
 INCLUDE_ASM("bx/cubicspline", _$_14cDynamicMemMan);
 #ifdef SKIP_ASM
@@ -1887,8 +1864,6 @@ extern "C" void* cDynamicMemMan_dlmemalign(void* self, unsigned int alignment, u
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_alloc);
 #ifdef SKIP_ASM
-extern "C" void* cDynamicMemMan_dlmalloc(cDynamicMemMan* ms, unsigned int bytes);
-
 /**
  * Allocates @p bytes from the dynamic heap (cDynamicMemMan_dlmalloc).
  *
@@ -2285,7 +2260,6 @@ static inline void* reserveBlock_0408(TMemBlock256** blockptr)
     return block;
 }
 
-void* TMemContainer256_alloc(TMemContainer256* self, unsigned int align) __asm__("TMemContainer256_alloc__FPv");
 /**
  * Takes a block from the 256-byte pool.
  *
@@ -2318,7 +2292,6 @@ static inline void* reserveBlock_0448(TMemBlock512** blockptr)
     return block;
 }
 
-void* TMemContainer512_alloc(TMemContainer512* self, unsigned int align) __asm__("TMemContainer512_alloc__FPv");
 /**
  * Takes a block from the 512-byte pool.
  *

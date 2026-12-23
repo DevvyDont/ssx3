@@ -30,8 +30,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 //100%
 INCLUDE_ASM("object/multiparticle", cMultiParticle_setupMultiParticle);
 #ifdef SKIP_ASM
-// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
-void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 extern "C" cStaticEmitter* cStaticEmitter_cStaticEmitter(void* p);
 extern "C" void cStaticEmitter_setupEmitter(cStaticEmitter* sys, t4Matrix* transform, tParticleData* particleData);
@@ -284,12 +282,6 @@ cPhysicsModifier::cPhysicsModifier(cBxReplayFrame* obj)
 //100%
 INCLUDE_ASM("object/multiparticle", cPhysicsModifier_writeToReplayFrame);
 #ifdef SKIP_ASM
-class cPhysicsModifier_writeToReplayFrame_cObj {
-public:
-    // vptr at 0x0; slot N at vtable offset N*8
-    virtual void write(void* buf, int size);
-};
-
 /**
  * Writes the physics modifier's Active word (4 bytes at +0x0) through the replay frame's write virtual (slot 1).
  *
@@ -382,7 +374,6 @@ cRailManNode::~cRailManNode()
 INCLUDE_ASM("object/multiparticle", cRailManNode_unloadSection);
 #ifdef SKIP_ASM
 extern void* cRailManNode_ActiveNode;
-extern "C" void cRailManNode_enableRail(cRailManNode* self, int idx);
 
 #if RETAIL_VTABLES
 // The manager by its RailInfo words: the word test adds the index first (i * 4 + manager), as retail does, and the
@@ -639,8 +630,6 @@ INCLUDE_ASM("object/multiparticle", cRailManNode_addRail);
 extern void* cRailManNode_ActiveNode;
 extern cRailManNode* cRailManNode_ActiveNode_mgr8B28 __asm__("cRailManNode_ActiveNode");
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" void cRailManNode_disableRail(cRailManNode* self, int idx);
-extern "C" void cRailManNode_enableRail(cRailManNode* self, int idx);
 
 /**
  * Switches a rail (spline) off or back on, creating the rail manager on first use.

@@ -353,7 +353,6 @@ INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion_step);
 #include "bx/math3d.h"
 extern t4Vector t4vect_Zero_91A8 __asm__("t4vect_Zero");
 extern t4Vector t4vect_ZAxis_91A8 __asm__("t4vect_ZAxis");
-extern "C" void cRider_updateOrientationImplicit(void*);
 extern "C" void cAirPredictor_startLaunchIntoAir(void* self, void* a, void* b, float t);
 extern "C" void cAirPredictor_updateFlightPath(void* ap, void* pos, void* vel, float dt);
 extern "C" bool cHandplantMotion_calcExitVel(void* self);
@@ -495,13 +494,6 @@ static inline t4VectorWXYZ QuatMul_91A8(const t4Vector& a, const t4Vector& b)
     r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
     return r;
 #endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorWXYZ AxisAngle_91A8(const t4Vector& axis, float angle)
-{
-    float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    return t4VectorWXYZ(s * axis.x, s * axis.y, s * axis.z, c);
 }
 
 static inline int eq_91A8(cHandplantMotion* handplantMotion, const t4Vector& b)
@@ -795,10 +787,8 @@ void cAirMotion::loseFocus()
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion_step);
 #ifdef SKIP_ASM
-extern "C" void cRider_updateOrientationImplicit(void*);
 extern "C" void cAirPredictor_updateFlightPath(void* ap, void* pos, void* vel, float dt);
 extern "C" void cRider_alignRiderAxis(void* rider, void* a, void* b, float x, float y);
-extern "C" void cRider_updateWind(char* self);
 extern t4Vector t4vect_Zero;
 
 /**
@@ -887,7 +877,6 @@ extern "C" float cAirMotion_intersectBoard_9C88(void* self, tIntersectInfo* hit)
 extern "C" void cRider_updateBoundBox_9C88(void* rider, int a) __asm__("cRider_updateBoundBox");
 extern "C" void cRider_checkForReset(void* rider, int a, int b);
 extern "C" void cRider_moveFromCollision(void* rider, void* v);
-extern "C" void cRider_checkObjectCollisions(void* rider, int a1);
 extern "C" void cRider_checkObjectCollisions_p(void* rider, void* v) __asm__("cRider_checkObjectCollisions");
 extern "C" void cRider_checkOpponentCollisions(void* rider);
 extern "C" void cRider_flagEventWipeout_9C88(void* rider, int anim, int a2, int a3, tCollideInfo* info)
@@ -895,7 +884,6 @@ extern "C" void cRider_flagEventWipeout_9C88(void* rider, int anim, int a2, int 
 extern "C" void cRider_flagEventLand(void* rider, int a1, int a2, int a3, tIntersectInfo* hit, float spd);
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void* ra, int layer);
 extern "C" cAnimSequence* cRiderAnimBase_getCurrentAnimSequence(void* ra, int layer);
-extern "C" bool tEventFlags_isSet1(tEventFlags* self, int bit);
 extern "C" int tEventFlags_isSet1_i(void* self, int bit) __asm__("tEventFlags_isSet1");
 extern "C" float cBEStatInterface_getLandingAttrib(void* be, int idx, int stat);
 extern "C" void cRider_undoRailslideModeOrientation(void* rider);
@@ -1324,7 +1312,6 @@ void cAirMotion::readFromReplayFrame(cBxReplayFrame* obj)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion_gainFocus);
 #ifdef SKIP_ASM
-extern "C" void cRider_updateOrientationImplicit(void*);
 extern "C" void cRider_doLeanPoseAdjust(void* self, void* q);
 
 /**
@@ -1427,7 +1414,6 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion_step);
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
 extern "C" int cOverlapList_splineIntersect(void* world, t4Vector* from, void* hit, int flags, float radius);
-extern "C" int cRider_isRailBoardIntersect(void* rider, t4Vector* tgt, t4Vector* dir);
 extern "C" void* cBE_getBE();
 extern "C" cBEInterface* cBE_getInterface__Fv(void* be, int kind);
 extern "C" float cBEStatInterface_getBalanceAttrib(void* self, int rider, int value);
@@ -1435,7 +1421,6 @@ extern "C" float cBEStatInterface_getBalanceAttrib(void* self, int rider, int va
 extern "C" t4Vector cRailslideMotion_getRailUpNorm_AF28(cRailslideMotion* p, const t4Vector& n)
     __asm__("cRailslideMotion_getRailUpNorm");
 extern "C" void fSinCos(float* s, float* c, float angle);
-extern "C" void cRider_updateOrientationImplicit(void*);
 
 // Function-local static `gravity(0, 0, -980, 0)` and its init guard, spelled out as globals. The guard
 // is a separate scalar at 0x004A4C04 (splat only names D_004A4C00; a D_004A4C00[] view schedules differently).
@@ -1477,11 +1462,6 @@ static inline float Approach_AF28(float cur, float target, float step)
 static inline t4Vector side_AF28(cRailslideMotion* p) { return p->mMatrix.row[0]; }
 static inline t4Vector fwd_AF28(cRailslideMotion* p) { return p->mMatrix.row[1]; }
 static inline t4Vector up_AF28(cRailslideMotion* p) { return p->mMatrix.row[2]; }
-
-// Virtual slots of the hit object's handler (int f46(), void f42(hit), void f43(hit, const t4Vector&)).
-typedef sVEntry<int(void*)> sVE46_AF28;
-typedef sVEntry<void(void*, void*)> sVE42_AF28;
-typedef sVEntry<void(void*, void*, const t4Vector&)> sVE43_AF28;
 
 // v * k, but never below lo (the threshold is where v * k reaches lo).
 static inline float ScaleAtLeast_AF28(float v, float k, float lo)
@@ -1698,9 +1678,6 @@ extern "C" void fSinCos(float* s, float* c, float angle);
 
 static inline t4Vector up_BD80(cRailslideMotion* p) { return p->mMatrix.row[2]; }
 
-// PORT: the unit declares cRailslideMotion_getRailUpNorm earlier as returning t4Vector; same symbol.
-extern "C" t4Vector cRailslideMotion_getRailUpNorm_BD80(cRailslideMotion* p, const t4Vector& n)
-    __asm__("cRailslideMotion_getRailUpNorm");
 /**
  * Returns the up direction to use on a rail with normal @p n, tilted by the rail lean angle.
  *
@@ -2320,8 +2297,6 @@ float cGroundMotion::getDigForce(float* snow, float dv, float sv, float lean)
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_setupGroundVectors);
 #ifdef SKIP_ASM
-extern t4Vector t4vect_Zero;
-
 // The probe's hit array: retail runs an (empty) constructor loop over its 64 entries, so the element type has a
 // user-written default constructor; tIntersectInfo itself is a plain struct.
 struct tIntersectInfoInit : tIntersectInfo {

@@ -232,7 +232,6 @@ cUIThread* cUIScreen::getPrimaryThread()
 }
 #endif
 
-extern "C" cUIThread* cUIScreen_getPrimaryThread(cUIScreen* self);
 void cUIThread_deleteThread(void* self) __asm__("cUIThread_deleteThread__FPv");
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
@@ -259,12 +258,8 @@ void cUIScreen::jumpToFrame(unsigned short frame)
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScreen_playFrame);
 #ifdef SKIP_ASM
-struct cList;
-struct cListNode;
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern "C" cUIThread* cUIScreen_getPrimaryThread(cUIScreen* self);
-void cUIThread_deleteThread(void* self) __asm__("cUIThread_deleteThread__FPv");
 
 // PORT: the unit declares cUIScreen_playFrame as void; the body returns the new thread. Bound by asm label.
 
@@ -500,7 +495,6 @@ void cUIScreen::parseObjectAnim(tUIFrameHeader* pFrame, tUIKCPObjectAnimate* msg
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScreen_parseObjectSetPos);
 #ifdef SKIP_ASM
-extern "C" cUIThing* cUIScreen_getObjectByHashName(cUIScreen* self, int hash);
 extern "C" void cUIThing_deleteAnimation(void* self);
 
 /**
@@ -644,7 +638,6 @@ void cUIScreen::parseScreenEnd(void* pFrame, void* pKCP, cUIThread* pThread)
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScreen_createAllObjects);
 #ifdef SKIP_ASM
-struct cList;
 struct cListNode;
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -1045,7 +1038,6 @@ bool cUIScreen::onInput(const cUIInput* pInput)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uiscreen", cUIScreen_update);
 #ifdef SKIP_ASM
-extern "C" void cUIScreen_playFrameByThread(cUIScreen* self, cUIThread* thread);
 extern "C" void cUIGroup_update(void* list, unsigned short frame);
 
 /**
@@ -1176,7 +1168,6 @@ INCLUDE_ASM("ui/uiscreen", cUIScrollBar_setValues);
 #ifdef SKIP_ASM
 extern "C" int strlen(const char*);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
 /**
@@ -1677,9 +1668,6 @@ void cUIState::onDestroyScreen()
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIState_onGainFocus);
 #ifdef SKIP_ASM
-struct cList;
-
-
 /**
  * Gives a UI state focus by focusing its first screen's root group (slot 13).
  *
@@ -1708,7 +1696,6 @@ void cUIState::onInputAlways(cUIInput*)
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIState_onUpdate);
 #ifdef SKIP_ASM
-struct cList;
 struct cListNode;
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
@@ -1754,19 +1741,6 @@ void cUIState::onUpdate()
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIState_onMenuGainFocus);
 #ifdef SKIP_ASM
-class cUIState_onMenuGainFocus_cVirt {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void setFocus(int);
-};
-
 /**
  * Default handling when a state's menu group gains focus: gives the group focus.
  *
@@ -1783,7 +1757,6 @@ void cUIState::onMenuGainFocus(cUIGroup*obj)
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIState_onRender2D);
 #ifdef SKIP_ASM
-struct cList;
 struct cListNode;
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
@@ -1815,7 +1788,6 @@ void cUIState::onRender2D()
 }
 #endif
 
-struct cList;
 struct cListNode;
 
 //100%
@@ -1835,7 +1807,6 @@ void cUIState::addScreen(cListNode* node)
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIState_hideScreens);
 #ifdef SKIP_ASM
-struct cList;
 struct cListNode;
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
@@ -1873,7 +1844,6 @@ void cUIState::hideScreens()
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIState_showScreens);
 #ifdef SKIP_ASM
-struct cList;
 struct cListNode;
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
@@ -1912,10 +1882,8 @@ void cUIState::showScreens()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uiscreen", cUIState_updateScreens);
 #ifdef SKIP_ASM
-struct cList;
 struct cListNode;
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
-extern "C" void cUIScreen_update(cUIScreen*);
 
 /**
  * Updates every screen of the UI state with cUIScreen_update(), in list order.

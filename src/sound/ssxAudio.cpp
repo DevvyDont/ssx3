@@ -38,7 +38,6 @@ INCLUDE_ASM("sound/ssxAudio", SSXAUDIO_Init);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" char* cSSXAudio_cSSXAudio(cSSXAudio* mem, int a1, int a2, int a3, int a4);
-void cMonitor_MONITOR_BeginMonitoring(void*);
 
 /**
  * Creates the game's audio system (gSSXAudio) on first use, then calls cMonitor_MONITOR_BeginMonitoring (unknown) on its bank
@@ -915,7 +914,6 @@ void cSSXAudio::Update(float dt)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetFocusRider);
 #ifdef SKIP_ASM
-extern "C" int cSSXAudio_ReplayMode(cSSXAudio* self);
 extern "C" char* cAudioInterface_getAI();
 
 static inline int isLocalHuman(cRider* rider)
@@ -976,7 +974,6 @@ cRider* cSSXAudio::GetFocusRider(int which)
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_BANKMONITOR_DestroyAll);
 #ifdef SKIP_ASM
 extern "C" void cCrowdSys_RemoveAllObjects(void*);
-extern "C" void cBankMonitor_BANKMONITOR_DestroyAll(void*);
 
 /**
  * Destroys every bank monitor instance: first the crowd voices (cCrowdSys_RemoveAllObjects), then the base cBankMonitor's
@@ -1012,7 +1009,6 @@ void cSSXAudio::BANKMONITOR_DestroyAll1(tSndCallback key)
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_FrontEndLoad);
 #ifdef SKIP_ASM
 extern "C" void cSSXAudio_InitSoundLevels(cSSXAudio* self, int a1);
-extern "C" void cSSXAudio_SetAudioUpdateState(cSSXAudio* self, int a1);
 // PORT: FileParser::FileParser/FileParser_AssignString return values (the unit declares them void); bound by asm label.
 extern "C" void* FileParser_FileParser_r(void* self, char* name, int size) __asm__("__10FileParserPCci");
 extern "C" int FileParser_FindSection(void* self, const char* section);
@@ -1023,10 +1019,7 @@ extern "C" int strcasecmp(const char* a, const char* b);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" void cBankManager_BANK_SyncLoad(void* p, int a1, char* msg, int a3);
-extern "C" void cSSXAudio_DuckToStream(cSSXAudio* self, int a1, float f0, float f1);
-extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(cSSXAudio* self, int a1, int a2);
 extern "C" void cMusicSys_SetSongTag(void* mon, int id);
-extern "C" void cSSXAudio_ResumeAudio(cSSXAudio* self);
 extern "C" void _$_10FileParser(void* self, int flags);
 extern char* str_H_H;
 
@@ -1114,7 +1107,6 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_FrontEndPurge);
 extern "C" void cMusicSys_StopSong(void*);
 extern "C" void cMusicSys_FadeOut(void*, float);
 extern "C" void cMonitor_MONITOR_DestroyAll(void*);
-extern "C" void cBankManager_BANK_UnLoad(void*, int);
 
 /**
  * Releases the front end's audio before leaving it: stops or fades the streams and purges bank slot 0.
@@ -1266,7 +1258,6 @@ extern "C" int cMusicSys_GetSongTag(void*);
 extern "C" void cSSXAudio_PickRandomSong(void* self);
 extern "C" void cSSXAudio_StartLocationMusic(void* self, int a1, int a2, int a3, int a4);
 extern "C" void cSSXAudio_ResetLift(void* self);
-extern "C" void cSSXAudio_DuckToStream(cSSXAudio* self, int a1, float f0, float f1);
 extern "C" int cBENewPlayerInterface_isFirstTimeOnTrack(void* self, int index, int bit);
 void cSSXAudio_ResetLastMusicState_C7B0(void* p) __asm__("cSSXAudio_ResetLastMusicState__FPv");
 extern "C" void cSSXAudio_StartEvent(cSSXAudio* self);
@@ -1351,8 +1342,6 @@ void cSSXAudio::InGameInit()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGameDeInit);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_ResumeAudio(cSSXAudio* self);
-extern "C" void cSSXAudio_SetAudioUpdateState(cSSXAudio* self, int a1);
 extern "C" void cMusicSys_StopSong(void*);
 extern "C" void cSSXAudio_StopTone(void* self, float v);
 extern "C" void cSSXAudio_ClearPendingLines(void*);
@@ -1405,9 +1394,6 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGamePurge);
 #ifdef SKIP_ASM
 extern "C" void cCrowdSys_Shutdown(void*);
 extern "C" void cAsyncSys_DoCancel(cAsyncSys*, int);
-extern "C" void cBankManager_BANK_UnLoad(void*, int);
-extern "C" void cBankManager_BANK_DeallocMem(void*, int);
-extern "C" void cAsyncSys_ASYNCSYS_DeInit(void*);
 extern "C" void cSSXAudio_UnloadGruntBanks(void*);
 
 /**
@@ -1475,9 +1461,7 @@ void cSSXAudio::AttachAudioBank(unsigned int id, int on)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_UnAttachAudioBank);
 #ifdef SKIP_ASM
-extern "C" void cBankMonitor_BANKMONITOR_StopBank(void* p, int id, float v);
 extern "C" void cSSXAudio_StopTone(void* self, float v);
-extern "C" void cBankManager_BANK_UnAttach(void* mgr, int i);
 
 /**
  * Unloads one of the two track sound banks, given the handle it was loaded with.
@@ -1521,7 +1505,6 @@ void cSSXAudio::UnAttachAudioBank(unsigned int handle)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_StartEvent);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_SetAudioUpdateState(cSSXAudio* self, int a1);
 extern "C" void cSSXAudio_BeginAllRiderSound(void* self);
 extern "C" cGame* cAudioInterface_getGame();
 extern "C" void* cBE_getBE();
@@ -1561,8 +1544,6 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_OnFinishEvent);
 #ifdef SKIP_ASM
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" cRider* cSSXAudio_GetFocusRider(cSSXAudio* self, int which);
-extern "C" int cSSXAudio_ReplayMode(cSSXAudio* self);
 extern "C" void cCrowdSys_PlayTrickCheer(void* p, int a1, int id);
 extern "C" void cSSXAudio_WipeoutSlideEnd(void* self, cRider* rider);
 extern "C" void cSSXAudio_WipeoutTumbleEnd(void* self, cRider* rider);
@@ -1579,8 +1560,6 @@ static inline int sa_state6EA0()
 {
     return cBENewRaceInterface_newRace.cGamePath;
 }
-
-struct sSaVt6EA0 { short delta; short index; int (*fn)(void*, int); };
 
 /**
  * Plays the finish of a rider's event for its view: crowd cheer, music, the PA's place line and the result record.
@@ -1669,7 +1648,6 @@ void cSSXAudio::RestartEvent()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PartialRestart);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_ResetAudioVariables(cSSXAudio* self);
 extern "C" int cSSXAudio_IsFreeride(void* self);
 extern "C" int cSSXAudio_PlayHistoryExists(void* self, int a, int b);
 extern "C" void cSSXAudio_PlayHistoryAdd(void* self, int a, int b, int c, int d, int e);
@@ -1701,7 +1679,6 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ResetAudioVariables);
 #ifdef SKIP_ASM
 extern "C" void cSSXAudio_ResetLift(void* self);
 extern "C" void cSSXAudio_EndUberSpin(void* self, cRider* rider);
-extern "C" void cSSXAudio_DuckToStream(cSSXAudio* self, int a1, float f0, float f1);
 extern "C" char* cAudioInterface_getAI();
 extern "C" void cSSXAudio_WipeoutSlideEnd(void* self, cRider* rider);
 extern "C" void cSSXAudio_WipeoutTumbleEnd(void* self, cRider* rider);
@@ -1902,8 +1879,6 @@ void cSSXAudio::SetDJSpeech(int on)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetArcadeSFX);
 #ifdef SKIP_ASM
-extern "C" float cSSXAudio_GetCurrSetVolume(cSSXAudio* self, int a1);
-
 /**
  * Turns the arcade sound effects and speech on or off: controls 9 and 10 get the SFX level (control 5) or 0.
  *
@@ -1927,8 +1902,6 @@ void cSSXAudio::SetArcadeSFX(int on)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetMusicVolumeSetting);
 #ifdef SKIP_ASM
-extern "C" float cSSXAudio_GetCurrSetVolume(cSSXAudio* self, int a1);
-
 /**
  * Returns the music volume setting 0..11: the set level of control 1 (Music) times 11, truncated.
  *
@@ -1943,8 +1916,6 @@ int cSSXAudio::GetMusicVolumeSetting()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetSFXVolume);
 #ifdef SKIP_ASM
-extern "C" float cSSXAudio_GetCurrSetVolume(cSSXAudio* self, int a1);
-
 /**
  * Returns the sound-effect volume setting 0..11: the set level of control 5 (SFX) times 11, truncated.
  *
@@ -1959,8 +1930,6 @@ int cSSXAudio::GetSFXVolume()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetSpeechVolumeSetting);
 #ifdef SKIP_ASM
-extern "C" float cSSXAudio_GetCurrSetVolume(cSSXAudio* self, int a1);
-
 /**
  * Returns the character speech volume setting 0..11: the set level of control 4 (Character) times 11, truncated.
  *
@@ -2358,7 +2327,6 @@ void cSSXAudio::UpdateDuck()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DuckToStream);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_DuckVolume(cSSXAudio* self, int a1, float a2, float a3);
 extern "C" int StreamToDuckVolumeControl(int);
 
 /**
@@ -2507,8 +2475,6 @@ float cSSXAudio::MixIntToFloat(int i, int pct)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_MixVolume);
 #ifdef SKIP_ASM
-extern "C" float cSSXAudio_MixIntToFloat(cSSXAudio* self, int i, int pct);
-struct sAudioFade_87A8;
 extern "C" void cSSXAudio_ChangeMixFinalAndStepValues(cSSXAudio* self, int i, int smooth, float target, float time);
 extern float gMobyScaling;
 extern float gKaoriScaling;
@@ -2855,8 +2821,6 @@ bool cSSXAudio::ReplayMode()
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_CameraInRange);
 #ifdef SKIP_ASM
 
-void* cSSXAudio_GetCameraPos(void* self, int a1);
-
 /**
  * Returns the first game view whose camera is within a distance of a position.
  *
@@ -2885,8 +2849,6 @@ int cSSXAudio::CameraInRange(t4Vector* pos, float radius)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InCameraView);
 #ifdef SKIP_ASM
-void* cSSXAudio_GetCameraPos(void* self, int a1);
-
 /**
  * Tells whether a position lies within a radius (in metres) of any view's camera and in front of it (z above 0).
  *
@@ -2956,7 +2918,6 @@ extern float gEliseScaling;
 extern float gRocoScaling;
 extern float gPsymonScaling;
 extern float gDeiterScaling;
-extern "C" float cSSXAudio_GetCurrSetVolume(cSSXAudio* self, int a1);
 
 /**
  * Sets the fixed level scales for the front end or the mountain and reapplies every volume control.
@@ -3128,8 +3089,6 @@ void cSSXAudio::SetPreset(int mode)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_PrevPreset);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_SetPreset(cSSXAudio* self, int mode);
-
 /**
  * Steps to the previous sound preset (wrapping kSOUNDPRESET_All to kSOUNDPRESET_Silent) and applies it
  * (cSSXAudio_SetPreset).
@@ -3148,8 +3107,6 @@ void cSSXAudio::PrevPreset()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_NextPreset);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_SetPreset(cSSXAudio* self, int mode);
-
 /**
  * Steps to the next sound preset (wrapping kSOUNDPRESET_Silent to kSOUNDPRESET_All) and applies it
  * (cSSXAudio_SetPreset).
@@ -3412,8 +3369,6 @@ void cSSXAudio::ApplyRMSData()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DuckByRMS);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_DuckVolume(cSSXAudio* self, int a1, float a2, float a3);
-
 /**
  * Ducks the music by the stream's RMS level: when the level differs from mLastRMSDuckLevel, cSSXAudio_DuckVolume(1,
  * level, 0) and record it.
@@ -3683,9 +3638,6 @@ int cSSXAudio::GetCharacterLevel(cRider* src)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ReactToWPMixEvent);
 #ifdef SKIP_ASM
-extern "C" cRider* cSSXAudio_GetFocusRider(cSSXAudio* self, int which);
-extern "C" void cSSXAudio_MixVolume(cSSXAudio* self, int id);
-
 /**
  * Applies the mix preset from a world-painter result, when it is for the listening rider.
  *
@@ -3763,8 +3715,6 @@ int cSSXAudio::AudioModeToBEAudioMode(int audioMode)
     return result;
 }
 #endif
-
-extern "C" void* cSSXAudio_AudioModeToBEAudioMode(cSSXAudio*, int);
 
 //99.29%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetCurrentSoundMode__FPv);

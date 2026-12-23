@@ -369,7 +369,6 @@ void cFocusMan::addfocusinstance(tInstanceRecord* instance)
 //100%
 INCLUDE_ASM("ai/focusbox", cFocusMan_purgesection);
 #ifdef SKIP_ASM
-struct S_3308 { char pad[0xD8]; int cnt; void *arr[8]; };
 /**
  * Drops every focus instance that belongs to a world section being unloaded.
  *
@@ -398,7 +397,6 @@ void cFocusMan::purgesection(int sectionId)
 //100%
 INCLUDE_ASM("ai/focusbox", cFocusMan_reset);
 #ifdef SKIP_ASM
-struct S_3358 { char pad[0xD0]; int f_d0; int pad2; int cnt; void *arr[8]; };
 /**
  * Empties the focus manager's list of up to 8 objects and sets its +0xD0 word to -1.
  *
@@ -445,13 +443,6 @@ void cFocusMan::addbox(cFocusBox *focusBox)
 //100%
 INCLUDE_ASM("ai/focusbox", cFocusMan_removebox);
 #ifdef SKIP_ASM
-
-struct sList1033F8 {
-    int count;
-    char pad4[0xC];
-    FocusRecord entries[6];    // 0x10
-    int fD0;                    // 0xD0
-};
 
 /**
  * Unregisters a focus box, closing the gap in the box records.

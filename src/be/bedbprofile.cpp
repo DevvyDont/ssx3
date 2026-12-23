@@ -81,12 +81,6 @@ void cBECharProfileDB::setLocationVisited(int bit, int on)
 INCLUDE_ASM("be/bedbprofile", cBECharProfileDB_updateScoreStats);
 #ifdef SKIP_ASM
 
-struct sCharProfile_00152460
-{
-    char pad0[0xAD0];
-    tBETrackScore stats[0x1A];  // 0xAD0
-};
-
 static inline int IsBetter_00152460(int stat, tBETrackScore* s, unsigned int value)
 {
     switch (stat)

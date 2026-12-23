@@ -29,11 +29,6 @@ extern "C" void* FILE_loadz(const char* name, int flags);
 extern "C" void* SHAPE_unpack(void* shape);
 
 
-struct sRCtx_17ACC8 {
-    char pad[0x10D8];
-    sVEntry<int(void*, void*, const char*, int, int, int)>* vt;
-};
-
 struct sBgFile_17ACC8 {
     int f0;
     int f4;
@@ -197,7 +192,6 @@ INCLUDE_ASM("main/loadscreens", cDebugMenuScreen_cDebugMenuScreen);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int EnableOnline;
 extern int cBENewRaceInterface_bIsBamLocation;
-extern float D_0049D5D0;
 cBEInterface* cBE_getInterface_B1B0(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
 extern "C" void cTrackFileMan_scanLocations(void*);
@@ -223,25 +217,6 @@ extern "C" int cBENewPlayerInterface_getControllerMapping(void* self, int a1);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SelectPlayList(void* snd, void* entry);
 
-
-struct sNet_B1B0 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    float f10;
-};
-
-struct sG_B1B0 {
-    char pad[0x40];
-    int f40;
-};
-
-struct sVE_B1B0 {
-    short delta;
-    short index;
-    void (*fn)(void*);
-};
 
 // Load-screen entry table (see cTrackFileMan_getNextWCBAMStartLocation: `count` at 0, entries' `active` flag).
 // cTrackFileMan's tLocationInfo (fe/debugfe.h) as this unit reads it; bIsBAM and the two counts carry the [O] names.
@@ -424,12 +399,6 @@ struct sGfxVE_B4E0 {
     short index;
     void* fn;
 };
-
-struct sGfx_B4E0 {
-    char pad[0x10D8];
-    sGfxVE_B4E0* vt;
-};
-
 
 static inline bool commIdle_B4E0(cCommSystem* commSystem)
 {

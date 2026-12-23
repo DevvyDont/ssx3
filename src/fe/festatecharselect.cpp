@@ -191,7 +191,6 @@ void cFEStateCharSelect::onRender2D()
 //100%
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onUpdate);
 #ifdef SKIP_ASM
-extern "C" void cFEStateCharSelect_updateCharacter3DPos(cFEStateCharSelect* self);
 extern "C" void* cUIState_onUpdate(void* self);
 
 /**
@@ -211,20 +210,6 @@ void cFEStateCharSelect::onUpdate()
 //100%
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onInputBegin);
 #ifdef SKIP_ASM
-static inline float wrapHi_1450(float a)
-{
-    while (a >= 360.0f)
-        a -= 360.0f;
-    return a;
-}
-
-static inline float wrapLo_1450(float a)
-{
-    while (a < 0.0f)
-        a += 360.0f;
-    return a;
-}
-
 static inline float clamp_1450(float v, float lo, float hi)
 {
     if (v >= lo) return MinOf(v, hi);

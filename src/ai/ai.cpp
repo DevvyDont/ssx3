@@ -89,7 +89,6 @@ INCLUDE_ASM("ai/ai", cAI_init);
 #ifdef SKIP_ASM
 extern "C" void cFocusMan_reset(void*);
 extern "C" void cAI_setAIState(void*, int);
-extern "C" void* cAI_commonInit(cAI*, int);
 // PORT: cAI_loadAnims is defined (void) in this unit, but this caller passes self in $a0; bound by asm label.
 void cAI_loadAnims_self(void* self) __asm__("cAI_loadAnims");
 
@@ -630,10 +629,7 @@ extern "C" void cAI_applyPlayerRulesCustom(cAI* self, cPlayer* obj, int i);
 // PORT: EA's tagged operator new takes the memory type as an int ([O] On Tour: operator new(unsigned int size,
 // const char* name, int type, int headersize)); retail passes the player's as an int, the other riders' unsigned.
 void* operator new(unsigned int size, const char* name, int type, int headersize) __asm__("cMemMan_alloc");
-extern "C" void cRider_addFocusBox(void* self);
 extern "C" void cRider_initOnce(void* self, int immediate);
-struct cRider;
-void cRider_addRiderMetrix(cRider* rider);
 void cBENewRaceInterface_assignPlayer(void*, int, int) __asm__("cBENewRaceInterface_assignPlayer__FPvii");
 
 static inline void SetHud_IP(cPlayer* obj, cInput* input, cPadDevice* pad)
@@ -731,10 +727,8 @@ void cAI::InitPlayers()
 //100%
 INCLUDE_ASM("ai/ai", cAI_initMissionRiders);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cAnimModel_setScale(void* self, float a, float b);
 extern "C" void cBEStatInterface_setStatLevel(void* self, int rider, int value);
-extern "C" void cRider_addFocusBox(void* self);
 extern "C" void cRider_initOnce(void* self, int immediate);
 void cBENewRaceInterface_assignPlayer(void*, int, int) __asm__("cBENewRaceInterface_assignPlayer__FPvii");
 
@@ -780,12 +774,10 @@ extern "C" void cBENewPlayerInterface_setRiderCtrlID(void* iface, int rider, int
 extern "C" void cBENewPlayerInterface_setRiderCharID(void* iface, int rider, int ch);
 int cBENewPlayerInterface_getRiderCharID(void* iface, int rider) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 struct cRider;
-void cRider_addRiderMetrix(cRider* rider);
 extern "C" void cComputer_setAttributeLevels(void*);
 extern "C" void cComputer_updateRiderDifficulty(void*);
 extern "C" void cAI_applyComputerRulesCustom(cAI* self, cComputer* rider);
 void cBENewRaceInterface_assignPlayer(void*, int, int) __asm__("cBENewRaceInterface_assignPlayer__FPvii");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 
 /**
  * Creates the computer riders still missing up to newRace.iNumberAI and marks the AI ready to race.
@@ -841,8 +833,6 @@ extern "C" void cBENewPlayerInterface_setRiderCtrlID(void* iface, int rider, int
 extern "C" void cBENewPlayerInterface_setRiderCharID(void* iface, int rider, int ch);
 extern "C" void cBENewPlayerInterface_setRiderCheatCharID(void* iface, int rider, int v);
 struct cRider;
-void cRider_addRiderMetrix(cRider* rider);
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 
 /**
  * Creates the computer actors (podium riders) still missing up to NumberOfActorsRequired.
@@ -952,13 +942,6 @@ bool cAI::hasRaceStarted()
 //100%
 INCLUDE_ASM("ai/ai", cAI_isRaceFinished);
 #ifdef SKIP_ASM
-struct sAiObj12A250
-{
-    char pad0[0x40];
-    char* mRiders[15];
-    int mCount;
-};
-
 static inline bool aiRiderOk12A250(char* vrider)
 {
     cPlayer* rider = (cPlayer*)vrider;
@@ -1296,8 +1279,6 @@ INCLUDE_ASM("ai/ai", cAI_prepareToPurgeExpiredRiders);
 // self is a cAI (no header yet): +0x48 is a list of rider objects (count at +0x80), each holding
 // its cRider virtual-base pointer at +0x18.
 
-extern "C" int cAI_isRiderCharacterRanked(cAI*, int);
-
 /**
  * Hides the computer riders that cAI_isRiderCharacterRanked picks so they can be deleted safely later.
  *
@@ -1329,10 +1310,6 @@ void cAI::prepareToPurgeExpiredRiders()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/ai", cAI_isReadyToPurgeExpiredRiders);
 #ifdef SKIP_ASM
-extern "C" bool cRider_isSafeToDelete(void*);
-
-extern "C" int cAI_isRiderCharacterRanked(cAI*, int);
-
 /**
  * Returns whether the computer riders that cAI_isRiderCharacterRanked picks can all be deleted now.
  *
@@ -1386,8 +1363,6 @@ void cAI::prepareToPurgeComputerRiders()
 //100%
 INCLUDE_ASM("ai/ai", cAI_isReadyToPurgeComputerRiders);
 #ifdef SKIP_ASM
-extern "C" bool cRider_isSafeToDelete(void*);
-
 /**
  * Tells whether every computer rider can be deleted safely.
  *
@@ -1441,8 +1416,6 @@ void cAI::prepareToPurgeComputerActors()
 //100%
 INCLUDE_ASM("ai/ai", cAI_isReadyToPurgeComputerActors);
 #ifdef SKIP_ASM
-extern "C" bool cRider_isSafeToDelete(void*);
-
 /**
  * Tells whether every computer actor can be deleted safely.
  *
@@ -1591,7 +1564,6 @@ void cAI::purgeMissionRiders()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/ai", cAI_cleanupActors);
 #ifdef SKIP_ASM
-extern "C" void cAI_purgeComputerActors(cAI*);
 extern "C" void cAI_RefreshGroupAI(void*);
 
 /**
@@ -1609,7 +1581,6 @@ void cAI::cleanupActors()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/ai", cAI_cleanupAfterRace);
 #ifdef SKIP_ASM
-extern "C" void cAI_purgeComputerRiders(cAI*);
 extern "C" void cAI_RefreshGroupAI(void*);
 
 /**
@@ -1736,7 +1707,6 @@ INCLUDE_ASM("ai/ai", cAI_loadAnims);
 #ifdef SKIP_ASM
 extern "C" void FILESYS_addbigsync(char* name, int a1, int a2, void* out);
 extern "C" void FILESYS_delbigsync(void* handle, int arg);
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cGameAnimMap_addSource(void* map, int i, void* anim);
 // PORT: the original passes the map to cGameAnimMap_testResolve(), whose symbol is declared with no params.
 void cGameAnimMap_testResolve_impl(void* map) __asm__("cGameAnimMap_testResolve__Fv");
@@ -1838,8 +1808,6 @@ int cAI::syncCheckSum()
 //100%
 INCLUDE_ASM("ai/ai", cAI_applyPlayerRulesCustom);
 #ifdef SKIP_ASM
-extern "C" void cRider_initBoost(void* self);
-extern "C" void cRider_setUbersAllowed(void* self, int a1);
 extern "C" void cRiderMetrix_setInitialPointsTotal(void* self, int a1);
 extern "C" int cBERules_getPlayerStartDelaySecs(int i);
 
@@ -1914,8 +1882,6 @@ void cAI::applyPlayerRulesCustom(cPlayer* obj, int i)
 //100%
 INCLUDE_ASM("ai/ai", cAI_applyComputerRulesCustom);
 #ifdef SKIP_ASM
-extern "C" void cRider_initBoost(void* self);
-extern "C" void cRider_setUbersAllowed(void* self, int a1);
 extern "C" int cBERules_getAIStartDelaySecs();
 
 extern tBERuleOptionDB cBERules_mRules;
@@ -1960,13 +1926,6 @@ void cAI::applyComputerRulesCustom(cComputer* rider)
 INCLUDE_ASM("ai/ai", cAI_updateOverlapList);
 #ifdef SKIP_ASM
 extern "C" void cRider_updateOverlapList(void*);
-
-struct sAi12B788
-{
-    char pad0[0x28];
-    void* items[20];
-    int count;
-};
 
 /**
  * Refreshes every allocated rider's overlap list with cRider_updateOverlapList().
@@ -2020,8 +1979,6 @@ INCLUDE_ASM("ai/ai", cAI_readFromReplayFrame);
 #ifdef SKIP_ASM
 extern "C" void cAI_forceAIState(void* self, int state);
 extern "C" void cRenderStateMan_readFromReplayFrame(void* frame);
-
-struct sVEntryRF { short delta; short index; void (*fn)(void*, void*, int); };
 
 /**
  * Reads the AI's part of a replay frame back: the cAIState block, its handlers, the riders, the render state.
@@ -2249,7 +2206,6 @@ void cGateControl::gainFocus()
 //100%
 INCLUDE_ASM("ai/ai", cGateControl_update);
 #ifdef SKIP_ASM
-extern "C" void cRider_setupBoostWarp(void* rider, int a, int b);
 extern "C" void cGateControl_doSit(cGateControl* self, tGateCmd* cmd);
 extern "C" void cGateControl_doGetupFromSit(cGateControl* self, tGateCmd* cmd);
 extern "C" void cGateControl_doGateRock(cGateControl* self, tGateCmd* cmd);
@@ -2356,9 +2312,7 @@ void cGateControl::doSit(tGateCmd* cmd)
 //100%
 INCLUDE_ASM("ai/ai", cGateControl_doGetupFromSit);
 #ifdef SKIP_ASM
-extern "C" void cRider_setupCrouchBrake(void* rider, float a, float b);
 extern "C" float cRiderAnimBase_getCurrentAnimFramePercent(void* self, int i);
-int cRider_getMotionState(void* self) __asm__("cRider_getMotionState__FPv");
 // PORT: prototype mismatch. cRider_setControlState/cRider_setMotionState are defined with one param, but callers pass a
 // mode in $a1.
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
@@ -2436,10 +2390,6 @@ void cGateControl::doGetupFromSit(tGateCmd* cmd)
 //100%
 INCLUDE_ASM("ai/ai", cGateControl_doGateRock);
 #ifdef SKIP_ASM
-extern "C" float cRider_getStartGateKneeOffset(void* rider);
-extern "C" int cGateControl_isLaunchAllowed(cGateControl* self);
-extern "C" int cGateControl_isForceLaunch(cGateControl* self);
-
 /**
  * Gate rock state: rocks the rider toward the command's lean and launches it once the race allows.
  *
@@ -2514,7 +2464,6 @@ void cGateControl::doGateRock(tGateCmd* cmd)
 //100%
 INCLUDE_ASM("ai/ai", cGateControl_doGateLaunch);
 #ifdef SKIP_ASM
-extern "C" float cRider_getStartGateKneeOffset(void* rider);
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
 
 /**
@@ -2640,13 +2589,8 @@ void cFinishLineControl::gainFocus()
 INCLUDE_ASM("ai/ai", cFinishLineControl_update);
 #ifdef SKIP_ASM
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
-extern "C" void cRider_flagEventReaction(void* self, int mode, float t);
 extern "C" void cRider_setupLean(void*, float);
-extern "C" void cRider_setupCrouchBrake(void* rider, float a, float b);
-extern "C" void cRider_setupBoostWarp(void* rider, int a, int b);
 extern "C" bool cRider_isChangeFakieGround(void* rider);
-extern "C" void cRider_checkForReaction(void*);
-int cRider_getMotionState(void* self) __asm__("cRider_getMotionState__FPv");
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 extern float nFinishLineControl_kFinishStopThreshCPS;
 extern char t4vect_Zero[];
@@ -2835,7 +2779,6 @@ void cWipeoutControl::gainFocus()
 INCLUDE_ASM("ai/ai", cWipeoutControl_update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cRider_setupBoostWarp(void* rider, int a, int b);
 extern "C" int cRider_checkForReset_CB68(void* rider, int a, int b) __asm__("cRider_checkForReset");
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_PlayWipeoutRecoverFull(void* snd, void* rider);
@@ -2919,10 +2862,6 @@ void cWipeoutControl::update(tWipeoutCmd* input)
 //100%
 INCLUDE_ASM("ai/ai", cWipeoutControl_updateLaunch);
 #ifdef SKIP_ASM
-extern "C" int cRiderAnimBase_isCurrentAnimEndFlag(void* self, int i);
-extern "C" cAnimSequence* cRiderAnimBase_getCurrentAnimSequence(void*, int);
-extern "C" float cRiderAnimBase_getCurrentAnimFramePercent(void* self, int i);
-extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 extern "C" int cRiderAnimBase_isCurrentAnimEndFlag(void* self, int i);
 extern "C" cAnimSequence* cRiderAnimBase_getCurrentAnimSequence(void*, int);
 extern "C" float cRiderAnimBase_getCurrentAnimFramePercent(void* self, int i);
@@ -3098,7 +3037,6 @@ void cWipeoutControl::updateLaunch()
 INCLUDE_ASM("ai/ai", cWipeoutControl_updateGround);
 #ifdef SKIP_ASM
 extern "C" void cRider_flagEventWipeoutRecover(void* rider, int flag);
-extern "C" void cRider_checkForReset(void* rider, int a, int b);
 extern "C" void cWipeoutControl_playWipeoutAirAnim(cWipeoutControl* self);
 extern "C" void cWipeoutControl_playWipeoutGroundAnim(cWipeoutControl* self);
 extern "C" void cWipeoutControl_playWipeoutGroundRecoverAnim(cWipeoutControl* self);
@@ -3239,13 +3177,8 @@ void cWipeoutControl::updateGround()
 INCLUDE_ASM("ai/ai", cWipeoutControl_updateAir);
 #ifdef SKIP_ASM
 extern "C" void cRider_flagEventWipeoutRecover(void* rider, int flag);
-extern "C" void cRider_checkForReset(void* rider, int a, int b);
-extern "C" void cWipeoutControl_playWipeoutAirAnim(cWipeoutControl* self);
-extern "C" void cWipeoutControl_playWipeoutGroundAnim(cWipeoutControl* self);
 extern "C" void cWipeoutControl_playWipeoutAirRecoverAnim(cWipeoutControl* self);
-extern "C" void cWipeoutControl_playWipeoutStuckAnim(cWipeoutControl* self);
 extern "C" void cWipeoutControl_playWipeoutGroundImpactAnim(cWipeoutControl* self);
-extern "C" float cWipeoutControl_chooseTumbleAnimRate(cWipeoutControl* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_WipeoutHit(void* mgr, void* rider);
 extern "C" void cSSXAudio_WipeoutSlideStart(void* mgr, void* self);
@@ -3427,7 +3360,6 @@ void cWipeoutControl::updateRecover()
 INCLUDE_ASM("ai/ai", cWipeoutControl_updateStuck);
 #ifdef SKIP_ASM
 extern "C" void cRider_flagEventWipeoutRecover(void* rider, int flag);
-extern "C" void cRider_checkForReset(void* rider, int a, int b);
 extern "C" int cRiderAnimBase_isCurrentAnimEndFlag(void* self, int i);
 
 static inline int AiCheck_0012D9D8(char* vrider)
@@ -3798,7 +3730,6 @@ struct sCfg_E010 { int a; int b; };
 extern sCfg_E010 kAnimIDInvalid_2_E010 __asm__("kAnimIDInvalid_ai");
 extern "C" void func_0030ECD8(void* xf, void* model, void* buf, int a3);
 extern "C" void cRiderAnimBase_changeOrientationOffset(void* self, void* xf);
-extern int D_004A4C00;
 extern "C" void cRider_updateOrientationImplicit(void*);
 
 
@@ -4112,7 +4043,6 @@ INCLUDE_ASM("ai/ai", cWipeoutControl_loseFocus);
 #ifdef SKIP_ASM
 
 extern "C" int AITick();
-extern "C" void cRider_flagEventReaction(void* self, int mode, float t);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SpeakWipeout(void*, void*);
 
@@ -4175,19 +4105,12 @@ void cWipeoutControl::readFromReplayFrame(cBxReplayFrame* obj)
 //100%
 INCLUDE_ASM("ai/ai", cBumpControl_update);
 #ifdef SKIP_ASM
-extern "C" int cRider_checkForFinishLine(void*);
 // The unit declares cRider_checkForReset as void, but this caller tests its result: bind an int view by asm label.
 extern "C" int cRider_checkForReset_i(void* rider, int a, int b) __asm__("cRider_checkForReset");
-extern "C" int cRider_checkRailBoardCollisions(void*);
-int cRider_getMotionState(void* self) __asm__("cRider_getMotionState__FPv");
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
-extern "C" void cRider_setupBoostWarp(void* rider, int a, int b);
 extern "C" void cRider_setupLean(void*, float);
-extern "C" void cRider_setupRailBalance(void*, float);
-extern "C" void cRider_setupCrouchBrake(void* rider, float a, float b);
 extern "C" int cRiderAnimBase_isCurrentAnimEndFlag(void* self, int i);
 extern "C" void cRailslideControl_playGainFocusAnim(cRailslideControl*, int);
-extern "C" void cRider_undoRailslideModeOrientation(void* rider);
 
 
 /**
@@ -4294,21 +4217,14 @@ void cPrewindControl::loseFocus()
 INCLUDE_ASM("ai/ai", cPrewindControl_update);
 #ifdef SKIP_ASM
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
-extern "C" int cRider_checkRailBoardCollisions(void*);
 extern "C" void cRider_setupLean(void*, float);
 extern "C" void cRider_setupRailBalance(void*, float);
-extern "C" void cRider_setupCrouchBrake(void* rider, float a, float b);
-extern "C" void cRider_setupBoostWarp(void* rider, int a, int b);
-extern "C" void cRider_applyJumpPop(void* rider, float v);
 extern "C" bool cRider_isChangeFakieGround(void* rider);
 extern "C" void cRider_snapAxisIncrement(void* rider, void* a, void* b, float c, float d);
 extern "C" int cRider_checkForReset_i(void* rider, int a, int b) __asm__("cRider_checkForReset");
-extern "C" int cRider_checkForFinishLine(void*);
 extern "C" void cRider_verifyRailslideModeDEBUG(void* rider);
 void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionState__FPv");
-int cRider_getMotionState(void* self) __asm__("cRider_getMotionState__FPv");
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
-extern "C" void cPrewindControl_playFromTable(cPrewindControl*, int (*)[5]);
 extern "C" void cSSXAudio_Lift(void* self, void* rider);
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 extern int kAnimIntoAirTable[9][5];
@@ -4319,13 +4235,6 @@ static inline float aiClamp_12E9B8(float v, float lo, float hi)
 {
     if (v >= lo) return MinOf(v, hi);
     return lo;
-}
-
-static inline float aiStep_12E9B8(float v)
-{
-    if (v < -0.2f) return -1.0f;
-    if (v > 0.2f) return 1.0f;
-    return 0.0f;
 }
 
 /**
@@ -4639,9 +4548,7 @@ INCLUDE_ASM("ai/ai", cResetControl_update);
 #ifdef SKIP_ASM
 extern "C" void* cBE_getBE();
 extern "C" cAnimSequence* cRiderAnimBase_getCurrentAnimSequence(void*, int);
-extern "C" int cResetControl_shouldTransition(cResetControl* self);
 extern "C" void cTransitionMan_EndTransition(void* obj);
-extern "C" void cRider_flagEventBoostPowerUp(void*, int, float);
 extern "C" float cRiderMetrix_evReset(void* self, int a1);
 extern "C" float cRiderMetrix_evTakeoff(void* p, int flip, int c);
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
@@ -4809,11 +4716,8 @@ void cNaturalAirControl::gainFocus()
 INCLUDE_ASM("ai/ai", cNaturalAirControl_update);
 #ifdef SKIP_ASM
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
-extern "C" int cRider_checkRailBoardCollisions(void*);
 extern "C" int cRider_checkHandplantCollisions(void* rider, int on);
-extern "C" void cRider_setupBoostWarp(void* rider, int a, int b);
 extern "C" int cRider_checkForReset_i(void* rider, int a, int b) __asm__("cRider_checkForReset");
-extern "C" int cRider_checkForPunch(void* rider, int a, int b);
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 extern "C" float func_0031C228(float x);
@@ -5025,18 +4929,10 @@ void cBoardPressControl::gainFocus()
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_update);
 #ifdef SKIP_ASM
-extern "C" int cRider_checkForFinishLine(void*);
 // The unit declares cRider_checkForReset as void, but this caller tests its result: bind an int view by asm label.
 extern "C" int cRider_checkForReset_i(void* rider, int a, int b) __asm__("cRider_checkForReset");
-extern "C" int cRider_checkRailBoardCollisions(void*);
 extern "C" bool cBoardPressControl_checkAirMotion(cBoardPressControl*);
-extern "C" int cRider_checkForPrewind(void*, int, int);
-extern "C" void cRider_setupBoostWarp(void* rider, int a, int b);
-extern "C" void cRider_setupLean(void*, float);
 extern "C" void cRider_setupRailBalance(void*, float);
-extern "C" void cRider_setupCrouchBrake(void* rider, float a, float b);
-extern "C" void cRider_checkForReaction(void*);
-extern "C" void cRider_checkForProximityAction(void*);
 extern "C" void cBoardPressControl_handleIntoState(cBoardPressControl* self, tBoardPressCmd* in);
 extern "C" void cBoardPressControl_handleBalanceState(cBoardPressControl* self, tBoardPressCmd* cmd);
 extern "C" void cBoardPressControl_handleExitState(cBoardPressControl* self, tBoardPressCmd* in);
@@ -5189,10 +5085,8 @@ void cBoardPressControl::changeFakieBoardPress()
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_checkAirMotion);
 #ifdef SKIP_ASM
-int cRider_getMotionState(void* self) __asm__("cRider_getMotionState__FPv");
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
-extern "C" void cRider_flagEventBoostPowerUp(void*, int, float);
 extern "C" void cRider_verifyRailslideModeDEBUG(void* rider);
 extern "C" float cRiderMetrix_evPressEnd(void*);
 extern "C" float cRiderMetrix_evPressPivot(void* p, int v);
@@ -5275,7 +5169,6 @@ bool cBoardPressControl::checkAirMotion()
 INCLUDE_ASM("ai/ai", cBoardPressControl_handleIntoState);
 #ifdef SKIP_ASM
 extern "C" int cRiderAnimBase_play_i(void* self, int anim, int flags, float blend) __asm__("cRiderAnimBase_play");
-extern "C" void cRider_flagEventBoostPowerUp(void*, int, float);
 extern "C" float cRiderMetrix_evPressStart(void*, int);
 
 /**
@@ -5405,13 +5298,9 @@ void cBoardPressControl::handleIntoAirState()
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_handleExitState);
 #ifdef SKIP_ASM
-int cRider_getMotionState(void* self) __asm__("cRider_getMotionState__FPv");
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
-extern "C" void cRider_flagEventBoostPowerUp(void*, int, float);
-extern "C" void cRider_undoRailslideModeOrientation(void* rider);
 extern "C" float cRiderMetrix_evPressEnd(void*);
-extern "C" void cRailslideControl_playGainFocusAnim(cRailslideControl*, int);
 
 /**
  * Runs the release phase (BP_Exit): allows a re-press while the press depth drains, then leaves the board
@@ -5472,7 +5361,6 @@ void cBoardPressControl::handleExitState(tBoardPressCmd* in)
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_checkForFakie);
 #ifdef SKIP_ASM
-int cRider_getMotionState(void* self) __asm__("cRider_getMotionState__FPv");
 extern "C" bool cRider_isChangeFakieGround(void* rider);
 // PORT: cRiderAnimBase_play returns a value (the unit declares it void); int-returning view bound by asm label.
 extern "C" int cRiderAnimBase_play_i(void* self, int anim, int flags, float blend) __asm__("cRiderAnimBase_play");
@@ -5520,7 +5408,6 @@ INCLUDE_ASM("ai/ai", cBoardPressControl_checkForOllie);
 #ifdef SKIP_ASM
 extern "C" void cBoardPressControl_blendOutOfPivot(cBoardPressControl*);
 extern "C" void cRider_verifyRailslideModeDEBUG(void* rider);
-extern "C" void cRider_applyJumpPop(void* rider, float v);
 extern "C" void cSSXAudio_Lift(void* self, void* rider);
 // PORT: prototype mismatch. cRider_setControlState/cRider_setMotionState are defined with one param, but callers pass a
 // mode in $a1.
@@ -5571,9 +5458,7 @@ bool cBoardPressControl::checkForOllie(tBoardPressCmd* cmd)
 INCLUDE_ASM("ai/ai", cBoardPressControl_checkForPivot);
 #ifdef SKIP_ASM
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
-extern "C" void cBoardPressControl_changeFakieBoardPress(cBoardPressControl* self);
 extern "C" void cBoardPressControl_autoCompletePivot(cBoardPressControl*);
-extern "C" void cBoardPressControl_blendOutOfPivot(cBoardPressControl*);
 extern "C" float func_0031C228(float x);
 
 
@@ -5928,10 +5813,7 @@ bool cBoardPressControl::checkForExit(tBoardPressCmd* cmd)
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_forceExit);
 #ifdef SKIP_ASM
-extern "C" void cBoardPressControl_autoCompletePivot(cBoardPressControl*);
-extern "C" void cBoardPressControl_blendOutOfPivot(cBoardPressControl*);
 extern "C" float cRiderMetrix_evPressEnd(void*);
-extern "C" void cRider_flagEventBoostPowerUp(void*, int, float);
 
 /**
  * Ends a board press early: settles the pivot and scores the press.
@@ -5986,7 +5868,6 @@ void cBoardPressControl::autoCompletePivot()
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_blendOutOfPivot);
 #ifdef SKIP_ASM
-extern "C" void cRider_flagEventBoostPowerUp(void*, int, float);
 extern "C" float cRiderMetrix_evPressPivot(void* p, int v);
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
 
@@ -6090,16 +5971,7 @@ extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend
 extern "C" int cRider_checkForFinishLine(void*);
 extern "C" int cRider_checkForReset_1620(void* rider, int a, int b) __asm__("cRider_checkForReset");
 extern "C" int cCruiseControl_checkAirMotion(cCruiseControl* self);
-extern "C" int cRider_checkRailBoardCollisions(void*);
 extern "C" int cRider_checkHandplantCollisions(void* rider, int on);
-extern "C" int cRider_checkForPrewind(void*, int, int);
-extern "C" int cRider_checkForBoardPress(void* rider, float v);
-extern "C" int cRider_checkForPunch(void* rider, int a, int b);
-extern "C" void cRider_setupBoostWarp(void* rider, int a, int b);
-extern "C" void cRider_setupLean(void*, float);
-extern "C" void cRider_setupCrouchBrake(void* rider, float a, float b);
-extern "C" void cRider_checkForReaction(void*);
-extern "C" void cRider_checkForProximityAction(void*);
 extern "C" bool cRider_isChangeFakieGround(void* rider);
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 unsigned int AIrand();
@@ -6365,7 +6237,6 @@ INCLUDE_ASM("ai/ai", cRailslideControl_update);
 #ifdef SKIP_ASM
 extern "C" bool tEventFlags_isSet1(void* self, int bit);
 extern "C" int cRider_checkForReset_i(void* rider, int a, int b) __asm__("cRider_checkForReset");
-extern "C" int cRider_checkForBoardPress(void* rider, float v);
 extern "C" void cRailslideControl_chooseRailSpin(cRailslideControl* self, int neg);
 extern "C" int cRailslideControl_checkForUberGrind(cRailslideControl* self, int id);
 extern "C" int cRailslideControl_checkAirMotion(cRailslideControl* self, tRailslideCmd* a1);
@@ -6667,14 +6538,12 @@ void cRailslideControl::playGainFocusAnim(int alt)
 //100%
 INCLUDE_ASM("ai/ai", cRailslideControl_checkAirMotion);
 #ifdef SKIP_ASM
-int cRider_getMotionState(void* self) __asm__("cRider_getMotionState__FPv");
 // PORT: prototype mismatch. cRider_setControlState is defined with one param, but its body
 // forwards $5 to cRiderHandler__setControlState.
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 extern "C" cAnimSequence* cRiderAnimBase_getCurrentAnimSequence(void*, int);
 extern "C" bool tEventFlags_isSet1(void* self, int bit);
-extern "C" void cRider_undoRailslideModeOrientation(void* rider);
 
 /**
  * Hands control to the air states when the rider has come off the rail into the air.
@@ -6823,16 +6692,11 @@ INCLUDE_ASM("ai/ai", cHandplantControl_update);
 extern "C" int cRider_checkForReset_2A30(void* rider, int a, int b) __asm__("cRider_checkForReset");
 extern "C" int cRiderAnimBase_isCurrentAnimEndFlag(void* self, int i);
 extern "C" cAnimSequence* cRiderAnimBase_getCurrentAnimSequence(void*, int);
-extern "C" void cRider_flagEventBoostPowerUp(void*, int, float);
 extern "C" float cRiderMetrix_evHandplantStart(void* self, int a1);
 extern "C" float cRiderMetrix_evHandplantEnd(void* self);
-extern "C" void cHandplantControl_playHandplantAnim(cHandplantControl* self, int a1, int a2);
 extern "C" void cRider_doLeanPoseAdjust(void* self, void* p);
-extern "C" void cRider_updateOrientationImplicit(void*);
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
-extern "C" int cRider_checkRailBoardCollisions(void*);
 extern "C" bool tEventFlags_isSet1(void* self, int bit);
-int cRider_getMotionState(void* self) __asm__("cRider_getMotionState__FPv");
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
 void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionState__FPv");
 
@@ -6843,15 +6707,6 @@ static inline float clamp_2A30(float x, float lo, float hi)
     }
     return lo;
 }
-
-struct sAi_2A30 {
-    float t;      // 0x0
-    float pos;    // 0x4
-    int f8;
-    int fC;
-    int dir;      // 0x10
-    cRider* r;    // 0x14
-};
 
 /**
  * Runs one frame of a handplant: the entry, the balanced hold on the wall and the exit to riding or air.
@@ -7011,7 +6866,6 @@ void cHandplantControl::loseFocus()
 //100%
 INCLUDE_ASM("ai/ai", cHandplantControl_playHandplantAnim);
 #ifdef SKIP_ASM
-extern "C" void cRider_updateOrientationImplicit(void*);
 extern "C" void cRiderAnimBase_changeHeadingOffset(void* self, float angle);
 
 extern tHandplantAnimInfo kHandplantAnim[7][2];
@@ -7212,12 +7066,8 @@ INCLUDE_ASM("ai/ai", cSpinControl_update);
 // PORT: the unit declares cRider_checkForReset earlier with a void return; same symbol.
 extern "C" int cRider_checkForReset_3308(void* rider, int a, int b) __asm__("cRider_checkForReset");
 extern "C" int cRider_checkHandplantCollisions(void* rider, int on);
-extern "C" int cRider_checkRailBoardCollisions(void*);
 extern "C" int cSpinControl_isGrabPlaying(cSpinControl* self, int c, int flag);
-extern "C" void cRider_setupBoostWarp(void* rider, int a, int b);
 extern "C" int cSpinControl_checkChangeFakieAir(cSpinControl* self);
-extern "C" void cRider_snapAxisIncrement(void* rider, void* a, void* b, float c, float d);
-extern "C" void cSpinControl_initDesSpin(cSpinControl* self, float a, float b);
 extern "C" float cRiderMetrix_evLateSpin(void* self, int v);
 extern "C" void cRider_flagEventBoostPowerUp(void*, int, float);
 extern "C" void* cBE_getBE();
@@ -7867,7 +7717,6 @@ void cSpinControl::update(tSpinCmd* input)
 INCLUDE_ASM("ai/ai", cSpinControl_loseFocus);
 #ifdef SKIP_ASM
 extern "C" void cRiderAnimBase_blendOutAll(void*, int, float);
-extern "C" void cRider_updateOrientationImplicit(void*);
 extern "C" void cSpinControl_applyFlipSpinAngle(void* self, void* pos);
 
 /**
@@ -8056,7 +7905,6 @@ static inline sVec4 Scale_12E010_4DD0(const sVec4& v, float s)
     return r;
 #endif /* EE_INLINE_ASM */
 }
-extern "C" float cSpinControl_calcFlipAxisWeight(cSpinControl* self);
 extern "C" void fSinCos(float* s, float* c, float angle);
 
 // PORT: PS2-only VU0 inline asm (vector times scalar, constant vector through a register).
@@ -8914,17 +8762,11 @@ INCLUDE_ASM("ai/ai", cUberGrindControl_update);
 #ifdef SKIP_ASM
 // PORT: the unit declares cRiderAnimBase_play as void, but it returns the new anim index.
 extern "C" int cRiderAnimBase_play_i136508(void* self, int anim, int flags, float blend) __asm__("cRiderAnimBase_play");
-extern "C" int cRider_checkRailBoardCollisions(void*);
 extern "C" void cRider_flagEventBoostPowerUp(void*, int, float);
 extern "C" void cRider_setupRailBalance(void*, float);
-extern "C" void cRider_setupCrouchBrake(void* rider, float a, float b);
-extern "C" void cRider_setupBoostWarp(void* rider, int a, int b);
-extern "C" void cRider_undoRailslideModeOrientation(void* rider);
 extern "C" int cRider_checkForReset_i(void* rider, int a, int b) __asm__("cRider_checkForReset");
 extern "C" float cRiderMetrix_evUberGrindEnd(void* p, int v);
-int cRider_getMotionState(void* self) __asm__("cRider_getMotionState__FPv");
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
-extern "C" void cRailslideControl_playGainFocusAnim(cRailslideControl*, int);
 extern "C" bool tEventFlags_isSet1(void* self, int bit);
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 extern "C" cAnimSequence* cRiderAnimBase_getCurrentAnimSequence(void*, int);
@@ -9070,8 +8912,6 @@ void cUberGrindControl::readFromReplayFrame(cBxReplayFrame* obj)
     obj->read((char*)static_cast<cUberGrindControlState*>(this), 0x8);
 }
 #endif
-
-extern "C" void cRider_updateOrientationImplicit(void*);
 
 //100%
 INCLUDE_ASM("ai/ai", cStaticMotion_step);

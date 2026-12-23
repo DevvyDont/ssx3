@@ -307,10 +307,6 @@ struct tMapColour : tARGB {
     tMapColour(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
 };
 
-// cUIThing_vtbl slot 11 (setColour). On Tour's takes the colour by reference (const tARGB&) and the call passes a
-// temporary; the header's pointer form makes the caller build it first, so the call is by hand.
-typedef sVEntry<void(void*, const tARGB&)> tSetColourSlot;
-
 /**
  * Handles the session map's widget events: pick a session, confirm or cancel, and button highlights.
  *
@@ -459,7 +455,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 int cBELibrary_getCharacterID(int);
 extern "C" int cBEEconInterface_getMoney(void* self, int a, int b);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
@@ -556,8 +551,6 @@ void cOVState_MAP::setupPopup()
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onInputAlways);
 #ifdef SKIP_ASM
 
-
-extern "C" void cOVState_MAP_showIndicators(cOVState_MAP* self);
 
 /**
  * Refreshes the map indicators when either of two input checks fires.
@@ -706,7 +699,6 @@ void cOVState_MAP::setWidgetUnHiliteColor(cUIText* obj, int on)
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setupPlayerIndicator);
 #ifdef SKIP_ASM
-struct cList;
 struct cListNode;
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cUIThing_cUIThing(void* self, void* parent, int a2);

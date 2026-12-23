@@ -64,7 +64,6 @@ void cUIMenu::setSelected(cUIThing* item, int play)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIMenu_onInputChangeItem);
 #ifdef SKIP_ASM
-extern "C" void cUIMenu_setSelected(cUIMenu* self, cUIThing* item, int play);
 // PORT: called with an int index here (the unit declares an unsigned char parameter).
 void* cList_getByIndex_i_AE98(void* list, int i) __asm__("cList_getByIndex");
 
@@ -115,7 +114,6 @@ extern "C" int cUIThing_getSound(void* self, int a);
 extern cUISoundInterface gUISoundNull;
 extern "C" unsigned char cUIMenu_getNext(void* self);
 extern "C" unsigned char cUIMenu_getPrev(void* self);
-extern "C" bool cUIMenu_onInputChangeItem(cUIMenu* self, unsigned char old);
 
 
 // tAttrMenu::mDisableDirSound. The PS2 build reads it as bit 3 of the word at 0x90 (lw, as EA's inline
@@ -284,7 +282,6 @@ bool cUIMenu::onInput(const cUIInput* in)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIMenu_render2D);
 #ifdef SKIP_ASM
-struct cList;
 struct cListNode;
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 extern "C" void cUIScrollBar_setValues(void* p, unsigned char a, unsigned char b, unsigned char c);
@@ -427,7 +424,6 @@ unsigned char cUIMenu::reverseFindFirstHighlightable(unsigned char idx)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIMenu_setSelectedByIndex);
 #ifdef SKIP_ASM
-extern "C" void cUIMenu_setSelected(cUIMenu* self, cUIThing* item, int play);
 // PORT: called with an int index here (the unit declares an unsigned char parameter).
 void* cList_getByIndex_i(void* list, int i) __asm__("cList_getByIndex");
 

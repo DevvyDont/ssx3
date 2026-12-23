@@ -132,10 +132,6 @@ static inline void partMat_0750(sDfMat_0750* dst, const void* parentMat, const s
     Mat4CopyVolatile(dst, &tt);
 }
 
-typedef int (*DfBoolFn_0750)(void*);
-typedef sDfMat_0750* (*DfMatFn_0750)(void*);
-typedef void (*DfSetFn_0750)(void*, int);
-
 /**
  * Constructs a dead-fade node: the object fades out and sinks while keeping the pose it had when it died.
  *

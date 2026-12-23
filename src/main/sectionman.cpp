@@ -70,15 +70,6 @@ struct sSectionNode {
     sSectionNode* pNext; // 0x4
 };
 
-struct sSectionMan {
-    sSectionNode nodes[50]; // 0x0
-    int field_0x190;
-    int field_0x194;
-    sSectionNode* freeList; // 0x198
-    int field_0x19c;
-    int field_0x1a0;
-};
-
 /**
  * Resets the section manager's event pool: links all entries into the free list and empties the active list.
  *
@@ -147,7 +138,6 @@ int cSectionMan::freeEvent(void* node)
 INCLUDE_ASM("main/sectionman", cSectionMan_addActiveEvent);
 #ifdef SKIP_ASM
 
-void* cSectionMan_allocEvent(void* self);
 extern "C" void cSectionMan_removeActiveEvent(cSectionMan* self, tSectionManEvent* prev, tSectionManEvent* node);
 
 /**

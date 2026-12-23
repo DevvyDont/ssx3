@@ -372,7 +372,6 @@ INCLUDE_ASM("ai/airpredictor", cAirPredictor_updateFlightPath);
 extern sQuadR t4vect_Origin;
 extern sQuadR t4vect_XAxis;
 extern sQuadR t4vect_ZAxis;
-extern "C" void cAirPredictor_simStep(cAirPredictor* self);
 
 
 // cAirPredictor_simOneTick is defined later in the unit (with its own vector type).

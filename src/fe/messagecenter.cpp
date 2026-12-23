@@ -312,7 +312,6 @@ extern "C" void cFEStateRequestLine_updatePlayList_77D0(void* self) __asm__("cFE
 
 extern "C" void cFEStateRequestLine_updateCurrentlyPlaying_77D0(void* self) __asm__("cFEStateRequestLine_updateCurrentlyPlaying");
 extern "C" void cSSXAudio_StartLocationMusic(void* p, int startEvent, int skipPeakTheme, int type, int requestLine);
-extern "C" void cMusicSys_PreviewSong(void* list, int idx);
 
 /**
  * Handles menu keys on the song request list.
@@ -466,9 +465,7 @@ void cFEStateRequestLine::generatePlayList()
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updatePlayList);
 #ifdef SKIP_ASM
 extern "C" void cFEStateRequestLine_updatePlayListSongTitles(cFEStateRequestLine* self);
-extern "C" void cFEStateRequestLine_updatePlayListCheckMarks(cFEStateRequestLine* self);
 extern "C" void cFEStateRequestLine_updatePlayListArrows(cFEStateRequestLine* self);
-extern "C" void cFEStateRequestLine_updatePlayListCounter(cFEStateRequestLine* self);
 
 /**
  * Refreshes the request-line play list: song titles, check marks, arrows and counter, in that order.
@@ -485,8 +482,6 @@ void cFEStateRequestLine::updatePlayList()
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updatePlayListSongTitles);
 #ifdef SKIP_ASM
-struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" void* cFEStateRequestLine_getSongTitle(cFEStateRequestLine* self, int i);
 
 /**
@@ -599,8 +594,6 @@ extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
 extern "C" void cUIText_setUnicodeString(void* text, void* p);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void* cMusicSys_GetSongTitle(void* self, int i);
-extern "C" void* cMusicSys_GetSongArtist(void* self, int i);
 
 /**
  * Shows the title and artist of the song now playing on the request line.
@@ -721,8 +714,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 
 
 static inline int countSel_001981F8(cFEStateRequestLine* self)
@@ -862,8 +853,6 @@ void cFEStateRequestLine::updateButtonsText(int idx)
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateCash);
 #ifdef SKIP_ASM
-struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" const char* getDollarString(int amount);
 
 /**
@@ -918,9 +907,6 @@ extern "C" void cUIText_setUnicodeString(void* text, void* p);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void* cFEStateRequestLine_getSongArtist(cFEStateRequestLine* self, int i);
 extern "C" const char* getDollarString(int amount);
-struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 
 /**
  * Shows the highlighted song's artist line and its price.
@@ -1023,7 +1009,6 @@ INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_showBuyPopup);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* self, void* engine, void* owner, signed char idx);
-extern "C" void* cFEStateRequestLine_getSongTitle(cFEStateRequestLine* self, int i);
 extern "C" void cBuyPopupInfo_initBuySong(cBuyPopupInfo* self, void* a1, int a2, int a3);
 extern "C" void cBuyPopupInfo_initBuySongByCredit(cBuyPopupInfo* self, void* song, int credit);
 extern "C" void cUIStateStack_pushPopup(void* stack, void* state);
@@ -1063,7 +1048,6 @@ void cFEStateRequestLine::showBuyPopup(int idx)
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_getSongTitle);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void* cMusicSys_GetSongTitle(void* self, int i);
 
 /**
  * Returns a song title from the audio object's music list (gSSXAudio + 0x118) through cMusicSys_GetSongTitle().
@@ -1081,7 +1065,6 @@ void* cFEStateRequestLine::getSongTitle(int i)
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_getSongArtist);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void* cMusicSys_GetSongArtist(void* self, int i);
 
 /**
  * Returns the artist of a request-line song from the audio object's music list (cAudioInterface_bxAudio + 0x118) through

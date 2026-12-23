@@ -569,7 +569,6 @@ void cInputMapParser::readToken()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("input/inputparse", cInputMapParser_parseFile);
 #ifdef SKIP_ASM
-extern "C" void cInputMapParser_readToken(cInputMapParser* self);
 extern "C" void cInputMapParser_parseStatement(cInputMapParser* self);
 
 /**
@@ -587,12 +586,10 @@ void cInputMapParser::parseFile()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("input/inputparse", cInputMapParser_parseStatement);
 #ifdef SKIP_ASM
-extern "C" void cInputMapParser_readToken(cInputMapParser* self);
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" void cInputMapParser_error(void* self, const char* fmt, ...);
 extern "C" void cInputMapParser_skipPastSemicolon(void* self);
 extern "C" int cInputMapParser_lookupButtonName(void* self, char* name);
-extern "C" int cInputMapParser_lookupConfigName(cInputMapParser* self, char* name);
 extern "C" void* cInputMapParser_parseExpression(cInputMapParser* self);
 extern char str_Expected_identifier_in_statement[];
 extern char str_Button_name_used_as_identifier_pct_s[];
@@ -658,7 +655,6 @@ void cInputMapParser::parseStatement()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("input/inputparse", cInputMapParser_parseExpression);
 #ifdef SKIP_ASM
-extern "C" void cInputMapParser_readToken(cInputMapParser* self);
 extern "C" void cInputMapParser_error(void* self, const char* fmt, ...);
 extern "C" void cInputMapParser_freeParseNode(void* self, void* node);
 extern "C" void* cInputMapParser_newParseNode(void* self);
@@ -728,7 +724,6 @@ void* cInputMapParser::parseExpression()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("input/inputparse", cInputMapParser_parseOr);
 #ifdef SKIP_ASM
-extern "C" void cInputMapParser_readToken(cInputMapParser* self);
 extern "C" void cInputMapParser_freeParseNode(void* self, void* node);
 extern "C" void* cInputMapParser_newParseNode(void* self);
 extern "C" void* cInputMapParser_parseAnd(cInputMapParser* self);
@@ -789,7 +784,6 @@ void* cInputMapParser::parseOr()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("input/inputparse", cInputMapParser_parseAnd);
 #ifdef SKIP_ASM
-extern "C" void cInputMapParser_readToken(cInputMapParser* self);
 extern "C" void cInputMapParser_freeParseNode(void* self, void* node);
 extern "C" void* cInputMapParser_newParseNode(void* self);
 extern "C" void* cInputMapParser_parseCompare(cInputMapParser* self);
@@ -927,7 +921,6 @@ void* cInputMapParser::parseCompare()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("input/inputparse", cInputMapParser_parseSum);
 #ifdef SKIP_ASM
-extern "C" void cInputMapParser_readToken(cInputMapParser* self);
 extern "C" void cInputMapParser_freeParseNode(void* self, void* node);
 extern "C" void* cInputMapParser_newParseNode(void* self);
 extern "C" void* cInputMapParser_parseProduct(cInputMapParser* self);
@@ -1003,7 +996,6 @@ void* cInputMapParser::parseSum()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("input/inputparse", cInputMapParser_parseProduct);
 #ifdef SKIP_ASM
-extern "C" void cInputMapParser_readToken(cInputMapParser* self);
 extern "C" void cInputMapParser_freeParseNode(void* self, void* node);
 extern "C" void* cInputMapParser_newParseNode(void* self);
 extern "C" void* cInputMapParser_parseTerm(cInputMapParser* self);
@@ -1290,8 +1282,6 @@ again:
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("input/inputparse", cInputMapParser_parseBinaryFunc);
 #ifdef SKIP_ASM
-extern "C" void cInputMapParser_readToken(cInputMapParser* self);
-extern "C" void* cInputMapParser_parseExpression(cInputMapParser* self);
 extern "C" void cInputMapParser_error(void* self, const char* fmt, ...);
 extern "C" void* cInputMapParser_newParseNode(void* self);
 extern "C" void cInputMapParser_freeParseNode(void* self, void* node);
@@ -1532,7 +1522,6 @@ INCLUDE_ASM("input/inputparse", cInputMapParser_compileParseNode);
 #ifdef SKIP_ASM
 extern "C" void cInputMapParser_error(void* self, const char* fmt, ...);
 extern "C" int cInputMapParser_configToRegister_i(void* self, int varIndex) __asm__("cInputMapParser_configToRegister");
-extern "C" int cInputMapParser_buttonToRegister(cInputMapParser* self, int a1, int a2);
 extern "C" int cInputMapParser_compileBinaryNode_K(cInputMapParser* self, void* node, int* dst, void* code, int cap, int op, int a6) __asm__("cInputMapParser_compileBinaryNode");
 extern "C" int cInputMapParser_compileUnaryNode_K(cInputMapParser* self, void* node, int* dst, void* code, int cap, int op, int a6) __asm__("cInputMapParser_compileUnaryNode");
 extern char str_opcode_buffer_overflow[];
@@ -1726,7 +1715,6 @@ int cInputMapParser::compileParseNode(tParseNode* node, int* dst, void* vcode, i
 INCLUDE_ASM("input/inputparse", cInputMapParser_compileBinaryNode);
 #ifdef SKIP_ASM
 extern "C" void cInputMapParser_error(void* self, const char* fmt, ...);
-extern "C" int cInputMapParser_compileParseNode(cInputMapParser* self, tParseNode* node, int* src, void* code, int cap, int a5);
 extern char str_failed_to_allocate_temporary_register[];
 extern char str_opcode_buffer_overflow[];
 
@@ -1789,7 +1777,6 @@ int cInputMapParser::compileBinaryNode(tParseNode* node, int* dst, tInputOpCode*
 INCLUDE_ASM("input/inputparse", cInputMapParser_compileUnaryNode);
 #ifdef SKIP_ASM
 extern "C" void cInputMapParser_error(void* self, const char* fmt, ...);
-extern "C" int cInputMapParser_compileParseNode(cInputMapParser* self, tParseNode* node, int* src, void* code, int cap, int a5);
 extern char str_failed_to_allocate_temporary_register[];
 extern char str_opcode_buffer_overflow[];
 
@@ -1857,10 +1844,6 @@ cInputExec::cInputExec()
 //100%
 INCLUDE_ASM("input/inputparse", cInputExec_getRegister);
 #ifdef SKIP_ASM
-struct sInputParse_325260 {
-    int pad[2];
-    float v[0x40];
-};
 extern "C" float cInputExec_getButton(void* self, int idx, int sel);
 extern "C" float cInputExec_getConfig(cInputExec* self, int a1);
 
@@ -2323,7 +2306,6 @@ void cInputPreProcessor::readFile(int path, int fn)
 INCLUDE_ASM("input/inputparse", cInputPreProcessor_copyLine);
 #ifdef SKIP_ASM
 extern "C" void cInputPreProcessor_writeChar(cInputPreProcessor* self, char c);
-extern "C" void cInputPreProcessor_readChar(cInputPreProcessor* self, tInputSource* s);
 extern "C" void cInputPreProcessor_readCmdLine(cInputPreProcessor* self, tInputSource* s, int a2, int a3);
 extern "C" void cInputPreProcessor_skipCComment(cInputPreProcessor* self, tInputSource* s, int a2, int a3);
 extern "C" void cInputPreProcessor_skipCppComment(cInputPreProcessor* self, tInputSource* s, int a2, int a3);
@@ -2390,8 +2372,6 @@ bool cInputPreProcessor::copyLine(tInputSource* isrc, int path, int fn)
 //100%
 INCLUDE_ASM("input/inputparse", cInputPreProcessor_writeString);
 #ifdef SKIP_ASM
-extern "C" void cInputPreProcessor_writeChar(cInputPreProcessor* self, char c);
-
 /**
  * Writes a null-terminated string to the preprocessor output, one cInputPreProcessor_writeChar() per character.
  *
@@ -2444,7 +2424,6 @@ void cInputPreProcessor::writeChar(char ch)
 INCLUDE_ASM("input/inputparse", cInputPreProcessor_writeTagLine);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void cInputPreProcessor_writeString(cInputPreProcessor* self, char* msg);
 
 /**
  * Writes a "# <line> "<name>"" tag line so the parser can report the right file and line.
@@ -2530,7 +2509,6 @@ error:
 //100%
 INCLUDE_ASM("input/inputparse", cInputPreProcessor_skipCppComment);
 #ifdef SKIP_ASM
-extern "C" void cInputPreProcessor_readChar(cInputPreProcessor* self, tInputSource* s);
 // PORT: cInputPreProcessor_error__FPv is called with (self, s, a2, a3, msg) here; bind the 5-arg form to that symbol.
 void cInputPreProcessor_error_5(void* self, tInputSource* s, int a2, int a3, const char* msg) __asm__("cInputPreProcessor_error__FPv");
 extern char str_unexpected_EOF_in_comment[];
@@ -2590,10 +2568,6 @@ void cInputPreProcessor::skipToEOL(tInputSource* isrc)
 INCLUDE_ASM("input/inputparse", cInputPreProcessor_readCmdLine);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void cInputPreProcessor_readChar(cInputPreProcessor* self, tInputSource* s);
-extern "C" void cInputPreProcessor_writeTagLine(cInputPreProcessor* self, int a1, int a2);
-extern "C" void cInputPreProcessor_readFile(cInputPreProcessor* self, int a1, int a2);
-extern "C" void cInputPreProcessor_skipToEOL(cInputPreProcessor* self, tInputSource* s);
 extern "C" int strcmp(const char* a, const char* b);
 // PORT: cInputPreProcessor_error__FPv is called with (self, s, a2, a3, msg) here; bind the 5-arg form to that symbol.
 void cInputPreProcessor_error_5(void* self, tInputSource* s, int a2, int a3, const char* msg) __asm__("cInputPreProcessor_error__FPv");
@@ -2755,17 +2729,6 @@ void cPadCache::clearAllVibrations()
 //100%
 INCLUDE_ASM("input/inputparse", cPadCache_nextInput);
 #ifdef SKIP_ASM
-struct sInputSlot_00326B48 {
-    int value;
-    char data[0x60];
-};
-
-struct sInputParse_00326B48 {
-    sInputSlot_00326B48 slots[30][4];
-    unsigned int head;
-    unsigned int tail;
-};
-
 /**
  * Advances the pad cache's read position to the next cached input frame, if there is one.
  *
@@ -2805,17 +2768,6 @@ void cPadCache::cacheInput()
 //100%
 INCLUDE_ASM("input/inputparse", cPadCache_flush);
 #ifdef SKIP_ASM
-struct sInputSlot_00326C60 {
-    int value;
-    char data[0x60];
-};
-
-struct sInputParse_00326C60 {
-    sInputSlot_00326C60 slots[30][4];
-    int head;
-    int tail;
-};
-
 /**
  * Counts the input frames cached since the last flush and moves the read position to the newest one.
  *

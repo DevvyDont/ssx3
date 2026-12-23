@@ -58,7 +58,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" char* cUIListBox_getCurrentAsciiText(void* self);
-void cFEStateMPCircuit_updateWidget(void* self);
 
 /**
  * Plays the screen frame named after the list box's current entry, then gives the state focus.
@@ -89,7 +88,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" char* cUIListBox_getCurrentAsciiText(void* self);
 extern "C" void cUIStateStack_push(void* list, void* item);
-void cFEStateMPCircuit_updateWidget(void* self);
 
 
 /**
@@ -235,7 +233,6 @@ INCLUDE_ASM("fe/ovstatemission", _$_15cFEAsyncManager);
 #ifdef SKIP_ASM
 extern "C" int BXFILE_exists(char* name);
 extern "C" void FILESYS_delbigsync(void* handle, int arg);
-void operator_delete(int* p);
 
 /**
  * Destroys the async manager: closes data/ui/mapgfx.big if it exists, then frees the object when asked to.

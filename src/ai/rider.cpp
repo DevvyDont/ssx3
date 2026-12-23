@@ -74,7 +74,6 @@ cPlayerShadow* cPlayerShadow_cPlayerShadow(void* self) __asm__("cPlayerShadow_cP
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 // PORT: cSSXAudio_RiderCreated is declared (void*) but takes (mgr, rider).
 void cSSXAudio_RiderCreated_impl(void* mgr, void* rider) __asm__("cSSXAudio_RiderCreated__FPv");
-extern "C" void* MEM_fill(void* dst, int value, int size);
 // PORT: memset-like; called as void here.
 extern "C" void MEM_fill_v(void* dst, int value, int size) __asm__("MEM_fill");
 
@@ -308,7 +307,6 @@ void cRider::addFocusBox()
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* __12cRiderMetrix(void* mem);
-extern "C" void cRiderMetrix_linkToRider(void* metrix);
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_addRiderMetrix__FP6cRider);
@@ -558,7 +556,6 @@ bool cRider::isSafeToDelete()
 INCLUDE_ASM("ai/rider", cRider_parsePartsFromBuf);
 #ifdef SKIP_ASM
 extern "C" void* cMdfArchive_getModelPart(void* self, const char* name);
-extern "C" int cRider_collectWornParts(cRider* self, tBEBoltDef** list);
 extern "C" void cAnimModel_addModelPartLOD(void* model, int lod, void* part, int a3);
 
 
@@ -1571,7 +1568,6 @@ void cRider::cleanupAfterPutAt(int notify)
 INCLUDE_ASM("ai/rider", cRider_rotateOrientation);
 #ifdef SKIP_ASM
 extern "C" void fSinCos(float* s, float* c, float angle);
-extern "C" void cRider_updateOrientationImplicit(cRider* self);
 
 struct sQuat_0011DFE0
 {
@@ -3335,7 +3331,6 @@ void cRider::updateFocus()
 INCLUDE_ASM("ai/rider", cRider_updateOverlapList);
 #ifdef SKIP_ASM
 extern "C" void cOverlapList_geteverything(void*, void*);
-extern "C" void cRider_updateActiveLights(cRider*);
 
 /**
  * Refreshes the rider's overlap list for its bounding box, then picks its active lights.
@@ -3407,7 +3402,6 @@ INCLUDE_ASM("ai/rider", cRider_updateSplit1);
 extern "C" int AITick();
 extern "C" bool cPlaybackMan_isRecord(void* obj);
 extern "C" void cOverlapList_geteverything(void*, void*);
-extern "C" void cRider_updateActiveLights(cRider*);
 extern "C" void cRider_SetNISGroundVectors(void* self, void* p);
 extern "C" void cRider_updateTerminalVelocity(void* self);
 
@@ -3492,8 +3486,6 @@ void cRider::updateSplit2()
 INCLUDE_ASM("ai/rider", cRider_updateSplit3);
 #ifdef SKIP_ASM
 extern "C" void cRider_checkForReset(void* rider, int a, int b);
-extern "C" void cRider_updateBoost(cRider* self);
-extern "C" void cRider_updateLegIK(cRider* self);
 
 
 /**
@@ -3533,8 +3525,6 @@ void cRider::updateSplit3()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/rider", cRider_updateSplit4);
 #ifdef SKIP_ASM
-extern "C" void cRider_updateLookAnims(cRider* self);
-
 static inline void approach_11F8(sRiderChannel* riderChannel)
 {
     float res;
@@ -3600,8 +3590,6 @@ void cRider::updateSplit5()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSplit6);
 #ifdef SKIP_ASM
-extern "C" void cRider_updateAnimation(cRider* self, float value);
-
 /**
  * Steps the rider's animation by its time scale (mTimeScale), unless it is in an NIS.
  */
@@ -3689,7 +3677,6 @@ INCLUDE_ASM("ai/rider", cRider_updateSplit10);
 #ifdef SKIP_ASM
 extern void* cWScriptMan_TheWScriptMan;
 extern "C" void cWScriptMan_doOnCollideScript(void* mgr, void* a, void* b, void* c);
-void cRider_updateTestSurface(void* self);
 extern "C" void cRider_updateTrackPath(void* self);
 extern "C" void cRider_updateAIPath(void* self);
 extern "C" bool cRider_updateFinishTest(cRider* self);
@@ -3767,7 +3754,6 @@ void cRider::updateSplit11()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSplit12);
 #ifdef SKIP_ASM
-extern "C" int cRider_isGroundNormalValid(cRider* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_UpdateAudioWorldPainter(void* mgr, void* rider);
 extern "C" float func_0031C228(float x);
@@ -4338,7 +4324,6 @@ int cRider::renderClip()
 //100%
 INCLUDE_ASM("ai/rider", cRider_renderBody);
 #ifdef SKIP_ASM
-extern "C" void cRider_updateLOD(cRider* self);
 extern "C" void cAnimModel_render(void* model, int lod, int a, int b);
 
 
@@ -4390,8 +4375,6 @@ void cRider::renderBody()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/rider", cRider_renderLights);
 #ifdef SKIP_ASM
-extern "C" void cRider_SetRiderLights(cRider*);
-
 /**
  * Builds the rider's lights (cRider_SetRiderLights) when it is on screen.
  *
@@ -4596,14 +4579,6 @@ struct sV4_2898 {
 
 
 
-struct sRS_2898 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-};
-
 struct sObj_2898 {
     char pad0[0x110];
     t4Matrix mat;                  // 0x110
@@ -4613,7 +4588,6 @@ struct sObj_2898 {
 };
 
 struct sVEI3_2898 { short delta; short index; int (*fn)(void*, void*, const sV4_2898&); };
-struct sVE3_2898 { short delta; short index; void (*fn)(void*, void*, void*); };
 struct sVE4_2898 { short delta; short index; void (*fn)(void*, void*, void*, void*); };
 
 extern int D_004A4C00;
@@ -4890,7 +4864,6 @@ int cRider::isVertZoneApplicable()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateDangerLevel);
 #ifdef SKIP_ASM
-extern "C" bool cRider_isInVertZone(cRider* self);
 float cRiderMetrix_evDangerLevelChange_2(void* self, int state) __asm__("cRiderMetrix_evDangerLevelChange__FPv");
 
 /**
@@ -5133,12 +5106,9 @@ extern t4Vector t4vect_XAxis;
 // caller (merging them changes code), so they are kept apart.
 // sVec4 stores x, y, z, w.
 extern "C" void cReplay_eventReset(cReplay* replay, int riderIndex);
-extern "C" void cRider_cancelRiderTransitions(cRider* self);
 extern "C" void cRiderHandler_resetRiderFX(void* self);
 extern "C" void cAttachedEmitterFX_clearDisableSnowTrailSpray(void* a);
 extern "C" float cRiderMetrix_evReset(void* metrix, int flag);
-void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
-void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionState__FPv");
 
 void cRider_putAt_3210(void* self, sVec4* a, sVec4* b, float t, int n) __asm__("cRider_putAt");
 
@@ -5268,10 +5238,7 @@ INCLUDE_ASM("ai/rider", cRider_initForMission);
 
 extern t4Vector t4vect_XAxis;
 extern "C" void cReplay_eventReset(cReplay* replay, int riderIndex);
-extern "C" void cRider_cancelRiderTransitions(cRider* self);
 extern "C" void cAttachedEmitterFX_clearDisableSnowTrailSpray(void* a);
-void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
-void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionState__FPv");
 
 void cRider_putAt_34D0(void* self, t4Vector* a, t4Vector* b, float t, int n) __asm__("cRider_putAt");
 
@@ -5357,16 +5324,12 @@ void cRider::resetForMission()
 //100%
 INCLUDE_ASM("ai/rider", cRider_OnStartObjectUse);
 #ifdef SKIP_ASM
-void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
-void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionState__FPv");
 extern "C" void cRiderAnimBase_reset(void* anim);
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
 tSSXHeaderActor* GetSSXActorHeader(void* self);
 extern "C" void GetSSXActorFrame(void* pPlayer, void* frame);
-struct sQuat_001241C0;
 extern "C" void cRider_EulerToQuat(cRider* self, tQuaternion* out, float rx, float ry, float rz);
 extern "C" void fSinCos(float* s, float* c, float angle);
-extern "C" void cRider_updateOrientationImplicit(cRider* self);
 extern "C" void cRiderHandler_resetRiderFX(void* self);
 extern "C" void cAnimModel_disablePart(void* model, int i, int channel);
 extern "C" void cAnimModel_enablePart(void* model, int i, int channel);
@@ -5374,7 +5337,6 @@ void* cBEBoltInterface_getBoltDB_3640() __asm__("cBEBoltInterface_getBoltDB__FPv
 extern "C" void* cBEBoltInterface_getRiderCharProfile(void* iface, int id);
 int cBEBoltDB_getNumCharBolts(void* tbl, int g) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
 extern "C" void* cBEBoltDB_getCharBolts(void* tbl, int g);
-extern "C" int cRider_getIdentity(cRider* self);
 extern "C" void cRider_setupBoostWarp(void* rider, int a, int b);
 
 extern sVec4 t4vect_Zero_3640 __asm__("t4vect_Zero");
@@ -5589,7 +5551,6 @@ void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FP
 extern "C" void* cBEBoltInterface_getRiderCharProfile(void* iface, int id);
 int cBEBoltDB_getNumCharBolts(void* tbl, int g) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
 extern "C" void* cBEBoltDB_getCharBolts(void* tbl, int g);
-extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* bank, int id, int a, float f);
 
 
 
@@ -6073,15 +6034,12 @@ extern "C" void func_0030ECD8(void* xf, void* model, void* buf, int a3);
 extern "C" void cRiderAnimBase_changeOrientationOffset(void* self, void* xf);
 extern "C" void cRiderAnimBase_changeHeadingOffset(void* self, float heading);
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
-extern "C" void cRider_updateOrientationImplicit(cRider* self);
 extern "C" float cRider_getStartGateKneeOffset(cRider* self);
 extern "C" float cRider_getStartGateHorizOffset(void* self);
 extern "C" void cRiderAnimBase_playFromAnimID(void* anim, int id, tAnimID animId, float t);
 extern "C" cAnimSequence* cRiderAnimBase_getCurrentAnimSequence(void*, int);
 extern "C" void cAnimSequence_setSubAnimTime(void* p, int a1, float t);
 extern "C" void cRiderAnimBase_setupAnimation(void* anim, int a1);
-extern "C" void cRider_EulerToQuat(cRider* self, tQuaternion* out, float rx, float ry, float rz);
-extern "C" void cRider_updateAnimation(cRider* self, float value);
 extern "C" void cRider_updateSkeleton(void* self);
 extern "C" int tEventFlags_isSet1(void* self, int a1);
 extern "C" int tEventFlags_isJustChanged(void* self, int a1);
@@ -6578,7 +6536,6 @@ INCLUDE_ASM("ai/rider", cRider_updateFinishTest);
 #ifdef SKIP_ASM
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cRider_doFinishEvent(cRider* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SpeakArcadeResult(void* a, void* self, int n);
 extern "C" unsigned int fptoui(float f);
@@ -6657,12 +6614,9 @@ void cRider::quitEvent()
 INCLUDE_ASM("ai/rider", cRider_DoInSeqSoundUpdate);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" int cBankMonitor_BANKMONITOR_GetHandle(void* bank, int id, int a);
-extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* bank, int id, int a, float f);
 extern "C" float* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int volumeClass, int index);
 extern "C" int cSSXAudio_GetClosestCamera1(void* self, void* rider);
 extern "C" int cBankSys_SFX_End(void* self);
-extern "C" void* memset(void* dst, int c, int n);
 
 #define MIN_5448(a, b) ((a) < (b) ? (a) : (b))
 #define MAX_5448(a, b) ((a) < (b) ? (b) : (a))

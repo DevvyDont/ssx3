@@ -134,7 +134,6 @@ cSectionBlockAllocator::cSectionBlockAllocator(cWorldBlockAllocator* allocator, 
 //100%
 INCLUDE_ASM("world/worldcache", _$_22cSectionBlockAllocator);
 #ifdef SKIP_ASM
-void operator_delete(int*);
 extern "C" void cSectionBlockAllocator_releaseBlocks(cSectionBlockAllocator* self);
 
 /**
@@ -263,7 +262,6 @@ struct cWorldMemoryMan_cWorldMemoryMan_sCfg {
     int blockSize; // bytes per block (e.g. 128 KB)
 };
 extern cWorldMemoryMan_cWorldMemoryMan_sCfg cWorldMemoryMan_m_BlockMemType[];
-extern "C" void cWorldBlockAllocator_init(cWorldBlockAllocator* self, int count, int blockSize);
 
 /**
  * Constructs the world memory manager: three block allocators sized from cWorldMemoryMan_m_BlockMemType and 64 empty section
@@ -324,8 +322,6 @@ void cWorldMemoryMan::activateSectionMem(int index, int section)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("world/worldcache", cWorldMemoryMan_deactivateSectionMem);
 #ifdef SKIP_ASM
-extern "C" void _$_22cSectionBlockAllocator(cSectionBlockAllocator* self, int flags);
-
 /**
  * Destroys the arena of section @p i (cSectionBlockAllocator::~cSectionBlockAllocator with 3) and clears its m_pSectionAllocator slot.
  *
@@ -366,7 +362,6 @@ cHullPage::cHullPage(unsigned short* data)
 INCLUDE_ASM("world/worldcache", _$_9cHullPage);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int*);
 
 /**
  * Destroys a cHullPage: sets m_uiNumPageEntry to 0, frees m_pPageEntries and deletes the page when bit 0 of g++'s
@@ -434,7 +429,6 @@ cWorldCacheTable::cWorldCacheTable(void* data)
 INCLUDE_ASM("world/worldcache", _$_16cWorldCacheTable);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int*);
 
 /**
  * Destroys a cWorldCacheTable: frees m_pCacheTableMem and deletes the table when bit 0 of g++'s delete flag is set.
@@ -473,7 +467,6 @@ cWorldCache::cWorldCache()
 //100%
 INCLUDE_ASM("world/worldcache", _$_11cWorldCache);
 #ifdef SKIP_ASM
-void operator_delete(int*);
 extern "C" void cWorldCache_purge(cWorldCache* self);
 
 /**
@@ -492,7 +485,6 @@ void cMemMan_free(void*);
 extern "C" void cWorldCache_resetPageMap(cWorldCache* self);
 extern "C" int cWorldView_isSectionUnLoaded(void* view, int i);
 extern "C" void cWorldCache_deactivateSectionMem(cWorldCache* self, int i);
-extern "C" void _$_16cWorldCacheTable(cWorldCacheTable* self, int flags);
 
 
 
@@ -529,8 +521,6 @@ void cWorldCache::purge()
 //100%
 INCLUDE_ASM("world/worldcache", cWorldCache_reset);
 #ifdef SKIP_ASM
-extern "C" void cWorldCache_purge(cWorldCache* self);
-
 /**
  * Purges the world cache, then clears its data header, hull page count and chunk resolver pointer.
  *
@@ -551,9 +541,6 @@ INCLUDE_ASM("world/worldcache", cWorldCache_init);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* __15cWorldMemoryMan(cWorldMemoryMan* self);
-extern "C" void* __16cWorldCacheTablePv(cWorldCacheTable* self, void* data);
 extern "C" void* FILE_load(const char* name, int flags);
 extern "C" void* cChunkResolve_construct(void);
 extern "C" int cStreamMan_init(void* self, const char* name, void* owner);
@@ -597,8 +584,6 @@ int cWorldCache::init(const char* name, Nash* pNash)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("world/worldcache", cWorldCache_activateSectionMem);
 #ifdef SKIP_ASM
-extern "C" void* __16cWorldCacheTablePv(cWorldCacheTable* self, void* data);
-
 // cWorldCacheTable built by a new-expression: its constructor and cMemMan_alloc as the operator new.
 struct cWorldCacheTableNew : cWorldCacheTable {
     cWorldCacheTableNew(short* table) __asm__("__16cWorldCacheTablePv");
@@ -623,9 +608,6 @@ void cWorldCache::activateSectionMem(int i, int section)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("world/worldcache", cWorldCache_deactivateSectionMem);
 #ifdef SKIP_ASM
-extern "C" void cWorldMemoryMan_deactivateSectionMem(cWorldMemoryMan* self, int i);
-extern "C" void _$_16cWorldCacheTable(cWorldCacheTable* self, int flags);
-
 /**
  * Releases a world section's allocator and deletes its cache table.
  *
@@ -810,8 +792,6 @@ int cWorldCache::isPageLocked(int hullPage)
 //100%
 INCLUDE_ASM("world/worldcache", cWorldCache_purgePage);
 #ifdef SKIP_ASM
-extern "C" void _$_9cHullPage(cHullPage* self, int flags);
-
 /**
  * Unloads a hull page: releases every stream resource it references (cWorldCache_removeBxStreamData), then deletes its list.
  *
@@ -881,11 +861,8 @@ void cWorldCache::signalPageLoadComplete(int uiHullPage)
 //100%
 INCLUDE_ASM("world/worldcache", cWorldCache_updatePages);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void* __9cHullPagePUs(cHullPage* self, unsigned short* data);
 extern "C" void* cWorldView_getHull(void* self, int i);
 extern "C" void cStreamMan_addStreamRequest(cStreamMan* self, int i, int a, int b);
-extern "C" void cWorldCache_purgePage(cWorldCache* self, int i);
 
 // PORT: g++ 2.95 new-expression; the ctor and the tagged allocator are bound to their symbols by asm label.
 struct cHullPageNew : cHullPage {
@@ -1009,7 +986,6 @@ void cWorldCache::flushInActivePages()
 INCLUDE_ASM("world/worldcache", cWorldCache_flushOnePage);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cWorldCache_purgePage(cWorldCache* self, int i);
 
 /**
  * Purges the lowest-priority hull page that is Active or InActive, unlocked and below priority 1.0.
@@ -1052,8 +1028,6 @@ void cWorldCache::flushOnePage()
 INCLUDE_ASM("world/worldcache", cWorldCache_addBxStreamDataTest);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sWCPool_7878;
-extern "C" char* cSectionBlockAllocator_allocate(cSectionBlockAllocator* self, int size, unsigned int flags);
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
 void* operator_new_bx(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
@@ -1288,9 +1262,6 @@ cWorldView::cWorldView()
 //100%
 INCLUDE_ASM("world/worldcache", _$_10cWorldView);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-void cWorldView_purge(void* self);
-
 /**
  * Destroys a world view: purges it, then frees the object when asked to.
  */
@@ -1515,8 +1486,6 @@ void cWorldView::recursiveFlushPages(tBxBSPNode* node)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("world/worldcache", cWorldView_recursiveIsEmptyPages);
 #ifdef SKIP_ASM
-extern "C" bool cWorldCache_isPageEmpty(cWorldCache* self, int a1);
-
 /**
  * Clears @p ok when any hull page under a BSP node is not empty (cWorldCache_isPageEmpty), stopping at the first.
  *

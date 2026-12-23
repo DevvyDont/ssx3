@@ -62,7 +62,6 @@ struct sVEnt_B6D0 {
     void* fn;
 };
 typedef int (*tRegister_B6D0)(void*, SHAPE*, char*, int, int, int);
-typedef void (*tRelease_B6D0)(void*, int);
 
 extern sCrowdAnimDef_B6D0 cCrowdRender2D_mAnimTable_B6D0[] __asm__("cCrowdRender2D_mAnimTable");
 extern "C" int FILE_load(const char* name, int flags);
@@ -263,18 +262,6 @@ struct sCrowdTrans_BAC0 {
 extern sCrowdAnimDef_BAC0 cCrowdRender2D_mAnimTable[];
 extern sCrowdTrans_BAC0 cCrowdRender2D_mAnimStateMap[];
 extern int cCrowdRender2D_mTargetAnimCrowdState[];
-extern "C" int cCrowdAnim2D_advanceFrame(cCrowdAnim2D* self, int frame, int count, int* dir);
-
-struct sCrowdAnim2D_BAC0 {
-    int type;               // 0x0
-    int anim;               // 0x4
-    int dir;                // 0x8
-    int frame;              // 0xC
-    int tex;                // 0x10
-    int delay;              // 0x14
-    int last;               // 0x18
-    void* param;            // 0x1C
-};
 
 /**
  * Advances a 2D crowd animation once its delay has passed, moving to the next animation through the

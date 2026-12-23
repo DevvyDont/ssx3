@@ -305,7 +305,6 @@ void cFEStateRiderBio::fillBioInfo()
 INCLUDE_ASM("fe/festateriderbiodetail", cFEStateRiderBio_onWidgetEvent);
 #ifdef SKIP_ASM
 extern "C" void cUIStateStack_push(void* list, void* item);
-extern "C" void cFEStateRiderBio_setupBioScreen(cFEStateRiderBio* self);
 
 /**
  * Handles the rider bio screen's widget events: probably going back, and switching the page shown.

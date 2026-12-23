@@ -3,7 +3,6 @@
 #include "render/ps2bezierman.h"
 #include "placementnew.h"
 
-extern "C" void cBezierMan_cBezierMan(void* self);
 extern "C" void __12cBezierCache(void* self);
 extern "C" void cPS2BezierMan_Init(void* self);
 extern void* cPS2BezierMan_vtbl[16];

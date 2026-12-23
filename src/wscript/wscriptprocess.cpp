@@ -1238,9 +1238,6 @@ void cWScriptMan::purgeGlobalTables()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_rebuildGlobalTables);
 #ifdef SKIP_ASM
-struct cWorldView;
-extern "C" void cWScriptMan_purgeGlobalTables(cWScriptMan* self);
-
 /**
  * Recreates the global script tables for the loaded world sections.
  *
@@ -1497,7 +1494,6 @@ struct cWScriptMan_unloadSection_sEntry {
     char pad[0xC];
 };
 
-extern "C" void cWScriptMan_purgeSection(cWScriptMan* self, int i);
 extern "C" void cWScriptCacheEntry_unload(void* entry);
 
 /**
@@ -1521,11 +1517,7 @@ void cWScriptMan::unloadSection(int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_initMissions);
 #ifdef SKIP_ASM
-struct cWorldView;
 extern "C" void cProcessList_deleteAll(void*);
-extern "C" void cWScriptMan_init(cWScriptMan* self);
-extern "C" void cWScriptMan_activeSection(cWScriptMan* self, int section);
-extern "C" void cWScriptMan_purgeSection(cWScriptMan* self, int section);
 
 /**
  * Rebuilds the world-script processes: deletes every process, resets the manager and re-adds the processes of
@@ -1560,7 +1552,6 @@ void cWScriptMan::initMissions()
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_processLocalMissionCmd);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cWScriptMan_updateWorld(cWScriptMan* self);
 extern "C" void cWScriptMan_doMissionCmd(void* self, int id, int a2, int a3);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_BigChallengeBegin(void* snd, int a1);
@@ -1625,10 +1616,6 @@ void cWScriptMan::processLocalMissionCmd()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_update);
 #ifdef SKIP_ASM
-struct cWScriptProcList;
-extern "C" void cWScriptProcess_dispatchProcessEvent(cWScriptProcess* proc, tWScriptEvent* cmd);
-extern "C" void cWScriptProcess_dispatchTaskEvent(cWScriptProcess* self, int a1);
-extern "C" void cWScriptMan_processLocalMissionCmd(cWScriptMan* self);
 extern "C" void cWScriptMan_startProcess(void* self, void* p);
 extern "C" void* cProcessList_removeHead(void* self);
 

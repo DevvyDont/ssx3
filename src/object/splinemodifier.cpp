@@ -77,22 +77,6 @@ INCLUDE_ASM("object/splinemodifier", cSplineModifier_update);
 #ifdef SKIP_ASM
 extern "C" float cObjectInterface_getUpdateTime();
 
-struct cSplineModifier_9698 {
-    char pad_0x0[0x30];
-    int mode;               // 0x30
-    char pad_0x34[0x8];
-    float pos;              // 0x3C
-    float accel;            // 0x40
-    float accelTime;        // 0x44
-    float speed;            // 0x48
-    int field_0x4c;
-    int stopped;            // 0x50
-    int active;             // 0x54
-    int dirty;              // 0x58
-    char pad_0x5c[0x88];
-    float length;           // 0xE4
-};
-
 /**
  * Advances a spline modifier along its spline and handles reaching either end by its sequence type.
  *
@@ -412,7 +396,6 @@ extern "C" void cMultiSplineModifier_allocInstances(cMultiSplineModifier* self);
 extern "C" void cMultiSplineModifier_allocNodes(cMultiSplineModifier* self);
 extern "C" void cMultiSplineModifier_setupNodes(cMultiSplineModifier* self);
 extern "C" void cMultiSplineModifier_setupOverlapSystem(cMultiSplineModifier* self);
-extern "C" void* cMultiSplineModifier_updateNodes(cMultiSplineModifier* self);
 
 /**
  * Builds a multi-spline modifier from script data: NumModels copies of an instance spaced along a looping
@@ -471,9 +454,6 @@ cMultiSplineModifier::cMultiSplineModifier(tAddMultiSplineData* desc, tInstanceR
 //100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_cMultiSplineModifier1);
 #ifdef SKIP_ASM
-extern "C" void cMultiSplineModifier_allocNodes(cMultiSplineModifier* self);
-extern "C" void cMultiSplineModifier_setupNodes(cMultiSplineModifier* self);
-extern "C" void cMultiSplineModifier_setupOverlapSystem(cMultiSplineModifier* self);
 cInstanceMan* cObjectInterface_getInstanceMan();
 extern "C" tInstanceRecord* cInstanceMan_allocInstance(void* man, unsigned int id);
 
@@ -689,10 +669,6 @@ INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_setupOverlapSystem);
 #include "bx/math3d.h"
 #include "replay/bxreplayframe.h"
 #include "object/transformmodifier.h"
-
-// An axis-aligned bounding box (min and max corners).
-struct sBoundBox { t4Vector min, max; };
-
 
 // An octree hash-cell key: depth level and integer cell coordinates.
 struct sSmCell { int level; int x, y, z; };
@@ -1493,7 +1469,6 @@ extern "C" void nash_Cell_remnode(void* node, int idx, void* item, const void* t
 extern "C" void nash_Octant_addnode(void* root, int idx, void* item, const void* target);
 extern char cRailModifier_vtbl[];
 extern "C" void cRailModifier_buildXform(void* self);
-struct sSmMod_C040;
 extern "C" void cRailModifier_updateBoundBox(cRailModifier* self);
 
 struct sSmCell_B708 {
@@ -1590,17 +1565,6 @@ static inline tBoundBox getBox_B708(const tInstanceRecord* m)
 static inline void setBox_B708(char* self, tBoundBox b)
 {
     *(tBoundBox*)(self + 0x10) = b;
-}
-
-static inline void grow_B708(tBoundBox& box, float d)
-{
-    t4Vector pad;
-    pad.x = d;
-    pad.y = d;
-    pad.z = d;
-    pad.w = 0.0f;
-    Vec4SubInPlaceNoClobber(*(&box.MinPoint), pad);
-    Vec4AddInPlaceNoClobber(*(&box.MaxPoint), pad);
 }
 
 #if RETAIL_VTABLES

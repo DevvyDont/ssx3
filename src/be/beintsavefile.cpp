@@ -132,7 +132,6 @@ extern "C" void cBESaveInterface_releaseReplayBuffer(void)
 //100%
 INCLUDE_ASM("be/beintsavefile", cBESaveInterface_generateSaveGame);
 #ifdef SKIP_ASM
-int cBESaveInterface_getSaveGameSize(void* self);
 // PORT: the unit defines cBESaveInterface_releaseBuffer(void); this caller passes self in $a0.
 void cBESaveInterface_releaseBuffer_s(void* self) __asm__("cBESaveInterface_releaseBuffer");
 extern "C" void* func_0041605C(void* dst, const void* src, int n);

@@ -1398,15 +1398,6 @@ struct sA8E8Heap {                  /* +0x234 (also D_0050AB1C): block heap, ent
     int f10;
     int f14;
 };
-struct sA8E8Bank {                  /* a loaded bank's header */
-    int f00;
-    short f04;
-    unsigned short f06;             /* number of f14 entries */
-    int f08;                        /* header size */
-    int f0C;                        /* size of the kind-8 data */
-    int f10;                        /* size of the kind-0x100 data */
-    int f14[1];                     /* self-relative offsets */
-};
 struct sA8E8Pan { float l; float r; };
 struct sA8E8Bus {                   /* 0x14, at +0x1F8 / +0x20C / +0x220, indexed by id */
     short f00;
@@ -2523,7 +2514,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDbankheadercopy);
 // Passes a and slot n's old data to func_0041610C, then stores a in the slot.
 extern int SNDbankheadersize_6548(int) __asm__("SNDbankheadersize");
 extern int func_0041610C_6548(void *, void *, int) __asm__("func_0041610C");
-struct G_6548 { char p[0x1F4]; struct BANKLIST *slots; };
 /**
  * Copies a bank's header to new memory and makes the bank use the copy.
  *
@@ -2550,7 +2540,6 @@ int SNDbankheadercopy(void *destMem, int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDbankinuse);
 #ifdef SKIP_ASM
-struct G_65D0 { char p[0x17E]; short n; char p2[0x1F0 - 0x180]; struct CHANPUB *tab; };
 extern int SNDBANKI_valid_65D0(int) __asm__("SNDBANKI_valid");
 extern int SNDover_65D0(int) __asm__("SNDover");
 /**
@@ -2753,7 +2742,6 @@ int SNDSTRMI_calcdatarate(unsigned char *sampleFormat) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_destroyall);
 #ifdef SKIP_ASM
-typedef struct { char pad[0x46]; unsigned char cnt; } G_69D8;
 extern void SNDSTRM_destroy(int);
 
 /**
@@ -2903,25 +2891,8 @@ struct sA0A0Node {                  /* 0x28: a queued stream request */
     unsigned char f24;
     char f25[0x28 - 0x25];
 };
-struct sA0A0List {                  /* 0xC */
-    struct sA0A0Node *f00;          /* first */
-    struct sA0A0Node *f04;
-    int f08;                        /* count */
-};
 struct sA0A0Fmt {                   /* 4 bytes, copied as a whole: rate (u16), channels, codec (SNDSTRMI_calcdatarate) */
     unsigned char b[4];
-};
-struct sA0A0Hdr {                   /* 0x68 */
-    char pad00[0x18];
-    int f18[6];                     /* one per channel */
-    char pad30[0x48 - 0x30];
-    int f48[4];
-    int f58[4];
-};
-struct sA0A0Trk {                   /* 0x18 */
-    char pad00[0x10];
-    int f10;
-    char pad14[0x18 - 0x14];
 };
 #endif
 
@@ -3925,13 +3896,11 @@ int SNDSTRM_setVolume(int streamHandle, int volume) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_fadeVolume);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern int SNDSTRMI_create(int, int, int, int, int, int, int);
 
 
 
 // Looks up a handle and sets its byte option at 0xEC.
 extern SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_7E70(int) __asm__("SNDSTRMI_getstreamptr");
-extern void SNDvol_7E70(int, int) __asm__("SNDvol");
 
 
 // Looks up a handle, stores the byte option at 0xEC and forwards a/10 with it.
@@ -4415,7 +4384,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDautovol);
 #ifdef SKIP_ASM
 extern int iSNDpatchkey_8530(int, int *) __asm__("iSNDpatchkey");
 extern int SNDVOICEI_get_8530(int soundHandle) __asm__("SNDVOICEI_get");
-struct G_8530 { char pad[0x1F0]; char *tab; };
 
 /**
  * Fades a sound's volume to a target over a number of 100 Hz ticks.
@@ -4455,9 +4423,6 @@ extern int iSNDpatchkey_85F0(int, int *) __asm__("iSNDpatchkey");
 extern void func_003BA7B0_85F0(int) __asm__("func_003BA7B0");
 extern void SNDDRV_applyVolume_85F0(int) __asm__("SNDDRV_applyVolume");
 extern void SNDPLATFORM_setfxlevel_85F0(int, int) __asm__("SNDPLATFORM_setfxlevel");
-struct G_85F0 { char pad[0x1F0]; struct CHANPUB *tab; };
-
-int SNDvol_85F0(int a, int v) __asm__("SNDvol");
 
 int SNDvol_impl(int a, int v) __asm__("SNDvol");
 /**
@@ -4522,7 +4487,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SND_setDryLevel);
 #ifdef SKIP_ASM
 extern int iSNDpatchkey_8700(int, int *) __asm__("iSNDpatchkey");
 extern void SNDDRV_applyDryLevel_8700(int) __asm__("SNDDRV_applyDryLevel");
-struct G_8700 { char pad[0x1F0]; char *tbl; };
 
 /**
  * Sets a sound's dry level.
@@ -4599,7 +4563,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDCTRL_timemult);
 #ifdef SKIP_ASM
 extern int iSNDpatchkey_8838(int, int *) __asm__("iSNDpatchkey");
 extern void SNDPLATFORM_timemult_8838(int, int) __asm__("SNDPLATFORM_timemult");
-struct G_8838 { char pad[0x1F0]; char *tbl; };
 
 /**
  * Sets a sound's time multiplier.
@@ -4726,7 +4689,6 @@ int SNDstop(int soundHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SND_stopAll);
 #ifdef SKIP_ASM
-struct G_8A38 { char p[0x17E]; short n; char p2[0x1F0 - 0x180]; struct CHANPUB *ents; };
 extern int SNDstop_8A38(int) __asm__("SNDstop");
 extern void SNDSYS_entercritical_8A38(void) __asm__("SNDSYS_entercritical");
 extern void SNDSYS_leavecritical_8A38(void) __asm__("SNDSYS_leavecritical");
@@ -4813,8 +4775,6 @@ int SNDtimeremaining(int soundHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SND3dpos);
 #ifdef SKIP_ASM
-struct G_8C00 { char pad[0x1F0]; struct CHANPUB *tab; };
-
 /**
  * Sets a sound's 3D position: azimuth relative to its built-in pan, and elevation.
  *
@@ -5525,8 +5485,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDseqstop);
 extern SNDMIDISTATE sndms_9920 __asm__("sndms");
 extern void SNDstop_9920(int) __asm__("SNDstop");
 
-int SNDseqstop_9920(int h) __asm__("SNDseqstop");
-
 int SNDseqstop_impl(int h) __asm__("SNDseqstop");
 /**
  * Stops a sequence and its notes.
@@ -6108,7 +6066,6 @@ short SNDVOICEI_alloc(int n, int tag, unsigned int *out, int lo, int hi) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDVOICEI_free);
 #ifdef SKIP_ASM
-struct G_A550 { char pad[0x17E]; short cnt; volatile int f180; char pad2[0x1F0 - 0x184]; struct CHANPUB *tab; };
 /**
  * Frees a channel, keeping a patch-key group's master until its last member goes.
  *
@@ -6347,8 +6304,6 @@ void iSNDcalcpitch(int idx) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", iSNDpatchkey);
 #ifdef SKIP_ASM
-struct G_AA00 { char pad[0x17E]; short cnt; char pad2[0x70]; struct CHANPUB *tab; };
-
 /**
  * Steps through the channels of a sound's patch-key group.
  *
@@ -6590,7 +6545,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDBANKI_findfreekey);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern unsigned char freekey_B0C8 __asm__("freekey");
-struct G_B0C8 { char pad[0x17E]; short n; char pad2[0x1F0 - 0x180]; struct CHANPUB *ents; };
 
 /**
  * Returns a new patch key that no busy channel uses.
@@ -6782,7 +6736,6 @@ int SNDBANKI_playtimbre(int bhandle, int patnum, void *psampledata, struct SNDPL
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDBANKI_playpatch);
 #ifdef SKIP_ASM
-struct G_B588 { char pad[0x1F0]; char *ents; };
 extern int f_B0C8_B588(void) __asm__("SNDBANKI_findfreekey");
 extern int f_AAC0_B588(int **, struct SNDIPATCHHEADER *) __asm__("SNDI_parsetimbre");
 extern int f_72A0_B588(int) __asm__("randrange");
@@ -11627,7 +11580,6 @@ void SNDDRV_callIopRpc(int rpcFunction, void *sendData, int sendSize) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_mixvoicefree);
 #ifdef SKIP_ASM
 extern void SNDVOICEI_free(int, unsigned char);
-struct S_0BE8 { char pad[0x2F]; unsigned char a; unsigned char b; };
 
 /**
  * Frees a mixer voice, given its index among the software voices, with SNDVOICEI_free.
@@ -11747,24 +11699,6 @@ int SNDPLATFORM_outputcaps(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_outputset);
 #ifdef SKIP_ASM
-struct G_0E28 {
-    char pad0[4];
-    unsigned char b4;
-    unsigned char b5;
-    unsigned char b6;
-    unsigned char b7;
-    unsigned char b8;
-    char pad9[0x20 - 9];
-    struct SNDSYSSET sub;
-    char padC0[0xD4 - 0xC0];
-    struct SNDSYSSET saved;
-    char pad174[0x174 - 0x174];
-    signed char f174;
-    char pad175[0x17E - 0x175];
-    short h17E;
-    char pad180[0x1F0 - 0x180];
-    struct CHANPUB *chans;
-};
 struct O_0E28 { char pad[0x13]; unsigned char b13; };
 extern struct SNDSYSSET D_0050A908_0E28 __asm__("D_0050A908");
 extern struct O_0E28 *D_0050B9B0_0E28 __asm__("D_0050B9B0");
@@ -11887,15 +11821,6 @@ struct H_1298 {
     struct KV_1298 k2[(0xCAC - 0x9BC) / 8];
     int padCAC;
     struct T_1298 *tbl;
-};
-struct G_1298 {
-    char pad0[0x2F];
-    unsigned char cnt2;
-    unsigned char cnt1;
-    char pad31[0x49 - 0x31];
-    unsigned char mode;
-    char pad4A[0x1F0 - 0x4A];
-    struct CHANPUB *ents;
 };
 extern struct H_1298 SNDDRV_state_1298 __asm__("SNDDRV_state");
 extern void f_A550_1298(int) __asm__("SNDVOICEI_free");
@@ -12121,7 +12046,6 @@ void SNDDRV_buildIopCommandBuffer(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_vblankHandler);
 #ifdef SKIP_ASM
-struct S_1980 { char pad[0x1C0]; int cnt; };
 /**
  * VBlank interrupt handler that counts sound ticks: bumps +0x1C0 of sndgs, then sync and ei.
  *
@@ -12700,12 +12624,6 @@ int SNDPLATFORM_init(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_restore);
 #ifdef SKIP_ASM
-typedef struct {
-    char pad0[0x176];
-    unsigned char f176;
-    char pad177[0x180 - 0x177];
-    unsigned int f180;
-} G_2268;
 typedef struct { int h; int pad[3]; } V_2268;
 typedef struct {
     char pad0[0xE8C];
@@ -12819,7 +12737,6 @@ void iSNDserve(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_stop);
 #ifdef SKIP_ASM
-struct G_2440 { char pad[0x2F]; unsigned char b2F; unsigned char b30; char pad1[0x49 - 0x31]; unsigned char mode; char pad2[0x1F0 - 0x4A]; struct CHANPUB *ents; };
 struct P_2440 { int v; int pad; };
 struct Q_2440 { int v; int pad[3]; };
 struct V_2440 { char pad[0x20]; struct P_2440 a[0x30]; };
@@ -12869,18 +12786,6 @@ int SNDPLATFORM_stop(int idx) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_setpitch);
 #ifdef SKIP_ASM
-struct G_25E0 {
-    char pad000[0x2A];
-    unsigned short f2A;
-    unsigned short f2C;
-    char pad02E;
-    unsigned char f2F;
-    unsigned char f30;
-    char pad031[0x49 - 0x31];
-    unsigned char f49;
-    char pad04A[0x1F0 - 0x4A];
-    struct CHANPUB *f1F0;
-};
 struct A8_25E0 {
     int a;
     short v;
@@ -12950,7 +12855,6 @@ int SNDPLATFORM_setpitch(int idx) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_setfxlevel);
 #ifdef SKIP_ASM
 struct V_27E0 { char pad[0x1AC]; char v[1][16]; };
-struct G_27E0 { char pad[0x2F]; unsigned char base2; unsigned char base; char pad31[0x49 - 0x31]; unsigned char mode; char pad4A[0x1F0 - 0x4A]; struct CHANPUB *chans; };
 struct A_27E0 { char pad[0xCB0]; int64_t *mask; };
 extern struct A_27E0 SNDDRV_state_27E0 __asm__("SNDDRV_state");
 extern void f_8598_27E0(int, int, float) __asm__("SNDMIX_setwetgain");
@@ -13006,17 +12910,6 @@ int SNDPLATFORM_setfxlevel(int id, int k) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_applyVolume);
 #ifdef SKIP_ASM
-struct G_2A50 {
-    char pad0[0x2F];
-    unsigned char base2;
-    unsigned char base;
-    char pad31[0x47 - 0x31];
-    unsigned char b47;
-    unsigned char b48;
-    unsigned char mode;
-    char pad4A[0x1F0 - 0x4A];
-    struct CHANPUB *chans;
-};
 struct W8_2A50 { char pad[6]; signed char l; signed char r; };
 struct W16_2A50 { char pad[6]; signed char c[10]; };
 struct T_2A50 {
@@ -13097,7 +12990,6 @@ void SNDDRV_applyVolume(int id) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_applyDryLevel);
 #ifdef SKIP_ASM
-struct G_2EC8 { char pad[0x49]; unsigned char mode; char pad2[0x1F0 - 0x4A]; struct CHANPUB *ents; };
 struct M_2EC8 { char pad[8]; int64_t mask; };
 struct H_2EC8 { char pad[0xCB0]; struct M_2EC8 *m; };
 extern struct H_2EC8 SNDDRV_state_2EC8 __asm__("SNDDRV_state");
@@ -13136,7 +13028,6 @@ void SNDDRV_applyDryLevel(int idx) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_timemult);
 #ifdef SKIP_ASM
 extern void MIX_settimemult(int, int);
-struct G_3010 { char pad[0x2F]; unsigned char a; unsigned char b; char pad2[0x1BF]; char *tab; };
 
 /**
  * Applies a time multiplier to a channel's software-mixer voices.
@@ -13164,7 +13055,6 @@ int SNDPLATFORM_timemult(int channelIndex, int timeMult) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_setClipLevel);
 #ifdef SKIP_ASM
 extern void MIX_setClipFilter(int, int);
-struct G_30C8 { char pad[0x2F]; unsigned char a; unsigned char b; char pad2[0x1BF]; char *tab; };
 
 /**
  * Sets the clip level of a channel's software-mixer voices (a clipping, distortion-like filter).
@@ -13225,7 +13115,6 @@ void SNDPLATFORM_lowpass(int idx, int cutoff) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_highpass);
 #ifdef SKIP_ASM
 extern void MIX_sethighpass(int, int);
-struct G_3250 { char pad[0x2F]; unsigned char a; unsigned char b; char pad2[0x1BF]; char *tab; };
 
 /**
  * Sets the high-pass cutoff of a channel's software-mixer voices.
@@ -13762,15 +13651,6 @@ int SNDPLATFORM_asyncresolvetimbre(SNDIPATCHHEADER *patchHeader, int sampleData,
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_playtimbre);
 #ifdef SKIP_ASM
-struct G_3EE0 {
-    char pad0[0x2F];
-    unsigned char base2;
-    unsigned char base;
-    char pad31[0x49 - 0x31];
-    unsigned char mode;
-    char pad4A[0x1F0 - 0x4A];
-    struct CHANPUB *chans;
-};
 struct W8_3EE0 { int w; int pad; };
 struct W16_3EE0 { int w; char pad[12]; };
 struct T_3EE0 {
@@ -13908,7 +13788,6 @@ int SNDPLATFORM_downloadcomplete(int key) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_getcurframe);
 #ifdef SKIP_ASM
-struct G_4318 { char pad[0x2F]; unsigned char b2F; unsigned char b30; char pad2[0x1F0 - 0x31]; struct CHANPUB *e; };
 struct P_4318 { int a; int b; };
 struct Q_4318 { char pad[0x18]; unsigned int v; char pad2[4]; };
 extern struct Q_4318 D_0050BB98_4318[] __asm__("D_0050BB98");
@@ -14641,7 +14520,6 @@ int f_4EC8(int *out) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_filteradd);
 #ifdef SKIP_ASM
 extern void MIX_filteradd_5068(int, int, SNDFILTERDEF *) __asm__("MIX_filteradd");
-struct G_5068 { char pad[0x2F]; unsigned char a; unsigned char b; char pad2[0x1BF]; char *tab; };
 
 /**
  * Adds a custom filter to each software-mixer voice of a channel.
@@ -14672,7 +14550,6 @@ int SNDPLATFORM_filteradd(int channelIndex, SNDFILTERDEF *filterDesc) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_filterremove);
 #ifdef SKIP_ASM
 extern void MIX_filterremove(int, int);
-struct G_5128 { char pad[0x2F]; unsigned char a; unsigned char b; char pad2[0x1BF]; char *tab; };
 
 /**
  * Removes a custom filter from each software-mixer voice of a channel: the one with the given order (MIX_filterremove).
@@ -15888,7 +15765,6 @@ int Profile_SetFunctionProfiler(int firstValue, int secondValue) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", iSNDserveraddclient);
 #ifdef SKIP_ASM
-struct S_6018 { char pad[0x178]; signed char n; char pad2[0x23]; int v[1]; };
 /**
  * Adds a function to the sound server's client list.
  *
@@ -15937,7 +15813,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_service);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // When the flag at 0x174 is set, calls each callback in the list at 0x19C.
-struct G_60E0 { char p[0x174]; signed char on; char p1[3]; signed char n; char p2[0x19C - 0x179]; void (*fn[1])(void); };
 /**
  * Runs the sound server's clients: while the system is started (+0x174 of sndgs), calls each function in the
  * client list (+0x17C, count +0x178).
@@ -16236,8 +16111,6 @@ unsigned int SNDI_divide64(U64_64A8 x, unsigned int divisor) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDBANKI_alloc);
 #ifdef SKIP_ASM
-struct G_6500 { char pad[0x28]; unsigned short count; char pad2[0x1F4 - 0x2A]; struct BANKLIST *slots; };
-
 /**
  * Returns the first free bank slot: the index of the first unused 16-byte entry of the bank table (+0x1F4 of
  * sndgs, +0x28 entries).
@@ -17005,7 +16878,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDI_getb);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Reads an n-byte big-endian value from p and sign-extends it for 1, 2 or 3 bytes.
-int SNDI_getb_72F8(unsigned char *p, int n) __asm__("SNDI_getb");
 int SNDI_getb_impl(unsigned char *p, int n) __asm__("SNDI_getb");
 /**
  * Reads a big-endian integer of 1 to 4 bytes; 1-, 2- and 3-byte values are sign-extended.
@@ -17325,7 +17197,6 @@ struct S_7D00 {
     int pad1E0;
     unsigned int remain;
 };
-struct G_7D00 { char pad0[0x64]; char *pool; unsigned int size; };
 /* sndmix's free-pool counter: addressed as its own symbol, as in landed SNDPLATFORM_init */
 extern unsigned int D_00515D24_7D00 __asm__("D_00515D24");
 extern void SNDI_New_7D00() __asm__("SNDI_New");
@@ -17615,8 +17486,6 @@ void MIX_playinit(int id, int fmt, int ch, int sampleData, int loopStart, int st
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIX_play);
 #ifdef SKIP_ASM
-struct G_83A0 { char p0[5]; unsigned char cnt; char pad[0x1D6]; char *tbl; };
-
 /**
  * Starts a mixer voice set up by MIX_playinit.
  *
@@ -17658,7 +17527,6 @@ void MIX_play(int voice) {
 INCLUDE_ASM("ealib/seg_2B4578", MIXI_stop);
 #ifdef SKIP_ASM
 extern void MIX_stop(int idx);
-struct G_8430 { char pad[8]; int (*handler)(int); };
 
 /**
  * Stops a mixer voice whose decoder ran out (MIX_stop), then reports it through the hook at +0x08 of sndmix.
@@ -17715,11 +17583,6 @@ void MIX_stop(int idx) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDMIX_setdrygain);
 #ifdef SKIP_ASM
-struct G_8560 {
-    char pad[0x1DC];
-    struct SNDMIXVOICE *tab;
-};
-
 /**
  * Sets a mixer voice's gain for one output channel (wanted gain +0x1C of its state) and flags the change (+0x01).
  *
@@ -17738,11 +17601,6 @@ void SNDMIX_setdrygain(int idx, int k, float gain) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDMIX_setwetgain);
 #ifdef SKIP_ASM
-struct G_8598 {
-    char pad[0x1DC];
-    struct SNDMIXVOICE *tab;
-};
-
 /**
  * Sets a mixer voice's effect-send gain (wanted gain +0x38 of its state) and flags the change (+0x01).
  *
@@ -17871,7 +17729,6 @@ void MIX_audioslice(int *outs, int n) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", MIX_audio);
 #ifdef SKIP_ASM
-typedef struct { char pad[5]; unsigned char cnt; char pad2[6]; unsigned short add; } H_8968;
 extern void MIX_audioslice_8968(int *, int) __asm__("MIX_audioslice");
 
 /**
@@ -17940,20 +17797,6 @@ struct sB40Node {                   /* a filter in an entry's chain (allocated, 
     unsigned short f18;             /* order in the chain */
     signed char f1A;
     unsigned char f1B;
-};
-
-struct sB40Init {                   /* what MIX_playinit hands a filter factory */
-    int f00;
-    int f04;
-    int f08;
-    int f0C;
-    int f10;
-    int f14;
-    int f18;
-    int f1C;
-    int f20;
-    int f24;
-    int (*f28)(struct sB40Node *);
 };
 
 struct sB40Ent {                    /* 0x60, sndmix_8A88.f1DC[] (one per mixer voice) */
@@ -22797,13 +22640,6 @@ int SNDPLATFORM_packetplaydestroy(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_packetplay);
 #ifdef SKIP_ASM
-typedef struct {
-    char pad0[0x2F];
-    unsigned char f2F;
-    unsigned char f30;
-    char pad31[0x1F0 - 0x31];
-    CHANPUB *ents;
-} G_E1B0;
 extern void MIX_playinit_E1B0(int, int, int, int, unsigned int, void *, int, int, int, int, int, int, int, int)
     __asm__("MIX_playinit");
 extern void SNDPLATFORM_setpitch_E1B0(int) __asm__("SNDPLATFORM_setpitch");
@@ -24929,12 +24765,6 @@ struct Info_11B8 {
     int f28;
 };
 struct Ent_11B8 { int a; int b; int c; int key; };
-struct Fmt_11B8 {
-    unsigned int pad0 : 20;
-    unsigned int ch : 4;
-    unsigned int mul : 4;
-    unsigned int pad1 : 4;
-};
 struct Rec_11B8 { int w0; unsigned int w; };
 struct S_11B8 {
     char pad0[0x20];
@@ -27324,7 +27154,6 @@ static inline unsigned int select_5128(int i) {
     return PATHI_selectedId_5128;
 }
 
-void PATHI_serviceTick_5128(unsigned char) __asm__("PATHI_serviceTick");
 void PATHI_serviceTick_impl(unsigned char k) __asm__("PATHI_serviceTick");
 /**
  * Runs one service tick of the path system over every player in use, unless it is paused, down or busy.

@@ -116,14 +116,6 @@ static inline sVec_C1B0 Scale_C1B0(const sVec_C1B0& v, float s)
 #endif /* EE_INLINE_ASM */
 }
 
-static inline sVec_C1B0 MulVec_C1B0(const sMat_C1B0* m, const sVec_C1B0& v)
-{
-    return sVec_C1B0(v.x * m->m[0][0] + v.y * m->m[0][1] + v.z * m->m[0][2] + v.w * m->m[0][3],
-                     v.x * m->m[1][0] + v.y * m->m[1][1] + v.z * m->m[1][2] + v.w * m->m[1][3],
-                     v.x * m->m[2][0] + v.y * m->m[2][1] + v.z * m->m[2][2] + v.w * m->m[2][3],
-                     v.x * m->m[3][0] + v.y * m->m[3][1] + v.z * m->m[3][2] + v.w * m->m[3][3]);
-}
-
 static inline sMat_C1B0* viewMat_C1B0()
 {
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
@@ -211,14 +203,6 @@ struct sPatch_C410 {
     t3Vector v[4];    // 0x170
     short m_sTextures[2];   // 0x1A0 tPatchRecord::m_sTextures (world/patchrecord.h)
 };
-
-static inline float distSq_C410(const sRenderCam_C410* ctx, const sPatch_C410* p, int i)
-{
-    float dx = ctx->px - p->v[i].x;
-    float dy = ctx->py - p->v[i].y;
-    float dz = ctx->pz - p->v[i].z;
-    return dx * dx + dy * dy + dz * dz;
-}
 
 static inline float clamp_C410(float v, float lo, float hi)
 {
@@ -644,8 +628,6 @@ cSectionMan::cSectionMan(cGame* Game)
 //100%
 INCLUDE_ASM("main/game", _$_11cSectionMan);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Destroys the section manager; it owns nothing, so this only frees the object when asked to.
  */
@@ -1223,7 +1205,6 @@ extern "C" int cBENewRaceInterface_getSectionType(void* iface, int i);
 extern "C" void cSectionMan_skyLoadComplete(cSectionMan* self, int v);
 extern "C" void cSectionMan_skySwap(cSectionMan* self);
 extern "C" void cSectionMan_preLoadMode(cSectionMan* self);
-void* cSectionMan_isPreLoadModeDone(void* self);
 extern "C" void cSectionMan_changeMode(cSectionMan* self);
 extern "C" int* cSectionMan_getNextActiveEvent(void* self, int* node);
 extern "C" void cSectionMan_removeActiveEvent(void* self, int* prev, int* node);
@@ -1415,8 +1396,6 @@ void cSectionMan::update()
 //100%
 INCLUDE_ASM("main/game", cSectionMan_skyLoadComplete);
 #ifdef SKIP_ASM
-extern "C" void cSectionMan_activateSection(cSectionMan* self, int v);
-
 /**
  * Records a newly loaded sky section, activates it and marks the sky swap pending.
  *
@@ -1435,7 +1414,6 @@ void cSectionMan::skyLoadComplete(int SectionID)
 //100%
 INCLUDE_ASM("main/game", cSectionMan_skySwap);
 #ifdef SKIP_ASM
-extern "C" void cSectionMan_unloadSection(cSectionMan* self, int id);
 void cSkyBox_reset(void* self) __asm__("cSkyBox_reset__FPv");
 extern "C" void cSkyBox_setSection(void* self, int id);
 
@@ -1610,7 +1588,6 @@ INCLUDE_ASM("main/game", cSectionMan_gotoLocation);
 #ifdef SKIP_ASM
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cSectionMan_activate(cSectionMan* self, int a1, int a2);
 
 /**
  * Activates a location (cSectionMan_activate(.., 1)) and sets mModeReset, but only off the career path.

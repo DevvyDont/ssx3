@@ -461,12 +461,6 @@ void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* w)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_onPopupEvent);
 #ifdef SKIP_ASM
-struct sVE_FD18 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
 /**
  * Tracks popups over the reward gallery and buys the highlighted reward when the buy popup is accepted.
  *
@@ -530,11 +524,6 @@ int cFEStateRewardGalleryBase::getIconID(const char* name)
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_loadIcons);
 #ifdef SKIP_ASM
 extern "C" int cFEBoltFileManager_requestFile(void* self, int bank, const char* name, int a3, int a4, int a5);
-struct sVE_FE60 {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
 
 /**
  * Starts loading the gallery's icon file, or marks the icons loaded when the gallery has none.
@@ -564,19 +553,8 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateIconsLoad);
 extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
 extern "C" bool cFEBoltFileManager_isFileLoaded(void* self, int bank, int i);
 struct sSelf001CFFF8;
-struct sData001CFFF8;
 extern "C" SHAPEFILE* cFEBoltFileManager_getFileDataValue(void* self, int bank, int i);
 extern "C" void cFEStateRewardGalleryBase_allocIcons(cFEStateRewardGalleryBase* self, SHAPEFILE* data);
-struct sVE_FF10 {
-    short delta;
-    short index;
-    void (*fn)(void*);
-};
-struct sVE_FF10i {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
 
 /**
  * Finishes the icon-file load: once the file is in, builds the icon table from it and releases the file.
@@ -903,7 +881,6 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateHelpText);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 
 static inline void setHelp_0648(char* self, char* key)
 {
@@ -1085,8 +1062,6 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updatePageNumber);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 extern "C" void cUIText_setUnicodeString(void* text, void* p);
 
@@ -1135,8 +1110,6 @@ void cFEStateRewardGalleryBase::updatePageNumber()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateRewardInfo);
 #ifdef SKIP_ASM
-struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" const char* getDollarString(int amount);
 
 
@@ -1179,8 +1152,6 @@ void cFEStateRewardGalleryBase::updateRewardInfo()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateAvailableCash);
 #ifdef SKIP_ASM
-struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" const char* getDollarString(int amount);
 
 /**
@@ -1197,8 +1168,6 @@ void cFEStateRewardGalleryBase::updateAvailableCash()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateCounter);
 #ifdef SKIP_ASM
-struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 /**
@@ -1302,8 +1271,6 @@ void cFEStateRewardGalleryBase::updateArrows()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateRewardGalleryBase_cFEStateRewardGalleryBase(void* self, void* engine, signed char idx, int a3, int kind);
-
 /**
  * Constructs the posters reward gallery (reward type kRewardPoster), which cFECustom_getNextState allocates (2772
  * bytes) under the tag "cFEStateRewardGalleryPosters".
@@ -1420,9 +1387,6 @@ void cFEStateRewardGalleryPosters::purgeRewards()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryTradingCards_cFEStateRewardGalleryTradingCards);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateRewardGalleryBase_cFEStateRewardGalleryBase(void* self, void* engine, signed char idx, int a3, int kind);
-extern void* cFEStateRewardGalleryTradingCards_vtbl[];
-
 /**
  * Constructs the trading-card reward gallery (reward type kRewardCard), which cFECustom_getNextState allocates (3064
  * bytes) under the tag "cFEStateRewardGalleryTradingCards".
@@ -1539,9 +1503,6 @@ void cFEStateRewardGalleryTradingCards::purgeRewards()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryConceptArts_cFEStateRewardGalleryConceptArts);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateRewardGalleryBase_cFEStateRewardGalleryBase(void* self, void* engine, signed char idx, int a3, int kind);
-extern void* cFEStateRewardGalleryConceptArts_vtbl[];
-
 /**
  * Constructs the art reward gallery (reward type kRewardArt), which cFECustom_getNextState allocates (3000 bytes) under
  * the tag "cFEStateRewardGalleryConceptArts".
@@ -1657,8 +1618,6 @@ void cFEStateRewardGalleryConceptArts::purgeRewards()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateRewardGalleryBase_cFEStateRewardGalleryBase(void* self, void* engine, signed char idx, int a3, int kind);
-
 /**
  * Constructs the video reward gallery (reward type kRewardVideo), which cFECustom_getNextState allocates (2608 bytes)
  * under the tag "cFEStateRewardGalleryVideos".
@@ -1775,8 +1734,6 @@ void cFEStateRewardGalleryVideos::purgeRewards()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryToys_cFEStateRewardGalleryToys);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateRewardGalleryBase_cFEStateRewardGalleryBase(void* self, void* engine, signed char idx, int a3, int kind);
-
 /**
  * Constructs the toy reward gallery (reward type kRewardToy), which cFECustom_getNextState allocates (2712 bytes) under
  * the tag "cFEStateRewardGalleryToys".
@@ -1967,7 +1924,6 @@ void cFEStateRewardGalleryCheatChars::purgeRewards()
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryCheatChars_getTextureElement);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUITextureBank_getElementByHashname(void* self, int id);
 
 /**
  * Looks up the texture element shown for a cheat character: the reward's name hashed and found in the UI engine's
@@ -2252,15 +2208,9 @@ void cFEStatePreviewReward::onUpdate()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_onInputBegin);
 #ifdef SKIP_ASM
-struct cUIScreen;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cUIStateStack_pop(void* self, int a1);
-struct sVE_1FF0a {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
 
 /**
  * Closes the preview when the input passes its vtable slot-6 test: plays UI sound 3, hides the frames,
@@ -2439,9 +2389,6 @@ cFEStateVideoPlayer::cFEStateVideoPlayer(cUIEngine* engine, cUIState* owner, sig
 //100%
 INCLUDE_ASM("fe/festaterewards", _$_19cFEStateVideoPlayer);
 #ifdef SKIP_ASM
-extern "C" void _$_12cMoviePlayer(void* p, int a1);
-extern void* cFEStateVideoPlayer_vtbl[];
-
 /**
  * Destroys the video player state: deletes its movie player (mpMoviePlayer) when there is one; its cFEState and
  * cUIState parts do the rest and free it when asked.
@@ -2455,7 +2402,6 @@ cFEStateVideoPlayer::~cFEStateVideoPlayer()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_onCreateScreen);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFEStateVideoPlayer_Start(cFEStateVideoPlayer* self);
 
 /**
@@ -2474,8 +2420,6 @@ void cFEStateVideoPlayer::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_onDestroyScreen);
 #ifdef SKIP_ASM
-extern "C" void _$_12cMoviePlayer(void* p, int a1);
-
 /**
  * Deletes the video player's movie player (+0x248) with cMoviePlayer::~cMoviePlayer(player, 3), when there is one, and clears the
  * pointer.
@@ -2597,7 +2541,6 @@ void cFEStateVideoPlayer::setVideoSourceFiles(const char* videoFile, const char*
 INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_Start);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cMusicSys_PauseSong(void* p);
 extern "C" int cMoviePlayer_init(void* p, void* q);
 extern "C" void cMoviePlayer_asyncPlay(void* p);
 
@@ -2623,7 +2566,6 @@ void cFEStateVideoPlayer::Start()
 INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_Stop);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cMusicSys_ResumeSong(void* self);
 extern "C" void cUIStateStack_pop(void* self, int a1);
 
 /**

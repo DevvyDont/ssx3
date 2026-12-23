@@ -272,8 +272,6 @@ void cBEOptionInterface::resetQuickKey(int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/beintoption", cBEOptionInterface_resetAllQuickKeys);
 #ifdef SKIP_ASM
-extern "C" void cBEOptionInterface_resetQuickKey(cBEOptionInterface* self, int i);
-
 /**
  * Restores all ten quick-chat messages to their defaults (cBEOptionInterface_resetQuickKey for slots 0-9).
  */

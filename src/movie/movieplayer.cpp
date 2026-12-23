@@ -263,7 +263,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBESaveInterface_getSaveGameSize_r() __asm__("cBESaveInterface_getSaveGameSize__FPv");
 extern "C" int cBESaveInterface_getSaveProfileSize();
-extern "C" void* cMCOverlayManager_SetAction(cMCOverlayManager* self, int mode);
 extern "C" void strcpy3(void*, void*);
 // PORT: callers pass more args than the unit's declarations of these take.
 extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("cMCOverlayManager_getFileName");
@@ -406,7 +405,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 // PORT: callers pass more args than the unit's declarations of these take.
 extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
 extern "C" void* strcpy1(void* dst, void* src);
-extern "C" void cMCOverlayManager_GetTitleString(cMCOverlayManager* self, int n, char* dst);
 extern "C" void* cBENewPlayerInterface_getPlayerName(void* iface, int id);
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern char str_SSX_3_pct_s[];
@@ -1106,8 +1104,6 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateInitFileCheckDevice);
 #ifdef SKIP_ASM
 
 
-extern "C" void cMCOverlayManager_InitiateFileCheck(cMCOverlayManager* self);
-
 /**
  * Once the card is idle, starts the file check on the selected device or reports that no card is present.
  *
@@ -1223,8 +1219,6 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateCheckCards);
 #ifdef SKIP_ASM
 extern "C" int cMCOverlayManager_updateDeviceStateMonitor(cMCOverlayManager* self);
 extern "C" void cMCOverlayManager_TriggerPollNoCardError(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_InitiateFileCheck(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_RecheckCard(cMCOverlayManager* self);
 
 #define S_E540 ((char*)self)
 
@@ -1301,7 +1295,6 @@ void cMCOverlayManager::UpdateCheckCards()
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateNoCardsError);
 #ifdef SKIP_ASM
 
-extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
 extern "C" void cMCOverlayManager_RetryCardOp(cMCOverlayManager* self);
 
 /**
@@ -1396,10 +1389,7 @@ void cMCOverlayManager::CancelCardOp(int showFailMessage)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_RetryCardOp);
 #ifdef SKIP_ASM
-extern "C" bool cMCOverlayManager_hasCardStatusCriticalError(cMCOverlayManager* self);
 extern "C" void cMCOverlayManager_setSelectedDevice(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_InitiateFileCheck(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_RecheckCard(cMCOverlayManager* self);
 extern int cMCOverlayManager_mSaveInProgress;
 
 /**
@@ -1451,9 +1441,6 @@ void cMCOverlayManager::TriggerPollNoCardError()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateCardInvalid);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
-extern "C" void cMCOverlayManager_RetryCardOp(cMCOverlayManager* self);
-
 /**
  * Handles the "invalid card" error: once the card is idle, cancel aborts (with the fail message) and retry
  * retries.
@@ -1474,8 +1461,6 @@ void cMCOverlayManager::UpdateCardInvalid()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateReadingCard);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_TriggerPollNoCardError(cMCOverlayManager* self);
-extern "C" int cMCOverlayManager_updateDeviceStateMonitor(cMCOverlayManager* self);
 // PORT: the target calls cMCOverlayManager_GatherDeviceInfo as a void function here (the unit defines it returning void*).
 void cMCOverlayManager_GatherDeviceInfo_v(void* self) __asm__("cMCOverlayManager_GatherDeviceInfo__FPv");
 
@@ -1560,8 +1545,6 @@ void cMCOverlayManager::UpdateReadingCard()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateFormatConfirm);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
-
 /**
  * Handles the format-card confirmation: starts the format once confirmed, or reports a missing or failed
  * card.
@@ -1622,9 +1605,6 @@ void cMCOverlayManager::UpdateFormatProgress()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateFormatFailed);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
-extern "C" void cMCOverlayManager_checkDevice(cMCOverlayManager* self, int v);
-
 /**
  * Handles the format-failed card state: once cancel is pressed, abandons the operation and rechecks the card.
  *
@@ -1644,9 +1624,6 @@ void cMCOverlayManager::UpdateFormatFailed()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateSaveFailed);
 #ifdef SKIP_ASM
-
-extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
-extern "C" void cMCOverlayManager_RetryCardOp(cMCOverlayManager* self);
 
 /**
  * Handles the "save failed" message: once the card is idle, cancel aborts and retry restarts the save.
@@ -1669,9 +1646,6 @@ void cMCOverlayManager::UpdateSaveFailed()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateSaveTooBig);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
-extern "C" void cMCOverlayManager_RetryCardOp(cMCOverlayManager* self);
-
 /**
  * Handles the "not enough space" message: once the card is idle, cancel aborts and retry retries the
  * operation.
@@ -1692,9 +1666,6 @@ void cMCOverlayManager::UpdateSaveTooBig()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateNoFreeBlocks);
 #ifdef SKIP_ASM
-
-extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
-extern "C" void cMCOverlayManager_RetryCardOp(cMCOverlayManager* self);
 
 /**
  * Handles the "no free blocks" message: once the card is idle, retry retries and cancel aborts.
@@ -1798,8 +1769,6 @@ void cMCOverlayManager::UpdateCreateFile()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateSaveFile);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_WriteFailed(cMCOverlayManager* self, int a1);
-
 /**
  * Updates the save progress and moves to SaveProgress (17), or fails the write when the card reports an
  * error.
@@ -1820,9 +1789,6 @@ void cMCOverlayManager::UpdateSaveFile()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateSaveProgress);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_writeClose(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_WriteFailed(cMCOverlayManager* self, int a1);
-
 /**
  * Feeds the save data to the card until it is all written, then finishes the write and moves to SaveClosing
  * (18).
@@ -1862,9 +1828,6 @@ void cMCOverlayManager::UpdateSaveProgress()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateSave);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_TriggerPollNoCardError(cMCOverlayManager* self);
-extern "C" int cMCOverlayManager_updateDeviceStateMonitor(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_RecheckCard(cMCOverlayManager* self);
 extern "C" int USTR_compare(void* a, void* b);
 
 /**
@@ -1968,8 +1931,6 @@ void cMCOverlayManager::UpdateSave()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_setSelectedDevice);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_checkDevice(cMCOverlayManager* self, int v);
-
 /**
  * Makes the highlighted memory card device the selected one and checks it.
  *
@@ -2022,8 +1983,6 @@ void cMCOverlayManager::checkDevice(int iSlot)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_ReturnToDevSelectScreen);
 #ifdef SKIP_ASM
-extern "C" void* cMCOverlayManager_SetAction(cMCOverlayManager* self, int v);
-
 /**
  * Returns the memory-card screens to device selection, dropping any pending save, delete or format.
  *
@@ -2091,8 +2050,6 @@ void cMCOverlayManager::UpdateLoadFailed()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateLoadFileNotFound);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
-
 /**
  * Handles the load-file-not-found card state: cancels the card operation and notifies the front end.
  *
@@ -2108,9 +2065,6 @@ void cMCOverlayManager::UpdateLoadFileNotFound()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateSaveCorrupt);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
-extern "C" void cMCOverlayManager_RetryCardOp(cMCOverlayManager* self);
-
 /**
  * Handles a corrupt save file found while saving: offers cancel, retry, delete of the file, or overwrite.
  *
@@ -2149,9 +2103,6 @@ void cMCOverlayManager::UpdateSaveCorrupt()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateLoadCorrupt);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
-extern "C" void cMCOverlayManager_RetryCardOp(cMCOverlayManager* self);
-
 /**
  * Handles a corrupt save file found while loading: cancel aborts with the fail message, retry retries.
  *
@@ -2262,7 +2213,6 @@ void cMCOverlayManager::UpdateLoadStart()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateLoadProgress);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_readClose(cMCOverlayManager* self);
 extern "C" void cMCOverlayManager_ReadFailed(cMCOverlayManager* self);
 
 /**
@@ -2308,13 +2258,6 @@ void cMCOverlayManager::UpdateLoadProgress()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateLoad);
 #ifdef SKIP_ASM
-extern "C" int cMCOverlayManager_updateDeviceStateMonitor(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_TriggerPollNoCardError(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_InitiateFileCheck(cMCOverlayManager* self);
-extern "C" void cMCOverlayManager_RecheckCard(cMCOverlayManager* self);
-
-
-
 /**
  * Runs the load screen (state Load, 29): reacts to card status changes and starts a load or a delete.
  *
@@ -2433,8 +2376,6 @@ void cMCOverlayManager::UpdateLoadClosing()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateDeleteConfirm);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
-
 /**
  * Handles the delete confirmation: delete moves to DeleteProgress (25) and cancel aborts with the fail
  * message.
@@ -2488,8 +2429,6 @@ void cMCOverlayManager::UpdateDeleteProgress()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateDeleteFailed);
 #ifdef SKIP_ASM
-
-extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
 
 /**
  * Handles the "delete failed" message: once the card is idle, cancel aborts the operation.
@@ -2591,9 +2530,6 @@ void cMCOverlayManager::UpdateOverwriteConfirm()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateInitFormatConfirm);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
-extern "C" void cMCOverlayManager_RetryCardOp(cMCOverlayManager* self);
-
 /**
  * Handles the format prompt for an unformatted card: format starts it (InitFormatProgress, 40).
  *
@@ -2646,8 +2582,6 @@ void cMCOverlayManager::UpdateInitFormatProgress()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateInitFormatFailed);
 #ifdef SKIP_ASM
-
-extern "C" void cMCOverlayManager_checkDevice(cMCOverlayManager* self, int v);
 
 /**
  * Handles a failed format during the initial card check: once cancel is pressed, rechecks the selected card.
@@ -2769,8 +2703,6 @@ void cMCOverlayManager::UpdateInitDeleteDone()
 }
 #endif
 
-extern "C" void* cMCOverlayManager_ReturnToDevSelectScreen(cMCOverlayManager* self);
-
 //99.29%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateCardUnusable__FPv);
 #ifdef SKIP_ASM
@@ -2788,9 +2720,6 @@ void* cMCOverlayManager::UpdateCardUnusable()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateCardDamaged);
 #ifdef SKIP_ASM
-
-extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
-extern "C" void cMCOverlayManager_RetryCardOp(cMCOverlayManager* self);
 
 /**
  * Handles the "damaged card" message: once the card is idle, retry retries and cancel aborts with the fail
@@ -3072,64 +3001,6 @@ void cMCOverlayManager::ManagerStart()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_OnHighlightNextDevice);
 #ifdef SKIP_ASM
-class cMovieDecoder_241400 {
-public:
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual int hasChapter(int i);  // slot 52 (0x1A0)
-};
-
-extern "C" void cMCOverlayManager_setSelectedDevice(cMCOverlayManager* self);
-
 static inline int nextChapter_241400(cMCOverlayManager* manager, int i)
 {
     if (i < manager->mMaxDevices - 1) {
@@ -3183,8 +3054,6 @@ void cMCOverlayManager::OnHighlightNextDevice()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_OnHighlightPrevDevice);
 #ifdef SKIP_ASM
-extern "C" void cMCOverlayManager_setSelectedDevice(cMCOverlayManager* self);
-
 static inline int prevChapter_241540(cMCOverlayManager* manager, int i)
 {
     if (i > 0) {
@@ -3618,7 +3487,6 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GetMessage);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void cMCOverlayManager_getDeviceNumberString(cMCOverlayManager* self, void* dst, int n);
 extern "C" void* strcpy1(void* dst, void* src);
 extern char str_empty_t[];
 
@@ -3753,9 +3621,6 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GatherDeviceInfo1);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* p, int c, int n);
 
-// PORT: the unit declares cMCOverlayManager_GatherDeviceInfo1 as returning void*, but it returns nothing; bind the void body by asm label.
-extern "C" void cMCOverlayManager_GatherDeviceInfo1_v(void* self, int i) __asm__("cMCOverlayManager_GatherDeviceInfo1");
-
 /**
  * Refreshes the record for one memory-card device from the card.
  *
@@ -3808,7 +3673,6 @@ void cMCOverlayManager_CallbackFalse(void*) __asm__("cMCOverlayManager_CallbackF
 void cMCOverlayManager_CallbackTrue(void*) __asm__("cMCOverlayManager_CallbackTrue__FPv");
 void cMCOverlayManager_Callbackpdate(void*) __asm__("cMCOverlayManager_Callbackpdate__FPv");
 extern "C" void MEM_fill(void* p, int c, int n);
-extern "C" void* cMCOverlayManager_SetAction(cMCOverlayManager* self, int mode);
 extern void* cMCOverlayManager_vtbl[];
 extern int cMCOverlayManager_mSaveInProgress;
 
@@ -4050,7 +3914,6 @@ extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self)
 INCLUDE_ASM("movie/movieplayer", _$_17cMCOverlayManager);
 #ifdef SKIP_ASM
 extern int cMCOverlayManager_mSaveInProgress;
-void operator_delete(int*);
 
 /**
  * Destroys the memory-card overlay manager: clears the save-in-progress flag (cMCOverlayManager_mSaveInProgress) and
@@ -4080,8 +3943,6 @@ cOcclusionMan::cOcclusionMan()
 //100%
 INCLUDE_ASM("movie/movieplayer", _$_13cOcclusionMan);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-
 /**
  * Destroys the occlusion manager, which has nothing to release: frees it (operator_delete) when g++'s delete flag bit 0
  * is set.

@@ -161,7 +161,6 @@ INCLUDE_ASM("object/flagset", cFlagSet_update);
 extern int cFlags_m_EnableUpdate;
 extern "C" cFlagManager* cObjectInterface_getFlagManager();
 extern "C" int cObjectInterface_getAITick();
-extern "C" void cFlagSet_updateGrid(cFlagSet* self, t3Vector* verts);
 
 
 
@@ -469,19 +468,6 @@ void cFlagSet::updateGrid(t3Vector* vout)
 //100%
 INCLUDE_ASM("object/flagset", cFlagSet_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct sFlagSetVEntryC2E0a {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
-struct sFlagSetVEntryC2E0b {
-    short delta;
-    short index;
-    void (*fn)(void*, void*);
-};
-
-
 /**
  * Writes a flag set to a replay frame.
  *
@@ -507,8 +493,6 @@ void cFlagSet::writeToReplayFrame(cBxReplayFrame* stream)
 INCLUDE_ASM("object/flagset", cFlagSet_readFromReplayFrame);
 #ifdef SKIP_ASM
 
-
-extern "C" void cFlagSet_CreateMesh(cFlagSet* self, tInstanceRecord* item);
 
 /**
  * Reads a flag set back from a replay frame.
@@ -567,12 +551,6 @@ cFlagManager::~cFlagManager()
 INCLUDE_ASM("object/flagset", cFlagManager_AddFlag);
 #ifdef SKIP_ASM
 
-struct sFlagSet_C548 {
-    char pad0[0x20];
-    cFlagSet elems[15]; // 0x20
-};
-
-
 /**
  * Adds a flag instance to the flag manager, grouping it with flags of the same kind.
  *
@@ -607,11 +585,6 @@ void cFlagManager::AddFlag(tInstanceRecord* node, tFlagState* desc)
 INCLUDE_ASM("object/flagset", cFlagManager_RemoveFlag);
 #ifdef SKIP_ASM
 
-struct sFlagSet_C600 {
-    char pad0[0x20];
-    cFlagSet elems[15]; // 0x20
-};
-
 extern "C" int cFlagSet_RemoveFlag(void* elem, void* arg);
 
 /**
@@ -637,17 +610,7 @@ void cFlagManager::RemoveFlag(tInstanceRecord* instRecord)
 INCLUDE_ASM("object/flagset", cFlagManager_update);
 #ifdef SKIP_ASM
 
-struct sFlagSet_C668 {
-    char pad0[0x10];
-    float level;    // 0x10
-    float base;     // 0x14
-    float delta;    // 0x18
-    float t;        // 0x1C
-    cFlagSet elems[15]; // 0x20
-};
-
 extern "C" int cObjectInterface_getPeakNumber();
-extern "C" void cFlagSet_update(cFlagSet* elem);
 unsigned int BXrand();
 
 // Uniform float in [0, 1) built from the random mantissa bits.
@@ -708,8 +671,6 @@ void cFlagManager::update()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/flagset", cFlagManager_render);
 #ifdef SKIP_ASM
-extern "C" void cFlagSet_render(cFlagSet* e);
-
 /**
  * Renders every active flag set held by the flag manager.
  *
@@ -731,13 +692,6 @@ void cFlagManager::render()
 INCLUDE_ASM("object/flagset", cFlagManager_writeToReplayFrame);
 #ifdef SKIP_ASM
 
-struct sFlagSet_C848 {
-    char pad0[0x20];
-    cFlagSet elems[15]; // 0x20
-};
-
-extern "C" void cFlagSet_writeToReplayFrame(cFlagSet* elem, cBxReplayFrame* arg);
-
 /**
  * Saves the flag manager's flags into a replay frame.
  *
@@ -758,13 +712,6 @@ void cFlagManager::writeToReplayFrame(cBxReplayFrame* stream)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/flagset", cFlagManager_readFromReplayFrame);
 #ifdef SKIP_ASM
-
-struct sFlagSet_C898 {
-    char pad0[0x20];
-    cFlagSet elems[15]; // 0x20
-};
-
-extern "C" void cFlagSet_readFromReplayFrame(cFlagSet* elem, cBxReplayFrame* arg);
 
 /**
  * Restores the flag manager's flags from a replay frame.
@@ -932,8 +879,6 @@ cFenceNode::cFenceNode(int bucket, void* pInst, tMakeFenceData* tdata, tCollideI
 INCLUDE_ASM("object/flagset", cFenceNode_cFenceNode2);
 #ifdef SKIP_ASM
 extern "C" void* cInstanceNode_cInstanceNode1(void* self, int a1, int type, void* obj);
-extern "C" void cFenceNode_setupFence(cFenceNode* self);
-extern "C" void cFenceNode_setForce(cFenceNode* self, float dt);
 extern void* cFenceNode_vtbl[];
 
 // PORT: the unit declares this as void (callers ignore the result); bound by asm label.
@@ -1019,8 +964,6 @@ extern "C" cFenceNode* cFenceNode_cFenceNode2_ctor(cFenceNode* self, int bucket,
 //100%
 INCLUDE_ASM("object/flagset", _$_10cFenceNode);
 #ifdef SKIP_ASM
-extern void* cFenceNode_vtbl[];
-
 /**
  * Destroys a fence node: deletes its grid mesh (GridMesh) through the graphics manager when it has one; the
  * cInstanceNode part does the rest and frees it when asked.
@@ -1038,14 +981,7 @@ cFenceNode::~cFenceNode()
 INCLUDE_ASM("object/flagset", cFenceNode_cFenceNode);
 #ifdef SKIP_ASM
 extern "C" void* cInstanceNode_cInstanceNode(void* self, void* a1, void* stream);
-extern "C" void cFenceNode_setupFence(cFenceNode* self);
 extern void* cFenceNode_vtbl[];
-
-struct sFlagSetVEntry_CBE8 {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
 
 struct sFlagElem_CBE8 {
     float v[4];
@@ -1161,8 +1097,6 @@ void cFenceNode::makeNeighbour(tInstanceRecord* obj, int flag)
 //100%
 INCLUDE_ASM("object/flagset", cFenceNode_neighbourCollide);
 #ifdef SKIP_ASM
-extern "C" void cFenceNode_setForce(cFenceNode* self, float dt);
-
 /**
  * Applies a force arriving from a neighbouring fence and arms the propagation timer for that side.
  *
@@ -1190,7 +1124,6 @@ void cFenceNode::neighbourCollide(int on, float dt)
 //100%
 INCLUDE_ASM("object/flagset", cFenceNode_update);
 #ifdef SKIP_ASM
-extern "C" void cFenceNode_makeNeighbour(cFenceNode* self, tInstanceRecord* obj, int flag);
 extern "C" void cFenceNode_updateGrid(cFenceNode* self);
 
 
@@ -1353,8 +1286,6 @@ void cFenceNode::updateGrid()
 //100%
 INCLUDE_ASM("object/flagset", cFenceNode_setupFence);
 #ifdef SKIP_ASM
-extern "C" void cFenceNode_updateGrid(cFenceNode* self);
-
 // t3Vector / t2Vector / tARGB with the constructors the interpolation needs.
 struct sFsV3_D1E8 : t3Vector {
     sFsV3_D1E8() {}
@@ -1426,9 +1357,6 @@ void cFenceNode::setupFence()
 //100%
 INCLUDE_ASM("object/flagset", cFenceNode_onCollide);
 #ifdef SKIP_ASM
-extern "C" void cFenceNode_setForce(cFenceNode* self, float dt);
-
-
 /**
  * Adds a collision's push to the fence's swing, unless it is already swinging fully, and arms both neighbour
  * timers.

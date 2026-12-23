@@ -148,12 +148,6 @@ void cDebounceNode::expire(int check)
 //100%
 INCLUDE_ASM("object/debouncenode", cDebounceNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct sDebounceVEntry2FA8 {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
 extern "C" void cMoveNode_writeToReplayFrame(void* self, void* stream);
 
 /**
@@ -390,14 +384,6 @@ void cConveyorNode::updateIntersectInfo(tIntersectInfo& hit)
 //100%
 INCLUDE_ASM("object/debouncenode", cConveyorNode_update);
 #ifdef SKIP_ASM
-struct sDebounceScroll {
-    char pad_0x0[0x38];
-    float du; // 0x38
-    float dv; // 0x3c
-    float u;  // 0x40
-    float v;  // 0x44
-};
-
 /**
  * Advances the conveyor's texture scroll by one frame.
  *
@@ -506,12 +492,6 @@ void cConveyorNode::render()
 //100%
 INCLUDE_ASM("object/debouncenode", cConveyorNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct sDebounceVEntry {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
 extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
 
 /**
@@ -669,12 +649,6 @@ void cCounterNode::signal(int msg, float level)
 //100%
 INCLUDE_ASM("object/debouncenode", cCounterNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct sDebounceVEntryA18 {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
 extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
 
 /**
@@ -731,8 +705,6 @@ cCrowdMan3d::cCrowdMan3d()
 INCLUDE_ASM("object/debouncenode", _$_11cCrowdMan3d);
 #ifdef SKIP_ASM
 extern int TheCrowdMan3d;
-void operator_delete(int*);
-void* tCrowdBlock3d_destroy(void* self);
 
 /**
  * Destroys the 3D crowd manager.
@@ -997,7 +969,6 @@ void cCrowdMan3d::writeToReplayFrame(cBxReplayFrame* replayStream)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/debouncenode", cCrowdMan3d_readFromReplayFrame);
 #ifdef SKIP_ASM
-class cDebounceStream;
 extern "C" void tCrowdBlock3d_readFromReplayFrame(void* self, cBxReplayFrame* s);
 
 
@@ -1664,19 +1635,8 @@ extern "C" void tCrowdBlock3d_buildPartMatrices_4AA0(sDbAnim_4AA0* self)
 //100%
 INCLUDE_ASM("object/debouncenode", tCrowdBlock3d_render);
 #ifdef SKIP_ASM
-extern "C" cWorld* cObjectInterface_getWorld();
 extern "C" void tCrowdBlock3d_selectVariant(sDebounce4730* self, int index);
 
-
-struct sModelSet_44E18 {
-    char pad_0x0[0x1C];
-    unsigned int* refs;     // 0x1C
-};
-
-struct sWorld_44E18 {
-    char pad_0x0[0x8];
-    sModelSet_44E18** sets; // 0x8
-};
 
 static inline tInstanceRecord* GetModel_44E18(unsigned int* ref)
 {

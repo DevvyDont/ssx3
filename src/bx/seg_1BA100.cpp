@@ -2397,7 +2397,6 @@ INCLUDE_ASM("bx/seg_1BA100", cWorldPainterMan_render);
 // cWorldPainterMan::render() (On Tour name and locals): draws the active painter layer's quad tree.
 #define MIN_B6E0(a, b) ((a) < (b) ? (a) : (b))
 #define MAX_B6E0(a, b) ((a) > (b) ? (a) : (b))
-struct cGraphicsMan_B6E0 { char pad[0xE84]; sDrawState* m_pCurrentDrawState; };
 struct tBxVertex_B6E0 {
     tBxVertex_B6E0() {}
     float x, y, z, w;
@@ -4998,22 +4997,6 @@ void tWPInGameData_Surface::setDefaults()
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Lighting_setDefaults);
 #ifdef SKIP_ASM
 extern tWPNameField kNullNameField_worldpainterquery;
-struct sPairSet_002BE1F8
-{
-    int flags;              // 0x00
-    char pad_0x04[4];
-    tWPNameField k0;      // 0x08
-    char pad_0x10[8];
-    tWPNameField k1;      // 0x18
-    char pad_0x20[8];
-    tWPNameField k2;      // 0x28
-    char pad_0x30[8];
-    tWPNameField k3;      // 0x38
-    char pad_0x40[8];
-    float field_0x48;       // 0x48
-    char pad_0x4C[4];
-    float field_0x50;       // 0x50
-};
 
 /**
  * Resets the current values to the constructor's defaults: the four irradiance names to the null name kNullNameField,
@@ -5091,7 +5074,6 @@ void tWPInGameData_Danger::setDefaults()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_MusicTrigger_readFromReplayFrame);
 #ifdef SKIP_ASM
-struct VE_E2D8 { short delta; short idx; int (*fn)(void *, void *, int); };
 /**
  * Restores the music-trigger values from a replay frame.
  *
@@ -5431,7 +5413,6 @@ void tWPInGameData_Weather::readFromReplayFrame(cReplayFramePtr* frame)
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Danger_readFromReplayFrame);
 #ifdef SKIP_ASM
-struct VE_F2A0 { short delta; short idx; int (*fn)(void *, void *, int); };
 /**
  * Restores the danger values from a replay frame.
  *

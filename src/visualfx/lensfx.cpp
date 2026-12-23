@@ -356,12 +356,6 @@ extern "C" int cRider_getIdentity(void* self);
 extern "C" void* cUIStateStack_getCurrentState(void* self);
 extern "C" void cAttachedEmitterFX_deleteEmitter(cAttachedEmitterFX* owner, int id);
 
-struct sVEi_CCB8 {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
-
 struct sLensItem_CCB8 {
     // An unused kind or item id (name ours): [U] cBoltOnFXInterface_rebuild skips the bolt or the item slot.
     enum { kNone = -1 };
@@ -465,8 +459,6 @@ void cBoltOnFXInterface::rebuild()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/lensfx", cBoltOnFXInterface_updateIfDirty);
 #ifdef SKIP_ASM
-extern "C" void cBoltOnFXInterface_rebuild(cBoltOnFXInterface* self);
-
 /**
  * Rebuilds a bolt-on effect set (cBoltOnFXInterface_rebuild) when it is marked dirty (+0x0).
  *
@@ -483,12 +475,6 @@ void cBoltOnFXInterface::updateIfDirty()
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_purge);
 #ifdef SKIP_ASM
-struct sLensVE_CFA0 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
 extern tRenderState cRenderStateMan_m_state[];
 extern int cRenderStateMan_m_initialized;
 
@@ -882,18 +868,6 @@ const cIrradiance& cRenderStateMan::Irradiance(tWPNameField& namefield)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_SunPitchOffset);
 #ifdef SKIP_ASM
-struct sLensFxVEntry {
-    short delta;
-    short index;
-    float* (*fn)(void*);
-};
-
-struct sLensFxObj {
-    int unk0;
-    sLensFxVEntry* vt; // 0x4
-};
-
-
 extern tRenderState cRenderStateMan_m_state[];
 
 /**

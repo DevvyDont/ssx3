@@ -19,7 +19,6 @@ struct md5_state_process {
     unsigned char buf[64];
 };
 
-#define T_MASK ((unsigned int)~0)
 #define ROTATE_LEFT(x, n) (((x) << (n)) | ((x) >> (32 - (n))))
 #define F(x, y, z) (((x) & (y)) | (~(x) & (z)))
 #define G(x, y, z) (((x) & (z)) | ((y) & ~(z)))

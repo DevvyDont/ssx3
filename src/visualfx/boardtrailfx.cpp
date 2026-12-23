@@ -22,7 +22,6 @@
 INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_initialize);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* p, int c, int n);
-struct cBoardTrailFX_reset_sTrail;
 extern "C" void cBoardTrailFX_reset(cBoardTrailFX* self);
 
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
@@ -80,12 +79,6 @@ cBoardTrailFX::~cBoardTrailFX()
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_reset);
 #ifdef SKIP_ASM
-
-struct cBoardTrailFX_reset_sVtx {
-    float x, y, z;
-    char pad[0x24];
-};
-
 
 extern t4Vector t4vect_Origin;
 extern t4Vector t4vect_Zero;
@@ -778,13 +771,6 @@ INCLUDE_ASM("visualfx/boardtrailfx", cCutSceneTransitionMan_StartCutScene);
 #ifdef SKIP_ASM
 extern "C" void cCutSceneTransitionMan_FindTVParameters(cCutSceneTransitionMan* self);
 
-struct cCutSceneTransitionMan_StartCutScene_sFade {
-    char pad[0x10];
-    int state;
-    float t;
-    float dur;
-};
-
 /**
  * Starts the transition into cut-scene mode over a given time.
  *
@@ -824,13 +810,6 @@ void cCutSceneTransitionMan::StartCutScene(float dur)
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cCutSceneTransitionMan_EndCutScene);
 #ifdef SKIP_ASM
-struct sTrailFade {
-    char pad[0x10];
-    int state;
-    float value;
-    float time;
-};
-
 /**
  * Starts the transition out of cut-scene mode over @p fadeTime.
  *
@@ -936,22 +915,6 @@ void cCutSceneTransitionMan::Pause(int up)
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cCutSceneTransitionMan_update);
 #ifdef SKIP_ASM
-extern "C" void cCutSceneTransitionMan_ForceToRegularMode(cCutSceneTransitionMan* self);
-extern "C" void cCutSceneTransitionMan_ForceToCutSceneMode(cCutSceneTransitionMan* self);
-
-
-struct sFade_A900 {
-    char pad0[0x10];
-    int mode;           // 0x10
-    float t;            // 0x14
-    float dur;          // 0x18
-    int done;           // 0x1C
-    int id;             // 0x20
-    float from[4];      // 0x24
-    int f34;
-    float to[4];        // 0x38
-};
-
 /**
  * Blends the TV display format between regular and cut-scene mode.
  *

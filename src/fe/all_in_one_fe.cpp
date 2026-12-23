@@ -48,7 +48,6 @@ INCLUDE_ASM("fe/all_in_one_fe", __sti__all_in_one_fe_cpp);
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_cOVState1);
 #ifdef SKIP_ASM
-extern char cOVState_vtbl[];
 /**
  * Constructs a bare cOVState without an engine: runs the cUIState constructor cUIState_cUIState with a null engine and
  * stores the cOVState vtable cOVState_vtbl.
@@ -492,8 +491,6 @@ cOVState_ViewPopup::cOVState_ViewPopup() : cUIState(0)
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_18cOVState_ViewPopup);
 #ifdef SKIP_ASM
-extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
-
 /**
  * Destroys the message view popup; it owns nothing of its own, so its cUIState part does the work and frees it when
  * asked.
@@ -597,8 +594,6 @@ cOVStateHUD1P::cOVStateHUD1P() : cUIState(0)
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_13cOVStateHUD1P);
 #ifdef SKIP_ASM
-extern "C" void cUIState__cUIState(void *, int) __asm__("_$_8cUIState");
-
 /**
  * Destroys the one-player HUD overlay: the member array mRiderInfo destroys the radar of each of its two rider panels
  * (last first); the cUIState part does the rest and frees it when asked.
@@ -722,8 +717,6 @@ cOVState_PEAKCHAL_RESULTS::cOVState_PEAKCHAL_RESULTS(cUIEngine* engine, tOVState
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_22cOVState_RACE_FINISHOV);
 #ifdef SKIP_ASM
-extern char cOVState_vtbl[];
-
 /**
  * Destroys the race finish overlay (overlay id 12); it owns nothing of its own, so its cOVState and cUIState parts do
  * the work and free it when asked.
@@ -759,8 +752,6 @@ cOVState_RACE_FINISHOV::cOVState_RACE_FINISHOV(cUIEngine* engine, tOVStateEnum o
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_29cOVState_BASSSP_QUAL_FINISHOV);
 #ifdef SKIP_ASM
-extern char cOVState_vtbl[];
-
 /**
  * Destroys the qualifying finish overlay (overlay id 13); it owns nothing of its own, so its cOVState and cUIState
  * parts do the work and free it when asked.
@@ -797,8 +788,6 @@ cOVState_BASSSP_QUAL_FINISHOV::cOVState_BASSSP_QUAL_FINISHOV(cUIEngine* engine, 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_29cOVState_TOURNAMENT_STANDINGS);
 #ifdef SKIP_ASM
-extern char cOVState_vtbl[];
-
 /**
  * Destroys the tournament-standings overlay (overlay id 35); it owns nothing of its own, so its cOVState and cUIState
  * parts do the work and free it when asked.
@@ -862,8 +851,6 @@ cOVStateHiScoreList::cOVStateHiScoreList(cUIEngine* engine, tOVStateEnum overlay
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_19cOVStateHiScoreList);
 #ifdef SKIP_ASM
-extern char cOVState_vtbl[];
-
 /**
  * Destroys the high-score list overlay state; it owns nothing of its own, so its cOVState and cUIState parts do the
  * work and free it when asked.
@@ -917,15 +904,6 @@ struct sHudVertex {
     int r, g, b, a;
     sVtxPos pos;
 };
-
-// The render context D_004A289C_D1A0 as these functions use it: GS state block pointer at 0xE84, vptr at 0x10D8 (slot
-// 71
-// draws a vertex list).
-struct sRenderCtx {
-    char pad[0xE84];
-    char* e84;              // 0xE84
-};
-
 
 // A HUD sprite: texture id and UV rectangle.
 struct sHudSprite {
@@ -1643,7 +1621,6 @@ extern "C" float cOVStateHUD1P_calcElemPosY(int hudState, int mode, float pos, f
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderGlow);
 #ifdef SKIP_ASM
 struct Col_E7E0 { float r, g, b, a; };
-struct Ctx_E7E0 { char pad[0xE84]; char* e84; };
 extern "C" void cOVStateHUD1P_renderGlowStrip_E7E0(void* self, Col_E7E0* col, float* pos, float w, float h, float u0, float v0, float u1, float v1) __asm__("cOVStateHUD1P_renderGlowStrip");
 
 /**
@@ -1809,7 +1786,6 @@ extern "C" void cOVStateHUD1P_renderGlowStrip(cOVStateHUD1P* self, sColour* col,
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderUberChar);
 #ifdef SKIP_ASM
 struct V2_ED48 { float x, y; };
-struct V4_ED48 { float x, y, z, w; };
 struct Ent_ED48 { signed char a, b, c, d; };
 struct Tab_ED48 { Ent_ED48 e[9]; } __attribute__((aligned(4)));
 struct Str_ED48 { char c[2]; };
@@ -2665,7 +2641,6 @@ INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderNISSkipMessage);
 struct V2_0AD0 { float x, y; };
 struct V4_0AD0 { float x, y, z, w; };
 struct Big_0AD0 { unsigned int pad0 : 20; unsigned int mode : 2; unsigned int pad1 : 10; int rest[0xA1]; };
-struct Bits_0AD0 { int a, b; unsigned int lo : 5; int v : 5; unsigned int hi : 22; };
 extern Big_0AD0 cBEOptionInterface_mOption;
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -2828,8 +2803,6 @@ cFEStateCareerStats::~cFEStateCareerStats()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_19cOVState_ENTERLODGE);
 #ifdef SKIP_ASM
-extern char cOVState_vtbl[];
-
 /**
  * Destroys the enter-lodge overlay state; it owns nothing of its own, so its cOVState and cUIState parts do the work
  * and free it when asked.
@@ -2897,8 +2870,6 @@ cOVState_BIGCHALLENGE_START::cOVState_BIGCHALLENGE_START(cUIEngine* engine, tOVS
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_27cOVState_BIGCHALLENGE_START);
 #ifdef SKIP_ASM
-extern char cOVState_vtbl[];
-
 /**
  * Destroys the big-challenge start overlay state; it owns nothing of its own, so its cOVState and cUIState parts do the
  * work and free it when asked.
@@ -2950,8 +2921,6 @@ cOVState_BIGCHALLENGE_FAIL::cOVState_BIGCHALLENGE_FAIL(cUIEngine* engine, tOVSta
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_26cOVState_BIGCHALLENGE_FAIL);
 #ifdef SKIP_ASM
-extern char cOVState_vtbl[];
-
 /**
  * Destroys the big-challenge fail overlay (overlay id 30); it owns nothing of its own, so its cOVState and cUIState
  * parts do the work and free it when asked.
@@ -2964,8 +2933,6 @@ cOVState_BIGCHALLENGE_FAIL::~cOVState_BIGCHALLENGE_FAIL()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_17cOVState_TOPTIMES);
 #ifdef SKIP_ASM
-extern char cOVState_vtbl[];
-
 /**
  * Destroys the top-times overlay state; it owns nothing of its own, so its cOVState and cUIState parts do the work and
  * free it when asked.
@@ -3667,8 +3634,6 @@ void cOVState_PAUSE_ONLINE_ERROR::onMenuGainFocus(cUIGroup*) {
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_16cOVState_PROFILE);
 #ifdef SKIP_ASM
-extern char cOVState_PROFILE_vtbl[];
-
 /**
  * Destroys the in-game profile save overlay; it owns nothing of its own, so its cFEMemCard part does the work and frees
  * it when asked.
@@ -3818,8 +3783,6 @@ cOVState_CHALLENGE_PREEVENT::cOVState_CHALLENGE_PREEVENT(cUIEngine* engine, tOVS
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_19cOVState_SAVEREPLAY);
 #ifdef SKIP_ASM
-extern char cOVState_SAVEREPLAY_vtbl[];
-
 /**
  * Destroys the in-game save-replay overlay; it owns nothing of its own, so its cFEMemCard part does the work and frees
  * it when asked.
@@ -3847,8 +3810,6 @@ cOVState_SAVEREPLAY::cOVState_SAVEREPLAY() : cFEMemCard(0, 0)
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_20cOVState_SAVEOPTIONS);
 #ifdef SKIP_ASM
-extern char cOVState_SAVEOPTIONS_vtbl[];
-
 /**
  * Destroys the in-game save-records (settings) overlay; it owns nothing of its own, so its cFEMemCard part does the
  * work and frees it when asked.
@@ -3908,7 +3869,6 @@ cOVStateRewardsList::cOVStateRewardsList(cUIEngine* engine, tOVStateEnum overlay
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_19cOVStateRewardsList);
 #ifdef SKIP_ASM
-extern char cOVState_vtbl[];
 /**
  * Destroys the rewards-list overlay state; it owns nothing of its own, so its cOVState and cUIState parts do the work
  * and free it when asked.
@@ -3921,7 +3881,6 @@ cOVStateRewardsList::~cOVStateRewardsList()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_16cOVState_REWARDS);
 #ifdef SKIP_ASM
-extern char cOVState_vtbl[];
 /**
  * Destroys the rewards overlay state; it owns nothing of its own, so its cOVState and cUIState parts do the work and
  * free it when asked.
@@ -3952,8 +3911,6 @@ cOVState_REWARDS::cOVState_REWARDS(cUIEngine* engine, tOVStateEnum overlayId) : 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_17cOVState_AUTOSAVE);
 #ifdef SKIP_ASM
-extern char cOVState_AUTOSAVE_vtbl[];
-
 /**
  * Destroys the in-game autosave overlay; it owns nothing of its own, so its cFEMemCard part does the work and frees it
  * when asked.

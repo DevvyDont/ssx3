@@ -150,7 +150,6 @@ typedef char check_Ctx_BF98_top[
 #endif /* RETAIL_VTABLES */
 extern Ctx_BF98* GrMan_seg_1DCD10 __asm__("GrMan");
 extern char cFogParticleMan_mSortKey[];
-struct Obj_BF98 { int n; char* vt; };
 
 static inline void Push_BF98() {
     Ctx_BF98* ctx = GrMan_seg_1DCD10;
@@ -365,12 +364,6 @@ struct sObj_C190 {
     sV3_C190 max;                   // 0x74
 };
 
-
-struct sOut_C190 {
-    int count;
-    int pad[3];
-    tFogSprite e[1];              // 0x10
-};
 
 struct sKey_C190 {
     int idx;
@@ -597,11 +590,6 @@ struct sGfx_C7B0 {
     sRing_C7B0* ring;
     char pad_0x18F4[0x5A00 - 0x18F4];
     unsigned int bufAddr;
-};
-struct sList_C7B0 {
-    int count;
-    int pad[3];
-    tFogSprite v[1];
 };
 struct sSort_C7B0 { int idx; int key; };
 

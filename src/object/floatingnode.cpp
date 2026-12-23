@@ -14,7 +14,6 @@
 #include "ai/rider.h"
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void cInstanceNode_getBoundBoxInfo(void* self, void* out);
 
 
 //100%
@@ -55,7 +54,6 @@ void cFloatingNode::purgeInfo()
 //100%
 INCLUDE_ASM("object/floatingnode", cFloatingNode_updateOverlapSystem);
 #ifdef SKIP_ASM
-struct sBox_F048;
 extern "C" void* cObjectInterface_getNash();
 extern "C" void nash_Nash_movenode(void* world, int type, void* id, tBoundBox* box, tBoundBox* old);
 extern "C" void cMoveNode_updateOverlapSystem(void* self);
@@ -155,17 +153,6 @@ struct sVec4_F120 {
 
 
 
-
-struct sFloatingNode_F120 {
-    char pad0[0x12];
-    unsigned short flags;   // 0x12
-    char pad14[0x18 - 0x14];
-    char* info;             // 0x18
-    char pad1C[0x2C - 0x1C];
-    float k;                // 0x2C
-    char pad30[0x50 - 0x30];
-    float pos1;             // 0x50
-};
 
 static inline t4Vector Row_F120(const t4Matrix* m, int k)
 {
@@ -303,23 +290,6 @@ static inline t4Vector vu0MtxMul_F600(const t4Vector* m, const t4Vector* v)
     return r;
 #endif /* EE_INLINE_ASM */
 }
-
-struct sFlVE_F600 {
-    short delta;
-    short index;
-    t4Vector* (*fn)(void*);
-};
-
-struct sFloat_F600 {
-    char pad_0x00[0xC];
-    sFlVE_F600* vt;     // 0x0C
-    char pad_0x10[0x34];
-    float f44;
-    char pad_0x48[0x18];
-    float f60;
-    char pad_0x64[0xC];
-    float f70;
-};
 
 /**
  * Adds a push at a hit point to a floating object's bob and tilt inputs for the next update.
@@ -541,30 +511,6 @@ INCLUDE_ASM("object/floatingnode", cFloatingNode_updateNode);
 #ifdef SKIP_ASM
 
 
-struct sFloatingNode_34F930 {
-    char pad0[0x12];
-    unsigned short flags;           // 0x12
-    char pad14[0x2C - 0x14];
-    float k;            // 0x2C
-    float damp;         // 0x30
-    float gain;         // 0x34
-    float k2;           // 0x38
-    float damp2;        // 0x3C
-    float gain2;        // 0x40
-    float in1;          // 0x44
-    float vel1;         // 0x48
-    float rest1;        // 0x4C
-    float pos1;         // 0x50
-    float pos2;         // 0x54
-    float pad58;
-    float vel2;         // 0x5C
-    float in2;          // 0x60
-    float pos3;         // 0x64
-    float pad68;
-    float vel3;         // 0x6C
-    float in3;          // 0x70
-};
-
 /**
  * Steps a floating object's springs by one frame: the bob height and the two tilt angles.
  *
@@ -603,12 +549,6 @@ bool cFloatingNode::updateNode()
 //100%
 INCLUDE_ASM("object/floatingnode", cFloatingNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct sFloatingVEntryFA88 {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
 extern "C" void cMoveNode_writeToReplayFrame(void* self, void* stream);
 
 /**

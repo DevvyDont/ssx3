@@ -553,7 +553,6 @@ void* cBEAggressionInterface_getThis();
 extern "C" void cBEAggressionInterface_regressAggression(void* p);
 extern "C" void cBXLoadIndicator_Hide(void* hud, int a);
 extern "C" void cOVStateManager_triggerFinishOverlay();
-extern "C" void cGameState_gotoNextState(cGameState* self);
 extern "C" int cSSXScriptEngine_ReadyNISList(void* self, int i);
 extern "C" void cSSXScriptEngine_ResetNISList(void* self, int i);
 extern "C" int cSSXScriptEngine_GetNISListState(void* self, int i);
@@ -676,11 +675,6 @@ void cGFFinishlineState::update()
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cGFFinishlineState_loseFocus);
 #ifdef SKIP_ASM
-struct sLoadScreen00234008 {
-    int state;
-    int pad4[3];
-    int mode;
-};
 void cChaseCameraController_switchCamera_EndPostRace_v(void* self) __asm__("cChaseCameraController_switchCamera_EndPostRace__FPv");
 extern "C" int cSSXScriptEngine_PlayNISList(void* self, int i, int a, int b);
 
@@ -861,7 +855,6 @@ extern "C" int cSSXScriptEngine_GetNISListState(void* snd, int a1);
 extern "C" int cSSXScriptEngine_PlayNISList(void* snd, int a1, int a2, int a3);
 extern "C" int cSSXScriptEngine_GetNISListScriptCategory(void* snd, int a1, int a2);
 extern "C" void cGFEventStartState_ReadyEvent(cGFEventStartState* self);
-extern "C" void cGameState_gotoNextState(cGameState* self);
 extern "C" void cAI_prepareToPurgeComputerRiders(void* o);
 extern "C" void cAI_prepareToPurgeComputerActors(void* o);
 extern "C" void cAI_initAIRiders(void* o);
@@ -998,7 +991,6 @@ extern "C" void cAI_setAIState(void*, int);
 void* cBEAggressionInterface_getThis();
 extern "C" void cSSXScriptEngine_ResetNISList(void* self, int i);
 extern "C" void cAI_initAIRiders(void* p);
-void cAI_resolveRace(void* p) __asm__("cAI_resolveRace__FPv");
 extern "C" void cAI_initFreeride(void* p);
 extern "C" void cReplay_startRace(void* p);
 extern "C" void cAI_setRaceRankType(void* p, int a);

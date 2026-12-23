@@ -301,12 +301,6 @@ INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_setupCameraName);
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cUIState_showObjSafe(void* self, char* name);
-extern "C" void cUIState_hideObjSafe(void* self, char* name);
-extern "C" void cOVState_onUpdate(cOVState* self);
-extern "C" void cReplay_updateCameraSelect(void* p);
-extern "C" void cOVState_REPLAY_setupCameraName(cOVState_REPLAY* self);
-extern "C" void cOVState_REPLAY_setupTicker(cOVState_REPLAY* self);
 
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 struct cUIText;

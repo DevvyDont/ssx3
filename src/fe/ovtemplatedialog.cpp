@@ -240,7 +240,6 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_triggerOverlay);
 // PORT: cMemMan_alloc bound as operator new so gcc treats it as malloc-like.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cUIStateStack_getCurrentState(void* stack);
 extern "C" void* cUIState_cUIState(void* self, void* mgr);
 extern "C" void* cOVState_SAVEREPLAY_cOVState_SAVEREPLAY(void* self, void* mgr, int type);
 extern "C" void* cOVState_SAVEOPTIONS_cOVState_SAVEOPTIONS(void* self, void* mgr, int type);
@@ -1606,7 +1605,6 @@ extern "C" void cOVStateManager_triggerFinishOverlay(void)
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_gotoNextOverlay);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-void cReplay_stopAutoReplay(void* self) __asm__("cReplay_stopAutoReplay__FPv");
 extern "C" void cGame_setState(void* self, int a, int b, int refresh);
 extern "C" void cGameComm_localDisconnected(void* self, int a1);
 extern "C" void cGame_exit(void* game, int a);
@@ -1924,17 +1922,6 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Dialog_onCreateScreen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-struct sVE_DlgCreate {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-struct sObj_DlgCreate {
-    int pad[2];
-    sVE_DlgCreate* vt;
-};
-
 /**
  * Creates the yes/no dialog overlay ("87yndialog") and sets its question for the dialog kind (+0x9C).
  *
@@ -2065,8 +2052,6 @@ extern "C" void* cOVState_AUTOSAVE_cOVState_AUTOSAVE(void* self, void* a1, int a
 extern "C" void* cOVState_PROFILE_cOVState_PROFILE(void* self, void* a1, int a2, int a3);
 extern "C" void cWScriptMan_quitLocalMission(void* self);
 extern "C" void cAI_initFreeride(void* self);
-extern "C" void cRider_putAtStartpoint(void* self, int a1, int a2);
-extern "C" void cRider_cleanupAfterPutAt(void* self, int notify);
 extern "C" void cGame_partialRestart(void* self);
 void cGameModeMan_restorePreviousHeat(void* self) __asm__("cGameModeMan_restorePreviousHeat__FPv");
 extern "C" void cGameComm_localDisconnected(void* self, int a1);
@@ -2080,7 +2065,6 @@ extern int cBENewRaceInterface_mNextLocation;
 extern int cBENewRaceInterface_bIsBamLocation;
 
 // Same vtable entry; the void/int return only changes v0/v1 choice around the call.
-struct sVV_D5A8 { short delta; short index; void (*fn)(void*); };
 static inline char* Game_D5A8() { return ((char*)(SSXApp)->Game); }
 
 static inline void Play_20D5A8(char* self)
@@ -2270,8 +2254,6 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVState_QUIT_onUpdate);
 #ifdef SKIP_ASM
 struct cUIScreen;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label)
-    __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cOVState_onUpdate(void* self);
 extern "C" void cUIStateStack_pop(void* self, int a1);

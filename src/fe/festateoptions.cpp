@@ -442,13 +442,6 @@ static inline void* find_188F28(cFEStateOptionsGame* self, char** names, int i)
     return cUIScreen_getObjectByHashName(((char*)self->mpScreen), GetHashValue32(names[((signed char*)&self->mLanguageSlot)[i]]));
 }
 
-static inline void setText_188F28(cFEStateOptionsGame* self, char** names, int i, char** ids)
-{
-    cUIText* t = (cUIText*)find_188F28(self, names, i);
-    if (t != 0)
-        t->setUnicodeStringByID(GetHashValue32(ids[i]));
-}
-
 /**
  * Creates the game options screen ("19game_opt") and fills its option rows.
  *
@@ -1026,7 +1019,6 @@ extern "C" void cSSXAudio_SetSFXVolume(void* snd, int v);
 extern "C" void cSSXAudio_ApplySpeechVolume(void* snd, int v);
 extern "C" void cSSXAudio_SetDJSpeech(void* snd, int v);
 extern "C" void cSSXAudio_SetArcadeSFX(void* snd, int v);
-extern "C" void cFEStateOptionsSound_updateWidget(cFEStateOptionsSound* self);
 extern int cFEStateOptions_soundChangedFlag;
 
 struct sSndCfg_18A3D8 {
@@ -1159,7 +1151,6 @@ extern "C" void cUIState_cUIState1(void* self, void* engine, void* owner);
 extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 extern "C" void cUIStateStack_push(void* list, void* item);
 extern "C" int cUIListBox_getCurrentEntryData(void* self);
-extern "C" void cFEStateOptionsSound_setSoundMode(cFEStateOptionsSound* self, unsigned int mode);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_ApplyMusicVolume(void* snd, int v);
 extern "C" void cSSXAudio_SetSFXVolume(void* snd, int v);
@@ -1595,7 +1586,6 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cBEOptionInterface_defaultHUD(void* self);
-extern "C" void cFEStateOptionsHUD_updateWidget(cFEStateOptionsHUD* self);
 
 /**
  * Handles the HUD options screen's reset popup: on acceptance it restores the default HUD options.
@@ -1879,8 +1869,6 @@ void cFEStateOptionsController::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsController_onDestroyScreen);
 #ifdef SKIP_ASM
-extern "C" void cFEStateOptionsController_vibratePad(cFEStateOptionsController* self, int idx, float x, float y);
-
 /**
  * Sets both controllers' output channels to zero, then destroys the controller-options state's screens.
  *
@@ -1905,39 +1893,9 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cBENewPlayerInterface_defaultCtrl(void* self);
-extern "C" void cFEStateOptionsController_updateWidget(cFEStateOptionsController* self);
-extern "C" void cFEStateOptionsController_vibratePad(cFEStateOptionsController* self, int idx, float x, float y);
 extern int cFEStateOptions_controllerChangedFlag;
 
 static inline int Is_0018C910(int id, char* s) { return id == GetHashValue32(s); }
-
-class cUIObj_18C910 {
-public:
-    int pad[2];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual int getData(int a);
-};
 
 /**
  * Handles the controller options screen's popups: stops both pads' vibration when one opens and restores the default
@@ -1991,7 +1949,6 @@ extern "C" void cBENewPlayerInterface_setUseDualShock(void* self, int index, int
 extern "C" void cBENewPlayerInterface_setControllerMapping(void* self, int index, int value);
 extern "C" int cBENewPlayerInterface_getUseDualShock(void* iface, int a1);
 extern "C" void cFEStateOptionsController_displayPadConfig(cFEStateOptionsController* self, int on);
-extern "C" void cFEStateOptionsController_vibratePad(cFEStateOptionsController* self, int idx, float x, float y);
 extern void* cFEPopupOptionReset_vtbl[];
 extern int cFEStateOptions_controllerChangedFlag;
 
@@ -2155,7 +2112,6 @@ extern "C" int cBENewPlayerInterface_getUseDualShock(void* iface, int a1);
 extern "C" int cBENewPlayerInterface_getControllerMapping(void* iface, int a1);
 extern "C" int cUIListBox_getEntryByData(void* self, int key, unsigned char* out);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
-extern "C" void cFEStateOptionsController_displayPadConfig(cFEStateOptionsController* self, int on);
 
 /**
  * Sets the controller options lists from the current player settings.
@@ -2238,7 +2194,6 @@ void cFEStateOptionsController::displayPadConfig(int on)
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsController_onUpdate);
 #ifdef SKIP_ASM
 extern "C" void* cUIState_onUpdate(void* self);
-extern "C" void cFEStateOptionsController_vibratePad(cFEStateOptionsController* self, int idx, float x, float y);
 
 /**
  * Runs the base cUIState_onUpdate() and counts down each pad's test vibration, stopping it when its timer runs out.

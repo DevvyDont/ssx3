@@ -777,10 +777,6 @@ void cGameState::onWidgetEvent(cUIThing*, unsigned int)
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_11cGFEndState);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameState_vtbl[];
-
 /**
  * Destroys the end game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl and frees
  * the object when asked.
@@ -810,10 +806,6 @@ cGFEndState::cGFEndState()
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_15cGFEndWaitState);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameState_vtbl[];
-
 /**
  * Destroys the end-wait game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl and
  * frees the object when asked.
@@ -829,10 +821,6 @@ cGFEndWaitState::~cGFEndWaitState()
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_18cGFFinishlineState);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameState_vtbl[];
-
 /**
  * Destroys the finish-line game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl
  * and frees the object when asked.
@@ -848,10 +836,6 @@ cGFFinishlineState::~cGFFinishlineState()
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_21cGFTransportWaitState);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameState_vtbl[];
-
 /**
  * Destroys the transport-wait game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable
  * cGameState_vtbl and frees the object when asked.
@@ -880,10 +864,6 @@ cGFTransportWaitState::cGFTransportWaitState()
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_18cGFEventStartState);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameState_vtbl[];
-
 /**
  * Destroys a cGFEventStartState game-flow state: restores the base game-state vtable (cGameState_vtbl), then frees
  * the object when asked to.
@@ -896,10 +876,6 @@ cGFEventStartState::~cGFEventStartState()
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_12cGFGateState);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameState_vtbl[];
-
 /**
  * Destroys a cGFGateState game-flow state: restores the base game-state vtable (cGameState_vtbl), then frees the
  * object when asked to.
@@ -926,10 +902,6 @@ cGFGateState::cGFGateState()
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_14cGFRidingState);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameState_vtbl[];
-
 /**
  * Destroys the riding game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl and
  * frees the object when asked.
@@ -958,10 +930,6 @@ cGFRidingState::cGFRidingState()
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_18cGFTrackStartState);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameState_vtbl[];
-
 /**
  * Destroys a cGFTrackStartState game-flow state: restores the base game-state vtable (cGameState_vtbl), then frees
  * the object when asked to.
@@ -974,10 +942,6 @@ cGFTrackStartState::~cGFTrackStartState()
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_16cGFNextHeatState);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameState_vtbl[];
-
 /**
  * Destroys a cGFNextHeatState game-flow state: restores the base game-state vtable (cGameState_vtbl), then frees
  * the object when asked to.
@@ -1006,10 +970,6 @@ cGFNextHeatState::cGFNextHeatState()
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_23cGFSessionTeleportState);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameState_vtbl[];
-
 /**
  * Destroys a cGFSessionTeleportState game-flow state: restores the base game-state vtable (cGameState_vtbl), then
  * frees the object when asked to.
@@ -1036,10 +996,6 @@ cGFSessionTeleportState::cGFSessionTeleportState()
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_18cGFUserSelectState);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameState_vtbl[];
-
 /**
  * Destroys a cGFUserSelectState game-flow state: restores the base game-state vtable (cGameState_vtbl), then frees
  * the object when asked to.
@@ -1066,10 +1022,6 @@ void cGFUserSelectState::setNextLocation(int location)
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_19cGFSectionLoadState);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameState_vtbl[];
-
 /**
  * Destroys the section-load game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl
  * and frees the object when asked.
@@ -1084,10 +1036,6 @@ cGFSectionLoadState::~cGFSectionLoadState()
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_16cGFPreEventState);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameState_vtbl[];
-
 /**
  * Destroys the pre-event game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl and
  * frees the object when asked.
@@ -1116,10 +1064,6 @@ cGFPreEventState::cGFPreEventState()
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_17cGFPostEventState);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameState_vtbl[];
-
 /**
  * Destroys the post-event game-flow state: resets the vtable pointer (+0xC) to the base game-state vtable cGameState_vtbl
  * and frees the object when asked.
@@ -1148,10 +1092,6 @@ cGFPostEventState::cGFPostEventState()
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_14cGFPodiumState);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameState_vtbl[];
-
 /**
  * Destroys a cGFPodiumState game-flow state: restores the base game-state vtable (cGameState_vtbl), then frees the
  * object when asked to.
@@ -1178,10 +1118,6 @@ cGFPodiumState::cGFPodiumState()
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_19cGFReplayStartState);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
-extern char cGameState_vtbl[];
-
 /**
  * Destroys a cGFReplayStartState game-flow state: restores the base game-state vtable (cGameState_vtbl), then
  * frees the object when asked to.
@@ -2501,8 +2437,6 @@ bool cGame::updateStreamFocus()
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_23cAIVisualEffectsObjNode);
 #ifdef SKIP_ASM
-extern void* cAIVisualEffectsObjNode_vtbl[];
-
 /**
  * Destroys the AI visual-effects object node: deletes the cAIVisualEffectsMan it owns (AIVisualEffectsMan, through its
  * virtual destructor: slot 1, vptr at +0x4, flags 3) when there is one; the cObjNode part does the rest and frees it
@@ -2681,7 +2615,6 @@ extern int cPauseState_FlagsTable[];
 
 
 extern "C" tMissionMenuQueueEntry* tMissionMenuQueue_getEntry(tMissionMenuQueue* self);
-extern "C" tMissionMenuQueueEntry* tMissionMenuQueue_getNextEntry(tMissionMenuQueue* self);
 
 
 struct sStateStack_4B48 {
@@ -3145,9 +3078,6 @@ int cFEStateProgressive::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsign
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_14cGameLoadState);
 #ifdef SKIP_ASM
-extern void* cGameLoadState_vtbl[];
-extern "C" void* cUIState__cUIState(void* self) __asm__("_$_8cUIState");
-
 /**
  * Destroys the match / event loading state; it owns nothing of its own, so its cUIState part does the work and frees it
  * when asked.
@@ -3261,9 +3191,6 @@ void cGameLoadState::onWidgetCreate(cUIThing* widget)
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_22cGameLoadStateOutLodge);
 #ifdef SKIP_ASM
-extern void* cGameLoadStateOutLodge_vtbl[];
-extern "C" void* cUIState__cUIState(void* self) __asm__("_$_8cUIState");
-
 /**
  * Destroys the leaving-the-lodge loading state; it owns nothing of its own, so its cUIState part does the work and
  * frees it when asked.
@@ -3336,9 +3263,6 @@ bool cGameLoadStateOutLodge::onGainTransition(int)
 //100%
 INCLUDE_ASM("main/ssxappdtor", _$_21cGameLoadStateConquer);
 #ifdef SKIP_ASM
-extern void* cGameLoadStateConquer_vtbl[];
-extern "C" void* cUIState__cUIState(void* self) __asm__("_$_8cUIState");
-
 /**
  * Destroys the controller-layout loading state; it owns nothing of its own, so its cUIState part does the work and
  * frees it when asked.

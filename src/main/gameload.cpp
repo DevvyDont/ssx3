@@ -743,28 +743,17 @@ extern "C" void cCameraTriggerMan_cleanupOnExit(void* self);
 extern "C" void cCameraTriggerMan_purge(void* self);
 extern "C" void cFEAsyncManager_FlushFEAsyncTextures(void* p);
 extern "C" void cSSXScriptEngine_ForceEndScriptsAll(void* p);
-extern "C" void _$_10cInputSync(void* p, int flags);
 extern "C" void cCutSceneTransitionMan_ForceToRegularMode(void* p);
 void cSurfPropCache_purge(void* p) __asm__("cSurfPropCache_purge__FPv");
 void operator_delete(int* p);
 extern "C" void cPathSys_purgePaths(void* p);
 extern "C" void cBXNash_purgeTheAIFwdDiffCache(void* p);
-extern "C" void _$_8cMenuSys(void* p, int flags);
 extern "C" void cBucketMan_mergeBucket(void* mgr, int a);
 extern "C" void cBucketMan_purge(void* mgr);
-extern "C" void _$_11cCrowdMan2d(void* p, int flags);
-extern "C" void _$_11cCrowdMan3d(void* p, int flags);
-extern "C" void _$_17cMultiParticleMan(void* p, int flags);
-extern "C" void _$_12cInstanceMan(void* p, int flags);
 extern "C" void cRenderStateMan_purge(void);
-extern "C" void _$_11cSectionMan(void* p, int flags);
 extern "C" void cFXLoader__cFXLoader(void* p, int flags);
-extern "C" void _$_14cWorldLightMan(void* p, int flags);
-extern "C" void _$_13cOcclusionMan(void* p, int flags);
-extern "C" void _$_5cFont(void* p, int flags);
 extern "C" void cGraphicsMan_PurgeTextures(void* p);
 extern "C" void cIrradianceDataBase_Purge(void* p);
-extern "C" void _$_11cWorldSound(void* p, int flags);
 extern "C" void cWorldTriggerManager_Reset(void* a);
 extern "C" void cSSXAudio_InGameDeInit(void* p);
 extern "C" void cSSXAudio_InGamePurge(void* p);
@@ -777,33 +766,7 @@ extern char cIrradianceDataBase_TheDataBase[];
 // The unit declares gBucketMan later as sGp2898 (8 bytes); bind a small-data alias here.
 extern char gBucketMan_gl __asm__("gBucketMan");
 
-// g++ 2.95 vtable entry: this-adjust, index, function.
-struct sVEnt_FA98 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-struct sVEnt1_FA98 {
-    short delta;
-    short index;
-    void (*fn)(void*, void*);
-};
-
-
-// 0xAC-byte record copied out of each rider before the game is torn down.
-struct sRec_FA98 {
-    int w[43];
-};
-
 // Results block saved across the game teardown (the unit declares it later as int[]).
-struct sGameRes_FA98 {
-    int active;
-    int ready;
-    int which;
-    char pad[0x330 - 0xC];
-    sRec_FA98 rec[2];
-};
 
 // Pointer array member with an inline indexer.
 struct sPtrArr_FA98 {
@@ -1057,9 +1020,7 @@ void cGame::partialRestart()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("main/gameload", cGame_restart);
 #ifdef SKIP_ASM
-extern "C" void cGame_partialRestart(cGame* self);
 extern "C" void cGameModeMan_restartHeat(void* gm);
-extern "C" void cGame_setState(cGame* self, int a, int b, int refresh);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
 extern "C" void cSSXAudio_RestartEvent(void* mgr);
 
@@ -1167,12 +1128,6 @@ INCLUDE_ASM("main/gameload", cGame_loadWScriptManSection);
 
 
 
-struct sWorldCache_0430 {
-    int f0;
-    cWScriptCache* scripts;
-};
-
-
 static inline bool isSectionLoaded_0430(cWScriptCache* c, int sectionId)
 {
     return (c->mpCache)[sectionId].mState >= 2 && ((void*)(c->mpCache)[sectionId].mpScriptHeader) != 0;
@@ -1198,7 +1153,6 @@ void cGame::loadWScriptManSection(int sectionId)
 //100%
 INCLUDE_ASM("main/gameload", cGame_exit);
 #ifdef SKIP_ASM
-struct cAppMan;
 extern "C" void cGameComm_gameExit(void* p);
 extern "C" void cVoipMan_disconnect(void* p);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -1356,7 +1310,6 @@ extern "C" void cGameComm_update(void* p);
 extern "C" void cSSXScriptEngine_UpdateLoad(void* p);
 extern "C" int cGameViewMan_isStreamReady(void* p);
 extern "C" void cGameViewMan_updateAll(void* p);
-extern "C" void cGame_updateState(cGame* self);
 extern "C" void cGameViewMan_updateStreamFocus(void* p);
 extern "C" void cWorldCache_flushInActivePages(void* p);
 extern "C" void cInputSync_preupdate(void* p);
@@ -1413,12 +1366,6 @@ static inline int inRace_2306B8(int s)
         return 1;
     }
     return 0;
-}
-
-static inline int hasEvents_2306B8(char* vlist)
-{
-    tMissionMenuQueue* list = (tMissionMenuQueue*)vlist;
-    return list->Current != list->Next;
 }
 
 static inline int paused_2306B8(void)
@@ -1938,8 +1885,6 @@ void cGame::updateState()
 //100%
 INCLUDE_ASM("main/gameload", cGame_setState);
 #ifdef SKIP_ASM
-extern "C" void cGame_updateState(cGame* self);
-
 /**
  * Requests a change of game-flow state, optionally switching at once.
  *

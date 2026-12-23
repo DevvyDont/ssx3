@@ -10,16 +10,12 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 
-void* operator_new(unsigned int size);
-
-
 //100%
 INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_Init__FP9cAsyncSysUi);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); unit declares 1 arg
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
-void cAsyncSys_ASYNCSYS_Init(cAsyncSys* self, unsigned int x, int flags) __asm__("cAsyncSys_ASYNCSYS_Init__FP9cAsyncSysUi");
 /**
  * Allocates the async system's buffer.
  *
@@ -208,7 +204,6 @@ void cAsyncSys::ASYNCSYS_StartLoad()
 INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_QueueLoad);
 #ifdef SKIP_ASM
 extern "C" char* strcpy(char* dst, const char* src);
-extern "C" void cAsyncSys_ASYNCSYS_StartLoad(cAsyncSys* self);
 
 /**
  * Queues a sound-bank file for asynchronous loading and starts it when the system is idle.
@@ -277,7 +272,6 @@ INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_Cancel);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cAsyncSys_DoCancel(void* self, int a);
-extern "C" void cAsyncSys_ASYNCSYS_StartLoad(cAsyncSys* self);
 
 
 static inline int IsEmpty_UserHandle(cAsyncSys* s)
@@ -451,7 +445,6 @@ extern "C" int SNDbankheadercopy(void* destMem, int bankHandle);
 extern "C" int ASYNCFILE_getstatus(int handle);
 extern "C" void MEM_copy(void* dst, void* src, int n);
 extern "C" int ASYNCFILE_release(int handle, void** buf, int* size);
-extern "C" void cAsyncSys_ASYNCSYS_StartLoad(cAsyncSys* self);
 
 // The owner's slot 3 (OnAsyncMainMemAlloc: user handle, size, flags; returns the memory) and slot 5 (OnEndAsyncLoad:
 // user handle, bank handle, end state, file name, memory, size).
@@ -1010,7 +1003,6 @@ cBankInstance::cBankInstance()
 //100%
 INCLUDE_ASM("sound/asyncsys", _$_13cBankInstance);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 extern "C" void cBankInstance_Unload(cBankInstance* self);
 extern "C" void cBankInstance_UnshareBank(void* self);
 extern "C" void cBankInstance_DeallocMem(void* self);
@@ -1048,8 +1040,6 @@ extern "C" void cBankInstance__cBankInstance(cBankInstance* self, int flags)
 //100%
 INCLUDE_ASM("sound/asyncsys", cBankInstance_SharedUnload);
 #ifdef SKIP_ASM
-extern "C" void cBankInstance_Unload(cBankInstance* self);
-
 /**
  * Unloads every other instance sharing this bank: walks the share ring through +0x18 (On Tour mpNext) back to this
  * instance and runs cBankInstance_Unload on each.
@@ -1073,8 +1063,6 @@ extern "C" char* strcpy(char* dst, const char* src);
 extern "C" void* FILE_loadsizez(const char* name, int* size, int align);
 extern "C" void* MEM_free(void* self);
 extern "C" void* MEM_alloc(void* a0, int a1, int a2);
-extern "C" void cBankInstance_SharedUnload(cBankInstance* self);
-extern "C" void cBankInstance_Unload(cBankInstance* self);
 extern "C" int SNDbankadd(int* out, void* bank);
 extern "C" int SNDbankheadersize(int id);
 extern "C" int SNDbankheadercopy(void* destMem, int bankHandle);

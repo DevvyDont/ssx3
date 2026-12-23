@@ -141,12 +141,6 @@ void cAnimFrame::init()
 //100%
 INCLUDE_ASM("object/instanceman", cAnimFrame_writeToReplayFrame);
 #ifdef SKIP_ASM
-class cInstSink {
-public:
-    virtual void write(void *p, int n);
-    virtual void read(void *p, int n);
-};
-
 /**
  * Writes an animation frame's 0x40-byte value block to a replay stream (stream vtable entry 1).
  *
@@ -957,8 +951,6 @@ cMeshAnimNode::cMeshAnimNode(int bucket, cBxReplayFrame* stream) : cInstanceNode
 }
 #endif
 
-extern void* cMeshAnimNode_vtbl[];
-
 //100%
 INCLUDE_ASM("object/instanceman", _$_13cMeshAnimNode);
 #ifdef SKIP_ASM
@@ -1244,9 +1236,6 @@ struct t4MatrixCtor : public t4Matrix {
 struct sCacheType_352810 {
     unsigned int* entries;  // +0x4 + type * 8
     unsigned int count;     // +0x8 + type * 8
-};
-struct cWorld_352810 {
-    cWorldCache* cache;          // 0x0
 };
 
 static inline bool tableValid_352810(cWorldCacheTable* t, int type, unsigned int uid)

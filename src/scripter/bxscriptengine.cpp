@@ -58,7 +58,6 @@ void cBXScriptEngine::SetupBXEngine(int scriptDatabaseSize, int maxUniqueAnimPla
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_PurgeBXEngine);
 #ifdef SKIP_ASM
 extern "C" void cScriptDatabaseObject_RemoveObjectAll(void* self);
-extern "C" void _$_6cInSeq(void* obj, int flags);
 void cMemMan_free(void*);
 
 /**

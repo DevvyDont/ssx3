@@ -182,7 +182,6 @@ int cFEStateTrophyRoom::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigne
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateTrophyRoom_onWidgetEvent);
 #ifdef SKIP_ASM
 extern "C" void cUIStateStack_push(void* list, void* item);
-extern "C" void cFEStateTrophyRoom_updateBigArt(cFEStateTrophyRoom* self, int index);
 extern "C" void cFEStateTrophyRoom_updateStats(cFEStateTrophyRoom* self, int index);
 
 /**
@@ -338,16 +337,6 @@ extern "C" const tTrophyInfo* cBERewardInterface_getTrophy(void* self, int a1, i
 extern "C" const tMedalInfo* cBERewardInterface_getMedal(void* self, int a1, int a2);
 extern "C" int cFEBoltFileManager_requestFile(void* self, int bank, const char* name, int a3, int a4, int a5);
 
-struct sTrophyRoom_4918 {
-    char pad[0x50];
-    int bank;
-    int f54;
-    int f58;
-    int count;
-    char pad60[0x14];
-    int ids[5];
-};
-
 /**
  * Requests the trophy room's five images from the FE file cache.
  *
@@ -379,7 +368,6 @@ INCLUDE_ASM("fe/festatetrophyroom", cFEStateTrophyRoom_updateTexturesLoad);
 extern "C" bool cFEBoltFileManager_isFileLoaded(void* self, int bank, int i);
 extern "C" char* cFEBoltFileManager_getFileDataValue(void* self, int bank, int i);
 extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
-extern "C" void cFEStateTrophyRoom_updateBigArt(cFEStateTrophyRoom* self, int index);
 
 
 /**
@@ -417,13 +405,6 @@ void cFEStateTrophyRoom::updateTexturesLoad()
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateTrophyRoom_purgeTextures);
 #ifdef SKIP_ASM
 extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
-struct sSelf001D4B20 {
-    char pad[0x50];
-    int bank;
-    char pad54[0xC];
-    int textureId[5];   // 0x60: GrMan texture ids
-    int fileSlot[5];    // 0x74: pending file-cache slots (-1 once loaded)
-};
 
 /**
  * Releases the trophy room's five images.
@@ -625,7 +606,6 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" int cBERewardInterface_getTotalNumRewards(void* iface, int index);
 extern "C" int cBERewardInterface_getNumOwnedRewards(void* iface, int rider, int a, int index);
@@ -691,7 +671,6 @@ INCLUDE_ASM("fe/festatetrophyroom", cFEStateRelogin_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 
 /**
  * Fills in the relogin screen's text: the widget named "TextReconnecting" (hash at +0x38) gets the localised
@@ -872,8 +851,6 @@ cFEMemCard::cFEMemCard(cUIEngine* engine, int iType) : cOVState(engine, kOVSTATE
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", _$_10cFEMemCard);
 #ifdef SKIP_ASM
-extern void* cFEMemCard_vtbl[];
-
 /**
  * Destroys a memory-card screen: clears the live-screen pointer cFEMemCard_mInstance; its cOVState and cUIState parts
  * do the rest and free it when asked. The destructors of every memory-card screen (cFEStateMemCard,

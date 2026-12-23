@@ -357,16 +357,6 @@ extern "C" void* cReplayFramePtr_readReplayInstance1(cBxReplayFrame* stream, voi
 //100%
 INCLUDE_ASM("replay/frameptr", cReplayFramePtr_writeReplayInstance);
 #ifdef SKIP_ASM
-struct sFpSerVEntry {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
-struct sFpSerObj {
-    sFpSerVEntry* vt;
-};
-
 /**
  * Writes the 4-byte id of instance record @p obj (its word at +0x78) to the frame, or 0xFFFFFFFF when @p obj is null.
  *
@@ -486,8 +476,6 @@ void cReplay::setCurrentReplayCamera()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplay_setupReplayCameras);
 #ifdef SKIP_ASM
-extern "C" void cReplay_setCurrentReplayCamera(cReplay* self);
-
 /**
  * Puts the cameras into replay mode: the camera triggers' replay set (cCameraTriggerMan_setReplayTriggers, setReplayTriggers), then the
  * current replay camera.
@@ -750,10 +738,6 @@ void cReplay::reset()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplay_purge);
 #ifdef SKIP_ASM
-void cReplayFrameList_reset(void* self) __asm__("cReplayFrameList_reset__FPv");
-
-
-
 /**
  * Frees the data block of each of the MaxFrames frames and empties FrameList and FreeFrameList.
  */
@@ -1027,9 +1011,6 @@ void cReplay::setReplayPadNum(int val)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/frameptr", cReplay_startReplay);
 #ifdef SKIP_ASM
-extern "C" void cReplay_setupReplayCameras(cReplay* self);
-extern "C" void cReplay_setupInstantReplayCameras(cReplay* self);
-extern "C" void cReplay_pushReplaySaveFrame(cReplay* self);
 extern "C" void cReplay_rewind(void* self, void* a1);
 extern "C" void cReplay_stepFrame(void* self, int a1);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
@@ -1077,8 +1058,6 @@ void cReplay::startReplay(void* frame, int instantReplay, int autoReplay)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/frameptr", cReplay_stopReplay);
 #ifdef SKIP_ASM
-extern "C" void cReplay_setupGameCamerasOnExitReplay(cReplay* self);
-extern "C" void cReplay_popReplaySaveFrame(cReplay* self);
 extern "C" void cReplay_cancelMarkInstantReplay(void* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_EndReplayMusic(void* self);
@@ -1214,9 +1193,6 @@ static inline bool isIdleNoCamFB88(char* s)
     return r;
 }
 
-// PORT: returns whether a menu action was queued; the unit declares it
-// void earlier, so the definition goes through an asm label.
-extern "C" bool cReplay_updateInput_FB88(void* self, int a1) __asm__("cReplay_updateInput");
 /**
  * Reads the replay menu buttons into the next replay command.
  *

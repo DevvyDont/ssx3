@@ -451,7 +451,6 @@ INCLUDE_ASM("ai/ridercollide", cRider_doObjectCollision);
 #ifdef SKIP_ASM
 // Rider hits a surface: hit->n is the contact normal, hit->vel the surface velocity.
 int cRider_getControlState_57B8(void*) __asm__("cRider_getControlState__FPv");
-int cRider_getMotionState(void*);
 // PORT: the project names this cRider_setControlState__FPv (one param); callers pass a state too.
 void cRider_setControlState_57B8(void* self, int v) __asm__("cRider_setControlState__FPv");
 int cRiderAnimBase_getCurrentAnimID(void* anim, int ch) __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
@@ -584,12 +583,10 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
 INCLUDE_ASM("ai/ridercollide", cRider_reactToCollision);
 #ifdef SKIP_ASM
 int cRider_getControlState_5D98(void*) __asm__("cRider_getControlState__FPv");
-int cRider_getMotionState(void*);
 int AIrand();
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 extern "C" void cRider_checkForReset(void* rider, int a, int b);
 extern "C" void cRider_flagEventWipeout(void* rider, int anim, int a2, int a3, void* info);
-extern "C" void cRider_doBump(cRider* self, tCollideInfo* info, int flag);
 // The unit declares this later with its own vector type; bind it by asm label.
 // Per-material records (0xB0 bytes) reached from the game object; +0x44 makes the contact fatal.
 struct sMat_5D98 {
@@ -993,7 +990,6 @@ INCLUDE_ASM("ai/ridercollide", cRider_checkRailBoardCollisions);
 // Rider touches down: kill the velocity into the ground, classify the landing from the board's
 // orientation against the ground normal (state at 0x328), and start the landing reaction.
 int cRider_getControlState_57B8(void*) __asm__("cRider_getControlState__FPv");
-int cRider_getMotionState(void*);
 // PORT: the project names these __FPv (one param); callers pass a state too.
 void cRider_setControlState_57B8(void* self, int v) __asm__("cRider_setControlState__FPv");
 void cRider_setMotionState_6848(void* self, int v) __asm__("cRider_setMotionState__FPv");
@@ -1409,8 +1405,6 @@ static inline sVec4 DivV(const t4Vector& v, float s)
 #endif /* EE_INLINE_ASM */
 }
 
-int cRider_getMotionState(void*);
-
 // PORT: the project names this cRider_setControlState__FPv (one param); callers pass a state too.
 void cRider_setControlState_2(void* self, int v) __asm__("cRider_setControlState__FPv");
 
@@ -1420,7 +1414,6 @@ extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 void cRider_setMotionState_7578(void* self, int v) __asm__("cRider_setMotionState__FPv");
 
 
-extern "C" void cCheatFX_setCheatInput(void*, int);
 extern "C" int cOverlapList_splineIntersect_7578(void*, sVec4*, tIntersectInfo*, int, float) __asm__("cOverlapList_splineIntersect");
 
 // PORT: PS2-only VU0 inline asm (vector times scalar, sVec4 operands).
@@ -1671,7 +1664,6 @@ INCLUDE_ASM("ai/ridercollide", cRider_doOpponentCollision);
 #ifdef SKIP_ASM
 
 int cRider_getControlState_7E70(void*) __asm__("cRider_getControlState__FPv");
-int cRider_getMotionState(void*);
 int AIrand();
 extern "C" int cRider_isGroundNormalValid(void*);
 extern "C" void cRider_flagEventWipeout_7E70(char*, int, int, int, tCollideInfo*) __asm__("cRider_flagEventWipeout");
@@ -1794,11 +1786,9 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
 INCLUDE_ASM("ai/ridercollide", cRider_doBump);
 #ifdef SKIP_ASM
 
-int cRider_getMotionState(void*);
 int cRider_getControlState_8388(void*) __asm__("cRider_getControlState__FPv");
 void cRider_setControlState_8388(void* self, int v) __asm__("cRider_setControlState__FPv");
 int AIrand();
-extern "C" void cBoardPressControl_forceExit(void*);
 extern "C" void cRiderAnimBase_play(void*, int, int, float);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SpeakBump(void*, void*, int);
@@ -2040,7 +2030,6 @@ INCLUDE_ASM("ai/ridercollide", cRider_isRailLandSuccess);
 
 
 
-int cRider_getMotionState(void*);
 extern "C" int cOverlapList_splineIntersect(void*, t4Vector*, t4Vector*, int, float);
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 extern "C" cAnimSequence* cRiderAnimBase_getCurrentAnimSequence(void*, int);

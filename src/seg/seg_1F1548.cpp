@@ -2000,16 +2000,6 @@ static inline int crystalTexture_3418(cPS2GraphicsMan* graphicsMan)
     return graphicsMan->_EffectTexMap[67];
 }
 
-struct sEm_3418 {
-    int f0, f4;
-    float f8, fC;
-    t3Vector f10;
-    float pad1C_;
-    float f20, f24;
-    sV4_3418 col;
-    float f38, f3C;
-};
-
 extern t2Vector tCrystal_render_uv0;
 extern int tCrystal_render_uv0InitFlag;
 extern t2Vector tCrystal_render_uv1;
@@ -2092,8 +2082,6 @@ cSplashManager::cSplashManager(int bucket, unsigned int viewIndex)
 //100%
 INCLUDE_ASM("seg/seg_1F1548", _$_14cSplashManager);
 #ifdef SKIP_ASM
-extern char cSplashManager_vtbl[];
-
 /**
  * Destroys a splash manager; it owns nothing of its own, so its cObjNode part does the work and frees it when asked.
  */
@@ -2106,13 +2094,6 @@ cSplashManager::~cSplashManager()
 INCLUDE_ASM("seg/seg_1F1548", cSplashManager_AddCrystal);
 #ifdef SKIP_ASM
 
-
-struct sEmit_3640 {
-    char pad[0x18];
-    int count;
-    char pad1C[0x724 - 0x1C];
-    tCrystal parts[1];
-};
 
 extern int D_004A3AFC;
 extern int cSplashToggles_m_NumIceCrystals;
@@ -2338,7 +2319,6 @@ struct sEmitter_39E0 : sVBase_39E0 {
     float speed;
 };
 
-extern "C" void cSplashManager_AddSplashes(cSplashManager* self);
 extern "C" void tDrop_update_39E0(sSmoke_39E0*, float) __asm__("tDrop_update");
 extern "C" void tCrystal_update_39E0(sPart_39E0*, float) __asm__("tCrystal_update");
 extern "C" void cSplashManager_AddDrop_39E0(void*, sV2_39E0*, sV2_39E0*) __asm__("cSplashManager_AddDrop");
@@ -2908,21 +2888,6 @@ struct sCam_4DB8 {
     }
 };
 
-struct sSun_4DB8 {
-    sRect_4DB8 rect;
-    sRect_4DB8 clip;
-    float f20;
-    float depth;
-    char pad28[4];
-    unsigned short visible;
-    unsigned short onScreen;
-    char pad30[0x1F0 - 0x30];
-    sV4_4DB8 screen;
-    char pad200[4];
-    float intensity;
-};
-
-
 // PORT: PS2-only VU0 inline asm (in-place vector * scalar).
 static inline void ScaleEq_4DB8(sV4_4DB8& v, float s)
 {
@@ -3111,7 +3076,6 @@ cWorldLightMan::cWorldLightMan(cBXNash* pNash)
 INCLUDE_ASM("seg/seg_1F1548", _$_14cWorldLightMan);
 #ifdef SKIP_ASM
 extern "C" void cWorldLightMan_purgeLightCache(void *);
-void operator_delete(int *);
 
 /**
  * Destroys the world light manager: its world-painter query, its light cache, then itself.

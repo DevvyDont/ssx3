@@ -662,9 +662,7 @@ int cRiderMetrix::addHUDfx1(int type, int value, int data, float duration)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_update);
 #ifdef SKIP_ASM
-extern "C" void cRiderMetrix_earnComboChain(cRiderMetrix*);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-struct sGradeStep_119210;
 extern "C" int cRiderMetrix_updateBonusLevelAndCalcPoints(cRiderMetrix* self, int* idx, tHoldBonusDB* tbl, int type, float x);
 extern "C" void cHUDFX_update(void* slot);
 extern "C" void cRiderMetrix_updateStaticHUD(cRiderMetrix* self);
@@ -771,11 +769,6 @@ extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg,
 extern "C" int cRiderMetrix_calcTrickLevel(cRiderMetrix* self, int points);
 extern "C" int AITick();
 extern "C" float fCos(float a);
-extern "C" float cPrewindControl_getFlipSpinInputAng(void* p, int* fail);
-extern "C" float cSpinControl_getFlipSpinInputAng(void* p, int* fail);
-extern "C" float cSpinControl_getFlipSpinAng(void* p, int* fail);
-extern "C" float cSpinControl_getInvertScale(void* p);
-extern "C" float cSpinControl_getOffAxisScale(void* p);
 extern "C" int cBEEconInterface_getMoney1(void* iface, int a);
 extern "C" void cSSXAudio_PointsEvent(void* audio, void* rider, int points);
 extern "C" void cSSXAudio_StartUberSpin(void* audio, void* rider);
@@ -1242,7 +1235,6 @@ int cRiderMetrix::addToHistory(tTrickNameDef* id_)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_updateBonusLevelAndCalcPoints);
 #ifdef SKIP_ASM
-extern "C" void cRiderMetrix_removeHUDfx(cRiderMetrix* self, int type);
 extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
 
 
@@ -1342,8 +1334,6 @@ float cRiderMetrix::evReset(int isUserReset)
     return Rider->BoostPowerBar * -0.7f;
 }
 #endif
-
-extern "C" void cRiderMetrix_earnComboChain(cRiderMetrix*);
 
 //99.38% - identical instructions; jal addend differs only because the
 // callee sits at a different .text offset in our object than in the target
@@ -1594,8 +1584,6 @@ float cRiderMetrix::evGrabHold(int id)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evReleaseGrab);
 #ifdef SKIP_ASM
-extern "C" void cRiderMetrix_addGrab(cRiderMetrix* self_, int value);
-
 /**
  * Scores the end of a grab: records it in the trick and banks its hold time.
  *
@@ -1637,10 +1625,6 @@ float cRiderMetrix::evReleaseGrab(int grabID)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evSpin);
 #ifdef SKIP_ASM
-
-// PORT: Prototype mismatch: the unit declares
-// `void* cRiderMetrix_evSpin(void*)` for an existing caller, but the body takes a float in $f12.
-float cRiderMetrix_evSpin_impl(void* self, float x) __asm__("cRiderMetrix_evSpin");
 
 /**
  * Scores the trick's spin: the spin angle so far is worth 0.1 trick power per full turn.
@@ -1784,8 +1768,6 @@ float cRiderMetrix::evPressStart(int pressMode)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evPressEnd);
 #ifdef SKIP_ASM
-extern "C" float cRiderMetrix_earnNameAndPoints(cRiderMetrix* self, int stance, int alternate, int style, int flag, int takeoff);
-
 /**
  * Scores the end of a board press: earns the trick and starts a new one.
  *
@@ -1813,9 +1795,6 @@ float cRiderMetrix::evPressEnd()
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evPressPivot);
 #ifdef SKIP_ASM
-// PORT: prototype mismatch (see cRiderMetrix_evSpin).
-float cRiderMetrix_evSpin_impl(void* self, float x) __asm__("cRiderMetrix_evSpin");
-
 /**
  * Scores a pivot during a board press: half a turn of extra spin.
  *
@@ -1834,9 +1813,6 @@ float cRiderMetrix::evPressPivot(int pressMode)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evWipeout);
 #ifdef SKIP_ASM
-extern "C" int cRiderMetrix_losePoints(cRiderMetrix* self);
-extern "C" int cRiderMetrix_getCurTrickPoints(cRiderMetrix* self);
-
 /**
  * Scores a wipeout: counts it, loses the trick in progress and ends the combo.
  *
@@ -1917,9 +1893,6 @@ float cRiderMetrix::evHandplantStart(int plant)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evHandplantEnd);
 #ifdef SKIP_ASM
-extern "C" float cRiderMetrix_earnNameAndPoints(cRiderMetrix* self, int stance, int alternate, int style, int flag, int takeoff);
-extern "C" void cRiderMetrix_resetCurTrick(cRiderMetrix* self);
-
 /**
  * Scores the end of a handplant: earns the trick and starts a new one.
  *
@@ -1978,9 +1951,6 @@ float cRiderMetrix::evLateSpin(int isFakieInit)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evLand);
 #ifdef SKIP_ASM
-extern "C" void cRiderMetrix_resetCurTrick(cRiderMetrix* self);
-extern "C" float cRiderMetrix_earnNameAndPoints(cRiderMetrix* self, int stance, int alternate, int style, int flag, int takeoff);
-
 /**
  * Scores a landing: earns the trick and starts the next one from the landing state.
  *
@@ -2031,8 +2001,6 @@ float cRiderMetrix::evLand(int stance, int alternate, int style, int flag)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evTakeoff);
 #ifdef SKIP_ASM
-extern "C" float cRiderMetrix_earnNameAndPoints(cRiderMetrix* self, int stance, int alternate, int style, int flag, int takeoff);
-
 /**
  * Scores a takeoff: earns the ground trick and starts the air trick.
  *
@@ -2228,14 +2196,9 @@ float cRiderMetrix::evMissionSuccess(int amount)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_earnName);
 #ifdef SKIP_ASM
-extern "C" bool cRiderMetrix_buildTrickName(cRiderMetrix* self, tTrickNameDef* id, int stance, int alternate, int style,
-                                            int flag);
-extern "C" int cRiderMetrix_checkForMonsterTrick(cRiderMetrix* self, tTrickNameDef* id);
 extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_LandedMonsterCombo(void* audio, cRider* rider);
-extern "C" int cRiderMetrix_addToHistory(cRiderMetrix* self, tTrickNameDef* id);
-extern "C" void cRiderMetrix_addTrick(cRiderMetrix* self, tTrickNameDef* id, int repeat);
 
 
 /**
@@ -2276,24 +2239,15 @@ struct sGameSettings {
 };
 extern sGameSettings cBENewRaceInterface_newRaceSettings __asm__("cBENewRaceInterface_newRace");
 
-extern "C" void cRiderMetrix_removeHUDfx(cRiderMetrix* self, int type);
 extern "C" int cAI_isRaceFinished(void* race);
 extern "C" bool cRiderMetrix_buildTrickName(cRiderMetrix* self, tTrickNameDef* id, int stance, int alternate, int style,
                                             int flag);
-extern "C" int cRiderMetrix_getCurTrickPoints(cRiderMetrix* self);
 extern "C" int cRiderMetrix_checkForMonsterTrick(cRiderMetrix* self, tTrickNameDef* id);
 extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_LandedMonsterCombo(void* audio, cRider* rider);
-extern "C" int cRiderMetrix_addToHistory(cRiderMetrix* self, tTrickNameDef* id);
-extern "C" void cRiderMetrix_addTrick(cRiderMetrix* self, tTrickNameDef* id, int repeat);
-extern "C" int cRiderMetrix_getCurTrickPointsWithMult(cRiderMetrix* self);
-extern "C" int cRiderMetrix_calcTrickLevel(cRiderMetrix* self, int points);
-extern "C" int cRiderMetrix_getCurTrickStyleSubPoints(cRiderMetrix* self);
-extern "C" void cRiderMetrix_addToComboChain(cRiderMetrix* self, int points);
 extern "C" void cSSXAudio_LandedUberTrick(void* audio, cRider* rider, int ubers, int runUbers);
 extern "C" float cRiderMetrix_evAddCash(void* self, int kind, int amount);
-extern "C" void cRiderMetrix_delayComboChainReset(cRiderMetrix* self, float seconds);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -2460,9 +2414,6 @@ float cRiderMetrix::earnNameAndPoints(int stance, int alternate, int style, int 
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_losePoints);
 #ifdef SKIP_ASM
-extern "C" int cRiderMetrix_getCurTrickStyleSubPoints(cRiderMetrix* self);
-extern "C" int cRiderMetrix_getCurTrickPoints(cRiderMetrix* self);
-extern "C" void cRiderMetrix_removeHUDfx(cRiderMetrix* self, int type);
 extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
 
 /**

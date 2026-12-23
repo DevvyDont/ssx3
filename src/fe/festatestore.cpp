@@ -27,7 +27,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 //100%
 INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_costVisible);
 #ifdef SKIP_ASM
-struct cList;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
@@ -64,7 +63,6 @@ void cFEStateUberTrick::costVisible(int on)
 //100%
 INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_previewVisible);
 #ifdef SKIP_ASM
-struct cList;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -151,8 +149,6 @@ extern "C" void cSimpleCamera_setupCamWithPosAndTarget(void* cam, void* a, void*
 extern "C" void* cUITextureBank_getElementByHashname(void* list, int hash);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SetFrontEndMusicMode(void* p, int a);
-extern "C" void cFEStateUberTrick_costVisible(cFEStateUberTrick* self, int on);
-extern "C" void cFEStateUberTrick_previewVisible(cFEStateUberTrick* self, int on);
 
 
 
@@ -543,8 +539,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern "C" void cFEStateUberTrick_costVisible(cFEStateUberTrick* self, int on);
-extern "C" void cFEStateUberTrick_trickVisible(cFEStateUberTrick* self, int on);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cRiderAnimBase_play(void* anim, int id, int a2, float t);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
@@ -559,7 +553,6 @@ extern "C" int cBEEconInterface_getMoney(void* iface, int a1, int charID);
 extern "C" void cFEStateUberTrick_activateMainMenu(void* self);
 extern "C" void cFEStateUberTrick_activateTrickMenu(void* self);
 extern "C" void cFEStateUberTrick_updateTrickMenuEntry(void* self);
-extern "C" void cFEStateUberTrick_previewVisible(cFEStateUberTrick* self, int on);
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int idx);
 extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* mem, void* owner, void* state, int a3);
 extern "C" void cUIStateStack_pushPopup(void* list, void* item);

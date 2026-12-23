@@ -746,7 +746,6 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_onUpdate);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cOVState_onUpdate(void* self);
-extern "C" void cOVState_PAUSE_ONLINE_ERROR_enableCancelButton(cOVState_PAUSE_ONLINE_ERROR* self, bool on);
 extern "C" void cOVState_PAUSE_ONLINE_ERROR_displayPingTimedOut(cOVState_PAUSE_ONLINE_ERROR* self);
 extern "C" void cOVState_PAUSE_ONLINE_ERROR_displayPingReceived(cOVState_PAUSE_ONLINE_ERROR* self);
 
@@ -867,7 +866,6 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_displayPingTimedOut);
 struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 
 /**
  * Reports that the server check timed out: TextInfo gets kT_PauseErrorServerCheckTimedOut.
@@ -893,8 +891,6 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_displayPingReceived);
 struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern "C" void cOVState_PAUSE_ONLINE_ERROR_setContinueOptionVisible(cOVState_PAUSE_ONLINE_ERROR* self, int visible);
 
 /**
  * Reports that the server answered, so the opponent dropped: shows kT_PauseErrorOpponentDisconnected and the
@@ -997,10 +993,6 @@ struct tARGBInit : tARGB {
     tARGBInit(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
 };
 
-// cUIThing_vtbl slot 11 (setColour). On Tour's takes the colour by reference (const tARGB&) and the call passes a
-// temporary; the header's pointer form makes the caller build it first, so the call is by hand.
-typedef sVEntry<void(void*, const tARGB&)> tSetColourSlot;
-
 /**
  * Highlights or unhighlights the Continue option of the online pause error overlay.
  *
@@ -1058,15 +1050,7 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_HEAT_PREEVENT_onCreateScreen);
 #ifdef SKIP_ASM
 #include "ai/ai.h"
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void* cBE_getBE();
-// PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cOVTemplate_Simple_onCreateScreen(void* self);
-extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int idx);
-extern "C" char* cBENewPlayerInterface_getRiderName(void* iface, int idx);
 extern "C" char* cBENewRaceInterface_getLocationName1(void* iface);
 extern "C" char* cBECharacterInterface_getShortNameByCharacter(void* iface, int id, int a2);
 extern "C" void* cBEScoreInterface_getCurrentHighScore(void* iface, int idx);
@@ -1077,8 +1061,6 @@ extern "C" void sprintf2(unsigned short* buf, unsigned short* fmt, ...);
 extern "C" void cUIText_setUnicodeString(void* obj, unsigned short* s);
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 void cUIText_setAsciiString(cUIText* text, const char* s) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-extern "C" void cUIState_hideObjSafe(void* self, char* name);
-extern "C" void cUIState_showObjSafe(void* self, char* name);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_MenuSound(void*, int);
 extern "C" void cSSXAudio_SpeakPAEventStart(void* self);
@@ -1285,11 +1267,6 @@ void cOVState_HEAT_PREEVENT::onUpdate()
 INCLUDE_ASM("fe/ovstatepause", cOVState_FREESTYLE_PREEVENT_onCreateScreen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-
-struct sColour {
-    float r, g, b, a;
-    sColour(float r_, float g_, float b_, float a_) : r(r_), g(g_), b(b_), a(a_) {}
-};
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
@@ -1643,11 +1620,6 @@ static inline unsigned short* lookupString_1FC878(char* name)
 static inline int getField_1FC878(signed char* g, int off)
 {
     return g[off];
-}
-
-static inline bool isField_1FC878(signed char* g, int off, int v)
-{
-    return g[off] == v;
 }
 
 static inline void* getObj_1FC878(cUIState* self, char* name)

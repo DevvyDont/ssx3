@@ -568,10 +568,6 @@ extern "C" void makeTextPictLineAscii_reen(tTextPictLine* line, char* str, cFont
 extern "C" void makeTextPictLine_reen(tTextPictLine* line, unsigned short* str, cFont* font, sVec2f* scale)
     __asm__("makeTextPictLine");
 
-extern "C" void* cUITextureBank_getElementByHashname(void* self, int id);
-extern "C" int cUIFontInterface_getFontByHashName(void* self, int key);
-extern "C" void cOVStateHUD1P_calcElemPos_reen(void* self, float* out, float* pos, float* size, float* scale, int alignX, int alignY, int flags) __asm__("cOVStateHUD1P_calcElemPos");
-extern "C" void cHUDRadar_init(void* self, void* screen, void* rect);
 extern "C" void USTR_strcpyA(unsigned short* dst, const char* src);
 extern "C" void USTR_sprintf(unsigned short* dst, const unsigned short* fmt, ...);
 unsigned int BXrand();
@@ -615,20 +611,6 @@ struct tARGB_9AD0 {
 
 struct tRect_9AD0 {
     float x, y, w, h;
-};
-
-struct sUIItem_9AD0 {
-    int handle;     // 0x00
-    int f04;
-    int f08;
-    float y0;           // 0x0C
-    float x0;           // 0x10
-    float x1;           // 0x14
-    float y1;           // 0x18
-    float getX0() const { return x0; }
-    float getY0() const { return y0; }
-    float getX1() const { return x1; }
-    float getY1() const { return y1; }
 };
 
 struct sTok_9AD0 {
@@ -743,13 +725,6 @@ struct sHUD1P {
     char boxB48[0x14C];         // 0xB48
     float fC94;                 // 0xC94
 };
-
-class cGfx_9AD0 {
-public:
-    char pad[0xF50];
-    int mode;           // 0xF50
-};
-
 
 static inline cTextureElement* findElem_9AD0(cUIEngine* engine, char* name)
 {
@@ -1055,7 +1030,6 @@ INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_handleEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" unsigned short* strcpy1(unsigned short* dst, unsigned short* src);
-extern "C" void* cMusicSys_GetSongTitle(void* self, int i);
 
 /**
  * Handles a notification sent to the HUD (virtual slot 24): sets its flags, counters and message texts.
@@ -1327,7 +1301,6 @@ void cOVStateHUD1P::renderQuad(float* pos, float* size, float* scale, float* col
 INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderExplodeText);
 #ifdef SKIP_ASM
 extern "C" int strlen(const char* s);
-struct sGlyphTable_1F14B0;
 extern "C" void cFont_text(void* self, float x, float y, const char* str);
 
 

@@ -231,12 +231,6 @@ void cGameViewMan::updateStreamFocus()
 //100%
 INCLUDE_ASM("main/gamerender", cGameViewMan_isStreamReady);
 #ifdef SKIP_ASM
-struct sRenderList {
-    int field_0x0;
-    void* items[3];
-    unsigned int count;
-};
-
 /**
  * Tells whether streaming is ready for every view: each view camera's word at +0xB4 is non-zero.
  *

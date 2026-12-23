@@ -3324,8 +3324,6 @@ void func_002501A8(void* self)
 }
 #endif
 
-extern "C" void __sti__visualeffectsmenu_cpp(int, int);
-
 //99.38%
 INCLUDE_ASM("main/debugmenu", func_002501C8__FPv);
 #ifdef SKIP_ASM
@@ -3719,8 +3717,6 @@ void func_00251690(void* self)
     __sti__aivisualeffectsmenu_cpp(1, 0xffff);
 }
 #endif
-
-extern "C" void __sti__aivisualeffectsmenu_cpp(int, int);
 
 //99.38%
 INCLUDE_ASM("main/debugmenu", func_002516B0__FPv);

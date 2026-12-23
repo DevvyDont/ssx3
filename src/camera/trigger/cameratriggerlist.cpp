@@ -4,8 +4,6 @@
 #include "camera/trigger/cameratriggerlist.h"
 #include "camera/trigger/cameratriggeractions.h"
 
-void cCameraTriggerList_initHeader(cCameraTriggerList* self);
-
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_init__FP18cCameraTriggerList);
 #ifdef SKIP_ASM
@@ -69,7 +67,6 @@ void cCameraTriggerList::reset()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_purge);
 #ifdef SKIP_ASM
-extern "C" void cCameraTriggerList_reset(cCameraTriggerList*);
 void cMemMan_free(void*);
 
 /**
@@ -187,7 +184,6 @@ int cCameraTriggerList::loadFromFile(const char* name)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerlist", cCameraTriggerList_loadFromBuffer);
 #ifdef SKIP_ASM
-void cCameraTriggerList_readCookie(cCameraTriggerList* self, void* buffer);
 // readHeader is called with the expected version as a third argument here.
 extern "C" int cCameraTriggerList_readHeader_K3(cCameraTriggerList* self, void* buffer, int version) __asm__("cCameraTriggerList_readHeader");
 extern "C" int readTrigger(void* buffer, void* trigger, int version);

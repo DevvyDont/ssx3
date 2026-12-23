@@ -13,13 +13,6 @@
 //100%
 INCLUDE_ASM("object/instancenode", cInstanceNode_cInstanceNode);
 #ifdef SKIP_ASM
-struct sInstNodeCtorVEntry {
-    short delta;
-    short index;
-    int (*fn)(void*, void*);
-};
-
-
 /**
  * Rebuilds an instance node from a replay frame: the cSortObjNode part, its vtable and its instance record.
  *
@@ -235,12 +228,6 @@ void cInstanceNode::makeThisDead()
 //100%
 INCLUDE_ASM("object/instancenode", cInstanceNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct sInstNodeVEntry {
-    short delta;
-    short index;
-    void (*fn)(void*, void*);
-};
-
 extern "C" void cSortObjNode_writeToReplayFrame(void* self, void* stream);
 
 /**

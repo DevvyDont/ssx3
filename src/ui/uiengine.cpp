@@ -543,8 +543,6 @@ cFont* cUIFontInterface::getFontByHashName(unsigned int hashname)
 //100%
 INCLUDE_ASM("ui/uiengine", cUIFontInterface_purgeFonts);
 #ifdef SKIP_ASM
-extern "C" void _$_5cFont(cFont* h, int a);
-
 /**
  * Releases all fonts of a font interface and empties it.
  *
@@ -695,7 +693,6 @@ void cUIGroup::setFocus(int on)
 //100%
 INCLUDE_ASM("ui/uiengine", cUIGroup_getObjectByHashName);
 #ifdef SKIP_ASM
-struct cList;
 struct cListNode;
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
@@ -728,7 +725,6 @@ cUIThing* cUIGroup::getObjectByHashName(unsigned int id)
 //100%
 INCLUDE_ASM("ui/uiengine", cUIGroup_updateLocale);
 #ifdef SKIP_ASM
-struct cList;
 struct cListNode;
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
@@ -815,7 +811,6 @@ void cUIGroup::render2D(float x, float y)
 //100%
 INCLUDE_ASM("ui/uiengine", cUIGroup_update);
 #ifdef SKIP_ASM
-struct cList;
 struct cListNode;
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 extern "C" void cUIThing_update(void* self, unsigned short ev);
@@ -1438,8 +1433,6 @@ void cUIListBox::setUnicodePrivate(unsigned char idx, unsigned short* str)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uiengine", cUIListBox_updateLocale);
 #ifdef SKIP_ASM
-extern "C" void cUIListBox_setUnicodePrivate(cUIListBox* self, unsigned char idx, unsigned short* str);
-
 /**
  * The locale interface's mTextBox flag (tAttrLocale, its byte at 0x3). The PS2 reads it as bit 26 of the word at
  * 0x0, as g++ 2.95 widens the bit-field; the host has the vptr there and reads the member.

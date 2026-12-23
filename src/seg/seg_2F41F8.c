@@ -6343,7 +6343,6 @@ int mcReq_setSaveDescription_impl(char *src) {
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_filterDirEntry);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int func_3FB278(void);
 /**
  * Directory-entry filter the game's search callback uses: accepts every entry (mcHook_acceptDirEntry).
  *
@@ -6453,7 +6452,6 @@ void mcReq_sjisToAscii(unsigned short *src, char *dst) {
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_computeNewSaveSize);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int func_3FB280(void);
 void mcHook_computeNewSaveSize(sMcSaveParam *saveDesc, int *out, int *kind);
 /**
  * Forwards to mcHook_computeNewSaveSize (the space a new save needs) with the caller's arguments.
@@ -6471,7 +6469,6 @@ void mcReq_computeNewSaveSize(sMcSaveParam *saveDesc, int *out, int *kind) {
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_getCrcInterface);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int func_3FB2C8(void);
 void mcHook_getCrcInterface(char **out);
 /**
  * Forwards to mcHook_getCrcInterface (fetch the CRC interface) with the caller's argument.
@@ -6485,7 +6482,6 @@ void mcReq_getCrcInterface(char **out) { mcHook_getCrcInterface(out); }
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_getSeekBase);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int func_3FB300(void);
 /**
  * Returns the base offset of seeks in a save file (mcHook_getSeekBase, always 0).
  *

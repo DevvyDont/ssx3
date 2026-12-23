@@ -105,13 +105,6 @@ INCLUDE_ASM("render/font", cFont_purge);
 void cMemMan_free(void*);
 
 
-struct sFont_19E8 {
-    int f0;
-    void* pix;          // 0x4
-    char pad_0x8[0x58];
-    int handle;         // 0x60
-};
-
 /**
  * Frees a font's glyph table and releases its texture.
  */
@@ -137,18 +130,6 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 extern "C" void MEM_fill(void* dst, int c, int n);
 extern "C" void MEM_copy(void* dst, const void* src, int n);
 void cMemMan_free(void*);
-
-struct sFontVEntryDL {
-    short delta;
-    short index;
-    int (*fn)(void*, void*, void*, int, int, int, int, int, void*, int, int, int);
-};
-
-struct sFontCtxDL {
-    char pad_0x0[0x10D8];
-    sFontVEntryDL* vtable;      // 0x10D8
-};
-
 
 /**
  * Uploads a font's 4-bit glyph sheet as a texture with a white palette whose alpha ramps over the 16 indices.
@@ -703,8 +684,6 @@ unsigned short* cFont::textSmartLimit1(float sx, float width, const unsigned sho
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/font", cFont_centertext);
 #ifdef SKIP_ASM
-extern "C" float cFont_textExtent(cFont* self, const char* str, void* out, int n, float sx, float sy);
-
 /**
  * Draws a string centred on x: measures it with cFont_textExtent at the font's Scale and draws it with cFont_text at x
  * minus half the width.
@@ -763,8 +742,6 @@ void cFont::vcentertextf(const char* fmt, void* ap, float x, float y)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/font", cFont_righttext);
 #ifdef SKIP_ASM
-extern "C" float cFont_textExtent(cFont* self, const char* str, void* out, int n, float sx, float sy);
-
 /**
  * Draws a string right-aligned at x: measures it with cFont_textExtent at the font's Scale and draws it with cFont_text
  * at x minus the width.
@@ -4275,13 +4252,6 @@ float cPS2GraphicsMan::GetScreenBrightness()
 //100%
 INCLUDE_ASM("render/font", cPS2GraphicsMan_AddDMAToWorld);
 #ifdef SKIP_ASM
-struct sGfx_55B0 {
-    char pad_0x0[0xE84];
-    sDrawState* top;                  // 0xE84
-    char pad_0xE88[0x18F0 - 0xE88];
-    cPS2DeferManager* ring;               // 0x18F0
-};
-
 /**
  * Queues a DMA chain as a deferred draw record carrying the current draw state.
  *
@@ -6381,11 +6351,6 @@ void cDynamicColourEmitter::getSubEmitterPositionVelocityColour1(int idx, t4Vect
 //100%
 INCLUDE_ASM("render/font", cDynamicColourEmitter_getSubEmitterColour);
 #ifdef SKIP_ASM
-struct sFontP_67D8 {
-    int v;
-} __attribute__((packed));
-
-
 /**
  * Returns sub-emitter @p idx's packed colour (the 4-byte m_colours entry, +0x204).
  *

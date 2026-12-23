@@ -120,12 +120,6 @@ INCLUDE_ASM("fe/ovstateenterlodge", cOVState_ENTERLODGE_onWidgetEvent);
 extern int cRealFE_mStartState;
 extern "C" void cGame_exit(void* game, int a);
 extern "C" void cUIStateStack_pop(void*, int);
-struct sSelf001F72E0 {
-    char pad[0x10];
-    char* mgr;
-    char pad14[0x40];
-    int done;
-};
 
 /**
  * Handles the Enter Lodge prompt: Yes leaves the race for the lodge, No or Triangle closes the prompt.

@@ -108,23 +108,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 
-struct sNetHelp_1D9F38 {
-    char pad00[0xA8];
-    cUIThing* wA8;
-    cUIThing* wAC;
-    cUIThing* wB0;
-    cUIThing* rows[7];
-    cUIThing* wD0;
-    cUIThing* wD4;
-    cUIThing* wD8;
-    cUIThing* wDC;
-    cUIThing* wE0;
-    cUIThing* wE4;
-    cUIThing* wE8;
-    cUIThing* wEC;
-    cUIThing* wF0;
-};
-
 static inline int IsHash_1D9F38(int id, char* s) { return id == GetHashValue32(s); }
 
 /**
@@ -631,7 +614,6 @@ cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text)
     __asm__("cSpaceMenuItem_cSpaceMenuItem__FP14cSpaceMenuItemPv");
 extern "C" void* cSubMenuItem_cSubMenuItem(void* self, void* a1, void* a2);
 extern "C" void* AccountDetailsMenu_AccountDetailsMenu(AccountDetailsMenu* self, void* a1, void* a2);
-extern "C" void* AccountDetailsMenu_AccountDetailsMenu1(AccountDetailsMenu* self, void* a1, void* a2);
 extern "C" void cMenu_addItem(void* menu, void* item, int index);
 extern void* AccountMenu_vtbl[];
 extern char str_Create_Account[];

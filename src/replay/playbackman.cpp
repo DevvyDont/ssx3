@@ -343,8 +343,6 @@ INCLUDE_ASM("replay/playbackman", cPlaybackMan_setupPreview);
 #ifdef SKIP_ASM
 extern "C" void SYNCTASK_run(int);
 extern "C" void THREAD_yieldticks(int);
-extern "C" bool cPlaybackMan_isLoaded(cPlaybackMan* self, int a1);
-extern "C" bool cPlaybackMan_load(cPlaybackMan* self, int a1);
 extern "C" bool cPlaybackMan_setupFile(cPlaybackMan* self, int idx);
 
 /**
@@ -448,7 +446,6 @@ INCLUDE_ASM("replay/playbackman", cPlaybackMan_startPreview);
 extern "C" void cAI_purgeMissionRiders(void*);
 extern "C" void cAI_reinitMissionRiders(void* self);
 extern "C" void cCamera_switchChaseControllerTargetRider(void* self, cRider* rider);
-extern "C" void cPlaybackMan_saveFrame(cPlaybackMan* self);
 void AIsetseed(void* self);
 
 /**
@@ -509,8 +506,6 @@ void cPlaybackMan::stopPreview()
 }
 #endif
 
-extern "C" void* cPlaybackMan_restoreFrame(cPlaybackMan*);
-
 //100%
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_startPerform);
 #ifdef SKIP_ASM
@@ -547,9 +542,6 @@ void cPlaybackMan::stopPerform()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_stop);
 #ifdef SKIP_ASM
-extern "C" void cPlaybackMan_stopPreview(cPlaybackMan* self);
-void cPlaybackMan_stopPerform(void* self);
-
 /**
  * Stops whatever the playback manager is doing.
  *
@@ -696,7 +688,6 @@ INCLUDE_ASM("replay/playbackman", __12cReplayCache);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cReplayCache_reset(void* self);
 
 /**
  * Constructs a replay input cache: allocates its 0x8000-byte command buffer ("CmdFrame", +0xC) and resets it.
@@ -716,7 +707,6 @@ cReplayCache::cReplayCache()
 INCLUDE_ASM("replay/playbackman", _$_12cReplayCache);
 #ifdef SKIP_ASM
 extern "C" void cReplayCache_purge(cReplayCache* self);
-void operator_delete(int* ptr);
 
 /**
  * Destroys a replay input cache: frees its command buffer (cReplayCache_purge) and the object itself when asked.
@@ -848,7 +838,6 @@ void cReplayCache::addCmdFrame(tControlCmd* chunkp)
 INCLUDE_ASM("replay/playbackman", cReplayCache_addControlCmd);
 #ifdef SKIP_ASM
 extern "C" int memcmp(const void* a, const void* b, int n);
-extern "C" void cReplayCache_addCmdFrame(cReplayCache* self, tControlCmd* chunk);
 
 /**
  * Records one frame's control command, run-length encoded: repeats of the last command only bump its count.
@@ -955,13 +944,6 @@ INCLUDE_ASM("replay/playbackman", cReplayCache_moveTo);
 struct sPlaybackChunk {
     unsigned int info;
     int data;
-};
-
-struct sPlaybackStream {
-    int count;
-    int index;
-    int offset;
-    sPlaybackChunk* chunks;
 };
 
 /**
@@ -1078,19 +1060,6 @@ INCLUDE_ASM("replay/playbackman", cReplayFrame_loadFrame);
 #ifdef SKIP_ASM
 
 
-struct sPbFrame_D678 {
-    char pad_0x0[0x10];
-    int field_0x10;         // 0x10
-    char pad_0x14[0x8];
-    tReplayFrameType colour;    // 0x1C
-    int field_0x20;         // 0x20
-    int field_0x24;         // 0x24
-    int field_0x28;         // 0x28
-    int field_0x2c;         // 0x2C
-    int field_0x30;         // 0x30
-    int field_0x34;         // 0x34
-};
-
 extern "C" void MEM_copy(void* dst, void* src, int size);
 extern "C" int cReplayFramePtr_loadBlock(void* self, char** pp, void* src);
 // PORT: cReplayFramePtr_putFrameBlock is an empty (void*) stub, but this caller passes a second
@@ -1196,8 +1165,6 @@ void* cReplay::saveReplayFrame(tReplayFrameType* src)
 //100%
 INCLUDE_ASM("replay/playbackman", cReplay_saveFrame1);
 #ifdef SKIP_ASM
-extern "C" void cReplay_saveFrame(cReplay* self, cBxReplayFrame* out);
-
 /**
  * Saves the replay's current state into frame @p out, tagged with frame type @p src and the current RecordTick.
  *
@@ -1241,10 +1208,6 @@ extern void* cWScriptMan_TheWScriptMan;
 extern void* TheCrowdMan2d_D818 __asm__("TheCrowdMan2d");
 extern void* TheCrowdMan3d;
 extern void* cMultiParticleMan_TheMultiParticleMan;
-
-// A replay-frame writer: the writeToReplayFrame virtual of cGame (slot 8) and cAI (slot 7). Both are flat here (their
-// vptr is the mVtbl member), so the slots are read by hand.
-typedef sVEntry<void(void*, cBxReplayFrame*)> tSaveSlot;
 
 /**
  * Writes one replay key frame: the state of every game system that a restore needs.

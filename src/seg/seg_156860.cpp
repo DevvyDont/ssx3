@@ -1934,7 +1934,6 @@ void cGameComm::updateTimeout()
 INCLUDE_ASM("seg/seg_156860", cGameComm_checkErrors);
 #ifdef SKIP_ASM
 extern "C" int cCommSystem_getError_77C8(cCommSystem* sys, int port) __asm__("cCommSystem_getError");
-extern "C" void cGameComm_setCommError(cGameComm* self);
 extern "C" void cGameComm_displayError(cGameComm* self);
 extern "C" void cGameComm_updateDisplayError(cGameComm* self);
 
@@ -2082,8 +2081,6 @@ void cGameComm::updateDisplayError()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_checkActive);
 #ifdef SKIP_ASM
-extern "C" void cGameComm_setCommError(cGameComm* self);
-extern "C" void cGameComm_displayError(cGameComm* self);
 extern int cd_discTrayOpenedFlag;
 
 /**
@@ -2140,8 +2137,6 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_readPacket);
 #ifdef SKIP_ASM
 
 extern "C" void cGameComm_updateReadQueue(cGameComm* c);
-extern "C" void cGameComm_freePacket(cGameComm* arg0, int *arg1);
-extern "C" void cGameComm_armLinkTimeout(cGameComm*, int, int);
 extern "C" void MEM_copy_7BD8(void* dst, const void* src, int n) __asm__("MEM_copy");
 
 /**
@@ -2266,7 +2261,6 @@ extern "C" int cCommSystem_writePacket_7E98(cCommSystem* sys, int port, tGameCom
     __asm__("cCommSystem_writePacket");
 extern "C" tGameCommPacket* cGameComm_allocPacket_7E98(char* self) __asm__("cGameComm_allocPacket");
 extern "C" void MEM_copy_7E98(void* dst, const void* src, int n) __asm__("MEM_copy");
-extern "C" void cGameComm_updateWriteQueue(cGameComm* self);
 
 /**
  * Sends a packet to the peer, queueing it when it cannot go out now.
@@ -2469,8 +2463,6 @@ void cGameComm::asyncRead(void* data, int size)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_asyncReadUpdate);
 #ifdef SKIP_ASM
-extern "C" int cGameComm_readPacket(cGameComm*, int, void*, int);
-
 /**
  * Continues a large read: fills the pending buffer from packets of type 2.
  *
@@ -2587,8 +2579,6 @@ void cGameComm::calcLatency()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_getLatency);
 #ifdef SKIP_ASM
-extern "C" float cCommSystem_getLatency(cCommSystem*, int);
-
 /**
  * Returns the game link's input latency: the channel's latency (cCommSystem_getLatency on channel +0x6C) plus mNumSamples frame
  * periods (SSXApp +0x14).
@@ -2726,8 +2716,6 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_syncWait);
 #ifdef SKIP_ASM
 void* cBE_getInterface_86B0(void*, int) __asm__("cBE_getInterface__Fv");
 extern "C" void cGameComm_writePacket(void *, int, const void *, int);
-extern "C" void cGameComm_armLinkTimeout(cGameComm*, int, int);
-extern "C" void cGameComm_update(cGameComm*);
 extern "C" void THREAD_yieldticks(int);
 /**
  * Waits for the peer at the end of loading by exchanging the sync-wait command (3).
@@ -2762,7 +2750,6 @@ void cGameComm::syncWait()
 INCLUDE_ASM("seg/seg_156860", cGameComm_sendPauseCmd);
 #ifdef SKIP_ASM
 extern "C" void cGameComm_writePacket(void *, int, const void *, int);
-extern "C" void cGameComm_armLinkTimeout(cGameComm*, int, int);
 extern void cGameComm_setUnPauseTimer_8790(void *) __asm__("cGameComm_setUnPauseTimer");
 /**
  * Tells the peer that this machine paused or unpaused, and updates the local pause bookkeeping.
@@ -2968,7 +2955,6 @@ extern "C" void BuddyMan_reconnect(BuddyMan*);
 extern "C" void LobbyMan_disconnect(LobbyMan*);
 extern "C" void BuddyMan_setPresence(BuddyMan*, int, int, const char*, const char*, const char*);
 extern "C" void cGameComm_sendExitGame(cGameComm*);
-extern "C" void cGameComm_gameEnded(cGameComm*);
 extern "C" void cBENetworkInterface_copyProfile(void *, int, int);
 extern "C" void* cBE_getBE();
 /**

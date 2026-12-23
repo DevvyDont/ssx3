@@ -413,7 +413,6 @@ bool cBENewRaceInterface::setNumberAI(int count)
 //100%
 INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_setGameMode);
 #ifdef SKIP_ASM
-extern "C" bool cBENewRaceInterface_setNumberAI(cBENewRaceInterface* self, int count);
 extern "C" bool cBENewRaceInterface_setGameEvent(cBENewRaceInterface* self, int event);
 extern "C" void cBENewPlayerInterface_resetFromMissionMan(void* self, int a1);
 extern "C" void cBENewPlayerInterface_setToMissionMan(int a0);
@@ -532,8 +531,6 @@ void cBENewRaceInterface::setGamePath(int mode)
 //100%
 INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_setGameEvent);
 #ifdef SKIP_ASM
-extern "C" bool cBENewRaceInterface_setNumberAI(cBENewRaceInterface* self, int count);
-
 /**
  * Sets the race's game event; the rival events (4 and 5) also set one AI rider (none on kGAMEPATH_MULTIPLAYER).
  *

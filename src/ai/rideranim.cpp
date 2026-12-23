@@ -564,8 +564,6 @@ int cRiderAnim::onUpdateASYNC_CRUISE3(void *sequencer, int *sequence, float delt
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_CRUISE5);
 #ifdef SKIP_ASM
-extern "C" int cRiderAnim_update5Cycle(cRiderAnim* self, void* x, cAnimSequence* anim, int i0, int i1, int i2, int i3,
-                                       int i4, float dt, float v);
 /**
  * Update rule 4 of cRiderAnim_updateRule: a five-way cruise blend.
  *
@@ -876,8 +874,6 @@ int cRiderAnim::onUpdateASYNC_HANDPLANT(void *sequencer, int *sequence, float de
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_BP_BAL);
 #ifdef SKIP_ASM
-extern "C" int cRiderAnim_update3Cycle(cRiderAnim* self, void* x, cAnimSequence* anim, int a, int b, float dt, float w,
-                                       int c);
 /**
  * Update rule 15 of cRiderAnim_updateRule: a three-way board-press balance blend.
  *

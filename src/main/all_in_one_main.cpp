@@ -1086,8 +1086,6 @@ void cFont::textf(float x, float y, const char* fmt, ...)
 INCLUDE_ASM("main/all_in_one_main", cFont_textf1);
 #ifdef SKIP_ASM
 
-struct V2_C9D0 { float x, y; };
-
 /**
  * Prints formatted text with a font at a position and a temporary scale.
  *
@@ -1469,8 +1467,6 @@ cFECustom::cFECustom()
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_9cFECustom);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-
 /**
  * Destroys the front end's custom interface; it owns nothing of its own, so its cUICustomInterface part does the work
  * and g++ frees it when asked.
@@ -3998,8 +3994,6 @@ cFEStateOptionsSaveLoad::~cFEStateOptionsSaveLoad()
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_27cFEStateOptionsDeviceSelect);
 #ifdef SKIP_ASM
-extern void* cFEStateOptionsDeviceSelect_vtbl[];
-
 /**
  * Destroys the memory-card device select screen; it owns nothing of its own, so its cFEMemCard part does the work and
  * frees it when asked.
@@ -4048,8 +4042,6 @@ cFEStateProfileSelect::~cFEStateProfileSelect()
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_19cFEStateProfileLoad);
 #ifdef SKIP_ASM
-extern void* cFEStateProfileLoad_vtbl[];
-
 /**
  * Destroys the profile load / save screen; it owns nothing of its own, so its cFEMemCard part does the work and frees
  * it when asked.
@@ -4959,8 +4951,6 @@ bool cFEStateLegal::onGainTransition(int) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_19cFEPopupOptionReset);
 #ifdef SKIP_ASM
-extern void* cFEPopupOptionReset_vtbl[];
-
 /**
  * Destroys the options-reset popup; it owns nothing of its own, so its cUIState part does the work and frees it when
  * asked.

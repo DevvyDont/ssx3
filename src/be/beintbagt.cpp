@@ -426,7 +426,6 @@ unsigned short cBEBAGTInterface::getTweakName(int rider, int grabIndex)
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getUberAnim);
 #ifdef SKIP_ASM
 extern "C" int cBELibrary_getCheatCharacterID(int rider);
-extern "C" int cBEBAGTInterface_chooseUberVar(cBEBAGTInterface* self, int rider, int idx, int second);
 
 struct sBagtAnim_150198
 {
@@ -484,7 +483,6 @@ int cBEBAGTInterface::getUberAnim(int rider, int idx, int second)
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getUberCycleAnim);
 #ifdef SKIP_ASM
 extern "C" int cBELibrary_getCheatCharacterID(int rider);
-extern "C" int cBEBAGTInterface_chooseUberVar(cBEBAGTInterface* self, int rider, int idx, int second);
 
 struct sBagtAnim_1502C8
 {
@@ -542,7 +540,6 @@ int cBEBAGTInterface::getUberCycleAnim(int rider, int idx, int second)
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getUberName);
 #ifdef SKIP_ASM
 extern "C" int cBELibrary_getCheatCharacterID(int rider);
-extern "C" int cBEBAGTInterface_chooseUberVar(cBEBAGTInterface* self, int rider, int idx, int second);
 
 struct sBagtAnim_1503F8
 {

@@ -255,7 +255,6 @@ INCLUDE_ASM("object/modifierblock", tModifierBlock_preUpdate);
 
 extern "C" void cUVScrollModifier_update(cUVScrollModifier* modifier);
 extern "C" void cTexFlipModifier_update(cTexFlipModifier* modifier);
-extern "C" void tModifierBlock_remPhysicsModifier(tModifierBlock* self);
 
 /**
  * Updates every modifier in the block before the instance moves, dropping a physics modifier that has gone
@@ -1070,16 +1069,6 @@ struct sRS_53B10 {
     unsigned int f4hi : 7;
 };
 
-struct sVE_53B10 { short delta; short index; void (*fn)(void*, void*, float, void*, void*, int, int, int); };
-
-struct sCtx_53B10 {
-    char pad_0x0[0xE84];
-    sRS_53B10* top;             // 0xE84
-    char pad_0xE88[0x10D8 - 0xE88];
-    sVE_53B10* vtable;          // 0x10D8
-};
-
-
 static inline void SetZOn_53B10(sRS_53B10* r, int v) { r->zon = v; }
 static inline void SetBlendM_53B10(sRS_53B10* r, int v) { r->blendm = v; }
 static inline void SetZMode_53B10(sRS_53B10* r, int v) { r->zmode = v; }
@@ -1156,7 +1145,6 @@ struct sMbWorld3CF0 {
 };
 
 extern "C" sMbWorld3CF0** cObjectInterface_getWorld();
-int cSkyBox_reset(void* self);
 
 static inline void* refToPtr3CF0(unsigned int p)
 {
@@ -1178,12 +1166,6 @@ struct sMbModelRef3CF0 {
         }
         return refToPtr3CF0(p);
     }
-};
-
-struct sMbTrackRef3CF0 {
-    char pad_0x0[0x10];
-    int id;                 // 0x10
-    void* model;            // 0x14
 };
 
 /**
@@ -1243,7 +1225,6 @@ cSpring::cSpring()
 INCLUDE_ASM("object/modifierblock", _$_7cSpring);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int* ptr);
 
 /**
  * Destroys a spring: frees its node array (+0x24, On Tour Nodes) when it has one, then frees the object when

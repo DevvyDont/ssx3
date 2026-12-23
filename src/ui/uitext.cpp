@@ -320,7 +320,6 @@ extern "C" void* cUIText_getFont(void* self);
 extern "C" float cFont_charAdvance1(void* font, unsigned short ch);
 extern "C" int USTR_length(unsigned short* s);
 extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
-extern "C" void cUIText_setUnicodeStringPrivate(cUIText* self, const unsigned short* str);
 void cMemMan_free(void*);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -377,8 +376,6 @@ void cUIText::setUnicodeStringWrap(unsigned short* str)
 //100%
 INCLUDE_ASM("ui/uitext", cUIText_setUnicodeString);
 #ifdef SKIP_ASM
-extern "C" void cUIText_setUnicodeStringPrivate(cUIText* self, const unsigned short* str);
-
 /**
  * Replaces the text with a UCS-2 string, detaching it from any localised string ID.
  *
@@ -398,7 +395,6 @@ INCLUDE_ASM("ui/uitext", cUIText_setUnicodeStringPrivate);
 #ifdef SKIP_ASM
 extern "C" int USTR_length(unsigned short* s);
 extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
-extern "C" void cUIText_deleteText(cUIText* self);
 extern "C" int cUIText_getNumTextLines(void* self);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern unsigned short gUSTRBackSlash;
@@ -758,7 +754,6 @@ bool cUITextScroll::onInput(const cUIInput* input)
 //100%
 INCLUDE_ASM("ui/uitext", cUITextScroll_render2D);
 #ifdef SKIP_ASM
-extern "C" int cUITextScroll_getFont(cUITextScroll* self);
 extern "C" float cFont_textExtent1(void* font, int str, void* out, int flags, float sx, float sy);
 extern "C" void cUIThing_applyPivot(void* self, void* pos, void* size);
 extern "C" void cFont_text1(void* font, float x, float y, int str);
@@ -774,10 +769,6 @@ struct sV3_1588 {
 struct sLayerBits_1588 {
     unsigned char lo;
     unsigned char layer : 5;
-};
-struct sDrawBits_1588 {
-    unsigned int lo : 5;
-    unsigned int layer : 5;
 };
 
 
@@ -985,7 +976,6 @@ void cUITextScroll::addAsciiString(char* str)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uitext", cUITextScroll_addUnicodeString);
 #ifdef SKIP_ASM
-extern "C" int cUITextScroll_allocLine(cUITextScroll* self);
 extern "C" int USTR_length(unsigned short* s);
 extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
@@ -1009,7 +999,6 @@ void cUITextScroll::addUnicodeString(unsigned short* str)
 INCLUDE_ASM("ui/uitext", cUITextScroll_setAsciiString);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-typedef void (*fnUT1C80)(char*, int);
 
 
 /**
@@ -1031,7 +1020,6 @@ void cUITextScroll::setAsciiString(char* str)
 //100%
 INCLUDE_ASM("ui/uitext", cUITextScroll_setUnicodeStringWrap);
 #ifdef SKIP_ASM
-extern "C" void cUITextScroll_clearBuffer(cUITextScroll*, void*);
 extern "C" void cUITextScroll_addUnicodeStringWrap(cUITextScroll*, void*);
 
 /**
@@ -1050,8 +1038,6 @@ void cUITextScroll::setUnicodeStringWrap(void* pString)
 //100%
 INCLUDE_ASM("ui/uitext", cUITextScroll_addUnicodeStringWrap);
 #ifdef SKIP_ASM
-extern "C" void cUITextScroll_addUnicodeString(cUITextScroll* self, unsigned short* str);
-
 /**
  * Appends UTF-16 text, word-wrapped to the box width (On Tour addUnicodeStringWrap).
  *
@@ -1117,8 +1103,6 @@ void cUITextScroll::addUnicodeStringWrap(void* vstr)
 //100%
 INCLUDE_ASM("ui/uitext", cUITextScroll_addUnicodeStringByID);
 #ifdef SKIP_ASM
-extern "C" void cUITextScroll_addUnicodeStringWrap(cUITextScroll*, void*);
-
 /**
  * Appends the localised string @p id: stores mStringID, looks the string up through the UI engine's string table
  * (engine + 0x10, its virtual slot 4), adds it with addUnicodeStringWrap when found and calls virtual slot 5
@@ -1199,10 +1183,6 @@ int cUITextScroll::getStringByIndex(int i)
 //100%
 INCLUDE_ASM("ui/uitext", cTextureElement_render);
 #ifdef SKIP_ASM
-struct sGfx_20A0 {
-    char pad[0xE84];
-    sDrawState* top;          // 0xE84
-};
 // The unit declares GrMan as char*; typed view by asm label.
 extern int G2D_20A0 __asm__("G2D");
 extern "C" void c2DRender_drawRect(int ctx, tBxVertex* v, tRect* r);
@@ -1265,10 +1245,6 @@ void cTextureElement::render(tRect rect, tARGB colour, int flags)
 //100%
 INCLUDE_ASM("ui/uitext", cTextureElement_render2);
 #ifdef SKIP_ASM
-struct sGfx_2220 {
-    char pad[0xE84];
-    sDrawState* top;          // 0xE84
-};
 // The unit declares GrMan as char*; typed views by asm label.
 extern int G2D_2220 __asm__("G2D");
 extern void c2DRender_drawRect_2220(int ctx, tBxVertex* v, tRect* r) __asm__("c2DRender_drawRect");
@@ -1532,10 +1508,6 @@ struct sRect_2BC8 {
 };
 struct sColor_2BC8 {
     float a, r, g, b;
-};
-struct sGfx_2BC8 {
-    char pad[0xE84];
-    sDrawState* top;          // 0xE84
 };
 // One vertex of a submitted quad (stride 0x30).
 struct sQuadVtx_2BC8 {

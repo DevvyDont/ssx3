@@ -1552,8 +1552,6 @@ int FILESYS_size(struct HANDLE_def *file, int priority, void *userData) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_null);
 #ifdef SKIP_ASM
-extern int *reserveop();
-extern void iFILESYS_ExecCommand(int);
 extern struct FILEOPERATION_def *reserveop_D878(void) __asm__("reserveop");
 extern void iFILESYS_ExecCommand_D878(struct FILEOPERATION_def *) __asm__("iFILESYS_ExecCommand");
 
@@ -1581,9 +1579,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", iFILE_addbigreadcallback);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void FILESYS_callbackop();
-/* gFileSysOpts: the file system's settings (0x24 bytes: FILESYS_getopts hands out a copy, FILESYS_setopts takes one).
-   Field names are their offsets; f04 / f08 are also reached through their own splat symbols. */
-struct sC10File { char *name; int a; int b; char *path; };   /* built-in file table entry (f20) */
 /* gFileDevice: the file system's command manager (FILESYS_initadr sets it up). Layout from every use in this unit;
    field names are FILE_FILEDEVICE's. Several fields are also reached through their own splat symbols (declared
    below), which the functions that address them directly must keep using. */
@@ -2881,8 +2876,6 @@ void finishrequest(REQUESTSTRUCTtag* req) {
 
 #ifdef SKIP_ASM
 extern struct REQUESTSTRUCTtag *hlafile_request;
-struct sReqQueue { struct REQUESTSTRUCTtag *f00; struct REQUESTSTRUCTtag *f04; };  /* head, tail */
-extern struct sReqQueue freequeue;             /* free requests */
 extern char hlafile_mutex[];                       /* request list mutex */
 #endif
 
@@ -7194,13 +7187,6 @@ struct IsoPvd_4040 {
 
 struct IsoEntry_4040 { char path[0x100]; unsigned int lba; unsigned int size; };
 struct EmbFile_4040 { char *name; unsigned int lba; unsigned int size; char *path; };
-struct Alloc_4040 {
-    int f0;
-    void *(*alloc)(char *, int, int);
-    void (*free)(void *);
-    char pad[0x20 - 0xC];
-    struct EmbFile_4040 *files;
-};
 struct CdCfg_4040 { char *root; int namelen; int mmode; };
 struct CdState_4040 {
     int flags;

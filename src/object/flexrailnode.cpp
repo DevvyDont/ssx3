@@ -107,7 +107,6 @@ void cFlexRailNode::remSpaceHash()
 INCLUDE_ASM("object/flexrailnode", cFloatRailNode_cFloatRailNode);
 #ifdef SKIP_ASM
 struct sFrBoxRail;
-struct sFrNode9220;
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 
@@ -174,7 +173,6 @@ cFloatRailNode::cFloatRailNode(tInstanceRecord* instRecord, tMakeFloatRailData* 
 //100%
 INCLUDE_ASM("object/flexrailnode", cFloatRailNode_cFloatRailNode1);
 #ifdef SKIP_ASM
-struct sFrBoxRail;
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 
@@ -534,7 +532,6 @@ INCLUDE_ASM("object/flexrailnode", cFloatRailNode_updateNodes);
 
 
 extern "C" float cObjectInterface_getUpdateTime();
-extern "C" void cFloatRailNode_getPosition(cFloatRailNode* self, tFloatRailNode* node);
 // View (cFloatRailNode_cFloatRailNode earlier in this unit declares it with its own type).
 extern t4Vector t4vect_Zero_98E8 __asm__("t4vect_Zero");
 
@@ -569,12 +566,6 @@ void cFloatRailNode::updateNodes()
 //100%
 INCLUDE_ASM("object/flexrailnode", cFloatRailNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct sFlexRailVEntry9AD0 {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
 extern "C" void cFlexRailNode_writeToReplayFrame(void* self, void* stream);
 
 /**
@@ -597,7 +588,6 @@ void cFloatRailNode::writeToReplayFrame(cBxReplayFrame* stream)
 INCLUDE_ASM("object/flexrailnode", cSpringRailNode_cSpringRailNode);
 #ifdef SKIP_ASM
 struct sFrBoxRail60;
-struct sFrNodeA028;
 
 extern t4Vector t4vect_Zero_9B48 __asm__("t4vect_Zero");
 
@@ -1035,12 +1025,6 @@ void cSpringRailNode::updateNodes()
 //100%
 INCLUDE_ASM("object/flexrailnode", cSpringRailNode_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct sFlexRailVEntryAC10 {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
 extern "C" void cFlexRailNode_writeToReplayFrame(void* self, void* stream);
 
 /**

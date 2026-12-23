@@ -410,9 +410,7 @@ void cMoveNode::addDebounce(tAddDebounceData* data)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addPosition);
 #ifdef SKIP_ASM
-struct sMoveQuad;
 extern "C" void* cPositionModifier_cPositionModifier(cPositionModifier* self, const t4Vector* pos);
-extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifier* mod);
 
 /**
  * Gives a move node a fixed position offset.
@@ -437,7 +435,6 @@ void cMoveNode::addPosition(const t4Vector* pos)
 INCLUDE_ASM("object/movenode", cMoveNode_addPosition1);
 #ifdef SKIP_ASM
 extern "C" void* cPositionModifier_cPositionModifier1(cPositionModifier* mem, t4Matrix* desc);
-extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifier* mod);
 
 /**
  * Gives a move node a fixed transform taken from a matrix.
@@ -461,10 +458,8 @@ void cMoveNode::addPosition1(t4Matrix* desc)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addParent);
 #ifdef SKIP_ASM
-struct sMoveQuad;
 extern "C" void* cParentModifier_cParentModifier1(cParentModifier* self, tInstanceRecord* parentInstance, int meshIndex,
                                                   const t4Vector* pos);
-extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifier* mod);
 
 /**
  * Attaches the node to a parent instance: a new cParentModifier ("ParentModifier", cParentModifier_cParentModifier1) as its transform
@@ -490,7 +485,6 @@ void cMoveNode::addParent(tInstanceRecord* parentinst, int mesh, const t4Vector*
 INCLUDE_ASM("object/movenode", cMoveNode_addMagnet);
 #ifdef SKIP_ASM
 extern "C" void* cMagnetModifier_cMagnetModifier(cMagnetModifier* self, tInstanceRecord* owner, t4Matrix* a2, float f0, float f1);
-extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifier* mod);
 
 /**
  * Makes the node a magnet: a new cMagnetModifier ("MagnetModifier", cMagnetModifier_cMagnetModifier) on its instance as its transform
@@ -517,7 +511,6 @@ INCLUDE_ASM("object/movenode", cMoveNode_addAvaSpline);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_badCookie;
 extern "C" void* cAvaSplineModifier_cAvaSplineModifier(cAvaSplineModifier* self, tInstanceRecord* src);
-extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifier* mod);
 
 /**
  * Puts a move node on the avalanche spline, unless the avalanche cookie check failed.
@@ -543,7 +536,6 @@ void cMoveNode::addAvaSpline()
 INCLUDE_ASM("object/movenode", cMoveNode_addSpline1);
 #ifdef SKIP_ASM
 extern "C" void* cSplineModifier_cSplineModifier1(void* mem, void* desc);
-extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifier* mod);
 
 /**
  * Gives the node a spline path: builds a cSplineModifier from the spline data and attaches it.
@@ -568,7 +560,6 @@ void cMoveNode::addSpline1(tAddSplineData* desc)
 INCLUDE_ASM("object/movenode", cMoveNode_addSpline);
 #ifdef SKIP_ASM
 extern "C" void* cMultiSplineModifier_cMultiSplineModifier(void* mem, void* desc, void* owner);
-extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifier* mod);
 
 /**
  * Makes a new spline-path modifier ("MultiSplineModifier") the node's root transform.
@@ -604,8 +595,6 @@ void cMoveNode::addUVScroll(const tAddUVScrollData& udata)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addTexFlip);
 #ifdef SKIP_ASM
-extern "C" void cMoveNode_addTexFlipModifier(cMoveNode* self, cTexFlipModifier* mod);
-
 /**
  * Adds a texture-flip modifier built from a placement record: a new "TexFlipModifier" (cTexFlipModifier::cTexFlipModifier, with the node's
  * instance) on the node.
@@ -622,7 +611,6 @@ void cMoveNode::addTexFlip(void* desc)
 INCLUDE_ASM("object/movenode", cMoveNode_addBoost);
 #ifdef SKIP_ASM
 extern "C" void* cBoostModifier_cBoostModifier(void* mem, void* desc, void* owner);
-extern "C" void cMoveNode_addPhysicsModifier(cMoveNode* self, cPhysicsModifier* mod);
 
 /**
  * Adds a boost modifier built from a placement record: a new "BoostModifier" (cBoostModifier_cBoostModifier, with the node's
@@ -645,7 +633,6 @@ void cMoveNode::addBoost(tAddBoostData* desc)
 INCLUDE_ASM("object/movenode", cMoveNode_addParticle);
 #ifdef SKIP_ASM
 extern "C" void* cParticleModifier_cParticleModifier(void* mem, void* desc, void* owner);
-void cMoveNode_addEffectModifier(cMoveNode* self, void* mod);
 
 /**
  * Adds a particle-emitter effect ("ParticleModifier") to the node.
@@ -693,7 +680,6 @@ void cMoveNode::addDynamicParticle(void* desc, int index, t4Vector* offset)
 INCLUDE_ASM("object/movenode", cMoveNode_addRoller);
 #ifdef SKIP_ASM
 extern "C" void* cRollerModifier_cRollerModifier(void* mem, void* a1, void* a2, void* a3);
-extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifier* mod);
 
 /**
  * Makes a new roller modifier ("RollerModifier") the node's root transform.
@@ -714,7 +700,6 @@ INCLUDE_ASM("object/movenode", cMoveNode_addRail);
 #ifdef SKIP_ASM
 extern "C" int tModifierBlock_findRail(void* self, int id);
 extern "C" void* cRailModifier_cRailModifier(void* mem, void* desc, void* owner);
-extern "C" void cMoveNode_addRailModifier(cMoveNode* self, cRailModifier* item);
 
 /**
  * Adds a rail modifier ("RailModifier") for a rail description, unless the node already has a rail with that
@@ -737,9 +722,6 @@ void cMoveNode::addRail(tAddRailData* desc)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addHalo);
 #ifdef SKIP_ASM
-extern "C" void* cHaloModifier_cHaloModifier(void* mem, void* desc, void* owner);
-void cMoveNode_addEffectModifier(cMoveNode* self, void* mod);
-
 /**
  * Adds a halo effect ("HaloModifier") to the node.
  *
@@ -993,11 +975,6 @@ struct sMnGfxVt_6298 {
     short delta;
     short index;
     void* fn;
-};
-
-struct cMnGfx_6298 {
-    char pad_0x0[0x10D8];
-    sMnGfxVt_6298* vt;              // 0x10D8
 };
 
 typedef int (*MnCullFn_6298)(void*, const t4Vector*, const t4Vector*, const t4Matrix&);
@@ -2007,17 +1984,6 @@ extern "C" float cObjectInterface_getUpdateTime();
 extern "C" t4Vector* cObjectInterface_getPosition(int id);
 
 
-struct sMnMover_3573F8 {
-    char pad0[0x10];
-    t4Vector pos;
-    char pad20[0x24];
-    int target;
-    float speed;
-    float time;
-    int moved;
-    int arrived;
-};
-
 /**
  * Pulls the magnet's object toward the rider it has caught, faster the longer it chases.
  *
@@ -2240,8 +2206,6 @@ cParticleNode::cParticleNode(int bucket, cBxReplayFrame* stream) : cMoveNode(buc
 INCLUDE_ASM("object/movenode", cParticleNode_update);
 #ifdef SKIP_ASM
 
-extern "C" void cMoveNode_update(cMoveNode* self);
-
 /**
  * Updates a particle node and deletes it once nothing keeps it alive.
  *
@@ -2458,12 +2422,6 @@ void cMultiParticleMan::render()
 //100%
 INCLUDE_ASM("object/movenode", cMultiParticleMan_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct sMnVEntrySer7CA8 {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
 extern "C" void cMultiParticle_writeToReplayFrame(void* obj, void* stream);
 
 /**
@@ -2566,8 +2524,6 @@ cMultiParticle::cMultiParticle(void* particleData, int maxInst)
 //100%
 INCLUDE_ASM("object/movenode", cMultiParticle_cMultiParticle1);
 #ifdef SKIP_ASM
-extern "C" void cStaticEmitter_readFromReplayFrame(void* self, void* stream);
-
 static inline void read_357E80(cBxReplayFrame* stream, void* dst, int n)
 {
     stream->read((char*)dst, n);

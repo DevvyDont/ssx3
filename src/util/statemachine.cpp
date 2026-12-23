@@ -102,8 +102,6 @@ void cConsoleConfig::getTime(int *hour, int *minute, int *second)
 //100%
 INCLUDE_ASM("util/statemachine", cConsoleConfig_getDate);
 #ifdef SKIP_ASM
-extern "C" void cConsoleConfig_updateDateTime(cConsoleConfig*);
-
 /**
  * Brings the console clock up to date (cConsoleConfig_updateDateTime) and returns the date: day (+0x1C), month (+0x18) and year
  * (+0x14).

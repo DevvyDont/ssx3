@@ -15,7 +15,6 @@ INCLUDE_ASM("path/pathsys", cPathSys_loadTrackPaths);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" int cPath_initPath(void* path, char* data);
 
 inline void* operator new[](unsigned int, void* p) { return p; }
 

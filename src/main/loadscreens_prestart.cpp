@@ -28,7 +28,6 @@ struct tRGBInit : tRGB {
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cPreStartScreen_update);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" int cPadCache_numButtons(cPadCache* pads, int port);
 extern "C" float* cPadCache_buttonValues(cPadCache* pads, int port);
 extern cPadCache* PadCache;
@@ -205,12 +204,6 @@ bool cInitLoadScreen::render()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cInitLoadScreen_loseFocus);
 #ifdef SKIP_ASM
-struct sLoadScreen2326D8 {
-    int f0;
-    int f4;
-    int done;
-};
-
 /**
  * Asks the initial load screen to finish: sets the ending flag (+0x8) and lets it lose focus once the load indicator
  * has faded out.
@@ -303,11 +296,6 @@ cPreFELoadScreen::~cPreFELoadScreen()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cPreGameLoadScreen_loseFocus);
 #ifdef SKIP_ASM
-struct sLoadScreen2327B0 {
-    int f0;
-    int done;
-};
-
 /**
  * Asks the pre-game load screen to finish: sets the ending flag (+0x4) and lets it lose focus once the load indicator
  * has faded out.
@@ -326,11 +314,6 @@ bool cPreGameLoadScreen::loseFocus()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cPreFELoadScreen_loseFocus);
 #ifdef SKIP_ASM
-struct sLoadScreen2327E8 {
-    int f0;
-    int done;
-};
-
 /**
  * Asks the pre-front-end load screen to finish: sets the ending flag (+0x4) and lets it lose focus once the load
  * indicator has faded out.
@@ -506,7 +489,6 @@ cStartScreen::cStartScreen(int screenType)
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cStartScreen_load);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // malloc-like allocation (gcc treats operator new results as unaliased)
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" int cUIEngine_loadFile(void* ui, const char* name);
@@ -690,7 +672,6 @@ INCLUDE_ASM("main/loadscreens_prestart", cGameLoadScreen_load);
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // malloc-like allocation (gcc treats operator new results as unaliased)
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" int cUIEngine_loadFile(void* ui, const char* name);

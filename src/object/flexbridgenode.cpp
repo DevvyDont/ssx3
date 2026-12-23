@@ -22,7 +22,6 @@
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_setupGrid);
 #ifdef SKIP_ASM
-struct sBox00348058;
 extern "C" void* cObjectInterface_getNash();
 extern "C" void nash_Nash_movenode(void* world, int type, void* node, tBoundBox* box, tBoundBox* old);
 void cMemMan_free(void*);
@@ -350,21 +349,6 @@ static inline t4Vector vu0MtxMul_70D0(const t4Vector* m, const t4Vector& v)
 #endif /* EE_INLINE_ASM */
 }
 
-struct sFlVE_70D0 {
-    short delta;
-    short index;
-    t4Vector* (*fn)(void*);
-};
-
-
-struct sFlBridge_70D0 {
-    char pad_0x00[0xC];
-    sFlVE_70D0* vt;     // 0x0C
-    char pad_0x10[0x64];
-    tSpringNode* ents;  // 0x74
-};
-
-
 /**
  * Adds the motion of the bridge segment that was hit to an intersection's velocities.
  *
@@ -417,10 +401,6 @@ extern t4VectorCtor t4vect_Zero_v7268 __asm__("t4vect_Zero");
 
 
 
-
-typedef t4Matrix* (*GetMtxFn_7268)(void*);
-typedef void (*SetXformFn_7268)(void*, t4Matrix*, float);
-typedef void (*VoidFn_7268)(void*);
 
 extern "C" int cWorldIntersectType_IsMeshInt(cWorldIntersectType* t, tPolyModelMesh* mesh, int flag, tIntersectInfo* out, int cap);
 

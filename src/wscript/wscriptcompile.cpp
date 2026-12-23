@@ -47,7 +47,6 @@ cInstanceMan::cInstanceMan(int instanceSectionId, int n)
 //100%
 INCLUDE_ASM("wscript/wscriptcompile", _$_12cInstanceMan);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 void cMemMan_free(void* p);
 
 /**
@@ -76,13 +75,6 @@ struct sWSNode {
     unsigned int type : 8;
     unsigned int index : 24;
     char pad7C[0xB0 - 0x7C];
-};
-
-struct sWSPool {
-    unsigned char type;
-    char pad1[7];
-    sWSNode* free;
-    sWSNode* base;
 };
 
 /**

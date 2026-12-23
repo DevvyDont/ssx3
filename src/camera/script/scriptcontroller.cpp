@@ -2256,8 +2256,6 @@ cCameraTriggerList::cCameraTriggerList()
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", _$_18cCameraTriggerList);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Destroys a camera trigger list: frees its memory with operator_delete when g++'s delete flag bit 0 is set; nothing
  * else.

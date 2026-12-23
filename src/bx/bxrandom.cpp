@@ -126,7 +126,6 @@ void AIsetseed(void* self)
 #endif
 
 extern void* InitSeed[];
-extern "C" void MEM_copy(void*, const void*, int);
 
 //100%
 INCLUDE_ASM("bx/bxrandom", cRandom_init__FPv);

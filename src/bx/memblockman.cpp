@@ -1146,17 +1146,6 @@ INCLUDE_ASM("bx/memblockman", cPS2ExecutionMan_wait);
 extern "C" void* WaitSema(int);
 extern "C" int PollSema(int);
 
-struct sMemBlkVEntryA {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
-struct sMemBlkVEntryB {
-    short delta;
-    short index;
-    void (*fn)(void*);
-};
-
 /**
  * Blocks the calling thread until cPS2ExecutionMan_sync signals the sync semaphore, wrapped in the pause hooks.
  *
@@ -1234,17 +1223,6 @@ INCLUDE_ASM("bx/memblockman", cPS2ExecutionMan_halt);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int GetThreadId();
 extern "C" void SuspendThread(int thread);
-
-struct sMbVE_AB30 {
-    short delta;
-    short index;
-    void (*fn)(void*);
-};
-
-struct sMbOwner_AB30 {
-    char pad_0x0[0x28];
-    sMbVE_AB30 sync;     // 0x28
-};
 
 /**
  * Halts the PS2 execution manager: stops the timer wake-ups and the loader thread, then runs or waits for the halt.

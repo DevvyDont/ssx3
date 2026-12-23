@@ -137,7 +137,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int cReplay_isPauseAI(void* p);
-extern "C" void cGFGateState_runScript(cGFGateState* self, int a1);
 extern "C" cUIState* cUIStateStack_findState(void* list, int hash);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
 extern "C" void cSSXAudio_CountdownGateDrop(void* p);
@@ -315,13 +314,6 @@ extern "C" void cSSXScriptEngine_AppendStartSequence(void* a, int b);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
 extern cGame* cGameState_mpGame;
 
-
-struct sState_234F40 {
-    int pad0[4];
-    int f10;
-    int f14;
-    int f18;
-};
 
 /**
  * Prepares the track-start preload: resets the replay and NIS list, reloads the track scripts and sets up the
@@ -675,7 +667,6 @@ extern "C" void cBENewPlayerInterface_setLastHub(void* player, int a, int b);
 extern "C" void cBXLoadIndicator_Hide(void* hud, int a);
 extern "C" int cSSXScriptEngine_PlayNISList(void* self, int i, int a, int b);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-extern "C" void cMusicSys_ResumeSong(void* p);
 extern "C" void cSSXAudio_StopSpeechForPkTrans(void* p);
 extern cGame* cGameState_mpGame;
 extern void* cWScriptMan_TheWScriptMan;
@@ -951,7 +942,6 @@ INCLUDE_ASM("main/gamestate", cGFNextHeatState_update);
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-struct sVec4_236960;
 
 
 extern "C" int cAI_isReadyToPurgeComputerRiders(void* p);
@@ -1100,9 +1090,6 @@ INCLUDE_ASM("main/gamestate", cGFSessionTeleportState_gainFocus);
 extern "C" void cWScriptMan_failActiveLocalMission(void* self);
 extern "C" void cGameModeMan_initGameMode(void* gm, int mode);
 extern "C" void cGame_partialRestart(void* self);
-extern "C" void cRider_putAtStartpoint(void* self, int a1, int a2);
-extern "C" void cRider_cleanupAfterPutAt(void* self, int notify);
-void* cGame_getTransitionMan(void* self, int id) __asm__("cGame_getTransitionMan__FPvi");
 // cTransitionObj's constructor: the white fade is built by hand, as retail fills its colour after the allocation,
 // straight into the constructor's argument (EA's inline tARGB(a, r, g, b), which our tARGB lacks).
 void* cTransitionObj_cTransitionObj(void* self) __asm__("cTransitionObj_cTransitionObj__FPv");
@@ -1217,7 +1204,6 @@ extern "C" void cAI_setAIState(void*, int);
 extern "C" int* cBENewRaceInterface_getLocation(void* iface);
 extern "C" void cGame_partialRestart(void* self);
 extern "C" void cWScriptMan_failActiveLocalMission(void* self);
-extern "C" void cRider_initAlways(void* rider);
 extern "C" void cSSXScriptEngine_AddToNISListByScriptCategory(void* self, int i, int a, int b, int c, int d, int f, int g);
 // PORT: cSSXScriptEngine_ReadyNISList returns tNISList_ReadyList's result (ssxscriptengine defines it void).
 extern "C" int cSSXScriptEngine_ReadyNISList(void* self, int i);
@@ -1299,17 +1285,6 @@ extern int cPauseState_Stack[];
 extern int cPauseState_FlagsTable[];
 
 
-
-struct sGS_6418 {
-    int f0;
-    int f4;
-    int f8;             // 0x08
-    int fC;
-    int state;          // 0x10
-    int mode;           // 0x14
-    int f18;            // 0x18
-    int f1C;            // 0x1C
-};
 
 static inline void push2_6418()
 {
@@ -1504,13 +1479,6 @@ extern "C" void cReplay_reset(void* p);
 extern "C" void cBENewPlayerInterface_setIsFirstTimeWC(void* iface, int i, int a);
 extern cGame* cGameState_mpGame;
 
-struct sRace002368A0 {
-    char pad0[0x30];
-    int count;
-    char pad34[0x15];
-    signed char flag49;
-};
-
 /**
  * Starts the section-load game state: back end state 0, replay reset, and on the career path resets each rider's entry.
  *
@@ -1541,7 +1509,6 @@ INCLUDE_ASM("main/gamestate", cGFSectionLoadState_update);
 
 extern "C" int cSectionMan_isLoaded(void* self, int idx);
 extern "C" void cSectionMan_activate(void* self, int idx, int mode);
-extern "C" t4Vector cRider_GetNISEndPosition(void* rider);
 extern "C" void cWorldView_setFocus(void* cache, int idx, const t4Vector* pos, float radius);
 extern "C" int cWorldView_getTestFocus(void* cache, int idx, t4Vector* pos, float* dist);
 extern "C" int cSSXScriptEngine_IsActiveNISInTransition(void* p);
@@ -1714,11 +1681,6 @@ extern int cPauseState_StackIdx;
 extern int cPauseState_Stack[];
 extern int cPauseState_FlagsTable[];
 
-struct sGameState_6BB0 {
-    char pad0[8];
-    int done;   // 0x8
-};
-
 /**
  * Starts the pre-event game state: opens overlay 2 under pause state 1, unless the online session has failed.
  *
@@ -1860,13 +1822,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void cBENewPlayerInterface_setIsFirstTimeWC(void* iface, int i, int a);
 extern "C" void cSSXScriptEngine_ResetNISList(void* a, int b);
 extern "C" void cOVStateManager_gotoOverlay(int a);
-
-struct sRace00236DA0 {
-    char pad0[0x30];
-    int count;
-    char pad34[0x15];
-    signed char flag49;
-};
 
 /**
  * Starts the post-event game state: on the career path resets each rider's entry, clears the NIS list and opens overlay
@@ -2125,12 +2080,6 @@ void cMemMan_free(void*);
 void operator_delete(int*);
 
 
-struct sObj_cInputSync__cInputSync {
-    char pad[0x10];
-    int count;
-    cInputSync_SyncedPad entries[1];
-};
-
 /**
  * Destroys a networked input synchroniser: for each synced pad frees its sample ring (cMemMan_free) and deletes its two
  * input objects (+0x10, +0x14 of the pad), then frees the object when bit 0 of g++'s delete flag is set.
@@ -2353,12 +2302,6 @@ void cInputSync::postupdate()
 //100%
 INCLUDE_ASM("main/gamestate", cInputSync_aiinputready);
 #ifdef SKIP_ASM
-struct sOwner237950 {
-    char pad[0x10];
-    int count;
-    cInputSync_SyncedPad slots[1];
-};
-
 /**
  * Tells whether every synced pad has a sample ready for the AI update.
  *
@@ -2393,15 +2336,6 @@ INCLUDE_ASM("main/gamestate", cInputSync_aiupdate);
 #ifdef SKIP_ASM
 extern "C" void cInputPad_update(void* target, int a, void* data);
 
-struct sPlayer002379C8 {
-    int f0;
-    int nFrames;
-    int f8;
-    int fC;
-    int count;
-    cInputSync_SyncedPad tracks[1];
-};
-
 /**
  * Feeds the synced pads their next received input sample, once every player's input for the frame is there.
  *
@@ -2433,10 +2367,7 @@ bool cInputSync::aiupdate()
 //100%
 INCLUDE_ASM("main/gamestate", cInputSync_sendClientInput);
 #ifdef SKIP_ASM
-struct sPackSrc_7B28;
-struct sPackDst_7B28;
 extern "C" int cInputSync_compressinput(cInputSync* self, cInputSync_PadSample* src, cInputSync_CompressedSample* dst);
-extern "C" void cInputSync_decompressinput(cInputSync* self, cInputSync_PadSample* src, char* buf);
 extern "C" void cGameComm_writePacket(void* mgr, int a, char* buf, int len);
 
 /**

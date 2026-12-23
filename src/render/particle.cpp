@@ -374,7 +374,6 @@ INCLUDE_ASM("render/particle", cDynamicEmitter_render);
 
 
 
-extern char* cGraphicsMan_TheGraphicsMan_particle __asm__("cGraphicsMan_TheGraphicsMan");
 extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan_ctx __asm__("cGraphicsMan_TheGraphicsMan");
 extern int gBlendTable[];
 
@@ -521,7 +520,6 @@ INCLUDE_ASM("render/particle", cDynamicColourEmitter_render);
 
 
 
-extern char* cGraphicsMan_TheGraphicsMan_particle __asm__("cGraphicsMan_TheGraphicsMan");
 extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan_ctx1688 __asm__("cGraphicsMan_TheGraphicsMan");
 extern int gBlendTable[];
 
@@ -2529,7 +2527,6 @@ cPlayerShadow::cPlayerShadow()
 //100%
 INCLUDE_ASM("render/particle", _$_13cPlayerShadow);
 #ifdef SKIP_ASM
-extern char* cGraphicsMan_TheGraphicsMan_particle __asm__("cGraphicsMan_TheGraphicsMan");
 extern "C" void cTextureMan_unlockTexture(void* mgr, int id);
 void operator_delete(int* ptr);
 
@@ -2595,8 +2592,6 @@ void cPlayerShadow::LockShadowTexture()
     }
 }
 #endif
-
-extern void* cDetailSystem_vtbl[];
 
 //100%
 INCLUDE_ASM("render/particle", cDetailSystem_cDetailSystem__FPv);
@@ -2704,13 +2699,6 @@ struct sPartTexEntA4 {
     int fmt;            // 0x98
     char pad_0x9C[4];
     int id;             // 0xA0
-};
-
-struct sPartTexCache {
-    char pad_0x00[0x59C4];
-    int count;              // 0x59C4
-    char pad_0x59C8[4];
-    sPartTexEntA4* textures;     // 0x59CC
 };
 
 /**
@@ -2877,36 +2865,6 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_PushViewport);
 
 
 
-struct sPtGfx65B8 {
-    char pad_0x0[0x10DC];
-    int curView;                    // 0x10DC
-    char pad_0x10E0[0x18F0 - 0x10E0];
-    char* keys;                     // 0x18F0
-    char pad_0x18F4[0x5780 - 0x18F4];
-    t4Matrix m5780;               // 0x5780
-    t4Matrix m57C0;               // 0x57C0
-    t4Matrix m5800;               // 0x5800
-    t4Vector q5840;                 // 0x5840
-    t4Vector q5850;                 // 0x5850
-    t4Matrix m5860;               // 0x5860
-    t4Matrix m58A0;               // 0x58A0
-    t4Vector q58E0;                 // 0x58E0
-    t4Vector q58F0;                 // 0x58F0
-    tDeferViewPort scissor;            // 0x5900
-    float f5908;                    // 0x5908
-    float f590C;                    // 0x590C
-    float f5910;                    // 0x5910
-    char pad_0x5914[0xC];
-    t4Vector q5920;                 // 0x5920
-    char pad_0x5930[0x6AF0 - 0x5930];
-    t4Matrix m6AF0;               // 0x6AF0
-    char pad_0x6B30[0x40];
-    t4Vector q6B70;                 // 0x6B70
-    t4Vector q6B80;                 // 0x6B80
-    char pad_0x6B90[0x6D20 - 0x6B90];
-    sViewportStack views[1];           // 0x6D20
-};
-
 extern "C" void cPS2GraphicsMan_sViewportStack_operatorE(sViewportStack* dst, sViewportStack* src);
 
 /**
@@ -2947,37 +2905,6 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_PopViewport);
 
 
 
-
-struct sPtGfx6768 {
-    char pad_0x0[0x10DC];
-    int curView;                    // 0x10DC
-    char pad_0x10E0[0x18F0 - 0x10E0];
-    char* keys;                     // 0x18F0
-    char pad_0x18F4[0x5780 - 0x18F4];
-    t4Matrix m5780;               // 0x5780
-    t4Matrix m57C0;               // 0x57C0
-    t4Matrix m5800;               // 0x5800
-    t4Vector q5840;                 // 0x5840
-    t4Vector q5850;                 // 0x5850
-    t4Matrix m5860;               // 0x5860
-    t4Matrix m58A0;               // 0x58A0
-    t4Vector q58E0;                 // 0x58E0
-    t4Vector q58F0;                 // 0x58F0
-    tDeferViewPort scissor;            // 0x5900
-    float f5908;                    // 0x5908
-    float f590C;                    // 0x590C
-    float f5910;                    // 0x5910
-    char pad_0x5914[0xC];
-    t4Vector q5920;                 // 0x5920
-    char pad_0x5930[0x6AF0 - 0x5930];
-    t4Matrix m6AF0;               // 0x6AF0
-    char pad_0x6B30[0x40];
-    t4Vector q6B70;                 // 0x6B70
-    t4Vector q6B80;                 // 0x6B80
-    int i6B90;                      // 0x6B90
-    char pad_0x6B94[0x6D20 - 0x6B94];
-    sViewportStack views[1];           // 0x6D20
-};
 
 extern "C" void cPS2DeferManager_findOrAddScissor(void* table, void* key);
 
@@ -3079,7 +3006,6 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetViewportWindow);
 
 
 
-extern "C" void cPS2GraphicsMan_setClippedScissor(cPS2GraphicsMan* self, float x, float y, float w, float h);
 extern "C" void cPS2DeferManager_findOrAddScissor(void* table, void* key);
 
 /**
@@ -3189,13 +3115,6 @@ float cPS2GraphicsMan::GetViewportFOV()
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_GetViewportPerspective);
 #ifdef SKIP_ASM
-
-struct sPartSys {
-    char pad[0x10dc];
-    int cur;
-    char pad2[0x6d20 - 0x10e0];
-    sViewportStack emitters[1];
-};
 
 /**
  * Reads the current viewport's perspective (On Tour GetViewportPerspective(float& fov, float& minz, float& maxz)).
@@ -4772,15 +4691,6 @@ struct sPtMatrix_A260 {
     float m[4][4];
 } __attribute__((aligned(16)));
 
-// 4x4 float matrix with an empty ctor and a VU0 copy ctor (copies go through vf1..vf4).
-// g++ 2.95 vtable entry for a method taking (self, pointer).
-struct sPtVtVP_A260 {
-    short delta;
-    short index;
-    void (*fn)(void*, void*);
-};
-
-
 extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
 
 extern int SPRMan;
@@ -5828,11 +5738,6 @@ struct sPtBits_C198 {
     ulong DM33Reserved : 1;
 };
 
-struct sPtGfx_C198 {
-    char pad_0x0[0x59E0];
-    sPtBits_C198 bits;              // 0x59E0
-};
-
 /**
  * Packs a 4 x 4 dither matrix into the GS DIMX register value mDitherMatrix.
  *
@@ -6047,26 +5952,9 @@ extern "C" double dpsub(double, double);
 extern "C" int dtoi_C8C0(double) __asm__("dptoli");
 extern "C" void cPS2GraphicsMan_setTextureFilter_C8C0(void* self, int h, int a, int b, int c, int d) __asm__("cPS2GraphicsMan_setTextureFilter__FPv");
 
-static inline int clampX_C8C0(int v, int lo, int hi)
-{
-    if (v < lo) return lo;
-    if (v > hi) return hi;
-    return v;
-}
-static inline int clampY_C8C0(int v, int lo, int hi)
-{
-    int r;
-    if (v < lo) r = lo;
-    else { r = hi; if (v <= hi) r = v; }
-    return r;
-}
 static inline int clampZ_C8C0(int v, int lo, int hi)
 {
     return v < lo ? lo : (v > hi ? hi : v);
-}
-static inline int clampW_C8C0(int v, int lo, int hi)
-{
-    return v < lo ? lo : (v <= hi ? v : hi);
 }
 /**
  * Registers a texture from an EA shape record: works out its texel and CLUT formats and passes it on to vtable slot 47
@@ -6681,14 +6569,6 @@ bool cPS2GraphicsMan::RestoreFrameLock()
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_writeFrameRegPacket);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sPtGfx_D668 {
-    char pad_0x0[0x5A3C];
-    unsigned int psm;               // 0x5A3C
-    char pad_0x5A40[0x10];
-    unsigned int fbw;               // 0x5A50
-    char pad_0x5A54[0x30];
-    unsigned int fbp;               // 0x5A84
-};
 
 /**
  * Appends a GS packet that sets FRAME_1 (@p mode 0) or FRAME_2 (@p mode 1) to the draw buffer with frame mask
@@ -6758,12 +6638,6 @@ int cPS2GraphicsMan::AddLockedFrameTexture(int width, int height, int texelForma
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_AddProjectiveTexture);
 #ifdef SKIP_ASM
 
-
-struct sPartDrawList {
-    char pad_0x0[0x13EC];
-    int count;                    // 0x13EC
-    tProjTexInfo entries[1];    // 0x13F0
-};
 
 /**
  * Appends a projected texture to mProjTextures and increments mNumShdw (On Tour AddProjectiveTexture(pos,
@@ -6910,20 +6784,6 @@ void cPS2GraphicsMan::computeMatrices()
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_GetOutCode);
 #ifdef SKIP_ASM
 
-
-struct sPtGfxDBE8 {
-    char pad_0x0[0x6B30];
-    t4Matrix clipMtx;         // 0x6B30
-    float minX;                 // 0x6B70
-    float minY;                 // 0x6B74
-    float maxZ;                 // 0x6B78
-    float field_0x6B7C;
-    float maxX;                 // 0x6B80
-    float maxY;                 // 0x6B84
-    float minZ;                 // 0x6B88
-    float field_0x6B8C;
-    int clipValid;              // 0x6B90
-};
 
 extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 
@@ -9249,9 +9109,6 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_clipLineSegment);
 
 
 
-extern "C" bool cPS2GraphicsMan_clipLineSegment_impl(cPS2GraphicsMan* self, tBxVertex* v, t4Vector* p, int* codes)
-    __asm__("cPS2GraphicsMan_clipLineSegment");
-
 /**
  * Clips the segment between two projected points to the guard band, moving the outside end(s) onto it, and returns
  * false when nothing is left.
@@ -11335,10 +11192,6 @@ static inline unsigned int Unpack_85E0(int addr, int num, int flg, unsigned int 
     return addr | ((num << 16) | (flg << 15)) | cmd;
 }
 
-// The unit declares cPS2GraphicsMan_sendWakeRibbon with void* parameters (caller cPS2GraphicsMan_RenderBoardWake); bind the real types.
-extern "C" void cPS2GraphicsMan_sendWakeRibbon_impl(cPS2GraphicsMan* self, tBxVertex** strips, int start, int ring, int count, int i0, int i1,
-                                   float t, float dt) __asm__("cPS2GraphicsMan_sendWakeRibbon");
-
 /**
  * Sends one board-wake ribbon to VU1: the textured strip between vertex rows @p firstRow and @p secondRow of @p strips, @p count
  * vertices from index @p start of rings of @p ring vertices, in batches of up to 36.
@@ -12009,12 +11862,6 @@ struct sMat_9CB8 {
 
 struct sMat3_9CB8 {
     float m[3][3];
-};
-
-struct sVEnt_9CB8 {
-    short delta;
-    short index;
-    sMat_9CB8* (*fn)(void*);
 };
 
 extern float D_004A43C0[];

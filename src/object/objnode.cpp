@@ -5,7 +5,6 @@
 #include "replay/bxreplayframe.h"
 #include "pc_hook.h"
 
-extern void* cObjNode_vtbl[16];
 extern cBucketMan gBucketMan;
 
 
@@ -147,13 +146,6 @@ cSortObjNode::cSortObjNode(int bucket, tObjNodeType type) : cTypeObjNode(bucket,
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/objnode", cSortObjNode_cSortObjNode);
 #ifdef SKIP_ASM
-struct sVEntryCSortObjNode {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
-
 /**
  * Recreates a sorted object node from a replay frame: the typed-node part and its sort index.
  *
@@ -165,8 +157,6 @@ cSortObjNode::cSortObjNode(int bucket, cBxReplayFrame* stream) : cTypeObjNode(bu
     stream->read((char*)&SortIndex, 4);
 }
 #endif
-
-extern void* cSortObjNode_vtbl[];
 
 //99.5%
 INCLUDE_ASM("object/objnode", _$_12cSortObjNode);

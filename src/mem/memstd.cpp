@@ -535,7 +535,6 @@ INCLUDE_ASM("mem/memstd", MEM_printclassf);
 #ifdef SKIP_ASM
 int MEM_name(void* self);
 extern "C" int MEM_comment(void* p);
-struct sMemBlock002522B0;
 extern "C" int checksentinel(MEMBLOCK* blk);
 extern "C" int MEM_crc16(void* p, int size, int seed);
 extern char str_Type_Name_Address_Size_Actual_Type_CRC_S[];
@@ -1151,8 +1150,6 @@ void* MEM_allocaligna_6(void* tag, int size, int align, int hdrsize, int flags, 
     return operator_new_tag(size, (const char*)tag, flags | (lvl << 24) | 0x10000000, hdrsize);
 }
 #endif
-
-extern "C" void* MEM_allocaligna(void*);
 
 //100%
 INCLUDE_ASM("mem/memstd", _MEM_allocaligna);
@@ -1771,7 +1768,6 @@ cMoviePlayer::cMoviePlayer()
 //100%
 INCLUDE_ASM("mem/memstd", _$_12cMoviePlayer);
 #ifdef SKIP_ASM
-void operator_delete(int*);
 extern "C" void cMoviePlayer_purge(cMoviePlayer* self);
 
 /**
@@ -1903,7 +1899,6 @@ extern int cMoviePlayer_m_isPlaying;
 extern "C" void* RCMP_AV_PLAYER_GetFirstFrame(void* p, int a, int b);
 extern "C" RCMP_VIDEO_DRIVER* SSX_VD_create(RCMP_DECODER* framesDecoder, RCMP_FRAME* firstFrame,
                                             cPS2GraphicsMan* graphicsMan, int drawLayer);
-int RCMP_AV_PLAYER_Pause(void*) __asm__("RCMP_AV_PLAYER_Pause__FPv");
 int RCMP_AV_PLAYER_UnPause_i(void*) __asm__("RCMP_AV_PLAYER_UnPause__FPv");
 
 /**
@@ -1939,11 +1934,6 @@ extern "C" void SYNCTASK_run(int);
 extern "C" void THREAD_yield(int);
 
 
-
-struct sWorld_253748 {
-    char pad[0x10D8];
-    sVEntry<void(void*)>* vt;            // 0x10D8
-};
 
 /**
  * Plays the whole movie before returning, when a decoder (+0x38) exists.
@@ -1989,8 +1979,6 @@ void cMoviePlayer::syncPlay()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("mem/memstd", cMoviePlayer_asyncPlay);
 #ifdef SKIP_ASM
-extern "C" void cMoviePlayer_startPlay(cMoviePlayer* self);
-
 /**
  * Starts asynchronous playback: when a decoder (+0x38) exists, starts it (cMoviePlayer_startPlay).
  *
@@ -2117,12 +2105,6 @@ INCLUDE_ASM("mem/memstd", cMoviePlayer_SetSSXREALDefaults);
 #ifdef SKIP_ASM
 extern "C" void* cMoviePlayer_SSXAllocMemFunc(int size);
 void* cMoviePlayer_SSXFreeMemFunc(void* self) __asm__("cMoviePlayer_SSXFreeMemFunc__FPv");
-
-struct sMemAllocFuncs {
-    void* (*alloc)(int);    // 0x0
-    void* (*free)(void*);   // 0x4
-    int field_0x8;          // 0x8
-};
 
 /**
  * Installs the movie memory callbacks in RCMP_rcmp_sys: allocate cMoviePlayer_SSXAllocMemFunc, free cMoviePlayer_SSXFreeMemFunc, memory type 0x400.
@@ -2322,18 +2304,10 @@ struct sMemAlloc_4410 {
 extern sMemAlloc_4410 RCMP_rcmp_sys_4410 __asm__("RCMP_rcmp_sys");
 extern float D_004A2EB0[];
 extern "C" int SSX_VD_floorLog2(int x);
-extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_SetPosition(SSX_VD_PS2_SINGLE_BUFFERD* self, float a, float b, float c);
-void SSX_VD_PS2_SINGLE_BUFFERD_SetScale(void* self, float f0, float f1);
 // PORT: the project names this cPS2GraphicsMan_setTextureFilter__FPv (one arg); this caller passes six.
 void cPS2GraphicsMan_setTextureFilter_6(void* ctx, int id, int a, int b, int c, int d) __asm__("cPS2GraphicsMan_setTextureFilter__FPv");
 
 // PORT: the unit declares cGraphicsMan_TheGraphicsMan with other types; view bound by asm label
-
-struct sVE_4410b {
-    short delta;
-    short index;
-    unsigned int (*fn)(void*);
-};
 
 struct sTile_4410 {
     int tex;        // 0x0

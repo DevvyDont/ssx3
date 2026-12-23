@@ -495,11 +495,6 @@ void* cAnimSequencer::newSequence(int sequenceID)
 INCLUDE_ASM("animation/animsequencer", cAnimSequencer_appendSequence);
 #ifdef SKIP_ASM
 
-struct sSequencer_00314368 {
-    int mCount;                      // 0x0
-    cAnimSequence* mFirstSequence; // 0x4
-};
-
 /**
  * Appends @p node at the end of the sequencer's list (+0x4, linked through +0xC8) and increments the count (+0x0).
  *
@@ -532,11 +527,6 @@ void cAnimSequencer::appendSequence(cAnimSequence* node)
 INCLUDE_ASM("animation/animsequencer", cAnimSequencer_removeSequence);
 #ifdef SKIP_ASM
 
-struct sSequencer_003143C8 {
-    int mCount;                        // 0x0
-    cAnimSequence* mFirstSequence; // 0x4
-};
-
 /**
  * Unlinks @p node from the sequencer's list (+0x4, linked through +0xC8) and decrements the count (+0x0).
  *
@@ -567,8 +557,6 @@ void cAnimSequencer::removeSequence(cAnimSequence* node)
 //100%
 INCLUDE_ASM("animation/animsequencer", cAnimSequencer_getAnimBlendFrames);
 #ifdef SKIP_ASM
-extern "C" float cAnimSequence_getNetWeight(cAnimSequence* self, int i);
-
 /**
  * Collects the weighted animation frames of all playing sequences for blending.
  *
@@ -611,9 +599,6 @@ int cAnimSequencer::getAnimBlendFrames(tAnimBlendFrame* out)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("animation/animsequencer", cAnimSequencer_playAndHold);
 #ifdef SKIP_ASM
-extern "C" void* cAnimSequencer_newSequence(cAnimSequencer* seq, int arg);
-extern "C" void cAnimSequence_setSubAnim(cAnimSequence* self, int i, int anim);
-
 /**
  * Starts a new sequence that plays an animation once and holds its last frame.
  *
@@ -638,9 +623,6 @@ void* cAnimSequencer::playAndHold(int sequenceID, int anim, float val)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("animation/animsequencer", cAnimSequencer_playAndLoop);
 #ifdef SKIP_ASM
-extern "C" void* cAnimSequencer_newSequence(cAnimSequencer* seq, int arg);
-extern "C" void cAnimSequence_setSubAnim(cAnimSequence* self, int i, int anim);
-
 /**
  * Starts a new sequence that loops an animation.
  *
@@ -665,11 +647,6 @@ void* cAnimSequencer::playAndLoop(int sequenceID, int anim, float val)
 //100%
 INCLUDE_ASM("animation/animsequencer", cAnimSequencer_expire);
 #ifdef SKIP_ASM
-
-struct sSequencer_003145F8 {
-    int mCount;                        // 0x0
-    cAnimSequence* mFirstSequence; // 0x4
-};
 
 /**
  * Removes a sequence from the sequencer and deletes it.
@@ -703,11 +680,6 @@ void cAnimSequencer::expire(cAnimSequence* node)
 //100%
 INCLUDE_ASM("animation/animsequencer", cAnimSequencer_expireAll);
 #ifdef SKIP_ASM
-
-struct sSequencer_00314668 {
-    int mCount;                        // 0x0
-    cAnimSequence* mFirstSequence; // 0x4
-};
 
 /**
  * Removes and deletes every sequence in the animation sequencer.
@@ -753,8 +725,6 @@ void cAnimSequencer::fadeOutAndExpireAll(float time)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("animation/animsequencer", cAnimSequencer_removeAllEndTriggers);
 #ifdef SKIP_ASM
-extern "C" void cAnimSequence_removeEndTrigger(cAnimSequence* self, int v);
-
 /**
  * Removes the given end trigger from every sequence of the sequencer.
  *
@@ -844,8 +814,6 @@ public:
 };
 
 
-
-extern "C" void cAnimSequence_writeToReplayFrame(cAnimSequence* node, cBxReplayFrame* s);
 
 /**
  * Writes the sequencer to @p stream: its 4-byte count, then each of its sequences (cAnimSequence_writeToReplayFrame) in list order.

@@ -167,7 +167,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 extern "C" void* cFEStateOptions_cFEStateOptions1(void* self, void* engine, int reset);
 extern "C" void cUIStateStack_pushSpecial(void* stack, void* st, int a2, int a3);
 extern "C" void cUIStateStack_push(void* list, void* item);
-extern "C" void cFEStateCharSetup_show3DCharacter(cFEStateCharSetup* self, int a1);
 
 
 /**
@@ -233,8 +232,6 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" void* cBECharacterInterface_getShortNameByCharacter(void* self, int player, int index);
 extern "C" void cSimpleCamera_setupCamWithPosAndTarget(void* cam, t4Vector* a, t4Vector* b);
-extern "C" void cFEStateCharSetup_show3DCharacter(cFEStateCharSetup* self, int a1);
-extern "C" void cFEStateCharSetup_updateCharacter3DPos(cFEStateCharSetup* self);
 
 /**
  * Shows the user's character name and sets up the front-end camera and rider for the character-setup screen.

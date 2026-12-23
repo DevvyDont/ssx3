@@ -50,8 +50,6 @@ void cAIFwdDiffCache::Init(int n)
 //100%
 INCLUDE_ASM("intersect/aifwddiff", cAIFwdDiffCache_GetFwdDiff);
 #ifdef SKIP_ASM
-struct sFwdDiffList;
-struct sFwdDiffTable;
 extern "C" void cAIFwdDiffCache_RemoveFromHash(void* self, void* node);
 extern "C" void cAIFwdDiffCache_AddToHash(cAIFwdDiffCache* table, tAIFwdDiff* node);
 extern "C" void cAIFwdDiffCache_TesselatePatch(cAIFwdDiffCache* self, tPatchRecord* src, tAIFwdDiff* node);

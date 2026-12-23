@@ -308,8 +308,6 @@ struct sSecInfo_9BB8 {
     unsigned short id;  // 0x02
 };
 
-struct sSection_9BB8;
-
 static inline int overlap_9BB8(const t4Vector* c, const tBxBSPNode* s)
 {
     int r = 0;
@@ -399,8 +397,6 @@ INCLUDE_ASM("world/worldview", cWorldView_getDistanceToBox);
 #ifdef SKIP_ASM
 
 // cWorldView::getDistanceToBox(const t4Vector& pos, const t4Vector& boxMin, const t4Vector& boxMax)
-extern "C" float cWorldView_getDistanceToBox_impl(void* self, const t4Vector& pos, const t4Vector& boxMin,
-                                    const t4Vector& boxMax) __asm__("cWorldView_getDistanceToBox");
 
 /**
  * Returns the distance from @p pos to an axis-aligned box, or -1 when the point is inside it.
@@ -1772,10 +1768,6 @@ extern "C" void cPS2ChunkResolve_fixupMesh(void* self, void* item, void* list);
 
 
 
-// PORT: the unit declares cPS2ChunkResolve_fixupModelMeshes as returning void (cPS2ChunkResolve_resolveModelDma calls it that way),
-// but the body returns 1; bind the int-returning body to the symbol with an asm label.
-int cPS2ChunkResolve_fixupModelMeshes_impl(void* self, tModelRecord* list) __asm__("cPS2ChunkResolve_fixupModelMeshes");
-
 /**
  * Fixes up the DMA packets of each mesh of a model: cPS2ChunkResolve_fixupMesh on every non-null mesh in the model's list (count
  * +0x4, 16-byte entries at +0x8, mesh at +0x4).
@@ -1801,10 +1793,6 @@ int cPS2ChunkResolve::fixupModelMeshes(tModelRecord* list)
 INCLUDE_ASM("world/worldview", cPS2ChunkResolve_fixupMesh);
 #ifdef SKIP_ASM
 extern "C" void cPS2ChunkResolve_patchSubMeshChain(void* self, void* obj, void* list, int index);
-
-// PORT: the unit declares cPS2ChunkResolve_fixupMesh as returning void (cPS2ChunkResolve_fixupModelMeshes calls it that way),
-// but the body returns 1; bind the int-returning body to the symbol with an asm label.
-int cPS2ChunkResolve_fixupMesh_impl(void* self, void* item, void* list) __asm__("cPS2ChunkResolve_fixupMesh");
 
 /**
  * Fixes up a mesh's DMA packets: cPS2ChunkResolve_patchSubMeshChain on each of its +0x1C sub-meshes (pointers at +0x20), with its index.

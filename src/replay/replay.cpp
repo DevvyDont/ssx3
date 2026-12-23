@@ -51,8 +51,6 @@ extern void* cMultiParticleMan_TheMultiParticleMan;
 extern int cSortObjNode_ObjNodeSortIndex;
 extern int cSortObjNode_ObjNodeNoSortIndex;
 
-struct sVtS_DBF0 { short delta; short index; void (*fn)(void*, void*); };
-
 /**
  * Restores the whole game state from a replay frame: world map, BE, game, AI, avalanche, scripts and the
  * object buckets.
@@ -161,7 +159,6 @@ void cReplay::applyBucket(int bucket)
 INCLUDE_ASM("replay/replay", cReplay_restoreObject);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-class cStreamRB;
 extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" int cReplayFramePtr_peekObjNodeType(void* stream);
@@ -447,8 +444,6 @@ void cReplay::rewindFrame()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replay", cReplay_nextFrame);
 #ifdef SKIP_ASM
-extern "C" void cReplay_rewindFrame(cReplay* self);
-
 /**
  * Moves the playback cursor to the start of the next recorded frame (findNextFrame of PlaybackTick), then rewindFrame
  * re-syncs the frame and the input caches.
@@ -465,8 +460,6 @@ void cReplay::nextFrame()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replay", cReplay_prevFrame);
 #ifdef SKIP_ASM
-extern "C" void cReplay_rewindFrame(cReplay* self);
-
 /**
  * Moves the playback cursor to the start of the previous recorded frame (findPrevFrame of PlaybackTick), then
  * rewindFrame re-syncs the frame and the input caches.

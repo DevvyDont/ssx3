@@ -124,8 +124,6 @@ void cFELoadHintState::onWidgetCreate(cUIThing*)
 //100%
 INCLUDE_ASM("fe/festateloadhint", _$_12cFELoadState);
 #ifdef SKIP_ASM
-extern "C" void* cUIState__cUIState(void* self) __asm__("_$_8cUIState");
-
 /**
  * Destroys the front-end load state; it owns nothing of its own, so its cUIState part does the work and frees it when
  * asked.
@@ -230,8 +228,6 @@ void cFELoadState::onWidgetCreate(cUIThing* widget)
 //100%
 INCLUDE_ASM("fe/festateloadhint", _$_19cFELoadStateInLodge);
 #ifdef SKIP_ASM
-extern "C" void* cUIState__cUIState(void* self) __asm__("_$_8cUIState");
-
 /**
  * Destroys the in-lodge load state; it owns nothing of its own, so its cUIState part does the work and frees it when
  * asked.
@@ -928,14 +924,6 @@ extern "C" void cUIProgress_setValue(void* self, int pos);
 extern char str_100[];
 extern char str_0_d[];
 extern char str_00pb[];
-// The network game state (dirtysock/tagsunk sNetState); the unit declares cBENetworkInterface_networkOpt as int[]
-// below.
-struct sNetState_6CF8 {
-    int active;                     // 0x000
-    int f4;                         // 0x004
-    char pad_0x008[0x4A8 - 0x8];
-    unsigned char stats[7];         // 0x4A8 (cBENetworkInterface_networkOpt.oppCharacterAttributes)
-};
 // Inline copy of the BE stat-block getter (cBENetworkInterface_getOpponentAttributes).
 static inline unsigned char* GetStats_6CF8() { return cBENetworkInterface_networkOpt.oppCharacterAttributes; }
 // PORT: the widget name templates are splat-named literals; copied from the symbols as char-array structs.
@@ -1386,8 +1374,6 @@ void func_00247E20(void* self)
     func_00242EB8(1, 0xffff);
 }
 #endif
-
-extern "C" void func_00242EB8(int, int);
 
 //100%
 INCLUDE_ASM("fe/festateloadhint", func_00247E40__FPv);

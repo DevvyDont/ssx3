@@ -248,17 +248,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cGameModeMan_restartHeat(cGameModeMan* self);
 
-struct sVE_initGameMode { short delta; short index; void (*fn)(void*); };
-
-struct sGameModeMan {
-    int f0;
-    int mode;      // 0x4
-    unsigned int type;  // 0x8
-    int net;       // 0xC
-    char pad[0x84 - 0x10];
-    int f84;       // 0x84
-};
-
 /**
  * Switches the game-mode manager to a new event type and picks the matching mode handler.
  *
@@ -640,31 +629,6 @@ INCLUDE_ASM("main/gamemode", cGameModeHandler_purge);
 #ifdef SKIP_ASM
 extern "C" void* memset(void* dst, int c, int n);
 
-struct sGM00238C80 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-    int a18[10];
-    int a40[10];
-    int f68;
-    int f6C;
-    int f70;
-    int f74;
-    int f78;
-    int f7C;
-    int f80;
-    int f84;
-    int f88;
-    int f8C;
-    int f90;
-    int f94;
-    int f98;
-};
-
-
 /**
  * Purges a game-mode handler: resets the game-mode manager to "no event" and clears its tables.
  *
@@ -755,38 +719,11 @@ INCLUDE_ASM("main/gamemode", cGMBigAirHandler_init);
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
 extern "C" int cBENewRaceInterface_getTimeLimit(void* iface, int a1);
-extern "C" void cGameModeMan_sortScores(cGameModeMan* self, int n);
 // PORT: buildRaceCharacterLineup is defined as (void); this caller passes self.
 extern "C" void buildRaceCharacterLineup_self(void* self) __asm__("buildRaceCharacterLineup");
 extern "C" void cGMBigAirHandler_fillScoreTable(cGMBigAirHandler* self);
 extern "C" void* memset(void* dst, int c, int n);
 extern int cGameModeMan_iCharRank[];
-
-struct sGM_238E20 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-    int a18[10];
-    int a40[10];
-    int f68;
-    int f6C;
-    int f70;
-    int f74;
-    int f78;
-    int f7C;
-    int f80;
-    int f84;
-    int f88;
-    int f8C;
-    int f90;
-    int f94;
-    int f98;
-    int f9C;
-};
-
 
 static inline cAI* race_238E20()
 {
@@ -928,7 +865,6 @@ extern "C" int cAI_isRaceFinished(void* race);
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 extern "C" void cBENewPlayerInterface_recordDifficultyWin(void* iface, int a1);
 extern "C" void cBENewPlayerInterface_recordDifficultyLoss(void* iface, int a1);
-extern "C" void cGameModeMan_sortScores(cGameModeMan* self, int n);
 extern int cGameModeMan_iRanking[];
 
 
@@ -1099,17 +1035,6 @@ extern "C" int cBENewRaceInterface_getRival(void* iface);
 extern "C" int cBENewPlayerInterface_getRiderCheatCharID(void* iface, int player);
 extern "C" void shuffleIntArray(int* arr, unsigned int n);
 
-struct sGM_239938 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-    int a18[10];
-    int a40[10];
-};
-
 /**
  * Builds the AI line-up: the player's character, the rival, then the other characters in random order.
  *
@@ -1156,7 +1081,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void* cBE_getBE();
 extern "C" short cBENewPlayerInterface_getDifficultyLevel(void* self, int which);
 extern "C" int cBENewRaceInterface_getSimThreshold(void* self, int kind, int place, int mode);
-extern "C" void cGameModeMan_sortScores(cGameModeMan* self, int n);
 extern int cGameModeMan_iRanking[];
 
 
@@ -1276,32 +1200,6 @@ int cBENewPlayerInterface_getPlayerCharID(void* iface, int player)
     __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern "C" int cBENewRaceInterface_getTimeLimit(void* iface, int a1);
 extern "C" int cBENewPlayerInterface_getPlayerCheatCharID(void* iface, int player);
-
-struct sGM_239D88 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-    int a18[10];
-    int a40[10];
-    int f68;
-    int f6C;
-    int f70;
-    int f74;
-    int f78;
-    int f7C;
-    int f80;
-    int f84;
-    int f88;
-    int f8C;
-    int f90;
-    int f94;
-    int f98;
-    int f9C;
-};
-
 
 /**
  * Starts the two-player online event of handler 9 (vtable cGMMPSlopeHandler_vtbl; online events 1-3).
@@ -1442,31 +1340,6 @@ extern "C" void cGMRaceHandler_buildHeatLineups(cGMRaceHandler* self);
 extern "C" void cGMRaceHandler_applyHeatLineup(void* self);
 extern int cGameModeMan_iRanking[];
 extern int cGameModeMan_iCharRank[];
-
-struct sGM_23A108 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-    int a18[10];
-    int a40[10];
-    int f68;
-    int f6C;
-    int f70;
-    int f74;
-    int f78;
-    int f7C;
-    int f80;
-    int f84;
-    int f88;
-    int f8C;
-    int f90;
-    int f94;
-    int f98;
-    int f9C;
-};
 
 static inline void fillOthers_23A108(int* dst, int p)
 {
@@ -1689,7 +1562,6 @@ int cBENewPlayerInterface_getRiderCharID(void* iface, int player) __asm__("cBENe
 
 extern "C" int cBENewPlayerInterface_getRiderCheatCharID(void* iface, int player);
 
-extern "C" void cGMRaceHandler_applyHeatLineup_A668(cGMRaceHandler* self) __asm__("cGMRaceHandler_applyHeatLineup");
 /**
  * Applies the current heat's line-up row to the game-mode manager's character tables.
  *
@@ -1729,14 +1601,6 @@ INCLUDE_ASM("main/gamemode", cGMRaceHandler_raceFinish);
 // The game-mode manager (cGameModeMan, 0xA0 bytes; cGameModeMan_getGM creates it). cGameModeMan_instance owns it and
 // D_004A2C70_A760 is the pointer the handlers read it through. iNumberAI is the prototype's name (assert
 // `iRider < (pManager->iNumberAI+1)` in cGMRaceHandler_raceFinish); mode indexes the handler table cGameModeMan_aHandler.
-
-
-// Race settings (D_00535BC8_A760: cBENewRaceInterface_newRace, be/beintnewrace.h; ai/ai's sRaceSettings); 0x49 / 0x4A
-// are its cGamePath / cGameEvent.
-struct sRaceSettings {
-    char pad[0x49];
-    signed char f49;            // 0x49
-};
 
 
 // Game-mode handler base (cGameModeHandler): the handlers in cGameModeMan_aHandler are its subclasses.
@@ -1920,32 +1784,6 @@ int cBENewPlayerInterface_getPlayerCharID(void* iface, int player)
 extern "C" int cBENewPlayerInterface_getPlayerCheatCharID(void* iface, int player);
 extern "C" void func_0023B0A8(void* self);
 
-struct sGM_23AC88 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-    int a18[10];
-    int a40[10];
-    int f68;
-    int f6C;
-    int f70;
-    int f74;
-    int f78;
-    int f7C;
-    int f80;
-    int f84;
-    int f88;
-    int f8C;
-    int f90;
-    int f94;
-    int f98;
-    int f9C;
-};
-
-
 /**
  * Starts the online race of handler 8 (vtable cGMMPRaceHandler_vtbl; online event 0 and the online default).
  *
@@ -2002,7 +1840,6 @@ INCLUDE_ASM("main/gamemode", cGMMPRaceHandler_raceFinish);
 extern int cGameModeMan_iRanking[];
 extern "C" int cAI_isRaceFinished(void* race);
 extern "C" int cRider_estimateFinishTick(void* self);
-extern "C" void cGameModeMan_sortTimes(cGameModeMan* self, int n);
 
 // The riders of a multiplayer race: its AI and its two humans. The host's descriptor races seat 1-6 humans (online N2:
 // N humans + 6 - N AI), cAI::NumberOfPlayersAllocated of them; an offline split-screen race has 2 there too.
@@ -2137,32 +1974,6 @@ extern "C" void* cBE_getBE();
 int cBENewPlayerInterface_getRiderCharID(void* iface, int player) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 
-struct sGM_23B170 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-    int a18[10];
-    int a40[10];
-    int f68;
-    int f6C;
-    int f70;
-    int f74;
-    int f78;
-    int f7C;
-    int f80;
-    int f84;
-    int f88;
-    int f8C;
-    int f90;
-    int f94;
-    int f98;
-    int f9C;
-};
-
-
 /**
  * Starts a freeride (handler 2, vtable cGMFreerideHandler_vtbl; event 12): one last heat, no AI, no time limit, results locked.
  *
@@ -2209,44 +2020,6 @@ extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 extern "C" int cBENewRaceInterface_getPeakGoal(void* iface, int mode, int a2);
 extern "C" int cBEScoreInterface_getBestMedalOnTrack(void* iface, int a1, int a2, int a3);
 extern "C" void* memset(void* dst, int c, int n);
-
-struct sGM_23B268 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-    int a18[10];
-    int a40[10];
-    int f68;
-    int f6C;
-    int f70;
-    int f74;
-    int f78;
-    int f7C;
-    int f80;
-    int f84;
-    int f88;
-    int f8C;
-    int f90;
-    int f94;
-    int f98;
-    int f9C;
-};
-
-struct sVEntry_23B268 {
-    short delta;
-    short index;
-    void (*fn)(void*);
-};
-
-struct sMode_23B268 {
-    sVEntry_23B268* vt;
-    int f4;
-    short f8;
-    short fA;
-};
 
 /**
  * Starts the timed event of kHANDLER_TIME (vtable cGMTimeHandler_vtbl; kGAMEEVENT_TIME_PEAK1-3) at its location.
@@ -2323,31 +2096,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void* cBE_getBE();
 extern "C" int cBENewRaceInterface_getPeakGoal(void* iface, int mode, int a2);
 extern int cGameModeMan_iRanking[];
-
-struct sGM_23B468 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-    int a18[10];
-    int a40[10];
-    int f68;
-    int f6C;
-    int f70;
-    int f74;
-    int f78;
-    int f7C;
-    int f80;
-    int f84;
-    int f88;
-    int f8C;
-    int f90;
-    int f94;
-    int f98;
-    int f9C;
-};
 
 /**
  * Records the rider's time in the timed event of handler 4 and awards a place by the medal times.
@@ -2449,32 +2197,6 @@ extern "C" int cBENewRaceInterface_getRival(void* iface);
 extern "C" int cBENewPlayerInterface_getRiderCheatCharID(void* iface, int player);
 extern "C" void* memset(void* dst, int c, int n);
 
-struct sGM_23B6C0 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-    int a18[10];
-    int a40[10];
-    int f68;
-    int f6C;
-    int f70;
-    int f74;
-    int f78;
-    int f7C;
-    int f80;
-    int f84;
-    int f88;
-    int f8C;
-    int f90;
-    int f94;
-    int f98;
-    int f9C;
-};
-
-
 /**
  * Starts the head-to-head event of kHANDLER_RIVALTIME (vtable cGMRivalTimeHandler_vtbl; kGAMEEVENT_RIVALTIME): one last
  * heat against one AI rider.
@@ -2535,7 +2257,6 @@ extern "C" void* cBE_getBE();
 extern "C" int cRider_estimateFinishTick(void* self);
 extern "C" int cAI_isRaceFinished(void* race);
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
-extern "C" void cGameModeMan_sortTimes(cGameModeMan* self, int n);
 extern int cGameModeMan_iRanking[];
 
 
@@ -2620,32 +2341,6 @@ extern "C" int cBENewPlayerInterface_getRiderCheatCharID(void* iface, int player
 extern "C" int cBENewRaceInterface_getTimeLimit(void* iface, int a1);
 extern "C" void* memset(void* dst, int c, int n);
 
-struct sGM_23BB98 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-    int a18[10];
-    int a40[10];
-    int f68;
-    int f6C;
-    int f70;
-    int f74;
-    int f78;
-    int f7C;
-    int f80;
-    int f84;
-    int f88;
-    int f8C;
-    int f90;
-    int f94;
-    int f98;
-    int f9C;
-};
-
-
 /**
  * Starts the head-to-head scored event of kHANDLER_RIVALPOINT (vtable cGMRivalPointHandler_vtbl;
  * kGAMEEVENT_RIVALPOINTS): one timed last heat against one AI rider.
@@ -2708,7 +2403,6 @@ extern "C" void* cBE_getBE();
 extern "C" int cRider_estimateFinishScore(void* self);
 extern "C" int cAI_isRaceFinished(void* race);
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
-extern "C" void cGameModeMan_sortScores(cGameModeMan* self, int n);
 extern int cGameModeMan_iRanking[];
 
 
@@ -2789,31 +2483,6 @@ extern "C" int cBENewRaceInterface_getPeakTimeLimit(void* iface, int mode, int a
 extern "C" int cBEScoreInterface_getBestMedalOnTrack(void* iface, int a1, int a2, int a3);
 extern "C" void* memset(void* dst, int c, int n);
 
-struct sGM_23C0D0 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-    int a18[10];
-    int a40[10];
-    int f68;
-    int f6C;
-    int f70;
-    int f74;
-    int f78;
-    int f7C;
-    int f80;
-    int f84;
-    int f88;
-    int f8C;
-    int f90;
-    int f94;
-    int f98;
-    int f9C;
-};
-
 /**
  * Starts the point-target event of kHANDLER_POINT (vtable cGMPointHandler_vtbl; kGAMEEVENT_POINTS_PEAK1-3) at its
  * location.
@@ -2892,32 +2561,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void* cBE_getBE();
 extern "C" int cBENewRaceInterface_getPeakGoal(void* iface, int mode, int a2);
 extern int cGameModeMan_iRanking[];
-
-struct sGM_23C2D8 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-    int a18[10];
-    int a40[10];
-    int f68;
-    int f6C;
-    int f70;
-    int f74;
-    int f78;
-    int f7C;
-    int f80;
-    int f84;
-    int f88;
-    int f8C;
-    int f90;
-    int f94;
-    int f98;
-    int f9C;
-};
-
 
 /**
  * Records the rider's score in the point-target event of handler 7 and awards a place by the medal scores.
@@ -3019,32 +2662,6 @@ extern "C" void* cBE_getBE();
 int cBENewPlayerInterface_getRiderCharID(void* iface, int player) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 extern "C" void shuffleIntArray(int* arr, unsigned int n);
-
-struct sGM_23C618 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-    int a18[10];
-    int a40[10];
-    int f68;
-    int f6C;
-    int f70;
-    int f74;
-    int f78;
-    int f7C;
-    int f80;
-    int f84;
-    int f88;
-    int f8C;
-    int f90;
-    int f94;
-    int f98;
-    int f9C;
-};
-
 
 /**
  * Starts a single-heat event with newRace.iNumberAI AI riders in a random line-up.

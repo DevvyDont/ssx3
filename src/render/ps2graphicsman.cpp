@@ -224,7 +224,6 @@ int cTextureMan::allocLockedPages(int size)
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_AddTexture);
 #ifdef SKIP_ASM
-extern "C" void cTextureMan_NewBindTexID(cTextureMan* self, int id);
 extern "C" int vramHeap_allocBlock(void* heap, int size, int idx, int other, int a4, int a5);
 extern "C" void cTextureMan_rearrangeMipLevels(void* self, void* tex);
 extern "C" void* MEM_copy(void*, void*, int);
@@ -592,8 +591,6 @@ void cTextureMan::RemoveTexture(int id)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_AddLockedFrameTexture);
 #ifdef SKIP_ASM
-extern "C" int cTextureMan_AddTexture(cTextureMan* self, int a1, void* a2, int a3, int a4, int a5, int a6, int a7,
-                             int a8, int a9, int a10, int a11);
 extern char str_LockTex[];
 
 /**
@@ -991,7 +988,6 @@ void cTextureMan::buildClutUpload(int idx, ulong** dma, ulong** gif)
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_ensureContextTextures);
 #ifdef SKIP_ASM
 extern "C" int vramHeap_allocBlock(void* heap, int size, int idx, int other, int a4, int a5);
-extern "C" void cTextureMan_buildPixelUpload(cTextureMan* self, int idx, ulong** dma, ulong** gif);
 extern "C" void cTextureMan_selectContextTexture(cTextureMan* self, int idx, int slot, ulong** dma);
 extern "C" ulong* cPS2ScratchPad_claimBuffer(void* ring, unsigned int addr, int size, int flags);
 extern "C" void* cPS2ScratchPad_flushBufferTo(void* ring, ulong* p, int a2);

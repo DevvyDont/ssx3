@@ -83,7 +83,6 @@ cGameAnimMap::cGameAnimMap()
 INCLUDE_ASM("animation/mdfarchive", _$_12cGameAnimMap);
 #ifdef SKIP_ASM
 // cGameAnimMap_TheGameAnimMap is declared void* earlier in the unit.
-void operator_delete(int* ptr);
 
 /**
  * Destroys the game-animation map: clears cGameAnimMap_TheGameAnimMap and frees the object if bit 0 of g++'s delete

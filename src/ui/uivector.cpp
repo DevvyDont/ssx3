@@ -1388,7 +1388,6 @@ void* cListOpSetFocus::onListNode(cListNode* pNode)
 #endif
 
 extern void* cUIIcon_vtbl[];
-extern "C" void* cUIThing__cUIThing(void*) __asm__("_$_8cUIThing");
 
 //100%
 INCLUDE_ASM("ui/uivector", cUISoundInterface__cUISoundInterface1);
@@ -2283,10 +2282,6 @@ cUIPair::cUIPair(cUIScreen* pScreen, cUIThing* pParent) : cUIThing(pScreen, pPar
 //100%
 INCLUDE_ASM("ui/uivector", _$_7cUIPair);
 #ifdef SKIP_ASM
-// PORT: the unit declares cUIThing__cUIThing with one parameter; the real body is a
-// destructor taking (self, flags). Bound to the same symbol with an asm label.
-extern "C" void* cUIThing__cUIThing_dtor(void* self, int flags) __asm__("_$_8cUIThing");
-
 /**
  * Destroys a pair widget: destroys its two halves (destroyPair); the cUIThing part does the rest and frees it when
  * asked.
@@ -2435,10 +2430,6 @@ cUIListBox::cUIListBox() : cUIThing(0, 0)
 //100%
 INCLUDE_ASM("ui/uivector", _$_10cUIListBox);
 #ifdef SKIP_ASM
-// PORT: the unit declares cUIThing__cUIThing with one parameter; the real body is a
-// destructor taking (self, flags). Bound to the same symbol with an asm label.
-extern "C" void* cUIThing__cUIThing_dtor(void* self, int flags) __asm__("_$_8cUIThing");
-
 /**
  * Destroys a list box: deletes all its entries (deleteAllEntries); the cUIThing part does the rest and frees it when
  * asked.
@@ -3334,11 +3325,6 @@ int cUIState::handleEvent(int, void*)
 //100%
 INCLUDE_ASM("ui/uivector", _$_9cUIThread);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern "C" void cListNode_destroyListNode(cListNode* self);
-
-extern void* cListNode_vtbl[];
-
 /**
  * Destroys a UI animation thread; it owns nothing, so the cListNode part unlinks it from its screen's list.
  */
@@ -3626,10 +3612,6 @@ cUIText::cUIText() : cUIThing(0, 0)
 //100%
 INCLUDE_ASM("ui/uivector", _$_7cUIText);
 #ifdef SKIP_ASM
-// PORT: the unit declares cUIThing__cUIThing with one parameter; the real body is a
-// destructor taking (self, flags). Bound to the same symbol with an asm label.
-extern "C" void* cUIThing__cUIThing_dtor(void* self, int flags) __asm__("_$_8cUIThing");
-
 /**
  * Destroys a text widget: frees its text and line table (deleteText); the cUIThing part does the rest and frees it when
  * asked.
@@ -4868,8 +4850,6 @@ void func_003A6648(void* self)
     __sti__all_in_one_ui_cpp(1, 0xffff);
 }
 #endif
-
-extern "C" void __sti__all_in_one_ui_cpp(int, int);
 
 //99.38%
 INCLUDE_ASM("ui/uivector", func_003A6668__FPv);

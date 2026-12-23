@@ -380,8 +380,6 @@ void func_00320B28(void* self)
 }
 #endif
 
-extern "C" void __sti__all_in_one_bx_cpp(int, int);
-
 //100%
 INCLUDE_ASM("bx/execman", func_00320B48__FPv);
 #ifdef SKIP_ASM

@@ -1478,8 +1478,6 @@ void cPS2MemCard::GetDir1(unsigned short* name)
 //100%
 INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_GetDir);
 #ifdef SKIP_ASM
-extern "C" void* cPS2MemCard_enterState(cPS2MemCard*, int);
-
 /**
  * Starts a directory listing: copies @p name into the search pattern (mDirPattern) and calls cPS2MemCard_enterState with state
  * 5; cPS2MemCard_Update then runs cPS2MemCard_issueGetDir (sceMcGetDir of up to 6 entries into mDirTable).
@@ -1669,7 +1667,6 @@ INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_startDeleteSave);
 #ifdef SKIP_ASM
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void* cPS2MemCard_enterState(cPS2MemCard*, int);
 
 /**
  * Starts deleting the save in the current file slot: clears mFileInfoValid, copies the slot's name
@@ -1782,7 +1779,6 @@ INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_StartFileSlotWrite1);
 // PORT: strcpy2 takes (dst, src); the unit declares it with one arg
 char* strcpy2_impl(char* dst, unsigned short* src) __asm__("strcpy2");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void* cPS2MemCard_enterState(cPS2MemCard*, int);
 
 /**
  * Starts writing a save file named by a 16-bit string: converts @p wname to ASCII into the file name (mFileName,
@@ -1808,7 +1804,6 @@ INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_StartFileSlotWrite);
 #ifdef SKIP_ASM
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void* cPS2MemCard_enterState(cPS2MemCard*, int);
 
 /**
  * Starts writing a save file: copies @p src into the file name (mFileName), writes "/<name>/<name>" into the path
@@ -1916,7 +1911,6 @@ INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_startLoadFile);
 #ifdef SKIP_ASM
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void* cPS2MemCard_enterState(cPS2MemCard*, int);
 
 /**
  * Starts reading a save file: copies @p src into the file name (mFileName), writes "/<name>/<name>" into the path
@@ -1944,9 +1938,6 @@ void cPS2MemCard::startLoadFile(char* src, int readBuffer, int readSize)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_StartFileSlotRead);
 #ifdef SKIP_ASM
-extern "C" void cPS2MemCard_getFileSlotName(cPS2MemCard* self, int a1, char* dst);
-extern "C" void cPS2MemCard_startLoadFile(cPS2MemCard* self, char* name, int a2, int a3);
-
 /**
  * Starts loading the save in a file slot into a buffer.
  *
@@ -2027,7 +2018,6 @@ void cPS2MemCard::SetReadClose()
 INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_enterState);
 #ifdef SKIP_ASM
 extern "C" void MEM_free(void* p);
-extern "C" void cMemCard_AsciiToShiftJIS(cMemCard* self, short* dst, const char* src);
 extern "C" int cPS2MemCard_startGetInfo(cPS2MemCard* self);
 extern "C" void cPS2MemCard_markIconSysUnreadable(cPS2MemCard* self, int a1);
 extern "C" int ASYNCFILE_load(char* path, int a1);
@@ -2879,10 +2869,6 @@ extern "C" int sceMcSync_i(int a0, int* a1, int* out) __asm__("sceMcSync");
 extern "C" bool cPS2MemCard_isResultInErrorRange(cPS2MemCard* self, unsigned int a1);
 extern "C" int ASYNCFILE_getstatus(int h);
 extern "C" void ASYNCFILE_release(int handle, void** address, int* size);
-extern "C" void cPS2MemCard_issueGetDir(cPS2MemCard* self);
-extern "C" void cPS2MemCard_issueGetFileInfo(cPS2MemCard* self);
-extern "C" void cPS2MemCard_issueFormat(cPS2MemCard* self);
-extern "C" void cPS2MemCard_startDeleteSave(cPS2MemCard* self);
 extern "C" void cPS2MemCard_issueListDir(cPS2MemCard* self);
 extern "C" void cPS2MemCard_issueOpenFile(cPS2MemCard* self);
 extern "C" void cPS2MemCard_issueCloseFile(cPS2MemCard* self);
@@ -3368,7 +3354,6 @@ void cPS2MemCard::updateDisabledSlots()
 INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_CleanUp);
 #ifdef SKIP_ASM
 extern "C" void sceMcSync(int a0, int a1, int* out);
-extern "C" void cPS2MemCard_clearDirData(cPS2MemCard* self);
 extern int cPS2MemCard_mcResult;
 
 /**
@@ -4200,7 +4185,6 @@ void cPS2MemCard::issueDeletePath()
 //100%
 INCLUDE_ASM("worldpainter/quadtree", _$_11cLocaleFile);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 extern "C" void MEM_free(void* p);
 
 /**

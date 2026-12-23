@@ -49,8 +49,6 @@ cBigFile::~cBigFile()
 }
 #endif
 
-extern "C" void FILESYS_delbigsync(void* handle, int arg);
-
 //100%
 INCLUDE_ASM("bx/bigfile", cBigFile_close__FP8cBigFile);
 #ifdef SKIP_ASM

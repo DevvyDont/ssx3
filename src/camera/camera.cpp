@@ -795,7 +795,6 @@ static inline const t4Vector& Forward_EE00()
 // (self+0x460), keeps the eye-target distance, then probes eye->target and moves the eye (ResultAlgorithm's Position,
 // +0x100) relative to the target (+0xE0) when it would end up inside geometry.
 // cCamera::avoidGround(void) (SSX On Tour symbols).
-extern "C" void cCamera_avoidGround_impl(char* self) __asm__("cCamera_avoidGround");
 /**
  * Keeps the chase camera's eye (ResultAlgorithm's Position, +0x100) out of the ground and walls.
  *
@@ -1618,21 +1617,6 @@ INCLUDE_ASM("camera/camera", cCameraJitterer_updatePositionalJitter);
 #ifdef SKIP_ASM
 int BXrand();
 
-struct sShake_160028
-{
-    float x;        // 0x0
-    float y;        // 0x4
-    float pad8;
-    float nx;       // 0xC
-    float ny;       // 0x10
-    float pad14;
-    float amount;   // 0x18
-    float pad1C;
-    float timer;    // 0x20
-    float pad24;
-    float period;   // 0x28
-};
-
 // Uniform float in [0, 1) built from the random mantissa bits.
 static inline float randf_160028()
 {
@@ -1681,20 +1665,6 @@ void cCameraJitterer::updatePositionalJitter(float amount)
 INCLUDE_ASM("camera/camera", cCameraJitterer_updateRollJitter);
 #ifdef SKIP_ASM
 int BXrand();
-
-struct sRollShake_160130
-{
-    float pad0[2];
-    float cur;      // 0x8
-    float pad0C[2];
-    float next;     // 0x14
-    float pad18;
-    float amount;   // 0x1C
-    float pad20;
-    float timer;    // 0x24
-    float pad28;
-    float period;   // 0x2C
-};
 
 // Uniform float in [0, 1) built from the random mantissa bits.
 static inline float randf_160130()
@@ -2140,7 +2110,6 @@ void cMatrixChaseAlgorithm::update()
 INCLUDE_ASM("camera/camera", cMatrixChaseAlgorithm_snap);
 #ifdef SKIP_ASM
 extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
-extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(cLookAtChaseAlgorithm* self, float a, float b);
 
 /**
  * Snaps the matrix chase camera when @p id is the followed rider's subject id.
@@ -2282,7 +2251,6 @@ void cRelativeChaseAlgorithm::update()
 INCLUDE_ASM("camera/camera", cRelativeChaseAlgorithm_snap);
 #ifdef SKIP_ASM
 extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
-extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(cLookAtChaseAlgorithm* self, float a, float b);
 
 /**
  * Snaps the relative chase camera when @p id is the followed rider's subject id.
@@ -2731,7 +2699,6 @@ INCLUDE_ASM("camera/camera", cIdleChaseAlgorithm_snap);
 
 
 extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
-extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(cLookAtChaseAlgorithm* self, float a, float b);
 
 // PORT: PS2-only VU0 inline asm (vector plus vector at pointer).
 static inline t4Vector cmAddP_1848(const t4Vector& a, const t4Vector* b)
@@ -3702,11 +3669,6 @@ static inline float Clamp_162C78(float v, float lo, float hi)
         return MinOf(v, hi);
     }
     return lo;
-}
-
-static inline t4Vector Lerp_162C78(const t4Vector& p, const t4Vector& q, float t)
-{
-    return Vec4Add(Vec4Scale(p, t), Vec4Scale(q, 1.0f - t));
 }
 
 static inline void LerpTo_162C78(t4Vector& out, const t4Vector& p, const t4Vector& q, float t)
@@ -4791,8 +4753,6 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateRailCam);
 // Global vectors and a matrix in .bss that the camera code reads (set up elsewhere at startup).
 
 
-extern "C" void cLookAtChaseAlgorithm_updateRailCam_def(cLookAtChaseAlgorithm* self, cChaseSetup* src, float a, float b)
-    __asm__("cLookAtChaseAlgorithm_updateRailCam");
 extern "C" void* cLookAtChaseAlgorithm_verify(void* self);
 
 static inline t4Vector cmLerp_1646A0(const t4Vector& a, const t4Vector& b, float t)
@@ -5239,14 +5199,6 @@ static inline sVec_164878 RotQ_164878(const sQuat_164878& q, const sVec_164878& 
     r.w = 0.0f;
     return r;
 #endif /* EE_INLINE_ASM */
-}
-
-static inline float Clamp_164878(float v, float lo, float hi)
-{
-    if (v >= lo) {
-        return MinOf(v, hi);
-    }
-    return lo;
 }
 
 // 3t^2 - 2t^3, capped at 1.
@@ -5826,7 +5778,6 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_doRaceCamFinalPhase);
 
 extern "C" void cLookAtChaseAlgorithm_calcPitchHeading(void* self, int a1);
 extern "C" void cLookAtChaseAlgorithm_updatePitchBlending(cLookAtChaseAlgorithm* self, float x, float y, float z, float w);
-void* cLookAtChaseAlgorithm_updateDebugCam(void* self);
 extern "C" void cLookAtChaseAlgorithm_calcPose(void* self);
 
 /**
@@ -7372,9 +7323,6 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_verify);
 
 
 
-// PORT: the unit declares cLookAtChaseAlgorithm_verify as returning void*; this is the real (void) definition.
-extern "C" void cLookAtChaseAlgorithm_verify_def(cLookAtChaseAlgorithm* self) __asm__("cLookAtChaseAlgorithm_verify");
-
 /**
  * Puts the eye back behind the target when it is too close to or too far from it.
  *
@@ -7533,8 +7481,6 @@ INCLUDE_ASM("camera/camera", cLazyChaseAlgorithm_snap);
 
 
 extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
-extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(cLookAtChaseAlgorithm* self, float a, float b);
-extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
 
 /**
  * Snaps the lazy chase camera when @p id is the followed rider's subject id.
@@ -7620,8 +7566,6 @@ extern "C" void cLookAtChaseAlgorithm_setupCamDirection(void* self, void* info);
 extern "C" void cLookAtChaseAlgorithm_updateFollowDistance(void* self, void* info, float a, float b, float c, float d, float e, float f, float g);
 extern "C" void cLookAtChaseAlgorithm_updateDropWithSpeed(void* self, void* info, float a, float b, float c, float d, float e);
 extern "C" void cLookAtChaseAlgorithm_updateCamTargetLate(void* self, void* info, float a, float b, float c, float d, float e);
-extern "C" void cLookAtChaseAlgorithm_updateSlowSpeedCam(cLookAtChaseAlgorithm* self, cChaseSetup* info, float a, float b, float c);
-extern "C" void cLookAtChaseAlgorithm_updateLateralShift(cLookAtChaseAlgorithm* self, cChaseSetup* info, float a, float b);
 
 
 /**
@@ -7757,12 +7701,8 @@ extern "C" void cLookAtChaseAlgorithm_setupCamDirection(void* self, void* info);
 extern "C" void cLookAtChaseAlgorithm_updateFollowDistance(void* self, void* info, float a, float b, float c, float d, float e, float f, float g);
 extern "C" void cLookAtChaseAlgorithm_updateDropWithSpeed(void* self, void* info, float a, float b, float c, float d, float e);
 extern "C" void cLookAtChaseAlgorithm_updateCamTargetLate(void* self, void* info, float a, float b, float c, float d, float e);
-extern "C" void cLookAtChaseAlgorithm_updateAirCam(cLookAtChaseAlgorithm* self, cChaseSetup* info, float a, float b, float c, float d);
-extern "C" void cLookAtChaseAlgorithm_updateHalfPipeCam(cLookAtChaseAlgorithm* self, cChaseSetup* info, float a);
 extern "C" void cLookAtChaseAlgorithm_updateRailCam(char* self, char* p, float k, float t);
 extern "C" void cLookAtChaseAlgorithm_updateViewCam(char* self, char* p, float a, float b, float c, float d);
-extern "C" void cLookAtChaseAlgorithm_updateSlowSpeedCam(cLookAtChaseAlgorithm* self, cChaseSetup* info, float a, float b, float c);
-extern "C" void cLookAtChaseAlgorithm_updateLateralShift(cLookAtChaseAlgorithm* self, cChaseSetup* info, float a, float b);
 // PORT: cLookAtChaseAlgorithm_updateHandplant is defined with 7 float parameters; this caller passes 8.
 void cLookAtChaseAlgorithm_updateHandplant_8(char* self, char* trig, float a, float b, float c, float d, float e, float f, float g,
                      float h) __asm__("cLookAtChaseAlgorithm_updateHandplant");
@@ -7900,12 +7840,8 @@ extern "C" void cLookAtChaseAlgorithm_setupCamDirection(void* self, void* info);
 extern "C" void cLookAtChaseAlgorithm_updateFollowDistance(void* self, void* info, float a, float b, float c, float d, float e, float f, float g);
 extern "C" void cLookAtChaseAlgorithm_updateDropWithSpeed(void* self, void* info, float a, float b, float c, float d, float e);
 extern "C" void cLookAtChaseAlgorithm_updateCamTargetLate(void* self, void* info, float a, float b, float c, float d, float e);
-extern "C" void cLookAtChaseAlgorithm_updateAirCam(cLookAtChaseAlgorithm* self, cChaseSetup* info, float a, float b, float c, float d);
-extern "C" void cLookAtChaseAlgorithm_updateHalfPipeCam(cLookAtChaseAlgorithm* self, cChaseSetup* info, float a);
 extern "C" void cLookAtChaseAlgorithm_updateRailCam(char* self, char* p, float k, float t);
 extern "C" void cLookAtChaseAlgorithm_updateViewCam(char* self, char* p, float a, float b, float c, float d);
-extern "C" void cLookAtChaseAlgorithm_updateSlowSpeedCam(cLookAtChaseAlgorithm* self, cChaseSetup* info, float a, float b, float c);
-extern "C" void cLookAtChaseAlgorithm_updateLateralShift(cLookAtChaseAlgorithm* self, cChaseSetup* info, float a, float b);
 // PORT: cLookAtChaseAlgorithm_updateHandplant is defined with 7 float parameters; this caller passes 8.
 void cLookAtChaseAlgorithm_updateHandplant_8(char* self, char* trig, float a, float b, float c, float d, float e, float f, float g,
                      float h) __asm__("cLookAtChaseAlgorithm_updateHandplant");

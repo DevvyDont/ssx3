@@ -60,7 +60,6 @@ INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_LinkBank);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
@@ -70,12 +69,6 @@ struct sScLinkEntry {
     void* data;         // 0x8
     int used;           // 0xC
     int* map;           // 0x10
-};
-
-struct sScLinkList {
-    int flags;              // 0x0
-    int count;              // 0x4
-    sScLinkEntry* entries;  // 0x8
 };
 
 struct sScBankHdr {
@@ -94,7 +87,6 @@ struct sScBank {
     sScBankItem* items;     // 0x8
 };
 
-struct sAnimList;
 extern "C" void* cScriptAnimBankManager_GetBankInfo(cScriptAnimBankManager* self, int id);
 extern "C" void* cScriptAnimBankManager_GetEmptyBankInfo_v(void* self) __asm__("cScriptAnimBankManager_GetEmptyBankInfo");
 
@@ -145,9 +137,6 @@ int cScriptAnimBankManager::LinkBank(int id, void* data)
 //100%
 INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_UnlinkBank);
 #ifdef SKIP_ASM
-struct sAnimList;
-extern "C" void* cScriptAnimBankManager_GetBankInfo(cScriptAnimBankManager* self, int id);
-
 /**
  * Unlinks the animation bank with user ID @p id, if linked.
  *
@@ -219,7 +208,6 @@ void* cScriptAnimBankManager::GetBankInfo(int id)
 INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_UnlinkBank1);
 #ifdef SKIP_ASM
 extern "C" void cAnimDataBase_purgeChanCache(void** tbl);
-extern "C" void _$_14cAdfDataSource(void* self, int flags);
 void cMemMan_free(void*);
 
 /**

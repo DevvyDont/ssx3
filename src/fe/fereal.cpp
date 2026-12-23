@@ -155,7 +155,6 @@ extern "C" cUIState* cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(void* self
 cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* mem)
     __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
 cPreFELoadScreen* cPreFELoadScreen_cPreFELoadScreen(void* self) __asm__("cPreFELoadScreen_cPreFELoadScreen__FPv");
-class cAppMan;
 extern "C" cUIState* cFEStateTitle_cFEStateTitle1(void* self, void* owner);
 extern "C" cUIState* cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(void* self, void* owner);
 extern "C" cUIState* cFEStateRiderDetail_cFEStateRiderDetail(void* self, void* owner, int a);
@@ -1392,7 +1391,6 @@ void cRealFE::load()
 INCLUDE_ASM("fe/fereal", cRealFE_loseFocus);
 #ifdef SKIP_ASM
 extern "C" void* cFadeScreen_loseFocus(void* self);
-extern "C" void _$_12cMoviePlayer(void* p, int a1);
 extern "C" void cFEFlowState_purge(void* flow);
 extern int cRealFE_mMovieList;
 extern char gFlowState;
@@ -1643,16 +1641,12 @@ INCLUDE_ASM("fe/fereal", cRealFE_update);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFadeScreen_update(void* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cMusicSys_PauseSong(void* p);
-extern "C" void cMusicSys_ResumeSong(void* p);
 extern "C" void tMoviePlayOptions_SetDefaults(void* self);
 extern "C" int cMoviePlayer_init(void* p, void* q);
 extern "C" bool cMoviePlayer_asyncPlay(void* self);
 extern "C" void cMoviePlayer_asyncUpdate(void* self);
-extern "C" void _$_12cMoviePlayer(void* p, int a1);
 int cSSXAudio_PlayIntroMovieWithDJ(void* self) __asm__("cSSXAudio_PlayIntroMovieWithDJ__FPv");
 void* cInput_getState(void* self, int a1) __asm__("cInput_getState__FPvi");
 extern "C" void cUIEngine_update(void* self);
@@ -1868,11 +1862,6 @@ extern void* cFEStateBackground_vtbl[];
 extern int cRealFE_mStartState;
 extern int gInLodge;
 extern void* VoipMan;
-
-struct sRealFE_1A2C40 {
-    char pad0[0xC];
-    char* ui;   // 0xC
-};
 
 /**
  * Pushes the front end's first states: the background, then the title, lodge or online relogin screen.

@@ -412,12 +412,6 @@ extern "C" void cFEStateMemCard_exitScreen(cFEStateMemCard* self);
 extern "C" void cFEStateMemCard_startProfileRead(void);
 extern "C" void cFEStateMemCard_startSettingsRead(void);
 
-struct sFEMemCardK187270 {
-    char pad_0x000[0x234];
-    int f234;      // 0x234
-    int flags;     // 0x238
-};
-
 /**
  * Ends the free-space check and starts reading the settings file or the profile from the first card, or leaves the
  * screen.
@@ -546,7 +540,6 @@ extern int cFEStateMemCard_mStage;
 extern "C" void* cSSXApp_getMCManager(void* p);
 extern "C" void cMCOverlayManager_ReturnToDevSelectScreen(void* mp);
 extern "C" void cFEStateMemCard_startProfileRead(void);
-extern "C" void cFEStateMemCard_exitScreen(cFEStateMemCard* self);
 
 static inline int moviePlaying_K1874E8(void* vvmp)
 {
@@ -667,7 +660,6 @@ extern "C" void cFEStateMemCard_onPopupEvent(cFEStateMemCard* self, cUIState* po
 //100%
 INCLUDE_ASM("fe/fememcard", cFEStateMemCard_displayStatus);
 #ifdef SKIP_ASM
-extern void* cFEStateMemCard_mInstance;
 extern "C" void cMCOverlayManager_GetMessage(void*, unsigned short*, int);
 extern "C" void cUIText_setUnicodeStringWrap(void* self, unsigned short* str);
 

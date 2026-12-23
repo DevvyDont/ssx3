@@ -233,8 +233,6 @@ struct cUIScreen;
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "vtable.h"
 
-struct cUIScreen_3338;
-
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 extern "C" void* cBE_getBE();
@@ -243,9 +241,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-
-extern int cFEStateNet_fePath;
-
 
 extern void* cSetupMan_mSetupMan;
 

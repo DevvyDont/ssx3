@@ -63,30 +63,6 @@ extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
 extern "C" void cFEBoltFileManager_freeFile(void* self, int bank, int i);
 void cMemMan_free(void* p);
 
-struct sBEDB_0015AE00
-{
-    int handle;
-    void* data;
-    int f8;
-    int fC;
-    int f10;
-    int f14;
-    int f18;
-    int f1C;
-    int f20;
-    int f24;
-    int f28;
-    int f2C;
-    int f30;
-    int f34;
-    int f38;
-    int f3C;
-    int f40;
-    int f44;
-    int f48;
-    int f4C;
-};
-
 /**
  * Releases the reward database: cancels its pending file request, frees the loaded rewards file and clears the fields.
  *
@@ -161,20 +137,6 @@ INCLUDE_ASM("be/bedbreward", cBERewardDB_getRewardName);
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sRec12_AF40 { int id; int f4; int f8; };
 struct sRec16_AF40 { int id; int f4; int f8; int fC; };
-
-struct sRewardDB_AF40 {
-    int f0;
-    int f4;
-    sRec12_AF40* t0;    // 0x8
-    sRec12_AF40* t1;    // 0xC
-    tPeakPassInfo* t2;     // 0x10
-    sRec16_AF40* t3;    // 0x14
-    sRec16_AF40* t4;    // 0x18
-    sRec16_AF40* t5;    // 0x1C
-    sRec16_AF40* t7;    // 0x20
-    sRec16_AF40* t6;    // 0x24
-    sRec16_AF40* t8;    // 0x28
-};
 
 /**
  * Returns the first word (the name) of reward record @p idx in the table of reward type @p type, or 0 for type 9.
@@ -2030,7 +1992,6 @@ cCameraAlgoList::cCameraAlgoList()
 //100%
 INCLUDE_ASM("be/bedbreward", _$_15cCameraAlgoList);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
 extern "C" void cCameraAlgoList_removeAll(void* self);
 
 /**

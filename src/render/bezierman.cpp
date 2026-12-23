@@ -159,19 +159,6 @@ INCLUDE_ASM("render/bezierman", cPS2BezierMan_queuePatch);
 #ifdef SKIP_ASM
 
 
-struct sBezMan_B190 {
-    char pad_0x0[0x458];
-    int n4;                         // 0x458
-    tBezierPatchEntry list4[900];      // 0x45C
-    int n6;                         // 0x3C9C
-    tBezierPatchEntry list6[220];      // 0x3CA0
-    int n8;                         // 0x4A60
-    tBezierPatchEntry list8[50];       // 0x4A64
-    int nMix;                       // 0x4D84
-    tBezierMixedPatchEntry mix[75];      // 0x4D88
-};
-
-
 /**
  * Queues one Bezier patch for drawing in the list that matches its four edge LODs.
  *
@@ -1641,7 +1628,6 @@ extern int cRenderToggles_m_DisableSparkles;
 extern cPS2GraphicsMan* cGraphicsMan_TheGraphicsMan_D968 __asm__("cGraphicsMan_TheGraphicsMan");
 extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* ctx);
 extern "C" void* scratchpad_loadSpareArea(void* obj, int a1, int a2);
-extern "C" void cPS2BezierMan_addSnowSparklePass(cPS2BezierMan* self, void* obj, tBezierPatchEntry* patch, unsigned int* handle);
 
 /**
  * Runs the snow-sparkle pass (cPS2BezierMan_addSnowSparklePass) over the 8x8 patches and the mixed patches with an LOD-8 edge.

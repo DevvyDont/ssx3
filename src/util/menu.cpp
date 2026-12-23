@@ -23,8 +23,6 @@
 #include "bx/bxstring.h"
 #include "placementnew.h"
 
-extern void* cMenuItem_vtbl[16];
-
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_cMenuItem__FP9cMenuItemPv);
 #ifdef SKIP_ASM
@@ -127,8 +125,6 @@ void cMenuItem::gainFocus(tMIGainFocus)
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_loseFocus__FPv);
 #ifdef SKIP_ASM
-void cMenuItem_loseFocus(void* vself);
-
 /**
  * Does nothing: the base menu item's loseFocus (cMenuItem_vtbl slot 7).
  */
@@ -210,8 +206,6 @@ void cMenuItem::lock(int enable)
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_getKey);
 #ifdef SKIP_ASM
-int cMenuSys_getKey(void* self);
-
 /**
  * Returns the menu system's current key: cMenuSys_getKey__FPv (the word at +0x48) on the item's menu's MenuSys
  * (Menu->MenuSys, +0x124 of the menu).
@@ -415,12 +409,6 @@ static inline cFont* font_2CA768(cMenuItem* item)
     return item->Menu->MenuSys->Font;
 }
 
-// PORT: the unit's callers declare cMenuItem_textRender as (void*, int, int, int, void*, char*, sColor*) returning void*;
-// the body takes (item, rect, left, center, right, style, color) and returns nothing. Bound by asm label.
-extern "C" void cMenuItem_textRender_impl(cMenuItem* item, tRect* rect, const char* left, const char* center,
-                                          const char* right, const tARGB* style, tARGB* color)
-    __asm__("cMenuItem_textRender");
-
 /**
  * Draws a menu row: its box in @p style, then up to three texts in colour @p color.
  *
@@ -501,8 +489,6 @@ void cMenuItem::textRender1(tRect* rect, const char* left, const char* center, c
     textRender(rect, left, center, right, style, &textColor);
 }
 #endif
-
-extern void* cMenu_vtbl[];
 
 //100%
 INCLUDE_ASM("util/menu", cMenu_cMenu__FPv);
@@ -617,8 +603,6 @@ void cMenu::prevFocus()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cMenu_input);
 #ifdef SKIP_ASM
-extern "C" void cMenu_prevFocus(cMenu* self);
-
 /**
  * Runs one frame of menu input.
  *
@@ -1161,8 +1145,6 @@ void cMenu::remItem(int index)
 //100%
 INCLUDE_ASM("util/menu", cMenu_remAllItems);
 #ifdef SKIP_ASM
-extern "C" void cMenu_remAllItems(cMenu* self);
-
 /**
  * Empties a menu: sets FocusItem (+0x4) and NumItems (+0x0) to 0 (TopItem and the Items pointers stay).
  */
@@ -1226,8 +1208,6 @@ void cMenu::setFocus(int index)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cMenu_getFocus);
 #ifdef SKIP_ASM
-extern "C" void cMenu_checkFocus(cMenu* self);
-
 /**
  * Returns the index of the menu's focused item after checking that the item can hold focus.
  *
@@ -1297,8 +1277,6 @@ void cMenu::onLoseFocus()
 //100%
 INCLUDE_ASM("util/menu", __8cMenuSys);
 #ifdef SKIP_ASM
-void cMenuSys_init(void* self);
-
 /**
  * Constructs the debug menu system.
  *
@@ -1853,9 +1831,6 @@ void cEnumMenuItem::setEnumTagsNullTerm(int *table)
 //100%
 INCLUDE_ASM("util/menu", cEnumMenuItem_input);
 #ifdef SKIP_ASM
-extern "C" int cMenuItem_input(cMenuItem* self);
-extern "C" int cMenuItem_isLocked(cMenuItem* self);
-
 // Tells the item's menu that its value changed (onChange).
 static inline void notifyChange(cEnumMenuItem* self)
 {
@@ -1995,9 +1970,6 @@ cSubMenuItem::cSubMenuItem(cMenu* sub, const char* caption) : cMenuItem(-1)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cSubMenuItem_input);
 #ifdef SKIP_ASM
-extern "C" int cMenuItem_input(cMenuItem* self);
-extern "C" void cMenuSys_pushMenu(cMenuSys* stack, cMenu* item);
-
 /**
  * Handles input for a sub-menu item: the select command pushes the item's sub-menu onto the menu system.
  *
@@ -2034,8 +2006,6 @@ tRect cSubMenuItem::preRender()
     return textPreRender(0, Caption, 0);
 }
 #endif
-
-extern "C" void* cMenuItem_textRender1(void*, int, int, int);
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cSubMenuItem_render__FPvi);
@@ -2074,9 +2044,6 @@ cPopMenuItem::cPopMenuItem(const char* caption) : cMenuItem(-1)
 //100%
 INCLUDE_ASM("util/menu", cPopMenuItem_input);
 #ifdef SKIP_ASM
-extern "C" int cMenuItem_input(cMenuItem* self);
-extern "C" void cMenuSys_popMenu(cMenuSys* stack);
-
 /**
  * Handles input for a "back" item: on select (kMenuKeySelect), unless locked or already handled by the base input
  * (cMenuItem_input), closes the top menu (cMenuSys_popMenu on Menu->MenuSys).
@@ -2198,8 +2165,6 @@ void cCommandMenuItem::init(const char* label, int commandArg)
 //100%
 INCLUDE_ASM("util/menu", cCommandMenuItem_input);
 #ifdef SKIP_ASM
-extern "C" int cMenuItem_input(cMenuItem* self);
-
 /**
  * Handles input for a command item: on select (kMenuKeySelect), unless locked or handled by the base input
  * (cMenuItem_input), returns the menu's onCommand (slot 3) called with the item and its argument (CmdArg).
@@ -2306,8 +2271,6 @@ void cCallbackMenuItem::init(const char* label, void (*callback)())
 //100%
 INCLUDE_ASM("util/menu", cCallbackMenuItem_input);
 #ifdef SKIP_ASM
-extern "C" int cMenuItem_input(cMenuItem* self);
-
 /**
  * Handles input for a callback item: on select (kMenuKeySelect), unless locked or handled by the base input
  * (cMenuItem_input), calls the function at +0x18 with no arguments.
@@ -2342,7 +2305,6 @@ tRect cCallbackMenuItem::preRender()
 #endif
 
 extern char str_Callback_on_Select[];
-extern "C" void* cMenuItem_textRender1(void*, int, int, int);
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cCallbackMenuItem_render__FPvi);
@@ -2358,8 +2320,6 @@ void cCallbackMenuItem::render(tRect* rect)
     textRender1(rect, Caption, 0, str_Callback_on_Select);
 }
 #endif
-
-extern void* cNullMenuItem_vtbl[16];
 
 //100%
 INCLUDE_ASM("util/menu", cNullMenuItem_cNullMenuItem__FP13cNullMenuItemPv);
@@ -2423,8 +2383,6 @@ void cNullMenuItem::render(tRect* rect)
     textRender1(rect, 0, Caption, 0);
 }
 #endif
-
-extern void* cSpaceMenuItem_vtbl[16];
 
 //100%
 INCLUDE_ASM("util/menu", cSpaceMenuItem_cSpaceMenuItem__FP14cSpaceMenuItemPv);
@@ -3198,9 +3156,6 @@ cAngleMenuItem::cAngleMenuItem(int id, float* value, const char* caption, float 
 //100%
 INCLUDE_ASM("util/menu", cAngleMenuItem_input);
 #ifdef SKIP_ASM
-extern "C" int cMenuItem_input(cMenuItem* self);
-extern "C" int cMenuItem_isLocked(cMenuItem* self);
-
 /**
  * Handles input for an angle item: left and right move the angle by a fraction of its range, faster while
  * held.
@@ -3325,10 +3280,7 @@ cTextMenuItem::cTextMenuItem(const char* caption, const char* text) : cMenuItem(
 //100%
 INCLUDE_ASM("util/menu", cTextMenuItem_input);
 #ifdef SKIP_ASM
-extern "C" int cMenuItem_input(cMenuItem* self);
 extern "C" int strlen(const char* s);
-int cMenuSys_getVKey(void* self);
-int cMenuSys_getAsciiKey(void* self);
 
 
 static inline int validChar_E488(char c)
@@ -3422,7 +3374,6 @@ int cTextMenuItem::input()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cTextMenuItem_preRender);
 #ifdef SKIP_ASM
-extern "C" void* cMenu_getFocusItem(cMenu* self);
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" int strlen(const char* s);
 extern "C" char* strcat(char* dst, const char* src);
@@ -3583,9 +3534,6 @@ cColorMenuItem::cColorMenuItem(tARGB* color, int adjust) : cMenuItem(-1)
 //100%
 INCLUDE_ASM("util/menu", cColorMenuItem_input);
 #ifdef SKIP_ASM
-extern "C" int cMenuItem_input(cMenuItem* self);
-extern "C" int cMenuItem_isLocked(cMenuItem* self);
-
 /**
  * Handles input for a colour-channel item: left and right move the channel between 0 and 1, faster while
  * held.
@@ -4071,7 +4019,6 @@ void cExpandMenuItem::setTitle(cMenuItem* item)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cExpandMenuItem_input);
 #ifdef SKIP_ASM
-extern "C" int cMenuItem_isLocked(cMenuItem* self);
 extern "C" void cMenu_checkFocus(cMenu* self);
 extern "C" void cMenu_nextFocus(cMenu* self);
 extern "C" void cMenu_prevFocus(cMenu* self);
@@ -4419,8 +4366,6 @@ cARGBMenuItem::cARGBMenuItem(int id, const char* caption, tARGB* color)
 }
 #endif
 
-extern "C" void* cExpandMenuItem_input(cExpandMenuItem* self);
-
 //99.29%
 INCLUDE_ASM("util/menu", cARGBMenuItem_input__FPv);
 #ifdef SKIP_ASM
@@ -4551,8 +4496,6 @@ cVectorMenuItem::cVectorMenuItem(int id, t3Vector* vector, const char* caption, 
 //100%
 INCLUDE_ASM("util/menu", cVectorMenuItem_input);
 #ifdef SKIP_ASM
-extern "C" void* cExpandMenuItem_input(cExpandMenuItem* self);
-
 // The float a cFloatMenuItem edits, read and written through the item (like its inline setValue(float), out of line in
 // seg/seg_1D3510 as cFloatMenuItem_setValue1); retail forms each item's address once and keeps it for the write back.
 static inline float itemValue(cFloatMenuItem* item)
@@ -4666,10 +4609,6 @@ void cGraphMenuItem::gainFocus(tMIGainFocus from)
 //100%
 INCLUDE_ASM("util/menu", cGraphMenuItem_input);
 #ifdef SKIP_ASM
-extern "C" int cMenuItem_input(cMenuItem* self);
-extern "C" int cMenuItem_isLocked(cMenuItem* self);
-
-
 /**
  * Handles input for a graph item: select toggles edit mode; in edit mode keys pick a point and the stick moves it
  * within the range, the locks and the slope rule.
@@ -4773,7 +4712,6 @@ int cGraphMenuItem::input()
 //100%
 INCLUDE_ASM("util/menu", cGraphMenuItem_preRender);
 #ifdef SKIP_ASM
-extern "C" void* cMenu_getFocusItem(cMenu* self);
 extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
 
 
@@ -4888,13 +4826,6 @@ extern sColor kGraphLineColor;
 extern sColor kGraphCursorColor;
 // The focused-row box colour (the menu's frame draw) is also the colour of the graph's axis.
 extern tARGB kBoxSelectedColor;
-
-// The font's ShadowOffset (cFont::ShadowOffset), built from references like sVec4_2D0008: with the unit's by-value
-// sVec2 the second store keeps the temporary's address in a register (the target stores both straight to the frame).
-struct sVec2r_D0EF8 {
-    float x, y;
-    sVec2r_D0EF8(const float& ax, const float& ay) : x(ax), y(ay) {}
-};
 
 // Screen position of a graph point (scale and offset map the value range onto the graph box).
 static inline float GraphX_D0EF8(const sGraphPt_D0EF8& pt, float scale, float offset)

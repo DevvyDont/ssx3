@@ -608,23 +608,9 @@ extern "C" char* LobbyMan_getRoomNameAt(void* net, int i);
 extern "C" int LobbyMan_isInRoom(void* net);
 extern "C" int strcmp(char* a, char* b);
 extern "C" void LobbyMan_joinRoomAt(void* a, int b, int c);
-void LobbyMan_selectPersonaAt(void* a, int b) __asm__("LobbyMan_selectPersonaAt__FPvi");
 void LobbyMan_sendDecline(void* a, int b) __asm__("LobbyMan_sendDecline__FPvi");
 
 
-
-static inline void ClearMenu0017D6F0(int* list)
-{
-    while (*list != 0) {
-        cMenuSys_popMenu(list);
-    }
-}
-
-static inline void SetMenu0017D6F0(int* menu, void* items)
-{
-    ClearMenu0017D6F0(menu);
-    cMenuSys_pushMenu(menu, items);
-}
 
 /**
  * Handles one lobby event for the debug lobby screen: moves its state (+0x4) on and opens the menu for the next step.
@@ -834,7 +820,6 @@ void cDebugLobbyScreen::showLobbyError(int errorCode)
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_runStateMachine);
 #ifdef SKIP_ASM
 extern void* VoipMan;
-struct cAppMan;
 extern "C" void cMenuSys_pushMenu(void* menu, void* items);
 extern "C" int cMenuSys_isActive(void* menu);
 extern "C" void cCommSystem_netConnConnect(void* comm, int a1);
@@ -1093,21 +1078,6 @@ extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void LobbyMan_createAccount(void* mgr, void* req);
 extern char str_pleaseat_get_lost[];
 
-
-struct sDsReq17E030 {
-    char pad_0x000[0x260];
-    char* user;     // 0x260
-    char* pass;     // 0x264
-    char* pass2;    // 0x268
-    char* host;     // 0x26C
-    char pad_0x270[0x288 - 0x270];
-    int f288;
-    int f28C;
-    int port;       // 0x290
-    int f294;
-    int f298;
-    int f29C;
-};
 
 /**
  * Creates a lobby account from the debug "Create Account" menu: keeps the typed name and password and sends the
@@ -1738,7 +1708,6 @@ void cHeartBeat::update()
 INCLUDE_ASM("fe/debugfe", cHeartBeat_draw);
 #ifdef SKIP_ASM
 extern void* G2D;
-extern "C" void c2DRender_drawRect4(void* self, float* p0, float* p1, float* col, float z);
 
 
 
@@ -1957,18 +1926,6 @@ bool cDebugFE::loseFocus()
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugFE_purge);
 #ifdef SKIP_ASM
-extern "C" void _$_5cFont(void* p, int flags);
-
-
-struct sDebugFE_0017FAD0 {
-    char pad_0x00[0xC];
-    char* objs[2];      // 0xC
-    char pad_0x14[4];
-    void* font;         // 0x18
-    int snd1C;          // 0x1C
-    int snd20;          // 0x20
-};
-
 /**
  * Releases the debug front end's screens, textures and font, and unregisters both front ends from the app.
  *
@@ -2003,8 +1960,6 @@ void cDebugFE::purge()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/debugfe", cDebugFE_update);
 #ifdef SKIP_ASM
-extern "C" void cHeartBeat_update(cHeartBeat* p);
-
 /**
  * Runs one frame of the debug front end: the fade, the active screen and the heartbeat.
  *
@@ -2025,7 +1980,6 @@ INCLUDE_ASM("fe/debugfe", cDebugFE_render);
 #ifdef SKIP_ASM
 extern t4Matrix t4mat_Identity;
 extern "C" int cFadeScreen_drawFade(void* self);
-extern "C" void cHeartBeat_draw(cHeartBeat* self, int a1);
 
 typedef int (*FnI_17FBF0)(void*);
 typedef void (*FnV_17FBF0)(void*);
@@ -2739,13 +2693,6 @@ INCLUDE_ASM("fe/debugfe", cFEInput_update);
 #ifdef SKIP_ASM
 extern void* Keyboard;
 extern "C" int cUsbKeyboard_readKey(void* mgr, int a1, int* out0, int* out1);
-
-struct sDebugFE1804B8 {
-    char pad_0x00[0xC];
-    int found; // 0xC
-    int a;     // 0x10
-    int b;     // 0x14
-};
 
 /**
  * Polls the USB keyboard for the front-end input, once per update.

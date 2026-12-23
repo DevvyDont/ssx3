@@ -258,11 +258,9 @@ void cComputer::followPathCruise(tCruiseCmd* cruiseCmd)
 INCLUDE_ASM("ai/cmpturn", cComputer_jumpSetupCruise);
 #ifdef SKIP_ASM
 
-extern "C" int cComputer_checkForJumpEvent(cComputer* self, float* speed, int* below, int* o3, int* o4, int* o5, int* o6);
 extern "C" void cComputer_setupPrewindState_09E0(char*, int, int, int, int) __asm__("cComputer_setupPrewindState");
 extern "C" float cComputer_calcTurn_09E0(void*, t4Vector*) __asm__("cComputer_calcTurn");
 extern "C" void cComputer_followPathCruise(void*, void*);
-extern "C" void cComputer_setupRecklessCrouch(cComputer*, void*);
 
 /**
  * Cruise logic 0: lines the computer rider up for the jump ahead and starts the prewind once it gets there.
@@ -316,8 +314,6 @@ extern "C" void cComputer_setupRecklessCrouch_0B90(void*, void*) __asm__("cCompu
 extern "C" void cComputer_setupCrouch_0B90(void*, void*) __asm__("cComputer_setupCrouch");
 extern "C" int cComputer_checkForJumpEvent_0B90(char* self, float* speed, int* below, int* o3, int* o4, int* o5, int* o6) __asm__("cComputer_checkForJumpEvent");
 extern "C" int cComputer_checkForTargets_0B90(char* self, int* out) __asm__("cComputer_checkForTargets");
-extern "C" float func_0031C228(float);
-extern "C" void cRider_checkAIPathSwitch(void*, int);
 
 static inline float Floor_0B90(float x)
 {

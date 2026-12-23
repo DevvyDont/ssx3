@@ -488,9 +488,6 @@ void* cBEBoltInterface::getBoltEntry(int profileIndex, int characterId, int slot
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getRiderBoltEntry);
 #ifdef SKIP_ASM
-extern "C" int cBEBoltInterface_getProfileAndCharacter(cBEBoltInterface* self, int rider, int* outChar);
-extern "C" void* cBEBoltInterface_getBoltEntry(cBEBoltInterface* self, int a1, int a2, int a3);
-
 /**
  * Returns the address of bolt entry @p slot of a race rider's character (cBEBoltInterface_getProfileAndCharacter, then cBEBoltInterface_getBoltEntry).
  *
@@ -544,9 +541,6 @@ void* cBEBoltInterface::getBolts(int profileIndex, int characterId, int* out)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getRiderBolts);
 #ifdef SKIP_ASM
-extern "C" int cBEBoltInterface_getProfileAndCharacter(cBEBoltInterface* self, int rider, int* outChar);
-extern "C" void* cBEBoltInterface_getBolts(cBEBoltInterface* self, int a1, int a2, int* out);
-
 /**
  * Returns a race rider's bolt entries and stores their count through @p out (cBEBoltInterface_getProfileAndCharacter, then cBEBoltInterface_getBolts).
  *
@@ -733,7 +727,6 @@ void cBEBoltInterface::hasBoltFlags(int profileIndex, int characterId, int boltI
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_riderHasBoltFlags);
 #ifdef SKIP_ASM
-extern "C" int cBEBoltInterface_getProfileAndCharacter(cBEBoltInterface* self, int rider, int* outChar);
 extern "C" void cBECharProfileDB_hasBoltFlags(void*, int, int);
 
 /**
@@ -824,7 +817,6 @@ int cBEBoltInterface::countBoltsWithFlags(int profileIndex, int characterId, uns
 //100%
 INCLUDE_ASM("be/belibrary", func_0014B2F8);
 #ifdef SKIP_ASM
-int cBEBoltDB_getNumCharBolts(void* self, int i);
 extern "C" tBEBoltDef* cBEBoltDB_getCharBolts(cBEBoltDB* self, int i);
 
 /**
@@ -852,9 +844,6 @@ int cBEBoltInterface::func_0014B2F8(int characterId)
 //100%
 INCLUDE_ASM("be/belibrary", func_0014B378);
 #ifdef SKIP_ASM
-int cBEBoltDB_getNumCharBolts(void* self, int i);
-extern "C" tBEBoltDef* cBEBoltDB_getCharBolts(cBEBoltDB* self, int i);
-
 /**
  * Copies a character's bolt definitions whose variant is 0 to @p out and returns how many.
  *
@@ -885,8 +874,6 @@ int cBEBoltInterface::func_0014B378(int characterId, tBEBoltDef* out)
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getUsedEquipPoints);
 #ifdef SKIP_ASM
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-int cBEBoltDB_getNumCharBolts(void* self, int i);
-extern "C" tBEBoltDef* cBEBoltDB_getCharBolts(cBEBoltDB* self, int i);
 
 struct sBEFlagEntryB {
     unsigned short field_0x0;
@@ -1078,8 +1065,6 @@ int cBEBoltInterface::getVisibleModelFiles(int profile, int ch, char* out)
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getRiderVisibleModelFiles);
 #ifdef SKIP_ASM
-extern "C" int cBEBoltInterface_getVisibleModelFiles(cBEBoltInterface* self, int profile, int ch, char* out);
-
 /**
  * Lists the distinct model file names of a race rider's equipped bolts (cBEBoltInterface_getVisibleModelFiles for its profile and character).
  *
@@ -1656,8 +1641,6 @@ cBEBoltDB::~cBEBoltDB()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/belibrary", cBEBoltDB_load);
 #ifdef SKIP_ASM
-extern "C" void cBEBoltDB_loadFile(cBEBoltDB* self);
-
 /**
  * Loads the bolt database unless it is already loaded (+0x10 set), then rebuilds its group indexes.
  *
@@ -1958,7 +1941,6 @@ void cBEBoltDB::func_0014C7A0()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/belibrary", cBEBoltDB_refreshVisibleBolts);
 #ifdef SKIP_ASM
-int cBEBoltDB_getNumCharPairs(void* self, int i);
 extern "C" tBEBoltPair* cBEBoltDB_getCharPairs(cBEBoltDB* self, int i);
 
 

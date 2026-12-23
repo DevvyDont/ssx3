@@ -15,10 +15,8 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 //100%
 INCLUDE_ASM("scripter/videngine", cVidEngine_ReadyVideo);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void tMoviePlayOptions_SetDefaults(void* self);
 extern "C" int cMoviePlayer_init(void* p, void* q);
-extern "C" void _$_12cMoviePlayer(void* p, int a1);
 
 
 /**
@@ -70,7 +68,6 @@ extern int cPauseState_FlagsTable[];
 struct sVidObj { char pad0[0x10]; int state; };
 struct sVidOwner { char pad0[0x64]; sVidObj* obj; };
 
-struct sVidPlayer { void* p; int active; int f8; int fC; int f10; int f14; };
 /**
  * Starts the readied video: pauses the game for it, saves part of the render state and pauses the sound effects.
  *
@@ -244,8 +241,6 @@ void cCircularBuffer::Reset()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("scripter/videngine", __15cCircularBuffer);
 #ifdef SKIP_ASM
-void cCircularBuffer_Reset(void*);
-
 /**
  * Constructs a circular buffer of NIS list entries: resets it (cCircularBuffer_Reset).
  */
@@ -291,10 +286,6 @@ int cCircularBuffer::IncBufferIndex(int index)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("scripter/videngine", cCircularBuffer_AddToTail);
 #ifdef SKIP_ASM
-int cCircularBuffer_IsFull(void*);
-extern "C" int cCircularBuffer_IncBufferIndex(cCircularBuffer* self, int a1);
-
-
 /**
  * Appends a NIS list entry to a circular buffer: copies the 0x1C-byte @p cmd to the tail slot (+0x90), advances the
  * tail (cCircularBuffer_IncBufferIndex) and sets the full flag (+0x94) when the tail reaches the head (+0x8C).
@@ -317,8 +308,6 @@ bool cCircularBuffer::AddToTail(tNISListEntry* cmd)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("scripter/videngine", cCircularBuffer_GetNumEntries);
 #ifdef SKIP_ASM
-int cCircularBuffer_IsFull(void*);
-
 /**
  * Returns the number of entries in a circular buffer of NIS list entries: kNumEntries when full, else tail (+0x90)
  * minus head (+0x8C), modulo kNumEntries.
@@ -377,9 +366,6 @@ int cCircularBuffer::IsEmpty()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("scripter/videngine", cCircularBuffer_RemoveFromHead);
 #ifdef SKIP_ASM
-extern "C" int cCircularBuffer_IsEmpty(cCircularBuffer* self);
-extern "C" int cCircularBuffer_IncBufferIndex(cCircularBuffer* self, int a1);
-
 /**
  * Removes the head entry of a circular buffer of NIS list entries: clears the full flag (+0x94), copies the entry to
  * @p pData when given, and advances the head (+0x8C, cCircularBuffer_IncBufferIndex).

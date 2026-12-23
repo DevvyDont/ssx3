@@ -360,7 +360,6 @@ INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onWidgetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
-class cUIScreen;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -588,7 +587,6 @@ void cOVTemplate_PauseMenu::setPDAIconColor(int idx, int on)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVState_PAUSE_COMPETE_onCreateScreen);
 #ifdef SKIP_ASM
-extern "C" void cOVTemplate_PauseMenu_onCreateScreen(cOVTemplate_PauseMenu* self);
 extern int gPauseCompeteMenu[];
 
 /**
@@ -615,7 +613,6 @@ void cOVState_PAUSE_COMPETE::onCreateScreen()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVState_PAUSE_BIGCHAL_onCreateScreen);
 #ifdef SKIP_ASM
-extern "C" void cOVTemplate_PauseMenu_onCreateScreen(cOVTemplate_PauseMenu* self);
 extern int gPauseBigChallengeMenu[];
 
 /**
@@ -642,7 +639,6 @@ void cOVState_PAUSE_BIGCHAL::onCreateScreen()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVState_PAUSE_FREERIDE_onCreateScreen);
 #ifdef SKIP_ASM
-extern "C" void cOVTemplate_PauseMenu_onCreateScreen(cOVTemplate_PauseMenu* self);
 extern int gPauseFreerideMenu[];
 
 /**
@@ -669,7 +665,6 @@ void cOVState_PAUSE_FREERIDE::onCreateScreen()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVState_PAUSE_SPOKE_onCreateScreen);
 #ifdef SKIP_ASM
-extern "C" void cOVTemplate_PauseMenu_onCreateScreen(cOVTemplate_PauseMenu* self);
 extern int gPauseSpokeMenu[];
 
 /**
@@ -696,7 +691,6 @@ void cOVState_PAUSE_SPOKE::onCreateScreen()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVState_PAUSE_QUICKPLAY_onCreateScreen);
 #ifdef SKIP_ASM
-extern "C" void cOVTemplate_PauseMenu_onCreateScreen(cOVTemplate_PauseMenu* self);
 extern int gQuickPlayMenu[];
 
 /**
@@ -723,7 +717,6 @@ void cOVState_PAUSE_QUICKPLAY::onCreateScreen()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVState_PAUSE_ONLINE_onCreateScreen);
 #ifdef SKIP_ASM
-extern "C" void cOVTemplate_PauseMenu_onCreateScreen(cOVTemplate_PauseMenu* self);
 extern "C" int cGame_canUserActivatePauseMenu(void* game);
 extern int gOnlinePauseMenu[];
 extern int gSystemInitiatedPauseMenu[2];

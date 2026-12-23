@@ -76,9 +76,7 @@ extern "C" void cDataManager__cDataManager(cDataManager* self, int flags)
 //100%
 INCLUDE_ASM("scripter/datamanager", cDataManager_AttachData);
 #ifdef SKIP_ASM
-void* cDataManager_GetEmptyInstance(void* self);
 extern "C" int BIG_sizeofheader(void* data);
-struct sDmNode5B98;
 extern "C" tDataInstanceInfo* cDataManager_AttachDataFromBigfile(cDataManager* self, char* big, tDataInstanceInfo* prev);
 extern int REALabortflag[];
 
@@ -123,9 +121,6 @@ tDataInstanceInfo* cDataManager::AttachData(const char* pName, void* data, int s
 //100%
 INCLUDE_ASM("scripter/datamanager", cDataManager_DetachData);
 #ifdef SKIP_ASM
-void cDataManager_AddToEmptyInstanceList(void* self, void* node);
-
-
 // PORT: the unit declares cDataManager_DetachData as returning void; it really returns the entry's key.
 
 /**
@@ -213,7 +208,6 @@ void cDataManager::GetDataUserData(tDataInstanceInfo* dataHandle, void** out0, v
 //100%
 INCLUDE_ASM("scripter/datamanager", cDataManager_AttachDataFromBigfile);
 #ifdef SKIP_ASM
-void* cDataManager_GetEmptyInstance(void* self);
 extern "C" int BIG_sizeofheader(void* data);
 extern "C" char* BIG_locateentryz(void* big, int a1, int index, int* offset, int* size);
 extern int REALabortflag[];
@@ -342,7 +336,6 @@ tNISList::tNISList()
 INCLUDE_ASM("scripter/datamanager", _$_8tNISList);
 #ifdef SKIP_ASM
 extern "C" void tNISList_Reset(tNISList* self, int a1);
-void operator_delete(int* ptr);
 
 /**
  * Destroys a NIS list: resets it (tNISList_Reset with resetTransition 1), clears its engine pointer (+0x0), and frees
@@ -420,8 +413,6 @@ bool tNISList::AddByVideoCategory(int videoCategory, int controlBits)
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_AddByScriptCategory);
 #ifdef SKIP_ASM
-extern "C" int tNISList_SetupNextScript(tNISList* self, int index, int a2);
-extern "C" void tNISList_WaitOnPendingNextScript(tNISList* self);
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" int cSSXScriptEngine_SelectScriptFromCategory(void* eng, int a1, int a2, int a3, int a4);
 extern "C" cScriptPlayerMain* cBXScriptEngine_GetRequestPlayerByReqHandle(void* self, int a1);
@@ -499,9 +490,6 @@ bool tNISList::AddByScriptCategory(int scriptCategory, int controlBits, int look
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_AddByScriptIndex);
 #ifdef SKIP_ASM
-extern "C" int tNISList_SetupNextScript(tNISList* self, int index, int a2);
-extern "C" void tNISList_WaitOnPendingNextScript(tNISList* self);
-extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" cScriptPlayerMain* cBXScriptEngine_GetRequestPlayerByReqHandle(void* self, int a1);
 extern "C" bool cCircularBuffer_AddToTail(void* list, void* cmd);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
@@ -563,8 +551,6 @@ bool tNISList::AddByScriptIndex(int scriptIndex, int controlBits, int aiCharInde
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_TransferFromNISList);
 #ifdef SKIP_ASM
-extern "C" void tNISList_Reset(tNISList* self, int a1);
-extern "C" int tNISList_SetupNextScript(tNISList* self, int index, int a2);
 // The unit declares cCircularBuffer_GetNumEntries as returning void*, but it returns the list's count.
 int cCircularBuffer_GetNumEntries_count(void* list) __asm__("cCircularBuffer_GetNumEntries");
 
@@ -602,11 +588,8 @@ bool tNISList::TransferFromNISList(tNISList* other)
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_ReadyList);
 #ifdef SKIP_ASM
-extern "C" void tNISList_Reset(tNISList* self, int a1);
-extern "C" int tNISList_SetupNextScript(tNISList* self, int index, int a2);
 extern "C" void tNISList_RemoveFromHead(tNISList* self, int index);
 extern "C" void tNISList_CheckOnLoading(tNISList* self);
-extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" int cBXScriptEngine_GetRequestState(void* self, int a1);
 extern "C" void* cCircularBuffer_GetNumEntries(void*);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
@@ -670,16 +653,12 @@ INCLUDE_ASM("scripter/datamanager", tNISList_Play);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 char* GetSSXScriptHeader(void* obj) __asm__("GetSSXScriptHeader__FPv");
-extern "C" void tNISList_CheckOnLoading(tNISList* self);
-extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 // The unit declares cSSXScriptEngine_PlayRequestScript as void; it returns cBXScriptEngine_PlayScript's result.
 int cSSXScriptEngine_PlayRequestScript_i(void* self, int val, int key, int b, int c) __asm__("cSSXScriptEngine_PlayRequestScript");
 extern "C" int cSSXScriptEngine_MakeTransitionObject(void* self, int a1, int a2);
 extern "C" void cBXScriptEngine_PauseScript(void* self, int a1);
 extern "C" cScriptPlayerMain* cBXScriptEngine_GetRequestPlayerByReqHandle(void* self, int a1);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
-extern "C" void cTransitionMan_StartTransition(void* snd, int initiator, int transitionIn, int transitionOut,
-        float inTime, float holdTime, float outTime, int useScreenGrab, int externalTimePercentage);
 // PORT: real parameter order of cTransitionMan_StartTransition has the floats before the two trailing ints (cf. boardwakefx).
 void cTransitionMan_StartTransition_f(void* snd, int a1, int h, int h2, float t0, float t1, float t2, int a4, int a5) __asm__("cTransitionMan_StartTransition");
 extern "C" void cTransitionMan_StartTransitionScreenGrab(void* snd, int a1, int h, int a3, float t);
@@ -819,15 +798,10 @@ void tNISList::Pause(int pauseList)
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_SkipForward);
 #ifdef SKIP_ASM
-extern "C" int tNISList_ReadyList(tNISList* self, int a1);
-extern "C" void tNISList_Reset(tNISList* self, int a1);
-extern "C" int tNISList_SetupNextScript(tNISList* self, int index, int a2);
-extern "C" void tNISList_RemoveFromHead(tNISList* self, int index);
 extern "C" void tNISList_PlayNextScriptOnAvailable(tNISList* self);
 // The unit declares tNISList_DoTransitionToNext as void; it returns whether it handled the update.
 extern "C" int tNISList_DoTransitionToNext_r(void* self) __asm__("tNISList_DoTransitionToNext");
 extern "C" void tNISList_DoPause(void*, int, int);
-extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" int cBXScriptEngine_ReleaseRequest(void* self, int id);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 // The unit declares cCircularBuffer_GetNumEntries as returning void*, but it returns the list's count.
@@ -916,7 +890,6 @@ int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern "C" void cTransitionMan_EndTransition(void* p);
 extern "C" void cCutSceneTransitionMan_ForceToRegularMode(void* p);
 extern "C" cUIState* cUIStateStack_findState(void* table, int hash);
-extern "C" void tNISList_RemoveFromHead(tNISList* self, int index);
 extern "C" void tNISList_DoPause(void*, int, int);
 
 
@@ -1085,8 +1058,6 @@ void* tNISList::GetScriptPlayer(int i)
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_GetState);
 #ifdef SKIP_ASM
-extern "C" void tNISList_CheckOnLoading(tNISList* self);
-
 /**
  * Returns the NIS list's state, first polling the load while it is still loading.
  *
@@ -1161,11 +1132,8 @@ int tNISList_GetLength(void* vvself)
 INCLUDE_ASM("scripter/datamanager", tNISList_Update);
 #ifdef SKIP_ASM
 extern "C" void tNISList_Play(void* self, int a1, int a2);
-extern "C" void tNISList_CheckOnLoading(tNISList* self);
-extern "C" void tNISList_PlayNextScriptOnAvailable(tNISList* self);
 extern "C" void tNISList_PlayNextScript(tNISList* self);
 extern "C" void tNISList_DoTransitionToNext(void* self);
-extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" void cBXScriptEngine_ResumeScript(void* self, int a1);
 extern "C" int cBXScriptEngine_GetRequestState(void* self, int a1);
 extern "C" int cBXScriptEngine_IsRequestPlaybackEnding(void* self, int a1);
@@ -1277,9 +1245,6 @@ void tNISList::Update()
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_DoSkip);
 #ifdef SKIP_ASM
-extern "C" int tNISList_SetupNextScript(tNISList* self, int index, int a2);
-extern "C" void tNISList_PlayNextScriptOnAvailable(tNISList* self);
-extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" int cBXScriptEngine_ReleaseRequest(void* self, int id);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 
@@ -1430,7 +1395,6 @@ extern "C" void tNISList_IsListFull(int nisList) {
 INCLUDE_ASM("scripter/datamanager", tNISList_IsPlayingScriptOwner);
 #ifdef SKIP_ASM
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
-extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" cScriptPlayerMain* cBXScriptEngine_GetRequestPlayerByReqHandle(void* self, int a1);
 
 /**
@@ -1459,7 +1423,6 @@ bool tNISList::IsPlayingScriptOwner(cScriptPlayerMain* obj)
 INCLUDE_ASM("scripter/datamanager", tNISList_IsPlayingVideo);
 #ifdef SKIP_ASM
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
-extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 
 /**
  * Returns whether the NIS list is playing (keNISListState_Playing) a video entry at its head (tNISList_IsVideo).
@@ -1515,7 +1478,6 @@ int tNISList_IsInTransition(void* vvself)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("scripter/datamanager", tNISList_OnScriptPlay);
 #ifdef SKIP_ASM
-extern "C" int tNISList_IsPlayingScriptOwner(tNISList* self, cScriptPlayerMain* obj);
 char* GetSSXScriptHeader(void* obj) __asm__("GetSSXScriptHeader__FPv");
 extern "C" void cRenderStateMan_setCustomIrradiance(const char* name);
 
@@ -1544,7 +1506,6 @@ void tNISList::OnScriptPlay(int requestHandle, cScriptPlayerMain* obj)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("scripter/datamanager", tNISList_OnScriptUpdate);
 #ifdef SKIP_ASM
-extern "C" int tNISList_IsPlayingScriptOwner(tNISList* self, cScriptPlayerMain* obj);
 char* GetSSXScriptHeader(void* obj) __asm__("GetSSXScriptHeader__FPv");
 extern "C" int cScriptPlayerMain_GetNumUpdatesToEndLeft(void* obj);
 extern "C" void tNISList_DoTransitionToNext(void* self);
@@ -1576,8 +1537,6 @@ void tNISList::OnScriptUpdate(int requestHandle, cScriptPlayerMain* obj)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("scripter/datamanager", tNISList_OnScriptStopping);
 #ifdef SKIP_ASM
-extern "C" int tNISList_IsPlayingScriptOwner(tNISList* self, cScriptPlayerMain* obj);
-extern "C" void tNISList_WaitOnPendingNextScript(tNISList* self);
 extern "C" void cBXScriptEngine_PauseScript(void* self, int a1);
 
 /**
@@ -1604,7 +1563,6 @@ void tNISList::OnScriptStopping(int requestHandle, cScriptPlayerMain* obj)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("scripter/datamanager", tNISList_OnScriptStop);
 #ifdef SKIP_ASM
-extern "C" int tNISList_IsPlayingScriptOwner(tNISList* self, cScriptPlayerMain* obj);
 char* GetSSXScriptHeader(void* obj) __asm__("GetSSXScriptHeader__FPv");
 extern "C" void cRenderStateMan_setCustomIrradiance(const char* name);
 
@@ -1632,7 +1590,6 @@ void tNISList::OnScriptStop(int requestHandle, cScriptPlayerMain* obj)
 INCLUDE_ASM("scripter/datamanager", tNISList_SetupNextScript);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" int cSSXScriptEngine_RequestScriptByCategory(void* self, int category, int a, int b, int c);
 extern "C" int cSSXScriptEngine_RequestScriptByIndex(void* self, int key, int a, int b, int c);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
@@ -1685,7 +1642,6 @@ int tNISList::SetupNextScript(int index, int skipFlagged)
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_RemoveFromHead);
 #ifdef SKIP_ASM
-extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" int cBXScriptEngine_ReleaseRequest(void* self, int id);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 extern "C" int cCircularBuffer_IsEmpty(void* self);
@@ -1743,7 +1699,6 @@ void tNISList::RemoveFromHead(int n)
 INCLUDE_ASM("scripter/datamanager", tNISList_WaitOnPendingNextScript);
 #ifdef SKIP_ASM
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
-extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" int cBXScriptEngine_GetRequestState(void* self, int a1);
 
 /**
@@ -1779,7 +1734,6 @@ void tNISList::WaitOnPendingNextScript()
 INCLUDE_ASM("scripter/datamanager", tNISList_CheckOnLoading);
 #ifdef SKIP_ASM
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
-extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" int cBXScriptEngine_GetRequestState(void* self, int a1);
 
 /**
@@ -1807,9 +1761,6 @@ void tNISList::CheckOnLoading()
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_PlayNextScriptOnAvailable);
 #ifdef SKIP_ASM
-extern "C" void tNISList_WaitOnPendingNextScript(tNISList* self);
-extern "C" void tNISList_PlayNextScript(tNISList* self);
-
 /**
  * Plays the NIS list's next script when it is available: tNISList_WaitOnPendingNextScript first, then
  * tNISList_PlayNextScript unless the list is now paused on loading (+0xA8).
@@ -1826,10 +1777,6 @@ void tNISList::PlayNextScriptOnAvailable()
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_PlayNextScript);
 #ifdef SKIP_ASM
-extern "C" void tNISList_Reset(tNISList* self, int a1);
-extern "C" int tNISList_SetupNextScript(tNISList* self, int index, int a2);
-extern "C" void tNISList_RemoveFromHead(tNISList* self, int index);
-extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" void cSSXScriptEngine_PlayRequestScript(void* self, int val, int key, int b, int c);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 extern "C" float cTransitionMan_GetTransitionTimeLeft(void* self);
@@ -1890,7 +1837,6 @@ void tNISList::PlayNextScript()
 INCLUDE_ASM("scripter/datamanager", tNISList_DoTransitionToNext);
 #ifdef SKIP_ASM
 char* GetSSXScriptHeader(void* obj) __asm__("GetSSXScriptHeader__FPv");
-extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" cScriptPlayerMain* cBXScriptEngine_GetRequestPlayerByReqHandle(void* self, int a1);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 extern "C" void cTransitionMan_EndTransition(void* p);
@@ -1991,7 +1937,6 @@ int tNISList::DoTransitionToNext()
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_DoPause);
 #ifdef SKIP_ASM
-extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" void cBXScriptEngine_PauseScript(void* self, int a1);
 extern "C" void cBXScriptEngine_ResumeScript(void* self, int a1);
 extern "C" int cBXScriptEngine_GetRequestState(void* self, int a1);

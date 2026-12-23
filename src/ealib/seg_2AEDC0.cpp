@@ -45,9 +45,6 @@ extern "C" RCMP_AV_PLAYER* RCMP_AV_PLAYER_AV_PLAYER(RCMP_AV_PLAYER* self, char* 
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_AV_PLAYER1);
 #ifdef SKIP_ASM
-extern "C" void RCMP_AV_PLAYER_Init(RCMP_AV_PLAYER* self, char* videoSource, int videoDataSize, int videoBufferSize,
-                              char* audioSource, int audioDataSize, int audioBufferSize, int sourceType, int noAudio);
-
 /**
  * Constructs a movie player with separate video and audio sources.
  *
@@ -78,9 +75,6 @@ RCMP_AV_PLAYER* RCMP_AV_PLAYER::AV_PLAYER1(char* videoSource, int videoBufferSiz
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_AV_PLAYER2);
 #ifdef SKIP_ASM
-extern "C" void RCMP_AV_PLAYER_Init(RCMP_AV_PLAYER* self, char* videoSource, int videoDataSize, int videoBufferSize,
-                              char* audioSource, int audioDataSize, int audioBufferSize, int sourceType, int noAudio);
-
 /**
  * Constructs a movie player with every source parameter given.
  *
@@ -113,9 +107,6 @@ RCMP_AV_PLAYER* RCMP_AV_PLAYER::AV_PLAYER2(char* videoSource, int videoDataSize,
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_AV_PLAYER3);
 #ifdef SKIP_ASM
-extern "C" void RCMP_AV_PLAYER_Init(RCMP_AV_PLAYER* self, char* videoSource, int videoDataSize, int videoBufferSize,
-                              char* audioSource, int audioDataSize, int audioBufferSize, int sourceType, int noAudio);
-
 /**
  * Constructs a movie player that plays video (and audio) already in memory.
  *
@@ -596,8 +587,6 @@ void* RCMP_AV_PLAYER::SetSpeed(int speed)
 }
 #endif
 
-extern "C" void* RCMP_AV_PLAYER_SetSpeed(RCMP_AV_PLAYER*, int);
-
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_Pause__FPv);
 #ifdef SKIP_ASM
@@ -613,8 +602,6 @@ void* RCMP_AV_PLAYER::Pause()
     return ((RCMP_AV_PLAYER*)this)->SetSpeed(0);
 }
 #endif
-
-extern "C" void* RCMP_AV_PLAYER_SetSpeed(RCMP_AV_PLAYER*, int);
 
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_UnPause__FPv);
@@ -730,8 +717,6 @@ static inline unsigned int le32_AEAD0(unsigned char* p)
 }
 
 // The body's C name; RCMP_avGetDataCallback calls it as the member RCMP_AV_PLAYER::getVideoChunk.
-extern "C" void RCMP_AV_PLAYER_getVideoChunk_impl(RCMP_AV_PLAYER* self, RCMP_DECODER* decoder, RCMP_CHUNK** out)
-    __asm__("RCMP_AV_PLAYER_getVideoChunk");
 /**
  * Fetches the next video chunk from the movie player's stream for the decoder.
  *
@@ -840,8 +825,6 @@ void RCMP_AV_PLAYER::releaseVideoChunk(RCMP_CHUNK* chunk)
     }
 }
 #endif
-
-extern "C" void RCMP_AV_PLAYER_releaseVideoChunk(RCMP_AV_PLAYER*, RCMP_CHUNK*);
 
 //99.38%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_avReleaseDataCallback__FPvT0i);
@@ -2025,8 +2008,6 @@ void* func_003B07B8(void* self)
 }
 #endif
 
-extern "C" void* __sti__rcmpbase_cpp(int, int);
-
 //99.38%
 INCLUDE_ASM("ealib/seg_2AEDC0", func_003B07D8__FPv);
 #ifdef SKIP_ASM
@@ -2458,7 +2439,6 @@ PS2_SONY_FRAME* PS2_SONY_CODEC_INTERNAL::DecodeFrame()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2AEDC0", PS2_SONY_CODEC_INTERNAL_GetFrame);
 #ifdef SKIP_ASM
-extern "C" void* PS2_SONY_CODEC_INTERNAL_DecodeFrame(PS2_SONY_CODEC_INTERNAL* self);
 extern "C" int sceMpegIsEnd(void* sema);
 
 /**
@@ -3094,7 +3074,6 @@ extern int D_005094F0[];
 extern int D_005094F4[];
 extern int D_005094F8[];
 extern float D_00509504[];
-struct sD_00509508;
 extern float D_0044C388[];
 extern char str_sequence_extension[];
 unsigned int marker_bit(void* self);

@@ -308,7 +308,6 @@ extern t4Matrix t4mat_Identity;
 // The rider's cBeing interface (rider + 0x6C0), slots in the prototype's order (as in seg/seg_1FBE38).
 struct t4Vector;
 struct t4Matrix;
-struct tInstanceRecord;
 struct sTex_EDA0 {
     int handle;     // 0x00
     char pad4[8];
@@ -331,20 +330,6 @@ extern sIcon_EDA0 cHUDRadar_textureTable_EDA0[] __asm__("cHUDRadar_textureTable"
 struct sMarker_EDA0 {
     int type;
     float dist;
-};
-
-// The trophy box (cHUDRadar_calcLayout lays it out).
-struct sTrophyBox_EDA0 {
-    float x, y;         // 0x00 text position
-    float top;          // 0x08
-    float bottom;       // 0x0C
-    float cx;           // 0x10
-    float y14;          // 0x14
-    float y18;          // 0x18
-    float s1C;          // 0x1C
-    float rx, ry, rw, rh; // 0x20
-    float scale;        // 0x30
-    int last;           // 0x34
 };
 
 struct sColour_EDA0 {
@@ -828,9 +813,6 @@ extern sGs_FB40 sDrawState_s_defaultDrawState_FB40 __asm__("sDrawState_s_default
 extern t4Matrix t4mat_Identity;
 
 // The rider's cBeing interface (rider + 0x6C0), slots in the prototype's order (as in seg/seg_1FBE38).
-struct t4Vector;
-struct t4Matrix;
-struct tInstanceRecord;
 struct sTex_FB40 {
     int handle;     // 0x00
     char pad4[8];
@@ -853,13 +835,6 @@ extern sIcon_FB40 cHUDRadar_textureTable_FB40[] __asm__("cHUDRadar_textureTable"
 struct sMarker_FB40 {
     int type;
     float dist;
-};
-
-struct sTrophyBox_FB40 {
-    char pad[0x20];
-    float x, y, w, h;   // 0x20
-    float scale;        // 0x30
-    int last;           // 0x34
 };
 
 extern int cHUDRadar_showRadarFlag;

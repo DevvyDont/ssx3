@@ -44,8 +44,6 @@ cStreamMan::cStreamMan()
 INCLUDE_ASM("world/streamman", _$_10cStreamMan);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int* ptr);
-extern "C" void cStreamMan_reset(cStreamMan* self);
 extern "C" void cStreamMan_purge(cStreamMan* self);
 
 /**
@@ -236,7 +234,6 @@ void cStreamMan::setBandWidthLimit(int rate)
 INCLUDE_ASM("world/streamman", cStreamMan_update);
 #ifdef SKIP_ASM
 
-void* cStreamMan_decompressChunk(void* self, int a1, int a2, int a3);
 extern "C" bool cStreamMan_processChunk(cStreamMan* self, void* a, void* b);
 extern "C" void cWorldCache_signalPageLoadComplete(void* self, int a1);
 extern "C" unsigned char* STREAM_get(void* cache);

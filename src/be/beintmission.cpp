@@ -295,7 +295,6 @@ int cBEMissionInterface::getCurrentCollectForPeak1(int profile, int character, i
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getCurrentCollectForPeakByChar);
 #ifdef SKIP_ASM
 int cBELibrary_getRiderIndex(int);
-extern "C" int cBEMissionInterface_getCurrentCollectForPeak(cBEMissionInterface* self, int rider, int owner);
 extern char D_004A6CAC[];
 
 extern tBELocationDB cBELibrary_locationDB[];
@@ -510,7 +509,6 @@ unsigned short* cBEMissionInterface::getMissionName(int id)
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getMissionShortDesc);
 #ifdef SKIP_ASM
 extern tBEMissionInfo cBELibrary_missionInfo[];
-extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
 /**
  * Looks up a mission's short description in the front-end locale: SSXApp->FELocale's vtable slot 4 with the text id
@@ -532,7 +530,6 @@ unsigned short* cBEMissionInterface::getMissionShortDesc(int id)
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getMissionLongDesc);
 #ifdef SKIP_ASM
 extern tBEMissionInfo cBELibrary_missionInfo[];
-extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
 /**
  * Looks up a mission's long description in the front-end locale.
@@ -553,7 +550,6 @@ unsigned short* cBEMissionInterface::getMissionLongDesc(int id)
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_isMissionCompleted);
 #ifdef SKIP_ASM
 int cBELibrary_getCharacterID(int);
-extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
 /**
  * Tells whether rider 0's character has completed a mission (bIsCompleted of its saved mission flags in profile 0).
@@ -573,7 +569,6 @@ int cBEMissionInterface::isMissionCompleted(int id)
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_isMissionReady);
 #ifdef SKIP_ASM
 int cBELibrary_getCharacterID(int);
-extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
 /**
  * Tells whether a mission is ready: bIsReady of its flags (mMissions[index] of rider 0's character in profile 0).
@@ -593,7 +588,6 @@ int cBEMissionInterface::isMissionReady(int id)
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_isMissionLocked);
 #ifdef SKIP_ASM
 int cBELibrary_getCharacterID(int);
-extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
 /**
  * Tells whether a mission is still locked for the player.
@@ -616,7 +610,6 @@ int cBEMissionInterface::isMissionLocked(int id)
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_isMissionAvailable);
 #ifdef SKIP_ASM
 int cBELibrary_getCharacterID(int);
-extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
 /**
  * Tells whether a mission is available to rider 0's character (bIsAvailable of its saved mission flags in
@@ -637,7 +630,6 @@ int cBEMissionInterface::isMissionAvailable(int id)
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_isMissionShowIcon);
 #ifdef SKIP_ASM
 int cBELibrary_getCharacterID(int);
-extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
 /**
  * Tells whether a mission's map icon is shown: bIsShowIcon of its flags (mMissions[index] of rider 0's character
@@ -658,7 +650,6 @@ int cBEMissionInterface::isMissionShowIcon(int id)
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getLocationID);
 #ifdef SKIP_ASM
 extern tBEMissionInfo cBELibrary_missionInfo[];
-extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
 /**
  * Returns the location (locationID) of a mission's cBELibrary_missionInfo record (index from
@@ -677,7 +668,6 @@ int cBEMissionInterface::getLocationID(int id)
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getPoints);
 #ifdef SKIP_ASM
 extern tBEMissionInfo cBELibrary_missionInfo[];
-extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
 /**
  * Returns the points of a mission's cBELibrary_missionInfo record (index from cBEMissionInterface_getMissionIdx).
@@ -697,8 +687,6 @@ INCLUDE_ASM("be/beintmission", cBEMissionInterface_getDiffLevel);
 #ifdef SKIP_ASM
 extern tBEMissionInfo cBELibrary_missionInfo[];
 
-extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
-
 /**
  * Returns the difficulty level (diffLevel) of a mission's cBELibrary_missionInfo record (index from
  * cBEMissionInterface_getMissionIdx).
@@ -717,8 +705,6 @@ short cBEMissionInterface::getDiffLevel(int id)
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getNextMissionID);
 #ifdef SKIP_ASM
 extern tBEMissionInfo cBELibrary_missionInfo[];
-
-extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
 /**
  * Returns the ID of the mission that follows a given one.
@@ -741,7 +727,6 @@ int cBEMissionInterface::getNextMissionID(int id)
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_setIsLocked);
 #ifdef SKIP_ASM
 int cBELibrary_getCharacterID(int);
-extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
 /**
  * Sets bIsLocked (bit 0) of a mission's flags (mMissions[index] of rider 0's character in profile 0) to
@@ -762,7 +747,6 @@ void cBEMissionInterface::setIsLocked(int id, int value)
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_setIsReady);
 #ifdef SKIP_ASM
 int cBELibrary_getCharacterID(int);
-extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
 /**
  * Sets bIsReady (bit 1) of a mission's flags (mMissions[index] of rider 0's character in profile 0) to
@@ -783,7 +767,6 @@ void cBEMissionInterface::setIsReady(int id, int value)
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_setIsAvailable);
 #ifdef SKIP_ASM
 int cBELibrary_getCharacterID(int);
-extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
 /**
  * Sets bIsAvailable (bit 2) of a mission's flags (mMissions[index] of rider 0's character in profile 0) to
@@ -804,7 +787,6 @@ void cBEMissionInterface::setIsAvailable(int id, int value)
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_setIsCompleted);
 #ifdef SKIP_ASM
 int cBELibrary_getCharacterID(int);
-extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
 /**
  * Sets bIsCompleted (bit 3) of a mission's flags (mMissions[index] of rider 0's character in profile 0) to
@@ -825,7 +807,6 @@ void cBEMissionInterface::setIsCompleted(int id, int value)
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_setIsShowIcon);
 #ifdef SKIP_ASM
 int cBELibrary_getCharacterID(int);
-extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
 /**
  * Sets bIsShowIcon (bit 4) of a mission's flags (mMissions[index] of rider 0's character in profile 0) to
@@ -908,8 +889,6 @@ int cBEMissionInterface::getNumberMissionsOnTrack(int group)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getNumberCompletedMissionsOnTrack);
 #ifdef SKIP_ASM
-extern "C" int cBEMissionInterface_isMissionCompleted(cBEMissionInterface* self, int id);
-
 /**
  * Counts the missions of location @p group (record +0x10) that rider 0's character has completed
  * (cBEMissionInterface_isMissionCompleted).
@@ -1002,8 +981,6 @@ int cBEMissionInterface::getNumberCompletedMissionsOnPeak(int owner)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getNumberCompletedMissionsOnPeakByChar);
 #ifdef SKIP_ASM
-extern "C" int cBEMissionInterface_getNumberCompletedMissionsOnPeak(cBEMissionInterface* self, int owner);
-
 extern tBELocationDB cBELibrary_locationDB[];
 
 /**

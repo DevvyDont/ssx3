@@ -155,7 +155,6 @@ void cBucketMan::add(cObjNode* node, int index)
 //100%
 INCLUDE_ASM("object/bucketman", cBucketMan_mergeBucket);
 #ifdef SKIP_ASM
-void* cBucketMan_addfirst(cBucketMan* self, int index);
 extern "C" void* cBucketMan_last(cBucketMan* self, int index);
 extern "C" void* cBucketMan_prev(cBucketMan* self, cObjNode* node, int index);
 extern "C" void* cBucketMan_addnext(cBucketMan* self, cObjNode* node, int index);
@@ -446,9 +445,6 @@ void cBucketMan::purgeBucket(int index)
 INCLUDE_ASM("object/bucketman", cBucketMan_purgeBucket1);
 #ifdef SKIP_ASM
 
-
-void* cBucketMan_first(cBucketMan* self, int index);
-void* cBucketMan_next(cBucketMan* self, void* node, int index);
 
 /**
  * Deletes every node in bucket @p index whose section id equals @p key.

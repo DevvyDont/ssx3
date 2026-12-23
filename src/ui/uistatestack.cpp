@@ -10,9 +10,6 @@
 //100%
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_pushExplicit);
 #ifdef SKIP_ASM
-struct cList;
-struct cListNode;
-
 /**
  * Adds an explicit state: enables it, notifies it and appends it to the stack's second list.
  *
@@ -33,9 +30,6 @@ void cUIStateStack::pushExplicit(cUIState* state)
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_pushPopup);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct cList;
-void* cList_first(cList*) __asm__("cList_first__FP5cList");
-struct cListNode;
 
 // A state gets covered by a newly pushed one: it is no longer on top and sits one level deeper.
 static inline void coverState(cUIState* state)
@@ -72,8 +66,6 @@ void cUIStateStack::pushPopup(cUIState* pPushState)
 //100%
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_pushSpecial);
 #ifdef SKIP_ASM
-struct cListNode;
-
 static inline int stateMode(cUIState* state) { return state->mAttrBits.mMode; }
 
 
@@ -109,11 +101,6 @@ void cUIStateStack::pushSpecial(cUIState* pPushState, int bEnable, int bDestroyC
 //100%
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_push);
 #ifdef SKIP_ASM
-struct cList;
-void* cList_first(cList*) __asm__("cList_first__FP5cList");
-struct cListNode;
-
-
 /**
  * Pushes a state onto the front of the stack, retiring the state on top.
  *
@@ -149,10 +136,6 @@ void cUIStateStack::push(cUIState* pPushState)
 //100%
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_pushCheck);
 #ifdef SKIP_ASM
-struct cList;
-void* cList_first(cList*) __asm__("cList_first__FP5cList");
-struct cListNode;
-
 static inline void setPendingDelete(cUIState* state, int v) { state->mAttrBits.mPendingDelete = v; }
 static inline void setPushCheck(cUIState* state, int v) { state->mAttrBits.mPushCheck = v; }
 
@@ -429,7 +412,6 @@ INCLUDE_ASM("ui/uistatestack", cUIStateStack_destroyStates);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void* cList_first(cList*) __asm__("cList_first__FP5cList");
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 static inline void cUIStateStack_destroyStates_purge(cList* list)

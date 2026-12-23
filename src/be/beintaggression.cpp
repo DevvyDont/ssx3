@@ -305,8 +305,6 @@ INCLUDE_ASM("be/beintaggression", cBEAggressionInterface_writeToReplayFrame);
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
-struct sStreamVE_1560A0 { short delta; short index; void (*fn)(void*, void*, int); };
-
 /**
  * Writes the aggression state to a replay stream: the rider count (cBELibrary_raceDB.iNumberRiders, 4 bytes), then
  * for each rider its profile's ten 3-byte relation records (one per character).

@@ -60,11 +60,9 @@ cScriptSoundBankManager::~cScriptSoundBankManager()
 //100%
 INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_LinkBank);
 #ifdef SKIP_ASM
-struct sSndList;
 extern "C" tScriptSoundBankInfo* cScriptSoundBankManager_GetBankInfo(cScriptSoundBankManager* self, int id);
 extern "C" tScriptSoundBankInfo* cScriptSoundBankManager_GetEmptyBankInfo(cScriptSoundBankManager* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cBankManager_BANK_Attach(void* bank, int handle, void* data, int b);
 
 /**
  * Links a script sound bank: loads its data into a free bank slot unless the user ID is already linked.
@@ -94,9 +92,6 @@ int cScriptSoundBankManager::LinkBank(int id, void* data, int dataSize)
 //100%
 INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_UnlinkBank1);
 #ifdef SKIP_ASM
-struct sSndList;
-extern "C" tScriptSoundBankInfo* cScriptSoundBankManager_GetBankInfo(cScriptSoundBankManager* self, int id);
-
 /**
  * Unlinks the sound bank with user ID @p id, if linked.
  *
@@ -165,7 +160,6 @@ tScriptSoundBankInfo* cScriptSoundBankManager::GetBankInfo(int id)
 INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_UnlinkBank);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cBankManager_BANK_UnAttach(void* bank, int handle);
 
 /**
  * Unloads one script sound bank from the audio system and frees its slot.
@@ -252,7 +246,6 @@ extern "C" void cVidEngine__cVidEngine(cVidEngine* self, int flags)
 //100%
 INCLUDE_ASM("scripter/scsndmgr", cVidEngine_ResetVideoEngine);
 #ifdef SKIP_ASM
-extern "C" void _$_12cMoviePlayer(void* p, int flags);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_ResumeSFX(void* p);
 extern "C" void cCutSceneTransitionMan_ForceToCutSceneMode(void* p);

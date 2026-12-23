@@ -386,7 +386,6 @@ INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_onWidgetMenu);
 struct cUIScreen;
 struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern "C" void cFEStateRuleSelect_setupMenu(cFEStateRuleSelect* self, signed char idx);
 int cUIScreen_getFrameByLabel(cUIScreen* self, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -572,8 +571,6 @@ int cFEStateRuleSelect::getBEData(int rule)
 INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_checkConflictForMenu);
 #ifdef SKIP_ASM
 extern "C" int cUIListBox_getCurrentEntryData(void* self);
-extern "C" void cFEStateRuleSelect_updateBE(cFEStateRuleSelect* self, int idx, int a2);
-extern "C" void cFEStateRuleSelect_updateMenuColor(cFEStateRuleSelect* self);
 extern int cFEStateRuleSelect_ruleCompatMasks[];
 
 /**

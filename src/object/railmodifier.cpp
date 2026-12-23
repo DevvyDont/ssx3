@@ -79,17 +79,6 @@ INCLUDE_ASM("object/railmodifier", cRailModifier_buildXform);
 #include "bx/math3d.h"
 
 
-struct sVecK_C0E8 : public t4Vector {
-    sVecK_C0E8(float ax, float ay, float az, float aw)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-        w = aw;
-    }
-};
-
-
 // PORT: PS2-only VU0 inline asm (vector * matrix, row-vector convention).
 static inline t4Vector vu0MtxMul_C0E8(const t4Matrix* m, const t4Vector& v)
 {
@@ -146,24 +135,9 @@ struct sModel_C0E8 {
 
 extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 
-static inline sVecK_C0E8 mulVec_C0E8(const t4Vector& a, const t4Vector& b)
-{
-    return sVecK_C0E8(a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w);
-}
-
 static inline t4Vector row_C0E8(const t4Matrix* m, int i)
 {
     return m->row[i];
-}
-
-static inline t4Matrix scaled_C0E8(const t4Matrix* src, const t4Vector& s)
-{
-    t4Matrix r;
-    r.row[0] = row_C0E8(src, 0);
-    r.row[1] = row_C0E8(src, 1);
-    r.row[2] = row_C0E8(src, 2);
-    r.row[3] = mulVec_C0E8(row_C0E8(src, 3), s);
-    return r;
 }
 
 /**
@@ -1000,17 +974,6 @@ struct sV4c_DA70 {
     sV4c_DA70(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
 } __attribute__((aligned(16)));
 
-struct sFlags_DA70 {
-    char pad0[0x8];
-    unsigned int b0 : 1;
-    unsigned int b1 : 1;
-    unsigned int b2 : 1;
-    unsigned int b3 : 1;
-    unsigned int b4 : 1;
-    unsigned int b5 : 1;
-    unsigned int b6 : 1;
-};
-
 static inline void SetBits_DA70(unsigned int* w, unsigned int mask, unsigned int bits)
 {
     *w = (*w & mask) | bits;
@@ -1722,8 +1685,6 @@ cTexFlipModifier::cTexFlipModifier(void* def, tInstanceRecord* owner)
 //100%
 INCLUDE_ASM("object/railmodifier", cTexFlipModifier_cTexFlipModifier1);
 #ifdef SKIP_ASM
-extern "C" void cTexFlipModifier_setupTexFlip(cTexFlipModifier* self);
-
 /**
  * Constructs a texture-flip modifier from a replay frame: reads the 0x18-byte state and Instance, then
  * cTexFlipModifier_setupTexFlip.
@@ -1819,7 +1780,6 @@ void cTexFlipModifier::setupTexFlip()
 //100%
 INCLUDE_ASM("object/railmodifier", cTexFlipModifier_setTexIndex);
 #ifdef SKIP_ASM
-struct sRailModSelect;
 extern "C" void cTexFlipModifier_setupMaterialRecords(cTexFlipModifier* self);
 
 /**
@@ -1921,19 +1881,6 @@ void cTexFlipModifier::update()
 //100%
 INCLUDE_ASM("object/railmodifier", cTexFlipModifier_signal);
 #ifdef SKIP_ASM
-struct sRailModSelect;
-extern "C" void cTexFlipModifier_setTexIndex(cTexFlipModifier* self, int i);
-
-struct sRailModSel_F598 {
-    int field_0x0;
-    int field_0x4;
-    float speed;        // 0x8
-    char pad_0xc[0x8];
-    int index;          // 0x14
-    char pad_0x18[0x8];
-    int count;          // 0x20
-};
-
 /**
  * Handles a script signal for the tex-flip modifier: set its speed, pick a texture or step to the next one.
  *
@@ -2025,12 +1972,6 @@ cUVScrollModifier::cUVScrollModifier(const tAddUVScrollData& udata)
 //100%
 INCLUDE_ASM("object/railmodifier", cUVScrollModifier_cUVScrollModifier1);
 #ifdef SKIP_ASM
-struct sRailSerVEntry {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
 /**
  * Constructs a UV-scroll modifier from a replay frame by reading the whole 80-byte object.
  *
@@ -2303,10 +2244,6 @@ struct sMat_FE10 {
     void* operator new(unsigned int, void* p) { return p; }
 };
 
-struct sList_FE10 {
-    int a, b;
-    void* operator new(unsigned int, void* p) { return p; }
-};
 void* cBucketMan_cBucketMan(void* self) __asm__("cBucketMan_cBucketMan__FPv");
 
 CFM_SAV_DECLARE(object)
@@ -4857,8 +4794,6 @@ int cAnimTeeterNode::getAnimDir() const
 //100%
 INCLUDE_ASM("object/railmodifier", _$_14cBoostModifier);
 #ifdef SKIP_ASM
-void operator_delete(int*);
-
 /**
  * Destroys a boost modifier; it owns nothing of its own, so its cPhysicsModifier part does the work and frees it when
  * asked.
@@ -7373,7 +7308,6 @@ struct sRmBatch_2DE8 {
 // REF n2-render-layer.md: InternState, FindBucket, AppendPacket (0x362978).
 extern "C" unsigned int* cPS2DeferManager_Find(sRmBatch_2DE8* self, tDeferSubmit* e, int hash);
 extern "C" sRmNode_2DE8* cPS2DeferManager_Find1(sRmBatch_2DE8* self, unsigned int* state, int key, int hash, int mtxIndex);
-extern "C" void tDeferBucket_appendPacket(tDeferBucket* self, int packet, int tail);
 
 union sRmTexKey_2DE8 {
     int i;
@@ -7502,7 +7436,6 @@ INCLUDE_ASM("object/railmodifier", cPS2DeferManager_buildDmaChains);
 extern void* SPRMan;
 extern char* cGraphicsMan_TheGraphicsMan_railmodifier __asm__("cGraphicsMan_TheGraphicsMan");
 extern const int cPS2DeferManager_passSplitTypes[];
-extern "C" void cPS2DeferManager_bucketRecords(cPS2DeferManager* self);
 extern "C" void cPS2DeferManager_writeDefaultState(cPS2DeferManager* self, ulong** pp);
 extern "C" void cPS2DeferManager_sortItems(cPS2DeferManager* self);
 extern "C" void resetTextureUseTable();
@@ -7969,7 +7902,6 @@ INCLUDE_ASM("object/railmodifier", cPS2DeferManager_writeDefaultState);
 #ifdef SKIP_ASM
 extern "C" void* memset(void* dst, int c, int n);
 extern "C" void gsPacket_addAlpha(sGifPacket* pkt, int a, int b, int ctx);
-extern "C" void cPS2DeferManager_writeVu1ProgramSetup(cPS2DeferManager* self, int a, int b, unsigned int c, ulong** pp);
 // PORT: bound by asm label so this caller's packet type doesn't conflict with the definition.
 extern "C" void gsPacket_writeHeader_4360(void* pkt, ulong** pp, int mode) __asm__("gsPacket_writeHeader");
 extern char* cGraphicsMan_TheGraphicsMan_railmodifier __asm__("cGraphicsMan_TheGraphicsMan");
@@ -8757,14 +8689,6 @@ extern "C" void vramHeap_moveLinksFromScratchpad(void* self)
     *(void**)((char*)self + 0x1FF0) = self;
 }
 #endif
-
-// 0x1c-byte elements reached through a pointer at self+0x1ff0, indexed by
-// the cursor at self+0x23dc (which the function then advances)
-struct sRailLink {
-    char pad_0x00[0x10];
-    int field_0x10;
-    char pad_0x14[0x8];
-};
 
 //95.0% - logic verified correct; the target puts the mult result in v1 and
 // ours lands in v0. Reordering the locals does not shift the allocation.

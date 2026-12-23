@@ -398,12 +398,6 @@ bool cAnimNode::frameUpdate()
 //100%
 INCLUDE_ASM("object/animnode", cAnimNode_frameUpdateEvent);
 #ifdef SKIP_ASM
-struct sRange_EBE0 {
-    char pad[8];
-    float start;  // 0x8; 1e10 = unset
-    float end;    // 0xC
-};
-
 /**
  * Tells whether a time lies inside the range stored at offsets 8 and 0xC.
  *

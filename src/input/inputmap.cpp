@@ -85,7 +85,6 @@ void cInputMap::loadMapFile1(const char* path)
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_loadMapFile);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* __15cInputMapParserPvT1(cInputMapParser* self, void* a1, void* a2);
 
 /**
@@ -111,15 +110,6 @@ extern "C" void MEM_copy(void* dst, void* src, int size);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" int cInputMapParser_compileStatement(void* parser, char* src, tInputOpCode* dst, int room, int a4);
-
-struct sInputMap_0E18 {
-    int f0;
-    int* offsets;   // 0x4
-    void* parser;   // 0x8
-    int cap;        // 0xC
-    int used;       // 0x10
-    int* code;      // 0x14
-};
 
 /**
  * Compiles one named statement of the loaded map file into the map's op-code buffer.

@@ -1300,8 +1300,6 @@ void cAnimModel::transform(sAnimModelBone* roots)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("animation/animmodel", cAnimModel_buildSkelMatrices);
 #ifdef SKIP_ASM
-extern "C" void cAnimModel_setSkelMatrix(cAnimModel* self, int i, sAnimModelBone* p);
-
 /**
  * Builds the skeleton matrices of every bone from its world transform.
  *
@@ -1517,20 +1515,6 @@ static inline sAmMat_0640 mulMat_0640(const sAmMat_0640& a, const sAmMat_0640& b
     return t;
 }
 
-struct sAmVEnt_0640 {
-    short delta;
-    short index;
-    void* fn;
-};
-
-struct sAmCtx_0640 {
-    char pad[0x10D8];
-    sAmVEnt_0640* vt;           // 0x10D8
-};
-
-typedef void (*tSetMats_0640)(void*, sAmMat_0640*, int, int, int, int);
-typedef void (*tDraw_0640)(void*, char*, char*, int, int, float);
-
 extern int cAnimModel_render_initFlag;
 extern sAmMat_0640 cAnimModel_render_skinMatrices[];
 
@@ -1674,20 +1658,6 @@ static inline sAmMat_0948 mulMat_0948(const sAmMat_0948& a, const sAmMat_0948& b
     vu0MulMat_0948(&t, &a, &b);
     return t;
 }
-
-struct sAmVEnt_0948 {
-    short delta;
-    short index;
-    void* fn;
-};
-
-struct sAmCtx_0948 {
-    char pad[0x10D8];
-    sAmVEnt_0948* vt;           // 0x10D8
-};
-
-typedef void (*tSetMats_0948)(void*, sAmMat_0948*, int, int, int, int);
-typedef void (*tDraw_0948)(void*, char*, char*, int);
 
 extern int cAnimModel_rendershadow_initFlag;
 extern sAmMat_0948 cAnimModel_rendershadow_skinMatrices[];
@@ -1837,12 +1807,6 @@ ulong cAnimModel::getGraftMask(int idx, char* names)
 //100%
 INCLUDE_ASM("animation/animmodel", cAnimModel_writeToReplayFrame);
 #ifdef SKIP_ASM
-class cAmStream {
-public:
-    virtual void read(void* data, int size);
-    virtual void write(void* data, int size);
-};
-
 /**
  * Writes the model's bone transforms (numBones x 0x20 bytes) to a replay frame.
  *
@@ -1938,7 +1902,6 @@ cAnimDataBase::cAnimDataBase()
 //100%
 INCLUDE_ASM("animation/animmodel", _$_13cAnimDataBase);
 #ifdef SKIP_ASM
-void operator_delete(int*);
 // cAnimDataBase_purgeChanCache ignores its argument (matched as (void)); the call here passes self in a0.
 extern "C" void cAnimDataBase_purgeChanCache_self(void* self) __asm__("cAnimDataBase_purgeChanCache");
 

@@ -871,7 +871,6 @@ void BuddyMan::BuddyFunctor_onBuddySend_invoke(void* message, BuddyMan* buddyMan
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleCharPickEcho);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -919,7 +918,6 @@ void cSetupMan::handleCharPickEcho(int riderId, int hostState)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleCharConfirmEcho);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -951,7 +949,6 @@ void cSetupMan::handleCharConfirmEcho(int riderId, int hostState)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleWithdrawEcho);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -980,7 +977,6 @@ void cSetupMan::handleWithdrawEcho(int hostState)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleHostCharPick);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1014,7 +1010,6 @@ void cSetupMan::handleHostCharPick(int riderId, int hostState, void* riderStats)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleHostCharConfirm);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1047,7 +1042,6 @@ void cSetupMan::handleHostCharConfirm(int riderId, int hostState)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleHostWithdraw);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1076,7 +1070,6 @@ void cSetupMan::handleHostWithdraw(int hostState)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleClientBragRow);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1102,7 +1095,6 @@ void cSetupMan::handleClientBragRow(int rowIndex)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleClientBragRule);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1130,7 +1122,6 @@ void cSetupMan::handleClientBragRule(int ruleSlot, int ruleValue)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleClientBragLock);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1166,7 +1157,6 @@ void cSetupMan::handleClientBragLock()
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleClientBragUnlock);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1194,7 +1184,6 @@ void cSetupMan::handleClientBragUnlock()
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleHostBragRow);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1220,7 +1209,6 @@ void cSetupMan::handleHostBragRow(int rowIndex)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleBragRowMessage);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1245,7 +1233,6 @@ void cSetupMan::handleBragRowMessage(int rowIndex)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleHostBragRule);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1273,7 +1260,6 @@ void cSetupMan::handleHostBragRule(int ruleSlot, int ruleValue)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleBragRuleMessage);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1300,7 +1286,6 @@ void cSetupMan::handleBragRuleMessage(int ruleSlot, int ruleValue)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleHostBragLock);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1326,7 +1311,6 @@ void cSetupMan::handleHostBragLock(int hostState)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleBragLockAnswer);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1353,7 +1337,6 @@ void cSetupMan::handleBragLockAnswer(int hostState)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleHostBragUnlock);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1381,7 +1364,6 @@ void cSetupMan::handleHostBragUnlock(int hostState)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cSetupMan_handleBragUnlockMessage);
 #ifdef SKIP_ASM
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1534,7 +1516,6 @@ void cAIPath::populateData(char* src, int fieldId, int size)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cAIPath_getResetPos);
 #ifdef SKIP_ASM
-struct sBXPath;
 extern "C" t4Vector cPath_getPathPos(cPath* self, int* inRange, float pathParam);
 
 
@@ -2581,11 +2562,6 @@ bool cPath::isForkInPath(float lo, float hi)
 INCLUDE_ASM("bx/bxstringctor", cPath_isPathInBox);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-struct sBXBox2 {
-    char pad_0x00[0x1C];
-    float min[3]; // 0x1C
-    float max[3]; // 0x28
-};
 
 /**
  * Returns whether the XY rectangle [@p lo, @p hi] overlaps the XY extent of a path's bounding box (+0x1C to +0x28).
@@ -2716,7 +2692,6 @@ void cPathSys::resolvePaths()
 INCLUDE_ASM("bx/bxstringctor", cPathSys_appendPaths);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-extern "C" void cPathSys_loadPaths(cPathSys* self, int arg1);
 extern "C" char* FILE_loadpack(const char* name, int flags);
 extern "C" int cPathSys_loadAIPaths(void* self, char* p);
 extern "C" int cPathSys_loadTrackPaths(void* self, char* p);
@@ -2813,10 +2788,6 @@ cAIPath* cPathSys::getAIPath(int index)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPathSys_getNearResetPaths__FPv);
 #ifdef SKIP_ASM
-// PORT: this symbol's mangling says (void*), but it really takes more arguments (callers pass $5-$7).
-// Bind the real signature to the existing symbol name with an asm label.
-int cPathSys_getNearResetPaths_impl(void* self, void* a1, void** out, int maxOut) __asm__("cPathSys_getNearResetPaths__FPv");
-
 /**
  * Lists the reset paths nearest to a position.
  *
@@ -2895,11 +2866,6 @@ int cPathSys::getNearAIPaths(float* pos, cAIPath** pathList, int maxListLen, int
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPathSys_getNearTrackPaths);
 #ifdef SKIP_ASM
-struct sBXBox;
-
-
-extern "C" float cPath_getProximity(cPath* self, float* p);
-
 static inline int minB178(int a, int b)
 {
     return a < b ? a : b;

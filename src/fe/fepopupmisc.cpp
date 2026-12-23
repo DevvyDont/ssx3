@@ -124,24 +124,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEPopupVideoCalibration_onInputBegin);
 // cFEPopupVideoCalibration_widgetNames is an 8-byte string table; this reads its second entry.
 extern char* cFEPopupVideoCalibration_widgetNames_DEC68[2] __asm__("cFEPopupVideoCalibration_widgetNames");
 
-struct sVEi_EC68 {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
-
 extern cUISoundInterface gUISoundNull;
-
-struct sPopup_EC68 {
-    char pad0[0x10];
-    char* owner;                // 0x10
-    char pad14[0x8];            // 0x14
-    int flags;                  // 0x1C
-    char pad20[0x20];           // 0x20
-    void* screen;               // 0x40
-    char pad44[0x4];            // 0x44
-    signed char shown;          // 0x48
-};
 
 /**
  * Steps the video-calibration popup on input slot 5 (probably accept): first to the colour-bars page, then
@@ -186,10 +169,7 @@ bool cFEPopupVideoCalibration::onInputBegin(cUIInput* in)
     return true;
 }
 
-extern "C" void* cUIState__cUIState(void*) __asm__("_$_8cUIState");
 #endif
-
-extern "C" void* cUIState__cUIState(void*) __asm__("_$_8cUIState");
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", _$_17cFEPopupScreenPos);
@@ -378,7 +358,6 @@ bool cFEPopupScreenPos::onLoseTransition()
 #endif
 
 extern void* cFEState_vtbl[];
-extern "C" void* cUIState__cUIState(void*) __asm__("_$_8cUIState");
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRiderBio_cFEStateRiderBio1);
@@ -405,8 +384,6 @@ cFEStateRiderBio::~cFEStateRiderBio()
 {
 }
 #endif
-
-extern "C" void* cUIState__cUIState(void*) __asm__("_$_8cUIState");
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRuleSelect_cFEStateRuleSelect1);
@@ -514,9 +491,6 @@ void cFEStateChatRoom::onMenuGainFocus(cUIGroup*)
 }
 #endif
 
-extern void* cFEStateOnlineMainMenu_vtbl[];
-extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
-
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateOnlineMainMenu_cFEStateOnlineMainMenu1);
 #ifdef SKIP_ASM
@@ -552,9 +526,6 @@ bool cFEStateOnlineAgreement::onLoseTransition()
     return true;
 }
 #endif
-
-extern void* cFEStateNetQuickPlayPopup_vtbl[];
-extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateNetQuickPlayPopup_cFEStateNetQuickPlayPopup1);
@@ -595,9 +566,6 @@ bool cFEStateNetQuickPlayPopup::onLoseTransition()
 }
 #endif
 
-extern void* cFEStateNetSSXWorld_vtbl[];
-extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
-
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateNetSSXWorld_cFEStateNetSSXWorld1);
 #ifdef SKIP_ASM
@@ -619,9 +587,6 @@ cFEStateNetSSXWorld::~cFEStateNetSSXWorld()
 {
 }
 #endif
-
-extern void* cFEStateNetQuickMessages_vtbl[];
-extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateNetQuickMessages_cFEStateNetQuickMessages1);
@@ -726,9 +691,6 @@ bool cFEStateNetCreateRoomPopup::onLoseTransition()
     return true;
 }
 #endif
-
-extern void* cFEStateNetHelpPopup_vtbl[];
-extern "C" void* cUIState__cUIState(void*) __asm__("_$_8cUIState");
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateNetCreateRoomPopup_getRoomName);
@@ -947,8 +909,6 @@ int cFEStateCharEquip::canSwitchEquipMode()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRewardGalleryBase_cFEStateRewardGalleryBase1);
 #ifdef SKIP_ASM
-extern void* cFEStateRewardGalleryBase_vtbl[];
-
 /**
  * Constructs a reward-gallery base state with no engine (the default-constructor copy).
  *
@@ -965,7 +925,6 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRewardGalleryBase__cFEStateRewardGalleryBa
 #ifdef SKIP_ASM
 extern void* cFEStateRewardGalleryBase_vtbl[];
 extern void* cFEState_vtbl[];
-void cFEStateRewardGalleryBase_purgeRewards(void* self);
 extern "C" void cFEStateRewardGalleryBase_purgeIcons(void* self);
 // PORT: unit declares cUIState__cUIState with one arg; the body takes (self, flags)
 extern "C" void cUIState__cUIState_dtor(void* self, int flags) __asm__("_$_8cUIState");
@@ -1223,10 +1182,6 @@ void* cFEStateRewardGalleryPosters::cFEStateRewardGalleryPosters1()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", _$_28cFEStateRewardGalleryPosters);
 #ifdef SKIP_ASM
-extern void* cFEState_vtbl[];
-// PORT: unit declares cUIState__cUIState with one arg; the body takes (self, flags)
-extern "C" void cUIState__cUIState_dtor(void* self, int flags) __asm__("_$_8cUIState");
-
 /**
  * Destroys the posters gallery; it owns nothing of its own, so its gallery base part does the work (it purges the
  * rewards and the icon textures) and its cFEState and cUIState parts free it when asked.
@@ -1338,10 +1293,6 @@ void* cFEStateRewardGalleryTradingCards::cFEStateRewardGalleryTradingCards1()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", _$_33cFEStateRewardGalleryTradingCards);
 #ifdef SKIP_ASM
-extern void* cFEState_vtbl[];
-// PORT: unit declares cUIState__cUIState with one arg; the body takes (self, flags)
-extern "C" void cUIState__cUIState_dtor(void* self, int flags) __asm__("_$_8cUIState");
-
 /**
  * Destroys the trading-card gallery; it owns nothing of its own, so its gallery base part does the work (it purges the
  * rewards and the icon textures) and its cFEState and cUIState parts free it when asked.
@@ -1453,10 +1404,6 @@ void* cFEStateRewardGalleryConceptArts::cFEStateRewardGalleryConceptArts1()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", _$_32cFEStateRewardGalleryConceptArts);
 #ifdef SKIP_ASM
-extern void* cFEState_vtbl[];
-// PORT: unit declares cUIState__cUIState with one arg; the body takes (self, flags)
-extern "C" void cUIState__cUIState_dtor(void* self, int flags) __asm__("_$_8cUIState");
-
 /**
  * Destroys the concept-art gallery; it owns nothing of its own, so its gallery base part does the work (it purges the
  * rewards and the icon textures) and its cFEState and cUIState parts free it when asked.
@@ -1568,10 +1515,6 @@ void* cFEStateRewardGalleryVideos::cFEStateRewardGalleryVideos1()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", _$_27cFEStateRewardGalleryVideos);
 #ifdef SKIP_ASM
-extern void* cFEState_vtbl[];
-// PORT: unit declares cUIState__cUIState with one arg; the body takes (self, flags)
-extern "C" void cUIState__cUIState_dtor(void* self, int flags) __asm__("_$_8cUIState");
-
 /**
  * Destroys the video gallery; it owns nothing of its own, so its gallery base part does the work (it purges the rewards
  * and the icon textures) and its cFEState and cUIState parts free it when asked.
@@ -1683,10 +1626,6 @@ void* cFEStateRewardGalleryToys::cFEStateRewardGalleryToys1()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", _$_25cFEStateRewardGalleryToys);
 #ifdef SKIP_ASM
-extern void* cFEState_vtbl[];
-// PORT: unit declares cUIState__cUIState with one arg; the body takes (self, flags)
-extern "C" void cUIState__cUIState_dtor(void* self, int flags) __asm__("_$_8cUIState");
-
 /**
  * Destroys the toy gallery; it owns nothing of its own, so its gallery base part does the work (it purges the rewards
  * and the icon textures) and its cFEState and cUIState parts free it when asked.
@@ -1798,10 +1737,6 @@ void* cFEStateRewardGalleryCheatChars::cFEStateRewardGalleryCheatChars1()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", _$_31cFEStateRewardGalleryCheatChars);
 #ifdef SKIP_ASM
-extern void* cFEState_vtbl[];
-// PORT: unit declares cUIState__cUIState with one arg; the body takes (self, flags)
-extern "C" void cUIState__cUIState_dtor(void* self, int flags) __asm__("_$_8cUIState");
-
 /**
  * Destroys the cheat-character gallery; it owns nothing of its own, so its gallery base part does the work (it purges
  * the rewards and the icon textures) and its cFEState and cUIState parts free it when asked.
@@ -2214,8 +2149,6 @@ cFEStateRewardsRoom::~cFEStateRewardsRoom()
 {
 }
 #endif
-
-extern "C" void* cUIState__cUIState(void*) __asm__("_$_8cUIState");
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRewardsRoom_isInStore);
@@ -2683,9 +2616,6 @@ int cFEStateRequestLine::getNumOwnedSongs()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", _$_8cFESound);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern void* cUISoundInterface_vtbl[];
-
 /**
  * Destroys the front end's sound interface; it owns nothing of its own, so its cUISoundInterface part does the work and
  * g++ frees it when asked. cFESound_cFESound (fe/fereal) builds it; its play routine is cFESound_playSound.
@@ -2720,9 +2650,6 @@ void cFESound::soundShutdown()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", _$_8cOVSound);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-extern void* cUISoundInterface_vtbl[];
-
 /**
  * Destroys the overlay sound interface; it owns nothing of its own (On Tour: only mDummyVar at +0x4), so its
  * cUISoundInterface part does the work and g++ frees it when asked.
@@ -2841,9 +2768,6 @@ int cFEUseExistingAccount::isOnlineState()
     return 0;
 }
 #endif
-
-extern void* cFEStateSelectPersona_vtbl[];
-extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateSelectPersona_cFEStateSelectPersona1);
@@ -2986,9 +2910,6 @@ bool cFEStateChallengeReceivedPopup::onLoseTransition()
     return true;
 }
 #endif
-
-extern void* cFEStateOnlineCharacterSelect_vtbl[];
-extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect1);
@@ -3258,8 +3179,6 @@ cFEStateCreateStep1::cFEStateCreateStep1() : cFEStateNet(0, 0)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", _$_19cFEStateCreateStep1);
 #ifdef SKIP_ASM
-extern void* cFEStateCreateStep1_vtbl[];
-
 /**
  * Destroys the first account-creation step: destroys its saved e-mail, confirmation and password strings; the
  * cFEStateNet part does the rest and frees it when asked.
@@ -3284,9 +3203,6 @@ int cFEStateCreateStep1::isOnlineState()
     return 0;
 }
 #endif
-
-extern void* cFEStateCreateStep2_vtbl[];
-extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateCreateStep2_cFEStateCreateStep21);
@@ -3328,9 +3244,6 @@ int cFEStateCreateStep2::isOnlineState()
     return 0;
 }
 #endif
-
-extern void* cFEStateCreateDuplicate_vtbl[];
-extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateCreateDuplicate_cFEStateCreateDuplicate1);
@@ -3415,8 +3328,6 @@ int cFEStateLogin::isOnlineState()
 }
 #endif
 
-extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
-
 //100%
 INCLUDE_ASM("fe/fepopupmisc", _$_13cFEStateStats);
 #ifdef SKIP_ASM
@@ -3442,9 +3353,6 @@ void cFEStateStats::onMenuGainFocus(cUIGroup*)
 }
 #endif
 
-extern void* cFEStateNetNews_vtbl[];
-extern "C" void* cFEStateNet__cFEStateNet(void*) __asm__("_$_11cFEStateNet");
-
 //100%
 INCLUDE_ASM("fe/fepopupmisc", _$_15cFEStateNetNews);
 #ifdef SKIP_ASM
@@ -3469,9 +3377,6 @@ bool cFEStateNetNews::onLoseTransition()
     return true;
 }
 #endif
-
-extern void* cFEStateRelogin_vtbl[];
-extern "C" void* cFEStateLogin__cFEStateLogin(void*) __asm__("_$_13cFEStateLogin");
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateRelogin_cFEStateRelogin1);
@@ -4427,8 +4332,6 @@ void func_001E12B0(void* self)
     func_001DBC98(1, 0xffff);
 }
 #endif
-
-extern "C" void func_001DBC98(int, int);
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", func_001E12D0__FPv);
@@ -6724,10 +6627,6 @@ unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
 extern "C" bool isMessageFlagSet_b(int id) __asm__("isMessageFlagSet");
 extern "C" int getListMessageId(int idx);
 extern "C" void setMessageFlag(int a, int b);
-extern "C" void cOVState_MESSAGECENTER_fillRows(cOVState_MESSAGECENTER*);
-extern "C" void cOVState_MESSAGECENTER_updateButtons(cOVState_MESSAGECENTER*);
-extern "C" void cOVState_MESSAGECENTER_updateScrollArrows(cOVState_MESSAGECENTER*);
-extern "C" void cOVState_MESSAGECENTER_openViewPopup(cOVState_MESSAGECENTER* self, int a1, int a2);
 extern "C" void cOVState_MESSAGECENTER_deleteMessage(cOVState_MESSAGECENTER* self, int idx);
 
 /**
@@ -6809,9 +6708,7 @@ void cOVState_MESSAGECENTER::onWidgetEvent(cUIThing* widget, unsigned int event)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_updateButtons);
 #ifdef SKIP_ASM
-struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
 extern "C" int getMessageForRow(int type, int idx, int mode);
@@ -6863,7 +6760,6 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_onWidgetMenu);
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" void cOVState_MESSAGECENTER_updateScrollArrows(cOVState_MESSAGECENTER* self);
 extern "C" void cOVState_MESSAGECENTER_fillRows(cOVState_MESSAGECENTER* self);
-extern "C" void cOVState_MESSAGECENTER_updateButtons(cOVState_MESSAGECENTER* self);
 
 /**
  * Answers the message center menu's events (vtable entry 20, onWidgetMenu).
@@ -6902,8 +6798,6 @@ int cOVState_MESSAGECENTER::onWidgetMenu(cUIMenu* widget, unsigned int event, un
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_onPopupEvent);
 #ifdef SKIP_ASM
-extern "C" void cOVState_MESSAGECENTER_fillRows(cOVState_MESSAGECENTER*);
-extern "C" void cOVState_MESSAGECENTER_showMessageCounts(cOVState_MESSAGECENTER*);
 extern "C" void cUIStateStack_pop(void* self, int a1);
 
 /**
@@ -7274,13 +7168,9 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_setRowSubject);
 // From peak3project's fork (github.com/peak3project/ssx3).
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" unsigned char cOVState_ViewPopup_getSubjectVariant(cOVState_ViewPopup* self, int idx);
-extern "C" int findMessage(int id);
-extern "C" unsigned char getListMessageVariant(int idx);
 extern "C" bool isMessageInCategory(int v, int i);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern int cOVState_MESSAGECENTER_expandFoldersFlag;
 
 
 
@@ -7361,9 +7251,6 @@ extern "C" void removeMessageAt(int idx);
 extern "C" int countMessageRows(int a0, int a1);
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
-extern "C" void cOVState_MESSAGECENTER_fillRows(cOVState_MESSAGECENTER*);
-extern "C" void cOVState_MESSAGECENTER_showMessageCounts(cOVState_MESSAGECENTER*);
-extern "C" void cOVState_MESSAGECENTER_updateScrollArrows(cOVState_MESSAGECENTER*);
 
 /**
  * Deletes a queued message from the message center and refreshes it.
@@ -7581,7 +7468,6 @@ void cOVState_ViewPopup::fillMessage()
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_setSubject);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void cOVState_ViewPopup_setVariantSubject(cOVState_ViewPopup* self, int idx);
 
 /**
@@ -7608,9 +7494,6 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_setVariantSubject);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern "C" unsigned char cOVState_ViewPopup_getSubjectVariant(cOVState_ViewPopup* self, int idx);
 extern "C" int findMessage(int id);
 extern "C" unsigned char getListMessageVariant(int idx);
 extern "C" bool isMessageInCategory(int v, int i);
@@ -7732,7 +7615,6 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_showNextMessage);
 extern "C" int getNextMessageInGroup(int i);
 extern "C" int countUnreadMessages();
 extern "C" int findUnreadMessage(int* out);
-extern "C" void cOVState_ViewPopup_fillMessage(cOVState_ViewPopup* self);
 // PORT: getMessageCount is declared (void*) but called with no argument here
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
 
@@ -8254,8 +8136,6 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
 extern "C" void cUIText_setUnicodeString(void* text, void* p);
 
-void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-
 extern int cGameModeMan_iRanking[];
 
 
@@ -8639,7 +8519,6 @@ extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 extern "C" void cOVState_triggerTextFade(void* self, char* text, char* name);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void cUITextScroll_setInputMap(void* self, int a1);
 extern int cGameModeMan_iRanking[];
 
@@ -9333,7 +9212,6 @@ extern "C" void cOVState_onCreateScreen(void* self);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
-void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" int fptoui(float f);
 extern "C" char* formatMinutesSeconds(int v);

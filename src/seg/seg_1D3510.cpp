@@ -1754,7 +1754,6 @@ extern "C" void cErrorMenu__cErrorMenu(int menu, int flags) {
 //100%
 INCLUDE_ASM("seg/seg_1D3510", _$_17cPS2ConsoleConfig);
 #ifdef SKIP_ASM
-void operator_delete(int *);
 extern void* cConsoleConfig_vtbl[];
 /**
  * Destroys the PS2 console configuration object.

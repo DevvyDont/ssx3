@@ -11,9 +11,7 @@
 //100%
 INCLUDE_ASM("wscript/wscriptmission", cFEStateUberTrick_updateTrickMenu);
 #ifdef SKIP_ASM
-struct cList;
 struct cUIText;
-struct sWSMEntry4520;
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -222,7 +220,6 @@ void cFEStateUberTrick::updateTrickMenu()
 //100%
 INCLUDE_ASM("wscript/wscriptmission", cFEStateUberTrick_updateTrickMenuEntry);
 #ifdef SKIP_ASM
-struct cList;
 struct cUIText;
 
 

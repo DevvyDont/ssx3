@@ -333,7 +333,6 @@ cFEStateMemCard::cFEStateMemCard(cUIEngine* engine) : cFEMemCard(engine, 2)
 //100%
 INCLUDE_ASM("fe/festateload", _$_15cFEStateMemCard);
 #ifdef SKIP_ASM
-extern void* cFEStateMemCard_vtbl[];
 extern int cFEStateMemCard_mInstance;
 
 /**

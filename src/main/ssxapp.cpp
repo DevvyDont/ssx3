@@ -672,7 +672,6 @@ extern "C" void WORLDTRIGGERMANAGER_DeInit_noarg() __asm__("WORLDTRIGGERMANAGER_
 extern "C" void SSXAUDIO_DeInit();
 extern "C" void cBE_purgeBE(void* p);
 extern "C" void cGameModeMan_purgeGM(void* p);
-extern "C" void _$_15cFEAsyncManager(void* p, int flags);
 extern void* PadCache;
 
 /**
@@ -1278,8 +1277,6 @@ void cCrowdMan2d::releaseAllQuads()
 //100%
 INCLUDE_ASM("main/ssxapp", cCrowdMan2d_releaseSectionQuads);
 #ifdef SKIP_ASM
-extern "C" void cCrowdMan2d_freeQuad(cCrowdMan2d* self, int a1);
-
 /**
  * Releases the 2D crowd manager's quad slots in one world section: each used slot whose resource id has @p id as its
  * low (section) byte.
@@ -1303,9 +1300,6 @@ void cCrowdMan2d::releaseSectionQuads(int id)
 //100%
 INCLUDE_ASM("main/ssxapp", cCrowdMan2d_restart);
 #ifdef SKIP_ASM
-extern "C" void cCrowdMan2d_releaseAllQuads(cCrowdMan2d* self);
-extern "C" void cCrowdMan2d_resetSlots(cCrowdMan2d* self);
-
 /**
  * Restarts the 2D crowd manager: releases every slot (cCrowdMan2d_releaseAllQuads) and resets slots and markers (cCrowdMan2d_resetSlots).
  *
@@ -1448,8 +1442,6 @@ void cCrowdMan2d::addQuad(int resourceId)
 //100%
 INCLUDE_ASM("main/ssxapp", cCrowdMan2d_removeQuad);
 #ifdef SKIP_ASM
-extern "C" void cCrowdMan2d_freeQuad(cCrowdMan2d* self, int a1);
-
 /**
  * Releases the first quad slot among the first 64 whose resource id equals @p val (cCrowdMan2d_freeQuad).
  *
@@ -1565,18 +1557,6 @@ struct sModel_229910 {
     char pad[0x10];
     sV4_229910 mat[4];          // 0x10
 };
-
-struct sVEntry_229910 {
-    short delta;
-    short index;
-    void (*fn)(void*, sModel_229910*, int, sV3_229910*, sV2_229910*, sV4_229910*);
-};
-
-struct sGfx_229910 {
-    char pad[0x10D8];
-    sVEntry_229910* vt;         // 0x10D8
-};
-
 
 static inline sModel_229910* refToPtr_229910(unsigned int p)
 {
@@ -1912,8 +1892,6 @@ void cCrowdMan2d::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("main/ssxapp", cCrowdMan2d_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cCrowdMan2d_releaseAllQuads(cCrowdMan2d* self);
-extern "C" void cCrowdMan2d_resetSlots(cCrowdMan2d* self);
 extern "C" void cCrowdMan2d_placeQuad(void* self, int slot, int a1);
 
 // Serialisation stream (a replay frame): write(buf, size) is its first virtual, read(buf, size) its second.
@@ -2305,9 +2283,6 @@ void FrustumIntersector::crossingpatch(void *vnode, int frustum)
 INCLUDE_ASM("main/ssxapp", FrustumIntersector_crossingfogvolume);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: callers declare FrustumIntersector_crossingfogvolume with other pointer types; defined under an asm label.
-extern "C" void FrustumIntersector_crossingfogvolume_impl(FrustumIntersector* self, tParticleInstanceRecord* obj,
-                                                          int frustum) __asm__("FrustumIntersector_crossingfogvolume");
 
 /**
  * Files the previously tested object by its VU0 frustum result, then starts the test for @p obj.
@@ -2992,8 +2967,6 @@ extern "C" void cOcclusionMan_updateView(void* a, void* b);
 extern "C" void vu0_storeTwoMatrices(const t4Matrix* a, const t4Matrix* b);
 void func_00229F80(void* p);
 extern "C" void FrustumCallback_operatorCall(void* ctx, void* data, void* cfg);
-extern "C" void FrustumIntersector_AddAllPatchesInside(FrustumIntersector* self, void* list, int n);
-extern "C" void FrustumIntersector_AddAllInstancesInside(FrustumIntersector* self, void* list, int n);
 
 
 
@@ -3108,7 +3081,6 @@ extern "C" void cGame_renderVideo(void* self);
 extern "C" void cGarbageMan_Update();
 extern "C" void t4mat_invert(void* m);
 extern "C" void cGame_renderBuckets(void* self);
-extern "C" void cCrowdMan2d_renderMarkers(cCrowdMan2d* p);
 extern "C" void cCrowdMan3d_render(void* p);
 extern "C" void cMultiParticleMan_render(void* p);
 extern "C" void cGame_renderModels(void* self, void* world);

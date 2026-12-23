@@ -116,7 +116,6 @@ INCLUDE_ASM("bx/appman", cAppMan_run);
 extern "C" void SYNCTASK_run(int a);
 extern "C" void cAppMan_mainLoop(void* self);
 struct cAppMan;
-int cAppMan_checkHalt(cAppMan* self);
 
 /**
  * Runs the application: sets a 60 Hz timer, starts the app, loads the first module and runs the main loop
@@ -178,12 +177,8 @@ INCLUDE_ASM("bx/appman", cAppMan_mainLoop);
 #ifdef SKIP_ASM
 // PORT: cAppMan_checkHalt returns int; the main loop ignores it (void call here).
 void cAppMan_checkHalt_v(cAppMan* self) __asm__("cAppMan_checkHalt__FP7cAppMan");
-void cLoadTimer_startload(void* self, float arg);
-void cLoadTimer_update(void* self);
-void cLoadTimer_endload(void* self);
 // PORT: func_00319D10 takes no arguments at this call site.
 void func_00319D10_0() __asm__("func_00319D10__FPv");
-int func_00319D18(void* self);
 // PORT: func_00319D18 is called with (1, 1) here.
 int func_00319D18_2(int a, int b) __asm__("func_00319D18__FPv");
 
@@ -283,8 +278,6 @@ extern "C" void cAppMan_mainLoop(void* appMan)
     }
 }
 #endif
-
-int cExecutionMan_checkHalt(void* self, int flag);
 
 //100%
 INCLUDE_ASM("bx/appman", cAppMan_halt);

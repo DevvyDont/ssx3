@@ -1440,7 +1440,6 @@ void tActiveAvalancheNode::renderLines()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/avalanche", tActiveAvalanche_render);
 #ifdef SKIP_ASM
-extern "C" void tActiveAvalancheNode_renderLines(tActiveAvalancheNode* node);
 extern "C" void cDynamicColourEmitter_render(void* p, int a);
 extern int cAvalanche_m_RenderEmitters;
 extern int cAvalanche_m_RenderLines;
@@ -1763,7 +1762,6 @@ extern "C" float cRenderStateMan_SnowFlakeColourR(int a);
 extern "C" float cRenderStateMan_SnowFlakeColourG(int a);
 extern "C" float cRenderStateMan_SnowFlakeColourB(int a);
 extern "C" void cBaseClass_DynamicEmitter_setupEmitter(void* self, void* node, float k);
-extern "C" void tActiveAvalancheNode_calculateScale(tActiveAvalancheNode* self, float t);
 
 extern "C" void cSSXAudio_Avalanche(void* self, int a1);
 extern tAvalanche* cAvalanche_m_avalancheList;
@@ -1865,7 +1863,6 @@ INCLUDE_ASM("visualfx/avalanche", cAvalanche_end);
 extern tActiveAvalanche activeAvalanchesForEnd[] __asm__("cAvalanche_m_activeAvalanches");
 extern int cAvalanche_m_fileDataDeleteable;
 void cMemMan_free(void*);
-extern "C" void tActiveAvalanche_end(tActiveAvalanche* self);
 
 static inline void freeSlot_9A80(tActiveAvalanche* slot)
 {
@@ -2020,8 +2017,6 @@ struct sFrame_RR {
 // cAvalanche_m_activeAvalanches as its real type (cAvalanche_update declares it earlier in the unit with its own view).
 extern tActiveAvalanche D_slots_RR[] __asm__("cAvalanche_m_activeAvalanches");
 extern "C" int cAvalanche_triggerAvalanche(int id);
-extern "C" void tActiveAvalanche_end(tActiveAvalanche* slot);
-extern "C" void tActiveAvalancheNode_calculateScale(tActiveAvalancheNode* self, float t);
 sFrame_RR getFrameData_RR(void* self, float t) __asm__("tActiveAvalancheNode_getFrameData");
 
 static inline tActiveAvalanche* slots_RR()

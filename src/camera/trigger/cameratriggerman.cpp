@@ -233,11 +233,6 @@ void cCameraTriggerMan::purge()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_loadTriggers);
 #ifdef SKIP_ASM
-struct sCamTrigMan {
-    char** triggers; // 0x0
-    int count;       // 0x4
-};
-
 extern "C" int cCameraTriggerList_loadFromFile(void* self, const char* file);
 
 /**
@@ -260,13 +255,7 @@ int cCameraTriggerMan::loadTriggers(const char* file)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_streamIn);
 #ifdef SKIP_ASM
-struct sCamTrigManB {
-    char** triggers; // 0x0
-    int count;       // 0x4
-};
-
 extern "C" int cCameraTriggerList_loadFromBuffer(void* self, void* buf);
-void cCameraTriggerMan_setInGameTriggers(void* self);
 
 /**
  * Replaces the camera triggers with the ones in a streamed-in trigger file and activates the in-game set.
@@ -326,8 +315,6 @@ void gCamTriggerMan_resolve(void* self, int pFileBuffer)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_resolve);
 #ifdef SKIP_ASM
-extern "C" void cCameraTriggerMan_streamIn(cCameraTriggerMan* self, void* stream);
-
 /**
  * Resolves a streamed camera trigger chunk: reads the triggers out of the buffer.
  *
@@ -539,8 +526,6 @@ void cCameraTriggerStack::init()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerStack_cCameraTriggerStack);
 #ifdef SKIP_ASM
-void cCameraTriggerStack_init(cCameraTriggerStack* self) __asm__("cCameraTriggerStack_init__FP19cCameraTriggerStack");
-
 /**
  * Constructs an empty camera trigger stack (init).
  */
@@ -2206,7 +2191,6 @@ extern sCtmM t4mat_Identity;
 extern sCtmV t4vect_XAxis;
 extern sCtmV t4vect_YAxis;
 extern sCtmV t4vect_ZAxis;
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 /**
  * Returns a line bound object's second end point in world space.

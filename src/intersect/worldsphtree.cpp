@@ -332,13 +332,6 @@ int cWorldSphTree::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tInterse
 //100%
 INCLUDE_ASM("intersect/worldsphtree", OverlapInstancesCallback_operatorCall);
 #ifdef SKIP_ASM
-typedef int (*Test_3309D8)(void*);
-
-
-struct sBox_3309D8;
-typedef tBoundBox* (*GetBox_3309D8)(void*);
-
-
 static inline int overlapNode_3309D8(const tBoundBox* b, const tInstanceRecord* n)
 {
     int r = 0;
@@ -404,7 +397,6 @@ void OverlapInstancesCallback::operatorCall(nash_Cell* tree)
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cOverlapList_getinstances);
 #ifdef SKIP_ASM
-struct sSphNode_340A40;
 extern "C" void nash_Cell_descend(nash_Cell* node, OverlapInstancesCallback* ctx);
 extern "C" int nash_CellKey_proximitytest(void* cell, void* box);
 extern "C" void nash_privy_QueryHelper_helpX1(char* flag, OverlapInstancesCallback* ctx, OverlapInstancesCallback* ctx2, void* box, nash_Cell* tree, void* cell);
@@ -677,8 +669,6 @@ void cOverlapList::getpatchesandinstances(tBoundBox* box)
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cOverlapList_geteverything);
 #ifdef SKIP_ASM
-struct sTree_340DC0;
-struct sCtx_340DC0;
 extern "C" void nash_Cell_descend3(nash_Cell* self, OverlapEverythingCallback* ctx);
 extern "C" void nash_privy_QueryHelper_helpX4(char* flag, OverlapEverythingCallback* ctx, OverlapEverythingCallback* ctx2, void* vbox, void* vnode, void* vcell);
 
@@ -818,7 +808,6 @@ extern t4Vector t4vect_Zero_333EF8[] __asm__("t4vect_Zero");
 
 
 extern "C" void cAIFwdDiffCache_GetFwdDiff(void* cache, void* src, void** out);
-struct sVec4_335960;
 extern "C" int cWorldIntersectType_IsPatchInt(void* q, void* obj, void* node, t4Vector* pos, t4Vector* nrm, float* dist,
                                               t4Vector* uv, tIntHint* hint);
 extern "C" int intersect_instanceIntersect(void* q, void* node, void* buf, int cap, int mode);
@@ -964,9 +953,6 @@ INCLUDE_ASM("intersect/worldsphtree", cOverlapList_terrainIntersect1);
 struct tIntersectInfoElem : tIntersectInfo {
     tIntersectInfoElem() {}
 };
-
-extern "C" int cOverlapList_terrainIntersect(cOverlapList* self, void* q, tIntersectInfo* hits, int max,
-        tIntHint* hint);
 
 static inline int isBetter_003342D0(tIntersectInfo* a, tIntersectInfo* b)
 {
@@ -2271,9 +2257,6 @@ int cBXNash::terrainIntersect(cWorldIntersectType* vq, tIntersectInfo* hits, int
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/worldsphtree", cBXNash_terrainIntersect1);
 #ifdef SKIP_ASM
-extern "C" int cBXNash_terrainIntersect(cBXNash* self, cWorldIntersectType* q, tIntersectInfo* hits, int max,
-        tIntHint* hint);
-
 static inline int isBetter_00336850(tIntersectInfo* a, tIntersectInfo* b)
 {
     if (a->Inst != 0) {
@@ -2606,9 +2589,6 @@ int cBXNash::staticObjectIntersect(cWorldIntersectType* vq, tIntersectInfo* hits
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/worldsphtree", cBXNash_staticObjectIntersect1);
 #ifdef SKIP_ASM
-extern "C" int cBXNash_staticObjectIntersect(cBXNash* self, cWorldIntersectType* q, tIntersectInfo* hits, int max,
-                                             int a4);
-
 static inline int isBetter_003378C0(tIntersectInfo* a, tIntersectInfo* b)
 {
     if (a->Inst != 0) {
@@ -3063,9 +3043,6 @@ extern "C" void nash_privy_QueryHelper_helpX2(char* flag, OverlapInstancesCallba
 //100%
 INCLUDE_ASM("intersect/worldsphtree", nash_privy_QueryHelper_helpX3);
 #ifdef SKIP_ASM
-struct sTree_340C20;
-extern "C" void nash_Cell_descend2(nash_Cell* tree, OverlapInstancesCallback* ctx);
-
 struct sObj_33A3D8 {
     sObj_33A3D8* next;
     char pad04[0x154];
@@ -3320,8 +3297,6 @@ static inline void collect_33B748(nash_Cell* self, OverlapEverythingCallback* ct
     if (self->children[1][1][0]) nash_Cell_descend3_33B748(self->children[1][1][0], ctx);
     if (self->children[1][1][1]) nash_Cell_descend3_33B748(self->children[1][1][1], ctx);
 }
-
-struct sCtx_340DC0;
 
 /**
  * Walks a crossing octree cell for the overlap-list everything query: collects all three lists, then its children.
@@ -3606,7 +3581,6 @@ INCLUDE_ASM("intersect/worldsphtree", nash_privy_QueryHelper_help);
 #ifdef SKIP_ASM
 extern "C" void TerrainCallback_intersectpatch(void* ctx, void* obj);
 extern "C" void TerrainCallback_intersectinstance(void* ctx, void* obj);
-extern "C" void nash_Cell_descend4(nash_Cell* self, void* ctx);
 
 static inline int Classify_DBE8(VerticalLineProximityTest* test, nash_CellKey* c)
 {
@@ -3738,8 +3712,6 @@ void nash_privy_QueryHelper::help(TerrainCallback* query, TerrainCallback* insid
 INCLUDE_ASM("intersect/worldsphtree", nash_privy_QueryHelper_helpX6);
 #ifdef SKIP_ASM
 
-
-extern "C" void nash_Cell_descend5(nash_Cell* self, void* ctx);
 
 static inline void collect_33DFD8(nash_Cell* node, StaticObjectCallback* ctx)
 {
@@ -3933,8 +3905,6 @@ static inline void collect_33ED60(nash_Cell* node, SplineCallback* q)
     if (node->children[1][1][0] != 0) nash_Cell_descend6_33ED60(node->children[1][1][0], q);
     if (node->children[1][1][1] != 0) nash_Cell_descend6_33ED60(node->children[1][1][1], q);
 }
-
-struct sQry_337A48;
 
 /**
  * Runs the spline query on an octree cell that crosses the query box, recursing into its children.
@@ -4351,12 +4321,6 @@ void nash_Cell::descend2(OverlapInstancesCallback* ctx)
 //100%
 INCLUDE_ASM("intersect/worldsphtree", nash_Cell_descend3);
 #ifdef SKIP_ASM
-struct sCtx_3309D8;
-extern "C" void OverlapInstancesCallback_operatorCall(OverlapInstancesCallback* ctx, nash_Cell* tree);
-
-
-
-
 static inline void addPatch_340DC0(OverlapPatchesCallback* s, tPatchRecord* p)
 {
     unsigned int* cnt = s->number;
@@ -4698,12 +4662,6 @@ cBoostNode::cBoostNode(int bucket, tObjNodeType nodeType, tInstanceRecord* insta
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cBoostNode_cBoostNode);
 #ifdef SKIP_ASM
-struct sVEntry_cBoostNode_cBoostNode {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
 /**
  * Constructs a boost node from a replay frame (the replay counterpart of the record constructor
  * cBoostNode_cBoostNode1).
@@ -4720,8 +4678,6 @@ cBoostNode::cBoostNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucke
     stream->read((char*)&Boost, 0x30);
 }
 #endif
-
-extern void* cBoostNode_vtbl[];
 
 //100%
 INCLUDE_ASM("intersect/worldsphtree", _$_10cBoostNode);
@@ -4818,12 +4774,6 @@ INCLUDE_ASM("intersect/worldsphtree", cBoostNode_applyBoost);
 
 
 extern "C" float cObjectInterface_getUpdateTime();
-
-static inline void push_341818(cBoostNodeState* p, cBeing* obj, const t4Vector& dir, float amount)
-{
-    t4Vector u = Vec4Scale(Vec4Scale(Vec4Scale(dir, amount), p->Drag), cObjectInterface_getUpdateTime());
-    obj->applyBoost(&u);
-}
 
 /**
  * Applies the boost to a rider passing through the node.
@@ -5419,27 +5369,6 @@ INCLUDE_ASM("intersect/worldsphtree", cAnimTeeterNode_updateNode);
 #ifdef SKIP_ASM
 extern "C" float cObjectInterface_getUpdateTime();
 
-struct sSphCtl_00342358 {
-    float force;        // 0x00
-    float step;         // 0x04
-    float gain;         // 0x08
-    float bounce;       // 0x0C
-    float min;          // 0x10
-    float max;          // 0x14
-    float maxStep;      // 0x18
-    float damping;      // 0x1C
-    float stiffness;    // 0x20
-    float rest;         // 0x24
-    float vel;          // 0x28
-    int f2C;            // 0x2C
-    float pos;          // 0x30
-    float pos34;        // 0x34
-    float prev;         // 0x38
-    float pos3C;        // 0x3C
-    char pad40[0x16];
-    unsigned short flags; // 0x56
-};
-
 /**
  * Advances a teeter by one step: a damped spring that turns the accumulated torque into animation-frame motion.
  *
@@ -5536,17 +5465,6 @@ INCLUDE_ASM("intersect/worldsphtree", cAnimTeeterNode_applyForce);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // ---- Shared declarations: one type per real thing, used by the functions below ----
-
-
-struct sSelf_342538 {
-    float sum;                      // 0x00
-    char pad04[4];
-    float dir;                      // 0x08
-    char pad0C[0x20];
-    int mask;                       // 0x2C
-    char pad30[0x2C];
-    tInstanceRecord* inf;            // 0x5C
-};
 
 
 extern t4Vector t4vect_YAxis_342538[] __asm__("t4vect_YAxis");
@@ -5714,9 +5632,6 @@ INCLUDE_ASM("intersect/worldsphtree", cBoostModifier_update);
 extern "C" int cObjectInterface_getNumBeings();
 extern "C" cBeing* cObjectInterface_getBeing(int i);
 
-typedef void (*Fn0_00342880)(void*);
-typedef void (*Fn1_00342880)(void*, void*);
-
 /**
  * Applies the boost modifier to every being touching it and updates its active flag (+0x0).
  *
@@ -5798,11 +5713,6 @@ static inline void setVel_342A88(cBeing* o, t4Vector* v)
     o->applyBoost(v);
 }
 
-
-struct sSelf_342A88 {
-    char pad[0x10];
-    cBoostModifierState plane;
-};
 
 /**
  * Pushes a rider along the boost direction while its speed along it is below MaxSpeed.

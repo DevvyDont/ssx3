@@ -280,7 +280,6 @@ extern "C" void cAnimModel_compile(void* self, int a1);
 extern "C" void cRiderAnim_linkToFERider(void* anim, void* rider);
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
 extern "C" void cRiderAnimBase_setupAnimation(void* self, int a1);
-extern "C" void cFERider_initBoneMap(cFERider* self);
 
 // tPose with the original's empty constructor (the pose pair below is an array of it; retail still runs the empty
 // array-constructor loop) and an assignment from a plain tPose.
@@ -347,12 +346,6 @@ struct sModel_EE88 {
     t4Vector* bones;  // 0x2C
 };
 
-
-struct sVE_EE88 {
-    short delta;
-    short index;
-    void (*fn)(void*, sMtx_EE88*, int);
-};
 
 /**
  * Renders the front-end rider at its character's spot on the front-end map.
@@ -564,8 +557,6 @@ void cFERider::updateModelPose()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_setPose);
 #ifdef SKIP_ASM
-extern "C" void cFERider_updateModelPose(cFERider* self);
-
 /**
  * Sets the front-end rider's transform (mPose: position +0xC30, rotation +0xC40) and rebuilds the pose
  * (updateModelPose).
@@ -583,9 +574,6 @@ void cFERider::setPose(const tPose& pose)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_translate);
 #ifdef SKIP_ASM
-extern "C" void cFERider_updateModelPose(cFERider* self);
-
-
 /**
  * Moves the front-end rider by a vector turned into its current rotation (+0xC40) and rebuilds the pose.
  *
@@ -602,7 +590,6 @@ void cFERider::translate(t4Vector* delta)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_rotate);
 #ifdef SKIP_ASM
-extern "C" void cFERider_updateModelPose(cFERider* self);
 extern "C" void fSinCos(float* s, float* c, float angle);
 
 
@@ -633,8 +620,6 @@ void cFERider::rotate(t4Vector* axis, float angle)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_setBoardPose);
 #ifdef SKIP_ASM
-extern "C" void cFERider_updateModelPose(cFERider* self);
-
 /**
  * Sets the front-end rider's board transform (mBoardPose: position +0xC50, rotation +0xC60) and rebuilds the pose.
  *
@@ -651,9 +636,6 @@ void cFERider::setBoardPose(const tPose& pose)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_translateBoard);
 #ifdef SKIP_ASM
-extern "C" void cFERider_updateModelPose(cFERider* self);
-
-
 /**
  * Moves the front-end rider's board by a vector turned into the board's rotation (+0xC60) and rebuilds the pose.
  *
@@ -670,7 +652,6 @@ void cFERider::translateBoard(t4Vector* delta)
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_rotateBoard);
 #ifdef SKIP_ASM
-extern "C" void cFERider_updateModelPose(cFERider* self);
 extern "C" void fSinCos(float* s, float* c, float angle);
 
 
@@ -802,7 +783,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-extern "C" int cBEBoltDB_findBoltIndex(void* self, int g, int key);
 extern "C" void cAnimModel_disableAllParts(void* model);
 extern "C" void cAnimModel_setModelPartVariant(void* model, int i, int param);
 
@@ -1002,7 +982,6 @@ extern "C" int cFEBoltFileManager_requestFile(void* mgr, int bank, char* buf, in
 extern "C" int cBoltFileIndexManager_getPartTextureFile(void* self, int a1, int a2);
 extern "C" void cBoltFileIndexManager_setPartTextureFile(void* self, int bit, int a2, int val);
 extern "C" void cFEBoltFileManager_startDeferredPartTextureLoads(void* mgr, int bank);
-extern "C" void cFERider_releasePartTextures(cFERider* self, cBECharProfileDB* list);
 extern void* cBoltFileIndexManager_instance;
 
 struct sBoneEntFBE0 {
@@ -1128,7 +1107,6 @@ int cFERider::isDoneLoadingTextures()
 INCLUDE_ASM("fe/feridermanager", cFERider_loadModels);
 #ifdef SKIP_ASM
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-extern "C" int cBEBoltDB_findBoltIndex(void* self, int g, int key);
 extern "C" int cBoltFileIndexManager_getModelPartFile(void* self, int a1, int a2);
 extern "C" void cBoltFileIndexManager_setModelPartFile(void* self, int bit, int a2, int val);
 extern "C" int cFEBoltFileManager_requestFile(void* mgr, int bank, char* buf, int a3, int a4, int a5);
@@ -1396,8 +1374,6 @@ void cFERiderManager::init()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERiderManager_purge);
 #ifdef SKIP_ASM
-extern "C" void cFERider_purge(cFERider* slot);
-
 /**
  * Purges both of the front end's riders (cFERider purge, cFERider_purge).
  *
@@ -1495,8 +1471,6 @@ void cFERiderManager::setHumanVisible(int i, int visible)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/feridermanager", cFERiderManager_render);
 #ifdef SKIP_ASM
-extern "C" void cFERider_render(cFERider* rider);
-
 /**
  * Renders the front end's shown riders.
  *
@@ -1535,8 +1509,6 @@ void cFERiderManager::render()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERiderManager_update);
 #ifdef SKIP_ASM
-extern "C" void cFERider_update(cFERider* slot);
-
 /**
  * Updates both front-end riders (cFERider_update).
  */

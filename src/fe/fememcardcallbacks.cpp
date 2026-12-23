@@ -25,7 +25,6 @@
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackSaveSuccess);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-void cFEMemCard_exitSave(void* self);
 
 
 
@@ -1349,8 +1348,6 @@ void cFEMemCard::exit()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_startLoad);
 #ifdef SKIP_ASM
 
-extern "C" void cFEMemCard_SetLoadPressed(cFEMemCard*, int);
-
 /**
  * Starts the load: records the load request, sets +0x1A8 and screen state 5 (loading), and shows the status popup.
  *
@@ -1369,7 +1366,6 @@ void cFEMemCard::startLoad()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_onPopupEvent);
 #ifdef SKIP_ASM
 extern "C" void* cSSXApp_getMCManager(void* app);
-extern "C" void cFEMemCard_SetLoadPressed(cFEMemCard*, int);
 extern "C" void cFEMemCard_callbackSaveFileCorrupt(void);
 extern "C" void cUIStateStack_pop(void* list, int a1);
 
@@ -1581,8 +1577,6 @@ void cFEMemCard::onPopupEvent(cUIState* popup, unsigned int button)
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_cancel);
 #ifdef SKIP_ASM
-extern "C" void cFEMemCard_SetLoadPressed(cFEMemCard*, int);
-
 /**
  * Cancels the memory-card screen's operation: clears its request words, sets the cancel word and screen state 2.
  *

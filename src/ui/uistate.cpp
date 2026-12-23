@@ -42,9 +42,7 @@ void cUIState::hideObjSafe(char* name)
 //100%
 INCLUDE_ASM("ui/uistate", cUIState_showObjSafe);
 #ifdef SKIP_ASM
-struct cList;
 struct cListNode;
-cListNode* cList_first(cList*) __asm__("cList_first__FP5cList");
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -168,9 +166,7 @@ bool cUIStateStack::enableState(signed char id)
 //100%
 INCLUDE_ASM("ui/uistate", cUIStateStack_checkForState);
 #ifdef SKIP_ASM
-struct cList;
 struct cListNode;
-cListNode* cList_first(cList*) __asm__("cList_first__FP5cList");
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 /**
@@ -378,7 +374,6 @@ int cUIStateStack::updateLoop()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uistate", cUIStateStack_update);
 #ifdef SKIP_ASM
-extern "C" int cUIStateStack_updateLoop(cUIStateStack* self);
 extern "C" void cUIState_updateScreens(void* self);
 
 
@@ -410,10 +405,6 @@ void cUIStateStack::update()
 //100%
 INCLUDE_ASM("ui/uistate", cUIStateStack_pop);
 #ifdef SKIP_ASM
-struct cList;
-struct cListNode;
-cListNode* cList_first(cList*) __asm__("cList_first__FP5cList");
-
 /**
  * Closes the top @p count states of a state stack: sets each to mode 6 (kLOSETRANSITION) and pending delete.
  *

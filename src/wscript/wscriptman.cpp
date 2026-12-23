@@ -524,14 +524,6 @@ bool cWScriptMan::isFunc(int idx, int value)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runFunc);
 #ifdef SKIP_ASM
-struct cWScriptMan_runFunc_sArg {
-    int word0;
-    int word1;
-};
-struct cWScriptMan_runFunc_sCall {
-    int pad[4];
-};
-
 extern "C" void* luno_cLunoVM_cLunoVM(void* self);
 extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
 
@@ -565,12 +557,7 @@ void cWScriptMan::runFunc(int idx, int value)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runGlobalScripts);
 #ifdef SKIP_ASM
-struct cWorldView;
-
-
-struct cWScriptIdTable;
 extern "C" void cCollectPool_init(cCollectPool* self);
-extern "C" void cWScriptMan_runScript(cWScriptMan* self, int* idx);
 extern "C" void cAvalanche_reset(void);
 extern "C" int cWorld_getNumGlobalScripts(void* world, int i);
 extern "C" int* cWorld_getGlobalScripts(void* world, int i);
@@ -636,10 +623,8 @@ struct luno_cLunoVMLocal : luno_cLunoVM {
 };
 extern "C" void* luno_cLunoVM_cLunoVM(void* self);
 extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
-extern "C" void cWScriptMan_runScript(cWScriptMan* self, int* idx);
 extern "C" int cWorld_getWScriptHeaderId(void* world, tInstanceRecord* inst, int flag);
 extern "C" int cWorld_getWScriptScript(void*, int*);
-extern "C" void cWScriptMan_eventCollide(cWScriptMan* self, int v);
 
 static inline bool valid_30A060(int* id) { return *id != -1; }
 
@@ -742,7 +727,6 @@ bool cWScriptMan::hasOnFocusScript(tInstanceRecord* inst)
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnFocusScript);
 #ifdef SKIP_ASM
 extern "C" int cWorld_getWScriptHeaderId(void* world, tInstanceRecord* inst, int flag);
-extern "C" void cWScriptMan_runScript(cWScriptMan* self, int* idx);
 
 /**
  * Runs a world instance's on-focus script: makes it the current instance (+0x290), runs header entry 1
@@ -895,7 +879,6 @@ void cWScriptMan::downFocusScript(tInstanceRecord* obj)
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnLoseFocusScript);
 #ifdef SKIP_ASM
 extern "C" int cWorld_getWScriptHeaderId(void* world, tInstanceRecord* inst, int flag);
-extern "C" void cWScriptMan_runScript(cWScriptMan* self, int* idx);
 
 /**
  * Runs a world instance's lose-focus script.
@@ -941,7 +924,6 @@ bool cWScriptMan::hasOnExpireScript(tInstanceRecord* inst)
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnExpireScript);
 #ifdef SKIP_ASM
 extern "C" int cWorld_getWScriptHeaderId(void* world, tInstanceRecord* inst, int flag);
-extern "C" void cWScriptMan_runScript(cWScriptMan* self, int* idx);
 
 /**
  * Runs a world instance's on-expire script: makes it the current instance (+0x290), runs header entry 4
@@ -967,7 +949,6 @@ void cWScriptMan::doOnExpireScript(tInstanceRecord* inst)
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnInitScript);
 #ifdef SKIP_ASM
 extern "C" int cWorld_getWScriptHeaderId(void* world, tInstanceRecord* inst, int flag);
-extern "C" void cWScriptMan_runScript(cWScriptMan* self, int* idx);
 
 /**
  * Runs a world instance's init script: makes it the current instance (+0x290), runs header entry 0
@@ -1009,7 +990,6 @@ bool cWScriptMan::hasOnFrameUpdateScript(tInstanceRecord* inst)
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doOnFrameUpdateScript);
 #ifdef SKIP_ASM
 extern "C" int cWorld_getWScriptHeaderId(void* world, tInstanceRecord* inst, int flag);
-extern "C" void cWScriptMan_runScript(cWScriptMan* self, int* idx);
 
 /**
  * Runs a world instance's frame-update script: makes it the current instance (+0x290), runs header entry 5
@@ -1129,7 +1109,6 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_doMissionCmd);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cWScriptMan_doProcessCmd(cWScriptMan* self, unsigned int id, int kind);
 // PORT: the unit defines tMissionMenuQueue_addEntry later as (tMissionMenuQueue*, int, int, int)
 extern "C" void tMissionMenuQueue_addEntry_a(void* queue, unsigned int id, int kind, int ctx) __asm__("tMissionMenuQueue_addEntry");
 extern "C" void* cWScriptMan_getCurrentMission(cWScriptMan* self);
@@ -1769,8 +1748,6 @@ extern "C" void cProcessList_findProcess2(void *list, char* name) {
 //100%
 INCLUDE_ASM("wscript/wscriptman", cProcessList_findMission);
 #ifdef SKIP_ASM
-extern "C" void* cProcessList_findProcess1(cProcessList*, int);
-
 /**
  * Returns the mission with ID @p id in a process list: the process found by cProcessList_findProcess1 when its virtual
  * isMission (slot 3) returns non-zero.
@@ -1858,16 +1835,6 @@ void cWScriptMan::render()
 {
 }
 #endif
-
-// self+0x4, +0x10, +0x1c, +0x28 are 0xc-byte slots of shape
-// { int enabled; int valueB; int valueC; } (see cWScriptSlot below);
-// kept as raw offsets here since struct-pointer codegen regresses
-// these below their current objdiff match on this compiler.
-struct cWScriptSlot {
-    int enabled;
-    int valueB;
-    int valueC;
-};
 
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_updateMissionPoints__FPvii);
@@ -2129,8 +2096,6 @@ void cWScriptMan::failActiveLocalMission()
 }
 #endif
 
-extern "C" void* cProcessList_findProcess1(cProcessList*, int);
-
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_isProcessActive__FPvT0);
 #ifdef SKIP_ASM
@@ -2170,9 +2135,6 @@ bool cWScriptMan::isLocalMissionActive()
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_collectPool);
 #ifdef SKIP_ASM
-struct cWScriptIdTable;
-extern "C" void cCollectPool_init(cCollectPool* self);
-
 // same layout as cWScriptIdTable (defined later in the unit)
 struct cWScriptMan_collectPool_sSlot {
     unsigned int id;     // 0x0
@@ -2212,7 +2174,6 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_collect);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-struct cCollectPool_collect_sTable;
 extern "C" void cCollectPool_collect(cCollectPool* self, int id);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float);
@@ -2265,11 +2226,6 @@ struct cWScriptMan_collectCount_sEntry {
     char pad04[0x10C - 4];
 };
 
-struct cWScriptMan_collectCount_sMan {
-    char pad000[0x2C0];
-    cWScriptMan_collectCount_sEntry entries[1];
-};
-
 extern "C" int cCollectPool_collectCount(void* entry);
 
 /**
@@ -2298,11 +2254,6 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_collectInst);
 struct cWScriptMan_collectInst_sEntry {
     int id;
     char pad04[0x10C - 4];
-};
-
-struct cWScriptMan_collectInst_sMan {
-    char pad000[0x2C0];
-    cWScriptMan_collectInst_sEntry entries[1];
 };
 
 extern "C" void cCollectPool_collectInst(void* e, unsigned int* instIds, int size);
@@ -2407,8 +2358,6 @@ void cWScriptMan::writeReplayProcessList(cProcessList* list, cBxReplayFrame* str
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_readFromReplayFrame);
 #ifdef SKIP_ASM
-struct cWScriptListHead;
-extern "C" void* cProcessList_removeHead(cProcessList* self);
 extern "C" int cWScriptCache_getScriptBase(void* a, int id);
 class cWScriptMan_readReplayProcessList_cStream;
 extern "C" void cWScriptMan_readReplayProcessList(cWScriptMan* self, cProcessList* list, cBxReplayFrame* stream);
@@ -3629,8 +3578,6 @@ void cWScriptProcess::runScriptCode1(cWScriptTask* task, int scriptCode)
 //100%
 INCLUDE_ASM("wscript/wscriptman", _$_12cWScriptTask);
 #ifdef SKIP_ASM
-void operator_delete(int* ptr);
-
 /**
  * Destroys a world script task; it owns nothing, so there is only the object to free when asked.
  */

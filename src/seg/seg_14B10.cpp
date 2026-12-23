@@ -534,7 +534,6 @@ void cRider::setupCrouchBrake(float desCrouch, float desBrake)
 INCLUDE_ASM("seg/seg_14B10", cRider_setupBoostWarp);
 #ifdef SKIP_ASM
 extern "C" int cAudioInterface_bxAudio();
-extern "C" void cCheatFX_setCheatInput(char *, int);
 extern "C" void cSSXAudio_TurboOn(int mgr, char* rider, int b);
 extern "C" void cSSXAudio_TurboDeny(int mgr, char* rider);
 extern "C" void cSSXAudio_TurboOff(int mgr, char* rider);
@@ -2001,8 +2000,6 @@ INCLUDE_ASM("seg/seg_14B10", cRider_checkForPrewind);
 #ifdef SKIP_ASM
 extern "C" void cRider_setControlState_62C8(void *, int) __asm__("cRider_setControlState__FPv");
 extern "C" int cRider_getControlState_62C8(void *) __asm__("cRider_getControlState__FPv");
-extern "C" void cBoardPressControl_forceExit(char *);
-extern "C" void cCheatFX_setCheatInput(char *, int);
 
 /**
  * Starts a prewind (the jump wind-up) from the jump button.
@@ -2434,8 +2431,6 @@ void cHUDFX::copyDispStr(signed char *str)
 //100%
 INCLUDE_ASM("seg/seg_14B10", cHUDFX_set);
 #ifdef SKIP_ASM
-extern "C" void cHUDFX_copyDispStr(cHUDFX*, signed char *);
-
 /**
  * Starts a HUD effect showing a string.
  *
@@ -2459,7 +2454,6 @@ void cHUDFX::set(int id, signed char *displayStr, float decayTime, int data)
 INCLUDE_ASM("seg/seg_14B10", cHUDFX_set1);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void cHUDFX_copyDispStr(cHUDFX*, signed char *);
 extern signed char gGenIntStr_gQuickBuf[];
 
 /**
@@ -2486,8 +2480,6 @@ void cHUDFX::set1(int id, int displayInt, float fparg0, int data)
 //100%
 INCLUDE_ASM("seg/seg_14B10", cHUDFX_setAsync1);
 #ifdef SKIP_ASM
-extern "C" void cHUDFX_copyDispStr(cHUDFX*, signed char *);
-
 /**
  * Starts a HUD effect showing a text, timed by an animation position rather than a decay limit.
  *
@@ -2515,7 +2507,6 @@ void cHUDFX::setAsync1(int fxId, signed char *displayStr, int data, float fparg0
 INCLUDE_ASM("seg/seg_14B10", cHUDFX_setAsync);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" void cHUDFX_copyDispStr(cHUDFX*, signed char *);
 extern signed char gGenIntStr_gQuickBuf[];
 
 /**

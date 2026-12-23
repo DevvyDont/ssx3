@@ -453,8 +453,6 @@ static inline sSphereV4_9DC8 Add_9DC8(const sSphereV4_9DC8& a, const sSphereV4_9
 #endif /* EE_INLINE_ASM */
 }
 
-struct sVec4_2F650;
-
 /**
  * Computes the bounding box of the rider spheres selected by the tree's mask.
  *
@@ -1013,8 +1011,6 @@ struct sSphereHit_B2B8 {
     unsigned int mask;  // 0x28
     int count;          // 0x2C
 };
-
-struct sSphereHit_32FAC0;
 
 /**
  * Tests a rider sphere tree against an axis-aligned box.
@@ -2118,11 +2114,6 @@ int SphereTree::IsTreeCollision(SphereTree* other, t4Vector* outPush, t4Vector* 
 //100%
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_isTreeCollision);
 #ifdef SKIP_ASM
-extern "C" bool SphereTree_isSphereCollision(SphereTree* self, t4Vector* a1, float f, t4Vector* pos, int a4, int a5,
-        t4Vector* a6, t4Vector* a7);
-extern "C" bool SphereTree_isTreeCollision(SphereTree* self, SphereTree* other, t4Vector* pos, int a3, int a4,
-        t4Vector* a5, t4Vector* a6);
-
 struct sSphereLevel_CBF8 {
     float radius;   // 0x0
     float offset;   // 0x4
@@ -2259,8 +2250,6 @@ bool SphereTree::isSphereCollision(t4Vector* spherePos, float sphereRadius, t4Ve
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_isBoxCollision);
 #ifdef SKIP_ASM
 extern "C" bool gIsBoxSphereInt(void* a, void* b, void* center, void* box, void* boxMin, void* boxMax, float radius);
-extern "C" bool SphereTree_isBoxCollision(SphereTree* self, t3Vector* a1, t3Vector* a2, t4Vector* pos, int a4, int a5,
-        t4Vector* a6, t4Vector* a7);
 
 
 
@@ -3088,12 +3077,6 @@ static inline void reset_E690(tIntersectInfo* h)
     h->v = 0;
 }
 
-struct sRay_E690 {
-    char pad0[0x60];
-    t4Vector origin;     // 0x60
-    t4Vector dir;        // 0x70
-};
-
 /**
  * Intersects the line's segment with an axis-aligned box and records the entry and exit points.
  *
@@ -3554,8 +3537,6 @@ bool cWorldRider::IsInBoxTransformed(const t3Vector& mn, const t3Vector& mx) con
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/riderspheretree", cWorldRider_Transform);
 #ifdef SKIP_ASM
-struct sSphereNode_9A28;
-
 /**
  * Transforms the rider's sphere tree into a model's space using its own copy.
  *
@@ -3715,9 +3696,6 @@ int cWorldRider::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) cons
 INCLUDE_ASM("intersect/riderspheretree", cWorldRider_IsBoxInt);
 #ifdef SKIP_ASM
 
-
-extern "C" bool cRiderSphereTree_IsBoxCollision(cRiderSphereTree* tree, t3Vector* a1, t3Vector* a2, t4Vector* dir,
-        tIntersectInfo* hit);
 
 /**
  * Collides the rider's current sphere tree with an axis-aligned box and normalises the hit's push-out vector.
@@ -3886,8 +3864,6 @@ INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_IsSphTreeInt);
 #ifdef SKIP_ASM
 
 
-extern "C" int SphereTree_IsSphereCollision(SphereTree* self, t4Vector* a1, float f, t4Vector* a2, t4Vector* a3);
-
 /**
  * Collides the sphere with a sphere tree and normalises the hit's push-out vector.
  *
@@ -3978,9 +3954,6 @@ bool cWorldSphere::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const 
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_Is2SidedTriInt);
 #ifdef SKIP_ASM
-extern "C" bool cWorldSphere_isIntersectingPlane(cWorldSphere* self, t4Vector* plane, t4Vector* p, float* out);
-extern "C" bool cWorldSphere_edgeSphereCollision(cWorldSphere* self, t4Vector* a, t4Vector* b, t4Vector* c);
-
 /**
  * Collides the sphere with a two-sided triangle: as cWorldSphere_IsTriInt, but a centre behind the plane uses the
  * flipped normal.

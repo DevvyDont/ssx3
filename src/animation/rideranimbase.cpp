@@ -717,7 +717,6 @@ void cRiderAnimBase::setupAnimation(int animMinParts)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getAIAnimFrame);
 #ifdef SKIP_ASM
-extern "C" int cRiderAnimBase_onInput(cRiderAnimBase* self, cAnimSequencer* seq, int anim, int a3, int a4, int a5, float blend);
 extern "C" void cAnimSequence_setSubAnimTime(void* node, int i, float t);
 extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
 extern int kAnimIDInvalid_animation;
@@ -831,7 +830,6 @@ float cRiderAnimBase::getAIAnimEventTime(int anim, int frame)
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_play);
 #ifdef SKIP_ASM
 extern "C" tAIAnimPlayAttr* cAIAnimEventMap_getAnimPlayAttr(int anim);
-extern "C" int cRiderAnimBase_onInput(cRiderAnimBase* self, cAnimSequencer* seq, int anim, int a3, int a4, int a5, float blend);
 extern int kSequencerPriority[];
 extern cGameAnimMap* cGameAnimMap_TheGameAnimMap;
 
@@ -873,7 +871,6 @@ int cRiderAnimBase::play(int anim, int flags, float blend)
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_playFromAnimID);
 #ifdef SKIP_ASM
 extern "C" tAIAnimPlayAttr* cAIAnimEventMap_getAnimPlayAttr(int anim);
-extern "C" int cRiderAnimBase_onInput(cRiderAnimBase* self, cAnimSequencer* seq, int anim, int a3, int a4, int a5, float blend);
 extern int kSequencerPriority[];
 
 /**
@@ -1342,8 +1339,6 @@ cAnimSequence::cAnimSequence(int sequenceID)
 //100%
 INCLUDE_ASM("animation/rideranimbase", cAnimSequence_updateSubAnim);
 #ifdef SKIP_ASM
-struct sAnimEvents_00313868;
-struct sAnimEvents_00313938;
 extern "C" void cAnimSequence_checkTriggers(cAnimSequence* self, float from, float to);
 extern "C" void cAnimSequence_checkTriggersAtTime(cAnimSequence* self, float time);
 extern "C" void cAnimSequence_setEndTriggers(cAnimSequence* self);

@@ -243,10 +243,8 @@ extern "C" int isValidMap(const char* path, int n, tWorldSectionScan* names)
 //100%
 INCLUDE_ASM("world/world", cWorld_load);
 #ifdef SKIP_ASM
-struct cWorldView;
 extern "C" void cWorldCache_reset(void* cache);
 extern "C" void cWorldCache_init(void* cache, const char* name, int a2);
-int cWorldView_getNumSections(cWorldView* view) __asm__("cWorldView_getNumSections__FP10cWorldView");
 extern "C" void cWScriptCache_init(void* cache, int n);
 extern "C" void cWorldPainterMan_init(void* p, int n);
 

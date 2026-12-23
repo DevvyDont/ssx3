@@ -533,7 +533,6 @@ void cWorldLightMan::IntersectLights(void* point, void* mgrp, void** outp, int m
 INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_GetIntensity);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern "C" float cWorldLightMan_GetIntensity(cWorldLightMan* a, t4Vector* b, tLightRecord* light);
 
 
 static inline float Atten_5D30(tLightRecord* l, float dist)
@@ -762,20 +761,10 @@ INCLUDE_ASM("visualfx/worldlightman", cCheatFX_update);
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 // PORT: called for effect only; bound by asm label so the call has no value
 void cCheatFX_resetStates_v(void* self) __asm__("cCheatFX_resetStates__FPv");
-struct sWLCode6910;
 extern "C" void cCheatFX_updateState(cCheatFX* self);
 extern int cCheatFX_m_resetStates;
 
 extern t4Vector t4vect_Origin;
-
-struct sVE6518 {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
-
-
-
 
 /**
  * Runs the rider's cheat for a tick: reads the entered inputs and, while the cheat is on, applies its rider
@@ -2926,8 +2915,6 @@ void func_002F8370(void* self)
     func_002F6B88(1, 0xffff);
 }
 #endif
-
-extern "C" void func_002F6B88(int, int);
 
 //99.38%
 INCLUDE_ASM("visualfx/worldlightman", func_002F8390__FPv);

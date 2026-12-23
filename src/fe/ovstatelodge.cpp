@@ -207,7 +207,6 @@ INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onWidgetCreate);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
 // The array-initializer clear (memset) is a void libcall here.
 extern "C" void memset(void* dst, int c, int n);
 
@@ -795,7 +794,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" char* cBERewardInterface_getTrophy(void* self, int a1, int a2);
 extern "C" int cBERewardInterface_isTrophyOwned(void* self, int rider, int a, int b, int c);
-extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
 extern char* cFEStatePeakRoom_categoryWidgetNameTable[];
 extern char* cFEStatePeakRoom_trophyWidgetNameTable[];
 extern char* cFEStatePeakRoom_textModelWidgetNameTable[];
@@ -1021,22 +1019,6 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBERewardInterface_isTrophyOwned(void* self, int rider, int a, int b, int c);
-struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-
-class cPeakWidget_3EC8 {
-public:
-    int pad0, pad4;
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void show(int on);
-};
 
 /**
  * Sets the peak room's help line to select goal (trophy owned) or locked goal, and shows it.

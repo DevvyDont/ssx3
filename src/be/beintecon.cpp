@@ -251,7 +251,6 @@ bool cBEEconInterface::getPeakPass(int profileIndex, int characterId, int peak, 
 INCLUDE_ASM("be/beintecon", cBEEconInterface_buyAttribute);
 #ifdef SKIP_ASM
 extern "C" cBEInterface* cBEStatInterface_getThis();
-int cBEEconInterface_getAttribCost(void* self, int a1);
 /**
  * Buys one point of attribute @p attribute for character @p characterId of profile slot @p humanIndex, if affordable.
  *
@@ -554,7 +553,6 @@ int cBEEconInterface::getCostForNextIncrement(int humanIndex, int characterId, u
 INCLUDE_ASM("be/beintecon", _$_16cBECharProfileDB);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-void operator_delete(int*);
 
 /**
  * Destroys a character profile: frees its item lookup table (+0x288, from cBECharProfileDB_buildBoltList) and clears the pointer; with
@@ -656,13 +654,6 @@ void cBECharProfileDB::applyStartingBolts()
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_restoreVisibleFlags);
 #ifdef SKIP_ASM
-
-struct sEconItems_001515B8
-{
-    char pad[0x28C];
-    int count;
-    tBEProfileBolt items[1];
-};
 
 /**
  * Copies each item's flag 4 into its flag 0x10 for a character profile's item list (+0x28C count, items at +0x290).
@@ -835,20 +826,9 @@ void cBECharProfileDB::resetRelations(int k)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_buildBoltList);
 #ifdef SKIP_ASM
-extern "C" void cBECharProfileDB_applyStartingBolts(cBECharProfileDB* self);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern int kBolt_Num;
-
-struct sEconItems_151A88
-{
-    char pad[0x288];
-    short* lookup;              // 0x288
-    int count;                  // 0x28C
-    tBEProfileBolt items[0x20D]; // 0x290
-    char pad2[0xBC0 - 0x290 - 0x20D * 4];
-    signed char kind;           // 0xBC0
-};
 
 /**
  * Rebuilds a character profile's item list for character @p k from the item database and applies the starting
@@ -894,14 +874,6 @@ void cBECharProfileDB::buildBoltList(int k)
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_normalizeBoltFlags);
 #ifdef SKIP_ASM
 
-struct sEconItems_151BD0
-{
-    char pad[0x288];
-    short* lookup;                  // 0x288
-    int count;                      // 0x28C
-    tBEProfileBolt items[0x20D];  // 0x290
-};
-
 static inline unsigned int clearBits_151BD0(unsigned int f, unsigned int m)
 {
     return f & ~m;
@@ -939,14 +911,6 @@ short cBECharProfileDB::getBoltIdAt(int i)
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_setBoltBought);
 #ifdef SKIP_ASM
-
-struct sEconItems_00151C48
-{
-    char pad[0x288];
-    short* lookup;
-    int count;
-    tBEProfileBolt items[1];
-};
 
 /**
  * Sets or clears flag 2 of item @p id in a character profile's item list (through the lookup at +0x288).
@@ -1075,7 +1039,6 @@ bool cBECharProfileDB::setBoltVisible(int id, int on)
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_applyBoltRules);
 #ifdef SKIP_ASM
 void* cBEBoltInterface_getBoltDB_1EF0() __asm__("cBEBoltInterface_getBoltDB__FPv");
-extern "C" bool cBECharProfileDB_setBoltVisible(cBECharProfileDB* self, int id, int on);
 
 
 
@@ -1156,7 +1119,6 @@ bool cBECharProfileDB::applyBoltRules(int id, int on)
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_reapplyBoltRules);
 #ifdef SKIP_ASM
 void* cBEBoltInterface_getBoltDB() __asm__("cBEBoltInterface_getBoltDB__FPv");
-extern "C" bool cBECharProfileDB_applyBoltRules(cBECharProfileDB* self, int id, int on);
 
 
 
@@ -1200,7 +1162,6 @@ bool cBECharProfileDB::reapplyBoltRules(int* changed)
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_showDefaultBolts);
 #ifdef SKIP_ASM
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-extern "C" bool cBECharProfileDB_setBoltVisible(cBECharProfileDB* self, int id, int on);
 
 
 

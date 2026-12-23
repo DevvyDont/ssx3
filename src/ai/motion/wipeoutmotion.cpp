@@ -285,7 +285,6 @@ void cWipeoutMotion::stepThrownBoard()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveThrownBoard);
 #ifdef SKIP_ASM
-extern "C" float cOverlapList_terrainIntersect1(void* world, void* seg, void* hit, tIntHint* hint);
 extern "C" void cWipeoutMotion_updateBoardSphereTree(cWipeoutMotion* self);
 extern "C" float cBXNash_terrainIntersect1_137138(void* self, void* q, void* out, int a3) __asm__("cBXNash_terrainIntersect1");
 extern "C" void cRiderSphereTree_ApplyOffset_137138(void* tree, const t4Vector* d) __asm__("cRiderSphereTree_ApplyOffset");
@@ -526,7 +525,6 @@ void cWipeoutMotion::updateBoardSphereTree()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_stepAirMotion);
 #ifdef SKIP_ASM
-extern "C" void cRider_updateOrientationImplicit(void*);
 extern "C" void cAirPredictor_updateFlightPath(void* ap, void* pos, void* vel, float dt);
 
 
@@ -581,7 +579,6 @@ void cRiderHandler_recordSprayBurst_137860(void* self, void* a, void* b, int c, 
 extern "C" void cRider_moveFromCollision(void* rider, const t4Vector& v);
 extern "C" void cRider_updateBoundBox(void* rider, int a1);
 extern "C" void cRider_checkObjectCollisions(void* rider, int a1);
-extern "C" void cRider_checkOpponentCollisions(void* rider);
 
 static inline bool isHuman_137860(cRider* rider)
 {
@@ -684,11 +681,8 @@ INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_stepGroundMotion);
 struct sCurvePt_137D18 { float x, y; };
 
 
-extern "C" float cWipeoutMotion_intersectGround(cWipeoutMotion* self, tIntersectInfo* hit, t4Vector* dir);
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 void cRiderHandler_recordSprayBurst_137D18(void* self, void* a, void* b, int c, float x) __asm__("cRiderHandler_recordSprayBurst__FPv");
-extern "C" int cRider_checkForReset(void* rider, int a, int b);
-extern "C" void cRider_updateOrientationImplicit(void*);
 extern t4Vector t4vect_ZAxis;
 
 static inline float lerp_137D18(const sCurvePt_137D18& a, const sCurvePt_137D18& b, float x)
@@ -853,7 +847,6 @@ INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolveGroundMotion);
 extern "C" float cOverlapList_terrainIntersect1(void* world, void* seg, void* hit, tIntHint* hint);
 extern "C" void cRider_moveFromCollision(void* rider, const t4Vector& v);
 extern "C" void cRider_checkObjectCollisions(void* rider, int a1);
-extern "C" void cRider_checkOpponentCollisions(void* rider);
 extern t4Vector t4vect_Zero_138640 __asm__("t4vect_Zero");
 
 static inline float clamp_138640(float v, float lo, float hi)

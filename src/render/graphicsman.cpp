@@ -154,9 +154,6 @@ extern "C" void SYNCTASK_run(int a);
 extern "C" void THREAD_yield(int a);
 
 
-// cExecutionMan's vtable slots 11 / 12 (prepause / postpause; [R] cExecutionMan_vtbl, cPS2ExecutionMan_vtbl).
-typedef sVEntry<void(void*)> tExecPauseSlot;
-
 /**
  * Spins until the renderer is idle: while virtual slot 18 returns 0, runs the app's execution manager's slot 11
  * (prepause), SYNCTASK_run(0), THREAD_yield(0) and its slot 12 (postpause).
@@ -1625,16 +1622,6 @@ void tParticleEmitter::stopMotion()
 INCLUDE_ASM("render/graphicsman", tParticleEmitter_setVelocity);
 #ifdef SKIP_ASM
 
-struct sGmFrustum_D020 {
-    char pad_0x00[0x4C];
-    float scale;            // 0x4C
-    char pad_0x50[0x20];
-    t4Vector v70;       // 0x70
-    t4Vector v80;       // 0x80
-    t4Vector v90;       // 0x90
-    t4Vector vA0;       // 0xA0
-};
-
 extern t4Vector t4vect_XAxis;
 extern t4Vector t4vect_YAxis;
 
@@ -1694,16 +1681,6 @@ void tParticleEmitter::setVelocity(const t4Vector* dir, float spread)
 //100%
 INCLUDE_ASM("render/graphicsman", tParticleEmitter_setVelocity1);
 #ifdef SKIP_ASM
-
-struct sGmFrustum {
-    char pad_0x00[0x4C];
-    float scale;        // 0x4C
-    char pad_0x50[0x20];
-    t4Vector v70;        // 0x70
-    t4Vector v80;        // 0x80
-    t4Vector v90;        // 0x90
-    t4Vector vA0;        // 0xA0
-};
 
 /**
  * Sets the emitter's base velocity and its three random velocity terms.
@@ -1818,7 +1795,6 @@ INCLUDE_ASM("render/graphicsman", tParticleEmitter_stepContinous);
 #ifdef SKIP_ASM
 
 
-extern "C" void tParticleEmitter_step(tParticleEmitter* self, float val);
 // vu0_advanceRandom returns the new seed in $f0. The unused call_value result is what keeps $f0 busy at the loop-exit
 // test (product in $f1), so jump2 does not cross-jump the duplicated exit test.
 
@@ -1982,8 +1958,6 @@ void tParticleEmitter::calcBoundBox(tBoundBox* bb)
 //100%
 INCLUDE_ASM("render/graphicsman", cStaticEmitter_cStaticEmitter);
 #ifdef SKIP_ASM
-extern char cStaticEmitter_vtbl[];
-
 /**
  * Constructs a static particle emitter: the embedded tParticleEmitter at +0x10, then m_initialized 0 and
  * mCurrentFlipTexture 0.
@@ -1998,10 +1972,6 @@ cStaticEmitter::cStaticEmitter()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/graphicsman", tParticleEmitter_setupEmitter);
 #ifdef SKIP_ASM
-extern "C" void tParticleEmitter_setSize(tParticleEmitter* self, float a, float b, float c);
-extern "C" void tParticleEmitter_setLife(tParticleEmitter* self, float a, float b);
-extern "C" void tParticleEmitter_randomize(tParticleEmitter* self);
-extern "C" void tParticleEmitter_stopMotion(tParticleEmitter* self);
 extern "C" void tParticleEmitter_calcBoundBox(void* a, void* b);
 // t4Vector with On Tour's inline constructors t4Vector(), t4Vector(float, float, float, float) and t4Vector(const
 // t4vect&); the copy constructor makes the by-value returns below go through memory, as in retail.
@@ -2193,8 +2163,6 @@ void tParticleEmitter::setupEmitter(t4Matrix* transform, tParticleData* particle
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/graphicsman", cStaticEmitter_setupEmitter);
 #ifdef SKIP_ASM
-extern "C" void tParticleEmitter_setupEmitter(tParticleEmitter* gfx, t4Matrix* a1, tParticleData* desc, tBoundBox* out, float f);
-
 /**
  * Sets a static emitter up from particle data (On Tour setupEmitter(const t4Matrix& transform, const tParticleData*
  * particleData)).
@@ -2236,8 +2204,6 @@ void cStaticEmitter::setupEmitter(t4Matrix* transform, tParticleData* particleDa
 //100%
 INCLUDE_ASM("render/graphicsman", cStaticEmitter_setTime);
 #ifdef SKIP_ASM
-extern "C" void tParticleEmitter_setTime(tParticleEmitter*, float);
-
 /**
  * Sets the emitter's Duration to @p duration (unless it is 0) and its particle system's time with
  * tParticleEmitter_setTime.
@@ -2261,8 +2227,6 @@ void cStaticEmitter::setTime(float duration)
 INCLUDE_ASM("render/graphicsman", _$_14cStaticEmitter);
 #ifdef SKIP_ASM
 void operator_delete(int* ptr);
-
-extern char cStaticEmitter_vtbl[];
 
 /**
  * Destroys a static particle emitter; it owns nothing, so this only frees the object when asked.
@@ -2386,16 +2350,6 @@ void cStaticEmitter::render1()
 //100%
 INCLUDE_ASM("render/graphicsman", cStaticEmitter_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct sGmSerVEntry {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
-struct sGmSerObj {
-    sGmSerVEntry* vt;
-};
-
 struct sGmSer12 {
     float a;
     float b;

@@ -362,18 +362,6 @@ extern "C" t4VectorXYZW transformPoint2D(float* point, float* mat)
 INCLUDE_ASM("render/lightman", c2DRender_drawRect);
 #ifdef SKIP_ASM
 
-struct sLmQuadVEntry_E118 {
-    short delta;
-    short index;
-    void (*fn)(void*, int, tBxVertex*, int);
-};
-
-struct sLmQuadCtx_E118 {
-    char pad_0x0[0x10D8];
-    sLmQuadVEntry_E118* vtable;      // 0x10D8
-};
-
-
 /**
  * Fills the four vertex positions of a quad from @p rect {x, y, w, h} and draws it.
  *
@@ -671,18 +659,6 @@ struct sLmQuadVtx {
     sLmQuadVec4 pos;        // 0x20
 };
 
-struct sLmQuadVEntry {
-    short delta;
-    short index;
-    void (*fn)(void*, int, sLmQuadVtx*, int);
-};
-
-struct sLmQuadCtx {
-    char pad_0x0[0x10D8];
-    sLmQuadVEntry* vtable;      // 0x10D8
-};
-
-
 /**
  * Draws a solid-colour rectangle from @p topLeft to @p bottomRight at depth @p z.
  *
@@ -770,17 +746,6 @@ extern "C" float fSin(float a);
 extern "C" float fCos(float a);
 extern "C" void fSinCos(float* s, float* c, float angle);
 
-
-struct sLmVEntry_EE78 {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
-
-struct sLmCtx_EE78 {
-    char pad_0x0[0x10D8];
-    sLmVEntry_EE78* vtable;      // 0x10D8
-};
 
 extern t4Matrix cPlants_m_meshDeformationMatrixList[];
 extern t4Matrix t4mat_Identity;
@@ -1061,10 +1026,6 @@ INCLUDE_ASM("render/lightman", cPS2ScratchPad_flushBuffer);
 extern "C" void dma_waitFromScratchpadIdle(void);
 extern "C" void cPS2ScratchPad_advanceBuffer(cPS2ScratchPad* self);
 extern "C" void dma_copyFromScratchpad(int sadr, unsigned int madr, int qwc, int flags);
-
-// PORT: the unit declares cPS2ScratchPad_flushBuffer as `void (sLmStack*, int, int, int)`; the body takes
-// (self, size, flags) and returns the buffer address, so it is bound by asm label.
-unsigned int cPS2ScratchPad_flushBuffer_impl(cPS2ScratchPad* self, int size, int flags) __asm__("cPS2ScratchPad_flushBuffer");
 
 /**
  * Copies @p size bytes of the ring's current scratchpad buffer to its main-memory address by fromSPR DMA and moves to
@@ -2322,7 +2283,6 @@ cFont::cFont(const char* name, int flags)
 INCLUDE_ASM("render/lightman", _$_5cFont);
 #ifdef SKIP_ASM
 extern "C" void cFont_purge(void* self);
-void operator_delete(int* ptr);
 
 /**
  * Destroys a font: calls cFont_purge and frees the object when bit 0 of g++'s delete flag is set.

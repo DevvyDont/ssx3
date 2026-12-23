@@ -38,8 +38,6 @@ void cWScriptCache::init(int count)
 //100%
 INCLUDE_ASM("world/wscriptcache", _$_13cWScriptCache);
 #ifdef SKIP_ASM
-void cMemMan_free(void* p);
-void operator_delete(int*);
 extern int cWScriptCache_mpWScriptCache;
 
 /**
@@ -153,7 +151,6 @@ cWScriptCacheEntry::cWScriptCacheEntry()
 INCLUDE_ASM("world/wscriptcache", _$_18cWScriptCacheEntry);
 #ifdef SKIP_ASM
 void cMemMan_free(void* p);
-void operator_delete(int*);
 
 /**
  * Destroys a script cache entry: frees its data unless it is streamed (mStreamed).
@@ -288,7 +285,6 @@ void cWScriptCacheEntry::unload()
 //100%
 INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_resolve);
 #ifdef SKIP_ASM
-struct sWScriptCacheItem;
 void cMemMan_free(void* p);
 
 struct sRef_CCD8 {
