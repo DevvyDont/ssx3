@@ -156,6 +156,7 @@ struct cBEBoltDB {
     void setBoltModelPart(int groupId, int key, int value) __asm__("cBEBoltDB_setBoltModelPart");
     void setBoltEquipPoints(int groupId, int key, int value) __asm__("cBEBoltDB_setBoltEquipPoints");
     void* load() __asm__("cBEBoltDB_load");
+    void func_0014C7A0() __asm__("func_0014C7A0");
     void refreshVisibleBolts() __asm__("cBEBoltDB_refreshVisibleBolts");
     void freeData() __asm__("cBEBoltDB_freeData");
     int getBoltDefIndex(tBEBoltDef* item) __asm__("cBEBoltDB_getBoltDefIndex");

@@ -1729,7 +1729,6 @@ INCLUDE_ASM("be/belibrary", func_0014C7A0);
 INCLUDE_ASM("be/belibrary", cBEBoltDB_refreshVisibleBolts);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void func_0014C7A0(void* self);
 int cBEBoltDB_getNumCharPairs(void* self, int i);
 extern "C" tBEBoltPair* cBEBoltDB_getCharPairs(cBEBoltDB* self, int i);
 
@@ -1770,7 +1769,7 @@ void cBEBoltDB::refreshVisibleBolts()
             flagEntry->flags |= 0x10;
         }
     }
-    func_0014C7A0(this);
+    func_0014C7A0();
     indexCharBolts();
     indexRules();
     indexPairs();
