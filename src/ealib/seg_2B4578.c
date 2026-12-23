@@ -20581,7 +20581,296 @@ void SFILTER_rsfsetpitch(RSFSTATE* node, int value) {
 }
 #endif
 
+//100%
 INCLUDE_ASM("ealib/seg_2B4578", func_003CB540);
+#ifdef SKIP_ASM
+/**
+ * Process function of a resampling node (EA's rsf filter): pulls input from the next node and writes @p frames samples
+ * to @p pdst at the node's pitch.
+ *
+ * history[] holds the 4 input samples the next call starts from; centersample offsets them. At pitch 1.0
+ * (incr16_16 == 0x10000) the input goes straight to pdst, after history[centersample..3] (from the second call on).
+ * At other pitches it goes to psrc after history[] (or centersample zeros on the first call), and
+ * pdst[k] = lerp(input) at the 16.16 position acc16_16 + k * incr16_16, 16 samples per pass; acc16_16 keeps the
+ * fraction. When the input node returns 0 or less, that is the result and history[] is cleared.
+ *
+ * @param pstate  the node (RSFSTATE); SFILTER_rsfinit sets it up
+ * @param frames  samples to write, a multiple of 16
+ * @param psrc  scratch buffer
+ * @param pdst  the output samples
+ * @param req  the requester (unused: the node passes its own on)
+ * @return frames, or the input node's result when it is 0 or less
+ */
+int func_003CB540(void *pstate, int frames, void *psrc, void *pdst, int req) {
+    RSFSTATE *state = (RSFSTATE *)pstate;
+    float *src = (float *)psrc;
+    float *dst = (float *)pdst;
+    float *tail;
+    int got;
+    int count;
+    int i;
+
+    got = frames;
+    if (state->incr16_16 == 0x10000) {
+        count = frames;
+        if (state->firstdone == 0) {
+            count += 4 - state->centersample;
+        } else {
+            for (i = 0; i < 4 - state->centersample; i++) {
+                *dst++ = state->history[i + state->centersample];
+            }
+        }
+        if (state->sfn.pfnnext != 0) {
+            got = state->sfn.pfnnext->filterfn(state->sfn.pfnnext, count, psrc, dst, state->sfn.requester);
+        }
+        if (got <= 0) {
+            if (state->firstdone == 0) {
+                state->firstdone = 1;
+            }
+            state->history[0] = 0;
+            state->history[1] = 0;
+            state->history[2] = 0;
+            state->history[3] = 0;
+            return got;
+        }
+        if (state->firstdone == 0) {
+            state->firstdone = 1;
+            tail = dst + (frames - state->centersample);
+        } else {
+            tail = dst + (frames - 4);
+        }
+        state->history[0] = tail[0];
+        state->history[1] = tail[1];
+        state->history[2] = tail[2];
+        state->history[3] = tail[3];
+        return frames;
+    }
+    count = (state->incr16_16 * frames + state->acc16_16) >> 16;
+    if (state->firstdone == 0) {
+        count += 4 - state->centersample;
+        for (i = 0; i < state->centersample; i++) {
+            *src++ = 0;
+        }
+    } else {
+        src[0] = state->history[0];
+        src[1] = state->history[1];
+        src[2] = state->history[2];
+        src[3] = state->history[3];
+        src += 4;
+    }
+    if (count > 0 && state->sfn.pfnnext != 0) {
+        got = state->sfn.pfnnext->filterfn(state->sfn.pfnnext, count, pdst, src, state->sfn.requester);
+        if (got <= 0) {
+            if (state->firstdone == 0) {
+                state->firstdone = 1;
+            }
+            state->history[0] = 0;
+            state->history[1] = 0;
+            state->history[2] = 0;
+            state->history[3] = 0;
+            return got;
+        }
+    }
+    if (state->firstdone != 0) {
+        src -= 4 - state->centersample;
+    } else {
+        state->firstdone = 1;
+    }
+#if EE_INLINE_ASM
+    // PORT: EA's hand-written MMI / VU0 loop, 16 samples per pass. It moves its operands into $4-$7 itself, stores the
+    // end position in acc16_16, and declares no "memory" clobber (gcc then reuses `frames` from its register after it).
+    __asm__ __volatile__(
+        ".set noreorder\n\t"
+        "move $4, %0\n\t"
+        "move $5, %1\n\t"
+        "move $6, %2\n\t"
+        "move $7, %3\n\t"
+        "lw $10, 0x1C($4)\n\t"
+        "sll $8, $10, 2\n\t"
+        "pextlw $8, $8, $8\n\t"
+        "pextlw $8, $8, $8\n\t"
+        "sll $11, $10, 1\n\t"
+        "add $12, $11, $10\n\t"
+        "pextlw $9, $11, $0\n\t"
+        "pextlw $14, $12, $10\n\t"
+        "pextlw $9, $14, $9\n\t"
+        "paddw $10, $9, $8\n\t"
+        "paddw $11, $10, $8\n\t"
+        "paddw $12, $11, $8\n\t"
+        "psllw $8, $8, 2\n\t"
+        "lw $13, 0x20($4)\n\t"
+        "pextlw $13, $13, $13\n\t"
+        "pextlw $13, $13, $13\n\t"
+        "lui $14, 0x3780\n\t"
+        "qmtc2.ni $14, $vf1\n\t"
+        "sll $5, $5, 2\n\t"
+        "add $5, $5, $7\n\t"
+        "mtsab $0, 0x4\n\t"
+        "1:\n\t"
+        "paddw $14, $13, $9\n\t"
+        "paddw $15, $13, $10\n\t"
+        "paddw $16, $13, $11\n\t"
+        "paddw $17, $13, $12\n\t"
+        "paddw $13, $13, $8\n\t"
+        "pinteh $18, $0, $14\n\t"
+        "pinteh $19, $0, $15\n\t"
+        "pinteh $20, $0, $16\n\t"
+        "pinteh $21, $0, $17\n\t"
+        "qmtc2.ni $18, $vf2\n\t"
+        "qmtc2.ni $19, $vf3\n\t"
+        "qmtc2.ni $20, $vf4\n\t"
+        "qmtc2.ni $21, $vf5\n\t"
+        "vitof0.xyzw $vf2, $vf2\n\t"
+        "vitof0.xyzw $vf3, $vf3\n\t"
+        "pextlw $18, $6, $6\n\t"
+        "vitof0.xyzw $vf4, $vf4\n\t"
+        "vitof0.xyzw $vf5, $vf5\n\t"
+        "vmulx.xyzw $vf2, $vf2, $vf1x\n\t"
+        "vmulx.xyzw $vf3, $vf3, $vf1x\n\t"
+        "pextlw $18, $18, $18\n\t"
+        "vmulx.xyzw $vf4, $vf4, $vf1x\n\t"
+        "vmulx.xyzw $vf5, $vf5, $vf1x\n\t"
+        "psrlw $14, $14, 16\n\t"
+        "psrlw $15, $15, 16\n\t"
+        "psrlw $16, $16, 16\n\t"
+        "psrlw $17, $17, 16\n\t"
+        "psllw $14, $14, 2\n\t"
+        "psllw $15, $15, 2\n\t"
+        "psllw $16, $16, 2\n\t"
+        "psllw $17, $17, 2\n\t"
+        "paddw $14, $14, $18\n\t"
+        "paddw $15, $15, $18\n\t"
+        "paddw $16, $16, $18\n\t"
+        "paddw $17, $17, $18\n\t"
+        "qfsrv $18, $0, $14\n\t"
+        "lw $19, 0x0($14)\n\t"
+        "lw $20, 0x4($14)\n\t"
+        "qfsrv $14, $0, $18\n\t"
+        "lw $21, 0x0($18)\n\t"
+        "lw $22, 0x4($18)\n\t"
+        "dsrl32 $18, $14, 0\n\t"
+        "lw $23, 0x0($14)\n\t"
+        "lw $24, 0x4($14)\n\t"
+        "pextlw $19, $23, $19\n\t"
+        "lw $23, 0x0($18)\n\t"
+        "lw $14, 0x4($18)\n\t"
+        "pextlw $20, $24, $20\n\t"
+        "pextlw $21, $23, $21\n\t"
+        "pextlw $22, $14, $22\n\t"
+        "pextlw $19, $21, $19\n\t"
+        "pextlw $20, $22, $20\n\t"
+        "qmtc2.ni $19, $vf6\n\t"
+        "qmtc2.ni $20, $vf10\n\t"
+        "qfsrv $18, $0, $15\n\t"
+        "lw $19, 0x0($15)\n\t"
+        "lw $20, 0x4($15)\n\t"
+        "qfsrv $15, $0, $18\n\t"
+        "lw $21, 0x0($18)\n\t"
+        "lw $22, 0x4($18)\n\t"
+        "dsrl32 $18, $15, 0\n\t"
+        "lw $23, 0x0($15)\n\t"
+        "lw $24, 0x4($15)\n\t"
+        "pextlw $19, $23, $19\n\t"
+        "lw $23, 0x0($18)\n\t"
+        "lw $14, 0x4($18)\n\t"
+        "pextlw $20, $24, $20\n\t"
+        "pextlw $21, $23, $21\n\t"
+        "pextlw $22, $14, $22\n\t"
+        "pextlw $19, $21, $19\n\t"
+        "pextlw $20, $22, $20\n\t"
+        "qmtc2.ni $19, $vf7\n\t"
+        "qmtc2.ni $20, $vf11\n\t"
+        "qfsrv $18, $0, $16\n\t"
+        "lw $19, 0x0($16)\n\t"
+        "lw $20, 0x4($16)\n\t"
+        "qfsrv $16, $0, $18\n\t"
+        "lw $21, 0x0($18)\n\t"
+        "lw $22, 0x4($18)\n\t"
+        "dsrl32 $18, $16, 0\n\t"
+        "lw $23, 0x0($16)\n\t"
+        "lw $24, 0x4($16)\n\t"
+        "pextlw $19, $23, $19\n\t"
+        "lw $23, 0x0($18)\n\t"
+        "lw $14, 0x4($18)\n\t"
+        "pextlw $20, $24, $20\n\t"
+        "pextlw $21, $23, $21\n\t"
+        "pextlw $22, $14, $22\n\t"
+        "pextlw $19, $21, $19\n\t"
+        "pextlw $20, $22, $20\n\t"
+        "qmtc2.ni $19, $vf8\n\t"
+        "qmtc2.ni $20, $vf12\n\t"
+        "qfsrv $18, $0, $17\n\t"
+        "lw $19, 0x0($17)\n\t"
+        "lw $20, 0x4($17)\n\t"
+        "qfsrv $17, $0, $18\n\t"
+        "lw $21, 0x0($18)\n\t"
+        "lw $22, 0x4($18)\n\t"
+        "dsrl32 $18, $17, 0\n\t"
+        "lw $23, 0x0($17)\n\t"
+        "lw $24, 0x4($17)\n\t"
+        "pextlw $19, $23, $19\n\t"
+        "lw $23, 0x0($18)\n\t"
+        "lw $14, 0x4($18)\n\t"
+        "pextlw $20, $24, $20\n\t"
+        "pextlw $21, $23, $21\n\t"
+        "pextlw $22, $14, $22\n\t"
+        "pextlw $19, $21, $19\n\t"
+        "pextlw $20, $22, $20\n\t"
+        "qmtc2.ni $19, $vf9\n\t"
+        "qmtc2.ni $20, $vf13\n\t"
+        "addi $7, $7, 0x40\n\t"
+        "vsub.xyzw $vf10, $vf10, $vf6\n\t"
+        "vsub.xyzw $vf11, $vf11, $vf7\n\t"
+        "vsub.xyzw $vf12, $vf12, $vf8\n\t"
+        "vsub.xyzw $vf13, $vf13, $vf9\n\t"
+        "vmul.xyzw $vf10, $vf10, $vf2\n\t"
+        "vmul.xyzw $vf11, $vf11, $vf3\n\t"
+        "vmul.xyzw $vf12, $vf12, $vf4\n\t"
+        "vmul.xyzw $vf13, $vf13, $vf5\n\t"
+        "vadd.xyzw $vf10, $vf10, $vf6\n\t"
+        "vadd.xyzw $vf11, $vf11, $vf7\n\t"
+        "vadd.xyzw $vf12, $vf12, $vf8\n\t"
+        "vadd.xyzw $vf13, $vf13, $vf9\n\t"
+        "sqc2 $vf10, -0x40($7)\n\t"
+        "sqc2 $vf11, -0x30($7)\n\t"
+        "sqc2 $vf12, -0x20($7)\n\t"
+        "bne $5, $7, 1b\n\t"
+        "sqc2 $vf13, -0x10($7)\n\t"
+        "sw $13, 0x20($4)\n\t"
+        ".set reorder\n"
+        :
+        : "r"(state), "r"(frames), "r"(src), "r"(dst)
+        : "$4", "$5", "$6", "$7", "$8", "$9", "$10", "$11", "$12", "$13", "$14",
+          "$15", "$16", "$17", "$18", "$19", "$20", "$21", "$22", "$23", "$24");
+#else
+    {
+        unsigned int incr = state->incr16_16;
+        unsigned int acc = state->acc16_16;
+        float *end = dst + frames;
+        do {
+            for (i = 0; i < 16; i++) {
+                unsigned int pos = acc + (unsigned int)i * incr;
+                const float *sample = src + (pos >> 16);
+                float frac = (float)(int)(pos & 0xFFFFu) * (1.0f / 65536.0f);
+                float diff = sample[1] - sample[0];
+                float step = diff * frac;
+                dst[i] = step + sample[0];
+            }
+            acc += 16u * incr;
+            dst += 16;
+        } while (dst != end);
+        state->acc16_16 = acc;
+    }
+#endif /* EE_INLINE_ASM */
+    tail = src + ((int)(state->acc16_16 >> 16) - state->centersample);
+    state->history[0] = tail[0];
+    state->history[1] = tail[1];
+    state->history[2] = tail[2];
+    state->history[3] = tail[3];
+    state->acc16_16 &= 0xFFFF;
+    return frames;
+}
+#endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_rsfinit);

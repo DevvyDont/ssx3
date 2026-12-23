@@ -27,7 +27,6 @@ cPS2GraphicsMan_RenderIndexedTriList	render/particle	1676
 func_003905E8	render/lightman	1592
 func_0036A428	render/graphicsman	1592
 cMCOverlayManager_SetState	movie/movieplayer	1592
-func_003CB540	ealib/seg_2B4578	1508
 func_0030ECD8	animation/animmodel	1496
 func_003C38E0	ealib/seg_2B4578	1476
 func_0041AF88	seg/seg_316FB8	1440
@@ -67,7 +66,6 @@ cMagnetModifier_intersect	object/movenode	292
 func_0041610C	seg/seg_316FB8	260
 func_0031C128	bx/ps2main	256
 func_0035D908	object/railmodifier	248
-func_003BA7B0	ealib/seg_2B4578	216
 func_002B6B50	sound/icepick/worldtriggermanager	208
 func_0023B0A8	main/gamemode	200
 func_0040B130	seg/seg_2FE810	196
