@@ -7254,3 +7254,7 @@ ps2_addr	name	previous	source	evidence
 0052ADB0	eh_context_static_initialized	D_0052ADB0	gcc-2.95.3 libgcc2.c (verified)	[S] gcc-2.95.3 libgcc2.c eh_context_static(): `static int initialized;` (libgcc2.c:3198); [T] .bss int between eh and top_elt; [U] eh_context_static tests it, sets it to 1 and initialises eh_context_static_eh once; Phase B (--phaseb)
 0052ADB8	eh_context_static_top_elt	D_0052ADB8	gcc-2.95.3 libgcc2.c (verified)	[S] gcc-2.95.3 libgcc2.c eh_context_static(): `static void *top_elt[2];` (libgcc2.c:3199); [T] 8 .bss bytes (two pointers); [U] eh_context_static stores its address into eh_context_static_eh.dynamic_handler_chain; Phase B (--phaseb)
 00538B10	bxIop_powerOffThreadStack	D_00538B10	[desc] (name ours)	[T] 0x2000 .bss bytes (the next symbol is cGarbageMan_mCan at 0x0053AB40), a thread stack; [U] bxIop_installPowerOffHandler passes it as the stack (size 0x2000, _gp) of the bxIop_powerOffThread thread it creates; [desc]
+00515D4C	SNDMIXI_fxCurNodeRecord	D_00515D4C	m56a	SNDMIXI_buildFxGraph copies the chosen node records here and walks them
+00515D50	SNDMIXI_fxCurLinkRecord	D_00515D50	m56a	SNDMIXI_buildFxGraph copies the chosen link records here and walks them
+005175F8	SNDMIXI_fxNewNodeRecord	D_005175F8	m56a	MIX_startSoftwareFx sets the node records of the chosen layout for the next build
+005175FC	SNDMIXI_fxNewLinkRecord	D_005175FC	m56a	MIX_startSoftwareFx sets the link records (after the nodes) for the next build

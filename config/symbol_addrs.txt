@@ -22408,3 +22408,9 @@ __ti14__si_type_info = 0x0053EA50;
 __ti17__class_type_info = 0x0053EA60;
 __ti17__array_type_info = 0x0053EAA0;
 __ti16__ptmd_type_info = 0x0053EAC0;
+
+// Global names, round m56names (source and evidence of each in docs/ontour_globals.tsv)
+SNDMIXI_fxCurNodeRecord = 0x00515D4C;
+SNDMIXI_fxCurLinkRecord = 0x00515D50;
+SNDMIXI_fxNewNodeRecord = 0x005175F8;
+SNDMIXI_fxNewLinkRecord = 0x005175FC;

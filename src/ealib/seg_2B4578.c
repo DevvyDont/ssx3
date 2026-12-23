@@ -21247,13 +21247,13 @@ struct Hdr_C070 {
 extern struct Hdr_C070 *SNDMIXI_fxDescPtr;
 extern void **D_00515D44;
 extern void **SNDMIXI_fxOutputSlots;
-extern unsigned char *D_00515D4C;
-extern unsigned char *D_00515D50;
+extern unsigned char *SNDMIXI_fxCurNodeRecord;
+extern unsigned char *SNDMIXI_fxCurLinkRecord;
 extern int SNDMIXI_fxChannelCount;
 extern int MIX_fxSendBuffer_C070[] __asm__("MIX_fxSendBuffer");
 extern struct Hdr_C070 SNDMIXI_fxDesc_C070 __asm__("SNDMIXI_fxDesc");
-extern unsigned char *D_005175F8;
-extern unsigned char *D_005175FC;
+extern unsigned char *SNDMIXI_fxNewNodeRecord;
+extern unsigned char *SNDMIXI_fxNewLinkRecord;
 extern int D_00517600;
 extern int D_0044E848[];
 extern int D_0044E870_C070[] __asm__("D_0044E870");
@@ -21299,11 +21299,11 @@ void SNDMIXI_buildFxGraph(int rate) {
     SNDMIXI_fxOutputSlots = f_5C60_C070(0x1C);
     memset_C070(SNDMIXI_fxOutputSlots, 0, 0x1C);
     last = SNDMIXI_fxChannelCount - 1;
-    D_00515D4C = D_005175F8;
-    D_00515D50 = D_005175FC;
+    SNDMIXI_fxCurNodeRecord = SNDMIXI_fxNewNodeRecord;
+    SNDMIXI_fxCurLinkRecord = SNDMIXI_fxNewLinkRecord;
     count = f_72F8_C070(&SNDMIXI_fxDescPtr->cnt[last], 4);
     D_00515D44 = f_5C60_C070(count * 4);
-    nodeRecord = D_00515D4C;
+    nodeRecord = SNDMIXI_fxCurNodeRecord;
     for (i = 0; i < count; i++) {
         D_00515D44[i] = f_5C60_C070(D_0044E848[*nodeRecord]);
         memset_C070(D_00515D44[i], 0, D_0044E848[*nodeRecord]);
@@ -21383,14 +21383,14 @@ void SNDMIXI_buildFxGraph(int rate) {
         }
         nodeRecord += D_0044E870_C070[*nodeRecord];
     }
-    link = D_00515D50;
+    link = SNDMIXI_fxCurLinkRecord;
     for (i = 0; i < f_72F8_C070(&SNDMIXI_fxDescPtr->len[last], 4); i++) {
         SFILTER_connect((SFILTERNODE*)D_00515D44[f_72F8_C070(link, 4)], (SFILTERNODE*)D_00515D44[f_72F8_C070(link + 4, 4)], link[8], link[9]);
         link += 12;
     }
     MIX_fxSendBuffer_C070[0x1800 / 4] = 3000;
     memset_C070(MIX_fxSendBuffer_C070, 0, 0x800);
-    nodeRecord = D_00515D4C;
+    nodeRecord = SNDMIXI_fxCurNodeRecord;
     D_00517600 = 0;
     while (*nodeRecord != 0) {
         unsigned char nodeKind = *nodeRecord;
@@ -21423,8 +21423,8 @@ extern int D_0044E870_C630[] __asm__("D_0044E870");
 extern int D_0044E898;
 extern int D_00515D54;
 extern int SNDMIXI_fxChannelCount;
-extern unsigned char *D_005175F8;
-extern unsigned char *D_005175FC;
+extern unsigned char *SNDMIXI_fxNewNodeRecord;
+extern unsigned char *SNDMIXI_fxNewLinkRecord;
 extern void SNDMIXI_runFx();
 extern void MIX_stopSoftwareFx_C630(void) __asm__("MIX_stopSoftwareFx");
 extern void Util_MemCpy_C630(void *dst, void *src, int size) __asm__("Util_MemCpy");
@@ -21436,8 +21436,8 @@ extern struct G_C630 sndmix_C630 __asm__("sndmix");
  * Loads a software effect (reverb) and starts it.
  *
  * Removes the current one (MIX_stopSoftwareFx), copies the 0x38-byte header, picks the largest channel layout the effect has
- * nodes for up to the mixer's output count (SNDMIXI_fxChannelCount), finds that layout's node and link lists (D_005175F8,
- * D_005175FC), builds the graph (SNDMIXI_buildFxGraph), installs SNDMIXI_runFx as the mixer's output hook (+0x10) and turns
+ * nodes for up to the mixer's output count (SNDMIXI_fxChannelCount), finds that layout's node and link lists (SNDMIXI_fxNewNodeRecord,
+ * SNDMIXI_fxNewLinkRecord), builds the graph (SNDMIXI_buildFxGraph), installs SNDMIXI_runFx as the mixer's output hook (+0x10) and turns
  * the send on (+0x0F). Called by SNDDRV_applyFxBus.
  *
  * @param outputRate  the output sample rate
@@ -21470,12 +21470,12 @@ void MIX_startSoftwareFx(int outputRate, unsigned char *data) {
         }
         nodeCursor += SNDI_getb_C630(&D_005175C8_C630[i + 6], 4) * 12;
     }
-    D_005175F8 = nodeCursor;
+    SNDMIXI_fxNewNodeRecord = nodeCursor;
     k = SNDI_getb_C630(&D_005175C8_C630[n], 4);
     for (j = 0; j < k; j++) {
         nodeCursor += D_0044E870_C630[*nodeCursor];
     }
-    D_005175FC = nodeCursor;
+    SNDMIXI_fxNewLinkRecord = nodeCursor;
     SNDMIXI_buildFxGraph_C630(outputRate, data);
     sndmix_C630.f10 = SNDMIXI_runFx;
     sndmix_C630.fF = 1;
