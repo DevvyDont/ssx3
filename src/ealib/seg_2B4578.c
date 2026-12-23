@@ -6338,7 +6338,7 @@ INCLUDE_ASM("ealib/seg_2B4578", func_003BA7B0);
 static __inline__ int SNDI_ftoi(float x) {
 #if EE_INLINE_ASM
     int i;
-    __asm__ __volatile__("cvt.w.s $f4, %1\n\tmfc1 %0, $f4" : "=r"(i) : "f"(x) : "$f4");
+    __asm__("cvt.w.s $f4, %1\n\tmfc1 %0, $f4" : "=r"(i) : "f"(x) : "$f4");
     return i;
 #else
     return (int)x;
@@ -6357,8 +6357,8 @@ static __inline__ int SNDI_ftoi(float x) {
 void func_003BA7B0(int chanIndex) {
     struct CHANPUB *channel = &sndgs.chan[chanIndex];
 
-    channel->finalvol = (float)(channel->builtinvol * (short)(channel->programmedVol >> 16) * (short)(channel->envvol >> 16))
-        / 2048383.0f;
+    channel->finalvol = (float)(channel->builtinvol * (short)(channel->programmedVol >> 16)
+                                * (short)(channel->envvol >> 16)) / 2048383.0f;
     if (channel->pvollfo != 0) {
         channel->finalvol = channel->finalvol * (float)channel->pvollfo[channel->curvollfoentry] / 127.0f;
     }
@@ -20679,7 +20679,7 @@ int func_003CB540(void *pstate, int frames, void *psrc, void *pdst, int req) {
 #if EE_INLINE_ASM
     // PORT: EA's hand-written MMI / VU0 loop, 16 samples per pass. It moves its operands into $4-$7 itself, stores the
     // end position in acc16_16, and declares no "memory" clobber (gcc then reuses `frames` from its register after it).
-    __asm__ __volatile__(
+    __asm__(
         ".set noreorder\n\t"
         "move $4, %0\n\t"
         "move $5, %1\n\t"
