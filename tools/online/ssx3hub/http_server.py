@@ -266,6 +266,26 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except core.Fail as f:
             self.reply(f.status, dict(f.extra, error=f.word, message=f.message))
 
+    def reply_read(self, acc, obj):
+        """A public read's reply OBJ: for a signed-in viewer (ACC; its rows marked `you`) private, no-store; else
+        public, max-age=60 and an ETag (If-None-Match: 304)."""
+        if acc is not None:
+            return self.reply(200, obj, {"Cache-Control": "private, no-store"})
+        tag = api.json_etag(obj)
+        head = {"Cache-Control": "public, max-age=60", "ETag": tag}
+        if tag in [x.strip() for x in self.headers.get("If-None-Match", "").split(",")]:
+            return self.reply(304, None, head)
+        return self.reply(200, obj, head)
+
+    @staticmethod
+    def around_me(around, acc):
+        """A board read's `around` ("" or "me", which needs the signed-in rider ACC). @return it, or raises 400 / 401"""
+        if around not in ("", "me"):
+            raise core.Fail(400, "bad_request", "around: me (the signed-in rider) only.")
+        if around and acc is None:
+            raise core.Fail(401, "signed_out", "Sign in first (around=me).")
+        return around
+
     def records_call(self, method, path, query):
         """Round LB1 (fork issue #20): the records' reads, the API v1 (docs/online/LEADERBOARDS.md section 9).
         GET /v1/records, /v1/records/{board} (public: no sign-in; around=me needs the access token), /v1/me/records
@@ -293,19 +313,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             elif p == ["v1", "records"]:
                 obj = records.boards_json(epoch, records.records_top(arg("top")))  # (round WLB: top=)
             elif p[:2] == ["v1", "progress"] and career.CTM is not None:  # round K8 (--ctm): the progress boards
-                around = arg("around")
-                if around not in ("", "me"):
-                    raise core.Fail(400, "bad_request", "around: me (the signed-in rider) only.")
-                if around and acc is None:
-                    raise core.Fail(401, "signed_out", "Sign in first (around=me).")
+                around = self.around_me(arg("around"), acc)
                 obj = career_boards.ctm_progress_read(p[2:], arg, acc.id if acc else None, acc.id if around else None)
             elif len(p) == 3 and p[:2] == ["v1", "records"] and urllib.parse.unquote(p[2]) in records.BOARDS:
                 offset, limit = records.records_paging(arg)
-                around = arg("around")
-                if around not in ("", "me"):
-                    raise core.Fail(400, "bad_request", "around: me (the signed-in rider) only.")
-                if around and acc is None:
-                    raise core.Fail(401, "signed_out", "Sign in first (around=me).")
+                around = self.around_me(arg("around"), acc)
                 obj = records.board_json(urllib.parse.unquote(p[2]), epoch, offset, limit, acc.id if acc else None,
                                          acc.id if around else None)
             else:
@@ -313,13 +325,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except core.Fail as f:
             return self.reply(f.status, dict(f.extra, error=f.word, message=f.message),
                               {"Cache-Control": "no-store"})
-        if acc is not None:
-            return self.reply(200, obj, {"Cache-Control": "private, no-store"})
-        tag = api.json_etag(obj)
-        head = {"Cache-Control": "public, max-age=60", "ETag": tag}
-        if tag in [x.strip() for x in self.headers.get("If-None-Match", "").split(",")]:
-            return self.reply(304, None, head)
-        return self.reply(200, obj, head)
+        return self.reply_read(acc, obj)
 
     def profile_call(self, method, path, query):
         """Round R1 (RANKED.md 6.2): GET /v1/riders/{name}/profile (public: no sign-in; with the access token `you`
@@ -353,13 +359,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 raise core.Fail(404, "not_found", "No such call.")
         except core.Fail as f:
             return self.reply(f.status, dict(f.extra, error=f.word, message=f.message), {"Cache-Control": "no-store"})
-        if acc is not None:
-            return self.reply(200, obj, {"Cache-Control": "private, no-store"})
-        tag = api.json_etag(obj)
-        head = {"Cache-Control": "public, max-age=60", "ETag": tag}
-        if tag in [x.strip() for x in self.headers.get("If-None-Match", "").split(",")]:
-            return self.reply(304, None, head)
-        return self.reply(200, obj, head)
+        return self.reply_read(acc, obj)
 
     def ranked_call(self, method, path, query):
         """Round R2 (RANKED.md 6.2): GET /v1/ranked/{ladder} (public; with the access token the viewer's row is `you`
@@ -381,23 +381,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if len(p) != 3:
                 raise core.Fail(404, "not_found", "No such call.")
             page, limit = ranked_queue.ranked_paging(arg)
-            around = arg("around")
-            if around not in ("", "me"):
-                raise core.Fail(400, "bad_request", "around: me (the signed-in rider) only.")
-            if around and acc is None:
-                raise core.Fail(401, "signed_out", "Sign in first (around=me).")
+            around = self.around_me(arg("around"), acc)
             obj = ranked_queue.ranked_ladder_json(p[2], arg("season")[:32] or None, acc.id if acc else None, page,
-                                                  limit,
-                                                  acc.id if around else None)
+                                                  limit, acc.id if around else None)
         except core.Fail as f:
             return self.reply(f.status, dict(f.extra, error=f.word, message=f.message), {"Cache-Control": "no-store"})
-        if acc is not None:
-            return self.reply(200, obj, {"Cache-Control": "private, no-store"})
-        tag = api.json_etag(obj)
-        head = {"Cache-Control": "public, max-age=60", "ETag": tag}
-        if tag in [x.strip() for x in self.headers.get("If-None-Match", "").split(",")]:
-            return self.reply(304, None, head)
-        return self.reply(200, obj, head)
+        return self.reply_read(acc, obj)
 
     def recent_call(self, method):
         """Round S1 (SOCIAL.md 2.1, 7.2): GET /v1/riders/recent (the access token): the riders raced with in the last

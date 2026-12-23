@@ -79,8 +79,7 @@ def in_race(acc):
 def social_hold(acc):
     """Nothing social is pushed to ACC while its race runs (3.2: the client's ring isn't drained in a race); a rider
     who left the race and waits in the hub is held too. One snapshot follows race.results."""
-    r = acc.race
-    return r is not None and getattr(r, "state", "done") != "done"
+    return parties.race_running(acc)
 
 
 def is_friend(a, b):
