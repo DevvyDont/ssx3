@@ -1723,7 +1723,256 @@ void* cBEBoltDB::load()
 }
 #endif
 
+//100%
 INCLUDE_ASM("be/belibrary", func_0014C7A0);
+#ifdef SKIP_ASM
+extern cBECharProfileDB cBELibrary_profileLib[][10];
+extern "C" unsigned int strlen(const char* s);
+extern "C" char* strcpy(char* dst, const char* src);
+extern "C" void* MEM_copy(void* dst, void* src, int n);
+
+// A bolt definition's flags word (tBEBoltDef::flags) as bitfields.
+struct tBEBoltFlagBits {
+    int low : 7;
+    int kept : 1;       // bit 7: kept by the cut (cBEBoltDB::func_0014C7A0)
+    int high : 24;
+};
+
+// The flag bits func_0014C7A0 tests: bit 7 (kept), and the item kinds whose definition keeps its name.
+enum {
+    kBoltDef_Kept = 0x80,
+    kBoltDef_Kind100 = 0x100,
+    kBoltDef_Kind200 = 0x200,
+    kBoltDef_Kind400 = 0x400,
+    kBoltDef_Kind800 = 0x800
+};
+
+static inline int hasFlag_14C7A0(tBEBoltDef* def, int bit)
+{
+    return def->flags & bit;
+}
+
+static inline int isKept_14C7A0(tBEBoltDef* def)
+{
+    return ((tBEBoltFlagBits*)&def->flags)->kept;
+}
+
+static inline void setKept_14C7A0(tBEBoltDef* def)
+{
+    ((tBEBoltFlagBits*)&def->flags)->kept = 1;
+}
+
+static inline void clearKept_14C7A0(tBEBoltDef* def)
+{
+    ((tBEBoltFlagBits*)&def->flags)->kept = 0;
+}
+
+// Adds to total the bytes of the definition's file names (the LOD part names, the model file and the model part file).
+#define ADD_STRING_BYTES(def, total)                              \
+    {                                                             \
+        int lod;                                                  \
+        for (lod = 0; lod < 4; lod++) {                           \
+            if ((def)->lodPartNames[lod]) {                       \
+                total += strlen((def)->lodPartNames[lod]) + 1;    \
+            }                                                     \
+        }                                                         \
+        if ((def)->modelFileName) {                               \
+            total += strlen((def)->modelFileName) + 1;            \
+        }                                                         \
+        if ((def)->modelPartFile) {                               \
+            total += strlen((def)->modelPartFile) + 1;            \
+        }                                                         \
+    }
+
+/**
+ * Cuts the bolt database down to the bolts the game needs.
+ *
+ * Keeps the bolts players 0 and 1's characters show (or don't own yet, for the kinds with a name), every bolt of a
+ * cheat character, and the bolts the computers' characters show in profile 2. Copies the kept definitions, the pairs
+ * and the strings into one new block ("Game Bolts") and frees the old data; the group tables are then stale, and
+ * refreshVisibleBolts rebuilds them.
+ */
+void cBEBoltDB::func_0014C7A0()
+{
+    int strBytes = 0;
+    int numKept = 0;
+    cBENewPlayerInterface* players = (cBENewPlayerInterface*)cBE_getInterface_Fv(cBE_getBE(), 1);
+    int numPairs = mTotalNumCharPairs;
+    int i;
+    int cheatId;
+    int numOut;
+    int j;
+    int id;
+    for (i = 0; i < mTotalNumCharBolts; i++) {
+        clearKept_14C7A0(&mpCharBolts[i]);
+    }
+    for (int player = 0; player < 2; player++) {
+        int id = players->getPlayerCheatCharID(player);
+        if (!(id >= 10 && id < kCHEATCHAR_NUM)) {
+            id = players->getPlayerCharID(player);
+        }
+        if (id >= 0 && id < 10) {
+            tBEBoltDef* def = getCharBolts1(id);
+            int n = getNumCharBolts(id);
+            cBECharProfileDB* charRecord = &cBELibrary_profileLib[player][id];
+            int j;
+            for (j = 0; j < n; j++, def++) {
+                if (hasFlag_14C7A0(def, kBoltDef_Kept)) {
+                    continue;
+                }
+                tBEProfileBolt* bolt = getEntry_14AFB0(charRecord, def->id);
+                if (hasFlag_14C7A0(def, kBoltDef_Kind100) || hasFlag_14C7A0(def, kBoltDef_Kind200)
+                    || hasFlag_14C7A0(def, kBoltDef_Kind400) || hasFlag_14C7A0(def, kBoltDef_Kind800)) {
+                    if (!(bolt->flags & 0x10)) {
+                        if (bolt->flags & 2) {
+                            continue;
+                        }
+                    }
+                    if (def->name) {
+                        strBytes += strlen(def->name) + 1;
+                    }
+                    ADD_STRING_BYTES(def, strBytes);
+                    numKept++;
+                    setKept_14C7A0(def);
+                } else if (bolt->flags & 0x10) {
+                    ADD_STRING_BYTES(def, strBytes);
+                    numKept++;
+                    setKept_14C7A0(def);
+                }
+            }
+        } else if (id >= 10 && id < kCHEATCHAR_NUM) {
+            tBEBoltDef* def = getCharBolts1(id);
+            int n = getNumCharBolts(id);
+            int j;
+            for (j = 0; j < n; j++, def++) {
+                if (isKept_14C7A0(def)) {
+                    continue;
+                }
+                ADD_STRING_BYTES(def, strBytes);
+                numKept++;
+                setKept_14C7A0(def);
+            }
+        }
+    }
+#ifdef HOST
+    // PC (round N9; pc_hook.h bolt_db_keep, docs/online/SESSION.md section 24): the humans of an online race past
+    // players 0 and 1 keep their shown bolts as the players do (a record: its profile, 0 or 1, and its character);
+    // without it such a rider wears a fragment of its look. A definition already kept is not counted twice.
+    int records[12];
+    int numRecords = 0;
+    PC_HOOK(bolt_db_keep, records, 12, &numRecords);
+    for (int r = 0; r < numRecords && r < 12; r++) {
+        int profile = records[r] >> 8;
+        int character = records[r] & 0xff;
+        if (profile < 0 || profile > 1 || character >= 10) {
+            continue;
+        }
+        tBEBoltDef* def = getCharBolts1(character);
+        int n = getNumCharBolts(character);
+        cBECharProfileDB* charRecord = &cBELibrary_profileLib[profile][character];
+        for (int b = 0; b < n; b++, def++) {
+            tBEProfileBolt* bolt = isKept_14C7A0(def) ? 0 : getEntry_14AFB0(charRecord, def->id);
+            if (!bolt || !(bolt->flags & 0x10)) {
+                continue;
+            }
+            if ((hasFlag_14C7A0(def, kBoltDef_Kind100) || hasFlag_14C7A0(def, kBoltDef_Kind200)
+                 || hasFlag_14C7A0(def, kBoltDef_Kind400) || hasFlag_14C7A0(def, kBoltDef_Kind800)) && def->name) {
+                strBytes += strlen(def->name) + 1;  // the copy below keeps the names of these kinds
+            }
+            ADD_STRING_BYTES(def, strBytes);
+            numKept++;
+            setKept_14C7A0(def);
+        }
+    }
+#endif /* HOST */
+    for (id = 0; id < 10; id++) {
+        cBECharProfileDB* charRecord = (cBECharProfileDB*)&D_004BA348 + id;
+        tBEBoltDef* def = getCharBolts1(id);
+        int n = getNumCharBolts(id);
+        int j;
+        for (j = 0; j < n; j++, def++) {
+            if (isKept_14C7A0(def)) {
+                continue;
+            }
+            if (!(getEntry_14AFB0(charRecord, def->id)->flags & 0x10)) {
+                continue;
+            }
+            ADD_STRING_BYTES(def, strBytes);
+            numKept++;
+            setKept_14C7A0(def);
+        }
+    }
+    for (cheatId = 10; cheatId < kCHEATCHAR_NUM; cheatId++) {
+        tBEBoltDef* def = getCharBolts1(cheatId);
+        int n = getNumCharBolts(cheatId);
+        int j;
+        for (j = 0; j < n; j++, def++) {
+            if (isKept_14C7A0(def)) {
+                continue;
+            }
+            ADD_STRING_BYTES(def, strBytes);
+            numKept++;
+            setKept_14C7A0(def);
+        }
+    }
+    // One block: the kept definitions, the pairs, the strings.
+    tBEBoltDef* out = (tBEBoltDef*)new ("Game Bolts", 0, 0)
+        char[numKept * sizeof(tBEBoltDef) + strBytes + numPairs * sizeof(tBEBoltPair)];
+    char* pairs = (char*)(out + numKept);
+    char* strings = pairs + numPairs * sizeof(tBEBoltPair);
+    char* buf = strings;
+    numOut = 0;
+    tBEBoltDef* def = mpCharBolts;
+    for (j = 0; j < mTotalNumCharBolts; j++, def++) {
+        if (!isKept_14C7A0(def)) {
+            continue;
+        }
+        out[numOut] = *def;
+        clearKept_14C7A0(&out[numOut]);
+        if (hasFlag_14C7A0(def, kBoltDef_Kind100) || hasFlag_14C7A0(def, kBoltDef_Kind200)
+            || hasFlag_14C7A0(def, kBoltDef_Kind400) || hasFlag_14C7A0(def, kBoltDef_Kind800)) {
+            if (def->name) {
+                strcpy(buf, def->name);
+                out[numOut].name = buf;
+                buf += strlen(def->name) + 1;
+            }
+        } else {
+            out[numOut].name = 0;
+        }
+        int lod;
+        for (lod = 0; lod < 4; lod++) {
+            if (def->lodPartNames[lod]) {
+                strcpy(buf, def->lodPartNames[lod]);
+                out[numOut].lodPartNames[lod] = buf;
+                buf += strlen(def->lodPartNames[lod]) + 1;
+            }
+        }
+        if (def->modelFileName) {
+            strcpy(buf, def->modelFileName);
+            out[numOut].modelFileName = buf;
+            buf += strlen(def->modelFileName) + 1;
+        }
+        if (def->modelPartFile) {
+            strcpy(buf, def->modelPartFile);
+            out[numOut].modelPartFile = buf;
+            buf += strlen(def->modelPartFile) + 1;
+        }
+        out[numOut].pictureName = 0;
+        numOut++;
+    }
+    if (numPairs > 0) {
+        MEM_copy(pairs, mpCharPairs, mTotalNumCharPairs * sizeof(tBEBoltPair));
+    }
+    freeData();
+    mpBoltsFile = (char*)out;
+    mpCharBolts = out;
+    mTotalNumCharBolts = numKept;
+    mpStringPool = strings;
+    mpCharPairs = (tBEBoltPair*)pairs;
+    mTotalNumCharPairs = numPairs;
+}
+#undef ADD_STRING_BYTES
+#endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/belibrary", cBEBoltDB_refreshVisibleBolts);

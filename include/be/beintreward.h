@@ -95,7 +95,7 @@ struct cBERewardInterface : public cBEInterface {
     int mLastEventMedal;             // 0x014 [O] eBEMedalID (On Tour 0x00C); [U] cBERewardInterface_calculateUserTrackMedalRewards stores the event's medal;
                                      //       clearUserAwards sets -1 (no medal, as in isBetterMedal); compared with
                                      //       0..3 by cOVState_RACE_FINISHOV_onCreateScreen/cOVState_BASSSP_QUAL_FINISHOV_onCreateScreen, ==0 by cSSXAudio_SpeakPAResult, read by
-                                     //       cOVState_REWARDS_checkRewardList (asm)
+                                     //       cOVState_REWARDS_checkRewardList
 
     // Methods bound to their retail symbols by asm labels.
     void awardUser(int profile, int iCharacterID, int bit) __asm__("cBERewardInterface_awardUser");

@@ -675,7 +675,7 @@ PC_HOOK_DECL(track_models_render, (struct cGame* game, int view));
  * it leaves *record as it was. */
 PC_HOOK_DECL(look_profile, (int profileIndex, int characterId, void** record));
 /* Round N9 (pc/net/race.cpp; docs/online/SESSION.md section 24): bolt_db_keep (func_0014C7A0, the race load's cut of
- * the bolt database, host/drafts: it keeps the items of players 0 and 1's characters and the computers' shown ones)
+ * the bolt database: it keeps the items of players 0 and 1's characters and the computers' shown ones)
  * lists more character records whose shown items it keeps: an online race's humans (profile << 8 | character, at
  * most @p max, *count of them). Offline it lists none. */
 PC_HOOK_DECL(bolt_db_keep, (int* records, int max, int* count));
@@ -1017,7 +1017,7 @@ PC_HOOK_DECL(career_missions_done, (int profile, int character, int peak, int* c
 PC_HOOK_DECL(career_medal_item, (int profile, int character, int mode, int location, int award, int golds));
 /* Round K16 (pc/ctm/coophud.cpp): the awards an online career's event gave. career_rewards
  * (cOVStateManager_gotoOverlay, the event's end, its overlay chosen): *@p state the awards' list when this machine's
- * rider was given anything, else the results. career_rewards_list (host/drafts' cOVState_REWARDS_checkRewardList): the
+ * rider was given anything, else the results. career_rewards_list (cOVState_REWARDS::checkRewardList): the
  * list's log, cash, medal and rider are this machine's rider's (a co-op partner's are not the game's globals'). */
 PC_HOOK_DECL(career_rewards, (int kind, int heat, int* state));
 PC_HOOK_DECL(career_rewards_list, (void** log, int* cash, int* medal, int* rider));

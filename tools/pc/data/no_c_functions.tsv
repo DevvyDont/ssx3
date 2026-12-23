@@ -19,7 +19,6 @@ HUFF_analysis	seg/seg_1C9348	3068
 func_00374D00	render/particle	2956
 func_003AF7F0	ealib/seg_2AEDC0	2892
 __sti__all_in_one_be_cpp	be/bedbreward	2772
-func_0014C7A0	be/belibrary	2244
 cPS2GraphicsMan_Init	render/particle	2084
 func_003D41A8	ealib/seg_2B4578	1776
 cPS2GraphicsMan_GetTexel	render/particle	1704
@@ -28,14 +27,11 @@ cPS2GraphicsMan_RenderIndexedTriList	render/particle	1676
 func_003905E8	render/lightman	1592
 func_0036A428	render/graphicsman	1592
 cMCOverlayManager_SetState	movie/movieplayer	1592
-func_002204A0	fe/all_in_one_fe	1580
 func_003CB540	ealib/seg_2B4578	1508
 func_0030ECD8	animation/animmodel	1496
 func_003C38E0	ealib/seg_2B4578	1476
 func_0041AF88	seg/seg_316FB8	1440
-func_0028D988	sound/bankmanager	1384
 cPS2LensFxMan_sampleZBuffer	visualfx/lensfx	1368
-cOVState_REWARDS_checkRewardList	fe/ovstatepause	1360
 cRollerModifier_update	object/railmodifier	1336
 func_00386128	render/particle	1196
 func_0036B158	render/graphicsman	1168
@@ -54,7 +50,6 @@ func_003D2350	ealib/seg_2B4578	668
 func_003E4648	ealib/seg_2DCAE8	656
 func_00403E00	seg/seg_2FE810	592
 func_00389308	render/particle	536
-cMultiSplineModifier_updateIntersectInfo	object/splinemodifier	536
 func_003E3758	ealib/seg_2DCAE8	528
 func_003FF708	seg/seg_2FE810	484
 func_002EB938	visualfx/boardtrailfx	468

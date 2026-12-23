@@ -1645,7 +1645,143 @@ bool cSSXAudio::IsMusicRadioMode()
 }
 #endif
 
+//100%
 INCLUDE_ASM("sound/bankmanager", func_0028D988);
+#ifdef SKIP_ASM
+#include "worldpainter/worldpainterquery.h"
+extern "C" cSSXAudio* cAudioInterface_bxAudio();
+extern "C" int cSSXAudio_IsPeakChallengeEvent(void* self);
+
+/**
+ * Handles the music trigger of the world-painter region a rider is in.
+ *
+ * The trigger's Type() picks the action, its Value() is the music state or event:
+ *   -1  releases the rider's music event when the last trigger started or ended one (types 1, 2), and re-arms the
+ *       triggers (mMusicTriggerReady);
+ *    0  for the focus rider only, sets the music state: 0 starts the location's music (or, with a song playing, sets
+ *       state 0), 11 / 13 / 18 change the state once (SetLastMusicState) and may switch songs, 14 to 17 queue the DJ's
+ *       line for that part of the location, 42 is sent as a music event, anything else is set as it is;
+ *    1  starts the rider music event Value(), 2 ends it.
+ * Remembers the trigger's type and value, unless type -1 released nothing. Called by cSSXAudio_UpdateAudioWorldPainter.
+ *
+ * @param rider  the rider in the region
+ * @param trigger  the region's music trigger, or null (nothing happens)
+ */
+// FAKEMATCH: `music` is set to `this` twice and never read: the second, redundant set keeps the first one, so the
+// cMusicSys address is computed before the mSongPlaying test as in retail; plain form 99.48%.
+// Byte-identical and behaves like the plain form; replace it when an honest spelling matches.
+void cSSXAudio::func_0028D988(cRider* rider, tWPInGameData* trigger)
+{
+    if (trigger == 0) {
+        return;
+    }
+    int remember = 1;
+    switch (trigger->Type()) {
+    case -1:
+        if (mLastMusicTriggerType == 1 || mLastMusicTriggerType == 2) {
+            remember = cAudioInterface_bxAudio()->ReleaseRiderMusicEvent(rider);
+        }
+        mMusicTriggerReady = 1;
+        break;
+    case 0: {
+        if (rider != GetFocusRider(-1)) {
+            return;
+        }
+        int state = trigger->Value();
+        if (state == 0) {
+            cMusicSys* music = this;
+            if (mSongPlaying == 0) {
+                StartLocationMusic(0, 0, -1, 0);
+            } else {
+                music = this;
+                SetMusicState(0);
+            }
+        } else if (state == 11) {
+            if (!cSSXAudio_IsPeakChallengeEvent(this)) {
+                if (mMusicTriggerReady != 0 && SetLastMusicState(11)) {
+                    SetMusicState(11);
+                    int force = 0; // PostMusicRequest's mData2: ask even while the old song still plays
+                    if (mDJSpeech != 0) {
+                        force = 1;
+                    }
+                    static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                            2000, (tMonitorCallback)&cSSXAudio::PostMusicRequest, 0, 0, force, 0, 0);
+                    if (mLastMusicTriggerType != trigger->Type() || mLastMusicTriggerValue != trigger->Value()) {
+                        if (mPeakIntroDone == 0) {
+                            static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                                    1500, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 0, 0, 0,
+                                    0);
+                        } else {
+                            static_cast<cBankMonitor*>(this)->MONITOR_Create(
+                                    1500, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 1, 0, 0,
+                                    0);
+                        }
+                    }
+                    mMusicTriggerReady = 0;
+                }
+            } else if (mMusicTriggerReady != 0) {
+                if (SetLastMusicState(11)) {
+                    if (mLastMusicTriggerType != trigger->Type() || mLastMusicTriggerValue != trigger->Value()) {
+                        SwitchToNextSong(0);
+                    }
+                    mMusicTriggerReady = 0;
+                }
+            }
+        } else if (state == 13) {
+            if (SetLastMusicState(13)) {
+                if ((mLastMusicTriggerType != trigger->Type() || mLastMusicTriggerValue != trigger->Value())
+                    && !cSSXAudio_IsPeakChallengeEvent(this)) {
+                    mPendingBetweenEventsLine2 = 1;
+                }
+                SetMusicState(13);
+            }
+        } else if (state == 14 || state == 15) {
+            if (SetLastMusicState(state)
+                && (mLastMusicTriggerType != trigger->Type() || mLastMusicTriggerValue != trigger->Value())
+                && !cSSXAudio_IsPeakChallengeEvent(this)) {
+                mPendingLocationPart = state;
+                mPendingLocationPartLine = 1;
+                mPendingLine8422 = 1;
+            }
+        } else if (state == 16 || state == 17) {
+            if (SetLastMusicState(state)
+                && (mLastMusicTriggerType != trigger->Type() || mLastMusicTriggerValue != trigger->Value())
+                && !cSSXAudio_IsPeakChallengeEvent(this)) {
+                mPendingLocationPart = state;
+                mPendingLocationPartLine = 1;
+                mPendingLine8422 = 1;
+            }
+        } else if (state == 18) {
+            if (IsFreeride() && !cSSXAudio_IsPeakChallengeEvent(this) && mMusicTriggerReady != 0) {
+                if (SetLastMusicState(18)) {
+                    if (mLastMusicTriggerType != trigger->Type() || mLastMusicTriggerValue != trigger->Value()) {
+                        SwitchToNextSong(0);
+                    }
+                    mMusicTriggerReady = 0;
+                }
+            }
+        } else if (state == 42) {
+            if (mLastMusicTriggerType != trigger->Type() || mLastMusicTriggerValue != trigger->Value()) {
+                SendMusicEvent(42);
+            }
+        } else {
+            SetMusicState(state);
+        }
+        break;
+    }
+    case 1:
+        StartRiderMusicEvent(trigger->Value(), rider);
+        break;
+    case 2:
+        EndRiderMusicEvent(trigger->Value(), rider);
+        break;
+    }
+    if (remember) {
+        mLastMusicTriggerType = trigger->Type();
+        mLastMusicTriggerValue = trigger->Value();
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_SetLastMusicState);

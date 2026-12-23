@@ -2512,7 +2512,164 @@ extern "C" void cOVStateHUD1P_renderSpeed(cOVStateHUD1P* self, char* obj, cRider
 }
 #endif
 
+//100%
 INCLUDE_ASM("fe/all_in_one_fe", func_002204A0);
+#ifdef SKIP_ASM
+// The song lines' colours (tARGB; the static initializer __sti__all_in_one_fe_cpp fills them).
+extern tARGB D_004C86A8_04A0 __asm__("D_004C86A8"); // the first line
+extern tARGB D_004C86C8_04A0 __asm__("D_004C86C8"); // the lines up to mBigRadioTextLineSongIndexMax
+extern tARGB D_004C86E8_04A0 __asm__("D_004C86E8"); // the lines after it
+
+// Sets the draw layer (bits 5-9 of the current draw state's third word).
+static inline void setDrawLayer_04A0(int layer)
+{
+    int* w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
+    *w = (*w & ~0x3E0) | ((layer << 5) & 0x3E0);
+}
+
+/**
+ * Draws the "big radio": the panel that shows the playing song's lines.
+ *
+ * Element 60 of @p defs gives the panel's position, scale, colour, alignment and layer; its size is mBigRadioBkgdSize,
+ * and heights are scaled by the TV format's y scale. While mBigRadioBkgdAnimFrame is below 1 the panel slides in, from
+ * the left (@p slideX) or from below. The panel is three quads (textures 20-22 of mpGenTexElem: a 42 wide left end,
+ * the middle, a 14 wide right end). The mBigRadioTextLinesNum lines of mBigRadioText follow, two layers up, the
+ * first in the HUD font and the rest in the FE font at 0.75 of its size, each in its colour with
+ * mBigRadioTextAnimFrame as its fade and aligned left, right or centred by the element's pivotX. The fonts' shadow
+ * offset is 0 meanwhile and (2, 2) after.
+ *
+ * @param defs  the HUD element table
+ * @param slideX  nonzero: the panel slides in from the left, else from below
+ */
+void cOVStateHUD1P::func_002204A0(tHUDDef* defs, int slideX)
+{
+    t2Vector one;
+    tARGB colour;
+    t2Vector elemPos;
+    t2Vector scale;
+    t2Vector size;
+    t2Vector pos;
+    float yScale = 1.0f / GrMan->GetTVDisplayFormat()->mfTVYScale;
+    one.x = 1.0f;
+    one.y = 1.0f;
+    defs[60].getPos(&elemPos);
+    defs[60].getScale(&scale);
+    scale.y *= yScale;
+    signed char align = defs[60].pivotX;
+    signed char layer = defs[60].layer;
+    size = *(t2Vector*)mBigRadioBkgdSize;
+    size.y *= yScale;
+    calcElemPos((float*)&pos, (float*)&elemPos, (float*)&size, (float*)&one, align, (signed char)defs[60].pivotY, 0);
+    float frame = mBigRadioBkgdAnimFrame;
+    if (frame < 1.0f) {
+        float slide = 1.0f - frame;
+        slide *= slide;
+        if (slideX) {
+            pos.x -= slide * (pos.x + 30.0f + size.x);
+        } else {
+            pos.y += slide * (510.0f - pos.y);
+        }
+    }
+    defs[60].getColour(colour);
+    {
+        tBxVertex verts[4];
+        int i;
+        for (i = 0; i < 4; i++) {
+            verts[i].a = 0x80;
+            verts[i].r = 0x80;
+            verts[i].g = 0x80;
+            verts[i].b = 0x80;
+            verts[i].one = 1.0f;
+        }
+        float widths[3] = { 42.0f, size.x - 56.0f, 14.0f };
+        float y1 = pos.y + size.y;
+        t2Vector quadPos = pos;
+        setDrawLayer_04A0(layer);
+        int j;
+        for (j = 0; j < 3; j++) {
+            const float& width = widths[j];
+            cTextureElement* elem = mpGenTexElem[20 + j];
+            t4Vector corner;
+            float x0 = quadPos.x;
+            float x1 = x0 + width;
+            corner.x = x0;
+            corner.y = quadPos.y;
+            corner.z = 0.0f;
+            corner.w = 1.0f;
+            verts[0].p = corner;
+            corner.x = x1;
+            corner.y = quadPos.y;
+            corner.z = 0.0f;
+            corner.w = 1.0f;
+            verts[1].p = corner;
+            corner.x = x0;
+            corner.y = y1;
+            corner.z = 0.0f;
+            corner.w = 1.0f;
+            verts[2].p = corner;
+            corner.x = x1;
+            corner.y = y1;
+            corner.z = 0.0f;
+            corner.w = 1.0f;
+            verts[3].p = corner;
+            verts[0].u = elem->mLeft;
+            verts[0].v = elem->mTop;
+            verts[1].u = elem->mRight;
+            verts[1].v = elem->mTop;
+            verts[2].u = elem->mLeft;
+            verts[2].v = elem->mBottom;
+            verts[3].u = elem->mRight;
+            verts[3].v = elem->mBottom;
+            int texId = elem->mSourceShape;
+            *GrMan->m_pCurrentDrawState->m_textureState.m_texid = texId;
+            GrMan->RenderTriStrip(4, verts, 0);
+            quadPos.x = x1;
+        }
+    }
+    t2Vector shadow;
+    t2Vector feScale;
+    shadow.x = 0.0f;
+    shadow.y = 0.0f;
+    cFont* hudFont = mpHUDFont;
+    hudFont->Scale.x = hudFont->BaseScale.x * scale.x;
+    hudFont->Scale.y = hudFont->BaseScale.y * scale.y;
+    feScale.x = scale.x * 0.7500171661376953f;
+    feScale.y = scale.y * 0.7500171661376953f;
+    cFont* feFont = mpFEFont;
+    feFont->Scale.x = feFont->BaseScale.x * feScale.x;
+    feFont->Scale.y = feFont->BaseScale.y * feScale.y;
+    mpHUDFont->ShadowOffset = shadow;
+    mpFEFont->ShadowOffset = shadow;
+    setDrawLayer_04A0(layer + 2);
+    pos.y += 14.00235652923584f;
+    int line;
+    for (line = 0; line < mBigRadioTextLinesNum; line++) {
+        cFont* font = mpFEFont;
+        if (mBigRadioTextLineSongIndexMax < line) {
+            colour = D_004C86E8_04A0;
+        } else if (line == 0) {
+            font = mpHUDFont;
+            colour = D_004C86A8_04A0;
+        } else {
+            colour = D_004C86C8_04A0;
+        }
+        colour.A *= mBigRadioTextAnimFrame;
+        font->Color = colour;
+        if (align < 0) {
+            cFont_text(font, pos.x + 20.0f, pos.y, mBigRadioText[line].text);
+        } else if (align > 0) {
+            cFont_text(font, pos.x - 20.0f - mBigRadioText[line].width, pos.y, mBigRadioText[line].text);
+        } else {
+            cFont_text(font, pos.x + (size.x - mBigRadioText[line].width) * 0.5f, pos.y, mBigRadioText[line].text);
+        }
+        pos.y += mBigRadioText[line].height * yScale;
+    }
+    feScale.x = 2.0f;
+    feScale.y = 2.0f;
+    mpHUDFont->ShadowOffset = feScale;
+    mpFEFont->ShadowOffset = feScale;
+}
+#endif
 
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderNISSkipMessage);

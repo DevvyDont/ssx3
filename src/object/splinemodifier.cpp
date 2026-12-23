@@ -1284,7 +1284,60 @@ void* cMultiSplineModifier::updateNodes()
 }
 #endif
 
+//100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_updateIntersectInfo);
+#ifdef SKIP_ASM
+/**
+ * Adds a car's motion to an intersect info: the velocity at the hit point and the angular velocity.
+ *
+ * Finds the car the hit instance belongs to (NodeInst) and does nothing when there is none. The rest is
+ * cSplineModifier::updateIntersectInfo with the car's tMultiNode: the linear part is the normalised Dir times Velocity;
+ * the angular rate (from Dir, DDir, X2 and Y2, left 0 when |Dir.x| <= 1e-5) is scaled by Velocity and turned into world
+ * space by the car's instance transform. Ivel gets the linear part plus (Ipos - Pos) x angvel, Iangvel gets angvel.
+ *
+ * @param intInfo  the intersect info to update (Inst: the instance hit; Ipos; Ivel and Iangvel are added to)
+ */
+void cMultiSplineModifier::updateIntersectInfo(tIntersectInfo& intInfo)
+{
+    int nodeNum;
+    // NOTE: the search returns when it runs out, and the count is tested again after it, as retail's branches show (the
+    // state pointer is set between the two tests).
+    for (nodeNum = 0;; nodeNum++) {
+        if (nodeNum >= NumModels) {
+            return;
+        }
+        if (NodeInst[nodeNum] == intInfo.Inst) {
+            break;
+        }
+    }
+    cMultiSplineModifierState* state = (cMultiSplineModifierState*)&NumModels; // the state part (+0x4)
+    if (nodeNum < NumModels) {
+        tMultiNode* node = &Nodes[nodeNum];
+        float dhdl = 0.0f;
+        float dpdl = dhdl;
+        float dirX = node->Dir.x;
+        if (9.999999747378752e-06f < AbsF(dirX)) {
+            float ddirY = node->DDir.y;
+            float ddirX = node->DDir.x;
+            float x2 = node->X2;
+            float sum = x2 + node->Y2;
+            dpdl = -x2 / sum;
+            dpdl *= ddirY / dirX - node->Dir.y * ddirX / x2;
+            dhdl = (1.0f / SqrtF(sum)) * (node->DDir.z - node->Dir.z * (ddirX + ddirY) / sum);
+        }
+        t4Vector vel = Vec4Scale(Vec4Normalize(node->Dir), state->Velocity);
+        t4Vector angvel;
+        angvel.x = 0.0f;
+        angvel.z = dpdl * Velocity;
+        angvel.y = dhdl * Velocity;
+        angvel.w = 0.0f;
+        angvel = Mat4MulVec((const t4Matrix*)&NodeInst[nodeNum]->m_fmTransform, angvel);
+        t4Vector r = Vec4Sub(intInfo.Ipos, node->Pos);
+        Vec4AddInPlace(intInfo.Ivel, Vec4Add(vel, Vec3Cross(r, angvel)));
+        Vec4AddInPlace(intInfo.Iangvel, angvel);
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_render);

@@ -767,7 +767,7 @@ extern "C" void PcHook_career_rewards(int kind, int heat, int* state)
             ? "the awards' list first" : "the results");
 }
 
-/** career_rewards_list (cOVState_REWARDS_checkRewardList, host/drafts; pc_hook.h): the list is this rider's. */
+/** career_rewards_list (cOVState_REWARDS::checkRewardList; pc_hook.h): the list is this rider's. */
 extern "C" void PcHook_career_rewards_list(void** log, int* cash, int* medal, int* rider)
 {
     int c, m, r;

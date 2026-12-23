@@ -3451,7 +3451,188 @@ int cOVState_REWARDS::onWidgetMenu(cUIMenu* id, unsigned int event, unsigned int
 }
 #endif
 
+//100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_checkRewardList);
+#ifdef SKIP_ASM
+#include "be/beintreward.h"
+#include "be/beuserawards.h"
+#include "be/berewarddb.h"
+#include "be/bedbbolt.h"
+#include "be/bedbprofile.h"
+int cBELibrary_getRiderIndex(int i);
+int cBELibrary_getCharacterID(int i);
+extern "C" void* cBEBoltInterface_getBoltDB_F7B8() __asm__("cBEBoltInterface_getBoltDB__FPv");
+extern "C" unsigned short* getDollarString(int cash);
+extern "C" void strcpy1(unsigned short* dst, unsigned short* src);
+extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, ...);
+extern "C" void usprintf(unsigned short* dst, const char* fmt, ...);
+// The unit declares sprintf2 with a UTF-16 format; it takes an ASCII one ([O] sprintf(unsigned short*, const char*)).
+extern void sprintf2_F7B8(unsigned short* dst, const char* fmt, ...) __asm__("sprintf2");
+extern "C" void* memset(void* p, int c, int n);
+extern char str_empty_e[];
+extern char* D_00441CE8[];  // the award types' heading string names, by type
+extern char* D_00441C68[];  // the 32 award categories' string names
+
+// The localized string of a string name (SSXApp->FELocale's getStringByHash, slot 4).
+#if RETAIL_VTABLES
+struct sVE_F7B8 {
+    short delta;
+    short index;
+    unsigned short* (*fn)(void*, int);
+};
+// NOTE: a macro, not an inline function: retail evaluates the name after it has loaded the locale and its slot.
+#define LOCALIZE_F7B8(name)                                                \
+    ({                                                                     \
+        cFELocale* locale = SSXApp->FELocale;                              \
+        sVE_F7B8* vt = (sVE_F7B8*)VPTR_OF(cUILocaleInterface, locale);     \
+        void* self = vthis(locale, vt[4]);                                 \
+        vt[4].fn(self, GetHashValue32(name));                              \
+    })
+#else
+#define LOCALIZE_F7B8(name) SSXApp->FELocale->getStringByHash(GetHashValue32(name))
+#endif /* RETAIL_VTABLES */
+
+/**
+ * Writes one row of the reward list into @p pText, or counts the rows.
+ *
+ * The rows, in order: the cash of the last event ("kT_CMNCashEarnedNum"), then for each of the 32 award categories
+ * that gave something a heading and its awards: by type 0-7 the set bits of the award's mask (a type heading and the
+ * reward's name; type 2, the peak passes, only the name), type 8 the cheat character, type 9 the bolt the character
+ * got (board graphic or accessory, bolt flag 0x800). Categories 17-19 are headed "kT_REWPlatEarned" after a platinum
+ * medal (mLastEventMedal 0).
+ *
+ * @param pText  receives the row's text (empty past the last row); not used when counting
+ * @param index  the row, or -1 to store the number of rows in mItemSize
+ */
+void cOVState_REWARDS::checkRewardList(unsigned short* pText, int index)
+{
+    cBERewardInterface* rewards = (cBERewardInterface*)cBE_getInterface_Fv(cBE_getBE(), 0xD);
+    cBEUserAwards* awards = (cBEUserAwards*)rewards->getUserAwards();
+    cBERewardDB* rewardDB = cBERewardInterface::getDB();
+    int heading = 0;        // the row of the current category's heading
+    int row = 0;
+    int wanted = index + 1;
+    int bitIndex[10];
+    unsigned short text[100];
+    unsigned short name[100];
+    unsigned short format[100];
+#ifdef HOST
+    int cash = rewards->mLastEventCashReward, hostMedal = rewards->mLastEventMedal, rider = 0;
+    PC_HOOK(career_rewards_list, (void**)&awards, &cash, &hostMedal, &rider); // PC: an online career (pc/ctm)
+#else
+#define cash rewards->mLastEventCashReward
+#define rider 0
+#endif /* HOST */
+    if (awards->getTotalNumAwards() != 0 || cash != 0) {
+        memset(bitIndex, 0, sizeof(bitIndex));
+        if (cash != 0) {
+            row++;
+            heading++;
+            if (wanted == row) {
+                strcpy1(text, LOCALIZE_F7B8("kT_CMNCashEarnedNum"));
+                sprintf1(pText, text, getDollarString(cash));
+                return;
+            }
+        }
+        for (int category = 0; category < 32; category++) {
+            row++;
+            heading++;
+            for (int type = 0; type < 10; type++) {
+                int nAwards = awards->getNumAwards(category, type);
+                if (type == 8) {
+                    if (nAwards >= 10) {    // a cheat character's id
+                        row++;
+                        if (wanted == row) {
+                            strcpy1(text, LOCALIZE_F7B8(D_00441CE8[type]));
+                            sprintf1(name, text, rewardDB->getRewardName(type, nAwards - 10));
+                            sprintf2_F7B8(pText, "      %s", name);
+                            return;
+                        }
+                    }
+                } else if (type == 9) {
+                    if (nAwards > 0) {
+                        row++;
+                        if (wanted == row) {
+                            int characterId = cBELibrary_getCharacterID(cBELibrary_getRiderIndex(rider));
+                            int boltId = awards->mAwards.iCharBoltID;
+                            cBEBoltDB* boltDB = (cBEBoltDB*)cBEBoltInterface_getBoltDB_F7B8();
+                            int boltIndex = boltDB->findBoltIndex(characterId, boltId);
+                            tBEBoltDef* bolt;
+                            if (boltIndex < 0) {
+                                bolt = 0;
+                            } else {
+                                bolt = &boltDB->mpCharBolts[boltIndex];
+                            }
+                            if (bolt->flags & 0x800) {
+                                strcpy1(format, LOCALIZE_F7B8("kT_REWBoardGraphic"));
+                            } else {
+                                strcpy1(format, LOCALIZE_F7B8("kT_REWAccessory"));
+                            }
+                            usprintf(text, "      %s", format);
+                            sprintf1(pText, text, bolt->name);
+                            return;
+                        }
+                    }
+                } else if (nAwards > 0) {
+                    unsigned char* pBits = (unsigned char*)awards->getAwardBits(type);
+                    while (nAwards > 0) {
+                        if (awards->isBitSet(bitIndex[type], pBits)) {
+                            nAwards--;
+                            row++;
+                            if (wanted == row) {
+                                if (type != 2) {
+                                    strcpy1(name, LOCALIZE_F7B8(D_00441CE8[type]));
+                                    usprintf(text, "      %s", name);
+                                    sprintf1(pText, text, rewardDB->getRewardName(type, bitIndex[type]));
+                                } else {
+                                    sprintf2_F7B8(pText, "      %s",
+                                                  LOCALIZE_F7B8((char*)rewardDB->getRewardName(type, bitIndex[type])));
+                                }
+                                return;
+                            }
+                        }
+                        bitIndex[type]++;
+                    }
+                }
+            }
+            if (heading != row) {
+                if (heading == wanted) {
+                    const char* kpFormatStr = "%s";
+                    int medal = -1;
+#ifdef HOST
+                    medal = hostMedal;
+#else
+                    cBERewardInterface* pRewardInt = (cBERewardInterface*)cBE_getInterface_Fv(cBE_getBE(), 0xD);
+                    if (pRewardInt) {
+                        medal = pRewardInt->mLastEventMedal;
+                    }
+#endif /* HOST */
+                    if ((unsigned)(category - 17) < 3 && medal == 0) {
+                        sprintf2_F7B8(pText, kpFormatStr, LOCALIZE_F7B8("kT_REWPlatEarned"));
+                        return;
+                    }
+                    sprintf2_F7B8(pText, kpFormatStr, LOCALIZE_F7B8(D_00441C68[category]));
+                    return;
+                }
+                heading = row;
+            } else {
+                heading--;
+                row = heading;
+            }
+        }
+    }
+    if (index == -1) {
+        mItemSize = heading;
+    } else {
+        sprintf2_F7B8(pText, str_empty_e);
+    }
+#ifndef HOST
+#undef cash
+#undef rider
+#endif /* HOST */
+}
+#undef LOCALIZE_F7B8
+#endif
 
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_updateMenu);

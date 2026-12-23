@@ -71,7 +71,7 @@
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's (as race.cpp)
 extern "C" int atoi(const char* s);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void func_0028D988(void* self, void* rider, const void* obj);  // host/drafts (the music triggers)
+extern "C" void func_0028D988(void* self, void* rider, const void* obj);  // the music triggers
 
 namespace {
 
