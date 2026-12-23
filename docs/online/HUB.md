@@ -6141,7 +6141,9 @@ Behind the CTM switch, except 91.3.
   name), and the finish banner keeps its time on the last frame before the next heat (third patch: coophud.cpp
   `PcCtmCoopResultsRows`, event.cpp `PcHook_career_coop_total`; the spectated rider's was round CF's).
 - **A Freestyle event ridden alone** ranks six, of whom three are there (the others are simulated): the hub's page lists
-  all six with their points, as the game's list does ("2 of 6"; it said `2 of 3`).
+  all six with their points, as the game's list does ("2 of 6"; it said `2 of 3`). In co-op the duo's place is of six
+  too (a lost final said `6 of 2`). At 4:3 a long course name no longer leaves the panel, here and on the loading screen
+  (`PcHubUiFitWord`).
 - **No podium without a medal** in a career, as offline: a missed run and a lost final celebrated.
 - **The duel's finish banner** wore the partner's medal on both screens (the winner's a silver).
 - **Two riders start side by side:** on a course's gate the second one stands 3 m from the first (1.5 m: the gate's own

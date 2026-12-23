@@ -1634,6 +1634,9 @@ proves the trusted pipeline end to end; co-op builds on it.
   - **Who still reads the cleared tables** (looked for in every reader of `uiFinalScores`, `iRanking`, `iCharRank`): a next
     heat's set-up clears them while the finish scene stands for one more frame, and the final standings list two riders
     of a one-rider event. Both fixed. The heat score columns of the offline pre-heat screens are not shown online.
+  - **A client's commit at the server's goodbye is a prediction:** a client that hears it before the boundary's frame has
+    run 3 to 8 ticks past the server's last commit. Once in 42 its career had changed in them (every state hash
+    agreed). Nothing is stored from it; ctm_session.py's K18 check leaves such commits out now.
   - **A dead server:** a client in a race reads nothing from the hub (no page pumps it), so it could not know. While its link
     is lost it pumps the back end alone (`PcHubListen`, four times a second); a session parked without this player away,
     a newer segment, or `race.results` for the race it rides ends the client's session at once. A player's own lost link
