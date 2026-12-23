@@ -31,6 +31,12 @@ FORMATTERS = {
     'cInputMapParser_error': (1, 1, False), 'DEBUG_trace': (0, 1, False), 'BuddyApi_debugPrintf': (1, 1, False),
     'sscanf': (1, 1, True),
 }
+# the same formatters called as methods (`font->textf(x, y, fmt, ..)`): no object among the arguments
+METHODS = {'textf': 'cFont_textf', 'centertextf': 'cFont_centertextf', 'righttextf': 'cFont_righttextf',
+           'printf': 'cBXString_printf', 'error': 'cInputMapParser_error'}
+METHOD_CALL = re.compile(r'(->|\.|(?<![\w.>:~]))\s*(' + '|'.join(METHODS) + r')\s*\(')
+METHOD_HOME = re.compile(r'^\w[^\n;]*\b(cFont\w*|cBXString|cInputMapParser)::~?\w+\s*\([^;{]*\)[^;{]*\{|^\w[^\n;=]*\)\s*\{',
+                         re.M)
 DECL_PREV = re.compile(r'(?:\b(?:void|int|char|short|long|unsigned|signed|const|float|double|size_t|extern|static|'
                        r'inline|wchar_t|u16|u8|s32|u32)\s*\**|\*)\s*$')
 
@@ -307,7 +313,16 @@ def main():
     for f in files:
         t = texts[f]
         rel = os.path.relpath(f, root)
-        for m in call.finditer(t):
+        sites = [(m, m.group(1), names[m.group(1)]) for m in call.finditer(t)]
+        for m in METHOD_CALL.finditer(t):
+            c = METHODS[m.group(2)]
+            if not m.group(1):          # a call on `this`: only inside the class itself
+                home = [h.group(1) for h in METHOD_HOME.finditer(t, max(0, t.rfind('\n}', 0, m.start())), m.start())]
+                if not home or not home[-1] or not home[-1].startswith(c.split('_')[0]):
+                    continue
+            idx, width, scanf = FORMATTERS[c]
+            sites.append((m, m.group(2), (idx - 1, width, scanf)))
+        for m, callee, spec in sorted(sites, key=lambda s: s[0].start()):
             ls = t.rfind('\n', 0, m.start()) + 1
             if t[ls:m.start()].lstrip().startswith('#'):
                 continue
@@ -319,7 +334,7 @@ def main():
             after = t[end + 1:end + 40].lstrip()
             if after.startswith('{') or after.startswith('__asm__'):
                 continue
-            idx, width, scanf = names[m.group(1)]
+            idx, width, scanf = spec
             line = t.count('\n', 0, m.start()) + 1
             if len(args) <= idx:
                 continue
@@ -328,7 +343,7 @@ def main():
             fmt, how = resolve(fexpr, t, m.start(), 0)
             if fmt is None:
                 counts['UNRESOLVED'] += 1
-                rows.append(('UNRESOLVED', rel, line, m.group(1), fexpr, '', len(args) - idx - 1, ''))
+                rows.append(('UNRESOLVED', rel, line, callee, fexpr, '', len(args) - idx - 1, ''))
                 continue
             need = count_conversions(fmt, scanf)
             have = len(args) - idx - 1
@@ -340,7 +355,7 @@ def main():
             if cls == 'SHORT' and hk >= 0 and ';' not in back[hk:] and '}' not in back[hk:]:
                 cls = 'HOOKED'      # the PS2's call, guarded: the host's hook passes the value (QUIRKS.md)
             counts[cls] += 1
-            rows.append((cls, rel, line, m.group(1), how, fmt, have, need))
+            rows.append((cls, rel, line, callee, how, fmt, have, need))
     newshort = [r for r in rows if r[0] == 'SHORT' and '%s:%d' % (r[1], r[2]) not in base]
     if a.tsv:
         with open(a.tsv, 'w') as o:
