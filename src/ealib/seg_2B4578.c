@@ -17656,7 +17656,7 @@ void MIX_playinit(int id, int fmt, int ch, int sampleData, int loopStart, int st
     ent->filterhead = 0;
     ent->pups = 0;
     ent->unk_50 = 0;
-    ent->unk_58 = 0;
+    ent->plps = 0;
     ent->phps = 0;
     ent->ptss = 0;
     initParams.bits16 = 1;

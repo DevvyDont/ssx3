@@ -638,7 +638,8 @@ struct SNDMIXVOICE {
     TIMESTRETCHSTATE* ptss;             // 0x4C [O]; [U] MIX_playinit: the 6184-byte time stretcher
     int unk_50;                         // 0x50 [R] MIX_playinit 0 (On Tour has RSFSTATE* prss here)
     void* unk_54;                       // 0x54 [U] MIX_setClipFilter: the voice's 80-byte clipping filter node (priority 0x78)
-    int unk_58;                         // 0x58 [R] MIX_playinit 0
+    LPFRCSTATE* plps;                   // 0x58 [O]; [R] MIX_playinit 0; [U] func_003C8D00 (MIX_setlowpass): the 40-byte
+                                        //      low-pass node
     HPFSTATE* phps;                     // 0x5C [O]; [R] MIX_playinit 0; [U] MIX_sethighpass: the 288-byte high-pass node
 };
 
@@ -656,7 +657,7 @@ CHECK_OFFSET(SNDMIXVOICE, pups, 0x48);
 CHECK_OFFSET(SNDMIXVOICE, ptss, 0x4C);
 CHECK_OFFSET(SNDMIXVOICE, unk_50, 0x50);
 CHECK_OFFSET(SNDMIXVOICE, unk_54, 0x54);
-CHECK_OFFSET(SNDMIXVOICE, unk_58, 0x58);
+CHECK_OFFSET(SNDMIXVOICE, plps, 0x58);
 CHECK_OFFSET(SNDMIXVOICE, phps, 0x5C);
 CHECK_SIZE(SNDMIXVOICE, 0x60);
 
