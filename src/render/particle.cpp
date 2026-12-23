@@ -8086,35 +8086,36 @@ static inline sPt1AD0 MulMat1AD0(const sMat1AD0* m, const sPt1AD0& v)
  * slot 73.
  *
  * @param n  number of vertices
- * @param vtx  the vertices (0x30 bytes each: s, t, colour r, g, b, a as ints, position)
+ * @param verts  the vertices (0x30 bytes each: s, t, colour r, g, b, a as ints, position)
  */
-extern "C" void cPS2GraphicsMan_RenderLineStrip(cPS2GraphicsMan* self, int n, sVtx1AD0* vtx)
+void cPS2GraphicsMan::RenderLineStrip(int n, const tBxVertex* verts, int)
 {
+    sVtx1AD0* vtx = (sVtx1AD0*)verts;
     sPt1AD0 prev;
     sCtx1AD0 ctx;
     int i;
     int prevCode;
 
-    if (self->mMatricesValid == 0) {
-        self->computeMatrices();
+    if (mMatricesValid == 0) {
+        computeMatrices();
     }
     prevCode = -1;
-    lineStripPacket_open(&ctx, (unsigned int*)(&self->mVifCursor));
+    lineStripPacket_open(&ctx, (unsigned int*)(&mVifCursor));
     for (i = 0; i < n; i++, vtx++) {
-        sPt1AD0 cur = MulMat1AD0((sMat1AD0*)(&self->mScreenWorld), vtx->pos);
+        sPt1AD0 cur = MulMat1AD0((sMat1AD0*)(&mScreenWorld), vtx->pos);
         int code = 0;
         cur.w = 1.0f / cur.w;
         cur.x *= cur.w;
         cur.y *= cur.w;
-        if (cur.x < self->mClipMin.x) code |= 2;
-        if (self->mClipMax.x < cur.x) code |= 1;
-        if (cur.y < self->mClipMin.y) code |= 8;
-        if (self->mClipMax.y < cur.y) code |= 4;
+        if (cur.x < mClipMin.x) code |= 2;
+        if (mClipMax.x < cur.x) code |= 1;
+        if (cur.y < mClipMin.y) code |= 8;
+        if (mClipMax.y < cur.y) code |= 4;
         if (cur.w < 0.0f) {
             code ^= 0x2F;
         } else {
-            if (cur.z > self->mClipMin.z) code |= 0x20;
-            if (cur.z < self->mClipMax.z) code |= 0x10;
+            if (cur.z > mClipMin.z) code |= 0x20;
+            if (cur.z < mClipMax.z) code |= 0x10;
         }
         if (code == 0) {
             if (prevCode == 0) {
@@ -8129,7 +8130,7 @@ extern "C" void cPS2GraphicsMan_RenderLineStrip(cPS2GraphicsMan* self, int n, sV
                 edgePoints[1] = cur;
                 edgeVerts[1] = *vtx;
                 codes[1] = code;
-                cPS2GraphicsMan_clipLineSegment(((char*)self), edgeVerts, edgePoints, codes);
+                cPS2GraphicsMan_clipLineSegment(((char*)this), edgeVerts, edgePoints, codes);
                 lineStripPacket_beginStrip((sPartGsCtx*)&ctx, (sPartGsVtx*)&edgeVerts[0], (sPartGsPos*)&edgePoints[0]);
                 lineStripPacket_addVertex((sPartGsCtx*)&ctx, (sPartGsVtx*)vtx, (sPartGsPos*)&cur);
             } else {
@@ -8145,7 +8146,7 @@ extern "C" void cPS2GraphicsMan_RenderLineStrip(cPS2GraphicsMan* self, int n, sV
             edgePoints[1] = cur;
             edgeVerts[1] = *vtx;
             codes[1] = code;
-            cPS2GraphicsMan_clipLineSegment(((char*)self), edgeVerts, edgePoints, codes);
+            cPS2GraphicsMan_clipLineSegment(((char*)this), edgeVerts, edgePoints, codes);
             lineStripPacket_addVertex((sPartGsCtx*)&ctx, (sPartGsVtx*)&edgeVerts[1], (sPartGsPos*)&edgePoints[1]);
         } else if ((prevCode & code) == 0) {
             sVtx1AD0 edgeVerts[2];
@@ -8157,7 +8158,7 @@ extern "C" void cPS2GraphicsMan_RenderLineStrip(cPS2GraphicsMan* self, int n, sV
             edgePoints[1] = cur;
             edgeVerts[1] = *vtx;
             codes[1] = code;
-            if (cPS2GraphicsMan_clipLineSegment(((char*)self), edgeVerts, edgePoints, codes)) {
+            if (cPS2GraphicsMan_clipLineSegment(((char*)this), edgeVerts, edgePoints, codes)) {
                 lineStripPacket_beginStrip((sPartGsCtx*)&ctx, (sPartGsVtx*)&edgeVerts[0], (sPartGsPos*)&edgePoints[0]);
                 lineStripPacket_addVertex((sPartGsCtx*)&ctx, (sPartGsVtx*)&edgeVerts[1], (sPartGsPos*)&edgePoints[1]);
             }

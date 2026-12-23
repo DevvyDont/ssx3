@@ -205,12 +205,11 @@ static inline void setMode(cUIState* state, int mode) { state->mAttrBits.mMode =
  * Walks from the top while the state is a popup (bit 0) without the pop-floor bit (15); each one below mode 6 is set to
  * mode 7 (closed) and pending delete. The challenge popup code calls it.
  *
- * @param list  the state stack (its main list)
  * @return the first non-popup or pop-floor state, or null
  */
-extern "C" cUIState* cUIStateStack_popToFloor(cUIStateStack* list)
+cUIState* cUIStateStack::popToFloor()
 {
-    cUIState* n = (cUIState*)cList_first(((cList*)list));
+    cUIState* n = (cUIState*)cList_first(((cList*)this));
     if (n != 0) {
         while (n->mAttrBits.mIsPopup) {
             // mPopFloor read as the whole word, cUIState::mAttrState

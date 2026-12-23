@@ -1840,7 +1840,7 @@ extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* self, char* obj, ch
  * @param index  the sub-mesh index (unused)
  * @return 1
  */
-extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* vself, char* obj, char* ctx, int index)
+int cPS2ChunkResolve::patchSubMeshChain(char* obj, char* ctx, int index)
 {
     int done = 0;
     int first = 1;

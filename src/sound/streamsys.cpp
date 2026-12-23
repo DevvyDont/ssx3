@@ -2042,14 +2042,13 @@ extern "C" int SNDMIDI_play(void* desc, int a, int b, int c);
  * (mHandle, +4): SNDBANK_play(+0xC, +0x10, options) or SNDMIDI_play(options, +0xC, +0x10, -1). Finally pops the level.
  * Streams (type 3) are left alone. cBankMonitorInstance_CheckActive calls it when a silent sound comes back in range.
  *
- * @param self  the instance to restart
  * @param opts  the cBankMonitor whose play-option stack (mDefault, mInst, mCurrent, ...) is used
  */
-extern "C" void cBankMonitorInstance_RestartSound(cBankMonitorInstance* self, cBankMonitor* opts)
+void cBankMonitorInstance::RestartSound(cBankMonitor* opts)
 {
-    self->mActive = 1;
-    self->mFading = 0;
-    switch (self->mMonitorType) {
+    mActive = 1;
+    mFading = 0;
+    switch (mMonitorType) {
     case MONITOR_BANK:
         opts->mInst++;
         opts->mCurrent[opts->mInst] = opts->mDefault;
@@ -2075,11 +2074,11 @@ extern "C" void cBankMonitorInstance_RestartSound(cBankMonitorInstance* self, cB
         opts->mTwoPlayerSide[opts->mInst] = 0;
         opts->mMapToMaxVol[opts->mInst] = 127;
         opts->mCloseOnEnd[opts->mInst] = 1;
-        opts->mVolControl[opts->mInst] = self->mVolControl;
+        opts->mVolControl[opts->mInst] = mVolControl;
         opts->mBaseVol[opts->mInst] = 0;
         opts->mCurrent[opts->mInst].vol = C220_MAX(C220_MIN(opts->mBaseVol[opts->mInst], 127), 0);
         SNDSYS_entercritical();
-        self->mHandle = SNDBANK_play(self->mRestartInfo.bank.mBank, self->mRestartInfo.bank.mPatch,
+        mHandle = SNDBANK_play(mRestartInfo.bank.mBank, mRestartInfo.bank.mPatch,
                                      &opts->mCurrent[opts->mInst]);
         SNDSYS_leavecritical();
         opts->mInst--;
@@ -2109,12 +2108,12 @@ extern "C" void cBankMonitorInstance_RestartSound(cBankMonitorInstance* self, cB
         opts->mTwoPlayerSide[opts->mInst] = 0;
         opts->mMapToMaxVol[opts->mInst] = 127;
         opts->mCloseOnEnd[opts->mInst] = 1;
-        opts->mVolControl[opts->mInst] = self->mVolControl;
+        opts->mVolControl[opts->mInst] = mVolControl;
         opts->mBaseVol[opts->mInst] = 0;
         opts->mCurrent[opts->mInst].vol = C220_MAX(C220_MIN(opts->mBaseVol[opts->mInst], 127), 0);
         SNDSYS_entercritical();
-        self->mHandle = SNDMIDI_play(&opts->mCurrent[opts->mInst], self->mRestartInfo.bank.mBank,
-                                     self->mRestartInfo.bank.mPatch, -1);
+        mHandle = SNDMIDI_play(&opts->mCurrent[opts->mInst], mRestartInfo.bank.mBank,
+                                     mRestartInfo.bank.mPatch, -1);
         SNDSYS_leavecritical();
         opts->mInst--;
         break;
@@ -2154,7 +2153,7 @@ bool cBankMonitorInstance::CheckActive(cBankMonitor* monitor, float radius)
         return true;
     }
     if (radius < th) {
-        cBankMonitorInstance_RestartSound(this, monitor);
+        this->RestartSound(monitor);
         return true;
     }
     return false;

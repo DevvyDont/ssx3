@@ -15,12 +15,11 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
  * cLookAtChaseAlgorithm). It then allocates an "Algorithm List Node" whose current weight is 1 when @p w is
  * exactly 1 and 0 otherwise, with @p w as its target weight, pushes it on the front and bumps the count.
  *
- * @param list   the algorithm list
  * @param algo   algorithm to add
  * @param owned  nonzero if removing the node should also destroy the algorithm
  * @param w      target weight
  */
-extern "C" void cCameraAlgoList_insert(cCameraAlgoList* list, cCameraAlgorithm* algo, int owned, float w)
+void cCameraAlgoList::insert(cCameraAlgorithm* algo, int owned, float w)
 {
     algo->snapCurrent();
     cCameraAlgoListNode* n = (cCameraAlgoListNode*)cMemMan_alloc(0x1C, "Algorithm List Node", 0x20000000, 0);
@@ -32,13 +31,13 @@ extern "C" void cCameraAlgoList_insert(cCameraAlgoList* list, cCameraAlgorithm* 
         n->Weight = 1.0f;
     else
         n->Weight = 0.0f;
-    cCameraAlgoListNode* oldHead = list->Head;
+    cCameraAlgoListNode* oldHead = Head;
     n->BlendRate = w;
     if (oldHead != 0)
         oldHead->Prev = n;
-    cCameraAlgoListNode* old = list->Head;
-    list->Head = n;
-    list->Length++;
+    cCameraAlgoListNode* old = Head;
+    Head = n;
+    Length++;
     n->Next = old;
 }
 #endif

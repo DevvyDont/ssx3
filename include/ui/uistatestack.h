@@ -43,6 +43,7 @@ struct cUIStateStack {
     // Destructor (g++ 2.95's symbol _$_13cUIStateStack): defined as the C function cUIStateStack__cUIStateStack in
     // ui/uistate.cpp, which inlines ~cList for both members (a real one cannot match the member at +0x1C).
     ~cUIStateStack();
+    cUIState* popToFloor() __asm__("cUIStateStack_popToFloor");
 };
 
 CHECK_OFFSET(cUIStateStack, mStack, 0x000);

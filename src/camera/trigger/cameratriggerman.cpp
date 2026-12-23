@@ -436,14 +436,12 @@ extern "C" void cCameraTriggerMan_setTriggers_impl(void* vself, int mask) __asm_
  * node to SSXApp->Game's BXNash grid using its volume's bounding box; a registered trigger outside the mask is
  * removed from the grid and unregistered.
  *
- * @param vself  the trigger manager (this)
  * @param mask   the game-mode bits to enable (On Tour eCTGameMode: 1 replay, otherwise in-game)
  */
-extern "C" void cCameraTriggerMan_setTriggers_impl(void* vself, int mask)
+void cCameraTriggerMan::setTriggers(int mask)
 {
-    cCameraTriggerMan* self = (cCameraTriggerMan*)vself;
-    for (int i = 0; i < self->TriggerList.NumTriggers; i++) {
-        tCameraTrigger* trigger = self->TriggerList.Triggers[i];
+    for (int i = 0; i < TriggerList.NumTriggers; i++) {
+        tCameraTrigger* trigger = TriggerList.Triggers[i];
         if (trigger->GameMode & mask) {
             if (trigger->SpaceNode.Trigger == 0) {
                 trigger->SpaceNode.Trigger = trigger;

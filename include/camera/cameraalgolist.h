@@ -53,6 +53,7 @@ struct cCameraAlgoList {
     cCameraAlgoList() __asm__("cCameraAlgoList_cCameraAlgoList__FPv");
     ~cCameraAlgoList();
     static void operator delete(void* p) { operator_delete((int*)p); }
+    void insert(cCameraAlgorithm* algo, int owned, float w) __asm__("cCameraAlgoList_insert");
 };
 
 CHECK_OFFSET(cCameraAlgoList, Head, 0x000);

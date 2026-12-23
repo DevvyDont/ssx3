@@ -62,6 +62,7 @@ struct cPS2ChunkResolve : cChunkResolve {
     int resolveInstanceDma(tInstanceRecord* instance) __asm__("cPS2ChunkResolve_resolveInstanceDma");
     void* patchInstanceChain(tInstanceRecord* instance, tModelRecord* list, void* cur)
         __asm__("cPS2ChunkResolve_patchInstanceChain");
+    int patchSubMeshChain(char* obj, char* ctx, int index) __asm__("cPS2ChunkResolve_patchSubMeshChain");
 };
 CHECK_OFFSET(cPS2ChunkResolve, mp_Nash, 0xC);
 CHECK_OFFSET(cPS2ChunkResolve, m_iNumImages, 0x10);

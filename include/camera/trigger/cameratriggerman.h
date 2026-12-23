@@ -129,6 +129,7 @@ struct cCameraTriggerMan {
     ~cCameraTriggerMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
     cCameraTriggerMan();
+    void setTriggers(int mask) __asm__("cCameraTriggerMan_setTriggers");
 };
 
 CHECK_OFFSET(cCameraTriggerMan, TriggerList, 0x00);

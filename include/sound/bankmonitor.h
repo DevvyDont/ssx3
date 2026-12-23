@@ -242,6 +242,7 @@ struct cBankMonitorInstance {
     static void operator delete(void* p) { operator_delete((int*)p); }
     // [R] cBankMonitor's dtor frees the array (count cookie 0x10 bytes before it) with cMemMan_free.
     static void operator delete[](void* p) { cMemMan_free(p); }
+    void RestartSound(cBankMonitor* opts) __asm__("cBankMonitorInstance_RestartSound");
 };
 
 CHECK_OFFSET(tBankRestartInfo, mBank, 0x0);
