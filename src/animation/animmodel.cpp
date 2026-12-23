@@ -1001,7 +1001,8 @@ extern "C" void func_0030F2B0(cAnimModel* self, int nLayers, sAnimLayer_F2B0* la
     for (int g = 0; g < self->numParts; g++)
     {
         // PORT: pointer arithmetic through int (offset-first addu).
-        sAmBoneInfo_F2B0* info = (sAmBoneInfo_F2B0*)((sAnimModelPart*)(g * (int)sizeof(sAnimModelPart) + (int)self->parts))->boneNames;
+        sAmBoneInfo_F2B0* info =
+            (sAmBoneInfo_F2B0*)((sAnimModelPart*)(g * (int)sizeof(sAnimModelPart) + (int)self->parts))->boneNames;
         for (int j = 0; j < ((sAnimModelPart*)(g * (int)sizeof(sAnimModelPart) + (int)self->parts))->numBones; j++)
         {
             int b = j + ((sAnimModelPart*)(g * (int)sizeof(sAnimModelPart) + (int)self->parts))->firstBone;

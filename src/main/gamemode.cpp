@@ -2096,8 +2096,8 @@ INCLUDE_ASM("main/gamemode", func_0023B0A8);
 /**
  * Gives the online race's AI riders random characters.
  *
- * Shuffles the characters 0-9 (shuffleIntArray) and fills iCharacters[2..9] with them in that order, leaving out the two
- * players' (iCharacters[0] and [1]); their cheat characters are 0. Called by cGMMPRaceHandler::init.
+ * Shuffles the characters 0-9 (shuffleIntArray) and fills iCharacters[2..9] with them in that order, leaving out the
+ * two players' (iCharacters[0] and [1]); their cheat characters are 0. Called by cGMMPRaceHandler::init.
  *
  * @param self  the handler (unused)
  */

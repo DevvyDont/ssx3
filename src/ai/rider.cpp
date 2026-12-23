@@ -881,8 +881,12 @@ extern "C" void cRider_loadRider(void* vself)
         self->LeftLeg.ThighSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "thighleft");
         self->LeftLeg.CalfSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "shinleft");
         self->LeftLeg.FootSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "footleft");
-        self->mUpperBodyBoneMask = self->mAnimModel->getGraftMask(0, (char*)"lowerspine,middlespine,upperspine,neck,head,clavicleleft,bicepleft,biceptwistleft,forearmleft,handleft,clavicleright,bicepright,biceptwistright,forearmright,handright");
-        self->GraftFromUpperSpine = self->mAnimModel->getGraftMask(0, (char*)"upperspine,neck,head,clavicleleft,bicepleft,biceptwistleft,forearmleft,handleft,clavicleright,bicepright,biceptwistright,forearmright,handright");
+        self->mUpperBodyBoneMask = self->mAnimModel->getGraftMask(
+            0, (char*)"lowerspine,middlespine,upperspine,neck,head,clavicleleft,bicepleft,biceptwistleft,"
+                      "forearmleft,handleft,clavicleright,bicepright,biceptwistright,forearmright,handright");
+        self->GraftFromUpperSpine = self->mAnimModel->getGraftMask(
+            0, (char*)"upperspine,neck,head,clavicleleft,bicepleft,biceptwistleft,"
+                      "forearmleft,handleft,clavicleright,bicepright,biceptwistright,forearmright,handright");
         self->mHeadBoneMask = self->mAnimModel->getGraftMask(0, (char*)"neck,head,clavicleleft,clavicleright");
         int64_t morphMask = self->mAnimModel->getGraftMask(7, (char*)"morph");
         self->mUpperBodyBoneMask |= morphMask;
@@ -918,9 +922,12 @@ extern "C" void cRider_loadRider(void* vself)
         tPose invBoardPose = InverseOf_C298(((tPose*)model->bones)[self->mBoneBoardChild]);
         self->RightLeg.BoardRelativePose = Combine_C298(invBoardPose, rightFootPose);
         self->LeftLeg.BoardRelativePose = Combine_C298(invBoardPose, leftFootPose);
-        *(t4Vector*)((char*)self + 0x950) = ConjugateOf_C298(BonePose_C298(self->mAnimModel, self->mBoneHead));
-        *(t4Vector*)((char*)self + 0x980) = ConjugateOf_C298(BonePose_C298(self->mAnimModel, *(int*)self->unk_8AC));
-        *(t4Vector*)((char*)self + 0x9B0) = ConjugateOf_C298(BonePose_C298(self->mAnimModel, self->mBoneHips));
+        ((sLook_C298*)self->unk_940)[0].rest =
+            ConjugateOf_C298(BonePose_C298(self->mAnimModel, self->mBoneHead));
+        ((sLook_C298*)self->unk_940)[1].rest =
+            ConjugateOf_C298(BonePose_C298(self->mAnimModel, *(int*)self->unk_8AC));
+        ((sLook_C298*)self->unk_940)[2].rest =
+            ConjugateOf_C298(BonePose_C298(self->mAnimModel, self->mBoneHips));
         // the flipped (switch) stance: a half turn about z as the orientation offset, then the same references again
         self->mRiderAnim->reset();
         cRiderAnim* riderAnim = self->mRiderAnim;
@@ -930,31 +937,45 @@ extern "C" void cRider_loadRider(void* vself)
         self->mRiderAnim->play(kAID_CruiseFwd, 0, -1.0f);
         self->mRiderAnim->setupAnimation(0);
         self->mAnimModel->transform((sAnimModelBone*)roots);
-        sLook_C298* headLook = (sLook_C298*)((char*)self + 0x940);
-        sLook_C298* spineLook = (sLook_C298*)((char*)self + 0x970);
-        sLook_C298* hipsLook = (sLook_C298*)((char*)self + 0x9A0);
-        *(t4Vector*)((char*)self + 0x960) = ConjugateOf_C298(BonePose_C298(self->mAnimModel, self->mBoneHead));
-        *(t4Vector*)((char*)self + 0x990) = ConjugateOf_C298(BonePose_C298(self->mAnimModel, *(int*)self->unk_8AC));
-        *(t4Vector*)((char*)self + 0x9C0) = ConjugateOf_C298(BonePose_C298(self->mAnimModel, self->mBoneHips));
-        if (IsEnabled_C298(self->mAnimModel->isPartEnabled(15, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(16, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(17, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(19, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(20, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(21, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(22, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(23, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(24, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(25, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(26, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(27, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(28, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(29, 0))) {
+        sLook_C298* headLook = &((sLook_C298*)self->unk_940)[0];
+        sLook_C298* spineLook = &((sLook_C298*)self->unk_940)[1];
+        sLook_C298* hipsLook = &((sLook_C298*)self->unk_940)[2];
+        ((sLook_C298*)self->unk_940)[0].restFlipped =
+            ConjugateOf_C298(BonePose_C298(self->mAnimModel, self->mBoneHead));
+        ((sLook_C298*)self->unk_940)[1].restFlipped =
+            ConjugateOf_C298(BonePose_C298(self->mAnimModel, *(int*)self->unk_8AC));
+        ((sLook_C298*)self->unk_940)[2].restFlipped =
+            ConjugateOf_C298(BonePose_C298(self->mAnimModel, self->mBoneHips));
+        if (IsEnabled_C298(self->mAnimModel->isPartEnabled(15, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(16, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(17, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(19, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(20, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(21, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(22, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(23, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(24, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(25, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(26, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(27, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(28, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(29, 0))) {
             headLooks = 1;
         }
         headLook->enabled = headLooks;
         int spineLooks = 0;
-        if (IsEnabled_C298(self->mAnimModel->isPartEnabled(30, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(31, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(32, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(34, 0))) {
+        if (IsEnabled_C298(self->mAnimModel->isPartEnabled(30, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(31, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(32, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(34, 0))) {
             spineLooks = 1;
         }
         spineLook->enabled = spineLooks;
         int hipsLooks = 0;
-        if (IsEnabled_C298(self->mAnimModel->isPartEnabled(36, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(38, 0)) ||
-            IsEnabled_C298(self->mAnimModel->isPartEnabled(39, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(42, 0))) {
+        if (IsEnabled_C298(self->mAnimModel->isPartEnabled(36, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(38, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(39, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(42, 0))) {
             hipsLooks = 1;
         }
         hipsLook->enabled = hipsLooks;

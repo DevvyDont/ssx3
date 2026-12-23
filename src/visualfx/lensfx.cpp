@@ -114,7 +114,8 @@ int cPS2LensFxMan::sampleZBuffer(cHalo* halo, float* visibility)
     mTransferPacket[0] = 0x1000000000008004;  // GIFtag: NLOOP 4, EOP, NREG 1
     mTransferPacket[1] = 0xE;                 // A+D
     mTransferPacket[2] = (ulong)(unsigned int)(gm->mCurrentZBufferPage << 5) | ((ulong)(mode->mFrameWidth >> 6) << 16)
-                       | ((ulong)(unsigned int)mode->mZBufferPSM << 24) | ((ulong)(unsigned int)mode->mZBufferPSM << 56);
+                       | ((ulong)(unsigned int)mode->mZBufferPSM << 24)
+                       | ((ulong)(unsigned int)mode->mZBufferPSM << 56);
     mTransferPacket[3] = 0x50;                // BITBLTBUF
     mTransferPacket[4] = (ulong)sampleX | ((ulong)sampleY << 16);
     mTransferPacket[5] = 0x51;                // TRXPOS
