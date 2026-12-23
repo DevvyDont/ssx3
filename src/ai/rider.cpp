@@ -635,7 +635,367 @@ void cRider::initOnce(int immediate)
 }
 #endif
 
+//100%
 INCLUDE_ASM("ai/rider", cRider_loadRider);
+#ifdef SKIP_ASM
+extern "C" void* cBE_getBE();
+extern "C" int ASYNCFILE_getstatus(int handle);
+extern "C" void ASYNCFILE_release(int handle, void* data, void* size);
+extern "C" int ASYNCFILE_load(void* name, int flags);
+extern "C" int unpacksizez_C298(void* data) __asm__("unpacksizez");
+extern "C" void* MEM_alloc_C298(void* tag, int size, int flags) __asm__("MEM_alloc");
+extern "C" void unpack_C298(void* src, void* dst) __asm__("unpack");
+extern "C" void MEM_free_C298(void* data) __asm__("MEM_free");
+extern "C" void cAnimModel_compile(void* model, int allowVariance);
+extern "C" float cBECharacterInterface_getScale(void* iface, int idx);
+extern "C" void cOverlapList_geteverything(void* list, void* box);
+extern "C" void fSinCos(float* s, float* c, float angle);
+cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self);
+// (void*): this unit does not include these classes' headers in the PS2 build.
+extern "C" void cPlayerShadow_LockShadowTexture(void* shadow);
+extern "C" void cPlayerShadow_InitBones(void* shadow, int head, int lHand, int rHand, int lFoot, int rFoot, int hips);
+extern "C" void cRiderSphereTree_Init(void* tree, void* poses, int n, int* ids, float* radii, int user, float radius);
+extern "C" void cRider_updateBoundBox(cRider* self, int offset);
+extern t4Vector t4vect_Origin;
+extern t4Vector t4vect_ZAxis;
+extern tPose tPose_Identity_C298 __asm__("tPose_Identity");
+
+// A tPose with a default constructor: retail runs an (empty) array constructor over the root poses.
+struct sPoseInit_C298 : tPose {
+    sPoseInit_C298() {}
+};
+
+// One of the rider's three look controllers (cRider+0x940; doHeadLook's sLook_120378 is the same record).
+struct sLook_C298 {
+    int enabled;            // 0x00 0 while the rider wears a part that must not turn with the bone's look
+    char pad04[0xC];
+    t4Vector rest;          // 0x10 the bone's inverse rotation in the cruise pose
+    t4Vector restFlipped;   // 0x20 the same in the flipped (switch) stance
+};
+
+// The inverse of a pose's rotation.
+static inline t4Vector ConjugateOf_C298(const tPose& pose)
+{
+    t4Vector r;
+    r.w = pose.Q.w;
+    r.x = pose.Q.x;
+    r.y = pose.Q.y;
+    r.z = pose.Q.z;
+    r.x = -r.x;
+    r.y = -r.y;
+    r.z = -r.z;
+    return r;
+}
+
+static inline tPose InverseOf_C298(const tPose& pose)
+{
+    tPose r;
+    *(t4Vector*)&r.Q = ConjugateOf_C298(pose);
+    r.P = Vec4Add(Vec4Scale(QuatRotate(*(t4Vector*)&r.Q, Vec4Sub(pose.P, t4vect_Origin)), -1.0f), t4vect_Origin);
+    return r;
+}
+
+// Pose b in a's space.
+static inline tPose Combine_C298(const tPose& a, const tPose& b)
+{
+    tPose r;
+    *(t4Vector*)&r.Q = QuatMul(*(const t4Vector*)&a.Q, *(const t4Vector*)&b.Q);
+    r.P = Vec4Add(QuatRotate(*(const t4Vector*)&a.Q, Vec4Sub(b.P, t4vect_Origin)), a.P);
+    return r;
+}
+
+// t4Vector with an element-wise constructor.
+struct sVecInit_C298 : t4Vector {
+    sVecInit_C298(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
+};
+
+static inline sVecInit_C298 AxisAngle_C298(const t4Vector& axis, float angle)
+{
+    float s, c;
+    fSinCos(&s, &c, angle * 0.5f);
+    return sVecInit_C298(s * axis.x, s * axis.y, s * axis.z, c);
+}
+
+static inline const tPose& BonePose_C298(cAnimModel* model, int bone)
+{
+    return ((tPose*)model->bones)[bone];
+}
+
+// isPartEnabled's result as a bool.
+static inline bool IsEnabled_C298(int used)
+{
+    return used != 0;
+}
+
+// Disables a part at all four levels of detail.
+static inline void DisablePart_C298(cAnimModel* model, int part)
+{
+    model->disablePart(part, -1);
+}
+
+// A load-list entry is done once its file is closed and its data is in.
+static inline bool IsLoaded_C298(tRiderLoader* loader)
+{
+    return loader->FileOp < 0 && loader->DataPtr != 0;
+}
+
+// Takes the data of a finished load and closes its file; false while it still loads.
+static inline int FinishLoad_C298(tRiderLoader* loader)
+{
+    int size;
+    if (!ASYNCFILE_getstatus(loader->FileOp)) {
+        return 0;
+    }
+    ASYNCFILE_release(loader->FileOp, &loader->DataPtr, &size);
+    loader->FileOp = -1;
+    return 1;
+}
+
+/**
+ * Loads the rider step by step: each call runs the steps from mLoadStep on until one has to wait.
+ *
+ * 0: creates the air predictor and the animation model. 1: lists the model and texture files of the worn parts
+ * (mLoadList). 2: loads them, up to 10 at a time; models are parsed (parsePartsFromBuf), packed textures unpacked; the
+ * next step waits for the last file. 3, 5, 4: adds the textures to the model, compiles it and frees the load list.
+ * 6: turns off parts 5, 6, 8, 9 and 11, creates the animation player, looks up the bones and graft masks, sets the
+ * character's mAnimFilter bit and scale, takes both feet's poses relative to the board and the look references of the
+ * head, middle spine and hips (cruise pose, then flipped), decides from the worn parts which of the three may look, and
+ * builds the collision sphere tree. 7 (kLoadStepDone): nothing.
+ *
+ * On Tour: cRider::loadRider().
+ *
+ * @param vself  the rider
+ */
+extern "C" void cRider_loadRider(void* vself)
+{
+    cRider* self = (cRider*)vself;
+    switch (self->mLoadStep) {
+    case 0: {
+        self->mAirPredictor = new ("AirPredictor", 0, 0) cAirPredictor;
+        cAnimModel* model = new ("RiderModel", 0, 0) cAnimModel;
+        self->mAnimModel = model;
+        self->mAttachedEmitterFX->setModel(model);
+        self->mLoadStep = 1;
+    }
+    case 1: {
+        tBEBoltDef* parts[52]; // as in parsePartsFromBuf
+        int n = self->collectWornParts(parts);
+        self->mAnimModel->init(n + 1, 1);
+        tRiderLoadList* list = (tRiderLoadList*)cMemMan_alloc(sizeof(tRiderLoadList), "LoadList", 0x100, 0);
+        self->mLoadList = list;
+        list->TexLoadNum = 0;
+        list->MdlLoadNum = 0;
+        self->addPartModelsToLoadList((void**)parts, n);
+        self->addPartTexturesToLoadList((void**)parts, n);
+        self->mLoadStep = 2;
+    }
+    case 2: {
+        tRiderLoadList* list = (tRiderLoadList*)self->mLoadList;
+        int i = 0;
+        int total = list->MdlLoadNum + list->TexLoadNum;
+        int pending = 0;
+        if (total > 0) {
+            tRiderLoader* loader = list->LoadList;
+            do {
+                if (!IsLoaded_C298(loader) && loader->FileOp >= 0) {
+                    if (!FinishLoad_C298(loader)) {
+                        pending++;
+                    } else {
+                        if (i < list->MdlLoadNum) {
+                            self->parsePartsFromBuf((int)loader->DataPtr);
+                        } else {
+                            int size = unpacksizez_C298(loader->DataPtr);
+                            if (size > 0) {
+                                void* unpacked = MEM_alloc_C298(loader, size, 0x100);
+                                unpack_C298(loader->DataPtr, unpacked);
+                                MEM_free_C298(loader->DataPtr);
+                                loader->DataPtr = unpacked;
+                            }
+                        }
+                    }
+                }
+                i++;
+                loader++;
+            } while (i < total);
+        }
+        for (int j = 0; j < total && pending < 10; j++) {
+            tRiderLoader* next = &list->LoadList[j];
+            if (!IsLoaded_C298(next) && next->FileOp < 0) {
+                pending++;
+                next->FileOp = ASYNCFILE_load(next, 0x100);
+            }
+        }
+        if (pending == 0) {
+            self->mLoadStep = 3;
+        }
+        break;
+    }
+    case 3: {
+        tRiderLoadList* list = (tRiderLoadList*)self->mLoadList;
+        int end = list->TexLoadNum + list->MdlLoadNum;
+        cAnimModel* model = self->mAnimModel;
+        for (int i = list->MdlLoadNum; i < end; i++) {
+            model->addTextureFile((int)list->LoadList[i].DataPtr);
+        }
+        self->mLoadStep = 5;
+    }
+    case 5:
+        cPlayerShadow_LockShadowTexture(self->mShadow);
+        cAnimModel_compile(self->mAnimModel, 0);
+        self->mLoadStep = 4;
+    case 4: {
+        tRiderLoadList* list = (tRiderLoadList*)self->mLoadList;
+        if (list != 0) {
+            int end = list->TexLoadNum + list->MdlLoadNum;
+            for (int i = list->MdlLoadNum; i < end; i++) {
+                MEM_free_C298(list->LoadList[i].DataPtr);
+            }
+            operator_delete((int*)list);
+        }
+        self->mLoadList = 0;
+        self->mLoadStep = 6;
+        break;
+    }
+    case 6: {
+        DisablePart_C298(self->mAnimModel, 5);
+        DisablePart_C298(self->mAnimModel, 6);
+        DisablePart_C298(self->mAnimModel, 8);
+        DisablePart_C298(self->mAnimModel, 9);
+        DisablePart_C298(self->mAnimModel, 11);
+        self->mAnimModel->addAnimMinPart(0);
+        self->mAnimModel->addAnimMinPart(1);
+        self->mRiderAnim = new ("RiderAnim", 0, 0) cRiderAnim;
+        self->mRiderAnim->linkToRider(self);
+        self->mBoneBoardRoot = self->mAnimModel->getBoneSkelIndex(1, "board_rootg");
+        self->mBoneBoardChild = self->mAnimModel->getBoneSkelIndex(1, "board_childg");
+        self->mBoneHips = self->mAnimModel->getBoneSkelIndex(0, "hips");
+        self->mBoneHead = self->mAnimModel->getBoneSkelIndex(0, "head");
+        *(int*)self->unk_8AC = self->mAnimModel->getBoneSkelIndex(0, "middlespine");
+        self->LHandSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "handleft");
+        *(int*)self->unk_8B4 = self->mAnimModel->getBoneSkelIndex(0, "forearmleft");
+        self->RHandSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "handright");
+        *(int*)self->unk_8BC = self->mAnimModel->getBoneSkelIndex(0, "forearmright");
+        self->RightLeg.ThighSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "thighright");
+        self->RightLeg.CalfSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "shinright");
+        self->RightLeg.FootSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "footright");
+        self->LeftLeg.ThighSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "thighleft");
+        self->LeftLeg.CalfSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "shinleft");
+        self->LeftLeg.FootSkelIndex = self->mAnimModel->getBoneSkelIndex(0, "footleft");
+        self->mUpperBodyBoneMask = self->mAnimModel->getGraftMask(0, (char*)"lowerspine,middlespine,upperspine,neck,head,clavicleleft,bicepleft,biceptwistleft,forearmleft,handleft,clavicleright,bicepright,biceptwistright,forearmright,handright");
+        self->GraftFromUpperSpine = self->mAnimModel->getGraftMask(0, (char*)"upperspine,neck,head,clavicleleft,bicepleft,biceptwistleft,forearmleft,handleft,clavicleright,bicepright,biceptwistright,forearmright,handright");
+        self->mHeadBoneMask = self->mAnimModel->getGraftMask(0, (char*)"neck,head,clavicleleft,clavicleright");
+        int64_t morphMask = self->mAnimModel->getGraftMask(7, (char*)"morph");
+        self->mUpperBodyBoneMask |= morphMask;
+        self->GraftFromUpperSpine |= morphMask;
+        // one bit per character, as cFERider_init sets for the front end's riders
+        switch (cBELibrary_getCharacterID(self->mAIIndex)) {
+        case 0: self->mAnimFilter = 0x1; break;
+        case 1: self->mAnimFilter = 0x4; break;
+        case 2: self->mAnimFilter = 0x20; break;
+        case 3: self->mAnimFilter = 0x2; break;
+        case 4: self->mAnimFilter = 0x8; break;
+        case 5: self->mAnimFilter = 0x100; break;
+        case 6: self->mAnimFilter = 0x200; break;
+        case 7: self->mAnimFilter = 0x80; break;
+        case 8: self->mAnimFilter = 0x10; break;
+        case 9: self->mAnimFilter = 0x40; break;
+        default: self->mAnimFilter = 0xFFFFFFFF; break;
+        }
+        float scale = cBECharacterInterface_getScale(cBE_getInterface(cBE_getBE(), 2), self->mAIIndex);
+        self->mAnimModel->setScale(scale, scale);
+        cPlayerShadow_InitBones(self->mShadow, self->mBoneHead, self->LHandSkelIndex, self->RHandSkelIndex,
+                                self->LeftLeg.FootSkelIndex, self->RightLeg.FootSkelIndex, self->mBoneHips);
+        self->mRiderAnim->play(kAID_CruiseFwd, 0, -1.0f);
+        self->mRiderAnim->setupAnimation(0);
+        sPoseInit_C298 roots[2];
+        int headLooks = 0;
+        *(tPose*)&roots[1] = tPose_Identity_C298;
+        *(tPose*)&roots[0] = tPose_Identity_C298;
+        self->mAnimModel->transform((sAnimModelBone*)roots);
+        cAnimModel* model = self->mAnimModel;
+        tPose rightFootPose = ((tPose*)model->bones)[self->RightLeg.FootSkelIndex];
+        tPose leftFootPose = ((tPose*)model->bones)[self->LeftLeg.FootSkelIndex];
+        tPose invBoardPose = InverseOf_C298(((tPose*)model->bones)[self->mBoneBoardChild]);
+        self->RightLeg.BoardRelativePose = Combine_C298(invBoardPose, rightFootPose);
+        self->LeftLeg.BoardRelativePose = Combine_C298(invBoardPose, leftFootPose);
+        *(t4Vector*)((char*)self + 0x950) = ConjugateOf_C298(BonePose_C298(self->mAnimModel, self->mBoneHead));
+        *(t4Vector*)((char*)self + 0x980) = ConjugateOf_C298(BonePose_C298(self->mAnimModel, *(int*)self->unk_8AC));
+        *(t4Vector*)((char*)self + 0x9B0) = ConjugateOf_C298(BonePose_C298(self->mAnimModel, self->mBoneHips));
+        // the flipped (switch) stance: a half turn about z as the orientation offset, then the same references again
+        self->mRiderAnim->reset();
+        cRiderAnim* riderAnim = self->mRiderAnim;
+        riderAnim->OrientationOffset.P = t4vect_Origin;
+        *(t4Vector*)&riderAnim->OrientationOffset.Q = AxisAngle_C298(t4vect_ZAxis, -3.1415927410125732f);
+        self->mRiderAnim->IsFlipped = 1;
+        self->mRiderAnim->play(kAID_CruiseFwd, 0, -1.0f);
+        self->mRiderAnim->setupAnimation(0);
+        self->mAnimModel->transform((sAnimModelBone*)roots);
+        sLook_C298* headLook = (sLook_C298*)((char*)self + 0x940);
+        sLook_C298* spineLook = (sLook_C298*)((char*)self + 0x970);
+        sLook_C298* hipsLook = (sLook_C298*)((char*)self + 0x9A0);
+        *(t4Vector*)((char*)self + 0x960) = ConjugateOf_C298(BonePose_C298(self->mAnimModel, self->mBoneHead));
+        *(t4Vector*)((char*)self + 0x990) = ConjugateOf_C298(BonePose_C298(self->mAnimModel, *(int*)self->unk_8AC));
+        *(t4Vector*)((char*)self + 0x9C0) = ConjugateOf_C298(BonePose_C298(self->mAnimModel, self->mBoneHips));
+        if (IsEnabled_C298(self->mAnimModel->isPartEnabled(15, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(16, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(17, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(19, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(20, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(21, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(22, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(23, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(24, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(25, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(26, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(27, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(28, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(29, 0))) {
+            headLooks = 1;
+        }
+        headLook->enabled = headLooks;
+        int spineLooks = 0;
+        if (IsEnabled_C298(self->mAnimModel->isPartEnabled(30, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(31, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(32, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(34, 0))) {
+            spineLooks = 1;
+        }
+        spineLook->enabled = spineLooks;
+        int hipsLooks = 0;
+        if (IsEnabled_C298(self->mAnimModel->isPartEnabled(36, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(38, 0)) ||
+            IsEnabled_C298(self->mAnimModel->isPartEnabled(39, 0)) || IsEnabled_C298(self->mAnimModel->isPartEnabled(42, 0))) {
+            hipsLooks = 1;
+        }
+        hipsLook->enabled = hipsLooks;
+        cRider_updateBoundBox(self, 0);
+        cOverlapList_geteverything(self->mOverlapList, &self->mBoundsMin);
+        self->updateActiveLights();
+        int sphBone[10];
+        float sphRad[10];
+        sphBone[0] = self->mAnimModel->getBoneSkelIndex(0, "lowerspine");
+        sphRad[0] = 25.0f;
+        sphBone[1] = self->mAnimModel->getBoneSkelIndex(0, "head");
+        sphRad[1] = 20.0f;
+        sphBone[2] = self->mAnimModel->getBoneSkelIndex(0, "bicepleft");
+        sphRad[2] = 15.0f;
+        sphBone[3] = self->mAnimModel->getBoneSkelIndex(0, "forearmleft");
+        sphRad[3] = 15.0f;
+        sphBone[4] = self->mAnimModel->getBoneSkelIndex(0, "bicepright");
+        sphRad[4] = 15.0f;
+        sphBone[5] = self->mAnimModel->getBoneSkelIndex(0, "forearmright");
+        sphRad[5] = 15.0f;
+        sphBone[6] = self->mAnimModel->getBoneSkelIndex(0, "thighleft");
+        sphRad[6] = 25.0f;
+        sphBone[7] = self->mAnimModel->getBoneSkelIndex(0, "shinleft");
+        sphRad[7] = 20.0f;
+        sphBone[8] = self->mAnimModel->getBoneSkelIndex(0, "thighright");
+        sphRad[8] = 25.0f;
+        sphBone[9] = self->mAnimModel->getBoneSkelIndex(0, "shinright");
+        sphRad[9] = 20.0f;
+        cRiderSphereTree* tree = cRiderSphereTree_cRiderSphereTree(
+            (cRiderSphereTree*)cMemMan_alloc(0x2B0, "RiderSphereTree", 0, 0));
+        self->mSphereTree = tree;
+        cRiderSphereTree_Init(tree, self->mAnimModel->bones, 10, sphBone, sphRad, sphBone[0], scale * 92.0f);
+        self->mLoadStep = cRider::kLoadStepDone;
+        self->initAlways();
+        break;
+    }
+    case 7:
+        break;
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_initAlways);
