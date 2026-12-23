@@ -50,7 +50,6 @@ func_00389308	render/particle	536
 func_003E3758	ealib/seg_2DCAE8	528
 func_003FF708	seg/seg_2FE810	484
 func_002EB938	visualfx/boardtrailfx	468
-func_003CBEC8	ealib/seg_2B4578	424
 func_00426408	seg/seg_325220	412
 cBlockMan_init	bx/blockman	404
 func_00344898	object/debouncenode	344

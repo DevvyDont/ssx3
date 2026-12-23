@@ -21229,7 +21229,73 @@ void SNDMIXI_runFx(int n) {
 }
 #endif
 
+//100%
 INCLUDE_ASM("ealib/seg_2B4578", func_003CBEC8);
+#ifdef SKIP_ASM
+struct FXDESC_BEC8 { unsigned char head[8]; int nodeCount[6]; };
+extern struct FXDESC_BEC8 *SNDMIXI_fxDescPtr_BEC8 __asm__("SNDMIXI_fxDescPtr");
+extern void **D_00515D44;
+extern void **SNDMIXI_fxOutputSlots;
+extern unsigned char *SNDMIXI_fxCurNodeRecord;
+extern unsigned char *SNDMIXI_fxCurLinkRecord;
+extern unsigned char *SNDMIXI_fxNewNodeRecord;
+extern unsigned char *SNDMIXI_fxNewLinkRecord;
+extern int D_00515D54_BEC8 __asm__("D_00515D54");
+extern int D_0044E898_BEC8 __asm__("D_0044E898");
+extern int MIX_fxSendBuffer_BEC8[] __asm__("MIX_fxSendBuffer");
+extern void SNDMEMI_free_BEC8(void *) __asm__("SNDMEMI_free");
+extern int SNDI_getb_BEC8(void *, int) __asm__("SNDI_getb");
+extern void *memset_BEC8(void *, int, unsigned int) __asm__("memset");
+
+/**
+ * Frees the software effect's filter graph (EA's MIX_destroy), if one is built (D_0044E898).
+ *
+ * Releases and frees every node of the current layout, the node list and the output slots, forgets the layout's node
+ * and link records and clears the send buffer. MIX_stopSoftwareFx calls it.
+ *
+ * The four record pointers' names matter: the compiler numbers their hoisted address halves by a hash of the names,
+ * and that number decides which one it does not keep in a register.
+ */
+void func_003CBEC8(void) {
+    int count;
+    int i;
+
+    if (D_0044E898_BEC8 != 0) {
+        count = SNDI_getb_BEC8(&SNDMIXI_fxDescPtr_BEC8->nodeCount[D_00515D54_BEC8 - 1], 4);
+        if (count != 0) {
+            for (i = 0; i < count; i++) {
+                if (((SFILTERNODE *)D_00515D44[i])->restorefn != 0) {
+                    ((SFILTERNODE *)D_00515D44[i])->restorefn(D_00515D44[i]);
+                    ((SFILTERNODE *)D_00515D44[i])->restorefn = 0;
+                }
+                if (D_00515D44[i] != 0) {
+                    SNDMEMI_free_BEC8(D_00515D44[i]);
+                    D_00515D44[i] = 0;
+                }
+            }
+        }
+        if (D_00515D44 != 0) {
+            SNDMEMI_free_BEC8(D_00515D44);
+            D_00515D44 = 0;
+        }
+        for (i = 0; i < 6; i++) {
+            if (SNDMIXI_fxOutputSlots[i] != 0) {
+                SNDMIXI_fxOutputSlots[i] = 0;
+            }
+        }
+        if (SNDMIXI_fxOutputSlots != 0) {
+            SNDMEMI_free_BEC8(SNDMIXI_fxOutputSlots);
+            SNDMIXI_fxOutputSlots = 0;
+        }
+        SNDMIXI_fxNewNodeRecord = 0;
+        SNDMIXI_fxNewLinkRecord = 0;
+        SNDMIXI_fxCurLinkRecord = 0;
+        SNDMIXI_fxCurNodeRecord = 0;
+        D_0044E898_BEC8 = 0;
+        memset_BEC8(MIX_fxSendBuffer_BEC8, 0, 0x800);
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDMIXI_buildFxGraph);
