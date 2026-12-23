@@ -54,8 +54,7 @@ The main goal of this project is to decompile the game code to matching source c
   - [x] Spectators in private lobbies: up to 4 beyond the 6 riders, near-live, with no rating change or match history
     (0.9.6)
 - [ ] **9. Online Conquer the Mountain.** The career mode online, solo or with a friend.
-  *Status: in progress, planned for the alpha's 0.10.0. A tick means built and passing our own tests; none of it is
-  in a release yet.*
+  *Status: live since the alpha's 0.10.0, as a play-test: careers start over when the full beta begins.*
   - [x] An online career kept on the server: money, attributes, gear, medals and progress, apart from your offline
     saves
   - [x] The mountain online: free ride, collectibles, Big Challenges, Transport and the lodge's shop
@@ -74,7 +73,8 @@ The main goal of this project is to decompile the game code to matching source c
   - [x] Each player's own career messages, and Session points for each rider
   - [x] Career runs marked on the game's own Records page
   - [ ] A load test on the alpha's server
-  - [ ] Play-testing by real players, then the 0.10.0 release
+  - [x] In a release (0.10.0)
+  - [ ] Play-testing by real players, with fixes in 0.10.x
 - [ ] **10. Readability pass 2.** Stricter rules, still byte-identical.
   *Status: planned for the 0.11.0 updates, after 9.*
   - [ ] The original C++ (mangled) symbol names, so the code links as plain C++ with no glue
