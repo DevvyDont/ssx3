@@ -56,4 +56,13 @@ __asm__(".include \"asm_offsets.inc\"\n");
 
 #endif /* !defined(M2CTX) && !defined(PERMUTER) && !defined(SKIP_ASM) */
 
+/* An inline function whose out-of-line copy g++ puts at the end of the unit (ai/all_in_one_ai.cpp): its C is in a
+   header, so with SKIP_ASM there is nothing here, not even its offset: the copies follow each other from the unit's
+   start. splat reads the name as it does INCLUDE_ASM's. */
+#if !defined(M2CTX) && !defined(PERMUTER) && !defined(SKIP_ASM)
+#define HEADER_INCLUDE_ASM(FOLDER, NAME) INCLUDE_ASM(FOLDER, NAME)
+#else
+#define HEADER_INCLUDE_ASM(FOLDER, NAME)
+#endif
+
 #endif /* INCLUDE_ASM_H */

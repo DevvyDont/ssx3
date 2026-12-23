@@ -94,6 +94,10 @@ segments:
 
       - [0x39b48, cpp, ai/control/handplantcontrol]
 
+      - [0x45070, cpp, ai/all_in_one_ai]
+
+      - [0x45368, cpp, ai/all_in_one_ai_end]
+
       - [0x458d8, cpp, be/beintnewrace]
 
       - [0x46930, cpp, be/beintplayer]

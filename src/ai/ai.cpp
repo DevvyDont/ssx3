@@ -89,7 +89,6 @@ cAI::~cAI()
 INCLUDE_ASM("ai/ai", cAI_init);
 #ifdef SKIP_ASM
 extern "C" void cFocusMan_reset(void*);
-extern "C" void cDangerMan_Reset(void*);
 extern "C" void cAI_setAIState(void*, int);
 extern "C" void* cAI_commonInit(cAI*, int);
 // PORT: cAI_loadAnims is defined (void) in this unit, but this caller passes self in $a0; bound by asm label.
@@ -108,7 +107,7 @@ void cAI::init()
 {
     int i;
     cFocusMan_reset(FocusMan);
-    cDangerMan_Reset(DangerMan);
+    DangerMan->Reset();
     IsAIReadyToRace = 0;
     ComputerRidersActive = 0;
     MissionRidersActive = 0;
@@ -289,7 +288,6 @@ extern "C" void cRider_updateSplit11(void* rider);
 extern "C" void cRider_updateSplit12(void* rider);
 extern "C" void cRider_updateSplitMiscFX(void* rider);
 extern "C" void cFocusMan_update(void* p);
-extern "C" void cDangerMan_Update(void* p);
 
 
 
@@ -375,7 +373,7 @@ void cAI::update()
     }
     PC_HOOK(ai_rider, 0); // PC: the passes are over (the shared AIrand stream again; pc/net/race.cpp)
     cFocusMan_update(FocusMan);
-    cDangerMan_Update(DangerMan);
+    DangerMan->Update();
     AITick++;
 }
 #endif
@@ -535,7 +533,6 @@ void cAI::loadRiders()
 INCLUDE_ASM("ai/ai", cAI_restart);
 #ifdef SKIP_ASM
 extern "C" void cFocusMan_reset(void*);
-extern "C" void cDangerMan_Reset(void*);
 extern "C" void cAI_setAIState(void*, int);
 
 /**
@@ -549,7 +546,7 @@ extern "C" void cAI_setAIState(void*, int);
 void cAI::restart(int state)
 {
     cFocusMan_reset(FocusMan);
-    cDangerMan_Reset(DangerMan);
+    DangerMan->Reset();
     CurrentAIStateHandler = 0;
     CurrentAIState = 0;
     cAI_setAIState(this, state);

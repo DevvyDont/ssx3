@@ -18,6 +18,7 @@
 #include "luno/lunovar.h"
 #include "main/game.h"
 #include "ai/ai.h"
+#include "ai/dangerman.h"
 #include "ai/rider.h"
 #include "ai/player.h"
 #include "ai/missionrider.h"
@@ -8831,7 +8832,6 @@ extern "C" luno_cLunoVar MessageCenterFunc(int n, luno_cLunoCArg* params) {
 INCLUDE_ASM("seg/seg_1FBE38", DangerStartFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cDangerMan_AddDangerElem_6438(void*, void*, float, float) __asm__("cDangerMan_AddDangerElem");
 extern t3Vector luno_gLunoNil_6438 __asm__("luno_gLunoNil");
 // World-script data that starts a danger zone (On Tour tDangerStartData; same offsets): the block below fills it.
 struct tDangerStartData {
@@ -8901,9 +8901,8 @@ extern "C" t3Vector DangerStartFunc(int n, luno_cLunoCArg *params) {
     if (obj) {
         float radius = data->Radius;
         float delay = data->Delay;
-        int instIdBuf[1];
-        instIdBuf[0] = obj->m_RID;
-        cDangerMan_AddDangerElem_6438(SSXApp->Game->AI->DangerMan, instIdBuf, radius, delay);
+        tResourceID rID = obj->m_RID;
+        SSXApp->Game->AI->getDangerMan()->AddDangerElem(rID, radius, delay);
     }
     return luno_gLunoNil_6438;
 }
@@ -8923,7 +8922,6 @@ static inline tInstanceRecord *look_65E8(unsigned id) {
     return (tInstanceRecord*)(i << 2);
 }
 
-extern "C" void cDangerMan_RemoveDangerElem_65E8(void*, void*) __asm__("cDangerMan_RemoveDangerElem");
 extern t3Vector luno_gLunoNil_65E8 __asm__("luno_gLunoNil");
 // The parameter block (On Tour tDangerEndData; same offsets) and its static defaults.
 struct tDangerEndData {
@@ -8971,8 +8969,8 @@ extern "C" t3Vector DangerEndFunc(int n, luno_cLunoCArg *params) {
     }
     tInstanceRecord *obj = look_65E8(buf[0]);
     if (obj) {
-        int instIdBuf[1]; instIdBuf[0] = obj->m_RID;
-        cDangerMan_RemoveDangerElem_65E8(SSXApp->Game->AI->DangerMan, instIdBuf);
+        tResourceID rID = obj->m_RID;
+        SSXApp->Game->AI->getDangerMan()->RemoveDangerElem(rID);
     }
     return luno_gLunoNil_65E8;
 }
@@ -8992,7 +8990,6 @@ static inline tInstanceRecord *look_6770(unsigned id) {
     return (tInstanceRecord*)(i << 2);
 }
 
-extern "C" void cDangerMan_AddDangerVolume_6770(void*, void*, int) __asm__("cDangerMan_AddDangerVolume");
 extern t3Vector luno_gLunoNil_6770 __asm__("luno_gLunoNil");
 // World-script data that enables a danger zone (On Tour tEnableDangerZoneData; same offsets): the block below fills it.
 struct tEnableDangerZoneData {
@@ -9060,7 +9057,7 @@ extern "C" t3Vector EnableDangerZoneFunc(int n, luno_cLunoCArg *params) {
 
     if (obj) {
         int zoneLevel = buf[1];
-        cDangerMan_AddDangerVolume_6770(SSXApp->Game->AI->DangerMan, &obj->m_RID, zoneLevel);
+        SSXApp->Game->AI->getDangerMan()->AddDangerVolume((tResourceID&)obj->m_RID, zoneLevel);
     }
     return luno_gLunoNil_6770;
 }
@@ -9070,7 +9067,6 @@ extern "C" t3Vector EnableDangerZoneFunc(int n, luno_cLunoCArg *params) {
 INCLUDE_ASM("seg/seg_1FBE38", DisableDangerZoneFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cDangerMan_RemoveDangerVolume_6908(void*, void*) __asm__("cDangerMan_RemoveDangerVolume");
 extern t3Vector luno_gLunoNil_6908 __asm__("luno_gLunoNil");
 // The parameter block (On Tour tDisableDangerZoneData; same offsets) and its static defaults.
 struct tDisableDangerZoneData {
@@ -9130,7 +9126,7 @@ extern "C" t3Vector DisableDangerZoneFunc(int n, luno_cLunoCArg *params) {
         obj = inst;
     }
     if (obj)
-        cDangerMan_RemoveDangerVolume_6908(SSXApp->Game->AI->DangerMan, &obj->m_RID);
+        SSXApp->Game->AI->getDangerMan()->RemoveDangerVolume((tResourceID&)obj->m_RID);
     return luno_gLunoNil_6908;
 }
 #endif

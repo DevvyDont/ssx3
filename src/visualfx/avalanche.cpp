@@ -2259,7 +2259,7 @@ static inline sVec4_A1C0 vSub_A1C0(const t4Vector& a, const t4Vector& b)
  * by the count.
  *
  * Likely bug: the threshold 225000000 is 15000 squared but is compared with a plain distance. With no node in range it
- * divides by a zero count. Callers: cDangerMan_CalcAppliedDangerLevel (src/ai/control/handplantcontrol.cpp) and two
+ * divides by a zero count. Callers: cDangerMan::CalcAppliedDangerLevel and two
  * functions of src/sound/soundsys.cpp.
  *
  * @param position  the position to measure from

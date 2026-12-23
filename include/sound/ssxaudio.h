@@ -36,6 +36,7 @@
 #include "sound/speechsys.h"
 #include "sound/bankmonitor.h"
 #include "sound/crowdsys.h"
+#include "visualfx/avalanche.h" // tAvalanchePositionalData
 #include "sound/controller.h"   // the base
 
 struct cBankManager;
@@ -77,15 +78,6 @@ struct tAttachSoundStruct {
     char unk_28[0x8];
 };
 
-// On Tour's tAvalanchePositionalData (0x20).
-struct tAvalanchePositionalData {
-    t4Vector m_averagePosition; // 0x00 [O]
-    float m_averageScale;       // 0x10 [O]
-    float m_distance;           // 0x14 [O]
-    int m_numNodes;             // 0x18 [O]
-    int m_isRockAvalanche;      // 0x1C [O] (On Tour bool)
-};
-
 // On Tour's tSoundVolume (0x10), one volume control.
 struct tSoundVolume {
     float setVolume;     // 0x0 [O]
@@ -116,7 +108,6 @@ CHECK_OFFSET(tAttachSoundStruct, pos, 0x10);
 CHECK_OFFSET(tAttachSoundStruct, patch, 0x20);
 CHECK_OFFSET(tAttachSoundStruct, handle, 0x24);
 CHECK_SIZE(tAttachSoundStruct, 0x30);
-CHECK_SIZE(tAvalanchePositionalData, 0x20);
 CHECK_SIZE(tSoundVolume, 0x10);
 CHECK_SIZE(tAudioMix, 0x28);
 

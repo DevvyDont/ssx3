@@ -251,7 +251,21 @@ struct cAI {
     void UpdateRankingPlacement() __asm__("cAI_UpdateRankingPlacement");
     int ridersOnPath(cAIPath* value) __asm__("cAI_ridersOnPath");
     int aiRidersOnPath(cAIPath* path) __asm__("cAI_aiRidersOnPath");
-    cDangerMan* getDangerMan() __asm__("cAI_getDangerMan");
+    void setAIState(int state) __asm__("cAI_setAIState");
+    void AIStateUpdate() __asm__("cAI_AIStateUpdate");
+    void* resolveRace() __asm__("cAI_resolveRace__FPv");
+    void InitGroupAI() __asm__("cAI_InitGroupAI__FPv");
+    void RefreshGroupAI() __asm__("cAI_RefreshGroupAI");
+    void forceAIState(int state) __asm__("cAI_forceAIState");
+    int isRiderCharacterRanked(int idx) __asm__("cAI_isRiderCharacterRanked");
+    void reinitRiderPaths() __asm__("cAI_reinitRiderPaths");
+    void teleportRiderToEnd(int which) __asm__("cAI_teleportRiderToEnd");
+    void teleportRiderToEndInPosition(int n) __asm__("cAI_teleportRiderToEndInPosition");
+    void prepareToPurgeExpiredRiders() __asm__("cAI_prepareToPurgeExpiredRiders");
+    int isReadyToPurgeExpiredRiders() __asm__("cAI_isReadyToPurgeExpiredRiders");
+
+    // EA wrote these in the class. An asm label can't stand on a definition, so they follow the class.
+    cDangerMan* getDangerMan() const __asm__("cAI_getDangerMan");
     int getNumRiders() __asm__("cAI_getNumRiders");
     int getNumPlayers() __asm__("cAI_getNumPlayers");
     int getNumComputers() __asm__("cAI_getNumComputers");
@@ -271,26 +285,42 @@ struct cAI {
     void incrementEventTimerTick() __asm__("cAI_incrementEventTimerTick");
     void setEventTimerTick(int tick) __asm__("cAI_setEventTimerTick");
     int getRaceTimeElapsed() __asm__("cAI_getRaceTimeElapsed");
+    int getAIState() __asm__("cAI_getAIState");
     int getCountdownTicksLeft() __asm__("cAI_getCountdownTicksLeft");
     void setCountdownTicksLeft(int ticksLeft) __asm__("cAI_setCountdownTicksLeft");
     void setPodiumActor(int index, int value) __asm__("cAI_setPodiumActor");
     int getPodiumActor(int index) __asm__("cAI_getPodiumActor");
     int getEndOfRaceTimer() __asm__("cAI_getEndOfRaceTimer");
     cFocusMan* getFocusMan() __asm__("cAI_getFocusMan");
-    int getAIState() __asm__("cAI_getAIState");
-    void setAIState(int state) __asm__("cAI_setAIState");
-    void AIStateUpdate() __asm__("cAI_AIStateUpdate");
-    void* resolveRace() __asm__("cAI_resolveRace__FPv");
-    void InitGroupAI() __asm__("cAI_InitGroupAI__FPv");
-    void RefreshGroupAI() __asm__("cAI_RefreshGroupAI");
-    void forceAIState(int state) __asm__("cAI_forceAIState");
-    int isRiderCharacterRanked(int idx) __asm__("cAI_isRiderCharacterRanked");
-    void reinitRiderPaths() __asm__("cAI_reinitRiderPaths");
-    void teleportRiderToEnd(int which) __asm__("cAI_teleportRiderToEnd");
-    void teleportRiderToEndInPosition(int n) __asm__("cAI_teleportRiderToEndInPosition");
-    void prepareToPurgeExpiredRiders() __asm__("cAI_prepareToPurgeExpiredRiders");
-    int isReadyToPurgeExpiredRiders() __asm__("cAI_isReadyToPurgeExpiredRiders");
 };
+
+inline cDangerMan* cAI::getDangerMan() const { return DangerMan; }
+inline int cAI::getNumRiders() { return NumberOfRidersAllocated; }
+inline int cAI::getNumPlayers() { return NumberOfPlayersAllocated; }
+inline int cAI::getNumComputers() { return NumberOfComputersAllocated; }
+inline int cAI::getNumActors() { return NumberOfActorsAllocated; }
+inline int cAI::getNumMissionRiders() { return NumberOfMissionRidersLoaded; }
+inline cRider* cAI::getRider(int index) { return Riders[index]; }
+inline cPlayer* cAI::getPlayer(int index) { return Players[index]; }
+inline cComputer* cAI::getComputer(int index) { return Computers[index]; }
+inline cComputer* cAI::getActor(int index) { return Actors[index]; }
+inline cMissionRider* cAI::getMissionRider(int index) { return MissionRiders[index]; }
+inline void cAI::setComputerRidersActive(int active) { ComputerRidersActive = active; }
+inline void cAI::setComputerActorsActive(int active) { ComputerActorsActive = active; }
+inline int cAI::getComputerActorsActive() { return ComputerActorsActive; }
+inline int cAI::getAITick() { return AITick; }
+inline void cAI::setAITick(int tick) { AITick = tick; }
+inline int cAI::getEventTimerTick() { return EventTimerTick; }
+inline void cAI::incrementEventTimerTick() { EventTimerTick++; }
+inline void cAI::setEventTimerTick(int tick) { EventTimerTick = tick; }
+inline int cAI::getRaceTimeElapsed() { return (int)(EventTimerTick * (1.0f / 60.0f)); }
+inline int cAI::getAIState() { return CurrentAIState; }
+inline int cAI::getCountdownTicksLeft() { return CountdownTicksLeft; }
+inline void cAI::setCountdownTicksLeft(int ticksLeft) { CountdownTicksLeft = ticksLeft; }
+inline void cAI::setPodiumActor(int index, int value) { PodiumActorList[index] = value; }
+inline int cAI::getPodiumActor(int index) { return PodiumActorList[index]; }
+inline int cAI::getEndOfRaceTimer() { return EndOfRaceTimer; }
+inline cFocusMan* cAI::getFocusMan() { return FocusMan; }
 
 RETAIL_VTABLE_ALIAS("_vt$3cAI", "cAI_vtbl")
 

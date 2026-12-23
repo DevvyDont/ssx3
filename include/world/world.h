@@ -21,16 +21,20 @@
 //   [O] On Tour's member order, where the fields on both sides are placed by [R] or [U].
 
 #include "layout.h"
+#include "world/worldcache.h"
 
-struct cWorldCache;
 struct cWScriptCache;
 struct cWorldPainterMan;
 struct tSphTreeList;
 struct tPolyModelList;
 
 struct tInstanceRecord;
+struct cWorld;
 
 void operator_delete(int* p);
+
+// The one world (On Tour: cWorld::m_pTheWorld): cWorld_cWorld stores this, the destructor clears it.
+extern cWorld* cWorld_m_pTheWorld;
 
 struct cWorld {
     cWorldCache* m_pWorldCache;          // 0x00 [O]; [R] cWorldCache_cWorldCache(cMemMan_alloc(0x1C00, "cWorldCache"));
@@ -63,6 +67,9 @@ struct cWorld {
     cWorld() __asm__("cWorld_cWorld");
     ~cWorld();
     static void operator delete(void* p) { operator_delete((int*)p); }
+
+    static cWorld* getTheWorld() { return cWorld_m_pTheWorld; }
+    tInstanceRecord* getInstanceResource(tResourceID RID) { return m_pWorldCache->getInstance(RID); }
 };
 
 CHECK_OFFSET(cWorld, m_pWorldCache, 0x00);
@@ -72,8 +79,5 @@ CHECK_OFFSET(cWorld, m_pDataMaster, 0x0C);
 CHECK_OFFSET(cWorld, m_pSphTrees, 0x10);
 CHECK_OFFSET(cWorld, m_pPolyModels, 0x14);
 CHECK_SIZE(cWorld, 0x18);
-
-// The one world (On Tour: cWorld::m_pTheWorld): cWorld_cWorld stores this, the destructor clears it.
-extern cWorld* cWorld_m_pTheWorld;
 
 #endif /* WORLD_WORLD_H */

@@ -51,6 +51,7 @@
 #include "object/instancenode.h"
 #include "inseq/scriptplayerentity.h"
 #include "input/ps2pad.h"
+#include "ai/dangerman.h"
 #include "ai/focusbox.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and placement new (for objects whose memory is allocated ahead) for the
@@ -4902,7 +4903,6 @@ int cRider::isVertZoneApplicable()
 INCLUDE_ASM("ai/rider", cRider_updateDangerLevel);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" int cDangerMan_GetRiderDangerLevel(void* self, int character);
 extern "C" bool cRider_isInVertZone(cRider* self);
 float cRiderMetrix_evDangerLevelChange_2(void* self, int state) __asm__("cRiderMetrix_evDangerLevelChange__FPv");
 
@@ -4915,7 +4915,7 @@ float cRiderMetrix_evDangerLevelChange_2(void* self, int state) __asm__("cRiderM
 void cRider::updateDangerLevel()
 {
     int old = DangerLevel;
-    int dangerLevel = cDangerMan_GetRiderDangerLevel(SSXApp->Game->AI->DangerMan, mAIIndex);
+    int dangerLevel = SSXApp->Game->AI->getDangerMan()->GetRiderDangerLevel(mAIIndex);
     DangerLevel = dangerLevel;
     if (dangerLevel == 0)
     {

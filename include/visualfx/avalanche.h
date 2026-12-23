@@ -51,6 +51,17 @@ struct tAvalancheNode;
 struct tActiveAvalancheNode;
 struct cBxReplayFrame;
 
+// What the nodes near a position add up to (0x20).
+struct tAvalanchePositionalData {
+    t4Vector m_averagePosition; // 0x00 [O]
+    float m_averageScale;       // 0x10 [O]
+    float m_distance;           // 0x14 [O] the nearest node's
+    int m_numNodes;             // 0x18 [O]
+    int m_isRockAvalanche;      // 0x1C [O] (On Tour bool)
+};
+
+CHECK_SIZE(tAvalanchePositionalData, 0x20);
+
 struct cAvalanche : cVisualEffect {
     // Constants (names ours). [U] cAvalanche_SaveData writes kFileMagic as the .sav file's first word,
     // cAvalanche_LoadData and cAvalanche_resolve reject data without it; cAvalanche_triggerAvalanche fills at most
@@ -69,6 +80,8 @@ struct cAvalanche : cVisualEffect {
     virtual void init() __asm__("cAvalanche_init");         // 5
     static void reset() __asm__("cAvalanche_reset");
     static void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cAvalanche_readFromReplayFrame");
+    static tAvalanchePositionalData getAvalancheDataByPosition(t3Vector position)
+        __asm__("cAvalanche_getAvalancheDataByPosition");
 };
 
 CHECK_SIZE(cAvalanche, 0x004);

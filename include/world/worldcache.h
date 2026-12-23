@@ -37,6 +37,7 @@
 
 struct cChunkResolve;
 struct Nash;
+struct tInstanceRecord;
 
 // tResourceID: a world resource handle, one word: the section in the low 8 bits, the resource's index in that
 // section's tables in the high 24 (0xFF = the shared table). Invalid() is 0xFFFFFFFF.
@@ -290,6 +291,18 @@ struct cWorldCacheTable {
     cWorldCacheTable(void* data) __asm__("__16cWorldCacheTablePv");
     ~cWorldCacheTable();
     static void operator delete(void* p) { operator_delete((int*)p); }
+
+    // A tag's 24 bits back to the address they came from.
+    static char* TAG24toADD32(unsigned int tag) { return (char*)(tag << 2); }
+
+    // The resource @p uid of a type, 0 when it is not loaded.
+    char* get(eBxStreamDataType dataType, unsigned int uid)
+    {
+        unsigned int tag = m_pCacheTable[dataType].m_pDataTag[uid].m_bfuiMemLoc;
+        if (tag)
+            return TAG24toADD32(tag);
+        return 0;
+    }
 };
 
 CHECK_OFFSET(cWorldCacheTable, m_pCacheTableMem, 0x00);
@@ -384,6 +397,18 @@ struct cWorldCache {
     void removeBxStreamData(int cell, int type, tResourceID key) __asm__("cWorldCache_removeBxStreamData");
     void activateSectionPatches(int idx) __asm__("cWorldCache_activateSectionPatches");
     int init(const char* name, Nash* pNash) __asm__("cWorldCache_init");
+
+    // The instance record @p RID names, 0 when its section or the record is not loaded.
+    tInstanceRecord* getInstance(tResourceID RID) const
+    {
+        cWorldCacheTable* section = m_pSectionCacheTable[RID.m_bfRID.m_uiSectionID];
+        if (section == 0)
+            return 0;
+        tInstanceRecord* pInstance = (tInstanceRecord*)section->get(kBxStreamData_Instance, RID.m_bfRID.m_uiUID);
+        if (pInstance == 0)
+            return 0;
+        return pInstance;
+    }
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
     cWorldCache() __asm__("cWorldCache_cWorldCache");

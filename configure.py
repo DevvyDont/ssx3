@@ -57,8 +57,11 @@ UNIT_CFLAGS = {
     # Built without RTTI: retail vtable headers are {delta, 0} and every cRider-derived class shares cRider's +0x6D0
     # sub-vtable D_00459B90, which g++ 2.95 only does with -fno-rtti (func_00142A50; whole unit unchanged, 2026-11-08).
     "ai/control/handplantcontrol": "-fno-rtti",
+    "ai/all_in_one_ai": "-fno-rtti -fforce-addr",
+    "ai/all_in_one_ai_end": "-fno-rtti",
     "ai/cmpturn": "-fno-rtti",  # same evidence (null typeinfo in D_004585F0/D_00458710; func_00108FA8)
-    "ai/dangerman": "-fno-rtti",  # same evidence (null typeinfo in D_004585F0/D_00458710; func_00108FA8)
+    # -fforce-addr: retail keeps the address of a vtable entry's function word across a call's arguments (Update).
+    "ai/dangerman": "-fno-rtti -fforce-addr",
     "ai/focusbox": "-fno-rtti",  # same evidence (null typeinfo in D_004585F0/D_00458710; func_00108FA8)
     "ai/rideranim": "-fno-rtti",  # same evidence (null typeinfo in D_004585F0/D_00458710; func_00108FA8)
     "ai/ridercollide": "-fno-rtti",  # same evidence (null typeinfo in D_004585F0/D_00458710; func_00108FA8)

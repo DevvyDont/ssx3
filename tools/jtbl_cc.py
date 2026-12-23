@@ -434,11 +434,27 @@ def repoint_ptmf(text: str, unit: str) -> tuple[str, list[str]]:
     return text, log
 
 
+def place_header_functions(text: str, unit: str) -> str:
+    """The copies of inline functions a unit's HEADER_INCLUDE_ASM lines ask for go into .text, as in retail.
+
+    `#pragma implementation` makes g++ emit a header's inline functions at the end of the unit, each in a section of
+    its own (.gnu.linkonce.t.X), which our link drops. What else it emits there (the vtables, constructors retail
+    has no copy of) stays in those sections.
+    """
+    src = next((p for p in (ROOT / "src" / f"{unit}{e}" for e in (".cpp", ".c")) if p.exists()), None)
+    names = re.findall(r'^(?:// )?HEADER_INCLUDE_ASM\("[^"]*", *([^)\s]+)\);', src.read_text(), re.M) if src else []
+    for n in names:
+        text = re.sub(rf"^\s*\.section\s+\.gnu\.linkonce\.t\.{re.escape(n)},.*$", "\t.text", text, flags=re.M)
+        text = re.sub(rf"^(\s*)\.weak(\s+){re.escape(n)}$", r"\1.globl\2" + n, text, flags=re.M)
+    return text + ("\t.text\n\t.align\t3\n" if names else "")    # retail's objects end 8-byte aligned
+
+
 def repoint(text: str, unit: str, assemble, symbols=None) -> tuple[str, list[str]]:
     """assemble(asm_text, extra_flags) -> object Path. Returns the rewritten assembly and a log.
 
     symbols(asm_text) -> {name: .text offset} for the functions and the table entries' labels; default: gas -L.
     (tools/ps2eeas_cc.py passes one that reads Ps2EeAs's own layout, which gas doesn't reproduce.)"""
+    text = place_header_functions(text, unit)
     text, log = repoint_literals(text, unit)
     text, slog = repoint_strings(text, unit)
     log += slog
