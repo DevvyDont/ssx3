@@ -2,7 +2,7 @@
 // docs/online/MODES_ONLINE.md section 16.6). The descriptor's "dropin 1" turns it on for a Race on the backcountry
 // (Happiness, Ruthless, The Throne: locations 14-16) that opens with the helicopter (pc/net/intro.cpp), in its first
 // heat: since 0.8.2 the online hub writes it for every backcountry Race whose race server and clients all ride this
-// drop-in (tools/online/hub_stub.py, Race.dropin_lines); SSX3_NET_DROPIN=1 on the machine that makes the descriptor (a
+// drop-in (tools/online/ssx3hub/races.py dropin_lines); SSX3_NET_DROPIN=1 on the machine that makes the descriptor (a
 // race server's, an offline run's) adds the key too. Every other start (the gate races, the trick events, Free Ride,
 // offline modes; before round HB4 the Marathon and later heats too) never reaches this code.
 //
@@ -301,7 +301,7 @@ extern "C" void PcNetDropInTick(struct cGame* game, int tick)
             inAir++;
     s.dropTick = tick;
     const cRider* r = ai->Riders[0];
-    // (the hub's DROPIN_MARK, tools/online/hub_stub.py, is this line's "riders leave the hold": a race server with it
+    // (the hub's DROPIN_MARK, ssx3hub/server_exe.py, is this line's "riders leave the hold": a race server with it
     // rides round HB3's drop-in)
     HostLog("race", "drop-in: the %s at race tick %d (game flow %d); %d riders leave the hold %.0f cm above "
             "their spots at %.0f cm/s along their fronts (rider 0 at %.0f, %.0f, %.0f, moving %.0f, %.0f, %.0f)",
@@ -357,7 +357,7 @@ extern "C" void PcNetDropInTickEnd(struct cGame* game)
         game->LoadIndicator->Hide(2);
     if (!s.holdLogged && !PcRollbackResimulating()) {
         s.holdLogged = 1;
-        // (the hub's DROPIN_TRICK_MARK, tools/online/hub_stub.py, is heat 1's "the trick event drops in": a race server
+        // (the hub's DROPIN_TRICK_MARK, ssx3hub/server_exe.py, is heat 1's "the trick event drops in": a race server
         // with it rides round DT's drop-in of the Backcountry Jam and Showoff)
         if (trick && !later)
             HostLog("race", "drop-in: the trick event drops in (round DT): the helicopter's drop ends at race tick %d "

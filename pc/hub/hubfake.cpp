@@ -923,7 +923,7 @@ struct FakeBackend : public PcHubBackend {
             p->xp = intoLevel;
             for (int l = 1; l < level; l++)
                 p->xp += PcHubLevelXp(l);
-            // round R5B: the service's next unlock (hub_stub.py's next_unlock): the lowest level above yours that
+            // round R5B: the service's next unlock (ssx3hub/profiles.py): the lowest level above yours that
             // earns a title, a frame or a banner, in that order on a tie (it was "Local" from 20 on; round URC: the
             // ranked gate only with the hub's --ranked-queue, so not here)
             static const struct {

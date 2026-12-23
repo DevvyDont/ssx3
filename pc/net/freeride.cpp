@@ -888,7 +888,7 @@ void Respawn(cGame* game, int r, bool zone = true)
 
 /**
  * The session's end for everyone (one tick on every machine). The server logs the session's line (the hub's
- * results: tools/online/hub_stub.py) and exits as at a race's end; a client says its goodbye and goes back to the
+ * results: tools/online/ssx3hub/races.py) and exits as at a race's end; a client says its goodbye and goes back to the
  * front end (a hub race: the lobby, hook hub_return).
  */
 void End(cGame* game, const char* why)

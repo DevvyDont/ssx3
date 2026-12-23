@@ -60,7 +60,7 @@
 // R + 1 only once confirmed, and under a short black card the event restarts as a match's next heat does
 // (cGame::restart), from heat 1 with the load's seeds, its first race tick R + 2. The abandoned attempt's heats are
 // cleared; race ticks run on, and the session counts a stage per heat start (PcNetMatchStage: its START and READY).
-// The log line "[match] restart N at race tick R" is where the hub's results begin again (hub_stub.py).
+// The log line "[match] restart N at race tick R" is where the hub's results begin again (ssx3hub/races.py).
 #include <stdio.h>
 #include <string.h>
 

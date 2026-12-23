@@ -562,7 +562,7 @@ extern "C" void PcCtmShopJob(const unsigned char* profile0)
     int bought = sOrder.numBuy, pts = 0;
     for (int a = 0; a < 7; a++)
         pts += sOrder.points[a];
-    // the hub's line (tools/online/hub_stub.py reads it): the fields first, then the summary
+    // the hub's line (tools/online/ssx3hub/career.py reads it): the fields first, then the summary
     int ubers = 0;
     for (int g = 0; g < 6; g++)
         ubers += sOrder.uberSet[g];

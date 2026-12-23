@@ -35,7 +35,7 @@ enum PcPackMode {
 /**
  * Round BC1 (the user, 2026-12-22): what kind of SSX 3 course an imported course is: the events its trick mode and its
  * race run (docs/online/MODES_ONLINE.md section 29). One answer for the menus, the race and the hub's screens
- * (PcPacksCourseKind; the hub's twin: tools/online/hub_stub.py PACK_KINDS).
+ * (PcPacksCourseKind; the hub's twin: tools/online/ssx3hub/courses.py PACK_KINDS).
  */
 enum PcCourseKind {
     kPcCourseStandard = 0,      /**< a race course: a Race, Slopestyle on its Showoff clock */

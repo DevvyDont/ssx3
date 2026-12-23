@@ -18,7 +18,7 @@ import random
 import re
 import sys
 
-# (title, type, peak) in the hub's COURSES order (tools/online/hub_stub.py; a Marathon's title is its own).
+# (title, type, peak) in the hub's COURSES order (tools/online/ssx3hub/courses.py; a Marathon's title is its own).
 COURSES = [
     ("Snow Jam", "race", 1), ("Metro-City", "race", 1), ("Ruthless Ridge", "race", 2), ("Intimidator", "race", 2),
     ("Gravitude", "race", 3), ("R&B", "slopestyle", 1), ("Style Mile", "slopestyle", 2), ("Kick Doubt", "slopestyle", 3),

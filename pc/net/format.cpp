@@ -20,7 +20,7 @@
 //    draw. A rider who finished under the bot (never came back) is a finish with the frozen score. The places follow
 //    the result (the winner first; a draw in slot order), the same on every machine whatever the host's qsort does
 //    with equal scores. The results screen gives both riders their place's medal (none for a did-not-finish; D4) and
-//    a one-line outcome; the race's end logs the result line the hub reads (tools/online/hub_stub.py).
+//    a one-line outcome; the race's end logs the result line the hub reads (tools/online/ssx3hub/races.py).
 // Jam (round OM1b; MODES_ONLINE section 11) is the 1-6 human trick format (round SJ: a Jam of one is a private
 // lobby's solo run; it was 2-6): the same handler (path 2's), the riders ghosts of each other, each with its own
 // clock, checkpoints, score and pickups:
@@ -113,7 +113,7 @@ enum {
 
 /**
  * Round SJ: who a descriptor race may hold, per format: the humans (fewest, most) and whether AI riders may fill the
- * other slots (mission riders count as AI). The hub keeps the same rows in the same order (tools/online/hub_stub.py
+ * other slots (mission riders count as AI). The hub keeps the same rows in the same order (tools/online/ssx3hub/races.py
  * LINEUPS; its self-test reads this table and compares the two) and refuses a lobby's start that this table would
  * refuse, so a race server never starts for a line-up it rejects. Format none is a Race, Free Ride or a Marathon run;
  * Free Ride and a Marathon run are humans only by their own checks (pc/net/race.cpp, pc/net/marathon.cpp).

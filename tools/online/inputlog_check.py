@@ -85,9 +85,9 @@ STANDINGS_RE = re.compile(r"standings \(rider: place, final score\): (.*)")
 STANDING_RE = re.compile(r"(\d+): place (\d+), score (-?\d+)( \(did not finish\))?")
 FORMAT_RE = re.compile(r"format (?:showoff|jam): event (\w+), location (\d+), outcome (\w+), winner (-?\d+)(.*)")
 FORMAT_ROW_RE = re.compile(r"; (\d+): score (-?\d+), dnf (\d), auto (\d)")
-TIME_EVENTS = ("race", "peakrace")  # the boards of a finish time (hub_stub.py's)
-CTM_DNF_TICKS = 360000              # a career run out of its clock (hub_stub.py's)
-# round K8: a career event's heats (pc/ctm/event.cpp; hub_stub.py ctm_event_heats reads the same lines) and the end
+TIME_EVENTS = ("race", "peakrace")  # the boards of a finish time (ssx3hub/records.py's)
+CTM_DNF_TICKS = 360000              # a career run out of its clock (ssx3hub/career_sessions.py's)
+# round K8: a career event's heats (pc/ctm/event.cpp; ssx3hub/career_boards.py reads the same lines) and the end
 # commit a re-run writes (pc/ctm/ctm.cpp), compared with the career store's (career_commits, kind 'segment')
 CTM_HEAT_RE = re.compile(r"\[ctm\] event heat (\d+) \(segment heat (\d+)\) over at race tick (\d+): place (\d+), "
                          r"(time|score) (-?\d+); next heat (-?\d+); ([^;]*); riders (.*)")
@@ -303,7 +303,7 @@ def rerun_results(text, timed=True):
     """The re-run's lines: crossings [(heat, slot, tick, bot)]; heats {heat: {slot: (place, value, dnf)}} in the
     board's units (time: ms on the game's clock; score: points), or for one heat {1: {slot: (place, score, finished,
     the format line's (score, dnf) or None)}} (single_heat makes the values); single; the hash summary; the first
-    difference. TIMED False: a career's points event, whose heats' "time" is its points (as hub_stub.py's)."""
+    difference. TIMED False: a career's points event, whose heats' "time" is its points (as the hub's)."""
     heat, crossings, heats, ctm, first = 1, [], {}, False, 0
     for line in text.splitlines():
         m = RESTART_RE.search(line)
@@ -324,7 +324,7 @@ def rerun_results(text, timed=True):
                                       for s, p, k, v, d in HEAT_ROW_RE.findall(m.group(4))}
             continue
         m = CTM_HEAT_RE.search(line)    # round K8: a career event's heat (each segment heat its own, as the hub's)
-        if m:                           # (round K3d: a Freestyle event's scores, as hub_stub.py ctm_event_heats)
+        if m:                           # (round K3d: a Freestyle event's scores, as the hub's ctm_event_heats)
             def val(kind, v):
                 if kind in ("s", "score"):
                     return (v if v >= 0 else -1, int(v < 0))
@@ -359,7 +359,7 @@ def rerun_results(text, timed=True):
 
 def single_heat(rows, timed):
     """One heat's standings rows (place, score, finished, format (score, dnf) or None) as (place, value, dnf), as the
-    hub records them (hub_stub.py heat_results): a race's time (ms, -1 unfinished), a trick event's score."""
+    hub records them (ssx3hub/races.py heat_results): a race's time (ms, -1 unfinished), a trick event's score."""
     out = {}
     for s, (p, v, fin, fmt) in rows.items():
         if timed:

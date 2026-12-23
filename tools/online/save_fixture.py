@@ -38,7 +38,7 @@ ICON_BYTES = 73144      # ssx1.ico's size in the game's saves (SAVE.md's card la
 CARD = "BASLUS-20772-GAM0001"
 TRICKS = 0xBE6          # offsetof(cBECharProfileDB, mTrickChoices): 85 grab entries of 6 bytes
 UBER_GRABS = (0, 1, 2, 3, 4, 9)         # kGrabDB's grabs with ubers (pc/net/race.cpp kUberGrab)
-UBER_VARIANTS = (6, 6, 6, 6, 11, 11)    # their numUbers (hub_stub.py UBER_VARIANTS)
+UBER_VARIANTS = (6, 6, 6, 6, 11, 11)    # their numUbers (ssx3hub/gear.py UBER_VARIANTS)
 
 
 def crc16(data: bytes, seed: int = SEED) -> int:

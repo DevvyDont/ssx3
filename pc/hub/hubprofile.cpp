@@ -36,7 +36,7 @@ const char* const kSectionNames[kSections] = {"Overview", "Courses", "Records", 
 enum Sort { kSortRaced = 0, kSortRank, kSortTime, kSortName, kSorts };
 const char* const kSortNames[kSorts] = {"Most events", "Best rank", "Most time", "Name"};
 
-/** The titles and frames the service gives (hub_stub.py LEVEL_TITLES, PLAY_TITLES, FRAMES; RANKED.md 5.5). */
+/** The titles and frames the service gives (ssx3hub/levels.py LEVEL_TITLES, PLAY_TITLES, FRAMES; RANKED.md 5.5). */
 struct Named {
     const char* id;
     const char* name;

@@ -445,7 +445,7 @@ enum PcHubMode {
     kPcHubModeCount = 4
 };
 /**
- * Round TB: one row of the track table (pc/hub/hubtracks.cpp; the service's twin is tools/online/hub_stub.py COURSES):
+ * Round TB: one row of the track table (pc/hub/hubtracks.cpp; the service's twin is tools/online/ssx3hub/courses.py):
  * an SSX 3 track a private lobby offers.
  */
 struct PcHubCourse {
@@ -1490,7 +1490,7 @@ void PcHubLobbySetAiChoice(int ai);
 // ---- shared rules ----
 
 /**
- * The priority rule (HUB.md section 12.2), the Fake's copy of the service's (tools/online/hub_stub.py assign and
+ * The priority rule (HUB.md section 12.2), the Fake's copy of the service's (tools/online/ssx3hub/lobbies.py assign and
  * lobby_picks): the humans of a race, in the rule's order (PcHubMember::order ascending, then the account id), each
  * take the highest-ranked character of their Riders list that no one before them took. Six distinct ranks against at
  * most five riders ahead means everyone gets one of their six. A lobby member not ready yet (order 0; fork issue

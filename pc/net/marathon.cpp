@@ -1093,7 +1093,7 @@ extern "C" int PcHook_marathon_results(int event)
  * write the one player's and leave the rest -1: the results named rider 0 alone, the other rows blank.
  * Round MH (fork issue #32): a Race's clock is the server's shutoff, not the career's goal (Peak 2's 19 minutes, All
  * Peak's 30, the easiest tier's): Peak 1 30 minutes, Peak 2 45, All Peak 60 (kClockMinutes; the hub's race server
- * limit is each run's clock and 10 minutes more, tools/online/hub_stub.py MARATHON_CLOCK). The handler's time to beat
+ * limit is each run's clock and 10 minutes more, ssx3hub/courses.py MARATHON_CLOCK). The handler's time to beat
  * is the same (a finish inside it is the event's, as before), and a rider still riding at it does not finish (the
  * game's rule, cRider::updateFinishTest). A points run keeps its event's clock.
  * @param gm  the game mode manager

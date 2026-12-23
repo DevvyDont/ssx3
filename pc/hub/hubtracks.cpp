@@ -8,7 +8,7 @@
 //
 // Everything that asks "what runs on this track" reads these two tables: the track browser and the Rules' Mode row
 // (pc/hub/hublobby.cpp), the track's event (PcHubTrackEvent, pc/hub/hubrules.cpp) and so what the client sends. The
-// service's twin is tools/online/hub_stub.py's COURSES and TYPE_EVENTS (the same rows in the same order): change both
+// service's twin is tools/online/ssx3hub/courses.py's COURSES, TYPE_EVENTS (the same rows, the same order): change both
 // together; `hub_stub.py --self-test` reads this file and compares.
 //   - A row with no modes is not listed: a track that cannot be played online yet is hidden, not greyed.
 //   - The rows of a type follow the peaks' order (the game's own: cBELibrary_locationDB's segmentID); the types' order

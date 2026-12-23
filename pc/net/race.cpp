@@ -1728,7 +1728,7 @@ int HeatRestart(struct cGame* game, int heat, int base, int career)
     HostLog("race", "heat %d: the event restarts (%s); its first race tick will be %d", heat,
             career ? "cGame::restart: the career handler's next heat and its line-up"
             : restart ? "cGame::restart: a restart, the load's seeds" : "cGame::restart", base);
-    // (the hub's DROPIN_HEATS_MARK, tools/online/hub_stub.py, is the Race's "every heat drops in" below)
+    // (the hub's DROPIN_HEATS_MARK, ssx3hub/server_exe.py, is the Race's "every heat drops in" below)
     if (s.dropIn == kDropInLater && PcRaceDropInTrick())    // round DT: the backcountry's trick event, no gate
         HostLog("race", "drop-in: heat %d of the trick event: its riders held in the air above their spots from the "
                 "restart to its GO (race tick %d), the clock from there", heat, base + kPcDropInCountdown);

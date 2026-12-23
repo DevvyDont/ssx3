@@ -35,7 +35,7 @@ env SSX3_NET_GENKEY="$OUT/test.key" "$BIN/ssx3_server" > "$OUT/genkey.log" 2>&1
 [ -s "$OUT/test.key" ] || { echo "FAIL: no test key: $OUT/genkey.log"; exit 1; }
 
 CAREER=
-if [ $CTM = 1 ]; then       # the new career job (hub_stub.py ctm_job): it reads a descriptor, never races
+if [ $CTM = 1 ]; then       # the new career job (ssx3hub/career.py ctm_job): it reads a descriptor, never races
     mkdir -p "$OUT/careers" "$OUT/job"
     printf 'ssx3race 1\nlocation 0\npath 2\nmode 0\nevent 0\ndifficulty 0\nrace_time 0\nbam 1\nhumans 1\nmission 0\nai 0
 riders 1\ngates 0 1 2 3 4 5\nplayers 0 1 2 3 4 5\nseed 0x00000001\nintro 0\nrider_streams 1\nstats_max 1
@@ -49,7 +49,7 @@ slot 0 ctrl 0 char 4 cheat 0 map 0 flags 0x02 camera 0 aux 0 name 00000000000000
     common+=(SSX3_CAREER_DIR="$OUT/careers")
 fi
 
-world() {   # world K: a co-op career world's descriptor (hub_stub.py CtmSegment.descriptor)
+world() {   # world K: a co-op career world's descriptor (ssx3hub/career_sessions.py CtmSegment.descriptor)
     local locs=(14 17 0 5 8)
     printf 'ssx3race 1\nlocation %d\npath 0\nmode 4\nevent 12\n' "${locs[$(($1 % 5))]}"
     printf 'difficulty 0\nrace_time 0\nbam 1\nhumans 2\nmission 0\nai 0\nriders 2\n'
