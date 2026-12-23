@@ -93,7 +93,7 @@ day): every screen's frames at 4:3 on the software back end, and the fixes they 
     crossing line); it isn't stored. Section 7.1 adds it.
 - **Epochs** (the leaderboards' seasons; `--records-epoch`, started by the operator, never automatically): a ranked
   season has its own id, and each epoch names the season it counts toward (3.5).
-- **Quick Match** (HUB.md 2.2; hub_stub.py `queue_tick`, `LINEUPS`): fill to 6, AI after `--ai-fill` (60 s); a
+- **Quick Match** (HUB.md 2.2; ssx3hub/matchmaking.py `queue_tick`, `LINEUPS`): fill to 6, AI after `--ai-fill` (60 s); a
   Showoff pairs two; Quick Match's rules (`rules_default`: a race 1 heat, contact on; Big Air and Super Pipe 2 heats,
   the best counting). The ranked queue is its sibling (section 4).
 - **The game's online hub** (pc/hub): the tabs Play / Riders / Records / Profile (hubplay.cpp; the Profile tab has
@@ -2219,7 +2219,7 @@ sees it; RP is nudged toward it, but its direction always matches how the rider 
 favoured and still losing points feels bad. With Q-RP1 (22.6): existing riders' RP stays as it is, with no effective
 date (a later replay of the season recomputes the past with the rules then in force).
 
-### 23.1 The rule (fork tools/online: hub_stub.py `rp_points`, ranked_sim.py `points`)
+### 23.1 The rule (fork tools/online: ssx3hub/ranked_rating.py `rp_points`, ranked_sim.py `points`)
 With s the place score among the n rated humans (3.3; tied places share their mean):
 - **s > 0, above the middle: the change is +1 at least.**
 - **s < 0, below the middle: -1 at most**, except that RP never goes below 0 (at 0 a loss still costs nothing).

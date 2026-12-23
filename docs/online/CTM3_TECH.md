@@ -160,7 +160,7 @@ The race server's replay mode (`SSX3_NET_REPLAY`, LEADERBOARDS.md 12.3) re-ran e
   reach 15x [U]: an hour's segment would still be about 4 minutes of catching up; a desync
   late in a session normally restores a local hash-confirmed snapshot (SESSION.md 18), but the reload from tick 0 is
   its fallback. Byte images cannot go from the Linux server to a Windows client (DESIGN.md 4.6.4).
-- **One race server process per session** [C hub_stub.py `launch`]: a descriptor of at most 4,096 bytes, the hub's
+- **One race server process per session** [C ssx3hub/races.py `launch`]: a descriptor of at most 4,096 bytes, the hub's
   cap `SSX3_MAX_RACES=4` on ports 37400-37403 (install.sh), the process's start hashes 189 MB of disc data (478 ms
   here [M], 0.5-2.1 s on the box: TOKENS.md 5). Free Ride already allows sessions with no time limit.
 - **Input logs** [M]: w2's 10 minutes of two slots (one scripted pad, one bot) made 24,669 bytes. A person's pad costs
@@ -175,7 +175,7 @@ The race server's replay mode (`SSX3_NET_REPLAY`, LEADERBOARDS.md 12.3) re-ran e
 - **The career's randomness** [C src/be/beintreward.cpp]: three `BXrand()` draws (random rewards and bolts: lines 349,
   455, 513). `BXrand` is the presentation stream online (DESIGN.md 4.3), so a reward could differ between the server
   and a client: v2's seeded career stream (S12) is required.
-- **Today's online looks** [C hub_stub.py `look_ok`; HUB.md 17.2]: the client reads them from the player's offline
+- **Today's online looks** [C ssx3hub/gear.py `look_ok`; HUB.md 17.2]: the client reads them from the player's offline
   career record (the shown bolts) and the hub accepts any 64 valid ids (every online cosmetic unlocked today: HUB.md section 11).
   The uber tricks travel the same way (`ubers` lines, round DS). Every online race rides `stats_max 1`
   (pc/net/race.cpp `LoadStats`; with 0 the race would take each machine's own boot profiles, a desync).
@@ -987,7 +987,7 @@ proves the trusted pipeline end to end; co-op builds on it.
     first lodge runs aborted at SSX3_CTL exit). Any later save-and-restore of records (K7's Customize) does the same.
   - Open: a career's lodge from the world itself (the game's "enter the lodge?" overlay) instead of the career page;
     the lodge's music (the front end's music mode is the lodge's after it); the career page's Rider Details.
-- **K7's notes for K8 on** (tools/online/hub_stub.py's `ctm_owned`, `looks_forward`, `ctm_equip_order`,
+- **K7's notes for K8 on** (tools/online/ssx3hub/gear.py's `ctm_owned`, `looks_forward`, `ctm_equip_order`,
   `ctm_migrate_looks`; tools/online/career_rec.py's `ubers_of`, `cheats_of`; pc/hub/hublodge.cpp's Customize mode;
   pc/hub/hubctm.cpp's online record; HUB.md 76):
   - Owned is read from the stored career's summary (or a new career's: the template) at every check; the client's
@@ -1005,7 +1005,7 @@ proves the trusted pipeline end to end; co-op builds on it.
   - Open: the hub scene's cheat model; the Customize toast when the career is being made (the player opens Customize
     again after the `career.order` event); a career file whose download failed is not asked again for the same hash
     until the next change; the equip order ids restart with the hub (in memory, as the lodge's).
-- **K8's notes for K9 on** (tools/online/hub_stub.py's `ctm_record_event`, `ctm_records_on`, `CTM_PROGRESS`,
+- **K8's notes for K9 on** (tools/online/ssx3hub/career_boards.py's `ctm_record_event`, `ctm_records_on`, `CTM_PROGRESS`,
   `ctm_wipe`, `ctm_fixture`; tools/online/inputlog_check.py; web/: the tags and `CareerPage`; HUB.md 77):
   - A career event is recorded at its server's exit from the server's own lines (`[ctm] event heat H (segment heat
     N) ...`, the crossings, `event over`): each segment heat is a heat of the race (a repeated heat too), the
@@ -1200,7 +1200,7 @@ proves the trusted pipeline end to end; co-op builds on it.
     (K13, as K3's); the lost final's retry (TODO.md (private notes)).
 - **K3e's notes for K11b on** (fork pc/ctm/event_peak.cpp, its dispatch in event.cpp's PcCtmEventCheck
   (`PcCtmPeakEvent`, K3d's shape) / Begin / End / Diag / TickEnd and the heat limit; world.cpp's Transport;
-  pc/net/marathon.cpp's career gate; the hook ctm_rival_rand; hub_stub.py's `ctm_transport_next`, `CtmSegment`,
+  pc/net/marathon.cpp's career gate; the hook ctm_rival_rand; ssx3hub/career_sessions.py's `ctm_transport_next`, `CtmSegment`,
   `CtmSession.after`, `ctm_record_event`; tests in the report):
   - Built: `career 1` without `freeride 1` takes events 4-11. A rival event: location 14-16, mode 5 (rival time) or
     6 (rival points), 1 AI in slot 1 who must be getRival's (Mac, Nate, Psymon by peak; Griff, Zoe, Elise when the

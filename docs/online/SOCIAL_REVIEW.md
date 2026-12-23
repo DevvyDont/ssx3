@@ -68,7 +68,7 @@ a "Ranked duos" subsection (4.6) with points 1-8. Mirror it in RANKED.md 3.6 / 4
 ## Should-fix
 
 ### S1. A party's membership changing mid-search, and every path that moves a member, are undefined
-**Sections:** 4.1's invariant, 4.2, 4.4, 4.8; hub_stub.py `drop_stale`, `leave_everything`, `Lobby.remove`,
+**Sections:** 4.1's invariant, 4.2, 4.4, 4.8; ssx3hub/presence.py `drop_stale`, `leave_everything`, `Lobby.remove`,
 `presence_sweep`, `revoke_account`.
 
 **Problem.** 4.4 makes the party one queue unit, but never says what the unit does when its members change during the
@@ -152,7 +152,7 @@ block away:
   rider you blocked as "Blocked" with Unblock.
 
 ### S5. Appear offline is defeated by the public counts at alpha size
-**Sections:** 3.3 ("The hub's anonymous 'riders online' count still counts you"), 2.5; hub_stub.py `status_json`;
+**Sections:** 3.3 ("The hub's anonymous 'riders online' count still counts you"), 2.5; ssx3hub/api.py `status_json`;
 WEB.md's `/status` ("N riders online", public).
 
 **Problem.** With 3-10 riders the anonymous counts identify people:
@@ -177,7 +177,7 @@ answers differ, a script can tell.
   body (a self-test case).
 
 ### S6. A rename frees the old name at once, so a stale name can hit another rider
-**Sections:** 7.2 ("riders are named by their current rider name"); hub_stub.py `name_take` (the old name is free
+**Sections:** 7.2 ("riders are named by their current rider name"); ssx3hub/accounts.py `name_take` (the old name is free
 at once), `name_owner`.
 
 **Problem.** Every social call names its target, but a client's names can be minutes old. Social pushes are held
@@ -193,7 +193,7 @@ name 404" true for profiles and website URLs), or let destructive calls (block, 
 per-viewer handle from the snapshot or results, which the hub checks against the current owner.
 
 ### S7. Race Again with a party pulls in members who left or are away
-**Sections:** 4.7, 4.8; hub_stub.py `Race.vote` ("again = yes voters in the race"), `close_vote`.
+**Sections:** 4.7, 4.8; ssx3hub/races.py `Race.vote` ("again = yes voters in the race"), `close_vote`.
 
 **Problem.** "When it carries, the party goes into the new match whole." That includes 4.7's member who left
 mid-race and is in the hub (or browsing, or customizing), and a member whose game closed, who isn't timed out during
@@ -280,7 +280,7 @@ as well adds another 141-187 even without Rejoin.
 - Expect S3 nearer 2,200-2,500 lines than 1,800.
 
 ### S12. A rollback erases social data, and blocks vanish
-**Sections:** 7.1 ("A version 2 file loads with no social data; a version 3 file round-trips"); hub_stub.py
+**Sections:** 7.1 ("A version 2 file loads with no social data; a version 3 file round-trips"); ssx3hub/accounts.py
 `save_state` / `load_state`; OPS.md (private notes)'s rollback; RANKED.md 12.3 (which covers results.db only).
 
 **Problem.** A pre-0.9.0 hub loads a version 3 file, ignores the `social` key, and at its first save writes version

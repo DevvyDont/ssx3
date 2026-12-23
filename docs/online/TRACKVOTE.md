@@ -214,7 +214,7 @@ something the design left open, or differs:
 - **A mixed match** now gets a random track from the pool (never a Marathon) instead of each event's first course,
   so the checks that ride Quick Match pin `--track` (as they did) for a fixed course.
 - **Not built (TV2 or later):** the game's screens; the client sending the header; the Fake's scripts.
-- **Checks:** hub_stub.py's `trackvote_self_test` (37 checks: 9's list) and tools/online/trackvote_check.sh (a real
+- **Checks:** ssx3hub/tests/test_trackvote.py's `trackvote_self_test` (37 checks: 9's list) and tools/online/trackvote_check.sh (a real
   Linux game client and race server: a vote won by Random, the match lobby going again, the game joining that vote
   from the queue, a Marathon Jam voted).
 

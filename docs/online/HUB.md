@@ -2381,7 +2381,7 @@ which made testing hard.
 ### 31.3 Only an event's own courses, end to end (MODES_ONLINE.md section 1.1's table)
 - **The client** sends the event it picked: lobby settings' `event` (`PcHubEventKey`: race, slopestyle, bigair,
   superpipe, freeride).
-- **The service** (hub_stub.py `track_problem`): PATCH settings with a course of another event, a Track Packs track or a
+- **The service** (ssx3hub/courses.py `track_problem`): PATCH settings with a course of another event, a Track Packs track or a
   location online does not offer is refused, 409 `not_allowed`, the lobby unchanged, with the reason the lobby shows as
   a toast ("Race doesn't run on Much-2-Much: it is a Big Air course."; "Track Packs tracks can't be raced online yet.";
   "Location 17 is not an online course."). A new lobby whose stored pick is no longer offered starts on Snow Jam
@@ -2932,7 +2932,7 @@ fixes) becomes a track browser, and what each track offers comes from one table.
 line); offline, classic and Quick Match are unchanged; the race descriptor's format is unchanged (the server's own
 course check, pc/net/format.cpp `CourseRuns`, too).
 
-### 37.1 The track table (pc/hub/hubtracks.cpp; tools/online/hub_stub.py `COURSES`)
+### 37.1 The track table (pc/hub/hubtracks.cpp; tools/online/ssx3hub/courses.py `COURSES`)
 - **One row per SSX 3 track** a private lobby offers: `{location, type, peak, modes, title}` (`PcHubCourse`;
   `title` 0: the game's location name). The **types** (`PcHubTrackType`, the browser's order): Race, Slopestyle, Big
   Air, Super Pipe, Backcountry, Marathon. The **modes** (`PcHubMode`): Race, Jam, Showoff, Free Ride (a bit each).
@@ -3608,7 +3608,7 @@ LEADERBOARDS.md 2).
   (`LineupCheck`), and the refusal's words come from the row (`format jam takes 1-6 humans and no AI (humans 7, ...)`,
   `format showoff takes exactly 2 humans and no AI (...)`). Free Ride and a Marathon run (format none) are humans
   only by their own checks (pc/net/race.cpp, marathon.cpp), as before.
-- **The hub:** tools/online/hub_stub.py `LINEUPS`, the same rows in the same order, plus Quick Match's own fewest:
+- **The hub:** tools/online/ssx3hub/races.py `LINEUPS`, the same rows in the same order, plus Quick Match's own fewest:
 
 | Format | Humans (server and hub) | AI | Quick Match's fewest |
 |---|---|---|---|
@@ -5137,7 +5137,7 @@ The play-test reports on 0.9.4 (fork issue #104) and what each rider sees now: T
 ## 70. ML: the match lobby's timer takes the riders back in it (round ML, 2026-12-18)
 
 What the live 0.9.4 hub did and the rule now: TRACKVOTE.md 14. The code:
-- **The hub** (tools/online/hub_stub.py `mm_lobby_next`): the riders whose `where` is `again` or `back` vote (TV1
+- **The hub** (tools/online/ssx3hub/trackvote.py `mm_lobby_next`): the riders whose `where` is `again` or `back` vote (TV1
   took only `again`). The ones still on `results` are removed with `MM_LATE_NEXT` ("Your group started the next
   event.") when the vote starts, or with `MM_LATE_CLOSED` ("Your match lobby closed.") when fewer than LINEUPS'
   fewest (2) are back: then the one back goes through `mm_requeue` ("Too few riders to go again: searching again.",
@@ -5390,7 +5390,7 @@ looks, Customize and lobbies are today's (section 12.4, H4: the offline profile'
   and no longer for sale, `owned`; grabs L2, L1, R1, R2, L2+L1, R1+R2), the cheat characters the record unlocked
   (`cheats`, mRewards' bCheatChars) and the chosen one (`cheat`: the career ext's `cheats`, ten ids, written by the
   shop job; one no longer owned reads 0). A new career's chosen uber tricks are owned (checked on every character).
-- **The hub checks** (hub_stub.py `ctm_owned`): an account with no career is checked against a new career's summary
+- **The hub checks** (ssx3hub/gear.py `ctm_owned`): an account with no career is checked against a new career's summary
   (the new career job's template). `PUT /v1/me/look` and a lobby's `look` verb with an item not owned: 403
   `not_owned`; `PUT /v1/me/riders`: its looks not taken (403 `not_owned`), its uber tricks not owned: that rank's
   defaults. Every look the hub forwards (lobby members, parties, `/v1/me`, a race's `look` lines) passes
@@ -6241,3 +6241,43 @@ they are: one per event, the account's best.
   and XP): the career has that medal, the count doesn't.
 - **Tests:** the hub's self-test (`ctm_medals_self_test`); `ctm_session.py --scenario solo_start,medals --career-a
   peaks` and `start,medals --career-a peaks --career-b peaks`: the page's table against the servers' own files.
+
+## 94. The hub's files (round hubsplit, 2026-12-23)
+
+`tools/online/hub_stub.py` was one file of 27,248 lines. It is now the entry point only (the same options, exit codes
+and log lines); the code is the package `tools/online/ssx3hub/` beside it, one file a topic, and its tests are in
+`ssx3hub/tests/`. **Whoever copies hub_stub.py copies the folder too** (release.sh, play.sh, hub_check.sh do; web.yml
+runs on its changes). Older sections and notes that say "hub_stub.py" mean the hub; a name they cite is found with
+`grep -rn "def NAME\|^NAME" tools/online/ssx3hub`.
+
+| topic | file |
+|---|---|
+| sign-in: the device flow and tokens; Discord and the invites | signin.py; discord_signin.py |
+| accounts, rider names, bans, deletion, the state file | accounts.py |
+| riders gone silent, a restarted game | presence.py |
+| looks, uber tricks, cheat characters | gear.py |
+| profiles; XP, levels, titles and frames | profiles.py; levels.py |
+| friends, blocks, presence, Recent riders; parties and invites | social.py; parties.py |
+| the course table, events, formats, rules; the Track Packs | courses.py; trackpacks.py |
+| private lobbies and their spectators | lobbies.py |
+| Quick Match; the track vote and the match lobby | matchmaking.py; trackvote.py |
+| the ranked queue, ladder, moderation; the rating and seasons | ranked_queue.py; ranked_rating.py |
+| a race: descriptor, server process, standings, results | races.py |
+| what the race server's exe can do; the connect tokens | server_exe.py; tokens.py |
+| results.db and the leaderboards; the replays | records.py; replays.py |
+| online Conquer the Mountain: calls and shop; sessions; the stored careers; boards, medals, wipe | career.py; career_sessions.py; career_store.py; career_boards.py |
+| the `/v1` calls; the HTTP server under them, limits, event streams | api.py; http_server.py |
+| the website's internal API; the operator's commands and socket | internal_api.py; admin.py |
+| options, start, stop, offline jobs; what every file uses (options, state, lock, log) | main.py; core.py |
+| `--fixture`'s made-up data | fixture.py |
+
+**Two rules for a change** (ssx3hub/__init__.py says why):
+- A name of another file is written with its file: `races.start_race(...)`, `core.S`, `records.RECORDS`. Never
+  `from .core import S`: ARGS, S, RECORDS, CTM, CONNS and a few more are set again at run time, and the tests replace
+  functions; a copied name keeps the old one.
+- The files need each other in circles, so what a file reads **while it loads** (a base class, a table built from
+  COURSES) may only come from core, courses, trackpacks, server_exe or tokens (and http_server's Handler, for
+  internal_api). `python3 -c "import ssx3hub.NAME"` in tools/online must work for each file alone.
+
+A new suite is a file in `ssx3hub/tests/` and a line in `suites.py`'s SUITES (what suites share: `helpers.py`).
+`core.LOCK` and the records' own lock are as they were: LOCK is never taken inside the records' lock.

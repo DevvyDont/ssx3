@@ -870,7 +870,7 @@ contract tests, the hub_stub / fake_discord end-to-end tests and `tools/online/*
 Before WB0's gallery, four directions were drawn as a claude.ai design canvas, "Website design variants" (private to
 the user): https://claude.ai/artifact/RPNDUawKRdWgxi7knH2wBd. Each row is one direction with the same four screens and
 the same sample data: Home, the Snow Jam race board, the admin dashboard, and a race result on a phone (390 px). The
-pages are fluid. Riders, times and counts are made up; the course names are the game's (hub_stub.py COURSES). No game
+pages are fluid. Riders, times and counts are made up; the course names are the game's (ssx3hub/courses.py COURSES). No game
 art: OFL fonts and SVG drawn for the canvas (D-WEB8). The canvas loads its fonts from Google Fonts; the site self-hosts.
 
 | | Direction | Fonts | In short |

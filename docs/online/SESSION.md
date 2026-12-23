@@ -3254,7 +3254,7 @@ ticks above 0, a Showoff's or a Jam's `bot_ticks` above 0). Since VF, AUTO is pr
 
 Each machine logs the return screen's tags at the end: `[race] race N results: AUTO for 1` (rider indices) or `AUTO
 for nobody (each rider its own result)`. pause_check.sh checks the tags in every mode: the Jam line, both processes'
-results line and the hub's own parser (hub_stub.py's `Race.standings` over the server's log: `0:own 1:AUTO`), and
+results line and the hub's own parser (ssx3hub/races.py's `Race.standings` over the server's log: `0:own 1:AUTO`), and
 gains `--mode rejoin` (a Slopestyle Jam at location 6: the client exits at race tick 600 without a goodbye,
 `SSX3_NET_EXIT_AT`; a second process rejoins with `SSX3_NET_RESUME`, straight to the server, and finishes). On 0.2.3's
 pause log the hub's parser gives `0:AUTO 1:AUTO` (slot 0 rode 271 bot ticks and finished itself); on VF's, `0:own
@@ -3921,7 +3921,7 @@ BEST on its board). Its other races that session ended with `the server said goo
 not acknowledged (to the last closed tick) and a goodbye (the host's end's reason after one, as between heats), the
 socket polled between (the acknowledgements shrink the frames sent again; a client's own goodbye is logged). The log:
 `[net] server: the end said 4 times over 450 ms (...)`. The exit comes about 0.45 s later. Nothing waits for it: the
-hub takes the results from the standings line, logged before (tools/online/hub_stub.py `Race.run`), and a race's port
+hub takes the results from the standings line, logged before (tools/online/ssx3hub/races.py `Race.run`), and a race's port
 stays taken while its process lives (`live_races`), so no new race binds it early. No client (a refused descriptor):
 no wait.
 

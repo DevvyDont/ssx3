@@ -2513,7 +2513,7 @@ was missing, the return screen listed points, and the gaps past a minute read "9
 
 | Issue | Where | What |
 |---|---|---|
-| #32 the clocks | pc/net/marathon.cpp `PcHook_marathon_lineup`; tools/online/hub_stub.py `MARATHON_CLOCK`, `Race.limit_minutes` | a Race's clock is a server shutoff, not the career's goal: Peak 1 30 min, Peak 2 45, All Peak 60 (108,000 / 162,000 / 216,000 ticks; the career's easiest tier gave 13:20, 19:00, 30:00). The handler's `uiTimeToBeat` and `cGameModeMan::uiTimeLimit` both: a finish inside it is the event's, a rider still riding at it is DNF (the game's rule, `cRider::updateFinishTest`). Logged "the run's clock". Jam and Showoff keep their event's clock (12, 12, 35 min). The race server's limit is each run's clock + 10 min (Peak 1 Race 40, Peak 2 55, All Peak 70; the Jams 22, 22, 45), not a flat 45 |
+| #32 the clocks | pc/net/marathon.cpp `PcHook_marathon_lineup`; tools/online/ssx3hub/courses.py `MARATHON_CLOCK`, `Race.limit_minutes` | a Race's clock is a server shutoff, not the career's goal: Peak 1 30 min, Peak 2 45, All Peak 60 (108,000 / 162,000 / 216,000 ticks; the career's easiest tier gave 13:20, 19:00, 30:00). The handler's `uiTimeToBeat` and `cGameModeMan::uiTimeLimit` both: a finish inside it is the event's, a rider still riding at it is DNF (the game's rule, `cRider::updateFinishTest`). Logged "the run's clock". Jam and Showoff keep their event's clock (12, 12, 35 min). The race server's limit is each run's clock + 10 min (Peak 1 Race 40, Peak 2 55, All Peak 70; the Jams 22, 22, 45), not a flat 45 |
 | #33 the stopwatch | pc/net/marathon.cpp `PcNetMarathonHudClock` (from freeride.cpp's `freeroam_hud_clock`) | a Race's HUD clock is the race's own (`EventTimerTick`, the time since the start, as a course race shows it); the limit is not shown and the countdown's warning (the last 10 s flashing) is off. The countdown beeps stay the game's (`net_sound_clock`). Jam and Showoff: unchanged |
 | #35 the return screen | pc/hub/hubreturn.cpp `Result` | a Marathon Race is a race: each rider's time (m:ss.cc), DNF for a rider who did not finish (it listed the finish ticks as points) |
 | #38 Show gaps | pc/hub/hublobby.cpp (the last match's card) | a gap past a minute reads +m:ss.cc ("+1:37.36"), as the times; under a minute +s.cc as before. The only gaps the game and the hub show (the in-game results list times, no gaps) |
@@ -3460,7 +3460,7 @@ every course, and a finish zone offers a reset that the player takes with the re
 
 | Part | Where | What |
 |---|---|---|
-| The setting | pc/hub/hublobby.cpp (the Rules sheet: the row is no longer fixed on a course; its help line), pc/hub/hubrules.cpp `PcHubRulesFit`, tools/online/hub_stub.py `rules_fit` | the host's choice on every course, SSX 3's and the packs'; the default stays on |
+| The setting | pc/hub/hublobby.cpp (the Rules sheet: the row is no longer fixed on a course; its help line), pc/hub/hubrules.cpp `PcHubRulesFit`, tools/online/ssx3hub/courses.py `rules_fit` | the host's choice on every course, SSX 3's and the packs'; the default stays on |
 | The offer and the reset | pc/net/freeride.cpp `PcHook_freeroam_finish`, `PcNetFreeRideTickInput`, `PcNetFreeRideTickEnd`, `Respawn`, `Wanted`; `sSim.zone`, `startLoc`, `resets` | 26.3; FC's 180-tick reset and the backcountry's "every rider finished" end removed |
 | The game's own reset | hook `freeroam_reset` (src/seg/seg_14B10.cpp `cRider::checkForReset`, one host-only PC_HOOK line) | swallowed for a rider with the offer, or after it pressed |
 | The prompt | pc/net/frprompt.cpp `PcNetFreeRidePromptRender` (from host/gfx/uigroups.cpp, after the spectate prompt) | `Press <reset> to reset` for the local rider while it has the offer; the HUD state and one view only; not with the debug menu's HUD toggle off |
@@ -3923,7 +3923,7 @@ last player was home (29.7).
 ### 30.3 The hub
 
 The server's log says `slot K is out at race tick T: its player is gone, ...` in place of the crossing line. The hub
-reads it as the bot's crossing (hub_stub.py `OUT_RE`): AUTO in the results, no board run (the standings hold an
+reads it as the bot's crossing (ssx3hub/races.py `OUT_RE`): AUTO in the results, no board run (the standings hold an
 estimate there), no XP, last in the rating. A rider out in heat 1 who comes back in heat 2 has heat 2 as its own.
 
 ### 30.4 The bot, course by course

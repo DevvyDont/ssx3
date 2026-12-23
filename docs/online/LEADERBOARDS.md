@@ -66,7 +66,7 @@ A run is recorded when all of these hold:
 - *Solo runs (the user's decision, 2026-12-11, round SJ; paraphrased):* a private lobby's solo Jam and solo Race both
   count, the Race with the AI riders on or off: a Jam's riders are ghosts, so a Jam is a solo run anyway, and race
   records usually come from one human against five AI. So one human with no AI riders is the default rules' equal
-  (hub_stub.py `board_of`); a Race of 2-6 humans with the AI riders off still counts on no board (not part of the
+  (ssx3hub/records.py `board_of`); a Race of 2-6 humans with the AI riders off still counts on no board (not part of the
   decision; it counts since round LE). Free Ride alone has no board, as Free Ride never has. HUB.md 43.5;
   MODES_ONLINE.md 21.
 - *Every online run (the user's decision, 2026-12-11, round LE; paraphrased):* any online race counts on its board,
@@ -657,7 +657,7 @@ disc on the Linux file system:
 
 The user's decisions: section 8 (2026-12-11). What changed:
 
-### 13.1 Eligibility (tools/online/hub_stub.py `board_of`)
+### 13.1 Eligibility (tools/online/ssx3hub/records.py `board_of`)
 - **Gone:** the Showoff exclusion and the default-rules checks (the contact rule, the AI riders' count). A race's
   board is its event's at its course whatever the lobby set: contact on or off, the AI riders on or off, any number
   of humans (a Race of 2-6 humans with the AI riders off counts now: TODO.md (private notes)'s item).
