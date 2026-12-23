@@ -18,11 +18,6 @@ from . import (
     accounts, admin, career, career_boards, career_sessions, core, courses, discord_signin, fixture, http_server,
     internal_api, levels, lobbies, matchmaking, presence, profiles, races, ranked_queue, ranked_rating, records,
     replays, signin, social, tokens, trackpacks)
-from .tests import (
-    suites, test_alpha, test_career, test_career_boards, test_career_medals, test_career_peak, test_courses,
-    test_inputlogs, test_internal_api, test_levels, test_matchmaking, test_parties, test_presence, test_ranked,
-    test_rated, test_records, test_replays, test_sandbox, test_signin, test_social, test_spectators, test_tokens,
-    test_trackpacks, test_trackvote)
 
 
 def alpha_config():
@@ -130,8 +125,9 @@ def stop_races():
                     pass
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+def options():
+    """The command line's options. @return the parser"""
+    ap = argparse.ArgumentParser(description="SSX 3 Online's service, the hub (tools/online/hub_stub.py)")
     ap.add_argument("--exe", help="the host exe that runs the race servers")
     ap.add_argument("--bind", default="127.0.0.1", metavar="ADDR[,ADDR...]",
                     help="round XH1: the IPv4 addresses to serve on (default 127.0.0.1); the first is the races' too")
@@ -336,11 +332,16 @@ def main():
     ap.add_argument("--fixture-packs", action="store_true",
                     help="round TO: with --fixture, also a made-up pack set (DIR/packs: run the hub with --packs "
                          "DIR/packs) and races on it: Track Packs boards, one of an older conversion (HUB.md 47.8)")
-    core.ARGS = ap.parse_args()
+    return ap
+
+
+def settle(ap):
+    """The options as the rest reads them: checked (a mistake ends the process with its message), split, defaults
+    filled in."""
     http_server.CONNS = threading.BoundedSemaphore(max(8, core.ARGS.max_conns))
     m = re.fullmatch(r"(\d+)(?:-(\d+))?", core.ARGS.race_ports)
     if not m or not 1024 <= int(m.group(1)) <= 65535 or (m.group(2) and not int(m.group(1)) <= int(m.group(2))
-                                                          <= min(65535, int(m.group(1)) + 63)):
+                                                         <= min(65535, int(m.group(1)) + 63)):
         ap.error("--race-ports A or A-B (1024-65535, at most 64 ports)")
     core.ARGS.race_lo, core.ARGS.race_hi = int(m.group(1)), (int(m.group(2)) if m.group(2) else None)
     if core.ARGS.race_hi is not None:
@@ -364,8 +365,8 @@ def main():
         ap.error("--bind: one or more different addresses")
     for k in ("race_addr", "race_bind"):        # round AH: IPv4 literals (race_bind may be 0.0.0.0)
         a = getattr(core.ARGS, k)
-        if a and (not re.fullmatch(r"(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})", a) or any(int(x) > 255 for x in
-                                                                                       a.split("."))
+        if a and (not re.fullmatch(r"(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})", a)
+                  or any(int(x) > 255 for x in a.split("."))
                   or (a == "0.0.0.0" and k == "race_addr")):
             ap.error(f"--{k.replace('_', '-')} {a}: an IPv4 address")
     if core.ARGS.alpha:
@@ -384,38 +385,24 @@ def main():
             ap.error(f"--preset {core.ARGS.preset}: {getattr(e, 'message', '') or e}")
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,31}", core.ARGS.records_epoch):
         ap.error("--records-epoch: 1-32 of a-z, 0-9 and -")
-    if os.environ.pop(internal_api.INTERNAL_KEY, None) is not None:  # round LB2: never in an environment a race server
-                                                                     # inherits
-        core.log(
-            f"internal API: the environment's {internal_api.INTERNAL_KEY} ignored and removed (its place: the standard input)")
-    if core.ARGS.self_test:
-        core.ARGS.ranked_queue = True           # (round MM: the suites test the ranked queue; one check turns it off)
-        wall, time.time = time.time, suites.steady_clock()  # (round SF: the suites' clock never steps)
-        try:
-            for suite in (test_tokens.self_test, test_signin.auth_self_test, test_presence.presence_self_test,
-                          test_alpha.alpha_self_test, test_courses.tracks_self_test,
-                          test_records.records_self_test, test_levels.xp_self_test, test_ranked.ranked_self_test,
-                          test_rated.rated_self_test, test_inputlogs.inputlog_self_test,
-                          test_replays.replays_self_test, test_internal_api.internal_self_test,
-                          test_sandbox.sandbox_self_test, test_trackpacks.packs_self_test,
-                          test_social.social_self_test, test_parties.party_self_test,
-                          test_matchmaking.matchmaking_self_test, test_trackvote.trackvote_self_test,
-                          test_spectators.spectators_self_test, test_career.career_self_test,
-                          test_career_boards.ctm_boards_self_test, test_career_peak.ctm_peak_self_test,
-                          test_career_medals.ctm_medals_self_test):
-                try:
-                    if suite():
-                        return 1
-                finally:
-                    suites.timers_stop()        # (round SF: none of a suite's timers fires in the next one)
-            return 0
-        finally:
-            time.time = wall
+    if os.environ.pop(internal_api.INTERNAL_KEY, None) is not None:
+        # round LB2: never in an environment a race server inherits
+        core.log(f"internal API: the environment's {internal_api.INTERNAL_KEY} ignored and removed (its place: the "
+                 "standard input)")
+
+
+def records_file():
+    """The records file the offline jobs open: --records, or results.db beside --state ("" with neither)."""
+    return core.ARGS.records or (os.path.join(os.path.dirname(os.path.abspath(core.ARGS.state)), "results.db")
+                                 if core.ARGS.state else "")
+
+
+def offline(ap):
+    """The jobs that run without serving, the hub stopped. @return the exit code, or None: no job asked for"""
     if core.ARGS.fixture:                       # round LB2: the website's test data
         return fixture.records_fixture(core.ARGS.fixture, announce=True)
     if core.ARGS.ranked_replay:                 # round R2: offline (the hub stopped)
-        path = core.ARGS.records or (os.path.join(os.path.dirname(os.path.abspath(core.ARGS.state)), "results.db")
-                                     if core.ARGS.state else "")
+        path = records_file()
         if not path or not os.path.isfile(path):
             ap.error("--ranked-replay: --records FILE (or --state beside it)")
         accounts.load_state()
@@ -432,8 +419,7 @@ def main():
             accounts.load_state()
             profiles.import_profile_prefs(core.ARGS.import_profile_prefs)
             return 0
-        path = core.ARGS.records or (os.path.join(os.path.dirname(os.path.abspath(core.ARGS.state)), "results.db")
-                                     if core.ARGS.state else "")
+        path = records_file()
         if not path or not os.path.isfile(path):
             ap.error("--xp-rebuild: --records FILE (or --state beside it)")
         accounts.load_state()
@@ -441,8 +427,7 @@ def main():
         records.boards_refresh()
         return levels.xp_rebuild(records.RECORDS, core.ARGS.dry_run, {a.id: a.name for a in core.S.accounts.values()})
     if core.ARGS.ctm_migrate_looks:             # round K7: offline (the hub stopped)
-        path = core.ARGS.records or (os.path.join(os.path.dirname(os.path.abspath(core.ARGS.state)), "results.db")
-                                     if core.ARGS.state else "")
+        path = records_file()
         if not core.ARGS.state or not os.path.isfile(core.ARGS.state) or not path or not os.path.isfile(path):
             ap.error("--ctm-migrate-looks: --state FILE and --records FILE (or results.db beside the state)")
         if core.ARGS.exe:
@@ -454,8 +439,7 @@ def main():
             ap.error(why)
         return career.ctm_migrate_looks(core.ARGS.dry_run, core.ARGS.force)
     if core.ARGS.ctm_wipe:                      # round K8: offline (the hub stopped), the operator's at launch
-        path = core.ARGS.records or (os.path.join(os.path.dirname(os.path.abspath(core.ARGS.state)), "results.db")
-                                     if core.ARGS.state else "")
+        path = records_file()
         if not core.ARGS.state or not os.path.isfile(core.ARGS.state) or not path or not os.path.isfile(path):
             ap.error("--ctm-wipe: --state FILE and --records FILE (or results.db beside the state)")
         if not re.fullmatch(r"[a-z0-9-]{1,32}", core.ARGS.ctm_wipe):
@@ -467,14 +451,18 @@ def main():
             ap.error(why)
         return career_boards.ctm_wipe(core.ARGS.ctm_wipe, core.ARGS.dry_run, core.ARGS.force)
     if core.ARGS.records_dump is not None:      # round LB1: offline, read-only
-        path = core.ARGS.records or (os.path.join(os.path.dirname(os.path.abspath(core.ARGS.state)), "results.db")
-                                     if core.ARGS.state else "")
+        path = records_file()
         if not path or not os.path.isfile(path):
             ap.error("--records-dump: --records FILE (or --state beside it)")
         accounts.load_state()
         records.RECORDS = records.Records(path, core.ARGS.records_epoch, readonly=True)
         records.boards_refresh()                # round TO: the Track Packs boards the file holds
         return records.records_dump(None if core.ARGS.records_dump == "*" else core.ARGS.records_dump)
+    return None
+
+
+def serve(ap):
+    """The hub, from its start to its stop. @return the exit code"""
     if (core.ARGS.exe and not os.path.isfile(core.ARGS.exe)) or (not core.ARGS.exe and not core.ARGS.internal_sock):
         ap.error("--exe: the host exe (ssx3_host.exe) is required (round LB2: not with --internal-sock: a hub that "
                  "runs no races)")
@@ -513,7 +501,8 @@ def main():
     records.RECORDS = records.records_open()    # round LB1 (fork issue #20)
     if core.ARGS.ctm:                           # round K4: online Conquer the Mountain (off by default)
         # (round K8: on the website's internal-only hub, no --exe: the store and the boards, no sessions)
-        why = career.ctm_setup(records.RECORDS) if core.ARGS.exe or not core.ARGS.internal_sock else career.ctm_setup_store(records.RECORDS)
+        sessions = core.ARGS.exe or not core.ARGS.internal_sock
+        why = career.ctm_setup(records.RECORDS) if sessions else career.ctm_setup_store(records.RECORDS)
         if why:
             ap.error(why)
         if core.ARGS.exe:
@@ -537,10 +526,10 @@ def main():
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
     core.log(f"hub_stub: {' and '.join(f'http://{a}:{core.ARGS.port}/v1' for a in core.ARGS.bind)} "
              f"(AEAD: {'cryptography' if tokens._Crypto else 'Python'}), race servers on {core.ARGS.race_addr}"
-             f"{' (bound ' + core.ARGS.race_bind + ')' if core.ARGS.race_bind != core.ARGS.race_addr else ''}, races from "
-             f"{core.ARGS.exe or 'nowhere (no --exe)'}, runs in {core.ARGS.runs}, AI fill {core.ARGS.ai_fill:g} s"
-             + (f"; ALPHA: Discord sign-in{' (fake: ' + core.ARGS.discord_base + ')' if core.ARGS.discord_base else ''}, "
-                f"{core.S.max_races or 'no'} race cap, ports {core.ARGS.race_ports}, {len(core.S.invites)} invites"
+             f"{' (bound ' + core.ARGS.race_bind + ')' if core.ARGS.race_bind != core.ARGS.race_addr else ''}, "
+             f"races from {core.ARGS.exe or 'nowhere (no --exe)'}, runs in {core.ARGS.runs}, AI fill {core.ARGS.ai_fill:g} s"
+             + ("; ALPHA: Discord sign-in"
+                f"{' (fake: ' + core.ARGS.discord_base + ')' if core.ARGS.discord_base else ''}, {core.S.max_races or 'no'} race cap, ports {core.ARGS.race_ports}, {len(core.S.invites)} invites"
                 if core.ARGS.alpha else ""))
     if core.ARGS.exe:                           # round P12: the race servers' sandbox, once at the start
         core.log(races.sandbox_status())
@@ -561,3 +550,14 @@ def main():
             time.sleep(0.25)
     core.log("hub_stub: stopped")
     return 0
+
+
+def main():
+    ap = options()
+    core.ARGS = ap.parse_args()
+    settle(ap)
+    if core.ARGS.self_test:
+        from .tests import suites       # (here: a hub that serves never loads the tests)
+        return suites.run()
+    code = offline(ap)
+    return serve(ap) if code is None else code
