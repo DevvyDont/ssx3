@@ -11,3 +11,8 @@ _ZN15cExpandMenuItemD2Ev  # ~cExpandMenuItem, a dead vptr store
 # tAnimID(int, int): ai/rider's view sets AnimID then SourceID, animation/gameanimmap.h SourceID then AnimID; the
 # same bit-fields (SourceID:8, AnimID:24).
 _ZN7tAnimIDC2Eii          # tAnimID(int, int), the same fields in another order
+# online::ServerDownEvent / ChatEvent constructors: their base's destructor is compiled in online/all_in_one_network, so
+# clang knows there that it throws nothing and leaves out a landing pad that online/lobbyman has; no code of the
+# game throws.
+_ZN6online15ServerDownEventC2EPKc        # ServerDownEvent(char const*), unwinding only
+_ZN6online9ChatEventC2E9cBXStringS1_     # ChatEvent(cBXString, cBXString), unwinding only

@@ -4,7 +4,8 @@
     python3 tools/pc/vu0_equiv.py [--header include/vu0.h ...] [--unit src/X.cpp [--function NAME]] [--all-units]
                                     [--seed N] [--trials N] [--rev REV] [--out DIR] [-v]
 
-With no --header / --unit / --all-units, it checks include/vu0.h and include/eefpu.h.
+With no --header / --unit / --all-units, it checks include/vu0.h, include/eefpu.h and the headers of
+helpers that several units share (include/**/*_shared.h).
 
 How it works
 ------------
@@ -1781,6 +1782,8 @@ def main():
                 targets.append(("unit", str(p.relative_to(tree))))
     if not targets:
         targets = [("header", "include/vu0.h"), ("header", "include/eefpu.h")]
+        targets += [("header", str(p.relative_to(tree))) for p in sorted((tree / "include").rglob("*_shared.h"))
+                    if "EE_INLINE_ASM" in p.read_text(errors="replace")]
     hid = 0
     totals = {}
     for mode, rel in targets:
