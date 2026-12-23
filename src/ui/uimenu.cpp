@@ -109,7 +109,6 @@ bool cUIMenu::onInputChangeItem(unsigned char OldScrollItemCurrent)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uimenu", cUIMenu_onInput);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cList_getByIndex_i(void*, int) __asm__("cList_getByIndex");
 void* cUIThing_getEngine(void* self) __asm__("cUIThing_getEngine__FPv");
 extern "C" int cUIThing_getSound(void* self, int a);
@@ -389,7 +388,6 @@ unsigned char cUIMenu::findFirstHighlightable(unsigned char start)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIMenu_reverseFindFirstHighlightable);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cList_getByIndex_i(void*, int) __asm__("cList_getByIndex");
 
 /**

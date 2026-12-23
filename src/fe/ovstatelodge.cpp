@@ -471,7 +471,6 @@ int cFEStateMountainRoom::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");

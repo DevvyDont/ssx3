@@ -1553,7 +1553,6 @@ int cInputMapParser::compileStatement(const char* name, int* out, int max, int d
 //100%
 INCLUDE_ASM("input/inputparse", cInputMapParser_compileParseNode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cInputMapParser_error(void* self, const char* fmt, ...);
 extern "C" int cInputMapParser_configToRegister_i(void* self, int varIndex) __asm__("cInputMapParser_configToRegister");
 extern "C" int cInputMapParser_buttonToRegister(cInputMapParser* self, int a1, int a2);

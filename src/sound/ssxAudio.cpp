@@ -1271,7 +1271,6 @@ void cSSXAudio::InGameLoad()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_InGameInit);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -2927,8 +2926,6 @@ void* cSSXAudio_GetCameraPos(void* self, int a1);
  * @param radius  the radius in metres (scaled by 100)
  * @return true when the position is in view
  */
-// PORT: PS2-only VU0 inline asm (vector subtract).
-// PORT: PS2-only VU0 inline asm (4-component dot product).
 bool cSSXAudio::InCameraView(t4Vector* pos, float radius)
 {
     float radiusSq = radius * 100.0f;
@@ -3542,7 +3539,6 @@ bool cSSXAudio::NeedWPAmbience()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ReactToWPAmbienceEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cSSXAudio_StartLocationMusic(void* self, int a1, int a2, int a3, int a4);
 extern "C" int cMusicSys_GetSongTag(void* monitor);
 // cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).

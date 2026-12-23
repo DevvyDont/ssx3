@@ -551,7 +551,6 @@ int SortList_bumpChanged(SortListT* list, int inc) {
 //100%
 INCLUDE_ASM("seg/seg_2EEF50", SortList_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // (prototype from their definition at line 90)
 int SortList_compareItems_E620(SortListT* p, SortListNodeT** a, SortListNodeT** b) __asm__("SortList_compareItems");
@@ -646,7 +645,6 @@ int SortList_getUserWord(SortListT* list) {
 //100%
 INCLUDE_ASM("seg/seg_2EEF50", HashTable_create);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int* lobbyman_alloc(int);
 extern void* memset_p(void*, int, int) __asm__("memset");
@@ -1673,7 +1671,6 @@ char* LobbyUtil_parseHex(char* cursor, int* out) {
 //100%
 INCLUDE_ASM("seg/seg_2EEF50", LobbyUtil_parseHexRange);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 char* LobbyUtil_parseHexRange_p(char* s, int* lo, int* hi) __asm__("LobbyUtil_parseHexRange");
 /**

@@ -639,7 +639,6 @@ void* cBENewRaceInterface::getModeName1(int gameMode)
 //100%
 INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getSimThreshold);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" unsigned int GMrand(void);
 
 struct sPrizeRow_1453D0

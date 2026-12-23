@@ -240,7 +240,6 @@ extern "C" void setChallengeStats(cUIText* text, int profileIndex, int character
 //100%
 INCLUDE_ASM("seg/seg_CF758", getChallengeMedal);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_ED90(void* be, int kind) __asm__("cBE_getInterface__Fv");
 signed char cBERewardInterface_getTrackMedal(void* self, int a, int b, int track, int kind)

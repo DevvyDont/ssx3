@@ -95,7 +95,6 @@ cBankSys::~cBankSys()
 //100%
 INCLUDE_ASM("sound/soundsys", cBankSys_Play2DCallback);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* memset(void* dst, int c, int n);
 extern "C" int cBankSys_SFX_End(cBankSys* self);
 
@@ -160,7 +159,6 @@ int cBankSys::Play2DCallback(cMonitorInstance* req)
 //100%
 INCLUDE_ASM("sound/soundsys", cBankSys_Play2DCallbackWithPitchMult);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* memset(void* dst, int c, int n);
 extern "C" int cBankSys_SFX_End(cBankSys* self);
 
@@ -472,7 +470,6 @@ void cSSXAudio::SetCurTrickPower(cRider* rider, float value)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_GetTrickPowerLevel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 
@@ -1452,7 +1449,6 @@ void cSSXAudio::ChatterProgram(cRider* rider, int* out1, int* out2)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_GlideProgram);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cSSXAudio_GetSurfaceProgramType(cSSXAudio* self, int id, cRider* rider);
 void snd_dec_a(void*, void*, int*, int*) __asm__("cSSXAudio_HardGlideProgram");
 void snd_dec_b(void*, void*, int*, int*) __asm__("cSSXAudio_SoftGlideProgram");
@@ -1486,7 +1482,6 @@ void cSSXAudio::GlideProgram(int id, cRider* rider, int* out, int* size)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_AIGlideProgram);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cSSXAudio_GetSurfaceProgramType(cSSXAudio* self, int id, cRider* rider);
 void snd_dec_d(void*, void*, int*, int*) __asm__("cSSXAudio_AIHardGlideProgram");
 void snd_dec_e(void*, void*, int*, int*) __asm__("cSSXAudio_AISoftGlideProgram");
@@ -1517,7 +1512,6 @@ void cSSXAudio::AIGlideProgram(int id, cRider* rider, int* out, int* size)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_CarveProgram);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cSSXAudio_GetSurfaceProgramType(cSSXAudio* self, int id, cRider* rider);
 void snd_dec_g(void*, void*, int*, int*) __asm__("cSSXAudio_HardCarveProgram");
 void snd_dec_h(void*, void*, int*, int*) __asm__("cSSXAudio_SoftCarveProgram");
@@ -1590,7 +1584,6 @@ int cSSXAudio::GetSurfaceProgramType(int kind, cRider* rider)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_HardGlideProgram);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern const AudioTable cSSXAudio_hardGlideVolumeCurve;
 extern const AudioTable cSSXAudio_hardGlideBendCurve;
 
@@ -1635,7 +1628,6 @@ void cSSXAudio::HardGlideProgram(cRider* rider, int* volume, int* pitch)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SoftGlideProgram);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern const AudioTable cSSXAudio_softGlideVolumeCurve;
 extern const AudioTable cSSXAudio_softGlideBendCurve;
 
@@ -1680,7 +1672,6 @@ void cSSXAudio::SoftGlideProgram(cRider* rider, int* volume, int* pitch)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_RailGlideProgram);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern const AudioTable cSSXAudio_railGlideVolumeCurve;
 extern const AudioTable cSSXAudio_railGlideBendCurve;
 
@@ -2121,7 +2112,6 @@ extern "C" void cSSXAudio_Lift(cSSXAudio* self, cRider* obj)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_LiftWithAirTime);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cSSXAudio_SetNeedLift(cSSXAudio* self, int i, int v);
 extern "C" void cSSXAudio_SpeakBigAir(cSSXAudio* self, cRider* rider);
 extern "C" void cCrowdSys_RequestAnticipation(cCrowdSys* self, int i);
@@ -2171,7 +2161,6 @@ void cSSXAudio::LiftWithAirTime(cRider* rider)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_UpdateLift);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cSSXAudio_SetNeedLift(cSSXAudio* self, int i, int v);
 extern "C" void cSSXAudio_SpeakBigAir(cSSXAudio* self, cRider* rider);
 extern "C" void cCrowdSys_RequestAnticipation(cCrowdSys* self, int i);
@@ -2260,7 +2249,6 @@ void cSSXAudio::ResetLift()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_Land);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
@@ -2778,7 +2766,6 @@ void cSSXAudio::PlayHistoryTimeout(int evt)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_CollisionSound);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
 // cSSXAudio_PlayHistoryExists takes the event pointer here (the unit declares (void*, int, int) later).
 bool cSSXAudio_PlayHistoryExists_p(void* self, void* evt, int idx) __asm__("cSSXAudio_PlayHistoryExists");
@@ -4545,7 +4532,6 @@ void cSSXAudio::ChangePosition(cRider* obj, cRider* pPrevPosRider, cRider* pNext
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_PlayerResetEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 extern "C" int cBankSys_SFX_End(cBankSys* self);
@@ -5492,7 +5478,6 @@ void cSSXAudio::CountdownBeep(int mode)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_CountdownGateDrop);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 extern "C" int cBankSys_SFX_End(cBankSys* self);
@@ -6237,7 +6222,6 @@ void cSSXAudio::HandPlantSound(cRider* obj)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_Avalanche);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 class cController;
 class cBankMonitorInstance;
@@ -8030,7 +8014,6 @@ void cSSXAudio::SpeakCharacterSelect(int identity)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakCustomize);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool cSSXAudio_IsCharacterSpeechOn(void* self);
 extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
@@ -8725,7 +8708,6 @@ void cSSXAudio::SpeakDJLine8425(int mode)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJLocation);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
@@ -8830,7 +8812,6 @@ void cSSXAudio::SpeakDJLine8378()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJChoiceLine);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" void cSpeechSys_PurgeInstance(void*, int);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
@@ -8901,7 +8882,6 @@ void cSSXAudio::SpeakDJLine8422()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJSongAnnouncement);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
@@ -9051,7 +9031,6 @@ void cSSXAudio::SpeakDJLine8491()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJLine8492);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
@@ -9118,7 +9097,6 @@ void cSSXAudio::SpeakDJLine8493()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJFragsResult);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
@@ -9151,7 +9129,6 @@ void cSSXAudio::SpeakDJFragsResult(int location)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakDJUberTricksResult);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
@@ -9368,7 +9345,6 @@ void cSSXAudio::SpeakPAEventStart()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakPALine8385);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool cSSXAudio_IsPASpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
@@ -9399,7 +9375,6 @@ void cSSXAudio::SpeakPALine8385()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakPALine8386);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool cSSXAudio_IsPASpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
@@ -9465,7 +9440,6 @@ void cSSXAudio::SpeakPALine8387()
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakPAPlace);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The callback is read through its D_ constant: with the compiler's own literal (&cSSXAudio::SpeakPlaceCallback) the
 // rider and flag registers swap.
 // A sound callback key as the monitor functions take it: the 8-byte tSndCallback constant read as one 64-bit word,
@@ -9756,7 +9730,6 @@ bool cSSXAudio::CheerOnStreamDoneCallback(cMonitorInstance* monitorInst)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakArcadeBoost);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool cSSXAudio_IsArcadeSpeechOn(cSSXAudio* self);
 // cSSXAudio_GetFocusRider returns an object pointer here (the unit declares it int).
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
@@ -9794,7 +9767,6 @@ void cSSXAudio::SpeakArcadeBoost(cRider* obj, int eventValue)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakArcadeResult);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool cSSXAudio_IsArcadeSpeechOn(cSSXAudio* self);
 // cSSXAudio_GetFocusRider returns an object pointer here (the unit declares it int).
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
@@ -9836,7 +9808,6 @@ void cSSXAudio::SpeakArcadeResult(cRider* obj, int resultBit)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakArcadeCheckpoint);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void (*SPCH_postRequestHook)(void*, int, int);
 // cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
@@ -10892,7 +10863,6 @@ void tCrowdEventData::FreeSamples()
 //100%
 INCLUDE_ASM("sound/soundsys", cCrowdInstance_cCrowdInstance);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cCrowdInstance_cCrowdInstance_sTriple {
     int a;
     int b;
@@ -10985,7 +10955,6 @@ cCrowdInstance::~cCrowdInstance()
 //100%
 INCLUDE_ASM("sound/soundsys", cCrowdInstance_Update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 class cController;
 class cBankMonitorInstance;
@@ -11921,7 +11890,6 @@ void cCrowdSys::Shutdown()
 //100%
 INCLUDE_ASM("sound/soundsys", cCrowdSys_ReadSection);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" int strcasecmp(const char* a, const char* b);
 extern "C" int FileParser_IsEOF(FileParser* self);
@@ -12371,7 +12339,6 @@ signed char FileParser::GetChar()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", FileParser_SkipSpace);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 signed char FileParser_GetChar(void* self);
 extern "C" bool FileParser_SkipComment(FileParser* self);
 
@@ -12430,7 +12397,6 @@ bool FileParser::SkipComment()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", FileParser_SkipSectionNames);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // FileParser_SkipSpace returns int (its body leaves a result in v0); the unit declares it void.
 int FileParser_SkipSpace_r(void*) __asm__("FileParser_SkipSpace");
 extern "C" char* FileParser_FindNextSection(FileParser*);
@@ -12604,7 +12570,6 @@ char* FileParser::GetString()
 //100%
 INCLUDE_ASM("sound/soundsys", FileParser_GetName);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" char* FileParser_GetName_t(void* self) __asm__("FileParser_GetName");
 /**
@@ -12681,7 +12646,6 @@ int FileParser::GetInt()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", FileParser_ExpectToken);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 signed char FileParser_GetChar(void* self);
 int FileParser_SkipSpace_r(void*) __asm__("FileParser_SkipSpace");
 
@@ -12708,7 +12672,6 @@ int FileParser::ExpectToken(const char* name)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", FileParser_IsEOF);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int FileParser_SkipSpace_r(void*) __asm__("FileParser_SkipSpace");
 
 /**
@@ -13023,8 +12986,6 @@ int cMidiSys::PlayMidi()
 //100%
 INCLUDE_ASM("sound/soundsys", cMidiSys_EchoCallback);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Monitor callback for a MIDI echo: plays the monitor's sequence again at its volume through cMidiSys_instance.
  *
@@ -13261,7 +13222,6 @@ cSoundManager* cSoundManager::Construct()
 //100%
 INCLUDE_ASM("sound/soundsys", cPS2SoundManager_AllocSoundMem);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void SNDSYS_setMemLimits(int a, int b);
 extern "C" int SNDSYS_getLargestUnusedMem(int* out);
 // The unit defines cPS2SoundManager_TakeUnusedNode with its own entry/pool view types; bind this unit's struct view.
@@ -13335,7 +13295,6 @@ int cPS2SoundManager::AllocSoundMem(int size)
 //100%
 INCLUDE_ASM("sound/soundsys", cPS2SoundManager_DeallocSoundMem);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cPS2SoundManager_FreeTopBlock_v(cPS2SoundManager* self, tPS2SoundMemNode* e) __asm__("cPS2SoundManager_FreeTopBlock");
 /**

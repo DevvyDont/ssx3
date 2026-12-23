@@ -349,7 +349,6 @@ extern "C" void InitCamShakeValuesTable(void)
 //100%
 INCLUDE_ASM("camera/camera", cCamera_shakeCamera);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sCamShake_E360 {
     float f0;
     float f4;
@@ -6383,8 +6382,6 @@ extern "C" void* func_001673B8(void* self, ...)
 //100%
 INCLUDE_ASM("camera/camera", __sti__all_in_one_camera_cpp);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 struct sColor_1673F8 {
     float r, g, b, a;
     sColor_1673F8(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
@@ -7675,12 +7672,6 @@ INCLUDE_ASM("camera/camera", cLazyChaseAlgorithm_snap);
 // g++ 2.95 vtable slot: this-pointer adjustment, index, function (F is the slot's function type;
 // sVEntry<void> is a raw slot). Virtual calls in this unit go through these by hand.
 
-
-
-// PORT: PS2-only VU0 inline asm (vector at pointer times scalar).
-
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
 
 
 extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);

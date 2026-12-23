@@ -92,7 +92,6 @@ int cBENetworkInterface::getSyncDataSize()
 //100%
 INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_getSyncData);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sNetHdr_E2C8 {
     int w[0x4C / 4];
 };
@@ -188,7 +187,6 @@ void cBENetworkInterface::getSyncData(int player, void* data) const
 //100%
 INCLUDE_ASM("be/beintnetwork", cBENetworkInterface_setSyncData);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cBECharProfileDB_init(void* p, int i, int arg);
@@ -509,7 +507,6 @@ void* cBECharacterInterface::getName(int rider)
 //100%
 INCLUDE_ASM("be/beintnetwork", cBECharacterInterface_getShortName);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 signed char cBELibrary_getCharacterID(int index);
 extern "C" signed char cBELibrary_getCheatCharacterID(int index);
 

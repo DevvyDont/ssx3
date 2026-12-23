@@ -29,7 +29,6 @@
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_cFEStateCharEquip);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cUIState_cUIState(void* self);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1);
 extern "C" void* cBE_getBE();
@@ -502,7 +501,6 @@ void cFEStateCharEquip::onLoseFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onWidgetCreate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "vtable.h"
 
@@ -822,7 +820,6 @@ bool cFEStateCharEquip::onInputBegin(cUIInput* in)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cFEStateCharEquip_updateHeading(cFEStateCharEquip* self, int id);
 extern "C" void cFEStateCharEquip_buildItemList(void* self, int id);
 extern "C" void cFEStateCharEquip_redrawRows(cFEStateCharEquip* self, int a1, int a2);
@@ -1372,7 +1369,6 @@ void cFEStateCharEquip::cancelPreviewLoad()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_updateHelpText);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
@@ -3909,7 +3905,6 @@ extern "C" int compareDeferredPartTextureFiles(const int* firstKey, const int* s
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEBoltFileManager_startDeferredModelPartLoads);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // (prototype from their definition at line 2766)
 extern "C" int compareDeferredModelPartFiles_DF20(const int* a, const int* b) __asm__("compareDeferredModelPartFiles");
@@ -3946,7 +3941,6 @@ void cFEBoltFileManager::startDeferredModelPartLoads(int bank)
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEBoltFileManager_startDeferredPartTextureLoads);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // (prototype from their definition at line 2789)
 extern "C" int compareDeferredPartTextureFiles_E070(const int* a, const int* b) __asm__("compareDeferredPartTextureFiles");

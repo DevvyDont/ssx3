@@ -228,7 +228,6 @@ void cCubicSplineInterpolant::calculateSplines()
 //100%
 INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_evaluate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" float cCSICubicSpline_evaluate(cCSICubicSpline* seg, float t);
 
 /**
@@ -2276,7 +2275,6 @@ void* TMemContainer128::alloc(unsigned int align)
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer256_alloc__FPv);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cMemBlockMan_alloc_0408(unsigned int size, unsigned int align) __asm__("cMemBlockMan_alloc");
 
 
@@ -2310,7 +2308,6 @@ void* TMemContainer256::alloc(unsigned int align)
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer512_alloc__FPv);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cMemBlockMan_alloc_0448(unsigned int size, unsigned int align) __asm__("cMemBlockMan_alloc");
 
 

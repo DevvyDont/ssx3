@@ -1254,7 +1254,6 @@ void cRollerModifier_DDE8::Collision(const tCollideInfo* tc)
 //100%
 INCLUDE_ASM("object/railmodifier", cRollerModifier_cRollerModifier1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void* cTransformModifier_vtbl[];
 extern void* cRollerModifier_vtbl[];
 void* cRigidBody_cRigidBody(void* self) __asm__("cRigidBody_cRigidBody__FPv");
@@ -1741,7 +1740,6 @@ cTexFlipModifier::cTexFlipModifier(cBxReplayFrame* obj)
 //100%
 INCLUDE_ASM("object/railmodifier", cTexFlipModifier_setupTexFlip);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sRailItemF218 {
     char pad_0x0[0xC];
@@ -2274,7 +2272,6 @@ extern "C" void* func_0035FDD0(void* self, ...)
 //100%
 INCLUDE_ASM("object/railmodifier", __sti__all_in_one_object_cpp);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sV3_FE10 {
     float x, y, z;
     sV3_FE10(float ax, float ay, float az) : x(ax), y(ay), z(az) {}
@@ -4360,8 +4357,6 @@ const tMaterialBlockRecord* cMoveNode::getMaterialBlock()
 //100%
 INCLUDE_ASM("object/railmodifier", cMoveNode_getTextureMat);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Returns the node's texture matrix from its UV-scroll modifier (cUVScrollModifier_getTextureMat), when it has one.
  *
@@ -7326,7 +7321,6 @@ void tDeferBucket::appendPacket(int packet, int tail)
 //100%
 INCLUDE_ASM("object/railmodifier", cPS2DeferManager_buildPresetStates);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cPS2DeferManager_resetFrame(cPS2DeferManager* self);
 
 

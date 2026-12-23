@@ -54,7 +54,6 @@ extern "C" void FILESYS_delbigsync(void* handle, int arg);
 //100%
 INCLUDE_ASM("bx/bigfile", cBigFile_close__FP8cBigFile);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The unit declares FILESYS_delbigsync as returning void; it returns int (the result is tested).
 int FILESYS_delbigsync_ret(int handle, int arg) __asm__("FILESYS_delbigsync");
 

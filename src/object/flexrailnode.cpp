@@ -522,8 +522,6 @@ INCLUDE_ASM("object/flexrailnode", cFloatRailNode_updateIntersectInfo);
  *
  * @param node  intersect info of the hit
  */
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-// PORT: PS2-only VU0 inline asm (vector add-assign).
 void cFloatRailNode::updateIntersectInfo(tIntersectInfo& node)
 {
     if (node.Seg >= 0) {

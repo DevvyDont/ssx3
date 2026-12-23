@@ -125,7 +125,6 @@ extern "C" void cBEBAGTInterface_reloadProfileTricks(int i)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_setSuperUberVar);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 extern char cBEBAGTInterface_stagedTricks_raw[] __asm__("cBEBAGTInterface_stagedTricks");
@@ -156,7 +155,6 @@ int cBEBAGTInterface::setSuperUberVar(int rider, int idx, int value)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_clearUberForSale);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -195,7 +193,6 @@ int cBEBAGTInterface::clearUberForSale(int rider, int idx, int bit)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_chooseUberVar);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 extern char cBEBAGTInterface_stagedTricks_raw[] __asm__("cBEBAGTInterface_stagedTricks");
@@ -237,7 +234,6 @@ int cBEBAGTInterface::chooseUberVar(int rider, int idx, int second)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getUberVariants);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sBagInfo_FF90 {
     char pad[0xC];
     unsigned short count;  // 0xC
@@ -274,7 +270,6 @@ int cBEBAGTInterface::getUberVariants(int rider, int idx, int* count)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_isUberForSale);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -302,7 +297,6 @@ int cBEBAGTInterface::isUberForSale(int rider, int idx, int bit)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_isUberOffered);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -432,7 +426,6 @@ unsigned short cBEBAGTInterface::getTweakName(int rider, int grabIndex)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getUberAnim);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cBELibrary_getCheatCharacterID(int rider);
 extern "C" int cBEBAGTInterface_chooseUberVar(cBEBAGTInterface* self, int rider, int idx, int second);
 
@@ -491,7 +484,6 @@ int cBEBAGTInterface::getUberAnim(int rider, int idx, int second)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getUberCycleAnim);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cBELibrary_getCheatCharacterID(int rider);
 extern "C" int cBEBAGTInterface_chooseUberVar(cBEBAGTInterface* self, int rider, int idx, int second);
 
@@ -550,7 +542,6 @@ int cBEBAGTInterface::getUberCycleAnim(int rider, int idx, int second)
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getUberName);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cBELibrary_getCheatCharacterID(int rider);
 extern "C" int cBEBAGTInterface_chooseUberVar(cBEBAGTInterface* self, int rider, int idx, int second);
 
@@ -644,7 +635,6 @@ int cBEBAGTInterface::getGrabPointsPerSec(int grabEnum)
 //100%
 INCLUDE_ASM("be/beintbagt", be_initStartingTricks);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct sBagtSlot0558 {
     unsigned char a;

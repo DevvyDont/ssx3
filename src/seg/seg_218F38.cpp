@@ -24,7 +24,6 @@ extern "C" int BXFILE_exists(const char *name) {
 //100%
 INCLUDE_ASM("seg/seg_218F38", BXFILE_sizez);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sFileInfo_7F60 {
     int size;
     int pad[3];
@@ -50,7 +49,6 @@ extern "C" int BXFILE_sizez(const char *name) {
 //100%
 INCLUDE_ASM("seg/seg_218F38", BXFILE_size);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sFileInfo_7F98 {
     int size;
     int pad[3];

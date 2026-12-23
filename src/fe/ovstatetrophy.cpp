@@ -268,7 +268,6 @@ extern "C" void updateRadarRiders(void)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cHUDRadar_renderTracker);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // The render device's 2D state block (as in fe/ovstatehud and render/lightman).
 struct sGs_EDA0 {
@@ -788,7 +787,6 @@ void cHUDRadar::renderTracker(cRider* rider)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cHUDRadar_renderSplitTracker);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // The render device's 2D state block (as in fe/ovstatehud and render/lightman).
 struct sGs_FB40 {
@@ -1260,7 +1258,6 @@ extern "C" void clearRadarCourseData(void)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", updateRadarRider);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" float getRadarRiderLateralPos(int i);
 
 
@@ -1376,7 +1373,6 @@ extern "C" float getRadarRiderLateralPos(int idx)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", resetRadarRiders);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int cHUDRadar_ridersResetFlag;
 
 /**
@@ -1554,7 +1550,6 @@ void cOVState_PRIVATEMESSAGE::addChatLine(char* text, int ownMessage)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_onUpdate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cOVState_onUpdate(void* self);
 extern "C" void* cUIStateStack_popToState(void* list);
 extern "C" int cGameComm_getQueuedChat(cGameComm* a, char* name, int len);

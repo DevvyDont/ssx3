@@ -37,7 +37,6 @@ void cUIThread::deleteThread()
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScreen__cUIScreen);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cList_destroyList_C558(void*) __asm__("cList_destroyList");
 extern "C" void cListNode_destroyListNode(void*);
 extern "C" void cUIThing__cUIThing(void* self, int flags) __asm__("_$_8cUIThing");
@@ -304,7 +303,6 @@ void* cUIScreen::playFrame(unsigned short frame, int ThreadType)
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScreen_playFrameByThread);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // Command handlers: every one is called with (self, list, cmd, thread); the unit's definitions declare only the
 // parameters each reads, so they're bound here by asm label with the full argument list.
 extern void cUIScreen_parseKeyframePause_4(void *, void *, void *, void *) __asm__("cUIScreen_parseKeyframePause");

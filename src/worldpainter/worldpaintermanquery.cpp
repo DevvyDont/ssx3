@@ -94,8 +94,6 @@ extern "C" void* func_002C0B30(void* self, ...)
 //100%
 INCLUDE_ASM("worldpainter/worldpaintermanquery", func_002C0B70);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 struct sColor_2C0B70 {
     float r, g, b, a;
     sColor_2C0B70(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
@@ -1204,7 +1202,6 @@ void func_002C1688(void* self)
 //100%
 INCLUDE_ASM("worldpainter/worldpaintermanquery", tQuadTreeNode_setLeafNode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // LANDING: later declaration (line ~656) is `extern "C" void tQuadTreeNode_setLeafNode(int, int, int);` used by its caller
 // with an int expression; retype it to (void*, int, int) and drop the alias if the lander prefers.
 extern "C" void tQuadTreeNode_setLeafNode_impl(void* self, int a, int b) __asm__("tQuadTreeNode_setLeafNode");

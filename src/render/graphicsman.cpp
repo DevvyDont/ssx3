@@ -1743,10 +1743,6 @@ INCLUDE_ASM("render/graphicsman", tParticleEmitter_setColour);
  * @param colRand1  the second random colour range
  * @param time  the time to go from start to end colour
  */
-// PORT: PS2-only VU0 inline asm (vector add).
-// PORT: PS2-only VU0 inline asm (vector subtract).
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-// PORT: PS2-only VU0 inline asm (vector divided by scalar).
 void tParticleEmitter::setColour(t4Vector* colStart, t4Vector* colEnd, t4Vector* colRand0, t4Vector* colRand1,
                                  float time)
 {
@@ -1864,7 +1860,6 @@ void tParticleEmitter::stepContinous(float dt)
 //100%
 INCLUDE_ASM("render/graphicsman", tParticleEmitter_calcBoundBox);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 static inline void boxAdd_D500(tBoundBox& b, const t4Vector& p)
 {

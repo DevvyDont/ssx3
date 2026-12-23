@@ -403,7 +403,6 @@ bool cPreFELoadScreen::render()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cPreGameLoadScreen_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cAppMan;
 void cAppMan_setNextModule(cAppMan* self, unsigned int module) __asm__("cAppMan_setNextModule__FP7cAppManUi");
@@ -450,7 +449,6 @@ void cPreGameLoadScreen::update()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cPreFELoadScreen_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 void cAppMan_setNextModule(cAppMan* self, unsigned int module) __asm__("cAppMan_setNextModule__FP7cAppManUi");
 extern char str_FELoad[];
@@ -513,7 +511,6 @@ cStartScreen::cStartScreen(int screenType)
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cStartScreen_load);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // malloc-like allocation (gcc treats operator new results as unaliased)
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");

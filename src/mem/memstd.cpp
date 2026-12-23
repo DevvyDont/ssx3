@@ -1416,7 +1416,6 @@ extern "C" void _MEM_allocalign(int name, int size, int alignment, int hdrSize, 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("mem/memstd", MEM_alloc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void* MEM_allocaligna_6(void*, int, int, int, int, int) __asm__("MEM_allocaligna");
 
 /**
@@ -1861,7 +1860,6 @@ int cMoviePlayer::init(tMoviePlayOptions* cfg)
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_purge);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void RCMP_DECODER_ReleaseFrame(void*, void*);
 extern "C" void RCMP_AV_PLAYER__AV_PLAYER(void* p, int flags);
 extern int cMoviePlayer_m_isPlaying;
@@ -1907,7 +1905,6 @@ void cMoviePlayer::purge()
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_startPlay);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int cMoviePlayer_m_isPlaying;
 extern "C" void* RCMP_AV_PLAYER_GetFirstFrame(void* p, int a, int b);
 extern "C" RCMP_VIDEO_DRIVER* SSX_VD_create(RCMP_DECODER* framesDecoder, RCMP_FRAME* firstFrame,
@@ -1941,7 +1938,6 @@ void cMoviePlayer::startPlay()
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_syncPlay);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* RCMP_AV_PLAYER_GetFrame(void* p, float f);
 extern "C" bool RCMP_AV_PLAYER_IsTimeForDecode(void* p);
 extern "C" int RCMP_AV_PLAYER_IsAudioFinished(void* p);
@@ -2653,7 +2649,6 @@ extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_drawTiles_impl(void* videoDriver)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("mem/memstd", SSX_VD_PS2_SINGLE_BUFFERD_Draw);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* SSX_VD_PS2_SINGLE_BUFFERD_drawTiles(void* self);
 
 

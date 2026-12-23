@@ -120,7 +120,6 @@ extern "C" void cBELibrary_printMemory(void) {
 //100%
 INCLUDE_ASM("be/belibrary", cBELibrary_writeToData);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sBlk4C_A188 { char b[0x4C]; };
 struct sBlkF88_A188 { char b[0xF88]; };
@@ -170,7 +169,6 @@ extern "C" void cBELibrary_writeToData(char* data)
 //100%
 INCLUDE_ASM("be/belibrary", cBELibrary_readFromData);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 cBEInterface* cBENewRaceInterface_getThis();
 cBEInterface* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
 cBEInterface* cBEBAGTInterface_getThis() __asm__("cBEBAGTInterface_getThis__Fv");
@@ -513,7 +511,6 @@ void* cBEBoltInterface::getRiderBoltEntry(int rider, int slot)
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getBolts);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // One character's flag table inside a profile record: cBELibrary_profileLib is
 // [profile][character] of these (0x9B50 = 10 * 0xF88).
@@ -760,7 +757,6 @@ void cBEBoltInterface::riderHasBoltFlags(int rider, int boltId, int flagMask)
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getBoltsWithFlags);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // One character's flag table inside a profile record: cBELibrary_profileLib is
 // [profile][character] of these (0x9B50 = 10 * 0xF88).
@@ -796,7 +792,6 @@ int cBEBoltInterface::getBoltsWithFlags(int profileIndex, int characterId, unsig
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_countBoltsWithFlags);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // One character's flag table inside a profile record: cBELibrary_profileLib is
 // [profile][character] of these (0x9B50 = 10 * 0xF88).
@@ -1048,7 +1043,6 @@ char* cBEBoltInterface::getBigIconFileName(unsigned int x)
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getVisibleModelFiles);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int strcmp(void* a, void* b);
 
 /**
@@ -1977,7 +1971,6 @@ void cBEBoltDB::func_0014C7A0()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/belibrary", cBEBoltDB_refreshVisibleBolts);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBEBoltDB_getNumCharPairs(void* self, int i);
 extern "C" tBEBoltPair* cBEBoltDB_getCharPairs(cBEBoltDB* self, int i);
 
@@ -2480,7 +2473,6 @@ void* cBEBoltDB::findBoltRule(int groupId, int key)
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltDB_findBoltRules);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Finds the first entry with this key in a sorted bucket; also counts matches.
 /**

@@ -557,7 +557,6 @@ extern "C" unsigned short* strcpy3(unsigned short* dst, char* src)
 //100%
 INCLUDE_ASM("worldpainter/quadtree", strcpy2);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 char* strcpy2_impl(char* dst, unsigned short* src) __asm__("strcpy2");
 /**
  * Copies a 16-bit-character string into a byte string, keeping only the low byte of each character.
@@ -816,7 +815,6 @@ extern "C" void* gameLink_alloc(const char* name, int size, int zeroFlag)
 //100%
 INCLUDE_ASM("worldpainter/quadtree", gameLink_free);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // Unit declares MEM_free / gameLink_free later with void return; keep the int-returning
 // signatures under asm labels. The argument passes straight through in a0.
 extern "C" int MEM_free_ret(void* p) __asm__("MEM_free");
@@ -855,7 +853,6 @@ extern "C" void* gameLink_memcpy(void* dst, const void* src, int n) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("worldpainter/quadtree", gameLink_realloc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MUTEX_lock(void* mutex);
 extern "C" void MUTEX_unlock(void* mutex);
 extern "C" void* cMemMan_internalResizeBlock(void* block, int size);
@@ -995,7 +992,6 @@ extern "C" void gameLink_yield(int ms) {
 //100%
 INCLUDE_ASM("worldpainter/quadtree", gameLink_createMutex);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* gameLink_alloc(const char* name, int size, int zeroFlag);
 extern "C" void MUTEX_create(void* mutex);
 extern char str_mutex[];
@@ -1063,7 +1059,6 @@ extern "C" void gameLink_unlockMutex(void* mutex) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("worldpainter/quadtree", gameLink_initPlatformFuncs);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void strcmp();
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" void gameLink_createThread();
@@ -1189,7 +1184,6 @@ extern "C" void* istr_alloc(const char* name, int size, int zeroFlag)
 //100%
 INCLUDE_ASM("worldpainter/quadtree", istr_free);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // Unit declares MEM_free / istr_free later with void return; keep the int-returning
 // signatures under asm labels. The argument passes straight through in a0.
 extern "C" int MEM_free_ret(void* p) __asm__("MEM_free");
@@ -1228,7 +1222,6 @@ extern "C" void* istr_memcpy(void* dst, const void* src, int n) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("worldpainter/quadtree", istr_realloc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MUTEX_lock(void* mutex);
 extern "C" void MUTEX_unlock(void* mutex);
 extern "C" void* cMemMan_internalResizeBlock(void* block, int size);
@@ -1267,7 +1260,6 @@ extern "C" void* istr_realloc(void* block, const char* name, int size, int zeroF
 //100%
 INCLUDE_ASM("worldpainter/quadtree", istr_strlen16);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The unit declares istr_strlen16 later as void(); keep the real signature under an asm label.
 extern "C" int istr_strlen16_impl(unsigned short* s) __asm__("istr_strlen16");
 
@@ -1289,7 +1281,6 @@ extern "C" int istr_strlen16_impl(unsigned short* str)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("worldpainter/quadtree", istr_initFuncs);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void istr_alloc_2E78() __asm__("istr_alloc");
 extern void istr_realloc_2E78() __asm__("istr_realloc");
 extern "C" void istr_strlen16();
@@ -1475,7 +1466,6 @@ void cPS2MemCard::Init()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_GetDir1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 char* strcpy2_impl(char* dst, unsigned short* src) __asm__("strcpy2");
 
 
@@ -2051,7 +2041,6 @@ void cPS2MemCard::SetReadClose()
 //100%
 INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_enterState);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MEM_free(void* p);
 extern "C" void cMemCard_AsciiToShiftJIS(cMemCard* self, short* dst, const char* src);
 extern "C" int cPS2MemCard_startGetInfo(cPS2MemCard* self);

@@ -2654,7 +2654,6 @@ bool cGame::updateStreamLoading()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGame_updateUI);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cOVStateManager_update(void);
 extern "C" int cMenuSys_isActive(void* p);

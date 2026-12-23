@@ -331,7 +331,6 @@ void cRiderMetrix::delayComboChainReset(float seconds)
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_earnComboChain);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 // Same function as cRiderMetrix_addHUDfx1(self, type, value, arg, duration): the float travels in $f12 either way,

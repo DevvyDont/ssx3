@@ -52,7 +52,6 @@ cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self)
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_cRiderSphereTree1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /**
  * Copy-constructs a rider sphere tree: builds its sphere list and assigns the source tree to it.
  *
@@ -2001,7 +2000,6 @@ int SphereTree::IsBoxCollision(t3Vector* boxMin, t3Vector* boxMax, t4Vector* out
 //100%
 INCLUDE_ASM("intersect/riderspheretree", SphereTree_IsPlaneCollision);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // Non-POD 16-byte vector: passed by reference to a caller-made copy.
 struct sVecArg_C9B8 {
     float x, y, z, w;
@@ -3069,7 +3067,6 @@ int cWorldLine::IsSphTreeInt(bxSphereTree*, tIntersectInfo*, int) const
 //100%
 INCLUDE_ASM("intersect/riderspheretree", cWorldLine_IsBoxInt);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int cWorldLine_IsBoxInt_initFlag;
 extern t4Vector cWorldLine_IsBoxInt_norms[];
 extern t4Vector t4vect_Zero_E690[] __asm__("t4vect_Zero");

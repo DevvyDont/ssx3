@@ -8,7 +8,6 @@
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", LobbyMd5_final);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char *LobbyMd5_hexDigits;
 extern void f2220(void *) __asm__("LobbyMd5_transform");
@@ -192,7 +191,6 @@ void LobbyCrypt_apply(struct sCipherState *cipherState, unsigned char *buf, int 
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", LobbyCrypt_encodeText);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern struct sCipherState LobbyCrypt_sharedState;
 
@@ -246,7 +244,6 @@ int LobbyCrypt_encodeText(char *out, int n, unsigned char *in, unsigned char *ci
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_2F41F8", LobbyCrypt_decodeText);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void f33B0(void *, int, int, int) __asm__("LobbyCrypt_setKey");
 extern void f3530(void *, unsigned char *, int) __asm__("LobbyCrypt_apply");
@@ -294,7 +291,6 @@ int LobbyCrypt_decodeText(char *out, int n, unsigned char *in, int key, int keyL
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", _SocketLookupDone);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char DirtyNet_lookupDoneService[];
 extern int NetLib_resolveService(char *, int, int);
@@ -342,7 +338,6 @@ void _SocketLookupFree(int *self) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", DirtyNet_startHostLookup);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char DirtyNet_lookupService[];
 extern void *RpcAlloc(int);
@@ -430,7 +425,6 @@ int DirtyNet_lookupHostBlocking(void *hostName, int timeout) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", NetConnStartup);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int NetConn_startedFlag;
 
@@ -469,7 +463,6 @@ int NetConnStartup(int startupParams) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", NetConnQuery);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int NetConn_moduleId;
 
@@ -534,7 +527,6 @@ int NetConnConnect(int configName) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", NetConnStatus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int NetConn_startedFlag;
 
@@ -602,7 +594,6 @@ int NetConnStatus(int tag, int statusBuf, int statusBufSize) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_2F41F8", NetConnMAC);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char NetConn_macText[];
 extern const char str_0123456789abcdefUSBD_IRX[];
@@ -709,7 +700,6 @@ int func_003F4198(void) { return NetTick(); }
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", NetConnSleep);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned int NetTicku(void) __asm__("NetTick");
 /**
@@ -1009,7 +999,6 @@ int NetLib_onCountInterrupt(int cause, void *handlerArg) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", NetLib_onPollAlarm);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 extern int f4C50(int) __asm__("iWakeupThread");
@@ -1328,7 +1317,6 @@ int NetLib_callService_impl(int handle, int flags, int objectId, int callArg, in
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", NetLib_resolveService);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* NetLib_queue: the SIF request queue (layout from every user in this unit). Requests a[] are sent, results b[] come
    back with the same key; c[] holds the completion callback (fn 0 = none, 1 = store result and wake th). */
@@ -1378,7 +1366,6 @@ int f4C98impl(struct sSifEnt *handle, int moduleTag, int funcTag) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", NetLib_fetchServiceDirectory);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* NetLib_queue: the SIF request queue (layout from every user in this unit). Requests a[] are sent, results b[] come
    back with the same key; c[] holds the completion callback (fn 0 = none, 1 = store result and wake th). */
@@ -1554,7 +1541,6 @@ int NetLib_pingIop(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_2F41F8", NetLib_startQueue);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* NetLib_queue: the SIF request queue (layout from every user in this unit). Requests a[] are sent, results b[] come
    back with the same key; c[] holds the completion callback (fn 0 = none, 1 = store result and wake th). */
 extern struct sSifQueue NetLib_queue;
@@ -1809,7 +1795,6 @@ struct sSess {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", NetSession_create);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char NetSession_createService[];
 extern void *RpcAlloc(int);
@@ -1926,7 +1911,6 @@ int NetSession_connect(struct sSess *self, unsigned addr, int port) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", NetSession_disconnect);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char NetSession_disconnectService[];
 extern int NetLib_resolveService(char *, int, int);
@@ -1949,7 +1933,6 @@ int NetSession_disconnect(struct sSess *self) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", NetSession_getStatus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char NetSession_statusService[];
 extern int NetLib_resolveService(char *, int, int);
@@ -2000,7 +1983,6 @@ void NetSession_update(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", NetSession_send);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* The gathered payload NetSession_send sends: the 12-byte header, the data and the 0-length end of the list. */
 typedef struct { struct sSifSeg header; struct sSifSeg data; int end; } sSessSendList;
@@ -2055,7 +2037,6 @@ int NetSession_send(int *self, int packetKind, int packetArg, char *str, int len
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", NetSession_onRecvDone);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* A network session (NetSession_peek / NetSession_recv read from its receive buffer f18). */
 
@@ -2087,7 +2068,6 @@ int NetSession_onRecvDone_cb(int requestKey, int requestFlags, int replyWord10, 
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", NetSession_peek);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* A network session (NetSession_peek / NetSession_recv read from its receive buffer f18). */
 
@@ -2146,7 +2126,6 @@ int NetSession_peek(struct sSess *self, unsigned *kindOut, unsigned *argOut, cha
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", NetSession_recv);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* A network session (NetSession_peek / NetSession_recv read from its receive buffer f18). */
 
@@ -2211,7 +2190,6 @@ int NetSession_getTick(void) { return NetTick(); }
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_loadModules);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned int strlen(const char *);
 
@@ -2327,7 +2305,6 @@ void kbReader_startInfoQuery(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_finishInfoQuery);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* kbReader_state: the USB keyboard state. D_00525F88 (+8) is the sceUsbKbGetInfo block and D_00526010 (+0x90) the
    max-connect word handed to sceUsbKbInit; ents[] are 0x8C-byte read buffers with a ready flag at +0x88. */
@@ -2421,7 +2398,6 @@ void kbReader_startRead(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_finishRead);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* kbReader_state: the USB keyboard state. D_00525F88 (+8) is the sceUsbKbGetInfo block and D_00526010 (+0x90) the
    max-connect word handed to sceUsbKbInit; ents[] are 0x8C-byte read buffers with a ready flag at +0x88. */
@@ -2467,7 +2443,6 @@ int kbReader_defaultIdleHook(void) { return 0; }
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* kbReader_state: the USB keyboard state. D_00525F88 (+8) is the sceUsbKbGetInfo block and D_00526010 (+0x90) the
    max-connect word handed to sceUsbKbInit; ents[] are 0x8C-byte read buffers with a ready flag at +0x88. */
@@ -2523,7 +2498,6 @@ int kbReader_init(char *name, char *str, struct sKbRead *ents, void (*onConnect)
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_shutdown);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* kbReader_state: the USB keyboard state. D_00525F88 (+8) is the sceUsbKbGetInfo block and D_00526010 (+0x90) the
    max-connect word handed to sceUsbKbInit; ents[] are 0x8C-byte read buffers with a ready flag at +0x88. */
@@ -2608,7 +2582,6 @@ void kbReader_setQueryPeriod(int queryPeriod) { kbReader_state.period = queryPer
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* kbReader_state: the USB keyboard state. D_00525F88 (+8) is the sceUsbKbGetInfo block and D_00526010 (+0x90) the
    max-connect word handed to sceUsbKbInit; ents[] are 0x8C-byte read buffers with a ready flag at +0x88. */
@@ -2761,7 +2734,6 @@ void kbReader_getVirtualKey(char *out, struct sKbRead *flags, int mode, int keyC
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_getKeyChar);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned char kbReader_keypadCharTable[];
 extern int f268(int, int, int, int) __asm__("sceUsbKbCnvRawCode");
@@ -2793,7 +2765,6 @@ void kbReader_getKeyChar_impl(unsigned char *self, int *fl, int kb, unsigned cod
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_testModifierKey);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 int kbReader_testModifierKey_impl(unsigned flags, unsigned key, unsigned *out) __asm__("kbReader_testModifierKey");
 /**
@@ -2860,7 +2831,6 @@ int kbReader_testLockKey(int lockFlags, unsigned int mode, int *out) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", kbReader_isKeyDown);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int f6700(int, int, int *) __asm__("kbReader_testModifierKey");
 extern int f67E0(int, int, int *) __asm__("kbReader_testLockKey");
@@ -2919,7 +2889,6 @@ char *kbReader_translateKey(struct sKbRead *readBuf, int mapMode, int keyIndex) 
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", voipRpc_call);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* SIF RPC client (voipRpc_bind binds it): voipRpc_boundFlag = bound, voipRpc_client the client data, voipRpc_sendBuffer the
    send buffer. */
@@ -2963,7 +2932,6 @@ void voipRpc_call_impl(int rpcFunc, int argWord0, int argWord1, int recvBuf, int
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", voipRpc_bind);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* SIF RPC client (voipRpc_bind binds it): voipRpc_boundFlag = bound, voipRpc_client the client data, voipRpc_sendBuffer the
    send buffer. */
@@ -3088,7 +3056,6 @@ int voipRpc_getStatusBit0(void) { return voipRpc_getStatusWord() & 1; }
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", voipRpc_getVoiceLevel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int voipRpc_recvBuffer[];
 
@@ -3168,7 +3135,6 @@ int slogin_clearStarted(void) { slogin_startedFlag = 0; return 0; }
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_createSession);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* The caller's 0x64-byte save-parameter block. [U] +0x4 the port, +0x48 the save name (saveRec_startReopen), +0x60 the record
    table's CRC (saveRec_startClose, saveRec_update). */
@@ -3292,7 +3258,6 @@ int slogin_freeSession(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_openSaveRecords);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -3492,7 +3457,6 @@ int slogin_runModeStep(int *out) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_onCardModeError);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -3531,7 +3495,6 @@ int slogin_onCloseModeError(void) { return slogin_returnToIdle(); }
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_enterNextCardMode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -3608,7 +3571,6 @@ int slogin_reportKeptError(int statusOut, int *errorOut) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_enterFirstMode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
 extern struct sNetAcct *slogin_session;
@@ -3646,7 +3608,6 @@ int slogin_enterFirstMode_impl(int *statusOut, int *errorOut) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_startCreateSave);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -3674,7 +3635,6 @@ int slogin_startCreateSave(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_startOpenSave);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -3702,7 +3662,6 @@ int slogin_startOpenSave(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_startDeleteSave);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -3729,7 +3688,6 @@ int slogin_startDeleteSave(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_startWriteName);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -3777,7 +3735,6 @@ int slogin_startWriteName(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_startWritePassword);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -3815,7 +3772,6 @@ int slogin_startWritePassword(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_startReadName);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -3851,7 +3807,6 @@ int slogin_startReadName(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_startReadPassword);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -3887,7 +3842,6 @@ int slogin_startReadPassword(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_startCloseSave);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -3911,7 +3865,6 @@ int slogin_startCloseSave(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_pollCardMode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -3982,7 +3935,6 @@ int slogin_defaultPhase2(void) { return 0; }
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_onSaveCreated);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -4081,7 +4033,6 @@ int slogin_onPasswordWritten(void) { return slogin_freePasswordBuffer(0); }
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_freeNameBuffer);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -4103,7 +4054,6 @@ int slogin_freeNameBuffer(int ignored) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_freePasswordBuffer);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -4126,7 +4076,6 @@ int slogin_freePasswordBuffer(int ignored) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_2F41F8", slogin_beginOperation);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -4199,7 +4148,6 @@ int slogin_endOperation(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_2F41F8", slogin_enterCardMode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -4302,7 +4250,6 @@ int slogin_returnToIdle(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_installCardFunctions);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -4414,7 +4361,6 @@ int slogin_finishPhase(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_checkIconCrc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* The output block a digest interface's finish slot hands back (the CRC one: crcIface_finish, +0x4 of crcIface_state). */
 typedef struct { int size; unsigned *digest; } sDigestBlock;
@@ -4523,7 +4469,6 @@ int slogin_shutdown(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_startCreateAccount);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -4597,7 +4542,6 @@ int slogin_startReadAccount(struct sAcctOut *accountBuf) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_startSaveAccount);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
@@ -4767,7 +4711,6 @@ int slogin_getAccountRecordSize(int sizeOut) { saveRec_getStoredSize(34, sizeOut
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", slogin_buildSaveDescription);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* The memory-card save's icon.sys (Sony libmc sceMcIconSys, 0x3C4 bytes). */
 typedef int iconIVECTOR[4];
 typedef float iconFVECTOR[4];
@@ -4967,7 +4910,6 @@ int mcReq_countUnits(unsigned short mask) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_setError);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
 extern struct sMcReq *mcReq_current;
@@ -5424,7 +5366,6 @@ int mcReq_stepNoOperation(int cardResult) { return cardResult; }
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_stepOpen);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
 extern struct sMcReq *mcReq_current;
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
@@ -5547,7 +5488,6 @@ int mcReq_stepOpen(int callResult, int *out, int *pollResult) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_stepTransfer);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
 extern struct sMcReq *mcReq_current;
 
@@ -5600,7 +5540,6 @@ int mcReq_stepTransfer(int callResult, int *out, int *pollResult) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_stepClose);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
 extern struct sMcReq *mcReq_current;
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
@@ -5714,7 +5653,6 @@ int mcReq_isOpen(void) { return mcReq_driver != 0; }
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_open);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
 extern struct sMcReq *mcReq_current;
 
@@ -5895,7 +5833,6 @@ int mcReq_copyRequestBody(char *dst) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_startDelete);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
 extern struct sMcReq *mcReq_current;
@@ -5978,7 +5915,6 @@ int mcReq_startDelete(char *str, int unitCode, int searchDir) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_startCreate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned int strlen(const char *);
 
@@ -6060,7 +5996,6 @@ int mcReq_startCreate(char *str, int unitCode, int searchDir) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_startOpen);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
 extern struct sMcReq *mcReq_current;
@@ -6139,7 +6074,6 @@ int mcReq_startOpen_impl(char *str, int unitCode, int searchDir) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_startClose);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
 extern struct sMcReq *mcReq_current;
@@ -6171,7 +6105,6 @@ int mcReq_startClose_impl(int *src) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_startSeek);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
 extern struct sMcReq *mcReq_current;
@@ -6227,7 +6160,6 @@ int mcReq_startSeek_impl(int *src, int offset, int origin) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_startRead);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
 extern struct sMcReq *mcReq_current;
@@ -6271,7 +6203,6 @@ int mcReq_startRead_impl(int *src, int buffer, int byteCount) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_startWrite);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
 extern struct sMcReq *mcReq_current;
@@ -6314,7 +6245,6 @@ int mcReq_startWrite_impl(int *src, void *buffer, int byteCount) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
 extern struct sMcReq *mcReq_current;
@@ -6395,7 +6325,6 @@ int mcReq_getPortSlot(unsigned int unitIndex, int portSlot) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_setSaveDescription);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
 extern struct sMcDrv *mcReq_driver;
@@ -6578,7 +6507,6 @@ int mcReq_getSeekBase(void) { return mcHook_getSeekBase(); }
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_splitUnitCode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 void mcReq_splitUnitCode_impl(unsigned a, unsigned char *p) __asm__("mcReq_splitUnitCode");
 /**
@@ -6629,7 +6557,6 @@ char *mcReq_buildSearchPattern(char *dst, sMcSaveParam *saveDesc, char *src) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_buildSaveNames);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 typedef struct { char b[9]; } K9;
 extern K9 str_PSCD10088;
@@ -6663,7 +6590,6 @@ void mcReq_buildSaveNames_impl(char *dirName, char *fileName, sMcSaveParam *save
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_stepCreate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
 extern struct sMcReq *mcReq_current;
 
@@ -6924,7 +6850,6 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", mcReq_stepDelete);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* mcReq_current: the pending memory-card request (0x74 bytes). body is a copy of the caller's parameter block. */
 extern struct sMcReq *mcReq_current;
 
@@ -7197,7 +7122,6 @@ void crcIface_fillTable(unsigned int *table) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", crcIface_start);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* crcIface_state: the CRC-32 state (crcIface_start allocates the 0x400-byte table). */
 /* outSize / outDigest are the output block (sDigestBlock: size, digest pointer) its finish slot hands back */
@@ -7582,7 +7506,6 @@ char *xorIface_get(void) { return xorIface_funcTable; }
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_offsetCardError);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 char *saveRec_offsetCardError_impl(char *p) __asm__("saveRec_offsetCardError");
 /**
@@ -7600,7 +7523,6 @@ char *saveRec_offsetCardError_impl(char *errorCode) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_offsetCipherError);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 char *saveRec_offsetCipherError_impl(char *p) __asm__("saveRec_offsetCipherError");
 /**
@@ -7618,7 +7540,6 @@ char *saveRec_offsetCipherError_impl(char *errorCode) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_offsetCrcError);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 char *saveRec_offsetCrcError_impl(char *p) __asm__("saveRec_offsetCrcError");
 /**
@@ -7662,7 +7583,6 @@ void saveRec_getMemTypeAlignment(unsigned memType, int *x, int *y) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_getBlockSize);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void func_003FB858b(int, int *, int *) __asm__("saveRec_getMemTypeAlignment");
 int saveRec_getBlockSize(int a, int b);
@@ -7938,7 +7858,6 @@ int saveRec_appendTableEntry(int key, int size, int *val) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_computeCrc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
@@ -7998,7 +7917,6 @@ void saveRec_computeTableCrc(struct sMcKey *out) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_encrypt);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
@@ -8032,7 +7950,6 @@ int saveRec_encrypt_impl(int x, int y) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_decrypt);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
@@ -8116,7 +8033,6 @@ int saveRec_seekToStart(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_readNextHeader);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
@@ -8140,7 +8056,6 @@ int saveRec_readNextHeader(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_addReadHeader);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
@@ -8178,7 +8093,6 @@ int saveRec_addReadHeader(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_writeRecord);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
@@ -8219,7 +8133,6 @@ int saveRec_writeRecord(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_readRecord);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
@@ -8247,7 +8160,6 @@ int saveRec_readRecord(void) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_verifyRecord);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
@@ -8305,7 +8217,6 @@ int saveRec_isOpen(void) { return saveRec_session != 0; }
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_open);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
@@ -8381,7 +8292,6 @@ int saveRec_open(P0E8 *openParams) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_close);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
@@ -8489,7 +8399,6 @@ int saveRec_startDelete(char *str, int unitCode, int searchDir) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_startReopen);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
@@ -8566,7 +8475,6 @@ int saveRec_startClose(struct sMcParams *x) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_startWriteRecord);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
@@ -8635,7 +8543,6 @@ int saveRec_startWriteRecord(sMcParamsAligned *saveParams, int recordKey, int re
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_startReadRecord);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
@@ -8681,7 +8588,6 @@ int saveRec_startReadRecord_impl(struct sMcParams *src, int recordKey, int recor
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_countRecords);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
@@ -8717,7 +8623,6 @@ int saveRec_countRecords_impl(int saveParams, int key, int *out) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_getRecordSize);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
@@ -8752,7 +8657,6 @@ int saveRec_getRecordSize_impl(int saveParams, int recordKey, int recordIndex, i
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_copySaveParams);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
@@ -8775,7 +8679,6 @@ int saveRec_copySaveParams_impl(struct sMcParams *dst) {
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", saveRec_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* saveRec_session: the memory-card session (0xAC bytes, allocated by saveRec_open). params is the caller's 0x64-byte
    block; recordTable points to numRecords entries; cipher / crcIface are the two driver interfaces. */
 extern struct sMcState *saveRec_session;

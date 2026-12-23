@@ -157,7 +157,6 @@ AbortMenu::AbortMenu(cDebugLobbyScreen* const& screen) : mScreen(screen), mAbort
 //100%
 INCLUDE_ASM("main/all_in_one_main", DeletePersonaMenu_setpersonas);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cMenuItem_activate(void* item, int enable);
 
 // Separate inline accessor: its own `i * 0x24` (not CSE'd with the call's address).
@@ -610,7 +609,6 @@ int ChatMenu::onCommand(cMenuItem* item, int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", RoomMenu_onCommand);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cDebugLobbyScreen_selectOccupant_BB48(cDebugLobbyScreen* screen, int user) __asm__("cDebugLobbyScreen_selectOccupant");
 extern "C" void cDebugLobbyScreen_openChatMenu_BB48(cDebugLobbyScreen* screen) __asm__("cDebugLobbyScreen_openChatMenu");
 
@@ -688,7 +686,6 @@ int PersonaMenu::onCommand(cMenuItem* item, int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", CreatePersonaMenu_onCommand);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cDebugLobbyScreen_createPersona_BBE8(cDebugLobbyScreen* screen, void *name) __asm__("cDebugLobbyScreen_createPersona");
 
 /**
@@ -732,7 +729,6 @@ int DeletePersonaMenu::onCommand(cMenuItem* item, int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", AccountDetailsMenu_onCommand);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cDebugLobbyScreen_createAccount_BC38(cDebugLobbyScreen* screen, char* name, char* password)
     __asm__("cDebugLobbyScreen_createAccount");
 
@@ -757,7 +753,6 @@ int AccountDetailsMenu::onCommand(cMenuItem*, int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", AccountDetailsMenu_onCommand1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cDebugLobbyScreen_login_BC68(cDebugLobbyScreen* screen, char* name, char* password)
     __asm__("cDebugLobbyScreen_login");
 
@@ -782,7 +777,6 @@ int AccountLoginMenu::onCommand(cMenuItem*, int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", func_001DBC98);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sE { unsigned int id:8; int val:24; };
 static inline void sE_init(sE* self, int n) { self->id = n; self->val = n; }
@@ -1672,7 +1666,6 @@ extern "C" void cUILocaleInterface__cUILocaleInterface(cUILocaleInterface* self,
 //100%
 INCLUDE_ASM("main/all_in_one_main", cUILocaleInterface_setDisplayMode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cUILocaleInterface_setTextNumCharFlag_CC08(void*, int) __asm__("cUILocaleInterface_setTextNumCharFlag");
 
 /**
@@ -1745,7 +1738,6 @@ unsigned short* cUILocaleInterface::getStringByHash(unsigned int)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFECustom_cFECustom1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void* cFECustom_vtbl_CC60[] __asm__("cFECustom_vtbl");
 
 /**
@@ -1912,7 +1904,6 @@ void cUIInput::setKey(int key)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cDebugMenuScreen__cDebugMenuScreen);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cBackgroundMan__cBackgroundMan_CD00(void *, int) __asm__("_$_14cBackgroundMan");
 void operator_delete(int*);
 extern void* cDebugScreen_vtbl[];
@@ -2635,7 +2626,6 @@ void cScreenKeyboard::cursorLeft()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEState_cFEState);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cUIState_cUIState_D6A8(void*, int) __asm__("cUIState_cUIState");
 extern void* cFEState_vtbl[];
 
@@ -2659,7 +2649,6 @@ extern "C" void* cFEState_cFEState(cFEState* self) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEState_cFEState1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cUIState_cUIState_D6E0(void*) __asm__("cUIState_cUIState");
 extern void* cFEState_vtbl[];
 
@@ -2686,7 +2675,6 @@ extern "C" void* cFEState_cFEState1(cFEState* self, cUIEngine* engine) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEState_cFEState2);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cUIState_cUIState1_D718(void*) __asm__("cUIState_cUIState1");
 extern void* cFEState_vtbl[];
 
@@ -2714,7 +2702,6 @@ extern "C" void* cFEState_cFEState2(cFEState* self, cUIEngine* engine, cUIState*
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEState__cFEState);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cUIState__cUIState_DD750(void*) __asm__("_$_8cUIState");
 extern void* cFEState_vtbl[];
 
@@ -3707,7 +3694,6 @@ int cScreenPopup::isShowing()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cUIStateBuyPopup_cUIStateBuyPopup1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cBuyPopupInfo_clear_DC48(void *) __asm__("cBuyPopupInfo_clear");
 
 /**
@@ -4003,7 +3989,6 @@ extern "C" int cFEMemCard_callbackIsRetryPressed(void) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEMemCard_isInstance);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int cFEMemCard_mInstance_DDC8 __asm__("cFEMemCard_mInstance");
 
 /**
@@ -4596,7 +4581,6 @@ void cKeyboardPopup::setDisableSpaceForFirst(int disableForFirst)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cKeyboardPopup_setIncludeSpace);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cKeyboardPopup_setIncludeKey_DE350(int, int, int, int) __asm__("cKeyboardPopup_setIncludeKey");
 
 /**
@@ -4613,7 +4597,6 @@ extern "C" void cKeyboardPopup_setIncludeSpace(int keyboard, int includeSpace) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cKeyboardPopup_setIncludeTab);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cKeyboardPopup_setIncludeKey_DE378(int, int, int, int) __asm__("cKeyboardPopup_setIncludeKey");
 
 /**
@@ -4631,7 +4614,6 @@ extern "C" void cKeyboardPopup_setIncludeTab(int keyboard, int includeKey) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cKeyboardPopup_setIncludeUp);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cKeyboardPopup_setIncludeKey_DE3A0(int, int, int, int) __asm__("cKeyboardPopup_setIncludeKey");
 
 /**
@@ -4649,7 +4631,6 @@ extern "C" void cKeyboardPopup_setIncludeUp(int keyboard, int includeKey) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cKeyboardPopup_setIncludeDown);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cKeyboardPopup_setIncludeKey_DE3C8(int, int, int, int) __asm__("cKeyboardPopup_setIncludeKey");
 
 /**
@@ -4666,7 +4647,6 @@ extern "C" void cKeyboardPopup_setIncludeDown(int keyboard, int includeKey) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cKeyboardPopup_setIncludeBackslash);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cKeyboardPopup_setIncludeKey_DE3F0(int, int, int, int) __asm__("cKeyboardPopup_setIncludeKey");
 
 /**
@@ -4684,7 +4664,6 @@ extern "C" void cKeyboardPopup_setIncludeBackslash(int keyboard, int includeKey)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cKeyboardPopup_setIncludeQuestionMark);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cKeyboardPopup_setIncludeKey_DE418(int, int, int, int) __asm__("cKeyboardPopup_setIncludeKey");
 
 /**
@@ -4837,7 +4816,6 @@ cFEStateCredits::cFEStateCredits() : cFEState(0)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateEventSelect_cFEStateEventSelect);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cUITemplate_MAP_init_E4E8(void *) __asm__("cUITemplate_MAP_init");
 
 /**
@@ -5027,7 +5005,6 @@ cFEStateBonusMaterial::~cFEStateBonusMaterial()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEStateNet_cFEStateNet1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern char str_sp_E7B0[] __asm__("str_sp");
 extern char str_StlBlock[];
@@ -5300,7 +5277,6 @@ cFEPopupOptionReset::~cFEPopupOptionReset()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEPopupOptionReset_onCreateScreen);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIScreen* cUIEngine_addScreenByHashName_EA20(cUIEngine* engine, void* state, int hashName, int flags)
     __asm__("cUIEngine_addScreenByHashName");

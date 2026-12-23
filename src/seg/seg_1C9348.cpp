@@ -248,7 +248,6 @@ extern "C" void HUFF_treechase(HuffEncodeContext *self, unsigned i, int bits) {
 //100%
 INCLUDE_ASM("seg/seg_1C9348", HUFF_maketree);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void HUFF_treechase_8770(HuffEncodeContext *self, unsigned i, int d) __asm__("HUFF_treechase");
 /**
@@ -434,7 +433,6 @@ extern "C" void HUFF_writenum_impl(HuffEncodeContext* encodeContext, HUFFMemStru
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_1C9348", HUFF_writeexp);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void HUFF_writebits_8C30(HuffEncodeContext *, HUFFMemStruct *, int, int) __asm__("HUFF_writebits");
 extern "C" void HUFF_writenum(HuffEncodeContext *, HUFFMemStruct *, int);
 
@@ -533,9 +531,6 @@ INCLUDE_ASM("seg/seg_1C9348", HUFF_analysis);
 //100%
 INCLUDE_ASM("seg/seg_1C9348", HUFF_pack);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
-
 extern "C" void huffBits_9A48(void* s, void* out, unsigned int code, unsigned int len) __asm__("HUFF_writebits");
 extern "C" void huffNum_9A48(void* s, void* out, unsigned int v) __asm__("HUFF_writenum");
 extern "C" void huffSym_9A48(void* s, void* out, unsigned int sym) __asm__("HUFF_writecode");

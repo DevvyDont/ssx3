@@ -425,8 +425,6 @@ void cFEAsyncManager::LoadDataFile(int idx)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_cFEStateNetMessenger);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Constructs the online messenger (buddy list) screen state.
  *
@@ -490,7 +488,6 @@ void cFEStateNetMessenger::publishPresence()
 //100%
 INCLUDE_ASM("fe/feasyncfile", _$_20cFEStateNetMessenger);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void cMemMan_free(void* p);
 void operator_delete(int* ptr);
 struct sOwner1A5450;
@@ -725,7 +722,6 @@ int cFEStateNetMessenger::onWidgetMenu(cUIMenu* pMenu, unsigned int event, unsig
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateNet_onWidgetEvent(cFEStateNet* self, cUIThing* a1, int msg);
@@ -3143,7 +3139,6 @@ void cFEStateReadMessagePopup::addOwnReply(const char* name)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateReadMessagePopup_collectSenderMessages);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFEStateReadMessagePopup_addMessage(cFEStateReadMessagePopup* self, void* item);
 extern "C" void LobbyMan_disconnect(void* self);
@@ -3383,7 +3378,6 @@ cFEStateNet::cFEStateNet(cUIEngine* engine, cUIState* owner)
 //100%
 INCLUDE_ASM("fe/feasyncfile", _$_11cFEStateNet);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cUIState__cUIState(void* self, int flags) __asm__("_$_8cUIState");
 void operator_delete(int*);
@@ -4112,7 +4106,6 @@ void cFEStateNet::createKeyboard(void* textObj, int password, int popupId, int m
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_onMessengerPopupEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cFEStateNet_handleDefaultPopupEvent really takes (self, a1, a2); the unit declares it with a 4th arg
 void cFEStateNet_handleDefaultPopupEvent_3(void* self, cUIState* a1, int a2) __asm__("cFEStateNet_handleDefaultPopupEvent");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -4151,7 +4144,6 @@ void cFEStateNet::onMessengerPopupEvent(cUIState* popup, int event)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_onNestedChallengePopupEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cFEStateNet_handleDefaultPopupEvent really takes (self, a1, a2); the unit declares it with a 4th arg
 void cFEStateNet_handleDefaultPopupEvent_3(void* self, cUIState* a1, int a2) __asm__("cFEStateNet_handleDefaultPopupEvent");
 
@@ -4236,8 +4228,6 @@ void cFEStateNet::handleDefaultPopupEvent(cUIState* popup, int event)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_onAccountMemPopupEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 // cFEStateNet_handleDefaultPopupEvent really takes (self, a1, a2); the unit declares it with a 4th arg
 void cFEStateNet_handleDefaultPopupEvent_3(void* self, cUIState* a1, int a2) __asm__("cFEStateNet_handleDefaultPopupEvent");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -4288,7 +4278,6 @@ void func_001A94D8(void* self)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_onKeyboardPopupEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cFEStateNet_handleDefaultPopupEvent really takes (self, a1, a2); the unit declares it with a 4th arg
 void cFEStateNet_handleDefaultPopupEvent_3(void* self, cUIState* a1, int a2) __asm__("cFEStateNet_handleDefaultPopupEvent");
 
@@ -4325,7 +4314,6 @@ void cFEStateNet::onKeyboardPopupEvent(cUIState* popup, int event)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_onChallengeLostPopupEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cFEStateNet_handleDefaultPopupEvent really takes (self, a1, a2); the unit declares it with a 4th arg
 void cFEStateNet_handleDefaultPopupEvent_3(void* self, cUIState* a1, int a2) __asm__("cFEStateNet_handleDefaultPopupEvent");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -4405,7 +4393,6 @@ void cFEStateNet::onWaitPlayerPopupEvent(cUIState* popup, int event)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_onDisconnectedPopupEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cFEStateNet_handleDefaultPopupEvent really takes (self, a1, a2); the unit declares it with a 4th arg
 void cFEStateNet_handleDefaultPopupEvent_3(void* self, cUIState* a1, int a2) __asm__("cFEStateNet_handleDefaultPopupEvent");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -4451,7 +4438,6 @@ void cFEStateNet::onDisconnectedPopupEvent(cUIState* popup, int event)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_onNetInterruptedPopupEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cFEStateNet_handleDefaultPopupEvent really takes (self, a1, a2); the unit declares it with a 4th arg
 void cFEStateNet_handleDefaultPopupEvent_3(void* self, cUIState* a1, int a2) __asm__("cFEStateNet_handleDefaultPopupEvent");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -6524,7 +6510,6 @@ int cFEUseExistingAccount::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsi
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEUseExistingAccount_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -7283,7 +7268,6 @@ void cFEStateSelectPersona::fillHelpPopup(cFEStateNetHelpPopup* popup)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateSelectPersona_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char str_kT_BTNCancel[];
 extern "C" void* cFEStateCreateStep1_cFEStateCreateStep1_D5E8(void* mem, cUIEngine* a1,
@@ -7680,7 +7664,6 @@ void cFEStateSelectPersona::handlePersonaError(void* msgPtr)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengePopup_cFEStateChallengePopup);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBENewRaceInterface_setGameMode_DDD0(void* iface, int mode) __asm__("cBENewRaceInterface_setGameMode");
@@ -7813,7 +7796,6 @@ bool cFEStateChallengePopup::onGainTransition(int)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengePopup_onGainFocus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -7909,7 +7891,6 @@ int cFEStateChallengePopup::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsig
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengePopup_onWidgetCreate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -8083,7 +8064,6 @@ void cFEStateChallengePopup::applyRaceOptions()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengePopup_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int cBENewRaceInterface_setNumberAI_E7A0(void* iface, int n) __asm__("cBENewRaceInterface_setNumberAI");
 extern "C" void cFEStateChallengePopup_applyRaceOptions_E7A0(void* self) __asm__("cFEStateChallengePopup_applyRaceOptions");
@@ -8251,7 +8231,6 @@ void cFEStateChallengePopup::publishPresence()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengePopup_setOptionsLocked);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
@@ -8398,7 +8377,6 @@ void cFEStateChallengePopup::setOptionsLocked(int on)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengePopup_setOptionListBoxes);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // cFEStateChallengePopup_raceSetup is 8 bytes; the byte read is its second word's low byte (+4).
 extern unsigned char cFEStateChallengePopup_raceSetup_AF098[8] __asm__("cFEStateChallengePopup_raceSetup");
@@ -9149,7 +9127,6 @@ void cFEStateChallengeReceivedPopup::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengeReceivedPopup_onWidgetCreate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -9503,7 +9480,6 @@ int cFEStateChallengeReceivedPopup::onNetEvent(int msgId, void* data)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengeReceivedPopup_fillRaceTexts);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
@@ -10087,7 +10063,6 @@ bool cFEStateOnlineCharacterSelect::onInputBegin(cUIInput* obj)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineCharacterSelect_onNetEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -10358,7 +10333,6 @@ void cFEStateOnlineCharacterSelect::showOnlyRiderStats(int sel, int flag)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineCharacterSelect_setRiderStatsPanel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
@@ -10723,7 +10697,6 @@ void cFEStateChatRoom::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChatRoom_refreshPlayerList);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
@@ -11428,7 +11401,6 @@ int cFEStateChatRoom::onWidgetMenu(cUIMenu* sender, unsigned int event, unsigned
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChatRoom_onUserActionsPopupEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
@@ -12047,7 +12019,6 @@ void cFEStateNetConfig::startConnect()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_onUpdate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* cFEStateNet_onUpdate(cFEStateNet* self);
 extern "C" void cFEStateNetConfig_showCardErrorPopup(cFEStateNetConfig* self, int a1, int a2, int a3);
@@ -12172,7 +12143,6 @@ void cFEStateNetConfig::checkCardAndLoadConfigs()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_checkCardSlot);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int cFEStateNetConfig_cardDevice;
 
@@ -14989,7 +14959,6 @@ void cFEStateNetAccountMem::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_showErrorPopup);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
@@ -15226,7 +15195,6 @@ void cFEStateNetAccountMem::formatNotDetectedText()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_formatFailedText);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void usprintf_1B83C0(char* buf, const char* fmt, ...) __asm__("usprintf");
 extern "C" void sprintf1_1B83C0(void* dst, const unsigned short* fmt, ...) __asm__("sprintf1");
@@ -17309,7 +17277,6 @@ void cFEStateCreateStep2::handleAccountError(online_ErrorEvent* msg)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_onVerifyPopupEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void BuddyMan_createInstance();
 extern "C" int BuddyMan_isLoggedIn(void* self);
 extern "C" void BuddyMan_reconnect(void* self);
@@ -18581,7 +18548,6 @@ void cFEStateCreateDuplicate::onPopupEvent(cUIState* pPopup, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateDuplicate_onVerifyPopupEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void BuddyMan_createInstance();
 extern "C" int BuddyMan_isLoggedIn(void* self);
 extern "C" void BuddyMan_reconnect(void* self);
@@ -19081,7 +19047,6 @@ void cFEStateLobbyMenu::onWidgetCreate(cUIThing* obj)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* cFEStateNetCreateRoomPopup_cFEStateNetCreateRoomPopup_D1B8(void* mem, cUIEngine* a1,
         void* owner) __asm__("cFEStateNetCreateRoomPopup_cFEStateNetCreateRoomPopup");
@@ -20801,7 +20766,6 @@ void cFEStateLogin::onAccountMemPopupEvent(cUIState* popup, int kind)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLogin_onNetConfigPopupEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
 extern "C" void* cFEStateNetConfig_cFEStateNetConfig(cFEStateNetConfig* mem, cUIEngine* a1);
 extern "C" void BuddyMan_createInstance();
@@ -21225,7 +21189,6 @@ void cFEStateOnlineMainMenu::fillHelpPopup(cFEStateNetHelpPopup* popup)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineMainMenu_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* cFEStateNetQuickPlayPopup_cFEStateNetQuickPlayPopup_FE70(void* mem, cUIEngine* a1,
         void* owner) __asm__("cFEStateNetQuickPlayPopup_cFEStateNetQuickPlayPopup");
@@ -21433,7 +21396,6 @@ void cFEStateNet::swallowFirstOptionPopupEvent(void* popup, int kind)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineMainMenu_onDisconnectPopupEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void LobbyMan_disconnect(void* self);
 extern "C" void BuddyMan_disconnect(void* self);
 extern "C" void BuddyMan_deleteMessages(void* self);
@@ -23624,7 +23586,6 @@ bool cFEStateStats::onGainTransition(int bFirstTime)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateStats_fillResultRows);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
 extern "C" int LobbyMan_getNumRankRows(void* self);
@@ -23746,7 +23707,6 @@ void cFEStateStats::fillHelpPopup(cFEStateNetHelpPopup* popup)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateStats_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int sprintf(char* buf, const char* fmt, ...);

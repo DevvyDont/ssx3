@@ -166,7 +166,6 @@ cComputer::~cComputer()
 //100%
 INCLUDE_ASM("ai/computer", cComputer_getControlCmd);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void MEM_fill(void* dst, int value, int size);
 extern "C" float cComputer_setupWarp(void* self);
@@ -234,7 +233,6 @@ void cComputer::getControlCmd(tControlCmd* _cmd)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_writeToReplayFrame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cRiderHandler_writeToReplayFrame_A898(char*, void*) __asm__("cRiderHandler_writeToReplayFrame");
 
 /**
@@ -256,7 +254,6 @@ void cComputer::writeToReplayFrame(cBxReplayFrame* data)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_readFromReplayFrame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" cComputer::tCruiseLogicFn cComputer_mCruiseLogic_A8E8[4] __asm__("cComputer_mCruiseLogic");
 extern "C" void cRiderHandler_readFromReplayFrame(void* self, void* src);
 
@@ -624,8 +621,6 @@ int cComputer::getSpinCmd(tSpinCmd* cmd)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/computer", cComputer_getNaturalAirCmd);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 extern "C" float cComputer_calcTurn_B590(void*, t4Vector*) __asm__("cComputer_calcTurn");
 
 /**
@@ -1073,7 +1068,6 @@ bool cComputer::shouldRiderWipeout()
 //100%
 INCLUDE_ASM("ai/computer", cComputer_shouldRiderUber);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_C258(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBENewRaceInterface_getLocationID(void* iface);
@@ -1297,7 +1291,6 @@ void cComputer::setIndividualRiderDifficulty(int level, int mode)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_updateRiderDifficulty);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "vtable.h"
 // The AI's rider list (the game's +0xC object; ai/ai's sAiRiderList): riders at 0x28, their count at 0x78.
@@ -2544,7 +2537,6 @@ void cRider::flagEventPathCheckpoint(int* checkpoint)
 //100%
 INCLUDE_ASM("ai/computer", cRider_flagEventPathEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int* cBENewRaceInterface_getLocation(void* iface);
@@ -2698,7 +2690,6 @@ void cRider::flagEventAddPoints(int points)
 //100%
 INCLUDE_ASM("ai/computer", cRider_flagEventLand);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cRider_flagEventReaction(cRider* self, int mode, float t);
@@ -3095,7 +3086,6 @@ void cRider::flagEventWipeout(int anim, int isPunch, int surf, tCollideInfo* evt
 //100%
 INCLUDE_ASM("ai/computer", cRider_flagEventWorld);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cRider_flagEventBoostPowerUp(cRider*, int, float);
 extern "C" void cRider_checkForReset(void* rider, int a, int b);
@@ -3610,7 +3600,6 @@ void cRiderHandler::_setMotionState(int mstate)
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler_loseMotionState);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // Motion-state dispatch: the second argument is passed through to the handler.
 extern "C" void cGroundMotion_loseFocus(void* self, int a1);
@@ -3654,7 +3643,6 @@ void cRiderHandler::loseMotionState(int a1)
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler_gainMotionState);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cGroundMotion_loseFocus(void* self, int a1);
 void cAirMotion_loseFocus_a1(void* motion, int a1) __asm__("cAirMotion_loseFocus__FPv");
@@ -3785,7 +3773,6 @@ void cRiderHandler::_setControlState(int cstate)
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler_loseControlState);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cBoardPressControl_loseFocus(void* m, int a1);
 void cPrewindControl_loseFocus_a1(void* m, int a1) __asm__("cPrewindControl_loseFocus__FPv");

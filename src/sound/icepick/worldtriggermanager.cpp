@@ -1026,7 +1026,6 @@ int cWorldTriggerManager::AdvancedTriggerToPatch(int trigger, int* bank, int* pa
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_SwapTriggerToString);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" char* strcpy(char* dst, const char* src);
 // NOTE: cWorldTriggerManager_AdvancedTriggerToString is a `return 0` stub; this caller leaves idx/out live in a1/a2 at the call,
 // so the original most likely passed them through (the stub ignores them).
@@ -1712,7 +1711,6 @@ void cWorldSound::CalcAudioVolumeBox(tAudioVolume* pAVol, t3Vector& t3min, t3Vec
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldSound_AddInstanceToGrid);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sWtCell_7318 {
     int level;
     int x, y, z;
@@ -2433,7 +2431,6 @@ void nash_privy_QueryHelper::help1(AudioOverlapCallback* partial, AudioOverlapCa
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", __sti__all_in_one_sound_cpp);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sColour_8818 {
     float a, b, c, d;
 };

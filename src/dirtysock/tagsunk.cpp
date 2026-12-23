@@ -259,7 +259,6 @@ extern "C" int lobbyman_compareStatsAscending(void* self, int sortParam, char* l
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", __8LobbyMan);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void LobbyMan_resetNewAccount(LobbyMan* self);
 extern char str_ps2ssx04_ea_com[];
@@ -1583,7 +1582,6 @@ void LobbyMan::readNameOptions(LobbyApiMsgT* msg)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onaccountcreated);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
@@ -3167,7 +3165,6 @@ void LobbyMan::findPlayer(const char* name)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onPlayerFound);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cDirtysock_tag_TagFieldGetStructure(const char* tag, void* data, int len, const char* fmt);
 extern "C" int cDirtysock_tag_TagFieldGetNumber(const char* tag, int defval);
 extern "C" const char* cDirtysock_tag_TagFieldFind(const char* record, const char* name);
@@ -4627,7 +4624,6 @@ void LobbyMan::reportRaceResult(int sendName, int idxA, int idxB, const tRiderSt
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onresultsreportresponse);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern char str_NetEvent[];
@@ -4755,7 +4751,6 @@ void LobbyMan::resetNewAccount()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_createInstance);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_BuddyMan[];
 extern void* cBXString_EmptyString;
@@ -5018,7 +5013,6 @@ void BuddyMan::disconnect()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_isLoggedIn);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // BuddyMan_isLoggedIn's result: retail computes the flag in a 64-bit register (li / movz; an int or bool result
 // changes that), the host returns the int its callers read.
@@ -7074,7 +7068,6 @@ cGameConnMan::~cGameConnMan()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cGameConnMan_connect);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 void cBENewRaceInterface_setNumberHumans(void* self, int n) __asm__("cBENewRaceInterface_setNumberHumans__FPvi");
@@ -7878,7 +7871,6 @@ void cSetupMan::sendRank()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSetupMan_applyMyCharacter);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cBENewPlayerInterface_setPlayerCharID(void* self, int a1, int charID);
@@ -7905,7 +7897,6 @@ void cSetupMan::applyMyCharacter(int charID)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSetupMan_applyOpponentCharacter);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cBENewPlayerInterface_setPlayerCharID(void* self, int a1, int charID);
@@ -7938,7 +7929,6 @@ void cSetupMan::applyOpponentCharacter(int charID, const unsigned char* name)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSetupMan_sendCharacterMessage);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cSetupMan_sendMessage(void* self, void* msg, int size);
@@ -8504,7 +8494,6 @@ cSharedLoginMan::~cSharedLoginMan()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cSharedLoginMan_init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
@@ -9935,7 +9924,6 @@ cVoipMan::~cVoipMan()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cVoipMan_connect);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int cVoipMan_voiceLevel;
 extern int cBEOptionInterface_mOption[];
 extern "C" void* cBE_getBE();

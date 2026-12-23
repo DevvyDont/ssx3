@@ -3169,7 +3169,6 @@ extern "C" void mergesort__(sSortObj_F8F8** first, sSortObj_F8F8** last, sSortOb
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", mergesort);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // Sort entry point: small ranges are handled inline, larger ones go to the merge sort.
 struct sSortObj_FAD8;
 extern "C" void mergesort___FAD8(sSortObj_FAD8**, sSortObj_FAD8**, sSortObj_FAD8**, void*) __asm__("mergesort__");
@@ -3197,7 +3196,6 @@ extern "C" void mergesort(sSortObj_FAD8** first, sSortObj_FAD8** last, sSortObj_
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", __sti__all_in_one_ai_cpp);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // Packed index word: low byte and upper 24 bits both hold the index (static-init objects).
 struct sIdx { unsigned int id:8; int val:24; };

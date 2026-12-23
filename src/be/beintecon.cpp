@@ -341,7 +341,6 @@ int cBEEconInterface::getAttribCost(int levelIndex)
 //100%
 INCLUDE_ASM("be/beintecon", cBEEconInterface_sellAttribute);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct sEcon0E68 { int a; int b; };
 extern sEcon0E68 cBELibrary_attribCost_0E68[] __asm__("cBELibrary_attribCost");
@@ -688,7 +687,6 @@ void cBECharProfileDB::restoreVisibleFlags()
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The stat-default table read one byte in: D_005308D9 is cBELibrary_statDefault + 1 (tBEStatDefault::start), so
 // each 15-byte record begins with the character's starting attributes.
 struct sEconColRec_1600 {

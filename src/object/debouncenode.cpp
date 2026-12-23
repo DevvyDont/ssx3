@@ -697,7 +697,6 @@ void cCounterNode::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/debouncenode", __11cCrowdMan3d);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void* TheCrowdMan3d_p __asm__("TheCrowdMan3d");
 
 /**
@@ -1362,7 +1361,6 @@ extern "C" void tCrowdBlock3d_selectVariant(sDebounce4730* self, int index)
 //100%
 INCLUDE_ASM("object/debouncenode", tCrowdBlock3d_freeAnimation);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void cMemMan_free(void*);
 
 struct sDebounceOwner4800 {
@@ -1975,8 +1973,6 @@ bool cSpline::isVisible()
 //100%
 INCLUDE_ASM("object/debouncenode", cSpline_draw);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 // A spline segment's basis matrix (plain floats in the record) as the t4Matrix RenderSpline takes.
 static inline t4Matrix AsT4Matrix(const tf4Matrix& f)
 {

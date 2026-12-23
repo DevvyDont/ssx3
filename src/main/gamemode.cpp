@@ -20,7 +20,6 @@
 //100%
 INCLUDE_ASM("main/gamemode", cGameModeMan_getGM);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern cGameModeHandler* cGameModeMan_aHandler[];
 extern char str_GameModeMan[];
 extern char str_GM_Handler[];
@@ -240,7 +239,6 @@ extern "C" void cGameModeMan_purgeGM(void)
 //100%
 INCLUDE_ASM("main/gamemode", cGameModeMan_initGameMode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");

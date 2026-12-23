@@ -1845,7 +1845,6 @@ int cAI::syncCheckSum()
 //100%
 INCLUDE_ASM("ai/ai", cAI_applyPlayerRulesCustom);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cRider_initBoost(void* self);
 extern "C" void cRider_setUbersAllowed(void* self, int a1);
 extern "C" void cRiderMetrix_setInitialPointsTotal(void* self, int a1);
@@ -2197,7 +2196,6 @@ void cAI::onlineAICheck()
 //100%
 INCLUDE_ASM("ai/ai", cGateControl_gainFocus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" void cRiderAnimBase_reset(void* anim);
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
@@ -2843,7 +2841,6 @@ void cWipeoutControl::gainFocus()
 //100%
 INCLUDE_ASM("ai/ai", cWipeoutControl_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cRider_setupBoostWarp(void* rider, int a, int b);
 extern "C" int cRider_checkForReset_CB68(void* rider, int a, int b) __asm__("cRider_checkForReset");
@@ -4647,7 +4644,6 @@ void cResetControl::gainFocus()
 //100%
 INCLUDE_ASM("ai/ai", cResetControl_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 extern "C" cAnimSequence* cRiderAnimBase_getCurrentAnimSequence(void*, int);
 extern "C" int cResetControl_shouldTransition(cResetControl* self);
@@ -5416,7 +5412,6 @@ void cBoardPressControl::handleIntoAirState()
 //100%
 INCLUDE_ASM("ai/ai", cBoardPressControl_handleExitState);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cRider_getMotionState(void* self) __asm__("cRider_getMotionState__FPv");
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
@@ -6333,7 +6328,6 @@ void cCruiseControl::loseFocus(int next)
 //100%
 INCLUDE_ASM("ai/ai", cCruiseControl_checkAirMotion);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cRider_getMotionState(void* self) __asm__("cRider_getMotionState__FPv");
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
 
@@ -6376,7 +6370,6 @@ void cRailslideControl::gainFocus()
 //100%
 INCLUDE_ASM("ai/ai", cRailslideControl_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool tEventFlags_isSet1(void* self, int bit);
 extern "C" int cRider_checkForReset_i(void* rider, int a, int b) __asm__("cRider_checkForReset");
 extern "C" int cRider_checkForBoardPress(void* rider, float v);
@@ -6487,7 +6480,6 @@ void cRailslideControl::loseFocus()
 //100%
 INCLUDE_ASM("ai/ai", cRailslideControl_chooseRailSpin);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" int cRiderAnimBase_play_2060(void* self, int anim, int flags, float blend) __asm__("cRiderAnimBase_play");
 extern "C" void cRider_flagEventBoostPowerUp(void*, int, float);

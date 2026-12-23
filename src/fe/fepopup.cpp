@@ -493,7 +493,6 @@ void cScreenPopup::FillObjectPointers()
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_setupBackgroundType);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cScreenPopup_hideWidgetSafe(cScreenPopup* self, cUIThing* obj);
 extern "C" void cScreenPopup_showWidgetSafe(cScreenPopup* self, cUIThing* obj);
 extern tARGB gPopupBlue;
@@ -701,7 +700,6 @@ void cScreenPopup::initScreenPopup(cPopupInfo* info)
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_handleEntryBox);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cUIText;
 extern t3Vector t3vect_Zero_6D30 __asm__("t3vect_Zero");
 extern "C" void cScreenPopup_getStringSize3(cScreenPopup* self, void* obj, tRect* out);
@@ -1197,7 +1195,6 @@ float cScreenPopup::centerOffset()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopup", cScreenPopup_centerPopup);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" float cScreenPopup_centerOffset(cScreenPopup* self);
 void cScreenPopup_determineAndSetScaling_7C20(void* self, t3Vector v) __asm__("cScreenPopup_determineAndSetScaling");
 void cScreenPopup_resizeBackground_7C20(void* self, t3Vector v, float a, float b) __asm__("cScreenPopup_resizeBackground");
@@ -1733,7 +1730,6 @@ void cScreenPopup::changePivot(cUIThing* obj, unsigned char state, float fOffset
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_restoreElements);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cScreenPopup_setTextObjectSize(cScreenPopup* self, t3Vector* v);
 extern "C" void cScreenPopup_changePivot(cScreenPopup* self, cUIThing* obj, unsigned char state, float t);
 extern "C" void cScreenPopup_adjustLayer(cScreenPopup* self, int layerOffset);
@@ -1832,7 +1828,6 @@ void cScreenPopup::restoreElements()
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_getTextBoxSize);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char str_String_pct_08x[];
 
@@ -1892,7 +1887,6 @@ void cScreenPopup::getTextBoxSize(const tPopupElement* item, t3Vector* size, int
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_getTextBoxSize1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int USTR_length(const unsigned short* s);
 void cMemMan_free(void* ptr);
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -2064,7 +2058,6 @@ void cScreenPopup::getMessageLineWrapSize1(const tPopupElement* msg, t3Vector* o
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_getMessageLineWrapSize2);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cUIText_getFont(void* self);
 extern "C" float cFont_charAdvance1(void* font, int c);
 extern "C" int USTR_length(const unsigned short* s);
@@ -2129,7 +2122,6 @@ void cScreenPopup::getMessageLineWrapSize2(cUIText* text, const unsigned short* 
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_getMessageLineWrapSize);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cScreenPopup::getMessageLineWrapSize(cUIText*, const char*, t3Vector&) (On Tour signature and locals).
 extern "C" void* cUIText_getFont(void* self);
 extern "C" float cFont_charAdvance(void* font, int c);  // cFont::charAdvance(char) const
@@ -2257,7 +2249,6 @@ void cScreenPopup::getTextBoxWrapSize(const tPopupElement* info, t3Vector* out, 
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_getTextBoxWrapSize1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cUIText;
 extern "C" void* cUIText_getFont(void* self);
 extern "C" float cFont_charAdvance1(void* font, int c);
@@ -2803,7 +2794,6 @@ void cScreenPopup::onPopupEvent(cUIState* child, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_checkAndFixTextEntry);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cUIText;
 extern "C" void* cUIText_getFont(void* self);
 extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
@@ -4953,7 +4943,6 @@ void cKeyboardPopup::setMinCharacters(int iMinCharacters)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_getObjName);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char str_back[];
 extern char str_caps[];
@@ -5382,7 +5371,6 @@ void cKeyboardPopup::SetNameForKey(cUIText* text, int key)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onInputBegin);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" bool cKeyboardPopup_getObjName(cKeyboardPopup* self, int key, char* out, int a3);
 extern "C" void cKeyboardPopup_redrawScreen(cKeyboardPopup* self);

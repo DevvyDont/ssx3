@@ -493,7 +493,6 @@ int cFEStateRuleSelect::onWidgetMenu(cUIMenu* pMenu, unsigned int type, unsigned
 //100%
 INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_updateBE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int cBERules_mRules_2088[] __asm__("cBERules_mRules");
 
@@ -560,7 +559,6 @@ void cFEStateRuleSelect::updateBE(int idx, int ruleValue)
 //100%
 INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_getBEData);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned int cBERules_mRules_192240[] __asm__("cBERules_mRules");
 

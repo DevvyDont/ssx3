@@ -464,7 +464,6 @@ void cRider::addPartModelsToLoadList(void** list, int n)
 //100%
 INCLUDE_ASM("ai/rider", cRider_addPartTexturesToLoadList);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int strcmp(const void* a, const void* b);
@@ -3414,7 +3413,6 @@ void cRider::updateSplitPaused()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSplit1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int AITick();
 extern "C" bool cPlaybackMan_isRecord(void* obj);
 extern "C" void cOverlapList_geteverything(void*, void*);
@@ -4349,7 +4347,6 @@ int cRider::renderClip()
 //100%
 INCLUDE_ASM("ai/rider", cRider_renderBody);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cRider_updateLOD(cRider* self);
 extern "C" void cAnimModel_render(void* model, int lod, int a, int b);
 
@@ -4902,7 +4899,6 @@ int cRider::isVertZoneApplicable()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateDangerLevel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool cRider_isInVertZone(cRider* self);
 float cRiderMetrix_evDangerLevelChange_2(void* self, int state) __asm__("cRiderMetrix_evDangerLevelChange__FPv");
 
@@ -6589,7 +6585,6 @@ void cRider::doFinishEvent()
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateFinishTest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cRider_doFinishEvent(cRider* self);

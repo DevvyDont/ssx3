@@ -359,7 +359,6 @@ tNISList::~tNISList()
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_AddByVideoCategory);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int tNISList_SetupNextScript(tNISList* self, int index, int a2);
 extern "C" void tNISList_WaitOnPendingNextScript(tNISList* self);
 extern "C" cScriptPlayerMain* cBXScriptEngine_GetRequestPlayerByReqHandle(void* self, int a1);
@@ -422,7 +421,6 @@ bool tNISList::AddByVideoCategory(int videoCategory, int controlBits)
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_AddByScriptCategory);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int tNISList_SetupNextScript(tNISList* self, int index, int a2);
 extern "C" void tNISList_WaitOnPendingNextScript(tNISList* self);
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
@@ -502,7 +500,6 @@ bool tNISList::AddByScriptCategory(int scriptCategory, int controlBits, int look
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_AddByScriptIndex);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int tNISList_SetupNextScript(tNISList* self, int index, int a2);
 extern "C" void tNISList_WaitOnPendingNextScript(tNISList* self);
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
@@ -567,7 +564,6 @@ bool tNISList::AddByScriptIndex(int scriptIndex, int controlBits, int aiCharInde
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_TransferFromNISList);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void tNISList_Reset(tNISList* self, int a1);
 extern "C" int tNISList_SetupNextScript(tNISList* self, int index, int a2);
 // The unit declares cCircularBuffer_GetNumEntries as returning void*, but it returns the list's count.
@@ -825,7 +821,6 @@ void tNISList::Pause(int pauseList)
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_SkipForward);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int tNISList_ReadyList(tNISList* self, int a1);
 extern "C" void tNISList_Reset(tNISList* self, int a1);
 extern "C" int tNISList_SetupNextScript(tNISList* self, int index, int a2);
@@ -979,7 +974,6 @@ void tNISList::Reset(int resetTransition)
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_GetScriptCategory);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 // The unit declares cCircularBuffer_GetNumEntries as returning void*, but it returns the list's count.
 int cCircularBuffer_GetNumEntries_count(void* list) __asm__("cCircularBuffer_GetNumEntries");
@@ -1004,7 +998,6 @@ int tNISList::GetScriptCategory(int i)
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_GetVideoCategory);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 // The unit declares cCircularBuffer_GetNumEntries as returning void*, but it returns the list's count.
 int cCircularBuffer_GetNumEntries_count(void* list) __asm__("cCircularBuffer_GetNumEntries");
@@ -1028,7 +1021,6 @@ int tNISList::GetVideoCategory(int i)
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_GetScriptIndex);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 extern "C" int cBXScriptEngine_GetRequestScriptIndex(void* self, int id);
 int cCircularBuffer_GetNumEntries_count(void* list) __asm__("cCircularBuffer_GetNumEntries");
@@ -1066,7 +1058,6 @@ int tNISList::GetScriptIndex(int i)
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_GetScriptPlayer);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 // The unit declares cCircularBuffer_GetNumEntries as returning void*, but it returns the list's count.
 int cCircularBuffer_GetNumEntries_count(void* list) __asm__("cCircularBuffer_GetNumEntries");
@@ -1644,7 +1635,6 @@ void tNISList::OnScriptStop(int requestHandle, cScriptPlayerMain* obj)
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_SetupNextScript);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" int cSSXScriptEngine_RequestScriptByCategory(void* self, int category, int a, int b, int c);
@@ -1903,7 +1893,6 @@ void tNISList::PlayNextScript()
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_DoTransitionToNext);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 char* GetSSXScriptHeader(void* obj) __asm__("GetSSXScriptHeader__FPv");
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" cScriptPlayerMain* cBXScriptEngine_GetRequestPlayerByReqHandle(void* self, int a1);
@@ -2005,7 +1994,6 @@ int tNISList::DoTransitionToNext()
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_DoPause);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" void cBXScriptEngine_PauseScript(void* self, int a1);
 extern "C" void cBXScriptEngine_ResumeScript(void* self, int a1);
@@ -2122,7 +2110,6 @@ bool tNISList::IsVideo(void* entry)
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_GetVideoDBRecord);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 

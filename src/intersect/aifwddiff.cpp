@@ -887,7 +887,6 @@ extern "C" void nash_Nash_findkey(nash_CellKey* key, tBoundBox* box)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/aifwddiff", nash_Nash_movenode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void nash_Cell_movenode_91E0(nash_Cell* node, int idx, nash_Node* item, nash_CellKey* from,
                               nash_CellKey* to, nash_Octant* root) __asm__("nash_Cell_movenode");
 

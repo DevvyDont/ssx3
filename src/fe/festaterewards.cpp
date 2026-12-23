@@ -142,7 +142,6 @@ void cFEStateRewardGalleryBase::onUpdate()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_onInputBegin);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cUIScreen;
 extern "C" void cUIStateStack_push(void* self, void* a1);
 extern char str_TransitionOut[];

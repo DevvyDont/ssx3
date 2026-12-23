@@ -82,7 +82,6 @@ extern "C" int cOVState_REPLAY_onWidgetMenu(cOVState_REPLAY* self, int pMenu, un
 //100%
 INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_onInputBegin);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIState_showObjSafe(void* self, char* name);

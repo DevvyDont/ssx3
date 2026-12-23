@@ -255,7 +255,6 @@ extern "C" int get_camaction(void* reader, void** out)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_cCTActionBoundedCam);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int get_float(void* reader, void* dst);
 extern "C" int get_uint(void* reader, void* dst);
 // get_t3Vector returns the byte count read (the unit declares it void*); bind an int-returning alias.
@@ -537,7 +536,6 @@ extern "C" int get_camboundobj(void* reader, void** out)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_cCTBoundObjEllipse);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // get_t3Vector returns the byte count read (the unit declares it void*); bind an int-returning alias.
 extern "C" int get_t3Vector_n(void* reader, void* dst) __asm__("get_t3Vector");
 
@@ -567,7 +565,6 @@ extern "C" int get_cCTBoundObjEllipse(void* reader, cCTBoundObjEllipse* obj)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_cCTBoundObjBox);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // get_t3Vector returns the byte count read (the unit declares it void*); bind an int-returning alias.
 extern "C" int get_t3Vector_n(void* reader, void* dst) __asm__("get_t3Vector");
 
@@ -597,7 +594,6 @@ extern "C" int get_cCTBoundObjBox(void* reader, cCTBoundObj* obj)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_cCTBoundObjLine);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // get_t3Vector returns the byte count read (the unit declares it void*); bind an int-returning alias.
 extern "C" int get_t3Vector_n(void* reader, void* dst) __asm__("get_t3Vector");
 
@@ -653,7 +649,6 @@ int get_cCTBoundObjPoint(void* self, sBoundObjPoint* obj)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_camspline);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // get_t3Vector returns the byte count read (the unit declares it void*); bind an int-returning alias.
 extern "C" int get_t3Vector_n(void* reader, void* dst) __asm__("get_t3Vector");
 extern char str_Camera_Trigger_Spline[];
@@ -1424,7 +1419,6 @@ extern "C" int get_camvolume(void* reader, void** out)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_cCTVolumeEllipse);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // get_t3Vector returns the byte count read (the unit declares it void*); bind an int-returning alias.
 extern "C" int get_t3Vector_n(void* reader, void* dst) __asm__("get_t3Vector");
 
@@ -1454,7 +1448,6 @@ extern "C" int get_cCTVolumeEllipse(void* reader, cCTVolumeEllipse* obj)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_cCTVolumeBox);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // get_t3Vector returns the byte count read (the unit declares it void*); bind an int-returning alias.
 extern "C" int get_t3Vector_n(void* reader, void* dst) __asm__("get_t3Vector");
 
@@ -2349,7 +2342,6 @@ extern "C" void nash_privy_QueryHelper_helpX(int hit, CameraCollisionCallback* c
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00175A20);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern float cfm_sav_Render_Halo_SUN_kSunColour_6[4];
 extern float cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_6[4];
@@ -3147,7 +3139,6 @@ extern "C" void* cCTBoundObjBox_cCTBoundObjBox(void* self)
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTBoundObjLine_cCTBoundObjLine);
 #ifdef SKIP_ASM
 #if RETAIL_VTABLES
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sCTBoundLineK : sCTBoundObjG {
     int type;
     sCTVec3G pts[2];
@@ -3975,7 +3966,6 @@ extern "C" void* func_00177610(void* self, ...)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00177650);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sColor_177650 {
     float r, g, b, a;
     sColor_177650(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
@@ -4793,7 +4783,6 @@ extern "C" void* func_00178F18(void* self, ...)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00178F58);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sColor_178F58 {
     float r, g, b, a;
     sColor_178F58(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
@@ -4978,7 +4967,6 @@ extern "C" void* func_00179758(void* self, ...)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00179798);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sColor_179798 {
     float r, g, b, a;
     sColor_179798(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}

@@ -747,7 +747,6 @@ void cGame::loadTrack()
 //100%
 INCLUDE_ASM("main/gameload", cGame_purge);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cBE_setState(int state);
 extern "C" void cCameraTriggerMan_cleanupOnExit(void* self);
 extern "C" void cCameraTriggerMan_purge(void* self);
@@ -978,7 +977,6 @@ void cGame::gainFocus()
 //100%
 INCLUDE_ASM("main/gameload", cGame_resetWorld);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cPlaybackMan_restart(void* a);
 extern "C" void cWScriptMan_initMissions(void* a);
 extern "C" void cBucketMan_mergeBucket(void* mgr, int a);
@@ -1771,7 +1769,6 @@ bool cGame::loseFocus()
 //100%
 INCLUDE_ASM("main/gameload", cGame_updateState);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cGameViewMan_updateViewState(void* self);
@@ -2656,7 +2653,6 @@ void cLoadIndicator::update()
 //100%
 INCLUDE_ASM("main/gameload", cLoadIndicator_render);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" float fCos(float);
 extern t4Matrix t4mat_Identity;

@@ -1441,7 +1441,6 @@ cBezierCache::cBezierCache()
 //100%
 INCLUDE_ASM("render/particle", cBezierCache_allocateCaches);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
 extern "C" void MEM_fill(void* dst, int c, int n);
@@ -3805,7 +3804,6 @@ void cPS2GraphicsMan::SetTVDisplayFormat1(const tTVDisplayFormat& src)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_DrawFrame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sRect_7A10 {
     float x, y, w, h;
     sRect_7A10(float ax, float ay, float aw, float ah) : x(ax), y(ay), w(aw), h(ah) {}
@@ -6068,7 +6066,6 @@ void cPS2GraphicsMan::SetTextureMemType(int memType)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_AddTexture);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" double fptodp(float f);
 extern "C" double dlog_C8C0(double) __asm__("log");
@@ -6469,7 +6466,6 @@ void cPS2GraphicsMan::setTextureFilter(int idx, int mmin, int mmag, int lodL, in
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetNewTextureData);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 extern char str_unpack[];
@@ -7044,7 +7040,6 @@ int cPS2GraphicsMan::GetOutCode(const t4Vector& point)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_GetScreenCoord);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sPtVecDD20 {
     float x, y, z, w;
     float& X() { return x; }
@@ -9894,7 +9889,6 @@ void cPS2GridMesh::Update(t3Vector* pos, tARGB* col)
 //100%
 INCLUDE_ASM("render/particle", cPS2GridMesh_Update3);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 extern "C" void cPS2GridMesh_storePosition_vt(void* self, void* dst, int idx, float* src) __asm__("cPS2GridMesh_storePosition");

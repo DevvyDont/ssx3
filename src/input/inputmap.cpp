@@ -60,7 +60,6 @@ void cInputMap::purge()
 //100%
 INCLUDE_ASM("input/inputmap", cInputMap_loadMapFile1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void cInputMap_loadMapFile_vvi(void* self, void* data, int size) __asm__("cInputMap_loadMapFile");
 void cMemMan_free(void* p);
 extern "C" void* FILE_loadsize(const char* path, int* size, int a2);

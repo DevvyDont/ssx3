@@ -216,7 +216,6 @@ extern "C" void cDirtysock_tag_TagFieldNormalizeSeparators(unsigned char* dst, u
 //100%
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldFind);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned char cDirtysock_tag_upperTable[];
 
 extern "C" const unsigned char* cDirtysock_tag_TagFieldFind_impl(const unsigned char* pRecord, const unsigned char* pName) __asm__("cDirtysock_tag_TagFieldFind");
@@ -279,7 +278,6 @@ extern "C" const unsigned char* cDirtysock_tag_TagFieldFind_impl(const unsigned 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldFindJoined);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char* cDirtysock_tag_TagFieldFind_B840(char* record, char* name) __asm__("cDirtysock_tag_TagFieldFind");
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" void strcat_EB840(char* dst, const char* src) __asm__("strcat");
@@ -890,7 +888,6 @@ extern "C" int cDirtysock_tag_TagFieldSetBinary(char* record, int len, char* nam
 //100%
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldSetStructure);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // Tables are const (read-only): lets the scheduler hoist the table loads above the byte stores.
 extern "C" int cDirtysock_tag__TagFieldSetupTerm(char* record, int len, char* temp);
@@ -1031,7 +1028,6 @@ extern "C" int cDirtysock_tag_TagFieldSetStructure(char* record, int len, char* 
 //100%
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldSetCrypt);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int cDirtysock_tag__TagFieldSetupTerm(char* record, int len, char* temp);
 extern const unsigned char kHexHi[] __asm__("cDirtysock_tag_hexEncodeHighTable");
@@ -1221,7 +1217,6 @@ extern "C" int cDirtysock_tag_TagFieldSetPackedDateTime(char* record, int len, c
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldCopyField);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char* cDirtysock_tag_TagFieldFind_CA88(char* record, char* name) __asm__("cDirtysock_tag_TagFieldFind");
 extern "C" int cDirtysock_tag__TagFieldSetupTerm(char* record, int len, char* temp);
 
@@ -1548,7 +1543,6 @@ extern "C" int cDirtysock_tag_TagFieldGetFourCC(const char* data, int defval)
 //100%
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldGetDelimItem);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int strlen_D0F8(const char* s) __asm__("strlen");
 extern unsigned char cDirtysock_tag_hexHighTable[];

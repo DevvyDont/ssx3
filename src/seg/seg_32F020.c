@@ -4,7 +4,6 @@
 //100%
 INCLUDE_ASM("seg/seg_32F020", PS2_SONY_CODEC_INTERNAL_CreateFrame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* RCMP::RCMP_SYSTEM, the allocator the RCMP library calls (ealib/rcmpbase.h, restated for this C unit; [O] On Tour's
  * DWARF). The one instance is the global RCMP_rcmp_sys. g++ 2.95 puts the class's vptr after its data (mVtbl, 0xC);

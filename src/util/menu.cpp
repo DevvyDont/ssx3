@@ -767,7 +767,6 @@ void cMenu::render()
 //100%
 INCLUDE_ASM("util/menu", cMenu_preRender);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cMenu_preRender_sRS {
     int f0;
     unsigned int f4_0 : 2;
@@ -1400,7 +1399,6 @@ void cMenuSys::activate(int val)
 //100%
 INCLUDE_ASM("util/menu", cMenuSys_input);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int cUsbKeyboard_readKey(void* kb, int a1, int* key, int* chr);
 extern "C" void cMenuSys_popMenu(cMenuSys* p);
@@ -3474,7 +3472,6 @@ tRect cTextMenuItem::preRender()
 //100%
 INCLUDE_ASM("util/menu", cTextMenuItem_render);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cFont_text(void* self, float x, float y, const char* str);
 extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
 
@@ -3725,7 +3722,6 @@ extern "C" sRect_2CEEE8* cColorMenuItem_preRender(sRect_2CEEE8* ret, cColorMenuI
 //100%
 INCLUDE_ASM("util/menu", cColorMenuItem_render);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cFont_text(void* self, float x, float y, const char* str);
 extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
 extern "C" double fptodp(float f);
@@ -3916,7 +3912,6 @@ void cExpandMenuItemMenu::onChange(cMenuItem* item)
 //100%
 INCLUDE_ASM("util/menu", cExpandMenuItem_cExpandMenuItem1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void* cMenu_cMenu(void* self) __asm__("cMenu_cMenu__FPv");
 extern void* cExpandMenuItem_vtbl[];
 extern void* cExpandMenuItemMenu_vtbl[];
@@ -3961,7 +3956,6 @@ void* cExpandMenuItem::cExpandMenuItem1()
 //100%
 INCLUDE_ASM("util/menu", cExpandMenuItem_cExpandMenuItem);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 inline void* operator new[](unsigned int, void* p) { return p; }
 void* cMenu_cMenu(void* self) __asm__("cMenu_cMenu__FPv");
 extern void* cExpandMenuItem_vtbl[];
@@ -4073,7 +4067,6 @@ void cExpandMenuItem::remAllItems()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cExpandMenuItem_setTitle);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void cMenu_remItem_pi(void* list, int index) __asm__("cMenu_remItem");
 
 /**

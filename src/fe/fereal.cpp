@@ -144,7 +144,6 @@ bool cFECustom::onScreenEvent(cUIScreen* screen, unsigned int hash)
 //100%
 INCLUDE_ASM("fe/fereal", cFECustom_getNextState);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");

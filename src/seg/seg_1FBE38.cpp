@@ -137,7 +137,6 @@ static inline void setArgField(void* field, const luno_cLunoCArg* arg, int field
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", checkActiveNode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cMemMan_alloc(int, void*, int, int);
 extern char str_cParticleNode_AE38[] __asm__("str_cParticleNode");
 extern char str_cMeshAnim_AE38[] __asm__("str_cMeshAnim");
@@ -197,7 +196,6 @@ extern "C" int checkActiveNode(void *node, int type, void *buf) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeAnimDeltaFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_B060(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_B060(unsigned i) { if (i == 0) return 0; return refToPtr_B060(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -284,7 +282,6 @@ extern "C" t3Vector MakeAnimDeltaFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeAnimComboFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_B270(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_B270(unsigned i) { if (i == 0) return 0; return refToPtr_B270(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -375,7 +372,6 @@ extern "C" t3Vector MakeAnimComboFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeAnimTeeterFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_B498(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_B498(unsigned i) { if (i == 0) return 0; return refToPtr_B498(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -462,7 +458,6 @@ extern "C" t3Vector MakeAnimTeeterFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeConveyorFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_B6B8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_B6B8(unsigned i) { if (i == 0) return 0; return refToPtr_B6B8(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -553,7 +548,6 @@ extern "C" t3Vector MakeConveyorFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeCounterFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_B8D0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_B8D0(unsigned i) { if (i == 0) return 0; return refToPtr_B8D0(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -632,7 +626,6 @@ extern "C" t3Vector MakeCounterFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeFloatingFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_BAB0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_BAB0(unsigned i) { if (i == 0) return 0; return refToPtr_BAB0(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -717,7 +710,6 @@ extern "C" t3Vector MakeFloatingFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeAnimObjectFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_BCB8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_BCB8(unsigned i) { if (i == 0) return 0; return refToPtr_BCB8(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -804,7 +796,6 @@ extern "C" t3Vector MakeAnimObjectFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeBoostFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_BEC8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_BEC8(unsigned i) { if (i == 0) return 0; return refToPtr_BEC8(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -891,7 +882,6 @@ extern "C" t3Vector MakeBoostFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeObjectFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_C0D0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_C0D0(unsigned i) { if (i == 0) return 0; return refToPtr_C0D0(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -1047,7 +1037,6 @@ extern "C" void makeDead(tInstanceRecord* self, const tMakeDeadData* data) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_1FBE38", MakeDeadFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_C420(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_C420(unsigned i) { if (i == 0) return 0; return refToPtr_C420(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -1119,7 +1108,6 @@ extern "C" t3Vector MakeDeadFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeDeadFadeFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_C5D8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_C5D8(unsigned i) { if (i == 0) return 0; return refToPtr_C5D8(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -1198,7 +1186,6 @@ extern "C" t3Vector MakeDeadFadeFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeDebounceFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_C7D0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_C7D0(unsigned i) { if (i == 0) return 0; return refToPtr_C7D0(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -1279,7 +1266,6 @@ extern "C" t3Vector MakeDebounceFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeFlagFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_C9C8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_C9C8(unsigned i) { if (i == 0) return 0; return refToPtr_C9C8(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -1387,7 +1373,6 @@ extern "C" t3Vector MakeFlagFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeFenceFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern t3Vector luno_gLunoNil_CC20 __asm__("luno_gLunoNil");
 extern tMakeFenceData sFenceDefaults __asm__("D_004FB5B0");
 extern int MakeFenceFunc_initFlag;
@@ -1462,7 +1447,6 @@ extern "C" t3Vector* MakeFenceFunc(t3Vector* ret, int n, luno_cLunoCArg *params)
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeFlexBridgeFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_CDC8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_CDC8(unsigned i) { if (i == 0) return 0; return refToPtr_CDC8(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -1558,7 +1542,6 @@ extern "C" t3Vector MakeFlexBridgeFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeMeshAnimFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_CFF0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_CFF0(unsigned i) { if (i == 0) return 0; return refToPtr_CFF0(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -1688,7 +1671,6 @@ extern "C" t3Vector MakeMeshAnimFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddRollerFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cMoveNode_addRoller_D250(void*, void*, tIntersectInfo*, tCollideInfo*) __asm__("cMoveNode_addRoller");
 extern t3Vector luno_gLunoNil_D250 __asm__("luno_gLunoNil");
 extern tAddRollerData sRollerDefaults __asm__("D_004FB628");
@@ -1752,7 +1734,6 @@ extern "C" t3Vector AddRollerFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeParticleFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_D420(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_D420(unsigned i) { if (i == 0) return 0; return refToPtr_D420(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -2077,7 +2058,6 @@ extern "C" t3Vector AddRiderPositionFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddParentFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The parent offset, built in place with its 16-byte alignment (cMoveNode::addParent's cPositionModifier copies it as
 // one quadword; see V4_DC60 below).
 struct V4_D9F8 {
@@ -2201,7 +2181,6 @@ extern "C" t3Vector AddParentFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddChildFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The child offset, built in place with its 16-byte alignment: cPositionModifier copies it as one quadword (lq on the
 // PS2, an aligned SSE load on the host, which faults on a misaligned stack slot).
 struct V4_DC60 {
@@ -2326,7 +2305,6 @@ extern "C" t3Vector AddChildFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddSplineFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cMoveNode_addSpline1_DED0(void*, void*) __asm__("cMoveNode_addSpline1");
 static inline tInstanceRecord *refToPtr_DED0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_DED0(unsigned i) { if (i == 0) return 0; return refToPtr_DED0(i); }
@@ -2407,7 +2385,6 @@ extern "C" t3Vector AddSplineFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddMultiSplineFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cMoveNode_addSpline_E0C0(void*, void*) __asm__("cMoveNode_addSpline");
 static inline tInstanceRecord *refToPtr_E0C0(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_E0C0(unsigned i) { if (i == 0) return 0; return refToPtr_E0C0(i); }
@@ -2489,7 +2466,6 @@ extern "C" t3Vector AddMultiSplineFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddUVScrollFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cMoveNode_addUVScroll_E2C0(void*, void*) __asm__("cMoveNode_addUVScroll");
 extern t3Vector luno_gLunoNil_E2C0 __asm__("luno_gLunoNil");
 // World-script data that adds a UV-scroll modifier (On Tour tAddUVScrollData; same offsets): the block below fills it.
@@ -2600,7 +2576,6 @@ extern "C" t3Vector AddUVScrollFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddTexFlipFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cMoveNode_addTexFlip_E4A8(void*, void*) __asm__("cMoveNode_addTexFlip");
 extern t3Vector luno_gLunoNil_E4A8 __asm__("luno_gLunoNil");
 extern tAddTexFlipData sTexFlipDefaults __asm__("D_004FB818");
@@ -2668,7 +2643,6 @@ extern "C" t3Vector AddTexFlipFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddBoostFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cMoveNode_addBoost_E668(void*, void*) __asm__("cMoveNode_addBoost");
 extern t3Vector luno_gLunoNil_E668 __asm__("luno_gLunoNil");
 extern tAddBoostData sAddBoostDefaults __asm__("D_004FB830");
@@ -2743,7 +2717,6 @@ extern "C" t3Vector AddBoostFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddParticleFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_E840(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_E840(unsigned i) { if (i == 0) return 0; return refToPtr_E840(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -2921,7 +2894,6 @@ extern "C" t3Vector AddParticleFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddDynamicParticleFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline char *refToPtr_EE98(unsigned i) { return (char*)(i << 2); }
 static inline char *conv_EE98(unsigned i) { if (i == 0) return 0; return refToPtr_EE98(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -3197,7 +3169,6 @@ extern "C" t3Vector AddDynamicParticleFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddRailFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cMoveNode_addRail_F1C8(void*, void*) __asm__("cMoveNode_addRail");
 extern t3Vector luno_gLunoNil_F1C8 __asm__("luno_gLunoNil");
 extern tAddRailData sRailDefaults __asm__("D_004FBA28");
@@ -3262,7 +3233,6 @@ extern "C" t3Vector AddRailFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeFloatRailFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_F390(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_F390(unsigned i) { if (i == 0) return 0; return refToPtr_F390(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -3371,7 +3341,6 @@ extern "C" t3Vector MakeFloatRailFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MakeSpringRailFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_F5E8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_F5E8(unsigned i) { if (i == 0) return 0; return refToPtr_F5E8(i); }
 extern "C" int checkActiveNode(void*, int, void*);
@@ -3482,7 +3451,6 @@ extern "C" t3Vector MakeSpringRailFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AIEventFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // World-script data that flags a world event on a rider (On Tour tAIEventData; same offsets): the block below fills
 // it.
 struct tAIEventData {
@@ -3551,7 +3519,6 @@ extern "C" luno_cLunoVar AIEventFunc(int n, luno_cLunoCArg* params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", SignalFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *look_F9A8(unsigned id) {
     if (~id == 0)
         return cWScriptMan_TheWScriptMan->Inst;
@@ -3628,7 +3595,6 @@ extern "C" t3Vector SignalFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", HideInstanceFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The parameter block (On Tour tHideInstanceData; same offsets) and its static defaults.
 struct tHideInstanceData {
     unsigned int InstId;            // 0x00 [O] tResourceID
@@ -3713,7 +3679,6 @@ extern "C" t3Vector HideInstanceFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", ShowInstanceFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *look_FD58(unsigned id) {
     if (~id == 0)
         return cWScriptMan_TheWScriptMan->Inst;
@@ -3783,7 +3748,6 @@ extern "C" t3Vector ShowInstanceFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", PlayAudioFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_FF00(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_FF00(unsigned i) { if (i == 0) return 0; return refToPtr_FF00(i); }
 extern "C" void *cAudioInterface_bxAudio_FF00(void) __asm__("cAudioInterface_bxAudio");
@@ -3865,7 +3829,6 @@ extern "C" t3Vector PlayAudioFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AttachAudioFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_00A8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_00A8(unsigned i) { if (i == 0) return 0; return refToPtr_00A8(i); }
 extern "C" void *cAudioInterface_bxAudio_00A8(void) __asm__("cAudioInterface_bxAudio");
@@ -3952,7 +3915,6 @@ extern "C" t3Vector AttachAudioFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", DetachAudioFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_0260(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_0260(unsigned i) { if (i == 0) return 0; return refToPtr_0260(i); }
 extern "C" void *cAudioInterface_bxAudio_0260(void) __asm__("cAudioInterface_bxAudio");
@@ -4039,7 +4001,6 @@ extern "C" t3Vector DetachAudioFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", ExpireFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern t3Vector luno_gLunoNil_0418 __asm__("luno_gLunoNil");
 // World-script data that expires an instance's node (On Tour tExpireData; same offsets): the block below fills it.
 struct tExpireData {
@@ -4119,7 +4080,6 @@ extern "C" t3Vector ExpireFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", LoseFocusFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern t3Vector luno_gLunoNil_05E8 __asm__("luno_gLunoNil");
 // The parameter block (On Tour tLoseFocusData; same offsets) and its static defaults.
 struct tLoseFocusData {
@@ -4189,7 +4149,6 @@ extern "C" t3Vector LoseFocusFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", TransportFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The parameter block (On Tour tTransportData; same offsets) and its static defaults.
 struct tTransportData {
     unsigned int InstId;            // 0x00 [O] tResourceID
@@ -4272,7 +4231,6 @@ extern "C" t3Vector TransportFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", SetupMissionRiderFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The parameter block (tSetupMissionRiderData, names ours, shaped as the others) and its static defaults.
 struct tSetupMissionRiderData {
     unsigned int InstId;            // 0x00 (names ours) the instance id, as the others
@@ -4355,7 +4313,6 @@ extern "C" t3Vector SetupMissionRiderFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", RailFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // World-script data of RailFunc (On Tour tRailData; same offsets): the block below fills it.
 struct tRailData {
     unsigned int SplineId;          // 0x00 [O] tResourceID
@@ -4422,7 +4379,6 @@ extern "C" luno_cLunoVar RailFunc(int n, luno_cLunoCArg* params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", NISFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern t3Vector luno_gLunoNil_0C78 __asm__("luno_gLunoNil");
 // World-script data that queues or plays an NIS (On Tour tNISData; same offsets): the block below fills it.
 struct tNISData {
@@ -4495,7 +4451,6 @@ extern "C" t3Vector NISFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", CollectPoolFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // World-script data of CollectPoolFunc (On Tour tCollectPoolData; same offsets): the block below fills it.
 struct tCollectPoolData {
     unsigned int PoolId;            // 0x00 [O]
@@ -4555,7 +4510,6 @@ extern "C" luno_cLunoVar CollectPoolFunc(int n, luno_cLunoCArg* params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", CollectInstFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern t3Vector luno_gLunoNil_0F50 __asm__("luno_gLunoNil");
 // World-script data that fills a collect pool (On Tour tCollectInstData; same offsets): the block below fills it.
 struct tCollectInstData {
@@ -4695,7 +4649,6 @@ extern "C" t3Vector CollectInstFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", CollectFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // World-script data of CollectFunc (On Tour tCollectData; same offsets): the block below fills it.
 struct tCollectData {
     unsigned int PoolId;            // 0x00 [O]
@@ -4779,7 +4732,6 @@ extern "C" void* CollectFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params)
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MissionFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // World-script data of MissionFunc (On Tour tMissionData; same offsets): the block below fills it.
 struct tMissionData {
     unsigned int MissionId;         // 0x00 [O]
@@ -4929,7 +4881,6 @@ extern "C" cLunoValue_1440 MovieFunc(int n, sBindArg_1FBE38_1440* params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", CollectCountFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_1560 __asm__("luno_gLunoNil");
@@ -4993,7 +4944,6 @@ extern "C" void* CollectCountFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* pa
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AnimFrameFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *look_1680(unsigned id) {
     if (~id == 0)
         return cWScriptMan_TheWScriptMan->Inst;
@@ -5072,7 +5022,6 @@ extern "C" luno_cLunoVar* AnimFrameFunc(luno_cLunoVar *ret, int n, luno_cLunoCAr
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AnimDirFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *look_1830(unsigned id) {
     if (~id == 0)
         return cWScriptMan_TheWScriptMan->Inst;
@@ -5163,7 +5112,6 @@ extern "C" luno_cLunoVar* AnimDirFunc(luno_cLunoVar *ret, int n, luno_cLunoCArg 
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", FrameUpdateEventFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int *luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 // World-script data that sets an instance's frame-update event (On Tour tFrameUpdateEventData; same offsets): the block
 // below fills it.
@@ -5251,7 +5199,6 @@ extern "C" luno_cLunoVar* FrameUpdateEventFunc(luno_cLunoVar *ret, int n, luno_c
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", GotoTaskFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The parameter block (On Tour tGotoTaskData; same offsets) and its static defaults.
 struct tGotoTaskData {
     unsigned int TaskId;            // 0x00 [O]
@@ -5308,7 +5255,6 @@ extern "C" void* GotoTaskFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AdvanceToTaskFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The parameter block (On Tour tAdvanceToTaskData; same offsets) and its static defaults.
 struct tAdvanceToTaskData {
     unsigned int TaskId;            // 0x00 [O]
@@ -5365,7 +5311,6 @@ extern "C" void* AdvanceToTaskFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* p
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", RiderInVolumeFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The parameter block (On Tour tRiderInVolumeData; same offsets) and its static defaults.
 struct tRiderInVolumeData {
     unsigned int InstId;            // 0x00 [O] tResourceID
@@ -5458,7 +5403,6 @@ done:
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", SetGamePathFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The parameter block (On Tour tSetGamePathData; same offsets) and its static defaults.
 struct tSetGamePathData {
     int Path;                       // 0x00 [O]
@@ -5512,7 +5456,6 @@ extern "C" luno_cLunoVar SetGamePathFunc(int n, luno_cLunoCArg* params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", SetGameModeFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SetGameModeFunc_sectionModeTable_2048[] __asm__("SetGameModeFunc_sectionModeTable");
 extern "C" void cWScriptMan_failActiveLocalMission_2048(cWScriptMan*, int)
     __asm__("cWScriptMan_failActiveLocalMission");
@@ -5596,7 +5539,6 @@ extern "C" t3Vector SetGameModeFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", SectionFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // World-script data of SectionFunc (On Tour tSectionData; same offsets): the block below fills it.
 struct tSectionData {
@@ -5717,7 +5659,6 @@ extern "C" t3Vector SectionFunc(int n, luno_cLunoCArg* params)
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", RemoveModifierFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // World-script data of RemoveModifierFunc (On Tour tRemoveModifierData; same offsets): the block below fills it.
 struct tRemoveModifierData {
     unsigned int InstId;            // 0x00 [O] tResourceID
@@ -5842,7 +5783,6 @@ extern "C" void* cParticleNode_cParticleNode1(void*, int, void*, void*, void*);
         *luno_cLunoVar_castInt(ret) = r_; \
     } while (0)
 
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int IsGamePathFunc_types_2680[2] __asm__("IsGamePathFunc_types");
 extern "C" bool isGamePath(unsigned);
 // The parameter block (On Tour tIsGamePathData; same offsets) and its static defaults.
@@ -5907,7 +5847,6 @@ extern "C" void* cParticleNode_cParticleNode1(void*, int, void*, void*, void*);
         *luno_cLunoVar_castInt(ret) = r_; \
     } while (0)
 
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int IsGameModeFunc_types_2778[2] __asm__("IsGameModeFunc_types");
 extern "C" bool isGameMode(unsigned);
 // The parameter block (On Tour tIsGameModeData; same offsets) and its static defaults.
@@ -5972,7 +5911,6 @@ extern "C" void* cParticleNode_cParticleNode1(void*, int, void*, void*, void*);
         *luno_cLunoVar_castInt(ret) = r_; \
     } while (0)
 
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int IsGameEventFunc_types_2870[2] __asm__("IsGameEventFunc_types");
 extern "C" bool isGameEvent(unsigned);
 // The parameter block (On Tour tIsGameEventData; same offsets) and its static defaults.
@@ -6018,7 +5956,6 @@ extern "C" cLunoValue* IsGameEventFunc(cLunoValue* ret, int n, luno_cLunoCArg* p
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", SetCurrentInstanceFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_2968 __asm__("luno_gLunoNil");
@@ -6083,7 +6020,6 @@ extern "C" luno_cLunoVar SetCurrentInstanceFunc(int n, luno_cLunoCArg* params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", ProcessFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // World-script data of ProcessFunc (On Tour tProcessData; same offsets): the block below fills it.
 struct tProcessData {
     unsigned int ProcessId;         // 0x00 [O]
@@ -6143,7 +6079,6 @@ extern "C" luno_cLunoVar ProcessFunc(int n, luno_cLunoCArg* params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", EndMissionFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_2BD8 __asm__("luno_gLunoNil");
@@ -6197,7 +6132,6 @@ extern "C" luno_cLunoVar EndMissionFunc(int n, luno_cLunoCArg* params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", EndProcessFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_2CE8 __asm__("luno_gLunoNil");
@@ -6251,7 +6185,6 @@ extern "C" luno_cLunoVar EndProcessFunc(int n, luno_cLunoCArg* params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", EndTaskFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_2DF0 __asm__("luno_gLunoNil");
@@ -6306,7 +6239,6 @@ extern "C" luno_cLunoVar EndTaskFunc(int n, luno_cLunoCArg* params) {
 INCLUDE_ASM("seg/seg_1FBE38", RiderActionFunc);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern int RiderActionFunc_types_2EF8[2] __asm__("RiderActionFunc_types");
@@ -6394,7 +6326,6 @@ extern "C" void* RiderActionFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* par
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", HasActiveObjectFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *look_3130(unsigned id) {
     if (~id == 0)
         return cWScriptMan_TheWScriptMan->Inst;
@@ -6471,7 +6402,6 @@ extern "C" luno_cLunoVar* HasActiveObjectFunc(luno_cLunoVar *ret, int n, luno_cL
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", RiderDistanceFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (vector length).
 /**
  * Script function (gLunoCFunctions[59]): returns how far the script's rider moves per frame.
  *
@@ -6498,7 +6428,6 @@ extern "C" void* RiderDistanceFunc(luno_cLunoVar* self) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", RiderSpeedFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (vector length).
 /**
  * Script function (gLunoCFunctions[60]): returns the script's rider's speed.
  *
@@ -6553,7 +6482,6 @@ extern "C" cLunoValue* CurrentInstanceFunc(cLunoValue* ret) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", CurrentTaskFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int* luno_cLunoVar_castIndex_3490(void*) __asm__("luno_cLunoVar_castIndex__FPv");
 extern "C" unsigned cWScriptProcess_getRunningTaskId_3490(cWScriptProcess*) __asm__("cWScriptProcess_getRunningTaskId");
 /**
@@ -6581,7 +6509,6 @@ extern "C" void* CurrentTaskFunc(luno_cLunoVar* self) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", CurrentRailFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern "C" int cRider_getMissionInt_34F8(cRider*, int) __asm__("cRider_getMissionInt");
 /**
@@ -6613,7 +6540,6 @@ extern "C" void* CurrentRailFunc(luno_cLunoVar* self) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AIRandomFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // World-script data of AIRandomFunc (On Tour tAIRandomData; same offsets): the block below fills it.
 struct tAIRandomData {
     float Lo;                       // 0x00 [O]
@@ -6674,7 +6600,6 @@ extern "C" void* AIRandomFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* params
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", CurrentTrickFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The parameter block (On Tour tCurrentTrickData; same offsets) and its static defaults.
 struct tCurrentTrickData {
     int Cmd;                        // 0x00 [O]
@@ -6731,7 +6656,6 @@ extern "C" void* CurrentTrickFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* pa
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", RiderMetricFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
@@ -6823,7 +6747,6 @@ extern "C" void* RiderMetricFunc(luno_cLunoVar* self, int n, luno_cLunoCArg* par
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", Crowd3dFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int TheCrowdMan3d_39F0 __asm__("TheCrowdMan3d");
 extern "C" void func_00343C60_39F0(int, int) __asm__("func_00343C60");
 extern "C" void cCrowdMan3d_removeMember_39F0(int, int) __asm__("cCrowdMan3d_removeMember");
@@ -6904,7 +6827,6 @@ extern "C" t3Vector Crowd3dFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", Crowd2dFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // World-script data of Crowd2dFunc (On Tour tCrowd2dData; same offsets): the block below fills it.
 struct tCrowd2dData {
     unsigned int InstId;            // 0x00 [O] tResourceID
@@ -7084,7 +7006,6 @@ extern "C" bool isGameEvent(unsigned i) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", RiderIsHumanFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 static inline bool isIdle_3EC8(int slot) {
     if (slot != -1) {
@@ -7119,7 +7040,6 @@ extern "C" void* RiderIsHumanFunc(luno_cLunoVar* self) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", RiderInTunnelFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern t3Vector luno_gLunoNil_3F80 __asm__("luno_gLunoNil");
 /**
  * Script function (gLunoCFunctions[74]): marks the script's rider as being in a tunnel.
@@ -7144,7 +7064,6 @@ extern "C" t3Vector RiderInTunnelFunc(void) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", UpdateDisplayPointsFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // World-script data of UpdateDisplayPointsFunc (On Tour tUpdateDisplayPointsData; same offsets): the block below fills
 // it.
 struct tUpdateDisplayPointsData {
@@ -7204,7 +7123,6 @@ extern "C" luno_cLunoVar UpdateDisplayPointsFunc(int n, luno_cLunoCArg* params) 
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", UpdateDisplayCountFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // World-script data of UpdateDisplayCountFunc (On Tour tUpdateDisplayCountData; same offsets): the block below fills
 // it.
 struct tUpdateDisplayCountData {
@@ -7264,7 +7182,6 @@ extern "C" luno_cLunoVar UpdateDisplayCountFunc(int n, luno_cLunoCArg* params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", UpdateDisplayTicksFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // World-script data of UpdateDisplayTicksFunc (On Tour tUpdateDisplayTicksData; same offsets): the block below fills
 // it.
 struct tUpdateDisplayTicksData {
@@ -7345,7 +7262,6 @@ int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 
 static inline tInstanceRecord *refToPtr_1FBE38(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *refToObj_1FBE38(unsigned i) { if (i == 0) return 0; return refToPtr_1FBE38(i); }
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The parameter block (On Tour tUpdateDisplayHeightData; same offsets) and its static defaults.
 struct tUpdateDisplayHeightData {
     unsigned int InstId;            // 0x00 [O] tResourceID
@@ -7425,7 +7341,6 @@ extern "C" cLunoValue UpdateDisplayHeightFunc(int n, luno_cLunoCArg* params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", PassthroughGateFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_44A8 __asm__("luno_gLunoNil");
@@ -7604,7 +7519,6 @@ extern "C" t3Vector UpdateDisplayTrickFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddFadeFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 float cMoveNode_addFade(void*, void*) __asm__("cMoveNode_addFade__FPvT0");
 extern t3Vector luno_gLunoNil_4980 __asm__("luno_gLunoNil");
 extern tAddFadeData sFadeDefaults __asm__("D_004FBD10");
@@ -7669,7 +7583,6 @@ extern "C" t3Vector AddFadeFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", ReplayFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_4B38 __asm__("luno_gLunoNil");
@@ -7723,7 +7636,6 @@ extern "C" luno_cLunoVar ReplayFunc(int n, luno_cLunoCArg* params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", RiderHeightFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MEM_copy(void*, void*, int);
 extern unsigned D_5828_4C50 __asm__("D_004A5828");
 extern WScriptNullType D_582C_4C50 __asm__("D_004A582C");
@@ -7803,7 +7715,6 @@ extern "C" void* RiderHeightFunc(luno_cLunoVar* self, int n, luno_cLunoCArg *par
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddDebounceFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cMoveNode_addDebounce_4E38(void*, void*) __asm__("cMoveNode_addDebounce");
 extern t3Vector luno_gLunoNil_4E38 __asm__("luno_gLunoNil");
 extern tAddDebounceData sAddDebounceDefaults __asm__("D_004FBD20");
@@ -7868,7 +7779,6 @@ extern "C" t3Vector AddDebounceFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", CameraFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // World-script data of CameraFunc (On Tour tCameraData; same offsets): the block below fills it.
 struct tCameraData {
     int Cmd;                        // 0x00 [O]
@@ -8069,7 +7979,6 @@ extern "C" cLunoValue CameraShakeFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddMagnetFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // World-script data that makes a node a magnet (On Tour tAddMagnetData; same offsets): the block below fills it.
 struct tAddMagnetData {
     unsigned int InstId;            // 0x00 [O] tResourceID
@@ -8153,7 +8062,6 @@ extern "C" t3Vector AddMagnetFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", LightningFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void DoLightningFlash_5660(float) __asm__("DoLightningFlash");
 extern t3Vector luno_gLunoNil_5660 __asm__("luno_gLunoNil");
 // The parameter block (On Tour tLightningData; same offsets) and its static defaults.
@@ -8215,7 +8123,6 @@ extern "C" t3Vector LightningFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddHaloFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern t3Vector luno_gLunoNil_57C0 __asm__("luno_gLunoNil");
 extern tAddHaloData sHaloDefaults __asm__("D_004FBD68");
 extern int D_5854_57C0 __asm__("D_004A5854");
@@ -8291,7 +8198,6 @@ extern "C" t3Vector AddHaloFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MiniAvalancheFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern cLunoValue luno_gLunoNil;
 extern "C" void MEM_copy(void*, void*, int);
@@ -8415,7 +8321,6 @@ extern "C" cLunoValue MiniAvalancheFunc(int n, luno_cLunoCArg* params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", TriggerMiniAvalancheFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MEM_copy(void*, void*, int);
 int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
 extern luno_cLunoVar luno_gLunoNil_5C88 __asm__("luno_gLunoNil");
@@ -8472,7 +8377,6 @@ extern "C" luno_cLunoVar TriggerMiniAvalancheFunc(int n, luno_cLunoCArg* params)
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", AddAvaSplineFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *refToPtr_5D90(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_5D90(unsigned i) { if (i == 0) return 0; return refToPtr_5D90(i); }
 extern "C" void cMoveNode_addAvaSpline_5D90(void*, void*) __asm__("cMoveNode_addAvaSpline");
@@ -8551,7 +8455,6 @@ extern "C" t3Vector AddAvaSplineFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", SetAvalancheEmitterDataFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern t3Vector luno_gLunoNil_5F40 __asm__("luno_gLunoNil");
 // The block is laid out as AddParticleFunc's tAddParticleData (the particle data, then the instance at 0xD8) and gets
 // the same defaults; On Tour's SetAvalancheEmitterDataFunc is an empty stub, so its own type name is unknown.
@@ -8691,8 +8594,6 @@ int* luno_cLunoVar_castInt(void*) __asm__("luno_cLunoVar_castInt__FPv");
         *luno_cLunoVar_castInt(ret) = r_; \
     } while (0)
 
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 extern int IsIconEnabledFunc_types_61B0[2] __asm__("IsIconEnabledFunc_types");
 // The parameter block (On Tour tIsIconEnabledData; same offsets) and its static defaults.
 struct tIsIconEnabledData {
@@ -8766,7 +8667,6 @@ extern "C" cLunoValue* IsIconEnabledFunc(cLunoValue* ret, int n, luno_cLunoCArg 
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MessageCenterFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // World-script data of MessageCenterFunc (On Tour tMessageCenterData; same offsets): the block below fills it.
 struct tMessageCenterData {
     unsigned int TitleId;           // 0x00 [O]
@@ -8831,7 +8731,6 @@ extern "C" luno_cLunoVar MessageCenterFunc(int n, luno_cLunoCArg* params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", DangerStartFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern t3Vector luno_gLunoNil_6438 __asm__("luno_gLunoNil");
 // World-script data that starts a danger zone (On Tour tDangerStartData; same offsets): the block below fills it.
 struct tDangerStartData {
@@ -8911,7 +8810,6 @@ extern "C" t3Vector DangerStartFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", DangerEndFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *look_65E8(unsigned id) {
     if (~id == 0)
         return cWScriptMan_TheWScriptMan->Inst;
@@ -8979,7 +8877,6 @@ extern "C" t3Vector DangerEndFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", EnableDangerZoneFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline tInstanceRecord *look_6770(unsigned id) {
     if (~id == 0)
         return cWScriptMan_TheWScriptMan->Inst;
@@ -9066,7 +8963,6 @@ extern "C" t3Vector EnableDangerZoneFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", DisableDangerZoneFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern t3Vector luno_gLunoNil_6908 __asm__("luno_gLunoNil");
 // The parameter block (On Tour tDisableDangerZoneData; same offsets) and its static defaults.
 struct tDisableDangerZoneData {
@@ -9134,7 +9030,6 @@ extern "C" t3Vector DisableDangerZoneFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MultiParticleFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // World-script data that adds a multi-particle effect (On Tour tMultiParticleData; same offsets): the block below
 // fills it.
 struct tMultiParticleData {
@@ -9359,7 +9254,6 @@ extern "C" t3Vector MultiParticleFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", MultiParticleInstFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void *cMultiParticleMan_TheMultiParticleMan_6CB0 __asm__("cMultiParticleMan_TheMultiParticleMan");
 void cMultiParticleMan_addInst(void*, int, int) __asm__("cMultiParticleMan_addInst__FPvii");
 void cMultiParticleMan_remInst(void*, int, int) __asm__("cMultiParticleMan_remInst__FPvii");
@@ -9445,7 +9339,6 @@ extern "C" t3Vector MultiParticleInstFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", CheckGateFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cWScriptMan_checkGate_6E68(cWScriptMan*, int, int, int) __asm__("cWScriptMan_checkGate");
 extern "C" void *cAudioInterface_bxAudio_6E68() __asm__("cAudioInterface_bxAudio");
 extern "C" void cSSXAudio_WorldSound_6E68(void*, void*, int) __asm__("cSSXAudio_WorldSound");
@@ -9534,7 +9427,6 @@ extern "C" luno_cLunoVar* CheckGateFunc(luno_cLunoVar *ret, int n, luno_cLunoCAr
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", ShowMessageIconFunc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // World-script data of ShowMessageIconFunc (On Tour tShowMessageIconData; same offsets): the block below fills it.
 struct tShowMessageIconData {
     unsigned int TitleId;           // 0x00 [O]
@@ -9631,7 +9523,6 @@ cWScriptMission::~cWScriptMission()
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_processStart);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 float cRider_flagEventMissionStart_71F0(void*) __asm__("cRider_flagEventMissionStart__FPv");
 /**
  * Starts a mission: shows HUD effect 0x1A for one second on the manager's rider (cRider_flagEventMissionStart), then
@@ -9647,7 +9538,6 @@ void cWScriptMission::processStart()
 //100%
 INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_processComplete);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cWScriptMan_isProcessActive_7240(void*, void*) __asm__("cWScriptMan_isProcessActive__FPvT0");
 extern "C" void *cAudioInterface_bxAudio_7240(void) __asm__("cAudioInterface_bxAudio");
 extern "C" void cSSXAudio_BigChallengeComplete_7240(void*) __asm__("cSSXAudio_BigChallengeComplete");

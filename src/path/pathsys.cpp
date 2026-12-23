@@ -460,7 +460,6 @@ extern "C" void* func_0026BAA8(void* self, ...)
 //100%
 INCLUDE_ASM("path/pathsys", func_0026BAE8);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // A 16-byte vector global constructed from four floats.
 struct sV4_BAE8 {
     float x, y, z, w;

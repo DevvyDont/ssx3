@@ -123,7 +123,6 @@ int saveRec_getStoredSize(int size, int *out) {
 //100%
 INCLUDE_ASM("seg/seg_2FDDC8", DirtyDnas_loadModule);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char str_reloctable[];
 extern char str_DirtyDnasRelInit[];
@@ -261,7 +260,6 @@ int DirtyDnas_exit(void) {
 //100%
 INCLUDE_ASM("seg/seg_2FDDC8", DirtyDnas_run);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void (*DirtyDnas_relInitEntry[])(int, int);
 extern int (*DirtyDnas_relUpdtEntry_a[])(int) __asm__("DirtyDnas_relUpdtEntry");
@@ -378,7 +376,6 @@ unsigned elfModule_getSectionBase(struct sElfModule* elfModule, unsigned n) {
 //100%
 INCLUDE_ASM("seg/seg_2FDDC8", elfModule_applyRelSection);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // (prototype from their definition at line 207)
 struct sShdr* elfModule_findSection_D2F8(struct sElfModule* p, char* name) __asm__("elfModule_findSection");
@@ -459,7 +456,6 @@ void elfModule_applyRelSection(struct sElfModule* elfModule, char* targetName, c
 //100%
 INCLUDE_ASM("seg/seg_2FDDC8", elfModule_open);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // (prototype from their definition at line 207)
 struct sShdr* elfModule_findSection_D558(struct sElfModule* p, char* name) __asm__("elfModule_findSection");
@@ -572,7 +568,6 @@ int elfModule_getSymbolAddress(struct sElfModule* elfModule, int idx, char* dst)
 //100%
 INCLUDE_ASM("seg/seg_2FDDC8", elfModule_findSymbol);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int strcmp(const char*, const char*);
 extern unsigned elfModule_getSectionBase_D758(struct sElfModule* p, unsigned n) __asm__("elfModule_getSectionBase");

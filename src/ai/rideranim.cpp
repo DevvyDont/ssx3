@@ -171,7 +171,6 @@ void cRiderAnim::updateRule(cAnimSequencer* x, cAnimSequence* anim, float dt)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_expireRule);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" tAIAnimPlayAttr* cAIAnimEventMap_getAnimPlayAttr(int id);
 extern "C" int cRiderAnim_onExpireNOP_3918(void* self, void* ev, void* data) __asm__("cRiderAnim_onExpireNOP");
@@ -527,7 +526,6 @@ bool cRiderAnim::updateIntoCycle(void* x, cAnimSequence* anim, int intoAnim, flo
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_CRUISE3);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cRiderAnim_update3Cycle_4110(void*, void*, int*, int, int, float, float, int)
     __asm__("cRiderAnim_update3Cycle");
 
@@ -608,8 +606,6 @@ int cRiderAnim::onUpdateASYNC_CRUISE5(void* x, int* anim, float dt)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_RAIL);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Update rule 5 of cRiderAnim_updateRule: a three-way rail blend.
  *
@@ -659,8 +655,6 @@ bool cRiderAnim::onUpdateASYNC_RAIL(void* sequencer, cAnimSequence* sequence, fl
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_BRAKE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Update rule 6 of cRiderAnim_updateRule: a three-way brake blend.
  *
@@ -689,7 +683,6 @@ bool cRiderAnim::onUpdateASYNC_BRAKE(void* sequencer, cAnimSequence* sequence, f
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_UBERGRIND);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cRiderAnim_updatePosNegSlider_42E0(void *, void *, int *, int, int, float, float) __asm__("cRiderAnim_updatePosNegSlider");
 
 /**
@@ -811,7 +804,6 @@ bool cRiderAnim::onUpdateASYNC_AIR_ADJ(void* x, cAnimSequence* anim, float dt)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_AIR_CYC);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cRiderAnim_updateIntoCycle_45B8(int, int, int, int, float, int) __asm__("cRiderAnim_updateIntoCycle");
 
 /**
@@ -857,7 +849,6 @@ bool cRiderAnim::onUpdateASYNC_GATEROCK(void* x, cAnimSequence* anim, float dt)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateASYNC_HANDPLANT);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cRiderAnim_updatePosNegSlider_4660(void *, void *, int *, int, int, float, float) __asm__("cRiderAnim_updatePosNegSlider");
 
 /**
@@ -998,7 +989,6 @@ bool cRiderAnim::onUpdateASYNC_BP_PIVOT(void* x, cAnimSequence* anim, float dt)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateFWD);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cAnimSequence_updateSubAnim_48C0(void*, int, float) __asm__("cAnimSequence_updateSubAnim");
 /**
  * Update rule 0 of cRiderAnim_updateRule: advances the animation.
@@ -1032,7 +1022,6 @@ bool cRiderAnim::onUpdateFWD(void* x, void* anim, float dt)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateHOLD_LAST);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cAnimSequence_updateSubAnim_4940(void*, int, float) __asm__("cAnimSequence_updateSubAnim");
 /**
  * Update rule 1 of cRiderAnim_updateRule: advances the animation (the same code as cRiderAnim_onUpdateFWD).
@@ -1065,7 +1054,6 @@ bool cRiderAnim::onUpdateHOLD_LAST(void* x, void* anim, float dt)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onUpdateCYCLE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cAnimSequence_updateSubAnim_49C0(void*, int, float) __asm__("cAnimSequence_updateSubAnim");
 /**
  * Update rule 2 of cRiderAnim_updateRule: advances the animation (the same code as cRiderAnim_onUpdateFWD).
@@ -1098,8 +1086,6 @@ bool cRiderAnim::onUpdateCYCLE(void* x, void* anim, float dt)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireINTO_AIR);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Expire rule 1 of cRiderAnim_expireRule: plays animation 287 into the sequencer (cRiderAnimBase_playInto).
  *
@@ -1116,7 +1102,6 @@ int cRiderAnim::onExpireINTO_AIR(cAnimSequencer* sequencer, cAnimSequence* seque
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireINTO_SPIN_CYC);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int cRiderAnimBase_playInto_4A60(void*, void*, int*, int) __asm__("cRiderAnimBase_playInto");
 
@@ -1160,7 +1145,6 @@ int cRiderAnim::onExpireINTO_SPIN_CYC(void* sequencer, int* sequence)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireBLENDTO_AIR);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cRiderAnimBase_playBlendIn_4B48(void*, int, int, int) __asm__("cRiderAnimBase_playBlendIn");
 
 /**
@@ -1185,8 +1169,6 @@ int cRiderAnim::onExpireBLENDTO_AIR(int sequencer, int sequence)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireINTO_CRUISE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Expire rule 3 of cRiderAnim_expireRule: plays animation 5 into the sequencer (cRiderAnimBase_playInto).
  *
@@ -1203,8 +1185,6 @@ int cRiderAnim::onExpireINTO_CRUISE(cAnimSequencer* sequencer, cAnimSequence* se
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireINTO_FL_STAND);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Expire rule 7 of cRiderAnim_expireRule: plays animation 3 into the sequencer (cRiderAnimBase_playInto).
  *
@@ -1221,8 +1201,6 @@ int cRiderAnim::onExpireINTO_FL_STAND(cAnimSequencer* sequencer, cAnimSequence* 
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireINTO_RSFS);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Expire rule 8 of cRiderAnim_expireRule: plays animation 19 into the sequencer (cRiderAnimBase_playInto).
  *
@@ -1239,7 +1217,6 @@ int cRiderAnim::onExpireINTO_RSFS(cAnimSequencer* sequencer, cAnimSequence* sequ
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireINTO_PRESS);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cRiderAnimBase_playBlendIn_4BD8(void *, int, int, int) __asm__("cRiderAnimBase_playBlendIn");
 
 /**
@@ -1264,8 +1241,6 @@ int cRiderAnim::onExpireINTO_PRESS(int sequencer, int sequence)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireBLENDTO_CRUISE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Expire rule 4 of cRiderAnim_expireRule: blends into animation 5 (cRiderAnimBase_playBlendIn).
  *
@@ -1282,8 +1257,6 @@ int cRiderAnim::onExpireBLENDTO_CRUISE(cAnimSequencer* sequencer, cAnimSequence*
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireBLENDTO_RAIL);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Expire rule 6 of cRiderAnim_expireRule: blends into a rail animation.
  *
@@ -1315,8 +1288,6 @@ int cRiderAnim::onExpireBLENDTO_RAIL(cAnimSequencer* sequencer, cAnimSequence* s
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_onExpireBLENDTO_GEAR_CYC);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Expire rule 10 of cRiderAnim_expireRule: blends into animation 434 (cRiderAnimBase_playBlendIn).
  *
@@ -1350,7 +1321,6 @@ extern "C" int cRiderAnim_onExpireNOP(int riderAnim, void* sequencer, void* sequ
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_triggerAnimSound);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cSSXAudio_PlayAniTag_4CC8(int, cRider *, int) __asm__("cSSXAudio_PlayAniTag");
 extern int gSSXAudio_4CC8 __asm__("gSSXAudio");
 
@@ -1375,7 +1345,6 @@ void cRiderAnim::triggerAnimSound(int soundId)
 //100%
 INCLUDE_ASM("ai/rideranim", cRiderAnim_mapAIDToGAD);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cAIAnimEventMap_mapAIDToGAD_4CF8(int, int, int) __asm__("cAIAnimEventMap_mapAIDToGAD");
 extern int cRiderAnimBase_AIAnimEventMap;
 

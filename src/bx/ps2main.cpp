@@ -140,7 +140,6 @@ int main_impl(int argc, char** argv)
 //100%
 INCLUDE_ASM("bx/ps2main", shutdownAndLoadExec);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void sceCdMmode(int);
 extern "C" void sceCdInit(int);
 extern "C" void sceSifExitCmd(void);

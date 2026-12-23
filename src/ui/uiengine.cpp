@@ -210,7 +210,6 @@ void* cUIEngine::addScreenByHashName(cUIState* owner, unsigned int hash, void* s
 //100%
 INCLUDE_ASM("ui/uiengine", cUIEngine_render2D);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sUIRS_7DF8 {
     unsigned int f0_0 : 2;
     unsigned int f0_2 : 2;
@@ -573,7 +572,6 @@ void cUIFontInterface::purgeFonts()
 //100%
 INCLUDE_ASM("ui/uiengine", cUIFontInterface_addFontEntry);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cUIFontInterface::addFontEntry (On Tour): fill font slot `index` (cUIFontEntry::setFileName then
 // setHashName, both inline here) and bump the font count.
 
@@ -1496,7 +1494,6 @@ void cUIListBox::updateLocale()
 //100%
 INCLUDE_ASM("ui/uiengine", cUIListBox_render2D);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" float cFont_textExtent1(void* font, int str, void* out, int flags, float sx, float sy);
 extern "C" void cUIThing_applyPivot(void* self, void* pos, void* size);
 extern "C" void cFont_text1(void* font, float x, float y, int str);

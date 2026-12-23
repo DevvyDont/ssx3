@@ -122,11 +122,6 @@ void cOVState_PROFILE::displayOff()
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_displayOn);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
-
-
-
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" int sprintf(char* buf, const char* fmt, ...);

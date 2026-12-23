@@ -33,7 +33,6 @@ extern "C" void* func_003150B8(void* self, ...)
 //100%
 INCLUDE_ASM("animation/gameanimmap", func_003150F8);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern float cfm_sav_Render_Halo_SUN_kSunColour_25[4];
 extern float cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_25[4];
@@ -548,7 +547,6 @@ void func_00315A00(void* self)
 //100%
 INCLUDE_ASM("animation/gameanimmap", func_00315A20);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern float cfm_sav_Physics_BoardPress_kBPEasyBalanceRate[8];
 extern float cfm_sav_Physics_BoardPress_kBPHardBalanceRate[8];

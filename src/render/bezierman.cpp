@@ -784,7 +784,6 @@ void cPS2BezierMan::DrawPatches()
 //100%
 INCLUDE_ASM("render/bezierman", drawPatchGridLines);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sV4_C590 {
     float x, y, z, w;

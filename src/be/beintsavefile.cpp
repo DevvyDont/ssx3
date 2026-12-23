@@ -343,7 +343,6 @@ bool cBESaveInterface::loadSaveGame(char* buf)
 //100%
 INCLUDE_ASM("be/beintsavefile", cBESaveInterface_loadSaveProfile);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 cBEInterface* cBEStatInterface_getThis_2DE0() __asm__("cBEStatInterface_getThis");
 cBEInterface* cBEBAGTInterface_getThis_2DE0() __asm__("cBEBAGTInterface_getThis__Fv");

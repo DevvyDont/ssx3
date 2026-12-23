@@ -381,9 +381,6 @@ cExecutionMan::cExecutionMan()
 //100%
 INCLUDE_ASM("bx/appman", cExecutionMan_halt);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
-
 /**
  * Installs a halt callback and its data, then calls the execution manager's virtual slot 13 (vtable +0x68).
  *

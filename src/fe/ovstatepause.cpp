@@ -986,7 +986,6 @@ void cOVState_PAUSE_ONLINE_ERROR::displayPingReceived()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_doContinueCancel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cGame_exit(void* game, int a);
 extern "C" void cAI_finishRemotePlayer(void* p);
 // cUIStateStack_pop returns its last list node in $v0; the unit declares it void.
@@ -2168,7 +2167,6 @@ void cOVState_CHALLENGE_PREEVENT::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_CHALLENGE_PREEVENT_onGainTransition);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getCharacterID(int idx);
 extern "C" int cBENewRaceInterface_getLocationID(void* iface);
 extern "C" int cBENewRaceInterface_getRival(void* iface);
@@ -2444,7 +2442,6 @@ cOVState_SAVEREPLAY::cOVState_SAVEREPLAY(cUIEngine* engine, tOVStateEnum ovState
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_onCreateScreen);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -3637,7 +3634,6 @@ void cOVState_REWARDS::checkRewardList(unsigned short* pText, int index)
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_REWARDS_updateMenu);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
 struct sName_1FFD08 {

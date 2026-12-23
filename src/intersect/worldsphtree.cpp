@@ -4082,7 +4082,6 @@ extern "C" void nash_privy_QueryHelper_helpX7(char* flag, SplineCallback* vctx, 
 //100%
 INCLUDE_ASM("intersect/worldsphtree", func_003400D8);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // A 16-byte vector global constructed from four floats.
 struct sV4_3400D8 {
     float x, y, z, w;

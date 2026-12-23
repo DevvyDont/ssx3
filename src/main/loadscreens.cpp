@@ -197,7 +197,6 @@ void cBackgroundMan::renderImage()
 //100%
 INCLUDE_ASM("main/loadscreens", cDebugMenuScreen_cDebugMenuScreen);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char str_mc0[];
 extern int EnableOnline;
@@ -358,7 +357,6 @@ cDebugMenuScreen::cDebugMenuScreen()
 //100%
 INCLUDE_ASM("main/loadscreens", cDebugMenuScreen_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int cBENewRaceInterface_bIsBamLocation;
 

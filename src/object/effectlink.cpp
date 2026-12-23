@@ -937,7 +937,6 @@ cFlexBridgeNode::cFlexBridgeNode(int bucket, cBxReplayFrame* stream) : cInstance
 //100%
 INCLUDE_ASM("object/effectlink", _$_15cFlexBridgeNode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void cMemMan_free(void* ptr);
 extern "C" void* cObjectInterface_getNash();
 extern "C" void _$_7cSpring(void* self, int flags);

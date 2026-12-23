@@ -515,7 +515,6 @@ RCMP_AV_SUBTITLE* RCMP_AV_PLAYER::GetSubtitle()
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_IsTimeForDecode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" unsigned int RCMP_AV_PLAYER_SyncedAudioTime(RCMP_AV_PLAYER* self);
 
@@ -995,7 +994,6 @@ int RCMP_AV_AUDIO::StartSound()
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_AUDIO_SetVol);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int SNDSTRM_setVolume(int, int);
 
 
@@ -1186,7 +1184,6 @@ RCMP_AV_SUBTITLE* RCMP_AV_SUBTITLE_ARRAY::GetSubtitle(unsigned int i)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_SUBTITLE_ARRAY_FindSubtitle);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 /**
  * Finds the subtitle shown at a frame: the last entry whose frame number is below it.
@@ -1294,7 +1291,6 @@ extern "C" int MyStrCmpi(const char* lhs, const char* rhs)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2AEDC0", FindJust);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The keyword table and its values, copied into locals by value (as an initialised local array would be).
 struct sJustifyNames { const char* e[5]; };
 struct sJustifyValues { unsigned int e[5]; };
@@ -2982,7 +2978,6 @@ extern "C" void picture_header(void)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", slice_header);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned char D_0044C2D8[];
 extern int D_005094F8_B1878[] __asm__("D_005094F8");
 
@@ -3036,7 +3031,6 @@ extern "C" int slice_header(void)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", extension_and_user_data);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" unsigned int Show_Bits(int a0);
 extern "C" unsigned int Get_Bits_u(int n) __asm__("Get_Bits");
@@ -3272,7 +3266,6 @@ extern "C" void quant_matrix_extension(void)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", sequence_scalable_extension);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // mpeg2decode global.h: the sequence scalable extension's plain int globals
 extern int layer_id __asm__("D_005095DC");
 extern int lower_layer_prediction_horizontal_size __asm__("D_005095E0");

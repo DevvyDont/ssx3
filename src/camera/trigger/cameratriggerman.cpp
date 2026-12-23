@@ -69,7 +69,6 @@ void cCameraTriggerMan::loadTriggersIfNotStreaming()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_reset);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void operator_delete(int*);
 extern "C" void cCameraTriggerList_reset(void* self);
 
@@ -153,7 +152,6 @@ extern "C" void cCameraTriggerMan_reset_impl(void* vvself)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_purge);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void operator_delete(int*);
 
 struct sCtCell_P {

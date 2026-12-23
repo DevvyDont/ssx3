@@ -275,7 +275,6 @@ bool cPlaybackMan::isLoaded(int fileId)
 //100%
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_load);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 
@@ -1228,7 +1227,6 @@ void cReplay::saveFrame1(cReplayFrame* out, tReplayFrameType* src)
 //100%
 INCLUDE_ASM("replay/playbackman", cReplay_saveFrame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sPbTime {
     int v[6];
 };

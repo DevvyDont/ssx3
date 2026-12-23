@@ -356,7 +356,6 @@ done:
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cBoardWakeFX_render);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char* GrMan_boardwakefx __asm__("GrMan");
 extern int cRenderToggles_m_DisableBoardWake;
 
@@ -5175,7 +5174,6 @@ void cTransitionObj::InitializeBuffers()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionObj_operator_new);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sWakePoolEntry {
     char data[0x64];
 };

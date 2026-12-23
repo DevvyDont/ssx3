@@ -313,7 +313,6 @@ int cStreamInstance::GetRequestStatus(int requestStatus, int* out)
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamInstance_GetTime);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cStreamInstance_GetTime_sStatus {
     int state;
     int a;
@@ -459,7 +458,6 @@ void cStreamInstance::ReleaseHold()
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamInstance_GetCurrActiveSampleHandle);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cStreamInstance_GetStatus returns the status (the unit declares it void); the int return keeps $2 free as the target has it.
 int cStreamInstance_GetStatus_st(void* self, int* out) __asm__("cStreamInstance_GetStatus");
 
@@ -503,7 +501,6 @@ void cStreamInstance::ReleaseHold1(int requestHandle)
 //100%
 INCLUDE_ASM("sound/streamsys", cStreamInstance_GetRequestLength);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cStreamInstance_GetRequestLength_sStatus {
     int state;
     int a;

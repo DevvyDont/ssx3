@@ -775,7 +775,6 @@ void cGFTrackStartState::update()
 //100%
 INCLUDE_ASM("main/gamestate", cGFTrackStartState_loseFocus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cWScriptMan_purgeMissions(void* a);
 extern "C" void cWScriptMan_setupMissions(void* a);
 extern "C" void cReplay_reset(void* p);
@@ -1701,7 +1700,6 @@ void cGFTransportWaitState::readFromReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("main/gamestate", cGFPreEventState_gainFocus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cBE_setState(int state);
 extern "C" void cCutSceneTransitionMan_ForceToRegularMode(void* p);
 extern "C" void cOVStateManager_gotoOverlay(int mode);

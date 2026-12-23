@@ -904,7 +904,6 @@ int cMonitor::MONITOR_GetFreeInstance(int n)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMonitor_MONITOR_Create);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /**
  * Starts a timed monitor callback: claims a free cMonitorInstance and fills it; returns its index or -1.
@@ -2854,7 +2853,6 @@ int cSpeechInstance::StartNextSpeech(int channel)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_LoadEventFile);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char str_pct_spct_s_c[];
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
@@ -2954,7 +2952,6 @@ bool cSpeechInstance::LoadEventFile(int isHeaders, char* name, int instIndex, in
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_ReadConfig);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void __10FileParserPCci(void* parser, void* src, int n);
 extern "C" void _$_10FileParser(void* parser, int flags);
@@ -3146,7 +3143,6 @@ extern "C" int SPCH_GetBankLanguage(const char* name)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_PlayEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // A bank list (cSpeechInstance::cSpeechInstance ctor / cSpeechInstance::~cSpeechInstance dtor): its voices and up to 500 loaded streams.
 extern char str_pct_spct_s_c[];
@@ -3769,8 +3765,6 @@ void cSpeechSys::PurgeInstance(int i)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSpeechSys_IsPlaying);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Returns cStreamSys cStreamSys_STREAM_Playing for speech instance i's stream (through cSpeechInstance_IsPlaying), or 0
  * without an instance.
@@ -3825,7 +3819,6 @@ int cSpeechSys::ReleaseHoldCallback(cMonitorInstance* msg)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cSpeechSys_ApplyVolumeCallback);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cStreamSys_STREAM_GetCurrActiveSampleHandle(void* self, int i);
 extern "C" void cStreamSys_STREAM_SetVolControl(void* self, int i, float* val);
 extern "C" int cSpeechSys_ReleaseHoldCallback_pp(void* self, void* msg) __asm__("cSpeechSys_ReleaseHoldCallback");
@@ -4133,7 +4126,6 @@ int cSpeechSys::StartNextSpeech(int channel)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_OpenStream);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cStreamSys_STREAM_CreateInstance1(void* self, int idx, int heap, char* mem, int size, int n, int m);
 extern "C" int cStreamSys_STREAM_GetHandle(void* self, int idx);
 
@@ -4869,9 +4861,6 @@ void cSongInstance::GetRequestStatus(void* requestStatus)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_GetPlayPosition);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
-
 /**
  * Returns the song's play position in ms: the current request's position while it plays (kSNDREQUEST_Playing), else 0.
  *
@@ -6217,8 +6206,6 @@ char* cMusicSys::GetSongAlbum(int i)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_SelectActiveSong);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Resets mCurrentSongNum to -1 and advances to the next active song n + 1 times (NextActiveSong, unfiltered).
  *

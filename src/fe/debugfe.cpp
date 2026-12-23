@@ -265,7 +265,6 @@ void cDebugMenuScreen::setGamePath(int idx)
 //100%
 INCLUDE_ASM("fe/debugfe", connectDebugDirectLink);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cCommSystem_openDSockChannel(void* comm, const char* addr, int port, int host);
 extern "C" void cCommSystem_netConnLocalAddr(void* comm, int* info);
@@ -1434,7 +1433,6 @@ void cDebugLobbyScreen::abortChallenge()
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_draw);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern char str_Connecting_to_network[];
 extern char str_Connecting_to_lobby[];
@@ -1751,7 +1749,6 @@ void cHeartBeat::update()
 //100%
 INCLUDE_ASM("fe/debugfe", cHeartBeat_draw);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void* G2D;
 extern "C" void c2DRender_drawRect4(void* self, float* p0, float* p1, float* col, float z);
 
@@ -2158,7 +2155,6 @@ bool cDebugFE::render()
 //100%
 INCLUDE_ASM("fe/debugfe", cFEInput_getState);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 bool cInput_getState(cInput*, int) __asm__("cInput_getState__FPvi");
 

@@ -160,7 +160,6 @@ void cReplay::applyBucket(int bucket)
 //100%
 INCLUDE_ASM("replay/replay", cReplay_restoreObject);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 class cStreamRB;
 extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
@@ -631,7 +630,6 @@ extern "C" sReplayNode* cReplayFrameList_remTail(sReplayList* list)
 //100%
 INCLUDE_ASM("replay/replay", cReplayFrameList_findFrame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sReplayFrame {
     char pad[0x14];
     sReplayFrame* next;

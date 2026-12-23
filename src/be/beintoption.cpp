@@ -105,7 +105,6 @@ void cBEOptionInterface::revert()
 //100%
 INCLUDE_ASM("be/beintoption", cBEOptionInterface_defaultSound);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The option block as the static cBEOptionInterface::mOption (this unit's submit / discard copy it as raw words).
 extern tBEOptionDB cBEOptionInterface_mOptionDB[] __asm__("cBEOptionInterface_mOption");
 
@@ -171,7 +170,6 @@ void cBEOptionInterface::defaultGame()
 //100%
 INCLUDE_ASM("be/beintoption", cBEOptionInterface_defaultHUD);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /**
  * Resets the HUD option (bits 30-31 of the first option word) to 0 and submits (vtable slot 1, cBEOptionInterface_submit).
  */

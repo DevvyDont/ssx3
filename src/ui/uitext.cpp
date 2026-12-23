@@ -196,7 +196,6 @@ void cUIText::deleteText()
 //100%
 INCLUDE_ASM("ui/uitext", cUIText_getNumTextLines);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned short gUSTRBackSlash;
 /**
@@ -399,7 +398,6 @@ void cUIText::setUnicodeString(const unsigned short* str)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ui/uitext", cUIText_setUnicodeStringPrivate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int USTR_length(unsigned short* s);
 extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
 extern "C" void cUIText_deleteText(cUIText* self);
@@ -1333,7 +1331,6 @@ void cTextureElement::render2(tRect rect, tARGB colour, int flags, float fillFra
 //100%
 INCLUDE_ASM("ui/uitext", cTextureElement_renderTiled);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // A tRect with EA's constructors (ours has none).
 struct tRectInit : tRect {
     tRectInit() {}
@@ -1534,7 +1531,6 @@ void cTextureElement::renderRot(tRect destRect, t3Matrix transform, tARGB colour
 //100%
 INCLUDE_ASM("ui/uitext", cTextureElement_renderRotTiled);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sRect_2BC8 {
     float x, y, w, h;
     sRect_2BC8() {}

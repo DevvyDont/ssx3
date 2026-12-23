@@ -1448,7 +1448,6 @@ void tActiveAvalancheNode::renderLines()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/avalanche", tActiveAvalanche_render);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void tActiveAvalancheNode_renderLines(tActiveAvalancheNode* node);
 extern "C" void cDynamicColourEmitter_render(void* p, int a);
 extern int cAvalanche_m_RenderEmitters;
@@ -1871,7 +1870,6 @@ extern "C" int cAvalanche_triggerAvalanche(int id)
 //100%
 INCLUDE_ASM("visualfx/avalanche", cAvalanche_end);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cAvalanche_m_activeAvalanches as its real type (cAvalanche_update declares it earlier in the unit with its own
 // element type).
 extern tActiveAvalanche activeAvalanchesForEnd[] __asm__("cAvalanche_m_activeAvalanches");
@@ -1988,7 +1986,6 @@ extern "C" void cAvalanche_getTransform(tInstanceRecord* id, t4Matrix* out)
 //100%
 INCLUDE_ASM("visualfx/avalanche", cAvalanche_writeToReplayFrame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cAvalanche_writeToReplayFrame_sSlot {
     int* av;
     int pad4[5];
@@ -2026,7 +2023,6 @@ extern "C" void cAvalanche_writeToReplayFrame(cBxReplayFrame* stream)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/avalanche", cAvalanche_readFromReplayFrame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sFrame_RR {
     char b[96];

@@ -110,7 +110,6 @@ int cRiderAnimBase::getAIAnimSequencerName(int anim)
 //100%
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getAIAnimName);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // func_00311860 is matched as (void) but this caller passes the anim in $4.
 extern "C" const char* func_00311860_anim(int anim) __asm__("func_00311860");
 

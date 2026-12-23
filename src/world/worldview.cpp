@@ -267,7 +267,6 @@ int cWorldView::getNumHull()
 //100%
 INCLUDE_ASM("world/worldview", cWorldView_isBoxValid);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool cWorldCache_isPageLoaded(void* self, int a1);
 
 /**

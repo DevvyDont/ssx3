@@ -144,7 +144,6 @@ int cBEMissionInterface::getTotalCollectForPeak(int owner)
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getCurrentCollectForMnt);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 extern cBECharProfileDB cBELibrary_profileLib[][10];
@@ -175,7 +174,6 @@ int cBEMissionInterface::getCurrentCollectForMnt(int rider, int idx)
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getCurrentCollectByType);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 extern cBERaceDB cBELibrary_raceDB;
@@ -200,7 +198,6 @@ int cBEMissionInterface::getCurrentCollectByType(int rider, int idx)
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getCurrentCollectForSection);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -228,7 +225,6 @@ int cBEMissionInterface::getCurrentCollectForSection(int rider, int idx)
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getCurrentCollectForPeak);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -299,7 +295,6 @@ int cBEMissionInterface::getCurrentCollectForPeak1(int profile, int character, i
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getCurrentCollectForPeakByChar);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getRiderIndex(int);
 extern "C" int cBEMissionInterface_getCurrentCollectForPeak(cBEMissionInterface* self, int rider, int owner);
 extern char D_004A6CAC[];
@@ -404,7 +399,6 @@ bool cBEMissionInterface::isBitSet(int rider, int bit, int idx)
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_setBits);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -495,7 +489,6 @@ void cBEMissionInterface::setBit(int rider, int bit, int idx)
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getMissionName);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern tBEMissionInfo cBELibrary_missionInfo[];
 extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
@@ -517,7 +510,6 @@ unsigned short* cBEMissionInterface::getMissionName(int id)
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getMissionShortDesc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern tBEMissionInfo cBELibrary_missionInfo[];
 extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
@@ -540,7 +532,6 @@ unsigned short* cBEMissionInterface::getMissionShortDesc(int id)
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getMissionLongDesc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern tBEMissionInfo cBELibrary_missionInfo[];
 extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
@@ -667,7 +658,6 @@ int cBEMissionInterface::isMissionShowIcon(int id)
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getLocationID);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern tBEMissionInfo cBELibrary_missionInfo[];
 extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
@@ -687,7 +677,6 @@ int cBEMissionInterface::getLocationID(int id)
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getPoints);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern tBEMissionInfo cBELibrary_missionInfo[];
 extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
 
@@ -707,7 +696,6 @@ int cBEMissionInterface::getPoints(int id)
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getDiffLevel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern tBEMissionInfo cBELibrary_missionInfo[];
 
 extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
@@ -729,7 +717,6 @@ short cBEMissionInterface::getDiffLevel(int id)
 //100%
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getNextMissionID);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern tBEMissionInfo cBELibrary_missionInfo[];
 
 extern "C" int cBEMissionInterface_getMissionIdx(cBEMissionInterface* self, int id);
@@ -1016,7 +1003,6 @@ int cBEMissionInterface::getNumberCompletedMissionsOnPeak(int owner)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/beintmission", cBEMissionInterface_getNumberCompletedMissionsOnPeakByChar);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cBEMissionInterface_getNumberCompletedMissionsOnPeak(cBEMissionInterface* self, int owner);
 
 extern tBELocationDB cBELibrary_locationDB[];

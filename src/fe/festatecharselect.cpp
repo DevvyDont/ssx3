@@ -133,7 +133,6 @@ bool cFEStateCharSelect::onGainTransition(int on)
 //100%
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onGainFocus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -354,7 +353,6 @@ void cFEStateCharSelect::onWidgetCreate(cUIThing* pWidget)
 //100%
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");

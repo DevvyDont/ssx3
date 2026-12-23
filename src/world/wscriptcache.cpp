@@ -169,7 +169,6 @@ cWScriptCacheEntry::~cWScriptCacheEntry()
 //100%
 INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void ASYNCFILE_release_CAD0(int, void **, int *) __asm__("ASYNCFILE_release");
 extern "C" void MEM_free_CAD0(void *) __asm__("MEM_free");
 extern "C" void unpack_CAD0(void *, void *) __asm__("unpack");
@@ -217,7 +216,6 @@ extern "C" void cWScriptCacheEntry_update_impl(void *self_) {
 //100%
 INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_load);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int ASYNCFILE_load_CBB8(const char*, int) __asm__("ASYNCFILE_load");
 extern char str_bar_e[];
 extern char str_ssf[];
@@ -567,7 +565,6 @@ extern "C" void* func_003AD250(void* self, ...)
 //100%
 INCLUDE_ASM("world/wscriptcache", func_003AD290);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern float cfm_sav_Render_Halo_SUN_kSunColour_30[4];
 extern float cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_30[4];

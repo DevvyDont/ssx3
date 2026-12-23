@@ -357,7 +357,6 @@ void cFEStateBraggingRights::onUpdate()
 //100%
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onGainFocus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cUIScreen;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -498,7 +497,6 @@ void cFEStateBraggingRights::onWidgetCreate(cUIThing* pWidget)
 //100%
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern int cFEStateNet_fePath;
@@ -702,7 +700,6 @@ int cFEStateBraggingRights::onWidgetMenu(cUIMenu* ctrl, unsigned int msg, unsign
 //100%
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_updateBE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 static inline int other_193DE0(int p)
 {
@@ -741,7 +738,6 @@ void cFEStateBraggingRights::updateBE(int player, int which, int value)
 //100%
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_getBEData);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 static inline int other_3F38(int c) { return c == 0; }
 
 /**

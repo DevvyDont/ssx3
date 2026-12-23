@@ -61,7 +61,6 @@ extern "C" void cCommSystem_destroy(void) {
 //100%
 INCLUDE_ASM("seg/seg_156860", cCommSystem_cCommSystem);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void ccs_5698(void *) __asm__("MUTEX_create");
 extern "C" void ccs_6448(void *, int, int) __asm__("MEM_fill");
@@ -107,7 +106,6 @@ cCommSystem::cCommSystem()
 //100%
 INCLUDE_ASM("seg/seg_156860", _$_11cCommSystem);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MUTEX_destroy_59B0(void *) __asm__("MUTEX_destroy");
 void cMemMan_free(void* p);
 
@@ -148,7 +146,6 @@ extern "C" char *cCommSystem_getSignature(void) {
 //100%
 INCLUDE_ASM("seg/seg_156860", cCommSystem_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void NetConnIdle(void);
 extern "C" int NetConnStatus_5A20(int sel, int a, int b) __asm__("NetConnStatus");
@@ -231,7 +228,6 @@ void cCommSystem::update()
 //100%
 INCLUDE_ASM("seg/seg_156860", cCommSystem_openDSockChannel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void *cMemMan_alloc_5BF8(int, char *, int, int) __asm__("cMemMan_alloc");
 extern "C" void *cDSockChannel_cDSockChannel_5BF8(void *) __asm__("cDSockChannel_cDSockChannel");
 extern "C" void cDSockChannel_listen_5BF8(void *, int, int) __asm__("cDSockChannel_listen");
@@ -460,7 +456,6 @@ void cCommSystem::freeCommMsgElem(tCommMsgElem* node)
 //100%
 INCLUDE_ASM("seg/seg_156860", cCommSystem_netConnQuery);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int NetConnQuery_5F20(int, void *, int) __asm__("NetConnQuery");
 extern char cCommSystem_mNetConns[];
 extern int cCommSystem_mNumNetConn;
@@ -558,7 +553,6 @@ void cCommSystem::netConnFailed(int errorCode)
 //100%
 INCLUDE_ASM("seg/seg_156860", cCommSystem_netConnLocalAddr);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int NetConnStatus_6038(int, int, int) __asm__("NetConnStatus");
 
 /**
@@ -583,7 +577,6 @@ void cCommSystem::netConnLocalAddr(int *localAddr)
 //100%
 INCLUDE_ASM("seg/seg_156860", netConfig_launchGui);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void shutdownAndLoadExec_6088(void *, int, void *) __asm__("shutdownAndLoadExec");
 extern char str_cdrom0_NETGUI_NTGUI_ELF_1[];
 extern int netConfig_launchArgs;
@@ -601,7 +594,6 @@ extern "C" void netConfig_launchGui(void) {
 //100%
 INCLUDE_ASM("seg/seg_156860", dnasDebug_runAuth);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void *cMemMan_alloc_60B0(int, char *, int, int) __asm__("cMemMan_alloc");
 extern "C" int *DNASMan_DNASMan_60B0(void *) __asm__("DNASMan_DNASMan");
 extern "C" void DNASMan__DNASMan_60B0(int *, int) __asm__("DNASMan__DNASMan");
@@ -646,7 +638,6 @@ extern "C" void dnasDebug_runAuth(void) {
 //100%
 INCLUDE_ASM("seg/seg_156860", dnas_addOverlayArchive);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void FILESYS_addbigsync_6188(void *, int, int, void *) __asm__("FILESYS_addbigsync");
 extern char str_data_config_slusovf_big[];
 extern int dnas_overlayArchiveResult;
@@ -683,7 +674,6 @@ extern "C" int DNASMan_DNASMan(int dnasMan) {
 //100%
 INCLUDE_ASM("seg/seg_156860", DNASMan__DNASMan);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void func_00256250_61E0(int *) __asm__("func_00256250");
 void operator_delete(int* p);
 
@@ -729,7 +719,6 @@ extern "C" void func_00256250(void) {
 //100%
 INCLUDE_ASM("seg/seg_156860", DNASMan_start);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int ASYNCFILE_loadat(int *, void *, int);
 extern int str_OVERLAY_DAT[];
 extern int str_ElfData[];
@@ -758,7 +747,6 @@ void DNASMan::start(int authMode)
 //100%
 INCLUDE_ASM("seg/seg_156860", DNASMan_startCheck);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern tDNASKey D_004A2ED8;
 extern "C" void MEM_fill_62D0(void *, int, int) __asm__("MEM_fill");
@@ -796,7 +784,6 @@ void DNASMan::startCheck()
 //100%
 INCLUDE_ASM("seg/seg_156860", DNASMan_freeBuffers);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void cMemMan_free(void* p);
 
 /**
@@ -854,7 +841,6 @@ void DNASMan::update()
 //100%
 INCLUDE_ASM("seg/seg_156860", DNASMan_updateLoadProgram);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int ASYNCFILE_getstatus_6460(int) __asm__("ASYNCFILE_getstatus");
 extern "C" void ASYNCFILE_release_6460(int, int, void *) __asm__("ASYNCFILE_release");
 extern "C" int DirtyDnas_loadModule_6460(char *, int) __asm__("DirtyDnas_loadModule");
@@ -892,7 +878,6 @@ void DNASMan::updateLoadProgram()
 //100%
 INCLUDE_ASM("seg/seg_156860", DNASMan_updateLoadConfig);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int ASYNCFILE_getstatus_6510(int) __asm__("ASYNCFILE_getstatus");
 extern "C" void ASYNCFILE_release_6510(int, int, void *) __asm__("ASYNCFILE_release");
 extern tDNASFileKey DNASMan_configKey[];
@@ -928,7 +913,6 @@ void DNASMan::updateLoadConfig()
 //100%
 INCLUDE_ASM("seg/seg_156860", DNASMan_updateResult);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int DirtyDnas_update_65E0(int) __asm__("DirtyDnas_update");
 extern "C" void MEM_fill_65E0(void *, int, int) __asm__("MEM_fill");
 extern "C" int DirtyDnas_exit_65E0(tDNASResult *) __asm__("DirtyDnas_exit");
@@ -1021,7 +1005,6 @@ extern "C" void* cDSockChannel_cDSockChannel(cDSockChannel* channel)
 //100%
 INCLUDE_ASM("seg/seg_156860", cDSockChannel__cDSockChannel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cCommChannel__cCommChannel_66E8(void *, int) __asm__("cCommChannel__cCommChannel");
 extern "C" void cDSockChannel_disconnect(cDSockChannel*);
 extern char cDSockChannel_vtbl[];
@@ -1057,7 +1040,6 @@ cDSockChannel::~cDSockChannel()
 //100%
 INCLUDE_ASM("seg/seg_156860", cDSockChannel_readPacket);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MEM_copy_6730(void *, const void *, int) __asm__("MEM_copy");
 extern "C" int NetGameLinkRecv_6730(NetGameLinkRefT *, char *, int) __asm__("NetGameLinkRecv");
 
@@ -1129,7 +1111,6 @@ bool cDSockChannel::writePacket(const void* data, int size)
 //100%
 INCLUDE_ASM("seg/seg_156860", cDSockChannel_listen);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cCommChannel_channelOpen__FPv_6860(void *) __asm__("cCommChannel_channelOpen__FPv");
 extern "C" NetGameUtilRefT *NetGameUtilCreate_6860() __asm__("NetGameUtilCreate");
 extern "C" int NetGameUtilConnect_6860(NetGameUtilRefT *, int, void *) __asm__("NetGameUtilConnect");
@@ -1165,7 +1146,6 @@ void cDSockChannel::listen(int addr, int port)
 //100%
 INCLUDE_ASM("seg/seg_156860", cDSockChannel_connect);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cCommChannel_channelOpen__FPv_68F8(void *) __asm__("cCommChannel_channelOpen__FPv");
 extern "C" NetGameUtilRefT *NetGameUtilCreate_68F8() __asm__("NetGameUtilCreate");
 extern "C" int NetGameUtilConnect_68F8(NetGameUtilRefT *, int, void *) __asm__("NetGameUtilConnect");
@@ -1348,7 +1328,6 @@ float cDSockChannel::getLatency()
 //100%
 INCLUDE_ASM("seg/seg_156860", RpcAlloc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void *operator_new_6BB0(unsigned int, void *, unsigned int, int) __asm__("operator_new__FUi");
 extern char str_RpcAlloc[];
 
@@ -1966,7 +1945,6 @@ void cGameComm::updateTimeout()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_checkErrors);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cCommSystem_getError_77C8(cCommSystem* sys, int port) __asm__("cCommSystem_getError");
 extern "C" void cGameComm_setCommError(cGameComm* self);
 extern "C" void cGameComm_displayError(cGameComm* self);
@@ -2035,7 +2013,6 @@ bool cGameComm::checkErrors()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_displayError);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cGameComm_updateDisplayError_78F8(void *) __asm__("cGameComm_updateDisplayError");
 extern "C" void cGameComm_updateMessageDisplay_78F8(void *) __asm__("cGameComm_updateMessageDisplay");
 extern "C" void cVoipMan_disconnect_78F8(int) __asm__("cVoipMan_disconnect");
@@ -2079,7 +2056,6 @@ void cGameComm::displayError()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_updateDisplayError);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" char *cUIStateStack_getCurrentState_79C8(char *) __asm__("cUIStateStack_getCurrentState");
 extern "C" void cOVStateManager_triggerOverlay_79C8(int) __asm__("cOVStateManager_triggerOverlay");
 extern int cPauseState_Flags;
@@ -2264,7 +2240,6 @@ void cGameComm::updateReadQueue()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_updateWriteQueue);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cCommSystem_writePacket_7DC0(cCommSystem *, int, char *,
         unsigned short) __asm__("cCommSystem_writePacket");
 extern "C" void cGameComm_freePacket_7DC0(char *, char *) __asm__("cGameComm_freePacket");
@@ -2420,7 +2395,6 @@ void cGameComm::updateCmdQueue()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_getQueuedChat);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cGameComm_readPacket_8160(int, int, int, int) __asm__("cGameComm_readPacket");
 
 /**
@@ -2441,7 +2415,6 @@ extern "C" bool cGameComm_getQueuedChat(int gameComm, int data, int maxSize) {
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_allocPacket);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void *cMemMan_alloc_8188(unsigned int, void *, unsigned int, int) __asm__("cMemMan_alloc");
 extern char str_tGameCommPacket[];
 
@@ -2570,7 +2543,6 @@ void cGameComm::asyncWrite(void* data, int size)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_asyncWriteUpdate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cGameComm_writePacket_82A0(void *, int, const void *, int) __asm__("cGameComm_writePacket");
 
 /**
@@ -2647,7 +2619,6 @@ float cGameComm::getLatency()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_startServerPing);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int PingRpc_request_83A8(void *, int, char *, int) __asm__("PingRpc_request");
 extern char str_SSXPingServer[];
 
@@ -2682,7 +2653,6 @@ void cGameComm::startServerPing(int serverAddr, int durationSecs)
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_syncGame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void* operator_new_8448(unsigned int size, const char* tag, int flags, int align) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
 extern "C" void cBENetworkInterface_preInitBE(void* iface);
@@ -2770,7 +2740,6 @@ void cGameComm::syncGame()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_syncWait);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void* cBE_getInterface_86B0(void*, int) __asm__("cBE_getInterface__Fv");
 extern "C" void cGameComm_writePacket(void *, int, const void *, int);
 extern "C" void cGameComm_armLinkTimeout(cGameComm*, int, int);
@@ -2808,7 +2777,6 @@ void cGameComm::syncWait()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_sendPauseCmd);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cGameComm_writePacket(void *, int, const void *, int);
 extern "C" void cGameComm_armLinkTimeout(cGameComm*, int, int);
 extern void cGameComm_setUnPauseTimer_8790(void *) __asm__("cGameComm_setUnPauseTimer");
@@ -2940,7 +2908,6 @@ void cGameComm::gameStartGate()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_gameStartRace);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void BuddyMan_createInstance_8988(void) __asm__("BuddyMan_createInstance");
 extern "C" int BuddyMan_isLoggedIn_8988(BuddyMan *) __asm__("BuddyMan_isLoggedIn");
 extern "C" void BuddyMan_reconnect_8988(BuddyMan *) __asm__("BuddyMan_reconnect");
@@ -2981,7 +2948,6 @@ void cGameComm::gameStartRace()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_gameEnded);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cGameComm_setState_8A48(void *, int) __asm__("cGameComm_setState");
 
 /**
@@ -3011,7 +2977,6 @@ void cGameComm::gameEnded()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_gameExit);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void* cBE_getInterface_8AE0(void*, int) __asm__("cBE_getInterface__Fv");
 extern "C" void BuddyMan_createInstance();
 extern "C" int BuddyMan_isLoggedIn(BuddyMan*);
@@ -3058,7 +3023,6 @@ void cGameComm::gameExit()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_sendExitGame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cGameComm_writePacket_8BC8(void *, int, void *, int) __asm__("cGameComm_writePacket");
 
 /**
@@ -3081,7 +3045,6 @@ void cGameComm::sendExitGame()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_156860", cGameComm_sendUnplugCmd);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cGameComm_writePacket_8C00(void *, int, void *, int) __asm__("cGameComm_writePacket");
 
 /**
@@ -3238,7 +3201,6 @@ void cGameComm::updateMessageDisplay()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_updateSyncPacket);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cGameComm_writePacket_8F20(void* self, int type, const void* data, int len) __asm__("cGameComm_writePacket");
 
 
@@ -3399,7 +3361,6 @@ extern "C" cGameConnMan* lobbyman_getGameConnMan(void) {
 //100%
 INCLUDE_ASM("seg/seg_156860", lobbyman_alloc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void *operator_new_91E8(unsigned int, void *, unsigned int, int) __asm__("operator_new__FUi");
 extern char str_Lobby_b[];
 

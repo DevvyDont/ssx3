@@ -122,7 +122,6 @@ void cFEPopupVideoCalibration::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEPopupVideoCalibration_onInputBegin);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // cFEPopupVideoCalibration_widgetNames is an 8-byte string table; this reads its second entry.
 extern char* cFEPopupVideoCalibration_widgetNames_DEC68[2] __asm__("cFEPopupVideoCalibration_widgetNames");
@@ -211,7 +210,6 @@ cFEPopupScreenPos::~cFEPopupScreenPos()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEPopupScreenPos_onCreateScreen);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern char str_24screen_position[];
@@ -460,7 +458,6 @@ cBraggingRightsMenu::~cBraggingRightsMenu()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateBraggingRights_cFEStateBraggingRights1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 inline void* operator new[](unsigned int, void* p) { return p; }
 
 /**
@@ -784,8 +781,6 @@ char* cFEStateNetCreateRoomPopup::getPassword()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEStateNetHelpPopup_cFEStateNetHelpPopup1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 // Element type of an inline-constructed array; its empty constructor leaves only the loop counters.
 struct sSlot_F900 {
     int v;
@@ -4636,7 +4631,6 @@ extern "C" void updateTimedMessages(void)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", runTimedMessageHooks);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool isMessageFlagSet(int group);
 void func_001E1548(int group) __asm__("func_001E1548__FPv");
 
@@ -4680,7 +4674,6 @@ void func_001E1548(int group)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queueRivalChallengeMessages);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
@@ -4846,7 +4839,6 @@ extern "C" int pickForeshadowMessage(sMessageGroup* messageGroup, int skipCharId
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queueForeshadowMessage);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
@@ -5056,7 +5048,6 @@ extern "C" void sendPendingChallengeMessages(void)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queuePointsChallengeMessage);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool isMessageFlagSet(int group);
 extern "C" void setMessageFlag(int a, int b);
 extern "C" void queueMessage(int a, unsigned char b);
@@ -5118,7 +5109,6 @@ extern "C" void queuePointsChallengeMessage(int which, int flag)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queueTimeChallengeMessage);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool isMessageFlagSet(int group);
 extern "C" void setMessageFlag(int a, int b);
 extern "C" void queueMessage(int a, unsigned char b);
@@ -5540,7 +5530,6 @@ extern "C" void queueRivalPointsResultMessage_impl(int which, int flag)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queueAggressionMessage);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
@@ -5619,7 +5608,6 @@ extern "C" int getAggressionGroup(int x)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", countMessageRows);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool isMessageFlagSet(int group);
 
 
@@ -5654,8 +5642,6 @@ extern "C" int countMessageRows(int type, int all)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", getMessageGroupCount);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Returns the number of messages in message group @p i (+0x8 of messageCenter_groupTable).
  *
@@ -5671,7 +5657,6 @@ extern "C" int getMessageGroupCount(int i)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", getMessageForRow);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool isMessageFlagSet(int group);
 
 
@@ -5738,8 +5723,6 @@ extern "C" bool isMessageInCategory(int category, int i)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", isMessageGroupInCategory);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Reports whether message group @p i has category @p category (+0xC of messageCenter_groupTable).
  *
@@ -5792,8 +5775,6 @@ extern "C" int getMessagePositionInCategory(int idx)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", getGroupMessageIndex);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Returns the index of message @p n of message group @p i (the group's first message, +0x4, plus @p n).
  *
@@ -7119,7 +7100,6 @@ void cOVState_MESSAGECENTER::showWidget(cUIThing* obj)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_fillRows);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int countMessageRows(int type, int all);
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
@@ -7212,7 +7192,6 @@ void cOVState_MESSAGECENTER::fillRows()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_getFAQSubjectVariant);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int cOVState_MESSAGECENTER_expandFoldersFlag;
 extern "C" int getMessagePositionInCategory(int idx);
 
@@ -7261,7 +7240,6 @@ int cOVState_MESSAGECENTER::getFAQSubjectVariant(int idx)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_fillRow);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" int getMessageSenderName(int id);
 extern "C" void cOVState_MESSAGECENTER_setRowSubject(cOVState_MESSAGECENTER* self, int slot, int id, unsigned char sub);
@@ -7616,10 +7594,6 @@ void cOVState_ViewPopup::onWidgetCreate(cUIThing* widget)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_fillMessage);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
-
-
 extern char str_kT_BTNKeepMsg[];
 extern char str_kT_MSGFAQNumber[];
 extern char str_pct_d_j[];
@@ -7797,7 +7771,6 @@ void cOVState_ViewPopup::setBody(int idx)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void removeMessage(int id);
 
 /**
@@ -9042,7 +9015,6 @@ void cOVState_FINAL_STANDINGS::onWidgetEvent(cUIThing* popup, unsigned int event
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_RACE_FINISHOV_onCreateScreen);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
@@ -9538,7 +9510,6 @@ int cOVState_BASSSP_QUAL_FINISHOV::handleEvent(int message, void*)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_PEAKCHAL_RESULTS_onCreateScreen);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);

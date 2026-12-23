@@ -77,7 +77,6 @@ void cFEStateMemCard::onUpdate()
 //100%
 INCLUDE_ASM("fe/fememcard", cFEStateMemCard_callbackConfirmFormat);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char str_kT_MEMOVNotFormattedPS2[];
 extern "C" void cMCOverlayManager_getDeviceNumberString(void* mp, void* out, int a2);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
@@ -315,7 +314,6 @@ extern "C" void cFEStateMemCard_callbackLoadReady(void)
 //100%
 INCLUDE_ASM("fe/fememcard", cFEStateMemCard_callbackFileNotFound);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cFEStateMemCard_mInstance typed (other functions in this unit declare it as void*).
 extern cFEStateMemCard* cFEStateMemCard_mInstance_K187148 __asm__("cFEStateMemCard_mInstance");
 
@@ -356,7 +354,6 @@ extern "C" void cFEStateMemCard_callbackFileChecked(void)
 //100%
 INCLUDE_ASM("fe/fememcard", cFEStateMemCard_callbackCardsChecked);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cFEStateMemCard_mInstance, typed (other functions in this unit declare it as void*).
 extern cFEStateMemCard* cFEStateMemCard_mInstance_K1871A8 __asm__("cFEStateMemCard_mInstance");
 extern int cFEStateMemCard_mStage;
@@ -391,7 +388,6 @@ extern "C" void cFEStateMemCard_callbackCardsChecked(void)
 //100%
 INCLUDE_ASM("fe/fememcard", cFEStateMemCard_callbackSysRecheckFile);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int cFEStateMemCard_mStage;
 // cFEStateMemCard_mInstance, typed (other functions in this unit declare it as void*).
 extern cFEStateMemCard* cFEStateMemCard_mInstance_K187230 __asm__("cFEStateMemCard_mInstance");

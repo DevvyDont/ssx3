@@ -289,7 +289,6 @@ void cReplay::lastFrame()
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_stepFrame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cReplay_restoreReplayFrame(void* self, void* frame);
 extern "C" void cChaseCameraController_switchCamera_Chapter(void* self);
 extern "C" void cGameViewMan_updateAll(void* list);
@@ -496,7 +495,6 @@ void cReplay::stopInstantReplay()
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_startAutoReplay);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void cReplay_setReplayState_cpp(void* self, int arg) __asm__("cReplay_setReplayState__FPvi");
 
 /**
@@ -764,7 +762,6 @@ void cReplay::eventChapter(int key, int bit)
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_beginMarkHighlight);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 // Whether a highlight slot is idle (not marking a frame).
@@ -882,7 +879,6 @@ cReplayFrame* cReplay::compareHighlights(int i, cReplayFrame* best, int positive
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_endMarkHighlight);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cReplayHighlight_cancel(void* p);
 
@@ -1053,7 +1049,6 @@ void cReplay::purgeLoad()
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_allocSaveSpace);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern const char str_WriteBlock[];
@@ -4033,7 +4028,6 @@ int cScriptPlayerEntity::GetNumVariations()
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerEntity_GetNumVariations1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cScriptPlayerEntity_GetNumVariations1_impl(tInSeqScriptEntityBlockHeader* blockHeader)
     __asm__("cScriptPlayerEntity_GetNumVariations1");
 /**
@@ -4333,7 +4327,6 @@ void cScriptPlayerMain::Play()
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_Play1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // the unit declares this as returning void*; the body returns nothing,
 // so bind a void body to the symbol
 
@@ -4375,7 +4368,6 @@ void cScriptPlayerMain::SetLoop(int loopScript)
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_Preview);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cScriptPlayerMain_Play1_v(void*, int) __asm__("cScriptPlayerMain_Play1");
 extern "C" void cScriptPlayerMain_UpdateFrame(cScriptPlayerMain* p);
 
@@ -4653,7 +4645,6 @@ extern "C" void* cScriptPlayerMain_GetHeader(tInSeqScriptHeader* scriptHeader)
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_GetProjectID);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cScriptPlayerMain_GetProjectID_impl(tInSeqScriptHeader* scriptHeader)
     __asm__("cScriptPlayerMain_GetProjectID");
 /**
@@ -4669,7 +4660,6 @@ extern "C" int cScriptPlayerMain_GetProjectID_impl(tInSeqScriptHeader* scriptHea
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_GetDataSize);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cScriptPlayerMain_GetDataSize_impl(tInSeqScriptHeader* scriptHeader)
     __asm__("cScriptPlayerMain_GetDataSize");
 /**
@@ -4685,7 +4675,6 @@ extern "C" int cScriptPlayerMain_GetDataSize_impl(tInSeqScriptHeader* scriptHead
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_GetNumEntities);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" unsigned char cScriptPlayerMain_GetNumEntities_impl(tInSeqScriptHeader* scriptHeader)
     __asm__("cScriptPlayerMain_GetNumEntities");
 /**
@@ -4778,7 +4767,6 @@ cInSeqComm* cScriptPlayerMain::GetInSeqCommInterface()
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_GetEntityScriptData);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // LANDING: unit declares `extern "C" int cScriptPlayerMain_GetEntityScriptData();` at line ~1887 (cInSeq_GetScriptDataNumEntityVariations caller); alias used here.
 extern "C" char* cScriptPlayerMain_GetEntityScriptData_impl(char* self, int count) __asm__("cScriptPlayerMain_GetEntityScriptData");
 
@@ -4807,7 +4795,6 @@ extern "C" char* cScriptPlayerMain_GetEntityScriptData_impl(char* scriptData, in
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_DoUpdateFrame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // Advances playback by one step: plays tracks up to the new time, handles looping and stop/finish events.
 // Like cScriptPlayerMain_DoUpdate, it collects the tracks' "changed" results; this build never reads them.

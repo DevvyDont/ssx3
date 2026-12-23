@@ -47,7 +47,6 @@ bool cBECharacterInterface::getIsGoofyFoot(int riderIndex)
 //100%
 INCLUDE_ASM("be/beintcharacter", cBECharacterInterface_getScale);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 signed char cBELibrary_getCharacterID(int index);
 extern "C" int cBELibrary_getCheatCharacterID(int riderIndex);

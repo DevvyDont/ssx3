@@ -286,7 +286,6 @@ extern "C" void* cReplayFramePtr_readReplayInstance(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("replay/frameptr", cReplayFramePtr_readReplayInstance1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sRefSet_EC08 {
     char pad_0x0[0x1C];
     unsigned int* refs;     // 0x1C

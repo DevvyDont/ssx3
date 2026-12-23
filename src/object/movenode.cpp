@@ -966,7 +966,6 @@ void cMoveNode::update()
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_render);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sMoveQuad;
 extern sMoveQuad t4mat_Identity[];
 
@@ -1276,7 +1275,6 @@ void cMoveNode::setupOverlapSystem()
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_restoreOverlapSystem);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 #include "common.h"
 #include "replay/bxreplayframe.h"
 struct tModifierBlock;

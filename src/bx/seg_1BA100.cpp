@@ -2248,7 +2248,6 @@ cWorldPainterSection::~cWorldPainterSection()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cWorldPainterSection_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void ASYNCFILE_release_B3F0(int handle, void** data, int* size) __asm__("ASYNCFILE_release");
 extern "C" void MEM_free_B3F0(void* p) __asm__("MEM_free");
 extern "C" void unpack_B3F0(void* src, void* dst) __asm__("unpack");
@@ -2296,7 +2295,6 @@ void cWorldPainterSection::update()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cWorldPainterSection_load);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int ASYNCFILE_load_B4D8(const char*, int) __asm__("ASYNCFILE_load");
 extern char str_bar_d[];
 extern char str_swp[];
@@ -2368,7 +2366,6 @@ void cWorldPainterSection::unload()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cWorldPainterSection_resolve);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cWorldPainterLayer_resolve_B5F0(int p) __asm__("cWorldPainterLayer_resolve");
 
 struct sReloc_B5F0 {
@@ -2440,7 +2437,6 @@ extern "C" void cWorldPainterManRender(void) {
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cWorldPainterMan_render);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cWorldPainterMan::render() (On Tour name and locals): draws the active painter layer's quad tree.
 #define MIN_B6E0(a, b) ((a) < (b) ? (a) : (b))
 #define MAX_B6E0(a, b) ((a) > (b) ? (a) : (b))
@@ -2627,7 +2623,6 @@ extern "C" int func_002BBBF8(int first, ...) {
 //100%
 INCLUDE_ASM("bx/seg_1BA100", func_002BBC38);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sColor_2BBC38 {
     float r, g, b, a;
     sColor_2BBC38(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
@@ -4856,7 +4851,6 @@ bool tWPInGameData_Surface::isEqual(const tWPData* data)
 //100%
 INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Lighting_isEqual);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int tWPNameField_operatorNotEqual_DE30(char *, char *) __asm__("tWPNameField_operatorNotEqual");
 /**
  * Returns whether the four current irradiance names (compared with tWPNameField_operatorNotEqual, the tWPNameField inequality test,

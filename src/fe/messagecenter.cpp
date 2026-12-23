@@ -196,7 +196,6 @@ void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cFEStateRequestLine_updatePlayListCheckMarks(cFEStateRequestLine* self);
 extern "C" void cFEStateRequestLine_updatePlayListCounter(cFEStateRequestLine* self);
 extern "C" void cFEStateRequestLine_showBuyPopup_7500(void* self, int idx) __asm__("cFEStateRequestLine_showBuyPopup");
@@ -326,7 +325,6 @@ void cFEStateRequestLine::onWidgetEvent(cUIThing* item, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_onWidgetMenu);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
@@ -811,7 +809,6 @@ void cFEStateRequestLine::updateHelpText(int idx)
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateButtonsText);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");

@@ -9,7 +9,6 @@
 //100%
 INCLUDE_ASM("seg/seg_1DCD10", cFXLoader_cFXLoader);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int FILE_load(char*, int);
 extern "C" SHAPE* SHAPE_locatez(int, char*);
@@ -114,7 +113,6 @@ cFogParticleMan::cFogParticleMan()
 //100%
 INCLUDE_ASM("seg/seg_1DCD10", cFogParticleMan_render);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void qsort_BF98(void* base, int n, int size, int (*cmp)(tFogSortKey*, tFogSortKey*)) __asm__("qsort");
 extern "C" int cFogParticleMan__FogSortFuc(tFogSortKey* lhs, tFogSortKey* rhs);
 struct RS_BF98 {

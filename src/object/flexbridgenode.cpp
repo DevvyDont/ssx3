@@ -921,7 +921,6 @@ void cFlexRailNode::updateSpaceHash()
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexRailNode_render);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The graphics manager's ClipBoundBox (slot 93) with the matrix by reference, as render/graphicsman.h declares it.
 typedef sVEntry<int(void*, const t4Vector*, const t4Vector*, const t4Matrix&)> tClipBoundBoxRefSlot;
 

@@ -14,7 +14,6 @@
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", getstringidbyindex);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned char *bsearch_BAE8(void *, void *, unsigned int, int, void *) __asm__("bsearch");
 extern char compare_BAE8[] __asm__("compare");
 #include "ealib/printstr.h"
@@ -45,7 +44,6 @@ int getstringidbyindex_impl(short key, unsigned char *indexTable) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", LOCALE_getstr);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int getstringidbyindex_BB68(int, unsigned char *) __asm__("getstringidbyindex");
 /* little-endian 32- and 16-bit file fields, read byte by byte */
 static inline unsigned rd_BB68(const void *field) {
@@ -157,7 +155,6 @@ int USTR_findchar(unsigned short *str, int wanted) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", USTR_find);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int USTR_length_BD18(const unsigned short *) __asm__("USTR_length");
 extern int USTR_ncompare_BD18(const unsigned short *, const unsigned short *, int) __asm__("USTR_ncompare");
 
@@ -204,7 +201,6 @@ int USTR_compare(const unsigned short *lhs, const unsigned short *rhs) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", USTR_ncompare);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* UCS-2 strncmp. */
 /**
  * Compares up to @p n characters of two UCS-2 strings; returns the difference of the first pair that differs, 0 when
@@ -252,7 +248,6 @@ void USTR_copy(int dst, int src) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", USTR_ncopy);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 void USTR_ncopy_impl(unsigned short *d, unsigned short *s, int n) __asm__("USTR_ncopy");
 /**
@@ -325,7 +320,6 @@ void USTR_format1(int dst, int fmt, int insert1) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", USTR_format2);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void ucopy_BEF0(unsigned short *, unsigned short *) __asm__("USTR_copy");
 extern int ulen_BEF0(unsigned short *) __asm__("USTR_length");
 
@@ -372,7 +366,6 @@ void fBEF0_BEF0(unsigned short *dst, unsigned short *fmt, unsigned short *insert
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", format_uint);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 unsigned short *format_uint_BFD8(unsigned short *out, unsigned int n, unsigned int base, unsigned short *digits) __asm__("format_uint");
 /**
  * Writes an unsigned number backwards in a base from a digit table, ending at @p out; returns the first character
@@ -420,7 +413,6 @@ unsigned short *format_int(unsigned short *out, int value, unsigned int base, un
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", format_double);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern char *fcvt_C068(double, int, int *, int *) __asm__("fcvt");
 extern int strlen_C068(char *) __asm__("strlen");
@@ -460,7 +452,6 @@ unsigned short *format_double(unsigned short *dst, double val, int prec) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", output_number);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned short *f038_C148(unsigned short *, int, int, unsigned short *) __asm__("format_int");
 extern unsigned short *fBFD8_C148(unsigned short *, unsigned int, int, unsigned short *) __asm__("format_uint");
@@ -575,7 +566,6 @@ int output_number_impl(unsigned short **pp, double val, int base, unsigned int f
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", USTR_vsprintf);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void USTR_copycstr(short *arg0, signed char *arg1);
 extern int output_number_C450(unsigned short **, double, int, int, int, int, unsigned short *)
     __asm__("output_number");
@@ -841,7 +831,6 @@ out:
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", USTR_strcpyW);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern char str_xpct_04x_CB20[] __asm__("str_xpct_04x");
 extern int sprintf_CB20(char *, const char *, ...) __asm__("sprintf");
@@ -871,7 +860,6 @@ void USTR_strcpyW(char *dst, unsigned short *src) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int FILESYS_initadr_CBD8(int, int, int, int) __asm__("FILESYS_initadr");
 extern int FILESYS_overhead_CBD8(int, int, int) __asm__("FILESYS_overhead");
 extern char str_File_Sys_CBD8[] __asm__("str_File_Sys");
@@ -904,7 +892,6 @@ int FILESYS_init(int maxopenfiles, int maxdirfiles, int maxfileops) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_initadr);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int FILESYS_cdSettings[];
 extern void MUTEX_create_CC88(void *) __asm__("MUTEX_create");
@@ -954,7 +941,6 @@ int FILESYS_initadr(int maxopenfiles, int maxdirfiles, int maxfileops, int mem) 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_overhead);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int FILESYS_cdSettings[];
 
 /**
@@ -980,7 +966,6 @@ int FILESYS_overhead(int maxopenfiles, int maxdirfiles, int maxfileops) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_restore);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void CDVD_shutdownFileSystem_CDE0(void) __asm__("CDVD_shutdownFileSystem");
 extern void FILESYS_closesync_CDE0(int, int) __asm__("FILESYS_closesync");
 extern void MUTEX_destroy_CDE0(char *) __asm__("MUTEX_destroy");
@@ -1011,7 +996,6 @@ void FILESYS_restore(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_opstatus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 
 /* A handle word has OP_def's layout (a union over its int id): it is valid while it is not 0 and its serial (bits
@@ -1044,7 +1028,6 @@ int FILESYS_opstatus(int ophandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_operror);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef struct { unsigned char a, b, c, d; } T_CF10;
 
 /**
@@ -1061,7 +1044,6 @@ int FILESYS_operror(T_CF10 opHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_opuserdata);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef struct { unsigned char a, b, c, d; } T_CF40;
 
 /**
@@ -1079,7 +1061,6 @@ void *FILESYS_opuserdata(T_CF40 opHandle) {
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_callbackop);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef void (*Fn_CF70)(int, int, int);
 
 void FILESYS_callbackop_impl(int h, Fn_CF70 fn) __asm__("FILESYS_callbackop");
@@ -1104,7 +1085,6 @@ void FILESYS_callbackop_impl(int ophandle, Fn_CF70 fn) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_priorityop);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct H_CFC0 { unsigned int v; };
 typedef struct Ent_CFC0 {
@@ -1173,7 +1153,6 @@ void FILESYS_priorityop_impl(struct H_CFC0 opHandle, int prio) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_cancelop);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /**
  * Asks the file system to cancel a pending operation.
  *
@@ -1271,7 +1250,6 @@ int FILESYS_waitop(int ophandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_completeop);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void freeop_p(void *) __asm__("freeop");
 extern void freehandle_p(void *) __asm__("freehandle");
 
@@ -1339,7 +1317,6 @@ int FILESYS_completeop_a(int ophandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_exists);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int *f_E670_D438() __asm__("reserveop");
 extern struct HANDLE_def *f_E800_D438() __asm__("reservehandle");
 extern void f_E668_D438(int *) __asm__("iFILE_perror");
@@ -1417,7 +1394,6 @@ int FILESYS_open(char *name, int modeflags, int priority, void *userdata) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_close);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern FILEOPERATION_def *reserveop_D5A0(void) __asm__("reserveop");
 extern void iFILE_perror_D5A0(FILEOPERATION_def *) __asm__("iFILE_perror");
@@ -1463,7 +1439,6 @@ int FILESYS_close_impl(int filehandle, int priority, void *userdata) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_read);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern FILEOPERATION_def *reserveop_D648(void) __asm__("reserveop");
 extern void iFILE_perror_D648(FILEOPERATION_def *) __asm__("iFILE_perror");
 extern void iFILESYS_ExecCommand_D648(FILEOPERATION_def *) __asm__("iFILESYS_ExecCommand");
@@ -1547,7 +1522,6 @@ int FILESYS_write(int file, int offset, void *buffer, int size, int priority, vo
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_size);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern struct FILEOPERATION_def *reserveop_D7E0() __asm__("reserveop");
 extern void iFILE_perror_D7E0(struct FILEOPERATION_def *) __asm__("iFILE_perror");
 
@@ -1608,7 +1582,6 @@ int FILESYS_null(int fileDevice, int priority, void *userData) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", iFILE_addbigreadcallback);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void FILESYS_callbackop();
 /* gFileSysOpts: the file system's settings (0x24 bytes: FILESYS_getopts hands out a copy, FILESYS_setopts takes one).
@@ -1667,7 +1640,6 @@ void iFILE_addbigreadcallback(int opHandle, int opStatus, struct FILEBIG_def *bi
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", iFILE_addbigopencallback);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int FILESYS_completeop_DA10(int) __asm__("FILESYS_completeop");
 extern int FILESYS_read_DA10(int, int, void *, int, int, struct FILEBIG_def *) __asm__("FILESYS_read");
@@ -1703,7 +1675,6 @@ void iFILE_addbigopencallback(int opHandle, int opStatus, struct FILEBIG_def *bi
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_addbig);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 typedef struct { unsigned int pad0 : 20; unsigned int f : 4; unsigned int pad1 : 8; int a; int b; int c; int d; int e; int f1; int g; int h; int i; } C_DAC0;
 typedef struct Q_DAC0 { int pad[3]; char *name; int p10; struct Q_DAC0 *next; } Q_DAC0;
@@ -1775,7 +1746,6 @@ void iFILE_delbigclosecallback(int request, int status, int userData) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_delbig);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern FILEOPERATION_def *reserveop_DC30(void) __asm__("reserveop");
 extern int FILESYS_close_DC30(HANDLE_def *, int, FILEOPERATION_def *) __asm__("FILESYS_close");
 extern void FILESYS_callbackop_DC30(int, void *) __asm__("FILESYS_callbackop");
@@ -1841,7 +1811,6 @@ int FILESYS_delbig(HANDLE_def *bigHandle, int priority, void *userData) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_atomic);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void iFILESYS_ExecCommand(int);
 
 int FILESYS_atomic_DDF0(int (*arg0)(int, int), int arg1, int arg2, int arg3) __asm__("FILESYS_atomic");
@@ -1874,7 +1843,6 @@ int FILESYS_atomic_DDF0(int (*func)(int, int), int fileDevice, int priority, int
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_setminpriority);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void iFILESYS_ExecCommand_DE50(int) __asm__("iFILESYS_ExecCommand");
 /**
  * Sets the file system's run limit (gFileDevice +0x8: queued operations run only while their priority is at most this)
@@ -1891,7 +1859,6 @@ void FILESYS_setminpriority(int priorityLimit) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_setcurrentpath);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int strlen_DE78(char *) __asm__("strlen");
 extern char *strcpy_DE78(char *, char *) __asm__("strcpy");
 extern int strncmp_DE78(char *, char *, int) __asm__("strncmp");
@@ -1938,7 +1905,6 @@ void FILESYS_setcurrentpath(char *path) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_getcurrentpath);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char currentdirectory_DF80[] __asm__("currentdirectory");
 void strncpy_DF80(char *, char *, int) __asm__("strncpy");
 /**
@@ -1954,7 +1920,6 @@ void FILESYS_getcurrentpath(char *dst) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", iFILESYS_ExecCommand);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* gFileDevice: the file system's command manager (FILESYS_initadr sets it up). Layout from every use in this unit;
    field names are FILE_FILEDEVICE's. Several fields are also reached through their own splat symbols (declared
@@ -2245,7 +2210,6 @@ void iFILE_perror(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", reserveop);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void MUTEX_lock(void *);
 extern int opcount_E670 __asm__("opcount");
@@ -2287,7 +2251,6 @@ struct FILEOPERATION_def *reserveop_impl(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", freeop);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void MEM_fill(int, int, int);
 extern void MUTEX_unlock(void *);
 
@@ -2308,7 +2271,6 @@ void freeop(int fop) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", reservehandle);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void MUTEX_unlock_E800(void *) __asm__("MUTEX_unlock");
 struct HANDLE_def *reservehandle_impl(void) __asm__("reservehandle");
 /**
@@ -2338,7 +2300,6 @@ struct HANDLE_def *reservehandle_impl(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", freehandle);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void MUTEX_unlock(void *);
 
 /**
@@ -2358,8 +2319,6 @@ void freehandle(int handle) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_setmemcallbacks);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 extern int gFileSysOpts_E910[4] __asm__("gFileSysOpts");
 /**
  * Sets the file system's allocate and free callbacks (gFileSysOpts +0x4 and +0x8).
@@ -2376,7 +2335,6 @@ void FILESYS_setmemcallbacks(int mallocFn, int freeFn) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_getopts);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* gFileSysOpts (FILESYSOPTS's names at these offsets) and the live CD settings FILESYS_cdSettings (CDVD_initFileSystem's
    CdCfg_4040 names, names ours). */
 struct A_E928 { int size, malloc, free, cdMediaMode, cdNameLen, useDisc, cdRoot, REAL_filedevice; };
@@ -2442,7 +2400,6 @@ int FILESYS_setopts(int *opts) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", synccallback);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct S_EA48 { volatile int e, a, b, d, r, n; int c; int (*fn)(int, int, int, int, int, void *); int h; };
 extern int FILESYS_completeop_EA48(int) __asm__("FILESYS_completeop");
@@ -2490,7 +2447,6 @@ void synccallback(int request, int mode, struct S_EA48 *job) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", syncblockio);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void FILESYS_callbackop_EB50(int, void (*)(void)) __asm__("FILESYS_callbackop");
 extern int FILESYS_waitop(int);
@@ -2537,7 +2493,6 @@ int syncblockio(int filehandle, int offset, int buffer, int bytes, int priority,
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_opensync);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int FILESYS_open_EBF0(int, int, int, int) __asm__("FILESYS_open");
 extern void FILESYS_waitop_EBF0(int) __asm__("FILESYS_waitop");
 extern int FILESYS_opstatus_EBF0(int) __asm__("FILESYS_opstatus");
@@ -2571,7 +2526,6 @@ int FILESYS_opensync_impl(int name, int mode, int priority, int *outHandle) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_readsync);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void FILESYS_read_EC60(void) __asm__("FILESYS_read");
 extern int syncblockio_EC60(int, int, int, int, int, void (*)(void)) __asm__("syncblockio");
 
@@ -2595,7 +2549,6 @@ int FILESYS_readsync(int filehandle, int offset, int buffer, int bytes, int prio
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_writesync);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void FILESYS_write_EC80(void) __asm__("FILESYS_write");
 extern int syncblockio_EC60(int, int, int, int, int, void (*)(void)) __asm__("syncblockio");
 
@@ -2619,7 +2572,6 @@ int FILESYS_writesync(int filehandle, int offset, int buffer, int bytes, int pri
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_closesync);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void FILESYS_waitop_ECA0(int) __asm__("FILESYS_waitop");
 int FILESYS_completeop_ECA0(int) __asm__("FILESYS_completeop");
 int FILESYS_close_ECA0(int, int, int) __asm__("FILESYS_close");
@@ -2650,7 +2602,6 @@ int FILESYS_closesync(int filehandle, int priority) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_sizesync);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void FILESYS_waitop_ECF8(int) __asm__("FILESYS_waitop");
 int FILESYS_completeop_ECF8(int) __asm__("FILESYS_completeop");
 int FILESYS_size_ECF8(int, int, int) __asm__("FILESYS_size");
@@ -2678,7 +2629,6 @@ int FILESYS_sizesync(int file, int priority) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_addbigsync);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int FILESYS_addbig_ED50(int, int, int, int) __asm__("FILESYS_addbig");
 extern void FILESYS_waitop_ED50(int) __asm__("FILESYS_waitop");
 extern int FILESYS_opstatus_ED50(int) __asm__("FILESYS_opstatus");
@@ -2711,7 +2661,6 @@ int FILESYS_addbigsync(int name, int allocFlags, int priority, int *outResult) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_delbigsync);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void FILESYS_waitop_EDC0(int) __asm__("FILESYS_waitop");
 int FILESYS_completeop_EDC0(int) __asm__("FILESYS_completeop");
 int FILESYS_delbig_EDC0(int, int, int) __asm__("FILESYS_delbig");
@@ -2739,7 +2688,6 @@ int FILESYS_delbigsync(int file, int priority) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_existssync);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void FILESYS_waitop_EE18(int) __asm__("FILESYS_waitop");
 int FILESYS_completeop_EE18(int) __asm__("FILESYS_completeop");
 int FILESYS_exists_EE18(int, int, int) __asm__("FILESYS_exists");
@@ -2767,7 +2715,6 @@ int FILESYS_existssync(int name, int priority) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", queueadd);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void MUTEX_unlock_qa(void *) __asm__("MUTEX_unlock");
 extern char hlafile_mutex_9C08[] __asm__("hlafile_mutex");
 
@@ -2793,7 +2740,6 @@ void queueadd(REQUESTQUEUE *list, REQUESTSTRUCTtag *node) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", queuefetch);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void MUTEX_unlock_EED8(void *) __asm__("MUTEX_unlock");
 extern char hlafile_mutex_9C08[] __asm__("hlafile_mutex");
 
@@ -2824,7 +2770,6 @@ void *queuefetch(void **queue) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", newrequestid);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int hlafile_requestidcounter_EF40[] __asm__("hlafile_requestidcounter");
 
 /**
@@ -2850,7 +2795,6 @@ void newrequestid(unsigned char *req) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", locaterequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern REQUESTSTRUCTtag *hlafile_request_0C34 __asm__("hlafile_request");
 extern int numrequests_9BF0[] __asm__("numrequests");
 
@@ -2879,7 +2823,6 @@ REQUESTSTRUCTtag *locaterequest(int requestId) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", releaserequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void queueadd_rr(char *, char *) __asm__("queueadd");
 extern char freequeue_9BF8[] __asm__("freequeue");
 
@@ -2908,7 +2851,6 @@ void releaserequest(REQUESTSTRUCTtag* request) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", finishrequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char hlafile_mutex_F028[] __asm__("hlafile_mutex");
 extern void MUTEX_lock_F028(void *) __asm__("MUTEX_lock");
 extern void MUTEX_unlock_F028(void *) __asm__("MUTEX_unlock");
@@ -2953,7 +2895,6 @@ extern char hlafile_mutex[];                       /* request list mutex */
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", loadfileclosecallback);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void FILESYS_completeop_F0B8(int) __asm__("FILESYS_completeop");
 
@@ -2975,7 +2916,6 @@ void loadfileclosecallback_impl(int opHandle, int opStatus, struct REQUESTSTRUCT
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", loadfilereadcallback);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void FILESYS_callbackop(int, void *);
 extern int FILESYS_completeop_F0F0(int) __asm__("FILESYS_completeop");
 extern int FILESYS_close(int, int, void *);
@@ -3016,7 +2956,6 @@ void loadfilereadcallback(int request, int status, int *job) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", loadfilesizecallback);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void fCF70_F1E0(int, char *) __asm__("FILESYS_callbackop");
 extern int fD310_F1E0(int) __asm__("FILESYS_completeop");
 extern int fD5A0_F1E0(int, int, void *) __asm__("FILESYS_close");
@@ -3057,7 +2996,6 @@ void loadfilesizecallback(int opHandle, int opStatus, REQUESTSTRUCTtag* userdata
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", loadfileopencallback);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int FILESYS_completeop_F2C0(int) __asm__("FILESYS_completeop");
 extern int FILESYS_size_F2C0(int, int, void *) __asm__("FILESYS_size");
@@ -3106,7 +3044,6 @@ void loadfileopencallback(int opHandle, int opStatus, struct REQUESTSTRUCTtag *r
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", readfilereadcallback);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int FILESYS_completeop_F3C0(int) __asm__("FILESYS_completeop");
 
 /**
@@ -3142,7 +3079,6 @@ void readfilereadcallback(int opHandle, int opStatus, struct REQUESTSTRUCTtag *r
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", ASYNCFILE_init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 /* hlafile.cpp's REQUESTSTRUCTtag (0x30, ealib/hlafile.h): [O] member names at these offsets. */
 typedef struct E_F488 { int id; struct E_F488 *next; int pad[5]; volatile int fop; int pad2[4]; } E_F488;
@@ -3184,7 +3120,6 @@ void ASYNCFILE_init(int n, int x) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", ASYNCFILE_restore);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int numrequests;
 extern int ASYNCFILE_cancel(int);
@@ -3224,7 +3159,6 @@ void ASYNCFILE_restore(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", ASYNCFILE_load);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char freequeue_F690[] __asm__("freequeue");
 extern int *f_EED8_F690(char *) __asm__("queuefetch");
 extern void f_EF40_F690(void *) __asm__("newrequestid");
@@ -3268,7 +3202,6 @@ int ASYNCFILE_load(int name, int memtype) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", ASYNCFILE_loadat);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void loadfileopencallback_F748(void) __asm__("loadfileopencallback");
 extern int freequeue_F748[] __asm__("freequeue");
 
@@ -3306,7 +3239,6 @@ int ASYNCFILE_loadat(char *fileName, int address, int maxSize) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", ASYNCFILE_read);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void fCF70_F808(int, char *) __asm__("FILESYS_callbackop");
 extern int fD648_F808(int, int, int, int, int, void *) __asm__("FILESYS_read");
 extern char *fEED8_F808(char *) __asm__("queuefetch");
@@ -3351,7 +3283,6 @@ int ASYNCFILE_read(int file, int offset, int buffer, int size) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", ASYNCFILE_setcallback);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void MUTEX_unlock_F8E8(void *) __asm__("MUTEX_unlock");
 extern char hlafile_mutex_9C08[] __asm__("hlafile_mutex");
 extern char *locaterequest_F8E8(int) __asm__("locaterequest");
@@ -3383,7 +3314,6 @@ void ASYNCFILE_setcallback_impl(int reqId, void (*fn)(int)) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", ASYNCFILE_getstatus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void mlock_F980(char *) __asm__("MUTEX_lock");
 extern void munlock_F980(char *) __asm__("MUTEX_unlock");
@@ -3410,7 +3340,6 @@ int ASYNCFILE_getstatus(int handle) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", ASYNCFILE_release);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void MUTEX_unlock_AR(void *) __asm__("MUTEX_unlock");
 extern int FILESYS_waitop(int);
@@ -3462,7 +3391,6 @@ int ASYNCFILE_release(int handle, int *address, int *size) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", ASYNCFILE_cancel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void mlock_FAF0(char *) __asm__("MUTEX_lock");
 extern void munlock_FAF0(char *) __asm__("MUTEX_unlock");
 extern void fD148_FAF0(int) __asm__("FILESYS_cancelop");
@@ -3507,7 +3435,6 @@ int ASYNCFILE_cancel(int handle) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", validatehandle);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int validatehandle_impl(int **arg0, int **arg1, int ***arg2) __asm__("validatehandle");
 /**
  * Checks a stream tap handle and resolves its stream header.
@@ -3566,7 +3493,6 @@ int inbetween(unsigned int start, unsigned int end, unsigned int addr) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", decbufferusage);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void MUTEX_lock(void *);
 void MUTEX_unlock_FC48(void *) __asm__("MUTEX_unlock");
 void FILESYS_priorityop_FC48(int, int) __asm__("FILESYS_priorityop");
@@ -3602,7 +3528,6 @@ void decbufferusage(STREAMHEADERtag *stream, int size) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", getfreerequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int stream_requestidcounter_FCD8[] __asm__("stream_requestidcounter");
 extern STREAMREQUESTtag *getfreerequest_impl(STREAMHEADERtag *strm) __asm__("getfreerequest");
 
@@ -3638,7 +3563,6 @@ STREAMREQUESTtag *getfreerequest_impl(STREAMHEADERtag *strm) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", queuerequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void MUTEX_lock_FD58(void *) __asm__("MUTEX_lock");
 extern void MUTEX_unlock_FD58(void *) __asm__("MUTEX_unlock");
 
@@ -3734,7 +3658,6 @@ void freerequest(STREAMHEADERtag *stream, STREAMREQUESTtag *n) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", filterchunk);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct E_FE88 { int mask; int value; int result; };
 struct T_FE88 { char pad[0x1C]; struct E_FE88 *ents; int count; };
 
@@ -3761,7 +3684,6 @@ int filterchunk(struct T_FE88 *table, int *key) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", parsechunks);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int filterchunk_FED0(STREAMHEADERtag *, STREAMCHUNKHDR *) __asm__("filterchunk");
 extern void MUTEX_unlock_FED0(void *) __asm__("MUTEX_unlock");
 
@@ -3855,7 +3777,6 @@ int parsechunks(STREAMHEADERtag *self) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", opencallback);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int FILESYS_completeop_00D8(int) __asm__("FILESYS_completeop");
 void restartstream_00D8(void *, int) __asm__("restartstream");
 
@@ -3881,7 +3802,6 @@ void opencallback(int request, int status, STREAMHEADERtag *stream) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", closecallback);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void FILESYS_callbackop_0118(int, void *) __asm__("FILESYS_callbackop");
 void FILESYS_completeop_0118(int) __asm__("FILESYS_completeop");
 int FILESYS_open_0118(void *, int, int, void *) __asm__("FILESYS_open");
@@ -3909,7 +3829,6 @@ void closecallback(int request, int status, STREAMHEADERtag *stream) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", readcallback);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern void MUTEX_lock_0170(void *) __asm__("MUTEX_lock");
 extern void MUTEX_unlock_0170(void *) __asm__("MUTEX_unlock");
@@ -3962,7 +3881,6 @@ void readcallback(int request, int status, STREAMHEADERtag *stream) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", startnextrequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void MUTEX_unlock_0270(void *) __asm__("MUTEX_unlock");
 extern int strcmp_0270(char *, char *) __asm__("strcmp");
@@ -4043,7 +3961,6 @@ void startnextrequest(STREAMHEADERtag *self, int priority) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", restartstream);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void MUTEX_lock(void *);
 extern void MUTEX_unlock_03D0(void *) __asm__("MUTEX_unlock");
@@ -4300,7 +4217,6 @@ void *STREAM_create(int nslots, int nq, int nreq, char *mem, int size) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_setfilter);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int fFBD0_0948(int, void *, void *) __asm__("validatehandle");
 
 /**
@@ -4333,7 +4249,6 @@ void STREAM_setfilter(int handle, int channel, int typeMask, int typeValue, int 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_destroy);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int f_FBD0_0A28(int, void *, void *) __asm__("validatehandle");
 extern void f_1110_0A28(int) __asm__("STREAM_kill");
 extern int f_5440_0A28(int) __asm__("THREAD_iscurrent");
@@ -4449,7 +4364,6 @@ void STREAM_setgreedystate(int streamHandle, int greedyState) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_taphandle);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int validatehandle_0BF8(int, void *, void *) __asm__("validatehandle");
 
 /**
@@ -4498,7 +4412,6 @@ int STREAM_tapnum(int handle) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_queuefile);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int validatehandle_0C88(int, void *, void *) __asm__("validatehandle");
 extern STREAMREQUESTtag *getfreerequest_0C88(STREAMHEADERtag *) __asm__("getfreerequest");
 extern void queuerequest_0C88(STREAMHEADERtag *, STREAMREQUESTtag *) __asm__("queuerequest");
@@ -4555,7 +4468,6 @@ int STREAM_queuefile(int handle, char *name, int offset, int endchunkid) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_queuemem);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int validatehandle_0D80(int, STREAMHEADERtag **, TAPSTRUCTtag **) __asm__("validatehandle");
 extern STREAMREQUESTtag *getfreerequest_0D80(STREAMHEADERtag *) __asm__("getfreerequest");
 extern void queuerequest_0D80(STREAMHEADERtag *, STREAMREQUESTtag *) __asm__("queuerequest");
@@ -4613,7 +4525,6 @@ int STREAM_queuemem(int handle, char *data, int n, int key) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_cancelrequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void MUTEX_unlock_0E90(void *) __asm__("MUTEX_unlock");
 extern STREAMCHUNKHDR *STREAM_get_0E90(TAPSTRUCTtag *) __asm__("STREAM_get");
 extern void STREAM_release_0E90(TAPSTRUCTtag *, STREAMCHUNKHDR *) __asm__("STREAM_release");
@@ -4807,7 +4718,6 @@ void STREAM_kill(int streamHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_get);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int validatehandle_12E0(int, STREAMHEADERtag **, TAPSTRUCTtag **) __asm__("validatehandle");
 extern void MUTEX_lock_12E0(void *) __asm__("MUTEX_lock");
@@ -4859,7 +4769,6 @@ STREAMCHUNKHDR *STREAM_get(int tapHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_release);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int fFBD0_13E8(int, void *, void *) __asm__("validatehandle");
 extern void fFC48_13E8(STREAMHEADERtag *, int) __asm__("decbufferusage");
 extern void fMLK_13E8(MUTEX *) __asm__("MUTEX_lock");
@@ -4962,7 +4871,6 @@ int STREAM_isendofstream(int handle) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", STREAM_buffersize);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int validatehandle_1580(void *, void *, void *) __asm__("validatehandle");
 
 /**
@@ -5072,7 +4980,6 @@ int STREAM_requeststate(int handle, int requestId) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_exists);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int sync_priority_1700[] __asm__("sync_priority");
 void FILESYS_existssync_1700(int, int) __asm__("FILESYS_existssync");
 /**
@@ -5114,7 +5021,6 @@ int filesizeatom(int priority, int *namePtr) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_size);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void FILESYS_atomic_1798(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
 void filesizeatom_1798(void) __asm__("filesizeatom");
 extern int sync_priority_1798[] __asm__("sync_priority");
@@ -5137,7 +5043,6 @@ void FILE_size(int fileName) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_sizez);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void FILESYS_atomic_17D8(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
 void filesizeatom_17D8(void) __asm__("filesizeatom");
 extern int sync_priority_17D8[] __asm__("sync_priority");
@@ -5160,8 +5065,6 @@ void FILE_sizez(int fileName) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", loadfileatom);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Whole-file load step for FILESYS_atomic: opens the file, allocates its size through the allocate callback
  * (D_00450C14, with the flags in word 4), reads it and closes it; returns the buffer, or 0.
@@ -5191,7 +5094,6 @@ int loadfileatom(int priority, int *loadArgs) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_load);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void *FILESYS_atomic_1900(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
 void loadfileatom_18C8(void) __asm__("loadfileatom");
 extern int sync_priority_18C8[] __asm__("sync_priority");
@@ -5220,7 +5122,6 @@ void *FILE_load(int name, int flags) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadz);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void *FILESYS_atomic_1908(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
 void loadfileatom_1908(void) __asm__("loadfileatom");
 extern int sync_priority_1908[] __asm__("sync_priority");
@@ -5248,8 +5149,6 @@ void *FILE_loadz(int name, int flags) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", loadfilesizeatom);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Whole-file load step for FILESYS_atomic that also reports the size: like loadfileatom, storing the size in word 2 of
  * the argument block.
@@ -5280,7 +5179,6 @@ int loadfilesizeatom(int priority, int *loadArgs) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadsize);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int FILESYS_atomic_1A10(void (*)(void), int, int, void*) __asm__("FILESYS_atomic");
 extern int sync_priority_0C38[] __asm__("sync_priority");
 extern void loadfilesizeatom_1948(void) __asm__("loadfilesizeatom");
@@ -5312,7 +5210,6 @@ int FILE_loadsize(const char *fileName, int *sizeOut, int memFlags) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadsizez);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int FILESYS_atomic_1ACC(void (*)(void), int, int, void*) __asm__("FILESYS_atomic");
 extern int sync_priority_0C38[] __asm__("sync_priority");
 extern void loadfilesizeatom_1948(void) __asm__("loadfilesizeatom");
@@ -5346,7 +5243,6 @@ int FILE_loadsizez(int name, int *size, int flags) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", loadfileatatom);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int FILESYS_opensync_1AD0(int, int, int, int *) __asm__("FILESYS_opensync");
 extern void FILESYS_closesync_1AD0(int, int) __asm__("FILESYS_closesync");
@@ -5378,7 +5274,6 @@ int loadfileatatom_impl(int priority, B_1AD0 *loadReq) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadat);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int sync_priority_0C38[] __asm__("sync_priority");
 extern void FILESYS_atomic(int *, int, int, void *);
 extern int loadfileatatom[];
@@ -5407,7 +5302,6 @@ void FILE_loadat(int name, int address, int maxsize) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadatz);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef struct { int a; int b; int c; int d; int e; int pad[3]; } S_1BB8;
 extern int sync_priority_1BB8[] __asm__("sync_priority");
 extern void f_1BB8_cb(void) __asm__("loadfileatatom");
@@ -5437,7 +5331,6 @@ int FILE_loadatz(int name, int address, int maxsize) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", scatterloadatom);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void *FILE_loadz_1C00(const char *, int) __asm__("FILE_loadz");
 
 /**
@@ -5468,7 +5361,6 @@ int scatterloadatom(void *priority, SCATTERREQUEST* batch) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_scatterload);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void cb_1C98(void) __asm__("scatterloadatom");
 extern int FILESYS_atomic_1C98(void (*)(void), int, int, SCATTERREQUEST *) __asm__("FILESYS_atomic");
 extern int sync_priority_0C38[] __asm__("sync_priority");
@@ -5501,7 +5393,6 @@ int FILE_scatterload(int fileCount, const char **names, void **buffers, int memF
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_scatterloadz);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void cb_1D00(void) __asm__("scatterloadatom");
 extern int FILESYS_atomic_1D00(void (*)(void), int, int, SCATTERREQUEST *) __asm__("FILESYS_atomic");
 extern int sync_priority_0C38[] __asm__("sync_priority");
@@ -5534,7 +5425,6 @@ int FILE_scatterloadz(int fileCount, const char **names, void **buffers, int mem
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", loadbigheaderatom);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* gFileSysOpts: the file system's settings (0x24 bytes: FILESYS_getopts hands out a copy, FILESYS_setopts takes one).
    Field names are their offsets; f04 / f08 are also reached through their own splat symbols. */
@@ -5595,7 +5485,6 @@ int loadbigheaderatom(int priority, int *loadArgs) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadbigheader);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void *FILESYS_atomic_1EC8(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
 void loadbigheaderatom_1EC8(void) __asm__("loadbigheaderatom");
 extern int sync_priority_1EC8[] __asm__("sync_priority");
@@ -5620,7 +5509,6 @@ void *FILE_loadbigheader(int fileName, int memFlags) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadbigheaderz);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void FILESYS_atomic_1F08(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
 void loadbigheaderatom_1F08(void) __asm__("loadbigheaderatom");
 extern int sync_priority_1F08[] __asm__("sync_priority");
@@ -5644,7 +5532,6 @@ void FILE_loadbigheaderz(int fileName, int memFlags) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_save);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char *REAL_filedevice_1F48[] __asm__("REAL_filedevice");
 extern int strncmp_1F48(char *, char *, int) __asm__("strncmp");
 extern void strcat_1F48(char *, char *) __asm__("strcat");
@@ -5690,7 +5577,6 @@ unsigned int FILE_save(char *name, char *data, int len) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_savez);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char *REAL_filedevice_2030[] __asm__("REAL_filedevice");
 extern int strncmp_2030(char *, char *, int) __asm__("strncmp");
 extern void strcat_2030(char *, char *) __asm__("strcat");
@@ -5741,7 +5627,6 @@ unsigned int FILE_savez(char *name, char *data, int len) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_unpacksizez);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int FILE_loadatz_2130(int, void *, int) __asm__("FILE_loadatz");
 int unpacksizez_2130(void *) __asm__("unpacksizez");
 
@@ -5768,7 +5653,6 @@ int FILE_unpacksizez(int fileName) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_unpacksize);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void FILE_loadatz_2168(int, char *, int) __asm__("FILE_loadatz");
 void unpacksizez_2168(char *) __asm__("unpacksizez");
 /**
@@ -5958,7 +5842,6 @@ int FILE_loadpackat(int name, int dst, int max) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_stricmp);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned char _ctype__2490[] __asm__("_ctype_");
 static inline int low_2490(unsigned char *t, int c) {
     int r = c;
@@ -6022,7 +5905,6 @@ int BIG_typeofheader(unsigned char *header) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_sizeofheader);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int BIG_typeofheader_SZ(unsigned char *) __asm__("BIG_typeofheader");
 
 int BIG_sizeofheader_impl(unsigned char *h) __asm__("BIG_sizeofheader");
@@ -6053,7 +5935,6 @@ int BIG_sizeofheader_impl(unsigned char *bigFile) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_debuginfo);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int BIG_sizeofheader_debuginfo(char *) __asm__("BIG_sizeofheader");
 /**
  * Checks a big-file header for the 8-byte debug trailer: a letter and three digits, then a 4-byte tag.
@@ -6090,7 +5971,6 @@ int BIG_debuginfo(char *base, int *num, int *tag) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_version);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void BIG_debuginfo_2740(int, int *, int) __asm__("BIG_debuginfo");
 /**
  * Returns the version number of a BIG archive (the first value BIG_debuginfo reports), or 0.
@@ -6108,7 +5988,6 @@ int BIG_version(int bigFile) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_locateentryz);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int BIG_debuginfo_LOC(char *, int *, int *) __asm__("BIG_debuginfo");
 extern int BIG_sizeofheader_LOC(char *) __asm__("BIG_sizeofheader");
@@ -6227,7 +6106,6 @@ char *BIG_locateentry(char *base, char *name, int idx, int *out1, int *out2) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_locateoffset);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void BIG_locateentry_2D00(int, int, int, void *, int) __asm__("BIG_locateentry");
 
 /**
@@ -6254,7 +6132,6 @@ int name;
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_locateoffsetz);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void BIG_locateentryz_2D30(int, int, int, void *, int) __asm__("BIG_locateentryz");
 
 /**
@@ -6282,7 +6159,6 @@ int name;
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_pointer);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int f_2D60_cb(int, int, int, int *, int) __asm__("BIG_locateentry");
 
 /**
@@ -6303,7 +6179,6 @@ int BIG_pointer(int base, int x) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_pointerz);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int f_2DA8_cb(int, int, int, int *, int) __asm__("BIG_locateentryz");
 
 /**
@@ -6360,7 +6235,6 @@ int BIG_locatez(int bigBase, int name) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_locatemany);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int BIG_locate_2E50(int, signed char *) __asm__("BIG_locate");
 extern signed char *strchr_2E50(signed char *, int) __asm__("strchr");
 
@@ -6390,7 +6264,6 @@ void BIG_locatemany(int bigBase, signed char *names, int *out) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_count);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int BIG_typeofheader_2EE0(unsigned char *) __asm__("BIG_typeofheader");
 
 int BIG_count_impl(unsigned char *h) __asm__("BIG_count");
@@ -6419,7 +6292,6 @@ int BIG_count_impl(unsigned char *header) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_name);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 char *strcpy(char *, const char *);
 char *BIG_locateentry_2F70(int, int, int, int, int) __asm__("BIG_locateentry");
 
@@ -6449,7 +6321,6 @@ char *BIG_name(int bigBase, int index, char *dst) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_namez);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 char *strcpy(char *, const char *);
 char *BIG_locateentryz_2FC8(int, int, int, int, int) __asm__("BIG_locateentryz");
 
@@ -6479,7 +6350,6 @@ char *BIG_namez(int bigBase, int index, char *dst) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SYNCTASK_add(void (*)(void), int, int);
 extern void FILEDEV_readexec(void);
 extern int currentfilesystem_3020[] __asm__("currentfilesystem");
@@ -6512,7 +6382,6 @@ void FILEDEV_init(int maxOpenFiles, int discAvail) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_resolvename);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* gFileSysOpts: the file system's settings (0x24 bytes: FILESYS_getopts hands out a copy, FILESYS_setopts takes one).
    Field names are their offsets; f04 / f08 are also reached through their own splat symbols. */
@@ -6578,7 +6447,6 @@ void FILEDEV_resolvename_i(char *path, char *out, int *kind) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_open);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void FILEDEV_resolvename(int, char *, int *);
 extern int CDVD_findFileNumber_3208(char *, int, int *) __asm__("CDVD_findFileNumber");
 extern int sceOpen(char *, int);
@@ -6643,7 +6511,6 @@ int FILEDEV_open(int path, unsigned int flags, int *out) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_close);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void sceClose(int);
 extern int FILEDEV_lasthandle_0C40[] __asm__("FILEDEV_lasthandle");
 
@@ -6673,7 +6540,6 @@ int FILEDEV_close(int fsHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_readreq);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct S_3350 { int a, b, c, d, e; };
 extern volatile struct S_3350 gHarddriveReadRequest_3350 __asm__("gHarddriveReadRequest");
@@ -6707,7 +6573,6 @@ int FILEDEV_readreq(int fsHandle, int buffer, int fileOffset, int byteCount) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_readexec);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int sceLseek(int, int, int);
 extern int FILEDEV_lasthandle_33B0 __asm__("FILEDEV_lasthandle");
@@ -6840,7 +6705,6 @@ void CDVD_signalAlarmSema(int alarmId, int alarmTime, int semaId) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_sleepHsyncs);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void WaitSema(int);
 extern void DeleteSema(int);
 /* The kernel's semaphore parameters (Sony's SemaParam; the field names are CDVD_initFileSystem's SemaParam_4040's). */
@@ -6872,7 +6736,6 @@ void CDVD_sleepHsyncs(unsigned short hsyncTicks) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_readCurrentSector);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int CDVD_state_3618[] __asm__("CDVD_state");
 extern char CDVD_sectorBuffer_3618[] __asm__("CDVD_sectorBuffer");
@@ -6946,7 +6809,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", func_003E3758);
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", fi_cmp);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int hashcollision_3968[] __asm__("hashcollision");
 
 /**
@@ -6969,7 +6831,6 @@ int fi_cmp(unsigned int *lhs, unsigned int *rhs) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_buildFileTable);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int CDVD_hashname_39A8(char *, int) __asm__("CDVD_hashname");
 extern void qsort_39A8(char *, int, int, void *) __asm__("qsort");
 extern char *strcpy_39A8(char *, char *) __asm__("strcpy");
@@ -7029,7 +6890,6 @@ int CDVD_buildFileTable(char *src, char *dst, int n, int seed) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_wakeReader);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int CDVD_state_3AD8[] __asm__("CDVD_state");
 void iSignalSema_3AD8(int) __asm__("iSignalSema");
 /**
@@ -7043,7 +6903,6 @@ void CDVD_wakeReader(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_issueStepRead);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int CDVD_state_3B00[] __asm__("CDVD_state");
 extern int sceCdRead_3B00(int, int, int, int *) __asm__("sceCdRead");
@@ -7083,7 +6942,6 @@ void CDVD_issueStepRead(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_readerThread);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* Field names: CDVD_initFileSystem's CdState_4040 view of the same record where they agree (names ours). */
 struct sC40Mode {                   /* the CD read mode handed to sceCdRead */
@@ -7184,7 +7042,6 @@ void CDVD_readerThread_impl(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_recoverRead);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void MEM_copy_3D78(void *, void *, int) __asm__("MEM_copy");
 extern int sceCdCallback_3D78(void *) __asm__("sceCdCallback");
 extern void sceCdInitEeCB_3D78(int, void *, int) __asm__("sceCdInitEeCB");
@@ -7277,7 +7134,6 @@ int CDVD_recoverRead(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_checkFailedRead);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int CDVD_state_4000[] __asm__("CDVD_state");
 void CDVD_recoverRead_4000(void) __asm__("CDVD_recoverRead");
 
@@ -7300,7 +7156,6 @@ int CDVD_checkFailedRead(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_initFileSystem);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void MEM_fill_4040(void *, int, int) __asm__("MEM_fill");
 extern int sceCdInit_4040(int) __asm__("sceCdInit");
 extern void sceCdMmode_4040(int) __asm__("sceCdMmode");
@@ -7520,7 +7375,6 @@ unsigned int CDVD_initFileSystem(unsigned int n, void *files) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_shutdownFileSystem);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SYNCTASK_del_44B0(void (*)(void)) __asm__("SYNCTASK_del");
 extern void sceCdCallback(int);
 extern void sceCdInit(int);
@@ -7624,7 +7478,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", func_003E4648);
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_readFileEntry);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int FILESYS_cdSettings[];
 extern char *CDVD_fileTable_48D8[] __asm__("CDVD_fileTable");
 extern char *strncpy(char *, const char *, int);
@@ -7664,7 +7517,6 @@ int CDVD_readFileEntry_48D8(int fileIndex, char *nameOut, int *sizeOut, int *sec
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", CDVD_findFileEntry);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int CDVD_findFileNumber(int, int, int *);
 extern int FILESYS_cdSettings[];
 extern int CDVD_fileTable_9C78[] __asm__("CDVD_fileTable");
@@ -7694,7 +7546,6 @@ int CDVD_findFileEntry(int filePath) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", REAL_restore);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void (*exitfunctions_0C78[])(void) __asm__("exitfunctions");
 
 /**
@@ -7736,7 +7587,6 @@ void REAL_exit(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", REAL_addexit);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int exitfunctions_4A30[] __asm__("exitfunctions");
 
 /**
@@ -7791,7 +7641,6 @@ void REAL_removeexit(void (*exitFunc)(void)) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void TIMER_setHblankRate_4AF0(int) __asm__("TIMER_setHblankRate");
 extern int AddIntcHandler_4AF0(int, void (*)(void), int) __asm__("AddIntcHandler");
 extern int EnableIntc_4AF0(int) __asm__("EnableIntc");
@@ -7894,7 +7743,6 @@ int TIMER_init(int hz) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_restore);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void RemoveIntcHandler(int, int);
 extern void DisableIntc(int);
 extern int hTimerId_0DDC[] __asm__("hTimerId");
@@ -7992,7 +7840,6 @@ int TIMER_gettick(void)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_elapsedticks);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int TIMER_lastElapsedTick_4EA8[] __asm__("TIMER_lastElapsedTick");
 
 /**
@@ -8013,7 +7860,6 @@ int TIMER_elapsedticks(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_reset);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int TIMER_deadline_4EE8[] __asm__("TIMER_deadline");
 extern int TIMER_lastElapsedTick_4EE8[] __asm__("TIMER_lastElapsedTick");
 extern volatile int TIMER_ticks_4EE8[] __asm__("TIMER_ticks");
@@ -8036,7 +7882,6 @@ void TIMER_reset(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_settimeout);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int TIMER_gettick_4F08(void) __asm__("TIMER_gettick");
 extern int TIMER_deadline_4F08[] __asm__("TIMER_deadline");
 
@@ -8057,7 +7902,6 @@ void TIMER_settimeout(int delayTicks) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_waittimeout);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int TIMER_testtimeout();
 extern void SYNCTASK_run_4F40(int) __asm__("SYNCTASK_run");
 extern void THREAD_yield_4F40(int) __asm__("THREAD_yield");
@@ -8079,7 +7923,6 @@ void TIMER_waittimeout(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_testtimeout);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int TIMER_gettick();
 extern int TIMER_deadline_4F80[] __asm__("TIMER_deadline");
 
@@ -8098,7 +7941,6 @@ int TIMER_testtimeout(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_waitticks);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void SYNCTASK_run_4FB0(int) __asm__("SYNCTASK_run");
 void THREAD_yield_4FB0(int) __asm__("THREAD_yield");
 
@@ -8122,7 +7964,6 @@ void TIMER_waitticks(int ticks) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_getfrequency);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int TIMERhz_5008[4] __asm__("TIMERhz");
 
 /**
@@ -8141,7 +7982,6 @@ int TIMER_getfrequency(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int GetThreadId_5018(void) __asm__("GetThreadId");
 extern void ChangeThreadPriority_5018(int, int) __asm__("ChangeThreadPriority");
 extern void MUTEX_create_5018(void *) __asm__("MUTEX_create");
@@ -8167,7 +8007,6 @@ void THREAD_init(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_restore);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void MUTEX_destroy(void *);
 extern void MEM_clear_5068(int *, int) __asm__("MEM_clear");
 extern int THREAD_mainThread_5068[] __asm__("THREAD_mainThread");
@@ -8209,7 +8048,6 @@ void THREAD_create(int thread, int entryProc, int stackAddr, int stackSize, int 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_createparam);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int CreateThread(void *);
 extern void StartThread(int, int);
 extern int D_004A30F0;
@@ -8288,7 +8126,6 @@ int THREAD_createparam_a(int *self, int entryProc, int startParam, int stackAddr
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_destroy);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void iReferThreadStatus(int, void *);
 extern void ReferThreadStatus(int, void *);
 extern void iTerminateThread_51A0(int) __asm__("iTerminateThread");
@@ -8376,7 +8213,6 @@ void THREAD_wakeOnAlarm(int alarmId, int alarmTime, int threadId) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_yieldticks);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void abm_YT(char *) __asm__("REAL_abortmessage");
 extern int f5008_YT(void) __asm__("TIMER_getfrequency");
 extern int f3B20_YT(int, char *, int) __asm__("SetAlarm");
@@ -8425,7 +8261,6 @@ void THREAD_yieldticks(int numTicks) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_yield);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int TIMERhz_5398 __asm__("TIMERhz");
 extern int bInTimerSubroutine_5398 __asm__("bInTimerSubroutine");
 extern void THREAD_yieldticks_5398(int) __asm__("THREAD_yieldticks");
@@ -8467,7 +8302,6 @@ void THREAD_yield_impl(int ms) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_iscurrent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int THREAD_mainThread[];
 
 /**
@@ -8495,7 +8329,6 @@ int THREAD_iscurrent(THREAD *thread) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_getpriority);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int GetThreadId();
 extern void ReferThreadStatus(int, void *);
 extern void iReferThreadStatus(int, void *);
@@ -8534,7 +8367,6 @@ int THREAD_getpriority(int *thread) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_setpriority);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void ChangeThreadPriority_5508(int, int) __asm__("ChangeThreadPriority");
 extern void iChangeThreadPriority_5508(int, int) __asm__("iChangeThreadPriority");
 extern int GetThreadId_5508(void) __asm__("GetThreadId");
@@ -8573,7 +8405,6 @@ int THREAD_setpriority(THREAD *thread, int priority) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_testexit);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void ReferThreadStatus(int, void *);
 extern void iReferThreadStatus(int, void *);
 extern int bInTimerSubroutine_0DE4[] __asm__("bInTimerSubroutine");
@@ -8609,7 +8440,6 @@ int THREAD_testexit(THREAD *thread) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_waitexit);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void THREAD_yieldticks_55E0(int) __asm__("THREAD_yieldticks");
 extern int TIMER_gettick_55E0() __asm__("TIMER_gettick");
 extern void ReferThreadStatus_55E0(int, int *) __asm__("ReferThreadStatus");
@@ -8733,7 +8563,6 @@ void MUTEX_lock(void *mutex) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", MUTEX_unlock);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int GetThreadId();
 extern void SignalSema(int);
 extern void iSignalSema(int);
@@ -8766,7 +8595,6 @@ void MUTEX_unlock_5760(void *mutex) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", SYNCTASK_init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char systemtasksubs_57D0[] __asm__("systemtasksubs");
 void MEM_fill_57D0(char *, int, int) __asm__("MEM_fill");
 /**
@@ -8782,7 +8610,6 @@ void SYNCTASK_init(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", SYNCTASK_add);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct T_STA { int fn; int mode; int due; int fC; };
 extern struct T_STA systemtasksubs_STA[16] __asm__("systemtasksubs");
 extern int reentry_STA __asm__("reentry");
@@ -8836,7 +8663,6 @@ void SYNCTASK_add_impl(int fn, int mode, int delay) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", SYNCTASK_del);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef struct { int fn; int b; int c; int d; } STsk_5924;
 extern STsk_5924 systemtasksubs_ED98[] __asm__("systemtasksubs");
 
@@ -8858,7 +8684,6 @@ void SYNCTASK_del(int taskFunc) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", SYNCTASK_run);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sSyncTask {                  /* 16 bytes, systemtasksubs[16]: a task SYNCTASK_run calls when it is due */
     int (*func)(int, int);
@@ -8899,7 +8724,6 @@ int SYNCTASK_run(int mode) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", abortablewait);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SYNCTASK_run_5A10(int) __asm__("SYNCTASK_run");
 
 /**
@@ -8948,8 +8772,6 @@ void PRINT_movedevice(int device, int enable) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_movechannel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Switches a debug print channel (or a group of them) on or off.
  *
@@ -8979,7 +8801,6 @@ void PRINT_movechannel(int channel, int enable) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int PRINTinitialized;                          /* debug output set up (PRINT_init) */
 extern void PRINT_setchannelstate(int, int);
@@ -9021,7 +8842,6 @@ void PRINT_init(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_restore);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int PRINTinitialized_5C60[4] __asm__("PRINTinitialized");
 
 /**
@@ -9039,7 +8859,6 @@ void PRINT_restore(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_vstring);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int PRINTinitialized_5C78[] __asm__("PRINTinitialized");
 
 void PRINT_vstring_5C78(int, char *, va_list) __asm__("PRINT_vstring");
@@ -9117,7 +8936,6 @@ void PRINT_string1(int format, ...) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_setdevicestate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct S_5DC8 { int a; int b; int c; };
 extern void PRINT_movedevice(int, int);
 extern void PRINT_init(void);
@@ -9145,7 +8963,6 @@ void PRINT_setdevicestate(int device, int enable) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_getdevicestate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void PRINT_init(void);
 
 extern int PRINTinitialized_1008[] __asm__("PRINTinitialized");
@@ -9172,7 +8989,6 @@ int PRINT_getdevicestate(int device) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_setdevicename);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct S_5E88 { int a; int b; int c; };
 extern void PRINT_init(void);
 extern struct S_5E88 PRINTdevicelist_5E88[] __asm__("PRINTdevicelist");
@@ -9201,7 +9017,6 @@ void PRINT_setdevicename(int device, int deviceName, int outputFunc) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_setchannelstate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void PRINT_movechannel(int, int);
 extern void PRINT_init(void);
 extern int PRINTinitialized_1008[] __asm__("PRINTinitialized");
@@ -9223,7 +9038,6 @@ void PRINT_setchannelstate(int channel, int enable) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_getchannelstate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct P_5F48 { int a; int b; };
 extern struct P_5F48 PRINTchannellist_5F48[] __asm__("PRINTchannellist");
 extern int PRINTinitialized_5F48[] __asm__("PRINTinitialized");
@@ -9249,7 +9063,6 @@ int PRINT_getchannelstate(int channel) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_setchannelname);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int PRINTchannellist_0E08[] __asm__("PRINTchannellist");
 extern int PRINTinitialized_1008[] __asm__("PRINTinitialized");
 void PRINT_init_5F98(void) __asm__("PRINT_init");
@@ -9274,7 +9087,6 @@ void PRINT_setchannelname(int channel, int channelName) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", PRINT_todevice);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 typedef struct { int a; void (*fn)(int, int); int c; } E_5FF0;
 extern int PRINTinitialized_5FF0[] __asm__("PRINTinitialized");
@@ -9368,7 +9180,6 @@ void SYSTEM_abortmessage(char *fmt, ...) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", MEM_move);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void MEM_copy_6188(unsigned char *, unsigned char *, int) __asm__("MEM_copy");
 void MEM_move_6188(unsigned char *dst, unsigned char *src, int n) __asm__("MEM_move");
 
@@ -9482,7 +9293,6 @@ void DEBUG_breakIfEnabled(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", MEM_crc16);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned short crctab_1018[] __asm__("crctab");
 
 /**
@@ -9584,7 +9394,6 @@ void PRINT_debuggerfunc(int channel, int text) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", MEM_fill);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 void MEM_fill_memset(char *p, int c, int n) __asm__("MEM_fill");
 /**
@@ -9810,7 +9619,6 @@ void MEM_copy_2(void *dst, const void *src, int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", TIMER_setHblankRate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int TIMER_hblankRate_0DA0[] __asm__("TIMER_hblankRate");
 
 /**
@@ -9840,7 +9648,6 @@ void TIMER_setHblankRate(int videoMode) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameLinkCreate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void *RpcAlloc_66F0(int) __asm__("RpcAlloc");
 extern void NetLib_callService_66F0(int *, int, int, int, int, int, int, int, int, int) __asm__("NetLib_callService");
 extern int NetLib_resolveService_66F0(int *, int, int) __asm__("NetLib_resolveService");
@@ -9897,7 +9704,6 @@ NetGameLinkRefT *NetGameLinkCreate(int commRef, int owner, int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameLinkDestroy);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int NetGameLink_destroyService_67F8[] __asm__("NetGameLink_destroyService");
 extern void RpcFree(int *);
 extern void NetLib_callService(int *, int, int, int, int, int, int, int, int, int);
@@ -9954,7 +9760,6 @@ int NetGameLink_completeStatus(int requestKey, int requestFlags, int replyWord10
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameLinkStatus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 /* NetGameLinkRefT (ealib/netgamelink.h): its member names at these offsets. */
 typedef struct { int iopref; int statstate; char pad8[0x150]; int statbuf; } G_6958;
@@ -9996,7 +9801,6 @@ char *NetGameLinkStatus(G_6958 *self) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameLinkPeek);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void func_0041605C_6A70(short *, int, int) __asm__("func_0041605C");
 
 /**
@@ -10032,7 +9836,6 @@ int NetGameLinkPeek(NetGameLinkRefT *block, short **outPacket) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameLinkRecv);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int NetLib_checkSharedBlock(int, int *);
 extern int NetTick(void);
@@ -10099,7 +9902,6 @@ int NetGameLinkRecv_impl(char *self, short *out, int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameLinkSend);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 typedef struct { char b[4]; } U4_6C80;
 /* NetGameLinkRefT (ealib/netgamelink.h): its member names at these offsets. */
@@ -10138,7 +9940,6 @@ int NetGameLinkSend(S_6C80 *self, unsigned char *msg, int len) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameLinkControl);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int NetLib_callService_6D78(int *, int, int, int, int *, int, int, int, int, int *) __asm__("NetLib_callService");
 extern void NetLib_resolveService_6D78(int *, int, int) __asm__("NetLib_resolveService");
 extern int NetGameLink_controlService_6D78[] __asm__("NetGameLink_controlService");
@@ -10167,7 +9968,6 @@ int NetGameLinkControl_impl(int *link, int selector, int value) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtilCreate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void NetLib_callService_6E08(int *, int, int, int, int, int, int, int, int, int *) __asm__("NetLib_callService");
 extern void NetLib_resolveService_6E08(int *, int, int) __asm__("NetLib_resolveService");
 
@@ -10192,7 +9992,6 @@ int NetGameUtilCreate(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtilDestroy);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void NetLib_callService_6E70(int *, int, int, int, int, int, int, int, int, int) __asm__("NetLib_callService");
 extern int NetLib_resolveService_6E70(int *, int, int) __asm__("NetLib_resolveService");
 
@@ -10215,7 +10014,6 @@ void NetGameUtilDestroy(int utilRef) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtilReset);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void NetLib_callService_6ED8(int *, int, int, int, int, int, int, int, int, int) __asm__("NetLib_callService");
 extern int NetLib_resolveService_6ED8(int *, int, int) __asm__("NetLib_resolveService");
 
@@ -10235,7 +10033,6 @@ void NetGameUtilReset(int handle) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtilConnect);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int NetLib_callService_6F40(int *, int, int, int, int, int, int, int, int, int *) __asm__("NetLib_callService");
 extern void NetLib_resolveService_6F40(int *, int, int) __asm__("NetLib_resolveService");
 
@@ -10264,7 +10061,6 @@ int NetGameUtilConnect_impl(int handle, int connectKind, int address) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtilComplete);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int NetLib_callService_6FC8(void *, int, int, int, int, int, int, int, int, int *) __asm__("NetLib_callService");
 extern void NetLib_resolveService_6FC8(void *, int, int) __asm__("NetLib_resolveService");
 struct S_6FC8 { int a[4]; int out; };
@@ -10290,7 +10086,6 @@ int NetGameUtilComplete(int handle) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtil_queryStatus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int NetLib_callService_7038(int *, int, int, int, int, int, int, int, int, int *) __asm__("NetLib_callService");
 extern void NetLib_resolveService_7038(int *, int, int) __asm__("NetLib_resolveService");
 
@@ -10317,7 +10112,6 @@ int NetGameUtil_queryStatus_impl(int handle, int selector) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtil_postStatus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void NetLib_callService_70B8(int *, int, int, int, int, int, int, int, int, int) __asm__("NetLib_callService");
 extern int NetLib_resolveService_70B8(int *, int, int) __asm__("NetLib_resolveService");
 
@@ -10340,7 +10134,6 @@ void NetGameUtil_postStatus(int handle) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtil_advertise);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void NetLib_callService_7120(int *, int, int, int, char *, int, int, int, int, int) __asm__("NetLib_callService");
 extern int NetLib_resolveService_7120(int *, int, int) __asm__("NetLib_resolveService");
 extern int sprintf_7120(char *, int *, int, int) __asm__("sprintf");
@@ -10369,7 +10162,6 @@ void NetGameUtil_advertise(int util, int kind, int name) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtilWithdraw);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void NetLib_callService_71B0(int *, int, int, int, int, int, int, int, int, int) __asm__("NetLib_callService");
 extern int NetLib_resolveService_71B0(int *, int, int) __asm__("NetLib_resolveService");
 
@@ -10389,7 +10181,6 @@ void NetGameUtilWithdraw(int handle) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtil_locate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int NetLib_callService_7218(int *, int, int, int, int, int, int, int, int, int *) __asm__("NetLib_callService");
 extern void NetLib_resolveService_7218(int *, int, int) __asm__("NetLib_resolveService");
 extern char str_empty_r_7218[] __asm__("str_empty_r");
@@ -10422,7 +10213,6 @@ int NetGameUtil_locate_impl(int util, int kind, char *name) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtilQuery);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int NetLib_callService_72A0(int *, int, int, int, int, int, int, int, int, int *) __asm__("NetLib_callService");
 extern void NetLib_resolveService_72A0(int *, int, int) __asm__("NetLib_resolveService");
 extern char str_empty_r_72A0[] __asm__("str_empty_r");
@@ -10456,7 +10246,6 @@ int NetGameUtilQuery_impl(int util, char *kind, int buffer, int bufferSize) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", PingRpc_create);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int NetLib_callService_7340(int *, int, int, int, int, int, int, int, int, char *) __asm__("NetLib_callService");
 extern int NetLib_resolveService_7340(int *, int, int) __asm__("NetLib_resolveService");
@@ -10486,7 +10275,6 @@ char *PingRpc_create(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", PingRpc_destroy);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void RpcFree_73E0(void *) __asm__("RpcFree");
 extern int NetLib_callService_73E0(void *, int, int, int, int, int, int, int, int, int) __asm__("NetLib_callService");
 extern void NetLib_resolveService_73E0(void *, int, int) __asm__("NetLib_resolveService");
@@ -10511,7 +10299,6 @@ void PingRpc_destroy(void *block) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", PingRpc_request);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int NetLib_callService_7450(int *, int, int, int, int, int, int, int, int, int *) __asm__("NetLib_callService");
 extern void NetLib_resolveService_7450(int *, int, int) __asm__("NetLib_resolveService");
 
@@ -10578,7 +10365,6 @@ int PingRpc_completeResponse(int requestKey, int requestFlags, int replyWord10, 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", PingRpc_pollResponse);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 typedef struct { char b[4]; } U4_7500;
 extern int PingRpc_responseService_7500[] __asm__("PingRpc_responseService");
@@ -10672,7 +10458,6 @@ void LobbyApi_debugPrintf(char *self, const char *fmt, ...) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_queueRequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void *lobbyman_alloc_7718(int) __asm__("lobbyman_alloc");
 
 /**
@@ -10724,7 +10509,6 @@ void *LobbyApi_queueRequest(char *lobby, int tag, int callback, int context) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_takeRequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef struct N_77F0 { int pad0; int key; int w[14]; struct N_77F0 *next; } N_77F0;
 extern void *memset_77F0(void *, int, unsigned int) __asm__("memset");
 extern void lobbyman_free_77F0(void *) __asm__("lobbyman_free");
@@ -10755,7 +10539,6 @@ int LobbyApi_takeRequest(char *self, N_77F0 *dst, int key) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_takePing);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct N_7918 { int f0; int tag; int id; int fC; int f10; int f14; char name[0x28]; struct N_7918 *next; };
 struct L_7918 { char pad[0x53C]; struct N_7918 *head; int cnt; };
 extern int strcmp_7918(char *, char *) __asm__("strcmp");
@@ -10798,7 +10581,6 @@ int LobbyApi_takePing(struct L_7918 *list, struct N_7918 *out, char *name, int i
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_dropRequests);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int LobbyApi_takeRequest_7AC0(int, void *, int) __asm__("LobbyApi_takeRequest");
 
 /**
@@ -10816,7 +10598,6 @@ void LobbyApi_dropRequests(int lobby) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_setRoomPopulation);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SortList_setValue(int, int, void *);
 extern void *SortList_getValue(int, int);
 extern int HashTable_findInt(void *table, int key);
@@ -10857,7 +10638,6 @@ void LobbyApi_setRoomPopulation(void *lobby, int roomId, int population) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_notifyListChanges);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SortList_update_7BA0(int) __asm__("SortList_update");
 
 struct M_7BA0 { int type; int idx; int zero; int h; };
@@ -10894,7 +10674,6 @@ void LobbyApi_notifyListChanges_impl(struct O_7BA0 *self) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_handlePings);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int cDirtysock_tag_TagFieldFind_7C40(char *, char *) __asm__("cDirtysock_tag_TagFieldFind");
 extern unsigned int cDirtysock_tag_TagFieldGetAddr_7C40(int, unsigned int) __asm__("cDirtysock_tag_TagFieldGetAddr");
 extern int cDirtysock_tag_TagFieldGetString_7C40(int, char *, int, char *) __asm__("cDirtysock_tag_TagFieldGetString");
@@ -11060,7 +10839,6 @@ void LobbyApi_dropConnection(LobbyApiRefT* lobby, int reason, int flags) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_create);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char str_VERS_c_7FF0[] __asm__("str_VERS_c");
 extern void *lobbyman_alloc_7FF0(int) __asm__("lobbyman_alloc");
 extern void memset_7FF0(void *, int, int) __asm__("memset");
@@ -11112,7 +10890,6 @@ void *LobbyApi_create(char *tagString, int debugData, int debugProc) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_disconnect);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void lobbyman_free_80C0(void *) __asm__("lobbyman_free");
 extern void LobbyApi_resetServerPing_80C0(void *) __asm__("LobbyApi_resetServerPing");
 extern void *SortList_remove_80C0(int, int) __asm__("SortList_remove");
@@ -11168,7 +10945,6 @@ void LobbyApi_disconnect(struct S_80C0 *lobby) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_destroy);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void LobbyApi_disconnect_81C8(void *) __asm__("LobbyApi_disconnect");
 extern void HashTable_destroy_81C8(int) __asm__("HashTable_destroy");
 extern void SortList_destroy_81C8(int) __asm__("SortList_destroy");
@@ -11228,7 +11004,6 @@ void LobbyApi_setEventRoutine(E8248_S *table, int i, int callback, int context) 
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_connect);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void cDirtysock_tag_TagFieldDupl_8260(void *, int, void *) __asm__("cDirtysock_tag_TagFieldDupl");
 extern void LobbyApi_debugPrintf_8260(void *, int *, int, int) __asm__("LobbyApi_debugPrintf");
 extern int LobbyApi_queueRequest_8260(void *, int, int, int) __asm__("LobbyApi_queueRequest");
@@ -11293,7 +11068,6 @@ int LobbyApi_connect(struct S_8260 *lobby, int serverAddr, int serverPort, int c
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_setListEnabled);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void lobbyman_free_8368(void *) __asm__("lobbyman_free");
 extern int SortList_create_8368(int, int, int) __asm__("SortList_create");
 extern void SortList_destroy_8368(int) __asm__("SortList_destroy");
@@ -11380,7 +11154,6 @@ int LobbyApi_setListEnabled(struct O_8368 *self, unsigned int i, int on) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_openList);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int HashTable_create_85B0(int, int) __asm__("HashTable_create");
 extern int SortList_create_85B0(int, int, int) __asm__("SortList_create");
 extern void SortList_setUserWord_85B0(int, int) __asm__("SortList_setUserWord");
@@ -11444,7 +11217,6 @@ int LobbyApi_setListRoutine(S_8650 *table, unsigned int i, int callback, int con
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_closeList);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 typedef struct { int a; int b; int x; int y; int d; } E_8688;
 typedef struct { char pad[0x310]; E_8688 e[8]; } T_8688;
@@ -11488,7 +11260,6 @@ void LobbyApi_closeList(T_8688 *self, unsigned int i, int listRef) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_addListEntry);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void *lobbyman_alloc_8778(int) __asm__("lobbyman_alloc");
 extern void memset_8778(void *, int, int) __asm__("memset");
 extern int HashTable_findString_8778(int, char *) __asm__("HashTable_findString");
@@ -11550,7 +11321,6 @@ int LobbyApi_addListEntry_impl(struct O_8778 *self, unsigned int i, char *record
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_removeListEntry);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int HashTable_findString_8968(int, int) __asm__("HashTable_findString");
 extern int HashTable_removeString_8968(int, int) __asm__("HashTable_removeString");
 extern void *SortList_remove_8968(int, int) __asm__("SortList_remove");
@@ -11661,7 +11431,6 @@ void LobbyApi_clearField(LobbyApiRefT* lobby, int key) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_sendCommand);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void cDirtysock_tag_TagFieldDupl_8B10(char *, int, char *) __asm__("cDirtysock_tag_TagFieldDupl");
 extern int cDirtysock_tag_TagFieldFind_8B10(char *, char *) __asm__("cDirtysock_tag_TagFieldFind");
 extern int cDirtysock_tag_TagFieldGetNumber_8B10(int, int) __asm__("cDirtysock_tag_TagFieldGetNumber");
@@ -11799,7 +11568,6 @@ int LobbyApi_cancelCallbacks(void *lobby, int entryId) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_ping);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 /* LobbyApiRefT (ealib/lobbyapi.h): its member names at these offsets. */
 typedef struct {
@@ -11913,7 +11681,6 @@ int LobbyApi_takeEvent(LobbyApiRefT* lobby) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_printMessage);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern void LobbyApi_debugPrintf_8FD0(void *, const char *, ...) __asm__("LobbyApi_debugPrintf");
 extern char str_recv_pct_cpct_cpct_cpct_c_pct_cpct_cpct_8FD0[] __asm__("str_recv_pct_cpct_cpct_cpct_c_pct_cpct_cpct");
@@ -11975,7 +11742,6 @@ void LobbyApi_printMessage(void *out, int *event) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_rankList);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void *lobbyman_alloc_9160(int) __asm__("lobbyman_alloc");
 extern void lobbyman_free_9160(void *) __asm__("lobbyman_free");
@@ -12066,7 +11832,6 @@ int LobbyApi_rankList(LobbyApiRefT* self, int limit) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_pickRoom);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* A room record (LobbyApi_update's Room_95C8; names ours, from the tags). */
 struct N_9378 { int id; int f4; unsigned int flags; int userLimit; int userCount; int userCountText; int flagText;
@@ -12136,7 +11901,6 @@ int LobbyApi_pickRoom_impl(char *self, int limit, unsigned int mask, unsigned in
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_onServerPing);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int cDirtysock_tag_TagFieldFind_94F0(int, char *) __asm__("cDirtysock_tag_TagFieldFind");
 extern int cDirtysock_tag_TagFieldGetNumber_94F0(int, int) __asm__("cDirtysock_tag_TagFieldGetNumber");
 extern void LobbyApi_debugPrintf_94F0(void *, char *) __asm__("LobbyApi_debugPrintf");
@@ -12179,7 +11943,6 @@ void LobbyApi_onServerPing(void *lobby, void *event) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_pingServer);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void LobbyApi_ping_9590(void *, void *, int, int, void *, int) __asm__("LobbyApi_ping");
 extern char str_server_9590[] __asm__("str_server");
 extern char LobbyApi_onServerPing_9590[] __asm__("LobbyApi_onServerPing");
@@ -12198,7 +11961,6 @@ void LobbyApi_pingServer(LobbyApiRefT* lobby) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct Ev_95C8 { int type; int kind; int code; char *data; };
 struct Rec_95C8 {
@@ -12909,7 +12671,6 @@ struct sTm_3EAEB8* LobbyApi_secondsToCalendar(struct sTm_3EAEB8* tm, int64_t sec
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_calendarToSeconds);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern void LobbyApi_secondsToCalendar_B090(int *, ulong) __asm__("LobbyApi_secondsToCalendar");
 /**

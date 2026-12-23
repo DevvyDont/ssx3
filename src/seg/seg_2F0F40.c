@@ -5,7 +5,6 @@
 //100%
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_logPacket);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char str_pct_spct_cpct_cpct_cpct_c_pct_cpct_cpct_FF40[] __asm__("str_pct_spct_cpct_cpct_cpct_c_pct_cpct_cpct");
 extern char str_null_data_b_FF40[] __asm__("str_null_data_b");
@@ -613,7 +612,6 @@ int BuddyApi_connect(BuddyApiRefT* self, int serverName, int port, int ms, char*
 //100%
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_disconnect);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // (prototype from their definition at line 249)
 void BuddyApi_setState_0B50(int* p, int a) __asm__("BuddyApi_setState");
@@ -1133,7 +1131,6 @@ void BuddyApi_setReceiveCallback(int* buddyApi, int callback, int userData) {
 //100%
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern char str_connecting_to_pct_08x_pct_d_b[];
 extern char str_PRES_buddy_pct_s_show_pct_d_prod_pct_s_p[];

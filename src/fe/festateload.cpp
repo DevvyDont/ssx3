@@ -269,7 +269,6 @@ void cFEStateEventSelect::onUpdate()
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateMemCard_cFEStateMemCard1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cSSXApp_getMCManager(void* p);
 // cFEStateMemCard_mInstance holds the active load state (the unit declares it as int elsewhere).
 extern void* cFEStateMemCard_mInstance_K186A08 __asm__("cFEStateMemCard_mInstance");

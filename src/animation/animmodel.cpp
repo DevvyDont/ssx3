@@ -1941,7 +1941,6 @@ cAnimDataBase::cAnimDataBase()
 //100%
 INCLUDE_ASM("animation/animmodel", _$_13cAnimDataBase);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void operator_delete(int*);
 // cAnimDataBase_purgeChanCache ignores its argument (matched as (void)); the call here passes self in a0.
 extern "C" void cAnimDataBase_purgeChanCache_self(void* self) __asm__("cAnimDataBase_purgeChanCache");
@@ -1984,7 +1983,6 @@ extern "C" void cAnimDataBase_initChanCache(void)
 //100%
 INCLUDE_ASM("animation/animmodel", cAnimDataBase_purgeChanCache);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void cMemMan_free(void*);
 
 struct sAnimNode_311110
@@ -2137,7 +2135,6 @@ extern "C" void cAdfDataSource__cAdfDataSource(cAdfDataSource* self, int flags)
 //100%
 INCLUDE_ASM("animation/animmodel", cAdfDataSource_getFramePartData);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sSeqAM {
     char pad_0x0[0x4];

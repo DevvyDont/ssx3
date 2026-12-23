@@ -4,7 +4,6 @@
 //100%
 INCLUDE_ASM("seg/seg_6D428", readTrigger);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void get_uint(int, void*);
 extern "C" int readVolume_C428(int, void*, int) __asm__("readVolume");
 extern "C" int readAction_C428(int, void*, int) __asm__("readAction");
@@ -73,7 +72,6 @@ extern "C" int readBoundObj(void* reader, void** out) {
 //100%
 INCLUDE_ASM("seg/seg_6D428", readAction);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int get_camaction(int, cCTAction**, int);
 extern "C" void get_camspline(int, cCTSpline**);
 extern "C" int readBoundObj_C510(int, cCTBoundObj**, int) __asm__("readBoundObj");

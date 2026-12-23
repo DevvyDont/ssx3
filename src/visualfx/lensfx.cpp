@@ -346,7 +346,6 @@ int cBoltOnFXInterface::createEntry(int x, int y)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cBoltOnFXInterface_rebuild);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBEBoltInterface_getThis();
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
 extern "C" void* cBEBoltInterface_getRiderCharProfile(void* self, int rider);
@@ -485,7 +484,6 @@ void cBoltOnFXInterface::updateIfDirty()
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_purge);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sLensVE_CFA0 {
     short delta;
     short index;
@@ -523,7 +521,6 @@ extern "C" void cRenderStateMan_purge(void)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sLensVec_ED048 {
     float x, y, z, w;
 };
@@ -864,7 +861,6 @@ void cRenderStateMan::resolveIrradianceName(tWPNameField& namefield)
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_Irradiance);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int cIrradianceDataBase_mDefaultId;
 
 /**

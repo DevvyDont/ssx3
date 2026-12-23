@@ -567,8 +567,6 @@ void c2DRender::drawRotRect2(tBxVertex* vtx, float* rect, float* uv)
 //100%
 INCLUDE_ASM("render/lightman", c2DRender_drawRect3);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 extern "C" t4VectorXYZW transformPoint2D(float* p, float* m);
 
 /**
@@ -613,8 +611,6 @@ void c2DRender::drawRect3(tBxVertex* vtx, float* rect, float* uv, float* mat)
 //100%
 INCLUDE_ASM("render/lightman", c2DRender_drawRotRect3);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 extern "C" t4VectorXYZW transformPoint2D(float* p, float* m);
 
 /**
@@ -660,7 +656,6 @@ void c2DRender::drawRotRect3(tBxVertex* vtx, float* rect, float* uv, float* mat)
 //100%
 INCLUDE_ASM("render/lightman", c2DRender_drawRect4);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sLmQuadVec4 {
     float x, y, z, w;
     sLmQuadVec4() {}
@@ -1588,7 +1583,6 @@ extern "C" int tex_rearrange4BitTexture(void* self, int w, int height, unsigned 
 //100%
 INCLUDE_ASM("render/lightman", tex_rearrange8BitTexture);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // (prototype from their definition at line 1223)
 extern "C" int tex_rearrange8BitTile_0198(void* self, int w, int h, unsigned char* src, unsigned char* dst) __asm__("tex_rearrange8BitTile");
@@ -1958,7 +1952,6 @@ extern "C" bool PlayThunder()
 //100%
 INCLUDE_ASM("render/lightman", cScreenTint_render);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sGs_0F20 {
     unsigned int w0;

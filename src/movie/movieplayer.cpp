@@ -2938,7 +2938,6 @@ void cMCOverlayManager::WriteData(int data, int size)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_WriteFailed);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int cMCOverlayManager_mSaveInProgress;
 extern "C" void cMCOverlayManager_SetAction_v(void* self, int v) __asm__("cMCOverlayManager_SetAction");
 
@@ -3357,7 +3356,6 @@ void cMCOverlayManager::GetDeviceDisplayString(int idx, char* dst)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GetDeviceFreeString);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" unsigned short* strcpy3_r(void*, void*) __asm__("strcpy3");
 extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
@@ -3402,7 +3400,6 @@ int cMCOverlayManager::GetFreeSpace(int device)
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GetDeviceTotalString);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" unsigned short* strcpy3_r(void*, void*) __asm__("strcpy3");
 extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
 extern char str_Total[];

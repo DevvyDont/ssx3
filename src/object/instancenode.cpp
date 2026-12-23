@@ -37,7 +37,6 @@ cInstanceNode::cInstanceNode(int bucket, cBxReplayFrame* stream) : cSortObjNode(
 //100%
 INCLUDE_ASM("object/instancenode", _$_13cInstanceNode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cInstanceNode_clearActiveNode(cInstanceNode* self, tInstanceRecord* inst);
 
 /**

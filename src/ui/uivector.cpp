@@ -396,8 +396,6 @@ extern "C" void* func_003A3F08(void* self, ...)
 //100%
 INCLUDE_ASM("ui/uivector", __sti__all_in_one_ui_cpp);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 void* cUISoundInterface_cUISoundInterface(void* self) __asm__("cUISoundInterface_cUISoundInterface__FPv");
 extern void* cUISoundInterface_vtbl[];
 #if RETAIL_VTABLES
@@ -1874,7 +1872,6 @@ void* cUIGroup::cUIGroup1()
 //100%
 INCLUDE_ASM("ui/uivector", cUIGroup_cUIGroup);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cUIThing_cUIThing_self(void* self) __asm__("cUIThing_cUIThing");
 extern "C" void* cList_cList(void* p);
 extern void* cUIGroup_vtbl[];

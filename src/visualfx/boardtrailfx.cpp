@@ -936,7 +936,6 @@ void cCutSceneTransitionMan::Pause(int up)
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cCutSceneTransitionMan_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cCutSceneTransitionMan_ForceToRegularMode(cCutSceneTransitionMan* self);
 extern "C" void cCutSceneTransitionMan_ForceToCutSceneMode(cCutSceneTransitionMan* self);
 
@@ -1521,7 +1520,6 @@ cCircle_TObj::cCircle_TObj(tARGB screenColour, float originX, float originY)
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cCircle_TObj_cCircle_TObj);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 unsigned int BXrand();
 
 /**
@@ -1596,7 +1594,6 @@ extern "C" void InitVertex(sBTVtx_BF48* vertex, float* colour, float x, float y)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/boardtrailfx", cCircle_TObj_Draw);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 extern "C" void func_002EB938(sBTRect4* pos, sBTRect4* rect, const tARGB* color, float f);

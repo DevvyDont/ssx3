@@ -161,7 +161,6 @@ typedef struct SPCHTABLEHDR {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_registerBank);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct E_6498 { unsigned char *p; unsigned int x; };
 extern struct E_6498 SPCHI_bankSlots_6498[] __asm__("SPCHI_bankSlots");
 void SPCHI_getBankIds(void *arg0, int *arg1, int *arg2);
@@ -222,7 +221,6 @@ out:
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_resetBankUsage);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern SPCHBANKSLOT SPCHI_bankSlots_6618[] __asm__("SPCHI_bankSlots");
 
 /**
@@ -248,7 +246,6 @@ void SPCHI_resetBankUsage(ulong key) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_registerBank);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int SPCHI_registerBank_66C0(void *arg0, unsigned int arg1) __asm__("SPCHI_registerBank");
 
 /**
@@ -270,7 +267,6 @@ int SPCH_registerBank(void *data, unsigned int key) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_unregisterBank);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SPCHI_bankSlots_FFB8[] __asm__("SPCHI_bankSlots");
 
 /**
@@ -313,7 +309,6 @@ void SPCH_registerBankKey0(int data) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_getCallbackBlock);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SPCHI_callbackBlock_6768[4] __asm__("SPCHI_callbackBlock");
 
 /**
@@ -358,7 +353,6 @@ int SPCH_getBufferSize(int sampleRate, int bitsPerSample, unsigned int mode) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_shutdown);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct S_67F8 { int a; int b; int c; };
 extern struct S_67F8 SPCHI_hooks_67F8 __asm__("SPCHI_hooks");
 extern int SPCHI_initMagic;
@@ -384,7 +378,6 @@ void SPCH_shutdown(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_initDriver);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct S_6840 { int a; int b; int c; };
 struct E_6840 { unsigned short h; int w; };
 extern struct S_6840 SPCHI_hooks_6840 __asm__("SPCHI_hooks");
@@ -450,7 +443,6 @@ int SPCH_initDriver(int playCallback, int seed, int workBuf) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_setTagHooks);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct S_6940 { int pad0; int a; int b; };
 extern struct S_6940 SPCHI_hooks_6940 __asm__("SPCHI_hooks");
 extern int SPCHI_initMagic;
@@ -510,7 +502,6 @@ void SPCH_setApproveHook(int hookFunc) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_resetChannelLines);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct E_69A8 { unsigned short h; int w; };
 extern struct E_69A8 SPCHI_channelLines_69A8[] __asm__("SPCHI_channelLines");
 
@@ -529,7 +520,6 @@ void SPCHI_resetChannelLines(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_addTable);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned char **SPCHI_tableSlots_69F0 __asm__("SPCHI_tableSlots");
 extern int SPCHI_tableSlotCount_69F0 __asm__("SPCHI_tableSlotCount");
 extern unsigned int SPCHI_seed_69F0 __asm__("SPCHI_seed");
@@ -622,7 +612,6 @@ out:
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_setSeed);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SPCHI_initMagic;
 extern unsigned char **SPCHI_tableSlots_6BC0 __asm__("SPCHI_tableSlots");
 extern int SPCHI_tableSlotCount_6BC0 __asm__("SPCHI_tableSlotCount");
@@ -673,7 +662,6 @@ int SPCH_getTableListSize(int slotCount) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_initTableList);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int *SPCHI_tableSlots_6C60 __asm__("SPCHI_tableSlots");
 extern int SPCHI_tableSlotCount_6C60 __asm__("SPCHI_tableSlotCount");
 
@@ -699,7 +687,6 @@ void SPCH_initTableList(int slotCount, int *slotMem) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_removeTable);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int *SPCHI_tableSlots_6CA0 __asm__("SPCHI_tableSlots");
 
 /**
@@ -717,7 +704,6 @@ void SPCH_removeTable(int slot) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_getTable);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SPCHI_initMagic;
 extern int *SPCHI_tableSlots_6CC0 __asm__("SPCHI_tableSlots");
 
@@ -739,7 +725,6 @@ int SPCH_getTable(int slot) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_isTableEntryInRange);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern SPCHTABLEHDR **SPCHI_tableSlots_6CF8 __asm__("SPCHI_tableSlots");
 
 /**
@@ -798,7 +783,6 @@ void SPCHI_resetTableList(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_findTableById);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned short **SPCHI_tableSlots_6D50 __asm__("SPCHI_tableSlots");
 extern int SPCHI_tableSlotCount_6D50 __asm__("SPCHI_tableSlotCount");
 
@@ -828,7 +812,6 @@ int SPCHI_findTableById(unsigned short tableId) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_findTableBySubId);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned short **SPCHI_tableSlots_6DB8 __asm__("SPCHI_tableSlots");
 extern int SPCHI_tableSlotCount_6DB8 __asm__("SPCHI_tableSlotCount");
 
@@ -944,7 +927,6 @@ void SPCHI_recordHistory(unsigned char *node, int key) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_markRandomSubset);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned int SPCHI_seed_6F80 __asm__("SPCHI_seed");
 
 /**
@@ -1011,7 +993,6 @@ void SPCHI_clearRandomSubset(unsigned char *node) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_findFreeTableSlot);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int *SPCHI_tableSlots_4824 __asm__("SPCHI_tableSlots");
 extern int SPCHI_tableSlotCount_4828 __asm__("SPCHI_tableSlotCount");
 
@@ -1037,7 +1018,6 @@ int SPCHI_findFreeTableSlot(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_findBankEntry);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern SPCHBANKSLOT SPCHI_bankSlots_7110[] __asm__("SPCHI_bankSlots");
 
 static __inline__ unsigned short *lookup_7110(unsigned char *base, unsigned short id) {
@@ -1090,7 +1070,6 @@ done:
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_resetRequests);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct R_71D8 { int time; short h; char c; unsigned char d; int pad8; int fc; int arr[20]; };
 struct G_71D8 { int z[8]; int a[8]; int b[8]; int n; struct R_71D8 r[16]; };
 extern struct G_71D8 SPCHI_requestState_71D8 __asm__("SPCHI_requestState");
@@ -1127,7 +1106,6 @@ void SPCHI_resetRequests(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_allocRequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct H_72A0 { unsigned short h0; unsigned short lifetime; unsigned short priority; };   /* names ours, from use */
 struct R_72A0 {
     unsigned int time;
@@ -1343,7 +1321,6 @@ int SPCHI_pickRequest(SPCHIDLIST *list, int channel) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_pickNextRequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern SPCHCHANNEL SPCHI_channelLines_7A50[] __asm__("SPCHI_channelLines");
 unsigned short *SPCHI_findBankEntry(SPCHKEY *arg0);
 int SPCHI_pickRequest_7A50(SPCHIDLIST *list, int arg1) __asm__("SPCHI_pickRequest");
@@ -1402,7 +1379,6 @@ int SPCHI_pickNextRequest(int idx) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_cancelAllRequests);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct R_7B98 { unsigned int f0; unsigned short h; unsigned char c; unsigned char d; short s8; short next; void *p; int arr[20]; };
 struct G_7B98 { int z[8]; int a[8]; int b[8]; int n; struct R_7B98 r[16]; };
 extern struct G_7B98 SPCHI_requestState_7B98 __asm__("SPCHI_requestState");
@@ -1434,7 +1410,6 @@ void SPCH_cancelAllRequests(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_freeRequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct R_7C38 {
     unsigned int time;
@@ -1497,7 +1472,6 @@ void SPCHI_freeRequest(unsigned int reqIndex) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_pruneChannelQueue);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct P_7D58 { char pad[9]; signed char b9; unsigned char ba; };
 struct R_7D58 {
@@ -1558,7 +1532,6 @@ void SPCHI_pruneChannelQueue(int idx) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_startNextRequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct K_7EC8 { unsigned char b[4]; };
 struct R_7EC8 { unsigned int f0; unsigned short h; unsigned char c; unsigned char d; short s8; short next; void *p; int arr[20]; };
 struct G_7EC8 { int z[8]; int a[8]; int b[8]; int n; struct R_7EC8 r[16]; };
@@ -1642,7 +1615,6 @@ int SPCH_makeKey(int bankId, int subId, int entryId) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_getQueuedCount);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SPCHI_requestState_8028[128] __asm__("SPCHI_requestState");
 
 /**
@@ -1659,7 +1631,6 @@ int SPCH_getQueuedCount(int channel) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_updateChannel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SPCHI_inUpdateFlag_8040 __asm__("SPCHI_inUpdateFlag");
 int SPCHI_hasPlayList_8040(int) __asm__("SPCHI_hasPlayList");
 int SPCH_startNextRequest_8040(int) __asm__("SPCH_startNextRequest");
@@ -1688,7 +1659,6 @@ int SPCH_updateChannel(int channel) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_playLatestRequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct G_80B0 { int z[8]; unsigned int a[8]; unsigned int b[8]; };
 extern struct G_80B0 SPCHI_requestState_80B0 __asm__("SPCHI_requestState");
 extern int SPCHI_inUpdateFlag_80B0 __asm__("SPCHI_inUpdateFlag");
@@ -1730,7 +1700,6 @@ void SPCH_playLatestRequest(int x) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_setChannelMode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SPCHI_channelModes_8158[128] __asm__("SPCHI_channelModes");
 
 /**
@@ -1761,7 +1730,6 @@ void SPCH_startNextRequestChannel0(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2D7498", SPCH_updateChannel0);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SPCH_startNextRequest_8190(int) __asm__("SPCH_startNextRequest");
 extern void SPCHI_playList(int);
 extern int SPCHI_hasPlayList(int);
@@ -1786,7 +1754,6 @@ void SPCH_updateChannel0(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_getBankRegKey);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern SPCHBANKSLOT SPCHI_bankSlots_82B0[] __asm__("SPCHI_bankSlots");
 
 /**
@@ -1827,7 +1794,6 @@ done:
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_clearBanks);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SPCHI_bankSlots_8278[] __asm__("SPCHI_bankSlots");
 
 /**
@@ -1851,7 +1817,6 @@ void SPCHI_clearBanks(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_getBankLengthLimit);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern SPCHBANKSLOT SPCHI_bankSlots_82B0[] __asm__("SPCHI_bankSlots");
 
 /**
@@ -1888,7 +1853,6 @@ done:
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_getBankSubId);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern SPCHBANKSLOT SPCHI_bankSlots_82B0[] __asm__("SPCHI_bankSlots");
 
 /**
@@ -1927,7 +1891,6 @@ done:
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_getBankUsage);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern SPCHBANKSLOT SPCHI_bankSlots_83B8[] __asm__("SPCHI_bankSlots");
 
 /**
@@ -2006,7 +1969,6 @@ block_4:
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_findBankSlot);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern SPCHBANKSLOT SPCHI_bankSlots_84A0[] __asm__("SPCHI_bankSlots");
 
 /**
@@ -2039,7 +2001,6 @@ done:
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_hasLatestRequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct S_8500 { unsigned int z[8]; unsigned int a[8]; unsigned int b[8]; };
 extern struct S_8500 SPCHI_requestState_8500 __asm__("SPCHI_requestState");
 /**
@@ -2236,7 +2197,6 @@ INCLUDE_ASM("ealib/seg_2D7498", func_003D88C8);
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_orderOptionsByWeight);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned int SPCHI_weightScaleTable_8CB0[] __asm__("SPCHI_weightScaleTable");
 
 #define WEIGHT_8CB0(p) ((*(p) & 0x1F) * SPCHI_weightScaleTable_8CB0[*(p) >> 5])
@@ -2290,7 +2250,6 @@ void SPCHI_orderOptionsByWeight(SPCHEVENT *optionSet, unsigned char *out) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_checkVariables);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned char **SPCHI_tableSlots_8E58 __asm__("SPCHI_tableSlots");      /* shape table, SPCHI_tableSlotCount entries */
 int SPCHI_readRow(unsigned char *shp, int idx, struct sShapeInfo *out);
@@ -2542,7 +2501,6 @@ out:
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_findFittingCombination);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned char **SPCHI_tableSlots_93C0 __asm__("SPCHI_tableSlots");      /* shape table, SPCHI_tableSlotCount entries */
 extern int SPCHI_bufferSize_93C0 __asm__("SPCHI_bufferSize");
@@ -2644,7 +2602,6 @@ int SPCHI_findFittingCombination(struct sLayer *phrase, struct sSelSet *selSet, 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_chooseRows);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SPCHI_getBankUsage_95B8(SPCHKEY *, unsigned char **) __asm__("SPCHI_getBankUsage");
 extern int SPCHI_readRow_95B8(unsigned char *, int, struct sShapeInfo *) __asm__("SPCHI_readRow");
 extern int SPCHI_findFittingCombination_95B8(struct sLayer *, struct sSelSet *, int) __asm__("SPCHI_findFittingCombination");
@@ -2739,7 +2696,6 @@ end:
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_sendPhraseLines);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned char **SPCHI_tableSlots_9830 __asm__("SPCHI_tableSlots");      /* shape table, SPCHI_tableSlotCount entries */
 extern int SPCHI_dropPlayedRowsFlag_9830 __asm__("SPCHI_dropPlayedRowsFlag");
@@ -2849,7 +2805,6 @@ int SPCHI_sendPhraseLines(unsigned char *phrase, SPCHKEY *k, int firstEntry) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_resetPlayList);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct Q9A40 { short a, b, c, d; };
 struct R9A40 {
     int eventEntry;
@@ -2896,7 +2851,6 @@ void SPCHI_resetPlayList(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_appendPhrase);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct Q_9AC8 { short a, b, c, d; };
 struct R_9AC8 {
     int eventEntry;
@@ -3156,7 +3110,6 @@ void SPCH_setClockOffset(int timeOffset) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_getOptionWeight);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned int SPCHI_weightScaleTable_A3C8[] __asm__("SPCHI_weightScaleTable");
 /**
  * Returns an option's weight from its first byte: the low 5 bits times the scale SPCHI_weightScaleTable [top 3 bits] (as in
@@ -3174,7 +3127,6 @@ unsigned int SPCHI_getOptionWeight(unsigned int weightByte) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_hasPlayList);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct S_A3F0 { int a; int b; int c; };
 extern struct S_A3F0 SPCHI_playListState_A3F0 __asm__("SPCHI_playListState");
 /**
@@ -3194,7 +3146,6 @@ int SPCHI_hasPlayList(int x) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_buildRequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct G_A418 { int pad[4]; int (*cb)(int, void *); };
 extern struct G_A418 SPCHI_hooks_A418 __asm__("SPCHI_hooks");
 extern SPCHREQSTATE SPCHI_requestState_A418 __asm__("SPCHI_requestState");
@@ -3515,7 +3466,6 @@ int SPCHI_lengthToPercent(int len) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_getSelectionPercent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SPCHI_readRow_A910(unsigned char *, int, struct sShapeInfo *) __asm__("SPCHI_readRow");
 extern unsigned char **SPCHI_tableSlots_A910 __asm__("SPCHI_tableSlots");
 extern int SPCHI_bufferSize;
@@ -3551,7 +3501,6 @@ int SPCHI_getSelectionPercent(unsigned char *phrase, struct sSelSet *selSet) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_canRepeatEntry);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct E_A9C8 { unsigned short h; int w; };
 extern struct E_A9C8 SPCHI_channelLines_A9C8[] __asm__("SPCHI_channelLines");
 
@@ -3739,7 +3688,6 @@ int SPCHI_nextCombination(unsigned char *node, struct E_AC20 *slots) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_pickRandomCandidate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SPCHI_random_ACA8(unsigned char, short) __asm__("SPCHI_random");
 
 /**
@@ -3758,7 +3706,6 @@ int SPCHI_pickRandomCandidate(struct sSel *selSlot) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_storeBoundTags);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SPCHI_getBankUsage_ACE8(SPCHKEY *, unsigned char **) __asm__("SPCHI_getBankUsage");
 extern int SPCHI_readRow_ACE8(unsigned char *, int, struct sShapeInfo *) __asm__("SPCHI_readRow");
 extern unsigned char **SPCHI_tableSlots_ACE8 __asm__("SPCHI_tableSlots");
@@ -3808,7 +3755,6 @@ extern struct sFF90 SPCHI_hooks_AE48 __asm__("SPCHI_hooks");
 struct G_AE48 { int f0, f4, f8; struct sPlayLine q[0x30]; };
 extern struct G_AE48 SPCHI_playListState_AE48 __asm__("SPCHI_playListState");
 int SPCHI_readRow(unsigned char *shp, int idx, struct sShapeInfo *out);
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SPCHI_getTagId_AE48(int, int) __asm__("SPCHI_getTagId");
 
 /**
@@ -3979,7 +3925,6 @@ void SPCHI_reportEventTags(SPCHKEY *ctx, unsigned char *data, int idx, int *tbl)
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_askTagConditions);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct F_B208 { int pad; int (*cb)(SPCHKEY *, int, int, int); int pad2[3]; };
 extern struct F_B208 SPCHI_hooks_B208 __asm__("SPCHI_hooks");
 
@@ -4131,7 +4076,6 @@ int SPCHI_templateUsesArg(unsigned char *node, int wantedId) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_nextRandom);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned int SPCHI_randomState_B4D0[6] __asm__("SPCHI_randomState");
 
 /**
@@ -4181,7 +4125,6 @@ unsigned int SPCHI_nextRandom(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_random);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 typedef struct { unsigned short val; unsigned short key; } Hist_B5C0;
 extern Hist_B5C0 SPCHI_randomHistory_B5C0[] __asm__("SPCHI_randomHistory");
@@ -4266,7 +4209,6 @@ int SPCHI_random(int range, int key) {
 //100%
 INCLUDE_ASM("ealib/seg_2D7498", SPCHI_seedRandom);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct P_B790 {
     unsigned short a;
     unsigned short b;

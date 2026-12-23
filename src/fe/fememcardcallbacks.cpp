@@ -1311,7 +1311,6 @@ extern "C" void cFEMemCard_callbackFileChecked(void)
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_getPopup);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char str_cFEPopupConfirm[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEPopupConfirm_cFEPopupConfirm_8530(void* self, void* engine, void* owner, unsigned short* text,

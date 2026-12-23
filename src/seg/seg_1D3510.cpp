@@ -13,7 +13,6 @@
 //100%
 INCLUDE_ASM("seg/seg_1D3510", get_float);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int get_float_2510(unsigned char **pp, float *out) __asm__("get_float");
 /**
  * Reads a little-endian 32-bit float from a byte stream and advances the cursor.
@@ -1494,7 +1493,6 @@ extern "C" int cTextMenuItem_gettext(int menuItem) {
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cTextMenuItem_settext);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int strncat_3D48(char*, int, int) __asm__("strncat");
 /**
  * Sets a text-entry menu item's text: clears the 16-byte buffer at +0x18 and copies @p text into it with strncat
@@ -1546,7 +1544,6 @@ extern "C" void cExpandMenuItemMenu__cExpandMenuItemMenu(int menu, int flags) {
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cExpandMenuItem__cExpandMenuItem);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void cMenuItem__cMenuItem_3DB0(int, int) __asm__("_$_9cMenuItem");
 extern "C" void cMenu__cMenu(int, int) __asm__("_$_5cMenu");
 
@@ -1597,7 +1594,6 @@ void cRGBTitleMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cARGBMenuItem__cARGBMenuItem);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void cMenuItem__cMenuItem_3E20(int, int) __asm__("_$_9cMenuItem");
 extern "C" void cMenu__cMenu(int, int) __asm__("_$_5cMenu");
 
@@ -1668,7 +1664,6 @@ void cVectorTitleMenuItem::setCaption(const char* value)
 //100%
 INCLUDE_ASM("seg/seg_1D3510", cVectorMenuItem__cVectorMenuItem);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void cMenuItem__cMenuItem_3ED0(int, int) __asm__("_$_9cMenuItem");
 extern "C" void cMenu__cMenu(int, int) __asm__("_$_5cMenu");
 

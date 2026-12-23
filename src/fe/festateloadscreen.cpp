@@ -683,7 +683,6 @@ void cGFFinishlineState::update()
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cGFFinishlineState_loseFocus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sLoadScreen00234008 {
     int state;
     int pad4[3];
@@ -857,7 +856,6 @@ void cGFEventStartState::gainFocus(int mode)
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cGFEventStartState_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");

@@ -298,7 +298,6 @@ void cOVState_MAP::setupScreenExit()
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onWidgetEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_RestartMusicAfterMap(void* self);
@@ -810,7 +809,6 @@ void cOVState_MAP::setupPlayerIndicator()
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setupLocalSessionList);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cBEMissionInterface_getNumberSessionsOnTrack(void* iface, int id);
 extern "C" bool cPathSys_isStartpoint(void* tbl, int kind, int idx);
 extern "C" tPathStartpoint* cPathSys_getStartpoint(void* tbl, int kind, int idx);

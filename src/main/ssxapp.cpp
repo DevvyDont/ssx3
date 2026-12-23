@@ -1245,7 +1245,6 @@ void cSSXApp::loadexecpurge()
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_activateBEOptions);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern tBEOptionDB cBEOptionInterface_mOption;
 
 // The option block by value, as be/bedbreward's getOptions returns it (retail copies all 0x288 bytes per read).
@@ -2057,7 +2056,6 @@ void cCrowdMan2d::freeQuad(int slotIndex)
 //100%
 INCLUDE_ASM("main/ssxapp", cCrowdMan2d_renderMarkers);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct sV2_229BA8 {
     float x, y;

@@ -247,7 +247,6 @@ int cConsoleConfig::addSecondsToTime(int* sec, int* min, int* hour, int add)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/statemachine", cConsoleConfig_updateDateTime);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cConsoleConfig_addSecondsToTime_v(void*, int*, int*, int*, int) __asm__("cConsoleConfig_addSecondsToTime");
 
 /**

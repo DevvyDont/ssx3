@@ -1303,7 +1303,6 @@ cVisualEffectsMan::cVisualEffectsMan()
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cVisualEffectsMan_commonUpdate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" float cRenderStateMan_DrawDistance(int i);
 extern "C" float cRenderStateMan_LightningChance(int i);
 extern "C" float cRenderStateMan_FogDensity(int i);

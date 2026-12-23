@@ -14,7 +14,6 @@
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_unpack);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef struct SHAPE_3578 {
     int w0;
     short w;
@@ -169,7 +168,6 @@ int SHAPE_cluttype(int bpp) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_locatez);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char *f_3A10_3900(char *) __asm__("SHAPE_longname");
 extern void f_3D00_3900(char *, int, void *) __asm__("SHAPE_name");
 extern int f_65A8_3900(void *, int) __asm__("strcmp");
@@ -238,7 +236,6 @@ unsigned char SHAPE_depth(unsigned char *shp) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_depth1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned char shapetypetobpp_39F8[128] __asm__("shapetypetobpp");
 
 /**
@@ -284,7 +281,6 @@ unsigned char *SHAPE_longname(unsigned char *shp) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_size1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // SHAPE_size (On Tour realgraph shpsize.cpp; this build has no swizzlesize helpers): byte size of a
 // shape of the given type, dimensions and mip count, plus the 16-byte header (0 if empty).
 extern int SHAPE_depth_3A50(SHAPE *) __asm__("SHAPE_depth");
@@ -355,7 +351,6 @@ int SHAPE_size1(int shptype, int width, int height, unsigned int mipmaps, int sw
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_size);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SHAPE_size1_3BB0(unsigned char, short, short, unsigned int, int) __asm__("SHAPE_size1");
 extern int sizerefpack_3BB0(char *, int *) __asm__("sizerefpack");
 extern int strlen_3BB0(char *) __asm__("strlen");
@@ -614,7 +609,6 @@ int SHAPE_type(int bpp) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_getpixeloffset);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SHAPE_depth_3E40(SHAPEIMAGE *) __asm__("SHAPE_depth");
 extern int GetSwizzledPixelOffset_3E40(int, int, int, int, int) __asm__("GetSwizzledPixelOffset");
 
@@ -688,7 +682,6 @@ int SHAPE_getpixeloffset(SHAPEIMAGE *shp, int x, int y, int level) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_getpixeladr);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SHAPE_depth_4010(SHAPEIMAGE *img) __asm__("SHAPE_depth");
 extern int GetSwizzledPixelOffset_4010(int x, int y, int w, int h, int bpp) __asm__("GetSwizzledPixelOffset");
 
@@ -926,7 +919,6 @@ void SHAPE_setmemcallbacks(int memAlloc, int memAllocAlign, int memFree) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_clonesize);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int SHAPE_size_4478(unsigned char *) __asm__("SHAPE_size");
 extern int SHAPE_isclut_4478(int) __asm__("SHAPE_isclut");
@@ -969,7 +961,6 @@ int SHAPE_clonesize(unsigned char *shp) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_cloneat);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SHAPE_size_neat(char *) __asm__("SHAPE_size");
 extern int SHAPE_isclut_neat(int) __asm__("SHAPE_isclut");
 extern void MEM_move_neat(char *, char *, int) __asm__("MEM_move");
@@ -1032,7 +1023,6 @@ void SHAPE_cloneat(char *dst, char *src) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_clone);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int SHAPE_clonesize_4690(int) __asm__("SHAPE_clonesize");
 extern void *SHAPE_longname_4690(int) __asm__("SHAPE_longname");
@@ -1095,7 +1085,6 @@ int SHAPE_isclut(int shptype) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", unpackz);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int REF_decode(unsigned char *dst, unsigned char *src, int *used);
 int f_4740(unsigned char *src, unsigned char *dst) __asm__("unpackz");
 
@@ -1149,7 +1138,6 @@ int unpack(unsigned char *src, unsigned char *dst) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", unpacksizez);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int f_4818(unsigned char *p) __asm__("unpacksizez");
 static __inline__ int get24_4818(unsigned char *q) { return (q[0] << 16) | (q[1] << 8) | q[2]; }
 static __inline__ int get32_4818(unsigned char *q) { return (q[0] << 24) | (q[1] << 16) | (q[2] << 8) | q[3]; }
@@ -1393,7 +1381,6 @@ int SNDSYS_getopts_4DD8(SNDSYSOPTS *out) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_setopts);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /* sndgs: the sound driver's state block (layout worked out from every use in this unit; field names are
@@ -1601,7 +1588,6 @@ int SNDSYSI_init_impl(void *buf, int size, int headerVersion) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_restore);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SNDSYS_isInstalled_5320() __asm__("SNDSYS_isInstalled");
 extern int SNDFX_configureBuses_5320(int, int, int, int, int) __asm__("SNDFX_configureBuses");
 extern void SNDI_freespkrtable_5320() __asm__("SNDI_freespkrtable");
@@ -1651,8 +1637,6 @@ int SNDSYS_restore(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_isInstalled);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Returns whether the EA sound system is started (D_0050AA5C).
  *
@@ -1695,7 +1679,6 @@ void SNDREAL_abortmsg(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", System_VectorToReal5);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDREAL_exithandler(void);
 extern void SYNCTASK_add_5478(void *, int, int) __asm__("SYNCTASK_add");
 extern void REAL_addexit_5478(void *) __asm__("REAL_addexit");
@@ -1724,7 +1707,6 @@ int System_VectorToReal5(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYSI_variabletimerservice);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int lastTick_C468[] __asm__("lastTick");
 
 /**
@@ -1753,7 +1735,6 @@ void SNDSYSI_variabletimerservice(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYSI_timerservice);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 extern void SNDSYSI_100hzserver_5540(void) __asm__("SNDSYSI_100hzserver");
@@ -1786,7 +1767,6 @@ void SNDSYSI_timerservice(unsigned timerHertz) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYSI_100hzserver);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void iSNDcalcpitch(int idx);
 
@@ -1913,7 +1893,6 @@ void DefaultMutexUnlockFn(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_entercritical);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void (*gMutexLockFn[])(void);
 
 extern volatile char sndgs_58A0[] __asm__("sndgs");
@@ -1935,7 +1914,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_leavecritical);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void (*gMutexUnlockFn_58D8[])(void) __asm__("gMutexUnlockFn");
 
 /**
@@ -1974,7 +1952,6 @@ void SNDSYS_add100hzclient(void (*client)(void)) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_remove100hzclient);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct S_5948 { char pad[0x174]; char on; char p1; char p2; signed char n; char pad2[12]; int arr[8]; };
 extern void SNDSYS_entercritical();
 extern void SNDSYS_leavecritical();
@@ -2028,7 +2005,6 @@ void SNDSYS_adduserdataclient(void (*client)(void *)) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_removeuserdataclient);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct G_5A60 { char pad[0x179]; signed char cnt; char pad2[0x4E]; int list[1]; };
 
 extern struct G_5A60 sndgs_5A60[] __asm__("sndgs");
@@ -2114,7 +2090,6 @@ int SNDSYS_getLargestUnusedMem(int outAddr) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDMEMI_constrain);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct G_5BA0 { char pad[0xC]; unsigned int lim; };
 /**
  * Shrinks a free span so that it ends at the sound heap's limit.
@@ -2181,7 +2156,6 @@ int SNDMEMI_restore(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDMEMI_alloc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* SNDMEMI_alloc (EA snd library, smemman.c; On Tour's SNDMEMI_allocz minus its debug checks) */
 extern void SNDMEMI_constrain_5C60(unsigned int *pfreeaddr, int *pfreespace) __asm__("SNDMEMI_constrain");
 
@@ -2261,7 +2235,6 @@ fail:
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDMEMI_free);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void SNDMEMI_free_5E98(char *) __asm__("SNDMEMI_free");
 
 /**
@@ -2321,7 +2294,6 @@ int SNDPROFILE_outputlatency(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDBANKI_userdatacallback);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 /**
  * Hands a parsed patch's pending user-data blocks to the user-data clients.
@@ -2550,7 +2522,6 @@ int SNDbankheadersize(int bankHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDbankheadercopy);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Passes a and slot n's old data to func_0041610C, then stores a in the slot.
 extern int SNDbankheadersize_6548(int) __asm__("SNDbankheadersize");
@@ -2614,7 +2585,6 @@ int SNDbankinuse(int id) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDBANK_readPatchHeader);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDMEMI_free();
 extern int SNDBANKI_valid_6670(int bankHandle) __asm__("SNDBANKI_valid");
 extern void SNDI_patchtohdr_6670(struct BANKVER5 *, unsigned char *, SNDSAMPLEFORMAT *, SNDSAMPLEATTR *, int, int)
@@ -2666,7 +2636,6 @@ int SNDBANK_readPatchHeader(int bankHandle, int patchNum, SNDSAMPLEFORMAT* forma
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDBANKI_resolvePatchSamples);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDBANKI_userdatacallback_6788(void *, int) __asm__("SNDBANKI_userdatacallback");
 extern int SNDI_parsetimbre_6788(char **, void *) __asm__("SNDI_parsetimbre");
 extern void SNDPLATFORM_asyncresolvetimbre_6788(void *, int, int) __asm__("SNDPLATFORM_asyncresolvetimbre");
@@ -2787,7 +2756,6 @@ int SNDSTRMI_calcdatarate(unsigned char *sampleFormat) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_destroyall);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef struct { char pad[0x46]; unsigned char cnt; } G_69D8;
 extern void SNDSTRM_destroy(int);
 
@@ -2815,7 +2783,6 @@ int SNDSTRMI_destroyall(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_getstreamptr);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern SNDSTREAMCHANNEL *sndss[];
 
 /**
@@ -2837,7 +2804,6 @@ SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr(int slotNum) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_removerequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern SNDSTREAMCHANNEL *sndss_6A70[] __asm__("sndss");
 extern SNDSTREAMREQUEST *SNDSTRMI_getrequestptr_6A70(int) __asm__("SNDSTRMI_getrequestptr");
@@ -2864,7 +2830,6 @@ void SNDSTRMI_removerequest(int requestHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_releasecallback);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void STREAM_release_6AD8(int, unsigned char *) __asm__("STREAM_release");
 extern SNDSTREAMCHANNEL *sndss_6AD8[] __asm__("sndss");
 
@@ -2966,7 +2931,6 @@ struct sA0A0Trk {                   /* 0x18 */
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_parseheader);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /* sndss_6BD0: the streams (one per stream slot, SNDSTRMI_getstreamptr looks one up). Layout from every use in this unit;
@@ -3141,7 +3105,6 @@ void SNDSTRMI_parsedata(struct SNDSTREAMCHANNEL *own, FILE_6EA8 *dataChunk) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_parsechunk);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /* sndss_7080: the streams (one per stream slot, SNDSTRMI_getstreamptr looks one up). Layout from every use in this unit;
@@ -3181,7 +3144,6 @@ int SNDSTRMI_parsechunk(int streamSlot, int *chunk) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_isheld);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 extern unsigned int f_14C8_70F8(int) __asm__("STREAM_gettable");
@@ -3232,7 +3194,6 @@ int SNDSTRMI_isheld(struct SNDSTREAMCHANNEL *self) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_service);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 
@@ -3291,7 +3252,6 @@ void SNDSTRMI_service(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_numcreated);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int sndss_7410[] __asm__("sndss");
 
 /**
@@ -3317,7 +3277,6 @@ int SNDSTRMI_numcreated(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_create);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /* sndss_7450: the streams (one per stream slot, SNDSTRMI_getstreamptr looks one up). Layout from every use in this unit;
@@ -3440,7 +3399,6 @@ found:
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_queue);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 extern int f_0C88_76E8(int, int, int, int) __asm__("STREAM_queuefile");
@@ -3523,7 +3481,6 @@ int SNDSTRM_create(int playOpts, int maxRequests, int maxChunks, int mem, int me
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_destroy);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 
@@ -3592,7 +3549,6 @@ int SNDSTRM_queuefile(int streamHandle, int holdTime, int fileName, int offset) 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_purge);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 extern int SNDPKTPLAY_stop(int);
@@ -3659,7 +3615,6 @@ int SNDSTRM_purge(int streamHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_getrequestptr);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_7A70(int) __asm__("SNDSTRMI_getstreamptr");
 
 /**
@@ -3688,7 +3643,6 @@ SNDSTREAMREQUEST *SNDSTRMI_getrequestptr(int requestHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_overheadtap);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SNDPKTPLAY_overhead(int);
 int SNDSTRM_overheadtap_7AC8(int arg0, int arg1) __asm__("SNDSTRM_overheadtap");
 
@@ -3735,7 +3689,6 @@ int SNDSTRM_overhead(int maxRequests, int maxChunks) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_status);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /* sndss: the streams (one per stream slot, SNDSTRMI_getstreamptr looks one up). Layout from every use in this unit;
@@ -3789,7 +3742,6 @@ int SNDSTRM_status_impl(int streamHandle, int *out) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_requeststatus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /* sndss: the streams (one per stream slot, SNDSTRMI_getstreamptr looks one up). Layout from every use in this unit;
@@ -3849,7 +3801,6 @@ int SNDSTRM_requeststatus(int requestHandle, int *out) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_modifyhold);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void *SNDSTRMI_getrequestptr_7D80(int) __asm__("SNDSTRMI_getrequestptr");
 
 /**
@@ -3946,7 +3897,6 @@ int SNDSTRM_createFromFileStream(int streamHandle, int playOpts, int maxRequests
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_setVolume);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_SNDSTRM_setVolume(int streamHandle) __asm__("SNDSTRMI_getstreamptr");
 void SNDvol_SNDSTRM_setVolume(int, int) __asm__("SNDvol");
 
@@ -3977,7 +3927,6 @@ int SNDSTRM_setVolume(int streamHandle, int volume) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_fadeVolume);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int SNDSTRMI_create(int, int, int, int, int, int, int);
 
@@ -4013,7 +3962,6 @@ int SNDSTRM_fadeVolume(int streamHandle, int fadeTime, int targetVol) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_getVolume);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 int SND_getVolume_7F18(int) __asm__("SND_getVolume");
@@ -4112,7 +4060,6 @@ int SNDSTRM_pitchmult(int streamHandle, int pitchMult) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_setDryLevel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_SNDSTRM_setDryLevel(int streamHandle) __asm__("SNDSTRMI_getstreamptr");
 void SND_setDryLevel_SNDSTRM_setDryLevel(int, int) __asm__("SND_setDryLevel");
 
@@ -4173,7 +4120,6 @@ int SNDSTRM_setFxLevel(int streamHandle, int busIndex, int fxLevel) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_setLowPass);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_SNDSTRM_setLowPass(int streamHandle) __asm__("SNDSTRMI_getstreamptr");
 void SND_setLowPass_SNDSTRM_setLowPass(int, int) __asm__("SND_setLowPass");
 
@@ -4204,7 +4150,6 @@ int SNDSTRM_setLowPass(int streamHandle, int lowPassCutoff) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_timemult);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_SNDSTRM_timemult(int streamHandle) __asm__("SNDSTRMI_getstreamptr");
 void SNDCTRL_timemult_SNDSTRM_timemult(int, int) __asm__("SNDCTRL_timemult");
 
@@ -4235,7 +4180,6 @@ int SNDSTRM_timemult(int streamHandle, int timeMult) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_setgreedylevel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int *SNDSTRMI_getstreamptr_8120(int streamHandle) __asm__("SNDSTRMI_getstreamptr");
 void STREAM_setgreedylevel_8120(int, int) __asm__("STREAM_setgreedylevel");
 
@@ -4263,7 +4207,6 @@ int SNDSTRM_setgreedylevel(int streamHandle, int greedyLevel) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDmastervol);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void f_A7B0_8160(int) __asm__("func_003BA7B0");
 extern void f_2A50_8160(int) __asm__("SNDDRV_applyVolume");
 
@@ -4296,7 +4239,6 @@ int SNDmastervol(int masterVol) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDFX_getBus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char D_0050AAE0_8218[] __asm__("D_0050AAE0");
 
 /**
@@ -4344,7 +4286,6 @@ int SNDFX_flagsToRenderKinds(ulong flags) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDFX_configureBuses);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct E_82B8 { short s0; short pad; int w4; int w8; };
 extern struct E_82B8 *SNDFX_getBus_82B8(int, int) __asm__("SNDFX_getBus");
@@ -4392,7 +4333,6 @@ int SNDFX_configureBuses(int flags, int busLevel, int b, int c, int d) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDFX_setBusLevel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /* sndgs: the sound driver's state block (layout worked out from every use in this unit; field names are
@@ -4448,7 +4388,6 @@ int SNDFX_setBusLevel(int busFlags, int busLevel) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDFX_setBusPan);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct V_84E0 { int a; int b; };
 struct E_84E0 { struct V_84E0 v; char pad[0xC]; };
 extern struct E_84E0 D_0050AB14_84E0[] __asm__("D_0050AB14");
@@ -4477,7 +4416,6 @@ int SNDFX_setBusPan(int busIndex, int flags, int arg2, struct V_84E0 *panPair) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDautovol);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int iSNDpatchkey_8530(int, int *) __asm__("iSNDpatchkey");
 extern int SNDVOICEI_get_8530(int soundHandle) __asm__("SNDVOICEI_get");
 struct G_8530 { char pad[0x1F0]; char *tab; };
@@ -4514,7 +4452,6 @@ int SNDautovol(int soundHandle, int n, int targetVol) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDvol);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int SNDVOICEI_get_85F0(int soundHandle) __asm__("SNDVOICEI_get");
 extern int iSNDpatchkey_85F0(int, int *) __asm__("iSNDpatchkey");
@@ -4563,7 +4500,6 @@ int SNDvol_impl(int soundHandle, int volume) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SND_getVolume);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SNDVOICEI_get(int soundHandle);
 
 /**
@@ -4587,7 +4523,6 @@ short SND_getVolume(int soundHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SND_setDryLevel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int iSNDpatchkey_8700(int, int *) __asm__("iSNDpatchkey");
 extern void SNDDRV_applyDryLevel_8700(int) __asm__("SNDDRV_applyDryLevel");
 struct G_8700 { char pad[0x1F0]; char *tbl; };
@@ -4621,7 +4556,6 @@ int SND_setDryLevel(int soundHandle, int dryLevel) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDpitchmult);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SNDVOICEI_get_8790(int soundHandle) __asm__("SNDVOICEI_get");
 extern void iSNDcalcpitch_8790(int, int) __asm__("iSNDcalcpitch");
 extern int iSNDpatchkey_8790(int, int *) __asm__("iSNDpatchkey");
@@ -4666,7 +4600,6 @@ int SNDpitchmult_8790(int soundHandle, int pitchMult) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDCTRL_timemult);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int iSNDpatchkey_8838(int, int *) __asm__("iSNDpatchkey");
 extern void SNDPLATFORM_timemult_8838(int, int) __asm__("SNDPLATFORM_timemult");
 struct G_8838 { char pad[0x1F0]; char *tbl; };
@@ -4701,7 +4634,6 @@ int SNDCTRL_timemult(int soundHandle, int timeMult) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SND_setFxLevel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SNDVOICEI_get_88C8(int soundHandle) __asm__("SNDVOICEI_get");
 extern void SNDI_updateFxSend_88C8(int, int) __asm__("SNDI_updateFxSend");
 extern int iSNDpatchkey_88C8(int, int *) __asm__("iSNDpatchkey");
@@ -4737,7 +4669,6 @@ int SND_setFxLevel(int soundHandle, int busIndex, int fxLevel) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SND_setLowPass);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int iSNDpatchkey_8978(int, int *) __asm__("iSNDpatchkey");
 extern void SNDPLATFORM_lowpass_8978(int, int) __asm__("SNDPLATFORM_lowpass");
 
@@ -4766,7 +4697,6 @@ int SND_setLowPass(int soundHandle, int lowPassCutoff) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDstop);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int SNDVOICEI_get_89E0(int soundHandle) __asm__("SNDVOICEI_get");
 int iSNDpatchkey_89E0(int, int *) __asm__("iSNDpatchkey");
 void SNDPLATFORM_stop_89E0(int) __asm__("SNDPLATFORM_stop");
@@ -4833,7 +4763,6 @@ unsigned int SNDover(int soundHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDtimeremaining);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /* sndgs: the sound driver's state block (layout worked out from every use in this unit; field names are
@@ -4925,7 +4854,6 @@ int SND3dpos(int soundHandle, int azimuth, int elevation) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDCTRL_filteradd);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int iSNDpatchkey_8CC8(int, int *) __asm__("iSNDpatchkey");
 extern void SNDPLATFORM_filteradd_8CC8(int, SNDFILTERDEF *) __asm__("SNDPLATFORM_filteradd");
 
@@ -4956,7 +4884,6 @@ int SNDCTRL_filteradd(int soundHandle, SNDFILTERDEF *filterDesc) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDCTRL_filterremove);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int iSNDpatchkey_8D30(int, int *) __asm__("iSNDpatchkey");
 extern void SNDPLATFORM_filterremove_8D30(int, int) __asm__("SNDPLATFORM_filterremove");
 
@@ -4985,7 +4912,6 @@ int SNDCTRL_filterremove(int soundHandle, int priority) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_midigetseqindex);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef struct { char pad[0x10]; int key; char pad2[0x5C]; } E_8D98;
 extern E_8D98 sndms_8D98[] __asm__("sndms");
 
@@ -5012,7 +4938,6 @@ int SNDI_midigetseqindex(int seqHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_midiupdatefade);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* sndms: the MIDI sequence player (16 songs, then 24 voices, also D_0050A820). These offset-named views of
    smidi.h's SNDMIDISTATE / SNDSEQINSTANCE / SNDMIDIPARTIAL / SNDMIDICHAN stay for SNDI_midiparsenoteon, whose
@@ -5112,7 +5037,6 @@ int SNDI_midiupdatefade_impl(int id) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_midiseqover);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern SNDMIDIPARTIAL D_0050A820_8EE8[] __asm__("D_0050A820");
 extern int SNDVOICEI_get_8EE8(int) __asm__("SNDVOICEI_get");
 
@@ -5224,7 +5148,6 @@ void SNDI_midiparsenoteon(struct sSongHandle_8F78 seqSlot, struct sA120Chan *mid
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_midiparsenoteoff);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern SNDMIDISTATE sndms_9140 __asm__("sndms");
 extern void SNDrelease_9140(int) __asm__("SNDrelease");
@@ -5260,7 +5183,6 @@ void SNDI_midiparsenoteoff(int ch, int midiChannel, int keyNum) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_midiparsecontrol);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct Ch_91E0 {
     char pad00[0x8];
     unsigned char *p8;
@@ -5359,7 +5281,6 @@ void SNDI_midiparsecontrol(int seqIndex, struct Bits_91E0 *bits, int x, int cmd)
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_midiparsepitchbend);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern SNDMIDISTATE D_a120_93C8 __asm__("sndms");
 extern void fC6B8_93C8(int, int) __asm__("SNDpitchbend");
 
@@ -5394,7 +5315,6 @@ void SNDI_midiparsepitchbend(int seqIndex, SNDMIDICHAN *midiChan, int channel, i
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_midiprocesstick);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int f8EE8_94B0(int) __asm__("SNDI_midiseqover");
 extern void f9920_94B0(int) __asm__("SNDseqstop");
@@ -5479,7 +5399,6 @@ void SNDI_midiprocesstick(int seqIndex) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_midiserver);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SNDI_midiupdatefade_96B8(int) __asm__("SNDI_midiupdatefade");
 extern void SNDI_midiprocesstick_96B8(int) __asm__("SNDI_midiprocesstick");
 extern SNDMIDISTATE sndms_96B8 __asm__("sndms");
@@ -5517,7 +5436,6 @@ void SNDI_midiserver(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDmidiinit);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern SNDMIDIPARTIAL D_0050A820_97D8[] __asm__("D_0050A820");
 extern SNDMIDISTATE sndms_97D8 __asm__("sndms");
@@ -5557,7 +5475,6 @@ int SNDmidiinit(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDmidirestore);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDSYS_remove100hzclient_9880(void (*)(void)) __asm__("SNDSYS_remove100hzclient");
 extern void SNDI_midiserver_9880(void) __asm__("SNDI_midiserver");
 extern void SNDmidistopall_9880(void) __asm__("SNDmidistopall");
@@ -5582,7 +5499,6 @@ int SNDmidirestore(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDmidistopall);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDSYS_entercritical();
 extern void SNDSYS_leavecritical();
 extern void SNDseqstop(int);
@@ -5608,7 +5524,6 @@ int SNDmidistopall(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDseqstop);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern SNDMIDISTATE sndms_9920 __asm__("sndms");
 extern void SNDstop_9920(int) __asm__("SNDstop");
@@ -5723,7 +5638,6 @@ int SNDMIDI_play(SNDPLAYOPTS *hdr, unsigned char *data, int bankHandle, int drum
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDMIDI_pitchmult);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern SNDMIDISTATE sndms_9B68 __asm__("sndms");
 extern int SNDpitchmult_9B68(int, int) __asm__("SNDpitchmult");
@@ -5764,7 +5678,6 @@ out:
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDMIDI_azimuth);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern SNDMIDISTATE sndms_9C20 __asm__("sndms");
 extern void SND3dpos_9C20(int, unsigned short, int) __asm__("SND3dpos");
@@ -5810,7 +5723,6 @@ out:
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDseqpause);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern signed char SNDseqstatus();
 extern void SNDstop_9D00(int) __asm__("SNDstop");
 extern SNDMIDISTATE sndms_9D00 __asm__("sndms");
@@ -5857,7 +5769,6 @@ int SNDseqpause(int seqHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDseqresume);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDSYS_entercritical();
 extern void SNDSYS_leavecritical();
 extern int SNDI_midigetseqindex(int);
@@ -5896,7 +5807,6 @@ int SNDseqresume(int seqHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDseqvol);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern SNDMIDISTATE sndms_9E48 __asm__("sndms");
 extern int SNDI_midigetseqindex_9E48(int seqHandle) __asm__("SNDI_midigetseqindex");
 extern void SNDvol(int, unsigned int);
@@ -5951,7 +5861,6 @@ int SNDseqvol(int seqHandle, int vol) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDseqautovol);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern SNDMIDISTATE sndms_9F38 __asm__("sndms");
 
 /**
@@ -5985,7 +5894,6 @@ int SNDseqautovol(int seqHandle, int fadeTicks, int targetVol) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDseqstatus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 signed char SNDI_midigetseqindex_9FC8(int seqHandle) __asm__("SNDI_midigetseqindex");
 extern SNDMIDISTATE sndms_A120 __asm__("sndms");
 
@@ -6074,7 +5982,6 @@ int SNDVOICEI_isreserved(int voice, int voicesAllocated) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDVOICEI_alloc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /* sndgs: the sound driver's state block (layout worked out from every use in this unit; field names are
@@ -6269,8 +6176,6 @@ void SNDVOICEI_free(int i, unsigned char iopCpuVoices) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDVOICEI_get);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 int SNDVOICEI_get_A6E8(int arg0) __asm__("SNDVOICEI_get");
 /**
  * Resolves a sound handle to its channel.
@@ -6372,7 +6277,6 @@ void func_003BA7B0(int chanIndex) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", iSNDdetunetolinear);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned char sndcents_A888[] __asm__("sndcents");
 
 /**
@@ -6408,7 +6312,6 @@ int iSNDdetunetolinear(int x) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", iSNDcalcpitch);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /* sndgs: the sound driver's state block (layout worked out from every use in this unit; field names are
@@ -6480,7 +6383,6 @@ int iSNDpatchkey(int chanIndex, int *pos) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_parsetimbre);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* SNDI_parsetimbre (EA snd library, stpparse.c): PATS tag stream into stc/pstc (0x00-0x2A) and stp/pstp (0x80-0xAD) */
 extern char snddefaultenvelope_AAC0[] __asm__("D_0044C580");
 extern void memset_AAC0(void *, int, int) __asm__("memset");
@@ -6689,7 +6591,6 @@ int SNDI_parsetimbre_AAC0(void **pptp, SNDIPATCHHEADER *pph) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDBANKI_findfreekey);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern unsigned char freekey_B0C8 __asm__("freekey");
 struct G_B0C8 { char pad[0x17E]; short n; char pad2[0x1F0 - 0x180]; struct CHANPUB *ents; };
@@ -7000,7 +6901,6 @@ fail:
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_patchtohdr);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* PT / GSTR sound header parser */
 extern void f_6210_B820(void *, int, int) __asm__("memset");
 extern int f_7218_B820(struct SNDSAMPLEATTR *) __asm__("SND_attrsetdef");
@@ -7160,7 +7060,6 @@ void SNDI_patchtohdr(char *bank, unsigned char *src, struct SNDSAMPLEFORMAT *hdr
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_patchtohdrgen);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct O_BDA0 { char pad[0x48]; int a[4]; int b[4]; };
 extern void f_6210_BDA0(void *, int, int) __asm__("memset");
 extern void f_7218_BDA0(char *) __asm__("SND_attrsetdef");
@@ -7240,7 +7139,6 @@ void SNDI_patchtohdrgen(int unused, int src, unsigned char *hdr, char *out, int 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_equalpower);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern float SNDI_sin_C000(float) __asm__("SNDI_sin");
 extern float SNDI_cos_C000(float) __asm__("SNDI_cos");
@@ -7389,7 +7287,6 @@ void SNDI_aztospkrvol(int azimuth, float* out)
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_freespkrtable);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void SNDMEMI_free_C530(int) __asm__("SNDMEMI_free");
 extern int sndaztospkr_buf_C530[] __asm__("sndaztospkr_buf");
 extern char sndaztospkr_C530[] __asm__("sndaztospkr");
@@ -7413,7 +7310,6 @@ void SNDI_freespkrtable(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_pantoazimuth);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned short sndpantoazimuthtab_C570[128] __asm__("sndpantoazimuthtab");
 
 /**
@@ -7452,7 +7348,6 @@ void SNDI_randomseed(int seed) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", iSNDrandom);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned int SNDIrandseed_C5C8[6] __asm__("SNDIrandseed");
 
 /**
@@ -7503,7 +7398,6 @@ unsigned int iSNDrandom(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDpitchbend);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int f_A6E8_C6B8(int soundHandle) __asm__("SNDVOICEI_get");
 extern void f_A938_C6B8(int) __asm__("iSNDcalcpitch");
 extern int f_AA00_C6B8(int, int *) __asm__("iSNDpatchkey");
@@ -7622,7 +7516,6 @@ void SNDREAL_exithandler(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", DTSENC_install);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void DTSENC_getBufferSizes_C930(void) __asm__("DTSENC_getBufferSizes");
 extern void DTSENC_init_C930(void) __asm__("DTSENC_init");
 extern void DTSENC_encodeFrame_C930(void) __asm__("DTSENC_encodeFrame");
@@ -7706,7 +7599,6 @@ void DTSENC_dmaFromScratchpad(int sprAddr, int memAddr, int qwordCount, int flag
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", DTSENC_writeBits);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef struct { char p0[6]; unsigned short pos; unsigned char *buf; } BW_CAE8;
 extern BW_CAE8 *DTSENC_state_CAE8[] __asm__("DTSENC_state");
 
@@ -7748,7 +7640,6 @@ void DTSENC_writeBits(int value, int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", DTSENC_writeFrameHeader);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef struct sBitWriter_CBA0 {
     unsigned char unk0;
     unsigned char unk1;
@@ -7836,7 +7727,6 @@ void DTSENC_writeFrameHeader(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", DTSENC_encodeLfe);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void DTSENC_decimateLfe_D078(int a0, float *buf, void *p, signed char *tbl) __asm__("DTSENC_decimateLfe");
 extern signed char D_0044DD00_D078[] __asm__("D_0044DD00");
 extern int D_0044C760_D078[] __asm__("D_0044C760");
@@ -7898,7 +7788,6 @@ void DTSENC_encodeLfe(int lfeInput, signed char *out, signed char *out8) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", DTSENC_analyzeChannel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* DTSENC_state_D220 / D_0050AC6C_D220: the ADPCM encoder's state and its work area (DTSENC_encodeFrame sets them up). Layout from
    every use in this unit; field names are their offsets. */
@@ -8032,7 +7921,6 @@ void DTSENC_analyzeChannel(unsigned int pcmInput, int bandSamples, unsigned int 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", DTSENC_quantizeChannel40);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct Blk_D5B8 {
     int *data;
     unsigned char sf[24];
@@ -8233,7 +8121,6 @@ void DTSENC_packScaleFactors40(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", DTSENC_quantizeChannel51);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct Blk_DE08 {
     int *data;
     unsigned char sf[24];
@@ -8382,7 +8269,6 @@ void DTSENC_quantizeChannel51(int ch) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", DTSENC_packScaleFactors51);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* packs 24 7-bit scale factors per channel (21 bytes, 16-bit byte-swapped) */
 struct Blk_E6E0 {
     int *data;
@@ -8518,7 +8404,6 @@ int DTSENC_getBufferSizes(int mode, int quality, int *outStateSize, int *outWork
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", DTSENC_init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern struct sAC68 *DTSENC_state_ED30 __asm__("DTSENC_state");
 
@@ -8618,7 +8503,6 @@ int DTSENC_init(int mode, int rate, char *buf) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", DTSENC_encodeFrame);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct C_F0F0 {
     char pad0[0xA20];
     char *pA20;
@@ -11547,7 +11431,6 @@ void SNDDRV_restoreVu0(void* buf)
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_saveScratchpad);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Saves seven DMA channel registers (0x1000D010..D420) into the block, then calls SNDDRV_dmaFromScratchpad.
 struct G_09B8 { char p[0x1AAE]; unsigned short rate; char p2[0x1B1C - 0x1AB0]; int save[7]; int h; };
@@ -11576,7 +11459,6 @@ void SNDDRV_saveScratchpad(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_restoreScratchpad);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDDRV_dmaToScratchpad_0A60(int, void *, unsigned int, int) __asm__("SNDDRV_dmaToScratchpad");
 extern char SNDDRV_state_0A60[] __asm__("SNDDRV_state");
 
@@ -11747,7 +11629,6 @@ void SNDDRV_callIopRpc(int rpcFunction, void *sendData, int sendSize) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_mixvoicefree);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDVOICEI_free(int, unsigned char);
 struct S_0BE8 { char pad[0x2F]; unsigned char a; unsigned char b; };
 
@@ -11768,8 +11649,6 @@ void SNDDRV_mixvoicefree(int voiceIndex) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_getvoicerange);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Returns the range of driver voices a render mode plays on.
  *
@@ -11999,7 +11878,6 @@ int SNDPLATFORM_outputset(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_getEndedVoices);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct KV_1298 { int key; int val; };
 struct T_1298 {
     char pad0[0x20];
@@ -12076,7 +11954,6 @@ void SNDDRV_getEndedVoices(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_handleSifCommand);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef struct { char pad[0xC]; int v; int mode; } A_1578;
 typedef struct { char pad[0x1AA4]; int a; char pad2[0x5C]; int b; } G_1578;
 extern void SNDDRV_completeTransfer_1578(int) __asm__("SNDDRV_completeTransfer");
@@ -12830,7 +12707,6 @@ int SNDPLATFORM_init(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_restore);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef struct {
     char pad0[0x176];
     unsigned char f176;
@@ -13294,7 +13170,6 @@ int SNDPLATFORM_timemult(int channelIndex, int timeMult) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_setClipLevel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void MIX_setClipFilter(int, int);
 struct G_30C8 { char pad[0x2F]; unsigned char a; unsigned char b; char pad2[0x1BF]; char *tab; };
 
@@ -13356,7 +13231,6 @@ void SNDPLATFORM_lowpass(int idx, int cutoff) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_highpass);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void MIX_sethighpass(int, int);
 struct G_3250 { char pad[0x2F]; unsigned char a; unsigned char b; char pad2[0x1BF]; char *tab; };
 
@@ -13384,7 +13258,6 @@ void SNDPLATFORM_highpass(int channelIndex, int cutoff) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_mutexalloc);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* SNDDRV_state: the IOP sound side's state (RPC buffers, the shared voice block SNDDRV_buildIopCommandBuffer lays out, the transfer
    queue, speaker gains, sound-RAM segments, the recursive lock). Layout from every use in this unit; field names are
@@ -13604,7 +13477,6 @@ void SNDI_mutexunlock(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_setupIopEffect);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void f_0B10_3450(int, void *, int) __asm__("SNDDRV_callIopRpc");
 extern int f_72F8_3450(void *, int) __asm__("SNDI_getb");
 struct G_3450 { char pad[0xF]; char c; void *fn; };
@@ -13646,7 +13518,6 @@ void SNDDRV_setupIopEffect(int busType) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_setupSpuReverb);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SNDDRV_reverbWorkSizeTable_3500[] __asm__("SNDDRV_reverbWorkSizeTable");
 struct A_3500 {
     char pad0[0xCB0];
@@ -13708,7 +13579,6 @@ void SNDDRV_setupSpuReverb(unsigned busType) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_applyFxBus);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct G_35F8 {
     char pad0[0x2A];
@@ -13778,7 +13648,6 @@ int SNDDRV_updateFxBus(int busIndex, int renderKind) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_setSpuReverbLevels);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct O_36C8 { char pad[0x14]; short x; short y; };
 struct G_36C8 { char pad[0xCB0]; struct O_36C8 *o; };
 extern struct G_36C8 SNDDRV_state_36C8[] __asm__("SNDDRV_state");
@@ -13805,7 +13674,6 @@ void SNDDRV_setSpuReverbLevels(int busIndex, int flags) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_lookupPanGains);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct S2_3728 { short v[2]; };
 extern struct S2_3728 SNDDRV_panGainTable_3728[] __asm__("SNDDRV_panGainTable");
@@ -14079,7 +13947,6 @@ unsigned int SNDPLATFORM_getcurframe(int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_copyToIop);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct S_43C0 { int a, b, c, d; };
 extern void FlushCache(int);
 extern void iFlushCache(int);
@@ -14122,7 +13989,6 @@ void SNDDRV_copyToIop(int srcAddr, int iopAddr, int byteCount, int inInterrupt) 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_startNextTransfer);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3); loop rewritten without the D_0050B9C8 inner label (cfg_1).
 
 extern struct sAD00 SNDDRV_state;
@@ -14326,7 +14192,6 @@ int SNDDRV_queueTransfer(int op, int srcAddr, int dstAddr, int size, int priorit
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_queueUpload);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDDRV_kickTransfers_4788(int) __asm__("SNDDRV_kickTransfers");
 extern int SNDDRV_queueTransfer_4788(int, int, int, int, int) __asm__("SNDDRV_queueTransfer");
 extern volatile unsigned char SNDDRV_state_4788[] __asm__("SNDDRV_state");
@@ -14369,7 +14234,6 @@ int SNDDRV_queueUpload_4788(int playLoc, int srcAddr, int dstAddr, int byteCount
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_isTransferDone);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 
@@ -14418,7 +14282,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_completeTransfer);
 
 extern struct sAD00 SNDDRV_state;
 
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDDRV_kickTransfers(int);
 
 /**
@@ -14507,7 +14370,6 @@ void SNDDRV_dmaFromScratchpad(int sprAddr, int memAddr, int qwordCount, int flag
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_clipFreeGap);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char SNDDRV_state_4AF8[] __asm__("SNDDRV_state");
 
 /**
@@ -14639,7 +14501,6 @@ insert:
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_memfree);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct K_4D78 { unsigned short key; unsigned short v; };
 struct G_4D78 { char pad[0x1A98]; unsigned short cnt; char pad2[6]; struct K_4D78 *list; };
@@ -14718,7 +14579,6 @@ int SNDPLATFORM_memlimits(int startAddr, int endAddr) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_memlargestunused);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct S_4EC8 { unsigned short a; unsigned short b; };
 struct G_4EC8 { char pad[0x1A98]; unsigned short n; unsigned short lo; unsigned short hi; unsigned short max; struct S_4EC8 *segs; };
 extern struct G_4EC8 SNDDRV_state_4EC8 __asm__("SNDDRV_state");
@@ -14787,7 +14647,6 @@ int f_4EC8(int *out) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_filteradd);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void MIX_filteradd_5068(int, int, SNDFILTERDEF *) __asm__("MIX_filteradd");
 struct G_5068 { char pad[0x2F]; unsigned char a; unsigned char b; char pad2[0x1BF]; char *tab; };
 
@@ -14819,7 +14678,6 @@ int SNDPLATFORM_filteradd(int channelIndex, SNDFILTERDEF *filterDesc) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_filterremove);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void MIX_filterremove(int, int);
 struct G_5128 { char pad[0x2F]; unsigned char a; unsigned char b; char pad2[0x1BF]; char *tab; };
 
@@ -14999,7 +14857,6 @@ __asm__(
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetMaxBanks);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDSYS_getopts_52F8(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_52F8(void *) __asm__("SNDSYS_setopts");
 
@@ -15043,7 +14900,6 @@ int System_GetMaxBanks(int *outValue) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetMaxStreams);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDSYS_getopts_5368(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_5368(void *) __asm__("SNDSYS_setopts");
 
@@ -15067,7 +14923,6 @@ int System_SetMaxStreams(int value) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetStealEqualPriorityVoices);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDSYS_getopts_53A0(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_53A0(void *) __asm__("SNDSYS_setopts");
 
@@ -15091,7 +14946,6 @@ int System_SetStealEqualPriorityVoices(int value) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetRandomSeed);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDSYS_getopts_53D8(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_53D8(void *) __asm__("SNDSYS_setopts");
 
@@ -15167,7 +15021,6 @@ int System_GetUpdateRate(float *outRate) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", System_CapOutputMode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int SNDSYS_getopts_i(void *) __asm__("SNDSYS_getopts");
 /**
  * Reports whether an output mode is supported.
@@ -15263,7 +15116,6 @@ int System_GetOutputModeName(unsigned int kind, char **out) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetOutputMode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int outputmode_5600[] __asm__("outputmode");
 int System_CapOutputMode_5600(int, int *) __asm__("System_CapOutputMode");
 
@@ -15289,7 +15141,6 @@ int System_SetOutputMode(int outputMode) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", System_GetOutputMode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int outputmode_5648[4] __asm__("outputmode");
 
 /**
@@ -15344,7 +15195,6 @@ int System_CapOutputSampleRate(int mode, int rate, int *out) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetOutputSampleRate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int SNDSYS_getopts_5710(void *) __asm__("SNDSYS_getopts");
 
@@ -15382,7 +15232,6 @@ int System_SetOutputSampleRate(int index, int value) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_GetOutputSampleRate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDSYS_getopts_5788(SNDSYSOPTS *) __asm__("SNDSYS_getopts");
 
 /**
@@ -15415,7 +15264,6 @@ int System_GetOutputSampleRate(int index, int *outValue) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", System_CapVoices);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SNDSYS_getopts_57F0(void *) __asm__("SNDSYS_getopts");
 
 /**
@@ -15444,7 +15292,6 @@ int System_CapVoices(int index, int *outValue) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetVoices);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Stores v into config byte 0x2E/0x2F/0x30 (which 0..2) and writes the config back.
 extern int SNDSYS_getopts_5880(void *) __asm__("SNDSYS_getopts");
@@ -15508,7 +15355,6 @@ int System_GetVoices(int index, int *outValue) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetResampleQuality);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDSYS_getopts_5998(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_5998(void *) __asm__("SNDSYS_setopts");
 
@@ -15543,7 +15389,6 @@ int System_SetResampleQuality(int index, float value) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", System_GetResampleQuality);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Reads byte 0x40 (which 0) or 0x41 (which 1) of the current config as a 0..1 float.
 extern void SNDSYS_getopts_5A28(void *) __asm__("SNDSYS_getopts");
@@ -15628,7 +15473,6 @@ int func_003C5AB8(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetSndLoadsIopModules);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDSYS_getopts_5AC0(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_5AC0(void *) __asm__("SNDSYS_setopts");
 
@@ -15652,7 +15496,6 @@ int System_SetSndLoadsIopModules(int value) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetIopModulePath);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDSYS_getopts_5AF8(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_5AF8(void *) __asm__("SNDSYS_setopts");
 
@@ -15699,7 +15542,6 @@ int System_SetDtsQuality(float value) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetRouteMainFxToIop);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDSYS_getopts_5B80(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_5B80(void *) __asm__("SNDSYS_setopts");
 
@@ -15724,7 +15566,6 @@ int System_SetRouteMainFxToIop(int value) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetRouteHardwareFxToIop);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDSYS_getopts_5BB8(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_5BB8(void *) __asm__("SNDSYS_setopts");
 
@@ -15761,7 +15602,6 @@ int func_003C5BF0(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_SetAbortHandler);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDSYS_getopts_5BF8(void *) __asm__("SNDSYS_getopts");
 extern void SNDSYS_setopts_5BF8(void *) __asm__("SNDSYS_setopts");
 
@@ -15786,7 +15626,6 @@ int System_SetAbortHandler(void (*value)(void)) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_Init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int SNDSYS_setopts_i(void *) __asm__("SNDSYS_setopts");
 extern int SNDSYSI_init(int, int, int);
 extern int pheap;
@@ -15865,8 +15704,6 @@ int System_Init(int headerVersion) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", System_IsInited);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Returns whether the sound system is started (+0x174 of sndgs, D_0050AA5C, equal to 1).
  *
@@ -15880,7 +15717,6 @@ int System_IsInited(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", System_Restore);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int pheap_5E08[] __asm__("pheap");
 void SNDSYS_restore_5E08(void) __asm__("SNDSYS_restore");
 int System_Restore_5E08(void) __asm__("System_Restore");
@@ -15901,7 +15737,6 @@ int System_Restore_5E08(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", Memory_SetHeap);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int pheap_5E30[] __asm__("pheap");
 extern int heapsize_5E30[] __asm__("heapsize");
 /**
@@ -15927,7 +15762,6 @@ int Memory_SetHeap(int device, int heap, int heapSize) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", Memory_GetHeap);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int System_IsInited();
 extern int pheap_5E58[] __asm__("pheap");
 extern int heapsize_5E58[] __asm__("heapsize");
@@ -15987,7 +15821,6 @@ int Memory_SetHeapFastRam(int firstValue, int secondValue) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", Memory_SetHeapThreshold);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void SNDSYS_setopts_5F18(SNDSYSOPTS *) __asm__("SNDSYS_setopts");
 
 /**
@@ -16066,7 +15899,6 @@ int Profile_SetFunctionProfiler(int firstValue, int secondValue) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", iSNDserveraddclient);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct S_6018 { char pad[0x178]; signed char n; char pad2[0x23]; int v[1]; };
 /**
  * Adds a function to the sound server's client list.
@@ -16085,7 +15917,6 @@ void iSNDserveraddclient(void (*client)(void)) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", iSNDserverremoveclient);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef struct { char pad[0x178]; signed char n; char pad2[0x23]; int arr[1]; } S_6040;
 
 extern S_6040 sndgs_6040 __asm__("sndgs");
@@ -16115,7 +15946,6 @@ void iSNDserverremoveclient(int client) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDSYS_service);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // When the flag at 0x174 is set, calls each callback in the list at 0x19C.
 struct G_60E0 { char p[0x174]; signed char on; char p1[3]; signed char n; char p2[0x19C - 0x179]; void (*fn[1])(void); };
@@ -16136,7 +15966,6 @@ void SNDSYS_service(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_validrendermode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Scans the mask table at 0x4E from *idx for an entry whose 0x71C/0xE0 bits
 // match the element's flags at 0x18; returns the matching bits (0 if none).
@@ -16189,7 +16018,6 @@ int SNDI_validrendermode(int *idx, struct SNDIPATCHHEADER *patchHeader) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDMEM_gethighwater);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int SNDMEM_gethighwater_6240(void) __asm__("SNDMEM_gethighwater");
 
 /**
@@ -16345,7 +16173,6 @@ void SNDLINKI_remove(SNDLINKLIST* list, SNDLINKNODE* node) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_multiply64);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 typedef struct { unsigned int lo, hi; } L64_6380;
 extern ulong f14D0_6380(ulong, ulong) __asm__("__muldi3");
@@ -16540,7 +16367,6 @@ extern struct SNDPACKETSTATE sndpps;
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPKTPLAY_create);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int SNDPLATFORM_packetplaycreate_6620(int, char *) __asm__("SNDPLATFORM_packetplaycreate");
 
 /**
@@ -16597,7 +16423,6 @@ found:
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPKTPLAY_start);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int f_6158_6760(int *, SNDIPATCHHEADER *) __asm__("SNDI_validrendermode");
 extern void f_0C18_6760(int, int *, int *) __asm__("SNDPLATFORM_getvoicerange");
 extern int f_A0B0_6760(int, int, int *, int, int) __asm__("SNDVOICEI_alloc");
@@ -16814,7 +16639,6 @@ int SNDPKTPLAY_submitspace(int instanceHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPKTPLAY_framesoutstanding);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern struct SNDPACKETSTATE sndpps;
 /**
  * Returns the frames a packet player instance still has to play: those queued (totalframes) plus those on the voices
@@ -16866,7 +16690,6 @@ int SNDPKTPLAY_purge(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPKTPLAY_stop);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern struct SNDPACKETSTATE sndpps;
 
@@ -16905,7 +16728,6 @@ int SNDPKTPLAY_stop(int instanceHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPKTPLAY_destroy);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void SNDPLATFORM_packetplaydestroy_6DA0(void) __asm__("SNDPLATFORM_packetplaydestroy");
 typedef struct { char pad[0x304]; int arr[100]; } W_6DA0;
 extern W_6DA0 sndpps_6DA0 __asm__("sndpps");
@@ -16928,7 +16750,6 @@ int SNDPKTPLAY_destroy(int instanceHandle) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPKTPLAYI_get);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct E_6DE0 { int pad; int len:31; int flag:1; unsigned int val[6]; };
 struct Q_6DE0 {
     int pad0[2];
@@ -17093,7 +16914,6 @@ void SNDPKTPLAYI_flushcallbackdata(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDrelease);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int fA6E8_7138(int soundHandle) __asm__("SNDVOICEI_get");
 extern int fAA00_7138(int, int *) __asm__("iSNDpatchkey");
 extern void f2440_7138(int) __asm__("SNDPLATFORM_stop");
@@ -17194,7 +17014,6 @@ int randrange(int range) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_getb);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Reads an n-byte big-endian value from p and sign-extends it for 1, 2 or 3 bytes.
 int SNDI_getb_72F8(unsigned char *p, int n) __asm__("SNDI_getb");
@@ -17283,7 +17102,6 @@ int SNDI_gettag(struct SNDTAGINFO *tagInfo) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_setDefaultSpeakerLayouts);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct S24_7480 { int w[6]; };
 struct S16_7480 { int w[4]; };
 struct T_7480 { struct S24_7480 a, b, c, d, e; struct S16_7480 f; int pad[2]; struct S16_7480 g; };
@@ -17393,7 +17211,6 @@ void SNDMIX_setmasterlowpass(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDMIXI_volramp);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct Obj_7AB0 {
     int (*fn)(struct Obj_7AB0 *self, int a, float *b, void *c, int d);
 };
@@ -17662,7 +17479,6 @@ void MIX_destroy(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIX_reset);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef struct { char pad0[0xC]; short s; char pad1[0x1E0 - 0xE]; void (*f)(void); } C8128_S;
 extern void MIXI_mixScaled_8128(void) __asm__("MIXI_mixScaled");
 
@@ -17682,8 +17498,6 @@ void MIX_reset(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIX_setresamplequality);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Sets the mixer's resampling quality (byte +0x0E of sndmix). Called by SNDPLATFORM_outputset.
  *
@@ -17812,7 +17626,6 @@ void MIX_playinit(int id, int fmt, int ch, int sampleData, int loopStart, int st
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIX_play);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct G_83A0 { char p0[5]; unsigned char cnt; char pad[0x1D6]; char *tbl; };
 
 /**
@@ -18069,7 +17882,6 @@ void MIX_audioslice(int *outs, int n) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", MIX_audio);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef struct { char pad[5]; unsigned char cnt; char pad2[6]; unsigned short add; } H_8968;
 extern void MIX_audioslice_8968(int *, int) __asm__("MIX_audioslice");
 
@@ -18102,8 +17914,6 @@ void MIX_audio(int *src, int len) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIX_getframe);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Returns a mixer voice's play position in frames.
  *
@@ -18126,7 +17936,6 @@ int MIX_getframe(int idx) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIX_setpitch);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern unsigned char D_0050AA62;        /* sndgs.f17A */
 
@@ -18216,7 +18025,6 @@ void MIX_setpitch(int idx, int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIX_settimemult);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void SFILTER_timestretchsetratio_8B40(TIMESTRETCHSTATE *, int) __asm__("SFILTER_timestretchsetratio");
 
 /**
@@ -18242,7 +18050,6 @@ void MIX_settimemult(int voice, int timeMult) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIX_setClipFilter);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char *f_5C60_8B80(int) __asm__("SNDMEMI_alloc");
 extern void f_5E98_8B80(void *) __asm__("SNDMEMI_free");
 extern void f_8F48_8B80(void *, void *) __asm__("SFILTER_add");
@@ -18286,7 +18093,6 @@ void MIX_setClipFilter(int voice, int level) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIX_sethighpass);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void *SNDMEMI_alloc_8C30(int) __asm__("SNDMEMI_alloc");
 extern void SNDMEMI_free_8C30(void *) __asm__("SNDMEMI_free");
 extern void SFILTER_createHPFFIR8_8C30(void *) __asm__("SFILTER_createHPFFIR8");
@@ -18384,7 +18190,6 @@ void func_003C8D00(int voice, float leakage) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIX_filteradd);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void *SNDMEMI_alloc_8E28(int) __asm__("SNDMEMI_alloc");
 extern void SFILTER_add_8E28(int, void *) __asm__("SFILTER_add");
 
@@ -18419,7 +18224,6 @@ void MIX_filteradd(int voice, int channelIndex, SNDFILTERDEF* filterDesc) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIX_filterremove);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SFILTER_remove_8EC0(char *, char *) __asm__("SFILTER_remove");
 extern void SNDMEMI_free_8EC0(char *) __asm__("SNDMEMI_free");
 
@@ -18661,7 +18465,6 @@ int SFILTER_disconnect(int *source, int *dest, int x, int y) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIXI_initunpack16);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SFILTER_unpackfinit_9268(SNDMIXVOICE *, UNPACKINITPARAMS *) __asm__("SFILTER_unpackfinit");
 extern void SFILTER_unpacklfinit_9268(SNDMIXVOICE *, UNPACKINITPARAMS *) __asm__("SFILTER_unpacklfinit");
 extern void SFILTER_unpackpfinit_9268(SNDMIXVOICE *, UNPACKINITPARAMS *) __asm__("SFILTER_unpackpfinit");
@@ -18686,7 +18489,6 @@ void MIXI_initunpack16(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIXI_initunpackxa);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SFILTER_unpackxafinit_92B0(SNDMIXVOICE *, UNPACKINITPARAMS *) __asm__("SFILTER_unpackxafinit");
 extern void SFILTER_unpackxalfinit_92B0(SNDMIXVOICE *, UNPACKINITPARAMS *) __asm__("SFILTER_unpackxalfinit");
 extern void SFILTER_unpackxapfinit_92B0(SNDMIXVOICE *, UNPACKINITPARAMS *) __asm__("SFILTER_unpackxapfinit");
@@ -18711,7 +18513,6 @@ void MIXI_initunpackxa(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIXI_initunpackmt);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SFILTER_unpackmtfinit_9420(SNDMIXVOICE *, UNPACKINITPARAMS *) __asm__("SFILTER_unpackmtfinit");
 extern void SFILTER_unpackmtlfinit_9618(SNDMIXVOICE *, UNPACKINITPARAMS *) __asm__("SFILTER_unpackmtlfinit");
 extern void SFILTER_unpackmtpfinit_9960(SNDMIXVOICE *, UNPACKINITPARAMS *) __asm__("SFILTER_unpackmtpfinit");
@@ -18758,7 +18559,6 @@ int SFILTER_unpackgetframemtf(UNPACKMTFSTATE* node) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackmtf);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int CMTBLKDecf_Decode_9360(struct CMTBLKDecf *, int **, int) __asm__("CMTBLKDecf_Decode");
 extern void memset_9360(int *, int, int) __asm__("memset");
 
@@ -18875,7 +18675,6 @@ int SFILTER_unpackgetframemtlf(UNPACKMTLFSTATE* node) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackmtlf);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int CMTBLKDecf_Decode_9520(struct CMTBLKDecf *, float **, int) __asm__("CMTBLKDecf_Decode");
 extern void CMTBLKDecf_SetState_9520(struct CMTBLKDecf *, MTFSTATE *, int) __asm__("CMTBLKDecf_SetState");
 extern void CMTBLKDecf_Feed_9520(struct CMTBLKDecf *, void *, int, int) __asm__("CMTBLKDecf_Feed");
@@ -18983,7 +18782,6 @@ void SFILTER_unpackmtlfinit(struct UNPACKMTLFSTATE *self, struct UNPACKINITPARAM
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackmtpf);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void f_7010_96F0(int, int, int) __asm__("SNDPKTPLAYI_freeframes");
 extern int f_6DE0_96F0(int, int, char *, int *) __asm__("SNDPKTPLAYI_get");
 extern int f_DE68_96F0(int, int *, int) __asm__("CMTBLKDecf_Decode");
@@ -19096,7 +18894,6 @@ void SFILTER_unpackmtpfrestore(UNPACKMTPFSTATE* node) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackmtpfinit);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int SFILTER_unpackmtpf_9960(void* pstate, int frames, void* psrc, void* pdst, int req)
     __asm__("SFILTER_unpackmtpf");
@@ -19187,7 +18984,6 @@ int SFILTER_unpackf(struct UNPACKFSTATE *reader, unsigned int n, int srcBuffer, 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackfinit);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void SFILTER_unpackfgetframe_9AC8(void) __asm__("SFILTER_unpackfgetframe");
 void SFILTER_unpackf_9AC8(void) __asm__("SFILTER_unpackf");
 
@@ -19230,7 +19026,6 @@ int SFILTER_unpacklfgetframe(UNPACKLFSTATE* node) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpacklf);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void f_9E50_9B10(int, void *, void *) __asm__("MIXI_convert16ToFloat");
 
 /**
@@ -19266,7 +19061,6 @@ int SFILTER_unpacklf(struct UNPACKLFSTATE *self, int n, int srcBuffer, int *dst)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpacklfinit);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void SFILTER_unpacklf_9BC8(void) __asm__("SFILTER_unpacklf");
 void SFILTER_unpacklfgetframe_9BC8(void) __asm__("SFILTER_unpacklfgetframe");
 
@@ -19293,7 +19087,6 @@ void SFILTER_unpacklfinit(int *node, int *source) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackpf);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SNDPKTPLAYI_get_9C08(int, unsigned char, int *, int *) __asm__("SNDPKTPLAYI_get");
 extern void SNDPKTPLAYI_freeframes_9C08(int, unsigned char, int) __asm__("SNDPKTPLAYI_freeframes");
 extern void MIXI_convert16ToFloat_9C08(int, int, int *) __asm__("MIXI_convert16ToFloat");
@@ -19527,7 +19320,6 @@ void MIXI_convert16ToFloat(int n, short *src, float *dst) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackxaf);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int CEAXABLKDecf_Decode_9F58(int, char **, int) __asm__("CEAXABLKDecf_Decode");
 extern void memset_9F58(char *, int, int) __asm__("memset");
 
@@ -19601,7 +19393,6 @@ void SFILTER_unpackxafrestore(UNPACKXAFSTATE* node) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackxafinit);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char SFILTER_unpackxaf_A028[] __asm__("SFILTER_unpackxaf");
 extern char SFILTER_unpackgetframexaf_A028[] __asm__("SFILTER_unpackgetframexaf");
 extern char SFILTER_unpackxafrestore_A028[] __asm__("SFILTER_unpackxafrestore");
@@ -19636,7 +19427,6 @@ void SFILTER_unpackxafinit(UNPACKXAFSTATE* node, UNPACKINITPARAMS* source) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackxalf);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 typedef struct { float x, y; } V2_A0B8;
 extern int CEAXABLKDecf_Decode_A0B8(int, int **, int) __asm__("CEAXABLKDecf_Decode");
@@ -19765,7 +19555,6 @@ void SFILTER_unpackxalfrestore(UNPACKXALFSTATE* node) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackxalfinit);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char SFILTER_unpackxalf_A388[] __asm__("SFILTER_unpackxalf");
 extern char SFILTER_unpackgetframexalf_A388[] __asm__("SFILTER_unpackgetframexalf");
 extern char SFILTER_unpackxalfrestore_A388[] __asm__("SFILTER_unpackxalfrestore");
@@ -19897,7 +19686,6 @@ void SFILTER_unpackxapfrestore(UNPACKXAPFSTATE* node) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_unpackxapfinit);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void* CEAXABLKDecf_operator_new_A610(int size) __asm__("CEAXABLKDecf_operator_new");
 extern struct CEAXABLKDecf* CEAXABLKDecf_CEAXABLKDecf_A610(void* mem) __asm__("CEAXABLKDecf_CEAXABLKDecf");
 extern int SNDDRV_getmastervoice_A610(int) __asm__("SNDDRV_getmastervoice");
@@ -20028,7 +19816,6 @@ int SFILTER_ft16_C(struct FT16STATE *self, int n, float *src, short *dst) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_ft16init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void SFILTER_ft16_A7A0(void) __asm__("SFILTER_ft16");
 
 /**
@@ -20047,7 +19834,6 @@ void SFILTER_ft16init(FT16STATE* node) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_lpfRC);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef int (*vfn_A7B8)(void *, int, float *, float *, unsigned char);
 int SFILTER_lpfRC_A7B8(char *, int, float *, float *) __asm__("SFILTER_lpfRC");
 /**
@@ -20132,7 +19918,6 @@ void SFILTER_modifyLPFRC(LPFRCSTATE* node, int *params) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_hpfFIR8);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDI_fir8_A900(void *, int, float *, float *) __asm__("SNDI_fir8");
 
 /**
@@ -20167,7 +19952,6 @@ int SFILTER_hpfFIR8(HPFSTATE* node, int count, float *src, float *dst) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_createHPFFIR8);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDI_fir8init(SNDFIRSTATE*);
 extern int SFILTER_hpfFIR8_x(void *, int, void *, void *, int) __asm__("SFILTER_hpfFIR8");
 
@@ -20196,7 +19980,6 @@ int SFILTER_createHPFFIR8(HPFSTATE *self) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_modifyHPFFIR8);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Sets the ratio at 0x114 from two fixed-point values, then calls calcFIRCoeffs with 3.
 extern void calcFIRCoeffs_A9D8(void *, int) __asm__("calcFIRCoeffs");
@@ -20301,7 +20084,6 @@ int determineaction(int n, unsigned char **pp, float *err, float timeRatio) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", applyaction);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void Util_MemCpy_AC88(void *, void *, int) __asm__("Util_MemCpy");
 extern void crossfade_AC88(void *, void *, void *, int, int) __asm__("crossfade");
 
@@ -20360,7 +20142,6 @@ void applyaction(TIMESTRETCHSTATE* stretcher, char **cursor, int shift) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", transferframes);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void Util_MemCpy_ADF0(int, void *, int) __asm__("Util_MemCpy");
 
 /**
@@ -20446,7 +20227,6 @@ int stretchframesneeded(struct TIMESTRETCHSTATE *stretchState, int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", stretch);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int fADF0_AFD0(void *, int *, int *) __asm__("transferframes");
 extern void f51E8_AFD0(void *, void *, int) __asm__("Util_MemCpy");
@@ -20520,7 +20300,6 @@ void SFILTER_timestretchsetratio(struct TIMESTRETCHSTATE *stretcher, int timeMul
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_timestretch);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct O_B1A8 { int (*fn)(struct O_B1A8 *, int, int *, int, int); };
 extern int stretchframesneeded_B1A8(struct TIMESTRETCHSTATE *, int) __asm__("stretchframesneeded");
@@ -20559,7 +20338,6 @@ int SFILTER_timestretch(struct TIMESTRETCHSTATE *self, int n, int srcBuffer, int
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_timestretchinit);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SNDI_getb(unsigned char *, int);
 extern int SNDDRV_getmastervoice(int);
 extern int SNDPKTPLAYI_voicetopackethandle(int);
@@ -20686,7 +20464,6 @@ void SFILTER_setClipLevel(struct P* filter, int x)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_initClip);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void SFILTER_clip_B528(void) __asm__("SFILTER_clip");
 
 /**
@@ -21010,7 +20787,6 @@ int func_003CB540(void *pstate, int frames, void *psrc, void *pdst, int req) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_rsfinit);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int f_BB28_vt(void *, int, void *, void *, int) __asm__("func_003CB540");
 
 /**
@@ -21104,8 +20880,6 @@ void MIXI_mixScaled(int n, float *src, float *dst, float scale) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIX_setFxSendOutput);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Sets where the effect send is delivered (D_00515B54, +0x14 of the mixer state): SNDMIXI_sendFxToIop converts the send
  * buffer into it and SNDMIXI_runFx copies into it instead of running the effect.
@@ -21122,7 +20896,6 @@ void MIX_setFxSendOutput(int sendOutput) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIX_getFxSendBuffer);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int MIX_fxSendBuffer_BC10[4] __asm__("MIX_fxSendBuffer");
 
 /**
@@ -21138,7 +20911,6 @@ int *MIX_getFxSendBuffer(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDMIXI_getFxOutputSlot);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned char SNDMIXI_fxOutputSlotTable_BC20[][6][6] __asm__("SNDMIXI_fxOutputSlotTable");
 
 /**
@@ -21160,7 +20932,6 @@ unsigned char SNDMIXI_getFxOutputSlot(int effectChannels, int mixerChannels, int
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDMIXI_runFx);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct Q_BC58 { int x; int arr[1]; };
 struct Obj_BC58 { int (*fn)(struct Obj_BC58 *, int, int, int, int); };
 extern char MIX_fxSendBuffer_BC58[] __asm__("MIX_fxSendBuffer");
@@ -21302,7 +21073,6 @@ void func_003CBEC8(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDMIXI_buildFxGraph);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct Hdr_C070 {
     unsigned char b0;
     unsigned char b1;
@@ -21471,7 +21241,6 @@ void SNDMIXI_buildFxGraph(int rate) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", MIX_startSoftwareFx);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct Hdr_C630 {
     int f0;
     int f4;
@@ -21552,7 +21321,6 @@ void MIX_startSoftwareFx(int outputRate, unsigned char *data) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", MIX_stopSoftwareFx);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void func_003CBEC8();
 struct S_C848 { char pad[0xF]; char a; int b; };
 
@@ -21660,7 +21428,6 @@ void SNDMIXI_sendFxToIop(int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", CODASetNew);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int CODANew_C918[4] __asm__("CODANew");
 
 /**
@@ -21676,7 +21443,6 @@ void CODASetNew(int allocFunc) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", CODASetDelete);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int CODADelete_C928[4] __asm__("CODADelete");
 
 /**
@@ -22144,7 +21910,6 @@ void decodexac_decodeBlocks(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", CEAXABLKDecf_operator_new);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int (*CODANew_CEF0[])(int) __asm__("CODANew");
 /**
  * Allocates memory for an EA-XA decoder through the decoder library's allocator (CODANew, set by CODASetNew); the
@@ -22163,7 +21928,6 @@ int CEAXABLKDecf_operator_new(int size) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", CEAXABLKDecf_operator_delete);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void (*CODADelete_CF18[])(int) __asm__("CODADelete");
 void CEAXABLKDecf_operator_delete_CF18(int) __asm__("CEAXABLKDecf_operator_delete");
 /**
@@ -22227,7 +21991,6 @@ int CEAXABLKDecf_Feed(CEAXABLKDecf* decoder, unsigned char *data, int byteSize, 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", CEAXABLKDecf_Decode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct S_CF90 { int f0; int pending; int remaining; int fC; float *rd; char pad[0x10]; float buf[28]; int n; int pad2[3]; float *out; };
 extern void decodexac_CF90(int *) __asm__("decodexac");
 
@@ -22307,7 +22070,6 @@ int CEAXABLKDecf_Decode(struct S_CF90 *decoder, float **pout, int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", CEAXABLKDecf_GetState);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 XAFSTATE CEAXABLKDecf_GetState_D138(CEAXABLKDecf *p) __asm__("CEAXABLKDecf_GetState");
 
 /**
@@ -22347,7 +22109,6 @@ void CEAXABLKDecf_SetState(CEAXABLKDecf *decoder, XAFSTATE *history) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", CMTBLKDecf_operator_new);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int (*CODANew_D1A8[])(int) __asm__("CODANew");
 int CMTBLKDecf_operator_new_D1A8(int) __asm__("CMTBLKDecf_operator_new");
 /**
@@ -22366,7 +22127,6 @@ int CMTBLKDecf_operator_new_D1A8(int size) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", CMTBLKDecf_operator_delete);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void (*CODADelete_D1D0[])(int) __asm__("CODADelete");
 void CMTBLKDecf_operator_delete_D1D0(int) __asm__("CMTBLKDecf_operator_delete");
 /**
@@ -22384,7 +22144,6 @@ void CMTBLKDecf_operator_delete_D1D0(int decoder) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", getbits);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned int bitmask_E8C0[] __asm__("bitmask");
 
 /**
@@ -22439,7 +22198,6 @@ void discardbits(UTALKSTATE_CODA *reader, int k) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", readsamples);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct Hc_D2B0 { int next; int bits; float val; };
 extern unsigned char D_0044E9E8_D2B0[][256] __asm__("D_0044E9E8");
 extern struct Hc_D2B0 D_0044EBE8_D2B0[] __asm__("D_0044EBE8");
@@ -22939,7 +22697,6 @@ void CMTBLKDecf_SetCodecVersion(CMTBLKDecf* decoder, int codecVersion) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_getmastervoice);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef struct { char pad[0x28]; short f; char pad2[0x62]; } R_E0E0;
 typedef struct { R_E0E0 arr[100]; } W_E0E0;
 
@@ -22967,8 +22724,6 @@ int SNDDRV_getmastervoice(int voice) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_getsamplechan);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 int SNDDRV_getsamplechan_impl(int arg0) __asm__("SNDDRV_getsamplechan");
 /**
  * Returns which sample channel (1-5) of its master voice a voice is, or 0 when it has no master.
@@ -23130,7 +22885,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDPKTPLAYI_voicetopackethandle);
 
 extern struct SNDPACKETSTATE sndpps;
 
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int SNDVOICEI_get_E378(int arg0) __asm__("SNDVOICEI_get");
 
 /**
@@ -23789,7 +23543,6 @@ int SFILTER_lpfFIR8(LPFSTATE* node, int count, float *src, float *dst) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_createLPFFIR8);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDI_fir8init(SNDFIRSTATE*);
 extern int SFILTER_lpfFIR8_x(void *, int, void *, void *, int) __asm__("SFILTER_lpfFIR8");
 
@@ -23818,7 +23571,6 @@ int SFILTER_createLPFFIR8(LPFSTATE *self) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_modifyLPFFIR8);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern void calcFIRCoeffs_A9D8(void *, int) __asm__("calcFIRCoeffs");
 /**
@@ -23839,7 +23591,6 @@ void SFILTER_modifyLPFFIR8(LPFSTATE* self, int *params) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_bpfFIR8);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // Identical copy of SFILTER_hpfFIR8.
 extern void SNDI_fir8_EF20(void *, int, float *, float *) __asm__("SNDI_fir8");
 
@@ -23876,7 +23627,6 @@ int SFILTER_bpfFIR8(BPFSTATE* node, int count, float *src, float *dst) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_createBPFFIR8);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDI_fir8init(SNDFIRSTATE*);
 extern int SFILTER_bpfFIR8_x(void *, int, void *, void *, int) __asm__("SFILTER_bpfFIR8");
 
@@ -23905,7 +23655,6 @@ int SFILTER_createBPFFIR8(BPFSTATE *self) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_modifyBPFFIR8);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern void calcFIRCoeffs_A9D8(void *, int) __asm__("calcFIRCoeffs");
 /**
@@ -24148,7 +23897,6 @@ void SFILTER_mixerrestore(MIXERSTATE* node) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_createMIX);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void SFILTER_mixer_F2C0(void) __asm__("SFILTER_mixer");
 void SFILTER_mixerrestore_F2C0(void) __asm__("SFILTER_mixerrestore");
 
@@ -24258,7 +24006,6 @@ int SFILTER_reson(RESONSTATE* node, int count, float *srcBuf, float *dstBuf) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_createRESON);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void SFILTER_reson_F498(void) __asm__("SFILTER_reson");
 
 /**
@@ -24288,7 +24035,6 @@ int SFILTER_createRESON(RESONSTATE* effect) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_modifyRESON);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern float f_C840_F4D0(float) __asm__("SNDI_cos");
 extern float f_FA98_F4D0(float) __asm__("SNDI_rootof1plusx");
 /**
@@ -24328,7 +24074,6 @@ void SFILTER_modifyRESON(RESONSTATE* effect, int *params) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_splitter);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void *SNDMEMI_alloc_F5D0(int) __asm__("SNDMEMI_alloc");
 extern void SNDMEMI_free_F5D0(void *) __asm__("SNDMEMI_free");
 extern void Util_MemCpy_F5D0(char *, char *, int) __asm__("Util_MemCpy");
@@ -24406,7 +24151,6 @@ void SFILTER_splitrestore(SPLITSTATE* effect) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_createSPLIT);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SFILTER_splitter_F6F8(void *, int, void *, void *, int) __asm__("SFILTER_splitter");
 extern void SFILTER_splitrestore_F6F8(void *) __asm__("SFILTER_splitrestore");
 
@@ -24439,7 +24183,6 @@ int SFILTER_createSPLIT(SPLITSTATE *self) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_src);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void Util_MemCpy_F740(void *, void *, int) __asm__("Util_MemCpy");
 
 /**
@@ -24462,7 +24205,6 @@ int SFILTER_src(SRCSTATE* self, int n, int workBuf, void *dst) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_initSOURCE);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int SFILTER_src_F798(void *, int, void *, void *, int) __asm__("SFILTER_src");
 
 /**
@@ -24653,7 +24395,6 @@ void SFILTER_echorestore(ECHOSTATE* effect) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_createECHO);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void SFILTER_echo_F998(void) __asm__("SFILTER_echo");
 void SFILTER_echorestore_F998(void) __asm__("SFILTER_echorestore");
 
@@ -24683,7 +24424,6 @@ int SFILTER_createECHO(ECHOSTATE* effect) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_modifyECHO);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void f_F958_F9D8(ECHOSTATE *effect) __asm__("SFILTER_echorestore");
 extern int f_FB38_F9D8(int, int) __asm__("SNDI_findmult16");
 extern char *f_5C60_F9D8(int) __asm__("SNDMEMI_alloc");
@@ -24800,7 +24540,6 @@ int SNDI_cheapsqrt(int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_findprime);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SNDI_cheapsqrt_FB98(int) __asm__("SNDI_cheapsqrt");
 
 /**
@@ -24862,7 +24601,6 @@ void PATHI_appendItem(Q_0B18 *queue, E_0B18 *src) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_skipToBlockEnd);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 void PATHI_skipToBlockEnd_impl(char *base, int n, char *lim) __asm__("PATHI_skipToBlockEnd");
 /**
@@ -24964,7 +24702,6 @@ int PATH_getVoiceState(unsigned pathId) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_computeVoiceState);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int PATHI_getVoiceSegment_0CC8(char *, int *) __asm__("PATHI_getVoiceSegment");
 extern int PATHI_tick_0CC8[] __asm__("PATHI_tick");
 extern char *PATHI_selectedPlayer_0CC8[] __asm__("PATHI_selectedPlayer");
@@ -25015,7 +24752,6 @@ done:
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_setVolume);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct E_0D70 { char b0; unsigned char b1; unsigned char b2; };
 struct G_0D70 { char pad[0x58]; struct E_0D70 *list[24]; };
@@ -25074,7 +24810,6 @@ int PATH_setVolume(unsigned int mask, unsigned int val) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_postPauseEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct A_0ED0 { int v[4]; };
 struct B_0ED0 { unsigned int f0; char pad4[4]; char b8; char b9; char padA[2]; short hC; char bE; char padF; };
@@ -25137,7 +24872,6 @@ int PATH_postPauseEvent(unsigned int mask, int val) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_setPaused);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct E_1038 { char pad[3]; unsigned char b3; char pad2[0x50]; int f54; };
 struct G_1038 { char pad[0x58]; struct E_1038 *list[24]; };
@@ -25192,7 +24926,6 @@ void PATH_setPaused(unsigned int mask, unsigned char val) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_status);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct Info_11B8 {
     int a;
     int b;
@@ -25341,7 +25074,6 @@ done:
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_stopVoices);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct E_1470 { char pad[0x36]; short h36; char pad2[0x1C]; int f54; };
 struct G_1470 { char pad[0x58]; struct E_1470 *list[24]; };
@@ -25414,7 +25146,6 @@ int PATH_setVoicePosition(int mask, int value) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_fatalError);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned int PATHI_selectedId_1608[] __asm__("PATHI_selectedId");
 extern void exit_1608(int, ...) __asm__("exit") __attribute__((noreturn));
 
@@ -25465,7 +25196,6 @@ void func_003D16C8(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_getDebugFlags);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int PATHI_debugFlags_16D0[4] __asm__("PATHI_debugFlags");
 
 int PATHI_getDebugFlags_16D0(void) __asm__("PATHI_getDebugFlags");
@@ -25503,7 +25233,6 @@ void func_003D16E8(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_postEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct H_16F0 { int f0; int f4; int f8; };
 struct E_16F0 { int w0; int w4; int w8; unsigned int wC; };
@@ -25594,7 +25323,6 @@ int PATH_postEvent(unsigned int mask, short prog) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_cancelEvents);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void PATHI_removeEvent_1940(int, int) __asm__("PATHI_removeEvent");
 extern int PATHI_selectPlayer_1940(int) __asm__("PATHI_selectPlayer");
 extern int PATHI_selectedPlayer_1940[] __asm__("PATHI_selectedPlayer");
@@ -25645,7 +25373,6 @@ void PATH_cancelEvents(unsigned int mask) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_countPendingEvents);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct E_1A88 { char pad[0x30]; unsigned int pathId; int pathData; char pad2[0x928 - 0x38]; };
 struct G_1A88 { char pad[0xDC]; void *arr[16]; };
@@ -25690,7 +25417,6 @@ int PATH_countPendingEvents(unsigned int mask) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_removeEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Frees voice slot idx: compacts the sample pool over it (fixing up the other
 // slot pointers) or hands it to the release hook, then shifts the slot list down.
@@ -25740,7 +25466,6 @@ void PATHI_removeEvent(int idx, int mode) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_runEventItems);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct P_1D28 { unsigned int f0; unsigned int f4; unsigned int f8; unsigned int fC; };
 struct E_1D28 {
@@ -25792,7 +25517,6 @@ int PATHI_runEventItems(int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_serviceEvents);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at the one selected by PATHI_selectPlayer. Layout
    from every use in this unit; field names are their offsets. */
@@ -25934,7 +25658,6 @@ int PATHI_serviceEvents_impl(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_queueEvent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct P_1F80 { char pad[0x30]; unsigned int m_a; int m_b; char pad2[0xDC - 0x38]; char *ptrs[16]; char pad3[0x91C - 0x11C]; int count; char pad4[0x928 - 0x920]; };
 extern int f2AF370_1F80(void) __asm__("pathxSND_getTimeMs");
 extern struct P_1F80 D_7610_1F80[4] __asm__("PATHI_players");
@@ -25974,7 +25697,6 @@ int PATHI_queueEvent(unsigned int mask, char *entry) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_copyevent);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int PATHI_selectedPlayer_2068[] __asm__("PATHI_selectedPlayer");
 extern int PATHI_debugFlags_2068[] __asm__("PATHI_debugFlags");
 extern char str_PATHI_copyevent_can_t_add_new_event_size_2068[] __asm__("str_PATHI_copyevent_can_t_add_new_event_size");
@@ -26024,7 +25746,6 @@ unsigned int PATHI_copyevent(void *event) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_isPendingItemSkipped);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct I2138 { int w0; int w4; unsigned int w8; int wC; };
 struct E2138 { char pad[0xC]; unsigned char b; char padd; unsigned short h; struct I2138 items[1]; };
 extern struct E2138 **PATHI_selectedPlayer_2138[] __asm__("PATHI_selectedPlayer");
@@ -26062,7 +25783,6 @@ int PATHI_isPendingItemSkipped(char *event, int itemType) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_setEventDisabled);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern char *PATHI_selectedPlayer_f420[] __asm__("PATHI_selectedPlayer");
 
 /**
@@ -26162,7 +25882,6 @@ INCLUDE_ASM("ealib/seg_2B4578", func_003D25F0);
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_closeVoice);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at the one selected by PATHI_selectPlayer. Layout
    from every use in this unit; field names are their offsets. */
@@ -26244,7 +25963,6 @@ done:
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_getScaledSegmentRatio);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int PATHI_selectPlayer_2C20(int) __asm__("PATHI_selectPlayer");
 extern int PATHI_selectPlayerById_2C20(int) __asm__("PATHI_selectPlayerById");
 extern double func_00413AF8_2C20(float) __asm__("fptodp");
@@ -26314,7 +26032,6 @@ int PATH_getScaledSegmentRatio(int pathId, int multiplier) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_requestPart);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct E_2DF8 { unsigned int f0; unsigned int f4; unsigned int f8; };
 struct R_2DF8 { unsigned short n; unsigned short type; unsigned int f4; unsigned int f8; };
 struct T_2DF8 { char pad[0x54]; int f54; char pad2[4]; char f5C[0x104 - 0x5C]; unsigned int f104; unsigned int f108; };
@@ -26421,7 +26138,6 @@ void func_003D2FC0(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", PATH_shutdown);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern unsigned char PATHI_initializedFlag_2FE0 __asm__("PATHI_initializedFlag");
 extern int PATHI_selectedId_2FE0 __asm__("PATHI_selectedId");
 int PATH_closeVoice(int);
@@ -26448,7 +26164,6 @@ void func_003D3010(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_setCallbacks);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int D_0044F424_3018[4] __asm__("D_0044F424");
 extern int D_0044F428_3018[4] __asm__("D_0044F428");
 
@@ -26491,7 +26206,6 @@ int PATH_getVoiceMonitor(unsigned pathId) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_getPlayerMemSize);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int pathxSND_getPlayerSize_3058(int n, int maxChunks) __asm__("pathxSND_getPlayerSize");
 
 /**
@@ -26512,7 +26226,6 @@ int PATH_getPlayerMemSize(int n, int maxChunks) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_setPreload);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void pathxSND_setPreload_30A8(int, int, int) __asm__("pathxSND_setPreload");
 extern void *PATHI_findVoice_30A8(int) __asm__("PATHI_findVoice");
 extern int PATHI_selectPlayer_30A8(int) __asm__("PATHI_selectPlayer");
@@ -26552,7 +26265,6 @@ void PATH_setPreload(int pathId, int memBuffer, int memLimit) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_releaseRequest);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int pathxSND_removeBank_3140(int, int) __asm__("pathxSND_removeBank");
 extern char *PATHI_findVoice_3140(int) __asm__("PATHI_findVoice");
 extern int PATHI_selectPlayer_3140(int) __asm__("PATHI_selectPlayer");
@@ -26597,7 +26309,6 @@ ok:
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_setLookAhead);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct S_31E8 {
     char p0[0xC]; int f0c; int f10; char p1[0x1C]; unsigned int pathId; int pathData; char p2[0x928 - 0x38];
 };
@@ -26637,7 +26348,6 @@ void PATH_setLookAhead(unsigned int pathMask, int lookAhead, int lookAheadB) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", func_003D32A8);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int str_AUTHOR_Bjaques_Thursday_06_18PM_Sep_04_2_32A8[4] __asm__("str_AUTHOR_Bjaques_Thursday_06_18PM_Sep_04_2");
 
 /**
@@ -26653,7 +26363,6 @@ int *func_003D32A8(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_getVoiceSegment);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct T_32B8 { int a; unsigned int len; };
 struct E_32B8 {
     short h0;
@@ -26988,7 +26697,6 @@ int PATHI_followPath(int id, int start, int vel) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_remapNode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Looks up id's remap list in the table at PATHI_selectedPlayer and returns what value maps to, or value.
 struct T_3C90 { char pad[0x34]; int *words; short *index; char pad2[0xC]; int *ranges; };
@@ -27032,7 +26740,6 @@ int PATHI_remapNode(int id, int value) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_advanceVoice);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct V_3D20 {
     char pad0;
     unsigned char b1;
@@ -27127,7 +26834,6 @@ void PATHI_advanceVoice(int idx) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_postNodeStart);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void PATHI_appendItem_4050(void *, void *) __asm__("PATHI_appendItem");
 extern void PATHI_queueEvent_4050(int, int) __asm__("PATHI_queueEvent");
 extern int func_003D2068_4050(void *) __asm__("PATHI_copyevent");
@@ -27198,7 +26904,6 @@ INCLUDE_ASM("ealib/seg_2B4578", func_003D41A8);
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_getNodeLength);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 typedef struct E_4898 { short v; short w; } E_4898;
 typedef struct B_4898 { E_4898 ent[0x40]; } B_4898;
 typedef struct A_4898 { char pad0[0x34]; B_4898 *b; short *idx; char pad1[0x50 - 0x3C]; char *arr; } A_4898;
@@ -27344,7 +27049,6 @@ int PATHI_findNearestBranch(int n, int target, struct E_49D0 *tab) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_getRequestTable);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct E_4A50 { char pad[0x30]; unsigned mask; int pathData; char pad2[0x8EC]; int *tab; };
 extern struct E_4A50 PATHI_players_4A50[] __asm__("PATHI_players");
 
@@ -27410,7 +27114,6 @@ void PATHI_findLeadingVoice(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_selectPlayerById);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Finds the active entry whose id (f30) matches and selects it through the inlined PATHI_selectPlayer body.
 struct E_4BB0 { char pad[0x30]; int pathId; int pathData; char pad2[0x928 - 0x38]; };
@@ -27447,7 +27150,6 @@ int PATHI_selectPlayerById(int id) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_sortPlayers);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct E_4C40 {
     char pad0[0x30];
     unsigned int mask;
@@ -27482,7 +27184,6 @@ void PATHI_sortPlayers(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_serviceVoices);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct Str_4F10 {
     char pad00[0x3];
     unsigned char f3;
@@ -27610,7 +27311,6 @@ void PATHI_serviceVoices(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_serviceTick);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct T_5128 { char pad[0x30]; unsigned int pathId; int pathData; char pad2[0x928 - 0x38]; };
 extern unsigned char PATHI_initializedFlag_5128 __asm__("PATHI_initializedFlag");
@@ -27709,7 +27409,6 @@ int PATHI_findVoice(unsigned pathId) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_countVoices);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PATHI_players: an array of 0x928-byte records (the unit's other views read f30/f34 too).
 struct E_5330 {
@@ -27746,7 +27445,6 @@ int PATHI_countVoices(unsigned int mask) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", PATH_getPlayingVoiceId);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int PATH_status_53B8(int, int *) __asm__("PATH_status");
 extern int PATH_getVoiceMonitor_53B8(int) __asm__("PATH_getVoiceMonitor");
 
@@ -27780,7 +27478,6 @@ int PATH_getPlayingVoiceId(int groupIndex, int channelIndex) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_selectPlayer);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Selects entry i (0..3) of PATHI_players as current; any other i except -1 clears the current id.
 struct E_5450 { char pad[0x30]; int pathId; int pathData; char pad2[0x928 - 0x38]; };
@@ -27838,7 +27535,6 @@ void PATHI_serviceBPass(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_setLevel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 // Same walk as PATH_setPaused: clamps val to 0..100 and applies it to every voice
 // in mask through PATHI_setVoiceLevel.
@@ -27894,7 +27590,6 @@ void PATH_setLevel(unsigned int mask, signed char val) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_fadeVolume);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct G_5698 { char pad[0x18]; int f18; char pad2[0x58 - 0x1C]; void *list[24]; };
 struct T_5698 { char pad[0x30]; unsigned int pathId; int pathData; char pad2[0x928 - 0x38]; };
@@ -27945,7 +27640,6 @@ void PATH_fadeVolume(unsigned int mask, int targetVol, int fadeMs) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_setSendTarget);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct G_5800 { char pad[0x18]; int f18; char pad2[0x58 - 0x1C]; void *list[24]; };
 struct T_5800 { char pad[0x30]; unsigned int pathId; int pathData; char pad2[0x928 - 0x38]; };
@@ -27996,7 +27690,6 @@ void PATH_setSendTarget(unsigned int mask, int sendTarget, int b) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_settleFades);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int pathxSND_getVolume_5968(int) __asm__("pathxSND_getVolume");
 extern void pathxSND_setVolume_5968(int, int) __asm__("pathxSND_setVolume");
 extern void pathxSND_stop_5968(int) __asm__("pathxSND_stop");
@@ -28047,7 +27740,6 @@ b10:
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_stepVolumeRamp);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at the one selected by PATHI_selectPlayer. Layout
    from every use in this unit; field names are their offsets. */
@@ -28134,7 +27826,6 @@ void PATHI_stepVolumeRamp_impl(struct sPathVoice *pathVoice) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_stepSendRamp);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at the one selected by PATHI_selectPlayer. Layout
    from every use in this unit; field names are their offsets. */
@@ -28216,7 +27907,6 @@ void PATHI_stepSendRamp_impl(struct sPathVoice *pathVoice) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_stepDryRamp);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* PATHI players: PATHI_players[4] (0x928 each), PATHI_selectedPlayer points at the one selected by PATHI_selectPlayer. Layout
    from every use in this unit; field names are their offsets. */
@@ -28298,7 +27988,6 @@ void PATHI_stepDryRamp_impl(struct sPathVoice *pathVoice) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_setRampDuration);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct P_6108 { char pad[0x30]; int m_a; int m_b; char pad2[0x928 - 0x38]; };
 extern int f5450_6108(int) __asm__("PATHI_selectPlayer");
 extern int D_f420_6108[] __asm__("PATHI_selectedPlayer");
@@ -28332,7 +28021,6 @@ void PATH_setRampDuration(int mask, int value) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_setRampCurve);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct P_61E8 { char pad[0x30]; int m_a; int m_b; char pad2[0x928 - 0x38]; };
 extern int f5450_61E8(int) __asm__("PATHI_selectPlayer");
 extern int D_f420_61E8[] __asm__("PATHI_selectedPlayer");
@@ -28386,7 +28074,6 @@ void PATHI_setVoiceLevel(void *channel, signed char volume) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_startVolumeFade);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int PATHI_startVolumeFade_cb(int, int, int, char) __asm__("pathxSND_fadeVolume");
 
 /**
@@ -28457,7 +28144,6 @@ void PATHI_startVolumeRamp(char *self, int targetVol, int rampFlag) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_startSendRamp);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int PATHI_tick_63F8[] __asm__("PATHI_tick");
 extern signed char f_63F8_cb(int) __asm__("pathxSND_getFxLevel");
 
@@ -28483,7 +28169,6 @@ void PATHI_startSendRamp(char *self, int targetLevel, int rampFlag) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATHI_startDryRamp);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int PATHI_tick_6448[] __asm__("PATHI_tick");
 extern signed char f_6448_cb(int) __asm__("pathxSND_getDryLevel");
 

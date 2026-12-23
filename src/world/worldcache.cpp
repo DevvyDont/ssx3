@@ -18,7 +18,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 //100%
 INCLUDE_ASM("world/worldcache", cWorldBlockAllocator_init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern char str_WORLD_BLOCK_ARRAY[];
 extern char str_WORLD_MEMBLOCK[];
@@ -389,7 +388,6 @@ cHullPage::~cHullPage()
 //100%
 INCLUDE_ASM("world/worldcache", __16cWorldCacheTablePv);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void* memset(void* dst, int c, int n);
 extern char str_WorldCacheTableMem[];
@@ -1207,7 +1205,6 @@ void cWorldCache::addBxStreamDataSubmit(int group, int id, unsigned int key, voi
 //100%
 INCLUDE_ASM("world/worldcache", cWorldCache_removeBxStreamData);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 

@@ -102,7 +102,6 @@ void cFont::linkFont(void* vdata, int flags)
 //100%
 INCLUDE_ASM("render/font", cFont_purge);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 void cMemMan_free(void*);
 
@@ -3381,7 +3380,6 @@ cLightInst* cPS2LightMan::GetLightObj(int index)
 //100%
 INCLUDE_ASM("render/font", cPS2LightMan_Init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern const char str_LightInst[];
 
@@ -7924,7 +7922,6 @@ extern "C" int *cScreenTint_GammaFillB(void) {
 //100%
 INCLUDE_ASM("render/font", cScreenTint_Colour);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern float colR __asm__("cScreenTint_m_ColourR");
 extern float colG __asm__("cScreenTint_m_ColourG");
 extern float colB __asm__("cScreenTint_m_ColourB");

@@ -29,7 +29,6 @@
 //100%
 INCLUDE_ASM("fe/ovstatehud", cOVStateHiScoreList_onCreateScreen);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
@@ -386,7 +385,6 @@ extern "C" void makeTextPictLine(tTextPictLine* self, unsigned short* str, cFont
 //100%
 INCLUDE_ASM("fe/ovstatehud", drawTextPictLine);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void cFont_text1_95A0(void* self, float x, float y, void* m) __asm__("cFont_text1");
 
 
@@ -2313,7 +2311,6 @@ void cBXLoadIndicator::Update()
 //100%
 INCLUDE_ASM("fe/ovstatehud", cBXLoadIndicator_Render);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // g++ 2.95 vtable slot: this-pointer adjustment, index, function (F is the slot's function type;
 // sVEntry<void> is a raw slot). Virtual calls in this unit go through these by hand.

@@ -1926,7 +1926,6 @@ void cRider::checkForProximityAction()
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRider_checkForReset);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cRider_setMotionState_6120(void *, int) __asm__("cRider_setMotionState__FPv");
 extern "C" void cRider_setControlState_6120(void *, int) __asm__("cRider_setControlState__FPv");
 extern "C" int cAudioInterface_bxAudio();
@@ -2006,7 +2005,6 @@ bool cRider::checkForBoardPress(float dir)
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRider_checkForPrewind);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cRider_setControlState_62C8(void *, int) __asm__("cRider_setControlState__FPv");
 extern "C" int cRider_getControlState_62C8(void *) __asm__("cRider_getControlState__FPv");
 extern "C" void cBoardPressControl_forceExit(char *);
@@ -2041,7 +2039,6 @@ bool cRider::checkForPrewind(int isJumpHeld, int isJumpPressed)
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRider_checkForFinishLine);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cRider_setControlState_6378(void *, int) __asm__("cRider_setControlState__FPv");
 
 /**
@@ -2073,7 +2070,6 @@ extern "C" void cRiderAnimBase_blendOutAll(void* anim, int layer, float t);
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
 struct cAnimSequence;
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4Vector GetSide_163B0(cRider* rider)
 {
     return rider->mMatrix.row[0];
@@ -2222,7 +2218,6 @@ extern "C" int gGetGrabName(int grabIndex) {
 //100%
 INCLUDE_ASM("seg/seg_14B10", gGenTrickName);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int gGrabNameTable[];
 

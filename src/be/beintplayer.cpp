@@ -104,7 +104,6 @@ void cBENewPlayerInterface::submit()
 //100%
 INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_ingameSubmit);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
 
 /**
@@ -1337,8 +1336,6 @@ void cBENewPlayerInterface::setControllerMapping(int index, int value)
 //100%
 INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getCamera);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Returns the word at +0x14 of a rider's player entry (cBENewPlayerInterface_tempPlayers[getPlayerID(@p index)]).
  *
@@ -1353,8 +1350,6 @@ int cBENewPlayerInterface::getCamera(int index)
 //100%
 INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_setCamera);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Sets the word at +0x14 of a rider's player entry (cBENewPlayerInterface_tempPlayers[getPlayerID(@p index)]).
  *
@@ -1370,8 +1365,6 @@ void cBENewPlayerInterface::setCamera(int index, int value)
 //100%
 INCLUDE_ASM("be/beintplayer", func_00147718);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Returns the word at +0x18 of a rider's player entry (cBENewPlayerInterface_tempPlayers[getPlayerID(@p index)]).
  *
@@ -1386,8 +1379,6 @@ int cBENewPlayerInterface::func_00147718(int index)
 //100%
 INCLUDE_ASM("be/beintplayer", func_00147758);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 /**
  * Sets the word at +0x18 of a rider's player entry (cBENewPlayerInterface_tempPlayers[getPlayerID(@p index)]).
  *
@@ -1968,7 +1959,6 @@ extern "C" tBEStatDefault* cBEStatInterface_getStatDefault(tBEStatDefault* dst, 
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_getRiderStatDefault);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getCharacterID(int);
 
 extern tBEStatDefault cBELibrary_statDefault_00148328[] __asm__("cBELibrary_statDefault");
@@ -1995,7 +1985,6 @@ extern "C" tBEStatDefault* cBEStatInterface_getRiderStatDefault(tBEStatDefault* 
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_setSpeed);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -2028,7 +2017,6 @@ void cBEStatInterface::setSpeed(int rider, int value)
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_getSpeed);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -2060,7 +2048,6 @@ signed char cBEStatInterface::getSpeed(int rider)
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_setAccel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -2086,7 +2073,6 @@ void cBEStatInterface::setAccel(int rider, int value)
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_getAccel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -2112,7 +2098,6 @@ signed char cBEStatInterface::getAccel(int rider)
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_setTrick);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -2138,7 +2123,6 @@ void cBEStatInterface::setTrick(int rider, int value)
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_getTrick);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -2164,7 +2148,6 @@ signed char cBEStatInterface::getTrick(int rider)
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_setEdging);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -2190,7 +2173,6 @@ void cBEStatInterface::setEdging(int rider, int value)
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_getEdging);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -2216,7 +2198,6 @@ signed char cBEStatInterface::getEdging(int rider)
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_setSpin);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -2242,7 +2223,6 @@ void cBEStatInterface::setSpin(int rider, int value)
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_getSpin);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -2268,7 +2248,6 @@ signed char cBEStatInterface::getSpin(int rider)
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_setToughness);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -2294,7 +2273,6 @@ void cBEStatInterface::setToughness(int rider, int value)
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_getToughness);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -2320,7 +2298,6 @@ signed char cBEStatInterface::getToughness(int rider)
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_setStability);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -2347,7 +2324,6 @@ void cBEStatInterface::setStability(int rider, int value)
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_getStability);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 
@@ -2445,7 +2421,6 @@ void cBEStatInterface::setStatLevel(int rider, int value)
 //100%
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_setHumanSpeed);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // Same layout as the unit's sPlayerStatRow (defined at cBEStatInterface_getHumanSpeed, later in the unit).
 struct sPlayerStat7View_00148B50 {
     signed char v[7];
@@ -2763,7 +2738,6 @@ float cBEStatInterface::getBrakingAttrib(int rider, int value)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_getEdgingAttrib);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBENewPlayerInterface_isMissionMan(int index);
 
 extern tBEStatDefault cBELibrary_statDefault[];

@@ -2520,7 +2520,6 @@ void cSplashManager::render()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", ReportImpact);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cSplashManager::ReportImpactLocal takes (impactPos, speed); the retail code here sets the speed up first, which this
 // order reproduces (on the PS2 the float travels in $f12 either way). The host passes the definition's order.
 #ifdef HOST
@@ -2676,7 +2675,6 @@ cSunHalo::cSunHalo()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cSunHalo_InitLens);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sCol_43E0 {
     float r, g, b, a;
 };

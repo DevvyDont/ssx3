@@ -206,7 +206,6 @@ void cScriptCameraController::addAlgorithm(void* algo, int deleteAlgorithmOnDest
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // The list nodes hold the algorithm as a cCameraAlgorithm*; reach cScriptAlgorithm_getScriptObj through this alias.
 cScriptObjCamera* cScriptAlgorithm_getScriptObj_K2(void* self) __asm__("cScriptAlgorithm_getScriptObj__FPv");
 
@@ -236,7 +235,6 @@ void cScriptCameraController::update()
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptAlgorithm_cScriptAlgorithm);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern t4Vector t4vect_Origin;
 
 /**

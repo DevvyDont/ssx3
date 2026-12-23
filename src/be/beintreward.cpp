@@ -1043,7 +1043,6 @@ bool cBERewardInterface::isMountainCompleted(int iProfileIndex, int iCharacterID
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_isPeakConquered);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 signed char cBERewardInterface_getTrackMedal(void* self, int a, int b, int track, int kind);
 bool cBERewardInterface_isBetterMedal(void* self, int a, int b);
 extern "C" int cBERewardInterface_getCollectiblesMedal(cBERewardInterface* self, int a, int b, int kind);
@@ -1187,7 +1186,6 @@ int cBERewardInterface::isPeakLocked1(int profileIndex, int characterId, int pea
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_isTrophyOwned);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 signed char cBERewardInterface_getTrackMedal(void* self, int b, int c, int d, int e);
 bool cBERewardInterface_isBetterMedal(void* self, int a, int b);
 extern "C" int cBERewardInterface_getEarningsMedal(cBERewardInterface* self, int a, int b, int medal);
@@ -1418,7 +1416,6 @@ int cBERewardInterface::isCheatCharOwned(int profileIndex, int characterId, int 
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_buyReward);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 /**
@@ -2235,7 +2232,6 @@ int cBERewardInterface::calculateNextEarningsLevel(int iProfileIndex, int iChara
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_calculateNextCollectiblesLevel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cBERewardInterface_getCollectiblesMedal(cBERewardInterface* self, int a, int b, int kind);
 extern int gCollectiblesMedalLevel_2d[][4] __asm__("gCollectiblesMedalLevel");
 
@@ -2269,7 +2265,6 @@ int cBERewardInterface::calculateNextCollectiblesLevel(int iProfileIndex, int iC
 //100%
 INCLUDE_ASM("be/beintreward", cBERewardInterface_calculateNextBigChallengesLevel);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cBERewardInterface_getBigChallengesMedal(cBERewardInterface* self, int a, int b, int kind);
 extern int gBigChallengesMedalLevel_2d[][4] __asm__("gBigChallengesMedalLevel");
 

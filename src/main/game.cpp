@@ -657,7 +657,6 @@ cSectionMan::~cSectionMan()
 //100%
 INCLUDE_ASM("main/game", cSectionMan_init);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 struct cWorldView;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -804,7 +803,6 @@ void cSectionMan::load(int idx, int mode)
 //100%
 INCLUDE_ASM("main/game", cSectionMan_activate);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // Shared with cSectionMan_activate: true for a real section id (0x31 = no section).
 // A location's sections (cSectionMan_mLocationMap; On Tour tLocationMap, field names from it).
@@ -993,7 +991,6 @@ void cSectionMan::loadSection(int idx)
 //100%
 INCLUDE_ASM("main/game", cSectionMan_activateSection);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 void cWorldView_activateSection_478(void* mgr, int handle) __asm__("cWorldView_activateSection");
 

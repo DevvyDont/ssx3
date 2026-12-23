@@ -23,7 +23,6 @@
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getCollisionAttrib);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 int cBENewPlayerInterface_isMissionMan(int index);
@@ -64,7 +63,6 @@ float cBEStatInterface::getCollisionAttrib(int rider, int value)
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getStrikingAttrib);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 int cBENewPlayerInterface_isMissionMan(int index);
@@ -105,7 +103,6 @@ float cBEStatInterface::getStrikingAttrib(int rider, int value)
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getLandingAttrib);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 int cBENewPlayerInterface_isMissionMan(int index);
@@ -149,7 +146,6 @@ float cBEStatInterface::getLandingAttrib(int rider, int value)
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getBalanceAttrib);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 int cBENewPlayerInterface_isMissionMan(int index);
@@ -225,7 +221,6 @@ float cBEStatInterface::getRecoveryAttrib(int rider, int value)
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getAccelerationAttrib);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 int cBENewPlayerInterface_isMissionMan(int index);
@@ -270,7 +265,6 @@ float cBEStatInterface::getAccelerationAttrib(int rider, int value)
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getSpeedAttrib);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 int cBENewPlayerInterface_isMissionMan(int index);
@@ -315,7 +309,6 @@ float cBEStatInterface::getSpeedAttrib(int rider, int value)
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getSpinAttrib);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 int cBENewPlayerInterface_isMissionMan(int index);
@@ -359,7 +352,6 @@ float cBEStatInterface::getSpinAttrib(int rider, int value)
 //100%
 INCLUDE_ASM("be/beintstat", cBEStatInterface_getTrickAttrib);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int cBELibrary_getProfileIndex(int);
 int cBELibrary_getCharacterID(int);
 int cBENewPlayerInterface_isMissionMan(int index);
@@ -598,7 +590,6 @@ void cBELibrary::newProfile(char idx)
 //100%
 INCLUDE_ASM("be/beintstat", cBELibrary_loadData);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cBEBoltDB_load(cBEBoltDB* db);
 extern "C" void cBERewardDB_init(void*, int);
 extern "C" void* memset(void* dst, int c, int n);

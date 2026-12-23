@@ -103,7 +103,6 @@ extern "C" void* cOVState_cOVState(cOVState* ovState, cUIEngine* engine, tOVStat
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState__cOVState);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
 extern char cOVState_vtbl[];
 
@@ -196,7 +195,6 @@ extern "C" void *cOVTemplate_Simple_cOVTemplate_Simple(cOVState* ovState, cUIEng
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVTemplate_Dialog__cOVTemplate_Dialog);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
 extern char cOVState_vtbl[];
 
@@ -494,7 +492,6 @@ cOVState_ViewPopup::cOVState_ViewPopup() : cUIState(0)
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", _$_18cOVState_ViewPopup);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cUIState__cUIState_a(void *) __asm__("_$_8cUIState");
 
 /**
@@ -903,7 +900,6 @@ void cFont::textf2(float x, float y, const char* fmt, ...) {
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderBoostPart);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 
@@ -1185,7 +1181,6 @@ extern "C" void cOVStateHUD1P_renderBoostPart(float fill, float sx, float sy, ch
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderWipeoutMeter);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // g++ 2.95 vtable slot: this-pointer adjustment, index, function (F is the slot's function type;
 // sVEntry<void> is a raw slot). Virtual calls in this unit go through these by hand.
@@ -1436,7 +1431,6 @@ extern "C" void cOVStateHUD1P_renderWipeoutMeter(float fill, float alpha, cOVSta
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderRank);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
 // EA's 2-float vector (prototype name, e.g. setTileUV__7cUIIconG8t2Vector).
@@ -1650,7 +1644,6 @@ extern "C" float cOVStateHUD1P_calcElemPosY(int hudState, int mode, float pos, f
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderGlow);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct Col_E7E0 { float r, g, b, a; };
 struct Ctx_E7E0 { char pad[0xE84]; char* e84; };
 extern "C" void cOVStateHUD1P_renderGlowStrip_E7E0(void* self, Col_E7E0* col, float* pos, float w, float h, float u0, float v0, float u1, float v1) __asm__("cOVStateHUD1P_renderGlowStrip");
@@ -1709,7 +1702,6 @@ extern "C" void cOVStateHUD1P_renderGlow(cOVStateHUD1P* self, Col_E7E0* colp, fl
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderGlowStrip);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 // g++ 2.95 vtable slot: this-pointer adjustment, index, function (F is the slot's function type;
 // sVEntry<void> is a raw slot). Virtual calls in this unit go through these by hand.
@@ -2133,7 +2125,6 @@ void cOVStateHUD1P::renderFinishMessage(int elems, int* rider, int x, int flag)
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderCollectibles);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct V2_F9B0 { float x, y; };
 struct V4_F9B0 { float x, y, z, w; };
 extern float cSinCosTable_gSinCosTable[];
@@ -2674,7 +2665,6 @@ void cOVStateHUD1P::func_002204A0(tHUDDef* defs, int slideX)
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderNISSkipMessage);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct V2_0AD0 { float x, y; };
 struct V4_0AD0 { float x, y, z, w; };
 struct Big_0AD0 { unsigned int pad0 : 20; unsigned int mode : 2; unsigned int pad1 : 10; int rest[0xA1]; };
@@ -3025,7 +3015,6 @@ cOVState_TRANSPORT::cOVState_TRANSPORT() : cOVState(0, kOVSTATE_NULL)
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_TRANSPORT_cOVState_TRANSPORT_2);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void *cUITemplate_MAP_init(void*);
 
 /**
@@ -3068,7 +3057,6 @@ void cOVState_TRANSPORT::onMenuGainFocus(cUIGroup*) {
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_MAP_cOVState_MAP1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void *cUIState_cUIState_12C8(void*, int) __asm__("cUIState_cUIState");
 extern char cOVState_MAP_vtbl[];
 extern char cOVState_vtbl[];
@@ -3110,7 +3098,6 @@ extern "C" void *cOVState_MAP_cOVState_MAP1(cOVState_MAP* ovState) {
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_MAP_cOVState_MAP);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void *cUIState_cUIState_1350(void*, cUIEngine*) __asm__("cUIState_cUIState");
 extern char cOVState_MAP_vtbl[];
 extern char cOVState_vtbl[];
@@ -3234,7 +3221,6 @@ cOVTemplate_PauseMenu::cOVTemplate_PauseMenu() : cOVState(0, kOVSTATE_NULL)
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVTemplate_PauseMenu_cOVTemplate_PauseMenu);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void *cUIState_cUIState_1558(void*) __asm__("cUIState_cUIState");
 extern char cOVTemplate_PauseMenu_vtbl[];
 extern char cOVState_vtbl[];
@@ -3277,7 +3263,6 @@ extern "C" void *cOVTemplate_PauseMenu_cOVTemplate_PauseMenu(cOVTemplate_PauseMe
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVTemplate_PauseMenu__cOVTemplate_PauseMenu);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cUIState__cUIState_x(void*) __asm__("_$_8cUIState");
 extern char cOVState_vtbl[];
 /**

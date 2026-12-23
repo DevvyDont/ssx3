@@ -36,7 +36,6 @@
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_initLightCache);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern char str_RTLOverlapList[];
 
@@ -1039,7 +1038,6 @@ extern "C" void* func_002F6B48(void* self, ...)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", func_002F6B88);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern float cfm_sav_Render_Halo_SUN_kSunColour_21[4];
 extern float cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_21[4];
@@ -3981,8 +3979,6 @@ extern "C" void* func_002F9000(void* self, ...)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", func_002F9040);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-
 struct sColor_2F9040 {
     float r, g, b, a;
     sColor_2F9040(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
@@ -4135,7 +4131,6 @@ void func_002F9818(void* self)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAttachedEmitterFX_fillEmitterTypes10To19);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern tAttachedEmitterTypeData* cAttachedEmitterFX_mEmitterDataArray;
 
 /**
@@ -4863,7 +4858,6 @@ extern "C" void* func_002FA600(void* self, ...)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", func_002FA640);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sColor_2FA640 {
     float r, g, b, a;
     sColor_2FA640(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}

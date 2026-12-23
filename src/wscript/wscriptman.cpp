@@ -90,7 +90,6 @@ cWScriptProcess* cWScriptMan::addProcess1(int sectionId, const tWScriptMissionDa
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_remProcess);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cProcessList_findProcess1_a(void* self, int id) __asm__("cProcessList_findProcess1");
 extern "C" int cProcessList_removeProcess_a(void* self, void* node) __asm__("cProcessList_removeProcess");
 
@@ -127,7 +126,6 @@ void cWScriptMan::remProcess(int id)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_removeProcess);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cProcessList_removeProcess_vv(void* self, void* node) __asm__("cProcessList_removeProcess");
 /**
  * Unlinks a world script process from whichever list holds it: the active list (+0x2B8), else the idle list (+0x2B4),
@@ -1838,7 +1836,6 @@ bool cProcessList::findProcess(cWScriptProcess* node)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_findMission);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" int cProcessList_findMission_vv(void* self, void* node) __asm__("cProcessList_findMission");
 /**
  * Returns the mission with ID @p node from the active list (+0x2B8), else the idle list (+0x2B4), else the start list
@@ -2940,7 +2937,6 @@ extern "C" void* func_0030C898(void* self, ...)
 //100%
 INCLUDE_ASM("wscript/wscriptman", func_0030C8D8);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sColour_C8D8 {
     float a, b, c, d;
 };
