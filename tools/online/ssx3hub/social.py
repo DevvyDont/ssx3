@@ -13,7 +13,7 @@ from . import (
     accounts, core, courses, gear, levels, lobbies, matchmaking, parties, presence, profiles, ranked_rating, records)
 
 
-# ---- round S1 (docs/online/SOCIAL.md v2 sections 2, 3, 7; step S1): friends, blocks and presence --------------------
+# ---- friends, blocks and presence (docs/online/SOCIAL.md 2, 3, 7) ----
 #
 # Friends, friend requests, declines, blocks and each rider's social prefs live in memory (read on hot paths under
 # LOCK) and in their own file beside the state file, hub_state.social.json (social_path: an older hub never opens it,

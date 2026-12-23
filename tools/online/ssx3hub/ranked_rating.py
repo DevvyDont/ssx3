@@ -22,7 +22,7 @@ RANKED_PARAMS = {"model": "bt", "mu0": 25.0, "sigma0": 25.0 / 3, "beta": 25.0 / 
                  "guard_day": 5}                # round UR (19.2): a pair's first 5 lobby results a day count
 
 
-# ---- round R2 (docs/online/RANKED.md v2 sections 3, 4, 6.2, 7.3, 7.5): ranked ------------------------------------
+# ---- how ranked works (docs/online/RANKED.md 3, 4, 6.2, 7.3, 7.5) ----
 # Two ladders, Race (3-6 humans, AI filling to six) and Showoff (1v1), each with a hidden rating (Weng and Lin's
 # Bayesian approximation, Bradley-Terry full pair: wl_rate, tools/online/ranked_sim.py's `rate`), visible rank points
 # (rp_points), placement, Champion's gate and seasons with their own ids. One function orders a match's rated humans
@@ -37,7 +37,6 @@ RANKED_PARAMS = {"model": "bt", "mu0": 25.0, "sigma0": 25.0 / 3, "beta": 25.0 / 
 
 LADDERS = ("race", "freestyle")                 # round UR (RANKED.md 19.1): Race, and Freestyle (Jam and Showoff;
 #                                                 round LM: was `trick`)
-LADDER_NAMES = {"race": "Race", "freestyle": "Freestyle"}
 # v2's `showoff` (round UR) and 0.9.0's `trick` (round LM), still read for one release (GET, the queue's bodies)
 LADDER_ALIAS = {"showoff": "freestyle", "trick": "freestyle"}
 RANKED_MIN_HUMANS = {"race": 3, "freestyle": 2}     # the ranked queue's descriptor min_humans (RANKED.md 3.6)

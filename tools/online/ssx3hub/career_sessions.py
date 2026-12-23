@@ -65,10 +65,9 @@ def ctm_trick_event(loc):
     return courses.TYPE_EVENTS[c.type]["jam"] if c else None
 
 
-def ctm_event_course(loc, coop=False):
+def ctm_event_course(loc):
     """Round K3d: whether a career event at LOC has a segment: a Race course's (solo, and K11's co-op), a Freestyle
-    course's (solo; round K11b: co-op too, the duo's score against the podium doubled). COOP: kept for the callers
-    (every course event has a segment in both since K11b)."""
+    course's (solo; round K11b: co-op too, the duo's score against the podium doubled)."""
     return loc in CTM_RACE_COURSES or loc in CTM_TRICK_COURSES
 
 
@@ -862,12 +861,12 @@ class CtmSession:
             kind, arg, loc = b if b else ("none", 0, seg.where)
             here["location"] = loc if 0 <= loc < CTM_LOCATIONS else here["location"]
             coop = len(self.riders()) == 2      # (round K12: a member away: the one who rides, solo)
-            if kind == "event" and ctm_event_course(loc, coop):   # (round K11: a co-op Race; K3d: solo Freestyle)
+            if kind == "event" and ctm_event_course(loc):   # (round K11: a co-op Race; K3d: solo Freestyle)
                 self.next = {"kind": "event", "location": loc, "start": -1}
             elif kind == "transport" and 0 <= (arg & 0xFF) < CTM_LOCATIONS:
                 self.next = ctm_transport_next(arg)
                 if coop and (self.next["kind"] not in ("world", "event") or (self.next["kind"] == "event" and not
-                             self.next.get("event", 0) and not ctm_event_course(self.next["location"], coop))):
+                             self.next.get("event", 0) and not ctm_event_course(self.next["location"]))):
                     # (K9; K11: an event too; K3d; K11b: co-op Freestyle and backcountry events: their segments, the
                     # server checked the host's record before its boundary)
                     self.next = {"kind": "world", "location": self.next["location"], "start": -1}

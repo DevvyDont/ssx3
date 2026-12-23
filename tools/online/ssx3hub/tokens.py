@@ -11,8 +11,6 @@ try:
 except ImportError:
     _Crypto = None
 
-# ---- connect tokens (docs/online/TOKENS.md; the layout of tools/online/token_check.py's issue) ----------------------
-
 MAGIC = b"SSX3TOK1"
 PROTOCOL_ID = 0x0000000133585353          # pc/net/secure.h kSecProtocolId
 VERSION = 1

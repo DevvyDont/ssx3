@@ -187,7 +187,7 @@ def lobby_cap(lb):
     return 2 if (lb.settings.get("rules") or {}).get("format") == "showoff" else core.ARGS.lobby_max
 
 
-# ---- round SV2 (SPECTATORS.md 4.1, 4.2; the user's decisions, section 8): lobby spectators ----------------------------
+# ---- lobby spectators (docs/online/SPECTATORS.md 4.1, 4.2, 8) ----
 # A private lobby's member rides or spectates (its row's fifth field). Spectators sit outside the rider places (6, a
 # Showoff's 2), 4 at most (--lobby-spectators); a match lobby has none. Only a client whose X-SSX3-Features names
 # "spectate" can be one: an older client never is, and its roster (`members`) stays exactly the riders.

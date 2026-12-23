@@ -9,7 +9,7 @@ import time
 from . import accounts, api, core, discord_signin, presence
 
 
-# ---- sign-in (round H5): the device flow, access / refresh tokens, rider names --------------------------------------
+# ---- the device flow and the tokens ----
 #
 # The device flow (HUB.md section 7.1; RFC 8628's shape): POST /v1/auth/device gives the game a device code (secret:
 # it polls with it) and a user code (shown in the game, confirmed on the stub's page /device, or by the --ctl file's

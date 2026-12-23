@@ -17,7 +17,7 @@ from . import (
     records, replays, signin, trackpacks)
 
 
-# ---- round TO: the Track Packs' made-up pack set (the self-test's, --fixture-packs') and the self-test ------------
+# ---- the Track Packs' made-up pack set (the self-test's, --fixture-packs') ----
 
 def packs_fixture_set(root, second=False, keep=False):
     """A made-up pack set at ROOT (ROOT/{ssx,tricky}/manifest.json and DATA/WORLDS/ files of a few made-up bytes: no
@@ -61,7 +61,7 @@ def packs_fixture_set(root, second=False, keep=False):
     return root
 
 
-# ---- round LB2: the website's test data (--fixture DIR; WEB.md 3.5 H6) and the internal API's self-test ----
+# ---- the website's test data (--fixture DIR; docs/online/WEB.md 3.5 H6) ----
 
 FIXTURE_T0 = 1796126400                 # 2026-12-01T12:00:00Z: the fixture's clock starts here
 FIXTURE_EXPIRES = 2082758400            # 2036-01-01T00:00:00Z: its sign-ins' end (past any test's date)
@@ -120,12 +120,10 @@ def records_fixture(out, announce=False):
     replays.REPLAY_RNG = random.Random(20261217)  # (round RP2: the same replay codes each run)
     time.time = lambda: clock[0]
     sys.stdout = io.StringIO()
-    core.S, ranked_rating.RM = core.State(), ranked_rating.RankedMem()  # (round R4: the fixture's ranked matches read
-                                                                        # and fill their own RM)
-    core.ARGS.state, core.ARGS.alpha, core.ARGS.test_force_event, core.ARGS.builds, core.ARGS.data = (os.path.join(sd,
-                                                                                                                   "hub_state.json"),
-                                                                                                       False, None, "",
-                                                                                                      "")
+    # (round R4: the fixture's ranked matches read and fill their own RM)
+    core.S, ranked_rating.RM = core.State(), ranked_rating.RankedMem()
+    core.ARGS.state, core.ARGS.alpha = os.path.join(sd, "hub_state.json"), False
+    core.ARGS.test_force_event, core.ARGS.builds, core.ARGS.data = None, "", ""
     try:
         def rider(name, devices=1):
             a = accounts.Account(core.S.next_id, name, "discord")
@@ -305,9 +303,9 @@ def records_fixture(out, announce=False):
             records.RECORDS.db.execute("UPDATE replays SET expires_at = ?", (float(FIXTURE_EXPIRES),))
         by_run = {}
         with records.RECORDS.mu:
-            for row in records.RECORDS.db.execute("SELECT r.code, x.location, x.humans FROM replays r JOIN races x ON "
-                                                  "x.run_key = r.run_key WHERE x.epoch = 'alpha' ORDER BY x.started_at, "
-                                                  "r.run_key"):
+            for row in records.RECORDS.db.execute(
+                    "SELECT r.code, x.location, x.humans FROM replays r JOIN races x ON x.run_key = r.run_key WHERE "
+                    "x.epoch = 'alpha' ORDER BY x.started_at, r.run_key"):
                 by_run.setdefault((row["location"], row["humans"]), []).append(row["code"])
         snow, metro, jam2 = by_run[(0, 6)][0], by_run[(1, 3)][0], by_run[(8, 3)][0]
         clock[0] += 60

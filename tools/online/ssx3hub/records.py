@@ -14,7 +14,7 @@ import urllib.request
 from . import core, courses, levels, ranked_rating, trackpacks
 
 
-# ---- round LB1 (fork issue #20): the leaderboards' records (docs/online/LEADERBOARDS.md) ---------------------------
+# ---- what the file holds (docs/online/LEADERBOARDS.md) ----
 # Every race's result goes into one SQLite file (--records; default results.db beside --state; no --state: in memory):
 # the race (races), each of its riders, AI and DNF too (race_riders), each heat's places and values (race_heats), and
 # each eligible human run (runs: LEADERBOARDS.md section 2) on its board and epoch. A heat's runs go in at the heat's
@@ -299,11 +299,6 @@ def rider_shown(account_id, stored):
     if acc is not None and acc.name_set and acc.name:
         return acc.name, False
     return (stored, False) if not core.S.accounts else (DELETED_RIDER, True)
-
-
-def shown_name(account_id, stored):
-    """The name a row shows (rider_shown's)."""
-    return rider_shown(account_id, stored)[0]
 
 
 class Records:

@@ -1,5 +1,5 @@
-"""The replays: every match's input log under a code for 30 days, the riders' saved ones, and the release check's verdicts
-on them (docs/online/REPLAYS.md).
+"""The replays: every match's input log under a code for 30 days, the riders' saved ones, and the release check's
+verdicts on them (docs/online/REPLAYS.md).
 """
 import hashlib
 import os
@@ -11,7 +11,7 @@ import time
 from . import core, courses, races, records
 
 
-# ---- round RP2 (docs/online/REPLAYS.md 4, 8, 9): replays, every match's input log under a code -------------------
+# ---- how replays are kept (docs/online/REPLAYS.md 4, 8, 9) ----
 # A replay is the race server's input log (round L4's, LEADERBOARDS.md 12.1) that the game re-simulates (round RP1's
 # viewer). Every match whose race server writes a log gets a code at its end (race.results' `replay`; Free Ride none:
 # Q-RY3); the log is copied into the replays folder (--replays: the box's /srv/ssx3/replays, outside the nightly
@@ -349,7 +349,7 @@ def replay_admin_json(got):
     """The internal API's replay (a moderator's view; GOT: replay_lookup(admin=True)'s): its state (saving: the log
     to come; ready; removed), the file's facts, its saves' count, whether a save keeps it, whether the current release
     plays it, the removal and every release check."""
-    rp, race, riders, saves, checks = got
+    rp, _, _, saves, checks = got
     plays, changed, tick = replay_plays(rp, replay_current_build(), checks)
     return {"code": rp["code"], "run_key": rp["run_key"],
             "state": "removed" if rp["removed_at"] is not None else "saving" if rp["file"] is None else "ready",
@@ -364,9 +364,8 @@ def replay_admin_json(got):
                   "reason": rp["removed_reason"]},
             "checks": [{"build": c["build"], "build_label": core.build_label(c["build"]), "result": c["result"],
                         "first_bad_tick": c["first_bad_tick"], "detail": c["detail"] or "",
-                        "checked_at": records.iso(c["checked_at"])} for c in sorted(checks.values(),
-                                                                                     key=lambda c: (c["checked_at"],
-                                                                                                    c["build"]))]}
+                        "checked_at": records.iso(c["checked_at"])}
+                       for c in sorted(checks.values(), key=lambda c: (c["checked_at"], c["build"]))]}
 
 
 def replay_admin_of_run(run_key):
@@ -451,13 +450,14 @@ def replay_save(acc, code, on):
     got = replay_lookup(code)
     if got is None:
         raise core.Fail(404, "not_found", REPLAY_GONE)
-    rp, race, riders, saves, _ = got
+    rp, _, riders, saves, _ = got
     if on and acc.id not in saves:
         if not any(r["account_id"] == acc.id for r in riders):
             raise core.Fail(403, "not_a_rider", "Only the match's riders can save it.")
         with records.RECORDS.mu:
-            n = records.RECORDS.db.execute("SELECT COUNT(*) FROM replay_saves s JOIN replays r ON r.code = s.code WHERE "
-                                           "s.account_id = ? AND r.removed_at IS NULL", (acc.id,)).fetchone()[0]
+            n = records.RECORDS.db.execute(
+                "SELECT COUNT(*) FROM replay_saves s JOIN replays r ON r.code = s.code WHERE s.account_id = ? AND "
+                "r.removed_at IS NULL", (acc.id,)).fetchone()[0]
         if n >= REPLAY_SAVES_MAX:
             raise core.Fail(409, "save_limit", f"You have {REPLAY_SAVES_MAX} saved replays. Unsave one first.",
                             {"max": REPLAY_SAVES_MAX})

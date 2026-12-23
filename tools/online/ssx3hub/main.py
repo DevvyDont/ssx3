@@ -1,5 +1,5 @@
-"""The command line, the hub's start and its stop; the offline jobs (--xp-rebuild, --ctm-wipe and the like) run from here
-too.
+"""The command line, the hub's start and its stop; the offline jobs (--xp-rebuild, --ctm-wipe and the like) run from
+here too.
 """
 import argparse
 import os
@@ -88,7 +88,7 @@ def watch_ctl(servers):
         lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
         if "exit" in lines:
             break
-        for ln in lines:                        # round H5: approve / deny / revoke / expire (the module's comment)
+        for ln in lines:                        # round H5: approve / deny / revoke / expire (hub_stub.py's comment)
             if core.ARGS.admin_sock:            # round AH, the alpha VPS (ssx3-ops ctl): the log gets the reply's
                 if ln.split()[0] == "invite":   # first line, no file; an invite's code only through the socket
                     out = "invite: through the admin socket only (sudo ssx3-ops admin invite NOTE)"
@@ -201,8 +201,8 @@ def options():
     ap.add_argument("--auto-approve", type=float, default=-1, help="tests: approve device sign-ins after S s")
     ap.add_argument("--name-cooldown", type=float, default=30 * 86400, help="seconds between name changes")
     ap.add_argument("--preset", default="",
-                    help="round HL2 (tests): every new lobby starts with these rules: a name (" + ", ".join(courses.PRESETS)
-                    + "), event=E/loc=N/format=F/heats=N/score=S/contact=C/start=N/session=S/finish=F, or @FILE")
+                    help="round HL2 (tests): every new lobby starts with these rules: a name ("
+                         + ", ".join(courses.PRESETS) + "), event=E/loc=N/format=F/heats=N/score=S/contact=C/start=N/session=S/finish=F, or @FILE")
     ap.add_argument("--test-force-event", choices=sorted(courses.EVENT_CODES), default=None,
                     help="round HL2 (tests only): every race's descriptor takes this event's codes whatever the "
                          "course, and the stub's own checks let it through: the race server must refuse it")
@@ -527,9 +527,11 @@ def serve(ap):
     core.log(f"hub_stub: {' and '.join(f'http://{a}:{core.ARGS.port}/v1' for a in core.ARGS.bind)} "
              f"(AEAD: {'cryptography' if tokens._Crypto else 'Python'}), race servers on {core.ARGS.race_addr}"
              f"{' (bound ' + core.ARGS.race_bind + ')' if core.ARGS.race_bind != core.ARGS.race_addr else ''}, "
-             f"races from {core.ARGS.exe or 'nowhere (no --exe)'}, runs in {core.ARGS.runs}, AI fill {core.ARGS.ai_fill:g} s"
+             f"races from {core.ARGS.exe or 'nowhere (no --exe)'}, runs in {core.ARGS.runs}, "
+             f"AI fill {core.ARGS.ai_fill:g} s"
              + ("; ALPHA: Discord sign-in"
-                f"{' (fake: ' + core.ARGS.discord_base + ')' if core.ARGS.discord_base else ''}, {core.S.max_races or 'no'} race cap, ports {core.ARGS.race_ports}, {len(core.S.invites)} invites"
+                f"{' (fake: ' + core.ARGS.discord_base + ')' if core.ARGS.discord_base else ''}, "
+                f"{core.S.max_races or 'no'} race cap, ports {core.ARGS.race_ports}, {len(core.S.invites)} invites"
                 if core.ARGS.alpha else ""))
     if core.ARGS.exe:                           # round P12: the race servers' sandbox, once at the start
         core.log(races.sandbox_status())

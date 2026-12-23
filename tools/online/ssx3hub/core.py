@@ -1,8 +1,9 @@
 """What every other file of the hub uses: its options (ARGS), its state in memory (S, a State), the one lock that guards
 it (LOCK), the log, the current request's headers and the /v1 API's refusal (Fail).
 
-This file imports no other file of the package, so any of them may use it while it loads. ARGS and S are set again at run
-time (main; the tests make a new S for each suite): write core.S, never `from .core import S`, which keeps the old one.
+This file imports no other file of the package, so any of them may use it while it loads. ARGS and S are set again at
+run time (main; the tests make a new S for each suite): write core.S, never `from .core import S`, which keeps the old
+one.
 
 LOCK guards S and everything in it. The records file has a lock of its own (records.Records.mu), taken after LOCK or
 alone, never the other way round.
@@ -97,8 +98,6 @@ class State:
 
 S = State()
 
-
-# ---- the HTTP API ---------------------------------------------------------------------------------------------------
 
 class Fail(Exception):
     def __init__(self, status, word, message="", extra=None):

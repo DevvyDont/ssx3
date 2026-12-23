@@ -1,5 +1,5 @@
-"""The accounts: a rider's account (Account), the rider names' rules, kick, ban and deletion, and the state file (--state)
-that keeps the accounts, sign-ins and invites across restarts.
+"""The accounts: a rider's account (Account), the rider names' rules, kick, ban and deletion, and the state file
+(--state) that keeps the accounts, sign-ins and invites across restarts.
 """
 import json
 import os

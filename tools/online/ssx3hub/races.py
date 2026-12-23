@@ -1,5 +1,5 @@
-"""The races: a race's descriptor, its server process from launch to exit, the standings read from its log, and the results
-sent to its riders (Race, start_race).
+"""The races: a race's descriptor, its server process from launch to exit, the standings read from its log, and the
+results sent to its riders (Race, start_race).
 """
 import collections
 import os
@@ -15,7 +15,7 @@ from . import (
     tokens, trackpacks, trackvote)
 
 
-# ---- round SJ: who a race holds (docs/online/HUB.md section 43) ----------------------------------------------------
+# ---- who a race holds (docs/online/HUB.md section 43) ----
 # One rule for the hub and the race server: the server's is pc/net/format.cpp's kLineups (PcNetFormatCheck), this its
 # twin, the same rows in the same order (the self-test reads format.cpp's table, when the fork's source is beside this
 # file, and compares). Per format (a lobby's rules' "format"; "" a Race, Free Ride or a Marathon run): the humans

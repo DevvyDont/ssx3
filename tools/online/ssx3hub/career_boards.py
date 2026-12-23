@@ -1,5 +1,5 @@
-"""Online Conquer the Mountain's records: a career event's runs on the leaderboards, medals, the progress boards, and the
-season's wipe (--ctm-wipe).
+"""Online Conquer the Mountain's records: a career event's runs on the leaderboards, medals, the progress boards, and
+the season's wipe (--ctm-wipe).
 """
 import json
 import os
@@ -12,7 +12,7 @@ from . import (
     accounts, career, career_sessions, career_store, core, courses, gear, levels, races, ranked_rating, records)
 
 
-# ---- round K8: boards and progress (CTM3_TECH.md 7, 11; CTM3.md answers 6, 22; HUB.md 77) ------------------------
+# ---- boards and progress (docs/online/CTM3_TECH.md 7, 11; HUB.md 77) ----
 # A career event (an event segment: round K3's Race) goes into the records as a race of kind 'ctm' (races.kind, a
 # column a --ctm hub adds): its heats, riders and XP as a match's (never rated: it gets no ladder), each heat the player
 # finished a run on the course's open board (the user's answer 22: the open boards, tagged Career / Co-op), the input
@@ -120,17 +120,16 @@ def ctm_record_event(seg):
         except OSError:
             text = ""
         acc, loc = seg.sess.acc, seg.location
-        ev = getattr(seg, "event", 0)           # round K3e: a backcountry event's board: its course's (the same
-        bev = career_sessions.CTM_PEAK_EVENTS[ev][0] if ev in career_sessions.CTM_PEAK_EVENTS else "race"  # course and measure as online's)
+        ev = getattr(seg, "event", 0)
         res = seg.result or ""
         ended = any(c["kind"] == "segment" for c in seg.stored)
         outcome = "finished" if res.startswith("the event's end") else "ended" if ended else "crashed"
         if ev in career_sessions.CTM_PEAK_EVENTS:  # round K3e: a backcountry event's board (its course's, as online's)
+            bev = career_sessions.CTM_PEAK_EVENTS[ev][0]
             bid = f"{bev}-{records.LOCATION_CODES[loc].lower()}"
         else:                                    # (round K3d: a Freestyle event's score board, its Jam's)
             bev = career_sessions.ctm_trick_event(loc) or "race"
-            bid = f"{bev}-{records.LOCATION_CODES[loc].lower()}" if career_sessions.ctm_event_course(loc,
-                                                                                                     len(parts) > 1) else ""
+            bid = f"{bev}-{records.LOCATION_CODES[loc].lower()}" if career_sessions.ctm_event_course(loc) else ""
         timed = bev in records.TIME_EVENTS
         heats = ctm_event_heats(text, timed)
         why = "" if bid in records.BOARDS else f"no board for a career event at location {loc}"
@@ -248,8 +247,8 @@ def ctm_medals_json(db, account_id):
     """`medals_won` as both APIs and the data export give it: a row per rider with a medal, most medals first."""
     won = ctm_medals_of(db, account_id)
     total = {c: sum(sum(m.values()) for m in kinds.values()) for c, kinds in won.items()}
-    return [dict({"character": c, "character_name": courses.NAMES[c]}, **won[c]) for c in sorted(won, key=lambda c:
-                                                                                        (-total[c], c))]
+    return [dict({"character": c, "character_name": courses.NAMES[c]}, **won[c])
+            for c in sorted(won, key=lambda c: (-total[c], c))]
 
 
 def ctm_medals_won(account_id, character, least="gold"):
@@ -304,9 +303,9 @@ def ctm_progress_rows(board):
     """BOARD's ranked rows (each account with a career and a value above 0; one value, one rank; the earlier to reach
     it first, then the account)."""
     with career.CTM.store.mu:
-        return career.CTM.store.db.execute("SELECT *, RANK() OVER (ORDER BY value DESC) AS rank FROM career_progress WHERE "
-                                           "board = ? AND value > 0 ORDER BY value DESC, reached_at, account_id",
-                                           (board,)).fetchall()
+        return career.CTM.store.db.execute(
+            "SELECT *, RANK() OVER (ORDER BY value DESC) AS rank FROM career_progress WHERE board = ? AND value > 0 "
+            "ORDER BY value DESC, reached_at, account_id", (board,)).fetchall()
 
 
 def ctm_progress_row(r, viewer=None):

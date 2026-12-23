@@ -1,5 +1,5 @@
-"""Playing ranked: the ranked queue and its matches, duos and cooldowns, then what is read of it: the ladder, the profile's
-ranks, and the moderation of rated races (docs/online/RANKED.md 4, 6, 7.5).
+"""Playing ranked: the ranked queue and its matches, duos and cooldowns, then what is read of it: the ladder, the
+profile's ranks, and the moderation of rated races (docs/online/RANKED.md 4, 6, 7.5).
 """
 import json
 import random
@@ -26,46 +26,47 @@ def ranked_mem_load(aids=None):
     the level, the cooldown, the last ranked courses and Showoff opponents. Never raises."""
     if records.RECORDS is None:
         return
+    rm = ranked_rating.RM
     try:
         with records.RECORDS.mu:
             db = records.RECORDS.db
             srow = ranked_season_row(db)
             if srow is not None:
                 p = ranked_rating.season_params(srow["params"])
-                ranked_rating.RM.season, ranked_rating.RM.gate, ranked_rating.RM.mu0 = srow["id"], int(p.get("ranked_level") or ranked_rating.RANKED_GATE), p["mu0"]
-                ranked_rating.RM.params = {lad: ranked_rating.season_params(srow["params"], lad)
-                                           for lad in ranked_rating.LADDERS}
+                rm.season, rm.mu0 = srow["id"], p["mu0"]
+                rm.gate = int(p.get("ranked_level") or ranked_rating.RANKED_GATE)
+                rm.params = {lad: ranked_rating.season_params(srow["params"], lad) for lad in ranked_rating.LADDERS}
             ids = None if aids is None else sorted(set(aids))
             where = "" if ids is None else f" AND account_id IN ({','.join('?' * len(ids))})"
             arg = () if ids is None else tuple(ids)
             if ids is None:
-                ranked_rating.RM.ratings, ranked_rating.RM.levels, ranked_rating.RM.cooldown, ranked_rating.RM.recent, ranked_rating.RM.opps, ranked_rating.RM.rp = {}, {}, {}, {}, {}, {}
+                rm.ratings, rm.levels, rm.cooldown, rm.recent, rm.opps, rm.rp = {}, {}, {}, {}, {}, {}
             else:
-                for d in (ranked_rating.RM.ratings, ranked_rating.RM.recent, ranked_rating.RM.rp):
+                for d in (rm.ratings, rm.recent, rm.rp):
                     for k in [k for k in d if k[0] in ids]:
                         del d[k]
-                for d in (ranked_rating.RM.levels, ranked_rating.RM.cooldown, ranked_rating.RM.opps):
+                for d in (rm.levels, rm.cooldown, rm.opps):
                     for k in ids:
                         d.pop(k, None)
             for r in db.execute("SELECT account_id, ladder, mu, sigma, rp, placed FROM ratings WHERE season = ?"
-                                + where, (ranked_rating.RM.season,) + arg):
-                ranked_rating.RM.ratings[(r[0], r[1])] = (r[2], r[3])
+                                + where, (rm.season,) + arg):
+                rm.ratings[(r[0], r[1])] = (r[2], r[3])
                 if r[5]:
-                    ranked_rating.RM.rp[(r[0], r[1])] = r[4]
+                    rm.rp[(r[0], r[1])] = r[4]
             for r in db.execute("SELECT account_id, level FROM levels WHERE 1" + where, arg):
-                ranked_rating.RM.levels[r[0]] = r[1]
+                rm.levels[r[0]] = r[1]
             for r in db.execute("SELECT account_id, MAX(until), kind FROM penalties WHERE until > ?" + where
                                 + " GROUP BY account_id", (time.time(),) + arg):
-                ranked_rating.RM.cooldown[r[0]] = (r[1], "left" if r[2] == "leave" else "no_show")
+                rm.cooldown[r[0]] = (r[1], "left" if r[2] == "leave" else "no_show")
             for r in db.execute("SELECT rr.account_id, r.ranked, r.location, r.run_key FROM race_riders rr JOIN races "
                                 "r USING (run_key) WHERE r.ranked IS NOT NULL AND rr.account_id IS NOT NULL AND "
                                 "COALESCE(rr.no_show, 0) = 0" + where.replace("account_id", "rr.account_id")
                                 + " ORDER BY r.started_at DESC, r.run_key DESC", arg).fetchall():
-                lst = ranked_rating.RM.recent.setdefault((r[0], r[1]), [])
+                lst = rm.recent.setdefault((r[0], r[1]), [])
                 if len(lst) < RANKED_RECENT and r[2] not in lst:
                     lst.append(r[2])
                 if r[1] == "freestyle":
-                    o = ranked_rating.RM.opps.setdefault(r[0], [])
+                    o = rm.opps.setdefault(r[0], [])
                     if len(o) < RANKED_REMATCH:
                         other = db.execute("SELECT account_id FROM race_riders WHERE run_key = ? AND account_id IS "
                                            "NOT NULL AND account_id != ?", (r[3], r[0])).fetchone()

@@ -35,7 +35,7 @@ def invite_withdraw(note):
     return len(hit)
 
 
-# ---- round AH: the alpha's Discord sign-in, invites and limits (notes/online/ALPHA.md section 4) ---------------------
+# ---- Discord's sign-in and the invites (notes/online/ALPHA.md section 4) ----
 #
 # The game's device flow stays (HUB.md 7.1); only the page that confirms a code changes. /device (the address the game
 # opens: DISCORD_REDIRECT_URI's origin) shows the code and a button; the button makes a one-time `state` and sends the
@@ -215,7 +215,7 @@ def flow_invite(form):
     return 200, "Welcome to the SSX 3 alpha. Go back to the game: pick your rider name there.", ""
 
 
-# ---- round WR: an invite redeemed on the website (WEB.md 6.14; HUB.md 34.1) ------------------------------------------
+# ---- an invite redeemed on the website (docs/online/WEB.md 6.14; HUB.md 34.1) ----
 #
 # The website signs a new tester in with Discord, then asks for the invite code and a rider name and calls POST
 # /i/v1/accounts/redeem. The game's invite page (flow_invite) and this call share the invite's reading

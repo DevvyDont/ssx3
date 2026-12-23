@@ -7,7 +7,7 @@ import time
 from . import core, courses, gear, lobbies, matchmaking, ranked_queue, ranked_rating, server_exe, social
 
 
-# ---- round S2 (docs/online/SOCIAL.md v2 sections 4, 5, 7.2; step S2): parties, invites, ranked duos ----------------
+# ---- parties, invites, ranked duos (docs/online/SOCIAL.md 4, 5, 7.2) ----
 #
 # A party (Party, memory only: a hub restart ends every party) is 1-6 riders who go places together; its leader moves
 # it and the members come along: the leader's Quick Match search takes the party as one queue entry (the riders share
@@ -647,8 +647,8 @@ def lobby_invite(acc, lid, name):
     if invite_pending(acc, f, "lobby"):
         raise core.Fail(409, "not_allowed", "Already invited.")
     invite_rate(acc)
-    delivered = not lobbies.lobby_admits(lb, f, "code") and core.S.invite_cooldowns.get((acc.id, f.id),
-                                                                                        0.0) <= time.monotonic()
+    delivered = not lobbies.lobby_admits(lb, f, "code") \
+        and core.S.invite_cooldowns.get((acc.id, f.id), 0.0) <= time.monotonic()
     invite_new("lobby", acc, f, lobby=lb, delivered=delivered)
     return dict(social.social_reply(acc), result="invited")
 

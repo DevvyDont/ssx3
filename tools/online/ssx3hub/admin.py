@@ -1,6 +1,6 @@
-"""The operator's commands: the lines of the --ctl file and of the admin socket (--admin-sock, tools/online/hub_admin.py),
-their table (ADMIN_COMMANDS) and the socket itself. What a command does is in its topic's file; here it is read, called
-and answered.
+"""The operator's commands: the lines of the --ctl file and of the admin socket (--admin-sock,
+tools/online/hub_admin.py), their table (ADMIN_COMMANDS) and the socket itself. What a command does is in its topic's
+file; here it is read, called and answered.
 """
 import os
 import re
@@ -84,7 +84,7 @@ def ctl_command(line):
     return f"unknown command {line!r} (help: the commands)"
 
 
-# ---- round AH: the admin's commands (the --ctl file's and --admin-sock's; tools/online/hub_admin.py) ----------------
+# ---- the commands ----
 
 def when(t):
     return time.strftime("%Y-%m-%d %H:%M", time.localtime(t)) if t else "-"
@@ -231,12 +231,6 @@ def adm_races(w, rest):
     return "races:\n" + ("\n".join(rows) or "  none") + (f"\nvotes and match lobbies:\n{tv}" if tv else "")
 
 
-ADMIN_COMMANDS = {"help": adm_help, "status": adm_status, "invite": adm_invite, "invites": adm_invites,
-                  "uninvite": adm_uninvite, "accounts": adm_accounts, "kick": adm_kick, "ban": adm_ban,
-                  "unban": adm_unban, "delete": adm_delete, "maintenance": adm_maintenance,
-                  "max-races": adm_max_races, "races": adm_races}     # (round S1: social, below: adm_social)
-
-
 def adm_records(w, rest):
     """The admin's `records` command (round LB1; until the website's internal API): the boards, a board as the admin
     reads it (removed runs too; round L4: LOG on a run whose input log is kept), remove / restore (a run, or an
@@ -294,9 +288,9 @@ def adm_records(w, rest):
                                          board=None if w[2] == "all" else w[2])
             return f"records {sub}: {n} run(s) of account {aid}"
         if sub == "log":
-            return "records log:\n" + "\n".join(f"  {m['at']} {m['actor']} {m['action']} {m['target']}: {m['runs']} "
-                                                f"run(s); {m['reason']}" for m in records.RECORDS.mod_log(int(w[1]) if
-                                                                                                 len(w) > 1 else 20))
+            return "records log:\n" + "\n".join(
+                f"  {m['at']} {m['actor']} {m['action']} {m['target']}: {m['runs']} run(s); {m['reason']}"
+                for m in records.RECORDS.mod_log(int(w[1]) if len(w) > 1 else 20))
         if sub == "backup":
             if records.RECORDS.path == ":memory:":
                 return "records backup: in memory (no file)"
@@ -309,9 +303,6 @@ def adm_records(w, rest):
             "inputlogs [N] | inputlog RUN_ID")
 
 
-ADMIN_COMMANDS["records"] = adm_records
-
-
 def adm_packs(w, rest):
     """Round TO: `packs`: the Track Packs catalogue (the pack set, its tracks and modes); `packs reload`: --packs read
     again (a lobby's stored pick no longer listed is refused at its next change or start)."""
@@ -320,13 +311,11 @@ def adm_packs(w, rest):
         core.log(f"admin: packs reload: {len(trackpacks.PACKS['tracks'])} tracks")
     lines = [f"packs: {trackpacks.PACKS['dir'] or 'none'} ({len(trackpacks.PACKS['tracks'])} tracks"
              + (f"; {'; '.join(trackpacks.PACKS['notes'])}" if trackpacks.PACKS["notes"] else "") + ")"]
-    lines += [f"  {trackpacks.PACK_NAMES[r['game']]}: {r['engine']} {r['title']!r}: {', '.join(r['modes'])}; {r['hash'][:12]}"
+    lines += [f"  {trackpacks.PACK_NAMES[r['game']]}: {r['engine']} {r['title']!r}: {', '.join(r['modes'])}; "
+              f"{r['hash'][:12]}"
               + (f" (boards of {r['board'][:12]})" if r.get("board", r["hash"]) != r["hash"] else "")
               for r in trackpacks.PACKS["tracks"]]
     return "\n".join(lines)
-
-
-ADMIN_COMMANDS["packs"] = adm_packs
 
 
 def adm_replays(w, rest):
@@ -375,8 +364,8 @@ def adm_replays(w, rest):
             return f"replays: no replay {sub}"
         a = replays.replay_admin_json(got)
         where = os.path.join(replays.replays_dir(), got[0]["file"]) if got[0]["file"] else "(saving)"
-        return (f"replays: {replays.replay_shown(a['code'])} {a['run_key']}, {a['state']}: {where}, {a['bytes'] or 0:,} bytes, "
-                f"sha256 {a['sha256'] or '-'}, build {a['build'] or '-'}, made {a['created_at']}, expires "
+        return (f"replays: {replays.replay_shown(a['code'])} {a['run_key']}, {a['state']}: {where}, "
+                f"{a['bytes'] or 0:,} bytes, sha256 {a['sha256'] or '-'}, build {a['build'] or '-'}, made {a['created_at']}, expires "
                 f"{a['expires_at']}, saved by {a['saves']}{' (kept)' if a['kept'] else ''}"
                 + (f"; removed {a['removed']['at']} by {a['removed']['by']}: {a['removed']['reason']}"
                    if a["removed"] else "")
@@ -387,9 +376,6 @@ def adm_replays(w, rest):
         return f"replays: {e or 'see replays help'}"
     except core.Fail as f:
         return f"replays: {f.message}"
-
-
-ADMIN_COMMANDS["replays"] = adm_replays
 
 
 def adm_ranked(w, rest):
@@ -457,9 +443,6 @@ def adm_ranked(w, rest):
             "SEASON REASON | replay SEASON [--dry-run] | repeats [N] | show WHO")
 
 
-ADMIN_COMMANDS["ranked"] = adm_ranked
-
-
 def adm_social(w, rest):
     """`social WHO`: counts only (friends, requests in and out, blocks made, blocked by); `social clear-requests WHO`:
     the rider's outgoing requests dropped."""
@@ -477,9 +460,6 @@ def adm_social(w, rest):
     return (f"social {acc.name or acc.id}: friends {c['friends']}, requests in {c['requests_in']}, out "
             f"{c['requests_out']}, blocks made {c['blocks']}, blocked by {c['blocked_by']}"
             f"{', appear offline' if social.appear_offline(acc) else ''}")
-
-
-ADMIN_COMMANDS["social"] = adm_social
 
 
 def adm_ctm(w, rest):
@@ -517,8 +497,14 @@ def adm_ctm(w, rest):
             + f"\ncareers {n[0][0]}, commits {n[1][0]}, stored versions {n[2][0]} ({n[2][1] / 1e6:.1f} MB)")
 
 
-ADMIN_COMMANDS["ctm"] = adm_ctm
+ADMIN_COMMANDS = {"help": adm_help, "status": adm_status, "invite": adm_invite, "invites": adm_invites,
+                  "uninvite": adm_uninvite, "accounts": adm_accounts, "kick": adm_kick, "ban": adm_ban,
+                  "unban": adm_unban, "delete": adm_delete, "maintenance": adm_maintenance,
+                  "max-races": adm_max_races, "races": adm_races, "records": adm_records, "packs": adm_packs,
+                  "replays": adm_replays, "ranked": adm_ranked, "social": adm_social, "ctm": adm_ctm}
 
+
+# ---- the admin socket ----
 
 def admin_listen(path):
     """Round AH: --admin-sock PATH (Linux): a Unix socket (0600) for the admin's commands, one a connection

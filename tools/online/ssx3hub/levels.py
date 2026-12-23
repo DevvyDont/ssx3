@@ -1,5 +1,5 @@
-"""Rider levels: the XP each race gives, the titles, frames and banners a level unlocks, and the backfill and --xp-rebuild
-(docs/online/RANKED.md 5, 7).
+"""Rider levels: the XP each race gives, the titles, frames and banners a level unlocks, and the backfill and
+--xp-rebuild (docs/online/RANKED.md 5, 7).
 """
 import json
 import re
@@ -8,7 +8,7 @@ import time
 from . import core, courses, races, records, trackpacks
 
 
-# ---- round R1 (docs/online/RANKED.md v2 sections 5-7): rider levels, XP and rider profiles ------------------------
+# ---- XP (docs/online/RANKED.md 5-7) ----
 # XP comes only from the race server's results of online matches (records' tables), never from a client. The rules are
 # XP_TABLE (rules version XP_RULES); one function computes a race's XP (xp_race) for the live award at a race's end
 # (Race.record_results -> xp_award), the one-off backfill at the first start on a schema-2 file, and --xp-rebuild. The

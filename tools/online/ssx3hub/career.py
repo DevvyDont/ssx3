@@ -411,7 +411,8 @@ def ctm_route(method, p, acc, body):
         pair = CTM.pairs.pop(acc.id, None) if sess is None else None
         if pair is not None:                    # (round K9: a co-op request withdrawn)
             other = core.S.accounts.get(pair["partner"])
-            if other is not None and parties.party_of(acc) is not None and parties.party_of(other) is parties.party_of(acc):
+            party = parties.party_of(acc)
+            if other is not None and party is not None and parties.party_of(other) is party:
                 core.S.push(other, "career.invite", {"from": ""})  # round K15: its invite taken back
             return {"session": None}
         if sess is None:
@@ -478,7 +479,7 @@ def ctm_join_career(sess, acc):
     """Round K12: a friend's drop-in: its career (the new career job first when it has none), then the regroup."""
     row = CTM.store.row(acc.id)
     if row is None:
-        ok, why = ctm_new_career(acc)
+        ok, _ = ctm_new_career(acc)
         row = CTM.store.row(acc.id) if ok else None
     with core.LOCK:
         if sess.partner is not acc or sess.state == "ended":
@@ -782,7 +783,7 @@ def ctm_setup(records):
     return ""
 
 
-# ---- round K17: Conquer the Mountain on the box (notes/online/OPS.md 20): the operator's view, an account's removal ---
+# ---- the operator's view, and an account's removal (notes/online/OPS.md 20) ----
 
 def ctm_place(loc):
     """A career location's name for the operator (the courses, then the five stations: 17-21)."""

@@ -7,7 +7,7 @@ import time
 from . import core, courses, lobbies, matchmaking, parties, races, ranked_queue, records, trackpacks
 
 
-# ---- round TV1 (docs/online/TRACKVOTE.md v2; HUB.md section 63): the track vote and the match lobby ------------------
+# ---- how the vote and the match lobby work (docs/online/TRACKVOTE.md; HUB.md section 63) ----
 # Matchmaking's formats (Race, Jam, Showoff) are one queue each: a Jam or Showoff search carries the trick events its
 # picks tick (the client's picks stay one per event and format: {"mode": 2, "format": "jam"} is Jam with Big Air), and
 # entries group when their events overlap (the group's events narrow to what they share). A match whose humans all
@@ -18,7 +18,6 @@ from . import core, courses, lobbies, matchmaking, parties, races, ranked_queue,
 TRACKVOTE_FEATURE = "trackvote"     # X-SSX3-Features' token: the client shows the vote and the match lobby
 REVEAL_S = 2.0                      # the winning card's reveal: race.ready no sooner (the race server starts meanwhile)
 MM_FORMATS = {"": "Race", "jam": "Jam", "showoff": "Showoff"}
-MM_TRICK = ("slopestyle", "bigair", "superpipe")    # Matchmaking's Trick events ticks
 VOTE_RNG = random.Random()          # the ballots', Random's and the ties' draws (the self-test seeds it)
 
 

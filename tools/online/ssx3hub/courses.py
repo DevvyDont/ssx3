@@ -1,5 +1,5 @@
-"""What can be raced: SSX 3's course table (COURSES), its events and formats, a lobby's rules and their defaults, and the
-rules' lines in a race descriptor. The client's copy of the table is pc/hub/hubtracks.cpp: change both together.
+"""What can be raced: SSX 3's course table (COURSES), its events and formats, a lobby's rules and their defaults, and
+the rules' lines in a race descriptor. The client's copy of the table is pc/hub/hubtracks.cpp: change both together.
 """
 import collections
 import random
@@ -8,12 +8,12 @@ import re
 from . import core, trackpacks
 
 
-# ---- the service's state ---------------------------------------------------------------------------------------------
+# ---- the races' courses and riders ----
 
 NAMES = ["Moby", "Kaori", "Allegra", "Mac", "Zoe", "Griff", "Elise", "Nate", "Psymon", "Viggo"]
 # the SSX 3 race tracks online races use (round H3: the five race locations the descriptor takes, eBELocationID 0-4,
 # the lobby picker's list; imported tracks are H6's). The client shows the game's own name for an SSX 3 location, so
-# the titles here are the stub's log's only.
+# the titles here are the hub's log's only.
 POOL = [{"pack": -1, "location": loc, "engine": "", "title": title, "mode": 0}
         for loc, title in enumerate(["Snow Jam", "BRA2", "CRA3", "DRA4", "ERA5"])]
 # Round OM1a: the trick events' Showoff (--showoff LOC): (descriptor mode, event, name) by the location's event
@@ -33,9 +33,9 @@ def showoff_track():
             "format": "showoff"}
 
 
-# ---- round OL1b: a lobby's rules and Quick Match's defaults (docs/online/HUB.md section 25) ----
+# ---- the events (docs/online/HUB.md section 25) ----
 # The event follows the course: (descriptor mode, event) per event (MODES_ONLINE.md 1.1); which events each course runs
-# is the track table's (round TB, below). Round EV (fork issue #19; MODES_ONLINE.md section 16): the backcountry (14-16)
+# is the course table's (COURSES). Round EV (fork issue #19; MODES_ONLINE.md section 16): the backcountry (14-16)
 # runs three events, its track's `mode` names which (the client's PcPackMode): Free Ride, a Race (the online race on the
 # course the game's backcountry race rides) and Backcountry ("bcjam": the game's Rival Points event, Happiness Jam ...,
 # a 300 s trick run; Jam or Showoff). Round FC (fork issue #27; MODES_ONLINE.md section 17): Free Ride runs on every
@@ -49,10 +49,10 @@ EVENT_CODES = {"race": (0, 0), "slopestyle": (1, 1), "bigair": (2, 3), "superpip
 EVENT_NAMES = {"race": "Race", "slopestyle": "Slopestyle", "bigair": "Big Air", "superpipe": "Super Pipe",
                "freeride": "Free Ride", "bcjam": "Backcountry", "peakrace": "Marathon Race", "peakjam": "Marathon"}
 
-# ---- round TB (fork issue #26): the lobby's track table (docs/online/HUB.md section 37) ----
+# ---- the course table (docs/online/HUB.md section 37) ----
 # One row per SSX 3 track a private lobby offers: Course(location, type, peak, modes[, title]). The client's twin is
 # pc/hub/hubtracks.cpp (kCourses, kTypes): the same rows in the same order; change both together (--self-test reads
-# that file when the fork's tree is beside this script, and compares). A row with no modes is not offered (the
+# that file when the fork's tree is around it, and compares). A row with no modes is not offered (the
 # client's browser hides it). TYPES: the client's PcHubTrackType order (a track's `type` on the wire is its key).
 # TYPE_EVENTS: the event (EVENT_CODES' key) each mode runs on a track of that type ("jam" and "showoff" are a trick
 # event's formats). TYPE_DEFAULT: a type's mode when a pick names none (the presets; the game's own event: Free Ride on
@@ -286,7 +286,7 @@ def rules_fit(rules, event, place):
     return r
 
 
-# ---- round HL2: only an event on its own courses (docs/online/HUB.md section 31, MODES_ONLINE.md section 1.1) ----
+# ---- an event runs on its own courses only (docs/online/HUB.md section 31, MODES_ONLINE.md section 1.1) ----
 # SSX 3's own table: cBENewRaceInterface::getLocationDefaultGameEvent / getLocationDefaultGameMode
 # (src/be/beintnewrace.cpp, matched): 0-4 race, 5-7 Slopestyle, 8-10 Big Air, 11-13 Super Pipe, 14-21 Free Ride
 # (the hubs 17-21 have no start point of their own: not offered); the game's event and mode codes are EVENT_CODES

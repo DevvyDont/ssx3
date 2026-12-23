@@ -1,5 +1,5 @@
-"""The game's HTTP API, /v1: every call but the topics' own (route), the status and the caller's own account, and the checks
-of what a client sends. docs/online/HUB.md sections 5 and 6; the server under it is http_server.py.
+"""The game's HTTP API, /v1: every call but the topics' own (route), the status and the caller's own account, and the
+checks of what a client sends. docs/online/HUB.md sections 5 and 6; the server under it is http_server.py.
 """
 import hashlib
 import json
@@ -474,7 +474,8 @@ def route(method, path, acc, body):
             if why:
                 core.log(f"lobby {lb.code}: start refused: {why} ({len(humans)} rider(s), format {fmt or 'none'})")
                 raise core.Fail(409, "not_allowed", why)
-            why = None if core.ARGS.track is not None or core.ARGS.showoff is not None else courses.track_problem(lb.settings["track"])
+            chosen = core.ARGS.track is not None or core.ARGS.showoff is not None      # (the hub's own track instead)
+            why = None if chosen else courses.track_problem(lb.settings["track"])
             if why and not core.ARGS.test_force_event:     # round HL2: never start an impossible event
                 core.log(f"lobby {lb.code}: start refused: {why}")
                 raise core.Fail(409, "not_allowed", why)

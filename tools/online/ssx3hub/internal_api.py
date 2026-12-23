@@ -1,5 +1,5 @@
-"""The website's internal API, /i/v1 on a Unix socket (--internal-sock), its secret and its writes switch. The contract is
-web/contracts/; docs/online/HUB.md section 40.
+"""The website's internal API, /i/v1 on a Unix socket (--internal-sock), its secret and its writes switch. The contract
+is web/contracts/; docs/online/HUB.md section 40.
 """
 import base64
 import hmac
@@ -21,7 +21,7 @@ from . import (
     ranked_queue, records, replays, signin, social)
 
 
-# ---- round LB2 (fork issue #20): the website's internal API (docs/online/WEB.md 3.5 H2-H6; HUB.md section 40) -----
+# ---- how it is reached, and what it promises (docs/online/WEB.md 3.5 H2-H6; HUB.md section 40) ----
 # JSON over HTTP on a Unix socket (--internal-sock; on the alpha VPS /srv/ssx3/web/sock/internal.sock: group ssx3web,
 # 0660), for the website's server only (Caddy never routes it). Every request carries the bearer secret the hub read
 # at its start (SSX3_INTERNAL_SECRET: a NAME=value line on its standard input, beside Discord's values; never an

@@ -1,5 +1,5 @@
-"""What a rider wears and rides with: the looks (shown gear), the uber tricks and the cheat characters a client sends, and,
-with online Conquer the Mountain on, which of them its career owns.
+"""What a rider wears and rides with: the looks (shown gear), the uber tricks and the cheat characters a client sends,
+and, with online Conquer the Mountain on, which of them its career owns.
 """
 import json
 
@@ -65,9 +65,8 @@ def set_look(body, acc):
     owned = ctm_owned(acc)                      # round K7: with --ctm, only what the online career owns
     bad = look_unowned(owned, rider, look) if owned is not None else []
     if bad:
-        core.log(
-            f"career: {acc.name}'s look of {career_store.career_rec().CHARACTERS[rider]} refused: {len(bad)} item(s) the online "
-            "career does not own")
+        core.log(f"career: {acc.name}'s look of {career_store.career_rec().CHARACTERS[rider]} refused: {len(bad)} "
+                 "item(s) the online career does not own")
         raise core.Fail(403, "not_owned", "That look has gear your online career doesn't own.")
     k = acc.riders.index(rider)
     changed = acc.looks[k] != look
@@ -82,8 +81,8 @@ def look_changed(acc):
         acc.lobby.broadcast()
 
 
-# ---- round K7: online looks, uber tricks and cheat characters only from the online career (--ctm; CTM3_DESIGN.md
-# 10.4, CTM3_TECH.md 6.4, 9; HUB.md 76) ----
+# ---- with --ctm, looks, uber tricks and cheat characters come from the online career (docs/online/CTM3_DESIGN.md 10.4,
+# CTM3_TECH.md 6.4, 9; HUB.md 76) ----
 
 def ctm_template_summary():
     """A new career's summary (the new career job's template for the hub's exe: meta career_new), cached by its hash;

@@ -1,5 +1,5 @@
-"""The online careers in the records file: their bytes, their commits and restores (CareerStore). The format of a career is
-tools/online/career_rec.py's.
+"""The online careers in the records file: their bytes, their commits and restores (CareerStore). The format of a career
+is tools/online/career_rec.py's.
 """
 import json
 import os
@@ -9,7 +9,7 @@ import time
 from . import career_boards, core, gear, records
 
 
-# ---- round K4: online Conquer the Mountain, the career store and the segment chain (CTM3_TECH.md 6, 11) -------------
+# ---- how careers and segments fit together (docs/online/CTM3_TECH.md 6, 11) ----
 #
 # Behind --ctm (off: no career calls, no career tables, career_rec.py not loaded). A CTM session is a chain of
 # segments, each its own dedicated server from a descriptor with `career 1`: a world segment (free roam, `freeride
@@ -23,11 +23,11 @@ from . import career_boards, core, gear, records
 # the next segment from the last commit); a world segment's Quit ends it. The CTM servers have their own pool
 # (--ctm-ports, --max-ctm: a session holds a port while it runs) and their own "waiting" state.
 
-CAREER_REC = None           # tools/online/career_rec.py (round K4), loaded by its path beside this file with --ctm
+CAREER_REC = None           # tools/online/career_rec.py (round K4), loaded by its path beside hub_stub.py with --ctm
 
 
 def career_rec():
-    """career_rec.py from this file's folder (the release copies it beside the hub), loaded once by its path."""
+    """career_rec.py from hub_stub.py's folder (the release copies it beside the hub), loaded once by its path."""
     global CAREER_REC
     if CAREER_REC is None:
         import importlib.util

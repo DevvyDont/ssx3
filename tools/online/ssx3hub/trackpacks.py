@@ -6,7 +6,7 @@ import re
 from . import core, courses, server_exe
 
 
-# ---- round TO (alpha A7): the hub's Track Packs (docs/online/HUB.md section 47) -------------------------------------
+# ---- where the packs come from (docs/online/HUB.md section 47) ----
 # The box converts its own Tricky and SSX (2000) discs with the release's converter into a pack set (`ssx3-ops
 # packs-build`: /srv/ssx3/packs/<converter>/{ssx,tricky}/, each pack's folder with its manifest.json, as
 # tools/tracks/convert_pack.py writes it on a player's PC); --packs DIR names the set. At the start, and on the admin's
@@ -166,8 +166,8 @@ def pack_need(acc, track):
         return "pack"
     if row["hash"][:PACK_HASH_SHOWN] != have[:PACK_HASH_SHOWN]:
         return "update"
-    return "game" if courses.pack_type(row["engine"]) != "pack" and "mode" in track and courses.track_event(track) != "freeride" \
-        and not has_pack_kinds(acc) else ""
+    kind = courses.pack_type(row["engine"]) != "pack" and "mode" in track and courses.track_event(track) != "freeride"
+    return "game" if kind and not has_pack_kinds(acc) else ""
 
 
 def need_wire(need):

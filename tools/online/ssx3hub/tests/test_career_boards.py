@@ -313,8 +313,8 @@ def ctm_boards_self_test():  # noqa: C901
         st, d = call("/v1/records/slopestyle-ass1")
         check(f"K3d: /v1/records/slopestyle-ass1: the best score first, a solo career run ({d and d['rows'][:1]})",
               st == 200 and d["rows"][0]["value"] == 310000 and d["rows"][0]["career"] == "solo")
-        check("K11b: a co-op Freestyle event has its segment and board too", career_sessions.ctm_event_course(5, True)
-              and career_sessions.ctm_event_course(5) and career_sessions.ctm_event_course(0, True))
+        check("K11b: a Freestyle event has its segment and board too, as a Race", career_sessions.ctm_event_course(5)
+              and career_sessions.ctm_event_course(0))
         # round K11b: a co-op Freestyle event (the duo's score against the podium doubled): slots 0-1 the humans (each
         # its own score, the duo's place), 2-6 the doubled simulated scores; both humans' heats as runs on the
         # course's board, five AI rows, each career its own medal

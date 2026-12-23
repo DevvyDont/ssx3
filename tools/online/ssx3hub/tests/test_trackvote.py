@@ -11,6 +11,8 @@ from .. import (
     accounts, api, core, courses, fixture, matchmaking, races, ranked_rating, records, server_exe, social, trackpacks,
     trackvote)
 
+TRICK_EVENTS = ("slopestyle", "bigair", "superpipe")    # Matchmaking's Trick events ticks
+
 
 def trackvote_self_test():  # noqa: C901
     """Round TV1 (TRACKVOTE.md 9's list; HUB.md 63): matchmaking's track vote and the match lobby, made-up riders only,
@@ -179,7 +181,7 @@ def trackvote_self_test():  # noqa: C901
                                                              marathons=False)[-1].get("type") == "marathon")
         B.tracks = {"TRK_TEST": "ab" * 8}
         bad = []
-        for fmt, evs in (("", {"race"}), ("jam", set(trackvote.MM_TRICK)), ("showoff", set(trackvote.MM_TRICK))):
+        for fmt, evs in (("", {"race"}), ("jam", set(TRICK_EVENTS)), ("showoff", set(TRICK_EVENTS))):
             for t in trackvote.mm_pool(fmt, evs, [A, B]):
                 ev = courses.track_event(t)
                 rules = trackvote.mm_rules(t, fmt)
@@ -752,7 +754,7 @@ def trackvote_self_test():  # noqa: C901
         def search_all(acc, fmts=("", "jam", "showoff")):
             picks = [{"mode": 0}] if "" in fmts else []
             picks += [{"mode": courses.QUEUE_EVENTS.index(e), "format": f} for f in fmts if f
-                      for e in trackvote.MM_TRICK]
+                      for e in TRICK_EVENTS]
             return call(acc, "POST", "/v1/queue", {"picks": picks})
 
         two, three, bad2, bad3 = {}, {}, [], []
