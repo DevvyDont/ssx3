@@ -7,7 +7,6 @@
 //100%
 INCLUDE_ASM("camera/cameracontroller", cCameraController_cCameraController);
 #ifdef SKIP_ASM
-extern char str_Algorithm_List[];
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
@@ -20,7 +19,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
  */
 cCameraController::cCameraController(cCamera* camera)
 {
-    AlgorithmList = new (str_Algorithm_List, 0x20000000, 0) cCameraAlgoList;
+    AlgorithmList = new ("Algorithm List", 0x20000000, 0) cCameraAlgoList;
     Camera = camera;
     Input = 0;
     Type = 0;
@@ -130,8 +129,6 @@ void cCameraController::clearAlgorithms()
 //100%
 INCLUDE_ASM("camera/cameracontroller", cManualCameraController_cManualCameraController);
 #ifdef SKIP_ASM
-extern char str_Manual_Cam_Algo[];
-extern char str_Editor_Cam_Algo[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cManualCameraAlgorithm_cManualCameraAlgorithm(void* self);
 extern "C" void* cEditorCameraAlgorithm_cEditorCameraAlgorithm(void* self);
@@ -153,15 +150,15 @@ cManualCameraController::cManualCameraController(cCamera* camera)
     Type = 1;
 #if RETAIL_VTABLES
     ManualAlgo = (cManualCameraAlgorithm*)cManualCameraAlgorithm_cManualCameraAlgorithm(
-        cMemMan_alloc(0x40, str_Manual_Cam_Algo, 0x20000000, 0));
+        cMemMan_alloc(0x40, "Manual Cam Algo", 0x20000000, 0));
 #else
-    ManualAlgo = new (str_Manual_Cam_Algo, 0x20000000, 0) cManualCameraAlgorithm;
+    ManualAlgo = new ("Manual Cam Algo", 0x20000000, 0) cManualCameraAlgorithm;
 #endif /* RETAIL_VTABLES */
 #if RETAIL_VTABLES
     EditorAlgo = (cEditorCameraAlgorithm*)cEditorCameraAlgorithm_cEditorCameraAlgorithm(
-        cMemMan_alloc(0x40, str_Editor_Cam_Algo, 0x20000000, 0));
+        cMemMan_alloc(0x40, "Editor Cam Algo", 0x20000000, 0));
 #else
-    EditorAlgo = new (str_Editor_Cam_Algo, 0x20000000, 0) cEditorCameraAlgorithm;
+    EditorAlgo = new ("Editor Cam Algo", 0x20000000, 0) cEditorCameraAlgorithm;
 #endif /* RETAIL_VTABLES */
     setCurrentAlgorithmType(81);
 }

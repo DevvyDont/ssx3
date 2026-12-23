@@ -2072,7 +2072,6 @@ INCLUDE_ASM("seg/seg_2F41F8", NetSession_peek);
 /* A network session (NetSession_peek / NetSession_recv read from its receive buffer f18). */
 
 extern char NetSession_peekService[];
-extern char str_empty_l[];
 extern int NetLib_resolveService(char *, int, int);
 extern void a70_47D8(unsigned char *, unsigned char *) __asm__("InvalidDCache");
 extern int a70_4C68(char *, int, int, int, int, int, unsigned char *, int, int (*)(void), struct sSess *)
@@ -2113,7 +2112,7 @@ int NetSession_peek(struct sSess *self, unsigned *kindOut, unsigned *argOut, cha
         char *payload = (char *)(self->recvBuf + self->readOffset) + 0xC;
         n = header[8] << 24 | header[9] << 16 | header[10] << 8 | header[11];
         n -= 0xC;
-        if (n < 1) payload = str_empty_l;
+        if (n < 1) payload = "";
         else payload[n - 1] = 0;
         if (kindOut) *kindOut = header[0] << 24 | header[1] << 16 | header[2] << 8 | header[3];
         if (argOut) *argOut = header[4] << 24 | header[5] << 16 | header[6] << 8 | header[7];
@@ -2220,7 +2219,6 @@ extern struct sKb kbReader_state;
 extern char *strcpy(char *, const char *);
 extern char* strcat(char *, const char *);
 extern int fBA68(char *, int, const char *) __asm__("sceSifLoadModule");
-extern char str_USBD_IRX_b[], str_USBKB_IRX_b[];
 /**
  * Loads the USB driver modules USBD.IRX and USBKB.IRX from a directory.
  *
@@ -2241,11 +2239,11 @@ int kbReader_loadModules(char *name, char *str) {
     }
     if (str == 0) goto fail;
     strcpy(path, name);
-    strcat(path, str_USBD_IRX_b);
+    strcat(path, "USBD.IRX");
     kbReader_state.fd[0] = fBA68(path, 0, 0);
     if (kbReader_state.fd[0] < 0) goto fail;
     strcpy(path, name);
-    strcat(path, str_USBKB_IRX_b);
+    strcat(path, "USBKB.IRX");
     kbReader_state.fd[1] = fBA68(path, strlen(str) + 1, str); if (kbReader_state.fd[1] < 0) return -1; return 0;
 fail:
     return -1;
@@ -3613,8 +3611,6 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_startCreateSave);
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
 extern struct sNetAcct *slogin_session;
 
-extern char str_slogin[];
-
 extern int slogin_onSaveCreated(void);
 extern int saveRec_startCreate(char *, int, int);
 extern int slogin_mapSaveRecordError_73A8(int) __asm__("slogin_mapSaveRecordError");
@@ -3628,7 +3624,7 @@ int slogin_startCreateSave(void) {
     struct sNetAcct *session = slogin_session;
     session->cur.step.completion = slogin_onSaveCreated;
     session->cur.step.cleanup = 0;
-    return slogin_mapSaveRecordError_73A8(saveRec_startCreate(str_slogin, -1, 0));
+    return slogin_mapSaveRecordError_73A8(saveRec_startCreate("slogin", -1, 0));
 }
 #endif
 
@@ -3639,8 +3635,6 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_startOpenSave);
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
 extern struct sNetAcct *slogin_session;
-
-extern char str_slogin[];
 
 extern int slogin_onSaveOpened_73F0(void) __asm__("slogin_onSaveOpened");
 extern int saveRec_startOpen_73F0(char *, int, int) __asm__("saveRec_startOpen");
@@ -3655,7 +3649,7 @@ int slogin_startOpenSave(void) {
     struct sNetAcct *session = slogin_session;
     session->cur.step.completion = slogin_onSaveOpened_73F0;
     session->cur.step.cleanup = 0;
-    return slogin_mapSaveRecordError_73F0(saveRec_startOpen_73F0(str_slogin, -1, 0));
+    return slogin_mapSaveRecordError_73F0(saveRec_startOpen_73F0("slogin", -1, 0));
 }
 #endif
 
@@ -3666,8 +3660,6 @@ INCLUDE_ASM("seg/seg_2F41F8", slogin_startDeleteSave);
 /* slogin_session: the network account session (0x14C bytes, slogin_createSession). cur / saved are the current and the saved
    phase (mode + handler slots); handler slots hold untyped code addresses (callers cast them). */
 extern struct sNetAcct *slogin_session;
-
-extern char str_slogin[];
 
 extern int saveRec_startDelete(char *, int, int);
 extern int slogin_mapSaveRecordError_7438(int) __asm__("slogin_mapSaveRecordError");
@@ -3681,7 +3673,7 @@ int slogin_startDeleteSave(void) {
     struct sNetAcct *session = slogin_session;
     session->cur.step.completion = 0;
     session->cur.step.cleanup = 0;
-    return slogin_mapSaveRecordError_7438(saveRec_startDelete(str_slogin, -1, 0));
+    return slogin_mapSaveRecordError_7438(saveRec_startDelete("slogin", -1, 0));
 }
 #endif
 
@@ -4744,9 +4736,7 @@ typedef struct { iconFVECTOR v; } sIconLight1;
 extern sIconLight3 D_00497320; /* light directions */
 extern sIconLight3 D_00497350; /* light colours */
 extern sIconLight1 D_00497380; /* ambient */
-extern char str_PS2D_b[] __attribute__((aligned(8))); /* "PS2D" (.sdata) */
 extern char str_EA_Login[];         /* "EA Login" */
-extern char str_view_ico[];         /* "view.ico" */
 extern void mcReq_asciiToSjis(char *src, unsigned short *dst);
 extern int saveRec_setSaveDescription(sMcSaveParam *);
 
@@ -4779,7 +4769,7 @@ int slogin_buildSaveDescription(void *port) {
     if (port == 0) err = 7;
     if (err == 0) {
         f8258_memset(&saveDesc.icon, 0, sizeof(saveDesc.icon));
-        __builtin_memcpy(saveDesc.icon.Head, str_PS2D_b, 5);
+        __builtin_memcpy(saveDesc.icon.Head, "PS2D", 5);
         mcReq_asciiToSjis(str_EA_Login, saveDesc.icon.TitleName);
         saveDesc.icon.OffsLF = 16;
         saveDesc.icon.TransRate = 0x60;
@@ -4787,9 +4777,9 @@ int slogin_buildSaveDescription(void *port) {
         __builtin_memcpy(saveDesc.icon.LightDir, &lightdir, sizeof(lightdir));
         __builtin_memcpy(saveDesc.icon.LightColor, &lightcol, sizeof(lightcol));
         __builtin_memcpy(saveDesc.icon.Ambient, &ambient, sizeof(ambient));
-        __builtin_memcpy(saveDesc.icon.FnameView, str_view_ico, 9);
-        __builtin_memcpy(saveDesc.icon.FnameCopy, str_view_ico, 9);
-        __builtin_memcpy(saveDesc.icon.FnameDel, str_view_ico, 9);
+        __builtin_memcpy(saveDesc.icon.FnameView, "view.ico", 9);
+        __builtin_memcpy(saveDesc.icon.FnameCopy, "view.ico", 9);
+        __builtin_memcpy(saveDesc.icon.FnameDel, "view.ico", 9);
         saveDesc.port = port;
         saveDesc.id = 10606;
         saveDesc.recordSize = 34;
@@ -6596,8 +6586,6 @@ extern struct sMcReq *mcReq_current;
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
 extern struct sMcDrv *mcReq_driver;
 
-extern char str_view_ico_b[];   /* "view.ico" */
-extern char str_icon_sys_b[];   /* "icon.sys" */
 extern void fA8F8_86F0(int) __asm__("mcReq_setError");
 extern char *fA8F8_A7A0(char *, sMcSaveParam *, char *) __asm__("mcReq_buildSearchPattern");
 
@@ -6743,8 +6731,7 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
     case 17:
         if (callResult == 0) {
             mcReq_current->st = 6;
-            mcReq_driver->open(mcReq_current->body.dir, str_view_ico_b,
-                                                                  mcReq_current->body.slot, 515);
+            mcReq_driver->open(mcReq_current->body.dir, "view.ico", mcReq_current->body.slot, 515);
             break;
         }
         fA8F8_86F0(callResult);
@@ -6778,8 +6765,7 @@ int mcReq_stepCreate(int callResult, int *st, int *res) {
     case 9:
         if (callResult == 0) {
             mcReq_current->st = 10;
-            mcReq_driver->open(mcReq_current->body.dir, str_icon_sys_b,
-                                                                  mcReq_current->body.slot, 515);
+            mcReq_driver->open(mcReq_current->body.dir, "icon.sys", mcReq_current->body.slot, 515);
             break;
         }
         fA8F8_86F0(callResult);
@@ -6856,8 +6842,6 @@ extern struct sMcReq *mcReq_current;
 /* mcReq_driver: the memory-card driver (0x42C bytes): callbacks and per-op / per-state handler tables. */
 extern struct sMcDrv *mcReq_driver;
 
-extern char str_view_ico_b[];   /* "view.ico" */
-extern char str_icon_sys_b[];   /* "icon.sys" */
 extern void fAE50_86F0(int) __asm__("mcReq_setError");
 extern char *fAE50_A7A0(char *, sMcSaveParam *, char *) __asm__("mcReq_buildSearchPattern");
 
@@ -6912,8 +6896,7 @@ int mcReq_stepDelete(int callResult, int *st, int *res) {
             if (*res == 1) {
                 mcReq_driver->getFoundName(mcReq_current->body.dir);
                 mcReq_current->st = 19;
-                mcReq_driver->deleteFile(mcReq_current->body.dir, str_icon_sys_b,
-                                                                mcReq_current->body.slot);
+                mcReq_driver->deleteFile(mcReq_current->body.dir, "icon.sys", mcReq_current->body.slot);
                 break;
             }
             if (*res == 0) {
@@ -6934,8 +6917,7 @@ int mcReq_stepDelete(int callResult, int *st, int *res) {
             if (mcReq_getError() == 0) fAE50_86F0(callResult);
         }
         mcReq_current->st = 20;
-        mcReq_driver->deleteFile(mcReq_current->body.dir, str_view_ico_b,
-                                                        mcReq_current->body.slot);
+        mcReq_driver->deleteFile(mcReq_current->body.dir, "view.ico", mcReq_current->body.slot);
         break;
     case 20:
         if (callResult == 3) {

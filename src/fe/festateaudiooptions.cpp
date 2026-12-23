@@ -18,15 +18,6 @@
 INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_0box[];
-extern char str_1box[];
-extern char str_2box[];
-extern char str_3box[];
-extern char str_radio_big[];
-extern char str_big_mountain[];
-extern char str_request_line[];
-extern char str_edit_req[];
-extern char str_playlist[];
 
 static inline void SetText_6540(void* vw, int text)
 {
@@ -48,7 +39,7 @@ static inline void SetText_6540(void* vw, int text)
 void cFEStateAudioOptions::onWidgetCreate(cUIThing* w)
 {
     int id = w->mHashName;
-    if (id == GetHashValue32(str_0box))
+    if (id == GetHashValue32("0box"))
     {
         mpChecks[0] = (cUIIcon*)((void*)w);
         if (mRadioMode == kRADIOMODE_RADIO)
@@ -56,7 +47,7 @@ void cFEStateAudioOptions::onWidgetCreate(cUIThing* w)
         else
             SetText_6540(w, (int)mpEmptyBox);
     }
-    else if (id == GetHashValue32(str_1box))
+    else if (id == GetHashValue32("1box"))
     {
         mpChecks[2] = (cUIIcon*)((void*)w);
         if (mRadioMode == kRADIOMODE_MOUNTAIN)
@@ -64,7 +55,7 @@ void cFEStateAudioOptions::onWidgetCreate(cUIThing* w)
         else
             SetText_6540(w, (int)mpEmptyBox);
     }
-    else if (id == GetHashValue32(str_2box))
+    else if (id == GetHashValue32("2box"))
     {
         mpChecks[1] = (cUIIcon*)((void*)w);
         if (mRadioMode == kRADIOMODE_REQUESTLINE)
@@ -72,7 +63,7 @@ void cFEStateAudioOptions::onWidgetCreate(cUIThing* w)
         else
             SetText_6540(w, (int)mpEmptyBox);
     }
-    else if (id == GetHashValue32(str_2box))
+    else if (id == GetHashValue32("2box"))
     {
         mpChecks[1] = (cUIIcon*)((void*)w);
         if (mRadioMode == kRADIOMODE_REQUESTLINE)
@@ -80,7 +71,7 @@ void cFEStateAudioOptions::onWidgetCreate(cUIThing* w)
         else
             SetText_6540(w, (int)mpEmptyBox);
     }
-    else if (id == GetHashValue32(str_3box))
+    else if (id == GetHashValue32("3box"))
     {
         mpChecks[3] = (cUIIcon*)((void*)w);
         if (mRadioMode == kRADIOMODE_PLAYLIST)
@@ -88,25 +79,25 @@ void cFEStateAudioOptions::onWidgetCreate(cUIThing* w)
         else
             SetText_6540(w, (int)mpEmptyBox);
     }
-    else if (id == GetHashValue32(str_radio_big))
+    else if (id == GetHashValue32("radio big"))
     {
         w->mMiscData = 0;
     }
-    else if (id == GetHashValue32(str_big_mountain))
+    else if (id == GetHashValue32("big mountain"))
     {
         w->mMiscData = 2;
     }
-    else if (id == GetHashValue32(str_request_line))
+    else if (id == GetHashValue32("request line"))
     {
         mpRequestLineOption = (cUIText*)((void*)w);
         w->mMiscData = 1;
     }
-    else if (id == GetHashValue32(str_edit_req))
+    else if (id == GetHashValue32("edit req"))
     {
         mpEditRequestOption = (cUIText*)((void*)w);
         w->mMiscData = 4;
     }
-    else if (id == GetHashValue32(str_playlist))
+    else if (id == GetHashValue32("playlist"))
     {
         mpPlaylistOption = (cUIText*)((void*)w);
         w->mMiscData = 3;
@@ -131,16 +122,6 @@ extern "C" void cSSXAudio_SetRadioMode(void* audio, int a1);
 extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* p, cUIEngine* a1, signed char idx,
         int a3);
 extern "C" void cUIStateStack_pop(void* stack, int a1);
-extern char str_cFEStateRequestLine[];
-extern char str_helptext[];
-extern char str_kT_HELPAUDIORadioBig[];
-extern char str_kT_HELPAUDIOBMA[];
-extern char str_kT_HELPAUDIOCreateInLodge[];
-extern char str_kT_HELPAUDIOCreate[];
-extern char str_kT_HELPAUDIOCreateInCTM[];
-extern char str_kT_FEHELPCustPlayDJ[];
-extern char str_kT_FEHELPCustPlayNoDJ[];
-extern char str_kT_HELPAUDIOEditReq[];
 
 static inline int online_AOWE()
 {
@@ -204,7 +185,7 @@ void cFEStateAudioOptions::onWidgetEvent(cUIThing* w, unsigned int event)
         if (mInStore == 0 && mCreatedRequestList == 0)
             return;
         cFEStateRequestLine* popup = (cFEStateRequestLine*)cFEStateRequestLine_cFEStateRequestLine(
-                (cFEStateRequestLine*)cMemMan_alloc(sizeof(cFEStateRequestLine), str_cFEStateRequestLine, 0, 0),
+                (cFEStateRequestLine*)cMemMan_alloc(sizeof(cFEStateRequestLine), "cFEStateRequestLine", 0, 0),
                 mpEngine, mUserNum, mInStore);
         if (online_AOWE()) {
             popup->mAttrState = (popup->mAttrState & ~0x3F00) | 0x100;
@@ -225,7 +206,7 @@ void cFEStateAudioOptions::onWidgetEvent(cUIThing* w, unsigned int event)
         }
         break;
     case cUIState::kONGAINFOCUS: {
-        cUIText* text = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_helptext));
+        cUIText* text = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("helptext"));
         if (text == 0)
             return;
         bool isOnline = false;
@@ -233,44 +214,44 @@ void cFEStateAudioOptions::onWidgetEvent(cUIThing* w, unsigned int event)
         bool toggle1Enabled = false;
         switch (w->mMiscData) {
         case kRADIOMODE_RADIO:
-            setText_AOWE(text, str_kT_HELPAUDIORadioBig);
+            setText_AOWE(text, "kT_HELPAUDIORadioBig");
             break;
         case kRADIOMODE_MOUNTAIN:
-            setText_AOWE(text, str_kT_HELPAUDIOBMA);
+            setText_AOWE(text, "kT_HELPAUDIOBMA");
             break;
         case kRADIOMODE_REQUESTLINE:
             if (mCreatedRequestList == 0) {
                 toggle1Enabled = online_AOWE();
                 if (online_AOWE())
-                    setText_AOWE(text, str_kT_HELPAUDIOCreateInLodge);
+                    setText_AOWE(text, "kT_HELPAUDIOCreateInLodge");
                 else if (mInStore == 0)
-                    setText_AOWE(text, str_kT_HELPAUDIOCreateInCTM);
+                    setText_AOWE(text, "kT_HELPAUDIOCreateInCTM");
                 else
-                    setText_AOWE(text, str_kT_HELPAUDIOCreate);
+                    setText_AOWE(text, "kT_HELPAUDIOCreate");
             } else
-                setText_AOWE(text, str_kT_FEHELPCustPlayDJ);
+                setText_AOWE(text, "kT_FEHELPCustPlayDJ");
             break;
         case kRADIOMODE_PLAYLIST:
             if (mCreatedRequestList == 0) {
                 toggle2Enabled = online_AOWE();
                 if (online_AOWE())
-                    setText_AOWE(text, str_kT_HELPAUDIOCreateInLodge);
+                    setText_AOWE(text, "kT_HELPAUDIOCreateInLodge");
                 else if (mInStore == 0)
-                    setText_AOWE(text, str_kT_HELPAUDIOCreateInCTM);
+                    setText_AOWE(text, "kT_HELPAUDIOCreateInCTM");
                 else
-                    setText_AOWE(text, str_kT_HELPAUDIOCreate);
+                    setText_AOWE(text, "kT_HELPAUDIOCreate");
             } else
-                setText_AOWE(text, str_kT_FEHELPCustPlayNoDJ);
+                setText_AOWE(text, "kT_FEHELPCustPlayNoDJ");
             break;
         case cFEStateAudioOptions::kRowEditRequests:
             if (mInStore == 0 && mCreatedRequestList == 0) {
                 isOnline = online_AOWE();
                 if (online_AOWE())
-                    setText_AOWE(text, str_kT_HELPAUDIOCreateInLodge);
+                    setText_AOWE(text, "kT_HELPAUDIOCreateInLodge");
                 else
-                    setText_AOWE(text, str_kT_HELPAUDIOCreateInCTM);
+                    setText_AOWE(text, "kT_HELPAUDIOCreateInCTM");
             } else
-                setText_AOWE(text, str_kT_HELPAUDIOEditReq);
+                setText_AOWE(text, "kT_HELPAUDIOEditReq");
             break;
         }
         if (online_AOWE()) {
@@ -334,9 +315,6 @@ extern "C" int64_t cBERewardInterface_getPlayList(void* iface, int idx, int ch);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cFEStateRequestLine_generatePlayList(void* self);
 extern void* cFEStateRequestLine_vtbl[];
-extern char str_checkbox[];
-extern char str_empty_box[];
-extern char str_yell_dollar_sign[];
 
 static inline cTextureElement* Find_196B90(cUIEngine* mgr, int hash)
 {
@@ -401,15 +379,15 @@ extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* re
     self->mPlaylist = 0;
     {
         cUIEngine* mgr = self->mpEngine;
-        self->mpCheckBox = Find_196B90(mgr, GetHashValue32(str_checkbox));
+        self->mpCheckBox = Find_196B90(mgr, GetHashValue32("checkbox"));
     }
     {
         cUIEngine* mgr = self->mpEngine;
-        self->mpEmptyBox = Find_196B90(mgr, GetHashValue32(str_empty_box));
+        self->mpEmptyBox = Find_196B90(mgr, GetHashValue32("empty box"));
     }
     {
         cUIEngine* mgr = self->mpEngine;
-        self->mpDollarSign = Find_196B90(mgr, GetHashValue32(str_yell_dollar_sign));
+        self->mpDollarSign = Find_196B90(mgr, GetHashValue32("yell_dollar sign"));
     }
     self->mCharID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), self->mUserNum);
     self->mMoney = cBEEconInterface_getMoney(cBE_getInterface_Fv(cBE_getBE(), 11), self->mUserNum, self->mCharID);
@@ -471,9 +449,9 @@ cFEStateRequestLine::cFEStateRequestLine(cUIEngine* engine, signed char userNum,
     mpPreviewButtonText = 0;
     mpPreviewButtonIcon = 0;
     mPlaylist = 0;
-    mpCheckBox = Find_196B90(mpEngine, GetHashValue32(str_checkbox));
-    mpEmptyBox = Find_196B90(mpEngine, GetHashValue32(str_empty_box));
-    mpDollarSign = Find_196B90(mpEngine, GetHashValue32(str_yell_dollar_sign));
+    mpCheckBox = Find_196B90(mpEngine, GetHashValue32("checkbox"));
+    mpEmptyBox = Find_196B90(mpEngine, GetHashValue32("empty box"));
+    mpDollarSign = Find_196B90(mpEngine, GetHashValue32("yell_dollar sign"));
     mCharID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
     mMoney = cBEEconInterface_getMoney(cBE_getInterface_Fv(cBE_getBE(), 11), mUserNum, mCharID);
     void* ifc = cBE_getInterface_Fv(cBE_getBE(), 13);
@@ -513,9 +491,6 @@ extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int ha
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cUIMenu_setScrollableMenu(void* self, int a1);
 extern "C" void* cUIStateStack_findState(void* self, int id);
-extern char str_hud[];
-extern char str_16radio[];
-extern char str_143radio_pda[];
 
 
 /**
@@ -526,11 +501,11 @@ extern char str_143radio_pda[];
  */
 void cFEStateRequestLine::onCreateScreen()
 {
-    char* name = str_16radio;
+    char* name = "16radio";
     if ((void*)SSXApp->Game != 0) {
-        name = str_143radio_pda;
+        name = "143radio_pda";
         void* list = (char*)&mpEngine->mStateStack;
-        cUIState* obj = (cUIState*)((char*)cUIStateStack_findState(list, GetHashValue32(str_hud)));
+        cUIState* obj = (cUIState*)((char*)cUIStateStack_findState(list, GetHashValue32("hud")));
         if (((char*)obj) != 0) {
             obj->handleEvent(3, 0);
         }
@@ -550,7 +525,6 @@ INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_onDestroyScreen);
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIStateStack_findState(void* self, int id);
-extern char str_hud[];
 
 /**
  * Destroys the request-line screen, first telling the in-game HUD to come back (4) when a game is running.
@@ -558,7 +532,7 @@ extern char str_hud[];
 void cFEStateRequestLine::onDestroyScreen()
 {
     if ((int)SSXApp->Game != 0) {
-        cUIState* obj = (cUIState*)cUIStateStack_findState(&mpEngine->mStateStack, GetHashValue32(str_hud));
+        cUIState* obj = (cUIState*)cUIStateStack_findState(&mpEngine->mStateStack, GetHashValue32("hud"));
         if (((void*)obj) != 0) {
             obj->handleEvent(4, 0);
         }

@@ -14,7 +14,6 @@
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self);
-extern const char str_MCManager[];
 extern void* cMCOverlayManager_instance;
 
 //99.53%
@@ -30,7 +29,7 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_getManager__Fv);
 void* cMCOverlayManager_getManager()
 {
     if (cMCOverlayManager_instance == 0) {
-        void* mem = cMemMan_alloc(1868, str_MCManager, 0, 0);
+        void* mem = cMemMan_alloc(1868, "MCManager", 0, 0);
         cMCOverlayManager_instance = cMCOverlayManager_cMCOverlayManager((cMCOverlayManager*)mem);
     }
     return cMCOverlayManager_instance;
@@ -356,7 +355,6 @@ extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
 extern "C" void* strcpy1(void* dst, void* src);
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern char str_pct_spct_d_b[];
-extern char str_kT_OVGameOptions[];
 
 
 /**
@@ -384,9 +382,9 @@ void cMCOverlayManager::GetTitleString(int n, char* dst)
 #if RETAIL_VTABLES
         sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, loc);
         void* thisp = vthis(loc, vt[4]);
-        strcpy1(dst, vt[4].fn(thisp, GetHashValue32(str_kT_OVGameOptions)));
+        strcpy1(dst, vt[4].fn(thisp, GetHashValue32("kT_OVGameOptions")));
 #else
-        strcpy1(dst, loc->getStringByHash(GetHashValue32(str_kT_OVGameOptions)));
+        strcpy1(dst, loc->getStringByHash(GetHashValue32("kT_OVGameOptions")));
 #endif /* RETAIL_VTABLES */
         break;
     }
@@ -411,9 +409,7 @@ extern "C" void* strcpy1(void* dst, void* src);
 extern "C" void cMCOverlayManager_GetTitleString(cMCOverlayManager* self, int n, char* dst);
 extern "C" void* cBENewPlayerInterface_getPlayerName(void* iface, int id);
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
-extern char str_kT_OVGameOptions[];
 extern char str_SSX_3_pct_s[];
-extern char str_kT_MEMFileNameReplay[];
 
 
 
@@ -442,9 +438,9 @@ void cMCOverlayManager::setTitleString(int n)
 #if RETAIL_VTABLES
         sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, loc);
         void* thisp = vthis(loc, vt[4]);
-        sprintf1_v(title, fmt, vt[4].fn(thisp, GetHashValue32(str_kT_MEMFileNameReplay)));
+        sprintf1_v(title, fmt, vt[4].fn(thisp, GetHashValue32("kT_MEMFileNameReplay")));
 #else
-        sprintf1_v(title, fmt, loc->getStringByHash(GetHashValue32(str_kT_MEMFileNameReplay)));
+        sprintf1_v(title, fmt, loc->getStringByHash(GetHashValue32("kT_MEMFileNameReplay")));
 #endif /* RETAIL_VTABLES */
         sprintf1_v(out, title, n);
         break;
@@ -460,9 +456,9 @@ void cMCOverlayManager::setTitleString(int n)
 #if RETAIL_VTABLES
         sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, loc);
         void* thisp = vthis(loc, vt[4]);
-        strcpy1(title, vt[4].fn(thisp, GetHashValue32(str_kT_OVGameOptions)));
+        strcpy1(title, vt[4].fn(thisp, GetHashValue32("kT_OVGameOptions")));
 #else
-        strcpy1(title, loc->getStringByHash(GetHashValue32(str_kT_OVGameOptions)));
+        strcpy1(title, loc->getStringByHash(GetHashValue32("kT_OVGameOptions")));
 #endif /* RETAIL_VTABLES */
         sprintf1_v(out, fmt, title);
         break;
@@ -3284,9 +3280,6 @@ extern "C" void* strcpy1(void* dst, void* src);
 extern "C" int strlen1(void* s);
 extern "C" void cMCOverlayManager_getDeviceNumberString(cMCOverlayManager* self, void* dst, int n);
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
-extern char str_kT_MEMOVNotDetectedPS2_b[];
-extern char str_kT_MEMOVNotFormattedPS2_b[];
-extern char str_kT_MEMMemDevicePS2[];
 
 struct sLocVEntry_241710 {
     short delta;
@@ -3328,19 +3321,19 @@ void cMCOverlayManager::GetDeviceDisplayString(int idx, char* dst)
         if (mpMemCard->IsInvalid(idx) || mpMemCard->IsDamaged(idx) || mpMemCard->IsWrongDevice1(idx))
         {
             getDeviceNumberString(buf, idx);
-            sprintf1_v(dst, Loc_241710(str_kT_MEMOVNotDetectedPS2_b), buf);
+            sprintf1_v(dst, Loc_241710("kT_MEMOVNotDetectedPS2"), buf);
         }
         else if (!mpMemCard->IsFormatted1(idx))
         {
             getDeviceNumberString(buf, idx);
-            sprintf1_v(dst, Loc_241710(str_kT_MEMOVNotFormattedPS2_b), buf);
+            sprintf1_v(dst, Loc_241710("kT_MEMOVNotFormattedPS2"), buf);
         }
         else if (mpMemCard->IsEncodingCorrect(idx))
         {
             getDeviceNumberString(buf, idx);
             char* name = ((char*)&((&mDevices[0]))[idx].szName[0]);
             if (strlen1(name) == 0)
-                sprintf1_v(dst, Loc_241710(str_kT_MEMMemDevicePS2), buf);
+                sprintf1_v(dst, Loc_241710("kT_MEMMemDevicePS2"), buf);
             else
                 strcpy1(dst, name);
         }
@@ -3348,7 +3341,7 @@ void cMCOverlayManager::GetDeviceDisplayString(int idx, char* dst)
     else
     {
         getDeviceNumberString(buf, idx);
-        sprintf1_v(dst, Loc_241710(str_kT_MEMOVNotDetectedPS2_b), buf);
+        sprintf1_v(dst, Loc_241710("kT_MEMOVNotDetectedPS2"), buf);
     }
 }
 #endif
@@ -3628,12 +3621,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cMCOverlayManager_getDeviceNumberString(cMCOverlayManager* self, void* dst, int n);
 extern "C" void* strcpy1(void* dst, void* src);
 extern char str_empty_t[];
-extern char str_kT_MEMFECheckingCardPS2_b[];
-extern char str_kT_MEMOVNotDetectedPS2_b[];
-extern char str_kT_MEMFormattingPS2_b[];
-extern char str_kT_MEMOVSaveSavingPS2NGC_b[];
-extern char str_kT_MEMOVLoadingPS2NGC[];
-extern char str_kT_MEMDeletingPS2_b[];
 
 struct sVEntry_00241E18 {
     short delta;
@@ -3678,24 +3665,24 @@ void cMCOverlayManager::GetMessage(void* out)
     case kMCOverlay_Save: case kMCOverlay_PreSaveFile: case kMCOverlay_Load:
     case kMCOverlay_InitCardsCheck: case kMCOverlay_InitCardsCheckDone: case kMCOverlay_InitFileCheck:
     case kMCOverlay_InitFileCheckDone: case kMCOverlay_InitFileCheckWait: case kMCOverlay_InitFileCheckDevice:
-        SetText_00241E18(out, str_kT_MEMFECheckingCardPS2_b, num);
+        SetText_00241E18(out, "kT_MEMFECheckingCardPS2", num);
         break;
     case kMCOverlay_NoCardsError:
         getDeviceNumberString(num2, mSelectedDevice);
-        SetText_00241E18(out, str_kT_MEMOVNotDetectedPS2_b, num2);
+        SetText_00241E18(out, "kT_MEMOVNotDetectedPS2", num2);
         break;
     case kMCOverlay_FormatConfirm: case kMCOverlay_FormatProgress:
     case kMCOverlay_InitFormatConfirm: case kMCOverlay_InitFormatProgress:
-        SetText_00241E18(out, str_kT_MEMFormattingPS2_b, num);
+        SetText_00241E18(out, "kT_MEMFormattingPS2", num);
         break;
     case kMCOverlay_CreateFile: case kMCOverlay_SaveFile: case kMCOverlay_SaveProgress: case kMCOverlay_SaveClosing:
-        SetText_00241E18(out, str_kT_MEMOVSaveSavingPS2NGC_b, num);
+        SetText_00241E18(out, "kT_MEMOVSaveSavingPS2NGC", num);
         break;
     case kMCOverlay_LoadStart: case kMCOverlay_LoadProgress: case kMCOverlay_LoadClosing: case kMCOverlay_LoadDoneWait:
-        SetText_00241E18(out, str_kT_MEMOVLoadingPS2NGC, num);
+        SetText_00241E18(out, "kT_MEMOVLoadingPS2NGC", num);
         break;
     case kMCOverlay_DeleteProgress: case kMCOverlay_DeleteDoneWait: case kMCOverlay_InitDeleteProgress:
-        strcpy1(out, Loc_00241E18(str_kT_MEMDeletingPS2_b));
+        strcpy1(out, Loc_00241E18("kT_MEMDeletingPS2"));
         break;
     case kMCOverlay_FileExists:
         break;

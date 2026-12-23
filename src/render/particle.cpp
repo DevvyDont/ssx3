@@ -39,8 +39,6 @@ INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_Allocate);
 // PORT: operator_new__FUi is the game's tagged allocator (size, tag, flags, d); bound by asm label
 // as operator new[] so the array new-expressions below match.
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_DynEmitterData_Positions[];
-extern char str_DynEmitterData_Velocities[];
 
 // t4Vector with an empty default constructor (as On Tour's t4Vector()): the array new-expressions below keep their
 // construction loop.
@@ -58,9 +56,9 @@ void cBaseClass_DynamicEmitter::Allocate()
 {
     // each destination's address is taken before its allocation, as in retail
     t4Vector** positions = &m_positions;
-    *positions = new (str_DynEmitterData_Positions, 0, 0) t4VectorElem[m_numSubEmitters];
+    *positions = new ("DynEmitterData Positions", 0, 0) t4VectorElem[m_numSubEmitters];
     t4Vector** velocities = &m_velocities;
-    *velocities = new (str_DynEmitterData_Velocities, 0, 0) t4VectorElem[m_numSubEmitters];
+    *velocities = new ("DynEmitterData Velocities", 0, 0) t4VectorElem[m_numSubEmitters];
 }
 #endif
 
@@ -447,7 +445,6 @@ cDynamicColourEmitter::~cDynamicColourEmitter()
 INCLUDE_ASM("render/particle", cDynamicColourEmitter_Allocate);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_DynEmitterData_Colours[];
 
 
 /**
@@ -459,7 +456,7 @@ void cDynamicColourEmitter::Allocate()
 {
     tPackedRGBA** pc = (tPackedRGBA**)(&m_colours);
     cBaseClass_DynamicEmitter::Allocate();
-    *pc = new (str_DynEmitterData_Colours, 0, 0) tPackedRGBA[m_numSubEmitters];
+    *pc = new ("DynEmitterData Colours", 0, 0) tPackedRGBA[m_numSubEmitters];
 }
 #endif
 
@@ -1465,28 +1462,6 @@ struct sBzUV4_2B78 { sBzV2_2B78 p[4][4]; };
 struct sBzUV6_2B78 { sBzV2_2B78 p[6][6]; };
 struct sBzUV8_2B78 { sBzV2_2B78 p[8][8]; };
 
-extern char str_4x4CacheRecord[];
-extern char str_6x6CacheRecord[];
-extern char str_8x8CacheRecord[];
-extern char str_4x4FreeList[];
-extern char str_6x6FreeList[];
-extern char str_8x8FreeList[];
-extern char str_4x4PosCache[];
-extern char str_6x6PosCache[];
-extern char str_8x8PosCache[];
-extern char str_4x4UVCache[];
-extern char str_6x6UVCache[];
-extern char str_8x8UVCache[];
-extern char str_4x4LMUVCache[];
-extern char str_6x6LMUVCache[];
-extern char str_8x8LMUVCache[];
-extern char str_4x4NrmCache[];
-extern char str_6x6NrmCache[];
-extern char str_8x8NrmCache[];
-extern char str_4x4FreeNrmList[];
-extern char str_6x6FreeNrmList[];
-extern char str_8x8FreeNrmList[];
-
 /**
  * Sets up the Bezier patch cache: allocates the record, free-list, position and UV caches for the 4x4, 6x6 and 8x8
  * patch orders and builds their cubic basis tables.
@@ -1518,9 +1493,9 @@ void cBezierCache::allocateCaches(int count4x4, int count6x6, int count8x8, int 
     mCacheSize[0] = count4x4;
     mCacheSize[1] = count6x6;
     mCacheSize[2] = count8x8;
-    m4x4CacheRecord = new (str_4x4CacheRecord, 0, 0) sBezierCacheRecord[count4x4];
-    m6x6CacheRecord = new (str_6x6CacheRecord, 0, 0) sBezierCacheRecord[count6x6];
-    m8x8CacheRecord = new (str_8x8CacheRecord, 0, 0) sBezierCacheRecord[count8x8];
+    m4x4CacheRecord = new ("4x4CacheRecord", 0, 0) sBezierCacheRecord[count4x4];
+    m6x6CacheRecord = new ("6x6CacheRecord", 0, 0) sBezierCacheRecord[count6x6];
+    m8x8CacheRecord = new ("8x8CacheRecord", 0, 0) sBezierCacheRecord[count8x8];
     mCacheRecord[0] = m4x4CacheRecord;
     mCacheRecord[1] = m6x6CacheRecord;
     mCacheRecord[2] = m8x8CacheRecord;
@@ -1528,9 +1503,9 @@ void cBezierCache::allocateCaches(int count4x4, int count6x6, int count8x8, int 
     MEM_fill(m6x6CacheRecord, 0, count6x6 * sizeof(sBezierCacheRecord));
     MEM_fill(m8x8CacheRecord, 0, count8x8 * sizeof(sBezierCacheRecord));
 
-    mFreeListBuffer[0] = new (str_4x4FreeList, 0, 0) int[count4x4];
-    mFreeListBuffer[1] = new (str_6x6FreeList, 0, 0) int[count6x6];
-    mFreeListBuffer[2] = new (str_8x8FreeList, 0, 0) int[count8x8];
+    mFreeListBuffer[0] = new ("4x4FreeList", 0, 0) int[count4x4];
+    mFreeListBuffer[1] = new ("6x6FreeList", 0, 0) int[count6x6];
+    mFreeListBuffer[2] = new ("8x8FreeList", 0, 0) int[count8x8];
     mFreeList[0] = mFreeListBuffer[0];
     mFreeList[1] = mFreeListBuffer[1];
     mFreeList[2] = mFreeListBuffer[2];
@@ -1546,39 +1521,39 @@ void cBezierCache::allocateCaches(int count4x4, int count6x6, int count8x8, int 
 
     {
         t3Vector*& cacheSlot = mPosCache[0];
-        cacheSlot = (t3Vector*)new (str_4x4PosCache, 0, 0) sBzPts4_2B78[count4x4];
+        cacheSlot = (t3Vector*)new ("4x4PosCache", 0, 0) sBzPts4_2B78[count4x4];
     }
     {
         t3Vector*& cacheSlot = mPosCache[1];
-        cacheSlot = (t3Vector*)new (str_6x6PosCache, 0, 0) sBzPts6_2B78[count6x6];
+        cacheSlot = (t3Vector*)new ("6x6PosCache", 0, 0) sBzPts6_2B78[count6x6];
     }
     {
         t3Vector*& cacheSlot = mPosCache[2];
-        cacheSlot = (t3Vector*)new (str_8x8PosCache, 0, 0) sBzPts8_2B78[count8x8];
+        cacheSlot = (t3Vector*)new ("8x8PosCache", 0, 0) sBzPts8_2B78[count8x8];
     }
     {
         t2Vector*& cacheSlot = mUVCache[0];
-        cacheSlot = (t2Vector*)new (str_4x4UVCache, 0, 0) sBzUV4_2B78[count4x4];
+        cacheSlot = (t2Vector*)new ("4x4UVCache", 0, 0) sBzUV4_2B78[count4x4];
     }
     {
         t2Vector*& cacheSlot = mUVCache[1];
-        cacheSlot = (t2Vector*)new (str_6x6UVCache, 0, 0) sBzUV6_2B78[count6x6];
+        cacheSlot = (t2Vector*)new ("6x6UVCache", 0, 0) sBzUV6_2B78[count6x6];
     }
     {
         t2Vector*& cacheSlot = mUVCache[2];
-        cacheSlot = (t2Vector*)new (str_8x8UVCache, 0, 0) sBzUV8_2B78[count8x8];
+        cacheSlot = (t2Vector*)new ("8x8UVCache", 0, 0) sBzUV8_2B78[count8x8];
     }
     {
         t2Vector*& cacheSlot = mLMUVCache[0];
-        cacheSlot = (t2Vector*)new (str_4x4LMUVCache, 0, 0) sBzUV4_2B78[count4x4];
+        cacheSlot = (t2Vector*)new ("4x4LMUVCache", 0, 0) sBzUV4_2B78[count4x4];
     }
     {
         t2Vector*& cacheSlot = mLMUVCache[1];
-        cacheSlot = (t2Vector*)new (str_6x6LMUVCache, 0, 0) sBzUV6_2B78[count6x6];
+        cacheSlot = (t2Vector*)new ("6x6LMUVCache", 0, 0) sBzUV6_2B78[count6x6];
     }
     {
         t2Vector*& cacheSlot = mLMUVCache[2];
-        cacheSlot = (t2Vector*)new (str_8x8LMUVCache, 0, 0) sBzUV8_2B78[count8x8];
+        cacheSlot = (t2Vector*)new ("8x8LMUVCache", 0, 0) sBzUV8_2B78[count8x8];
     }
 
     for (i = 0; i < 4; i++) {
@@ -1627,24 +1602,24 @@ void cBezierCache::allocateCaches(int count4x4, int count6x6, int count8x8, int 
     if (nn4 > 0)
         {
         t3Vector*& cacheSlot = mNrmCache[0];
-        cacheSlot = (t3Vector*)new (str_4x4NrmCache, 0, 0) sBzPts4_2B78[nn4];
+        cacheSlot = (t3Vector*)new ("4x4NrmCache", 0, 0) sBzPts4_2B78[nn4];
     }
     if (nn6 > 0)
         {
         t3Vector*& cacheSlot = mNrmCache[1];
-        cacheSlot = (t3Vector*)new (str_6x6NrmCache, 0, 0) sBzPts6_2B78[nn6];
+        cacheSlot = (t3Vector*)new ("6x6NrmCache", 0, 0) sBzPts6_2B78[nn6];
     }
     if (nn8 > 0)
         {
         t3Vector*& cacheSlot = mNrmCache[2];
-        cacheSlot = (t3Vector*)new (str_8x8NrmCache, 0, 0) sBzPts8_2B78[nn8];
+        cacheSlot = (t3Vector*)new ("8x8NrmCache", 0, 0) sBzPts8_2B78[nn8];
     }
     if (nn4 > 0)
-        mFreeNrmListBuffer[0] = new (str_4x4FreeNrmList, 0, 0) int[nn4];
+        mFreeNrmListBuffer[0] = new ("4x4FreeNrmList", 0, 0) int[nn4];
     if (nn6 > 0)
-        mFreeNrmListBuffer[1] = new (str_6x6FreeNrmList, 0, 0) int[nn6];
+        mFreeNrmListBuffer[1] = new ("6x6FreeNrmList", 0, 0) int[nn6];
     if (nn8 > 0)
-        mFreeNrmListBuffer[2] = new (str_8x8FreeNrmList, 0, 0) int[nn8];
+        mFreeNrmListBuffer[2] = new ("8x8FreeNrmList", 0, 0) int[nn8];
     mFreeNrmList[0] = mFreeNrmListBuffer[0];
     mFreeNrmList[1] = mFreeNrmListBuffer[1];
     mFreeNrmList[2] = mFreeNrmListBuffer[2];
@@ -2651,7 +2626,6 @@ void cDetailSystem::update()
 INCLUDE_ASM("render/particle", cGraphicsMan_construct);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_PS2GraphicsMan[];
 extern "C" void* cPS2GraphicsMan_cPS2GraphicsMan(void* self);
 
 /**
@@ -2663,7 +2637,7 @@ extern "C" void* cPS2GraphicsMan_cPS2GraphicsMan(void* self);
  */
 extern "C" void* cGraphicsMan_construct(void)
 {
-    return cPS2GraphicsMan_cPS2GraphicsMan(cMemMan_alloc(30176, str_PS2GraphicsMan, 0, 0));
+    return cPS2GraphicsMan_cPS2GraphicsMan(cMemMan_alloc(30176, "PS2GraphicsMan", 0, 0));
 }
 #endif
 
@@ -4935,7 +4909,6 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_CreateGridMesh);
 
 
 
-extern const char str_cPS2GridMesh[];
 // PORT: EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
@@ -4953,7 +4926,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
  */
 cGridMesh* cPS2GraphicsMan::CreateGridMesh(int width, int height, int flags)
 {
-    cGridMesh* gridMesh = new (str_cPS2GridMesh, flags, 0) cPS2GridMesh(width, height, this, flags);
+    cGridMesh* gridMesh = new ("cPS2GridMesh", flags, 0) cPS2GridMesh(width, height, this, flags);
     if (flags & 0x40000000) {
         if (gridMesh == 0) {
             return 0;
@@ -6468,7 +6441,6 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetNewTextureData);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-extern char str_unpack[];
 void* operator_new_D0B0(unsigned int, char*, unsigned int, int) __asm__("operator_new__FUi");
 extern "C" int MEM_move(void* dst, void* src, int n);
 extern "C" unsigned int unpack(void* src, void* dst);
@@ -6544,7 +6516,7 @@ void cPS2GraphicsMan::SetNewTextureData(int textureId, const SHAPE* objp, int co
     if (ob[16] == kREFPACK_TYPE && ob[17] == kREFPACK_MAGIC) {
         unsigned int size = (ob[18] << 16 | ob[19] << 8 | ob[20]) + 0x10;
         allocated = 1;
-        unpackedCopy = (char*)operator_new_D0B0(size, str_unpack, 0x80000100, 0);
+        unpackedCopy = (char*)operator_new_D0B0(size, "unpack", 0x80000100, 0);
         MEM_move(unpackedCopy, obj, 0x10);
         char* payload = unpackedCopy + 0x10;
         unpack(afterHeader, payload);
@@ -9664,7 +9636,6 @@ INCLUDE_ASM("render/particle", cPS2GridMesh_cPS2GridMesh);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_GridMeshMem[];
 extern "C" int cPS2GridMesh_splitIntoBatches(void* self, int rows, int pitch);
 extern "C" void func_00386128(void* self, int rows, int pitch, char* dst, char* src);
 
@@ -9698,7 +9669,7 @@ cPS2GridMesh::cPS2GridMesh(int w, int gridHeight, cPS2GraphicsMan* graphicsMan, 
     m_iWidth = w;
     m_iHeight = gridHeight;
     int size = cPS2GridMesh_splitIntoBatches(this, rows, pitch);
-    char* buf = (char*)operator_new_tag(size * 2 + (m_iNumStrip << 5), str_GridMeshMem, allocFlags, 0);
+    char* buf = (char*)operator_new_tag(size * 2 + (m_iNumStrip << 5), "GridMeshMem", allocFlags, 0);
     m_pMem = buf;
     if (buf == 0) {
         mbOK = 0;
@@ -10424,7 +10395,6 @@ extern "C" int cGraphicsMan_GetTextureID(void* self, const char* name);
 extern "C" int strncmp(const char* a, const char* b, int n);
 extern "C" void cGraphicsMan_AddBlendedMatrix(void* gfx, void* m);
 extern "C" int areBlendedMatricesEqual(void* m, void* slot, int a, int b, int c);
-extern char str_alph[];
 
 struct sKey_66F0 {
     int v;
@@ -10516,7 +10486,7 @@ void cPS2GraphicsMan::ResolveCharModel(tMdfModelHeader* baseInModel, char* base,
             bones[i].alpha = (int)(*(float*)(nameRecord + 0x14) * 128.0f);
         else
             bones[i].alpha = 0;
-        if (strncmp(nameRecord, str_alph, 4) == 0 || (nameRecord[0] == 'e' && nameRecord[1] == 'a'))
+        if (strncmp(nameRecord, "alph", 4) == 0 || (nameRecord[0] == 'e' && nameRecord[1] == 'a'))
             bones[i].flags |= 0x8000;
         int env = 0;
         if (secondName[0] != 0) {

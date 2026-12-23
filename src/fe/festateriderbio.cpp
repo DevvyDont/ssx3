@@ -36,7 +36,6 @@ extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, i
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
 extern "C" int cBERewardInterface_getNumOwnedCheatChars(void* self, int a1, int a2);
-extern char str_154rider_details[];
 
 
 /**
@@ -49,7 +48,7 @@ extern char str_154rider_details[];
 void cFEStateRiderDetail::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_154rider_details), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("154rider_details"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -73,11 +72,6 @@ INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onGainFocus);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char str_Option_1[];
-extern char str_Option_2[];
-extern char str_Option_3[];
-extern char str_Option_4[];
-extern char str_Option_5[];
 
 static inline void showObj_001833D0(void* self, char* name, int id)
 {
@@ -99,11 +93,11 @@ static inline void showObj_001833D0(void* self, char* name, int id)
  */
 void cFEStateRiderDetail::onGainFocus(cUIState* pPrevState)
 {
-    showObj_001833D0(this, str_Option_1, 5);
-    showObj_001833D0(this, str_Option_2, 6);
-    showObj_001833D0(this, str_Option_3, 7);
-    showObj_001833D0(this, str_Option_4, 8);
-    showObj_001833D0(this, str_Option_5, 9);
+    showObj_001833D0(this, "Option_1", 5);
+    showObj_001833D0(this, "Option_2", 6);
+    showObj_001833D0(this, "Option_3", 7);
+    showObj_001833D0(this, "Option_4", 8);
+    showObj_001833D0(this, "Option_5", 9);
     cFEState::onGainFocus(pPrevState);
 }
 #endif
@@ -114,7 +108,6 @@ INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onPreRender2D);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void DisableTextWidget(void* obj);
-extern char str_Option_2[];
 
 /**
  * Greys out "Option_2" (the cheat characters) when the character has none unlocked (+0x50 is 0).
@@ -124,7 +117,7 @@ extern char str_Option_2[];
 void cFEStateRiderDetail::onPreRender2D()
 {
     if (mbCheatCharEnable == 0) {
-        void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Option_2));
+        void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Option_2"));
         if (obj != 0) {
             DisableTextWidget(obj);
         }
@@ -177,7 +170,6 @@ extern "C" void cBENewPlayerInterface_setPlayerName(void* self, int a1, const ch
 extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* self, int a1, int a2);
 extern "C" void cFEStateCharSetup_show3DCharacter(void* self, int a1);
 extern "C" unsigned int strlen(const char* s);
-extern char str_131cheat_char[];
 
 
 static inline int Is_001835F8(int id, char* s) { return id == GetHashValue32(s); }
@@ -196,7 +188,7 @@ void cFEStateRiderDetail::onPopupEvent(cUIState* item, unsigned int msg)
 {
     cBEInterface* pi = cBE_getInterface_Fv(cBE_getBE(), 1);
     if (msg == cUIState::kONPOPUPDESTROY) {
-        if (Is_001835F8(item->mHashName, str_131cheat_char)) {
+        if (Is_001835F8(item->mHashName, "131cheat_char")) {
             int cheatCharId = ((cFEStateCheatCharSelect*)item)->mCheatCharID;
             if (((cFEStateCheatCharSelect*)item)->mDone != 0) {
                 cBEInterface* pi2 = cBE_getInterface_Fv(cBE_getBE(), 1);
@@ -237,9 +229,6 @@ extern "C" void cKeyboardPopup_setIncludeKey(void* self, int i, int v, int mode)
 extern "C" void cKeyboardPopup_setDisableShiftNumbers(void* self, int v);
 extern "C" void cUIStateStack_pushPopup(void* stack, void* state);
 extern "C" void cUIStateStack_push(void* stack, void* state);
-extern const char str_cKeyboardPopup[];
-extern const char str_cFEStateCheatCharSelect[];
-extern const char str_FEOptions[];
 
 /**
  * Handles the rider-details options: edit the name, pick a cheat character, other screens, back and options.
@@ -260,9 +249,9 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
         if (sub == 8) {
 #if RETAIL_VTABLES
             cKeyboardPopup* w = (cKeyboardPopup*)cKeyboardPopup_cKeyboardPopup(
-                cMemMan_alloc(1092, str_cKeyboardPopup, 0x100, 0), mpEngine, ((char*)this), 0, 0xF);
+                cMemMan_alloc(1092, "cKeyboardPopup", 0x100, 0), mpEngine, ((char*)this), 0, 0xF);
 #else
-            cKeyboardPopup* w = new (str_cKeyboardPopup, 0x100, 0) cKeyboardPopup(mpEngine, this, 0, 0xF);
+            cKeyboardPopup* w = new ("cKeyboardPopup", 0x100, 0) cKeyboardPopup(mpEngine, this, 0, 0xF);
 #endif /* RETAIL_VTABLES */
             w->miCurrentKey = 55;
             cKeyboardPopup_setMaxCharacters(w, 8);
@@ -288,10 +277,10 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
             if (cBERewardInterface_getNumOwnedCheatChars(cBE_getInterface_Fv(cBE_getBE(), 13), mUserNum, cid) > 0) {
 #if RETAIL_VTABLES
                 cFEStateCheatCharSelect* w = (cFEStateCheatCharSelect*)cFEStateCheatCharSelect_cFEStateCheatCharSelect(
-                    cMemMan_alloc(484, str_cFEStateCheatCharSelect, 0, 0), mpEngine, ((char*)this),
+                    cMemMan_alloc(484, "cFEStateCheatCharSelect", 0, 0), mpEngine, ((char*)this),
                     mUserNum, cid);
 #else
-                cFEStateCheatCharSelect* w = new (str_cFEStateCheatCharSelect, 0, 0)
+                cFEStateCheatCharSelect* w = new ("cFEStateCheatCharSelect", 0, 0)
                     cFEStateCheatCharSelect(mpEngine, this, mUserNum, cid);
 #endif /* RETAIL_VTABLES */
                 w->mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, mUserNum);
@@ -319,9 +308,10 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
     }
     case cUIState::kONOPTION: {
 #if RETAIL_VTABLES
-        cUIState* w = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, str_FEOptions, 0x100, 0), mpEngine, 1);
+        cUIState* w = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, "FEOptions", 0x100, 0), mpEngine,
+                                                                  1);
 #else
-        cUIState* w = new (str_FEOptions, 0x100, 0) cFEStateOptions(mpEngine, 1);
+        cUIState* w = new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
 #endif /* RETAIL_VTABLES */
         w->mAttrState = (w->mAttrState & ~0x3F00) | 0x100; // tAttrState mMode (bits 8-13) = 1
         cUIStateStack_pushSpecial(&mpEngine->mStateStack, w, 0, 0);
@@ -364,10 +354,6 @@ INCLUDE_ASM("fe/festateriderbio", cFEStateUberTrick_activateMainMenu);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char str_hilite_right[];
-extern char str_hilite_left[];
-extern char str_helptext_choose[];
-extern char str_helptext_custom[];
 
 /**
  * Switches the uber-trick screen's highlight and help text to the category menu.
@@ -378,19 +364,19 @@ extern char str_helptext_custom[];
  */
 void cFEStateUberTrick::activateMainMenu()
 {
-    cUIThing* hiliteRight = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_hilite_right));
+    cUIThing* hiliteRight = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("hilite right"));
     if (hiliteRight != 0) {
         hiliteRight->setVisible(0);
     }
-    cUIThing* hiliteLeft = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_hilite_left));
+    cUIThing* hiliteLeft = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("hilite left"));
     if (hiliteLeft != 0) {
         hiliteLeft->setVisible(1);
     }
-    cUIThing* helpChoose = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_helptext_choose));
+    cUIThing* helpChoose = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("helptext_choose"));
     if (helpChoose != 0) {
         helpChoose->setVisible(1);
     }
-    cUIThing* helpCustom = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_helptext_custom));
+    cUIThing* helpCustom = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("helptext_custom"));
     if (helpCustom != 0) {
         helpCustom->setVisible(0);
     }
@@ -402,10 +388,6 @@ INCLUDE_ASM("fe/festateriderbio", cFEStateUberTrick_activateTrickMenu);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char str_hilite_right[];
-extern char str_hilite_left[];
-extern char str_helptext_choose[];
-extern char str_helptext_custom[];
 
 /**
  * Switches the uber-trick screen's highlight and help text to the trick menu.
@@ -416,19 +398,19 @@ extern char str_helptext_custom[];
  */
 void cFEStateUberTrick::activateTrickMenu()
 {
-    cUIThing* hiliteRight = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_hilite_right));
+    cUIThing* hiliteRight = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("hilite right"));
     if (hiliteRight != 0) {
         hiliteRight->setVisible(1);
     }
-    cUIThing* hiliteLeft = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_hilite_left));
+    cUIThing* hiliteLeft = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("hilite left"));
     if (hiliteLeft != 0) {
         hiliteLeft->setVisible(0);
     }
-    cUIThing* helpChoose = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_helptext_choose));
+    cUIThing* helpChoose = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("helptext_choose"));
     if (helpChoose != 0) {
         helpChoose->setVisible(0);
     }
-    cUIThing* helpCustom = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_helptext_custom));
+    cUIThing* helpCustom = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("helptext_custom"));
     if (helpCustom != 0) {
         helpCustom->setVisible(1);
     }

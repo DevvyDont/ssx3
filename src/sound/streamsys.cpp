@@ -18,7 +18,6 @@ extern "C" int SNDSTRM_create(void* desc, int n, int m, void* mem, int size);
 extern "C" int SNDSTRM_overhead(int n, int m);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern const char str_Stream[];
 
 static inline int curVol_99D8(cSndPlayOpts* p) { return p->mBaseVol[p->mInst]; }
 
@@ -53,7 +52,7 @@ cStreamInstance::cStreamInstance(cSndPlayOpts* p, int heap, int extra)
         p->mCurrent[p->mInst].vol = MAX_99D8(MIN_99D8(p->mBaseVol[p->mInst], 127), 0);
     }
     int n = SNDSTRM_overhead(8, 300) + extra;
-    mBuffer = new (str_Stream, heap, 0) char[n];
+    mBuffer = new ("Stream", heap, 0) char[n];
     mExternalBuffer = 0;
     mHandle = SNDSTRM_create(&p->mCurrent[p->mInst], 8, 300, mBuffer, n);
 }
@@ -667,7 +666,6 @@ INCLUDE_ASM("sound/streamsys", cStreamSys_cStreamSys);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern const char str_StreamArray[];
 
 /**
  * Constructs the stream system part of the audio system and allocates its stream table.
@@ -683,7 +681,7 @@ cStreamSys::cStreamSys(int maxBanks, int count, int audioMode)
     : cSoundSys(audioMode), cBankManager(maxBanks, audioMode)
 {
     mNumStreams = count;
-    mStreamInstance = new (str_StreamArray, 0, 0) cStreamInstance*[count];
+    mStreamInstance = new ("StreamArray", 0, 0) cStreamInstance*[count];
     for (int i = 0; i < mNumStreams; i++)
         mStreamInstance[i] = 0;
 }
@@ -715,7 +713,6 @@ cStreamSys::~cStreamSys()
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_CreateInstance);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern char str_StreamBuffer[];
 
 /**
  * Creates stream instance @p idx: allocates 132 bytes ("StreamBuffer") and constructs it from the current play-option
@@ -728,7 +725,7 @@ extern char str_StreamBuffer[];
 void cStreamSys::STREAM_CreateInstance(int idx, int heap, int extra)
 {
     cStreamInstance** slot = (cStreamInstance**)((idx << 2) + (int)mStreamInstance);
-    void* mem = cMemMan_alloc(132, str_StreamBuffer, heap, 0);
+    void* mem = cMemMan_alloc(132, "StreamBuffer", heap, 0);
 #if RETAIL_VTABLES
     *slot = __15cStreamInstanceP12cSndPlayOptsii((cStreamInstance*)mem, (cSndPlayOpts*)static_cast<cBankMonitor*>(this),
                                             heap, extra);
@@ -742,7 +739,6 @@ void cStreamSys::STREAM_CreateInstance(int idx, int heap, int extra)
 INCLUDE_ASM("sound/streamsys", cStreamSys_STREAM_CreateInstance1);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern char str_StreamBuffer[];
 extern "C" cStreamInstance* cStreamInstance_cStreamInstance1(cStreamInstance* self, cSndPlayOpts* p, char* mem,
                                                             int size, int n, int m);
 
@@ -760,7 +756,7 @@ extern "C" cStreamInstance* cStreamInstance_cStreamInstance1(cStreamInstance* se
 void cStreamSys::STREAM_CreateInstance1(int idx, int heap, char* mem, int size, int n, int maxChunks)
 {
     cStreamInstance** slot = (cStreamInstance**)((idx << 2) + (int)mStreamInstance);
-    void* obj = cMemMan_alloc(132, str_StreamBuffer, heap, 0);
+    void* obj = cMemMan_alloc(132, "StreamBuffer", heap, 0);
     *slot = ((cStreamInstance*)obj)->cStreamInstance1((cSndPlayOpts*)static_cast<cBankMonitor*>(this),
                                              mem, size, n, maxChunks);
 }

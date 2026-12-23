@@ -10,6 +10,4 @@ void* cCrowdAnim2D_cCrowdAnim2D(void* memory, void* param_1);
 int cCrowdRender2D_purge(int* param_1);
 void operator_delete(int* param_1);
 
-extern const char str_cCrowdAnim2D[];
-
 #endif /* CROWDRENDER2D_H */

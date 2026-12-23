@@ -33,7 +33,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_08sel_char[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cSimpleCamera_setupCamWithPosAndTarget(void* cam, t4Vector* a, t4Vector* b);
@@ -50,7 +49,7 @@ extern "C" void cFERider_setVisible(void* self, int a1);
 void cFEStateCharSelect::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_08sel_char), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("08sel_char"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -144,7 +143,6 @@ extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, i
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
 extern "C" void cFEStateCharSelect_updateCharacter3DPos(cFEStateCharSelect* self);
 extern signed char cFEStateCharSelect_characterOrder[];
-extern char str_Menu[];
 
 /**
  * Gives the character-select screen the focus: selects the player's character in "Menu" and shows the rider.
@@ -161,7 +159,7 @@ void cFEStateCharSelect::onGainFocus(cUIState* pPrevState)
     int id = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
     for (; i < 10; i++) {
         if (cFEStateCharSelect_characterOrder[i] == id) {
-            void* menu = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Menu));
+            void* menu = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Menu"));
             if (menu != 0)
                 cUIMenu_setSelectedByIndex(menu, i);
             break;
@@ -290,11 +288,6 @@ void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_set
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void* cBECharacterInterface_getShortNameByCharacter(void* self, int player, int index);
 extern signed char cFEStateCharSelect_characterOrder[];
-extern char str_names_menu[];
-extern char str_titlesel_character[];
-extern char str_titlesel_character_multi[];
-extern char str_kT_TITLEPlayer1SelectCharacter[];
-extern char str_kT_TITLEPlayer2SelectCharacter[];
 struct sCharKey_1620 { char c[2]; };
 extern sCharKey_1620 str_0[];
 
@@ -310,25 +303,25 @@ extern sCharKey_1620 str_0[];
 void cFEStateCharSelect::onWidgetCreate(cUIThing* pWidget)
 {
     int hashName = pWidget->mHashName;
-    if (hashName == GetHashValue32(str_names_menu)) {
+    if (hashName == GetHashValue32("names menu")) {
         pWidget->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
         pWidget->mAttr.mWrap = true;   // tAttrThing: mOrientation off, mWrap on
         return;
     }
     cBE_getInterface_Fv(cBE_getBE(), 0);
-    if (hashName == GetHashValue32(str_titlesel_character)
+    if (hashName == GetHashValue32("titlesel_character")
         && cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
         pWidget->setVisible(0);
         return;
     }
-    if (hashName == GetHashValue32(str_titlesel_character_multi)) {
+    if (hashName == GetHashValue32("titlesel_character_multi")) {
         if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
             switch (mUserNum) {
             case 0:
-                cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32(str_kT_TITLEPlayer1SelectCharacter));
+                cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32("kT_TITLEPlayer1SelectCharacter"));
                 break;
             case 1:
-                cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32(str_kT_TITLEPlayer2SelectCharacter));
+                cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32("kT_TITLEPlayer2SelectCharacter"));
                 break;
             }
             return;
@@ -368,8 +361,6 @@ extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* iface, int rider, in
 extern "C" void cBENewPlayerInterface_setPlayerCharID(void* iface, int rider, int id);
 extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* iface, int rider, int id);
 extern signed char cFEStateCharSelect_characterOrder[];
-extern char str_FEOptions[];
-extern char str_cFEStateProfileLoad[];
 
 static inline char* riderSlot_17E8(cFEStateCharSelect* self)
 {
@@ -455,9 +446,10 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         cBENewPlayerInterface_setPlayerCtrlID(iface, mUserNum, mCurrentCtrl);
         iface->submit();
 #if RETAIL_VTABLES
-        cUIState* st = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, str_FEOptions, 0x100, 0), (char*)mpEngine, 1);
+        cUIState* st = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, "FEOptions", 0x100, 0),
+                                                                   (char*)mpEngine, 1);
 #else
-        cUIState* st = new (str_FEOptions, 0x100, 0) cFEStateOptions(mpEngine, 1);
+        cUIState* st = new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
 #endif /* RETAIL_VTABLES */
         st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
         mpEngine->mStateStack.pushSpecial(st, 0, 0);
@@ -470,10 +462,10 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         cBENewPlayerInterface_setPlayerCtrlID(iface, mUserNum, mCurrentCtrl);
         iface->submit();
 #if RETAIL_VTABLES
-        cUIState* st = (cUIState*)cFEStateProfileLoad_cFEStateProfileLoad(cMemMan_alloc(640, str_cFEStateProfileLoad,
+        cUIState* st = (cUIState*)cFEStateProfileLoad_cFEStateProfileLoad(cMemMan_alloc(640, "cFEStateProfileLoad",
                 0x100, 0), (char*)mpEngine, 2, 1 << mCurrentCtrl);
 #else
-        cUIState* st = new (str_cFEStateProfileLoad, 0x100, 0) cFEStateProfileLoad(mpEngine, 2, 1 << mCurrentCtrl);
+        cUIState* st = new ("cFEStateProfileLoad", 0x100, 0) cFEStateProfileLoad(mpEngine, 2, 1 << mCurrentCtrl);
 #endif /* RETAIL_VTABLES */
         mpEngine->mStateStack.push(st);
         char* top = *(char**)(char*)mpEngine;
@@ -510,8 +502,6 @@ extern "C" double fptodp(float f);
 extern "C" void* memset(void* dst, int c, int n);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char str_pct_1f;
-extern char str_NumAttrOver[];
-extern char str_overall[];
 struct sStr9_181BD0 { char c[9]; };
 struct sStr4_181BD0 { char c[4]; };
 extern sStr9_181BD0 str_NumAttr0;
@@ -569,8 +559,8 @@ void cFEStateCharSelect::updateWidget(signed char rider, signed char charID)
         }
     }
     total -= total % 5;
-    char* ovr = str_overall;
-    cUIText* avg = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_NumAttrOver));
+    char* ovr = "overall";
+    cUIText* avg = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("NumAttrOver"));
     sprintf(buf, &str_pct_1f, fptodp((float)total * 0.028571429f));
     cUIText_setAsciiString(avg, buf);
     char* ob = (char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(ovr));
@@ -773,7 +763,6 @@ cFEStateCheatCharSelect::cFEStateCheatCharSelect(cUIEngine* engine, cUIState* ow
 INCLUDE_ASM("fe/festatecharselect", cFEStateCheatCharSelect_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_131cheat_char[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
@@ -783,7 +772,7 @@ extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag)
 void cFEStateCheatCharSelect::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_131cheat_char), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("131cheat_char"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -795,11 +784,6 @@ void cFEStateCheatCharSelect::onCreateScreen()
 INCLUDE_ASM("fe/festatecharselect", cFEStateCheatCharSelect_onWidgetCreate);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern char str_6pics[];
-extern char str_arrowleft[];
-extern char str_arrowright[];
-extern char str_nametext[];
-extern char str_empty_d[];
 extern char* cFEStateCheatCharSelect_picWidgetNameTable[];
 extern t3Vector gBigSize;
 extern "C" void cUIMenu_setScrollableMenu(void* w, unsigned char n);
@@ -816,26 +800,26 @@ extern "C" void cUIMenu_setScrollableMenu(void* w, unsigned char n);
 void cFEStateCheatCharSelect::onWidgetCreate(cUIThing* pWidget)
 {
     int hashName = pWidget->mHashName;
-    if (hashName == GetHashValue32(str_6pics)) {
+    if (hashName == GetHashValue32("6pics")) {
         mpMenu = (cUIMenu*)pWidget;
         pWidget->mMiscData = 0;
         mpMenu->mAttr.mOrientation = 0;
         if (mNumCharacters >= 6) cUIMenu_setScrollableMenu(mpMenu, mNumCharacters);
         return;
     }
-    if (hashName == GetHashValue32(str_arrowleft)) {
+    if (hashName == GetHashValue32("arrowleft")) {
         mpArrowPrev = pWidget;
         pWidget->setVisible(mNumCharacters >= 7);
         return;
     }
-    if (hashName == GetHashValue32(str_arrowright)) {
+    if (hashName == GetHashValue32("arrowright")) {
         mpArrowNext = pWidget;
         pWidget->setVisible(mNumCharacters >= 7);
         return;
     }
-    if (hashName == GetHashValue32(str_nametext)) {
+    if (hashName == GetHashValue32("nametext")) {
         mpNameWidget = (cUIText*)pWidget;
-        cUIText_setAsciiString((cUIText*)pWidget, str_empty_d);
+        cUIText_setAsciiString((cUIText*)pWidget, "");
         return;
     }
     int i = 0;

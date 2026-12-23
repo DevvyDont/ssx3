@@ -9,7 +9,6 @@ INCLUDE_ASM("scripter/scanimmgr", cScriptAnimBankManager_cScriptAnimBankManager)
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern const char str_tScriptAnimBankInfo[];
 
 /**
  * Constructs a script animation bank manager with a fixed number of empty bank slots.
@@ -25,7 +24,7 @@ cScriptAnimBankManager::cScriptAnimBankManager(int flags, int count, int base)
 {
     mMemFlags = flags;
     mMaxBanks = count;
-    mpBankInfo = (tScriptAnimBankInfo*)operator_new_tag(count * sizeof(tScriptAnimBankInfo), str_tScriptAnimBankInfo,
+    mpBankInfo = (tScriptAnimBankInfo*)operator_new_tag(count * sizeof(tScriptAnimBankInfo), "tScriptAnimBankInfo",
                                                         flags, 0);
     int idx = base;
     for (int i = 0; i < mMaxBanks; i++) {
@@ -64,8 +63,6 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_cAdfDataSource[];
-extern const char str_pTableAnimID[];
 
 struct sScLinkEntry {
     int id;             // 0x0
@@ -120,7 +117,7 @@ int cScriptAnimBankManager::LinkBank(int id, void* data)
         bankInfo = (sScLinkEntry*)cScriptAnimBankManager_GetEmptyBankInfo_v(this);
         bankInfo->id = id;
         bankInfo->data = data;
-        sScBank* bank = (sScBank*)new (str_cAdfDataSource, mMemFlags, 0) cAdfDataSource((tAdfArchive*)bankInfo->data);
+        sScBank* bank = (sScBank*)new ("cAdfDataSource", mMemFlags, 0) cAdfDataSource((tAdfArchive*)bankInfo->data);
         int n = bank->hdr->count;
         bankInfo->used = 0;
         for (int i = 0; i < n; i++) {
@@ -129,7 +126,7 @@ int cScriptAnimBankManager::LinkBank(int id, void* data)
             }
         }
         if (bankInfo->used != 0) {
-            bankInfo->map = (int*)operator_new_tag(bankInfo->used * 4, str_pTableAnimID, mMemFlags, 0);
+            bankInfo->map = (int*)operator_new_tag(bankInfo->used * 4, "pTableAnimID", mMemFlags, 0);
             int k = 0;
             for (int i = 0; i < n; i++) {
                 if (bank->items[i].ptr != 0) {

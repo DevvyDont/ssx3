@@ -9,7 +9,6 @@
 #include "worldpainter/regiontypes.h"
 
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_GenericStreamPause[];
 
 //99.67%
 INCLUDE_ASM("main/streampause", cStreamPause_construct__Fv);
@@ -24,7 +23,7 @@ INCLUDE_ASM("main/streampause", cStreamPause_construct__Fv);
  */
 cStreamPause* cStreamPause::construct()
 {
-    return new (str_GenericStreamPause, 0x20000000, 0) cGenericStreamPause;
+    return new ("GenericStreamPause", 0x20000000, 0) cGenericStreamPause;
 }
 #endif
 

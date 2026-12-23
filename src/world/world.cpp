@@ -16,9 +16,6 @@ INCLUDE_ASM("world/world", cWorld_cWorld);
 #ifdef SKIP_ASM
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void SphereTree_initCache(int a, int b, int c, int d);
-extern char str_cWorldCache[];
-extern char str_cWScriptCache[];
-extern char str_cWorldPainterMan_b[];
 
 /**
  * Constructs the world and makes it the current one (cWorld_m_pTheWorld).
@@ -29,9 +26,9 @@ extern char str_cWorldPainterMan_b[];
 cWorld::cWorld()
 {
     cWorld_m_pTheWorld = this;
-    m_pWorldCache = new (str_cWorldCache, 0, 0) cWorldCache;
-    m_pWScriptCache = new (str_cWScriptCache, 0, 0) cWScriptCache(this);
-    m_pWorldPainterMan = new (str_cWorldPainterMan_b, 0, 0) cWorldPainterMan;
+    m_pWorldCache = new ("cWorldCache", 0, 0) cWorldCache;
+    m_pWScriptCache = new ("cWScriptCache", 0, 0) cWScriptCache(this);
+    m_pWorldPainterMan = new ("cWorldPainterMan", 0, 0) cWorldPainterMan;
     m_pSphTrees = 0;
     m_pPolyModels = 0;
     SphereTree_initCache(10, 4, 2, 5);
@@ -191,8 +188,6 @@ extern "C" void cBXString_makeUpper(cBXString* self);
 extern "C" void* FILE_loadz(const char* name, int flags);
 extern "C" int strcmp(const void* a, const void* b);
 void cMemMan_free(void*);
-extern char str_bar_e[];
-extern char str_sdb[];
 
 
 
@@ -214,7 +209,7 @@ extern "C" int isValidMap(const char* path, int n, tWorldSectionScan* names)
 {
     tStreamDataHeader* data;
     int ret;
-    data = (tStreamDataHeader*)FILE_loadz((str_bar_e + cBXString(path) + str_sdb).Str, 0x3000000);
+    data = (tStreamDataHeader*)FILE_loadz(("|" + cBXString(path) + ".sdb").Str, 0x3000000);
     ret = data && *(unsigned short*)data->m_cCookie == tStreamDataHeader::kCookie;
     if (ret)
     {

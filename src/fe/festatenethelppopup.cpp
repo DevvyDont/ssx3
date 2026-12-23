@@ -15,7 +15,6 @@
 INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_help_popup[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
@@ -25,7 +24,7 @@ extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag)
 void cFEStateNetHelpPopup::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_help_popup), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("help_popup"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -107,19 +106,6 @@ INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_OnlineAccSetup[];
-extern char str_TopText[];
-extern char str_BottomNote[];
-extern char str_xselect[];
-extern char str_ps2triangle[];
-extern char str_ps2circle[];
-extern char str_updownarrows[];
-extern char str_leftrightarrows[];
-extern char str_ps2l1[];
-extern char str_ps2r1[];
-extern char str_actrl[];
-extern char str_ps2sel[];
-extern char str_TextOptionpct_d[];
 
 
 struct sNetHelp_1D9F38 {
@@ -150,37 +136,37 @@ static inline int IsHash_1D9F38(int id, char* s) { return id == GetHashValue32(s
 void cFEStateNetHelpPopup::onWidgetCreate(cUIThing* w)
 {
     int hashName = w->mHashName;
-    if (hashName == GetHashValue32(str_OnlineAccSetup)) {
+    if (hashName == GetHashValue32("OnlineAccSetup")) {
         mpScreenName = (cUIText*)w;
         w->mAttr.mWrap = true;
-    } else if (hashName == GetHashValue32(str_TopText)) {
+    } else if (hashName == GetHashValue32("TopText")) {
         mpDescription = (cUIText*)w;
         w->mAttr.mWrap = true;
-    } else if (hashName == GetHashValue32(str_BottomNote)) {
+    } else if (hashName == GetHashValue32("BottomNote")) {
         mpBottom = (cUIText*)w;
         w->mAttr.mWrap = true;
-    } else if (IsHash_1D9F38(w->mHashName, str_xselect)) {
+    } else if (IsHash_1D9F38(w->mHashName, "xselect")) {
         mpObject[0] = (cUIIcon*)w;
-    } else if (IsHash_1D9F38(w->mHashName, str_ps2triangle)) {
+    } else if (IsHash_1D9F38(w->mHashName, "ps2triangle")) {
         mpObject[1] = (cUIIcon*)w;
-    } else if (IsHash_1D9F38(w->mHashName, str_ps2circle)) {
+    } else if (IsHash_1D9F38(w->mHashName, "ps2circle")) {
         mpObject[2] = (cUIIcon*)w;
-    } else if (IsHash_1D9F38(w->mHashName, str_updownarrows)) {
+    } else if (IsHash_1D9F38(w->mHashName, "updownarrows")) {
         mpObject[3] = (cUIIcon*)w;
-    } else if (IsHash_1D9F38(w->mHashName, str_leftrightarrows)) {
+    } else if (IsHash_1D9F38(w->mHashName, "leftrightarrows")) {
         mpObject[4] = (cUIIcon*)w;
-    } else if (IsHash_1D9F38(w->mHashName, str_ps2l1)) {
+    } else if (IsHash_1D9F38(w->mHashName, "ps2l1")) {
         mpObject[6] = (cUIIcon*)w;
-    } else if (IsHash_1D9F38(w->mHashName, str_ps2r1)) {
+    } else if (IsHash_1D9F38(w->mHashName, "ps2r1")) {
         mpObject[5] = (cUIIcon*)w;
-    } else if (IsHash_1D9F38(w->mHashName, str_actrl)) {
+    } else if (IsHash_1D9F38(w->mHashName, "actrl")) {
         mpObject[8] = (cUIIcon*)w;
-    } else if (IsHash_1D9F38(w->mHashName, str_ps2sel)) {
+    } else if (IsHash_1D9F38(w->mHashName, "ps2sel")) {
         mpObject[7] = (cUIIcon*)w;
     } else {
         char buf[16];
         for (int i = 0; i < 7; i++) {
-            sprintf(buf, str_TextOptionpct_d, i);
+            sprintf(buf, "TextOption%d", i);
             if (hashName == GetHashValue32(buf)) {
                 mpOptions[i] = (cUIText*)w;
                 break;
@@ -198,7 +184,6 @@ void cMemMan_free(void* p);
 extern "C" int USTR_length(unsigned short* s);
 extern "C" void strcat1(unsigned short* dst, unsigned short* src);
 extern "C" void cUIText_setUnicodeStringWrap(void* text, unsigned short* str);
-extern char str_cFEStateNetHelpPopup[];
 
 
 
@@ -231,7 +216,7 @@ void cFEStateNetHelpPopup::createAndSetDescriptionString()
         i++;
     } while (i < 3);
     if (total > 0) {
-        buf = new (str_cFEStateNetHelpPopup, 0x100, 0) unsigned short[total];
+        buf = new ("cFEStateNetHelpPopup", 0x100, 0) unsigned short[total];
         buf[0] = 0;
         for (int i = 0; i < count; i++) {
             strcat1(buf, strs[i]);
@@ -247,8 +232,6 @@ void cFEStateNetHelpPopup::createAndSetDescriptionString()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_onGainTransition);
 #ifdef SKIP_ASM
-extern char str_empty_d[];
-
 /**
  * Fills the help popup on its first transition: title, body, bottom note and one row per option with its
  * button icon.
@@ -266,17 +249,17 @@ bool cFEStateNetHelpPopup::onGainTransition(int bFirstTime)
         if (muiScreenName) {
             mpScreenName->setUnicodeStringByID(muiScreenName);
         } else {
-            mpScreenName->setAsciiString(str_empty_d);
+            mpScreenName->setAsciiString("");
         }
         if (muiDescription[0]) {
             createAndSetDescriptionString();
         } else {
-            mpDescription->setAsciiString(str_empty_d);
+            mpDescription->setAsciiString("");
         }
         if (muiBottomText) {
             mpBottom->setUnicodeStringByID(muiBottomText);
         } else {
-            mpBottom->setAsciiString(str_empty_d);
+            mpBottom->setAsciiString("");
         }
         for (int j = 0; j < 9; j++) {
             mpObject[j]->setVisible(0);
@@ -291,7 +274,7 @@ bool cFEStateNetHelpPopup::onGainTransition(int bFirstTime)
                 if (muiOptions[i]) {
                     mpOptions[i]->setUnicodeStringByID(muiOptions[i]);
                 } else {
-                    mpOptions[i]->setAsciiString(str_empty_d);
+                    mpOptions[i]->setAsciiString("");
                 }
             } else {
                 mpOptions[i]->setVisible(0);

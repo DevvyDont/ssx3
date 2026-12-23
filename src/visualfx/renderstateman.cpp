@@ -934,7 +934,6 @@ INCLUDE_ASM("visualfx/renderstateman", cAirStreamerFX_cAirStreamerFX);
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern char str_cAirStreamerFX[];
 
 /**
  * Constructs an air streamer, the ribbon trail of an airborne rider; cRider is its virtual base.
@@ -946,7 +945,7 @@ extern char str_cAirStreamerFX[];
 cAirStreamerFX::cAirStreamerFX()
 {
     tAirStreamerSeg** slot = &StreamBuf;
-    *slot = new (str_cAirStreamerFX, 0, 0) tAirStreamerSeg[25];
+    *slot = new ("cAirStreamerFX", 0, 0) tAirStreamerSeg[25];
     reset();
 }
 #endif
@@ -1484,7 +1483,6 @@ INCLUDE_ASM("visualfx/renderstateman", cAIVisualEffectsMan_construct);
 #ifdef SKIP_ASM
 // PORT: EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char str_PS2AIVisualEffectsMan[];
 
 /**
  * Creates the platform's AI visual effects manager.
@@ -1495,15 +1493,13 @@ extern char str_PS2AIVisualEffectsMan[];
  */
 extern "C" void* cAIVisualEffectsMan_construct(void)
 {
-    return new (str_PS2AIVisualEffectsMan, 0, 0) cPS2AIVisualEffectsMan;
+    return new ("PS2AIVisualEffectsMan", 0, 0) cPS2AIVisualEffectsMan;
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/renderstateman", cPS2AIVisualEffectsMan_cPS2AIVisualEffectsMan);
 #ifdef SKIP_ASM
-extern char str_Avalanche[];
-
 /**
  * Constructs the PS2 AI visual effects manager with its avalanche effect.
  *
@@ -1512,7 +1508,7 @@ extern char str_Avalanche[];
  */
 cPS2AIVisualEffectsMan::cPS2AIVisualEffectsMan()
 {
-    m_Avalanche = new (str_Avalanche, 0, 0) cAvalanche;
+    m_Avalanche = new ("Avalanche", 0, 0) cAvalanche;
 }
 #endif
 
@@ -1558,8 +1554,6 @@ void cPS2AIVisualEffectsMan::render()
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cVisualEffectsMan_construct);
 #ifdef SKIP_ASM
-extern char str_PS2VisualEffectsMan[];
-
 /**
  * Creates the visual-effects manager: a cPS2VisualEffectsMan (0x48 bytes) tagged "PS2VisualEffectsMan".
  *
@@ -1569,7 +1563,7 @@ extern char str_PS2VisualEffectsMan[];
  */
 extern "C" void* cVisualEffectsMan_construct(void)
 {
-    return new (str_PS2VisualEffectsMan, 0, 0) cPS2VisualEffectsMan;
+    return new ("PS2VisualEffectsMan", 0, 0) cPS2VisualEffectsMan;
 }
 #endif
 

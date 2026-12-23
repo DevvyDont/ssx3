@@ -194,7 +194,6 @@ void* operator_new_tag_27B0(unsigned int size, const char* tag, int flags, int d
 extern "C" int get_char_27B0(unsigned char **, unsigned char *) __asm__("get_char");
 extern "C" char *strcpy(char *, const char *);
 extern char get_string_buffer[];
-extern char str_Comm_String[];
 /**
  * Reads a null-terminated string from a byte stream into a newly allocated copy.
  *
@@ -213,7 +212,7 @@ extern "C" int get_string(unsigned char **src, char **out) {
         get_string_buffer[n - 1] = curChar;
     } while (curChar != 0 && n < 1000);
     if (n == 1000) get_string_buffer[999] = 0;
-    char *copy = (char*)operator_new_tag_27B0(n, str_Comm_String, 0x100, 0);
+    char *copy = (char*)operator_new_tag_27B0(n, "Comm String", 0x100, 0);
     *out = copy;
     strcpy(copy, get_string_buffer);
     return n;
@@ -228,8 +227,6 @@ void* operator_new_tag_2868(unsigned int size, const char* tag, int flags, int d
 extern "C" void* cMemMan_alloc_2868(int, const char*, int, int) __asm__("cMemMan_alloc");
 extern "C" int get_char_2868(unsigned char **, unsigned char *) __asm__("get_char");
 extern "C" int get_uint_2868(unsigned char **, void *) __asm__("get_uint");
-extern char str_Comm_Data_Block[];
-extern char str_Comm_Data[];
 /**
  * Reads a length-prefixed byte block from a comms data stream into a new "Comm Data Block".
  *
@@ -239,13 +236,13 @@ extern char str_Comm_Data[];
  */
 extern "C" int get_data(unsigned char **src, tCommDataBlock **out) {
     unsigned int i = 0;
-    tCommDataBlock *newData = (tCommDataBlock*)cMemMan_alloc_2868(8, str_Comm_Data_Block, 0x100, 0);
+    tCommDataBlock *newData = (tCommDataBlock*)cMemMan_alloc_2868(8, "Comm Data Block", 0x100, 0);
     newData->Size = 0;
     newData->Data = 0;
     *out = newData;
     int total = get_uint_2868(src, newData);
     tCommDataBlock *reloaded = *out;
-    reloaded->Data = (char*)operator_new_tag_2868(reloaded->Size, str_Comm_Data, 0x100, 0);
+    reloaded->Data = (char*)operator_new_tag_2868(reloaded->Size, "Comm Data", 0x100, 0);
     tCommDataBlock *current = *out;
     for (i = 0; i < current->Size; i++) {
         total += get_char_2868(src, (unsigned char*)&current->Data[i]);

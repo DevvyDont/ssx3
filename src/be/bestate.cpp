@@ -15,7 +15,6 @@
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 
-extern const char str_BERace[];
 extern cBERaceState* cBERaceState_instance;
 
 //99.86%
@@ -33,7 +32,7 @@ INCLUDE_ASM("be/bestate", cBERaceState_getState__FPv);
 cBEState* cBERaceState::getState(int nextState)
 {
     if (cBERaceState_instance == 0) {
-        cBERaceState_instance = new (str_BERace, 0, 0) cBERaceState(nextState);
+        cBERaceState_instance = new ("BERace", 0, 0) cBERaceState(nextState);
     }
     return cBERaceState_instance;
 }

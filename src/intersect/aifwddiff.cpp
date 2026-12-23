@@ -18,8 +18,6 @@ INCLUDE_ASM("intersect/aifwddiff", cAIFwdDiffCache_Init);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void tAIFwdDiff_tAIFwdDiff(void* self);
-extern char str_AIFwdDiffCache[];
-extern char str_AIFwdDiffHash[];
 
 
 /**
@@ -30,7 +28,7 @@ extern char str_AIFwdDiffHash[];
  */
 void cAIFwdDiffCache::Init(int n)
 {
-    tAIFwdDiff* mem = (tAIFwdDiff*)operator_new_tag(n * sizeof(tAIFwdDiff), str_AIFwdDiffCache, 0, 0);
+    tAIFwdDiff* mem = (tAIFwdDiff*)operator_new_tag(n * sizeof(tAIFwdDiff), "AIFwdDiffCache", 0, 0);
     tAIFwdDiff* entry = mem;
     for (int k = n - 1; k != -1; k--, entry++) {
         tAIFwdDiff_tAIFwdDiff(entry);
@@ -45,8 +43,7 @@ void cAIFwdDiffCache::Init(int n)
     mCache[n - 1].mNext = (mCache);
     mHashSize = n * 2 + 13;
     mAgeQueue = mCache;
-    mPatchHash = (tAIFwdDiff**)operator_new_tag(((int)mHashSize) * 4, str_AIFwdDiffHash, 0x80000000,
-            0);
+    mPatchHash = (tAIFwdDiff**)operator_new_tag(((int)mHashSize) * 4, "AIFwdDiffHash", 0x80000000, 0);
 }
 #endif
 
@@ -630,7 +627,6 @@ INCLUDE_ASM("intersect/aifwddiff", nash_Cell_addnode);
 // PORT: cMemMan_alloc is the game's operator new(size, tag, flags, align).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void MEM_fill(void* p, int v, int n);
-extern char str_Cell[];
 
 // A new Cell (On Tour Cell::Cell()): the base clears the three node lists, then the children are cleared.
 struct tCellNew : nash_Cell {
@@ -664,7 +660,7 @@ void nash_Cell::addnode(int idx, nash_Node* item, nash_CellKey* target, const na
         cur.z = cur.z * 2 + dz;
         nash_Cell** childSlot = &cell->children[dx][dy][dz];
         if (*childSlot == 0) {
-            *childSlot = new (str_Cell, 0x20000000, 0) tCellNew;
+            *childSlot = new ("Cell", 0x20000000, 0) tCellNew;
         }
         cell = *childSlot;
     }
@@ -738,7 +734,7 @@ void nash_Cell::movenode(int type, nash_Node* item, nash_CellKey* oldkey, nash_C
     newchildkey.z = mykey->z * 2 + newcz;
     nash_Cell*& newchild = children[newcx][newcy][newcz];
     if (newchild == 0) {
-        newchild = new (str_Cell, 0x20000000, 0) tCellNew;
+        newchild = new ("Cell", 0x20000000, 0) tCellNew;
     }
     newchild->addnode(type, item, newkey, &newchildkey);
 }
@@ -799,14 +795,14 @@ void nash_Octant::addnode(int idx, nash_Node* item, nash_CellKey* cell)
     nash_Cell** pn = &rootcell;
     if (rootcell == 0) {
         rootkey = *cell;
-        nash_Cell* n = new (str_Cell, 0x20000000, 0) tCellNew;
+        nash_Cell* n = new ("Cell", 0x20000000, 0) tCellNew;
         *pn = n;
         rootcell->nodesinside[idx].prepend(item);
         return;
     }
     while (!Contains_8C20(rootkey, *cell)) {
         nash_CellKey nc = Parent_8C20(rootkey);
-        nash_Cell* n = new (str_Cell, 0x20000000, 0) tCellWrap(rootkey, rootcell, nc);
+        nash_Cell* n = new ("Cell", 0x20000000, 0) tCellWrap(rootkey, rootcell, nc);
         rootkey = nc;
         rootcell = n;
     }

@@ -737,7 +737,6 @@ cOVState_RACE_FINISHOV::~cOVState_RACE_FINISHOV()
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_RACE_FINISHOV_cOVState_RACE_FINISHOV);
 #ifdef SKIP_ASM
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-extern char str_finishov[];
 
 /**
  * Constructs the finish overlay cOVState_RACE_FINISHOV for engine @p engine and overlay id @p overlayId, sets the word
@@ -753,7 +752,7 @@ extern char str_finishov[];
 cOVState_RACE_FINISHOV::cOVState_RACE_FINISHOV(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId)
 {
     mCanContinue = 1;
-    mHashName = GetHashValue32(str_finishov);
+    mHashName = GetHashValue32("finishov");
 }
 #endif
 
@@ -775,7 +774,6 @@ cOVState_BASSSP_QUAL_FINISHOV::~cOVState_BASSSP_QUAL_FINISHOV()
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_BASSSP_QUAL_FINISHOV_cOVState_BASSSP_QUAL_FINISHOV);
 #ifdef SKIP_ASM
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-extern char str_finishov[];
 
 /**
  * Constructs the finish overlay cOVState_BASSSP_QUAL_FINISHOV for engine @p engine and overlay id @p overlayId, sets
@@ -792,7 +790,7 @@ cOVState_BASSSP_QUAL_FINISHOV::cOVState_BASSSP_QUAL_FINISHOV(cUIEngine* engine, 
     : cOVState(engine, overlayId)
 {
     mCanContinue = 1;
-    mHashName = GetHashValue32(str_finishov);
+    mHashName = GetHashValue32("finishov");
 }
 #endif
 
@@ -2029,8 +2027,6 @@ void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2V
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderFinishMessage);
 #ifdef SKIP_ASM
 extern int cGameModeMan_uiFinalScores[];
-extern char str_pct_02d_pct_02d_pct_02d_b[];
-extern char str_pct_d_j[];
 extern tARGB kFinishResultsMsgColour;
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -2102,9 +2098,9 @@ void cOVStateHUD1P::renderFinishMessage(int elems, int* rider, int x, int flag)
         if (gameMode == kGAMEMODE_RACE || gameMode == kGAMEMODE_TIMECHALLENGE) {
             int t = (int)((float)val * (1.0f / 60.0f));
             int rem = t % 3600;
-            sprintf(buf, str_pct_02d_pct_02d_pct_02d_b, t / 3600, rem / 60, rem % 60);
+            sprintf(buf, "%02d:%02d:%02d", t / 3600, rem / 60, rem % 60);
         } else {
-            sprintf(buf, str_pct_d_j, val + rider[0x7C / 4]);
+            sprintf(buf, "%d", val + rider[0x7C / 4]);
         }
         cFont* t = mpHUDFont;
         drawPos.x += size.x * 0.5f;
@@ -2130,7 +2126,6 @@ struct V2_F9B0 { float x, y; };
 struct V4_F9B0 { float x, y, z, w; };
 extern float cSinCosTable_gSinCosTable[];
 extern V4_F9B0 kGetCollectibleCountChangeColour;
-extern char str_pct_d_pct_d_b[];
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void tHUDDef_getPos(void*, void*);
@@ -2213,7 +2208,7 @@ void cOVStateHUD1P::renderCollectibles(char* obj, cRider* rider, int x, float an
         tx2->Scale.x = tx2->BaseScale.x * sc.x;
         tx2->Scale.y = tx2->BaseScale.y * sc.y;
         *(V4_F9B0*)&mpHUDFont->Color[0] = col;
-        sprintf(buf, str_pct_d_pct_d_b, cBEMissionInterface_getCurrentCollectForSection(iface, rider->getAIIndex(), id),
+        sprintf(buf, "%d/%d", cBEMissionInterface_getCurrentCollectForSection(iface, rider->getAIIndex(), id),
                 cBEMissionInterface_getTotalCollectForSection(iface, id));
         cFont_text((char*)mpHUDFont, drawPos.x, drawPos.y, buf);
         tx = (cFont*)((char*)mpHUDFont);
@@ -4147,7 +4142,6 @@ struct LV_24B8;
 extern "C" void luno_cLunoTable__cLunoTable_24B8(LV_24B8*, int) __asm__("_$_Q24luno10cLunoTable");
 extern "C" void luno_cLunoTable_operatorE_24B8(LV_24B8*, const LV_24B8*) __asm__("luno_cLunoTable_operatorE");
 extern "C" void luno_cLunoVM_execute_24B8(LV_24B8**, char**, int) __asm__("luno_cLunoVM_execute");
-extern char str_LunoVMRegister[];
 
 struct LVPair_24B8 { int a, b; };
 struct LV_24B8 {
@@ -4197,7 +4191,7 @@ extern LV_24B8 luno_gLunoNil;
 extern "C" void luno_cLunoVM_run(LV_24B8** out, char** state, LV_24B8* table, int retVar) {
     char* chunk = *state;
     int n = *(int*)(chunk + *(int*)(chunk + 4) + 8);
-    LV_24B8* arr = new (str_LunoVMRegister, 0x20000000, 0) LV_24B8[n];
+    LV_24B8* arr = new ("LunoVMRegister", 0x20000000, 0) LV_24B8[n];
     *out = arr;
     arr[0].SetTable(table);
     LV_24B8* nilVal = &luno_gLunoNil;
@@ -4227,7 +4221,6 @@ struct LV_2648;
 extern "C" void luno_cLunoTable__cLunoTable_2648(LV_2648*, int) __asm__("_$_Q24luno10cLunoTable");
 extern "C" void luno_cLunoTable_operatorE_2648(LV_2648*, const LV_2648*) __asm__("luno_cLunoTable_operatorE");
 extern "C" void luno_cLunoVM_execute_2648(LV_2648**, char**, int) __asm__("luno_cLunoVM_execute");
-extern char str_LunoVMRegister[];
 
 struct LVPair_2648 { int a, b; };
 struct LV_2648 {
@@ -4273,7 +4266,7 @@ struct LV_2648 {
 extern "C" void luno_cLunoVM_run1(LV_2648** out, char** state, LV_2648* table, LV_2648* value, int retVar) {
     char* chunk = *state;
     int n = *(int*)(chunk + *(int*)(chunk + 4) + 8);
-    LV_2648* arr = new (str_LunoVMRegister, 0x20000000, 0) LV_2648[n];
+    LV_2648* arr = new ("LunoVMRegister", 0x20000000, 0) LV_2648[n];
     *out = arr;
     arr[0].SetTable(table);
     LV_2648* regs = *out;

@@ -34,26 +34,6 @@ extern "C" void cUIText_setUnicodeString(void* text, void* p);
 // getDollarString formats a money amount (defined below).
 extern "C" const char* getDollarString(int amount);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_cFEStateRequestLine[];
-extern char str_helptext[];
-extern char str_CurrentSong[];
-extern char str_CurrentArtist[];
-extern char str_arr_down[];
-extern char str_num_songs[];
-extern char str_song_list[];
-extern char str_kT_OVRCMNSongsInList[];
-extern char str_cost_answer[];
-extern char str_you_have[];
-extern char str_you_have_answer[];
-extern char str_free_songs[];
-extern char str_btext_select[];
-extern char str_btext_preview[];
-extern char str_Menu0000[];
-extern char str_empty_d[];
-extern char str_arr_up[];
-extern char str_singer[];
-extern char str_song_by[];
-extern char str_cost[];
 extern char* cFEStateRequestLine_selectIconName;
 extern char* cFEStateRequestLine_previewIconName;
 extern char* cFEStateRequestLine_songTitleWidgetNameTable[];
@@ -87,72 +67,72 @@ static inline int countBits_6F98(tSongMask v)
 void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
 {
     int hash = w->mHashName;
-    if (hash == GetHashValue32(str_CurrentSong)) {
+    if (hash == GetHashValue32("CurrentSong")) {
         mpCurSongTitle = (cUIText*)w;
-        cUIText_setAsciiString((cUIText*)w, str_empty_d);
-    } else if (hash == GetHashValue32(str_CurrentArtist)) {
+        cUIText_setAsciiString((cUIText*)w, "");
+    } else if (hash == GetHashValue32("CurrentArtist")) {
         mpCurSongArtist = (cUIText*)w;
-        cUIText_setAsciiString((cUIText*)w, str_empty_d);
-    } else if (hash == GetHashValue32(str_helptext)) {
+        cUIText_setAsciiString((cUIText*)w, "");
+    } else if (hash == GetHashValue32("helptext")) {
         mpHelpText = (cUIText*)w;
-    } else if (hash == GetHashValue32(str_arr_up)) {
+    } else if (hash == GetHashValue32("arr_up")) {
         mpArrowUp = (cUIIcon*)w;
-    } else if (hash == GetHashValue32(str_arr_down)) {
+    } else if (hash == GetHashValue32("arr_down")) {
         mpArrowDown = (cUIIcon*)w;
-    } else if (hash == GetHashValue32(str_num_songs)) {
+    } else if (hash == GetHashValue32("num_songs")) {
         show_6F98(w, 0);
-    } else if (hash == GetHashValue32(str_song_list)) {
+    } else if (hash == GetHashValue32("song list")) {
         cFELocale* db = SSXApp->FELocale;
 #if RETAIL_VTABLES
         sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
-        unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32(str_kT_OVRCMNSongsInList));
+        unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32("kT_OVRCMNSongsInList"));
 #else
-        unsigned short* fmt = db->getStringByHash(GetHashValue32(str_kT_OVRCMNSongsInList));
+        unsigned short* fmt = db->getStringByHash(GetHashValue32("kT_OVRCMNSongsInList"));
 #endif /* RETAIL_VTABLES */
         int len = USTR_length(fmt) + 5;
-        unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, str_cFEStateRequestLine, 0x100, 0);
+        unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, "cFEStateRequestLine", 0x100, 0);
         sprintf1(buf, fmt, countBits_6F98(mPlaylist));
         mpNumSongs = (cUIText*)w;
         cUIText_setUnicodeString(w, buf);
         if (buf != 0) {
             cMemMan_free(buf);
         }
-    } else if (hash == GetHashValue32(str_singer)) {
+    } else if (hash == GetHashValue32("singer")) {
         show_6F98(w, 0);
-    } else if (hash == GetHashValue32(str_song_by)) {
+    } else if (hash == GetHashValue32("song by")) {
         mpArtist = (cUIText*)w;
         show_6F98(w, 0);
-    } else if (hash == GetHashValue32(str_cost)) {
+    } else if (hash == GetHashValue32("cost")) {
         if (mInStore == 0) {
             show_6F98(w, 0);
         }
         mpCostText = (cUIText*)w;
-    } else if (hash == GetHashValue32(str_cost_answer)) {
+    } else if (hash == GetHashValue32("cost_answer")) {
         mpCost = (cUIText*)w;
-        cUIText_setAsciiString((cUIText*)w, str_empty_d);
+        cUIText_setAsciiString((cUIText*)w, "");
         if (mInStore == 0) {
             show_6F98(w, 0);
         }
-    } else if (hash == GetHashValue32(str_you_have)) {
+    } else if (hash == GetHashValue32("you have")) {
         if (mInStore == 0) {
             show_6F98(w, 0);
         }
-    } else if (hash == GetHashValue32(str_you_have_answer)) {
+    } else if (hash == GetHashValue32("you have_answer")) {
         mpCash = (cUIText*)w;
         mpCash->setAsciiString(getDollarString(mMoney));
         if (mInStore == 0) {
             show_6F98(w, 0);
         }
-    } else if (hash == GetHashValue32(str_free_songs)) {
+    } else if (hash == GetHashValue32("free songs")) {
         if (mInStore == 0 || countBits_6F98(SONG_STORE(mOwnedSong)) >= 6) {
             show_6F98(w, 0);
         }
-    } else if (hash == GetHashValue32(str_Menu0000)) {
+    } else if (hash == GetHashValue32("Menu0000")) {
         mpRadioMenu = (cUIMenu*)w;
-    } else if (hash == GetHashValue32(str_btext_select)) {
+    } else if (hash == GetHashValue32("btext_select")) {
         mpSelectButtonText = (cUIText*)w;
         show_6F98(w, 0);
-    } else if (hash == GetHashValue32(str_btext_preview)) {
+    } else if (hash == GetHashValue32("btext_preview")) {
         mpPreviewButtonText = (cUIText*)w;
         show_6F98(w, 1);
     } else if (hash == GetHashValue32(cFEStateRequestLine_selectIconName)) {
@@ -212,7 +192,6 @@ extern "C" void cUIStateStack_pop(void* list, int a);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateAudioOptions_cFEStateAudioOptions(void* mem, void* engine, int a, int b);
 extern "C" void cUIStateStack_push(void* list, void* item);
-extern const char str_cFEStateAudioOptions[];
 
 static inline int isSet_7500(tSongMask m, int i)
 {
@@ -300,9 +279,9 @@ void cFEStateRequestLine::onWidgetEvent(cUIThing* item, unsigned int msg)
         } else {
 #if RETAIL_VTABLES
             void* nextState = cFEStateAudioOptions_cFEStateAudioOptions(
-                cMemMan_alloc(0x80, str_cFEStateAudioOptions, 0, 0), self->mpEngine, self->mUserNum, self->mInStore);
+                cMemMan_alloc(0x80, "cFEStateAudioOptions", 0, 0), self->mpEngine, self->mUserNum, self->mInStore);
 #else
-            void* nextState = new (str_cFEStateAudioOptions, 0, 0)
+            void* nextState = new ("cFEStateAudioOptions", 0, 0)
                 cFEStateAudioOptions(self->mpEngine, self->mUserNum, self->mInStore);
 #endif /* RETAIL_VTABLES */
             if (nextState != 0) {
@@ -622,9 +601,6 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void* cMusicSys_GetSongTitle(void* self, int i);
 extern "C" void* cMusicSys_GetSongArtist(void* self, int i);
-extern char str_cFEStateRequestLine[];
-extern char str_kT_16NowPlaying[];
-extern char str_kT_16Artist[];
 
 /**
  * Shows the title and artist of the song now playing on the request line.
@@ -653,12 +629,12 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
             cFELocale* db = SSXApp->FELocale;
 #if RETAIL_VTABLES
             sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
-            unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32(str_kT_16NowPlaying));
+            unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32("kT_16NowPlaying"));
 #else
-            unsigned short* fmt = db->getStringByHash(GetHashValue32(str_kT_16NowPlaying));
+            unsigned short* fmt = db->getStringByHash(GetHashValue32("kT_16NowPlaying"));
 #endif /* RETAIL_VTABLES */
             int len = USTR_length(fmt) + strlen(name) + 1;
-            unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, str_cFEStateRequestLine, 0x100, 0);
+            unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, "cFEStateRequestLine", 0x100, 0);
             // PORT: the format argument is a string pointer passed through an int parameter
             sprintf1(buf, fmt, (int)name);
             cUIText_setUnicodeString(self->mpCurSongTitle, buf);
@@ -673,12 +649,12 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
             cFELocale* db = SSXApp->FELocale;
 #if RETAIL_VTABLES
             sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
-            unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32(str_kT_16Artist));
+            unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32("kT_16Artist"));
 #else
-            unsigned short* fmt = db->getStringByHash(GetHashValue32(str_kT_16Artist));
+            unsigned short* fmt = db->getStringByHash(GetHashValue32("kT_16Artist"));
 #endif /* RETAIL_VTABLES */
             int len = USTR_length(fmt) + strlen(artist) + 1;
-            unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, str_cFEStateRequestLine, 0x100, 0);
+            unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, "cFEStateRequestLine", 0x100, 0);
             // PORT: the format argument is a string pointer passed through an int parameter
             sprintf1(buf, fmt, (int)artist);
             cUIText_setUnicodeString(self->mpCurSongArtist, buf);
@@ -704,8 +680,6 @@ void cMemMan_free(void* p);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
 extern "C" void cUIText_setUnicodeString(void* text, void* p);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_kT_OVRCMNSongsInList[];
-extern char str_disconnected_from_serverErrorString[];
 
 
 
@@ -721,11 +695,12 @@ void cFEStateRequestLine::updatePlayListCounter()
     cFELocale* db = SSXApp->FELocale;
 #if RETAIL_VTABLES
     sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
-    unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32(str_kT_OVRCMNSongsInList));
+    unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32("kT_OVRCMNSongsInList"));
 #else
-    unsigned short* fmt = db->getStringByHash(GetHashValue32(str_kT_OVRCMNSongsInList));
+    unsigned short* fmt = db->getStringByHash(GetHashValue32("kT_OVRCMNSongsInList"));
 #endif /* RETAIL_VTABLES */
-    unsigned short* buf = (unsigned short*)operator_new_tag((USTR_length(fmt) + 5) * 2, str_disconnected_from_serverErrorString, 0x100, 0);
+    unsigned short* buf = (unsigned short*)operator_new_tag((USTR_length(fmt) + 5) * 2,
+                                                            "disconnected_from_serverErrorString", 0x100, 0);
     int n = 0;
     int j;
     for (j = 0; j < kMaxSongs; j++) {
@@ -748,12 +723,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern char str_kT_HELPAudio1SongMin[];
-extern char str_kT_HELPAUDIOAddRem[];
-extern char str_kT_HELPAUDIOAvailBuy[];
-extern char str_kT_16SaveMoreCarsh[];
-extern char str_kT_FAQRADIOBA[];
-extern char str_kT_CMNHELPBuySongCTM[];
 
 
 static inline int countSel_001981F8(cFEStateRequestLine* self)
@@ -785,22 +754,22 @@ void cFEStateRequestLine::updateHelpText(int idx)
         tSongMask bit = SONG_BIT(idx);
         int only = (self->mPlaylist & ~bit) == 0;
         if (only) {
-            self->mpHelpText->setUnicodeStringByID(GetHashValue32(str_kT_HELPAudio1SongMin));
+            self->mpHelpText->setUnicodeStringByID(GetHashValue32("kT_HELPAudio1SongMin"));
         } else {
-            self->mpHelpText->setUnicodeStringByID(GetHashValue32(str_kT_HELPAUDIOAddRem));
+            self->mpHelpText->setUnicodeStringByID(GetHashValue32("kT_HELPAUDIOAddRem"));
         }
     } else if (self->mInStore != 0) {
         if (self->mMoney >= self->getSongCost(idx) || countSel_001981F8(self) < 6) {
-            self->mpHelpText->setUnicodeStringByID(GetHashValue32(str_kT_HELPAUDIOAvailBuy));
+            self->mpHelpText->setUnicodeStringByID(GetHashValue32("kT_HELPAUDIOAvailBuy"));
         } else {
-            self->mpHelpText->setUnicodeStringByID(GetHashValue32(str_kT_16SaveMoreCarsh));
+            self->mpHelpText->setUnicodeStringByID(GetHashValue32("kT_16SaveMoreCarsh"));
         }
     } else {
         cBE_getInterface_Fv(cBE_getBE(), 0);
         if (cBENewRaceInterface_newRace.cGamePath == 0) {
-            self->mpHelpText->setUnicodeStringByID(GetHashValue32(str_kT_FAQRADIOBA));
+            self->mpHelpText->setUnicodeStringByID(GetHashValue32("kT_FAQRADIOBA"));
         } else {
-            self->mpHelpText->setUnicodeStringByID(GetHashValue32(str_kT_CMNHELPBuySongCTM));
+            self->mpHelpText->setUnicodeStringByID(GetHashValue32("kT_CMNHELPBuySongCTM"));
         }
     }
 }
@@ -813,10 +782,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern char str_sp[];
-extern char str_kT_BTNRemSong[];
-extern char str_kT_BTNAddSong[];
-extern char str_kT_16BuyMusicTracks[];
 
 // cFEStateRequestLine (fe/festatebigradio.h) under its [O] member names.
 // Release-build assert: expands to an empty do { } while (0). The empty loop still leaves loop notes in the
@@ -852,7 +817,7 @@ void cFEStateRequestLine::updateButtonsText(int idx)
 {
     if (mpSelectButtonText != 0) {
         int shown = 0;
-        cUIText_setAsciiString(mpSelectButtonText, str_sp);
+        cUIText_setAsciiString(mpSelectButtonText, " ");
         mpSelectButtonText->setVisible(0);
         mpSelectButtonIcon->setVisible(0);
         int on = (mOwnedSong >> idx) & 1;
@@ -864,20 +829,19 @@ void cFEStateRequestLine::updateButtonsText(int idx)
             if (!only) {
                 if (isSet_UBT(mPlaylist, idx)) {
                     shown = 1;
-                    cUIText_setUnicodeStringByID(mpSelectButtonText, GetHashValue32(str_kT_BTNRemSong));
+                    cUIText_setUnicodeStringByID(mpSelectButtonText, GetHashValue32("kT_BTNRemSong"));
                 } else {
                     shown = 1;
-                    cUIText_setUnicodeStringByID(mpSelectButtonText, GetHashValue32(str_kT_BTNAddSong));
+                    cUIText_setUnicodeStringByID(mpSelectButtonText, GetHashValue32("kT_BTNAddSong"));
                 }
             } else if (!isSet_UBT(mPlaylist, idx)) {
                 shown = 1;
-                cUIText_setUnicodeStringByID(mpSelectButtonText, GetHashValue32(str_kT_BTNAddSong));
+                cUIText_setUnicodeStringByID(mpSelectButtonText, GetHashValue32("kT_BTNAddSong"));
             }
         } else if (mInStore != 0) {
             if (mMoney >= getSongCost(idx) || countSel_UBT(this) < 6) {
                 shown = 1;
-                cUIText_setUnicodeStringByID(mpSelectButtonText,
-                                             GetHashValue32(str_kT_16BuyMusicTracks));
+                cUIText_setUnicodeStringByID(mpSelectButtonText, GetHashValue32("kT_16BuyMusicTracks"));
             }
         }
         if (shown) {
@@ -957,10 +921,6 @@ extern "C" const char* getDollarString(int amount);
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern char str_kT_OVRCMNSongBy[];
-extern char str_kT_OVRCMNFree[];
-extern char str_disconnected_from_serverErrorString[];
-extern char str_empty_d[];
 
 /**
  * Shows the highlighted song's artist line and its price.
@@ -978,13 +938,14 @@ void cFEStateRequestLine::updateHilightedSongInfo(int idx)
         cFELocale* db = SSXApp->FELocale;
 #if RETAIL_VTABLES
         sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
-        unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32(str_kT_OVRCMNSongBy));
+        unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32("kT_OVRCMNSongBy"));
 #else
-        unsigned short* fmt = db->getStringByHash(GetHashValue32(str_kT_OVRCMNSongBy));
+        unsigned short* fmt = db->getStringByHash(GetHashValue32("kT_OVRCMNSongBy"));
 #endif /* RETAIL_VTABLES */
         char* name = (char*)self->getSongArtist(idx);
         int len = USTR_length(fmt) + strlen(name) + 1;
-        unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, str_disconnected_from_serverErrorString, 0x100, 0);
+        unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, "disconnected_from_serverErrorString", 0x100,
+                                                                0);
         // PORT: the format argument is a string pointer passed through an int parameter
         sprintf1(buf, fmt, (int)name);
         self->mpArtist->setVisible(1);
@@ -998,7 +959,7 @@ void cFEStateRequestLine::updateHilightedSongInfo(int idx)
     }
     tSongMask mask = self->mOwnedSong;
     if ((int)((mask >> idx) & 1)) {
-        self->mpCost->setAsciiString(str_empty_d);
+        self->mpCost->setAsciiString("");
         self->mpCostText->setVisible(0);
         return;
     }
@@ -1007,7 +968,7 @@ void cFEStateRequestLine::updateHilightedSongInfo(int idx)
         n += (int)((SONG_STORE(mask) >> j) & 1);
     }
     if (n < 6) {
-        self->mpCost->setUnicodeStringByID(GetHashValue32(str_kT_OVRCMNFree));
+        self->mpCost->setUnicodeStringByID(GetHashValue32("kT_OVRCMNFree"));
         if (self->mInStore) {
             self->mpCostText->setVisible(1);
         }
@@ -1066,7 +1027,6 @@ extern "C" void* cFEStateRequestLine_getSongTitle(cFEStateRequestLine* self, int
 extern "C" void cBuyPopupInfo_initBuySong(cBuyPopupInfo* self, void* a1, int a2, int a3);
 extern "C" void cBuyPopupInfo_initBuySongByCredit(cBuyPopupInfo* self, void* song, int credit);
 extern "C" void cUIStateStack_pushPopup(void* stack, void* state);
-extern char str_cUIStateBuyPopup[];
 
 /**
  * Opens the buy popup (cUIStateBuyPopup) for a song.
@@ -1080,9 +1040,9 @@ void cFEStateRequestLine::showBuyPopup(int idx)
 {
 #if RETAIL_VTABLES
     cUIStateBuyPopup* popup = (cUIStateBuyPopup*)cUIStateBuyPopup_cUIStateBuyPopup(
-        cMemMan_alloc(0x70, str_cUIStateBuyPopup, 0, 0), mpEngine, this, mUserNum);
+        cMemMan_alloc(0x70, "cUIStateBuyPopup", 0, 0), mpEngine, this, mUserNum);
 #else
-    cUIStateBuyPopup* popup = new (str_cUIStateBuyPopup, 0, 0) cUIStateBuyPopup(mpEngine, this, mUserNum);
+    cUIStateBuyPopup* popup = new ("cUIStateBuyPopup", 0, 0) cUIStateBuyPopup(mpEngine, this, mUserNum);
 #endif /* RETAIL_VTABLES */
     int n = 0;
     for (int i = 0; i < kMaxSongs; i++) {
@@ -1160,7 +1120,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" int strlen(const char* s);
 extern char getDollarString_FinalString[];
-extern char str_pct_d_b[];
 
 struct sOptions_8AF0 {
     unsigned int pad0 : 22;
@@ -1217,7 +1176,7 @@ extern "C" const char* getDollarString(int amount)
         amount = -amount;
     }
     char valueStr[32];
-    sprintf(valueStr, str_pct_d_b, amount);
+    sprintf(valueStr, "%d", amount);
     char len = strlen(valueStr);
     char i;
     for (i = 0; i != len; i++) {

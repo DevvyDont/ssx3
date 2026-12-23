@@ -73,7 +73,6 @@ INCLUDE_ASM("object/debouncenode", cDebounceNode_loseFocus);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cDeadNode_cDeadNode(void* self, void* parent);
-extern const char str_DeadNode_b[];
 
 /**
  * Removes a debounce node when its object loses focus, unless its countdown is negative.
@@ -86,7 +85,7 @@ void cDebounceNode::loseFocus()
         if (Type == 0) {
             void* parent = Instance;
             delete this;
-            cDeadNode_cDeadNode(cMemMan_alloc(0x1C, str_DeadNode_b, 0x20000000, 0), parent);
+            cDeadNode_cDeadNode(cMemMan_alloc(0x1C, "DeadNode", 0x20000000, 0), parent);
         } else {
             delete this;
         }
@@ -114,7 +113,6 @@ INCLUDE_ASM("object/debouncenode", cDebounceNode_expire);
 #ifdef SKIP_ASM
 int cInstanceNode_runExpireScript(void* self) __asm__("cInstanceNode_runExpireScript__FPv");
 extern "C" void* cRestoreNode_cRestoreNode(void* self, void* parent);
-extern const char str_RestoreNode_b[];
 
 /**
  * Ends a debounce node and replaces it according to its expire mode.
@@ -135,11 +133,11 @@ void cDebounceNode::expire(int check)
         if (mode == cDebounceNode::kExpire_Dead) {
             void* parent = Instance;
             delete this;
-            cDeadNode_cDeadNode(cMemMan_alloc(0x1C, str_DeadNode_b, 0x20000000, 0), parent);
+            cDeadNode_cDeadNode(cMemMan_alloc(0x1C, "DeadNode", 0x20000000, 0), parent);
         } else if (mode == cDebounceNode::kExpire_Restore) {
             void* parent = Instance;
             delete this;
-            cRestoreNode_cRestoreNode(cMemMan_alloc(0x1C, str_RestoreNode_b, 0x20000000, 0), parent);
+            cRestoreNode_cRestoreNode(cMemMan_alloc(0x1C, "RestoreNode", 0x20000000, 0), parent);
         } else {
             delete this;
         }
@@ -1101,8 +1099,6 @@ void* operator new[](unsigned int size, const char* tag, unsigned int flags, int
 extern "C" cWorld* cObjectInterface_getWorld();
 extern "C" void cAnimFrame_setAnimRecord(void* self, void* src);
 extern "C" void MEM_fill(void* p, int v, int n);
-extern char str_AnimMats[];
-extern char str_CrowdAnimMesh[];
 
 struct sDbPad_43A8 {
     char data[0x40];
@@ -1212,7 +1208,7 @@ extern "C" void tCrowdBlock3d_buildAnimation_impl(sDbOwner_43A8* self)
     self->def = animModel->m_Model;
     self->period = self->def->m_fAnimTime;
     sDbPad_43A8*& buf = self->buf;
-    buf = new (str_AnimMats, 0x20000000, 0) sDbPad_43A8[self->def->m_iNumMeshes];
+    buf = new ("AnimMats", 0x20000000, 0) sDbPad_43A8[self->def->m_iNumMeshes];
     tMeshHeirarchyRecord* entry = self->def->m_MeshHeirarchy;
     self->nActive = 0;
     for (i = 0; i < self->def->m_iNumMeshes; i++, entry++) {
@@ -1221,7 +1217,7 @@ extern "C" void tCrowdBlock3d_buildAnimation_impl(sDbOwner_43A8* self)
     }
     if (self->nActive != 0) {
         cMeshAnimFrame*& meshes = self->meshes;
-        meshes = new (str_CrowdAnimMesh, 0x20000000, 0) cMeshAnimFrame[self->nActive];
+        meshes = new ("CrowdAnimMesh", 0x20000000, 0) cMeshAnimFrame[self->nActive];
     } else {
         self->meshes = 0;
     }

@@ -34,23 +34,6 @@ INCLUDE_ASM("seg/seg_1F1548", cPS2VisualEffectsMan_cPS2VisualEffectsMan);
 #ifdef SKIP_ASM
 // EA's placement form of operator new (bx/memman: the tagged cMemMan allocation).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char str_RenderToggles[];
-extern char str_VisualEffectsTest[];
-extern char str_LightGlow[];
-extern char str_DepthFog[];
-extern char str_HeightFog[];
-extern char str_DetailSystem[];
-extern char str_ScreenTint[];
-extern char str_SnowSurface[];
-extern char str_BoardTrail[];
-extern char str_PowerUpFXToggles[];
-extern char str_SnowfallToggles[];
-extern char str_SplashToggles[];
-extern char str_PathArrow[];
-extern char str_Plants_b[];
-extern char str_Shadow_c[];
-extern char str_Flags_b[];
-extern char str_Tube[];
 
 /**
  * Constructs the platform visual-effects manager: the base manager plus its 17 effect-control objects.
@@ -62,23 +45,23 @@ extern char str_Tube[];
  */
 cPS2VisualEffectsMan::cPS2VisualEffectsMan()
 {
-    m_RenderToggles = new (str_RenderToggles, 0, 0) cRenderToggles;
-    m_VisualEffectsTest = new (str_VisualEffectsTest, 0, 0) cVisualEffectsTest;
-    m_LightGlow = new (str_LightGlow, 0, 0) cLightGlow;
-    m_Plants = new (str_Plants_b, 0, 0) cPlants;
-    m_DepthFog = new (str_DepthFog, 0, 0) cDepthFog;
-    m_HeightFog = new (str_HeightFog, 0, 0) cHeightFog;
-    m_DetailSystem = new (str_DetailSystem, 0, 0) cDetailSystem;
-    m_ScreenTint = new (str_ScreenTint, 0, 0) cScreenTint;
-    m_Shadow = new (str_Shadow_c, 0, 0) cShadow;
-    m_SnowSurface = new (str_SnowSurface, 0, 0) cSnowSurface;
-    m_BoardTrail = new (str_BoardTrail, 0, 0) cBoardTrail;
-    m_Flags = new (str_Flags_b, 0, 0) cFlags;
-    m_PowerUpFXToggles = new (str_PowerUpFXToggles, 0, 0) cPowerUpFXToggles;
-    m_SnowfallToggles = new (str_SnowfallToggles, 0, 0) cSnowfallToggles;
-    m_SplashToggles = new (str_SplashToggles, 0, 0) cSplashToggles;
-    m_Tube = new (str_Tube, 0, 0) cTube;
-    m_PathArrow = new (str_PathArrow, 0, 0) cPathArrow;
+    m_RenderToggles = new ("RenderToggles", 0, 0) cRenderToggles;
+    m_VisualEffectsTest = new ("VisualEffectsTest", 0, 0) cVisualEffectsTest;
+    m_LightGlow = new ("LightGlow", 0, 0) cLightGlow;
+    m_Plants = new ("Plants", 0, 0) cPlants;
+    m_DepthFog = new ("DepthFog", 0, 0) cDepthFog;
+    m_HeightFog = new ("HeightFog", 0, 0) cHeightFog;
+    m_DetailSystem = new ("DetailSystem", 0, 0) cDetailSystem;
+    m_ScreenTint = new ("ScreenTint", 0, 0) cScreenTint;
+    m_Shadow = new ("Shadow", 0, 0) cShadow;
+    m_SnowSurface = new ("SnowSurface", 0, 0) cSnowSurface;
+    m_BoardTrail = new ("BoardTrail", 0, 0) cBoardTrail;
+    m_Flags = new ("Flags", 0, 0) cFlags;
+    m_PowerUpFXToggles = new ("PowerUpFXToggles", 0, 0) cPowerUpFXToggles;
+    m_SnowfallToggles = new ("SnowfallToggles", 0, 0) cSnowfallToggles;
+    m_SplashToggles = new ("SplashToggles", 0, 0) cSplashToggles;
+    m_Tube = new ("Tube", 0, 0) cTube;
+    m_PathArrow = new ("PathArrow", 0, 0) cPathArrow;
 }
 #endif
 
@@ -496,7 +479,6 @@ extern "C" void cAttachedEmitterFX_fillEmitterTypes0To9();
 extern "C" void cAttachedEmitterFX_fillEmitterTypes10To19();
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 extern "C" void* operator_new__FUi_17D0(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_AttachedEmitterTypeData[];
 extern char* cAttachedEmitterFX_mEmitterDataArray;  /* the 20 attached-emitter type records (0x110 bytes each) */
 
 /**
@@ -507,7 +489,7 @@ extern char* cAttachedEmitterFX_mEmitterDataArray;  /* the 20 attached-emitter t
  * set up.
  */
 extern "C" void cAttachedEmitterFX_loadEmitterTypes(void) {
-    cAttachedEmitterFX_mEmitterDataArray = (char*)operator_new__FUi_17D0(5440, str_AttachedEmitterTypeData, 0, 0);
+    cAttachedEmitterFX_mEmitterDataArray = (char*)operator_new__FUi_17D0(5440, "AttachedEmitterTypeData", 0, 0);
     cAttachedEmitterFX_fillEmitterTypes0To9();
     cAttachedEmitterFX_fillEmitterTypes10To19();
 }
@@ -1124,7 +1106,6 @@ void cAttachedEmitterFX::render()
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_createEmitter);
 #ifdef SKIP_ASM
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char str_cAttachedDynamicEmitter[];
 extern char* cAttachedEmitterFX_mEmitterDataArray;  /* the 20 attached-emitter type records (0x110 bytes each) */
 
 /**
@@ -1145,7 +1126,7 @@ int cAttachedEmitterFX::createEmitter(int typeIndex, int boneIndex)
     int i;
     for (i = 0; i < 10; i++, slot++) {
         if (*slot == 0) {
-            cAttachedDynamicEmitter* n = new (str_cAttachedDynamicEmitter, 0, 0) cAttachedDynamicEmitter;
+            cAttachedDynamicEmitter* n = new ("cAttachedDynamicEmitter", 0, 0) cAttachedDynamicEmitter;
             char* typeData = cAttachedEmitterFX_mEmitterDataArray + typeIndex * 272;
             *slot = n;
             ((cAttachedDynamicEmitter*)*slot)->mBoneIndex = boneIndex;
@@ -1249,29 +1230,6 @@ void cAttachedEmitterFX::enableEmitter(int emitterIndex)
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_lookUpBones);
 #ifdef SKIP_ASM
 extern "C" int cAnimModel_getBoneSkelIndex(void*, int, const char*);
-extern char str_shinleft_b[];
-extern char str_footleft_b[];
-extern char str_shinright_b[];
-extern char str_footright_b[];
-extern char str_thighleft_b[];
-extern char str_thighright_b[];
-extern char str_lowerspine[];
-extern char str_middlespine[];
-extern char str_upperspine[];
-extern char str_clavicleleft[];
-extern char str_handright_b[];
-extern char str_bicepleft[];
-extern char str_biceptwistleft[];
-extern char str_forearmleft_b[];
-extern char str_handleft_b[];
-extern char str_clavicleright[];
-extern char str_bicepright[];
-extern char str_biceptwistright[];
-extern char str_forearmright_b[];
-extern char str_hips_b[];
-extern char str_neck[];
-extern char str_head_b[];
-extern char str_board_childg_b[];
 
 
 /**
@@ -1284,32 +1242,32 @@ extern char str_board_childg_b[];
  */
 void cAttachedEmitterFX::lookUpBones()
 {
-    mBoneIndices[0] = cAnimModel_getBoneSkelIndex(mModel, 0, str_head_b);
-    mBoneIndices[1] = cAnimModel_getBoneSkelIndex(mModel, 0, str_neck);
-    mBoneIndices[2] = cAnimModel_getBoneSkelIndex(mModel, 0, str_upperspine);
-    mBoneIndices[3] = cAnimModel_getBoneSkelIndex(mModel, 0, str_middlespine);
-    mBoneIndices[4] = cAnimModel_getBoneSkelIndex(mModel, 0, str_lowerspine);
-    mBoneIndices[5] = cAnimModel_getBoneSkelIndex(mModel, 0, str_hips_b);
-    mBoneIndices[6] = cAnimModel_getBoneSkelIndex(mModel, 0, str_clavicleleft);
-    mBoneIndices[7] = cAnimModel_getBoneSkelIndex(mModel, 0, str_bicepleft);
-    mBoneIndices[8] = cAnimModel_getBoneSkelIndex(mModel, 0, str_biceptwistleft);
-    mBoneIndices[9] = cAnimModel_getBoneSkelIndex(mModel, 0, str_forearmleft_b);
-    mBoneIndices[10] = cAnimModel_getBoneSkelIndex(mModel, 0, str_handleft_b);
-    mBoneIndices[11] = cAnimModel_getBoneSkelIndex(mModel, 0, str_clavicleright);
-    mBoneIndices[12] = cAnimModel_getBoneSkelIndex(mModel, 0, str_bicepright);
-    mBoneIndices[13] = cAnimModel_getBoneSkelIndex(mModel, 0, str_biceptwistright);
-    mBoneIndices[14] = cAnimModel_getBoneSkelIndex(mModel, 0, str_forearmright_b);
-    mBoneIndices[15] = cAnimModel_getBoneSkelIndex(mModel, 0, str_handright_b);
-    mBoneIndices[16] = cAnimModel_getBoneSkelIndex(mModel, 0, str_thighleft_b);
-    mBoneIndices[17] = cAnimModel_getBoneSkelIndex(mModel, 0, str_shinleft_b);
-    mBoneIndices[18] = cAnimModel_getBoneSkelIndex(mModel, 0, str_footleft_b);
-    mBoneIndices[19] = cAnimModel_getBoneSkelIndex(mModel, 0, str_thighright_b);
-    mBoneIndices[20] = cAnimModel_getBoneSkelIndex(mModel, 0, str_shinright_b);
-    mBoneIndices[21] = cAnimModel_getBoneSkelIndex(mModel, 0, str_footright_b);
-    mBoneIndices[22] = cAnimModel_getBoneSkelIndex(mModel, 1, str_board_childg_b);
-    mBoneIndices[23] = cAnimModel_getBoneSkelIndex(mModel, 1, str_board_childg_b);
-    mBoneIndices[24] = cAnimModel_getBoneSkelIndex(mModel, 1, str_board_childg_b);
-    mBoneIndices[25] = cAnimModel_getBoneSkelIndex(mModel, 1, str_board_childg_b);
+    mBoneIndices[0] = cAnimModel_getBoneSkelIndex(mModel, 0, "head");
+    mBoneIndices[1] = cAnimModel_getBoneSkelIndex(mModel, 0, "neck");
+    mBoneIndices[2] = cAnimModel_getBoneSkelIndex(mModel, 0, "upperspine");
+    mBoneIndices[3] = cAnimModel_getBoneSkelIndex(mModel, 0, "middlespine");
+    mBoneIndices[4] = cAnimModel_getBoneSkelIndex(mModel, 0, "lowerspine");
+    mBoneIndices[5] = cAnimModel_getBoneSkelIndex(mModel, 0, "hips");
+    mBoneIndices[6] = cAnimModel_getBoneSkelIndex(mModel, 0, "clavicleleft");
+    mBoneIndices[7] = cAnimModel_getBoneSkelIndex(mModel, 0, "bicepleft");
+    mBoneIndices[8] = cAnimModel_getBoneSkelIndex(mModel, 0, "biceptwistleft");
+    mBoneIndices[9] = cAnimModel_getBoneSkelIndex(mModel, 0, "forearmleft");
+    mBoneIndices[10] = cAnimModel_getBoneSkelIndex(mModel, 0, "handleft");
+    mBoneIndices[11] = cAnimModel_getBoneSkelIndex(mModel, 0, "clavicleright");
+    mBoneIndices[12] = cAnimModel_getBoneSkelIndex(mModel, 0, "bicepright");
+    mBoneIndices[13] = cAnimModel_getBoneSkelIndex(mModel, 0, "biceptwistright");
+    mBoneIndices[14] = cAnimModel_getBoneSkelIndex(mModel, 0, "forearmright");
+    mBoneIndices[15] = cAnimModel_getBoneSkelIndex(mModel, 0, "handright");
+    mBoneIndices[16] = cAnimModel_getBoneSkelIndex(mModel, 0, "thighleft");
+    mBoneIndices[17] = cAnimModel_getBoneSkelIndex(mModel, 0, "shinleft");
+    mBoneIndices[18] = cAnimModel_getBoneSkelIndex(mModel, 0, "footleft");
+    mBoneIndices[19] = cAnimModel_getBoneSkelIndex(mModel, 0, "thighright");
+    mBoneIndices[20] = cAnimModel_getBoneSkelIndex(mModel, 0, "shinright");
+    mBoneIndices[21] = cAnimModel_getBoneSkelIndex(mModel, 0, "footright");
+    mBoneIndices[22] = cAnimModel_getBoneSkelIndex(mModel, 1, "board_childg");
+    mBoneIndices[23] = cAnimModel_getBoneSkelIndex(mModel, 1, "board_childg");
+    mBoneIndices[24] = cAnimModel_getBoneSkelIndex(mModel, 1, "board_childg");
+    mBoneIndices[25] = cAnimModel_getBoneSkelIndex(mModel, 1, "board_childg");
     for (int i = 0; i < 26; i++) {
         // NOTE: empty in retail (likely a compiled-out per-handle assert)
     }

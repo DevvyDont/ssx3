@@ -381,8 +381,6 @@ extern "C" void MEM_restore(void) {
 //100%
 INCLUDE_ASM("mem/memstd", MEM_initadr);
 #ifdef SKIP_ASM
-extern char str_RAM[];
-
 /**
  * Creates the main "RAM" memory class over a block of memory.
  *
@@ -395,7 +393,7 @@ extern char str_RAM[];
  */
 extern "C" int MEM_initadr(char* mem, int size)
 {
-    return MEMCLASS_create(0, str_RAM, (MEMCLASS*)mem, size, 0x40, 0x80, 0, 0, 0, 1);
+    return MEMCLASS_create(0, "RAM", (MEMCLASS*)mem, size, 0x40, 0x80, 0, 0, 0, 1);
 }
 #endif
 
@@ -499,7 +497,6 @@ extern "C" void DEBUG_trace(const char* fmt, ...)
 }
 #endif
 
-extern const char str_pct_12s_pct_24_24s_pct_08lx_pct_11lu_pct[];
 extern "C" void MEM_printclassf(void* thing, const char* fmt, void (*cb)(const char*, ...));
 
 //100%
@@ -515,7 +512,7 @@ INCLUDE_ASM("mem/memstd", MEM_printclass__FPv);
  */
 void MEM_printclass(void* thing)
 {
-    MEM_printclassf(thing, str_pct_12s_pct_24_24s_pct_08lx_pct_11lu_pct, DEBUG_trace);
+    MEM_printclassf(thing, "%-12s %-24.24s %08lx %11lu %11lu %04x %04x %3s %s", DEBUG_trace);
 }
 #endif
 
@@ -542,15 +539,10 @@ struct sMemBlock002522B0;
 extern "C" int checksentinel(MEMBLOCK* blk);
 extern "C" int MEM_crc16(void* p, int size, int seed);
 extern char str_Type_Name_Address_Size_Actual_Type_CRC_S[];
-extern char str_dash_line_nl[];
 extern char str_Not_initialized[];
 extern char str_SPACE[];
 extern char str_TOTAL_FREE_MEMORY_pct_ld_pct_08lx[];
 extern char* MEM_blockStateNameTable[];
-extern char str_empty_f[];
-extern char str_FREE[];
-extern char str_unknown[];
-extern char str_nl[];
 
 
 
@@ -574,7 +566,7 @@ extern "C" void MEM_printclassf(void* thing, const char* fmt, void (*cb)(const c
     int total = 0;
     int crc = 0;
     cb(str_Type_Name_Address_Size_Actual_Type_CRC_S);
-    cb(str_dash_line_nl);
+    cb("--------------------------------------------------------------------------------------\n");
     MEMCLASS* cls = (MEMCLASS*)memclass[(int)thing & 0x3F];
     if (cls == 0) {
         cb(str_Not_initialized);
@@ -584,30 +576,32 @@ extern "C" void MEM_printclassf(void* thing, const char* fmt, void (*cb)(const c
         char* data = (char*)blk + 0x10;
         char* blockName = (char*)MEM_name(data);
         if (blockName == 0)
-            blockName = str_empty_f;
+            blockName = "";
         char* comment = (char*)MEM_comment(data);
         if (comment == 0)
-            comment = str_empty_f;
+            comment = "";
         if (blk->type & 0x4000) {
             int sz = blk->size;
             if (sz > 0x10 && !(blk->type & 0x8000))
                 crc = MEM_crc16((char*)blk + 0x18, sz - 0x18, 64490);
             total += sz;
             int st = checksentinel(blk);
-            cb(fmt, str_FREE, str_SPACE, data, sz, ((char*)blk->next) - (char*)blk, blk->type, crc, MEM_blockStateNameTable[st],
-               str_empty_f);
+            cb(fmt, "FREE", str_SPACE, data, sz, ((char*)blk->next) - (char*)blk, blk->type, crc,
+               MEM_blockStateNameTable[st],
+               "");
         } else {
             int sz = blk->size;
             crc = 0;
             if (sz != 0 && !(blk->type & 0x8000))
                 crc = MEM_crc16(data, sz, 64490);
             int st = checksentinel(blk);
-            cb(fmt, str_unknown, blockName, data, blk->size, ((char*)blk->next) - (char*)blk, blk->type, crc, MEM_blockStateNameTable[st], comment);
+            cb(fmt, "unknown", blockName, data, blk->size, ((char*)blk->next) - (char*)blk, blk->type, crc,
+               MEM_blockStateNameTable[st], comment);
         }
-        cb(str_nl);
+        cb("\n");
     }
     cb(str_TOTAL_FREE_MEMORY_pct_ld_pct_08lx, total, total);
-    cb(str_dash_line_nl);
+    cb("--------------------------------------------------------------------------------------\n");
 }
 #endif
 
@@ -1814,7 +1808,6 @@ void cMoviePlayer::init1(const char* videoFile)
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_init);
 #ifdef SKIP_ASM
-extern char str_empty_g[];
 extern "C" void* RCMP_AV_PLAYER_AV_PLAYER1(void* mem, const char* videoFile, int a2, char* name, int a4, int a5, int a6);
 extern "C" void* RCMP_AV_PLAYER_AV_PLAYER(void* mem, const char* videoFile, int a2, int a3, int a4);
 
@@ -1846,12 +1839,12 @@ int cMoviePlayer::init(tMoviePlayOptions* cfg)
     m_fSpeed = m_PlayOp.fPlaySpeed;
     char* name = (char*)m_PlayOp.sAudioFileName;
     if (name != 0 && *name != 0) {
-        void* mem = RCMP_rcmp_sys.AllocMemFunc(str_empty_g, 0x78, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
+        void* mem = RCMP_rcmp_sys.AllocMemFunc("", 0x78, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
         m_pPlayer = (RCMP_AV_PLAYER*)RCMP_AV_PLAYER_AV_PLAYER1(mem, m_PlayOp.sVideoFileName, 0x60000,
                                                          (char*)m_PlayOp.sAudioFileName, 0x20000, optionSet,
                                                          soundOff);
     } else {
-        void* mem = RCMP_rcmp_sys.AllocMemFunc(str_empty_g, 0x78, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
+        void* mem = RCMP_rcmp_sys.AllocMemFunc("", 0x78, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
         m_pPlayer = (RCMP_AV_PLAYER*)RCMP_AV_PLAYER_AV_PLAYER(mem, m_PlayOp.sVideoFileName, 0x80000, optionSet, soundOff);
     }
     return 1;
@@ -2327,8 +2320,6 @@ struct sMemAlloc_4410 {
     int flags;
 };
 extern sMemAlloc_4410 RCMP_rcmp_sys_4410 __asm__("RCMP_rcmp_sys");
-extern char str_VD_VD_TEXTURE_POINTER[];
-extern char D_004A2EA8[];
 extern float D_004A2EB0[];
 extern "C" int SSX_VD_floorLog2(int x);
 extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_SetPosition(SSX_VD_PS2_SINGLE_BUFFERD* self, float a, float b, float c);
@@ -2348,14 +2339,14 @@ struct sTile_4410 {
     int tex;        // 0x0
     int w;          // 0x4
     int h;          // 0x8
-    static void* operator new(unsigned int size) { return RCMP_rcmp_sys_4410.alloc(str_empty_h, size, 0, 0,
+    static void* operator new(unsigned int size) { return RCMP_rcmp_sys_4410.alloc("", size, 0, 0,
                                                                                    RCMP_rcmp_sys_4410.flags); }
     sTile_4410(char* pixels, int height)
     {
         w = 16;
         h = height;
         cPS2GraphicsMan* g = cGraphicsMan_TheGraphicsMan;
-        tex = g->AddTexture1(pixels, D_004A2EA8, w, h, 0, 0, 0, 0, 0, 0, -1);
+        tex = g->AddTexture1(pixels, "VIDTEX", w, h, 0, 0, 0, 0, 0, 0, -1);
         cPS2GraphicsMan_setTextureFilter_6(g, tex, 0, 0, 0, 0);
     }
 };
@@ -2409,7 +2400,8 @@ SSX_VD_PS2_SINGLE_BUFFERD::SSX_VD_PS2_SINGLE_BUFFERD(RCMP_DECODER* framesDecoder
         rem -= mRowHeights[mNumRows++];
     }
     mNumTiles = mNumColumns * mNumRows;
-    (*(sTile_4410***)&mppTiles) = (sTile_4410**)RCMP_rcmp_sys_4410.alloc(str_VD_VD_TEXTURE_POINTER, mNumTiles * 12, 0, 0, RCMP_rcmp_sys_4410.flags);
+    (*(sTile_4410***)&mppTiles) = (sTile_4410**)RCMP_rcmp_sys_4410.alloc("VD::VD_TEXTURE_POINTER", mNumTiles * 12, 0, 0,
+                                                                         RCMP_rcmp_sys_4410.flags);
     float fh = (float)frameHeight;
     float fw = (float)w;
     int k = 0;
@@ -2763,7 +2755,7 @@ INCLUDE_ASM("mem/memstd", SSX_VD_PS2_SINGLE_BUFFERD_operator_new2);
  * @param allocSize  bytes wanted
  */
 extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_operator_new2(int allocSize) {
-    RCMP_rcmp_sys.AllocMemFunc(str_empty_h, allocSize, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
+    RCMP_rcmp_sys.AllocMemFunc("", allocSize, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
 }
 #endif
 //100%
@@ -2775,7 +2767,7 @@ INCLUDE_ASM("mem/memstd", SSX_VD_PS2_SINGLE_BUFFERD_operator_new_array2);
  * @param allocSize  bytes wanted
  */
 extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_operator_new_array2(int allocSize) {
-    RCMP_rcmp_sys.AllocMemFunc(str_empty_h, allocSize, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
+    RCMP_rcmp_sys.AllocMemFunc("", allocSize, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
 }
 #endif
 //100%

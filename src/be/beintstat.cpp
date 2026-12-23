@@ -541,7 +541,6 @@ extern "C" cBEStatInterface* cBEStatInterface_getThis(void);
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 cBENewPlayerInterface* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
 cBEBAGTInterface* cBEBAGTInterface_getThis() __asm__("cBEBAGTInterface_getThis__Fv");
-extern char str_kT_MEMPlayerName[];
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 
 struct sVEntry_149A88
@@ -575,9 +574,9 @@ void cBELibrary::newProfile(char idx)
     cFELocale* locale = SSXApp->FELocale;
 #if RETAIL_VTABLES
     sVEntry_149A88* vt = (sVEntry_149A88*)VPTR_OF(cUILocaleInterface, locale);
-    strcpy2(buf, vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_MEMPlayerName)));
+    strcpy2(buf, vt[4].fn(vthis(locale, vt[4]), GetHashValue32("kT_MEMPlayerName")));
 #else
-    strcpy2(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMPlayerName)));
+    strcpy2(buf, locale->getStringByHash(GetHashValue32("kT_MEMPlayerName")));
 #endif /* RETAIL_VTABLES */
     sprintf(playerEntry->strUserName, buf, idx + 1);
     cBEProfileLib_init(cBELibrary_profileLib[idx], 1);
@@ -612,7 +611,6 @@ struct sCharSrc_149BB8
 
 extern char cBELibrary_rewardDB[];
 extern cBERaceDB cBELibrary_raceDB;
-extern const char str_data_be_charDB_dbl[];
 extern char cBELibrary_characterDB[];
 extern sCharStat_149BB8 cBELibrary_statDefault[10];
 extern sCharSrc_149BB8 cBELibrary_IPCharacterStats[10];
@@ -648,7 +646,7 @@ extern "C" void cBELibrary_loadData(void)
         cBELibrary_playerDB[i].iUseDualShock = 1;
         cBELibrary_playerDB[i].cCharacterID = 4;
     }
-    buf = FILE_load(str_data_be_charDB_dbl, 0x100);
+    buf = FILE_load("data/be/charDB.dbl", 0x100);
     func_0041605C(cBELibrary_characterDB, buf, 1360);
     if (buf != 0) {
         cMemMan_free(buf);

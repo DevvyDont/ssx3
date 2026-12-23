@@ -30,19 +30,6 @@ extern "C" void fitThingToTexture(void* obj, int colour, float a);
 extern "C" void cUIText_getTextExtent(void* obj, void* out);
 extern "C" void cUIThing_getAbsPosition(void* obj, void* out);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_Trickpct_02d[];
-extern char str_ckpct_02d[];
-extern char str_bsl2[];
-extern char str_bsl1[];
-extern char str_bsr1[];
-extern char str_bsr2[];
-extern char str_square_NML[];
-extern char str_InstBtn0[];
-extern char str_InstBtn1[];
-extern char str_InstBtn2[];
-extern char str_inst0[];
-extern char str_inst1[];
-extern char str_inst2[];
 
 extern t3Vector t3vect_Zero;
 
@@ -98,7 +85,7 @@ void cFEStateUberTrick::updateTrickMenu()
     char* marks[9];
     for (int i = 0; i < 9; i++) {
         char name[0x10];
-        sprintf(name, str_Trickpct_02d, i);
+        sprintf(name, "Trick%02d", i);
         cUIThing* uiObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32(name));
         char** lp = &labels[i];
         if (((char*)uiObj) != 0) {
@@ -109,7 +96,7 @@ void cFEStateUberTrick::updateTrickMenu()
         } else {
             *lp = 0;
         }
-        sprintf(name, str_ckpct_02d, i);
+        sprintf(name, "ck%02d", i);
         uiObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32(name));
         char** mp = &marks[i];
         if (((char*)uiObj) != 0) {
@@ -155,11 +142,11 @@ void cFEStateUberTrick::updateTrickMenu()
     }
     int ca = 0;
     int cb = 0;
-    int iconL2 = lookup_3DE0(((char*)this), str_bsl2);
-    int iconL1 = lookup_3DE0(((char*)this), str_bsl1);
-    int iconR1 = lookup_3DE0(((char*)this), str_bsr1);
-    int iconR2 = lookup_3DE0(((char*)this), str_bsr2);
-    int iconSquare = lookup_3DE0(((char*)this), str_square_NML);
+    int iconL2 = lookup_3DE0(((char*)this), "bsl2");
+    int iconL1 = lookup_3DE0(((char*)this), "bsl1");
+    int iconR1 = lookup_3DE0(((char*)this), "bsr1");
+    int iconR2 = lookup_3DE0(((char*)this), "bsr2");
+    int iconSquare = lookup_3DE0(((char*)this), "square NML");
     switch (slot) {
     case kGrabButtons_L1:
         ca = iconL1;
@@ -183,15 +170,15 @@ void cFEStateUberTrick::updateTrickMenu()
         break;
     }
     float gap = 10.0f;
-    cUIThing* instBtn0 = (cUIThing*)getObj_3DE0(screen, str_InstBtn0);
+    cUIThing* instBtn0 = (cUIThing*)getObj_3DE0(screen, "InstBtn0");
     setTab_3DE0(instBtn0, ca);
-    cUIThing* instBtn1 = (cUIThing*)getObj_3DE0(screen, str_InstBtn1);
+    cUIThing* instBtn1 = (cUIThing*)getObj_3DE0(screen, "InstBtn1");
     setTab_3DE0(instBtn1, cb);
-    cUIThing* instBtn2 = (cUIThing*)getObj_3DE0(screen, str_InstBtn2);
+    cUIThing* instBtn2 = (cUIThing*)getObj_3DE0(screen, "InstBtn2");
     setTab_3DE0(instBtn2, iconSquare);
-    char* w0 = getObj_3DE0(screen, str_inst0);
-    cUIThing* w1 = (cUIThing*)getObj_3DE0(screen, str_inst1);
-    char* w2 = getObj_3DE0(screen, str_inst2);
+    char* w0 = getObj_3DE0(screen, "inst0");
+    cUIThing* w1 = (cUIThing*)getObj_3DE0(screen, "inst1");
+    char* w2 = getObj_3DE0(screen, "inst2");
     cUIText_getTextExtent(w0, &textSize0);
     textSize0.x += gap;
     cUIText_getTextExtent(w1, &textSize1);
@@ -250,8 +237,6 @@ struct sWSMPlayer4520 {
 };
 
 
-extern char str_cost_num[];
-extern char str_have_num[];
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -282,11 +267,11 @@ void cFEStateUberTrick::updateTrickMenuEntry()
     char buf[16];
     tBEUber* tbl = cBEBAGTInterface_getUberVariants(cBE_getInterface_Fv(cBE_getBE(), 6), mUserNum, categoryIndex, buf);
     void* screen = mScreens.first();
-    cUIText* costText = (cUIText*)cUIScreen_getObjectByHashName(screen, GetHashValue32(str_cost_num));
+    cUIText* costText = (cUIText*)cUIScreen_getObjectByHashName(screen, GetHashValue32("cost_num"));
     if (costText != 0) {
         cUIText_setAsciiString(costText, getDollarString(tbl[trickIndex].cost));
     }
-    cUIText* moneyText = (cUIText*)cUIScreen_getObjectByHashName(screen, GetHashValue32(str_have_num));
+    cUIText* moneyText = (cUIText*)cUIScreen_getObjectByHashName(screen, GetHashValue32("have_num"));
     if (moneyText != 0) {
         signed char cid = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
         cUIText_setAsciiString(moneyText, getDollarString(cBEEconInterface_getMoney(cBE_getInterface_Fv(cBE_getBE(),

@@ -15,7 +15,6 @@
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cInstanceNode_getBoundBoxInfo(void* self, void* out);
-extern const char str_FloatingBoundBox[];
 
 
 //100%
@@ -30,7 +29,7 @@ void cInstanceNode_getBoundBoxInfo_3(void* self, void* box, void* out) __asm__("
  */
 void cFloatingNode::initInfo()
 {
-    tFloatBoundBoxInfo* mem = (tFloatBoundBoxInfo*)cMemMan_alloc(0x30, str_FloatingBoundBox, 0x20000000, 0);
+    tFloatBoundBoxInfo* mem = (tFloatBoundBoxInfo*)cMemMan_alloc(0x30, "FloatingBoundBox", 0x20000000, 0);
     (*(void**)&Info) = ((void*)mem);
     cInstanceNode_getBoundBoxInfo_3(this, mem, &mem->Radius);
 }

@@ -34,7 +34,6 @@
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_addProcess);
 #ifdef SKIP_ASM
-extern char str_WScriptProcess[];
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 /**
@@ -50,7 +49,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
  */
 cWScriptProcess* cWScriptMan::addProcess(int sectionId, const tWScriptProcessData* data, int front)
 {
-    cWScriptProcess* process = new (str_WScriptProcess, 0x20000000, 0) cWScriptProcess(this, sectionId, data);
+    cWScriptProcess* process = new ("WScriptProcess", 0x20000000, 0) cWScriptProcess(this, sectionId, data);
     if (front != 0) {
         AddList.addProcess(process);
     } else {
@@ -63,8 +62,6 @@ cWScriptProcess* cWScriptMan::addProcess(int sectionId, const tWScriptProcessDat
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_addProcess1);
 #ifdef SKIP_ASM
-extern char str_WScriptMission[];
-
 /**
  * Creates a world-script mission for a section's mission data and adds it to one of the manager's lists.
  *
@@ -79,7 +76,7 @@ extern char str_WScriptMission[];
  */
 cWScriptProcess* cWScriptMan::addProcess1(int sectionId, const tWScriptMissionData* data, int key, int front)
 {
-    cWScriptMission* mission = new (str_WScriptMission, 0x20000000, 0) cWScriptMission(this, sectionId, data, key);
+    cWScriptMission* mission = new ("WScriptMission", 0x20000000, 0) cWScriptMission(this, sectionId, data, key);
     if (front != 0) {
         AddList.addProcess1(mission);
     } else {
@@ -643,7 +640,6 @@ extern "C" void cWScriptMan_runScript(cWScriptMan* self, int* idx);
 extern "C" int cWorld_getWScriptHeaderId(void* world, tInstanceRecord* inst, int flag);
 extern "C" int cWorld_getWScriptScript(void*, int*);
 extern "C" void cWScriptMan_eventCollide(cWScriptMan* self, int v);
-extern char str_SetupLocalTable[];
 
 static inline bool valid_30A060(int* id) { return *id != -1; }
 
@@ -703,7 +699,7 @@ void cWScriptMan::doOnCollideScript(tCollideInfo* collideInfo, tIntersectInfo* i
                 if (table != 0) {
                     luno_cLunoVM_run(&call, &scriptFunc, table, &ret);
                 } else {
-                    table = new (str_SetupLocalTable, 0x20000000, 0) luno_cLunoTable(8);
+                    table = new ("SetupLocalTable", 0x20000000, 0) luno_cLunoTable(8);
                     luno_cLunoVM_run(&call, &scriptFunc, table, &ret);
                     delete table;
                 }
@@ -1339,7 +1335,6 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runScriptCode);
 #ifdef SKIP_ASM
 extern "C" void* luno_cLunoVM_cLunoVM(void* self);
 extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
-extern char str_SetupLocalTable[];
 
 
 /**
@@ -1368,7 +1363,7 @@ void cWScriptMan::runScriptCode(void* obj, int data)
     if (table != 0) {
         luno_cLunoVM_run(&call, &scriptFunc, table, &ret);
     } else {
-        table = new (str_SetupLocalTable, 0x20000000, 0) luno_cLunoTable(8);
+        table = new ("SetupLocalTable", 0x20000000, 0) luno_cLunoTable(8);
         luno_cLunoVM_run(&call, &scriptFunc, table, &ret);
         delete table;
     }
@@ -1382,7 +1377,6 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runScriptCode1);
 #ifdef SKIP_ASM
 extern "C" void* luno_cLunoVM_cLunoVM(void* self);
 extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret);
-extern char str_SetupLocalTable[];
 
 
 /**
@@ -1413,7 +1407,7 @@ void cWScriptMan::runScriptCode1(cWScriptTask* obj, int scriptCode)
     if (table != 0) {
         luno_cLunoVM_run(&call, &codeVar, table, &ret);
     } else {
-        table = new (str_SetupLocalTable, 0x20000000, 0) luno_cLunoTable(8);
+        table = new ("SetupLocalTable", 0x20000000, 0) luno_cLunoTable(8);
         luno_cLunoVM_run(&call, &codeVar, table, &ret);
         delete table;
     }
@@ -2701,7 +2695,6 @@ extern "C" void* cBE_getBE();
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" int cBEMissionInterface_isBitSet(void* iface, int a, int b, int c);
 extern "C" void* cDeadNode_cDeadNode(void* mem, void* obj);
-extern char str_DeadNode[];
 
 struct sRefSet_C4A8 {
     char pad_0x0[0x1C];
@@ -2737,7 +2730,7 @@ static inline void respawn_C4A8(unsigned int id)
 {
     tInstanceRecord* obj = (tInstanceRecord*)lookup_C4A8(id);
     delete obj->m_pActiveNode;
-    cDeadNode_cDeadNode(cMemMan_alloc(0x1C, str_DeadNode, 0x20000000, 0), obj);
+    cDeadNode_cDeadNode(cMemMan_alloc(0x1C, "DeadNode", 0x20000000, 0), obj);
 }
 
 /**
@@ -3891,7 +3884,6 @@ INCLUDE_ASM("wscript/wscriptman", cAnimModel_init);
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void MEM_fill(void* dst, int value, int size);
-extern char str_ModelRefs[];
 
 
 /**
@@ -3908,7 +3900,7 @@ void cAnimModel::init(int count, int maxVariants)
 {
     numLodRefs = maxVariants;
     MaxModelParts = count;
-    parts = (sAnimModelPart*)operator_new_tag(count * 88, str_ModelRefs, 0, 0);
+    parts = (sAnimModelPart*)operator_new_tag(count * 88, "ModelRefs", 0, 0);
     MEM_fill(parts, 0, MaxModelParts * 88);
     numParts = 0;
     NumTextureFiles = 0;

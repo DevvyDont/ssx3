@@ -22,10 +22,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char str_26credits[];
-extern char str_Menu0000[];
-extern char str_Bitmap0000[];
-extern char str_Bitmap0001[];
 
 
 /**
@@ -37,20 +33,20 @@ extern char str_Bitmap0001[];
 void cFEStateCredits::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_26credits), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("26credits"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
-    cUIMenu* menu = (cUIMenu*)((char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Menu0000)));
+    cUIMenu* menu = (cUIMenu*)((char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Menu0000")));
     if (((char*)menu) != 0)
         *(int*)&menu->mAttrMenu |= 8;
-    cUIThing* bitmap = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Bitmap0000));
+    cUIThing* bitmap = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Bitmap0000"));
     mpDolbyIcon = (cUIIcon*)bitmap;
     if (((char*)bitmap) != 0) {
         bitmap->setVisible(0);
     }
-    bitmap = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Bitmap0001));
+    bitmap = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Bitmap0001"));
     mpDolbyIcon = (cUIIcon*)bitmap;
     if (((char*)bitmap) != 0) {
         bitmap->setVisible(0);
@@ -66,15 +62,6 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUITextScroll_addUnicodeStringByID(void* self, int id);
 extern "C" void cFEState_onGainFocus(cFEState* self, cUIState* a1);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_TextScroll[];
-extern char str_kT_CREDITSpct_03d[];
-extern char str_kT_CREDITS006a[];
-extern char str_kT_CREDITS006b[];
-extern char str_kT_CREDITS074a[];
-extern char str_kT_CREDITS087[];
-extern char str_kT_CREDITS088[];
-extern char str_kT_CREDITS147[];
-extern char str_kT_CREDITS148[];
 
 /**
  * Loads the credits text into the "TextScroll" widget, then gives the state focus.
@@ -89,7 +76,7 @@ void cFEStateCredits::onGainFocus(cUIState* pPrevState)
 {
     // "TextScroll" is the credits' text scroll (cUITextScroll_addUnicodeStringByID below)
     cUITextScroll* textScroll =
-        static_cast<cUITextScroll*>(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextScroll)));
+        static_cast<cUITextScroll*>(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("TextScroll")));
     mpTextScroll = textScroll;
     if (textScroll != 0)
     {
@@ -102,47 +89,47 @@ void cFEStateCredits::onGainFocus(cUIState* pPrevState)
         mpTextScroll->setVisible(0);
         for (i = 0; i < 7; i++)
         {
-            sprintf(buf, str_kT_CREDITSpct_03d, i);
+            sprintf(buf, "kT_CREDITS%03d", i);
             cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
         }
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(str_kT_CREDITS006a));
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(str_kT_CREDITS006b));
+        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32("kT_CREDITS006a"));
+        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32("kT_CREDITS006b"));
         for (i = 7; i < 47; i++)
         {
-            sprintf(buf, str_kT_CREDITSpct_03d, i);
+            sprintf(buf, "kT_CREDITS%03d", i);
             cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
         }
         for (i = 49; i < 75; i++)
         {
-            sprintf(buf, str_kT_CREDITSpct_03d, i);
+            sprintf(buf, "kT_CREDITS%03d", i);
             cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
         }
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(str_kT_CREDITS074a));
+        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32("kT_CREDITS074a"));
         for (i = 75; i < 81; i++)
         {
-            sprintf(buf, str_kT_CREDITSpct_03d, i);
+            sprintf(buf, "kT_CREDITS%03d", i);
             cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
         }
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(str_kT_CREDITS087));
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(str_kT_CREDITS088));
+        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32("kT_CREDITS087"));
+        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32("kT_CREDITS088"));
         for (i = 90; i < 146; i++)
         {
-            sprintf(buf, str_kT_CREDITSpct_03d, i);
+            sprintf(buf, "kT_CREDITS%03d", i);
             cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
         }
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(str_kT_CREDITS147));
-        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(str_kT_CREDITS148));
-        sprintf(buf, str_kT_CREDITSpct_03d, 150);
+        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32("kT_CREDITS147"));
+        cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32("kT_CREDITS148"));
+        sprintf(buf, "kT_CREDITS%03d", 150);
         cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
-        sprintf(buf, str_kT_CREDITSpct_03d, 151);
+        sprintf(buf, "kT_CREDITS%03d", 151);
         cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
-        sprintf(buf, str_kT_CREDITSpct_03d, 152);
+        sprintf(buf, "kT_CREDITS%03d", 152);
         cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
-        sprintf(buf, str_kT_CREDITSpct_03d, 153);
+        sprintf(buf, "kT_CREDITS%03d", 153);
         cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
         for (i = 154; i < 168; i++)
         {
-            sprintf(buf, str_kT_CREDITSpct_03d, i);
+            sprintf(buf, "kT_CREDITS%03d", i);
             cUITextScroll_addUnicodeStringByID(mpTextScroll, GetHashValue32(buf));
         }
     }
@@ -384,7 +371,6 @@ INCLUDE_ASM("fe/festatecredits", cFEState_onGainFocus);
 #ifdef SKIP_ASM
 struct cList;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_Menu[];
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
 extern "C" signed char cFEFlowState_getValue(void* self, int a1);
@@ -408,7 +394,7 @@ void cFEState::onGainFocus(cUIState* pPrevState)
 {
     void* screen = mScreens.first();
     if (screen != 0) {
-        void* menu = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_Menu));
+        void* menu = cUIScreen_getObjectByHashName(screen, GetHashValue32("Menu"));
         if (menu != 0) {
             cUIMenu_setSelectedByIndex(menu, cFEFlowState_getValue(&gFlowState, *(signed char*)&mHashName));
         }
@@ -422,7 +408,6 @@ INCLUDE_ASM("fe/festatecredits", cFEState_onLoseFocus);
 #ifdef SKIP_ASM
 struct cList;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_Menu[];
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cFEFlowState_setValue(void* self, int a1, int a2);
 // NOTE: placeholder for the object at $gp+0x1D90 (no symbol in the target)
@@ -438,7 +423,7 @@ void cFEState::onLoseFocus(cUIState*)
 {
     void* screen = mScreens.first();
     if (screen != 0) {
-        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(screen, GetHashValue32(str_Menu));
+        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(screen, GetHashValue32("Menu"));
         if (((void*)obj) != 0) {
             cFEFlowState_setValue(&gFlowState, *(signed char*)&mHashName, (signed char)obj->mScrollItemCurrent);
         }

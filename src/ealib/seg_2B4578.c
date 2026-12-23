@@ -24,8 +24,6 @@ typedef struct SHAPE_3578 {
 #define TYPE_3578(s) (*(unsigned char *)(s))
 #define NEXT_3578(s) (((s)->w0 >> 8) ? (SHAPE_3578 *)((char *)(s) + ((s)->w0 >> 8)) : 0)
 extern void *(*SHAPE_memalloc_3578)(char *, int, int) __asm__("SHAPE_memalloc");
-extern char D_004956E0_3578[] __asm__("D_004956E0");
-extern char D_004956E8_3578[] __asm__("D_004956E8");
 extern int f_4478_3578(SHAPE_3578 *) __asm__("SHAPE_clonesize");
 extern int f_3BB0_3578(SHAPE_3578 *) __asm__("SHAPE_size");
 extern void memcpy_3578(void *, void *, int) __asm__("MEM_copy");
@@ -76,7 +74,7 @@ SHAPE_3578 *SHAPE_unpack(SHAPE_3578 *shape) {
         hdr = *old;
         TYPE_3578(&hdr) &= 0x7F;
         size = f_3BB0_3578(&hdr);
-        shape = SHAPE_memalloc_3578(D_004956E0_3578, size + clonelen, 0);
+        shape = SHAPE_memalloc_3578("unShp", size + clonelen, 0);
         memcpy_3578(shape, old, 16);
         f_47F8_3578(old + 1, shape + 1);
         TYPE_3578(shape) &= 0x7F;
@@ -105,7 +103,7 @@ SHAPE_3578 *SHAPE_unpack(SHAPE_3578 *shape) {
             hdr.h = alignedHeight;
             TYPE_3578(&hdr) = kSHAPE_RGB32;
             size = f_3BB0_3578(&hdr);
-            shape = SHAPE_memalloc_3578(D_004956E8_3578, size + clonelen, 0);
+            shape = SHAPE_memalloc_3578("undxt", size + clonelen, 0);
             memcpy_3578(shape, old, 16);
             TYPE_3578(shape) = kSHAPE_RGB32;
             shape->w = w;
@@ -965,7 +963,6 @@ extern int SHAPE_size_neat(char *) __asm__("SHAPE_size");
 extern int SHAPE_isclut_neat(int) __asm__("SHAPE_isclut");
 extern void MEM_move_neat(char *, char *, int) __asm__("MEM_move");
 extern int sprintf_neat(char *, char *, ...) __asm__("sprintf");
-extern char str_EAGLpct_d_neat[] __asm__("str_EAGLpct_d");
 
 /**
  * Copies a shape and its whole block chain to new memory, realigning each block and relinking the chain.
@@ -1007,7 +1004,7 @@ void SHAPE_cloneat(char *dst, char *src) {
             if (size != 0) {
                 MEM_move_neat(prev, curShape, size);
                 if (*(unsigned char *)prev == kSHAPE_BLOCK_METALBIN && size >= 21) {
-                    sprintf_neat(prev + 0x10, str_EAGLpct_d_neat, ((SHAPE *)prev)->width);
+                    sprintf_neat(prev + 0x10, "EAGL%d", ((SHAPE *)prev)->width);
                 }
             }
             n = *(int *)curShape >> 8;
@@ -12473,11 +12470,6 @@ extern int (*D_0050C844_1B80)(int, int, int) __asm__("D_0050C844");
 extern int D_0044DD40_1B80 __asm__("D_0044DD40");
 extern int D_00512B20_1B80 __asm__("D_00512B20");
 extern unsigned int D_00515D24_1B80 __asm__("D_00515D24");
-extern char D_00495830_1B80[] __asm__("D_00495830");
-extern char D_00495840_1B80[] __asm__("D_00495840");
-extern char D_00495870_1B80[] __asm__("D_00495870");
-extern char D_00495880_1B80[] __asm__("D_00495880");
-extern char D_004A30F0_1B80[] __asm__("D_004A30F0");
 extern char D_0050CB20_1B80[] __asm__("D_0050CB20");
 extern char D_0050C880_1B80[] __asm__("D_0050C880");
 extern char D_0050C900_1B80[] __asm__("D_0050C900");
@@ -12609,14 +12601,15 @@ int SNDPLATFORM_init(void) {
     if (sndgs_1B80.f3F != 0 && D_0044DD40_1B80 == 0) {
         path[0] = 0;
         SNDDRV_appendString_1B80(path, sndgs_1B80.f6C);
-        SNDDRV_appendString_1B80(path, D_00495830_1B80);
-        if (sceSifLoadModule_1B80(path, 0, 0) < 0 && sceSifLoadModule_1B80(D_00495840_1B80, 0, 0) < 0) {
+        SNDDRV_appendString_1B80(path, "libsd.irx");
+        if (sceSifLoadModule_1B80(path, 0, 0) < 0 &&
+            sceSifLoadModule_1B80("host0:/usr/local/sce/iop/modules/libsd.irx", 0, 0) < 0) {
             return -1;
         }
         path[0] = 0;
         SNDDRV_appendString_1B80(path, sndgs_1B80.f6C);
-        SNDDRV_appendString_1B80(path, D_00495870_1B80);
-        if (sceSifLoadModule_1B80(path, 0, 0) < 0 && sceSifLoadModule_1B80(D_00495880_1B80, 0, 0) < 0) {
+        SNDDRV_appendString_1B80(path, "snddrv.irx");
+        if (sceSifLoadModule_1B80(path, 0, 0) < 0 && sceSifLoadModule_1B80("host0:snddrv.irx", 0, 0) < 0) {
             return -1;
         }
     }
@@ -12628,7 +12621,7 @@ int SNDPLATFORM_init(void) {
     D_0050AC80_1B80.f8 = D_0050CB20_1B80;
     D_0050AC80_1B80.fC = 0x6000;
     D_0050AC80_1B80.f14 = 6;
-    D_0050AC80_1B80.f10 = D_004A30F0_1B80;
+    D_0050AC80_1B80.f10 = "CPAT";
     D_0050AC80_1B80.f20 = 0;
     D_00512B20_1B80 = CreateThread_1B80(&D_0050AC80_1B80);
     StartThread_1B80(D_00512B20_1B80, 0);
@@ -15057,10 +15050,6 @@ int System_CapOutputMode(unsigned int kind, int *out) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", System_GetOutputModeName);
 #ifdef SKIP_ASM
-extern char str_Mono[];
-extern char str_Stereo[];
-extern char str_4_0[];
-extern char str_5_1[];
 extern char str_DTS_4_0[];
 extern char str_DTS_5_1[];
 extern char str_Dolby_Digital_5_1[];
@@ -15080,16 +15069,16 @@ extern char str_Dolby_ProLogic_II[];
 int System_GetOutputModeName(unsigned int kind, char **out) {
     switch (kind) {
     case OUTPUTMODE_MONO:
-        *out = str_Mono;
+        *out = "Mono";
         break;
     case OUTPUTMODE_STEREO:
-        *out = str_Stereo;
+        *out = "Stereo";
         break;
     case OUTPUTMODE_4POINT0:
-        *out = str_4_0;
+        *out = "4.0";
         break;
     case OUTPUTMODE_5POINT1:
-        *out = str_5_1;
+        *out = "5.1";
         break;
     case OUTPUTMODE_DTS4POINT0:
         *out = str_DTS_4_0;

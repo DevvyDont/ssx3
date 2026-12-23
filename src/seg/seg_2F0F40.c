@@ -6,7 +6,6 @@
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_logPacket);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_pct_spct_cpct_cpct_cpct_c_pct_cpct_cpct_FF40[] __asm__("str_pct_spct_cpct_cpct_cpct_c_pct_cpct_cpct");
 extern char str_null_data_b_FF40[] __asm__("str_null_data_b");
 extern char str_binary_data_b_FF40[] __asm__("str_binary_data_b");
 extern char str_long_data_b_FF40[] __asm__("str_long_data_b");
@@ -46,7 +45,7 @@ void BuddyApi_logPacket_impl(char *self, char *x, struct I_FF40 *info) {
             kindTag = 0x2D2D2D2D;
         }
     }
-    BuddyApi_debugPrintf(self, str_pct_spct_cpct_cpct_cpct_c_pct_cpct_cpct_FF40, x,
+    BuddyApi_debugPrintf(self, "%s%c%c%c%c/%c%c%c%c\n", x,
                          cmdTag >> 24, cmdTag >> 16, cmdTag >> 8, cmdTag,
                          kindTag >> 24, kindTag >> 16, kindTag >> 8, kindTag);
     n = 0;
@@ -131,10 +130,6 @@ void BuddyApi_stripNameSuffix(char* name) {
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_deliverChatMessage);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_USER_b[];
-extern int str_empty_n[];
-extern char str_DOMN[];
-extern char str_RSRC[];
 extern char* strchr(const char* s, int c);
 extern int cDirtysock_tag_TagFieldDupl(char* dst, int len, const char* src);
 extern char* cDirtysock_tag_TagFieldFind(const char* tag, const char* key);
@@ -160,19 +155,19 @@ void BuddyApi_deliverChatMessage(char* self, int* ev) {
     char* domainSep;
     char* resourceSep;
     cDirtysock_tag_TagFieldDupl(tag, 0x800, (char*)ev[3]);
-    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(tag, str_USER_b), (char*)name, 0x100, (char*)str_empty_n);
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(tag, "USER"), (char*)name, 0x100, "");
     nm = (char*)name;
-    cDirtysock_tag_TagFieldDelete(tag, str_USER_b);
+    cDirtysock_tag_TagFieldDelete(tag, "USER");
     domainSep = strchr(nm, '@');
     if (domainSep) *domainSep = 0;
-    cDirtysock_tag_TagFieldSetString(tag, 0x800, str_USER_b, nm);
+    cDirtysock_tag_TagFieldSetString(tag, 0x800, "USER", nm);
     if (domainSep) {
         nm = domainSep + 1;
         resourceSep = strchr(nm, '/');
         if (resourceSep) *resourceSep = 0;
-        cDirtysock_tag_TagFieldSetString(tag, 0x800, str_DOMN, nm);
+        cDirtysock_tag_TagFieldSetString(tag, 0x800, "DOMN", nm);
         if (resourceSep) {
-            cDirtysock_tag_TagFieldSetString(tag, 0x800, str_RSRC, resourceSep + 1);
+            cDirtysock_tag_TagFieldSetString(tag, 0x800, "RSRC", resourceSep + 1);
         }
     }
     ev[3] = (int)tag;
@@ -187,11 +182,6 @@ INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_parsePresence);
 // From peak3project's fork (github.com/peak3project/ssx3).
 // Fills the output record from the event tag fields.
 extern int BuddyApi_showNameTable[];
-extern int str_empty_n[];
-extern char str_SHOW[];
-extern char str_PROD_b[];
-extern char str_STAT_b[];
-extern char str_P[];
 extern char* cDirtysock_tag_TagFieldFind(const char* tag, const char* key);
 extern int cDirtysock_tag_TagFieldGetString(const char* data, char* buf, int len, const char* defval);
 extern int cDirtysock_tag_TagFieldGetFourCC(const char* data, int def);
@@ -225,7 +215,7 @@ void BuddyApi_parsePresence(BuddyApiRefT* self, char* ev, char* out) {
     out[164] = 0;
     out[84] = 0;
     out[0x40] = 0;
-    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(*(char**)(ev + 0xC), str_SHOW), buf, 0x100, (char*)str_empty_n);
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(*(char**)(ev + 0xC), "SHOW"), buf, 0x100, "");
     while (i < 6) {
         if (strcmp_a((const char*)BuddyApi_showNameTable[i], buf) == 0) {
             out[167] = i;
@@ -233,11 +223,11 @@ void BuddyApi_parsePresence(BuddyApiRefT* self, char* ev, char* out) {
         }
         i++;
     }
-    foundField = cDirtysock_tag_TagFieldFind(*(char**)(ev + 0xC), str_PROD_b);
+    foundField = cDirtysock_tag_TagFieldFind(*(char**)(ev + 0xC), "PROD");
     if (foundField) {
         *(int*)(out + 0xA8) |= 0x2000;
     }
-    cDirtysock_tag_TagFieldGetString(foundField, out + 0x54, 80, (char*)str_empty_n);
+    cDirtysock_tag_TagFieldGetString(foundField, out + 0x54, 80, "");
     if (out[84] != 0) {
         LobbyUtil_findCodeName(((char*)self), self->mProductKey, (short*)(&self->mLangs[0]), 1, out + 0x40, 20);
         out[164] = *(unsigned short*)&self->mLangs[0] >> 8;
@@ -246,8 +236,8 @@ void BuddyApi_parsePresence(BuddyApiRefT* self, char* ev, char* out) {
         out[165] = w;
     } else {
         i = 0;
-        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(*(char**)(ev + 0xC), str_STAT_b), buf, 0x100, (char*)str_empty_n);
-        fourcc = cDirtysock_tag_TagFieldGetFourCC(cDirtysock_tag_TagFieldFind(buf, str_P), 0);
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(*(char**)(ev + 0xC), "STAT"), buf, 0x100, "");
+        fourcc = cDirtysock_tag_TagFieldGetFourCC(cDirtysock_tag_TagFieldFind(buf, "P"), 0);
         if (self->mNumLangs > 0) {
             langSlot = (char*)&self->mLangs[0];
             for (; i < self->mNumLangs; i++, langSlot += 2) {
@@ -258,7 +248,7 @@ void BuddyApi_parsePresence(BuddyApiRefT* self, char* ev, char* out) {
                 foundField = cDirtysock_tag_TagFieldFind(buf, key);
                 if (foundField) {
                     unsigned char langHigh, langLow;
-                    cDirtysock_tag_TagFieldGetString(foundField, out + 0x54, 80, (char*)str_empty_n);
+                    cDirtysock_tag_TagFieldGetString(foundField, out + 0x54, 80, "");
                     langLow = key[1];
                     langHigh = key[0];
                     out[164] = langHigh;
@@ -286,9 +276,6 @@ void BuddyApi_parsePresence(BuddyApiRefT* self, char* ev, char* out) {
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_sendPresence);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_P[];
-extern char str_STAT_b[];
-extern char str_PROD_b[];
 extern int cDirtysock_tag_TagFieldSetFourCC(char* dst, int len, const char* key, int val);
 extern int cDirtysock_tag_TagFieldSetString(char* dst, int len, const char* key, const char* val);
 /**
@@ -303,14 +290,14 @@ extern int cDirtysock_tag_TagFieldSetString(char* dst, int len, const char* key,
 void BuddyApi_sendPresence(BuddyApiRefT* buddyRef) {
     char buf[0x200];
     if (buddyRef->mProductKey) {
-        cDirtysock_tag_TagFieldSetFourCC(buddyRef->mStatText, 0x100, str_P, buddyRef->mProductKey);
+        cDirtysock_tag_TagFieldSetFourCC(buddyRef->mStatText, 0x100, "P", buddyRef->mProductKey);
     }
     cDirtysock_tag_TagFieldDupl(buf, 0x200, buddyRef->mPresence);
     if (buddyRef->mStatText[0]) {
-        cDirtysock_tag_TagFieldSetString(buf, 0x200, str_STAT_b, buddyRef->mStatText);
+        cDirtysock_tag_TagFieldSetString(buf, 0x200, "STAT", buddyRef->mStatText);
     }
     if (buddyRef->mProdText[0]) {
-        cDirtysock_tag_TagFieldSetString(buf, 0x200, str_PROD_b, buddyRef->mProdText);
+        cDirtysock_tag_TagFieldSetString(buf, 0x200, "PROD", buddyRef->mProdText);
     }
     BuddyApi_sendCommand((int*)buddyRef, 0x50534554, (int)buf);
     buddyRef->mPresenceSendTime = 0;
@@ -522,12 +509,6 @@ int BuddyApi_configure(BuddyApiRefT* buddyApi, const char* src, int key, char* l
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_connect);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_PASS_c[];
-extern char str_USER_b[];
-extern char str_PROD_b[];
-extern char str_VERS_b[];
-extern char str_PRES[];
-extern char str_LKEY[];
 extern char* strchr(const char* s, int c);
 extern char* strncpy(char* d, const char* s, int n);
 extern char* strcpy(char* d, const char* s);
@@ -569,12 +550,12 @@ int BuddyApi_connect(BuddyApiRefT* self, int serverName, int port, int ms, char*
     self->mpConnectProc = (void (*)())cb;
     self->mPort = port;
     *buf = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x100, str_PROD_b, self->mProduct);
-    cDirtysock_tag_TagFieldSetString(buf, 0x100, str_VERS_b, self->mVersion);
-    cDirtysock_tag_TagFieldSetString(buf, 0x100, str_PRES, self->mPresText);
+    cDirtysock_tag_TagFieldSetString(buf, 0x100, "PROD", self->mProduct);
+    cDirtysock_tag_TagFieldSetString(buf, 0x100, "VERS", self->mVersion);
+    cDirtysock_tag_TagFieldSetString(buf, 0x100, "PRES", self->mPresText);
     if (strchr(host, ':') == 0) {
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_USER_b, nick);
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_LKEY, host);
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, "USER", nick);
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, "LKEY", host);
     } else {
         strncpy(loginCopy, host, 0xFF);
         loginCopy[0xFF] = 0;
@@ -586,11 +567,11 @@ int BuddyApi_connect(BuddyApiRefT* self, int serverName, int port, int ms, char*
             if ((unsigned int)(strlen(tag) + strlen(nick)) < 0x100) {
                 strcat(tag, nick);
             }
-            cDirtysock_tag_TagFieldSetString(buf, 0x100, str_USER_b, tag);
+            cDirtysock_tag_TagFieldSetString(buf, 0x100, "USER", tag);
             if (*sep == '$') {
-                cDirtysock_tag_TagFieldSetString(buf, 0x100, str_LKEY, sep + 1);
+                cDirtysock_tag_TagFieldSetString(buf, 0x100, "LKEY", sep + 1);
             } else {
-                cDirtysock_tag_TagFieldSetString(buf, 0x100, str_PASS_c, sep);
+                cDirtysock_tag_TagFieldSetString(buf, 0x100, "PASS", sep);
             }
         }
     }
@@ -619,7 +600,6 @@ void BuddyApi_setState_0B50(int* p, int a) __asm__("BuddyApi_setState");
 // (prototype from their definition at line 70)
 void BuddyApi_sendCommand_0B50(int* p, int a, int b) __asm__("BuddyApi_sendCommand");
 
-extern int str_empty_n[];
 extern int NetSession_disconnect(int);
 /**
  * Disconnects the buddy client.
@@ -636,7 +616,7 @@ int BuddyApi_disconnect(struct BuddyApiRefT* buddyRef) {
         ((void (*)(struct S07A0Obj*))((struct HostentT*)buddyRef->mpHostLookup)->Free)(((struct HostentT*)buddyRef->mpHostLookup));
         (*(struct HostentT**)&buddyRef->mpHostLookup) = 0;
     }
-    BuddyApi_sendCommand_0B50((int*)buddyRef, 0x44495343, (int)str_empty_n);
+    BuddyApi_sendCommand_0B50((int*)buddyRef, 0x44495343, (int)"");
     NetSession_disconnect(((int)buddyRef->mpSession));
     if (buddyRef->mState == 5) {
         BuddyApi_setState_0B50((int*)buddyRef, 6);
@@ -696,13 +676,6 @@ void BuddyApi_freeRoster(struct BuddyApiRefT* sp) {
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_requestRoster);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_PRES[];
-extern char str_LRSC[];
-extern char str_LIST[];
-extern char str_B[];
-extern char str_Y[];
-extern char str_ID[];
-extern char str_I_b[];
 extern int cDirtysock_tag_TagFieldSetString(char* dst, int len, const char* key, const char* val);
 extern int cDirtysock_tag_TagFieldSetNumber(char* dst, int len, const char* key, int val);
 extern int HashTable_create(int, int);
@@ -729,16 +702,16 @@ void* BuddyApi_requestRoster(BuddyApiRefT* self, int rosterCallback, int rosterU
         self->mpNameTable = (void*)HashTable_create(1000, 2000);
         self->mpRoster = (void*)SortList_create(100, 100, 0);
         buf[0] = 0;
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_LRSC, resourceName);
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_LIST, str_B);
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_PRES, str_Y);
-        cDirtysock_tag_TagFieldSetNumber(buf, 0x100, str_ID, 1);
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, "LRSC", resourceName);
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, "LIST", "B");
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, "PRES", "Y");
+        cDirtysock_tag_TagFieldSetNumber(buf, 0x100, "ID", 1);
         BuddyApi_sendCommand((int*)self, 0x52474554, (int)buf);
         buf[0] = 0;
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_LRSC, resourceName);
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_LIST, str_I_b);
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_PRES, str_Y);
-        cDirtysock_tag_TagFieldSetNumber(buf, 0x100, str_ID, 2);
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, "LRSC", resourceName);
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, "LIST", "I");
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, "PRES", "Y");
+        cDirtysock_tag_TagFieldSetNumber(buf, 0x100, "ID", 2);
         BuddyApi_sendCommand((int*)self, 0x52474554, (int)buf);
         SortList_bumpChanged((int)self->mpRoster, 1);
     }
@@ -771,15 +744,6 @@ extern int HashTable_findString(int, int);
 extern int SortList_getValue(int, int);
 extern int SortList_add(int, int);
 extern int HashTable_addString(int, int, int);
-extern char str_USER_b[];
-extern char str_PRES[];
-extern char str_LRSC[];
-extern char str_LIST[];
-extern char str_B[];
-extern char str_Y[];
-extern char str_ID[];
-extern char str_I_b[];
-extern char str_GROUP[];
 extern int cDirtysock_tag_TagFieldSetString(char* dst, int len, const char* key, const char* val);
 extern int cDirtysock_tag_TagFieldSetNumber(char* dst, int len, const char* key, int val);
 typedef struct { char b[0xB8]; } Ent_0E38;
@@ -826,29 +790,29 @@ int BuddyApi_addUser(BuddyApiRefT* self, char* buddyRecord, int callback, int us
     *(int*)(ent + 0xAC) = 0;
     if (*(int*)(buddyRecord + 0xA8) & 4) {
         buf[0] = 0;
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_LRSC, self->mResource);
-        cDirtysock_tag_TagFieldSetNumber(buf, 0x100, str_ID, self->mRequests[0][1]);
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_LIST, str_B);
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_PRES, str_Y);
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_USER_b, buddyRecord);
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_GROUP, buddyRecord + 0x20);
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, "LRSC", self->mResource);
+        cDirtysock_tag_TagFieldSetNumber(buf, 0x100, "ID", self->mRequests[0][1]);
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, "LIST", "B");
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, "PRES", "Y");
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, "USER", buddyRecord);
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, "GROUP", buddyRecord + 0x20);
         BuddyApi_sendCommand((int*)self, 0x52414444, (int)buf);
         *(int*)(ent + 0xA8) |= 0x10000;
         *(int*)(ent + 0xAC) = self->mRequestSeq;
     }
     if (*(int*)(buddyRecord + 0xA8) & 0x200) {
         buf[0] = 0;
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_LRSC, self->mResource);
-        cDirtysock_tag_TagFieldSetNumber(buf, 0x100, str_ID, self->mRequests[0][1]);
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_LIST, str_I_b);
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_USER_b, buddyRecord);
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, "LRSC", self->mResource);
+        cDirtysock_tag_TagFieldSetNumber(buf, 0x100, "ID", self->mRequests[0][1]);
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, "LIST", "I");
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, "USER", buddyRecord);
         BuddyApi_sendCommand((int*)self, 0x52414444, (int)buf);
         *(int*)(ent + 0xA8) |= 0x10000;
         *(int*)(ent + 0xAC) = self->mRequestSeq;
     }
     if (*(int*)(buddyRecord + 0xA8) & 0x800000) {
         buf[0] = 0;
-        cDirtysock_tag_TagFieldSetString(buf, 0x100, str_USER_b, buddyRecord);
+        cDirtysock_tag_TagFieldSetString(buf, 0x100, "USER", buddyRecord);
         BuddyApi_sendCommand((int*)self, 0x50414444, (int)buf);
     }
     return 0;
@@ -859,15 +823,6 @@ int BuddyApi_addUser(BuddyApiRefT* self, char* buddyRecord, int callback, int us
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_removeUser);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_USER_b[];
-extern char str_PRES[];
-extern char str_LRSC[];
-extern char str_LIST[];
-extern char str_B[];
-extern char str_Y[];
-extern char str_ID[];
-extern char str_I_b[];
-extern char str_GROUP[];
 extern char* strchr(const char* s, int c);
 extern int cDirtysock_tag_TagFieldSetString(char* dst, int len, const char* key, const char* val);
 extern int cDirtysock_tag_TagFieldSetNumber(char* dst, int len, const char* key, int val);
@@ -911,26 +866,26 @@ int BuddyApi_removeUser(BuddyApiRefT* self, char* name, int callback, int userDa
                 *(int*)(ent + 0xA8) ^= removedFlags;
                 if (removedFlags & 4) {
                     buf[0] = 0;
-                    cDirtysock_tag_TagFieldSetNumber(buf, 0x100, str_ID, self->mRequests[1][1]);
-                    cDirtysock_tag_TagFieldSetString(buf, 0x100, str_LRSC, self->mResource);
-                    cDirtysock_tag_TagFieldSetString(buf, 0x100, str_LIST, str_B);
-                    cDirtysock_tag_TagFieldSetString(buf, 0x100, str_PRES, str_Y);
-                    cDirtysock_tag_TagFieldSetString(buf, 0x100, str_USER_b, name);
-                    cDirtysock_tag_TagFieldSetString(buf, 0x100, str_GROUP, name + 0x20);
+                    cDirtysock_tag_TagFieldSetNumber(buf, 0x100, "ID", self->mRequests[1][1]);
+                    cDirtysock_tag_TagFieldSetString(buf, 0x100, "LRSC", self->mResource);
+                    cDirtysock_tag_TagFieldSetString(buf, 0x100, "LIST", "B");
+                    cDirtysock_tag_TagFieldSetString(buf, 0x100, "PRES", "Y");
+                    cDirtysock_tag_TagFieldSetString(buf, 0x100, "USER", name);
+                    cDirtysock_tag_TagFieldSetString(buf, 0x100, "GROUP", name + 0x20);
                     BuddyApi_sendCommand((int*)self, 0x5244454C, (int)buf);
                 }
                 if (removedFlags & 0x200) {
                     buf[0] = 0;
-                    cDirtysock_tag_TagFieldSetNumber(buf, 0x100, str_ID, self->mRequests[1][1]);
-                    cDirtysock_tag_TagFieldSetString(buf, 0x100, str_LRSC, self->mResource);
-                    cDirtysock_tag_TagFieldSetString(buf, 0x100, str_LIST, str_I_b);
-                    cDirtysock_tag_TagFieldSetString(buf, 0x100, str_USER_b, name);
+                    cDirtysock_tag_TagFieldSetNumber(buf, 0x100, "ID", self->mRequests[1][1]);
+                    cDirtysock_tag_TagFieldSetString(buf, 0x100, "LRSC", self->mResource);
+                    cDirtysock_tag_TagFieldSetString(buf, 0x100, "LIST", "I");
+                    cDirtysock_tag_TagFieldSetString(buf, 0x100, "USER", name);
                     BuddyApi_sendCommand((int*)self, 0x5244454C, (int)buf);
                 }
                 if (removedFlags & 0x800000) {
                     buf[0] = 0;
-                    cDirtysock_tag_TagFieldSetString(buf, 0x100, str_LRSC, self->mResource);
-                    cDirtysock_tag_TagFieldSetString(buf, 0x100, str_USER_b, name);
+                    cDirtysock_tag_TagFieldSetString(buf, 0x100, "LRSC", self->mResource);
+                    cDirtysock_tag_TagFieldSetString(buf, 0x100, "USER", name);
                     BuddyApi_sendCommand((int*)self, 0x5044454C, (int)buf);
                 }
                 if ((*(int*)(ent + 0xA8) & 0x100204) == 0) {
@@ -1029,8 +984,6 @@ INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_setPresence);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int BuddyApi_showNameTable[];
-extern char str_RSRC[];
-extern char str_SHOW[];
 extern int cDirtysock_tag_TagFieldSetString(char* dst, int len, const char* key, const char* val);
 extern int NetSession_getTick(int);
 extern void BuddyApi_sendPresence(BuddyApiRefT*);
@@ -1059,8 +1012,8 @@ int BuddyApi_setPresence(BuddyApiRefT* buddyRef, char* resourceText, int st, int
     }
     buf = buddyRef->mPresence;
     *buf = 0;
-    cDirtysock_tag_TagFieldSetString(buf, 0x80, str_RSRC, resourceText);
-    cDirtysock_tag_TagFieldSetString(buf, 0x80, str_SHOW, (char*)showName);
+    cDirtysock_tag_TagFieldSetString(buf, 0x80, "RSRC", resourceText);
+    cDirtysock_tag_TagFieldSetString(buf, 0x80, "SHOW", (char*)showName);
     if ((unsigned int)buddyRef->mPresenceSendTime == 0) {
         buddyRef->mPresenceSendTime = now + sendDelay;
     }
@@ -1079,9 +1032,6 @@ int BuddyApi_setPresence(BuddyApiRefT* buddyRef, char* resourceText, int st, int
 INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_sendMessage);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_BODY_b[];
-extern char str_SUBJ_b[];
-extern int str_empty_n[];
 extern char* cDirtysock_tag_TagFieldFind(const char* tag, const char* key);
 extern int cDirtysock_tag_TagFieldGetString(const char* data, char* buf, int len, const char* defval);
 /**
@@ -1098,8 +1048,8 @@ extern int cDirtysock_tag_TagFieldGetString(const char* data, char* buf, int len
  * @return 0, or -3 when refused
  */
 int BuddyApi_sendMessage(int* buddyRef, char* tag, int callback, int userData, int timeoutSecs) {
-    if (cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(tag, str_BODY_b), 0, 0, (char*)str_empty_n) < 0x40) {
-        if (cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(tag, str_SUBJ_b), 0, 0, (char*)str_empty_n) <= 0) {
+    if (cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(tag, "BODY"), 0, 0, "") < 0x40) {
+        if (cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(tag, "SUBJ"), 0, 0, "") <= 0) {
             BuddyApi_armRequest(buddyRef, 2, callback, userData, timeoutSecs);
             BuddyApi_sendCommand(buddyRef, 0x53454E44, (int)tag);
             return 0;
@@ -1135,12 +1085,6 @@ INCLUDE_ASM("seg/seg_2F0F40", BuddyApi_update);
 extern char str_connecting_to_pct_08x_pct_d_b[];
 extern char str_PRES_buddy_pct_s_show_pct_d_prod_pct_s_p[];
 extern char str_recv[];
-extern char str_ID[];
-extern char str_SIZE[];
-extern char str_USER_b[];
-extern int str_empty_n[];
-extern char str_GROUP[];
-extern char str_FUSR[];
 extern int NetSession_getTick(int);
 extern void f17_5908(int) __asm__("NetSession_update");
 extern int NetSession_connect(int, int, int);
@@ -1319,20 +1263,20 @@ void BuddyApi_update(struct Conn_17D8* self) {
             self->admnCb(self, &ev, self->admnCtx);
         }
         if (ev.type == 0x52474554) {
-            if (cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(ev.data, str_ID), 0) == 2) {
-                self->rostCount = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(ev.data, str_SIZE), 0);
+            if (cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(ev.data, "ID"), 0) == 2) {
+                self->rostCount = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(ev.data, "SIZE"), 0);
                 done = self->rostCount == 0;
             }
         }
         if (ev.type == 0x524F5354 && self->roster != 0) {
             flags = 4;
-            id = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(ev.data, str_ID), 0);
+            id = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(ev.data, "ID"), 0);
             if (id != 1) flags = 0;
             if (id == 2) flags = 0x200;
             if (flags == 0x200) {
                 if (--self->rostCount == 0) done = 1;
             }
-            cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(ev.data, str_USER_b), name, 0x20, (char*)str_empty_n);
+            cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(ev.data, "USER"), name, 0x20, "");
             BuddyApi_stripNameSuffix(name);
             if (self->mAllowDottedNames != 0 || strchr(name, '.') == 0) {
                 id = HashTable_findString(self->names, (int)name);
@@ -1348,7 +1292,8 @@ void BuddyApi_update(struct Conn_17D8* self) {
                 if (id != 0) {
                     ent = (char*)SortList_getValue(self->roster, id);
                     if (ent != 0) {
-                        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(ev.data, str_GROUP), ent + 0x20, 0x20, (char*)str_empty_n);
+                        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(ev.data, "GROUP"), ent + 0x20,
+                                                         0x20, "");
                         if (flags != 0) {
                             *(int*)(ent + 0xA8) = (*(int*)(ent + 0xA8) | flags) & ~0x100000;
                         }
@@ -1357,7 +1302,7 @@ void BuddyApi_update(struct Conn_17D8* self) {
             }
         }
         if (ev.type == 0x50474554 && self->roster != 0) {
-            cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(ev.data, str_USER_b), name, 0x20, (char*)str_empty_n);
+            cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(ev.data, "USER"), name, 0x20, "");
             BuddyApi_stripNameSuffix(name);
             id = HashTable_findString(self->names, (int)name);
             if (id != 0) {
@@ -1372,7 +1317,7 @@ void BuddyApi_update(struct Conn_17D8* self) {
         }
         if (ev.type == 0x52414444 && self->roster != 0) {
             ev.kind = 0x61646475;
-            id = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(ev.data, str_ID), 0);
+            id = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(ev.data, "ID"), 0);
             for (i = 0; (ent = (char*)SortList_getAt(self->roster, i)) != 0; i++) {
                 if ((*(int*)(ent + 0xA8) & 0x10000) && *(int*)(ent + 0xAC) == id) {
                     if (ev.arg != 0) {
@@ -1384,7 +1329,7 @@ void BuddyApi_update(struct Conn_17D8* self) {
                         SortList_remove(self->roster, f17_EED08(self->names, ent));
                         lobbyman_free(ent);
                     } else {
-                        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(ev.data, str_FUSR), name, 0x20, (char*)str_empty_n);
+                        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(ev.data, "FUSR"), name, 0x20, "");
                         BuddyApi_stripNameSuffix(name);
                         if (name[0] != 0 && (unsigned int)strlen(name) < 0x20) {
                             int k = f17_EED08(self->names, ent);
@@ -1405,7 +1350,7 @@ void BuddyApi_update(struct Conn_17D8* self) {
             SortList_bumpChanged(self->roster, 1);
         }
         if (ev.type == 0x5244454C && self->req[1].cb != 0) {
-            if (cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(ev.data, str_ID), 0) == self->req[1].seq) {
+            if (cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(ev.data, "ID"), 0) == self->req[1].seq) {
                 ev.kind = 0x64656C75;
                 self->req[1].cb(self, &ev, self->req[1].ctx);
                 self->req[1].cb = 0;

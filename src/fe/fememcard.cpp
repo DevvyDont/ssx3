@@ -18,8 +18,6 @@
 INCLUDE_ASM("fe/fememcard", cFEStateMemCard_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_06cAutoload[];
-extern char str_mc_messages[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* screen, int hash);
@@ -35,20 +33,19 @@ extern "C" void* cSSXApp_getMCManager(void* p);
 void cFEStateMemCard::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_06cAutoload), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("06cAutoload"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
     cSSXApp_getMCManager(SSXApp);
-    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_mc_messages))->setVisible(0);
+    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("mc messages"))->setVisible(0);
 }
 #endif
 
 //100%
 INCLUDE_ASM("fe/fememcard", cFEStateMemCard_onUpdate);
 #ifdef SKIP_ASM
-extern char str_exclam[];
 extern "C" void cFEMemCard_onUpdate(void* self);
 extern "C" bool cMCOverlayManager_isManagerDone(void* mp);
 extern "C" void cUIThing_deleteAnimation(void* obj);
@@ -65,11 +62,11 @@ void cFEStateMemCard::onUpdate()
 {
     cFEMemCard_onUpdate(this);
     if (cMCOverlayManager_isManagerDone(cSSXApp_getMCManager(SSXApp)) != 0 || mState == cFEMemCard::kDONE) {
-        void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_exclam));
+        void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("exclam"));
         if (obj != 0) {
             cUIThing_deleteAnimation(obj);
         }
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_mc_messages))->setVisible(0);
+        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("mc messages"))->setVisible(0);
     }
 }
 #endif
@@ -77,7 +74,6 @@ void cFEStateMemCard::onUpdate()
 //100%
 INCLUDE_ASM("fe/fememcard", cFEStateMemCard_callbackConfirmFormat);
 #ifdef SKIP_ASM
-extern char str_kT_MEMOVNotFormattedPS2[];
 extern "C" void cMCOverlayManager_getDeviceNumberString(void* mp, void* out, int a2);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
@@ -107,9 +103,9 @@ extern "C" void cFEStateMemCard_callbackConfirmFormat(void)
     cFELocale* locale = SSXApp->FELocale;
 #if RETAIL_VTABLES
     sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
-    unsigned short* formatText = vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_MEMOVNotFormattedPS2));
+    unsigned short* formatText = vt[4].fn(vthis(locale, vt[4]), GetHashValue32("kT_MEMOVNotFormattedPS2"));
 #else
-    unsigned short* formatText = locale->getStringByHash(GetHashValue32(str_kT_MEMOVNotFormattedPS2));
+    unsigned short* formatText = locale->getStringByHash(GetHashValue32("kT_MEMOVNotFormattedPS2"));
 #endif /* RETAIL_VTABLES */
     sprintf1(buf, formatText, &loc);
     cFEStateMemCard* st = cFEStateMemCard_mInstance_K186C98;
@@ -125,9 +121,6 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBESaveInterface_getSaveProfileSize();
-extern char str_kT_MEMFENotDetectedStartUpPS2[];
-extern char str_kT_CMNYes[];
-extern char str_kT_MEMOVRetry[];
 extern "C" void cMCOverlayManager_getDeviceNumberString(void* mp, void* out, int a2);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 // Typed view of cFEStateMemCard_mInstance (other functions in this unit declare it as void*).
@@ -167,9 +160,9 @@ extern "C" void cFEStateMemCard_callbackConfirmNoCards(void)
 #if RETAIL_VTABLES
     sVEntry<unsigned short*(void*, int)>* lvt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, lo);
     void* loThis = vthis(lo, lvt[4]);
-    unsigned short* fmt = lvt[4].fn(loThis, GetHashValue32(str_kT_MEMFENotDetectedStartUpPS2));
+    unsigned short* fmt = lvt[4].fn(loThis, GetHashValue32("kT_MEMFENotDetectedStartUpPS2"));
 #else
-    unsigned short* fmt = lo->getStringByHash(GetHashValue32(str_kT_MEMFENotDetectedStartUpPS2));
+    unsigned short* fmt = lo->getStringByHash(GetHashValue32("kT_MEMFENotDetectedStartUpPS2"));
 #endif /* RETAIL_VTABLES */
     sprintf1(popupText, fmt, &loc, need);
     cFEStateMemCard* st = (cFEStateMemCard*)cFEStateMemCard_mInstance_86D60;
@@ -184,9 +177,9 @@ extern "C" void cFEStateMemCard_callbackConfirmNoCards(void)
         sVEntry<unsigned short*(void*, int)>* lvt2 = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, lo2);
         w += wvt[26].delta;
         void* lo2This = vthis(lo2, lvt2[4]);
-        wvt[26].fn(w, lvt2[4].fn(lo2This, GetHashValue32(str_kT_CMNYes)), 0);
+        wvt[26].fn(w, lvt2[4].fn(lo2This, GetHashValue32("kT_CMNYes")), 0);
 #else
-        st->mStatusPopup->setButtonText(SSXApp->FELocale->getStringByHash(GetHashValue32(str_kT_CMNYes)), 0);
+        st->mStatusPopup->setButtonText(SSXApp->FELocale->getStringByHash(GetHashValue32("kT_CMNYes")), 0);
 #endif /* RETAIL_VTABLES */
     }
     {
@@ -197,9 +190,9 @@ extern "C" void cFEStateMemCard_callbackConfirmNoCards(void)
         sVEntry<unsigned short*(void*, int)>* lvt2 = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, lo2);
         w += wvt[26].delta;
         void* lo2This = vthis(lo2, lvt2[4]);
-        wvt[26].fn(w, lvt2[4].fn(lo2This, GetHashValue32(str_kT_MEMOVRetry)), 1);
+        wvt[26].fn(w, lvt2[4].fn(lo2This, GetHashValue32("kT_MEMOVRetry")), 1);
 #else
-        st->mStatusPopup->setButtonText(SSXApp->FELocale->getStringByHash(GetHashValue32(str_kT_MEMOVRetry)), 1);
+        st->mStatusPopup->setButtonText(SSXApp->FELocale->getStringByHash(GetHashValue32("kT_MEMOVRetry")), 1);
 #endif /* RETAIL_VTABLES */
     }
     ((cFEStateMemCard*)cFEStateMemCard_mInstance_86D60)->mStatusPopup->setDefaultButton(1);
@@ -475,8 +468,6 @@ void cFEStateMemCard::exitScreen()
 INCLUDE_ASM("fe/fememcard", cFEStateMemCard_callbackConfirmNoFreeBlocks);
 #ifdef SKIP_ASM
 extern void* cFEStateMemCard_mInstance;
-extern char str_kT_MEMNoSpaceStartPS2[];
-extern char str_kT_MEMOVRetry[];
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -525,9 +516,9 @@ extern "C" void cFEStateMemCard_callbackConfirmNoFreeBlocks(void)
     cFELocale* locale = SSXApp->FELocale;
 #if RETAIL_VTABLES
     sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
-    unsigned short* fmt = vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_MEMNoSpaceStartPS2));
+    unsigned short* fmt = vt[4].fn(vthis(locale, vt[4]), GetHashValue32("kT_MEMNoSpaceStartPS2"));
 #else
-    unsigned short* fmt = locale->getStringByHash(GetHashValue32(str_kT_MEMNoSpaceStartPS2));
+    unsigned short* fmt = locale->getStringByHash(GetHashValue32("kT_MEMNoSpaceStartPS2"));
 #endif /* RETAIL_VTABLES */
     sprintf1(buf, fmt, &loc, size);
     cFEStateMemCard_mInstance_K186C98->getPopup(buf, 0, 0, 0, 0, 0);
@@ -538,10 +529,10 @@ extern "C" void cFEStateMemCard_callbackConfirmNoFreeBlocks(void)
     cFELocale* buttonLocale = SSXApp->FELocale;
     sVEntry<int(void*, int)>* vt2 = (sVEntry<int(void*, int)>*)VPTR_OF(cUILocaleInterface, buttonLocale);
     void* o2this = vthis(buttonLocale, vt2[4]);
-    int id = vt2[4].fn(o2this, GetHashValue32(str_kT_MEMOVRetry));
+    int id = vt2[4].fn(o2this, GetHashValue32("kT_MEMOVRetry"));
     bvt[26].fn(bthis, id, 1);
 #else
-    unsigned short* retryText = SSXApp->FELocale->getStringByHash(GetHashValue32(str_kT_MEMOVRetry));
+    unsigned short* retryText = SSXApp->FELocale->getStringByHash(GetHashValue32("kT_MEMOVRetry"));
     cFEStateMemCard_mInstance_86F90->mStatusPopup->setButtonText(retryText, 1);
 #endif /* RETAIL_VTABLES */
     cFEStateMemCard_mInstance_86F90->mStatusPopup->setDefaultButton(1);
@@ -693,7 +684,7 @@ extern "C" void cUIText_setUnicodeStringWrap(void* self, unsigned short* str);
 void cFEStateMemCard::displayStatus()
 {
     cFEStateMemCard* st = cFEStateMemCard_mInstance_86F90;
-    cUIThing* obj = cUIScreen_getObjectByHashName(st->mpScreen, GetHashValue32(str_mc_messages));
+    cUIThing* obj = cUIScreen_getObjectByHashName(st->mpScreen, GetHashValue32("mc messages"));
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
     int managerState = mp->mState;
     if (managerState == kMCOverlay_LoadStart || managerState == kMCOverlay_LoadClosing
@@ -719,9 +710,7 @@ INCLUDE_ASM("fe/fememcard", cFEStateMemCard_startProfileRead);
 extern void* cFEStateMemCard_mInstance;
 extern int cFEStateMemCard_mStage;
 extern int cFEStateMemCard_mProfileFile;
-extern char str_exclam[];
 extern char str_pct_s_pct_s_c[];
-extern char str_at_loadanim[];
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -780,10 +769,10 @@ extern "C" void cFEStateMemCard_startProfileRead(void)
     cFEMemCard_SetLoadPressed(cFEStateMemCard_mInstance, 1);
     cFEStateMemCard* st = cFEStateMemCard_mInstance_86F90;
     st->mIsProcessing = 1;
-    void* obj = cUIScreen_getObjectByHashName(st->mpScreen, GetHashValue32(str_exclam));
+    void* obj = cUIScreen_getObjectByHashName(st->mpScreen, GetHashValue32("exclam"));
     if (obj) {
         void* bank = &cFEStateMemCard_mInstance_86F90->mpEngine->mAnimBank;
-        void* anim = cUIAnimationBank_getAnimationByHashName(bank, GetHashValue32(str_at_loadanim));
+        void* anim = cUIAnimationBank_getAnimationByHashName(bank, GetHashValue32("@loadanim"));
         if (anim)
             cUIThing_playAnimation(obj, anim, 9, 0, 0);
     }
@@ -793,7 +782,6 @@ extern "C" void cFEStateMemCard_startProfileRead(void)
 //100%
 INCLUDE_ASM("fe/fememcard", cFEStateMemCard_startSettingsRead);
 #ifdef SKIP_ASM
-extern char str_at_loadanim[];
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBESaveInterface_getSaveGameSize_K187920() __asm__("cBESaveInterface_getSaveGameSize__FPv");
@@ -828,10 +816,10 @@ extern "C" void cFEStateMemCard_startSettingsRead(void)
     mp->SetState(53);
     cFEStateMemCard* st = cFEStateMemCard_mInstance_86F90;
     st->mType = two;
-    void* obj = cUIScreen_getObjectByHashName(st->mpScreen, GetHashValue32(str_exclam));
+    void* obj = cUIScreen_getObjectByHashName(st->mpScreen, GetHashValue32("exclam"));
     if (obj) {
         void* bank = &cFEStateMemCard_mInstance_86F90->mpEngine->mAnimBank;
-        void* anim = cUIAnimationBank_getAnimationByHashName(bank, GetHashValue32(str_at_loadanim));
+        void* anim = cUIAnimationBank_getAnimationByHashName(bank, GetHashValue32("@loadanim"));
         if (anim)
             cUIThing_playAnimation(obj, anim, 9, 0, 0);
     }

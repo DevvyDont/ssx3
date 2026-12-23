@@ -18,7 +18,6 @@ INCLUDE_ASM("main/gamerender", cGameViewMan_cGameViewMan);
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void cCamera_setCurrentController(void* self, int mode);
-extern char str_GameCamera[];
 
 
 struct sCamRef22E3B8 {
@@ -58,7 +57,7 @@ extern "C" cGameViewMan22E3B8* cGameViewMan_cGameViewMan(cGameViewMan22E3B8* sel
     unsigned int i;
     for (i = 0; i < 2; i++) {
         if (i < self->m_uiNumPlayers) {
-            self->cams[i].p = new (str_GameCamera, 0x20000000, 0) cCamera(i);
+            self->cams[i].p = new ("GameCamera", 0x20000000, 0) cCamera(i);
             cCamera* camera = self->cams[i].p;
             camera->init(0.7853982f, 30.0f, farClip, i);
             cCamera_setCurrentController(self->cams[i].p, 2);

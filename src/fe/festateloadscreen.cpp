@@ -42,12 +42,6 @@ extern "C" void* cUIState_cUIState(void* self, void* engine);
 extern "C" void cFELoadScreen_loadTexture(cFELoadScreen* self, int type);
 extern "C" void cUIStateStack_push(void* list, void* screen);
 extern int cRealFE_mStartState;
-extern char str_UIEngine_b[];
-extern char str_data_ui_fl[];
-extern char str_FLUIInput[];
-extern char D_0047BFD0[];
-extern char D_0047BFE8[];
-extern char D_0047C000[];
 extern void* cFEInput_vtbl[];
 extern void* cFELoadStateInLodge_vtbl[];
 extern void* cFELoadHintState_vtbl[];
@@ -59,41 +53,43 @@ extern void* cFELoadState_vtbl[];
 static inline char* newScreenA_233438(void* self)
 {
 #if RETAIL_VTABLES
-    char* p = (char*)cMemMan_alloc(0x48, D_0047BFD0, 0, 0);
+    char* p = (char*)cMemMan_alloc(0x48, "cFELoadStateInLodge", 0, 0);
     cUIState_cUIState(p, *(void**)((char*)self + 0xC));
     *(void***)(p + 8) = cFELoadStateInLodge_vtbl;
     return p;
 #else
     cFELoadScreen* screen = (cFELoadScreen*)self;
-    return (char*)new (cMemMan_alloc(sizeof(cFELoadStateInLodge), D_0047BFD0, 0, 0)) cFELoadStateInLodge(screen->mpUI);
+    return (char*)new (cMemMan_alloc(sizeof(cFELoadStateInLodge), "cFELoadStateInLodge", 0, 0)) cFELoadStateInLodge(
+            screen->mpUI);
 #endif /* RETAIL_VTABLES */
 }
 
 static inline char* newScreenB_233438(void* self)
 {
 #if RETAIL_VTABLES
-    cFELoadHintState* p = (cFELoadHintState*)cMemMan_alloc(0x4C, D_0047BFE8, 0, 0);
+    cFELoadHintState* p = (cFELoadHintState*)cMemMan_alloc(0x4C, "cFELoadHintState", 0, 0);
     cUIState_cUIState(p, *(void**)((char*)self + 0xC));
     p->mpParentModule = 0;
     VPTR_OF(cListNode, p) = cFELoadHintState_vtbl;
     return ((char*)p);
 #else
     cFELoadScreen* screen = (cFELoadScreen*)self;
-    return (char*)new (cMemMan_alloc(sizeof(cFELoadHintState), D_0047BFE8, 0, 0)) cFELoadHintState(screen->mpUI);
+    return (char*)new (cMemMan_alloc(sizeof(cFELoadHintState), "cFELoadHintState", 0, 0)) cFELoadHintState(
+            screen->mpUI);
 #endif /* RETAIL_VTABLES */
 }
 
 static inline char* newScreenC_233438(void* self)
 {
 #if RETAIL_VTABLES
-    cFELoadState* p = (cFELoadState*)cMemMan_alloc(0x4C, D_0047C000, 0, 0);
+    cFELoadState* p = (cFELoadState*)cMemMan_alloc(0x4C, "cFELoadState", 0, 0);
     cUIState_cUIState(p, *(void**)((char*)self + 0xC));
     p->mpParentModule = 0;
     VPTR_OF(cListNode, p) = cFELoadState_vtbl;
     return ((char*)p);
 #else
     cFELoadScreen* screen = (cFELoadScreen*)self;
-    return (char*)new (cMemMan_alloc(sizeof(cFELoadState), D_0047C000, 0, 0)) cFELoadState(screen->mpUI);
+    return (char*)new (cMemMan_alloc(sizeof(cFELoadState), "cFELoadState", 0, 0)) cFELoadState(screen->mpUI);
 #endif /* RETAIL_VTABLES */
 }
 
@@ -113,14 +109,14 @@ void cFELoadScreen::load()
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
         ps2GraphicsMan->InitTextures(0x100);
     }
-    cUIEngine* eng = new (str_UIEngine_b, 0x100, 0) cUIEngine;
+    cUIEngine* eng = new ("UIEngine", 0x100, 0) cUIEngine;
     mpUI = eng;
-    cUIEngine_loadFile(eng, str_data_ui_fl);
+    cUIEngine_loadFile(eng, "data/ui/fl");
     mpUI->mpFontInterface = SSXApp->Fonts;
     mpUI->mpLocaleInterface = (cUILocaleInterface*)SSXApp->FELocale;
     {
 #if RETAIL_VTABLES
-        cFEInput* feInput = (cFEInput*)operator new(sizeof(cFEInput), str_FLUIInput, 0x100, 0);
+        cFEInput* feInput = (cFEInput*)operator new(sizeof(cFEInput), "FLUIInput", 0x100, 0);
         feInput->mPadNum = 0;
         VPTR_OF(cUIInput, feInput) = cFEInput_vtbl;
         feInput->mpInput = 0;
@@ -128,7 +124,7 @@ void cFELoadScreen::load()
         feInput->miVKey = 0;
         feInput->miAsciiKey = 0;
 #else
-        cFEInput* feInput = new (str_FLUIInput, 0x100, 0) cFEInput;
+        cFEInput* feInput = new ("FLUIInput", 0x100, 0) cFEInput;
 #endif /* RETAIL_VTABLES */
         mpUI->mpInput = feInput;
     }
@@ -162,9 +158,6 @@ extern "C" int cBENewPlayerInterface_getHumanRider(void* player, int idx);
 void cMemMan_free(void*);
 extern "C" char* FILE_loadpackz(const char* name, int flags);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_data_ui_charpic_big[];
-extern char str_pct_spct_s_ssh[];
-extern char str_CharaPics[];
 extern char* cFELoadScreen_riderNameTable[];
 extern int cFELoadScreen_flatSuffix;
 extern int cFELoadScreen_smallFlatSuffix;
@@ -195,9 +188,9 @@ void cFELoadScreen::loadTexture(int type)
     char name[0x70];
     void* plr = cBE_getInterface_3438(cBE_getBE(), 1);
     cBE_getInterface_3438(cBE_getBE(), 0);
-    cBigFile bf(str_data_ui_charpic_big, 0x100);
+    cBigFile bf("data/ui/charpic.big", 0x100);
     if (type == 1) {
-        const char* fmt = str_pct_spct_s_ssh;
+        const char* fmt = "|%s%s.ssh";
         cBE_getInterface_3438(SSXApp->BE, 7);
         tBENetworkDB* opt = ((&cBENetworkInterface_networkOpt));
         if (opt->bIsNetworkGame != 0) {
@@ -210,15 +203,16 @@ void cFELoadScreen::loadTexture(int type)
             sprintf(name, fmt, cFELoadScreen_riderNameTable[cBENewPlayerInterface_getRiderCharID(plr, cBENewPlayerInterface_getHumanRider(plr, 0))], cFELoadScreen_flatSuffix);
         }
         char* data = FILE_loadpackz(name, 0x3000100);
-        mTexID[0] = loadTex_3640(data, str_CharaPics);
+        mTexID[0] = loadTex_3640(data, "CharaPics");
         if (data != 0)
             cMemMan_free(data);
     } else if (type == 2 && cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
         int* slot = (int*)(&mTexID[0]);
         for (int i = 0; i < 2; i++) {
-            sprintf(name, str_pct_spct_s_ssh, cFELoadScreen_riderNameTable[cBENewPlayerInterface_getPlayerCharID(plr, i)], cFELoadScreen_smallFlatSuffix);
+            sprintf(name, "|%s%s.ssh", cFELoadScreen_riderNameTable[cBENewPlayerInterface_getPlayerCharID(plr, i)],
+                    cFELoadScreen_smallFlatSuffix);
             char* data = FILE_loadpackz(name, 0x3000100);
-            *slot = loadTex_3640(data, str_CharaPics);
+            *slot = loadTex_3640(data, "CharaPics");
             if (data != 0)
                 cMemMan_free(data);
             slot++;
@@ -570,7 +564,6 @@ extern "C" cUIState* cUIStateStack_findState(void* list, int hash);
 // spelled with splat's globals; the const object's loads are loop-invariant (RTX_UNCHANGING).
 extern const float cGFFinishlineState_update_kVelocityStopThresholdCPS;
 extern int cGFFinishlineState_update_initFlag;
-extern char str_finishov_b[];
 
 struct sRace_233CD8 {
     char pad0[0x48];
@@ -610,7 +603,7 @@ void cGFFinishlineState::update()
                 cOVStateManager_triggerFinishOverlay();
                 if (mSubState != 2) {
                     cUIState* finishOverlay = cUIStateStack_findState(&SSXApp->Game->UI->mStateStack,
-                                                                      GetHashValue32(str_finishov_b));
+                                                                      GetHashValue32("finishov"));
                     if (finishOverlay != 0) {
                         finishOverlay->handleEvent(0, 0);
                     }
@@ -661,8 +654,7 @@ void cGFFinishlineState::update()
         if (cSSXScriptEngine_GetNISListState(ScriptEngine, 0) == 1) {
             break;
         }
-        cUIState* finishOverlay = cUIStateStack_findState(&SSXApp->Game->UI->mStateStack,
-                                                          GetHashValue32(str_finishov_b));
+        cUIState* finishOverlay = cUIStateStack_findState(&SSXApp->Game->UI->mStateStack, GetHashValue32("finishov"));
         if (finishOverlay != 0) {
             finishOverlay->handleEvent(1, 0);
         }

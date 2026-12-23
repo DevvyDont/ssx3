@@ -53,8 +53,6 @@ INCLUDE_ASM("ai/ai", cAI_cAI);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char str_FocusMan[];
-extern char str_DangerMan[];
 
 /**
  * Constructs the AI manager: its state handlers, its focus and danger managers and a cleared race rank type.
@@ -66,8 +64,8 @@ extern char str_DangerMan[];
 cAI::cAI()
 {
     cFocusMan** slot = &FocusMan;
-    *slot = new (str_FocusMan, 0, 0) cFocusMan;
-    DangerMan = new (str_DangerMan, 0, 0) cDangerMan(this);
+    *slot = new ("FocusMan", 0, 0) cFocusMan;
+    DangerMan = new ("DangerMan", 0, 0) cDangerMan(this);
     RaceRankType = 0;
 }
 #endif
@@ -624,7 +622,6 @@ INCLUDE_ASM("ai/ai", cAI_InitPlayers);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern cPadCache* PadCache;
-extern char str_Player[];
 extern "C" int cBENewPlayerInterface_getRiderCtrlID(void* iface, int i);
 extern "C" int cBENewPlayerInterface_getControllerMapping(void* iface, int i);
 extern "C" cInput* cInputSync_createlocalinput(cInputSync* sync, cInput* realInput);
@@ -676,7 +673,7 @@ void cAI::InitPlayers()
     int n = cBENewRaceInterface_newRace.iNumberHumans;
     for (; i < n; i++) {
         int ch = cBENewPlayerInterface_getRiderCtrlID(iface, i);
-        cPlayer* obj = new (str_Player, (int)0x80000000, 0) cPlayer;
+        cPlayer* obj = new ("Player", (int)0x80000000, 0) cPlayer;
         Riders[i] = obj;
         Riders[i]->mAIIndex = idx;
         Riders[i]->mViewIndex = idx;
@@ -740,7 +737,6 @@ extern "C" void cBEStatInterface_setStatLevel(void* self, int rider, int value);
 extern "C" void cRider_addFocusBox(void* self);
 extern "C" void cRider_initOnce(void* self, int immediate);
 void cBENewRaceInterface_assignPlayer(void*, int, int) __asm__("cBENewRaceInterface_assignPlayer__FPvii");
-extern char str_MissionRider[];
 
 /**
  * Creates the mission rider (at most one) after the riders already allocated, driven by the playback input.
@@ -758,7 +754,7 @@ void cAI::initMissionRiders()
     char* rm = (char*)cBE_getInterface_Fv(cBE_getBE(), 0);
     cPlaybackMan* playbackMan = SSXApp->Game->PlaybackMan;
     int idx = NumberOfRidersAllocated;
-    cMissionRider* obj = new (str_MissionRider, 0x80000000, 0) cMissionRider;
+    cMissionRider* obj = new ("MissionRider", 0x80000000, 0) cMissionRider;
     obj->Input = playbackMan->Input;
     obj->Pad = 0;
     cAnimModel_setScale(obj->mAnimModel, 0.5f, 0.5f);
@@ -789,7 +785,6 @@ extern "C" void cComputer_setAttributeLevels(void*);
 extern "C" void cComputer_updateRiderDifficulty(void*);
 extern "C" void cAI_applyComputerRulesCustom(cAI* self, cComputer* rider);
 void cBENewRaceInterface_assignPlayer(void*, int, int) __asm__("cBENewRaceInterface_assignPlayer__FPvii");
-extern char str_ComputerRider[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 
 /**
@@ -810,7 +805,7 @@ void cAI::initComputerRiders()
     for (int i = 0; i < n; i++)
     {
         int ch = cBENewPlayerInterface_getRiderCharID(iface, idx);
-        cComputer* obj = new (str_ComputerRider, 0x80000000, 0) cComputer(0);
+        cComputer* obj = new ("ComputerRider", 0x80000000, 0) cComputer(0);
         cRider** slot = &Riders[idx];
         cRider* rider = obj;
         *slot = rider;
@@ -847,7 +842,6 @@ extern "C" void cBENewPlayerInterface_setRiderCharID(void* iface, int rider, int
 extern "C" void cBENewPlayerInterface_setRiderCheatCharID(void* iface, int rider, int v);
 struct cRider;
 void cRider_addRiderMetrix(cRider* rider);
-extern char str_ComputerActorRider[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 
 /**
@@ -866,7 +860,7 @@ void cAI::initComputerActors()
     for (int i = 0; i < n; i++)
     {
         int ch = PodiumActorList[NumberOfActorsAllocated];
-        cComputer* obj = new (str_ComputerActorRider, 0x80000000, 0) cComputer(1);
+        cComputer* obj = new ("ComputerActorRider", 0x80000000, 0) cComputer(1);
         cRider* rider = obj;
         Riders[idx] = rider;
         rider->mAIIndex = idx;
@@ -1747,8 +1741,6 @@ extern "C" void cGameAnimMap_addSource(void* map, int i, void* anim);
 // PORT: the original passes the map to cGameAnimMap_testResolve(), whose symbol is declared with no params.
 void cGameAnimMap_testResolve_impl(void* map) __asm__("cGameAnimMap_testResolve__Fv");
 struct sAnimTable { void* anims[1]; };
-extern char str_data_char_anm_big[];
-extern char str_AdfDataSource[];
 extern char* kAnimBankName[1];
 
 /**
@@ -1762,10 +1754,10 @@ extern "C" void cAI_loadAnims(void)
 {
     void* handle;
     int i;
-    FILESYS_addbigsync(str_data_char_anm_big, 0, 100, &handle);
+    FILESYS_addbigsync("data/char/anm.big", 0, 100, &handle);
     for (i = 0; i < 1; i++)
     {
-        cAdfDataSource* bank = new (str_AdfDataSource, 0, 0) cAdfDataSource(kAnimBankName[i]);
+        cAdfDataSource* bank = new ("AdfDataSource", 0, 0) cAdfDataSource(kAnimBankName[i]);
         ((sAnimTable*)cAnimDataBase_TheAnimDataBase)->anims[(unsigned char)i] = bank;
         cGameAnimMap_addSource(cGameAnimMap_TheGameAnimMap, i, bank);
     }

@@ -47,10 +47,6 @@ extern t3Vector t3vect_Zero_act __asm__("t3vect_Zero");     // zero vector
 extern void* cCTAction_vtbl[];      // cCTAction vtable
 extern void* cCTActionBoundedCam_vtbl[];      // bounded cam
 extern void* cCTActionSpline_vtbl[];      // spline
-extern char str_Camera_Switch_Action[];
-extern char str_Camera_Bound_Action[];
-extern char str_Camera_Spline_Action[];
-extern char str_Camera_Action_None[];
 
 // PORT: raw vtable stores stand in for the real virtual classes (vptr at 0x4, after `type`).
 // Classes with their own vtable set `type` in their own ctor, after the derived vptr store.
@@ -190,28 +186,28 @@ extern "C" int get_camaction(void* reader, void** out)
 #if RETAIL_VTABLES
     switch (type) {
     case eCTActionSwitchCam: {
-        sCTActSwitchA* action = new (str_Camera_Switch_Action, 0, 0) sCTActSwitchA;
+        sCTActSwitchA* action = new ("Camera Switch Action", 0, 0) sCTActSwitchA;
         int bytesRead = get_cCTActionSwitchCam(reader, (cCTActionSwitchCam*)action);
         *out = action;
         n += bytesRead;
         break;
     }
     case eCTActionBoundedCam: {
-        sCTActBoundedA* action = new (str_Camera_Bound_Action, 0, 0) sCTActBoundedA;
+        sCTActBoundedA* action = new ("Camera Bound Action", 0, 0) sCTActBoundedA;
         int bytesRead = get_cCTActionBoundedCam(reader, (cCTActionBoundedCam*)action);
         *out = action;
         n += bytesRead;
         break;
     }
     case eCTActionSpline: {
-        sCTActSplineA* action = new (str_Camera_Spline_Action, 0, 0) sCTActSplineA;
+        sCTActSplineA* action = new ("Camera Spline Action", 0, 0) sCTActSplineA;
         int bytesRead = get_cCTActionSpline(reader, (cCTActionSpline*)action);
         *out = action;
         n += bytesRead;
         break;
     }
     case eCTActionNone: {
-        sCTActNoneA* action = new (str_Camera_Action_None, 0, 0) sCTActNoneA;
+        sCTActNoneA* action = new ("Camera Action None", 0, 0) sCTActNoneA;
         int bytesRead = get_cCTActionNone(reader, (int*)action);
         *out = action;
         n += bytesRead;
@@ -221,28 +217,28 @@ extern "C" int get_camaction(void* reader, void** out)
 #else
     switch (type) {
     case eCTActionSwitchCam: {
-        cCTActionSwitchCam* action = new (str_Camera_Switch_Action, 0, 0) cCTActionSwitchCam;
+        cCTActionSwitchCam* action = new ("Camera Switch Action", 0, 0) cCTActionSwitchCam;
         int bytesRead = get_cCTActionSwitchCam(reader, action);
         *out = action;
         n += bytesRead;
         break;
     }
     case eCTActionBoundedCam: {
-        cCTActionBoundedCam* action = new (str_Camera_Bound_Action, 0, 0) cCTActionBoundedCam;
+        cCTActionBoundedCam* action = new ("Camera Bound Action", 0, 0) cCTActionBoundedCam;
         int bytesRead = get_cCTActionBoundedCam(reader, action);
         *out = action;
         n += bytesRead;
         break;
     }
     case eCTActionSpline: {
-        cCTActionSpline* action = new (str_Camera_Spline_Action, 0, 0) cCTActionSpline;
+        cCTActionSpline* action = new ("Camera Spline Action", 0, 0) cCTActionSpline;
         int bytesRead = get_cCTActionSpline(reader, action);
         *out = action;
         n += bytesRead;
         break;
     }
     case eCTActionNone: {
-        cCTAction* action = new (str_Camera_Action_None, 0, 0) cCTAction(eCTActionNone);
+        cCTAction* action = new ("Camera Action None", 0, 0) cCTAction(eCTActionNone);
         int bytesRead = get_cCTActionNone(reader, &action->Type);
         *out = action;
         n += bytesRead;
@@ -372,10 +368,6 @@ extern void* cCTBoundObjEllipse_vtbl[];      // ellipse
 extern void* cCTBoundObjBox_vtbl[];      // box
 extern void* cCTBoundObjLine_vtbl[];      // line
 extern void* cCTBoundObjPoint_vtbl[];      // point
-extern char str_Camera_Ellipse_BoundObj[];
-extern char str_Camera_Box_BoundObj[];
-extern char str_Camera_Line_BoundObj[];
-extern char str_Camera_Point_BoundObj[];
 
 // PORT: raw vtable stores stand in for the real virtual classes: the base ctor stores the
 // cCTObject vtable first and the derived class's vtable last, where g++ 2.95 sets the
@@ -484,10 +476,10 @@ extern "C" int get_camboundobj(void* reader, void** out)
     switch (type) {
     case eCTBoundObjEllipse: {
 #if RETAIL_VTABLES
-        sCTBoundEllG* boundObj = new (str_Camera_Ellipse_BoundObj, 0, 0) sCTBoundEllG;
+        sCTBoundEllG* boundObj = new ("Camera Ellipse BoundObj", 0, 0) sCTBoundEllG;
         int bytesRead = get_cCTBoundObjEllipse(reader, (cCTBoundObjEllipse*)boundObj);
 #else
-        cCTBoundObjEllipse* boundObj = new (str_Camera_Ellipse_BoundObj, 0, 0) cCTBoundObjEllipse;
+        cCTBoundObjEllipse* boundObj = new ("Camera Ellipse BoundObj", 0, 0) cCTBoundObjEllipse;
         int bytesRead = get_cCTBoundObjEllipse(reader, boundObj);
 #endif /* RETAIL_VTABLES */
         *out = boundObj;
@@ -496,10 +488,10 @@ extern "C" int get_camboundobj(void* reader, void** out)
     }
     case eCTBoundObjBox: {
 #if RETAIL_VTABLES
-        sCTBoundBoxG* boundObj = new (str_Camera_Box_BoundObj, 0, 0) sCTBoundBoxG;
+        sCTBoundBoxG* boundObj = new ("Camera Box BoundObj", 0, 0) sCTBoundBoxG;
         int bytesRead = get_cCTBoundObjBox(reader, (cCTBoundObj*)boundObj);
 #else
-        cCTBoundObjBox* boundObj = new (str_Camera_Box_BoundObj, 0, 0) cCTBoundObjBox;
+        cCTBoundObjBox* boundObj = new ("Camera Box BoundObj", 0, 0) cCTBoundObjBox;
         int bytesRead = get_cCTBoundObjBox(reader, boundObj);
 #endif /* RETAIL_VTABLES */
         *out = boundObj;
@@ -508,10 +500,10 @@ extern "C" int get_camboundobj(void* reader, void** out)
     }
     case eCTBoundObjLine: {
 #if RETAIL_VTABLES
-        sCTBoundLineG* boundObj = new (str_Camera_Line_BoundObj, 0, 0) sCTBoundLineG;
+        sCTBoundLineG* boundObj = new ("Camera Line BoundObj", 0, 0) sCTBoundLineG;
         int bytesRead = get_cCTBoundObjLine(reader, (cCTBoundObjLine*)boundObj);
 #else
-        cCTBoundObjLine* boundObj = new (str_Camera_Line_BoundObj, 0, 0) cCTBoundObjLine;
+        cCTBoundObjLine* boundObj = new ("Camera Line BoundObj", 0, 0) cCTBoundObjLine;
         int bytesRead = get_cCTBoundObjLine(reader, boundObj);
 #endif /* RETAIL_VTABLES */
         *out = boundObj;
@@ -520,10 +512,10 @@ extern "C" int get_camboundobj(void* reader, void** out)
     }
     case eCTBoundObjPoint: {
 #if RETAIL_VTABLES
-        sCTBoundPointG* boundObj = new (str_Camera_Point_BoundObj, 0, 0) sCTBoundPointG;
+        sCTBoundPointG* boundObj = new ("Camera Point BoundObj", 0, 0) sCTBoundPointG;
         int bytesRead = get_cCTBoundObjPoint(reader, (sBoundObjPoint*)boundObj);
 #else
-        sBoundObjPoint* boundObj = new (str_Camera_Point_BoundObj, 0, 0) sBoundObjPoint;
+        sBoundObjPoint* boundObj = new ("Camera Point BoundObj", 0, 0) sBoundObjPoint;
         int bytesRead = get_cCTBoundObjPoint(reader, boundObj);
 #endif /* RETAIL_VTABLES */
         *out = boundObj;
@@ -653,7 +645,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_camspline);
 #ifdef SKIP_ASM
 // get_t3Vector returns the byte count read (the unit declares it void*); bind an int-returning alias.
 extern "C" int get_t3Vector_n(void* reader, void* dst) __asm__("get_t3Vector");
-extern char str_Camera_Trigger_Spline[];
 
 struct sCTSplineG : sCTBoundObjG {
     sCTVec3G pts[4];    // 0x28
@@ -693,9 +684,9 @@ extern "C" int get_camspline(void* reader, cCTSpline** out)
 {
     int n;
 #if RETAIL_VTABLES
-    *out = (cCTSpline*)new (str_Camera_Trigger_Spline, 0, 0) sCTSplineG;
+    *out = (cCTSpline*)new ("Camera Trigger Spline", 0, 0) sCTSplineG;
 #else
-    *out = new (str_Camera_Trigger_Spline, 0, 0) cCTSpline;     // overrides nothing (see cCTSpline::cCTSpline)
+    *out = new ("Camera Trigger Spline", 0, 0) cCTSpline;     // overrides nothing (see cCTSpline::cCTSpline)
 #endif /* RETAIL_VTABLES */
     n = get_t3Vector_n(reader, (*out)->pos());
     n += get_t3Vector_n(reader, (*out)->scale());
@@ -1333,8 +1324,6 @@ extern "C" int get_cCTVolumeEllipse(void* reader, cCTVolumeEllipse* obj);
 extern "C" int get_cCTVolumeBox(void* reader, cCTVolume* obj);
 extern void* cCTVolumeEllipse_vtbl[];      // volume ellipse vtable
 extern void* cCTVolumeBox_vtbl[];      // volume box vtable
-extern char str_Camera_Sphere_Trigger[];
-extern char str_Camera_Box_Trigger[];
 
 struct sCTVolEllG : sCTBoundObjG {
     int type;           // 0x28
@@ -1376,14 +1365,14 @@ extern "C" int get_camvolume(void* reader, void** out)
 #if RETAIL_VTABLES
     switch (type) {
     case eCTVolumeEllipse: {
-        sCTVolEllG* volume = new (str_Camera_Sphere_Trigger, 0, 0) sCTVolEllG;
+        sCTVolEllG* volume = new ("Camera Sphere Trigger", 0, 0) sCTVolEllG;
         int bytesRead = get_cCTVolumeEllipse(reader, (cCTVolumeEllipse*)volume);
         *out = volume;
         n += bytesRead;
         break;
     }
     case eCTVolumeBox: {
-        sCTVolBoxG* volume = new (str_Camera_Box_Trigger, 0, 0) sCTVolBoxG;
+        sCTVolBoxG* volume = new ("Camera Box Trigger", 0, 0) sCTVolBoxG;
         int bytesRead = get_cCTVolumeBox(reader, (cCTVolume*)volume);
         *out = volume;
         n += bytesRead;
@@ -1396,14 +1385,14 @@ extern "C" int get_camvolume(void* reader, void** out)
 #else
     switch (type) {
     case eCTVolumeEllipse: {
-        cCTVolumeEllipse* volume = new (str_Camera_Sphere_Trigger, 0, 0) cCTVolumeEllipse;
+        cCTVolumeEllipse* volume = new ("Camera Sphere Trigger", 0, 0) cCTVolumeEllipse;
         int bytesRead = get_cCTVolumeEllipse(reader, volume);
         *out = volume;
         n += bytesRead;
         break;
     }
     case eCTVolumeBox: {
-        cCTVolumeBox* volume = new (str_Camera_Box_Trigger, 0, 0) cCTVolumeBox;
+        cCTVolumeBox* volume = new ("Camera Box Trigger", 0, 0) cCTVolumeBox;
         int bytesRead = get_cCTVolumeBox(reader, volume);
         *out = volume;
         n += bytesRead;
@@ -4850,8 +4839,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_checkLocation);
 struct cBXString;
 extern "C" int strcasecmp(const char* a, const char* b);
 extern "C" int isValidMap(const char* path, int n, void* names);
-extern char str_data_worlds[];
-extern char str_big[];
 
 /**
  * Tells whether a track location file can be added to the location table: it is not listed yet and its big file has
@@ -4876,8 +4863,8 @@ int cTrackFileMan::checkLocation(char* name, char* tag)
             return 0;
         }
     }
-    cBXString base = str_data_worlds + cBXString(tag);
-    cBigFile bf((base + str_big).Str, 0x100);
+    cBXString base = "data/worlds/" + cBXString(tag);
+    cBigFile bf((base + ".big").Str, 0x100);
     tWorldSectionScan nm;
     nm.sectionName = name;
     int anyFound = isValidMap(base.Str, 1, &nm);
@@ -4892,8 +4879,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTrackFileMan_checkLocation1)
 struct cBXString;
 extern "C" int strcasecmp(const char* a, const char* b);
 extern "C" int isValidMap(const char* path, int n, void* names);
-extern char str_data_worlds[];
-extern char str_big[];
 
 
 /**
@@ -4936,8 +4921,8 @@ int cTrackFileMan::checkLocation1(int n, void* namesp, char* tag)
     if (!fail) {
         return 0;
     }
-    cBXString base = str_data_worlds + cBXString(tag);
-    cBigFile bf((base + str_big).Str, 0x100);
+    cBXString base = "data/worlds/" + cBXString(tag);
+    cBigFile bf((base + ".big").Str, 0x100);
     int anyFound = isValidMap(base.Str, n, names);
     if (anyFound == 0) {
         return 0;

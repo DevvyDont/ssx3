@@ -42,15 +42,6 @@ extern "C" void cFERiderManager_setHumanVisible(void* self, int i, int v);
 extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, int a3);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SetFrontEndMusicMode(void* snd, int a);
-extern char str_09set_char[];
-extern char str_title[];
-extern char str_kT_TITLEPlayer1SetupCharacter[];
-extern char str_kT_TITLEPlayer2SetupCharacter[];
-extern char str_Option_Continue[];
-extern char str_Option_Equip[];
-extern char str_Option_Rider[];
-extern char str_Option_Radio[];
-extern char str_Option_GBA[];
 
 
 static inline void showIdx_182928(cFEStateCharSetup* self, char* name, int idx)
@@ -76,7 +67,7 @@ static inline void showIdx_182928(cFEStateCharSetup* self, char* name, int idx)
 void cFEStateCharSetup::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, (this), GetHashValue32(str_09set_char), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, (this), GetHashValue32("09set_char"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -88,25 +79,25 @@ void cFEStateCharSetup::onCreateScreen()
     cFERiderManager_setHumanVisible(&SSXApp->RealFE->mRiderManager, mUserNum, 0);
     cFERiderManager_setHumanCharacter(&SSXApp->RealFE->mRiderManager, mUserNum, charId, 0);
     cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 1);
-    cUIText* txt = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_title));
+    cUIText* txt = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("title"));
     if (txt != 0) {
         cBE_getInterface_Fv(cBE_getBE(), 0);
         if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
             switch (mUserNum) {
             case 0:
-                cUIText_setUnicodeStringByID(txt, GetHashValue32(str_kT_TITLEPlayer1SetupCharacter));
+                cUIText_setUnicodeStringByID(txt, GetHashValue32("kT_TITLEPlayer1SetupCharacter"));
                 break;
             case 1:
-                cUIText_setUnicodeStringByID(txt, GetHashValue32(str_kT_TITLEPlayer2SetupCharacter));
+                cUIText_setUnicodeStringByID(txt, GetHashValue32("kT_TITLEPlayer2SetupCharacter"));
                 break;
             }
         }
     }
-    showIdx_182928((this), str_Option_Continue, 0);
-    showIdx_182928((this), str_Option_Equip, 1);
-    showIdx_182928((this), str_Option_Rider, 2);
-    showIdx_182928((this), str_Option_Radio, 3);
-    cUIThing* gbaOption = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Option_GBA));
+    showIdx_182928((this), "Option_Continue", 0);
+    showIdx_182928((this), "Option_Equip", 1);
+    showIdx_182928((this), "Option_Rider", 2);
+    showIdx_182928((this), "Option_Radio", 3);
+    cUIThing* gbaOption = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Option_GBA"));
     if (gbaOption != 0) {
         gbaOption->setVisible(0);
         gbaOption->setStatic(1);
@@ -177,7 +168,6 @@ extern "C" void* cFEStateOptions_cFEStateOptions1(void* self, void* engine, int 
 extern "C" void cUIStateStack_pushSpecial(void* stack, void* st, int a2, int a3);
 extern "C" void cUIStateStack_push(void* list, void* item);
 extern "C" void cFEStateCharSetup_show3DCharacter(cFEStateCharSetup* self, int a1);
-extern char str_FEOptions[];
 
 
 /**
@@ -217,9 +207,10 @@ void cFEStateCharSetup::onWidgetEvent(cUIThing* item, unsigned int event)
     }
     case cUIState::kONOPTION: {
 #if RETAIL_VTABLES
-        cUIState* st = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, str_FEOptions, 0x100, 0), mpEngine, 1);
+        cUIState* st = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, "FEOptions", 0x100, 0), mpEngine,
+                                                                   1);
 #else
-        cUIState* st = new (str_FEOptions, 0x100, 0) cFEStateOptions(mpEngine, 1);
+        cUIState* st = new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
 #endif /* RETAIL_VTABLES */
         st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100; // tAttrState mMode (bits 8-13) = 1
         cUIStateStack_pushSpecial(&mpEngine->mStateStack, st, 0, 0);
@@ -244,7 +235,6 @@ extern "C" void* cBECharacterInterface_getShortNameByCharacter(void* self, int p
 extern "C" void cSimpleCamera_setupCamWithPosAndTarget(void* cam, t4Vector* a, t4Vector* b);
 extern "C" void cFEStateCharSetup_show3DCharacter(cFEStateCharSetup* self, int a1);
 extern "C" void cFEStateCharSetup_updateCharacter3DPos(cFEStateCharSetup* self);
-extern char str_rider_name[];
 
 /**
  * Shows the user's character name and sets up the front-end camera and rider for the character-setup screen.
@@ -257,7 +247,7 @@ extern char str_rider_name[];
  */
 void cFEStateCharSetup::updateWidget()
 {
-    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_rider_name));
+    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("rider name"));
     signed char cid = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
     cUIText_setAsciiString(text, (const char*)cBECharacterInterface_getShortNameByCharacter(cBE_getInterface_Fv(cBE_getBE(), 2), cid, 0));
     cFE* cam = SSXApp->RealFE;

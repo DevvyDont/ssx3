@@ -100,8 +100,8 @@ extern "C" char* ChallengeResponseMenu_ChallengeResponseMenu(ChallengeResponseMe
     cNullMenuItem_cNullMenuItem((cNullMenuItem*)item1, str_by);
     cNullMenuItem_cNullMenuItem((cNullMenuItem*)item2, str_empty_v);
     cSpaceMenuItem_cSpaceMenuItem((cSpaceMenuItem*)item3, (void*)0xE);
-    cCommandMenuItem_cCommandMenuItem2(item4, ChallengeResponseMenu::kItem_Accept, str_Accept, 0);
-    cCommandMenuItem_cCommandMenuItem2(item5, ChallengeResponseMenu::kItem_Decline, str_Decline, 0);
+    cCommandMenuItem_cCommandMenuItem2(item4, ChallengeResponseMenu::kItem_Accept, "Accept", 0);
+    cCommandMenuItem_cCommandMenuItem2(item5, ChallengeResponseMenu::kItem_Decline, "Decline", 0);
     cMenu_addItem(self, item0, -1);
     cMenu_addItem(self, item1, -1);
     cMenu_addItem(self, item2, -1);
@@ -356,14 +356,13 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 extern "C" void* func_0041610C(void* dst, const void* src, unsigned int n);
 void* cMemMan_free(void* ptr);
 void operator_delete(int*);
-extern char str_StlBlock[];
 
 
 static inline cBXString** sPtrVecDB778_allocate(unsigned int n)
 {
     if (n == 1)
-        return (cBXString**)cMemMan_alloc(4, str_StlBlock, 0x20000000, 0);
-    return (cBXString**)operator_new_tagDB778(n * 4, str_StlBlock, 0x20000000, 0);
+        return (cBXString**)cMemMan_alloc(4, "StlBlock", 0x20000000, 0);
+    return (cBXString**)operator_new_tagDB778(n * 4, "StlBlock", 0x20000000, 0);
 }
 
 static inline void sPtrVecDB778_deallocate(cBXString** p, unsigned int n)
@@ -449,14 +448,13 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 extern "C" void* func_0041610C(void* dst, const void* src, unsigned int n);
 void* cMemMan_free(void* ptr);
 void operator_delete(int*);
-extern char str_StlBlock[];
 
 
 static inline cPrivateMessage** sPtrVecDB918_allocate(unsigned int n)
 {
     if (n == 1)
-        return (cPrivateMessage**)cMemMan_alloc(4, str_StlBlock, 0x20000000, 0);
-    return (cPrivateMessage**)operator_new_tagDB918(n * 4, str_StlBlock, 0x20000000, 0);
+        return (cPrivateMessage**)cMemMan_alloc(4, "StlBlock", 0x20000000, 0);
+    return (cPrivateMessage**)operator_new_tagDB918(n * 4, "StlBlock", 0x20000000, 0);
 }
 
 static inline void sPtrVecDB918_deallocate(cPrivateMessage** p, unsigned int n)
@@ -4706,7 +4704,6 @@ INCLUDE_ASM("main/all_in_one_main", cFEStateNet_cFEStateNet1);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern char str_sp_E7B0[] __asm__("str_sp");
-extern char str_StlBlock[];
 
 /**
  * Constructs an online front-end state with no engine and no parent (the default constructor).
@@ -4724,7 +4721,7 @@ cFEStateNet::cFEStateNet()
     // An unused 16-byte local is needed to reproduce the 0x40-byte frame.
     int framePad[4];
     sEventList* msgList = &mMsgList;
-    mMsgList.mpHead = (tEventListNode*)cMemMan_alloc(0xC, str_StlBlock, 0x20000000, 0);
+    mMsgList.mpHead = (tEventListNode*)cMemMan_alloc(0xC, "StlBlock", 0x20000000, 0);
     msgList->mpHead->_M_next = mMsgList.mpHead;
     msgList->mpHead->_M_prev = mMsgList.mpHead;
 }
@@ -4980,7 +4977,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIScreen* cUIEngine_addScreenByHashName_EA20(cUIEngine* engine, void* state, int hashName, int flags)
     __asm__("cUIEngine_addScreenByHashName");
 extern "C" void cUIScreen_playFrame_EA20(cUIScreen* screen, int frame, int flags) __asm__("cUIScreen_playFrame");
-extern char str_111resetopts[];
 
 /**
  * Opens the options-reset popup's screen: looks up the screen "111resetopts" and starts it from frame 0.
@@ -4990,7 +4986,7 @@ extern char str_111resetopts[];
  */
 void cFEPopupOptionReset::onCreateScreen()
 {
-    int hashName = GetHashValue32(str_111resetopts);
+    int hashName = GetHashValue32("111resetopts");
     mHashName = hashName;
     cUIScreen* screen = cUIEngine_addScreenByHashName_EA20(mpEngine, this, hashName, 0);
     mpScreen = screen;
@@ -5031,8 +5027,6 @@ INCLUDE_ASM("main/all_in_one_main", cFEPopupOptionReset_onWidgetEvent);
 #ifdef SKIP_ASM
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern "C" void cUIStateStack_pop(cUIStateStack* stack, int count);
-extern char str_yes[];
-extern char str_no[];
 
 /**
  * Handles a button press on the options-reset popup: "yes" accepts, "no" declines, and either closes the popup.
@@ -5049,12 +5043,12 @@ void cFEPopupOptionReset::onWidgetEvent(cUIThing* widget, unsigned int event)
     if (((char*)widget) != 0) {
         if (event == cUIState::kONNEXT) {
             int yesCheckHash = widget->mHashName;
-            if (yesCheckHash == GetHashValue32(str_yes)) {
+            if (yesCheckHash == GetHashValue32("yes")) {
                 mAccept = 1;
                 cUIStateStack_pop(&mpEngine->mStateStack, 1);
             } else {
                 int noCheckHash = widget->mHashName;
-                if (noCheckHash == GetHashValue32(str_no)) {
+                if (noCheckHash == GetHashValue32("no")) {
                     mAccept = 0;
                     cUIStateStack_pop(&mpEngine->mStateStack, 1);
                 }

@@ -12,7 +12,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 #endif /* !RETAIL_VTABLES */
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_BESaveInt[];
 extern void* cBESaveInterface_vtbl[16];
 extern int cBESaveInterface_bDoReplay;
 
@@ -33,11 +32,11 @@ void* cBESaveInterface_getThis()
 {
     if (cBESaveInterface_instance == 0) {
 #if RETAIL_VTABLES
-        cBESaveInterface* mem = (cBESaveInterface*)cMemMan_alloc(0x10, str_BESaveInt, 0, 0);
+        cBESaveInterface* mem = (cBESaveInterface*)cMemMan_alloc(0x10, "BESaveInt", 0, 0);
         mem->bIsActive = 0;
         (*(void**)&VPTR_OF(cBEInterface, mem)) = cBESaveInterface_vtbl;
 #else
-        cBESaveInterface* mem = new (str_BESaveInt, 0, 0) cBESaveInterface;
+        cBESaveInterface* mem = new ("BESaveInt", 0, 0) cBESaveInterface;
         mem->bIsActive = 0;
 #endif /* RETAIL_VTABLES */
         cBESaveInterface_instance = (cBESaveInterface*)(mem);
@@ -52,7 +51,6 @@ INCLUDE_ASM("be/beintsavefile", cBESaveInterface_getReplayBuffer);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern const char str_save_file_buffer[];
 extern char* cBESaveInterface_replayBuffer;
 
 /**
@@ -67,7 +65,7 @@ extern "C" char* cBESaveInterface_getReplayBuffer(void)
 {
     cBESaveInterface_bDoReplay = 1;
     if (cBESaveInterface_replayBuffer == 0)
-        cBESaveInterface_replayBuffer = (char*)operator_new_tag(0x80000, str_save_file_buffer, 0x100, 0);
+        cBESaveInterface_replayBuffer = (char*)operator_new_tag(0x80000, "save file buffer", 0x100, 0);
     return cBESaveInterface_replayBuffer;
 }
 #endif
@@ -164,7 +162,7 @@ void* cBESaveInterface::generateSaveGame()
         return pcSave;
     int size = this->getSaveGameSize();
     cBESaveInterface_releaseBuffer_s(this);
-    cBESaveInterface_buffer = operator_new_tag(size, str_save_file_buffer, 0x100, 0);
+    cBESaveInterface_buffer = operator_new_tag(size, "save file buffer", 0x100, 0);
     char* cursor = (char*)cBESaveInterface_buffer;
     *(sSaveHdr_2758*)cursor = cBELibrary_optionDB;
     cursor += sizeof(sSaveHdr_2758);
@@ -203,7 +201,6 @@ int cBESaveInterface::getSaveGameSize()
 INCLUDE_ASM("be/beintsavefile", cBESaveInterface_generateSaveProfile);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern const char str_save_file_buffer[];
 
 // PORT: the unit defines cBESaveInterface_releaseBuffer_2950(void); this caller passes self in $a0.
 void cBESaveInterface_releaseBuffer_2950(void* self) __asm__("cBESaveInterface_releaseBuffer");
@@ -247,7 +244,7 @@ void* cBESaveInterface::generateSaveProfile(int idx)
     cBEInterface* iface;
     int size = cBESaveInterface_getSaveProfileSize_2950();
     cBESaveInterface_releaseBuffer_2950(this);
-    cBESaveInterface_buffer = new (str_save_file_buffer, 0x100, 0) char[size];
+    cBESaveInterface_buffer = new ("save file buffer", 0x100, 0) char[size];
     char* dataPtr = (char*)cBESaveInterface_buffer;
     strncpy(dataPtr, cBELibrary_playerDB[idx].strUserName, 0xC);
     dataPtr += 0xC;

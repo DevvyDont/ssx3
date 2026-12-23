@@ -122,7 +122,6 @@ extern "C" int unpacksizez(void* data);
 extern "C" void* unpack(void* src, void* dst);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_UIScreenData[];
 
 /**
  * Points the screen at its screen data, unpacking it first into a new "UIScreenData" buffer when it is
@@ -136,7 +135,7 @@ void cUIScreen::setData(tUIScreenHeader* data)
 {
     int size = unpacksizez(data);
     if (size != 0) {
-        char* buf = (char*)operator_new_tag(size, str_UIScreenData, 0x100, 0);
+        char* buf = (char*)operator_new_tag(size, "UIScreenData", 0x100, 0);
         mpBuffer = buf;
         tUIScreenHeader* old = data;
         data = (tUIScreenHeader*)buf;
@@ -266,7 +265,6 @@ struct cListNode;
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" cUIThread* cUIScreen_getPrimaryThread(cUIScreen* self);
 void cUIThread_deleteThread(void* self) __asm__("cUIThread_deleteThread__FPv");
-extern char str_UIThread[];
 
 // PORT: the unit declares cUIScreen_playFrame as void; the body returns the new thread. Bound by asm label.
 
@@ -286,7 +284,7 @@ void* cUIScreen::playFrame(unsigned short frame, int ThreadType)
             pPrimary->deleteThread();
         }
     }
-    cUIThread* pNewThread = new (str_UIThread, 0x100, 0) cUIThread;
+    cUIThread* pNewThread = new ("UIThread", 0x100, 0) cUIThread;
     pNewThread->setFrameIncrement(1);
     pNewThread->setStopFrameNumber(0xFFFF);
     pNewThread->setCurrentFrameNumber(frame);
@@ -652,7 +650,6 @@ struct cListNode;
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" cUIThing* cUIScreen_createObjectByStruct(cUIScreen* self, tUIBaseObject* rec);
 extern "C" void* MEM_fill(void* dst, int c, int n);
-extern char str_UIScreenObjs[];
 
 /**
  * Creates every widget described in the screen's object block, registers it by name and tells the state about
@@ -668,7 +665,7 @@ void cUIScreen::createAllObjects()
     tUIBaseObject* rec = (tUIBaseObject*)(data + 1);
     if (data->mNumObjects != 0) {
         mppObjectList =
-            (cUIThing**)operator_new_tag(data->mNumObjects * 4, str_UIScreenObjs, 0x20000000, 0);
+            (cUIThing**)operator_new_tag(data->mNumObjects * 4, "UIScreenObjs", 0x20000000, 0);
         MEM_fill(mppObjectList, 0, mpObjectBlock->mNumObjects * 4);
     }
     cUIThing** out = mppObjectList;
@@ -736,17 +733,6 @@ extern "C" void* cUIListBox_cUIListBox(void* mem, void* screen, int a2);
 extern "C" void* cUIText_cUIText(void* mem, void* screen, int a2);
 extern "C" void* cUITextScroll_cUITextScroll(void* mem, void* screen, int a2);
 extern "C" void* cUIVector_cUIVector(void* mem, void* screen, int a2);
-extern char str_UIIcon[];
-extern char str_UIMenu[];
-extern char str_UIPair[];
-extern char str_UIText[];
-extern char str_cUIGroup[];
-extern char str_UIListBox[];
-extern char str_cUIProgress[];
-extern char str_cUIScroll[];
-extern char str_cUISlider[];
-extern char str_cUITextScroll[];
-extern char str_UIVector[];
 extern void* cUISlider_vtbl[];
 extern void* cUIProgress_vtbl[];
 extern void* cUIScrollBar_vtbl[];
@@ -776,26 +762,26 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
     switch (rec->mTag) {
     case tUIBaseObject::kUIObj_Icon: {
 #if RETAIL_VTABLES
-        cUIIcon* created = (cUIIcon*)alloc_D078(sizeof(cUIIcon), str_UIIcon);
+        cUIIcon* created = (cUIIcon*)alloc_D078(sizeof(cUIIcon), "UIIcon");
         cUIThing_cUIThing(created, this, 0);
         VPTR_OF(cListNode, created) = cUIIcon_vtbl;
         tAttrIcon_tAttrIcon1(&created->mAttrIcon);
         created->mTextureID = -1;
         created->mpTextureElem = 0;
 #else
-        cUIIcon* created = new (str_UIIcon, 0x20000000, 0) cUIIcon(this, 0);
+        cUIIcon* created = new ("UIIcon", 0x20000000, 0) cUIIcon(this, 0);
 #endif /* RETAIL_VTABLES */
         created->setUIData(rec);
         return created;
     }
     case tUIBaseObject::kUIObj_Group: {
 #if RETAIL_VTABLES
-        cUIGroup* created = (cUIGroup*)alloc_D078(sizeof(cUIGroup), str_cUIGroup);
+        cUIGroup* created = (cUIGroup*)alloc_D078(sizeof(cUIGroup), "cUIGroup");
         cUIThing_cUIThing(created, this, 0);
         VPTR_OF(cListNode, created) = cUIGroup_vtbl;
         cList_cList(&created->mList);
 #else
-        cUIGroup* created = new (str_cUIGroup, 0x20000000, 0) cUIGroup(this, 0);
+        cUIGroup* created = new ("cUIGroup", 0x20000000, 0) cUIGroup(this, 0);
 #endif /* RETAIL_VTABLES */
         tUIGroup* data = (tUIGroup*)rec;
         tUIPlaceWidget* pPBW = data->mWidgets;
@@ -813,16 +799,16 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
     case tUIBaseObject::kUIObj_ListBox: {
 #if RETAIL_VTABLES
         cUIListBox* created =
-            (cUIListBox*)cUIListBox_cUIListBox(alloc_D078(sizeof(cUIListBox), str_UIListBox), this, 0);
+            (cUIListBox*)cUIListBox_cUIListBox(alloc_D078(sizeof(cUIListBox), "UIListBox"), this, 0);
 #else
-        cUIListBox* created = new (str_UIListBox, 0x20000000, 0) cUIListBox(this, 0);
+        cUIListBox* created = new ("UIListBox", 0x20000000, 0) cUIListBox(this, 0);
 #endif /* RETAIL_VTABLES */
         created->setUIData(rec);
         return created;
     }
     case tUIBaseObject::kUIObj_Menu: {
 #if RETAIL_VTABLES
-        cUIMenu* created = (cUIMenu*)alloc_D078(sizeof(cUIMenu), str_UIMenu);
+        cUIMenu* created = (cUIMenu*)alloc_D078(sizeof(cUIMenu), "UIMenu");
         cUIThing_cUIThing(created, this, 0);
         VPTR_OF(cListNode, created) = cUIGroup_vtbl;
         cList_cList(&created->mList);
@@ -836,7 +822,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         created->mpScrollBar = 0;
         created->mpSelected = 0;
 #else
-        cUIMenu* created = new (str_UIMenu, 0x20000000, 0) cUIMenu(this, 0);
+        cUIMenu* created = new ("UIMenu", 0x20000000, 0) cUIMenu(this, 0);
 #endif /* RETAIL_VTABLES */
         tUIMenu* data = (tUIMenu*)rec;
         tUIPlaceWidget* pPBW = data->mWidgets;
@@ -853,7 +839,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
     }
     case tUIBaseObject::kUIObj_Pair: {
 #if RETAIL_VTABLES
-        cUIPair* created = (cUIPair*)alloc_D078(sizeof(cUIPair), str_UIPair);
+        cUIPair* created = (cUIPair*)alloc_D078(sizeof(cUIPair), "UIPair");
         tUIPlaceWidget* pPBW = ((tUIPair*)rec)->mWidgets;
         cUIThing_cUIThing(created, this, 0);
         VPTR_OF(cListNode, created) = cUIPair_vtbl;
@@ -862,7 +848,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         created->mpEntry = 0;
         created->mpWidget = 0;
 #else
-        cUIPair* created = new (str_UIPair, 0x20000000, 0) cUIPair(this, 0);
+        cUIPair* created = new ("UIPair", 0x20000000, 0) cUIPair(this, 0);
         tUIPlaceWidget* pPBW = ((tUIPair*)rec)->mWidgets;
 #endif /* RETAIL_VTABLES */
         created->setUIData(rec);
@@ -889,7 +875,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
     }
     case tUIBaseObject::kUIObj_Progress: {
 #if RETAIL_VTABLES
-        cUIProgress* created = (cUIProgress*)alloc_D078(sizeof(cUIProgress), str_cUIProgress);
+        cUIProgress* created = (cUIProgress*)alloc_D078(sizeof(cUIProgress), "cUIProgress");
         tUIProgress* data = (tUIProgress*)rec;
         cUIThing_cUIThing(created, this, 0);
         created->mpObjBackground = 0;
@@ -899,7 +885,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         created->mBackWidth = 0;
         VPTR_OF(cListNode, created) = cUIProgress_vtbl;
 #else
-        cUIProgress* created = new (str_cUIProgress, 0x20000000, 0) cUIProgress(this, 0);
+        cUIProgress* created = new ("cUIProgress", 0x20000000, 0) cUIProgress(this, 0);
         tUIProgress* data = (tUIProgress*)rec;
 #endif /* RETAIL_VTABLES */
         created->setUIData(rec);
@@ -923,7 +909,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
     }
     case tUIBaseObject::kUIObj_ScrollBar: {
 #if RETAIL_VTABLES
-        cUIScrollBar* created = (cUIScrollBar*)alloc_D078(sizeof(cUIScrollBar), str_cUIScroll);
+        cUIScrollBar* created = (cUIScrollBar*)alloc_D078(sizeof(cUIScrollBar), "cUIScroll");
         tUIScrollBar* data = (tUIScrollBar*)rec;
         cUIThing_cUIThing(created, this, 0);
         created->mpObjBackground = 0;
@@ -939,7 +925,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         created->mszDownAnimation[0] = 0;
         VPTR_OF(cListNode, created) = cUIScrollBar_vtbl;
 #else
-        cUIScrollBar* created = new (str_cUIScroll, 0x20000000, 0) cUIScrollBar(this, 0);
+        cUIScrollBar* created = new ("cUIScroll", 0x20000000, 0) cUIScrollBar(this, 0);
         tUIScrollBar* data = (tUIScrollBar*)rec;
 #endif /* RETAIL_VTABLES */
         created->setUIData(rec);
@@ -963,7 +949,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
     }
     case tUIBaseObject::kUIObj_Slider: {
 #if RETAIL_VTABLES
-        cUISlider* created = (cUISlider*)alloc_D078(sizeof(cUISlider), str_cUISlider);
+        cUISlider* created = (cUISlider*)alloc_D078(sizeof(cUISlider), "cUISlider");
         tUISlider* data = (tUISlider*)rec;
         cUIThing_cUIThing(created, this, 0);
         created->mValue = 0;
@@ -974,7 +960,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         created->mpObjKnob = 0;
         VPTR_OF(cListNode, created) = cUISlider_vtbl;
 #else
-        cUISlider* created = new (str_cUISlider, 0x20000000, 0) cUISlider(this, 0);
+        cUISlider* created = new ("cUISlider", 0x20000000, 0) cUISlider(this, 0);
         tUISlider* data = (tUISlider*)rec;
 #endif /* RETAIL_VTABLES */
         created->setUIData(rec);
@@ -998,9 +984,9 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
     }
     case tUIBaseObject::kUIObj_Text: {
 #if RETAIL_VTABLES
-        cUIText* created = (cUIText*)cUIText_cUIText(alloc_D078(sizeof(cUIText), str_UIText), this, 0);
+        cUIText* created = (cUIText*)cUIText_cUIText(alloc_D078(sizeof(cUIText), "UIText"), this, 0);
 #else
-        cUIText* created = new (str_UIText, 0x20000000, 0) cUIText(this, 0);
+        cUIText* created = new ("UIText", 0x20000000, 0) cUIText(this, 0);
 #endif /* RETAIL_VTABLES */
         created->setUIData(rec);
         return created;
@@ -1008,9 +994,9 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
     case tUIBaseObject::kUIObj_TextScroll: {
 #if RETAIL_VTABLES
         cUITextScroll* created =
-            (cUITextScroll*)cUITextScroll_cUITextScroll(alloc_D078(sizeof(cUITextScroll), str_cUITextScroll), this, 0);
+            (cUITextScroll*)cUITextScroll_cUITextScroll(alloc_D078(sizeof(cUITextScroll), "cUITextScroll"), this, 0);
 #else
-        cUITextScroll* created = new (str_cUITextScroll, 0x20000000, 0) cUITextScroll(this, 0);
+        cUITextScroll* created = new ("cUITextScroll", 0x20000000, 0) cUITextScroll(this, 0);
 #endif /* RETAIL_VTABLES */
         tUITextScroll* data = (tUITextScroll*)rec;
         // ORIGINAL-PTR: a text scroll's record is variable-length: its mNumItems item widgets follow it
@@ -1028,9 +1014,9 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
     }
     case tUIBaseObject::kUIObj_Vector: {
 #if RETAIL_VTABLES
-        cUIVector* created = (cUIVector*)cUIVector_cUIVector(alloc_D078(sizeof(cUIVector), str_UIVector), this, 0);
+        cUIVector* created = (cUIVector*)cUIVector_cUIVector(alloc_D078(sizeof(cUIVector), "UIVector"), this, 0);
 #else
-        cUIVector* created = new (str_UIVector, 0x20000000, 0) cUIVector(this, 0);
+        cUIVector* created = new ("UIVector", 0x20000000, 0) cUIVector(this, 0);
 #endif /* RETAIL_VTABLES */
         created->setUIData(rec);
         return created;

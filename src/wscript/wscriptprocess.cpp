@@ -25,7 +25,6 @@ extern "C" int cWScriptMan_getScriptCode_2(void* self, int id) __asm__("cWScript
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char str_WScriptTasks[];
 
 
 /**
@@ -58,7 +57,7 @@ cWScriptProcess::cWScriptProcess(cWScriptMan* man, int sectionId, const tWScript
     int n = def->NumTasks;
     NumTasks = n;
     cWScriptTask** tasks = &Tasks;
-    *tasks = new (str_WScriptTasks, 0x20000000, 0) cWScriptTask[n];
+    *tasks = new ("WScriptTasks", 0x20000000, 0) cWScriptTask[n];
     tWScriptTaskData* taskData = def->TaskData;
     for (int k = 0; k < NumTasks; k++, taskData++)
         Tasks[k].initTask(this, taskData);
@@ -422,7 +421,6 @@ void cWScriptProcess::eventOnEvent3()
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_processStart);
 #ifdef SKIP_ASM
 extern "C" void cWScriptMan_runScriptCode(void* man, void* proc, void* script);
-extern char str_ProcessLocalTable[];
 
 /**
  * Starts a world-script process: gives it a fresh local table, runs its start script and starts its first task.
@@ -435,7 +433,7 @@ extern char str_ProcessLocalTable[];
 void cWScriptProcess::processStart()
 {
     delete Local;
-    Local = new (str_ProcessLocalTable, 0x20000000, 0) luno_cLunoTable(8);
+    Local = new ("ProcessLocalTable", 0x20000000, 0) luno_cLunoTable(8);
     State = 1;
     RunningTask = 0;
     if (((void*)ProcessScriptCode[0]) != 0) {
@@ -668,7 +666,6 @@ void cWScriptProcess::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern char str_ProcessLocalTable[];
 extern "C" int cWScriptCache_getScriptBase(void* map, int id);
 class cWScriptTask_readFromReplayFrame_cObj;
 extern "C" void cWScriptTask_readFromReplayFrame(cWScriptTask* a, cBxReplayFrame* obj);
@@ -693,7 +690,7 @@ void cWScriptProcess::readFromReplayFrame(cBxReplayFrame* stream)
     int has;
     stream->read((char*)&has, 4);
     if (has) {
-        luno_cLunoTable* localTable = new (str_ProcessLocalTable, 0x20000000, 0) luno_cLunoTable(8);
+        luno_cLunoTable* localTable = new ("ProcessLocalTable", 0x20000000, 0) luno_cLunoTable(8);
         Local = localTable;
         localTable->readFromReplayFrame(stream, x);
     }
@@ -1286,8 +1283,6 @@ void* cWScriptMan::loadSection(int section)
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_allocateGlobalTable);
 #ifdef SKIP_ASM
-extern const char str_cLunoTable_b[];
-
 /**
  * (Re)allocates the global Luno table of world section @p i: deletes the old one and stores a new one.
  *
@@ -1304,7 +1299,7 @@ void* cWScriptMan::allocateGlobalTable(int i)
     luno_cLunoTable** tables = GlobalTables;
     luno_cLunoTable** slot = &tables[i];
     delete *slot;
-    return *slot = new (str_cLunoTable_b, 0x20000000, 0) luno_cLunoTable(0x40);
+    return *slot = new ("cLunoTable", 0x20000000, 0) luno_cLunoTable(0x40);
 }
 #endif
 
@@ -1397,7 +1392,6 @@ void cWScriptMan::setupMissions()
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_updateWorld);
 #ifdef SKIP_ASM
 
-extern const char str_SetupLocalTable[];
 extern "C" int cWorld_getNumMissionScripts(void* world, int i);
 extern "C" void* cWorld_getMissionScripts(void* world, int i);
 // PORT: the unit declares cWScriptMan_getScriptCode as (int); its body takes (self, id) and returns an int.
@@ -1425,7 +1419,7 @@ void cWScriptMan::updateWorld()
             if (PC_HOOK_HANDLED(career_mission_skip, (int)defs[j].ProcessId)) // PC: co-op: either rider's (pc/ctm)
                 continue;
             if (defs[j].ProcessId != LocalMissionId) {
-                luno_cLunoTable* table = new (str_SetupLocalTable, 0x20000000, 0) luno_cLunoTable(8);
+                luno_cLunoTable* table = new ("SetupLocalTable", 0x20000000, 0) luno_cLunoTable(8);
                 int scriptCode = cWScriptMan_getScriptCode_2(this, defs[j].MissionScriptId[3]);
                 if (scriptCode != 0) {
                     luno_cLunoFunc scriptFunc;

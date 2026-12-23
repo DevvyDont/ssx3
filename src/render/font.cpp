@@ -34,7 +34,6 @@ INCLUDE_ASM("render/font", cFont_linkFont);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_Glyphs[];
 
 
 
@@ -60,7 +59,7 @@ void cFont::linkFont(void* vdata, int flags)
     offset.y = (float)data[17];
     self->Offset = offset;
     self->NumGlyphs = *(short*)(data + 0xA);
-    *(tGlyph**)&self->Glyphs = (tGlyph*)operator_new_tag(self->NumGlyphs * 12, str_Glyphs, flags, 0);
+    *(tGlyph**)&self->Glyphs = (tGlyph*)operator_new_tag(self->NumGlyphs * 12, "Glyphs", flags, 0);
     int space = 0;
     self->MaxCharHeight = 0;
     self->LastLinearCode = self->FirstCode = src->code;
@@ -137,8 +136,6 @@ INCLUDE_ASM("render/font", cFont_downloadTexture);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void MEM_fill(void* dst, int c, int n);
 extern "C" void MEM_copy(void* dst, const void* src, int n);
-extern char str_FontTemp[];
-extern char str_FontPalTemp[];
 void cMemMan_free(void*);
 
 struct sFontVEntryDL {
@@ -173,8 +170,8 @@ void cFont::downloadTexture(const SHAPEIMAGE* img)
     uv.y = 1.0f / newHeight;
     uv.x = 1.0f / img->width;
     UVScale = uv;
-    unsigned char* pix = (unsigned char*)operator_new_tag((img->width * newHeight) >> 1, str_FontTemp, 0x100, 0);
-    unsigned char* pal = (unsigned char*)operator_new_tag(0x40, str_FontPalTemp, 0x100, 0);
+    unsigned char* pix = (unsigned char*)operator_new_tag((img->width * newHeight) >> 1, "FontTemp", 0x100, 0);
+    unsigned char* pal = (unsigned char*)operator_new_tag(0x40, "FontPalTemp", 0x100, 0);
     MEM_fill(pix, 0, (img->width * newHeight) >> 1);
     MEM_fill(pal, 0, 0x40);
     const char* src;
@@ -3381,7 +3378,6 @@ cLightInst* cPS2LightMan::GetLightObj(int index)
 INCLUDE_ASM("render/font", cPS2LightMan_Init);
 #ifdef SKIP_ASM
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern const char str_LightInst[];
 
 /**
  * Sets up the light manager for a number of static lights plus 50 dynamic ones.
@@ -3396,7 +3392,7 @@ void cPS2LightMan::Init(int numLights)
     m_iStartDynLight = numLights;
     m_iDynLight = 0;
     m_iMaxLights = numLights + 50;
-    m_pLights = (cLightInst*)operator_new_tag((numLights + 50) * 4, str_LightInst, 0, 0);
+    m_pLights = (cLightInst*)operator_new_tag((numLights + 50) * 4, "LightInst", 0, 0);
 }
 #endif
 

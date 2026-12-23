@@ -52,24 +52,7 @@ extern signed char cFEStateBraggingRights_superpipeRuleList[7];
 extern signed char cFEStateBraggingRights_rivalTimeRuleList[5];
 extern signed char cFEStateBraggingRights_rivalPointsRuleList[7];
 extern char* cFEStateBraggingRights_ruleTextIdTable[];
-extern char str_65bragrights[];
 extern char str_1_c[];
-extern char str_kT_CMNNo[];
-extern char str_kT_CMNYes[];
-extern char str_kT_CMNOff[];
-extern char str_5s[];
-extern char str_10s[];
-extern char str_15s[];
-extern char str_20s[];
-extern char str_3000[];
-extern char str_5000[];
-extern char str_10000[];
-extern char str_15000[];
-extern char str_ongroup[];
-extern char str_fegroup[];
-extern char str_x_continue2[];
-extern char str_nml_player2[];
-extern char str_x_nml_player2[];
 
 struct sStr2_2DB0 { char c[2]; };
 
@@ -98,7 +81,7 @@ static inline bool isNet_2DB0()
 void cFEStateBraggingRights::onCreateScreen()
 {
     void* engine = ((void*)mpEngine);
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_65bragrights), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("65bragrights"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0)
         cUIScreen_playFrame(screen, 0, 0);
@@ -159,28 +142,28 @@ void cFEStateBraggingRights::onCreateScreen()
             case kBRAGRIGHTS_TAKELEAKYAD:
             case kBRAGRIGHTS_TAKELV1CHAR:
             case kBRAGRIGHTS_TAKEHALFPOINTS:
-                cUIListBox_addEntryByStringID_2DB0(lb, GetHashValue32(str_kT_CMNNo), 0);
-                cUIListBox_addEntryByStringID_2DB0(lb, GetHashValue32(str_kT_CMNYes), 1);
+                cUIListBox_addEntryByStringID_2DB0(lb, GetHashValue32("kT_CMNNo"), 0);
+                cUIListBox_addEntryByStringID_2DB0(lb, GetHashValue32("kT_CMNYes"), 1);
                 cUIListBox_getEntryByData_2DB0(lb, this->getBEData(playerIndex,
                         ((signed char*)mpGameEventMapping)[row]), &out);
                 cUIListBox_setCurrentEntryByIndex_2DB0(lb, out);
                 break;
             case kBRAGRIGHTS_GIVEHEADSTART:
-                cUIListBox_addEntryByStringID_2DB0(lb, GetHashValue32(str_kT_CMNOff), 0);
-                cUIListBox_addEntryByAsciiString_2DB0(lb, str_5s, 5);
-                cUIListBox_addEntryByAsciiString_2DB0(lb, str_10s, 10);
-                cUIListBox_addEntryByAsciiString_2DB0(lb, str_15s, 15);
-                cUIListBox_addEntryByAsciiString_2DB0(lb, str_20s, 20);
+                cUIListBox_addEntryByStringID_2DB0(lb, GetHashValue32("kT_CMNOff"), 0);
+                cUIListBox_addEntryByAsciiString_2DB0(lb, "5s", 5);
+                cUIListBox_addEntryByAsciiString_2DB0(lb, "10s", 10);
+                cUIListBox_addEntryByAsciiString_2DB0(lb, "15s", 15);
+                cUIListBox_addEntryByAsciiString_2DB0(lb, "20s", 20);
                 cUIListBox_getEntryByData_2DB0(lb, this->getBEData(playerIndex,
                         ((signed char*)mpGameEventMapping)[row]), &out);
                 cUIListBox_setCurrentEntryByIndex_2DB0(lb, out);
                 break;
             case kBRAGRIGHTS_STARTINHOLE:
-                cUIListBox_addEntryByStringID_2DB0(lb, GetHashValue32(str_kT_CMNOff), 0);
-                cUIListBox_addEntryByAsciiString_2DB0(lb, str_3000, 3000);
-                cUIListBox_addEntryByAsciiString_2DB0(lb, str_5000, 5000);
-                cUIListBox_addEntryByAsciiString_2DB0(lb, str_10000, 10000);
-                cUIListBox_addEntryByAsciiString_2DB0(lb, str_15000, 15000);
+                cUIListBox_addEntryByStringID_2DB0(lb, GetHashValue32("kT_CMNOff"), 0);
+                cUIListBox_addEntryByAsciiString_2DB0(lb, "3000", 3000);
+                cUIListBox_addEntryByAsciiString_2DB0(lb, "5000", 5000);
+                cUIListBox_addEntryByAsciiString_2DB0(lb, "10000", 10000);
+                cUIListBox_addEntryByAsciiString_2DB0(lb, "15000", 15000);
                 cUIListBox_getEntryByData_2DB0(lb, this->getBEData(playerIndex,
                         ((signed char*)mpGameEventMapping)[row]), &out);
                 cUIListBox_setCurrentEntryByIndex_2DB0(lb, out);
@@ -188,14 +171,14 @@ void cFEStateBraggingRights::onCreateScreen()
             }
         }
     }
-    cUIThing* onGroupWidget = find_2DB0(this, str_ongroup);
+    cUIThing* onGroupWidget = find_2DB0(this, "ongroup");
     if (onGroupWidget != 0) {
         if (isNet_2DB0()) {
             onGroupWidget->setVisible(1);
-            cUIThing* hiddenWidget = find_2DB0(this, str_x_continue2);
+            cUIThing* hiddenWidget = find_2DB0(this, "x_continue2");
             if (hiddenWidget != 0)
                 hiddenWidget->setVisible(0);
-            cUIThing* player2Widget = find_2DB0(this, str_nml_player2);
+            cUIThing* player2Widget = find_2DB0(this, "nml_player2");
             if (player2Widget != 0)
                 player2Widget->setVisible(0);
         } else {
@@ -203,10 +186,10 @@ void cFEStateBraggingRights::onCreateScreen()
         }
     }
     if (isNet_2DB0()) {
-        cUIThing* hiddenWidget = find_2DB0(this, str_fegroup);
+        cUIThing* hiddenWidget = find_2DB0(this, "fegroup");
         if (hiddenWidget != 0)
             hiddenWidget->setVisible(0);
-        cUIThing* player2Widget = find_2DB0(this, str_x_nml_player2);
+        cUIThing* player2Widget = find_2DB0(this, "x nml_player2");
         if (player2Widget != 0)
             player2Widget->setVisible(0);
     }
@@ -360,8 +343,6 @@ INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onGainFocus);
 struct cUIScreen;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern char str_wait_1[];
-extern char str_wait_2[];
 extern int cFEStateNet_fePath;
 extern "C" void cBraggingRightsMenu_setMenuItemColor(void* p);
 // cUIState_onGainFocus returns nothing (ends in a void vcall).
@@ -400,12 +381,12 @@ void cFEStateBraggingRights::onGainFocus(cUIState* pPrevState)
     }
     cUIState_onGainFocus_v(this);
     if (mMenuCtrl[0].mbConfirmed != 0 && mMenuCtrl[1].mbConfirmed == 0) {
-        int frame = mpScreen->getFrameByLabel(GetHashValue32(str_wait_1));
+        int frame = mpScreen->getFrameByLabel(GetHashValue32("wait 1"));
         if (frame != cUIScreen::kNoFrame) {
             cUIScreen_playFrame(mpScreen, frame, 1);
         }
     } else if (isFirstConfirmed_3568(this) == 0 && mMenuCtrl[1].mbConfirmed != 0) {
-        int frame = mpScreen->getFrameByLabel(GetHashValue32(str_wait_2));
+        int frame = mpScreen->getFrameByLabel(GetHashValue32("wait 2"));
         if (frame != cUIScreen::kNoFrame) {
             cUIScreen_playFrame(mpScreen, frame, 1);
         }
@@ -426,14 +407,6 @@ struct cUIText;
 void cUIText_setAsciiString(cUIText* text, const char* s) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 extern "C" const char* cBECharacterInterface_getShortName(void* iface, int a1);
-extern char str_1Menu[];
-extern char str_2Menu[];
-extern char str_Player1_title[];
-extern char str_Player1_name[];
-extern char str_Player2_title[];
-extern char str_Player2_name[];
-extern char str_player1_info[];
-extern char str_player2_info[];
 
 static inline int Is_193650(int id, char* s) { return id == GetHashValue32(s); }
 
@@ -448,31 +421,31 @@ static inline int Is_193650(int id, char* s) { return id == GetHashValue32(s); }
  */
 void cFEStateBraggingRights::onWidgetCreate(cUIThing* pWidget)
 {
-    if (Is_193650(pWidget->mHashName, str_1Menu)) {
+    if (Is_193650(pWidget->mHashName, "1Menu")) {
         mMenuCtrl[0].mpPlayerMenu = 0;
         pWidget->setFocus(1);
         mMenuCtrl[0].mpPlayerMenu = static_cast<cUIMenu*>(pWidget);
         pWidget->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
         *(int*)&static_cast<cUIMenu*>(pWidget)->mAttrMenu |= 1;
-    } else if (Is_193650(pWidget->mHashName, str_2Menu)) {
+    } else if (Is_193650(pWidget->mHashName, "2Menu")) {
         mMenuCtrl[1].mpPlayerMenu = 0;
         pWidget->setFocus(1);
         mMenuCtrl[1].mpPlayerMenu = static_cast<cUIMenu*>(pWidget);
         pWidget->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
         *(int*)&static_cast<cUIMenu*>(pWidget)->mAttrMenu |= 1;
-    } else if (Is_193650(pWidget->mHashName, str_Player1_title) || Is_193650(pWidget->mHashName, str_Player1_name)) {
+    } else if (Is_193650(pWidget->mHashName, "Player1 title") || Is_193650(pWidget->mHashName, "Player1 name")) {
         void* newPlayer = cBE_getInterface_Fv(cBE_getBE(), 1);
         void* character = cBE_getInterface_Fv(cBE_getBE(), 2);
         cUIText_setAsciiString((cUIText*)pWidget, cBECharacterInterface_getShortName(character,
                                cBENewPlayerInterface_getHumanRider(newPlayer, 0)));
-    } else if (Is_193650(pWidget->mHashName, str_Player2_title) || Is_193650(pWidget->mHashName, str_Player2_name)) {
+    } else if (Is_193650(pWidget->mHashName, "Player2 title") || Is_193650(pWidget->mHashName, "Player2 name")) {
         void* newPlayer = cBE_getInterface_Fv(cBE_getBE(), 1);
         void* character = cBE_getInterface_Fv(cBE_getBE(), 2);
         cUIText_setAsciiString((cUIText*)pWidget, cBECharacterInterface_getShortName(character,
                                cBENewPlayerInterface_getHumanRider(newPlayer, 1)));
-    } else if (Is_193650(pWidget->mHashName, str_player1_info)) {
+    } else if (Is_193650(pWidget->mHashName, "player1 info")) {
         mMenuCtrl[0].mpGroup = (cUIGroup*)pWidget;
-    } else if (Is_193650(pWidget->mHashName, str_player2_info)) {
+    } else if (Is_193650(pWidget->mHashName, "player2 info")) {
         mMenuCtrl[1].mpGroup = (cUIGroup*)pWidget;
     } else {
         char name[3];
@@ -513,9 +486,6 @@ extern "C" void* cFEStateNet_createPopup(void* self);
 extern "C" void cFEStateNet_showPopup(void* self, void* popup);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
 extern "C" void MEM_fill(void* dst, int c, int n);
-extern char str_kT_POPUPCMNCancelChallenge[];
-extern char str_kT_CMNYes[];
-extern char str_kT_CMNNo[];
 
 static inline int isOn_38F8()
 {
@@ -567,10 +537,10 @@ void cFEStateBraggingRights::onWidgetEvent(cUIThing* w, unsigned int event)
             cScreenPopup* popup = (cScreenPopup*)((char*)cFEStateNet_createPopup(((char*)this)));
             char* sub = (char*)&popup->info;
             popup->info.meType = 2;
-            popup->info.mtMessage.ui = GetHashValue32(str_kT_POPUPCMNCancelChallenge);
+            popup->info.mtMessage.ui = GetHashValue32("kT_POPUPCMNCancelChallenge");
             popup->info.mtMessage.eType = 3;
-            cPopupInfo_setPopupOptionNames2(sub, 0, GetHashValue32(str_kT_CMNYes));
-            cPopupInfo_setPopupOptionNames2(sub, 1, GetHashValue32(str_kT_CMNNo));
+            cPopupInfo_setPopupOptionNames2(sub, 0, GetHashValue32("kT_CMNYes"));
+            cPopupInfo_setPopupOptionNames2(sub, 1, GetHashValue32("kT_CMNNo"));
             popup->info.miMiscData = cFEStateBraggingRights::kCancelChallengePopup;
             popup->info.miDefaultOption = 1;
             cFEStateNet_showPopup(((char*)this), popup);
@@ -612,13 +582,6 @@ void cFEStateBraggingRights::onWidgetEvent(cUIThing* w, unsigned int event)
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_fillHelpPopup);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_kT_HELP65BraggingRights[];
-extern char str_kT_HELP65BraggingRightsMessage[];
-extern char str_kT_HELP65BraggingRightsMessage2[];
-extern char str_kT_HELPCmnToggleHighlight[];
-extern char str_kT_HELPCmnChangeHighlight[];
-extern char str_kT_HELP65Confirm[];
-extern char str_kT_HELP65Cancel[];
 
 /**
  * Fills the bragging-rights help popup (vtable word 51, the cFEStateNet help-popup entry).
@@ -632,13 +595,13 @@ extern char str_kT_HELP65Cancel[];
 void cFEStateBraggingRights::fillHelpPopup(cFEStateNetHelpPopup* popup)
 {
     popup->setNumHelpOptions(4);
-    popup->muiScreenName = GetHashValue32(str_kT_HELP65BraggingRights);
-    popup->setDescription(0, GetHashValue32(str_kT_HELP65BraggingRightsMessage));
-    popup->setDescription(1, GetHashValue32(str_kT_HELP65BraggingRightsMessage2));
-    popup->setOption(0, GetHashValue32(str_kT_HELPCmnToggleHighlight), 4);
-    popup->setOption(1, GetHashValue32(str_kT_HELPCmnChangeHighlight), 3);
-    popup->setOption(2, GetHashValue32(str_kT_HELP65Confirm), 0);
-    popup->setOption(3, GetHashValue32(str_kT_HELP65Cancel), 1);
+    popup->muiScreenName = GetHashValue32("kT_HELP65BraggingRights");
+    popup->setDescription(0, GetHashValue32("kT_HELP65BraggingRightsMessage"));
+    popup->setDescription(1, GetHashValue32("kT_HELP65BraggingRightsMessage2"));
+    popup->setOption(0, GetHashValue32("kT_HELPCmnToggleHighlight"), 4);
+    popup->setOption(1, GetHashValue32("kT_HELPCmnChangeHighlight"), 3);
+    popup->setOption(2, GetHashValue32("kT_HELP65Confirm"), 0);
+    popup->setOption(3, GetHashValue32("kT_HELP65Cancel"), 1);
 }
 #endif
 
@@ -781,8 +744,6 @@ INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_updateConfirmedState);
 struct cUIScreen;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern char str_wait_1[];
-extern char str_wait_2[];
 
 // The first panel's lock flag (an inline read; the direct member read schedules differently).
 static inline int firstPanelConfirmed(cFEStateBraggingRights* state) { return state->mMenuCtrl[0].mbConfirmed; }
@@ -795,12 +756,12 @@ static inline int firstPanelConfirmed(cFEStateBraggingRights* state) { return st
 void cFEStateBraggingRights::updateConfirmedState()
 {
     if (mMenuCtrl[0].mbConfirmed != 0 && mMenuCtrl[1].mbConfirmed == 0) {
-        int frame = mpScreen->getFrameByLabel(GetHashValue32(str_wait_1));
+        int frame = mpScreen->getFrameByLabel(GetHashValue32("wait 1"));
         if (frame != cUIScreen::kNoFrame) {
             cUIScreen_playFrame(mpScreen, frame, 1);
         }
     } else if (firstPanelConfirmed(this) == 0 && mMenuCtrl[1].mbConfirmed != 0) {
-        int frame = mpScreen->getFrameByLabel(GetHashValue32(str_wait_2));
+        int frame = mpScreen->getFrameByLabel(GetHashValue32("wait 2"));
         if (frame != cUIScreen::kNoFrame) {
             cUIScreen_playFrame(mpScreen, frame, 1);
         }
@@ -890,10 +851,6 @@ extern "C" void* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu_41B0(void* mem,
 extern "C" void cFEStateNet_pushState_41B0(void* self, void* obj) __asm__("cFEStateNet_pushState");
 extern "C" int cFEStateNet_onNetEvent_41B0(void* self, int msg, void* data) __asm__("cFEStateNet_onNetEvent");
 extern "C" void* cMemMan_alloc_41B0(int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char str_cFEStateChatRoom[];
-extern char str_cFEStateOnlineMainMenu[];
-extern char str_11[];
-extern char str_21[];
 
 struct sRadioMsg_41B0 {
     char pad0[8];
@@ -952,18 +909,18 @@ int cFEStateBraggingRights::onNetEvent(int msg, void* baseData)
         if (LobbyMan_getRoomName_41B0(LobbyMan_mLobbyMan)) {
 #if RETAIL_VTABLES
             cFEStateNet_pushState_41B0(((char*)this), cFEStateChatRoom_cFEStateChatRoom_41B0(cMemMan_alloc_41B0(1852,
-                    str_cFEStateChatRoom, 0, 0), mpEngine));
+                    "cFEStateChatRoom", 0, 0), mpEngine));
 #else
-            cFEStateNet_pushState_41B0(((char*)this), new (str_cFEStateChatRoom, 0, 0) cFEStateChatRoom(mpEngine));
+            cFEStateNet_pushState_41B0(((char*)this), new ("cFEStateChatRoom", 0, 0) cFEStateChatRoom(mpEngine));
 #endif /* RETAIL_VTABLES */
         } else {
 #if RETAIL_VTABLES
             cFEStateNet_pushState_41B0(((char*)this),
                     cFEStateOnlineMainMenu_cFEStateOnlineMainMenu_41B0(cMemMan_alloc_41B0(1744,
-                    str_cFEStateOnlineMainMenu, 0, 0), mpEngine));
+                    "cFEStateOnlineMainMenu", 0, 0), mpEngine));
 #else
             cFEStateNet_pushState_41B0(((char*)this),
-                    new (str_cFEStateOnlineMainMenu, 0, 0) cFEStateOnlineMainMenu(mpEngine));
+                    new ("cFEStateOnlineMainMenu", 0, 0) cFEStateOnlineMainMenu(mpEngine));
 #endif /* RETAIL_VTABLES */
         }
         break;
@@ -971,8 +928,8 @@ int cFEStateBraggingRights::onNetEvent(int msg, void* baseData)
         cBraggingRightsMenu_setConfirmed_41B0(&(((&mMenuCtrl[0])))[data->panel], 0);
         cBraggingRightsMenu_setEnableItem_41B0(&(((&mMenuCtrl[0])))[data->panel], mpScreen);
         cUIMenu_setSelectedByIndex_41B0(((void*)(((&mMenuCtrl[0])))[data->panel].mpPlayerMenu), 0);
-        int frame = data->panel == 0 ? mpScreen->getFrameByLabel(GetHashValue32(str_11))
-                                     : mpScreen->getFrameByLabel(GetHashValue32(str_21));
+        int frame = data->panel == 0 ? mpScreen->getFrameByLabel(GetHashValue32("11"))
+                                     : mpScreen->getFrameByLabel(GetHashValue32("21"));
         if (frame == cUIScreen::kNoFrame) {
             break;
         }

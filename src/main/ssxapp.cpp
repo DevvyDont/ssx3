@@ -159,13 +159,6 @@ struct cLoadIndicatorNew : cLoadIndicator {
 
 extern void* PadCache;
 extern void* G2D;
-extern char str_PadCache[];
-extern char str_2DRender[];
-extern char str_InputPad[];
-extern char str_loadicon[];
-extern char str_LoadIndicator[];
-extern char str_PreStartScreen[];
-extern char str_FEAsyncManager[];
 extern char loadicon[];
 extern char str_load[];
 extern "C" void* cGraphicsMan_construct();
@@ -194,7 +187,7 @@ void cSSXApp::init(int argc, char** argv)
 {
     SSXApp = (cSSXApp*)this;
     ConsoleConfig = cConsoleConfig::construct();
-    cPadCache* volatile pm = (cPadCache*)cMemMan_alloc(12028, str_PadCache, 0, 0);
+    cPadCache* volatile pm = (cPadCache*)cMemMan_alloc(12028, "PadCache", 0, 0);
     cPadCache_init(pm);
     PadCache = pm;
     cPS2GraphicsMan* graphicsMan = (cPS2GraphicsMan*)cGraphicsMan_construct();
@@ -202,10 +195,10 @@ void cSSXApp::init(int argc, char** argv)
     graphicsMan->Init();
     cLightMan_construct();
     cBezierMan_construct();
-    G2D = cMemMan_alloc(1, str_2DRender, 0, 0);
+    G2D = cMemMan_alloc(1, "2DRender", 0, 0);
     int i;
     for (i = 0; i < 2; i++) {
-        int* inputPad = (int*)cMemMan_alloc(676, str_InputPad, 0, 0);
+        int* inputPad = (int*)cMemMan_alloc(676, "InputPad", 0, 0);
         InputPads[i] = (cInputPad*)inputPad;
         *inputPad = 0;
     }
@@ -221,20 +214,20 @@ void cSSXApp::init(int argc, char** argv)
         (sVEntry<int(void*, void*, const char*, int, int, int)>*)VPTR_OF(cGraphicsMan, gfxMan);
     void* gfxThis = vthis(gfxMan, vt3[46]); // slot 46: AddTexture
     void* loadShape = SHAPE_locate(loadicon, str_load);
-    SSXApp->LoadIconTextureID = vt3[46].fn(gfxThis, loadShape, str_loadicon, 0, 1, -1);
+    SSXApp->LoadIconTextureID = vt3[46].fn(gfxThis, loadShape, "loadicon", 0, 1, -1);
 #else
     const SHAPE* loadShape = static_cast<const SHAPE*>(SHAPE_locate(loadicon, str_load));
-    SSXApp->LoadIconTextureID = gfxMan->AddTexture(loadShape, str_loadicon, 0, 1, -1);
+    SSXApp->LoadIconTextureID = gfxMan->AddTexture(loadShape, "loadicon", 0, 1, -1);
 #endif /* RETAIL_VTABLES */
     cGraphicsMan_UploadTextures(GrMan);
-    LoadIndicator = new (str_LoadIndicator, 0, 0) cLoadIndicatorNew;
+    LoadIndicator = new ("LoadIndicator", 0, 0) cLoadIndicatorNew;
 #if RETAIL_VTABLES
-    setNextModule(cPreStartScreen_cPreStartScreen(cMemMan_alloc(0xC, str_PreStartScreen, 0x100, 0)));
+    setNextModule(cPreStartScreen_cPreStartScreen(cMemMan_alloc(0xC, "PreStartScreen", 0x100, 0)));
 #else
-    setNextModule(new (str_PreStartScreen, 0x100, 0) cPreStartScreen);
+    setNextModule(new ("PreStartScreen", 0x100, 0) cPreStartScreen);
 #endif /* RETAIL_VTABLES */
     GameModeMan = (cGameModeMan*)cGameModeMan_getGM();
-    cFEAsyncManager* feAsyncManager = new (str_FEAsyncManager, 0, 0) cFEAsyncManager;
+    cFEAsyncManager* feAsyncManager = new ("FEAsyncManager", 0, 0) cFEAsyncManager;
     mFEAsyncManager = feAsyncManager;
     cFEAsyncManager_Init(feAsyncManager);
 }
@@ -248,212 +241,6 @@ extern "C" void* cInputPreProcessor_loadFileSize(void* buf, const char* path, in
 // takes two pointers); this caller passes the int size.
 extern "C" void cInputMap_loadMapFile(cInputMap* self, void* data, int size);
 void cMemMan_free(void* p);
-extern char str_InputMap[];
-extern char str_CruiseTurn[];
-extern char str_CruiseCrouch[];
-extern char str_CruiseBrake[];
-extern char str_BoardPress[];
-extern char str_BoardPivot[];
-extern char str_AttackLeft[];
-extern char str_AttackRight[];
-extern char str_PrewindTurn[];
-extern char str_PrewindSpin[];
-extern char str_PrewindFlip[];
-extern char str_AirAdjRotFB[];
-extern char str_AirAdjRotLR[];
-extern char str_LateSpin[];
-extern char str_RailSpin[];
-extern char str_Spin[];
-extern char str_Flip[];
-extern char str_WipeoutRecover[];
-extern char str_JumpPressed[];
-extern char str_JumpHeld[];
-extern char str_BoostPressed[];
-extern char str_BoostHeld[];
-extern char str_Tweak[];
-extern char str_OllieHeld[];
-extern char str_RailBalance[];
-extern char str_HandplantBalance[];
-extern char str_Handplant[];
-extern char str_GateAnticipate[];
-extern char str_UberGrind1[];
-extern char str_UberGrind2[];
-extern char str_UberGrind3[];
-extern char str_UberGrind4[];
-extern char str_Trick1[];
-extern char str_Trick2[];
-extern char str_Trick3[];
-extern char str_Trick4[];
-extern char str_Trick5[];
-extern char str_Trick6[];
-extern char str_Trick7[];
-extern char str_Trick8[];
-extern char str_Trick9[];
-extern char str_Trick10[];
-extern char str_Trick11[];
-extern char str_Trick12[];
-extern char str_Trick13[];
-extern char str_Trick14[];
-extern char str_Trick15[];
-extern char str_ResetPath[];
-extern char str_CameraActivate[];
-extern char str_CameraTurn[];
-extern char str_CameraPitch[];
-extern char str_CameraMove[];
-extern char str_CameraStrafe[];
-extern char str_CameraBoost[];
-extern char str_CameraInGameTurn[];
-extern char str_CameraInGamePitch[];
-extern char str_CameraInGameZoom[];
-extern char str_CameraInGameNext[];
-extern char str_CameraNextStatCam[];
-extern char str_CameraPrevStatCam[];
-extern char str_CameraGoToStatCam[];
-extern char str_MenuButton[];
-extern char str_MenuKey[];
-extern char str_MenuLeft[];
-extern char str_MenuRight[];
-extern char str_MenuUp[];
-extern char str_MenuDown[];
-extern char str_MenuLeftShift[];
-extern char str_MenuRightShift[];
-extern char str_EditorHelp[];
-extern char str_EditorCursorSnap[];
-extern char str_EditorRotateLeft[];
-extern char str_EditorRotateRight[];
-extern char str_EditorRotateUp[];
-extern char str_EditorRotateDown[];
-extern char str_EditorRotateHold[];
-extern char str_EditorZoomIn[];
-extern char str_EditorZoomOut[];
-extern char str_EditorModeOrient[];
-extern char str_EditorModeSlow[];
-extern char str_EditorModeFast[];
-extern char str_EditorModeFaster[];
-extern char str_EditorModeLeft[];
-extern char str_EditorModeRight[];
-extern char str_EditorModeUp[];
-extern char str_EditorModeDown[];
-extern char str_EditorTeleportAI[];
-extern char str_PEAddEvent[];
-extern char str_PEStartPath[];
-extern char str_PEMoveNode[];
-extern char str_PEDeleteNode[];
-extern char str_PEWaitForNoInput[];
-extern char str_CVToggleDisplayMode[];
-extern char str_CVMoveCursor[];
-extern char str_CVTriggerHeld[];
-extern char str_CVTriggerReleased[];
-extern char str_CVMoveModelChangeAxis[];
-extern char str_CVMoveModelToggle[];
-extern char str_CVMoveModelCancel[];
-extern char str_CVEditModelSelect[];
-extern char str_CVEditModelHideMenu[];
-extern char str_CVEditModelZeroValue[];
-extern char str_FEAdvance[];
-extern char str_ReplayExit[];
-extern char str_ReplayPlay[];
-extern char str_ReplayFForward[];
-extern char str_ReplayFBackward[];
-extern char str_ReplayStepForward[];
-extern char str_ReplayStepSlow[];
-extern char str_ReplayCycleCamera[];
-extern char str_ReplayDebugLoad[];
-extern char str_ReplayDebugSave[];
-extern char str_NISSkip[];
-extern char str_UIStart[];
-extern char str_UISelect[];
-extern char str_UIUp[];
-extern char str_UIDown[];
-extern char str_UILeft[];
-extern char str_UIRight[];
-extern char str_UIUp2[];
-extern char str_UIDown2[];
-extern char str_UILeft2[];
-extern char str_UIRight2[];
-extern char str_UINext[];
-extern char str_UIPrevious[];
-extern char str_UIOption[];
-extern char str_UIMisc[];
-extern char str_UIRShift1[];
-extern char str_UIRShift2[];
-extern char str_UILShift1[];
-extern char str_UILShift2[];
-extern char str_UIRShift1Held[];
-extern char str_UIRShift2Held[];
-extern char str_UILShift1Held[];
-extern char str_UILShift2Held[];
-extern char str_UICheatMode[];
-extern char str_UICheatUp[];
-extern char str_UICheatDown[];
-extern char str_UICheatLeft[];
-extern char str_UICheatRight[];
-extern char str_UICheatButton1[];
-extern char str_UICheatButton2[];
-extern char str_UICheatButton3[];
-extern char str_UICheatButton4[];
-extern char str_UICheatAnyKey[];
-extern char str_UICamZoom[];
-extern char str_UICamRotate[];
-extern char str_UICamPan[];
-extern char str_UIUpHeld[];
-extern char str_UIDownHeld[];
-extern char str_UILeftHeld[];
-extern char str_UIRightHeld[];
-extern char str_UINextHeld[];
-extern char str_UIPreviousHeld[];
-extern char str_UIOptionHeld[];
-extern char str_UIMiscHeld[];
-extern char str_UINextReleased[];
-extern char str_UIPreviousReleased[];
-extern char str_UIOptionReleased[];
-extern char str_UIMiscReleased[];
-extern char str_ScriptMenuKey[];
-extern char str_ScriptEditHelp[];
-extern char str_ScriptEditHeadingDelta[];
-extern char str_ScriptEditPitchDelta[];
-extern char str_ScriptEditFOVDelta[];
-extern char str_ScriptEditRollDelta[];
-extern char str_ScriptEditJitterDelta[];
-extern char str_ScriptEditJitterRollDelta[];
-extern char str_ScriptEditManualForwardMove[];
-extern char str_ScriptEditManualSideMove[];
-extern char str_ScriptEditManualUpMove[];
-extern char str_ScriptEditTargetForwardMove[];
-extern char str_ScriptEditTargetSideMove[];
-extern char str_ScriptEditTargetUpMove[];
-extern char str_ScriptEditTargetCamDistDelta[];
-extern char str_ScriptEditSubjectLeadDistDelta[];
-extern char str_ScriptEditSubjectLeadHeightDelta[];
-extern char str_ScriptEditSubjectMoveCamForward[];
-extern char str_ScriptEditAlgoLeadDistDelta[];
-extern char str_ScriptEditAlgoLeadHeightDelta[];
-extern char str_ScriptEditAlgoCamDistDelta[];
-extern char str_ScreenCapture[];
-extern char str_VideoCapture[];
-extern char str_NetRiderAnalyzerToggle[];
-extern char str_MemCardKey[];
-extern char str_TestCameraFB[];
-extern char str_TestCameraLR[];
-extern char str_TestCameraOnOff[];
-extern char str_ChaseCamZoom[];
-extern char str_ChaseCamLR[];
-extern char str_ChaseCam[];
-extern char str_ChaseManualCamHeading[];
-extern char str_ChaseManualCamPitch[];
-extern char str_ChaseManualCamStrafe[];
-extern char str_ChaseManualCamForward[];
-extern char str_ChaseManualCamFast[];
-extern char str_TestTerrainType[];
-extern char str_MissionDebugPlay[];
-extern char str_MissionDebugPreview[];
-extern char str_MissionDebugRecord[];
-extern char str_MissionDebugAnyPressed[];
-extern char str_VoipOnOff[];
-extern char str_ConsoleReset[];
-extern char str_ReplayMenuUp[];
-extern char str_ReplayMenuDown[];
-extern char str_ReplayTimeLine[];
 
 
 /**
@@ -471,217 +258,217 @@ cInputMap* cSSXApp::loadInputMap(const char* path)
     cInputPreProcessor buf;
     int size;
     void* data = cInputPreProcessor_loadFileSize(&buf, path, &size);
-    cInputMap* map = new (str_InputMap, 0, 0) cInputMap;
+    cInputMap* map = new ("InputMap", 0, 0) cInputMap;
     map->init(205);
     cInputMap_loadMapFile(map, data, size);
     if (data != 0) {
         cMemMan_free(data);
     }
-    map->compileMap(0, str_CruiseTurn);
-    map->compileMap(1, str_CruiseCrouch);
-    map->compileMap(2, str_CruiseBrake);
-    map->compileMap(3, str_BoardPress);
-    map->compileMap(4, str_BoardPivot);
-    map->compileMap(5, str_AttackLeft);
-    map->compileMap(6, str_AttackRight);
-    map->compileMap(7, str_PrewindTurn);
-    map->compileMap(8, str_PrewindSpin);
-    map->compileMap(9, str_PrewindFlip);
-    map->compileMap(10, str_AirAdjRotFB);
-    map->compileMap(11, str_AirAdjRotLR);
-    map->compileMap(12, str_LateSpin);
-    map->compileMap(13, str_RailSpin);
-    map->compileMap(14, str_Spin);
-    map->compileMap(15, str_Flip);
-    map->compileMap(16, str_WipeoutRecover);
-    map->compileMap(17, str_JumpPressed);
-    map->compileMap(18, str_JumpHeld);
-    map->compileMap(19, str_BoostPressed);
-    map->compileMap(20, str_BoostHeld);
-    map->compileMap(21, str_Tweak);
-    map->compileMap(22, str_OllieHeld);
-    map->compileMap(23, str_RailBalance);
-    map->compileMap(24, str_HandplantBalance);
-    map->compileMap(25, str_Handplant);
-    map->compileMap(26, str_GateAnticipate);
-    map->compileMap(27, str_UberGrind1);
-    map->compileMap(28, str_UberGrind2);
-    map->compileMap(29, str_UberGrind3);
-    map->compileMap(30, str_UberGrind4);
-    map->compileMap(31, str_Trick1);
-    map->compileMap(32, str_Trick2);
-    map->compileMap(33, str_Trick3);
-    map->compileMap(34, str_Trick4);
-    map->compileMap(35, str_Trick5);
-    map->compileMap(36, str_Trick6);
-    map->compileMap(37, str_Trick7);
-    map->compileMap(38, str_Trick8);
-    map->compileMap(39, str_Trick9);
-    map->compileMap(40, str_Trick10);
-    map->compileMap(41, str_Trick11);
-    map->compileMap(42, str_Trick12);
-    map->compileMap(43, str_Trick13);
-    map->compileMap(44, str_Trick14);
-    map->compileMap(45, str_Trick15);
-    map->compileMap(46, str_ResetPath);
-    map->compileMap(47, str_CameraActivate);
-    map->compileMap(48, str_CameraTurn);
-    map->compileMap(49, str_CameraPitch);
-    map->compileMap(50, str_CameraMove);
-    map->compileMap(51, str_CameraStrafe);
-    map->compileMap(52, str_CameraBoost);
-    map->compileMap(53, str_CameraInGameTurn);
-    map->compileMap(54, str_CameraInGamePitch);
-    map->compileMap(55, str_CameraInGameZoom);
-    map->compileMap(56, str_CameraInGameNext);
-    map->compileMap(57, str_CameraNextStatCam);
-    map->compileMap(58, str_CameraPrevStatCam);
-    map->compileMap(59, str_CameraGoToStatCam);
-    map->compileMap(60, str_MenuButton);
-    map->compileMap(61, str_MenuKey);
-    map->compileMap(62, str_MenuLeft);
-    map->compileMap(63, str_MenuRight);
-    map->compileMap(64, str_MenuUp);
-    map->compileMap(65, str_MenuDown);
-    map->compileMap(66, str_MenuLeftShift);
-    map->compileMap(67, str_MenuRightShift);
-    map->compileMap(68, str_EditorHelp);
-    map->compileMap(69, str_EditorCursorSnap);
-    map->compileMap(70, str_EditorRotateLeft);
-    map->compileMap(71, str_EditorRotateRight);
-    map->compileMap(72, str_EditorRotateUp);
-    map->compileMap(73, str_EditorRotateDown);
-    map->compileMap(74, str_EditorRotateHold);
-    map->compileMap(75, str_EditorZoomIn);
-    map->compileMap(76, str_EditorZoomOut);
-    map->compileMap(77, str_EditorModeOrient);
-    map->compileMap(78, str_EditorModeSlow);
-    map->compileMap(79, str_EditorModeFast);
-    map->compileMap(80, str_EditorModeFaster);
-    map->compileMap(81, str_EditorModeLeft);
-    map->compileMap(82, str_EditorModeRight);
-    map->compileMap(83, str_EditorModeUp);
-    map->compileMap(84, str_EditorModeDown);
-    map->compileMap(85, str_EditorTeleportAI);
-    map->compileMap(86, str_PEAddEvent);
-    map->compileMap(87, str_PEStartPath);
-    map->compileMap(88, str_PEMoveNode);
-    map->compileMap(89, str_PEDeleteNode);
-    map->compileMap(90, str_PEWaitForNoInput);
-    map->compileMap(91, str_CVToggleDisplayMode);
-    map->compileMap(92, str_CVMoveCursor);
-    map->compileMap(93, str_CVTriggerHeld);
-    map->compileMap(94, str_CVTriggerReleased);
-    map->compileMap(95, str_CVMoveModelChangeAxis);
-    map->compileMap(96, str_CVMoveModelToggle);
-    map->compileMap(97, str_CVMoveModelCancel);
-    map->compileMap(98, str_CVEditModelSelect);
-    map->compileMap(99, str_CVEditModelHideMenu);
-    map->compileMap(100, str_CVEditModelZeroValue);
-    map->compileMap(101, str_FEAdvance);
-    map->compileMap(102, str_ReplayExit);
-    map->compileMap(103, str_ReplayPlay);
-    map->compileMap(104, str_ReplayFForward);
-    map->compileMap(105, str_ReplayFBackward);
-    map->compileMap(106, str_ReplayStepForward);
-    map->compileMap(107, str_ReplayStepSlow);
-    map->compileMap(108, str_ReplayCycleCamera);
-    map->compileMap(109, str_ReplayDebugLoad);
-    map->compileMap(110, str_ReplayDebugSave);
-    map->compileMap(111, str_NISSkip);
-    map->compileMap(112, str_UIStart);
-    map->compileMap(113, str_UISelect);
-    map->compileMap(114, str_UIUp);
-    map->compileMap(115, str_UIDown);
-    map->compileMap(116, str_UILeft);
-    map->compileMap(117, str_UIRight);
-    map->compileMap(118, str_UIUp2);
-    map->compileMap(119, str_UIDown2);
-    map->compileMap(120, str_UILeft2);
-    map->compileMap(121, str_UIRight2);
-    map->compileMap(122, str_UINext);
-    map->compileMap(123, str_UIPrevious);
-    map->compileMap(124, str_UIOption);
-    map->compileMap(125, str_UIMisc);
-    map->compileMap(126, str_UIRShift1);
-    map->compileMap(127, str_UIRShift2);
-    map->compileMap(128, str_UILShift1);
-    map->compileMap(129, str_UILShift2);
-    map->compileMap(130, str_UIRShift1Held);
-    map->compileMap(131, str_UIRShift2Held);
-    map->compileMap(132, str_UILShift1Held);
-    map->compileMap(133, str_UILShift2Held);
-    map->compileMap(134, str_UICheatMode);
-    map->compileMap(135, str_UICheatUp);
-    map->compileMap(136, str_UICheatDown);
-    map->compileMap(137, str_UICheatLeft);
-    map->compileMap(138, str_UICheatRight);
-    map->compileMap(139, str_UICheatButton1);
-    map->compileMap(140, str_UICheatButton2);
-    map->compileMap(141, str_UICheatButton3);
-    map->compileMap(142, str_UICheatButton4);
-    map->compileMap(143, str_UICheatAnyKey);
-    map->compileMap(144, str_UICamZoom);
-    map->compileMap(145, str_UICamRotate);
-    map->compileMap(146, str_UICamPan);
-    map->compileMap(147, str_UIUpHeld);
-    map->compileMap(148, str_UIDownHeld);
-    map->compileMap(149, str_UILeftHeld);
-    map->compileMap(150, str_UIRightHeld);
-    map->compileMap(151, str_UINextHeld);
-    map->compileMap(152, str_UIPreviousHeld);
-    map->compileMap(153, str_UIOptionHeld);
-    map->compileMap(154, str_UIMiscHeld);
-    map->compileMap(155, str_UINextReleased);
-    map->compileMap(156, str_UIPreviousReleased);
-    map->compileMap(157, str_UIOptionReleased);
-    map->compileMap(158, str_UIMiscReleased);
-    map->compileMap(159, str_ScriptMenuKey);
-    map->compileMap(160, str_ScriptEditHelp);
-    map->compileMap(161, str_ScriptEditHeadingDelta);
-    map->compileMap(162, str_ScriptEditPitchDelta);
-    map->compileMap(163, str_ScriptEditFOVDelta);
-    map->compileMap(164, str_ScriptEditRollDelta);
-    map->compileMap(165, str_ScriptEditJitterDelta);
-    map->compileMap(166, str_ScriptEditJitterRollDelta);
-    map->compileMap(167, str_ScriptEditManualForwardMove);
-    map->compileMap(168, str_ScriptEditManualSideMove);
-    map->compileMap(169, str_ScriptEditManualUpMove);
-    map->compileMap(170, str_ScriptEditTargetForwardMove);
-    map->compileMap(171, str_ScriptEditTargetSideMove);
-    map->compileMap(172, str_ScriptEditTargetUpMove);
-    map->compileMap(173, str_ScriptEditTargetCamDistDelta);
-    map->compileMap(174, str_ScriptEditSubjectLeadDistDelta);
-    map->compileMap(175, str_ScriptEditSubjectLeadHeightDelta);
-    map->compileMap(176, str_ScriptEditSubjectMoveCamForward);
-    map->compileMap(177, str_ScriptEditAlgoLeadDistDelta);
-    map->compileMap(178, str_ScriptEditAlgoLeadHeightDelta);
-    map->compileMap(179, str_ScriptEditAlgoCamDistDelta);
-    map->compileMap(180, str_ScreenCapture);
-    map->compileMap(181, str_VideoCapture);
-    map->compileMap(182, str_NetRiderAnalyzerToggle);
-    map->compileMap(183, str_MemCardKey);
-    map->compileMap(184, str_TestCameraFB);
-    map->compileMap(185, str_TestCameraLR);
-    map->compileMap(186, str_TestCameraOnOff);
-    map->compileMap(187, str_ChaseCamZoom);
-    map->compileMap(188, str_ChaseCamLR);
-    map->compileMap(189, str_ChaseCam);
-    map->compileMap(190, str_ChaseManualCamHeading);
-    map->compileMap(191, str_ChaseManualCamPitch);
-    map->compileMap(192, str_ChaseManualCamStrafe);
-    map->compileMap(193, str_ChaseManualCamForward);
-    map->compileMap(194, str_ChaseManualCamFast);
-    map->compileMap(195, str_TestTerrainType);
-    map->compileMap(196, str_MissionDebugPlay);
-    map->compileMap(197, str_MissionDebugPreview);
-    map->compileMap(198, str_MissionDebugRecord);
-    map->compileMap(199, str_MissionDebugAnyPressed);
-    map->compileMap(200, str_VoipOnOff);
-    map->compileMap(201, str_ConsoleReset);
-    map->compileMap(202, str_ReplayMenuUp);
-    map->compileMap(203, str_ReplayMenuDown);
-    map->compileMap(204, str_ReplayTimeLine);
+    map->compileMap(0, "CruiseTurn");
+    map->compileMap(1, "CruiseCrouch");
+    map->compileMap(2, "CruiseBrake");
+    map->compileMap(3, "BoardPress");
+    map->compileMap(4, "BoardPivot");
+    map->compileMap(5, "AttackLeft");
+    map->compileMap(6, "AttackRight");
+    map->compileMap(7, "PrewindTurn");
+    map->compileMap(8, "PrewindSpin");
+    map->compileMap(9, "PrewindFlip");
+    map->compileMap(10, "AirAdjRotFB");
+    map->compileMap(11, "AirAdjRotLR");
+    map->compileMap(12, "LateSpin");
+    map->compileMap(13, "RailSpin");
+    map->compileMap(14, "Spin");
+    map->compileMap(15, "Flip");
+    map->compileMap(16, "WipeoutRecover");
+    map->compileMap(17, "JumpPressed");
+    map->compileMap(18, "JumpHeld");
+    map->compileMap(19, "BoostPressed");
+    map->compileMap(20, "BoostHeld");
+    map->compileMap(21, "Tweak");
+    map->compileMap(22, "OllieHeld");
+    map->compileMap(23, "RailBalance");
+    map->compileMap(24, "HandplantBalance");
+    map->compileMap(25, "Handplant");
+    map->compileMap(26, "GateAnticipate");
+    map->compileMap(27, "UberGrind1");
+    map->compileMap(28, "UberGrind2");
+    map->compileMap(29, "UberGrind3");
+    map->compileMap(30, "UberGrind4");
+    map->compileMap(31, "Trick1");
+    map->compileMap(32, "Trick2");
+    map->compileMap(33, "Trick3");
+    map->compileMap(34, "Trick4");
+    map->compileMap(35, "Trick5");
+    map->compileMap(36, "Trick6");
+    map->compileMap(37, "Trick7");
+    map->compileMap(38, "Trick8");
+    map->compileMap(39, "Trick9");
+    map->compileMap(40, "Trick10");
+    map->compileMap(41, "Trick11");
+    map->compileMap(42, "Trick12");
+    map->compileMap(43, "Trick13");
+    map->compileMap(44, "Trick14");
+    map->compileMap(45, "Trick15");
+    map->compileMap(46, "ResetPath");
+    map->compileMap(47, "CameraActivate");
+    map->compileMap(48, "CameraTurn");
+    map->compileMap(49, "CameraPitch");
+    map->compileMap(50, "CameraMove");
+    map->compileMap(51, "CameraStrafe");
+    map->compileMap(52, "CameraBoost");
+    map->compileMap(53, "CameraInGameTurn");
+    map->compileMap(54, "CameraInGamePitch");
+    map->compileMap(55, "CameraInGameZoom");
+    map->compileMap(56, "CameraInGameNext");
+    map->compileMap(57, "CameraNextStatCam");
+    map->compileMap(58, "CameraPrevStatCam");
+    map->compileMap(59, "CameraGoToStatCam");
+    map->compileMap(60, "MenuButton");
+    map->compileMap(61, "MenuKey");
+    map->compileMap(62, "MenuLeft");
+    map->compileMap(63, "MenuRight");
+    map->compileMap(64, "MenuUp");
+    map->compileMap(65, "MenuDown");
+    map->compileMap(66, "MenuLeftShift");
+    map->compileMap(67, "MenuRightShift");
+    map->compileMap(68, "EditorHelp");
+    map->compileMap(69, "EditorCursorSnap");
+    map->compileMap(70, "EditorRotateLeft");
+    map->compileMap(71, "EditorRotateRight");
+    map->compileMap(72, "EditorRotateUp");
+    map->compileMap(73, "EditorRotateDown");
+    map->compileMap(74, "EditorRotateHold");
+    map->compileMap(75, "EditorZoomIn");
+    map->compileMap(76, "EditorZoomOut");
+    map->compileMap(77, "EditorModeOrient");
+    map->compileMap(78, "EditorModeSlow");
+    map->compileMap(79, "EditorModeFast");
+    map->compileMap(80, "EditorModeFaster");
+    map->compileMap(81, "EditorModeLeft");
+    map->compileMap(82, "EditorModeRight");
+    map->compileMap(83, "EditorModeUp");
+    map->compileMap(84, "EditorModeDown");
+    map->compileMap(85, "EditorTeleportAI");
+    map->compileMap(86, "PEAddEvent");
+    map->compileMap(87, "PEStartPath");
+    map->compileMap(88, "PEMoveNode");
+    map->compileMap(89, "PEDeleteNode");
+    map->compileMap(90, "PEWaitForNoInput");
+    map->compileMap(91, "CVToggleDisplayMode");
+    map->compileMap(92, "CVMoveCursor");
+    map->compileMap(93, "CVTriggerHeld");
+    map->compileMap(94, "CVTriggerReleased");
+    map->compileMap(95, "CVMoveModelChangeAxis");
+    map->compileMap(96, "CVMoveModelToggle");
+    map->compileMap(97, "CVMoveModelCancel");
+    map->compileMap(98, "CVEditModelSelect");
+    map->compileMap(99, "CVEditModelHideMenu");
+    map->compileMap(100, "CVEditModelZeroValue");
+    map->compileMap(101, "FEAdvance");
+    map->compileMap(102, "ReplayExit");
+    map->compileMap(103, "ReplayPlay");
+    map->compileMap(104, "ReplayFForward");
+    map->compileMap(105, "ReplayFBackward");
+    map->compileMap(106, "ReplayStepForward");
+    map->compileMap(107, "ReplayStepSlow");
+    map->compileMap(108, "ReplayCycleCamera");
+    map->compileMap(109, "ReplayDebugLoad");
+    map->compileMap(110, "ReplayDebugSave");
+    map->compileMap(111, "NISSkip");
+    map->compileMap(112, "UIStart");
+    map->compileMap(113, "UISelect");
+    map->compileMap(114, "UIUp");
+    map->compileMap(115, "UIDown");
+    map->compileMap(116, "UILeft");
+    map->compileMap(117, "UIRight");
+    map->compileMap(118, "UIUp2");
+    map->compileMap(119, "UIDown2");
+    map->compileMap(120, "UILeft2");
+    map->compileMap(121, "UIRight2");
+    map->compileMap(122, "UINext");
+    map->compileMap(123, "UIPrevious");
+    map->compileMap(124, "UIOption");
+    map->compileMap(125, "UIMisc");
+    map->compileMap(126, "UIRShift1");
+    map->compileMap(127, "UIRShift2");
+    map->compileMap(128, "UILShift1");
+    map->compileMap(129, "UILShift2");
+    map->compileMap(130, "UIRShift1Held");
+    map->compileMap(131, "UIRShift2Held");
+    map->compileMap(132, "UILShift1Held");
+    map->compileMap(133, "UILShift2Held");
+    map->compileMap(134, "UICheatMode");
+    map->compileMap(135, "UICheatUp");
+    map->compileMap(136, "UICheatDown");
+    map->compileMap(137, "UICheatLeft");
+    map->compileMap(138, "UICheatRight");
+    map->compileMap(139, "UICheatButton1");
+    map->compileMap(140, "UICheatButton2");
+    map->compileMap(141, "UICheatButton3");
+    map->compileMap(142, "UICheatButton4");
+    map->compileMap(143, "UICheatAnyKey");
+    map->compileMap(144, "UICamZoom");
+    map->compileMap(145, "UICamRotate");
+    map->compileMap(146, "UICamPan");
+    map->compileMap(147, "UIUpHeld");
+    map->compileMap(148, "UIDownHeld");
+    map->compileMap(149, "UILeftHeld");
+    map->compileMap(150, "UIRightHeld");
+    map->compileMap(151, "UINextHeld");
+    map->compileMap(152, "UIPreviousHeld");
+    map->compileMap(153, "UIOptionHeld");
+    map->compileMap(154, "UIMiscHeld");
+    map->compileMap(155, "UINextReleased");
+    map->compileMap(156, "UIPreviousReleased");
+    map->compileMap(157, "UIOptionReleased");
+    map->compileMap(158, "UIMiscReleased");
+    map->compileMap(159, "ScriptMenuKey");
+    map->compileMap(160, "ScriptEditHelp");
+    map->compileMap(161, "ScriptEditHeadingDelta");
+    map->compileMap(162, "ScriptEditPitchDelta");
+    map->compileMap(163, "ScriptEditFOVDelta");
+    map->compileMap(164, "ScriptEditRollDelta");
+    map->compileMap(165, "ScriptEditJitterDelta");
+    map->compileMap(166, "ScriptEditJitterRollDelta");
+    map->compileMap(167, "ScriptEditManualForwardMove");
+    map->compileMap(168, "ScriptEditManualSideMove");
+    map->compileMap(169, "ScriptEditManualUpMove");
+    map->compileMap(170, "ScriptEditTargetForwardMove");
+    map->compileMap(171, "ScriptEditTargetSideMove");
+    map->compileMap(172, "ScriptEditTargetUpMove");
+    map->compileMap(173, "ScriptEditTargetCamDistDelta");
+    map->compileMap(174, "ScriptEditSubjectLeadDistDelta");
+    map->compileMap(175, "ScriptEditSubjectLeadHeightDelta");
+    map->compileMap(176, "ScriptEditSubjectMoveCamForward");
+    map->compileMap(177, "ScriptEditAlgoLeadDistDelta");
+    map->compileMap(178, "ScriptEditAlgoLeadHeightDelta");
+    map->compileMap(179, "ScriptEditAlgoCamDistDelta");
+    map->compileMap(180, "ScreenCapture");
+    map->compileMap(181, "VideoCapture");
+    map->compileMap(182, "NetRiderAnalyzerToggle");
+    map->compileMap(183, "MemCardKey");
+    map->compileMap(184, "TestCameraFB");
+    map->compileMap(185, "TestCameraLR");
+    map->compileMap(186, "TestCameraOnOff");
+    map->compileMap(187, "ChaseCamZoom");
+    map->compileMap(188, "ChaseCamLR");
+    map->compileMap(189, "ChaseCam");
+    map->compileMap(190, "ChaseManualCamHeading");
+    map->compileMap(191, "ChaseManualCamPitch");
+    map->compileMap(192, "ChaseManualCamStrafe");
+    map->compileMap(193, "ChaseManualCamForward");
+    map->compileMap(194, "ChaseManualCamFast");
+    map->compileMap(195, "TestTerrainType");
+    map->compileMap(196, "MissionDebugPlay");
+    map->compileMap(197, "MissionDebugPreview");
+    map->compileMap(198, "MissionDebugRecord");
+    map->compileMap(199, "MissionDebugAnyPressed");
+    map->compileMap(200, "VoipOnOff");
+    map->compileMap(201, "ConsoleReset");
+    map->compileMap(202, "ReplayMenuUp");
+    map->compileMap(203, "ReplayMenuDown");
+    map->compileMap(204, "ReplayTimeLine");
     map->purgeMapFile();
     return map;
 }
@@ -694,12 +481,6 @@ extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cBXString_operatorE(void* self, void* other);
 extern "C" int strcasecmp(const char* a, const char* b);
 extern int cRenderToggles_m_DisableHUD;
-extern char str_track[];
-extern char str_realfe[];
-extern char str_nohud[];
-extern char str_username_b[];
-extern char str_password[];
-extern char str_autolobby[];
 
 #define MAX_7BF0(x, y) ((x) > (y) ? (x) : (y))
 
@@ -723,7 +504,7 @@ void cSSXApp::parseCommandLine(int argc, char** argv)
     while (i < argc) {
         if (argv[i][0] == '-') {
             char* opt = &argv[i][1];
-            if (strcasecmp(opt, str_track) == 0) {
+            if (strcasecmp(opt, "track") == 0) {
                 i++;
                 if (i >= argc) {
                     break;
@@ -741,23 +522,23 @@ void cSSXApp::parseCommandLine(int argc, char** argv)
                     track = track.left(dot);
                 }
                 cBXString_operatorE(&CommandLineTrack, &track);
-            } else if (strcasecmp(opt, str_username_b) == 0) {
+            } else if (strcasecmp(opt, "username") == 0) {
                 i++;
                 if (i >= argc) {
                     break;
                 }
                 cBXString_operatorE1(&UserName, argv[i]);
-            } else if (strcasecmp(opt, str_password) == 0) {
+            } else if (strcasecmp(opt, "password") == 0) {
                 i++;
                 if (i >= argc) {
                     break;
                 }
                 cBXString_operatorE1(&Password, argv[i]);
-            } else if (strcasecmp(opt, str_realfe) == 0) {
+            } else if (strcasecmp(opt, "realfe") == 0) {
                 UseRealFE = 1;
-            } else if (strcasecmp(opt, str_nohud) == 0) {
+            } else if (strcasecmp(opt, "nohud") == 0) {
                 ShowHUD = 0;
-            } else if (strcasecmp(opt, str_autolobby) == 0) {
+            } else if (strcasecmp(opt, "autolobby") == 0) {
                 AutoLobby = 1;
             }
         }
@@ -968,7 +749,6 @@ INCLUDE_ASM("main/ssxapp", cSSXApp_startGameLoad);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" cGame* cGame_cGame(void* self);
 extern "C" void* cGameModeMan_getGM();
-extern char str_GameModule[];
 
 /**
  * Starts the in-game module: creates the cGame and queues it as the application's next module.
@@ -980,9 +760,9 @@ void cSSXApp::startGameLoad()
 {
     PC_HOOK(game_start, this); // PC: an imported track enters location 22 (pc/tracks/location.cpp)
 #if RETAIL_VTABLES
-    cGame* game = cGame_cGame(cMemMan_alloc(556, str_GameModule, 0, 0));
+    cGame* game = cGame_cGame(cMemMan_alloc(556, "GameModule", 0, 0));
 #else
-    cGame* game = new (str_GameModule, 0, 0) cGame;
+    cGame* game = new ("GameModule", 0, 0) cGame;
 #endif /* RETAIL_VTABLES */
     Game = game;
     setNextModule(game);
@@ -994,7 +774,6 @@ void cSSXApp::startGameLoad()
 INCLUDE_ASM("main/ssxapp", cSSXApp_startFELoad);
 #ifdef SKIP_ASM
 extern int cFEPopupConfirm_mUsePreFE;
-extern char str_FEModule[];
 extern "C" cRealFE* cRealFE_cRealFE(void* p);
 extern "C" cDebugFE* cDebugFE_cDebugFE(void* p);
 
@@ -1018,17 +797,17 @@ void cSSXApp::startFELoad()
 #endif /* HOST */
     if (UseRealFE != 0) {
 #if RETAIL_VTABLES
-        cRealFE* frontEnd = cRealFE_cRealFE(cMemMan_alloc(0xB5AE0, str_FEModule, 0, 0));
+        cRealFE* frontEnd = cRealFE_cRealFE(cMemMan_alloc(0xB5AE0, "FEModule", 0, 0));
 #else
-        cRealFE* frontEnd = new (str_FEModule, 0, 0) cRealFE;
+        cRealFE* frontEnd = new ("FEModule", 0, 0) cRealFE;
 #endif /* RETAIL_VTABLES */
         RealFE = frontEnd;
         setNextModule(frontEnd);
     } else {
 #if RETAIL_VTABLES
-        cDebugFE* frontEnd = cDebugFE_cDebugFE(cMemMan_alloc(568, str_FEModule, 0, 0));
+        cDebugFE* frontEnd = cDebugFE_cDebugFE(cMemMan_alloc(568, "FEModule", 0, 0));
 #else
-        cDebugFE* frontEnd = new (str_FEModule, 0, 0) cDebugFE;
+        cDebugFE* frontEnd = new ("FEModule", 0, 0) cDebugFE;
 #endif /* RETAIL_VTABLES */
         DebugFE = frontEnd;
         setNextModule(frontEnd);
@@ -1062,26 +841,9 @@ extern "C" void cSSXAudio_SetArcadeSFX(void* opt, int v);
 void WORLDTRIGGERMANAGER_Init();
 extern "C" int strcmp(const void* a, const void* b);
 
-extern char str_data_audio_music_big[];
-extern char str_data_audio_music2_big[];
-extern char str_data_audio_audio_big[];
-extern char str_data_audio_speech_big[];
-extern char str_data_scripts_scdat_big[];
 extern char* cSSXApp_modelBigFileName;
 extern char* cSSXApp_rewardsBigFileName;
 extern char* cSSXApp_textureBigFileTable[];
-extern char str_ScriptEngine[];
-extern char str_data_config_input_map[];
-extern char str_data_config_input2_map[];
-extern char str_Input[];
-extern char str_cUIFontInterface[];
-extern char str_fefont_b[];
-extern char str_hudfont_b[];
-extern char str_data_fonts_fefont_sfn[];
-extern char str_data_fonts_hudfont_sfn[];
-extern char str_GameAnimMap[];
-extern char str_AnimDataBase[];
-extern char str_empty_t[];
 extern int cBENewRaceInterface_commandLineTrack;
 
 extern tBEOptionDB cBEOptionInterface_mOption;
@@ -1106,49 +868,50 @@ static inline tBEOptionDB getOptions()
 void cSSXApp::initload()
 {
     initOnline();
-    if (BXFILE_exists(str_data_audio_music_big)) {
-        FILESYS_addbigsync(str_data_audio_music_big, 0, 100, &mMusicBigFile);
+    if (BXFILE_exists("data/audio/music.big")) {
+        FILESYS_addbigsync("data/audio/music.big", 0, 100, &mMusicBigFile);
     }
-    if (BXFILE_exists(str_data_audio_music2_big)) {
-        FILESYS_addbigsync(str_data_audio_music2_big, 0, 100, &mMusic2BigFile);
+    if (BXFILE_exists("data/audio/music2.big")) {
+        FILESYS_addbigsync("data/audio/music2.big", 0, 100, &mMusic2BigFile);
     }
-    if (BXFILE_exists(str_data_audio_audio_big)) {
-        FILESYS_addbigsync(str_data_audio_audio_big, 0, 100, &mAudioBigFile);
+    if (BXFILE_exists("data/audio/audio.big")) {
+        FILESYS_addbigsync("data/audio/audio.big", 0, 100, &mAudioBigFile);
     }
-    if (BXFILE_exists(str_data_audio_speech_big)) {
-        FILESYS_addbigsync(str_data_audio_speech_big, 0, 100, &mSpeechBigFile);
+    if (BXFILE_exists("data/audio/speech.big")) {
+        FILESYS_addbigsync("data/audio/speech.big", 0, 100, &mSpeechBigFile);
     }
     dnas_addOverlayArchive();
-    FILESYS_addbigsync(str_data_scripts_scdat_big, 0, 100, &mScriptDataBigFile);
+    FILESYS_addbigsync("data/scripts/scdat.big", 0, 100, &mScriptDataBigFile);
     FILESYS_addbigsync(cSSXApp_modelBigFileName, 0, 100, &mModelBigFile);
     for (int i = 0; i < 11; i++) {
         FILESYS_addbigsync(cSSXApp_textureBigFileTable[i], 0, 100, &mTextureBigFile[i]);
     }
     FILESYS_addbigsync(cSSXApp_rewardsBigFileName, 0, 100, &mRewardsBigFile);
 #if RETAIL_VTABLES
-    cSSXScriptEngine* sm = (cSSXScriptEngine*)cSSXScriptEngine_cSSXScriptEngine(cMemMan_alloc(2640, str_ScriptEngine, 0, 0));
+    cSSXScriptEngine* sm = (cSSXScriptEngine*)cSSXScriptEngine_cSSXScriptEngine(
+            cMemMan_alloc(2640, "ScriptEngine", 0, 0));
 #else
-    cSSXScriptEngine* sm = new (str_ScriptEngine, 0, 0) cSSXScriptEngine;
+    cSSXScriptEngine* sm = new ("ScriptEngine", 0, 0) cSSXScriptEngine;
 #endif /* RETAIL_VTABLES */
     ScriptEngine = sm;
     cSSXScriptEngine_InitOnce(sm);
-    InputMaps[0] = loadInputMap(str_data_config_input_map);
-    InputMaps[1] = loadInputMap(str_data_config_input2_map);
+    InputMaps[0] = loadInputMap("data/config/input.map");
+    InputMaps[1] = loadInputMap("data/config/input2.map");
     for (int j = 0; j < 2; j++) {
-        Inputs[j] = new (str_Input, 0, 0) cInput(InputPads[j], InputMaps[0]);
+        Inputs[j] = new ("Input", 0, 0) cInput(InputPads[j], InputMaps[0]);
     }
     cUIFontInterface*& fonts = Fonts;
-    fonts = new (str_cUIFontInterface, 0, 0) cUIFontInterface;
-    Fonts->addFontEntry(0, str_data_fonts_fefont_sfn, GetHashValue32(str_fefont_b));
-    Fonts->addFontEntry(1, str_data_fonts_hudfont_sfn, GetHashValue32(str_hudfont_b));
+    fonts = new ("cUIFontInterface", 0, 0) cUIFontInterface;
+    Fonts->addFontEntry(0, "data/fonts/fefont.sfn", GetHashValue32("fefont"));
+    Fonts->addFontEntry(1, "data/fonts/hudfont.sfn", GetHashValue32("hudfont"));
     Fonts->loadFonts();
     BE = (cBE*)cBE_getBE();
     activateBEOptions();
     initLocale();
     cRiderAnimBase_initAIAnimEventMap();
-    GameAnimMap = new (str_GameAnimMap, 0, 0) cGameAnimMap;
+    GameAnimMap = new ("GameAnimMap", 0, 0) cGameAnimMap;
     GameAnimMap->initMap();
-    AnimDataBase = new (str_AnimDataBase, 0, 0) cAnimDataBase;
+    AnimDataBase = new ("AnimDataBase", 0, 0) cAnimDataBase;
     cBE_getInterface_Fv(cBE_getBE(), 4);
     SSXAUDIO_Init(cSSXAudio_BEAudioModeToAudioMode(cAudioInterface_bxAudio(), cBEOptionInterface_mOption.iSoundMode));
     setLoaderThreadPriority();
@@ -1158,7 +921,7 @@ void cSSXApp::initload()
     cSSXAudio_SetDJSpeech(cAudioInterface_bxAudio(), getOptions().iUseDJSpeech != 0);
     cSSXAudio_SetArcadeSFX(cAudioInterface_bxAudio(), getOptions().iUseArcadeSFX != 0);
     WORLDTRIGGERMANAGER_Init();
-    if (strcmp(CommandLineTrack.Str, str_empty_t)) {
+    if (strcmp(CommandLineTrack.Str, "")) {
         cBE_getInterface_Fv(cBE_getBE(), 0);
         cBXString_operatorE1(&cBENewRaceInterface_commandLineTrack, CommandLineTrack.Str);
     }
@@ -1173,7 +936,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cFELocale_cFELocale(void* self);
 extern "C" void cFELocale_loadCommon(void* self);
-extern char str_FELocale[];
 
 struct sOptions_228A78 {
     unsigned int pad0 : 22;
@@ -1200,9 +962,9 @@ void cSSXApp::initLocale()
 {
     if (FELocale == 0) {
 #if RETAIL_VTABLES
-        FELocale = (cFELocale*)cFELocale_cFELocale(cMemMan_alloc(0xC0, str_FELocale, 0, 0));
+        FELocale = (cFELocale*)cFELocale_cFELocale(cMemMan_alloc(0xC0, "FELocale", 0, 0));
 #else
-        FELocale = new (str_FELocale, 0, 0) cFELocale;
+        FELocale = new ("FELocale", 0, 0) cFELocale;
 #endif /* RETAIL_VTABLES */
     }
     cBE_getInterface_Fv(cBE_getBE(), 4);
@@ -1294,29 +1056,10 @@ INCLUDE_ASM("main/ssxapp", initOnline);
 #ifdef SKIP_ASM
 extern int bxIop_instance;
 extern int EnableOnline;
-extern char str_cdrom0[];
-extern char str_1[];
-extern char str_PPP_IRX[];
-extern char str_USBD_IRX[];
 extern char str_hub_1[];
-extern char str_USBKB_IRX[];
-extern char str_keybd_2[];
-extern char str_DEV9_IRX[];
-extern char str_INET_IRX[];
 extern char str_mem_96KB[];
-extern char str_icon_pct_sCNF_SYS_NET_ICOpct_spct_cicons[];
-extern char str_NETCNF_IRX[];
-extern char str_INETCTL_IRX[];
 extern char str_no_auto[];
-extern char str_SMAP_IRX[];
-extern char str_dial_pct_sCNF_DIAL_SPD_CNFpct_spct_c_nog[];
-extern char str_SPDUART_IRX[];
-extern char str_PPPOE_IRX[];
-extern char str_LIBNET_IRX[];
-extern char str_DRTYSCKF_IRX[];
-extern char str_LGAUD_IRX[];
 extern char str_rpc_0[];
-extern char str_VOIPF_IRX[];
 extern "C" int bxIop_loadModule(int loader, const char* name, int flags, int argLen, const char* args);
 extern "C" void bxIop_installPowerOffHandler(int loader);
 extern "C" void bxIop_loadMsifrpc(int loader);
@@ -1340,36 +1083,37 @@ extern "C" void cUsbKeyboard_createInstance();
 extern "C" void initOnline()
 {
     char buf[0x100];
-    bxIop_loadModule(bxIop_instance, str_USBD_IRX, 0, 43, str_hub_1);
+    bxIop_loadModule(bxIop_instance, "USBD.IRX", 0, 43, str_hub_1);
     int ok = 0;
-    bxIop_loadModule(bxIop_instance, str_USBKB_IRX, 0, 0x10, str_keybd_2);
-    bxIop_loadModule(bxIop_instance, str_DEV9_IRX, 0, 0, 0);
+    bxIop_loadModule(bxIop_instance, "USBKB.IRX", 0, 0x10, "keybd=2");
+    bxIop_loadModule(bxIop_instance, "DEV9.IRX", 0, 0, 0);
     bxIop_installPowerOffHandler(bxIop_instance);
-    bxIop_loadModule(bxIop_instance, str_INET_IRX, 1, 18, str_mem_96KB);
-    int n = sprintf(buf, str_icon_pct_sCNF_SYS_NET_ICOpct_spct_cicons, str_cdrom0, str_1, 0, str_cdrom0, str_1);
-    bxIop_loadModule(bxIop_instance, str_NETCNF_IRX, 1, n + 1, buf);
-    bxIop_loadModule(bxIop_instance, str_INETCTL_IRX, 1, 20, str_no_auto);
+    bxIop_loadModule(bxIop_instance, "INET.IRX", 1, 18, str_mem_96KB);
+    int n = sprintf(buf, "icon=%sCNF\\SYS_NET.ICO%s%ciconsys=%sCNF\\ICON.SYS%s", "cdrom0:\\", ";1", 0, "cdrom0:\\",
+                    ";1");
+    bxIop_loadModule(bxIop_instance, "NETCNF.IRX", 1, n + 1, buf);
+    bxIop_loadModule(bxIop_instance, "INETCTL.IRX", 1, 20, str_no_auto);
     EnableOnline = 0;
-    if (bxIop_loadModule(bxIop_instance, str_SMAP_IRX, 0, 0, 0) >= 0) {
+    if (bxIop_loadModule(bxIop_instance, "SMAP.IRX", 0, 0, 0) >= 0) {
         EnableOnline = 1;
         ok = 1;
     }
-    bxIop_loadModule(bxIop_instance, str_PPP_IRX, 1, 0, 0);
-    n = sprintf(buf, str_dial_pct_sCNF_DIAL_SPD_CNFpct_spct_c_nog, str_cdrom0, str_1, 0);
-    if (bxIop_loadModule(bxIop_instance, str_SPDUART_IRX, 0, n + 1, buf) >= 0) {
+    bxIop_loadModule(bxIop_instance, "PPP.IRX", 1, 0, 0);
+    n = sprintf(buf, "dial=%sCNF\\DIAL_SPD.CNF%s%c-nogci", "cdrom0:\\", ";1", 0);
+    if (bxIop_loadModule(bxIop_instance, "SPDUART.IRX", 0, n + 1, buf) >= 0) {
         EnableOnline = 1;
     }
     if (EnableOnline && ok) {
-        bxIop_loadModule(bxIop_instance, str_PPPOE_IRX, 1, 0, 0);
+        bxIop_loadModule(bxIop_instance, "PPPOE.IRX", 1, 0, 0);
     }
     THREAD_yieldticks(10);
     if (EnableOnline) {
         bxIop_loadMsifrpc(bxIop_instance);
-        bxIop_loadModule(bxIop_instance, str_LIBNET_IRX, 1, 0, 0);
+        bxIop_loadModule(bxIop_instance, "LIBNET.IRX", 1, 0, 0);
         func_0040B130(0);
-        bxIop_loadModule(bxIop_instance, str_DRTYSCKF_IRX, 1, 0, 0);
-        bxIop_loadModule(bxIop_instance, str_LGAUD_IRX, 0, 18, str_rpc_0);
-        if (bxIop_loadModule(bxIop_instance, str_VOIPF_IRX, 0, 0, 0) >= 0) {
+        bxIop_loadModule(bxIop_instance, "DRTYSCKF.IRX", 1, 0, 0);
+        bxIop_loadModule(bxIop_instance, "LGAUD.IRX", 0, 18, str_rpc_0);
+        if (bxIop_loadModule(bxIop_instance, "VOIPF.IRX", 0, 0, 0) >= 0) {
             voipRpc_bind();
         } else {
             voipRpc_unbind();
@@ -1386,7 +1130,6 @@ extern "C" void cCrowdMan2d_resetSlots(cCrowdMan2d* self);
 // The ctor's retail name mangles an int parameter; it receives the allocated block.
 void* cCrowdRender2D_cCrowdRender2D(void* mem) __asm__("cCrowdRender2D_cCrowdRender2D__Fi");
 void* cCrowdRender2D_constructCrowdAnim2D(void* r);
-extern char str_cCrowdRender2D[];
 extern int TheCrowdMan2d;
 
 inline void* operator new[](unsigned int, void* p) { return p; }
@@ -1439,7 +1182,7 @@ cCrowdMan2d::cCrowdMan2d()
     new ((char*)&mMarker[0]) sCrowdRest_229180[40];
     // PORT: the singleton pointer is held in an int global
     TheCrowdMan2d = (int)this;
-    mpRender = (cCrowdRender2D*)cCrowdRender2D_cCrowdRender2D(cMemMan_alloc(0x10, str_cCrowdRender2D, 0x20000000, 0));
+    mpRender = (cCrowdRender2D*)cCrowdRender2D_cCrowdRender2D(cMemMan_alloc(0x10, "cCrowdRender2D", 0x20000000, 0));
     char* anim = (char*)cCrowdRender2D_constructCrowdAnim2D(mpRender);
     mpAnim = (cCrowdAnim2D*)anim;
     cCrowdMan2d_sharedPose_229180[0].f0 = AnimCount_229180(anim);

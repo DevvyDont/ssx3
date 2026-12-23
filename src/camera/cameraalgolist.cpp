@@ -7,7 +7,6 @@
 INCLUDE_ASM("camera/cameraalgolist", cCameraAlgoList_insert);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern char str_Algorithm_List_Node[];
 
 /**
  * Adds a camera algorithm to the front of an algorithm list with a target blend weight.
@@ -24,7 +23,7 @@ extern char str_Algorithm_List_Node[];
 extern "C" void cCameraAlgoList_insert(cCameraAlgoList* list, cCameraAlgorithm* algo, int owned, float w)
 {
     algo->snapCurrent();
-    cCameraAlgoListNode* n = (cCameraAlgoListNode*)cMemMan_alloc(0x1C, str_Algorithm_List_Node, 0x20000000, 0);
+    cCameraAlgoListNode* n = (cCameraAlgoListNode*)cMemMan_alloc(0x1C, "Algorithm List Node", 0x20000000, 0);
     n->m_deleteAlgorithmOnDestruction = owned;
     n->Algorithm = algo;
     n->Prev = 0;

@@ -30,10 +30,6 @@ INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_costVisible);
 struct cList;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char str_cost_num[];
-extern char str_have_num[];
-extern char str_cost_text[];
-extern char str_have_text[];
 
 /**
  * Shows or hides the uber-trick store's cost display: "cost_num", "cost_text", "have_num" and "have_text".
@@ -46,19 +42,19 @@ extern char str_have_text[];
 void cFEStateUberTrick::costVisible(int on)
 {
     void* screen = mScreens.first();
-    cUIThing* costNum = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_cost_num));
+    cUIThing* costNum = cUIScreen_getObjectByHashName(screen, GetHashValue32("cost_num"));
     if (costNum) {
         costNum->setVisible(on);
     }
-    cUIThing* costText = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_cost_text));
+    cUIThing* costText = cUIScreen_getObjectByHashName(screen, GetHashValue32("cost_text"));
     if (costText) {
         costText->setVisible(on);
     }
-    cUIThing* haveNum = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_have_num));
+    cUIThing* haveNum = cUIScreen_getObjectByHashName(screen, GetHashValue32("have_num"));
     if (haveNum) {
         haveNum->setVisible(on);
     }
-    cUIThing* haveText = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_have_text));
+    cUIThing* haveText = cUIScreen_getObjectByHashName(screen, GetHashValue32("have_text"));
     if (haveText) {
         haveText->setVisible(on);
     }
@@ -70,8 +66,6 @@ INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_previewVisible);
 #ifdef SKIP_ASM
 struct cList;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_btext5[];
-extern char str_ps2sq[];
 
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
@@ -87,11 +81,11 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 void cFEStateUberTrick::previewVisible(int on)
 {
     void* screen = mScreens.first();
-    cUIThing* w = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_btext5));
+    cUIThing* w = cUIScreen_getObjectByHashName(screen, GetHashValue32("btext5"));
     if (w) {
         w->setVisible(on);
     }
-    w = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_ps2sq));
+    w = cUIScreen_getObjectByHashName(screen, GetHashValue32("ps2sq"));
     if (w) {
         w->setVisible(on);
     }
@@ -101,13 +95,6 @@ void cFEStateUberTrick::previewVisible(int on)
 //100%
 INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_trickVisible);
 #ifdef SKIP_ASM
-extern char str_To_Execute_info[];
-extern char str_Checkboxes[];
-extern char str_MenuTrick[];
-extern char str_InstBtn0[];
-extern char str_InstBtn1[];
-extern char str_InstBtn2[];
-
 /**
  * Shows or hides the uber-trick store's trick menu: its info text, checkboxes, menu and the three "InstBtn"
  * objects.
@@ -121,27 +108,27 @@ extern char str_InstBtn2[];
 void cFEStateUberTrick::trickVisible(int on)
 {
     void* screen = mScreens.first();
-    cUIThing* w = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_To_Execute_info));
+    cUIThing* w = cUIScreen_getObjectByHashName(screen, GetHashValue32("To Execute info"));
     if (w) {
         w->setVisible(on);
     }
-    w = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_Checkboxes));
+    w = cUIScreen_getObjectByHashName(screen, GetHashValue32("Checkboxes"));
     if (w) {
         w->setVisible(on);
     }
-    w = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_MenuTrick));
+    w = cUIScreen_getObjectByHashName(screen, GetHashValue32("MenuTrick"));
     if (w) {
         w->setVisible(on);
     }
-    w = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_InstBtn0));
+    w = cUIScreen_getObjectByHashName(screen, GetHashValue32("InstBtn0"));
     if (w) {
         w->setVisible(on);
     }
-    w = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_InstBtn1));
+    w = cUIScreen_getObjectByHashName(screen, GetHashValue32("InstBtn1"));
     if (w) {
         w->setVisible(on);
     }
-    w = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_InstBtn2));
+    w = cUIScreen_getObjectByHashName(screen, GetHashValue32("InstBtn2"));
     if (w) {
         w->setVisible(on);
     }
@@ -166,10 +153,6 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SetFrontEndMusicMode(void* p, int a);
 extern "C" void cFEStateUberTrick_costVisible(cFEStateUberTrick* self, int on);
 extern "C" void cFEStateUberTrick_previewVisible(cFEStateUberTrick* self, int on);
-extern char str_66ut_btnmap[];
-extern char str_empty_box[];
-extern char str_checkbox[];
-extern char str_yell_dollar_sign[];
 
 
 
@@ -187,7 +170,7 @@ extern char str_yell_dollar_sign[];
 void cFEStateUberTrick::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_66ut_btnmap), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("66ut_btnmap"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0)
         cUIScreen_playFrame(screen, 0, 0);
@@ -216,17 +199,17 @@ void cFEStateUberTrick::onCreateScreen()
     realFe->mCamera.View = deg2rad(25.0f);
     {
         cUIEngine* uiEngine = mpEngine;
-        int iconHash = GetHashValue32(str_empty_box);
+        int iconHash = GetHashValue32("empty box");
         mpCheckbox = (cTextureElement*)cUITextureBank_getElementByHashname(&uiEngine->mTextureBank, iconHash);
     }
     {
         cUIEngine* uiEngine = mpEngine;
-        int iconHash = GetHashValue32(str_checkbox);
+        int iconHash = GetHashValue32("checkbox");
         mpCheckmark = (cTextureElement*)cUITextureBank_getElementByHashname(&uiEngine->mTextureBank, iconHash);
     }
     {
         cUIEngine* uiEngine = mpEngine;
-        int iconHash = GetHashValue32(str_yell_dollar_sign);
+        int iconHash = GetHashValue32("yell_dollar sign");
         mpDollarSign = (cTextureElement*)cUITextureBank_getElementByHashname(&uiEngine->mTextureBank, iconHash);
     }
     cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 5);
@@ -436,8 +419,6 @@ extern "C" int cBEEconInterface_reduceMoney(void* self, int a, int b, int amount
 extern "C" int cBEBAGTInterface_clearUberForSale(void* self, int rider, int idx, int bit);
 extern "C" void cFEStateUberTrick_updateTrickMenuEntry(void* self);
 extern "C" void cFEStateUberTrick_updateTrickMenu(void* self);
-extern char str_helptext_custom[];
-extern char str_kT_66HELPCustomUber[];
 
 
 /**
@@ -469,9 +450,9 @@ void cFEStateUberTrick::onPopupEvent(cUIState* item, unsigned int msg)
             cBEBAGTInterface* pi = (cBEBAGTInterface*)cBE_getInterface_Fv(cBE_getBE(), 6);
             cBEBAGTInterface_clearUberForSale(pi, mUserNum, entryIndex, flagBit);
             pi->submit();
-            void* helpText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_helptext_custom));
+            void* helpText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("helptext_custom"));
             if (helpText != 0) {
-                cUIText_setUnicodeStringByID((cUIText*)helpText, GetHashValue32(str_kT_66HELPCustomUber));
+                cUIText_setUnicodeStringByID((cUIText*)helpText, GetHashValue32("kT_66HELPCustomUber"));
             }
             cFEStateUberTrick_updateTrickMenuEntry(this);
         }
@@ -487,21 +468,8 @@ INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_onWidgetCreate);
 struct cUIText;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-extern char str_mute[];
-extern char str_Mute[];
-extern char str_indy[];
-extern char str_Indy[];
-extern char str_stalefish[];
-extern char str_Stalefish[];
-extern char str_method[];
-extern char str_Method[];
-extern char str_nose[];
 extern char str_Nose_Grab[];
-extern char str_tail[];
 extern char str_Tail_Grab[];
-extern char str_done[];
-extern char str_MenuMain[];
-extern char str_MenuTrick[];
 
 static inline int Is_185080(int id, char* s)
 {
@@ -523,42 +491,42 @@ void cFEStateUberTrick::onWidgetCreate(cUIThing* widget)
 {
     cUIText* text = (cUIText*)widget;
     for (int i = 0; i < 6; i++) {
-        if (Is_185080(widget->mHashName, str_mute)) {
-            cUIText_setAsciiString(text, str_Mute);
+        if (Is_185080(widget->mHashName, "mute")) {
+            cUIText_setAsciiString(text, "Mute");
             widget->mMiscData = 1;
             return;
         }
-        if (Is_185080(widget->mHashName, str_indy)) {
-            cUIText_setAsciiString(text, str_Indy);
+        if (Is_185080(widget->mHashName, "indy")) {
+            cUIText_setAsciiString(text, "Indy");
             widget->mMiscData = 3;
             return;
         }
-        if (Is_185080(widget->mHashName, str_stalefish)) {
-            cUIText_setAsciiString(text, str_Stalefish);
+        if (Is_185080(widget->mHashName, "stalefish")) {
+            cUIText_setAsciiString(text, "Stalefish");
             widget->mMiscData = 2;
             return;
         }
-        if (Is_185080(widget->mHashName, str_method)) {
-            cUIText_setAsciiString(text, str_Method);
+        if (Is_185080(widget->mHashName, "method")) {
+            cUIText_setAsciiString(text, "Method");
             widget->mMiscData = 0;
             return;
         }
-        if (Is_185080(widget->mHashName, str_nose)) {
+        if (Is_185080(widget->mHashName, "nose")) {
             cUIText_setAsciiString(text, str_Nose_Grab);
             widget->mMiscData = 4;
             return;
         }
-        if (Is_185080(widget->mHashName, str_tail)) {
+        if (Is_185080(widget->mHashName, "tail")) {
             cUIText_setAsciiString(text, str_Tail_Grab);
             widget->mMiscData = 9;
             return;
         }
     }
-    if (Is_185080(widget->mHashName, str_done)) {
+    if (Is_185080(widget->mHashName, "done")) {
         widget->mMiscData = -1;
-    } else if (Is_185080(widget->mHashName, str_MenuMain)) {
+    } else if (Is_185080(widget->mHashName, "MenuMain")) {
         mpMainMenu = (cUIMenu*)widget;
-    } else if (Is_185080(widget->mHashName, str_MenuTrick)) {
+    } else if (Is_185080(widget->mHashName, "MenuTrick")) {
         mpTrickMenu = (cUIMenu*)widget;
     }
 }
@@ -596,16 +564,6 @@ extern "C" cFERider* cFERiderManager_getHuman1(void* self, int idx);
 extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* mem, void* owner, void* state, int a3);
 extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 extern "C" void cUIStateStack_push(void* list, void* item);
-extern char str_done[];
-extern char str_helptext_choose[];
-extern char str_helptext_custom[];
-extern char str_kT_66HELPCustomUber[];
-extern char str_UITRICKBUY[];
-extern char str_kT_66HELPChooseCat[];
-extern char str_kT_FEHELPAcceptTrick[];
-extern char str_kT_FEHELPTrickAvailBuy[];
-extern char str_kT_OVRCMNSaveCashUber[];
-extern char str_kT_FEHELPTrickBuyCTM[];
 
 extern cUISoundInterface gUISoundNull;
 
@@ -678,7 +636,7 @@ void cFEStateUberTrick::onWidgetEvent(cUIThing* item, unsigned int msg)
     switch (msg) {
     case cUIState::kONNEXT:
         if ((char*)item->mpParent == (char*)mpMainMenu) {
-            if (Is_185268(item->mHashName, str_done)) {
+            if (Is_185268(item->mHashName, "done")) {
                 Back_185268(this);
             } else {
                 SetActive_185268(mpMainMenu, 0);
@@ -719,10 +677,10 @@ void cFEStateUberTrick::onWidgetEvent(cUIThing* item, unsigned int msg)
                     int trick = gGetGrabName(tbl[bi].id);
                     if (points >= tbl[bi].cost) {
 #if RETAIL_VTABLES
-                        void* popup = cUIStateBuyPopup_cUIStateBuyPopup(cMemMan_alloc(0x70, str_UITRICKBUY, 0x100, 0),
+                        void* popup = cUIStateBuyPopup_cUIStateBuyPopup(cMemMan_alloc(0x70, "UITRICKBUY", 0x100, 0),
                                 mpEngine, ((char*)this), mUserNum);
 #else
-                        void* popup = new (str_UITRICKBUY, 0x100, 0) cUIStateBuyPopup(mpEngine, this, mUserNum);
+                        void* popup = new ("UITRICKBUY", 0x100, 0) cUIStateBuyPopup(mpEngine, this, mUserNum);
 #endif /* RETAIL_VTABLES */
                         cUIStateBuyPopup_initBuyTrick(popup, trick, tbl[bi].cost, points);
                         cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
@@ -775,18 +733,18 @@ void cFEStateUberTrick::onWidgetEvent(cUIThing* item, unsigned int msg)
                 trickVisible(1);
                 cFEStateUberTrick_updateTrickMenu(((char*)this));
                 cUIText* helpText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen,
-                        GetHashValue32(str_helptext_choose));
+                        GetHashValue32("helptext_choose"));
                 if (helpText != 0)
-                    cUIText_setUnicodeStringByID(helpText, GetHashValue32(str_kT_66HELPChooseCat));
+                    cUIText_setUnicodeStringByID(helpText, GetHashValue32("kT_66HELPChooseCat"));
             } else {
                 trickVisible(0);
                 cUIText* helpText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen,
-                        GetHashValue32(str_helptext_choose));
+                        GetHashValue32("helptext_choose"));
                 if (helpText != 0)
-                    cUIText_setUnicodeStringByID(helpText, GetHashValue32(str_kT_FEHELPAcceptTrick));
+                    cUIText_setUnicodeStringByID(helpText, GetHashValue32("kT_FEHELPAcceptTrick"));
             }
         } else if ((char*)mpTrickMenu != 0 && (char*)item->mpParent == (char*)mpTrickMenu) {
-            cUIText* helpText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_helptext_custom));
+            cUIText* helpText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("helptext_custom"));
             cUIThing* categoryItem = (cUIThing*)mpMainMenu->mpSelected;
             cUIThing* trickItem = (cUIThing*)mpTrickMenu->mpSelected;
             if (((char*)categoryItem) != 0 && ((char*)trickItem) != 0 && helpText != 0) {
@@ -795,7 +753,7 @@ void cFEStateUberTrick::onWidgetEvent(cUIThing* item, unsigned int msg)
                 cBEInterface* pi = cBE_getInterface_Fv(cBE_getBE(), 6);
                 cBE_getInterface_Fv(cBE_getBE(), 0);
                 if (cBEBAGTInterface_isUberOffered(pi, mUserNum, ai, bi) && !cBEBAGTInterface_isUberForSale(pi, mUserNum, ai, bi)) {
-                    cUIText_setUnicodeStringByID(helpText, GetHashValue32(str_kT_66HELPCustomUber));
+                    cUIText_setUnicodeStringByID(helpText, GetHashValue32("kT_66HELPCustomUber"));
                 } else if (cBENewRaceInterface_newRace.cGamePath == 0) {
                     if (cBEBAGTInterface_isUberForSale(pi, mUserNum, ai, bi)) {
                         cBEInterface* player = cBE_getInterface_Fv(cBE_getBE(), 1);
@@ -805,12 +763,12 @@ void cFEStateUberTrick::onWidgetEvent(cUIThing* item, unsigned int msg)
                         int n;
                         tBEUber* tbl = cBEBAGTInterface_getUberVariants(pi, mUserNum, ai, &n);
                         if (points >= tbl[bi].cost)
-                            cUIText_setUnicodeStringByID(helpText, GetHashValue32(str_kT_FEHELPTrickAvailBuy));
+                            cUIText_setUnicodeStringByID(helpText, GetHashValue32("kT_FEHELPTrickAvailBuy"));
                         else
-                            cUIText_setUnicodeStringByID(helpText, GetHashValue32(str_kT_OVRCMNSaveCashUber));
+                            cUIText_setUnicodeStringByID(helpText, GetHashValue32("kT_OVRCMNSaveCashUber"));
                     }
                 } else {
-                    cUIText_setUnicodeStringByID(helpText, GetHashValue32(str_kT_FEHELPTrickBuyCTM));
+                    cUIText_setUnicodeStringByID(helpText, GetHashValue32("kT_FEHELPTrickBuyCTM"));
                 }
                 cFEStateUberTrick_updateTrickMenuEntry(((char*)this));
             }

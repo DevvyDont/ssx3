@@ -26,7 +26,6 @@ INCLUDE_ASM("render/graphicsman", cGraphicsMan_AddBlendedMatrix);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_BlendedMatrixHistory[];
 
 extern "C" bool areBlendedMatricesEqual(void* a, void* b, int tol0, int tol1, int tol2);
 
@@ -42,7 +41,7 @@ extern "C" bool areBlendedMatricesEqual(void* a, void* b, int tol0, int tol1, in
 void cGraphicsMan::AddBlendedMatrix(tMdfBlendedMatrix* blendedMatrix)
 {
     if (m_blendedMatrixHistory == 0) {
-        tMdfBlendedMatrix* mem = (tMdfBlendedMatrix*)operator_new_tag(0x3000, str_BlendedMatrixHistory, 0x100, 0);
+        tMdfBlendedMatrix* mem = (tMdfBlendedMatrix*)operator_new_tag(0x3000, "BlendedMatrixHistory", 0x100, 0);
         m_blendedMatrixHistory = mem;
         // the components follow the 512 records in the same block
         tMdfBlendedMatrixComponent* w = (tMdfBlendedMatrixComponent*)&mem[0x200];

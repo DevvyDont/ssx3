@@ -77,14 +77,6 @@ void cSSXAudio_RiderCreated_impl(void* mgr, void* rider) __asm__("cSSXAudio_Ride
 extern "C" void* MEM_fill(void* dst, int value, int size);
 // PORT: memset-like; called as void here.
 extern "C" void MEM_fill_v(void* dst, int value, int size) __asm__("MEM_fill");
-extern const char str_Track_path_intersect_info[];
-extern const char str_AI_path_intersect_info[];
-extern const char str_OverlapList[];
-extern const char str_AttachedEmitterFX[];
-extern const char str_cBoltOnFXInterface[];
-extern const char str_Line_Intersect_Hint[];
-extern const char str_Wall_Intersect_Hint[];
-extern const char str_BoaderShadow[];
 
 extern t2Vector t2vect_Zero[];
 
@@ -121,9 +113,9 @@ cRider::cRider()
     InTunnel = 0;
     mGroundPolyId = none;
     PatchUV = t2vect_Zero[0];
-    mTrackPathHint = (tPathIntersectInfo*)cMemMan_alloc(0x20, str_Track_path_intersect_info, 0, 0);
-    mAIPathHint = (tPathIntersectInfo*)cMemMan_alloc(0x20, str_AI_path_intersect_info, 0, 0);
-    cOverlapList* aux = new (str_OverlapList, 0, 0) cOverlapList;
+    mTrackPathHint = (tPathIntersectInfo*)cMemMan_alloc(0x20, "Track path intersect info", 0, 0);
+    mAIPathHint = (tPathIntersectInfo*)cMemMan_alloc(0x20, "AI path intersect info", 0, 0);
+    cOverlapList* aux = new ("OverlapList", 0, 0) cOverlapList;
     cBXNash* nash = SSXApp->Game->BXNash;  // the overlap list queries the game's Nash collision grid
     aux->nash = nash;
     aux->deletecount = 0;
@@ -131,10 +123,10 @@ cRider::cRider()
     aux->numpatches = none;
     aux->numtyped = none;
     mOverlapList = aux;
-    mAttachedEmitterFX = new (str_AttachedEmitterFX, 0, 0) cAttachedEmitterFX(this);
-    mBoltOnFX = new (str_cBoltOnFXInterface, 0, 0) cBoltOnFXInterface(this, mAttachedEmitterFX);
-    mLineHint = (tIntHint*)cMemMan_alloc(0x10, str_Line_Intersect_Hint, 0, 0);
-    mWallHint = (tIntHint*)cMemMan_alloc(0x10, str_Wall_Intersect_Hint, 0, 0);
+    mAttachedEmitterFX = new ("AttachedEmitterFX", 0, 0) cAttachedEmitterFX(this);
+    mBoltOnFX = new ("cBoltOnFXInterface", 0, 0) cBoltOnFXInterface(this, mAttachedEmitterFX);
+    mLineHint = (tIntHint*)cMemMan_alloc(0x10, "Line Intersect Hint", 0, 0);
+    mWallHint = (tIntHint*)cMemMan_alloc(0x10, "Wall Intersect Hint", 0, 0);
     MEM_fill_v(ActiveLights, 0, 0x20);
     mFocusBox = 0;
     DangerLevel = 0;
@@ -154,9 +146,9 @@ cRider::cRider()
     }
     int invalidHandle = -1;
 #if RETAIL_VTABLES
-    mShadow = cPlayerShadow_cPlayerShadow(cMemMan_alloc(416, str_BoaderShadow, 0, 0));
+    mShadow = cPlayerShadow_cPlayerShadow(cMemMan_alloc(416, "BoaderShadow", 0, 0));
 #else
-    mShadow = new (str_BoaderShadow, 0, 0) cPlayerShadow;
+    mShadow = new ("BoaderShadow", 0, 0) cPlayerShadow;
 #endif /* RETAIL_VTABLES */
     TestSurfaceType = invalidHandle;
     mShadowRendered = 0;
@@ -297,7 +289,6 @@ cRider::~cRider()
 INCLUDE_ASM("ai/rider", cRider_addFocusBox);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_FocusBox[];
 extern "C" void cFocusMan_addbox(void* self, void* box);
 
 /**
@@ -309,7 +300,7 @@ extern "C" void cFocusMan_addbox(void* self, void* box);
  */
 void cRider::addFocusBox()
 {
-    cFocusBox* box = (cFocusBox*)cMemMan_alloc(sizeof(cFocusBox), str_FocusBox, 0, 0);
+    cFocusBox* box = (cFocusBox*)cMemMan_alloc(sizeof(cFocusBox), "FocusBox", 0, 0);
     mFocusBox = box;
     cFocusMan_addbox(SSXApp->Game->AI->FocusMan, box);
 }
@@ -318,7 +309,6 @@ void cRider::addFocusBox()
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* __12cRiderMetrix(void* mem);
 extern "C" void cRiderMetrix_linkToRider(void* metrix);
-extern const char str_RiderMetrix[];
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_addRiderMetrix__FP6cRider);
@@ -334,7 +324,7 @@ extern "C" void cRiderMetrix_linkToRider_impl(void* metrix, cRider* rider) __asm
  */
 void cRider::addRiderMetrix()
 {
-    void* mem = cMemMan_alloc(460, str_RiderMetrix, 0, 0);
+    void* mem = cMemMan_alloc(460, "RiderMetrix", 0, 0);
 #if RETAIL_VTABLES
     void* metrix = __12cRiderMetrix(mem);
 #else

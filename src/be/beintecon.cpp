@@ -15,7 +15,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 #endif /* !RETAIL_VTABLES */
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_BEEconInt[];
 extern void* cBEEconInterface_vtbl[16];
 
 
@@ -33,11 +32,11 @@ void* cBEEconInterface_getThis()
 {
     if (cBEEconInterface_instance == 0) {
 #if RETAIL_VTABLES
-        cBEEconInterface* mem = (cBEEconInterface*)cMemMan_alloc(0x10, str_BEEconInt, 0, 0);
+        cBEEconInterface* mem = (cBEEconInterface*)cMemMan_alloc(0x10, "BEEconInt", 0, 0);
         mem->bIsActive = 0;
         *(void**)&VPTR_OF(cBEInterface, mem) = cBEEconInterface_vtbl;
 #else
-        cBEEconInterface* mem = new (str_BEEconInt, 0, 0) cBEEconInterface;
+        cBEEconInterface* mem = new ("BEEconInt", 0, 0) cBEEconInterface;
         mem->bIsActive = 0;
 #endif /* RETAIL_VTABLES */
         cBEEconInterface_instance = (cBEEconInterface*)(mem);
@@ -840,7 +839,6 @@ extern "C" void cBECharProfileDB_applyStartingBolts(cBECharProfileDB* self);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern int kBolt_Num;
-extern const char str_Profile_Bolts_Map[];
 
 struct sEconItems_151A88
 {
@@ -870,7 +868,7 @@ void cBECharProfileDB::buildBoltList(int k)
     mCharacterID = k;
     mNumBolts = n;
     if (mpBoltsMap == 0)
-        mpBoltsMap = (short*)operator_new_tag(kBolt_Num * 2, str_Profile_Bolts_Map, 0, 0);
+        mpBoltsMap = (short*)operator_new_tag(kBolt_Num * 2, "Profile Bolts Map", 0, 0);
     int i;
     for (i = 0; i < kBolt_Num; i++)
         mpBoltsMap[i] = -1;

@@ -16,10 +16,6 @@
 //100%
 INCLUDE_ASM("visualfx/boardsparkfx", cBoardSparkFX_cBoardSparkFX);
 #ifdef SKIP_ASM
-extern char str_mEmitter[];
-extern char str_mEmitterData[];
-extern char str_Board_Spark_Emitter[];
-
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void tParticleEmitter_randomize(void* self);
@@ -79,9 +75,9 @@ cBoardSparkFX::cBoardSparkFX()
     new (&(*(sBsSlot*)&mSparkDrawState)) sBsSlot;
     new (&(*(sBsSlot*)&mSparkFlashDrawState)) sBsSlot;
     float zeroF = 0.0f;
-    mEmitter = new (str_mEmitter, 0, 0) cDynamicColourEmitter;
-    mEmitterData = (tParticleData*)cMemMan_alloc(216, str_mEmitterData, 0, 0);
-    mSparkEmitter = new (str_Board_Spark_Emitter, 0, 0) tParticleEmitter;
+    mEmitter = new ("mEmitter", 0, 0) cDynamicColourEmitter;
+    mEmitterData = (tParticleData*)cMemMan_alloc(216, "mEmitterData", 0, 0);
+    mSparkEmitter = new ("Board Spark Emitter", 0, 0) tParticleEmitter;
     tParticleEmitter_randomize(((void*)mSparkEmitter));
     sBsVec4 force;
     force.x = zeroF;

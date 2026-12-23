@@ -353,7 +353,6 @@ INCLUDE_ASM("sound/bankmanager", cBankManager_cBankManager);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern const char str_BankInstances[];
 
 /**
  * Constructs the bank manager: its cAsyncSys and cBankMonitor bases, the bank table and the global gpBankManager.
@@ -368,7 +367,7 @@ cBankManager::cBankManager(int count, int audioMode) : cSoundSys(audioMode), cBa
 {
     mMaxBanks = count;
     cBankInstance** slot = &mBank;
-    *slot = new (str_BankInstances, 0, 0) cBankInstance[count];
+    *slot = new ("BankInstances", 0, 0) cBankInstance[count];
     gpBankManager = this;
 }
 #endif
@@ -1250,12 +1249,6 @@ extern "C" int cSSXAudio_IsPeakChallengeEvent(void* self);
 extern "C" void cMusicSys_SetVolumeEnabled(void* mon, int a1);
 extern "C" void cMusicSys_RequestOverlay(void* mon);
 int cMusicSys_GetCurrentSongSedValue(void* self) __asm__("cMusicSys_GetCurrentSongSedValue__FPv");
-extern char str_Peak1Amb[];
-extern char str_Peak2Amb[];
-extern char str_Peak3Amb[];
-extern char str_Peak1_b[];
-extern char str_Peak2_b[];
-extern char str_Peak3_b[];
 
 
 
@@ -1309,11 +1302,11 @@ void cSSXAudio::StartLocationMusic(int startEvent, int skipPeakTheme, int type, 
             : type;
         PC_HOOK(track_music_peak, this, &peakNumber, type);
         if (peakNumber == kPEAKBIT_Peak1) {
-            bmLoad_CF98(this, str_Peak1Amb, 8, kSONGTAG_Peak1Amb);
+            bmLoad_CF98(this, "Peak1Amb", 8, kSONGTAG_Peak1Amb);
         } else if (peakNumber == kPEAKBIT_Peak2) {
-            bmLoad_CF98(this, str_Peak2Amb, 8, kSONGTAG_Peak2Amb);
+            bmLoad_CF98(this, "Peak2Amb", 8, kSONGTAG_Peak2Amb);
         } else {
-            bmLoad_CF98(this, str_Peak3Amb, 8, kSONGTAG_Peak3Amb);
+            bmLoad_CF98(this, "Peak3Amb", 8, kSONGTAG_Peak3Amb);
         }
         cMusicSys* mon = this;
         cMusicSys_RequestOverlay(mon);
@@ -1328,11 +1321,11 @@ void cSSXAudio::StartLocationMusic(int startEvent, int skipPeakTheme, int type, 
     if (info.locationID >= kLOCATION_HUB_A && skipPeakTheme == 0 && requestLine == 0 && cSSXAudio_IsPeakChallengeEvent(this) == 0) {
         int peakNumber = cSSXAudio_GetLocationPeakBit(this, *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
         if (peakNumber == kPEAKBIT_Peak1) {
-            bmLoad_CF98(this, str_Peak1_b, 1, kSONGTAG_Peak1);
+            bmLoad_CF98(this, "Peak1", 1, kSONGTAG_Peak1);
         } else if (peakNumber == kPEAKBIT_Peak2) {
-            bmLoad_CF98(this, str_Peak2_b, 1, kSONGTAG_Peak2);
+            bmLoad_CF98(this, "Peak2", 1, kSONGTAG_Peak2);
         } else {
-            bmLoad_CF98(this, str_Peak3_b, 1, kSONGTAG_Peak3);
+            bmLoad_CF98(this, "Peak3", 1, kSONGTAG_Peak3);
         }
         cMusicSys_SetVolumeEnabled(mon, 1);
         SetMusicState(0xC);
@@ -1930,9 +1923,6 @@ extern "C" bool cSSXAudio_IsMusicRadioMode(cSSXAudio* self);
 extern "C" int cSSXAudio_GetLocationPeakBit(void* self, int id);
 extern "C" void cMusicSys_SetVolume(void* self, int a1);
 extern "C" void cMusicSys_SetSongTag(void* self, int a1);
-extern char str_Peak1_b[];
-extern char str_Peak2_b[];
-extern char str_Peak3_b[];
 
 struct sBmVtE100 {
     short delta;
@@ -1958,11 +1948,11 @@ static inline void bmLoad_E100(cSSXAudio* self, char* bank, int n)
 static inline void bmLoadBank_E100(cSSXAudio* self, int t)
 {
     if (t == kPEAKBIT_Peak1) {
-        bmLoad_E100(self, str_Peak1_b, kSONGTAG_Peak1);
+        bmLoad_E100(self, "Peak1", kSONGTAG_Peak1);
     } else if (t == kPEAKBIT_Peak2) {
-        bmLoad_E100(self, str_Peak2_b, kSONGTAG_Peak2);
+        bmLoad_E100(self, "Peak2", kSONGTAG_Peak2);
     } else {
-        bmLoad_E100(self, str_Peak3_b, kSONGTAG_Peak3);
+        bmLoad_E100(self, "Peak3", kSONGTAG_Peak3);
     }
     cMusicSys& mon = *self;
     self->SetMusicState(0xC);
@@ -2645,7 +2635,6 @@ int cSSXAudio::SetMusicState(int code)
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_PlaySong);
 #ifdef SKIP_ASM
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
-extern char str_hud_f[];
 extern "C" float cSSXAudio_GetCurrAppliedVolume(void* self, int a, int b);
 extern "C" cUIState* cUIStateStack_findState(void* list, int hash);
 
@@ -2670,7 +2659,7 @@ void cSSXAudio::PlaySong(const char* songName, int bankIndex, float* volumeContr
             if (ui != 0) {
                 cUIStateStack* list = &ui->mStateStack;
                 if (list != 0) {
-                    cUIState* hud = cUIStateStack_findState(list, GetHashValue32(str_hud_f));
+                    cUIState* hud = cUIStateStack_findState(list, GetHashValue32("hud"));
                     if (hud != 0) {
                         hud->handleEvent(5, 0);
                     }

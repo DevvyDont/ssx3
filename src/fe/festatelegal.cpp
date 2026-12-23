@@ -10,7 +10,6 @@
 INCLUDE_ASM("fe/festatelegal", cFEStateLegal_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_122bAutosave[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
@@ -20,7 +19,7 @@ extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag)
 void cFEStateLegal::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_122bAutosave), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("122bAutosave"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -33,7 +32,6 @@ void cFEStateLegal::onCreateScreen()
 INCLUDE_ASM("fe/festatelegal", cFEStateLegal_onUpdate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_TransitionOut[];
 struct cUIScreen;
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cUIState_onUpdate(void* self);
@@ -46,7 +44,7 @@ void cFEStateLegal::onUpdate()
 {
     cUIState_onUpdate(this);
     if (++mDisplayTicks == cFEStateLegal::kDisplayTicks) {
-        int frame = mpScreen->getFrameByLabel(GetHashValue32(str_TransitionOut));
+        int frame = mpScreen->getFrameByLabel(GetHashValue32("TransitionOut"));
         if (frame != cUIScreen::kNoFrame) {
             cUIScreen_playFrame(mpScreen, frame, 1);
         }

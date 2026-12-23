@@ -14,7 +14,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 INCLUDE_ASM("fe/festatebonusmaterial", cFEStateBonusMaterial_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_146Bonusmat[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
@@ -24,7 +23,7 @@ extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag)
 void cFEStateBonusMaterial::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_146Bonusmat), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("146Bonusmat"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -36,9 +35,6 @@ void cFEStateBonusMaterial::onCreateScreen()
 INCLUDE_ASM("fe/festatebonusmaterial", cFEStateBonusMaterial_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_1_c[];
-extern char str_2[];
-extern char str_3[];
 
 /**
  * Numbers the bonus material entries "1", "2" and "3" as 0-2.
@@ -48,15 +44,15 @@ extern char str_3[];
 void cFEStateBonusMaterial::onWidgetCreate(cUIThing* menu)
 {
     int menuHash = menu->mHashName;
-    if (menuHash == GetHashValue32(str_1_c)) {
+    if (menuHash == GetHashValue32("1")) {
         menu->mMiscData = 0;
     }
     menuHash = menu->mHashName;
-    if (menuHash == GetHashValue32(str_2)) {
+    if (menuHash == GetHashValue32("2")) {
         menu->mMiscData = 1;
     }
     menuHash = menu->mHashName;
-    if (menuHash == GetHashValue32(str_3)) {
+    if (menuHash == GetHashValue32("3")) {
         menu->mMiscData = 2;
     }
 }
@@ -109,7 +105,6 @@ extern "C" void* cFEStateVideoPlayer_cFEStateVideoPlayer(void* self, void* engin
 extern "C" void cFEStateVideoPlayer_setVideoSourceFiles(void* self, const char* a, const char* b);
 extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 extern "C" void cUIStateStack_push(void* list, void* item);
-extern char str_cFEStateVideoPlayer[];
 extern const char* cFEStateBonusMaterial_videoFiles[];
 
 
@@ -128,11 +123,11 @@ void cFEStateBonusMaterial::onWidgetEvent(cUIThing* item, unsigned int event)
         break;
     case cUIState::kONNEXT: {
 #if RETAIL_VTABLES
-        void* popup = cFEStateVideoPlayer_cFEStateVideoPlayer(cMemMan_alloc(640, str_cFEStateVideoPlayer, 0, 0),
+        void* popup = cFEStateVideoPlayer_cFEStateVideoPlayer(cMemMan_alloc(640, "cFEStateVideoPlayer", 0, 0),
                 mpEngine, this,
                                 mUserNum);
 #else
-        void* popup = new (str_cFEStateVideoPlayer, 0, 0) cFEStateVideoPlayer(mpEngine, this, mUserNum);
+        void* popup = new ("cFEStateVideoPlayer", 0, 0) cFEStateVideoPlayer(mpEngine, this, mUserNum);
 #endif /* RETAIL_VTABLES */
         cFEStateVideoPlayer_setVideoSourceFiles(popup, cFEStateBonusMaterial_videoFiles[item->mMiscData], 0);
         cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);

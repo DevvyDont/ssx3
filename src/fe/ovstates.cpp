@@ -33,7 +33,6 @@ extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int ha
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
-extern char str_06title[];
 
 /**
  * Builds the title screen ("06title"), plays its first frame, clears its idle timer and sets the front-end
@@ -45,7 +44,7 @@ void cFEStateTitle::onCreateScreen()
     void* screen;
     mNumTicksIdle = 0;
     engine = (void*)mpEngine;
-    screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_06title), 0);
+    screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("06title"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -59,8 +58,6 @@ INCLUDE_ASM("fe/ovstates", cFEStateTitle_onGainTransition);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char str_Menu0000[];
-extern char str_tReal[];
 extern int gTitleScreenDelay;
 
 /**
@@ -74,11 +71,11 @@ extern int gTitleScreenDelay;
 bool cFEStateTitle::onGainTransition(int)
 {
     if (gTitleScreenDelay == 0 || --gTitleScreenDelay == 0) {
-        cUIThing* uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Menu0000));
+        cUIThing* uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Menu0000"));
         if (uiObj != 0) {
             uiObj->setFocus(1);
         }
-        uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_tReal));
+        uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("tReal"));
         if (uiObj != 0) {
             uiObj->setVisible(1);
         }
@@ -158,7 +155,6 @@ INCLUDE_ASM("fe/ovstates", cFEStateTitle_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cUIThing_setSound(void* self, int a1, int a2);
-extern char str_tReal[];
 
 /**
  * Gives the title's "tReal" item choice id 0 and silences its error sound (mSound[0] = 0).
@@ -168,7 +164,7 @@ extern char str_tReal[];
 void cFEStateTitle::onWidgetCreate(cUIThing* item)
 {
     int id = item->mHashName;
-    if (id == GetHashValue32(str_tReal)) {
+    if (id == GetHashValue32("tReal")) {
         item->mMiscData = 0;
         cUIThing_setSound(item, 0, 0);
     }
@@ -247,7 +243,6 @@ extern "C" void BuddyMan_destroyInstance();
 extern "C" void LobbyMan_destroyInstance();
 extern "C" void cGameComm_destroy();
 extern "C" void cCommSystem_destroy();
-extern char str_07main_men[];
 
 
 /**
@@ -262,7 +257,7 @@ extern char str_07main_men[];
 void cFEStateMainMenu::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_07main_men), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("07main_men"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -297,8 +292,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void DisableTextWidget(void* obj);
 extern int EnableOnline;
-extern char str_3multi_play[];
-extern char str_5online[];
 
 
 /**
@@ -310,7 +303,7 @@ extern char str_5online[];
 void cFEStateMainMenu::onPreRender2D()
 {
     // "3multi play" is the menu's text item (cUIText's setUseStaticColour)
-    cUIText* obj = static_cast<cUIText*>(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_3multi_play)));
+    cUIText* obj = static_cast<cUIText*>(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("3multi play")));
     if (obj != 0) {
         if (mNumOfCtrl < 2) {
             DisableTextWidget(obj);
@@ -328,7 +321,7 @@ void cFEStateMainMenu::onPreRender2D()
         }
     }
     if (EnableOnline == 0 && !PC_HOOK_HANDLED(main_menu_online, this)) {   // PC: live behind `online` (pc/hub)
-        void* uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_5online));
+        void* uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("5online"));
         if (uiObj != 0) {
             DisableTextWidget(uiObj);
         }
@@ -340,11 +333,6 @@ void cFEStateMainMenu::onPreRender2D()
 INCLUDE_ASM("fe/ovstates", cFEStateMainMenu_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_1conquer[];
-extern char str_2quick_play[];
-extern char str_3multi_play[];
-extern char str_4bonus_material[];
-extern char str_5online[];
 
 /**
  * Tags the main-menu items with the choice ids that the event handler and the front end switch on.
@@ -357,27 +345,27 @@ void cFEStateMainMenu::onWidgetCreate(cUIThing* item)
 {
     int id;
     id = item->mHashName;
-    if (id == GetHashValue32(str_1conquer)) {
+    if (id == GetHashValue32("1conquer")) {
         item->mMiscData = 11;
         return;
     }
     id = item->mHashName;
-    if (id == GetHashValue32(str_2quick_play)) {
+    if (id == GetHashValue32("2quick play")) {
         item->mMiscData = 9;
         return;
     }
     id = item->mHashName;
-    if (id == GetHashValue32(str_3multi_play)) {
+    if (id == GetHashValue32("3multi play")) {
         item->mMiscData = 22;
         return;
     }
     id = item->mHashName;
-    if (id == GetHashValue32(str_4bonus_material)) {
+    if (id == GetHashValue32("4bonus material")) {
         item->mMiscData = 5;
         return;
     }
     id = item->mHashName;
-    if (id == GetHashValue32(str_5online)) {
+    if (id == GetHashValue32("5online")) {
         item->mMiscData = 49;
     }
 }
@@ -389,7 +377,6 @@ INCLUDE_ASM("fe/ovstates", cFEStateMainMenu_onUpdate);
 extern "C" void cUIState_onUpdate(void* self);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, int index);
-extern char str_Menu[];
 
 /**
  * Recounts the connected controllers and moves the selection off Multi Play when fewer than two remain.
@@ -410,7 +397,7 @@ void cFEStateMainMenu::onUpdate()
             (mNumOfCtrl)++;
         }
     }
-    cUIMenu* menu = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Menu));
+    cUIMenu* menu = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Menu"));
     if (menu != 0) {
         if (menu->mScrollItemCurrent == 2) {
             if (mNumOfCtrl < 2) {
@@ -441,15 +428,6 @@ extern "C" void cUIStateStack_pushPopup(void* stack, void* state);
 extern "C" void* cFEStateOptions_cFEStateOptions1(void* mem, void* engine, int a2);
 extern "C" void cUIStateStack_pushSpecial(void* stack, void* state, int a2, int a3);
 extern void* cFEPopupSelectMultiplayerMode_vtbl[];
-extern char str_cFEPopupSelectMultiplayerMode[];
-extern char str_FEOptions[];
-extern char str_4online[];
-extern char str_3multi_play[];
-extern char str_2quick_play[];
-extern char str_3_help_multi[];
-extern char str_btext5[];
-extern char str_ps2sq[];
-extern char str_hl[];
 
 
 
@@ -523,7 +501,8 @@ void cFEStateMainMenu::onWidgetEvent(cUIThing* item_, unsigned int type)
         if (item_->mMiscData == 22 && mGoToNextState == 0) {
             mSaveCurrentCtrl = mCurrentCtrl;
 #if RETAIL_VTABLES
-            cFEPopupSelectMultiplayerMode* popup = (cFEPopupSelectMultiplayerMode*)((char*)operator new(76, str_cFEPopupSelectMultiplayerMode, 0, 0));
+            cFEPopupSelectMultiplayerMode* popup = (cFEPopupSelectMultiplayerMode*)((char*)operator new(76,
+                    "cFEPopupSelectMultiplayerMode", 0, 0));
             cUIState_cUIState1(popup, mpEngine, ((char*)this));
             VPTR_OF(cListNode, popup) = cFEPopupSelectMultiplayerMode_vtbl;
             int bit = 1;
@@ -532,15 +511,15 @@ void cFEStateMainMenu::onWidgetEvent(cUIThing* item_, unsigned int type)
             popup->mMultiMode = 0;
 #else
             cFEPopupSelectMultiplayerMode* popup =
-                new (str_cFEPopupSelectMultiplayerMode, 0, 0) cFEPopupSelectMultiplayerMode(mpEngine, this);
+                new ("cFEPopupSelectMultiplayerMode", 0, 0) cFEPopupSelectMultiplayerMode(mpEngine, this);
             popup->mCtrlBits = 1 << mSaveCurrentCtrl;
 #endif /* RETAIL_VTABLES */
             cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
             mpSelectMultiModeWidget = (cUIThing*)item_;
-            setWidgetHidden_194EB0(((char*)this), str_hl);
-            setWidgetHidden_194EB0(((char*)this), str_3_help_multi);
-            setWidgetHidden_194EB0(((char*)this), str_btext5);
-            setWidgetHidden_194EB0(((char*)this), str_ps2sq);
+            setWidgetHidden_194EB0(((char*)this), "hl");
+            setWidgetHidden_194EB0(((char*)this), "3 help multi");
+            setWidgetHidden_194EB0(((char*)this), "btext5");
+            setWidgetHidden_194EB0(((char*)this), "ps2sq");
             return;
         }
         cUICustomInterface* obj = *(cUICustomInterface**)mpEngine;
@@ -559,10 +538,10 @@ void cFEStateMainMenu::onWidgetEvent(cUIThing* item_, unsigned int type)
     case cUIState::kONOPTION: {
 #if RETAIL_VTABLES
         cUIState* optionsState =
-            (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, str_FEOptions, 0x100, 0), mpEngine, 1);
+            (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, "FEOptions", 0x100, 0), mpEngine, 1);
 #else
         cUIState* optionsState =
-            new (str_FEOptions, 0x100, 0) cFEStateOptions(mpEngine, 1);
+            new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
 #endif /* RETAIL_VTABLES */
         optionsState->mAttrState = (optionsState->mAttrState & ~0x3F00) | 0x100; // tAttrState::mMode = 1
         cUIStateStack_pushSpecial(&mpEngine->mStateStack, optionsState, 0, 0);
@@ -570,9 +549,9 @@ void cFEStateMainMenu::onWidgetEvent(cUIThing* item_, unsigned int type)
     }
     case cUIState::kONMISC:
         if (++mHackCheatTotal >= 7) {
-            setWidgetVisible_194EB0(((char*)this), str_2quick_play);
-            setWidgetVisible_194EB0(((char*)this), str_3multi_play);
-            setWidgetVisible_194EB0(((char*)this), str_4online);
+            setWidgetVisible_194EB0(((char*)this), "2quick play");
+            setWidgetVisible_194EB0(((char*)this), "3multi play");
+            setWidgetVisible_194EB0(((char*)this), "4online");
         }
         break;
     }
@@ -609,10 +588,6 @@ INCLUDE_ASM("fe/ovstates", cFEStateMainMenu_onPopupEvent);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" int cUIThing_playKeyframerEvent(void* self, int x);
-extern char str_hl[];
-extern char str_3_help_multi[];
-extern char str_btext5[];
-extern char str_ps2sq[];
 
 
 
@@ -651,10 +626,10 @@ void cFEStateMainMenu::onPopupEvent(cUIState* obj, unsigned int msg)
         cUIThing_playKeyframerEvent(mpSelectMultiModeWidget, 2);
         onWidgetEvent(mpSelectMultiModeWidget, 5);
     }
-    Show195328(this, str_hl);
-    Show195328(this, str_3_help_multi);
-    Show195328(this, str_btext5);
-    Show195328(this, str_ps2sq);
+    Show195328(this, "hl");
+    Show195328(this, "3 help multi");
+    Show195328(this, "btext5");
+    Show195328(this, "ps2sq");
 }
 #endif
 

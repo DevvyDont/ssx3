@@ -40,11 +40,6 @@ extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" void cUIState_showObjSafe(void* self, char* name);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_MenuSound(void*, int);
-extern char str_hiscorelist[];
-extern char str_helptext02[];
-extern char str_helptext01[];
-extern char str_helptxt01[];
-extern char str_helptxt02[];
 
 static inline int HasScores1E8FF0(char* hs)
 {
@@ -62,7 +57,7 @@ static inline int HasScores1E8FF0(char* hs)
 void cOVStateHiScoreList::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_hiscorelist), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("hiscorelist"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -71,18 +66,18 @@ void cOVStateHiScoreList::onCreateScreen()
     cBE_getInterface_Fv(cBE_getBE(), 0);
     switch (cBENewRaceInterface_newRace.cGameMode) {
     case kGAMEMODE_RACE: case kGAMEMODE_TIMECHALLENGE:
-        cUIState_showObjSafe(this, str_helptext02);
+        cUIState_showObjSafe(this, "helptext02");
         break;
     case kGAMEMODE_SLOPESTYLE: case kGAMEMODE_BIGAIR: case kGAMEMODE_HALFPIPE: case kGAMEMODE_FREERIDE:
     case kGAMEMODE_PNTSCHALLENGE:
     default:
-        cUIState_hideObjSafe(this, str_helptext01);
+        cUIState_hideObjSafe(this, "helptext01");
         break;
     }
     char* hs = (char*)cBE_getInterface_Fv(cBE_getBE(), 8);
     if (!HasScores1E8FF0(hs)) {
-        cUIState_hideObjSafe(this, str_helptxt01);
-        cUIState_hideObjSafe(this, str_helptxt02);
+        cUIState_hideObjSafe(this, "helptxt01");
+        cUIState_hideObjSafe(this, "helptxt02");
     }
     cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 0xE);
 }
@@ -580,29 +575,7 @@ extern "C" void cHUDRadar_init(void* self, void* screen, void* rect);
 extern "C" void USTR_strcpyA(unsigned short* dst, const char* src);
 extern "C" void USTR_sprintf(unsigned short* dst, const unsigned short* fmt, ...);
 unsigned int BXrand();
-extern char str_dash[];
-extern char str_fefont[];
-extern char str_hud_b[];
-extern char str_hudfont[];
-extern char str_nm3w[];
-extern char str_nm2w[];
-extern char str_nm1w[];
-extern char str_go[];
-extern char str_switch[];
-extern char str_nm4w[];
-extern char str_nm5w[];
-extern char str_nm6w[];
-extern char str_st_w[];
-extern char str_nd_w[];
-extern char str_rd_w[];
-extern char str_th_w[];
-extern char str_slash_b[];
-extern char str_Sphere[];
-extern char str_00[];
-extern char str_11_b[];
 extern char str_pct_s_at_skip_pct_s[];
-extern char str_kT_OVRCMNPress[];
-extern char str_kT_OVRCMNToSkip[];
 extern int D_004C88D8[26];
 extern int D_004C8940[5][3];
 extern char* D_004A21E4;
@@ -849,7 +822,7 @@ static inline unsigned short* getLocString_9AD0(char* id)
  */
 void cOVStateHUD1P::onCreateScreen()
 {
-    mHashName = GetHashValue32(str_hud_b);
+    mHashName = GetHashValue32("hud");
     sTok_9AD0* entry = gTextPictDB_9AD0;
     while (entry->hash != 0) {
         cTextureElement* it = mpEngine->mTextureBank.getElementByHashname(entry->name);
@@ -975,13 +948,13 @@ void cOVStateHUD1P::onCreateScreen()
         mRiderInfo[1].radar.init(&scr, &radarRect1);
     }
     cBE_getInterface_Fv(cBE_getBE(), 4);
-    mpFEFont = findFont_9AD0(mpEngine->mpFontInterface, str_fefont);
-    mpHUDFont = findFont_9AD0(mpEngine->mpFontInterface, str_hudfont);
-    mpCountdownElements[3] = findElem_9AD0(mpEngine, str_nm3w);
-    mpCountdownElements[2] = findElem_9AD0(mpEngine, str_nm2w);
-    mpCountdownElements[1] = findElem_9AD0(mpEngine, str_nm1w);
-    mpCountdownElements[0] = findElem_9AD0(mpEngine, str_go);
-    unk_470 = findElem_9AD0(mpEngine, str_switch);
+    mpFEFont = findFont_9AD0(mpEngine->mpFontInterface, "fefont");
+    mpHUDFont = findFont_9AD0(mpEngine->mpFontInterface, "hudfont");
+    mpCountdownElements[3] = findElem_9AD0(mpEngine, "nm3w");
+    mpCountdownElements[2] = findElem_9AD0(mpEngine, "nm2w");
+    mpCountdownElements[1] = findElem_9AD0(mpEngine, "nm1w");
+    mpCountdownElements[0] = findElem_9AD0(mpEngine, "go");
+    unk_470 = findElem_9AD0(mpEngine, "switch");
     for (int i = 0; i < 26; i++) {
         mpGenTexElem[i] = mpEngine->mTextureBank.getElementByHashname(D_004C88D8[i]);
     }
@@ -999,23 +972,23 @@ void cOVStateHUD1P::onCreateScreen()
     mGlow.mWidth = GrMan->GetTextureWidth(mGlow.mSourceShape);
     mGlow.mHeight = GrMan->GetTextureHeight(mGlow.mSourceShape);
 #endif /* RETAIL_VTABLES */
-    mpNumWhite[0] = findElem_9AD0(mpEngine, str_nm1w);
-    mpNumWhite[1] = findElem_9AD0(mpEngine, str_nm2w);
-    mpNumWhite[2] = findElem_9AD0(mpEngine, str_nm3w);
-    mpNumWhite[3] = findElem_9AD0(mpEngine, str_nm4w);
-    mpNumWhite[4] = findElem_9AD0(mpEngine, str_nm5w);
-    mpNumWhite[5] = findElem_9AD0(mpEngine, str_nm6w);
-    mpNumOrdinal[0] = findElem_9AD0(mpEngine, str_st_w);
-    mpNumOrdinal[1] = findElem_9AD0(mpEngine, str_nd_w);
-    mpNumOrdinal[2] = findElem_9AD0(mpEngine, str_rd_w);
-    mpNumOrdinal[3] = findElem_9AD0(mpEngine, str_th_w);
-    mpNumSlash = findElem_9AD0(mpEngine, str_slash_b);
+    mpNumWhite[0] = findElem_9AD0(mpEngine, "nm1w");
+    mpNumWhite[1] = findElem_9AD0(mpEngine, "nm2w");
+    mpNumWhite[2] = findElem_9AD0(mpEngine, "nm3w");
+    mpNumWhite[3] = findElem_9AD0(mpEngine, "nm4w");
+    mpNumWhite[4] = findElem_9AD0(mpEngine, "nm5w");
+    mpNumWhite[5] = findElem_9AD0(mpEngine, "nm6w");
+    mpNumOrdinal[0] = findElem_9AD0(mpEngine, "st_w");
+    mpNumOrdinal[1] = findElem_9AD0(mpEngine, "nd_w");
+    mpNumOrdinal[2] = findElem_9AD0(mpEngine, "rd_w");
+    mpNumOrdinal[3] = findElem_9AD0(mpEngine, "th_w");
+    mpNumSlash = findElem_9AD0(mpEngine, "slash");
     for (int i = 0; i < 5; i++) {
         for (int j = 0; j < 3; j++) {
             mpAdrenalinElem[i][j] = mpEngine->mTextureBank.getElementByHashname(D_004C8940[i][j]);
         }
     }
-    unk_538 = findElem_9AD0(mpEngine, str_Sphere);
+    unk_538 = findElem_9AD0(mpEngine, "Sphere");
     {
     t2Vector a;
     getElemSize_9AD0(&D_00476940, &a, 0);
@@ -1053,9 +1026,9 @@ void cOVStateHUD1P::onCreateScreen()
     }
     }
     mTimeSeparatorWidth = mpHUDFont->textExtent(mpTimeDivider, 0, 0, 1.0f, 1.0f);
-    mTimeValueWidth = mpHUDFont->textExtent(str_00, 0, 0, 1.0f, 1.0f);
-    mTimePrefixWidth = mpHUDFont->textExtent(str_dash, 0, 0, 1.0f, 1.0f);
-    mDigitOneOffsetX = (mTimeValueWidth - mpHUDFont->textExtent(str_11_b, 0, 0, 1.0f, 1.0f)) * 0.25f;
+    mTimeValueWidth = mpHUDFont->textExtent("00", 0, 0, 1.0f, 1.0f);
+    mTimePrefixWidth = mpHUDFont->textExtent("-", 0, 0, 1.0f, 1.0f);
+    mDigitOneOffsetX = (mTimeValueWidth - mpHUDFont->textExtent("11", 0, 0, 1.0f, 1.0f)) * 0.25f;
     mTimeHour = 0;
     mTimeMin = 0;
     mTimeSec = 0;
@@ -1067,8 +1040,8 @@ void cOVStateHUD1P::onCreateScreen()
     makeTextPictLineAscii_reen(&mTextRecoverHelpAlt, D_004A21D8, mpFEFont, &D_004A4F50);
     unsigned short fmt[32];
     USTR_strcpyA(fmt, str_pct_s_at_skip_pct_s);
-    unsigned short* name = getLocString_9AD0(str_kT_OVRCMNPress);
-    unsigned short* skip = getLocString_9AD0(str_kT_OVRCMNToSkip);
+    unsigned short* name = getLocString_9AD0("kT_OVRCMNPress");
+    unsigned short* skip = getLocString_9AD0("kT_OVRCMNToSkip");
     unsigned short buf[32];
     USTR_sprintf(buf, fmt, name, skip);
     makeTextPictLine_reen(&mSkipMessage, buf, mpFEFont, &D_004A4F58);
@@ -1488,10 +1461,6 @@ INCLUDE_ASM("fe/ovstatehud", cOVStateHUD1P_renderTime);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cFont_textf(void* font, float x, float y, const char* fmt, ...);
-extern char str_plus[];
-extern char str_dash[];
-extern char str_pct_02d[];
-extern char str_pct_02d_b[];
 
 
 
@@ -1546,14 +1515,14 @@ void cOVStateHUD1P::renderTime(int hour, int minute, int sec, int secFrac, int t
     float oneW = self->mDigitOneOffsetX * scale[0];
     if (timeRenderFlags & 6) {
         if (timeRenderFlags & 2)
-            cFont_text((self->mpHUDFont), out[0], out[1], str_dash);
+            cFont_text((self->mpHUDFont), out[0], out[1], "-");
         else
-            cFont_text((self->mpHUDFont), out[0], out[1], str_plus);
+            cFont_text((self->mpHUDFont), out[0], out[1], "+");
         out[0] += self->mTimePrefixWidth;
     }
-    sprintf(bufs[0], str_pct_02d, hour);
-    sprintf(bufs[1], str_pct_02d, minute);
-    sprintf(bufs[2], str_pct_02d, sec);
+    sprintf(bufs[0], "%02d", hour);
+    sprintf(bufs[1], "%02d", minute);
+    sprintf(bufs[2], "%02d", sec);
     cFont_text((self->mpHUDFont), out[0] + oneAdj_001F1840(bufs[0], oneW), out[1], bufs[0]);
     out[0] += sepW;
     for (int i = 1; i < 3; i++) {
@@ -1564,7 +1533,7 @@ void cOVStateHUD1P::renderTime(int hour, int minute, int sec, int secFrac, int t
         out[0] += sepW;
     }
     if (timeRenderFlags & 1)
-        cFont_textf((self->mpHUDFont), out[0], out[1], str_pct_02d_b, secFrac);
+        cFont_textf((self->mpHUDFont), out[0], out[1], ".%02d", secFrac);
 }
 #endif
 
@@ -2238,8 +2207,6 @@ cBXLoadIndicator::cBXLoadIndicator()
 INCLUDE_ASM("fe/ovstatehud", cBXLoadIndicator_Init);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_kT_ovrcmnloading_b[];
-extern char str_fefont[];
 
 /**
  * Loads the loading indicator's text and font and clears its state.
@@ -2257,13 +2224,13 @@ void cBXLoadIndicator::Init()
     sVEntry<unsigned short*(void*, int)>* vt =
         (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
     void* adj = vthis(locale, vt[4]);
-    int loadingHash = GetHashValue32(str_kT_ovrcmnloading_b);
+    int loadingHash = GetHashValue32("kT_ovrcmnloading");
     mpLoadText = vt[4].fn(adj, loadingHash);
 #else
-    mpLoadText = SSXApp->FELocale->getStringByHash(GetHashValue32(str_kT_ovrcmnloading_b));
+    mpLoadText = SSXApp->FELocale->getStringByHash(GetHashValue32("kT_ovrcmnloading"));
 #endif /* RETAIL_VTABLES */
     cUIFontInterface* fonts = SSXApp->Game->UI->mpFontInterface;
-    mpFont = fonts->getFontByHashName(GetHashValue32(str_fefont));
+    mpFont = fonts->getFontByHashName(GetHashValue32("fefont"));
     mLoadIndicators = 0;
     mAnimFrame = 0.0f;
 }

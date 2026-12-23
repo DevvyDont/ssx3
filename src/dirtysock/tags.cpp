@@ -314,7 +314,6 @@ extern "C" char* cDirtysock_tag_TagFieldFindJoined(char* record, char* prefix, c
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldFindTextBlock);
 #ifdef SKIP_ASM
 extern "C" unsigned char* cDirtysock_tag_TagFieldFind(char* record, char* name);
-extern char str_tilde_tilde[];
 
 /**
  * Returns the text block that follows the "~~" field of a tag record.
@@ -327,7 +326,7 @@ extern char str_tilde_tilde[];
  */
 extern "C" unsigned char* cDirtysock_tag_TagFieldFindTextBlock(char* record)
 {
-    unsigned char* cursor = cDirtysock_tag_TagFieldFind(record, str_tilde_tilde);
+    unsigned char* cursor = cDirtysock_tag_TagFieldFind(record, "~~");
     if (cursor != 0) {
         while ((unsigned int)(*cursor - 1) < 0x20U) {
             cursor++;
@@ -677,7 +676,6 @@ extern "C" int cDirtysock_tag_TagFieldSetNumber(char* record, int len, char* nam
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldSetFlags);
 #ifdef SKIP_ASM
 extern "C" int cDirtysock_tag__TagFieldSetupTerm(char* record, int len, char* temp);
-extern char str_at_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123[];
 
 /**
  * Stores a bit set in a tag record as a string of flag letters.
@@ -695,7 +693,7 @@ extern "C" int cDirtysock_tag_TagFieldSetFlags(char* record, int len, char* name
 {
     char fieldBuf[256 + 32];
     char* data = cDirtysock_tag__TagFieldSetupAppend(record, fieldBuf, name);
-    const char* flags = str_at_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123;
+    const char* flags = "@ABCDEFGHIJKLMNOPQRSTUVWXYZ0123";
     for (; (value != 0) && (*flags != 0); value >>= 1, flags++) {
         if (value & 1) {
             *data++ = *flags;
@@ -1087,7 +1085,6 @@ INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldSetEpoch);
 #ifdef SKIP_ASM
 extern "C" int cDirtysock_tag__TagFieldSetupTerm(char* record, int len, char* temp);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_pct_d_pct_d_pct_d_pct_d_pct_02d_pct_02d[];
 
 struct sDsTmK2 {
     int tm_sec;   // 0x0
@@ -1128,7 +1125,8 @@ extern "C" int cDirtysock_tag_TagFieldSetEpoch(char* record, int len, char* name
     if (timeParts == 0)
         return -1;
     char* data = cDirtysock_tag__TagFieldSetupAppend(record, fieldBuf, name);
-    sprintf(data, str_pct_d_pct_d_pct_d_pct_d_pct_02d_pct_02d, timeParts->tm_year + 1900, timeParts->tm_mon + 1, timeParts->tm_mday, timeParts->tm_hour, timeParts->tm_min, timeParts->tm_sec);
+    sprintf(data, "%d.%d.%d %d:%02d:%02d", timeParts->tm_year + 1900, timeParts->tm_mon + 1, timeParts->tm_mday,
+            timeParts->tm_hour, timeParts->tm_min, timeParts->tm_sec);
     return cDirtysock_tag__TagFieldSetupTerm(record, len, fieldBuf);
 }
 #endif
@@ -1298,7 +1296,6 @@ INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldPrintf);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" int cDirtysock_tag_TagFieldSetString(char* buf, int size, const char* key, const char* value);
-extern char str_empty_u[];
 
 /**
  * Formats a tag record from a printf-like template.
@@ -1341,15 +1338,15 @@ extern "C" int cDirtysock_tag_TagFieldPrintf(char* buf, int len, const char* fmt
             }
             *buf = 0;
             if (fmtChar == 's') {
-                n = cDirtysock_tag_TagFieldSetString(buf, len, str_empty_u, va_arg(args, char*));
+                n = cDirtysock_tag_TagFieldSetString(buf, len, "", va_arg(args, char*));
             } else if (fmtChar == 'd') {
-                n = cDirtysock_tag_TagFieldSetNumber(buf, len, str_empty_u, va_arg(args, int));
+                n = cDirtysock_tag_TagFieldSetNumber(buf, len, "", va_arg(args, int));
             } else if (fmtChar == 'a') {
-                n = cDirtysock_tag_TagFieldSetAddress(buf, len, str_empty_u, va_arg(args, unsigned int));
+                n = cDirtysock_tag_TagFieldSetAddress(buf, len, "", va_arg(args, unsigned int));
             } else if (fmtChar == 'f') {
-                n = cDirtysock_tag_TagFieldSetFlags(buf, len, str_empty_u, va_arg(args, int));
+                n = cDirtysock_tag_TagFieldSetFlags(buf, len, "", va_arg(args, int));
             } else if (fmtChar == 'e') {
-                n = cDirtysock_tag_TagFieldSetEpoch(buf, len, str_empty_u, va_arg(args, unsigned int));
+                n = cDirtysock_tag_TagFieldSetEpoch(buf, len, "", va_arg(args, unsigned int));
             } else if (fmtChar == 'r') {
                 const char* rawText = va_arg(args, char*);
                 while (*rawText != 0 && len > 0) {
@@ -1762,8 +1759,6 @@ extern "C" int cDirtysock_tag_TagFieldGetBinary(const char* data, void* buffer, 
 //100%
 INCLUDE_ASM("dirtysock/tags", cDirtysock_tag_TagFieldGetStructure);
 #ifdef SKIP_ASM
-extern char str_empty_u[];
-
 /**
  * Decodes comma-separated tag value text into a C structure, laid out by a template string.
  *
@@ -1794,7 +1789,7 @@ extern "C" int cDirtysock_tag_TagFieldGetStructure(const char* data, void* buffe
         limit = buf + len;
     }
     if (data == 0) {
-        data = str_empty_u;
+        data = "";
     }
     if (buf == 0) {
         buf = (char*)(buffer = scratchBuf);

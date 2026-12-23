@@ -27,7 +27,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 extern "C" void* cObjectInterface_getNash();
 extern "C" void nash_Nash_findkey(nash_CellKey* out, void* box);
 extern "C" void nash_Octant_addnode(nash_Octant* cell, int type, cFlexRailSpaceNode* node, nash_CellKey* key);
-extern const char str_FlexRailSpaceNode[];
 
 /**
  * Registers a flex rail in the Nash rail-space octree through a new space node.
@@ -37,7 +36,7 @@ extern const char str_FlexRailSpaceNode[];
  */
 void cFlexRailNode::addSpaceHash()
 {
-    cFlexRailSpaceNode* n = (cFlexRailSpaceNode*)cMemMan_alloc(0x10, str_FlexRailSpaceNode, 0x20000000, 0);
+    cFlexRailSpaceNode* n = (cFlexRailSpaceNode*)cMemMan_alloc(0x10, "FlexRailSpaceNode", 0x20000000, 0);
     n->FlexNode = this;
     n->type = 3;
     Node = (cFlexRailSpaceNode*)n;
@@ -111,7 +110,6 @@ struct sFrBoxRail;
 struct sFrNode9220;
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern char str_FloatRailNodes[];
 
 extern t4Vector t4vect_Zero;
 
@@ -158,7 +156,7 @@ cFloatRailNode::cFloatRailNode(tInstanceRecord* instRecord, tMakeFloatRailData* 
         }
     }
     tFloatRailNode*& nodes = Nodes;
-    nodes = new (str_FloatRailNodes, 0x20000000, 0) tFloatRailNodeInit[NumNodes];
+    nodes = new ("FloatRailNodes", 0x20000000, 0) tFloatRailNodeInit[NumNodes];
     for (int j = 0; j < NumNodes; j++) {
         Nodes[j].InstId = refs[j].m_uiRID;
         Nodes[j].Mesh = bones[j];
@@ -179,7 +177,6 @@ INCLUDE_ASM("object/flexrailnode", cFloatRailNode_cFloatRailNode1);
 struct sFrBoxRail;
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern char str_FloatRailNodes[];
 
 
 
@@ -198,7 +195,7 @@ cFloatRailNode::cFloatRailNode(int bucket, cBxReplayFrame* stream) : cFlexRailNo
 {
     stream->read((char*)&LSpring, 0xC);
     tFloatRailNode** nodes = &Nodes;
-    *nodes = new (str_FloatRailNodes, 0x20000000, 0) tFloatRailNodeInit[NumNodes];
+    *nodes = new ("FloatRailNodes", 0x20000000, 0) tFloatRailNodeInit[NumNodes];
     stream->read((char*)Nodes, NumNodes * 80);
     this->cFloatRailNode::updateMats();
     this->cFloatRailNode::updateBoundBox();
@@ -601,7 +598,6 @@ INCLUDE_ASM("object/flexrailnode", cSpringRailNode_cSpringRailNode);
 #ifdef SKIP_ASM
 struct sFrBoxRail60;
 struct sFrNodeA028;
-extern char str_SpringRailNodes[];
 
 extern t4Vector t4vect_Zero_9B48 __asm__("t4vect_Zero");
 
@@ -643,7 +639,7 @@ cSpringRailNode::cSpringRailNode(tInstanceRecord* instRecord, tMakeSpringRailDat
         }
     }
     tSpringRailNode*& nodes = Nodes;
-    nodes = new (str_SpringRailNodes, 0x20000000, 0) tSpringRailNodeInit[NumNodes];
+    nodes = new ("SpringRailNodes", 0x20000000, 0) tSpringRailNodeInit[NumNodes];
     for (int j = 0; j < NumNodes; j++) {
         Nodes[j].InstId = refs[j].m_uiRID;
         Nodes[j].Mesh = bones[j];
@@ -667,7 +663,6 @@ INCLUDE_ASM("object/flexrailnode", cSpringRailNode_cSpringRailNode1);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern char str_SpringRailNodes[];
 
 
 
@@ -686,7 +681,7 @@ cSpringRailNode::cSpringRailNode(int bucket, cBxReplayFrame* stream) : cFlexRail
 {
     stream->read((char*)&ASpring, 0xC);
     tSpringRailNode** nodes = &Nodes;
-    *nodes = new (str_SpringRailNodes, 0x20000000, 0) tSpringRailNodeInit[NumNodes];
+    *nodes = new ("SpringRailNodes", 0x20000000, 0) tSpringRailNodeInit[NumNodes];
     stream->read((char*)Nodes, NumNodes * 0x60);
     this->cSpringRailNode::updateMats();
     this->addSpaceHash();

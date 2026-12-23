@@ -51,7 +51,6 @@ cBENewPlayerInterfaceCtor* cBENewPlayerInterface_cBENewPlayerInterface(cBENewPla
 #endif
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_BENewPlayerInt[];
 
 //99.24%
 INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getThis__Fv);
@@ -67,7 +66,7 @@ void* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv
 void* cBENewPlayerInterface_getThis()
 {
     if (cBENewPlayerInterface_instance == 0) {
-        void* mem = cMemMan_alloc(0x10, str_BENewPlayerInt, 0, 0);
+        void* mem = cMemMan_alloc(0x10, "BENewPlayerInt", 0, 0);
 #if RETAIL_VTABLES
         cBENewPlayerInterface_instance = (cBENewPlayerInterface*)(cBENewPlayerInterface_cBENewPlayerInterface((cBENewPlayerInterfaceCtor*)mem));
 #else
@@ -944,7 +943,6 @@ extern "C" unsigned int strlen(const char* s);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
 extern "C" char* strcpy2(char* dst, unsigned short* src);
-extern char str_kT_MEMPlayerName[];
 
 
 
@@ -963,9 +961,9 @@ char* cBENewPlayerInterface::getPlayerName(int idx)
         cFELocale* db = SSXApp->FELocale;
 #if RETAIL_VTABLES
         sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
-        sprintf1(buf, vt[4].fn(vthis(db, vt[4]), GetHashValue32(str_kT_MEMPlayerName)), idx + 1);
+        sprintf1(buf, vt[4].fn(vthis(db, vt[4]), GetHashValue32("kT_MEMPlayerName")), idx + 1);
 #else
-        sprintf1(buf, db->getStringByHash(GetHashValue32(str_kT_MEMPlayerName)), idx + 1);
+        sprintf1(buf, db->getStringByHash(GetHashValue32("kT_MEMPlayerName")), idx + 1);
 #endif /* RETAIL_VTABLES */
         strcpy2(name, buf);
     }
@@ -1808,7 +1806,6 @@ short cBENewPlayerInterface::getDifficultyDifference(int flag)
 INCLUDE_ASM("be/beintplayer", cBEStatInterface_getThis);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_BECharInt[];
 extern sVEntry<void(void*)> cBEStatInterface_vtbl[];
 
 /**
@@ -1823,7 +1820,7 @@ extern "C" void* cBEStatInterface_getThis(void)
 {
     if (cBEStatInterface_instance == 0) {
 #if RETAIL_VTABLES
-        cBEStatInterface* mem = (cBEStatInterface*)cMemMan_alloc(0x10, str_BECharInt, 0, 0);
+        cBEStatInterface* mem = (cBEStatInterface*)cMemMan_alloc(0x10, "BECharInt", 0, 0);
         cBEStatInterface_instance = (cBEStatInterface*)(mem);
         sVEntry<void(void*)>* vt = cBEStatInterface_vtbl;
         short thisAdjust = vt[2].delta; // slot 2: discard, read before the vptr store
@@ -1832,7 +1829,7 @@ extern "C" void* cBEStatInterface_getThis(void)
         mem->bIsActive = 0;
         fn(vthis(mem, thisAdjust));
 #else
-        cBEStatInterface* mem = new (str_BECharInt, 0, 0) cBEStatInterface;
+        cBEStatInterface* mem = new ("BECharInt", 0, 0) cBEStatInterface;
         cBEStatInterface_instance = mem;
         mem->bIsActive = 0;
         mem->discard();

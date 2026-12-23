@@ -35,8 +35,6 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 extern "C" cStaticEmitter* cStaticEmitter_cStaticEmitter(void* p);
 extern "C" void cStaticEmitter_setupEmitter(cStaticEmitter* sys, t4Matrix* transform, tParticleData* particleData);
-extern char str_InstIds[];
-extern char str_Emitter[];
 extern t4Matrix t4mat_Identity;
 
 // PORT: array new bound to the tagged allocator
@@ -58,11 +56,11 @@ struct sMPRef {
 void cMultiParticle::setupMultiParticle()
 {
     sMPRef** slot = &(*(sMPRef**)&InstIds);
-    *slot = new (str_InstIds, 0x20000000, 0) sMPRef[MaxInst];
+    *slot = new ("InstIds", 0x20000000, 0) sMPRef[MaxInst];
 #if RETAIL_VTABLES
-    Emitter = cStaticEmitter_cStaticEmitter(cMemMan_alloc(400, str_Emitter, 0x20000000, 0));
+    Emitter = cStaticEmitter_cStaticEmitter(cMemMan_alloc(400, "Emitter", 0x20000000, 0));
 #else
-    Emitter = new (str_Emitter, 0x20000000, 0) cStaticEmitter;
+    Emitter = new ("Emitter", 0x20000000, 0) cStaticEmitter;
 #endif /* RETAIL_VTABLES */
     for (int i = 0; i < MaxInst; i++) {
         InstIds[i] = tResourceID::Invalid();
@@ -640,7 +638,6 @@ INCLUDE_ASM("object/multiparticle", cRailManNode_addRail);
 
 extern void* cRailManNode_ActiveNode;
 extern cRailManNode* cRailManNode_ActiveNode_mgr8B28 __asm__("cRailManNode_ActiveNode");
-extern char str_RailMan_b[];
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void cRailManNode_disableRail(cRailManNode* self, int idx);
 extern "C" void cRailManNode_enableRail(cRailManNode* self, int idx);
@@ -658,7 +655,7 @@ extern "C" void cRailManNode_enableRail(cRailManNode* self, int idx);
 extern "C" void cRailManNode_addRail(tResourceID key, int add)
 {
     if (cRailManNode_ActiveNode == 0) {
-        new (str_RailMan_b, 0x20000000, 0) cRailManNode(1);
+        new ("RailMan", 0x20000000, 0) cRailManNode(1);
     }
     tRailInfo kFree;
     int idx = cRailManNode::kNoSlot;
@@ -812,8 +809,6 @@ cAnimComboNode::cAnimComboNode(int bucket, tInstanceRecord* pInstance, const tMa
 //100%
 INCLUDE_ASM("object/multiparticle", cAnimComboNode_cAnimComboNode);
 #ifdef SKIP_ASM
-extern char str_ComboXform[];
-
 // Element type with an empty constructor; the array new leaves only its loop counters.
 struct sParticle_8DB0 {
     char data[0x40];
@@ -834,7 +829,7 @@ cAnimComboNode::cAnimComboNode(int bucket, cBxReplayFrame* stream) : cAnimObject
 {
     sParticle_8DB0** pp = (sParticle_8DB0**)(&ComboXform);
     stream->read((char*)static_cast<cAnimComboNodeState*>(this), sizeof(cAnimComboNodeState));
-    *pp = new (str_ComboXform, 0x20000000, 0) sParticle_8DB0[NumAnimMeshes];
+    *pp = new ("ComboXform", 0x20000000, 0) sParticle_8DB0[NumAnimMeshes];
     setComboXform();
 }
 #endif

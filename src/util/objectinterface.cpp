@@ -208,7 +208,6 @@ extern "C" int SSXStatsMan(void) {
 INCLUDE_ASM("util/objectinterface", cSSXStatsMan_construct);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_SSXStatsMan_b[];
 extern "C" void* cSSXStatsMan_cSSXStatsMan(void* p);
 
 /**
@@ -221,7 +220,7 @@ extern "C" void* cSSXStatsMan_cSSXStatsMan(void* p);
  */
 extern "C" void* cSSXStatsMan_construct(void)
 {
-    return cSSXStatsMan_cSSXStatsMan(cMemMan_alloc(1, str_SSXStatsMan_b, 0, 0));
+    return cSSXStatsMan_cSSXStatsMan(cMemMan_alloc(1, "SSXStatsMan", 0, 0));
 }
 #endif
 

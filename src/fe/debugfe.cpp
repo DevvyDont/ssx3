@@ -276,8 +276,6 @@ extern "C" void cGameComm_construct(int ch, int host);
 extern "C" void cVoipMan_connect(void* p, int ip);
 extern "C" void cVoipMan_turnVoiceOn(void* p);
 extern void* VoipMan;
-extern char str_10_10_53_35[] __attribute__((aligned(8)));
-extern char str_10_10_53_25[] __attribute__((aligned(8)));
 
 struct sNetCfg_D0A8 {
     int active;             // 0x0
@@ -312,9 +310,9 @@ extern "C" void connectDebugDirectLink(void)
     int info[4];
     cCommSystem_netConnLocalAddr(cCommSystem_mCommSystem, info);
     if (info[0] == 0x0A0A3519) {
-        __builtin_memcpy(addr, str_10_10_53_35, 12);
+        __builtin_memcpy(addr, "10.10.53.35", 12);
     } else {
-        __builtin_memcpy(addr, str_10_10_53_25, 12);
+        __builtin_memcpy(addr, "10.10.53.25", 12);
     }
     int ch;
     if (cBENetworkInterface_networkOpt_D0A8.host) {
@@ -597,7 +595,6 @@ void cDebugLobbyScreen::update()
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_handleLobbyEvent);
 #ifdef SKIP_ASM
-extern char str_A_West[];
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cBXString_operatorE(void* self, void* other);
 extern "C" void cMenuSys_pushMenu(void* menu, void* items);
@@ -709,7 +706,7 @@ void cDebugLobbyScreen::handleLobbyEvent(online_Event* ev)
         if (SSXApp->AutoLobby != 0) {
             int i;
             for (i = 0; i < LobbyMan_getnumrooms(LobbyMan_mLobbyMan); i++) {
-                if (strcmp(LobbyMan_getRoomNameAt(LobbyMan_mLobbyMan, i), str_A_West) == 0) {
+                if (strcmp(LobbyMan_getRoomNameAt(LobbyMan_mLobbyMan, i), "A.West") == 0) {
                     LobbyMan_joinRoomAt(LobbyMan_mLobbyMan, i, 0);
                     self->mState = wait_room_select;
                 }
@@ -837,7 +834,6 @@ void cDebugLobbyScreen::showLobbyError(int errorCode)
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_runStateMachine);
 #ifdef SKIP_ASM
 extern void* VoipMan;
-extern char str_cPreGameLoadScreen[];
 struct cAppMan;
 extern "C" void cMenuSys_pushMenu(void* menu, void* items);
 extern "C" int cMenuSys_isActive(void* menu);
@@ -1003,9 +999,9 @@ void cDebugLobbyScreen::runStateMachine()
                 cGameComm_construct(self->mGameChannel, LobbyMan_mLobbyMan->mIsHost);
 #if RETAIL_VTABLES
                 SSXApp->setNextModule(
-                    cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
+                    cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, "cPreGameLoadScreen", 0x100, 0)));
 #else
-                SSXApp->setNextModule(new (str_cPreGameLoadScreen, 0x100, 0) cPreGameLoadScreen);
+                SSXApp->setNextModule(new ("cPreGameLoadScreen", 0x100, 0) cPreGameLoadScreen);
 #endif /* RETAIL_VTABLES */
                 cCommSystem_netConnLocalAddr(cCommSystem_mCommSystem, info);
                 cVoipMan_connect(VoipMan, info[0]);
@@ -1032,7 +1028,6 @@ extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* iface, int a1, int a
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" int cCommSystem_openDSockChannel(void* comm, const char* addr, int port, int host);
 extern int cBENewRaceInterface_bIsBamLocation;
-extern char str_pct_d_pct_d_pct_d_pct_d[];
 
 struct sNetCfg_17DE70 {
     int active;
@@ -1084,7 +1079,7 @@ void cDebugLobbyScreen::startOnlineRace()
         ip = (unsigned int)LobbyMan_mLobbyMan->mHostAddr;
     }
     char buf[256];
-    sprintf(buf, str_pct_d_pct_d_pct_d_pct_d, ip >> 24, (ip >> 16) & 0xFF, (ip >> 8) & 0xFF, ip & 0xFF);
+    sprintf(buf, "%d.%d.%d.%d", ip >> 24, (ip >> 16) & 0xFF, (ip >> 8) & 0xFF, ip & 0xFF);
     mGameChannel = cCommSystem_openDSockChannel(cCommSystem_mCommSystem, buf, cBENetworkInterface_networkOpt_cfg.port, cBENetworkInterface_networkOpt_cfg.host);
     mState = 0x10;
 }
@@ -1452,16 +1447,8 @@ extern char str_Error_Authenticating_Account[];
 extern char str_Error_Entering_room[];
 extern char str_Error_Issueing_Challenge[];
 extern char str_Play_Game[];
-extern char str_Opponent[];
-extern char str_Host_Client[];
 extern char str_Host_Address[];
 extern char str_Client_Address[];
-extern char str_pct_d_pct_d_pct_d_pct_d[];
-extern char str_Game[];
-extern char D_004A12F8[];
-extern char D_004A1330[];
-extern char str_Seed[];
-extern char str_pct_d_b[];
 extern "C" void cFont_centertext(void* self, float x, float y, const char* str);
 extern "C" void cFont_righttext(void* self, const char* str, float x, float y);
 extern "C" void cFont_text(void* self, float x, float y, const char* str);
@@ -1492,7 +1479,7 @@ static inline cMenu* top17E5C8(cMenuSys* menuSys)
 // constants after it are loaded again instead of being shared.
 static inline void onOff17E5C8(void* font, int on, float x, float y)
 {
-    cFont_righttext(font, on ? D_004A12F8 : D_004A1330, x, y);
+    cFont_righttext(font, on ? "Host" : "Client", x, y);
 }
 
 static inline int isEq17E5C8(int a, int b) { return a == b; }
@@ -1640,25 +1627,25 @@ void cDebugLobbyScreen::draw()
         scale17E5C8(font, 0.7f);
         font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.6f);
         float y = 200.0f;
-        cFont_text(font, 110.0f, y, str_Game);
+        cFont_text(font, 110.0f, y, "Game:");
         cFont_righttext(font, LobbyMan_mLobbyMan->mMatch.mGameName.Str, 530.0f, y);
         y += 20.0f;
-        cFont_text(font, 110.0f, y, str_Opponent);
+        cFont_text(font, 110.0f, y, "Opponent:");
         cFont_righttext(font, LobbyMan_mLobbyMan->mOpponent.Str, 530.0f, y);
         y += 20.0f;
-        cFont_text(font, 110.0f, y, str_Host_Client);
+        cFont_text(font, 110.0f, y, "Host/Client:");
         onOff17E5C8(font, LobbyMan_mLobbyMan->mIsHost, 530.0f, y);
         y += 20.0f;
         cFont_text(font, 110.0f, y, str_Host_Address);
         unsigned int ip = (unsigned int)LobbyMan_mLobbyMan->mHostAddr;
-        cFont_righttextf(font, 530.0f, y, str_pct_d_pct_d_pct_d_pct_d, ip >> 24, (ip >> 16) & 0xFF, (ip >> 8) & 0xFF, ip & 0xFF);
+        cFont_righttextf(font, 530.0f, y, "%d.%d.%d.%d", ip >> 24, (ip >> 16) & 0xFF, (ip >> 8) & 0xFF, ip & 0xFF);
         y += 20.0f;
         cFont_text(font, 110.0f, y, str_Client_Address);
         unsigned int ip2 = (unsigned int)LobbyMan_mLobbyMan->mOppoAddr;
-        cFont_righttextf(font, 530.0f, y, str_pct_d_pct_d_pct_d_pct_d, ip2 >> 24, (ip2 >> 16) & 0xFF, (ip2 >> 8) & 0xFF, ip2 & 0xFF);
+        cFont_righttextf(font, 530.0f, y, "%d.%d.%d.%d", ip2 >> 24, (ip2 >> 16) & 0xFF, (ip2 >> 8) & 0xFF, ip2 & 0xFF);
         y += 20.0f;
-        cFont_text(font, 110.0f, y, str_Seed);
-        cFont_righttextf(font, 530.0f, y, str_pct_d_b, LobbyMan_mLobbyMan->mSeed);
+        cFont_text(font, 110.0f, y, "Seed:");
+        cFont_righttextf(font, 530.0f, y, "%d", LobbyMan_mLobbyMan->mSeed);
         break;
     }
     }
@@ -1671,7 +1658,8 @@ void cDebugLobbyScreen::draw()
         scale17E5C8(font, 0.8f);
         font->Color = tARGB(1.0f, 0.9f, 0.9f, 0.2f);
         unsigned int localAddr = ip;
-        cFont_centertextf(font, 320.0f, 420.0f, str_pct_d_pct_d_pct_d_pct_d, localAddr >> 24, (localAddr >> 16) & 0xFF, (localAddr >> 8) & 0xFF, localAddr & 0xFF);
+        cFont_centertextf(font, 320.0f, 420.0f, "%d.%d.%d.%d", localAddr >> 24, (localAddr >> 16) & 0xFF,
+                          (localAddr >> 8) & 0xFF, localAddr & 0xFF);
     }
 }
 #endif
@@ -1856,14 +1844,6 @@ cDebugFE::~cDebugFE()
 //100%
 INCLUDE_ASM("fe/debugfe", cDebugFE_load);
 #ifdef SKIP_ASM
-extern char str_DebugFont[];
-extern char str_data_fonts_debugfnt_sfn[];
-extern char str_data_textures_dot_ssh[];
-extern char str_data_fonts_menu_ssh[];
-extern char str_DebugMenu[];
-extern char str_LobbyMenu[];
-extern char str_part[];
-extern char str_menu[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* cMemMan_free(void* ptr);
 extern "C" int* FILE_loadz(const char* name, int flags);
@@ -1881,25 +1861,25 @@ void cDebugFE::load()
 {
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
     ps2GraphicsMan->InitTextures(0);
-    Font = new (str_DebugFont, 0, 0) cFont(str_data_fonts_debugfnt_sfn, 0);
+    Font = new ("DebugFont", 0, 0) cFont("data/fonts/debugfnt.sfn", 0);
     t2Vector sc(1.6f, 1.6f);
     // cFont keeps its t2Vectors (BaseScale, Scale) as float[2]: the same two floats.
     Font->BaseScale = sc;
     Font->Scale = Font->BaseScale;
     ParticleTID = -1;
-    SHAPEFILE* data = (SHAPEFILE*)FILE_loadz(str_data_textures_dot_ssh, 0x100);
+    SHAPEFILE* data = (SHAPEFILE*)FILE_loadz("data/textures/dot.ssh", 0x100);
     // ORIGINAL-PTR: a shape file's table holds each shape's byte offset from the start of the file (a file blob)
     if (data) {
         char* payload = (char*)data + data->tbl[0].offset;
         if (payload) {
             cPS2GraphicsMan* theGraphicsMan = cGraphicsMan_TheGraphicsMan;
-            ParticleTID = theGraphicsMan->AddTexture((const SHAPE*)payload, str_part, 0, 1, -1);
+            ParticleTID = theGraphicsMan->AddTexture((const SHAPE*)payload, "part", 0, 1, -1);
         }
         cMemMan_free(data);
     }
-    data = (SHAPEFILE*)FILE_load(str_data_fonts_menu_ssh, 0x100);
+    data = (SHAPEFILE*)FILE_load("data/fonts/menu.ssh", 0x100);
     cPS2GraphicsMan* graphicsMan = GrMan;
-    BoxTID = graphicsMan->AddTexture((const SHAPE*)((char*)data + data->tbl[0].offset), str_menu, 0, 1, -1);
+    BoxTID = graphicsMan->AddTexture((const SHAPE*)((char*)data + data->tbl[0].offset), "menu", 0, 1, -1);
     if (data) {
         cMemMan_free(data);
     }
@@ -1908,13 +1888,12 @@ void cDebugFE::load()
     }
 #if RETAIL_VTABLES
     ActiveScreen = Screens[0] =
-        (cDebugScreen*)cDebugMenuScreen_cDebugMenuScreen(cMemMan_alloc(35912, str_DebugMenu, 0, 0));
+        (cDebugScreen*)cDebugMenuScreen_cDebugMenuScreen(cMemMan_alloc(35912, "DebugMenu", 0, 0));
     Screens[1] =
-        (cDebugScreen*)cDebugLobbyScreen_cDebugLobbyScreen(
-            (cDebugLobbyScreen*)cMemMan_alloc(7192, str_LobbyMenu, 0, 0));
+        (cDebugScreen*)cDebugLobbyScreen_cDebugLobbyScreen((cDebugLobbyScreen*)cMemMan_alloc(7192, "LobbyMenu", 0, 0));
 #else
-    ActiveScreen = Screens[0] = new (str_DebugMenu, 0, 0) cDebugMenuScreen;
-    Screens[1] = new (str_LobbyMenu, 0, 0) cDebugLobbyScreen;
+    ActiveScreen = Screens[0] = new ("DebugMenu", 0, 0) cDebugMenuScreen;
+    Screens[1] = new ("LobbyMenu", 0, 0) cDebugLobbyScreen;
 #endif /* RETAIL_VTABLES */
     if (SSXApp->AutoLobby) {
         ActiveScreen = Screens[1];
@@ -3084,10 +3063,6 @@ INCLUDE_ASM("fe/debugfe", cScreenKeyboard_getKeyObjName);
 #ifdef SKIP_ASM
 struct sStr10 { char c[10]; };
 extern sStr10 str_keyboard;
-extern char str_arrLeft[];
-extern char str_arrRight[];
-extern char str_spc[];
-extern char str_end[];
 extern "C" char* strcat(char*, const char*);
 
 /**
@@ -3113,13 +3088,13 @@ void cScreenKeyboard::getKeyObjName(int keyIndex, char* dst)
         buf[1] = 0;
         strcat(dst, buf);
     } else if (keyIndex == kKeyLeft) {
-        strcat(dst, str_arrLeft);
+        strcat(dst, "arrLeft");
     } else if (keyIndex == kKeyRight) {
-        strcat(dst, str_arrRight);
+        strcat(dst, "arrRight");
     } else if (keyIndex == kKeySpace) {
-        strcat(dst, str_spc);
+        strcat(dst, "spc");
     } else if (keyIndex == kKeyEnd) {
-        strcat(dst, str_end);
+        strcat(dst, "end");
     }
 }
 #endif
@@ -3129,10 +3104,6 @@ INCLUDE_ASM("fe/debugfe", cScreenKeyboard_getCursorObjName);
 #ifdef SKIP_ASM
 struct sStr8 { char c[8]; };
 extern char str_cursor[];
-extern char str_arrLeft[];
-extern char str_arrRight[];
-extern char str_spc[];
-extern char str_end[];
 extern "C" char* strcat(char*, const char*);
 
 /**
@@ -3158,13 +3129,13 @@ void cScreenKeyboard::getCursorObjName(int keyIndex, char* dst)
         buf[1] = 0;
         strcat(dst, buf);
     } else if (keyIndex == kKeyLeft) {
-        strcat(dst, str_arrLeft);
+        strcat(dst, "arrLeft");
     } else if (keyIndex == kKeyRight) {
-        strcat(dst, str_arrRight);
+        strcat(dst, "arrRight");
     } else if (keyIndex == kKeySpace) {
-        strcat(dst, str_spc);
+        strcat(dst, "spc");
     } else if (keyIndex == kKeyEnd) {
-        strcat(dst, str_end);
+        strcat(dst, "end");
     }
 }
 #endif

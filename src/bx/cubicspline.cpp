@@ -9,7 +9,6 @@
 INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_initCommon);
 #ifdef SKIP_ASM
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_cCSICubicSpline[];
 
 /**
  * Prepares the spline for @p n points: frees any old data and allocates n - 1 segment records.
@@ -25,7 +24,7 @@ void cCubicSplineInterpolant::initCommon(int n)
         purge();
     }
     NumSplines = n - 1;
-    CubicSplines = (cCSICubicSpline*)operator_new_tag(NumSplines * sizeof(cCSICubicSpline), str_cCSICubicSpline, 0, 0);
+    CubicSplines = (cCSICubicSpline*)operator_new_tag(NumSplines * sizeof(cCSICubicSpline), "cCSICubicSpline", 0, 0);
     Initialized = 1;
     LoadingIndex = 0;
 }

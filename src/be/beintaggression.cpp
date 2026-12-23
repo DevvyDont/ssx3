@@ -14,7 +14,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 #endif /* !RETAIL_VTABLES */
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_BEAggressionInt[];
 extern void* cBEAggressionInterface_vtbl[16];
 
 
@@ -32,11 +31,11 @@ void* cBEAggressionInterface_getThis()
 {
     if (cBEAggressionInterface_instance == 0) {
 #if RETAIL_VTABLES
-        cBEAggressionInterface* mem = (cBEAggressionInterface*)cMemMan_alloc(0x10, str_BEAggressionInt, 0, 0);
+        cBEAggressionInterface* mem = (cBEAggressionInterface*)cMemMan_alloc(0x10, "BEAggressionInt", 0, 0);
         mem->bIsActive = 0;
         (*(void**)&VPTR_OF(cBEInterface, mem)) = cBEAggressionInterface_vtbl;
 #else
-        cBEAggressionInterface* mem = new (str_BEAggressionInt, 0, 0) cBEAggressionInterface;
+        cBEAggressionInterface* mem = new ("BEAggressionInt", 0, 0) cBEAggressionInterface;
         mem->bIsActive = 0;
 #endif /* RETAIL_VTABLES */
         cBEAggressionInterface_instance = (cBEAggressionInterface*)(mem);

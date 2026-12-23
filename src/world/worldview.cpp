@@ -1236,7 +1236,6 @@ float cChunkResolve::calcMaxLightDistance(tLightRecord* light, float divisor)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("world/worldview", cChunkResolve_construct);
 #ifdef SKIP_ASM
-extern char str_cPS2ChunkResolve[];
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
@@ -1248,7 +1247,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
  */
 extern "C" void* cChunkResolve_construct()
 {
-    return new (str_cPS2ChunkResolve, 0, 0) cPS2ChunkResolve;
+    return new ("cPS2ChunkResolve", 0, 0) cPS2ChunkResolve;
 }
 #endif
 
@@ -1321,8 +1320,6 @@ struct sBox_AE68 {
 // nash_Nash_findkey is declared again further down with the removal helper's types; bind this one by symbol.
 void nash_Nash_findkey_AE68(sHashKey_AE68* out, sBox_AE68* box) __asm__("nash_Nash_findkey");
 extern "C" void nash_Octant_addnode(sHashCell_AE68* cell, int type, void* node, sHashKey_AE68* key);
-extern char str_strm_tex[];
-extern char str_strm_lpg[];
 extern "C" void* getOcclusionMan();
 extern "C" void cOcclusionMan_addVisCurtain(void* self, void* obj);
 // PORT: the unit declares this later returning void*; bind this char* view by symbol.
@@ -1391,12 +1388,12 @@ void* cPS2ChunkResolve::resolve(int msg, unsigned int RID, char* obj)
         break;
     case kBxStreamData_Image: {
         cPS2GraphicsMan* w = cGraphicsMan_TheGraphicsMan;
-        w->AddTexture((const SHAPE*)obj, str_strm_tex, 0, 0, RID >> 8);
+        w->AddTexture((const SHAPE*)obj, "strm_tex", 0, 0, RID >> 8);
         break;
     }
     case kBxStreamData_LightPage: {
         cPS2GraphicsMan* w = cGraphicsMan_TheGraphicsMan;
-        w->AddTexture((const SHAPE*)obj, str_strm_lpg, 0, 0, (RID >> 8) + m_iNumImages);
+        w->AddTexture((const SHAPE*)obj, "strm_lpg", 0, 0, (RID >> 8) + m_iNumImages);
         break;
     }
     case kBxStreamData_Instance:

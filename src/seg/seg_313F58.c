@@ -1653,8 +1653,6 @@ find_fde (void *pc)
 //100%
 INCLUDE_ASM("seg/seg_313F58", extract_cie_info);
 #ifdef SKIP_ASM
-extern char str_empty_w[];
-extern char str_eh[];
 extern int strcmp_a(const char *, const char *) __asm__("strcmp");
 extern int strlen(char *);
 unsigned char *extract_cie_info_a(fde *f, struct cie_info *cieInfo) __asm__("extract_cie_info");
@@ -1676,13 +1674,13 @@ unsigned char *extract_cie_info_a(fde *f, struct cie_info *cieInfo) {
     unsigned char *cursor;
     unsigned augDataLength;
     cieInfo->augmentation = get_cie(f)->augmentation;
-    if (strcmp_a(cieInfo->augmentation, str_empty_w) == 0 || strcmp_a(cieInfo->augmentation, str_eh) == 0
+    if (strcmp_a(cieInfo->augmentation, "") == 0 || strcmp_a(cieInfo->augmentation, "eh") == 0
         || *cieInfo->augmentation == 'z') {
         /* ORIGINAL-PTR: gcc-2.95.3 gcc/frame.c extract_cie_info steps over the augmentation string as
            c->augmentation + strlen (c->augmentation) + 1. */
         augmentationEnd = cieInfo->augmentation + strlen(cieInfo->augmentation);
         cursor = (unsigned char *)augmentationEnd + 1;
-        if (strcmp_a(cieInfo->augmentation, str_eh) == 0) {
+        if (strcmp_a(cieInfo->augmentation, "eh") == 0) {
             cieInfo->eh_ptr = read_pointer(cursor);
             cursor += sizeof(void *);
         } else {

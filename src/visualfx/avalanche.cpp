@@ -831,7 +831,6 @@ INCLUDE_ASM("visualfx/avalanche", tActiveAvalanche_buildArray);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_ActiveNodeArray[];
 
 /**
  * Builds an array of pointers to the active avalanche's nodes, in list order.
@@ -846,7 +845,7 @@ void tActiveAvalanche::buildArray()
     for (node = m_activeNodeList; node != 0; node = node->m_next) {
         n++;
     }
-    m_activeNodeArray = (tActiveAvalancheNode**)operator_new_tag(n * 4, str_ActiveNodeArray, 0, 0);
+    m_activeNodeArray = (tActiveAvalancheNode**)operator_new_tag(n * 4, "ActiveNodeArray", 0, 0);
     int i = 0;
     for (node = m_activeNodeList; node != 0; node = node->m_next) {
         m_activeNodeArray[i++] = node;
@@ -910,7 +909,6 @@ struct sAvFloatDef_7EF8 {
 };
 
 extern sAvFloatDef_7EF8 tActiveAvalanche_update_data;
-extern char str_AnimObject_b[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cAnimObjectNode_cAnimObjectNode1(void* self, int a, int type, void* b, void* c);
 extern "C" bool tActiveAvalancheNode_update_7EF8(void* node, float t) __asm__("tActiveAvalancheNode_update");
@@ -963,7 +961,7 @@ void tActiveAvalanche::update()
                 new (&tActiveAvalanche_update_data) sAvFloatDef_7EF8();
                 tActiveAvalanche_update_initFlag = 1;
             }
-            cAnimObjectNode_cAnimObjectNode1(cMemMan_alloc(108, str_AnimObject_b, 0x20000000, 0), 1, 1,
+            cAnimObjectNode_cAnimObjectNode1(cMemMan_alloc(108, "AnimObject", 0x20000000, 0), 1, 1,
                     ((sAvData_7EF8*)m_avalanche)->events[m_nextCollision].obj, &tActiveAvalanche_update_data);
         }
         cSSXAudio_AvalancheGroundHit_7EF8(cAudioInterface_bxAudio(),
@@ -1022,9 +1020,6 @@ void tActiveAvalanche::end()
 //100%
 INCLUDE_ASM("visualfx/avalanche", cAvalanche_SaveData);
 #ifdef SKIP_ASM
-extern char str_xav[];
-extern char str_sav[];
-extern char str_gav[];
 extern "C" void cAvalanche_SaveData1(int, char*);
 
 /**
@@ -1035,9 +1030,9 @@ extern "C" void cAvalanche_SaveData1(int, char*);
  */
 extern "C" void cAvalanche_SaveData(void)
 {
-    cAvalanche_SaveData1(1, str_xav);
-    cAvalanche_SaveData1(1, str_sav);
-    cAvalanche_SaveData1(0, str_gav);
+    cAvalanche_SaveData1(1, "xav");
+    cAvalanche_SaveData1(1, "sav");
+    cAvalanche_SaveData1(0, "gav");
 }
 #endif
 
@@ -1048,7 +1043,6 @@ void cMemMan_free(void*);
 extern "C" void FILESYS_writesync(int handle, int offset, void* data, int size, int prio);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_buffer[];
 
 /**
  * Writes @p rows units of @p stride bytes to an open file, reversing the bytes of each unit unless @p direct is set.
@@ -1071,7 +1065,7 @@ extern "C" int cAvalanche_writeData(int direct, int handle, int offset, char* sr
     if (direct) {
         FILESYS_writesync(handle, offset, src, stride * rows, 100);
     } else {
-        char* buf = (char*)operator_new_tag(stride * rows, str_buffer, 0, 0);
+        char* buf = (char*)operator_new_tag(stride * rows, "buffer", 0, 0);
         char* dstCursor = buf;
         for (int i = 0; i < rows; i++) {
             char* end = src + stride;
@@ -1095,7 +1089,6 @@ INCLUDE_ASM("visualfx/avalanche", cAvalanche_SaveData1);
 #ifdef SKIP_ASM
 extern tAvalanche* cAvalanche_m_avalancheList;
 extern int cAvalanche_m_Save;
-extern char str_pct_s_pct_s_j[];
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -1127,7 +1120,7 @@ extern "C" void cAvalanche_SaveData1(int direct, char* name)
     int off = 0;
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
     char buf[0x100];
-    sprintf(buf, str_pct_s_pct_s_j, cBENewRaceInterface_getLocationFile(iface, cBENewRaceInterface_getLocationID(iface)), name);
+    sprintf(buf, "%s.%s", cBENewRaceInterface_getLocationFile(iface, cBENewRaceInterface_getLocationID(iface)), name);
     int fd;
     if (FILESYS_opensync(buf, 38, 100, &fd)) {
         tAvalanche* avalanche;
@@ -1190,7 +1183,6 @@ extern int cAvalanche_m_fileDataDeleteable;
 extern int cAvalanche_m_resolved;
 extern int cAvalanche_m_badCookie;
 extern int cAvalanche_m_Load;
-extern char str_sav[];
 extern "C" int FILESYS_readsync(int fd, int off, void* data, int size, int prio);
 extern "C" void cAvalanche_end(void);
 extern "C" void cAvalanche_resolveDataPointers(void);
@@ -1206,7 +1198,7 @@ extern "C" void cAvalanche_LoadData(void)
 {
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
     char buf[0x100];
-    sprintf(buf, str_pct_s_pct_s_j, cBENewRaceInterface_getLocationFile(iface, cBENewRaceInterface_getLocationID(iface)), str_sav);
+    sprintf(buf, "%s.%s", cBENewRaceInterface_getLocationFile(iface, cBENewRaceInterface_getLocationID(iface)), "sav");
     cAvalanche_m_resolved = 0;
     cAvalanche_m_badCookie = 1;
     int fd;
@@ -1560,8 +1552,6 @@ void cAvalanche::render()
 INCLUDE_ASM("visualfx/avalanche", cAvalanche_addAvalancheNode);
 #ifdef SKIP_ASM
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char str_Avalanche[];
-extern char str_AvalancheNode[];
 extern tAvalanche* cAvalanche_m_avalancheList;
 extern tAvalancheNode* cAvalanche_m_nodeList[];
 extern int cAvalanche_m_numNodes;
@@ -1592,7 +1582,7 @@ extern "C" void cAvalanche_addAvalancheNode(int id, tInstanceRecord* obj, float 
     while (avalanche != 0 && avalanche->m_id != id)
         avalanche = avalanche->m_next;
     if (avalanche == 0) {
-        avalanche = new (str_Avalanche, 0, 0) tAvalanche;
+        avalanche = new ("Avalanche", 0, 0) tAvalanche;
         // tAvalanche::init(id) (On Tour declares it; inlined). m_next is overwritten right after by the list link.
         avalanche->m_id = id;
         avalanche->m_next = 0;
@@ -1602,7 +1592,7 @@ extern "C" void cAvalanche_addAvalancheNode(int id, tInstanceRecord* obj, float 
         avalanche->m_next = cAvalanche_m_avalancheList;
         cAvalanche_m_avalancheList = avalanche;
     }
-    tAvalancheNode* n = new (str_AvalancheNode, 0, 0) tAvalancheNode;
+    tAvalancheNode* n = new ("AvalancheNode", 0, 0) tAvalancheNode;
     n->m_next = avalanche->m_nodeList;
     avalanche->m_nodeList = n;
     n->m_speed = nodeSpeed;

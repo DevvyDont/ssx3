@@ -39,7 +39,6 @@ INCLUDE_ASM("sound/ssxAudio", SSXAUDIO_Init);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" char* cSSXAudio_cSSXAudio(cSSXAudio* mem, int a1, int a2, int a3, int a4);
 void cMonitor_MONITOR_BeginMonitoring(void*);
-extern const char str_SSXAudioSystem[];
 
 /**
  * Creates the game's audio system (gSSXAudio) on first use, then calls cMonitor_MONITOR_BeginMonitoring (unknown) on its bank
@@ -53,9 +52,10 @@ extern "C" void SSXAUDIO_Init(int mode)
 {
     if (gSSXAudio == 0) {
 #if RETAIL_VTABLES
-        gSSXAudio = (cSSXAudio*)(cSSXAudio_cSSXAudio((cSSXAudio*)cMemMan_alloc(30592, str_SSXAudioSystem, 0x80000400, 0), 1, 0x1C, 3, mode));
+        gSSXAudio = (cSSXAudio*)(cSSXAudio_cSSXAudio((cSSXAudio*)cMemMan_alloc(30592, "SSXAudioSystem", 0x80000400, 0),
+                                                     1, 0x1C, 3, mode));
 #else
-        gSSXAudio = new (str_SSXAudioSystem, 0x80000400, 0) cSSXAudio(28, 3, mode);
+        gSSXAudio = new ("SSXAudioSystem", 0x80000400, 0) cSSXAudio(28, 3, mode);
 #endif /* RETAIL_VTABLES */
     }
     gSSXAudio->MONITOR_BeginMonitoring();
@@ -103,8 +103,6 @@ extern "C" void SPCH_Init(void* self);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(cSSXAudio* self, int a1, int a2);
 extern "C" void cSpeechSys_CreateInstance(void* self, int a, int b, char* name, int c, int d, int e);
 extern "C" void cSSXAudio_LoadLoadingScreenBank(void* self);
-extern char str_CircFIFOBuff[];
-extern char str_CHAR[];
 extern void* cSSXAudio_cMusicSys_vtbl[];
 extern void* cSSXAudio_vtbl[];
 extern void* cSSXAudio_cSpeechSys_vtbl[];
@@ -246,7 +244,7 @@ extern "C" char* cSSXAudio_cSSXAudio(cSSXAudio* self, int inchrg, int maxBanks, 
     self->mPlayHistory.ArraySize = 200;
     self->mPlayHistory.Head = 0;
     self->mPlayHistory.Tail = 0;
-    self->mPlayHistory.Array = (int*)operator_new__FUi(800, str_CircFIFOBuff, 0, 0);
+    self->mPlayHistory.Array = (int*)operator_new__FUi(800, "CircFIFOBuff", 0, 0);
     new (S_4C68 + 0x5990) sEmpty34_4C68[30];
     self->mLastPatchRID = 0xFFFFFFFF;
     self->mToneHandle = -1;
@@ -311,7 +309,7 @@ extern "C" char* cSSXAudio_cSSXAudio(cSSXAudio* self, int inchrg, int maxBanks, 
     cSSXAudio_ResetEventResult(self, 1);
     cSSXAudio_OpenSpeechLanguage(S_4C68, 0);
     SPCH_Init(A_4C68->m5560);
-    cSpeechSys_CreateInstance(A_4C68->m5560, 0, 0, str_CHAR, (int)self->GetCurrAppliedVolumePtr(4, 0), 1, -1);
+    cSpeechSys_CreateInstance(A_4C68->m5560, 0, 0, "CHAR", (int)self->GetCurrAppliedVolumePtr(4, 0), 1, -1);
     cSSXAudio_LoadLoadingScreenBank(self);
     return S_4C68;
 }
@@ -365,7 +363,7 @@ cSSXAudio::cSSXAudio(int maxBanks, int maxStreams, int audioMode)
     mPlayHistory.ArraySize = 200;
     mPlayHistory.Head = 0;
     mPlayHistory.Tail = 0;
-    mPlayHistory.Array = new (str_CircFIFOBuff, 0, 0) int[200];
+    mPlayHistory.Array = new ("CircFIFOBuff", 0, 0) int[200];
     mLastPatchRID = 0xFFFFFFFF;
     mToneHandle = -1;
     mInBigChallenge = 0;
@@ -429,7 +427,7 @@ cSSXAudio::cSSXAudio(int maxBanks, int maxStreams, int audioMode)
     OpenSpeechLanguage(0);
     cSpeechSys* speechSys = this;
     SPCH_Init(speechSys);
-    cSpeechSys_CreateInstance(speechSys, 0, 0, str_CHAR, (int)GetCurrAppliedVolumePtr(4, 0), 1, -1);
+    cSpeechSys_CreateInstance(speechSys, 0, 0, "CHAR", (int)GetCurrAppliedVolumePtr(4, 0), 1, -1);
     LoadLoadingScreenBank();
 }
 #endif /* RETAIL_VTABLES */
@@ -1031,13 +1029,6 @@ extern "C" void cMusicSys_SetSongTag(void* mon, int id);
 extern "C" void cSSXAudio_ResumeAudio(cSSXAudio* self);
 extern "C" void _$_10FileParser(void* self, int flags);
 extern char* str_H_H;
-extern char str_GLOBAL[];
-extern char str_FE[];
-extern char str_MAIN[];
-extern char str_pct_spct_spct_s_b[];
-extern char str_data_b[];
-extern char str_charsel[];
-extern char str_BASEPATH[];
 
 struct sIniParser5FB0 {
     int f0;
@@ -1069,21 +1060,21 @@ void cSSXAudio::FrontEndLoad()
     SetAudioUpdateState(FE_UPDATE);
     FileParser_FileParser_r(&parser, str_H_H, 0x100);
     parser.cur = parser.start;
-    if (FileParser_FindSection(&parser, str_GLOBAL)) {
+    if (FileParser_FindSection(&parser, "GLOBAL")) {
         while (FileParser_IsEOF(&parser) == 0) {
             FileParser_GetName(&parser);
-            FileParser_AssignString_r(&parser, str_BASEPATH, key);
+            FileParser_AssignString_r(&parser, "BASEPATH", key);
         }
     }
     parser.cur = parser.start;
-    if (FileParser_FindSection(&parser, str_FE)) {
+    if (FileParser_FindSection(&parser, "FE")) {
         strcpy(name, key);
         while (FileParser_IsEOF(&parser) == 0) {
             char* k = FileParser_GetName(&parser);
-            FileParser_AssignString_r(&parser, str_BASEPATH, name);
-            if (strcasecmp(k, str_MAIN) == 0) {
-                FileParser_AssignString_r(&parser, str_MAIN, val);
-                sprintf(msg, str_pct_spct_spct_s_b, str_data_b, name, val);
+            FileParser_AssignString_r(&parser, "BASEPATH", name);
+            if (strcasecmp(k, "MAIN") == 0) {
+                FileParser_AssignString_r(&parser, "MAIN", val);
+                sprintf(msg, "%s%s%s", "data/", name, val);
                 cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 0, msg, 0);
             }
         }
@@ -1093,9 +1084,9 @@ void cSSXAudio::FrontEndLoad()
 #if RETAIL_VTABLES
     sSaVt5FB0* vt = (sSaVt5FB0*)VPTR_AT(this, SSXAUDIO_MUSICSYS_VPTR);
     void* thisp = vthis(mon, vt[2]);
-    vt[2].fn(thisp, str_charsel, 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
+    vt[2].fn(thisp, "charsel", 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
 #else
-    mon->PlaySong(str_charsel, 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
+    mon->PlaySong("charsel", 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
 #endif /* RETAIL_VTABLES */
     cMusicSys_SetSongTag(mon, 301);
     mFrontEndMusicMode = 10;
@@ -1161,17 +1152,7 @@ extern "C" void cBankManager_BANK_AllocMem(void* p, int pool, int size, int a3, 
 extern "C" void cCrowdSys_Init(void* self, char* name, char* ext, int mode, int a4);
 extern "C" void cSSXAudio_LoadGruntBanks(void* self, int a1);
 extern char* str_H;
-// Default stream-group extension string (gcc inlines strcpy of the literal as an aligned block copy).
-extern char str_WORLD[] __attribute__((aligned(8)));
 extern char str_empty_j[];
-extern char str_BOARD[];
-extern char str_CROWD[];
-extern char str_AUX[];
-extern char str_TRICKY[];
-extern char str_LAND[];
-extern char str_SPUBOARD[];
-extern char str_MOUNTAIN[];
-extern char str_TRANSPORT[];
 
 /**
  * Sets up the in-game audio: the mountain sound levels and the world's sound banks from
@@ -1192,17 +1173,17 @@ void cSSXAudio::InGameLoad()
     char name[0x80];
     char val[0x60];
     char msg[0x70];
-    __builtin_memcpy(ext, str_WORLD, 6);
+    __builtin_memcpy(ext, "WORLD", 6);
     InitSoundLevels(eGameAudioState_Mountain);
     cAsyncSys_Init3((cAsyncSys*)static_cast<cBankManager*>(this), 0, 0);
     mUsedBank[0] = str_empty_j[0];
     mNextUsedBank = 0;
     FileParser_FileParser_r(&parser, str_H_H, 0x100);
     parser.cur = parser.start;
-    if (FileParser_FindSection(&parser, str_GLOBAL)) {
+    if (FileParser_FindSection(&parser, "GLOBAL")) {
         while (FileParser_IsEOF(&parser) == 0) {
-            if (strcasecmp(FileParser_GetName(&parser), str_BASEPATH) == 0) {
-                FileParser_AssignString_r(&parser, str_BASEPATH, key);
+            if (strcasecmp(FileParser_GetName(&parser), "BASEPATH") == 0) {
+                FileParser_AssignString_r(&parser, "BASEPATH", key);
             }
         }
     }
@@ -1214,42 +1195,42 @@ void cSSXAudio::InGameLoad()
             strcpy(mSwapBasePath, name);
             while (FileParser_IsEOF(&parser) == 0) {
                 char* k = FileParser_GetName(&parser);
-                FileParser_AssignString_r(&parser, str_BASEPATH, name);
-                if (strcasecmp(k, str_MAIN) == 0) {
-                    FileParser_AssignString_r(&parser, str_MAIN, val);
-                    sprintf(msg, str_pct_spct_spct_s_b, str_data_b, name, val);
+                FileParser_AssignString_r(&parser, "BASEPATH", name);
+                if (strcasecmp(k, "MAIN") == 0) {
+                    FileParser_AssignString_r(&parser, "MAIN", val);
+                    sprintf(msg, "%s%s%s", "data/", name, val);
                     cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 0, msg, 0);
-                } else if (strcasecmp(k, str_BOARD) == 0) {
-                    FileParser_AssignString_r(&parser, str_BOARD, val);
-                    sprintf(msg, str_pct_spct_spct_s_b, str_data_b, name, val);
+                } else if (strcasecmp(k, "BOARD") == 0) {
+                    FileParser_AssignString_r(&parser, "BOARD", val);
+                    sprintf(msg, "%s%s%s", "data/", name, val);
                     cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 1, msg, 0);
-                } else if (strcasecmp(k, str_SPUBOARD) == 0) {
-                    FileParser_AssignString_r(&parser, str_SPUBOARD, val);
-                    sprintf(msg, str_pct_spct_spct_s_b, str_data_b, name, val);
+                } else if (strcasecmp(k, "SPUBOARD") == 0) {
+                    FileParser_AssignString_r(&parser, "SPUBOARD", val);
+                    sprintf(msg, "%s%s%s", "data/", name, val);
                     cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 0x10, msg, 0);
-                } else if (strcasecmp(k, str_CROWD) == 0) {
-                    FileParser_AssignString_r(&parser, str_CROWD, val);
-                    sprintf(msg, str_pct_spct_spct_s_b, str_data_b, name, val);
+                } else if (strcasecmp(k, "CROWD") == 0) {
+                    FileParser_AssignString_r(&parser, "CROWD", val);
+                    sprintf(msg, "%s%s%s", "data/", name, val);
                     cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 5, msg, 0);
-                } else if (strcasecmp(k, str_AUX) == 0) {
-                    FileParser_AssignString_r(&parser, str_AUX, val);
-                    sprintf(msg, str_pct_spct_spct_s_b, str_data_b, name, val);
+                } else if (strcasecmp(k, "AUX") == 0) {
+                    FileParser_AssignString_r(&parser, "AUX", val);
+                    sprintf(msg, "%s%s%s", "data/", name, val);
                     cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 6, msg, 0);
-                } else if (strcasecmp(k, str_TRICKY) == 0) {
-                    FileParser_AssignString_r(&parser, str_TRICKY, val);
-                    sprintf(msg, str_pct_spct_spct_s_b, str_data_b, name, val);
+                } else if (strcasecmp(k, "TRICKY") == 0) {
+                    FileParser_AssignString_r(&parser, "TRICKY", val);
+                    sprintf(msg, "%s%s%s", "data/", name, val);
                     cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 7, msg, 0);
-                } else if (strcasecmp(k, str_MOUNTAIN) == 0) {
-                    FileParser_AssignString_r(&parser, str_MOUNTAIN, val);
-                    sprintf(msg, str_pct_spct_spct_s_b, str_data_b, name, val);
+                } else if (strcasecmp(k, "MOUNTAIN") == 0) {
+                    FileParser_AssignString_r(&parser, "MOUNTAIN", val);
+                    sprintf(msg, "%s%s%s", "data/", name, val);
                     cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 2, msg, 0);
-                } else if (strcasecmp(k, str_TRANSPORT) == 0) {
-                    FileParser_AssignString_r(&parser, str_TRANSPORT, val);
-                    sprintf(msg, str_pct_spct_spct_s_b, str_data_b, name, val);
+                } else if (strcasecmp(k, "TRANSPORT") == 0) {
+                    FileParser_AssignString_r(&parser, "TRANSPORT", val);
+                    sprintf(msg, "%s%s%s", "data/", name, val);
                     cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 4, msg, 0);
-                } else if (strcasecmp(k, str_LAND) == 0) {
-                    FileParser_AssignString_r(&parser, str_LAND, val);
-                    sprintf(msg, str_pct_spct_spct_s_b, str_data_b, name, val);
+                } else if (strcasecmp(k, "LAND") == 0) {
+                    FileParser_AssignString_r(&parser, "LAND", val);
+                    sprintf(msg, "%s%s%s", "data/", name, val);
                     cBankManager_BANK_SyncLoad(static_cast<cBankManager*>(this), 10, msg, 0);
                 }
             }
@@ -2423,16 +2404,6 @@ extern "C" int FileParser_IsEOF(void* self);
 extern "C" int FileParser_AssignInt(void* self, const char* key, int* out);
 extern "C" int strcasecmp(const char* a, const char* b);
 extern char* kpAudioMixFilename;
-extern char str_MUSIC[];
-extern char str_DJ[];
-extern char str_PA[];
-extern char str_CHARACTER[];
-extern char str_BOARD[];
-extern char str_COLLISION[];
-extern char str_AMBIENT[];
-extern char str_ARCADESFX[];
-extern char str_ARCADESPEECH[];
-extern char str_TIME_b[];
 
 struct sIniParser7FC8 {
     int f0;
@@ -2472,35 +2443,35 @@ void cSSXAudio::LoadMixes()
     while (mNumAudioMixes < 25 && FileParser_FindNextSection(&parser) != 0) {
         while (FileParser_IsEOF(&parser) == 0) {
             char* key = FileParser_GetName(&parser);
-            if (strcasecmp(key, str_MUSIC) == 0) {
-                FileParser_AssignInt(&parser, str_MUSIC, &val);
+            if (strcasecmp(key, "MUSIC") == 0) {
+                FileParser_AssignInt(&parser, "MUSIC", &val);
                 mAudioMixes[mNumAudioMixes].musicLevel = val;
-            } else if (strcasecmp(key, str_DJ) == 0) {
-                FileParser_AssignInt(&parser, str_DJ, &val);
+            } else if (strcasecmp(key, "DJ") == 0) {
+                FileParser_AssignInt(&parser, "DJ", &val);
                 mAudioMixes[mNumAudioMixes].djLevel = val;
-            } else if (strcasecmp(key, str_PA) == 0) {
-                FileParser_AssignInt(&parser, str_PA, &val);
+            } else if (strcasecmp(key, "PA") == 0) {
+                FileParser_AssignInt(&parser, "PA", &val);
                 mAudioMixes[mNumAudioMixes].paLevel = val;
-            } else if (strcasecmp(key, str_CHARACTER) == 0) {
-                FileParser_AssignInt(&parser, str_CHARACTER, &val);
+            } else if (strcasecmp(key, "CHARACTER") == 0) {
+                FileParser_AssignInt(&parser, "CHARACTER", &val);
                 mAudioMixes[mNumAudioMixes].characterLevel = val;
-            } else if (strcasecmp(key, str_BOARD) == 0) {
-                FileParser_AssignInt(&parser, str_BOARD, &val);
+            } else if (strcasecmp(key, "BOARD") == 0) {
+                FileParser_AssignInt(&parser, "BOARD", &val);
                 mAudioMixes[mNumAudioMixes].boardLevel = val;
-            } else if (strcasecmp(key, str_COLLISION) == 0) {
-                FileParser_AssignInt(&parser, str_COLLISION, &val);
+            } else if (strcasecmp(key, "COLLISION") == 0) {
+                FileParser_AssignInt(&parser, "COLLISION", &val);
                 mAudioMixes[mNumAudioMixes].collisionLevel = val;
-            } else if (strcasecmp(key, str_AMBIENT) == 0) {
-                FileParser_AssignInt(&parser, str_AMBIENT, &val);
+            } else if (strcasecmp(key, "AMBIENT") == 0) {
+                FileParser_AssignInt(&parser, "AMBIENT", &val);
                 mAudioMixes[mNumAudioMixes].ambientLevel = val;
-            } else if (strcasecmp(key, str_ARCADESFX) == 0) {
-                FileParser_AssignInt(&parser, str_ARCADESFX, &val);
+            } else if (strcasecmp(key, "ARCADESFX") == 0) {
+                FileParser_AssignInt(&parser, "ARCADESFX", &val);
                 mAudioMixes[mNumAudioMixes].arcadeSFXLevel = val;
-            } else if (strcasecmp(key, str_ARCADESPEECH) == 0) {
-                FileParser_AssignInt(&parser, str_ARCADESPEECH, &val);
+            } else if (strcasecmp(key, "ARCADESPEECH") == 0) {
+                FileParser_AssignInt(&parser, "ARCADESPEECH", &val);
                 mAudioMixes[mNumAudioMixes].arcadeSpeechLevel = val;
-            } else if (strcasecmp(key, str_TIME_b) == 0) {
-                FileParser_AssignInt(&parser, str_TIME_b, &val);
+            } else if (strcasecmp(key, "TIME") == 0) {
+                FileParser_AssignInt(&parser, "TIME", &val);
                 mAudioMixes[mNumAudioMixes].time = (float)val * 0.001f;
             }
         }
@@ -3280,7 +3251,6 @@ extern "C" void cMusicSys_ClearActiveSongs(void* self);
 extern "C" void cMusicSys_AddActiveSongByName(void* self, const char* name);
 void func_002B4060(void* self);
 extern char* str_x_H;
-extern char str_SONG[];
 
 /**
  * Selects a play list by name: loads its SONG entries into the music system and records its index.
@@ -3302,8 +3272,8 @@ void cSSXAudio::SelectPlayList(const char* name)
         FileParser_SkipSectionNames(parser);
         while (FileParser_IsEOF(parser) == 0) {
             char* key = FileParser_GetName(parser);
-            if (strcasecmp(str_SONG, key) == 0) {
-                FileParser_AssignString(parser, str_SONG, buf);
+            if (strcasecmp("SONG", key) == 0) {
+                FileParser_AssignString(parser, "SONG", buf);
                 cMusicSys_AddActiveSongByName((char*)static_cast<cMusicSys*>(this), buf);
             }
         }
@@ -3935,7 +3905,6 @@ INCLUDE_ASM("sound/ssxAudio", cAsyncSys_cAsyncSys);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern char cAsyncSys_vtbl[];
-extern char str_CircFIFOBuff[];
 extern void* gpAsyncSys;
 
 #if RETAIL_VTABLES
@@ -3956,19 +3925,19 @@ extern "C" void* cAsyncSys_cAsyncSys(cAsyncSys* self)
     self->mUserHandle.Head = 0;
     self->mUserHandle.Tail = 0;
     VPTR_OF(cAsyncSys, self) = (void**)cAsyncSys_vtbl;
-    self->mUserHandle.Array = (int*)operator_new_tag(0x18, str_CircFIFOBuff, 0, 0);
+    self->mUserHandle.Array = (int*)operator_new_tag(0x18, "CircFIFOBuff", 0, 0);
     self->mFilenameIndex.ArraySize = 6;
     self->mFilenameIndex.Head = 0;
     self->mFilenameIndex.Tail = 0;
-    self->mFilenameIndex.Array = (int*)operator_new_tag(0x18, str_CircFIFOBuff, 0, 0);
+    self->mFilenameIndex.Array = (int*)operator_new_tag(0x18, "CircFIFOBuff", 0, 0);
     self->mMemType.ArraySize = 6;
     self->mMemType.Head = 0;
     self->mMemType.Tail = 0;
-    self->mMemType.Array = (int*)operator_new_tag(0x18, str_CircFIFOBuff, 0, 0);
+    self->mMemType.Array = (int*)operator_new_tag(0x18, "CircFIFOBuff", 0, 0);
     self->mMainMemFlags.ArraySize = 6;
     self->mMainMemFlags.Head = 0;
     self->mMainMemFlags.Tail = 0;
-    self->mMainMemFlags.Array = (int*)operator_new_tag(0x18, str_CircFIFOBuff, 0, 0);
+    self->mMainMemFlags.Array = (int*)operator_new_tag(0x18, "CircFIFOBuff", 0, 0);
     self->mpBuffer = 0;
     self->mBufferSize = 0;
     gpAsyncSys = ((void*)self);
@@ -3988,19 +3957,19 @@ cAsyncSys::cAsyncSys()
     mFileIndex = 0;
     mUserHandle.Head = 0;
     mUserHandle.Tail = 0;
-    mUserHandle.Array = (int*)operator_new_tag(0x18, str_CircFIFOBuff, 0, 0);
+    mUserHandle.Array = (int*)operator_new_tag(0x18, "CircFIFOBuff", 0, 0);
     mFilenameIndex.ArraySize = 6;
     mFilenameIndex.Head = 0;
     mFilenameIndex.Tail = 0;
-    mFilenameIndex.Array = (int*)operator_new_tag(0x18, str_CircFIFOBuff, 0, 0);
+    mFilenameIndex.Array = (int*)operator_new_tag(0x18, "CircFIFOBuff", 0, 0);
     mMemType.ArraySize = 6;
     mMemType.Head = 0;
     mMemType.Tail = 0;
-    mMemType.Array = (int*)operator_new_tag(0x18, str_CircFIFOBuff, 0, 0);
+    mMemType.Array = (int*)operator_new_tag(0x18, "CircFIFOBuff", 0, 0);
     mMainMemFlags.ArraySize = 6;
     mMainMemFlags.Head = 0;
     mMainMemFlags.Tail = 0;
-    mMainMemFlags.Array = (int*)operator_new_tag(0x18, str_CircFIFOBuff, 0, 0);
+    mMainMemFlags.Array = (int*)operator_new_tag(0x18, "CircFIFOBuff", 0, 0);
     mpBuffer = 0;
     mBufferSize = 0;
     gpAsyncSys = this;

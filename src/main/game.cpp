@@ -1239,7 +1239,6 @@ extern int cSectionMan_mStreamBandWidthRates[];
 extern float cWorldCache_m_SectionLoadPriority[];
 extern char str_data_worlds_b[];
 extern char str_data_worlds_c[];
-extern char str_pct_spct_s_b[];
 
 static inline cWorldView* gameWorldView_22D8D8(void* self)
 {
@@ -1346,7 +1345,7 @@ void cSectionMan::update()
         for (; n != 0; n = cSectionMan_getNextActiveEvent(this, n)) {
             int idx = *n;
             int section = cSectionMan_mSectionMap[idx].iWorldSectionID;
-            sprintf(buf, str_pct_spct_s_b, fmt, cBENewRaceInterface_getSectionFile(iface, idx));
+            sprintf(buf, "%s%s", fmt, cBENewRaceInterface_getSectionFile(iface, idx));
             int* state = &cSectionMan_mSectionMap[idx].State;
             if (*state == kSectionMap_LoadQueue) {
                 if (cWorldView_loadSection(gameWorldView_22D8D8(this), section,

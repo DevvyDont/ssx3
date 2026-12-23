@@ -41,8 +41,6 @@ INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_cScriptCam
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 // PORT: operator_new__FUi takes (size, tag, flags, align) here.
 void* operator_new_K2(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_ScriptObjCamArray[];
-extern char str_ScriptObjCam[];
 
 /**
  * Constructs the script camera controller with its two ScriptObjCam objects.
@@ -57,9 +55,9 @@ cScriptCameraController::cScriptCameraController(int viewIndex, cCamera* camera)
 {
     int i;
     Type = 3;
-    ScriptObj = (cScriptObjCamera**)((void**)operator_new_K2(8, str_ScriptObjCamArray, 0, 0));
+    ScriptObj = (cScriptObjCamera**)((void**)operator_new_K2(8, "ScriptObjCamArray", 0, 0));
     for (i = 0; i < 2; i++) {
-        ScriptObj[i] = new (str_ScriptObjCam, 0, 0) cScriptObjCamera(viewIndex);
+        ScriptObj[i] = new ("ScriptObjCam", 0, 0) cScriptObjCamera(viewIndex);
         ScriptObj[i]->InitScriptObject();
     }
     IsActive = 0;
@@ -98,10 +96,6 @@ extern "C" cScriptAlgorithm* cScriptPointAlgorithm_cScriptPointAlgorithm(cScript
 extern "C" cScriptAlgorithm* cScriptTargetAlgorithm_cScriptTargetAlgorithm(cScriptTargetAlgorithm* self);
 extern "C" cScriptAlgorithm* cScriptRelativeAlgorithm_cScriptRelativeAlgorithm(cScriptRelativeAlgorithm* self);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern char str_Manual_Script_Camera_Algo[];
-extern char str_Target_Script_Camera_Algo[];
-extern char str_Subject_Script_Camera_Algo[];
-extern char str_Algorithmic_Script_Camera_Algo[];
 
 /**
  * Creates the camera algorithm for a script camera object and adds it to the controller.
@@ -119,30 +113,34 @@ void cScriptCameraController::addCamera(cScriptObjCamera* cam)
     {
     case kScriptCam_Manual:
 #if RETAIL_VTABLES
-        ctl = cScriptManualAlgorithm_cScriptManualAlgorithm((cScriptManualAlgorithm*)cMemMan_alloc(176, str_Manual_Script_Camera_Algo, 0x20000000, 0));
+        ctl = cScriptManualAlgorithm_cScriptManualAlgorithm(
+                (cScriptManualAlgorithm*)cMemMan_alloc(176, "Manual Script Camera Algo", 0x20000000, 0));
 #else
-        ctl = new (str_Manual_Script_Camera_Algo, 0x20000000, 0) cScriptManualAlgorithm;
+        ctl = new ("Manual Script Camera Algo", 0x20000000, 0) cScriptManualAlgorithm;
 #endif /* RETAIL_VTABLES */
         break;
     case kScriptCam_Target:
 #if RETAIL_VTABLES
-        ctl = cScriptPointAlgorithm_cScriptPointAlgorithm((cScriptPointAlgorithm*)cMemMan_alloc(176, str_Target_Script_Camera_Algo, 0x20000000, 0));
+        ctl = cScriptPointAlgorithm_cScriptPointAlgorithm(
+                (cScriptPointAlgorithm*)cMemMan_alloc(176, "Target Script Camera Algo", 0x20000000, 0));
 #else
-        ctl = new (str_Target_Script_Camera_Algo, 0x20000000, 0) cScriptPointAlgorithm;
+        ctl = new ("Target Script Camera Algo", 0x20000000, 0) cScriptPointAlgorithm;
 #endif /* RETAIL_VTABLES */
         break;
     case kScriptCam_Subject:
 #if RETAIL_VTABLES
-        ctl = cScriptTargetAlgorithm_cScriptTargetAlgorithm((cScriptTargetAlgorithm*)cMemMan_alloc(160, str_Subject_Script_Camera_Algo, 0x20000000, 0));
+        ctl = cScriptTargetAlgorithm_cScriptTargetAlgorithm(
+                (cScriptTargetAlgorithm*)cMemMan_alloc(160, "Subject Script Camera Algo", 0x20000000, 0));
 #else
-        ctl = new (str_Subject_Script_Camera_Algo, 0x20000000, 0) cScriptTargetAlgorithm;
+        ctl = new ("Subject Script Camera Algo", 0x20000000, 0) cScriptTargetAlgorithm;
 #endif /* RETAIL_VTABLES */
         break;
     case kScriptCam_Algorithmic:
 #if RETAIL_VTABLES
-        ctl = cScriptRelativeAlgorithm_cScriptRelativeAlgorithm((cScriptRelativeAlgorithm*)cMemMan_alloc(160, str_Algorithmic_Script_Camera_Algo, 0x20000000, 0));
+        ctl = cScriptRelativeAlgorithm_cScriptRelativeAlgorithm(
+                (cScriptRelativeAlgorithm*)cMemMan_alloc(160, "Algorithmic Script Camera Algo", 0x20000000, 0));
 #else
-        ctl = new (str_Algorithmic_Script_Camera_Algo, 0x20000000, 0) cScriptRelativeAlgorithm;
+        ctl = new ("Algorithmic Script Camera Algo", 0x20000000, 0) cScriptRelativeAlgorithm;
 #endif /* RETAIL_VTABLES */
         break;
     default:

@@ -19,8 +19,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 INCLUDE_ASM("world/worldcache", cWorldBlockAllocator_init);
 #ifdef SKIP_ASM
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_WORLD_BLOCK_ARRAY[];
-extern char str_WORLD_MEMBLOCK[];
 
 /**
  * Sets up a world block allocator with a fixed number of equal-sized memory blocks.
@@ -37,14 +35,14 @@ void cWorldBlockAllocator::init(int count, int blockSize)
     m_uiBlockSize = blockSize;
     m_uiTotalBlocks = count;
     m_uiNumFreeBlocks = count;
-    m_pBlockArray = new (str_WORLD_BLOCK_ARRAY, 0x20000000, 0) tWorldMemBlock[count];
+    m_pBlockArray = new ("WORLD BLOCK ARRAY", 0x20000000, 0) tWorldMemBlock[count];
     unsigned int i;
     for (i = 0; i < m_uiTotalBlocks; i++) {
         m_pBlockArray[i].bActive = 0;
         m_pBlockArray[i].iBaseSize = m_uiBlockSize;
         m_pBlockArray[i].iOffset = 0;
         m_pBlockArray[i].iPad = 0;
-        m_pBlockArray[i].pBaseMem = new (str_WORLD_MEMBLOCK, 0x25000000, 0) char[m_uiBlockSize];
+        m_pBlockArray[i].pBaseMem = new ("WORLD MEMBLOCK", 0x25000000, 0) char[m_uiBlockSize];
         m_pBlockArray[i].pNext = (i < m_uiTotalBlocks - 1) ? &m_pBlockArray[i + 1] : 0;
     }
     m_pFreeBlocks = m_pBlockArray;
@@ -300,7 +298,6 @@ INCLUDE_ASM("world/worldcache", cWorldMemoryMan_activateSectionMem);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* cSectionBlockAllocator_cSectionBlockAllocator(void* self, int section, int index)
     __asm__("cSectionBlockAllocator_cSectionBlockAllocator__FPvii");
-extern char str_Section_Allocator[];
 
 /**
  * Gives a world section its own "Section Allocator" drawing from one of the three block allocators.
@@ -316,10 +313,10 @@ void cWorldMemoryMan::activateSectionMem(int index, int section)
     void** mem = (void**)&m_pSectionAllocator;
     void** slot = &mem[index];
 #if RETAIL_VTABLES
-    *slot = cSectionBlockAllocator_cSectionBlockAllocator(cMemMan_alloc(20, str_Section_Allocator, 0x20000000, 0),
+    *slot = cSectionBlockAllocator_cSectionBlockAllocator(cMemMan_alloc(20, "Section Allocator", 0x20000000, 0),
                           (int)&m_BlockAllocator[section], index);
 #else
-    *slot = new (str_Section_Allocator, 0x20000000, 0) cSectionBlockAllocator(&m_BlockAllocator[section], index);
+    *slot = new ("Section Allocator", 0x20000000, 0) cSectionBlockAllocator(&m_BlockAllocator[section], index);
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -348,7 +345,6 @@ INCLUDE_ASM("world/worldcache", __9cHullPagePUs);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_cHullPage_Entries[];
 
 /**
  * Constructs a hull page for a BSP hull's data, with an empty entry table sized by the hull's first word
@@ -362,7 +358,7 @@ cHullPage::cHullPage(unsigned short* data)
     unsigned short n = *data;
     m_uiCurrentPageEntry = 0;
     m_uiNumPageEntry = (unsigned int)n;
-    m_pPageEntries = (tPageEntry*)operator_new_tag(n * 4, str_cHullPage_Entries, 0x20000000, 0);
+    m_pPageEntries = (tPageEntry*)operator_new_tag(n * 4, "cHullPage Entries", 0x20000000, 0);
 }
 #endif
 
@@ -390,7 +386,6 @@ INCLUDE_ASM("world/worldcache", __16cWorldCacheTablePv);
 #ifdef SKIP_ASM
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void* memset(void* dst, int c, int n);
-extern char str_WorldCacheTableMem[];
 
 struct sWCTEntry {
     int* ptr;
@@ -422,7 +417,7 @@ cWorldCacheTable::cWorldCacheTable(void* data)
         self->entries[i].count = n;
         total += n;
     }
-    self->pool = new (str_WorldCacheTableMem, 0, 0) int[total];
+    self->pool = new ("WorldCacheTableMem", 0, 0) int[total];
     memset(self->pool, 0, total * 4);
     int off = 0;
     int* pool = self->pool;
@@ -563,11 +558,6 @@ extern "C" void* FILE_load(const char* name, int flags);
 extern "C" void* cChunkResolve_construct(void);
 extern "C" int cStreamMan_init(void* self, const char* name, void* owner);
 extern "C" void cWorldCache_initPageMap(cWorldCache* self);
-extern char str_WORLD_MEMMAN[];
-extern char str_SharedTable[];
-extern char str_SectionTables[];
-extern char str_bar_e[];
-extern char str_sdb[];
 
 
 
@@ -582,13 +572,13 @@ extern char str_sdb[];
  */
 int cWorldCache::init(const char* name, Nash* pNash)
 {
-    m_pWorldMemMan = new (str_WORLD_MEMMAN, 0, 0) cWorldMemoryMan;
-    *(void**)this = FILE_load((str_bar_e + cBXString(name) + str_sdb).Str, 0x2000000);
+    m_pWorldMemMan = new ("WORLD MEMMAN", 0, 0) cWorldMemoryMan;
+    *(void**)this = FILE_load(("|" + cBXString(name) + ".sdb").Str, 0x2000000);
     tStreamDataHeader* hdr = mp_DataHeader;
     hdr->m_pSection = (struct tBxSection*)&hdr[1]; // the section records follow the 0x50-byte header
-    m_pSharedCacheTable = new (str_SharedTable, 0, 0) cWorldCacheTable(&mp_DataHeader->m_iTable[0]);
+    m_pSharedCacheTable = new ("SharedTable", 0, 0) cWorldCacheTable(&mp_DataHeader->m_iTable[0]);
     m_pSectionCacheTable = (cWorldCacheTable**)((void**)operator_new_tag((int)mp_DataHeader->m_uiNumSections * 4,
-            str_SectionTables, 0, 0));
+            "SectionTables", 0, 0));
     for (unsigned int i = 0; i < mp_DataHeader->m_uiNumSections; i++)
         m_pSectionCacheTable[i] = 0;
     cChunkResolve* resolver = (cChunkResolve*)cChunkResolve_construct();
@@ -607,7 +597,6 @@ int cWorldCache::init(const char* name, Nash* pNash)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("world/worldcache", cWorldCache_activateSectionMem);
 #ifdef SKIP_ASM
-extern char str_SectionTable[];
 extern "C" void* __16cWorldCacheTablePv(cWorldCacheTable* self, void* data);
 
 // cWorldCacheTable built by a new-expression: its constructor and cMemMan_alloc as the operator new.
@@ -626,7 +615,7 @@ struct cWorldCacheTableNew : cWorldCacheTable {
 void cWorldCache::activateSectionMem(int i, int section)
 {
     m_pWorldMemMan->activateSectionMem(i, section);
-    m_pSectionCacheTable[i] = new (str_SectionTable, 0, 0)
+    m_pSectionCacheTable[i] = new ("SectionTable", 0, 0)
         cWorldCacheTableNew(&mp_DataHeader->m_pSection[i].m_iTable[0]);
 }
 #endif
@@ -897,7 +886,6 @@ extern "C" void* __9cHullPagePUs(cHullPage* self, unsigned short* data);
 extern "C" void* cWorldView_getHull(void* self, int i);
 extern "C" void cStreamMan_addStreamRequest(cStreamMan* self, int i, int a, int b);
 extern "C" void cWorldCache_purgePage(cWorldCache* self, int i);
-extern char str_cHullPage[];
 
 // PORT: g++ 2.95 new-expression; the ctor and the tagged allocator are bound to their symbols by asm label.
 struct cHullPageNew : cHullPage {
@@ -968,7 +956,7 @@ void cWorldCache::updatePages()
     if (m_StreamMan.m_bActive != 0)
         return;
     tBxBSPHull* hull = (tBxBSPHull*)cWorldView_getHull(&m_WorldView, best);
-    m_HullPages[best].mp_Page = new (str_cHullPage, 0x20000000, 0) cHullPageNew(hull);
+    m_HullPages[best].mp_Page = new ("cHullPage", 0x20000000, 0) cHullPageNew(hull);
     cStreamMan_addStreamRequest(mgr, best, hull->m_uiNumChunk, hull->m_iStreamOffset);
     m_HullPages[best].m_State = kHullPage_Loading;
 }
@@ -1068,13 +1056,11 @@ struct sWCPool_7878;
 extern "C" char* cSectionBlockAllocator_allocate(cSectionBlockAllocator* self, int size, unsigned int flags);
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
 void* operator_new_bx(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char D_00494D40[];
-extern char str_BxStream_AIPATH[];
 
 static inline void* bxAlloc_8AA8(cWorldMemoryMan* mem, int bank, int size, unsigned int flags)
 {
     if (bank == cWorldCache::kSharedBank)
-        return operator_new_bx(size, D_00494D40, flags, 0);
+        return operator_new_bx(size, "BxStream SHAREDMEM", flags, 0);
     return mem->m_pSectionAllocator[bank]->allocate(size, flags);
 }
 
@@ -1145,7 +1131,7 @@ void* cWorldCache::addBxStreamDataTest(int slot, int type, unsigned int key, int
         data = bxAlloc_8AA8(m_pWorldMemMan, bank, size, 0x22000000);
         break;
     case kBxStreamData_AIPath:
-        data = operator_new_bx(size, str_BxStream_AIPATH, 0, 0);
+        data = operator_new_bx(size, "BxStream AIPATH", 0, 0);
         break;
     default:
         data = bxAlloc_8AA8(m_pWorldMemMan, bank, size, 0);
@@ -1428,11 +1414,6 @@ extern "C" int strncmp(const char* a, const char* b, int n);
 extern "C" void cWorldView_recursiveFlushPages(cWorldView* self, tBxBSPNode* node);
 extern "C" void cWorldView_recursiveIsEmptyPages(cWorldView* self, tBxBSPNode* node, int* ok);
 extern "C" void flushWorldLightCache();
-extern char str_ASKY[];
-extern char str_BSKY[];
-extern char str_CSKY[];
-extern char str_DSKY[];
-extern char str_ESKY[];
 
 /**
  * Advances each world section's load state and refreshes the two stream focuses.
@@ -1453,11 +1434,11 @@ void cWorldView::update()
         case kSection_Empty:
             break;
         case kSection_LoadQueue:
-            if (strncmp(mp_Section[i].m_sSectionName, str_ASKY, 4) == 0
-                || strncmp(mp_Section[i].m_sSectionName, str_BSKY, 4) == 0
-                || strncmp(mp_Section[i].m_sSectionName, str_CSKY, 4) == 0
-                || strncmp(mp_Section[i].m_sSectionName, str_DSKY, 4) == 0
-                || strncmp(mp_Section[i].m_sSectionName, str_ESKY, 4) == 0)
+            if (strncmp(mp_Section[i].m_sSectionName, "ASKY", 4) == 0
+                || strncmp(mp_Section[i].m_sSectionName, "BSKY", 4) == 0
+                || strncmp(mp_Section[i].m_sSectionName, "CSKY", 4) == 0
+                || strncmp(mp_Section[i].m_sSectionName, "DSKY", 4) == 0
+                || strncmp(mp_Section[i].m_sSectionName, "ESKY", 4) == 0)
                 mp_WorldCache->activateSectionMem(i, 0);
             else
                 mp_WorldCache->activateSectionMem(i, 2);

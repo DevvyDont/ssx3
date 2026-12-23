@@ -27,7 +27,6 @@
 INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_28lodge[];
 extern int gLodgeOptionUnlocked[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -49,7 +48,7 @@ extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
 void cFEStateLodge::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_28lodge), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("28lodge"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -73,19 +72,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" int cBENewPlayerInterface_getLastHub(void* iface, int a1);
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern char str_option_0[];
-extern char str_option_1[];
-extern char str_option_2[];
-extern char str_option_3[];
-extern char str_option_4[];
-extern char str_option_5[];
-extern char str_option_5b[];
-extern char str_option_6[];
-extern char str_option_7[];
-extern char str_title_lodge[];
-extern char str_kT_TITLELodgePeak1[];
-extern char str_kT_TITLELodgePeak2[];
-extern char str_kT_TITLELodgePeak3[];
 
 
 /**
@@ -100,39 +86,39 @@ extern char str_kT_TITLELodgePeak3[];
 void cFEStateLodge::onWidgetCreate(cUIThing* w)
 {
     int hashName = w->mHashName;
-    if (hashName == GetHashValue32(str_option_0)) {
+    if (hashName == GetHashValue32("option_0")) {
         w->mMiscData = 0;
-    } else if (hashName == GetHashValue32(str_option_1)) {
+    } else if (hashName == GetHashValue32("option_1")) {
         w->mMiscData = 1;
-    } else if (hashName == GetHashValue32(str_option_2)) {
+    } else if (hashName == GetHashValue32("option_2")) {
         w->mMiscData = 2;
-    } else if (hashName == GetHashValue32(str_option_3)) {
+    } else if (hashName == GetHashValue32("option_3")) {
         w->mMiscData = 3;
-    } else if (hashName == GetHashValue32(str_option_4)) {
+    } else if (hashName == GetHashValue32("option_4")) {
         w->mMiscData = 4;
-    } else if (hashName == GetHashValue32(str_option_5)) {
+    } else if (hashName == GetHashValue32("option_5")) {
         w->mMiscData = 5;
-    } else if (hashName == GetHashValue32(str_option_5b)) {
+    } else if (hashName == GetHashValue32("option_5b")) {
         w->mMiscData = 8;
-    } else if (hashName == GetHashValue32(str_option_6)) {
+    } else if (hashName == GetHashValue32("option_6")) {
         w->mMiscData = 6;
-    } else if (hashName == GetHashValue32(str_option_7)) {
+    } else if (hashName == GetHashValue32("option_7")) {
         w->mMiscData = 7;
         w->setStatic(1);
         w->setVisible(0);
-    } else if (hashName == GetHashValue32(str_title_lodge)) {
+    } else if (hashName == GetHashValue32("title_lodge")) {
         int lvl = cBENewPlayerInterface_getLastHub(cBE_getInterface_Fv(cBE_getBE(), 1), 0);
         if (lvl >= 17) {
             if (lvl < 19) {
-                cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_TITLELodgePeak1));
+                cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_TITLELodgePeak1"));
                 return;
             }
             if (lvl < 21) {
-                cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_TITLELodgePeak2));
+                cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_TITLELodgePeak2"));
                 return;
             }
         }
-        cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_TITLELodgePeak3));
+        cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_TITLELodgePeak3"));
     }
     PC_HOOK(ctm_lodge_item, this, w);
 }
@@ -152,11 +138,6 @@ extern "C" void cUIStateStack_push(void* list, void* item);
 struct cUIScreen;
 int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern int gLodgeOptionUnlocked[];
-extern char str_kT_CMNSaveProgress[];
-extern char str_cFEPopupConfirm_b[];
-extern char str_kT_OVRCMNQuitTitlePrompt[];
-extern char str_cFEStateProfileLoad_b[];
-extern char str_TransitionOut_b[];
 
 
 
@@ -192,11 +173,11 @@ void cFEStateLodge::onWidgetEvent(cUIThing* w, unsigned int event)
         cFELocale* mgr = SSXApp->FELocale;
 #if RETAIL_VTABLES
         sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, mgr);
-        unsigned short* text = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32(str_kT_CMNSaveProgress));
+        unsigned short* text = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32("kT_CMNSaveProgress"));
 #else
-        unsigned short* text = mgr->getStringByHash(GetHashValue32(str_kT_CMNSaveProgress));
+        unsigned short* text = mgr->getStringByHash(GetHashValue32("kT_CMNSaveProgress"));
 #endif /* RETAIL_VTABLES */
-        void* mem = cMemMan_alloc(3068, str_cFEPopupConfirm_b, 0x100, 0);
+        void* mem = cMemMan_alloc(3068, "cFEPopupConfirm", 0x100, 0);
 #if RETAIL_VTABLES
         void* newState = cFEPopupConfirm_cFEPopupConfirm(mem, mpEngine, ((char*)this), text, 0, 0, 0, 0, 0);
 #else
@@ -211,11 +192,11 @@ void cFEStateLodge::onWidgetEvent(cUIThing* w, unsigned int event)
         cFELocale* mgr = SSXApp->FELocale;
 #if RETAIL_VTABLES
         sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, mgr);
-        unsigned short* text = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32(str_kT_OVRCMNQuitTitlePrompt));
+        unsigned short* text = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32("kT_OVRCMNQuitTitlePrompt"));
 #else
-        unsigned short* text = mgr->getStringByHash(GetHashValue32(str_kT_OVRCMNQuitTitlePrompt));
+        unsigned short* text = mgr->getStringByHash(GetHashValue32("kT_OVRCMNQuitTitlePrompt"));
 #endif /* RETAIL_VTABLES */
-        void* mem = cMemMan_alloc(3068, str_cFEPopupConfirm_b, 0x100, 0);
+        void* mem = cMemMan_alloc(3068, "cFEPopupConfirm", 0x100, 0);
 #if RETAIL_VTABLES
         void* newState = cFEPopupConfirm_cFEPopupConfirm(mem, mpEngine, ((char*)this), text, 0, 0, 0, 0, 0);
 #else
@@ -227,7 +208,7 @@ void cFEStateLodge::onWidgetEvent(cUIThing* w, unsigned int event)
     }
     if (k == 8) {
         ((cFECustom*)mpEngine->mpCustom)->mProfileLaunchScreen = 39;
-        void* mem = cMemMan_alloc(640, str_cFEStateProfileLoad_b, 0, 0);
+        void* mem = cMemMan_alloc(640, "cFEStateProfileLoad", 0, 0);
 #if RETAIL_VTABLES
         void* newState = cFEStateProfileLoad_cFEStateProfileLoad(mem, mpEngine, 3, 1 << mCurrentCtrl);
 #else
@@ -236,7 +217,7 @@ void cFEStateLodge::onWidgetEvent(cUIThing* w, unsigned int event)
         cUIStateStack_push(&mpEngine->mStateStack, newState);
         return;
     }
-    cUIScreen_playFrame(mpScreen, cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_TransitionOut_b)), 1);
+    cUIScreen_playFrame(mpScreen, cUIScreen_getFrameByLabel(mpScreen, GetHashValue32("TransitionOut")), 1);
     cUICustomInterface* obj = mpEngine->mpCustom;
     void* nextState = obj->getNextState((cUIState*)this, w->mMiscData);
     if (nextState != 0) {
@@ -287,11 +268,6 @@ extern "C" void cUIStateStack_pushSpecial(void* list, void* item, int a2, int a3
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIScreen;
 int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
-extern char str_option_0[];
-extern char str_TransitionOut_b[];
-extern char str_cFEPopupConfirm_b[];
-extern char str_cFEStateProfileLoad_b[];
-extern char str_kT_CMNSaveBeforeQuit[];
 
 
 
@@ -327,15 +303,15 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
             bToNextState = 1;
 #if RETAIL_VTABLES
             sVEntry<void(void*, void*, int)>* vt = (sVEntry<void(void*, void*, int)>*)VPTR_OF(cListNode, this);
-            vt[19].fn(vthis(this, vt[19]), cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_option_0)), 5);
+            vt[19].fn(vthis(this, vt[19]), cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("option_0")), 5);
 #else
-            onWidgetEvent(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_option_0)), cUIState::kONNEXT);
+            onWidgetEvent(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("option_0")), cUIState::kONNEXT);
 #endif /* RETAIL_VTABLES */
             break;
         }
         case cFEStateLodge::kPathSaveBeforeQuit: {
             bToNextState = 1;
-            cUIScreen_playFrame(mpScreen, cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_TransitionOut_b)), 1);
+            cUIScreen_playFrame(mpScreen, cUIScreen_getFrameByLabel(mpScreen, GetHashValue32("TransitionOut")), 1);
             cUICustomInterface* obj = mpEngine->mpCustom;
             void* nextState = obj->getNextState((cUIState*)this, 6);
             if (nextState != 0) {
@@ -356,7 +332,7 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
         }
         switch (mPathToSaveProfile) {
         case cFEStateLodge::kPathSaveProgress: {
-            void* mem = cMemMan_alloc(640, str_cFEStateProfileLoad_b, 0x100, 0);
+            void* mem = cMemMan_alloc(640, "cFEStateProfileLoad", 0x100, 0);
 #if RETAIL_VTABLES
             cFEStateProfileLoad* newState =
                 (cFEStateProfileLoad*)cFEStateProfileLoad_cFEStateProfileLoad(mem, mpEngine, 3, mCtrlBits);
@@ -370,7 +346,7 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
             break;
         }
         case cFEStateLodge::kPathSaveBeforeQuit: {
-            void* mem = cMemMan_alloc(640, str_cFEStateProfileLoad_b, 0x100, 0);
+            void* mem = cMemMan_alloc(640, "cFEStateProfileLoad", 0x100, 0);
 #if RETAIL_VTABLES
             cFEStateProfileLoad* newState =
                 (cFEStateProfileLoad*)cFEStateProfileLoad_cFEStateProfileLoad(mem, mpEngine, 3, mCtrlBits);
@@ -388,11 +364,11 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
 #if RETAIL_VTABLES
             sVEntry<unsigned short*(void*, int)>* vt =
                 (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, mgr);
-            unsigned short* text = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32(str_kT_CMNSaveBeforeQuit));
+            unsigned short* text = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32("kT_CMNSaveBeforeQuit"));
 #else
-            unsigned short* text = mgr->getStringByHash(GetHashValue32(str_kT_CMNSaveBeforeQuit));
+            unsigned short* text = mgr->getStringByHash(GetHashValue32("kT_CMNSaveBeforeQuit"));
 #endif /* RETAIL_VTABLES */
-            void* mem = cMemMan_alloc(3068, str_cFEPopupConfirm_b, 0x100, 0);
+            void* mem = cMemMan_alloc(3068, "cFEPopupConfirm", 0x100, 0);
 #if RETAIL_VTABLES
             void* newState = cFEPopupConfirm_cFEPopupConfirm(mem, mpEngine, ((char*)this), text, 0, 0, 0, 0, 0);
 #else
@@ -434,7 +410,6 @@ cFEStateLodgeRiderDetail::cFEStateLodgeRiderDetail(cUIEngine* engine) : cFEState
 INCLUDE_ASM("fe/festatelodge", cFEStateLodgeRiderDetail_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_155rider_details_conquer[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void* cBE_getBE();
@@ -453,7 +428,7 @@ extern "C" int cBERewardInterface_getNumOwnedCheatChars(void* self, int a1, int 
 void cFEStateLodgeRiderDetail::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_155rider_details_conquer), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("155rider_details_conquer"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -476,7 +451,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void cBENewPlayerInterface_setPlayerName(void* self, int a1, const char* name);
 extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* self, int a1, int a2);
 extern "C" int strlen(const char* s);
-extern char str_131cheat_char_b[];
 
 
 static inline int IsK1F4108(int id, char* s)
@@ -501,7 +475,7 @@ void cFEStateLodgeRiderDetail::onPopupEvent(cUIState* popup, unsigned int event)
     cBEInterface* np = cBE_getInterface_Fv(cBE_getBE(), 1);
     if (event != cUIState::kONPOPUPDESTROY)
         return;
-    if (IsK1F4108(popup->mHashName, str_131cheat_char_b)) {
+    if (IsK1F4108(popup->mHashName, "131cheat_char")) {
         int cheatCharId = ((cFEStateCheatCharSelect*)popup)->mCheatCharID;
         if (((cFEStateCheatCharSelect*)popup)->mDone != 0) {
             cBEInterface* np2 = cBE_getInterface_Fv(cBE_getBE(), 1);
@@ -533,14 +507,6 @@ extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 extern "C" void* cBECharacterInterface_getShortNameByCharacter(void* self, int player, int index);
 struct cUIText;
 void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-extern char str_Option_1_b[];
-extern char str_Option_2_b[];
-extern char str_Option_3_b[];
-extern char str_Option_4_b[];
-extern char str_Option_5_b[];
-extern char str_Option_6[];
-extern char str_Option_7[];
-extern char str_rider_name_b[];
 
 /**
  * Numbers the rider-details options and shows the rider's name.
@@ -553,21 +519,21 @@ extern char str_rider_name_b[];
 void cFEStateLodgeRiderDetail::onWidgetCreate(cUIThing* w)
 {
     int hashName = w->mHashName;
-    if (hashName == GetHashValue32(str_Option_1_b)) {
+    if (hashName == GetHashValue32("Option_1")) {
         w->mMiscData = 9;
-    }     else if (hashName == GetHashValue32(str_Option_2_b)) {
+    }     else if (hashName == GetHashValue32("Option_2")) {
         w->mMiscData = 10;
-    }     else if (hashName == GetHashValue32(str_Option_3_b)) {
+    }     else if (hashName == GetHashValue32("Option_3")) {
         w->mMiscData = 11;
-    }     else if (hashName == GetHashValue32(str_Option_4_b)) {
+    }     else if (hashName == GetHashValue32("Option_4")) {
         w->mMiscData = 12;
-    }     else if (hashName == GetHashValue32(str_Option_5_b)) {
+    }     else if (hashName == GetHashValue32("Option_5")) {
         w->mMiscData = 13;
-    }     else if (hashName == GetHashValue32(str_Option_6)) {
+    }     else if (hashName == GetHashValue32("Option_6")) {
         w->mMiscData = 14;
-    }     else if (hashName == GetHashValue32(str_Option_7)) {
+    }     else if (hashName == GetHashValue32("Option_7")) {
         w->mMiscData = 15;
-    } else if (hashName == GetHashValue32(str_rider_name_b)) {
+    } else if (hashName == GetHashValue32("rider name")) {
         cBEInterface* np = cBE_getInterface_Fv(cBE_getBE(), 1);
         signed char cid = cBENewPlayerInterface_getRiderCharID(np, cBENewPlayerInterface_getHumanRider(np, 0));
         cUIText_setAsciiString((cUIText*)w, (const char*)cBECharacterInterface_getShortNameByCharacter(cBE_getInterface_Fv(cBE_getBE(), 2), cid, 0));
@@ -581,7 +547,6 @@ INCLUDE_ASM("fe/festatelodge", cFEStateLodgeRiderDetail_onPreRender2D);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void DisableTextWidget(void* obj);
-extern char str_Option_3_b[];
 
 /**
  * Greys out "Option_3" (the cheat-character option) before each draw when no cheat character is unlocked.
@@ -592,7 +557,7 @@ extern char str_Option_3_b[];
 void cFEStateLodgeRiderDetail::onPreRender2D()
 {
     if (mbCheatCharEnable == 0) {
-        void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Option_3_b));
+        void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Option_3"));
         if (obj != 0) {
             DisableTextWidget(obj);
         }
@@ -652,9 +617,6 @@ int cBENewPlayerInterface_getPlayerCharID(void* self, int player)
 struct cUIScreen;
 int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern int gLodgeOptionUnlocked[];
-extern char str_cKeyboardPopup_b[];
-extern char str_cFEStateCheatCharSelect_b[];
-extern char str_TransitionOut_b[];
 
 
 /**
@@ -681,7 +643,7 @@ void cFEStateLodgeRiderDetail::onWidgetEvent(cUIThing* w, unsigned int event)
             return;
         }
         if (k == 14) {
-            void* mem = cMemMan_alloc(1092, str_cKeyboardPopup_b, 0x100, 0);
+            void* mem = cMemMan_alloc(1092, "cKeyboardPopup", 0x100, 0);
 #if RETAIL_VTABLES
             cKeyboardPopup* popup =
                 (cKeyboardPopup*)cKeyboardPopup_cKeyboardPopup(mem, mpEngine, ((char*)this), 0, mCtrlBits);
@@ -713,7 +675,7 @@ void cFEStateLodgeRiderDetail::onWidgetEvent(cUIThing* w, unsigned int event)
         if (k == 11) {
             int id = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
             if (cBERewardInterface_getNumOwnedCheatChars(cBE_getInterface_Fv(cBE_getBE(), 13), mUserNum, id) > 0) {
-                void* mem = cMemMan_alloc(484, str_cFEStateCheatCharSelect_b, 0, 0);
+                void* mem = cMemMan_alloc(484, "cFEStateCheatCharSelect", 0, 0);
 #if RETAIL_VTABLES
                 void* popup = cFEStateCheatCharSelect_cFEStateCheatCharSelect(mem, mpEngine, ((char*)this), mUserNum,
                         id);
@@ -724,7 +686,7 @@ void cFEStateLodgeRiderDetail::onWidgetEvent(cUIThing* w, unsigned int event)
             }
             return;
         }
-        cUIScreen_playFrame(mpScreen, cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_TransitionOut_b)), 1);
+        cUIScreen_playFrame(mpScreen, cUIScreen_getFrameByLabel(mpScreen, GetHashValue32("TransitionOut")), 1);
         cUICustomInterface* obj = (cUICustomInterface*)((char*)mpEngine->mpCustom);
         void* nextState = obj->getNextState((cUIState*)this, w->mMiscData);
         if (nextState != 0) {

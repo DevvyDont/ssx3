@@ -17,7 +17,6 @@
 #include "units.h"
 
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_LightMan[];
 
 #ifdef HOST
 // PORT: the host's stand-ins for the parts of VU0 data memory the EE writes and reads (include/vu0prog.h): on the
@@ -40,7 +39,7 @@ INCLUDE_ASM("render/lightman", cLightMan_construct__Fv);
  */
 cLightMan* cLightMan::construct()
 {
-    return new (str_LightMan, 0, 0) cPS2LightMan;
+    return new ("LightMan", 0, 0) cPS2LightMan;
 }
 #endif
 
@@ -2343,7 +2342,6 @@ extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void* FILE_load(const char* name, int flags);
 extern "C" void cFont_linkFont(void* self, void* data, int flags);
 void cMemMan_free(void*);
-extern const char str_font_pct_24s[];
 
 /**
  * Loads a font file and builds the font's glyph table and texture from it.
@@ -2360,7 +2358,7 @@ void cFont::loadFont(const char* name, int flags)
 {
     void* data;
 
-    sprintf((char*)&FontName, str_font_pct_24s, name);
+    sprintf((char*)&FontName, "font:%24s", name);
     data = FILE_load(name, flags ^ 0x100);
     cFont_linkFont(this, data, flags);
     if (data != 0) {

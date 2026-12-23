@@ -140,7 +140,6 @@ INCLUDE_ASM("seg/seg_2125C8", cRiderAnimBase_initAIAnimEventMap);
 #ifdef SKIP_ASM
 extern "C" int cMemMan_alloc(int, char *, int, int);
 extern "C" void cAIAnimEventMap_initMaps(int);
-extern char str_AIAnimEventMap[];
 extern int cRiderAnimBase_AIAnimEventMap;
 
 /**
@@ -152,7 +151,7 @@ extern int cRiderAnimBase_AIAnimEventMap;
 extern "C" void cRiderAnimBase_initAIAnimEventMap(void) {
     int temp_2;
 
-    temp_2 = cMemMan_alloc(1748, str_AIAnimEventMap, 0, 0);
+    temp_2 = cMemMan_alloc(1748, "AIAnimEventMap", 0, 0);
     cRiderAnimBase_AIAnimEventMap = temp_2;
     cAIAnimEventMap_initMaps(temp_2);
 }

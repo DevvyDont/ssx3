@@ -34,7 +34,6 @@ struct sSndPlayerD9C8;
 extern "C" void* cSoundSys_cSoundSys(cSoundSys* self, int a);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern const char str_mBankMonitorInstance[];
 extern void* cBankMonitor_vtbl[];
 
 /**
@@ -52,7 +51,7 @@ cBankMonitor::cBankMonitor(int audioMode) : cSoundSys(audioMode), cMonitor(audio
     mDopplerEnable = 1;
     mPositionalEnable = 1;
     cBankMonitorInstance** slot = &mBankMonitorInstance;
-    *slot = new (str_mBankMonitorInstance, 0, 0) cBankMonitorInstance[64];
+    *slot = new ("mBankMonitorInstance", 0, 0) cBankMonitorInstance[64];
 }
 #endif
 
@@ -1511,7 +1510,6 @@ extern "C" int pathxSND_findFreePlayer(void);
 extern "C" void pathxSND_initPlayer(tPathPlayer* self);
 extern "C" int SNDSTRM_create(void* desc, int n, int m, void* mem, int size);
 extern "C" int SNDplaysetdef(void* desc);
-extern char str_pct_s_c[];
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 
 /**
@@ -1554,7 +1552,7 @@ extern "C" int pathxSND_openPlayer(char* name, SNDPLAYOPTS* desc, int count, int
     else
         SNDplaysetdef(&player->mPlayOpts);
     player->mPlayOpts.fxlevel0 = 0;
-    sprintf(player->mName, str_pct_s_c, 11, name);
+    sprintf(player->mName, "%.*s", 11, name);
     if (maxChunks > 0)
         player->mHandle = SNDSTRM_create(&player->mPlayOpts, count, maxChunks, mem, size);
     else
@@ -2637,8 +2635,6 @@ extern "C" int SPCH_addTable(void* data);
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" char* strrchr(const char* s, int c);
 void* cSpeechBank_cSpeechBank(void* self) __asm__("cSpeechBank_cSpeechBank__FPv");
-extern char str_pct_s_hdr[];
-extern char str_SpeechBank[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 
@@ -2661,7 +2657,7 @@ void* cSpeechBank_Create_impl(const char* name, const char* shortName, void* dat
 {
     char buf[80];
     int owned = data == 0;
-    sprintf(buf, str_pct_s_hdr, name);
+    sprintf(buf, "%s.hdr", name);
     if (data == 0) {
         if (BXFILE_exists(buf) == 0) {
             return 0;
@@ -2669,9 +2665,9 @@ void* cSpeechBank_Create_impl(const char* name, const char* shortName, void* dat
         data = FILE_load(buf, 0);
     }
 #if RETAIL_VTABLES
-    cSpeechBank* obj = (cSpeechBank*)cSpeechBank_cSpeechBank(cMemMan_alloc(76, str_SpeechBank, 0, 0));
+    cSpeechBank* obj = (cSpeechBank*)cSpeechBank_cSpeechBank(cMemMan_alloc(76, "SpeechBank", 0, 0));
 #else
-    cSpeechBank* obj = new (str_SpeechBank, 0, 0) cSpeechBank;
+    cSpeechBank* obj = new ("SpeechBank", 0, 0) cSpeechBank;
 #endif /* RETAIL_VTABLES */
     obj->mOwnsData = owned;
     obj->mpData = data;
@@ -2854,7 +2850,6 @@ int cSpeechInstance::StartNextSpeech(int channel)
 INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_LoadEventFile);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_pct_spct_s_c[];
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
 extern "C" unsigned int strlen(const char* s);
 extern "C" void* FILE_loadz(const char* name, int flags);
@@ -2862,7 +2857,6 @@ extern "C" void* BIG_locate(void* big, char* name);
 extern "C" int BIG_count(void* big);
 extern "C" void SPCH_registerBank(void* h, int a);
 char* BIG_locateentryz_2AFD40(void* big, char* name, int index, int* offset, int* size) __asm__("BIG_locateentryz");
-extern char str_pct_seventdat_events_evt[];
 extern "C" void cSpeechInstance_AddBank_l(cSpeechInstance* self, const char* bankPath, const char* shortName, void* headerData)
     __asm__("cSpeechInstance_AddBank");
 
@@ -2897,7 +2891,7 @@ bool cSpeechInstance::LoadEventFile(int isHeaders, char* name, int instIndex, in
     if (mHeaderBigData[mNumEventFiles][sel] != 0) {
         buf[0] = 0;
         if (isHeaders != 0) {
-            sprintf(name, str_pct_seventdat_events_evt, mBasePath);
+            sprintf(name, "%seventdat\\events.evt", mBasePath);
             char* entryName = name;
             int len = strlen(name);
             int i;
@@ -2928,7 +2922,7 @@ bool cSpeechInstance::LoadEventFile(int isHeaders, char* name, int instIndex, in
             char* nm = BIG_locateentryz_2AFD40(mHeaderBigData[mNumEventFiles][sel], 0, i, &off, 0);
             char* entryData = (char*)mHeaderBigData[mNumEventFiles][sel] + off;
             if (entryData != mEventFile[mNumEventFiles].mpData) {
-                sprintf(path, str_pct_spct_s_c, buf, nm);
+                sprintf(path, "%s%s", buf, nm);
                 int len = strlen(path);
                 path[len - 4] = 0;
                 int j = len - 4;
@@ -2938,7 +2932,7 @@ bool cSpeechInstance::LoadEventFile(int isHeaders, char* name, int instIndex, in
             }
         }
     } else {
-        sprintf(name, str_pct_seventdat_events_evt, mBasePath);
+        sprintf(name, "%seventdat\\events.evt", mBasePath);
         mEventFile[mNumEventFiles].mpData = FILE_loadz(name, 0);
         if (mEventFile[mNumEventFiles].mpData == 0)
             return false;
@@ -2964,12 +2958,6 @@ void cStreamSys_STREAM_SetBigFile_2B0088(void* self, int i, char* val) __asm__("
 extern "C" bool cSpeechInstance_LoadEventFile(cSpeechInstance* self, int a, char* name, int b, int c);
 extern "C" int strcasecmp(const char* a, const char* b);
 extern void* cSpeechInstance_configFilePath;
-extern char str_BIGFILE[];
-extern char str_BASEPATH[];
-extern char str_BANK[];
-extern char str_pct_sheaders_big[];
-extern char str_pct_slanghead_big[];
-extern char str_pct_spct_s_c[];
 extern "C" void cSpeechInstance_AddBank(cSpeechInstance* self, const char* bankPath, const char* shortName, void* headerData);
 
 /**
@@ -2999,28 +2987,28 @@ void cSpeechInstance::ReadConfig(int instanceIndex, int section, int loadLangHea
         while (FileParser_IsEOF(parser) == 0)
         {
             char* key = FileParser_GetName(parser);
-            if (strcasecmp(str_BIGFILE, key) == 0)
+            if (strcasecmp("BIGFILE", key) == 0)
             {
-                FileParser_AssignString(parser, str_BIGFILE, bigFileName);
+                FileParser_AssignString(parser, "BIGFILE", bigFileName);
                 cSpeechSys_instance->STREAM_SetBigFile(mStreamId, bigFileName);
             }
-            if (strcasecmp(str_BASEPATH, key) == 0)
+            if (strcasecmp("BASEPATH", key) == 0)
             {
-                FileParser_AssignString(parser, str_BASEPATH, mBasePath);
-                sprintf(value, str_pct_sheaders_big, mBasePath);
+                FileParser_AssignString(parser, "BASEPATH", mBasePath);
+                sprintf(value, "%sheaders.big", mBasePath);
                 if (LoadEventFile(1, value, instanceIndex, section) == 0)
                     break;
                 if (loadLangHead)
                 {
-                    sprintf(value, str_pct_slanghead_big, mBasePath);
+                    sprintf(value, "%slanghead.big", mBasePath);
                     LoadEventFile(0, value, instanceIndex, section);
                 }
                 mNumEventFiles += 1;
             }
-            if (strcasecmp(str_BANK, key) == 0)
+            if (strcasecmp("BANK", key) == 0)
             {
-                FileParser_AssignString(parser, str_BANK, value);
-                sprintf(path, str_pct_spct_s_c, mBasePath, name);
+                FileParser_AssignString(parser, "BANK", value);
+                sprintf(path, "%s%s", mBasePath, name);
                 AddBank(path, name, 0);
             }
         }
@@ -3145,9 +3133,6 @@ INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_PlayEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // A bank list (cSpeechInstance::cSpeechInstance ctor / cSpeechInstance::~cSpeechInstance dtor): its voices and up to 500 loaded streams.
-extern char str_pct_spct_s_c[];
-extern char str_data_b[];
-extern char str_pct_spct_spct_s_dat[];
 extern "C" bool cSpeechBank_HasBankId(cSpeechBank* self, int a1);
 extern "C" int cSpeechSys_ApplyRequest_c(void* sys, int a, int b) __asm__("cSpeechSys_ApplyRequest");
 extern "C" int SPCH_GetBankLanguage(const char* name);
@@ -3203,8 +3188,7 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
         cSpeechBank** slot = at_04D8(self->mBanks, idx);
         int lang = SPCH_GetBankLanguage((*slot)->mName);
         char buf[0x100];
-        sprintf(buf, str_pct_spct_spct_s_dat, str_data_b, (char*)&cSpeechSys_instance->mBigFileName[0] + lang * 20,
-                (*slot)->mName);
+        sprintf(buf, "%s%s%s.dat", "data/", (char*)&cSpeechSys_instance->mBigFileName[0] + lang * 20, (*slot)->mName);
         cSpeechSys* speechSys = cSpeechSys_instance;
         int volumeId = speechSys->GetSpeechVolumeIdentifier(self->mIndex, (*slot)->mShortName);
         cSpeechSys* speechBase;
@@ -3299,7 +3283,6 @@ struct sBankSlots;
 extern "C" void cSpeechSys_ClearRequests(cSpeechSys* self);
 extern void* cSpeechSys_vtbl[];
 extern void* cBankMonitor_vtbl[];
-extern const char str_mSpeechInstance[];
 
 struct sName17_07F8 { char s[17]; };
 struct sName18_07F8 { char s[18]; } __attribute__((aligned(2)));
@@ -3384,7 +3367,7 @@ extern "C" char* cSpeechSys_cSpeechSys(cSpeechSys* self, int inchrg, int maxBank
     self->mpBankMem = 0;
     self->mCallback = 0;
     cSpeechSys_instance = (cSpeechSys*)(self);
-    self->mSpeechInstance = new (str_mSpeechInstance, 0, 0) cSpeechInstance*[2];
+    self->mSpeechInstance = new ("mSpeechInstance", 0, 0) cSpeechInstance*[2];
     for (int i = 0; i < 2; i++)
         (self->mSpeechInstance)[i] = 0;
     self->ClearRequests();
@@ -3415,7 +3398,7 @@ cSpeechSys::cSpeechSys(int maxBanks, int maxStreams, int audioMode)
     mpBankMem = 0;
     mCallback = 0;
     cSpeechSys_instance = this;
-    mSpeechInstance = new (str_mSpeechInstance, 0, 0) cSpeechInstance*[2];
+    mSpeechInstance = new ("mSpeechInstance", 0, 0) cSpeechInstance*[2];
     for (int i = 0; i < 2; i++)
         mSpeechInstance[i] = 0;
     ClearRequests();
@@ -3566,7 +3549,6 @@ INCLUDE_ASM("sound/bankmonitor", cSpeechSys_CreateInstance);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" cSpeechInstance* __15cSpeechInstanceiiiiii(cSpeechInstance* mem, int i, int a, int b, int c, int d, int reserved);
-extern const char str_SpeechInstance[];
 
 /**
  * Creates speech instance i: cMemMan_alloc(0x904, "SpeechInstance") constructed by cSpeechInstance::cSpeechInstance.
@@ -3583,7 +3565,7 @@ extern const char str_SpeechInstance[];
 void cSpeechSys::CreateInstance(int i, int streamId, int section, int memType, int loadLangHead, int reserved)
 {
     mSpeechInstance[i] =
-        new (str_SpeechInstance, 0, 0) cSpeechInstance(i, streamId, section, memType, loadLangHead, reserved);
+        new ("SpeechInstance", 0, 0) cSpeechInstance(i, streamId, section, memType, loadLangHead, reserved);
 }
 #endif
 
@@ -4262,7 +4244,6 @@ INCLUDE_ASM("sound/bankmonitor", cSongInstance_Create);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cSongInstance_cSongInstance(void* mem, int a0, int a1, int a2, int a3, char a4, int a5, int a6, int a7);
-extern const char str_SongInstance[];
 
 /**
  * Allocates and constructs a cSongInstance: cMemMan_alloc(0xC4, "SongInstance") + cSongInstance_cSongInstance.
@@ -4282,7 +4263,8 @@ extern const char str_SongInstance[];
  */
 extern "C" void* cSongInstance_Create(int songName, int sectionName, int config, int playOpts, char baseVol, int volControl, int bankIndex, int syncLoad)
 {
-    return cSongInstance_cSongInstance(cMemMan_alloc(196, str_SongInstance, 0, 0), songName, sectionName, config, playOpts, baseVol, volControl, bankIndex, syncLoad);
+    return cSongInstance_cSongInstance(cMemMan_alloc(196, "SongInstance", 0, 0), songName, sectionName, config,
+                                       playOpts, baseVol, volControl, bankIndex, syncLoad);
 }
 #endif
 
@@ -4295,13 +4277,6 @@ extern "C" int PATH_getPlayerMemSize(int a, int b);
 extern "C" void cMusicSys_LoadMPFFile(cMusicSys* self, void* name, int sync);
 extern "C" void cSongInstance_Update(cSongInstance*, int);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_PathfinderStream[];
-extern char str_PathfinderOverlay[];
-extern char str_audio_music_big[];
-extern char str_audio_music2_big[];
-extern char str_pct_spct_spct_s_b[];
-extern char str_data_b[];
-extern char str_pct_spct_s_c[];
 
 // The constructor's view of the play options (SNDPLAYOPTS, ealib/snd.h): vol and lowpasscutoff are On Tour's [O]
 // member names at the same offsets.
@@ -4399,21 +4374,21 @@ extern "C" void* cSongInstance_cSongInstance_body(sBankMon_1C50* self, int baseP
     self->mSongTag = -1;
     self->mHoldEvents = 0;
     self->mLowPassCutoff = bankCur_1C50(def)->lowpasscutoff;
-    self->mpPathfinderStream = bmNew_1C50(0x37000, str_PathfinderStream, 0, 0);
-    self->mpPathfinderOverlay = bmNew_1C50(PATH_getPlayerMemSize(1, 0), str_PathfinderOverlay, 0, 0);
+    self->mpPathfinderStream = bmNew_1C50(0x37000, "PathfinderStream", 0, 0);
+    self->mpPathfinderOverlay = bmNew_1C50(PATH_getPlayerMemSize(1, 0), "PathfinderOverlay", 0, 0);
     float scale = (float)snd->mPathlevel * 0.01f;
     def->vols[def->cur] = (int)BM_MAX_1C50(BM_MIN_1C50((float)def->vols[def->cur] * scale, 127.0f), 0.0f);
     def->entries[def->cur].vol = BM_MAX_1C50(BM_MIN_1C50(def->vols[def->cur], 127), 0);
     if (snd->mSongBig == cSongConfiguration::kMusicBig) {
-        sprintf(self->mPath, str_pct_spct_spct_s_b, str_data_b, str_audio_music_big, basePath);
+        sprintf(self->mPath, "%s%s%s", "data/", "audio/music.big", basePath);
     } else {
-        sprintf(self->mPath, str_pct_spct_spct_s_b, str_data_b, str_audio_music2_big, basePath);
+        sprintf(self->mPath, "%s%s%s", "data/", "audio/music2.big", basePath);
     }
     PC_HOOK(music_song_path, self->mPath, snd); // PC: a pack song's folder (pc/packmusic.cpp)
     self->mpConfig = snd;
     self->mPlayOpts = *bankCur_1C50(def);
     char buf[0x100];
-    sprintf(buf, str_pct_spct_s_c, self->mPath, snd->mPathData);
+    sprintf(buf, "%s%s", self->mPath, snd->mPathData);
     gMusicSys->LoadMPFFile(buf, syncLoad);
     if (syncLoad != 0) {
         ((cSongInstance*)self)->Update(1);
@@ -4615,7 +4590,6 @@ extern "C" void SNDSYS_leavecritical(void);
 extern "C" void SNDSTRM_setVolume(int h, int v);
 extern "C" void func_003D2350(char* mpf);
 extern "C" int func_003D25F0(int id, char* name, int a2, void* a3, int a4, int a5, void* buf, int size);
-extern char str_pct_spct_s_c[];
 extern float gMusicScaling;
 
 
@@ -4645,11 +4619,11 @@ void cSongInstance::Update(int force)
         mStreamsOpen = 1;
         func_003D2350(gMusicSys->GetMPFFile());
         char buf[256];
-        sprintf(buf, str_pct_spct_s_c, mPath, mpConfig->mMusData);
+        sprintf(buf, "%s%s", mPath, mpConfig->mMusData);
         mHandle = func_003D25F0(0x11000001, buf, 500, &mPlayOpts, 2, 150, mpPathfinderStream, 0x37000);
         if (mpConfig->mNumBankData > 0)
         {
-            sprintf(buf, str_pct_spct_s_c, mPath, mpConfig->mBankData[0]);
+            sprintf(buf, "%s%s", mPath, mpConfig->mBankData[0]);
             mOverlayHandle = func_003D25F0(0x11000002, buf, 10, &mPlayOpts, 1, 0, mpPathfinderOverlay,
                     0x6A400);
         }
@@ -5107,34 +5081,7 @@ extern const sSndVtbl7 cMusicSys_cBankManager_vtbl_v __asm__("cMusicSys_cBankMan
 extern "C" void SNDSYS_leavecritical(void);
 extern "C" void SNDSYS_entercritical(void);
 extern void* cMusicSys_musicInfPath;
-extern char str_GLOBAL[];
-extern char str_TITLE[];
-extern char str_ARTIST[];
-extern char str_ALBUM[];
-extern char str_ADDTOFE[];
-extern char str_CATEGORY[];
-extern char str_PATHDATA[];
-extern char str_MUSDATA[];
-extern char str_LOOPDATA[];
-extern char str_BeatsPerMeasure[];
-extern char str_MeasuresPerBar[];
-extern char str_PhrasesPerBank[];
-extern char str_BeatsPerPhrase[];
-extern char str_PhraseAlign[];
-extern char str_DelayCount[];
-extern char str_DelayFeedback[];
-extern char str_DelayTime[];
-extern char str_DelayLevel[];
-extern char str_Pathlevel[];
-extern char str_Asynclevel[];
 extern char str_BPM[];
-extern char str_SEDVALUE[];
-extern char str_LOWPASS[];
-extern char str_DUCKTOLOOPS[];
-extern char str_PREVIEW[];
-extern char str_SONGBIG[];
-extern const char str_MPF_data_file[];
-extern const char str_cSongConfiguration[];
 extern "C" void* FileParser_FileParser_p(void* parser, void* src, int n) __asm__("__10FileParserPCci");
 extern "C" int FileParser_FindSection(void* parser, const char* name);
 extern "C" char* FileParser_FindNextSection(void* parser);
@@ -5222,7 +5169,7 @@ extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, 
     self->mpMpfFile = 0;
     self->mShortcut = 0;
     gMusicSys = self;
-    self->mMPFFile = new (str_MPF_data_file, 0, 0) char[25600];
+    self->mMPFFile = new ("MPF data file", 0, 0) char[25600];
     int i = 0;
     do {
         int* categoryInts = Row_28C0((self)->mCategory, i);
@@ -5243,10 +5190,10 @@ extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, 
     sLoc28C0 musicInf;
     FileParser_FileParser_p(musicInf.parser, cMusicSys_musicInfPath, 0x100);
     *(int*)(musicInf.parser + 8) = *(int*)(musicInf.parser + 4);
-    if (FileParser_FindSection(musicInf.parser, str_GLOBAL) != 0) {
+    if (FileParser_FindSection(musicInf.parser, "GLOBAL") != 0) {
         while (FileParser_IsEOF(musicInf.parser) == 0) {
             FileParser_GetName(musicInf.parser);
-            FileParser_AssignString(musicInf.parser, str_BASEPATH, self->mBasePath);
+            FileParser_AssignString(musicInf.parser, "BASEPATH", self->mBasePath);
         }
     }
     *(int*)(musicInf.parser + 8) = *(int*)(musicInf.parser + 4);
@@ -5256,7 +5203,7 @@ extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, 
         char* tok = FileParser_FindNextSection(musicInf.parser);
         if (tok == 0)
             break;
-        if (strcasecmp(tok, str_GLOBAL) == 0)
+        if (strcasecmp(tok, "GLOBAL") == 0)
             continue;
         // The song's bit is built in a variable: the target keeps its li 1 in the loop while the
         // other constants (100) are hoisted.
@@ -5264,85 +5211,85 @@ extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, 
         bit <<= self->mNumSongs;
         *(int64_t*)&self->mActiveMap |= bit;
         strcpy(self->mSongName[self->mNumSongs], tok);
-        cSongConfiguration* songConfig = new (str_cSongConfiguration, 0, 0) cSongConfiguration;
+        cSongConfiguration* songConfig = new ("cSongConfiguration", 0, 0) cSongConfiguration;
         self->mSongConfig[self->mNumSongs] = songConfig;
         while (FileParser_IsEOF(musicInf.parser) == 0) {
             char* key = FileParser_GetName(musicInf.parser);
-            if (strcasecmp(key, str_TITLE) == 0) {
-                FileParser_AssignString(musicInf.parser, str_TITLE, self->mDisplaySongName[self->mNumSongs]);
-            } else if (strcasecmp(key, str_ARTIST) == 0) {
-                FileParser_AssignString(musicInf.parser, str_ARTIST, self->mDisplaySongArtist[self->mNumSongs]);
-            } else if (strcasecmp(key, str_ALBUM) == 0) {
-                FileParser_AssignString(musicInf.parser, str_ALBUM, self->mDisplaySongAlbum[self->mNumSongs]);
-            } else if (strcasecmp(key, str_ADDTOFE) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_ADDTOFE, &musicInf.iA);
+            if (strcasecmp(key, "TITLE") == 0) {
+                FileParser_AssignString(musicInf.parser, "TITLE", self->mDisplaySongName[self->mNumSongs]);
+            } else if (strcasecmp(key, "ARTIST") == 0) {
+                FileParser_AssignString(musicInf.parser, "ARTIST", self->mDisplaySongArtist[self->mNumSongs]);
+            } else if (strcasecmp(key, "ALBUM") == 0) {
+                FileParser_AssignString(musicInf.parser, "ALBUM", self->mDisplaySongAlbum[self->mNumSongs]);
+            } else if (strcasecmp(key, "ADDTOFE") == 0) {
+                FileParser_AssignInt(musicInf.parser, "ADDTOFE", &musicInf.iA);
                 if (musicInf.iA == true)
                     self->mNumFESongs += 1;
-            } else if (strcasecmp(key, str_CATEGORY) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_CATEGORY, &musicInf.iB);
+            } else if (strcasecmp(key, "CATEGORY") == 0) {
+                FileParser_AssignInt(musicInf.parser, "CATEGORY", &musicInf.iB);
                 if (musicInf.iB < 5)
                     (self)->mCategory[(self)->mNumSongs][musicInf.iB] = 1;
-            } else if (strcasecmp(key, str_PATHDATA) == 0) {
-                FileParser_AssignString(musicInf.parser, str_PATHDATA, musicInf.buf);
+            } else if (strcasecmp(key, "PATHDATA") == 0) {
+                FileParser_AssignString(musicInf.parser, "PATHDATA", musicInf.buf);
                 strcpy(self->mSongConfig[self->mNumSongs]->mPathData, musicInf.buf);
-            } else if (strcasecmp(key, str_MUSDATA) == 0) {
-                FileParser_AssignString(musicInf.parser, str_MUSDATA, musicInf.buf);
+            } else if (strcasecmp(key, "MUSDATA") == 0) {
+                FileParser_AssignString(musicInf.parser, "MUSDATA", musicInf.buf);
                 strcpy(self->mSongConfig[self->mNumSongs]->mMusData, musicInf.buf);
-            } else if (strcasecmp(key, str_LOOPDATA) == 0) {
-                FileParser_AssignString(musicInf.parser, str_LOOPDATA, musicInf.buf);
+            } else if (strcasecmp(key, "LOOPDATA") == 0) {
+                FileParser_AssignString(musicInf.parser, "LOOPDATA", musicInf.buf);
                 strcpy(self->mSongConfig[self->mNumSongs]->mBankData[self->mSongConfig[self->mNumSongs]->mNumBankData],
                        musicInf.buf);
                 self->mSongConfig[self->mNumSongs]->mNumBankData++;
-            } else if (strcasecmp(key, str_BeatsPerMeasure) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_BeatsPerMeasure, &musicInf.iC);
+            } else if (strcasecmp(key, "BeatsPerMeasure") == 0) {
+                FileParser_AssignInt(musicInf.parser, "BeatsPerMeasure", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mBeatsPerMeasure = musicInf.iC;
-            } else if (strcasecmp(key, str_MeasuresPerBar) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_MeasuresPerBar, &musicInf.iC);
+            } else if (strcasecmp(key, "MeasuresPerBar") == 0) {
+                FileParser_AssignInt(musicInf.parser, "MeasuresPerBar", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mMeasuresPerBar = musicInf.iC;
-            } else if (strcasecmp(key, str_PhrasesPerBank) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_PhrasesPerBank, &musicInf.iC);
+            } else if (strcasecmp(key, "PhrasesPerBank") == 0) {
+                FileParser_AssignInt(musicInf.parser, "PhrasesPerBank", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mPhrasesPerBank = musicInf.iC;
-            } else if (strcasecmp(key, str_BeatsPerPhrase) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_BeatsPerPhrase, &musicInf.iC);
+            } else if (strcasecmp(key, "BeatsPerPhrase") == 0) {
+                FileParser_AssignInt(musicInf.parser, "BeatsPerPhrase", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mBeatsPerPhrase = musicInf.iC;
-            } else if (strcasecmp(key, str_PhraseAlign) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_PhraseAlign, &musicInf.iC);
+            } else if (strcasecmp(key, "PhraseAlign") == 0) {
+                FileParser_AssignInt(musicInf.parser, "PhraseAlign", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mPhraseAlign = musicInf.iC;
-            } else if (strcasecmp(key, str_DelayCount) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_DelayCount, &musicInf.iC);
+            } else if (strcasecmp(key, "DelayCount") == 0) {
+                FileParser_AssignInt(musicInf.parser, "DelayCount", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mDelayCount = musicInf.iC;
-            } else if (strcasecmp(key, str_DelayFeedback) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_DelayFeedback, &musicInf.iC);
+            } else if (strcasecmp(key, "DelayFeedback") == 0) {
+                FileParser_AssignInt(musicInf.parser, "DelayFeedback", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mDelayFeedback = musicInf.iC;
-            } else if (strcasecmp(key, str_DelayTime) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_DelayTime, &musicInf.iC);
+            } else if (strcasecmp(key, "DelayTime") == 0) {
+                FileParser_AssignInt(musicInf.parser, "DelayTime", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mDelayTime = musicInf.iC;
-            } else if (strcasecmp(key, str_DelayLevel) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_DelayLevel, &musicInf.iC);
+            } else if (strcasecmp(key, "DelayLevel") == 0) {
+                FileParser_AssignInt(musicInf.parser, "DelayLevel", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mDelayLevel = musicInf.iC;
-            } else if (strcasecmp(key, str_Pathlevel) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_Pathlevel, &musicInf.iC);
+            } else if (strcasecmp(key, "Pathlevel") == 0) {
+                FileParser_AssignInt(musicInf.parser, "Pathlevel", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mPathlevel = musicInf.iC;
-            } else if (strcasecmp(key, str_Asynclevel) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_Asynclevel, &musicInf.iC);
+            } else if (strcasecmp(key, "Asynclevel") == 0) {
+                FileParser_AssignInt(musicInf.parser, "Asynclevel", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mAsynclevel = musicInf.iC;
             } else if (strcasecmp(key, str_BPM) == 0) {
                 FileParser_AssignFloat(musicInf.parser, str_BPM, &musicInf.fD);
                 self->mSongConfig[self->mNumSongs]->mBPM = musicInf.fD;
-            } else if (strcasecmp(key, str_SEDVALUE) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_SEDVALUE, &musicInf.iC);
+            } else if (strcasecmp(key, "SEDVALUE") == 0) {
+                FileParser_AssignInt(musicInf.parser, "SEDVALUE", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mSedValue = musicInf.iC;
-            } else if (strcasecmp(key, str_LOWPASS) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_LOWPASS, &musicInf.iC);
+            } else if (strcasecmp(key, "LOWPASS") == 0) {
+                FileParser_AssignInt(musicInf.parser, "LOWPASS", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mLowPass = musicInf.iC;
-            } else if (strcasecmp(key, str_DUCKTOLOOPS) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_DUCKTOLOOPS, &musicInf.iC);
+            } else if (strcasecmp(key, "DUCKTOLOOPS") == 0) {
+                FileParser_AssignInt(musicInf.parser, "DUCKTOLOOPS", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mDuckToLoops = musicInf.iC;
-            } else if (strcasecmp(key, str_PREVIEW) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_PREVIEW, &musicInf.iC);
+            } else if (strcasecmp(key, "PREVIEW") == 0) {
+                FileParser_AssignInt(musicInf.parser, "PREVIEW", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mPreview = musicInf.iC;
-            } else if (strcasecmp(key, str_SONGBIG) == 0) {
-                FileParser_AssignInt(musicInf.parser, str_SONGBIG, &musicInf.iC);
+            } else if (strcasecmp(key, "SONGBIG") == 0) {
+                FileParser_AssignInt(musicInf.parser, "SONGBIG", &musicInf.iC);
                 self->mSongConfig[self->mNumSongs]->mSongBig = musicInf.iC;
             }
         }
@@ -5382,7 +5329,7 @@ cMusicSys::cMusicSys(int maxBanks, int maxStreams, int audioMode)
     mpMpfFile = 0;
     mShortcut = 0;
     gMusicSys = this;
-    mMPFFile = new (str_MPF_data_file, 0, 0) char[25600];
+    mMPFFile = new ("MPF data file", 0, 0) char[25600];
     for (int song = 0; song < kMaxSongs; song++) {
         for (int category = 0; category < 5; category++)
             mCategory[song][category] = 0;
@@ -5396,10 +5343,10 @@ cMusicSys::cMusicSys(int maxBanks, int maxStreams, int audioMode)
     }
     FileParser musicInf((const char*)cMusicSys_musicInfPath, 0x100);
     musicInf.mPtr = musicInf.mBasePtr;
-    if (musicInf.FindSection(str_GLOBAL)) {
+    if (musicInf.FindSection("GLOBAL")) {
         while (musicInf.IsEOF() == 0) {
             musicInf.GetName();
-            musicInf.AssignString(str_BASEPATH, mBasePath);
+            musicInf.AssignString("BASEPATH", mBasePath);
         }
     }
     musicInf.mPtr = musicInf.mBasePtr;
@@ -5409,11 +5356,11 @@ cMusicSys::cMusicSys(int maxBanks, int maxStreams, int audioMode)
         char* section = musicInf.FindNextSection();
         if (section == 0)
             break;
-        if (strcasecmp(section, str_GLOBAL) == 0)
+        if (strcasecmp(section, "GLOBAL") == 0)
             continue;
         mActiveMap |= SONG_BIT(mNumSongs);
         strcpy(mSongName[mNumSongs], section);
-        cSongConfiguration* songConfig = new (str_cSongConfiguration, 0, 0) cSongConfiguration;
+        cSongConfiguration* songConfig = new ("cSongConfiguration", 0, 0) cSongConfiguration;
         mSongConfig[mNumSongs] = songConfig;
         int addToFE;
         int category;
@@ -5422,80 +5369,80 @@ cMusicSys::cMusicSys(int maxBanks, int maxStreams, int audioMode)
         char path[0x20];
         while (musicInf.IsEOF() == 0) {
             char* key = musicInf.GetName();
-            if (strcasecmp(key, str_TITLE) == 0) {
-                musicInf.AssignString(str_TITLE, mDisplaySongName[mNumSongs]);
-            } else if (strcasecmp(key, str_ARTIST) == 0) {
-                musicInf.AssignString(str_ARTIST, mDisplaySongArtist[mNumSongs]);
-            } else if (strcasecmp(key, str_ALBUM) == 0) {
-                musicInf.AssignString(str_ALBUM, mDisplaySongAlbum[mNumSongs]);
-            } else if (strcasecmp(key, str_ADDTOFE) == 0) {
-                musicInf.AssignInt(str_ADDTOFE, &addToFE);
+            if (strcasecmp(key, "TITLE") == 0) {
+                musicInf.AssignString("TITLE", mDisplaySongName[mNumSongs]);
+            } else if (strcasecmp(key, "ARTIST") == 0) {
+                musicInf.AssignString("ARTIST", mDisplaySongArtist[mNumSongs]);
+            } else if (strcasecmp(key, "ALBUM") == 0) {
+                musicInf.AssignString("ALBUM", mDisplaySongAlbum[mNumSongs]);
+            } else if (strcasecmp(key, "ADDTOFE") == 0) {
+                musicInf.AssignInt("ADDTOFE", &addToFE);
                 if (addToFE == true)
                     mNumFESongs += 1;
-            } else if (strcasecmp(key, str_CATEGORY) == 0) {
-                musicInf.AssignInt(str_CATEGORY, &category);
+            } else if (strcasecmp(key, "CATEGORY") == 0) {
+                musicInf.AssignInt("CATEGORY", &category);
                 if (category < 5)
                     mCategory[mNumSongs][category] = 1;
-            } else if (strcasecmp(key, str_PATHDATA) == 0) {
-                musicInf.AssignString(str_PATHDATA, path);
+            } else if (strcasecmp(key, "PATHDATA") == 0) {
+                musicInf.AssignString("PATHDATA", path);
                 strcpy(songConfig->mPathData, path);
-            } else if (strcasecmp(key, str_MUSDATA) == 0) {
-                musicInf.AssignString(str_MUSDATA, path);
+            } else if (strcasecmp(key, "MUSDATA") == 0) {
+                musicInf.AssignString("MUSDATA", path);
                 strcpy(songConfig->mMusData, path);
-            } else if (strcasecmp(key, str_LOOPDATA) == 0) {
-                musicInf.AssignString(str_LOOPDATA, path);
+            } else if (strcasecmp(key, "LOOPDATA") == 0) {
+                musicInf.AssignString("LOOPDATA", path);
                 strcpy(songConfig->mBankData[songConfig->mNumBankData], path);
                 songConfig->mNumBankData++;
-            } else if (strcasecmp(key, str_BeatsPerMeasure) == 0) {
-                musicInf.AssignInt(str_BeatsPerMeasure, &value);
+            } else if (strcasecmp(key, "BeatsPerMeasure") == 0) {
+                musicInf.AssignInt("BeatsPerMeasure", &value);
                 songConfig->mBeatsPerMeasure = value;
-            } else if (strcasecmp(key, str_MeasuresPerBar) == 0) {
-                musicInf.AssignInt(str_MeasuresPerBar, &value);
+            } else if (strcasecmp(key, "MeasuresPerBar") == 0) {
+                musicInf.AssignInt("MeasuresPerBar", &value);
                 songConfig->mMeasuresPerBar = value;
-            } else if (strcasecmp(key, str_PhrasesPerBank) == 0) {
-                musicInf.AssignInt(str_PhrasesPerBank, &value);
+            } else if (strcasecmp(key, "PhrasesPerBank") == 0) {
+                musicInf.AssignInt("PhrasesPerBank", &value);
                 songConfig->mPhrasesPerBank = value;
-            } else if (strcasecmp(key, str_BeatsPerPhrase) == 0) {
-                musicInf.AssignInt(str_BeatsPerPhrase, &value);
+            } else if (strcasecmp(key, "BeatsPerPhrase") == 0) {
+                musicInf.AssignInt("BeatsPerPhrase", &value);
                 songConfig->mBeatsPerPhrase = value;
-            } else if (strcasecmp(key, str_PhraseAlign) == 0) {
-                musicInf.AssignInt(str_PhraseAlign, &value);
+            } else if (strcasecmp(key, "PhraseAlign") == 0) {
+                musicInf.AssignInt("PhraseAlign", &value);
                 songConfig->mPhraseAlign = value;
-            } else if (strcasecmp(key, str_DelayCount) == 0) {
-                musicInf.AssignInt(str_DelayCount, &value);
+            } else if (strcasecmp(key, "DelayCount") == 0) {
+                musicInf.AssignInt("DelayCount", &value);
                 songConfig->mDelayCount = value;
-            } else if (strcasecmp(key, str_DelayFeedback) == 0) {
-                musicInf.AssignInt(str_DelayFeedback, &value);
+            } else if (strcasecmp(key, "DelayFeedback") == 0) {
+                musicInf.AssignInt("DelayFeedback", &value);
                 songConfig->mDelayFeedback = value;
-            } else if (strcasecmp(key, str_DelayTime) == 0) {
-                musicInf.AssignInt(str_DelayTime, &value);
+            } else if (strcasecmp(key, "DelayTime") == 0) {
+                musicInf.AssignInt("DelayTime", &value);
                 songConfig->mDelayTime = value;
-            } else if (strcasecmp(key, str_DelayLevel) == 0) {
-                musicInf.AssignInt(str_DelayLevel, &value);
+            } else if (strcasecmp(key, "DelayLevel") == 0) {
+                musicInf.AssignInt("DelayLevel", &value);
                 songConfig->mDelayLevel = value;
-            } else if (strcasecmp(key, str_Pathlevel) == 0) {
-                musicInf.AssignInt(str_Pathlevel, &value);
+            } else if (strcasecmp(key, "Pathlevel") == 0) {
+                musicInf.AssignInt("Pathlevel", &value);
                 songConfig->mPathlevel = value;
-            } else if (strcasecmp(key, str_Asynclevel) == 0) {
-                musicInf.AssignInt(str_Asynclevel, &value);
+            } else if (strcasecmp(key, "Asynclevel") == 0) {
+                musicInf.AssignInt("Asynclevel", &value);
                 songConfig->mAsynclevel = value;
             } else if (strcasecmp(key, str_BPM) == 0) {
                 musicInf.AssignFloat(str_BPM, &bpm);
                 songConfig->mBPM = bpm;
-            } else if (strcasecmp(key, str_SEDVALUE) == 0) {
-                musicInf.AssignInt(str_SEDVALUE, &value);
+            } else if (strcasecmp(key, "SEDVALUE") == 0) {
+                musicInf.AssignInt("SEDVALUE", &value);
                 songConfig->mSedValue = value;
-            } else if (strcasecmp(key, str_LOWPASS) == 0) {
-                musicInf.AssignInt(str_LOWPASS, &value);
+            } else if (strcasecmp(key, "LOWPASS") == 0) {
+                musicInf.AssignInt("LOWPASS", &value);
                 songConfig->mLowPass = value;
-            } else if (strcasecmp(key, str_DUCKTOLOOPS) == 0) {
-                musicInf.AssignInt(str_DUCKTOLOOPS, &value);
+            } else if (strcasecmp(key, "DUCKTOLOOPS") == 0) {
+                musicInf.AssignInt("DUCKTOLOOPS", &value);
                 songConfig->mDuckToLoops = value;
-            } else if (strcasecmp(key, str_PREVIEW) == 0) {
-                musicInf.AssignInt(str_PREVIEW, &value);
+            } else if (strcasecmp(key, "PREVIEW") == 0) {
+                musicInf.AssignInt("PREVIEW", &value);
                 songConfig->mPreview = value;
-            } else if (strcasecmp(key, str_SONGBIG) == 0) {
-                musicInf.AssignInt(str_SONGBIG, &value);
+            } else if (strcasecmp(key, "SONGBIG") == 0) {
+                musicInf.AssignInt("SONGBIG", &value);
                 songConfig->mSongBig = value;
             }
         }
@@ -6307,7 +6254,6 @@ INCLUDE_ASM("sound/bankmonitor", cMusicSys_LoadRandomLoopBank);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" int cSongInstance_GetRandomLoopBank(cSongInstance* p);
 extern "C" void cBankManager_BANK_AsyncLoad(void* self, int i, void* id, int a3);
-extern char str_pct_spct_s_c[];
 
 
 /**
@@ -6325,7 +6271,7 @@ void cMusicSys::LoadRandomLoopBank()
         if (songInstance->mpConfig->mNumBankData != 0) {
             int n = songInstance->GetRandomLoopBank();
             cSongInstance* currentSong = mSongInstance;
-            sprintf(buf, str_pct_spct_s_c, currentSong->mPath, currentSong->mpConfig->mBankData[n]);
+            sprintf(buf, "%s%s", currentSong->mPath, currentSong->mpConfig->mBankData[n]);
             cBankManager_BANK_AsyncLoad(static_cast<cBankManager*>(this), bank, buf, 0x100);
             mSongInstance->mLoopBankState = 1;
         }

@@ -124,7 +124,6 @@ bool cMoveNode::shouldRebound()
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 struct tModifierBlock;
 tModifierBlock* tModifierBlock_tModifierBlock(tModifierBlock* self);
-extern const char str_ModifierBlock[];
 
 
 //100%
@@ -135,7 +134,7 @@ INCLUDE_ASM("object/movenode", cMoveNode_addModifierBlock__FP9cMoveNode);
  */
 void cMoveNode::addModifierBlock()
 {
-    void* mem = cMemMan_alloc(40, str_ModifierBlock, 0x20000000, 0);
+    void* mem = cMemMan_alloc(40, "ModifierBlock", 0x20000000, 0);
     ModifierBlock = tModifierBlock_tModifierBlock((tModifierBlock*)mem);
 }
 #endif
@@ -412,7 +411,6 @@ void cMoveNode::addDebounce(tAddDebounceData* data)
 INCLUDE_ASM("object/movenode", cMoveNode_addPosition);
 #ifdef SKIP_ASM
 struct sMoveQuad;
-extern char str_PositionModifier[];
 extern "C" void* cPositionModifier_cPositionModifier(cPositionModifier* self, const t4Vector* pos);
 extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifier* mod);
 
@@ -428,9 +426,9 @@ void cMoveNode::addPosition(const t4Vector* pos)
 {
 #if RETAIL_VTABLES
     addTransformModifier((cTransformModifier*)cPositionModifier_cPositionModifier(
-        (cPositionModifier*)cMemMan_alloc(144, str_PositionModifier, 0x20000000, 0), pos));
+        (cPositionModifier*)cMemMan_alloc(144, "PositionModifier", 0x20000000, 0), pos));
 #else
-    addTransformModifier(new (str_PositionModifier, 0x20000000, 0) cPositionModifier(pos));
+    addTransformModifier(new ("PositionModifier", 0x20000000, 0) cPositionModifier(pos));
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -438,7 +436,6 @@ void cMoveNode::addPosition(const t4Vector* pos)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addPosition1);
 #ifdef SKIP_ASM
-extern char str_PositionModifier[];
 extern "C" void* cPositionModifier_cPositionModifier1(cPositionModifier* mem, t4Matrix* desc);
 extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifier* mod);
 
@@ -454,9 +451,9 @@ void cMoveNode::addPosition1(t4Matrix* desc)
 {
 #if RETAIL_VTABLES
     addTransformModifier((cTransformModifier*)cPositionModifier_cPositionModifier1(
-        (cPositionModifier*)cMemMan_alloc(144, str_PositionModifier, 0x20000000, 0), (t4Matrix*)desc));
+        (cPositionModifier*)cMemMan_alloc(144, "PositionModifier", 0x20000000, 0), (t4Matrix*)desc));
 #else
-    addTransformModifier(new (str_PositionModifier, 0x20000000, 0) cPositionModifier(desc));
+    addTransformModifier(new ("PositionModifier", 0x20000000, 0) cPositionModifier(desc));
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -465,7 +462,6 @@ void cMoveNode::addPosition1(t4Matrix* desc)
 INCLUDE_ASM("object/movenode", cMoveNode_addParent);
 #ifdef SKIP_ASM
 struct sMoveQuad;
-extern char str_ParentModifier[];
 extern "C" void* cParentModifier_cParentModifier1(cParentModifier* self, tInstanceRecord* parentInstance, int meshIndex,
                                                   const t4Vector* pos);
 extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifier* mod);
@@ -481,11 +477,11 @@ extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifi
 void cMoveNode::addParent(tInstanceRecord* parentinst, int mesh, const t4Vector* pos)
 {
 #if RETAIL_VTABLES
-    void* mem = cMemMan_alloc(176, str_ParentModifier, 0x20000000, 0);
+    void* mem = cMemMan_alloc(176, "ParentModifier", 0x20000000, 0);
     addTransformModifier((cTransformModifier*)cParentModifier_cParentModifier1((cParentModifier*)mem, parentinst, mesh,
                                                                                 pos));
 #else
-    addTransformModifier(new (str_ParentModifier, 0x20000000, 0) cParentModifier(parentinst, mesh, pos));
+    addTransformModifier(new ("ParentModifier", 0x20000000, 0) cParentModifier(parentinst, mesh, pos));
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -493,7 +489,6 @@ void cMoveNode::addParent(tInstanceRecord* parentinst, int mesh, const t4Vector*
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addMagnet);
 #ifdef SKIP_ASM
-extern char str_MagnetModifier[];
 extern "C" void* cMagnetModifier_cMagnetModifier(cMagnetModifier* self, tInstanceRecord* owner, t4Matrix* a2, float f0, float f1);
 extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifier* mod);
 
@@ -509,10 +504,10 @@ void cMoveNode::addMagnet(t4Matrix* mat, float radius, float magnetSpeed)
 {
 #if RETAIL_VTABLES
     addTransformModifier((cTransformModifier*)cMagnetModifier_cMagnetModifier((cMagnetModifier*)cMemMan_alloc(176,
-            str_MagnetModifier, 0x20000000, 0),
+            "MagnetModifier", 0x20000000, 0),
                                       Instance, mat, radius, magnetSpeed));
 #else
-    addTransformModifier(new (str_MagnetModifier, 0x20000000, 0) cMagnetModifier(Instance, mat, radius, magnetSpeed));
+    addTransformModifier(new ("MagnetModifier", 0x20000000, 0) cMagnetModifier(Instance, mat, radius, magnetSpeed));
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -521,7 +516,6 @@ void cMoveNode::addMagnet(t4Matrix* mat, float radius, float magnetSpeed)
 INCLUDE_ASM("object/movenode", cMoveNode_addAvaSpline);
 #ifdef SKIP_ASM
 extern int cAvalanche_m_badCookie;
-extern char str_AvaSplineModifier[];
 extern "C" void* cAvaSplineModifier_cAvaSplineModifier(cAvaSplineModifier* self, tInstanceRecord* src);
 extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifier* mod);
 
@@ -537,9 +531,9 @@ void cMoveNode::addAvaSpline()
     if (cAvalanche_m_badCookie == 0) {
 #if RETAIL_VTABLES
         addTransformModifier((cTransformModifier*)cAvaSplineModifier_cAvaSplineModifier(
-            (cAvaSplineModifier*)cMemMan_alloc(144, str_AvaSplineModifier, 0x20000000, 0), Instance));
+            (cAvaSplineModifier*)cMemMan_alloc(144, "AvaSplineModifier", 0x20000000, 0), Instance));
 #else
-        addTransformModifier(new (str_AvaSplineModifier, 0x20000000, 0) cAvaSplineModifier(Instance));
+        addTransformModifier(new ("AvaSplineModifier", 0x20000000, 0) cAvaSplineModifier(Instance));
 #endif /* RETAIL_VTABLES */
     }
 }
@@ -548,7 +542,6 @@ void cMoveNode::addAvaSpline()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addSpline1);
 #ifdef SKIP_ASM
-extern char str_SplineModifier[];
 extern "C" void* cSplineModifier_cSplineModifier1(void* mem, void* desc);
 extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifier* mod);
 
@@ -563,10 +556,10 @@ extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifi
 void cMoveNode::addSpline1(tAddSplineData* desc)
 {
 #if RETAIL_VTABLES
-    addTransformModifier((cTransformModifier*)cSplineModifier_cSplineModifier1(cMemMan_alloc(0xF0, str_SplineModifier,
+    addTransformModifier((cTransformModifier*)cSplineModifier_cSplineModifier1(cMemMan_alloc(0xF0, "SplineModifier",
             0x20000000, 0), desc));
 #else
-    addTransformModifier(new (str_SplineModifier, 0x20000000, 0) cSplineModifier(desc));
+    addTransformModifier(new ("SplineModifier", 0x20000000, 0) cSplineModifier(desc));
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -574,7 +567,6 @@ void cMoveNode::addSpline1(tAddSplineData* desc)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addSpline);
 #ifdef SKIP_ASM
-extern char str_MultiSplineModifier[];
 extern "C" void* cMultiSplineModifier_cMultiSplineModifier(void* mem, void* desc, void* owner);
 extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifier* mod);
 
@@ -587,10 +579,10 @@ void cMoveNode::addSpline(tAddMultiSplineData* desc)
 {
 #if RETAIL_VTABLES
     addTransformModifier((cTransformModifier*)cMultiSplineModifier_cMultiSplineModifier(cMemMan_alloc(88,
-            str_MultiSplineModifier, 0x20000000, 0), desc,
+            "MultiSplineModifier", 0x20000000, 0), desc,
                                       Instance));
 #else
-    addTransformModifier(new (str_MultiSplineModifier, 0x20000000, 0) cMultiSplineModifier(desc, Instance));
+    addTransformModifier(new ("MultiSplineModifier", 0x20000000, 0) cMultiSplineModifier(desc, Instance));
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -598,8 +590,6 @@ void cMoveNode::addSpline(tAddMultiSplineData* desc)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addUVScroll);
 #ifdef SKIP_ASM
-extern char str_UVScrollModifier[];
-
 /**
  * Adds a UV-scroll modifier built from a placement record: a new "UVScrollModifier" on the node.
  *
@@ -607,14 +597,13 @@ extern char str_UVScrollModifier[];
  */
 void cMoveNode::addUVScroll(const tAddUVScrollData& udata)
 {
-    addUVScrollModifier(new (str_UVScrollModifier, 0x20000000, 0) cUVScrollModifier(udata));
+    addUVScrollModifier(new ("UVScrollModifier", 0x20000000, 0) cUVScrollModifier(udata));
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addTexFlip);
 #ifdef SKIP_ASM
-extern char str_TexFlipModifier[];
 extern "C" void cMoveNode_addTexFlipModifier(cMoveNode* self, cTexFlipModifier* mod);
 
 /**
@@ -625,14 +614,13 @@ extern "C" void cMoveNode_addTexFlipModifier(cMoveNode* self, cTexFlipModifier* 
  */
 void cMoveNode::addTexFlip(void* desc)
 {
-    addTexFlipModifier(new (str_TexFlipModifier, 0x20000000, 0) cTexFlipModifier(desc, Instance));
+    addTexFlipModifier(new ("TexFlipModifier", 0x20000000, 0) cTexFlipModifier(desc, Instance));
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addBoost);
 #ifdef SKIP_ASM
-extern char str_BoostModifier[];
 extern "C" void* cBoostModifier_cBoostModifier(void* mem, void* desc, void* owner);
 extern "C" void cMoveNode_addPhysicsModifier(cMoveNode* self, cPhysicsModifier* mod);
 
@@ -645,10 +633,10 @@ extern "C" void cMoveNode_addPhysicsModifier(cMoveNode* self, cPhysicsModifier* 
 void cMoveNode::addBoost(tAddBoostData* desc)
 {
 #if RETAIL_VTABLES
-    addPhysicsModifier((cPhysicsModifier*)cBoostModifier_cBoostModifier(cMemMan_alloc(80, str_BoostModifier,
+    addPhysicsModifier((cPhysicsModifier*)cBoostModifier_cBoostModifier(cMemMan_alloc(80, "BoostModifier",
             0x20000000, 0), desc, Instance));
 #else
-    addPhysicsModifier(new (str_BoostModifier, 0x20000000, 0) cBoostModifier(desc, Instance));
+    addPhysicsModifier(new ("BoostModifier", 0x20000000, 0) cBoostModifier(desc, Instance));
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -656,7 +644,6 @@ void cMoveNode::addBoost(tAddBoostData* desc)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addParticle);
 #ifdef SKIP_ASM
-extern char str_ParticleModifier[];
 extern "C" void* cParticleModifier_cParticleModifier(void* mem, void* desc, void* owner);
 void cMoveNode_addEffectModifier(cMoveNode* self, void* mod);
 
@@ -668,11 +655,11 @@ void cMoveNode_addEffectModifier(cMoveNode* self, void* mod);
 void cMoveNode::addParticle(tParticleData* desc)
 {
 #if RETAIL_VTABLES
-    addEffectModifier(cParticleModifier_cParticleModifier(cMemMan_alloc(0x1F0, str_ParticleModifier, 0x20000000, 0),
+    addEffectModifier(cParticleModifier_cParticleModifier(cMemMan_alloc(0x1F0, "ParticleModifier", 0x20000000, 0),
             desc,
                                                     Instance));
 #else
-    addEffectModifier(new (str_ParticleModifier, 0x20000000, 0) cParticleModifier(desc, Instance));
+    addEffectModifier(new ("ParticleModifier", 0x20000000, 0) cParticleModifier(desc, Instance));
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -682,7 +669,6 @@ INCLUDE_ASM("object/movenode", cMoveNode_addDynamicParticle);
 #ifdef SKIP_ASM
 void operator_delete(int* ptr);
 extern "C" void* cDynamicParticleModifier_cDynamicParticleModifier1(void* mem, void* desc, void* inst, int index, void* a4);
-extern const char str_DynamicParticleModifier[];
 
 /**
  * Adds a particle effect tied to one of the node's meshes ("DynamicParticleModifier"); a bad mesh index frees
@@ -699,14 +685,13 @@ void cMoveNode::addDynamicParticle(void* desc, int index, t4Vector* offset)
         return;
     }
     addEffectModifier(cDynamicParticleModifier_cDynamicParticleModifier1(cMemMan_alloc(624,
-            str_DynamicParticleModifier, 0x20000000, 0), desc, Instance, index, offset));
+            "DynamicParticleModifier", 0x20000000, 0), desc, Instance, index, offset));
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addRoller);
 #ifdef SKIP_ASM
-extern char str_RollerModifier[];
 extern "C" void* cRollerModifier_cRollerModifier(void* mem, void* a1, void* a2, void* a3);
 extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifier* mod);
 
@@ -719,7 +704,7 @@ extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifi
  */
 void cMoveNode::addRoller(void* rdata, void* ii, void* ci)
 {
-    addTransformModifier((cTransformModifier*)cRollerModifier_cRollerModifier(cMemMan_alloc(720, str_RollerModifier,
+    addTransformModifier((cTransformModifier*)cRollerModifier_cRollerModifier(cMemMan_alloc(720, "RollerModifier",
             0x20000000, 0), rdata, ii, ci));
 }
 #endif
@@ -727,7 +712,6 @@ void cMoveNode::addRoller(void* rdata, void* ii, void* ci)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addRail);
 #ifdef SKIP_ASM
-extern char str_RailModifier[];
 extern "C" int tModifierBlock_findRail(void* self, int id);
 extern "C" void* cRailModifier_cRailModifier(void* mem, void* desc, void* owner);
 extern "C" void cMoveNode_addRailModifier(cMoveNode* self, cRailModifier* item);
@@ -744,7 +728,7 @@ void cMoveNode::addRail(tAddRailData* desc)
     if (block != 0 && tModifierBlock_findRail(block, (int)desc->SplineId) != 0) {
         return;
     }
-    addRailModifier((cRailModifier*)cRailModifier_cRailModifier(cMemMan_alloc(144, str_RailModifier, 0x20000000, 0),
+    addRailModifier((cRailModifier*)cRailModifier_cRailModifier(cMemMan_alloc(144, "RailModifier", 0x20000000, 0),
             desc,
                                       Instance));
 }
@@ -753,7 +737,6 @@ void cMoveNode::addRail(tAddRailData* desc)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/movenode", cMoveNode_addHalo);
 #ifdef SKIP_ASM
-extern char str_HaloModifier[];
 extern "C" void* cHaloModifier_cHaloModifier(void* mem, void* desc, void* owner);
 void cMoveNode_addEffectModifier(cMoveNode* self, void* mod);
 
@@ -764,7 +747,7 @@ void cMoveNode_addEffectModifier(cMoveNode* self, void* mod);
  */
 void cMoveNode::addHalo(void* desc)
 {
-    addEffectModifier(new (str_HaloModifier, 0x20000000, 0) cHaloModifier((tAddHaloData*)desc, Instance));
+    addEffectModifier(new ("HaloModifier", 0x20000000, 0) cHaloModifier((tAddHaloData*)desc, Instance));
 }
 #endif
 
@@ -2332,7 +2315,6 @@ cMultiParticleMan::~cMultiParticleMan()
 //100%
 INCLUDE_ASM("object/movenode", cMultiParticleMan_addParticle);
 #ifdef SKIP_ASM
-extern char str_MultiParticle[];
 extern "C" void* __14cMultiParticlePvi(cMultiParticle* mem, void* particleData, int maxInst);
 
 /**
@@ -2350,7 +2332,7 @@ void cMultiParticleMan::addParticle(int i, void* pdata, int numInst)
 {
     void** slot = (void**)&Particles[i];
     if (*slot == 0) {
-        *slot = new (str_MultiParticle, 0x20000000, 0) cMultiParticle(pdata, numInst);
+        *slot = new ("MultiParticle", 0x20000000, 0) cMultiParticle(pdata, numInst);
     }
 }
 #endif
@@ -2525,7 +2507,7 @@ void cMultiParticleMan::readFromReplayFrame(cBxReplayFrame* stream)
         int has;
         stream->read((char*)&has, 4);
         if (has) {
-            cMultiParticle* mem = (cMultiParticle*)cMemMan_alloc(80, str_MultiParticle, 0x20000000, 0);
+            cMultiParticle* mem = (cMultiParticle*)cMemMan_alloc(80, "MultiParticle", 0x20000000, 0);
             Particles[i] = mem->cMultiParticle1(stream);
         } else {
             Particles[i] = 0;
@@ -2552,7 +2534,6 @@ struct sQuad_7DD8 {
 
 
 
-extern char str_Particle_b[];
 extern "C" void MEM_copy(void* dst, const void* src, int n);
 extern "C" void cMultiParticle_setupMultiParticle(void* self);
 
@@ -2571,7 +2552,7 @@ cMultiParticle::cMultiParticle(void* particleData, int maxInst)
     cMultiParticle* self = this;
     self->MaxInst = maxInst;
     self->NumInst = 0;
-    tParticleData* buf = (tParticleData*)cMemMan_alloc(216, str_Particle_b, 0x20000000, 0);
+    tParticleData* buf = (tParticleData*)cMemMan_alloc(216, "Particle", 0x20000000, 0);
     self->Particle = buf;
     MEM_copy(buf, particleData, 216);
     cMultiParticle_setupMultiParticle(self);
@@ -2608,7 +2589,7 @@ cMultiParticle* cMultiParticle::cMultiParticle1(cBxReplayFrame* stream)
     sQuad_7DD8* ab = (sQuad_7DD8*)&self->BoundBox;
     read_357E80(stream, self, 4);
     read_357E80(stream, &self->NumInst, 4);
-    tParticleData* buf = (tParticleData*)cMemMan_alloc(216, str_Particle_b, 0x20000000, 0);
+    tParticleData* buf = (tParticleData*)cMemMan_alloc(216, "Particle", 0x20000000, 0);
     self->Particle = buf;
     read_357E80(stream, buf, 216);
     cMultiParticle_setupMultiParticle(self);

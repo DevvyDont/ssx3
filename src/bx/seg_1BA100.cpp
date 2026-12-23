@@ -2106,8 +2106,6 @@ cWorldPainterMan::~cWorldPainterMan()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cWorldPainterMan_init);
 #ifdef SKIP_ASM
-extern char str_cWorldPainterMan[];
-
 /**
  * Sizes the section cache for a world: frees any old array and allocates @p n fresh sections.
  *
@@ -2122,7 +2120,7 @@ void cWorldPainterMan::init(int n)
     delete[] m_pCache;
     m_uiNumSections = (unsigned int)n;
     cWorldPainterSection*& cache = m_pCache;
-    cache = new (str_cWorldPainterMan, 0x20000000, 0) cWorldPainterSection[n];
+    cache = new ("cWorldPainterMan", 0x20000000, 0) cWorldPainterSection[n];
 }
 #endif
 
@@ -2257,8 +2255,6 @@ void cWorldPainterSection::update()
 INCLUDE_ASM("bx/seg_1BA100", cWorldPainterSection_load);
 #ifdef SKIP_ASM
 extern "C" int ASYNCFILE_load_B4D8(const char*, int) __asm__("ASYNCFILE_load");
-extern char str_bar_d[];
-extern char str_swp[];
 /**
  * Starts an asynchronous load of a section's world-painter file.
  *
@@ -2271,7 +2267,7 @@ extern char str_swp[];
 void cWorldPainterSection::load(const cBXString& fileName)
 {
     m_iStreamed = 0;
-    m_iAsyncHandle = ASYNCFILE_load_B4D8((str_bar_d + fileName + str_swp).Str, 0);
+    m_iAsyncHandle = ASYNCFILE_load_B4D8(("|" + fileName + ".swp").Str, 0);
     int n = m_iAsyncHandle;
     m_iState = n <= 0 ? 2 : 1;
 }

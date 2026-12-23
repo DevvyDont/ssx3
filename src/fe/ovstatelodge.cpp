@@ -46,8 +46,6 @@ int cBELibrary_getRiderIndex(int rider);
 extern "C" int cBEStatInterface_getStatLevel(void* iface, int rider);
 extern "C" char* cBERewardInterface_getPeakPass(void* self, int a1, int a2);
 extern "C" void cFEStateMountainRoom_loadPeakPass_Room(void* self) __asm__("cFEStateMountainRoom_loadPeakPass");
-extern char str_dot_loc_arrow[];
-extern char str_dot_visit_arrow[];
 
 /**
  * Constructs the lodge's mountain (trophy) room state for a player and starts loading the character's peak
@@ -109,8 +107,10 @@ cFEStateMountainRoom::cFEStateMountainRoom(cUIEngine* ui, signed char idx) : cFE
     room->mTextureFileIndex = -1;
     room->mFrontTextureID = -1;
     room->mpPeakPassInfo = (tPeakPassInfo*)item;
-    (*(int*)&room->mpNotDoneElem) = cUITextureBank_getElementByHashname((char*)&ui->mTextureBank, GetHashValue32(str_dot_loc_arrow));
-    (*(int*)&room->mpDoneElem) = cUITextureBank_getElementByHashname((char*)&ui->mTextureBank, GetHashValue32(str_dot_visit_arrow));
+    (*(int*)&room->mpNotDoneElem) = cUITextureBank_getElementByHashname((char*)&ui->mTextureBank,
+                                                                        GetHashValue32("dot_loc arrow"));
+    (*(int*)&room->mpDoneElem) = cUITextureBank_getElementByHashname((char*)&ui->mTextureBank,
+                                                                     GetHashValue32("dot_visit arrow"));
     cFEStateMountainRoom_loadPeakPass_Room(this);
 }
 #endif
@@ -150,13 +150,6 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
-extern char str_125mountainroom[];
-extern char str_Numb_1[];
-extern char str_Numb_2[];
-extern char str_Numb_3[];
-extern char str_1_c[];
-extern char str_2[];
-extern char str_3[];
 
 /**
  * Creates the mountain room screen ("125mountainroom"), labels the peak numbers 1-3, and calls
@@ -165,22 +158,22 @@ extern char str_3[];
 void cFEStateMountainRoom::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_125mountainroom), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("125mountainroom"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
-    cUIText* textObj1 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Numb_1));
+    cUIText* textObj1 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Numb 1"));
     if (textObj1 != 0) {
-        textObj1->setAsciiString(str_1_c);
+        textObj1->setAsciiString("1");
     }
-    cUIText* textObj2 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Numb_2));
+    cUIText* textObj2 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Numb 2"));
     if (textObj2 != 0) {
-        textObj2->setAsciiString(str_2);
+        textObj2->setAsciiString("2");
     }
-    cUIText* textObj3 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Numb_3));
+    cUIText* textObj3 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Numb 3"));
     if (textObj3 != 0) {
-        textObj3->setAsciiString(str_3);
+        textObj3->setAsciiString("3");
     }
     cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 7);
 }
@@ -220,38 +213,6 @@ extern "C" void memset(void* dst, int c, int n);
 
 struct sName5_2AD0 { char c[5]; };
 extern sName5_2AD0 str_nm1w_b[];
-extern char str_screentitle[];
-extern char str_kT_TITLETrophyRoom[];
-extern char str_Group_peak_pass[];
-extern char str_Front[];
-extern char str_peak_pass[];
-extern char str_level_numb_back[];
-extern char str_level_numb_front[];
-extern char str_mrk_race_0[];
-extern char str_mrk_race_1[];
-extern char str_mrk_race_2[];
-extern char str_mrk_race_3[];
-extern char str_mrk_race_4[];
-extern char str_mrk_slopestyle_0[];
-extern char str_mrk_slopestyle_1[];
-extern char str_mrk_slopestyle_2[];
-extern char str_mrk_superpipe_0[];
-extern char str_mrk_superpipe_1[];
-extern char str_mrk_superpipe_2[];
-extern char str_mrk_racebackcountry_0[];
-extern char str_mrk_racebackcountry_1[];
-extern char str_mrk_racebackcountry_2[];
-extern char str_mrk_freestylebackcountry_0[];
-extern char str_mrk_freestylebackcountry_1[];
-extern char str_mrk_freestylebackcountry_2[];
-extern char str_mrk_bigair_0[];
-extern char str_mrk_bigair_1[];
-extern char str_mrk_bigair_2[];
-extern char str_Peak_pass_text[];
-extern char str_peak1[];
-extern char str_peak2[];
-extern char str_peak3[];
-extern char str_helptext[];
 
 // Stores a widget the screen creates into its member and hides it (cUIThing::setVisible, slot 9).
 template <class T> static inline void bindHidden(T*& member, cUIThing* pWidget)
@@ -274,23 +235,23 @@ template <class T> static inline void bindHidden(T*& member, cUIThing* pWidget)
 void cFEStateMountainRoom::onWidgetCreate(cUIThing* pWidget)
 {
     int widgetHash = pWidget->mHashName;
-    if (widgetHash == GetHashValue32(str_screentitle)) {
-        cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32(str_kT_TITLETrophyRoom));
+    if (widgetHash == GetHashValue32("screentitle")) {
+        cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32("kT_TITLETrophyRoom"));
         return;
     }
-    if (widgetHash == GetHashValue32(str_Group_peak_pass)) {
+    if (widgetHash == GetHashValue32("Group peak pass")) {
         bindHidden(mpPassGroup, pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_Front)) {
+    if (widgetHash == GetHashValue32("Front")) {
         bindHidden(mpPassFrontGroup, pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_peak_pass)) {
+    if (widgetHash == GetHashValue32("peak pass")) {
         mpPassIcon = (cUIIcon*)pWidget;
         return;
     }
-    if (widgetHash == GetHashValue32(str_level_numb_back) || widgetHash == GetHashValue32(str_level_numb_front)) {
+    if (widgetHash == GetHashValue32("level numb back") || widgetHash == GetHashValue32("level numb front")) {
         char buf[20];
         *(sName5_2AD0*)buf = str_nm1w_b[0];
         memset(buf + 5, 0, 15);
@@ -303,103 +264,103 @@ void cFEStateMountainRoom::onWidgetCreate(cUIThing* pWidget)
         icon->mpTextureElem = elem;
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_race_0)) {
+    if (widgetHash == GetHashValue32("mrk_race_0")) {
         bindHidden(mpRaceMarkers[0], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_race_1)) {
+    if (widgetHash == GetHashValue32("mrk_race_1")) {
         bindHidden(mpRaceMarkers[1], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_race_2)) {
+    if (widgetHash == GetHashValue32("mrk_race_2")) {
         bindHidden(mpRaceMarkers[2], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_race_3)) {
+    if (widgetHash == GetHashValue32("mrk_race_3")) {
         bindHidden(mpRaceMarkers[3], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_race_4)) {
+    if (widgetHash == GetHashValue32("mrk_race_4")) {
         bindHidden(mpRaceMarkers[4], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_slopestyle_0)) {
+    if (widgetHash == GetHashValue32("mrk_slopestyle_0")) {
         bindHidden(mpSlopeStyleMarkers[0], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_slopestyle_1)) {
+    if (widgetHash == GetHashValue32("mrk_slopestyle_1")) {
         bindHidden(mpSlopeStyleMarkers[1], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_slopestyle_2)) {
+    if (widgetHash == GetHashValue32("mrk_slopestyle_2")) {
         bindHidden(mpSlopeStyleMarkers[2], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_superpipe_0)) {
+    if (widgetHash == GetHashValue32("mrk_superpipe_0")) {
         bindHidden(mpSuperPipeMarkers[0], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_superpipe_1)) {
+    if (widgetHash == GetHashValue32("mrk_superpipe_1")) {
         bindHidden(mpSuperPipeMarkers[1], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_superpipe_2)) {
+    if (widgetHash == GetHashValue32("mrk_superpipe_2")) {
         bindHidden(mpSuperPipeMarkers[2], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_racebackcountry_0)) {
+    if (widgetHash == GetHashValue32("mrk_racebackcountry_0")) {
         bindHidden(mpRaceBackCountryMarkers[0], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_racebackcountry_1)) {
+    if (widgetHash == GetHashValue32("mrk_racebackcountry_1")) {
         bindHidden(mpRaceBackCountryMarkers[1], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_racebackcountry_2)) {
+    if (widgetHash == GetHashValue32("mrk_racebackcountry_2")) {
         bindHidden(mpRaceBackCountryMarkers[2], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_freestylebackcountry_0)) {
+    if (widgetHash == GetHashValue32("mrk_freestylebackcountry_0")) {
         bindHidden(mpFreestyleBackCountryMarkers[0], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_freestylebackcountry_1)) {
+    if (widgetHash == GetHashValue32("mrk_freestylebackcountry_1")) {
         bindHidden(mpFreestyleBackCountryMarkers[1], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_freestylebackcountry_2)) {
+    if (widgetHash == GetHashValue32("mrk_freestylebackcountry_2")) {
         bindHidden(mpFreestyleBackCountryMarkers[2], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_bigair_0)) {
+    if (widgetHash == GetHashValue32("mrk_bigair_0")) {
         bindHidden(mpBigAirMarkers[0], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_bigair_1)) {
+    if (widgetHash == GetHashValue32("mrk_bigair_1")) {
         bindHidden(mpBigAirMarkers[1], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_mrk_bigair_2)) {
+    if (widgetHash == GetHashValue32("mrk_bigair_2")) {
         bindHidden(mpBigAirMarkers[2], pWidget);
         return;
     }
-    if (widgetHash == GetHashValue32(str_Peak_pass_text)) {
+    if (widgetHash == GetHashValue32("Peak pass text")) {
         pWidget->setMiscData(0);
         return;
     }
-    if (widgetHash == GetHashValue32(str_peak1)) {
+    if (widgetHash == GetHashValue32("peak1")) {
         pWidget->setMiscData(1);
         return;
     }
-    if (widgetHash == GetHashValue32(str_peak2)) {
+    if (widgetHash == GetHashValue32("peak2")) {
         pWidget->setMiscData(2);
         return;
     }
-    if (widgetHash == GetHashValue32(str_peak3)) {
+    if (widgetHash == GetHashValue32("peak3")) {
         pWidget->setMiscData(3);
         return;
     }
-    if (widgetHash == GetHashValue32(str_helptext)) {
+    if (widgetHash == GetHashValue32("helptext")) {
         bindHidden(mpHelpText, pWidget);
         return;
     }
@@ -475,10 +436,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void cUIStateStack_push_MR(void* list, void* item) __asm__("cUIStateStack_push");
-extern char str_kT_HELPViewPass[];
-extern char str_kT_HELPViewTrophies[];
-extern char str_kT_MAPHELPLockedPeak2[];
-extern char str_kT_MAPHELPLockedPeak3[];
 
 
 /**
@@ -525,23 +482,23 @@ void cFEStateMountainRoom::onWidgetEvent(cUIThing* w, unsigned int msg)
         int stringId = 0;
         switch (w->mMiscData) {
         case 0:
-            stringId = GetHashValue32(str_kT_HELPViewPass);
+            stringId = GetHashValue32("kT_HELPViewPass");
             break;
         case 1:
-            stringId = GetHashValue32(str_kT_HELPViewTrophies);
+            stringId = GetHashValue32("kT_HELPViewTrophies");
             break;
         case 2:
             if (mPeakNum > 0) {
-                stringId = GetHashValue32(str_kT_HELPViewTrophies);
+                stringId = GetHashValue32("kT_HELPViewTrophies");
             } else {
-                stringId = GetHashValue32(str_kT_MAPHELPLockedPeak2);
+                stringId = GetHashValue32("kT_MAPHELPLockedPeak2");
             }
             break;
         case 3:
             if (mPeakNum >= 2) {
-                stringId = GetHashValue32(str_kT_HELPViewTrophies);
+                stringId = GetHashValue32("kT_HELPViewTrophies");
             } else {
-                stringId = GetHashValue32(str_kT_MAPHELPLockedPeak3);
+                stringId = GetHashValue32("kT_MAPHELPLockedPeak3");
             }
             break;
         }
@@ -607,7 +564,6 @@ INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_updateTextureLoad);
 extern "C" bool cFEBoltFileManager_isFileLoaded(void* mgr, int bank, int i);
 extern "C" void* cFEBoltFileManager_getFileDataValue(void* mgr, int bank, int i);
 extern "C" void cFEStateMountainRoom_showPassFront(cFEStateMountainRoom* self);
-extern char str_pass[];
 
 
 
@@ -640,7 +596,7 @@ void cFEStateMountainRoom::updateTextureLoad()
     SHAPEFILE* fileData = (SHAPEFILE*)cFEBoltFileManager_getFileDataValue(mgr, mCharID, mTextureFileIndex);
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
     // ORIGINAL-PTR: a shape file's table holds each shape's byte offset from the start of the file (a file blob)
-    int id = ps2GraphicsMan->AddTexture((const SHAPE*)((char*)fileData + fileData->tbl[0].offset), str_pass, 0, 1, -1);
+    int id = ps2GraphicsMan->AddTexture((const SHAPE*)((char*)fileData + fileData->tbl[0].offset), "pass", 0, 1, -1);
     cUIIcon* passIcon = mpPassIcon;
     mFrontTextureID = id;
     passIcon->mTextureID = id;
@@ -813,7 +769,6 @@ INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_onCreateScreen);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-extern char str_126peakroom[];
 
 /**
  * Creates the peak (trophy) room screen ("126peakroom") and plays its first frame.
@@ -821,7 +776,7 @@ extern char str_126peakroom[];
 void cFEStatePeakRoom::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_126peakroom), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("126peakroom"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -841,13 +796,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" char* cBERewardInterface_getTrophy(void* self, int a1, int a2);
 extern "C" int cBERewardInterface_isTrophyOwned(void* self, int rider, int a, int b, int c);
 extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
-extern char str_screentitle[];
-extern char str_kT_Peak3name[];
-extern char str_kT_Peak2name[];
-extern char str_kT_Peak1name[];
-extern char str_check[];
-extern char str_nocheck[];
-extern char str_helptext[];
 extern char* cFEStatePeakRoom_categoryWidgetNameTable[];
 extern char* cFEStatePeakRoom_trophyWidgetNameTable[];
 extern char* cFEStatePeakRoom_textModelWidgetNameTable[];
@@ -868,24 +816,24 @@ extern char* cFEStatePeakRoom_noCheckWidgetNameTable[];
 void cFEStatePeakRoom::onWidgetCreate(cUIThing* pWidget)
 {
     int widgetHash = pWidget->mHashName;
-    if (widgetHash == GetHashValue32(str_screentitle)) {
+    if (widgetHash == GetHashValue32("screentitle")) {
         int roomMode = mPeakNum;
         if (roomMode == kPEAK_3)
-            cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32(str_kT_Peak3name));
+            cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32("kT_Peak3name"));
         else if (roomMode == kPEAK_2)
-            cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32(str_kT_Peak2name));
+            cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32("kT_Peak2name"));
         else
-            cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32(str_kT_Peak1name));
+            cUIText_setUnicodeStringByID((cUIText*)pWidget, GetHashValue32("kT_Peak1name"));
     }
-    if (widgetHash == GetHashValue32(str_check)) {
+    if (widgetHash == GetHashValue32("check")) {
         mpCheckElem = ((cUIIcon*)pWidget)->mpTextureElem;
         return;
     }
-    if (widgetHash == GetHashValue32(str_nocheck)) {
+    if (widgetHash == GetHashValue32("nocheck")) {
         mpNoCheckElem = ((cUIIcon*)pWidget)->mpTextureElem;
         return;
     }
-    if (widgetHash == GetHashValue32(str_helptext)) {
+    if (widgetHash == GetHashValue32("helptext")) {
         bindHidden(mpHelpText, pWidget);
         return;
     }
@@ -1075,8 +1023,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" int cBERewardInterface_isTrophyOwned(void* self, int rider, int a, int b, int c);
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern char str_kT_HELPSelectGoal[];
-extern char str_kT_HELP_LockedGoal[];
 
 class cPeakWidget_3EC8 {
 public:
@@ -1102,9 +1048,9 @@ void cFEStatePeakRoom::updateHelpText(int index)
     if (mpHelpText != 0) {
         if (cBERewardInterface_isTrophyOwned(cBE_getInterface_Fv(cBE_getBE(), 13), mUserNum,
                           mCharID, mPeakNum, index) != 0) {
-            mpHelpText->setUnicodeStringByID(GetHashValue32(str_kT_HELPSelectGoal));
+            mpHelpText->setUnicodeStringByID(GetHashValue32("kT_HELPSelectGoal"));
         } else {
-            mpHelpText->setUnicodeStringByID(GetHashValue32(str_kT_HELP_LockedGoal));
+            mpHelpText->setUnicodeStringByID(GetHashValue32("kT_HELP_LockedGoal"));
         }
         ((cUIThing*)mpHelpText)->setVisible(1);
     }

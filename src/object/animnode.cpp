@@ -20,8 +20,6 @@ INCLUDE_ASM("object/animnode", cAnimNode_setAnimMeshCache);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 extern "C" void cAnimFrame_setAnimRecord(void* self, void* src);
-extern char str_IntersectInfo[];
-extern char str_MeshVelocity[];
 
 
 
@@ -48,12 +46,12 @@ void cAnimNode::setAnimMeshCache()
     }
     if (NumAnimMeshes != 0) {
         cMeshAnimFrame*& frames = AnimFrames;
-        frames = new (str_IntersectInfo, 0x20000000, 0) cMeshAnimFrame[NumAnimMeshes];
+        frames = new ("IntersectInfo", 0x20000000, 0) cMeshAnimFrame[NumAnimMeshes];
     } else {
         AnimFrames = 0;
     }
     tMeshVelocity*& refs = (MeshVelocity);
-    refs = new (str_MeshVelocity, 0x20000000, 0) tMeshVelocity[def->m_iNumMeshes];
+    refs = new ("MeshVelocity", 0x20000000, 0) tMeshVelocity[def->m_iNumMeshes];
     entry = (def->m_MeshHeirarchy);
     int k = 0;
     for (i = 0; i < def->m_iNumMeshes; i++, entry++) {
@@ -436,7 +434,6 @@ INCLUDE_ASM("object/animnode", cFloatingNode_cFloatingNode);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cFloatingNode;
-extern char str_FloatingMats[];
 
 struct sAnimFrame_EC58 {
     char data[0x40];
@@ -483,7 +480,7 @@ cFloatingNode::cFloatingNode(int bucket, tInstanceRecord* instRecord, tMakeFloat
     Z = rootPos.z;
     initInfo();
     sAnimFrame_EC58** pf = (sAnimFrame_EC58**)(&AnimMats);
-    *pf = new (str_FloatingMats, 0x20000000, 0) sAnimFrame_EC58[Instance->m_Model->m_iNumMeshes];
+    *pf = new ("FloatingMats", 0x20000000, 0) sAnimFrame_EC58[Instance->m_Model->m_iNumMeshes];
     Flags |= 1;
     tInstanceRecord* record = Instance;
     record->m_iFlags = ((unsigned int)record->m_iFlags & 0xFFFFFFFD) | 4;
@@ -494,7 +491,6 @@ cFloatingNode::cFloatingNode(int bucket, tInstanceRecord* instRecord, tMakeFloat
 INCLUDE_ASM("object/animnode", cFloatingNode_cFloatingNode1);
 #ifdef SKIP_ASM
 struct cFloatingNode;
-extern char str_FloatingMats[];
 
 // Element type with an empty constructor; the array new leaves only its loop counters.
 struct sAnimFrame_ED88 {
@@ -525,7 +521,7 @@ cFloatingNode::cFloatingNode(int bucket, cBxReplayFrame* stream) : cMoveNode(buc
     }
     stream->read((char*)&ZSpring, 72);
     sAnimFrame_ED88** pf = (sAnimFrame_ED88**)(&AnimMats);
-    *pf = new (str_FloatingMats, 0x20000000, 0) sAnimFrame_ED88[Instance->m_Model->m_iNumMeshes];
+    *pf = new ("FloatingMats", 0x20000000, 0) sAnimFrame_ED88[Instance->m_Model->m_iNumMeshes];
     Flags |= 1;
 }
 #endif

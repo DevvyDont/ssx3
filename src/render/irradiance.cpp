@@ -7,9 +7,6 @@ INCLUDE_ASM("render/irradiance", cIrradianceDataBase_Load);
 void cMemMan_free(void*);
 extern "C" void* FILE_load(const char* name, int flags);
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
-extern const char str_data_worlds_irr_dat[];
-extern const char str_IrradianceNames[];
-extern const char str_IrradianceArray[];
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
@@ -29,16 +26,16 @@ struct cIrradianceDataBase_ACD0 {
  */
 void cIrradianceDataBase::Load()
 {
-    int* file = (int*)FILE_load(str_data_worlds_irr_dat, 0x100);
+    int* file = (int*)FILE_load("data/worlds/irr.dat", 0x100);
     mData = (char*)file;
     int n = file[0];
     char* src = (char*)(file + 1);
     int indexSize = n * 8;
     int sampleSize = n * 160;
     mNumItem = n;
-    mIrradianceNames = (char*)operator_new_tag(indexSize, str_IrradianceNames, 0, 0);
+    mIrradianceNames = (char*)operator_new_tag(indexSize, "IrradianceNames", 0, 0);
     char* src2 = src + indexSize;
-    mIrradianceArray = (cIrradiance*)operator_new_tag(sampleSize, str_IrradianceArray, 0x2000000, 0);
+    mIrradianceArray = (cIrradiance*)operator_new_tag(sampleSize, "IrradianceArray", 0x2000000, 0);
     func_0041605C(mIrradianceNames, src, indexSize);
     func_0041605C(mIrradianceArray, src2, sampleSize);
     if ((int*)mData != 0) {

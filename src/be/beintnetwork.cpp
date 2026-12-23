@@ -14,7 +14,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 #endif /* !RETAIL_VTABLES */
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_BENetworkInt[];
 extern void* cBENetworkInterface_vtbl[16];
 
 //99.58%
@@ -31,11 +30,11 @@ void* cBENetworkInterface_getThis()
 {
     if (cBENetworkInterface_instance == 0) {
 #if RETAIL_VTABLES
-        cBENetworkInterface* mem = (cBENetworkInterface*)cMemMan_alloc(0x10, str_BENetworkInt, 0, 0);
+        cBENetworkInterface* mem = (cBENetworkInterface*)cMemMan_alloc(0x10, "BENetworkInt", 0, 0);
         mem->bIsActive = 0;
         VPTR_OF(cBEInterface, mem) = cBENetworkInterface_vtbl;
 #else
-        cBENetworkInterface* mem = new (str_BENetworkInt, 0, 0) cBENetworkInterface;
+        cBENetworkInterface* mem = new ("BENetworkInt", 0, 0) cBENetworkInterface;
         mem->bIsActive = 0;
 #endif /* RETAIL_VTABLES */
         cBENetworkInterface_instance = mem;
@@ -457,7 +456,6 @@ void cBENetworkInterface::restoreCharProfile(int idx)
 //100%
 INCLUDE_ASM("be/beintnetwork", cBECharacterInterface_getThis);
 #ifdef SKIP_ASM
-extern const char str_BECharInt[];
 extern void* cBECharacterInterface_vtbl[16];
 
 
@@ -472,11 +470,11 @@ extern "C" void* cBECharacterInterface_getThis(void)
 {
     if (cBECharacterInterface_instance == 0) {
 #if RETAIL_VTABLES
-        cBECharacterInterface* mem = (cBECharacterInterface*)cMemMan_alloc(0x10, str_BECharInt, 0, 0);
+        cBECharacterInterface* mem = (cBECharacterInterface*)cMemMan_alloc(0x10, "BECharInt", 0, 0);
         mem->bIsActive = 0;
         VPTR_OF(cBEInterface, mem) = cBECharacterInterface_vtbl;
 #else
-        cBECharacterInterface* mem = new (str_BECharInt, 0, 0) cBECharacterInterface;
+        cBECharacterInterface* mem = new ("BECharInt", 0, 0) cBECharacterInterface;
         mem->bIsActive = 0;
 #endif /* RETAIL_VTABLES */
         cBECharacterInterface_instance = (cBECharacterInterface*)(mem);

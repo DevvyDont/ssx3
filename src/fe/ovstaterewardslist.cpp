@@ -14,7 +14,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" void cOVState_onCreateScreen(void* self);
-extern char str_rewardslist[];
 
 /**
  * Creates the overlay rewards-list screen "rewardslist", then runs cOVState_onCreateScreen().
@@ -22,7 +21,7 @@ extern char str_rewardslist[];
 void cOVStateRewardsList::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_rewardslist), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("rewardslist"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);

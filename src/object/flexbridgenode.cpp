@@ -28,11 +28,6 @@ extern "C" void nash_Nash_movenode(void* world, int type, void* node, tBoundBox*
 void cMemMan_free(void*);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern char str_BridgeVerts[];
-extern char str_BridgeNorms[];
-extern char str_BridgeFaces[];
-extern char str_TempBridgeUVs[];
-extern char str_TempBridgeRGBs[];
 
 struct sGridV3 {
     float x, y, z;
@@ -127,15 +122,15 @@ void cFlexBridgeNode::setupGrid()
     int ntris = (n - 1) * 2;
     GridMesh = world->CreateGridMesh(n, 2, 0x20000000);
     t4Vector*& pts0 = Verts;
-    pts0 = new (str_BridgeVerts, 0x20000000, 0) sGridV4[nverts];
+    pts0 = new ("BridgeVerts", 0x20000000, 0) sGridV4[nverts];
     t4Vector*& pts1 = FaceNorms;
-    pts1 = new (str_BridgeNorms, 0x20000000, 0) sGridV4[nverts];
-    Faces = new (str_BridgeFaces, 0x20000000, 0) unsigned char[ntris * 3];
+    pts1 = new ("BridgeNorms", 0x20000000, 0) sGridV4[nverts];
+    Faces = new ("BridgeFaces", 0x20000000, 0) unsigned char[ntris * 3];
     sGridV3 pos[4];
     sGridV2 uvs[4];
     sGridCol cols[4];
-    sGridV2* uv = new (str_TempBridgeUVs, 0x100, 0) sGridV2[nverts];
-    sGridCol* col = new (str_TempBridgeRGBs, 0x100, 0) sGridCol[nverts];
+    sGridV2* uv = new ("TempBridgeUVs", 0x100, 0) sGridV2[nverts];
+    sGridCol* col = new ("TempBridgeRGBs", 0x100, 0) sGridCol[nverts];
     world->GetMeshQuad(Instance, 0, (t3Vector*)pos, (t2Vector*)uvs, (tARGB*)cols);
     for (int i = 0; i < n; i++) {
         float floatIndex = (float)i;
@@ -790,8 +785,6 @@ INCLUDE_ASM("object/flexbridgenode", cFlexRailNode_cFlexRailNode);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern char str_FlexNodeMats[];
-extern char str_Tube_b[];
 
 // A segment matrix with an empty constructor: retail's new[] of the segments has one (with a plain t4Matrix array the
 // constructors get a smaller frame).
@@ -823,8 +816,8 @@ cFlexRailNode::cFlexRailNode(tObjNodeType nodeType, tInstanceRecord* instRecord,
         }
     }
     t4Matrix** segs = &Mats;
-    *segs = new (str_FlexNodeMats, 0x20000000, 0) tFlexNodeMat[NumNodes - 1];
-    Tube = new (str_Tube_b, 0x20000000, 0) cSimpleTube(NumNodes * 8 - 9);
+    *segs = new ("FlexNodeMats", 0x20000000, 0) tFlexNodeMat[NumNodes - 1];
+    Tube = new ("Tube", 0x20000000, 0) cSimpleTube(NumNodes * 8 - 9);
 }
 #endif
 
@@ -847,8 +840,8 @@ cFlexRailNode::cFlexRailNode(int bucket, cBxReplayFrame* stream) : cInstanceNode
 {
     t4Matrix** segs = &Mats;
     stream->read((char*)&NumNodes, 0x30);
-    *segs = new (str_FlexNodeMats, 0x20000000, 0) tFlexNodeMat[NumNodes - 1];
-    Tube = new (str_Tube_b, 0x20000000, 0) cSimpleTube(NumNodes * 8 - 9);
+    *segs = new ("FlexNodeMats", 0x20000000, 0) tFlexNodeMat[NumNodes - 1];
+    Tube = new ("Tube", 0x20000000, 0) cSimpleTube(NumNodes * 8 - 9);
 }
 #endif
 

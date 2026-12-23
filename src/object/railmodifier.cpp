@@ -144,7 +144,6 @@ struct sModel_C0E8 {
 };
 
 
-extern char str_RailNode[];
 extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 
 static inline sVecK_C0E8 mulVec_C0E8(const t4Vector& a, const t4Vector& b)
@@ -256,7 +255,7 @@ void cRailModifier::buildXform()
     invTranslation = vu0MtxMul_C0E8(xform, invTranslation);
     invTranslation.w = 1.0f;
     XForm.row[3] = invTranslation;
-    cRailSpaceNode* n = (cRailSpaceNode*)cMemMan_alloc(0x10, str_RailNode, 0x20000000, 0);
+    cRailSpaceNode* n = (cRailSpaceNode*)cMemMan_alloc(0x10, "RailNode", 0x20000000, 0);
     n->Rail = this;
     n->type = 2;
     Node = n;
@@ -9570,7 +9569,6 @@ void* operator new[](unsigned int size, const char* tag, unsigned int flags, int
 void cMemMan_free(void* p);
 extern "C" void MEM_copy(void* dst, void* src, int size);
 extern "C" void tex_rearrange8BitTexture(void* self, int w, int h, void* buf, char* src);
-extern char str_TempTex[];
 
 
 /**
@@ -9587,7 +9585,7 @@ extern char str_TempTex[];
 void cTextureMan::rearrangeMipLevels(tTexInfo* tex)
 {
     int n = 0;
-    char* buf = new (str_TempTex, TexMemType ^ 0x100, 0) char[tex->mSize];
+    char* buf = new ("TempTex", TexMemType ^ 0x100, 0) char[tex->mSize];
     int tw = (tex->mTEX0 >> 26) & 0xF;
     int th = (tex->mTEX0 >> 30) & 0xF;
     int bpp = tex->mBPP;

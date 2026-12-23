@@ -20,7 +20,6 @@ INCLUDE_ASM("scripter/datamanager", cDataManager_cDataManager);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern const char str_tDataInstanceInfo[];
 
 
 
@@ -34,7 +33,7 @@ cDataManager::cDataManager(int memFlags, int maxDataInstances)
 {
     mMaxDataInstances = maxDataInstances;
     mpDataInstanceHeap = (tDataInstanceInfo*)operator_new_tag(maxDataInstances * sizeof(tDataInstanceInfo),
-                                                              str_tDataInstanceInfo, memFlags, 0);
+                                                              "tDataInstanceInfo", memFlags, 0);
     mpEmptyDataInstanceList = 0;
     for (int i = 0; i < maxDataInstances; i++) {
         AddToEmptyInstanceList(&mpDataInstanceHeap[i]);
@@ -669,7 +668,6 @@ int tNISList::ReadyList(int playOnReady)
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_Play);
 #ifdef SKIP_ASM
-extern char str_hud_e[];
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 char* GetSSXScriptHeader(void* obj) __asm__("GetSSXScriptHeader__FPv");
 extern "C" void tNISList_CheckOnLoading(tNISList* self);
@@ -731,7 +729,7 @@ int tNISList::Play(int fade, int notify)
     tNISListEntry* item = (tNISListEntry*)cCircularBuffer_operatorIndex(&mList.mBuffer[0], 0);
     dm->mState = keNISListState_Playing;
     char* table = (char*)&SSXApp->Game->UI->mStateStack;
-    cUIState* hudState = cUIStateStack_findState(table, GetHashValue32(str_hud_e));
+    cUIState* hudState = cUIStateStack_findState(table, GetHashValue32("hud"));
     if (hudState != 0) {
         hudState->handleEvent(0, 0);
     }
@@ -914,7 +912,6 @@ reset:
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_Reset);
 #ifdef SKIP_ASM
-extern char str_hud_e[];
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern "C" void cTransitionMan_EndTransition(void* p);
 extern "C" void cCutSceneTransitionMan_ForceToRegularMode(void* p);
@@ -953,7 +950,7 @@ void tNISList::Reset(int resetTransition)
             }
         }
         char* table = (char*)&SSXApp->Game->UI->mStateStack;
-        cUIState* hudState = cUIStateStack_findState(table, GetHashValue32(str_hud_e));
+        cUIState* hudState = cUIStateStack_findState(table, GetHashValue32("hud"));
         if (hudState != 0) {
             hudState->handleEvent(1, 0);
         }
@@ -1521,7 +1518,6 @@ INCLUDE_ASM("scripter/datamanager", tNISList_OnScriptPlay);
 extern "C" int tNISList_IsPlayingScriptOwner(tNISList* self, cScriptPlayerMain* obj);
 char* GetSSXScriptHeader(void* obj) __asm__("GetSSXScriptHeader__FPv");
 extern "C" void cRenderStateMan_setCustomIrradiance(const char* name);
-extern char str_TRANSP[];
 
 /**
  * Reacts to a script starting to play: for a script this NIS list owns, switches the custom irradiance.
@@ -1537,7 +1533,7 @@ void tNISList::OnScriptPlay(int requestHandle, cScriptPlayerMain* obj)
 {
     if (IsPlayingScriptOwner((cScriptPlayerMain*)obj) != 0) {
         char* name = GetSSXScriptHeader(obj);
-        char* msg = str_TRANSP;
+        char* msg = "TRANSP";
         if (*name != 0) {
             cRenderStateMan_setCustomIrradiance(msg);
         }

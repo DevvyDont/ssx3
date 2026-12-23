@@ -251,8 +251,6 @@ void cGameAnimMap::remSource(cAdfDataSource* list)
 //100%
 INCLUDE_ASM("animation/mdfarchive", cGameAnimMap_getAnimName);
 #ifdef SKIP_ASM
-extern char str_error[];
-
 /**
  * Returns the name of the first game animation mapped to @p value, or str_error when none is.
  *
@@ -270,6 +268,6 @@ char* cGameAnimMap::getAnimName(void* value)
             return cGameAnimMap_GameAnimNames[i];
         }
     }
-    return str_error;
+    return "--error--";
 }
 #endif

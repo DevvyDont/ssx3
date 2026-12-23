@@ -24,7 +24,6 @@ INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_initialize);
 extern "C" void MEM_fill(void* p, int c, int n);
 struct cBoardTrailFX_reset_sTrail;
 extern "C" void cBoardTrailFX_reset(cBoardTrailFX* self);
-extern char str_BoardTrailVertices[];
 
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -52,7 +51,7 @@ cBoardTrailFX::cBoardTrailFX()
         SliceCaps[i] = neg;
     }
     sBTTrailVtx** strips = ((sBTTrailVtx**)&BufVerts[0]);
-    strips[0] = new (str_BoardTrailVertices, 0, 0) sBTTrailVtx[324];
+    strips[0] = new ("BoardTrailVertices", 0, 0) sBTTrailVtx[324];
     for (i = 1; i < 6; i++) {
         strips[i] = ((sBTTrailVtx*)BufVerts[0]) + i * 54;
     }

@@ -16,7 +16,6 @@ INCLUDE_ASM("path/pathsys", cPathSys_loadTrackPaths);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" int cPath_initPath(void* path, char* data);
-extern char str_TrackPaths[];
 
 inline void* operator new[](unsigned int, void* p) { return p; }
 
@@ -36,7 +35,7 @@ int cPathSys::loadTrackPaths(char* data)
     pathREAD_tInt32(&count, data);
     data += 4;
     NumTrackPaths = count;
-    *slot = new (operator_new_tag(count * sizeof(cTrackPath), str_TrackPaths, 0, 0)) cTrackPath[count];
+    *slot = new (operator_new_tag(count * sizeof(cTrackPath), "TrackPaths", 0, 0)) cTrackPath[count];
     for (int i = 0; i < NumTrackPaths; i++) {
         data += TrackPaths[i].initPath(data);
     }
@@ -49,7 +48,6 @@ INCLUDE_ASM("path/pathsys", cPathSys_loadAIPaths);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_AIPaths[];
 
 /**
  * Loads the AI paths ("AIPaths") from the level's path data.
@@ -65,7 +63,7 @@ int cPathSys::loadAIPaths(char* data)
     pathREAD_tInt32(&count, data);
     data += 4;
     NumAIPaths = count;
-    *slot = new (operator_new_tag(count * sizeof(cAIPath), str_AIPaths, 0, 0)) cAIPath[count];
+    *slot = new (operator_new_tag(count * sizeof(cAIPath), "AIPaths", 0, 0)) cAIPath[count];
     for (int i = 0; i < NumAIPaths; i++) {
         data += AIPaths[i].initPath(data);
     }

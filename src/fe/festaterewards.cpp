@@ -34,7 +34,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_129_rewardgallery[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cFEStateRewardGalleryBase_loadRewards(cFEStateRewardGalleryBase* self);
@@ -58,7 +57,7 @@ struct sRewardGallery_F0B0 {
 void cFEStateRewardGalleryBase::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_129_rewardgallery), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("129 rewardgallery"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -144,7 +143,6 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_onInputBegin);
 #ifdef SKIP_ASM
 struct cUIScreen;
 extern "C" void cUIStateStack_push(void* self, void* a1);
-extern char str_TransitionOut[];
 
 // The engine's fallback UI sound interface (gp-relative).
 extern cUISoundInterface gUISoundNull;
@@ -199,7 +197,7 @@ bool cFEStateRewardGalleryBase::onInputBegin(cUIInput* in)
                 }
             }
         }
-        cUIScreen_playFrame(mpScreen, mpScreen->getFrameByLabel(GetHashValue32(str_TransitionOut)), 1);
+        cUIScreen_playFrame(mpScreen, mpScreen->getFrameByLabel(GetHashValue32("TransitionOut")), 1);
         cUICustomInterface* mgr = mpEngine->mpCustom;
         void* backState = mgr->getPrevState((cUIState*)this, mStoreNum >= 0);
         cUIStateStack_push(&mpEngine->mStateStack, backState);
@@ -302,41 +300,6 @@ void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_set
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void* cUITextureBank_getElementByHashname(void* self, int id);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_helptext[];
-extern char str_arrow_up[];
-extern char str_arrow_down[];
-extern char str_orange_select_bar[];
-extern char str_max_rewards[];
-extern char str_num_rewards[];
-extern char str_slash[];
-extern char str_slash_d[];
-extern char str_Menu0000[];
-extern char str_Poster_icon[];
-extern char str_poster_icon[];
-extern char str_trading_card_icon[];
-extern char str_art_icon[];
-extern char str_video_icon[];
-extern char str_toys_icon[];
-extern char str_screentitle[];
-extern char str_kT_OVRCMNPosters[];
-extern char str_kT_OVRCMNTradeCard[];
-extern char str_kT_OVRCMNArt[];
-extern char str_kT_OVRCMNVideos[];
-extern char str_kT_OVRCMNToys[];
-extern char str_kT_TITLECheatCharacter[];
-extern char str_Page_of_text[];
-extern char str_reward_name_colon[];
-extern char str_kT_OVRCMNPosterColon[];
-extern char str_kT_OVRCMNCardColon[];
-extern char str_kT_OVRCMNArtColon[];
-extern char str_kT_OVRCMNVideoColon[];
-extern char str_kT_OVRCMNToyColon[];
-extern char str_kT_OVRCMNCheatCharColon[];
-extern char str_reward_name[];
-extern char str_reward_cost[];
-extern char str_you_have_amount[];
-extern char str_pct_d_b[];
-extern char str_empty_d[];
 extern char* cFEStateRewardGalleryBase_iconWidgetNameTable[][8];
 extern char* cFEStateRewardGalleryBase_iconBackWidgetNameTable[][8];
 
@@ -361,34 +324,34 @@ void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* w)
     char buf[16];
     int hash = w->mHashName;
 
-    if (hash == GetHashValue32(str_helptext)) {
+    if (hash == GetHashValue32("helptext")) {
         mpHelpText = (cUIText*)w;
         show_F820(w, 0);
-    } else if (hash == GetHashValue32(str_arrow_up)) {
+    } else if (hash == GetHashValue32("arrow_up")) {
         mpArrowUp = (cUIIcon*)w;
-    } else if (hash == GetHashValue32(str_arrow_down)) {
+    } else if (hash == GetHashValue32("arrow_down")) {
         mpArrowDown = (cUIIcon*)w;
-    } else if (hash == GetHashValue32(str_orange_select_bar)) {
+    } else if (hash == GetHashValue32("orange select bar")) {
         mpHilighter = w;
         show_F820(w, 0);
-    } else if (hash == GetHashValue32(str_max_rewards)) {
+    } else if (hash == GetHashValue32("max_rewards")) {
         mpTotalRewards = (cUIText*)w;
-        sprintf(buf, str_pct_d_b, mNumTotalRewards);
+        sprintf(buf, "%d", mNumTotalRewards);
         mpTotalRewards->setAsciiString(buf);
-    } else if (hash == GetHashValue32(str_num_rewards)) {
+    } else if (hash == GetHashValue32("num_rewards")) {
         mpNumRewards = (cUIText*)w;
-        sprintf(buf, str_pct_d_b, mNumUnlockedRewards);
+        sprintf(buf, "%d", mNumUnlockedRewards);
         mpNumRewards->setAsciiString(buf);
-    } else if (hash == GetHashValue32(str_slash)) {
-        cUIText_setAsciiString((cUIText*)w, str_slash_d);
-    } else if (hash == GetHashValue32(str_Menu0000)) {
+    } else if (hash == GetHashValue32("slash")) {
+        cUIText_setAsciiString((cUIText*)w, "/");
+    } else if (hash == GetHashValue32("Menu0000")) {
         mpMenu = w;
-    } else if (hash == GetHashValue32(str_Poster_icon)) {
+    } else if (hash == GetHashValue32("Poster icon")) {
         switch (mRewardType) {
         case kRewardPoster:
             {
                 cUIEngine* ui = mpEngine;
-                int texHash = GetHashValue32(str_poster_icon);
+                int texHash = GetHashValue32("poster icon");
                 ((cUIIcon*)w)->mpTextureElem =
                     (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, texHash);
             }
@@ -397,7 +360,7 @@ void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* w)
         case kRewardCard:
             {
                 cUIEngine* ui = mpEngine;
-                int texHash = GetHashValue32(str_trading_card_icon);
+                int texHash = GetHashValue32("trading card icon");
                 ((cUIIcon*)w)->mpTextureElem =
                     (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, texHash);
             }
@@ -406,7 +369,7 @@ void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* w)
         case kRewardArt:
             {
                 cUIEngine* ui = mpEngine;
-                int texHash = GetHashValue32(str_art_icon);
+                int texHash = GetHashValue32("art icon");
                 ((cUIIcon*)w)->mpTextureElem =
                     (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, texHash);
             }
@@ -415,7 +378,7 @@ void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* w)
         case kRewardVideo:
             {
                 cUIEngine* ui = mpEngine;
-                int texHash = GetHashValue32(str_video_icon);
+                int texHash = GetHashValue32("video icon");
                 ((cUIIcon*)w)->mpTextureElem =
                     (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, texHash);
             }
@@ -424,58 +387,58 @@ void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* w)
         case kRewardToy:
             {
                 cUIEngine* ui = mpEngine;
-                int texHash = GetHashValue32(str_toys_icon);
+                int texHash = GetHashValue32("toys icon");
                 ((cUIIcon*)w)->mpTextureElem =
                     (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, texHash);
             }
             ((cUIIcon*)w)->mTextureID = -1;
             break;
         }
-    } else if (hash == GetHashValue32(str_screentitle)) {
+    } else if (hash == GetHashValue32("screentitle")) {
         switch (mRewardType) {
         case kRewardPoster:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNPosters));
+            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNPosters"));
             break;
         case kRewardCard:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNTradeCard));
+            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNTradeCard"));
             break;
         case kRewardArt:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNArt));
+            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNArt"));
             break;
         case kRewardVideo:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNVideos));
+            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNVideos"));
             break;
         case kRewardToy:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNToys));
+            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNToys"));
             break;
         case kRewardCheatChar:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_TITLECheatCharacter));
+            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_TITLECheatCharacter"));
             break;
         }
-    } else if (hash == GetHashValue32(str_Page_of_text)) {
+    } else if (hash == GetHashValue32("Page of text")) {
         mpPageNumberText = (cUIText*)w;
-        cUIText_setAsciiString((cUIText*)w, str_empty_d);
-    } else if (hash == GetHashValue32(str_reward_name_colon)) {
+        cUIText_setAsciiString((cUIText*)w, "");
+    } else if (hash == GetHashValue32("reward name colon")) {
         int type = mRewardType;
         if (type == kRewardPoster)
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNPosterColon));
+            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNPosterColon"));
         else if (type == kRewardCard)
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNCardColon));
+            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNCardColon"));
         else if (type == kRewardArt)
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNArtColon));
+            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNArtColon"));
         else if (type == kRewardVideo)
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNVideoColon));
+            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNVideoColon"));
         else if (type == kRewardToy)
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNToyColon));
+            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNToyColon"));
         else if (type == kRewardCheatChar)
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNCheatCharColon));
-    } else if (hash == GetHashValue32(str_reward_name)) {
+            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNCheatCharColon"));
+    } else if (hash == GetHashValue32("reward name")) {
         mpRewardNameText = (cUIText*)w;
-        cUIText_setAsciiString((cUIText*)w, str_empty_d);
-    } else if (hash == GetHashValue32(str_reward_cost)) {
+        cUIText_setAsciiString((cUIText*)w, "");
+    } else if (hash == GetHashValue32("reward cost")) {
         mpRewardCostText = (cUIText*)w;
-        cUIText_setAsciiString((cUIText*)w, str_empty_d);
-    } else if (hash == GetHashValue32(str_you_have_amount)) {
+        cUIText_setAsciiString((cUIText*)w, "");
+    } else if (hash == GetHashValue32("you have amount")) {
         mpAvailableCashText = (cUIText*)w;
         updateAvailableCash();
     } else {
@@ -826,8 +789,6 @@ extern "C" void cFEStatePreviewReward_setReward(cFEStatePreviewReward* self, int
 extern "C" void* cFEStateVideoPlayer_cFEStateVideoPlayer(cFEStateVideoPlayer* self, cUIEngine* engine, cUIState* owner, signed char idx);
 extern "C" void cFEStateVideoPlayer_setVideoSourceFiles(cFEStateVideoPlayer* self, const char* a, const char* b);
 extern "C" void cUIStateStack_pushPopup(void* stack, void* state);
-extern char str_cFEStatePreviewReward[];
-extern char str_cFEStateVideoPlayer[];
 
 
 /**
@@ -850,20 +811,20 @@ void cFEStateRewardGalleryBase::showReward(int rIndex)
     case kRewardToy:
 #if RETAIL_VTABLES
         nextState = cFEStatePreviewReward_cFEStatePreviewReward((cFEStatePreviewReward*)cMemMan_alloc(0x78,
-                str_cFEStatePreviewReward, 0, 0), mpEngine, (cUIState*)this,
+                "cFEStatePreviewReward", 0, 0), mpEngine, (cUIState*)this,
                           mUserNum);
 #else
-        nextState = new (str_cFEStatePreviewReward, 0, 0) cFEStatePreviewReward(mpEngine, (cUIState*)this, mUserNum);
+        nextState = new ("cFEStatePreviewReward", 0, 0) cFEStatePreviewReward(mpEngine, (cUIState*)this, mUserNum);
 #endif /* RETAIL_VTABLES */
         ((cFEStatePreviewReward*)nextState)->setReward(mRewardType, data);
         break;
     case kRewardVideo:
 #if RETAIL_VTABLES
         nextState = cFEStateVideoPlayer_cFEStateVideoPlayer((cFEStateVideoPlayer*)cMemMan_alloc(640,
-                str_cFEStateVideoPlayer, 0, 0), mpEngine, (cUIState*)this,
+                "cFEStateVideoPlayer", 0, 0), mpEngine, (cUIState*)this,
                           mUserNum);
 #else
-        nextState = new (str_cFEStateVideoPlayer, 0, 0) cFEStateVideoPlayer(mpEngine, (cUIState*)this, mUserNum);
+        nextState = new ("cFEStateVideoPlayer", 0, 0) cFEStateVideoPlayer(mpEngine, (cUIState*)this, mUserNum);
 #endif /* RETAIL_VTABLES */
         ((cFEStateVideoPlayer*)nextState)->setVideoSourceFiles(((const tVideoInfo*)data)->mpVideoFileName, 0);
         break;
@@ -881,7 +842,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* self, void* engine, void* owner, signed char idx);
 extern "C" void cBuyPopupInfo_initBuyReward(void* self, int type, const char* name, int cost, int money);
 extern "C" void cUIStateStack_pushPopup(void* stack, void* state);
-extern char str_cUIStateBuyPopup[];
 
 /**
  * Opens the buy popup for a reward: a 0x70-byte cUIStateBuyPopup holding the reward's name and cost and the player's
@@ -899,11 +859,11 @@ void cFEStateRewardGalleryBase::showBuyPopup(int rIndex)
 {
     const void* reward = getReward(rIndex);
 #if RETAIL_VTABLES
-    char* popup = (char*)cUIStateBuyPopup_cUIStateBuyPopup(cMemMan_alloc(0x70, str_cUIStateBuyPopup, 0, 0), mpEngine,
+    char* popup = (char*)cUIStateBuyPopup_cUIStateBuyPopup(cMemMan_alloc(0x70, "cUIStateBuyPopup", 0, 0), mpEngine,
             this,
                                        mUserNum);
 #else
-    char* popup = (char*)new (str_cUIStateBuyPopup, 0, 0) cUIStateBuyPopup(mpEngine, this, mUserNum);
+    char* popup = (char*)new ("cUIStateBuyPopup", 0, 0) cUIStateBuyPopup(mpEngine, this, mUserNum);
 #endif /* RETAIL_VTABLES */
     const char* rewardName = getRewardName(reward);
     int cost = getRewardCost(reward);
@@ -944,14 +904,6 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateHelpText);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern char str_kT_129HELPSelectCheatChar[];
-extern char str_kT_129HELPBuyInPeak1[];
-extern char str_kT_129HELPBuyInPeak2[];
-extern char str_kT_129HELPBuyInPeak3[];
-extern char str_kT_129HELPBuyItem[];
-extern char str_kT_129HELPBuyInCTM[];
-extern char str_kT_129HELPViewItem[];
-extern char str_kT_129HELPSaveCashItem[];
 
 static inline void setHelp_0648(char* self, char* key)
 {
@@ -984,7 +936,7 @@ void cFEStateRewardGalleryBase::updateHelpText(int idx)
     mpHelpText->setVisible(1);
     if (mRewardType == kRewardCheatChar) {
         if (isRewardOwned(idx)) {
-            setHelp_0648(((char*)this), str_kT_129HELPSelectCheatChar);
+            setHelp_0648(((char*)this), "kT_129HELPSelectCheatChar");
         } else if (state < 0) {
             setHelp_0648(((char*)this), ((const tCheatCharInfo*)item)->mpHelpStringID);
         } else {
@@ -992,42 +944,42 @@ void cFEStateRewardGalleryBase::updateHelpText(int idx)
             if (selected >= 0) {
                 if (state != selected) {
                     if (state == 1)
-                        setHelp_0648(((char*)this), str_kT_129HELPBuyInPeak1);
+                        setHelp_0648(((char*)this), "kT_129HELPBuyInPeak1");
                     else if (state == 2)
-                        setHelp_0648(((char*)this), str_kT_129HELPBuyInPeak2);
+                        setHelp_0648(((char*)this), "kT_129HELPBuyInPeak2");
                     else
-                        setHelp_0648(((char*)this), str_kT_129HELPBuyInPeak3);
+                        setHelp_0648(((char*)this), "kT_129HELPBuyInPeak3");
                 } else {
                     if (mMoney < getRewardCost((const void*)item))
-                        setHelp_0648(((char*)this), str_kT_129HELPSaveCashItem);
+                        setHelp_0648(((char*)this), "kT_129HELPSaveCashItem");
                     else
-                        setHelp_0648(((char*)this), str_kT_129HELPBuyItem);
+                        setHelp_0648(((char*)this), "kT_129HELPBuyItem");
                 }
             } else {
-                setHelp_0648(((char*)this), str_kT_129HELPBuyInCTM);
+                setHelp_0648(((char*)this), "kT_129HELPBuyInCTM");
             }
         }
     } else {
         if (isRewardOwned(idx)) {
-            setHelp_0648(((char*)this), str_kT_129HELPViewItem);
+            setHelp_0648(((char*)this), "kT_129HELPViewItem");
         } else {
             int selected = mStoreNum;
             if (selected >= 0) {
                 if (state != selected) {
                     if (state == 1)
-                        setHelp_0648(((char*)this), str_kT_129HELPBuyInPeak1);
+                        setHelp_0648(((char*)this), "kT_129HELPBuyInPeak1");
                     else if (state == 2)
-                        setHelp_0648(((char*)this), str_kT_129HELPBuyInPeak2);
+                        setHelp_0648(((char*)this), "kT_129HELPBuyInPeak2");
                     else
-                        setHelp_0648(((char*)this), str_kT_129HELPBuyInPeak3);
+                        setHelp_0648(((char*)this), "kT_129HELPBuyInPeak3");
                 } else {
                     if (mMoney < getRewardCost((const void*)item))
-                        setHelp_0648(((char*)this), str_kT_129HELPSaveCashItem);
+                        setHelp_0648(((char*)this), "kT_129HELPSaveCashItem");
                     else
-                        setHelp_0648(((char*)this), str_kT_129HELPBuyItem);
+                        setHelp_0648(((char*)this), "kT_129HELPBuyItem");
                 }
             } else {
-                setHelp_0648(((char*)this), str_kT_129HELPBuyInCTM);
+                setHelp_0648(((char*)this), "kT_129HELPBuyInCTM");
             }
         }
     }
@@ -1039,8 +991,6 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateRow);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUITextureBank_getElementByHashname(void* self, int id);
-extern char str_dollar_sign[];
-extern char str_questmark[];
 extern char gFadedColour[];
 
 
@@ -1084,11 +1034,11 @@ void cFEStateRewardGalleryBase::updateRow(int row)
                 void* icon;
                 if (mStoreNum >= 0 && getRewardStoreNum((const void*)rewardItem) == mStoreNum) {
                     cUIEngine* ui = mpEngine;
-                    int iconHash = GetHashValue32(str_dollar_sign);
+                    int iconHash = GetHashValue32("dollar sign");
                     icon = cUITextureBank_getElementByHashname(&ui->mTextureBank, iconHash);
                 } else {
                     cUIEngine* ui = mpEngine;
-                    int iconHash = GetHashValue32(str_questmark);
+                    int iconHash = GetHashValue32("questmark");
                     icon = cUITextureBank_getElementByHashname(&ui->mTextureBank, iconHash);
                 }
                 cUIIcon* cell = mpIcons[row][col];
@@ -1139,10 +1089,6 @@ struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 extern "C" void cUIText_setUnicodeString(void* text, void* p);
-extern char str_kT_OVRCMNPageOf[];
-extern char str_R1_ps2[];
-extern char str_L1_ps2[];
-extern char str_empty_d[];
 
 
 /**
@@ -1161,9 +1107,9 @@ void cFEStateRewardGalleryBase::updatePageNumber()
         sVEntry<unsigned short*(void*, int)>* vt =
             (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
         void* thisp = vthis(locale, vt[4]);
-        unsigned short* fmt = vt[4].fn(thisp, GetHashValue32(str_kT_OVRCMNPageOf));
+        unsigned short* fmt = vt[4].fn(thisp, GetHashValue32("kT_OVRCMNPageOf"));
 #else
-        unsigned short* fmt = locale->getStringByHash(GetHashValue32(str_kT_OVRCMNPageOf));
+        unsigned short* fmt = locale->getStringByHash(GetHashValue32("kT_OVRCMNPageOf"));
 #endif /* RETAIL_VTABLES */
         if (fmt != 0) {
             unsigned short buf[100];
@@ -1171,18 +1117,18 @@ void cFEStateRewardGalleryBase::updatePageNumber()
             int pages = (mNumRows + per - 1) / per;
             sprintf1(buf, fmt, (mFirstVisibleRow + per - 1) / per + 1, pages);
             cUIText_setUnicodeString(mpPageNumberText, buf);
-            cUIThing* buttonPrompt = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_R1_ps2));
+            cUIThing* buttonPrompt = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("R1_ps2"));
             if (buttonPrompt != 0) {
                 buttonPrompt->setVisible(pages > 1);
             }
-            buttonPrompt = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_L1_ps2));
+            buttonPrompt = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("L1_ps2"));
             if (buttonPrompt != 0) {
                 buttonPrompt->setVisible(pages > 1);
             }
             return;
         }
     }
-    mpPageNumberText->setAsciiString(str_empty_d);
+    mpPageNumberText->setAsciiString("");
 }
 #endif
 
@@ -1192,7 +1138,6 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateRewardInfo);
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" const char* getDollarString(int amount);
-extern char str_empty_d[];
 
 
 /**
@@ -1208,9 +1153,9 @@ void cFEStateRewardGalleryBase::updateRewardInfo()
     cUIIcon* grid = mpSelected;
     if (((char*)grid) == 0) {
         if (mpRewardNameText != 0)
-            mpRewardNameText->setAsciiString(str_empty_d);
+            mpRewardNameText->setAsciiString("");
         if (mpRewardCostText != 0)
-            mpRewardCostText->setAsciiString(str_empty_d);
+            mpRewardCostText->setAsciiString("");
         return;
     }
     int idx = mFirstVisibleRow * mMaxRewardColumns + grid->mMiscData;
@@ -1226,7 +1171,7 @@ void cFEStateRewardGalleryBase::updateRewardInfo()
                 return;
             }
         }
-        mpRewardCostText->setAsciiString(str_empty_d);
+        mpRewardCostText->setAsciiString("");
     }
 }
 #endif
@@ -1255,7 +1200,6 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateCounter);
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_pct_d_b[];
 
 /**
  * Writes the two reward counters as "%d": "max_rewards" (+0x918) gets the word at +0x6C and "num_rewards" (+0x914) the
@@ -1268,11 +1212,11 @@ void cFEStateRewardGalleryBase::updateCounter()
 {
     char buf[32];
     if (mpTotalRewards != 0) {
-        sprintf(buf, str_pct_d_b, mNumUnlockedRewards);
+        sprintf(buf, "%d", mNumUnlockedRewards);
         mpTotalRewards->setAsciiString(buf);
     }
     if (mpNumRewards != 0) {
-        sprintf(buf, str_pct_d_b, mNumTotalRewards);
+        sprintf(buf, "%d", mNumTotalRewards);
         mpNumRewards->setAsciiString(buf);
     }
 }
@@ -1384,8 +1328,6 @@ cFEStateRewardGalleryPosters::cFEStateRewardGalleryPosters(cUIEngine* engine, si
 }
 #endif
 
-extern char str_data_char_rwrdps2_big_poster_icon_ssh[];
-
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryPosters_getIconsFileName__FPv);
 #ifdef SKIP_ASM
@@ -1398,7 +1340,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryPosters_getIconsFileName__
  */
 const char* cFEStateRewardGalleryPosters::getIconsFileName()
 {
-    return str_data_char_rwrdps2_big_poster_icon_ssh;
+    return "data/char/rwrdps2.big|poster_icon.ssh";
 }
 #endif
 
@@ -1504,8 +1446,6 @@ cFEStateRewardGalleryTradingCards::cFEStateRewardGalleryTradingCards(cUIEngine* 
 }
 #endif
 
-extern char str_data_char_rwrdps2_big_tradingcard_icon_s[];
-
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryTradingCards_getIconsFileName__FPv);
 #ifdef SKIP_ASM
@@ -1518,7 +1458,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryTradingCards_getIconsFileN
  */
 const char* cFEStateRewardGalleryTradingCards::getIconsFileName()
 {
-    return str_data_char_rwrdps2_big_tradingcard_icon_s;
+    return "data/char/rwrdps2.big|tradingcard_icon.ssh";
 }
 #endif
 
@@ -1625,8 +1565,6 @@ cFEStateRewardGalleryConceptArts::cFEStateRewardGalleryConceptArts(cUIEngine* en
 }
 #endif
 
-extern char str_data_char_rwrdps2_big_gallery_icon_ssh[];
-
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryConceptArts_getIconsFileName__FPv);
 #ifdef SKIP_ASM
@@ -1639,7 +1577,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryConceptArts_getIconsFileNa
  */
 const char* cFEStateRewardGalleryConceptArts::getIconsFileName()
 {
-    return str_data_char_rwrdps2_big_gallery_icon_ssh;
+    return "data/char/rwrdps2.big|gallery_icon.ssh";
 }
 #endif
 
@@ -1744,8 +1682,6 @@ cFEStateRewardGalleryVideos::cFEStateRewardGalleryVideos(cUIEngine* engine, sign
 }
 #endif
 
-extern char str_data_char_rwrdps2_big_video_icon_ssh[];
-
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryVideos_getIconsFileName__FPv);
 #ifdef SKIP_ASM
@@ -1758,7 +1694,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryVideos_getIconsFileName__F
  */
 const char* cFEStateRewardGalleryVideos::getIconsFileName()
 {
-    return str_data_char_rwrdps2_big_video_icon_ssh;
+    return "data/char/rwrdps2.big|video_icon.ssh";
 }
 #endif
 
@@ -1863,8 +1799,6 @@ cFEStateRewardGalleryToys::cFEStateRewardGalleryToys(cUIEngine* engine, signed c
 }
 #endif
 
-extern char str_data_char_rwrdps2_big_toy_icon_ssh[];
-
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryToys_getIconsFileName__FPv);
 #ifdef SKIP_ASM
@@ -1877,7 +1811,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryToys_getIconsFileName__FPv
  */
 const char* cFEStateRewardGalleryToys::getIconsFileName()
 {
-    return str_data_char_rwrdps2_big_toy_icon_ssh;
+    return "data/char/rwrdps2.big|toy_icon.ssh";
 }
 #endif
 
@@ -2131,8 +2065,6 @@ cFEStatePreviewReward::~cFEStatePreviewReward()
 INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_130rewardposter[];
-extern char str_Menu[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -2143,12 +2075,12 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 void cFEStatePreviewReward::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_130rewardposter), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("130rewardposter"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
-    cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Menu));
+    cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Menu"));
     if (((void*)obj) != 0) {
         *(int*)&obj->mAttrMenu |= 8;
     }
@@ -2158,25 +2090,6 @@ void cFEStatePreviewReward::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_onWidgetCreate);
 #ifdef SKIP_ASM
-extern char str_Poster_icon[];
-extern char str_poster_icon[];
-extern char str_trading_card_icon[];
-extern char str_art_icon[];
-extern char str_toys_icon[];
-extern char str_screentitle[];
-extern char str_kT_OVRCMNPosters[];
-extern char str_kT_OVRCMNTradeCard[];
-extern char str_kT_OVRCMNArt[];
-extern char str_kT_OVRCMNVideo[];
-extern char str_kT_OVRCMNToys[];
-extern char str_reward_name[];
-extern char str_Square_shape[];
-extern char str_Horizontal_shape[];
-extern char str_Vertical_shape[];
-extern char str_Square_bitmap[];
-extern char str_Horizontal_bitmap[];
-extern char str_Vertical_bitmap[];
-
 
 /**
  * Binds the preview screen's widgets as they are created: icon and title by reward type, the name, and the
@@ -2193,12 +2106,12 @@ void cFEStatePreviewReward::onWidgetCreate(cUIThing* w)
         return;
 
     int hash = w->mHashName;
-    if (hash == GetHashValue32(str_Poster_icon)) {
+    if (hash == GetHashValue32("Poster icon")) {
         switch (mRewardType) {
         case kRewardPoster:
             {
                 cUIEngine* ui = mpEngine;
-                int iconHash = GetHashValue32(str_poster_icon);
+                int iconHash = GetHashValue32("poster icon");
                 ((cUIIcon*)w)->mpTextureElem =
                     (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, iconHash);
             }
@@ -2207,7 +2120,7 @@ void cFEStatePreviewReward::onWidgetCreate(cUIThing* w)
         case kRewardCard:
             {
                 cUIEngine* ui = mpEngine;
-                int iconHash = GetHashValue32(str_trading_card_icon);
+                int iconHash = GetHashValue32("trading card icon");
                 ((cUIIcon*)w)->mpTextureElem =
                     (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, iconHash);
             }
@@ -2216,7 +2129,7 @@ void cFEStatePreviewReward::onWidgetCreate(cUIThing* w)
         case kRewardArt:
             {
                 cUIEngine* ui = mpEngine;
-                int iconHash = GetHashValue32(str_art_icon);
+                int iconHash = GetHashValue32("art icon");
                 ((cUIIcon*)w)->mpTextureElem =
                     (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, iconHash);
             }
@@ -2225,32 +2138,32 @@ void cFEStatePreviewReward::onWidgetCreate(cUIThing* w)
         case kRewardToy:
             {
                 cUIEngine* ui = mpEngine;
-                int iconHash = GetHashValue32(str_toys_icon);
+                int iconHash = GetHashValue32("toys icon");
                 ((cUIIcon*)w)->mpTextureElem =
                     (const cTextureElement*)cUITextureBank_getElementByHashname(&ui->mTextureBank, iconHash);
             }
             ((cUIIcon*)w)->mTextureID = -1;
             break;
         }
-    } else if (hash == GetHashValue32(str_screentitle)) {
+    } else if (hash == GetHashValue32("screentitle")) {
         switch (mRewardType) {
         case kRewardPoster:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNPosters));
+            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNPosters"));
             break;
         case kRewardCard:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNTradeCard));
+            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNTradeCard"));
             break;
         case kRewardArt:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNArt));
+            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNArt"));
             break;
         case kRewardVideo:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNVideo));
+            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNVideo"));
             break;
         case kRewardToy:
-            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32(str_kT_OVRCMNToys));
+            cUIText_setUnicodeStringByID((cUIText*)w, GetHashValue32("kT_OVRCMNToys"));
             break;
         }
-    } else if (hash == GetHashValue32(str_reward_name)) {
+    } else if (hash == GetHashValue32("reward name")) {
         switch (mRewardType) {
         case kRewardCard:
             w->setVisible(0);
@@ -2263,20 +2176,20 @@ void cFEStatePreviewReward::onWidgetCreate(cUIThing* w)
         case kRewardVideo:
             break;
         }
-    } else if (hash == GetHashValue32(str_Square_shape)) {
+    } else if (hash == GetHashValue32("Square shape")) {
         mpGroup[0] = w;
         w->setVisible(0);
-    } else if (hash == GetHashValue32(str_Horizontal_shape)) {
+    } else if (hash == GetHashValue32("Horizontal shape")) {
         mpGroup[1] = w;
         w->setVisible(0);
-    } else if (hash == GetHashValue32(str_Vertical_shape)) {
+    } else if (hash == GetHashValue32("Vertical shape")) {
         mpGroup[2] = w;
         w->setVisible(0);
-    } else if (hash == GetHashValue32(str_Square_bitmap)) {
+    } else if (hash == GetHashValue32("Square bitmap")) {
         mpIcon[0] = (cUIIcon*)w;
-    } else if (hash == GetHashValue32(str_Horizontal_bitmap)) {
+    } else if (hash == GetHashValue32("Horizontal bitmap")) {
         mpIcon[1] = (cUIIcon*)w;
-    } else if (hash == GetHashValue32(str_Vertical_bitmap)) {
+    } else if (hash == GetHashValue32("Vertical bitmap")) {
         mpIcon[2] = (cUIIcon*)w;
     }
     int sel = mOrientation;
@@ -2343,7 +2256,6 @@ struct cUIScreen;
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cUIStateStack_pop(void* self, int a1);
-extern char str_TransitionOut[];
 struct sVE_1FF0a {
     short delta;
     short index;
@@ -2374,7 +2286,7 @@ bool cFEStatePreviewReward::onInputBegin(cUIInput* obj)
             bitmap->setVisible(0);
         }
     }
-    cUIScreen_playFrame(mpScreen, mpScreen->getFrameByLabel(GetHashValue32(str_TransitionOut)), 1);
+    cUIScreen_playFrame(mpScreen, mpScreen->getFrameByLabel(GetHashValue32("TransitionOut")), 1);
     cUIStateStack_pop(&mpEngine->mStateStack, 1);
     return true;
     }
@@ -2545,7 +2457,6 @@ INCLUDE_ASM("fe/festaterewards", cFEStateVideoPlayer_onCreateScreen);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFEStateVideoPlayer_Start(cFEStateVideoPlayer* self);
-extern char str_MoviePlayer[];
 
 /**
  * Creates the video player's movie player and starts playback.
@@ -2555,7 +2466,7 @@ extern char str_MoviePlayer[];
  */
 void cFEStateVideoPlayer::onCreateScreen()
 {
-    mpMoviePlayer = new (str_MoviePlayer, 0, 0) cMoviePlayer;
+    mpMoviePlayer = new ("MoviePlayer", 0, 0) cMoviePlayer;
     Start();
 }
 #endif

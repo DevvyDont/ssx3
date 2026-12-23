@@ -26,7 +26,6 @@ INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_linkToRider);
 extern "C" void cHUDFX_cHUDFX(void* p);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_cHUDFX[];
 
 inline void* operator new[](unsigned int, void* p) { return p; }
 
@@ -52,7 +51,7 @@ void cRiderMetrix::linkToRider(cRider* rider)
     {
         cHUDFX** slot = &HUDfx;
         NumHUDfx = 44;
-        *slot = new (operator_new_tag(44 * sizeof(cHUDFX), str_cHUDFX, 0, 0)) tHUDFXInit[44];
+        *slot = new (operator_new_tag(44 * sizeof(cHUDFX), "cHUDFX", 0, 0)) tHUDFXInit[44];
         for (int i = 0; i < NumHUDfx; i++)
         {
             HUDfx[i].SlotID = i;

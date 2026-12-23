@@ -13,7 +13,6 @@ INCLUDE_ASM("input/inputmap", cInputMap_init);
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void MEM_fill(void* dst, unsigned int value, int size);
-extern char str_InputMapTable[];
 
 /**
  * Initialises an input map with room for a number of compiled statements.
@@ -26,7 +25,7 @@ extern char str_InputMapTable[];
 void cInputMap::init(int count)
 {
     MaxMaps = count;
-    MapOffset = (int*)operator_new_tag(count * 4, str_InputMapTable, 0, 0);
+    MapOffset = (int*)operator_new_tag(count * 4, "InputMapTable", 0, 0);
     MEM_fill(MapOffset, 0xFFFFFFFF, MaxMaps * 4);
     OpCodeBuf = 0;
     OpCodeLen = 0;
@@ -88,7 +87,6 @@ INCLUDE_ASM("input/inputmap", cInputMap_loadMapFile);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* __15cInputMapParserPvT1(cInputMapParser* self, void* a1, void* a2);
-extern char str_InputParser[];
 
 /**
  * Creates the parser for an input-map script that is already in memory.
@@ -101,7 +99,7 @@ extern char str_InputParser[];
  */
 void cInputMap::loadMapFile(void* mem, void* len)
 {
-    Parser = new (str_InputParser, 0x100, 0) cInputMapParser(mem, len);
+    Parser = new ("InputParser", 0x100, 0) cInputMapParser(mem, len);
 }
 #endif
 
@@ -113,7 +111,6 @@ extern "C" void MEM_copy(void* dst, void* src, int size);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" int cInputMapParser_compileStatement(void* parser, char* src, tInputOpCode* dst, int room, int a4);
-extern char str_TempOpCodes[];
 
 struct sInputMap_0E18 {
     int f0;
@@ -138,7 +135,7 @@ void cInputMap::compileMap(int idx, char* src)
 {
     if (OpCodeLen - OpCodeTop < 0x100) {
         int newCap = OpCodeLen + 0x400;
-        int* buf = (int*)operator_new_tag(newCap * 4, str_TempOpCodes, 0x100, 0);
+        int* buf = (int*)operator_new_tag(newCap * 4, "TempOpCodes", 0x100, 0);
         if ((int*)OpCodeBuf != 0) {
             MEM_copy(buf, (int*)OpCodeBuf, OpCodeLen * 4);
             if ((int*)OpCodeBuf != 0) {
@@ -162,7 +159,6 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 void operator_delete(int* p);
 void cMemMan_free(void* p);
 extern "C" void MEM_copy(void* dst, void* src, int size);
-extern char str_InputOpCodes[];
 
 /**
  * Frees the map file's parser and trims the op-code buffer to the code actually compiled.
@@ -176,7 +172,7 @@ void cInputMap::purgeMapFile()
         operator_delete((int*)Parser);
     }
     Parser = 0;
-    void* copy = operator_new_tag(OpCodeTop << 2, str_InputOpCodes, 0, 0);
+    void* copy = operator_new_tag(OpCodeTop << 2, "InputOpCodes", 0, 0);
     MEM_copy(copy, OpCodeBuf, OpCodeTop << 2);
     if (OpCodeBuf != 0) {
         cMemMan_free(OpCodeBuf);
@@ -427,7 +423,6 @@ INCLUDE_ASM("input/inputmap", cInputMapParser_error);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* dst, const char* fmt, ...);
 extern "C" int vsprintf(char* dst, const char* fmt, va_list ap);
-extern char str_pct_s_pct_d[];
 
 /**
  * Reports a syntax error in the input-map script and sets the parser's error flag.
@@ -442,7 +437,7 @@ void cInputMapParser::error(const char* fmt, ...)
     char buf[0x400];
     va_list ap;
     va_start(ap, fmt);
-    vsprintf(buf + sprintf(buf, str_pct_s_pct_d, (char*)&FileName, LineNumber), fmt, ap);
+    vsprintf(buf + sprintf(buf, "%s(%d): ", (char*)&FileName, LineNumber), fmt, ap);
     va_end(ap);
     ErrorFlag = 1;
 }
@@ -541,7 +536,6 @@ void cInputMapParser::freeParseNode(tParseNode* node)
 INCLUDE_ASM("input/inputmap", cInputMapParser_lookupButtonName);
 #ifdef SKIP_ASM
 extern "C" int strncasecmp(const char* a, const char* b, int n);
-extern char str_button[];
 
 /**
  * Parses a button name of the form "buttonN" and returns its number.
@@ -554,7 +548,7 @@ extern char str_button[];
  */
 int cInputMapParser::lookupButtonName(char* name)
 {
-    if (strncasecmp(name, str_button, 6) != 0) {
+    if (strncasecmp(name, "button", 6) != 0) {
         return -1;
     }
     int firstDigit = name[6] - '0';

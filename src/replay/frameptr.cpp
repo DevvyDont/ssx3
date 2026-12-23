@@ -24,7 +24,6 @@ INCLUDE_ASM("replay/frameptr", cReplayFramePtr_initBlock);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern const char str_Frame_Block[];
 
 // same body as cReplayFramePtr_setBlock, inlined here
 static inline void cReplayFramePtr_setBlockInl(void* vself, char* buf, int size)
@@ -46,7 +45,7 @@ static inline void cReplayFramePtr_setBlockInl(void* vself, char* buf, int size)
  */
 void cReplayFramePtr::initBlock(unsigned int size)
 {
-    cReplayFramePtr_setBlockInl(this, (char*)operator_new_tag(size, str_Frame_Block, 0, 0), 0);
+    cReplayFramePtr_setBlockInl(this, (char*)operator_new_tag(size, "Frame Block", 0, 0), 0);
 }
 #endif
 

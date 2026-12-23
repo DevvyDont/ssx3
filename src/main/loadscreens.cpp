@@ -27,9 +27,6 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 void cMemMan_free(void* ptr);
 extern "C" void* FILE_loadz(const char* name, int flags);
 extern "C" void* SHAPE_unpack(void* shape);
-extern char str_data_textures_backs_ssh[];
-extern char str_BackTID[];
-extern char str_back[];
 
 
 struct sRCtx_17ACC8 {
@@ -60,17 +57,17 @@ struct sBgFile_17ACC8 {
  */
 bool cBackgroundMan::loadImages()
 {
-    sBgFile_17ACC8* file = (sBgFile_17ACC8*)FILE_loadz(str_data_textures_backs_ssh, 0x100);
+    sBgFile_17ACC8* file = (sBgFile_17ACC8*)FILE_loadz("data/textures/backs.ssh", 0x100);
     if (file == 0) {
         return false;
     }
     int n = file->count;
     miNumImage = n;
-    mpiImageTID = (int*)operator_new_tag(n * 4, str_BackTID, 0, 0);
+    mpiImageTID = (int*)operator_new_tag(n * 4, "BackTID", 0, 0);
     for (int i = 0; i < miNumImage; i++) {
         char* shape = (char*)file + file->shapes[i].offset;
         void* img = SHAPE_unpack(shape);
-        mpiImageTID[i] = GrMan->AddTexture((const SHAPE*)img, str_back, 0, 1, -1);
+        mpiImageTID[i] = GrMan->AddTexture((const SHAPE*)img, "back", 0, 1, -1);
         if (img != shape && img != 0) {
             cMemMan_free(img);
         }
@@ -198,7 +195,6 @@ void cBackgroundMan::renderImage()
 INCLUDE_ASM("main/loadscreens", cDebugMenuScreen_cDebugMenuScreen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_mc0[];
 extern int EnableOnline;
 extern int cBENewRaceInterface_bIsBamLocation;
 extern float D_0049D5D0;
@@ -309,7 +305,7 @@ cDebugMenuScreen::cDebugMenuScreen()
         LobbyMan_destroyInstance();
         cCommSystem_destroy();
         cCommSystem_construct();
-        cCommSystem_netConnQuery_ls((int)cCommSystem_mCommSystem, str_mc0);
+        cCommSystem_netConnQuery_ls((int)cCommSystem_mCommSystem, "mc0:");
         LobbyMan_createInstance();
         BuddyMan_createInstance();
         cVoipMan_createInstance();
@@ -405,8 +401,6 @@ extern "C" void cCommSystem_update(void* comm);
 extern "C" int SYNCTASK_run(int);
 extern "C" void THREAD_yieldticks(int);
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
-extern char str_cPreFELoadScreen[];
-extern char str_cPreGameLoadScreen[];
 extern int cCommSystem_mNumNetConn;
 
 
@@ -492,15 +486,18 @@ void cDebugMenuScreen::update()
         if (SelectedItem == kRealFEItem) {
             SSXApp_b4->UseRealFE = 1;
 #if RETAIL_VTABLES
-            cAppMan_setNextModule((cAppMan*)SSXApp_b4, (unsigned int)cPreFELoadScreen_cPreFELoadScreen(cMemMan_alloc(8, str_cPreFELoadScreen, 0x100, 0)));
+            cAppMan_setNextModule((cAppMan*)SSXApp_b4,
+                    (unsigned int)cPreFELoadScreen_cPreFELoadScreen(cMemMan_alloc(8, "cPreFELoadScreen", 0x100, 0)));
 #else
-            SSXApp->setNextModule(new (str_cPreFELoadScreen, 0x100, 0) cPreFELoadScreen);
+            SSXApp->setNextModule(new ("cPreFELoadScreen", 0x100, 0) cPreFELoadScreen);
 #endif /* RETAIL_VTABLES */
         } else {
 #if RETAIL_VTABLES
-            cAppMan_setNextModule((cAppMan*)SSXApp_b4, (unsigned int)cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
+            cAppMan_setNextModule((cAppMan*)SSXApp_b4,
+                    (unsigned int)cPreGameLoadScreen_cPreGameLoadScreen(
+                            cMemMan_alloc(8, "cPreGameLoadScreen", 0x100, 0)));
 #else
-            SSXApp->setNextModule(new (str_cPreGameLoadScreen, 0x100, 0) cPreGameLoadScreen);
+            SSXApp->setNextModule(new ("cPreGameLoadScreen", 0x100, 0) cPreGameLoadScreen);
 #endif /* RETAIL_VTABLES */
         }
     }

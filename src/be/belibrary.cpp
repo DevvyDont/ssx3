@@ -304,7 +304,6 @@ extern "C" int cBELibrary_getScoreType(int locationId, int gameEvent)
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getThis);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_BEBoltInt[];
 extern void* cBEInterface_vtbl[16];
 
 
@@ -321,13 +320,13 @@ extern "C" cBEBoltInterface* cBEBoltInterface_getThis(void)
 {
     if (cBEBoltInterface_instance == 0) {
 #if RETAIL_VTABLES
-        cBEBoltInterface* mem = (cBEBoltInterface*)cMemMan_alloc(sizeof(cBEBoltInterface), str_BEBoltInt, 0, 0);
+        cBEBoltInterface* mem = (cBEBoltInterface*)cMemMan_alloc(sizeof(cBEBoltInterface), "BEBoltInt", 0, 0);
         mem->bIsActive = 0;
         VPTR_OF(cBEInterface, mem) = cBEInterface_vtbl;
 #else
         // Retail stores cBEInterface's own vtable (g++ 2.95 emits none for cBEBoltInterface, which overrides nothing
         // and adds no data); the host's cBEBoltInterface vtable holds the same functions.
-        cBEBoltInterface* mem = new (str_BEBoltInt, 0, 0) cBEBoltInterface;
+        cBEBoltInterface* mem = new ("BEBoltInt", 0, 0) cBEBoltInterface;
         mem->bIsActive = 0;
 #endif /* RETAIL_VTABLES */
         cBEBoltInterface_instance = mem;
@@ -1003,16 +1002,6 @@ int cBEBoltInterface::buyBolt(int profileIndex, int characterId, int key, int fl
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_getBigIconFileName);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_data_char_mobytxp_big_moby_icons_ssh[];
-extern char str_data_char_kaoritxp_big_kaori_icons_ssh[];
-extern char str_data_char_allegtxp_big_arielle_icons_ssh[];
-extern char str_data_char_mactxp_big_mac_icons_ssh[];
-extern char str_data_char_zoetxp_big_zoe_icons_ssh[];
-extern char str_data_char_grifftxp_big_grommet_icons_ssh[];
-extern char str_data_char_elisetxp_big_elise_icons_ssh[];
-extern char str_data_char_natetxp_big_rocco_icons_ssh[];
-extern char str_data_char_psymotxp_big_psymon_icons_ssh[];
-extern char str_data_char_viggotxp_big_deiter_icons_ssh[];
 /**
  * Returns the file name of a character's big icon texture, e.g. "data/char/mobytxp/big_moby_icons.ssh" for character 0.
  *
@@ -1025,16 +1014,16 @@ extern char str_data_char_viggotxp_big_deiter_icons_ssh[];
 char* cBEBoltInterface::getBigIconFileName(unsigned int x)
 {
     switch (x) {
-    case kCHAR_MOBY: return str_data_char_mobytxp_big_moby_icons_ssh;
-    case kCHAR_KAORI: return str_data_char_kaoritxp_big_kaori_icons_ssh;
-    case kCHAR_ALLEGRA: return str_data_char_allegtxp_big_arielle_icons_ssh;
-    case kCHAR_MAC: return str_data_char_mactxp_big_mac_icons_ssh;
-    case kCHAR_ZOE: return str_data_char_zoetxp_big_zoe_icons_ssh;
-    case kCHAR_GRIFF: return str_data_char_grifftxp_big_grommet_icons_ssh;
-    case kCHAR_ELISE: return str_data_char_elisetxp_big_elise_icons_ssh;
-    case kCHAR_NATE: return str_data_char_natetxp_big_rocco_icons_ssh;
-    case kCHAR_PSYMON: return str_data_char_psymotxp_big_psymon_icons_ssh;
-    case kCHAR_VIGGO: return str_data_char_viggotxp_big_deiter_icons_ssh;
+    case kCHAR_MOBY: return "data/char/mobytxp.big|moby_icons.ssh";
+    case kCHAR_KAORI: return "data/char/kaoritxp.big|kaori_icons.ssh";
+    case kCHAR_ALLEGRA: return "data/char/allegtxp.big|arielle_icons.ssh";
+    case kCHAR_MAC: return "data/char/mactxp.big|mac_icons.ssh";
+    case kCHAR_ZOE: return "data/char/zoetxp.big|zoe_icons.ssh";
+    case kCHAR_GRIFF: return "data/char/grifftxp.big|grommet_icons.ssh";
+    case kCHAR_ELISE: return "data/char/elisetxp.big|elise_icons.ssh";
+    case kCHAR_NATE: return "data/char/natetxp.big|rocco_icons.ssh";
+    case kCHAR_PSYMON: return "data/char/psymotxp.big|psymon_icons.ssh";
+    case kCHAR_VIGGO: return "data/char/viggotxp.big|deiter_icons.ssh";
     }
     return 0;
 }
@@ -1352,7 +1341,6 @@ extern "C" int FILE_loadatz(const char* name, void* buf, int size);
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern const char* cBEBoltDB_fileName;
 extern int kBolt_Num;
-extern const char str_BoltsFile[];
 
 /**
  * Loads the bolts file and sets up the bolt database's tables and string pointers.
@@ -1369,7 +1357,7 @@ extern const char str_BoltsFile[];
 void cBEBoltDB::loadFile()
 {
     int size = BXFILE_sizez(cBEBoltDB_fileName);
-    char* buf = new (str_BoltsFile, 0, 0) char[size];
+    char* buf = new ("BoltsFile", 0, 0) char[size];
     mpBoltsFile = buf;
     FILE_loadatz(cBEBoltDB_fileName, buf, size);
     char* fileData = mpBoltsFile;
@@ -1416,7 +1404,6 @@ void cBEBoltDB::loadFile()
 INCLUDE_ASM("be/belibrary", cBEBoltDB_buildChildTables);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int c, int n);
-extern char str_child_bolts_data[];
 
 /**
  * Builds the bolt database's per-group child tables: id to definition index, and each parent's child count and first
@@ -1433,7 +1420,7 @@ void cBEBoltDB::buildChildTables()
     int last = kBolt_Num;
     short* cursor;
 
-    mpChildBoltsData = new (str_child_bolts_data, 0, 0) short[last * 90];
+    mpChildBoltsData = new ("child bolts data", 0, 0) short[last * 90];
     cursor = mpChildBoltsData;
     for (int i = 0; i < 30; i++) {
         mpNumChildBolts[i] = cursor;

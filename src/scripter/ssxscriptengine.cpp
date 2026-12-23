@@ -59,9 +59,6 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 extern "C" void cSSXScriptEngine_SyncLoadScriptBank_7(void* self, int i, const char* name, int flags, int key, int* buf, int x)
     __asm__("cSSXScriptEngine_SyncLoadScriptBank");
 extern const char* kScriptMainDataBankFilename;
-extern char str_SetupInfoHeap[];
-extern char str_NISLists[];
-extern char str_IdleLists[];
 
 
 
@@ -77,7 +74,7 @@ extern char str_IdleLists[];
  */
 void cSSXScriptEngine::Load()
 {
-    mpSetupInfoHeap = (tSSXScriptSetupInfoLinked*)operator_new_tag(200, str_SetupInfoHeap, 0, 0);
+    mpSetupInfoHeap = (tSSXScriptSetupInfoLinked*)operator_new_tag(200, "SetupInfoHeap", 0, 0);
     for (int i = 0; i < 10; i++)
     {
         mpSetupInfoHeap[i].mainCharAIIndex = -1;
@@ -94,12 +91,12 @@ void cSSXScriptEngine::Load()
     mObjectGameState.InitScriptObject();
     mObjectEvent.InitScriptObject();
     tNISList** pa = &mpNISLists;
-    *pa = new (str_NISLists, 0, 0) tNISList[2];
+    *pa = new ("NISLists", 0, 0) tNISList[2];
     int i;
     for (i = 0; i < 2; i++)
         mpNISLists[i].mpNISEngine = this;
     tNISList** pb = &mpIdleLists;
-    *pb = new (str_IdleLists, 0, 0) tNISList[2];
+    *pb = new ("IdleLists", 0, 0) tNISList[2];
     for (i = 0; i < 2; i++)
     {
         mpIdleLists[i].mpNISEngine = this;
@@ -191,7 +188,6 @@ void cSSXScriptEngine::DeInit()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_Update);
 #ifdef SKIP_ASM
-extern char str_hud_e[];
 struct sSsxScriptRider;
 struct sScrObj05B8;
 extern "C" void tNISList_Update(void* r);
@@ -253,7 +249,7 @@ void cSSXScriptEngine::Update()
     done:
         if (tNISList_GetState_i(nisList) != keNISListState_Playing)
             ClearNISPlayListState();
-        if (cUIStateStack_findState(&SSXApp->Game->UI->mStateStack, GetHashValue32(str_hud_e)))
+        if (cUIStateStack_findState(&SSXApp->Game->UI->mStateStack, GetHashValue32("hud")))
         {
             if (tNISList_IsPausedPendingNextScript(nisList))
                 cBXLoadIndicator_Show(SSXApp->Game->LoadIndicator, 1);
@@ -437,10 +433,6 @@ extern "C" tBELocationDB* cBENewRaceInterface_getLocation(void* iface);
 
 extern "C" void* ASYNCFILE_load_8B98(const char* name, int flags) __asm__("ASYNCFILE_load");
 extern "C" void cSSXScriptEngine_AsyncLoadScriptBank(cSSXScriptEngine* self, int slot, const char* name, int flags, int key, int a, int b);
-extern const char str_data_scripts_scdat_big_data_scripts_scfi[];
-extern const char str_dat[];
-extern const char str_data_scripts_scdat_big_data_scripts_scda[];
-extern const char str_big_c[];
 
 /**
  * Starts loading the current track's script data: its filter table and its script bank (bank 1).
@@ -452,13 +444,13 @@ extern const char str_big_c[];
 void cSSXScriptEngine::AsyncLoadTrack()
 {
     cBXString name(cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0))->fileName);
-    cBXString path = str_data_scripts_scdat_big_data_scripts_scfi + name + str_dat;
+    cBXString path = "data/scripts/scdat.big|data/scripts/scfilter" + name + ".dat";
     void* handle = ASYNCFILE_load_8B98(path.Str, 0);
     mFilterTableAsyncHandle = handle;
     if (handle != 0) {
         mNumAsyncs += 1;
     }
-    path = str_data_scripts_scdat_big_data_scripts_scda + name + str_big_c;
+    path = "data/scripts/scdat.big|data/scripts/scdat_" + name + ".big";
     AsyncLoadScriptBank(1, path.Str, 0, -1, 0, 0);
     PC_HOOK(net_podium_load, this); // PC: online, a Marathon run's finish course's scripts too (pc/net/podium.cpp)
 }
@@ -1273,8 +1265,6 @@ extern "C" int sprintf(char* buf, const char* fmt, ...);
 struct sScriptEng0628;
 extern "C" int cSSXScriptEngine_GetNextAvailableAsyncBankID(cSSXScriptEngine* self);
 extern "C" void cSSXScriptEngine_AsyncLoadScriptBank(cSSXScriptEngine* self, int slot, const char* name, int flags, int key, int a, int b);
-extern const char str_pct_spct_08d_big[];
-extern const char str_data_scripts_scdat_big_data_scripts[];
 
 /**
  * Starts an asynchronous load of the script data bank file that holds a missing data identifier.
@@ -1289,7 +1279,7 @@ extern const char str_data_scripts_scdat_big_data_scripts[];
 bool cSSXScriptEngine::OnDataUnavailable(int key)
 {
     char buf[128];
-    sprintf(buf, str_pct_spct_08d_big, str_data_scripts_scdat_big_data_scripts, key);
+    sprintf(buf, "%s%08d.big", "data/scripts/scdat.big|data/scripts/", key);
     AsyncLoadScriptBank(GetNextAvailableAsyncBankID(), buf, 0x100, key, 0, 0);
     return true;
 }
@@ -1345,9 +1335,6 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_OnAttachData);
 extern "C" int strncmp(const char* a, const char* b, int n);
 tSSXScriptHeader* GetSSXScriptHeader1(void* self);
 extern "C" void cBXScriptEngine_AttachScript(void* self, void* data, int a2);
-extern char str_scr[];
-extern char str_anm[];
-extern char str_snd[];
 
 /**
  * Handles data attached from a script bank, by file extension: scripts, animation banks or sound banks.
@@ -1367,16 +1354,16 @@ void cSSXScriptEngine::OnAttachData(const char* pName, void* pData, int dataSize
 {
     // ORIGINAL-PTR: the hook's user data are void*& (the preview's OnAttachData__12cDataManagerPCcPviRPvT4, which this
     // override shares); retail stores the data kind and the bank number in them as plain words
-    if (strncmp(str_scr, pName, 3) == 0) {
+    if (strncmp("scr", pName, 3) == 0) {
         tSSXScriptHeader* bankHeader = (tSSXScriptHeader*)GetSSXScriptHeader1(pData);
         bankHeader->bankNum = mCurrAttachingBankNum;
         pUserData1 = (void*)keScriptBankData_Script;
         cBXScriptEngine_AttachScript(((char*)this), pData, bankHeader->scriptIndex);
-    } else if (strncmp(str_anm, pName, 3) == 0) {
+    } else if (strncmp("anm", pName, 3) == 0) {
         pUserData1 = (void*)keScriptBankData_Animation;
         pUserData2 = (void*)mCurrAttachingBankNum;
         mAnimationBankManager.LinkBank(mCurrAttachingBankNum, pData);
-    } else if (strncmp(str_snd, pName, 3) == 0) {
+    } else if (strncmp("snd", pName, 3) == 0) {
         pUserData1 = (void*)keScriptBankData_Sound;
         pUserData2 = (void*)mCurrAttachingBankNum;
         mSoundBankManager.LinkBank(mCurrAttachingBankNum, pData, dataSize);
@@ -2437,7 +2424,6 @@ void cMemMan_free(void*);
 unsigned int BXrand();
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label as the tagged operator new[].
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_ScriptChoice[];
 
 
 
@@ -2466,7 +2452,7 @@ int* cSSXScriptEngine::GetScriptFromCategory(int cat, int mainCharAIIndex, int s
     self->BuildCharacterBitRoleArray(flags, mainCharAIIndex, supportChar0AIIndex, supportChar1AIIndex);
     int best = 0xFFFF;
     int n = 0;
-    tSSXHiveScriptFilter** list = new (str_ScriptChoice, 0x100, 0) tSSXHiveScriptFilter*[100];
+    tSSXHiveScriptFilter** list = new ("ScriptChoice", 0x100, 0) tSSXHiveScriptFilter*[100];
     int count = (self->mpCategoryFilterTable)[cat].numScripts;
     tSSXHiveScriptFilter* scripts = (self->mpCategoryFilterTable)[cat].scriptFilterPtr.pScriptFilter;
     for (int i = 0; i < count; i++)
@@ -2725,7 +2711,6 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_ProcessAsyncLoadScriptB
 extern "C" int ASYNCFILE_release_out(void* file, int** data, int* size) __asm__("ASYNCFILE_release");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 void tSSXScriptBankInfo_Clear(void* slot);
-extern const char str_asyncpct_08d[];
 
 /**
  * Attaches the data of a finished bank load, under the name "async<data identifier>".
@@ -2750,7 +2735,7 @@ void cSSXScriptEngine::ProcessAsyncLoadScriptBankComplete(void* file)
                 tSSXScriptBankInfo_Clear(ssxScriptBankInfo);
                 return;
             }
-            sprintf(buf, str_asyncpct_08d, ssxScriptBankInfo->dataIdentifier);
+            sprintf(buf, "async%08d", ssxScriptBankInfo->dataIdentifier);
             ssxScriptBankInfo->asyncHandle = 0;
             mCurrAttachingBankNum = i;
             ssxScriptBankInfo->dataBankHandle = AttachData(buf, loaded.data, loaded.size);

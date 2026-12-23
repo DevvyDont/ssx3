@@ -16,7 +16,6 @@
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cBEScoreInterface_cBEScoreInterface(void* self);
-extern const char str_BEScoreInt[];
 
 
 //100%
@@ -37,7 +36,7 @@ void* cBEScoreInterface_getThis() __asm__("cBEScoreInterface_getThis__Fv");
 void* cBEScoreInterface_getThis()
 {
     if (cBEScoreInterface_instance == 0) {
-        void* mem = cMemMan_alloc(560, str_BEScoreInt, 0, 0);
+        void* mem = cMemMan_alloc(560, "BEScoreInt", 0, 0);
 #if RETAIL_VTABLES
         cBEScoreInterface* scoreIface = (cBEScoreInterface*)cBEScoreInterface_cBEScoreInterface_impl(mem);
 #else

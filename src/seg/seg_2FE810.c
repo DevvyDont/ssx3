@@ -444,12 +444,8 @@ INCLUDE_ASM("seg/seg_2FE810", sceGsSyncPath);
 extern void scePrintf();   /* printf */
 extern char D_00497648[];
 extern char D_00497678[];
-extern char D_00497688[];
-extern char D_00497698[];
 extern char D_004976A8[];
 extern char D_004976B8[];
-extern char D_004976C8[];
-extern char D_004976D8[];
 extern char D_004976E8[];
 extern char D_004976F8[];
 extern char D_00497710[];
@@ -479,12 +475,12 @@ static inline int sync_timeout(char *msg)
 {
     scePrintf(msg);
     scePrintf(D_00497678, *SYNC_D1_CHCR);
-    scePrintf(D_00497688, *SYNC_D1_TADR);
-    scePrintf(D_00497698, *SYNC_D1_MADR);
+    scePrintf("D1_TADR=%08x:", *SYNC_D1_TADR);
+    scePrintf("D1_MADR=%08x:", *SYNC_D1_MADR);
     scePrintf(D_004976A8, *SYNC_D1_QWC);
     scePrintf(D_004976B8, *SYNC_D2_CHCR);
-    scePrintf(D_004976C8, *SYNC_D2_TADR);
-    scePrintf(D_004976D8, *SYNC_D2_MADR);
+    scePrintf("D2_TADR=%08x:", *SYNC_D2_TADR);
+    scePrintf("D2_MADR=%08x:", *SYNC_D2_MADR);
     scePrintf(D_004976E8, *SYNC_D2_QWC);
     scePrintf(D_004976F8, *SYNC_VIF1_STAT);
     scePrintf(D_00497710, *SYNC_GIF_STAT);
@@ -10905,7 +10901,6 @@ extern void sz_B6D0(int, int) __asm__("func_00426358");
 extern int st_B6D0(unsigned, struct N_B6D0 *, int, int, int, int) __asm__("sceSifSendCmd");
 extern char str_mode_must_be_0_in_this_version[];
 extern char D_004981A0[];
-extern char D_004981D8[];
 extern char D_004981E8[];
 /**
  * Calls a function of a bound IOP RPC server through the multi-client RPC layer.
@@ -10942,11 +10937,11 @@ int sceSifMCallRpc(struct N_B6D0 *clientData, int funcNumber, int flag, int send
     }
     wt_B6D0(clientData->f28);
     if (sendBuf & 0x3F) {
-        lg3_B6D0(D_004981A0, D_004981D8, sendBuf);
+        lg3_B6D0(D_004981A0, "sceSifMCallRpc", sendBuf);
         return -1;
     }
     if (recvBuf & 0x3F) {
-        lg3_B6D0(D_004981E8, D_004981D8, recvBuf);
+        lg3_B6D0(D_004981E8, "sceSifMCallRpc", recvBuf);
         return -1;
     }
     n = al_B6D0(D_00528FC0);
@@ -11010,7 +11005,6 @@ INCLUDE_ASM("seg/seg_2FE810", libscf_readRomVersion);
 extern int sceOpen(char *, int);
 extern void sceRead(int, char *, int);
 extern void sceClose(int);
-extern char str_rom0_ROMVER[];
 /**
  * Reads the console's ROM version string once and returns its buffer.
  *
@@ -11022,7 +11016,7 @@ extern char str_rom0_ROMVER[];
 int libscf_readRomVersion(void) {
     int romverFd;
     if (libscf_romVersion[0] == 0) {
-        romverFd = sceOpen(str_rom0_ROMVER, 1);
+        romverFd = sceOpen("rom0:ROMVER", 1);
         if (romverFd >= 0) {
             sceRead(romverFd, libscf_romVersion, 14);
             sceClose(romverFd);

@@ -16,7 +16,6 @@ INCLUDE_ASM("animation/animmodel", cAnimModel_addModelPartLOD);
 // PORT: operator_new__FUi is the game's tagged allocator (size, tag, flags, d); bound by asm label
 // as operator new[] so the new-expressions below compute their destination before the call.
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_ModelVariant[];
 extern "C" void MEM_fill(void* dst, int c, int n);
 
 /**
@@ -43,7 +42,7 @@ void cAnimModel::addModelPartLOD(int lod, char* part, int index)
         }
     }
     for (int k = 0; k < 4; k++) {
-        parts[numParts].lods[k].refs = new (str_ModelVariant, 0, 0) sAnimModelLodRef[numLodRefs];
+        parts[numParts].lods[k].refs = new ("ModelVariant", 0, 0) sAnimModelLodRef[numLodRefs];
         MEM_fill(parts[numParts].lods[k].refs, 0, numLodRefs << 4);
     }
     parts[numParts].id = *(signed char*)(part + 0x52);
@@ -1786,7 +1785,6 @@ int cAnimModel::getBoneSkelIndex(int idx, const char* name)
 INCLUDE_ASM("animation/animmodel", cAnimModel_getGraftMask);
 #ifdef SKIP_ASM
 extern "C" int strncmp(const char* a, const char* b, int n);
-extern char str_morph[];
 
 /**
  * Builds the 64-bit bone mask for a comma-separated list of bone names in one part.
@@ -1817,7 +1815,7 @@ ulong cAnimModel::getGraftMask(int idx, char* names)
             while (*tokenEnd != 0 && *tokenEnd != ',');
         }
         int len = tokenEnd - token;
-        if (part->PartMorphIndex >= 0 && strncmp(token, str_morph, len) == 0) {
+        if (part->PartMorphIndex >= 0 && strncmp(token, "morph", len) == 0) {
             mask |= (ulong)1 << (part->PartMorphIndex + numBones);
         } else {
             char* list = part->boneNames;
@@ -1882,7 +1880,6 @@ INCLUDE_ASM("animation/animmodel", gGenCacheBucket);
 // PORT: operator_new__FUi is the game's tagged allocator (size, tag, flags, d); bound by asm label
 // as operator new[] so the new-expressions below compute their destination before the call.
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_AnimChanCache[];
 
 
 
@@ -1902,13 +1899,13 @@ extern tCmpChanCache* gChanCacheLRU_310F18[] __asm__("gChanCacheLRU");
  */
 extern "C" tCmpChanCache* gGenCacheBucket(int bank, int n)
 {
-    gChanCache_310F18[bank] = new (str_AnimChanCache, 0x20000000, 0) tCmpChanCache[20];
+    gChanCache_310F18[bank] = new ("AnimChanCache", 0x20000000, 0) tCmpChanCache[20];
     for (int i = 0; i < 20; i++)
     {
         gChanCache_310F18[bank][i].next = &gChanCache_310F18[bank][i] + 1;
         gChanCache_310F18[bank][i].prev = &gChanCache_310F18[bank][i] - 1;
         gChanCache_310F18[bank][i].animChunk = 0;
-        gChanCache_310F18[bank][i].cmpAccess.mChannels = new (str_AnimChanCache, 0x20000000, 0) tCmpChannel[n];
+        gChanCache_310F18[bank][i].cmpAccess.mChannels = new ("AnimChanCache", 0x20000000, 0) tCmpChannel[n];
     }
     gChanCache_310F18[bank][0].prev = &gChanCache_310F18[bank][19];
     gChanCache_310F18[bank][19].next = gChanCache_310F18[bank];

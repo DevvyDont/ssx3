@@ -8,11 +8,8 @@ INCLUDE_ASM("seg/seg_1C9348", HUFF_about);
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, int flags, int align) __asm__("cMemMan_alloc");
 extern "C" void* memset(void* dst, int c, unsigned int n);
-extern char str_CODEXABOUT[];
 extern char D_004865D8[] __attribute__((aligned(8)));
-extern char D_004A3980[] __attribute__((aligned(8)));
 extern char D_004A3988[] __attribute__((aligned(8)));
-extern char D_004A3990[] __attribute__((aligned(8)));
 extern char D_004865F0[] __attribute__((aligned(8)));
 
 // EA codex "about" block describing the Huffman/RLE codec.
@@ -48,7 +45,7 @@ struct sCodexAbout_HUFF {
  */
 extern "C" void* HUFF_about(void)
 {
-    sCodexAbout_HUFF* about = (sCodexAbout_HUFF*)operator new(132, str_CODEXABOUT, 0x20000000, 0);
+    sCodexAbout_HUFF* about = (sCodexAbout_HUFF*)operator new(132, "CODEXABOUT", 0x20000000, 0);
     if (about != 0) {
         memset(about, 0, 132);
         about->signature = 'HUFF';
@@ -64,9 +61,9 @@ extern "C" void* HUFF_about(void)
         about->f1C = 1;
         about->f20 = 0;
         __builtin_memcpy(about->author, D_004865D8, 18);
-        __builtin_memcpy(about->versionstr, D_004A3980, 5);
+        __builtin_memcpy(about->versionstr, "1.03", 5);
         __builtin_memcpy(about->shorttypestr, D_004A3988, 4);
-        __builtin_memcpy(about->longtypestr, D_004A3990, 8);
+        __builtin_memcpy(about->longtypestr, "Huffman", 8);
         __builtin_memcpy(about->desc, D_004865F0, 12);
     }
     return about;
@@ -739,8 +736,6 @@ void cMemMan_free(void*);
 void operator_delete(int* ptr);
 extern "C" void HUFF_deltabytes(unsigned char *src, unsigned char *dst, int n);
 extern "C" int HUFF_packfile_A100(void* s, void* in, void* out, int len, int mode) __asm__("HUFF_packfile");
-extern char str_HuffEncodeContext[];
-extern char str_huffdeltadata[];
 
 
 /**
@@ -762,18 +757,18 @@ extern "C" int HUFF_encode(void* src, int len, void* dst, int* opts)
     int result = 0;
     void* encodeCtx;
     if (opts) mode = *opts;
-    encodeCtx = cMemMan_alloc(12780, str_HuffEncodeContext, 0x20000000, 0);
+    encodeCtx = cMemMan_alloc(12780, "HuffEncodeContext", 0x20000000, 0);
     if (encodeCtx) {
         HUFFMemStruct in;
         HUFFMemStruct out;
         switch (mode) {
         case 1:
-            deltaBuf = operator_new_tag(len, str_huffdeltadata, 0x20000000, 0);
+            deltaBuf = operator_new_tag(len, "huffdeltadata", 0x20000000, 0);
             HUFF_deltabytes((unsigned char*)src, (unsigned char*)deltaBuf, len);
             in.ptr = (char*)deltaBuf;
             break;
         case 2:
-            deltaBuf = operator_new_tag(len, str_huffdeltadata, 0x20000000, 0);
+            deltaBuf = operator_new_tag(len, "huffdeltadata", 0x20000000, 0);
             HUFF_deltabytes((unsigned char*)src, (unsigned char*)deltaBuf, len);
             HUFF_deltabytes((unsigned char*)deltaBuf, (unsigned char*)deltaBuf, len);
             in.ptr = (char*)deltaBuf;

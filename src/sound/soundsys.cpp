@@ -51,8 +51,6 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
 
 extern char cBankSys_vtbl[];
 extern char cBankMonitor_vtbl[];
-extern const char str_mBank[];
-extern const char str_mPath[];
 
 /**
  * Constructs the cBankSys part of the audio system and allocates its bank and patch tables.
@@ -67,8 +65,8 @@ extern const char str_mPath[];
 cBankSys::cBankSys(int count, int audioMode) : cSoundSys(audioMode), cBankManager(count, audioMode)
 {
     gBankSys = this;
-    mBank = new (str_mBank, 0, 0) int[4];
-    mPatch = new (str_mPath, 0, 0) int[4];
+    mBank = new ("mBank", 0, 0) int[4];
+    mPatch = new ("mPath", 0, 0) int[4];
 }
 #endif
 
@@ -6684,11 +6682,6 @@ extern "C" void cSpeechSys_Shutdown(void* self);
 extern "C" void cSpeechSys_CreateInstance(void* self, int a, int b, char* name, float* volumeControl, int d, int e);
 extern "C" void FILESYS_addbigsync(const char* name, int a, int b, void** h);
 extern "C" void FILESYS_delbigsync(void* h, int a);
-extern char str_data_audio_french_big[];
-extern char str_data_audio_german_big[];
-extern char str_data_audio_spanish_big[];
-extern char str_data_audio_english_big[];
-extern char str_CHAR[];
 
 static inline void sndStreamLoad(const char* name, void** h)
 {
@@ -6724,18 +6717,18 @@ void cSSXAudio::OpenSpeechLanguage(int restart)
         FILESYS_delbigsync(*streamHandle, 100);
     }
     if (mode == kSPEECHLANG_French) {
-        sndStreamLoad(str_data_audio_french_big, streamHandle);
+        sndStreamLoad("data/audio/french.big", streamHandle);
     } else if (mode == kSPEECHLANG_German) {
-        sndStreamLoad(str_data_audio_german_big, streamHandle);
+        sndStreamLoad("data/audio/german.big", streamHandle);
     } else if (mode == kSPEECHLANG_Spanish) {
-        sndStreamLoad(str_data_audio_spanish_big, streamHandle);
+        sndStreamLoad("data/audio/spanish.big", streamHandle);
     } else {
-        sndStreamLoad(str_data_audio_english_big, streamHandle);
+        sndStreamLoad("data/audio/english.big", streamHandle);
     }
     mSpeechLanguage = mode;
     if (restart) {
         SPCH_Init(static_cast<cSpeechSys*>(this));
-        cSpeechSys_CreateInstance(static_cast<cSpeechSys*>(this), 0, 0, str_CHAR,
+        cSpeechSys_CreateInstance(static_cast<cSpeechSys*>(this), 0, 0, "CHAR",
                 (float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 4, 0), 1, -1);
     }
 }
@@ -7056,20 +7049,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_LoadGruntBanks);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_pct_spct_s_c[];
-extern char str_data_audio[];
-extern char str_GRNT_eli_bnk[];
-extern char str_GRNT_mac_bnk[];
-extern char str_GRNT_mob_bnk[];
-extern char str_GRNT_psy_bnk[];
-extern char str_GRNT_kao_bnk[];
-extern char str_GRNT_zoe_bnk[];
-extern char str_GRNT_vig_bnk[];
-extern char str_GRNT_nat_bnk[];
-extern char str_GRNT_grf_bnk[];
-extern char str_GRNT_ari_bnk[];
-extern char str_GRNT_none_bnk[];
-extern char str_GRNT_AI_bnk[];
 
 /**
  * Loads the grunt banks: rider 0's character into bank slot 14 and the shared AI grunts into slot 15.
@@ -7082,20 +7061,20 @@ void cSSXAudio::LoadGruntBanks()
 {
     char buf[64];
     switch (GetGruntCharacter(((cAI*)cAudioInterface_getAI())->Riders[0])) {
-    case kCHAR_ELISE: sprintf(buf, str_pct_spct_s_c, str_data_audio, str_GRNT_eli_bnk); break;
-    case kCHAR_MAC: sprintf(buf, str_pct_spct_s_c, str_data_audio, str_GRNT_mac_bnk); break;
-    case kCHAR_MOBY: sprintf(buf, str_pct_spct_s_c, str_data_audio, str_GRNT_mob_bnk); break;
-    case kCHAR_PSYMON: sprintf(buf, str_pct_spct_s_c, str_data_audio, str_GRNT_psy_bnk); break;
-    case kCHAR_KAORI: sprintf(buf, str_pct_spct_s_c, str_data_audio, str_GRNT_kao_bnk); break;
-    case kCHAR_ZOE: sprintf(buf, str_pct_spct_s_c, str_data_audio, str_GRNT_zoe_bnk); break;
-    case kCHAR_VIGGO: sprintf(buf, str_pct_spct_s_c, str_data_audio, str_GRNT_vig_bnk); break;
-    case kCHAR_NATE: sprintf(buf, str_pct_spct_s_c, str_data_audio, str_GRNT_nat_bnk); break;
-    case kCHAR_GRIFF: sprintf(buf, str_pct_spct_s_c, str_data_audio, str_GRNT_grf_bnk); break;
-    case kCHAR_ALLEGRA: sprintf(buf, str_pct_spct_s_c, str_data_audio, str_GRNT_ari_bnk); break;
-    default: sprintf(buf, str_pct_spct_s_c, str_data_audio, str_GRNT_none_bnk); break;
+    case kCHAR_ELISE: sprintf(buf, "%s%s", "data/audio/", "GRNT_eli.bnk"); break;
+    case kCHAR_MAC: sprintf(buf, "%s%s", "data/audio/", "GRNT_mac.bnk"); break;
+    case kCHAR_MOBY: sprintf(buf, "%s%s", "data/audio/", "GRNT_mob.bnk"); break;
+    case kCHAR_PSYMON: sprintf(buf, "%s%s", "data/audio/", "GRNT_psy.bnk"); break;
+    case kCHAR_KAORI: sprintf(buf, "%s%s", "data/audio/", "GRNT_kao.bnk"); break;
+    case kCHAR_ZOE: sprintf(buf, "%s%s", "data/audio/", "GRNT_zoe.bnk"); break;
+    case kCHAR_VIGGO: sprintf(buf, "%s%s", "data/audio/", "GRNT_vig.bnk"); break;
+    case kCHAR_NATE: sprintf(buf, "%s%s", "data/audio/", "GRNT_nat.bnk"); break;
+    case kCHAR_GRIFF: sprintf(buf, "%s%s", "data/audio/", "GRNT_grf.bnk"); break;
+    case kCHAR_ALLEGRA: sprintf(buf, "%s%s", "data/audio/", "GRNT_ari.bnk"); break;
+    default: sprintf(buf, "%s%s", "data/audio/", "GRNT_none.bnk"); break;
     }
     streamBankManager(*this).BANK_SyncLoad(0xE, buf, 0);
-    sprintf(buf, str_pct_spct_s_c, str_data_audio, str_GRNT_AI_bnk);
+    sprintf(buf, "%s%s", "data/audio/", "GRNT_AI.bnk");
     streamBankManager(*this).BANK_SyncLoad(0xF, buf, 0);
 }
 #endif
@@ -11815,8 +11794,6 @@ INCLUDE_ASM("sound/soundsys", cCrowdSys_Init);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern const char str_CrowdInstances[];
-extern const char str_GLOBAL[];
 
 /**
  * Sets up the crowd system: @p n crowd instances, all sample lists cleared, then crowd.inf's GLOBAL and level sections.
@@ -11835,7 +11812,7 @@ void cCrowdSys::Init(const char* name, const char* key, int n, int cheerBank)
 {
     mNumInstances = n;
     cCrowdInstance*& instances = mpCrowdInstances;
-    instances = new (str_CrowdInstances, 0, 0) cCrowdInstance[n];
+    instances = new ("CrowdInstances", 0, 0) cCrowdInstance[n];
     for (int i = 0; i < 3; i++) {
         mCrowdData[i].mAttack = 0.0f;
         mCrowdData[i].mDecay = 0.0f;
@@ -11849,7 +11826,7 @@ void cCrowdSys::Init(const char* name, const char* key, int n, int cheerBank)
     }
     FileParser infParser(name, 0x100);
     infParser.mPtr = infParser.mBasePtr;
-    if (infParser.FindSection(str_GLOBAL)) ReadSection(&infParser);
+    if (infParser.FindSection("GLOBAL")) ReadSection(&infParser);
     infParser.mPtr = infParser.mBasePtr;
     if (infParser.FindSection(key)) ReadSection(&infParser);
 }
@@ -11897,12 +11874,6 @@ extern "C" bool FileParser_AssignString(FileParser* self, const char* name, char
 extern "C" bool FileParser_AssignFloat(FileParser* self, const char* name, float* out);
 // FileParser_GetName returns the token buffer (the unit declares it void elsewhere).
 extern "C" const char* FileParser_GetName_s(void* self) __asm__("FileParser_GetName");
-extern const char str_TRICKpct_d[];
-extern const char str_FALLpct_d[];
-extern const char str_ANTICIPATEpct_d[];
-extern const char str_ATTACKpct_d[];
-extern const char str_DECAYpct_d[];
-extern const char str_MAXBENDpct_d[];
 
 /**
  * Reads the crowd entries of one crowd.inf section until the end of the file.
@@ -11921,35 +11892,35 @@ void cCrowdSys::ReadSection(void* parser)
     while (!((FileParser*)parser)->IsEOF()) {
         const char* name = FileParser_GetName_s(parser);
         for (int i = 0; i < 3; i++) {
-            sprintf(key, str_TRICKpct_d, i + 1);
+            sprintf(key, "TRICK%d", i + 1);
             if (strcasecmp(name, key) == 0) {
                 ((FileParser*)parser)->AssignString(name, val);
                 crowdSys->mCrowdData[i].mTrick.LoadSample(val, 0);
                 break;
             }
-            sprintf(key, str_FALLpct_d, i + 1);
+            sprintf(key, "FALL%d", i + 1);
             if (strcasecmp(name, key) == 0) {
                 ((FileParser*)parser)->AssignString(name, val);
                 crowdSys->mCrowdData[i].mFall.LoadSample(val, 0);
                 break;
             }
-            sprintf(key, str_ANTICIPATEpct_d, i + 1);
+            sprintf(key, "ANTICIPATE%d", i + 1);
             if (strcasecmp(name, key) == 0) {
                 ((FileParser*)parser)->AssignString(name, val);
                 crowdSys->mCrowdData[i].mAnticipate.LoadSample(val, 0);
                 break;
             }
-            sprintf(key, str_ATTACKpct_d, i + 1);
+            sprintf(key, "ATTACK%d", i + 1);
             if (strcasecmp(name, key) == 0) {
                 ((FileParser*)parser)->AssignFloat(name, &crowdSys->mCrowdData[i].mAttack);
                 break;
             }
-            sprintf(key, str_DECAYpct_d, i + 1);
+            sprintf(key, "DECAY%d", i + 1);
             if (strcasecmp(name, key) == 0) {
                 ((FileParser*)parser)->AssignFloat(name, &crowdSys->mCrowdData[i].mDecay);
                 break;
             }
-            sprintf(key, str_MAXBENDpct_d, i + 1);
+            sprintf(key, "MAXBEND%d", i + 1);
             if (strcasecmp(name, key) == 0) {
                 ((FileParser*)parser)->AssignFloat(name, &crowdSys->mCrowdData[i].mMaxBend);
                 break;
@@ -12448,7 +12419,6 @@ INCLUDE_ASM("sound/soundsys", FileParser_FindNextSection);
 signed char FileParser_GetChar(void* self);
 extern "C" bool FileParser_SkipComment(FileParser* self);
 extern "C" int FileParser_ExpectToken(FileParser* self, const char* s);
-extern const char str_rbracket[];
 
 /**
  * Advances to the next section header "[name]" and returns its name (On Tour FindNextSection).
@@ -12472,7 +12442,7 @@ char* FileParser::FindNextSection()
                     n++;
                 } while (*(signed char*)mPtr != ']');
             }
-            if (ExpectToken(str_rbracket) == 0) {
+            if (ExpectToken("]") == 0) {
                 char* buf = (char*)&mTempStr;
                 buf[n] = 0;
                 return buf;
@@ -12539,7 +12509,6 @@ INCLUDE_ASM("sound/soundsys", FileParser_GetString);
 signed char FileParser_GetChar(void* self);
 extern "C" void FileParser_SkipSpace(void*);
 extern "C" int FileParser_ExpectToken(FileParser* self, const char* s);
-extern const char str_dquote[];
 
 /**
  * Reads a quoted string: skips whitespace, consumes the opening '"', copies characters into mTempStr up to the
@@ -12552,7 +12521,7 @@ char* FileParser::GetString()
 {
     int n = 0;
     FileParser_SkipSpace(this);
-    ExpectToken(str_dquote);
+    ExpectToken("\"");
     if (*(signed char*)mPtr != '"') {
         char* dst = (char*)&mTempStr;
         do {
@@ -12560,7 +12529,7 @@ char* FileParser::GetString()
             n++;
         } while (*(signed char*)mPtr != '"');
     }
-    ExpectToken(str_dquote);
+    ExpectToken("\"");
     char* buf = (char*)&mTempStr;
     buf[n] = 0;
     return buf;
@@ -12601,7 +12570,6 @@ INCLUDE_ASM("sound/soundsys", FileParser_GetFloat);
 extern "C" void FileParser_SkipSpace(void*);
 extern "C" void FileParser_GetName(void*);
 extern "C" int sscanf(const char* s, const char* fmt, ...);
-extern char str_pct_f[];
 
 /**
  * Reads a token (GetName) and converts it with sscanf("%f"). The value is left uninitialised when the conversion
@@ -12614,7 +12582,7 @@ float FileParser::GetFloat()
     float value;
     FileParser_SkipSpace(this);
     FileParser_GetName(this);
-    sscanf((char*)&mTempStr, str_pct_f, &value);
+    sscanf((char*)&mTempStr, "%f", &value);
     return value;
 }
 #endif
@@ -12625,7 +12593,6 @@ INCLUDE_ASM("sound/soundsys", FileParser_GetInt);
 extern "C" void FileParser_SkipSpace(void*);
 extern "C" void FileParser_GetName(void*);
 extern "C" int sscanf(const char* s, const char* fmt, ...);
-extern char str_pct_d_h[];
 
 /**
  * Reads a token (GetName) and converts it with sscanf("%d"). The value is left uninitialised when the conversion
@@ -12638,7 +12605,7 @@ int FileParser::GetInt()
     int value;
     FileParser_SkipSpace(this);
     FileParser_GetName(this);
-    sscanf((char*)&mTempStr, str_pct_d_h, &value);
+    sscanf((char*)&mTempStr, "%d", &value);
     return value;
 }
 #endif
@@ -12702,7 +12669,6 @@ extern "C" int strcasecmp(const char* a, const char* b);
 extern "C" int FileParser_ExpectToken(FileParser* self, const char* s);
 extern "C" char* FileParser_GetString(FileParser* self);
 extern "C" char* strcpy(char* dst, const char* src);
-extern char str_eq[];
 
 /**
  * Reads "= \"value\"" into @p out when the key last read (mTempStr) equals @p name, ignoring case.
@@ -12716,7 +12682,7 @@ bool FileParser::AssignString(const char* name, char* out)
     if (strcasecmp((char*)&mTempStr, name) != 0) {
         return false;
     }
-    if (ExpectToken(str_eq) != 0) {
+    if (ExpectToken("=") != 0) {
         return false;
     }
     char* str = GetString();
@@ -12734,7 +12700,6 @@ INCLUDE_ASM("sound/soundsys", FileParser_AssignFloat);
 extern "C" int strcasecmp(const char* a, const char* b);
 extern "C" int FileParser_ExpectToken(FileParser* self, const char* s);
 extern "C" float FileParser_GetFloat(FileParser* self);
-extern char str_eq[];
 
 /**
  * Reads "= value" as a float into @p out when the key last read (mTempStr) equals @p name, ignoring case.
@@ -12748,7 +12713,7 @@ bool FileParser::AssignFloat(const char* name, float* out)
     if (strcasecmp((char*)&mTempStr, name) != 0) {
         return false;
     }
-    if (ExpectToken(str_eq) != 0) {
+    if (ExpectToken("=") != 0) {
         return false;
     }
     *out = GetFloat();
@@ -12762,7 +12727,6 @@ INCLUDE_ASM("sound/soundsys", FileParser_AssignInt);
 extern "C" int strcasecmp(const char* a, const char* b);
 extern "C" int FileParser_ExpectToken(FileParser* self, const char* s);
 extern "C" int FileParser_GetInt(FileParser* self);
-extern char str_eq[];
 
 /**
  * Reads "= value" as an int into @p out when the key last read (mTempStr) equals @p name, ignoring case.
@@ -12776,7 +12740,7 @@ bool FileParser::AssignInt(const char* name, int* out)
     if (strcasecmp((char*)&mTempStr, name) != 0) {
         return false;
     }
-    if (ExpectToken(str_eq) != 0) {
+    if (ExpectToken("=") != 0) {
         return false;
     }
     *out = GetInt();
@@ -12795,7 +12759,6 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
 
 extern char cBankSys_vtbl[];
 extern char cBankMonitor_vtbl[];
-extern const char str_MIDIBANKS[];
 
 /**
  * Constructs a cMidiSys, the MIDI part of the audio system.
@@ -12811,7 +12774,7 @@ cMidiSys::cMidiSys(int count, int audioMode)
     : cSoundSys(audioMode), cBankManager(count, audioMode), cBankSys(count, audioMode)
 {
     SNDmidiinit();
-    mMidiBanks = new (str_MIDIBANKS, 0, 0) tMidiBank[4];
+    mMidiBanks = new ("MIDIBANKS", 0, 0) tMidiBank[4];
     cMidiSys_instance = this;
 }
 #endif
@@ -13058,7 +13021,6 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 extern "C" void System_VectorToReal5();
 extern "C" void SNDSYSI_init(void* buf, int size, int flags);
 extern "C" int SNDSYS_getLargestUnusedMem(int* out);
-extern const char str_mSoundHeap[];
 
 /**
  * Initialises the PS2 sound manager: allocates its sound heap and resets the sound-memory node list.
@@ -13072,7 +13034,7 @@ extern const char str_mSoundHeap[];
  */
 void cPS2SoundManager::Init(int mode)
 {
-    mSoundHeap = operator_new_tag(0x32000, str_mSoundHeap, 0, 0);
+    mSoundHeap = operator_new_tag(0x32000, "mSoundHeap", 0, 0);
     System_VectorToReal5();
     SetMode(mode);
     SNDSYSI_init(mSoundHeap, 0x32000, 0x80303);
@@ -13204,7 +13166,6 @@ void cPS2SoundManager::Shutdown()
 INCLUDE_ASM("sound/soundsys", cSoundManager_Construct);
 #ifdef SKIP_ASM
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_PS2SoundManager[];
 
 /**
  * Creates the platform sound manager: a cPS2SoundManager in 800 bytes tagged "PS2SoundManager".
@@ -13215,7 +13176,7 @@ extern const char str_PS2SoundManager[];
  */
 cSoundManager* cSoundManager::Construct()
 {
-    return new (str_PS2SoundManager, 0, 0) cPS2SoundManager;
+    return new ("PS2SoundManager", 0, 0) cPS2SoundManager;
 }
 #endif
 

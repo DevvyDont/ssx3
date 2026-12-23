@@ -215,7 +215,6 @@ void cInstanceNode::runCollideScript(int collideInfo, int intersectInfo, int pBe
 INCLUDE_ASM("object/instancenode", cInstanceNode_makeThisDead);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern char str_DeadNode_b[];
 extern "C" void* cDeadNode_cDeadNode(cDeadNode* mem, tInstanceRecord* inst);
 
 /**
@@ -229,7 +228,7 @@ void cInstanceNode::makeThisDead()
 {
     tInstanceRecord* instance = Instance;
     delete this;
-    cDeadNode_cDeadNode((cDeadNode*)cMemMan_alloc(0x1C, str_DeadNode_b, 0x20000000, 0), instance);
+    cDeadNode_cDeadNode((cDeadNode*)cMemMan_alloc(0x1C, "DeadNode", 0x20000000, 0), instance);
 }
 #endif
 

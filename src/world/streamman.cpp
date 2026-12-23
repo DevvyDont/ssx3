@@ -11,8 +11,6 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 extern "C" int STREAM_overhead(int a, int b, int c);
 extern "C" void* STREAM_create(int a, int b, int c, void* buf, int size);
 extern "C" void cStreamMan_reset(cStreamMan* self);
-extern char str_cStreamMan_CDBUFFER[];
-extern char str_cStreamMan_DECOMPRESS[];
 
 static inline int cStreamMan_min(int a, int b)
 {
@@ -33,11 +31,11 @@ cStreamMan::cStreamMan()
     size += 0x18000;
     size += 0x50000;
     size = cStreamMan_min(0x80000, size);
-    void* buf = operator_new_tag(size, str_cStreamMan_CDBUFFER, 0, 0);
+    void* buf = operator_new_tag(size, "cStreamMan CDBUFFER", 0, 0);
     m_streamBuffer = (char*)buf;
     m_streamHandle = (int)STREAM_create(2, 1, 1, buf, size);
     m_streamRequest = 0;
-    m_pDecompressBuffer = (char*)operator_new_tag(0x14000, str_cStreamMan_DECOMPRESS, 0, 0);
+    m_pDecompressBuffer = (char*)operator_new_tag(0x14000, "cStreamMan DECOMPRESS", 0, 0);
     reset();
 }
 #endif
@@ -74,8 +72,6 @@ cStreamMan::~cStreamMan()
 INCLUDE_ASM("world/streamman", cStreamMan_init);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern const char str_pct_spct_s_e[];
-extern const char str_ssb[];
 
 /**
  * Sets the streamer up for a track: stores the world cache to feed and builds the stream file name
@@ -90,7 +86,7 @@ extern const char str_ssb[];
 int cStreamMan::init(const char* name, int id)
 {
     *(int*)this = id;
-    sprintf((char*)&m_filename, str_pct_spct_s_e, name, str_ssb);
+    sprintf((char*)&m_filename, "|%s%s", name, ".ssb");
     return 1;
 }
 #endif

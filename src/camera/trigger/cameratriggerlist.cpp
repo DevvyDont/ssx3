@@ -154,7 +154,6 @@ extern "C" void FILE_loadpackat(const char* name, void* buf, int size);
 extern "C" int cCameraTriggerList_loadFromBuffer(cCameraTriggerList* self, void* buf);
 // PORT: operator_new__FUi takes (size, tag, flags, align) here.
 void* operator_new_K2(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_Read_Buffer[];
 
 /**
  * Replaces the list's camera triggers with those loaded from a file.
@@ -174,7 +173,7 @@ int cCameraTriggerList::loadFromFile(const char* name)
         return 1;
     reset();
     int size = BXFILE_size(name);
-    void* buf = operator_new_K2(size, str_Read_Buffer, 0x100, 0);
+    void* buf = operator_new_K2(size, "Read Buffer", 0x100, 0);
     FILE_loadpackat(name, buf, size);
     if (buf != 0) {
         int status = loadFromBuffer(buf);
@@ -197,8 +196,6 @@ extern "C" int readTrigger(void* buffer, void* trigger, int version);
 void* operator new(unsigned int size, const char* tag, int flags, int d) __asm__("cMemMan_alloc");
 // PORT: operator_new__FUi takes (size, tag, flags, align) here.
 void* operator_new_K3(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_Camera_Trigger_Array[];
-extern char str_Camera_Trigger[];
 
 struct tCameraTrigger_K3 {
     int f0;
@@ -236,9 +233,9 @@ int cCameraTriggerList::loadFromBuffer(void* buf)
     int status = cCameraTriggerList_readHeader_K3(self, &cur, kCookie);
     if (status != eCamLoadErrorNone)
         return status;
-    self->Triggers = (tCameraTrigger**)operator_new_K3(self->NumTriggers * 4, str_Camera_Trigger_Array, 0, 0);
+    self->Triggers = (tCameraTrigger**)operator_new_K3(self->NumTriggers * 4, "Camera Trigger Array", 0, 0);
     for (int i = 0; i < self->NumTriggers; i++) {
-        tCameraTrigger_K3* newTrig = new (str_Camera_Trigger, 0, 0) tCameraTrigger_K3;
+        tCameraTrigger_K3* newTrig = new ("Camera Trigger", 0, 0) tCameraTrigger_K3;
         status = readTrigger(&cur, &newTrig, self->Cookie);
         if (status != eCamLoadErrorNone) {
             if (newTrig != 0)

@@ -30,7 +30,6 @@ extern "C" int BXFILE_sizez(int file);
 extern "C" void FILE_loadatz(int file, void* data, int size);
 extern "C" int cFEBoltFileManager_requestFile(void* self, int bank, int id, int a3, int a4, int a5);
 extern int gRewardsFileName;
-extern char str_Rewards_File[];
 
 /**
  * Loads the reward database "data/be/rwrdps2.dat", at once or through the front end's asynchronous loader.
@@ -45,7 +44,7 @@ void cBERewardDB::init(int async)
     if (async == 0)
     {
         int size = BXFILE_sizez(gRewardsFileName);
-        void* data = operator_new_tag(size, str_Rewards_File, 0, 0);
+        void* data = operator_new_tag(size, "Rewards File", 0, 0);
         FILE_loadatz(gRewardsFileName, data, size);
         initRewards((char*)data);
         *((int*)this) = -1;

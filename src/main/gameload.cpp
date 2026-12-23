@@ -633,15 +633,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 
 
 extern int cBENewRaceInterface_bIsBamLocation;
-extern char str_data_worlds_c[];
-extern char str_big_b[];
-extern char str_SkyBox[];
-extern char str_SectionMan[];
-extern char str_SurfPropCache[];
-extern char str_cWorldSound[];
-extern char str_cPS2FogParticleMan[];
-extern char str_bar_b[];
-extern char str_cam[];
 
 extern "C" char* cBENewRaceInterface_getLocation(void* iface);
 extern "C" void cBigFile_open(void* bf, const char* name, int flags);
@@ -699,31 +690,31 @@ void cGame::loadTrack()
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
     cBXString name;
     if (cBENewRaceInterface_bIsBamLocation != 0) {
-        name = str_data_worlds_c + cBXString(cBENewRaceInterface_getLocation(iface) + 0x44);
+        name = "data/worlds/" + cBXString(cBENewRaceInterface_getLocation(iface) + 0x44);
     } else {
-        name = str_data_worlds_c + cBXString(cBENewRaceInterface_getLocation(iface) + 0x34);
+        name = "data/worlds/" + cBXString(cBENewRaceInterface_getLocation(iface) + 0x34);
     }
-    cBigFile_open(mpTrackBigFile, (name + str_big_b).Str, 0);
+    cBigFile_open(mpTrackBigFile, (name + ".big").Str, 0);
     sTbl_F6B0*& tbl = (sTbl_F6B0*&)SurfPropCache;
     cFogParticleMan*& fogMan = FogMan;
     cWorld_load(World, name.Str, BXNash);
-    SkyBox = cSkyBox_cSkyBox(cMemMan_alloc(0x18, str_SkyBox, 0, 0));
+    SkyBox = cSkyBox_cSkyBox(cMemMan_alloc(0x18, "SkyBox", 0, 0));
 #if RETAIL_VTABLES
-    SectionMan = __11cSectionMani(cMemMan_alloc(468, str_SectionMan, 0, 0), ((char*)this));
+    SectionMan = __11cSectionMani(cMemMan_alloc(468, "SectionMan", 0, 0), ((char*)this));
 #else
-    SectionMan = new (str_SectionMan, 0, 0) cSectionMan(this);
+    SectionMan = new ("SectionMan", 0, 0) cSectionMan(this);
 #endif /* RETAIL_VTABLES */
-    tbl = new (str_SurfPropCache, 0, 0) sTbl_F6B0;
+    tbl = new ("SurfPropCache", 0, 0) sTbl_F6B0;
     func_002C2F18(SurfPropCache);
 #if RETAIL_VTABLES
-    WorldSound = __11cWorldSound(cMemMan_alloc(592, str_cWorldSound, 0, 0), 0);
+    WorldSound = __11cWorldSound(cMemMan_alloc(592, "cWorldSound", 0, 0), 0);
 #else
-    WorldSound = new (str_cWorldSound, 0, 0) cWorldSound;
+    WorldSound = new ("cWorldSound", 0, 0) cWorldSound;
 #endif /* RETAIL_VTABLES */
     cBXNash_initTheAIFwdDiffCache(BXNash);
     cBXString dir;
     World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = 0;
-    dir = str_data_worlds_c + cBXString(cBENewRaceInterface_getLocation(iface) + 0x34);
+    dir = "data/worlds/" + cBXString(cBENewRaceInterface_getLocation(iface) + 0x34);
     int id = *(int*)cBENewRaceInterface_getLocation(iface);
     cSectionMan_activate(SectionMan, id, 0);
     SectionMan->m_bTriggerSkySwap = 1;
@@ -733,11 +724,11 @@ void cGame::loadTrack()
         THREAD_yield(0);
     }
     World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = 1;
-    cCameraTriggerMan_loadTriggersIfNotStreaming_F6B0(((char*)&gCamTriggerMan), (str_bar_b + dir + str_cam).Str);
+    cCameraTriggerMan_loadTriggersIfNotStreaming_F6B0(((char*)&gCamTriggerMan), ("|" + dir + ".cam").Str);
 #ifdef HOST
     fogMan = cFogParticleMan_construct();
 #else
-    fogMan = new (str_cPS2FogParticleMan, 0, 0) cPS2FogParticleMan;
+    fogMan = new ("cPS2FogParticleMan", 0, 0) cPS2FogParticleMan;
 #endif /* HOST */
     LensFxMan = cLensFxMan_construct();
     cRenderStateMan_init();
@@ -1024,7 +1015,6 @@ extern "C" void* cUIStateStack_findState(void* list, int hash);
 extern "C" void cSSXAudio_PartialRestart(void* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
-extern char str_hud_c[];
 
 
 /**
@@ -1054,7 +1044,7 @@ void cGame::partialRestart()
     CrowdMan3d->clearAllBlocks();
     MultiParticleMan->reset();
     void* list = (char*)&UI->mStateStack;
-    cUIState* hudState = (cUIState*)((char*)cUIStateStack_findState(list, GetHashValue32(str_hud_c)));
+    cUIState* hudState = (cUIState*)((char*)cUIStateStack_findState(list, GetHashValue32("hud")));
     if (((char*)hudState) != 0) {
         hudState->handleEvent(7, 0);
     }
@@ -1216,8 +1206,6 @@ cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self)
     __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
 cPreFELoadScreen* cPreFELoadScreen_cPreFELoadScreen(void* self) __asm__("cPreFELoadScreen_cPreFELoadScreen__FPv");
 extern void* VoipMan;
-extern char str_PreGameLoadScreen[];
-extern char str_PreFELoad[];
 
 /**
  * Leaves the in-game module and queues the next app module.
@@ -1241,15 +1229,15 @@ void cGame::exit(int toFrontEnd)
     }
     if (toFrontEnd != 0) {
 #if RETAIL_VTABLES
-        SSXApp->setNextModule(cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_PreGameLoadScreen, 0x100, 0)));
+        SSXApp->setNextModule(cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, "PreGameLoadScreen", 0x100, 0)));
 #else
-        SSXApp->setNextModule(new (str_PreGameLoadScreen, 0x100, 0) cPreGameLoadScreen);
+        SSXApp->setNextModule(new ("PreGameLoadScreen", 0x100, 0) cPreGameLoadScreen);
 #endif /* RETAIL_VTABLES */
     } else {
 #if RETAIL_VTABLES
-        SSXApp->setNextModule(cPreFELoadScreen_cPreFELoadScreen(cMemMan_alloc(8, str_PreFELoad, 0x100, 0)));
+        SSXApp->setNextModule(cPreFELoadScreen_cPreFELoadScreen(cMemMan_alloc(8, "PreFELoad", 0x100, 0)));
 #else
-        SSXApp->setNextModule(new (str_PreFELoad, 0x100, 0) cPreFELoadScreen);
+        SSXApp->setNextModule(new ("PreFELoad", 0x100, 0) cPreFELoadScreen);
 #endif /* RETAIL_VTABLES */
     }
 }
@@ -1409,7 +1397,6 @@ extern "C" void cBXLoadIndicator_Update(void* p);
 
 extern void* PadCache;
 extern unsigned int cOVState_MESSAGECENTER_openRequest;
-extern char str_90bc_fail_b[];
 
 
 
@@ -1539,7 +1526,7 @@ static inline int updateState_2306B8(cGame* self)
             }
             if (e[1] == 9) {
                 cWScriptMan_doMissionCmd(((char*)self->WScriptMan), e[0], 5, e[2]);
-                if (cUIStateStack_findState(&self->UI->mStateStack, GetHashValue32(str_90bc_fail_b)) == 0) {
+                if (cUIStateStack_findState(&self->UI->mStateStack, GetHashValue32("90bc_fail")) == 0) {
                     cOVStateManager_triggerOverlay(0x1E);
                     pushState_2306B8(3);
                     cUIEngine_update(((char*)self->UI));

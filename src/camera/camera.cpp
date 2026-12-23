@@ -63,9 +63,6 @@ INCLUDE_ASM("camera/camera", cCamera_cCamera);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_Manual_Cam_Controller[];
-extern const char str_Chase_Cam_Controller[];
-extern const char str_Script_Cam_Controller[];
 extern t4Vector t4vect_Zero;
 extern t4Vector t4vect_XAxis;
 extern t4Vector t4vect_YAxis;
@@ -83,9 +80,9 @@ extern t4Vector t4vect_Origin;
  */
 cCamera::cCamera(int idx)
 {
-    ManualController = new (str_Manual_Cam_Controller, 0, 0) cManualCameraController(this);
-    ChaseController = new (str_Chase_Cam_Controller, 0, 0) cChaseCameraController(idx, this);
-    ScriptController = new (str_Script_Cam_Controller, 0, 0) cScriptCameraController(idx, this);
+    ManualController = new ("Manual Cam Controller", 0, 0) cManualCameraController(this);
+    ChaseController = new ("Chase Cam Controller", 0, 0) cChaseCameraController(idx, this);
+    ScriptController = new ("Script Cam Controller", 0, 0) cScriptCameraController(idx, this);
     StreamFocusID = -1;
     bStreamIsReady = 0;
     MaxShakeVariance = 0.0f;
@@ -121,7 +118,6 @@ cCamera::~cCamera()
 //100%
 INCLUDE_ASM("camera/camera", cCamera_init);
 #ifdef SKIP_ASM
-extern const char str_RiderCameraTarget[];
 extern void* cRiderCameraTarget_vtbl[];
 
 /**
@@ -148,10 +144,10 @@ void cCamera::init(float view, float nearPlane, float farPlane, int riderIndex)
     ManualController->setCurrentAlgorithmType(CAMERA_ALGORITHM_MANUAL);
     ChaseController->Input = SSXApp->Inputs[riderIndex];
 #if RETAIL_VTABLES
-    cRiderCameraTarget* riderRef = (cRiderCameraTarget*)operator new(8, str_RiderCameraTarget, 0, 0);
+    cRiderCameraTarget* riderRef = (cRiderCameraTarget*)operator new(8, "RiderCameraTarget", 0, 0);
     VPTR_AT(riderRef, 0) = cRiderCameraTarget_vtbl;
 #else
-    cRiderCameraTarget* riderRef = new (str_RiderCameraTarget, 0, 0) cRiderCameraTarget;
+    cRiderCameraTarget* riderRef = new ("RiderCameraTarget", 0, 0) cRiderCameraTarget;
 #endif /* RETAIL_VTABLES */
     riderRef->Rider = SSXApp->Game->AI->Riders[riderIndex];
     ChaseController->setTarget(riderRef);

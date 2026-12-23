@@ -548,9 +548,6 @@ INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_allocNodes);
 // PORT: operator_new__FUi is the game's tagged allocator (size, tag, flags, d); bound by asm label
 // as operator new[] so the array new-expressions below match.
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern char str_MultiAnimMats[];
-extern char str_MultiNodes[];
-extern char str_NodeInsts[];
 
 // The element types with EA's empty constructors: each array new keeps its element loop.
 struct tAnimMat : t4Matrix {
@@ -575,10 +572,10 @@ void cMultiSplineModifier::allocNodes()
 {
     cMultiSplineModifier* self = this;
     t4Matrix** pn = &self->AnimMats;
-    *pn = new (str_MultiAnimMats, 0x20000000, 0) tAnimMat[self->Instance->m_Model->m_iNumMeshes];
+    *pn = new ("MultiAnimMats", 0x20000000, 0) tAnimMat[self->Instance->m_Model->m_iNumMeshes];
     tMultiNode** ps = &self->Nodes;
-    *ps = new (str_MultiNodes, 0xA0000000, 0) tMultiNodeElem[self->NumModels];
-    self->NodeInst = new (str_NodeInsts, 0x20000000, 0) tInstanceRecord*[self->NumModels];
+    *ps = new ("MultiNodes", 0xA0000000, 0) tMultiNodeElem[self->NumModels];
+    self->NodeInst = new ("NodeInsts", 0x20000000, 0) tInstanceRecord*[self->NumModels];
 }
 #endif
 

@@ -40,7 +40,6 @@ INCLUDE_ASM("fe/festatetrophyroom", cFEStateTrophyRoom_onCreateScreen);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-extern char str_127trophyroom[];
 
 /**
  * Opens the trophy-room screen ("127trophyroom"), keeps it at 0x40 and plays its frame 0.
@@ -48,7 +47,7 @@ extern char str_127trophyroom[];
 void cFEStateTrophyRoom::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_127trophyroom), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("127trophyroom"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -84,13 +83,6 @@ extern "C" const tTrophyInfo* cBERewardInterface_getTrophy(void* self, int a1, i
 extern "C" int countPeakEvents(int a, int b);
 extern "C" void cFEStateTrophyRoom_updateBigArt(cFEStateTrophyRoom* self, int index);
 extern "C" void setChallengeName(void* text, int a1, int a2, int idx);
-extern char str_bitmap[];
-extern char str_stats[];
-extern char str_screentitle[];
-extern char str_kT_TITLEEarningsTrophy[];
-extern char str_kT_TITLEExploreTrophy[];
-extern char str_kT_TITLERaceTrophy[];
-extern char str_kT_TITLEFSTrophy[];
 extern char* cFEStateTrophyRoom_eventWidgetNameTable[];
 extern char* cFEStateTrophyRoom_textBlockWidgetNameTable[];
 
@@ -108,30 +100,30 @@ extern char* cFEStateTrophyRoom_textBlockWidgetNameTable[];
 void cFEStateTrophyRoom::onWidgetCreate(cUIThing* w)
 {
     int hashName = w->mHashName;
-    if (hashName == GetHashValue32(str_bitmap)) {
+    if (hashName == GetHashValue32("bitmap")) {
         mpBigIcon = (cUIIcon*)((void*)w);
         updateBigArt(mCurSelection);
         return;
     }
-    if (hashName == GetHashValue32(str_stats)) {
+    if (hashName == GetHashValue32("stats")) {
         mpStats = (cUIText*)((void*)w);
         w->setVisible(0);
         return;
     }
-    if (hashName == GetHashValue32(str_screentitle)) {
+    if (hashName == GetHashValue32("screentitle")) {
         int id = 0;
         switch (mTrophyType) {
         case kTROPHY_EARNINGS:
-            id = GetHashValue32(str_kT_TITLEEarningsTrophy);
+            id = GetHashValue32("kT_TITLEEarningsTrophy");
             break;
         case kTROPHY_EXPLORE:
-            id = GetHashValue32(str_kT_TITLEExploreTrophy);
+            id = GetHashValue32("kT_TITLEExploreTrophy");
             break;
         case kTROPHY_RACE:
-            id = GetHashValue32(str_kT_TITLERaceTrophy);
+            id = GetHashValue32("kT_TITLERaceTrophy");
             break;
         case kTROPHY_FREESTYLE:
-            id = GetHashValue32(str_kT_TITLEFSTrophy);
+            id = GetHashValue32("kT_TITLEFSTrophy");
             break;
         }
         cUIText_setUnicodeStringByID((cUIText*)w, id);
@@ -388,7 +380,6 @@ extern "C" bool cFEBoltFileManager_isFileLoaded(void* self, int bank, int i);
 extern "C" char* cFEBoltFileManager_getFileDataValue(void* self, int bank, int i);
 extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
 extern "C" void cFEStateTrophyRoom_updateBigArt(cFEStateTrophyRoom* self, int index);
-extern char str_trph[];
 
 
 /**
@@ -412,7 +403,7 @@ void cFEStateTrophyRoom::updateTexturesLoad()
             // ORIGINAL-PTR: a shape file's table holds each shape's byte offset from the start of the file
             // (a file blob)
             const SHAPE* shape = (const SHAPE*)((char*)fileData + fileData->tbl[0].offset);
-            self->mTextureIDs[i] = GrMan->AddTexture(shape, str_trph, 0, 1, -1);
+            self->mTextureIDs[i] = GrMan->AddTexture(shape, "trph", 0, 1, -1);
             cFEBoltFileManager_releaseFile(mgr, self->mCharID, self->mTextureFileIndex[i]);
             self->mTextureFileIndex[i] = -1;
             self->mNumLoadingFiles--;
@@ -497,7 +488,6 @@ extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int ha
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
-extern char str_128rewardsroom[];
 
 /**
  * Opens the rewards-room screen ("128rewardsroom") and switches the front-end sound-bank mode to 6.
@@ -505,7 +495,7 @@ extern char str_128rewardsroom[];
 void cFEStateRewardsRoom::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_128rewardsroom), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("128rewardsroom"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -519,18 +509,6 @@ INCLUDE_ASM("fe/festatetrophyroom", cFEStateRewardsRoom_onWidgetCreate);
 #ifdef SKIP_ASM
 struct cUIText;
 extern "C" void cFEStateRewardsRoom_setRewardsWidgetText(cFEStateRewardsRoom* self, int index, cUIText* text);
-extern char str_art[];
-extern char str_video[];
-extern char str_poster[];
-extern char str_toys[];
-extern char str_trading_cards[];
-extern char str_cheat_character[];
-extern char str_txtmdl_0[];
-extern char str_txtmdl_1[];
-extern char str_txtmdl_2[];
-extern char str_txtmdl_3[];
-extern char str_txtmdl_4[];
-extern char str_txtmdl_5[];
 
 /**
  * Tags the rewards room's category buttons with their reward type and fills their text blocks.
@@ -544,29 +522,29 @@ extern char str_txtmdl_5[];
 void cFEStateRewardsRoom::onWidgetCreate(cUIThing* w)
 {
     int id = w->mHashName;
-    if (id == GetHashValue32(str_art)) {
+    if (id == GetHashValue32("art")) {
         w->mMiscData = 5;
-    } else if (id == GetHashValue32(str_video)) {
+    } else if (id == GetHashValue32("video")) {
         w->mMiscData = 6;
-    } else if (id == GetHashValue32(str_poster)) {
+    } else if (id == GetHashValue32("poster")) {
         w->mMiscData = 3;
-    } else if (id == GetHashValue32(str_toys)) {
+    } else if (id == GetHashValue32("toys")) {
         w->mMiscData = 7;
-    } else if (id == GetHashValue32(str_trading_cards)) {
+    } else if (id == GetHashValue32("trading cards")) {
         w->mMiscData = 4;
-    } else if (id == GetHashValue32(str_cheat_character)) {
+    } else if (id == GetHashValue32("cheat character")) {
         w->mMiscData = 8;
-    } else if (id == GetHashValue32(str_txtmdl_0)) {
+    } else if (id == GetHashValue32("txtmdl_0")) {
         setRewardsWidgetText(5, (cUIText*)w);
-    } else if (id == GetHashValue32(str_txtmdl_1)) {
+    } else if (id == GetHashValue32("txtmdl_1")) {
         setRewardsWidgetText(3, (cUIText*)w);
-    } else if (id == GetHashValue32(str_txtmdl_2)) {
+    } else if (id == GetHashValue32("txtmdl_2")) {
         setRewardsWidgetText(7, (cUIText*)w);
-    } else if (id == GetHashValue32(str_txtmdl_3)) {
+    } else if (id == GetHashValue32("txtmdl_3")) {
         setRewardsWidgetText(4, (cUIText*)w);
-    } else if (id == GetHashValue32(str_txtmdl_4)) {
+    } else if (id == GetHashValue32("txtmdl_4")) {
         setRewardsWidgetText(8, (cUIText*)w);
-    } else if (id == GetHashValue32(str_txtmdl_5)) {
+    } else if (id == GetHashValue32("txtmdl_5")) {
         setRewardsWidgetText(6, (cUIText*)w);
     }
 }
@@ -651,7 +629,6 @@ void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_set
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" int cBERewardInterface_getTotalNumRewards(void* iface, int index);
 extern "C" int cBERewardInterface_getNumOwnedRewards(void* iface, int rider, int a, int index);
-extern char str_pct_d_pct_d[];
 
 /**
  * Sets a rewards-room text to "<got> / <total>" for one kind of reward.
@@ -668,7 +645,7 @@ void cFEStateRewardsRoom::setRewardsWidgetText(int index, cUIText* text)
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 13);
     int total = cBERewardInterface_getTotalNumRewards(iface, index);
     int got = cBERewardInterface_getNumOwnedRewards(iface, mUserNum, mCharID, index);
-    sprintf(buf, str_pct_d_pct_d, got, total);
+    sprintf(buf, "%d / %d", got, total);
     text->setAsciiString(buf);
 }
 #endif
@@ -693,7 +670,6 @@ INCLUDE_ASM("fe/festatetrophyroom", cFEStateRelogin_onCreateScreen);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-extern char str_248lobby_reconnect[];
 
 /**
  * Creates the relogin screen: adds the "248lobby_reconnect" screen to the engine (+0x10) with
@@ -702,7 +678,7 @@ extern char str_248lobby_reconnect[];
 void cFEStateRelogin::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_248lobby_reconnect), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("248lobby_reconnect"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -716,8 +692,6 @@ INCLUDE_ASM("fe/festatetrophyroom", cFEStateRelogin_onWidgetCreate);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern char str_TextReconnecting[];
-extern char str_kT_POPUPCMNReconnecting[];
 
 /**
  * Fills in the relogin screen's text: the widget named "TextReconnecting" (hash at +0x38) gets the localised
@@ -729,8 +703,8 @@ void cFEStateRelogin::onWidgetCreate(cUIThing* pWidget)
 {
     cUIText* item = (cUIText*)pWidget;
     int id = item->mHashName;
-    if (id == GetHashValue32(str_TextReconnecting)) {
-        item->setUnicodeStringByID(GetHashValue32(str_kT_POPUPCMNReconnecting));
+    if (id == GetHashValue32("TextReconnecting")) {
+        item->setUnicodeStringByID(GetHashValue32("kT_POPUPCMNReconnecting"));
     }
 }
 #endif
@@ -745,7 +719,6 @@ extern "C" void cFEStateNet_pushState(void* self, void* obj);
 extern "C" void* cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(void* mem, cUIEngine* a1);
 extern "C" void LobbyMan_authenticate(void* mgr);
 extern "C" void* LobbyMan_selectPersona(void*, char*);
-extern char str_cFEStateOnlineMainMenu[];
 
 /**
  * Handles lobby events on the reconnect screen: logs in again, re-selects the persona and returns to the online main
@@ -773,9 +746,9 @@ int cFEStateRelogin::onNetEvent(int msg, void* data)
     case 257:
 #if RETAIL_VTABLES
         cFEStateNet_pushState(this, cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(cMemMan_alloc(1744,
-                str_cFEStateOnlineMainMenu, 0, 0), mpEngine));
+                "cFEStateOnlineMainMenu", 0, 0), mpEngine));
 #else
-        cFEStateNet_pushState(this, new (str_cFEStateOnlineMainMenu, 0, 0) cFEStateOnlineMainMenu(mpEngine));
+        cFEStateNet_pushState(this, new ("cFEStateOnlineMainMenu", 0, 0) cFEStateOnlineMainMenu(mpEngine));
 #endif /* RETAIL_VTABLES */
         break;
     case 273: {
@@ -822,7 +795,6 @@ extern "C" void cConnMan_disconnect(void* p, int a1);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateNetConfig_cFEStateNetConfig(void* mem, void* owner);
 extern "C" void cFEStateNet_pushState(void* self, void* obj);
-extern char str_cFEStateNetConfig[];
 
 /**
  * Handles the reconnect screen's popup: on its first option or back it gives up and opens the network configuration.
@@ -845,9 +817,10 @@ void cFEStateRelogin::onVerifyPopupEvent(void* item, int msg)
         state->mAttrState |= 0x80;
         cConnMan_disconnect(lobbyman_getConnMan(), 0);
 #if RETAIL_VTABLES
-        cFEStateNet_pushState(this, cFEStateNetConfig_cFEStateNetConfig(cMemMan_alloc(2332, str_cFEStateNetConfig, 0, 0), mpEngine));
+        cFEStateNet_pushState(this,
+                cFEStateNetConfig_cFEStateNetConfig(cMemMan_alloc(2332, "cFEStateNetConfig", 0, 0), mpEngine));
 #else
-        cFEStateNet_pushState(this, new (str_cFEStateNetConfig, 0, 0) cFEStateNetConfig(mpEngine));
+        cFEStateNet_pushState(this, new ("cFEStateNetConfig", 0, 0) cFEStateNetConfig(mpEngine));
 #endif /* RETAIL_VTABLES */
     } else {
         cFEStateNet::onPopupEvent((cUIState*)item, msg);
@@ -956,7 +929,6 @@ extern "C" void cMCOverlayManager_getFileName(void* app, int a, char* buf, int n
 extern "C" void cMCOverlayManager_getProductCode(char* buf, int n);
 extern "C" void strcpy3(char* buf, char* s);
 extern "C" void sprintf1(void* dst, char* a, char* b, char* c);
-extern char str_pct_s_pct_s_c[];
 // PORT: callback function addresses taken through asm-label views (their real prototypes vary).
 extern char cFEMemCard_writeStart_a5488[] __asm__("cFEMemCard_writeStart");
 extern char cFEMemCard_callbackWriteUpdate_a5488[] __asm__("cFEMemCard_callbackWriteUpdate");
@@ -1130,7 +1102,7 @@ void cFEMemCard::initFEMemCard(int mode)
     char productCode[0x200];
     char format[0x200];
     cMCOverlayManager_getFileName(app, app->mFileType, saveType, 0x100);
-    strcpy3(format, str_pct_s_pct_s_c);
+    strcpy3(format, "%s-%s*");
     cMCOverlayManager_getProductCode(productCode, 0x100);
     sprintf1(&mFileName[0], format, productCode, saveType);
 }
@@ -1211,8 +1183,6 @@ extern "C" void cMCOverlayManager_WriteFile(void* app, char* name, int a, int b)
 extern "C" void cMCOverlayManager_GetMessage(void* app, char* buf, int n);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
-extern char str_pct_s_pct_spct_04d[];
-extern char str_Temp_String[];
 
 
 /**
@@ -1244,7 +1214,7 @@ extern "C" void cFEMemCard_writeStart(void)
         cFEMemCard_createReadBuffer_59A0(cFEMemCard_mInstance, size);
         cBE_writeToData(cBE_getBE(), cFEMemCard_mInstance->mpStartReadBuffer);
         cMCOverlayManager_getFileName(app, 0, name, 65);
-        strcpy3_59A0(fmt1, str_pct_s_pct_spct_04d);
+        strcpy3_59A0(fmt1, "%s-%s%04d");
         cMCOverlayManager_getProductCode(slot, 0x100);
         sprintf1_59A0(title, fmt1, slot, name, app->mFileCursor + 1);
         cMCOverlayManager_WriteFile(app, title, (int)cFEMemCard_mInstance->mpStartReadBuffer, size);
@@ -1254,7 +1224,7 @@ extern "C" void cFEMemCard_writeStart(void)
         int profileData = cBESaveInterface_generateSaveProfile(iface, cFEMemCard_mInstance->mPlayerIdx);
         int profileSize = cBESaveInterface_getSaveProfileSize();
         cMCOverlayManager_getFileName(app2, 1, name, 65);
-        strcpy3_59A0(fmt2, str_pct_s_pct_spct_04d);
+        strcpy3_59A0(fmt2, "%s-%s%04d");
         cMCOverlayManager_getProductCode(slot, 0x100);
         sprintf1_59A0(title, fmt2, slot, name, app2->mFileCursor + 1);
         cMCOverlayManager_WriteFile(app2, title, profileData, profileSize);
@@ -1262,7 +1232,7 @@ extern "C" void cFEMemCard_writeStart(void)
     cFEMemCard* fe = cFEMemCard_mInstance;
     if (fe->mIsStatusPopupOn == 0 && fe->mAutoSaveOn == 0) {
         fe->mPopupType = 22;
-        char* buf = (char*)operator_new_tag(1600, str_Temp_String, 0x100, 0);
+        char* buf = (char*)operator_new_tag(1600, "Temp String", 0x100, 0);
         cMCOverlayManager_GetMessage(app, buf, 800);
         cFEMemCard_mInstance->getPopup((unsigned short*)buf, 1, 1, 0, 0, 1);
         cFEMemCard_mInstance->mIsStatusPopupOn = 1;

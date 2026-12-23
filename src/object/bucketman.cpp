@@ -12,7 +12,6 @@ INCLUDE_ASM("object/bucketman", cBucketMan_init);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern char str_Buckets[];
 extern char cObjNode_vtbl[];
 
 // A bucket as new[] builds it: tBucketHeader's storage with the constructor retail inlines, which gives each cObjNode
@@ -61,7 +60,7 @@ struct tBucketHeaderNew {
 void cBucketMan::init(int n)
 {
     tBucketHeader** slot = &Buckets;
-    *slot = (tBucketHeader*)new (str_Buckets, 0, 0) tBucketHeaderNew[n];
+    *slot = (tBucketHeader*)new ("Buckets", 0, 0) tBucketHeaderNew[n];
     NumBuckets = n;
     for (int i = 0; i < NumBuckets; i++) {
         Buckets[i].Head.Next = &Buckets[i].Tail;

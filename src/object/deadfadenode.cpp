@@ -17,7 +17,6 @@ INCLUDE_ASM("object/deadfadenode", cDeadFadeNode_cDeadFadeNode);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" float cObjectInterface_getUpdateTime();
 extern "C" void MEM_copy(void* dst, void* src, int size);
-extern char str_DeadFadeAnimMats[];
 
 // PORT: array new bound to the tagged allocator
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -162,7 +161,7 @@ cDeadFadeNode::cDeadFadeNode(int bucket, tInstanceRecord* obj, tMakeDeadFadeData
     Dist = 0.0f;
     Fade = 1.0f;
     sDfModel_0750* model = ((sDfModel_0750*)(Instance)->m_Model);
-    *pm = new (str_DeadFadeAnimMats, 0x20000000, 0) sDfMatElem_0750[model->count];
+    *pm = new ("DeadFadeAnimMats", 0x20000000, 0) sDfMatElem_0750[model->count];
     if (other != 0 && other->hasAnimMats()) {
         sDfMat_0750* src = (sDfMat_0750*)other->getAnimMats();
         MEM_copy(((sDfMatElem_0750*)AnimMats), src, model->count << 6);

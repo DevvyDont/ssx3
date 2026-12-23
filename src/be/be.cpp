@@ -11,8 +11,6 @@
 INCLUDE_ASM("be/be", cBE_getBE);
 #ifdef SKIP_ASM
 extern cBE* cBEState_pBE;
-extern char str_BE[];
-extern char str_BELibrary[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -30,8 +28,8 @@ extern "C" cBE* cBE_getBE()
 {
     if (cBE_instance == 0)
     {
-        cBE_instance = (cBE*)cMemMan_alloc(4, str_BE, 0, 0);
-        cBE_library = new (str_BELibrary, 0, 0) cBELibrary;
+        cBE_instance = (cBE*)cMemMan_alloc(4, "BE", 0, 0);
+        cBE_library = new ("BELibrary", 0, 0) cBELibrary;
         cBE_aBEState[0] = cBEPreRaceState::getState(0);
         cBE_aBEState[1] = cBERaceState::getState(1);
         cBE_aBEState[2] = cBEPostRaceState::getState(2);

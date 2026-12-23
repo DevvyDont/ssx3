@@ -12,11 +12,6 @@
 INCLUDE_ASM("input/inputparse", cInputMapParser_lookupModifierName);
 #ifdef SKIP_ASM
 extern "C" int strcasecmp(const char* a, const char* b);
-extern char str_value[];
-extern char str_held[];
-extern char str_pressed[];
-extern char str_released[];
-extern char str_repeat[];
 
 /**
  * Maps a button modifier name to its modifier code.
@@ -29,19 +24,19 @@ extern char str_repeat[];
  */
 int cInputMapParser::lookupModifierName(const char* name)
 {
-    if (strcasecmp(name, str_value) == 0) {
+    if (strcasecmp(name, "value") == 0) {
         return 0;
     }
-    if (strcasecmp(name, str_held) == 0) {
+    if (strcasecmp(name, "held") == 0) {
         return 1;
     }
-    if (strcasecmp(name, str_pressed) == 0) {
+    if (strcasecmp(name, "pressed") == 0) {
         return 2;
     }
-    if (strcasecmp(name, str_released) == 0) {
+    if (strcasecmp(name, "released") == 0) {
         return 3;
     }
-    int cmpResult = strcasecmp(name, str_repeat);
+    int cmpResult = strcasecmp(name, "repeat");
     int modifier = 4;
     if (cmpResult != 0) {
         modifier = 6;
@@ -55,9 +50,6 @@ INCLUDE_ASM("input/inputparse", cInputMapParser_lookupConfigName);
 #ifdef SKIP_ASM
 extern "C" int strcasecmp(const char* a, const char* b);
 extern "C" int strncasecmp(const char* a, const char* b, int n);
-extern char str_padtype[];
-extern char str_arg[];
-extern char str_config[];
 
 /**
  * Maps a config variable name ("padtype", "argN" or "configN") to its config index.
@@ -71,9 +63,9 @@ extern char str_config[];
  */
 int cInputMapParser::lookupConfigName(char* name)
 {
-    if (strcasecmp(name, str_padtype) == 0)
+    if (strcasecmp(name, "padtype") == 0)
         return 0;
-    if (strncasecmp(name, str_arg, 3) == 0) {
+    if (strncasecmp(name, "arg", 3) == 0) {
         int digit = name[3] - '0';
         if ((unsigned char)digit < 10) {
             int n = digit;
@@ -92,7 +84,7 @@ int cInputMapParser::lookupConfigName(char* name)
             }
         }
     }
-    if (strncasecmp(name, str_config, 6) != 0) {
+    if (strncasecmp(name, "config", 6) != 0) {
         return -1;
     }
     int digit = name[6] - '0';
@@ -195,24 +187,9 @@ extern "C" int sscanf(const char* a, const char* b, ...);
 extern char str_malformed_pre_processor_line[];
 extern char str_Operator_plus_plus_not_defined[];
 extern char str_Identifer_exceeds_64_characters[];
-extern char str_minradian[];
 extern char str_Constant_exceeds_64_characters[];
 extern char str_Malformed_floating_point_constant[];
 extern char str_Unexpected_character_in_input_pct_c[];
-extern char str_max[];
-extern char str_min[];
-extern char str_pow[];
-extern char str_atan2[];
-extern char str_atan[];
-extern char str_sin[];
-extern char str_cos[];
-extern char str_exp[];
-extern char str_log_b[];
-extern char str_floor[];
-extern char str_ceil[];
-extern char str_abs[];
-extern char str_sqrt[];
-extern char str_pct_f_b[];
 
 struct sTok_321AF0 {
     unsigned char* base;    // 0x0
@@ -505,33 +482,33 @@ void cInputMapParser::readToken()
             }
         }
         *p = 0;
-        if (strcasecmp(text, str_max) == 0) {
+        if (strcasecmp(text, "max") == 0) {
             s->tok = cInputMapParser::kTokenMax;
-        } else if (strcasecmp(text, str_min) == 0) {
+        } else if (strcasecmp(text, "min") == 0) {
             s->tok = cInputMapParser::kTokenMin;
-        } else if (strcasecmp(text, str_pow) == 0) {
+        } else if (strcasecmp(text, "pow") == 0) {
             s->tok = cInputMapParser::kTokenPow;
-        } else if (strcasecmp(text, str_atan2) == 0) {
+        } else if (strcasecmp(text, "atan2") == 0) {
             s->tok = cInputMapParser::kTokenAtan2;
-        } else if (strcasecmp(text, str_atan) == 0) {
+        } else if (strcasecmp(text, "atan") == 0) {
             s->tok = cInputMapParser::kTokenAtan;
-        } else if (strcasecmp(text, str_sin) == 0) {
+        } else if (strcasecmp(text, "sin") == 0) {
             s->tok = cInputMapParser::kTokenSin;
-        } else if (strcasecmp(text, str_cos) == 0) {
+        } else if (strcasecmp(text, "cos") == 0) {
             s->tok = cInputMapParser::kTokenCos;
-        } else if (strcasecmp(text, str_exp) == 0) {
+        } else if (strcasecmp(text, "exp") == 0) {
             s->tok = cInputMapParser::kTokenExp;
-        } else if (strcasecmp(text, str_log_b) == 0) {
+        } else if (strcasecmp(text, "log") == 0) {
             s->tok = cInputMapParser::kTokenLog;
-        } else if (strcasecmp(text, str_floor) == 0) {
+        } else if (strcasecmp(text, "floor") == 0) {
             s->tok = cInputMapParser::kTokenFloor;
-        } else if (strcasecmp(text, str_ceil) == 0) {
+        } else if (strcasecmp(text, "ceil") == 0) {
             s->tok = cInputMapParser::kTokenCeil;
-        } else if (strcasecmp(text, str_abs) == 0) {
+        } else if (strcasecmp(text, "abs") == 0) {
             s->tok = cInputMapParser::kTokenAbs;
-        } else if (strcasecmp(text, str_sqrt) == 0) {
+        } else if (strcasecmp(text, "sqrt") == 0) {
             s->tok = cInputMapParser::kTokenSqrt;
-        } else if (strcasecmp(text, str_minradian) == 0) {
+        } else if (strcasecmp(text, "minradian") == 0) {
             s->tok = cInputMapParser::kTokenMinRadian;
         } else {
             s->tok = cInputMapParser::kTokenIdent;
@@ -577,7 +554,7 @@ void cInputMapParser::readToken()
             PKC_321AF0(c);
         }
         *p = 0;
-        sscanf(text, str_pct_f_b, &s->value);
+        sscanf(text, "%f", &s->value);
         s->tok = cInputMapParser::kTokenConstant;
         return;
     } else {
@@ -2264,7 +2241,6 @@ extern "C" char* strcpy(char* dst, const char* src);
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
 // PORT: cInputPreProcessor_readFile is declared (void*, int, int) later in the unit; this caller passes two strings.
 void cInputPreProcessor_readFile_s(void* self, char* dir, char* file) __asm__("cInputPreProcessor_readFile");
-extern char str_PreProcBuf[];
 
 
 /**
@@ -2284,7 +2260,7 @@ void* cInputPreProcessor::loadFileSize(char* path, int* outSize)
     char file[32];
     OutputTop = 0;
     OutputLen = 0x800;
-    OutputBuf = (char*)operator_new_tag(0x800, str_PreProcBuf, 0, 0);
+    OutputBuf = (char*)operator_new_tag(0x800, "PreProcBuf", 0, 0);
     char* lastSlash = strrchr(path, '/');
     if (lastSlash != 0) {
         lastSlash++;
@@ -2316,7 +2292,6 @@ extern "C" void cInputPreProcessor_readChar(cInputPreProcessor* self, tInputSour
 extern "C" void cInputPreProcessor_writeTagLine(cInputPreProcessor* self, int a1, int a2);
 extern "C" bool cInputPreProcessor_copyLine(cInputPreProcessor* self, tInputSource* s, int a2, int a3);
 extern "C" unsigned char* FILE_loadsize(const char* name, int* size, int flags);
-extern char str_pct_spct_s_d[];
 
 
 /**
@@ -2329,7 +2304,7 @@ void cInputPreProcessor::readFile(int path, int fn)
 {
     char name[160];
     tInputSource st;
-    sprintf(name, str_pct_spct_s_d, path, fn);
+    sprintf(name, "%s%s", path, fn);
     unsigned char* fileData = FILE_loadsize(name, &st.DataLen, 0);
     (*(unsigned char**)&st.ReadPtr) = (*(unsigned char**)&st.Data) = fileData;
     st.LineNumber = 1;
@@ -2437,7 +2412,6 @@ void cMemMan_free(void* ptr);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
-extern char str_PreProcBuf[];
 
 
 /**
@@ -2454,7 +2428,7 @@ void cInputPreProcessor::writeChar(char ch)
         if (newCap < grow) {
             newCap = grow;
         }
-        char* newData = (char*)operator_new_tag(newCap, str_PreProcBuf, 0, 0);
+        char* newData = (char*)operator_new_tag(newCap, "PreProcBuf", 0, 0);
         func_0041605C(newData, outBuf->OutputBuf, outBuf->OutputLen);
         if (outBuf->OutputBuf) {
             cMemMan_free(outBuf->OutputBuf);
@@ -2471,7 +2445,6 @@ INCLUDE_ASM("input/inputparse", cInputPreProcessor_writeTagLine);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cInputPreProcessor_writeString(cInputPreProcessor* self, char* msg);
-extern char str_pct_d_pct_s_b[];
 
 /**
  * Writes a "# <line> "<name>"" tag line so the parser can report the right file and line.
@@ -2482,7 +2455,7 @@ extern char str_pct_d_pct_s_b[];
 void cInputPreProcessor::writeTagLine(int line, int name)
 {
     char buf[176];
-    sprintf(buf, str_pct_d_pct_s_b, line, name);
+    sprintf(buf, "# %d \"%s\"\n", line, name);
     writeString(buf);
 }
 #endif
@@ -2914,7 +2887,6 @@ void cPadDevice::clearAllVibrations()
 INCLUDE_ASM("input/inputparse", cPadDevice_construct);
 #ifdef SKIP_ASM
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char str_PS2Pad[];
 
 /**
  * Creates the PS2 pad devices: one per controller port, at most two.
@@ -2932,7 +2904,7 @@ int cPadDevice::construct(cPadDevice** inputPads, int n)
         n = 2;
     }
     for (i = 0; i < n; i++) {
-        inputPads[i] = new (str_PS2Pad, 0x4000000, 0) cPS2PadDevice(i, 0);
+        inputPads[i] = new ("PS2Pad", 0x4000000, 0) cPS2PadDevice(i, 0);
     }
     return n;
 }

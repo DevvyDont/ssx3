@@ -16,7 +16,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 #endif /* !RETAIL_VTABLES */
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_BERewardInt[];
 extern void* cBEInterface_vtbl[16];
 
 
@@ -35,13 +34,13 @@ void* cBERewardInterface_getThis()
 {
     if (cBERewardInterface_instance == 0) {
 #if RETAIL_VTABLES
-        cBERewardInterface* mem = (cBERewardInterface*)cMemMan_alloc(0x18, str_BERewardInt, 0, 0);
+        cBERewardInterface* mem = (cBERewardInterface*)cMemMan_alloc(0x18, "BERewardInt", 0, 0);
         mem->bIsActive = 0;
         VPTR_OF(cBEInterface, mem) = cBEInterface_vtbl;
 #else
         // Retail stores cBEInterface's own vtable: cBERewardInterface overrides nothing, so the host's
         // cBERewardInterface vtable holds the same functions.
-        cBERewardInterface* mem = new (str_BERewardInt, 0, 0) cBERewardInterface;
+        cBERewardInterface* mem = new ("BERewardInt", 0, 0) cBERewardInterface;
         mem->bIsActive = 0;
 #endif /* RETAIL_VTABLES */
         cBERewardInterface_instance = mem;

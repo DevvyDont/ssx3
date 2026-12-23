@@ -28,10 +28,6 @@ INCLUDE_ASM("camera/cameraalgorithms", cChaseCameraController_createChaseAlgorit
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
-extern char str_SUPERPIPE_Chase_Camera_Algorithm[], str_Bounded_Camera_Algorithm[], str_Spline_Camera_Algorithm[], D_0045B2B0[], D_0045B2D8[], str_DEFAULT_4_Chase_Camera_Algorithm[];
-extern char str_Idle_Chase_Camera_Algorithm[], str_Mid_Right_Chase_Camera_Algorithm[], str_Mid_Left_Chase_Camera_Algorithm[], str_Manual_Chase_Camera_Algorithm[], str_Lazy_Chase_Camera_Algorithm[];
-extern char str_Direction_N_Chase_Camera_Algorithm[], str_Direction_NW_Chase_Camera_Algorithm[], str_Direction_W_Chase_Camera_Algorithm[], str_Direction_SW_Chase_Camera_Algorithm[], str_Direction_S_Chase_Camera_Algorithm[], str_Direction_SE_Chase_Camera_Algorithm[], str_Direction_E_Chase_Camera_Algorithm[], str_Direction_NE_Chase_Camera_Algorithm[];
-extern char D_0045B510[], D_0045B538[], D_0045B558[], D_0045B578[], str_POST_RACE_1_Chase_Camera_Algorithm[];
 
 
 // The vector types cCTBoundObjLine::worldPoint1 / worldPoint2 and cCTSpline::worldPoint return by value
@@ -91,7 +87,7 @@ void cChaseCameraController::createChaseAlgorithmBlend(int kind, cCTAction* acti
         if (!camNetActive_D0A0(n)) {
             cCTBoundObj* target = static_cast<cCTActionBoundedCam*>(action)->BoundObj;
             if (target->Type == eCTBoundObjLine) {
-                void* mem = cMemMan_alloc(944, str_SUPERPIPE_Chase_Camera_Algorithm, 0x20000000, 0);
+                void* mem = cMemMan_alloc(944, "SUPERPIPE Chase Camera Algorithm", 0x20000000, 0);
                 sCtmV lineStart = static_cast<cCTBoundObjLine*>(target)->worldPoint1();
                 sCtmV lineEnd = static_cast<cCTBoundObjLine*>(target)->worldPoint2();
 #if RETAIL_VTABLES
@@ -103,9 +99,9 @@ void cChaseCameraController::createChaseAlgorithmBlend(int kind, cCTAction* acti
             }
         }
 #if RETAIL_VTABLES
-        algo = cBoundedAlgorithm_cBoundedAlgorithm(cMemMan_alloc(144, str_Bounded_Camera_Algorithm, 0x20000000, 0));
+        algo = cBoundedAlgorithm_cBoundedAlgorithm(cMemMan_alloc(144, "Bounded Camera Algorithm", 0x20000000, 0));
 #else
-        algo = new (str_Bounded_Camera_Algorithm, 0x20000000, 0) cBoundedAlgorithm;
+        algo = new ("Bounded Camera Algorithm", 0x20000000, 0) cBoundedAlgorithm;
 #endif /* RETAIL_VTABLES */
         static_cast<cBoundedAlgorithm*>(algo)->BoundAction = static_cast<cCTActionBoundedCam*>(action);
         break;
@@ -113,7 +109,7 @@ void cChaseCameraController::createChaseAlgorithmBlend(int kind, cCTAction* acti
     case CAMERA_ALGORITHM_TRIGGER_SPLINE: {
         cCTActionSpline* splineAction = static_cast<cCTActionSpline*>(action);
         cCTSpline* target = splineAction->Spline;
-        void* mem = cMemMan_alloc(976, str_Spline_Camera_Algorithm, 0x20000000, 0);
+        void* mem = cMemMan_alloc(976, "Spline Camera Algorithm", 0x20000000, 0);
         t4VectorCtor point1 = target->worldPoint(0);
         t4VectorCtor point2 = target->worldPoint(1);
         t4VectorCtor point3 = target->worldPoint(2);
@@ -130,107 +126,122 @@ void cChaseCameraController::createChaseAlgorithmBlend(int kind, cCTAction* acti
     }
     case CAMERA_ALGORITHM_CHASE_IDLE:
 #if RETAIL_VTABLES
-        algo = cIdleChaseAlgorithm_cIdleChaseAlgorithm(cMemMan_alloc(912, str_Idle_Chase_Camera_Algorithm, 0x20000000, 0));
+        algo = cIdleChaseAlgorithm_cIdleChaseAlgorithm(
+                cMemMan_alloc(912, "Idle Chase Camera Algorithm", 0x20000000, 0));
 #else
-        algo = new (str_Idle_Chase_Camera_Algorithm, 0x20000000, 0) cIdleChaseAlgorithm;
+        algo = new ("Idle Chase Camera Algorithm", 0x20000000, 0) cIdleChaseAlgorithm;
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_MID_RIGHT:
 #if RETAIL_VTABLES
-        algo = cMidRightChaseAlgorithm_cMidRightChaseAlgorithm(cMemMan_alloc(912, str_Mid_Right_Chase_Camera_Algorithm, 0x20000000, 0));
+        algo = cMidRightChaseAlgorithm_cMidRightChaseAlgorithm(
+                cMemMan_alloc(912, "Mid Right Chase Camera Algorithm", 0x20000000, 0));
 #else
-        algo = new (str_Mid_Right_Chase_Camera_Algorithm, 0x20000000, 0) cMidRightChaseAlgorithm;
+        algo = new ("Mid Right Chase Camera Algorithm", 0x20000000, 0) cMidRightChaseAlgorithm;
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_MID_LEFT:
 #if RETAIL_VTABLES
-        algo = cMidLeftChaseAlgorithm_cMidLeftChaseAlgorithm(cMemMan_alloc(912, str_Mid_Left_Chase_Camera_Algorithm, 0x20000000, 0));
+        algo = cMidLeftChaseAlgorithm_cMidLeftChaseAlgorithm(
+                cMemMan_alloc(912, "Mid Left Chase Camera Algorithm", 0x20000000, 0));
 #else
-        algo = new (str_Mid_Left_Chase_Camera_Algorithm, 0x20000000, 0) cMidLeftChaseAlgorithm;
+        algo = new ("Mid Left Chase Camera Algorithm", 0x20000000, 0) cMidLeftChaseAlgorithm;
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_MANUAL:
 #if RETAIL_VTABLES
-        algo = cManualChaseAlgorithm_cManualChaseAlgorithm(cMemMan_alloc(912, str_Manual_Chase_Camera_Algorithm, 0x20000000, 0));
+        algo = cManualChaseAlgorithm_cManualChaseAlgorithm(
+                cMemMan_alloc(912, "Manual Chase Camera Algorithm", 0x20000000, 0));
 #else
-        algo = new (str_Manual_Chase_Camera_Algorithm, 0x20000000, 0) cManualChaseAlgorithm;
+        algo = new ("Manual Chase Camera Algorithm", 0x20000000, 0) cManualChaseAlgorithm;
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_LAZY:
 #if RETAIL_VTABLES
-        algo = cLazyChaseAlgorithm_cLazyChaseAlgorithm(cMemMan_alloc(912, str_Lazy_Chase_Camera_Algorithm, 0x20000000, 0));
+        algo = cLazyChaseAlgorithm_cLazyChaseAlgorithm(
+                cMemMan_alloc(912, "Lazy Chase Camera Algorithm", 0x20000000, 0));
 #else
-        algo = new (str_Lazy_Chase_Camera_Algorithm, 0x20000000, 0) cLazyChaseAlgorithm;
+        algo = new ("Lazy Chase Camera Algorithm", 0x20000000, 0) cLazyChaseAlgorithm;
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_DIRECTION_N:
 #if RETAIL_VTABLES
-        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, str_Direction_N_Chase_Camera_Algorithm, 0x20000000, 0), 0);
+        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(
+                cMemMan_alloc(928, "Direction N Chase Camera Algorithm", 0x20000000, 0), 0);
 #else
-        algo = new (str_Direction_N_Chase_Camera_Algorithm, 0x20000000, 0) cDirectionChaseAlgorithm(0);
+        algo = new ("Direction N Chase Camera Algorithm", 0x20000000, 0) cDirectionChaseAlgorithm(0);
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_DIRECTION_NW:
 #if RETAIL_VTABLES
-        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, str_Direction_NW_Chase_Camera_Algorithm, 0x20000000, 0), 1);
+        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(
+                cMemMan_alloc(928, "Direction NW Chase Camera Algorithm", 0x20000000, 0), 1);
 #else
-        algo = new (str_Direction_NW_Chase_Camera_Algorithm, 0x20000000, 0) cDirectionChaseAlgorithm(1);
+        algo = new ("Direction NW Chase Camera Algorithm", 0x20000000, 0) cDirectionChaseAlgorithm(1);
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_DIRECTION_W:
 #if RETAIL_VTABLES
-        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, str_Direction_W_Chase_Camera_Algorithm, 0x20000000, 0), 2);
+        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(
+                cMemMan_alloc(928, "Direction W Chase Camera Algorithm", 0x20000000, 0), 2);
 #else
-        algo = new (str_Direction_W_Chase_Camera_Algorithm, 0x20000000, 0) cDirectionChaseAlgorithm(2);
+        algo = new ("Direction W Chase Camera Algorithm", 0x20000000, 0) cDirectionChaseAlgorithm(2);
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_DIRECTION_SW:
 #if RETAIL_VTABLES
-        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, str_Direction_SW_Chase_Camera_Algorithm, 0x20000000, 0), 3);
+        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(
+                cMemMan_alloc(928, "Direction SW Chase Camera Algorithm", 0x20000000, 0), 3);
 #else
-        algo = new (str_Direction_SW_Chase_Camera_Algorithm, 0x20000000, 0) cDirectionChaseAlgorithm(3);
+        algo = new ("Direction SW Chase Camera Algorithm", 0x20000000, 0) cDirectionChaseAlgorithm(3);
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_DIRECTION_S:
 #if RETAIL_VTABLES
-        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, str_Direction_S_Chase_Camera_Algorithm, 0x20000000, 0), 4);
+        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(
+                cMemMan_alloc(928, "Direction S Chase Camera Algorithm", 0x20000000, 0), 4);
 #else
-        algo = new (str_Direction_S_Chase_Camera_Algorithm, 0x20000000, 0) cDirectionChaseAlgorithm(4);
+        algo = new ("Direction S Chase Camera Algorithm", 0x20000000, 0) cDirectionChaseAlgorithm(4);
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_DIRECTION_SE:
 #if RETAIL_VTABLES
-        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, str_Direction_SE_Chase_Camera_Algorithm, 0x20000000, 0), 5);
+        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(
+                cMemMan_alloc(928, "Direction SE Chase Camera Algorithm", 0x20000000, 0), 5);
 #else
-        algo = new (str_Direction_SE_Chase_Camera_Algorithm, 0x20000000, 0) cDirectionChaseAlgorithm(5);
+        algo = new ("Direction SE Chase Camera Algorithm", 0x20000000, 0) cDirectionChaseAlgorithm(5);
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_DIRECTION_E:
 #if RETAIL_VTABLES
-        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, str_Direction_E_Chase_Camera_Algorithm, 0x20000000, 0), 6);
+        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(
+                cMemMan_alloc(928, "Direction E Chase Camera Algorithm", 0x20000000, 0), 6);
 #else
-        algo = new (str_Direction_E_Chase_Camera_Algorithm, 0x20000000, 0) cDirectionChaseAlgorithm(6);
+        algo = new ("Direction E Chase Camera Algorithm", 0x20000000, 0) cDirectionChaseAlgorithm(6);
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_DIRECTION_NE:
 #if RETAIL_VTABLES
-        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(cMemMan_alloc(928, str_Direction_NE_Chase_Camera_Algorithm, 0x20000000, 0), 7);
+        algo = cDirectionChaseAlgorithm_cDirectionChaseAlgorithm(
+                cMemMan_alloc(928, "Direction NE Chase Camera Algorithm", 0x20000000, 0), 7);
 #else
-        algo = new (str_Direction_NE_Chase_Camera_Algorithm, 0x20000000, 0) cDirectionChaseAlgorithm(7);
+        algo = new ("Direction NE Chase Camera Algorithm", 0x20000000, 0) cDirectionChaseAlgorithm(7);
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_LOOKBACK:
 #if RETAIL_VTABLES
-        algo = cLookBackChaseAlgorithm_cLookBackChaseAlgorithm(cMemMan_alloc(912, D_0045B510, 0x20000000, 0));
+        algo = cLookBackChaseAlgorithm_cLookBackChaseAlgorithm(
+                cMemMan_alloc(912, "Look Back Chase Camera Algorithm", 0x20000000, 0));
 #else
-        algo = new (D_0045B510, 0x20000000, 0) cLookBackChaseAlgorithm;
+        algo = new ("Look Back Chase Camera Algorithm", 0x20000000, 0) cLookBackChaseAlgorithm;
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_MATRIX:
 #if RETAIL_VTABLES
-        algo = cMatrixChaseAlgorithm_cMatrixChaseAlgorithm(cMemMan_alloc(928, D_0045B538, 0x20000000, 0));
+        algo = cMatrixChaseAlgorithm_cMatrixChaseAlgorithm(
+                cMemMan_alloc(928, "Matrix Chase Camera Algorithm", 0x20000000, 0));
 #else
-        algo = new (D_0045B538, 0x20000000, 0) cMatrixChaseAlgorithm;
+        algo = new ("Matrix Chase Camera Algorithm", 0x20000000, 0) cMatrixChaseAlgorithm;
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_RELATIVE_FRONT:
@@ -243,25 +254,28 @@ void cChaseCameraController::createChaseAlgorithmBlend(int kind, cCTAction* acti
     case CAMERA_ALGORITHM_CHASE_RELATIVE_FRONT_RIGHT: {
         float angle = (float)(kind - CAMERA_ALGORITHM_CHASE_RELATIVE_FRONT) * 0.7853982f;
 #if RETAIL_VTABLES
-        algo = cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(cMemMan_alloc(0x3C0, D_0045B558, 0x20000000, 0), angle);
+        algo = cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(
+                cMemMan_alloc(0x3C0, "Relative Chase Camera Algorithm", 0x20000000, 0), angle);
 #else
-        algo = new (D_0045B558, 0x20000000, 0) cRelativeChaseAlgorithm(angle);
+        algo = new ("Relative Chase Camera Algorithm", 0x20000000, 0) cRelativeChaseAlgorithm(angle);
 #endif /* RETAIL_VTABLES */
         algo->AlgorithmType = kind;
         break;
     }
     case CAMERA_ALGORITHM_CHASE_NEAR: case CAMERA_ALGORITHM_CHASE_DEFAULT_2:
 #if RETAIL_VTABLES
-        algo = cDEFAULT_2ChaseAlgorithm_cDEFAULT_2ChaseAlgorithm(cMemMan_alloc(912, D_0045B2D8, 0x20000000, 0));
+        algo = cDEFAULT_2ChaseAlgorithm_cDEFAULT_2ChaseAlgorithm(
+                cMemMan_alloc(912, "DEFAULT_2 Chase Camera Algorithm", 0x20000000, 0));
 #else
-        algo = new (D_0045B2D8, 0x20000000, 0) cDEFAULT_2ChaseAlgorithm;
+        algo = new ("DEFAULT_2 Chase Camera Algorithm", 0x20000000, 0) cDEFAULT_2ChaseAlgorithm;
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_FAR: case CAMERA_ALGORITHM_CHASE_DEFAULT_4:
 #if RETAIL_VTABLES
-        algo = cDEFAULT_4ChaseAlgorithm_cDEFAULT_4ChaseAlgorithm(cMemMan_alloc(912, str_DEFAULT_4_Chase_Camera_Algorithm, 0x20000000, 0));
+        algo = cDEFAULT_4ChaseAlgorithm_cDEFAULT_4ChaseAlgorithm(
+                cMemMan_alloc(912, "DEFAULT_4 Chase Camera Algorithm", 0x20000000, 0));
 #else
-        algo = new (str_DEFAULT_4_Chase_Camera_Algorithm, 0x20000000, 0) cDEFAULT_4ChaseAlgorithm;
+        algo = new ("DEFAULT_4 Chase Camera Algorithm", 0x20000000, 0) cDEFAULT_4ChaseAlgorithm;
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_MID:
@@ -305,16 +319,18 @@ void cChaseCameraController::createChaseAlgorithmBlend(int kind, cCTAction* acti
     case CAMERA_ALGORITHM_CHASE_SAFE_HIGH:
     case CAMERA_ALGORITHM_CHASE_REPLAY:
 #if RETAIL_VTABLES
-        algo = cDEFAULT_3ChaseAlgorithm_cDEFAULT_3ChaseAlgorithm(cMemMan_alloc(912, D_0045B2B0, 0x20000000, 0));
+        algo = cDEFAULT_3ChaseAlgorithm_cDEFAULT_3ChaseAlgorithm(
+                cMemMan_alloc(912, "DEFAULT_3 Chase Camera Algorithm", 0x20000000, 0));
 #else
-        algo = new (D_0045B2B0, 0x20000000, 0) cDEFAULT_3ChaseAlgorithm;
+        algo = new ("DEFAULT_3 Chase Camera Algorithm", 0x20000000, 0) cDEFAULT_3ChaseAlgorithm;
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_SPOKE:
 #if RETAIL_VTABLES
-        algo = cSPOKEChaseAlgorithm_cSPOKEChaseAlgorithm(cMemMan_alloc(928, D_0045B578, 0x20000000, 0));
+        algo = cSPOKEChaseAlgorithm_cSPOKEChaseAlgorithm(
+                cMemMan_alloc(928, "SPOKE Chase Camera Algorithm", 0x20000000, 0));
 #else
-        algo = new (D_0045B578, 0x20000000, 0) cSPOKEChaseAlgorithm;
+        algo = new ("SPOKE Chase Camera Algorithm", 0x20000000, 0) cSPOKEChaseAlgorithm;
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_CHASE_SUPERPIPE:
@@ -323,40 +339,44 @@ void cChaseCameraController::createChaseAlgorithmBlend(int kind, cCTAction* acti
     case CAMERA_ALGORITHM_CHASE_POST_RACE_1:
 #if RETAIL_VTABLES
         algo = cPOST_RACE_1ChaseAlgorithm_cPOST_RACE_1ChaseAlgorithm(cMemMan_alloc(944,
-                str_POST_RACE_1_Chase_Camera_Algorithm, 0x20000000, 0), Target);
+                "POST_RACE_1 Chase Camera Algorithm", 0x20000000, 0), Target);
 #else
-        algo = new (str_POST_RACE_1_Chase_Camera_Algorithm, 0x20000000, 0) cPOST_RACE_1ChaseAlgorithm(Target);
+        algo = new ("POST_RACE_1 Chase Camera Algorithm", 0x20000000, 0) cPOST_RACE_1ChaseAlgorithm(Target);
 #endif /* RETAIL_VTABLES */
         break;
     case CAMERA_ALGORITHM_REPLAY_FRONT_RIGHT:
 #if RETAIL_VTABLES
-        algo = cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(cMemMan_alloc(0x3C0, D_0045B558, 0x20000000, 0), -0.3926991f);
+        algo = cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(
+                cMemMan_alloc(0x3C0, "Relative Chase Camera Algorithm", 0x20000000, 0), -0.3926991f);
 #else
-        algo = new (D_0045B558, 0x20000000, 0) cRelativeChaseAlgorithm(-0.3926991f);
+        algo = new ("Relative Chase Camera Algorithm", 0x20000000, 0) cRelativeChaseAlgorithm(-0.3926991f);
 #endif /* RETAIL_VTABLES */
         algo->AlgorithmType = kind;
         break;
     case CAMERA_ALGORITHM_REPLAY_FRONT_LEFT:
 #if RETAIL_VTABLES
-        algo = cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(cMemMan_alloc(0x3C0, D_0045B558, 0x20000000, 0), 0.3926991f);
+        algo = cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(
+                cMemMan_alloc(0x3C0, "Relative Chase Camera Algorithm", 0x20000000, 0), 0.3926991f);
 #else
-        algo = new (D_0045B558, 0x20000000, 0) cRelativeChaseAlgorithm(0.3926991f);
+        algo = new ("Relative Chase Camera Algorithm", 0x20000000, 0) cRelativeChaseAlgorithm(0.3926991f);
 #endif /* RETAIL_VTABLES */
         algo->AlgorithmType = kind;
         break;
     case CAMERA_ALGORITHM_REPLAY_REAR_RIGHT:
 #if RETAIL_VTABLES
-        algo = cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(cMemMan_alloc(0x3C0, D_0045B558, 0x20000000, 0), -2.3561945f);
+        algo = cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(
+                cMemMan_alloc(0x3C0, "Relative Chase Camera Algorithm", 0x20000000, 0), -2.3561945f);
 #else
-        algo = new (D_0045B558, 0x20000000, 0) cRelativeChaseAlgorithm(-2.3561945f);
+        algo = new ("Relative Chase Camera Algorithm", 0x20000000, 0) cRelativeChaseAlgorithm(-2.3561945f);
 #endif /* RETAIL_VTABLES */
         algo->AlgorithmType = kind;
         break;
     case CAMERA_ALGORITHM_REPLAY_REAR_LEFT:
 #if RETAIL_VTABLES
-        algo = cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(cMemMan_alloc(0x3C0, D_0045B558, 0x20000000, 0), 2.3561945f);
+        algo = cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(
+                cMemMan_alloc(0x3C0, "Relative Chase Camera Algorithm", 0x20000000, 0), 2.3561945f);
 #else
-        algo = new (D_0045B558, 0x20000000, 0) cRelativeChaseAlgorithm(2.3561945f);
+        algo = new ("Relative Chase Camera Algorithm", 0x20000000, 0) cRelativeChaseAlgorithm(2.3561945f);
 #endif /* RETAIL_VTABLES */
         algo->AlgorithmType = kind;
         break;

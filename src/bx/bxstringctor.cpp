@@ -876,15 +876,13 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void cSetupMan_applyMyCharacter(void* self, int a1);
-extern const char str_NetEvent[];
-extern const char str_StlBlock_b[];
 
 // The std::list<online::Event*>::insert(pos, x) that the event-posting functions below inline on LobbyMan's
 // mEventList (SGI STL's code as g++ 2.95 ships it; the name is ours; the node and iterator: online/lobbyman.h).
 
 static inline tEventListIter EventList_insert(tEventListIter pos, online_Event* const& x)
 {
-    tEventListNode* tmp = (tEventListNode*)operator new(0xC, str_StlBlock_b, 0x20000000, 0);
+    tEventListNode* tmp = (tEventListNode*)operator new(0xC, "StlBlock", 0x20000000, 0);
     online_Event** data = &tmp->_M_data;
     if (data != 0)
         *data = x;
@@ -912,7 +910,7 @@ void cSetupMan::handleCharPickEcho(int riderId, int hostState)
     mState = hostState;
     cSetupMan_applyMyCharacter(this, riderId);
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(kind);
+    online_Event* netEvent = new ("NetEvent", 0x20000000, 0) online_Event(kind);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
 }
@@ -926,8 +924,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void cSetupMan_applyMyCharacter(void* self, int a1);
-extern const char str_NetEvent[];
-extern const char str_StlBlock_b[];
 
 /**
  * Handles the host echoing the client's character confirmation: takes the host's state, applies the character and posts
@@ -946,7 +942,7 @@ void cSetupMan::handleCharConfirmEcho(int riderId, int hostState)
     mState = hostState;
     cSetupMan_applyMyCharacter(this, riderId);
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(kind);
+    online_Event* netEvent = new ("NetEvent", 0x20000000, 0) online_Event(kind);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
 }
@@ -959,9 +955,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-extern const char str_NetEvent[];
-extern const char str_StlBlock_b[];
 
 
 /**
@@ -978,7 +971,7 @@ void cSetupMan::handleWithdrawEcho(int hostState)
     int kind = 247;
     mState = hostState;
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(kind);
+    online_Event* netEvent = new ("NetEvent", 0x20000000, 0) online_Event(kind);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
 }
@@ -992,8 +985,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void cSetupMan_applyOpponentCharacter(void* self, int a1, void* a2);
-extern const char str_NetEvent[];
-extern const char str_StlBlock_b[];
 
 /**
  * Handles the host's character pick on the client: takes the host's state, records the opponent's character and posts
@@ -1014,7 +1005,7 @@ void cSetupMan::handleHostCharPick(int riderId, int hostState, void* riderStats)
     mState = hostState;
     cSetupMan_applyOpponentCharacter(this, riderId, riderStats);
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(kind);
+    online_Event* netEvent = new ("NetEvent", 0x20000000, 0) online_Event(kind);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
 }
@@ -1028,8 +1019,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void cSetupMan_applyOpponentCharacter(void* self, int a1, void* a2);
-extern const char str_NetEvent[];
-extern const char str_StlBlock_b[];
 
 /**
  * Handles the host's character confirmation on the client: takes the host's state, records the opponent's character and
@@ -1049,7 +1038,7 @@ void cSetupMan::handleHostCharConfirm(int riderId, int hostState)
     mState = hostState;
     cSetupMan_applyOpponentCharacter(this, riderId, 0);
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(kind);
+    online_Event* netEvent = new ("NetEvent", 0x20000000, 0) online_Event(kind);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
 }
@@ -1062,9 +1051,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-
-extern const char str_NetEvent[];
-extern const char str_StlBlock_b[];
 
 
 /**
@@ -1081,7 +1067,7 @@ void cSetupMan::handleHostWithdraw(int hostState)
     int kind = 247;
     mState = hostState;
     LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-    online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(kind);
+    online_Event* netEvent = new ("NetEvent", 0x20000000, 0) online_Event(kind);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
 }
@@ -1094,8 +1080,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_cSetupMan_Update[];
-extern const char str_StlBlock_b[];
 
 /**
  * Handles the client's highlighted bragging-rights row on the host: posts it as a lobby event.
@@ -1109,7 +1093,7 @@ extern const char str_StlBlock_b[];
  */
 void cSetupMan::handleClientBragRow(int rowIndex)
 {
-    online_SetupRowEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupRowEvent(1, rowIndex);
+    online_SetupRowEvent* netEvent = new ("cSetupMan_Update", 0x20000000, 0) online_SetupRowEvent(1, rowIndex);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
@@ -1122,8 +1106,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_cSetupMan_Update[];
-extern const char str_StlBlock_b[];
 
 /**
  * Handles a bragging-rights rule change from the client on the host: posts it as a lobby event.
@@ -1139,7 +1121,7 @@ extern const char str_StlBlock_b[];
 void cSetupMan::handleClientBragRule(int ruleSlot, int ruleValue)
 {
     online_SetupRuleEvent* netEvent =
-        new (str_cSetupMan_Update, 0x20000000, 0) online_SetupRuleEvent(1, ruleSlot, ruleValue);
+        new ("cSetupMan_Update", 0x20000000, 0) online_SetupRuleEvent(1, ruleSlot, ruleValue);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
@@ -1152,9 +1134,7 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_cSetupMan_Update[];
 extern "C" void cSetupMan_sendCharacterMessage(void* self, int event, int a2, int state);
-extern const char str_StlBlock_b[];
 
 /**
  * Handles the client locking its bragging-rights panel on the host: advances the state, answers and posts an event.
@@ -1177,7 +1157,7 @@ void cSetupMan::handleClientBragLock()
         break;
     }
     cSetupMan_sendCharacterMessage(this, 11, mState, 0);
-    online_SetupLockEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupLockEvent(1);
+    online_SetupLockEvent* netEvent = new ("cSetupMan_Update", 0x20000000, 0) online_SetupLockEvent(1);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
@@ -1190,9 +1170,7 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_cSetupMan_Update[];
 extern "C" void cSetupMan_sendCharacterMessage(void* self, int event, int a2, int state);
-extern const char str_StlBlock_b[];
 
 /**
  * Handles the client unlocking its bragging-rights panel on the host: steps the state back, answers and posts an event.
@@ -1207,7 +1185,7 @@ void cSetupMan::handleClientBragUnlock()
     if (mState == 8)
         mState = 7;
     cSetupMan_sendCharacterMessage(this, 0xC, mState, 0);
-    online_SetupUnlockEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupUnlockEvent(1);
+    online_SetupUnlockEvent* netEvent = new ("cSetupMan_Update", 0x20000000, 0) online_SetupUnlockEvent(1);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
@@ -1220,8 +1198,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_cSetupMan_Update[];
-extern const char str_StlBlock_b[];
 
 /**
  * Handles the host's highlighted bragging-rights row on the client: posts it as a lobby event.
@@ -1235,7 +1211,7 @@ extern const char str_StlBlock_b[];
  */
 void cSetupMan::handleHostBragRow(int rowIndex)
 {
-    online_SetupRowEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupRowEvent(1, rowIndex);
+    online_SetupRowEvent* netEvent = new ("cSetupMan_Update", 0x20000000, 0) online_SetupRowEvent(1, rowIndex);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
@@ -1248,8 +1224,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_cSetupMan_Update[];
-extern const char str_StlBlock_b[];
 
 /**
  * Handles a type-7 highlighted-row message on the client: posts it as a lobby event with flag 0.
@@ -1262,7 +1236,7 @@ extern const char str_StlBlock_b[];
  */
 void cSetupMan::handleBragRowMessage(int rowIndex)
 {
-    online_SetupRowEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupRowEvent(0, rowIndex);
+    online_SetupRowEvent* netEvent = new ("cSetupMan_Update", 0x20000000, 0) online_SetupRowEvent(0, rowIndex);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
@@ -1275,8 +1249,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_cSetupMan_Update[];
-extern const char str_StlBlock_b[];
 
 /**
  * Handles a bragging-rights rule change from the host on the client: posts it as a lobby event.
@@ -1292,7 +1264,7 @@ extern const char str_StlBlock_b[];
 void cSetupMan::handleHostBragRule(int ruleSlot, int ruleValue)
 {
     online_SetupRuleEvent* netEvent =
-        new (str_cSetupMan_Update, 0x20000000, 0) online_SetupRuleEvent(1, ruleSlot, ruleValue);
+        new ("cSetupMan_Update", 0x20000000, 0) online_SetupRuleEvent(1, ruleSlot, ruleValue);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
@@ -1305,8 +1277,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_cSetupMan_Update[];
-extern const char str_StlBlock_b[];
 
 /**
  * Handles a type-9 rule-change message on the client: posts it as a lobby event with flag 0.
@@ -1321,7 +1291,7 @@ extern const char str_StlBlock_b[];
 void cSetupMan::handleBragRuleMessage(int ruleSlot, int ruleValue)
 {
     online_SetupRuleEvent* netEvent =
-        new (str_cSetupMan_Update, 0x20000000, 0) online_SetupRuleEvent(0, ruleSlot, ruleValue);
+        new ("cSetupMan_Update", 0x20000000, 0) online_SetupRuleEvent(0, ruleSlot, ruleValue);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
@@ -1334,8 +1304,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_cSetupMan_Update[];
-extern const char str_StlBlock_b[];
 
 /**
  * Handles the host locking its bragging-rights panel on the client: takes the host's state and posts an event.
@@ -1349,7 +1317,7 @@ extern const char str_StlBlock_b[];
 void cSetupMan::handleHostBragLock(int hostState)
 {
     mState = hostState;
-    online_SetupLockEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupLockEvent(1);
+    online_SetupLockEvent* netEvent = new ("cSetupMan_Update", 0x20000000, 0) online_SetupLockEvent(1);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
@@ -1362,8 +1330,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_cSetupMan_Update[];
-extern const char str_StlBlock_b[];
 
 /**
  * Handles the host's answer to the client's lock (type 11, sent by cSetupMan_handleClientBragLock): takes the host's state and posts an
@@ -1378,7 +1344,7 @@ extern const char str_StlBlock_b[];
 void cSetupMan::handleBragLockAnswer(int hostState)
 {
     mState = hostState;
-    online_SetupLockEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupLockEvent(0);
+    online_SetupLockEvent* netEvent = new ("cSetupMan_Update", 0x20000000, 0) online_SetupLockEvent(0);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
@@ -1391,8 +1357,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_cSetupMan_Update[];
-extern const char str_StlBlock_b[];
 
 /**
  * Handles a type-12 unlock message from the host on the client: takes the host's state and posts an event.
@@ -1408,7 +1372,7 @@ extern const char str_StlBlock_b[];
 void cSetupMan::handleHostBragUnlock(int hostState)
 {
     mState = hostState;
-    online_SetupUnlockEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupUnlockEvent(1);
+    online_SetupUnlockEvent* netEvent = new ("cSetupMan_Update", 0x20000000, 0) online_SetupUnlockEvent(1);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
@@ -1421,8 +1385,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align): gcc then treats the
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_cSetupMan_Update[];
-extern const char str_StlBlock_b[];
 
 /**
  * Handles a type-13 unlock message on the client: takes the state from it and posts an event with flag 0.
@@ -1436,7 +1398,7 @@ extern const char str_StlBlock_b[];
 void cSetupMan::handleBragUnlockMessage(int hostState)
 {
     mState = hostState;
-    online_SetupUnlockEvent* netEvent = new (str_cSetupMan_Update, 0x20000000, 0) online_SetupUnlockEvent(0);
+    online_SetupUnlockEvent* netEvent = new ("cSetupMan_Update", 0x20000000, 0) online_SetupUnlockEvent(0);
     online_Event* mp = netEvent;
     EventList_insert(((tEventListNode*)LobbyMan_mLobbyMan->mEventList.mpHead), mp);
 }
@@ -1475,7 +1437,7 @@ INCLUDE_ASM("bx/bxstringctor", func_00269DC0);
  */
 online_Event* online::SetupLockEvent::clone() const
 {
-    return new (str_NetEvent, 0x20000000, 0) online_SetupLockEvent(mFlag);
+    return new ("NetEvent", 0x20000000, 0) online_SetupLockEvent(mFlag);
 }
 #endif
 
@@ -1509,7 +1471,7 @@ INCLUDE_ASM("bx/bxstringctor", func_00269E40);
  */
 online_Event* online::SetupUnlockEvent::clone() const
 {
-    return new (str_NetEvent, 0x20000000, 0) online_SetupUnlockEvent(mFlag);
+    return new ("NetEvent", 0x20000000, 0) online_SetupUnlockEvent(mFlag);
 }
 #endif
 

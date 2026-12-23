@@ -102,7 +102,6 @@ void* cActiveTriggerList::find1(void* key)
 INCLUDE_ASM("camera/trigger/triggeralgorithms", cActiveTriggerList_add);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern char str_Active_Camera_Trigger[];
 
 /**
  * Adds a camera trigger to the front of the active trigger list.
@@ -114,7 +113,7 @@ extern char str_Active_Camera_Trigger[];
  */
 void cActiveTriggerList::add(tCameraTrigger* item)
 {
-    cActiveTriggerNode* n = (cActiveTriggerNode*)cMemMan_alloc(0x10, str_Active_Camera_Trigger, 0x20000000, 0);
+    cActiveTriggerNode* n = (cActiveTriggerNode*)cMemMan_alloc(0x10, "Active Camera Trigger", 0x20000000, 0);
     cActiveTriggerNode* old = Head;
     Head = n;
     n->Trigger = item;

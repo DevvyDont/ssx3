@@ -11,7 +11,6 @@
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_NewNonBindTexID);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_NBTexInfo[];
 
 
 /**
@@ -32,7 +31,7 @@ int cTextureMan::NewNonBindTexID()
     m_iNumNonBindTextures++;
     cLinkTexInfo* texInfo = m_pTexInfo;
     cLinkTexInfo* slot = texInfo + id;
-    slot->pTexInfo = (tTexInfo*)cMemMan_alloc(88, str_NBTexInfo, 0x21000000, 0);
+    slot->pTexInfo = (tTexInfo*)cMemMan_alloc(88, "NBTexInfo", 0x21000000, 0);
     return id;
 }
 #endif
@@ -80,7 +79,6 @@ extern "C" void cTextureMan_PurgeNonBindTexIDs(void)
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_NewBindTexID);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_BTexInfo[];
 
 /**
  * Allocates the texture info for a texture id the caller chose.
@@ -94,7 +92,7 @@ void cTextureMan::NewBindTexID(int id)
 {
     cLinkTexInfo* texInfo = m_pTexInfo;
     cLinkTexInfo* slot = texInfo + id;
-    slot->pTexInfo = (tTexInfo*)cMemMan_alloc(88, str_BTexInfo, 0x21000000, 0);
+    slot->pTexInfo = (tTexInfo*)cMemMan_alloc(88, "BTexInfo", 0x21000000, 0);
     m_iNumBindTextures += 1;
 }
 #endif
@@ -1622,7 +1620,6 @@ INCLUDE_ASM("render/ps2graphicsman", cGraphicsMan_GetTextureID);
 extern "C" int strcmp(const void* a, const void* b);
 extern "C" SHAPE* SHAPE_locatez(void* src, const char* name);
 extern "C" char* strcpy(char* dst, const char* src);
-extern char str_charshp_b[];
 
 /**
  * Returns the texture id for a short texture name, loading and caching the texture on first use.
@@ -1659,7 +1656,7 @@ int cGraphicsMan::GetTextureID(const char* name)
     for (int j = 0; j < self->mNumTextureFiles; j++) {
         SHAPE* shape = SHAPE_locatez(self->mTextureFiles[j], self->mTexRefs[self->mNumTexRefs].Name);
         if (shape != 0) {
-            self->mTexRefs[self->mNumTexRefs].TextureID = self->AddTexture(shape, str_charshp_b, 0, 1, -1);
+            self->mTexRefs[self->mNumTexRefs].TextureID = self->AddTexture(shape, "charshp", 0, 1, -1);
             return self->mTexRefs[self->mNumTexRefs++].TextureID;
         }
     }

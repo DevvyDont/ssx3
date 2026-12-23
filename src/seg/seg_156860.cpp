@@ -28,7 +28,6 @@ INCLUDE_ASM("seg/seg_156860", cCommSystem_construct);
 #ifdef SKIP_ASM
 // PORT: the game's operator new is cMemMan_alloc(size, tag, flags, 0); bound by asm label
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char str_cCommSystem[];
 
 /**
  * Creates the comm system singleton: allocates 0x34 bytes tagged "cCommSystem" and constructs it.
@@ -37,7 +36,7 @@ extern char str_cCommSystem[];
  * it.
  */
 extern "C" void cCommSystem_construct(void) {
-    cCommSystem_mCommSystem = new (str_cCommSystem, 0x20000000, 0) cCommSystem;
+    cCommSystem_mCommSystem = new ("cCommSystem", 0x20000000, 0) cCommSystem;
 }
 #endif
 
@@ -129,8 +128,6 @@ cCommSystem::~cCommSystem()
 //100%
 INCLUDE_ASM("seg/seg_156860", cCommSystem_getSignature);
 #ifdef SKIP_ASM
-extern char str_NA_R_F004_b[];
-
 /**
  * Returns the build signature that online peers compare.
  *
@@ -139,7 +136,7 @@ extern char str_NA_R_F004_b[];
  * @return the string "NA_R_F004" (str_NA_R_F004_b)
  */
 extern "C" char *cCommSystem_getSignature(void) {
-    return str_NA_R_F004_b;
+    return "NA_R_F004";
 }
 #endif
 
@@ -232,7 +229,6 @@ extern "C" void *cMemMan_alloc_5BF8(int, char *, int, int) __asm__("cMemMan_allo
 extern "C" void *cDSockChannel_cDSockChannel_5BF8(void *) __asm__("cDSockChannel_cDSockChannel");
 extern "C" void cDSockChannel_listen_5BF8(void *, int, int) __asm__("cDSockChannel_listen");
 extern "C" void cDSockChannel_connect_5BF8(void *, int, int) __asm__("cDSockChannel_connect");
-extern char str_cDSockChannel[];
 
 /**
  * Creates and opens a DirtySock channel in the comm system's single channel slot.
@@ -251,7 +247,7 @@ extern "C" int cCommSystem_openDSockChannel(void **slots, int addr, int port, in
     int n = port & 0xFFFF;
     for (i = 0; i < 1; i++) {
         if (slots[i] == 0) {
-            void *obj = cDSockChannel_cDSockChannel_5BF8(cMemMan_alloc_5BF8(0x20, str_cDSockChannel, 0x20000000, 0));
+            void *obj = cDSockChannel_cDSockChannel_5BF8(cMemMan_alloc_5BF8(0x20, "cDSockChannel", 0x20000000, 0));
             if (isListener != 0) {
                 cDSockChannel_connect_5BF8(obj, addr, n);
             } else {
@@ -603,7 +599,6 @@ extern "C" void DNASMan_freeBuffers_60B0(int *) __asm__("DNASMan_freeBuffers");
 extern "C" void DNASMan_update_60B0(int *) __asm__("DNASMan_update");
 extern "C" void SYNCTASK_run_60B0(int) __asm__("SYNCTASK_run");
 extern "C" void THREAD_yieldticks_60B0(int) __asm__("THREAD_yieldticks");
-extern char str_DNASMAN[];
 
 static inline int ge3_60B0(int *o) { return *o >= 3; }
 
@@ -615,7 +610,7 @@ static inline int ge3_60B0(int *o) { return *o >= 3; }
  * until state 5. Then it frees the buffers (DNASMan_freeBuffers) and deletes the object. cDebugMenuScreen_update calls it.
  */
 extern "C" void dnasDebug_runAuth(void) {
-    int *dnasMan = DNASMan_DNASMan_60B0(cMemMan_alloc_60B0(2640, str_DNASMAN, 0x20000000, 0));
+    int *dnasMan = DNASMan_DNASMan_60B0(cMemMan_alloc_60B0(2640, "DNASMAN", 0x20000000, 0));
     DNASMan_start_60B0(dnasMan, 0);
     while (!ge3_60B0(dnasMan)) {
         DNASMan_update_60B0(dnasMan);
@@ -846,8 +841,6 @@ extern "C" void ASYNCFILE_release_6460(int, int, void *) __asm__("ASYNCFILE_rele
 extern "C" int DirtyDnas_loadModule_6460(char *, int) __asm__("DirtyDnas_loadModule");
 extern "C" void *operator_new__FUi_6460(unsigned int, char *, int, int) __asm__("operator_new__FUi");
 extern "C" int ASYNCFILE_loadat_6460(char *, void *, int) __asm__("ASYNCFILE_loadat");
-extern char str_AuthData[];
-extern char str_CONFIG_DAT[];
 
 /**
  * DNAS state 1: once "OVERLAY.DAT" has loaded, links it and starts loading "CONFIG.DAT".
@@ -865,9 +858,9 @@ void DNASMan::updateLoadProgram()
         if (readBuffer != 0) {
             int readSize = ElfSize;
             if (readSize > 0 && DirtyDnas_loadModule_6460(readBuffer, readSize) >= 0) {
-                void *authData = operator_new__FUi_6460(0x10000, str_AuthData, 0x04000100, 0);
+                void *authData = operator_new__FUi_6460(0x10000, "AuthData", 0x04000100, 0);
                 AuthData = (char*)authData;
-                FileHandle = ASYNCFILE_loadat_6460(str_CONFIG_DAT, authData, 0x10000);
+                FileHandle = ASYNCFILE_loadat_6460("CONFIG.DAT", authData, 0x10000);
                 State = 2;
             }
         }
@@ -1115,7 +1108,6 @@ extern "C" void cCommChannel_channelOpen__FPv_6860(void *) __asm__("cCommChannel
 extern "C" NetGameUtilRefT *NetGameUtilCreate_6860() __asm__("NetGameUtilCreate");
 extern "C" int NetGameUtilConnect_6860(NetGameUtilRefT *, int, void *) __asm__("NetGameUtilConnect");
 extern "C" int sprintf_6860(char *, const char *, ...) __asm__("sprintf");
-extern char str_pct_s_pct_d_pct_d[];
 
 /**
  * Starts listening for the peer's game connection on "addr:port:port".
@@ -1136,7 +1128,7 @@ void cDSockChannel::listen(int addr, int port)
     NetGameUtilRefT *gameUtil = NetGameUtilCreate_6860();
     mGameUtil = gameUtil;
     if (gameUtil != 0) {
-        sprintf_6860(buf, str_pct_s_pct_d_pct_d, addr, n, n);
+        sprintf_6860(buf, "%s:%d:%d", addr, n, n);
         NetGameUtilConnect_6860(mGameUtil, 257, buf);
         mState = kState_Connecting;
     }
@@ -1150,7 +1142,6 @@ extern "C" void cCommChannel_channelOpen__FPv_68F8(void *) __asm__("cCommChannel
 extern "C" NetGameUtilRefT *NetGameUtilCreate_68F8() __asm__("NetGameUtilCreate");
 extern "C" int NetGameUtilConnect_68F8(NetGameUtilRefT *, int, void *) __asm__("NetGameUtilConnect");
 extern "C" int sprintf_68F8(char *, const char *, ...) __asm__("sprintf");
-extern char str_pct_s_pct_d_pct_d[];
 
 /**
  * Starts connecting to the peer's game link at "addr:port:port".
@@ -1172,7 +1163,7 @@ void cDSockChannel::connect(int addr, int port)
     NetGameUtilRefT *gameUtil = NetGameUtilCreate_68F8();
     mGameUtil = gameUtil;
     if (gameUtil != 0) {
-        sprintf_68F8(buf, str_pct_s_pct_d_pct_d, addr, n, n);
+        sprintf_68F8(buf, "%s:%d:%d", addr, n, n);
         NetGameUtilConnect_68F8(mGameUtil, 258, buf);
         mState = kState_Connecting;
     }
@@ -1366,8 +1357,6 @@ extern "C" void RpcFree(void* buffer) {
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_construct);
 #ifdef SKIP_ASM
-extern char str_cGameComm[];
-
 /**
  * Creates the game comm singleton: 0x5F0 bytes tagged "cGameComm", constructed by cGameComm::cGameComm.
  *
@@ -1377,7 +1366,7 @@ extern char str_cGameComm[];
  * @param isServer  nonzero to run the server side of the handshake (mServer)
  */
 extern "C" void cGameComm_construct(int channel, int isServer) {
-    cGameComm_mGameComm = new (str_cGameComm, 0x20000000, 0) cGameComm(channel, isServer);
+    cGameComm_mGameComm = new ("cGameComm", 0x20000000, 0) cGameComm(channel, isServer);
 }
 #endif
 
@@ -1632,7 +1621,6 @@ extern "C" void cGameComm_updateMessageDisplay_70D8(void* s) __asm__("cGameComm_
 extern "C" int PingRpc_request_70D8(void* sock, int a1, char* tag, int n) __asm__("PingRpc_request");
 extern "C" int PingRpc_pollResponse_70D8(void* sock, char* buf, int* len, int* info) __asm__("PingRpc_pollResponse");
 extern "C" int strncmp_70D8(const char* a, const char* b, int n) __asm__("strncmp");
-extern char str_SSXPingServer[];
 
 /**
  * Runs one frame of the online game link: ping replies, timers, the packet queues and the pre-race handshake.
@@ -1667,7 +1655,7 @@ void cGameComm::update()
             if (PingRpc_pollResponse_70D8(mPingSocket, msg, &len, info) == 0) {
                 break;
             }
-            if (strncmp_70D8(msg, str_SSXPingServer, 13) != 0) {
+            if (strncmp_70D8(msg, "SSXPingServer", 13) != 0) {
                 continue;
             }
             for (int i = 0; i < mPingCount; i++) {
@@ -1685,7 +1673,7 @@ void cGameComm::update()
             if (mPingDelay > 0) {
                 mPingDelay = mPingDelay - 1;
             } else {
-                int sock = PingRpc_request_70D8(mPingSocket, mPingAddr, str_SSXPingServer, 0xE);
+                int sock = PingRpc_request_70D8(mPingSocket, mPingAddr, "SSXPingServer", 0xE);
                 int k = mPingCount;
                 mPingID[k] = sock;
                 mPingCount = k + 1;
@@ -2620,7 +2608,6 @@ float cGameComm::getLatency()
 INCLUDE_ASM("seg/seg_156860", cGameComm_startServerPing);
 #ifdef SKIP_ASM
 extern "C" int PingRpc_request_83A8(void *, int, char *, int) __asm__("PingRpc_request");
-extern char str_SSXPingServer[];
 
 /**
  * Starts pinging a server through the game link's ping object.
@@ -2639,7 +2626,7 @@ void cGameComm::startServerPing(int serverAddr, int durationSecs)
         mPingCount = 0;
         mPingAddr = serverAddr;
         mPingID[mPingCount++] =
-            PingRpc_request_83A8(mPingSocket, serverAddr, str_SSXPingServer, 0xE);
+            PingRpc_request_83A8(mPingSocket, serverAddr, "SSXPingServer", 0xE);
         mPingDelay = 4;
         mPingTimer = durationSecs * 0x3C;
         mPingReceived = 0;
@@ -2671,9 +2658,6 @@ unsigned int AIrand();
 void AIgetseed(void* self);
 void AIsetseed(void* self);
 
-extern char str_bebuffer[];
-extern char str_NA_R_F004[];
-
 static inline int ggSynced_8448(cGameComm* gameComm) { return gameComm->mState == kGameComm_GameActive; }
 static inline int ggDropped_8448(cGameComm* gameComm) { return gameComm->mError; }
 
@@ -2692,18 +2676,18 @@ static inline int ggDropped_8448(cGameComm* gameComm) { return gameComm->mError;
 void cGameComm::syncGame()
 {
     void* iface = cBE_getInterface_Fv(SSXApp->BE, 7);
-    mBEBuffer = (char*)operator_new_8448((unsigned int)mBEBufferSize, str_bebuffer, 0x100, 0);
+    mBEBuffer = (char*)operator_new_8448((unsigned int)mBEBufferSize, "bebuffer", 0x100, 0);
     cBENetworkInterface_preInitBE(iface);
     if (cBENetworkInterface_networkOpt.bIsHost != 0) {
         MEM_fill_8448(mServerSettings.mSignature, 0, 0x10);
-        strncpy(mServerSettings.mSignature, str_NA_R_F004, 0xF);
+        strncpy(mServerSettings.mSignature, "NA_R_F004", 0xF);
         mServerSettings.mBroadBand = cCommSystem_mCommSystem->mBroadBand;
         cBENetworkInterface_getSyncData_8448(iface, 0, mBEBuffer);
         cBENetworkInterface_setSyncData_8448(iface, 0, mBEBuffer);
     } else {
         cBERules_swap();
         MEM_fill_8448(mClientSignature, 0, 0x10);
-        strncpy(mClientSignature, str_NA_R_F004, 0xF);
+        strncpy(mClientSignature, "NA_R_F004", 0xF);
         mClientBroadBand = cCommSystem_mCommSystem->mBroadBand;
         cBENetworkInterface_getSyncData_8448(iface, 1, mBEBuffer);
         cBENetworkInterface_setSyncData_8448(iface, 1, mBEBuffer);
@@ -3093,9 +3077,6 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_updateMessageDisplay);
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern "C" cUIState* cUIStateStack_findState(void* mgr, int hash);
 extern "C" void strcpy1(char* dst, const unsigned short* src);
-extern char str_hud_d[];
-extern char str_kT_POPUPCMNOtherPauseMenu[];
-extern char str_kT_OVRCMNWaitPlayer_b[];
 
 struct sVEntS_8CB0 {
     short delta;
@@ -3142,14 +3123,14 @@ void cGameComm::updateMessageDisplay()
     if (ui == 0) {
         return;
     }
-    cUIState* item = cUIStateStack_findState(ui + 0x18, GetHashValue32(str_hud_d));
+    cUIState* item = cUIStateStack_findState(ui + 0x18, GetHashValue32("hud"));
     if (item == 0) {
         return;
     }
     if (mPauseMenu[1] != 0) {
-        strcpy1(buf, gcString_8CB0(str_kT_POPUPCMNOtherPauseMenu));
+        strcpy1(buf, gcString_8CB0("kT_POPUPCMNOtherPauseMenu"));
     } else {
-        strcpy1(buf, gcString_8CB0(str_kT_OVRCMNWaitPlayer_b));
+        strcpy1(buf, gcString_8CB0("kT_OVRCMNWaitPlayer"));
     }
     switch (mMessageDisplay) {
     case 0:
@@ -3302,30 +3283,26 @@ extern "C" void lobbyman_startRaceConnection(int peerSession, int ctrlId, int ca
 //100%
 INCLUDE_ASM("seg/seg_156860", lobbyman_getLanguageCode);
 #ifdef SKIP_ASM
-extern char str_en[];
-
 /**
  * Returns the language code "en" for the lobby tags.
  *
  * @return "en"
  */
 extern "C" char *lobbyman_getLanguageCode(void) {
-    return str_en;
+    return "en";
 }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_156860", lobbyman_getCountryCode);
 #ifdef SKIP_ASM
-extern char str_US[];
-
 /**
  * Returns the country code "US". Nothing in the build calls it.
  *
  * @return "US"
  */
 extern "C" char *lobbyman_getCountryCode(void) {
-    return str_US;
+    return "US";
 }
 #endif
 

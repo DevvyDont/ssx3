@@ -40,7 +40,6 @@ INCLUDE_ASM("fe/ovstatetrophy", cOVStateTrophy_onCreateScreen);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-extern char str_34trophy[];
 
 /**
  * Builds the trophy screen ("34trophy") and plays its first frame.
@@ -48,7 +47,7 @@ extern char str_34trophy[];
 void cOVStateTrophy::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_34trophy), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("34trophy"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -156,7 +155,6 @@ extern "C" void cHUDRadar_calcLayout(cHUDRadar* self, tRect* a, tRect* r);
 extern "C" int cUITextureBank_getElementByHashname(void* bank, int name);
 extern cFont* cHUDRadar_font;
 extern int cHUDRadar_texturesLoadedFlag;
-extern char str_fefont[];
 struct sTex_20EB50 {
     int name;
     int f4;
@@ -186,7 +184,7 @@ void cHUDRadar::init(tRect* screenRect, tRect* area)
             cHUDRadar_textureTable[i].handle = cUITextureBank_getElementByHashname(&res->mTextureBank, cHUDRadar_textureTable[i].name);
         }
         cUIFontInterface* bank = res->mpFontInterface;
-        cHUDRadar_font = bank->getFontByHashName(GetHashValue32(str_fefont));
+        cHUDRadar_font = bank->getFontByHashName(GetHashValue32("fefont"));
         cHUDRadar_texturesLoadedFlag = 1;
     }
     calcLayout(screenRect, area);
@@ -379,7 +377,6 @@ extern int D_004A4EC8;
 extern sColour_EDA0 cHUDRadar_renderTracker_textColour;
 extern sColour_EDA0 cHUDRadar_renderTracker_shadowColour;
 extern sV2_EDA0 D_004A4EC0;
-extern char str_pct_dpct_pct[];
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cFont_centertext(void* font, float x, float y, const char* str);
 
@@ -497,7 +494,7 @@ void cHUDRadar::renderTracker(cRider* rider)
         D_004A4EC8 = 1;
     }
     char buf[16];
-    sprintf(buf, str_pct_dpct_pct, (int)(frac * 100.0f + 0.5f));
+    sprintf(buf, "%d%%", (int)(frac * 100.0f + 0.5f));
     D_004A2764_EDA0->color = cHUDRadar_renderTracker_textColour;
     D_004A2764_EDA0->SetScale(0.6667f, 0.6667f);
     D_004A2764_EDA0->color2 = cHUDRadar_renderTracker_shadowColour;
@@ -1403,13 +1400,6 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" void cOVState_onCreateScreen(void* self);
 extern "C" void cUITextScroll_setInputMap(void* self, int a1);
-extern char str_282ReadPrivateMessage_b[];
-extern char str_TextFromX_b[];
-extern char str_AgreementSlider_b[];
-extern char str_ChatUpArrow_b[];
-extern char str_ChatDownArrow_b[];
-extern char str_slideroutline2_b[];
-extern char str_textScrollChat_b[];
 extern tARGB cOVState_PRIVATEMESSAGE_chatSelectedColour;
 
 /**
@@ -1426,29 +1416,29 @@ extern tARGB cOVState_PRIVATEMESSAGE_chatSelectedColour;
 void cOVState_PRIVATEMESSAGE::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_282ReadPrivateMessage_b), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("282ReadPrivateMessage"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen == 0)
         return;
     cUIScreen_playFrame(screen, 0, 0);
-    cUIText* fromText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextFromX_b));
+    cUIText* fromText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("TextFromX"));
     if (fromText != 0)
     {
         fromText->setVisible(1);
         cBE_getInterface_Fv(SSXApp->BE, 7);
         fromText->setAsciiString(cBENetworkInterface_networkOpt.strOpponentName);
     }
-    cUIScrollBar* scrollBar = (cUIScrollBar*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_AgreementSlider_b));
+    cUIScrollBar* scrollBar = (cUIScrollBar*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("AgreementSlider"));
     scrollBar->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
-    void* upArrow = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ChatUpArrow_b));
-    void* downArrow = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ChatDownArrow_b));
-    void* sliderOutline = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_slideroutline2_b));
+    void* upArrow = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ChatUpArrow"));
+    void* downArrow = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ChatDownArrow"));
+    void* sliderOutline = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("slideroutline2"));
     scrollBar->mpUpArrow = (cUIThing*)upArrow;
     scrollBar->mpDownArrow = (cUIThing*)downArrow;
     scrollBar->mpHideOnEmpty = (cUIThing*)sliderOutline;
     scrollBar->meHideState = 2;
     cUITextScroll* chatScroll =
-        (cUITextScroll*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_textScrollChat_b));
+        (cUITextScroll*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("textScrollChat"));
     if (chatScroll != 0)
     {
         chatScroll->mAttrTextScroll.mMode = 1;
@@ -1466,7 +1456,6 @@ void cOVState_PRIVATEMESSAGE::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_onGainTransition);
 #ifdef SKIP_ASM
-extern char str_empty_e[];
 extern "C" int cGameComm_getQueuedChat(cGameComm* a, char* name, int len);
 
 /**
@@ -1489,7 +1478,7 @@ bool cOVState_PRIVATEMESSAGE::onGainTransition(int bFirstTime)
         if (cGameComm_getQueuedChat(cGameComm_mGameComm, message, 65) != 0) {
             addChatLine(message, 0);
         } else {
-            openKeyboard(0, str_empty_e, str_empty_e, 0, 0, 61);
+            openKeyboard(0, "", "", 0, 0, 61);
         }
     }
     return true;
@@ -1506,8 +1495,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void* cBXString_Concat(void* self, const char* str);
 extern "C" void cUITextScroll_addAsciiString(void* text, char* str);
 extern "C" void trimAndRestoreTextScroll(void* list, int keep, unsigned int sel, int a3, int pos, int a5, int a6, int trim);
-extern char str_textScrollChat_b[];
-extern char str_colon_sp_b[];
 
 
 /**
@@ -1524,7 +1511,8 @@ extern char str_colon_sp_b[];
  */
 void cOVState_PRIVATEMESSAGE::addChatLine(char* text, int ownMessage)
 {
-    cUITextScroll* obj = (cUITextScroll*)((char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_textScrollChat_b)));
+    cUITextScroll* obj = (cUITextScroll*)((char*)cUIScreen_getObjectByHashName(mpScreen,
+                                                                               GetHashValue32("textScrollChat")));
     if (((char*)obj) == 0) {
         return;
     }
@@ -1534,12 +1522,12 @@ void cOVState_PRIVATEMESSAGE::addChatLine(char* text, int ownMessage)
     cBE_getInterface_Fv(SSXApp->BE, 7);
     if (ownMessage != 0) {
         cBXString lineText(cBENetworkInterface_networkOpt.strMyName);
-        cBXString_Concat(&lineText, str_colon_sp_b);
+        cBXString_Concat(&lineText, ": ");
         cBXString_Concat(&lineText, text);
         cUITextScroll_addAsciiString(obj, lineText.Str);
     } else {
         cBXString lineText(cBENetworkInterface_networkOpt.strOpponentName);
-        cBXString_Concat(&lineText, str_colon_sp_b);
+        cBXString_Concat(&lineText, ": ");
         cBXString_Concat(&lineText, text);
         cUITextScroll_addAsciiString(obj, lineText.Str);
     }
@@ -1604,7 +1592,6 @@ void cOVState_PRIVATEMESSAGE::onPopupEvent(cUIState* pPopup, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_onWidgetEvent);
 #ifdef SKIP_ASM
-extern char str_empty_e[];
 extern "C" void cGameComm_sendChat(cGameComm* a, char* name);
 // PORT: cUIStateStack_pop returns the last node it touched; bound with its value return.
 void* cUIStateStack_pop_r(void* list, int a1) __asm__("cUIStateStack_pop");
@@ -1637,7 +1624,7 @@ void cOVState_PRIVATEMESSAGE::onWidgetEvent(cUIThing* pWidget, unsigned int Even
         break;
     case cUIState::kONNEXT:
         if (mpKeyboard == 0) {
-            openKeyboard(0, str_empty_e, str_empty_e, 0, 0, 61);
+            openKeyboard(0, "", "", 0, 0, 61);
             mpKeyboard->setIncludeKey(75, 1, 2);
         }
         break;
@@ -1692,7 +1679,6 @@ INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_createKeyboard);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cKeyboardPopup_cKeyboardPopup(void* mem, void* engine, void* owner, int a3, int a4);
 extern "C" void cUIStateStack_pushPopup(void* list, void* item);
-extern char str_cKeyboardPopup_b[];
 
 /**
  * Creates the chat overlay's keyboard popup and pushes it on the UI state stack.
@@ -1711,10 +1697,10 @@ extern char str_cKeyboardPopup_b[];
 void cOVState_PRIVATEMESSAGE::createKeyboard(int textObj, int password, int miscData, int maxChars)
 {
 #if RETAIL_VTABLES
-    void* keyboard = cKeyboardPopup_cKeyboardPopup(cMemMan_alloc(1092, str_cKeyboardPopup_b, 0x100, 0), mpEngine, this,
+    void* keyboard = cKeyboardPopup_cKeyboardPopup(cMemMan_alloc(1092, "cKeyboardPopup", 0x100, 0), mpEngine, this,
                                                    password, 0xF);
 #else
-    void* keyboard = new (str_cKeyboardPopup_b, 0x100, 0) cKeyboardPopup(mpEngine, this, password, 0xF);
+    void* keyboard = new ("cKeyboardPopup", 0x100, 0) cKeyboardPopup(mpEngine, this, password, 0xF);
 #endif /* RETAIL_VTABLES */
     mpKeyboard = (cKeyboardPopup*)keyboard;
     cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, keyboard);

@@ -161,7 +161,6 @@ extern "C" void MUTEX_lock(void* mutex);
 extern "C" void MUTEX_unlock(void* mutex);
 extern "C" void* func_0041605C(void* dst, const void* src, int n);
 extern void* cMemMan_m_mutex[16];
-extern char str_resizeBlock[];
 // PORT: operator_new__FUi takes (size, tag, flags, align) here.
 void* operator_new_K2(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
@@ -193,7 +192,7 @@ static inline void cMemMan_freeBlockK2(void* p)
  */
 extern "C" void* cMemMan_internalResizeBlock(void* old, unsigned int size)
 {
-    void* newBlock = operator_new_K2(size, str_resizeBlock, 0x100, 0);
+    void* newBlock = operator_new_K2(size, "resizeBlock", 0x100, 0);
     func_0041605C(newBlock, old, size < cMemMan_blockSizeK2(old) ? size : cMemMan_blockSizeK2(old));
     cMemMan_freeBlockK2(old);
     return newBlock;
@@ -269,13 +268,6 @@ int func_00319D18(void* self)
 INCLUDE_ASM("bx/memblockman", cMemBlockMan_initialize);
 #ifdef SKIP_ASM
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_m_container8[];
-extern const char str_m_container16[];
-extern const char str_m_container32[];
-extern const char str_m_container64[];
-extern const char str_m_container128[];
-extern const char str_m_container256[];
-extern const char str_m_container512[];
 extern void* cMemBlockMan_m_container8;
 extern void* cMemBlockMan_m_container16;
 extern void* cMemBlockMan_m_container32;
@@ -291,13 +283,13 @@ extern int cMemBlockMan_m_initialized;
  */
 extern "C" void cMemBlockMan_initialize(void)
 {
-    cMemBlockMan_m_container8 = new (str_m_container8, 0x1000000, 0) TMemContainer8;
-    cMemBlockMan_m_container16 = new (str_m_container16, 0x2000000, 0) TMemContainer16;
-    cMemBlockMan_m_container32 = new (str_m_container32, 0x3000000, 0) TMemContainer32;
-    cMemBlockMan_m_container64 = new (str_m_container64, 0x4000000, 0) TMemContainer64;
-    cMemBlockMan_m_container128 = new (str_m_container128, 0x5000000, 0) TMemContainer128;
-    cMemBlockMan_m_container256 = new (str_m_container256, 0x6000000, 0) TMemContainer256;
-    cMemBlockMan_m_container512 = new (str_m_container512, 0x7000000, 0) TMemContainer512;
+    cMemBlockMan_m_container8 = new ("m_container8", 0x1000000, 0) TMemContainer8;
+    cMemBlockMan_m_container16 = new ("m_container16", 0x2000000, 0) TMemContainer16;
+    cMemBlockMan_m_container32 = new ("m_container32", 0x3000000, 0) TMemContainer32;
+    cMemBlockMan_m_container64 = new ("m_container64", 0x4000000, 0) TMemContainer64;
+    cMemBlockMan_m_container128 = new ("m_container128", 0x5000000, 0) TMemContainer128;
+    cMemBlockMan_m_container256 = new ("m_container256", 0x6000000, 0) TMemContainer256;
+    cMemBlockMan_m_container512 = new ("m_container512", 0x7000000, 0) TMemContainer512;
     cMemBlockMan_m_initialized = 1;
 }
 #endif

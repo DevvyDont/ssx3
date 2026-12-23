@@ -18,7 +18,6 @@
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 
-extern const char str_BEPreRace[];
 extern cBEPostRaceState* cBEPostRaceState_instance;
 
 //99.86%
@@ -36,7 +35,7 @@ INCLUDE_ASM("be/beprepoststate", cBEPostRaceState_getState__FPv);
 cBEState* cBEPostRaceState::getState(int nextState)
 {
     if (cBEPostRaceState_instance == 0) {
-        cBEPostRaceState_instance = new (str_BEPreRace, 0, 0) cBEPostRaceState(nextState);
+        cBEPostRaceState_instance = new ("BEPreRace", 0, 0) cBEPostRaceState(nextState);
     }
     return cBEPostRaceState_instance;
 }
@@ -174,7 +173,7 @@ INCLUDE_ASM("be/beprepoststate", cBEPreRaceState_getState__FPv);
 cBEState* cBEPreRaceState::getState(int nextState)
 {
     if (cBEPreRaceState_instance == 0) {
-        cBEPreRaceState_instance = new (str_BEPreRace, 0, 0) cBEPreRaceState(nextState);
+        cBEPreRaceState_instance = new ("BEPreRace", 0, 0) cBEPreRaceState(nextState);
     }
     return cBEPreRaceState_instance;
 }

@@ -7,7 +7,6 @@ INCLUDE_ASM("util/statemachine", cConsoleConfig_setTimeString);
 #ifdef SKIP_ASM
 extern "C" void sprintf2(char* buf, const char* fmt, ...);
 extern "C" void strncpy1(char* dst, const char* src, int size);
-extern char str_pct_02d_pct_02d_pct_02d_c[];
 extern char str_pct_02d_pct_02d_pct_02d_AM[];
 extern char str_pct_02d_pct_02d_pct_02d_PM[];
 
@@ -30,7 +29,7 @@ void cConsoleConfig::setTimeString(char* dst, int size, int hour, int min, int s
     char buf[0x40];
     switch (mode) {
     case kCTime_24HR:
-        sprintf2(buf, str_pct_02d_pct_02d_pct_02d_c, hour, min, sec);
+        sprintf2(buf, "%02d:%02d:%02d", hour, min, sec);
         break;
     case kCTime_12HR:
         if (hour < 12) {
@@ -47,9 +46,6 @@ void cConsoleConfig::setTimeString(char* dst, int size, int hour, int min, int s
 //100%
 INCLUDE_ASM("util/statemachine", cConsoleConfig_setDateString);
 #ifdef SKIP_ASM
-extern char str_pct_04d_pct_02d_pct_02d[];
-extern char str_pct_02d_pct_02d_pct_04d[];
-
 /**
  * Formats a date into @p dst, in one of three orders.
  *
@@ -70,13 +66,13 @@ void cConsoleConfig::setDateString(char* dst, int size, int day, int month, int 
     char buf[0x40];
     switch (mode) {
     case kCDate_YYYYMMDD:
-        sprintf2(buf, str_pct_04d_pct_02d_pct_02d, year, month, day);
+        sprintf2(buf, "%04d:%02d:%02d", year, month, day);
         break;
     case kCDate_MMDDYYYY:
-        sprintf2(buf, str_pct_02d_pct_02d_pct_04d, month, day, year);
+        sprintf2(buf, "%02d:%02d:%04d", month, day, year);
         break;
     case kCDate_DDMMYYYY:
-        sprintf2(buf, str_pct_02d_pct_02d_pct_04d, day, month, year);
+        sprintf2(buf, "%02d:%02d:%04d", day, month, year);
         break;
     }
     strncpy1(dst, buf, size);
@@ -279,7 +275,6 @@ void cConsoleConfig::updateDateTime()
 INCLUDE_ASM("util/statemachine", cConsoleConfig_construct);
 #ifdef SKIP_ASM
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char str_cPS2ConsoleConfig[];
 
 /**
  * Allocates and constructs the console configuration object.
@@ -291,7 +286,7 @@ extern char str_cPS2ConsoleConfig[];
  */
 cConsoleConfig* cConsoleConfig::construct()
 {
-    return new (str_cPS2ConsoleConfig, 0, 0) cPS2ConsoleConfig;
+    return new ("cPS2ConsoleConfig", 0, 0) cPS2ConsoleConfig;
 }
 #endif
 

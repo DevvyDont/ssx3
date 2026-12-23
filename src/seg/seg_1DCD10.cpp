@@ -13,8 +13,6 @@ INCLUDE_ASM("seg/seg_1DCD10", cFXLoader_cFXLoader);
 extern "C" int FILE_load(char*, int);
 extern "C" SHAPE* SHAPE_locatez(int, char*);
 extern "C" void MEM_free(int);
-extern char str_data_textures_particle_ssh[];
-extern char str_data_textures_effects_ssh[];
 struct sFXShape_BD10 { char name[8]; int tex; };
 extern sFXShape_BD10 gFXShape_BD10[] __asm__("D_004891B0");
 /**
@@ -42,10 +40,10 @@ extern "C" int cFXLoader_cFXLoader(int loader, int particlesOnly) {
     for (int i = 0; i < n; i++) {
         switch (i) {
         case 0:
-            files[i] = FILE_load(str_data_textures_particle_ssh, 0x100);
+            files[i] = FILE_load("data/textures/particle.ssh", 0x100);
             break;
         case 1:
-            files[i] = FILE_load(str_data_textures_effects_ssh, 0x100);
+            files[i] = FILE_load("data/textures/effects.ssh", 0x100);
             break;
         }
     }

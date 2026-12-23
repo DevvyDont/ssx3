@@ -27,7 +27,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 extern "C" void cAirPredictor_startLaunchIntoAir(void* self, void* a, void* b, float t);
 struct cRiderSphereTree;
 cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self);
-extern char str_BoardSphereTree[];
 
 
 /**
@@ -46,7 +45,7 @@ void cWipeoutMotion::gainFocus(int prev)
     if (BoardSphereTree == 0)
     {
         BoardSphereTree = (cRiderSphereTree*)cRiderSphereTree_cRiderSphereTree((cRiderSphereTree*)cMemMan_alloc(688,
-                str_BoardSphereTree, 0, 0));
+                "BoardSphereTree", 0, 0));
     }
     cRider* rider = this;
     t4Vector* pos = (t4Vector*)(&rider->mPosition);

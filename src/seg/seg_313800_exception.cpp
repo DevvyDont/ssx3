@@ -615,7 +615,6 @@ void *bad_exception_bad_exception(void **excObject) {
 INCLUDE_ASM("seg/seg_313800_exception", __tf13bad_exception);
 #ifdef SKIP_ASM
 extern int __ti13bad_exception[];
-extern char str_13bad_exception[];
 extern int __ti9exception[];
 extern int *__tf9exception_a(void) __asm__("__tf9exception");
 extern void __rtti_si(void *, const char *, const void *);
@@ -632,7 +631,7 @@ int *__tf13bad_exception_a(void) __asm__("__tf13bad_exception");
 int *__tf13bad_exception_a(void) {
     if (__ti13bad_exception[0] == 0) {
         __tf9exception_a();
-        __rtti_si(__ti13bad_exception, str_13bad_exception, __ti9exception);
+        __rtti_si(__ti13bad_exception, "13bad_exception", __ti9exception);
     }
     return __ti13bad_exception;
 }
@@ -678,7 +677,6 @@ int *exception_exception(int **excObject) {
 //100%
 INCLUDE_ASM("seg/seg_313800_exception", __tf9exception);
 #ifdef SKIP_ASM
-extern char str_9exception[];
 extern int __ti9exception[];
 extern void __rtti_user(void *, const char *);
 int *__tf9exception_a(void) __asm__("__tf9exception");
@@ -692,7 +690,7 @@ int *__tf9exception_a(void) __asm__("__tf9exception");
  */
 int *__tf9exception_a(void) {
     if (__ti9exception[0] == 0)
-        __rtti_user(__ti9exception, str_9exception);
+        __rtti_user(__ti9exception, "9exception");
     return __ti9exception;
 }
 #endif

@@ -48,7 +48,6 @@
 INCLUDE_ASM("fe/festateoptions", cFEStateOptions_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_18options[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
@@ -61,7 +60,7 @@ extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag)
 void cFEStateOptions::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_18options), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("18options"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -76,14 +75,6 @@ void cFEStateOptions::onCreateScreen()
 INCLUDE_ASM("fe/festateoptions", cFEStateOptions_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_1_c[];
-extern char str_2[];
-extern char str_3[];
-extern char str_4[];
-extern char str_5[];
-extern char str_6[];
-extern char str_7[];
-extern char str_8[];
 
 static inline int Is_00188870(int id, char* s) { return id == GetHashValue32(s); }
 
@@ -97,21 +88,21 @@ static inline int Is_00188870(int id, char* s) { return id == GetHashValue32(s);
  */
 void cFEStateOptions::onWidgetCreate(cUIThing* item)
 {
-    if (Is_00188870(item->mHashName, str_1_c)) {
+    if (Is_00188870(item->mHashName, "1")) {
         item->mMiscData = 0x1C;
-    } else if (Is_00188870(item->mHashName, str_2)) {
+    } else if (Is_00188870(item->mHashName, "2")) {
         item->mMiscData = 29;
-    } else if (Is_00188870(item->mHashName, str_3)) {
+    } else if (Is_00188870(item->mHashName, "3")) {
         item->mMiscData = 0x1F;
-    } else if (Is_00188870(item->mHashName, str_4)) {
+    } else if (Is_00188870(item->mHashName, "4")) {
         item->mMiscData = 0x1E;
-    } else if (Is_00188870(item->mHashName, str_5)) {
+    } else if (Is_00188870(item->mHashName, "5")) {
         item->mMiscData = 0x20;
-    } else if (Is_00188870(item->mHashName, str_6)) {
+    } else if (Is_00188870(item->mHashName, "6")) {
         item->mMiscData = 36;
-    } else if (Is_00188870(item->mHashName, str_7)) {
+    } else if (Is_00188870(item->mHashName, "7")) {
         item->mMiscData = 36;
-    } else if (Is_00188870(item->mHashName, str_8)) {
+    } else if (Is_00188870(item->mHashName, "8")) {
         item->mMiscData = 34;
     }
 }
@@ -133,11 +124,6 @@ extern "C" bool applyCheatCode(void* self);
 extern "C" void cFEStateOptions_saveOptionPrompt(cFEStateOptions* self);
 extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 extern "C" void cUIStateStack_push(void* list, void* item);
-extern char str_cKeyboardPopup[];
-extern char str_TransitionOut[];
-extern char str_empty_d[];
-extern char str_6[];
-extern char str_8[];
 extern int cFEStateOptions_gameChangedFlag;
 extern int cFEStateOptions_soundChangedFlag;
 extern int cFEStateOptions_hudChangedFlag;
@@ -171,27 +157,27 @@ void cFEStateOptions::onWidgetEvent(cUIThing* widget, unsigned int event)
     case cUIState::kONNEXT:
         if (PC_HOOK_HANDLED(options_select, this, widget))
             break;                          // PC: entry "1" opens Graphics Options (pc/options.cpp)
-        if (Is_00188980(widget->mHashName, str_6)) {
-            void* mem = cMemMan_alloc(1092, str_cKeyboardPopup, 0x100, 0);
+        if (Is_00188980(widget->mHashName, "6")) {
+            void* mem = cMemMan_alloc(1092, "cKeyboardPopup", 0x100, 0);
 #if RETAIL_VTABLES
             void* pop = cKeyboardPopup_cKeyboardPopup(mem, (char*)mpEngine, (this), 0, mCtrlBits);
 #else
             void* pop = new (mem) cKeyboardPopup(mpEngine, this, 0, mCtrlBits);
 #endif /* RETAIL_VTABLES */
             mpKeyboard = (cKeyboardPopup*)pop;
-            cKeyboardPopup_setInputText(pop, str_empty_d);
-            cKeyboardPopup_setStatic2(mpKeyboard, str_empty_d);
+            cKeyboardPopup_setInputText(pop, "");
+            cKeyboardPopup_setStatic2(mpKeyboard, "");
             cKeyboardPopup_setIncludeKey(mpKeyboard, 75, 1, 2);
             cUIStateStack_pushPopup(&mpEngine->mStateStack, mpKeyboard);
             break;
-        } else if (Is_00188980(widget->mHashName, str_8)) {
+        } else if (Is_00188980(widget->mHashName, "8")) {
             if (cFEStateOptions_savePromptShownFlag == 0 && (cFEStateOptions_gameChangedFlag != 0 || cFEStateOptions_soundChangedFlag != 0 || cFEStateOptions_controllerChangedFlag != 0 || cFEStateOptions_hudChangedFlag != 0)) {
                 saveOptionPrompt();
                 break;
             }
             cFEStateOptions_savePromptShownFlag = 0;
             mAttrState |= 0x80;
-            int frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_TransitionOut));
+            int frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32("TransitionOut"));
             if (frame != cUIScreen::kNoFrame)
                 cUIScreen_playFrame(mpScreen, frame, 1);
             if (mbToSaveOptionScreen == 0)
@@ -214,7 +200,7 @@ void cFEStateOptions::onWidgetEvent(cUIThing* widget, unsigned int event)
         }
         cFEStateOptions_savePromptShownFlag = 0;
         mAttrState |= 0x80;
-        int frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_TransitionOut));
+        int frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32("TransitionOut"));
         if (frame != cUIScreen::kNoFrame)
             cUIScreen_playFrame(mpScreen, frame, 1);
         break;
@@ -264,7 +250,6 @@ INCLUDE_ASM("fe/festateoptions", cFEStateOptions_onWidgetMenu);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cList_getByIndex(void* list, int index);
-extern char str_8[];
 
 /**
  * Filters menu keys on the options menu.
@@ -286,7 +271,7 @@ int cFEStateOptions::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int 
     }
     if (key == cUIMenu::kONNEXT) {
         int itemHash = ((cUIThing*)cList_getByIndex((char*)&menu->mList, index))->mHashName;
-        if (itemHash == GetHashValue32(str_8)) {
+        if (itemHash == GetHashValue32("8")) {
             goto check;
         }
     }
@@ -308,10 +293,6 @@ INCLUDE_ASM("fe/festateoptions", cFEStateOptions_onPopupEvent);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
-extern char str_reset_text[];
-extern char str_kT_FESaveOptionsQuesPS2[];
-extern char str_111resetopts[];
-extern char str_8[];
 
 
 static inline int IsK188D08(int id, char* s)
@@ -334,15 +315,15 @@ void cFEStateOptions::onPopupEvent(cUIState* popup, unsigned int event)
     switch (event) {
     case cUIState::kONPOPUPCREATE: {
         void* scr = popup->mpScreen;
-        cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(scr, GetHashValue32(str_reset_text));
+        cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(scr, GetHashValue32("reset text"));
         if (text != 0) {
-            text->setUnicodeStringByID(GetHashValue32(str_kT_FESaveOptionsQuesPS2));
+            text->setUnicodeStringByID(GetHashValue32("kT_FESaveOptionsQuesPS2"));
         }
         break;
     }
     case cUIState::kONPOPUPDESTROY:
-        if (IsK188D08(popup->mHashName, str_111resetopts)) {
-            void* uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_8));
+        if (IsK188D08(popup->mHashName, "111resetopts")) {
+            void* uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("8"));
             if ((int)popup->getData(0)) {
                 if (uiObj != 0) {
                     mbToSaveOptionScreen = 1;
@@ -369,7 +350,6 @@ INCLUDE_ASM("fe/festateoptions", cFEStateOptions_saveOptionPrompt);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void cUIState_cUIState1(void* self, void* engine, void* owner);
 extern "C" void cUIStateStack_pushPopup(void* list, void* item);
-extern char str_cFEPopupOptionReset[];
 extern void* cFEPopupOptionReset_vtbl[];
 extern int cFEStateOptions_gameChangedFlag;
 extern int cFEStateOptions_soundChangedFlag;
@@ -392,12 +372,12 @@ extern int cFEStateOptions_savePromptShownFlag;
 void cFEStateOptions::saveOptionPrompt()
 {
 #if RETAIL_VTABLES
-    cFEPopupOptionReset* savePopup = (cFEPopupOptionReset*)((char*)operator new(76, str_cFEPopupOptionReset, 0x100, 0));
+    cFEPopupOptionReset* savePopup = (cFEPopupOptionReset*)((char*)operator new(76, "cFEPopupOptionReset", 0x100, 0));
     cUIState_cUIState1(savePopup, mpEngine, this);
     VPTR_OF(cListNode, savePopup) = cFEPopupOptionReset_vtbl;
     savePopup->mAccept = 0;
 #else
-    cFEPopupOptionReset* savePopup = new (str_cFEPopupOptionReset, 0x100, 0) cFEPopupOptionReset(mpEngine, this);
+    cFEPopupOptionReset* savePopup = new ("cFEPopupOptionReset", 0x100, 0) cFEPopupOptionReset(mpEngine, this);
 #endif /* RETAIL_VTABLES */
     cUIStateStack_pushPopup(&mpEngine->mStateStack, savePopup);
     cFEStateOptions_hudChangedFlag = 0;
@@ -443,19 +423,6 @@ extern "C" int cUIListBox_addEntryByStringID_i(void* box, int id, int idx) __asm
 extern "C" int cUIListBox_getEntryByData(void* self, int key, unsigned char* out);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int v);
 struct cUIText;
-extern char str_19game_opt[];
-extern char str_kT_LANGAmerican[];
-extern char str_kT_LANGFrench[];
-extern char str_kT_LANGGerman[];
-extern char str_kT_LANGSpanish[];
-extern char str_kT_CMNMPH[];
-extern char str_kT_CMNKPH[];
-extern char str_kT_CMNOff[];
-extern char str_kT_19Widescreen169[];
-extern char str_kT_19WidescreenAnimorphic[];
-extern char str_1_c[];
-extern char str_2[];
-extern char str_Menu[];
 extern char* cFEStateOptionsGame_labelWidgetNameTable[];
 extern char* cFEStateOptionsGame_labelTextIdTable[];
 extern char* cFEStateOptionsGame_listBoxNameTable[];
@@ -493,7 +460,7 @@ static inline void setText_188F28(cFEStateOptionsGame* self, char** names, int i
 void cFEStateOptionsGame::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, (this), GetHashValue32(str_19game_opt), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, (this), GetHashValue32("19game_opt"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0)
         cUIScreen_playFrame(screen, 0, 0);
@@ -501,20 +468,20 @@ void cFEStateOptionsGame::onCreateScreen()
     ((signed char*)&mLanguageSlot)[0] = -1;
     ((signed char*)&mLanguageSlot)[1] = 1;
     ((signed char*)&mLanguageSlot)[2] = 2;
-    cUIThing* uiObj = (cUIThing*)cUIScreen_getObjectByHashName((char*)mpScreen, GetHashValue32(str_1_c));
-    cUIScreen_getObjectByHashName((char*)mpScreen, GetHashValue32(str_2));
+    cUIThing* uiObj = (cUIThing*)cUIScreen_getObjectByHashName((char*)mpScreen, GetHashValue32("1"));
+    cUIScreen_getObjectByHashName((char*)mpScreen, GetHashValue32("2"));
     uiObj->setVisible(0);
     uiObj->setStatic(1);
-    void* menu = cUIScreen_getObjectByHashName((char*)mpScreen, GetHashValue32(str_Menu));
+    void* menu = cUIScreen_getObjectByHashName((char*)mpScreen, GetHashValue32("Menu"));
     if (menu != 0)
         cUIMenu_setSelectedByIndex(menu, 1);
     if (((signed char*)&mLanguageSlot)[0] >= 0) {
         void* w = find_188F28((this), cFEStateOptionsGame_listBoxNameTable, 0);
         if (w != 0) {
-            cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_LANGAmerican), 0);
-            cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_LANGFrench), 1);
-            cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_LANGGerman), 2);
-            cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_LANGSpanish), 3);
+            cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_LANGAmerican"), 0);
+            cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_LANGFrench"), 1);
+            cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_LANGGerman"), 2);
+            cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_LANGSpanish"), 3);
             unsigned char sel;
             if (cUIListBox_getEntryByData(w, Cfg_188F28().iLanguage, &sel))
                 cUIListBox_setCurrentEntryByIndex(w, sel);
@@ -533,8 +500,8 @@ void cFEStateOptionsGame::onCreateScreen()
     if (((signed char*)&mLanguageSlot)[1] >= 0) {
         void* w = find_188F28((this), cFEStateOptionsGame_listBoxNameTable, 1);
         if (w != 0) {
-            cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNMPH), 0);
-            cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNKPH), 0);
+            cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_CMNMPH"), 0);
+            cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_CMNKPH"), 0);
             cUIListBox_setCurrentEntryByIndex(w, Cfg_188F28().iUseMetricUnits);
         }
         {
@@ -551,9 +518,9 @@ void cFEStateOptionsGame::onCreateScreen()
     if (((signed char*)&mLanguageSlot)[2] >= 0) {
         void* w = find_188F28((this), cFEStateOptionsGame_listBoxNameTable, 2);
         if (w != 0) {
-            cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNOff), 0);
-            cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_19Widescreen169), 0);
-            cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_19WidescreenAnimorphic), 0);
+            cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_CMNOff"), 0);
+            cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_19Widescreen169"), 0);
+            cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_19WidescreenAnimorphic"), 0);
             cUIListBox_setCurrentEntryByIndex(w, Cfg_188F28().iUseWidescreen);
         }
         {
@@ -595,8 +562,6 @@ extern "C" void cBEOptionInterface_defaultGame(void* iface);
 extern "C" void cFEStateOptionsGame_updateWidget(cFEStateOptionsGame* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_OpenSpeechLanguage(void* p, int a);
-extern char str_111resetopts[];
-extern char str_24screen_position[];
 extern int cFEStateOptions_gameChangedFlag;
 
 extern tBEOptionDB cBEOptionInterface_mOption; // [O] cBEOptionInterface::mOption (be/beintoption.h)
@@ -638,14 +603,14 @@ void cFEStateOptionsGame::onPopupEvent(cUIState* popup, unsigned int event)
     case cUIState::kONPOPUPCREATE:
         break;
     case cUIState::kONPOPUPDESTROY:
-        if (Is_189610(popup->mHashName, str_111resetopts)) {
+        if (Is_189610(popup->mHashName, "111resetopts")) {
             if (popup->getData(2)) {
                 cBEOptionInterface_defaultGame(iface);
                 cFEStateOptions_gameChangedFlag = 1;
                 updateWidget();
                 cSSXAudio_OpenSpeechLanguage(cAudioInterface_bxAudio(), 1);
             }
-        } else if (Is_189610(popup->mHashName, str_24screen_position)) {
+        } else if (Is_189610(popup->mHashName, "24screen_position")) {
             if (popup->getData(2)) {
                 int hzOffset = (int)popup->getData(0);
                 int vtOffset = (int)popup->getData(1);
@@ -725,14 +690,9 @@ extern "C" int cUIListBox_getCurrentEntryData(void* self);
 extern "C" void cUIState_cUIState1(void* self, void* engine, void* owner);
 extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 extern "C" void cUIStateStack_push(void* list, void* item);
-extern char str_cFEPopupOptionReset[];
-extern char str_cFEPopupScreenPos[];
-extern char str_cFEPopupVideoCalibration[];
 extern void* cFEPopupScreenPos_vtbl[];
 extern void* cFEPopupVideoCalibration_vtbl[];
 extern void* cFEPopupOptionReset_vtbl[];
-extern char str_6[];
-extern char str_7[];
 extern char* cFEStateOptionsGame_listBoxNameTable[];
 extern int cFEStateOptions_gameChangedFlag;
 
@@ -801,12 +761,12 @@ void cFEStateOptionsGame::onWidgetEvent(cUIThing* widget, unsigned int event)
     switch (event) {
     case cUIState::kONOPTION: {
 #if RETAIL_VTABLES
-        char* popup = (char*)operator new(76, str_cFEPopupOptionReset, 0x100, 0);
+        char* popup = (char*)operator new(76, "cFEPopupOptionReset", 0x100, 0);
         cUIState_cUIState1(popup, (char*)mpEngine, (this));
         *(void***)(popup + 8) = cFEPopupOptionReset_vtbl;
         ((cFEPopupOptionReset*)popup)->mAccept = 0;
 #else
-        cFEPopupOptionReset* popup = new (str_cFEPopupOptionReset, 0x100, 0) cFEPopupOptionReset(mpEngine, this);
+        cFEPopupOptionReset* popup = new ("cFEPopupOptionReset", 0x100, 0) cFEPopupOptionReset(mpEngine, this);
 #endif /* RETAIL_VTABLES */
         cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
         break;
@@ -814,27 +774,27 @@ void cFEStateOptionsGame::onWidgetEvent(cUIThing* widget, unsigned int event)
     case cUIState::kONNEXT:
         if (PC_HOOK_HANDLED(options_game_select, this, widget))
             break;                          // PC: entry "7" toggles the performance overlay (pc/options.cpp)
-        if (Is_189980(widget->mHashName, str_6)) {
+        if (Is_189980(widget->mHashName, "6")) {
 #if RETAIL_VTABLES
-            char* popup = (char*)operator new(84, str_cFEPopupScreenPos, 0x100, 0);
+            char* popup = (char*)operator new(84, "cFEPopupScreenPos", 0x100, 0);
             cUIState_cUIState1(popup, (char*)mpEngine, (this));
             *(void***)(popup + 8) = cFEPopupScreenPos_vtbl;
             ((cFEPopupScreenPos*)popup)->mY = 0;
             ((cFEPopupScreenPos*)popup)->mX = 0;
             ((cFEPopupScreenPos*)popup)->mAccept = 0;
 #else
-            cFEPopupScreenPos* popup = new (str_cFEPopupScreenPos, 0x100, 0) cFEPopupScreenPos(mpEngine, this);
+            cFEPopupScreenPos* popup = new ("cFEPopupScreenPos", 0x100, 0) cFEPopupScreenPos(mpEngine, this);
 #endif /* RETAIL_VTABLES */
             cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
-        } else if (Is_189980(widget->mHashName, str_7)) {
+        } else if (Is_189980(widget->mHashName, "7")) {
 #if RETAIL_VTABLES
-            char* popup = (char*)operator new(76, str_cFEPopupVideoCalibration, 0x100, 0);
+            char* popup = (char*)operator new(76, "cFEPopupVideoCalibration", 0x100, 0);
             cUIState_cUIState1(popup, (char*)mpEngine, (this));
             *(void***)(popup + 8) = cFEPopupVideoCalibration_vtbl;
             ((cUIState*)popup)->mHashName = cFEPopupVideoCalibration::kStateID;
 #else
             cFEPopupVideoCalibration* popup =
-                new (str_cFEPopupVideoCalibration, 0x100, 0) cFEPopupVideoCalibration(mpEngine, this);
+                new ("cFEPopupVideoCalibration", 0x100, 0) cFEPopupVideoCalibration(mpEngine, this);
 #endif /* RETAIL_VTABLES */
             cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
         }
@@ -1017,10 +977,6 @@ extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int ha
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cFEStateOptionsSound_updateWidget(cFEStateOptionsSound* self);
-extern char str_141advsettings[];
-extern char str_ongroup[];
-extern char str_fegroup[];
-extern char str_7[];
 extern int cFEStateNet_fePath;
 
 /**
@@ -1032,22 +988,22 @@ extern int cFEStateNet_fePath;
 void cFEStateOptionsSound::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_141advsettings), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("141advsettings"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
     updateWidget();
     int on = cFEStateNet_fePath == cFEStateNet::kFEPathOnline;
-    cUIThing* onObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ongroup));
+    cUIThing* onObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ongroup"));
     if (onObj != 0) {
         onObj->setVisible(on);
     }
-    cUIThing* offObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_fegroup));
+    cUIThing* offObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("fegroup"));
     if (offObj != 0) {
         offObj->setVisible(on ^ 1);
     }
-    cUIThing* item7 = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_7));
+    cUIThing* item7 = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("7"));
     if (item7 != 0) {
         item7->setVisible(on);
         item7->setStatic(on ^ 1);
@@ -1071,7 +1027,6 @@ extern "C" void cSSXAudio_ApplySpeechVolume(void* snd, int v);
 extern "C" void cSSXAudio_SetDJSpeech(void* snd, int v);
 extern "C" void cSSXAudio_SetArcadeSFX(void* snd, int v);
 extern "C" void cFEStateOptionsSound_updateWidget(cFEStateOptionsSound* self);
-extern char str_111resetopts[];
 extern int cFEStateOptions_soundChangedFlag;
 
 struct sSndCfg_18A3D8 {
@@ -1122,7 +1077,7 @@ void cFEStateOptionsSound::onPopupEvent(cUIState* popup, unsigned int event)
     case cUIState::kONPOPUPCREATE:
         break;
     case cUIState::kONPOPUPDESTROY:
-        if (Is_18A3D8(popup->mHashName, str_111resetopts)) {
+        if (Is_18A3D8(popup->mHashName, "111resetopts")) {
             if (popup->getData(2)) {
                 cBEOptionInterface_defaultSound(iface);
                 setSoundMode(cBEOptionInterface_mOption_18A3D8.output);
@@ -1211,15 +1166,7 @@ extern "C" void cSSXAudio_SetSFXVolume(void* snd, int v);
 extern "C" void cSSXAudio_ApplySpeechVolume(void* snd, int v);
 extern "C" void cSSXAudio_SetDJSpeech(void* snd, int v);
 extern "C" void cSSXAudio_SetArcadeSFX(void* snd, int v);
-extern char str_cFEPopupOptionReset[];
 extern void* cFEPopupOptionReset_vtbl[];
-extern char str_1lb[];
-extern char str_2sl[];
-extern char str_3sl[];
-extern char str_4sl[];
-extern char str_5lb[];
-extern char str_6lb[];
-extern char str_7lb[];
 extern int cFEStateNet_fePath;
 extern int cFEStateOptions_soundChangedFlag;
 
@@ -1279,12 +1226,12 @@ void cFEStateOptionsSound::onWidgetEvent(cUIThing* widget, unsigned int event)
         break;
     case cUIState::kONOPTION: {
 #if RETAIL_VTABLES
-        char* resetPopup = (char*)operator new(76, str_cFEPopupOptionReset, 0x100, 0);
+        char* resetPopup = (char*)operator new(76, "cFEPopupOptionReset", 0x100, 0);
         cUIState_cUIState1(resetPopup, (char*)mpEngine, (this));
         *(void***)(resetPopup + 8) = cFEPopupOptionReset_vtbl;
         ((cFEPopupOptionReset*)resetPopup)->mAccept = 0;
 #else
-        cFEPopupOptionReset* resetPopup = new (str_cFEPopupOptionReset, 0x100, 0) cFEPopupOptionReset(mpEngine, this);
+        cFEPopupOptionReset* resetPopup = new ("cFEPopupOptionReset", 0x100, 0) cFEPopupOptionReset(mpEngine, this);
 #endif /* RETAIL_VTABLES */
         cUIStateStack_pushPopup(&mpEngine->mStateStack, resetPopup);
         break;
@@ -1307,36 +1254,36 @@ void cFEStateOptionsSound::onWidgetEvent(cUIThing* widget, unsigned int event)
     case cUIState::kONCHANGE:
         if (PC_HOOK_HANDLED(options_sound_change, this, widget))
             break;                          // PC: entry "7" sets the music order (pc/options.cpp)
-        if (Is_18A8D0(widget->mHashName, str_1lb)) {
+        if (Is_18A8D0(widget->mHashName, "1lb")) {
             cBEOptionInterface_mOption_18A8D0.output = cUIListBox_getCurrentEntryData(((char*)widget));
             setSoundMode(cUIListBox_getCurrentEntryData(((char*)widget)));
         }
         // the "Nsl" widgets are the volume sliders
-        else if (Is_18A8D0(widget->mHashName, str_2sl)) {
+        else if (Is_18A8D0(widget->mHashName, "2sl")) {
             unsigned char vol = (unsigned char)static_cast<cUISlider*>(widget)->mValue;
             cBEOptionInterface_mOption_18A8D0.sfxVol = vol;
             cSSXAudio_ApplyMusicVolume(cAudioInterface_bxAudio(), Cfg_18A8D0().sfxVol);
         }
-        else if (Is_18A8D0(widget->mHashName, str_3sl)) {
+        else if (Is_18A8D0(widget->mHashName, "3sl")) {
             unsigned char vol = (unsigned char)static_cast<cUISlider*>(widget)->mValue;
             cBEOptionInterface_mOption_18A8D0.speechVol = vol;
             cSSXAudio_SetSFXVolume(cAudioInterface_bxAudio(), Cfg_18A8D0().speechVol);
         }
-        else if (Is_18A8D0(widget->mHashName, str_4sl)) {
+        else if (Is_18A8D0(widget->mHashName, "4sl")) {
             unsigned char vol = (unsigned char)static_cast<cUISlider*>(widget)->mValue;
             cBEOptionInterface_mOption_18A8D0.musicVol = vol;
             cSSXAudio_ApplySpeechVolume(cAudioInterface_bxAudio(), Cfg_18A8D0().musicVol);
         }
-        else if (Is_18A8D0(widget->mHashName, str_5lb)) {
+        else if (Is_18A8D0(widget->mHashName, "5lb")) {
             cBEOptionInterface_mOption_18A8D0.iUseDJSpeech = cUIListBox_getCurrentEntryData(((char*)widget)) != 0;
             cSSXAudio_SetDJSpeech(cAudioInterface_bxAudio(), Cfg_18A8D0().iUseDJSpeech != 0);
         }
-        else if (Is_18A8D0(widget->mHashName, str_6lb)) {
+        else if (Is_18A8D0(widget->mHashName, "6lb")) {
             cBEOptionInterface_mOption_18A8D0.iUseArcadeSFX = cUIListBox_getCurrentEntryData(((char*)widget)) != 0;
             cSSXAudio_SetArcadeSFX(cAudioInterface_bxAudio(), Cfg_18A8D0().iUseArcadeSFX != 0);
         }
         bool on = cFEStateNet_fePath == cFEStateNet::kFEPathOnline;
-        if (on && Is_18A8D0(widget->mHashName, str_7lb))
+        if (on && Is_18A8D0(widget->mHashName, "7lb"))
             cBEOptionInterface_mOption_18A8D0.iUseVOIP = cUIListBox_getCurrentEntryData(((char*)widget)) != 0;
         cFEStateOptions_soundChangedFlag = 1;
         break;
@@ -1362,19 +1309,6 @@ extern "C" void cSSXAudio_SetSFXVolume(void* snd, int v);
 extern "C" void cSSXAudio_ApplySpeechVolume(void* snd, int v);
 extern "C" void cSSXAudio_SetDJSpeech(void* snd, int v);
 extern "C" void cSSXAudio_SetArcadeSFX(void* snd, int v);
-extern char str_kT_CMNOff[];
-extern char str_kT_20SpeakerStereo[];
-extern char str_kT_20SpeakerSurround[];
-extern char str_kT_20SpeakerMono[];
-extern char str_kT_20SpeakerDTS[];
-extern char str_kT_CMNOn[];
-extern char str_1lb[];
-extern char str_2sl[];
-extern char str_3sl[];
-extern char str_4sl[];
-extern char str_5lb[];
-extern char str_6lb[];
-extern char str_7lb[];
 extern int cFEStateNet_fePath;
 
 struct sSndCfg_18B380 {
@@ -1439,20 +1373,20 @@ void cFEStateOptionsSound::updateWidget()
     cFEStateOptionsSound* self = this;
     cBE_getInterface_Fv(cBE_getBE(), 4);    // the options interface (its getOptions reads the static block)
     {
-    char* w = (char*)Find_18B380(self, str_1lb);
+    char* w = (char*)Find_18B380(self, "1lb");
     if (w != 0) {
         cUIListBox_deleteAllEntries(w);
-        cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_20SpeakerStereo), 0);
-        cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_20SpeakerSurround), 1);
-        cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_20SpeakerMono), 2);
-        cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_20SpeakerDTS), 3);
+        cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_20SpeakerStereo"), 0);
+        cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_20SpeakerSurround"), 1);
+        cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_20SpeakerMono"), 2);
+        cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_20SpeakerDTS"), 3);
         unsigned char sel;
         if (cUIListBox_getEntryByData(w, cSSXAudio_GetCurrentSoundMode(cAudioInterface_bxAudio()), &sel))
             cUIListBox_setCurrentEntryByIndex(w, sel);
     }
     }
     {
-    char* w = (char*)Find_18B380(self, str_2sl);
+    char* w = (char*)Find_18B380(self, "2sl");
     if (w != 0) {
         *(int*)(w + 0x78) = 12;
         *(int*)(w + 0x74) = Opts_18B380().sfxVol;
@@ -1460,7 +1394,7 @@ void cFEStateOptionsSound::updateWidget()
     }
     }
     {
-    char* w = (char*)Find_18B380(self, str_3sl);
+    char* w = (char*)Find_18B380(self, "3sl");
     if (w != 0) {
         *(int*)(w + 0x78) = 12;
         *(int*)(w + 0x74) = Opts_18B380().speechVol;
@@ -1468,7 +1402,7 @@ void cFEStateOptionsSound::updateWidget()
     }
     }
     {
-    char* w = (char*)Find_18B380(self, str_4sl);
+    char* w = (char*)Find_18B380(self, "4sl");
     if (w != 0) {
         *(int*)(w + 0x78) = 12;
         *(int*)(w + 0x74) = Opts_18B380().musicVol;
@@ -1476,11 +1410,11 @@ void cFEStateOptionsSound::updateWidget()
     }
     }
     {
-    char* w = (char*)Find_18B380(self, str_5lb);
+    char* w = (char*)Find_18B380(self, "5lb");
     if (w != 0) {
         cUIListBox_deleteAllEntries(w);
-        cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNOff), 0);
-        cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNOn), 1);
+        cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_CMNOff"), 0);
+        cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_CMNOn"), 1);
         unsigned char sel;
         if (cUIListBox_getEntryByData(w, Opts_18B380().iUseDJSpeech, &sel))
             cUIListBox_setCurrentEntryByIndex(w, sel);
@@ -1488,11 +1422,11 @@ void cFEStateOptionsSound::updateWidget()
     }
     }
     {
-    char* w = (char*)Find_18B380(self, str_6lb);
+    char* w = (char*)Find_18B380(self, "6lb");
     if (w != 0) {
         cUIListBox_deleteAllEntries(w);
-        cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNOff), 0);
-        cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNOn), 1);
+        cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_CMNOff"), 0);
+        cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_CMNOn"), 1);
         unsigned char sel;
         if (cUIListBox_getEntryByData(w, Opts_18B380().iUseArcadeSFX, &sel))
             cUIListBox_setCurrentEntryByIndex(w, sel);
@@ -1501,11 +1435,11 @@ void cFEStateOptionsSound::updateWidget()
     }
     bool on = cFEStateNet_fePath == cFEStateNet::kFEPathOnline;
     if (on) {
-        char* w = (char*)Find_18B380(self, str_7lb);
+        char* w = (char*)Find_18B380(self, "7lb");
         if (w != 0) {
             cUIListBox_deleteAllEntries(w);
-            cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNOff), 0);
-            cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNOn), 1);
+            cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_CMNOff"), 0);
+            cUIListBox_addEntryByStringID_i(w, GetHashValue32("kT_CMNOn"), 1);
             unsigned char sel;
             if (cUIListBox_getEntryByData(w, Opts_18B380().iUseVOIP, &sel))
                 cUIListBox_setCurrentEntryByIndex(w, sel);
@@ -1618,7 +1552,6 @@ cFEStateOptionsHUD::cFEStateOptionsHUD(cUIEngine* engine) : cFEState(engine)
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsHUD_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_21hud_opt[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cFEStateOptionsHUD_updateWidget(cFEStateOptionsHUD* self);
@@ -1632,7 +1565,7 @@ extern "C" void cFEStateOptionsHUD_updateWidget(cFEStateOptionsHUD* self);
 void cFEStateOptionsHUD::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_21hud_opt), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("21hud_opt"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -1657,7 +1590,6 @@ void cFEStateOptionsHUD::onGainFocus(cUIState*)
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsHUD_onPopupEvent);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_111resetopts[];
 extern int cFEStateOptions_hudChangedFlag;
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
@@ -1684,7 +1616,7 @@ void cFEStateOptionsHUD::onPopupEvent(cUIState* widget, unsigned int msg)
         break;
     case cUIState::kONPOPUPDESTROY: {
         int popupHash = widget->mHashName;
-        if (popupHash == GetHashValue32(str_111resetopts)) {
+        if (popupHash == GetHashValue32("111resetopts")) {
             if ((int)widget->getData(2) != 0) {
                 cBEOptionInterface_defaultHUD(iface);
                 updateWidget();
@@ -1731,7 +1663,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern "C" void cUIState_cUIState1(void* self, void* engine, void* owner);
 extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 extern "C" void cUIStateStack_push(void* list, void* item);
-extern char str_cFEPopupOptionReset[];
 extern void* cFEPopupOptionReset_vtbl[];
 extern int cFEStateOptions_hudChangedFlag;
 
@@ -1769,12 +1700,12 @@ void cFEStateOptionsHUD::onWidgetEvent(cUIThing* widget, unsigned int event)
     switch (event) {
     case cUIState::kONOPTION: {
 #if RETAIL_VTABLES
-        char* resetPopup = (char*)operator new(76, str_cFEPopupOptionReset, 0x100, 0);
+        char* resetPopup = (char*)operator new(76, "cFEPopupOptionReset", 0x100, 0);
         cUIState_cUIState1(resetPopup, mpEngine, ((char*)this));
         *(void***)(resetPopup + 8) = cFEPopupOptionReset_vtbl;
         *(char*)(resetPopup + 0x48) = 0;
 #else
-        cFEPopupOptionReset* resetPopup = new (str_cFEPopupOptionReset, 0x100, 0) cFEPopupOptionReset(mpEngine, this);
+        cFEPopupOptionReset* resetPopup = new ("cFEPopupOptionReset", 0x100, 0) cFEPopupOptionReset(mpEngine, this);
 #endif /* RETAIL_VTABLES */
         cUIStateStack_pushPopup(&mpEngine->mStateStack, resetPopup);
         break;
@@ -1795,8 +1726,8 @@ void cFEStateOptionsHUD::onWidgetEvent(cUIThing* widget, unsigned int event)
         break;
     }
     case cUIState::kONLOSEFOCUS:
-        if (Is_0018C2A0(widget->mHashName, str_1_c) || Is_0018C2A0(widget->mHashName, str_2) ||
-            Is_0018C2A0(widget->mHashName, str_3)) {
+        if (Is_0018C2A0(widget->mHashName, "1") || Is_0018C2A0(widget->mHashName, "2") ||
+            Is_0018C2A0(widget->mHashName, "3")) {
             widget->setVisible(0);
         }
         break;
@@ -1810,7 +1741,6 @@ INCLUDE_ASM("fe/festateoptions", cFEStateOptionsHUD_updateWidget);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
-extern char str_Menu[];
 
 struct sName_C478 {
     char s[2];
@@ -1846,7 +1776,7 @@ void cFEStateOptionsHUD::updateWidget()
 {
     cBE_getInterface_Fv(cBE_getBE(), 4);
     sName_C478 name = *(sName_C478*)str_1_c;
-    cUIThing* menu = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Menu));
+    cUIThing* menu = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Menu"));
     if (menu != 0) {
         int i;
         for (i = 0; i < 3; i++) {
@@ -1901,15 +1831,6 @@ INCLUDE_ASM("fe/festateoptions", cFEStateOptionsController_onCreateScreen);
 extern "C" void cUIListBox_addEntryByStringID(void* box, int id, int idx);
 extern "C" void cFEStateOptionsController_vibratePad(cFEStateOptionsController* self, int idx, float x, float y);
 extern "C" void cFEStateOptionsController_updateWidget(cFEStateOptionsController* self);
-extern char str_22control[];
-extern char str_1lb[];
-extern char str_2lb[];
-extern char str_3lb[];
-extern char str_4lb[];
-extern char str_kT_CMNOff[];
-extern char str_kT_CMNOn[];
-extern char str_kT_20PresetDefault[];
-extern char str_kT_OVRCMNPro[];
 
 /**
  * Creates the controller options screen ("22control") and fills its lists.
@@ -1921,32 +1842,32 @@ extern char str_kT_OVRCMNPro[];
 void cFEStateOptionsController::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_22control), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("22control"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
     mTimer[1] = 0;
     mTimer[0] = 0;
-    void* listBox = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_1lb));
+    void* listBox = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("1lb"));
     if (listBox != 0) {
-        cUIListBox_addEntryByStringID(listBox, GetHashValue32(str_kT_CMNOff), 0);
-        cUIListBox_addEntryByStringID(listBox, GetHashValue32(str_kT_CMNOn), 1);
+        cUIListBox_addEntryByStringID(listBox, GetHashValue32("kT_CMNOff"), 0);
+        cUIListBox_addEntryByStringID(listBox, GetHashValue32("kT_CMNOn"), 1);
     }
-    listBox = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_2lb));
+    listBox = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("2lb"));
     if (listBox != 0) {
-        cUIListBox_addEntryByStringID(listBox, GetHashValue32(str_kT_CMNOff), 0);
-        cUIListBox_addEntryByStringID(listBox, GetHashValue32(str_kT_CMNOn), 1);
+        cUIListBox_addEntryByStringID(listBox, GetHashValue32("kT_CMNOff"), 0);
+        cUIListBox_addEntryByStringID(listBox, GetHashValue32("kT_CMNOn"), 1);
     }
-    listBox = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_3lb));
+    listBox = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("3lb"));
     if (listBox != 0) {
-        cUIListBox_addEntryByStringID(listBox, GetHashValue32(str_kT_20PresetDefault), 0);
-        cUIListBox_addEntryByStringID(listBox, GetHashValue32(str_kT_OVRCMNPro), 1);
+        cUIListBox_addEntryByStringID(listBox, GetHashValue32("kT_20PresetDefault"), 0);
+        cUIListBox_addEntryByStringID(listBox, GetHashValue32("kT_OVRCMNPro"), 1);
     }
-    listBox = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_4lb));
+    listBox = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("4lb"));
     if (listBox != 0) {
-        cUIListBox_addEntryByStringID(listBox, GetHashValue32(str_kT_20PresetDefault), 0);
-        cUIListBox_addEntryByStringID(listBox, GetHashValue32(str_kT_OVRCMNPro), 1);
+        cUIListBox_addEntryByStringID(listBox, GetHashValue32("kT_20PresetDefault"), 0);
+        cUIListBox_addEntryByStringID(listBox, GetHashValue32("kT_OVRCMNPro"), 1);
     }
     float zero = 0.0f;
     vibratePad(0, zero, zero);
@@ -1986,7 +1907,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void cBENewPlayerInterface_defaultCtrl(void* self);
 extern "C" void cFEStateOptionsController_updateWidget(cFEStateOptionsController* self);
 extern "C" void cFEStateOptionsController_vibratePad(cFEStateOptionsController* self, int idx, float x, float y);
-extern char str_111resetopts[];
 extern int cFEStateOptions_controllerChangedFlag;
 
 static inline int Is_0018C910(int id, char* s) { return id == GetHashValue32(s); }
@@ -2042,7 +1962,7 @@ void cFEStateOptionsController::onPopupEvent(cUIState* obj, unsigned int msg)
         break;
     }
     case cUIState::kONPOPUPDESTROY:
-        if (Is_0018C910(obj->mHashName, str_111resetopts)) {
+        if (Is_0018C910(obj->mHashName, "111resetopts")) {
             if (obj->getData(2) != 0) {
                 cBENewPlayerInterface_defaultCtrl(pi);
                 updateWidget();
@@ -2072,12 +1992,7 @@ extern "C" void cBENewPlayerInterface_setControllerMapping(void* self, int index
 extern "C" int cBENewPlayerInterface_getUseDualShock(void* iface, int a1);
 extern "C" void cFEStateOptionsController_displayPadConfig(cFEStateOptionsController* self, int on);
 extern "C" void cFEStateOptionsController_vibratePad(cFEStateOptionsController* self, int idx, float x, float y);
-extern char str_cFEPopupOptionReset[];
 extern void* cFEPopupOptionReset_vtbl[];
-extern char str_1lb[];
-extern char str_2lb[];
-extern char str_3lb[];
-extern char str_4lb[];
 extern int cFEStateOptions_controllerChangedFlag;
 
 
@@ -2111,12 +2026,12 @@ void cFEStateOptionsController::onWidgetEvent(cUIThing* widget, unsigned int eve
     switch (event) {
     case cUIState::kONOPTION: {
 #if RETAIL_VTABLES
-        char* resetPopup = (char*)operator new(76, str_cFEPopupOptionReset, 0x100, 0);
+        char* resetPopup = (char*)operator new(76, "cFEPopupOptionReset", 0x100, 0);
         cUIState_cUIState1(resetPopup, mpEngine, ((char*)this));
         *(void***)(resetPopup + 8) = cFEPopupOptionReset_vtbl;
         *(char*)(resetPopup + 0x48) = 0;
 #else
-        cFEPopupOptionReset* resetPopup = new (str_cFEPopupOptionReset, 0x100, 0) cFEPopupOptionReset(mpEngine, this);
+        cFEPopupOptionReset* resetPopup = new ("cFEPopupOptionReset", 0x100, 0) cFEPopupOptionReset(mpEngine, this);
 #endif /* RETAIL_VTABLES */
         cUIStateStack_pushPopup(&mpEngine->mStateStack, resetPopup);
         break;
@@ -2131,7 +2046,7 @@ void cFEStateOptionsController::onWidgetEvent(cUIThing* widget, unsigned int eve
         break;
     }
     case cUIState::kONCHANGE:
-        if (Is_0018CA10(widget->mHashName, str_1lb)) {
+        if (Is_0018CA10(widget->mHashName, "1lb")) {
             cBENewPlayerInterface_setUseDualShock(iface, 0, cUIListBox_getCurrentEntryData(((char*)widget)) != 0);
             if (cBENewPlayerInterface_getUseDualShock(iface, 0)) {
                 vibratePad(0, 10.0f, 10.0f);
@@ -2140,7 +2055,7 @@ void cFEStateOptionsController::onWidgetEvent(cUIThing* widget, unsigned int eve
             } else {
                 vibratePad(0, 0.0f, 0.0f);
             }
-        } else if (Is_0018CA10(widget->mHashName, str_2lb)) {
+        } else if (Is_0018CA10(widget->mHashName, "2lb")) {
             cBENewPlayerInterface_setUseDualShock(iface, 1, cUIListBox_getCurrentEntryData(((char*)widget)) != 0);
             if (cBENewPlayerInterface_getUseDualShock(iface, 1)) {
                 vibratePad(1, 10.0f, 10.0f);
@@ -2149,10 +2064,10 @@ void cFEStateOptionsController::onWidgetEvent(cUIThing* widget, unsigned int eve
             } else {
                 vibratePad(1, 0.0f, 0.0f);
             }
-        } else if (Is_0018CA10(widget->mHashName, str_3lb)) {
+        } else if (Is_0018CA10(widget->mHashName, "3lb")) {
             cBENewPlayerInterface_setControllerMapping(iface, 0, cUIListBox_getCurrentEntryData(((char*)widget)));
             displayPadConfig(cUIListBox_getCurrentEntryData(((char*)widget)) == 0);
-        } else if (Is_0018CA10(widget->mHashName, str_4lb)) {
+        } else if (Is_0018CA10(widget->mHashName, "4lb")) {
             cBENewPlayerInterface_setControllerMapping(iface, 1, cUIListBox_getCurrentEntryData(((char*)widget)));
             displayPadConfig(cUIListBox_getCurrentEntryData(((char*)widget)) == 0);
         }
@@ -2241,10 +2156,6 @@ extern "C" int cBENewPlayerInterface_getControllerMapping(void* iface, int a1);
 extern "C" int cUIListBox_getEntryByData(void* self, int key, unsigned char* out);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
 extern "C" void cFEStateOptionsController_displayPadConfig(cFEStateOptionsController* self, int on);
-extern char str_1lb[];
-extern char str_2lb[];
-extern char str_3lb[];
-extern char str_4lb[];
 
 /**
  * Sets the controller options lists from the current player settings.
@@ -2261,23 +2172,23 @@ void cFEStateOptionsController::updateWidget()
 {
     void* np = cBE_getInterface_Fv(cBE_getBE(), 1);
     unsigned char vals[4];
-    void* listBox = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_1lb));
+    void* listBox = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("1lb"));
     if (listBox != 0) {
         cUIListBox_getEntryByData(listBox, cBENewPlayerInterface_getUseDualShock(np, 0), &vals[0]);
         cUIListBox_setCurrentEntryByIndex(listBox, vals[0]);
     }
-    listBox = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_2lb));
+    listBox = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("2lb"));
     if (listBox != 0) {
         cUIListBox_getEntryByData(listBox, cBENewPlayerInterface_getUseDualShock(np, 1), &vals[1]);
         cUIListBox_setCurrentEntryByIndex(listBox, vals[1]);
     }
-    listBox = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_3lb));
+    listBox = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("3lb"));
     if (listBox != 0) {
         cUIListBox_getEntryByData(listBox, cBENewPlayerInterface_getControllerMapping(np, 0), &vals[2]);
         cUIListBox_setCurrentEntryByIndex(listBox, vals[2]);
         displayPadConfig(cBENewPlayerInterface_getControllerMapping(np, 0) == 0);
     }
-    listBox = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_4lb));
+    listBox = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("4lb"));
     if (listBox != 0) {
         cUIListBox_getEntryByData(listBox, cBENewPlayerInterface_getControllerMapping(np, 1), &vals[3]);
         cUIListBox_setCurrentEntryByIndex(listBox, vals[3]);
@@ -2292,8 +2203,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char* cFEStateOptionsController_defaultPadPicName;
 extern char* cFEStateOptionsController_proPadPicName;
-extern char str_default_text[];
-extern char str_pro_text[];
 
 /**
  * Shows the default or the pro button-layout picture and caption on the controller options screen.
@@ -2314,11 +2223,11 @@ void cFEStateOptionsController::displayPadConfig(int on)
     if (proPicture != 0) {
         proPicture->setVisible(on ^ 1);
     }
-    cUIThing* defaultText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_default_text));
+    cUIThing* defaultText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("default text"));
     if (defaultText != 0) {
         defaultText->setVisible(on);
     }
-    cUIThing* proText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_pro_text));
+    cUIThing* proText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("pro text"));
     if (proText != 0) {
         proText->setVisible(on ^ 1);
     }
@@ -2427,7 +2336,6 @@ cFEStateOptionsSaveLoad::cFEStateOptionsSaveLoad(cUIEngine* engine) : cFEState(e
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsSaveLoad_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_25saveload[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
@@ -2437,7 +2345,7 @@ extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag)
 void cFEStateOptionsSaveLoad::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_25saveload), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("25saveload"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -2449,12 +2357,6 @@ void cFEStateOptionsSaveLoad::onCreateScreen()
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsSaveLoad_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_1saveoptions[];
-extern char str_2loadoptions[];
-extern char str_3loadreplay[];
-extern char str_4new_game[];
-extern char str_3[];
-extern char str_2[];
 
 static inline int IsHash_D2E8(int id, char* s) { return id == GetHashValue32(s); }
 
@@ -2468,17 +2370,17 @@ static inline int IsHash_D2E8(int id, char* s) { return id == GetHashValue32(s);
  */
 void cFEStateOptionsSaveLoad::onWidgetCreate(cUIThing* widget)
 {
-    if (IsHash_D2E8(widget->mHashName, str_1saveoptions)) {
+    if (IsHash_D2E8(widget->mHashName, "1saveoptions")) {
         widget->mMiscData = 0;
-    } else if (IsHash_D2E8(widget->mHashName, str_2loadoptions)) {
+    } else if (IsHash_D2E8(widget->mHashName, "2loadoptions")) {
         widget->mMiscData = 2;
-    } else if (IsHash_D2E8(widget->mHashName, str_3loadreplay)) {
+    } else if (IsHash_D2E8(widget->mHashName, "3loadreplay")) {
         widget->mMiscData = 1;
-    } else if (IsHash_D2E8(widget->mHashName, str_4new_game)) {
+    } else if (IsHash_D2E8(widget->mHashName, "4new game")) {
         widget->mMiscData = 3;
-    } else if (IsHash_D2E8(widget->mHashName, str_3)) {
+    } else if (IsHash_D2E8(widget->mHashName, "3")) {
         widget->mMiscData = 0x300;
-    } else if (IsHash_D2E8(widget->mHashName, str_2)) {
+    } else if (IsHash_D2E8(widget->mHashName, "2")) {
         widget->mMiscData = 0x200;
     }
 }
@@ -2491,8 +2393,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void DisableTextWidget(void* obj);
 extern int gInLodge;
-extern char str_3loadreplay[];
-extern char str_4new_game[];
 
 /**
  * Applies DisableTextWidget to the load-replay and new-game entries while gInLodge is set.
@@ -2502,11 +2402,11 @@ extern char str_4new_game[];
 void cFEStateOptionsSaveLoad::onPreRender2D()
 {
     if (gInLodge != 0) {
-        void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_3loadreplay));
+        void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("3loadreplay"));
         if (obj != 0) {
             DisableTextWidget(obj);
         }
-        obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_4new_game));
+        obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("4new game"));
         if (obj != 0) {
             DisableTextWidget(obj);
         }
@@ -2553,8 +2453,6 @@ extern "C" void cBE_newProfile(void* self, int c);
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
 struct cUIScreen;
 int cUIScreen_getFrameByLabel(cUIScreen* self, int label) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
-extern char str_empty_d[];
-extern char str_TransitionOut[];
 
 
 
@@ -2592,7 +2490,7 @@ void cFEStateOptionsSaveLoad::onPopupEvent(cUIState* widget, unsigned int event)
             sel = 0;
         }
         cBEInterface* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
-        cBENewPlayerInterface_setPlayerName(iface, sel, str_empty_d);
+        cBENewPlayerInterface_setPlayerName(iface, sel, "");
         iface->submit();
         cBE_newProfile(cBE_getBE(), sel);
         cFERider* feRider = cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, 0);
@@ -2606,7 +2504,7 @@ void cFEStateOptionsSaveLoad::onPopupEvent(cUIState* widget, unsigned int event)
         if (x != 0) {
             cUIStateStack_push(&mpEngine->mStateStack, x);
         }
-        int frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_TransitionOut));
+        int frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32("TransitionOut"));
         if (frame != cUIScreen::kNoFrame) {
             cUIScreen_playFrame(mpScreen, frame, 1);
         }
@@ -2624,8 +2522,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 extern "C" void cUIStateStack_push(void* list, void* item);
 extern "C" void* cFEPopupConfirm_cFEPopupConfirm(void* self, void* engine, void* owner, unsigned short* text, int a4, int a5, int a6, int a7, int a8);
-extern char str_kT_HELPCreateNewFilePrompt[];
-extern char str_cFEPopupConfirm[];
 
 
 
@@ -2656,11 +2552,11 @@ void cFEStateOptionsSaveLoad::onWidgetEvent(cUIThing* widget, unsigned int event
             cFELocale* mgr = SSXApp->FELocale;
 #if RETAIL_VTABLES
             sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, mgr);
-            unsigned short* text = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32(str_kT_HELPCreateNewFilePrompt));
+            unsigned short* text = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32("kT_HELPCreateNewFilePrompt"));
 #else
-            unsigned short* text = mgr->getStringByHash(GetHashValue32(str_kT_HELPCreateNewFilePrompt));
+            unsigned short* text = mgr->getStringByHash(GetHashValue32("kT_HELPCreateNewFilePrompt"));
 #endif /* RETAIL_VTABLES */
-            char* mem = (char*)operator new(3068, str_cFEPopupConfirm, 0x100, 0);
+            char* mem = (char*)operator new(3068, "cFEPopupConfirm", 0x100, 0);
 #if RETAIL_VTABLES
             cFEPopupConfirm* confirmPopup = (cFEPopupConfirm*)cFEPopupConfirm_cFEPopupConfirm(
                 mem, mpEngine, ((char*)this), text, 0, 0, 0, 0, 0);
@@ -2738,24 +2634,7 @@ extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag)
 struct cUIText;
 extern "C" void cUIText_setUnicodeString(void* text, unsigned short* str);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_120MCselect[];
-extern char str_btext3[];
-extern char str_btext3a[];
-extern char str_kT_TITLELoadReplay[];
-extern char str_helprelay_ps2[];
-extern char str_ps2sq[];
-extern char str_btext5[];
-extern char str_kT_TITLESaveOptions[];
-extern char str_helpsave_ps2[];
-extern char str_kT_TITLELoadOptions[];
-extern char str_helpload_ps2[];
-extern char str_title_Save_Load[];
-extern char str_1percentage[];
-extern char str_Memory_card_text[];
-extern char str_kT_MEMEmpty[];
 extern char str_pct_dmemory_card[];
-extern char str_pct_d_b[];
-extern char str_empty_d[];
 
 extern tARGB gStaticColour;
 
@@ -2793,47 +2672,47 @@ static inline unsigned short* getString_DD60(char* name)
 void cFEStateOptionsDeviceSelect::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_120MCselect), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("120MCselect"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen == 0) {
         return;
     }
     cUIScreen_playFrame(screen, 0, 0);
     cUIText* uiObj;
-    uiObj = getObj_DD60(this, str_btext3);
+    uiObj = getObj_DD60(this, "btext3");
     uiObj->setVisible(0);
-    uiObj = getObj_DD60(this, str_btext3a);
+    uiObj = getObj_DD60(this, "btext3a");
     uiObj->setVisible(0);
     unsigned short* title;
     if (mType == cFEMemCard::kTYPE_REPLAY) {
-        title = getString_DD60(str_kT_TITLELoadReplay);
-        uiObj = getObj_DD60(this, str_btext3a);
+        title = getString_DD60("kT_TITLELoadReplay");
+        uiObj = getObj_DD60(this, "btext3a");
         uiObj->setVisible(1);
-        uiObj = getObj_DD60(this, str_helprelay_ps2);
-        getObj_DD60(this, str_ps2sq)->setVisible(0);
+        uiObj = getObj_DD60(this, "helprelay ps2");
+        getObj_DD60(this, "ps2sq")->setVisible(0);
         uiObj->setVisible(1);
-        uiObj = getObj_DD60(this, str_btext5);
+        uiObj = getObj_DD60(this, "btext5");
         uiObj->setVisible(0);
     } else if (mIsSaveScreen != 0) {
-        title = getString_DD60(str_kT_TITLESaveOptions);
-        uiObj = getObj_DD60(this, str_btext3);
+        title = getString_DD60("kT_TITLESaveOptions");
+        uiObj = getObj_DD60(this, "btext3");
         uiObj->setVisible(1);
-        uiObj = getObj_DD60(this, str_helpsave_ps2);
+        uiObj = getObj_DD60(this, "helpsave ps2");
         uiObj->setVisible(1);
     } else {
-        title = getString_DD60(str_kT_TITLELoadOptions);
-        uiObj = getObj_DD60(this, str_btext3a);
+        title = getString_DD60("kT_TITLELoadOptions");
+        uiObj = getObj_DD60(this, "btext3a");
         uiObj->setVisible(1);
-        uiObj = getObj_DD60(this, str_helpload_ps2);
-        getObj_DD60(this, str_ps2sq)->setVisible(0);
+        uiObj = getObj_DD60(this, "helpload ps2");
+        getObj_DD60(this, "ps2sq")->setVisible(0);
         uiObj->setVisible(1);
-        uiObj = getObj_DD60(this, str_btext5);
+        uiObj = getObj_DD60(this, "btext5");
         uiObj->setVisible(0);
     }
-    cUIText_setUnicodeString(getObj_DD60(this, str_title_Save_Load), title);
-    (getObj_DD60(this, str_1percentage))->setAsciiString(str_empty_d);
-    (getObj_DD60(this, str_Memory_card_text))->setAsciiString(str_empty_d);
-    unsigned short* slot = getString_DD60(str_kT_MEMEmpty);
+    cUIText_setUnicodeString(getObj_DD60(this, "title_Save Load"), title);
+    (getObj_DD60(this, "1percentage"))->setAsciiString("");
+    (getObj_DD60(this, "Memory card text"))->setAsciiString("");
+    unsigned short* slot = getString_DD60("kT_MEMEmpty");
     char buf[32];
     for (int i = 1; i < 5; i++) {
         sprintf(buf, str_pct_dmemory_card, i);
@@ -2845,7 +2724,7 @@ void cFEStateOptionsDeviceSelect::onCreateScreen()
         if (mType != cFEMemCard::kTYPE_REPLAY && i >= 2) {
             uiObj->setStatic(1);
             uiObj->setVisible(0);
-            sprintf(buf, str_pct_d_b, i);
+            sprintf(buf, "%d", i);
             uiObj = getObj_DD60(this, buf);
             uiObj->setVisible(0);
             uiObj->setAsciiString(buf);
@@ -3012,11 +2891,6 @@ INCLUDE_ASM("fe/festateoptions", cFEStateOptionsDeviceSelect_hideActionButtons);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char str_ps2x[];
-extern char str_btext3[];
-extern char str_btext3a[];
-extern char str_btext5[];
-extern char str_ps2sq[];
 
 /**
  * Shows or hides the device select screen's action buttons.
@@ -3033,13 +2907,13 @@ void cFEStateOptionsDeviceSelect::hideActionButtons(bool on)
     if (mIsHidden == on)
         return;
     int off = on ^ 1;
-    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ps2x))->setVisible(off);
+    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ps2x"))->setVisible(off);
     if (mIsSaveScreen != 0) {
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext3))->setVisible(off);
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext5))->setVisible(off);
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ps2sq))->setVisible(off);
+        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("btext3"))->setVisible(off);
+        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("btext5"))->setVisible(off);
+        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ps2sq"))->setVisible(off);
     } else {
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext3a))->setVisible(off);
+        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("btext3a"))->setVisible(off);
     }
     mIsHidden = on;
 }
@@ -3050,8 +2924,6 @@ INCLUDE_ASM("fe/festateoptions", cFEStateOptionsDeviceSelect_hideDeleteButton);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char str_btext5[];
-extern char str_ps2sq[];
 /**
  * Shows or hides the device select screen's delete button.
  *
@@ -3064,8 +2936,8 @@ void cFEStateOptionsDeviceSelect::hideDeleteButton(bool on)
 {
     if (mIsSaveScreen != 0) {
         int off = !on;
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext5))->setVisible(off);
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ps2sq))->setVisible(off);
+        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("btext5"))->setVisible(off);
+        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ps2sq"))->setVisible(off);
     }
     mDeleteButtonActive = !on;
 }
@@ -3076,9 +2948,6 @@ INCLUDE_ASM("fe/festateoptions", cFEStateOptionsDeviceSelect_hideMainButton);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char str_btext3[];
-extern char str_btext3a[];
-extern char str_ps2x[];
 
 /**
  * Shows or hides the device select screen's main (accept) button.
@@ -3093,15 +2962,15 @@ extern char str_ps2x[];
  */
 void cFEStateOptionsDeviceSelect::hideMainButton(bool loadBlocked, bool saveBlocked)
 {
-    cUIThing* xButton = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ps2x));
+    cUIThing* xButton = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ps2x"));
     if (mIsSaveScreen != 0) {
         int showButton = !saveBlocked;
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext3))->setVisible(showButton);
+        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("btext3"))->setVisible(showButton);
         mMainButtonActive = showButton;
         xButton->setVisible(showButton);
     } else {
         int showButton = !loadBlocked;
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext3a))->setVisible(showButton);
+        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("btext3a"))->setVisible(showButton);
         mMainButtonActive = showButton;
         xButton->setVisible(showButton);
     }
@@ -3158,11 +3027,7 @@ extern "C" void cUIText_setUnicodeString(void* text, unsigned short* str);
 extern "C" void cFEMemCard_callbackDisplayNoCards();
 extern "C" int cFEMemCard_checkNextAvailableDevice(void* self, void* app, int dev, int a3);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_1percentage[];
-extern char str_Memory_card_text[];
 extern char str_pct_dmemory_card[];
-extern char str_arrow_left[];
-extern char str_arrow_right[];
 
 // Virtual calls on the manager's memory card (cMCOverlayManager::mpMemCard, a cMemCard), slot n: 14 GetTitleString,
 // 54 IsActionable, 55 IsFormatted, 66 IsFileSlotDisabled, 67 HasFileName. Written as real cMemCard calls, each one
@@ -3224,10 +3089,10 @@ void cFEStateOptionsDeviceSelect::displayStatus()
         int bIsNewSet;
         setMenuHighlight();
         cMCOverlayManager_GetDeviceDisplayString(pMC, pMC->mSelectedDevice, ustrDisplay, 800);
-        cUIText_setUnicodeStringWrap(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Memory_card_text)),
+        cUIText_setUnicodeStringWrap(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Memory card text")),
                 ustrDisplay);
         mLastSelectedDevice = pMC->mSelectedDevice;
-        pText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_1percentage));
+        pText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("1percentage"));
         pText->setVisible(0);
         bIsNewSet = 0;
         for (int i = 1; i < 5 && (mType == cFEMemCard::kTYPE_REPLAY || i < 2); i++) {
@@ -3263,14 +3128,14 @@ void cFEStateOptionsDeviceSelect::displayStatus()
             }
         }
         if (cFEMemCard_checkNextAvailableDevice(this, pMC, pMC->mSelectedDevice, 1) == cFEMemCard::kNoNextDevice) {
-            ((cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_arrow_left)))->setVisible(0);
+            ((cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("arrow left")))->setVisible(0);
         } else {
-            ((cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_arrow_left)))->setVisible(1);
+            ((cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("arrow left")))->setVisible(1);
         }
         if (cFEMemCard_checkNextAvailableDevice(this, pMC, pMC->mSelectedDevice, 0) == cFEMemCard::kNoNextDevice) {
-            ((cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_arrow_right)))->setVisible(0);
+            ((cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("arrow right")))->setVisible(0);
         } else {
-            ((cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_arrow_right)))->setVisible(1);
+            ((cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("arrow right")))->setVisible(1);
         }
     }
     if (mScreenStatus != cFEMemCard::kDISPLAY_ON) {

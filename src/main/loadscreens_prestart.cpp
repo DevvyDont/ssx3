@@ -32,7 +32,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 extern "C" int cPadCache_numButtons(cPadCache* pads, int port);
 extern "C" float* cPadCache_buttonValues(cPadCache* pads, int port);
 extern cPadCache* PadCache;
-extern char str_InitLoadScreen[];
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 
@@ -57,7 +56,7 @@ void cPreStartScreen::update()
         *fade = 1.0f;
     }
     if (SSXApp->LoadingModule == 0) {
-        cInitLoadScreen* loadScreen = new (str_InitLoadScreen, 0x100, 0) cInitLoadScreen;
+        cInitLoadScreen* loadScreen = new ("InitLoadScreen", 0x100, 0) cInitLoadScreen;
         cAppMan* app = SSXApp;
         nextscreen = loadScreen;
         app->setNextModule(loadScreen);
@@ -146,8 +145,6 @@ void cInitLoadScreen::load()
 //100%
 INCLUDE_ASM("main/loadscreens_prestart", cInitLoadScreen_update);
 #ifdef SKIP_ASM
-extern char str_StartScreen[];
-
 /**
  * Updates the initial load screen: animates and fades the load indicator, then queues the start screen.
  *
@@ -174,7 +171,7 @@ void cInitLoadScreen::update()
         }
     }
     if (SSXApp->LoadingModule == 0) {
-        SSXApp->setNextModule(new (str_StartScreen, 0x100, 0)
+        SSXApp->setNextModule(new ("StartScreen", 0x100, 0)
             cStartScreen(progressive ? cStartScreen::eStartScreen_Progressive : cStartScreen::eStartScreen_Legal));
     }
 }
@@ -406,7 +403,6 @@ INCLUDE_ASM("main/loadscreens_prestart", cPreGameLoadScreen_update);
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cAppMan;
 void cAppMan_setNextModule(cAppMan* self, unsigned int module) __asm__("cAppMan_setNextModule__FP7cAppManUi");
-extern char str_cGameLoadScreen[];
 
 /**
  * Updates the pre-game load screen: animates and fades the load indicator, then queues the game load screen.
@@ -440,7 +436,7 @@ void cPreGameLoadScreen::update()
     if (SSXApp->LoadingModule == 0) {
         // ORIGINAL-PTR: the retail symbol cAppMan_setNextModule__FP7cAppManUi mangles the module parameter as unsigned
         // int, so the original held the new module as that integer too
-        endingThenModule = (unsigned int)new (str_cGameLoadScreen, 0x100, 0) cGameLoadScreen;
+        endingThenModule = (unsigned int)new ("cGameLoadScreen", 0x100, 0) cGameLoadScreen;
         cAppMan_setNextModule((cAppMan*)SSXApp, endingThenModule);
     }
 }
@@ -451,7 +447,6 @@ INCLUDE_ASM("main/loadscreens_prestart", cPreFELoadScreen_update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 void cAppMan_setNextModule(cAppMan* self, unsigned int module) __asm__("cAppMan_setNextModule__FP7cAppManUi");
-extern char str_FELoad[];
 
 /**
  * Updates the pre-front-end load screen: animates and fades the load indicator and queues the front-end load.
@@ -483,7 +478,7 @@ void cPreFELoadScreen::update()
     if (SSXApp->LoadingModule == 0) {
         // ORIGINAL-PTR: the retail symbol cAppMan_setNextModule__FP7cAppManUi mangles the module parameter as unsigned
         // int, so the original held the new module as that integer too
-        endingThenModule = (unsigned int)new (str_FELoad, 0x100, 0) cFELoadScreen;
+        endingThenModule = (unsigned int)new ("FELoad", 0x100, 0) cFELoadScreen;
         cAppMan_setNextModule((cAppMan*)SSXApp, endingThenModule);
     }
 }
@@ -518,11 +513,6 @@ extern "C" int cUIEngine_loadFile(void* ui, const char* name);
 extern "C" void* cFEStateMemCard_cFEStateMemCard1(void* p, void* ui);
 extern "C" void* cUIState_cUIState(void* self, void* engine);
 extern "C" void cUIStateStack_push(void* list, void* item);
-extern char str_UIEngine_b[];
-extern char str_data_ui_su[];
-extern char str_GLUIInput[];
-extern char str_cFEStateMemCard[];
-extern char str_cFEStateProgressive[];
 extern void* cFEInput_vtbl[];
 extern void* cFEStateProgressive_vtbl[];
 
@@ -540,12 +530,12 @@ extern void* cFEStateProgressive_vtbl[];
 void cStartScreen::load()
 {
     GrMan->InitTextures(0x100);
-    cUIEngine* ui = new (str_UIEngine_b, 0x100, 0) cUIEngine;
+    cUIEngine* ui = new ("UIEngine", 0x100, 0) cUIEngine;
     mpUI = ui;
-    cUIEngine_loadFile(ui, str_data_ui_su);
+    cUIEngine_loadFile(ui, "data/ui/su");
     mpUI->mpLocaleInterface = SSXApp->FELocale;
 #if RETAIL_VTABLES
-    cFEInput* input = (cFEInput*)operator new(0x1C, str_GLUIInput, 0x100, 0);
+    cFEInput* input = (cFEInput*)operator new(0x1C, "GLUIInput", 0x100, 0);
     input->mPadNum = 0;
     VPTR_OF(cUIInput, input) = cFEInput_vtbl;
     input->mpInput = 0;
@@ -553,25 +543,25 @@ void cStartScreen::load()
     input->miVKey = 0;
     input->miAsciiKey = 0;
 #else
-    cFEInput* input = new (str_GLUIInput, 0x100, 0) cFEInput;
+    cFEInput* input = new ("GLUIInput", 0x100, 0) cFEInput;
 #endif /* RETAIL_VTABLES */
     mpUI->mpInput = input;
     mpUI->mpFontInterface = SSXApp->Fonts;
     int mode = meStartScreen_type;
     if (mode == eStartScreen_Legal) {
 #if RETAIL_VTABLES
-        void* item = cFEStateMemCard_cFEStateMemCard1(operator new(584, str_cFEStateMemCard, 0, 0), mpUI);
+        void* item = cFEStateMemCard_cFEStateMemCard1(operator new(584, "cFEStateMemCard", 0, 0), mpUI);
 #else
-        void* item = new (str_cFEStateMemCard, 0, 0) cFEStateMemCard(mpUI);
+        void* item = new ("cFEStateMemCard", 0, 0) cFEStateMemCard(mpUI);
 #endif /* RETAIL_VTABLES */
         cUIStateStack_push(&mpUI->mStateStack, item);
     } else if (mode == eStartScreen_Progressive) {
 #if RETAIL_VTABLES
-        cUIState* progressiveState = (cUIState*)operator new(72, str_cFEStateProgressive, 0, 0);
+        cUIState* progressiveState = (cUIState*)operator new(72, "cFEStateProgressive", 0, 0);
         cUIState_cUIState(progressiveState, mpUI);
         VPTR_OF(cListNode, progressiveState) = cFEStateProgressive_vtbl;
 #else
-        cUIState* progressiveState = new (str_cFEStateProgressive, 0, 0) cFEStateProgressive(mpUI);
+        cUIState* progressiveState = new ("cFEStateProgressive", 0, 0) cFEStateProgressive(mpUI);
 #endif /* RETAIL_VTABLES */
         cUIStateStack_push(&mpUI->mStateStack, progressiveState);
     }
@@ -710,12 +700,6 @@ extern "C" void cUIStateStack_push(void* list, void* item);
 extern "C" void cGameLoadScreen_loadTexture_2E20(void* self, int a1) __asm__("cGameLoadScreen_loadTexture");
 extern int gInLodge;
 extern int cFECustom_careerStartFlag;
-extern char str_UIEngine_b[];
-extern char str_data_ui_gl[];
-extern char str_GLUIInput[];
-extern char str_cGameLoadStateOutLodge[];
-extern char str_cGameLoadStateConquer[];
-extern char str_cGameLoadState[];
 extern void* cFEInput_vtbl[];
 extern char cGameLoadStateOutLodge_vtbl[];
 extern char cGameLoadStateConquer_vtbl[];
@@ -784,13 +768,13 @@ void cGameLoadScreen::load()
     cPS2GraphicsMan* w = GrMan;
     w->InitTextures(0x100);
     cBE_getInterface_Fv(cBE_getBE(), 0);
-    cUIEngine* ui = new (str_UIEngine_b, 0x100, 0) cUIEngine;
+    cUIEngine* ui = new ("UIEngine", 0x100, 0) cUIEngine;
     mpUI = ui;
-    cUIEngine_loadFile(ui, str_data_ui_gl);
+    cUIEngine_loadFile(ui, "data/ui/gl");
     mpUI->mpFontInterface = SSXApp->Fonts;
     mpUI->mpLocaleInterface = (cUILocaleInterface*)SSXApp->FELocale;
 #if RETAIL_VTABLES
-    sNode_2E20* n = (sNode_2E20*)operator new(0x1C, str_GLUIInput, 0x100, 0);
+    sNode_2E20* n = (sNode_2E20*)operator new(0x1C, "GLUIInput", 0x100, 0);
     n->mPadNum = 0;
     n->vtbl = cFEInput_vtbl;
     n->mpInput = 0;
@@ -799,7 +783,7 @@ void cGameLoadScreen::load()
     n->miAsciiKey = 0;
     mpUI->mpInput = (cUIInput*)n;
 #else
-    mpUI->mpInput = new (str_GLUIInput, 0x100, 0) cFEInput;
+    mpUI->mpInput = new ("GLUIInput", 0x100, 0) cFEInput;
 #endif /* RETAIL_VTABLES */
 #if RETAIL_VTABLES
     void* item;
@@ -813,7 +797,7 @@ void cGameLoadScreen::load()
             goto other;
     }
 makeA:
-    item = new (str_cGameLoadStateOutLodge, 0, 0) cLoadItemA_2E20(mpUI);
+    item = new ("cGameLoadStateOutLodge", 0, 0) cLoadItemA_2E20(mpUI);
     goto done;
 other:
     {
@@ -825,9 +809,9 @@ other:
                 x = raceDB->cGameMode != kGAMEMODE_PNTSCHALLENGE;
         }
         if (x) {
-            item = new (str_cGameLoadStateConquer, 0, 0) cLoadItemB_2E20(mpUI);
+            item = new ("cGameLoadStateConquer", 0, 0) cLoadItemB_2E20(mpUI);
         } else {
-            cLoadItemC_2E20* loadState = new (str_cGameLoadState, 0, 0) cLoadItemC_2E20(mpUI);
+            cLoadItemC_2E20* loadState = new ("cGameLoadState", 0, 0) cLoadItemC_2E20(mpUI);
             item = loadState;
             loadState->owner = ((void*)this);
             cGameLoadScreen_loadTexture_2E20(this, 0);
@@ -840,13 +824,13 @@ done:
     bool challenge = raceDB->cGameMode == kGAMEMODE_TIMECHALLENGE || raceDB->cGameMode == kGAMEMODE_PNTSCHALLENGE;
     cUIState* item;
     if (gInLodge != 0 || (careerPath && challenge)) {
-        item = new (str_cGameLoadStateOutLodge, 0, 0) cGameLoadStateOutLodge(mpUI);
+        item = new ("cGameLoadStateOutLodge", 0, 0) cGameLoadStateOutLodge(mpUI);
         gInLodge = 0;
     } else if (careerPath) {
-        item = new (str_cGameLoadStateConquer, 0, 0) cGameLoadStateConquer(mpUI);
+        item = new ("cGameLoadStateConquer", 0, 0) cGameLoadStateConquer(mpUI);
         cFECustom_careerStartFlag = 0;
     } else {
-        cGameLoadState* loadState = new (str_cGameLoadState, 0, 0) cGameLoadState(mpUI);
+        cGameLoadState* loadState = new ("cGameLoadState", 0, 0) cGameLoadState(mpUI);
         loadState->mpParentModule = this;
         item = loadState;
         cGameLoadScreen_loadTexture_2E20(this, 0);
@@ -868,12 +852,6 @@ void cMemMan_free(void*);
 extern "C" int cBENewRaceInterface_getLocationID(void* self);
 extern "C" char* FILE_loadpackz(const char* name, int flags);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_data_ui_charpic_big[];
-extern char str_pct_spct_s_ssh[];
-extern char str_CharaPics[];
-extern char str_data_ui_courspic_big[];
-extern char str_coursePics[];
-extern char str_pct_s_ssh[];
 extern char* cFELoadScreen_riderNameTable[];
 extern char* str_at_plus_J[];
 extern int cFELoadScreen_smallFlatSuffix;
@@ -903,24 +881,25 @@ void cGameLoadScreen::loadTexture()
     void* plr = cBE_getInterface_Fv(cBE_getBE(), 1);
     void* fe = cBE_getInterface_Fv(cBE_getBE(), 0);
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
-        cBigFile bf(str_data_ui_charpic_big, 0x100);
+        cBigFile bf("data/ui/charpic.big", 0x100);
         int* slot = (int*)(&mTexID[0]);
         for (int i = 0; i < 2; i++) {
-            sprintf(name, str_pct_spct_s_ssh, cFELoadScreen_riderNameTable[cBENewPlayerInterface_getPlayerCharID(plr, i != 0)], cFELoadScreen_smallFlatSuffix);
+            sprintf(name, "|%s%s.ssh", cFELoadScreen_riderNameTable[cBENewPlayerInterface_getPlayerCharID(plr, i != 0)],
+                    cFELoadScreen_smallFlatSuffix);
             char* data = FILE_loadpackz(name, 0x3000100);
-            *slot = loadTex_3048(data, str_CharaPics);
+            *slot = loadTex_3048(data, "CharaPics");
             if (data != 0)
                 cMemMan_free(data);
             slot++;
         }
     } else {
-        cBigFile bf(str_data_ui_courspic_big, 0x100);
+        cBigFile bf("data/ui/courspic.big", 0x100);
         signed char n = cBENewRaceInterface_getLocationID(fe);
         if (n > 16)
             n = 0;
-        sprintf(name, str_pct_s_ssh, str_at_plus_J[n]);
+        sprintf(name, "|%s.ssh", str_at_plus_J[n]);
         char* data = FILE_loadpackz(name, 0x3000100);
-        mTexID[0] = loadTex_3048(data, str_coursePics);
+        mTexID[0] = loadTex_3048(data, "coursePics");
         if (data != 0)
             cMemMan_free(data);
     }

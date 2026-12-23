@@ -12,7 +12,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cBEOptionInterface_revert(cBEOptionInterface* self);
-extern const char str_BEOptionInt[];
 extern void* cBEOptionInterface_vtbl[16];
 
 
@@ -31,10 +30,10 @@ void* cBEOptionInterface_getThis()
 {
     if (cBEOptionInterface_instance == 0) {
 #if RETAIL_VTABLES
-        cBEOptionInterface* mem = (cBEOptionInterface*)cMemMan_alloc(0x10, str_BEOptionInt, 0, 0);
+        cBEOptionInterface* mem = (cBEOptionInterface*)cMemMan_alloc(0x10, "BEOptionInt", 0, 0);
         (*(void**)&VPTR_OF(cBEInterface, mem)) = cBEOptionInterface_vtbl;
 #else
-        cBEOptionInterface* mem = new (str_BEOptionInt, 0, 0) cBEOptionInterface;
+        cBEOptionInterface* mem = new ("BEOptionInt", 0, 0) cBEOptionInterface;
 #endif /* RETAIL_VTABLES */
         cBEOptionInterface_instance = (cBEOptionInterface*)(mem);
         mem->bIsActive = 0;
@@ -194,7 +193,6 @@ void cBEOptionInterface::defaultCtrl()
 
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern const char str_kT_206QuickMessagepct_d[];
 
 //100%
 INCLUDE_ASM("be/beintoption", cBEOptionInterface_getDefaultQuickKeyMessageHashValue__FPvi);
@@ -208,7 +206,7 @@ INCLUDE_ASM("be/beintoption", cBEOptionInterface_getDefaultQuickKeyMessageHashVa
 int cBEOptionInterface::getDefaultQuickKeyMessageHashValue(int value)
 {
     char buf[24];
-    sprintf(buf, str_kT_206QuickMessagepct_d, value);
+    sprintf(buf, "kT_206QuickMessage%d", value);
     return GetHashValue32(buf);
 }
 #endif

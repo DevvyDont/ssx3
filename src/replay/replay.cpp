@@ -165,52 +165,31 @@ class cStreamRB;
 extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" int cReplayFramePtr_peekObjNodeType(void* stream);
-extern char str_Debounce[];
 extern "C" void* cDebounceNode_cDebounceNode_RO(void* self, int bucket, void* stream)
     __asm__("cDebounceNode_cDebounceNode");
-extern char str_AnimObject[];
-extern char str_AnimDelta[];
-extern char str_AnimCombo[];
-extern char str_AnimTeeter[];
-extern char str_FlexBridge[];
 extern "C" void* cFlexBridgeNode_cFlexBridgeNode1_RO(void* self, int bucket, void* stream)
     __asm__("cFlexBridgeNode_cFlexBridgeNode1");
-extern char str_Counter[];
 extern "C" void* cCounterNode_cCounterNode_RO(void* self, int bucket, void* stream)
     __asm__("cCounterNode_cCounterNode");
-extern char str_Boost[];
 extern "C" void* cBoostNode_cBoostNode_RO(void* self, int bucket, void* stream) __asm__("cBoostNode_cBoostNode");
-extern char str_Fence[];
 extern "C" void* cFenceNode_cFenceNode_RO(void* self, int bucket, void* stream) __asm__("cFenceNode_cFenceNode");
-extern char str_Flag[];
 extern "C" void* cFlagNode_cFlagNode_RO(void* self, int bucket, void* stream) __asm__("cFlagNode_cFlagNode");
-extern char str_MeshAnim[];
-extern char str_Particle[];
 extern "C" void* cParticleNode_cParticleNode_RO(void* self, int bucket, void* stream)
     __asm__("cParticleNode_cParticleNode");
-extern char str_RailMan[];
 extern "C" void* cRailManNode_cRailManNode_RO(void* self, int bucket, void* stream)
     __asm__("cRailManNode_cRailManNode");
-extern char str_Restore[];
 extern "C" void* cRestoreNode_cRestoreNode1_RO(void* self, int bucket, void* stream)
     __asm__("cRestoreNode_cRestoreNode1");
-extern char str_Floating[];
 extern "C" void* cFloatingNode_cFloatingNode1_RO(void* self, int bucket, void* stream)
     __asm__("cFloatingNode_cFloatingNode1");
-extern char str_Conveyor[];
 extern "C" void* cConveyorNode_cConveyorNode1_RO(void* self, int bucket, void* stream)
     __asm__("cConveyorNode_cConveyorNode1");
-extern char str_Hide[];
 extern "C" void* cHideNode_cHideNode1_RO(void* self, int bucket, void* stream) __asm__("cHideNode_cHideNode1");
-extern char str_Object[];
 extern "C" void* cObjectNode_cObjectNode1_RO(void* self, int bucket, void* stream) __asm__("cObjectNode_cObjectNode1");
-extern char str_FloatRail[];
 extern "C" void* cFloatRailNode_cFloatRailNode1_RO(void* self, int bucket, void* stream)
     __asm__("cFloatRailNode_cFloatRailNode1");
-extern char str_SpringRail[];
 extern "C" void* cSpringRailNode_cSpringRailNode1_RO(void* self, int bucket, void* stream)
     __asm__("cSpringRailNode_cSpringRailNode1");
-extern char str_DeadFade[];
 extern "C" cDeadFadeNode* cDeadFadeNode_cDeadFadeNode1_RO(void* self, int bucket, void* stream)
     __asm__("cDeadFadeNode_cDeadFadeNode1");
 
@@ -228,71 +207,71 @@ void cReplay::restoreObject(int bucket, cBxReplayFrame* stream)
 {
     switch (cReplayFramePtr_peekObjNodeType(stream)) {
     case ATYPE_DEBOUNCE:
-        cDebounceNode_cDebounceNode_RO(cMemMan_alloc(52, str_Debounce, 0x20000000, 0), bucket, stream);
+        cDebounceNode_cDebounceNode_RO(cMemMan_alloc(52, "Debounce", 0x20000000, 0), bucket, stream);
         break;
     case ATYPE_ANIMOBJECT:
-        new (str_AnimObject, 0x20000000, 0) cAnimObjectNode(bucket, stream);
+        new ("AnimObject", 0x20000000, 0) cAnimObjectNode(bucket, stream);
         break;
     case ATYPE_ANIMDELTA:
-        new (str_AnimDelta, 0x20000000, 0) cAnimDeltaNode(bucket, stream);
+        new ("AnimDelta", 0x20000000, 0) cAnimDeltaNode(bucket, stream);
         break;
     case ATYPE_ANIMCOMBO:
-        new (str_AnimCombo, 0x20000000, 0) cAnimComboNode(bucket, stream);
+        new ("AnimCombo", 0x20000000, 0) cAnimComboNode(bucket, stream);
         break;
     case ATYPE_ANIMTEETER:
-        new (str_AnimTeeter, 0x20000000, 0) cAnimTeeterNode(bucket, stream);
+        new ("AnimTeeter", 0x20000000, 0) cAnimTeeterNode(bucket, stream);
         break;
     case ATYPE_FLEXBRIDGE:
-        cFlexBridgeNode_cFlexBridgeNode1_RO(cMemMan_alloc(176, str_FlexBridge, 0x20000000, 0), bucket, stream);
+        cFlexBridgeNode_cFlexBridgeNode1_RO(cMemMan_alloc(176, "FlexBridge", 0x20000000, 0), bucket, stream);
         break;
     case ATYPE_COUNTER:
-        cCounterNode_cCounterNode_RO(cMemMan_alloc(36, str_Counter, 0x20000000, 0), bucket, stream);
+        cCounterNode_cCounterNode_RO(cMemMan_alloc(36, "Counter", 0x20000000, 0), bucket, stream);
         break;
     case ATYPE_BOOST:
-        cBoostNode_cBoostNode_RO(cMemMan_alloc(80, str_Boost, 0x20000000, 0), bucket, stream);
+        cBoostNode_cBoostNode_RO(cMemMan_alloc(80, "Boost", 0x20000000, 0), bucket, stream);
         break;
     case ATYPE_FENCE:
-        cFenceNode_cFenceNode_RO(cMemMan_alloc(268, str_Fence, 0x20000000, 0), bucket, stream);
+        cFenceNode_cFenceNode_RO(cMemMan_alloc(268, "Fence", 0x20000000, 0), bucket, stream);
         break;
     case ATYPE_FLAG:
-        cFlagNode_cFlagNode_RO(cMemMan_alloc(0x1C, str_Flag, 0x20000000, 0), bucket, stream);
+        cFlagNode_cFlagNode_RO(cMemMan_alloc(0x1C, "Flag", 0x20000000, 0), bucket, stream);
         break;
     case ATYPE_MESHANIM:
-        new (str_MeshAnim, 0x20000000, 0) cMeshAnimNode(bucket, stream);
+        new ("MeshAnim", 0x20000000, 0) cMeshAnimNode(bucket, stream);
         break;
     case ATYPE_PARTICLE:
-        cParticleNode_cParticleNode_RO(cMemMan_alloc(44, str_Particle, 0x20000000, 0), bucket, stream);
+        cParticleNode_cParticleNode_RO(cMemMan_alloc(44, "Particle", 0x20000000, 0), bucket, stream);
         break;
     case ATYPE_RAILMAN:
-        cRailManNode_cRailManNode_RO(cMemMan_alloc(536, str_RailMan, 0x20000000, 0), bucket, stream);
+        cRailManNode_cRailManNode_RO(cMemMan_alloc(536, "RailMan", 0x20000000, 0), bucket, stream);
         break;
     case ATYPE_RESTORE:
-        cRestoreNode_cRestoreNode1_RO(cMemMan_alloc(0x1C, str_Restore, 0x20000000, 0), bucket, stream);
+        cRestoreNode_cRestoreNode1_RO(cMemMan_alloc(0x1C, "Restore", 0x20000000, 0), bucket, stream);
         break;
     case ATYPE_FLOATING:
-        cFloatingNode_cFloatingNode1_RO(cMemMan_alloc(0x7C, str_Floating, 0x20000000, 0), bucket, stream);
+        cFloatingNode_cFloatingNode1_RO(cMemMan_alloc(0x7C, "Floating", 0x20000000, 0), bucket, stream);
         break;
     case ATYPE_CONVEYOR:
-        cConveyorNode_cConveyorNode1_RO(cMemMan_alloc(72, str_Conveyor, 0x20000000, 0), bucket, stream);
+        cConveyorNode_cConveyorNode1_RO(cMemMan_alloc(72, "Conveyor", 0x20000000, 0), bucket, stream);
         break;
     case ATYPE_HIDE:
-        cHideNode_cHideNode1_RO(cMemMan_alloc(0x1C, str_Hide, 0x20000000, 0), bucket, stream);
+        cHideNode_cHideNode1_RO(cMemMan_alloc(0x1C, "Hide", 0x20000000, 0), bucket, stream);
         break;
     case ATYPE_OBJECT:
-        cObjectNode_cObjectNode1_RO(cMemMan_alloc(44, str_Object, 0x20000000, 0), bucket, stream);
+        cObjectNode_cObjectNode1_RO(cMemMan_alloc(44, "Object", 0x20000000, 0), bucket, stream);
         break;
     case ATYPE_FLOATRAIL:
-        cFloatRailNode_cFloatRailNode1_RO(cMemMan_alloc(0x80, str_FloatRail, 0x20000000, 0), bucket, stream);
+        cFloatRailNode_cFloatRailNode1_RO(cMemMan_alloc(0x80, "FloatRail", 0x20000000, 0), bucket, stream);
         break;
     case ATYPE_SPRINGRAIL:
-        cSpringRailNode_cSpringRailNode1_RO(cMemMan_alloc(0x80, str_SpringRail, 0x20000000, 0), bucket, stream);
+        cSpringRailNode_cSpringRailNode1_RO(cMemMan_alloc(0x80, "SpringRail", 0x20000000, 0), bucket, stream);
         break;
     case ATYPE_DEADFADE: {
 #if RETAIL_VTABLES
-        cDeadFadeNode* deadFadeNode = cDeadFadeNode_cDeadFadeNode1_RO(cMemMan_alloc(0x3C, str_DeadFade, 0x20000000, 0),
+        cDeadFadeNode* deadFadeNode = cDeadFadeNode_cDeadFadeNode1_RO(cMemMan_alloc(0x3C, "DeadFade", 0x20000000, 0),
                                                                       bucket, stream);
 #else
-        cDeadFadeNode* deadFadeNode = new (str_DeadFade, 0x20000000, 0) cDeadFadeNode(bucket, stream);
+        cDeadFadeNode* deadFadeNode = new ("DeadFade", 0x20000000, 0) cDeadFadeNode(bucket, stream);
 #endif /* RETAIL_VTABLES */
         delete deadFadeNode;
         break;
@@ -321,7 +300,6 @@ struct sRdbWorld {
     sRdbModelSet** sets;    // 0x8
 };
 
-extern char str_Dead_Object[];
 extern "C" void* cMemMan_alloc(unsigned int size, const char* tag, int flags, int d);
 extern "C" void* cDeadNode_cDeadNode(void* self, void* model);
 
@@ -367,7 +345,7 @@ void cReplay::restoreDeadBucket(cBxReplayFrame* stream)
     stream->read((char*)&hdr, 8);
     for (int i = 0; i < hdr.count; i++) {
         stream->read((char*)&ref, 4);
-        void* mem = cMemMan_alloc(0x1C, str_Dead_Object, 0x20000000, 0);
+        void* mem = cMemMan_alloc(0x1C, "Dead Object", 0x20000000, 0);
         cDeadNode_cDeadNode(mem, ref.get());
     }
 }

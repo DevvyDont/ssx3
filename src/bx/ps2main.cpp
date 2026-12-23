@@ -12,12 +12,6 @@
 INCLUDE_ASM("bx/ps2main", systemInit);
 #ifdef SKIP_ASM
 extern void* bxIop_instance;
-extern char str_SIO2MAN_IRX[];
-extern char str_PADMAN_IRX[];
-extern char str_LIBSD_IRX[];
-extern char str_SNDDRV_IRX[];
-extern char str_MCMAN_IRX[];
-extern char str_MCSERV_IRX[];
 extern char str_cd[];
 extern "C" void bxIop_initIop(void* io);
 extern "C" void bxIop_loadModule(void* io, const char* module, int a, int b, int c);
@@ -65,12 +59,12 @@ struct sIoCfg_SysInit {
 extern "C" void systemInit(void)
 {
     bxIop_initIop(bxIop_instance);
-    bxIop_loadModule(bxIop_instance, str_SIO2MAN_IRX, 1, 0, 0);
-    bxIop_loadModule(bxIop_instance, str_PADMAN_IRX, 1, 0, 0);
-    bxIop_loadModule(bxIop_instance, str_LIBSD_IRX, 1, 0, 0);
-    bxIop_loadModule(bxIop_instance, str_SNDDRV_IRX, 1, 0, 0);
-    bxIop_loadModule(bxIop_instance, str_MCMAN_IRX, 1, 0, 0);
-    bxIop_loadModule(bxIop_instance, str_MCSERV_IRX, 1, 0, 0);
+    bxIop_loadModule(bxIop_instance, "SIO2MAN.IRX", 1, 0, 0);
+    bxIop_loadModule(bxIop_instance, "PADMAN.IRX", 1, 0, 0);
+    bxIop_loadModule(bxIop_instance, "LIBSD.IRX", 1, 0, 0);
+    bxIop_loadModule(bxIop_instance, "SNDDRV.IRX", 1, 0, 0);
+    bxIop_loadModule(bxIop_instance, "MCMAN.IRX", 1, 0, 0);
+    bxIop_loadModule(bxIop_instance, "MCSERV.IRX", 1, 0, 0);
     sceMcInit();
     scePadInit(0);
     int clock[2];
@@ -112,7 +106,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern "C" void __main(void); // __main
 extern "C" void systemInit(void);
 extern "C" int cAppMan_run(void* self, cExecutionMan* exec, int argc, char** argv);
-extern const char str_PS2ExecutionMan[];
 
 // PORT: bound to "main" by asm label so gcc doesn't emit its own __main call;
 // the target calls __main (__main) explicitly. Off-PS2 this is plain main().
@@ -132,7 +125,7 @@ int main_impl(int argc, char** argv)
 {
     __main();
     systemInit();
-    cExecutionMan* exec = new (str_PS2ExecutionMan, 0, 0) cPS2ExecutionMan;
+    cExecutionMan* exec = new ("PS2ExecutionMan", 0, 0) cPS2ExecutionMan;
     return cAppMan_run(cAppMan_TheAppMan, exec, argc, argv);
 }
 #endif

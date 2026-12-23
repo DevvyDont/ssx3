@@ -14,8 +14,6 @@
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_Map[];
-extern char str_femap_template[];
 extern unsigned int cUITemplate_MAP_mMapStyle;
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -30,13 +28,13 @@ extern "C" void cUITemplate_MAP_onCreateScreen(void* tmpl, void* screen, void* o
 void cFEStateEventSelect::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_Map), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("Map"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
     engine = (void*)mpEngine;
-    screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_femap_template), 0);
+    screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("femap_template"), 0);
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
@@ -126,12 +124,11 @@ extern "C" void cUIStateStack_push(void* list, void* item);
 extern int cFEStateNet_fePath;
 
 static inline int IsQuick1867A8() { return cFEStateNet_fePath == 1; }
-extern char str_TransitionOut[];
 
 static inline void PlayIntro1867A8(void* vself)
 {
     cFEStateEventSelect* self = (cFEStateEventSelect*)vself;
-    int f = cUIScreen_getFrameByLabel(self->mpScreen, GetHashValue32(str_TransitionOut));
+    int f = cUIScreen_getFrameByLabel(self->mpScreen, GetHashValue32("TransitionOut"));
     if (f != 0xFFFF) {
         cUIScreen_playFrame(self->mpScreen, f, 1);
     }

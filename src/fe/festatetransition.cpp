@@ -12,7 +12,6 @@ INCLUDE_ASM("fe/festatetransition", cFEStateBackground_onCreateScreen);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-extern char str_snowanim[];
 
 /**
  * Creates the front end's background screen ("snowanim") and plays its first frame.
@@ -20,7 +19,7 @@ extern char str_snowanim[];
 void cFEStateBackground::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_snowanim), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("snowanim"), 0);
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
@@ -32,8 +31,6 @@ INCLUDE_ASM("fe/festatetransition", cFEStateTransition_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
-extern char str_transition[];
-extern char str_whitefade[];
 
 /**
  * Creates the transition state's two screens, "transition" and "whitefade".
@@ -42,9 +39,9 @@ void cFEStateTransition::onCreateScreen()
 {
     void* engine = mpEngine;
     void* engine2;
-    mpSnow = (cUIScreen*)cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_transition), 0);
+    mpSnow = (cUIScreen*)cUIEngine_addScreenByHashName(engine, this, GetHashValue32("transition"), 0);
     engine2 = (void*)mpEngine;
-    mpWhite = (cUIScreen*)cUIEngine_addScreenByHashName(engine2, this, GetHashValue32(str_whitefade), 0);
+    mpWhite = (cUIScreen*)cUIEngine_addScreenByHashName(engine2, this, GetHashValue32("whitefade"), 0);
 }
 #endif
 
@@ -52,8 +49,6 @@ void cFEStateTransition::onCreateScreen()
 INCLUDE_ASM("fe/festatetransition", cFEStateTransition_onScreenEvent);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_end[];
-extern char str_start[];
 
 /**
  * Tracks a transition animation: "start" sets the state's busy flag (8) and the screen's 0x40 flag, "end"
@@ -65,8 +60,8 @@ extern char str_start[];
  */
 bool cFEStateTransition::onScreenEvent(cUIScreen* screen, unsigned int id)
 {
-    int eventHash1 = GetHashValue32(str_end);
-    int eventHash2 = GetHashValue32(str_start);
+    int eventHash1 = GetHashValue32("end");
+    int eventHash2 = GetHashValue32("start");
     if (id == eventHash1) {
         mAttrState &= ~8;
         screen->mRootGroup.mAttr.mVisible = false;

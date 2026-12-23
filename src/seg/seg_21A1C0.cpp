@@ -251,8 +251,6 @@ INCLUDE_ASM("seg/seg_21A1C0", bxIop_getModuleDir);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_pct_sDATA_MODULES[];
-extern char str_cdrom0_b[];
 
 /**
  * Writes the IOP module directory, "cdrom0:\DATA\MODULES\", into a buffer.
@@ -264,7 +262,7 @@ extern char str_cdrom0_b[];
 // Builds the IOP module directory ("cdrom0:\DATA\MODULES\").
 extern "C" void bxIop_getModuleDir(void* self, char* out)
 {
-    sprintf(out, str_pct_sDATA_MODULES, str_cdrom0_b);
+    sprintf(out, "%sDATA\\MODULES\\", "cdrom0:\\");
 }
 #endif
 
@@ -276,8 +274,6 @@ extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" char* strchr(const char* s, int c);
 extern "C" char* strcpy(char* d, const char* s);
 extern "C" void bxIop_getModuleDir(void* self, char* out);
-extern char str_pct_spct_spct_s_c[];
-extern char str_1_b[];
 
 /**
  * Builds the full path of an IOP module.
@@ -297,7 +293,7 @@ extern "C" void bxIop_buildModulePath(void* self, char* out, const char* name)
     } else {
         char dir[256];
         bxIop_getModuleDir(self, dir);
-        sprintf(out, str_pct_spct_spct_s_c, dir, name, str_1_b);
+        sprintf(out, "%s%s%s", dir, name, ";1");
     }
 }
 #endif
@@ -362,7 +358,6 @@ INCLUDE_ASM("seg/seg_21A1C0", bxIop_loadMsifrpc);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int bxIop_loadModule(void* self, const char* name, int retry, int argLen, const char* args);
 extern void* bxIop_instance;
-extern char str_MSIFRPC_IRX[];
 
 /**
  * Loads the IOP module MSIFRPC.IRX.
@@ -372,7 +367,7 @@ extern char str_MSIFRPC_IRX[];
 // Loads MSIFRPC.IRX.
 extern "C" void bxIop_loadMsifrpc(void* self)
 {
-    bxIop_loadModule(bxIop_instance, str_MSIFRPC_IRX, 1, 0, 0);
+    bxIop_loadModule(bxIop_instance, "MSIFRPC.IRX", 1, 0, 0);
 }
 #endif
 
@@ -404,7 +399,6 @@ extern "C" void bxIop_buildModulePath(void* self, char* out, const char* name);
 extern "C" int sceSifRebootIop(const char* path);
 extern "C" int sceSifSyncIop(void);
 extern "C" void sceSifInitIopHeap(void);
-extern char str_DNAS271_IMG[];
 
 /**
  * Reboots the IOP with the DNAS image DNAS271.IMG and waits until it is done.
@@ -420,7 +414,7 @@ extern "C" void bxIop_rebootWithDnasImage(void* self)
     func_00426408(0);
     sceCdInit(0);
     sceCdMmode(2);
-    bxIop_buildModulePath(self, path, str_DNAS271_IMG);
+    bxIop_buildModulePath(self, path, "DNAS271.IMG");
     while (sceSifRebootIop(path) == 0)
         ;
     while (sceSifSyncIop() == 0)

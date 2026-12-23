@@ -1015,7 +1015,6 @@ void libkernl_requestThread(sWakeQueue *wakeQueue) {
 INCLUDE_ASM("seg/seg_325220", InitThread);
 #ifdef SKIP_ASM
 extern char D_0052AFA0[];
-extern char D_004A30F0[];
 extern int CreateSema(int *p);
 extern int CreateThread(int *);
 extern void StartThread(int, void *);
@@ -1049,7 +1048,7 @@ int InitThread_i(void) {
     cfg[1] = (int)libkernl_requestThread;
     cfg[2] = (int)D_0052AFA0;
     cfg[3] = 0x400;
-    cfg[4] = (int)D_004A30F0;
+    cfg[4] = (int)"CPAT";
     cfg[5] = 0;
     libkernl_helperThreadId = CreateThread(cfg);
     if (libkernl_helperThreadId < 0) {
@@ -1540,8 +1539,6 @@ extern double dpdiv(double, double);
 extern double __fixunsdfdi_d(double) __asm__("__fixunsdfdi");
 extern double libkernl_doubleBitsToInt_d(double) __asm__("libkernl_doubleBitsToInt");
 extern void (*libkernl_putcHook)(int);
-extern char D_0049AB80[];
-extern char D_0049AB88[];
 extern char D_0049AB90[];
 /**
  * Prints a double in "0.dddddd" plus exponent form through the output routine libkernl_putcHook.
@@ -1575,10 +1572,10 @@ void libkernl_printDouble(double x) {
     x = dpmul(x, 1000000.0);
     {
         double scaledDigits = libkernl_doubleBitsToInt_d(__fixunsdfdi_d(x));
-        kprintf((int)D_0049AB80, scaledDigits);
+        kprintf((int)"0.%d", scaledDigits);
     }
     if (n >= 0)
-        kprintf((int)D_0049AB88, n);
+        kprintf((int)"e+%d", n);
     else
         kprintf((int)D_0049AB90, n);
 }
@@ -6430,7 +6427,6 @@ int sceSifLoadElfPart(int path, char *secName, int execData) {
 //100%
 INCLUDE_ASM("seg/seg_325220", sceSifLoadElf);
 #ifdef SKIP_ASM
-extern char str_all[];
 extern int sifload_callElfRequest(int a0, char *a1, int a2, int a3);
 /**
  * Loads a whole ELF file into EE memory: sifload_callElfRequest with the section name "all" (str_all) and request 1.
@@ -6440,7 +6436,7 @@ extern int sifload_callElfRequest(int a0, char *a1, int a2, int a3);
  * @return the result of sifload_callElfRequest
  */
 int sceSifLoadElf(int elfPath, int execData) {
-    return sifload_callElfRequest(elfPath, str_all, execData, 1);
+    return sifload_callElfRequest(elfPath, "all", execData, 1);
 }
 #endif
 
@@ -7127,7 +7123,6 @@ void func_0042C628(void) {
 //100%
 INCLUDE_ASM("seg/seg_325220", ExecPS2);
 #ifdef SKIP_ASM
-extern char str_empty_c[];
 extern void execArgs_copyToKernel_v(char *, int, int) __asm__("execArgs_copyToKernel");
 extern void func_0042C628(void);
 extern int _ExecPS2(int, int, int, int);
@@ -7145,7 +7140,7 @@ extern int _ExecPS2(int, int, int, int);
  * @return the syscall's result (it does not return on success)
  */
 int ExecPS2(int entryAddr, int gpValue, int argCount, int argVector) {
-    execArgs_copyToKernel_v(str_empty_c, argCount, argVector);
+    execArgs_copyToKernel_v("", argCount, argVector);
     func_0042C628();
     return _ExecPS2(entryAddr, gpValue, argCount, execArgs_kernelArea + 4);
 }
@@ -7194,7 +7189,6 @@ void Exit(int status) {
 //100%
 INCLUDE_ASM("seg/seg_325220", ExecOSD);
 #ifdef SKIP_ASM
-extern char str_empty_c[];
 extern int execArgs_copyToKernel_3(char *a0, int a1, int a2) __asm__("execArgs_copyToKernel");
 extern void _ExecOSD(int a0, int a1);
 /**
@@ -7208,7 +7202,7 @@ extern void _ExecOSD(int a0, int a1);
  * @param argVector  argument strings
  */
 void ExecOSD(int argCount, int argVector) {
-    execArgs_copyToKernel_3(str_empty_c, argCount, argVector);
+    execArgs_copyToKernel_3("", argCount, argVector);
     func_0042C628();
     _ExecOSD(argCount, execArgs_kernelArea + 4);
 }

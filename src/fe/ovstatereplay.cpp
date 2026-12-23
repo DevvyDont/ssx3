@@ -15,9 +15,6 @@
 INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_option_savereplay[];
-extern char str_option_exitreplay[];
-extern char str_option_continue[];
 
 /**
  * Tags the replay menu's items with their choice ids and hides Save Replay for a loaded replay.
@@ -30,7 +27,7 @@ extern char str_option_continue[];
 void cOVState_REPLAY::onWidgetCreate(cUIThing* w)
 {
     int id = w->mHashName;
-    if (id == GetHashValue32(str_option_savereplay)) {
+    if (id == GetHashValue32("option_savereplay")) {
         w->mMiscData = 0;
         if (SSXApp->Game->Replay->Loaded != 0) {
             w->setEnabled(0);
@@ -39,11 +36,11 @@ void cOVState_REPLAY::onWidgetCreate(cUIThing* w)
         }
     } else {
         int id2 = w->mHashName;
-        if (id2 == GetHashValue32(str_option_exitreplay)) {
+        if (id2 == GetHashValue32("option_exitreplay")) {
             w->mMiscData = 1;
         } else {
             int id3 = w->mHashName;
-            if (id3 == GetHashValue32(str_option_continue)) {
+            if (id3 == GetHashValue32("option_continue")) {
                 w->mMiscData = 2;
             }
         }
@@ -99,11 +96,6 @@ extern int cPauseState_Flags;
 extern int cPauseState_StackIdx;
 extern int cPauseState_Stack[];
 extern int cPauseState_FlagsTable[];
-extern char str_top[];
-extern char str_hidetimeline[];
-extern char str_showtimeline[];
-extern char str_ReplayMenu[];
-extern char str_TransitionOut_b[];
 
 extern cUISoundInterface gUISoundNull;
 
@@ -164,13 +156,13 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
         cPauseState_Flags = cPauseState_FlagsTable[2];
         cPauseState_StackIdx = n;
         mShowPopupMenu = 1;
-        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ReplayMenu));
+        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ReplayMenu"));
         *(int*)&obj->mAttrMenu &= ~8;
         return true;
     }
     if (mShowPopupMenu != 0 && pInput->isNext()) {
         snd->playSound(6);
-        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ReplayMenu));
+        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ReplayMenu"));
         switch (obj->mpSelected->mMiscData) {
         case 0:
             cReplay_stopReplay(replay_20DF38());
@@ -179,7 +171,7 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
             break;
         case 1: {
             cUIStateStack_pop(&mpEngine->mStateStack, 1);
-            unsigned short frame = mpScreen->getFrameByLabel(GetHashValue32(str_TransitionOut_b));
+            unsigned short frame = mpScreen->getFrameByLabel(GetHashValue32("TransitionOut"));
             if (frame != cUIScreen::kNoFrame) {
                 cUIScreen_playFrame(mpScreen, frame, 1);
             }
@@ -204,7 +196,7 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
         snd->playSound(3);
         cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
         mShowPopupMenu = 0;
-        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ReplayMenu));
+        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ReplayMenu"));
         *(int*)&obj->mAttrMenu |= 8;
         return true;
     }
@@ -212,23 +204,23 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
         snd->playSound(6);
         mTimeLineHidden ^= 1;
         if (mTimeLineHidden != 0) {
-            cUIState_hideObjSafe((this), str_top);
-            cUIState_hideObjSafe((this), str_hidetimeline);
-            cUIState_showObjSafe((this), str_showtimeline);
+            cUIState_hideObjSafe((this), "top");
+            cUIState_hideObjSafe((this), "hidetimeline");
+            cUIState_showObjSafe((this), "showtimeline");
         } else {
-            cUIState_showObjSafe((this), str_top);
-            cUIState_showObjSafe((this), str_hidetimeline);
-            cUIState_hideObjSafe((this), str_showtimeline);
+            cUIState_showObjSafe((this), "top");
+            cUIState_showObjSafe((this), "hidetimeline");
+            cUIState_hideObjSafe((this), "showtimeline");
         }
         return true;
     }
     if (pInput->isUp()) {
-        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ReplayMenu));
+        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ReplayMenu"));
         if (((char*)obj) != 0 && mLoaded != 0 && obj->mScrollItemCurrent == 1) {
             return true;
         }
     } else if (pInput->isDown()) {
-        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ReplayMenu));
+        cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ReplayMenu"));
         if (((char*)obj) != 0 && mLoaded != 0 && obj->mScrollItemCurrent == 2) {
             return true;
         }
@@ -251,10 +243,6 @@ extern "C" void cOVState_onUpdate(cOVState* self);
 extern "C" void cReplay_updateCameraSelect(void* p);
 extern "C" void cOVState_REPLAY_setupCameraName(cOVState_REPLAY* self);
 extern "C" void cOVState_REPLAY_setupTicker(cOVState_REPLAY* self);
-extern char str_hidehelp[];
-extern char str_showhelp[];
-extern char str_ReplayMenuPopup[];
-extern char str_bottom[];
 
 
 
@@ -280,23 +268,24 @@ void cOVState_REPLAY::onUpdate()
         self->mBottom_ydiff = 0;
     }
     if (self->mBottom_y == self->mMinBottom_y) {
-        cUIState_showObjSafe(self, str_hidehelp);
-        cUIState_hideObjSafe(self, str_showhelp);
+        cUIState_showObjSafe(self, "hidehelp");
+        cUIState_hideObjSafe(self, "showhelp");
     } else if (self->mBottom_y == self->mMaxBottom_y) {
-        cUIState_hideObjSafe(self, str_hidehelp);
-        cUIState_showObjSafe(self, str_showhelp);
+        cUIState_hideObjSafe(self, "hidehelp");
+        cUIState_showObjSafe(self, "showhelp");
     } else {
-        cUIState_hideObjSafe(self, str_hidehelp);
-        cUIState_hideObjSafe(self, str_showhelp);
+        cUIState_hideObjSafe(self, "hidehelp");
+        cUIState_hideObjSafe(self, "showhelp");
     }
-    cUIThing* obj = (cUIThing*)((char*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(str_bottom)));
+    cUIThing* obj = (cUIThing*)((char*)cUIScreen_getObjectByHashName(((void*)self->mpScreen),
+                                                                     GetHashValue32("bottom")));
     t3Vector bottomPos = obj->mPosition;
     bottomPos.y = (float)self->mBottom_y;
     obj->mPosition = bottomPos;
     if (self->mShowPopupMenu != 0) {
-        cUIState_showObjSafe(self, str_ReplayMenuPopup);
+        cUIState_showObjSafe(self, "ReplayMenuPopup");
     } else {
-        cUIState_hideObjSafe(self, str_ReplayMenuPopup);
+        cUIState_hideObjSafe(self, "ReplayMenuPopup");
     }
     if (self->mShowPopupMenu == 0) {
         cReplay_updateCameraSelect(SSXApp->Game->Replay);
@@ -318,12 +307,7 @@ extern "C" void cOVState_onUpdate(cOVState* self);
 extern "C" void cReplay_updateCameraSelect(void* p);
 extern "C" void cOVState_REPLAY_setupCameraName(cOVState_REPLAY* self);
 extern "C" void cOVState_REPLAY_setupTicker(cOVState_REPLAY* self);
-extern char str_hidehelp[];
-extern char str_showhelp[];
-extern char str_ReplayMenuPopup[];
-extern char str_bottom[];
 
-extern char str_camera[];
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 struct cUIText;
 void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -332,11 +316,6 @@ extern int64_t str_Manual_cam[];
 extern int64_t str_Near_cam[];
 extern int64_t str_Mid_cam[];
 extern int64_t str_Far_cam[];
-extern int64_t str_2_00[];
-extern int64_t str_10_00[];
-extern int64_t str_4_00[];
-extern int64_t str_8_00[];
-extern char str_pct_d_j[];
 
 /**
  * Shows the name of the current replay camera in the "camera" text.
@@ -349,7 +328,7 @@ extern char str_pct_d_j[];
 void cOVState_REPLAY::setupCameraName()
 {
     int64_t buf[2];
-    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_camera));
+    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("camera"));
     if (text == 0)
         return;
     unsigned int cam = (unsigned int)SSXApp->Game->Replay->CurrentReplayCamIndex;
@@ -359,12 +338,12 @@ void cOVState_REPLAY::setupCameraName()
     case 2: __builtin_memcpy(buf, str_Near_cam, 12); break;
     case 3: __builtin_memcpy(buf, str_Mid_cam, 11); break;
     case 4: __builtin_memcpy(buf, str_Far_cam, 11); break;
-    case 5: __builtin_memcpy(buf, str_2_00, 8); break;
-    case 6: __builtin_memcpy(buf, str_10_00, 9); break;
-    case 7: __builtin_memcpy(buf, str_4_00, 8); break;
-    case 8: __builtin_memcpy(buf, str_8_00, 8); break;
+    case 5: __builtin_memcpy(buf, "-  2:00", 8); break;
+    case 6: __builtin_memcpy(buf, "-  10:00", 9); break;
+    case 7: __builtin_memcpy(buf, "-  4:00", 8); break;
+    case 8: __builtin_memcpy(buf, "-  8:00", 8); break;
     default:
-        sprintf((char*)buf, str_pct_d_j, cam + 1);
+        sprintf((char*)buf, "%d", cam + 1);
         break;
     }
     cUIText_setAsciiString(text, (char*)buf);
@@ -376,7 +355,6 @@ INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_setupTicker);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char str_percentcomplete[];
 
 /**
  * Moves the "percentcomplete" marker along the timeline to the playback position.
@@ -385,7 +363,7 @@ extern char str_percentcomplete[];
  */
 void cOVState_REPLAY::setupTicker()
 {
-    char* obj = (char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_percentcomplete));
+    char* obj = (char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("percentcomplete"));
     if (obj != 0) {
         t3Vector pos = *(t3Vector*)(obj + 0x44);
         cReplay* replay = SSXApp->Game->Replay;

@@ -13,7 +13,6 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_cRiderAnimBase);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern const char str_Sequencers[];
 
 /**
  * Constructs a rider animation player with six empty sequencers, in its reset state.
@@ -24,7 +23,7 @@ extern const char str_Sequencers[];
 cRiderAnimBase::cRiderAnimBase()
 {
     AnimModel = (cAnimModel*)0;
-    Sequencer = (cAnimSequencer*)operator_new_tag(0x30, str_Sequencers, 0, 0);
+    Sequencer = (cAnimSequencer*)operator_new_tag(0x30, "Sequencers", 0, 0);
     for (int i = 0; i < 6; i++)
     {
         Sequencer[i].init();

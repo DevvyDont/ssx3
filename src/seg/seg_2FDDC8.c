@@ -124,10 +124,6 @@ int saveRec_getStoredSize(int size, int *out) {
 INCLUDE_ASM("seg/seg_2FDDC8", DirtyDnas_loadModule);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_reloctable[];
-extern char str_DirtyDnasRelInit[];
-extern char str_DirtyDnasRelUpdt[];
-extern char str_DirtyDnasRelExit[];
 extern int DirtyDnas_relInitEntry_i[] __asm__("DirtyDnas_relInitEntry");
 extern int DirtyDnas_relUpdtEntry_i[] __asm__("DirtyDnas_relUpdtEntry");
 extern int DirtyDnas_relExitEntry_i[] __asm__("DirtyDnas_relExitEntry");
@@ -180,7 +176,7 @@ int DirtyDnas_loadModule(char* image, int imageSize) {
     if (elfModule_open(&obj, image, imageSize) == 0) {
         return -1;
     }
-    relocTable = elfModule_findSymbol(&obj, str_reloctable);
+    relocTable = elfModule_findSymbol(&obj, "_reloctable");
     if (relocTable == 0) {
         return -2;
     }
@@ -191,17 +187,17 @@ int DirtyDnas_loadModule(char* image, int imageSize) {
     hdr.table = (int)DirtyDnas_importTable;
     elfModule_relocate(&obj, &hdr);
     entrySlot = DirtyDnas_relInitEntry_i;
-    *entrySlot = elfModule_findSymbol(&obj, str_DirtyDnasRelInit);
+    *entrySlot = elfModule_findSymbol(&obj, "DirtyDnasRelInit");
     if (*entrySlot == 0) {
         return -3;
     }
     entrySlot = DirtyDnas_relUpdtEntry_i;
-    *entrySlot = elfModule_findSymbol(&obj, str_DirtyDnasRelUpdt);
+    *entrySlot = elfModule_findSymbol(&obj, "DirtyDnasRelUpdt");
     if (*entrySlot == 0) {
         return -4;
     }
     entrySlot = DirtyDnas_relExitEntry_i;
-    *entrySlot = elfModule_findSymbol(&obj, str_DirtyDnasRelExit);
+    *entrySlot = elfModule_findSymbol(&obj, "DirtyDnasRelExit");
     if (*entrySlot == 0) {
         return -5;
     }
@@ -460,9 +456,6 @@ INCLUDE_ASM("seg/seg_2FDDC8", elfModule_open);
 // (prototype from their definition at line 207)
 struct sShdr* elfModule_findSection_D558(struct sElfModule* p, char* name) __asm__("elfModule_findSection");
 
-extern char str_text[];
-extern char str_symtab[];
-extern char str_strtab[];
 extern int elfModule_hasElfMagic_D558(int*) __asm__("elfModule_hasElfMagic");
 /**
  * Opens an ELF relocatable image as a module descriptor.
@@ -486,9 +479,9 @@ int elfModule_open(struct sElfModule* elfModule, char* image, int x) {
             elfModule->imageSize = x;
             elfModule->image = image;
             ok = 1;
-            textSec = elfModule_findSection_D558(elfModule, str_text);
-            symtabSec = elfModule_findSection_D558(elfModule, str_symtab);
-            strtabSec = elfModule_findSection_D558(elfModule, str_strtab);
+            textSec = elfModule_findSection_D558(elfModule, ".text");
+            symtabSec = elfModule_findSection_D558(elfModule, ".symtab");
+            strtabSec = elfModule_findSection_D558(elfModule, ".strtab");
             if (textSec) {
                 elfModule->text = image + textSec->offset;
                 elfModule->textSize = textSec->size;
@@ -511,12 +504,6 @@ int elfModule_open(struct sElfModule* elfModule, char* image, int x) {
 INCLUDE_ASM("seg/seg_2FDDC8", elfModule_relocate);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_text[];
-extern char str_rel_text[];
-extern char str_data[];
-extern char str_rel_data[];
-extern char str_rodata[];
-extern char str_rel_rodata[];
 extern void elfModule_applyRelSection(struct sElfModule*, char*, char*, struct sRelocCtx*);
 /**
  * Relocates a loaded ELF module's .text, .data and .rodata with their .rel.* sections (elfModule_applyRelSection).
@@ -525,9 +512,9 @@ extern void elfModule_applyRelSection(struct sElfModule*, char*, char*, struct s
  * @param relocCtx  the relocation context
  */
 void elfModule_relocate(struct sElfModule* elfModule, struct sRelocCtx* relocCtx) {
-    elfModule_applyRelSection(elfModule, str_text, str_rel_text, relocCtx);
-    elfModule_applyRelSection(elfModule, str_data, str_rel_data, relocCtx);
-    elfModule_applyRelSection(elfModule, str_rodata, str_rel_rodata, relocCtx);
+    elfModule_applyRelSection(elfModule, ".text", ".rel.text", relocCtx);
+    elfModule_applyRelSection(elfModule, ".data", ".rel.data", relocCtx);
+    elfModule_applyRelSection(elfModule, ".rodata", ".rel.rodata", relocCtx);
 }
 #endif
 

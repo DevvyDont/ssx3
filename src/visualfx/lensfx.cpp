@@ -24,8 +24,6 @@
 #include "object/being.h"
 #include "worldpainter/regiontypes.h"
 
-extern const char str_LensFX[];
-
 //99.23%
 INCLUDE_ASM("visualfx/lensfx", cLensFxMan_construct__Fv);
 #ifdef SKIP_ASM
@@ -39,7 +37,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
  */
 cLensFxMan* cLensFxMan_construct()
 {
-    return new (str_LensFX, 0, 0) cPS2LensFxMan;
+    return new ("LensFX", 0, 0) cPS2LensFxMan;
 }
 #endif
 

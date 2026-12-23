@@ -92,7 +92,6 @@ INCLUDE_ASM("ui/uiengine", cUIEngine_loadFile);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void* FILE_load(const char* name, int flags);
-extern const char str_pct_s_lui[];
 
 /**
  * Loads a UI file ("<name>.lui") and sets up its animation and texture banks from the blocks it contains.
@@ -103,7 +102,7 @@ extern const char str_pct_s_lui[];
 int cUIEngine::loadFile(const char* pszFilename)
 {
     char name[100];
-    sprintf(name, str_pct_s_lui, pszFilename);
+    sprintf(name, "%s.lui", pszFilename);
     char* file = (char*)FILE_load(name, 0);
     mpData = file;
     tUIHeaderBlock* header = (tUIHeaderBlock*)file;
@@ -127,7 +126,6 @@ extern "C" void cUIState_addScreen(void* self, void* node);
 extern "C" void cUIScreen_createAllObjects(void* self);
 // PORT: cUIThing_cUIThing really takes (self, a, b); the unit's other caller uses a 1-arg declaration.
 void* cUIThing_cUIThing_3(void* self, int a, int b) __asm__("cUIThing_cUIThing");
-extern char str_UIScreen[];
 extern void* cUIScreen_vtbl[];
 extern void* cUIGroup_vtbl[];
 
@@ -180,7 +178,7 @@ void* cUIEngine::addScreenByHashName(cUIState* owner, unsigned int hash, void* s
     char* data = (char*)tbl + found->offset;
     if (screen == 0) {
 #if RETAIL_VTABLES
-        sUIScreenD4* newScreen = new (str_UIScreen, 0x100, 0) sUIScreenD4;
+        sUIScreenD4* newScreen = new ("UIScreen", 0x100, 0) sUIScreenD4;
         newScreen->prev = newScreen;
         newScreen->next = newScreen;
         newScreen->vt = cUIScreen_vtbl;
@@ -197,7 +195,7 @@ void* cUIEngine::addScreenByHashName(cUIState* owner, unsigned int hash, void* s
         newScreen->mpState = ((void*)owner);
         screen = newScreen;
 #else
-        screen = new (str_UIScreen, 0x100, 0) cUIScreen(owner);
+        screen = new ("UIScreen", 0x100, 0) cUIScreen(owner);
 #endif /* RETAIL_VTABLES */
     }
     cUIScreen_setData(screen, data);
@@ -410,10 +408,6 @@ struct sUIFshDir8138 {
 
 
 
-extern char str_pct_s_1_ssh[];
-extern char str_UITextureIDs[];
-extern char str_UITextureELs[];
-extern char str_UITPage[];
 extern "C" SHAPEFILE* FILE_loadpack(char* name, int flags);
 extern "C" void MEM_free(void* p);
 extern "C" void* memset(void* dst, int c, int n);
@@ -436,15 +430,15 @@ void cUITextureBank::setData(const char* pShapeName, void* vdata)
     sUITexData8138* data = (sUITexData8138*)vdata;
     char name[0x70];
     int i = 0;
-    sprintf(name, str_pct_s_1_ssh, pShapeName);
+    sprintf(name, "%s_1.ssh", pShapeName);
     SHAPEFILE* fsh = FILE_loadpack(name, 0x3000100);
     self->mNumTextureIDs = fsh->num;
-    self->mpTexturesIDs = (int*)operator_new_tag(self->mNumTextureIDs * 4, str_UITextureIDs, 0, 0);
+    self->mpTexturesIDs = (int*)operator_new_tag(self->mNumTextureIDs * 4, "UITextureIDs", 0, 0);
     memset(self->mpTexturesIDs, 0xFF, self->mNumTextureIDs * 4);
     for (; i < self->mNumTextureIDs; i++) {
         char* shape = (char*)fsh + ((sUIFshDir8138*)&fsh->tbl[0].offset)[i].offset;
         if (shape != 0) {
-            self->mpTexturesIDs[i] = GrMan->AddTexture((const SHAPE*)shape, str_UITPage, 0, 1, -1);
+            self->mpTexturesIDs[i] = GrMan->AddTexture((const SHAPE*)shape, "UITPage", 0, 1, -1);
         }
     }
     MEM_free(fsh);
@@ -453,7 +447,7 @@ void cUITextureBank::setData(const char* pShapeName, void* vdata)
     int n = data->count;
     self->mNumElements = n;
     sUITexElem8138*& slot = ((sUITexElem8138*&)self->mpElements);
-    slot = new (str_UITextureELs, 0, 0) sUITexElem8138[n];
+    slot = new ("UITextureELs", 0, 0) sUITexElem8138[n];
     memset(((sUITexElem8138*)self->mpElements), 0xFF, self->mNumElements * 4);
     int j;
     for (j = 0; j < self->mNumElements; j++, src++) {
@@ -642,7 +636,6 @@ INCLUDE_ASM("ui/uiengine", cUIFontInterface_loadFonts);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" int __5cFontPCci(void* mem, int name, int a2);
-extern char str_UI_Font[];
 
 static inline int uiFontNameOf(cUIFontEntry* e)
 {
@@ -657,10 +650,10 @@ void cUIFontInterface::loadFonts()
     for (int i = 0; i < mFontCount; i++) {
         signed char j = i;
 #if RETAIL_VTABLES
-        *(int*)&mFontEntry[j].mpFont = __5cFontPCci(cMemMan_alloc(132, str_UI_Font, 0, 0),
+        *(int*)&mFontEntry[j].mpFont = __5cFontPCci(cMemMan_alloc(132, "UI Font", 0, 0),
                 uiFontNameOf(&((&mFontEntry[0]))[i]), 0);
 #else
-        mFontEntry[j].mpFont = new (str_UI_Font, 0, 0) cFont(mFontEntry[i].mpFileName, 0);
+        mFontEntry[j].mpFont = new ("UI Font", 0, 0) cFont(mFontEntry[i].mpFileName, 0);
 #endif /* RETAIL_VTABLES */
     }
 }
@@ -1408,7 +1401,6 @@ void cMemMan_free(void*);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" int USTR_length(unsigned short* s);
 extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
-extern char str_UILISTBOXSTR[];
 
 struct cUIListBox_setUnicodePrivate_sEntry {
     unsigned short* str;
@@ -1435,7 +1427,8 @@ void cUIListBox::setUnicodePrivate(unsigned char idx, unsigned short* str)
         if (entry->str) {
             cMemMan_free(entry->str);
         }
-        unsigned short* tempString = (unsigned short*)operator_new_tag((USTR_length(str) + 1) * 2, str_UILISTBOXSTR, 0x100, 0);
+        unsigned short* tempString = (unsigned short*)operator_new_tag((USTR_length(str) + 1) * 2, "UILISTBOXSTR",
+                                                                       0x100, 0);
         USTR_copy(tempString, str);
         entry->str = tempString;
     }

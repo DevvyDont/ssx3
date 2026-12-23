@@ -18,8 +18,6 @@ extern "C" void* __15cFERiderManager(void* self);
 extern "C" void* __18cFEBoltFileManager(void* self);
 extern void* cFE_vtbl[];
 extern void* cFECamera_vtbl[];
-extern char str_UIEngine[];
-extern char str_FXLoader_FE[];
 
 // Constructors bound to their unmangled symbols (g++ 2.95 ctors return this).
 class cFEObjK1956F8_1 {
@@ -47,9 +45,9 @@ extern "C" void* cFE_cFE(cFE* self)
     VPTR_AT(&self->mCamera, SIMPLECAMERA_VPTR) = cFECamera_vtbl;
     __15cFERiderManager(&self->mRiderManager);
     __18cFEBoltFileManager(self->mBoltFileManager);
-    self->mpUI = new (str_UIEngine, 0, 0) cUIEngine;
+    self->mpUI = new ("UIEngine", 0, 0) cUIEngine;
     self->mCamera.init(0.7853982f, 5.0f, 5000.0f, 0);
-    self->mFXLoader = (cFXLoader*)(new (str_FXLoader_FE, 0, 0) cFEObjK1956F8_1(1));
+    self->mFXLoader = (cFXLoader*)(new ("FXLoader FE", 0, 0) cFEObjK1956F8_1(1));
     return ((void*)self);
 }
 #else
@@ -63,9 +61,9 @@ extern "C" void* cFE_cFE(cFE* self)
 cFE::cFE()
 {
     new (mBoltFileManager) cFEBoltFileManager;
-    mpUI = new (str_UIEngine, 0, 0) cUIEngine;
+    mpUI = new ("UIEngine", 0, 0) cUIEngine;
     mCamera.init(0.7853982f, 5.0f, 5000.0f, 0);
-    mFXLoader = (cFXLoader*)(new (str_FXLoader_FE, 0, 0) cFEObjK1956F8_1(1));
+    mFXLoader = (cFXLoader*)(new ("FXLoader FE", 0, 0) cFEObjK1956F8_1(1));
 }
 #endif /* RETAIL_VTABLES */
 #endif

@@ -45,13 +45,6 @@ void cAI::setAIState(int state)
 INCLUDE_ASM("seg/seg_14B10", cAI_forceAIState);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern char str_GameInit[];
-extern char str_Freeride[];
-extern char str_PreRace[];
-extern char str_Countdown[];
-extern char str_Race[];
-extern char str_EndRace[];
-extern char str_Shutdown[];
 
 /**
  * Sets the AI's game-flow state with its handler and name, without any change handling.
@@ -67,37 +60,37 @@ void cAI::forceAIState(int state)
     switch (state) {
     case AIS_GameInit:
         CurrentAIState = AIS_GameInit;
-        AIStateName = str_GameInit;
+        AIStateName = "GameInit";
         CurrentAIStateHandler = &mGameInitHandler;
         break;
     case AIS_Freeride:
         CurrentAIState = AIS_Freeride;
-        AIStateName = str_Freeride;
+        AIStateName = "Freeride";
         CurrentAIStateHandler = &mFreerideHandler;
         break;
     case AIS_PreRace:
         CurrentAIState = AIS_PreRace;
-        AIStateName = str_PreRace;
+        AIStateName = "PreRace";
         CurrentAIStateHandler = &mPreRaceHandler;
         break;
     case AIS_Countdown:
         CurrentAIState = AIS_Countdown;
-        AIStateName = str_Countdown;
+        AIStateName = "Countdown";
         CurrentAIStateHandler = &mCountdownHandler;
         break;
     case AIS_Race:
         CurrentAIState = AIS_Race;
-        AIStateName = str_Race;
+        AIStateName = "Race";
         CurrentAIStateHandler = &mRaceHandler;
         break;
     case AIS_EndRace:
         CurrentAIState = AIS_EndRace;
-        AIStateName = str_EndRace;
+        AIStateName = "EndRace";
         CurrentAIStateHandler = &mEndRaceHandler;
         break;
     case AIS_Shutdown:
         CurrentAIState = AIS_Shutdown;
-        AIStateName = str_Shutdown;
+        AIStateName = "Shutdown";
         CurrentAIStateHandler = &mShutdownHandler;
         break;
     default:
@@ -2468,7 +2461,6 @@ INCLUDE_ASM("seg/seg_14B10", cHUDFX_set1);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cHUDFX_copyDispStr(cHUDFX*, signed char *);
 extern signed char gGenIntStr_gQuickBuf[];
-extern char str_pct_d[];
 
 /**
  * Starts a HUD effect showing a number, formatted with "%d" into a shared buffer.
@@ -2481,7 +2473,7 @@ extern char str_pct_d[];
 // Variant of cHUDFX_set that names the entry from a number (formatted into a shared buffer).
 void cHUDFX::set1(int id, int displayInt, float fparg0, int data)
 {
-    sprintf((char*)gGenIntStr_gQuickBuf, str_pct_d, displayInt);
+    sprintf((char*)gGenIntStr_gQuickBuf, "%d", displayInt);
     copyDispStr(gGenIntStr_gQuickBuf);
     DisplayInt = displayInt;
     ID = id;
@@ -2525,7 +2517,6 @@ INCLUDE_ASM("seg/seg_14B10", cHUDFX_setAsync);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cHUDFX_copyDispStr(cHUDFX*, signed char *);
 extern signed char gGenIntStr_gQuickBuf[];
-extern char str_pct_d[];
 
 /**
  * Starts a HUD effect showing a number, timed by an animation position rather than a decay limit.
@@ -2544,7 +2535,7 @@ extern char str_pct_d[];
 // Variant of cHUDFX_setAsync1 that names the entry from a number (formatted into a shared buffer).
 void cHUDFX::setAsync(int fxId, int displayInt, float fparg0, int fxData)
 {
-    sprintf((char*)gGenIntStr_gQuickBuf, str_pct_d, displayInt);
+    sprintf((char*)gGenIntStr_gQuickBuf, "%d", displayInt);
     copyDispStr(gGenIntStr_gQuickBuf);
     DisplayInt = displayInt;
     ID = fxId;

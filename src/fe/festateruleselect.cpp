@@ -39,38 +39,8 @@ extern "C" int cFEStateRuleSelect_getBEData(cFEStateRuleSelect* self, int rule);
 extern "C" void cFEStateRuleSelect_updateMenuColor(cFEStateRuleSelect* self);
 extern char str_0b[];
 extern char str_0t[];
-extern char str_Menu[];
-extern char str_arrw_left[];
-extern char str_arrw_right[];
-extern char str_kT_CMNOff[];
-extern char str_kT_CMNOn[];
-extern char str_kT_CMNONo[];
-extern char str_kT_CMNYes[];
-extern char str_kT_CMNSkillLevel1[];
-extern char str_kT_CMNSkillLevel2[];
-extern char str_kT_CMNSkillLevel3[];
-extern char str_90pct[];
-extern char str_80pct[];
-extern char str_70pct[];
-extern char str_60pct[];
-extern char str_10s[];
-extern char str_5s[];
-extern char str_3s[];
-extern char str_3s_b[];
-extern char str_5s_b[];
-extern char str_10s_b[];
-extern char str_0[];
-extern char str_1_c[];
-extern char str_2[];
-extern char str_3[];
-extern char str_4[];
-extern char str_5[];
 extern signed char cFEStateRuleSelect_ruleKindTable[];
 extern char* cFEStateRuleSelect_ruleTextIDs[];
-// PORT: the frame labels are copied with the builtin block move (the original likely used
-// strcpy on string literals); the two strings live at these symbols.
-extern char str_greyedout[] __attribute__((aligned(8)));
-extern char str_normal[] __attribute__((aligned(8)));
 
 struct sStr3_1388 { char c[3]; };
 
@@ -118,41 +88,41 @@ void cFEStateRuleSelect::setupMenu(signed char first)
             case 0:
                 break;
             case 1:
-                cUIListBox_addEntryByStringID(lb, GetHashValue32(str_kT_CMNOff), 0);
-                cUIListBox_addEntryByStringID(lb, GetHashValue32(str_kT_CMNOn), 1);
+                cUIListBox_addEntryByStringID(lb, GetHashValue32("kT_CMNOff"), 0);
+                cUIListBox_addEntryByStringID(lb, GetHashValue32("kT_CMNOn"), 1);
                 break;
             case 2:
-                cUIListBox_addEntryByStringID(lb, GetHashValue32(str_kT_CMNONo), 0);
-                cUIListBox_addEntryByStringID(lb, GetHashValue32(str_kT_CMNYes), 1);
+                cUIListBox_addEntryByStringID(lb, GetHashValue32("kT_CMNONo"), 0);
+                cUIListBox_addEntryByStringID(lb, GetHashValue32("kT_CMNYes"), 1);
                 break;
             case 3:
-                cUIListBox_addEntryByStringID(lb, GetHashValue32(str_kT_CMNOff), 0);
-                cUIListBox_addEntryByAsciiString(lb, str_90pct, 90);
-                cUIListBox_addEntryByAsciiString(lb, str_80pct, 80);
-                cUIListBox_addEntryByAsciiString(lb, str_70pct, 70);
-                cUIListBox_addEntryByAsciiString(lb, str_60pct, 60);
+                cUIListBox_addEntryByStringID(lb, GetHashValue32("kT_CMNOff"), 0);
+                cUIListBox_addEntryByAsciiString(lb, "90%", 90);
+                cUIListBox_addEntryByAsciiString(lb, "80%", 80);
+                cUIListBox_addEntryByAsciiString(lb, "70%", 70);
+                cUIListBox_addEntryByAsciiString(lb, "60%", 60);
                 break;
             case 4:
-                cUIListBox_addEntryByAsciiString(lb, str_10s, 10);
-                cUIListBox_addEntryByAsciiString(lb, str_5s, 5);
-                cUIListBox_addEntryByAsciiString(lb, str_3s, 3);
-                cUIListBox_addEntryByStringID(lb, GetHashValue32(str_kT_CMNOff), 0);
-                cUIListBox_addEntryByAsciiString(lb, str_3s_b, -3);
-                cUIListBox_addEntryByAsciiString(lb, str_5s_b, -5);
-                cUIListBox_addEntryByAsciiString(lb, str_10s_b, -10);
+                cUIListBox_addEntryByAsciiString(lb, "10s", 10);
+                cUIListBox_addEntryByAsciiString(lb, "5s", 5);
+                cUIListBox_addEntryByAsciiString(lb, "3s", 3);
+                cUIListBox_addEntryByStringID(lb, GetHashValue32("kT_CMNOff"), 0);
+                cUIListBox_addEntryByAsciiString(lb, "-3s", -3);
+                cUIListBox_addEntryByAsciiString(lb, "-5s", -5);
+                cUIListBox_addEntryByAsciiString(lb, "-10s", -10);
                 break;
             case 5:
-                cUIListBox_addEntryByAsciiString(lb, str_0, 0);
-                cUIListBox_addEntryByAsciiString(lb, str_1_c, 0);
-                cUIListBox_addEntryByAsciiString(lb, str_2, 0);
-                cUIListBox_addEntryByAsciiString(lb, str_3, 0);
-                cUIListBox_addEntryByAsciiString(lb, str_4, 0);
-                cUIListBox_addEntryByAsciiString(lb, str_5, 0);
+                cUIListBox_addEntryByAsciiString(lb, "0", 0);
+                cUIListBox_addEntryByAsciiString(lb, "1", 0);
+                cUIListBox_addEntryByAsciiString(lb, "2", 0);
+                cUIListBox_addEntryByAsciiString(lb, "3", 0);
+                cUIListBox_addEntryByAsciiString(lb, "4", 0);
+                cUIListBox_addEntryByAsciiString(lb, "5", 0);
                 break;
             case 6:
-                cUIListBox_addEntryByStringID(lb, GetHashValue32(str_kT_CMNSkillLevel1), 0);
-                cUIListBox_addEntryByStringID(lb, GetHashValue32(str_kT_CMNSkillLevel2), 0);
-                cUIListBox_addEntryByStringID(lb, GetHashValue32(str_kT_CMNSkillLevel3), 0);
+                cUIListBox_addEntryByStringID(lb, GetHashValue32("kT_CMNSkillLevel1"), 0);
+                cUIListBox_addEntryByStringID(lb, GetHashValue32("kT_CMNSkillLevel2"), 0);
+                cUIListBox_addEntryByStringID(lb, GetHashValue32("kT_CMNSkillLevel3"), 0);
                 break;
             }
             if (rule != 0) {
@@ -171,18 +141,18 @@ void cFEStateRuleSelect::setupMenu(signed char first)
         }
     }
     unsigned int sel = 0xFF;
-    char* menu = (char*)find_1388(self, str_Menu);
+    char* menu = (char*)find_1388(self, "Menu");
     if (menu != 0)
         sel = *(unsigned char*)(menu + 0x95);
     char frame[32];
     if (((signed char*)self->mpGameEventMapping)[sel] == 0) {
-        cUIThing* arrowLeft = find_1388(self, str_arrw_left);
-        cUIThing* arrowRight = find_1388(self, str_arrw_right);
+        cUIThing* arrowLeft = find_1388(self, "arrw_left");
+        cUIThing* arrowRight = find_1388(self, "arrw_right");
         if (arrowLeft) arrowLeft->setVisible(0);
         if (arrowRight) arrowRight->setVisible(0);
-        __builtin_memcpy(frame, str_normal, 7);
+        __builtin_memcpy(frame, "normal", 7);
     } else {
-        __builtin_memcpy(frame, str_greyedout, 10);
+        __builtin_memcpy(frame, "greyedout", 10);
     }
     int frameIndex = cUIScreen_getFrameByLabel((cUIScreen*)((void*)self->mpScreen), GetHashValue32(frame));
     if (frameIndex != cUIScreen::kNoFrame)
@@ -205,9 +175,6 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
 extern "C" void cUIMenu_setScrollableMenu(void* menu, int count);
 extern "C" void MEM_fill(void* dst, int c, int n);
-extern char str_11my_rules[];
-extern char str_rule_help[];
-extern char str_Menu[];
 extern char cFEStateRuleSelect_raceRuleList[11];
 extern char cFEStateRuleSelect_slopestyleRuleList[10];
 extern char cFEStateRuleSelect_rivalTimeRuleList[11];
@@ -238,7 +205,7 @@ static inline void* find_19188(cFEStateRuleSelect* state, char* name)
 void cFEStateRuleSelect::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_11my_rules), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("11my_rules"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0)
         cUIScreen_playFrame(screen, 0, 0);
@@ -281,12 +248,12 @@ void cFEStateRuleSelect::onCreateScreen()
     mcArraySize = count;
     MEM_fill(&cBERules_mRules, 0, sizeof(cBERules_mRules));
     setupMenu(0);
-    cUIThing* menu = (cUIThing*)find_19188(this, str_Menu);
+    cUIThing* menu = (cUIThing*)find_19188(this, "Menu");
     if (menu != 0) {
         menu->mAttr.mWrap = true;
         cUIMenu_setScrollableMenu(menu, count);
         cUIMenu_setSelectedByIndex(menu, 0);
-        cUIText* help = (cUIText*)find_19188(this, str_rule_help);
+        cUIText* help = (cUIText*)find_19188(this, "rule help");
         int rule = mpGameEventMapping[0];
         if (help != 0)
             help->setUnicodeStringByID(GetHashValue32(cFEStateRuleSelect_ruleHelpTextIDs[rule]));
@@ -336,7 +303,6 @@ extern "C" void cFEStateRuleSelect_checkConflictForMenu(cFEStateRuleSelect* self
 extern "C" int cUIListBox_getCurrentEntryData(void* self);
 extern "C" void cUIStateStack_push(void* stack, void* state);
 extern "C" void MEM_fill(void* dst, int c, int n);
-extern char str_FEOptions[];
 
 
 /**
@@ -383,9 +349,10 @@ void cFEStateRuleSelect::onWidgetEvent(cUIThing* msg, unsigned int type)
     }
     case cUIState::kONOPTION: {
 #if RETAIL_VTABLES
-        cUIState* st = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, str_FEOptions, 0x100, 0), mpEngine, 1);
+        cUIState* st = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, "FEOptions", 0x100, 0), mpEngine,
+                                                                   1);
 #else
-        cUIState* st = new (str_FEOptions, 0x100, 0) cFEStateOptions(mpEngine, 1);
+        cUIState* st = new ("FEOptions", 0x100, 0) cFEStateOptions(mpEngine, 1);
 #endif /* RETAIL_VTABLES */
         st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
         cUIStateStack_pushSpecial(&mpEngine->mStateStack, st, 0, 0);
@@ -399,7 +366,6 @@ void cFEStateRuleSelect::onWidgetEvent(cUIThing* msg, unsigned int type)
 INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_onWidgetPair);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_0[];
 
 /**
  * Decides a widget pair event on the rule screen by the pair's name.
@@ -410,7 +376,7 @@ extern char str_0[];
 int cFEStateRuleSelect::onWidgetPair(cUIPair* msg, unsigned int)
 {
     int id = msg->mHashName;
-    return (id == GetHashValue32(str_0)) ? 257 : 0x100;
+    return (id == GetHashValue32("0")) ? 257 : 0x100;
 }
 #endif
 
@@ -424,15 +390,7 @@ extern "C" void cFEStateRuleSelect_setupMenu(cFEStateRuleSelect* self, signed ch
 int cUIScreen_getFrameByLabel(cUIScreen* self, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-extern char str_arrw_left[];
-extern char str_arrw_right[];
-extern char str_rule_help[];
 extern char* cFEStateRuleSelect_ruleHelpTextIDs[];
-
-// PORT: the frame labels are copied with the builtin block move (the original likely used
-// strcpy on string literals); the two strings live at these symbols.
-extern char str_greyedout[] __attribute__((aligned(8)));
-extern char str_normal[] __attribute__((aligned(8)));
 
 /**
  * Handles the rule menu's events: highlight shows the rule's help and arrows, scrolling refills the rows.
@@ -453,10 +411,10 @@ int cFEStateRuleSelect::onWidgetMenu(cUIMenu* pMenu, unsigned int type, unsigned
     case cUIMenu::kISHIGHLIGHTABLE: {
         int sel = ((signed char*)mpGameEventMapping)[idx];
         int play = 0;
-        cUIThing* arrowLeft = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_arrw_left));
-        cUIThing* arrowRight = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_arrw_right));
+        cUIThing* arrowLeft = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("arrw_left"));
+        cUIThing* arrowRight = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("arrw_right"));
         int locked = mcRuleConflictRefTable[sel] < 1;
-        cUIText* textHelp = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_rule_help));
+        cUIText* textHelp = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("rule help"));
         if (locked && textHelp) {
             textHelp->setUnicodeStringByID(GetHashValue32(cFEStateRuleSelect_ruleHelpTextIDs[sel]));
         }
@@ -466,13 +424,13 @@ int cFEStateRuleSelect::onWidgetMenu(cUIMenu* pMenu, unsigned int type, unsigned
                 if (arrowLeft) arrowLeft->setVisible(1);
                 if (arrowRight) arrowRight->setVisible(1);
                 play = 1;
-                __builtin_memcpy(label, str_greyedout, 10);
+                __builtin_memcpy(label, "greyedout", 10);
             }
         } else {
             if (arrowLeft) arrowLeft->setVisible(0);
             if (arrowRight) arrowRight->setVisible(0);
             play = 1;
-            __builtin_memcpy(label, str_normal, 7);
+            __builtin_memcpy(label, "normal", 7);
         }
         if (play) {
             int frameIndex = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(label));

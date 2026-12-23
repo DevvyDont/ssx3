@@ -25,7 +25,6 @@
 //100%
 INCLUDE_ASM("object/flagset", cFlagSet_CreateMesh);
 #ifdef SKIP_ASM
-extern char str_Flag_Verts[];
 unsigned int BXrand();
 extern "C" void cFlagSet_updateGrid(cFlagSet* self, t3Vector* verts);
 
@@ -103,7 +102,7 @@ void cFlagSet::CreateMesh(tInstanceRecord* item)
     }
     int n = self->mFlagVertsHorizontal * self->mFlagVertsVertical;
     t3Vector** pv = &self->mVerts;
-    *pv = new (str_Flag_Verts, 0x20000000, 0) sFsV3_CM[n];
+    *pv = new ("Flag Verts", 0x20000000, 0) sFsV3_CM[n];
     sFsV2_CM uv[50];
     sFsCol_CM col[50];
     int idx = 0;
@@ -1096,7 +1095,6 @@ INCLUDE_ASM("object/flagset", cFenceNode_makeNeighbour);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFenceNode_cFenceNode2(void* self, int a1, void* obj, void* pos, int flag, float force);
 extern "C" void cFenceNode_neighbourCollide(cFenceNode* self, int flag, float force);
-extern char str_Fence_b[];
 
 /**
  * Passes a fence's swing on to one neighbouring fence instance.
@@ -1154,7 +1152,7 @@ void cFenceNode::makeNeighbour(tInstanceRecord* obj, int flag)
             ((cFenceNode*)neighborNode)->neighbourCollide(0, force);
         }
     } else if (0.25f <= AbsF(force)) {
-        void* fence = cMemMan_alloc(268, str_Fence_b, 0x20000000, 0);
+        void* fence = cMemMan_alloc(268, "Fence", 0x20000000, 0);
         cFenceNode_cFenceNode2(fence, 1, obj, &FenceData, flag, force);
     }
 }
@@ -1559,7 +1557,6 @@ extern "C" float cAnimFrame_getStartTime(void* p);
 struct sFlagOwner_E348;
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern char str_AnimMats[];
 
 // t4Matrix with EA's empty constructor: the array new keeps only its element loop.
 struct tAnimMat : t4Matrix {
@@ -1585,7 +1582,7 @@ cAnimNode::cAnimNode(int bucket, tObjNodeType type, tInstanceRecord* pInstance, 
 {
     cMoveNode* node = this;
     t4Matrix** slot = &AnimMats;
-    *slot = new (str_AnimMats, 0x20000000, 0) tAnimMat[node->Instance->m_Model->m_iNumMeshes];
+    *slot = new ("AnimMats", 0x20000000, 0) tAnimMat[node->Instance->m_Model->m_iNumMeshes];
     setAnimMeshCache();
     float startTime = 0.0f;
     if (AnimFrames != 0) {
@@ -1623,7 +1620,7 @@ cAnimNode::cAnimNode(int bucket, cBxReplayFrame* data) : cMoveNode(bucket, data)
     cMoveNode* node = this;
     t4Matrix** slot = &AnimMats;
     // The element type has an empty constructor (tAnimMat, cAnimNode_cAnimNode); the array new keeps its loop.
-    *slot = new (str_AnimMats, 0x20000000, 0) tAnimMat[node->Instance->m_Model->m_iNumMeshes];
+    *slot = new ("AnimMats", 0x20000000, 0) tAnimMat[node->Instance->m_Model->m_iNumMeshes];
     setAnimMeshCache();
     data->read((char*)static_cast<cAnimNodeState*>(this), sizeof(cAnimNodeState));
     data->read((char*)&skippedWord, 4);

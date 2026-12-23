@@ -37,7 +37,6 @@
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_cWorldSphTree);
 #ifdef SKIP_ASM
-extern char str_SphereTree[];
 extern "C" void* __10SphereTree(void* p);
 extern "C" float SphereTree_GetRadius(void* self);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -79,7 +78,7 @@ cWorldSphTree::cWorldSphTree(bxSphereTree* ast, bool isLow)
     corner.z = center.z - radius;
     corner.w = 1.0f;
     boxMin = corner;
-    void* tree = cMemMan_alloc(320, str_SphereTree, 0, 0);
+    void* tree = cMemMan_alloc(320, "SphereTree", 0, 0);
     __10SphereTree(tree);
     localTree = (bxSphereTree*)tree;
 }
@@ -1159,7 +1158,6 @@ INCLUDE_ASM("intersect/worldsphtree", cBXNash_initTheAIFwdDiffCache);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* cAIFwdDiffCache_cAIFwdDiffCache(void* self) __asm__("cAIFwdDiffCache_cAIFwdDiffCache__FPv");
 extern "C" void cAIFwdDiffCache_Init(void* cache, int n);
-extern char str_AIFwdDiffCache[];
 
 /**
  * Creates the nash's AI forward-difference cache: a 40-entry cAIFwdDiffCache stored at +0xA4.
@@ -1170,11 +1168,11 @@ extern char str_AIFwdDiffCache[];
 void cBXNash::initTheAIFwdDiffCache()
 {
 #if RETAIL_VTABLES
-    void* cache = cAIFwdDiffCache_cAIFwdDiffCache(cMemMan_alloc(0x10, str_AIFwdDiffCache, 0, 0));
+    void* cache = cAIFwdDiffCache_cAIFwdDiffCache(cMemMan_alloc(0x10, "AIFwdDiffCache", 0, 0));
     TheAIFwdDiffCache = (cAIFwdDiffCache*)cache;
     cAIFwdDiffCache_Init(cache, 40);
 #else
-    TheAIFwdDiffCache = new (cMemMan_alloc(sizeof(cAIFwdDiffCache), str_AIFwdDiffCache, 0, 0)) cAIFwdDiffCache;
+    TheAIFwdDiffCache = new (cMemMan_alloc(sizeof(cAIFwdDiffCache), "AIFwdDiffCache", 0, 0)) cAIFwdDiffCache;
     TheAIFwdDiffCache->Init(40);
 #endif /* RETAIL_VTABLES */
 }

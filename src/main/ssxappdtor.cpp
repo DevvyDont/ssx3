@@ -2677,7 +2677,6 @@ extern cWScriptMan* cWScriptMan_TheWScriptMan;     // [O] cWScriptMan::TheWScrip
 // Pending script pause request; 0xFFFFFFFF = none (the store is lui/ori, so the global is unsigned).
 extern unsigned int cOVState_MESSAGECENTER_openRequest_4B48 __asm__("cOVState_MESSAGECENTER_openRequest");
 extern int cPauseState_FlagsTable[];
-extern char str_90bc_fail_b[];
 
 
 
@@ -2743,7 +2742,7 @@ bool cGame::updateUI()
             if (msg->Cmd == kMissionCmd_MenuFail) {
                 WScriptMan->doMissionCmd(msg->MissionId, kMissionCmd_Fail, msg->Being);
                 if (cUIStateStack_findState(&(*(sStateStack_4B48*)&UI->mStateStack),
-                        GetHashValue32(str_90bc_fail_b)) == 0) {
+                        GetHashValue32("90bc_fail")) == 0) {
                     cOVStateManager_triggerOverlay(0x1E);
                     cPauseState_Stack[++cPauseState_StackIdx] = 3;
                     cPauseState_Flags = cPauseState_FlagsTable[3];
@@ -3013,8 +3012,6 @@ extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int ha
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
-extern char str_supopup[];
-extern char str_Title_b[];
 extern char str_Do_you_want_to_display_the_game_in_Progr[];
 
 /**
@@ -3027,12 +3024,12 @@ extern char str_Do_you_want_to_display_the_game_in_Progr[];
 void cFEStateProgressive::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_supopup), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("supopup"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
-    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Title_b));
+    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Title"));
     if (text != 0) {
         cUIText_setAsciiString(text, str_Do_you_want_to_display_the_game_in_Progr);
     }
@@ -3046,10 +3043,6 @@ INCLUDE_ASM("main/ssxappdtor", cFEStateProgressive_onWidgetEvent);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void cUIState_cUIState(void* self, void* owner);
 extern "C" void cUIStateStack_push(void* list, void* item);
-extern char D_0047B9C0[];
-// "cFEStateProgressiveVerifyPS2": the display-mode popup's allocation tag, named for the host form.
-extern char str_cFEStateProgressiveVerifyPS2[] __asm__("D_0047B9C0");
-extern char str_yes_c[];
 extern void* cUIStateDisplayModePopup_vtbl[];
 
 struct sUIObj_2452D8 {
@@ -3068,7 +3061,7 @@ static inline int isHash_2452D8(int id, char* s)
 
 static inline sUIObj_2452D8* newUIObj_2452D8(void* owner, char flag)
 {
-    sUIObj_2452D8* o = new (D_0047B9C0, 0, 0) sUIObj_2452D8;
+    sUIObj_2452D8* o = new ("cFEStateProgressiveVerifyPS2", 0, 0) sUIObj_2452D8;
     cUIState_cUIState(o, *(void**)((char*)owner + 0x10));
     o->vt = cUIStateDisplayModePopup_vtbl;
     o->flag48 = flag;
@@ -3095,7 +3088,7 @@ extern "C" void cFEStateProgressive_onWidgetEvent(cUIState* self, char* msg, int
     if (type != cUIState::kONNEXT) {
         return;
     }
-    if (isHash_2452D8(*(int*)(msg + 0x38), str_yes_c)) {
+    if (isHash_2452D8(*(int*)(msg + 0x38), "yes")) {
         sUIObj_2452D8* newState = newUIObj_2452D8(self, 0);
         cUIStateStack_push(&self->mpEngine->mStateStack, newState);
         cGraphicsMan_TheGraphicsMan->SetDTV(1);
@@ -3117,14 +3110,14 @@ void cFEStateProgressive::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
     if (pWidget == 0 || Event != kONNEXT) {
         return;
     }
-    if (isHash_2452D8(pWidget->mHashName, str_yes_c)) {
+    if (isHash_2452D8(pWidget->mHashName, "yes")) {
         cUIStateDisplayModePopup* popup =
-            new (str_cFEStateProgressiveVerifyPS2, 0, 0) cUIStateDisplayModePopup(mpEngine, 0);
+            new ("cFEStateProgressiveVerifyPS2", 0, 0) cUIStateDisplayModePopup(mpEngine, 0);
         cUIStateStack_push(&mpEngine->mStateStack, popup);
         cGraphicsMan_TheGraphicsMan->SetDTV(1);
     } else {
         cUIStateDisplayModePopup* popup =
-            new (str_cFEStateProgressiveVerifyPS2, 0, 0) cUIStateDisplayModePopup(mpEngine, 1);
+            new ("cFEStateProgressiveVerifyPS2", 0, 0) cUIStateDisplayModePopup(mpEngine, 1);
         cUIStateStack_push(&mpEngine->mStateStack, popup);
     }
 }
@@ -3174,8 +3167,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" void cGameLoadState_showPlayerStats(void* self, int a1);
-extern char str_102MPMatch[];
-extern char str_99QPEvent[];
 
 /**
  * Creates the match / event loading screen: "102MPMatch" when newRace.cGamePath is kGAMEPATH_MULTIPLAYER, else
@@ -3190,14 +3181,14 @@ void cGameLoadState::onCreateScreen()
     cBE_getInterface_Fv(cBE_getBE(), 0);
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
         void* engine = mpEngine;
-        void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_102MPMatch), 0);
+        void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("102MPMatch"), 0);
         mpScreen = (cUIScreen*)screen;
         if (screen != 0) {
             cUIScreen_playFrame(screen, 0, 0);
         }
     } else {
         void* engine = mpEngine;
-        void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_99QPEvent), 0);
+        void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("99QPEvent"), 0);
         mpScreen = (cUIScreen*)screen;
         if (screen != 0) {
             cUIScreen_playFrame(screen, 0, 0);
@@ -3211,8 +3202,6 @@ void cGameLoadState::onCreateScreen()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameLoadState_onGainTransition);
 #ifdef SKIP_ASM
-extern char str_pct[];
-extern char str_pct_3dpct_pct[];
 extern "C" void sprintf2(char* dst, const char* fmt, ...);
 extern "C" void cUIText_setUnicodeString(void* text, void* p);
 
@@ -3228,10 +3217,10 @@ extern "C" void cUIText_setUnicodeString(void* text, void* p);
  */
 bool cGameLoadState::onGainTransition(int refresh)
 {
-    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_pct));
+    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("%"));
     if (obj != 0) {
         char buf[208];
-        sprintf2(buf, str_pct_3dpct_pct, (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
+        sprintf2(buf, "%3d%%", (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
         cUIText_setUnicodeString(obj, buf);
     }
     if (refresh != 0) {
@@ -3290,7 +3279,6 @@ INCLUDE_ASM("main/ssxappdtor", cGameLoadStateOutLodge_onCreateScreen);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-extern char str_118loadoutlodge[];
 
 /**
  * Creates the leaving-the-lodge loading screen ("118loadoutlodge"): adds it to the UI engine (+0x10) with this state as
@@ -3299,7 +3287,7 @@ extern char str_118loadoutlodge[];
 void cGameLoadStateOutLodge::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_118loadoutlodge), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("118loadoutlodge"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -3322,8 +3310,6 @@ void cGameLoadStateOutLodge::onWidgetCreate(cUIThing*)
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameLoadStateOutLodge_onGainTransition);
 #ifdef SKIP_ASM
-extern char str_pct[];
-extern char str_pct_3dpct_pct[];
 extern "C" void sprintf2(char* dst, const char* fmt, ...);
 extern "C" void cUIText_setUnicodeString(void* text, void* p);
 
@@ -3337,10 +3323,10 @@ extern "C" void cUIText_setUnicodeString(void* text, void* p);
  */
 bool cGameLoadStateOutLodge::onGainTransition(int)
 {
-    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_pct));
+    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("%"));
     if (obj != 0) {
         char buf[208];
-        sprintf2(buf, str_pct_3dpct_pct, (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
+        sprintf2(buf, "%3d%%", (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
         cUIText_setUnicodeString(obj, buf);
     }
     return false;
@@ -3369,11 +3355,6 @@ INCLUDE_ASM("main/ssxappdtor", cGameLoadStateConquer_onCreateScreen);
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
 extern "C" int cBENewPlayerInterface_getControllerMapping(void* iface, int a1);
-extern char str_110ctrl_load[];
-extern char str_CtrlPS2_default[];
-extern char str_CtrlPS2_pro[];
-extern char str_default_text_b[];
-extern char str_pro_text_b[];
 
 /**
  * Creates the controller-layout loading screen ("110ctrl_load") and shows the layout player 1 uses.
@@ -3386,20 +3367,20 @@ extern char str_pro_text_b[];
 void cGameLoadStateConquer::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* scr = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_110ctrl_load), 0);
+    void* scr = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("110ctrl_load"), 0);
     mpScreen = (cUIScreen*)scr;
     if (scr != 0) {
         cUIScreen_playFrame(scr, 0, 0);
     }
-    char* ctrlDefault = str_CtrlPS2_default;
-    char* ctrlPro = str_CtrlPS2_pro;
+    char* ctrlDefault = "CtrlPS2_default";
+    char* ctrlPro = "CtrlPS2_pro";
     int controlConfig = cBENewPlayerInterface_getControllerMapping(cBE_getInterface_Fv(cBE_getBE(), 1), 0);
     cUIThing* widget;
     widget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(ctrlDefault));
     if (widget != 0) {
         widget->setVisible(controlConfig == 0);
     }
-    widget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_default_text_b));
+    widget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("default text"));
     if (widget != 0) {
         widget->setVisible(controlConfig == 0);
     }
@@ -3407,7 +3388,7 @@ void cGameLoadStateConquer::onCreateScreen()
     if (widget != 0) {
         widget->setVisible(controlConfig != 0);
     }
-    widget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_pro_text_b));
+    widget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("pro text"));
     if (widget != 0) {
         widget->setVisible(controlConfig != 0);
     }
@@ -3429,8 +3410,6 @@ void cGameLoadStateConquer::onWidgetCreate(cUIThing*)
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameLoadStateConquer_onGainTransition);
 #ifdef SKIP_ASM
-extern char str_pct[];
-extern char str_pct_3dpct_pct[];
 extern "C" void sprintf2(char* dst, const char* fmt, ...);
 extern "C" void cUIText_setUnicodeString(void* text, void* p);
 
@@ -3444,10 +3423,10 @@ extern "C" void cUIText_setUnicodeString(void* text, void* p);
  */
 bool cGameLoadStateConquer::onGainTransition(int)
 {
-    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_pct));
+    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("%"));
     if (obj != 0) {
         char buf[208];
-        sprintf2(buf, str_pct_3dpct_pct, (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
+        sprintf2(buf, "%3d%%", (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
         cUIText_setUnicodeString(obj, buf);
     }
     return false;

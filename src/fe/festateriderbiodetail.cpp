@@ -23,12 +23,6 @@ extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int a2);
 extern "C" void cFEStateRiderBio_setupBioScreen(cFEStateRiderBio* self);
 extern "C" void cFEStateRiderBio_setupCharPics(cFEStateRiderBio* self);
-extern char str_14rid_prof[];
-extern char str_ListBox0000[];
-extern char str_kT_14Heading1[];
-extern char str_kT_14Heading2[];
-extern char str_kT_14Heading3[];
-extern char str_kT_14Heading4[];
 
 
 /**
@@ -41,17 +35,17 @@ extern char str_kT_14Heading4[];
 void cFEStateRiderBio::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_14rid_prof), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("14rid_prof"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
-    void* box = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ListBox0000));
+    void* box = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ListBox0000"));
     if (box != 0) {
-        cUIListBox_addEntryByStringID(box, GetHashValue32(str_kT_14Heading1), 0);
-        cUIListBox_addEntryByStringID(box, GetHashValue32(str_kT_14Heading2), 0);
-        cUIListBox_addEntryByStringID(box, GetHashValue32(str_kT_14Heading3), 0);
-        cUIListBox_addEntryByStringID(box, GetHashValue32(str_kT_14Heading4), 0);
+        cUIListBox_addEntryByStringID(box, GetHashValue32("kT_14Heading1"), 0);
+        cUIListBox_addEntryByStringID(box, GetHashValue32("kT_14Heading2"), 0);
+        cUIListBox_addEntryByStringID(box, GetHashValue32("kT_14Heading3"), 0);
+        cUIListBox_addEntryByStringID(box, GetHashValue32("kT_14Heading4"), 0);
     }
     cBEInterface* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
     mCharID = cBENewPlayerInterface_getPlayerCharID(iface, mUserNum);
@@ -71,15 +65,6 @@ extern "C" void cFEStateRiderBio_fillDNAInfo(cFEStateRiderBio* self);
 extern "C" void cFEStateRiderBio_fillFavesInfo(cFEStateRiderBio* self);
 extern "C" void cFEStateRiderBio_fillQnAInfo(cFEStateRiderBio* self);
 extern "C" void cFEStateRiderBio_fillBioInfo(cFEStateRiderBio* self);
-extern char str_DNALabels[];
-extern char str_DNAText[];
-extern char str_FavesLabels[];
-extern char str_FavesText[];
-extern char str_QNALabels[];
-extern char str_QNAText[];
-extern char str_BIOAutoScrollText[];
-extern char str_vertical_dash[];
-extern char str_horizontal_dash[];
 
 /**
  * Shows the rider-bio page selected by +0x4C (On Tour mScreen) and fills it.
@@ -94,51 +79,51 @@ void cFEStateRiderBio::setupBioScreen()
 {
     switch (mScreen) {
     case 0:
-        cUIState_showObjSafe(this, str_DNALabels);
-        cUIState_showObjSafe(this, str_DNAText);
-        cUIState_hideObjSafe(this, str_FavesLabels);
-        cUIState_hideObjSafe(this, str_FavesText);
-        cUIState_hideObjSafe(this, str_QNALabels);
-        cUIState_hideObjSafe(this, str_QNAText);
-        cUIState_hideObjSafe(this, str_BIOAutoScrollText);
-        cUIState_showObjSafe(this, str_vertical_dash);
-        cUIState_showObjSafe(this, str_horizontal_dash);
+        cUIState_showObjSafe(this, "DNALabels");
+        cUIState_showObjSafe(this, "DNAText");
+        cUIState_hideObjSafe(this, "FavesLabels");
+        cUIState_hideObjSafe(this, "FavesText");
+        cUIState_hideObjSafe(this, "QNALabels");
+        cUIState_hideObjSafe(this, "QNAText");
+        cUIState_hideObjSafe(this, "BIOAutoScrollText");
+        cUIState_showObjSafe(this, "vertical dash");
+        cUIState_showObjSafe(this, "horizontal dash");
         fillDNAInfo();
         break;
     case 1:
-        cUIState_hideObjSafe(this, str_DNALabels);
-        cUIState_hideObjSafe(this, str_DNAText);
-        cUIState_showObjSafe(this, str_FavesLabels);
-        cUIState_showObjSafe(this, str_FavesText);
-        cUIState_hideObjSafe(this, str_QNALabels);
-        cUIState_hideObjSafe(this, str_QNAText);
-        cUIState_hideObjSafe(this, str_BIOAutoScrollText);
-        cUIState_showObjSafe(this, str_vertical_dash);
-        cUIState_showObjSafe(this, str_horizontal_dash);
+        cUIState_hideObjSafe(this, "DNALabels");
+        cUIState_hideObjSafe(this, "DNAText");
+        cUIState_showObjSafe(this, "FavesLabels");
+        cUIState_showObjSafe(this, "FavesText");
+        cUIState_hideObjSafe(this, "QNALabels");
+        cUIState_hideObjSafe(this, "QNAText");
+        cUIState_hideObjSafe(this, "BIOAutoScrollText");
+        cUIState_showObjSafe(this, "vertical dash");
+        cUIState_showObjSafe(this, "horizontal dash");
         fillFavesInfo();
         break;
     case 2:
-        cUIState_hideObjSafe(this, str_DNALabels);
-        cUIState_hideObjSafe(this, str_DNAText);
-        cUIState_hideObjSafe(this, str_FavesLabels);
-        cUIState_hideObjSafe(this, str_FavesText);
-        cUIState_showObjSafe(this, str_QNALabels);
-        cUIState_showObjSafe(this, str_QNAText);
-        cUIState_hideObjSafe(this, str_BIOAutoScrollText);
-        cUIState_hideObjSafe(this, str_vertical_dash);
-        cUIState_hideObjSafe(this, str_horizontal_dash);
+        cUIState_hideObjSafe(this, "DNALabels");
+        cUIState_hideObjSafe(this, "DNAText");
+        cUIState_hideObjSafe(this, "FavesLabels");
+        cUIState_hideObjSafe(this, "FavesText");
+        cUIState_showObjSafe(this, "QNALabels");
+        cUIState_showObjSafe(this, "QNAText");
+        cUIState_hideObjSafe(this, "BIOAutoScrollText");
+        cUIState_hideObjSafe(this, "vertical dash");
+        cUIState_hideObjSafe(this, "horizontal dash");
         fillQnAInfo();
         break;
     case 3:
-        cUIState_hideObjSafe(this, str_DNALabels);
-        cUIState_hideObjSafe(this, str_DNAText);
-        cUIState_hideObjSafe(this, str_FavesLabels);
-        cUIState_hideObjSafe(this, str_FavesText);
-        cUIState_hideObjSafe(this, str_QNALabels);
-        cUIState_hideObjSafe(this, str_QNAText);
-        cUIState_showObjSafe(this, str_BIOAutoScrollText);
-        cUIState_hideObjSafe(this, str_vertical_dash);
-        cUIState_hideObjSafe(this, str_horizontal_dash);
+        cUIState_hideObjSafe(this, "DNALabels");
+        cUIState_hideObjSafe(this, "DNAText");
+        cUIState_hideObjSafe(this, "FavesLabels");
+        cUIState_hideObjSafe(this, "FavesText");
+        cUIState_hideObjSafe(this, "QNALabels");
+        cUIState_hideObjSafe(this, "QNAText");
+        cUIState_showObjSafe(this, "BIOAutoScrollText");
+        cUIState_hideObjSafe(this, "vertical dash");
+        cUIState_hideObjSafe(this, "horizontal dash");
         fillBioInfo();
         break;
     }
@@ -156,7 +141,6 @@ struct sNames_0CD8 {
     char* name[10];
 };
 extern sNames_0CD8 D_0045E470;
-extern char str_pct_s_s[];
 
 /**
  * Shows the picture objects of the rider in +0x48 (On Tour mCharID) and hides the other riders'.
@@ -170,7 +154,7 @@ void cFEStateRiderBio::setupCharPics()
     sNames_0CD8 names = D_0045E470;
     char buf[32];
     for (int i = 0; i < 10; i++) {
-        sprintf(buf, str_pct_s_s, names.name[i]);
+        sprintf(buf, "%s_s", names.name[i]);
         if (i == mCharID) {
             cUIState_showObjSafe(this, names.name[i]);
             cUIState_showObjSafe(this, buf);
@@ -195,7 +179,6 @@ struct sDNANames {
     char* name[10][8];
 };
 extern sDNANames D_0045E998;
-extern char str_DNApct_d[];
 
 /**
  * Fills the bio screen's DNA page: sets the texts "DNA1" to "DNA8" to this rider's DNA lines.
@@ -208,7 +191,7 @@ void cFEStateRiderBio::fillDNAInfo()
     sDNANames names = D_0045E998;
     char buf[16];
     for (int i = 0; i < 8; i++) {
-        sprintf(buf, str_DNApct_d, i + 1);
+        sprintf(buf, "DNA%d", i + 1);
         cUIText* obj = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(buf));
         if (obj != 0) {
             cUIText_setUnicodeStringByID(obj, GetHashValue32(names.name[mCharID][i]));
@@ -230,7 +213,6 @@ struct sFavesNames {
     char* name[10][12];
 };
 extern sFavesNames D_0045F2D0;
-extern char str_FAVESpct_d[];
 
 /**
  * Fills the bio screen's favourites page: sets the texts "FAVES1" to "FAVES12" to this rider's favourites.
@@ -243,7 +225,7 @@ void cFEStateRiderBio::fillFavesInfo()
     sFavesNames names = D_0045F2D0;
     char buf[16];
     for (int i = 0; i < 12; i++) {
-        sprintf(buf, str_FAVESpct_d, i + 1);
+        sprintf(buf, "FAVES%d", i + 1);
         cUIText* obj = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(buf));
         if (obj != 0) {
             cUIText_setUnicodeStringByID(obj, GetHashValue32(names.name[mCharID][i]));
@@ -265,7 +247,6 @@ struct sQnANames {
     char* name[10][4];
 };
 extern sQnANames D_0045F730;
-extern char str_QNApct_d[];
 
 /**
  * Fills the bio screen's Q&A page: sets the texts "QNA1" to "QNA4" to this rider's answers.
@@ -278,7 +259,7 @@ void cFEStateRiderBio::fillQnAInfo()
     sQnANames names = D_0045F730;
     char buf[16];
     for (int i = 0; i < 4; i++) {
-        sprintf(buf, str_QNApct_d, i + 1);
+        sprintf(buf, "QNA%d", i + 1);
         cUIText* obj = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(buf));
         if (obj != 0) {
             cUIText_setUnicodeStringByID(obj, GetHashValue32(names.name[mCharID][i]));
@@ -299,8 +280,6 @@ extern "C" void* cBECharacterInterface_getShortNameByCharacter(void* self, int p
 extern "C" void cUITextScroll_clearBuffer(void* self);
 extern "C" void cUITextScroll_addUnicodeStringByID(void* self, int id);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_BIOAutoScrollText[];
-extern char str_kT_FULLBIO1pct_s[];
 
 /**
  * Fills the biography page: puts "kT_FULLBIO1" + the rider's name into the "BIOAutoScrollText" scroller.
@@ -311,11 +290,11 @@ extern char str_kT_FULLBIO1pct_s[];
  */
 void cFEStateRiderBio::fillBioInfo()
 {
-    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_BIOAutoScrollText));
+    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("BIOAutoScrollText"));
     if (obj) {
         char buf[64];
         void* iface = cBE_getInterface_Fv(cBE_getBE(), 2);
-        sprintf(buf, str_kT_FULLBIO1pct_s, cBECharacterInterface_getShortNameByCharacter(iface, mCharID, 0));
+        sprintf(buf, "kT_FULLBIO1%s", cBECharacterInterface_getShortNameByCharacter(iface, mCharID, 0));
         cUITextScroll_clearBuffer(obj);
         cUITextScroll_addUnicodeStringByID(obj, GetHashValue32(buf));
     }

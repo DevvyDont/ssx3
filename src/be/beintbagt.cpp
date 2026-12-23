@@ -9,7 +9,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 #endif /* !RETAIL_VTABLES */
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_BEBAGTInt[];
 
 extern sVEntry<void(void*)> cBEBAGTInterface_vtbl[];
 
@@ -30,7 +29,7 @@ void* cBEBAGTInterface_getThis()
 {
     if (cBEBAGTInterface_instance == 0) {
 #if RETAIL_VTABLES
-        cBEBAGTInterface* mem = (cBEBAGTInterface*)cMemMan_alloc(0x10, str_BEBAGTInt, 0, 0);
+        cBEBAGTInterface* mem = (cBEBAGTInterface*)cMemMan_alloc(0x10, "BEBAGTInt", 0, 0);
         cBEBAGTInterface_instance = (cBEBAGTInterface*)(mem);
         sVEntry<void(void*)>* vt = cBEBAGTInterface_vtbl;
         short thisAdjust = vt[2].delta; // slot 2: discard, read before the vptr store
@@ -38,7 +37,7 @@ void* cBEBAGTInterface_getThis()
         (*(void**)&VPTR_OF(cBEInterface, mem)) = vt;
         fn(vthis(mem, thisAdjust));
 #else
-        cBEBAGTInterface* mem = new (str_BEBAGTInt, 0, 0) cBEBAGTInterface;
+        cBEBAGTInterface* mem = new ("BEBAGTInt", 0, 0) cBEBAGTInterface;
         cBEBAGTInterface_instance = mem;
         mem->discard();
 #endif /* RETAIL_VTABLES */

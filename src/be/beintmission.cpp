@@ -16,7 +16,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 #endif /* !RETAIL_VTABLES */
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_BEMissionInt[];
 extern void* cBEMissionInterface_vtbl[16];
 
 
@@ -33,11 +32,11 @@ void* cBEMissionInterface_getThis()
 {
     if (cBEMissionInterface_instance == 0) {
 #if RETAIL_VTABLES
-        cBEMissionInterface* mem = (cBEMissionInterface*)cMemMan_alloc(20, str_BEMissionInt, 0, 0);
+        cBEMissionInterface* mem = (cBEMissionInterface*)cMemMan_alloc(20, "BEMissionInt", 0, 0);
         mem->bIsActive = 0;
         (*(void**)&VPTR_OF(cBEInterface, mem)) = cBEMissionInterface_vtbl;
 #else
-        cBEMissionInterface* mem = new (str_BEMissionInt, 0, 0) cBEMissionInterface;
+        cBEMissionInterface* mem = new ("BEMissionInt", 0, 0) cBEMissionInterface;
         mem->bIsActive = 0;
 #endif /* RETAIL_VTABLES */
         cBEMissionInterface_instance = (cBEMissionInterface*)(mem);

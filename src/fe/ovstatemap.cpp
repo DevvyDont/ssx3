@@ -38,8 +38,6 @@ extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int ha
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" int cFEAsyncManager_GetFreeAsyncFile(void* mgr);
-extern char str_38session[];
-extern char str_MapPic[];
 
 /**
  * Creates the session map overlay screen ("38session") and builds its pieces.
@@ -52,7 +50,7 @@ extern char str_MapPic[];
 void cOVState_MAP::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_38session), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("38session"), 0);
     mpMapScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -63,7 +61,7 @@ void cOVState_MAP::onCreateScreen()
     mSessionPopupActive = 0;
     mIndicatorSize = 1.0f;
     mIndicatorSizeDiff = 0.16f;
-    cUIThing* mapPic = (cUIThing*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_MapPic));
+    cUIThing* mapPic = (cUIThing*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32("MapPic"));
     mpMap = (cUIIcon*)mapPic;
     if (mapPic != 0) {
         mapPic->setVisible(0);
@@ -121,14 +119,6 @@ extern "C" int cBEMissionInterface_getNumberSessionsOnTrack(void* iface, int id)
 extern "C" void sprintf2(void* buf, const char* fmt, void* str, int n);
 extern "C" void cUIText_setUnicodeString(void* t, void* str);
 extern "C" int cPathSys_getNearestSessionPoint(void* tbl, t3Vector* pos);
-extern char str_SessionPointpct_d[];
-extern char str_kT_MAPSessionPt[];
-extern char str_kT_CMNTopOfRun[];
-extern char str_kT_CMNBottomOfRun[];
-extern char str_SessionViewPoints[];
-extern char str_ConfirmMenu_Yes[];
-extern char str_ConfirmMenu_No[];
-extern char str_pct_s_pct_d_c[];
 extern char gPaths[];
 
 /**
@@ -154,7 +144,7 @@ bool cOVState_MAP::onGainTransition(int on)
         for (i = 0; i < 8; i++) {
             char buf[0x20];
             unsigned short text[40];
-            sprintf(buf, str_SessionPointpct_d, i);
+            sprintf(buf, "SessionPoint%d", i);
             menuItem = (cUIThing*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(buf));
             if (i < n) {
                 mbSessionUnlocked[i] = 1;
@@ -162,21 +152,21 @@ bool cOVState_MAP::onGainTransition(int on)
 #if RETAIL_VTABLES
                 // getStringByHash (slot 4) by hand, as in cOVState_MAP_setupPopup.
                 tLocaleGetStringSlot* vt = (tLocaleGetStringSlot*)VPTR_OF(cUILocaleInterface, locale);
-                unsigned short* str = vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_MAPSessionPt));
+                unsigned short* str = vt[4].fn(vthis(locale, vt[4]), GetHashValue32("kT_MAPSessionPt"));
 #else
-                unsigned short* str = locale->getStringByHash(GetHashValue32(str_kT_MAPSessionPt));
+                unsigned short* str = locale->getStringByHash(GetHashValue32("kT_MAPSessionPt"));
 #endif /* RETAIL_VTABLES */
                 if (str == 0) {
                     continue;
                 }
-                sprintf2(text, str_pct_s_pct_d_c, str, i + 1);
+                sprintf2(text, "%s %d", str, i + 1);
                 if (menuItem == 0) {
                     continue;
                 }
                 if (i == 0) {
-                    cUIText_setUnicodeStringByID((cUIText*)menuItem, GetHashValue32(str_kT_CMNTopOfRun));
+                    cUIText_setUnicodeStringByID((cUIText*)menuItem, GetHashValue32("kT_CMNTopOfRun"));
                 } else if (i == n - 1 && n != 2) {
-                    cUIText_setUnicodeStringByID((cUIText*)menuItem, GetHashValue32(str_kT_CMNBottomOfRun));
+                    cUIText_setUnicodeStringByID((cUIText*)menuItem, GetHashValue32("kT_CMNBottomOfRun"));
                 } else {
                     cUIText_setUnicodeString(menuItem, text);
                 }
@@ -187,7 +177,7 @@ bool cOVState_MAP::onGainTransition(int on)
                 menuItem->setStatic(1);
             }
         }
-        void* menu = cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_SessionViewPoints));
+        void* menu = cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32("SessionViewPoints"));
         cGame* game = SSXApp->Game;
         if (((char*)game) != 0) {
             cRider* rider = game->AI->Riders[0];
@@ -204,12 +194,12 @@ bool cOVState_MAP::onGainTransition(int on)
             cUIMenu_setSelectedByIndex(menu, idx);
         }
         showIndicators();
-        menuItem = (cUIThing*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_ConfirmMenu_Yes));
+        menuItem = (cUIThing*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32("ConfirmMenu_Yes"));
         if (menuItem != 0) {
             menuItem->mMiscData = 0;
             menuItem->setColour(*(const tARGB*)kMAPCOLOR_REGULAR);
         }
-        menuItem = (cUIThing*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_ConfirmMenu_No));
+        menuItem = (cUIThing*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32("ConfirmMenu_No"));
         if (menuItem != 0) {
             menuItem->mMiscData = 1;
             menuItem->setColour(*(const tARGB*)kMAPCOLOR_REGULAR);
@@ -226,7 +216,6 @@ INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onGainFocus);
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char str_ConfirmMenu[];
 
 /**
  * Runs the base gain-focus handling, then resets the "ConfirmMenu" object.
@@ -239,7 +228,7 @@ void cOVState_MAP::onGainFocus(cUIState* pPrevState)
 {
     cUIThing* confirmMenu;
     cUIState::onGainFocus(pPrevState);
-    confirmMenu = (cUIThing*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_ConfirmMenu));
+    confirmMenu = (cUIThing*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32("ConfirmMenu"));
     if (confirmMenu != 0) {
         confirmMenu->setFocus(0);
         confirmMenu->setVisible(0);
@@ -312,12 +301,6 @@ extern int cPauseState_Flags;
 extern int cOVStateManager_mStatus;
 extern int cPauseState_Stack[];
 extern int cPauseState_FlagsTable[];
-extern char str_ConfirmMenu_Yes_x[];
-extern char str_ConfirmMenu_No_x[];
-extern char str_ConfirmMenu_Yes_a[];
-extern char str_ConfirmMenu_No_a[];
-extern char str_ConfirmMenu_Yes_na[];
-extern char str_ConfirmMenu_No_na[];
 
 // tARGB with its (A, R, G, B) constructor.
 struct tMapColour : tARGB {
@@ -370,7 +353,7 @@ void cOVState_MAP::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
             mSessionPopupActive = 1;
             mSelectedSessionPoint = pWidget->mMiscData;
             setupPopup();
-            cUIThing* confirmNo = cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_ConfirmMenu_No));
+            cUIThing* confirmNo = cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32("ConfirmMenu_No"));
             confirmNo->setColour(tMapColour(1.0f, 0.0f, 0.0f, 0.0f));
         }
         break;
@@ -389,19 +372,19 @@ void cOVState_MAP::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
         if (mSessionPopupActive != 0) {
             setWidgetHiliteColor((cUIText*)pWidget, 1);
             if (pWidget->mMiscData == 0) {
-                cUIState_showObjSafe(((char*)this), str_ConfirmMenu_Yes_x);
-                cUIState_hideObjSafe(((char*)this), str_ConfirmMenu_No_x);
-                cUIState_showObjSafe(((char*)this), str_ConfirmMenu_Yes_a);
-                cUIState_hideObjSafe(((char*)this), str_ConfirmMenu_No_a);
-                cUIState_showObjSafe(((char*)this), str_ConfirmMenu_Yes_na);
-                cUIState_hideObjSafe(((char*)this), str_ConfirmMenu_No_na);
+                cUIState_showObjSafe(((char*)this), "ConfirmMenu_Yes_x");
+                cUIState_hideObjSafe(((char*)this), "ConfirmMenu_No_x");
+                cUIState_showObjSafe(((char*)this), "ConfirmMenu_Yes_a");
+                cUIState_hideObjSafe(((char*)this), "ConfirmMenu_No_a");
+                cUIState_showObjSafe(((char*)this), "ConfirmMenu_Yes_na");
+                cUIState_hideObjSafe(((char*)this), "ConfirmMenu_No_na");
             } else {
-                cUIState_showObjSafe(((char*)this), str_ConfirmMenu_No_x);
-                cUIState_hideObjSafe(((char*)this), str_ConfirmMenu_Yes_x);
-                cUIState_showObjSafe(((char*)this), str_ConfirmMenu_No_a);
-                cUIState_hideObjSafe(((char*)this), str_ConfirmMenu_Yes_a);
-                cUIState_showObjSafe(((char*)this), str_ConfirmMenu_No_na);
-                cUIState_hideObjSafe(((char*)this), str_ConfirmMenu_Yes_na);
+                cUIState_showObjSafe(((char*)this), "ConfirmMenu_No_x");
+                cUIState_hideObjSafe(((char*)this), "ConfirmMenu_Yes_x");
+                cUIState_showObjSafe(((char*)this), "ConfirmMenu_No_a");
+                cUIState_hideObjSafe(((char*)this), "ConfirmMenu_Yes_a");
+                cUIState_showObjSafe(((char*)this), "ConfirmMenu_No_na");
+                cUIState_hideObjSafe(((char*)this), "ConfirmMenu_Yes_na");
             }
         }
         break;
@@ -484,23 +467,6 @@ extern "C" void sprintf2(void* buf, const char* fmt, void* str, int n);
 extern "C" void cUIText_setUnicodeString(void* t, void* str);
 extern "C" void cUIState_showObjSafe(void* self, char* name);
 extern "C" void cUIState_hideObjSafe(void* self, char* name);
-extern char str_ConfirmMenu[];
-extern char str_SessionViewPoints[];
-extern char str_ConfirmPopup[];
-extern char str_Popup1[];
-extern char str_Popup2[];
-extern char str_kT_MAPSessionPt[];
-extern char str_pct_s_pct_d_d[];
-extern char str_PopupTitle[];
-extern char str_pct_d_f[];
-extern char str_P1_CashAvailable[];
-extern char str_P1_SessionCost[];
-extern char str_P1_ExtraText[];
-extern char str_kT_OVRCMNSessArea[];
-extern char str_ConfirmMenu_No_x[];
-extern char str_ConfirmMenu_Yes[];
-extern char str_ConfirmMenu_No[];
-extern char str_kT_CMNYes_b[];
 
 /**
  * Shows or hides the session purchase popup according to mSessionPopupActive.
@@ -512,18 +478,18 @@ extern char str_kT_CMNYes_b[];
  */
 void cOVState_MAP::setupPopup()
 {
-    cUIMenu* menu = (cUIMenu*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_ConfirmMenu));
-    cUIMenu* list = (cUIMenu*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_SessionViewPoints));
+    cUIMenu* menu = (cUIMenu*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32("ConfirmMenu"));
+    cUIMenu* list = (cUIMenu*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32("SessionViewPoints"));
     if (mSessionPopupActive != 0) {
         unsigned short text[40];
         char buf[0x10];
-        cUIState_showObjSafe(((char*)this), str_ConfirmPopup);
+        cUIState_showObjSafe(((char*)this), "ConfirmPopup");
         if (menu != 0) {
             cUIMenu_setSelectedByIndex(menu, 0);
         }
         unsigned char n = 0;
-        cUIState_showObjSafe(((char*)this), str_Popup1);
-        cUIState_hideObjSafe(((char*)this), str_Popup2);
+        cUIState_showObjSafe(((char*)this), "Popup1");
+        cUIState_hideObjSafe(((char*)this), "Popup2");
         if (list != 0) {
             list->setFocus(0);
             n = list->mScrollItemCurrent;
@@ -537,45 +503,45 @@ void cOVState_MAP::setupPopup()
         // getStringByHash (slot 4) by hand: the virtual call form keeps &vt[4] in a register (retail: both loads off
         // the vptr).
         tLocaleGetStringSlot* vt = (tLocaleGetStringSlot*)VPTR_OF(cUILocaleInterface, locale);
-        unsigned short* str = vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_MAPSessionPt));
+        unsigned short* str = vt[4].fn(vthis(locale, vt[4]), GetHashValue32("kT_MAPSessionPt"));
 #else
-        unsigned short* str = locale->getStringByHash(GetHashValue32(str_kT_MAPSessionPt));
+        unsigned short* str = locale->getStringByHash(GetHashValue32("kT_MAPSessionPt"));
 #endif /* RETAIL_VTABLES */
         if (str != 0) {
-            sprintf2(text, str_pct_s_pct_d_d, str, n + 1);
-            void* label = cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_PopupTitle));
+            sprintf2(text, "%s: %d", str, n + 1);
+            void* label = cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32("PopupTitle"));
             if (label != 0) {
                 cUIText_setUnicodeString(label, text);
             }
         }
         int id = cBEEconInterface_getMoney(cBE_getInterface_Fv(cBE_getBE(), 11), 0, cBELibrary_getCharacterID(0));
-        sprintf(buf, str_pct_d_f, id);
-        cUIText* label = (cUIText*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_P1_CashAvailable));
+        sprintf(buf, "$%d", id);
+        cUIText* label = (cUIText*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32("P1_CashAvailable"));
         if (label != 0) {
             label->setAsciiString(buf);
         }
-        sprintf(buf, str_pct_d_f, 500);
-        label = (cUIText*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_P1_SessionCost));
+        sprintf(buf, "$%d", 500);
+        label = (cUIText*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32("P1_SessionCost"));
         if (label != 0) {
             label->setAsciiString(buf);
         }
-        label = (cUIText*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_P1_ExtraText));
+        label = (cUIText*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32("P1_ExtraText"));
         if (label != 0) {
-            label->setUnicodeStringByID(GetHashValue32(str_kT_OVRCMNSessArea));
+            label->setUnicodeStringByID(GetHashValue32("kT_OVRCMNSessArea"));
         }
-        cUIState_hideObjSafe(((char*)this), str_ConfirmMenu_No_x);
-        cUIText* confirmYes = (cUIText*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_ConfirmMenu_Yes));
-        cUIMenu* confirmNo = (cUIMenu*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_ConfirmMenu_No));
+        cUIState_hideObjSafe(((char*)this), "ConfirmMenu_No_x");
+        cUIText* confirmYes = (cUIText*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32("ConfirmMenu_Yes"));
+        cUIMenu* confirmNo = (cUIMenu*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32("ConfirmMenu_No"));
         if (confirmYes != 0) {
-            confirmYes->setUnicodeStringByID(GetHashValue32(str_kT_CMNYes_b));
+            confirmYes->setUnicodeStringByID(GetHashValue32("kT_CMNYes"));
         }
         if (confirmNo != 0) {
             confirmNo->setVisible(1);
             confirmNo->setStatic(0);
         }
-        cUIState_showObjSafe(((char*)this), str_ConfirmMenu_No);
+        cUIState_showObjSafe(((char*)this), "ConfirmMenu_No");
     } else {
-        cUIState_hideObjSafe(((char*)this), str_ConfirmPopup);
+        cUIState_hideObjSafe(((char*)this), "ConfirmPopup");
         if (list != 0) {
             list->setFocus(1);
         }
@@ -746,8 +712,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 extern "C" void* cUIThing_cUIThing(void* self, void* parent, int a2);
 extern "C" void tAttrIcon_tAttrIcon1(void* p);
 extern "C" void cUIIcon_setTextureByHashValue(void* obj, int hash);
-extern char str_Player_Indicator_Icon[];
-extern char str_location[];
 extern void* cUIIcon_vtbl[];
 
 static inline float Absf_96A8(float v)
@@ -780,7 +744,7 @@ void cOVState_MAP::setupPlayerIndicator()
     float fy = Absf_96A8((pp.y - bounds.world_topleft_y) / (bounds.world_bottomright_y - bounds.world_topleft_y));
     int py = (int)(fy * 266.0f);
 #if RETAIL_VTABLES
-    cUIIcon* ind = (cUIIcon*)cMemMan_alloc(136, str_Player_Indicator_Icon, 0x20000000, 0);
+    cUIIcon* ind = (cUIIcon*)cMemMan_alloc(136, "Player Indicator Icon", 0x20000000, 0);
     cUIThing_cUIThing(ind, ((char*)self->mpMapScreen), 0);
     VPTR_OF(cListNode, ind) = cUIIcon_vtbl;
     tAttrIcon_tAttrIcon1(&ind->mAttrIcon);
@@ -788,7 +752,7 @@ void cOVState_MAP::setupPlayerIndicator()
     self->mpPlayerIcon = ind;
     ind->mpTextureElem = 0;
 #else
-    cUIIcon* ind = new (cMemMan_alloc(sizeof(cUIIcon), str_Player_Indicator_Icon, 0x20000000, 0))
+    cUIIcon* ind = new (cMemMan_alloc(sizeof(cUIIcon), "Player Indicator Icon", 0x20000000, 0))
         cUIIcon(self->mpMapScreen, 0);
     self->mpPlayerIcon = ind;
 #endif /* RETAIL_VTABLES */
@@ -798,7 +762,7 @@ void cOVState_MAP::setupPlayerIndicator()
         self->mpPlayerIcon->mPosition = indicatorPos;
     }
     self->mpPlayerIcon->setSize(tMapVector3(17.0f, 17.0f));
-    cUIIcon_setTextureByHashValue(self->mpPlayerIcon, GetHashValue32(str_location));
+    cUIIcon_setTextureByHashValue(self->mpPlayerIcon, GetHashValue32("location"));
     self->mpPlayerIcon->setVisible(0);
     cUIThing* indicatorData = self->mpPlayerIcon;
     indicatorData->mAttr.mLayer = 13;
@@ -813,10 +777,6 @@ extern "C" int cBEMissionInterface_getNumberSessionsOnTrack(void* iface, int id)
 extern "C" bool cPathSys_isStartpoint(void* tbl, int kind, int idx);
 extern "C" tPathStartpoint* cPathSys_getStartpoint(void* tbl, int kind, int idx);
 extern char gPaths[];
-extern char str_Map_Indicator_Icon[];
-extern char str_dot_visited[];
-extern char str_Map_Indicator_Highlight[];
-extern char str_indicator[];
 
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
@@ -885,23 +845,23 @@ void cOVState_MAP::setupLocalSessionList()
         }
 
         self->mpSessionIcons[i] =
-            (cUIIcon*)new (str_Map_Indicator_Icon, 0x20000000, 0) cUIIcon_9970(self->mpMapScreen);
+            (cUIIcon*)new ("Map Indicator Icon", 0x20000000, 0) cUIIcon_9970(self->mpMapScreen);
         setThingPosition(self->mpSessionIcons[i],
             tMapVector3((float)(sessionPoint_x + 0xFC) - 5.0f, (float)(sessionPoint_y + 97) - 5.0f, mapPos.z));
         self->mpSessionIcons[i]->setSize(tMapVector3(18.0f, 18.0f));
-        cUIIcon_setTextureByHashValue(self->mpSessionIcons[i], GetHashValue32(str_dot_visited));
+        cUIIcon_setTextureByHashValue(self->mpSessionIcons[i], GetHashValue32("dot_visited"));
         self->mpSessionIcons[i]->setVisible(0);
         cUIThing* da = self->mpSessionIcons[i];
         da->mAttr.mLayer = 11;
         self->mpMapScreen->mRootGroup.mList.addToEnd(self->mpSessionIcons[i]);
 
         self->mpSessionHighlights[i] =
-            (cUIIcon*)new (str_Map_Indicator_Highlight, 0x20000000, 0) cUIIcon_9970(self->mpMapScreen);
+            (cUIIcon*)new ("Map Indicator Highlight", 0x20000000, 0) cUIIcon_9970(self->mpMapScreen);
         self->mHighlightOriginalPos[i] =
             tMapVector3((float)(sessionPoint_x + 0xFC) - 5.0f, (float)(sessionPoint_y + 97) - 5.0f, mapPos.z);
         setThingPosition(self->mpSessionHighlights[i], self->mHighlightOriginalPos[i]);
         self->mpSessionHighlights[i]->setSize(tMapVector3(18.0f, 18.0f));
-        cUIIcon_setTextureByHashValue(self->mpSessionHighlights[i], GetHashValue32(str_indicator));
+        cUIIcon_setTextureByHashValue(self->mpSessionHighlights[i], GetHashValue32("indicator"));
         self->mpSessionHighlights[i]->setVisible(0);
         cUIThing* db = self->mpSessionHighlights[i];
         db->mAttr.mLayer = 12;
@@ -916,7 +876,6 @@ INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_showIndicators);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char str_SessionViewPoints[];
 
 /**
  * Shows the player icon and highlights the selected session point on the map.
@@ -932,7 +891,7 @@ void cOVState_MAP::showIndicators()
         self->mpPlayerIcon->setVisible(1);
     }
     cUIThing* list = ((cUIMenu*)cUIScreen_getObjectByHashName(self->mpMapScreen,
-        GetHashValue32(str_SessionViewPoints)))->mpSelected;
+        GetHashValue32("SessionViewPoints")))->mpSelected;
     int sel = 1;
     if (list != 0) {
         sel = list->mMiscData;
@@ -1028,8 +987,6 @@ extern "C" int sprintf(char* buf, const char* fmt, ...);
 // PORT: SN soft-float float->double conversion (the source passed floats to sprintf).
 extern "C" double fptodp(float f);
 extern char formatMinutesSeconds_buffer[];
-extern char str_pct_02_0f_pct_02_0f_b[];
-extern char str_pct_02_0f_pct_02_0f_c[];
 
 struct sGameSettings_A1A8 {
     unsigned int flags;     // 0x0, bits 22..24 = language
@@ -1059,11 +1016,11 @@ extern "C" char* formatMinutesSeconds(int secs)
     switch ((set.flags >> 22) & 7) {
     case 0:
     case 2:
-        sprintf(formatMinutesSeconds_buffer, str_pct_02_0f_pct_02_0f_b, fptodp((float)minuteCount), fptodp((float)secondCount));
+        sprintf(formatMinutesSeconds_buffer, "%02.0f:%02.0f", fptodp((float)minuteCount), fptodp((float)secondCount));
         break;
     case 1:
     case 3:
-        sprintf(formatMinutesSeconds_buffer, str_pct_02_0f_pct_02_0f_c, fptodp((float)minuteCount), fptodp((float)secondCount));
+        sprintf(formatMinutesSeconds_buffer, "%02.0f'%02.0f\"", fptodp((float)minuteCount), fptodp((float)secondCount));
         break;
     }
     return formatMinutesSeconds_buffer;
@@ -1074,7 +1031,6 @@ extern "C" char* formatMinutesSeconds(int secs)
 INCLUDE_ASM("fe/ovstatemap", cOVState_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_hud_b[];
 extern "C" void cCutSceneTransitionMan_ForceToRegularMode(void* self);
 extern "C" cUIState* cUIStateStack_findState(void* list, int hash);
 
@@ -1101,7 +1057,7 @@ void cOVState::onCreateScreen()
             }
         }
     }
-    cUIState* obj = cUIStateStack_findState(&mpEngine->mStateStack, GetHashValue32(str_hud_b));
+    cUIState* obj = cUIStateStack_findState(&mpEngine->mStateStack, GetHashValue32("hud"));
     if (obj != 0) {
         obj->handleEvent(3, 0);
     }
@@ -1112,7 +1068,6 @@ void cOVState::onCreateScreen()
 INCLUDE_ASM("fe/ovstatemap", cOVState_onDestroyScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_hud_b[];
 extern "C" void cCutSceneTransitionMan_ForceToCutSceneMode(void* self);
 extern "C" cUIState* cUIStateStack_findState(void* list, int hash);
 extern "C" void cOVStateManager_removePDATemplate();
@@ -1132,7 +1087,7 @@ void cOVState::onDestroyScreen()
             mRestoreCutSceneMode = 0;
         }
     }
-    cUIState* obj = cUIStateStack_findState(&mpEngine->mStateStack, GetHashValue32(str_hud_b));
+    cUIState* obj = cUIStateStack_findState(&mpEngine->mStateStack, GetHashValue32("hud"));
     if (obj != 0) {
         obj->handleEvent(4, 0);
     }
@@ -1153,10 +1108,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void cUITextScroll_addAsciiString(void* text, char* str);
 extern "C" void trimAndRestoreTextScroll(void* list, int keep, unsigned int sel, int a3, int pos, int a5, int a6, int trim);
 extern "C" int cGameComm_getQueuedChat(cGameComm* a, char* name, int len);
-extern char str_helptext_b[];
-extern char str_helptexts[];
-extern char str_textScrollChat_b[];
-extern char str_colon_sp_b[];
 
 /**
  * Prints an incoming in-race chat message on an in-game state's screen.
@@ -1180,21 +1131,21 @@ int cOVState::onUpdate_HandleIncomingChat()
         if (sess != 0 && sess->mConnected != 0) {
             char* name = mszChatBuff;
             if (cGameComm_getQueuedChat(sess, name, 65) != 0) {
-                cUIThing* helpText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_helptext_b));
+                cUIThing* helpText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("helptext"));
                 if (helpText != 0)
                     helpText->setVisible(0);
-                cUIThing* helpTexts = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_helptexts));
+                cUIThing* helpTexts = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("helptexts"));
                 if (helpTexts != 0)
                     helpTexts->setVisible(0);
                 ret = 1;
                 cUITextScroll* obj = (cUITextScroll*)cUIScreen_getObjectByHashName(mpScreen,
-                        GetHashValue32(str_textScrollChat_b));
+                        GetHashValue32("textScrollChat"));
                 unsigned short origNumLines = obj->mLineSize;
                 unsigned short selectedIndex = obj->mSelectedIndex;
                 unsigned short linesOffset = obj->mLinesOffset;
                 int none = origNumLines == 0;
                 cBXString chatLine(net->strOpponentName);
-                chatLine.Concat(str_colon_sp_b);
+                chatLine.Concat(": ");
                 chatLine.Concat(name);
                 cUITextScroll_addAsciiString(obj, chatLine.Str);
                 trimAndRestoreTextScroll(obj, 40, 4, origNumLines, selectedIndex, linesOffset, none, 1);

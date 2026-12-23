@@ -2,18 +2,18 @@
 # tools/pc/override_check.py (its docstring says what is hashed). A changed original fails tools/full_check.sh until
 # the override is re-reviewed against it and `tools/pc/override_check.py --update` rewrites this file.
 # SYMBOL                              HASH          KIND      SOURCE
-SNDPLATFORM_init                      85d72472093a  skip_asm  src/ealib/seg_2B4578.c
+SNDPLATFORM_init                      24fac295f197  skip_asm  src/ealib/seg_2B4578.c
 SNDPLATFORM_restore                   75043bbd2df5  skip_asm  src/ealib/seg_2B4578.c
 SNDPLATFORM_download                  66e23004529d  skip_asm  src/ealib/seg_2B4578.c
 SNDPLATFORM_downloadcomplete          13d5fd36493e  skip_asm  src/ealib/seg_2B4578.c
 SNDDRV_callIopRpc                     0ea5c28d798c  skip_asm  src/ealib/seg_2B4578.c
 RCMP_createSonyCodec                  c273f9ab4d70  skip_asm  src/ealib/seg_2AEDC0.cpp
 SSX_VD_create                         d56e28e2a765  skip_asm  src/mem/memstd.cpp
-cPadDevice_construct                  b9c7b5a956ec  skip_asm  src/input/inputparse.cpp
-cGraphicsMan_construct                672eb7cd0e89  skip_asm  src/render/particle.cpp
-_Z20cBezierMan_constructv             74fc85a6288f  skip_asm  src/render/bezierman.cpp
-cChunkResolve_construct               80cabf8dbe22  skip_asm  src/world/worldview.cpp
-_Z20cLensFxMan_constructv             7964d363ecc1  skip_asm  src/visualfx/lensfx.cpp
+cPadDevice_construct                  6d216800bbfb  skip_asm  src/input/inputparse.cpp
+cGraphicsMan_construct                9f42a695d19e  skip_asm  src/render/particle.cpp
+_Z20cBezierMan_constructv             1c1e3765b207  skip_asm  src/render/bezierman.cpp
+cChunkResolve_construct               f6d785fadf0d  skip_asm  src/world/worldview.cpp
+_Z20cLensFxMan_constructv             c464a1cbe782  skip_asm  src/visualfx/lensfx.cpp
 cPS2GraphicsMan_EnableFilter          f944e03cb76b  skip_asm  src/render/font.cpp
 cPS2GraphicsMan_DisableFilter         93d6d0638175  skip_asm  src/render/font.cpp
 cPS2GraphicsMan_SetScreenBrightness   f1cc95d1034a  skip_asm  src/render/font.cpp

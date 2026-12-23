@@ -54,7 +54,6 @@ void cAnimSequence::fadeOutAndExpire(float time)
 INCLUDE_ASM("animation/animsequencer", cAnimSequence_addTrigger);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_AnimTrigger[];
 
 
 /**
@@ -67,7 +66,7 @@ extern const char str_AnimTrigger[];
  */
 void cAnimSequence::addTrigger(int key, float weight)
 {
-    tTrigger* n = (tTrigger*)cMemMan_alloc(0x10, str_AnimTrigger, 0x20000000, 0);
+    tTrigger* n = (tTrigger*)cMemMan_alloc(0x10, "AnimTrigger", 0x20000000, 0);
     tTrigger* old = Triggers;
     Triggers = (tTrigger*)n;
     n->ID = key;
@@ -81,7 +80,6 @@ void cAnimSequence::addTrigger(int key, float weight)
 INCLUDE_ASM("animation/animsequencer", cAnimSequence_addEndTrigger);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_AnimTrigger[];
 
 
 /**
@@ -93,7 +91,7 @@ extern const char str_AnimTrigger[];
  */
 void cAnimSequence::addEndTrigger(int key)
 {
-    tTrigger* n = (tTrigger*)cMemMan_alloc(0x10, str_AnimTrigger, 0x20000000, 0);
+    tTrigger* n = (tTrigger*)cMemMan_alloc(0x10, "AnimTrigger", 0x20000000, 0);
     tTrigger* old = Triggers;
     Triggers = (tTrigger*)n;
     n->ID = key;
@@ -399,7 +397,6 @@ void cAnimSequence::writeToReplayFrame(cBxReplayFrame* stream)
 INCLUDE_ASM("animation/animsequencer", cAnimSequence_readFromReplayFrame);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_AnimTrigger[];
 
 // Reads n bytes from the stream into p (its read, slot 2).
 static inline void Read_314050(cBxReplayFrame* s, void* p, int n)
@@ -442,7 +439,7 @@ extern "C" void cAnimSequence_readFromReplayFrame(void* node, cBxReplayFrame* st
     Read_314050(streamPtr, &n, 4);
     tTrigger* tail = self->Triggers;
     for (int i = 0; i < n; i++) {
-        char* trigger = (char*)cMemMan_alloc(0x10, str_AnimTrigger, 0x20000000, 0);
+        char* trigger = (char*)cMemMan_alloc(0x10, "AnimTrigger", 0x20000000, 0);
         Read_314050(streamPtr, trigger, 0x10);
         if ((char*)self->Triggers != 0) {
             tail->Next = (tTrigger*)trigger;
@@ -473,7 +470,6 @@ INCLUDE_ASM("animation/animsequencer", cAnimSequencer_newSequence);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_AnimSequence[];
 
 /**
  * Creates a new animation sequence and adds it to the sequencer.
@@ -487,7 +483,7 @@ extern const char str_AnimSequence[];
 void* cAnimSequencer::newSequence(int sequenceID)
 {
     cAnimSequencer* self = this;
-    cAnimSequence* node = new (str_AnimSequence, 0x20000000, 0) cAnimSequence(sequenceID);
+    cAnimSequence* node = new ("AnimSequence", 0x20000000, 0) cAnimSequence(sequenceID);
     node->Next = self->PlayList;
     *(cAnimSequence**)&self->PlayList = node;
     self->NumPlaying++;
@@ -878,7 +874,6 @@ INCLUDE_ASM("animation/animsequencer", cAnimSequencer_readFromReplayFrame);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void MEM_fill(void* dst, int value, int size);
 extern "C" void cAnimSequence_readFromReplayFrame(void* node, cBxReplayFrame* stream);
-extern const char str_AnimSequence[];
 
 
 /**
@@ -898,7 +893,7 @@ void cAnimSequencer::readFromReplayFrame(cBxReplayFrame* stream)
     NumPlaying = 0;
     for (int i = 0; i < n; i++)
     {
-        cAnimSequence* node = new (str_AnimSequence, 0x20000000, 0) cAnimSequence;
+        cAnimSequence* node = new ("AnimSequence", 0x20000000, 0) cAnimSequence;
         MEM_fill(node, 0, 208);
         cAnimSequence_readFromReplayFrame(node, stream);
         appendSequence(node);

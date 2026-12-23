@@ -30,11 +30,6 @@
 //100%
 INCLUDE_ASM("ui/uivector", cUIVector_setUIData);
 #ifdef SKIP_ASM
-extern char str_UIVectorClr[];
-extern char str_UIVectorVtx[];
-extern char str_UIVectorVtxRdr[];
-extern char str_UIVectorLine[];
-
 // The vertex arrays' element types: the real records with the empty constructors retail's new[] runs per element,
 // allocated through the tagged operator_new__FUi.
 struct tARGBElem : public tARGB {
@@ -77,18 +72,18 @@ void cUIVector::setUIData(tUIBaseObject* pUIBase)
     if (pIYFVector->mNumVertices)
     {
         tARGB** pa = &self->mpVertexColour;
-        *pa = new (str_UIVectorClr, 0x100, 0) tARGBElem[pIYFVector->mNumVertices];
+        *pa = new ("UIVectorClr", 0x100, 0) tARGBElem[pIYFVector->mNumVertices];
         t3Vector** pb = &self->mpVertexPosition;
-        *pb = new (str_UIVectorVtx, 0x100, 0) t3VectorElem[pIYFVector->mNumVertices];
+        *pb = new ("UIVectorVtx", 0x100, 0) t3VectorElem[pIYFVector->mNumVertices];
         t3Vector** pc = &self->mpVertexPositionRender;
-        *pc = new (str_UIVectorVtxRdr, 0x100, 0) t3VectorElem[pIYFVector->mNumVertices];
+        *pc = new ("UIVectorVtxRdr", 0x100, 0) t3VectorElem[pIYFVector->mNumVertices];
         for (int i = 0; i < pIYFVector->mNumVertices; i++)
             self->mpVertexPosition[i] = t3vect_Zero;
     }
     if (!self->mAttrVector.mFill)
     {
         tBxVertex** pd = &self->mpVertices;
-        *pd = new (str_UIVectorLine, 0x100, 0) tBxVertexElem[self->mAttrVector.mNumVertices];
+        *pd = new ("UIVectorLine", 0x100, 0) tBxVertexElem[self->mAttrVector.mNumVertices];
     }
 }
 #endif

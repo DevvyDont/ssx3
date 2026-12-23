@@ -31,7 +31,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 INCLUDE_ASM("replay/replaycache", cReplay_addCache);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_ReplayCache[];
 
 /**
  * Adds a recorded-input cache to the replay: builds a new cReplayCache in the first free InputCache slot.
@@ -47,7 +46,7 @@ void* cReplay::addCache()
     void** slot = (void**)&InputCache;
     for (int i = 0; i < 2; i++, slot++) {
         if (*slot == 0) {
-            return *slot = new (str_ReplayCache, 0, 0) cReplayCache;
+            return *slot = new ("ReplayCache", 0, 0) cReplayCache;
         }
     }
     return 0;
@@ -1053,8 +1052,6 @@ INCLUDE_ASM("replay/replaycache", cReplay_allocSaveSpace);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern const char str_WriteBlock[];
-extern const char str_WriteTmp[];
 
 /**
  * Allocates the save buffers: WriteBlock, a 0x4000-byte memory-card block (cMemMan_alloc, tag str_WriteBlock
@@ -1062,8 +1059,8 @@ extern const char str_WriteTmp[];
  */
 void cReplay::allocSaveSpace()
 {
-    WriteBlock = (tReplayMemCardBlock*)cMemMan_alloc(0x4000, str_WriteBlock, 0x20000000, 0);
-    WriteTmp = (char*)operator_new_tag(51200, str_WriteTmp, 0x20000000, 0);
+    WriteBlock = (tReplayMemCardBlock*)cMemMan_alloc(0x4000, "WriteBlock", 0x20000000, 0);
+    WriteTmp = (char*)operator_new_tag(51200, "WriteTmp", 0x20000000, 0);
 }
 #endif
 

@@ -16,8 +16,6 @@
 //100%
 INCLUDE_ASM("world/wscriptcache", cWScriptCache_init);
 #ifdef SKIP_ASM
-extern char str_tWScriptCache[];
-
 /**
  * Sizes the world-script cache for a number of sections by replacing its section array with empty entries.
  *
@@ -32,7 +30,7 @@ void cWScriptCache::init(int count)
     delete[] mpCache;
     mNumSections = (unsigned int)count;
     cWScriptCacheEntry*& cache = mpCache;
-    cache = new (str_tWScriptCache, 0x20000000, 0) cWScriptCacheEntry[count];
+    cache = new ("tWScriptCache", 0x20000000, 0) cWScriptCacheEntry[count];
     mNumLoading = 0;
 }
 #endif
@@ -219,8 +217,6 @@ extern "C" void cWScriptCacheEntry_update_impl(void *self_) {
 INCLUDE_ASM("world/wscriptcache", cWScriptCacheEntry_load);
 #ifdef SKIP_ASM
 extern "C" int ASYNCFILE_load_CBB8(const char*, int) __asm__("ASYNCFILE_load");
-extern char str_bar_e[];
-extern char str_ssf[];
 /**
  * Starts loading an entry's script file asynchronously from str_bar_e + @p fileName + str_ssf.
  *
@@ -232,7 +228,7 @@ extern char str_ssf[];
 void cWScriptCacheEntry::load(const cBXString& fileName)
 {
     mStreamed = 0;
-    mAsyncHandle = ASYNCFILE_load_CBB8((str_bar_e + fileName + str_ssf).Str, 0x100);
+    mAsyncHandle = ASYNCFILE_load_CBB8(("|" + fileName + ".ssf").Str, 0x100);
     int n = mAsyncHandle;
     mState = n <= 0 ? 2 : 1;
 }

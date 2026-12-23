@@ -7,20 +7,6 @@ INCLUDE_ASM("sound/ps2soundman", cSndPlayOpts_cSndPlayOpts);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_9350(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void SNDplaysetdef(void* desc);
-extern char str_mCurrent[];
-extern char str_mPosStatic[];
-extern char str_mBaseVol[];
-extern char str_mVolControl[];
-extern char str_mPtr[];
-extern char str_mViewport[];
-extern char str_mVanish[];
-extern char str_mRadius[];
-extern char str_mDelay[];
-extern char str_mExternalVol[];
-extern char str_mMapToMaxVol[];
-extern char str_mCloseOnEnd[];
-extern char str_mTwoPlayerPan[];
-extern char str_mTwoPlayerSide[];
 
 /**
  * Constructs the sound play options: a stack of option sets for the next sound to play.
@@ -37,20 +23,20 @@ extern char str_mTwoPlayerSide[];
 cSndPlayOpts::cSndPlayOpts(int audioMode) : cSoundSys(audioMode)
 {
     mInst = -1;
-    mCurrent = (SNDPLAYOPTS*)operator_new_9350(0x60, str_mCurrent, 0, 0);
-    mPosStatic = (int*)operator_new_9350(0x10, str_mPosStatic, 0, 0);
-    mBaseVol = (int*)operator_new_9350(0x10, str_mBaseVol, 0, 0);
-    mVolControl = (float**)operator_new_9350(0x10, str_mVolControl, 0, 0);
-    mPtr = (void**)operator_new_9350(0x10, str_mPtr, 0, 0);
-    mViewport = (int*)operator_new_9350(0x10, str_mViewport, 0, 0);
-    mVanish = (float*)operator_new_9350(0x10, str_mVanish, 0, 0);
-    mRadius = (float*)operator_new_9350(0x10, str_mRadius, 0, 0);
-    mDelay = (cDelayOpts*)operator_new_9350(0x40, str_mDelay, 0, 0);
-    mExternalVol = (int*)operator_new_9350(0x10, str_mExternalVol, 0, 0);
-    mMapToMaxVol = (int*)operator_new_9350(0x10, str_mMapToMaxVol, 0, 0);
-    mCloseOnEnd = (int*)operator_new_9350(0x10, str_mCloseOnEnd, 0, 0);
-    mTwoPlayerPan = (int*)operator_new_9350(0x10, str_mTwoPlayerPan, 0, 0);
-    mTwoPlayerSide = (int*)operator_new_9350(0x10, str_mTwoPlayerSide, 0, 0);
+    mCurrent = (SNDPLAYOPTS*)operator_new_9350(0x60, "mCurrent", 0, 0);
+    mPosStatic = (int*)operator_new_9350(0x10, "mPosStatic", 0, 0);
+    mBaseVol = (int*)operator_new_9350(0x10, "mBaseVol", 0, 0);
+    mVolControl = (float**)operator_new_9350(0x10, "mVolControl", 0, 0);
+    mPtr = (void**)operator_new_9350(0x10, "mPtr", 0, 0);
+    mViewport = (int*)operator_new_9350(0x10, "mViewport", 0, 0);
+    mVanish = (float*)operator_new_9350(0x10, "mVanish", 0, 0);
+    mRadius = (float*)operator_new_9350(0x10, "mRadius", 0, 0);
+    mDelay = (cDelayOpts*)operator_new_9350(0x40, "mDelay", 0, 0);
+    mExternalVol = (int*)operator_new_9350(0x10, "mExternalVol", 0, 0);
+    mMapToMaxVol = (int*)operator_new_9350(0x10, "mMapToMaxVol", 0, 0);
+    mCloseOnEnd = (int*)operator_new_9350(0x10, "mCloseOnEnd", 0, 0);
+    mTwoPlayerPan = (int*)operator_new_9350(0x10, "mTwoPlayerPan", 0, 0);
+    mTwoPlayerSide = (int*)operator_new_9350(0x10, "mTwoPlayerSide", 0, 0);
     mInst++;
     mCurrent[mInst] = mDefault;
     mPosition[mInst] = 0;

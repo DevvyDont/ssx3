@@ -2600,7 +2600,6 @@ INCLUDE_ASM("intersect/riderspheretree", SphereTree_initCache);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label as a placement operator new[].
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_SphereTreeCache[];
 extern void** SphereTree_buffers;
 extern int* SphereTree_bufID;
 extern int SphereTree_bufNum;
@@ -2646,19 +2645,19 @@ extern "C" void SphereTree_initCache(int nSmall, int smallDepth, int nBig, int t
     SphereTree_bigBuffers = 0;
     SphereTree_bigBufID = 0;
     if (nSmall != 0) {
-        SphereTree_buffers = new (str_SphereTreeCache, 0, 0) void*[nSmall];
-        SphereTree_bufID = new (str_SphereTreeCache, 0, 0) int[nSmall];
+        SphereTree_buffers = new ("SphereTreeCache", 0, 0) void*[nSmall];
+        SphereTree_bufID = new ("SphereTreeCache", 0, 0) int[nSmall];
     }
     if (nBig != 0) {
-        SphereTree_bigBuffers = new (str_SphereTreeCache, 0, 0) void*[nBig];
-        SphereTree_bigBufID = new (str_SphereTreeCache, 0, 0) int[nBig];
+        SphereTree_bigBuffers = new ("SphereTreeCache", 0, 0) void*[nBig];
+        SphereTree_bigBufID = new ("SphereTreeCache", 0, 0) int[nBig];
     }
     for (i = 0; i < nSmall; i++) {
-        SphereTree_buffers[i] = new (str_SphereTreeCache, 0, 0) char[smallSize];
+        SphereTree_buffers[i] = new ("SphereTreeCache", 0, 0) char[smallSize];
         SphereTree_bufID[i] = -1;
     }
     for (i = 0; i < nBig; i++) {
-        SphereTree_bigBuffers[i] = new (str_SphereTreeCache, 0, 0) char[bigSize];
+        SphereTree_bigBuffers[i] = new ("SphereTreeCache", 0, 0) char[bigSize];
         SphereTree_bigBufID[i] = -1;
     }
     SphereTree_bufNum = nSmall;

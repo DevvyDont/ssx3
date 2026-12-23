@@ -26,20 +26,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 INCLUDE_ASM("fe/feridermanager", cFERider_initBoneMap);
 #ifdef SKIP_ASM
 extern "C" int cAnimModel_getBoneSkelIndex(void* self, int idx, const char* name);
-extern char str_head[];
-extern char str_hips[];
-extern char str_handleft[];
-extern char str_forearmleft[];
-extern char str_thighleft[];
-extern char str_shinleft[];
-extern char str_footleft[];
-extern char str_handright[];
-extern char str_forearmright[];
-extern char str_thighright[];
-extern char str_shinright[];
-extern char str_footright[];
-extern char str_board_rootg[];
-extern char str_board_childg[];
 
 /**
  * Looks up the front-end rider model's bone indices by name: head, hips, the limbs, and the board root and
@@ -47,20 +33,20 @@ extern char str_board_childg[];
  */
 void cFERider::initBoneMap()
 {
-    mBoneMap[0] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, str_head);
-    mBoneMap[1] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, str_hips);
-    mBoneMap[2] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, str_handleft);
-    mBoneMap[3] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, str_forearmleft);
-    mBoneMap[4] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, str_thighleft);
-    mBoneMap[5] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, str_shinleft);
-    mBoneMap[6] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, str_footleft);
-    mBoneMap[7] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, str_handright);
-    mBoneMap[8] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, str_forearmright);
-    mBoneMap[9] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, str_thighright);
-    mBoneMap[10] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, str_shinright);
-    mBoneMap[11] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, str_footright);
-    mBoneMap[12] = cAnimModel_getBoneSkelIndex(mpAnimModel, 1, str_board_rootg);
-    mBoneMap[13] = cAnimModel_getBoneSkelIndex(mpAnimModel, 1, str_board_childg);
+    mBoneMap[0] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "head");
+    mBoneMap[1] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "hips");
+    mBoneMap[2] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "handleft");
+    mBoneMap[3] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "forearmleft");
+    mBoneMap[4] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "thighleft");
+    mBoneMap[5] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "shinleft");
+    mBoneMap[6] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "footleft");
+    mBoneMap[7] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "handright");
+    mBoneMap[8] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "forearmright");
+    mBoneMap[9] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "thighright");
+    mBoneMap[10] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "shinright");
+    mBoneMap[11] = cAnimModel_getBoneSkelIndex(mpAnimModel, 0, "footright");
+    mBoneMap[12] = cAnimModel_getBoneSkelIndex(mpAnimModel, 1, "board_rootg");
+    mBoneMap[13] = cAnimModel_getBoneSkelIndex(mpAnimModel, 1, "board_childg");
 }
 #endif
 
@@ -137,9 +123,6 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
-extern char str_AttachedEmitterFX_b[];
-extern char str_cBoltOnFXInterface_b[];
-extern char str_AnimModel[];
 
 /**
  * Sets up a front-end rider for a character: emitters, bolt-on FX, the animated model, then the character's
@@ -175,9 +158,9 @@ bool cFERider::init(int profileIndex, int charID, int loadAll)
     mDoneUpdatingModelParts = 0;
     mNewCharID = -1;
     mSetVisible = dirty;
-    mpAttachedEmitterFX = new (str_AttachedEmitterFX_b, 0, 0) cAttachedEmitterFX(this);
-    mpBoltOnFX = new (str_cBoltOnFXInterface_b, 0, 0) cBoltOnFXInterface(&mCharID, mpAttachedEmitterFX);
-    mpAnimModel = new (str_AnimModel, 0, 0) cAnimModel;
+    mpAttachedEmitterFX = new ("AttachedEmitterFX", 0, 0) cAttachedEmitterFX(this);
+    mpBoltOnFX = new ("cBoltOnFXInterface", 0, 0) cBoltOnFXInterface(&mCharID, mpAttachedEmitterFX);
+    mpAnimModel = new ("AnimModel", 0, 0) cAnimModel;
     mpAnimModel->init(100, 15);
     mpAttachedEmitterFX->setModel(mpAnimModel);
     cBECharProfileDB* list = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(iface, profileIndex, charID);
@@ -298,7 +281,6 @@ extern "C" void cRiderAnim_linkToFERider(void* anim, void* rider);
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
 extern "C" void cRiderAnimBase_setupAnimation(void* self, int a1);
 extern "C" void cFERider_initBoneMap(cFERider* self);
-extern char str_RiderAnim[];
 
 // tPose with the original's empty constructor (the pose pair below is an array of it; retail still runs the empty
 // array-constructor loop) and an assignment from a plain tPose.
@@ -329,7 +311,7 @@ void cFERider::compileModel()
     GrMan->InitTextureFiles(0, 0);
     cGraphicsMan_SetTextureRefs(GrMan, mNumTextureRefs, ((char*)&mTextureRefs[0]));
     cAnimModel_compile(mpAnimModel, 1);
-    cRiderAnim* anim = new (str_RiderAnim, 0, 0) cRiderAnim;
+    cRiderAnim* anim = new ("RiderAnim", 0, 0) cRiderAnim;
     mpRiderAnim = anim;
     cRiderAnim_linkToFERider(anim, (this));
     cRiderAnimBase_play(mpRiderAnim, 434, 0, -1.0f);
@@ -347,17 +329,6 @@ INCLUDE_ASM("fe/feridermanager", cFERider_render);
 #ifdef SKIP_ASM
 extern char cIrradianceDataBase_TheDataBase[];
 extern char cIrradiance_kv4White[];
-extern char str_moby[];
-extern char str_kaori[];
-extern char str_allegra[];
-extern char str_mac[];
-extern char str_zoe[];
-extern char str_griff[];
-extern char str_elise[];
-extern char str_nate[];
-extern char str_psymon[];
-extern char str_viggo[];
-extern char str_fe_map[];
 
 
 struct sMtx_EE88 {
@@ -424,40 +395,51 @@ void cFERider::render()
     }
     switch (charId) {
     case kCHAR_MOBY:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_moby), cIrradiance_kv4White, 1.0f);
+        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "moby"),
+                              cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_KAORI:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_kaori), cIrradiance_kv4White, 1.0f);
+        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "kaori"),
+                              cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_ALLEGRA:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_allegra), cIrradiance_kv4White, 1.0f);
+        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "allegra"),
+                              cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_MAC:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_mac), cIrradiance_kv4White, 1.0f);
+        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "mac"),
+                              cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_ZOE:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_zoe), cIrradiance_kv4White, 1.0f);
+        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "zoe"),
+                              cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_GRIFF:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_griff), cIrradiance_kv4White, 1.0f);
+        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "griff"),
+                              cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_ELISE:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_elise), cIrradiance_kv4White, 1.0f);
+        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "elise"),
+                              cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_NATE:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_nate), cIrradiance_kv4White, 1.0f);
+        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "nate"),
+                              cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_PSYMON:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_psymon), cIrradiance_kv4White, 1.0f);
+        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "psymon"),
+                              cIrradiance_kv4White, 1.0f);
         break;
     case kCHAR_VIGGO:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_viggo), cIrradiance_kv4White, 1.0f);
+        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "viggo"),
+                              cIrradiance_kv4White, 1.0f);
         break;
     default:
-        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, str_fe_map), cIrradiance_kv4White, 1.0f);
+        cIrradiance_addTinted(&worldMatrix, cIrradianceDataBase_Get1(cIrradianceDataBase_TheDataBase, "fe_map"),
+                              cIrradiance_kv4White, 1.0f);
         break;
     }
-    int idx = cAnimModel_getBoneSkelIndex(((sModel_EE88*)self->mpAnimModel), 0, str_hips);
+    int idx = cAnimModel_getBoneSkelIndex(((sModel_EE88*)self->mpAnimModel), 0, "hips");
     pos = ((sModel_EE88*)self->mpAnimModel)->bones[idx * 2];
     cIrradiance_addSunTerm(&worldMatrix, &pos, 1.0f);
     {
@@ -891,7 +873,6 @@ extern "C" void* memset(void* dst, int c, int n);
 extern "C" void SHAPE_name(void* pkg, int i, char* name);
 extern "C" char* strcpy(char* dst, const char* src);
 extern char str_empty_s[];
-extern char str_charshp[];
 
 struct sPkgEnt_F908 {
     int off;
@@ -929,7 +910,7 @@ void cFERider::addTextureFile(SHAPEFILE* pkg, int replace)
             strcpy(((&mTextureRefs[0]))[mNumTextureRefs].Name, name);
             cPS2GraphicsMan* ps2GraphicsMan = GrMan;
             ((&mTextureRefs[0]))[mNumTextureRefs].TextureID = ps2GraphicsMan->AddTexture((const SHAPE*)data,
-                    str_charshp, 0, 1, -1);
+                    "charshp", 0, 1, -1);
             mNumTextureRefs++;
         }
     }

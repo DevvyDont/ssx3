@@ -25,7 +25,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileSelect_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_05sel_prof[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
@@ -35,7 +34,7 @@ extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag)
 void cFEStateProfileSelect::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_05sel_prof), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("05sel_prof"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -157,7 +156,6 @@ cFEStateProfileLoad::cFEStateProfileLoad(cUIEngine* pEngine, int iType, unsigned
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_93profile_load[];
 extern int cFEStateProfileLoad_mScreenAction;
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -176,7 +174,7 @@ extern "C" void cFEStateProfileLoad_initSaveScreen(cFEStateProfileLoad* self);
 void cFEStateProfileLoad::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_93profile_load), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("93profile_load"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -257,12 +255,7 @@ INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_hideActionButtons);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char str_ps2x[];
 extern int cFEStateProfileLoad_mScreenAction;
-extern char str_btext3[];
-extern char str_btext3a[];
-extern char str_btext5[];
-extern char str_ps2sq[];
 struct cUIObj_EF70 {
     int f0;
     int f4;
@@ -292,13 +285,13 @@ void cFEStateProfileLoad::hideActionButtons(bool on)
     if (mIsHidden == on)
         return;
     int off = on ^ 1;
-    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ps2x))->setVisible(off);
+    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ps2x"))->setVisible(off);
     if (cFEStateProfileLoad_mScreenAction != cFEStateProfileLoad::kScreenActionLoad) {
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext3))->setVisible(off);
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext5))->setVisible(off);
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ps2sq))->setVisible(off);
+        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("btext3"))->setVisible(off);
+        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("btext5"))->setVisible(off);
+        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ps2sq"))->setVisible(off);
     } else {
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext3a))->setVisible(off);
+        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("btext3a"))->setVisible(off);
     }
     mIsHidden = on;
 }
@@ -309,8 +302,6 @@ INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_hideDeleteButton);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char str_btext5[];
-extern char str_ps2sq[];
 extern int cFEStateProfileLoad_mScreenAction;
 struct cUIObj_F0B8 {
     int f0;
@@ -339,8 +330,8 @@ void cFEStateProfileLoad::hideDeleteButton(bool on)
 {
     if (cFEStateProfileLoad_mScreenAction != cFEStateProfileLoad::kScreenActionLoad) {
         int off = !on;
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext5))->setVisible(off);
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ps2sq))->setVisible(off);
+        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("btext5"))->setVisible(off);
+        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ps2sq"))->setVisible(off);
     }
     mDeleteButtonActive = !on;
 }
@@ -351,9 +342,6 @@ INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_hideMainButton);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char str_btext3[];
-extern char str_btext3a[];
-extern char str_ps2x[];
 extern int cFEStateProfileLoad_mScreenAction;
 
 /**
@@ -369,15 +357,15 @@ extern int cFEStateProfileLoad_mScreenAction;
  */
 void cFEStateProfileLoad::hideMainButton(bool loadBlocked, bool saveBlocked)
 {
-    cUIThing* xButton = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ps2x));
+    cUIThing* xButton = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ps2x"));
     if (cFEStateProfileLoad_mScreenAction != cFEStateProfileLoad::kScreenActionLoad) {
         int showButton = !saveBlocked;
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext3))->setVisible(showButton);
+        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("btext3"))->setVisible(showButton);
         mMainButtonActive = showButton;
         xButton->setVisible(showButton);
     } else {
         int showButton = !loadBlocked;
-        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext3a))->setVisible(showButton);
+        cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("btext3a"))->setVisible(showButton);
         mMainButtonActive = showButton;
         xButton->setVisible(showButton);
     }
@@ -420,13 +408,6 @@ extern "C" void cMCOverlayManager_GetDeviceDisplayString(void* mp, int dev, unsi
 extern "C" void cUIText_setUnicodeStringWrap(void* obj, unsigned short* s);
 extern "C" void cUIText_setUnicodeString(void* obj, unsigned short* s);
 extern int cFEStateProfileLoad_mScreenAction;
-extern char str_1percentage[];
-extern char str_Memory_card_text[];
-extern char str_playerpct_d[];
-extern char str_arrw_left[];
-extern char str_arrw_right[];
-extern char str_datepct_d[];
-extern char str_timepct_d[];
 
 extern tARGB gStaticColour;
 
@@ -463,13 +444,13 @@ void cFEStateProfileLoad::displayOn()
     if (displayFileOK()) {
         int sel = 0;
         cMCOverlayManager_GetDeviceDisplayString(mp, mp->mSelectedDevice, buf, 800);
-        cUIText_setUnicodeStringWrap(getText_F2B8(this, str_Memory_card_text), buf);
+        cUIText_setUnicodeStringWrap(getText_F2B8(this, "Memory card text"), buf);
         mLastSelectedDevice = mp->mSelectedDevice;
         setMenuHighlight();
-        cUIText* widget = getText_F2B8(this, str_1percentage);
+        cUIText* widget = getText_F2B8(this, "1percentage");
         widget->setVisible(0);
         for (int i = 1; i < 7; i++) {
-            sprintf(name, str_playerpct_d, i);
+            sprintf(name, "player%d", i);
             widget = getText_F2B8(this, name);
             widget->mStaticColour = gStaticColour;
             if (!mp->mpMemCard->HasFileName(i - 1) && !mp->mpMemCard->IsFileSlotDisabled(i - 1)
@@ -484,10 +465,10 @@ void cFEStateProfileLoad::displayOn()
                     widget->setUseStaticColour(1);
                     widget->setStatic(1);
                 }
-                sprintf(name, str_datepct_d, i);
+                sprintf(name, "date%d", i);
                 widget = getText_F2B8(this, name);
                 widget->setVisible(0);
-                sprintf(name, str_timepct_d, i);
+                sprintf(name, "time%d", i);
                 widget = getText_F2B8(this, name);
                 widget->setVisible(0);
             } else if (mp->mpMemCard->IsActionable(mp->mSelectedDevice)) {
@@ -500,12 +481,12 @@ void cFEStateProfileLoad::displayOn()
                     widget->setStatic(0);
                     widget->setUseStaticColour(0);
                 }
-                sprintf(name, str_datepct_d, i);
+                sprintf(name, "date%d", i);
                 widget = getText_F2B8(this, name);
                 mp->mpMemCard->GetFileDate(i - 1, buf);
                 cUIText_setUnicodeString(widget, buf);
                 widget->setVisible(1);
-                sprintf(name, str_timepct_d, i);
+                sprintf(name, "time%d", i);
                 widget = getText_F2B8(this, name);
                 mp->mpMemCard->GetFileTime(i - 1, buf);
                 cUIText_setUnicodeString(widget, buf);
@@ -515,22 +496,22 @@ void cFEStateProfileLoad::displayOn()
                 cUIText_setUnicodeString(widget, mTitle);
                 widget->setUseStaticColour(1);
                 widget->setStatic(1);
-                sprintf(name, str_datepct_d, i);
+                sprintf(name, "date%d", i);
                 widget = getText_F2B8(this, name);
                 widget->setVisible(0);
-                sprintf(name, str_timepct_d, i);
+                sprintf(name, "time%d", i);
                 widget = getText_F2B8(this, name);
                 widget->setVisible(0);
             }
         }
         if (cFEMemCard_checkNextAvailableDevice(this, mp, mp->mSelectedDevice, 1) == cFEMemCard::kNoNextDevice)
-            getText_F2B8(this, str_arrw_left)->setVisible(0);
+            getText_F2B8(this, "arrw_left")->setVisible(0);
         else
-            getText_F2B8(this, str_arrw_left)->setVisible(1);
+            getText_F2B8(this, "arrw_left")->setVisible(1);
         if (cFEMemCard_checkNextAvailableDevice(this, mp, mp->mSelectedDevice, 0) == cFEMemCard::kNoNextDevice)
-            getText_F2B8(this, str_arrw_right)->setVisible(0);
+            getText_F2B8(this, "arrw_right")->setVisible(0);
         else
-            getText_F2B8(this, str_arrw_right)->setVisible(1);
+            getText_F2B8(this, "arrw_right")->setVisible(1);
     }
 }
 #endif
@@ -543,7 +524,6 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cFEStateProfileLoad_displayOn(cFEStateProfileLoad* self);
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_playerpct_d[];
 
 /**
  * Resets the profile rows when no card is ready, or hands over to cFEStateProfileLoad_displayOn when one is.
@@ -566,7 +546,7 @@ void cFEStateProfileLoad::displayOff()
     }
     for (int i = 1; i < 7; i++) {
         char buf[64];
-        sprintf(buf, str_playerpct_d, i);
+        sprintf(buf, "player%d", i);
         cUIText* playerButton = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(buf));
         playerButton->setUseStaticColour(0);
         playerButton->setStatic(1);
@@ -592,8 +572,6 @@ extern "C" void cUIStateStack_push(void* self, void* state);
 extern "C" void cUIStateStack_pushCheck(void* self, void* state);
 extern int cBENewRaceInterface_bIsBamLocation;
 extern int gInLodge;
-extern char str_cPreGameLoadScreen[];
-extern char str_cFEStateTitle[];
 
 
 /**
@@ -629,13 +607,13 @@ void cFEStateProfileLoad::updateDone()
             race->submit();
 #if RETAIL_VTABLES
             SSXApp->setNextModule(
-                cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
+                cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, "cPreGameLoadScreen", 0x100, 0)));
 #else
-            SSXApp->setNextModule(new (str_cPreGameLoadScreen, 0x100, 0) cPreGameLoadScreen);
+            SSXApp->setNextModule(new ("cPreGameLoadScreen", 0x100, 0) cPreGameLoadScreen);
 #endif /* RETAIL_VTABLES */
         } else if (sel == cFEStateProfileLoad::kQuitToTitle) {
             gInLodge = 0;
-            void* st = cFEStateTitle_cFEStateTitle1(cMemMan_alloc(76, str_cFEStateTitle, 0, 0), mpEngine);
+            void* st = cFEStateTitle_cFEStateTitle1(cMemMan_alloc(76, "cFEStateTitle", 0, 0), mpEngine);
             cUIStateStack_push(&mpEngine->mStateStack, st);
         }
     }
@@ -670,7 +648,6 @@ extern "C" void cMCOverlayManager_GetMessage(void*, unsigned short*, int);
 void cMemMan_free(void* p);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_Temp_String[];
 
 /**
  * Starts saving the profile to the selected card slot when the save button is active.
@@ -691,7 +668,7 @@ void cFEStateProfileLoad::startSave()
         mIsSavePressed = 1;
         if (mIsStatusPopupOn == 0 && mAutoLoadOn == 0) {
             mPopupType = 22;
-            unsigned short* buf = (unsigned short*)operator_new_tag(1600, str_Temp_String, 0x100, 0);
+            unsigned short* buf = (unsigned short*)operator_new_tag(1600, "Temp String", 0x100, 0);
             cMCOverlayManager_GetMessage(cSSXApp_getMCManager(SSXApp), buf, 800);
             getPopup(buf, 1, 1, 0, 0, 1);
             mIsStatusPopupOn = 1;
@@ -730,9 +707,6 @@ extern "C" void strcpy3(void* dst, char* src);
 extern "C" void strcpy2(char* dst, void* src);
 extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 extern int cFEStateProfileLoad_mScreenAction;
-extern char str_kT_MEMPlayerName_b[];
-extern char str_Keyboard[];
-extern char str_kT_KEYUserName[];
 
 static inline unsigned short* GetText_K18FD90(char* key)
 {
@@ -792,7 +766,7 @@ void cFEStateProfileLoad::onWidgetEvent(cUIThing* item, unsigned int event)
             cBENewPlayerInterface_setPlayerName(player, self->mPlayerIdx, name);
             strcpy3(mp->mNewFileName, name);
         } else {
-            strcpy2(fmt, GetText_K18FD90(str_kT_MEMPlayerName_b));
+            strcpy2(fmt, GetText_K18FD90("kT_MEMPlayerName"));
             sprintf(buf, fmt, self->mPlayerIdx + 1);
             cBENewPlayerInterface_setPlayerName(player, self->mPlayerIdx, buf);
             strcpy3(mp->mNewFileName, buf);
@@ -814,10 +788,10 @@ void cFEStateProfileLoad::onWidgetEvent(cUIThing* item, unsigned int event)
                 if (((char*)self->mpKeyboard) == 0) {
 #if RETAIL_VTABLES
                     cKeyboardPopup* kb = (cKeyboardPopup*)cKeyboardPopup_cKeyboardPopup(
-                        cMemMan_alloc(1092, str_Keyboard, 0x100, 0), ((void*)self->mpEngine), this, 0,
+                        cMemMan_alloc(1092, "Keyboard", 0x100, 0), ((void*)self->mpEngine), this, 0,
                         self->mCtrlBits);
 #else
-                    cKeyboardPopup* kb = new (str_Keyboard, 0x100, 0)
+                    cKeyboardPopup* kb = new ("Keyboard", 0x100, 0)
                         cKeyboardPopup(self->mpEngine, this, 0, self->mCtrlBits);
 #endif /* RETAIL_VTABLES */
                     self->mpKeyboard = kb;
@@ -838,7 +812,7 @@ void cFEStateProfileLoad::onWidgetEvent(cUIThing* item, unsigned int event)
                     cKeyboardPopup_setIncludeKey(((char*)self->mpKeyboard), 66, 0, 2);
                     cKeyboardPopup_setMinCharacters(((char*)self->mpKeyboard), 1);
                 }
-                cKeyboardPopup_setStatic(((char*)self->mpKeyboard), GetText_K18FD90(str_kT_KEYUserName));
+                cKeyboardPopup_setStatic(((char*)self->mpKeyboard), GetText_K18FD90("kT_KEYUserName"));
                 self->mpKeyboard->mbClearOnFirst = 1;
                 cKeyboardPopup_setInputText(((char*)self->mpKeyboard), cBENewPlayerInterface_getPlayerName(cBE_getInterface_Fv(cBE_getBE(), 1), self->mPlayerIdx));
                 cUIStateStack_pushPopup(&self->mpScreen->mpState->mpEngine->mStateStack, ((char*)self->mpKeyboard));
@@ -901,17 +875,6 @@ struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char str_Title_SaveProfile[];
-extern char str_Title_LoadProfile[];
-extern char str_helptext_save[];
-extern char str_helptext_load[];
-extern char str_btext3[];
-extern char str_btext3a[];
-extern char str_btext5[];
-extern char str_pct_d_b[];
-extern char str_playerpct_d[];
-extern char str_onmenu[];
-extern char str_offmenu[];
 
 static inline cUIThing* getObj_02C0(cFEStateProfileLoad* self, char* name)
 {
@@ -930,31 +893,31 @@ static inline cUIThing* getObj_02C0(cFEStateProfileLoad* self, char* name)
 void cFEStateProfileLoad::initGeneral()
 {
     cUIThing* widget;
-    widget = getObj_02C0(this, str_Title_SaveProfile);
+    widget = getObj_02C0(this, "Title_SaveProfile");
     widget->setVisible(0);
-    widget = getObj_02C0(this, str_Title_LoadProfile);
+    widget = getObj_02C0(this, "Title_LoadProfile");
     widget->setVisible(0);
-    widget = getObj_02C0(this, str_helptext_save);
+    widget = getObj_02C0(this, "helptext_save");
     widget->setVisible(0);
-    widget = getObj_02C0(this, str_helptext_load);
+    widget = getObj_02C0(this, "helptext_load");
     widget->setVisible(0);
-    widget = getObj_02C0(this, str_btext3);
+    widget = getObj_02C0(this, "btext3");
     widget->setVisible(0);
-    widget = getObj_02C0(this, str_btext3a);
+    widget = getObj_02C0(this, "btext3a");
     widget->setVisible(0);
-    widget = getObj_02C0(this, str_btext5);
+    widget = getObj_02C0(this, "btext5");
     widget->setVisible(0);
     char buf[0x10];
     for (int i = 1; i < 7; i++) {
-        sprintf(buf, str_pct_d_b, i);
+        sprintf(buf, "%d", i);
         widget = getObj_02C0(this, buf);
         cUIText_setAsciiString((cUIText*)widget, buf);
-        sprintf(buf, str_playerpct_d, i);
+        sprintf(buf, "player%d", i);
         widget = getObj_02C0(this, buf);
         widget->mMiscData = i - 1;
     }
-    getObj_02C0(this, str_onmenu)->setFocus(0);
-    getObj_02C0(this, str_offmenu)->setFocus(1);
+    getObj_02C0(this, "onmenu")->setFocus(0);
+    getObj_02C0(this, "offmenu")->setFocus(1);
 }
 #endif
 
@@ -964,12 +927,6 @@ INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_initCreateScreen);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
-extern char str_Title_SaveProfile[];
-extern char str_helptext_save[];
-extern char str_kT_FEProfileNew[];
-extern char str_kT_HELPCreateSaveNewFile[];
-extern char str_btext3[];
-extern char str_btext5[];
 
 /**
  * Sets the profile screen up for creating a new profile save.
@@ -979,14 +936,14 @@ extern char str_btext5[];
  */
 void cFEStateProfileLoad::initCreateScreen()
 {
-    cUIText* titleText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Title_SaveProfile));
+    cUIText* titleText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Title_SaveProfile"));
     titleText->setVisible(1);
-    titleText->setUnicodeStringByID(GetHashValue32(str_kT_FEProfileNew));
-    cUIText* helpText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_helptext_save));
+    titleText->setUnicodeStringByID(GetHashValue32("kT_FEProfileNew"));
+    cUIText* helpText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("helptext_save"));
     helpText->setVisible(1);
-    helpText->setUnicodeStringByID(GetHashValue32(str_kT_HELPCreateSaveNewFile));
-    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext3))->setVisible(1);
-    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext5))->setVisible(1);
+    helpText->setUnicodeStringByID(GetHashValue32("kT_HELPCreateSaveNewFile"));
+    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("btext3"))->setVisible(1);
+    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("btext5"))->setVisible(1);
     mDeleteButtonActive = 1;
     mMainButtonActive = 1;
 }
@@ -998,10 +955,6 @@ INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_initLoadScreen);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cSSXApp_getMCManager(void* app);
-extern char str_Title_LoadProfile[];
-extern char str_helptext_load[];
-extern char str_btext3a[];
-extern char str_ps2sq[];
 
 
 /**
@@ -1013,10 +966,10 @@ extern char str_ps2sq[];
  */
 void cFEStateProfileLoad::initLoadScreen()
 {
-    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Title_LoadProfile))->setVisible(1);
-    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_helptext_load))->setVisible(1);
-    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext3a))->setVisible(1);
-    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ps2sq))->setVisible(0);
+    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Title_LoadProfile"))->setVisible(1);
+    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("helptext_load"))->setVisible(1);
+    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("btext3a"))->setVisible(1);
+    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ps2sq"))->setVisible(0);
     mDeleteButtonActive = 0;
     mMainButtonActive = 1;
     ((cMCOverlayManager*)cSSXApp_getMCManager(SSXApp))->mPollForFullCard = 0;
@@ -1028,10 +981,6 @@ INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_initSaveScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern char str_Title_SaveProfile[];
-extern char str_helptext_save[];
-extern char str_btext3[];
-extern char str_btext5[];
 /**
  * Sets up the profile screen as the save screen.
  *
@@ -1041,10 +990,10 @@ extern char str_btext5[];
  */
 void cFEStateProfileLoad::initSaveScreen()
 {
-    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Title_SaveProfile))->setVisible(1);
-    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_helptext_save))->setVisible(1);
-    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext3))->setVisible(1);
-    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext5))->setVisible(1);
+    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Title_SaveProfile"))->setVisible(1);
+    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("helptext_save"))->setVisible(1);
+    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("btext3"))->setVisible(1);
+    cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("btext5"))->setVisible(1);
     mDeleteButtonActive = 1;
     mMainButtonActive = 1;
 }

@@ -18,18 +18,6 @@ void cUIText_setAsciiString(cUIText* self, const char* s) __asm__("cUIText_setAs
 extern "C" void cScreenKeyboard_setInputText(void* self, char* s);
 extern "C" void cScreenKeyboard_getKeyObjName(void* self, int id, char* buf);
 extern "C" void cScreenKeyboard_getCursorObjName(void* self, int id, char* buf);
-extern char str_keyboard_arrLeft[];
-extern char str_keyboard_arrRight[];
-extern char str_keyboard_end[];
-extern char str_cursor_arrLeft[];
-extern char str_cursor_arrRight[];
-extern char str_cursor_end[];
-extern char str_cursor_A[];
-extern char str_profilename[];
-extern char str_lt_dash[];
-extern char str_dash_gt[];
-extern char str_END[];
-extern char str_mypro1[];
 
 /**
  * Sets up an on-screen keyboard on a screen: key labels, hidden cursors and the starting text "mypro1".
@@ -43,31 +31,31 @@ extern char str_mypro1[];
 void cScreenKeyboard::initScreenKeyboard(cUIScreen* screen)
 {
     cUIThing* textObj;
-    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32(str_keyboard_arrLeft));
+    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32("keyboard_arrLeft"));
     if (textObj != 0)
     {
         textObj->setVisible(1);
-        cUIText_setAsciiString((cUIText*)textObj, str_lt_dash);
+        cUIText_setAsciiString((cUIText*)textObj, "<-");
     }
-    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32(str_keyboard_arrRight));
+    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32("keyboard_arrRight"));
     if (textObj != 0)
     {
         textObj->setVisible(1);
-        cUIText_setAsciiString((cUIText*)textObj, str_dash_gt);
+        cUIText_setAsciiString((cUIText*)textObj, "->");
     }
-    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32(str_keyboard_end));
+    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32("keyboard_end"));
     if (textObj != 0)
     {
         textObj->setVisible(1);
-        cUIText_setAsciiString((cUIText*)textObj, str_END);
+        cUIText_setAsciiString((cUIText*)textObj, "END");
     }
-    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32(str_cursor_arrLeft));
+    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32("cursor_arrLeft"));
     if (textObj != 0)
         textObj->setVisible(0);
-    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32(str_cursor_arrRight));
+    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32("cursor_arrRight"));
     if (textObj != 0)
         textObj->setVisible(0);
-    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32(str_cursor_end));
+    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32("cursor_end"));
     if (textObj != 0)
         textObj->setVisible(0);
     char name[0x20];
@@ -99,11 +87,11 @@ void cScreenKeyboard::initScreenKeyboard(cUIScreen* screen)
             textObj->setVisible(0);
         ch[0]++;
     }
-    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32(str_cursor_A));
+    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32("cursor_A"));
     if (textObj != 0)
         textObj->setVisible(1);
-    cScreenKeyboard_setInputText(((char*)this), str_mypro1);
-    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32(str_profilename));
+    cScreenKeyboard_setInputText(((char*)this), "mypro1");
+    textObj = (cUIThing*)cUIScreen_getObjectByHashName(screen, GetHashValue32("profilename"));
     if (textObj != 0)
         cUIText_setAsciiString((cUIText*)textObj, mHiScoreName);
 }

@@ -19,7 +19,6 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 extern "C" void tMoviePlayOptions_SetDefaults(void* self);
 extern "C" int cMoviePlayer_init(void* p, void* q);
 extern "C" void _$_12cMoviePlayer(void* p, int a1);
-extern const char str_VidEnginePlayer[];
 
 
 /**
@@ -36,7 +35,7 @@ extern const char str_VidEnginePlayer[];
 bool cVidEngine::ReadyVideo(const char* pVideoFileName)
 {
     if (mpPlayer != 0) return false;
-    mpPlayer = new (str_VidEnginePlayer, 0x100, 0) cMoviePlayer;
+    mpPlayer = new ("VidEnginePlayer", 0x100, 0) cMoviePlayer;
     tMoviePlayOptions params;
     tMoviePlayOptions_SetDefaults(&params);
     //S

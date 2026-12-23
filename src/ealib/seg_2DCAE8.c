@@ -570,8 +570,6 @@ extern void USTR_copycstr(short *arg0, signed char *arg1);
 extern int output_number_C450(unsigned short **, double, int, int, int, int, unsigned short *)
     __asm__("output_number");
 extern double func_00412550_C450(int) __asm__("litodp");
-extern signed char str_0123456789abcdef_C450[] __asm__("str_0123456789abcdef");
-extern signed char str_0123456789ABCDEF_C450[] __asm__("str_0123456789ABCDEF");
 
 void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, va_list ap) __asm__("USTR_vsprintf");
 /**
@@ -596,8 +594,8 @@ void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, va_list ap) {
     int more;
 
     count = 0;
-    USTR_copycstr((short *)lower, str_0123456789abcdef_C450);
-    USTR_copycstr((short *)upper, str_0123456789ABCDEF_C450);
+    USTR_copycstr((short *)lower, "0123456789abcdef");
+    USTR_copycstr((short *)upper, "0123456789ABCDEF");
     fmtChar = *fmt++;
     for (;;) {
         while (fmtChar != 0 && fmtChar != '%') {
@@ -832,7 +830,6 @@ out:
 INCLUDE_ASM("ealib/seg_2DCAE8", USTR_strcpyW);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern char str_xpct_04x_CB20[] __asm__("str_xpct_04x");
 extern int sprintf_CB20(char *, const char *, ...) __asm__("sprintf");
 
 /**
@@ -846,7 +843,7 @@ void USTR_strcpyW(char *dst, unsigned short *src) {
     int wideChar;
     while ((wideChar = *src) != 0) {
         if ((unsigned short)wideChar >= 0x100 || ((unsigned short)wideChar == 92 && src[1] == 0x78)) {
-            sprintf_CB20(dst, str_xpct_04x_CB20, *src);
+            sprintf_CB20(dst, "\\x%04x", *src);
             dst += 6;
         } else {
             *dst++ = *src;
@@ -1593,7 +1590,6 @@ struct sC10File { char *name; int a; int b; char *path; };   /* built-in file ta
 extern int FILESYS_completeop_D8E8(int) __asm__("FILESYS_completeop");
 extern int BIG_typeofheader_D8E8(int) __asm__("BIG_typeofheader");
 extern int BIG_sizeofheader_D8E8(int) __asm__("BIG_sizeofheader");
-extern char str_bigfile_buf_D8E8[] __asm__("str_bigfile_buf");
 extern void iFILESYS_ExecCommand_D8E8(void *) __asm__("iFILESYS_ExecCommand");
 extern char iFILE_addbigreadcallback_D8E8[] __asm__("iFILE_addbigreadcallback");
 
@@ -1626,7 +1622,7 @@ void iFILE_addbigreadcallback(int opHandle, int opStatus, struct FILEBIG_def *bi
         fs = &gFileSysOpts;
         fs->free((void *)((int)bigNode->header));
         bigNode->headersize = n;
-        (*(int*)&bigNode->header) = (int)fs->malloc(str_bigfile_buf_D8E8, n, bigNode->memflags);
+        (*(int*)&bigNode->header) = (int)fs->malloc("bigfile buf", n, bigNode->memflags);
         opHandle = FILESYS_read(bigNode->handle, 0, ((int)bigNode->header), n, k, bigNode);
         FILESYS_callbackop(opHandle, iFILE_addbigreadcallback_D8E8);
     } else {
@@ -1682,7 +1678,6 @@ typedef struct { int buf; int size; int b; int pad; C_DAC0 *cmd; } R_DAC0;
 extern C_DAC0 *reserveop_DAC0(void) __asm__("reserveop");
 extern void iFILESYS_ExecCommand_DAC0(C_DAC0 *) __asm__("iFILESYS_ExecCommand");
 extern int strncmp_DAC0(char *, char *, int) __asm__("strncmp");
-extern char str_bigfile_buf_DAC0[] __asm__("str_bigfile_buf");
 extern int FILESYS_open_DAC0(char *, int, int, R_DAC0 *) __asm__("FILESYS_open");
 extern void fCF70_DAC0(int, void *) __asm__("FILESYS_callbackop");
 extern char iFILE_addbigopencallback_DAC0[] __asm__("iFILE_addbigopencallback");
@@ -1718,7 +1713,7 @@ int FILESYS_addbig(char *name, int memFlags, int priority, int userData) {
     ((R_DAC0 *)bigNode)->cmd = fileOp;
     ((R_DAC0 *)bigNode)->size = 0x800;
     ((R_DAC0 *)bigNode)->b = memFlags;
-    ((R_DAC0 *)bigNode)->buf = (int)gFileSysOpts.malloc(str_bigfile_buf_DAC0, 0x800, memFlags);
+    ((R_DAC0 *)bigNode)->buf = (int)gFileSysOpts.malloc("bigfile buf", 0x800, memFlags);
     fCF70_DAC0(FILESYS_open_DAC0(name, 1, priority, (R_DAC0 *)bigNode), iFILE_addbigopencallback_DAC0);
     return *(int *)fileOp;
 }
@@ -1868,7 +1863,6 @@ extern char *str_I_DE78[] __asm__("str_I");
 extern int currentfilesystem_DE78[] __asm__("currentfilesystem");
 extern int availablefilesystems_DE78[] __asm__("availablefilesystems");
 extern char currentdirectory_DE78[] __asm__("currentdirectory");
-extern char str_slash_e_DE78[] __asm__("str_slash_e");
 
 /**
  * Sets the file system's current path (currentdirectory) from @p path.
@@ -1896,7 +1890,7 @@ void FILESYS_setcurrentpath(char *path) {
     if (currentdirectory_DE78[0xFF] == 0) {
         len = strlen_DE78(currentdirectory_DE78);
         if (len > 0 && currentdirectory_DE78[len - 1] != 47) {
-            strcat_DE78(currentdirectory_DE78, str_slash_e_DE78);
+            strcat_DE78(currentdirectory_DE78, "/");
         }
     }
 }
@@ -2960,7 +2954,6 @@ extern void fCF70_F1E0(int, char *) __asm__("FILESYS_callbackop");
 extern int fD310_F1E0(int) __asm__("FILESYS_completeop");
 extern int fD5A0_F1E0(int, int, void *) __asm__("FILESYS_close");
 extern int fD648_F1E0(int, int, int, int, int, void *) __asm__("FILESYS_read");
-extern char D_5DA8_F1E0[] __asm__("D_00495DA8");
 extern char fF0B8_F1E0[] __asm__("loadfileclosecallback");
 extern char fF0F0_F1E0[] __asm__("loadfilereadcallback");
 
@@ -2983,7 +2976,7 @@ void loadfilesizecallback(int opHandle, int opStatus, REQUESTSTRUCTtag* userdata
     } else {
         old = userdata->readsize;
         userdata->readsize = fileSize;
-        buffer = ((int (*)(char*, int, int))gFileSysOpts.malloc)(D_5DA8_F1E0, fileSize, old);
+        buffer = ((int (*)(char*, int, int))gFileSysOpts.malloc)("ASYNCFILEBUF", fileSize, old);
         readSize = userdata->readsize;
         userdata->loadaddr = (char*)buffer;
         userdata->destaddr = (char*)buffer;
@@ -3086,7 +3079,6 @@ extern E_F488 *hlafile_request_F488 __asm__("hlafile_request");
 extern int numrequests_F488 __asm__("numrequests");
 extern E_F488 *freequeue_F488[2] __asm__("freequeue");
 extern char hlafile_mutex_F488[] __asm__("hlafile_mutex");
-extern char str_ASYNCFILE_F488[] __asm__("str_ASYNCFILE");
 extern void MUTEX_create_F488(void *) __asm__("MUTEX_create");
 
 /**
@@ -3102,7 +3094,7 @@ void ASYNCFILE_init(int n, int x) {
     int i;
     if (hlafile_request_F488 == 0 && n < 257) {
         numrequests_F488 = n;
-        reqs = ((E_F488*(*)(char*, int, int))gFileSysOpts.malloc)(str_ASYNCFILE_F488, n * 0x30, x);
+        reqs = ((E_F488*(*)(char*, int, int))gFileSysOpts.malloc)("ASYNCFILE", n * 0x30, x);
         freequeue_F488[1] = &reqs[n - 1];
         freequeue_F488[0] = reqs;
         hlafile_request_F488 = reqs;
@@ -7236,8 +7228,6 @@ extern struct CdCfg_4040 FILESYS_cdSettings_4040 __asm__("FILESYS_cdSettings");
 extern struct IsoEntry_4040 *D_00450C68;
 extern unsigned int D_00450C6C;
 extern int D_00450C70;
-extern char str_Named_Dir[];
-extern char str_slash_c[];
 extern char CDVD_sectorBuffer[];
 extern char CDVD_callbackThreadStack[];
 extern char D_0051AC80[];
@@ -7296,7 +7286,7 @@ unsigned int CDVD_initFileSystem(unsigned int n, void *files) {
     CDVD_state_4040.mode[0] = 0;
     CDVD_state_4040.mode[2] = 0;
     FlushCache_4040(0);
-    D_00450C68 = gFileSysOpts.malloc(str_Named_Dir, n * 264, 0);
+    D_00450C68 = gFileSysOpts.malloc("Named Dir", n * 264, 0);
     MEM_clear_4040(D_00450C68, n * 264);
     if ((struct EmbFile_4040*)gFileSysOpts.builtinFiles != 0) {
         builtinFile = (struct EmbFile_4040*)gFileSysOpts.builtinFiles;
@@ -7327,7 +7317,7 @@ unsigned int CDVD_initFileSystem(unsigned int n, void *files) {
             for (rec = CDVD_readCurrentSector_4040(); (char *)rec <= CDVD_sectorBuffer + 0x800; rec = (struct IsoDirRec_4040 *)((char *)rec + rec->len)) {
                 if (strncmp_4040(rec->name, FILESYS_cdSettings_4040.root, rec->name_len) == 0) {
                     strcat_4040(D_0051EC80, FILESYS_cdSettings_4040.root);
-                    strcat_4040(D_0051EC80, str_slash_c);
+                    strcat_4040(D_0051EC80, "/");
                     func_003E3758_4040(rec->lba, (rec->size + 0x7FF) >> 11);
                     break;
                 }
@@ -9118,7 +9108,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", REAL_abortmessage);
 #ifdef SKIP_ASM
 extern int vsprintf(char *dst, const char *fmt, va_list ap);
 extern void (*REALabortmessage_6070[])(char *, char *) __asm__("REALabortmessage");
-extern char str_pct_s_b_6070[] __asm__("str_pct_s_b");
 
 /**
  * Formats an abort message and hands it to the installed abort handler.
@@ -9138,7 +9127,7 @@ void REAL_abortmessage(const char *fmt, ...) {
     } else {
         buf[0] = 0;
     }
-    REALabortmessage_6070[0](str_pct_s_b_6070, buf);
+    REALabortmessage_6070[0]("%s", buf);
 }
 #endif
 
@@ -10137,7 +10126,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtil_advertise);
 extern void NetLib_callService_7120(int *, int, int, int, char *, int, int, int, int, int) __asm__("NetLib_callService");
 extern int NetLib_resolveService_7120(int *, int, int) __asm__("NetLib_resolveService");
 extern int sprintf_7120(char *, int *, int, int) __asm__("sprintf");
-extern int str_pct_s_pct_s_d_7120[] __asm__("str_pct_s_pct_s_d");
 
 /**
  * Advertises a name of a given kind on the network through the IOP game util.
@@ -10153,7 +10141,7 @@ void NetGameUtil_advertise(int util, int kind, int name) {
     char advertText[256];
     int request[4];
 
-    sprintf_7120(advertText, str_pct_s_pct_s_d_7120, kind, name);
+    sprintf_7120(advertText, "%s\t%s", kind, name);
     NetLib_resolveService_7120(request, 'gmut', 'advt');
     NetLib_callService_7120(request, 1, util, 0, advertText, -1, 0, 0, 1, 0);
 }
@@ -10183,7 +10171,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtil_locate);
 #ifdef SKIP_ASM
 extern int NetLib_callService_7218(int *, int, int, int, int, int, int, int, int, int *) __asm__("NetLib_callService");
 extern void NetLib_resolveService_7218(int *, int, int) __asm__("NetLib_resolveService");
-extern char str_empty_r_7218[] __asm__("str_empty_r");
 
 int NetGameUtil_locate_impl(int a, int b, char *c) __asm__("NetGameUtil_locate");
 /**
@@ -10202,7 +10189,7 @@ int NetGameUtil_locate_impl(int util, int kind, char *name) {
     int foundAddress;
 
     if (name == 0) {
-        name = str_empty_r_7218;
+        name = "";
     }
     NetLib_resolveService_7218(request, 'gmut', 'loca');
     NetLib_callService_7218(request, 1, util, 0, (int)name, -1, 0, 0, 1, &foundAddress);
@@ -10215,7 +10202,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", NetGameUtilQuery);
 #ifdef SKIP_ASM
 extern int NetLib_callService_72A0(int *, int, int, int, int, int, int, int, int, int *) __asm__("NetLib_callService");
 extern void NetLib_resolveService_72A0(int *, int, int) __asm__("NetLib_resolveService");
-extern char str_empty_r_72A0[] __asm__("str_empty_r");
 
 int NetGameUtilQuery_impl(int a, char *b, int c, int d) __asm__("NetGameUtilQuery");
 /**
@@ -10235,7 +10221,7 @@ int NetGameUtilQuery_impl(int util, char *kind, int buffer, int bufferSize) {
     int count;
 
     if (kind == 0) {
-        kind = str_empty_r_72A0;
+        kind = "";
     }
     NetLib_resolveService_72A0(request, 'gmut', 'quer');
     NetLib_callService_72A0(request, 5, util, 0, (int)kind, -1, buffer, bufferSize, 1, &count);
@@ -10602,7 +10588,6 @@ extern void SortList_setValue(int, int, void *);
 extern void *SortList_getValue(int, int);
 extern int HashTable_findInt(void *table, int key);
 extern void sprintf(void *, int *, int);
-extern int str_pct_d_e_7B00[] __asm__("str_pct_d_e");
 
 /**
  * Updates a room's user count in the lobby's room list.
@@ -10627,7 +10612,7 @@ void LobbyApi_setRoomPopulation(void *lobby, int roomId, int population) {
             temp_2_2 = SortList_getValue((*(int *)((char*)(lobby) + (0x314))), temp_2);
             if ((temp_2_2 != 0) && (population != (*(int *)((char*)(temp_2_2) + (0x10))))) {
                 (*(int *)((char*)(temp_2_2) + (0x10))) = population;
-                sprintf(temp_2_2 + 0x14, str_pct_d_e_7B00, population);
+                sprintf(temp_2_2 + 0x14, "%d", population);
                 SortList_setValue((*(int *)((char*)(lobby) + (0x314))), temp_2, temp_2_2);
             }
         }
@@ -10687,13 +10672,6 @@ extern int NetSession_getTick_7C40(int) __asm__("NetSession_getTick");
 extern int strcasecmp_7C40(char *, char *) __asm__("strcasecmp");
 extern void sprintf_7C40(char *, char *, int) __asm__("sprintf");
 
-extern char str_ORIG[];
-extern char str_NAME_b[];
-extern char str_empty_k[];
-extern char str_ADDR_b[];
-extern char str_PING_b[];
-extern char str_pct_dms[];
-
 struct Rec_7C40 {
     int f0;
     int tag;
@@ -10735,18 +10713,17 @@ void LobbyApi_handlePings(char *self) {
         if (PingRpc_pollResponse_7C40(*(int *)(self + 4), buf, &len, info) == 0) {
             break;
         }
-        addr = cDirtysock_tag_TagFieldGetAddr_7C40(cDirtysock_tag_TagFieldFind_7C40(buf, str_ORIG), info[1]);
-        cDirtysock_tag_TagFieldGetString_7C40(cDirtysock_tag_TagFieldFind_7C40(buf, str_NAME_b), name, 0x20,
-                                              str_empty_k);
+        addr = cDirtysock_tag_TagFieldGetAddr_7C40(cDirtysock_tag_TagFieldFind_7C40(buf, "ORIG"), info[1]);
+        cDirtysock_tag_TagFieldGetString_7C40(cDirtysock_tag_TagFieldFind_7C40(buf, "NAME"), name, 0x20, "");
         if (LobbyApi_takePing_7C40(self, &rec, name, addr, 0) != 0 && rec.fn != 0) {
             ev.mType = 0;
             ev.mKind = 'ping';
             ev.mStatus = 0;
             ev.mpTagText = evbuf;
             evbuf[0] = 0;
-            cDirtysock_tag_TagFieldSetString_7C40(evbuf, 0x200, str_NAME_b, name);
-            cDirtysock_tag_TagFieldSetNumber_7C40(evbuf, 0x200, str_ADDR_b, rec.id);
-            cDirtysock_tag_TagFieldSetNumber_7C40(evbuf, 0x200, str_PING_b, info[0]);
+            cDirtysock_tag_TagFieldSetString_7C40(evbuf, 0x200, "NAME", name);
+            cDirtysock_tag_TagFieldSetNumber_7C40(evbuf, 0x200, "ADDR", rec.id);
+            cDirtysock_tag_TagFieldSetNumber_7C40(evbuf, 0x200, "PING", info[0]);
             rec.fn(self, &ev, rec.ctx);
         }
         if (*(int *)(self + 0x310) != 0) {
@@ -10754,7 +10731,7 @@ void LobbyApi_handlePings(char *self) {
 
             for (len = 0; (listEntry = SortList_getAt_7C40(*(int *)(self + 0x314), len)) != 0; len++) {
                 if (*(unsigned int *)(listEntry + 0x64) == addr) {
-                    sprintf_7C40(listEntry + 0x5C, str_pct_dms, info[0]);
+                    sprintf_7C40(listEntry + 0x5C, "%dms", info[0]);
                     if (len < SortList_getPassCount_7C40(*(int *)(self + 0x314))) {
                         SortList_bumpChanged_7C40(*(int *)(self + 0x314), 1);
                     }
@@ -10766,7 +10743,7 @@ void LobbyApi_handlePings(char *self) {
 
             for (len = 0; (listEntry = SortList_getAt_7C40(*(int *)(self + 0x328), len)) != 0; len++) {
                 if (strcasecmp_7C40(listEntry + 8, name) == 0) {
-                    sprintf_7C40(listEntry + 0x28, str_pct_dms, info[0]);
+                    sprintf_7C40(listEntry + 0x28, "%dms", info[0]);
                     SortList_bumpChanged_7C40(*(int *)(self + 0x328), 1);
                 }
             }
@@ -10780,9 +10757,9 @@ void LobbyApi_handlePings(char *self) {
             ev.mStatus = -1;
             ev.mpTagText = evbuf;
             evbuf[0] = 0;
-            cDirtysock_tag_TagFieldSetString_7C40(evbuf, 0x200, str_NAME_b, rec.name);
-            cDirtysock_tag_TagFieldSetNumber_7C40(evbuf, 0x200, str_ADDR_b, rec.id);
-            cDirtysock_tag_TagFieldSetNumber_7C40(evbuf, 0x200, str_PING_b, 0);
+            cDirtysock_tag_TagFieldSetString_7C40(evbuf, 0x200, "NAME", rec.name);
+            cDirtysock_tag_TagFieldSetNumber_7C40(evbuf, 0x200, "ADDR", rec.id);
+            cDirtysock_tag_TagFieldSetNumber_7C40(evbuf, 0x200, "PING", 0);
             rec.fn(self, &ev, rec.ctx);
         }
     }
@@ -10839,7 +10816,6 @@ void LobbyApi_dropConnection(LobbyApiRefT* lobby, int reason, int flags) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_create);
 #ifdef SKIP_ASM
-extern char str_VERS_c_7FF0[] __asm__("str_VERS_c");
 extern void *lobbyman_alloc_7FF0(int) __asm__("lobbyman_alloc");
 extern void memset_7FF0(void *, int, int) __asm__("memset");
 extern char *strchr_7FF0(char *, int) __asm__("strchr");
@@ -10873,7 +10849,7 @@ void *LobbyApi_create(char *tagString, int debugData, int debugProc) {
             if (strchr_7FF0(tagString, 61) != 0) {
                 cDirtysock_tag_TagFieldDupl_7FF0(lobbyRef->mTags, 0x100, tagString);
             } else {
-                cDirtysock_tag_TagFieldSetString_7FF0(lobbyRef->mTags, 0x100, str_VERS_c_7FF0, tagString);
+                cDirtysock_tag_TagFieldSetString_7FF0(lobbyRef->mTags, 0x100, "VERS", tagString);
             }
         }
         *(int*)lobbyRef = NetSession_create_7FF0(0x8000);
@@ -11079,9 +11055,6 @@ extern void NetSession_send_8368(int, int, int, char *, int) __asm__("NetSession
 extern void strcat_8368(char *, char *) __asm__("strcat");
 
 /* "ROOMS=", "RANKS=", "USERS=", "1", "0" (in .sdata, 8-aligned); the original used string literals */
-extern char D_004A48B0[] __attribute__((aligned(8)));
-extern char D_004A48B8[] __attribute__((aligned(8)));
-extern char D_004A48C0[] __attribute__((aligned(8)));
 extern char D_004A48C8[];
 extern char D_004A48D0[];
 
@@ -11108,11 +11081,11 @@ int LobbyApi_setListEnabled(struct O_8368 *self, unsigned int i, int on) {
         return 0;
     }
     if (i == 0) {
-        __builtin_memcpy(buf, D_004A48B0, 7);
+        __builtin_memcpy(buf, "ROOMS=", 7);
     } else if (i == 2) {
-        __builtin_memcpy(buf, D_004A48B8, 7);
+        __builtin_memcpy(buf, "RANKS=", 7);
     } else if (i == 1) {
-        __builtin_memcpy(buf, D_004A48C0, 7);
+        __builtin_memcpy(buf, "USERS=", 7);
     } else {
         buf[0] = 0;
     }
@@ -11580,8 +11553,6 @@ extern char *strncpy_8DC0(char *, char *, int) __asm__("strncpy");
 extern int TagFieldSetString_8DC0(char *, int, char *, char *) __asm__("cDirtysock_tag_TagFieldSetString");
 extern int TagFieldSetAddress_8DC0(char *, int, char *, int) __asm__("cDirtysock_tag_TagFieldSetAddress");
 extern int PingRpc_request_8DC0(int, int, char *, int) __asm__("PingRpc_request");
-extern char str_NAME_b_8DC0[] __asm__("str_NAME_b");
-extern char str_ADDR_b_8DC0[] __asm__("str_ADDR_b");
 
 /**
  * Pings a host through the lobby's ping object and returns the ping's request id.
@@ -11612,8 +11583,8 @@ int LobbyApi_ping(S_8DC0 *self, char *name, int addr, int x, int callback, int c
     n->t = NetSession_getTick_8DC0(self->mpSession) + x;
     strncpy_8DC0(n->name, name, 0x1F);
     buf[0] = 0;
-    TagFieldSetString_8DC0(buf, 0x100, str_NAME_b_8DC0, name);
-    TagFieldSetAddress_8DC0(buf, 0x100, str_ADDR_b_8DC0, addr);
+    TagFieldSetString_8DC0(buf, 0x100, "NAME", name);
+    TagFieldSetAddress_8DC0(buf, 0x100, "ADDR", addr);
     PingRpc_request_8DC0(self->mpPing, addr, buf, 0x100);
     self->mPingsOutstanding++;
     return n->id;
@@ -11687,7 +11658,6 @@ extern char str_recv_pct_cpct_cpct_cpct_c_pct_cpct_cpct_8FD0[] __asm__("str_recv
 extern char str_null_data_8FD0[] __asm__("str_null_data");
 extern char str_binary_data_8FD0[] __asm__("str_binary_data");
 extern char str_long_data_8FD0[] __asm__("str_long_data");
-extern char str_pct_s_e_8FD0[] __asm__("str_pct_s_e");
 
 /**
  * Prints an incoming lobby message for debugging.
@@ -11734,7 +11704,7 @@ void LobbyApi_printMessage(void *out, int *event) {
     } else if (n > 0xF0) {
         LobbyApi_debugPrintf_8FD0(out, str_long_data_8FD0);
     } else {
-        LobbyApi_debugPrintf_8FD0(out, str_pct_s_e_8FD0, eventText);
+        LobbyApi_debugPrintf_8FD0(out, "%s\n", eventText);
     }
 }
 #endif
@@ -11836,7 +11806,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_pickRoom);
 /* A room record (LobbyApi_update's Room_95C8; names ours, from the tags). */
 struct N_9378 { int id; int f4; unsigned int flags; int userLimit; int userCount; int userCountText; int flagText;
     char name[1]; };
-extern char D_004A4888_9378[] __asm__("str_empty_k");
 extern int SortList_update_9378(int) __asm__("SortList_update");
 extern int SortList_bumpChanged(int, int);
 extern int SortList_getPassCount_9378(int) __asm__("SortList_getPassCount");
@@ -11867,7 +11836,7 @@ int LobbyApi_pickRoom_impl(char *self, int limit, unsigned int mask, unsigned in
     int mini = def;
 
     if (name == 0) {
-        name = D_004A4888_9378;
+        name = "";
     }
     if (*(int *)(self + 0x310) != 0) {
     i = 0;
@@ -11906,7 +11875,6 @@ extern int cDirtysock_tag_TagFieldGetNumber_94F0(int, int) __asm__("cDirtysock_t
 extern void LobbyApi_debugPrintf_94F0(void *, char *) __asm__("LobbyApi_debugPrintf");
 extern int func_003F4330_94F0(void) __asm__("func_003F4330");
 extern char str_server_ICMP_timeout_94F0[] __asm__("str_server_ICMP_timeout");
-extern char str_PING_b_94F0[] __asm__("str_PING_b");
 
 /**
  * Ping routine for the lobby's server pings (installed by LobbyApi_pingServer).
@@ -11922,7 +11890,8 @@ extern char str_PING_b_94F0[] __asm__("str_PING_b");
 void LobbyApi_onServerPing(void *lobby, void *event) {
     int n;
     if (*(int *)((char *)event + 4) == 'ping') {
-        n = cDirtysock_tag_TagFieldGetNumber_94F0(cDirtysock_tag_TagFieldFind_94F0(*(int *)((char *)event + 0xC), str_PING_b_94F0), 0);
+        n = cDirtysock_tag_TagFieldGetNumber_94F0(
+                cDirtysock_tag_TagFieldFind_94F0(*(int *)((char *)event + 0xC), "PING"), 0);
         if (n == 0) {
             LobbyApi_debugPrintf_94F0(lobby, str_server_ICMP_timeout_94F0);
             *(int *)((char *)lobby + 0x20) += 1;
@@ -11944,7 +11913,6 @@ void LobbyApi_onServerPing(void *lobby, void *event) {
 INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_pingServer);
 #ifdef SKIP_ASM
 extern void LobbyApi_ping_9590(void *, void *, int, int, void *, int) __asm__("LobbyApi_ping");
-extern char str_server_9590[] __asm__("str_server");
 extern char LobbyApi_onServerPing_9590[] __asm__("LobbyApi_onServerPing");
 
 /**
@@ -11954,7 +11922,7 @@ extern char LobbyApi_onServerPing_9590[] __asm__("LobbyApi_onServerPing");
  * @param lobby  the lobby
  */
 void LobbyApi_pingServer(LobbyApiRefT* lobby) {
-    LobbyApi_ping_9590(lobby, str_server_9590, lobby->mAddress, 3000, LobbyApi_onServerPing_9590, 0);
+    LobbyApi_ping_9590(lobby, "@server", lobby->mAddress, 3000, LobbyApi_onServerPing_9590, 0);
 }
 #endif
 
@@ -12095,32 +12063,10 @@ extern unsigned int NetSession_getTick_95C8(int) __asm__("NetSession_getTick");
 
 extern char str_connecting_to_pct_08x_pct_d_95C8[] __asm__("str_connecting_to_pct_08x_pct_d");
 extern char D_00495FB0_95C8[] __asm__("D_00495FB0");
-extern char str_pct_d_e_95C8[] __asm__("str_pct_d_e");
-extern char str_NAME_b_95C8[] __asm__("str_NAME_b");
-extern char D_004A4888_95C8[] __asm__("str_empty_k");
-extern char str_ADDR_b_95C8[] __asm__("str_ADDR_b");
-extern char str_MASK_95C8[] __asm__("str_MASK");
-extern char str_CHAN_b_95C8[] __asm__("str_CHAN_b");
-extern char D_004A4908_95C8[] __asm__("D_004A4908");
-extern char D_004A4910_95C8[] __asm__("D_004A4910");
-extern char D_004A4918_95C8[] __asm__("D_004A4918");
-extern char D_004A4920_95C8[] __asm__("D_004A4920");
-extern char D_004A4928_95C8[] __asm__("D_004A4928");
-extern char D_004A4930_95C8[] __asm__("D_004A4930");
-extern char D_004A4938_95C8[] __asm__("D_004A4938");
-extern char D_004A4940_95C8[] __asm__("D_004A4940");
-extern char D_004A4948_95C8[] __asm__("D_004A4948");
-extern char D_004A4950_95C8[] __asm__("D_004A4950");
-extern char D_004A4958_95C8[] __asm__("D_004A4958");
-extern char D_004A4960_95C8[] __asm__("D_004A4960");
 extern char D_004A4968_95C8[] __asm__("D_004A4968");
 extern char D_004A4970_95C8[] __asm__("D_004A4970");
 extern char D_004A4978_95C8[] __asm__("D_004A4978");
 extern char D_004A4980_95C8[] __asm__("D_004A4980");
-extern char D_004A4988_95C8[] __asm__("D_004A4988");
-extern char D_004A4990_95C8[] __asm__("D_004A4990");
-extern char D_004A4998_95C8[] __asm__("D_004A4998");
-extern char D_004A49A0_95C8[] __asm__("D_004A49A0");
 extern char D_004A49A8_95C8[] __asm__("D_004A49A8");
 extern char D_004A49B0_95C8[] __asm__("D_004A49B0");
 extern char D_004A49B8_95C8[] __asm__("D_004A49B8");
@@ -12136,16 +12082,10 @@ extern char D_004A4A00_95C8[] __asm__("D_004A4A00");
 extern char D_004A4A08_95C8[] __asm__("D_004A4A08");
 extern char D_004A4A10_95C8[] __asm__("D_004A4A10");
 extern char D_004A4A18_95C8[] __asm__("D_004A4A18") __attribute__((aligned(8)));
-extern char D_004A4A20_95C8[] __asm__("D_004A4A20");
 extern char D_004A4A28_95C8[] __asm__("D_004A4A28");
 extern char D_004A4A30_95C8[] __asm__("D_004A4A30");
 extern char D_004A4A38_95C8[] __asm__("D_004A4A38");
 extern char D_004A4A40_95C8[] __asm__("D_004A4A40");
-extern char D_004A4A48_95C8[] __asm__("D_004A4A48");
-extern char D_004A4A50_95C8[] __asm__("D_004A4A50");
-extern char D_004A4A58_95C8[] __asm__("D_004A4A58");
-extern char D_004A4A60_95C8[] __asm__("D_004A4A60");
-extern char D_004A4A68_95C8[] __asm__("D_004A4A68");
 
 /**
  * Runs the lobby client: timeouts, pings and every message from the server.
@@ -12200,7 +12140,7 @@ void LobbyApi_update(struct Lob_95C8 *self)
         if (kind == 0x7E706E67) {
             if (self->mLastPing != 0xFFFFFFFF) {
                 TagDupl_95C8(buf, 0x100, data);
-                TagSetNumber_95C8(buf, 0x100, D_004A4908_95C8, self->mLastPing);
+                TagSetNumber_95C8(buf, 0x100, "TIME", self->mLastPing);
                 data = buf;
                 len = -1;
             }
@@ -12221,12 +12161,12 @@ void LobbyApi_update(struct Lob_95C8 *self)
                 if (kind == 0x40646972) {
                     int port = NetSession_getStatus_95C8(self->mpSession, 'lprt');
                     self->mLocalAddr = NetSession_getStatus_95C8(self->mpSession, 'ladr');
-                    if (TagFind_95C8(data, D_004A4910_95C8) == 0) {
-                        self->mAddress = TagGetAddr_95C8(TagFind_95C8(data, str_ADDR_b_95C8), 0);
-                        self->mPort = TagGetNumber_95C8(TagFind_95C8(data, D_004A4918_95C8), 0);
+                    if (TagFind_95C8(data, "DIRECT") == 0) {
+                        self->mAddress = TagGetAddr_95C8(TagFind_95C8(data, "ADDR"), 0);
+                        self->mPort = TagGetNumber_95C8(TagFind_95C8(data, "PORT"), 0);
                     }
-                    self->mSess = TagGetNumber_95C8(TagFind_95C8(data, D_004A4920_95C8), 0);
-                    TagGetString_95C8(TagFind_95C8(data, str_MASK_95C8), self->mMask, 0x40, D_004A4888_95C8);
+                    self->mSess = TagGetNumber_95C8(TagFind_95C8(data, "SESS"), 0);
+                    TagGetString_95C8(TagFind_95C8(data, "MASK"), self->mMask, 0x40, "");
                     NetSession_disconnect_95C8(self->mpSession);
                     if (self->mAddress != 0) {
                         self->mState = 'conn';
@@ -12234,19 +12174,19 @@ void LobbyApi_update(struct Lob_95C8 *self)
                         LobbyApi_debugPrintf_95C8(self, str_connecting_to_pct_08x_pct_d_95C8, self->mAddress, self->mPort);
                         NetSession_connect_95C8(self->mpSession, self->mAddress, self->mPort);
                         buf[0] = 0;
-                        TagSetAddress_95C8(buf, 0x100, str_ADDR_b_95C8, self->mLocalAddr);
-                        TagSetNumber_95C8(buf, 0x100, D_004A4918_95C8, port);
+                        TagSetAddress_95C8(buf, 0x100, "ADDR", self->mLocalAddr);
+                        TagSetNumber_95C8(buf, 0x100, "PORT", port);
                         NetSession_send_95C8(self->mpSession, 'addr', 0, buf, -1);
                         break;
                     }
-                    TagGetString_95C8(TagFind_95C8(data, D_004A4928_95C8), self->mDownText, 0x100, D_004A4888_95C8);
+                    TagGetString_95C8(TagFind_95C8(data, "DOWN"), self->mDownText, 0x100, "");
                     self->mEventFlags |= 0x400;
                 }
                 kind = 0;
             }
             if (kind == -1 && code == -1) {
                 buf[0] = 0;
-                TagSetBinary_95C8(buf, 0x100, D_004A4930_95C8, D_00495FB0_95C8, 10);
+                TagSetBinary_95C8(buf, 0x100, "SKEY", D_00495FB0_95C8, 10);
                 NetSession_send_95C8(self->mpSession, 'skey', 0, buf, -1);
                 self->mMore = 1;
                 self->mState = 'skey';
@@ -12255,7 +12195,7 @@ void LobbyApi_update(struct Lob_95C8 *self)
             }
             if (self->mState == 'skey' && (kind == 'skey' || kind == 'sele') && code == 0) {
                 if (kind == 'skey') {
-                    TagGetBinary_95C8(TagFind_95C8(data, D_004A4930_95C8), self->mSessionKey, 0x10);
+                    TagGetBinary_95C8(TagFind_95C8(data, "SKEY"), self->mSessionKey, 0x10);
                 }
                 self->mEventFlags |= 1;
                 self->mState = 'idle';
@@ -12279,39 +12219,39 @@ void LobbyApi_update(struct Lob_95C8 *self)
             if (kind == 'auth' && code == 0) {
                 self->mState = 'auth';
                 self->mEventFlags |= 2;
-                TagGetString_95C8(TagFind_95C8(data, str_NAME_b_95C8), self->mAccount, 0x40, D_004A4888_95C8);
-                self->mExternalAddr = TagGetAddr_95C8(TagFind_95C8(data, str_ADDR_b_95C8), 0);
+                TagGetString_95C8(TagFind_95C8(data, "NAME"), self->mAccount, 0x40, "");
+                self->mExternalAddr = TagGetAddr_95C8(TagFind_95C8(data, "ADDR"), 0);
             }
             if (kind == 'acct' && code == 0) {
                 self->mState = 'acct';
                 self->mEventFlags |= 2;
             }
             if (kind == 'snap' && --self->mPendingSnapshots == 0 && code == 0) {
-                self->mChannel = TagGetNumber_95C8(TagFind_95C8(data, str_CHAN_b_95C8), 0);
+                self->mChannel = TagGetNumber_95C8(TagFind_95C8(data, "CHAN"), 0);
             }
             if (kind == 'sele' && code == 0) {
-                self->mMore = TagGetNumber_95C8(TagFind_95C8(data, D_004A4938_95C8), 0);
-                self->mSlots = TagGetNumber_95C8(TagFind_95C8(data, D_004A4940_95C8), 0);
+                self->mMore = TagGetNumber_95C8(TagFind_95C8(data, "MORE"), 0);
+                self->mSlots = TagGetNumber_95C8(TagFind_95C8(data, "SLOTS"), 0);
             }
             if (kind == 'pers' && code == 0) {
-                TagGetString_95C8(TagFind_95C8(data, D_004A4948_95C8), self->mPersona, 0x40, D_004A4888_95C8);
+                TagGetString_95C8(TagFind_95C8(data, "PERS"), self->mPersona, 0x40, "");
                 self->mNextPingTime = now;
             }
             if (kind == 0x2B736573) {
                 memset_95C8(&self->sess, 0, sizeof(self->sess));
-                TagGetString_95C8(TagFind_95C8(data, str_NAME_b_95C8), self->sess.name, 0x20, D_004A4888_95C8);
-                TagGetString_95C8(TagFind_95C8(data, D_004A4950_95C8), self->sess.self, 0x20, D_004A4888_95C8);
-                TagGetString_95C8(TagFind_95C8(data, D_004A4958_95C8), self->sess.host, 0x20, D_004A4888_95C8);
-                TagGetString_95C8(TagFind_95C8(data, D_004A4960_95C8), self->sess.oppo, 0x20, D_004A4888_95C8);
-                TagGetString_95C8(TagFind_95C8(data, D_004A4968_95C8), self->sess.player1, 0x10, D_004A4888_95C8);
-                TagGetString_95C8(TagFind_95C8(data, D_004A4970_95C8), self->sess.player2, 0x10, D_004A4888_95C8);
-                TagGetString_95C8(TagFind_95C8(data, D_004A4978_95C8), self->sess.player3, 0x10, D_004A4888_95C8);
-                TagGetString_95C8(TagFind_95C8(data, D_004A4980_95C8), self->sess.player4, 0x10, D_004A4888_95C8);
-                TagGetString_95C8(TagFind_95C8(data, D_004A4988_95C8), self->sess.auth, 0x40, D_004A4888_95C8);
-                self->sess.addr = TagGetAddr_95C8(TagFind_95C8(data, str_ADDR_b_95C8), 0);
-                self->sess.from = TagGetAddr_95C8(TagFind_95C8(data, D_004A4990_95C8), 0);
-                self->sess.seed = TagGetNumber_95C8(TagFind_95C8(data, D_004A4998_95C8), 0);
-                self->sess.when = TagGetTime_95C8(TagFind_95C8(data, D_004A49A0_95C8), 0);
+                TagGetString_95C8(TagFind_95C8(data, "NAME"), self->sess.name, 0x20, "");
+                TagGetString_95C8(TagFind_95C8(data, "SELF"), self->sess.self, 0x20, "");
+                TagGetString_95C8(TagFind_95C8(data, "HOST"), self->sess.host, 0x20, "");
+                TagGetString_95C8(TagFind_95C8(data, "OPPO"), self->sess.oppo, 0x20, "");
+                TagGetString_95C8(TagFind_95C8(data, D_004A4968_95C8), self->sess.player1, 0x10, "");
+                TagGetString_95C8(TagFind_95C8(data, D_004A4970_95C8), self->sess.player2, 0x10, "");
+                TagGetString_95C8(TagFind_95C8(data, D_004A4978_95C8), self->sess.player3, 0x10, "");
+                TagGetString_95C8(TagFind_95C8(data, D_004A4980_95C8), self->sess.player4, 0x10, "");
+                TagGetString_95C8(TagFind_95C8(data, "AUTH"), self->sess.auth, 0x40, "");
+                self->sess.addr = TagGetAddr_95C8(TagFind_95C8(data, "ADDR"), 0);
+                self->sess.from = TagGetAddr_95C8(TagFind_95C8(data, "FROM"), 0);
+                self->sess.seed = TagGetNumber_95C8(TagFind_95C8(data, "SEED"), 0);
+                self->sess.when = TagGetTime_95C8(TagFind_95C8(data, "WHEN"), 0);
                 self->mEventFlags |= 0x200;
                 if (self->cb[4].fn != 0) {
                     ev.type = 4;
@@ -12341,14 +12281,14 @@ void LobbyApi_update(struct Lob_95C8 *self)
             if (kind == 0x2B77686F) {
                 int room;
                 int count;
-                TagGetString_95C8(TagFind_95C8(data, D_004A49B0_95C8), self->mPersona, 0x40, D_004A4888_95C8);
+                TagGetString_95C8(TagFind_95C8(data, D_004A49B0_95C8), self->mPersona, 0x40, "");
                 self->mUserFlags = TagGetFlags_95C8(TagFind_95C8(data, D_004A49A8_95C8), 0);
                 room = TagGetNumber_95C8(TagFind_95C8(data, D_004A49B8_95C8), 0);
                 count = TagGetNumber_95C8(TagFind_95C8(data, D_004A49C0_95C8), 0);
                 if (room != self->mRoomId) {
                     self->mRoomId = room;
                     LobbyApi_setRoomPopulation_95C8(self, room, count);
-                    TagGetString_95C8(TagFind_95C8(data, D_004A49C8_95C8), self->mRoomName, 0x40, D_004A4888_95C8);
+                    TagGetString_95C8(TagFind_95C8(data, D_004A49C8_95C8), self->mRoomName, 0x40, "");
                     self->mRoomFlags = TagGetFlags_95C8(TagFind_95C8(data, D_004A49D0_95C8), 0);
                     self->mEventFlags |= 8;
                     if (self->s[1].h != 0) {
@@ -12366,20 +12306,20 @@ void LobbyApi_update(struct Lob_95C8 *self)
                         struct Room_95C8 *roomRecord = lobbyman_alloc_95C8(sizeof(struct Room_95C8));
                         memset_95C8(roomRecord, 0, sizeof(struct Room_95C8));
                         roomRecord->id = id;
-                        TagGetString_95C8(TagFind_95C8(data, D_004A49B0_95C8), roomRecord->name, 0x20, D_004A4888_95C8);
-                        TagGetString_95C8(TagFind_95C8(data, D_004A49E0_95C8), roomRecord->host, 0x20, D_004A4888_95C8);
+                        TagGetString_95C8(TagFind_95C8(data, D_004A49B0_95C8), roomRecord->name, 0x20, "");
+                        TagGetString_95C8(TagFind_95C8(data, D_004A49E0_95C8), roomRecord->host, 0x20, "");
                         roomRecord->flags = TagGetFlags_95C8(TagFind_95C8(data, D_004A49A8_95C8), -1);
                         roomRecord->addr = TagGetAddr_95C8(TagFind_95C8(data, D_004A49E8_95C8), 0);
                         roomRecord->userCount = TagGetNumber_95C8(TagFind_95C8(data, D_004A49F0_95C8), 0);
                         roomRecord->userLimit = TagGetNumber_95C8(TagFind_95C8(data, D_004A49F8_95C8), 0);
-                        sprintf_95C8(roomRecord->userCountText, str_pct_d_e_95C8, roomRecord->userCount);
+                        sprintf_95C8(roomRecord->userCountText, "%d", roomRecord->userCount);
                         strcpy(roomRecord->flagText, (roomRecord->flags & 0x10000) ? D_004A4A00_95C8 : D_004A4A08_95C8);
                         roomRecord->ping[0] = 0;
                         len = TagGetNumber_95C8(TagFind_95C8(data, D_004A4A10_95C8), -1);
                         if (len == 0) {
                             __builtin_memcpy(roomRecord->ping, D_004A4A18_95C8, 4);
                         } else if (len > 0) {
-                            sprintf_95C8(roomRecord->ping, D_004A4A20_95C8, len);
+                            sprintf_95C8(roomRecord->ping, "~%dms", len);
                         }
                         entryRef = HashTable_findInt_95C8(self->s[0].h, roomRecord->id);
                         if (entryRef != 0) {
@@ -12406,7 +12346,7 @@ void LobbyApi_update(struct Lob_95C8 *self)
             }
             if (kind == 0x2B706F70 && self->s[0].h != 0) {
                 char *popCursor;
-                TagGetString_95C8(TagFind_95C8(data, D_004A4A28_95C8), pop, sizeof(pop), D_004A4888_95C8);
+                TagGetString_95C8(TagFind_95C8(data, D_004A4A28_95C8), pop, sizeof(pop), "");
                 popCursor = pop;
                 while (*popCursor != 0) {
                     int count;
@@ -12443,15 +12383,13 @@ void LobbyApi_update(struct Lob_95C8 *self)
                         struct User_95C8 *userRecord = lobbyman_alloc_95C8(sizeof(struct User_95C8));
                         memset_95C8(userRecord, 0, sizeof(struct User_95C8));
                         userRecord->id = id;
-                        TagGetString_95C8(TagFind_95C8(data, D_004A49B0_95C8), userRecord->name, 0x20, D_004A4888_95C8);
+                        TagGetString_95C8(TagFind_95C8(data, D_004A49B0_95C8), userRecord->name, 0x20, "");
                         userRecord->addr = TagGetAddr_95C8(TagFind_95C8(data, D_004A49E8_95C8), 0);
-                        TagGetString_95C8(TagFind_95C8(data, D_004A4A10_95C8), userRecord->ping, 8, D_004A4888_95C8);
+                        TagGetString_95C8(TagFind_95C8(data, D_004A4A10_95C8), userRecord->ping, 8, "");
                         userRecord->flags = TagGetFlags_95C8(TagFind_95C8(data, D_004A49A8_95C8), 0);
-                        TagGetString_95C8(TagFind_95C8(data, D_004A4A30_95C8), userRecord->stats, 0x80,
-                                D_004A4888_95C8);
+                        TagGetString_95C8(TagFind_95C8(data, D_004A4A30_95C8), userRecord->stats, 0x80, "");
                         userRecord->rank = TagGetNumber_95C8(TagFind_95C8(data, D_004A49C8_95C8), 0);
-                        TagGetString_95C8(TagFind_95C8(data, D_004A4A38_95C8), userRecord->extra, 0x80,
-                                D_004A4888_95C8);
+                        TagGetString_95C8(TagFind_95C8(data, D_004A4A38_95C8), userRecord->extra, 0x80, "");
                         entryRef = HashTable_findInt_95C8(self->s[1].h, userRecord->id);
                         if (entryRef != 0) {
                             struct User_95C8 *old = SortList_getValue_95C8(self->s[1].list, entryRef);
@@ -12486,8 +12424,8 @@ void LobbyApi_update(struct Lob_95C8 *self)
                     struct Rank_95C8 *k = lobbyman_alloc_95C8(sizeof(struct Rank_95C8));
                     k->rank = 0;
                     k->score = TagGetNumber_95C8(TagFind_95C8(data, D_004A49E8_95C8), 0);
-                    TagGetString_95C8(TagFind_95C8(data, D_004A49B0_95C8), k->name, 0x20, D_004A4888_95C8);
-                    TagGetString_95C8(TagFind_95C8(data, D_004A4A30_95C8), k->stats, 0x80, D_004A4888_95C8);
+                    TagGetString_95C8(TagFind_95C8(data, D_004A49B0_95C8), k->name, 0x20, "");
+                    TagGetString_95C8(TagFind_95C8(data, D_004A4A30_95C8), k->stats, 0x80, "");
                     if (k->score >= 0x2000) {
                         k->score = 0x1FFF;
                     }
@@ -12514,8 +12452,8 @@ void LobbyApi_update(struct Lob_95C8 *self)
                 struct Rank_95C8 *k = lobbyman_alloc_95C8(sizeof(struct Rank_95C8));
                 k->rank = TagGetNumber_95C8(TagFind_95C8(data, D_004A49C8_95C8), 0);
                 k->score = TagGetNumber_95C8(TagFind_95C8(data, D_004A4A10_95C8), 0);
-                TagGetString_95C8(TagFind_95C8(data, D_004A49B0_95C8), k->name, 0x20, D_004A4888_95C8);
-                TagGetString_95C8(TagFind_95C8(data, D_004A4A30_95C8), k->stats, 0x80, D_004A4888_95C8);
+                TagGetString_95C8(TagFind_95C8(data, D_004A49B0_95C8), k->name, 0x20, "");
+                TagGetString_95C8(TagFind_95C8(data, D_004A4A30_95C8), k->stats, 0x80, "");
                 if (k->score >= 0x2000) {
                     k->score = 0x1FFF;
                 }
@@ -12532,19 +12470,19 @@ void LobbyApi_update(struct Lob_95C8 *self)
                 self->mEventFlags |= 0x80;
             }
             if ((kind == 'move' || kind == 'room') && code == 0) {
-                int ident = TagGetNumber_95C8(TagFind_95C8(data, D_004A4A48_95C8), -1);
+                int ident = TagGetNumber_95C8(TagFind_95C8(data, "LIDENT"), -1);
                 if (ident >= 0) {
-                    LobbyApi_setRoomPopulation_95C8(self, ident, TagGetNumber_95C8(TagFind_95C8(data, D_004A4A50_95C8), 0));
+                    LobbyApi_setRoomPopulation_95C8(self, ident, TagGetNumber_95C8(TagFind_95C8(data, "LCOUNT"), 0));
                 }
             }
             if (kind == 'move') {
-                int room = TagGetNumber_95C8(TagFind_95C8(data, D_004A4A58_95C8), 0);
-                int count = TagGetNumber_95C8(TagFind_95C8(data, D_004A4A60_95C8), 0);
+                int room = TagGetNumber_95C8(TagFind_95C8(data, "IDENT"), 0);
+                int count = TagGetNumber_95C8(TagFind_95C8(data, "COUNT"), 0);
                 if (room != self->mRoomId) {
                     self->mRoomId = room;
                     LobbyApi_setRoomPopulation_95C8(self, room, count);
-                    TagGetString_95C8(TagFind_95C8(data, str_NAME_b_95C8), self->mRoomName, 0x40, D_004A4888_95C8);
-                    self->mRoomFlags = TagGetFlags_95C8(TagFind_95C8(data, D_004A4A68_95C8), 0);
+                    TagGetString_95C8(TagFind_95C8(data, "NAME"), self->mRoomName, 0x40, "");
+                    self->mRoomFlags = TagGetFlags_95C8(TagFind_95C8(data, "FLAGS"), 0);
                     self->mEventFlags |= 8;
                     if (self->s[1].h != 0) {
                         while ((entryRef = HashTable_takeAny_95C8(self->s[1].h)) != 0) {

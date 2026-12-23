@@ -57,8 +57,6 @@ struct sVt22_BW {
 extern const sVt9_BW cBoardWakeFX_cScriptObject_vtbl;
 extern const sVt22_BW cBoardWakeFX_cRider_vtbl;
 extern char cRider_cScriptObjRider_vtbl[];
-extern char str_WakeLines_cBoardWakeFX[];
-extern char str_WakeVerts_cBoardWakeFX[];
 extern "C" void cRider_cRider(void* self);
 extern "C" void cBoardWakeFX_reset(cBoardWakeFX* self);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
@@ -95,9 +93,9 @@ struct sWakeElemBW {
 cBoardWakeFX::cBoardWakeFX()
 {
     sWakeStripBW*& strips = (sWakeStripBW*&)mWakeLines;
-    strips = new (str_WakeLines_cBoardWakeFX, 0, 0) sWakeStripBW[32];
+    strips = new ("WakeLines_cBoardWakeFX", 0, 0) sWakeStripBW[32];
     sWakeElemBW** rows = (sWakeElemBW**)(&mWakeVerts[0]);
-    rows[0] = new (str_WakeVerts_cBoardWakeFX, 0, 0) sWakeElemBW[160];
+    rows[0] = new ("WakeVerts_cBoardWakeFX", 0, 0) sWakeElemBW[160];
     for (int i = 1; i < 5; i++) {
         mWakeVerts[i] = mWakeVerts[0] + i * 32;
     }
@@ -2194,27 +2192,6 @@ void cDynamicSprayFX::reinitEmitters()
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_lookUpBones);
 #ifdef SKIP_ASM
-extern const char str_shinleft_b[];
-extern const char str_footleft_b[];
-extern const char str_shinright_b[];
-extern const char str_footright_b[];
-extern const char str_thighleft_b[];
-extern const char str_thighright_b[];
-extern const char str_hips_b[];
-extern const char str_lowerspine[];
-extern const char str_middlespine[];
-extern const char str_upperspine[];
-extern const char str_neck[];
-extern const char str_clavicleleft[];
-extern const char str_handright_b[];
-extern const char str_bicepleft[];
-extern const char str_biceptwistleft[];
-extern const char str_forearmleft_b[];
-extern const char str_handleft_b[];
-extern const char str_clavicleright[];
-extern const char str_bicepright[];
-extern const char str_biceptwistright[];
-extern const char str_forearmright_b[];
 extern "C" int cAnimModel_getBoneSkelIndex(void* self, int idx, const char* name);
 
 /**
@@ -2227,36 +2204,36 @@ extern "C" int cAnimModel_getBoneSkelIndex(void* self, int idx, const char* name
  */
 void cDynamicSprayFX::lookUpBones()
 {
-    mBoneIndicies[0] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_shinleft_b);
-    mBoneIndicies[1] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_footleft_b);
-    mBoneIndicies[2] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_shinright_b);
-    mBoneIndicies[3] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_footright_b);
-    mBoneIndicies[4] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_thighleft_b);
-    mBoneIndicies[5] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_thighright_b);
-    mBoneIndicies[6] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_hips_b);
-    mBoneIndicies[7] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_lowerspine);
-    mBoneIndicies[8] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_middlespine);
-    mBoneIndicies[9] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_upperspine);
-    mBoneIndicies[10] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_neck);
-    mBoneIndicies[11] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_clavicleleft);
-    mBoneIndicies[12] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_handright_b);
-    mBoneIndicies[13] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_bicepleft);
-    mBoneIndicies[14] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_biceptwistleft);
-    mBoneIndicies[15] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_shinleft_b);
-    mBoneIndicies[16] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_footleft_b);
-    mBoneIndicies[17] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_shinright_b);
-    mBoneIndicies[18] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_footright_b);
-    mBoneIndicies[19] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_thighleft_b);
-    mBoneIndicies[20] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_thighright_b);
-    mBoneIndicies[21] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_hips_b);
-    mBoneIndicies[22] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_lowerspine);
-    mBoneIndicies[23] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_middlespine);
-    mBoneIndicies[24] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_forearmleft_b);
-    mBoneIndicies[25] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_handleft_b);
-    mBoneIndicies[26] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_clavicleright);
-    mBoneIndicies[27] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_bicepright);
-    mBoneIndicies[28] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_biceptwistright);
-    mBoneIndicies[29] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, str_forearmright_b);
+    mBoneIndicies[0] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "shinleft");
+    mBoneIndicies[1] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "footleft");
+    mBoneIndicies[2] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "shinright");
+    mBoneIndicies[3] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "footright");
+    mBoneIndicies[4] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "thighleft");
+    mBoneIndicies[5] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "thighright");
+    mBoneIndicies[6] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "hips");
+    mBoneIndicies[7] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "lowerspine");
+    mBoneIndicies[8] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "middlespine");
+    mBoneIndicies[9] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "upperspine");
+    mBoneIndicies[10] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "neck");
+    mBoneIndicies[11] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "clavicleleft");
+    mBoneIndicies[12] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "handright");
+    mBoneIndicies[13] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "bicepleft");
+    mBoneIndicies[14] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "biceptwistleft");
+    mBoneIndicies[15] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "shinleft");
+    mBoneIndicies[16] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "footleft");
+    mBoneIndicies[17] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "shinright");
+    mBoneIndicies[18] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "footright");
+    mBoneIndicies[19] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "thighleft");
+    mBoneIndicies[20] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "thighright");
+    mBoneIndicies[21] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "hips");
+    mBoneIndicies[22] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "lowerspine");
+    mBoneIndicies[23] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "middlespine");
+    mBoneIndicies[24] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "forearmleft");
+    mBoneIndicies[25] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "handleft");
+    mBoneIndicies[26] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "clavicleright");
+    mBoneIndicies[27] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "bicepright");
+    mBoneIndicies[28] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "biceptwistright");
+    mBoneIndicies[29] = cAnimModel_getBoneSkelIndex(mAnimModel, 0, "forearmright");
     int i;
     for (i = 0; i < 30; i++) {
     }
@@ -5808,7 +5785,6 @@ void cSnowBox::render(const t4Matrix* snowMatrix, float x, float y, float z)
 INCLUDE_ASM("visualfx/boardwakefx", cSnowFall_cSnowFall);
 #ifdef SKIP_ASM
 extern "C" void cMemMan_validate(void);
-extern char str_SnowBox[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 
 /**
@@ -5830,49 +5806,57 @@ cSnowFall::cSnowFall(int bucket) : cObjNode(bucket)
         mLastCameraPosition[j] = t4VectorCtor(0.0f, 0.0f, 0.0f, 1.0f);
     }
 #if RETAIL_VTABLES
-    mSnowBoxes[0] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 1500.0f, 3.0f, 1.0f, -200.0f);
-    mSnowBoxes[1] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 1500.0f, 3.0f, 1.0f, -200.0f);
-    mSnowBoxes[2] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 2000.0f, 3.0f, 1.0f, -200.0f);
-    mSnowBoxes[3] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 3000.0f, 3.0f, 1.0f, -200.0f);
-    mSnowBoxes[4] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 1, 2000.0f,
+    mSnowBoxes[0] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, "SnowBox", 0, 0), 0, 0, 1500.0f, 3.0f,
+                                                 1.0f, -200.0f);
+    mSnowBoxes[1] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, "SnowBox", 0, 0), 0, 0, 1500.0f, 3.0f,
+                                                 1.0f, -200.0f);
+    mSnowBoxes[2] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, "SnowBox", 0, 0), 0, 0, 2000.0f, 3.0f,
+                                                 1.0f, -200.0f);
+    mSnowBoxes[3] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, "SnowBox", 0, 0), 0, 0, 3000.0f, 3.0f,
+                                                 1.0f, -200.0f);
+    mSnowBoxes[4] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, "SnowBox", 0, 0), 0, 1, 2000.0f,
                                                  600.0f, 0.06f, -100.0f);
-    mSnowBoxes[5] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 1, 2000.0f,
+    mSnowBoxes[5] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, "SnowBox", 0, 0), 0, 1, 2000.0f,
                                                  600.0f, 0.06f, -100.0f);
     if (SSXApp->Game->AI->NumberOfPlayersAllocated >= 2) {
-        mSnowBoxes[6] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 0, 1500.0f, 3.0f, 1.0f, -200.0f);
-        mSnowBoxes[7] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 0, 1500.0f, 3.0f, 1.0f, -200.0f);
-        mSnowBoxes[8] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 0, 2000.0f, 3.0f, 1.0f, -200.0f);
-        mSnowBoxes[9] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 0, 3000.0f, 3.0f, 1.0f, -200.0f);
-        mSnowBoxes[10] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 1,
+        mSnowBoxes[6] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, "SnowBox", 0, 0), 1, 0, 1500.0f,
+                                                     3.0f, 1.0f, -200.0f);
+        mSnowBoxes[7] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, "SnowBox", 0, 0), 1, 0, 1500.0f,
+                                                     3.0f, 1.0f, -200.0f);
+        mSnowBoxes[8] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, "SnowBox", 0, 0), 1, 0, 2000.0f,
+                                                     3.0f, 1.0f, -200.0f);
+        mSnowBoxes[9] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, "SnowBox", 0, 0), 1, 0, 3000.0f,
+                                                     3.0f, 1.0f, -200.0f);
+        mSnowBoxes[10] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, "SnowBox", 0, 0), 1, 1,
                                                       2000.0f, 600.0f, 0.06f, -100.0f);
-        mSnowBoxes[11] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 1,
+        mSnowBoxes[11] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, "SnowBox", 0, 0), 1, 1,
                                                       2000.0f, 600.0f, 0.06f, -100.0f);
     }
 #else
-    mSnowBoxes[0] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+    mSnowBoxes[0] = new (cMemMan_alloc(sizeof(cSnowBox), "SnowBox", 0, 0))
         cSnowBox(0, eSnowBoxFlake, 1500.0f, 3.0f, 1.0f, -200.0f);
-    mSnowBoxes[1] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+    mSnowBoxes[1] = new (cMemMan_alloc(sizeof(cSnowBox), "SnowBox", 0, 0))
         cSnowBox(0, eSnowBoxFlake, 1500.0f, 3.0f, 1.0f, -200.0f);
-    mSnowBoxes[2] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+    mSnowBoxes[2] = new (cMemMan_alloc(sizeof(cSnowBox), "SnowBox", 0, 0))
         cSnowBox(0, eSnowBoxFlake, 2000.0f, 3.0f, 1.0f, -200.0f);
-    mSnowBoxes[3] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+    mSnowBoxes[3] = new (cMemMan_alloc(sizeof(cSnowBox), "SnowBox", 0, 0))
         cSnowBox(0, eSnowBoxFlake, 3000.0f, 3.0f, 1.0f, -200.0f);
-    mSnowBoxes[4] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+    mSnowBoxes[4] = new (cMemMan_alloc(sizeof(cSnowBox), "SnowBox", 0, 0))
         cSnowBox(0, eSnowBoxFluff, 2000.0f, 600.0f, 0.06f, -100.0f);
-    mSnowBoxes[5] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+    mSnowBoxes[5] = new (cMemMan_alloc(sizeof(cSnowBox), "SnowBox", 0, 0))
         cSnowBox(0, eSnowBoxFluff, 2000.0f, 600.0f, 0.06f, -100.0f);
     if (SSXApp->Game->AI->NumberOfPlayersAllocated >= 2) {
-        mSnowBoxes[6] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+        mSnowBoxes[6] = new (cMemMan_alloc(sizeof(cSnowBox), "SnowBox", 0, 0))
             cSnowBox(1, eSnowBoxFlake, 1500.0f, 3.0f, 1.0f, -200.0f);
-        mSnowBoxes[7] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+        mSnowBoxes[7] = new (cMemMan_alloc(sizeof(cSnowBox), "SnowBox", 0, 0))
             cSnowBox(1, eSnowBoxFlake, 1500.0f, 3.0f, 1.0f, -200.0f);
-        mSnowBoxes[8] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+        mSnowBoxes[8] = new (cMemMan_alloc(sizeof(cSnowBox), "SnowBox", 0, 0))
             cSnowBox(1, eSnowBoxFlake, 2000.0f, 3.0f, 1.0f, -200.0f);
-        mSnowBoxes[9] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+        mSnowBoxes[9] = new (cMemMan_alloc(sizeof(cSnowBox), "SnowBox", 0, 0))
             cSnowBox(1, eSnowBoxFlake, 3000.0f, 3.0f, 1.0f, -200.0f);
-        mSnowBoxes[10] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+        mSnowBoxes[10] = new (cMemMan_alloc(sizeof(cSnowBox), "SnowBox", 0, 0))
             cSnowBox(1, eSnowBoxFluff, 2000.0f, 600.0f, 0.06f, -100.0f);
-        mSnowBoxes[11] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+        mSnowBoxes[11] = new (cMemMan_alloc(sizeof(cSnowBox), "SnowBox", 0, 0))
             cSnowBox(1, eSnowBoxFluff, 2000.0f, 600.0f, 0.06f, -100.0f);
     }
 #endif /* RETAIL_VTABLES */
@@ -6113,7 +6097,6 @@ INCLUDE_ASM("visualfx/boardwakefx", cSpeedBoostFX_cSpeedBoostFX);
 #ifdef SKIP_ASM
 extern const sVt9_3680 cSpeedBoostFX_cScriptObject_vtbl;
 extern const sVt22_3680 cSpeedBoostFX_cRider_vtbl;
-extern char str_cSpeedBoostStreamerFX[];
 extern "C" void cSpeedBoostFX_reset(cSpeedBoostFX* self);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
@@ -6134,7 +6117,7 @@ struct sWakePt_6320 {
 cSpeedBoostFX::cSpeedBoostFX()
 {
     sWakePt_6320*& pts = (sWakePt_6320*&)mStreamBuf;
-    pts = new (str_cSpeedBoostStreamerFX, 0, 0) sWakePt_6320[20];
+    pts = new ("cSpeedBoostStreamerFX", 0, 0) sWakePt_6320[20];
     reset();
 }
 #endif

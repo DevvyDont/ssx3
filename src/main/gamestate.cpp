@@ -60,7 +60,6 @@ extern "C" void cSSXAudio_CountdownBeep(void* p, int a1);
 extern "C" void cGFGateState_runScript(cGFGateState* self, int a1);
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern cGame* cGameState_mpGame;
-extern char str_StartlightBegin[];
 
 
 /**
@@ -94,7 +93,7 @@ void cGFGateState::gainFocus(int)
     cSSXAudio_CountdownStart(cAudioInterface_bxAudio());
     if (!PC_HOOK_HANDLED(countdown_beep, 3)) // PC: a drop-in start's gate has no first beep (pc/net/dropin.cpp)
         cSSXAudio_CountdownBeep(cAudioInterface_bxAudio(), 3);
-    runScript(GetHashValue32(str_StartlightBegin));
+    runScript(GetHashValue32("StartlightBegin"));
     cUIStateStack_purgeNormalStates(&cGameState_mpGame->UI->mStateStack);
 }
 #endif
@@ -146,8 +145,6 @@ void cSSXAudio_SetJumpCountdown(void* self, int val) __asm__("cSSXAudio_SetJumpC
 extern "C" void cGameState_gotoNextState(void* self);
 extern "C" void cSSXAudio_CountdownBeep(void* p, int secs);
 extern cGame* cGameState_mpGame;
-extern char str_StartgateOpen[];
-extern char str_hud_c[];
 
 
 /**
@@ -167,8 +164,8 @@ void cGFGateState::update()
         return;
     }
     if (cGameState_mpGame->AI->CountdownTicksLeft <= 0) {
-        runScript(GetHashValue32(str_StartgateOpen));
-        cUIState* obj = cUIStateStack_findState(&cGameState_mpGame->UI->mStateStack, GetHashValue32(str_hud_c));
+        runScript(GetHashValue32("StartgateOpen"));
+        cUIState* obj = cUIStateStack_findState(&cGameState_mpGame->UI->mStateStack, GetHashValue32("hud"));
         if (obj != 0) {
             obj->handleEvent(6, 0);
         }
@@ -2162,9 +2159,6 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void MEM_fill(void* dst, int value, int size);
-extern char str_InputSamples[];
-extern char str_SyncedPad[];
-extern char str_SyncedInput[];
 
 /**
  * Wraps a local player's input in a network-synchronised input and returns the wrapper.
@@ -2179,7 +2173,7 @@ extern char str_SyncedInput[];
 cInput* cInputSync::createlocalinput(cInput* realinput)
 {
     cInputSync_SyncedPad* syncedPad = &((&syncedpads[0]))[numsyncedpads++];
-    syncedPad->samples = (cInputSync_PadSample*)operator_new_tag(latency * 100, str_InputSamples, 0, 0);
+    syncedPad->samples = (cInputSync_PadSample*)operator_new_tag(latency * 100, "InputSamples", 0, 0);
     MEM_fill(syncedPad->samples, 0, latency * 100);
     for (int i = 0; i < latency; i++) {
         (syncedPad->samples)[i].NumButtons = 0x18;
@@ -2187,9 +2181,9 @@ cInput* cInputSync::createlocalinput(cInput* realinput)
     syncedPad->readpos = 0;
     syncedPad->writepos = sendlimit;
     syncedPad->sourcepad = realinput->Pad;
-    syncedPad->destinationpad = (cInputPad*)cMemMan_alloc(676, str_SyncedPad, 0, 0);
+    syncedPad->destinationpad = (cInputPad*)cMemMan_alloc(676, "SyncedPad", 0, 0);
     syncedPad->destinationpad->NumButtons = 0;
-    cInput* syncedInput = new (str_SyncedInput, 0, 0) cInput(syncedPad->destinationpad, realinput->Map);
+    cInput* syncedInput = new ("SyncedInput", 0, 0) cInput(syncedPad->destinationpad, realinput->Map);
     syncedPad->input = syncedInput;
     return syncedInput;
 }
@@ -2202,9 +2196,6 @@ INCLUDE_ASM("main/gamestate", cInputSync_createremoteinput);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void MEM_fill(void* dst, int value, int size);
-extern char str_InputSamples[];
-extern char str_SyncedPad[];
-extern char str_SyncedInput[];
 
 /**
  * Creates a network-synchronised input for a remote player, fed only from received samples.
@@ -2218,7 +2209,7 @@ extern char str_SyncedInput[];
 cInput* cInputSync::createremoteinput(cInputMap* realinputmap)
 {
     cInputSync_SyncedPad* syncedPad = &((&syncedpads[0]))[numsyncedpads++];
-    syncedPad->samples = (cInputSync_PadSample*)operator_new_tag(latency * 100, str_InputSamples, 0, 0);
+    syncedPad->samples = (cInputSync_PadSample*)operator_new_tag(latency * 100, "InputSamples", 0, 0);
     MEM_fill(syncedPad->samples, 0, latency * 100);
     for (int i = 0; i < latency; i++) {
         (syncedPad->samples)[i].NumButtons = 0x18;
@@ -2226,9 +2217,9 @@ cInput* cInputSync::createremoteinput(cInputMap* realinputmap)
     syncedPad->readpos = 0;
     syncedPad->writepos = sendlimit;
     syncedPad->sourcepad = 0;
-    syncedPad->destinationpad = (cInputPad*)cMemMan_alloc(676, str_SyncedPad, 0, 0);
+    syncedPad->destinationpad = (cInputPad*)cMemMan_alloc(676, "SyncedPad", 0, 0);
     syncedPad->destinationpad->NumButtons = 0;
-    cInput* syncedInput = new (str_SyncedInput, 0, 0) cInput(syncedPad->destinationpad, realinputmap);
+    cInput* syncedInput = new ("SyncedInput", 0, 0) cInput(syncedPad->destinationpad, realinputmap);
     syncedPad->input = syncedInput;
     return syncedInput;
 }

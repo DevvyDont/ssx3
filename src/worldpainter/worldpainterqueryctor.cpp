@@ -12,20 +12,6 @@ INCLUDE_ASM("worldpainter/worldpainterqueryctor", cWorldPainterQuery_cWorldPaint
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char str_tWPIGD_MusicTrigger[];
-extern char str_tWPIGD_Mix[];
-extern char str_tWPIGD_Ambience[];
-extern char str_tWPIGD_Speech[];
-extern char str_tWPIGD_Camera[];
-extern char str_tWPIGD_Fog[];
-extern char str_tWPIGD_LightGlow[];
-extern char str_tWPIGD_ScreenTint[];
-extern char str_tWPIGD_SkyBox[];
-extern char str_tWPIGD_Sun[];
-extern char str_tWPIGD_Surface[];
-extern char str_tWPIGD_Lighting[];
-extern char str_tWPIGD_Weather[];
-extern char str_tWPIGD_Danger[];
 
 extern cWorldPainterQuery* cWorldPainterQuery_m_queryListStart_0410 __asm__("cWorldPainterQuery_m_queryListStart");
 
@@ -47,46 +33,46 @@ cWorldPainterQuery::cWorldPainterQuery(tWorldPainterRegionType type) : m_regionT
     m_y = 4286578688.0f;
     switch (m_regionType.m_id) {
     case kWPRID_MusicTrigger:
-        m_data = new (str_tWPIGD_MusicTrigger, 0, 0) tWPInGameData_MusicTrigger;
+        m_data = new ("tWPIGD_MusicTrigger", 0, 0) tWPInGameData_MusicTrigger;
         break;
     case kWPRID_Mix:
-        m_data = new (str_tWPIGD_Mix, 0, 0) tWPInGameData_Mix;
+        m_data = new ("tWPIGD_Mix", 0, 0) tWPInGameData_Mix;
         break;
     case kWPRID_Ambience:
-        m_data = new (str_tWPIGD_Ambience, 0, 0) tWPInGameData_Ambience;
+        m_data = new ("tWPIGD_Ambience", 0, 0) tWPInGameData_Ambience;
         break;
     case kWPRID_Speech:
-        m_data = new (str_tWPIGD_Speech, 0, 0) tWPInGameData_Speech;
+        m_data = new ("tWPIGD_Speech", 0, 0) tWPInGameData_Speech;
         break;
     case kWPRID_Camera:
-        m_data = new (str_tWPIGD_Camera, 0, 0) tWPInGameData_Camera;
+        m_data = new ("tWPIGD_Camera", 0, 0) tWPInGameData_Camera;
         break;
     case kWPRID_Fog:
-        m_data = new (str_tWPIGD_Fog, 0, 0) tWPInGameData_Fog;
+        m_data = new ("tWPIGD_Fog", 0, 0) tWPInGameData_Fog;
         break;
     case kWPRID_LightGlow:
-        m_data = new (str_tWPIGD_LightGlow, 0, 0) tWPInGameData_LightGlow;
+        m_data = new ("tWPIGD_LightGlow", 0, 0) tWPInGameData_LightGlow;
         break;
     case kWPRID_ScreenTint:
-        m_data = new (str_tWPIGD_ScreenTint, 0, 0) tWPInGameData_ScreenTint;
+        m_data = new ("tWPIGD_ScreenTint", 0, 0) tWPInGameData_ScreenTint;
         break;
     case kWPRID_SkyBox:
-        m_data = new (str_tWPIGD_SkyBox, 0, 0) tWPInGameData_SkyBox;
+        m_data = new ("tWPIGD_SkyBox", 0, 0) tWPInGameData_SkyBox;
         break;
     case kWPRID_Sun:
-        m_data = new (str_tWPIGD_Sun, 0, 0) tWPInGameData_Sun;
+        m_data = new ("tWPIGD_Sun", 0, 0) tWPInGameData_Sun;
         break;
     case kWPRID_Surface:
-        m_data = new (str_tWPIGD_Surface, 0, 0) tWPInGameData_Surface;
+        m_data = new ("tWPIGD_Surface", 0, 0) tWPInGameData_Surface;
         break;
     case kWPRID_Lighting:
-        m_data = new (str_tWPIGD_Lighting, 0, 0) tWPInGameData_Lighting;
+        m_data = new ("tWPIGD_Lighting", 0, 0) tWPInGameData_Lighting;
         break;
     case kWPRID_Weather:
-        m_data = new (str_tWPIGD_Weather, 0, 0) tWPInGameData_Weather;
+        m_data = new ("tWPIGD_Weather", 0, 0) tWPInGameData_Weather;
         break;
     case kWPRID_Danger:
-        m_data = new (str_tWPIGD_Danger, 0, 0) tWPInGameData_Danger;
+        m_data = new ("tWPIGD_Danger", 0, 0) tWPInGameData_Danger;
         break;
     }
     m_next = (cWorldPainterQuery*)cWorldPainterQuery_m_queryListStart_0410;

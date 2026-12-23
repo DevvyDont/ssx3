@@ -291,7 +291,6 @@ int *__class_type_info___class_type_info(int *typeInfo, int typeName, int baseLi
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf17__class_type_info);
 #ifdef SKIP_ASM
 extern int __ti17__class_type_info[];
-extern int str_17_class_type_info[];
 extern int __ti16__user_type_info[];
 extern int *__tf16__user_type_info_a(void) __asm__("__tf16__user_type_info");
 extern void __rtti_si(int *, int, int);
@@ -307,7 +306,7 @@ int *__tf17__class_type_info_a(void) __asm__("__tf17__class_type_info");
 int *__tf17__class_type_info_a(void) {
     if (__ti17__class_type_info[0] == 0) {
         __tf16__user_type_info_a();
-        __rtti_si(__ti17__class_type_info, (int)str_17_class_type_info, (int)__ti16__user_type_info);
+        __rtti_si(__ti17__class_type_info, (int)"17__class_type_info", (int)__ti16__user_type_info);
     }
     return __ti17__class_type_info;
 }
@@ -350,7 +349,6 @@ int *__si_type_info___si_type_info(int *typeInfo, int typeName, int baseType) {
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf14__si_type_info);
 #ifdef SKIP_ASM
 extern int __ti14__si_type_info[];
-extern int str_14_si_type_info[];
 extern int __ti16__user_type_info[];
 extern int *__tf16__user_type_info_a(void) __asm__("__tf16__user_type_info");
 extern void __rtti_si(int *, int, int);
@@ -366,7 +364,7 @@ int *__tf14__si_type_info_a(void) __asm__("__tf14__si_type_info");
 int *__tf14__si_type_info_a(void) {
     if (__ti14__si_type_info[0] == 0) {
         __tf16__user_type_info_a();
-        __rtti_si(__ti14__si_type_info, (int)str_14_si_type_info, (int)__ti16__user_type_info);
+        __rtti_si(__ti14__si_type_info, (int)"14__si_type_info", (int)__ti16__user_type_info);
     }
     return __ti14__si_type_info;
 }
@@ -407,7 +405,6 @@ int *__user_type_info___user_type_info(int *typeInfo, int typeName) {
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf16__user_type_info);
 #ifdef SKIP_ASM
 extern int __ti16__user_type_info[];
-extern int str_16_user_type_info[];
 extern int __ti9type_info[];
 extern int *__tf9type_info_a(void) __asm__("__tf9type_info");
 extern void __rtti_si(int *, int, int);
@@ -423,7 +420,7 @@ int *__tf16__user_type_info_a(void) __asm__("__tf16__user_type_info");
 int *__tf16__user_type_info_a(void) {
     if (__ti16__user_type_info[0] == 0) {
         __tf9type_info_a();
-        __rtti_si(__ti16__user_type_info, (int)str_16_user_type_info, (int)__ti9type_info);
+        __rtti_si(__ti16__user_type_info, (int)"16__user_type_info", (int)__ti9type_info);
     }
     return __ti16__user_type_info;
 }
@@ -483,7 +480,6 @@ int *bad_typeid_bad_typeid(int **excObject) {
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf10bad_typeid);
 #ifdef SKIP_ASM
 extern int __ti10bad_typeid[];
-extern int str_10bad_typeid[];
 extern int __ti9exception[];
 extern int *__tf9exception(void);
 extern void __rtti_si(int *, int, int);
@@ -498,7 +494,7 @@ extern void __rtti_si(int *, int, int);
 int *__tf10bad_typeid(void) {
     if (__ti10bad_typeid[0] == 0) {
         __tf9exception();
-        __rtti_si(__ti10bad_typeid, (int)str_10bad_typeid, (int)__ti9exception);
+        __rtti_si(__ti10bad_typeid, (int)"10bad_typeid", (int)__ti9exception);
     }
     return __ti10bad_typeid;
 }
@@ -545,7 +541,6 @@ int *bad_cast_bad_cast(int **excObject) {
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf8bad_cast);
 #ifdef SKIP_ASM
 extern int __ti8bad_cast[];
-extern int str_8bad_cast[];
 extern int __ti9exception[];
 extern int *__tf9exception(void);
 extern void __rtti_si(int *, int, int);
@@ -560,7 +555,7 @@ extern void __rtti_si(int *, int, int);
 int *__tf8bad_cast(void) {
     if (__ti8bad_cast[0] == 0) {
         __tf9exception();
-        __rtti_si(__ti8bad_cast, (int)str_8bad_cast, (int)__ti9exception);
+        __rtti_si(__ti8bad_cast, (int)"8bad_cast", (int)__ti9exception);
     }
     return __ti8bad_cast;
 }
@@ -616,7 +611,6 @@ int *type_info_type_info(int *typeInfo, int typeName) {
 //100%
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf9type_info);
 #ifdef SKIP_ASM
-extern int str_9type_info[];
 extern int __ti9type_info[];
 extern void __rtti_user(int *, int);
 int *__tf9type_info_a(void) __asm__("__tf9type_info");
@@ -630,7 +624,7 @@ int *__tf9type_info_a(void) __asm__("__tf9type_info");
  */
 int *__tf9type_info_a(void) {
     if (__ti9type_info[0] == 0)
-        __rtti_user(__ti9type_info, (int)str_9type_info);
+        __rtti_user(__ti9type_info, (int)"9type_info");
     return __ti9type_info;
 }
 #endif
@@ -1304,7 +1298,6 @@ extern "C" {
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf17__array_type_info);
 #ifdef SKIP_ASM
 extern int __ti17__array_type_info[];
-extern int str_17_array_type_info[];
 extern int __ti9type_info[];
 extern int *__tf9type_info_a(void) __asm__("__tf9type_info");
 extern void __rtti_si(int *, int, int);
@@ -1320,7 +1313,7 @@ int *__tf17__array_type_info_a(void) __asm__("__tf17__array_type_info");
 int *__tf17__array_type_info_a(void) {
     if (__ti17__array_type_info[0] == 0) {
         __tf9type_info_a();
-        __rtti_si(__ti17__array_type_info, (int)str_17_array_type_info, (int)__ti9type_info);
+        __rtti_si(__ti17__array_type_info, (int)"17__array_type_info", (int)__ti9type_info);
     }
     return __ti17__array_type_info;
 }
@@ -1343,7 +1336,6 @@ void __array_type_info____array_type_info(void) {
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf16__ptmd_type_info);
 #ifdef SKIP_ASM
 extern int __ti16__ptmd_type_info[];
-extern int str_16_ptmd_type_info[];
 extern int __ti9type_info[];
 extern int *__tf9type_info_a(void) __asm__("__tf9type_info");
 extern void __rtti_si(int *, int, int);
@@ -1359,7 +1351,7 @@ int *__tf16__ptmd_type_info_a(void) __asm__("__tf16__ptmd_type_info");
 int *__tf16__ptmd_type_info_a(void) {
     if (__ti16__ptmd_type_info[0] == 0) {
         __tf9type_info_a();
-        __rtti_si(__ti16__ptmd_type_info, (int)str_16_ptmd_type_info, (int)__ti9type_info);
+        __rtti_si(__ti16__ptmd_type_info, (int)"16__ptmd_type_info", (int)__ti9type_info);
     }
     return __ti16__ptmd_type_info;
 }
@@ -1382,7 +1374,6 @@ void __ptmd_type_info____ptmd_type_info(void) {
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf16__ptmf_type_info);
 #ifdef SKIP_ASM
 extern int __ti16__ptmf_type_info[];
-extern int str_16_ptmf_type_info[];
 extern int __ti9type_info[];
 extern int *__tf9type_info_a(void) __asm__("__tf9type_info");
 extern void __rtti_si(int *, int, int);
@@ -1398,7 +1389,7 @@ int *__tf16__ptmf_type_info_a(void) __asm__("__tf16__ptmf_type_info");
 int *__tf16__ptmf_type_info_a(void) {
     if (__ti16__ptmf_type_info[0] == 0) {
         __tf9type_info_a();
-        __rtti_si(__ti16__ptmf_type_info, (int)str_16_ptmf_type_info, (int)__ti9type_info);
+        __rtti_si(__ti16__ptmf_type_info, (int)"16__ptmf_type_info", (int)__ti9type_info);
     }
     return __ti16__ptmf_type_info;
 }
@@ -1421,7 +1412,6 @@ void __ptmf_type_info____ptmf_type_info(void) {
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf16__func_type_info);
 #ifdef SKIP_ASM
 extern int __ti16__func_type_info[];
-extern int str_16_func_type_info[];
 extern int __ti9type_info[];
 extern int *__tf9type_info_a(void) __asm__("__tf9type_info");
 extern void __rtti_si(int *, int, int);
@@ -1437,7 +1427,7 @@ int *__tf16__func_type_info_a(void) __asm__("__tf16__func_type_info");
 int *__tf16__func_type_info_a(void) {
     if (__ti16__func_type_info[0] == 0) {
         __tf9type_info_a();
-        __rtti_si(__ti16__func_type_info, (int)str_16_func_type_info, (int)__ti9type_info);
+        __rtti_si(__ti16__func_type_info, (int)"16__func_type_info", (int)__ti9type_info);
     }
     return __ti16__func_type_info;
 }
@@ -1460,7 +1450,6 @@ void __func_type_info____func_type_info(void) {
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf19__builtin_type_info);
 #ifdef SKIP_ASM
 extern int __ti19__builtin_type_info[];
-extern int str_19_builtin_type_info[];
 extern int __ti9type_info[];
 extern int *__tf9type_info_a(void) __asm__("__tf9type_info");
 extern void __rtti_si(int *, int, int);
@@ -1476,7 +1465,7 @@ int *__tf19__builtin_type_info_a(void) __asm__("__tf19__builtin_type_info");
 int *__tf19__builtin_type_info_a(void) {
     if (__ti19__builtin_type_info[0] == 0) {
         __tf9type_info_a();
-        __rtti_si(__ti19__builtin_type_info, (int)str_19_builtin_type_info, (int)__ti9type_info);
+        __rtti_si(__ti19__builtin_type_info, (int)"19__builtin_type_info", (int)__ti9type_info);
     }
     return __ti19__builtin_type_info;
 }
@@ -1499,7 +1488,6 @@ void __builtin_type_info____builtin_type_info(void) {
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf16__attr_type_info);
 #ifdef SKIP_ASM
 extern int __ti16__attr_type_info[];
-extern int str_16_attr_type_info[];
 extern int __ti9type_info[];
 extern int *__tf9type_info_a(void) __asm__("__tf9type_info");
 extern void __rtti_si(int *, int, int);
@@ -1515,7 +1503,7 @@ int *__tf16__attr_type_info_a(void) __asm__("__tf16__attr_type_info");
 int *__tf16__attr_type_info_a(void) {
     if (__ti16__attr_type_info[0] == 0) {
         __tf9type_info_a();
-        __rtti_si(__ti16__attr_type_info, (int)str_16_attr_type_info, (int)__ti9type_info);
+        __rtti_si(__ti16__attr_type_info, (int)"16__attr_type_info", (int)__ti9type_info);
     }
     return __ti16__attr_type_info;
 }
@@ -1538,7 +1526,6 @@ void __attr_type_info____attr_type_info(void) {
 INCLUDE_ASM("seg/seg_315B68_tinfo", __tf19__pointer_type_info);
 #ifdef SKIP_ASM
 extern int __ti19__pointer_type_info[];
-extern int str_19_pointer_type_info[];
 extern int __ti9type_info[];
 extern int *__tf9type_info_a(void) __asm__("__tf9type_info");
 extern void __rtti_si(int *, int, int);
@@ -1554,7 +1541,7 @@ int *__tf19__pointer_type_info_a(void) __asm__("__tf19__pointer_type_info");
 int *__tf19__pointer_type_info_a(void) {
     if (__ti19__pointer_type_info[0] == 0) {
         __tf9type_info_a();
-        __rtti_si(__ti19__pointer_type_info, (int)str_19_pointer_type_info, (int)__ti9type_info);
+        __rtti_si(__ti19__pointer_type_info, (int)"19__pointer_type_info", (int)__ti9type_info);
     }
     return __ti19__pointer_type_info;
 }

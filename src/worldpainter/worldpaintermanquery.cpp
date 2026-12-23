@@ -9,7 +9,6 @@
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" tWorldPainterQuery* cWorldPainterQuery_cWorldPainterQuery(void* self, tWorldPainterRegionType type);
-extern const char str_WorldPainterQuery[];
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for getQuery's new-expression.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -30,10 +29,10 @@ INCLUDE_ASM("worldpainter/worldpaintermanquery", cWorldPainterMan_getQuery__FPvP
 tWorldPainterQuery* cWorldPainterMan::getQuery(const tWorldPainterRegionType& type)
 {
 #if RETAIL_VTABLES
-    void* mem = cMemMan_alloc(0x18, str_WorldPainterQuery, 0, 0);
+    void* mem = cMemMan_alloc(0x18, "WorldPainterQuery", 0, 0);
     return cWorldPainterQuery_cWorldPainterQuery(mem, type);
 #else
-    return new (str_WorldPainterQuery, 0, 0) cWorldPainterQuery(type);
+    return new ("WorldPainterQuery", 0, 0) cWorldPainterQuery(type);
 #endif /* RETAIL_VTABLES */
 }
 #endif

@@ -42,8 +42,6 @@ extern "C" int cGame_canUserActivatePauseMenu(void* game);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 
 
-extern char str_Menu_b[];
-
 extern unsigned char cOVTemplate_PauseMenu_mSelectedMenuIndex;
 
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
@@ -54,8 +52,6 @@ void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_set
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, int idx);
 extern "C" void cSSXAudio_PauseAudio(void* audio);
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern char str_cOVTemplate_PauseMenu[];
-extern char str_31paus_freeride[];
 extern char* str_H_J[];
 
 
@@ -72,9 +68,9 @@ void cOVTemplate_PauseMenu::onCreateScreen()
 {
     cOVTemplate_PauseMenu* self = this;
     char name[2];
-    self->mHashName = GetHashValue32(str_cOVTemplate_PauseMenu);
+    self->mHashName = GetHashValue32("cOVTemplate_PauseMenu");
     void* engine = ((void*)self->mpEngine);
-    void* screen = cUIEngine_addScreenByHashName(engine, self, GetHashValue32(str_31paus_freeride), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, self, GetHashValue32("31paus_freeride"), 0);
     self->mpPauseScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -130,7 +126,7 @@ void cOVTemplate_PauseMenu::onCreateScreen()
             }
         }
     }
-    void* menu = cUIScreen_getObjectByHashName(((void*)self->mpPauseScreen), GetHashValue32(str_Menu_b));
+    void* menu = cUIScreen_getObjectByHashName(((void*)self->mpPauseScreen), GetHashValue32("Menu"));
     if (menu != 0) {
         cUIMenu_setSelectedByIndex(menu, cOVTemplate_PauseMenu_mSelectedMenuIndex);
     }
@@ -192,7 +188,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern unsigned char cOVTemplate_PauseMenu_mSelectedMenuIndex;
-extern char str_pct_d_j[];
 extern tARGB cOVTemplate_PauseMenu_selectedLockedColour;
 extern tARGB cOVTemplate_PauseMenu_selectedColour;
 extern tARGB cOVTemplate_PauseMenu_lockedColour;
@@ -210,7 +205,7 @@ void cOVTemplate_PauseMenu::onGainFocus(cUIState* pPrevState)
     int* sel = (int*)&mPauseMenuOptions;
     char* flags = (char*)&mPauseOptionUnlocked;
     int i = 0;
-    while (i < 8 && (sprintf(buf, str_pct_d_j, i),
+    while (i < 8 && (sprintf(buf, "%d", i),
                      obj = cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32(buf)),
                      i < mPauseMenuNumOptions)) {
         if (obj != 0) {
@@ -263,8 +258,6 @@ extern int cPauseState_Flags;
 extern int cPauseState_StackIdx;
 extern int cPauseState_Stack[];
 extern int cPauseState_FlagsTable[];
-extern char str_NewMail[];
-extern char str_trans_out[];
 
 /**
  * Pulses the "NewMail" icon while messages are waiting and closes the pause menu when an online pause times
@@ -291,7 +284,7 @@ void cOVTemplate_PauseMenu::onUpdate()
             mNewMailAlpha = 0.0f;
             mNewMailAlphaDiff = -mNewMailAlphaDiff;
         }
-        cUIThing* uiObj = cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32(str_NewMail));
+        cUIThing* uiObj = cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32("NewMail"));
         if (uiObj != 0)
         {
             tARGB color = uiObj->mColour;
@@ -312,7 +305,7 @@ void cOVTemplate_PauseMenu::onUpdate()
     cGameComm* comm = cGameComm_mGameComm;
     comm->mPauseTimeout = -1;
     comm->mOverlayTimeout = -1;
-    int frame = mpPauseScreen->getFrameByLabel(GetHashValue32(str_trans_out));
+    int frame = mpPauseScreen->getFrameByLabel(GetHashValue32("trans_out"));
     cUIScreen_playFrame(mpPauseScreen, frame, 1);
     mScreenExiting = 1;
     cOVStateManager_removePDATemplate();
@@ -390,10 +383,6 @@ extern int cPauseState_FlagsTable[];
 extern unsigned char cOVTemplate_PauseMenu_mSelectedMenuIndex;
 extern int cUITemplate_MAP_mMapStyle;
 extern int cOVStateManager_mIsPauseDialog;
-extern char str_Menu_b[];
-extern char str_help0[];
-extern char str_trans_out[];
-extern char str_cFEStateAudioOptions_b[];
 extern char* str_H_J_b[];
 extern tARGB cOVTemplate_PauseMenu_selectedLockedColour;
 extern tARGB cOVTemplate_PauseMenu_selectedColour;
@@ -434,14 +423,14 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         cUISoundInterface* snd = &gUISoundNull;
         if (mpEngine->mpSound != 0)
             snd = mpEngine->mpSound;
-        cUIMenu* menu = static_cast<cUIMenu*>(cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32(str_Menu_b)));
+        cUIMenu* menu = static_cast<cUIMenu*>(cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32("Menu")));
         if (mPauseOptionUnlocked[pWidget->mMiscData] == 0) {
             snd->playSound(4);
             return;
         }
         snd->playSound(6);
         cOVTemplate_PauseMenu_mSelectedMenuIndex = menu->mScrollItemCurrent;
-        int frame = mpPauseScreen->getFrameByLabel(GetHashValue32(str_trans_out));
+        int frame = mpPauseScreen->getFrameByLabel(GetHashValue32("trans_out"));
         cUIScreen_playFrame(mpPauseScreen, frame, 1);
         mScreenExiting = 1;
         switch (pWidget->mMiscData) {
@@ -462,9 +451,10 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         case 4: {
             cUIEngine* owner = SSXApp->Game->UI;
 #if RETAIL_VTABLES
-            char* popup = (char*)cFEStateAudioOptions_cFEStateAudioOptions(cMemMan_alloc(0x80, str_cFEStateAudioOptions_b, 0, 0), owner, 0, 0);
+            char* popup = (char*)cFEStateAudioOptions_cFEStateAudioOptions(
+                    cMemMan_alloc(0x80, "cFEStateAudioOptions", 0, 0), owner, 0, 0);
 #else
-            char* popup = (char*)new (str_cFEStateAudioOptions_b, 0, 0) cFEStateAudioOptions(owner, 0, 0);
+            char* popup = (char*)new ("cFEStateAudioOptions", 0, 0) cFEStateAudioOptions(owner, 0, 0);
 #endif /* RETAIL_VTABLES */
             *(int*)(popup + 0x1C) = (*(int*)(popup + 0x1C) & ~0x3F00) | 0x100;
             cUIStateStack_pushSpecial(&owner->mStateStack, popup, 0, 0);
@@ -517,7 +507,7 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
             if (mScreenExiting == 0)
                 setPDAIconColor(pWidget->mMiscData, 1);
         }
-        cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32(str_help0));
+        cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32("help0"));
         if (text != 0) {
             cUIText_setUnicodeStringByID(text, GetHashValue32(str_H_J_b[pWidget->mMiscData]));
             // PC: online, Quit's and End match's help lines say what they do (pc/net/pause.cpp)
@@ -566,8 +556,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char* gMenuItemIcons[];
-extern char str_pct_s_S[];
-extern char str_pct_s_R[];
 
 /**
  * Plays an option's PDA icon animation: "<icon>_S" when it gains focus, "<icon>_R" (release) when it loses
@@ -580,13 +568,13 @@ void cOVTemplate_PauseMenu::setPDAIconColor(int idx, int on)
 {
     char buf[64];
     if (on) {
-        sprintf(buf, str_pct_s_S, gMenuItemIcons[idx]);
+        sprintf(buf, "%s_S", gMenuItemIcons[idx]);
         unsigned short frame = mpPauseScreen->getFrameByLabel(GetHashValue32(buf));
         if (frame != cUIScreen::kNoFrame && mpThread == 0) {
             mpThread = (cUIThread*)cUIScreen_playFrame(mpPauseScreen, frame, 1);
         }
     } else {
-        sprintf(buf, str_pct_s_R, gMenuItemIcons[idx]);
+        sprintf(buf, "%s_R", gMenuItemIcons[idx]);
         unsigned short frame = mpPauseScreen->getFrameByLabel(GetHashValue32(buf));
         if (frame != cUIScreen::kNoFrame) {
             mpThread->mCurrentFrameNumber = frame;

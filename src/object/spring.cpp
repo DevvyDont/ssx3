@@ -29,7 +29,6 @@ struct sSpNode_53EF0 {
 
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern const char str_SpringNodes[];
 extern sSpVec_53EF0 t4vect_Zero_53EF0 __asm__("t4vect_Zero");
 /**
  * Allocates the spring's chain of nodes ("SpringNodes") with zero position, velocity, force, angle and
@@ -39,7 +38,7 @@ void cSpring::setupNodes()
 {
     int i;
     sSpNode_53EF0** dst = &(*(sSpNode_53EF0**)&Nodes);
-    *dst = new (str_SpringNodes, 0x20000000, 0) sSpNode_53EF0[Width];
+    *dst = new ("SpringNodes", 0x20000000, 0) sSpNode_53EF0[Width];
     sSpNode_53EF0* nd = ((sSpNode_53EF0*)Nodes);
     for (i = 0; i < Width; i++, nd++) {
         nd->p = t4vect_Zero_53EF0;

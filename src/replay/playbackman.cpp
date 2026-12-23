@@ -29,9 +29,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char* kPlaybackBigFmt;
 extern int kPlaybackPath;
-extern char str_cInputPad[];
-extern char str_cInput[];
-extern char str_BigFile_b[];
 
 
 /**
@@ -64,13 +61,13 @@ cPlaybackMan::cPlaybackMan(int maxPlaybackFiles)
     cInput* playerInput = level->Players[0]->Input;
     cInputMap* map = playerInput->Map;
     RealInputPad = playerInput->Pad;
-    InputPad = (cInputPad*)cMemMan_alloc(676, str_cInputPad, 0x20000000, 0);
+    InputPad = (cInputPad*)cMemMan_alloc(676, "cInputPad", 0x20000000, 0);
     InputPad->NumButtons = 0;
-    cInput* replayStream = new (str_cInput, 0x20000000, 0) cInput(InputPad, map);
+    cInput* replayStream = new ("cInput", 0x20000000, 0) cInput(InputPad, map);
     Input = replayStream;
     char name[0x100];
     sprintf(name, kPlaybackBigFmt, kPlaybackPath);
-    cBigFile* bf = new (str_BigFile_b, 0, 0) cBigFile;
+    cBigFile* bf = new ("BigFile", 0, 0) cBigFile;
     BigFile = bf;
     bf->open(name, 0);
 }
@@ -104,7 +101,6 @@ extern "C" int ASYNCFILE_getstatus(int handle);
 extern "C" int ASYNCFILE_release(int handle, void** data, int* size);
 extern "C" void MEM_free(void* p);
 extern "C" void MEM_copy(void* dst, void* src, int size);
-extern const char str_PlaybackFile[];
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
@@ -112,7 +108,7 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 // addressed before the call, index first, as retail does; a store straight into PlaybackFiles[i] calls first.)
 static inline void allocPackData(tPlaybackFile& entry, int size)
 {
-    entry.PackData = (char*)operator_new_tag(size, str_PlaybackFile, 0x20000000, 0);
+    entry.PackData = (char*)operator_new_tag(size, "PlaybackFile", 0x20000000, 0);
 }
 
 /**
@@ -154,9 +150,6 @@ extern "C" void cReplayFramePtr_setBlock(void* self, void* buf, int a2);
 extern "C" void MEM_fill(void* dst, int c, int n);
 extern "C" int cBEMissionInterface_getNumberMissions(void* iface);
 extern "C" unsigned int cBEMissionInterface_getMissionID(void* iface, int i);
-extern char str_SaveFrameData[];
-extern char str_CurrentFrame[];
-extern char str_tPlaybackFile[];
 
 /**
  * Prepares the playback manager for a location: frame buffers and one playback-file entry per mission.
@@ -175,16 +168,16 @@ void cPlaybackMan::initLocation(const char* name)
     SaveFrame = 0;
     AsyncFileNum = -1;
     AsyncHandle = kNoAsyncHandle;
-    SaveFrameData = (char*)operator_new_tag(0x14000, str_SaveFrameData, 0, 0);
+    SaveFrameData = (char*)operator_new_tag(0x14000, "SaveFrameData", 0, 0);
     SaveFramePtr.clearFrame();
     cReplayFramePtr_setBlock(&SaveFramePtr, ((void*)SaveFrameData), 0);
-    tPlaybackFrame* frame = (tPlaybackFrame*)cMemMan_alloc(0x1C22C, str_CurrentFrame, 0, 0);
+    tPlaybackFrame* frame = (tPlaybackFrame*)cMemMan_alloc(0x1C22C, "CurrentFrame", 0, 0);
     CurrentFrame = frame;
     MEM_fill(frame, 0, 0x1C22C);
     int n = MaxPlaybackFiles;
     frame->Version = 0xDBAC0101;
     frame->Buffer.Size = 0x1C200;
-    PlaybackFiles = (tPlaybackFile*)operator_new_tag(n * 12, str_tPlaybackFile, 0x20000000, 0);
+    PlaybackFiles = (tPlaybackFile*)operator_new_tag(n * 12, "tPlaybackFile", 0x20000000, 0);
     for (int i = 0; i < MaxPlaybackFiles; i++) {
         PlaybackFiles[i].Id = 0xFFFFFFFF;
         PlaybackFiles[i].PackData = 0;
@@ -284,7 +277,6 @@ extern "C" int cPlaybackMan_findFileById_C9F0(cPlaybackMan* self, int key) __asm
 
 extern "C" int ASYNCFILE_load(char* path, int flags);
 extern char* cPlaybackMan_fileNameFormat;
-extern char str_bar_c[];
 
 /**
  * Starts loading playback file @p key asynchronously; returns 1 when it is already loaded or the load has started.
@@ -308,7 +300,7 @@ bool cPlaybackMan::load(int key)
         AsyncFileNum = idx;
         AsyncHandle = kNoAsyncHandle;
         int num = kPlaybackPath;
-        sprintf(path, cPlaybackMan_fileNameFormat, str_bar_c, num, Location, PlaybackFiles[idx].Id);
+        sprintf(path, cPlaybackMan_fileNameFormat, "|", num, Location, PlaybackFiles[idx].Id);
         int asyncHandle = ASYNCFILE_load(path, 0x100);
         AsyncHandle = asyncHandle;
         if (asyncHandle >= 0)
@@ -704,7 +696,6 @@ INCLUDE_ASM("replay/playbackman", __12cReplayCache);
 #ifdef SKIP_ASM
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern const char str_CmdFrame[];
 void cReplayCache_reset(void* self);
 
 /**
@@ -716,7 +707,7 @@ void cReplayCache_reset(void* self);
 cReplayCache::cReplayCache()
 {
     if (!PC_HOOK_HANDLED(replay_cache_new, this))  // PC: online, a larger buffer (pc/net/race.cpp; round N11)
-        CmdFrame = (tControlCmd*)operator_new_tag(0x8000, str_CmdFrame, 0, 0);
+        CmdFrame = (tControlCmd*)operator_new_tag(0x8000, "CmdFrame", 0, 0);
     reset();
 }
 #endif

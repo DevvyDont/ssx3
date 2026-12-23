@@ -13,7 +13,6 @@ INCLUDE_ASM("scripter/scsndmgr", cScriptSoundBankManager_cScriptSoundBankManager
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern const char str_tScriptSoundBankInfo[];
 
 /**
  * Constructs the script sound bank manager with a table of free bank slots numbered from a start bank.
@@ -29,7 +28,7 @@ cScriptSoundBankManager::cScriptSoundBankManager(int flags, int count, int base)
 {
     mMemFlags = flags;
     mMaxBanks = count;
-    mpBankInfo = (tScriptSoundBankInfo*)operator_new_tag(count * sizeof(tScriptSoundBankInfo), str_tScriptSoundBankInfo,
+    mpBankInfo = (tScriptSoundBankInfo*)operator_new_tag(count * sizeof(tScriptSoundBankInfo), "tScriptSoundBankInfo",
                                                          flags, 0);
     int idx = base;
     for (int i = 0; i < mMaxBanks; i++) {

@@ -18,7 +18,6 @@
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* __20cWorldTriggerManager(cWorldTriggerManager* self);
-extern const char str_WorldTriggerManager[];
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for WORLDTRIGGERMANAGER_Init's new-expression.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -35,10 +34,10 @@ void WORLDTRIGGERMANAGER_Init()
 {
     if (gWorldTriggerManager == 0) {
 #if RETAIL_VTABLES
-        void* mem = cMemMan_alloc(836, str_WorldTriggerManager, 0, 0);
+        void* mem = cMemMan_alloc(836, "WorldTriggerManager", 0, 0);
         gWorldTriggerManager = (cWorldTriggerManager*)(__20cWorldTriggerManager((cWorldTriggerManager*)mem));
 #else
-        gWorldTriggerManager = new (str_WorldTriggerManager, 0, 0) cWorldTriggerManager;
+        gWorldTriggerManager = new ("WorldTriggerManager", 0, 0) cWorldTriggerManager;
 #endif /* RETAIL_VTABLES */
     }
 }
@@ -181,7 +180,6 @@ extern "C" int cWorldTriggerManager_ObjectHit(cWorldTriggerManager* self, int id
 extern "C" int cWorldTriggerManager_SyncToAnimationTrigger(cWorldTriggerManager* self, unsigned int i);
 extern "C" int cWorldTriggerManager_ObjectRefFirstFrame(cWorldTriggerManager* self, int objectRef,
     cWorldTriggerInstance* state);
-extern unsigned char str_empty_j[];
 
 #define SND_4C38_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define SND_4C38_MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -305,7 +303,7 @@ void cWorldTriggerInstance::Update()
                 Reset();
                 return;
             }
-            if (strcmp(m_iSwapString, str_empty_j) == 0) {
+            if (strcmp(m_iSwapString, "") == 0) {
                 if (SwapTriggerToString(m_eAudioTrigger, m_iSwapString) == 0) {
                     Reset();
                     return;
@@ -499,7 +497,6 @@ INCLUDE_ASM("sound/icepick/worldtriggermanager", __20cWorldTriggerManager);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void* __21cWorldTriggerInstance(cWorldTriggerInstance* self);
 extern "C" void cWorldTriggerManager_LoadTriggerInfo(void* self);
-extern const char str_m_aWorldTriggerInstances[];
 
 // The 16-byte header g++ 2.95's operator new[] keeps in front of an array of objects with a destructor: the element
 // count, then padding (the elements stay 16-byte aligned).
@@ -521,7 +518,7 @@ cWorldTriggerManager::cWorldTriggerManager()
     mLastHitObject = -1;
     mLastHitObjectChecked = -1;
     mMonitorTriggers = 1;
-    tArrayNewCookie* cookie = (tArrayNewCookie*)operator_new_tag(4496, str_m_aWorldTriggerInstances, 0, 0);
+    tArrayNewCookie* cookie = (tArrayNewCookie*)operator_new_tag(4496, "m_aWorldTriggerInstances", 0, 0);
     cookie->count = 40;
     cWorldTriggerInstance* arr = (cWorldTriggerInstance*)&cookie[1];
     cWorldTriggerInstance* trigger = arr;
@@ -568,7 +565,6 @@ extern "C" char* FILE_loadpack(const char* name, int a1);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern char* str_p5H;
-extern char str_m_aTriggerInfoInstances[];
 
 // PORT: the unit declares LoadTriggerInfo as void (the ctor ignores it); the body returns 0/1. Bound by asm label.
 
@@ -591,8 +587,7 @@ bool cWorldTriggerManager::LoadTriggerInfo()
             return false;
         }
         m_iNumTriggers = file->mNumTriggers + 2;
-        m_aTriggerInfo = (tTriggerTypePointer*)operator_new_tag(m_iNumTriggers * 8,
-            str_m_aTriggerInfoInstances, 0, 0);
+        m_aTriggerInfo = (tTriggerTypePointer*)operator_new_tag(m_iNumTriggers * 8, "m_aTriggerInfoInstances", 0, 0);
         int* cursor = file->mRecords;
         for (int i = 2; i < m_iNumTriggers; i++) {
             m_aTriggerInfo[i].m_TriggerType = *cursor;
@@ -748,7 +743,6 @@ extern "C" int strcmp(const void* a, const void* b);
 void cSSXAudio_SwapBankStopped_2(void* mgr, void* name) __asm__("cSSXAudio_SwapBankStopped__FPv");
 extern "C" void cWorldTriggerInstance_Update(cWorldTriggerInstance* t);
 extern "C" void cWorldTriggerInstance_Stop(cWorldTriggerInstance* t);
-extern unsigned char str_empty_j[];
 
 // Tells the audio system the instance's swap bank stopped (cSSXAudio_SwapBankStopped with its swap string). An inline
 // function's argument keeps retail's index-first address add for &m_aWorldTriggerInstances[i].
@@ -770,7 +764,7 @@ void cWorldTriggerManager::Update()
     for (int i = 0; i < 40; i++) {
         if (m_aWorldTriggerInstances[i].m_bInUse == true) {
             if (m_aWorldTriggerInstances[i].m_bTouch == 0) {
-                if (strcmp((&m_aWorldTriggerInstances[i])->m_iSwapString, str_empty_j)) {
+                if (strcmp((&m_aWorldTriggerInstances[i])->m_iSwapString, "")) {
                     swapBankStopped(cAudioInterface_bxAudio(), &m_aWorldTriggerInstances[i]);
                 }
                 m_aWorldTriggerInstances[i].m_bInUse = 0;
@@ -1084,7 +1078,6 @@ int cWorldTriggerManager::AdvancedTriggerToString()
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_SwapTriggerPlaying);
 #ifdef SKIP_ASM
 extern "C" int strcmp(const void* a, const void* b);
-extern unsigned char str_empty_j[];
 
 /**
  * Counts the in-use instances that hold a swap string and play a trigger other than id.
@@ -1099,7 +1092,7 @@ int cWorldTriggerManager::SwapTriggerPlaying(int id)
     int n = 0;
     for (int i = 0; i < 40; i++) {
         if (m_aWorldTriggerInstances[i].m_bInUse == true
-            && strcmp((&m_aWorldTriggerInstances[i])->m_iSwapString, str_empty_j)) {
+            && strcmp((&m_aWorldTriggerInstances[i])->m_iSwapString, "")) {
             if ((&m_aWorldTriggerInstances[i])->m_eAudioTrigger != id) n++;
         }
     }

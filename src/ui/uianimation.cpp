@@ -9,7 +9,6 @@ INCLUDE_ASM("ui/uianimation", cUIAnimationBank_getAnimationByHashName);
 #ifdef SKIP_ASM
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_UIAnim[];
 
 /**
  * Finds an animation in the bank by hash name and returns a new cUIAnimation over it.
@@ -28,7 +27,7 @@ cUIAnimation* cUIAnimationBank::getAnimationByHashName(unsigned int hash)
     tUIAnimation* pAnim = (tUIAnimation*)(mpAnimationBlock + 1);
     for (unsigned int i = 0; i < mpAnimationBlock->mNumAnims; i++) {
         if (pAnim->mHashID == hash) {
-            return new (str_UIAnim, 0x100, 0) cUIAnimation(pAnim);
+            return new ("UIAnim", 0x100, 0) cUIAnimation(pAnim);
         }
         pAnim = (tUIAnimation*)((char*)pAnim + pAnim->mByteSize);
     }
@@ -120,7 +119,6 @@ INCLUDE_ASM("ui/uianimation", cUIAnimation_cUIAnimation);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_UIAnimChan[];
 
 /**
  * Constructs an animation over an animation record and points one channel at each of its tracks.
@@ -141,7 +139,7 @@ cUIAnimation::cUIAnimation(tUIAnimation* pAnimHeader)
     int** slot = (int**)(&mpAnimChannels);
     unsigned int n = pAnimHeader->mNumChannels;
     if (n != 0) {
-        int* block = (int*)operator_new_tag(n * 4 + 0x10, str_UIAnimChan, 0x100, 0);
+        int* block = (int*)operator_new_tag(n * 4 + 0x10, "UIAnimChan", 0x100, 0);
         block[0] = n;
         int* arr = block + 4;
         int* elem = arr;

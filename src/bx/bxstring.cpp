@@ -45,7 +45,6 @@ INCLUDE_ASM("bx/bxstring", cBXString_Realloc);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label.
 // Declared as an operator new so gcc treats the result as fresh (malloc-like) memory.
 void* operator new(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern const char str_cStringData[];
 extern char* cBXString_EmptyString;
 
 /**
@@ -63,7 +62,7 @@ void cBXString::Realloc(int size)
         Str = cBXString_EmptyString;
         return;
     }
-    tStringData* hdr = (tStringData*)operator new(size + 13, str_cStringData, 0x20000000, 0);
+    tStringData* hdr = (tStringData*)operator new(size + 13, "cStringData", 0x20000000, 0);
     char* buffer = hdr->data();
     hdr->NumRefs = 1;
     Str = buffer;

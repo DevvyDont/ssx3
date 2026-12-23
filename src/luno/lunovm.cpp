@@ -499,8 +499,6 @@ void* operator new[](unsigned int size, const char* tag, unsigned int flags, int
 // PORT: the game's operator new is cMemMan_alloc(size, tag, flags, 0); bound by asm label
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" int func_002224A0(void);
-extern char str_LunoVMCallParam[];
-extern char str_cLunoTable[];
 
 typedef cLunoVar (*tLunoCFunc)(int numArgs, cLunoArg* args);
 extern tLunoCFunc gLunoCFunctions[] __asm__("D_00441F38");
@@ -679,7 +677,7 @@ void cLunoVM::execute(const cLunoFunc& func, cLunoVar& result)
     int argDepthMax = entry->NumArgs;
 
     if (argDepthMax > 0) {
-        args = new (str_LunoVMCallParam, 0xA0000000, 0) cLunoArg[argDepthMax];
+        args = new ("LunoVMCallParam", 0xA0000000, 0) cLunoArg[argDepthMax];
     }
     int pc = entry->Start;
     while (pc < numOps) {
@@ -840,7 +838,7 @@ void cLunoVM::execute(const cLunoFunc& func, cLunoVar& result)
             m_Regs[op.ABC.A] = m_Regs[op.ABC.B].castTable().get(m_Regs[op.ABC.C]);
             break;
         case kLunoOp_NewTable:
-            m_Regs[op.ABC.A] = *new (str_cLunoTable, 0x20000000, 0) cLunoTab(0x20);
+            m_Regs[op.ABC.A] = *new ("cLunoTable", 0x20000000, 0) cLunoTab(0x20);
             break;
         case kLunoOp_LoadNil:
             m_Regs[op.ABC.A] = gLunoNil;
@@ -1031,8 +1029,6 @@ INCLUDE_ASM("luno/lunovm", luno_cLunoTable_constructTable);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern char str_LunoTable[];
-extern char str_TableData[];
 
 /**
  * Creates a Luno script table with room for @p n nodes and points the handle at it.
@@ -1044,13 +1040,13 @@ extern char str_TableData[];
  */
 void luno::cLunoTable::constructTable(int n)
 {
-    luno_cLunoTableData* newTable = (luno_cLunoTableData*)new (str_LunoTable, 0xA0000000, 0) luno_cLunoTableData;
+    luno_cLunoTableData* newTable = (luno_cLunoTableData*)new ("LunoTable", 0xA0000000, 0) luno_cLunoTableData;
     luno_cLunoTableEntry** slot = &newTable->Entries;
     newTable->Entries = 0;
     newTable->RefCount = 0;
     newTable->Modulus = 0;
     Data = newTable;
-    *slot = new (str_TableData, 0xA0000000, 0) luno_cLunoTableEntry[n];
+    *slot = new ("TableData", 0xA0000000, 0) luno_cLunoTableEntry[n];
     Data->Modulus = n - 1;
     Data->RefCount = 1;
 }
@@ -1077,7 +1073,6 @@ INCLUDE_ASM("luno/lunovm", luno_cLunoTable_emptyTable);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-extern char str_TableData[];
 
 
 /**
@@ -1092,7 +1087,7 @@ void luno::cLunoTable::emptyTable()
 {
     delete[] Data->Entries;
     luno_cLunoTableEntry** slot = &Data->Entries;
-    *slot = new (str_TableData, 0xA0000000, 0) luno_cLunoTableEntry[Data->Modulus + 1];
+    *slot = new ("TableData", 0xA0000000, 0) luno_cLunoTableEntry[Data->Modulus + 1];
 }
 #endif
 
@@ -1236,7 +1231,6 @@ luno_cLunoVar& luno::cLunoTable::get(const luno_cLunoVar& index) const
 //100%
 INCLUDE_ASM("luno/lunovm", luno_cLunoTable_set);
 #ifdef SKIP_ASM
-extern char str_cLunoTableEntry[];
 extern void* luno_cLunoTableEntry_vtbl[];
 
 // PORT: the game's operator new is cMemMan_alloc(size, tag, flags, 0); bound by asm label
@@ -1340,14 +1334,14 @@ void luno::cLunoTable::set(const luno_cLunoVar& index, const luno_cLunoVar& valu
         // this in two registers (one more saved register), so the construction stays spelled out.
 #if RETAIL_VTABLES
         luno_cLunoTableEntry* entry =
-            (luno_cLunoTableEntry*)operator new(sizeof(luno_cLunoTableEntry), str_cLunoTableEntry, 0x20000000, 0);
+            (luno_cLunoTableEntry*)operator new(sizeof(luno_cLunoTableEntry), "cLunoTableEntry", 0x20000000, 0);
         entry->Value.Type = 0;
         entry->Value.Data.Int = 0;
         VPTR_OF(luno_cLunoTableEntry, entry) = luno_cLunoTableEntry_vtbl;
         entry->Index.Type = 0;
         entry->Index.Data.Int = 0;
 #else
-        luno_cLunoTableEntry* entry = new (str_cLunoTableEntry, 0x20000000, 0) luno_cLunoTableEntry;
+        luno_cLunoTableEntry* entry = new ("cLunoTableEntry", 0x20000000, 0) luno_cLunoTableEntry;
 #endif /* RETAIL_VTABLES */
         LUNO_ASSIGN_SET(entry->Index, &index)
         LUNO_ASSIGN_SET(entry->Value, &value)
@@ -1439,7 +1433,7 @@ void luno::cLunoTable::readFromReplayFrame(cBxReplayFrame* stream, int base)
     delete[] Data->Entries;
     stream->read((char*)Data, 8);
     luno_cLunoTableEntry** slot = &Data->Entries;
-    *slot = new (str_TableData, 0xA0000000, 0) luno_cLunoTableEntry[Data->Modulus + 1];
+    *slot = new ("TableData", 0xA0000000, 0) luno_cLunoTableEntry[Data->Modulus + 1];
     int i;
     int cnt;
     stream->read((char*)&cnt, 4);

@@ -2,7 +2,6 @@
 #include "pc_hook.h"
 
 extern unsigned int newmbdefault;
-extern const char str_default[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 
 //100%
@@ -19,7 +18,7 @@ INCLUDE_ASM("bx/memman", operator_new1__Fi);
  */
 void* operator_new1(int size)
 {
-    return cMemMan_alloc(size, str_default, newmbdefault, 0);
+    return cMemMan_alloc(size, "default", newmbdefault, 0);
 }
 #endif
 
@@ -37,7 +36,7 @@ INCLUDE_ASM("bx/memman", operator_new2__Fi);
  */
 void* operator_new2(int size)
 {
-    return cMemMan_alloc(size, str_default, newmbdefault, 0);
+    return cMemMan_alloc(size, "default", newmbdefault, 0);
 }
 #endif
 

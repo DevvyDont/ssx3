@@ -36,12 +36,6 @@ struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern signed char cFELoadHintState_hintCounter;
-extern char str_101QPMPHints[];
-extern char str_kT_FEHINTTitlepct_d[];
-extern char str_kT_FEHINTDESpct_d[];
-extern char str_hint_title[];
-extern char str_hint_body[];
-extern char str_Bitmap0000_b[];
 
 /**
  * Creates the loading-hint screen ("101QPMPHints") and fills it with the next hint and the loading image.
@@ -52,7 +46,7 @@ extern char str_Bitmap0000_b[];
 void cFELoadHintState::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_101QPMPHints), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("101QPMPHints"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -64,18 +58,18 @@ void cFELoadHintState::onCreateScreen()
     }
     char title[0x40];
     char body[0x40];
-    sprintf(title, str_kT_FEHINTTitlepct_d, n);
-    sprintf(body, str_kT_FEHINTDESpct_d, n);
+    sprintf(title, "kT_FEHINTTitle%d", n);
+    sprintf(body, "kT_FEHINTDES%d", n);
     cFELoadHintState_hintCounter = (cFELoadHintState_hintCounter + 1) % 15;
-    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_hint_title));
+    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("hint title"));
     if (text != 0) {
         cUIText_setUnicodeStringByID(text, GetHashValue32(title));
     }
-    text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_hint_body));
+    text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("hint body"));
     if (text != 0) {
         cUIText_setUnicodeStringByID(text, GetHashValue32(body));
     }
-    cUIIcon* icon = (cUIIcon*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Bitmap0000_b));
+    cUIIcon* icon = (cUIIcon*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Bitmap0000"));
     if (((char*)icon) != 0) {
         cFELoadScreen* loadInfo = mpParentModule;
         if (((char*)loadInfo) != 0) {
@@ -93,8 +87,6 @@ void cFELoadHintState::onCreateScreen()
 INCLUDE_ASM("fe/festateloadhint", cFELoadHintState_onGainTransition);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_pct[];
-extern char str_pct_3dpct_pct[];
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void sprintf2(char* buf, const char* fmt, ...);
 extern "C" void cUIText_setUnicodeString(void* obj, char* text);
@@ -109,9 +101,9 @@ extern "C" void cUIText_setUnicodeString(void* obj, char* text);
 bool cFELoadHintState::onGainTransition(int)
 {
     char buf[200];
-    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_pct));
+    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("%"));
     if (obj != 0) {
-        sprintf2(buf, str_pct_3dpct_pct, (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
+        sprintf2(buf, "%3d%%", (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
         cUIText_setUnicodeString(obj, buf);
     }
     return false;
@@ -153,8 +145,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cFELoadState_InitwidgetMultiP(void* self, int idx);
-extern char str_103MPStat[];
-extern char str_100QPStat[];
 
 /**
  * Creates the loading screen with rider stats: "103MPStat" for both players online, else "100QPStat".
@@ -167,7 +157,7 @@ void cFELoadState::onCreateScreen()
     cBE_getInterface_Fv(cBE_getBE(), 0);
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
         void* engine = mpEngine;
-        void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_103MPStat), 0);
+        void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("103MPStat"), 0);
         mpScreen = (cUIScreen*)screen;
         if (screen != 0) {
             cUIScreen_playFrame(screen, 0, 0);
@@ -176,7 +166,7 @@ void cFELoadState::onCreateScreen()
         }
     } else {
         void* engine = mpEngine;
-        void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_100QPStat), 0);
+        void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("100QPStat"), 0);
         mpScreen = (cUIScreen*)screen;
         if (screen != 0) {
             cUIScreen_playFrame(screen, 0, 0);
@@ -189,8 +179,6 @@ void cFELoadState::onCreateScreen()
 INCLUDE_ASM("fe/festateloadhint", cFELoadState_onGainTransition);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_pct[];
-extern char str_pct_3dpct_pct[];
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void sprintf2(char* buf, const char* fmt, ...);
 extern "C" void cUIText_setUnicodeString(void* obj, char* text);
@@ -205,9 +193,9 @@ extern "C" void cUIText_setUnicodeString(void* obj, char* text);
 bool cFELoadState::onGainTransition(int)
 {
     char buf[200];
-    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_pct));
+    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("%"));
     if (obj != 0) {
-        sprintf2(buf, str_pct_3dpct_pct, (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
+        sprintf2(buf, "%3d%%", (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
         cUIText_setUnicodeString(obj, buf);
     }
     return false;
@@ -257,7 +245,6 @@ cFELoadStateInLodge::~cFELoadStateInLodge()
 INCLUDE_ASM("fe/festateloadhint", cFELoadStateInLodge_onCreateScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_117loadinlodge[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
@@ -267,7 +254,7 @@ extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag)
 void cFELoadStateInLodge::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_117loadinlodge), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("117loadinlodge"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -290,8 +277,6 @@ void cFELoadStateInLodge::onWidgetCreate(cUIThing*)
 INCLUDE_ASM("fe/festateloadhint", cFELoadStateInLodge_onGainTransition);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_pct[];
-extern char str_pct_3dpct_pct[];
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void sprintf2(char* buf, const char* fmt, ...);
 extern "C" void cUIText_setUnicodeString(void* obj, char* text);
@@ -306,9 +291,9 @@ extern "C" void cUIText_setUnicodeString(void* obj, char* text);
 bool cFELoadStateInLodge::onGainTransition(int)
 {
     char buf[200];
-    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_pct));
+    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("%"));
     if (obj != 0) {
-        sprintf2(buf, str_pct_3dpct_pct, (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
+        sprintf2(buf, "%3d%%", (int)cAppMan_TheAppMan->LoadTimer.loadpercent);
         cUIText_setUnicodeString(obj, buf);
     }
     return false;
@@ -455,13 +440,8 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
 void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern char str_supopup[];
-extern char str_Title_b[];
-extern char str_yes_c[];
-extern char str_no_c[];
 extern char str_The_display_mode_has_been_switched_to_Pr[];
 extern char str_The_display_mode_has_been_set_to_interla[];
-extern char str_kT_CMNContinue_c[];
 
 /**
  * Creates the display-mode popup's "supopup" screen and fills in its message and buttons (onCreateScreen slot of
@@ -476,23 +456,23 @@ extern char str_kT_CMNContinue_c[];
 void cUIStateDisplayModePopup::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_supopup), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("supopup"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
-    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Title_b));
+    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Title"));
     if (text != 0) {
         if (mInterlaced == 0)
             cUIText_setAsciiString(text, str_The_display_mode_has_been_switched_to_Pr);
         else
             cUIText_setAsciiString(text, str_The_display_mode_has_been_set_to_interla);
     }
-    cUIText* text2 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_yes_c));
+    cUIText* text2 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("yes"));
     if (text2 != 0) {
-        cUIText_setUnicodeStringByID(text2, GetHashValue32(str_kT_CMNContinue_c));
+        cUIText_setUnicodeStringByID(text2, GetHashValue32("kT_CMNContinue"));
     }
-    cUIThing* noButton = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_no_c));
+    cUIThing* noButton = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("no"));
     if (((char*)noButton) != 0) {
         noButton->setVisible(0);
         noButton->setStatic(1);
@@ -509,12 +489,8 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
 void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern char str_Title_b[];
-extern char str_yes_c[];
-extern char str_no_c[];
 extern char str_The_display_mode_has_been_switched_to_Pr[];
 extern char str_The_display_mode_has_been_set_to_interla[];
-extern char str_kT_CMNContinue_c[];
 
 /**
  * Counts down the display-mode popup's confirm timer and, when it runs out unanswered, switches back to interlaced
@@ -530,18 +506,18 @@ void cUIStateDisplayModePopup::onUpdate()
         if (--mConfirmTimer == 0) {
             if (mInterlaced == 0) {
                 mInterlaced = 1;
-                cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Title_b));
+                cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Title"));
                 if (text != 0) {
                     if (mInterlaced == 0)
                         cUIText_setAsciiString(text, str_The_display_mode_has_been_switched_to_Pr);
                     else
                         cUIText_setAsciiString(text, str_The_display_mode_has_been_set_to_interla);
                 }
-                cUIText* text2 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_yes_c));
+                cUIText* text2 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("yes"));
                 if (text2 != 0) {
-                    cUIText_setUnicodeStringByID(text2, GetHashValue32(str_kT_CMNContinue_c));
+                    cUIText_setUnicodeStringByID(text2, GetHashValue32("kT_CMNContinue"));
                 }
-                cUIThing* noButton = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_no_c));
+                cUIThing* noButton = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("no"));
                 if (((char*)noButton) != 0) {
                     noButton->setVisible(0);
                     noButton->setStatic(1);
@@ -562,8 +538,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateMemCard_cFEStateMemCard1(void* self, void* engine);
 extern "C" void cUIStateStack_push(void* list, void* item);
-extern char str_yes_c[];
-extern char str_cFEStateMemCard[];
 
 /**
  * Handles a button press on the display-mode popup: "yes" (accept, kONNEXT) pushes a new memory-card load state.
@@ -580,8 +554,9 @@ extern "C" void cUIStateDisplayModePopup_onWidgetEvent(cUIState* self, void* ite
     if (item != 0) {
         if (msg == cUIState::kONNEXT) {
             int hash = *(int*)((char*)item + 0x38);
-            if (hash == GetHashValue32(str_yes_c)) {
-                void* state = cFEStateMemCard_cFEStateMemCard1(cMemMan_alloc(584, str_cFEStateMemCard, 0, 0), self->mpEngine);
+            if (hash == GetHashValue32("yes")) {
+                void* state = cFEStateMemCard_cFEStateMemCard1(cMemMan_alloc(584, "cFEStateMemCard", 0, 0),
+                                                               self->mpEngine);
                 cUIStateStack_push((char*)self->mpEngine + 0x18, state);
             }
         }
@@ -597,8 +572,8 @@ extern "C" void cUIStateDisplayModePopup_onWidgetEvent(cUIState* self, void* ite
  */
 void cUIStateDisplayModePopup::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 {
-    if (pWidget != 0 && Event == kONNEXT && pWidget->mHashName == GetHashValue32(str_yes_c)) {
-        cUIStateStack_push(&mpEngine->mStateStack, new (str_cFEStateMemCard, 0, 0) cFEStateMemCard(mpEngine));
+    if (pWidget != 0 && Event == kONNEXT && pWidget->mHashName == GetHashValue32("yes")) {
+        cUIStateStack_push(&mpEngine->mStateStack, new ("cFEStateMemCard", 0, 0) cFEStateMemCard(mpEngine));
     }
 }
 #endif /* RETAIL_VTABLES */
@@ -628,16 +603,6 @@ INCLUDE_ASM("fe/festateloadhint", cGameLoadState_widgetCreateMultiP);
 extern "C" void* memset(void* dst, int c, int n);
 extern "C" int cBENewRaceInterface_getLocationPeak1(void* iface);
 extern "C" int cBENewRaceInterface_getLocationName1(void* iface);
-extern char str_pct_s_pct_S_b[];
-extern char str_Location_Text[];
-extern char str_kT_Peak1name_b[];
-extern char str_kT_Peak2name_b[];
-extern char str_kT_Peak3name_c[];
-extern char str_Title_Multi_Race[];
-extern char str_Title_Multi_SS[];
-extern char str_Title_Multi_BA[];
-extern char str_Title_Multi_SP[];
-extern char str_Title_Multi_BC[];
 
 struct sVEntry_246278 {
     short delta;
@@ -682,19 +647,19 @@ static inline bool IsId_246278(cUIThing* pWidget, char* key)
 void cGameLoadState::widgetCreateMultiP(cUIThing* pWidget)
 {
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
-    if (IsId_246278(pWidget, str_Location_Text)) {
+    if (IsId_246278(pWidget, "Location Text")) {
         char buf[200];
         memset(buf, 0, 200);
-        char* fmt = str_pct_s_pct_S_b;
+        char* fmt = "%s-%S";
         switch (cBENewRaceInterface_getLocationPeak1(iface)) {
         case kPEAK_1:
-            Fmt_246278(buf, fmt, str_kT_Peak1name_b, iface);
+            Fmt_246278(buf, fmt, "kT_Peak1name", iface);
             break;
         case kPEAK_2:
-            Fmt_246278(buf, fmt, str_kT_Peak2name_b, iface);
+            Fmt_246278(buf, fmt, "kT_Peak2name", iface);
             break;
         case kPEAK_3:
-            Fmt_246278(buf, fmt, str_kT_Peak3name_c, iface);
+            Fmt_246278(buf, fmt, "kT_Peak3name", iface);
             break;
         }
         cUIText_setUnicodeString(pWidget, buf);
@@ -702,25 +667,25 @@ void cGameLoadState::widgetCreateMultiP(cUIThing* pWidget)
     }
     switch (cBENewRaceInterface_newRace.cGameMode) {
     case kGAMEMODE_RACE:
-        if (IsId_246278(pWidget, str_Title_Multi_Race)) pWidget->setVisible(1);
+        if (IsId_246278(pWidget, "Title Multi Race")) pWidget->setVisible(1);
         break;
     case kGAMEMODE_SLOPESTYLE:
-        if (IsId_246278(pWidget, str_Title_Multi_SS)) pWidget->setVisible(1);
+        if (IsId_246278(pWidget, "Title Multi SS")) pWidget->setVisible(1);
         break;
     case kGAMEMODE_BIGAIR:
-        if (IsId_246278(pWidget, str_Title_Multi_BA)) pWidget->setVisible(1);
+        if (IsId_246278(pWidget, "Title Multi BA")) pWidget->setVisible(1);
         break;
     case kGAMEMODE_HALFPIPE:
-        if (IsId_246278(pWidget, str_Title_Multi_SP)) pWidget->setVisible(1);
+        if (IsId_246278(pWidget, "Title Multi SP")) pWidget->setVisible(1);
         break;
     case kGAMEMODE_FREERIDE:
-        if (IsId_246278(pWidget, str_Title_Multi_Race)) pWidget->setVisible(1);
+        if (IsId_246278(pWidget, "Title Multi Race")) pWidget->setVisible(1);
         break;
     case kGAMEMODE_TIMECHALLENGE:
-        if (IsId_246278(pWidget, str_Title_Multi_BC)) pWidget->setVisible(1);
+        if (IsId_246278(pWidget, "Title Multi BC")) pWidget->setVisible(1);
         break;
     case kGAMEMODE_PNTSCHALLENGE:
-        if (IsId_246278(pWidget, str_Title_Multi_BC)) pWidget->setVisible(1);
+        if (IsId_246278(pWidget, "Title Multi BC")) pWidget->setVisible(1);
         break;
     }
 }
@@ -736,28 +701,6 @@ extern "C" const char* cBECharacterInterface_getShortName(void* iface, int a1);
 extern "C" int cBEStatInterface_getStatLevel(void* iface, int id);
 extern "C" void* strcpy1(void* dst, void* src);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
-extern char str_Location[];
-extern char str_Title_Quick_Race[];
-extern char str_Title_Quick_SS[];
-extern char str_Title_Quick_BA[];
-extern char str_Title_Quick_SP[];
-extern char str_Title_Quick_BC[];
-extern char str_et_race[];
-extern char str_et_SS[];
-extern char str_et_BA[];
-extern char str_et_SP[];
-extern char str_et_TChal[];
-extern char str_et_PChal[];
-extern char str_ec_beg[];
-extern char str_ec_inter[];
-extern char str_ec_expert[];
-extern char str_vert_drop_percent[];
-extern char str_kT_OVRCMNNumberOfFeet[];
-extern char str_cou_leng_percent[];
-extern char str_rider_name_c[];
-extern char str_player_rank_num[];
-extern char str_kT_OVRCMNLevelNum[];
-extern char str_map_box[];
 
 // 17 per-event values (two rodata tables copied to the stack)
 struct sTable17_2464E8 {
@@ -829,18 +772,18 @@ void cGameLoadState::widgetCreateQP(cUIThing* pWidget)
     char buf[200];
     unsigned short fmtA[100];
     unsigned short fmtB[100];
-    if (IsId_2464E8(pWidget, str_Location)) {
+    if (IsId_2464E8(pWidget, "Location")) {
         memset(buf, 0, 200);
-        char* fmt = str_pct_s_pct_S_b;
+        char* fmt = "%s-%S";
         switch (cBENewRaceInterface_getLocationPeak1(iface)) {
         case kPEAK_1:
-            Fmt_2464E8(buf, fmt, str_kT_Peak1name_b, iface);
+            Fmt_2464E8(buf, fmt, "kT_Peak1name", iface);
             break;
         case kPEAK_2:
-            Fmt_2464E8(buf, fmt, str_kT_Peak2name_b, iface);
+            Fmt_2464E8(buf, fmt, "kT_Peak2name", iface);
             break;
         case kPEAK_3:
-            Fmt_2464E8(buf, fmt, str_kT_Peak3name_c, iface);
+            Fmt_2464E8(buf, fmt, "kT_Peak3name", iface);
             break;
         }
         cUIText_setUnicodeString(pWidget, buf);
@@ -848,82 +791,82 @@ void cGameLoadState::widgetCreateQP(cUIThing* pWidget)
     }
     switch (cBENewRaceInterface_newRace.cGameMode) {
     case kGAMEMODE_RACE:
-        if (IsId_2464E8(pWidget, str_Title_Quick_Race)) { pWidget->setVisible(1); return; }
+        if (IsId_2464E8(pWidget, "Title Quick Race")) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_SLOPESTYLE:
-        if (IsId_2464E8(pWidget, str_Title_Quick_SS)) { pWidget->setVisible(1); return; }
+        if (IsId_2464E8(pWidget, "Title Quick SS")) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_BIGAIR:
-        if (IsId_2464E8(pWidget, str_Title_Quick_BA)) { pWidget->setVisible(1); return; }
+        if (IsId_2464E8(pWidget, "Title Quick BA")) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_HALFPIPE:
-        if (IsId_2464E8(pWidget, str_Title_Quick_SP)) { pWidget->setVisible(1); return; }
+        if (IsId_2464E8(pWidget, "Title Quick SP")) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_FREERIDE:
-        if (IsId_2464E8(pWidget, str_Title_Quick_Race)) { pWidget->setVisible(1); return; }
+        if (IsId_2464E8(pWidget, "Title Quick Race")) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_TIMECHALLENGE:
-        if (IsId_2464E8(pWidget, str_Title_Quick_BC)) { pWidget->setVisible(1); return; }
+        if (IsId_2464E8(pWidget, "Title Quick BC")) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_PNTSCHALLENGE:
-        if (IsId_2464E8(pWidget, str_Title_Quick_BC)) { pWidget->setVisible(1); return; }
+        if (IsId_2464E8(pWidget, "Title Quick BC")) { pWidget->setVisible(1); return; }
         break;
     }
     switch (cBENewRaceInterface_newRace.cGameMode) {
     case kGAMEMODE_RACE:
-        if (IsId_2464E8(pWidget, str_et_race)) { pWidget->setVisible(1); return; }
+        if (IsId_2464E8(pWidget, "et_race")) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_SLOPESTYLE:
-        if (IsId_2464E8(pWidget, str_et_SS)) { pWidget->setVisible(1); return; }
+        if (IsId_2464E8(pWidget, "et_SS")) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_BIGAIR:
-        if (IsId_2464E8(pWidget, str_et_BA)) { pWidget->setVisible(1); return; }
+        if (IsId_2464E8(pWidget, "et_BA")) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_HALFPIPE:
-        if (IsId_2464E8(pWidget, str_et_SP)) { pWidget->setVisible(1); return; }
+        if (IsId_2464E8(pWidget, "et_SP")) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_TIMECHALLENGE:
-        if (IsId_2464E8(pWidget, str_et_TChal)) { pWidget->setVisible(1); return; }
+        if (IsId_2464E8(pWidget, "et_TChal")) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_PNTSCHALLENGE:
-        if (IsId_2464E8(pWidget, str_et_PChal)) { pWidget->setVisible(1); return; }
+        if (IsId_2464E8(pWidget, "et_PChal")) { pWidget->setVisible(1); return; }
         break;
     case kGAMEMODE_NUM:
         break;
     }
     switch (cBENewRaceInterface_getLocationDifficulty(iface, cBENewRaceInterface_getLocationID(iface))) {
     case 0:
-        if (IsId_2464E8(pWidget, str_ec_beg)) { pWidget->setVisible(1); return; }
+        if (IsId_2464E8(pWidget, "ec_beg")) { pWidget->setVisible(1); return; }
         break;
     case 1:
-        if (IsId_2464E8(pWidget, str_ec_inter)) { pWidget->setVisible(1); return; }
+        if (IsId_2464E8(pWidget, "ec_inter")) { pWidget->setVisible(1); return; }
         break;
     case 2:
-        if (IsId_2464E8(pWidget, str_ec_expert)) { pWidget->setVisible(1); return; }
+        if (IsId_2464E8(pWidget, "ec_expert")) { pWidget->setVisible(1); return; }
         break;
     }
-    if (IsId_2464E8(pWidget, str_vert_drop_percent)) {
-        strcpy1(fmtA, Loc_2464E8(str_kT_OVRCMNNumberOfFeet));
+    if (IsId_2464E8(pWidget, "vert drop percent")) {
+        strcpy1(fmtA, Loc_2464E8("kT_OVRCMNNumberOfFeet"));
         sprintf1((unsigned short*)buf, fmtA, tB.v[cBENewRaceInterface_getLocationID(iface)]);
         cUIText_setUnicodeString(pWidget, buf);
-    } else if (IsId_2464E8(pWidget, str_cou_leng_percent)) {
-        strcpy1(fmtB, Loc_2464E8(str_kT_OVRCMNNumberOfFeet));
+    } else if (IsId_2464E8(pWidget, "cou leng percent")) {
+        strcpy1(fmtB, Loc_2464E8("kT_OVRCMNNumberOfFeet"));
         sprintf1((unsigned short*)buf, fmtB, tA.v[cBENewRaceInterface_getLocationID(iface)]);
         cUIText_setUnicodeString(pWidget, buf);
-    } else if (IsId_2464E8(pWidget, str_rider_name_c)) {
+    } else if (IsId_2464E8(pWidget, "rider name")) {
         void* iface1 = cBE_getInterface_Fv(cBE_getBE(), 1);
         void* iface2 = cBE_getInterface_Fv(cBE_getBE(), 2);
         cUIText_setAsciiString((cUIText*)pWidget,
             cBECharacterInterface_getShortName(iface2, cBENewPlayerInterface_getHumanRider(iface1, 0)));
-    } else if (IsId_2464E8(pWidget, str_player_rank_num)) {
+    } else if (IsId_2464E8(pWidget, "player rank num")) {
         void* iface1 = cBE_getInterface_Fv(cBE_getBE(), 1);
         void* iface3 = cBE_getInterface_Fv(cBE_getBE(), 3);
-        strcpy1(fmtA, Loc_2464E8(str_kT_OVRCMNLevelNum));
+        strcpy1(fmtA, Loc_2464E8("kT_OVRCMNLevelNum"));
         int v = cBEStatInterface_getStatLevel(iface3, cBENewPlayerInterface_getHumanRider(iface1, 0));
         int idx = cBENewPlayerInterface_getHumanRider(iface1, 0);
         sprintf1((unsigned short*)buf, fmtA, cBERules_mRules[idx].Level1Character ? 1 : v);
         cUIText_setUnicodeString(pWidget, buf);
-    } else if (IsId_2464E8(pWidget, str_map_box)) {
+    } else if (IsId_2464E8(pWidget, "map box")) {
         cGameLoadScreen* loadScreen = mpParentModule;
         if (((char*)loadScreen) != 0) {
             int v = loadScreen->mTexID[0];
@@ -985,10 +928,6 @@ extern "C" void cUIProgress_setValue(void* self, int pos);
 extern char str_100[];
 extern char str_0_d[];
 extern char str_00pb[];
-extern char str_pct_d_g_6CF8[] __asm__("str_pct_d_g");
-extern char str_ranking00[];
-extern char str_ranking01[];
-extern char str_kT_CMNLvNum[];
 // The network game state (dirtysock/tagsunk sNetState); the unit declares cBENetworkInterface_networkOpt as int[]
 // below.
 struct sNetState_6CF8 {
@@ -1080,12 +1019,12 @@ void cGameLoadState::showPlayerStats(char player)
         }
         // fmt stays in $18 across both GetHashValue32/getObjectByHashName calls: the target computes
         // the full address before the player test (a literal is rematerialised at the sprintf).
-        char* fmt = str_pct_d_g_6CF8;
+        char* fmt = "%d";
         void* obj;
         if (player == 0) {
-            obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ranking00));
+            obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ranking00"));
         } else {
-            obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ranking01));
+            obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ranking01"));
         }
         sprintf(buf, fmt, rank);
         if (obj != 0) {
@@ -1103,9 +1042,9 @@ void cGameLoadState::showPlayerStats(char player)
 #if RETAIL_VTABLES
                 cFELocale* locale = SSXApp->FELocale;
                 sVEntry_6CF8<void*(void*, int)>* vt = (sVEntry_6CF8<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
-                sprintf1(text, (unsigned short*)vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_CMNLvNum)), level);
+                sprintf1(text, (unsigned short*)vt[4].fn(vthis(locale, vt[4]), GetHashValue32("kT_CMNLvNum")), level);
 #else
-                sprintf1(text, SSXApp->FELocale->getStringByHash(GetHashValue32(str_kT_CMNLvNum)), level);
+                sprintf1(text, SSXApp->FELocale->getStringByHash(GetHashValue32("kT_CMNLvNum")), level);
 #endif /* RETAIL_VTABLES */
                 label->setVisible(1);
                 cUIText_setUnicodeString(label, (char*)text);
@@ -1160,8 +1099,6 @@ extern "C" void* strcpy1(void* dst, void* src);
 
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
-extern char str_kT_OVRCMNLevelNum[];
-
 
 // PORT: the widget name templates are splat-named literals; copied from the symbols as char-array structs.
 struct sName19_72C0 { char c[19]; };
@@ -1182,8 +1119,6 @@ extern char str_1ubergrinds[];
 extern char str_0_d[];
 // PORT: the literal "%d" (strcpy of a constant expands to an aligned 3-byte copy).
 extern char str_pct_d_g[] __attribute__((aligned(8)));
-extern char str_Time[];
-extern char str_Score[];
 extern int cGameModeMan_iRanking[];
 extern "C" void* cGameModeMan_getGM();
 extern "C" char* cBEScoreInterface_getPlayerLastCompletedEventStats(void* iface, int a1);
@@ -1261,9 +1196,9 @@ void cFELoadState::InitwidgetMultiP(char player)
 #if RETAIL_VTABLES
         cFELocale* o = SSXApp->FELocale;
         sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, o);
-        strcpy1(fmtw, vt[4].fn(vthis(o, vt[4]), GetHashValue32(str_kT_OVRCMNLevelNum)));
+        strcpy1(fmtw, vt[4].fn(vthis(o, vt[4]), GetHashValue32("kT_OVRCMNLevelNum")));
 #else
-        strcpy1(fmtw, SSXApp->FELocale->getStringByHash(GetHashValue32(str_kT_OVRCMNLevelNum)));
+        strcpy1(fmtw, SSXApp->FELocale->getStringByHash(GetHashValue32("kT_OVRCMNLevelNum")));
 #endif /* RETAIL_VTABLES */
         sprintf1(text, fmtw, rank);
         cUIText_setUnicodeString(obj, (char*)text);
@@ -1274,7 +1209,7 @@ void cFELoadState::InitwidgetMultiP(char player)
         || cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_TIMECHALLENGE) {
             int i = cBENewPlayerInterface_getHumanRider(iface1, player != 0);
             unsigned int seconds = fptoui((float)cGameModeMan_uiFinalScores[i] * (1.0f / 60.0f));
-            cUIThing* o = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Time));
+            cUIThing* o = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Time"));
             if (o != 0) {
                 o->setVisible(1);
             }
@@ -1282,11 +1217,11 @@ void cFELoadState::InitwidgetMultiP(char player)
         } else {
             int i = cBENewPlayerInterface_getHumanRider(iface1, player != 0);
             unsigned int score = cGameModeMan_uiFinalScores[i];
-            cUIThing* o = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Score));
+            cUIThing* o = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("Score"));
             if (o != 0) {
                 o->setVisible(1);
             }
-            sprintf(buf, str_pct_d_g, score);
+            sprintf(buf, "%d", score);
         }
         cUIText_setAsciiString((cUIText*)obj, buf);
     }
@@ -1359,17 +1294,6 @@ extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 extern "C" void cUIText_setUnicodeString(void* obj, char* text);
 extern "C" double fptodp(float f);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_pct_d_g[];
-extern char str_kT_OVRCMNLevelNum[];
-extern char str_results_rider[];
-extern char str_results_ranking[];
-extern char str_results_knockdown[];
-extern char str_results_wipeouts[];
-extern char str_results_ubertricks[];
-extern char str_results_ubergrinds[];
-extern char str_results_handplants[];
-extern char str_results_grabtime[];
-extern char str_results_best_combo[];
 // PORT: the literal "%02.0f:%02.0f" (strcpy of a constant expands to an aligned 14-byte copy);
 // splat names it, so copy from the symbol with the literal's length and rodata alignment.
 extern char str_pct_02_0f_pct_02_0f_d[] __attribute__((aligned(8)));
@@ -1396,40 +1320,40 @@ void cFELoadState::widgetCreateQP(cUIThing* widget)
     tRiderStats* st = (tRiderStats*)cBEScoreInterface_getPlayerLastCompletedEventStats(iface8, cBENewPlayerInterface_getHumanRider(iface1, 0));
     unsigned short text[0x18];
     unsigned short fmtw[0x20];
-    if (wHash_7AB0(widget) == GetHashValue32(str_results_rider)) {
+    if (wHash_7AB0(widget) == GetHashValue32("results_rider")) {
         strcpy3(text, cBECharacterInterface_getShortName(iface2, cBENewPlayerInterface_getHumanRider(iface1, 0)));
         cUIText_setUnicodeString(widget, (char*)text);
-    } else if (wHash_7AB0(widget) == GetHashValue32(str_results_ranking)) {
+    } else if (wHash_7AB0(widget) == GetHashValue32("results_ranking")) {
 #if RETAIL_VTABLES
         cFELocale* locale = SSXApp->FELocale;
         sVEnt_7AB0* vt = (sVEnt_7AB0*)VPTR_OF(cUILocaleInterface, locale);
-        strcpy1(fmtw, vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_OVRCMNLevelNum)));
+        strcpy1(fmtw, vt[4].fn(vthis(locale, vt[4]), GetHashValue32("kT_OVRCMNLevelNum")));
 #else
-        strcpy1(fmtw, SSXApp->FELocale->getStringByHash(GetHashValue32(str_kT_OVRCMNLevelNum)));
+        strcpy1(fmtw, SSXApp->FELocale->getStringByHash(GetHashValue32("kT_OVRCMNLevelNum")));
 #endif /* RETAIL_VTABLES */
         sprintf1(text, fmtw, cBEStatInterface_getStatLevel(iface3, cBENewPlayerInterface_getHumanRider(iface1, 0)));
         cUIText_setUnicodeString(widget, (char*)text);
-    } else if (wHash_7AB0(widget) == GetHashValue32(str_results_knockdown)) {
-        strcpy3(fmtw, str_pct_d_g);
+    } else if (wHash_7AB0(widget) == GetHashValue32("results_knockdown")) {
+        strcpy3(fmtw, "%d");
         sprintf1(text, fmtw, st->NumFrags);
         cUIText_setUnicodeString(widget, (char*)text);
-    } else if (wHash_7AB0(widget) == GetHashValue32(str_results_wipeouts)) {
-        strcpy3(fmtw, str_pct_d_g);
+    } else if (wHash_7AB0(widget) == GetHashValue32("results_wipeouts")) {
+        strcpy3(fmtw, "%d");
         sprintf1(text, fmtw, st->NumWipeouts);
         cUIText_setUnicodeString(widget, (char*)text);
-    } else if (wHash_7AB0(widget) == GetHashValue32(str_results_ubertricks)) {
-        strcpy3(fmtw, str_pct_d_g);
+    } else if (wHash_7AB0(widget) == GetHashValue32("results_ubertricks")) {
+        strcpy3(fmtw, "%d");
         sprintf1(text, fmtw, st->NumUberTricks);
         cUIText_setUnicodeString(widget, (char*)text);
-    } else if (wHash_7AB0(widget) == GetHashValue32(str_results_ubergrinds)) {
-        strcpy3(fmtw, str_pct_d_g);
+    } else if (wHash_7AB0(widget) == GetHashValue32("results_ubergrinds")) {
+        strcpy3(fmtw, "%d");
         sprintf1(text, fmtw, st->NumUberGrindTricks);
         cUIText_setUnicodeString(widget, (char*)text);
-    } else if (wHash_7AB0(widget) == GetHashValue32(str_results_handplants)) {
-        strcpy3(fmtw, str_pct_d_g);
+    } else if (wHash_7AB0(widget) == GetHashValue32("results_handplants")) {
+        strcpy3(fmtw, "%d");
         sprintf1(text, fmtw, st->NumHandplants);
         cUIText_setUnicodeString(widget, (char*)text);
-    } else if (wHash_7AB0(widget) == GetHashValue32(str_results_grabtime)) {
+    } else if (wHash_7AB0(widget) == GetHashValue32("results_grabtime")) {
         int totalSeconds = (int)st->GrabTime;
         int min = totalSeconds / 60;
         int sec = totalSeconds % 60;
@@ -1438,8 +1362,8 @@ void cFELoadState::widgetCreateQP(cUIThing* widget)
         __builtin_memcpy(fmt, str_pct_02_0f_pct_02_0f_d, sizeof("%02.0f:%02.0f"));
         sprintf(buf, fmt, fptodp((float)min), fptodp((float)sec));
         cUIText_setAsciiString((cUIText*)widget, buf);
-    } else if (wHash_7AB0(widget) == GetHashValue32(str_results_best_combo)) {
-        strcpy3(fmtw, str_pct_d_g);
+    } else if (wHash_7AB0(widget) == GetHashValue32("results_best combo")) {
+        strcpy3(fmtw, "%d");
         sprintf1(text, fmtw, st->LongestCombo);
         cUIText_setUnicodeString(widget, (char*)text);
     }

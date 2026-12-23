@@ -10,7 +10,6 @@
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* cPS2BezierMan_cPS2BezierMan(void* self);
-extern const char str_PS2BezierMan[];
 
 //99.23%
 INCLUDE_ASM("render/bezierman", cBezierMan_construct__Fv);
@@ -24,7 +23,7 @@ INCLUDE_ASM("render/bezierman", cBezierMan_construct__Fv);
  */
 void* cBezierMan_construct()
 {
-    void* mem = cMemMan_alloc(40080, str_PS2BezierMan, 0, 0);
+    void* mem = cMemMan_alloc(40080, "PS2BezierMan", 0, 0);
     return cPS2BezierMan_cPS2BezierMan(mem);
 }
 #endif
@@ -36,9 +35,6 @@ INCLUDE_ASM("render/bezierman", cPS2BezierMan_Init);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag_AF30(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void cPS2BezierMan_invokeClearPatches(cPS2BezierMan* self);
-extern const char str_4x4VifCache[];
-extern const char str_6x6VifCache[];
-extern const char str_8x8VifCache[];
 
 struct sUV_AF30 {
     float u, v;
@@ -64,9 +60,9 @@ extern sUVTables_AF30 D_005049C0_AF30 __asm__("cPS2BezierMan_shineBaseMatrix");
 void cPS2BezierMan::Init()
 {
     mPatchCache.allocateCaches(900, 220, 140, 0, 146, 93);
-    mVifCache[0] = operator_new_tag_AF30(0x38400, str_4x4VifCache, 0, 0);
-    mVifCache[1] = operator_new_tag_AF30(56320, str_6x6VifCache, 0, 0);
-    mVifCache[2] = operator_new_tag_AF30(35840, str_8x8VifCache, 0, 0);
+    mVifCache[0] = operator_new_tag_AF30(0x38400, "4x4VifCache", 0, 0);
+    mVifCache[1] = operator_new_tag_AF30(56320, "6x6VifCache", 0, 0);
+    mVifCache[2] = operator_new_tag_AF30(35840, "8x8VifCache", 0, 0);
     mVifCachePos[0] = mVifCache[0];
     mVifCachePos[1] = mVifCache[1];
     mVifCachePos[2] = mVifCache[2];

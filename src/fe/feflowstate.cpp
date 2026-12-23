@@ -8,7 +8,6 @@ extern "C" void cFEFlowState_purge(cFEFlowState* self);
 extern "C" void* memset(void* dst, int c, int n);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_FEFlowState[];
 
 /**
  * Sets the number of flow states and allocates a zeroed byte per state ("FEFlowState"), freeing the old
@@ -21,7 +20,7 @@ void cFEFlowState::setNumStates(int NumStates)
     signed char n = NumStates;
     purge();
     *(signed char*)this = n;
-    void* states = operator_new_tag(n, str_FEFlowState, 0x100, 0);
+    void* states = operator_new_tag(n, "FEFlowState", 0x100, 0);
     mpValues = (char*)states;
     memset(states, 0, n);
 }

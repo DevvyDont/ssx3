@@ -16,8 +16,6 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 // PORT: cFEStateMPCircuit_initCircuitList__FPv is called with (self, obj) here; bind the 2-arg form to that symbol.
 void cFEStateMPCircuit_initCircuitList_2(void* self, void* obj) __asm__("cFEStateMPCircuit_initCircuitList__FPv");
-extern char str_108cct_select[];
-extern char str_ListBox[];
 
 /**
  * Creates the multiplayer circuit select screen ("108cct_select") and sets up its "ListBox".
@@ -27,12 +25,12 @@ extern char str_ListBox[];
 void cFEStateMPCircuit::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_108cct_select), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("108cct_select"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
-    cUIThing* obj = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ListBox));
+    cUIThing* obj = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ListBox"));
     if (((void*)obj) != 0) {
         obj->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
         obj->mAttr.mWrap = true;
@@ -61,7 +59,6 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" char* cUIListBox_getCurrentAsciiText(void* self);
 void cFEStateMPCircuit_updateWidget(void* self);
-extern char str_ListBox[];
 
 /**
  * Plays the screen frame named after the list box's current entry, then gives the state focus.
@@ -72,7 +69,7 @@ extern char str_ListBox[];
  */
 void cFEStateMPCircuit::onGainFocus(cUIState* pPreSt)
 {
-    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ListBox));
+    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32("ListBox"));
     if (obj != 0) {
         int frame = mpScreen->getFrameByLabel(GetHashValue32(cUIListBox_getCurrentAsciiText(obj)));
         if (frame != cUIScreen::kNoFrame) {
@@ -221,15 +218,14 @@ INCLUDE_ASM("fe/ovstatemission", __15cFEAsyncManager);
 #ifdef SKIP_ASM
 extern "C" int BXFILE_exists(char* name);
 extern "C" void FILESYS_addbigsync(char* name, int a1, int a2, void* out);
-extern char str_data_ui_mapgfx_big[];
 
 /**
  * Constructs the front end's async manager, opening data/ui/mapgfx.big when it exists (handle at +0x58C).
  */
 cFEAsyncManager::cFEAsyncManager()
 {
-    if (BXFILE_exists(str_data_ui_mapgfx_big) != 0) {
-        FILESYS_addbigsync(str_data_ui_mapgfx_big, 0, 100, (char*)&mMapGfxBigFile);
+    if (BXFILE_exists("data/ui/mapgfx.big") != 0) {
+        FILESYS_addbigsync("data/ui/mapgfx.big", 0, 100, (char*)&mMapGfxBigFile);
     }
 }
 #endif
@@ -240,14 +236,13 @@ INCLUDE_ASM("fe/ovstatemission", _$_15cFEAsyncManager);
 extern "C" int BXFILE_exists(char* name);
 extern "C" void FILESYS_delbigsync(void* handle, int arg);
 void operator_delete(int* p);
-extern char str_data_ui_mapgfx_big[];
 
 /**
  * Destroys the async manager: closes data/ui/mapgfx.big if it exists, then frees the object when asked to.
  */
 cFEAsyncManager::~cFEAsyncManager()
 {
-    if (BXFILE_exists(str_data_ui_mapgfx_big) != 0) {
+    if (BXFILE_exists("data/ui/mapgfx.big") != 0) {
         FILESYS_delbigsync((void*)mMapGfxBigFile, 100);
     }
 }

@@ -11,7 +11,6 @@ INCLUDE_ASM("fe/festateselectmp", cFEStateSelectMultiplayerMode_onCreateScreen);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-extern char str_86sel_multi[];
 
 /**
  * Builds the select-multiplayer-mode screen: adds "86sel_multi" to the state and plays its frame 0.
@@ -21,7 +20,7 @@ extern char str_86sel_multi[];
 void cFEStateSelectMultiplayerMode::onCreateScreen()
 {
     void* engine = mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_86sel_multi), 0);
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32("86sel_multi"), 0);
     mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
@@ -33,8 +32,6 @@ void cFEStateSelectMultiplayerMode::onCreateScreen()
 INCLUDE_ASM("fe/festateselectmp", cFEStateSelectMultiplayerMode_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-extern char str_1_c[];
-extern char str_2[];
 
 /**
  * Tags the multiplayer-mode choices as they are created: the widget named "1" gets misc data 0, "2" gets 1.
@@ -46,11 +43,11 @@ extern char str_2[];
 void cFEStateSelectMultiplayerMode::onWidgetCreate(cUIThing* item)
 {
     int id = item->mHashName;
-    if (id == GetHashValue32(str_1_c)) {
+    if (id == GetHashValue32("1")) {
         item->mMiscData = 0;
     } else {
         int id2 = item->mHashName;
-        if (id2 == GetHashValue32(str_2)) {
+        if (id2 == GetHashValue32("2")) {
             item->mMiscData = 1;
         }
     }

@@ -30,7 +30,6 @@ struct sSlot_3E60 {
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 CFM_SAV_DECLARE(scripter)
-extern char str_NoScript[];
 extern int kNullNameField_scripter;
 extern int kNullNameField_scripter_word1;
 extern int kNoScriptHashID;
@@ -54,7 +53,7 @@ extern "C" void __sti__all_in_one_scripter_cpp(int init, int prio)
         kNullNameField_scripter_word1 = 0;
         kNullNameField_scripter = 0;
         WPR_CONSTRUCT(scripter);
-        kNoScriptHashID = GetHashValue32(str_NoScript);
+        kNoScriptHashID = GetHashValue32("NoScript");
     }
 }
 #endif

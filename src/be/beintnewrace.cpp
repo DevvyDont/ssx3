@@ -9,7 +9,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 #endif /* !RETAIL_VTABLES */
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern const char str_BENewRaceInt[];
 extern void* cBENewRaceInterface_vtbl[16];
 
 
@@ -33,11 +32,11 @@ void* cBENewRaceInterface_getThis()
 {
     if (cBENewRaceInterface_instance == 0) {
 #if RETAIL_VTABLES
-        cBENewRaceInterface* mem = (cBENewRaceInterface*)cMemMan_alloc(0x10, str_BENewRaceInt, 0, 0);
+        cBENewRaceInterface* mem = (cBENewRaceInterface*)cMemMan_alloc(0x10, "BENewRaceInt", 0, 0);
         mem->bIsActive = 0;
         VPTR_OF(cBEInterface, mem) = cBENewRaceInterface_vtbl;
 #else
-        cBENewRaceInterface* mem = new (str_BENewRaceInt, 0, 0) cBENewRaceInterface;
+        cBENewRaceInterface* mem = new ("BENewRaceInt", 0, 0) cBENewRaceInterface;
         mem->bIsActive = 0;
 #endif /* RETAIL_VTABLES */
         cBENewRaceInterface_instance = (cBENewRaceInterface*)(mem);

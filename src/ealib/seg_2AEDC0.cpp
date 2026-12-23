@@ -143,8 +143,6 @@ RCMP_AV_PLAYER* RCMP_AV_PLAYER::AV_PLAYER3(char* videoSource, int videoDataSize,
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_Init);
 #ifdef SKIP_ASM
-extern char str_AV_VideoStreamBuffer[];
-extern char str_AV_AudioStreamBuffer[];
 extern "C" signed char SNDSYS_isInstalled();
 extern "C" void DEBUG_breakIfEnabled();
 extern "C" void MEM_fill(void* dst, int value, int size);
@@ -213,9 +211,9 @@ void RCMP_AV_PLAYER::Init(char* videoSource, int videoDataSize, int videoBufferS
     if (audioSource != 0) {
         mbSeparateAudio = 1;
         mpVideoStreamBuffer =
-            RCMP_rcmp_sys.AllocMemFunc(str_AV_VideoStreamBuffer, videoBufferSize, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
+            RCMP_rcmp_sys.AllocMemFunc("AV::VideoStreamBuffer", videoBufferSize, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
         mpAudioStreamBuffer =
-            RCMP_rcmp_sys.AllocMemFunc(str_AV_AudioStreamBuffer, audioBufferSize, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
+            RCMP_rcmp_sys.AllocMemFunc("AV::AudioStreamBuffer", audioBufferSize, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
         mVideoStream = STREAM_create(2, 2, 1, mpVideoStreamBuffer, videoBufferSize);
         mAudioStream = STREAM_create(2, 2, 1, mpAudioStreamBuffer, audioBufferSize);
         STREAM_setpriority(mAudioStream, 152, 52);
@@ -242,7 +240,7 @@ void RCMP_AV_PLAYER::Init(char* videoSource, int videoDataSize, int videoBufferS
     } else {
         mbSeparateAudio = 0;
         mpVideoStreamBuffer =
-            RCMP_rcmp_sys.AllocMemFunc(str_AV_VideoStreamBuffer, videoBufferSize, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
+            RCMP_rcmp_sys.AllocMemFunc("AV::VideoStreamBuffer", videoBufferSize, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
         mpAudioStreamBuffer = 0;
         mVideoStream = STREAM_create(2, 3, 2, mpVideoStreamBuffer, videoBufferSize);
         mAudioStream = STREAM_taphandle(mVideoStream, 2);
@@ -765,7 +763,7 @@ void RCMP_AV_PLAYER::getVideoChunk(RCMP_DECODER* decoder, RCMP_CHUNK** out)
                 kind = 3;
             if (kind != 0) {
                 RCMP_CHUNK* newChunk = (RCMP_CHUNK*)RCMP_CHUNK_CHUNK(
-                    RCMP_rcmp_sys.AllocMemFunc(str_empty_p, sizeof(RCMP_CHUNK), 0, 0, RCMP_rcmp_sys.m_DefaultMemDir));
+                    RCMP_rcmp_sys.AllocMemFunc("", sizeof(RCMP_CHUNK), 0, 0, RCMP_rcmp_sys.m_DefaultMemDir));
                 *out = newChunk;
                 newChunk->m_UserChunkData = blockData;
                 if (kind == 2) {
@@ -867,8 +865,6 @@ void RCMP_avReleaseDataCallback(void* self, void* context, int chunk)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_AUDIO_AV_AUDIO);
 #ifdef SKIP_ASM
-extern char str_AV_audiobuff[];
-
 extern "C" signed char SNDSYS_isInstalled();
 extern "C" void DEBUG_breakIfEnabled();
 extern "C" int SNDplaysetdef(SNDPLAYOPTS* desc);
@@ -899,7 +895,7 @@ extern "C" RCMP_AV_AUDIO* RCMP_AV_AUDIO_AV_AUDIO(RCMP_AV_AUDIO* self, int source
         self->mStream = -1;
         SNDplaysetdef(&desc);
         int size = SNDSTRM_overheadtap(1, 0x1E);
-        void* mem = RCMP_rcmp_sys.AllocMemFunc(str_AV_audiobuff, size, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
+        void* mem = RCMP_rcmp_sys.AllocMemFunc("AV::audiobuff", size, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
         self->mpBuffer = mem;
         int streamHandle = SNDSTRM_createFromFileStream(sourceStream, &desc, 1, 0x1E, mem, size);
         self->mStream = streamHandle;
@@ -1102,7 +1098,6 @@ extern "C" void f03B8_F0C8(void*, int) __asm__("RCMP_AV_SUBTITLE_SetWidth");
 extern "C" void f03C0_F0C8(void*, int) __asm__("RCMP_AV_SUBTITLE_SetHeight");
 extern "C" void f03C8_F0C8(void*, unsigned int) __asm__("RCMP_AV_SUBTITLE_SetStrID");
 extern "C" void f03D0_F0C8(void*, int) __asm__("RCMP_AV_SUBTITLE_SetFrameNumber");
-extern char str_empty_q[];
 // g++ 2.95's array-new block for the subtitles: the element count in a 0x10-byte header, then the elements (the
 // operator delete[] of RCMP_AV_SUBTITLE reads the count back).
 struct RCMP_AV_SUBTITLE_NEWBLOCK {
@@ -1134,7 +1129,7 @@ void RCMP_AV_SUBTITLE_ARRAY::Init(unsigned int count, int posX, int posY, int wi
     unsigned int k;
 
     i = count - 1;
-    raw = (RCMP_AV_SUBTITLE_NEWBLOCK*)RCMP_rcmp_sys.AllocMemFunc(str_empty_q, count * sizeof(RCMP_AV_SUBTITLE) + 0x10,
+    raw = (RCMP_AV_SUBTITLE_NEWBLOCK*)RCMP_rcmp_sys.AllocMemFunc("", count * sizeof(RCMP_AV_SUBTITLE) + 0x10,
                                                                  0, 0, RCMP_rcmp_sys.m_DefaultMemDir);
     arr = raw->elements;
     raw->count = count;
@@ -2302,8 +2297,6 @@ extern int D_005094D4_s __asm__("D_005094D4") BSS_B0C58;
 extern int D_005094D8_s __asm__("D_005094D8") BSS_B0C58;
 extern int D_005094DC_s __asm__("D_005094DC") BSS_B0C58;
 extern int D_005094E0_s __asm__("D_005094E0") BSS_B0C58;
-extern char str_RCMP_mpegbuff[];
-extern char str_RCMP_chunkbuff[];
 extern "C" void Initialize_Buffer(void* data);
 extern "C" bool Get_Hdr(void);
 extern "C" PS2_SONY_FRAME* PS2_SONY_FRAME_PS2_SONY_FRAME(PS2_SONY_FRAME* self, unsigned int w, int h);
@@ -2371,15 +2364,14 @@ RCMP::DETECTED_USABILITY_ENUM PS2_SONY_CODEC_INTERNAL::Init(RCMP_DECODER* decode
         int cw = mWidth;
         int ch = mHeight;
         PS2_SONY_FRAME* newFrame = PS2_SONY_FRAME_PS2_SONY_FRAME(
-            (PS2_SONY_FRAME*)RCMP_rcmp_sys.AllocMemFunc(str_empty_m, sizeof(PS2_SONY_FRAME), 0, 0,
+            (PS2_SONY_FRAME*)RCMP_rcmp_sys.AllocMemFunc("", sizeof(PS2_SONY_FRAME), 0, 0,
                                                          RCMP_rcmp_sys.m_DefaultMemDir),
             cw, ch);
         mFreeFrames.AddHead(newFrame);
     }
-    mpWorkBuffer = RCMP_rcmp_sys.AllocMemFunc(str_RCMP_mpegbuff, mWidth * mHeight * 9 / 2 + 5996,
+    mpWorkBuffer = RCMP_rcmp_sys.AllocMemFunc("RCMP::mpegbuff", mWidth * mHeight * 9 / 2 + 5996,
                                                     0, 0, RCMP_rcmp_sys.m_DefaultMemDir | 0x400);
-    mpChunkBuffer = RCMP_rcmp_sys.AllocMemFunc(str_RCMP_chunkbuff, 0x32000, 0, 0,
-                                                     RCMP_rcmp_sys.m_DefaultMemDir | 0x400);
+    mpChunkBuffer = RCMP_rcmp_sys.AllocMemFunc("RCMP::chunkbuff", 0x32000, 0, 0, RCMP_rcmp_sys.m_DefaultMemDir | 0x400);
     // ORIGINAL-PTR: the chunk buffer is written through the EE's uncached-accelerated segment (address & 0x0FFFFFFF |
     // 0x30000000, a hardware address alias as the Sony SDK's UNCACHED() is for 0x20000000)
     mpChunkBufferUncached = (char*)(((unsigned int)mpChunkBuffer & 0x0FFFFFFF) | 0x30000000);
@@ -3852,7 +3844,6 @@ extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" int SHAPE_createsize(int w, int h, int fmt, int clut, int maxLevel, int extra1, int extra2);
 extern "C" void SHAPE_createat(void* tex, int w, int h, int fmt, int clut, int maxLevel, int extra1, int extra2);
 extern void* (*SHAPE_memallocalign[])(char* name, int size, int a2, int align, int heap);
-extern char str_SHPpct_dxpct_dxpct_d[];
 
 /**
  * Allocates and initialises a SHAPE texture.
@@ -3876,7 +3867,7 @@ extern "C" void* SHAPE_create(unsigned int w, int height, int fmt, int clut, int
     void* tex = 0;
     int size = SHAPE_createsize(w, height, fmt, clut, maxLevel, extra1, extra2);
     if (size != 0) {
-        sprintf(name, str_SHPpct_dxpct_dxpct_d, w, height, fmt);
+        sprintf(name, "SHP%dx%dx%d", w, height, fmt);
         tex = SHAPE_memallocalign[0](name, size, 0, 0x10, heap);
         if (tex != 0) {
             SHAPE_createat(tex, w, height, fmt, clut, maxLevel, extra1, extra2);

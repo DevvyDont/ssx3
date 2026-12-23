@@ -40,7 +40,6 @@
 INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_initLightCache);
 #ifdef SKIP_ASM
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern char str_RTLOverlapList[];
 
 
 extern t4Vector t4vect_Zero;
@@ -55,7 +54,7 @@ void cWorldLightMan::initLightCache()
     for (i = 0; i < 8; i++) {
         OverlapNodeList[i].RID = tResourceID::Invalid();
         OverlapNodeList[i].iTick = 0;
-        cOverlapList* list = (cOverlapList*)operator new(sizeof(cOverlapList), str_RTLOverlapList, 0x20000000, 0);
+        cOverlapList* list = (cOverlapList*)operator new(sizeof(cOverlapList), "RTLOverlapList", 0x20000000, 0);
         list->nash = m_pNash;
         list->deletecount = 0;
         list->numinstances = 0xFFFFFFFF;

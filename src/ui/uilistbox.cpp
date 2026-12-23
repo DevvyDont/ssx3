@@ -15,7 +15,6 @@ extern "C" int strlen(const char*);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUnicode__FPUsPCc");
-extern char str_UILBAscii[];
 
 /**
  * Appends a list-box entry showing an ASCII string, converted to a new Unicode copy ("UILBAscii").
@@ -28,7 +27,7 @@ extern char str_UILBAscii[];
  */
 unsigned char cUIListBox::addEntryByAsciiString(const char* text, int data)
 {
-    unsigned short* wide = (unsigned short*)operator_new_tag((strlen(text) + 1) * 2, str_UILBAscii, 0x100, 0);
+    unsigned short* wide = (unsigned short*)operator_new_tag((strlen(text) + 1) * 2, "UILBAscii", 0x100, 0);
     UIAsciiToUnicode(wide, text);
     mpEntries[mNumEntries].mpAsciiString = text;
     mpEntries[mNumEntries].mpString = wide;
@@ -44,7 +43,6 @@ INCLUDE_ASM("ui/uilistbox", cUIListBox_addEntryByUnicodeString);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" int USTR_length(unsigned short* s);
 extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
-extern char str_UILISTBOXSTR[];
 
 /**
  * Appends an entry with a heap copy of @p str (tag str_UILISTBOXSTR "UILISTBOXSTR") as its text, no ASCII text and @p data
@@ -58,7 +56,8 @@ extern char str_UILISTBOXSTR[];
  */
 unsigned char cUIListBox::addEntryByUnicodeString(unsigned short* str, int data)
 {
-    unsigned short* tempString = (unsigned short*)operator_new_tag((USTR_length(str) + 1) * 2, str_UILISTBOXSTR, 0x100, 0);
+    unsigned short* tempString = (unsigned short*)operator_new_tag((USTR_length(str) + 1) * 2, "UILISTBOXSTR", 0x100,
+                                                                   0);
     USTR_copy(tempString, str);
     mpEntries[mNumEntries].mpAsciiString = 0;
     mpEntries[mNumEntries].mpString = tempString;
@@ -74,7 +73,6 @@ INCLUDE_ASM("ui/uilistbox", cUIListBox_addEntryByStringID);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" int USTR_length(unsigned short* s);
 extern "C" void USTR_copy(unsigned short* dst, unsigned short* src);
-extern char str_UILBStrID[];
 
 
 /**
@@ -92,7 +90,7 @@ unsigned char cUIListBox::addEntryByStringID(int id, void* data)
     if (loc != 0) {
         unsigned short* str = loc->getStringByHash(id);
         if (str != 0) {
-            unsigned short* wide = (unsigned short*)operator_new_tag((USTR_length(str) + 1) * 2, str_UILBStrID, 0x100, 0);
+            unsigned short* wide = (unsigned short*)operator_new_tag((USTR_length(str) + 1) * 2, "UILBStrID", 0x100, 0);
             USTR_copy(wide, str);
             mpEntries[mNumEntries].mpAsciiString = 0;
             mpEntries[mNumEntries].mpString = wide;
@@ -234,7 +232,6 @@ extern "C" int strlen(const char*);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUnicode__FPUsPCc");
-extern char str_UIListBoxEntry[];
 
 /**
  * Sets a list box entry's text from an ASCII string, plus its data word.
@@ -258,7 +255,7 @@ void cUIListBox::setEntryByAsciiString(unsigned char idx, const char* text, void
         }
     }
     if (wide == 0) {
-        wide = (unsigned short*)operator_new_tag(len * 2, str_UIListBoxEntry, 0x100, 0);
+        wide = (unsigned short*)operator_new_tag(len * 2, "UIListBoxEntry", 0x100, 0);
     }
     UIAsciiToUnicode(wide, text);
     mpEntries[idx].mpString = wide;

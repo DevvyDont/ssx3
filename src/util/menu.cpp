@@ -2672,8 +2672,6 @@ int cCharMenuItem::input()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cCharMenuItem_preRender);
 #ifdef SKIP_ASM
-extern char str_99999999[];
-
 /**
  * Measures a signed-byte item: its caption on the left with room for "-99999999" (str_99999999) on the right
  * (cMenuItem_textPreRender).
@@ -2682,7 +2680,7 @@ extern char str_99999999[];
  */
 tRect cCharMenuItem::preRender()
 {
-    return textPreRender(Caption, 0, str_99999999);
+    return textPreRender(Caption, 0, "-99999999");
 }
 #endif
 
@@ -2690,7 +2688,6 @@ tRect cCharMenuItem::preRender()
 INCLUDE_ASM("util/menu", cCharMenuItem_render);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_pct_d_i[];
 
 /**
  * Draws a signed-byte item: its caption on the left and the byte at +0x18, printed with "%d", on the right
@@ -2701,7 +2698,7 @@ extern char str_pct_d_i[];
 void cCharMenuItem::render(tRect* rect)
 {
     char buf[0x70];
-    sprintf(buf, str_pct_d_i, *Value);
+    sprintf(buf, "%d", *Value);
     textRender1(rect, Caption, 0, buf);
 }
 #endif
@@ -2902,8 +2899,6 @@ int cIntMenuItem::input()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cIntMenuItem_preRender);
 #ifdef SKIP_ASM
-extern char str_99999999[];
-
 /**
  * Computes an int item's row rectangle: its label on the left and room for "-99999999" on the right.
  *
@@ -2914,7 +2909,7 @@ extern char str_99999999[];
  */
 tRect cIntMenuItem::preRender()
 {
-    return textPreRender(Caption, 0, str_99999999);
+    return textPreRender(Caption, 0, "-99999999");
 }
 #endif
 
@@ -2922,7 +2917,6 @@ tRect cIntMenuItem::preRender()
 INCLUDE_ASM("util/menu", cIntMenuItem_render);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_pct_d_i[];
 
 /**
  * Draws an int item: its label on the left and the variable's value ("%d") on the right.
@@ -2935,7 +2929,7 @@ extern char str_pct_d_i[];
 void cIntMenuItem::render(tRect* rect)
 {
     char buf[0x70];
-    sprintf(buf, str_pct_d_i, *Value);
+    sprintf(buf, "%d", *Value);
     textRender1(rect, Caption, 0, buf);
 }
 #endif
@@ -3097,8 +3091,6 @@ void cFloatMenuItem::zeroValue()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cFloatMenuItem_preRender);
 #ifdef SKIP_ASM
-extern char str_9999999999_999[];
-
 /**
  * Computes a float item's row rectangle: its label on the left and room for "-9999999999.999" on the right.
  *
@@ -3109,7 +3101,7 @@ extern char str_9999999999_999[];
  */
 tRect cFloatMenuItem::preRender()
 {
-    return textPreRender(Caption, 0, str_9999999999_999);
+    return textPreRender(Caption, 0, "-9999999999.999");
 }
 #endif
 
@@ -3119,12 +3111,6 @@ INCLUDE_ASM("util/menu", prettyFloat);
 extern "C" int cBXString_printf(void* str, const char* fmt, ...);
 extern "C" float logf(float x);
 extern "C" double fptodp(float f);
-extern char str_pct_4f[];
-extern char str_pct_3f[];
-extern char str_pct_2f[];
-extern char str_pct_1f_b[];
-extern char str_pct_0f[];
-extern char str_pct_3g[];
 
 cBXString prettyFloat(float value) __asm__("prettyFloat");
 
@@ -3146,17 +3132,17 @@ cBXString prettyFloat(float value)
     int n = (int)logFloor;
     const char* fmt;
     if (n < 0) {
-        fmt = str_pct_4f;
+        fmt = "%.4f";
     } else if (n < 1) {
-        fmt = str_pct_3f;
+        fmt = "%.3f";
     } else if (n < 2) {
-        fmt = str_pct_2f;
+        fmt = "%.2f";
     } else if (n < 3) {
-        fmt = str_pct_1f_b;
+        fmt = "%.1f";
     } else if (n < 7) {
-        fmt = str_pct_0f;
+        fmt = "%.0f";
     } else {
-        fmt = str_pct_3g;
+        fmt = "%.3g";
     }
     cBXString formatted;
     cBXString_printf(&formatted, fmt, fptodp(value));
@@ -3276,8 +3262,6 @@ int cAngleMenuItem::input()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cAngleMenuItem_preRender);
 #ifdef SKIP_ASM
-extern char str_9999999999_999[];
-
 /**
  * Computes an angle item's row rectangle: its label on the left and room for "-9999999999.999" on the right.
  *
@@ -3288,7 +3272,7 @@ extern char str_9999999999_999[];
  */
 tRect cAngleMenuItem::preRender()
 {
-    return textPreRender(Caption, 0, str_9999999999_999);
+    return textPreRender(Caption, 0, "-9999999999.999");
 }
 #endif
 
@@ -3297,7 +3281,6 @@ INCLUDE_ASM("util/menu", cAngleMenuItem_render);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" double fptodp(float f);
-extern char str_pct_3_2f[];
 
 /**
  * Draws an angle item: its label on the left and the angle in degrees ("%3.2f") on the right.
@@ -3311,7 +3294,7 @@ extern char str_pct_3_2f[];
 void cAngleMenuItem::render(tRect* rect)
 {
     char buf[0x70];
-    sprintf(buf, str_pct_3_2f, fptodp(*Value * 57.295776f));
+    sprintf(buf, "%3.2f", fptodp(*Value * 57.295776f));
     textRender1(rect, Caption, 0, buf);
 }
 #endif
@@ -3443,7 +3426,6 @@ extern "C" void* cMenu_getFocusItem(cMenu* self);
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" int strlen(const char* s);
 extern "C" char* strcat(char* dst, const char* src);
-extern char str_underscore[];
 
 /**
  * Measures a text-entry item: its caption on the left and its text on the right, with a trailing "_" (str_underscore) when
@@ -3460,7 +3442,7 @@ tRect cTextMenuItem::preRender()
     strcpy(buf, name);
     int len = strlen(name);
     if (focused && CursorPos == len && CursorPos < 15) {
-        strcat(buf, str_underscore);
+        strcat(buf, "_");
     }
     tRect rowRect;
     tRect measured = textPreRender(Caption, 0, buf);
@@ -3497,7 +3479,7 @@ void cTextMenuItem::render(tRect* rect)
     strcpy(buf, name);
     int len = strlen(name);
     if (focused && CursorPos == len && CursorPos < 15) {
-        strcat(buf, str_underscore);
+        strcat(buf, "_");
     }
     {
         cMenu* menu = Menu;
@@ -3669,7 +3651,6 @@ INCLUDE_ASM("util/menu", cColorMenuItem_preRender);
 extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" double fptodp(float f);
-extern char str_pct_3f_999[];
 extern char* ColorNames[];
 
 struct sRect_2CEEE8 { float x, y, w, h; };
@@ -3705,7 +3686,7 @@ extern "C" sRect_2CEEE8* cColorMenuItem_preRender(sRect_2CEEE8* ret, cColorMenuI
     char buf[64];
     // channel Adjust of the colour (A, R, G, B in order)
     float* channel = &(&item->Color->A)[item->Adjust];
-    sprintf(buf, str_pct_3f_999, fptodp(*channel));
+    sprintf(buf, "%.3f   999", fptodp(*channel));
     float z = 0.0f;
     rect.y = z;
     rect.x = z;
@@ -3727,7 +3708,6 @@ extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n,
 extern "C" double fptodp(float f);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char* ColorNames[];
-extern char str_pct_3f_pct_03d[];
 
 
 // Channel @p adjust of a colour (A, R, G, B in order).
@@ -3776,7 +3756,7 @@ void cColorMenuItem::render(tRect* rect)
     cFont_text(Menu->MenuSys->Font, rect->X + 16.0f, rect->Y + 6.0f - 1.0f,
                   ColorNames[Adjust]);
     char buf[0x10];
-    sprintf(buf, str_pct_3f_pct_03d,
+    sprintf(buf, "%.3f  %03d",
             fptodp(colorChannel(Color, Adjust)),
             (int)(colorChannel(Color, Adjust) * 255.99f));
     cFont* font = Menu->MenuSys->Font;
@@ -4492,7 +4472,6 @@ INCLUDE_ASM("util/menu", cVectorTitleMenuItem_preRender);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" double fptodp(float f);
-extern char str_pct_2f_pct_2f_pct_2f[];
 
 /**
  * Measures a vector title item: its caption on the left and the vector at +0x14 printed with "%.2f, %.2f, %.2f" on the
@@ -4503,7 +4482,7 @@ extern char str_pct_2f_pct_2f_pct_2f[];
 tRect cVectorTitleMenuItem::preRender()
 {
     char buf[0x80];
-    const char* fmt = str_pct_2f_pct_2f_pct_2f;
+    const char* fmt = "%.2f, %.2f, %.2f";
     double x = fptodp(Vector->x);
     double y = fptodp(Vector->y);
     double z = fptodp(Vector->z);
@@ -4517,7 +4496,6 @@ INCLUDE_ASM("util/menu", cVectorTitleMenuItem_render);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" double fptodp(float f);
-extern char str_pct_2f_pct_2f_pct_2f[];
 
 /**
  * Draws a vector title item: its caption on the left and the vector at +0x14 printed with "%.2f, %.2f, %.2f" on the
@@ -4528,7 +4506,7 @@ extern char str_pct_2f_pct_2f_pct_2f[];
 void cVectorTitleMenuItem::render(tRect* rect)
 {
     char buf[0x80];
-    const char* fmt = str_pct_2f_pct_2f_pct_2f;
+    const char* fmt = "%.2f, %.2f, %.2f";
     double x = fptodp(Vector->x);
     double y = fptodp(Vector->y);
     double z = fptodp(Vector->z);
@@ -4797,7 +4775,6 @@ INCLUDE_ASM("util/menu", cGraphMenuItem_preRender);
 #ifdef SKIP_ASM
 extern "C" void* cMenu_getFocusItem(cMenu* self);
 extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
-extern char str_9_999_9_999[];
 
 
 static inline cFont* font_2D0D48(cGraphMenuItem* item)
@@ -4828,7 +4805,7 @@ extern "C" tRect* cGraphMenuItem_preRender(tRect* ret, cGraphMenuItem* item)
     float lh = (float)font->MaxCharHeight * font->BaseScale.y;
     float w = cFont_textExtent(font, (char*)item->Caption, 0, 0, font->Scale.x, font->Scale.y);
     cFont* font2 = font_2D0D48(item);
-    float w2 = cFont_textExtent(font2, str_9_999_9_999, 0, 0, font2->Scale.x, font2->Scale.y);
+    float w2 = cFont_textExtent(font2, "9.999,9.999", 0, 0, font2->Scale.x, font2->Scale.y);
     if (w < w2) w = w2;
     tRect rect;
     float zero = 0.0f;
@@ -4906,7 +4883,6 @@ struct sGraphPt_D0EF8 {
 };
 
 
-extern char str_comma[];
 extern sColor kGraphBackColor;
 extern sColor kGraphLineColor;
 extern sColor kGraphCursorColor;
@@ -4976,7 +4952,7 @@ void cGraphMenuItem::render(tRect* rect)
     Menu->MenuSys->Font->ShadowOffset = t2Vector(2.0f, 2.0f);
     cFont_text(Menu->MenuSys->Font, rect->X + 16.0f, rect->Y + 6.0f - 1.0f, ((char*)Caption));
     if (IsEditMode && focused) {
-        cBXString str = prettyFloat(((sGraphPt_D0EF8*)Points)[OnPoint].x) + str_comma
+        cBXString str = prettyFloat(((sGraphPt_D0EF8*)Points)[OnPoint].x) + ","
             + prettyFloat(((sGraphPt_D0EF8*)Points)[OnPoint].y);
         cFont_text(Menu->MenuSys->Font, rect->X + 32.0f, rect->Y + 12.0f - 1.0f + lineH, str.Str);
     }

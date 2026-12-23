@@ -17,7 +17,6 @@ INCLUDE_ASM("worldpainter/quadtree", cQuadTree_getFreeNode);
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cMemMan_free(void*);
 extern "C" void func_0041605C(void* dst, void* src, int n);
-extern char str_QuadTreeNodeList[];
 
 
 
@@ -39,7 +38,7 @@ unsigned short cQuadTree::getFreeNode()
 {
     unsigned short ret;
     if (m_freeNodes == m_nodes) {
-        tQuadTreeNode* newnodelist = new (str_QuadTreeNodeList, 0, 0) tQuadTreeNode[m_numNodes + 1024];
+        tQuadTreeNode* newnodelist = new ("QuadTreeNodeList", 0, 0) tQuadTreeNode[m_numNodes + 1024];
         if (m_nodes != 0) {
             func_0041605C(newnodelist, m_nodes, m_numNodes * sizeof(tQuadTreeNode));
         }
@@ -167,8 +166,6 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
 extern "C" void* memset(void* dst, int c, int n);
 extern "C" void tQuadTreeNode_setSubNodes(unsigned short* p, unsigned short a, unsigned short b, unsigned short c, unsigned short d);
 extern "C" void cQuadTree_exportNode(cQuadTree* self, tQuadTreeNode* out, int* count, int* map, tQuadTreeNode* node);
-extern char str_QuadTreeRemapTable[];
-extern char str_QuadTreeOutputBuffer[];
 
 /**
  * Writes a quad tree into a new flat buffer ("QuadTreeOutputBuffer"), remapping node links and converting
@@ -189,10 +186,10 @@ void cQuadTree::exportTree(char** out, int* size, void* ctx, float (*fixFloat)(v
 {
     int i;
     *size = m_numUsedNodes * 8 + 40;
-    int* map = new (str_QuadTreeRemapTable, 0, 0) int[m_numNodes];
+    int* map = new ("QuadTreeRemapTable", 0, 0) int[m_numNodes];
     for (i = 0; i < m_numNodes; i++)
         map[i] = -1;
-    *out = new (str_QuadTreeOutputBuffer, 0, 0) char[*size];
+    *out = new ("QuadTreeOutputBuffer", 0, 0) char[*size];
     memset(*out, 0xDEADBEEF, *size);
     // ORIGINAL-PTR: the buffer is the streamed tree record (the 0x28-byte object followed by its nodes, which
     // cQuadTree::resolve finds at this + 0x28), and On Tour's exportTree converts with int (*convertInt)(), so the
@@ -360,7 +357,6 @@ void cMemCard::ShiftJISToAscii(char* dst, const short* src)
 INCLUDE_ASM("worldpainter/quadtree", cMemCard_CreateInstance);
 #ifdef SKIP_ASM
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-extern const char str_cPS2MemCard[];
 
 /**
  * Creates the memory-card driver: a new cPS2MemCard (0x1500 bytes tagged "cPS2MemCard", memory flags 0x100).
@@ -369,7 +365,7 @@ extern const char str_cPS2MemCard[];
  */
 cMemCard* cMemCard::CreateInstance()
 {
-    return new (str_cPS2MemCard, 0x100, 0) cPS2MemCard;
+    return new ("cPS2MemCard", 0x100, 0) cPS2MemCard;
 }
 #endif
 
@@ -795,7 +791,6 @@ INCLUDE_ASM("worldpainter/quadtree", gameLink_alloc);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_GAMELINK_data[];
 
 /**
  * Allocates a block for GameLink: operator_new__FUi(size, "GAMELINK data", 0x100 when @p zeroFlag is set else 0, 0).
@@ -809,7 +804,7 @@ extern char str_GAMELINK_data[];
  */
 extern "C" void* gameLink_alloc(const char* name, int size, int zeroFlag)
 {
-    return new (str_GAMELINK_data, zeroFlag ? 0x100 : 0, 0) char[size];
+    return new ("GAMELINK data", zeroFlag ? 0x100 : 0, 0) char[size];
 }
 #endif
 //100%
@@ -896,7 +891,6 @@ extern "C" void* gameLink_alloc_29D0(const char* name, int size, int zeroFlag) _
 extern "C" int gameLink_free_29D0(void* block) __asm__("gameLink_free");
 extern "C" int THREAD_createparam(THREAD* thread, int entryProc, int param, void* stackAddr, int stackSize,
                                   int priority);
-extern char str_threadstack[];
 
 // A GameLink thread handle (0xC bytes; name ours): the stack gameLink_createThread allocates, then REAL's THREAD record that
 // THREAD_createparam fills.
@@ -934,7 +928,7 @@ tGameLinkThread* gameLink_createThread_impl(int threadEntry, int threadArg, int 
 {
     tGameLinkThread* thread = (tGameLinkThread*)gameLink_alloc_29D0(0, sizeof(tGameLinkThread), 0);
     thread->stack = 0;
-    thread->stack = gameLink_alloc_29D0(str_threadstack, size, 0);
+    thread->stack = gameLink_alloc_29D0("threadstack", size, 0);
     if (thread->stack != 0) {
         if (THREAD_createparam(&thread->thread, threadEntry, threadArg, thread->stack, size, 99) == 0) {
             gameLink_free_29D0(thread->stack);
@@ -994,7 +988,6 @@ INCLUDE_ASM("worldpainter/quadtree", gameLink_createMutex);
 #ifdef SKIP_ASM
 extern "C" void* gameLink_alloc(const char* name, int size, int zeroFlag);
 extern "C" void MUTEX_create(void* mutex);
-extern char str_mutex[];
 
 // The unit declares gameLink_createMutex later as void(); keep the real signature under an asm label.
 extern "C" void* gameLink_createMutex_impl(void) __asm__("gameLink_createMutex");
@@ -1007,7 +1000,7 @@ extern "C" void* gameLink_createMutex_impl(void) __asm__("gameLink_createMutex")
  */
 extern "C" void* gameLink_createMutex_impl(void)
 {
-    void* mutex = gameLink_alloc(str_mutex, 0x10, 0);
+    void* mutex = gameLink_alloc("mutex", 0x10, 0);
     MUTEX_create(mutex);
     return mutex;
 }
@@ -1164,7 +1157,6 @@ INCLUDE_ASM("worldpainter/quadtree", istr_alloc);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern char str_ISTR_data[];
 
 /**
  * Allocates a block for ISTR: operator_new__FUi(size, "ISTR data", 0x100 when @p zeroFlag is set else 0, 0).
@@ -1178,7 +1170,7 @@ extern char str_ISTR_data[];
  */
 extern "C" void* istr_alloc(const char* name, int size, int zeroFlag)
 {
-    return new (str_ISTR_data, zeroFlag ? 0x100 : 0, 0) char[size];
+    return new ("ISTR data", zeroFlag ? 0x100 : 0, 0) char[size];
 }
 #endif
 //100%
@@ -1555,7 +1547,6 @@ extern "C" int sceMcGetDir(int h, int a1, char* name, int a3, int a4, void* buf)
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern int cPS2MemCard_mcResult;
-extern char str_pct_s_pct_s_h[];
 
 /**
  * Issues the single-entry directory read for the current file slot: clears mFileInfoValid, copies the slot's name
@@ -1571,7 +1562,7 @@ void cPS2MemCard::issueGetFileInfo()
     mFileInfoValid = false;
     char* path = mFilePath;
     strcpy(name, mFileSlots[mCurrentFileSlot].mFileName);
-    sprintf(path, str_pct_s_pct_s_h, name, name);
+    sprintf(path, "/%s/%s", name, name);
     int mcResult = sceMcGetDir(mDevice, 0, path, 0, 1, &mFileDirEntry);
     cPS2MemCard_mcResult = mcResult;
     if (mcResult < 0) {
@@ -1679,7 +1670,6 @@ INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_startDeleteSave);
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void* cPS2MemCard_enterState(cPS2MemCard*, int);
-extern char str_pct_s_pct_s_h[];
 
 /**
  * Starts deleting the save in the current file slot: clears mFileInfoValid, copies the slot's name
@@ -1694,7 +1684,7 @@ void cPS2MemCard::startDeleteSave()
     char* name = mFileName;
     mFileInfoValid = false;
     strcpy(name, mFileSlots[mCurrentFileSlot].mFileName);
-    sprintf(mFilePath, str_pct_s_pct_s_h, name, name);
+    sprintf(mFilePath, "/%s/%s", name, name);
     enterState(54);
 }
 #endif
@@ -1744,7 +1734,6 @@ INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_CreateFileSlot);
 #ifdef SKIP_ASM
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_slash_pct_s[];
 
 /**
  * Starts creating a save directory: copies @p name into the file name (mFileName), writes "/<name>" into the path
@@ -1759,7 +1748,7 @@ void cPS2MemCard::CreateFileSlot(const char* name)
 {
     char* fileName = mFileName;
     strcpy(fileName, name);
-    sprintf(mFilePath, str_slash_pct_s, fileName);
+    sprintf(mFilePath, "/%s", fileName);
     this->enterState(20);
 }
 #endif
@@ -1768,7 +1757,6 @@ void cPS2MemCard::CreateFileSlot(const char* name)
 INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_CreateFileSlot1);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern char str_slash_pct_s[];
 // PORT: strcpy2 takes (dst, src); the unit declares it with one arg
 char* strcpy2_impl(char* dst, unsigned short* src) __asm__("strcpy2");
 
@@ -1783,7 +1771,7 @@ void cPS2MemCard::CreateFileSlot1(unsigned short* name)
 {
     char* fileName = mFileName;
     strcpy2_impl(fileName, name);
-    sprintf(mFilePath, str_slash_pct_s, fileName);
+    sprintf(mFilePath, "/%s", fileName);
     this->enterState(20);
 }
 #endif
@@ -1795,7 +1783,6 @@ INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_StartFileSlotWrite1);
 char* strcpy2_impl(char* dst, unsigned short* src) __asm__("strcpy2");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void* cPS2MemCard_enterState(cPS2MemCard*, int);
-extern char str_pct_s_pct_s_h[];
 
 /**
  * Starts writing a save file named by a 16-bit string: converts @p wname to ASCII into the file name (mFileName,
@@ -1809,7 +1796,7 @@ void cPS2MemCard::StartFileSlotWrite1(unsigned short* wname, int writeBuffer, in
 {
     char* name = mFileName;
     strcpy2_impl(name, wname);
-    sprintf(mFilePath, str_pct_s_pct_s_h, name, name);
+    sprintf(mFilePath, "/%s/%s", name, name);
     mBuffer = writeBuffer;
     mTransferSize = writeSize;
     this->enterState(21);
@@ -1822,7 +1809,6 @@ INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_StartFileSlotWrite);
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void* cPS2MemCard_enterState(cPS2MemCard*, int);
-extern char str_pct_s_pct_s_h[];
 
 /**
  * Starts writing a save file: copies @p src into the file name (mFileName), writes "/<name>/<name>" into the path
@@ -1839,7 +1825,7 @@ void cPS2MemCard::StartFileSlotWrite(const char* src, int writeBuffer, int write
 {
     char* name = mFileName;
     strcpy(name, src);
-    sprintf(mFilePath, str_pct_s_pct_s_h, name, name);
+    sprintf(mFilePath, "/%s/%s", name, name);
     mBuffer = writeBuffer;
     mTransferSize = writeSize;
     this->enterState(21);
@@ -1931,7 +1917,6 @@ INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_startLoadFile);
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void* cPS2MemCard_enterState(cPS2MemCard*, int);
-extern char str_pct_s_pct_s_h[];
 
 /**
  * Starts reading a save file: copies @p src into the file name (mFileName), writes "/<name>/<name>" into the path
@@ -1949,7 +1934,7 @@ void cPS2MemCard::startLoadFile(char* src, int readBuffer, int readSize)
 {
     char* name = mFileName;
     strcpy(name, src);
-    sprintf(mFilePath, str_pct_s_pct_s_h, name, name);
+    sprintf(mFilePath, "/%s/%s", name, name);
     mBuffer = readBuffer;
     mTransferSize = readSize;
     enterState(27);
@@ -2060,10 +2045,6 @@ extern "C" char* strcpy(char* dst, const char* src);
 extern "C" int strlen(const char* s);
 extern "C" void* memcpy(void* dst, const void* src, unsigned int n);
 extern int cPS2MemCard_mcResult;
-extern char str_pct_s_pct_s_h[];
-extern char str_pct_s_pct_s_i[];
-extern char str_PS2D[] __attribute__((aligned(4)));
-extern char str_icon_sys[];
 extern char* cPS2MemCard_iconFileNames[];
 extern char cPS2MemCard_iconBgColor[];
 extern char cPS2MemCard_iconLightDir[];
@@ -2148,7 +2129,7 @@ void* cPS2MemCard::enterState(int state)
     }
     case 37: {
         char* path = mIconFilePath;
-        sprintf(path, str_pct_s_pct_s_i, mFilePath, str_icon_sys);
+        sprintf(path, "%s/%s", mFilePath, "icon.sys");
         int mcResult = sceMcOpen(mDevice, 0, path, 515);
         cPS2MemCard_mcResult = mcResult;
         mFileDescriptor = -1;
@@ -2159,7 +2140,7 @@ void* cPS2MemCard::enterState(int state)
     case 38: {
         char* title = mTitle;
         MEM_fill(&cPS2MemCard_iconSys, 0, 964);
-        memcpy(&cPS2MemCard_iconSys, str_PS2D, 5);
+        memcpy(&cPS2MemCard_iconSys, "PS2D", 5);
         AsciiToShiftJIS(cPS2MemCard_iconSys.title, title);
         if (mTitleOffsLF > 0)
             cPS2MemCard_iconSys.offsLF = mTitleOffsLF;
@@ -2197,14 +2178,14 @@ void* cPS2MemCard::enterState(int state)
             mIconFileData = 0;
         }
         int slot = slotOf_48C0(mState, 44, 0x30);
-        sprintf(path, str_pct_s_pct_s_i, mSourceIconPath, cPS2MemCard_iconFileNames[slot]);
+        sprintf(path, "%s/%s", mSourceIconPath, cPS2MemCard_iconFileNames[slot]);
         mIconFileHandle = ASYNCFILE_load(path, 0x100);
         break;
     }
     case 41: case 45: case 49: {
         int slot = slotOf_48C0(mState, 45, 49);
         char* path = mIconFilePath;
-        sprintf(path, str_pct_s_pct_s_h, mFileName, cPS2MemCard_iconFileNames[slot]);
+        sprintf(path, "/%s/%s", mFileName, cPS2MemCard_iconFileNames[slot]);
         int mcResult = sceMcOpen(mDevice, 0, path, 515);
         cPS2MemCard_mcResult = mcResult;
         if (mcResult < 0) {
@@ -2312,7 +2293,7 @@ void* cPS2MemCard::enterState(int state)
     case 55: case 0x38: case 57: {
         int slot = slotOf_48C0(mState, 0x38, 57);
         char* path = mIconFilePath;
-        sprintf(path, str_pct_s_pct_s_h, mFileName, cPS2MemCard_iconFileNames[slot]);
+        sprintf(path, "/%s/%s", mFileName, cPS2MemCard_iconFileNames[slot]);
         int mcResult = sceMcDelete(mDevice, 0, path);
         cPS2MemCard_mcResult = mcResult;
         if (mcResult < 0)
@@ -2321,7 +2302,7 @@ void* cPS2MemCard::enterState(int state)
     }
     case 58: {
         char* path = mIconFilePath;
-        sprintf(path, str_pct_s_pct_s_h, mFileName, str_icon_sys);
+        sprintf(path, "/%s/%s", mFileName, "icon.sys");
         int mcResult = sceMcDelete(mDevice, 0, path);
         cPS2MemCard_mcResult = mcResult;
         if (mcResult < 0)
@@ -2338,8 +2319,7 @@ void* cPS2MemCard::enterState(int state)
     case 7:
         for (mScanFileSlot = 0; mScanFileSlot < mMaxFiles; mScanFileSlot++) {
             if (HasFileName(mScanFileSlot)) {
-                sprintf(mIconFilePath, str_pct_s_pct_s_h, mFileSlots[mScanFileSlot].mFileName,
-                        str_icon_sys);
+                sprintf(mIconFilePath, "/%s/%s", mFileSlots[mScanFileSlot].mFileName, "icon.sys");
                 enterState(8);
                 break;
             }
@@ -2381,7 +2361,7 @@ void* cPS2MemCard::enterState(int state)
         mFileInfoValid = false;
         tPS2MemCardDirEntry* entry = &mFileDirEntry;
         char* name = mFileSlots[mScanFileSlot].mFileName;
-        sprintf(path, str_pct_s_pct_s_h, name, name);
+        sprintf(path, "/%s/%s", name, name);
         MEM_fill(entry, 0, 0x40);
         int mcResult = sceMcGetDir(mDevice, 0, path, 0, 1, entry);
         cPS2MemCard_mcResult = mcResult;
@@ -2393,7 +2373,7 @@ void* cPS2MemCard::enterState(int state)
         int slot = slotOf_48C0(mState, 13, 0xE);
         char* path = mIconFilePath;
         tPS2MemCardDirEntry* entry = &mFileDirEntry;
-        sprintf(path, str_pct_s_pct_s_h, mFileSlots[mScanFileSlot].mFileName, cPS2MemCard_iconFileNames[slot]);
+        sprintf(path, "/%s/%s", mFileSlots[mScanFileSlot].mFileName, cPS2MemCard_iconFileNames[slot]);
         MEM_fill(entry, 0, 0x40);
         int mcResult = sceMcGetDir(mDevice, 0, path, 0, 1, entry);
         cPS2MemCard_mcResult = mcResult;
@@ -2715,8 +2695,6 @@ INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_GetStatus);
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern "C" unsigned short* strcpy3(unsigned short* dst, char* src);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
-extern char str_sp_d[];
-extern char str_kT_MEMFreePS2[];
 
 struct cPS2MemCard_GetStatus_sVEntry {
     short delta;
@@ -2738,12 +2716,12 @@ struct cPS2MemCard_GetStatus_sVEntry {
 void cPS2MemCard::GetStatus(int idx, unsigned short* dst)
 {
     if (mDevices[idx].mFormat == 0) {
-        strcpy3(dst, str_sp_d);
+        strcpy3(dst, " ");
         return;
     }
     switch (mDevices[idx].mLastError) {
     case -2:
-        strcpy3(dst, str_sp_d);
+        strcpy3(dst, " ");
         break;
     case 0: {
         int freeClusters = MaxOf(GetFreeSpace1(idx), 0);
@@ -2751,14 +2729,14 @@ void cPS2MemCard::GetStatus(int idx, unsigned short* dst)
 #if RETAIL_VTABLES
         cPS2MemCard_GetStatus_sVEntry* vt = (cPS2MemCard_GetStatus_sVEntry*)VPTR_OF(cUILocaleInterface, obj);
         void* thisp = vthis(obj, vt[4]);
-        sprintf1(dst, vt[4].fn(thisp, GetHashValue32(str_kT_MEMFreePS2)), freeClusters);
+        sprintf1(dst, vt[4].fn(thisp, GetHashValue32("kT_MEMFreePS2")), freeClusters);
 #else
-        sprintf1(dst, obj->getStringByHash(GetHashValue32(str_kT_MEMFreePS2)), freeClusters);
+        sprintf1(dst, obj->getStringByHash(GetHashValue32("kT_MEMFreePS2")), freeClusters);
 #endif /* RETAIL_VTABLES */
         break;
     }
     default:
-        strcpy3(dst, str_sp_d);
+        strcpy3(dst, " ");
         break;
     }
 }
@@ -3284,7 +3262,7 @@ void cPS2MemCard::Update()
         mFileDescriptor = -1;
         break;
     found:
-        sprintf(mIconFilePath, str_pct_s_pct_s_h, mFileSlots[mScanFileSlot].mFileName, str_icon_sys);
+        sprintf(mIconFilePath, "/%s/%s", mFileSlots[mScanFileSlot].mFileName, "icon.sys");
         this->enterState(8);
         return;
     case 52:
@@ -3312,11 +3290,6 @@ void cPS2MemCard::Update()
 //100%
 INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_GetTitleString);
 #ifdef SKIP_ASM
-extern char str_kT_MEMEmpty_c[];
-extern char str_kT_MEMUnavailable[];
-extern char str_kT_MEMFileCorruptPS2[];
-extern char str_kT_MEMNoFreeSpace[];
-
 static inline unsigned short* qtLoc6128(char* key)
 {
     cFELocale* obj = SSXApp->FELocale;
@@ -3345,15 +3318,15 @@ void cPS2MemCard::GetTitleString(int fileSlot, unsigned short* dst)
 {
     unsigned short buf[64];
     if (IsAvailable1() == 0) {
-        strcpy1(buf, qtLoc6128(str_kT_MEMEmpty_c));
+        strcpy1(buf, qtLoc6128("kT_MEMEmpty"));
     } else if (IsFormatted() == 0) {
-        strcpy1(buf, qtLoc6128(str_kT_MEMUnavailable));
+        strcpy1(buf, qtLoc6128("kT_MEMUnavailable"));
     } else if (mFileSlots[fileSlot].mBroken != 0 || mFileSlots[fileSlot].mIconSysUnreadable != 0) {
-        strcpy1(buf, qtLoc6128(str_kT_MEMFileCorruptPS2));
+        strcpy1(buf, qtLoc6128("kT_MEMFileCorruptPS2"));
     } else if (mFileSlots[fileSlot].mDisabled != 0) {
-        strcpy1(buf, qtLoc6128(str_kT_MEMNoFreeSpace));
+        strcpy1(buf, qtLoc6128("kT_MEMNoFreeSpace"));
     } else if (HasFileName(fileSlot) == 0) {
-        strcpy1(buf, qtLoc6128(str_kT_MEMEmpty_c));
+        strcpy1(buf, qtLoc6128("kT_MEMEmpty"));
     } else {
         strcpy3(buf, &mFileSlots[fileSlot].mTitle[6]);
     }
@@ -3453,8 +3426,6 @@ extern "C" unsigned short* strcpy3(unsigned short* dst, char* src);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 // PORT: void view of sprintf1 (defined returning int); this caller treats it as void.
 extern "C" void sprintf1_v(unsigned short* dst, const unsigned short* fmt, ...) __asm__("sprintf1");
-extern char str_pct_d_i[];
-extern char str_kT_MEMMemDevicePS2_b[];
 
 struct cPS2MemCard_GetDeviceName_sVEntry {
     short delta;
@@ -3476,7 +3447,7 @@ void cPS2MemCard::GetDeviceName(int device, unsigned short* dst, int dstLen)
 {
     unsigned short fmt[8];
     unsigned short num[8];
-    strcpy3(fmt, str_pct_d_i);
+    strcpy3(fmt, "%d");
     sprintf1_v(num, fmt, device + 1);
     if (device < 2) {
         if (device >= 0) {
@@ -3484,9 +3455,9 @@ void cPS2MemCard::GetDeviceName(int device, unsigned short* dst, int dstLen)
 #if RETAIL_VTABLES
             cPS2MemCard_GetDeviceName_sVEntry* vt = (cPS2MemCard_GetDeviceName_sVEntry*)VPTR_OF(cUILocaleInterface, obj);
             void* thisp = vthis(obj, vt[4]);
-            sprintf1(dst, vt[4].fn(thisp, GetHashValue32(str_kT_MEMMemDevicePS2_b)), num);
+            sprintf1(dst, vt[4].fn(thisp, GetHashValue32("kT_MEMMemDevicePS2")), num);
 #else
-            sprintf1(dst, obj->getStringByHash(GetHashValue32(str_kT_MEMMemDevicePS2_b)), num);
+            sprintf1(dst, obj->getStringByHash(GetHashValue32("kT_MEMMemDevicePS2")), num);
 #endif /* RETAIL_VTABLES */
         }
     }
@@ -3496,8 +3467,6 @@ void cPS2MemCard::GetDeviceName(int device, unsigned short* dst, int dstLen)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_GetFileDate);
 #ifdef SKIP_ASM
-extern char str_sp_d[];
-
 /**
  * Writes a file slot's save date as text; the PS2 version has none and writes a single space.
  *
@@ -3508,15 +3477,13 @@ extern char str_sp_d[];
  */
 void cPS2MemCard::GetFileDate(int fileSlot, unsigned short* dst)
 {
-    strcpy3(dst, str_sp_d);
+    strcpy3(dst, " ");
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_GetFileTime);
 #ifdef SKIP_ASM
-extern char str_sp_d[];
-
 /**
  * Writes a file slot's save time as text; the PS2 version has none and writes a single space.
  *
@@ -3527,7 +3494,7 @@ extern char str_sp_d[];
  */
 void cPS2MemCard::GetFileTime(int fileSlot, unsigned short* dst)
 {
-    strcpy3(dst, str_sp_d);
+    strcpy3(dst, " ");
 }
 #endif
 
@@ -4315,7 +4282,6 @@ INCLUDE_ASM("worldpainter/quadtree", cLocaleFile_loadFile);
 extern "C" void* FILE_load(const char* name, int flags);
 extern "C" unsigned int LOCALE_getstate(void* p, int a);
 extern "C" int strncmp(const void* a, const void* b, int n);
-extern char str_LOCT[];
 
 struct cLocaleFile_loadFile_sChunk {
     int id;
@@ -4345,7 +4311,7 @@ void cLocaleFile::loadFile(const char* name, char kind)
     mNumEntries = LOCALE_getstate(mpStringTableData, 2);
     size = ((cLocaleFile_loadFile_sChunk*)mpStringTableData)->size;
     mpHashTableHeader = mpStringTableData + size;
-    if (strncmp(mpHashTableHeader, str_LOCT, 4) != 0) {
+    if (strncmp(mpHashTableHeader, "LOCT", 4) != 0) {
         mpHashTableHeader = 0;
         return;
     }
