@@ -11,6 +11,9 @@ from . import career, core, levels, parties, presence, records, replays, signin,
 
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{3,12}$")
+NAME_HOLD_S = 30 * 86400                # a released rider name is held for its old owner (Q-S11; wall clock)
+NAME_WORDS = {"name_invalid": "invalid", "name_reserved": "reserved", "name_taken": "taken",
+              "name_cooldown": "cooldown"}
 
 
 class Account:
@@ -338,11 +341,6 @@ def load_state():
     core.log(f"state: {len(core.S.accounts)} accounts, {len(core.S.families)} sign-ins from {core.ARGS.state}"
              + ("" if core.S.prefs_imported_at
                 else "; profile prefs not imported yet: every rider's stats hidden to others"))
-
-
-NAME_HOLD_S = 30 * 86400                # a released rider name is held for its old owner (Q-S11; wall clock)
-NAME_WORDS = {"name_invalid": "invalid", "name_reserved": "reserved", "name_taken": "taken",
-              "name_cooldown": "cooldown"}
 
 
 def name_answer(fail):

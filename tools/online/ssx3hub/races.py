@@ -144,8 +144,6 @@ def at_cap():
 
 RACE_MINUTES = 12.0     # a race server's limit per heat (--race-minutes)
 CALLED_OFF_EXIT = 5     # round H6: the race server's exit when its load cap calls the race off (pc/net kExitCalledOff)
-
-
 MATCH_FOUND_S = 5.0                     # Match Found's "loading in 5" (round R2's loopback self-test shortens it)
 # Round TV2p (TRACKVOTE.md 15): Match found's "Loading in N" ends when race.ready goes. race.ready needs the race server
 # listening, and it boots the game and loads the course first (about 6 s on a desktop, more on the box), so the
@@ -155,6 +153,29 @@ MATCH_FOUND_S = 5.0                     # Match Found's "loading in 5" (round R2
 SERVER_UP = collections.deque(maxlen=5)   # the last race servers' starts, launch to listening (s; a relaunch not kept)
 SERVER_UP_MARGIN = 0.25                 # added to their median (the poll's step and a little spread)
 SERVER_UP_MAX = 30.0                    # the estimate's cap (s)
+
+# ---- the lines of a race server's log the results are read from ----
+HEAT_RE = re.compile(r"\[match\] heat (\d+) of (\d+) over at race tick (\d+): (.*)")
+HEAT_ROW_RE = re.compile(r"(\d+): place (\d+), (time|score) (-?\d+), dnf (\d)")
+# Round DR2 (MODES_ONLINE.md 31): "ran out of time": the finish clock ended the event with the slot's rider out (a DNF).
+CROSS_RE = re.compile(r"slot (\d+) (?:crossed the finish line|ran out of time) at race tick (\d+) "
+                      r"\((the bot|the player) driving")
+# ... and what each rider home rode, on its finish's own line: (slot, race tick, who, the bot's ticks, kind, value)
+FINISH_RE = re.compile(r"slot (\d+) crossed the finish line at race tick (\d+) \((the bot|the player) driving; the bot "
+                       r"drove (\d+) ticks\); (time|score) (\d+)\r?\n")     # (a whole line: the server may die in one)
+COMPUTER_RE = re.compile(r"computer (\d+) crossed the finish line at race tick (\d+); time (\d+)\r?\n")
+# a server with the finish clock (server_exe.FINISH_CLOCK_MARK) ends a Race this long after GO at the latest
+# (pc/net/race.cpp PcRaceFinishClockEnv)
+RACE_CLOCK_MINUTES = 903 / 60.0
+# round DR1 (MODES_ONLINE.md section 30): the event ended without a rider whose player is gone (pc/net/netgame.cpp): no
+# crossing; its standings time is the game's estimate, so the slot's result is the bot's (AUTO), never the player's
+OUT_RE = re.compile(r"slot (\d+) is out at race tick (\d+): its player is gone")
+# round SR1 (MODES_ONLINE.md section 28): a solo event's restart (pc/net/match.cpp): the run starts again at R + 2
+RESTART_RE = re.compile(r"\[match\] restart (\d+) at race tick (\d+):")
+RESTART_MINUTES_CAP = 180               # round SR1: a restarted race server's most minutes (grows per restart)
+BUILD_LINE_RE = re.compile(r"^\[build\] (.*?), build id (\S+)", re.M)
+INPUTLOG_NAME = "inputs.ssx3il"         # round L4: the race server's input log in its runs/ folder (pc/net/inputlog.h)
+NO_SHOW_RE = re.compile(r"\[net\] server: slot (\d+): no player at the go, a no-show")
 
 
 def server_up_estimate():
@@ -1268,27 +1289,6 @@ def start_race(humans, track, lobby, rules=None, ranked="", duos=(), vote=None, 
         lobby.broadcast()
     r.start()
     return r
-
-
-HEAT_RE = re.compile(r"\[match\] heat (\d+) of (\d+) over at race tick (\d+): (.*)")
-HEAT_ROW_RE = re.compile(r"(\d+): place (\d+), (time|score) (-?\d+), dnf (\d)")
-# Round DR2 (MODES_ONLINE.md 31): "ran out of time": the finish clock ended the event with the slot's rider out (a DNF).
-CROSS_RE = re.compile(r"slot (\d+) (?:crossed the finish line|ran out of time) at race tick (\d+) "
-                      r"\((the bot|the player) driving")
-# ... and what each rider home rode, on its finish's own line: (slot, race tick, who, the bot's ticks, kind, value)
-FINISH_RE = re.compile(r"slot (\d+) crossed the finish line at race tick (\d+) \((the bot|the player) driving; the bot "
-                       r"drove (\d+) ticks\); (time|score) (\d+)\r?\n")     # (a whole line: the server may die in one)
-COMPUTER_RE = re.compile(r"computer (\d+) crossed the finish line at race tick (\d+); time (\d+)\r?\n")
-RACE_CLOCK_MINUTES = 903 / 60.0         # ... this long after GO at the latest (pc/net/race.cpp PcRaceFinishClockEnv)
-# round DR1 (MODES_ONLINE.md section 30): the event ended without a rider whose player is gone (pc/net/netgame.cpp): no
-# crossing; its standings time is the game's estimate, so the slot's result is the bot's (AUTO), never the player's
-OUT_RE = re.compile(r"slot (\d+) is out at race tick (\d+): its player is gone")
-# round SR1 (MODES_ONLINE.md section 28): a solo event's restart (pc/net/match.cpp): the run starts again at R + 2
-RESTART_RE = re.compile(r"\[match\] restart (\d+) at race tick (\d+):")
-RESTART_MINUTES_CAP = 180               # round SR1: a restarted race server's most minutes (grows per restart)
-BUILD_LINE_RE = re.compile(r"^\[build\] (.*?), build id (\S+)", re.M)
-INPUTLOG_NAME = "inputs.ssx3il"         # round L4: the race server's input log in its runs/ folder (pc/net/inputlog.h)
-NO_SHOW_RE = re.compile(r"\[net\] server: slot (\d+): no player at the go, a no-show")
 
 
 def sandbox_status():

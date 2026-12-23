@@ -9,12 +9,15 @@ from . import core
 PACK_KINDS_MARK = b"backcountry trick event (mode 6, event 5)"  # in a race server that runs those events (track.cpp)
 TRACK_MARK = b"the race's imported track"       # round TN: in a race server that takes the descriptor's track line
 OLD_JAM_REFUSAL = b"format jam takes 2-6 humans"    # a race server before round SJ (its Jam: 2-6 humans)
-SERVER_KEYS = {}
 DROPIN_MARK = b"riders leave the hold"      # round HB3: in a race server whose drop-in launches the riders forward
 DROPIN_HEATS_MARK = b"every heat drops in"  # round HB4: in a race server whose later heats and Marathon drop in too
 DROPIN_TRICK_MARK = b"the trick event drops in"     # round DT: in a race server whose backcountry Jam / Showoff do too
+FINISH_CLOCK_MARK = b"the finish clock starts"      # in a race server that ends a Race itself (round DR2)
+MIN_HUMANS_MARK = b"a ranked match needs"       # round R2's race server (pc/net session.cpp's call-off line)
+UBERS_MARK = b"the race's uber tricks"     # round DS: in a race server that takes "ubers" lines (its log's text)
 # round HB3: a build id (host_build.py's: VERSION[.dev]+<fork8>[.local]) as the exe holds it, NUL-terminated
 BUILD_ID_IN_EXE = re.compile(rb"(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?\+[0-9a-f]{8}[0-9A-Za-z.]*)\x00")
+SERVER_KEYS = {}      # what server_keys found
 
 
 def server_keys():
@@ -47,8 +50,3 @@ def server_keys():
         core.log(f"race server: Jam {'runs' if SERVER_KEYS['jam'] else 'not available yet (round OM1b)'}"
                  + (" (2-6 humans: a race server before round SJ)" if SERVER_KEYS["jam_two"] else ""))
     return SERVER_KEYS
-
-
-FINISH_CLOCK_MARK = b"the finish clock starts"      # in a race server that ends a Race itself (round DR2)
-MIN_HUMANS_MARK = b"a ranked match needs"       # round R2's race server (pc/net session.cpp's call-off line)
-UBERS_MARK = b"the race's uber tricks"     # round DS: in a race server that takes "ubers" lines (its log's text)
