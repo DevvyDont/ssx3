@@ -1113,6 +1113,13 @@ struct PcHubRequest {
 
 // ---- round K5: online Conquer the Mountain (HUB.md 73, 74; the screens and the hand-offs: pc/hub/hubctm.cpp) ----
 
+/** Round K19: the medals a rider has won in the online career, repeats included: [kind][medal]: Race, Freestyle,
+ *  Rivals, Peak runs by platinum, gold, silver, bronze. */
+enum { kPcHubMedalKinds = 4, kPcHubMedals = 4 };
+struct PcHubMedalsWon {
+    int n[kPcHubMedalKinds][kPcHubMedals];
+};
+
 /** GET /v1/me/career: the online career (one per account; its records come with the career file, by hash). */
 struct PcHubCareer {
     bool known;                 ///< answered at least once
@@ -1125,6 +1132,8 @@ struct PcHubCareer {
     int equipId;                ///< round K7: the last equip order (Customize; 0: none)
     int equipState;             ///< PcHubCtmOrderState
     char equipWhy[160];         ///< a refused equip order's reason (the shop job's)
+    bool wonKnown;              ///< round K19: the service counts the medals won (its `medals_won`)
+    PcHubMedalsWon won[kPcHubCharacters];   ///< ... each rider's
 };
 /** A CTM session's states (GET /v1/career/session's `state`). */
 enum PcHubCtmState {

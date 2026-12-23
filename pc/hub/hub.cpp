@@ -694,6 +694,15 @@ struct Client : public PcHubSink {
                 PcHubToastNow(c.equipState == kPcHubCtmOrderDone ? "Customize saved." : "Customize not saved.",
                               c.equipState == kPcHubCtmOrderDone ? kPcUiToneInfo : kPcUiToneBad);
         }
+        for (int ch = 0; c.wonKnown && ch < kPcHubCharacters; ch++)     // round K19: the medals won, as they change
+            if (memcmp(&career_.won[ch], &c.won[ch], sizeof c.won[ch])) {
+                char line[200] = "";
+                for (int i = 0, n = 0; i < kPcHubMedalKinds; i++)
+                    n += snprintf(line + n, sizeof line - n, "%s%d/%d/%d/%d", i ? ", " : "", c.won[ch].n[i][0],
+                                  c.won[ch].n[i][1], c.won[ch].n[i][2], c.won[ch].n[i][3]);
+                HostLog("hub", "career: medals won by %s (race, freestyle, rivals, peak runs): %s",
+                        PcHubCharacterName(ch), line);
+            }
         career_ = c;
         add(kPcHubCareerChanged, 0, 0, 0, "");
     }

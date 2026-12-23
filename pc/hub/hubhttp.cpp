@@ -1286,6 +1286,16 @@ struct HttpBackend : public PcHubBackend {
         int k = d.get(d.get(d.get(o, "summary"), "account"), "completion");     // (round K18: one per account)
         if (k >= 0 && d.n[k].type == Node::kNum)
             c.completion = (int)(d.n[k].num * 10.0 + 0.5);
+        const int won = d.get(o, "medals_won");     // round K19: a row per rider with a medal
+        c.wonKnown = won >= 0 && d.n[won].type == Node::kArr;
+        for (int r = d.at(won, 0); r >= 0; r = d.n[r].next) {
+            static const char* const kKinds[kPcHubMedalKinds] = {"race", "freestyle", "rivals", "peak_runs"};
+            static const char* const kMedals[kPcHubMedals] = {"platinum", "gold", "silver", "bronze"};
+            const int ch = d.num(r, "character", -1);
+            for (int i = 0; ch >= 0 && ch < kPcHubCharacters && i < kPcHubMedalKinds; i++)
+                for (int m = 0; m < kPcHubMedals; m++)
+                    c.won[ch].n[i][m] = d.num(d.get(r, kKinds[i]), kMedals[m], 0);
+        }
     }
     /** Round K5: a CTM session (career.segment, career.session, the session calls' `session`; null: none). */
     void ctm(const Doc& d, int o)

@@ -2132,6 +2132,74 @@ def woncoop(r):
     r.store_check("the items won in co-op")
 
 
+MEDALS = ("platinum", "gold", "silver", "bronze")
+
+
+def medals_given(r):
+    """What the servers gave, from their own files alone (each event segment's descriptor and "event over" line):
+    {(player's name, character): [[platinum, gold, silver, bronze] of Race, Freestyle, rivals, peak runs]}."""
+    out = {}
+    for d in sorted((r.out / "hub" / "runs").glob("ctm*_event*")):
+        desc = (d / "race.txt").read_text()
+        loc, event = (int(re.search(rf"^{k} (\d+)$", desc, re.M).group(1)) for k in ("location", "event"))
+        kind = 3 if event >= 6 else 2 if event >= 4 else 0 if loc < 5 else 1
+        over = re.search(r"\[ctm\] event over: .*?; medal ([\w ]+), cash \$\d+(?:; partner medal ([\w ]+), cash)?",
+                         (d / "server.log").read_text(errors="replace"))
+        for slot, ch, name in re.findall(r"^slot ([01]) ctrl \d+ char (\d+) .* name (\w+)$", desc, re.M):
+            medal = over.group(int(slot) + 1) if over else None
+            if medal in MEDALS:
+                who = (bytes.fromhex(name).rstrip(b"\0").decode(), int(ch))
+                out.setdefault(who, [[0] * 4 for _ in range(4)])[kind][MEDALS.index(medal)] += 1
+    return out
+
+
+def medals_check(r, label):
+    """The medals won as each player's game last heard them (its career page's table) against medals_given."""
+    given = medals_given(r)
+    for c in r.players():
+        page = {}
+        for m in c.log.all(r"career: medals won by (\w+) \(race, freestyle, rivals, peak runs\): ([\d/, ]+)"):
+            page[CR.CHARACTERS.index(m.group(1))] = [[int(x) for x in k.split("/")] for k in m.group(2).split(", ")]
+        want = {ch: v for (name, ch), v in given.items() if name == c.name}
+        r.step(f"{c.name}'s medals won are what the servers gave: {label}", want and page == want, "; ".join(
+            f"{CR.CHARACTERS[ch]} {v}" + ("" if page.get(ch) == v else f", the page {page.get(ch)}")
+            for ch, v in sorted(want.items())) or "none given")
+
+
+def medals(r):
+    """The medals each rider has won, repeats included (round K19; --career-a peaks, co-op --career-b peaks too; after
+    solo_start or start): Crow's Nest twice, a rival event and a peak run, then another rider from the lodge at Crow's
+    Nest; the career page's table after the Quit, for both riders (the points: a test switch)."""
+    a, r.still = r.a1, True
+    for loc, event, points in ((8, 3, 150000), (8, 3, 150000), (14, 5, 350000), (14, 9, 900000)):
+        pts = ",".join([str(points)] * 3)
+        ride_event(r, a, loc, event, scores=(pts, pts), limit=1500)
+    switch_rider(r, a, 5, "attr:0:1,first")     # (its pictures: the table at the lodge's door, both riders)
+    ride_event(r, a, 8, 3, scores=("60000,60000,60000", "60000,60000,60000"), limit=1500)
+    go(r, a, 14)
+    for c in reversed(r.players()):             # (co-op: the partner first, then the one who rides on alone)
+        was = r.segment()
+        c.page = c.log.mark()
+        c.send("press start.none.none.up.none.cross 24")
+        r.until(lambda: c.log.find(r"ui: career: start", c.page), 60)
+        if c is not a:
+            r.next_segment(was, 40)
+            time.sleep(10)
+    r.step("the Quit: the session is over", r.until(lambda: r.hublog.find(r"ctm \d+: ended"), 40), "")
+    time.sleep(4)
+    medals_check(r, "after the session")
+    for c in r.players():
+        c.shot("medals_page_last_rider")
+    a.send("hub focus:rider,press:left")
+    time.sleep(1.5)
+    a.shot("medals_page_first_rider")
+    a.send("hub focus:rider,press:left")
+    time.sleep(1.5)
+    a.shot("medals_page_no_medals")
+    r.store_check("after the session's end")
+    r.hashes("the whole session")
+
+
 def riders(r):
     """Each player in turn goes on with another rider from the lodge, the partner riding on (--career-a eve --career-b
     eve: the money for it)."""
@@ -2182,7 +2250,7 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
                                      records, release, locked2, peak1race, peak1free, peak2race, peak2free, peak3race,
                                      peak3free, spend, stations, duel, lostrun, conquered, third, lobbycrash, firstride,
                                      solo23, duelrace, free23, allpeaks, onecareer, riders, offline, wononly, woncoop,
-                                     hold)}
+                                     medals, hold)}
 
 
 def iso_path():

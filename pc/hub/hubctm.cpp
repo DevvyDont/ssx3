@@ -6,7 +6,8 @@
 // box) shows the hub as before.
 //   - The page: the rider card (the career's record of the chosen rider: money, the seven attributes as levels of 11,
 //     each peak's medals; round K18: one career per account, so another rider changes the attributes and the gear
-//     alone, here and at a lodge's door, where the session rides on with the one picked), then Start (a solo session,
+//     alone, here and at a lodge's door, where the session rides on with the one picked; round K19: and the medals it
+//     has won, repeats included, as the service counts them), then Start (a solo session,
 //     POST /v1/career/sessions), Continue / End for a parked session, and between segments the loading card (the same
 //     card, the next place, a spinner).
 //   - The hand-off: a session's segment is a race server's descriptor race with `career 1` (pc/ctm). career.segment
@@ -599,10 +600,39 @@ int PcHubCtmTakeTestOpen(void)
     return 1;
 }
 
-/** The rider card at @p r (the page's, the loading screen's): the portrait, @p player's name (0: none), the rider,
- *  money, collectibles, the attributes as levels of 11, each peak's medals (@p rider 0: a new career's). */
-void PcHubCtmCard(const PcUiRect& r, const PcHubCtmRider* rider, int character, const char* player, float a)
+namespace {
+
+/** Round K19: the medals won (@p won) as a table across the card @p r from @p y down (150 high). */
+void MedalsWon(const PcUiRect& r, float y, const PcHubMedalsWon& won, float a)
 {
+    static const char* const kKinds[kPcHubMedalKinds] = {"Race", "Freestyle", "Rivals", "Peak runs"};
+    static const char* const kMedals[kPcHubMedals] = {"Platinum", "Gold", "Silver", "Bronze"};
+    static const unsigned int kInk[kPcHubMedals] = {kPcUiWhite, 0xFF3CC8F5u, 0xFFD8D0C8u, 0xFF66A0E0u};
+    const float right = r.x + r.w - 30.0f, step = 112.0f;
+    PcUiText(r.x + 30.0f, y, 20.0f, PcUiAlpha(kPcUiSmall, a), "MEDALS WON", kPcUiBold);
+    for (int m = 0; m < kPcHubMedals; m++)
+        PcUiText(right - (kPcHubMedals - 1 - m) * step, y, 20.0f, PcUiAlpha(kInk[m], a), kMedals[m], kPcUiAlignRight);
+    for (int i = 0; i < kPcHubMedalKinds; i++) {
+        y += 30.0f;
+        PcUiText(r.x + 30.0f, y, 24.0f, PcUiAlpha(kPcUiSoft, a), kKinds[i], 0);
+        for (int m = 0; m < kPcHubMedals; m++) {
+            char n[16];
+            snprintf(n, sizeof n, "%d", won.n[i][m]);
+            PcUiText(right - (kPcHubMedals - 1 - m) * step, y, 24.0f,
+                     won.n[i][m] ? PcUiAlpha(kPcUiWhite, a) : PcUiAlpha(kPcUiMuted, 0.6f * a), n, kPcUiAlignRight);
+        }
+    }
+}
+
+} // namespace
+
+/** The rider card at @p r (the page's, the loading screen's): the portrait, @p player's name (0: none), the rider,
+ *  money, collectibles, the attributes as levels of 11, each peak's medals (@p rider 0: a new career's), and with
+ *  @p won (the page's, round K19) the medals this rider has won, in closer rows. */
+void PcHubCtmCard(const PcUiRect& r, const PcHubCtmRider* rider, int character, const char* player, float a,
+                  const PcHubMedalsWon* won)
+{
+    const float attributeStep = won ? 34.0f : 38.0f, peakStep = won ? 32.0f : 36.0f;
     PcUiPanel(r, a);
     PcUiRect pic = {r.x + 24.0f, r.y + 24.0f, 320.0f, 160.0f};
     PcHubUiPortrait(pic, character, false, a);
@@ -631,7 +661,7 @@ void PcHubCtmCard(const PcUiRect& r, const PcHubCtmRider* rider, int character, 
             unsigned int c = k < level ? kPcUiOrange : 0x38FFFFFFu;
             PcUiSlantBox(pip, PcUiAlpha(c, a), PcUiAlpha(c, a), 0.25f);
         }
-        y += 38.0f;
+        y += attributeStep;
     }
     y += 12.0f;
     for (int p = 0; p < 3; p++) {
@@ -644,8 +674,10 @@ void PcHubCtmCard(const PcUiRect& r, const PcHubCtmRider* rider, int character, 
             snprintf(line, sizeof line, "Race %d   Freestyle %d", rider ? rider->raceMedals[p] : 0,
                      rider ? rider->trickMedals[p] : 0);
         PcUiText(r.x + 260.0f, y, 24.0f, PcUiAlpha(open ? kPcUiWhite : kPcUiMuted, a), line, 0);
-        y += 36.0f;
+        y += peakStep;
     }
+    if (won)
+        MedalsWon(r, y + 14.0f, *won, a);
 }
 
 void PcHubCtmStrip(const PcUiRect& r, const PcHubCtmRider* rider, const char* outfit, float a)
@@ -898,8 +930,9 @@ struct cPCHubCareer : public cFEState {
                 PcHubCareerFileGet(hash, path);
         }
         float x = safe.x + (1.0f - in) * -60.0f;
-        PcUiRect r = {x, 186.0f, 720.0f, 680.0f};
-        PcHubCtmCard(r, have ? &card : 0, ch, 0, in);
+        const PcHubMedalsWon* won = have && c.has && c.wonKnown ? &c.won[ch] : 0;       // (round K19)
+        PcUiRect r = {x, 186.0f, 720.0f, won ? 744.0f : 680.0f};
+        PcHubCtmCard(r, have ? &card : 0, ch, 0, in, won);
         if (have && c.has && c.completion >= 0 && !strcmp(hash, c.hash)) {
             char pct[32];
             snprintf(pct, sizeof pct, "%d.%d%% complete", c.completion / 10, c.completion % 10);
