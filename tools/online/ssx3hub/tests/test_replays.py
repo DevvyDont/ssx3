@@ -17,7 +17,7 @@ import urllib.parse
 import urllib.request
 
 from .. import accounts, admin, core, courses, http_server, internal_api, races, records, replays, signin
-from . import suites
+from . import helpers
 
 
 def replays_self_test():  # noqa: C901
@@ -291,7 +291,7 @@ def replays_self_test():  # noqa: C901
         check("mod_log: the replay's target and field", [m["replay"] for m in mods[-3:]] == [code] * 3
               and [m["action"] for m in mods[-3:]] == ["remove", "restore", "restore"])
         check("internal: unknown 404",
-              suites._status(lambda: internal_api.internal_route("GET", "/i/v1/replays/ABCDEFGH", "", {}, None,
+              helpers._status(lambda: internal_api.internal_route("GET", "/i/v1/replays/ABCDEFGH", "", {}, None,
                                                                  [])) == 404)
         st, obj, _ = internal_api.internal_route("GET", f"/i/v1/races/{r1.run_key}", "", {}, None, [])
         check("internal: the race's replay and replay_info", obj["race"]["replay"] == code

@@ -10,7 +10,7 @@ import types
 
 from .. import (
     accounts, core, courses, fixture, levels, profiles, races, ranked_queue, ranked_rating, records, server_exe)
-from . import suites
+from . import helpers
 
 
 def rated_self_test():  # noqa: C901
@@ -385,7 +385,7 @@ def rated_self_test():  # noqa: C901
               C.id not in {x["account_id"] for x in evs(r13)} and rating(C)["rp"] == before["rp"] == 450
               and rating(C)["mu"] == before["mu"] and p3[-1]["kind"] == "no_show" and p3[-1]["rp"] == 0
               and p3[-1]["until"] - p3[-1]["at"] == 900 and len(evs(r13)) == 2
-              and suites.row_of_slot(res13[A.id], 2).get("ladder") == {"no_show": True, "change": None, "rp": None})
+              and helpers.row_of_slot(res13[A.id], 2).get("ladder") == {"no_show": True, "change": None, "rp": None})
         # 9. the ranked queue off; v2's showoff and 0.9.0's trick read as freestyle
         try:
             ranked_queue.ranked_search(A, "race")
