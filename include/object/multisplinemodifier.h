@@ -86,6 +86,27 @@ CHECK_SIZE(tAddMultiSplineData, 0x34);
 
 struct cBxReplayFrame;
 
+// The replay block of a multi-spline modifier (On Tour struct cMultiSplineModifierState), which cMultiSplineModifier
+// holds inline at 0x04 (the FLAT layout below; its fields' evidence is there). updateIntersectInfo reads Velocity
+// through this part ([R] +0x4, then +0x10), as cSplineModifier's methods read cSplineModifierState.
+struct cMultiSplineModifierState {
+    int NumModels;                  // 0x00 [O]
+    int OrientType;                 // 0x04 [O]
+    float HeadTweak;                // 0x08 [O]
+    float OffsetDistance;           // 0x0C [O]
+    float Velocity;                 // 0x10 [O]
+    float Radius;                   // 0x14 [O]
+    int DrawPath;                   // 0x18 [O] bool
+    tARGB Colour;                   // 0x1C [O]
+    int RootTransformDirty;         // 0x2C [O] bool
+    int FocusCount;                 // 0x30 [O]
+};
+
+CHECK_OFFSET(cMultiSplineModifierState, Velocity, 0x10);
+CHECK_OFFSET(cMultiSplineModifierState, Colour, 0x1C);
+CHECK_OFFSET(cMultiSplineModifierState, FocusCount, 0x30);
+CHECK_SIZE(cMultiSplineModifierState, 0x34);
+
 struct cMultiSplineModifier : public cTransformModifier {
     // cTransformModifier (object/transformmodifier.h, 0x4): the vptr at 0x00:
     //   [R] ctors store the 0x0048F168 vtable; the dtor stores it, then cTransformModifier_vtbl
