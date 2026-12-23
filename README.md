@@ -72,7 +72,7 @@ The main goal of this project is to decompile the game code to matching source c
   - [x] Gear, uber tricks and cheat characters in online matches earned in the online career
   - [x] Each player's own career messages, and Session points for each rider
   - [x] Career runs marked on the game's own Records page
-  - [ ] A load test on the alpha's server
+  - [x] A load test on the alpha's server
   - [x] In a release (0.10.0)
   - [ ] Play-testing by real players, with fixes in 0.10.x
 - [ ] **10. Readability pass 2.** Stricter rules, still byte-identical.
