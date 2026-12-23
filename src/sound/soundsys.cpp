@@ -6413,7 +6413,7 @@ extern "C" int cSSXAudio_GetAvalancheVolume(cSSXAudio*, tAvalanchePositionalData
 #ifdef HOST
 static inline void cAvalanche_getAvalancheDataByPosition(tAvalanchePositionalData* out, float* pos)
 {
-    t3Vector position = {pos[0], pos[1], pos[2]};
+    t3Vector position(pos[0], pos[1], pos[2]);
     *out = cAvalanche_getAvalancheDataByPosition(position);
 }
 #else

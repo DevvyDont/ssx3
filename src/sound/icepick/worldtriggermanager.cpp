@@ -1553,13 +1553,6 @@ int cWorldSound::CreateAudioGrid(int icePickData, tInstanceAudio* entries, int n
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldSound_CalcInstAudioBoundingBox);
 #ifdef SKIP_ASM
-// The 3-float vector these functions build by value: t3Vector plus its constructors.
-struct tWtVector3 : t3Vector {
-    tWtVector3() {}
-    tWtVector3(float ax, float ay, float az) { x = ax; y = ay; z = az; }
-};
-
-
 /**
  * Computes an audio instance's world bounding box from its audio volumes (CalcAudioVolumeBox) and its object position.
  *
@@ -1573,14 +1566,14 @@ struct tWtVector3 : t3Vector {
  */
 void cWorldSound::CalcInstAudioBoundingBox(tInstanceAudio* entry, t3Vector* lo, t3Vector* hi)
 {
-    *lo = tWtVector3(10000.0f, 10000.0f, 10000.0f);
-    *hi = tWtVector3(-10000.0f, -10000.0f, -10000.0f);
+    *lo = t3Vector(10000.0f, 10000.0f, 10000.0f);
+    *hi = t3Vector(-10000.0f, -10000.0f, -10000.0f);
     tAudioData* info = entry->mpAudioData;
     char* base = (char*)&info[1]; // the collision triggers follow the header
     char* cursor = base + info->m_iNumCollisionTriggers * 4;
     for (int i = 0; i < info->m_iNumVolumes; i++) {
-        tWtVector3 recMin;
-        tWtVector3 recMax;
+        t3Vector recMin;
+        t3Vector recMax;
         CalcAudioVolumeBox((tAudioVolume*)cursor, recMin, recMax);
         if (recMin.x < lo->x) lo->x = recMin.x;
         if (recMin.y < lo->y) lo->y = recMin.y;
@@ -1617,33 +1610,33 @@ void cWorldSound::CalcInstAudioBoundingBox(tInstanceAudio* entry, t3Vector* lo, 
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldSound_CalcAudioVolumeBox);
 #ifdef SKIP_ASM
 
-static inline tWtVector3 operator*(const tWtVector3& v, float s)
+static inline t3Vector operator*(const t3Vector& v, float s)
 {
-    return tWtVector3(v.x * s, v.y * s, v.z * s);
+    return t3Vector(v.x * s, v.y * s, v.z * s);
 }
 
-static inline tWtVector3 operator+(const tWtVector3& a, const tWtVector3& b)
+static inline t3Vector operator+(const t3Vector& a, const t3Vector& b)
 {
-    return tWtVector3(a.x + b.x, a.y + b.y, a.z + b.z);
+    return t3Vector(a.x + b.x, a.y + b.y, a.z + b.z);
 }
 
-static inline void operator-=(t3Vector& a, const tWtVector3& b)
+static inline void operator-=(t3Vector& a, const t3Vector& b)
 {
     a.x -= b.x;
     a.y -= b.y;
     a.z -= b.z;
 }
 
-static inline void operator+=(t3Vector& a, const tWtVector3& b)
+static inline void operator+=(t3Vector& a, const t3Vector& b)
 {
     a.x += b.x;
     a.y += b.y;
     a.z += b.z;
 }
 
-static inline tWtVector3 Cross_2B6F40(const tWtVector3& a, const tWtVector3& b)
+static inline t3Vector Cross_2B6F40(const t3Vector& a, const t3Vector& b)
 {
-    return tWtVector3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+    return t3Vector(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
 }
 
 /**
@@ -1675,17 +1668,17 @@ void cWorldSound::CalcAudioVolumeBox(tAudioVolume* pAVol, t3Vector& t3min, t3Vec
     case kAUDIO_VOLUME_ELLIPSE:
     {
         tAudioVolumeEllipse* ellipse = (tAudioVolumeEllipse*)pAVol;
-        tWtVector3 axisDir;
-        tWtVector3 sideDir;
-        tWtVector3 upDir;
-        tWtVector3 z;
-        axisDir = tWtVector3(ellipse->m_f3dir[0], ellipse->m_f3dir[1], ellipse->m_f3dir[2]);
-        z = tWtVector3(0.0f, 0.0f, 1.0f);
+        t3Vector axisDir;
+        t3Vector sideDir;
+        t3Vector upDir;
+        t3Vector z;
+        axisDir = t3Vector(ellipse->m_f3dir[0], ellipse->m_f3dir[1], ellipse->m_f3dir[2]);
+        z = t3Vector(0.0f, 0.0f, 1.0f);
         sideDir = Cross_2B6F40(z, axisDir);
         sideDir = sideDir * (1.0f / SqrtF(sideDir.x * sideDir.x + sideDir.y * sideDir.y + sideDir.z * sideDir.z));
         upDir = Cross_2B6F40(axisDir, sideDir);
-        t3min = tWtVector3(ellipse->m_f3pos[0], ellipse->m_f3pos[1], ellipse->m_f3pos[2]);
-        t3max = tWtVector3(ellipse->m_f3pos[0], ellipse->m_f3pos[1], ellipse->m_f3pos[2]);
+        t3min = t3Vector(ellipse->m_f3pos[0], ellipse->m_f3pos[1], ellipse->m_f3pos[2]);
+        t3max = t3Vector(ellipse->m_f3pos[0], ellipse->m_f3pos[1], ellipse->m_f3pos[2]);
         t3min -= axisDir * ellipse->m_f3radius[0] + sideDir * ellipse->m_f3radius[1] + upDir * ellipse->m_f3radius[2];
         t3max += axisDir * ellipse->m_f3radius[0] + sideDir * ellipse->m_f3radius[1] + upDir * ellipse->m_f3radius[2];
         break;
@@ -1757,8 +1750,8 @@ void cWorldSound::AddInstanceToGrid(tInstanceAudio* entry)
     if (trig == 0 || trig->mpInstance == 0 || trig->mpAudioData->m_iNumVolumes == 0) {
         return;
     }
-    tWtVector3 min;
-    tWtVector3 max;
+    t3Vector min;
+    t3Vector max;
     CalcInstAudioBoundingBox(trig, &min, &max);
     char* w = (char*)cAudioInterface_getGame()->BXNash;
     trig->mSpaceNode.type = 5; // kSNT_AudioVolume
@@ -1811,8 +1804,8 @@ void cWorldSound::RemoveInstanceFromGrid(tInstanceAudio* instAudio)
     if (instAudio == 0) return;
     if (instAudio->mpInstance == 0) return;
     if (instAudio->mpAudioData->m_iNumVolumes == 0) return;
-    tWtVector3 lo;
-    tWtVector3 hi;
+    t3Vector lo;
+    t3Vector hi;
     CalcInstAudioBoundingBox(instAudio, &lo, &hi);
     cBXNash* base = cAudioInterface_getGame()->BXNash;
     tBoundBox box;
@@ -2005,35 +1998,35 @@ void cWorldSound::TriggerWorldAudio(const t4Vector* pos, int k)
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldSound_TriggerGridAudioNode);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-static inline tWtVector3 operator-(const tWtVector3& a, const tWtVector3& b)
+static inline t3Vector operator-(const t3Vector& a, const t3Vector& b)
 {
-    return tWtVector3(a.x - b.x, a.y - b.y, a.z - b.z);
+    return t3Vector(a.x - b.x, a.y - b.y, a.z - b.z);
 }
 
-static inline void operator*=(tWtVector3& a, float s)
+static inline void operator*=(t3Vector& a, float s)
 {
     a.x *= s;
     a.y *= s;
     a.z *= s;
 }
 
-static inline float Dot_7908(const tWtVector3& a, const tWtVector3& b)
+static inline float Dot_7908(const t3Vector& a, const t3Vector& b)
 {
     return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
 // Builds the orthonormal frame of a box trigger from its axis.
-static inline void Basis_7908(const tAudioVolumeEllipse* s, tWtVector3& a, tWtVector3& b, tWtVector3& c)
+static inline void Basis_7908(const tAudioVolumeEllipse* s, t3Vector& a, t3Vector& b, t3Vector& c)
 {
-    tWtVector3 z;
-    a = tWtVector3(s->m_f3dir[0], s->m_f3dir[1], s->m_f3dir[2]);
-    z = tWtVector3(0.0f, 0.0f, 1.0f);
+    t3Vector z;
+    a = t3Vector(s->m_f3dir[0], s->m_f3dir[1], s->m_f3dir[2]);
+    z = t3Vector(0.0f, 0.0f, 1.0f);
     b = Cross_2B6F40(z, a);
     b = b * (1.0f / SqrtF(b.x * b.x + b.y * b.y + b.z * b.z));
     c = Cross_2B6F40(a, b);
 }
 
-extern "C" void wtSet_7908(void* mgr, void* obj, int i, int c, int id, int flag, float v, const tWtVector3& pos)
+extern "C" void wtSet_7908(void* mgr, void* obj, int i, int c, int id, int flag, float v, const t3Vector& pos)
     __asm__("cWorldTriggerManager_HandleTrigger");
 extern "C" float func_0031C128(float x);
 
@@ -2058,15 +2051,15 @@ static inline float Acos_7908(float x)
  */
 void cWorldSound::TriggerGridAudioNode(const t4Vector& listener, int viewPort, tInstanceAudio* instAudio)
 {
-    tWtVector3 org;
+    t3Vector org;
     tAudioVolume* recs[4];
-    tWtVector3 pos;
-    tWtVector3 toListener;
+    t3Vector pos;
+    t3Vector toListener;
     int i;
     float dist;
     float volume;
 
-    org = tWtVector3(instAudio->mpInstance->m_fmTransform.m[3][0], instAudio->mpInstance->m_fmTransform.m[3][1],
+    org = t3Vector(instAudio->mpInstance->m_fmTransform.m[3][0], instAudio->mpInstance->m_fmTransform.m[3][1],
         instAudio->mpInstance->m_fmTransform.m[3][2]);
     tAudioData* info = instAudio->mpAudioData;
     char* base = (char*)&info[1]; // the collision triggers follow the header
@@ -2096,7 +2089,7 @@ void cWorldSound::TriggerGridAudioNode(const t4Vector& listener, int viewPort, t
         switch (shapeRec->m_eType) {
         case kAUDIO_VOLUME_SPHERE: {
             tAudioVolumeSphere* sphere = (tAudioVolumeSphere*)shapeRec;
-            pos = org + tWtVector3(sphere->m_f3pos[0], sphere->m_f3pos[1], sphere->m_f3pos[2]);
+            pos = org + t3Vector(sphere->m_f3pos[0], sphere->m_f3pos[1], sphere->m_f3pos[2]);
             tWtVector4 diff = Sub_75D0(listener, tWtVector4(pos.x, pos.y, pos.z, 0.0f));
             toListener.x = diff.x;
             toListener.y = diff.y;
@@ -2111,16 +2104,16 @@ void cWorldSound::TriggerGridAudioNode(const t4Vector& listener, int viewPort, t
         }
         case kAUDIO_VOLUME_ELLIPSE: {
             tAudioVolumeEllipse* ellipse = (tAudioVolumeEllipse*)shapeRec;
-            pos = org + tWtVector3(ellipse->m_f3pos[0], ellipse->m_f3pos[1], ellipse->m_f3pos[2]);
+            pos = org + t3Vector(ellipse->m_f3pos[0], ellipse->m_f3pos[1], ellipse->m_f3pos[2]);
             {
                 tWtVector4 diff = Sub_75D0(listener, tWtVector4(pos.x, pos.y, pos.z, 0.0f));
                 toListener.x = diff.x;
                 toListener.y = diff.y;
                 toListener.z = diff.z;
             }
-            tWtVector3 axisDir;
-            tWtVector3 sideDir;
-            tWtVector3 cc;
+            t3Vector axisDir;
+            t3Vector sideDir;
+            t3Vector cc;
             Basis_7908(ellipse, axisDir, sideDir, cc);
             float da = Dot_7908(axisDir, toListener);
             float db = Dot_7908(sideDir, toListener);
@@ -2140,12 +2133,12 @@ void cWorldSound::TriggerGridAudioNode(const t4Vector& listener, int viewPort, t
         }
         case kAUDIO_VOLUME_CONE: {
             tAudioVolumeCone* coneRec = (tAudioVolumeCone*)shapeRec;
-            pos = org + tWtVector3(coneRec->m_f3pos[0], coneRec->m_f3pos[1], coneRec->m_f3pos[2]);
-            tWtVector3 dir = tWtVector3(listener.x, listener.y, listener.z) - pos;
+            pos = org + t3Vector(coneRec->m_f3pos[0], coneRec->m_f3pos[1], coneRec->m_f3pos[2]);
+            t3Vector dir = t3Vector(listener.x, listener.y, listener.z) - pos;
             dist = __builtin_fabsf(SqrtF(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z));
             if (dist < coneRec->m_fRadius) {
                 dir *= 1.0f / dist;
-                float dot = Dot_7908(dir, tWtVector3(coneRec->m_f3dir[0], coneRec->m_f3dir[1], coneRec->m_f3dir[2]));
+                float dot = Dot_7908(dir, t3Vector(coneRec->m_f3dir[0], coneRec->m_f3dir[1], coneRec->m_f3dir[2]));
                 if (dot > coneRec->m_fcoscone) {
                     volume = CalculateVolume(coneRec->m_fDecayRate, dist / coneRec->m_fRadius);
                     float cone = Acos_7908(coneRec->m_fcoscone);
@@ -2158,7 +2151,7 @@ void cWorldSound::TriggerGridAudioNode(const t4Vector& listener, int viewPort, t
         }
         case kAUDIO_VOLUME_AMBIENT: {
             tAudioVolumeAmbient* ambient = (tAudioVolumeAmbient*)shapeRec;
-            pos = org + tWtVector3(ambient->m_f3pos[0], ambient->m_f3pos[1], ambient->m_f3pos[2]);
+            pos = org + t3Vector(ambient->m_f3pos[0], ambient->m_f3pos[1], ambient->m_f3pos[2]);
             tWtVector4 diff = Sub_75D0(listener, tWtVector4(pos.x, pos.y, pos.z, 0.0f));
             dist = __builtin_fabsf(Length_75D0(diff));
             if (dist < ambient->m_fRadius) {

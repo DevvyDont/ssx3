@@ -6116,11 +6116,6 @@ extern "C" void cSpeedBoostFX_reset(cSpeedBoostFX* self);
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 inline void* operator new[](unsigned int, void* p) { return p; }
 
-struct sWakeSeg_6320 {
-    char data[0x1C];
-    sWakeSeg_6320() {}
-};
-
 struct sWakePt_6320 {
     char data[0x20];
     sWakePt_6320() {}
@@ -6135,7 +6130,6 @@ struct sWakePt_6320 {
  */
 cSpeedBoostFX::cSpeedBoostFX()
 {
-    new ((char*)&mSpeedBoostTrail[0]) sWakeSeg_6320[30];
     sWakePt_6320*& pts = (sWakePt_6320*&)mStreamBuf;
     pts = new (str_cSpeedBoostStreamerFX, 0, 0) sWakePt_6320[20];
     reset();

@@ -21,9 +21,14 @@ struct tQuaternion {
 
 // EA's 3-float vector (type name from the preview's setSize__8cUIThingRC8t3Vector; [O] On Tour's t3Vector : t3vect,
 // 0xC). 12 bytes, 4-byte aligned: retail copies it with ldl/ldr + lw. Member names are our guess (On Tour: x()/y()/z()
-// accessors over an anonymous union).
+// accessors over an anonymous union). The constructors are EA's too: with them the code of the constructors of classes
+// that hold t3Vector arrays, and of functions that build one as an argument, comes out as retail's.
 struct t3Vector {
     float x, y, z;
+
+    t3Vector() {}
+    t3Vector(float ax, float ay, float az) { x = ax; y = ay; z = az; }
+    explicit t3Vector(const t4Vector& v) { x = v.x; y = v.y; z = v.z; }
 };
 
 // Row-major; for an object transform the rows are side, front, up and position.
