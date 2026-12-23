@@ -64,8 +64,8 @@
 #    race server through), inputlog_check.py (round L4: ssx3-ops inputlog-check), replays_check.py (round RP2: ssx3-ops
 #    replays-check, which release-add runs), hub/hub_stub.py and its package hub/ssx3hub/, hub/hub_admin.py and
 #    hub/career_rec.py (round K4) (the fork commit's), converter/ (round TO: the zip's converter/tools/ and
-#    converter/VERSION, its converter version: `ssx3-ops packs-build` converts the box's own Tricky and SSX (2000) discs with it, the Track Packs the
-#    hub's lobbies offer; the box's python is its runtime image's CPython 3.12) and
+#    converter/VERSION, its converter version: `ssx3-ops packs-build` converts the box's own Tricky and SSX (2000)
+#    discs with it, the Track Packs the hub's lobbies offer; the box's python is its runtime image's CPython 3.12) and
 #    release.env (SSX3_BUILDS = the id, SSX3_DATA = the disc's data hash). Deploy it (notes/online/OPS.md 3):
 #    `scp -r DIR/<id>/vps/<id> ssx-vps:/tmp/`, then on the box `sudo ssx3-ops release-add /tmp/<id> <id>`, maintenance
 #    on, `sudo ssx3-ops release-use <id>`, maintenance off.
