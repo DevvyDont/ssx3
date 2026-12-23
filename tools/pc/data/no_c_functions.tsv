@@ -10,7 +10,6 @@ __sti__all_in_one_render_cpp	render/font	3932
 func_0041CA70	seg/seg_316FB8	3872
 func_003CFC30	ealib/seg_2B4578	3816
 cUITemplate_MAP_onWidgetEvent	fe/uitemplatemap	3724
-func_0030F2B0	animation/animmodel	3696
 cAnimModel_compile	animation/animmodel	3600
 func_002D2988	seg/seg_1D3510	3580
 func_002E02B8	visualfx/boardwakefx	3120
