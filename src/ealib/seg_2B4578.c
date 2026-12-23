@@ -6325,7 +6325,49 @@ void SNDI_updateFxSend(int busIndex, int i) {
 }
 #endif
 
+//100%
 INCLUDE_ASM("ealib/seg_2B4578", func_003BA7B0);
+#ifdef SKIP_ASM
+/**
+ * x truncated to an int.
+ *
+ * PORT: EA's own cvt.w.s / mfc1 asm, with $f4 as its fixed scratch register: retail converts through $f4 here and in
+ * func_003BC0B0 and func_003C8D00 (the same sound library) although $f1-$f3 are free, which gcc's own float to int
+ * conversion never does.
+ */
+static __inline__ int SNDI_ftoi(float x) {
+#if EE_INLINE_ASM
+    int i;
+    __asm__ __volatile__("cvt.w.s $f4, %1\n\tmfc1 %0, $f4" : "=r"(i) : "f"(x) : "$f4");
+    return i;
+#else
+    return (int)x;
+#endif /* EE_INLINE_ASM */
+}
+
+/**
+ * Recomputes a sound channel's final volume (EA's iSNDcalcvol).
+ *
+ * The product of the sample's own volume, the programmed volume and the envelope volume (each 0..127; the last two are
+ * the high halves of 16.16 values), scaled to 0..1, then by the volume LFO's current step, through the volume table and
+ * by the master volume, where the channel has them. The volume table's entry replaces the 0..1 value unscaled.
+ *
+ * @param chanIndex  the channel index
+ */
+void func_003BA7B0(int chanIndex) {
+    struct CHANPUB *channel = &sndgs.chan[chanIndex];
+
+    channel->finalvol = (float)(channel->builtinvol * (short)(channel->programmedVol >> 16) * (short)(channel->envvol >> 16))
+        / 2048383.0f;
+    if (channel->pvollfo != 0) {
+        channel->finalvol = channel->finalvol * (float)channel->pvollfo[channel->curvollfoentry] / 127.0f;
+    }
+    if (channel->pvoltable != 0) {
+        channel->finalvol = (float)channel->pvoltable[SNDI_ftoi(channel->finalvol * 127.0f)];
+    }
+    channel->finalvol = channel->finalvol * (float)sndgs.mastervol / 127.0f;
+}
+#endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", iSNDdetunetolinear);
