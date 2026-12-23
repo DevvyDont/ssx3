@@ -261,7 +261,9 @@ def repoint_strings(text: str, unit: str) -> tuple[str, list[str]]:
         refs = [s for s in dict.fromkeys(x if isinstance(x, str) else (x[0] or x[1]) for x in re.findall(r"%(?:hi|lo)\((" + DSYM + r")\)|\s\((" + DSYM + r")\) /\* gp_rel", p.read_text(errors="replace")))
                 if s in strings]
         for label in labels:
-            hit = next((s for s in refs if _same_string(defs[label], strings[s])), None)
+            # every zeroed variable starts with the bytes of "": only a label splat's string scan named is one
+            hit = next((s for s in refs if _same_string(defs[label], strings[s])
+                        and (defs[label] != b"\0" or s.startswith("str_"))), None)
             if hit is None:
                 continue
             body = re.sub(re.escape(label) + r"\b", hit, body)
