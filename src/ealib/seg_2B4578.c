@@ -18334,7 +18334,52 @@ void MIX_sethighpass(int voice, int cutoff) {
 }
 #endif
 
+//100%
 INCLUDE_ASM("ealib/seg_2B4578", func_003C8D00);
+#ifdef SKIP_ASM
+extern void *SNDMEMI_alloc_8D00(int) __asm__("SNDMEMI_alloc");
+extern void SNDMEMI_free_8D00(void *) __asm__("SNDMEMI_free");
+extern int SFILTER_createLPFRC_8D00(void *) __asm__("SFILTER_createLPFRC");
+extern void SFILTER_modifyLPFRC_8D00(void *, int *) __asm__("SFILTER_modifyLPFRC");
+extern void SFILTER_add_8D00(void *, void *) __asm__("SFILTER_add");
+extern void SFILTER_remove_8D00(void *, void *) __asm__("SFILTER_remove");
+/* sndmix.smv, addressed as its own symbol in retail */
+extern SNDMIXVOICE *sndmix_smv_8D00 __asm__("D_00515D1C");
+
+/**
+ * Sets a mixer voice's low-pass cutoff, adding or removing its low-pass filter (EA's MIX_setlowpass).
+ *
+ * A leakage below 1 creates the filter on first use (a one-pole LPFRCSTATE, order 40, at plps of the voice's state) and
+ * passes the cutoff (leakage of the output rate), the output rate and 0x100 to SFILTER_modifyLPFRC. 1 or more unlinks
+ * and frees the filter.
+ *
+ * @param voice  the mixer voice
+ * @param leakage  the cutoff as a share of the output rate, 1 or more to remove the filter
+ */
+void func_003C8D00(int voice, float leakage) {
+    int params[3];
+    SNDMIXVOICE *voiceState = &sndmix_smv_8D00[voice];
+
+    if (leakage < 1.0f) {
+        if (voiceState->plps == 0) {
+            voiceState->plps = (LPFRCSTATE *)SNDMEMI_alloc_8D00(sizeof(LPFRCSTATE));
+            voiceState->plps->sfn.restorefn = 0;
+            voiceState->plps->sfn.priority = 40;
+            voiceState->plps->sfn.requester = 0;
+            SFILTER_createLPFRC_8D00(voiceState->plps);
+            SFILTER_add_8D00(&voiceState->filterhead, voiceState->plps);
+        }
+        params[1] = sndgs.sso.set.outputrate << 8;
+        params[0] = SNDI_ftoiround(leakage * (float)sndgs.sso.set.outputrate) << 7;
+        params[2] = 0x100;
+        SFILTER_modifyLPFRC_8D00(voiceState->plps, params);
+    } else if (voiceState->plps != 0) {
+        SFILTER_remove_8D00(&voiceState->filterhead, voiceState->plps);
+        SNDMEMI_free_8D00(voiceState->plps);
+        voiceState->plps = 0;
+    }
+}
+#endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIX_filteradd);

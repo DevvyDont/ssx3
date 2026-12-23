@@ -35,7 +35,6 @@ func_00386128	render/particle	1196
 func_0036B158	render/graphicsman	1168
 func_003D25F0	ealib/seg_2B4578	1144
 func_00404758	seg/seg_2FE810	1052
-func_003BC0B0	ealib/seg_2B4578	1036
 func_003D9FB0	ealib/seg_2D7498	1016
 func_00389840	render/particle	1012
 func_003EF210	seg/seg_2EEF50	1004
@@ -60,7 +59,6 @@ func_0029B818	sound/soundsys	324
 func_0037BB10	render/particle	304
 func_00426230	seg/seg_325220	296
 func_0031C228	bx/ps2main	296
-func_003C8D00	ealib/seg_2B4578	292
 cMagnetModifier_intersect	object/movenode	292
 func_0041610C	seg/seg_316FB8	260
 func_0031C128	bx/ps2main	256
