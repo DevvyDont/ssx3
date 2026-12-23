@@ -27,7 +27,6 @@ func_0036A428	render/graphicsman	1592
 cMCOverlayManager_SetState	movie/movieplayer	1592
 func_0030ECD8	animation/animmodel	1496
 func_003C38E0	ealib/seg_2B4578	1476
-cPS2LensFxMan_sampleZBuffer	visualfx/lensfx	1368
 cRollerModifier_update	object/railmodifier	1336
 func_00386128	render/particle	1196
 func_0036B158	render/graphicsman	1168

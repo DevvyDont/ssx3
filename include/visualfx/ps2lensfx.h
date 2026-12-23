@@ -17,7 +17,7 @@
 //
 // A real C++ class (`#pragma interface`; the equate after it binds g++'s vtable name to the retail table).
 // Evidence tags: [R] retail constructor / destructor / allocation; [U] how retail code uses the field
-// (cPS2LensFxMan_sampleZBuffer's asm; no C body yet); [O] SSX On Tour's DWARF (for the cLensFxMan base, see
+// (cPS2LensFxMan_sampleZBuffer); [O] SSX On Tour's DWARF (for the cLensFxMan base, see
 // visualfx/lensfx.h); [P] the preview's cLensFxMan accessors (base fields).
 
 #include "common.h"
