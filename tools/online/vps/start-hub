@@ -4,8 +4,8 @@
 # front), Discord sign-in with invites, the race servers of the release on the public address.
 #
 # A release (ssx3-ops release-add DIR ID) holds: start-hub (this), ssx3_server (the Linux race server), race_sandbox.py
-# (round P12: its launcher), hub/hub_stub.py, hub/hub_admin.py, and release.env, the release's own settings, sourced
-# here:
+# (round P12: its launcher), hub/hub_stub.py with its package hub/ssx3hub/, hub/hub_admin.py, and release.env, the
+# release's own settings, sourced here:
 #   SSX3_BUILDS=REV[,REV]   the client builds it accepts (X-SSX3-Build: the clean exe's build id), required
 #   SSX3_DATA=HASH[,HASH]   the game data hashes it accepts (X-SSX3-Data), required
 #   SSX3_MESSAGE=TEXT       /v1/status's message (optional)

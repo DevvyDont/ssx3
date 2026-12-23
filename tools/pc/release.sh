@@ -62,9 +62,9 @@
 # 6. Round DP2: the alpha VPS's release folder, DIR/<id>/vps/<id>: start-hub, ssx3_server (the clean server: it reads
 #    the disc at SSX3_ISO, as the client does), race_sandbox.py (round P12: the Landlock launcher start-hub starts every
 #    race server through), inputlog_check.py (round L4: ssx3-ops inputlog-check), replays_check.py (round RP2: ssx3-ops
-#    replays-check, which release-add runs), hub/hub_stub.py, hub/hub_admin.py and hub/career_rec.py (round K4)
-#    (the fork commit's), converter/ (round TO: the zip's converter/tools/ and converter/VERSION, its converter
-#    version: `ssx3-ops packs-build` converts the box's own Tricky and SSX (2000) discs with it, the Track Packs the
+#    replays-check, which release-add runs), hub/hub_stub.py and its package hub/ssx3hub/, hub/hub_admin.py and
+#    hub/career_rec.py (round K4) (the fork commit's), converter/ (round TO: the zip's converter/tools/ and
+#    converter/VERSION, its converter version: `ssx3-ops packs-build` converts the box's own Tricky and SSX (2000) discs with it, the Track Packs the
 #    hub's lobbies offer; the box's python is its runtime image's CPython 3.12) and
 #    release.env (SSX3_BUILDS = the id, SSX3_DATA = the disc's data hash). Deploy it (notes/online/OPS.md 3):
 #    `scp -r DIR/<id>/vps/<id> ssx-vps:/tmp/`, then on the box `sudo ssx3-ops release-add /tmp/<id> <id>`, maintenance
@@ -367,6 +367,8 @@ cp "$FORK/tools/online/inputlog_check.py" "$V/"     # round L4: ssx3-ops inputlo
 cp "$FORK/tools/online/replays_check.py" "$V/"      # round RP2: ssx3-ops replays-check (OPS.md section 19)
 # round K4: career_rec.py beside the hub (its --ctm loads it by path; off by default, nothing reads it then)
 cp "$FORK/tools/online/hub_stub.py" "$FORK/tools/online/hub_admin.py" "$FORK/tools/online/career_rec.py" "$V/hub/"
+cp -r "$FORK/tools/online/ssx3hub" "$V/hub/"
+find "$V/hub" -name __pycache__ -prune -exec rm -rf -- {} +
 chmod 0755 "$V/start-hub" "$V/ssx3_server"
 # round TO: the converter the game ships, for the box's own packs (ssx3-ops packs-build; OPS.md section 18)
 mkdir -p "$V/converter"

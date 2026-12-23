@@ -227,8 +227,8 @@ done
 hub=$(python3 - "$(dirname "$0")" "$V" <<'PY'
 import sys, types
 sys.path.insert(0, sys.argv[1])
-import hub_stub     # (the hub's own standings parser over the server's log)
-r = hub_stub.Race.__new__(hub_stub.Race)
+from ssx3hub import races     # (the hub's own standings parser over the server's log)
+r = races.Race.__new__(races.Race)
 r.log_path, r.event, r.chars = sys.argv[2], "race", [5, 1]
 r.humans = [types.SimpleNamespace(id=k + 1, name=f"P{k + 1}") for k in range(2)]
 print(" ".join(f"{x['slot']}:{'AUTO' if x['auto'] else 'own'}" for x in sorted(r.standings(), key=lambda x: x["slot"])))

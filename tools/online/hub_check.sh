@@ -365,6 +365,7 @@ run_profile() {
         hubtest="outfit:$((11 + 100 * LSEED)),$hubtest"
     fi
     cp "$EXE" "$ldir/ssx3_host.exe"; cp "$DLL" "$ldir/SDL3.dll"; cp "$FORK/tools/online/hub_stub.py" "$ldir/"
+    cp -r "$FORK/tools/online/ssx3hub" "$ldir/"
     cp "$FORK/tools/online/fake_discord.py" "$FORK/tools/online/hub_bots.py" "$ldir/"      # round AH
     printf '%s\r\n' "$ISO" > "$ldir/iso_path.txt"
     {   # races: forward with a jump every 5 s (slot s 7 ticks behind slot 0)

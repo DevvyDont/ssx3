@@ -631,6 +631,7 @@ EOF
 hub_launcher() {
     mkdir -p "$PLAY/online/hub"
     cp "$FORK/tools/online/hub_stub.py" "$PLAY/online/hub_stub.py"
+    rm -rf -- "${PLAY:?}/online/ssx3hub"; cp -r "$FORK/tools/online/ssx3hub" "$PLAY/online/"
     # round HL2: the launcher's lobby preset file, as an example (copy it to online\lobby.txt to use it)
     sed 's/$/\r/' > "$PLAY/online/lobby.example.txt" <<'EOF'
 # online\lobby.txt (tests; PLAYTEST.md section 33): every lobby ssx3_hub.bat / ssx3_hub_host.bat creates starts with

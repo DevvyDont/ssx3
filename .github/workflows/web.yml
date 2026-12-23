@@ -2,8 +2,9 @@
 # check and the browser tests (axe-core, the CSP, the live dialogs) on every change under web/. It runs
 # web/build.sh, the same script as a developer's machine: the SDK is the one pinned there, checked by sha512.
 # Round LW: the site compiles in the launcher's ReleaseManifest.cs and tests it on the shared release vectors, so a
-# change to either runs this too. Round WB1: the contract tests start the real hub (tools/online/hub_stub.py, the runner's python3), so a change to
-# the hub runs them too. No secrets; the token is read-only. Actions are pinned by commit (the tag in the comment).
+# change to either runs this too. Round WB1: the contract tests start the real hub (tools/online/hub_stub.py and its
+# package ssx3hub/, the runner's python3), so a change to the hub runs them too. No secrets; the token is
+# read-only. Actions are pinned by commit (the tag in the comment).
 name: web
 
 on:
@@ -15,6 +16,7 @@ on:
       - "web/**"
       - "tools/pc/env.sh"
       - "tools/online/hub_stub.py"
+      - "tools/online/ssx3hub/**"
       - ".github/workflows/web.yml"
   pull_request:
     paths:
@@ -23,6 +25,7 @@ on:
       - "web/**"
       - "tools/pc/env.sh"
       - "tools/online/hub_stub.py"
+      - "tools/online/ssx3hub/**"
       - ".github/workflows/web.yml"
   workflow_dispatch:
 
