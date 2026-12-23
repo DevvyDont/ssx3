@@ -4314,7 +4314,193 @@ char *itoa(int value, char *buf, unsigned int base)
 }
 #endif
 
+//100%
 INCLUDE_ASM("seg/seg_316FB8", func_0041AF88);
+#ifdef SKIP_ASM
+/* newlib libm's EXTRACT_WORDS (fdlibm.h), little-endian layout; the do-while(0) is part of the library macro */
+typedef union
+{
+  double value;
+  struct
+  {
+    int lsw;
+    int msw;
+  } parts;
+} ieee_double_shape_type_AF88;
+#define EXTRACT_WORDS_AF88(ix0,ix1,d)				\
+do {								\
+  ieee_double_shape_type_AF88 ew_u;				\
+  ew_u.value = (d);						\
+  (ix0) = ew_u.parts.msw;					\
+  (ix1) = ew_u.parts.lsw;					\
+} while (0)
+
+/* The most digits of the integer part that are converted. */
+#define CVT_MAX_INT_DIGITS 163
+
+extern double floor_AF88(double) __asm__("floor");
+extern double __ieee754_fmod_AF88(double, double) __asm__("__ieee754_fmod");
+extern int strround_AF88(char *, int) __asm__("strround");
+extern char *itoa_AF88(int, char *, unsigned int) __asm__("itoa");
+/* The conversion buffer (a static array in the original file, so word-aligned). */
+extern char D_0052ADF0[] __attribute__((aligned(8)));
+
+/**
+ * Formats a double in %f or %e style into the shared buffer D_0052ADF0 and returns the buffer (soft float).
+ *
+ * The integer part's digits come from repeated __ieee754_fmod by 10 (at most 163), the fraction's from repeated
+ * multiplication by 10, stopping early once the rest is below the error bound (2^-54, grown by 10 per digit) and
+ * padding with '0'. strround rounds the digits; a carry out of the first one becomes "1" with the exponent raised.
+ * For 'f' the point goes after the integer part; any other fmt (the exponent letter) gets one digit before it and the
+ * exponent, with a sign and at least two digits. Infinity and NaN give "Inf", "-Inf" and "NaN".
+ *
+ * @param value  the number
+ * @param prec   the digits after the point; 0 leaves the point out
+ * @param fmt    'f', or the exponent letter to print
+ * @param strip  nonzero to remove trailing zeros, and the point if nothing follows it
+ * @param sign   receives '-' for a negative number; null writes the '-' into the buffer instead
+ * @return D_0052ADF0
+ */
+char *func_0041AF88(double value, int prec, char fmt, int strip, char *sign) {
+    char *buf;
+    int digitChar, n, exponent, digits, last, i, j;
+    double intPart, eps;
+    int hi, negative, mantissa, biasedExp, lo;
+
+    EXTRACT_WORDS_AF88(hi, lo, value);
+    mantissa = hi & 0xFFFFF;
+    biasedExp = (unsigned int)hi >> 20;
+    negative = biasedExp & 0x800;
+    biasedExp &= 0x7FF;
+    if (biasedExp == 0x7FF) {
+        if (mantissa == 0 && lo == 0) {
+            if (negative)
+                __builtin_strcpy(D_0052ADF0, "-Inf");
+            else
+                __builtin_strcpy(D_0052ADF0, "Inf");
+        } else
+            __builtin_strcpy(D_0052ADF0, "NaN");
+        return D_0052ADF0;
+    }
+    digits = prec;
+    n = 0;
+    if (value < 0.0) {
+        if (sign) {
+            *sign = '-';
+            buf = D_0052ADF0;
+        } else {
+            D_0052ADF0[0] = '-';
+            buf = D_0052ADF0 + 1;
+        }
+        value = -value;
+    } else
+        buf = D_0052ADF0;
+
+    /* The integer part's digits, last one first, then turned round. */
+    if (value >= 1.0) {
+        intPart = floor_AF88(value);
+        value -= intPart;
+        while (n < CVT_MAX_INT_DIGITS) {
+            i = (int)__ieee754_fmod_AF88(intPart, 10.0);
+            digitChar = i + '0';
+            buf[n++] = digitChar;
+            intPart = (intPart - i) / 10.0;
+            if (intPart < 1.0)
+                break;
+        }
+        for (i = 0, j = n - 1; i < j; i++, j--) {
+            char c = buf[i];
+            buf[i] = buf[j];
+            buf[j] = c;
+        }
+    }
+    exponent = n;
+    if (exponent == 0) {
+        if (fmt != 'f') {
+            if (value != 0.0) {
+                for (;; exponent--) {
+                    value *= 10.0;
+                    if (value >= 1.0 || exponent < -1020)
+                        break;
+                }
+                exponent--;
+            }
+            if (value >= 1.0) {
+                value /= 10.0;
+                digits = prec + 1;
+            }
+        } else {
+            buf[0] = '0';
+            n = 1;
+        }
+    }
+
+    /* The fraction's digits up to buf[last], one more than printed, for the rounding. */
+    if (exponent < 0)
+        last = digits;
+    else if (fmt == 'f')
+        last = digits + (exponent > 0 ? exponent : 1);
+    else
+        last = digits + 1;
+    eps = 5.5511151231257827e-17;
+    for (;;) {
+        value *= 10.0;
+        i = (int)value;
+        value -= i;
+        eps *= 10.0;
+        if (n < last && value >= eps && value <= 1.0 - eps) {
+            digitChar = i + '0';
+            buf[n++] = digitChar;
+        } else
+            break;
+    }
+    if (value >= 0.5)
+        i++;
+    digitChar = i + '0';
+    buf[n++] = digitChar;
+    while (n <= last)
+        buf[n++] = '0';
+    if (strround_AF88(buf, last + 1) == 0) {
+        *buf = '1';
+        last++;
+        exponent++;
+    }
+
+    if (prec) {
+        int point = 1;
+        if (fmt == 'f' && exponent >= 1)
+            point = exponent;
+        for (n = last; n > point; n--)
+            buf[n] = buf[n - 1];
+        buf[point] = '.';
+    } else
+        last--;
+    if (strip) {
+        while (last && buf[last] == '0')
+            last--;
+        if (buf[last] == '.')
+            last--;
+    }
+    if (fmt != 'f') {
+        buf[++last] = fmt;
+        if (exponent >= 0) {
+            if (exponent)
+                exponent--;
+            buf[++last] = '+';
+            if (exponent < 10)
+                buf[++last] = '0';
+        } else {
+            buf[++last] = '-';
+            if (exponent > -10)
+                buf[++last] = '0';
+            exponent = -exponent;
+        }
+        itoa_AF88(exponent, &buf[++last], 10);
+    } else
+        buf[last + 1] = '\0';
+    return D_0052ADF0;
+}
+#endif
 
 /* The modes of the console output buffers func_0041B550 / func_0041C938 ([U] the formatter func_0041B728 passes 0
    with bytes to buffer and 1, with none, to write the buffer out; any other mode buffers too). Names ours. */
