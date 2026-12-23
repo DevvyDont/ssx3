@@ -667,9 +667,9 @@ int cBENewRaceInterface::getSimThreshold(int kind, int place, int mode)
     if (kind) k = kind;
     float difficultyScale = 1.0f;
     if (mode == 0 && place != 0)
-        difficultyScale = 0.8999999761581421f;
+        difficultyScale = 0.9f;
     else if (mode == 2 && place != 0)
-        difficultyScale = 1.2000000476837158f;
+        difficultyScale = 1.2f;
     int key = cBENewRaceInterface_newRace.iLocationIdx;
     for (int i = 0; i < 30; i++)
     {
@@ -677,7 +677,7 @@ int cBENewRaceInterface::getSimThreshold(int kind, int place, int mode)
         {
             int base = (int)(cBELibrary_simDB_1453D0[i].prize[place] * 100 * difficultyScale);
             int jitter = GMrand() % 200;
-            base += (int)(base * (jitter - 100) * 0.0005000000237487257f);
+            base += (int)(base * (jitter - 100) * 0.0005f);
             return base - base % 20;
         }
     }

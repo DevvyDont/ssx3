@@ -785,7 +785,7 @@ bool tActiveAvalancheNode::update(float currTime)
             void* em = &m_emitter;
             m_emitter.m_emitter.Cr0.w = m_emitterAlphaScale;
             int alive = currTime < nodeData->m_life;
-            cDynamicColourEmitter_update(em, pos, org, colour, alive, 0.01666666753590107f);
+            cDynamicColourEmitter_update(em, pos, org, colour, alive, 1.0f / 60.0f);
         }
         return true;
     }
@@ -1425,14 +1425,14 @@ void tActiveAvalancheNode::renderLines()
                                     ((node->m_node)->m_history)[i].m_y * 2.0f,
                                     ((node->m_node)->m_history)[i].m_z * 2.0f, 0.0f);
             Vec4AddInPlace(pos, scratchVec);
-            t3VectorCtor n = Normalize_8A00(t3VectorCtor(((node->m_node)->m_history)[i].m_rx * 0.007874015718698502f,
-                                                         ((node->m_node)->m_history)[i].m_ry * 0.007874015718698502f,
-                                                         ((node->m_node)->m_history)[i].m_rz * 0.007874015718698502f));
+            t3VectorCtor n = Normalize_8A00(t3VectorCtor(((node->m_node)->m_history)[i].m_rx * (1.0f / 127.0f),
+                                                         ((node->m_node)->m_history)[i].m_ry * (1.0f / 127.0f),
+                                                         ((node->m_node)->m_history)[i].m_rz * (1.0f / 127.0f)));
             scratchVec.x = n.x;
             scratchVec.y = n.y;
             scratchVec.z = n.z;
             scratchVec.w = 0.0f;
-            Rotate_8A00(matrix, scratchVec, ((node->m_node)->m_history)[i].m_rs * 0.008213315159082413f);
+            Rotate_8A00(matrix, scratchVec, ((node->m_node)->m_history)[i].m_rs * 0.008213315f);
             matrix.row[3] = pos;
             vertlist_8A00[i].r = ((node->m_node)->m_history)[i].m_r;
             vertlist_8A00[i].g = ((node->m_node)->m_history)[i].m_g;
@@ -1615,7 +1615,7 @@ extern "C" void cAvalanche_addAvalancheNode(int id, tInstanceRecord* obj, float 
     radius = AV_MIN_D92D0(AV_MIN_D92D0(AbsF(obj->m_fvMax.m[0] - obj->m_fvMin.m[0]),
                                        AbsF(obj->m_fvMax.m[1] - obj->m_fvMin.m[1])),
                           AbsF(obj->m_fvMax.m[2] - obj->m_fvMin.m[2])) *
-             0.20000000298023224f;
+             0.2f;
     n->m_history = 0;
     n->m_historyDeleteable = 0;
     switch (type) {

@@ -107,28 +107,28 @@ void cUIThing::setChannelData(unsigned short key, float data)
         mScale.y = data * 0.01f;
         break;
     case cUIThing::kUIChannel_AngleX:
-        mAngle.x = data * 0.017444444820284843f;
+        mAngle.x = data * 0.017444445f;
         break;
     case cUIThing::kUIChannel_AngleY:
-        mAngle.y = data * 0.017444444820284843f;
+        mAngle.y = data * 0.017444445f;
         break;
     case cUIThing::kUIChannel_AngleZ:
-        mAngle.z = data * 0.017444444820284843f;
+        mAngle.z = data * 0.017444445f;
         break;
     case cUIThing::kUIChannel_Pivot:
         mAttr.mPivot = (int)data;
         break;
     case cUIThing::kUIChannel_Alpha:
-        mColour.A = data * 0.003921568859368563f;
+        mColour.A = data * (1.0f / 255.0f);
         break;
     case cUIThing::kUIChannel_Red:
-        mColour.R = data * 0.003921568859368563f;
+        mColour.R = data * (1.0f / 255.0f);
         break;
     case cUIThing::kUIChannel_Green:
-        mColour.G = data * 0.003921568859368563f;
+        mColour.G = data * (1.0f / 255.0f);
         break;
     case cUIThing::kUIChannel_Blue:
-        mColour.B = data * 0.003921568859368563f;
+        mColour.B = data * (1.0f / 255.0f);
         break;
     case cUIThing::kUIChannel_SizeX:
         mSize.x = data;
@@ -187,16 +187,16 @@ void cUIThing::setChannelDataKCP(unsigned int count, short*pPtr)
                 mAttr.mPivot = (int)data;
                 break;
             case cUIThing::kUIChannel_Alpha:
-                mColour.A = data * 0.003921569f;
+                mColour.A = data * (1.0f / 255.0f);
                 break;
             case cUIThing::kUIChannel_Red:
-                mColour.R = data * 0.003921569f;
+                mColour.R = data * (1.0f / 255.0f);
                 break;
             case cUIThing::kUIChannel_Green:
-                mColour.G = data * 0.003921569f;
+                mColour.G = data * (1.0f / 255.0f);
                 break;
             case cUIThing::kUIChannel_Blue:
-                mColour.B = data * 0.003921569f;
+                mColour.B = data * (1.0f / 255.0f);
                 break;
             case cUIThing::kUIChannel_SizeX:
                 mSize.x = data;
@@ -341,10 +341,10 @@ void cUIText::setUIData(tUIBaseObject* pObj)
     setUnicodeStringByID(((int)data->mStringID));
     bool shadow = mAttrText.mShadow;
     if (shadow) {
-        mShadowColour = tARGBInit(data->mSColour.a * 0.003921568859368563f,
-                                        data->mSColour.r * 0.003921568859368563f,
-                                        data->mSColour.g * 0.003921568859368563f,
-                                        data->mSColour.b * 0.003921568859368563f);
+        mShadowColour = tARGBInit(data->mSColour.a * (1.0f / 255.0f),
+                                        data->mSColour.r * (1.0f / 255.0f),
+                                        data->mSColour.g * (1.0f / 255.0f),
+                                        data->mSColour.b * (1.0f / 255.0f));
     }
 }
 #endif

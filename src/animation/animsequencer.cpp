@@ -203,7 +203,7 @@ void cAnimSequence::setSubAnim(int i, int anim)
     (SubAnims + i)->AnimID = anim;
     char* clip = (char*)cAnimDataBase_TheAnimDataBase->DataSources[anim & 0xFF];
     char* clipEntry = (char*)(((unsigned)anim >> 8) * 0x14 + *(int*)(clip + 0x8));
-    SubAnims[i].TotalTime = (*(unsigned short*)(clipEntry + 0xC) - 1) * 0.03333333507180214f;
+    SubAnims[i].TotalTime = (*(unsigned short*)(clipEntry + 0xC) - 1) * (1.0f / 30.0f);
     if (SubAnims[i].IsActive == 0)
     {
         SubAnims[i].Time = 0;

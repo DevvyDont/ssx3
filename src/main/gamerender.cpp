@@ -60,7 +60,7 @@ extern "C" cGameViewMan22E3B8* cGameViewMan_cGameViewMan(cGameViewMan22E3B8* sel
         if (i < self->m_uiNumPlayers) {
             self->cams[i].p = new (str_GameCamera, 0x20000000, 0) cCamera(i);
             cCamera* camera = self->cams[i].p;
-            camera->init(0.7853981852531433f, 30.0f, farClip, i);
+            camera->init(0.7853982f, 30.0f, farClip, i);
             cCamera_setCurrentController(self->cams[i].p, 2);
         } else {
             self->cams[i].p = 0;

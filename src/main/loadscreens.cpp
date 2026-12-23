@@ -334,7 +334,7 @@ cDebugMenuScreen::cDebugMenuScreen()
                                                  lsEntryName_B1B0(&(*(sLSSub_B1B0*)&TrackFileMan), currentLocation));
     }
     SelectedItem = cDebugMenuScreen::kTrackItem;
-    cBENetworkInterface_networkOpt.fLatency = 0.016666668f;
+    cBENetworkInterface_networkOpt.fLatency = 1.0f / 60.0f;
     cBENetworkInterface_networkOpt.iPort = 3658;
     cBENetworkInterface_networkOpt.bIsHost = 0;
     iface7->submit();

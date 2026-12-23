@@ -46,6 +46,7 @@
 #include "input/padcache.h"
 #include "animation/adfdatasource.h"
 #include "placementnew.h"
+#include "units.h"
 
 //100%
 INCLUDE_ASM("ai/ai", cAI_cAI);
@@ -2233,7 +2234,7 @@ void cGateControl::gainFocus()
     rider1->mRiderAnim->IsFlipped = rider1->IsRidingFakie;
     cRider* rider = this;
     float fakieAngle = 0.0f;
-    if (rider->IsRidingFakie != 0) fakieAngle = 3.1415927410125732f;
+    if (rider->IsRidingFakie != 0) fakieAngle = 3.1415927f;
     cRiderAnim* anim = rider->mRiderAnim;
     anim->OrientationOffset.P = t4vect_Origin_12BE20;
     anim->OrientationOffset.Q = AxisAngle_12BE20(t4vect_ZAxis_12BE20, -fakieAngle);
@@ -2308,7 +2309,7 @@ int cGateControl::isLaunchAllowed()
     cAI* gameAi = SSXApp->Game->AI;
     if (gameAi->CurrentAIState == AIS_Race)
     {
-        allowed = mStartHandicap <= (int)(gameAi->EventTimerTick * 0.01666666753590107f);
+        allowed = mStartHandicap <= (int)(gameAi->EventTimerTick * (1.0f / 60.0f));
     }
     return allowed;
 }
@@ -2352,7 +2353,7 @@ void cGateControl::doSit(tGateCmd* cmd)
 {
     if (PC_HOOK_HANDLED(gate_sit, static_cast<cRider*>(this))) // PC: a sit-down start's timed get-up (pc/sitstart.cpp)
         return;
-    if (cmd->Anticipate * 0.032258063554763794f > 0.0f)
+    if (cmd->Anticipate * (1.0f / 31.0f) > 0.0f)
     {
         cRiderAnimBase_play_i(mRiderAnim, 2, 0, -1.0f);
         GateState = 3;
@@ -2420,7 +2421,7 @@ void cGateControl::doGetupFromSit(tGateCmd* cmd)
             if (cRiderAnimBase_getCurrentAnimFramePercent(mRiderAnim, 2) > 0.5f)
             {
                 cRider* rider = this;
-                *(&rider->mVelocity) = vu0Scale_12C130(*(&rider->mMatrix.row[1]), 555.5555419921875f);
+                *(&rider->mVelocity) = vu0Scale_12C130(*(&rider->mMatrix.row[1]), kph2cps(20.0f));
                 cRider_setMotionState_impl(static_cast<cRider*>(this), MS_Ground);
             }
         }
@@ -2460,15 +2461,15 @@ extern "C" int cGateControl_isForceLaunch(cGateControl* self);
  */
 void cGateControl::doGateRock(tGateCmd* cmd)
 {
-    float fy = cmd->Anticipate * 0.032258063554763794f;
+    float fy = cmd->Anticipate * (1.0f / 31.0f);
     float old = GateAnticipate;
     float target;
     if (fy > 0.0f)
-        target = 0.6200000047683716f;
+        target = 0.62f;
     else if (fy < 0.0f)
         target = 0.0f;
     else
-        target = 0.3100000023841858f;
+        target = 0.31f;
     float kneeOffset = getStartGateKneeOffset();
     cRider* rider = this;
     rider->mSlewed[18].rate = 0.0f;
@@ -2476,11 +2477,11 @@ void cGateControl::doGateRock(tGateCmd* cmd)
     rider->mSlewed[18].cur = kneeOffset;
     float targetDist = __builtin_fabsf(target - GateAnticipate);
     float rate;
-    if (targetDist >= 0.20000000298023224f)
+    if (targetDist >= 0.2f)
         rate = targetDist * 4.5f;
     else
-        rate = 0.9000000357627869f;
-    float step = rate * 0.01666666753590107f;
+        rate = 0.90000004f;
+    float step = rate * (1.0f / 60.0f);
     float anticipate = GateAnticipate;
     float n;
     if (anticipate > target + step)
@@ -2494,7 +2495,7 @@ void cGateControl::doGateRock(tGateCmd* cmd)
             n = anticipate + step;
     }
     GateAnticipate = n;
-    HeldAtExtremeSec = HeldAtExtremeSec + 0.01666666753590107f;
+    HeldAtExtremeSec = HeldAtExtremeSec + 1.0f / 60.0f;
     if (old != n)
     {
         HeldAtExtremeSec = 0.0f;
@@ -2506,13 +2507,13 @@ void cGateControl::doGateRock(tGateCmd* cmd)
     if (isLaunchAllowed() == 0) return;
     if (isForceLaunch() == 0) return;
     float z = 0.0f;
-    if (target > 0.5f && HeldAtExtremeSec < 0.4000000059604645f)
+    if (target > 0.5f && HeldAtExtremeSec < 0.4f)
     {
         float extremeSec = HeldAtExtremeSec;
-        z = (CurThrustMax - CurThrustMin) * 2027.77783203125f * (1.0f - GateAnticipate) / (extremeSec + 1.0f);
+        z = (CurThrustMax - CurThrustMin) * kph2cps(73.0f) * (1.0f - GateAnticipate) / (extremeSec + 1.0f);
     }
-    if (z < 555.5555419921875f)
-        z = 555.5555419921875f;
+    if (z < kph2cps(20.0f))
+        z = kph2cps(20.0f);
     CurThrustMax = z;
     GateState = 1;
 }
@@ -2540,22 +2541,22 @@ void cGateControl::doGateLaunch(tGateCmd* cmd)
     riderObj->mSlewed[18].rate = 0.0f;
     riderObj->mSlewed[18].target = kneeOffset;
     riderObj->mSlewed[18].cur = kneeOffset;
-    float anticipateStep = 0.015000001527369022f;
+    float anticipateStep = 0.0150000015f;
     float anticipate = GateAnticipate;
     float n;
-    if (anticipate > 1.0149999856948853f)
+    if (anticipate > 1.015f)
     {
         n = anticipate - anticipateStep;
     }
     else
     {
         n = 1.0f;
-        if (anticipate < 0.9850000143051147f)
+        if (anticipate < 0.985f)
             n = anticipate + anticipateStep;
     }
     GateAnticipate = n;
     setupCrouchBrake(1.0f, 0.0f);
-    if (getMotionState() == MS_Static && GateAnticipate >= 0.6200000047683716f)
+    if (getMotionState() == MS_Static && GateAnticipate >= 0.62f)
     {
         cRider* rider = this;
         *(&rider->mVelocity) = vu0Scale_12C130(*(&rider->mMatrix.row[1]), CurThrustMax);
@@ -2634,7 +2635,7 @@ void cFinishLineControl::gainFocus()
         FinishState = 0;
         return;
     }
-    if (rider->mGroundNormal.z < 0.800000011920929f)
+    if (rider->mGroundNormal.z < 0.8f)
     {
         FinishState = 0;
         return;
@@ -2677,7 +2678,7 @@ void cFinishLineControl::update(tFinishLineCmd* cmd)
     int anim = mRiderAnim->getCurrentAnimID(2);
     int prev = anim;
     cRider* rider = this;
-    rider->mSlewed[1].rate = 0.03333333507180214f;
+    rider->mSlewed[1].rate = 1.0f / 30.0f;
     rider->mSlewed[1].target = rider->mSlewed[0].cur;
     switch (FinishState)
     {
@@ -2693,20 +2694,20 @@ void cFinishLineControl::update(tFinishLineCmd* cmd)
             if (static_cast<cRider*>(this)->getMotionState() != MS_Ground)
                 break;
             float floatZero = 0.0f;
-            float turn = -0.10000000149011612f;
+            float turn = -0.1f;
             if (floatZero < mSlewed[0].cur)
-                turn = 0.10000000149011612f;
+                turn = 0.1f;
             anim = kAID_CruiseBrake;
             cRider_setupLean((char*)static_cast<cRider*>(this), turn);
             setupBoostWarp(0, 0);
             mSpinRate = floatZero;
-            if (mGroundNormal.z < 0.800000011920929f)
+            if (mGroundNormal.z < 0.8f)
             {
                 setupCrouchBrake(floatZero, floatZero);
             }
             else
             {
-                Vec4ScaleInPlaceSplitNoClobber(*(&mVelocity), 0.9700000286102295f);
+                Vec4ScaleInPlaceSplitNoClobber(*(&mVelocity), 0.97f);
                 if (AbsF(mSlewed[3].cur) == 1.0f ||
                     Vec4Length(*(&mVelocity)) < nFinishLineControl_kFinishStopThreshCPS)
                 {
@@ -2724,8 +2725,8 @@ void cFinishLineControl::update(tFinishLineCmd* cmd)
         float floatZero = 0.0f;
         setupCrouchBrake(floatZero, floatZero);
         cRider_setupLean((char*)static_cast<cRider*>(this), floatZero);
-        Vec4ScaleInPlaceSplitNoClobber(*(&mVelocity), 0.9300000071525574f);
-        if (AbsF(mSlewed[3].cur) < 0.20000000298023224f &&
+        Vec4ScaleInPlaceSplitNoClobber(*(&mVelocity), 0.93f);
+        if (AbsF(mSlewed[3].cur) < 0.2f &&
             mSlewed[0].cur == floatZero)
         {
             FinishState = kFINISH_Reaction;
@@ -2875,26 +2876,26 @@ void cWipeoutControl::update(tWipeoutCmd* input)
     if (!isRecovering) {
         float prevRecover = RecoverPercent;
         float newRecover;
-        if (prevRecover > 0.00416986271739006f) {
-            newRecover = prevRecover - 0.00416986271739006f;
+        if (prevRecover > 0.0041698627f) {
+            newRecover = prevRecover - 0.0041698627f;
         } else {
             newRecover = 0.0f;
-            if (prevRecover < -0.00416986271739006f) {
-                newRecover = prevRecover + 0.00416986271739006f;
+            if (prevRecover < -0.0041698627f) {
+                newRecover = prevRecover + 0.0041698627f;
             }
         }
         RecoverPercent = newRecover;
         if (input->Recover) {
-            float rate = 17.00261688232422f;
+            float rate = 17.002617f;
             switch (mWipeoutRecoveryMode) {
             case kWRM_Slower:
-                rate = 8.001495361328125f;
+                rate = 8.001495f;
                 break;
             case kWRM_Faster:
-                rate = 34.00276565551758f;
+                rate = 34.002766f;
                 break;
             }
-            RecoverPercent += rate * 0.01666666753590107f;
+            RecoverPercent += rate * (1.0f / 60.0f);
             if (RecoverPercent >= 1.0f) {
                 cSSXAudio_PlayWipeoutRecoverFull(cAudioInterface_bxAudio(), (char*)static_cast<cRider*>(this));
             } else {
@@ -3092,7 +3093,7 @@ void cWipeoutControl::updateLaunch()
         }
         return;
     }
-    if (framePercent < 0.949999988079071f)
+    if (framePercent < 0.95f)
     {
         PrevFramePercent = framePercent;
         (*(&RiderPrevPose)) = *pose;
@@ -3165,7 +3166,7 @@ void cWipeoutControl::updateGround()
     float speed = Vec4Length(*(&rider->mVelocity));
     if (rider->mViewIndex >= 0)
     {
-        float speedScalar = speed * 0.035999998450279236f;
+        float speedScalar = speed * 0.036f;
         float shakeRatio = aiRatio_12D160(speedScalar, 100.0f);
         cRider* rider2 = this;
         if (rider2->mIsLocal != 0)
@@ -3185,7 +3186,7 @@ void cWipeoutControl::updateGround()
         rider4->vibrationBump(Vec4Length(*(&LatestImpact)));
         return;
     }
-    if (aiIsOne_12D160((char*)static_cast<cRider*>(this)) && speed < 27.77777862548828f)
+    if (aiIsOne_12D160((char*)static_cast<cRider*>(this)) && speed < kph2cps(1.0f))
     {
         playWipeoutStuckAnim();
         RiderState = cWipeoutControl::kRS_Stuck;
@@ -3197,9 +3198,9 @@ void cWipeoutControl::updateGround()
         cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) != kANCAT_WSlide &&
         cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) != kANCAT_WSlideNoBoard)
         return;
-    float lim = 694.4444580078125f;
+    float lim = kph2cps(25.0f);
     if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_WTumble)
-        lim = 1666.666748046875f;
+        lim = kph2cps(60.0f);
     int fast = RecoverPercent >= 1.0f || aiOk_12D160(this);
     if ((!aiIsOne_12D160((char*)static_cast<cRider*>(this)) && speed < lim) || fast)
     {
@@ -3210,7 +3211,7 @@ void cWipeoutControl::updateGround()
                 checkForReset(0, 3);
                 cRider_flagEventWipeoutRecover((char*)static_cast<cRider*>(this), 1);
             }
-            else if (speed < 277.77777099609375f)
+            else if (speed < kph2cps(10.0f))
             {
                 playWipeoutStuckAnim();
                 RiderState = cWipeoutControl::kRS_Stuck;
@@ -3297,9 +3298,9 @@ void cWipeoutControl::updateAir()
     {
         if (mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Ground)
         {
-            if (mGroundNormal.z > 0.8999999761581421f &&
+            if (mGroundNormal.z > 0.9f &&
                 Vec4Dot(*(&LatestImpact), *(&mGroundNormal)) <
-                    Vec4Length(*(&LatestImpact)) * -0.8999999761581421f)
+                    Vec4Length(*(&LatestImpact)) * -0.9f)
             {
                 playWipeoutStuckAnim();
                 cRider* rider2 = this;
@@ -4095,7 +4096,7 @@ float cWipeoutControl::chooseTumbleAnimRate()
     cRiderHandler* handler = rider->mRiderHandler;
     cAnimSequence* animSeq = cRiderAnimBase_getCurrentAnimSequence(rider->mRiderAnim, 2);
     float rawRate =
-        Vec4Length(*(&handler->RiderAngVelocity)) * animSeq->SubAnims[0].TotalTime * 0.15915493667125702f;
+        Vec4Length(*(&handler->RiderAngVelocity)) * animSeq->SubAnims[0].TotalTime * (1.0f / 6.2831855f);
     float res = aiClamp_12E528(rawRate, 0.5f, 2.0f);
     if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_WSlide ||
         cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_WSlideNoBoard)
@@ -4230,12 +4231,12 @@ void cBumpControl::update(tBumpCmd* in)
         setupBoostWarp((w >> 14) & 1, (w >> 13) & 1);
         if (getMotionState() == MS_Railslide)
         {
-            setupRailBalance(in->RailBalance * 0.032258063554763794f);
+            setupRailBalance(in->RailBalance * (1.0f / 31.0f));
         }
         else
         {
             cRider* rider = this;
-            float turn = in->CruiseTurn * 0.032258063554763794f;
+            float turn = in->CruiseTurn * (1.0f / 31.0f);
             if (Vec4Dot(rider->mVelocity, rider->mGroundForward) < 0.0f)
                 turn = -turn;
             cRider_setupLean(rider, turn);
@@ -4245,7 +4246,7 @@ void cBumpControl::update(tBumpCmd* in)
     setupCrouchBrake(z, z);
     cRider* rider2 = this;
     rider2->mSlewed[1].target = z;
-    rider2->mSlewed[1].rate = 0.03333333507180214f;
+    rider2->mSlewed[1].rate = 1.0f / 30.0f;
     if (cRiderAnimBase_isCurrentAnimEndFlag(mRiderAnim, 2) == 0)
         return;
     if (getMotionState() == MS_Railslide)
@@ -4280,7 +4281,7 @@ extern int kAnimPrewindTable[9][5];
 void cPrewindControl::gainFocus()
 {
     cRider* rider = this;
-    rider->mSlewed[1].rate = 0.03333333507180214f;
+    rider->mSlewed[1].rate = 1.0f / 30.0f;
     rider->mSlewed[1].target = 0.0f;
     playFromTable(kAnimPrewindTable);
 }
@@ -4330,8 +4331,8 @@ static inline float aiClamp_12E9B8(float v, float lo, float hi)
 
 static inline float aiStep_12E9B8(float v)
 {
-    if (v < -0.20000000298023224f) return -1.0f;
-    if (v > 0.20000000298023224f) return 1.0f;
+    if (v < -0.2f) return -1.0f;
+    if (v > 0.2f) return 1.0f;
     return 0.0f;
 }
 
@@ -4366,7 +4367,7 @@ void cPrewindControl::update(tPrewindCmd* in)
     if ((w & 0x2000) == 0)
     {
         cRider* rider0 = this;
-        cRider_snapAxisIncrement(rider0, &rider0->mSlewed[16], &rider0->mSlewed[15], 0.7853982448577881f, 0.20000000298023224f);
+        cRider_snapAxisIncrement(rider0, &rider0->mSlewed[16], &rider0->mSlewed[15], deg2rad(45.0f), 0.2f);
         cRider* rider = this;
         if (rider->RailslideMode == kRSM_FS || rider->RailslideMode == kRSM_BS)
         {
@@ -4393,8 +4394,8 @@ void cPrewindControl::update(tPrewindCmd* in)
     setupBoostWarp((w >> 14) & 1, 0);
     float zero = 0.0f;
     setupCrouchBrake(1.0f, zero);
-    float sx = aiClamp_12E9B8(in->PrewindTurn * 0.032258063554763794f, -0.5f, 0.5f);
-    float sy = aiClamp_12E9B8(in->RailBalance * 0.032258063554763794f, -0.5f, 0.5f);
+    float sx = aiClamp_12E9B8(in->PrewindTurn * (1.0f / 31.0f), -0.5f, 0.5f);
+    float sy = aiClamp_12E9B8(in->RailBalance * (1.0f / 31.0f), -0.5f, 0.5f);
     if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_Land)
     {
         cRider* rider = this;
@@ -4404,9 +4405,9 @@ void cPrewindControl::update(tPrewindCmd* in)
             cRider_setupRailBalance(rider, sy);
         cRider* rider1 = this;
         rider1->mSlewed[15].target = 0.0f;
-        rider1->mSlewed[15].rate = 0.08333379030227661f;
+        rider1->mSlewed[15].rate = 0.08333379f;
         cRider* rider2 = this;
-        rider2->mSlewed[16].rate = 0.08333379030227661f;
+        rider2->mSlewed[16].rate = 0.08333379f;
         rider2->mSlewed[16].target = 0.0f;
         return;
     }
@@ -4415,10 +4416,10 @@ void cPrewindControl::update(tPrewindCmd* in)
         setupLean(zero);
         cRider* rider1 = this;
         rider1->mSlewed[15].target = zero;
-        rider1->mSlewed[15].rate = 0.08333379030227661f;
+        rider1->mSlewed[15].rate = 0.08333379f;
         cRider* rider2 = this;
         rider2->mSlewed[16].target = zero;
-        rider2->mSlewed[16].rate = 0.08333379030227661f;
+        rider2->mSlewed[16].rate = 0.08333379f;
         return;
     }
     cRider* rider = this;
@@ -4427,20 +4428,20 @@ void cPrewindControl::update(tPrewindCmd* in)
         cRiderAnimBase_play(mRiderAnim, kAID_ChangeFakie, 0, -1.0f);
         return;
     }
-    float rate = 5.0000901222229f;
+    float rate = 5.00009f;
     if (RailslideMode == 0)
-        rate = 5.000027179718018f;
-    float tx = in->PrewindSpin * 0.032258063554763794f;
-    float ty = in->PrewindFlip * 0.032258063554763794f;
-    if (tx < -0.20000000298023224f)
+        rate = 5.000027f;
+    float tx = in->PrewindSpin * (1.0f / 31.0f);
+    float ty = in->PrewindFlip * (1.0f / 31.0f);
+    if (tx < -0.2f)
         tx = -1.0f;
-    else if (tx > 0.20000000298023224f)
+    else if (tx > 0.2f)
         tx = 1.0f;
     else
         tx = 0.0f;
-    if (ty < -0.20000000298023224f)
+    if (ty < -0.2f)
         ty = -1.0f;
-    else if (ty > 0.20000000298023224f)
+    else if (ty > 0.2f)
         ty = 1.0f;
     else
         ty = 0.0f;
@@ -4449,10 +4450,10 @@ void cPrewindControl::update(tPrewindCmd* in)
     cRider* rider3 = this;
     float spinDelta = ux - rider3->mSlewed[15].cur;
     rider3->mSlewed[15].target = ux;
-    rider3->mSlewed[15].rate = rate * AbsF(spinDelta) * 0.01666666753590107f;
+    rider3->mSlewed[15].rate = rate * AbsF(spinDelta) * (1.0f / 60.0f);
     cRider* rider4 = this;
     rider4->mSlewed[16].target = uy;
-    rider4->mSlewed[16].rate = rate * AbsF(uy - rider4->mSlewed[16].cur) * 0.01666666753590107f;
+    rider4->mSlewed[16].rate = rate * AbsF(uy - rider4->mSlewed[16].cur) * (1.0f / 60.0f);
     cRider* rider5 = this;
     if (rider5->RailslideMode == 0)
         cRider_setupLean(rider5, sx);
@@ -4473,14 +4474,14 @@ static inline float aiAtan2_12EE30(float y, float x)
     if (x == 0.0f)
     {
         if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707963705062866f;
-        return -1.5707963705062866f;
+        if (y >= 0.0f) return 1.5707964f;
+        return -1.5707964f;
     }
     float r = func_0031C228(y / x);
     if (x < 0.0f)
     {
-        if (y > 0.0f) r += 3.1415927410125732f;
-        else r -= 3.1415927410125732f;
+        if (y > 0.0f) r += 3.1415927f;
+        else r -= 3.1415927f;
     }
     return r;
 }
@@ -4511,19 +4512,19 @@ void cPrewindControl::playFromTable(int (*tbl)[5])
     int anim;
     if (mag == 0.0f)
         anim = tbl[0][RailslideMode];
-    else if (AbsF(angle) > 2.7488937377929688f)
+    else if (AbsF(angle) > deg2rad(157.5f))
         anim = tbl[1][RailslideMode];
-    else if (angle > 1.9634956121444702f)
+    else if (angle > deg2rad(112.5f))
         anim = tbl[2][RailslideMode];
-    else if (angle > 1.1780973672866821f)
+    else if (angle > deg2rad(67.5f))
         anim = tbl[3][RailslideMode];
-    else if (angle > 0.39269912242889404f)
+    else if (angle > deg2rad(22.5f))
         anim = tbl[4][RailslideMode];
-    else if (angle < -1.9634956121444702f)
+    else if (angle < -deg2rad(112.5f))
         anim = tbl[5][RailslideMode];
-    else if (angle < -1.1780973672866821f)
+    else if (angle < -deg2rad(67.5f))
         anim = tbl[6][RailslideMode];
-    else if (angle < -0.39269912242889404f)
+    else if (angle < -deg2rad(22.5f))
         anim = tbl[7][RailslideMode];
     else
         anim = tbl[8][RailslideMode];
@@ -4542,14 +4543,14 @@ static inline float aiAtan2_12F118(float y, float x)
     if (x == 0.0f)
     {
         if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707963705062866f;
-        return -1.5707963705062866f;
+        if (y >= 0.0f) return 1.5707964f;
+        return -1.5707964f;
     }
     float r = func_0031C228(y / x);
     if (x < 0.0f)
     {
-        if (y > 0.0f) r += 3.1415927410125732f;
-        else r -= 3.1415927410125732f;
+        if (y > 0.0f) r += 3.1415927f;
+        else r -= 3.1415927f;
     }
     return r;
 }
@@ -4675,7 +4676,7 @@ extern "C" void cRider_putAt_12F398(void* self, void* a, t4Vector* b, float t, i
 void cResetControl::update(tResetCmd* cmd)
 {
     float prevFadePercent = FadePercent;
-    float step = mTimeScale * 0.02500000223517418f;
+    float step = mTimeScale * 0.025000002f;
     float n;
     if (prevFadePercent > step + 1.0f)
         n = prevFadePercent - step;
@@ -4771,14 +4772,14 @@ static inline float aiAtan2_12F620(float y, float x)
     if (x == 0.0f)
     {
         if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707963705062866f;
-        return -1.5707963705062866f;
+        if (y >= 0.0f) return 1.5707964f;
+        return -1.5707964f;
     }
     float r = func_0031C228(y / x);
     if (x < 0.0f)
     {
-        if (y > 0.0f) r += 3.1415927410125732f;
-        else r -= 3.1415927410125732f;
+        if (y > 0.0f) r += 3.1415927f;
+        else r -= 3.1415927f;
     }
     return r;
 }
@@ -4805,9 +4806,9 @@ void cNaturalAirControl::gainFocus()
     InitGrabHeld = -1;
     cRider* rider1 = this;
     rider1->mSlewed[15].target = 0.0f;
-    rider1->mSlewed[15].rate = 0.03333333507180214f;
+    rider1->mSlewed[15].rate = 1.0f / 30.0f;
     cRider* rider2 = this;
-    rider2->mSlewed[16].rate = 0.03333333507180214f;
+    rider2->mSlewed[16].rate = 1.0f / 30.0f;
     rider2->mSlewed[16].target = 0.0f;
 }
 #endif
@@ -4830,21 +4831,21 @@ static inline float aiAtan2_12F730(float y, float x)
     if (x == 0.0f)
     {
         if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707963705062866f;
-        return -1.5707963705062866f;
+        if (y >= 0.0f) return 1.5707964f;
+        return -1.5707964f;
     }
     float r = func_0031C228(y / x);
     if (x < 0.0f)
     {
-        if (y > 0.0f) r += 3.1415927410125732f;
-        else r -= 3.1415927410125732f;
+        if (y > 0.0f) r += 3.1415927f;
+        else r -= 3.1415927f;
     }
     return r;
 }
 
 static inline float aiWrap_12F730(float x)
 {
-    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
 }
 
 /**
@@ -4880,8 +4881,8 @@ void cNaturalAirControl::update(tNaturalAirCmd* in)
         checkForPunch(0, 0);
     }
     int w = *(int*)in;
-    float x = in->CruiseTurn * 0.032258063554763794f;
-    float y = in->CruiseCrouch * 0.032258063554763794f;
+    float x = in->CruiseTurn * (1.0f / 31.0f);
+    float y = in->CruiseCrouch * (1.0f / 31.0f);
     if (w & 0x2000)
     {
         if (cRider_checkHandplantCollisions((char*)static_cast<cRider*>(this), y > 0.5f))
@@ -4903,7 +4904,7 @@ void cNaturalAirControl::update(tNaturalAirCmd* in)
         lim = ax;
     float ang = aiAtan2_12F730(y, x);
     if (LimitMag < 0.0f || lim <= MaxOf(LimitMag - 0.5f, 0.0f) ||
-        __builtin_fabsf(aiWrap_12F730(ang - LimitAng)) > 1.5707964897155762f)
+        __builtin_fabsf(aiWrap_12F730(ang - LimitAng)) > deg2rad(90.0f))
     {
         LimitMag = -1.0f;
         y = 0.0f;
@@ -4911,15 +4912,15 @@ void cNaturalAirControl::update(tNaturalAirCmd* in)
     }
     cRider* rider = this;
     rider->mSlewed[0].target = x;
-    rider->mSlewed[0].rate = 0.05000000447034836f;
+    rider->mSlewed[0].rate = 0.050000004f;
     cRider* rider2 = this;
-    rider2->mSlewed[1].rate = 0.05000000447034836f;
+    rider2->mSlewed[1].rate = 0.050000004f;
     rider2->mSlewed[1].target = rider2->mSlewed[0].cur;
     cRider* rider3 = this;
-    rider3->mSlewed[4].rate = 0.05000000447034836f;
+    rider3->mSlewed[4].rate = 0.050000004f;
     rider3->mSlewed[4].target = y;
     cRider* rider4 = this;
-    rider4->mSlewed[3].rate = 0.05000000447034836f;
+    rider4->mSlewed[3].rate = 0.050000004f;
     rider4->mSlewed[3].target = 0.0f;
     int anim = mRiderAnim->getCurrentAnimID(2);
     cRider* rider5 = this;
@@ -4968,7 +4969,7 @@ void cNaturalAirControl::loseFocus(int next)
         if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 1) == kANCAT_Block ||
             cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 1) == kANCAT_Punch)
         {
-            cRiderAnimBase_blendOutAll(mRiderAnim, 0, 0.10000000149011612f);
+            cRiderAnimBase_blendOutAll(mRiderAnim, 0, 0.1f);
             cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 1)->TimeScale = 1.0f;
         }
     }
@@ -5090,7 +5091,7 @@ void cBoardPressControl::update(tBoardPressCmd* in)
     cRider* rider = this;
     if (rider->RailslideMode != kRSM_None)
     {
-        cRider_setupRailBalance(rider, aiClamp_12FC80(in->RailBalance * 0.032258063554763794f, -0.5f, 0.5f));
+        cRider_setupRailBalance(rider, aiClamp_12FC80(in->RailBalance * (1.0f / 31.0f), -0.5f, 0.5f));
     }
     else
     {
@@ -5100,7 +5101,7 @@ void cBoardPressControl::update(tBoardPressCmd* in)
             maxTurn = absPivot - 0.5f;
         else
             maxTurn = 0.5f - absPivot;
-        setupLean(aiClamp_12FC80(in->CruiseTurn * 0.032258063554763794f, -maxTurn, maxTurn));
+        setupLean(aiClamp_12FC80(in->CruiseTurn * (1.0f / 31.0f), -maxTurn, maxTurn));
     }
     checkForReaction();
     checkForProximityAction();
@@ -5136,10 +5137,10 @@ void cBoardPressControl::loseFocus()
     cRider* rider = this;
     rider->PressMode = 0;
     cRider* rider2 = this;
-    rider2->mSlewed[11].rate = 0.01666666753590107f;
+    rider2->mSlewed[11].rate = 1.0f / 60.0f;
     rider2->mSlewed[11].target = 0.0f;
     cRider* rider3 = this;
-    rider3->mSlewed[10].rate = 0.03333333507180214f;
+    rider3->mSlewed[10].rate = 1.0f / 30.0f;
     rider3->mSlewed[10].target = 0.0f;
 }
 #endif
@@ -5172,7 +5173,7 @@ void cBoardPressControl::changeFakieBoardPress()
     IsRidingFakie ^= 1;
     cRider* rider = this;
     float fakieAngle = 0.0f;
-    if (rider->IsRidingFakie != 0) fakieAngle = 3.1415927410125732f;
+    if (rider->IsRidingFakie != 0) fakieAngle = 3.1415927f;
     cRiderAnim* anim = rider->mRiderAnim;
     anim->OrientationOffset.P = t4vect_Origin;
     anim->OrientationOffset.Q = AxisAngle_12FEC8(t4vect_ZAxis, -fakieAngle);
@@ -5234,8 +5235,8 @@ bool cBoardPressControl::checkAirMotion()
         {
             cRider* rider2 = this;
             rider2->mSlewed[12].target = 0.0f;
-            rider2->mSlewed[12].rate = rider2->mTimeScale * 0.02500000223517418f;
-            ok = AbsF(mSlewed[12].cur) <= 0.15000000596046448f;
+            rider2->mSlewed[12].rate = rider2->mTimeScale * 0.025000002f;
+            ok = AbsF(mSlewed[12].cur) <= 0.15f;
         }
         else if (anim == kAID_NosePivotL || anim == kAID_NosePivotR)
         {
@@ -5243,14 +5244,14 @@ bool cBoardPressControl::checkAirMotion()
             if (rider2->mSlewed[12].cur < 0.0f)
             {
                 rider2->mSlewed[12].target = -1.0f;
-                rider2->mSlewed[12].rate = rider2->mTimeScale * 0.02500000223517418f;
+                rider2->mSlewed[12].rate = rider2->mTimeScale * 0.025000002f;
             }
             else
             {
                 rider2->mSlewed[12].target = 1.0f;
-                rider2->mSlewed[12].rate = rider2->mTimeScale * 0.02500000223517418f;
+                rider2->mSlewed[12].rate = rider2->mTimeScale * 0.025000002f;
             }
-            ok = 0.8500000238418579f <= AbsF(mSlewed[12].cur);
+            ok = 0.85f <= AbsF(mSlewed[12].cur);
         }
         if (ok == 0)
             return true;
@@ -5299,13 +5300,13 @@ extern "C" float cRiderMetrix_evPressStart(void*, int);
  */
 void cBoardPressControl::handleIntoState(tBoardPressCmd* in)
 {
-    float fx = in->BoardPress * 0.032258063554763794f;
-    float fy = in->BoardPivot * 0.032258063554763794f;
+    float fx = in->BoardPress * (1.0f / 31.0f);
+    float fy = in->BoardPivot * (1.0f / 31.0f);
     if (fx == 0.0f && AbsF(fy) < 0.5f)
     {
         cRider* rider = this;
         rider->mSlewed[10].target = 0.0f;
-        rider->mSlewed[10].rate = rider->mTimeScale * 2.0f * 0.01666666753590107f;
+        rider->mSlewed[10].rate = rider->mTimeScale * 2.0f * (1.0f / 60.0f);
         State = cBoardPressControl::kBP_Exit;
         cRider* rider2 = this;
         if (rider2->PressMode == kPM_Tail)
@@ -5319,11 +5320,11 @@ void cBoardPressControl::handleIntoState(tBoardPressCmd* in)
         return;
     }
     cRider* rider = this;
-    rider->mSlewed[11].rate = rider->mTimeScale * 0.01666666753590107f;
+    rider->mSlewed[11].rate = rider->mTimeScale * (1.0f / 60.0f);
     rider->mSlewed[11].target = 0.5f;
     cRider* rider2 = this;
     rider2->mSlewed[10].target = 1.0f;
-    rider2->mSlewed[10].rate = rider2->mTimeScale * 2.0f * 0.01666666753590107f;
+    rider2->mSlewed[10].rate = rider2->mTimeScale * 2.0f * (1.0f / 60.0f);
     cRider* rider3 = this;
     if (rider3->mSlewed[10].cur == 1.0f)
     {
@@ -5380,7 +5381,7 @@ void cBoardPressControl::handleBalanceState(tBoardPressCmd* cmd)
     {
         cRider* rider = this;
         rider->mSlewed[10].target = 0.0f;
-        rider->mSlewed[10].rate = rider->mTimeScale * 2.0f * 0.01666666753590107f;
+        rider->mSlewed[10].rate = rider->mTimeScale * 2.0f * (1.0f / 60.0f);
         cRider* rider2 = this;
         if (rider2->PressMode == kPM_Tail)
         {
@@ -5438,7 +5439,7 @@ void cBoardPressControl::handleExitState(tBoardPressCmd* in)
     cRider* rider;
     if ((anim == kAID_TailOutof || anim == kAID_NoseOutof) && 0.0f < (rider = this)->mSlewed[10].cur)
     {
-        float fx = in->BoardPress * 0.032258063554763794f;
+        float fx = in->BoardPress * (1.0f / 31.0f);
         if ((fx < -0.5f && anim == kAID_TailOutof) || (0.5f < fx && anim == kAID_NoseOutof))
         {
             if (fx < 0.0f)
@@ -5453,7 +5454,7 @@ void cBoardPressControl::handleExitState(tBoardPressCmd* in)
             }
             cRider* rider2 = this;
             rider2->mSlewed[10].target = 1.0f;
-            rider2->mSlewed[10].rate = rider2->mTimeScale * 2.0f * 0.01666666753590107f;
+            rider2->mSlewed[10].rate = rider2->mTimeScale * 2.0f * (1.0f / 60.0f);
             State = cBoardPressControl::kBP_Into;
         }
         return;
@@ -5589,21 +5590,21 @@ static inline float aiAtan2_08D8(float y, float x)
     if (x == 0.0f)
     {
         if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707963705062866f;
-        return -1.5707963705062866f;
+        if (y >= 0.0f) return 1.5707964f;
+        return -1.5707964f;
     }
     float r = func_0031C228(y / x);
     if (x < 0.0f)
     {
-        if (y > 0.0f) r += 3.1415927410125732f;
-        else r -= 3.1415927410125732f;
+        if (y > 0.0f) r += 3.1415927f;
+        else r -= 3.1415927f;
     }
     return r;
 }
 
 static inline float aiWrap_08D8(float x)
 {
-    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
 }
 
 static inline void aiSetLean_08D8(char* vr, float v)
@@ -5631,8 +5632,8 @@ static inline void aiSetLean_08D8(char* vr, float v)
 bool cBoardPressControl::checkForPivot(tBoardPressCmd* in)
 {
     cBoardPressControl* self = this;
-    float stickX = in->BoardPress * 0.032258063554763794f;
-    float stickY = in->BoardPivot * 0.032258063554763794f;
+    float stickX = in->BoardPress * (1.0f / 31.0f);
+    float stickY = in->BoardPivot * (1.0f / 31.0f);
     float aa = AbsF(stickY);
     float ab = AbsF(stickX);
     float stickMag = aa < ab ? ab : aa;
@@ -5654,48 +5655,48 @@ bool cBoardPressControl::checkForPivot(tBoardPressCmd* in)
     if (rider0->IsRidingFakie != 0)
         stickY = -stickY;
     float ang = aiAtan2_08D8(stickY, stickX);
-    float curAngle = self->mSlewed[12].cur * 3.1415927410125732f;
+    float curAngle = self->mSlewed[12].cur * 3.1415927f;
     float deltaAngle = aiWrap_08D8(ang - curAngle);
     int anim = self->mRiderAnim->getCurrentAnimID(2);
     int special = anim == kAID_TailPivotL || anim == kAID_TailPivotR || anim == kAID_NosePivotL
         || anim == kAID_NosePivotR;
-    if (!special && AbsF(deltaAngle) >= 0.4712389409542084f)
+    if (!special && AbsF(deltaAngle) >= deg2rad(27.0f))
     {
         cRider* rider = this;
         if (AbsF(rider->mSlewed[12].cur) > 0.5f)
         {
             if (deltaAngle > 0.0f)
-                aiSetLean_08D8(((char*)rider), -0.8500000238418579f);
+                aiSetLean_08D8(((char*)rider), -0.85f);
             else
-                aiSetLean_08D8(((char*)rider), 0.8500000238418579f);
+                aiSetLean_08D8(((char*)rider), 0.85f);
         }
         else
         {
             if (deltaAngle < 0.0f)
-                aiSetLean_08D8(((char*)rider), -0.15000000596046448f);
+                aiSetLean_08D8(((char*)rider), -0.15f);
             else
-                aiSetLean_08D8(((char*)rider), 0.15000000596046448f);
+                aiSetLean_08D8(((char*)rider), 0.15f);
         }
     }
     else
     {
         cRider* rider = this;
-        float step = deltaAngle * 0.01666666753590107f * (rider->mTimeScale * 2.0f);
+        float step = deltaAngle * (1.0f / 60.0f) * (rider->mTimeScale * 2.0f);
         float nh;
         if (curAngle < 0.0f && step > 0.0f)
-            nh = aiWrap_08D8(curAngle + step - 6.2831854820251465f);
+            nh = aiWrap_08D8(curAngle + step - 6.2831855f);
         else if (curAngle > 0.0f && step < 0.0f)
-            nh = aiWrap_08D8(curAngle + step + 6.2831854820251465f);
+            nh = aiWrap_08D8(curAngle + step + 6.2831855f);
         else
             nh = aiWrap_08D8(curAngle + step);
-        aiSetLean_08D8(((char*)static_cast<cRider*>(this)), nh * 0.31830987334251404f);
+        aiSetLean_08D8(((char*)static_cast<cRider*>(this)), nh * 0.31830987f);
     }
     cRider* rider3 = this;
     float absPivot = AbsF(rider3->mSlewed[12].cur);
-    if (absPivot >= 0.15000000596046448f && absPivot <= 0.8500000238418579f)
+    if (absPivot >= 0.15f && absPivot <= 0.85f)
     {
         rider3->mSlewed[11].target = 0.5f;
-        rider3->mSlewed[11].rate = rider3->mTimeScale * 0.01666666753590107f;
+        rider3->mSlewed[11].rate = rider3->mTimeScale * (1.0f / 60.0f);
         cRider* rider2 = this;
         int na;
         if (rider2->PressMode == kPM_Nose)
@@ -5828,13 +5829,13 @@ static inline float Curve_130DD0(const sCurve_130DD0* c, float x)
 bool cBoardPressControl::checkForWipeout(tBoardPressCmd* in)
 {
     cRider* rider = this;
-    float k = rider->mTimeScale * 0.01666666753590107f;
+    float k = rider->mTimeScale * (1.0f / 60.0f);
     BalanceSec += k;
     if (rider->mSlewed[11].cur == 1.0f)
         OffBalanceSec += k;
     else
         OffBalanceSec = 0.0f;
-    float desPress = in->BoardPress * 0.032258063554763794f;
+    float desPress = in->BoardPress * (1.0f / 31.0f);
     if (PressMode == kPM_Tail)
         desPress = MaxOf(-desPress, 0.0f);
     else
@@ -5845,7 +5846,7 @@ bool cBoardPressControl::checkForWipeout(tBoardPressCmd* in)
     }
     else
     {
-        float absStickY = AbsF(in->BoardPivot * 0.032258063554763794f);
+        float absStickY = AbsF(in->BoardPivot * (1.0f / 31.0f));
         float stickMag = (desPress <= absStickY) ? absStickY : desPress;
         desPress = 0.0f;
         if (stickMag > 0.5f)
@@ -5860,9 +5861,9 @@ bool cBoardPressControl::checkForWipeout(tBoardPressCmd* in)
     {
         float easyRate = Curve_130DD0(kBPEasyBalanceRate, mSlewed[11].cur);
         float hardRate = Curve_130DD0(kBPHardBalanceRate, mSlewed[11].cur);
-        float mix = MinOf(BalanceSec * 0.20000895857810974f, 1.0f);
+        float mix = MinOf(BalanceSec * 0.20000896f, 1.0f);
         desRate = easyRate * (1.0f - mix) + hardRate * mix;
-        if (mSlewed[11].cur > 0.800000011920929f)
+        if (mSlewed[11].cur > 0.8f)
             cSSXAudio_SpeakOffBalance(cAudioInterface_bxAudio(), static_cast<cRider*>(this));
     }
     cRider* rider3 = this;
@@ -5876,7 +5877,7 @@ bool cBoardPressControl::checkForWipeout(tBoardPressCmd* in)
         info.Pos = rider4->mPosition;
         info.Reflect = Scale_130DD0(t4vect_ZAxis, -1.0f);
         info.Vel = speed;
-        if (speed > 0.0010000000474974513f)
+        if (speed > 0.001f)
             info.Direct = Div_130DD0(mVelocity, speed);
         else
             info.Direct = t4vect_ZAxis;
@@ -5908,11 +5909,11 @@ INCLUDE_ASM("ai/ai", cBoardPressControl_checkForExit);
  */
 bool cBoardPressControl::checkForExit(tBoardPressCmd* cmd)
 {
-    float x = cmd->BoardPress * 0.032258063554763794f;
-    float y = cmd->BoardPivot * 0.032258063554763794f;
+    float x = cmd->BoardPress * (1.0f / 31.0f);
+    float y = cmd->BoardPivot * (1.0f / 31.0f);
     if (x == 0.0f && AbsF(y) < 0.5f)
     {
-        PressTimer += mTimeScale * 0.01666666753590107f;
+        PressTimer += mTimeScale * (1.0f / 60.0f);
     }
     else
     {
@@ -5924,7 +5925,7 @@ bool cBoardPressControl::checkForExit(tBoardPressCmd* cmd)
         (rider->PressMode == kPM_Nose && x < -0.8f))
     {
         rider->mSlewed[11].target = 0.0f;
-        rider->mSlewed[11].rate = rider->mTimeScale * 2.0f * 0.01666666753590107f;
+        rider->mSlewed[11].rate = rider->mTimeScale * 2.0f * (1.0f / 60.0f);
         if (mSlewed[11].cur < 0.5f) return true;
     }
     if (mSlewed[11].cur == 0.0f) return true;
@@ -5975,17 +5976,17 @@ void cBoardPressControl::autoCompletePivot()
     if (rider->mSlewed[12].cur < -0.5f)
     {
         rider->mSlewed[12].target = -1.0f;
-        rider->mSlewed[12].rate = rider->mTimeScale * 0.02500000223517418f;
+        rider->mSlewed[12].rate = rider->mTimeScale * 0.025000002f;
     }
     else if (rider->mSlewed[12].cur > 0.5f)
     {
         rider->mSlewed[12].target = 1.0f;
-        rider->mSlewed[12].rate = rider->mTimeScale * 0.02500000223517418f;
+        rider->mSlewed[12].rate = rider->mTimeScale * 0.025000002f;
     }
     else
     {
         rider->mSlewed[12].target = 0.0f;
-        rider->mSlewed[12].rate = rider->mTimeScale * 0.02500000223517418f;
+        rider->mSlewed[12].rate = rider->mTimeScale * 0.025000002f;
     }
 }
 #endif
@@ -6135,9 +6136,9 @@ static inline float aiClamp_1620(float v, float lo, float hi)
 void cCruiseControl::update(tCruiseCmd* in)
 {
     float floatZero = 0.0f;
-    float x = in->CruiseTurn * 0.032258063554763794f;
-    float y = in->CruiseCrouch * 0.032258063554763794f;
-    float desBrake = in->CruiseBrake * 0.032258063554763794f;
+    float x = in->CruiseTurn * (1.0f / 31.0f);
+    float y = in->CruiseCrouch * (1.0f / 31.0f);
+    float desBrake = in->CruiseBrake * (1.0f / 31.0f);
     cRider* rider = this;
     if (Vec4Dot(*(&rider->mVelocity), *(&rider->mGroundForward)) < floatZero)
         desBrake = floatZero;
@@ -6168,7 +6169,7 @@ void cCruiseControl::update(tCruiseCmd* in)
         y = 1.0f;
         desBrake = 0.0f;
     }
-    if (checkForBoardPress(in->BoardPress * 0.032258063554763794f))
+    if (checkForBoardPress(in->BoardPress * (1.0f / 31.0f)))
         return;
     int w2 = *(int*)in;
     if (checkForPunch((w2 >> 18) & 1, (w2 >> 19) & 1))
@@ -6185,12 +6186,12 @@ void cCruiseControl::update(tCruiseCmd* in)
     {
         cRider* rider1 = this;
         rider1->mSlewed[1].target = 0.0f;
-        rider1->mSlewed[1].rate = 0.03333333507180214f;
+        rider1->mSlewed[1].rate = 1.0f / 30.0f;
         cRider* rider2 = this;
         rider2->mSlewed[3].target = 0.0f;
-        rider2->mSlewed[3].rate = 0.03333333507180214f;
+        rider2->mSlewed[3].rate = 1.0f / 30.0f;
         cRider* rider3 = this;
-        rider3->mSlewed[4].rate = 0.03333333507180214f;
+        rider3->mSlewed[4].rate = 1.0f / 30.0f;
         rider3->mSlewed[4].target = 0.0f;
     }
     else if (cur == kAID_ChangeFakie || (mSpinRate == 0.0f && cRider_isChangeFakieGround(static_cast<cRider*>(this))))
@@ -6198,24 +6199,24 @@ void cCruiseControl::update(tCruiseCmd* in)
         anim = kAID_ChangeFakie;
         cRider* rider1 = this;
         rider1->mSlewed[1].target = 0.0f;
-        rider1->mSlewed[1].rate = 0.03333333507180214f;
+        rider1->mSlewed[1].rate = 1.0f / 30.0f;
         cRider* rider2 = this;
-        rider2->mSlewed[3].rate = 0.03333333507180214f;
+        rider2->mSlewed[3].rate = 1.0f / 30.0f;
         rider2->mSlewed[3].target = 0.0f;
     }
     else if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_Land)
     {
         cRider* rider1 = this;
         rider1->mSlewed[1].target = 0.0f;
-        rider1->mSlewed[1].rate = 0.03333333507180214f;
+        rider1->mSlewed[1].rate = 1.0f / 30.0f;
     }
     else if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_Bobble)
     {
         cRider* rider1 = this;
-        rider1->mSlewed[1].rate = 0.03333333507180214f;
+        rider1->mSlewed[1].rate = 1.0f / 30.0f;
         rider1->mSlewed[1].target = rider1->mSlewed[0].cur;
         cRider* rider2 = this;
-        rider2->mSlewed[3].rate = 0.03333333507180214f;
+        rider2->mSlewed[3].rate = 1.0f / 30.0f;
         rider2->mSlewed[3].target = 0.0f;
     }
     else
@@ -6225,8 +6226,8 @@ void cCruiseControl::update(tCruiseCmd* in)
         if (rider1->mSlewed[3].cur == 0.0f)
         {
             rider1->mSlewed[1].target = rider1->mSlewed[0].cur;
-            rider1->mSlewed[1].rate = 0.03333333507180214f;
-            if (spd < 833.3333740234375f && (y > 0.0f || AbsF(x) > 0.2f))
+            rider1->mSlewed[1].rate = 1.0f / 30.0f;
+            if (spd < kph2cps(30.0f) && (y > 0.0f || AbsF(x) > 0.2f))
             {
                 anim = kAID_GetGoing;
             }
@@ -6238,13 +6239,13 @@ void cCruiseControl::update(tCruiseCmd* in)
                     float absTurn = AbsF(rider2->mSlewed[0].cur);
                     if (rider2->mSlewed[4].cur <= (1.0f - absTurn) * 0.5f)
                         anim = kAID_CruiseIce;
-                    else if (rider2->mBoostStrength > 0.0f && absTurn < 0.30000001192092896f)
+                    else if (rider2->mBoostStrength > 0.0f && absTurn < 0.3f)
                         anim = kAID_CruiseFast;
                     else
                         anim = kAID_CruiseCrouchIce;
                 }
-                else if (AbsF(rider2->mSlewed[1].cur) > 0.6000000238418579f &&
-                         AbsF(rider2->mGroundSide.z) > 0.699999988079071f &&
+                else if (AbsF(rider2->mSlewed[1].cur) > 0.6f &&
+                         AbsF(rider2->mGroundSide.z) > 0.7f &&
                          (AIrand() & 1) == 0)
                 {
                     cRider* rider3 = this;
@@ -6260,7 +6261,7 @@ void cCruiseControl::update(tCruiseCmd* in)
                         anim = kAID_CruiseFwd;
                     else if (rider3->mBoostStrength > 0.0f)
                         anim = kAID_CruiseFast;
-                    else if (spd < 1666.666748046875f || (unsigned int)(rider3->mSurfaceType - eST_Snow_Powder) < 2)
+                    else if (spd < kph2cps(60.0f) || (unsigned int)(rider3->mSurfaceType - eST_Snow_Powder) < 2)
                         anim = kAID_CruiseCrouchSlow;
                     else
                         anim = kAID_CruiseCrouch;
@@ -6270,10 +6271,10 @@ void cCruiseControl::update(tCruiseCmd* in)
         else
         {
             rider1->mSlewed[1].target = 0.0f;
-            rider1->mSlewed[1].rate = 0.03333333507180214f;
-            float lim = 694.4444580078125f;
+            rider1->mSlewed[1].rate = 1.0f / 30.0f;
+            float lim = kph2cps(25.0f);
             if (cur == kAID_CruiseBrakeStopTS || cur == kAID_CruiseBrakeStopHS)
-                lim = 972.2222290039062f;
+                lim = kph2cps(35.0f);
             if (lim < spd)
             {
                 anim = kAID_CruiseBrake;
@@ -6282,7 +6283,7 @@ void cCruiseControl::update(tCruiseCmd* in)
             {
                 cRider* rider2 = this;
                 float brake = rider2->mSlewed[3].cur;
-                if (AbsF(brake) < 0.800000011920929f)
+                if (AbsF(brake) < 0.8f)
                     anim = kAID_CruiseBrake;
                 else if (brake > 0.0f)
                     anim = rider2->IsRidingFakie ? kAID_CruiseBrakeStopTS : kAID_CruiseBrakeStopHS;
@@ -6318,7 +6319,7 @@ void cCruiseControl::loseFocus(int next)
         if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 1) == kANCAT_Block ||
             cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 1) == kANCAT_Punch)
         {
-            cRiderAnimBase_blendOutAll(mRiderAnim, 0, 0.10000000149011612f);
+            cRiderAnimBase_blendOutAll(mRiderAnim, 0, 0.1f);
             cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 1)->TimeScale = 1.0f;
         }
     }
@@ -6362,7 +6363,7 @@ void cRailslideControl::gainFocus()
     JumpHeldSec = 0.0f;
     PrevGrindHeld = kNoGrind;
     cRider* rider = this;
-    rider->mSlewed[1].rate = 0.06666667014360428f;
+    rider->mSlewed[1].rate = 1.0f / 15.0f;
     rider->mSlewed[1].target = 0.0f;
 }
 #endif
@@ -6407,7 +6408,7 @@ void cRailslideControl::update(tRailslideCmd* in)
     if (checkForUberGrind(in->UberGrindID))
         return;
     int w2 = *(int*)in;
-    float k = 0.032258063554763794f;
+    float k = 1.0f / 31.0f;
     float floatZero = 0.0f;
     setupBoostWarp((w2 >> 16) & 1, (w2 >> 15) & 1);
     setupRailBalance(in->RailBalance * k);
@@ -6435,19 +6436,19 @@ void cRailslideControl::update(tRailslideCmd* in)
     if (desRailSpin != 0.0f) {
         cRider* rider = this;
         rider->mSlewed[6].target = 0.0f;
-        rider->mSlewed[6].rate = 0.06666667014360428f;
+        rider->mSlewed[6].rate = 1.0f / 15.0f;
         chooseRailSpin(desRailSpin < 0.0f);
         return;
     }
     if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_Land) {
         cRider* rider = this;
         rider->mSlewed[6].target = 0.0f;
-        rider->mSlewed[6].rate = 0.06666667014360428f;
+        rider->mSlewed[6].rate = 1.0f / 15.0f;
         return;
     }
     cRider* rider = this;
-    rider->mSlewed[6].target = clamp_131D30(rider->mRiderHandler->RailOffCenter * 1.2000000476837158f, -1.0f, 1.0f);
-    rider->mSlewed[6].rate = 0.06666667014360428f;
+    rider->mSlewed[6].target = clamp_131D30(rider->mRiderHandler->RailOffCenter * 1.2f, -1.0f, 1.0f);
+    rider->mSlewed[6].rate = 1.0f / 15.0f;
     int cur = mRiderAnim->getCurrentAnimID(2);
     cRider* rider2 = this;
     int railStyle = rider2->RailslideMode;
@@ -6472,7 +6473,7 @@ INCLUDE_ASM("ai/ai", cRailslideControl_loseFocus);
 void cRailslideControl::loseFocus()
 {
     cRider* rider = this;
-    rider->mSlewed[6].rate = 0.06666667014360428f;
+    rider->mSlewed[6].rate = 1.0f / 15.0f;
     rider->mSlewed[6].target = 0.0f;
 }
 #endif
@@ -6531,22 +6532,22 @@ static inline void flip_2060(cRailslideControl* self, int f)
 void cRailslideControl::chooseRailSpin(int dir)
 {
     if (dir != 0) {
-        RSpinAngle -= 1.5707964897155762f;
+        RSpinAngle -= deg2rad(90.0f);
         switch (RailslideMode) {
     case kRSM_Riding:
-        setRot_2060((char*)mRiderAnim, -1.5707963705062866f);
+        setRot_2060((char*)mRiderAnim, -1.5707964f);
         cRiderAnimBase_play_2060(mRiderAnim, kAID_RSReg2FS, 0, -1.0f);
         RailslideMode = kRSM_FS;
         break;
     case kRSM_Fakie:
         flip_2060(this, 0);
-        setRot_2060((char*)mRiderAnim, 1.5707963705062866f);
+        setRot_2060((char*)mRiderAnim, 1.5707964f);
         cRiderAnimBase_play_2060(mRiderAnim, kAID_RSFakie2BS, 0, -1.0f);
         RailslideMode = kRSM_BS;
         break;
     case kRSM_FS:
         flip_2060(this, 1);
-        setRot_2060((char*)mRiderAnim, 3.1415927410125732f);
+        setRot_2060((char*)mRiderAnim, 3.1415927f);
         cRiderAnimBase_play_2060(mRiderAnim, kAID_RSFS2Reg, 0, -1.0f);
         RailslideMode = kRSM_Fakie;
         break;
@@ -6557,16 +6558,16 @@ void cRailslideControl::chooseRailSpin(int dir)
         break;
         }
     } else {
-        RSpinAngle += 1.5707964897155762f;
+        RSpinAngle += deg2rad(90.0f);
         switch (RailslideMode) {
     case kRSM_Riding:
-        setRot_2060((char*)mRiderAnim, 1.5707963705062866f);
+        setRot_2060((char*)mRiderAnim, 1.5707964f);
         cRiderAnimBase_play_2060(mRiderAnim, kAID_RSReg2BS, 0, -1.0f);
         RailslideMode = kRSM_BS;
         break;
     case kRSM_Fakie:
         flip_2060(this, 0);
-        setRot_2060((char*)mRiderAnim, -1.5707963705062866f);
+        setRot_2060((char*)mRiderAnim, -1.5707964f);
         cRiderAnimBase_play_2060(mRiderAnim, kAID_RSFakie2FS, 0, -1.0f);
         RailslideMode = kRSM_FS;
         break;
@@ -6577,7 +6578,7 @@ void cRailslideControl::chooseRailSpin(int dir)
         break;
     case kRSM_BS:
         flip_2060(this, 1);
-        setRot_2060((char*)mRiderAnim, 3.1415927410125732f);
+        setRot_2060((char*)mRiderAnim, 3.1415927f);
         cRiderAnimBase_play_2060(mRiderAnim, kAID_RSBS2Reg, 0, -1.0f);
         RailslideMode = kRSM_Fakie;
         break;
@@ -6707,7 +6708,7 @@ bool cRailslideControl::checkAirMotion(tRailslideCmd* cmd)
         }
     }
     undoRailslideModeOrientation();
-    if (cmd->RailSpin * 0.032258063554763794f != 0.0f)
+    if (cmd->RailSpin * (1.0f / 31.0f) != 0.0f)
     {
         cRider_setControlState_impl(static_cast<cRider*>(this), CS_Spin);
     }
@@ -6772,8 +6773,8 @@ extern tHandplantAnimInfo kHandplantAnim[7][2];
  */
 void cHandplantControl::gainFocus()
 {
-    float k = 0.05000000447034836f;
-    float blend = 0.33000001311302185f;
+    float k = 0.050000004f;
+    float blend = 0.33f;
     cRider* rider = this;
     rider->mSlewed[1].rate = k;
     rider->mSlewed[1].target = 0.0f;
@@ -6815,7 +6816,7 @@ void cHandplantControl::init(float enterSec, tIntersectInfo* intersectInfo, int 
     int on = 1;
     EnterSec = enterSec;
     HandplantType = flag ? on : 0;
-    IsMissedHandplant = Vec4Length((*(&mVelocity))) > 2222.2222f;
+    IsMissedHandplant = Vec4Length((*(&mVelocity))) > kph2cps(80.0f);
     bool surfaceFlag = false;
     tSplineRecord* hitSpline = intersectInfo->Spline;
     if (hitSpline != 0)
@@ -6894,10 +6895,10 @@ void cHandplantControl::update(tHandplantCmd* in)
         return;
     }
     if (st == kHM_Balance) {
-        float dt = rider->mTimeScale * 0.01666666753590107f;
+        float dt = rider->mTimeScale * (1.0f / 60.0f);
         EnterSec += dt;
         if (in->Handplant && __builtin_fabsf(rider->mSlewed[8].cur) < 1.0f) {
-            float desBal = in->HandplantBalance * 0.032258063554763794f;
+            float desBal = in->HandplantBalance * (1.0f / 31.0f);
             if (rider->IsRidingFakie != 0) desBal = -desBal;
             if (HandplantType == kHT_TS) desBal = -desBal;
             rider->mSlewed[7].target = desBal;
@@ -6918,12 +6919,12 @@ void cHandplantControl::update(tHandplantCmd* in)
                 desTilt = -1.0f;
             } else if (np > 0.0f) {
                 desTilt = 1.0f;
-            } else if (EnterSec > 0.5013384222984314f || mSlewed[8].cur != 0.0f) {
+            } else if (EnterSec > 0.5013384f || mSlewed[8].cur != 0.0f) {
                 desTilt = 1.0f;
                 if (mSlewed[8].cur < 0.0f) desTilt = -1.0f;
             }
             rider = this;
-            float weight = MinOf(EnterSec * 0.19999131560325623f, 1.0f);
+            float weight = MinOf(EnterSec * 0.19999132f, 1.0f);
             float invWeight = 1.0f - weight;
             float absTilt = AbsF(rider->mSlewed[8].cur);
             rider->mSlewed[8].target = desTilt;
@@ -6934,7 +6935,7 @@ void cHandplantControl::update(tHandplantCmd* in)
         }
         if (IsRailSpline != 0 && __builtin_fabsf(mSlewed[8].cur) < 0.25f) {
             HandplantMode = kHM_ExitBalanceCenter;
-        } else if (mSlewed[8].cur < -0.05000000074505806f) {
+        } else if (mSlewed[8].cur < -0.05f) {
             HandplantMode = kHM_ExitBalanceThrough;
         } else {
             HandplantMode = kHM_ExitBalanceReflect;
@@ -7010,7 +7011,7 @@ void cHandplantControl::loseFocus()
     cRider* rider = this;
     rider->HandplantMode = 0;
     cRider* rider2 = this;
-    rider2->mSlewed[7].rate = 0.05000000447034836f;
+    rider2->mSlewed[7].rate = 0.050000004f;
     rider2->mSlewed[7].target = 0.0f;
 }
 #endif
@@ -7085,7 +7086,7 @@ void cHandplantControl::playHandplantAnim(int mode, int type)
                                                   rider->mRotation);
         mRotation = newRotation;
         updateOrientationImplicit();
-        cRiderAnimBase_changeHeadingOffset(mRiderAnim, 3.1415927410125732f);
+        cRiderAnimBase_changeHeadingOffset(mRiderAnim, 3.1415927f);
     }
     cRiderAnimBase_play(mRiderAnim, kHandplantAnim[mode][type].TypeAnim, 0, -1.0f);
 }
@@ -7145,7 +7146,7 @@ extern "C" void cSpinControl_initDesSpin(cSpinControl* self, float a, float b);
  */
 void cSpinControl::gainFocus()
 {
-    float lo = 4.499661445617676f;
+    float lo = 4.4996614f;
     CurrentGrab = -1;
     GrabState = 0;
     CurFlip = 0.0f;
@@ -7165,7 +7166,7 @@ void cSpinControl::gainFocus()
     mSpinRate = 0.0f;
     mFlipRate = 0.0f;
     DesSpinInputSec = 0.0f;
-    FlipSpinInputAng = 1.0000000150474662e+30f;
+    FlipSpinInputAng = 1.0e30f;
     cRider* rider = this;
     DesFlipInputSec = 0.0f;
     NullFlipSpinInputSec = 0.0f;
@@ -7182,14 +7183,14 @@ void cSpinControl::gainFocus()
             power = absFlip;
         if (x != 0.0f)
         {
-            float angVel = MaxOf(power * 7.00038480758667f, lo);
+            float angVel = MaxOf(power * 7.000385f, lo);
             MaxSpinAngVel = angVel;
             rider->mSpinRate = angVel;
         }
         rider = this;
         if (rider->mSlewed[16].cur != 0.0f)
         {
-            float angVel = MaxOf(power * 7.00038480758667f, lo) * 0.6666666865348816f;
+            float angVel = MaxOf(power * 7.000385f, lo) * (2.0f / 3.0f);
             MaxFlipAngVel = angVel;
             rider->mFlipRate = angVel;
         }
@@ -7199,8 +7200,8 @@ void cSpinControl::gainFocus()
         float spinAttrib = cBEStatInterface_getSpinAttrib(cBE_getInterface_Fv(cBE_getBE(), 3), mAIIndex,
                 mStatsIndex);
         cRider* rider3 = this;
-        float animRate = (spinAttrib * 0.5002591609954834f + 1.0f) * MaxOf(rider3->mFlipRate, rider3->mSpinRate) *
-                         0.14284929633140564f;
+        float animRate = (spinAttrib * 0.50025916f + 1.0f) * MaxOf(rider3->mFlipRate, rider3->mSpinRate) *
+                         0.1428493f;
         cRiderAnimBase_getCurrentAnimSequence(rider3->mRiderAnim, 2)->TimeScale = animRate;
         AirAdjState = 1;
     }
@@ -7254,14 +7255,14 @@ static inline float aiAtan2_133308(float y, float x)
     if (x == 0.0f)
     {
         if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707963705062866f;
-        return -1.5707963705062866f;
+        if (y >= 0.0f) return 1.5707964f;
+        return -1.5707964f;
     }
     float r = func_0031C228(y / x);
     if (x < 0.0f)
     {
-        if (y > 0.0f) r += 3.1415927410125732f;
-        else r -= 3.1415927410125732f;
+        if (y > 0.0f) r += 3.1415927f;
+        else r -= 3.1415927f;
     }
     return r;
 }
@@ -7295,7 +7296,7 @@ static inline float aiApproach_133308(float cur, float target, float step)
 // Fraction of the full turn rate to use: ramps down over the last tenth of the way to the target speed.
 static inline float aiTurnScale_133308(float dist, float max)
 {
-    return aiClamp_133308(dist * 10.0f / max, 0.10000000149011612f, 1.0f);
+    return aiClamp_133308(dist * 10.0f / max, 0.1f, 1.0f);
 }
 
 static inline bool aiIsGrinding_133308(cRider* rider)
@@ -7306,8 +7307,8 @@ static inline bool aiIsGrinding_133308(cRider* rider)
 
 static inline float aiSpeed_133308(float dist, float base)
 {
-    float t = dist * 0.15915492177009583f;
-    float s = t * 4.999992370605469f + (1.0f - t) * 7.500268936157227f;
+    float t = dist * 0.15915492f;
+    float s = t * 4.9999924f + (1.0f - t) * 7.500269f;
     return MaxOf(s, base);
 }
 
@@ -7323,13 +7324,13 @@ static inline float aiSign_133308(float a, float b)
 
 static inline int aiDir8_133308(float ang, int back, int r3, int r2, int r1, int l3, int l2, int l1, int fwd)
 {
-    if (AbsF(ang) > 2.7488937377929688f) return back;
-    if (ang > 1.9634956121444702f) return r3;
-    if (ang > 1.1780973672866821f) return r2;
-    if (ang > 0.39269912242889404f) return r1;
-    if (ang < -1.9634956121444702f) return l3;
-    if (ang < -1.1780973672866821f) return l2;
-    if (ang < -0.39269912242889404f) return l1;
+    if (AbsF(ang) > deg2rad(157.5f)) return back;
+    if (ang > deg2rad(112.5f)) return r3;
+    if (ang > deg2rad(67.5f)) return r2;
+    if (ang > deg2rad(22.5f)) return r1;
+    if (ang < -deg2rad(112.5f)) return l3;
+    if (ang < -deg2rad(67.5f)) return l2;
+    if (ang < -deg2rad(22.5f)) return l1;
     return fwd;
 }
 
@@ -7337,7 +7338,7 @@ static inline void aiSetFalloff_133308(float& rate, float r, float sp)
 {
     float v;
     if (r <= 1.0f)
-        v = sp * (r * 0.800000011920929f + (1.0f - 0.800000011920929f));
+        v = sp * (r * 0.8f + (1.0f - 0.8f));
     else
         v = sp;
     rate = v;
@@ -7365,17 +7366,17 @@ void cSpinControl::update(tSpinCmd* input)
     if (cRider_checkForReset_3308(static_cast<cRider*>(this), (*(int*)input >> 12) & 1, 0))
         return;
     if ((input->Handplant) && SpinState == cSpinControl::kSS_None &&
-        cRider_checkHandplantCollisions(static_cast<cRider*>(this), input->AirAdjRotFB * 0.032258063554763794f > 0.5f))
+        cRider_checkHandplantCollisions(static_cast<cRider*>(this), input->AirAdjRotFB * (1.0f / 31.0f) > 0.5f))
         return;
     if (checkRailBoardCollisions())
         return;
 
-    float flip = input->FlipAdjust * 0.032258063554763794f;
-    float spin = input->SpinAdjust * 0.032258063554763794f;
+    float flip = input->FlipAdjust * (1.0f / 31.0f);
+    float spin = input->SpinAdjust * (1.0f / 31.0f);
     int trick = input->GrabID;
     PC_HOOK(grab_id, static_cast<cRider*>(this), &trick);  // PC: a grab past kGrabDB is none (pc/net/race.cpp)
-    float flipAdj = input->AirAdjRotFB * 0.032258063554763794f;
-    float spinAdj = input->AirAdjRotLR * 0.032258063554763794f;
+    float flipAdj = input->AirAdjRotFB * (1.0f / 31.0f);
+    float spinAdj = input->AirAdjRotLR * (1.0f / 31.0f);
 
     if (AirAdjState == cSpinControl::kAS_AirAdj)
     {
@@ -7398,7 +7399,7 @@ void cSpinControl::update(tSpinCmd* input)
     }
     if (AirAdjState == cSpinControl::kAS_Spin || AirAdjState == cSpinControl::kAS_LateSpin)
     {
-        if (spinAdj == 0.0f && flipAdj == 0.0f && NullFlipSpinInputSec > 0.30000001192092896f)
+        if (spinAdj == 0.0f && flipAdj == 0.0f && NullFlipSpinInputSec > 0.3f)
             AirAdjState = cSpinControl::kAS_AirAdj;
         if (spin == 0.0f)
             spin = spinAdj;
@@ -7450,14 +7451,14 @@ void cSpinControl::update(tSpinCmd* input)
         if (mRiderAnim->getCurrentAnimID(2) != kAID_ChangeFakieAir && !checkChangeFakieAir() &&
             (spin != 0.0f || flip != 0.0f))
         {
-            snapAxisIncrement(&flip, &spin, 0.7853982448577881f, 0.0f);
+            snapAxisIncrement(&flip, &spin, deg2rad(45.0f), 0.0f);
             initDesSpin(flip, spin);
             TotalSpinAng = 0.0f;
             TotalFlipAng = 0.0f;
-            MaxSpinAngVel = 4.499661445617676f;
-            mSpinRate = 4.499661445617676f;
-            MaxFlipAngVel = 2.99977445602417f;
-            mFlipRate = 2.99977445602417f;
+            MaxSpinAngVel = 4.4996614f;
+            mSpinRate = 4.4996614f;
+            MaxFlipAngVel = 2.9997745f;
+            mFlipRate = 2.9997745f;
             SpinState = cSpinControl::kSS_Into;
             cRider_flagEventBoostPowerUp(static_cast<cRider*>(this), 1,
                           cRiderMetrix_evLateSpin(mMetrix,
@@ -7474,8 +7475,8 @@ void cSpinControl::update(tSpinCmd* input)
             if (CurSpin == 0.0f && CurFlip == 0.0f)
                 SpinState = cSpinControl::kSS_None;
         }
-        else if (AbsF(CurSpin - DesSpin) < aiTurnLimit_133308(3.1415929794311523f) &&
-                 AbsF(CurFlip - DesFlip) < aiTurnLimit_133308(6.283185958862305f))
+        else if (AbsF(CurSpin - DesSpin) < aiTurnLimit_133308(deg2rad(180.0f)) &&
+                 AbsF(CurFlip - DesFlip) < aiTurnLimit_133308(deg2rad(360.0f)))
         {
             SpinState = cSpinControl::kSS_Cycle;
         }
@@ -7489,25 +7490,25 @@ void cSpinControl::update(tSpinCmd* input)
     {
         if (spin == 0.0f && flip == 0.0f)
         {
-            NullFlipSpinInputSec += 0.01666666753590107f;
+            NullFlipSpinInputSec += 1.0f / 60.0f;
             float ds = DesSpin;
-            if (AbsF(ds - CurSpin) > 3.1415929794311523f)
+            if (AbsF(ds - CurSpin) > deg2rad(180.0f))
             {
                 if (ds < 0.0f)
-                    ds += 3.1415929794311523f;
+                    ds += deg2rad(180.0f);
                 else
-                    ds -= 3.1415929794311523f;
+                    ds -= deg2rad(180.0f);
             }
             float df = DesFlip;
-            if (AbsF(df - CurFlip) > 6.283185958862305f)
+            if (AbsF(df - CurFlip) > deg2rad(360.0f))
             {
                 if (df < 0.0f)
-                    df += 6.283185958862305f;
+                    df += deg2rad(360.0f);
                 else
-                    df -= 6.283185958862305f;
+                    df -= deg2rad(360.0f);
             }
             float tol = 0.0f;
-            if (NullFlipSpinInputSec > 0.30000001192092896f)
+            if (NullFlipSpinInputSec > 0.3f)
             {
                 DesSpin = ds;
                 DesFlip = df;
@@ -7522,30 +7523,30 @@ void cSpinControl::update(tSpinCmd* input)
             if (spin == 0.0f)
                 DesSpinInputSec = 0.0f;
             else
-                DesSpinInputSec += 0.01666666753590107f;
+                DesSpinInputSec += 1.0f / 60.0f;
             if (flip == 0.0f)
                 DesFlipInputSec = 0.0f;
             else
-                DesFlipInputSec += 0.01666666753590107f;
+                DesFlipInputSec += 1.0f / 60.0f;
 
             {
                 float& des = DesSpin;
                 if (AbsF(CurSpin - des) <= kSpinOutOfAng)
                 {
-                    float th = (des == 0.0f) ? 0.20000000298023224f : 0.0f;
+                    float th = (des == 0.0f) ? 0.2f : 0.0f;
                     if (DesSpinInputSec > th)
                     {
                         float n;
                         if (des == 0.0f)
                         {
                             IsPartialLateSpin = 1;
-                            n = (spin < 0.0f) ? -3.1415929794311523f : 3.1415929794311523f;
+                            n = (spin < 0.0f) ? -deg2rad(180.0f) : deg2rad(180.0f);
                         }
                         else
-                            n = (des < 0.0f) ? des - 3.1415929794311523f : des + 3.1415929794311523f;
+                            n = (des < 0.0f) ? des - deg2rad(180.0f) : des + deg2rad(180.0f);
                         des = n;
                         if (AbsF(DesSpin) > kSpinNoDecayThresh)
-                            MaxSpinAngVel = MaxOf(MaxSpinAngVel * 0.7999517321586609f, 2.9995594024658203f);
+                            MaxSpinAngVel = MaxOf(MaxSpinAngVel * 0.79995173f, 2.9995594f);
                     }
                 }
             }
@@ -7553,20 +7554,20 @@ void cSpinControl::update(tSpinCmd* input)
                 float& des = DesFlip;
                 if (AbsF(CurFlip - des) <= kSpinOutOfAng)
                 {
-                    float th = (des == 0.0f) ? 0.20000000298023224f : 0.0f;
+                    float th = (des == 0.0f) ? 0.2f : 0.0f;
                     if (DesFlipInputSec > th)
                     {
                         float n;
                         if (des == 0.0f)
                         {
                             IsPartialLateSpin = 1;
-                            n = (flip < 0.0f) ? -6.283185958862305f : 6.283185958862305f;
+                            n = (flip < 0.0f) ? -deg2rad(360.0f) : deg2rad(360.0f);
                         }
                         else
-                            n = (des < 0.0f) ? des - 6.283185958862305f : des + 6.283185958862305f;
+                            n = (des < 0.0f) ? des - deg2rad(360.0f) : des + deg2rad(360.0f);
                         des = n;
                         if (AbsF(DesFlip) > kFlipNoDecayThresh)
-                            MaxFlipAngVel = MaxOf(MaxFlipAngVel * 0.6399227976799011f, 2.9995594024658203f);
+                            MaxFlipAngVel = MaxOf(MaxFlipAngVel * 0.6399228f, 2.9995594f);
                     }
                 }
             }
@@ -7601,11 +7602,11 @@ void cSpinControl::update(tSpinCmd* input)
 
     float invSpinAttribScale = 1.0f / (cBEStatInterface_getSpinAttrib(cBE_getInterface_Fv(cBE_getBE(), 3),
             mAIIndex,
-                                     mStatsIndex) * 0.349495530128479f + 1.0f);
+                                     mStatsIndex) * 0.34949553f + 1.0f);
     float spinAttribScale = cBEStatInterface_getSpinAttrib(cBE_getInterface_Fv(cBE_getBE(), 3), mAIIndex,
-                             mStatsIndex) * 0.5002591609954834f + 1.0f;
+                             mStatsIndex) * 0.50025916f + 1.0f;
     if (flip == 0.0f && spin == 0.0f)
-        FlipSpinInputAng = 1.0000000150474662e+30f;
+        FlipSpinInputAng = 1.0e30f;
     else
         FlipSpinInputAng = aiAtan2_133308(flip, spin);
 
@@ -7615,7 +7616,7 @@ void cSpinControl::update(tSpinCmd* input)
     }
     else if (spin * DesSpin < 0.0f)
     {
-        mSpinRate = MinOf(MaxSpinAngVel, invSpinAttribScale * 2.000131845474243f);
+        mSpinRate = MinOf(MaxSpinAngVel, invSpinAttribScale * 2.0001318f);
     }
     else
     {
@@ -7634,7 +7635,7 @@ void cSpinControl::update(tSpinCmd* input)
         }
         mSpinRate *= spinAttribScale;
         if (mPowerUpTrickTimer > 0.0f)
-            mSpinRate *= 1.9997502565383911f;
+            mSpinRate *= 1.9997503f;
     }
 
     if (DesFlip == CurFlip)
@@ -7643,7 +7644,7 @@ void cSpinControl::update(tSpinCmd* input)
     }
     else if (flip * DesFlip < 0.0f)
     {
-        mFlipRate = MinOf(MaxFlipAngVel, invSpinAttribScale * 2.000131845474243f);
+        mFlipRate = MinOf(MaxFlipAngVel, invSpinAttribScale * 2.0001318f);
     }
     else
     {
@@ -7662,12 +7663,12 @@ void cSpinControl::update(tSpinCmd* input)
         }
         mFlipRate *= spinAttribScale;
         if (mPowerUpTrickTimer > 0.0f)
-            mFlipRate *= 1.9997502565383911f;
+            mFlipRate *= 1.9997503f;
     }
 
-    if (AbsF(spinAdj) < 0.20000000298023224f)
+    if (AbsF(spinAdj) < 0.2f)
         spinAdj = 0.0f;
-    if (AbsF(flipAdj) < 0.20000000298023224f)
+    if (AbsF(flipAdj) < 0.2f)
         flipAdj = 0.0f;
 
     float spin0 = CurSpin;
@@ -7678,7 +7679,7 @@ void cSpinControl::update(tSpinCmd* input)
         float vel = AirAdjSpin;
         AirAdjSpin = aiApproach_133308(vel, tgt, (AbsF(spinAdj) * 0.5f + 0.5f) *
                                                     (aiTurnScale_133308(AbsF(tgt - vel), kMaxAdjSpinAng) *
-                                                     0.04999711737036705f));
+                                                     0.049997117f));
         float cs = CurSpin;
         float ds = DesSpin;
         if (cs < ds)
@@ -7686,7 +7687,7 @@ void cSpinControl::update(tSpinCmd* input)
         else if (ds < cs)
             CurSpin = MaxOf(ds, cs + AirAdjSpin - vel);
         float old = CurSpin;
-        float n = aiApproach_133308(old, DesSpin, mSpinRate * 0.01666666753590107f);
+        float n = aiApproach_133308(old, DesSpin, mSpinRate * (1.0f / 60.0f));
         CurSpin = n;
         TrickSpin += n - old;
     }
@@ -7697,7 +7698,7 @@ void cSpinControl::update(tSpinCmd* input)
         float vel = AirAdjFlip;
         AirAdjFlip = aiApproach_133308(vel, tgt, (AbsF(flipAdj) * 0.5f + 0.5f) *
                                                     (aiTurnScale_133308(AbsF(tgt - vel), kMaxAdjFlipAng) *
-                                                     0.05000609531998634f));
+                                                     0.050006095f));
         float cf = CurFlip;
         float df = DesFlip;
         if (cf < df)
@@ -7705,7 +7706,7 @@ void cSpinControl::update(tSpinCmd* input)
         else if (df < cf)
             CurFlip = MaxOf(df, cf + AirAdjFlip - vel);
         float old = CurFlip;
-        float n = aiApproach_133308(old, DesFlip, mFlipRate * 0.01666666753590107f);
+        float n = aiApproach_133308(old, DesFlip, mFlipRate * (1.0f / 60.0f));
         CurFlip = n;
         TrickFlip += n - old;
     }
@@ -7720,8 +7721,8 @@ void cSpinControl::update(tSpinCmd* input)
 
     int cur = mRiderAnim->getCurrentAnimID(2);
     int anim = cur;
-    aiSetChannel_133308(this, 14, 0.1666666716337204f, AirAdjSpin * (1.0f / kMaxAdjSpinAng));
-    aiSetChannel_133308(this, 13, 0.1666666716337204f, AirAdjFlip * (1.0f / kMaxAdjFlipAng));
+    aiSetChannel_133308(this, 14, 1.0f / 6.0f, AirAdjSpin * (1.0f / kMaxAdjSpinAng));
+    aiSetChannel_133308(this, 13, 1.0f / 6.0f, AirAdjFlip * (1.0f / kMaxAdjFlipAng));
 
     if (!busy && cur != kAID_ChangeFakieAir)
     {
@@ -7750,8 +7751,8 @@ void cSpinControl::update(tSpinCmd* input)
                     mAIIndex,
                                     mStatsIndex);
             cRider* rd = this;
-            float t = (spinAttrib * 0.5002591609954834f + 1.0f) * MaxOf(rd->mFlipRate, rd->mSpinRate) *
-                      0.14284929633140564f;
+            float t = (spinAttrib * 0.50025916f + 1.0f) * MaxOf(rd->mFlipRate, rd->mSpinRate) *
+                      0.1428493f;
             rd->mRiderAnim->FrameRateFactor = t;
         }
         else if (SpinState == cSpinControl::kSS_Into && DesSpin == 0.0f && DesFlip == 0.0f)
@@ -7833,11 +7834,11 @@ void cSpinControl::update(tSpinCmd* input)
             if (t < tF)
                 t = tF;
             if (mPowerUpTrickTimer > 0.0f)
-                t *= 0.5000624656677246f;
+                t *= 0.50006247f;
             t *= 1.0f / (cBEStatInterface_getSpinAttrib(cBE_getInterface_Fv(cBE_getBE(), 3), mAIIndex,
-                                      mStatsIndex) * 0.5002591609954834f + 1.0f);
+                                      mStatsIndex) * 0.50025916f + 1.0f);
             float rate = 2.0f;
-            if (t > 0.0010000000474974513f)
+            if (t > 0.001f)
                 rate = len / t;
             mRiderAnim->FrameRateFactor = MinOf(rate, 2.0f);
         }
@@ -7850,7 +7851,7 @@ void cSpinControl::update(tSpinCmd* input)
                 if (anim == kAID_AirCycle && len >= dur)
                 {
                     float ratio = 1.0f;
-                    if (dur > 0.0010000000474974513f)
+                    if (dur > 0.001f)
                         ratio = len / dur;
                     anim = kAID_OutOfAir;
                     mRiderAnim->FrameRateFactor = MinOf(ratio, 2.0f);
@@ -7886,7 +7887,7 @@ extern "C" void cSpinControl_applyFlipSpinAngle(void* self, void* pos);
  */
 void cSpinControl::loseFocus()
 {
-    cRiderAnimBase_blendOutAll(mRiderAnim, 1, 0.33000001311302185f);
+    cRiderAnimBase_blendOutAll(mRiderAnim, 1, 0.33f);
     cRider* rider = this;
     rider->mSlewed[15].target = 0.0f;
     rider->mSlewed[15].cur = 0.0f;
@@ -7896,22 +7897,22 @@ void cSpinControl::loseFocus()
     rider2->mSlewed[16].cur = 0.0f;
     rider2->mSlewed[16].rate = 0.0f;
     cRider* rider3 = this;
-    rider3->mSlewed[13].rate = 0.01666666753590107f;
+    rider3->mSlewed[13].rate = 1.0f / 60.0f;
     rider3->mSlewed[13].target = 0.0f;
     cRider* rider4 = this;
-    rider4->mSlewed[14].rate = 0.01666666753590107f;
+    rider4->mSlewed[14].rate = 1.0f / 60.0f;
     rider4->mSlewed[14].target = 0.0f;
     cSpinControl_applyFlipSpinAngle(this, &mPosition);
     updateOrientationImplicit();
-    mSpinRate *= 0.7500380277633667f;
+    mSpinRate *= 0.750038f;
     cRider* rider5 = this;
     float spinRate = rider5->mSpinRate;
-    if (spinRate > 4.7123894691467285f)
-        rider5->mSpinRate = 7.853982448577881f;
-    else if (spinRate > 3.1415929794311523f)
-        rider5->mSpinRate = 4.7123894691467285f;
+    if (spinRate > deg2rad(270.0f))
+        rider5->mSpinRate = deg2rad(450.0f);
+    else if (spinRate > deg2rad(180.0f))
+        rider5->mSpinRate = deg2rad(270.0f);
     else if (spinRate > 0.0f)
-        rider5->mSpinRate = 1.5707964897155762f;
+        rider5->mSpinRate = deg2rad(90.0f);
     else
         rider5->mSpinRate = 0.0f;
     mFlipRate = 0.0f;
@@ -8279,7 +8280,7 @@ extern "C" void cSpinControl_applyFlipSpinAngle_x(void* vself, sXf* xf)
     }
     float cur = self->calcFlipAxisWeight();
     float old = self->FlipAxisWeight;
-    float delta = __builtin_fabsf(old - cur) * 0.03333333507180214f;
+    float delta = __builtin_fabsf(old - cur) * (1.0f / 30.0f);
     float nv;
     if (cur + delta < old)
         nv = old - delta;
@@ -8311,14 +8312,14 @@ static inline float aiAtan2_135180(float y, float x)
     if (x == 0.0f)
     {
         if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707963705062866f;
-        return -1.5707963705062866f;
+        if (y >= 0.0f) return 1.5707964f;
+        return -1.5707964f;
     }
     float r = func_0031C228(y / x);
     if (x < 0.0f)
     {
-        if (y > 0.0f) r += 3.1415927410125732f;
-        else r -= 3.1415927410125732f;
+        if (y > 0.0f) r += 3.1415927f;
+        else r -= 3.1415927f;
     }
     return r;
 }
@@ -8344,10 +8345,10 @@ float cSpinControl::calcFlipAxisWeight()
     float y = rider->mFlipRate;
     float ax = AbsF(x);
     float ay = AbsF(y);
-    float mag = SqrtF(x * x + y * y) * 0.14284929633140564f;
+    float mag = SqrtF(x * x + y * y) * 0.1428493f;
     float ang = aiAtan2_135180(ay, ax);
-    float magScale = aiClamp_135180(mag - 0.30000001192092896f, 0.0f, 0.699999988079071f);
-    return magScale * 1.4285714626312256f * (1.0f - AbsF(ang - 0.7853982448577881f) / 0.7853982448577881f);
+    float magScale = aiClamp_135180(mag - 0.3f, 0.0f, 0.7f);
+    return magScale * 1.4285715f * (1.0f - AbsF(ang - deg2rad(45.0f)) / deg2rad(45.0f));
 }
 #endif
 
@@ -8427,12 +8428,12 @@ bool cSpinControl::isGrabPlaying(int trick, int held)
             cRider* rider = this;
             flagEventBoostPowerUp(1, cRiderMetrix_evReleaseGrab(rider->mMetrix, cBEBAGTInterface_getGrabName(iface,
                 rider->mAIIndex, self->CurrentGrab)));
-            cRiderAnimBase_blendOutAll(self->mRiderAnim, 1, 0.33000001311302185f);
+            cRiderAnimBase_blendOutAll(self->mRiderAnim, 1, 0.33f);
             cRiderAnimBase_getCurrentAnimSequence(self->mRiderAnim, 2)->TimeScale = speed;
             self->GrabState = kGS_Over;
         } else if (held != 0) {
-            cRiderAnimBase_blendOutAll(self->mRiderAnim, 1, 0.10000000149011612f);
-            cRiderAnimBase_blendOutAll(self->mRiderAnim, 2, 0.10000000149011612f);
+            cRiderAnimBase_blendOutAll(self->mRiderAnim, 1, 0.1f);
+            cRiderAnimBase_blendOutAll(self->mRiderAnim, 2, 0.1f);
             if (self->mUberTimer == 0.0f || (self->mUberFlags & 1) == 0
                 || cBEBAGTInterface_getUberAnim(iface, self->mAIIndex, self->CurrentGrab, hi) == kAID_Invalid) {
                 cRider* rider = this;
@@ -8507,7 +8508,7 @@ bool cSpinControl::isGrabPlaying(int trick, int held)
                 flagEventBoostPowerUp(1, cRiderMetrix_evReleaseGrab(rider->mMetrix, cBEBAGTInterface_getUberName(iface,
                     rider->mAIIndex, self->CurrentGrab, hi)));
             }
-            cRiderAnimBase_blendOutAll(self->mRiderAnim, 1, 0.33000001311302185f);
+            cRiderAnimBase_blendOutAll(self->mRiderAnim, 1, 0.33f);
             cRiderAnimBase_getCurrentAnimSequence(self->mRiderAnim, 2)->TimeScale = speed;
             self->GrabState = kGS_Over;
         }
@@ -8519,7 +8520,7 @@ bool cSpinControl::isGrabPlaying(int trick, int held)
             if (anim == kANCAT_Uber && held != 0 && trick != kNoGrab
                 && cBEBAGTInterface_getUberAnim(iface, self->mAIIndex, trick, hi) != kAID_Invalid) {
                 self->CurrentGrab = trick;
-                cRiderAnimBase_blendOutAll(self->mRiderAnim, 1, 0.33000001311302185f);
+                cRiderAnimBase_blendOutAll(self->mRiderAnim, 1, 0.33f);
                 cRider* rider = this;
                 cRiderAnimBase_play_i(rider->mRiderAnim, cBEBAGTInterface_getUberAnim(iface, rider->mAIIndex, self->CurrentGrab, hi), 1, -1.0f);
                 cRiderAnimBase_getCurrentAnimSequence(self->mRiderAnim, 2)->TimeScale = speed;
@@ -8549,15 +8550,15 @@ INCLUDE_ASM("ai/ai", cSpinControl_initDesSpin);
 void cSpinControl::initDesSpin(float flip, float spin)
 {
     if (spin > 0.0f)
-        DesSpin = 3.1415929794311523f;
+        DesSpin = deg2rad(180.0f);
     else if (spin < 0.0f)
-        DesSpin = -3.1415929794311523f;
+        DesSpin = -deg2rad(180.0f);
     else
         DesSpin = 0.0f;
     if (flip > 0.0f)
-        DesFlip = 6.283185958862305f;
+        DesFlip = deg2rad(360.0f);
     else if (flip < 0.0f)
-        DesFlip = -6.283185958862305f;
+        DesFlip = -deg2rad(360.0f);
     else
         DesFlip = 0.0f;
     CurSpin += AirAdjSpin;
@@ -8577,7 +8578,7 @@ extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend
 
 static inline float aiWrap_135BE0(float x)
 {
-    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
 }
 
 /**
@@ -8594,7 +8595,7 @@ bool cSpinControl::checkChangeFakieAir()
     cSpinControl* spinCtl = (cSpinControl*)this;
     if (cRider_isChangeFakieAir(static_cast<cRider*>(this)) != 0)
     {
-    spinCtl->TrickSpin = aiWrap_135BE0(spinCtl->TrickSpin + 3.1415927410125732f);
+    spinCtl->TrickSpin = aiWrap_135BE0(spinCtl->TrickSpin + 3.1415927f);
     spinCtl->TrickFlip = -spinCtl->TrickFlip;
     spinCtl->AirAdjFlip = -spinCtl->AirAdjFlip;
     spinCtl->CurFlip = -spinCtl->CurFlip;
@@ -8625,19 +8626,19 @@ extern "C" float cBEStatInterface_getSpinAttrib(void* self, int rider, int value
  */
 void cSpinControl::predictSpinSec(float* cur, float* next)
 {
-    float pi = 3.1415929794311523f;
+    float pi = deg2rad(180.0f);
     float delSpin = AbsF(CurSpin - DesSpin);
     if (delSpin > pi) delSpin -= pi;
     *cur = delSpin / MaxSpinAngVel;
     *next = pi / MaxSpinAngVel;
     if (mPowerUpTrickTimer > 0.0f)
     {
-        *next *= 0.5000624656677246f;
-        *cur *= 0.5000624656677246f;
+        *next *= 0.50006247f;
+        *cur *= 0.50006247f;
     }
     float airFactor = cBEStatInterface_getSpinAttrib(cBE_getInterface_Fv(cBE_getBE(), 3), mAIIndex,
             mStatsIndex);
-    float invAirFactor = 1.0f / (airFactor * 0.5002591609954834f + 1.0f);
+    float invAirFactor = 1.0f / (airFactor * 0.50025916f + 1.0f);
     *next *= invAirFactor;
     *cur *= invAirFactor;
 }
@@ -8662,19 +8663,19 @@ extern "C" float cBEStatInterface_getSpinAttrib(void* self, int rider, int value
  */
 void cSpinControl::predictFlipSec(float* cur, float* next)
 {
-    float twopi = 6.283185958862305f;
+    float twopi = deg2rad(360.0f);
     float delFlip = AbsF(CurFlip - DesFlip);
     if (delFlip > twopi) delFlip -= twopi;
     *cur = delFlip / MaxFlipAngVel;
     *next = twopi / MaxFlipAngVel;
     if (mPowerUpTrickTimer > 0.0f)
     {
-        *next *= 0.5000624656677246f;
-        *cur *= 0.5000624656677246f;
+        *next *= 0.50006247f;
+        *cur *= 0.50006247f;
     }
     float airFactor = cBEStatInterface_getSpinAttrib(cBE_getInterface_Fv(cBE_getBE(), 3), mAIIndex,
             mStatsIndex);
-    float invAirFactor = 1.0f / (airFactor * 0.5002591609954834f + 1.0f);
+    float invAirFactor = 1.0f / (airFactor * 0.50025916f + 1.0f);
     *next *= invAirFactor;
     *cur *= invAirFactor;
 }
@@ -8785,7 +8786,7 @@ INCLUDE_ASM("ai/ai", cSpinControl_getFlipSpinInputAng);
  */
 float cSpinControl::getFlipSpinInputAng(int* out)
 {
-    int isNull = FlipSpinInputAng == 1.0000000150474662e+30f;
+    int isNull = FlipSpinInputAng == 1.0e30f;
     *out = isNull;
     if (isNull)
         return 0.0f;
@@ -8805,7 +8806,7 @@ INCLUDE_ASM("ai/ai", cSpinControl_getInvertScale);
  */
 float cSpinControl::getInvertScale()
 {
-    float scale = __builtin_fabsf(aiWrap_135BE0(CurFlip)) * 0.31830987334251404f - 0.5f;
+    float scale = __builtin_fabsf(aiWrap_135BE0(CurFlip)) * 0.31830987f - 0.5f;
     scale = MaxOf(scale, 0.0f);
     return scale * 2.0f;
 }
@@ -8824,12 +8825,12 @@ INCLUDE_ASM("ai/ai", cSpinControl_getOffAxisScale);
  */
 float cSpinControl::getOffAxisScale()
 {
-    float scale = __builtin_fabsf(aiWrap_135BE0(CurSpin)) * 0.6366197466850281f;
+    float scale = __builtin_fabsf(aiWrap_135BE0(CurSpin)) * 0.63661975f;
     if (scale > 1.0f)
         scale = 2.0f - scale;
     scale = scale - 0.25f;
     scale = MaxOf(scale, 0.0f);
-    return scale * 1.3333333730697632f;
+    return scale * 1.3333334f;
 }
 #endif
 
@@ -8888,7 +8889,7 @@ void cUberGrindControl::gainFocus()
     if (railStyle == kRSM_BS) {
         cRiderAnim* anim = rider->mRiderAnim;
         anim->OrientationOffset.P = t4vect_Origin;
-        anim->OrientationOffset.Q = AxisAngle_12FEC8(t4vect_ZAxis, 1.5707963705062866f);
+        anim->OrientationOffset.Q = AxisAngle_12FEC8(t4vect_ZAxis, 1.5707964f);
         cRiderAnimBase_play(mRiderAnim, grind->BSIntoAnim, 0, -1.0f);
     } else if (railStyle == kRSM_FS) {
         cRiderAnimBase_play(rider->mRiderAnim, grind->FSIntoAnim, 0, -1.0f);
@@ -8897,15 +8898,15 @@ void cUberGrindControl::gainFocus()
         mRiderAnim->IsFlipped = 0;
         cRiderAnim* anim = mRiderAnim;
         anim->OrientationOffset.P = t4vect_Origin;
-        anim->OrientationOffset.Q = AxisAngle_12FEC8(t4vect_ZAxis, 1.5707963705062866f);
+        anim->OrientationOffset.Q = AxisAngle_12FEC8(t4vect_ZAxis, 1.5707964f);
         cRiderAnimBase_play(mRiderAnim, grind->FakieIntoAnim, 0, -1.0f);
     } else {
         cRiderAnim* anim = rider->mRiderAnim;
         anim->OrientationOffset.P = t4vect_Origin;
-        anim->OrientationOffset.Q = AxisAngle_12FEC8(t4vect_ZAxis, 1.5707963705062866f);
+        anim->OrientationOffset.Q = AxisAngle_12FEC8(t4vect_ZAxis, 1.5707964f);
         cRiderAnimBase_play(mRiderAnim, grind->RegIntoAnim, 0, -1.0f);
     }
-    float k = 0.33000001311302185f;
+    float k = 0.33f;
     cRider_flagEventBoostPowerUp(static_cast<cRider*>(this), 1, mMetrix->evUberGrindStart(grind->GrindName,
             RailslideMode));
     RailslideMode = kRSM_FS;
@@ -8962,13 +8963,13 @@ void cUberGrindControl::update(tUberGrindCmd* in)
     int w = *(int*)in;
     float floatZero = 0.0f;
     setupBoostWarp((w >> 14) & 1, (w >> 13) & 1);
-    cRider_setupRailBalance((char*)static_cast<cRider*>(this), in->RailBalance * 0.032258063554763794f);
+    cRider_setupRailBalance((char*)static_cast<cRider*>(this), in->RailBalance * (1.0f / 31.0f));
     setupCrouchBrake(floatZero, floatZero);
     if (GrindState == kGS_Locked)
     {
         cRider* rider0 = this;
         rider0->mSlewed[6].target = floatZero;
-        rider0->mSlewed[6].rate = 0.05833333730697632f;
+        rider0->mSlewed[6].rate = 0.058333337f;
         if (cRiderAnimBase_isCurrentAnimEndFlag(mRiderAnim, 2))
         {
             cRiderAnimBase_play_i136508(mRiderAnim, tbl->CycleAnim, 0, -1.0f);
@@ -8991,17 +8992,17 @@ void cUberGrindControl::update(tUberGrindCmd* in)
             {
                 cRider* rider = this;
                 rider->mSlewed[6].target = 0.0f;
-                rider->mSlewed[6].rate = 0.05833333730697632f;
+                rider->mSlewed[6].rate = 0.058333337f;
             }
             else
             {
                 cRider* rider = this;
                 rider->mSlewed[6].target = rider->mRiderHandler->RailOffCenter;
-                rider->mSlewed[6].rate = 0.05833333730697632f;
+                rider->mSlewed[6].rate = 0.058333337f;
             }
             int cur = mRiderAnim->getCurrentAnimID(2);
             int desAnim;
-            if (AbsF(mSlewed[6].cur) < 0.10000000149011612f)
+            if (AbsF(mSlewed[6].cur) < 0.1f)
                 desAnim = tbl->CycleAnim;
             else
                 desAnim = tbl->BalanceAnim;
@@ -9013,7 +9014,7 @@ void cUberGrindControl::update(tUberGrindCmd* in)
     {
         cRider* rider2 = this;
         rider2->mSlewed[6].target = 0.0f;
-        rider2->mSlewed[6].rate = 0.05833333730697632f;
+        rider2->mSlewed[6].rate = 0.058333337f;
         if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_UberGrind &&
             !cRiderAnimBase_isCurrentAnimEndFlag(mRiderAnim, 2) &&
             !tEventFlags_isSet1(&cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 2)->Events, 0))

@@ -4373,7 +4373,7 @@ int SNDFX_setBusLevel(int busFlags, int busLevel) {
     SNDSYS_entercritical();
     if (selectsKind8) {
         struct sA8E8Pan panPair;
-        panPair.r = panPair.l = (float)busLevel * 0.007874016f;
+        panPair.r = panPair.l = (float)busLevel * (1.0f / 127.0f);
         f84E0_83Ab(id, 8, 0, &panPair);
     }
     for (i = 0; i < sndgs_83A0.f17E; i++) {
@@ -7454,8 +7454,8 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDI_sin);
 float SNDI_sin(float x) {
     float x2, x3, x5, x7, x9, x11, x13;
 
-    while (x > 6.28318548f) {
-        x -= 6.28318548f;
+    while (x > 6.2831855f) {
+        x -= 6.2831855f;
     }
     x2 = x * x;
     x3 = x2 * x;
@@ -7484,8 +7484,8 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDI_cos);
 float SNDI_cos(float x) {
     float x2, x4, x6, x8, x10, x12;
 
-    while (x > 6.28318548f) {
-        x -= 6.28318548f;
+    while (x > 6.2831855f) {
+        x -= 6.2831855f;
     }
     x2 = x * x;
     x4 = x2 * x2;
@@ -7771,14 +7771,14 @@ void DTSENC_encodeLfe(int lfeInput, signed char *out, signed char *out8) {
     if (max < 4.0f) {
         idx = D_0044DD38_D078[(int)max];
     } else {
-        n = (int)((float)*(int *)&max * 6.524646209982166e-07f) - 696;
+        n = (int)((float)*(int *)&max * 6.524646e-7f) - 696;
         idx = n + 1;
         if (max < (float)D_0044C760_D078[n]) {
             idx = n;
         }
     }
     *out = idx;
-    scale = 1.0f / (float)D_0044C760_D078[idx] * 28.571428298950195f;
+    scale = 1.0f / (float)D_0044C760_D078[idx] * 28.571428f;
     for (i = 0; i < 8; i++) {
         out8[i] = (int)(buf[i] * scale);
     }
@@ -7978,7 +7978,7 @@ void DTSENC_quantizeChannel40(int ch) {
         if (x < 4.0f) {
             idx = D_0044DD38_D5B8[(int)x];
         } else {
-            n = (int)((float)*(int *)&x * 6.5246462099821656e-07f) - 696;
+            n = (int)((float)*(int *)&x * 6.524646e-7f) - 696;
             idx = n + 1;
             if (x < (float)D_0044C760_D5B8[n]) {
                 idx = n;
@@ -8176,7 +8176,7 @@ void DTSENC_quantizeChannel51(int ch) {
         if (x < 4.0f) {
             idx = D_0044DD38_DE08[(int)x];
         } else {
-            n = (int)((float)*(int *)&x * 6.5246462099821656e-07f) - 696;
+            n = (int)((float)*(int *)&x * 6.524646e-7f) - 696;
             idx = n + 1;
             if (x < (float)D_0044C760_DE08[n]) {
                 idx = n;
@@ -8472,27 +8472,27 @@ int DTSENC_init(int mode, int rate, char *buf) {
     switch (mode) {
     case 1:
         for (; i < 14; i++) {
-            DTSENC_state_ED30->f0C[i] = 0.00195694715f;
+            DTSENC_state_ED30->f0C[i] = 1.0f / 511.0f;
             D_0044CA40_ED30[i] = D_0044C700_ED30[i] / 0.010999918f;
         }
         for (; i < 24; i++) {
-            DTSENC_state_ED30->f0C[i] = 0.00787401572f;
-            D_0044CA40_ED30[i] = D_0044C700_ED30[i] / 0.0350000858f;
+            DTSENC_state_ED30->f0C[i] = 1.0f / 127.0f;
+            D_0044CA40_ED30[i] = D_0044C700_ED30[i] / 0.035000086f;
         }
         break;
     case 2:
     default:
         for (; i < 5; i++) {
-            DTSENC_state_ED30->f0C[i] = 0.00195694715f;
+            DTSENC_state_ED30->f0C[i] = 1.0f / 511.0f;
             D_0044CA40_ED30[i] = D_0044C700_ED30[i] / 0.010999918f;
         }
         for (; i < 14; i++) {
-            DTSENC_state_ED30->f0C[i] = 0.00787401572f;
-            D_0044CA40_ED30[i] = D_0044C700_ED30[i] / 0.0350000858f;
+            DTSENC_state_ED30->f0C[i] = 1.0f / 127.0f;
+            D_0044CA40_ED30[i] = D_0044C700_ED30[i] / 0.035000086f;
         }
         for (; i < 24; i++) {
-            DTSENC_state_ED30->f0C[i] = 0.0666666701f;
-            D_0044CA40_ED30[i] = D_0044C700_ED30[i] / 0.190000057f;
+            DTSENC_state_ED30->f0C[i] = 1.0f / 15.0f;
+            D_0044CA40_ED30[i] = D_0044C700_ED30[i] / 0.19000006f;
         }
         break;
     }
@@ -11204,9 +11204,9 @@ void SNDDRV_setVu0MacFlags_impl(int flags)
             if (!(flags & 8))
                 laneValue = 1.0f;
         } else {
-            laneValue = 1.0000000031710769e-30f;
+            laneValue = 1.0e-30f;
             if (!(flags & 8))
-                laneValue = 1.0000000150474662e+30f;
+                laneValue = 1.0e30f;
         }
         lhs[i] = laneValue;
         if (flags & 0x80)
@@ -12676,12 +12676,12 @@ int SNDPLATFORM_init(void) {
         } while (SNDDRV_state_1B80.fCA4 == 0);
     }
     if (sndgs_1B80.f34 == -1.0f) {
-        sndgs_1B80.f1C4 = (sceGsGetGParam_1B80()->f2 == 2) ? 16.683349609375f : 20.0f;
+        sndgs_1B80.f1C4 = (sceGsGetGParam_1B80()->f2 == 2) ? 16.68335f : 20.0f;
         DisableIntc_1B80(2);
         SNDDRV_state_1B80.f1AA8 = AddIntcHandler_1B80(2, SNDDRV_vblankHandler_1B80, 0);
         EnableIntc_1B80(2);
     } else {
-        sndgs_1B80.f1C4 = 10.666666984558105f;
+        sndgs_1B80.f1C4 = 10.666667f;
         SNDDRV_state_1B80.f1AA8 = -1;
     }
     D_0050ACC8_1B80.f0 = 0x80303;
@@ -12996,7 +12996,7 @@ int SNDPLATFORM_setfxlevel(int id, int k) {
             }
         }
     } else if (ch->rendermode & 0x100) {
-        sendLevel = ch->finalvol * ch->fxsend[k] * 0.003875850699841976f;
+        sendLevel = ch->finalvol * ch->fxsend[k] * 0.0038758507f;
         for (i = 0; i < ch->numchan; i++) {
             ((struct V_27E0 *)SNDDRV_state_27E0.mask)->v[ch->voices[i] - sndgs.sso.set.voicesspu][k] = sendLevel;
         }
@@ -13083,7 +13083,7 @@ void SNDDRV_applyVolume(int id) {
         }
     } else if (ch->rendermode & 0x100) {
         outputCount = sndgs.sso.set.outputchannels + sndgs.sso.set.outputlfe;
-        sc = ch->finalvol * (float)ch->drylevel * 0.0078740157186985016f;
+        sc = ch->finalvol * (float)ch->drylevel * (1.0f / 127.0f);
         for (i = 0; i < ch->numchan; i++) {
             for (j = 0; j < outputCount; j++) {
                 SNDDRV_state_2A50.tbl->b[ch->voices[i] - sndgs.sso.set.voicesspu].c[j] = sc * SNDDRV_state_2A50.spk[ch->voices[i]].p[j] * 127.0f;
@@ -13091,7 +13091,7 @@ void SNDDRV_applyVolume(int id) {
         }
     } else {
         outputCount = sndgs.sso.set.outputchannels + sndgs.sso.set.outputlfe;
-        sc = ch->finalvol * (float)ch->drylevel * 0.0078740157186985016f;
+        sc = ch->finalvol * (float)ch->drylevel * (1.0f / 127.0f);
         for (i = 0; i < ch->numchan; i++) {
             for (j = 0; j < outputCount; j++) {
                 f8560_2A50(ch->voices[i] - (sndgs.sso.set.voicesspu + sndgs.sso.set.voicesiopcpu), j, sc * D_0050BB98_2A50[ch->voices[i]].p[j]);
@@ -22448,7 +22448,7 @@ void decodemut(UTALKSTATE_CODA *ctx) {
 
     for (i = 0; i < 4; i++) {
         pos = (i + 2) * 108 - getbits(ctx, 8);
-        pitchGain = (float)(unsigned int)getbits(ctx, 4) * 0.06666667014360428f;
+        pitchGain = (float)(unsigned int)getbits(ctx, 4) * (1.0f / 15.0f);
         fixedGain = ctx->stepval[getbits(ctx, 6)];
         if (ctx->mode == 0) {
             readsamples(ctx, voiced, &exc[5], 1);
@@ -24453,7 +24453,7 @@ void SFILTER_modifyECHO(ECHOSTATE* effect, int *params) {
     rate = params[1] >> 8;
     delayMs = params[2] >> 8;
     f_F958_F9D8(effect);
-    temp_f0 = (float) gain * 0.007874016f;
+    temp_f0 = (float) gain * (1.0f / 127.0f);
     effect->fblevels = temp_f0;
     effect->fbneglevels = -temp_f0;
     temp_2 = f_FB38_F9D8(rate, delayMs);

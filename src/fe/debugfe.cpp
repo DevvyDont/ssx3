@@ -1708,7 +1708,7 @@ struct sVec2_17F2D0 {
 
 static inline float wrap_17F2D0(float x)
 {
-    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
 }
 
 /**
@@ -1724,12 +1724,12 @@ void cHeartBeat::update()
     cHeartBeat* self = this;
     for (int i = 0; i < 2; i++) {
         sVec2_17F2D0 posStep(fSin((*(sVec2_17F2D0*)&self->Phase[0]).x), fSin((*(sVec2_17F2D0*)&self->Phase[0]).y));
-        posStep += 1.899999976158142f;
-        posStep *= 0.03200000151991844f;
+        posStep += 1.9f;
+        posStep *= 0.032f;
         {
             sVec2_17F2D0 phaseStep;
-            phaseStep.x = 0.004999999888241291f;
-            phaseStep.y = 0.008999999612569809f;
+            phaseStep.x = 0.005f;
+            phaseStep.y = 0.009f;
             (*(sVec2_17F2D0*)&self->Phase[0]).x += phaseStep.x;
             (*(sVec2_17F2D0*)&self->Phase[0]).y += phaseStep.y;
         }
@@ -1882,7 +1882,7 @@ void cDebugFE::load()
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
     ps2GraphicsMan->InitTextures(0);
     Font = new (str_DebugFont, 0, 0) cFont(str_data_fonts_debugfnt_sfn, 0);
-    t2Vector sc(1.600000023841858f, 1.600000023841858f);
+    t2Vector sc(1.6f, 1.6f);
     // cFont keeps its t2Vectors (BaseScale, Scale) as float[2]: the same two floats.
     Font->BaseScale = sc;
     Font->Scale = Font->BaseScale;

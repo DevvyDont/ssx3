@@ -74,6 +74,7 @@
 #include "fe/festateonlinemainmenu.h"
 #include "fe/festatenetssxworld.h"
 #include "placementnew.h"
+#include "units.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
@@ -6441,21 +6442,21 @@ extern cPadCache* PadCache;
 extern "C" void vibratePad(int idx, float x, float y)
 {
     signed char i = idx;
-    float adjusted = x * 0.9133333563804626f - 18.518518447875977f;
+    float adjusted = x * 0.91333336f - 18.518518f;
     float clamped = 0.0f;
     if (adjusted >= 0.0f) {
         clamped = adjusted;
     }
-    y = y * 0.9916666746139526f;
+    y = y * 0.9916667f;
     cPadDevice* gamepad = 0;
     if (PadCache != 0) {
         gamepad = PadCache->PadDevices[i];
     }
     if (gamepad->numActuators() == cPadDevice::kDualShockActuators) {
         gamepad->setActuator(
-            0, MaxOf(MaxOf((y - 0.5f) * 0.009999999776482582f, (clamped - 2.0f) / 972.2222290039062f), 0.0f));
+            0, MaxOf(MaxOf((y - 0.5f) * 0.01f, (clamped - 2.0f) / kph2cps(35.0f)), 0.0f));
         gamepad->setActuator(
-            1, MaxOf(MaxOf((y - 70.0f) * 0.0062500000931322575f, (clamped - 100.0f) / 5000.0f), 0.0f));
+            1, MaxOf(MaxOf((y - 70.0f) * 0.00625f, (clamped - 100.0f) / 5000.0f), 0.0f));
     }
 }
 #endif
@@ -8589,7 +8590,7 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(int)
                     done = 1;
                 } else if (track == 0 || track == 5) {
                     uiText->setAsciiString(
-                        formatMinutesSeconds(fptoui(cGameModeMan::uiFinalScores[idx] * 0.01666666753590107f)));
+                        formatMinutesSeconds(fptoui(cGameModeMan::uiFinalScores[idx] * (1.0f / 60.0f))));
                 } else {
                     unsigned int time = cGameModeMan::uiFinalScores[idx];
                     sprintf(text, str_pct_d_j, time);
@@ -9090,7 +9091,8 @@ void cOVState_RACE_FINISHOV::onCreateScreen()
     cUIState_hideObjSafe(this, str_thirdrun);
     cUIState_hideObjSafe(this, str_finalrun);
     cUIThing* screenWidget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_pointstotal));
-    cUIText_setAsciiString((cUIText*)screenWidget, formatMinutesSeconds(fptoui(cGameModeMan::uiFinalScores[pl] * 0.01666666753590107f)));
+    cUIText_setAsciiString((cUIText*)screenWidget,
+                           formatMinutesSeconds(fptoui(cGameModeMan::uiFinalScores[pl] * (1.0f / 60.0f))));
     int i;
     for (i = 1; i < 7; i++) {
         sprintf(buf, str_placepct_d, i);
@@ -9173,7 +9175,7 @@ void cOVState_RACE_FINISHOV::onUpdate()
         limit = 1.0f;
     }
     cOVState_onUpdate(this);
-    mElapsedTime += 0.01666666753590107f;
+    mElapsedTime += 1.0f / 60.0f;
     if (mCanContinue != 0 && mElapsedTime >= limit) {
         cUIStateStack_purgeNormalStates(&SSXApp->Game->UI->mStateStack);
         cGame_doNextState(SSXApp->Game);
@@ -9423,7 +9425,7 @@ void cOVState_BASSSP_QUAL_FINISHOV::onUpdate()
         limit = 1.0f;
     }
     cOVState_onUpdate(this);
-    mElapsedTime += 0.01666666753590107f;
+    mElapsedTime += 1.0f / 60.0f;
     if (mCanContinue != 0 && mElapsedTime >= limit) {
         cUIStateStack_purgeNormalStates(&SSXApp->Game->UI->mStateStack);
         cGame_doNextState(SSXApp->Game);
@@ -9595,12 +9597,12 @@ void cOVState_PEAKCHAL_RESULTS::onCreateScreen()
     if (trk >= 6 && trk <= 8) {
         targetLabel->setUnicodeStringByID(GetHashValue32(str_kT_OVRCMNTimeToBeatColon));
         resultLabel->setUnicodeStringByID(GetHashValue32(str_kT_OVRCMNYourTimeColon));
-        targetValue->setAsciiString(formatMinutesSeconds(fptoui(modeData->uiTimeLimit * 0.01666666753590107f)));
+        targetValue->setAsciiString(formatMinutesSeconds(fptoui(modeData->uiTimeLimit * (1.0f / 60.0f))));
         if (cGameModeMan::bDidNotFinish[0] != 0) {
             resultValue->setAsciiString(str_DNF);
         } else {
             resultValue->setAsciiString(
-                formatMinutesSeconds(fptoui(cGameModeMan::uiFinalScores[0] * 0.01666666753590107f)));
+                formatMinutesSeconds(fptoui(cGameModeMan::uiFinalScores[0] * (1.0f / 60.0f))));
         }
     } else {
         char buf[32];

@@ -1015,7 +1015,7 @@ void cAirStreamerFX::update()
         t4Vector bodyOff = *(t4Vector*)(*(char**)(*(char**)(riderPtr + 0x780) + 0x30) + (*(int*)(riderPtr + 0x89C) << 6) + 0x30);
         t4Vector boardOff = *(t4Vector*)(*(char**)(*(char**)(riderPtr + 0x780) + 0x30) + (*(int*)(riderPtr + 0x8A4) << 6) + 0x30);
         t4Vector boardDir = *(t4Vector*)(*(char**)(*(char**)(riderPtr + 0x780) + 0x34) + (*(int*)(riderPtr + 0x8A4) << 6));
-        t4Vector streamBase = Vec4Sub(boardOff, Vec4Scale(bodyOff, 0.699999988079071f));
+        t4Vector streamBase = Vec4Sub(boardOff, Vec4Scale(bodyOff, 0.7f));
         StreamBuf[StreamBufHead].l = Vec4Add(streamBase, Vec4Scale(boardDir, 90.0f));
         StreamBuf[StreamBufHead].r = Vec4Sub(streamBase, Vec4Scale(boardDir, 90.0f));
         if ((AITick() & 1) == 0) {
@@ -1030,7 +1030,7 @@ void cAirStreamerFX::update()
         int n = StreamBufLen;
         StreamBufLen = Approach_EF6D0(n, 2);
     }
-    mVOffset -= Vec4Length(mVelocity) * 0.00016666666488163173f;
+    mVOffset -= Vec4Length(mVelocity) * 0.00016666666f;
     if (mVOffset < 0.0f)
         mVOffset += 1.0f;
     if (mVOffset > 1.0f)

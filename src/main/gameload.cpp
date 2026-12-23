@@ -2531,7 +2531,7 @@ INCLUDE_ASM("main/gameload", cFadeScreen_cFadeScreen);
  */
 cFadeScreen::cFadeScreen()
 {
-    FadeTimer = 0.20000000298023224f;
+    FadeTimer = 0.2f;
     IsEnding = 0;
 }
 #endif
@@ -2550,7 +2550,7 @@ INCLUDE_ASM("main/gameload", cFadeScreen_loseFocus);
 bool cFadeScreen::loseFocus()
 {
     IsEnding = 1;
-    return FadeTimer >= 0.20000000298023224f;
+    return FadeTimer >= 0.2f;
 }
 #endif
 
@@ -2566,9 +2566,9 @@ INCLUDE_ASM("main/gameload", cFadeScreen_update);
 void cFadeScreen::update()
 {
     if (IsEnding != 0) {
-        FadeTimer += 0.01666666753590107f;
+        FadeTimer += 1.0f / 60.0f;
     } else {
-        FadeTimer -= 0.01666666753590107f;
+        FadeTimer -= 1.0f / 60.0f;
         if (FadeTimer < 0.0f) {
             FadeTimer = 0.0f;
         }
@@ -2645,7 +2645,7 @@ INCLUDE_ASM("main/gameload", cLoadIndicator_update);
  */
 void cLoadIndicator::update()
 {
-    phase += 0.01666666753590107f;
+    phase += 1.0f / 60.0f;
     phase -= FloorF(phase);
 }
 #endif
@@ -2727,7 +2727,7 @@ void cLoadIndicator::render()
 #endif /* RETAIL_VTABLES */
     }
     GrMan->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 1, 0);
-    float pulse = fCos(phase * 6.2831854820251465f);
+    float pulse = fCos(phase * 6.2831855f);
     t2Vector size((pulse + 1.0f) * 9.0f, 18.0f);
     t4Vector pos;
     pos.x = 599.0f;

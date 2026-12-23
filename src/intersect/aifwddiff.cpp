@@ -234,17 +234,17 @@ void cAIFwdDiffCache::InitializeCache(tAIFwdDiff* patch)
     float* cell = (float*)(&patch->mInfo[0][0]);
     int n = 80;
     do {
-        cell[0] = 10000000000.0f;
-        cell[4] = 10000000000.0f;
-        cell[8] = 10000000000.0f;
+        cell[0] = 1.0e10f;
+        cell[4] = 1.0e10f;
+        cell[8] = 1.0e10f;
         cell += 16;
     } while (n-- > 0);
     cell = (float*)(&patch->mLowInfo[0][0]);
     n = 8;
     do {
-        cell[0] = 10000000000.0f;
-        cell[4] = 10000000000.0f;
-        cell[8] = 10000000000.0f;
+        cell[0] = 1.0e10f;
+        cell[4] = 1.0e10f;
+        cell[8] = 1.0e10f;
         cell += 16;
     } while (n-- > 0);
 }
@@ -854,7 +854,7 @@ extern "C" void nash_Nash_findkey(nash_CellKey* key, tBoundBox* box)
         float f;
         int i;
     } extentBits;
-    extentBits.f = maxExtent * 0.7142857313156128f;
+    extentBits.f = maxExtent * 0.71428573f;
     key->level = ((extentBits.i >> 23) & 0xFF) - 0x7F;
     if (key->level < 11) {
         key->level = 11;

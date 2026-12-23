@@ -1044,9 +1044,9 @@ void cGMBigAirHandler::raceFinish(int idx)
     }
     int place = cGameModeMan_iRanking[n];
     if (place == cGameModeMan::kFirstPlace)
-        (&Race_239230()->Players[0])[0]->BoostPowerBar = 0.699999988079071f;
+        (&Race_239230()->Players[0])[0]->BoostPowerBar = 0.7f;
     else if (place == cGameModeMan::kSecondPlace)
-        (&Race_239230()->Players[0])[0]->BoostPowerBar = 0.3499999940395355f;
+        (&Race_239230()->Players[0])[0]->BoostPowerBar = 0.35f;
     else
         (&Race_239230()->Players[0])[0]->BoostPowerBar = 0.0f;
 }
@@ -1851,9 +1851,9 @@ void cGMRaceHandler::raceFinish(int idx)
     }
     int place = cGameModeMan_iRanking[n];
     if (place == cGameModeMan::kFirstPlace)
-        Race_239230()->Players[0]->BoostPowerBar = 0.699999988079071f;
+        Race_239230()->Players[0]->BoostPowerBar = 0.7f;
     else if (place == cGameModeMan::kSecondPlace)
-        Race_239230()->Players[0]->BoostPowerBar = 0.3499999940395355f;
+        Race_239230()->Players[0]->BoostPowerBar = 0.35f;
     else
         Race_239230()->Players[0]->BoostPowerBar = 0.0f;
 }
@@ -2423,7 +2423,7 @@ bool cGMTimeHandler::riderCheckpointHit(int, int)
         int bonus = cBENewRaceInterface_getPeakSplitTimePoints(iface, cBENewRaceInterface_newRace.cGameEvent,
                 mCurrentDifficulty, uiTrackProgress);
         cAI* clk = SSXApp->Game->AI;
-        int secs = (int)((float)clk->EventTimerTick * 0.01666666753590107f);
+        int secs = (int)((float)clk->EventTimerTick * (1.0f / 60.0f));
         if (bonus != 0) {
             cRiderMetrix_evSplitTime(clk->Riders[0]->mMetrix, secs - bonus);
         }

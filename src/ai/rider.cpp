@@ -53,6 +53,7 @@
 #include "input/ps2pad.h"
 #include "ai/dangerman.h"
 #include "ai/focusbox.h"
+#include "units.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and placement new (for objects whose memory is allocated ahead) for the
 // new-expressions below; the PS2 build calls the constructors by their C names.
@@ -174,8 +175,8 @@ cRider::cRider()
     mUberFlags = 3;
     mAllowNaturalAir = 1;
     mBoostMaxSpeed = 4000.0f;
-    mCheatSteerAlign = 0.18000000715255737f;
-    mCheatSpeedLerp = 0.014999999664723873f;
+    mCheatSteerAlign = 0.18f;
+    mCheatSpeedLerp = 0.015f;
 }
 #endif
 
@@ -932,7 +933,7 @@ extern "C" void cRider_loadRider(void* vself)
         self->mRiderAnim->reset();
         cRiderAnim* riderAnim = self->mRiderAnim;
         riderAnim->OrientationOffset.P = t4vect_Origin;
-        *(t4Vector*)&riderAnim->OrientationOffset.Q = AxisAngle_C298(t4vect_ZAxis, -3.1415927410125732f);
+        *(t4Vector*)&riderAnim->OrientationOffset.Q = AxisAngle_C298(t4vect_ZAxis, -3.1415927f);
         self->mRiderAnim->IsFlipped = 1;
         self->mRiderAnim->play(kAID_CruiseFwd, 0, -1.0f);
         self->mRiderAnim->setupAnimation(0);
@@ -1224,16 +1225,16 @@ static inline float Atan2_D660(float y, float x)
         if (y == 0.0f)
             return y;
         if (y >= 0.0f)
-            return 1.5707963705062866f;
-        return -1.5707963705062866f;
+            return 1.5707964f;
+        return -1.5707964f;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f)
     {
         if (y > 0.0f)
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         else
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
     }
     return a;
 }
@@ -1351,7 +1352,7 @@ void cRider::putAt(const t4Vector* pos, const float* dir, float drop, int anim)
         t4Vector lo = Vec4Add(*pos, Vec4Scale(t4vect_ZAxis_D660, -7000.0f));
         t4Vector hi = Vec4Add(*pos, Vec4Scale(t4vect_ZAxis_D660, 200.0f));
         tIntersectInfo hit;
-        cWorldLine ray(lo, hi, 0.9791666865348816f, kIntPrecision_High);
+        cWorldLine ray(lo, hi, 0.9791667f, kIntPrecision_High);
         if (cBXNash_terrainIntersect1_D660(SSXApp->Game->BXNash, &ray, &hit, 0) >= 0.0f)
         {
             placePos = hit.Ipos;
@@ -1360,11 +1361,11 @@ void cRider::putAt(const t4Vector* pos, const float* dir, float drop, int anim)
         Vec4AddInPlace(placePos, Vec4Scale(t4vect_ZAxis_D660, drop));
     }
     mPosition = placePos;
-    *(sQuatW*)&mRotation = AxisAngle_D660(t4vect_ZAxis_D660, angle - 1.5707963705062866f);
+    *(sQuatW*)&mRotation = AxisAngle_D660(t4vect_ZAxis_D660, angle - 1.5707964f);
     mUseRootPoseOverride = 0;
     t4Vector axis = Vec3Cross(t4vect_ZAxis_D660, n);
     float len = Vec4Length(axis);
-    if (len > 0.0010000000474974513f)
+    if (len > 0.001f)
     {
         Vec4DivInPlaceNoClobber(axis, len);
         sQuatW tiltRot = AxisAngleL_D660(axis, func_0031C128(MinOf(len, 1.0f)));
@@ -1421,7 +1422,7 @@ void cRider::putAt(const t4Vector* pos, const float* dir, float drop, int anim)
     mRiderAnim->IsFlipped = IsRidingFakie;
     float yaw = 0.0f;
     if (IsRidingFakie != 0)
-        yaw = 3.1415927410125732f;
+        yaw = 3.1415927f;
     cRiderAnim* riderAnim = mRiderAnim;
     riderAnim->OrientationOffset.P = t4vect_Origin_D660;
     *(sQuatW*)&riderAnim->OrientationOffset.Q = AxisAngle_D660(t4vect_ZAxis_D660, -yaw);
@@ -1479,7 +1480,7 @@ void cRider::putAtDropOffBC()
     pos.z = startPoint[4];
     pos.w = 1.0f;
     Vec4AddInPlaceSplitByValueNoReorder(pos, Vec4ScaleNoClobber(dir, cRider_getStartGateHorizOffset(this)));
-    cRider_putAt_11DD98(this, &pos, &dir, 2999.942626953125f, 287);
+    cRider_putAt_11DD98(this, &pos, &dir, 2999.9426f, 287);
 }
 #endif
 
@@ -1555,7 +1556,7 @@ void cRider::cleanupAfterPutAt(int notify)
 {
     t4Vector forwardAxis = *(&mMatrix.row[1]);
     cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 2)->TimeScale = 0;
-    t4Vector launchVelocity = Vec4ScaleNoClobberVolatile(forwardAxis, 833.3333740234375f);
+    t4Vector launchVelocity = Vec4ScaleNoClobberVolatile(forwardAxis, kph2cps(30.0f));
     *(&mVelocity) = launchVelocity;
     mVelocity.z = 0.0f;
     cRiderHandler_resetRiderFX(mRiderHandler);
@@ -2301,15 +2302,15 @@ void cRider::updateSkeleton()
         ax.z = 2.0f * (qx * qz - qw * qy);
         sVec4W tiltAxis = Cross_EB98(*(sVec4W*)&DampGroundNormal, ax);
         float len = Vec4Length(tiltAxis);
-        if (len > 9.99999993922529e-09f)
+        if (len > 1.0e-8f)
         {
             float tiltDot = DivDot_EB98(tiltAxis, len, *(sVec4W*)&DampGroundNormal, ax);
             float sinTilt = Min_EB98(len, 1.0f);
             sVec4W tiltRot;
             if (tiltDot < 0.0f)
-                tiltRot = AxisAngle_EB98(tiltAxis, (func_0031C128(sinTilt) - 1.5707963705062866f) * mSlewed[17].cur);
+                tiltRot = AxisAngle_EB98(tiltAxis, (func_0031C128(sinTilt) - 1.5707964f) * mSlewed[17].cur);
             else
-                tiltRot = AxisAngle_EB98(tiltAxis, (1.5707963705062866f - func_0031C128(sinTilt)) * mSlewed[17].cur);
+                tiltRot = AxisAngle_EB98(tiltAxis, (1.5707964f - func_0031C128(sinTilt)) * mSlewed[17].cur);
             boardRoot->rot = QuatMul_EB98(tiltRot, boardRoot->rot);
         }
         if (0.0f < ChatterMag)
@@ -2437,12 +2438,12 @@ extern "C" void cRider_doLegIK_impl(cRider* self, int* chain, sXf_EB98* target, 
     sXf_EB98 local;
     // x-first sVec4 here (the store order shows it); local.pos itself is an sVec4W.
     (t4Vector&)local.pos = sVec4(upperLen, 0.0f, 0.0f, 1.0f);
-    local.rot = AxisAngle_EB98(*(sVec4W*)&t4vect_ZAxis, ang - 1.5707963705062866f);
+    local.rot = AxisAngle_EB98(*(sVec4W*)&t4vect_ZAxis, ang - 1.5707964f);
     sXf_EB98 kneeXf = Combine_EB98(*root, local);
     sVec4W dir = Sub_EB98(XformPoint_F3D8(kneeXf, sVec4(lowerLen, 0.0f, 0.0f, 1.0f)), root->pos);
     sVec4W axis = Cross_EB98(Normalize_F3D8(dir), Normalize_F3D8(rootToEnd));
     float len = Vec4Length(axis);
-    if (len > 9.999999747378752e-06f) {
+    if (len > 0.00001f) {
         DivEq_EB98(axis, len);
         sVec4W alignRot;
         alignRot = AxisAngle_EB98(axis, func_0031C128(len));
@@ -2717,10 +2718,10 @@ extern "C" void cRider_doLeanPoseAdjust_x(cRider* self, sXf_LP* xf)
     float leanAboutX = deadzone_LP(self->mSlewed[2].cur, self->mSlewed[3].cur);
     float leanAboutY = deadzone_LP(self->mSlewed[0].cur, self->mSlewed[3].cur);
     if (leanAboutY != 0.0f || leanAboutX != 0.0f)
-        LeanAbout_LP(self, xf, leanAboutX, leanAboutY, 0.523598849773407f, 0.7853982448577881f);
+        LeanAbout_LP(self, xf, leanAboutX, leanAboutY, deg2rad(30.0f), deg2rad(45.0f));
     float k = self->mSlewed[8].cur;
     if (k != 0.0f) {
-        QuatMulTo_LP(xf->rot, AxisAngle_LP(t4vect_XAxis, k * 0.7853982448577881f));
+        QuatMulTo_LP(xf->rot, AxisAngle_LP(t4vect_XAxis, k * deg2rad(45.0f)));
     }
     sVec4XW sideShift = Scale_LP(*(sVec4XW*)&self->mGroundSide,
                                  self->mAnimModel->ScaleVect.x * (self->mSlewed[0].cur * 45.0f));
@@ -2901,7 +2902,7 @@ float cRider::getMass()
     float toughness = cBEStatInterface_getCollisionAttrib(cBE_getInterface(cBE_getBE(), 3),
                                                           mAIIndex, mStatsIndex);
 
-    return (float)weight * (toughness * 1.5003352165222168f + 1.0f) * (mBoostStrength * 10.0f + 1.0f);
+    return (float)weight * (toughness * 1.5003352f + 1.0f) * (mBoostStrength * 10.0f + 1.0f);
 }
 #endif
 
@@ -2921,7 +2922,7 @@ INCLUDE_ASM("ai/rider", cRider_getGrabAnimSpeedScale);
 float cRider::getGrabAnimSpeedScale()
 {
     void* iface = cBE_getInterface(cBE_getBE(), 3);
-    return cBEStatInterface_getTrickAttrib(iface, mAIIndex, mStatsIndex) * 0.29988324642181396f + 1.0f;
+    return cBEStatInterface_getTrickAttrib(iface, mAIIndex, mStatsIndex) * 0.29988325f + 1.0f;
 }
 #endif
 
@@ -2936,10 +2937,10 @@ INCLUDE_ASM("ai/rider", cRider_updateTimeWarp);
 void cRider::updateTimeWarp(float x)
 {
     float cur = mTimeScale;
-    if (x + 0.00083333341171965f < cur)
-        x = cur - 0.00083333341171965f;
-    else if (cur < x - 0.00083333341171965f)
-        x = cur + 0.00083333341171965f;
+    if (x + 0.0008333334f < cur)
+        x = cur - 0.0008333334f;
+    else if (cur < x - 0.0008333334f)
+        x = cur + 0.0008333334f;
     mTimeScale = x;
 }
 #endif
@@ -2975,15 +2976,15 @@ static inline float decay_1200D0(float v, float step)
  */
 void cRider::updateBoost()
 {
-    float step = mTimeScale * 0.01666666753590107f;
+    float step = mTimeScale * (1.0f / 60.0f);
     mPowerUpBoostTimer = decay_1200D0(mPowerUpBoostTimer, step);
-    if (0.01666666753590107f < mPowerUpTrickTimer || getMotionState() != MS_Air) {
+    if (1.0f / 60.0f < mPowerUpTrickTimer || getMotionState() != MS_Air) {
         mPowerUpTrickTimer = decay_1200D0(mPowerUpTrickTimer, step);
     }
     isComputer();
     if ((getMotionState() == MS_Air || getControlState() == CS_UberGrind) && 0.0f < mUberTimer
-        && mUberTimer <= 0.01666666753590107f) {
-        mUberTimer = 0.01666666753590107f;
+        && mUberTimer <= 1.0f / 60.0f) {
+        mUberTimer = 1.0f / 60.0f;
     } else if (0.0f < mUberTimer) {
         mUberTimer = decay_1200D0(mUberTimer, step);
         if (mUberTimer == 0.0f) {
@@ -3003,12 +3004,12 @@ void cRider::updateBoost()
             break;
         case kBOOST_Normal:
             if (getControlState() != CS_Gate) {
-                BoostPowerBar = decay_1200D0(BoostPowerBar, step * 0.004999999888241291f);
+                BoostPowerBar = decay_1200D0(BoostPowerBar, step * 0.005f);
             }
             break;
         case kBOOST_ExtraLeaky:
             if (getControlState() != CS_Gate) {
-                BoostPowerBar = decay_1200D0(BoostPowerBar, step * 0.02398611046373844f);
+                BoostPowerBar = decay_1200D0(BoostPowerBar, step * 0.02398611f);
             }
             break;
         }
@@ -3245,11 +3246,11 @@ static inline float Clamp_120378(float v, float lo, float hi)
 void cRider::updateLookAnims()
 {
     cRider* self = (cRider*)this;
-    float sideLimit = 416.66668701171875f;
-    float upLimit = 888.888916015625f;
+    float sideLimit = kph2cps(15.0f);
+    float upLimit = kph2cps(32.0f);
     sV_120378 v = Sub_120378(*(sV_120378*)&self->mVelocity, *(sV_120378*)&self->GroundVelocity);
     float speed = Length_120378(v);
-    float rate = Clamp_120378(speed / 1666.666748046875f, 0.5f, 2.0f);
+    float rate = Clamp_120378(speed / kph2cps(60.0f), 0.5f, 2.0f);
     if (cRiderAnimBase_getCurrentAnimSequence(self->mRiderAnim, 3)) {
         cRiderAnimBase_getCurrentAnimSequence(self->mRiderAnim, 3)->TimeScale = rate;
     }
@@ -3260,7 +3261,7 @@ void cRider::updateLookAnims()
         cRiderAnimBase_getCurrentAnimSequence(self->mRiderAnim, 5)->TimeScale = rate;
     }
     if (AITick() % 6 == self->mAIIndex) {
-        int still = speed <= 138.88888549804688f;
+        int still = speed <= kph2cps(5.0f);
         if (self->getControlState() == CS_Handplant) {
             still = 0;
             AddEq_120378(v, sV_120378(0.0f, 0.0f, 1000.0f, 0.0f));
@@ -3317,9 +3318,9 @@ void cRider::updateLegIK()
 {
     int animState = cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2);
     if (animState >= 20 && animState <= 26)
-        LegIK = riderApproach_00120D90(LegIK, 0.0f, 0.05000000447034836f);
+        LegIK = riderApproach_00120D90(LegIK, 0.0f, 0.050000004f);
     else
-        LegIK = riderApproach_00120D90(LegIK, 1.0f, 0.05000000447034836f);
+        LegIK = riderApproach_00120D90(LegIK, 1.0f, 0.050000004f);
 }
 #endif
 
@@ -3474,7 +3475,7 @@ skip:
     cRider_updateTerminalVelocity(this);
     float finishTime = mFinishTime;
     if (finishTime >= 0.0f)
-        mFinishTime = finishTime + 0.01666666753590107f;
+        mFinishTime = finishTime + 1.0f / 60.0f;
 }
 #endif
 
@@ -3515,9 +3516,9 @@ extern "C" void cRider_updateLegIK(cRider* self);
  */
 void cRider::updateSplit3()
 {
-    Vec4ScaleInPlaceSplitNoClobber((&mImpulse), 0.9800000190734863f);
-    mImpactAccum *= 0.9559999704360962f;
-    mImpactAccum2 *= 0.9783333539962769f;
+    Vec4ScaleInPlaceSplitNoClobber((&mImpulse), 0.98f);
+    mImpactAccum *= 0.956f;
+    mImpactAccum2 *= 0.97833335f;
     if (mImpactAccum > 4.5f)
     {
         cRider_checkForReset(this, 0, 2);
@@ -3794,18 +3795,18 @@ static inline float Atan2_121950(float y, float x)
     {
         if (y == 0.0f)
             return y;
-        float a = -1.5707963705062866f;
+        float a = -1.5707964f;
         if (y >= 0.0f)
-            a = 1.5707963705062866f;
+            a = 1.5707964f;
         return a;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f)
     {
         if (y > 0.0f)
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         else
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
     }
     return a;
 }
@@ -3825,11 +3826,11 @@ void cRider::updateSplit12()
         float z = mGroundNormal.z;
         float ang = Atan2_121950(Length_121950(normalXY), z);
         float headingDelta = ang - mSmoothedHeading;
-        if (headingDelta > 3.1415927410125732f)
-            headingDelta -= 6.2831854820251465f;
-        else if (headingDelta < -3.1415927410125732f)
-            headingDelta += 6.2831854820251465f;
-        mSmoothedHeading += headingDelta * 0.15000000596046448f;
+        if (headingDelta > 3.1415927f)
+            headingDelta -= 6.2831855f;
+        else if (headingDelta < -3.1415927f)
+            headingDelta += 6.2831855f;
+        mSmoothedHeading += headingDelta * 0.15f;
     }
     updateDangerLevel();
 }
@@ -3981,25 +3982,25 @@ static inline float Atan2_1AA0(float y, float x)
     {
         if (y == 0.0f)
             return y;
-        float a = -1.5707963705062866f;
+        float a = -1.5707964f;
         if (y >= 0.0f)
-            a = 1.5707963705062866f;
+            a = 1.5707964f;
         return a;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f)
     {
         if (y > 0.0f)
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         else
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
     }
     return a;
 }
 
 static inline float Acos_1AA0(float x)
 {
-    return 1.5707963705062866f - func_0031C128(x);
+    return 1.5707964f - func_0031C128(x);
 }
 
 #define ROT_1AA0 (*(sVec4W*)&self->mRotation)
@@ -4049,20 +4050,20 @@ void cRider::alignRiderAxis(const t4Vector& up, const t4Vector& fwd, float rate,
     t4Vector axis;
     if (0.0f < deltaRot.w) {
         angle = 2.0f * Acos_1AA0(MinOf(deltaRot.w, 1.0f));
-        if (9.999999747378752e-06f <= angle) {
+        if (0.00001f <= angle) {
             axis = Div_1AA0(sVec4(deltaRot.x, deltaRot.y, deltaRot.z, 0.0f), fSin(angle * 0.5f));
             goto have_axis;
         }
     } else {
         angle = 2.0f * Acos_1AA0(-MaxOf(deltaRot.w, -1.0f));
-        if (9.999999747378752e-06f <= angle) {
+        if (0.00001f <= angle) {
             axis = Div_1AA0(sVec4(deltaRot.x, deltaRot.y, deltaRot.z, 0.0f), fSin(angle * -0.5f));
             goto have_axis;
         }
     }
     axis = t4vect_XAxis;
 have_axis:
-    angle = MinOf(maxRate, angle * rate) * 0.01666666753590107f;
+    angle = MinOf(maxRate, angle * rate) * (1.0f / 60.0f);
     deltaRot = AxisAngle_1AA0(axis, angle);
     ROT_1AA0 = QuatMul_1AA0(deltaRot, ROT_1AA0);
     updateOrientationImplicit();
@@ -4128,7 +4129,7 @@ void cRider::updateLOD()
     float sinFov, cosFov;
     fSinCos(&sinFov, &cosFov, fov);
     z = z * (sinFov / cosFov);
-    z = z * 0.009999999776482582f;
+    z = z * 0.01f;
     if (z < 6.0f)
     {
         mLOD = 0;
@@ -4873,7 +4874,7 @@ INCLUDE_ASM("ai/rider", cRider_isInVertZone);
 bool cRider::isInVertZone()
 {
     float heading = mSmoothedHeading;
-    float k = 0.9250819683074951f;
+    float k = 0.92508197f;
     return heading >= k || heading < -k;
 }
 #endif
@@ -5518,9 +5519,9 @@ void cRider::OnStartObjectUse(int playerID)
     poseVec.y = fb[7];
     poseVec.z = fb[8];
     poseVec.w = one;
-    mScriptCurrRotX = fb[9] * 0.01745329424738884f;
-    mScriptCurrRotY = fb[10] * 0.01745329424738884f;
-    mScriptCurrRotZ = fb[11] * 0.01745329424738884f;
+    mScriptCurrRotX = deg2rad(fb[9]);
+    mScriptCurrRotY = deg2rad(fb[10]);
+    mScriptCurrRotZ = deg2rad(fb[11]);
     *(sVec4*)&mScriptCurrPosOffset = poseVec;
     poseVec = MatMulV_3640((char*)&mBaseTransform, *(sVec4*)&mScriptCurrPosOffset);
     *(sVec4*)&mPosition = poseVec;
@@ -5530,7 +5531,7 @@ void cRider::OnStartObjectUse(int playerID)
                   mScriptCurrRotY + ry,
                   mScriptCurrRotX + rz);
     float rx = mBaseRotZ;
-    *(sVec4*)&mRotation = AxisAngle_3640(t4vect_ZAxis_3640, mScriptCurrRotZ + rx - 1.5707963705062866f);
+    *(sVec4*)&mRotation = AxisAngle_3640(t4vect_ZAxis_3640, mScriptCurrRotZ + rx - 1.5707964f);
     *(sVec4*)&mRotation = QuatMul_3640(poseVec, *(sVec4*)&mRotation);
     this->updateOrientationImplicit();
     *(sVec4*)&mVelocity = t4vect_Zero_3640;
@@ -5899,13 +5900,13 @@ t4Vector cRider::GetNISEndPosition()
             startPos.w = 1.0f;
             pos = startPos;
         }
-        lift = 2999.942626953125f;
+        lift = 2999.9426f;
         break;
     }
     t4Vector lo = Vec4Add(pos, Vec4Scale(t4vect_ZAxis_3F38, -7000.0f));
     t4Vector hi = Vec4Add(pos, Vec4Scale(t4vect_ZAxis_3F38, 200.0f));
     tIntersectInfo hit;
-    cWorldLine ray(lo, hi, 0.9791666865348816f, kIntPrecision_High);
+    cWorldLine ray(lo, hi, 0.9791667f, kIntPrecision_High);
     if (cBXNash_terrainIntersect1(SSXApp->Game->BXNash, &ray, &hit, 0) >= 0.0f)
         pos = hit.Ipos;
     Vec4AddInPlaceSplit(pos, Vec4Scale(t4vect_ZAxis_3F38, lift));
@@ -6051,17 +6052,17 @@ void cRider::SetNISGroundVectors(void* pRiderPos)
     float speedDrop = mLastSpeed - speed;
     mAudioBraking = 0.0f;
     if (speedDrop < mAudioBraking) {
-        float braking = -speedDrop * 0.0036000001709908247f;
+        float braking = -speedDrop * 0.0036000002f;
         mAudioBraking = braking;
         if (1.0f < braking)
             mAudioBraking = 1.0f;
     }
-    float speedLevel = speed * 0.0007200000109151006f;
+    float speedLevel = speed * 0.00072f;
     mAudioSpeed = speedLevel;
     if (1.0f < speedLevel)
         mAudioSpeed = 1.0f;
     mLastSpeed = speed;
-    mAudioPressure = 0.30000001192092896f;
+    mAudioPressure = 0.3f;
     mAudioEdging = 0.0f;
 }
 #endif
@@ -6382,7 +6383,7 @@ void cRider::DoInSeqAnimUpdate(tSSXFrameActor* pFrameInfo, float currFrame, floa
         if ((float)pCurrMainAnim->data.scriptStartFrame != currFrame) {
             return;
         }
-        float startTime = pCurrMainAnim->data.currObjectFrame * 0.01666666753590107f;
+        float startTime = pCurrMainAnim->data.currObjectFrame * (1.0f / 60.0f);
         int animID;
         int sourceID;
         ScriptAnimIDToGameAnimInfo(pCurrMainAnim->data.objectID, &animID, &sourceID);
@@ -6418,14 +6419,14 @@ void cRider::DoInSeqAnimUpdate(tSSXFrameActor* pFrameInfo, float currFrame, floa
         if (isFlipped != mWasFlipped) {
             float headingOffset = 0.0f;
             if (isFlipped) {
-                headingOffset = 3.1415927410125732f;
+                headingOffset = 3.1415927f;
             }
             cRiderAnimBase_changeHeadingOffset(mRiderAnim, headingOffset);
             mWasFlipped = isFlipped;
         }
         float start = pCurrMainAnim->data.blendInFrames;
         mRiderAnim->FrameRateFactor = pCurrMainAnim->data.playRate;
-        cRiderAnimBase_playFromAnimID(mRiderAnim, 432, animInfo, start * 0.01666666753590107f);
+        cRiderAnimBase_playFromAnimID(mRiderAnim, 432, animInfo, start * (1.0f / 60.0f));
         cAnimSequence_setSubAnimTime(cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 2), 0, startTime);
         cRiderAnimBase_setupAnimation(mRiderAnim, 0);
         mRiderAnim->FrameRateFactor = 1.0f;
@@ -6438,9 +6439,9 @@ void cRider::DoInSeqAnimUpdate(tSSXFrameActor* pFrameInfo, float currFrame, floa
     float prevAngY = mScriptCurrRotY;
     float prevAngZ = mScriptCurrRotZ;
     sVec4 oldPos = *(sVec4*)&mPosition;
-    mScriptCurrRotX = pFrameInfo->rotX * 0.01745329424738884f;
-    mScriptCurrRotY = pFrameInfo->rotY * 0.01745329424738884f;
-    mScriptCurrRotZ = pFrameInfo->rotZ * 0.01745329424738884f;
+    mScriptCurrRotX = deg2rad(pFrameInfo->rotX);
+    mScriptCurrRotY = deg2rad(pFrameInfo->rotY);
+    mScriptCurrRotZ = deg2rad(pFrameInfo->rotZ);
     AddEq_124788(*(sVec4*)&mPosition,
                  MatMulV_124788((char*)&mBaseTransform,
                                 Sub_124788(*(sVec4*)&mScriptCurrPosOffset, oldStart)));
@@ -6529,7 +6530,7 @@ void cRider::applyBoost(t4Vector* impulse)
     t4Vector* velocity = (&mVelocity);
     Vec4AddInPlaceSplitNoClobber(*velocity, *impulse);
     if (getMotionState() == MS_Air)
-        cAirPredictor_startLaunchIntoAir(mAirPredictor, &mPosition, velocity, 3333.33349609375f);
+        cAirPredictor_startLaunchIntoAir(mAirPredictor, &mPosition, velocity, kph2cps(120.0f));
 }
 #endif
 
@@ -6616,7 +6617,7 @@ bool cRider::updateFinishTest()
             cGameModeMan* gameModeMan = app->GameModeMan;
             if (gameModeMan->bIsTimedEvent != 0 && ((cBERules_mRules.MyRules.Flags >> 9) & 1) == 0) {
                 int eventTicks = app->Game->AI->EventTimerTick;
-                int secs = fptoui((float)gameModeMan->uiTimeLimit * 0.01666666753590107f);
+                int secs = fptoui((float)gameModeMan->uiTimeLimit * (1.0f / 60.0f));
                 PC_HOOK(net_rider_clock, this, &secs); // PC: online Jam: each rider's own clock (pc/net/format.cpp)
                 if (secs * 60 < eventTicks) {
                     mDidNotFinish = 1;
@@ -6828,23 +6829,23 @@ void cRider::updateWind()
 {
     if (mIsHuman == 0)
         return;
-    float maxSpeed = 1388.888916015625f;
-    float speed = cRenderStateMan_PlayerWindIntensity(mAIIndex) * 27.77777862548828f;
+    float maxSpeed = kph2cps(50.0f);
+    float speed = kph2cps(cRenderStateMan_PlayerWindIntensity(mAIIndex));
     if (speed > maxSpeed)
         speed = maxSpeed;
-    if (speed >= 277.77777099609375f)
+    if (speed >= kph2cps(10.0f))
     {
-        float ang = cRenderStateMan_WindRotation(mAIIndex) * 0.01745329424738884f;
+        float ang = deg2rad(cRenderStateMan_WindRotation(mAIIndex));
         t4Vector dir;
         dir.z = 0.0f;
         dir.w = 0.0f;
-        int idx = (int)(ang * 81.4873275756836f) & 0x1FF;
+        int idx = (int)(ang * 81.48733f) & 0x1FF;
         dir.y = cSinCosTable_gSinCosTable[idx];
         dir.x = cSinCosTable_gSinCosTable[idx + 0x80];
         float speedDeficit = speed - Vec4Dot(*(&mVelocity), dir);
         if (speedDeficit > dir.z)
         {
-            t4Vector imp = Vec4Scale(Vec4Scale(dir, speedDeficit), 0.015000000596046448f);
+            t4Vector imp = Vec4Scale(Vec4Scale(dir, speedDeficit), 0.015000001f);
             applyBoost(&imp);
         }
     }
@@ -6904,17 +6905,17 @@ extern "C" void updatePadVibration(float* vibLevels, cPadDevice* controller, int
         controller->clearAllVibrations();
         return;
     }
-    float decayed = vibLevels[0] * 0.9133333563804626f - 18.518518447875977f;
+    float decayed = vibLevels[0] * 0.91333336f - 18.518518f;
     float clamped = 0.0f;
     if (decayed >= 0.0f)
         clamped = decayed;
     vibLevels[0] = clamped;
-    vibLevels[1] *= 0.9916666746139526f;
+    vibLevels[1] *= 0.9916667f;
     if (controller->numActuators() == cPadDevice::kDualShockActuators)
     {
-        controller->setActuator(0, MaxOf(MaxOf((vibLevels[1] - 0.5f) * 0.009999999776482582f,
-                                               (vibLevels[0] - 2.0f) / 972.2222290039062f), 0.0f));
-        controller->setActuator(1, MaxOf(MaxOf((vibLevels[1] - 70.0f) * 0.0062500000931322575f,
+        controller->setActuator(0, MaxOf(MaxOf((vibLevels[1] - 0.5f) * 0.01f,
+                                               (vibLevels[0] - 2.0f) / kph2cps(35.0f)), 0.0f));
+        controller->setActuator(1, MaxOf(MaxOf((vibLevels[1] - 70.0f) * 0.00625f,
                                                (vibLevels[0] - 100.0f) / 5000.0f), 0.0f));
     }
 }

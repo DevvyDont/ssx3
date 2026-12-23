@@ -607,7 +607,7 @@ bool cPlaybackMan::isPauseAI()
             unsigned char* cursor = &buf->Buffer.Buffer[buf->Buffer.Index];
             int n = *cursor++;
             for (int i = 0; i < n; i++)
-                vals[i] = *cursor++ * 0.003921568859368563f;
+                vals[i] = *cursor++ * (1.0f / 255.0f);
             CurrentFrame->Buffer.Index += 1 + n;
             cInputPad_update(InputPad, n, vals);
             return false;
@@ -628,7 +628,7 @@ bool cPlaybackMan::isPauseAI()
                 else
                     axisValue = 0.0f;
                 *cursor = (int)(axisValue * 255.0f);
-                vals[i] = *cursor++ * 0.003921568859368563f;
+                vals[i] = *cursor++ * (1.0f / 255.0f);
             }
             CurrentFrame->Buffer.Index += 1 + n;
             CurrentFrame->Buffer.IndexMax += 1 + n;

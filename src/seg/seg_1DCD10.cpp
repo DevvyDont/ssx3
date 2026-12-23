@@ -520,7 +520,7 @@ void cPS2FogParticleMan::addFogInstance(void* instances, int count, int clip)
         if (centreDepth < 18000.0f)
             fade = 1.0f;
         else
-            fade = (25000.0f - centreDepth) * 0.000142857141f;
+            fade = (25000.0f - centreDepth) * 0.00014285714f;
         sMat_C190 modelView;
         modelView = sMat_C190(graphicsMan->view, obj->mat);
         sMesh_C190* mesh = obj->mesh;
@@ -537,7 +537,7 @@ void cPS2FogParticleMan::addFogInstance(void* instances, int count, int clip)
                         float nearFade;
                         if (fd <= 500.0f)
                             nearFade = 0.0f;
-                        else if (fd < 2499.66748046875f)
+                        else if (fd < 2499.6675f)
                             nearFade = (fd - 500.0f) * 0.00050008314f;
                         else
                             nearFade = 1.0f;

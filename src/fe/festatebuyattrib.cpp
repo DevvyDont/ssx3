@@ -476,7 +476,7 @@ void cFEStateBuyAttrib::updateExperienceDisplay()
         if (((char*)bar) != 0) {
             t3Vector barSize;
             barSize.y = 12.0f;
-            barSize.x = (float)self->mExperience[i] * 3.3636362552642822f;
+            barSize.x = (float)self->mExperience[i] * 3.3636363f;
             barSize.z = 0.0f;
             bar->setSize(barSize);
             bar->setVisible(1);
@@ -485,7 +485,7 @@ void cFEStateBuyAttrib::updateExperienceDisplay()
         bar = (cUIThing*)((char*)cUIScreen_getObjectByHashName(((void*)self->mpAttribScreen), GetHashValue32(name)));
         if (((char*)bar) != 0) {
             t3Vector barSize;
-            barSize.x = (float)(self->mPotentialExperience[i] + self->mExperience[i]) * 3.3636362552642822f;
+            barSize.x = (float)(self->mPotentialExperience[i] + self->mExperience[i]) * 3.3636363f;
             barSize.y = 12.0f;
             barSize.z = 0.0f;
             bar->setSize(barSize);
@@ -1520,7 +1520,7 @@ void cFEStateCareerStats::setupRidersBest()
         value = ((sBestEntry_6890*)&best.eventStat[0][0])[6].value;
         track = ((sBestEntry_6890*)&best.eventStat[0][0])[6].track;
         if (value > 0) {
-            sprintf(buf, str_pct_0_1f_m, fptodp((float)value * 0.009999999776482582f));
+            sprintf(buf, str_pct_0_1f_m, fptodp((float)value * 0.01f));
             self->setTextSafe(str_longrail, buf);
             sprintf(buf, str_lbracket_pct_s_rbracket, cBENewRaceInterface_getLocationName(race, track));
             self->setTextSafe(str_longrail_event, buf);

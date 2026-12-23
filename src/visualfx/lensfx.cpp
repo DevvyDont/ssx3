@@ -624,7 +624,7 @@ static inline sLerpARGB operator+(const tARGB& a, const tARGB& b)
  */
 void tRenderState::blendToColour(const tARGB* targetA, const tARGB* targetB, int full)
 {
-    float weight = 0.8999999761581421f;
+    float weight = 0.9f;
     float keep;
     if (full) {
         weight = 1.0f;
@@ -803,17 +803,17 @@ static inline float clamp_DF00(float f, float lo, float hi)
  */
 float cRenderStateMan::calculateIrradianceBlend(const tARGB& colour)
 {
-    float lum = colour.R * 0.29899999499320984f
-              + colour.G * 0.5870000123977661f
-              + colour.B * 0.11400000005960464f;
-    if (lum <= 0.10000000149011612f) {
+    float lum = colour.R * 0.299f
+              + colour.G * 0.587f
+              + colour.B * 0.114f;
+    if (lum <= 0.1f) {
         return 0.0f;
     }
-    if (lum >= 0.44999998807907104f) {
+    if (lum >= 0.45f) {
         return 1.0f;
     }
-    float k = 0.600117564201355f;
-    float norm = (lum - 0.10000000149011612f) / AbsF(0.3499999940395355f);
+    float k = 0.60011756f;
+    float norm = (lum - 0.1f) / AbsF(0.35f);
     return clamp_DF00(expf(logf(norm) * k), 0.0f, 1.0f);
 }
 #endif

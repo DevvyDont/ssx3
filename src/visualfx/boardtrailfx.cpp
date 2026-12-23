@@ -16,6 +16,7 @@
 #include "ai/riderhandler.h"
 #include "render/ps2graphicsman.h"
 #include "pc_hook.h"
+#include "units.h"
 
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_initialize);
@@ -344,15 +345,15 @@ static inline float btAtan2(float y, float x)
         if (y == 0.0f)
             return y;
         if (y >= 0.0f)
-            return 1.5707963705062866f;
-        return -1.5707963705062866f;
+            return 1.5707964f;
+        return -1.5707964f;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f) {
         if (y > 0.0f)
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         else
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
     }
     return a;
 }
@@ -559,13 +560,13 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
     self->strip[5][self->head].pos = bot;
     float ang = btAtan2(AbsF(ft), AbsF(st));
     float k;
-    if (0.7853982448577881f < ang) {
-        k = btClamp(2.0f - ang * 1.2732393741607666f, 0.0f, 1.0f);
+    if (deg2rad(45.0f) < ang) {
+        k = btClamp(2.0f - ang * 1.2732394f, 0.0f, 1.0f);
     } else {
-        k = btClamp(ang * 1.2732393741607666f, 0.0f, 1.0f);
+        k = btClamp(ang * 1.2732394f, 0.0f, 1.0f);
     }
-    if (speed * 0.0036000001709908247f <= 1.0f) {
-        k *= speed * 0.0036000001709908247f;
+    if (speed * 0.0036000002f <= 1.0f) {
+        k *= speed * 0.0036000002f;
     }
     t4Vector ground = Vec4Add(RIDER_8938(self)->mGroundContactPoint,
                               Vec4Scale(RIDER_8938(self)->mGroundNormal, cBoardTrailFX_groundOffset));
@@ -1009,7 +1010,7 @@ void cCutSceneTransitionMan::FindTVParameters()
     cPS2GraphicsMan* obj = cGraphicsMan_TheGraphicsMan;
     transMan->mRegularTVFormat = *obj->GetTVDisplayFormat();
     float xAspectAngle = 0.75f;
-    float yAspectAngle = 0.6299999952316284f;
+    float yAspectAngle = 0.63f;
     if (transMan->mRegularTVFormat.mDisplayFormat == GM_ANIMORPHIC) {
         transMan->mCutSceneTVFormat.mfYAspectAdjust = yAspectAngle;
         transMan->mCutSceneTVFormat.mDisplayFormat = GM_ANIMORPHIC;
@@ -1461,25 +1462,25 @@ void cWipe_TObj::Draw(float amount)
     float uStart, uEnd;
     if (dx < 0.0f) {
         w = dx + w;
-        uStart = gUStart + gUWidth * 0.0015625000232830644f * dx;
+        uStart = gUStart + gUWidth * 0.0015625f * dx;
         uEnd = gUEnd;
         dx = 0.0f;
     } else {
         w = w - dx;
         uStart = gUStart;
-        uEnd = uStart + gUWidth * 0.0015625000232830644f * w;
+        uEnd = uStart + gUWidth * 0.0015625f * w;
     }
     float height;
     float vStart, vEnd;
     if (dy < 0.0f) {
         height = dy + 480.0f;
-        vStart = gVStart + gVHeight * 0.0020833334419876337f * dy;
+        vStart = gVStart + gVHeight * (1.0f / 480.0f) * dy;
         vEnd = gVEnd;
         dy = 0.0f;
     } else {
         height = 480.0f - dy;
         vStart = gVStart;
-        vEnd = vStart + gVHeight * 0.0020833334419876337f * height;
+        vEnd = vStart + gVHeight * (1.0f / 480.0f) * height;
     }
     float uw = uEnd - uStart;
     float vh = vEnd - vStart;
@@ -1535,10 +1536,10 @@ cCircle_TObj::cCircle_TObj(tARGB screenColour) : mScreenColour(screenColour)
 {
     unsigned int randX = BXrand() % 1000;
     float* outX = &mOriginX;
-    *outX = (float)randX * 0.64000004529953f;
+    *outX = (float)randX * 0.64000005f;
     unsigned int randY = BXrand() % 1000;
     float* outY = &mOriginY;
-    *outY = (float)randY * 0.48000001907348633f;
+    *outY = (float)randY * 0.48000002f;
 }
 #endif
 
@@ -1587,7 +1588,7 @@ extern "C" void InitVertex(sBTVtx_BF48* vertex, float* colour, float x, float y)
     texCoord.z = 0.0f;
     vertex->st = texCoord;
     vertex->x = gUStart + gUWidth * 0.0015625f * x;
-    vertex->y = gVStart + gVHeight * 0.0020833334f * y;
+    vertex->y = gVStart + gVHeight * (1.0f / 480.0f) * y;
 }
 #endif
 
@@ -1629,7 +1630,7 @@ static inline void BuildArc_C060(float* ys, float* xs, const float& cx, float r,
 {
     float ang = 0.0f;
     for (int i = 0; i < 40; i++, ang += step) {
-        int idx = (int)(ang * 81.4873275756836f) & 0x1FF;
+        int idx = (int)(ang * 81.48733f) & 0x1FF;
         ys[i] = r * cSinCosTable_gSinCosTable[idx];
         float x = cx + r * cSinCosTable_gSinCosTable[idx + 0x80];
         xs[i] = clampBT(x, 0.0f, 640.0f);
@@ -1656,7 +1657,7 @@ void cCircle_TObj::Draw(float amount)
     pos.y = 0.0f;
     pos.z = x0;
     pos.w = 480.0f;
-    rect.z = gUStart + gUWidth * 0.0015625000232830644f * x0;
+    rect.z = gUStart + gUWidth * 0.0015625f * x0;
     rect.x = gUStart;
     rect.y = gVStart;
     rect.w = gVHeight;
@@ -1666,15 +1667,15 @@ void cCircle_TObj::Draw(float amount)
     pos.y = 0.0f;
     pos.z = w;
     pos.w = 480.0f;
-    rect.x = gUStart + gUWidth * 0.0015625000232830644f * x1;
+    rect.x = gUStart + gUWidth * 0.0015625f * x1;
     rect.y = gVStart;
-    rect.z = gUStart + gUWidth * w * 0.0015625000232830644f;
+    rect.z = gUStart + gUWidth * w * 0.0015625f;
     rect.w = gVHeight;
     func_002EB938(&pos, &rect, &mScreenColour, 0.0f);
 
     float ys[40];
     float xs[40];
-    BuildArc_C060(ys, xs, mOriginX, radius, 0.08055365830659866f); // pi / 39
+    BuildArc_C060(ys, xs, mOriginX, radius, 0.08055366f); // pi / 39
 
     tBxVertex top[80];
     tBxVertex bot[80];

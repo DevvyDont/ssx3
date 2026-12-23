@@ -14,6 +14,7 @@
 #include "ui/uithing.h"
 #include "render/ps2graphicsman.h"
 #include "visualfx/visualeffectsman.h"
+#include "units.h"
 
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_LightMan[];
@@ -210,7 +211,7 @@ void cPS2LightMan::CreateLights(tLightRecord* lights, int n, int base)
             sV3_DC70 dir = Normalize_DC70(lights[i].m_fvDirection[0], lights[i].m_fvDirection[1],
                                           lights[i].m_fvDirection[2]);
             cLightInst_CreateSpot_DC70(obj, &col, pos, &dir,
-                    1.5707963705062866f - func_0031C128(lights[i].mSpotInnerCos), lights[i].m_fIntensity,
+                    1.5707964f - func_0031C128(lights[i].mSpotInnerCos), lights[i].m_fIntensity,
                     lights[i].m_cDecayRate, (float)lights[i].m_cDropOff);
             break;
         }
@@ -823,9 +824,10 @@ void cPlants::update()
     for (i = 0; i < 8; i++) {
         t4Matrix* pm = &branchMat;
         float fi = (float)i * 0.125f;
-        float amp = cPlants_m_SwayAmplitude * fSin(fi + frameClock * (float)cPlants_m_SwayFrequency * 0.0016666667f) + cPlants_m_SwayOffset;
-        float branchPhase = fSin(fi + frameClock * cPlants_m_BranchFrequency * 0.0016666667f);
-        float amp2 = cPlants_m_BranchAmplitude * fSin(fi * cPlants_m_BranchFrequency2 * 0.0016666667f + branchPhase);
+        float amp = cPlants_m_SwayAmplitude * fSin(
+                fi + frameClock * (float)cPlants_m_SwayFrequency * (1.0f / 600.0f)) + cPlants_m_SwayOffset;
+        float branchPhase = fSin(fi + frameClock * cPlants_m_BranchFrequency * (1.0f / 600.0f));
+        float amp2 = cPlants_m_BranchAmplitude * fSin(fi * cPlants_m_BranchFrequency2 * (1.0f / 600.0f) + branchPhase);
         float angle = cPlants_m_RotationAmplitude * fSin(fi + frameClock * cPlants_m_RotationFrequency * 0.0016666667f);
         Mat4CopySetReorderVolatile(&branchMat, &t4mat_Identity);
         fSinCos(&sinAngle, &cosAngle, angle);
@@ -858,10 +860,10 @@ void cPlants::update()
         Mat4MulInPlaceSetReorderVolatile(pm, &rotMat);
         t4Matrix* cell = &cPlants_m_meshDeformationMatrixList[i];
         Mat4CopySetReorderVolatile(cell, &t4mat_Identity);
-        cell->row[2].x += fSin(cPlants_m_SwayDirection * 0.017453294f) * amp;
-        cell->row[2].y += fCos(cPlants_m_SwayDirection * 0.017453294f) * amp;
-        branchMat.row[0].z += amp2 * fSin(cPlants_m_BranchDirection * 0.017453294f);
-        branchMat.row[1].z += amp2 * fCos(cPlants_m_BranchDirection * 0.017453294f);
+        cell->row[2].x += fSin(deg2rad(cPlants_m_SwayDirection)) * amp;
+        cell->row[2].y += fCos(deg2rad(cPlants_m_SwayDirection)) * amp;
+        branchMat.row[0].z += amp2 * fSin(deg2rad(cPlants_m_BranchDirection));
+        branchMat.row[1].z += amp2 * fCos(deg2rad(cPlants_m_BranchDirection));
         Mat4MulSetReorderVolatile(&product, cell, &branchMat);
         Mat4CopySetReorderVolatile(&rotMat, &product);
         Mat4CopySetReorderVolatile(cell, &rotMat);
@@ -1847,7 +1849,7 @@ void cScreenTint::update()
     int trig = cScreenTint_m_FrameId;
     if (lightFrame < 0) {
         if (RandF_0C60() < cScreenTint_m_LightningChance * cScreenTint_m_LightningChance) {
-            DoLightningFlash(RandRange_0C60(0.019999999552965164f, 2.0f) * 100000.0f);
+            DoLightningFlash(RandRange_0C60(0.02f, 2.0f) * 100000.0f);
         }
         return;
     }
@@ -1920,7 +1922,7 @@ extern "C" void DoLightningFlash(float flashDistance)
         cScreenTint_m_lightningFrame = 0;
         cScreenTint_m_lightningBrightness = 0.0f;
         cScreenTint_m_flashDistance = flashDistance;
-        cScreenTint_m_timeTillThunder = (int)(flashDistance * 0.0018072288949042559f);
+        cScreenTint_m_timeTillThunder = (int)(flashDistance * 0.0018072289f);
     }
 }
 #endif

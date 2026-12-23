@@ -1570,12 +1570,12 @@ void cOVStateHUD1P::renderRank(char* obj, int* rider, int x)
         *w = (*w & ~0x3E0) | (((obj[898] - 1) << 5) & 0x3E0);
         pa = drawPos;
         sa = size2;
-        cOVStateHUD1P_renderGlow_E1B0(((char*)this), &col, &pa, &sa, ((float*)rider)[19], 1.8101750612258911f,
-                1.8101750612258911f, 0.5f, 1.0f);
+        cOVStateHUD1P_renderGlow_E1B0(((char*)this), &col, &pa, &sa, ((float*)rider)[19], 1.8101751f,
+                1.8101751f, 0.5f, 1.0f);
         pa = suffixPos;
         sb = size1;
-        cOVStateHUD1P_renderGlow_E1B0(((char*)this), &col, &pa, &sb, ((float*)rider)[19], 1.8101750612258911f,
-                1.8101750612258911f, 0.5f, 1.0f);
+        cOVStateHUD1P_renderGlow_E1B0(((char*)this), &col, &pa, &sb, ((float*)rider)[19], 1.8101751f,
+                1.8101751f, 0.5f, 1.0f);
     }
 }
 #endif
@@ -1905,7 +1905,7 @@ extern "C" void cOVStateHUD1P_renderUberChar(cOVStateHUD1P* self, int elems, tHU
     } else {
         defIndex = tab.e[idx].a;
     }
-    col.r = 0.4000000059604645f;
+    col.r = 0.4f;
     col.g = 1.0f;
     col.b = 1.0f;
     col.a = 1.0f;
@@ -1918,8 +1918,8 @@ extern "C" void cOVStateHUD1P_renderUberChar(cOVStateHUD1P* self, int elems, tHU
     tHUDDef_getPos(letterDef, &elemPos);
     tHUDDef_getSize(letterDef, &size, 0);
     cOVStateHUD1P_calcElemPos(((char*)self), &drawPos, &elemPos, &size, scale, letterDef[0x20], letterDef[33], mode);
-    scale[0] = scale[0] * 0.0555555559694767f * size.x;
-    scale[1] = scale[1] * 0.0555555559694767f * size.y;
+    scale[0] = scale[0] * (1.0f / 18.0f) * size.x;
+    scale[1] = scale[1] * (1.0f / 18.0f) * size.y;
     int* w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
     *w = (*w & ~0x3E0) | (((letterDef[34] + layer) << 5) & 0x3E0);
     *(Col_E7E0*)&self->mpHUDFont->Color[0] = col;
@@ -1946,7 +1946,8 @@ extern "C" void cOVStateHUD1P_renderUberChar(cOVStateHUD1P* self, int elems, tHU
             int under = layer - 1;
             w = (int*)(&GrMan->m_pCurrentDrawState->m_bitGroups[2]);
             *w = (*w & ~0x3E0) | (((bkgdDef[34] + under) << 5) & 0x3E0);
-            draw_ED48(((char*)self), (Col_E7E0*)(&rider->uberGlowColour), &drawPos, &size, rider->uberGlowFrame, 3.4000000953674316f, 3.4000000953674316f, 0.2603548765182495f, 0.49998536705970764f);
+            draw_ED48(((char*)self), (Col_E7E0*)(&rider->uberGlowColour), &drawPos, &size, rider->uberGlowFrame, 3.4f,
+                      3.4f, 0.26035488f, 0.49998537f);
         }
     }
 }
@@ -2099,7 +2100,7 @@ void cOVStateHUD1P::renderFinishMessage(int elems, int* rider, int x, int flag)
         int val = cGameModeMan_uiFinalScores[k];
         PC_HOOK(career_coop_total, k, &val); // PC: co-op Freestyle: the duo's score on either screen (pc/ctm)
         if (gameMode == kGAMEMODE_RACE || gameMode == kGAMEMODE_TIMECHALLENGE) {
-            int t = (int)((float)val * 0.01666666753590107f);
+            int t = (int)((float)val * (1.0f / 60.0f));
             int rem = t % 3600;
             sprintf(buf, str_pct_02d_pct_02d_pct_02d_b, t / 3600, rem / 60, rem % 60);
         } else {
@@ -2108,8 +2109,8 @@ void cOVStateHUD1P::renderFinishMessage(int elems, int* rider, int x, int flag)
         cFont* t = mpHUDFont;
         drawPos.x += size.x * 0.5f;
         drawPos.y += size.y;
-        sc.x *= 1.907578468322754f;
-        sc.y *= 1.907578468322754f;
+        sc.x *= 1.9075785f;
+        sc.y *= 1.9075785f;
         t->Scale.x = t->BaseScale.x * sc.x;
         t->Scale.y = t->BaseScale.y * sc.y;
         col = kFinishResultsMsgColour;
@@ -2180,8 +2181,8 @@ void cOVStateHUD1P::renderCollectibles(char* obj, cRider* rider, int x, float an
         scale.x = 1.0f;
         scale.y = 1.0f;
         void* iface = cBE_getInterface_Fv(cBE_getBE(), 10);
-        if (animFrame < 0.4399542808532715f) {
-            float pulsePhase = animFrame * 2.272963523864746f;
+        if (animFrame < 0.43995428f) {
+            float pulsePhase = animFrame * 2.2729635f;
             pulseScale = cSinCosTable_gSinCosTable[(int)(pulsePhase * 12.566370964050293f * 81.4873275756836f) & 0x1FF] * 0.19996199011802673f * (1.0f - pulsePhase * pulsePhase) + 1.0f;
         }
         tHUDDef_getPos(obj + 0x804, &elemPos);
@@ -2202,7 +2203,7 @@ void cOVStateHUD1P::renderCollectibles(char* obj, cRider* rider, int x, float an
         cFont* tx = mpHUDFont;
         drawPos.x += size.x;
         drawPos.y += (size.y - (float)tx->MaxCharHeight * tx->BaseScale.y * sc.y) * 0.5f;
-        if (animFrame > 0.4399542808532715f) {
+        if (animFrame > 0.43995428f) {
             tHUDDef_getColour(obj + 0x804, &col);
         } else {
             col = cOVStateHUD1P_collectibleFlashColour;
@@ -2624,15 +2625,15 @@ void cOVStateHUD1P::func_002204A0(tHUDDef* defs, int slideX)
     cFont* hudFont = mpHUDFont;
     hudFont->Scale.x = hudFont->BaseScale.x * scale.x;
     hudFont->Scale.y = hudFont->BaseScale.y * scale.y;
-    feScale.x = scale.x * 0.7500171661376953f;
-    feScale.y = scale.y * 0.7500171661376953f;
+    feScale.x = scale.x * 0.75001717f;
+    feScale.y = scale.y * 0.75001717f;
     cFont* feFont = mpFEFont;
     feFont->Scale.x = feFont->BaseScale.x * feScale.x;
     feFont->Scale.y = feFont->BaseScale.y * feScale.y;
     mpHUDFont->ShadowOffset = shadow;
     mpFEFont->ShadowOffset = shadow;
     setDrawLayer_04A0(layer + 2);
-    pos.y += 14.00235652923584f;
+    pos.y += 14.002357f;
     int line;
     for (line = 0; line < mBigRadioTextLinesNum; line++) {
         cFont* font = mpFEFont;

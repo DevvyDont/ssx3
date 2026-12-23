@@ -1296,7 +1296,7 @@ void cSpring::setupSpring(tSpringData* sdata, float len)
     spring->ASpring = sdata->ASpring;
     spring->ADamp = sdata->ADamp;
     spring->ForceScale = sdata->ForceScale;
-    spring->TorqueScale = sdata->TorqueScale * 9.999999974752427e-07f;
+    spring->TorqueScale = sdata->TorqueScale * 0.000001f;
     spring->Length = sdata->LengthScale;
     spring->SegLen = len / (float)(n - 1);
     cSpring_setupNodes(this);

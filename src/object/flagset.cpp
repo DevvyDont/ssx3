@@ -373,7 +373,7 @@ void cFlagSet::updateGrid(t3Vector* vout)
     float mag[4];
     int i;
     for (i = 0; i < 4; i++) {
-        aTime[i] = mFlagTime[i] * -6.2831854820251465f;
+        aTime[i] = mFlagTime[i] * -6.2831855f;
         mag[i] = mFlagData.mMagnitude[i] * windRatio;
     }
     sFsV3_CM horizontalOffset[10];
@@ -393,15 +393,15 @@ void cFlagSet::updateGrid(t3Vector* vout)
         } else if (mFlagData.mOppositeSideHeld == true) {
             idx = mFlagVertsHorizontal - i - 1;
         }
-        float colAngle = iRatio * 6.2831854820251465f;
-        int n = (int)((aTime[0] + colAngle * mFlagData.mFrequency[0]) * 81.4873275756836f) & 0x1FF;
+        float colAngle = iRatio * 6.2831855f;
+        int n = (int)((aTime[0] + colAngle * mFlagData.mFrequency[0]) * 81.48733f) & 0x1FF;
         float waveSin = cSinCosTable_gSinCosTable[n];
         float waveCos = cSinCosTable_gSinCosTable[n + 0x80];
         if (!bothHeld) {
             accX += mag[0] * iRatioMultiplier * waveCos;
         }
         horizontalOffset[idx] = sFsV3_CM(mag[0] * iRatioMultiplier * waveSin, accX, 0.0f);
-        n = (int)((aTime[1] + colAngle * mFlagData.mFrequency[1]) * 81.4873275756836f) & 0x1FF;
+        n = (int)((aTime[1] + colAngle * mFlagData.mFrequency[1]) * 81.48733f) & 0x1FF;
         waveSin = cSinCosTable_gSinCosTable[n];
         waveCos = cSinCosTable_gSinCosTable[n + 0x80];
         if (!bothHeld) {
@@ -444,8 +444,8 @@ void cFlagSet::updateGrid(t3Vector* vout)
                 if (iRatio > 0.0f && mag[2] > 0.01f) {
                     float tRatio = (iRatio + jRatio) * 0.5f;
                     float tRatioMultiplier = (iRatioMultiplier + jRatio) * 0.5f;
-                    int n = (int)((aTime[2] + tRatio * (mFlagData.mFrequency[2] * 6.2831854820251465f))
-                                  * 81.4873275756836f) & 0x1FF;
+                    int n = (int)((aTime[2] + tRatio * (mFlagData.mFrequency[2] * 6.2831855f))
+                                  * 81.48733f) & 0x1FF;
                     float waveSin = cSinCosTable_gSinCosTable[n];
                     float waveCos = cSinCosTable_gSinCosTable[n + 0x80];
                     out[vertexIndex] += sFsV3_CM(mag[2] * iRatioMultiplier * waveSin, mag[2] * tRatioMultiplier * waveCos, mag[2] * jRatio * waveSin);
@@ -453,8 +453,8 @@ void cFlagSet::updateGrid(t3Vector* vout)
                 if (iRatio > 0.0f && mag[3] > 0.01f) {
                     float tRatio = (iRatio + jRatio) * 0.5f;
                     float tRatioMultiplier = (iRatioMultiplier + jRatio) * 0.5f;
-                    int n = (int)((aTime[3] + tRatio * (mFlagData.mFrequency[3] * 6.2831854820251465f))
-                                  * 81.4873275756836f) & 0x1FF;
+                    int n = (int)((aTime[3] + tRatio * (mFlagData.mFrequency[3] * 6.2831855f))
+                                  * 81.48733f) & 0x1FF;
                     float waveSin = cSinCosTable_gSinCosTable[n];
                     float waveCos = cSinCosTable_gSinCosTable[n + 0x80];
                     out[vertexIndex] += sFsV3_CM(mag[3] * iRatioMultiplier * waveSin, mag[3] * tRatioMultiplier * waveCos, mag[3] * (1.0f - jRatio) * waveSin);
@@ -872,10 +872,10 @@ cFenceNode* cFenceNode::cFenceNode1(int bucket, void* pInst, tMakeFenceData* tda
         t4Vector dir = Vec4Normalize(MulMat_C8E8((sMat_C8E8*)(&Instance->m_fmTransform), &t4vect_XAxis));
         float speed = AbsF(info->Vel);
         force = Vec4Dot(dir, info->Direct);
-        force = speed * (force * 0.0010000000474974513f);
+        force = speed * (force * 0.001f);
     } else {
         force = Vec4Dot(info->Reflect, info->Direct);
-        force = force * 0.0010000000474974513f * AbsF(info->Vel);
+        force = force * 0.001f * AbsF(info->Vel);
     }
     setForce(force);
     if ((char*)NextInstance != 0)
@@ -916,10 +916,10 @@ cFenceNode::cFenceNode(int bucket, void* pInst, tMakeFenceData* tdata, tCollideI
         t4Vector dir = Vec4Normalize(MulMat_C8E8((sMat_C8E8*)(&Instance->m_fmTransform), &t4vect_XAxis));
         float speed = AbsF(info->Vel);
         force = Vec4Dot(dir, info->Direct);
-        force = speed * (force * 0.0010000000474974513f);
+        force = speed * (force * 0.001f);
     } else {
         force = Vec4Dot(info->Reflect, info->Direct);
-        force = force * 0.0010000000474974513f * AbsF(info->Vel);
+        force = force * 0.001f * AbsF(info->Vel);
     }
     setForce(force);
     if (NextInstance != 0)
@@ -1407,18 +1407,18 @@ void cFenceNode::setupFence()
     sFsCol_D1E8 col[16];
     for (int i = 0; i < 8; i++) {
         float column = (float)i;
-        self->Verts[i] = pos[0] + (pos[1] - pos[0]) * column * 0.1428571492433548f;
-        self->Verts[i + 8] = pos[2] + (pos[3] - pos[2]) * column * 0.1428571492433548f;
-        uv[i] = quv[0] + (quv[1] - quv[0]) * column * 0.1428571492433548f;
-        uv[i + 8] = quv[2] + (quv[3] - quv[2]) * column * 0.1428571492433548f;
+        self->Verts[i] = pos[0] + (pos[1] - pos[0]) * column * (1.0f / 7.0f);
+        self->Verts[i + 8] = pos[2] + (pos[3] - pos[2]) * column * (1.0f / 7.0f);
+        uv[i] = quv[0] + (quv[1] - quv[0]) * column * (1.0f / 7.0f);
+        uv[i + 8] = quv[2] + (quv[3] - quv[2]) * column * (1.0f / 7.0f);
         col[i].A = 1.0f;
-        col[i].R = qcol[0].R + (qcol[1].R - qcol[0].R) * column * 0.1428571492433548f;
-        col[i].G = qcol[0].G + (qcol[1].G - qcol[0].G) * column * 0.1428571492433548f;
-        col[i].B = qcol[0].B + (qcol[1].B - qcol[0].B) * column * 0.1428571492433548f;
+        col[i].R = qcol[0].R + (qcol[1].R - qcol[0].R) * column * (1.0f / 7.0f);
+        col[i].G = qcol[0].G + (qcol[1].G - qcol[0].G) * column * (1.0f / 7.0f);
+        col[i].B = qcol[0].B + (qcol[1].B - qcol[0].B) * column * (1.0f / 7.0f);
         col[i + 8].A = 1.0f;
-        col[i + 8].R = qcol[2].R + (qcol[3].R - qcol[2].R) * column * 0.1428571492433548f;
-        col[i + 8].G = qcol[2].G + (qcol[3].G - qcol[2].G) * column * 0.1428571492433548f;
-        col[i + 8].B = qcol[2].B + (qcol[3].B - qcol[2].B) * column * 0.1428571492433548f;
+        col[i + 8].R = qcol[2].R + (qcol[3].R - qcol[2].R) * column * (1.0f / 7.0f);
+        col[i + 8].G = qcol[2].G + (qcol[3].G - qcol[2].G) * column * (1.0f / 7.0f);
+        col[i + 8].B = qcol[2].B + (qcol[3].B - qcol[2].B) * column * (1.0f / 7.0f);
     }
     self->GridMesh->Update((float*)pos, (float*)col, (float*)uv);
     self->updateGrid();
@@ -1444,7 +1444,7 @@ void cFenceNode::onCollide(const tCollideInfo* obj, const tIntersectInfo*, cBein
     tCollideInfo* hitInfo = (tCollideInfo*)obj;
     if (ForceMax >= 1.0f) return;
     float dot = Vec4Dot(hitInfo->Reflect, hitInfo->Direct);
-    setForce(dot * 0.0010000000474974513f * hitInfo->Vel);
+    setForce(dot * 0.001f * hitInfo->Vel);
     if (NextPropTime == 0) NextPropTime = 4;
     if (PrevPropTime == 0) PrevPropTime = 4;
 }
@@ -1592,10 +1592,10 @@ cAnimNode::cAnimNode(int bucket, tObjNodeType type, tInstanceRecord* pInstance, 
         startTime = cAnimFrame_getStartTime(AnimFrames);
     }
     CurrTime = startTime;
-    FrameStart = 10000000000.0f;
+    FrameStart = 1.0e10f;
     CacheTime = startTime;
     MeshVelocityDirty = 1;
-    FrameEnd = 10000000000.0f;
+    FrameEnd = 1.0e10f;
     cMoveNode* sub = this;
     if (forceVisible || ((unsigned int)sub->Instance->m_iFlags & 1)) {
         tInstanceRecord* n = sub->Instance;

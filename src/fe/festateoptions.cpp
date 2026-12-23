@@ -36,6 +36,7 @@
 #include "fe/festatenet.h"
 #include "sound/soundsys.h"
 #include "ui/uiscreen.h"
+#include "units.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and placement new (for objects whose memory is allocated ahead) for the
 // new-expressions below; the PS2 build calls the constructors by their C names.
@@ -2384,21 +2385,21 @@ extern cPadCache* PadCache;
 void cFEStateOptionsController::vibratePad(int idx, float x, float y)
 {
     signed char i = idx;
-    float scaledX = x * 0.9133333563804626f - 18.518518447875977f;
+    float scaledX = x * 0.91333336f - 18.518518f;
     float clampedX = 0.0f;
     if (scaledX >= 0.0f) {
         clampedX = scaledX;
     }
-    y = y * 0.9916666746139526f;
+    y = y * 0.9916667f;
     cPadDevice* rumbleDevice = 0;
     if (PadCache != 0) {
         rumbleDevice = PadCache->PadDevices[i];
     }
     if (rumbleDevice->numActuators() == cPadDevice::kDualShockActuators) {
         rumbleDevice->setActuator(
-            0, MaxOf(MaxOf((y - 0.5f) * 0.009999999776482582f, (clampedX - 2.0f) / 972.2222290039062f), 0.0f));
+            0, MaxOf(MaxOf((y - 0.5f) * 0.01f, (clampedX - 2.0f) / kph2cps(35.0f)), 0.0f));
         rumbleDevice->setActuator(
-            1, MaxOf(MaxOf((y - 70.0f) * 0.0062500000931322575f, (clampedX - 100.0f) / 5000.0f), 0.0f));
+            1, MaxOf(MaxOf((y - 70.0f) * 0.00625f, (clampedX - 100.0f) / 5000.0f), 0.0f));
     }
 }
 #endif

@@ -16,6 +16,7 @@
 #include "ui/uimenu.h"
 #include "ui/uitext.h"
 #include "placementnew.h"
+#include "units.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -271,7 +272,7 @@ void cFEStateCharSetup::updateWidget()
     lookAt.z = 0.0f;
     lookAt.w = 1.0f;
     cSimpleCamera_setupCamWithPosAndTarget(&cam->mCamera, &pos, &lookAt);
-    cam->mCamera.View = 0.4363323450088501f;
+    cam->mCamera.View = deg2rad(25.0f);
     show3DCharacter(1);
     mbIsFirst = 1;
     updateCharacter3DPos();
@@ -372,7 +373,7 @@ void cFEStateCharSetup::updateCharacter3DPos()
             xf.Q = QuatMul_182EC0(xf.Q, AxisAngle_182EC0(t4vect_XAxis, 0.0f));
         }
         xf.Q = QuatMul_182EC0(xf.Q, AxisAngle_182EC0(t4vect_YAxis, 0.0f));
-        xf.Q = QuatMul_182EC0(xf.Q, AxisAngle_182EC0(t4vect_ZAxis, 1.7453293800354004f));
+        xf.Q = QuatMul_182EC0(xf.Q, AxisAngle_182EC0(t4vect_ZAxis, deg2rad(100.0f)));
         rider->setPose(xf);
         {
             t4VectorXYZW position;

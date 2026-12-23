@@ -2335,7 +2335,7 @@ bool cOVState_CHALLENGE_PREEVENT::onGainTransition(int firstTime)
         case kGAMEEVENT_TIME_PEAK2:
         case kGAMEEVENT_TIME_PEAK3: {
             widget = getObj_1FD320(this, str_timescoretobeat);
-            float mins = (float)stats->uiTimeLimit * 0.01666666753590107f;
+            float mins = (float)stats->uiTimeLimit * (1.0f / 60.0f);
             void* wholeSeconds = fptoui(mins);
             strcpy3_r(num, formatMinutesSeconds(wholeSeconds));
             unsigned short* labelText = lookupString_1FD320(str_kT_OVRCMNTimeToBeatColon);
@@ -3666,9 +3666,9 @@ void cOVState_REWARDS::updateMenu(int base)
         if (mItemSize < 10) {
             tARGB color;
             color.A = 1.0f;
-            color.R = 0.3960784673690796f;
-            color.G = 0.7215686440467834f;
-            color.B = 0.7882353663444519f;
+            color.R = 0.39607847f;
+            color.G = 184.0f / 255.0f;
+            color.B = 0.78823537f;
             textObj->mStaticColour = color;
             textObj->setUseStaticColour(1);
             textObj->setStatic(1);

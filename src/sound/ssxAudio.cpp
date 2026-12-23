@@ -284,7 +284,7 @@ extern "C" char* cSSXAudio_cSSXAudio(cSSXAudio* self, int inchrg, int maxBanks, 
         A_4C68->m6394[i] = 1.0f;
         A_4C68->m63E4[i] = 1.0f;
     }
-    self->SetCurrVolume(0, 0.9090909361839294f);
+    self->SetCurrVolume(0, 0.90909094f);
     self->mPreset = 0;
     self->SetPreset(0);
     self->ReadPlayListNames();
@@ -663,7 +663,7 @@ int cSSXAudio::PlayPositional(int streamIndex, const char* fileName, int fileOff
     PC_HOOK(snd_speaker, &isHuman, viewport); // PC: online, another machine's human speaks as an AI rider (pc/net)
     if (radius <= 0.0f) {
         if (isHuman != 0) {
-            cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 29.997713088989258f,
+            cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 29.997713f,
                                      -1.0f);
         } else {
             cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 100.0f, -1.0f);
@@ -747,15 +747,15 @@ static inline float Atan2_5930(float y, float x)
         if (y == 0.0f)
             return y;
         if (y >= 0.0f)
-            return 1.5707963705062866f;
-        return -1.5707963705062866f;
+            return 1.5707964f;
+        return -1.5707964f;
     }
     float r = func_0031C228(y / x);
     if (x < 0.0f) {
         if (y > 0.0f)
-            r += 3.1415927410125732f;
+            r += 3.1415927f;
         else
-            r -= 3.1415927410125732f;
+            r -= 3.1415927f;
     }
     return r;
 }
@@ -785,10 +785,10 @@ float cSSXAudio::Calc3DPos(cBankMonitorInstance* source, SNDPLAYOPTS* outAngles)
     t4VectorInit tp = vu0MtxApply_5930(&camera->CamMat, t4VectorInit(src[0], src[1], src[2], 1.0f));
     float cy;
     float cz = -100.0f;
-    relPos.x = tp.x * 0.009999999776482582f;
+    relPos.x = tp.x * 0.01f;
     cy = 25.0f;
-    relPos.y = (tp.y + cy) * 0.009999999776482582f;
-    relPos.z = (tp.z + cz) * 0.009999999776482582f;
+    relPos.y = (tp.y + cy) * 0.01f;
+    relPos.z = (tp.z + cz) * 0.01f;
     if (mAudioMode == 0) {
         outAngles->azimuth = 0;
         outAngles->elevation = 0;
@@ -800,10 +800,10 @@ float cSSXAudio::Calc3DPos(cBankMonitorInstance* source, SNDPLAYOPTS* outAngles)
             else
                 outAngles->azimuth = 0xC000;
         } else {
-            outAngles->azimuth = (int)(Atan2_5930(relPos.x, relPos.z) * 10430.3779296875f);
+            outAngles->azimuth = (int)(Atan2_5930(relPos.x, relPos.z) * 10430.378f);
         }
         float len = SqrtF(relPos.x * relPos.x + relPos.z * relPos.z);
-        outAngles->elevation = (int)(Atan2_5930(relPos.y, len) * 10430.3779296875f);
+        outAngles->elevation = (int)(Atan2_5930(relPos.y, len) * 10430.378f);
     }
     return relPos.x * relPos.x + relPos.y * relPos.y + relPos.z * relPos.z;
 }
@@ -1825,7 +1825,7 @@ static inline float clamp_73D8(float f, float lo, float hi)
  */
 float cSSXAudio::Volume2Float(int n)
 {
-    return clamp_73D8(n * 0.09090909361839294f, 0.0f, 1.0f);
+    return clamp_73D8(n * (1.0f / 11.0f), 0.0f, 1.0f);
 }
 #endif
 
@@ -2197,7 +2197,7 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_IncCurrVolume);
  */
 void cSSXAudio::IncCurrVolume(int idx)
 {
-    SetCurrVolume(idx, mSoundVolume[idx].setVolume + 0.09090909361839294f);
+    SetCurrVolume(idx, mSoundVolume[idx].setVolume + 1.0f / 11.0f);
 }
 #endif
 //100%
@@ -2212,7 +2212,7 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DecCurrVolume);
  */
 void cSSXAudio::DecCurrVolume(int idx)
 {
-    SetCurrVolume(idx, mSoundVolume[idx].setVolume - 0.09090909361839294f);
+    SetCurrVolume(idx, mSoundVolume[idx].setVolume - 1.0f / 11.0f);
 }
 #endif
 
@@ -2291,7 +2291,7 @@ void cSSXAudio::DuckVolume(int mask, float finalLevel, float time)
     } else {
         mCurDuck = mask;
         mDuckFinalValue = finalLevel;
-        mDuckStep = (finalLevel - mDuckCurValue) / time * 0.01666666753590107f;
+        mDuckStep = (finalLevel - mDuckCurValue) / time * (1.0f / 60.0f);
         if (mDuckStep != 0.0f)
             mDucking = 1;
     }
@@ -2502,7 +2502,7 @@ void cSSXAudio::LoadMixes()
                 mAudioMixes[mNumAudioMixes].arcadeSpeechLevel = val;
             } else if (strcasecmp(key, str_TIME_b) == 0) {
                 FileParser_AssignInt(&parser, str_TIME_b, &val);
-                mAudioMixes[mNumAudioMixes].time = (float)val * 0.0010000000474974513f;
+                mAudioMixes[mNumAudioMixes].time = (float)val * 0.001f;
             }
         }
         mNumAudioMixes++;
@@ -2525,7 +2525,7 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_MixIntToFloat);
 float cSSXAudio::MixIntToFloat(int i, int pct)
 {
     if (pct >= 0) {
-        return pct * 0.009999999776482582f;
+        return pct * 0.01f;
     }
     if (mMixing != 0) {
         return mMixFinalValue[i];
@@ -2645,7 +2645,7 @@ void cSSXAudio::ChangeMixFinalAndStepValues(int i, int smooth, float target, flo
     float cur = mMixLevel[i];
     if (target != cur) {
         if (smooth != 0) {
-            mMixStep[i] = (target - cur) / time * 0.01666666753590107f;
+            mMixStep[i] = (target - cur) / time * (1.0f / 60.0f);
         }
     } else {
         mMixStep[i] = 0.0f;
@@ -3001,7 +3001,7 @@ void cSSXAudio::InitSoundLevels(int mode)
     if (mode == eGameAudioState_FE) {
         gSFXScaling = 1.0f;
         gMusicScaling = 1.0f;
-        gCharSpchScaling = 0.5999999642372131f;
+        gCharSpchScaling = 0.59999996f;
         gDJSpchScaling = 1.0f;
         gPASpchScaling = 1.0f;
         gBoardScaling = 1.0f;
@@ -3020,26 +3020,26 @@ void cSSXAudio::InitSoundLevels(int mode)
         gPsymonScaling = 1.0f;
         gDeiterScaling = 1.0f;
     } else if (mode == eGameAudioState_Mountain) {
-        gSFXScaling = 0.7999999523162842f;
+        gSFXScaling = 0.79999995f;
         gMusicScaling = 1.0f;
-        gCharSpchScaling = 0.7999999523162842f;
-        gDJSpchScaling = 0.550000011920929f;
-        gPASpchScaling = 0.429999977350235f;
+        gCharSpchScaling = 0.79999995f;
+        gDJSpchScaling = 0.55f;
+        gPASpchScaling = 0.42999998f;
         gBoardScaling = 0.75f;
-        gCollisionScaling = 0.7999999523162842f;
+        gCollisionScaling = 0.79999995f;
         gAmbientScaling = 0.5f;
         gArcadeSFXScaling = 0.75f;
         gArcadeSpeechScaling = 0.75f;
-        gMobyScaling = 0.8999999761581421f;
-        gKaoriScaling = 0.8999999761581421f;
-        gAerielScaling = 0.8999999761581421f;
-        gMacScaling = 0.8999999761581421f;
-        gZoeScaling = 0.7999999523162842f;
-        gGrommetScaling = 0.8499999642372131f;
-        gEliseScaling = 0.8999999761581421f;
+        gMobyScaling = 0.9f;
+        gKaoriScaling = 0.9f;
+        gAerielScaling = 0.9f;
+        gMacScaling = 0.9f;
+        gZoeScaling = 0.79999995f;
+        gGrommetScaling = 0.84999996f;
+        gEliseScaling = 0.9f;
         gRocoScaling = 1.0f;
         gPsymonScaling = 1.0f;
-        gDeiterScaling = 0.949999988079071f;
+        gDeiterScaling = 0.95f;
     }
     SetCurrVolume(0, GetCurrSetVolume(0));
     SetCurrVolume(1, GetCurrSetVolume(1));
@@ -3074,59 +3074,59 @@ void cSSXAudio::SetPreset(int mode)
     mPreset = mode;
     switch (mode) {
     case kSOUNDPRESET_All:
-        SetCurrVolume(1, 0.9090909361839294f);
-        SetCurrVolume(5, 0.9090909361839294f);
-        SetCurrVolume(2, 0.9090909361839294f);
-        SetCurrVolume(3, 0.9090909361839294f);
-        SetCurrVolume(4, 0.9090909361839294f);
-        SetCurrVolume(6, 0.9090909361839294f);
-        SetCurrVolume(7, 0.9090909361839294f);
-        SetCurrVolume(8, 0.9090909361839294f);
-        SetCurrVolume(9, 0.9090909361839294f);
-        SetCurrVolume(10, 0.9090909361839294f);
+        SetCurrVolume(1, 0.90909094f);
+        SetCurrVolume(5, 0.90909094f);
+        SetCurrVolume(2, 0.90909094f);
+        SetCurrVolume(3, 0.90909094f);
+        SetCurrVolume(4, 0.90909094f);
+        SetCurrVolume(6, 0.90909094f);
+        SetCurrVolume(7, 0.90909094f);
+        SetCurrVolume(8, 0.90909094f);
+        SetCurrVolume(9, 0.90909094f);
+        SetCurrVolume(10, 0.90909094f);
         SetArcadeSFX(1);
         break;
     case kSOUNDPRESET_NoSpeech:
-        SetCurrVolume(1, 0.9090909361839294f);
-        SetCurrVolume(5, 0.9090909361839294f);
+        SetCurrVolume(1, 0.90909094f);
+        SetCurrVolume(5, 0.90909094f);
         SetCurrVolume(2, 0.0f);
         SetCurrVolume(3, 0.0f);
         SetCurrVolume(4, 0.0f);
-        SetCurrVolume(6, 0.9090909361839294f);
-        SetCurrVolume(7, 0.9090909361839294f);
-        SetCurrVolume(8, 0.9090909361839294f);
+        SetCurrVolume(6, 0.90909094f);
+        SetCurrVolume(7, 0.90909094f);
+        SetCurrVolume(8, 0.90909094f);
         SetCurrVolume(9, 0.0f);
         SetCurrVolume(10, 0.0f);
         SetArcadeSFX(1);
         break;
     case kSOUNDPRESET_NoMusic:
         SetCurrVolume(1, 0.0f);
-        SetCurrVolume(5, 0.9090909361839294f);
-        SetCurrVolume(2, 0.9090909361839294f);
-        SetCurrVolume(3, 0.9090909361839294f);
-        SetCurrVolume(4, 0.9090909361839294f);
-        SetCurrVolume(6, 0.9090909361839294f);
-        SetCurrVolume(7, 0.9090909361839294f);
-        SetCurrVolume(8, 0.9090909361839294f);
-        SetCurrVolume(9, 0.9090909361839294f);
-        SetCurrVolume(10, 0.9090909361839294f);
+        SetCurrVolume(5, 0.90909094f);
+        SetCurrVolume(2, 0.90909094f);
+        SetCurrVolume(3, 0.90909094f);
+        SetCurrVolume(4, 0.90909094f);
+        SetCurrVolume(6, 0.90909094f);
+        SetCurrVolume(7, 0.90909094f);
+        SetCurrVolume(8, 0.90909094f);
+        SetCurrVolume(9, 0.90909094f);
+        SetCurrVolume(10, 0.90909094f);
         SetArcadeSFX(1);
         break;
     case kSOUNDPRESET_EffectsOnly:
         SetCurrVolume(1, 0.0f);
-        SetCurrVolume(5, 0.9090909361839294f);
+        SetCurrVolume(5, 0.90909094f);
         SetCurrVolume(2, 0.0f);
         SetCurrVolume(3, 0.0f);
         SetCurrVolume(4, 0.0f);
-        SetCurrVolume(6, 0.9090909361839294f);
-        SetCurrVolume(7, 0.9090909361839294f);
-        SetCurrVolume(8, 0.9090909361839294f);
+        SetCurrVolume(6, 0.90909094f);
+        SetCurrVolume(7, 0.90909094f);
+        SetCurrVolume(8, 0.90909094f);
         SetCurrVolume(9, 0.0f);
         SetCurrVolume(10, 0.0f);
         SetArcadeSFX(1);
         break;
     case kSOUNDPRESET_MusicOnly:
-        SetCurrVolume(1, 0.9090909361839294f);
+        SetCurrVolume(1, 0.90909094f);
         SetCurrVolume(5, 0.0f);
         SetCurrVolume(2, 0.0f);
         SetCurrVolume(3, 0.0f);

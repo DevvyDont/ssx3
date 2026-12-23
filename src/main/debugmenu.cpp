@@ -560,7 +560,7 @@ extern float cHeightFog_m_Thickness;
 cHeightFogMenu::cHeightFogMenu()
     : TitleItem(str_Height_Fog_Menu), SpaceItem(40), EnableItem(0, &cHeightFog_m_Enable, 0, 1, str_Enable),
       StartHeightItem(1, &cHeightFog_m_StartHeight, -100000.0f, 100000.0f, str_Start_Height),
-      ThicknessItem(2, &cHeightFog_m_Thickness, 9.999999747378752e-05f, 10000.0f, str_Thickness)
+      ThicknessItem(2, &cHeightFog_m_Thickness, 0.0001f, 10000.0f, str_Thickness)
 {
     addItem(&TitleItem, -1);
     addItem(&SpaceItem, -1);
@@ -2533,22 +2533,22 @@ extern "C" void __sti__visualeffectsmenu_cpp(int init, int prio)
     if (prio == DEFAULT_INIT_PRIORITY) {
         if (init != 0) {
             new (&cfm_sav_Render_Halo_SUN_kSunColour) sV4_E8D8(1.0f, 1.0f, 1.0f, 0.5f);
-            new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour) sV4_E8D8(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-            new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour) sV4_E8D8(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-            new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour) sV4_E8D8(0.22426900267601013f, 0.9402310252189636f,
-          0.5425059795379639f, 0.0004030000127386302f);
-            new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour) sV4_E8D8(0.4652079939842224f, 0.32170501351356506f,
-          0.9943439960479736f, 0.0f);
-            new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour) sV4_E8D8(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
-            new (&cfm_sav_Render_Halo_SUN_LENS5_kLens5Colour) sV4_E8D8(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f,
-          0.4398239850997925f);
-            new (&cfm_sav_Render_Halo_SUN_LENS6_kLens6Colour) sV4_E8D8(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
-            new (&cfm_sav_Render_Halo_SUN_LENS7_kLens7Colour) sV4_E8D8(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
-            new (&cfm_sav_Render_Halo_SUN_LENS8_kLens8Colour) sV4_E8D8(0.8936439752578735f, 0.5263469815254211f, 0.5051450133323669f,
-          0.8687300086021423f);
+            new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour) sV4_E8D8(0.499868f, 1.0f, 1.0f, 0.0f);
+            new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour) sV4_E8D8(0.129517f, 1.0f, 1.0f, 0.0f);
+            new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour) sV4_E8D8(0.224269f, 0.940231f,
+          0.542506f, 0.000403f);
+            new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour) sV4_E8D8(0.465208f, 0.321705f,
+          0.994344f, 0.0f);
+            new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour) sV4_E8D8(0.177926f, 1.0f, 1.0f, 0.0f);
+            new (&cfm_sav_Render_Halo_SUN_LENS5_kLens5Colour) sV4_E8D8(0.441174f, 0.413886f, 0.321126f,
+          0.439824f);
+            new (&cfm_sav_Render_Halo_SUN_LENS6_kLens6Colour) sV4_E8D8(0.500997f, 0.248496f, 1.0f, 1.0f);
+            new (&cfm_sav_Render_Halo_SUN_LENS7_kLens7Colour) sV4_E8D8(0.276873f, 0.639562f, 0.134239f, 0.0f);
+            new (&cfm_sav_Render_Halo_SUN_LENS8_kLens8Colour) sV4_E8D8(0.893644f, 0.526347f, 0.505145f,
+          0.86873f);
             new (&cfm_sav_Render_Irradiance_kAmbientModulate) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
             new (&cfm_sav_Render_Sky_kSkyColor) sV4_E8D8(1.0f, 0.0f, 0.0f, 0.0f);
-            new (&D_004C9620) sV4_E8D8(1.0f, 0.550000011920929f, 0.5350000262260437f, 0.550000011920929f);
+            new (&D_004C9620) sV4_E8D8(1.0f, 0.55f, 0.535f, 0.55f);
             new (&D_004C9630) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
             new (&D_004C9640) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
             new (&D_004C9650) sV4_E8D8(1.0f, 0.0f, 0.0f, 0.0f);
@@ -2557,39 +2557,39 @@ extern "C" void __sti__visualeffectsmenu_cpp(int init, int prio)
             new (&D_004C9680) sV4_E8D8(1.0f, 0.5f, 1.0f, 0.5f);
             new (&D_004C9690) sV4_E8D8(1.0f, 0.5f, 1.0f, 0.5f);
             new (&D_004C96A0) sV4_E8D8(1.0f, 0.5f, 1.0f, 0.5f);
-            new (&D_004C96B0) sV4_E8D8(1.0f, 0.7828119993209839f, 0.06171900033950806f, 0.03984399884939194f);
-            new (&D_004C96C0) sV4_E8D8(1.0f, 1.0f, 0.7988259792327881f, 0.0f);
-            new (&D_004C96D0) sV4_E8D8(0.9886710047721863f, 0.9230499863624573f, 0.34311699867248535f, 0.0f);
+            new (&D_004C96B0) sV4_E8D8(1.0f, 0.782812f, 0.061719f, 0.039844f);
+            new (&D_004C96C0) sV4_E8D8(1.0f, 1.0f, 0.798826f, 0.0f);
+            new (&D_004C96D0) sV4_E8D8(0.988671f, 0.92305f, 0.343117f, 0.0f);
             new (&D_004C96E0) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (&D_004C96F0) sV4_E8D8(1.0f, 1.0f, 0.7976430058479309f, 0.0f);
-            new (&D_004C9700) sV4_E8D8(1.0f, 0.9222670197486877f, 0.34179699420928955f, 0.0f);
-            new (&D_004C9710) sV4_E8D8(1.0f, 0.7847639918327332f, 0.06054700165987015f, 0.04062499850988388f);
-            new (&D_004C9720) sV4_E8D8(1.0f, 0.800000011920929f, 0.44999998807907104f, 1.0f);
-            new (&D_004C9730) sV4_E8D8(1.0f, 0.3281260132789612f, 1.0f, 0.3539060056209564f);
+            new (&D_004C96F0) sV4_E8D8(1.0f, 1.0f, 0.797643f, 0.0f);
+            new (&D_004C9700) sV4_E8D8(1.0f, 0.922267f, 0.341797f, 0.0f);
+            new (&D_004C9710) sV4_E8D8(1.0f, 0.784764f, 0.060547f, 0.040625f);
+            new (&D_004C9720) sV4_E8D8(1.0f, 0.8f, 0.45f, 1.0f);
+            new (&D_004C9730) sV4_E8D8(1.0f, 0.328126f, 1.0f, 0.353906f);
             new (&D_004C9740) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
             new (&D_004C9750) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (&D_004C9760) sV4_E8D8(1.0f, 0.8613290190696716f, 0.38124799728393555f, 0.0f);
+            new (&D_004C9760) sV4_E8D8(1.0f, 0.861329f, 0.381248f, 0.0f);
             new (&D_004C9770) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (&D_004C9780) sV4_E8D8(1.0f, 0.3244380056858063f, 1.0f, 0.0f);
+            new (&D_004C9780) sV4_E8D8(1.0f, 0.324438f, 1.0f, 0.0f);
             new (&D_004C9790) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
             new (&D_004C97A0) sV4_E8D8(1.0f, 1.0f, 0.0f, 0.0f);
-            new (&D_004C97B0) sV4_E8D8(0.7007060050964355f, 0.0f, 0.0f, 0.0f);
-            new (&D_004C97C0) sV4_E8D8(1.0f, 0.7828530073165894f, 0.06140600144863129f, 0.04146299883723259f);
-            new (&D_004C97D0) sV4_E8D8(1.0f, 0.32487601041793823f, 1.0f, 0.35280099511146545f);
-            new (&D_004C97E0) sV4_E8D8(1.0f, 1.0f, 0.7977359890937805f, 0.0f);
-            new (&D_004C97F0) sV4_E8D8(1.0f, 0.4937489926815033f, 1.0f, 0.49179700016975403f);
+            new (&D_004C97B0) sV4_E8D8(0.700706f, 0.0f, 0.0f, 0.0f);
+            new (&D_004C97C0) sV4_E8D8(1.0f, 0.782853f, 0.061406f, 0.041463f);
+            new (&D_004C97D0) sV4_E8D8(1.0f, 0.324876f, 1.0f, 0.352801f);
+            new (&D_004C97E0) sV4_E8D8(1.0f, 1.0f, 0.797736f, 0.0f);
+            new (&D_004C97F0) sV4_E8D8(1.0f, 0.493749f, 1.0f, 0.491797f);
             new (&D_004C9800) sV4_E8D8(1.0f, 1.0f, 1.0f, 1.0f);
-            new (&D_004C9810) sV4_E8D8(1.0f, 0.800000011920929f, 1.0f, 0.800000011920929f);
+            new (&D_004C9810) sV4_E8D8(1.0f, 0.8f, 1.0f, 0.8f);
             new (&D_004C9820) sV4_E8D8(1.0f, 1.0f, 0.0f, 0.0f);
             new (&D_004C9830) sV4_E8D8(1.0f, 1.0f, 0.0f, 0.0f);
             new (&D_004C9840) sV4_E8D8(1.0f, 1.0f, 0.0f, 0.0f);
-            new (&D_004C9850) sV4_E8D8(1.0f, 0.3273420035839081f, 1.0f, 0.35390499234199524f);
-            new (&D_004C9860) sV4_E8D8(1.0f, 1.0f, 0.061000000685453415f, 0.039000000804662704f);
-            new (&D_004C9870) sV4_E8D8(1.0f, 1.0f, 0.7999979853630066f, 0.0f);
-            new (&D_004C9880) sV4_E8D8(1.0f, 0.9589840173721313f, 0.6143789887428284f, 0.0f);
-            new (&D_004C9890) sV4_E8D8(1.0f, 0.9285150170326233f, 0.3399839997291565f, 0.0f);
-            new (&D_004C98A0) sV4_E8D8(1.0f, 0.8738250136375427f, 0.24931700527668f, 0.017578000202775f);
-            new (&D_004C98B0) sV4_E8D8(1.0f, 0.7843739986419678f, 0.06132800132036209f, 0.03945299983024597f);
+            new (&D_004C9850) sV4_E8D8(1.0f, 0.327342f, 1.0f, 0.353905f);
+            new (&D_004C9860) sV4_E8D8(1.0f, 1.0f, 0.061f, 0.039f);
+            new (&D_004C9870) sV4_E8D8(1.0f, 1.0f, 0.799998f, 0.0f);
+            new (&D_004C9880) sV4_E8D8(1.0f, 0.958984f, 0.614379f, 0.0f);
+            new (&D_004C9890) sV4_E8D8(1.0f, 0.928515f, 0.339984f, 0.0f);
+            new (&D_004C98A0) sV4_E8D8(1.0f, 0.873825f, 0.249317f, 0.017578f);
+            new (&D_004C98B0) sV4_E8D8(1.0f, 0.784374f, 0.061328f, 0.039453f);
             new (&D_004C98C0) sV4_E8D8(1.0f, 0.0f, 1.0f, 0.0f);
             new (&D_004C98D0) sV4_E8D8(1.0f, 1.0f, 0.0f, 0.0f);
             D_004A4FEC = 0;
@@ -3789,22 +3789,22 @@ extern "C" void __sti__aivisualeffectsmenu_cpp(int init, int prio)
     if (prio == DEFAULT_INIT_PRIORITY) {
         if (init != 0) {
             new (cfm_sav_Render_Halo_SUN_kSunColour_2) sV4_0CB0(1.0f, 1.0f, 1.0f, 0.5f);
-            new (cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_2) sV4_0CB0(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-            new (cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_2) sV4_0CB0(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-            new (cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_2) sV4_0CB0(0.22426900267601013f, 0.9402310252189636f,
-          0.5425059795379639f, 0.0004030000127386302f);
-            new (cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_2) sV4_0CB0(0.4652079939842224f, 0.32170501351356506f,
-          0.9943439960479736f, 0.0f);
-            new (cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_2) sV4_0CB0(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
-            new (cfm_sav_Render_Halo_SUN_LENS5_kLens5Colour_2) sV4_0CB0(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f,
-          0.4398239850997925f);
-            new (cfm_sav_Render_Halo_SUN_LENS6_kLens6Colour_2) sV4_0CB0(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
-            new (cfm_sav_Render_Halo_SUN_LENS7_kLens7Colour_2) sV4_0CB0(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
-            new (cfm_sav_Render_Halo_SUN_LENS8_kLens8Colour_2) sV4_0CB0(0.8936439752578735f, 0.5263469815254211f, 0.5051450133323669f,
-          0.8687300086021423f);
+            new (cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_2) sV4_0CB0(0.499868f, 1.0f, 1.0f, 0.0f);
+            new (cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_2) sV4_0CB0(0.129517f, 1.0f, 1.0f, 0.0f);
+            new (cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_2) sV4_0CB0(0.224269f, 0.940231f,
+          0.542506f, 0.000403f);
+            new (cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_2) sV4_0CB0(0.465208f, 0.321705f,
+          0.994344f, 0.0f);
+            new (cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_2) sV4_0CB0(0.177926f, 1.0f, 1.0f, 0.0f);
+            new (cfm_sav_Render_Halo_SUN_LENS5_kLens5Colour_2) sV4_0CB0(0.441174f, 0.413886f, 0.321126f,
+          0.439824f);
+            new (cfm_sav_Render_Halo_SUN_LENS6_kLens6Colour_2) sV4_0CB0(0.500997f, 0.248496f, 1.0f, 1.0f);
+            new (cfm_sav_Render_Halo_SUN_LENS7_kLens7Colour_2) sV4_0CB0(0.276873f, 0.639562f, 0.134239f, 0.0f);
+            new (cfm_sav_Render_Halo_SUN_LENS8_kLens8Colour_2) sV4_0CB0(0.893644f, 0.526347f, 0.505145f,
+          0.86873f);
             new (cfm_sav_Render_Irradiance_kAmbientModulate_2) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
             new (cfm_sav_Render_Sky_kSkyColor_2) sV4_0CB0(1.0f, 0.0f, 0.0f, 0.0f);
-            new (D_004D19C8) sV4_0CB0(1.0f, 0.550000011920929f, 0.5350000262260437f, 0.550000011920929f);
+            new (D_004D19C8) sV4_0CB0(1.0f, 0.55f, 0.535f, 0.55f);
             new (D_004D19D8) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
             new (D_004D19E8) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
             new (D_004D19F8) sV4_0CB0(1.0f, 0.0f, 0.0f, 0.0f);
@@ -3813,39 +3813,39 @@ extern "C" void __sti__aivisualeffectsmenu_cpp(int init, int prio)
             new (D_004D1A28) sV4_0CB0(1.0f, 0.5f, 1.0f, 0.5f);
             new (D_004D1A38) sV4_0CB0(1.0f, 0.5f, 1.0f, 0.5f);
             new (D_004D1A48) sV4_0CB0(1.0f, 0.5f, 1.0f, 0.5f);
-            new (D_004D1A58) sV4_0CB0(1.0f, 0.7828119993209839f, 0.06171900033950806f, 0.03984399884939194f);
-            new (D_004D1A68) sV4_0CB0(1.0f, 1.0f, 0.7988259792327881f, 0.0f);
-            new (D_004D1A78) sV4_0CB0(0.9886710047721863f, 0.9230499863624573f, 0.34311699867248535f, 0.0f);
+            new (D_004D1A58) sV4_0CB0(1.0f, 0.782812f, 0.061719f, 0.039844f);
+            new (D_004D1A68) sV4_0CB0(1.0f, 1.0f, 0.798826f, 0.0f);
+            new (D_004D1A78) sV4_0CB0(0.988671f, 0.92305f, 0.343117f, 0.0f);
             new (D_004D1A88) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004D1A98) sV4_0CB0(1.0f, 1.0f, 0.7976430058479309f, 0.0f);
-            new (D_004D1AA8) sV4_0CB0(1.0f, 0.9222670197486877f, 0.34179699420928955f, 0.0f);
-            new (D_004D1AB8) sV4_0CB0(1.0f, 0.7847639918327332f, 0.06054700165987015f, 0.04062499850988388f);
-            new (D_004D1AC8) sV4_0CB0(1.0f, 0.800000011920929f, 0.44999998807907104f, 1.0f);
-            new (D_004D1AD8) sV4_0CB0(1.0f, 0.3281260132789612f, 1.0f, 0.3539060056209564f);
+            new (D_004D1A98) sV4_0CB0(1.0f, 1.0f, 0.797643f, 0.0f);
+            new (D_004D1AA8) sV4_0CB0(1.0f, 0.922267f, 0.341797f, 0.0f);
+            new (D_004D1AB8) sV4_0CB0(1.0f, 0.784764f, 0.060547f, 0.040625f);
+            new (D_004D1AC8) sV4_0CB0(1.0f, 0.8f, 0.45f, 1.0f);
+            new (D_004D1AD8) sV4_0CB0(1.0f, 0.328126f, 1.0f, 0.353906f);
             new (D_004D1AE8) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
             new (D_004D1AF8) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004D1B08) sV4_0CB0(1.0f, 0.8613290190696716f, 0.38124799728393555f, 0.0f);
+            new (D_004D1B08) sV4_0CB0(1.0f, 0.861329f, 0.381248f, 0.0f);
             new (D_004D1B18) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004D1B28) sV4_0CB0(1.0f, 0.3244380056858063f, 1.0f, 0.0f);
+            new (D_004D1B28) sV4_0CB0(1.0f, 0.324438f, 1.0f, 0.0f);
             new (D_004D1B38) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
             new (D_004D1B48) sV4_0CB0(1.0f, 1.0f, 0.0f, 0.0f);
-            new (D_004D1B58) sV4_0CB0(0.7007060050964355f, 0.0f, 0.0f, 0.0f);
-            new (D_004D1B68) sV4_0CB0(1.0f, 0.7828530073165894f, 0.06140600144863129f, 0.04146299883723259f);
-            new (D_004D1B78) sV4_0CB0(1.0f, 0.32487601041793823f, 1.0f, 0.35280099511146545f);
-            new (D_004D1B88) sV4_0CB0(1.0f, 1.0f, 0.7977359890937805f, 0.0f);
-            new (D_004D1B98) sV4_0CB0(1.0f, 0.4937489926815033f, 1.0f, 0.49179700016975403f);
+            new (D_004D1B58) sV4_0CB0(0.700706f, 0.0f, 0.0f, 0.0f);
+            new (D_004D1B68) sV4_0CB0(1.0f, 0.782853f, 0.061406f, 0.041463f);
+            new (D_004D1B78) sV4_0CB0(1.0f, 0.324876f, 1.0f, 0.352801f);
+            new (D_004D1B88) sV4_0CB0(1.0f, 1.0f, 0.797736f, 0.0f);
+            new (D_004D1B98) sV4_0CB0(1.0f, 0.493749f, 1.0f, 0.491797f);
             new (D_004D1BA8) sV4_0CB0(1.0f, 1.0f, 1.0f, 1.0f);
-            new (D_004D1BB8) sV4_0CB0(1.0f, 0.800000011920929f, 1.0f, 0.800000011920929f);
+            new (D_004D1BB8) sV4_0CB0(1.0f, 0.8f, 1.0f, 0.8f);
             new (D_004D1BC8) sV4_0CB0(1.0f, 1.0f, 0.0f, 0.0f);
             new (D_004D1BD8) sV4_0CB0(1.0f, 1.0f, 0.0f, 0.0f);
             new (D_004D1BE8) sV4_0CB0(1.0f, 1.0f, 0.0f, 0.0f);
-            new (D_004D1BF8) sV4_0CB0(1.0f, 0.3273420035839081f, 1.0f, 0.35390499234199524f);
-            new (D_004D1C08) sV4_0CB0(1.0f, 1.0f, 0.061000000685453415f, 0.039000000804662704f);
-            new (D_004D1C18) sV4_0CB0(1.0f, 1.0f, 0.7999979853630066f, 0.0f);
-            new (D_004D1C28) sV4_0CB0(1.0f, 0.9589840173721313f, 0.6143789887428284f, 0.0f);
-            new (D_004D1C38) sV4_0CB0(1.0f, 0.9285150170326233f, 0.3399839997291565f, 0.0f);
-            new (D_004D1C48) sV4_0CB0(1.0f, 0.8738250136375427f, 0.24931700527668f, 0.017578000202775f);
-            new (D_004D1C58) sV4_0CB0(1.0f, 0.7843739986419678f, 0.06132800132036209f, 0.03945299983024597f);
+            new (D_004D1BF8) sV4_0CB0(1.0f, 0.327342f, 1.0f, 0.353905f);
+            new (D_004D1C08) sV4_0CB0(1.0f, 1.0f, 0.061f, 0.039f);
+            new (D_004D1C18) sV4_0CB0(1.0f, 1.0f, 0.799998f, 0.0f);
+            new (D_004D1C28) sV4_0CB0(1.0f, 0.958984f, 0.614379f, 0.0f);
+            new (D_004D1C38) sV4_0CB0(1.0f, 0.928515f, 0.339984f, 0.0f);
+            new (D_004D1C48) sV4_0CB0(1.0f, 0.873825f, 0.249317f, 0.017578f);
+            new (D_004D1C58) sV4_0CB0(1.0f, 0.784374f, 0.061328f, 0.039453f);
             new (D_004D1C68) sV4_0CB0(1.0f, 0.0f, 1.0f, 0.0f);
             new (D_004D1C78) sV4_0CB0(1.0f, 1.0f, 0.0f, 0.0f);
             D_004A5064 = 0;

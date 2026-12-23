@@ -1700,7 +1700,7 @@ bool cRealFE::render()
     GrMan->PopViewport();
     cUIEngine_render2D(mpUI);
     GrMan->DrawFrame();
-    cSSXAudio_Update(cAudioInterface_bxAudio(), 0.019999999552965164f, 0);
+    cSSXAudio_Update(cAudioInterface_bxAudio(), 0.02f, 0);
     return true;
 }
 #endif

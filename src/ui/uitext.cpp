@@ -623,10 +623,10 @@ void cUITextScroll::setUIData(tUIBaseObject* pObj)
         addUnicodeStringByID(((int)data->mStringID));
     }
     if (mAttrTextScroll.hasShadow()) {
-        mShadowColour = tARGBInit(data->mSColour.a * 0.003921568859368563f,
-                                        data->mSColour.r * 0.003921568859368563f,
-                                        data->mSColour.g * 0.003921568859368563f,
-                                        data->mSColour.b * 0.003921568859368563f);
+        mShadowColour = tARGBInit(data->mSColour.a * (1.0f / 255.0f),
+                                        data->mSColour.r * (1.0f / 255.0f),
+                                        data->mSColour.g * (1.0f / 255.0f),
+                                        data->mSColour.b * (1.0f / 255.0f));
     }
 }
 #endif

@@ -920,7 +920,7 @@ int cSSXAudio::PlayLoopBeat(cMonitorInstance* cue)
         cBankManager& bankManager = *this;
         cBankMonitor& st2 = bankManager;
         st2.mBaseVol[bankManager.mInst] =
-            (int)BM_MAX_C430(BM_MIN_C430(st2.mBaseVol[st2.mInst] * (vol * 0.009999999776482582f), 127.0f), 0.0f);
+            (int)BM_MAX_C430(BM_MIN_C430(st2.mBaseVol[st2.mInst] * (vol * 0.01f), 127.0f), 0.0f);
         st2.mCurrent[st2.mInst].vol = BM_MAX_C430(BM_MIN_C430(st2.mBaseVol[st2.mInst], 127), 0);
         cMusicSys& music = *this;
         mSongInstance->ApplyDelay(&music);
@@ -1044,7 +1044,7 @@ have:
     mOverlayLevel = *(float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 1, 0);
     cSSXAudio_prevLongAirFlag = cSSXAudio_longAirFlag;
     cSSXAudio_longAirFlag = 0;
-    if (3.9994986057281494f < airTime) {
+    if (3.9994986f < airTime) {
         int duckToLoops = cMusicSys_GetDuckToLoops(static_cast<cMusicSys*>(this));
         if (duckToLoops == true && !cSSXAudio_IsBigAirEvent(this) && !cSSXAudio_IsHalfpipeEvent(this)) {
             if (!GetRiderMusicEvent())
@@ -1069,8 +1069,8 @@ have:
                 hi = mJumpVolumeAirTime;
             }
             float vmax = 127.0f;
-            float inv = 0.007874015718698502f;
-            float vol = MaxOf(MinOf((1.0f - airTime * 0.8425197005271912f * 0.5f) * vmax, vmax), 20.0f);
+            float inv = 1.0f / 127.0f;
+            float vol = MaxOf(MinOf((1.0f - airTime * 0.8425197f * 0.5f) * vmax, vmax), 20.0f);
             if (lo < hi) {
                 float ratio = lo / hi;
                 int full = 127;
@@ -2310,7 +2310,7 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
             static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1(
                     static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent));
             static_cast<cBankMonitor*>(this)->MONITOR_DestroyAll1((tMonitorCallback)&cSSXAudio::RetrySwitchToNextSong);
-            cSSXAudio_StopTone(((char*)this), 5.029983997344971f);
+            cSSXAudio_StopTone(((char*)this), 5.029984f);
             cSSXAudio_WipeoutSlideEnd(((char*)this), (int)((cAI*)cAudioInterface_getAI())->Riders[0]);
             cSSXAudio_WipeoutTumbleEnd(((char*)this), (int)((cAI*)cAudioInterface_getAI())->Riders[0]);
             cSSXAudio_EndUberSpin(((char*)this), 0);

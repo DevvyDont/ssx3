@@ -253,8 +253,8 @@ void cFEStateCredits::onRender2D()
                         else
                         {
                             font->Color = save;
-                            sz.x -= 0.10000000149011612f;
-                            sz.y -= 0.10000000149011612f;
+                            sz.x -= 0.1f;
+                            sz.y -= 0.1f;
                         }
                         tRect textRect;
                         cFont_textExtent1(font, line, &textRect, 0, sz.x, sz.y);

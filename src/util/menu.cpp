@@ -1621,7 +1621,7 @@ struct cMenuSys_render_sVec2 {
  */
 void cMenuSys::render()
 {
-    cMenuSys_render_sVec2 scale(0.8500000238418579f, 0.8500000238418579f);
+    cMenuSys_render_sVec2 scale(0.85f, 0.85f);
     cFont* font = Font;
     font->Scale.x = font->BaseScale.x * scale.x;
     font->Scale.y = font->BaseScale.y * scale.y;
@@ -3052,9 +3052,9 @@ int cFloatMenuItem::input()
         int n = AccelCount;
         float k = (float)(n * n) * 50.0f;
         k /= div;
-        k *= 6.944444612599909e-05f;
+        k *= 1.0f / 14400.0f;
         k = MaxOf(k, 1.0f);
-        float step = 4.999999873689376e-05f;
+        float step = 0.00005f;
         step = k * step;
         step /= div;
         float* valuePtr = Value;
@@ -3139,7 +3139,7 @@ cBXString prettyFloat(float value) __asm__("prettyFloat");
  */
 cBXString prettyFloat(float value)
 {
-    float logValue = logf(value) / logf(10.0f) + 4.3431620724732056e-05f;
+    float logValue = logf(value) / logf(10.0f) + 4.343162e-5f;
     float logFloor;
     logFloor = TruncF(logValue);
     if (logValue < logFloor) logFloor -= 1.0f;
@@ -3255,9 +3255,9 @@ int cAngleMenuItem::input()
     }
     if (dir != 0) {
         int n = AccelCount;
-        float k = (float)(n * n) * 0.0034722222480922937f;
+        float k = (float)(n * n) * 0.0034722222f;
         k = MaxOf(k, 1.0f);
-        float step = 4.999999873689376e-05f;
+        float step = 0.00005f;
         step = k * step;
         float* valuePtr = Value;
         *valuePtr = *valuePtr + side * step * (Max - Min);
@@ -3311,7 +3311,7 @@ extern char str_pct_3_2f[];
 void cAngleMenuItem::render(tRect* rect)
 {
     char buf[0x70];
-    sprintf(buf, str_pct_3_2f, fptodp(*Value * 57.2957763671875f));
+    sprintf(buf, str_pct_3_2f, fptodp(*Value * 57.295776f));
     textRender1(rect, Caption, 0, buf);
 }
 #endif
@@ -3646,7 +3646,7 @@ int cColorMenuItem::input()
         int accel = MaxOf(n * n / 288, 1);
         // channel Adjust of the colour (A, R, G, B in order)
         float* chanPtr = &(&Color->A)[Adjust];
-        float step = 0.0003906250058207661f;
+        float step = 0.000390625f;
         step = (float)accel * step;
         float value = *chanPtr;
         value += side * step;
@@ -3778,7 +3778,7 @@ void cColorMenuItem::render(tRect* rect)
     char buf[0x10];
     sprintf(buf, str_pct_3f_pct_03d,
             fptodp(colorChannel(Color, Adjust)),
-            (int)(colorChannel(Color, Adjust) * 255.99000549316406f));
+            (int)(colorChannel(Color, Adjust) * 255.99f));
     cFont* font = Menu->MenuSys->Font;
     float w = cFont_textExtent(font, buf, 0, 0, font->Scale.x, font->Scale.y);
     cFont_text(font, textX - w, rect->Y + 6.0f - 1.0f, buf);
@@ -4734,7 +4734,7 @@ int cGraphMenuItem::input()
             float step = (MaxPoint[0] - MinPoint[0]) / (float)(NumPoints * 2 > 49 ? NumPoints * 2 : 50);
             float dy = getUp() - getDown();
             if (dy != 0.0f && (YLock & (1 << OnPoint)) == 0) {
-                Points[OnPoint].y += dy * (MaxPoint[1] - MinPoint[1]) * 0.008333333767950535f;
+                Points[OnPoint].y += dy * (MaxPoint[1] - MinPoint[1]) * (1.0f / 120.0f);
                 changed = 1;
                 if (MaxPoint[1] < Points[OnPoint].y) {
                     Points[OnPoint].y = MaxPoint[1];
@@ -4759,7 +4759,7 @@ int cGraphMenuItem::input()
             }
             float dx = getRight() - getLeft();
             if (dx != 0.0f && (XLock & (1 << OnPoint)) == 0) {
-                Points[OnPoint].x += dx * (MaxPoint[0] - MinPoint[0]) * 0.008333333767950535f;
+                Points[OnPoint].x += dx * (MaxPoint[0] - MinPoint[0]) * (1.0f / 120.0f);
                 changed = 1;
                 if (MaxPoint[0] < Points[OnPoint].x) {
                     Points[OnPoint].x = MaxPoint[0];

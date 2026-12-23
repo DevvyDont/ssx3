@@ -8,6 +8,7 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "vu0prog.h"
+#include "units.h"
 
 
 
@@ -116,10 +117,10 @@ extern "C" void cObjectInterface_renderSimpleLightHalo(t4Vector* obj, float* src
     (ctx->m_pCurrentDrawState)->m_textureState.m_texid[0] = texId;
     if (angle != 0.0f) {
         ctx->DrawRotatedSprite(*obj, t2VectorRef(size, size), t2VectorRef(0.0f, 0.0f), t2VectorRef(1.0f, 1.0f), col,
-                               angle * 0.01745329424738884f, 1);
+                               deg2rad(angle), 1);
         if (kind == 1 || kind == 4) {
             ctx->DrawRotatedSprite(*obj, t2VectorRef(size, size), t2VectorRef(0.0f, 0.0f), t2VectorRef(1.0f, 1.0f),
-                                   col, -angle * 0.01745329424738884f, 1);
+                                   col, deg2rad(-angle), 1);
         }
     } else {
         ctx->DrawSprite(*obj, t2VectorRef(size, size), t2VectorRef(0.0f, 0.0f), t2VectorRef(1.0f, 1.0f), col);

@@ -19,6 +19,7 @@
 #include "ai/rider.h"
 #include "animation/animmodel.h"
 #include "inseq/scriptplayerentity.h"
+#include "units.h"
 
 // t4Vector with the constructors the original's vector class has: an empty one and one from four floats (the script
 // algorithms build their positions and look-at points with it).
@@ -410,14 +411,14 @@ static inline float Atan2_169570(float y, float x)
     if (x == 0.0f)
     {
         if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707963705062866f;
-        return -1.5707963705062866f;
+        if (y >= 0.0f) return 1.5707964f;
+        return -1.5707964f;
     }
     float r = func_0031C228(y / x);
     if (x < 0.0f)
     {
-        if (y > 0.0f) r += 3.1415927410125732f;
-        else r -= 3.1415927410125732f;
+        if (y > 0.0f) r += 3.1415927f;
+        else r -= 3.1415927f;
     }
     return r;
 }
@@ -453,10 +454,10 @@ void cScriptManualAlgorithm::update()
     self->Near = header[0];
     self->Far = header[1];
     GetSSXCameraManualFrame(cam, &self->FrameInfo);
-    self->View = self->FrameInfo.fov * 0.01745329424738884f;
+    self->View = deg2rad(self->FrameInfo.fov);
     self->Position = t4VectorCtor(self->FrameInfo.posX, self->FrameInfo.posY, self->FrameInfo.posZ, 1.0f);
     self->Position = mtxMulVec_169570(baseTransform, self->Position);
-    self->Roll = self->FrameInfo.roll * 0.01745329424738884f + ScriptObj->mBaseRotX;
+    self->Roll = deg2rad(self->FrameInfo.roll) + ScriptObj->mBaseRotX;
     self->Target = mtxMulVec_169570(baseTransform, t4VectorCtor(self->FrameInfo.targetX, self->FrameInfo.targetY,
                                                                  self->FrameInfo.targetZ, 1.0f));
     t4VectorCtor delta = Sub_169570(self->Target, self->Position);
@@ -774,11 +775,11 @@ void cScriptPointAlgorithm::update()
     GetSSXCameraTargetFrame(cam, &self->FrameInfo);
     self->Near = header[0];
     self->Far = header[1];
-    self->View = self->FrameInfo.fov * 0.01745329424738884f;
+    self->View = deg2rad(self->FrameInfo.fov);
     cScriptObjCamera* scriptObj = ScriptObj;
-    self->Heading = self->FrameInfo.heading * 0.01745329424738884f + scriptObj->mBaseRotZ;
-    self->Pitch = self->FrameInfo.pitch * 0.01745329424738884f + scriptObj->mBaseRotY;
-    self->Roll = self->FrameInfo.roll * 0.01745329424738884f + scriptObj->mBaseRotX;
+    self->Heading = deg2rad(self->FrameInfo.heading) + scriptObj->mBaseRotZ;
+    self->Pitch = deg2rad(self->FrameInfo.pitch) + scriptObj->mBaseRotY;
+    self->Roll = deg2rad(self->FrameInfo.roll) + scriptObj->mBaseRotX;
     self->Target = mtxMulVec_169DB0(baseTransform, t4VectorCtor(self->FrameInfo.targetX, self->FrameInfo.targetY,
                                                                  self->FrameInfo.targetZ, 1.0f));
     float sinHead, cosHead, sinPitch, cosPitch;
@@ -1103,14 +1104,14 @@ static inline float Atan2_16A510(float y, float x)
     if (x == 0.0f)
     {
         if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707963705062866f;
-        return -1.5707963705062866f;
+        if (y >= 0.0f) return 1.5707964f;
+        return -1.5707964f;
     }
     float r = func_0031C228(y / x);
     if (x < 0.0f)
     {
-        if (y > 0.0f) r += 3.1415927410125732f;
-        else r -= 3.1415927410125732f;
+        if (y > 0.0f) r += 3.1415927f;
+        else r -= 3.1415927f;
     }
     return r;
 }
@@ -1178,8 +1179,8 @@ void cScriptTargetAlgorithm::update()
     GetSSXCameraSubjectFrame(cam, &self->FrameInfo);
     cBeing& being = *(cRider*)rider;
     sVec4_16A510 rot = vec_16A510(((cRider*)rider)->mAnimModel->ScaleVect);
-    self->View = self->FrameInfo.fov * 0.01745329424738884f;
-    self->Roll = self->FrameInfo.roll * 0.01745329424738884f + ScriptObj->mBaseRotX;
+    self->View = deg2rad(self->FrameInfo.fov);
+    self->Roll = deg2rad(self->FrameInfo.roll) + ScriptObj->mBaseRotX;
     (*(sVec4_16A510*)&self->Position) = sVec4_16A510(self->FrameInfo.posX, self->FrameInfo.posY, self->FrameInfo.posZ,
                                                      (*(sVec4_16A510*)&self->Position).w);
     (*(sVec4_16A510*)&self->Position) = mtxMulVec_16A510(baseTransform, (*(sVec4_16A510*)&self->Position));
@@ -1476,14 +1477,14 @@ static inline float Atan2_16AD98(float y, float x)
     if (x == 0.0f)
     {
         if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707963705062866f;
-        return -1.5707963705062866f;
+        if (y >= 0.0f) return 1.5707964f;
+        return -1.5707964f;
     }
     float r = func_0031C228(y / x);
     if (x < 0.0f)
     {
-        if (y > 0.0f) r += 3.1415927410125732f;
-        else r -= 3.1415927410125732f;
+        if (y > 0.0f) r += 3.1415927f;
+        else r -= 3.1415927f;
     }
     return r;
 }
@@ -1532,8 +1533,8 @@ void cScriptRelativeAlgorithm::snap(int)
     GetSSXCameraAlgorithmicFrame(cam, &self->FrameInfo);
     self->Near = header->nearPlane;
     self->Far = header->farPlane;
-    self->View = self->FrameInfo.fov * 0.01745329424738884f;
-    self->Roll = self->FrameInfo.roll * 0.01745329424738884f + ScriptObj->mBaseRotX;
+    self->View = deg2rad(self->FrameInfo.fov);
+    self->Roll = deg2rad(self->FrameInfo.roll) + ScriptObj->mBaseRotX;
     cRider* rider = cSSXScriptEngine_GetSubjectRider(ScriptEngine, header->subject, cam->mpOwner);
     if (rider == 0) {
         rider = SSXApp->Game->AI->Riders[0];
@@ -1550,14 +1551,14 @@ void cScriptRelativeAlgorithm::snap(int)
     if (header->areAnglesWorldRelative == 0) {
         t4Vector front = vec_16AD98(rider->mMatrix.row[1]);
         t4Vector* pv = &front;
-        float optPitch = self->FrameInfo.optimalPitch * 0.01745329424738884f;
+        float optPitch = deg2rad(self->FrameInfo.optimalPitch);
         pitchAngle = Atan2_16AD98(front.z, Length_16AD98(t2Vector(front.x, front.y))) - optPitch;
-        float optHead = self->FrameInfo.optimalHeading * 0.01745329424738884f;
+        float optHead = deg2rad(self->FrameInfo.optimalHeading);
         headingAngle = optHead + Atan2_16AD98(pv->y, pv->x);
         k = self->FrameInfo.optimalTargetDistance;
     } else {
-        pitchAngle = self->FrameInfo.optimalPitch * 0.01745329424738884f;
-        headingAngle = self->FrameInfo.optimalHeading * 0.01745329424738884f;
+        pitchAngle = deg2rad(self->FrameInfo.optimalPitch);
+        headingAngle = deg2rad(self->FrameInfo.optimalHeading);
         k = self->FrameInfo.optimalTargetDistance;
     }
     float sinHead, cosHead, sinPitch, cosPitch;
@@ -1703,14 +1704,14 @@ static inline float Atan2_B180(float y, float x)
     if (x == 0.0f)
     {
         if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707963705062866f;
-        return -1.5707963705062866f;
+        if (y >= 0.0f) return 1.5707964f;
+        return -1.5707964f;
     }
     float r = func_0031C228(y / x);
     if (x < 0.0f)
     {
-        if (y > 0.0f) r += 3.1415927410125732f;
-        else r -= 3.1415927410125732f;
+        if (y > 0.0f) r += 3.1415927f;
+        else r -= 3.1415927f;
     }
     return r;
 }
@@ -1795,22 +1796,22 @@ void cScriptRelativeAlgorithm::update()
     self->Near = header->nearPlane;
     self->Far = header->farPlane;
     GetSSXCameraAlgorithmicFrame(cam, &self->FrameInfo);
-    self->View = self->FrameInfo.fov * 0.01745329424738884f;
-    self->Roll = self->FrameInfo.roll * 0.01745329424738884f + ScriptObj->mBaseRotX;
+    self->View = deg2rad(self->FrameInfo.fov);
+    self->Roll = deg2rad(self->FrameInfo.roll) + ScriptObj->mBaseRotX;
     float pitchAngle;
     float headingAngle;
     float k;
     if (header->areAnglesWorldRelative == 0) {
         t4Vector front = vec_B180(rider->mMatrix.row[1]);
         t4Vector* pv = &front;
-        float optPitch = self->FrameInfo.optimalPitch * 0.01745329424738884f;
+        float optPitch = deg2rad(self->FrameInfo.optimalPitch);
         pitchAngle = Atan2_B180(front.z, Length_B180(t2Vector(front.x, front.y))) - optPitch;
-        float optHead = self->FrameInfo.optimalHeading * 0.01745329424738884f;
+        float optHead = deg2rad(self->FrameInfo.optimalHeading);
         headingAngle = optHead + Atan2_B180(pv->y, pv->x);
         k = self->FrameInfo.optimalTargetDistance;
     } else {
-        pitchAngle = self->FrameInfo.optimalPitch * 0.01745329424738884f;
-        headingAngle = self->FrameInfo.optimalHeading * 0.01745329424738884f;
+        pitchAngle = deg2rad(self->FrameInfo.optimalPitch);
+        headingAngle = deg2rad(self->FrameInfo.optimalHeading);
         k = self->FrameInfo.optimalTargetDistance;
     }
     cBeing& being = *rider;
@@ -1832,8 +1833,8 @@ void cScriptRelativeAlgorithm::update()
     nt.w = 1.0f;
     t4VectorCtor dv = Sub_B180(nt, self->Position);
     float maxd = header->maxSpeed;
-    if (maxd < Vec4Length(dv) * 59.999996185302734f) {
-        self->Position = Add_B180(self->Position, Scale_B180(Normalize_B180(dv), maxd * 0.01666666753590107f));
+    if (maxd < Vec4Length(dv) * 59.999996f) {
+        self->Position = Add_B180(self->Position, Scale_B180(Normalize_B180(dv), maxd * (1.0f / 60.0f)));
         self->Position.w = 1.0f;
     } else {
         self->Position = nt;
@@ -2088,8 +2089,8 @@ INCLUDE_ASM("camera/script/scriptcontroller", BracketHeadingRadians);
 extern "C" void BracketHeadingRadians(float* angle)
 {
     float radians = *angle;
-    float n = FloorF(radians * 0.15915493667125702f + 0.5f);
-    *angle = radians - n * 6.2831854820251465f;
+    float n = FloorF(radians * (1.0f / 6.2831855f) + 0.5f);
+    *angle = radians - n * 6.2831855f;
 }
 #endif
 //100%
@@ -2106,8 +2107,8 @@ static inline float Clamp_BD30(float v, float lo, float hi)
 
 static inline float Wrap_BD30(float a)
 {
-    float n = FloorF(a * 0.15915493667125702f + 0.5f);
-    return a - n * 6.2831854820251465f;
+    float n = FloorF(a * (1.0f / 6.2831855f) + 0.5f);
+    return a - n * 6.2831855f;
 }
 
 /**
@@ -2119,7 +2120,7 @@ extern "C" void BracketPitchRadians(float* angle)
 {
     float w = Wrap_BD30(*angle);
     *angle = w;
-    *angle = Clamp_BD30(w, -1.5707963705062866f, 1.5707963705062866f);
+    *angle = Clamp_BD30(w, -1.5707964f, 1.5707964f);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
@@ -2134,9 +2135,9 @@ extern "C" void BracketHeadingRadians(float* p);
  */
 extern "C" void BracketHeading(float* angle)
 {
-    float radians = *angle * 0.01745329424738884f;
+    float radians = deg2rad(*angle);
     BracketHeadingRadians(&radians);
-    *angle = radians * 57.2957763671875f;
+    *angle = radians * 57.295776f;
 }
 #endif
 //100%
@@ -2152,9 +2153,9 @@ extern "C" void BracketPitchRadians(float* p);
  */
 extern "C" void BracketPitch(float* angle)
 {
-    float radians = *angle * 0.01745329424738884f;
+    float radians = deg2rad(*angle);
     BracketPitchRadians(&radians);
-    *angle = radians * 57.2957763671875f;
+    *angle = radians * 57.295776f;
 }
 #endif
 //100%

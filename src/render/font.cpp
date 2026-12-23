@@ -994,7 +994,7 @@ extern "C" void* cSinCosTable_cSinCosTable(float* self)
 {
     int i;
     for (i = 0; i < 640; i++) {
-        self[i] = fSin((float)i * 0.01227184571325779f);
+        self[i] = fSin((float)i * 0.012271846f);
     }
     return self;
 }

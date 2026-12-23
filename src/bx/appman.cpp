@@ -23,7 +23,7 @@ extern "C" void* cAppMan_cAppMan(cAppMan* self)
     VPTR_OF(cAppMan, self) = (void**)cAppMan_vtbl;
     self->MaxUpdateSteps = 0xC;
     self->GameRate = 1.0f;
-    self->FrameRateDamp = 0.8999999761581421f;
+    self->FrameRateDamp = 0.9f;
     self->mLock30Fps = 0;
     self->ActiveModule = 0;
     self->LoadingModule = 0;
@@ -46,7 +46,7 @@ cAppMan::cAppMan()
 {
     MaxUpdateSteps = 0xC;
     GameRate = 1.0f;
-    FrameRateDamp = 0.8999999761581421f;
+    FrameRateDamp = 0.9f;
     mLock30Fps = 0;
     ActiveModule = 0;
     LoadingModule = 0;
@@ -132,7 +132,7 @@ int cAppMan_checkHalt(cAppMan* self);
  */
 int cAppMan::run(cExecutionMan* exec, int ac, char** av)
 {
-    TimerPeriod = 0.01666666753590107f;
+    TimerPeriod = 1.0f / 60.0f;
     ExecutionMan = exec;
     TimerHz = 60;
     exec->init(60);

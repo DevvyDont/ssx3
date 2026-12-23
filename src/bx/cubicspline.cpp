@@ -312,7 +312,7 @@ void cCubicSplineInterpolant::SpewGraphPoints()
 {
     float end = MaxX;
     float start = CubicSplines->X0;
-    float step = (end - start) * 0.010101010091602802f;
+    float step = (end - start) * 0.01010101f;
     for (float firstPassT = start; firstPassT <= end; firstPassT += step) {
     }
     for (float sampleT = start; sampleT <= end; sampleT += step) {

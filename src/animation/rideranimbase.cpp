@@ -563,7 +563,7 @@ int cRiderAnimBase::onInput(cAnimSequencer* vseq, int anim, int animid, int isDu
         cAdfDataSource* bank = cAnimDataBase_TheAnimDataBase->DataSources[(unsigned int)animid & 0xFF];
         tAdfTag* keys = bank->Tags;
         cAnimSequence_addTrigger(node, i,
-            keys[bank->Anims[(unsigned int)animid >> 8].mTagIndex + i].mTagFrame * 0.03333333507180214f);
+            keys[bank->Anims[(unsigned int)animid >> 8].mTagIndex + i].mTagFrame * (1.0f / 30.0f));
     }
     if (seq->NumPlaying == 1)
     {
@@ -784,7 +784,7 @@ float cRiderAnimBase::getAIAnimDuration(int aid)
     // first).
     unsigned int animId = *(cGameAnimMap_TheGameAnimMap->GameAnimMap + id);
     cAdfDataSource* clip = cAnimDataBase_TheAnimDataBase->DataSources[animId & 0xFF];
-    return (clip->Anims[animId >> 8].mNumAnimFrames - 1) * 0.03333333507180214f;
+    return (clip->Anims[animId >> 8].mNumAnimFrames - 1) * (1.0f / 30.0f);
 }
 #endif
 
@@ -818,7 +818,7 @@ float cRiderAnimBase::getAIAnimEventTime(int anim, int frame)
     if (frame < clip->Anims[mapEntry >> 8].mNumTags)
     {
         tAdfTag* keys = clip->Tags;
-        frameTime = keys[clip->Anims[mapEntry >> 8].mTagIndex + frame].mTagFrame * 0.03333333507180214f;
+        frameTime = keys[clip->Anims[mapEntry >> 8].mTagIndex + frame].mTagFrame * (1.0f / 30.0f);
     }
     else
     {

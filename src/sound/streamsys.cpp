@@ -1776,12 +1776,12 @@ INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_Doppler);
 float cBankMonitorInstance::Doppler(float delta, float time)
 {
     float speed = delta / time;
-    if (speed < -894.0799560546875f) {
-        speed = -894.0799560546875f;
-    } else if (894.0799560546875f < speed) {
-        speed = 894.0799560546875f;
+    if (speed < -894.07996f) {
+        speed = -894.07996f;
+    } else if (894.07996f < speed) {
+        speed = 894.07996f;
     }
-    return (speed + 8000.0f) * 0.0001250000059371814f;
+    return (speed + 8000.0f) * 0.000125f;
 }
 #endif
 

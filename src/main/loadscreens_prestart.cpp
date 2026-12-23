@@ -52,7 +52,7 @@ void cPreStartScreen::update()
 {
     SSXApp->LoadIndicator->update();
     float* fade = (float*)(&SSXApp->LoadIndicator->alpha);
-    *fade += 0.0833333358168602f;
+    *fade += 1.0f / 12.0f;
     if (*fade > 1.0f) {
         *fade = 1.0f;
     }
@@ -62,9 +62,9 @@ void cPreStartScreen::update()
         nextscreen = loadScreen;
         app->setNextModule(loadScreen);
     }
-    progressivetimer += 0.01666666753590107f;
+    progressivetimer += 1.0f / 60.0f;
     if (PadCache->NumPadDevices > 0) {
-        progressivetimer += 0.15000000596046448f;
+        progressivetimer += 0.15f;
         if (cPadCache_numButtons(PadCache, 0) >= 11) {
             if (cPadCache_buttonValues(PadCache, 0)[8] != 0.0f && cPadCache_buttonValues(PadCache, 0)[10] != 0.0f) {
                 nextscreen->progressive = 1;
@@ -162,13 +162,13 @@ void cInitLoadScreen::update()
     SSXApp->LoadIndicator->update();
     if (ending != 0) {
         float* fade = (float*)(&SSXApp->LoadIndicator->alpha);
-        *fade -= 0.0833333358168602f;
+        *fade -= 1.0f / 12.0f;
         if (*fade < 0.0f) {
             *fade = 0.0f;
         }
     } else {
         float* fade = (float*)(&SSXApp->LoadIndicator->alpha);
-        *fade += 0.0833333358168602f;
+        *fade += 1.0f / 12.0f;
         if (*fade > 1.0f) {
             *fade = 1.0f;
         }
@@ -426,13 +426,13 @@ void cPreGameLoadScreen::update()
     endingThenModule = ending != 0;
     if (endingThenModule) {
         float* fade = (float*)(&SSXApp->LoadIndicator->alpha);
-        *fade -= 0.0833333358168602f;
+        *fade -= 1.0f / 12.0f;
         if (*fade < 0.0f) {
             *fade = 0.0f;
         }
     } else {
         float* fade = (float*)(&SSXApp->LoadIndicator->alpha);
-        *fade += 0.0833333358168602f;
+        *fade += 1.0f / 12.0f;
         if (*fade > 1.0f) {
             *fade = 1.0f;
         }
@@ -469,13 +469,13 @@ void cPreFELoadScreen::update()
     endingThenModule = ending != 0;
     if (endingThenModule) {
         float* fade = (float*)(&SSXApp->LoadIndicator->alpha);
-        *fade -= 0.0833333358168602f;
+        *fade -= 1.0f / 12.0f;
         if (*fade < 0.0f) {
             *fade = 0.0f;
         }
     } else {
         float* fade = (float*)(&SSXApp->LoadIndicator->alpha);
-        *fade += 0.0833333358168602f;
+        *fade += 1.0f / 12.0f;
         if (*fade > 1.0f) {
             *fade = 1.0f;
         }

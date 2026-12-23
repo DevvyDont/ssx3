@@ -5638,8 +5638,8 @@ void cSSXAudio::UpdateTimedEvent()
     if (!ok && !PC_HOOK_HANDLED(net_finish_clock_sound)) { // PC: online, a Race's countdown (pc/net/leaver.cpp)
         return;
     }
-    int elapsedSec = (int)((float)((cAI*)cAudioInterface_getAI())->EventTimerTick * 0.01666666753590107f);
-    int secsLeft = (fptoui((float)gameModeMan->uiTimeLimit * 0.01666666753590107f) - elapsedSec) % 3600;
+    int elapsedSec = (int)((float)((cAI*)cAudioInterface_getAI())->EventTimerTick * (1.0f / 60.0f));
+    int secsLeft = (fptoui((float)gameModeMan->uiTimeLimit * (1.0f / 60.0f)) - elapsedSec) % 3600;
     PC_HOOK(net_sound_clock, &secsLeft); // PC: online Jam: the local rider's own clock (pc/net/format.cpp)
     if (secsLeft <= 0) {
         return;
@@ -5812,21 +5812,21 @@ void cSSXAudio::UpdateTrackBanks()
             if (rider->mGroundMaterial < 22) {
                 StartTone();
             } else {
-                StopTone(5.029983997344971f);
+                StopTone(5.029984f);
 
                 cBankManager* bankMgr = this;
                 cBankMonitor& bm = *bankMgr;
                 cBankInstance* banks = bankMgr->mBank;
                 int id = sndIsOn(&banks[8]);
                 if (id) id = banks[8].mBankHandle; else id = -1;
-                cBankMonitor_BANKMONITOR_StopBank(&bm, id, 5.029983997344971f);
+                cBankMonitor_BANKMONITOR_StopBank(&bm, id, 5.029984f);
 
                 cBankManager* bankMgr2 = this;
                 cBankMonitor& bm2 = *bankMgr2;
                 cBankInstance* banks2 = bankMgr2->mBank;
                 int id2 = sndIsOn(&banks2[9]);
                 if (id2) id2 = banks2[9].mBankHandle; else id2 = -1;
-                cBankMonitor_BANKMONITOR_StopBank(&bm2, id2, 5.029983997344971f);
+                cBankMonitor_BANKMONITOR_StopBank(&bm2, id2, 5.029984f);
             }
         }
     }
@@ -6803,7 +6803,7 @@ float* cSSXAudio::UpdateSpeechVolume(int instanceIndex, int type, int charIndex)
 {
     if (instanceIndex == 0) {
         if (type == keVolumeControl_DJ) {
-            cSSXAudio_DuckToStream(this, 0, 0.9999024868011475f, 0.6499993801116943f);
+            cSSXAudio_DuckToStream(this, 0, 0.9999025f, 0.6499994f);
         }
         if (type == kFrontEndDJVolumeClass) {
             return &mFrontEndDJVolume;
@@ -7222,7 +7222,7 @@ void cSSXAudio::PlayGrunt(cRider* vrider, int length, int allowAI)
     }
     int ok3 = rider->mIsHuman != 0 && rider->mIsLocal != 0;
     if (ok3) {
-        cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 29.997713088989258f, -1.0f);
+        cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 29.997713f, -1.0f);
     } else {
         cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 100.0f, -1.0f);
     }
@@ -7280,7 +7280,7 @@ void cSSXAudio::SpeakBigAir(cRider* rider)
     if (cSSXAudio_ReplayMode(this) != 0) return;
     int pos = rider->mFinishTime >= 0.0f;
     if (pos) return;
-    if (rider->mAirPredictor->TotalAirTime < 4.000256061553955f) return;
+    if (rider->mAirPredictor->TotalAirTime < 4.000256f) return;
     int chk = 0;
     if (rider->isComputer() != 0 || rider->mIsLocal == 0) chk = 1;
     if (chk && cSSXAudio_GetFocusRider_p(this, -1) != rider) return;
@@ -7546,13 +7546,13 @@ void cSSXAudio::SpeakOvertake(cRider* passer, cRider* passed)
     headingDir.w = 0;
     float closingSpeed = Vec4Dot(headingDir, *passer->getVelocity());
     closingSpeed -= Vec4Dot(headingDir, *passed->getVelocity());
-    if (!(closingSpeed > 670.55999755859375f)) return;
-    if (!(closingSpeed < 1788.159912109375f)) return;
+    if (!(closingSpeed > 670.56f)) return;
+    if (!(closingSpeed < 1788.1599f)) return;
     int mode = 1;
     int rA = GetRiderSpeechBit(passer);
     int passedBit = GetRiderSubjectBit(passed);
     int rB = GetRiderSpeechBit(passed);
-    if (closingSpeed >= 1341.1199951171875f) mode = 2;
+    if (closingSpeed >= 1341.12f) mode = 2;
     unsigned sel = cSSXAudio_GetRiderRelation_0560(this, passer, passed);
     if (sel == 2) {
         closingSpeed = 0.0f;

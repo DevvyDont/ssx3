@@ -2904,10 +2904,10 @@ int cPathSys::getNearAIPaths(float* pos, cAIPath** pathList, int maxListLen, int
     for (i = 0; i < NumAIPaths; i++) {
         prox[i] = cPath_getProximity(&AIPaths[i], pos);
         if (onlyResetPaths && AIPaths[i].IsResetPath == 0) {
-            prox[i] = 9.999999933815813e+36f;
+            prox[i] = 1.0e37f;
         }
         if (prox[i] == 0.0f) {
-            prox[i] = 9.999999933815813e+36f;
+            prox[i] = 1.0e37f;
             pathList[listLen++] = &AIPaths[i];
             if (listLen == maxListLen) {
                 break;
@@ -2923,7 +2923,7 @@ int cPathSys::getNearAIPaths(float* pos, cAIPath** pathList, int maxListLen, int
                 bestI = i;
             }
         }
-        prox[bestI] = 9.999999933815813e+36f;
+        prox[bestI] = 1.0e37f;
         pathList[listLen++] = &AIPaths[bestI];
     }
     return listLen;

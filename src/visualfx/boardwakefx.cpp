@@ -20,6 +20,7 @@
 #include "visualfx/transitionobj.h"
 #include "be/beintnewrace.h"
 #include "visualfx/snowbox.h"
+#include "units.h"
 #if !RETAIL_VTABLES
 #include "placementnew.h" // cSnowFall's snow boxes, built in place in cMemMan_alloc blocks
 #endif
@@ -149,7 +150,7 @@ void cBoardWakeFX::reset()
     } else {
         mWakeLineSegs = 4;
         mWakeMaxNumLines = 22;
-        mWakeLife = 0.800000011920929f;
+        mWakeLife = 0.8f;
     }
     one = 1.0f;
     white.A = one;
@@ -166,7 +167,7 @@ void cBoardWakeFX::reset()
     if (old != mWakeLineSegs) {
         for (i = 0; i < 5; i++) {
             float heightFactor =
-                0.9900000095367432f - (float)i * (0.9800000190734863f / (float)(mWakeLineSegs - 1));
+                0.99f - (float)i * (0.98f / (float)(mWakeLineSegs - 1));
             int j;
             for (j = 0; j < 32; j++) {
                 mWakeVerts[i][j].u = 0.0f;
@@ -175,7 +176,7 @@ void cBoardWakeFX::reset()
                 mWakeVerts[i][j].w = 0;
             }
             mPreCalculatedGravityMultiplier[i] =
-                (float)i / (float)(mWakeLineSegs - 1) * -25.000001907348633f;
+                (float)i / (float)(mWakeLineSegs - 1) * -25.000002f;
         }
     }
 }
@@ -218,12 +219,12 @@ static inline t4Vector wakeRowD0B8(cRider* rider, int k)
 
 static inline float wakeMaxSpeedD0B8()
 {
-    return 1666.666748046875f;
+    return kph2cps(60.0f);
 }
 
 static inline float wakeMinStrengthD0B8()
 {
-    return 416.66668701171875f;
+    return kph2cps(15.0f);
 }
 
 /**
@@ -242,15 +243,15 @@ void cBoardWakeFX::update()
     for (i = 0; i < mNumWakeLines; i++) {
         int idx = (mCurrentWakeLine + i) % mWakeMaxNumLines;
         tWakeLine* elem = &mWakeLines[idx];
-        elem->mAge += 0.01666666753590107f;
+        elem->mAge += 1.0f / 60.0f;
         if (mWakeLife < elem->mAge) {
             mNumWakeLines = i;
             goto done;
         }
         float grow =
-            ((1.0f - MinOf(elem->mAge * 20.0f, 1.0f)) * elem->mExtraInitalVelocityFactor + 1.0f) * 0.01666666753590107f;
-        float fade = MaxOf(1.0f - elem->mAge * 3.3333332538604736f, 0.0f);
-        t4Vector drift = Vec4Scale(Vec4Scale(elem->mAngleCorrection, fade), 0.01666666753590107f);
+            ((1.0f - MinOf(elem->mAge * 20.0f, 1.0f)) * elem->mExtraInitalVelocityFactor + 1.0f) * (1.0f / 60.0f);
+        float fade = MaxOf(1.0f - elem->mAge * 3.3333333f, 0.0f);
+        t4Vector drift = Vec4Scale(Vec4Scale(elem->mAngleCorrection, fade), 1.0f / 60.0f);
         Vec4AddInPlaceSplit(mWakeVerts[0][idx].p, drift);
         for (int j = 1; j < mWakeLineSegs; j++) {
             Vec4AddInPlaceSplit(mWakeVerts[j][idx].p, Vec4Add(Vec4Scale(elem->mVel[j], grow), drift));
@@ -287,11 +288,11 @@ done:
     float bal = MinOf(AbsF(Vec4Dot(mGroundSide, dirn)) * 0.8f + amt * 0.5f, 1.0f);
     float baseStrength = wakeClampD0B8(bal + bal, 0.0f, 0.25f);
     float speedBonus = 0.0f;
-    if (555.5555419921875f < speed) {
+    if (kph2cps(20.0f) < speed) {
         speedBonus = wakeClampD0B8((bal - 0.25f) * 2.7f, 0.0f, 0.35f);
     }
     float width = 0.0f;
-    if (surf->HasVeryTightTurnWake != 0 && 1111.111083984375f < speed) {
+    if (surf->HasVeryTightTurnWake != 0 && kph2cps(40.0f) < speed) {
         width = wakeClampD0B8((bal - 0.54f) * 35.0f, 0.0f, 4.5f);
     }
     curParams.strength = speed * (baseStrength + speedBonus) * surf->WakeSpeed;
@@ -310,14 +311,14 @@ done:
         }
         if ((static_cast<cRider*>(this))->getMotionState() == 0) {
             mWakeParams.mUp = Vec4Add(Vec4Scale(mWakeParams.mUp, 0.8f),
-                Vec4Scale(normal, 0.19999998807907104f));
+                Vec4Scale(normal, 0.19999999f));
             mWakeParams.mSide = Vec4Add(Vec4Scale(mWakeParams.mSide, 0.8f),
-                Vec4Scale(side, 0.19999998807907104f));
+                Vec4Scale(side, 0.19999999f));
             mWakeParams.mForward = Vec4Add(Vec4Scale(mWakeParams.mForward, 0.8f),
-                Vec4Scale(fwd, 0.19999998807907104f));
+                Vec4Scale(fwd, 0.19999999f));
             mWakeParams.mAlpha = mWakeParams.mAlpha * 0.7f + curParams.grip * 0.3f;
-            mWakeParams.mSpeed = mWakeParams.mSpeed * 0.8f + curParams.strength * 0.19999998807907104f;
-            if (mWakeParams.mAlpha > 0.05f && mWakeParams.mSpeed > 55.55555725097656f) {
+            mWakeParams.mSpeed = mWakeParams.mSpeed * 0.8f + curParams.strength * 0.19999999f;
+            if (mWakeParams.mAlpha > 0.05f && mWakeParams.mSpeed > kph2cps(2.0f)) {
                 if (Vec4Length(Vec4Sub(pos, mLastWakePos)) > 50.0f) {
                     cBoardWakeFX_createSeg_D0B8(this, surf, &pos);
                     mLastWakePos = pos;
@@ -619,7 +620,7 @@ static inline float wakeClampE058(float v, float lo, float hi)
  */
 void cBoardWakeFX::createSeg()
 {
-    mWakeRandomnessSeed += 0.03333333507180214f;
+    mWakeRandomnessSeed += 1.0f / 30.0f;
     if (mWakeRandomnessSeed >= 4.0f) {
         mWakeRandomnessSeed -= 4.0f;
     }
@@ -2350,13 +2351,13 @@ void cDynamicSprayFX::update()
         mbSprayOn = 0;
     cRider* riderObj = this;
     mBoardForward = wakeRowF920(riderObj, 0);
-    float acc = (mLastSpeed - mSpeed) * 59.999996185302734f;
+    float acc = (mLastSpeed - mSpeed) * 59.999996f;
     mBoardUp = wakeRowF920(riderObj, 1);
     mBoardSide = wakeRowF920(riderObj, 2);
     mBoardPos = wakeRowF920(riderObj, 3);
     mpSurfData = &SSXApp->Game->SurfPropCache->SurfData[riderObj->mSurfaceType];
     int x = 0;
-    if (555.5555419921875f < acc && 555.5555419921875f < mSpeed) {
+    if (kph2cps(20.0f) < acc && kph2cps(20.0f) < mSpeed) {
         x = riderObj->getControlState() != CS_Reset;
     }
     float burstStrength = acc * 0.5f;
@@ -2366,7 +2367,7 @@ void cDynamicSprayFX::update()
         y = nisRider->mNISShowBoardVisualFX != 0;
     }
     if (y) {
-        x = 27.77777862548828f <= acc;
+        x = kph2cps(1.0f) <= acc;
         burstStrength = acc;
     }
     if (mbSprayOn != 0 && x) {
@@ -2672,7 +2673,7 @@ extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void*
 
 static inline float wakeLimit0EE8()
 {
-    return 222.22222900390625f;
+    return kph2cps(8.0f);
 }
 
 /**
@@ -2697,9 +2698,9 @@ void cDynamicSprayFX::updateBoardSpray()
             Vec4Add(Vec4Scale(*riderVel, mSprayData[0].velocityScale),
                     Vec4Scale(mGroundNormal, mSprayData[0].normalScale)),
             Vec4Scale(Vec4Scale(mGroundNormal, mSprayData[0].normalSpeedScale), mAbsSpeed));
-        cDynamicColourEmitter_update(em, &pos, &vel, &mColour, 1, 0.01666666753590107f);
+        cDynamicColourEmitter_update(em, &pos, &vel, &mColour, 1, 1.0f / 60.0f);
     } else {
-        cDynamicColourEmitter_update(em, &mBoardPos, 0, 0, 0, 0.01666666753590107f);
+        cDynamicColourEmitter_update(em, &mBoardPos, 0, 0, 0, 1.0f / 60.0f);
     }
 }
 #endif
@@ -2726,7 +2727,7 @@ void cDynamicSprayFX::initHeadPuff()
 {
     mHeadPuffBlink = 1;
     mHeadPuffTimer = 0.0f;
-    mHeadPuffPeriod = wakeRand10B8() * 0.09999999403953552f + 0.4000000059604645f;
+    mHeadPuffPeriod = wakeRand10B8() * 0.099999994f + 0.4f;
 }
 #endif
 
@@ -2898,9 +2899,9 @@ void cDynamicSprayFX::updateHeadPuff()
     float up = 4.0f;
     float one = 1.0f;
     sVec1120 pos = wakeMulMat1120(&mat, sVec1120(back, 0.0f, up, one));
-    if (1111.111083984375f < mAbsSpeed) {
+    if (kph2cps(40.0f) < mAbsSpeed) {
         mHeadPuffAccum = 0.0f;
-        cDynamicColourEmitter_update(em, &pos, 0, 0, 0, 0.01666666753590107f);
+        cDynamicColourEmitter_update(em, &pos, 0, 0, 0, 1.0f / 60.0f);
         return;
     } else {
         float target = 0.0f;
@@ -2910,16 +2911,16 @@ void cDynamicSprayFX::updateHeadPuff()
         if (mHeadPuffGlow <= target) {
             mHeadPuffGlow = target;
         } else {
-            mHeadPuffGlow -= 0.0016666668234393f;
+            mHeadPuffGlow -= 0.0016666668f;
         }
-        mHeadPuffTimer += 0.01666666753590107f;
+        mHeadPuffTimer += 1.0f / 60.0f;
         if (mHeadPuffPeriod <= mHeadPuffTimer) {
             mHeadPuffTimer = 0.0f;
             mHeadPuffBlink ^= 1;
             if (mHeadPuffBlink != 0) {
-                mHeadPuffPeriod = 0.4000000059604645f;
+                mHeadPuffPeriod = 0.4f;
             } else {
-                mHeadPuffPeriod = (1.0f - mHeadPuffGlow) * 0.6000000238418579f + 0.4000000059604645f;
+                mHeadPuffPeriod = (1.0f - mHeadPuffGlow) * 0.6f + 0.4f;
             }
         }
         cBeing& being = *this;
@@ -2927,14 +2928,14 @@ void cDynamicSprayFX::updateHeadPuff()
         float zero = 0.0f;
         float one2 = 1.0f;
         float puffAlpha =
-            wakeClamp1120((mHeadPuffGlow + 0.5f) * (one2 - (stateValue + 5.0f) * 0.03999999910593033f), zero, 2.0f);
+            wakeClamp1120((mHeadPuffGlow + 0.5f) * (one2 - (stateValue + 5.0f) * 0.04f), zero, 2.0f);
         sVec1120 col(one2, one2, one2, puffAlpha);
         sVec1120* pcol = &col;
-        if (mHeadPuffBlink == 0 || !(0.019999999552965164f < puffAlpha)) {
+        if (mHeadPuffBlink == 0 || !(0.02f < puffAlpha)) {
             goto off;
         }
         {
-            float dt = 0.01666666753590107f;
+            float dt = 1.0f / 60.0f;
             mHeadPuffAccum += ((wakeRandE398()) * 6.0f + 18.0f) * dt;
             if (1.0f < mHeadPuffAccum) {
                 mHeadPuffAccum -= 1.0f;
@@ -2958,11 +2959,11 @@ void cDynamicSprayFX::updateHeadPuff()
             }
         }
     }
-    cDynamicColourEmitter_update(em, &pos, 0, 0, 0, 0.01666666753590107f);
+    cDynamicColourEmitter_update(em, &pos, 0, 0, 0, 1.0f / 60.0f);
     return;
 off:
     mHeadPuffAccum = 0.0f;
-    cDynamicColourEmitter_update(em, &pos, 0, 0, 0, 0.01666666753590107f);
+    cDynamicColourEmitter_update(em, &pos, 0, 0, 0, 1.0f / 60.0f);
 }
 #endif
 
@@ -3009,10 +3010,10 @@ static inline t4Vector* wakeVel1598(cDynamicSprayFX* spray)
 void cDynamicSprayFX::updateBurst()
 {
     tSurfData* cfg = mpSurfData;
-    if (27.77777862548828f < mBurstStrength && cfg->ImpactActive != 0) {
+    if (kph2cps(1.0f) < mBurstStrength && cfg->ImpactActive != 0) {
         int emitterIdx = cDynamicSprayFX::kEmitter_SmallBurst;
         int otherIdx = cDynamicSprayFX::kEmitter_BigBurst;
-        if (cfg->ImpactLarge != 0 && 277.77777099609375f < mBurstStrength) {
+        if (cfg->ImpactLarge != 0 && kph2cps(10.0f) < mBurstStrength) {
             emitterIdx = cDynamicSprayFX::kEmitter_BigBurst;
             otherIdx = cDynamicSprayFX::kEmitter_SmallBurst;
         }
@@ -3027,7 +3028,7 @@ void cDynamicSprayFX::updateBurst()
         } else {
             Vec4AddInPlaceSplit(pos, Vec4Scale(mBurstDir, 45.0f));
         }
-        float lim = 3333.33349609375f;
+        float lim = kph2cps(120.0f);
         float strengthFrac = wakeClamp1598(mBurstStrength / lim, 0.0f, 1.0f);
         float level = mShedAmount;
         if (level < 1.0f || emitterIdx == cDynamicSprayFX::kEmitter_BigBurst) {
@@ -3063,32 +3064,32 @@ void cDynamicSprayFX::updateBurst()
         t4Vector* vb = wakeVel1598(this);
         t4Vector* up = &mGroundNormal;
         t4Vector flatVel = Vec4Sub(*va, Vec4Scale(*up, Vec4Dot(*vb, *up) * 0.75f));
-        float velScale = 0.30000001192092896f;
-        if (mbBurstIsSlowdown == 0) velScale = 0.4000000059604645f;
+        float velScale = 0.3f;
+        if (mbBurstIsSlowdown == 0) velScale = 0.4f;
         t4Vector vel = Vec4Scale(flatVel, velScale);
         float al = 0.5f;
         if (mbBurstIsSlowdown == 0) al = 1.0f;
         if (mBurstAlpha < al) {
             mBurstAlpha = al;
         } else {
-            mBurstAlpha = mBurstAlpha * 0.800000011920929f + al * 0.19999998807907104f;
+            mBurstAlpha = mBurstAlpha * 0.8f + al * 0.19999999f;
         }
         t4Vector col = mColour;
         col.w = mBurstAlpha;
-        cDynamicColourEmitter_update(&mEmitters[emitterIdx], &pos, &vel, &col, 1, 0.01666666753590107f);
-        cDynamicColourEmitter_update(&mEmitters[otherIdx], &mBurstPos, 0, 0, 0, 0.01666666753590107f);
-        if (mBurstStrength < 83.33333587646484f) {
+        cDynamicColourEmitter_update(&mEmitters[emitterIdx], &pos, &vel, &col, 1, 1.0f / 60.0f);
+        cDynamicColourEmitter_update(&mEmitters[otherIdx], &mBurstPos, 0, 0, 0, 1.0f / 60.0f);
+        if (mBurstStrength < kph2cps(3.0f)) {
             mBurstStrength = 0.0f;
         } else {
             float decay = cfg->ImpactMultiplier;
             if (mIsPlayer == 0) {
-                decay *= 0.4000000059604645f;
+                decay *= 0.4f;
             }
             mBurstStrength = mBurstStrength * decay;
         }
     } else {
-        cDynamicColourEmitter_update(&mEmitters[6], &mBoardPos, 0, 0, 0, 0.01666666753590107f);
-        cDynamicColourEmitter_update(&mEmitters[5], &mBoardPos, 0, 0, 0, 0.01666666753590107f);
+        cDynamicColourEmitter_update(&mEmitters[6], &mBoardPos, 0, 0, 0, 1.0f / 60.0f);
+        cDynamicColourEmitter_update(&mEmitters[5], &mBoardPos, 0, 0, 0, 1.0f / 60.0f);
         mBurstStrength = 0.0f;
     }
 }
@@ -3144,29 +3145,29 @@ void cDynamicSprayFX::updateSkidSpray()
     if (facing <= 1.0f)
         k = facing;
     float ak = AbsF(k);
-    float speedRamp = wakeRamp1A80(416.66668701171875f, 1250.0f, mSpeed);
-    float leanSum = AbsF(mSlewed[0].cur) + ak - 0.10000000149011612f;
+    float speedRamp = wakeRamp1A80(kph2cps(15.0f), 1250.0f, mSpeed);
+    float leanSum = AbsF(mSlewed[0].cur) + ak - 0.1f;
     float rampSq = 1.0f;
     if (speedRamp < 1.0f)
         rampSq = speedRamp;
     rampSq *= rampSq;
     float thr = leanSum * rampSq;
-    float roll = wakeRand() * 0.4000000059604645f;
+    float roll = wakeRand() * 0.4f;
     if (mbSprayOn != 0 && roll <= thr && mpSurfData->CloudySprayActive != 0 &&
-        AbsF(mLeanSide) < 0.20000000298023224f) {
+        AbsF(mLeanSide) < 0.2f) {
         t4Vector pos = mBoardPos;
         float spd = mpSurfData->CloudySprayMaxHeight;
         float lift = wakeRand() + 0.5f;
         Vec4AddInPlaceSplit(pos, Vec4Sub(Vec4Scale(mGroundNormal, lift * spd),
                              Vec4Scale(Vec4Scale(Vec4Scale(mVelocity, 3.0f),
-                                                 0.01666666753590107f), lift)));
+                                                 1.0f / 60.0f), lift)));
         t4Vector side = Vec3Cross(mBoardForward, mGroundNormal);
         if (mEdgeLean < 0.0f)
             side = Vec4Scale(side, -1.0f);
         t4Vector n = IsRidingFakie != 0 ? Vec4Scale(mBoardForward, -1.0f) : mBoardForward;
         t4Vector boardBack = Vec4Scale(Vec4Scale(n, -1.0f), mSpeed);
         t4Vector negVel = Vec4Scale(mVelocity, -1.0f);
-        t4Vector w = Vec4Scale(Vec4Sub(boardBack, negVel), 0.30000001192092896f);
+        t4Vector w = Vec4Scale(Vec4Sub(boardBack, negVel), 0.3f);
         t4Vector* riderVel = wakeVel1A80(this);
         t4Vector vel = Vec4Add(
             Vec4Add(Vec4Add(Vec4Add(Vec4Scale(*riderVel, mSprayData[7].velocityScale),
@@ -3174,9 +3175,9 @@ void cDynamicSprayFX::updateSkidSpray()
                             Vec4Scale(mGroundNormal, mSprayData[7].normalScale)),
                     Vec4Scale(Vec4Scale(mGroundNormal, mSprayData[7].normalSpeedScale), mAbsSpeed)),
             w);
-        cDynamicColourEmitter_update(em, &pos, &vel, &mColour, 1, 0.01666666753590107f);
+        cDynamicColourEmitter_update(em, &pos, &vel, &mColour, 1, 1.0f / 60.0f);
     } else {
-        cDynamicColourEmitter_update(em, &mBoardPos, 0, 0, 0, 0.01666666753590107f);
+        cDynamicColourEmitter_update(em, &mBoardPos, 0, 0, 0, 1.0f / 60.0f);
     }
 }
 #endif
@@ -3198,7 +3199,7 @@ static inline float wakeClamp1F70(float v, float lo, float hi)
 
 static inline float wakeLimit1F70()
 {
-    return 277.77777099609375f;
+    return kph2cps(10.0f);
 }
 
 static inline t4Vector* wakeVel1F70(cDynamicSprayFX* spray)
@@ -3220,20 +3221,20 @@ void cDynamicSprayFX::updatePowderTrail()
 {
     int done = 0;
     cDynamicColourEmitter* em = &mEmitters[8];
-    if (mbSprayOn == 0 || mpSurfData->SnowBuildupAmount < 0.009999999776482582f) {
-        mPowderLevel = MaxOf(mPowderLevel - 0.01666666753590107f, 0.0f);
+    if (mbSprayOn == 0 || mpSurfData->SnowBuildupAmount < 0.01f) {
+        mPowderLevel = MaxOf(mPowderLevel - (1.0f / 60.0f), 0.0f);
     } else {
         done = 1;
-        mPowderLevel = MinOf(mPowderLevel + 0.010000000707805157f, mpSurfData->SnowBuildupAmount);
+        mPowderLevel = MinOf(mPowderLevel + 0.010000001f, mpSurfData->SnowBuildupAmount);
     }
-    if ((mbSprayOn == 0 && wakeVel1F70(this)->z < -3333.33349609375f) || mAbsSpeed < wakeLimit1F70()) {
+    if ((mbSprayOn == 0 && wakeVel1F70(this)->z < -kph2cps(120.0f)) || mAbsSpeed < wakeLimit1F70()) {
         mPowderLevel = 0.0f;
     }
     t4Vector pos = mBoardPos;
     if (!done && 0.0f < mPowderLevel) {
         float alpha = wakeClamp1F70(mPowderLevel * 1.25f, 0.0f, 1.0f);
         if (wakeVel1F70(this)->z < 0.0f) {
-            alpha *= wakeClamp1F70((wakeVel1F70(this)->z + 3333.33349609375f) / 3333.33349609375f, 0.0f, 1.0f);
+            alpha *= wakeClamp1F70((wakeVel1F70(this)->z + kph2cps(120.0f)) / kph2cps(120.0f), 0.0f, 1.0f);
         }
         t4Vector col = mColour;
         col.w = alpha;
@@ -3243,9 +3244,9 @@ void cDynamicSprayFX::updatePowderTrail()
                     Vec4Scale(mBoardUp, mSprayData[8].normalScale)),
             Vec4Scale(Vec4Scale(mBoardUp, mSprayData[8].normalSpeedScale), mAbsSpeed));
         scatterEmitPosition(&pos);
-        cDynamicColourEmitter_update(em, &pos, &vel, &col, 1, 0.01666666753590107f);
+        cDynamicColourEmitter_update(em, &pos, &vel, &col, 1, 1.0f / 60.0f);
     } else {
-        cDynamicColourEmitter_update(em, &mBoardPos, 0, 0, 0, 0.01666666753590107f);
+        cDynamicColourEmitter_update(em, &mBoardPos, 0, 0, 0, 1.0f / 60.0f);
     }
 }
 #endif
@@ -3266,7 +3267,7 @@ static inline float wakeClamp2260(float v, float lo, float hi)
 
 static inline float wakeLimit2260()
 {
-    return 83.33333587646484f;
+    return kph2cps(3.0f);
 }
 
 /**
@@ -3294,7 +3295,7 @@ void cDynamicSprayFX::updateBodyShed()
         alpha = wakeClamp2260(mShedAmount * 1.5f, zero, 1.0f);
         col = mColour;
         col.w = alpha;
-        dt = 0.01666666753590107f;
+        dt = 1.0f / 60.0f;
         obj = this;
         k = mBoneIndicies[mShedBone];
         boneMats = obj->mAnimModel->SkelMatrices;
@@ -3314,7 +3315,7 @@ void cDynamicSprayFX::updateBodyShed()
         int k = obj->mBoneHips;
         t4Matrix* boneMats = obj->mAnimModel->SkelMatrices;
         t4Vector pos = ((t4Vector*)&((t4Matrix*)((char*)boneMats + (k << 6)))->row[0])[3];
-        cDynamicColourEmitter_update(em, &pos, 0, 0, 0, 0.01666666753590107f);
+        cDynamicColourEmitter_update(em, &pos, 0, 0, 0, 1.0f / 60.0f);
     }
 }
 #endif
@@ -3702,7 +3703,7 @@ void cLightHalo::Process(tViewInfo* viewInfo)
     } else {
         self->mbOnScreen = 1;
         t4Vector scr = obj->GetScreenCoord(pos);
-        float depth = scr.z * 5.960465188081798e-08f;
+        float depth = scr.z * 5.960465e-8f;
         if (depth <= 0.005f) {
             return;
         }
@@ -4312,7 +4313,7 @@ struct tARGBInit : tARGB {
 void cPlayerIndicatorFX::reset()
 {
     MinColor = tARGBInit(0.5f, 1.0f, 0.0f, 0.0f);
-    MaxColor = tARGBInit(0.699999988079071f, 1.0f, 0.699999988079071f, 0.699999988079071f);
+    MaxColor = tARGBInit(0.7f, 1.0f, 0.7f, 0.7f);
     CurColor = MinColor;
     PulseAng = 0.0f;
 }
@@ -4335,12 +4336,12 @@ void cPlayerIndicatorFX::update()
 {
     if (isHuman() == 0) return;
     float half = 0.5f;
-    float newPhase = PulseAng + kBeamPulseRate * 0.01666666753590107f;
-    float turns = newPhase * 0.15915493667125702f + half;
+    float newPhase = PulseAng + kBeamPulseRate * (1.0f / 60.0f);
+    float turns = newPhase * (1.0f / 6.2831855f) + half;
     float wholeTurns;
     wholeTurns = TruncF(turns);
     if (turns < wholeTurns) wholeTurns -= 1.0f;
-    float wrapped = newPhase - wholeTurns * 6.2831854820251465f;
+    float wrapped = newPhase - wholeTurns * 6.2831855f;
     PulseAng = wrapped;
     float blend = fCos(wrapped) * half + half;
     float invBlend = 1.0f - blend;
@@ -5448,12 +5449,12 @@ static inline float FXRand_4F50(float lo, float hi)
 
 static inline float deg2rad_4F50(float d)
 {
-    return d * 0.01745329424738884f;
+    return deg2rad(d);
 }
 
 static inline void sincos_4F50(float a, float& s, float& c)
 {
-    int i = (int)(a * 81.4873275756836f) & 0x1FF;
+    int i = (int)(a * 81.48733f) & 0x1FF;
     s = cSinCosTable_gSinCosTable[i];
     c = cSinCosTable_gSinCosTable[i + 0x80];
 }
@@ -5833,15 +5834,19 @@ cSnowFall::cSnowFall(int bucket) : cObjNode(bucket)
     mSnowBoxes[1] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 1500.0f, 3.0f, 1.0f, -200.0f);
     mSnowBoxes[2] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 2000.0f, 3.0f, 1.0f, -200.0f);
     mSnowBoxes[3] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 3000.0f, 3.0f, 1.0f, -200.0f);
-    mSnowBoxes[4] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 1, 2000.0f, 600.0f, 0.05999999865889549f, -100.0f);
-    mSnowBoxes[5] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 1, 2000.0f, 600.0f, 0.05999999865889549f, -100.0f);
+    mSnowBoxes[4] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 1, 2000.0f,
+                                                 600.0f, 0.06f, -100.0f);
+    mSnowBoxes[5] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 1, 2000.0f,
+                                                 600.0f, 0.06f, -100.0f);
     if (SSXApp->Game->AI->NumberOfPlayersAllocated >= 2) {
         mSnowBoxes[6] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 0, 1500.0f, 3.0f, 1.0f, -200.0f);
         mSnowBoxes[7] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 0, 1500.0f, 3.0f, 1.0f, -200.0f);
         mSnowBoxes[8] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 0, 2000.0f, 3.0f, 1.0f, -200.0f);
         mSnowBoxes[9] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 0, 3000.0f, 3.0f, 1.0f, -200.0f);
-        mSnowBoxes[10] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 1, 2000.0f, 600.0f, 0.05999999865889549f, -100.0f);
-        mSnowBoxes[11] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 1, 2000.0f, 600.0f, 0.05999999865889549f, -100.0f);
+        mSnowBoxes[10] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 1,
+                                                      2000.0f, 600.0f, 0.06f, -100.0f);
+        mSnowBoxes[11] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 1,
+                                                      2000.0f, 600.0f, 0.06f, -100.0f);
     }
 #else
     mSnowBoxes[0] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
@@ -6274,7 +6279,7 @@ static inline void Trail_66B8(cSpeedBoostFX* self, const t4Vector& pos, int on, 
             self->mStreamBuf[self->mStreamBufHead].l = Vec4Sub(c, Vec4Scale(a, 0.7f));
             self->mStreamBuf[self->mStreamBufHead].r = Vec4Sub(b, Vec4Scale(a, 0.7f));
         }
-        self->mVOffset -= k * (speed * 0.016666668f);
+        self->mVOffset -= k * (speed * (1.0f / 60.0f));
         if (self->mVOffset < 0.0f) {
             self->mVOffset += 1.0f;
         }
@@ -6329,7 +6334,7 @@ void cSpeedBoostFX::update()
     float speed = Vec4Length(riderPtr->mVelocity);
     if (on) {
         float boostAmt = Clamp_66B8(Max_66B8(riderPtr->mPowerUpBoostTimer, riderPtr->mBoostStrength), 0.0f, 1.0f);
-        mTrailLength = (boostAmt * 400.0f + 400.0f) * (speed / 3333.3335f);
+        mTrailLength = (boostAmt * 400.0f + 400.0f) * (speed / kph2cps(120.0f));
         trailWidth(this) = (riderPtr->mUberLevel == eUS_UltraUber) ? 50.0f : boostAmt * 9.0f + 6.0f;
         mAlpha = 1.0f;
     } else {

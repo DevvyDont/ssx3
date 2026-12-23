@@ -1242,10 +1242,10 @@ void cUIListBox::setUIData(tUIBaseObject* pObj)
     setShadow(data->mFlags & 1);
     // hasShadow, read as cUIListBox_hasShadow does: mShadow from the attribute word
     if (mAttrListBox.hasShadow()) {
-        mShadowColour = tARGBInit(data->mSColour.a * 0.003921568859368563f,
-                                        data->mSColour.r * 0.003921568859368563f,
-                                        data->mSColour.g * 0.003921568859368563f,
-                                        data->mSColour.b * 0.003921568859368563f);
+        mShadowColour = tARGBInit(data->mSColour.a * (1.0f / 255.0f),
+                                        data->mSColour.r * (1.0f / 255.0f),
+                                        data->mSColour.g * (1.0f / 255.0f),
+                                        data->mSColour.b * (1.0f / 255.0f));
     }
     mAttr.mWrap = true;
 }

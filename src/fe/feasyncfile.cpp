@@ -2142,7 +2142,7 @@ void cFEStateNetMessenger::colourRow(unsigned int index, int flag)
     sprintf(name, str_overlaypct_02d, index);
     cUIText* overlay = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
     if (flag != 0) {
-        overlay->setColour(tARGB(1.0f, 0.6078431606292725f, 0.24313727021217346f, 0.0f));
+        overlay->setColour(tARGB(1.0f, 0.60784316f, 0.24313727f, 0.0f));
         persona->setColour(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
         return;
     }
@@ -2155,14 +2155,14 @@ void cFEStateNetMessenger::colourRow(unsigned int index, int flag)
     switch (getBuddyStatus(BuddyMan_findRosterEntryNoCase(GetSession_001A66A8(),
             mNames[idx]))) {
     case cFEStateNetMessenger::kBuddyOnline:
-        overlay->setColour(tARGB(1.0f, 0.5372549295425415f, 0.7411764860153198f, 0.874509871006012f));
+        overlay->setColour(tARGB(1.0f, 0.5372549f, 0.7411765f, 0.8745099f));
         break;
     case cFEStateNetMessenger::kBuddyFlagged:
-        overlay->setColour(tARGB(1.0f, 0.501960813999176f, 0.501960813999176f, 0.501960813999176f));
+        overlay->setColour(tARGB(1.0f, 128.0f / 255.0f, 128.0f / 255.0f, 128.0f / 255.0f));
         break;
     case cFEStateNetMessenger::kBuddyOffline:
     default:
-        overlay->setColour(tARGB(1.0f, 0.30588236451148987f, 0.545098066329956f, 0.7019608020782471f));
+        overlay->setColour(tARGB(1.0f, 78.0f / 255.0f, 139.0f / 255.0f, 179.0f / 255.0f));
         break;
     }
 }
@@ -5449,7 +5449,7 @@ extern "C" void showQualityMeter(void* screen, int slot, int ping)
     if (screen == 0) {
         return;
     }
-    tARGB col(1.0f, 0.2199999988079071f, 0.5400000214576721f, 0.10000000149011612f);
+    tARGB col(1.0f, 0.22f, 0.54f, 0.1f);
     int bars = 5;
     char name[32];
     cUIText* objs[5];
@@ -5462,16 +5462,16 @@ extern "C" void showQualityMeter(void* screen, int slot, int ping)
         }
     }
     if (ping > 200 && ping < 300) {
-        col = tARGB(1.0f, 0.2199999988079071f, 0.5400000214576721f, 0.10000000149011612f);
+        col = tARGB(1.0f, 0.22f, 0.54f, 0.1f);
         bars = 4;
     } else if (ping > 300 && ping < 400) {
-        col = tARGB(1.0f, 0.949999988079071f, 0.8199999928474426f, 0.20000000298023224f);
+        col = tARGB(1.0f, 0.95f, 0.82f, 0.2f);
         bars = 3;
     } else if (ping > 400 && ping < 500) {
-        col = tARGB(1.0f, 0.949999988079071f, 0.8199999928474426f, 0.20000000298023224f);
+        col = tARGB(1.0f, 0.95f, 0.82f, 0.2f);
         bars = 2;
     } else if (ping > 500) {
-        col = tARGB(1.0f, 0.800000011920929f, 0.1599999964237213f, 0.019999999552965164f);
+        col = tARGB(1.0f, 0.8f, 0.16f, 0.02f);
         bars = 1;
     }
     int j;

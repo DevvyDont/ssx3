@@ -953,33 +953,33 @@ void cFlexRailNode::render()
         cFlexRailNode_render_t[0][1] = 0.0f;
         cFlexRailNode_render_t[0][2] = 0.0f;
         cFlexRailNode_render_t[0][3] = 1.0f;
-        cFlexRailNode_render_t[1][0] = 0.0029154522344470024f;
-        cFlexRailNode_render_t[1][1] = 0.020408164709806442f;
-        cFlexRailNode_render_t[1][2] = 0.1428571492433548f;
+        cFlexRailNode_render_t[1][0] = 0.0029154522f;
+        cFlexRailNode_render_t[1][1] = 0.020408165f;
+        cFlexRailNode_render_t[1][2] = 1.0f / 7.0f;
         cFlexRailNode_render_t[1][3] = 1.0f;
-        cFlexRailNode_render_t[2][0] = 0.02332361787557602f;
-        cFlexRailNode_render_t[2][1] = 0.08163265883922577f;
-        cFlexRailNode_render_t[2][2] = 0.2857142984867096f;
+        cFlexRailNode_render_t[2][0] = 0.023323618f;
+        cFlexRailNode_render_t[2][1] = 0.08163266f;
+        cFlexRailNode_render_t[2][2] = 0.2857143f;
         cFlexRailNode_render_t[2][3] = 1.0f;
-        cFlexRailNode_render_t[3][0] = 0.07871722429990768f;
-        cFlexRailNode_render_t[3][1] = 0.18367350101470947f;
-        cFlexRailNode_render_t[3][2] = 0.4285714626312256f;
+        cFlexRailNode_render_t[3][0] = 0.078717224f;
+        cFlexRailNode_render_t[3][1] = 0.1836735f;
+        cFlexRailNode_render_t[3][2] = 0.42857146f;
         cFlexRailNode_render_t[3][3] = 1.0f;
-        cFlexRailNode_render_t[4][0] = 0.07871722429990768f;
-        cFlexRailNode_render_t[4][1] = 0.18367350101470947f;
-        cFlexRailNode_render_t[4][2] = 0.4285714626312256f;
+        cFlexRailNode_render_t[4][0] = 0.078717224f;
+        cFlexRailNode_render_t[4][1] = 0.1836735f;
+        cFlexRailNode_render_t[4][2] = 0.42857146f;
         cFlexRailNode_render_t[4][3] = 1.0f;
-        cFlexRailNode_render_t[5][0] = 0.07871722429990768f;
-        cFlexRailNode_render_t[5][1] = 0.18367350101470947f;
-        cFlexRailNode_render_t[5][2] = 0.4285714626312256f;
+        cFlexRailNode_render_t[5][0] = 0.078717224f;
+        cFlexRailNode_render_t[5][1] = 0.1836735f;
+        cFlexRailNode_render_t[5][2] = 0.42857146f;
         cFlexRailNode_render_t[5][3] = 1.0f;
-        cFlexRailNode_render_t[6][0] = 0.07871722429990768f;
-        cFlexRailNode_render_t[6][1] = 0.18367350101470947f;
-        cFlexRailNode_render_t[6][2] = 0.4285714626312256f;
+        cFlexRailNode_render_t[6][0] = 0.078717224f;
+        cFlexRailNode_render_t[6][1] = 0.1836735f;
+        cFlexRailNode_render_t[6][2] = 0.42857146f;
         cFlexRailNode_render_t[6][3] = 1.0f;
-        cFlexRailNode_render_t[7][0] = 0.07871722429990768f;
-        cFlexRailNode_render_t[7][1] = 0.18367350101470947f;
-        cFlexRailNode_render_t[7][2] = 0.4285714626312256f;
+        cFlexRailNode_render_t[7][0] = 0.078717224f;
+        cFlexRailNode_render_t[7][1] = 0.1836735f;
+        cFlexRailNode_render_t[7][2] = 0.42857146f;
         cFlexRailNode_render_t[7][3] = 1.0f;
         cFlexRailNode_render_initFlag = 1;
     }
@@ -1221,7 +1221,7 @@ void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* max
     for (int seg = 0; seg < NumNodes - 1; seg++) {
         int i;
         t4VectorCtor lastp;
-        const float kTopSplit = 0.6180340051651001f;
+        const float kTopSplit = 0.618034f;
         const float kBottomSplit = 1.0f - kTopSplit;
         float distLo, distMidLo, distMidHi, distHi;
         float x0 = 0.0f;
@@ -1265,7 +1265,7 @@ void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* max
         lastd = distMidHi;
         lastt = x2;
         for (i = 0; i < 24; i++) {
-            if (AbsF(x3 - x0) <= 0.0005000000237487257f) {
+            if (AbsF(x3 - x0) <= 0.0005f) {
                 break;
             }
             if (distMidHi < distMidLo) {

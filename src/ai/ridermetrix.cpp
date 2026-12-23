@@ -18,6 +18,7 @@
 #include "replay/bxreplayframe.h"
 #include "object/being.h"
 #include "util/surfprop.h"
+#include "units.h"
 
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_linkToRider);
@@ -281,7 +282,7 @@ void cRiderMetrix::addToComboChain(int points)
     {
         int n = NumCombos + 1;
         NumCombos = n;
-        float rawMult = ((float)n + 10.0f) * 0.05000000074505806f;
+        float rawMult = ((float)n + 10.0f) * 0.05f;
         float k = rmClamp_117638(rawMult, 0.5f, 2.0f);
         ComboResetDelay = -1.0f;
         ComboPoints += (int)(points * k);
@@ -694,7 +695,7 @@ extern tHoldBonusDB kLongPlantBonusDB[];
  */
 void cRiderMetrix::update()
 {
-    float dt = Rider->mTimeScale * 0.016666668f;
+    float dt = Rider->mTimeScale * (1.0f / 60.0f);
     float speed = Vec4Length((*(&Rider->mVelocity)));
     if (ComboResetDelay >= 0.0f) {
         if (Rider->getMotionState() == 0 && Rider->getControlState() != CS_BoardPress) {
@@ -734,11 +735,11 @@ void cRiderMetrix::update()
     }
     if (CurTrickUberGrindHoldSec >= 0.0f) {
         CurTrickUberGrindHoldSec += dt;
-        CurTrickPower += dt * 0.04999999701976776f;
+        CurTrickPower += dt * 0.049999997f;
     }
     if (CurTrickHandplantHoldSec >= 0.0f) {
         CurTrickHandplantHoldSec += dt;
-        CurTrickPower += dt * 0.04999999701976776f;
+        CurTrickPower += dt * 0.049999997f;
         CurTrickBonusPoints += updateBonusLevelAndCalcPoints(&CurTrickLongPlantBonusLevel, kLongPlantBonusDB, 0x1F,
                 CurTrickHandplantHoldSec);
     }
@@ -865,22 +866,22 @@ void cRiderMetrix::updateStaticHUD()
         if (fail != 0) {
             self->removeHUDfx(13);
         } else {
-            float dialPct = angle * 0.15915493667125702f + fCos((float)AITick() * 0.10471976548433304f) * 0.029999999329447746f;
+            float dialPct = angle * (1.0f / 6.2831855f) + fCos((float)AITick() * deg2rad(6.0f)) * 0.03f;
             if (dialPct < 0.0f)
                 dialPct += 1.0f;
             if (!slotFree_117FE0(&self->HUDfx[13])) {
                 float cur = self->HUDfx[13].CurDecay / self->HUDfx[13].MaxDecay;
                 float dialDelta = cur - dialPct;
                 if (dialDelta > 0.5f) {
-                    dialPct = approach_117FE0(dialPct, cur - 1.0f, 0.03333333507180214f);
+                    dialPct = approach_117FE0(dialPct, cur - 1.0f, 1.0f / 30.0f);
                     if (dialPct < 0.0f)
                         dialPct += 1.0f;
                 } else if (dialDelta < -0.5f) {
-                    dialPct = approach_117FE0(dialPct, cur + 1.0f, 0.03333333507180214f);
+                    dialPct = approach_117FE0(dialPct, cur + 1.0f, 1.0f / 30.0f);
                     if (dialPct > 1.0f)
                         dialPct -= 1.0f;
                 } else {
-                    dialPct = approach_117FE0(dialPct, cur, 0.03333333507180214f);
+                    dialPct = approach_117FE0(dialPct, cur, 1.0f / 30.0f);
                 }
             }
             cHUDFX_setAsync(&self->HUDfx[13], 13, 0, dialPct, 0);
@@ -905,31 +906,31 @@ void cRiderMetrix::updateStaticHUD()
                 int offAxisZone1 = kHFX_Null;
                 int offAxisZone2 = kHFX_Null;
                 int main;
-                                if (AbsF(yaw) > 2.7488937377929688f) {
+                                if (AbsF(yaw) > deg2rad(157.5f)) {
                     main = 0x10;
-                } else if (yaw > 1.9634956121444702f) {
+                } else if (yaw > deg2rad(112.5f)) {
                     main = 23;
                     invertZone1 = 21;
                     invertZone2 = 22;
                     offAxisZone1 = 17;
                     offAxisZone2 = 0x10;
-                } else if (yaw > 1.1780973672866821f) {
+                } else if (yaw > deg2rad(67.5f)) {
                     main = 22;
-                } else if (yaw > 0.39269912242889404f) {
+                } else if (yaw > deg2rad(22.5f)) {
                     main = 21;
                     invertZone1 = 23;
                     invertZone2 = 22;
                     offAxisZone1 = 19;
                     offAxisZone2 = 20;
-                } else if (yaw < -1.9634956121444702f) {
+                } else if (yaw < -deg2rad(112.5f)) {
                     main = 17;
                     invertZone1 = 19;
                     invertZone2 = 18;
                     offAxisZone1 = 23;
                     offAxisZone2 = 0x10;
-                } else if (yaw < -1.1780973672866821f) {
+                } else if (yaw < -deg2rad(67.5f)) {
                     main = 18;
-                } else if (yaw < -0.39269912242889404f) {
+                } else if (yaw < -deg2rad(22.5f)) {
                     main = 19;
                     invertZone1 = 17;
                     invertZone2 = 18;
@@ -955,40 +956,40 @@ void cRiderMetrix::updateStaticHUD()
                 int kind = 0;
                 if (fail == 0) {
                     float diff = yaw - angle;
-                    float wrapTurns = diff * 0.15915493667125702f + 0.5f;
+                    float wrapTurns = diff * (1.0f / 6.2831855f) + 0.5f;
                     float fl = TruncF(wrapTurns);
                     if (wrapTurns < fl)
                         fl -= 1.0f;
-                    diff -= fl * 6.2831854820251465f;
+                    diff -= fl * 6.2831855f;
                     float styleMult = 0.0f;
                     float ad = AbsF(diff);
-                    if (ad > 2.7488937377929688f) {
+                    if (ad > deg2rad(157.5f)) {
                         cRiderMetrix_addHUDfx(self, 0xE, str_STALLED, -1.0f, 1);
                         kind = 1;
-                        if (AbsF(yaw) > 2.7488937377929688f || AbsF(yaw) < 0.39269912242889404f) {
+                        if (AbsF(yaw) > deg2rad(157.5f) || AbsF(yaw) < deg2rad(22.5f)) {
                             styleMult = 1.0f;
                         } else {
                             styleMult = 2.0f;
-                            if (AbsF(yaw) > 1.1780973672866821f && AbsF(yaw) < 1.9634956121444702f)
+                            if (AbsF(yaw) > deg2rad(67.5f) && AbsF(yaw) < deg2rad(112.5f))
                                 styleMult = 5.0f;
                         }
-                    } else if (ad > 1.1780973672866821f) {
+                    } else if (ad > deg2rad(67.5f)) {
                         float delSign = diff * yaw;
-                        if ((delSign > 0.0f && AbsF(yaw) > 1.5707964897155762f) ||
-                            (delSign < 0.0f && AbsF(yaw) < 1.5707964897155762f)) {
-                            if (w2 > 0.10000000149011612f) {
+                        if ((delSign > 0.0f && AbsF(yaw) > deg2rad(90.0f)) ||
+                            (delSign < 0.0f && AbsF(yaw) < deg2rad(90.0f))) {
+                            if (w2 > 0.1f) {
                                 cRiderMetrix_addHUDfx(self, 0xE, str_OFF_AXIS, -1.0f, 2);
                                 styleMult = 3.0f;
                                 kind = 2;
                             }
-                        } else if (w1 > 0.10000000149011612f) {
+                        } else if (w1 > 0.1f) {
                             cRiderMetrix_addHUDfx(self, 0xE, str_INVERTED, -1.0f, 3);
                             styleMult = 2.0f;
                             kind = 3;
                         }
-                    } else if (ad > 0.39269912242889404f) {
+                    } else if (ad > deg2rad(22.5f)) {
                         float aa = AbsF(angle);
-                        if (aa < 0.7853982448577881f || aa > 2.3561947345733643f) {
+                        if (aa < deg2rad(45.0f) || aa > deg2rad(135.0f)) {
                             cRiderMetrix_addHUDfx(self, 0xE, str_LATE_SPIN, -1.0f, 4);
                             styleMult = 1.0f;
                             kind = 4;
@@ -1003,7 +1004,7 @@ void cRiderMetrix::updateStaticHUD()
                         self->removeHUDfx(0xE);
                     } else {
                         cRiderMetrix_addHUDfx1(self, 0xF, (int)styleMult, 0, -1.0f);
-                        self->CurTrickStylePower += styleMult * 0.0008333333535119891f;
+                        self->CurTrickStylePower += styleMult * (1.0f / 1200.0f);
                         if (kind != prev) {
                             int x = self->getCurTrickStyleSubPoints();
                             int dispPoints = self->CurTrickBonusPoints + x;
@@ -1025,13 +1026,14 @@ void cRiderMetrix::updateStaticHUD()
         else
             target = actualLevel;
         potentialPct = approach_117FE0(MinOf(target, 1.0f), self->HUDfx[5].CurDecay / self->HUDfx[5].MaxDecay,
-                                       0.01666666753590107f);
+                                       1.0f / 60.0f);
     }
     float actualPct;
     if (slotFree_117FE0(&self->HUDfx[6]))
         actualPct = self->Rider->BoostPowerBar;
     else
-        actualPct = approach_117FE0(self->Rider->BoostPowerBar, self->HUDfx[6].CurDecay / self->HUDfx[6].MaxDecay, 0.01666666753590107f);
+        actualPct = approach_117FE0(
+                self->Rider->BoostPowerBar, self->HUDfx[6].CurDecay / self->HUDfx[6].MaxDecay, 1.0f / 60.0f);
     cHUDFX_setAsync(&self->HUDfx[5], 5, 0, potentialPct, 0);
     cHUDFX_setAsync(&self->HUDfx[6], 6, 0, actualPct, 0);
     if (self->Rider->mUberLevel == 0) {
@@ -1044,7 +1046,7 @@ void cRiderMetrix::updateStaticHUD()
             n = 10;
         int lvl = n - 1;
         float cur = self->HUDfx[8].CurDecay / self->HUDfx[8].MaxDecay;
-        float curPct = approach_117FE0(MinOf((float)lvl * 0.1111111119389534f, 1.0f), cur, 0.0066666672937572f);
+        float curPct = approach_117FE0(MinOf((float)lvl * (1.0f / 9.0f), 1.0f), cur, 0.0066666673f);
         cHUDFX_setAsync(&self->HUDfx[8], 8, 0, curPct, lvl);
     }
     int uberCount = self->Rider->mUberLevel;
@@ -1062,7 +1064,7 @@ void cRiderMetrix::updateStaticHUD()
             cSSXAudio_StartUberSpin(cAudioInterface_bxAudio(), self->Rider);
         }
         float cur = self->HUDfx[10].CurDecay / self->HUDfx[10].MaxDecay;
-        float curPct = approach_117FE0(MinOf((float)k * 0.1111111119389534f, 1.0f), cur, 0.01666666753590107f);
+        float curPct = approach_117FE0(MinOf((float)k * (1.0f / 9.0f), 1.0f), cur, 1.0f / 60.0f);
         cHUDFX_setAsync(&self->HUDfx[10], 10, 0, curPct, k);
     } else {
         if (!slotFree_117FE0(&self->HUDfx[10]))
@@ -1081,8 +1083,8 @@ void cRiderMetrix::updateStaticHUD()
             cSSXAudio_LoseMaxPowerEvent(cAudioInterface_bxAudio(), self->Rider);
         } else {
             cHUDFX_setAsync(&self->HUDfx[9], 9, 0,
-                            approach_117FE0(1.0f - self->Rider->mUberTimer * 0.05000000074505806f, cur,
-                                            0.01666666753590107f),
+                            approach_117FE0(1.0f - self->Rider->mUberTimer * 0.05f, cur,
+                                            1.0f / 60.0f),
                             self->Rider->mUberLevel > 11 ? 11 : self->Rider->mUberLevel);
         }
     }
@@ -1099,11 +1101,11 @@ void cRiderMetrix::updateStaticHUD()
             dispPoints = have + 70;
         else
             dispPoints = want;
-        cHUDFX_setAsync(comboSlot, 3, dispPoints, approach_117FE0(1.0f, cur, 0.01666666753590107f), self->NumCombos);
+        cHUDFX_setAsync(comboSlot, 3, dispPoints, approach_117FE0(1.0f, cur, 1.0f / 60.0f), self->NumCombos);
         if (self->ComboResetDelay < 0.0f)
             self->HUDfx[3].AdditionalData = 4;
         else
-            self->HUDfx[3].AdditionalData = (int)(self->ComboResetDelay * 3.266666889190674f);
+            self->HUDfx[3].AdditionalData = (int)(self->ComboResetDelay * 3.266667f);
     }
     int x = self->getCurTrickStyleSubPoints();
     cHUDFX* invertZone2 = &self->HUDfx[2];
@@ -1111,7 +1113,7 @@ void cRiderMetrix::updateStaticHUD()
     if (!slotFree_117FE0(invertZone2)) {
         float curPct;
         if (self->HUDfx[2].DisplayInt - self->HUDfx[2].Data == self->CurTrickBonusPoints)
-            curPct = approach_117FE0(1.0f, self->HUDfx[2].CurDecay / self->HUDfx[2].MaxDecay, 0.01666666753590107f);
+            curPct = approach_117FE0(1.0f, self->HUDfx[2].CurDecay / self->HUDfx[2].MaxDecay, 1.0f / 60.0f);
         else
             curPct = 0.0f;
         cHUDFX_setAsync(invertZone2, 2, val, curPct, x);
@@ -1124,7 +1126,7 @@ void cRiderMetrix::updateStaticHUD()
     if (!slotFree_117FE0(&self->HUDfx[4])) {
         int have = self->HUDfx[4].DisplayInt;
         float cur = self->HUDfx[4].CurDecay / self->HUDfx[4].MaxDecay;
-        cHUDFX_setAsync(&self->HUDfx[4], 4, have, approach_117FE0(1.0f, cur, 0.01666666753590107f), 0);
+        cHUDFX_setAsync(&self->HUDfx[4], 4, have, approach_117FE0(1.0f, cur, 1.0f / 60.0f), 0);
     }
 }
 #endif
@@ -1337,8 +1339,8 @@ float cRiderMetrix::evReset(int isUserReset)
     this->resetComboChain();
     Totals.NumResets += 1;
     if (!isUserReset)
-        return Rider->BoostPowerBar * -0.10000000149011612f;
-    return Rider->BoostPowerBar * -0.699999988079071f;
+        return Rider->BoostPowerBar * -0.1f;
+    return Rider->BoostPowerBar * -0.7f;
 }
 #endif
 
@@ -1533,7 +1535,7 @@ float cRiderMetrix::evAddPoints(int pts)
     if (!career)
     {
         cRiderMetrix_addHUDfx1(this, 35, points, 0, 2.5f);
-        cRiderMetrix_addHUDfx1(this, 0x18, points, 0, 0.699999988079071f);
+        cRiderMetrix_addHUDfx1(this, 0x18, points, 0, 0.7f);
     }
     else
     {
@@ -1573,8 +1575,8 @@ float cRiderMetrix::evGrabHold(int id)
 {
     float zero = 0.0f;
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 6);
-    float perGrabPower = cBEBAGTInterface_getGrabPoints(iface, id) * 9.999999747378752e-05f;
-    float perGrabTickPower = cBEBAGTInterface_getGrabPointsPerSec(iface, id) * 1.6666666624587378e-06f;
+    float perGrabPower = cBEBAGTInterface_getGrabPoints(iface, id) * 0.0001f;
+    float perGrabTickPower = cBEBAGTInterface_getGrabPointsPerSec(iface, id) * 1.6666667e-6f;
     CurTrickPower += perGrabPower;
     CurGrabPowerPerTick = perGrabTickPower;
     if (CurGrabHoldSec < zero)
@@ -1653,9 +1655,9 @@ float cRiderMetrix_evSpin_impl(void* self, float x) __asm__("cRiderMetrix_evSpin
  */
 float cRiderMetrix::evSpin(float x)
 {
-    CurTrickPower -= AbsF(CurTrickSpinAng) * 0.015915492549538612f;
+    CurTrickPower -= AbsF(CurTrickSpinAng) * 0.015915493f;
     CurTrickSpinAng = x;
-    CurTrickPower += AbsF(x) * 0.015915492549538612f;
+    CurTrickPower += AbsF(x) * 0.015915493f;
     CurTrickPower = MaxOf(CurTrickPower, 0.0f);
     return 0.0f;
 }
@@ -1676,9 +1678,9 @@ INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evFlip);
  */
 float cRiderMetrix::evFlip(float x)
 {
-    CurTrickPower -= AbsF(CurTrickFlipAng) * 0.028647884726524353f;
+    CurTrickPower -= AbsF(CurTrickFlipAng) * 0.028647885f;
     CurTrickFlipAng = x;
-    CurTrickPower += AbsF(x) * 0.028647884726524353f;
+    CurTrickPower += AbsF(x) * 0.028647885f;
     CurTrickPower = MaxOf(CurTrickPower, 0.0f);
     return 0.0f;
 }
@@ -1826,7 +1828,7 @@ float cRiderMetrix_evSpin_impl(void* self, float x) __asm__("cRiderMetrix_evSpin
 float cRiderMetrix::evPressPivot(int pressMode)
 {
     CurTrickPressMode = pressMode;
-    return this->evSpin(CurTrickSpinAng + 3.1415927410125732f);
+    return this->evSpin(CurTrickSpinAng + 3.1415927f);
 }
 #endif
 
@@ -1882,7 +1884,7 @@ float cRiderMetrix::evWipeoutRecover(int isUserRecover)
     if (isUserRecover)
     {
         cRiderMetrix_addHUDfx1(this, 33, 0, 0, 1.5f);
-        result = 0.10000000149011612f;
+        result = 0.1f;
     }
     else
         result = 0.0f;
@@ -1907,7 +1909,7 @@ float cRiderMetrix::evHandplantStart(int plant)
     CurTrickHandplant = plant;
     CurTrickAirSec = -1.0f;
     CurTrickHandplantHoldSec = 0.0f;
-    CurTrickPower += 0.04999999701976776f;
+    CurTrickPower += 0.049999997f;
     cancelComboChainReset();
     return 0.0f;
 }
@@ -1998,7 +2000,7 @@ float cRiderMetrix::evLand(int stance, int alternate, int style, int flag)
 {
     if (style != 0 && CurTrickPower > 0.0f)
     {
-        CurTrickPower += 0.12999999523162842f;
+        CurTrickPower += 0.13f;
     }
     int saved = CurTrickUberGrind;
     float powerUp = earnNameAndPoints(stance, alternate, style, flag, 0);
@@ -2258,7 +2260,7 @@ void cRiderMetrix::earnName(int stance, int alternate, int style, int flag)
         int pts = this->checkForMonsterTrick(id);
         if (pts > 0)
         {
-            CurTrickPower += pts * 9.999999747378752e-05f;
+            CurTrickPower += pts * 0.0001f;
             cRiderMetrix_addHUDfx1(this, 50, pts, 0, 1.5f);
             cSSXAudio_LandedMonsterCombo(cAudioInterface_bxAudio(), Rider);
         }
@@ -2551,8 +2553,8 @@ bool cRiderMetrix::buildTrickName(tTrickNameDef* vid, int stance, int alternate,
     if (self->CurTrickRailslideMode == kRSM_BS) {
         self->CurTrickFlipAng = -self->CurTrickFlipAng;
     }
-    spinDeg = func_roundDegrees((int)(self->CurTrickSpinAng * 57.2957763671875f));
-    flipDeg = func_roundDegrees((int)(self->CurTrickFlipAng * 57.2957763671875f));
+    spinDeg = func_roundDegrees((int)(self->CurTrickSpinAng * 57.295776f));
+    flipDeg = func_roundDegrees((int)(self->CurTrickFlipAng * 57.295776f));
     flips = abs(flipDeg / 360);
     spins = abs(spinDeg / 180);
     if (self->CurTrickPressMode != 0) {
@@ -2837,18 +2839,18 @@ void cRider::updateTerminalVelocity()
                   + hiTucLowSurfaceArea * hiTucLowSurface + hiTucHiSurfaceArea * hiTucHiSurface;
     }
     if (motionState == MS_Air) {
-        newTerminalVelocity = 3333.33349609375f;
+        newTerminalVelocity = kph2cps(120.0f);
     } else {
-        newTerminalVelocity = (speedAttribute * speeds[1] + (1.0f - speedAttribute) * speeds[0]) * 27.77777862548828f;
+        newTerminalVelocity = kph2cps(speedAttribute * speeds[1] + (1.0f - speedAttribute) * speeds[0]);
         ConsecutiveAirFrames = 0;
-        historyFactor = 0.8999999761581421f;
+        historyFactor = 0.9f;
         if (IsRidingFakie != IsGoofyStance) {
             if (mBoostStrength <= 0.0f) {
-                newTerminalVelocity *= 0.9800000190734863f;
+                newTerminalVelocity *= 0.98f;
             }
         }
         if (newTerminalVelocity < TerminalVelocity) {
-            historyFactor = 0.9700000286102295f;
+            historyFactor = 0.97f;
         }
         newTerminalVelocity = (1.0f - historyFactor) * newTerminalVelocity + historyFactor * TerminalVelocity;
     }

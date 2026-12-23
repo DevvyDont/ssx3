@@ -1337,16 +1337,16 @@ static inline float atan2_4138(float y, float x)
             return y;
         }
         if (y >= 0.0f) {
-            return 1.5707963705062866f;
+            return 1.5707964f;
         }
-        return -1.5707963705062866f;
+        return -1.5707964f;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f) {
         if (y > 0.0f) {
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         } else {
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
         }
     }
     return a;
@@ -1497,7 +1497,7 @@ void* cInputMapParser::parseUnaryFunc(int op)
             break;
         case kNodeMinRadian: {
             float x = operand->Value;
-            operand->Value = x - floor_43A0(x * 0.159154937f + 0.5f) * 6.28318548f;
+            operand->Value = x - floor_43A0(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
             break;
         }
         }
@@ -2230,7 +2230,7 @@ float cInputExec::execute(cInputPad* list, const tInputOpCode* code)
         case kInputOpCodeMinRadian: {
             float* destSlot = (float*)getTempReg(ins->Unary.dest);
             float x = cInputExec_getRegister_vm((this), ins->Unary.operand);
-            *destSlot = x - floor_43A0(x * 0.159154937f + 0.5f) * 6.28318548f;
+            *destSlot = x - floor_43A0(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
             break;
         }
         case kInputOpCodeNeg: {
@@ -3002,7 +3002,7 @@ static inline float Analog_326EB0(int v)
 {
     if (v < 0)
         v = 0;
-    return v * 0.003921568859368563f;
+    return v * (1.0f / 255.0f);
 }
 
 /**
@@ -3154,18 +3154,18 @@ int cPS2PadDevice::sampleButtons(float* out, int)
         out[2] = !(data[2] & 0x02) ? 1.0f : 0.0f;
         out[3] = !(data[2] & 0x04) ? 1.0f : 0.0f;
         if (mPressure != 0) {
-            out[4] = data[8] * 0.003921568859368563f;
-            out[5] = data[9] * 0.003921568859368563f;
-            out[6] = data[10] * 0.003921568859368563f;
-            out[7] = data[11] * 0.003921568859368563f;
-            out[8] = data[12] * 0.003921568859368563f;
-            out[9] = data[13] * 0.003921568859368563f;
-            out[10] = data[14] * 0.003921568859368563f;
-            out[11] = data[15] * 0.003921568859368563f;
-            out[12] = data[16] * 0.003921568859368563f;
-            out[13] = data[17] * 0.003921568859368563f;
-            out[14] = data[18] * 0.003921568859368563f;
-            out[15] = data[19] * 0.003921568859368563f;
+            out[4] = data[8] * (1.0f / 255.0f);
+            out[5] = data[9] * (1.0f / 255.0f);
+            out[6] = data[10] * (1.0f / 255.0f);
+            out[7] = data[11] * (1.0f / 255.0f);
+            out[8] = data[12] * (1.0f / 255.0f);
+            out[9] = data[13] * (1.0f / 255.0f);
+            out[10] = data[14] * (1.0f / 255.0f);
+            out[11] = data[15] * (1.0f / 255.0f);
+            out[12] = data[16] * (1.0f / 255.0f);
+            out[13] = data[17] * (1.0f / 255.0f);
+            out[14] = data[18] * (1.0f / 255.0f);
+            out[15] = data[19] * (1.0f / 255.0f);
         } else {
             out[4] = !(data[2] & 0x20) ? 1.0f : 0.0f;
             out[5] = !(data[2] & 0x80) ? 1.0f : 0.0f;

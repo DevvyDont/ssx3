@@ -232,7 +232,7 @@ void cStreamMan::setBandWidthLimit(int rate)
     rate = imax(0x8000, rate);
     cAppMan* app = cAppMan_TheAppMan;
     m_iDataRatePerSecond = rate;
-    m_fTicksPerChunk = (float)app->TimerHz / ((float)rate * 0.000030517578125f);
+    m_fTicksPerChunk = (float)app->TimerHz / ((float)rate * (1.0f / 32768.0f));
 }
 #endif
 

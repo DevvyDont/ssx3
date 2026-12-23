@@ -471,7 +471,7 @@ cWorldCache::cWorldCache()
     m_pWorldMemMan = 0;
     m_pSharedCacheTable = 0;
     m_pSectionCacheTable = 0;
-    m_iTouchStaleAge = (int)((float)app->TimerHz * 0.10000000149011612f);
+    m_iTouchStaleAge = (int)((float)app->TimerHz * 0.1f);
 }
 #endif
 

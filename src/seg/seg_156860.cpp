@@ -968,7 +968,7 @@ extern char cDSockChannel_vtbl[];
 extern "C" void *cDSockChannel_cDSockChannel(cDSockChannel* channel) {
     cCommChannel_cCommChannel(channel);
     VPTR_OF(cCommChannel, channel) = (void**)cDSockChannel_vtbl;
-    channel->mLatency = 0.10000000149011612f;
+    channel->mLatency = 0.1f;
     channel->mState = cDSockChannel::kState_Closed;
     channel->mGameUtil = 0;
     channel->mGameLink = 0;
@@ -981,7 +981,7 @@ extern "C" void *cDSockChannel_cDSockChannel(cDSockChannel* channel) {
  */
 cDSockChannel::cDSockChannel()
 {
-    mLatency = 0.10000000149011612f;
+    mLatency = 0.1f;
     mState = kState_Closed;
     mGameUtil = 0;
     mGameLink = 0;
@@ -1297,9 +1297,9 @@ void cDSockChannel::updateConnected()
             mError = 1;
             return;
         }
-        float latency = (float)st->late * 0.0010000000474974513f;
+        float latency = (float)st->late * 0.001f;
         if (latency > 1.0f) latency = 1.0f;
-        mLatency = (mLatency * 4.0f + latency) * 0.20000000298023224f;
+        mLatency = (mLatency * 4.0f + latency) * 0.2f;
     }
     if (mPacketError) {
         mState = kState_PacketError;
@@ -1693,7 +1693,7 @@ void cGameComm::update()
             }
         }
     }
-    mStallTimer = mStallTimer - 0.15000000596046448f;
+    mStallTimer = mStallTimer - 0.15f;
     if (mStallTimer < 0.0f) {
         mStallTimer = 0.0f;
     }

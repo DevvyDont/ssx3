@@ -28,6 +28,7 @@
 #include "world/worldcache.h"
 #include "placementnew.h"
 #include "pc_hook.h"
+#include "units.h"
 
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cFELoadScreen_load);
@@ -627,7 +628,7 @@ void cGFFinishlineState::update()
         if (cGameModeMan::bDidNotFinish[0] == 0) {
             for (int i = 0; i < cnt; i++) {
                 if (cGFFinishlineState_update_initFlag == 0) {
-                    *(float*)&cGFFinishlineState_update_kVelocityStopThresholdCPS = 277.77777099609375f;
+                    *(float*)&cGFFinishlineState_update_kVelocityStopThresholdCPS = kph2cps(10.0f);
                     cGFFinishlineState_update_initFlag = 1;
                 }
                 if (PC_HOOK_HANDLED(net_leaver_coasts, i)) // PC: online, a gone player's rider (pc/net/leaver.cpp)

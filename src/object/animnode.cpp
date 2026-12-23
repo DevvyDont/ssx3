@@ -12,6 +12,7 @@
 #include "object/animnode.h"
 #include "object/floatingnode.h"
 #include "replay/bxreplayframe.h"
+#include "units.h"
 
 //100%
 INCLUDE_ASM("object/animnode", cAnimNode_setAnimMeshCache);
@@ -318,7 +319,7 @@ void cAnimNode::updateMeshVelocity()
     for (int i = 0; i < info->m_iNumMeshes; i++, ent++) {
         MeshVelocity[i].Vel = t4vect_Zero;
         MeshVelocity[i].AngVel = t4vect_Zero;
-        float d2r = 0.01745329424738884f;
+        float d2r = deg2rad(1.0f);
         if (((int)ent->m_MeshAnim) == 0) continue;
         cMeshAnimFrame* node = &AnimFrames[k];
         k++;

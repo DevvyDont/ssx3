@@ -566,11 +566,11 @@ extern "C" void tquat_rotateto(t4Vector* quat, t4Vector* fromVec, t4Vector* toVe
     if (len == 0.0f)
         return;
     DivScalar_B9B0(axis, len);
-    if (len > 0.9999899864196777f)
-        len = 0.9999899864196777f;
+    if (len > 0.99999f)
+        len = 0.99999f;
     float ang;
     if (Vec4Dot(*fromVec, *toVec) < 0.0f)
-        ang = 3.1415927410125732f - func_0031C128(len);
+        ang = 3.1415927f - func_0031C128(len);
     else
         ang = func_0031C128(len);
     *quat = QuatMul_B9B0(*quat, AxisAngle_B9B0(axis, ang));
@@ -650,11 +650,11 @@ extern "C" void tquat_prerotateto(t4Vector* quat, const t4Vector* fromVec, const
     if (len == 0.0f)
         return;
     Vec4DivInPlace(axis, len);
-    if (len > 0.9999899864196777f)
-        len = 0.9999899864196777f;
+    if (len > 0.99999f)
+        len = 0.99999f;
     float ang;
     if (Vec4Dot(*fromVec, *toVec) < 0.0f)
-        ang = 3.1415927410125732f - func_0031C128(len);
+        ang = 3.1415927f - func_0031C128(len);
     else
         ang = func_0031C128(len);
     *quat = QuatMul_31BB30(AxisAngle_31BB30(axis, ang), *quat);
@@ -704,8 +704,8 @@ extern "C" tQuaternionXYZW tquat_slerp(const tQuaternion* fromQuat, const tQuate
         to.w = toQuat->w;
     }
     float fromWeight, toWeight;
-    if (1.0f - cosom > 0.0010000000474974513f) {
-        float omega = 1.5707963705062866f - func_0031C128(cosom);
+    if (1.0f - cosom > 0.001f) {
+        float omega = 1.5707964f - func_0031C128(cosom);
         float sinom = fSin(omega);
         fromWeight = fSin((1.0f - blend) * omega) / sinom;
         toWeight = fSin(blend * omega) / sinom;
@@ -740,7 +740,7 @@ enum eQuarterTurns { kNoTurn = 0, kQuarterTurn = 1, kHalfTurn = 2, kThreeQuarter
 // sincos(x): quadrant reduction by pi/2, sin polynomial, cos = sqrt(1 - sin^2).
 extern "C" void fSinCos(float* sout, float* cout, float x)
 {
-    float quadrantF = x * 0.6366197466850281f;
+    float quadrantF = x * 0.63661975f;
     if (x < 0.0f)
         quadrantF -= 0.5f;
     else
@@ -749,13 +749,13 @@ extern "C" void fSinCos(float* sout, float* cout, float x)
     float fq;
     quadrant = TruncFInPlace(quadrantF);
     fq = quadrantF;
-    x = x - fq * 1.5707963705062866f;
+    x = x - fq * 1.5707964f;
     float x2 = x * x;
     float sinPart;
-    sinPart = x2 * 2.755732339210226e-06f;
-    sinPart = (sinPart + -0.0001984127302421257f) * x2;
-    sinPart = (sinPart + 0.008333333767950535f) * x2;
-    sinPart = (sinPart + -0.1666666716337204f) * x2;
+    sinPart = x2 * 2.7557323e-6f;
+    sinPart = (sinPart + -0.00019841273f) * x2;
+    sinPart = (sinPart + 1.0f / 120.0f) * x2;
+    sinPart = (sinPart + -1.0f / 6.0f) * x2;
     sinPart = (sinPart + 1.0f) * x;
     float cosSq = 1.0f - sinPart * sinPart;
     float cosPart;
@@ -797,7 +797,7 @@ INCLUDE_ASM("bx/ps2main", fSin);
 // sin(x): quadrant reduction by pi/2, then a cos or sin polynomial (Horner form).
 extern "C" float fSin(float x)
 {
-    float quadrantF = x * 0.6366197466850281f;
+    float quadrantF = x * 0.63661975f;
     if (x < 0.0f)
         quadrantF -= 0.5f;
     else
@@ -806,23 +806,23 @@ extern "C" float fSin(float x)
     float fq;
     quadrant = TruncFInPlace(quadrantF);
     fq = quadrantF;
-    x = x - fq * 1.5707963705062866f;
+    x = x - fq * 1.5707964f;
     float x2 = x * x;
     float result;
     if (quadrant & 1)
     {
-        result = x2 * 2.480159128026571e-05f;
-        result = (result + -0.0013888890389353037f) * x2;
-        result = (result + 0.0416666679084301f) * x2;
+        result = x2 * 2.4801591e-5f;
+        result = (result + -0.001388889f) * x2;
+        result = (result + 1.0f / 24.0f) * x2;
         result = (result + -0.5f) * x2;
         result = result + 1.0f;
     }
     else
     {
-        result = x2 * 2.755732339210226e-06f;
-        result = (result + -0.0001984127302421257f) * x2;
-        result = (result + 0.008333333767950535f) * x2;
-        result = (result + -0.1666666716337204f) * x2;
+        result = x2 * 2.7557323e-6f;
+        result = (result + -0.00019841273f) * x2;
+        result = (result + 1.0f / 120.0f) * x2;
+        result = (result + -1.0f / 6.0f) * x2;
         result = result * x + x;
     }
     if (quadrant & 2)
@@ -846,7 +846,7 @@ INCLUDE_ASM("bx/ps2main", fCos);
 // cos(x): quadrant reduction by pi/2, then a sin or cos polynomial (Horner form).
 extern "C" float fCos(float x)
 {
-    float quadrantF = x * 0.6366197466850281f;
+    float quadrantF = x * 0.63661975f;
     if (x < 0.0f)
         quadrantF -= 0.5f;
     else
@@ -855,22 +855,22 @@ extern "C" float fCos(float x)
     float fq;
     quadrant = TruncFInPlace(quadrantF);
     fq = quadrantF;
-    x = x - fq * 1.5707963705062866f;
+    x = x - fq * 1.5707964f;
     float x2 = x * x;
     float result;
     if (quadrant & 1)
     {
-        result = x2 * 2.755732339210226e-06f;
-        result = (result + -0.0001984127302421257f) * x2;
-        result = (result + 0.008333333767950535f) * x2;
-        result = (result + -0.1666666716337204f) * x2;
+        result = x2 * 2.7557323e-6f;
+        result = (result + -0.00019841273f) * x2;
+        result = (result + 1.0f / 120.0f) * x2;
+        result = (result + -1.0f / 6.0f) * x2;
         result = result * x + x;
     }
     else
     {
-        result = x2 * 2.480159128026571e-05f;
-        result = (result + -0.0013888890389353037f) * x2;
-        result = (result + 0.0416666679084301f) * x2;
+        result = x2 * 2.4801591e-5f;
+        result = (result + -0.001388889f) * x2;
+        result = (result + 1.0f / 24.0f) * x2;
         result = (result + -0.5f) * x2;
         result = result + 1.0f;
     }

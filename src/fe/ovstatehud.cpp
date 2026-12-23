@@ -2300,7 +2300,7 @@ void cBXLoadIndicator::Update()
     if ((int)mLoadIndicators != 0) {
         float* animFrame = (float*)&mAnimFrame;
         float two = 2.0f;
-        *animFrame += 0.01666666753590107f;
+        *animFrame += 1.0f / 60.0f;
         while (*animFrame > two) {
             *animFrame -= two;
         }

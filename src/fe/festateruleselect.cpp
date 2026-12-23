@@ -796,10 +796,10 @@ void cBraggingRightsMenu::setMenuItemColor()
             item->setColour(tARGBInit(1.0f, 1.0f, 1.0f, 1.0f));
         } else if (cUIListBox_getCurrentEntryData(mpListBox[i])) {
             cUIThing* item = mpListBox[i];
-            item->setColour(tARGBInit(1.0f, 0.5921568870544434f, 0.04313725605607033f, 0.0f));
+            item->setColour(tARGBInit(1.0f, 151.0f / 255.0f, 11.0f / 255.0f, 0.0f));
         } else {
             cUIThing* item = mpListBox[i];
-            item->setColour(tARGBInit(1.0f, 0.14509804546833038f, 0.027450982481241226f, 0.019607843831181526f));
+            item->setColour(tARGBInit(1.0f, 0.14509805f, 0.027450982f, 0.019607844f));
         }
     }
 }

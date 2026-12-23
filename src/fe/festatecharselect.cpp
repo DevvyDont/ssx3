@@ -20,6 +20,7 @@
 #include "fe/festatecharselect.h"
 #include "main/ssxapp.h"
 #include "pc_hook.h"
+#include "units.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -66,7 +67,7 @@ void cFEStateCharSelect::onCreateScreen()
     lookAt.z = 0.0f;
     lookAt.w = 1.0f;
     cSimpleCamera_setupCamWithPosAndTarget(&cam->mCamera, &pos, &lookAt);
-    cam->mCamera.View = 0.4363323450088501f;
+    cam->mCamera.View = deg2rad(25.0f);
     cFERider_setVisible(cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, mUserNum), 0);
     mbDraw3D = 1;
     mPan = -1.0f;
@@ -266,11 +267,11 @@ bool cFEStateCharSelect::onInputBegin(cUIInput* pInput)
         changed = 1;
     }
     if (pInput->isCamZoom()) {
-        mZoom = clamp_1450(mZoom + pInput->getCamZoom() * -0.10000000149011612f, 0.0f, 1.0f);
+        mZoom = clamp_1450(mZoom + pInput->getCamZoom() * -0.1f, 0.0f, 1.0f);
         changed = 1;
     }
     if (pInput->isCamPan()) {
-        mPan = clamp_1450(mPan + pInput->getCamPan() * -0.10000000149011612f, -1.0f, 1.0f);
+        mPan = clamp_1450(mPan + pInput->getCamPan() * -0.1f, -1.0f, 1.0f);
         changed = 1;
     }
     return changed;
@@ -570,7 +571,7 @@ void cFEStateCharSelect::updateWidget(signed char rider, signed char charID)
     total -= total % 5;
     char* ovr = str_overall;
     cUIText* avg = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_NumAttrOver));
-    sprintf(buf, &str_pct_1f, fptodp((float)total * 0.02857142873108387f));
+    sprintf(buf, &str_pct_1f, fptodp((float)total * 0.028571429f));
     cUIText_setAsciiString(avg, buf);
     char* ob = (char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(ovr));
     *(int*)(ob + 0x80) = 55;
@@ -677,7 +678,7 @@ void cFEStateCharSelect::updateCharacter3DPos()
         }
         (*(sQuat_181EF0*)&xf.Q) = QuatMul_181EF0((*(sQuat_181EF0*)&xf.Q), AxisAngle_181EF0(t4vect_YAxis, 0.0f));
         ang += 100.0f;
-        ang *= 0.01745329424738884f;
+        ang *= deg2rad(1.0f);
         (*(sQuat_181EF0*)&xf.Q) = QuatMul_181EF0((*(sQuat_181EF0*)&xf.Q), AxisAngle_181EF0(t4vect_ZAxis, ang));
         cFERider_setPose(rider, &xf);
         if (mbIsFirst != 0) {

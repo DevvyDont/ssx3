@@ -49,6 +49,7 @@
 #include "main/gamemode.h"
 #include "placementnew.h"
 #include "pc_hook.h"
+#include "units.h"
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_Load);
 #ifdef SKIP_ASM
@@ -2820,16 +2821,16 @@ static inline float Atan2_27B750(float y, float x)
         if (y == 0.0f)
             return y;
         if (y >= 0.0f)
-            return 1.5707963705062866f;
-        return -1.5707963705062866f;
+            return 1.5707964f;
+        return -1.5707964f;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f)
     {
         if (y > 0.0f)
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         else
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
     }
     return a;
 }
@@ -2879,16 +2880,16 @@ static inline float Atan2_27B948(float y, float x)
         if (y == 0.0f)
             return y;
         if (y >= 0.0f)
-            return 1.5707963705062866f;
-        return -1.5707963705062866f;
+            return 1.5707964f;
+        return -1.5707964f;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f)
     {
         if (y > 0.0f)
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         else
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
     }
     return a;
 }
@@ -2992,15 +2993,15 @@ static inline float Atan2_27BB08(float y, float x)
         if (y == 0.0f)
             return y;
         if (y >= 0.0f)
-            return 1.5707963705062866f;
-        return -1.5707963705062866f;
+            return 1.5707964f;
+        return -1.5707964f;
     }
     float r = func_0031C228(y / x);
     if (x < 0.0f) {
         if (y > 0.0f)
-            r += 3.1415927410125732f;
+            r += 3.1415927f;
         else
-            r -= 3.1415927410125732f;
+            r -= 3.1415927f;
     }
     return r;
 }
@@ -4879,9 +4880,9 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_f(void* self, int type, vo
     { \
         sVec4_SE baseTranslation; \
         sRotMat_SE localBaseTransform; \
-        (SELF)->rx = *(float*)((REC) + 0x1C) * 0.01745329424738884f; \
-        (SELF)->ry = *(float*)((REC) + 0x18) * 0.01745329424738884f; \
-        (SELF)->rz = *(float*)((REC) + 0x14) * 0.01745329424738884f; \
+        (SELF)->rx = deg2rad(*(float*)((REC) + 0x1C)); \
+        (SELF)->ry = deg2rad(*(float*)((REC) + 0x18)); \
+        (SELF)->rz = deg2rad(*(float*)((REC) + 0x14)); \
         VSet_SE(&baseTranslation, *(float*)((REC) + 8), *(float*)((REC) + 0xC), *(float*)((REC) + 0x10), 1.0f); \
         sRotMat_SE* pLocalBase = &localBaseTransform; \
         CopyMat_SE(pLocalBase, &t4mat_Identity); \
@@ -4949,9 +4950,9 @@ extern "C" void cScriptObjCamera_CalculateBaseTransform_SE(sScrCam_SE* self, sSc
     case keSSXEntityType_CameraAlgorithmic: {
         sRotMat_SE* mat = &self->mat;
         tSSXHeaderCameraAlgorithmic* rec = (tSSXHeaderCameraAlgorithmic*)GetSSXCameraAlgorithmicHeader_D970(owner);
-        self->rx = rec->baseRotX * 0.01745329424738884f;
-        self->ry = rec->baseRotY * 0.01745329424738884f;
-        self->rz = rec->baseRotZ * 0.01745329424738884f;
+        self->rx = deg2rad(rec->baseRotX);
+        self->ry = deg2rad(rec->baseRotY);
+        self->rz = deg2rad(rec->baseRotZ);
         ROTATE_SE(mat, t4vect_ZAxis_D970, -self->rz);
         ROTATE_SE(mat, t4vect_YAxis_D970, self->ry);
         ROTATE_SE(mat, t4vect_XAxis_D970, self->rx);
@@ -5142,9 +5143,9 @@ void cScriptObjRider::OnStartObjectUse(int playerID)
     mBaseRotY = 0.0f;
     mBaseRotZ = 0.0f;
     tSSXHeaderActor* info = (tSSXHeaderActor*)GetSSXActorHeader(obj);
-    mBaseRotX = info->baseRotX * 0.01745329424738884f;
-    mBaseRotY = info->baseRotY * 0.01745329424738884f;
-    mBaseRotZ = info->baseRotZ * 0.01745329424738884f;
+    mBaseRotX = deg2rad(info->baseRotX);
+    mBaseRotY = deg2rad(info->baseRotY);
+    mBaseRotZ = deg2rad(info->baseRotZ);
     sVec_F9F8 baseOffset(info->basePosX, info->basePosY, info->basePosZ, 1.0f);
     sMat_F9F8 localBaseTransform;
     LoadIdentity_F9F8(&localBaseTransform);

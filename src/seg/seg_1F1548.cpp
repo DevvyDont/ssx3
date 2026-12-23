@@ -27,6 +27,7 @@
 #include "fe/ferider.h"
 #include "worldpainter/worldpainterquery.h"
 #include "pc_hook.h"
+#include "units.h"
 
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cPS2VisualEffectsMan_cPS2VisualEffectsMan);
@@ -1523,7 +1524,7 @@ extern "C" void tDrop_update_2810(sPart_2810* p, float t) __asm__("tDrop_update"
  */
 extern "C" void tDrop_update_2810(sPart_2810* drop, float cameraSpeed)
 {
-    drop->age += 0.016666667f;
+    drop->age += 1.0f / 60.0f;
     addRand_2810(drop->vel.x, cSplashToggles_m_DropMinVelocityJiggleX_2810.v, cSplashToggles_m_DropMaxVelocityJiggleX_2810.v);
     addRand_2810(drop->vel.y, cSplashToggles_m_DropMinVelocityJiggleY_2810.v, cSplashToggles_m_DropMaxVelocityJiggleY_2810.v);
     sV2_2810 dir = Normalize_2810(sV2_2810(drop->pos.x - kSplashScreenCenter.x, drop->pos.y - kSplashScreenCenter.y));
@@ -1706,7 +1707,7 @@ extern "C" void tDrop_render_impl(tDrop* obj, sVec2_2C30* off)
 #if RETAIL_VTABLES
     ((cRender_2C30*)cGraphicsMan_TheGraphicsMan)->DrawSprite(
         sVec4_2C30(sVec2_2C30(obj->mPosition[0] + off->x, obj->mPosition[1] + off->y), 0.0f, 1.0f), obj->mSize,
-        &tDrop_render_uv0, &tDrop_render_uv1, &colour, 1, ang * 0.01745329424738884f);
+        &tDrop_render_uv0, &tDrop_render_uv1, &colour, 1, deg2rad(ang));
 #else
     t4Vector pos;
     pos.x = obj->mPosition[0] + off->x;
@@ -1716,7 +1717,7 @@ extern "C" void tDrop_render_impl(tDrop* obj, sVec2_2C30* off)
     t2Vector halfSize(obj->mSize[0], obj->mSize[1]);
     tARGB tint(colour.x, colour.y, colour.z, colour.w);
     cGraphicsMan_TheGraphicsMan->DrawRotatedSprite(pos, halfSize, tDrop_render_uv0, tDrop_render_uv1, tint,
-                                                   ang * 0.01745329424738884f, 1);
+                                                   deg2rad(ang), 1);
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -1833,8 +1834,8 @@ extern "C" void tCrystal_init_2D70(sPart_2D70* crystal, const sV2_2D70& pos, int
     float rawHeight = x + randSym_2D70(cSplashToggles_m_CrystalMaxWidthHeightDifference_2D70.v);
     float y = clamp_2D70(rawHeight, cSplashToggles_m_CrystalMinSize_2D70.v, cSplashToggles_m_CrystalMaxSize_2D70.v);
     for (int i = 0; i < n; i++) {
-        x *= 0.699999988079071f;
-        y *= 0.699999988079071f;
+        x *= 0.7f;
+        y *= 0.7f;
     }
     crystal->age = 0;
     crystal->life = randRange_2D70(cSplashToggles_m_CrystalMinLifeSpan_2D70.v, cSplashToggles_m_CrystalMaxLifeSpan_2D70.v);
@@ -1953,8 +1954,8 @@ extern "C" void tCrystal_update_3030(sPart_3030* p, float t) __asm__("tCrystal_u
  */
 extern "C" void tCrystal_update_3030(sPart_3030* crystal, float cameraSpeed)
 {
-    crystal->mSmallMovementTimeLeft -= 0.016666667f;
-    crystal->age += 0.016666667f;
+    crystal->mSmallMovementTimeLeft -= 1.0f / 60.0f;
+    crystal->age += 1.0f / 60.0f;
     if (crystal->mSmallMovementTimeLeft < 0.0f) {
         crystal->mSmallMovementTimeLeft = randRange_3030(cSplashToggles_m_CrystalMinJiggleTime_3030.v,
                                                          cSplashToggles_m_CrystalMaxJiggleTime_3030.v);
@@ -2085,7 +2086,7 @@ void tCrystal::render(const t2Vector* off)
     *GrMan->m_pCurrentDrawState->m_textureState.m_texid = crystalTexture_3418(GrMan);
 #if RETAIL_VTABLES
     ((cGfx_3418*)cGraphicsMan_TheGraphicsMan)->DrawX(
-        (mRotation + mAge / mDeath * mRotationChangeOverLifetime) * 0.01745329424738884f,
+        deg2rad(mRotation + mAge / mDeath * mRotationChangeOverLifetime),
         sPos_3418(mPosition[0] + off->x, mPosition[1] + off->y), *(t3Vector*)&mSize[0], tCrystal_render_uv0,
         tCrystal_render_uv1, col, 1);
 #else
@@ -2097,7 +2098,7 @@ void tCrystal::render(const t2Vector* off)
     t2Vector halfSize(mSize[0], mSize[1]);
     tARGB tint(col.x, col.y, col.z, col.w);
     cGraphicsMan_TheGraphicsMan->DrawRotatedSprite(pos, halfSize, tCrystal_render_uv0, tCrystal_render_uv1, tint,
-            (mRotation + mAge / mDeath * mRotationChangeOverLifetime) * 0.01745329424738884f, 1);
+            deg2rad(mRotation + mAge / mDeath * mRotationChangeOverLifetime), 1);
 #endif /* RETAIL_VTABLES */
 }
 #endif
@@ -2405,7 +2406,7 @@ void cSplashManager::update()
     if (self->hasPrev) {
         t4Vector moved;
         Vec4SubOutCopy(&moved, pos, self->prevPos);
-        self->speed = Vec4Length(moved) * 59.999996185302734f * 0.035999998450279236f;
+        self->speed = Vec4Length(moved) * 59.999996f * 0.036f;
     } else {
         self->speed = 0.0f;
         self->hasPrev = 1;
@@ -2445,7 +2446,7 @@ void cSplashManager::update()
         if (part->active) {
             if (pick == i && self->parts[i].bursts < cSplashToggles_m_MaxSpawnPerCrystal) {
                 self->parts[i].bursts++;
-                sV2_39E0 sz = part->size * 0.6000000238418579f;
+                sV2_39E0 sz = part->size * 0.6f;
                 if (sz.X() > cSplashToggles_m_DropMinSize_39E0.v && sz.Y() > cSplashToggles_m_DropMinSize_39E0.v)
                     cSplashManager_AddDrop_39E0(self, &self->parts[i].pos, &sz);
             }
@@ -2638,7 +2639,7 @@ void cSplashManager::ReportSnowfall(float intensity)
     last = intensity;
     if (cSplashToggles_m_LowestSnowfallAmount < intensity) {
         mNumSplashesToAdd += intensity * (mLastCameraSpeed + 10.0f)
-                                            * (cSplashToggles_m_SnowfallMultiplier * 0.007692307699471712f);
+                                            * (cSplashToggles_m_SnowfallMultiplier * 0.0076923077f);
     }
 }
 #endif
@@ -2702,48 +2703,48 @@ void cSunHalo::InitLens()
 {
     mNumLens = 0;
     ((&mSunLens[0]))[0].mType = 1;
-    ((&mSunLens[0]))[0].mPosition = 1.2999999523162842f;
-    ((&mSunLens[0]))[0].mScale = 0.03999999910593033f;
+    ((&mSunLens[0]))[0].mPosition = 1.3f;
+    ((&mSunLens[0]))[0].mScale = 0.04f;
     (*(sCol_43E0*)&((&mSunLens[0]))[0].mColor[0]) = kLens0Colour;
     mNumLens++;
     ((&mSunLens[0]))[1].mType = 3;
-    ((&mSunLens[0]))[1].mPosition = 0.595413327217102f;
-    ((&mSunLens[0]))[1].mScale = 0.03453768044710159f;
+    ((&mSunLens[0]))[1].mPosition = 0.5954133f;
+    ((&mSunLens[0]))[1].mScale = 0.03453768f;
     (*(sCol_43E0*)&((&mSunLens[0]))[1].mColor[0]) = kLens1Colour;
     mNumLens++;
     ((&mSunLens[0]))[2].mType = 0;
     ((&mSunLens[0]))[2].mPosition = 0.5f;
-    ((&mSunLens[0]))[2].mScale = 0.20000000298023224f;
+    ((&mSunLens[0]))[2].mScale = 0.2f;
     (*(sCol_43E0*)&((&mSunLens[0]))[2].mColor[0]) = kLens2Colour;
     mNumLens++;
     ((&mSunLens[0]))[3].mType = 2;
-    ((&mSunLens[0]))[3].mPosition = 0.20000000298023224f;
-    ((&mSunLens[0]))[3].mScale = 0.025077050551772118f;
+    ((&mSunLens[0]))[3].mPosition = 0.2f;
+    ((&mSunLens[0]))[3].mScale = 0.02507705f;
     (*(sCol_43E0*)&((&mSunLens[0]))[3].mColor[0]) = kLens3Colour;
     mNumLens++;
     ((&mSunLens[0]))[4].mType = 0;
     ((&mSunLens[0]))[4].mPosition = 0.0f;
-    ((&mSunLens[0]))[4].mScale = 0.03999999910593033f;
+    ((&mSunLens[0]))[4].mScale = 0.04f;
     (*(sCol_43E0*)&((&mSunLens[0]))[4].mColor[0]) = kLens4Colour;
     mNumLens++;
     ((&mSunLens[0]))[5].mType = 0;
-    ((&mSunLens[0]))[5].mPosition = -0.5141515731811523f;
-    ((&mSunLens[0]))[5].mScale = 0.06998095661401749f;
+    ((&mSunLens[0]))[5].mPosition = -0.5141516f;
+    ((&mSunLens[0]))[5].mScale = 0.06998096f;
     (*(sCol_43E0*)&((&mSunLens[0]))[5].mColor[0]) = kLens5Colour;
     mNumLens++;
     ((&mSunLens[0]))[6].mType = 1;
-    ((&mSunLens[0]))[6].mPosition = -0.40145567059516907f;
-    ((&mSunLens[0]))[6].mScale = 0.030118949711322784f;
+    ((&mSunLens[0]))[6].mPosition = -0.40145567f;
+    ((&mSunLens[0]))[6].mScale = 0.03011895f;
     (*(sCol_43E0*)&((&mSunLens[0]))[6].mColor[0]) = D_004FAC40;
     mNumLens++;
     ((&mSunLens[0]))[7].mType = 3;
-    ((&mSunLens[0]))[7].mPosition = -0.6160849332809448f;
-    ((&mSunLens[0]))[7].mScale = 0.03999999910593033f;
+    ((&mSunLens[0]))[7].mPosition = -0.61608493f;
+    ((&mSunLens[0]))[7].mScale = 0.04f;
     (*(sCol_43E0*)&((&mSunLens[0]))[7].mColor[0]) = D_004FAC60;
     mNumLens++;
     ((&mSunLens[0]))[8].mType = 1;
     ((&mSunLens[0]))[8].mPosition = -1.0f;
-    ((&mSunLens[0]))[8].mScale = 0.0206892192363739f;
+    ((&mSunLens[0]))[8].mScale = 0.02068922f;
     (*(sCol_43E0*)&((&mSunLens[0]))[8].mColor[0]) = D_004FAC80;
     mNumLens++;
 }
@@ -3037,12 +3038,12 @@ extern "C" void cSunHalo_Process(cSunHalo* self, sCam_4DB8* cam, int flag)
     }
     float dist = cam->farClip - 500.0f;
     int id = !flag ? 6 : 7;
-    float azimuth = cRenderStateMan_SunYawOffset(id) * 0.01745329424738884f;
-    float elevation = cRenderStateMan_SunPitchOffset(id) * 0.01745329424738884f;
+    float azimuth = deg2rad(cRenderStateMan_SunYawOffset(id));
+    float elevation = deg2rad(cRenderStateMan_SunPitchOffset(id));
     float sa, ca, sb, cb;
     if (azimuth == 0.0f && elevation == 0.0f) {
-        fSinCos(&sa, &ca, 1.8675024509429932f);
-        fSinCos(&sb, &cb, 0.27925270795822144f);
+        fSinCos(&sa, &ca, deg2rad(107.0f));
+        fSinCos(&sb, &cb, deg2rad(16.0f));
     } else {
         fSinCos(&sa, &ca, azimuth);
         fSinCos(&sb, &cb, elevation);

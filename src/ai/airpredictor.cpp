@@ -426,17 +426,17 @@ void cAirPredictor::updateFlightPath(t4Vector* airPos, t4Vector* airVel, float d
         }
     }
     float sinceLastTick = CurAirTime - PrevTickTime + dt;
-    while (sinceLastTick >= 0.01666666753590107f) {
-        sinceLastTick -= 0.01666666753590107f;
+    while (sinceLastTick >= 1.0f / 60.0f) {
+        sinceLastTick -= 1.0f / 60.0f;
         cAirPredictor_simOneTick_3648(((char*)this), ((&PrevTickPos)), ((&PrevTickVel)), ((&PrevTickPos)),
                 ((&PrevTickVel)));
-        PrevTickTime += 0.01666666753590107f;
+        PrevTickTime += 1.0f / 60.0f;
     }
-    if (sinceLastTick > 0.009999999776482582f) {
+    if (sinceLastTick > 0.01f) {
         t4Vector nextSimPos;
         t4Vector nextSimVel;
         cAirPredictor_simOneTick_3648(((char*)this), ((&PrevTickPos)), ((&PrevTickVel)), &nextSimPos, &nextSimVel);
-        float k = sinceLastTick * 59.999996185302734f;
+        float k = sinceLastTick * 59.999996f;
         *airPos = Vec4AddNoClobber(Vec4Scale(nextSimPos, k), Vec4Scale(*(&PrevTickPos), 1.0f - k));
         *airVel = Vec4AddNoClobber(Vec4Scale(nextSimVel, k), Vec4Scale(*(&PrevTickVel), 1.0f - k));
         airPos->w = 1.0f;
@@ -535,11 +535,11 @@ static inline t4VectorXYZW vu0Add_1139A0(const t4Vector& a, const t4Vector& b)
  */
 float cAirPredictor::simOneTick(t4Vector* pos, t4Vector* vel, t4Vector* outPos, t4Vector* outVel)
 {
-    *outPos = vu0Add_1139A0(*pos, vu0Scale_1139A0(*vel, 0.01666666753590107f));
-    float dx = vel->x * -0.0033333336468786f;
-    float dy = vel->y * -0.0033333336468786f;
-    float gravity = -31.666667938232422f;
-    if (vel->z > 0.0f) gravity = -14.166666984558105f;
+    *outPos = vu0Add_1139A0(*pos, vu0Scale_1139A0(*vel, 1.0f / 60.0f));
+    float dx = vel->x * -0.0033333336f;
+    float dy = vel->y * -0.0033333336f;
+    float gravity = -31.666668f;
+    if (vel->z > 0.0f) gravity = -14.166667f;
     *outVel = vu0Add_1139A0(*vel, t4VectorXYZW(dx, dy, gravity, 0.0f));
     float len = Vec4Length(*outVel);
     if (TerminalVel < len)

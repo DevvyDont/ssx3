@@ -90,8 +90,8 @@ void cPS2BezierMan::Init()
     for (int i = 0; i < 8; i++) {
         for (int j = 0; j < 8; j++) {
             sUV_AF30 gridUV;
-            gridUV.v = (float)i * 0.1428571492433548f;
-            gridUV.u = (float)j * 0.1428571492433548f;
+            gridUV.v = (float)i * (1.0f / 7.0f);
+            gridUV.u = (float)j * (1.0f / 7.0f);
             D_005049C0_AF30.grid8[j][i] = gridUV;
         }
     }
@@ -594,8 +594,8 @@ static inline void Render_B370(cPS2BezierMan* self)
     float s1, c1, s2, c2;
     float ay = cam.y * D_004A4440;
     float ax = cam.x * D_004A4440;
-    ay = Frac_B370(ay * 0.15915494f) * 6.2831855f;
-    ax = Frac_B370(ax * 0.15915494f) * 6.2831855f;
+    ay = Frac_B370(ay * (1.0f / 6.2831855f)) * 6.2831855f;
+    ax = Frac_B370(ax * (1.0f / 6.2831855f)) * 6.2831855f;
     fSinCos(ay, &s1, &c1);
     fSinCos(ax, &s2, &c2);
     sM4_B370 a;
@@ -617,9 +617,9 @@ static inline void Render_B370(cPS2BezierMan* self)
     float ry = cam.y * cDetailSystem_m_SpinScale;
     float rx = cam.x * cDetailSystem_m_SpinScale;
     float rz = cam.z * cDetailSystem_m_SpinScale;
-    ry = Frac_B370(ry * 0.15915494f) * 6.2831855f;
-    rx = Frac_B370(rx * 0.15915494f) * 6.2831855f;
-    rz = Frac_B370(rz * 0.15915494f) * 6.2831855f;
+    ry = Frac_B370(ry * (1.0f / 6.2831855f)) * 6.2831855f;
+    rx = Frac_B370(rx * (1.0f / 6.2831855f)) * 6.2831855f;
+    rz = Frac_B370(rz * (1.0f / 6.2831855f)) * 6.2831855f;
     float s3, c3, s4, c4, s5, c5;
     fSinCos(ry, &s3, &c3);
     fSinCos(rx, &s4, &c4);

@@ -804,11 +804,11 @@ bool cFEStateCharEquip::onInputBegin(cUIInput* in)
         handled = 1;
     }
     if (in->isCamZoom()) {
-        mZoom = clamp_9A38(mZoom + in->getCamZoom() * -0.10000000149011612f, 0.0f, 1.0f);
+        mZoom = clamp_9A38(mZoom + in->getCamZoom() * -0.1f, 0.0f, 1.0f);
         handled = 1;
     }
     if (in->isCamPan()) {
-        mPan = clamp_9A38(mPan + in->getCamPan() * -0.10000000149011612f, -1.0f, 1.0f);
+        mPan = clamp_9A38(mPan + in->getCamPan() * -0.1f, -1.0f, 1.0f);
         handled = 1;
     }
     }

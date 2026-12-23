@@ -28,6 +28,7 @@
 #include "object/railspacenode.h"
 #include "replay/bxreplayframe.h"
 #include "placementnew.h"
+#include "units.h"
 #if !RETAIL_VTABLES
 #include "intersect/aifwddiff.h"
 #endif /* !RETAIL_VTABLES */
@@ -1944,7 +1945,7 @@ extern "C" void intersect_staticSplineSegmentIntersect_typed(tSplineSegmentRecor
 
     int i;
     sV_335128 lastp;
-    const float kTopSplit = 0.6180340051651001f;
+    const float kTopSplit = 0.618034f;
     const float kBottomSplit = 1.0f - kTopSplit;
     float dist0, dist1, dist2, dist3;
     float x0 = 0.0f;
@@ -1983,7 +1984,7 @@ extern "C" void intersect_staticSplineSegmentIntersect_typed(tSplineSegmentRecor
     dist3 = Length_335128(Sub_335128(lastp, *intersectpos));
     float lastd = dist2;
     float lastt = x2;
-    for (i = 0; i < 24 && !(AbsF(x3 - x0) <= 0.0005000000237487257f); i++) {
+    for (i = 0; i < 24 && !(AbsF(x3 - x0) <= 0.0005f); i++) {
         if (dist2 < dist1) {
             x0 = x1;
             x1 = x2;
@@ -4205,18 +4206,18 @@ extern "C" void func_003400D8(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (&D_004FF2C0_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&D_004FF2D0_v) sV4_3400D8(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FF2E0_v) sV4_3400D8(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FF2F0_v) sV4_3400D8(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-        new (&D_004FF300_v) sV4_3400D8(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-        new (&D_004FF310_v) sV4_3400D8(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FF320_v) sV4_3400D8(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
-        new (&D_004FF330_v) sV4_3400D8(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
-        new (&D_004FF340_v) sV4_3400D8(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
-        new (&D_004FF350_v) sV4_3400D8(0.8936439752578735f, 0.5263469815254211f, 0.5051450133323669f, 0.8687300086021423f);
+        new (&D_004FF2D0_v) sV4_3400D8(0.499868f, 1.0f, 1.0f, 0.0f);
+        new (&D_004FF2E0_v) sV4_3400D8(0.129517f, 1.0f, 1.0f, 0.0f);
+        new (&D_004FF2F0_v) sV4_3400D8(0.224269f, 0.940231f, 0.542506f, 0.000403f);
+        new (&D_004FF300_v) sV4_3400D8(0.465208f, 0.321705f, 0.994344f, 0.0f);
+        new (&D_004FF310_v) sV4_3400D8(0.177926f, 1.0f, 1.0f, 0.0f);
+        new (&D_004FF320_v) sV4_3400D8(0.441174f, 0.413886f, 0.321126f, 0.439824f);
+        new (&D_004FF330_v) sV4_3400D8(0.500997f, 0.248496f, 1.0f, 1.0f);
+        new (&D_004FF340_v) sV4_3400D8(0.276873f, 0.639562f, 0.134239f, 0.0f);
+        new (&D_004FF350_v) sV4_3400D8(0.893644f, 0.526347f, 0.505145f, 0.86873f);
         new (&D_004FF360_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004FF370_v) sV4_3400D8(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FF380_v) sV4_3400D8(1.0f, 0.550000011920929f, 0.5350000262260437f, 0.550000011920929f);
+        new (&D_004FF380_v) sV4_3400D8(1.0f, 0.55f, 0.535f, 0.55f);
         new (&D_004FF390_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004FF3A0_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004FF3B0_v) sV4_3400D8(1.0f, 0.0f, 0.0f, 0.0f);
@@ -4225,39 +4226,39 @@ extern "C" void func_003400D8(int initialize, int priority)
         new (&D_004FF3E0_v) sV4_3400D8(1.0f, 0.5f, 1.0f, 0.5f);
         new (&D_004FF3F0_v) sV4_3400D8(1.0f, 0.5f, 1.0f, 0.5f);
         new (&D_004FF400_v) sV4_3400D8(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004FF410_v) sV4_3400D8(1.0f, 0.7828119993209839f, 0.06171900033950806f, 0.03984399884939194f);
-        new (&D_004FF420_v) sV4_3400D8(1.0f, 1.0f, 0.7988259792327881f, 0.0f);
-        new (&D_004FF430_v) sV4_3400D8(0.9886710047721863f, 0.9230499863624573f, 0.34311699867248535f, 0.0f);
+        new (&D_004FF410_v) sV4_3400D8(1.0f, 0.782812f, 0.061719f, 0.039844f);
+        new (&D_004FF420_v) sV4_3400D8(1.0f, 1.0f, 0.798826f, 0.0f);
+        new (&D_004FF430_v) sV4_3400D8(0.988671f, 0.92305f, 0.343117f, 0.0f);
         new (&D_004FF440_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF450_v) sV4_3400D8(1.0f, 1.0f, 0.7976430058479309f, 0.0f);
-        new (&D_004FF460_v) sV4_3400D8(1.0f, 0.9222670197486877f, 0.34179699420928955f, 0.0f);
-        new (&D_004FF470_v) sV4_3400D8(1.0f, 0.7847639918327332f, 0.06054700165987015f, 0.04062499850988388f);
-        new (&D_004FF480_v) sV4_3400D8(1.0f, 0.800000011920929f, 0.44999998807907104f, 1.0f);
-        new (&D_004FF490_v) sV4_3400D8(1.0f, 0.3281260132789612f, 1.0f, 0.3539060056209564f);
+        new (&D_004FF450_v) sV4_3400D8(1.0f, 1.0f, 0.797643f, 0.0f);
+        new (&D_004FF460_v) sV4_3400D8(1.0f, 0.922267f, 0.341797f, 0.0f);
+        new (&D_004FF470_v) sV4_3400D8(1.0f, 0.784764f, 0.060547f, 0.040625f);
+        new (&D_004FF480_v) sV4_3400D8(1.0f, 0.8f, 0.45f, 1.0f);
+        new (&D_004FF490_v) sV4_3400D8(1.0f, 0.328126f, 1.0f, 0.353906f);
         new (&D_004FF4A0_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004FF4B0_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF4C0_v) sV4_3400D8(1.0f, 0.8613290190696716f, 0.38124799728393555f, 0.0f);
+        new (&D_004FF4C0_v) sV4_3400D8(1.0f, 0.861329f, 0.381248f, 0.0f);
         new (&D_004FF4D0_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF4E0_v) sV4_3400D8(1.0f, 0.3244380056858063f, 1.0f, 0.0f);
+        new (&D_004FF4E0_v) sV4_3400D8(1.0f, 0.324438f, 1.0f, 0.0f);
         new (&D_004FF4F0_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004FF500_v) sV4_3400D8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FF510_v) sV4_3400D8(0.7007060050964355f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FF520_v) sV4_3400D8(1.0f, 0.7828530073165894f, 0.06140600144863129f, 0.04146299883723259f);
-        new (&D_004FF530_v) sV4_3400D8(1.0f, 0.32487601041793823f, 1.0f, 0.35280099511146545f);
-        new (&D_004FF540_v) sV4_3400D8(1.0f, 1.0f, 0.7977359890937805f, 0.0f);
-        new (&D_004FF550_v) sV4_3400D8(1.0f, 0.4937489926815033f, 1.0f, 0.49179700016975403f);
+        new (&D_004FF510_v) sV4_3400D8(0.700706f, 0.0f, 0.0f, 0.0f);
+        new (&D_004FF520_v) sV4_3400D8(1.0f, 0.782853f, 0.061406f, 0.041463f);
+        new (&D_004FF530_v) sV4_3400D8(1.0f, 0.324876f, 1.0f, 0.352801f);
+        new (&D_004FF540_v) sV4_3400D8(1.0f, 1.0f, 0.797736f, 0.0f);
+        new (&D_004FF550_v) sV4_3400D8(1.0f, 0.493749f, 1.0f, 0.491797f);
         new (&D_004FF560_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF570_v) sV4_3400D8(1.0f, 0.800000011920929f, 1.0f, 0.800000011920929f);
+        new (&D_004FF570_v) sV4_3400D8(1.0f, 0.8f, 1.0f, 0.8f);
         new (&D_004FF580_v) sV4_3400D8(1.0f, 1.0f, 0.0f, 0.0f);
         new (&D_004FF590_v) sV4_3400D8(1.0f, 1.0f, 0.0f, 0.0f);
         new (&D_004FF5A0_v) sV4_3400D8(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FF5B0_v) sV4_3400D8(1.0f, 0.3273420035839081f, 1.0f, 0.35390499234199524f);
-        new (&D_004FF5C0_v) sV4_3400D8(1.0f, 1.0f, 0.061000000685453415f, 0.039000000804662704f);
-        new (&D_004FF5D0_v) sV4_3400D8(1.0f, 1.0f, 0.7999979853630066f, 0.0f);
-        new (&D_004FF5E0_v) sV4_3400D8(1.0f, 0.9589840173721313f, 0.6143789887428284f, 0.0f);
-        new (&D_004FF5F0_v) sV4_3400D8(1.0f, 0.9285150170326233f, 0.3399839997291565f, 0.0f);
-        new (&D_004FF600_v) sV4_3400D8(1.0f, 0.8738250136375427f, 0.24931700527668f, 0.017578000202775f);
-        new (&D_004FF610_v) sV4_3400D8(1.0f, 0.7843739986419678f, 0.06132800132036209f, 0.03945299983024597f);
+        new (&D_004FF5B0_v) sV4_3400D8(1.0f, 0.327342f, 1.0f, 0.353905f);
+        new (&D_004FF5C0_v) sV4_3400D8(1.0f, 1.0f, 0.061f, 0.039f);
+        new (&D_004FF5D0_v) sV4_3400D8(1.0f, 1.0f, 0.799998f, 0.0f);
+        new (&D_004FF5E0_v) sV4_3400D8(1.0f, 0.958984f, 0.614379f, 0.0f);
+        new (&D_004FF5F0_v) sV4_3400D8(1.0f, 0.928515f, 0.339984f, 0.0f);
+        new (&D_004FF600_v) sV4_3400D8(1.0f, 0.873825f, 0.249317f, 0.017578f);
+        new (&D_004FF610_v) sV4_3400D8(1.0f, 0.784374f, 0.061328f, 0.039453f);
         new (&D_004FF620_v) sV4_3400D8(1.0f, 0.0f, 1.0f, 0.0f);
         new (&D_004FF630_v) sV4_3400D8(1.0f, 1.0f, 0.0f, 0.0f);
         gSphTreeAlignAxis_c.init();
@@ -4801,7 +4802,7 @@ cBoostNode::cBoostNode(int bucket, tObjNodeType nodeType, tInstanceRecord* insta
     } else {
         Boost = vu0Normalize_341388(t4VectorXYZW(def->BoostX, def->BoostY, def->BoostZ, 0.0f));
     }
-    MaxSpeed = def->MaxSpeed * 27.77777862548828f;
+    MaxSpeed = kph2cps(def->MaxSpeed);
     Drag = def->Drag;
     Time = Type ? BoostTime : 0;
     if (Type == kBoostType_Local) {
@@ -5028,7 +5029,7 @@ static inline void setRate_1AA0(float* dst, float v, float dflt)
 {
     float r;
     if (v >= 0.0f) {
-        r = v * 0.03333333507180214f;
+        r = v * (1.0f / 30.0f);
     } else {
         r = dflt;
     }
@@ -5042,7 +5043,7 @@ static inline void setRateMax_1AA0(float* dst, float v, char* vinfo)
     if (v < 0.0f) {
         r = info->m_fAnimTime;
     } else {
-        r = v * 0.03333333507180214f;
+        r = v * (1.0f / 30.0f);
     }
     *dst = r;
 }
@@ -5082,7 +5083,7 @@ cAnimObjectNode::cAnimObjectNode(int bucket, tObjNodeType nodeType, tInstanceRec
     if (frameTime < 0.0f) {
         frameTime = FromTime;
     } else {
-        frameTime *= 0.03333333507180214f;
+        frameTime *= 1.0f / 30.0f;
     }
     if (frameTime < FromTime) {
         frameTime = FromTime;
@@ -5095,10 +5096,10 @@ cAnimObjectNode::cAnimObjectNode(int bucket, tObjNodeType nodeType, tInstanceRec
     }
     CurrTime = frameTime;
     if (def->SpeedRange != 0.0f) {
-        AnimSpeed = AIrangernd(def->Speed * 0.03333333507180214f, def->SpeedRange * 0.03333333507180214f)
+        AnimSpeed = AIrangernd(def->Speed * (1.0f / 30.0f), def->SpeedRange * (1.0f / 30.0f))
                           / (float)cAppMan_TheAppMan->TimerHz;
     } else {
-        AnimSpeed = def->Speed * 0.03333333507180214f / (float)cAppMan_TheAppMan->TimerHz;
+        AnimSpeed = def->Speed * (1.0f / 30.0f) / (float)cAppMan_TheAppMan->TimerHz;
     }
     if (def->Dir == tMakeAnimObjectData::kDir_Reverse) {
         AnimSpeed = -AnimSpeed;
@@ -5168,8 +5169,8 @@ struct sClampFloat_1F38;
  */
 bool cAnimObjectNode::updateNode()
 {
-    FrameStart = 10000000000.0f;
-    FrameEnd = 10000000000.0f;
+    FrameStart = 1.0e10f;
+    FrameEnd = 1.0e10f;
     if (AnimComplete) {
         return true;
     }
@@ -5376,15 +5377,15 @@ void cAnimObjectNode::signal(int msg, float msgValue)
     if (msg == cAnimObjectNode::kAnimSignal_SetDelay) {
         Delay = (int)(msgValue * (float)cAppMan_TheAppMan->TimerHz);
     } else if (msg == cAnimObjectNode::kAnimSignal_SetTime) {
-        msgValue = msgValue * 0.03333333507180214f;
+        msgValue = msgValue * (1.0f / 30.0f);
         if (FromTime <= msgValue && msgValue <= ToTime) {
             CurrTime = msgValue;
         }
     } else if (msg == cAnimObjectNode::kAnimSignal_SetSpeed) {
-        msgValue = msgValue * 0.03333333507180214f;
+        msgValue = msgValue * (1.0f / 30.0f);
         AnimSpeed = msgValue / (float)cAppMan_TheAppMan->TimerHz;
     } else if (msg == cAnimObjectNode::kAnimSignal_SetToTime) {
-        msgValue = msgValue * 0.03333333507180214f;
+        msgValue = msgValue * (1.0f / 30.0f);
         float lim = Instance->m_Model->m_fAnimTime;
         if (lim < msgValue) {
             msgValue = lim;
@@ -5397,7 +5398,7 @@ void cAnimObjectNode::signal(int msg, float msgValue)
             CurrTime = msgValue;
         }
     } else if (msg == cAnimObjectNode::kAnimSignal_SetFromTime) {
-        msgValue = msgValue * 0.03333333507180214f;
+        msgValue = msgValue * (1.0f / 30.0f);
         float lim = Instance->m_Model->m_fAnimTime;
         if (lim < msgValue) {
             msgValue = lim;
@@ -5450,7 +5451,7 @@ static inline void setRate_003421A0(sFloat_003421A0* dst, float v, float dflt)
 {
     float r;
     if (v >= 0.0f) {
-        r = v * 0.03333333507180214f;
+        r = v * (1.0f / 30.0f);
     } else {
         r = dflt;
     }
@@ -5464,7 +5465,7 @@ static inline void setRateMax_003421A0(sFloat_003421A0* dst, float v, char* vinf
     if (v < 0.0f) {
         r = info->m_fAnimTime;
     } else {
-        r = v * 0.03333333507180214f;
+        r = v * (1.0f / 30.0f);
     }
     dst->v = r;
 }
@@ -5498,10 +5499,10 @@ cAnimTeeterNode::cAnimTeeterNode(int bucket, tInstanceRecord* obj, const tMakeAn
     setRate_003421A0((sFloat_003421A0*)&FromTime, def->FromTime, animStart);
     setRateMax_003421A0((sFloat_003421A0*)&ToTime, def->ToTime, info);
     BounceFactor = def->BounceFactor;
-    TorqueScale = def->TorqueScale * 9.999999974752427e-07f;
-    MaxAnimSpeed = def->MaxSpeed * 0.03333333507180214f / (float)cAppMan_TheAppMan->TimerHz;
+    TorqueScale = def->TorqueScale * 0.000001f;
+    MaxAnimSpeed = def->MaxSpeed * (1.0f / 30.0f) / (float)cAppMan_TheAppMan->TimerHz;
     AnimSign = def->AnimSign;
-    PivotTime = def->PivotTime * 0.03333333507180214f;
+    PivotTime = def->PivotTime * (1.0f / 30.0f);
     Damp = def->Damp;
     Spring = def->Spring;
     Flags |= 1;

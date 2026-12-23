@@ -541,13 +541,13 @@ void cWorldView::recursiveTreeFocus(tBxBSPNode* sec_, int cam, int loaded)
         float safeRadius = m_StreamFocus[cam].m_fSafeRadius;
         float w;
         if (dist < 0.0f) {
-            w = 0.800000011920929f;
+            w = 0.8f;
             if (cWorldCache_isPageLoaded(mp_WorldCache, sec_->m_pHull->m_uiHullIndex) == 0)
                 safeRadius = 0.0f;
         } else {
             if (m_StreamFocus[cam].m_fLoadRadius < dist)
                 return;
-            w = (1.0f - dist / m_StreamFocus[cam].m_fLoadRadius) * 0.800000011920929f;
+            w = (1.0f - dist / m_StreamFocus[cam].m_fLoadRadius) * 0.8f;
             if (dist < safeRadius) {
                 if (cWorldCache_isPageLoaded(mp_WorldCache, sec_->m_pHull->m_uiHullIndex) == 0)
                     safeRadius = dist;
@@ -1223,7 +1223,7 @@ float cChunkResolve::calcMaxLightDistance(tLightRecord* light, float divisor)
     }
     case DECAY_EXPONENTIAL3:
     {
-        float third = 0.33333334f;
+        float third = 1.0f / 3.0f;
         float logRatio = logf(ratio);
         return expf(logRatio * third) * 100.0f;
     }

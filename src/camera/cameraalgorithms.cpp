@@ -442,14 +442,14 @@ static inline float atan2_15D780(float y, float x, float zero)
     if (x == zero) {
         if (y == zero)
             return y;
-        return zero <= y ? 1.5707963705062866f : -1.5707963705062866f;
+        return zero <= y ? 1.5707964f : -1.5707964f;
     }
     float r = func_0031C228(y / x);
     if (x < zero) {
         if (zero < y)
-            r += 3.1415927410125732f;
+            r += 3.1415927f;
         else
-            r -= 3.1415927410125732f;
+            r -= 3.1415927f;
     }
     return r;
 }

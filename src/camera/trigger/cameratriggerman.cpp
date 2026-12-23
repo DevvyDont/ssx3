@@ -797,7 +797,7 @@ extern "C" void doTriggerAction(cCTAction* action, cRider* rider)
         cCTActionSpline* spline = static_cast<cCTActionSpline*>(action);
         float rate;
         if (spline->BlendTime != 0.0f)
-            rate = 1.0f / spline->BlendTime * 0.016666668f;
+            rate = 1.0f / spline->BlendTime * (1.0f / 60.0f);
         else
             rate = 1.0f;
         cam->switchCamera_Volume(CAMERA_ALGORITHM_TRIGGER_SPLINE, action, rate);
@@ -807,7 +807,7 @@ extern "C" void doTriggerAction(cCTAction* action, cRider* rider)
         cCTActionBoundedCam* bounded = static_cast<cCTActionBoundedCam*>(action);
         float rate;
         if (bounded->BlendTime != 0.0f)
-            rate = 1.0f / bounded->BlendTime * 0.016666668f;
+            rate = 1.0f / bounded->BlendTime * (1.0f / 60.0f);
         else
             rate = 1.0f;
         cam->switchCamera_Volume(CAMERA_ALGORITHM_TRIGGER_BOUNDED, action, rate);
@@ -819,7 +819,7 @@ extern "C" void doTriggerAction(cCTAction* action, cRider* rider)
         if (switchCam->BlendTime == rate)
             rate = 1.0f;
         else
-            rate = 1.0f / switchCam->BlendTime * 0.016666668f;
+            rate = 1.0f / switchCam->BlendTime * (1.0f / 60.0f);
         int mode;
         switch (switchCam->SwitchType) {
         case eCTSwitchHalfPipe: mode = CAMERA_ALGORITHM_CHASE_HALFPIPE; break;

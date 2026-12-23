@@ -511,7 +511,7 @@ void* cMCOverlayManager::SetAction(int mode)
         break;
     case kMCOVAction_DeviceSelect:
         mFlash = 1.0f;
-        mFlashStep = 0.016669999808073044f;
+        mFlashStep = 0.01667f;
         mDisplayWaitTicks = 0x3C;
         break;
     }
@@ -535,7 +535,7 @@ void cMCOverlayManager::ManagerGainState()
     mpMemCard = memCard;
     mStackDepth = 0;
     mFlash = 1.0f;
-    mFlashStep = 0.016669999808073044f;
+    mFlashStep = 0.01667f;
 //END
 }
 #endif
@@ -1924,7 +1924,7 @@ void cMCOverlayManager::UpdateSave()
     }
     if ((callbackIsSavePressed)()) {
         mFlash = 1.0f;
-        mFlashStep = 0.016669999808073044f;
+        mFlashStep = 0.01667f;
         if (mSaveOk) {
             if (mpMemCard->IsFormatted() && mpMemCard->IsEncodingCorrect1() && !mpMemCard->IsDamaged1() && !mpMemCard->IsWrongDevice()) {
                 if (!mpMemCard->HasFileName(mFileCursor)) {
@@ -3872,7 +3872,7 @@ extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self)
     w[73] = 0;
     w[74] = 1;
     self->mFlash = 1.0f;
-    self->mFlashStep = 0.016669999808073044f;
+    self->mFlashStep = 0.01667f;
     MEM_fill(dev, 0, 0xE0);
     w[273] = -1;
     w[266] = 0;
@@ -3981,7 +3981,7 @@ cMCOverlayManager::cMCOverlayManager() : mFileType(2), mSave(0), mDelete(0), mFo
     mPollForNoCard = 0;
     mShowCardChangeNotify = 1;
     mFlash = 1.0f;
-    mFlashStep = 0.016669999808073044f;
+    mFlashStep = 0.01667f;
     MEM_fill(mDevices, 0, sizeof(mDevices));
     mLastMountedDevice = -1;
     mSelectedDevice = 0;

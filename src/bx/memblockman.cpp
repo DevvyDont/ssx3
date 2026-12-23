@@ -598,9 +598,9 @@ extern "C" void vu0_restoreMacFlags(int flags)
             if (!(flags & 8))
                 component = 1.0f;
         } else {
-            component = 1.0000000031710769e-30f;
+            component = 1.0e-30f;
             if (!(flags & 8))
-                component = 1.0000000150474662e+30f;
+                component = 1.0e30f;
         }
         lhs[i] = component;
         if (flags & 0x80)

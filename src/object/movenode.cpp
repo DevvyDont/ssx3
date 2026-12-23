@@ -30,6 +30,7 @@
 #include "render/ps2graphicsman.h"
 #include "world/world.h"
 #include "object/effectmodifier.h"
+#include "units.h"
 #if !RETAIL_VTABLES
 // The host builds the spline and boost modifiers with new-expressions (cMoveNode::addSpline1, addBoost).
 #include "object/splinemodifier.h"
@@ -1984,7 +1985,7 @@ cMagnetModifier::cMagnetModifier(tInstanceRecord* inst, t4Matrix* mat, float rad
 {
     Instance = (tInstanceRecord*)inst;
     Radius = radius;
-    Speed = speed * 27.77777862548828f;
+    Speed = kph2cps(speed);
     Being = -1;
     Time = 0.0f;
     AllowCollide = false;

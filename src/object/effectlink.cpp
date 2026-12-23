@@ -306,9 +306,9 @@ void cParticleModifier::update()
     if (Complete == 0) {
         void* emitter = (char*)&Emitter;
         if (Emitter.Duration < 0.0f) {
-            cStaticEmitter_update(emitter, 0.01666666753590107f);
+            cStaticEmitter_update(emitter, 1.0f / 60.0f);
         } else {
-            cStaticEmitter_update(emitter, 0.01666666753590107f);
+            cStaticEmitter_update(emitter, 1.0f / 60.0f);
             if (Emitter.Duration <= 0.0f) {
                 Complete = 1;
             }
@@ -497,7 +497,7 @@ extern "C" cDynamicParticleModifier* cDynamicParticleModifier_cDynamicParticleMo
         stream->read((char*)particleData, 216);
         self->Emitter.setupEmitter(self->ParticleData, -1.0f);
         self->Emitter.readFromReplayFrame(stream);
-        self->Emitter.updateBASE(&self->Pos, &self->Vel, 1, 0.01666666753590107f);
+        self->Emitter.updateBASE(&self->Pos, &self->Vel, 1, 1.0f / 60.0f);
     } else {
         self->ParticleData = 0;
     }
@@ -521,7 +521,7 @@ cDynamicParticleModifier::cDynamicParticleModifier(cBxReplayFrame* stream) : cEf
         stream->read((char*)ParticleData, 216);
         Emitter.setupEmitter(ParticleData, -1.0f);
         Emitter.readFromReplayFrame(stream);
-        Emitter.updateBASE(&Pos, &Vel, 1, 0.01666666753590107f);
+        Emitter.updateBASE(&Pos, &Vel, 1, 1.0f / 60.0f);
     } else {
         ParticleData = 0;
     }
@@ -642,16 +642,16 @@ void cDynamicParticleModifier::update()
     if (Fade > 0) {
         cDynamicEmitter* emitter = &Emitter;
         if (Emitter.m_enabledCount > 0) {
-            emitter->updateBASE(&Pos, &Vel, 0, 0.01666666753590107f);
+            emitter->updateBASE(&Pos, &Vel, 0, 1.0f / 60.0f);
             return;
         }
     } else {
         cDynamicEmitter* emitter = &Emitter;
         if (Emitter.Duration < 0.0f) {
-            emitter->updateBASE(&Pos, &Vel, 1, 0.01666666753590107f);
+            emitter->updateBASE(&Pos, &Vel, 1, 1.0f / 60.0f);
             return;
         }
-        emitter->updateBASE(&Pos, &Vel, 1, 0.01666666753590107f);
+        emitter->updateBASE(&Pos, &Vel, 1, 1.0f / 60.0f);
         if (!(Emitter.Duration <= 0.0f)) {
             return;
         }

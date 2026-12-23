@@ -470,8 +470,8 @@ void cRiderSphereTree::GetMaskBoundBox(t4Vector* mnp, t4Vector* mxp)
     sSphereBox_9DC8* node = (sSphereBox_9DC8*)this;
     sSphereV4_9DC8* mn = (sSphereV4_9DC8*)mnp;
     sSphereV4_9DC8* mx = (sSphereV4_9DC8*)mxp;
-    *mn = sSphereV4_9DC8(10000000000.0f, 10000000000.0f, 10000000000.0f, 1.0f);
-    *mx = sSphereV4_9DC8(-10000000000.0f, -10000000000.0f, -10000000000.0f, 1.0f);
+    *mn = sSphereV4_9DC8(1.0e10f, 1.0e10f, 1.0e10f, 1.0f);
+    *mx = sSphereV4_9DC8(-1.0e10f, -1.0e10f, -1.0e10f, 1.0f);
     if (node->mask == 0) {
         *mn = Sub_9DC8(node->center, sSphereV4_9DC8(node->radius, node->radius, node->radius, 0.0f));
         *mx = Add_9DC8(node->center, sSphereV4_9DC8(node->radius, node->radius, node->radius, 0.0f));
@@ -754,7 +754,7 @@ extern "C" bool cRiderSphereTree_IsTriCollision_impl(sNode_A1C0* self, sV_A1C0* 
         *outPoint = contactPoint;
         return true;
     }
-    float best = 10000000000.0f;
+    float best = 1.0e10f;
     for (int i = 0; i < self->count; i++) {
         if (self->mask & (1 << i)) {
             dist = Dot_A1C0(*n, Sub_A1C0(self->kids[i].pos, *point1));
@@ -769,7 +769,7 @@ extern "C" bool cRiderSphereTree_IsTriCollision_impl(sNode_A1C0* self, sV_A1C0* 
             }
         }
     }
-    return best != 10000000000.0f;
+    return best != 1.0e10f;
 }
 #endif
 
@@ -981,7 +981,7 @@ extern "C" bool cRiderSphereTree_Is2SidedTriCollision_impl(sNode_AA28* self, sV_
         *outPoint = contactPoint;
         return true;
     }
-    float best = 10000000000.0f;
+    float best = 1.0e10f;
     for (int i = 0; i < self->count; i++) {
         if (self->mask & (1 << i)) {
             dist = Dot_AA28(n, Sub_AA28(self->kids[i].pos, *point1));
@@ -996,7 +996,7 @@ extern "C" bool cRiderSphereTree_Is2SidedTriCollision_impl(sNode_AA28* self, sV_
             }
         }
     }
-    return best != 10000000000.0f;
+    return best != 1.0e10f;
 }
 #endif
 
@@ -1360,9 +1360,9 @@ static inline int Overlap_B6E0(const sCell_B6E0* c, const cWorldIntersectType* q
 static inline t4Vector& CellNormal_B6E0(sCell_B6E0* cell, int k, const t4Vector& a,
                                            const t4Vector& b, const t4Vector& c)
 {
-    if (cell->n[k].x == 10000000000.0f) {
+    if (cell->n[k].x == 1.0e10f) {
         if (TriNormal_B6E0(cell->n[k], a, b, c) > 10.0f)
-            cell->n[k].x = 99999997952.0f;
+            cell->n[k].x = 1.0e11f;
     }
     return cell->n[k];
 }
@@ -1430,11 +1430,11 @@ bool cWorldIntersectType::IsPatchInt(const tPatchRecord* pPatch, tAIFwdDiff* pFw
         t4Vector* corner10 = corner00 + step * 10;
         t4Vector* corner01 = corner00 + step;
         t4Vector* corner11 = corner10 + step;
-        if (cachedCell->lo.x == 10000000000.0f)
+        if (cachedCell->lo.x == 1.0e10f)
             Bounds_B6E0(cachedCell, *corner00, *corner10, *corner01, *corner11);
         if (hint->mFirstTri) {
             t4Vector& triNormal0 = CellNormal_B6E0(cachedCell, 0, *corner11, *corner10, *corner01);
-            if (triNormal0.x != 99999997952.0f && (!useRejectNormal || Dot_A1C0(triNormal0, rejectNormal) <= 0.8f)) {
+            if (triNormal0.x != 1.0e11f && (!useRejectNormal || Dot_A1C0(triNormal0, rejectNormal) <= 0.8f)) {
                 if (IsTriInt(*corner11, *corner10, *corner01, triNormal0, ipos, inorm, hitParam)) {
                     float hitU = hint->mU * scale + half;
                     float hitV = hint->mV * scale + half;
@@ -1448,7 +1448,7 @@ bool cWorldIntersectType::IsPatchInt(const tPatchRecord* pPatch, tAIFwdDiff* pFw
             }
         } else {
             t4Vector& triNormal1 = CellNormal_B6E0(cachedCell, 1, *corner01, *corner10, *corner00);
-            if (triNormal1.x != 99999997952.0f && (!useRejectNormal || Dot_A1C0(triNormal1, rejectNormal) <= 0.8f)) {
+            if (triNormal1.x != 1.0e11f && (!useRejectNormal || Dot_A1C0(triNormal1, rejectNormal) <= 0.8f)) {
                 if (IsTriInt(*corner01, *corner10, *corner00, triNormal1, ipos, inorm, hitParam)) {
                     float hitU = hint->mU * scale + half;
                     float hitV = hint->mV * scale + half;
@@ -1473,11 +1473,11 @@ bool cWorldIntersectType::IsPatchInt(const tPatchRecord* pPatch, tAIFwdDiff* pFw
         t4Vector* corner01 = corner00 + step;
         t4Vector* corner11 = corner10 + step;
         for (int cellV = 0; cellV < n; cellV++) {
-            if (cell->lo.x == 10000000000.0f)
+            if (cell->lo.x == 1.0e10f)
                 Bounds_B6E0(cell, *corner00, *corner10, *corner01, *corner11);
             if (Overlap_B6E0(cell, this)) {
                 t4Vector& triNormal0 = CellNormal_B6E0(cell, 0, *corner11, *corner10, *corner01);
-                if (triNormal0.x != 99999997952.0f
+                if (triNormal0.x != 1.0e11f
                         && (!useRejectNormal || Dot_A1C0(triNormal0, rejectNormal) <= 0.8f)) {
                     if (IsTriInt(*corner11, *corner10, *corner01, triNormal0, ipos, inorm, hitParam)) {
                         float hitU = cellU * scale + half;
@@ -1498,7 +1498,7 @@ bool cWorldIntersectType::IsPatchInt(const tPatchRecord* pPatch, tAIFwdDiff* pFw
                     }
                 }
                 t4Vector& triNormal1 = CellNormal_B6E0(cell, 1, *corner01, *corner10, *corner00);
-                if (triNormal1.x != 99999997952.0f
+                if (triNormal1.x != 1.0e11f
                         && (!useRejectNormal || Dot_A1C0(triNormal1, rejectNormal) <= 0.8f)) {
                     if (IsTriInt(*corner01, *corner10, *corner00, triNormal1, ipos, inorm, hitParam)) {
                         float hitU = cellU * scale + half;
@@ -2392,7 +2392,7 @@ extern "C" bool gIsPointInsideTri_tol(t4Vector* a, t4Vector* b, t4Vector* c, t4V
  */
 int SphereTree::isSphereInsideTri(t4Vector* corner1, t4Vector* corner2, t4Vector* corner3, t4Vector* sphereCenter)
 {
-    return gIsPointInsideTri_tol(corner1, corner2, corner3, sphereCenter, 9.999999747378752e-05f);
+    return gIsPointInsideTri_tol(corner1, corner2, corner3, sphereCenter, 0.0001f);
 }
 #endif
 
@@ -2988,7 +2988,7 @@ bool cWorldLine::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const t4
     const t4Vector* origin = &p0;
     const t4Vector* dir = &dp;
     float denom = Vec4Dot(*dir, n);
-    if (__builtin_fabsf(denom) < 1.000000013351432e-10f) {
+    if (__builtin_fabsf(denom) < 1.0e-10f) {
         return false;
     }
     float lineT;
@@ -3003,7 +3003,7 @@ bool cWorldLine::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const t4
     hit = Vec4AddNoClobber(*origin, Vec4ScaleNoClobber(*dir, lineT));
     outN = n;
     return gIsPointInsideTri_tol((t4Vector*)&vertA, (t4Vector*)&vertB, (t4Vector*)&vertC, &hit,
-                                 9.999999747378752e-05f);
+                                 0.0001f);
 }
 #endif
 
@@ -3120,7 +3120,7 @@ int cWorldLine::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectI
     int fmax = -1;
     for (int i = 0; i < 3; i++, bmin++, bmax++, pd++, po++) {
         float dirComp = *pd;
-        if (__builtin_fabsf(dirComp) > 1.000000013351432e-10f) {
+        if (__builtin_fabsf(dirComp) > 1.0e-10f) {
             float originComp = *po;
             float tNear = (*bmin - originComp) / dirComp;
             float tFar = (*bmax - originComp) / dirComp;
@@ -3963,7 +3963,7 @@ bool cWorldSphere::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const 
     t4Vector hitPos = Vec4SubNoClobber(cen, Vec4ScaleNoClobber(plane, dist));
     outPos = hitPos;
     if (gIsPointInsideTri_tol((t4Vector*)&vertA, (t4Vector*)&vertB, (t4Vector*)&vertC, &outPos,
-                              9.999999747378752e-05f) != 0) {
+                              0.0001f) != 0) {
         outDir = plane;
         outDist = rad - dist;
         return true;
@@ -4010,7 +4010,7 @@ bool cWorldSphere::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB, 
     t4Vector hitPos = Vec4SubNoClobber(cen, Vec4ScaleNoClobber(newNorm, dist));
     outPos = hitPos;
     if (gIsPointInsideTri_tol((t4Vector*)&vertA, (t4Vector*)&vertB, (t4Vector*)&vertC, &outPos,
-                              9.999999747378752e-05f) != 0 || edgeSphereCollision(&vertA, &vertB, &vertC) != 0) {
+                              0.0001f) != 0 || edgeSphereCollision(&vertA, &vertB, &vertC) != 0) {
         outDir = newNorm;
         outDist = rad - dist;
         return true;

@@ -234,11 +234,11 @@ extern "C" void cAngerFX_update(sAnger_2D4C08* self)
             st->col = cAngerFX_aggressionLowColour;
         }
         if (lvl >= 2) {
-            st->level = approach_2D4C08(st->level, 1.0f, 0.10000000894069672f);
+            st->level = approach_2D4C08(st->level, 1.0f, 0.10000001f);
         } else {
-            st->level = approach_2D4C08(st->level, 0.0f, 0.06666667014360428f);
+            st->level = approach_2D4C08(st->level, 0.0f, 1.0f / 15.0f);
         }
-        st->col.r = st->level * 0.800000011920929f;
+        st->col.r = st->level * 0.8f;
         if (st->t20 > 0 || old != lvl) {
             st->t20++;
             st->t20 %= 41;

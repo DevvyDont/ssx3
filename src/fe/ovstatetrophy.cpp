@@ -220,7 +220,7 @@ void cHUDRadar::calcLayout(tRect* screenRect, tRect* area)
     float textHeight;
     if (cHUDRadar_texturesLoadedFlag != 0) {
         cFont* tex = cHUDRadar_font;
-        textHeight = (float)tex->MaxCharHeight * tex->BaseScale.y * 0.666700005531311f;
+        textHeight = (float)tex->MaxCharHeight * tex->BaseScale.y * 0.6667f;
     } else {
         textHeight = 30.0f;
     }
@@ -231,9 +231,9 @@ void cHUDRadar::calcLayout(tRect* screenRect, tRect* area)
     unk_010 = area->X + area->W * 0.5f;
     unk_014 = area->Y + arrowHeight;
     unk_018 = unk_00C;
-    unk_01C = (unk_00C - unk_008 - arrowHeight) * 9.999999747378752e-05f;
+    unk_01C = (unk_00C - unk_008 - arrowHeight) * 0.0001f;
     (*(&unk_020)) = *area;
-    unk_030 = (*(&unk_020)).H * 9.999999747378752e-05f;
+    unk_030 = (*(&unk_020)).H * 0.0001f;
 }
 #endif
 
@@ -452,7 +452,7 @@ void cHUDRadar::renderTracker(cRider* rider)
             else if (d > 2000.0f)
                 d = 2000.0f;
             if (cHUDRadar_riderSlots[i].mRelLateralValid != 0)
-                d = limitStep_EDA0(d, cHUDRadar_riderSlots[i].mRelLateralPos, 46.29629898071289f);
+                d = limitStep_EDA0(d, cHUDRadar_riderSlots[i].mRelLateralPos, 46.2963f);
             cHUDRadar_riderSlots[i].mRelLateralPos = d;
             cHUDRadar_riderSlots[i].mRelLateralValid = 1;
         }
@@ -499,7 +499,7 @@ void cHUDRadar::renderTracker(cRider* rider)
     char buf[16];
     sprintf(buf, str_pct_dpct_pct, (int)(frac * 100.0f + 0.5f));
     D_004A2764_EDA0->color = cHUDRadar_renderTracker_textColour;
-    D_004A2764_EDA0->SetScale(0.666700005531311f, 0.666700005531311f);
+    D_004A2764_EDA0->SetScale(0.6667f, 0.6667f);
     D_004A2764_EDA0->color2 = cHUDRadar_renderTracker_shadowColour;
     D_004A2764_EDA0->scale = D_004A4EC0;
     drawState_EDA0()->SetPrim(10);
@@ -574,22 +574,22 @@ void cHUDRadar::renderTracker(cRider* rider)
     verts[3].u = tex->u1;
     verts[3].v = tex->v1;
     t4Vector corner;
-    corner.x = unk_010 - 5.499532222747803f;
+    corner.x = unk_010 - 5.499532f;
     corner.y = barTop;
     corner.z = 0.0f;
     corner.w = 1.0f;
     verts[0].pos = corner;
-    corner.x = unk_010 + 5.499532222747803f;
+    corner.x = unk_010 + 5.499532f;
     corner.y = barTop;
     corner.z = 0.0f;
     corner.w = 1.0f;
     verts[1].pos = corner;
-    corner.x = unk_010 - 5.499532222747803f;
+    corner.x = unk_010 - 5.499532f;
     corner.y = barBottom;
     corner.z = 0.0f;
     corner.w = 1.0f;
     verts[2].pos = corner;
-    corner.x = unk_010 + 5.499532222747803f;
+    corner.x = unk_010 + 5.499532f;
     corner.y = barBottom;
     corner.z = 0.0f;
     corner.w = 1.0f;
@@ -599,22 +599,22 @@ void cHUDRadar::renderTracker(cRider* rider)
     GrMan->RenderTriStrip(4, (tBxVertex*)verts, 0);
 
     float markY = barTop + (barBottom - barTop) * frac;
-    corner.x = unk_010 - 2.7497661113739014f;
+    corner.x = unk_010 - 2.749766f;
     corner.y = barTop;
     corner.z = 0.0f;
     corner.w = 1.0f;
     verts[0].pos = corner;
-    corner.x = unk_010 + 2.7497661113739014f;
+    corner.x = unk_010 + 2.749766f;
     corner.y = barTop;
     corner.z = 0.0f;
     corner.w = 1.0f;
     verts[1].pos = corner;
-    corner.x = unk_010 - 2.7497661113739014f;
+    corner.x = unk_010 - 2.749766f;
     corner.y = markY;
     corner.z = 0.0f;
     corner.w = 1.0f;
     verts[2].pos = corner;
-    corner.x = unk_010 + 2.7497661113739014f;
+    corner.x = unk_010 + 2.749766f;
     corner.y = markY;
     corner.z = 0.0f;
     corner.w = 1.0f;
@@ -923,7 +923,7 @@ void cHUDRadar::renderSplitTracker(cRider* rider, int right)
             else if (d > 2000.0f)
                 d = 2000.0f;
             if (cHUDRadar_riderSlots[i].mRelLateralValid != 0)
-                d = limitStep_FB40(d, cHUDRadar_riderSlots[i].mRelLateralPos, 46.29629898071289f);
+                d = limitStep_FB40(d, cHUDRadar_riderSlots[i].mRelLateralPos, 46.2963f);
             cHUDRadar_riderSlots[i].mRelLateralPos = d;
             cHUDRadar_riderSlots[i].mRelLateralValid = 1;
         }
@@ -962,22 +962,22 @@ void cHUDRadar::renderSplitTracker(cRider* rider, int right)
     verts[2].v = tex->v1;
     verts[3].u = tex->u1;
     verts[3].v = tex->v1;
-    corner.x = x - 2.7497661113739014f;
+    corner.x = x - 2.749766f;
     corner.y = bottom;
     corner.z = 0.0f;
     corner.w = 1.0f;
     verts[0].pos = corner;
-    corner.x = x + 2.7497661113739014f;
+    corner.x = x + 2.749766f;
     corner.y = bottom;
     corner.z = 0.0f;
     corner.w = 1.0f;
     verts[1].pos = corner;
-    corner.x = x - 2.7497661113739014f;
+    corner.x = x - 2.749766f;
     corner.y = top;
     corner.z = 0.0f;
     corner.w = 1.0f;
     verts[2].pos = corner;
-    corner.x = x + 2.7497661113739014f;
+    corner.x = x + 2.749766f;
     corner.y = top;
     corner.z = 0.0f;
     corner.w = 1.0f;
@@ -1017,9 +1017,9 @@ void cHUDRadar::renderSplitTracker(cRider* rider, int right)
             continue;
         float fadeAlpha = 1.0f;
         if (y0 < topFade)
-            fadeAlpha = 1.0f - (topFade - y0) * 0.01666666753590107f;
+            fadeAlpha = 1.0f - (topFade - y0) * (1.0f / 60.0f);
         else if (y1 > bottomFade)
-            fadeAlpha = 1.0f - (y1 - bottomFade) * 0.01666666753590107f;
+            fadeAlpha = 1.0f - (y1 - bottomFade) * (1.0f / 60.0f);
         if (fadeAlpha < 0.0f)
             fadeAlpha = 0.0f;
         float u0 = iconTexture->u0;
@@ -1117,9 +1117,9 @@ void cHUDRadar::renderSplitTracker(cRider* rider, int right)
                 continue;
             float fadeAlpha = 1.0f;
             if (y0 < topFade)
-                fadeAlpha = 1.0f - (topFade - y0) * 0.01666666753590107f;
+                fadeAlpha = 1.0f - (topFade - y0) * (1.0f / 60.0f);
             else if (y1 > bottomFade)
-                fadeAlpha = 1.0f - (y1 - bottomFade) * 0.01666666753590107f;
+                fadeAlpha = 1.0f - (y1 - bottomFade) * (1.0f / 60.0f);
             if (fadeAlpha < 0.0f)
                 fadeAlpha = 0.0f;
             float u0 = iconTexture->u0;
@@ -1286,7 +1286,7 @@ extern "C" void updateRadarRider(int i)
     {
         float prev = cHUDRadar_riderSlots[i].mDistance;
         float dd = travelled - prev;
-        float lim = 138.88890075683594f;
+        float lim = 138.8889f;
         if (dd > lim)
             travelled = prev + lim;
         else if (dd < -lim)

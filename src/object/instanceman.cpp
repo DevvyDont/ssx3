@@ -15,6 +15,7 @@
 #include "replay/bxreplayframe.h"
 #include "object/instancenode.h"
 #include "placementnew.h"
+#include "units.h"
 
 extern "C" void MEM_copy(void* dst, void* src, int size);
 
@@ -338,9 +339,9 @@ void cMeshAnimFrame::update(float time)
     cAnimFrame::update(time);
     float rotRad[3];
     float sc[3][2];
-    rotRad[0] = -Vals[3] * 0.01745329424738884f;
-    rotRad[1] = -Vals[4] * 0.01745329424738884f;
-    rotRad[2] = -Vals[5] * 0.01745329424738884f;
+    rotRad[0] = deg2rad(-Vals[3]);
+    rotRad[1] = deg2rad(-Vals[4]);
+    rotRad[2] = deg2rad(-Vals[5]);
     fSinCos(&sc[0][0], &sc[0][1], rotRad[0]);
     fSinCos(&sc[1][0], &sc[1][1], rotRad[1]);
     fSinCos(&sc[2][0], &sc[2][1], rotRad[2]);
@@ -741,7 +742,7 @@ extern "C" sImInst* cMeshAnimNode_cMeshAnimNode1(sImInst* self, void* bucket, vo
     self->Life = def->Life;
     self->FadeTime = def->FadeTime;
     self->Drag = def->Drag;
-    float rot = def->AngVel * 0.01745329424738884f;
+    float rot = deg2rad(def->AngVel);
     self->AngVel = rot * cObjectInterface_getUpdateTime();
     sImSkel* skel = self->model->skel;
     sImMtx local[24];
@@ -841,7 +842,7 @@ cMeshAnimNode::cMeshAnimNode(int bucket, tInstanceRecord* record, tMakeMeshAnimD
     Life = data->Life;
     FadeTime = data->FadeTime;
     Drag = data->Drag;
-    float rot = data->AngVel * 0.01745329424738884f;
+    float rot = deg2rad(data->AngVel);
     AngVel = rot * cObjectInterface_getUpdateTime();
     tModelRecord* model = Instance->m_Model;
     sImMtx local[24];

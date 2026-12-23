@@ -28,6 +28,7 @@
 #include "ai/riderhandler.h"
 #include "be/beintnewrace.h"
 #include "placementnew.h"
+#include "units.h"
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_camaction);
@@ -92,7 +93,7 @@ struct sCTActBoundedA : sCTActA {
         type = 1;
         f08 = 0;
         blend = 1.0f;
-        f14 = 0.5235987901687622f;
+        f14 = 0.5235988f;
         f10 = 400.0f;
         f1C = 25.0f;
         f18 = 70.0f;
@@ -115,7 +116,7 @@ struct sCTActSplineA : sCTActA {
         type = 2;
         f08 = 0;
         blend = 1.0f;
-        f10 = 0.5235987901687622f;
+        f10 = 0.5235988f;
         f14 = 0;
         f18 = 4.0f;
         f1C = 0;
@@ -149,7 +150,7 @@ cCTActionBoundedCam::cCTActionBoundedCam()
     Type = eCTActionBoundedCam;
     BoundObj = 0;
     BlendTime = 1.0f;
-    FieldOfView = 0.5235987901687622f;
+    FieldOfView = 0.5235988f;
     IdealDist = 400.0f;
     PitchOffset = 25.0f;
     HeightOffset = 70.0f;
@@ -163,7 +164,7 @@ cCTActionSpline::cCTActionSpline()
     Type = eCTActionSpline;
     Spline = 0;
     BlendTime = 1.0f;
-    FieldOfView = 0.5235987901687622f;
+    FieldOfView = 0.5235988f;
     LeadDistance = 0.0f;
     Time = 4.0f;
     HeightOffset = 0.0f;
@@ -1517,9 +1518,9 @@ extern t4Vector t4vect_Origin_00173208 __asm__("t4vect_Origin");
  */
 cTriggerAlgorithm::cTriggerAlgorithm()
 {
-    PitchMultiplier = 0.800000011920929f;
-    HeadingAdjustRate = 10.300000190734863f;
-    PitchAdjustRate = 1.100000023841858f;
+    PitchMultiplier = 0.8f;
+    HeadingAdjustRate = 10.3f;
+    PitchAdjustRate = 1.1f;
     HeadingLookRate = 5.0f;
     PitchLookRate = 10.0f;
     HeightOffset = 70.0f;
@@ -1565,7 +1566,7 @@ extern "C" void fSinCos(float* sout, float* cout, float x);
 
 static inline float wrap_1732E8(float x)
 {
-    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
 }
 
 static inline float Len2_1732E8(const sVec2& v)
@@ -1579,15 +1580,15 @@ static inline float Atan2_1732E8(float y, float x)
         if (y == 0.0f)
             return y;
         if (y >= 0.0f)
-            return 1.5707963705062866f;
-        return -1.5707963705062866f;
+            return 1.5707964f;
+        return -1.5707964f;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f) {
         if (y > 0.0f)
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         else
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
     }
     return a;
 }
@@ -1621,7 +1622,7 @@ void cTriggerAlgorithm::snap(int key)
     Vec4AddInPlaceSplit(focusPos, Vec4ScaleOffsettable(riderFront, LeadDistance));
     Heading = wrap_1732E8(Atan2_1732E8(riderFront.y, riderFront.x));
     float frontPitch = Atan2_1732E8(riderFront.z, Len2_1732E8(sVec2(riderFront.x, riderFront.y)));
-    float mm = -PitchOffset * 0.01745329424738884f;
+    float mm = deg2rad(-PitchOffset);
     Pitch = wrap_1732E8(frontPitch * -PitchMultiplier + mm);
     float sinHeading, cosHeading, sinPitch, cosPitch;
     fSinCos(&sinHeading, &cosHeading, Heading);
@@ -1707,22 +1708,22 @@ static inline float Atan2_1736E0(float y, float x)
         if (y == 0.0f)
             return y;
         if (y >= 0.0f)
-            return 1.5707963705062866f;
-        return -1.5707963705062866f;
+            return 1.5707964f;
+        return -1.5707964f;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f) {
         if (y > 0.0f)
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         else
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
     }
     return a;
 }
 
 static inline float Wrap_1736E0(float v)
 {
-    return v - FloorF(v * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return v - FloorF(v * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
 }
 
 /**
@@ -1759,24 +1760,24 @@ void cTriggerAlgorithm::update()
     float wd = Wrap_1736E0(diff);
     float len3 = Vec4Length(toFocus);
     float dd = IdealDist - len3;
-    float yawN = yawD + wd * HeadingAdjustRate * 0.01666666753590107f;
+    float yawN = yawD + wd * HeadingAdjustRate * (1.0f / 60.0f);
     float dist;
     if (AbsF(dd) > 5000.0f) {
         dist = len3 + dd;
     } else {
-        float k = Vec4Length(riderVel) * 0.007199999410659075f + 8.0f;
+        float k = Vec4Length(riderVel) * 0.0071999994f + 8.0f;
         float x;
         if (k >= 20.0f) {
-            x = dd * k * 0.01666666753590107f;
+            x = dd * k * (1.0f / 60.0f);
         } else {
-            x = dd * 0.3333333432674408f;
+            x = dd * (1.0f / 3.0f);
         }
         dist = len3 + x;
     }
     float pitchD = Atan2_1736E0(-toFocus.z, Len2_1736E0(sVec2(toFocus.x, toFocus.y)));
     float pitchC = Atan2_1736E0(riderFront.z, Len2_1736E0(sVec2(riderFront.x, riderFront.y)));
-    float tp = pitchC * -PitchMultiplier + PitchOffset * 0.01745329424738884f;
-    float pitchN = pitchD + (Wrap_1736E0(tp) - pitchD) * PitchAdjustRate * 0.01666666753590107f;
+    float tp = pitchC * -PitchMultiplier + deg2rad(PitchOffset);
+    float pitchN = pitchD + (Wrap_1736E0(tp) - pitchD) * PitchAdjustRate * (1.0f / 60.0f);
     t4Vector dir;
     t4Vector n;
     float sc0, sc1, sc2, sc3;
@@ -1795,10 +1796,10 @@ void cTriggerAlgorithm::update()
     n = SubN_1736E0(focusPos, Position);
     float yawE = Atan2_1736E0(n.y, n.x);
     float oy = Heading;
-    Heading = oy + Wrap_1736E0(yawE - oy) * HeadingLookRate * 0.01666666753590107f;
+    Heading = oy + Wrap_1736E0(yawE - oy) * HeadingLookRate * (1.0f / 60.0f);
     float pitchE = Atan2_1736E0(n.z, Len2_1736E0(sVec2(n.x, n.y)));
     float op = Pitch;
-    Pitch = op + (pitchE - op) * PitchLookRate * 0.01666666753590107f;
+    Pitch = op + (pitchE - op) * PitchLookRate * (1.0f / 60.0f);
 }
 #endif
 
@@ -1933,15 +1934,15 @@ static inline float Atan2_174200(float y, float x)
         if (y == 0.0f)
             return y;
         if (y >= 0.0f)
-            return 1.5707963705062866f;
-        return -1.5707963705062866f;
+            return 1.5707964f;
+        return -1.5707964f;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f) {
         if (y > 0.0f)
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         else
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
     }
     return a;
 }
@@ -2021,15 +2022,15 @@ static inline float Atan2_1744B0(float y, float x)
         if (y == 0.0f)
             return y;
         if (y >= 0.0f)
-            return 1.5707963705062866f;
-        return -1.5707963705062866f;
+            return 1.5707964f;
+        return -1.5707964f;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f) {
         if (y > 0.0f)
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         else
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
     }
     return a;
 }
@@ -2421,42 +2422,42 @@ void sti_00175A20(int init, int prio)
             cfm_sav_Render_Halo_SUN_kSunColour_6[1] = 1.0f;
             cfm_sav_Render_Halo_SUN_kSunColour_6[2] = 1.0f;
             cfm_sav_Render_Halo_SUN_kSunColour_6[3] = 0.5f;
-            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_6[0] = 0.4998680055141449f;
+            cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_6[0] = 0.499868f;
             cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_6[1] = 1.0f;
             cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_6[2] = 1.0f;
             cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_6[3] = 0.0f;
-            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_6[0] = 0.12951700389385223f;
+            cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_6[0] = 0.129517f;
             cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_6[1] = 1.0f;
             cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_6[2] = 1.0f;
             cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_6[3] = 0.0f;
-            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_6[0] = 0.22426900267601013f;
-            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_6[1] = 0.9402310252189636f;
-            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_6[2] = 0.5425059795379639f;
-            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_6[3] = 0.0004030000127386302f;
-            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_6[0] = 0.4652079939842224f;
-            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_6[1] = 0.32170501351356506f;
-            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_6[2] = 0.9943439960479736f;
+            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_6[0] = 0.224269f;
+            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_6[1] = 0.940231f;
+            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_6[2] = 0.542506f;
+            cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_6[3] = 0.000403f;
+            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_6[0] = 0.465208f;
+            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_6[1] = 0.321705f;
+            cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_6[2] = 0.994344f;
             cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_6[3] = 0.0f;
-            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_6[0] = 0.17792600393295288f;
+            cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_6[0] = 0.177926f;
             cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_6[1] = 1.0f;
             cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_6[2] = 1.0f;
             cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_6[3] = 0.0f;
-            D_004C5510[0] = 0.4411740005016327f;
-            D_004C5510[1] = 0.41388601064682007f;
-            D_004C5510[2] = 0.3211260139942169f;
-            D_004C5510[3] = 0.4398239850997925f;
-            D_004C5520[0] = 0.500997006893158f;
-            D_004C5520[1] = 0.24849599599838257f;
+            D_004C5510[0] = 0.441174f;
+            D_004C5510[1] = 0.413886f;
+            D_004C5510[2] = 0.321126f;
+            D_004C5510[3] = 0.439824f;
+            D_004C5520[0] = 0.500997f;
+            D_004C5520[1] = 0.248496f;
             D_004C5520[2] = 1.0f;
             D_004C5520[3] = 1.0f;
-            D_004C5530[0] = 0.27687299251556396f;
-            D_004C5530[1] = 0.6395620107650757f;
-            D_004C5530[2] = 0.13423900306224823f;
+            D_004C5530[0] = 0.276873f;
+            D_004C5530[1] = 0.639562f;
+            D_004C5530[2] = 0.134239f;
             D_004C5530[3] = 0.0f;
-            D_004C5540[0] = 0.8936439752578735f;
-            D_004C5540[1] = 0.5263469815254211f;
-            D_004C5540[2] = 0.5051450133323669f;
-            D_004C5540[3] = 0.8687300086021423f;
+            D_004C5540[0] = 0.893644f;
+            D_004C5540[1] = 0.526347f;
+            D_004C5540[2] = 0.505145f;
+            D_004C5540[3] = 0.86873f;
             D_004C5550[0] = 1.0f;
             D_004C5550[1] = 1.0f;
             D_004C5550[2] = 1.0f;
@@ -2466,9 +2467,9 @@ void sti_00175A20(int init, int prio)
             D_004C5560[2] = 0.0f;
             D_004C5560[3] = 0.0f;
             D_004C5570[0] = 1.0f;
-            D_004C5570[1] = 0.550000011920929f;
-            D_004C5570[2] = 0.5350000262260437f;
-            D_004C5570[3] = 0.550000011920929f;
+            D_004C5570[1] = 0.55f;
+            D_004C5570[2] = 0.535f;
+            D_004C5570[3] = 0.55f;
             D_004C5580[0] = 1.0f;
             D_004C5580[1] = 1.0f;
             D_004C5580[2] = 1.0f;
@@ -2502,16 +2503,16 @@ void sti_00175A20(int init, int prio)
             D_004C55F0[2] = 1.0f;
             D_004C55F0[3] = 0.5f;
             D_004C5600[0] = 1.0f;
-            D_004C5600[1] = 0.7828119993209839f;
-            D_004C5600[2] = 0.06171900033950806f;
-            D_004C5600[3] = 0.03984399884939194f;
+            D_004C5600[1] = 0.782812f;
+            D_004C5600[2] = 0.061719f;
+            D_004C5600[3] = 0.039844f;
             D_004C5610[0] = 1.0f;
             D_004C5610[1] = 1.0f;
-            D_004C5610[2] = 0.7988259792327881f;
+            D_004C5610[2] = 0.798826f;
             D_004C5610[3] = 0.0f;
-            D_004C5620[0] = 0.9886710047721863f;
-            D_004C5620[1] = 0.9230499863624573f;
-            D_004C5620[2] = 0.34311699867248535f;
+            D_004C5620[0] = 0.988671f;
+            D_004C5620[1] = 0.92305f;
+            D_004C5620[2] = 0.343117f;
             D_004C5620[3] = 0.0f;
             D_004C5630[0] = 1.0f;
             D_004C5630[1] = 1.0f;
@@ -2519,24 +2520,24 @@ void sti_00175A20(int init, int prio)
             D_004C5630[3] = 1.0f;
             D_004C5640[0] = 1.0f;
             D_004C5640[1] = 1.0f;
-            D_004C5640[2] = 0.7976430058479309f;
+            D_004C5640[2] = 0.797643f;
             D_004C5640[3] = 0.0f;
             D_004C5650[0] = 1.0f;
-            D_004C5650[1] = 0.9222670197486877f;
-            D_004C5650[2] = 0.34179699420928955f;
+            D_004C5650[1] = 0.922267f;
+            D_004C5650[2] = 0.341797f;
             D_004C5650[3] = 0.0f;
             D_004C5660[0] = 1.0f;
-            D_004C5660[1] = 0.7847639918327332f;
-            D_004C5660[2] = 0.06054700165987015f;
-            D_004C5660[3] = 0.04062499850988388f;
+            D_004C5660[1] = 0.784764f;
+            D_004C5660[2] = 0.060547f;
+            D_004C5660[3] = 0.040625f;
             D_004C5670[0] = 1.0f;
-            D_004C5670[1] = 0.800000011920929f;
-            D_004C5670[2] = 0.44999998807907104f;
+            D_004C5670[1] = 0.8f;
+            D_004C5670[2] = 0.45f;
             D_004C5670[3] = 1.0f;
             D_004C5680[0] = 1.0f;
-            D_004C5680[1] = 0.3281260132789612f;
+            D_004C5680[1] = 0.328126f;
             D_004C5680[2] = 1.0f;
-            D_004C5680[3] = 0.3539060056209564f;
+            D_004C5680[3] = 0.353906f;
             D_004C5690[0] = 1.0f;
             D_004C5690[1] = 1.0f;
             D_004C5690[2] = 1.0f;
@@ -2546,15 +2547,15 @@ void sti_00175A20(int init, int prio)
             D_004C56A0[2] = 1.0f;
             D_004C56A0[3] = 1.0f;
             D_004C56B0[0] = 1.0f;
-            D_004C56B0[1] = 0.8613290190696716f;
-            D_004C56B0[2] = 0.38124799728393555f;
+            D_004C56B0[1] = 0.861329f;
+            D_004C56B0[2] = 0.381248f;
             D_004C56B0[3] = 0.0f;
             D_004C56C0[0] = 1.0f;
             D_004C56C0[1] = 1.0f;
             D_004C56C0[2] = 1.0f;
             D_004C56C0[3] = 1.0f;
             D_004C56D0[0] = 1.0f;
-            D_004C56D0[1] = 0.3244380056858063f;
+            D_004C56D0[1] = 0.324438f;
             D_004C56D0[2] = 1.0f;
             D_004C56D0[3] = 0.0f;
             D_004C56E0[0] = 1.0f;
@@ -2565,34 +2566,34 @@ void sti_00175A20(int init, int prio)
             D_004C56F0[1] = 1.0f;
             D_004C56F0[2] = 0.0f;
             D_004C56F0[3] = 0.0f;
-            D_004C5700[0] = 0.7007060050964355f;
+            D_004C5700[0] = 0.700706f;
             D_004C5700[1] = 0.0f;
             D_004C5700[2] = 0.0f;
             D_004C5700[3] = 0.0f;
             D_004C5710[0] = 1.0f;
-            D_004C5710[1] = 0.7828530073165894f;
-            D_004C5710[2] = 0.06140600144863129f;
-            D_004C5710[3] = 0.04146299883723259f;
+            D_004C5710[1] = 0.782853f;
+            D_004C5710[2] = 0.061406f;
+            D_004C5710[3] = 0.041463f;
             D_004C5720[0] = 1.0f;
-            D_004C5720[1] = 0.32487601041793823f;
+            D_004C5720[1] = 0.324876f;
             D_004C5720[2] = 1.0f;
-            D_004C5720[3] = 0.35280099511146545f;
+            D_004C5720[3] = 0.352801f;
             D_004C5730[0] = 1.0f;
             D_004C5730[1] = 1.0f;
-            D_004C5730[2] = 0.7977359890937805f;
+            D_004C5730[2] = 0.797736f;
             D_004C5730[3] = 0.0f;
             D_004C5740[0] = 1.0f;
-            D_004C5740[1] = 0.4937489926815033f;
+            D_004C5740[1] = 0.493749f;
             D_004C5740[2] = 1.0f;
-            D_004C5740[3] = 0.49179700016975403f;
+            D_004C5740[3] = 0.491797f;
             D_004C5750[0] = 1.0f;
             D_004C5750[1] = 1.0f;
             D_004C5750[2] = 1.0f;
             D_004C5750[3] = 1.0f;
             D_004C5760[0] = 1.0f;
-            D_004C5760[1] = 0.800000011920929f;
+            D_004C5760[1] = 0.8f;
             D_004C5760[2] = 1.0f;
-            D_004C5760[3] = 0.800000011920929f;
+            D_004C5760[3] = 0.8f;
             D_004C5770[0] = 1.0f;
             D_004C5770[1] = 1.0f;
             D_004C5770[2] = 0.0f;
@@ -2606,33 +2607,33 @@ void sti_00175A20(int init, int prio)
             D_004C5790[2] = 0.0f;
             D_004C5790[3] = 0.0f;
             D_004C57A0[0] = 1.0f;
-            D_004C57A0[1] = 0.3273420035839081f;
+            D_004C57A0[1] = 0.327342f;
             D_004C57A0[2] = 1.0f;
-            D_004C57A0[3] = 0.35390499234199524f;
+            D_004C57A0[3] = 0.353905f;
             D_004C57B0[0] = 1.0f;
             D_004C57B0[1] = 1.0f;
-            D_004C57B0[2] = 0.061000000685453415f;
-            D_004C57B0[3] = 0.039000000804662704f;
+            D_004C57B0[2] = 0.061f;
+            D_004C57B0[3] = 0.039f;
             D_004C57C0[0] = 1.0f;
             D_004C57C0[1] = 1.0f;
-            D_004C57C0[2] = 0.7999979853630066f;
+            D_004C57C0[2] = 0.799998f;
             D_004C57C0[3] = 0.0f;
             D_004C57D0[0] = 1.0f;
-            D_004C57D0[1] = 0.9589840173721313f;
-            D_004C57D0[2] = 0.6143789887428284f;
+            D_004C57D0[1] = 0.958984f;
+            D_004C57D0[2] = 0.614379f;
             D_004C57D0[3] = 0.0f;
             D_004C57E0[0] = 1.0f;
-            D_004C57E0[1] = 0.9285150170326233f;
-            D_004C57E0[2] = 0.3399839997291565f;
+            D_004C57E0[1] = 0.928515f;
+            D_004C57E0[2] = 0.339984f;
             D_004C57E0[3] = 0.0f;
             D_004C57F0[0] = 1.0f;
-            D_004C57F0[1] = 0.8738250136375427f;
-            D_004C57F0[2] = 0.24931700527668f;
-            D_004C57F0[3] = 0.017578000202775f;
+            D_004C57F0[1] = 0.873825f;
+            D_004C57F0[2] = 0.249317f;
+            D_004C57F0[3] = 0.017578f;
             D_004C5800[0] = 1.0f;
-            D_004C5800[1] = 0.7843739986419678f;
-            D_004C5800[2] = 0.06132800132036209f;
-            D_004C5800[3] = 0.03945299983024597f;
+            D_004C5800[1] = 0.784374f;
+            D_004C5800[2] = 0.061328f;
+            D_004C5800[3] = 0.039453f;
             D_004C5810[0] = 1.0f;
             D_004C5810[1] = 0.0f;
             D_004C5810[2] = 1.0f;
@@ -3381,7 +3382,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_2ChaseAlgorithm_getR
  */
 float cDEFAULT_2ChaseAlgorithm::getRestDrop()
 {
-    return 61.68796157836914f;
+    return 61.68796f;
 }
 #endif
 
@@ -3398,10 +3399,10 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_2ChaseAlgorithm_getR
  */
 void cDEFAULT_2ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* out)
 {
-    out->PitchBlendingMaxAngleDown = 6.654887676239014f;
-    out->PitchBlendingMaxAngleUp = 16.140756607055664f;
-    out->PitchBlendingSmoothnessDown = 0.8425687551498413f;
-    out->PitchBlendingSmoothnessUp = 0.9264262914657593f;
+    out->PitchBlendingMaxAngleDown = 6.6548877f;
+    out->PitchBlendingMaxAngleUp = 16.140757f;
+    out->PitchBlendingSmoothnessDown = 0.84256876f;
+    out->PitchBlendingSmoothnessUp = 0.9264263f;
     out->DoPitchBlending = 1;
 }
 #endif
@@ -3441,32 +3442,32 @@ extern "C" void cLookAtChaseAlgorithm_updateSlowSpeedCam(void* self, void* info,
 void cDEFAULT_2ChaseAlgorithm::update()
 {
     cChaseSetup info;
-    cLookAtChaseAlgorithm_setupChaseData(((char*)this), (cChaseSetup*)&info, 0.2713613510131836f, 0.8999999761581421f,
-            0.29420721530914307f,
-                  0.8513929843902588f, 0.8500000238418579f, 0.9700000286102295f, 0.10000000149011612f,
-                  0.6000000238418579f);
+    cLookAtChaseAlgorithm_setupChaseData(((char*)this), (cChaseSetup*)&info, 0.27136135f, 0.9f,
+            0.29420722f,
+                  0.851393f, 0.85f, 0.97f, 0.1f,
+                  0.6f);
     cLookAtChaseAlgorithm_setupHandplantBlend(((char*)this), &info);
     cLookAtChaseAlgorithm_setupHalfPipeCam(((char*)this), &info);
     cLookAtChaseAlgorithm_updateCamTarget(((char*)this), &info);
     cLookAtChaseAlgorithm_setupCamDirection(((char*)this), &info);
-    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 222.8457794189453f, 5.91639518737793f,
-            76.68663024902344f, 5.25f,
-                  1.7668397426605225f, 0.9239780306816101f, 0.907414972782135f);
-    cLookAtChaseAlgorithm_updateDropWithSpeed(((char*)this), &info, 5.74874210357666f, 27.03497314453125f,
-            8.82034969329834f, 7.998477935791016f,
-                  0.9783917665481567f);
-    cLookAtChaseAlgorithm_updateFOVWithSpeed(((char*)this), &info, 0.0f, 0.9651793837547302f, 1.0f, 0.949999988079071f);
-    cLookAtChaseAlgorithm_updateHandplant(((char*)this), &info, 348.64111328125f, 66.33821868896484f,
-            162.2997283935547f, 2.00368070602417f, 0.0f,
-                  0.9800000190734863f, 0.9599999785423279f, 0.4552607834339142f);
-    cLookAtChaseAlgorithm_updateCamTargetLate(((char*)this), &info, 57.0410041809082f, 1.552131175994873f,
-            10.378137588500977f, 10.066482543945312f,
-                  0.9241908192634583f);
-    cLookAtChaseAlgorithm_updateAirCam(((char*)this), &info, 1.840967059135437f, 2.494720935821533f,
-            0.0949358195066452f, 0.8546590209007263f);
-    cLookAtChaseAlgorithm_updateHalfPipeCam(((char*)this), &info, 1.5269116163253784f);
-    cLookAtChaseAlgorithm_updateRailCam(((char*)this), &info, 120.85977172851562f, 0.9706981778144836f);
-    cLookAtChaseAlgorithm_updateViewCam(((char*)this), &info, 600.0f, 300.0f, 100.0f, 0.9800000190734863f);
+    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 222.84578f, 5.916395f,
+            76.68663f, 5.25f,
+                  1.7668397f, 0.92397803f, 0.907415f);
+    cLookAtChaseAlgorithm_updateDropWithSpeed(((char*)this), &info, 5.748742f, 27.034973f,
+            8.82035f, 7.998478f,
+                  0.97839177f);
+    cLookAtChaseAlgorithm_updateFOVWithSpeed(((char*)this), &info, 0.0f, 0.9651794f, 1.0f, 0.95f);
+    cLookAtChaseAlgorithm_updateHandplant(((char*)this), &info, 348.6411f, 66.33822f,
+            162.29973f, 2.0036807f, 0.0f,
+                  0.98f, 0.96f, 0.45526078f);
+    cLookAtChaseAlgorithm_updateCamTargetLate(((char*)this), &info, 57.041004f, 1.5521312f,
+            10.378138f, 10.066483f,
+                  0.9241908f);
+    cLookAtChaseAlgorithm_updateAirCam(((char*)this), &info, 1.840967f, 2.494721f,
+            0.09493582f, 0.854659f);
+    cLookAtChaseAlgorithm_updateHalfPipeCam(((char*)this), &info, 1.5269116f);
+    cLookAtChaseAlgorithm_updateRailCam(((char*)this), &info, 120.85977f, 0.9706982f);
+    cLookAtChaseAlgorithm_updateViewCam(((char*)this), &info, 600.0f, 300.0f, 100.0f, 0.98f);
     cLookAtChaseAlgorithm_updateSlowSpeedCam(((char*)this), &info, 15.0f, 1.5f, 1.5f);
 }
 #endif
@@ -3489,7 +3490,7 @@ void cDEFAULT_2ChaseAlgorithm::snap(int id)
 {
     if (id == Target->Rider->getAIIndex()) {
         cLookAtChaseAlgorithm_snap(this, id);
-        cLookAtChaseAlgorithm_setupInitialCamDir(this, 559.7440185546875f, 300.0f);
+        cLookAtChaseAlgorithm_setupInitialCamDir(this, 559.744f, 300.0f);
         update();
     }
 }
@@ -3545,7 +3546,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_3ChaseAlgorithm_getR
  */
 float cDEFAULT_3ChaseAlgorithm::getRestDrop()
 {
-    return 61.68796157836914f;
+    return 61.68796f;
 }
 #endif
 
@@ -3562,10 +3563,10 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_3ChaseAlgorithm_getR
  */
 void cDEFAULT_3ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* out)
 {
-    out->PitchBlendingMaxAngleDown = 6.654887676239014f;
-    out->PitchBlendingMaxAngleUp = 16.140756607055664f;
-    out->PitchBlendingSmoothnessDown = 0.8425687551498413f;
-    out->PitchBlendingSmoothnessUp = 0.9264262914657593f;
+    out->PitchBlendingMaxAngleDown = 6.6548877f;
+    out->PitchBlendingMaxAngleUp = 16.140757f;
+    out->PitchBlendingSmoothnessDown = 0.84256876f;
+    out->PitchBlendingSmoothnessUp = 0.9264263f;
     out->DoPitchBlending = 1;
 }
 #endif
@@ -3604,32 +3605,32 @@ extern "C" void cLookAtChaseAlgorithm_updateSlowSpeedCam(void* self, void* info,
 void cDEFAULT_3ChaseAlgorithm::update()
 {
     cChaseSetup info;
-    cLookAtChaseAlgorithm_setupChaseData(((char*)this), (cChaseSetup*)&info, 0.2713613510131836f, 0.8999999761581421f,
-            0.29420721530914307f,
-                  0.8513929843902588f, 0.8500000238418579f, 0.9700000286102295f, 0.10000000149011612f,
-                  0.6000000238418579f);
+    cLookAtChaseAlgorithm_setupChaseData(((char*)this), (cChaseSetup*)&info, 0.27136135f, 0.9f,
+            0.29420722f,
+                  0.851393f, 0.85f, 0.97f, 0.1f,
+                  0.6f);
     cLookAtChaseAlgorithm_setupHandplantBlend(((char*)this), &info);
     cLookAtChaseAlgorithm_setupHalfPipeCam(((char*)this), &info);
     cLookAtChaseAlgorithm_updateCamTarget(((char*)this), &info);
     cLookAtChaseAlgorithm_setupCamDirection(((char*)this), &info);
-    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 300.9249267578125f, 11.549837112426758f,
-            76.68663024902344f, 10.755208015441895f,
-                  1.7668397426605225f, 0.9239780306816101f, 0.907414972782135f);
-    cLookAtChaseAlgorithm_updateDropWithSpeed(((char*)this), &info, 11.678784370422363f, 31.225603103637695f,
-            11.392387390136719f, 9.33469009399414f,
-                  0.9783917665481567f);
-    cLookAtChaseAlgorithm_updateFOVWithSpeed(((char*)this), &info, 0.0f, 0.9599078297615051f, 1.0f, 0.949999988079071f);
-    cLookAtChaseAlgorithm_updateHandplant(((char*)this), &info, 348.64111328125f, 66.33821868896484f,
-            162.2997283935547f, 2.00368070602417f, 0.0f,
-                  0.9800000190734863f, 0.9599999785423279f, 0.4552607834339142f);
-    cLookAtChaseAlgorithm_updateCamTargetLate(((char*)this), &info, 31.10257339477539f, 0.37469127774238586f,
-            12.332656860351562f, 10.589057922363281f,
-                  0.9241908192634583f);
-    cLookAtChaseAlgorithm_updateAirCam(((char*)this), &info, 1.8110172748565674f, 2.494720935821533f,
-            0.13641449809074402f, 0.8536682724952698f);
-    cLookAtChaseAlgorithm_updateHalfPipeCam(((char*)this), &info, 1.5269116163253784f);
-    cLookAtChaseAlgorithm_updateRailCam(((char*)this), &info, 146.38900756835938f, 0.9706981778144836f);
-    cLookAtChaseAlgorithm_updateViewCam(((char*)this), &info, 600.0f, 300.0f, 100.0f, 0.9800000190734863f);
+    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 300.92493f, 11.549837f,
+            76.68663f, 10.755208f,
+                  1.7668397f, 0.92397803f, 0.907415f);
+    cLookAtChaseAlgorithm_updateDropWithSpeed(((char*)this), &info, 11.678784f, 31.225603f,
+            11.392387f, 9.33469f,
+                  0.97839177f);
+    cLookAtChaseAlgorithm_updateFOVWithSpeed(((char*)this), &info, 0.0f, 0.9599078f, 1.0f, 0.95f);
+    cLookAtChaseAlgorithm_updateHandplant(((char*)this), &info, 348.6411f, 66.33822f,
+            162.29973f, 2.0036807f, 0.0f,
+                  0.98f, 0.96f, 0.45526078f);
+    cLookAtChaseAlgorithm_updateCamTargetLate(((char*)this), &info, 31.102573f, 0.37469128f,
+            12.332657f, 10.589058f,
+                  0.9241908f);
+    cLookAtChaseAlgorithm_updateAirCam(((char*)this), &info, 1.8110173f, 2.494721f,
+            0.1364145f, 0.8536683f);
+    cLookAtChaseAlgorithm_updateHalfPipeCam(((char*)this), &info, 1.5269116f);
+    cLookAtChaseAlgorithm_updateRailCam(((char*)this), &info, 146.389f, 0.9706982f);
+    cLookAtChaseAlgorithm_updateViewCam(((char*)this), &info, 600.0f, 300.0f, 100.0f, 0.98f);
     cLookAtChaseAlgorithm_updateSlowSpeedCam(((char*)this), &info, 15.0f, 1.5f, 1.5f);
 }
 #endif
@@ -3651,7 +3652,7 @@ void cDEFAULT_3ChaseAlgorithm::snap(int id)
 {
     if (id == Target->Rider->getAIIndex()) {
         cLookAtChaseAlgorithm_snap(this, id);
-        cLookAtChaseAlgorithm_setupInitialCamDir(this, 559.7440185546875f, 300.0f);
+        cLookAtChaseAlgorithm_setupInitialCamDir(this, 559.744f, 300.0f);
         update();
     }
 }
@@ -3691,7 +3692,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_4ChaseAlgorithm_getR
  */
 float cDEFAULT_4ChaseAlgorithm::getRestDrop()
 {
-    return 61.68796157836914f;
+    return 61.68796f;
 }
 #endif
 
@@ -3708,10 +3709,10 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDEFAULT_4ChaseAlgorithm_getR
  */
 void cDEFAULT_4ChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* out)
 {
-    out->PitchBlendingMaxAngleDown = 6.654887676239014f;
-    out->PitchBlendingMaxAngleUp = 16.140756607055664f;
-    out->PitchBlendingSmoothnessDown = 0.8425687551498413f;
-    out->PitchBlendingSmoothnessUp = 0.9264262914657593f;
+    out->PitchBlendingMaxAngleDown = 6.6548877f;
+    out->PitchBlendingMaxAngleUp = 16.140757f;
+    out->PitchBlendingSmoothnessDown = 0.84256876f;
+    out->PitchBlendingSmoothnessUp = 0.9264263f;
     out->DoPitchBlending = 1;
 }
 #endif
@@ -3750,32 +3751,32 @@ extern "C" void cLookAtChaseAlgorithm_updateSlowSpeedCam(void* self, void* info,
 void cDEFAULT_4ChaseAlgorithm::update()
 {
     cChaseSetup info;
-    cLookAtChaseAlgorithm_setupChaseData(((char*)this), (cChaseSetup*)&info, 0.2713613510131836f, 0.8999999761581421f,
-            0.29420721530914307f,
-                  0.8513929843902588f, 0.8500000238418579f, 0.9700000286102295f, 0.10000000149011612f,
-                  0.6000000238418579f);
+    cLookAtChaseAlgorithm_setupChaseData(((char*)this), (cChaseSetup*)&info, 0.27136135f, 0.9f,
+            0.29420722f,
+                  0.851393f, 0.85f, 0.97f, 0.1f,
+                  0.6f);
     cLookAtChaseAlgorithm_setupHandplantBlend(((char*)this), &info);
     cLookAtChaseAlgorithm_setupHalfPipeCam(((char*)this), &info);
     cLookAtChaseAlgorithm_updateCamTarget(((char*)this), &info);
     cLookAtChaseAlgorithm_setupCamDirection(((char*)this), &info);
-    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 505.79815673828125f, 11.549837112426758f,
-            76.68663024902344f, 11.38194465637207f,
-                  1.7668397426605225f, 0.9239780306816101f, 0.907414972782135f);
-    cLookAtChaseAlgorithm_updateDropWithSpeed(((char*)this), &info, 13.021197319030762f, 98.84776306152344f,
-            12.293619155883789f, 13.058300971984863f,
-                  0.9783917665481567f);
-    cLookAtChaseAlgorithm_updateFOVWithSpeed(((char*)this), &info, 0.0f, 0.9653480052947998f, 1.0f, 0.949999988079071f);
-    cLookAtChaseAlgorithm_updateHandplant(((char*)this), &info, 348.64111328125f, 66.33821868896484f,
-            162.2997283935547f, 2.00368070602417f, 0.0f,
-                  0.9800000190734863f, 0.9599999785423279f, 0.4552607834339142f);
-    cLookAtChaseAlgorithm_updateCamTargetLate(((char*)this), &info, 50.02703094482422f, 2.5781052112579346f,
-            13.97744369506836f, 10.748767852783203f,
-                  0.9241908192634583f);
-    cLookAtChaseAlgorithm_updateAirCam(((char*)this), &info, 1.878627061843872f, 2.494720935821533f,
-            0.10213389247655869f, 0.8599911332130432f);
-    cLookAtChaseAlgorithm_updateHalfPipeCam(((char*)this), &info, 1.5269116163253784f);
-    cLookAtChaseAlgorithm_updateRailCam(((char*)this), &info, 167.9465789794922f, 0.9706981778144836f);
-    cLookAtChaseAlgorithm_updateViewCam(((char*)this), &info, 600.0f, 300.0f, 100.0f, 0.9800000190734863f);
+    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 505.79816f, 11.549837f,
+            76.68663f, 11.381945f,
+                  1.7668397f, 0.92397803f, 0.907415f);
+    cLookAtChaseAlgorithm_updateDropWithSpeed(((char*)this), &info, 13.021197f, 98.84776f,
+            12.293619f, 13.058301f,
+                  0.97839177f);
+    cLookAtChaseAlgorithm_updateFOVWithSpeed(((char*)this), &info, 0.0f, 0.965348f, 1.0f, 0.95f);
+    cLookAtChaseAlgorithm_updateHandplant(((char*)this), &info, 348.6411f, 66.33822f,
+            162.29973f, 2.0036807f, 0.0f,
+                  0.98f, 0.96f, 0.45526078f);
+    cLookAtChaseAlgorithm_updateCamTargetLate(((char*)this), &info, 50.02703f, 2.5781052f,
+            13.977444f, 10.748768f,
+                  0.9241908f);
+    cLookAtChaseAlgorithm_updateAirCam(((char*)this), &info, 1.8786271f, 2.494721f,
+            0.10213389f, 0.85999113f);
+    cLookAtChaseAlgorithm_updateHalfPipeCam(((char*)this), &info, 1.5269116f);
+    cLookAtChaseAlgorithm_updateRailCam(((char*)this), &info, 167.94658f, 0.9706982f);
+    cLookAtChaseAlgorithm_updateViewCam(((char*)this), &info, 600.0f, 300.0f, 100.0f, 0.98f);
     cLookAtChaseAlgorithm_updateSlowSpeedCam(((char*)this), &info, 15.0f, 1.5f, 1.5f);
 }
 #endif
@@ -3797,7 +3798,7 @@ void cDEFAULT_4ChaseAlgorithm::snap(int id)
 {
     if (id == Target->Rider->getAIIndex()) {
         cLookAtChaseAlgorithm_snap(this, id);
-        cLookAtChaseAlgorithm_setupInitialCamDir(this, 559.7440185546875f, 300.0f);
+        cLookAtChaseAlgorithm_setupInitialCamDir(this, 559.744f, 300.0f);
         update();
     }
 }
@@ -3835,27 +3836,27 @@ extern "C" void cLookAtChaseAlgorithm_updateRotation(void* self, float ang);
 void cDirectionChaseAlgorithm::update()
 {
     cChaseSetup info;
-    cLookAtChaseAlgorithm_setupChaseData(((char*)this), (cChaseSetup*)&info, 0.2713613510131836f, 0.8999999761581421f,
-            0.29420721530914307f,
-                  0.8513929843902588f, 0.8500000238418579f, 0.9700000286102295f, 0.10000000149011612f,
-                  0.6000000238418579f);
+    cLookAtChaseAlgorithm_setupChaseData(((char*)this), (cChaseSetup*)&info, 0.27136135f, 0.9f,
+            0.29420722f,
+                  0.851393f, 0.85f, 0.97f, 0.1f,
+                  0.6f);
     cLookAtChaseAlgorithm_setupHandplantBlend(((char*)this), &info);
     cLookAtChaseAlgorithm_setupHalfPipeCam(((char*)this), &info);
     cLookAtChaseAlgorithm_updateCamTarget(((char*)this), &info);
     cLookAtChaseAlgorithm_setupCamDirection(((char*)this), &info);
-    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 356.4251708984375f, 0.0f, 76.68663024902344f,
-            0.0f, 1.6834967136383057f,
-                  0.9239780306816101f, 0.907414972782135f);
-    cLookAtChaseAlgorithm_updateDropWithSpeed(((char*)this), &info, 0.0f, -168.60406494140625f, 0.0f, 0.0f,
-            0.9783917665481567f);
-    cLookAtChaseAlgorithm_updateFOVWithSpeed(((char*)this), &info, 0.0f, 0.9709749817848206f, 1.0f, 0.949999988079071f);
-    cLookAtChaseAlgorithm_updateCamTargetLate(((char*)this), &info, -0.24752351641654968f, 0.008603549562394619f,
-            0.12915411591529846f,
-                  0.22476252913475037f, 0.9241908192634583f);
-    cLookAtChaseAlgorithm_updateAirCam(((char*)this), &info, 1.878627061843872f, 2.494720935821533f,
-            0.19890090823173523f, 0.8672914505004883f);
-    cLookAtChaseAlgorithm_updateHalfPipeCam(((char*)this), &info, 1.5269116163253784f);
-    cLookAtChaseAlgorithm_updateRailCam(((char*)this), &info, 0.0f, 0.9706981778144836f);
+    cLookAtChaseAlgorithm_updateFollowDistance(((char*)this), &info, 356.42517f, 0.0f, 76.68663f,
+            0.0f, 1.6834967f,
+                  0.92397803f, 0.907415f);
+    cLookAtChaseAlgorithm_updateDropWithSpeed(((char*)this), &info, 0.0f, -168.60406f, 0.0f, 0.0f,
+            0.97839177f);
+    cLookAtChaseAlgorithm_updateFOVWithSpeed(((char*)this), &info, 0.0f, 0.970975f, 1.0f, 0.95f);
+    cLookAtChaseAlgorithm_updateCamTargetLate(((char*)this), &info, -0.24752352f, 0.00860355f,
+            0.12915412f,
+                  0.22476253f, 0.9241908f);
+    cLookAtChaseAlgorithm_updateAirCam(((char*)this), &info, 1.8786271f, 2.494721f,
+            0.19890091f, 0.86729145f);
+    cLookAtChaseAlgorithm_updateHalfPipeCam(((char*)this), &info, 1.5269116f);
+    cLookAtChaseAlgorithm_updateRailCam(((char*)this), &info, 0.0f, 0.9706982f);
     cLookAtChaseAlgorithm_updateRotation(((char*)this), Angle);
 }
 #endif
@@ -3872,7 +3873,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDirectionChaseAlgorithm_cDir
 cDirectionChaseAlgorithm::cDirectionChaseAlgorithm(int n)
 {
     AlgorithmType = n + CAMERA_ALGORITHM_CHASE_DIRECTION_N;
-    Angle = (float)n * 0.7853981852531433f;
+    Angle = (float)n * 0.7853982f;
 }
 #endif
 
@@ -3914,10 +3915,10 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cDirectionChaseAlgorithm_getR
  */
 void cDirectionChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* out)
 {
-    out->PitchBlendingMaxAngleDown = 6.654887676239014f;
-    out->PitchBlendingMaxAngleUp = 16.140756607055664f;
-    out->PitchBlendingSmoothnessDown = 0.8425687551498413f;
-    out->PitchBlendingSmoothnessUp = 0.9264262914657593f;
+    out->PitchBlendingMaxAngleDown = 6.6548877f;
+    out->PitchBlendingMaxAngleUp = 16.140757f;
+    out->PitchBlendingSmoothnessDown = 0.84256876f;
+    out->PitchBlendingSmoothnessUp = 0.9264263f;
     out->DoPitchBlending = 1;
 }
 #endif
@@ -3939,7 +3940,7 @@ void cDirectionChaseAlgorithm::snap(int id)
 {
     if (id == Target->Rider->getAIIndex()) {
         cLookAtChaseAlgorithm_snap(this, id);
-        cLookAtChaseAlgorithm_setupInitialCamDir(this, 559.7440185546875f, 300.0f);
+        cLookAtChaseAlgorithm_setupInitialCamDir(this, 559.744f, 300.0f);
         update();
     }
 }
@@ -4043,18 +4044,18 @@ extern "C" void func_00177650(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (&cfm_sav_Render_Halo_SUN_kSunColour_7) sColor_177650(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_7) sColor_177650(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_7) sColor_177650(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_7) sColor_177650(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_7) sColor_177650(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_7) sColor_177650(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
-        new (&D_004C58F0) sColor_177650(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
-        new (&D_004C5900) sColor_177650(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
-        new (&D_004C5910) sColor_177650(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
-        new (&D_004C5920) sColor_177650(0.8936439752578735f, 0.5263469815254211f, 0.5051450133323669f, 0.8687300086021423f);
+        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_7) sColor_177650(0.499868f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_7) sColor_177650(0.129517f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_7) sColor_177650(0.224269f, 0.940231f, 0.542506f, 0.000403f);
+        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_7) sColor_177650(0.465208f, 0.321705f, 0.994344f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_7) sColor_177650(0.177926f, 1.0f, 1.0f, 0.0f);
+        new (&D_004C58F0) sColor_177650(0.441174f, 0.413886f, 0.321126f, 0.439824f);
+        new (&D_004C5900) sColor_177650(0.500997f, 0.248496f, 1.0f, 1.0f);
+        new (&D_004C5910) sColor_177650(0.276873f, 0.639562f, 0.134239f, 0.0f);
+        new (&D_004C5920) sColor_177650(0.893644f, 0.526347f, 0.505145f, 0.86873f);
         new (&D_004C5930) sColor_177650(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004C5940) sColor_177650(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004C5950) sColor_177650(1.0f, 0.550000011920929f, 0.5350000262260437f, 0.550000011920929f);
+        new (&D_004C5950) sColor_177650(1.0f, 0.55f, 0.535f, 0.55f);
         new (&D_004C5960) sColor_177650(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004C5970) sColor_177650(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004C5980) sColor_177650(1.0f, 0.0f, 0.0f, 0.0f);
@@ -4063,39 +4064,39 @@ extern "C" void func_00177650(int initialize, int priority)
         new (&D_004C59B0) sColor_177650(1.0f, 0.5f, 1.0f, 0.5f);
         new (&D_004C59C0) sColor_177650(1.0f, 0.5f, 1.0f, 0.5f);
         new (&D_004C59D0) sColor_177650(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004C59E0) sColor_177650(1.0f, 0.7828119993209839f, 0.06171900033950806f, 0.03984399884939194f);
-        new (&D_004C59F0) sColor_177650(1.0f, 1.0f, 0.7988259792327881f, 0.0f);
-        new (&D_004C5A00) sColor_177650(0.9886710047721863f, 0.9230499863624573f, 0.34311699867248535f, 0.0f);
+        new (&D_004C59E0) sColor_177650(1.0f, 0.782812f, 0.061719f, 0.039844f);
+        new (&D_004C59F0) sColor_177650(1.0f, 1.0f, 0.798826f, 0.0f);
+        new (&D_004C5A00) sColor_177650(0.988671f, 0.92305f, 0.343117f, 0.0f);
         new (&D_004C5A10) sColor_177650(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C5A20) sColor_177650(1.0f, 1.0f, 0.7976430058479309f, 0.0f);
-        new (&D_004C5A30) sColor_177650(1.0f, 0.9222670197486877f, 0.34179699420928955f, 0.0f);
-        new (&D_004C5A40) sColor_177650(1.0f, 0.7847639918327332f, 0.06054700165987015f, 0.04062499850988388f);
-        new (&D_004C5A50) sColor_177650(1.0f, 0.800000011920929f, 0.44999998807907104f, 1.0f);
-        new (&D_004C5A60) sColor_177650(1.0f, 0.3281260132789612f, 1.0f, 0.3539060056209564f);
+        new (&D_004C5A20) sColor_177650(1.0f, 1.0f, 0.797643f, 0.0f);
+        new (&D_004C5A30) sColor_177650(1.0f, 0.922267f, 0.341797f, 0.0f);
+        new (&D_004C5A40) sColor_177650(1.0f, 0.784764f, 0.060547f, 0.040625f);
+        new (&D_004C5A50) sColor_177650(1.0f, 0.8f, 0.45f, 1.0f);
+        new (&D_004C5A60) sColor_177650(1.0f, 0.328126f, 1.0f, 0.353906f);
         new (&D_004C5A70) sColor_177650(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004C5A80) sColor_177650(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C5A90) sColor_177650(1.0f, 0.8613290190696716f, 0.38124799728393555f, 0.0f);
+        new (&D_004C5A90) sColor_177650(1.0f, 0.861329f, 0.381248f, 0.0f);
         new (&D_004C5AA0) sColor_177650(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C5AB0) sColor_177650(1.0f, 0.3244380056858063f, 1.0f, 0.0f);
+        new (&D_004C5AB0) sColor_177650(1.0f, 0.324438f, 1.0f, 0.0f);
         new (&D_004C5AC0) sColor_177650(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004C5AD0) sColor_177650(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004C5AE0) sColor_177650(0.7007060050964355f, 0.0f, 0.0f, 0.0f);
-        new (&D_004C5AF0) sColor_177650(1.0f, 0.7828530073165894f, 0.06140600144863129f, 0.04146299883723259f);
-        new (&D_004C5B00) sColor_177650(1.0f, 0.32487601041793823f, 1.0f, 0.35280099511146545f);
-        new (&D_004C5B10) sColor_177650(1.0f, 1.0f, 0.7977359890937805f, 0.0f);
-        new (&D_004C5B20) sColor_177650(1.0f, 0.4937489926815033f, 1.0f, 0.49179700016975403f);
+        new (&D_004C5AE0) sColor_177650(0.700706f, 0.0f, 0.0f, 0.0f);
+        new (&D_004C5AF0) sColor_177650(1.0f, 0.782853f, 0.061406f, 0.041463f);
+        new (&D_004C5B00) sColor_177650(1.0f, 0.324876f, 1.0f, 0.352801f);
+        new (&D_004C5B10) sColor_177650(1.0f, 1.0f, 0.797736f, 0.0f);
+        new (&D_004C5B20) sColor_177650(1.0f, 0.493749f, 1.0f, 0.491797f);
         new (&D_004C5B30) sColor_177650(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C5B40) sColor_177650(1.0f, 0.800000011920929f, 1.0f, 0.800000011920929f);
+        new (&D_004C5B40) sColor_177650(1.0f, 0.8f, 1.0f, 0.8f);
         new (&D_004C5B50) sColor_177650(1.0f, 1.0f, 0.0f, 0.0f);
         new (&D_004C5B60) sColor_177650(1.0f, 1.0f, 0.0f, 0.0f);
         new (&D_004C5B70) sColor_177650(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004C5B80) sColor_177650(1.0f, 0.3273420035839081f, 1.0f, 0.35390499234199524f);
-        new (&D_004C5B90) sColor_177650(1.0f, 1.0f, 0.061000000685453415f, 0.039000000804662704f);
-        new (&D_004C5BA0) sColor_177650(1.0f, 1.0f, 0.7999979853630066f, 0.0f);
-        new (&D_004C5BB0) sColor_177650(1.0f, 0.9589840173721313f, 0.6143789887428284f, 0.0f);
-        new (&D_004C5BC0) sColor_177650(1.0f, 0.9285150170326233f, 0.3399839997291565f, 0.0f);
-        new (&D_004C5BD0) sColor_177650(1.0f, 0.8738250136375427f, 0.24931700527668f, 0.017578000202775f);
-        new (&D_004C5BE0) sColor_177650(1.0f, 0.7843739986419678f, 0.06132800132036209f, 0.03945299983024597f);
+        new (&D_004C5B80) sColor_177650(1.0f, 0.327342f, 1.0f, 0.353905f);
+        new (&D_004C5B90) sColor_177650(1.0f, 1.0f, 0.061f, 0.039f);
+        new (&D_004C5BA0) sColor_177650(1.0f, 1.0f, 0.799998f, 0.0f);
+        new (&D_004C5BB0) sColor_177650(1.0f, 0.958984f, 0.614379f, 0.0f);
+        new (&D_004C5BC0) sColor_177650(1.0f, 0.928515f, 0.339984f, 0.0f);
+        new (&D_004C5BD0) sColor_177650(1.0f, 0.873825f, 0.249317f, 0.017578f);
+        new (&D_004C5BE0) sColor_177650(1.0f, 0.784374f, 0.061328f, 0.039453f);
         new (&D_004C5BF0) sColor_177650(1.0f, 0.0f, 1.0f, 0.0f);
         new (&D_004C5C00) sColor_177650(1.0f, 1.0f, 0.0f, 0.0f);
     }
@@ -4163,7 +4164,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSPOKEChaseAlgorithm_getRestD
  */
 float cSPOKEChaseAlgorithm::getRestDrop()
 {
-    return 61.68796157836914f;
+    return 61.68796f;
 }
 #endif
 
@@ -4180,10 +4181,10 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSPOKEChaseAlgorithm_getRaceC
  */
 void cSPOKEChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* out)
 {
-    out->PitchBlendingMaxAngleDown = 6.654887676239014f;
-    out->PitchBlendingMaxAngleUp = 16.140756607055664f;
-    out->PitchBlendingSmoothnessDown = 0.8425687551498413f;
-    out->PitchBlendingSmoothnessUp = 0.9264262914657593f;
+    out->PitchBlendingMaxAngleDown = 6.6548877f;
+    out->PitchBlendingMaxAngleUp = 16.140757f;
+    out->PitchBlendingSmoothnessDown = 0.84256876f;
+    out->PitchBlendingSmoothnessUp = 0.9264263f;
     out->DoPitchBlending = 1;
 }
 #endif
@@ -4203,8 +4204,8 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSPOKEChaseAlgorithm_getRider
 t4Vector cSPOKEChaseAlgorithm::getRiderPosition()
 {
     t4Vector* riderPos = Target->Rider->getPosition();
-    return Vec4Add(Vec4Scale(*riderPos, 0.19999998807907104f),
-                   Vec4Scale(Target->getPosition(), 0.800000011920929f));
+    return Vec4Add(Vec4Scale(*riderPos, 0.19999999f),
+                   Vec4Scale(Target->getPosition(), 0.8f));
 }
 #endif
 
@@ -4269,14 +4270,14 @@ t4Vector cSPOKEChaseAlgorithm::getDesiredPosition(const t4Vector& in)
     else
         dir = in;
     float len = Vec4Length(dir);
-    if (len < 0.009999999776482582f)
+    if (len < 0.01f)
         dir = Target->getFront();
     else
         ctDivEq_7FC0(dir, len);
-    t4Vector lookDir = Vec4Add(Vec4Scale(LastLookDir, 0.9599999785423279f),
-                               Vec4Scale(dir, 0.04000002145767212f));
+    t4Vector lookDir = Vec4Add(Vec4Scale(LastLookDir, 0.96f),
+                               Vec4Scale(dir, 0.04000002f));
     len = Vec4Length(lookDir);
-    if (len < 0.019999999552965164f)
+    if (len < 0.02f)
         lookDir = dir;
     else
         ctDivEq_7FC0(lookDir, len);
@@ -4332,11 +4333,11 @@ extern "C" t4Vector f_177EF8_8208(void* self) __asm__("cSPOKEChaseAlgorithm_getR
 void cSPOKEChaseAlgorithm::update()
 {
     sCamInfo info;
-    cLookAtChaseAlgorithm_setupChaseData_8208(this, &info, 0.2713613510131836f, 0.8999999761581421f,
-            0.29420721530914307f,
-                  0.8513929843902588f, 0.8500000238418579f, 0.9700000286102295f, 0.10000000149011612f,
-                  0.6000000238418579f);
-    View = 0.7853981852531433f;
+    cLookAtChaseAlgorithm_setupChaseData_8208(this, &info, 0.27136135f, 0.9f,
+            0.29420722f,
+                  0.851393f, 0.85f, 0.97f, 0.1f,
+                  0.6f);
+    View = 0.7853982f;
     t4Vector scratchVec = Vec4Sub(CamTargetPos, Position);
     float len = Vec4Length(scratchVec);
     float distFrac;
@@ -4349,7 +4350,7 @@ void cSPOKEChaseAlgorithm::update()
     } else {
         distFrac = 0.0f;
     }
-    float keepWeight = (1.0f - distFrac) * 0.9879999756813049f;
+    float keepWeight = (1.0f - distFrac) * 0.988f;
     if (Target->Rider->getMotionState() == MS_Handplant) {
         keepWeight = SqrtF(keepWeight);
     }
@@ -4404,7 +4405,7 @@ void cSPOKEChaseAlgorithm::snap(int id)
         CamTargetPos = Vec4Add(getRiderPosition(),
                                Vec4ScaleOffsettable(&t4vect_ZAxis_83E0, 37.0f));
         cLookAtChaseAlgorithm_snap(this, id);
-        setupInitialCamDir(559.7440185546875f, 300.0f);
+        setupInitialCamDir(559.744f, 300.0f);
         update();
     }
 }
@@ -4449,7 +4450,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSUPERPIPEChaseAlgorithm_getR
  */
 float cSUPERPIPEChaseAlgorithm::getRestDrop()
 {
-    return 61.68796157836914f;
+    return 61.68796f;
 }
 #endif
 
@@ -4466,10 +4467,10 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cSUPERPIPEChaseAlgorithm_getR
  */
 void cSUPERPIPEChaseAlgorithm::getRaceCamFinalPhaseData(cRaceCamFinalPhaseData* out)
 {
-    out->PitchBlendingMaxAngleDown = 6.654887676239014f;
-    out->PitchBlendingMaxAngleUp = 16.140756607055664f;
-    out->PitchBlendingSmoothnessDown = 0.8425687551498413f;
-    out->PitchBlendingSmoothnessUp = 0.9264262914657593f;
+    out->PitchBlendingMaxAngleDown = 6.6548877f;
+    out->PitchBlendingMaxAngleUp = 16.140757f;
+    out->PitchBlendingSmoothnessDown = 0.84256876f;
+    out->PitchBlendingSmoothnessUp = 0.9264263f;
     out->DoPitchBlending = 1;
 }
 #endif
@@ -4546,11 +4547,11 @@ extern "C" void cLookAtChaseAlgorithm_setupChaseData_87E0(void* self, sCamInfo* 
 void cSUPERPIPEChaseAlgorithm::update()
 {
     sCamInfo info;
-    cLookAtChaseAlgorithm_setupChaseData_87E0(((char*)this), &info, 0.2713613510131836f, 0.8999999761581421f,
-            0.29420721530914307f,
-                  0.8513929843902588f, 0.8500000238418579f, 0.9700000286102295f, 0.10000000149011612f,
-                  0.6000000238418579f);
-    View = 0.7853981852531433f;
+    cLookAtChaseAlgorithm_setupChaseData_87E0(((char*)this), &info, 0.27136135f, 0.9f,
+            0.29420722f,
+                  0.851393f, 0.85f, 0.97f, 0.1f,
+                  0.6f);
+    View = 0.7853982f;
     Position = getIdealPosition();
     CamTargetPos = getIdealTargetPos();
     t4Vector look = Vec4Sub(CamTargetPos, Position);
@@ -4590,7 +4591,7 @@ void cSUPERPIPEChaseAlgorithm::snap(int id)
         *(&Position) = cSUPERPIPEChaseAlgorithm_getIdealPosition(this);
         *(&CamTargetPos) = cSUPERPIPEChaseAlgorithm_getIdealTargetPos(this);
         cLookAtChaseAlgorithm_snap(this, id);
-        cLookAtChaseAlgorithm_setupInitialCamDir(this, 559.7440185546875f, 300.0f);
+        cLookAtChaseAlgorithm_setupInitialCamDir(this, 559.744f, 300.0f);
         update();
     }
 }
@@ -4621,7 +4622,7 @@ cPOST_RACE_1ChaseAlgorithm::cPOST_RACE_1ChaseAlgorithm(cRiderCameraTarget* src)
     *startDir = dir;
     StartDir.z = 0.0f;
     float len = Vec4Length(*(&StartDir));
-    if (len > 0.009999999776482582f)
+    if (len > 0.01f)
         Vec4DivInPlace(*(&StartDir), len);
     else
         *(&StartDir) = t4vect_XAxis_v1789E8;
@@ -4684,7 +4685,7 @@ extern "C" void cLookAtChaseAlgorithm_setupChaseData(void* self, cChaseSetup* ou
 
 static inline float wrap_00178BB0(float x)
 {
-    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
 }
 
 static inline t4Vector AxisAngle_00178BB0(const t4Vector& axis, float angle)
@@ -4710,15 +4711,15 @@ static inline t4Vector AxisAngle_00178BB0(const t4Vector& axis, float angle)
 void cPOST_RACE_1ChaseAlgorithm::update()
 {
     cChaseSetup info;
-    cLookAtChaseAlgorithm_setupChaseData(((char*)this), &info, 0.2713613510131836f, 0.8999999761581421f,
-            0.29420721530914307f,
-                  0.8513929843902588f, 0.8500000238418579f, 0.9700000286102295f, 0.10000000149011612f,
-                  0.6000000238418579f);
+    cLookAtChaseAlgorithm_setupChaseData(((char*)this), &info, 0.27136135f, 0.9f,
+            0.29420722f,
+                  0.851393f, 0.85f, 0.97f, 0.1f,
+                  0.6f);
     (AgeInFrames)++;
     AgeInFrames %= 1100;
-    float ang = wrap_00178BB0((float)AgeInFrames * 0.0009090909152291715f * 6.2831854820251465f);
-    float angle = (1.0f - fCos(ang)) * 0.7482788562774658f + -0.7482788562774658f;
-    angle -= FloorF(angle * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    float ang = wrap_00178BB0((float)AgeInFrames * 0.0009090909f * 6.2831855f);
+    float angle = (1.0f - fCos(ang)) * 0.74827886f + -0.74827886f;
+    angle -= FloorF(angle * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
     t4Vector rotation = AxisAngle_00178BB0(t4vect_ZAxis, angle);
     t4Vector look = QuatRotate(rotation, *(&StartDir));
     *(&CamTargetPos) = Vec4Add(Target->getPosition(), Vec4Scale(t4vect_ZAxis, -3.0f));
@@ -4860,18 +4861,18 @@ extern "C" void func_00178F58(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (&cfm_sav_Render_Halo_SUN_kSunColour_8) sColor_178F58(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_8) sColor_178F58(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_8) sColor_178F58(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_8) sColor_178F58(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_8) sColor_178F58(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_8) sColor_178F58(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
-        new (&D_004C5C70) sColor_178F58(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
-        new (&D_004C5C80) sColor_178F58(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
-        new (&D_004C5C90) sColor_178F58(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
-        new (&D_004C5CA0) sColor_178F58(0.8936439752578735f, 0.5263469815254211f, 0.5051450133323669f, 0.8687300086021423f);
+        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_8) sColor_178F58(0.499868f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_8) sColor_178F58(0.129517f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_8) sColor_178F58(0.224269f, 0.940231f, 0.542506f, 0.000403f);
+        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_8) sColor_178F58(0.465208f, 0.321705f, 0.994344f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_8) sColor_178F58(0.177926f, 1.0f, 1.0f, 0.0f);
+        new (&D_004C5C70) sColor_178F58(0.441174f, 0.413886f, 0.321126f, 0.439824f);
+        new (&D_004C5C80) sColor_178F58(0.500997f, 0.248496f, 1.0f, 1.0f);
+        new (&D_004C5C90) sColor_178F58(0.276873f, 0.639562f, 0.134239f, 0.0f);
+        new (&D_004C5CA0) sColor_178F58(0.893644f, 0.526347f, 0.505145f, 0.86873f);
         new (&D_004C5CB0) sColor_178F58(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004C5CC0) sColor_178F58(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004C5CD0) sColor_178F58(1.0f, 0.550000011920929f, 0.5350000262260437f, 0.550000011920929f);
+        new (&D_004C5CD0) sColor_178F58(1.0f, 0.55f, 0.535f, 0.55f);
         new (&D_004C5CE0) sColor_178F58(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004C5CF0) sColor_178F58(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004C5D00) sColor_178F58(1.0f, 0.0f, 0.0f, 0.0f);
@@ -4880,39 +4881,39 @@ extern "C" void func_00178F58(int initialize, int priority)
         new (&D_004C5D30) sColor_178F58(1.0f, 0.5f, 1.0f, 0.5f);
         new (&D_004C5D40) sColor_178F58(1.0f, 0.5f, 1.0f, 0.5f);
         new (&D_004C5D50) sColor_178F58(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004C5D60) sColor_178F58(1.0f, 0.7828119993209839f, 0.06171900033950806f, 0.03984399884939194f);
-        new (&D_004C5D70) sColor_178F58(1.0f, 1.0f, 0.7988259792327881f, 0.0f);
-        new (&D_004C5D80) sColor_178F58(0.9886710047721863f, 0.9230499863624573f, 0.34311699867248535f, 0.0f);
+        new (&D_004C5D60) sColor_178F58(1.0f, 0.782812f, 0.061719f, 0.039844f);
+        new (&D_004C5D70) sColor_178F58(1.0f, 1.0f, 0.798826f, 0.0f);
+        new (&D_004C5D80) sColor_178F58(0.988671f, 0.92305f, 0.343117f, 0.0f);
         new (&D_004C5D90) sColor_178F58(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C5DA0) sColor_178F58(1.0f, 1.0f, 0.7976430058479309f, 0.0f);
-        new (&D_004C5DB0) sColor_178F58(1.0f, 0.9222670197486877f, 0.34179699420928955f, 0.0f);
-        new (&D_004C5DC0) sColor_178F58(1.0f, 0.7847639918327332f, 0.06054700165987015f, 0.04062499850988388f);
-        new (&D_004C5DD0) sColor_178F58(1.0f, 0.800000011920929f, 0.44999998807907104f, 1.0f);
-        new (&D_004C5DE0) sColor_178F58(1.0f, 0.3281260132789612f, 1.0f, 0.3539060056209564f);
+        new (&D_004C5DA0) sColor_178F58(1.0f, 1.0f, 0.797643f, 0.0f);
+        new (&D_004C5DB0) sColor_178F58(1.0f, 0.922267f, 0.341797f, 0.0f);
+        new (&D_004C5DC0) sColor_178F58(1.0f, 0.784764f, 0.060547f, 0.040625f);
+        new (&D_004C5DD0) sColor_178F58(1.0f, 0.8f, 0.45f, 1.0f);
+        new (&D_004C5DE0) sColor_178F58(1.0f, 0.328126f, 1.0f, 0.353906f);
         new (&D_004C5DF0) sColor_178F58(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004C5E00) sColor_178F58(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C5E10) sColor_178F58(1.0f, 0.8613290190696716f, 0.38124799728393555f, 0.0f);
+        new (&D_004C5E10) sColor_178F58(1.0f, 0.861329f, 0.381248f, 0.0f);
         new (&D_004C5E20) sColor_178F58(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C5E30) sColor_178F58(1.0f, 0.3244380056858063f, 1.0f, 0.0f);
+        new (&D_004C5E30) sColor_178F58(1.0f, 0.324438f, 1.0f, 0.0f);
         new (&D_004C5E40) sColor_178F58(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004C5E50) sColor_178F58(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004C5E60) sColor_178F58(0.7007060050964355f, 0.0f, 0.0f, 0.0f);
-        new (&D_004C5E70) sColor_178F58(1.0f, 0.7828530073165894f, 0.06140600144863129f, 0.04146299883723259f);
-        new (&D_004C5E80) sColor_178F58(1.0f, 0.32487601041793823f, 1.0f, 0.35280099511146545f);
-        new (&D_004C5E90) sColor_178F58(1.0f, 1.0f, 0.7977359890937805f, 0.0f);
-        new (&D_004C5EA0) sColor_178F58(1.0f, 0.4937489926815033f, 1.0f, 0.49179700016975403f);
+        new (&D_004C5E60) sColor_178F58(0.700706f, 0.0f, 0.0f, 0.0f);
+        new (&D_004C5E70) sColor_178F58(1.0f, 0.782853f, 0.061406f, 0.041463f);
+        new (&D_004C5E80) sColor_178F58(1.0f, 0.324876f, 1.0f, 0.352801f);
+        new (&D_004C5E90) sColor_178F58(1.0f, 1.0f, 0.797736f, 0.0f);
+        new (&D_004C5EA0) sColor_178F58(1.0f, 0.493749f, 1.0f, 0.491797f);
         new (&D_004C5EB0) sColor_178F58(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C5EC0) sColor_178F58(1.0f, 0.800000011920929f, 1.0f, 0.800000011920929f);
+        new (&D_004C5EC0) sColor_178F58(1.0f, 0.8f, 1.0f, 0.8f);
         new (&D_004C5ED0) sColor_178F58(1.0f, 1.0f, 0.0f, 0.0f);
         new (&D_004C5EE0) sColor_178F58(1.0f, 1.0f, 0.0f, 0.0f);
         new (&D_004C5EF0) sColor_178F58(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004C5F00) sColor_178F58(1.0f, 0.3273420035839081f, 1.0f, 0.35390499234199524f);
-        new (&D_004C5F10) sColor_178F58(1.0f, 1.0f, 0.061000000685453415f, 0.039000000804662704f);
-        new (&D_004C5F20) sColor_178F58(1.0f, 1.0f, 0.7999979853630066f, 0.0f);
-        new (&D_004C5F30) sColor_178F58(1.0f, 0.9589840173721313f, 0.6143789887428284f, 0.0f);
-        new (&D_004C5F40) sColor_178F58(1.0f, 0.9285150170326233f, 0.3399839997291565f, 0.0f);
-        new (&D_004C5F50) sColor_178F58(1.0f, 0.8738250136375427f, 0.24931700527668f, 0.017578000202775f);
-        new (&D_004C5F60) sColor_178F58(1.0f, 0.7843739986419678f, 0.06132800132036209f, 0.03945299983024597f);
+        new (&D_004C5F00) sColor_178F58(1.0f, 0.327342f, 1.0f, 0.353905f);
+        new (&D_004C5F10) sColor_178F58(1.0f, 1.0f, 0.061f, 0.039f);
+        new (&D_004C5F20) sColor_178F58(1.0f, 1.0f, 0.799998f, 0.0f);
+        new (&D_004C5F30) sColor_178F58(1.0f, 0.958984f, 0.614379f, 0.0f);
+        new (&D_004C5F40) sColor_178F58(1.0f, 0.928515f, 0.339984f, 0.0f);
+        new (&D_004C5F50) sColor_178F58(1.0f, 0.873825f, 0.249317f, 0.017578f);
+        new (&D_004C5F60) sColor_178F58(1.0f, 0.784374f, 0.061328f, 0.039453f);
         new (&D_004C5F70) sColor_178F58(1.0f, 0.0f, 1.0f, 0.0f);
         new (&D_004C5F80) sColor_178F58(1.0f, 1.0f, 0.0f, 0.0f);
     }
@@ -5047,18 +5048,18 @@ extern "C" void func_00179798(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (&cfm_sav_Render_Halo_SUN_kSunColour_9) sColor_179798(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_9) sColor_179798(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_9) sColor_179798(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_9) sColor_179798(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_9) sColor_179798(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_9) sColor_179798(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
-        new (&D_004C5FF0) sColor_179798(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
-        new (&D_004C6000) sColor_179798(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
-        new (&D_004C6010) sColor_179798(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
-        new (&D_004C6020) sColor_179798(0.8936439752578735f, 0.5263469815254211f, 0.5051450133323669f, 0.8687300086021423f);
+        new (&cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_9) sColor_179798(0.499868f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_9) sColor_179798(0.129517f, 1.0f, 1.0f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_9) sColor_179798(0.224269f, 0.940231f, 0.542506f, 0.000403f);
+        new (&cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_9) sColor_179798(0.465208f, 0.321705f, 0.994344f, 0.0f);
+        new (&cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_9) sColor_179798(0.177926f, 1.0f, 1.0f, 0.0f);
+        new (&D_004C5FF0) sColor_179798(0.441174f, 0.413886f, 0.321126f, 0.439824f);
+        new (&D_004C6000) sColor_179798(0.500997f, 0.248496f, 1.0f, 1.0f);
+        new (&D_004C6010) sColor_179798(0.276873f, 0.639562f, 0.134239f, 0.0f);
+        new (&D_004C6020) sColor_179798(0.893644f, 0.526347f, 0.505145f, 0.86873f);
         new (&D_004C6030) sColor_179798(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004C6040) sColor_179798(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004C6050) sColor_179798(1.0f, 0.550000011920929f, 0.5350000262260437f, 0.550000011920929f);
+        new (&D_004C6050) sColor_179798(1.0f, 0.55f, 0.535f, 0.55f);
         new (&D_004C6060) sColor_179798(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004C6070) sColor_179798(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004C6080) sColor_179798(1.0f, 0.0f, 0.0f, 0.0f);
@@ -5067,39 +5068,39 @@ extern "C" void func_00179798(int initialize, int priority)
         new (&D_004C60B0) sColor_179798(1.0f, 0.5f, 1.0f, 0.5f);
         new (&D_004C60C0) sColor_179798(1.0f, 0.5f, 1.0f, 0.5f);
         new (&D_004C60D0) sColor_179798(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004C60E0) sColor_179798(1.0f, 0.7828119993209839f, 0.06171900033950806f, 0.03984399884939194f);
-        new (&D_004C60F0) sColor_179798(1.0f, 1.0f, 0.7988259792327881f, 0.0f);
-        new (&D_004C6100) sColor_179798(0.9886710047721863f, 0.9230499863624573f, 0.34311699867248535f, 0.0f);
+        new (&D_004C60E0) sColor_179798(1.0f, 0.782812f, 0.061719f, 0.039844f);
+        new (&D_004C60F0) sColor_179798(1.0f, 1.0f, 0.798826f, 0.0f);
+        new (&D_004C6100) sColor_179798(0.988671f, 0.92305f, 0.343117f, 0.0f);
         new (&D_004C6110) sColor_179798(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C6120) sColor_179798(1.0f, 1.0f, 0.7976430058479309f, 0.0f);
-        new (&D_004C6130) sColor_179798(1.0f, 0.9222670197486877f, 0.34179699420928955f, 0.0f);
-        new (&D_004C6140) sColor_179798(1.0f, 0.7847639918327332f, 0.06054700165987015f, 0.04062499850988388f);
-        new (&D_004C6150) sColor_179798(1.0f, 0.800000011920929f, 0.44999998807907104f, 1.0f);
-        new (&D_004C6160) sColor_179798(1.0f, 0.3281260132789612f, 1.0f, 0.3539060056209564f);
+        new (&D_004C6120) sColor_179798(1.0f, 1.0f, 0.797643f, 0.0f);
+        new (&D_004C6130) sColor_179798(1.0f, 0.922267f, 0.341797f, 0.0f);
+        new (&D_004C6140) sColor_179798(1.0f, 0.784764f, 0.060547f, 0.040625f);
+        new (&D_004C6150) sColor_179798(1.0f, 0.8f, 0.45f, 1.0f);
+        new (&D_004C6160) sColor_179798(1.0f, 0.328126f, 1.0f, 0.353906f);
         new (&D_004C6170) sColor_179798(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004C6180) sColor_179798(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C6190) sColor_179798(1.0f, 0.8613290190696716f, 0.38124799728393555f, 0.0f);
+        new (&D_004C6190) sColor_179798(1.0f, 0.861329f, 0.381248f, 0.0f);
         new (&D_004C61A0) sColor_179798(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C61B0) sColor_179798(1.0f, 0.3244380056858063f, 1.0f, 0.0f);
+        new (&D_004C61B0) sColor_179798(1.0f, 0.324438f, 1.0f, 0.0f);
         new (&D_004C61C0) sColor_179798(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004C61D0) sColor_179798(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004C61E0) sColor_179798(0.7007060050964355f, 0.0f, 0.0f, 0.0f);
-        new (&D_004C61F0) sColor_179798(1.0f, 0.7828530073165894f, 0.06140600144863129f, 0.04146299883723259f);
-        new (&D_004C6200) sColor_179798(1.0f, 0.32487601041793823f, 1.0f, 0.35280099511146545f);
-        new (&D_004C6210) sColor_179798(1.0f, 1.0f, 0.7977359890937805f, 0.0f);
-        new (&D_004C6220) sColor_179798(1.0f, 0.4937489926815033f, 1.0f, 0.49179700016975403f);
+        new (&D_004C61E0) sColor_179798(0.700706f, 0.0f, 0.0f, 0.0f);
+        new (&D_004C61F0) sColor_179798(1.0f, 0.782853f, 0.061406f, 0.041463f);
+        new (&D_004C6200) sColor_179798(1.0f, 0.324876f, 1.0f, 0.352801f);
+        new (&D_004C6210) sColor_179798(1.0f, 1.0f, 0.797736f, 0.0f);
+        new (&D_004C6220) sColor_179798(1.0f, 0.493749f, 1.0f, 0.491797f);
         new (&D_004C6230) sColor_179798(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004C6240) sColor_179798(1.0f, 0.800000011920929f, 1.0f, 0.800000011920929f);
+        new (&D_004C6240) sColor_179798(1.0f, 0.8f, 1.0f, 0.8f);
         new (&D_004C6250) sColor_179798(1.0f, 1.0f, 0.0f, 0.0f);
         new (&D_004C6260) sColor_179798(1.0f, 1.0f, 0.0f, 0.0f);
         new (&D_004C6270) sColor_179798(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004C6280) sColor_179798(1.0f, 0.3273420035839081f, 1.0f, 0.35390499234199524f);
-        new (&D_004C6290) sColor_179798(1.0f, 1.0f, 0.061000000685453415f, 0.039000000804662704f);
-        new (&D_004C62A0) sColor_179798(1.0f, 1.0f, 0.7999979853630066f, 0.0f);
-        new (&D_004C62B0) sColor_179798(1.0f, 0.9589840173721313f, 0.6143789887428284f, 0.0f);
-        new (&D_004C62C0) sColor_179798(1.0f, 0.9285150170326233f, 0.3399839997291565f, 0.0f);
-        new (&D_004C62D0) sColor_179798(1.0f, 0.8738250136375427f, 0.24931700527668f, 0.017578000202775f);
-        new (&D_004C62E0) sColor_179798(1.0f, 0.7843739986419678f, 0.06132800132036209f, 0.03945299983024597f);
+        new (&D_004C6280) sColor_179798(1.0f, 0.327342f, 1.0f, 0.353905f);
+        new (&D_004C6290) sColor_179798(1.0f, 1.0f, 0.061f, 0.039f);
+        new (&D_004C62A0) sColor_179798(1.0f, 1.0f, 0.799998f, 0.0f);
+        new (&D_004C62B0) sColor_179798(1.0f, 0.958984f, 0.614379f, 0.0f);
+        new (&D_004C62C0) sColor_179798(1.0f, 0.928515f, 0.339984f, 0.0f);
+        new (&D_004C62D0) sColor_179798(1.0f, 0.873825f, 0.249317f, 0.017578f);
+        new (&D_004C62E0) sColor_179798(1.0f, 0.784374f, 0.061328f, 0.039453f);
         new (&D_004C62F0) sColor_179798(1.0f, 0.0f, 1.0f, 0.0f);
         new (&D_004C6300) sColor_179798(1.0f, 1.0f, 0.0f, 0.0f);
         new (&D_004A4DF8) tWorldPainterRegionType(0xFF, 0xFFFFFF);

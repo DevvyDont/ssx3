@@ -62,7 +62,7 @@ void cOVState_MAP::onCreateScreen()
     mScreenExiting = 0;
     mSessionPopupActive = 0;
     mIndicatorSize = 1.0f;
-    mIndicatorSizeDiff = 0.1599999964237213f;
+    mIndicatorSizeDiff = 0.16f;
     cUIThing* mapPic = (cUIThing*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_MapPic));
     mpMap = (cUIIcon*)mapPic;
     if (mapPic != 0) {
@@ -642,7 +642,7 @@ void cOVState_MAP::onUpdate()
     }
     if (mMapTextureSet != 0) {
         if (mMapPicAlpha < 1.0f) {
-            mMapPicAlpha += 0.10000000149011612f;
+            mMapPicAlpha += 0.1f;
         }
         cUIIcon* feObj = mpMap;
         tARGB colour = feObj->mColour;
@@ -666,10 +666,10 @@ void cOVState_MAP::onUpdate()
     }
     if (0.0f < mIndicatorSizeDiff) {
         if (21.5f < mIndicatorSize) {
-            mIndicatorSizeDiff = -0.1599999964237213f;
+            mIndicatorSizeDiff = -0.16f;
         }
     } else if (mIndicatorSize < 18.0f) {
-        mIndicatorSizeDiff = 0.1599999964237213f;
+        mIndicatorSizeDiff = 0.16f;
     }
     mIndicatorSize += mIndicatorSizeDiff;
     int i;

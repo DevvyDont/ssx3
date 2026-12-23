@@ -339,7 +339,7 @@ bool cRiderAnim::updatePosNegSlider(void* x, cAnimSequence* anim, int posAnim, i
         cAnimSequence_setSubAnim(anim, 0, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + posAnim));
         cAnimSequence_setSubAnimTime(anim, 0, weight * anim->SubAnims[0].TotalTime);
     }
-    if (cAnimSequence_updateWeight(anim, dt * 0.01666666753590107f) != 0) {
+    if (cAnimSequence_updateWeight(anim, dt * (1.0f / 60.0f)) != 0) {
         cAnimSequencer_expire(x, anim);
         return true;
     }
@@ -389,7 +389,7 @@ bool cRiderAnim::update3Cycle(void* x, cAnimSequence* anim, int negAnim, int cen
     cAnimSequence_setSubAnimWeight(anim, 0, 1.0f - w);
     cAnimSequence_setSubAnimWeight(anim, 1, w);
     cAnimSequence_setSubAnimType(anim, 0, 1);
-    float stepTime = dt * 0.01666666753590107f;
+    float stepTime = dt * (1.0f / 60.0f);
     cAnimSequence_updateSubAnim(anim, 0, stepTime);
     cAnimSequence_setSubAnimTime(anim, 1,
                                  anim->SubAnims[0].Time / anim->SubAnims[0].TotalTime * anim->SubAnims[1].TotalTime);
@@ -465,7 +465,7 @@ bool cRiderAnim::update5Cycle(void* x, cAnimSequence* anim, int negEndAnim, int 
     cAnimSequence_setSubAnimWeight(anim, 0, w);
     cAnimSequence_setSubAnimWeight(anim, 1, 1.0f - w);
     cAnimSequence_setSubAnimType(anim, 0, 1);
-    float stepTime = dt * 0.01666666753590107f;
+    float stepTime = dt * (1.0f / 60.0f);
     cAnimSequence_updateSubAnim(anim, 0, stepTime);
     cAnimSequence_setSubAnimTime(anim, 1,
                                  anim->SubAnims[0].Time / anim->SubAnims[0].TotalTime * anim->SubAnims[1].TotalTime);
@@ -506,16 +506,16 @@ bool cRiderAnim::updateIntoCycle(void* x, cAnimSequence* anim, int intoAnim, flo
 {
     if (anim->SubAnims[0].AnimID == *(cGameAnimMap_TheGameAnimMap->GameAnimMap + intoAnim)) {
         cAnimSequence_setSubAnimType(anim, 0, 0);
-        cAnimSequence_updateSubAnim(anim, 0, dt * 0.01666666753590107f);
+        cAnimSequence_updateSubAnim(anim, 0, dt * (1.0f / 60.0f));
         if (anim->SubAnims[0].Time >= anim->SubAnims[0].TotalTime) {
             cAnimSequence_setSubAnim(anim, 0, *(cGameAnimMap_TheGameAnimMap->GameAnimMap + cycleAnim));
             cAnimSequence_setSubAnimType(anim, 0, 1);
             cAnimSequence_setSubAnimTime(anim, 0, 0.0f);
         }
     } else {
-        cAnimSequence_updateSubAnim(anim, 0, dt * 0.01666666753590107f);
+        cAnimSequence_updateSubAnim(anim, 0, dt * (1.0f / 60.0f));
     }
-    if (cAnimSequence_updateWeight(anim, dt * 0.01666666753590107f)) {
+    if (cAnimSequence_updateWeight(anim, dt * (1.0f / 60.0f))) {
         cAnimSequencer_expire(x, anim);
         return true;
     }
@@ -737,7 +737,7 @@ bool cRiderAnim::onUpdateASYNC_PREWIND(void* x, cAnimSequence* anim, float dt)
     float absSlew16 = AbsF(rider->mSlewed[16].cur);
     float framePercent = (absSlew16 < absSlew15) ? absSlew15 : absSlew16;
     cAnimSequence_setSubAnimTime(anim, 0, framePercent * anim->SubAnims[0].TotalTime);
-    if (cAnimSequence_updateWeight(anim, dt * 0.01666666753590107f) != 0) {
+    if (cAnimSequence_updateWeight(anim, dt * (1.0f / 60.0f)) != 0) {
         cAnimSequencer_expire(x, anim);
         return true;
     }
@@ -791,7 +791,7 @@ bool cRiderAnim::onUpdateASYNC_AIR_ADJ(void* x, cAnimSequence* anim, float dt)
     cAnimSequence_setSubAnimWeight(anim, 0, 1.0f - w);
     cAnimSequence_setSubAnimWeight(anim, 1, w);
     cAnimSequence_setSubAnimTime(anim, 0, framePercent * anim->SubAnims[0].TotalTime);
-    float stepTime = dt * 0.01666666753590107f;
+    float stepTime = dt * (1.0f / 60.0f);
     cAnimSequence_updateSubAnim(anim, 1, stepTime);
     if (cAnimSequence_updateWeight(anim, stepTime)) {
         cAnimSequencer_expire(x, anim);
@@ -838,7 +838,7 @@ bool cRiderAnim::onUpdateASYNC_GATEROCK(void* x, cAnimSequence* anim, float dt)
 {
     cAnimSequence_setSubAnimTime(anim, 0,
             anim->SubAnims[0].TotalTime * Rider->mRiderHandler->GateAnticipate);
-    if (cAnimSequence_updateWeight(anim, dt * 0.01666666753590107f) != 0) {
+    if (cAnimSequence_updateWeight(anim, dt * (1.0f / 60.0f)) != 0) {
         cAnimSequencer_expire(x, anim);
         return true;
     }
@@ -939,7 +939,7 @@ bool cRiderAnim::onUpdateASYNC_BP_INTO(void* x, cAnimSequence* anim, float dt)
         framePercent = Rider->mSlewed[10].cur;
     }
     cAnimSequence_setSubAnimTime(anim, 0, framePercent * anim->SubAnims[0].TotalTime);
-    if (cAnimSequence_updateWeight(anim, dt * 0.01666666753590107f) != 0) {
+    if (cAnimSequence_updateWeight(anim, dt * (1.0f / 60.0f)) != 0) {
         cAnimSequencer_expire(x, anim);
         return true;
     }
@@ -978,7 +978,7 @@ bool cRiderAnim::onUpdateASYNC_BP_PIVOT(void* x, cAnimSequence* anim, float dt)
         framePercent = AbsF(Rider->mSlewed[12].cur);
     }
     cAnimSequence_setSubAnimTime(anim, 0, clamp_47F0(framePercent, 0.0f, 1.0f) * anim->SubAnims[0].TotalTime);
-    if (cAnimSequence_updateWeight(anim, dt * 0.01666666753590107f) != 0) {
+    if (cAnimSequence_updateWeight(anim, dt * (1.0f / 60.0f)) != 0) {
         cAnimSequencer_expire(x, anim);
         return true;
     }
@@ -1004,7 +1004,7 @@ extern "C" int cAnimSequence_updateSubAnim_48C0(void*, int, float) __asm__("cAni
  */
 bool cRiderAnim::onUpdateFWD(void* x, void* anim, float dt)
 {
-    float stepTime = dt * 0.01666666753590107f;
+    float stepTime = dt * (1.0f / 60.0f);
     int done;
     if (cAnimSequence_updateSubAnim_48C0(anim, 0, stepTime) != 0) {
         done = 1;
@@ -1036,7 +1036,7 @@ extern "C" int cAnimSequence_updateSubAnim_4940(void*, int, float) __asm__("cAni
  */
 bool cRiderAnim::onUpdateHOLD_LAST(void* x, void* anim, float dt)
 {
-    float stepTime = dt * 0.01666666753590107f;
+    float stepTime = dt * (1.0f / 60.0f);
     int done;
     if (cAnimSequence_updateSubAnim_4940(anim, 0, stepTime) != 0) {
         done = 1;
@@ -1068,7 +1068,7 @@ extern "C" int cAnimSequence_updateSubAnim_49C0(void*, int, float) __asm__("cAni
  */
 bool cRiderAnim::onUpdateCYCLE(void* x, void* anim, float dt)
 {
-    float stepTime = dt * 0.01666666753590107f;
+    float stepTime = dt * (1.0f / 60.0f);
     int done;
     if (cAnimSequence_updateSubAnim_49C0(anim, 0, stepTime) != 0) {
         done = 1;

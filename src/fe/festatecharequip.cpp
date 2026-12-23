@@ -48,7 +48,7 @@ extern "C" void* cFE_cFE(cFE* self)
     __15cFERiderManager(&self->mRiderManager);
     __18cFEBoltFileManager(self->mBoltFileManager);
     self->mpUI = new (str_UIEngine, 0, 0) cUIEngine;
-    self->mCamera.init(0.7853981852531433f, 5.0f, 5000.0f, 0);
+    self->mCamera.init(0.7853982f, 5.0f, 5000.0f, 0);
     self->mFXLoader = (cFXLoader*)(new (str_FXLoader_FE, 0, 0) cFEObjK1956F8_1(1));
     return ((void*)self);
 }
@@ -64,7 +64,7 @@ cFE::cFE()
 {
     new (mBoltFileManager) cFEBoltFileManager;
     mpUI = new (str_UIEngine, 0, 0) cUIEngine;
-    mCamera.init(0.7853981852531433f, 5.0f, 5000.0f, 0);
+    mCamera.init(0.7853982f, 5.0f, 5000.0f, 0);
     mFXLoader = (cFXLoader*)(new (str_FXLoader_FE, 0, 0) cFEObjK1956F8_1(1));
 }
 #endif /* RETAIL_VTABLES */

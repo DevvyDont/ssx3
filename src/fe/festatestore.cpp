@@ -17,6 +17,7 @@
 #include "ui/uitext.h"
 #include "fe/festateubertrick.h"
 #include "main/ssxapp.h"
+#include "units.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
@@ -212,7 +213,7 @@ void cFEStateUberTrick::onCreateScreen()
     lookAt.z = z;
     lookAt.w = w;
     cSimpleCamera_setupCamWithPosAndTarget(&realFe->mCamera, &camPos, &lookAt);
-    realFe->mCamera.View = 0.4363323450088501f;
+    realFe->mCamera.View = deg2rad(25.0f);
     {
         cUIEngine* uiEngine = mpEngine;
         int iconHash = GetHashValue32(str_empty_box);
@@ -411,7 +412,7 @@ void cFEStateUberTrick::onUpdate()
                 xf.Q = QuatMul_184C60(xf.Q, AxisAngle_184C60(t4vect_XAxis, 0.0f));
             }
             xf.Q = QuatMul_184C60(xf.Q, AxisAngle_184C60(t4vect_YAxis, 0.0f));
-            xf.Q = QuatMul_184C60(xf.Q, AxisAngle_184C60(t4vect_ZAxis, 1.082104206085205f));
+            xf.Q = QuatMul_184C60(xf.Q, AxisAngle_184C60(t4vect_ZAxis, deg2rad(62.0f)));
             cFERider_setPose(rider, &xf);
             cFERiderManager_setHumanVisible(&SSXApp->RealFE->mRiderManager, mUserNum, 1);
         }

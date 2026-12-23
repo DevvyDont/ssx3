@@ -42,6 +42,7 @@
 #include "bx/math3d.h"
 #include "replay/frameptr.h"
 #include "be/beintnewrace.h"
+#include "units.h"
 
 unsigned int AIrand();
 
@@ -334,7 +335,7 @@ void cComputer::getPrewindCmd(tPrewindCmd* cmd)
     int n = trk->getEventsInRange(rider->PrevPathParam, rider->PathParam + 50.0f, buf, 12);
     const int kNoJumpEvent = -1; // sel: no jump event in range
     int sel = kNoJumpEvent;
-    if (Vec4Length(mVelocity) < mDesiredSpeed - 138.88890075683594f)
+    if (Vec4Length(mVelocity) < mDesiredSpeed - 138.8889f)
         cmd->BoostHeld = 1;
     if (mToPipe) {
         t4Vector jumpSpan = Vec4SubNoClobber(mEndJumpPos, mStartJumpPos);
@@ -460,7 +461,7 @@ void cComputer::getRailslideCmd(tRailslideCmd* cmd)
     }
     int speedMarkerFound = checkForSpeedZone((float*)(&mDesiredSpeed), &ok);
     float len = Vec4Length(mVelocity);
-    if (speedMarkerFound && ok && len < mDesiredSpeed - 138.88890075683594f)
+    if (speedMarkerFound && ok && len < mDesiredSpeed - 138.8889f)
         *(unsigned int*)cmd |= 0x10000;
 }
 #endif
@@ -584,7 +585,7 @@ int cComputer::getSpinCmd(tSpinCmd* cmd)
                 if (stop) {
                     mIsTweak = 0;
                     mGrabID = cComputerState::kNoGrab;
-                } else if (gap <= mHoldToLandTime + 0.30000001192092896f ||
+                } else if (gap <= mHoldToLandTime + 0.3f ||
                            (mGrabStartTime - gap > 2.0f && mIsUber == 0)) {
                     mIsTweak = 0;
                     mGrabID = cComputerState::kNoGrab;
@@ -723,7 +724,7 @@ void cComputer::getGateCmd(tGateCmd* cmd)
     if (AITick() % 20 == 0) {
         unsigned int randVal = AIrand();
         float* ctlSpeed = (float*)(&mDesiredSpeed);
-        *ctlSpeed = (float)randVal * 0.009999999776482582f;
+        *ctlSpeed = (float)randVal * 0.01f;
         if ((AIrand() & 1) == 0)
             mDesiredSpeed = -mDesiredSpeed;
     }
@@ -763,7 +764,7 @@ bool cComputer::checkForJumpEvent(float* approachSpeed, int* below, int* toPipe,
     for (int i = 0; i < n; i++) {
         if (buf[i].Type == PE_Jump) {
             int fl = buf[i].Arg;
-            *approachSpeed = (float)(fl >> 4) * 27.777780532836914f;
+            *approachSpeed = (float)(fl >> 4) * 27.77778f;
             *toPipe = (fl >> 3) & 1;
             *toRail = (fl >> 2) & 1;
             *isSpin = (fl >> 1) & 1;
@@ -800,7 +801,7 @@ bool cComputer::checkForSpeedZone(float* out, int* ok)
     int n = track->getEventsInRange(rider->PrevPathParam, rider->PathParam + 600.0f, buf, 12);
     for (int i = 0; i < n; i++) {
         if (buf[i].Type == PE_SpeedZone) {
-            *out = (float)buf[i].Arg * 27.777780532836914f;
+            *out = (float)buf[i].Arg * 27.77778f;
             *ok = buf[i].ParamStart <= PathParam;
             return true;
         }
@@ -884,15 +885,15 @@ static inline float Atan2_BD10(float y, float x)
         if (y == 0.0f)
             return y;
         if (y >= 0.0f)
-            return 1.5707963705062866f;
-        return -1.5707963705062866f;
+            return 1.5707964f;
+        return -1.5707964f;
     }
     float r = func_0031C228(y / x);
     if (x < 0.0f) {
         if (y > 0.0f)
-            r += 3.1415927410125732f;
+            r += 3.1415927f;
         else
-            r -= 3.1415927410125732f;
+            r -= 3.1415927f;
     }
     return r;
 }
@@ -924,7 +925,7 @@ bool cComputer::checkForTargets(int* isAttack)
     }
     if (mTargetID < 0 && static_cast<cRider*>(this)->PathDistXY < kAIMaxPathWanderDist * 0.9f
         && AITick() % 12 == 0) {
-        float bestScore = 10000000000.0f;
+        float bestScore = 1.0e10f;
         float aScore;
         int shouldAttack;
         int i;
@@ -938,7 +939,7 @@ bool cComputer::checkForTargets(int* isAttack)
             float del = static_cast<cRider*>(this)->mRelations[i].mAngle -
                         Atan2_BD10(Fwd_BD10(static_cast<cRider*>(this)).y,
                                    Fwd_BD10(static_cast<cRider*>(this)).x);
-            float cosDelta = fCos(del - Floor_BD10(del * 0.15915493667125702f + 0.5f) * 6.2831854820251465f);
+            float cosDelta = fCos(del - Floor_BD10(del * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f);
             if (shouldAttack)
                 aScore *= AbsF(cosDelta) + 1.0f;
             else
@@ -1019,7 +1020,7 @@ void cComputer::setupCrouch(void* cmd)
     tCruiseCmd* crouchCmd = (tCruiseCmd*)cmd;
     float len = Vec4Length(mVelocity);
     float pressAmount = 0.97f;
-    if (len < 833.3334350585938f)
+    if (len < 833.33344f)
         pressAmount = 1.0f;
     if (mRiderDifficulty < 20.0f)
         pressAmount = 0.0f;
@@ -1041,7 +1042,7 @@ void cComputer::setupRecklessCrouch(void* cmd)
     tCruiseCmd* crouchCmd = (tCruiseCmd*)cmd;
     float len = Vec4Length(*(&mVelocity));
     float pressAmount = 0.97f;
-    if (len < 833.3334350585938f)
+    if (len < 833.33344f)
         pressAmount = 1.0f;
     crouchCmd->CruiseCrouch = (int)(pressAmount * 31.0f);
     crouchCmd->BoostPressed = 1;
@@ -1193,35 +1194,35 @@ void cComputer::setIndividualRiderDifficulty(int level, int mode)
     switch (level) {
     case 1:
         mRiderDifficulty = 100.0f;
-        mTrickDifficulty = 86.9153976f;
-        mRubberBandBehind = -49670.1406f;
+        mTrickDifficulty = 86.9154f;
+        mRubberBandBehind = -49670.14f;
         mRubberBandAhead = 47500.0f;
         mGlueStrengthLevel = 0;
         break;
     case 2:
-        mRiderDifficulty = 80.3891449f;
-        mTrickDifficulty = 79.5998383f;
+        mRiderDifficulty = 80.389145f;
+        mTrickDifficulty = 79.59984f;
         mRubberBandBehind = -70000.0f;
         mRubberBandAhead = 45000.0f;
         mGlueStrengthLevel = 1;
         break;
     case 3:
         mRiderDifficulty = 51.007576f;
-        mTrickDifficulty = 68.9012375f;
-        mRubberBandBehind = -81571.1797f;
+        mTrickDifficulty = 68.90124f;
+        mRubberBandBehind = -81571.18f;
         mRubberBandAhead = 40000.0f;
         mGlueStrengthLevel = 1;
         break;
     case 4:
-        mRiderDifficulty = 46.6018982f;
-        mTrickDifficulty = 56.8430748f;
-        mRubberBandBehind = -80321.1797f;
+        mRiderDifficulty = 46.6019f;
+        mTrickDifficulty = 56.843075f;
+        mRubberBandBehind = -80321.18f;
         mRubberBandAhead = 37500.0f;
         mGlueStrengthLevel = 1;
         break;
     case 5:
         mRiderDifficulty = 14.000701f;
-        mTrickDifficulty = 42.4410439f;
+        mTrickDifficulty = 42.441044f;
         mRubberBandBehind = -92500.0f;
         mRubberBandAhead = 32500.0f;
         mGlueStrengthLevel = 1;
@@ -1231,27 +1232,27 @@ void cComputer::setIndividualRiderDifficulty(int level, int mode)
         switch (level) {
         case 1:
             mRiderDifficulty = 100.0f;
-            mTrickDifficulty = 83.8930817f;
+            mTrickDifficulty = 83.89308f;
             mRubberBandAhead = 45000.0f;
             break;
         case 2:
-            mRiderDifficulty = 55.8049736f;
-            mTrickDifficulty = 64.6436768f;
+            mRiderDifficulty = 55.804974f;
+            mTrickDifficulty = 64.64368f;
             mRubberBandAhead = 42500.0f;
             break;
         case 3:
-            mRiderDifficulty = 40.2501869f;
-            mTrickDifficulty = 60.0044975f;
+            mRiderDifficulty = 40.250187f;
+            mTrickDifficulty = 60.004498f;
             mRubberBandAhead = 37500.0f;
             break;
         case 4:
-            mRiderDifficulty = 15.5423021f;
-            mTrickDifficulty = 52.0049553f;
+            mRiderDifficulty = 15.542302f;
+            mTrickDifficulty = 52.004955f;
             mRubberBandAhead = 32500.0f;
             break;
         case 5:
-            mRiderDifficulty = 7.95483208f;
-            mTrickDifficulty = 35.0202637f;
+            mRiderDifficulty = 7.954832f;
+            mTrickDifficulty = 35.020264f;
             mRubberBandAhead = 30000.0f;
             break;
         }
@@ -1263,23 +1264,23 @@ void cComputer::setIndividualRiderDifficulty(int level, int mode)
             mRubberBandAhead = 50000.0f;
             break;
         case 2:
-            mRiderDifficulty = 84.9981003f;
-            mTrickDifficulty = 82.6824875f;
+            mRiderDifficulty = 84.9981f;
+            mTrickDifficulty = 82.68249f;
             mRubberBandAhead = 47500.0f;
             break;
         case 3:
-            mRiderDifficulty = 74.9987259f;
-            mTrickDifficulty = 70.8223801f;
+            mRiderDifficulty = 74.998726f;
+            mTrickDifficulty = 70.82238f;
             mRubberBandAhead = 40000.0f;
             break;
         case 4:
-            mRiderDifficulty = 54.9958344f;
-            mTrickDifficulty = 59.9440651f;
+            mRiderDifficulty = 54.995834f;
+            mTrickDifficulty = 59.944065f;
             mRubberBandAhead = 37500.0f;
             break;
         case 5:
-            mRiderDifficulty = 29.9814339f;
-            mTrickDifficulty = 46.9987717f;
+            mRiderDifficulty = 29.981434f;
+            mTrickDifficulty = 46.99877f;
             mRubberBandAhead = 32500.0f;
             break;
         }
@@ -1395,7 +1396,7 @@ void cComputer::updateRiderDifficulty()
         mTrickDifficulty += mTrickDifficulty * 0.25f;
     } else if (cBENewRaceInterface_getLocationID(iface) == kLOCATION_CRA3
                || cBENewRaceInterface_getLocationID(iface) == kLOCATION_DRA4) {
-        mTrickDifficulty += mTrickDifficulty * 0.10000000149011612f;
+        mTrickDifficulty += mTrickDifficulty * 0.1f;
     }
     if (mTrickDifficulty > 1.0f) {
         mTrickDifficulty = 1.0f;
@@ -1713,16 +1714,16 @@ static inline float atan2_0010D1A0(float y, float x)
             return y;
         }
         if (y >= 0.0f) {
-            return 1.5707963705062866f;
+            return 1.5707964f;
         }
-        return -1.5707963705062866f;
+        return -1.5707964f;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f) {
         if (y > 0.0f) {
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         } else {
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
         }
     }
     return a;
@@ -1730,7 +1731,7 @@ static inline float atan2_0010D1A0(float y, float x)
 
 static inline float wrap_0010D1A0(float x)
 {
-    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
 }
 
 /**
@@ -1751,7 +1752,7 @@ int cComputer::checkForReset()
                                riderFacing_0010D1A0(this).x);
     float headingDiff = wrap_0010D1A0(this->cGroundMotion::PathHeading - ang);
     if (mTargetID < 0) {
-        if (__builtin_fabsf(headingDiff) > 1.047197699546814f) {
+        if (__builtin_fabsf(headingDiff) > deg2rad(60.0f)) {
             mBadHeadingTime++;
         } else {
             mBadHeadingTime = 0;
@@ -1850,7 +1851,7 @@ float cComputer::scorePath(cAIPath* tgt)
     if (mShouldTakeShortcuts == 0 && solo != 0) {
         return 0.0f;
     }
-    float speed = Vec4Length(*(&this->cGroundMotion::mVelocity)) * 0.035999998450279236f;
+    float speed = Vec4Length(*(&this->cGroundMotion::mVelocity)) * 0.036f;
     if (lvl == cAIPath::PS_SpeedLimit) {
         if ((float)speedLimit_10D410(kind) < speed) {
             return 0.0f;
@@ -1870,14 +1871,14 @@ float cComputer::scorePath(cAIPath* tgt)
     float distOut;
     cPath_intersectPath(tgt, &pos, &out, &distOut, 1);
     float distToPath = distOut;
-    float distScore = 100.0f - distToPath * distToPath * 1.5999999959603883e-05f;
+    float distScore = 100.0f - distToPath * distToPath * 0.000016f;
     if (distScore < 0.0f) {
         distScore = 0.0f;
     }
     if (5000.0f < distToPath) {
         return -1.0f;
     }
-    sc[0] = distScore * 0.22727273404598236f;
+    sc[0] = distScore * 0.22727273f;
     cRider* rider2 = this;
     if (rider2->PissedOff != 0 && ai->Riders[rider2->PissedAIIndex]->AIPath == tgt) {
         return 100.0f;
@@ -1885,7 +1886,7 @@ float cComputer::scorePath(cAIPath* tgt)
     float zero = 0.0f;
     sc[1] = zero;
     float w = 1.0f / total;
-    sc[2] = (float)lvl * (w * 0.3333333432674408f);
+    sc[2] = (float)lvl * (w * (1.0f / 3.0f));
     int n = ai->aiRidersOnPath(tgt);
     n -= ((char*)tgt) == (char*)this->cGroundMotion::AIPath;
     float occupiedScore;
@@ -1963,7 +1964,7 @@ float cComputer::calculateDifficultyScore(int IsEasy, int IsMedium, int IsHard)
         n--;
     if (IsHard)
         n--;
-    return n * 33.29999923706055f;
+    return n * 33.3f;
 }
 #endif
 
@@ -2086,7 +2087,7 @@ int cComputer::checkForBlock()
     }
     if (0.0f < blockTimer)
     {
-        mBlockTimer = blockTimer - 0.01666666753590107f;
+        mBlockTimer = blockTimer - 1.0f / 60.0f;
         return mShouldIBlock;
     }
     if (AITick() % 6 != 0)
@@ -2133,9 +2134,9 @@ static inline float atan2_0010DBF0(float y, float x, float pi)
             return y;
         }
         if (y >= 0.0f) {
-            return 1.5707963705062866f;
+            return 1.5707964f;
         }
-        return -1.5707963705062866f;
+        return -1.5707964f;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f) {
@@ -2150,7 +2151,7 @@ static inline float atan2_0010DBF0(float y, float x, float pi)
 
 static inline float wrap_0010DBF0(float x)
 {
-    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
 }
 
 static inline bool isAggr_0010DBF0(void* agg, int a, int b)
@@ -2180,9 +2181,9 @@ bool cComputer::checkForPunching(int* side)
     int i;
     for (i = 0; i < ai->NumberOfRidersAllocated; i++)
     {
-        float pi = 3.1415927410125732f;
-        float lo = 0.5235988497734070f;
-        float hi = 2.6179940700531006f;
+        float pi = 3.1415927f;
+        float lo = deg2rad(30.0f);
+        float hi = deg2rad(150.0f);
         if (i == id_0010DBF0(((char*)this)))
             continue;
         cRider* rider = this;
@@ -2262,7 +2263,7 @@ float cComputer::setupWarp()
     float k = rider2->mRubberBandBehind;
     if (relDist < k && (rider2->mGlueStrengthLevel == AI_GLUE_SPEEDUP || rider2->mGlueStrengthLevel == AI_GLUE_ALL))
     {
-        warpVal = ((relDist - k) / k + 1.0f) * 1.100000023841858f;
+        warpVal = ((relDist - k) / k + 1.0f) * 1.1f;
     }
     else
     {
@@ -2272,7 +2273,7 @@ float cComputer::setupWarp()
             && (rider3->mGlueStrengthLevel == AI_GLUE_SLOWDOWN || rider3->mGlueStrengthLevel == AI_GLUE_ALL))
         {
             warpVal = 1.0f / ((relDist - rubberAhead) / rubberAhead + 1.0f);
-            warpVal *= 0.9090908765792847f;
+            warpVal *= 0.9090909f;
         }
         else
             warpVal = 1.0f;
@@ -3039,12 +3040,12 @@ void cRider::flagEventWipeout(int anim, int isPunch, int surf, tCollideInfo* evt
     mRiderHandler->recordSprayBurst(evt, &evt->Reflect, surf, evt->Vel);
     cRider_setControlState_EB30(this, CS_Void);
     if (RailslideMode == kRSM_FS) {
-        float ang = 1.5707963705062866f;
+        float ang = 1.5707964f;
         cRider_rotateOrientation(this, GetUp_EB30(this), ang);
         cRiderAnimBase_changeHeadingOffset(mRiderAnim, ang);
         ResetAnimOrientation_EB30((char*)mRiderAnim, 0.0f);
     } else if (RailslideMode == kRSM_BS) {
-        float ang = -1.5707963705062866f;
+        float ang = -1.5707964f;
         cRider_rotateOrientation(this, GetUp_EB30(this), ang);
         cRiderAnimBase_changeHeadingOffset(mRiderAnim, ang);
         ResetAnimOrientation_EB30((char*)mRiderAnim, 0.0f);
@@ -3264,7 +3265,7 @@ void cAI::RefreshGroupAI()
             {
                 Riders[i]->mRelations[j].IsHuman = Riders[j]->isHuman();
             }
-            Riders[i]->mRelations[j].mDistance = 10000000000.0f;
+            Riders[i]->mRelations[j].mDistance = 1.0e10f;
             Riders[i]->mRelations[j].mAngle = 0.0f;
             Riders[i]->mRelations[j].CollideTick = 0;
             Riders[i]->mRelations[j].OverlapTick = 0;
@@ -3296,16 +3297,16 @@ static inline float atan2_0010F560(float y, float x)
             return y;
         }
         if (y >= 0.0f) {
-            return 1.5707963705062866f;
+            return 1.5707964f;
         }
-        return -1.5707963705062866f;
+        return -1.5707964f;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f) {
         if (y > 0.0f) {
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         } else {
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
         }
     }
     return a;
@@ -3313,7 +3314,7 @@ static inline float atan2_0010F560(float y, float x)
 
 static inline float wrap_0010F560(float x)
 {
-    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
 }
 
 /**
@@ -3354,7 +3355,7 @@ void cAI::UpdateGroupAI()
             float ang = atan2_0010F560(dy, dx);
             Riders[i]->mRelations[j].mDistance = dist;
             Riders[j]->mRelations[i].mDistance = dist;
-            Riders[i]->mRelations[j].mAngle = wrap_0010F560(ang + 3.1415927410125732f);
+            Riders[i]->mRelations[j].mAngle = wrap_0010F560(ang + 3.1415927f);
             Riders[j]->mRelations[i].mAngle = ang;
             if (cBEAggressionInterface_getAggression(cBEAggressionInterface_getThis(), i, j) >= 2) {
                 Riders[i]->mRelations[j].mAggressive = 1;
@@ -4557,16 +4558,16 @@ static inline float atan2_001125C0(float y, float x)
             return y;
         }
         if (y >= 0.0f) {
-            return 1.5707963705062866f;
+            return 1.5707964f;
         }
-        return -1.5707963705062866f;
+        return -1.5707964f;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f) {
         if (y > 0.0f) {
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         } else {
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
         }
     }
     return a;
@@ -4645,7 +4646,7 @@ void cRider::checkTrackPathSwitch(int skipCur)
     t4Vector pos;
     float len = Vec4Length(*(&mVelocity));
     void* best = TrackPath;
-    float bestD = 9.999999933815813e+36f;
+    float bestD = 1.0e37f;
     if (len == 0.0f) {
         pos = *(&mPosition);
     } else {
@@ -4712,7 +4713,7 @@ void cRider::checkAIPathSwitch(int keep)
     t4Vector pos;
     float len = Vec4Length(*(&mVelocity));
     cAIPath* best = 0;
-    float bestD = 9.999999933815813e+36f;
+    float bestD = 1.0e37f;
     float bestW = -1.0f;
     if (len == 0.0f) {
         pos = *(&mPosition);
@@ -4794,7 +4795,7 @@ void cRider::switchToResetPath()
     t4Vector pos;
     int n = cPathSys_getNearResetPaths_112D58(gPaths, &mPosition, paths, 6);
     void* best = 0;
-    float bestD = 9.999999933815813e+36f;
+    float bestD = 1.0e37f;
     int i;
     for (i = 0; i < n; i++)
     {

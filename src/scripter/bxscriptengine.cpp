@@ -1045,9 +1045,9 @@ void cScriptObjTransition::Update(float frameDelta)
 {
     int playerID = mPlayerID;
     if (playerID >= 0) {
-        float currTime = mInfo.currTime + frameDelta * 0.01666666753590107f;
+        float currTime = mInfo.currTime + frameDelta * (1.0f / 60.0f);
         mInfo.currTime = currTime;
-        if (mInfo.inTime + mInfo.holdTime + mInfo.outTime - 0.009999999776482582f <= currTime) {
+        if (mInfo.inTime + mInfo.holdTime + mInfo.outTime - 0.01f <= currTime) {
             SetTransition(playerID, keScriptTransition_Num, 0.0f, 0.0f, 0.0f, 0.0f);
         }
     }
@@ -1126,9 +1126,9 @@ void cScriptObjTransition::SetTransition(int playerID, eScriptTransition transit
         mInfo.transitionColour = transitionColour;
         mInfo.currTime = 0.0f;
         mPlayerID = playerID;
-        mInfo.inTime = inFrames * 0.01666666753590107f;
-        mInfo.holdTime = holdFrames * 0.01666666753590107f;
-        mInfo.outTime = outFrames * 0.01666666753590107f;
+        mInfo.inTime = inFrames * (1.0f / 60.0f);
+        mInfo.holdTime = holdFrames * (1.0f / 60.0f);
+        mInfo.outTime = outFrames * (1.0f / 60.0f);
         OnStartObjectUse(mPlayerID);
     }
 }

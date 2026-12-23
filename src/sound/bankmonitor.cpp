@@ -4668,9 +4668,9 @@ void cSongInstance::Update(int force)
     float volume;
     float* volumeControl = mpVolumeControl;
     if (volumeControl)
-        volume = (float)mBaseVolume * 0.009999999776482582f * (float)mpConfig->mPathlevel * *volumeControl;
+        volume = (float)mBaseVolume * 0.01f * (float)mpConfig->mPathlevel * *volumeControl;
     else
-        volume = (float)mBaseVolume * 0.009999999776482582f * (float)mpConfig->mPathlevel;
+        volume = (float)mBaseVolume * 0.01f * (float)mpConfig->mPathlevel;
     volume *= gMusicScaling;
     SNDSYS_entercritical();
     int streamHandle = GetStreamHandle();

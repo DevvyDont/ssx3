@@ -11,6 +11,7 @@
 #include "render/ps2graphicsman.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
+#include "units.h"
 
 //100%
 INCLUDE_ASM("visualfx/boardsparkfx", cBoardSparkFX_cBoardSparkFX);
@@ -87,9 +88,9 @@ cBoardSparkFX::cBoardSparkFX()
     force.y = zeroF;
     force.z = -3000.0f;
     force.w = zeroF;
-    tParticleEmitter_init(((void*)mSparkEmitter), 0x1E, 8, 0.4000000059604645f, 0.012000000104308128f, 1.5f, &force);
+    tParticleEmitter_init(((void*)mSparkEmitter), 0x1E, 8, 0.4f, 0.012f, 1.5f, &force);
     tParticleEmitter_setSize(((void*)mSparkEmitter), 7.5f, zeroF, 7.5f);
-    tParticleEmitter_setLife(((void*)mSparkEmitter), 0.10000000149011612f, 0.1940000057220459f);
+    tParticleEmitter_setLife(((void*)mSparkEmitter), 0.1f, 0.194f);
     tParticleEmitter_stopMotion(((void*)mSparkEmitter));
     tParticleEmitter_setTime(((void*)mSparkEmitter), zeroF);
     mEmitterData->NumParticles = 1;
@@ -130,9 +131,9 @@ cBoardSparkFX::cBoardSparkFX()
     mEmitterData->StartColG = 1.0f;
     mEmitterData->StartColB = 1.0f;
     mEmitterData->EndColA = zeroF;
-    mEmitterData->EndColR = 0.21559999883174896f;
-    mEmitterData->EndColG = 0.18000000715255737f;
-    mEmitterData->EndColB = 0.13699999451637268f;
+    mEmitterData->EndColR = 0.2156f;
+    mEmitterData->EndColG = 0.18f;
+    mEmitterData->EndColB = 0.137f;
     mEmitterData->R0A = zeroF;
     mEmitterData->R0R = zeroF;
     mEmitterData->R0G = zeroF;
@@ -470,7 +471,7 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
     self->f74 = 0;
     self->f78 = 0;
     float bspeed = Len_ABC8(*(sV4_ABC8*)&RIDER_ABC8(self)->mVelocity);
-    bool fastEnough = 277.77777099609375f < bspeed;
+    bool fastEnough = kph2cps(10.0f) < bspeed;
     bool isRailSlide = RIDER_ABC8(self)->getMotionState() == MS_Railslide;
     if (fastEnough) {
         if (surfaceData->GrindingSparks) {
@@ -484,19 +485,19 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
         }
     }
     sV4_ABC8 particlePosition = Add_ABC8(*(sV4_ABC8*)&RIDER_ABC8(self)->mGroundContactPoint,
-                                         Scale_ABC8(*(sV4_ABC8*)&RIDER_ABC8(self)->mVelocity, 0.009999999776482582f));
+                                         Scale_ABC8(*(sV4_ABC8*)&RIDER_ABC8(self)->mVelocity, 0.01f));
     self->pos = particlePosition;
     if (self->f78) {
-        float maxChance = 0.6000000238418579f;
+        float maxChance = 0.6f;
         sV4_ABC8 groundColour;
         if (RIDER_ABC8(self)->mSurfaceType == eST_Wood_Surface) {
             sV4_ABC8 presetColour;
-            presetColour.x = 0.21559999883174896f;
-            presetColour.y = 0.18000000715255737f;
-            presetColour.z = 0.13699999451637268f;
+            presetColour.x = 0.2156f;
+            presetColour.y = 0.18f;
+            presetColour.z = 0.137f;
             presetColour.w = 1.0f;
             groundColour = presetColour;
-            maxChance = 0.10000000149011612f;
+            maxChance = 0.1f;
         } else {
             cBeing& being = *RIDER_ABC8(self);
             sCol_ABC8 c = ((sEnt_ABC8*)(cRenderStateMan_m_state + 0x28))[being.getAIIndex()].col;
@@ -506,13 +507,14 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
         }
         sV4_ABC8 sideways = Scale_ABC8(Scale_ABC8(RiderSide_ABC8(RIDER_ABC8(self)), bspeed), 0.25f);
         sV4_ABC8 particleVelocity = Sub_ABC8(Add_ABC8(Scale_ABC8(*(sV4_ABC8*)&RIDER_ABC8(self)->mVelocity,
-                                                                 1.2000000476837158f), sideways),
+                                                                 1.2f), sideways),
                                 Scale_ABC8(sideways, Rand_ABC8() * 2.0f));
-        float chance = MIN_ABC8(bspeed / 1666.666748046875f * 0.10000000149011612f, maxChance);
+        float chance = MIN_ABC8(bspeed / kph2cps(60.0f) * 0.1f, maxChance);
         bool active = Rand_ABC8() < chance;
-        cDynamicColourEmitter_update(self->emitter, &particlePosition, &particleVelocity, &groundColour, active, 0.01666666753590107f);
+        cDynamicColourEmitter_update(
+                self->emitter, &particlePosition, &particleVelocity, &groundColour, active, 1.0f / 60.0f);
     } else {
-        cDynamicColourEmitter_update(self->emitter, &particlePosition, 0, 0, 0, 0.01666666753590107f);
+        cDynamicColourEmitter_update(self->emitter, &particlePosition, 0, 0, 0, 1.0f / 60.0f);
     }
     if (self->f70) {
         cRider* riderObj = RIDER_ABC8(self);
@@ -525,14 +527,14 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
             b.x = 255.0f; b.y = 0.0f; b.z = 255.0f; b.w = 102.0f;
             c.x = 0.0f; c.y = 0.0f; c.z = 0.0f; c.w = 0.0f;
             d.x = 0.0f; d.y = 0.0f; d.z = 0.0f; d.w = 0.0f;
-            tParticleEmitter_setColour(self->gfx, &a, &b, &c, &d, 0.1940000057220459f);
+            tParticleEmitter_setColour(self->gfx, &a, &b, &c, &d, 0.194f);
         } else {
             sV4_ABC8 a, b, c, d;
             a.x = 77.0f; a.y = 77.0f; a.z = 255.0f; a.w = 153.0f;
             b.x = 255.0f; b.y = 51.0f; b.z = 51.0f; b.w = 102.0f;
             c.x = 0.0f; c.y = 0.0f; c.z = 0.0f; c.w = 0.0f;
             d.x = 0.0f; d.y = 0.0f; d.z = 0.0f; d.w = 0.0f;
-            tParticleEmitter_setColour(self->gfx, &a, &b, &c, &d, 0.1940000057220459f);
+            tParticleEmitter_setColour(self->gfx, &a, &b, &c, &d, 0.194f);
         }
         {
             sV4_ABC8 a, b, c, d;
@@ -552,7 +554,7 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
             tParticleEmitter_setPlane(self->gfx, &particlePosition, &a, &b);
         }
     }
-    if (self->f74 && 0.699999988079071f < Rand_ABC8()) {
+    if (self->f74 && 0.7f < Rand_ABC8()) {
         for (int i = 0; i < 3; i++) {
             self->size[i] = RandRange_ABC8(20.0f, 10.0f);
             self->pts[i] = Add_ABC8(self->pos, sV4_ABC8(RandRange_ABC8(-4.0f, 8.0f), RandRange_ABC8(-4.0f, 8.0f),

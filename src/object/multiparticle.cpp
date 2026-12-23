@@ -19,6 +19,7 @@
 #include "replay/bxreplayframe.h"
 #include "world/worldcache.h"
 #include "world/world.h"
+#include "units.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -82,7 +83,7 @@ extern "C" void cStaticEmitter_update(void* self, float dt);
  */
 void cMultiParticle::update()
 {
-    cStaticEmitter_update(Emitter, 0.01666666753590107f);
+    cStaticEmitter_update(Emitter, 1.0f / 60.0f);
 }
 #endif
 
@@ -873,8 +874,8 @@ INCLUDE_ASM("object/multiparticle", cAnimComboNode_updateNode);
  */
 bool cAnimComboNode::updateNode()
 {
-    FrameStart = 10000000000.0f;
-    FrameEnd = 10000000000.0f;
+    FrameStart = 1.0e10f;
+    FrameEnd = 1.0e10f;
     if (AnimComplete2 == 0) {
         if (AnimActive2 != 0) {
             int countdown = Delay;
@@ -1126,8 +1127,8 @@ INCLUDE_ASM("object/multiparticle", cAnimDeltaNode_updateNode);
  */
 bool cAnimDeltaNode::updateNode()
 {
-    FrameStart = 10000000000.0f;
-    FrameEnd = 10000000000.0f;
+    FrameStart = 1.0e10f;
+    FrameEnd = 1.0e10f;
     if (!AnimComplete) {
         float curDelta = Delta;
         int countdown = Delay;
@@ -1177,7 +1178,7 @@ INCLUDE_ASM("object/multiparticle", cAnimDeltaNode_signal);
 void cAnimDeltaNode::signal(int id, float signalArg)
 {
     if (id == kAnimDeltaSignal_AddDelta) {
-        Delta += signalArg * 0.03333333507180214f;
+        Delta += signalArg * (1.0f / 30.0f);
     } else {
         cAnimObjectNode::signal(id, signalArg);
     }
@@ -1229,7 +1230,7 @@ cSplineModifier::cSplineModifier(tAddSplineData* desc)
     Radius = 0.0f;
     SequenceType = desc->Sequence;
     OrientType = desc->Orient;
-    HeadTweak = desc->Heading * 0.01745329424738884f;
+    HeadTweak = deg2rad(desc->Heading);
     Force = desc->Force * 100.0f;
     ForceTime = desc->ForceTime;
     cSpline_init(&Spline, (int)desc->SplineId);

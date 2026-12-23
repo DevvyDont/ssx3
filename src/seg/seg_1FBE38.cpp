@@ -404,12 +404,12 @@ extern "C" void* MEM_copy_B498(void*, void*, int) __asm__("MEM_copy");
 extern "C" t3Vector MakeAnimTeeterFunc(int n, luno_cLunoCArg *params) {
     if (MakeAnimTeeterFunc_initFlag == 0) {
         sAnimTeeterDefaults.InstId = 0xFFFFFFFF;
-        sAnimTeeterDefaults.TorqueScale = 0.6000000238418579f;
+        sAnimTeeterDefaults.TorqueScale = 0.6f;
         sAnimTeeterDefaults.BounceFactor = 0.0f;
         sAnimTeeterDefaults.MaxSpeed = 60.0f;
-        sAnimTeeterDefaults.Spring = 0.019999999552965164f;
+        sAnimTeeterDefaults.Spring = 0.02f;
         sAnimTeeterDefaults.PivotTime = -10.0f;
-        sAnimTeeterDefaults.Damp = 0.6000000238418579f;
+        sAnimTeeterDefaults.Damp = 0.6f;
         sAnimTeeterDefaults.AnimSign = 0;
         sAnimTeeterDefaults.FromTime = -1.0f;
         sAnimTeeterDefaults.ToTime = -1.0f;
@@ -663,7 +663,7 @@ extern "C" t3Vector MakeFloatingFunc(int n, luno_cLunoCArg *params) {
         sFloatingDefaults.LDamp = 10.0f;
         sFloatingDefaults.ASpring = 40.0f;
         sFloatingDefaults.ADamp = 10.0f;
-        sFloatingDefaults.ForceScale = 0.20000000298023224f;
+        sFloatingDefaults.ForceScale = 0.2f;
         sFloatingDefaults.TorqueScale = 10.0f;
         MakeFloatingFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
@@ -1487,8 +1487,8 @@ extern "C" t3Vector MakeFlexBridgeFunc(int n, luno_cLunoCArg *params) {
         sFlexBridgeDefaults.LSpring = 500.0f;
         sFlexBridgeDefaults.LDamp = 1.0f;
         sFlexBridgeDefaults.ASpring = 2400.0f;
-        sFlexBridgeDefaults.ADamp = 0.10000000149011612f;
-        sFlexBridgeDefaults.ForceScale = 0.10000000149011612f;
+        sFlexBridgeDefaults.ADamp = 0.1f;
+        sFlexBridgeDefaults.ForceScale = 0.1f;
         sFlexBridgeDefaults.TorqueScale = 10.0f;
         sFlexBridgeDefaults.LengthScale = 0.0f;
         sFlexBridgeDefaults.Width = 16;
@@ -1610,7 +1610,7 @@ extern "C" t3Vector MakeMeshAnimFunc(int n, luno_cLunoCArg *params) {
     if (MakeMeshAnimFunc_initFlag == 0) {
         sMeshAnimDefaults.InstId = 0xFFFFFFFF;
         sMeshAnimDefaults.Type = 0;
-        sMeshAnimDefaults.Drag = 0.10000000149011612f;
+        sMeshAnimDefaults.Drag = 0.1f;
         sMeshAnimDefaults.VelScale = 1.0f;
         sMeshAnimDefaults.Life = 2.0f;
         sMeshAnimDefaults.DisperseX = 600.0f;
@@ -1692,7 +1692,7 @@ extern "C" t3Vector AddRollerFunc(int n, luno_cLunoCArg *params) {
     if (AddRollerFunc_initFlag == 0) {
         sRollerDefaults.InstId = 0xFFFFFFFF;
         sRollerDefaults.Mass = 1.0f;
-        sRollerDefaults.Elast = 0.699999988079071f;
+        sRollerDefaults.Elast = 0.7f;
         sRollerDefaults.Friction = 0.5f;
         AddRollerFunc_initFlag = 1;
         // NOTE: guarded static-local init; the target copies the trailing byte through its copy ctor (lbu; sb back; sb
@@ -2529,8 +2529,8 @@ extern "C" t3Vector AddUVScrollFunc(int n, luno_cLunoCArg *params) {
         float z = 0.0f;
         sUVScrollDefaults.UStart = z;
         sUVScrollDefaults.VStart = z;
-        sUVScrollDefaults.UScroll = 0.016666699200868607f;
-        sUVScrollDefaults.VScroll = 0.016666699200868607f;
+        sUVScrollDefaults.UScroll = 0.0166667f;
+        sUVScrollDefaults.VScroll = 0.0166667f;
         sUVScrollDefaults.TimeOn = 1.0f;
         sUVScrollDefaults.TimeOff = z;
         sUVScrollDefaults.AngVel = z;
@@ -2673,7 +2673,7 @@ extern "C" t3Vector AddBoostFunc(int n, luno_cLunoCArg *params) {
         sAddBoostDefaults.Type = 1;
         float z = 0.0f;
         sAddBoostDefaults.BoostTime = z;
-        sAddBoostDefaults.Drag = 0.10000000149011612f;
+        sAddBoostDefaults.Drag = 0.1f;
         sAddBoostDefaults.MaxSpeed = 20.0f;
         sAddBoostDefaults.BoostX = z;
         sAddBoostDefaults.BoostY = z;
@@ -3442,7 +3442,7 @@ extern "C" t3Vector MakeSpringRailFunc(int n, luno_cLunoCArg *params) {
     cInstanceNode *activeNode = obj->m_pActiveNode;
     if (activeNode && checkActiveNode(activeNode, ATYPE_SPRINGRAIL, buf))
         return luno_gLunoNil_F5E8;
-    data->TorqueScale *= 0.0010000000474974513f;
+    data->TorqueScale *= 0.001f;
     cSpringRailNode_cSpringRailNode_F5E8(cMemMan_alloc(0x80, str_SpringRail_b_F5E8, 0x20000000, 0), obj, buf);
     return luno_gLunoNil_F5E8;
 }
@@ -5183,7 +5183,7 @@ extern "C" luno_cLunoVar* FrameUpdateEventFunc(luno_cLunoVar *ret, int n, luno_c
         float frameArg = data->Frame;
         int eventHit;
         if (activeNode)
-            eventHit = activeNode->frameUpdateEvent(frameArg * 0.03333333507180214f);
+            eventHit = activeNode->frameUpdateEvent(frameArg * (1.0f / 30.0f));
         else
             eventHit = 0;
         ret->Type = eLunoVar_Int;

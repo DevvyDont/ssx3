@@ -33,6 +33,7 @@
 #include "object/instancenode.h"
 #include "ai/airpredictor.h"
 #include "path/aipath.h"
+#include "units.h"
 
 //100%
 INCLUDE_ASM("ai/cmpturn", cComputer_calcTilt);
@@ -59,7 +60,7 @@ float cComputer::calcTilt(const t4Vector* direction)
     float accuracy = mAccuracy;
     if (accuracy == 1.0f)
         return slope;
-    return slope * 0.12667641043663025f * accuracy;
+    return slope * 0.12667641f * accuracy;
 }
 #endif
 
@@ -76,15 +77,15 @@ static inline float Atan2_0348(float y, float x)
         if (y == 0.0f)
             return y;
         if (y >= 0.0f)
-            return 1.5707963705062866f;
-        return -1.5707963705062866f;
+            return 1.5707964f;
+        return -1.5707964f;
     }
     float r = func_0031C228(y / x);
     if (x < 0.0f) {
         if (y > 0.0f)
-            r += 3.1415927410125732f;
+            r += 3.1415927f;
         else
-            r -= 3.1415927410125732f;
+            r -= 3.1415927f;
     }
     return r;
 }
@@ -116,12 +117,12 @@ float cComputer::calcTurn(t4Vector* target)
     float x = Vec4Dot(toTarget, fwd);
     float y = Vec4Dot(toTarget, side);
     float turnAngle = Atan2_0348(y, x);
-    float turnAmount = AbsF(turnAngle) * 6.289702415466309f;
-    if (turnAmount < 0.019999999552965164f) {
+    float turnAmount = AbsF(turnAngle) * 6.2897024f;
+    if (turnAmount < 0.02f) {
         turnAmount = 0.0f;
     } else {
-        if (turnAmount > 0.9800000190734863f)
-            turnAmount = 0.9800000190734863f;
+        if (turnAmount > 0.98f)
+            turnAmount = 0.98f;
         if (turnAngle < 0.0f)
             turnAmount = -turnAmount;
     }
@@ -201,10 +202,10 @@ void cComputer::followPathCruise(tCruiseCmd* cruiseCmd)
     if (cComputer_checkForSpeedZone_0680(this, &mDesiredSpeed, &x)) {
         float sp = mDesiredSpeed;
         float len = Vec4Length(mVelocity);
-        if (sp + 138.88890075683594f < len) {
+        if (sp + 138.8889f < len) {
             if (x)
                 cruiseCmd->CruiseBrake = 0x1F;
-        } else if (len < sp - 138.88890075683594f) {
+        } else if (len < sp - 138.8889f) {
             if (x)
                 cComputer_setupRecklessCrouch_0680(this, cruiseCmd);
             else
@@ -229,7 +230,7 @@ void cComputer::followPathCruise(tCruiseCmd* cruiseCmd)
     } else {
         mBoardPressTimer = 0;
         cRider* rider = this;
-        if (rider->BoostPowerBar >= 0.8999999761581421f && rider->mUberTimer > 0.0f && mRiderDifficulty > 50.0f)
+        if (rider->BoostPowerBar >= 0.9f && rider->mUberTimer > 0.0f && mRiderDifficulty > 50.0f)
             cruiseCmd->BoostHeld = 1;
         cComputer_setupCrouch_0680(this, cruiseCmd);
     }
@@ -295,11 +296,11 @@ void cComputer::jumpSetupCruise(tCruiseCmd* cmd)
         return;
     }
     float sp = mDesiredSpeed;
-    if (len < sp - 138.88890075683594f) {
+    if (len < sp - 138.8889f) {
         setupRecklessCrouch(cmd);
         return;
     }
-    if (sp + 138.88890075683594f < len)
+    if (sp + 138.8889f < len)
         cmd->CruiseBrake = 0x1F;
 }
 #endif
@@ -352,13 +353,13 @@ void cComputer::attackTargetCruise(tCruiseCmd* cmd)
     cComputerState* ctl = (cComputerState*)(&mDesiredSpeed);
     cRider* tgt = list->Riders[ctl->mTargetID];
     float diff = rec->mAngle - PathHeading;
-    float ang = diff - Floor_0B90(diff * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    float ang = diff - Floor_0B90(diff * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
     float mySpd = Vec4Length(*(&mVelocity));
     float absAng = AbsF(ang);
     // Angle thresholds: 90, 50 and 15 degrees in radians.
-    float behindAng = 1.5707964897155762f;
-    float wideAng = 0.8726646900177002f;
-    float narrowAng = 0.2617994248867035f;
+    float behindAng = deg2rad(90.0f);
+    float wideAng = deg2rad(50.0f);
+    float narrowAng = deg2rad(15.0f);
     float hisSpd = Vec4Length(*tgt->getVelocity());
     float steer;
     if (absAng > behindAng) {
@@ -447,11 +448,11 @@ void cComputer::avoidTargetCruise(tCruiseCmd* cmd)
     sRiderPair* rec = Rec_0F88(this);
     cRider* tgt = SSXApp->Game->AI->Riders[ctl->mTargetID];
     float diff = rec->mAngle - PathHeading;
-    float ang = diff - Floor_0F88(diff * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    float ang = diff - Floor_0F88(diff * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
     float mySpd = Vec4Length(*(&mVelocity));
     float hisSpd = Vec4Length(*tgt->getVelocity());
     float steer = 0.0f;
-    if (AbsF(ang) > 1.5707964897155762f) {
+    if (AbsF(ang) > deg2rad(90.0f)) {
         t4Vector targetPos = calculateTargetPos();
         steer = cComputer_calcTurn_0F88(((char*)this), &targetPos);
         if (mySpd < hisSpd)
@@ -462,11 +463,11 @@ void cComputer::avoidTargetCruise(tCruiseCmd* cmd)
         float targetDist = Rec_0F88(this)->mDistance;
         float lim;
         if (targetDist == 0.0f) {
-            lim = 1.5707963705062866f;
+            lim = 1.5707964f;
         } else {
             lim = func_0031C228(150.0f / targetDist);
             if (targetDist < 0.0f)
-                lim += 3.1415927410125732f;
+                lim += 3.1415927f;
         }
         if (AbsF(ang) > lim || mySpd <= hisSpd) {
             t4Vector targetPos = calculateTargetPos();

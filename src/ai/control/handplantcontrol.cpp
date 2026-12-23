@@ -30,6 +30,7 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "intersect/worldline.h"
+#include "units.h"
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion_gainFocus);
@@ -301,17 +302,17 @@ void cHandplantMotion::init(float dur, tIntersectInfo* hit)
     deltaRot = QuatMul_8BA0(idealOrientation, Conj_8BA0(mRotation));
     float ang;
     if (0.0f < deltaRot.w) {
-        ang = (1.5707963705062866f - func_0031C128(MinOf(deltaRot.w, 1.0f))) * 2.0f;
+        ang = (1.5707964f - func_0031C128(MinOf(deltaRot.w, 1.0f))) * 2.0f;
         SnapRotationRate = ang;
-        if (ang >= 9.999999747378752e-06f)
+        if (ang >= 0.00001f)
             SnapRotationAxis = Div_8BA0(sV_8BA0(deltaRot.x, deltaRot.y, deltaRot.z, 0.0f),
                     fSin(ang * 0.5f));
         else
             SnapRotationAxis = t4vect_XAxis;
     } else {
-        ang = (1.5707963705062866f - func_0031C128(-MaxOf(deltaRot.w, -1.0f))) * 2.0f;
+        ang = (1.5707964f - func_0031C128(-MaxOf(deltaRot.w, -1.0f))) * 2.0f;
         SnapRotationRate = ang;
-        if (ang >= 9.999999747378752e-06f)
+        if (ang >= 0.00001f)
             SnapRotationAxis = Div_8BA0(sV_8BA0(deltaRot.x, deltaRot.y, deltaRot.z, 0.0f),
                     fSin(ang * -0.5f));
         else
@@ -528,7 +529,7 @@ static inline int landed_91A8(cAirPredictor* ap)
  */
 void cHandplantMotion::step()
 {
-    float step = mTimeScale * 0.01666666753590107f;
+    float step = mTimeScale * (1.0f / 60.0f);
     ElapsedSec += step;
     if (ElapsedSec <= EnterSec) {
         float progress = ElapsedSec / EnterSec;
@@ -552,10 +553,10 @@ void cHandplantMotion::step()
                 AirPredictorPos = vu0Add_91A8(SplinePos, vu0ScaleP_91A8(&t4vect_ZAxis_91A8, 5.0f));
                 AirPredictorVel = ExitVel;
                 cAirPredictor_startLaunchIntoAir(mAirPredictor, &AirPredictorPos,
-                                                 &AirPredictorVel, 3333.33349609375f);
+                                                 &AirPredictorVel, kph2cps(120.0f));
                 for (int i = 0; i < 8 || !landed_91A8(mAirPredictor); i++)
                     cAirPredictor_updateFlightPath(mAirPredictor, &AirPredictorPos,
-                                                   &AirPredictorVel, 0.01666666753590107f);
+                                                   &AirPredictorVel, 1.0f / 60.0f);
             }
         } else {
             if (landed_91A8(mAirPredictor)) {
@@ -563,10 +564,10 @@ void cHandplantMotion::step()
                 if (0.0f < Vec4Dot(ap->GuessLandNormal, ExitVel))
                     static_cast<cRider*>(this)->alignRiderAxis(ap->GuessLandNormal, ap->GuessLandVelocity,
                                                               mTimeScale + mTimeScale,
-                                                              mTimeScale * 6.632251739501953f);
+                                                              mTimeScale * deg2rad(380.0f));
             } else {
                 cAirPredictor_updateFlightPath(mAirPredictor, &AirPredictorPos,
-                                               &AirPredictorVel, 0.01666666753590107f);
+                                               &AirPredictorVel, 1.0f / 60.0f);
             }
         }
     }
@@ -653,12 +654,12 @@ bool cHandplantMotion::calcExitVel()
         t4Vector exitVel;
         Vec3CrossOffsettableOutCopy(exitVel, t4vect_ZAxis_9548, SplineDir);
         vu0NormTo_9548(n, exitVel);
-        float tangentSpeed = InitTangentSpeed * 0.699999988079071f;
+        float tangentSpeed = InitTangentSpeed * 0.7f;
         float k = 2.0f;
         if (IsRailSpline != 0)
             k = 15.0f;
         float approachDot = Vec4Dot(ApproachDir, n);
-        float sideSpeed = k * 27.77777862548828f;
+        float sideSpeed = kph2cps(k);
         if (approachDot < 0.0f)
             sideSpeed = -sideSpeed;
         t4Vector alongVel;
@@ -670,7 +671,7 @@ bool cHandplantMotion::calcExitVel()
         float z = 0.0f;
         if (IsRailSpline != 0)
             z = 10.0f;
-        ExitVel.z = z * 27.77777862548828f;
+        ExitVel.z = kph2cps(z);
         return true;
     }
     if (kind == kHM_ExitBalanceThrough) {
@@ -684,7 +685,7 @@ bool cHandplantMotion::calcExitVel()
         float k = 5.0f;
         if (IsRailSpline != 0)
             k = 15.0f;
-        float kphScale = 27.77777862548828f;
+        float kphScale = kph2cps(1.0f);
         Vec4ScaleOutCopy(exitVel, n, k * kphScale);
         ExitVel = exitVel;
         if (IsRailSpline != 0)
@@ -704,7 +705,7 @@ bool cHandplantMotion::calcExitVel()
         float k = 5.0f;
         if (IsRailSpline != 0)
             k = 15.0f;
-        float kphScale = 27.77777862548828f;
+        float kphScale = kph2cps(1.0f);
         Vec4ScaleOutCopy(exitVel, n, k * kphScale);
         ExitVel = exitVel;
         if (IsRailSpline != 0)
@@ -714,9 +715,9 @@ bool cHandplantMotion::calcExitVel()
         return true;
     }
     if (kind == kHM_ExitBalanceCenter) {
-        Vec4ScaleOutCopy(n, SplineDir, 833.3333740234375f);
+        Vec4ScaleOutCopy(n, SplineDir, kph2cps(30.0f));
         ExitVel = n;
-        ExitVel.z += 416.66668701171875f;
+        ExitVel.z += kph2cps(15.0f);
         return true;
     }
     return false;
@@ -774,7 +775,7 @@ void cAirMotion::gainFocus(int state)
 {
     IsLandVelAlign = state == MS_Handplant;
     cRider* rider = this;
-    cAirPredictor_startLaunchIntoAir(rider->mAirPredictor, &rider->mPosition, &rider->mVelocity, 3333.33349609375f);
+    cAirPredictor_startLaunchIntoAir(rider->mAirPredictor, &rider->mPosition, &rider->mVelocity, kph2cps(120.0f));
 }
 #endif
 
@@ -814,7 +815,8 @@ void cAirMotion::step()
 {
     updateWind();
     cRider* rider = this;
-    cAirPredictor_updateFlightPath(rider->mAirPredictor, &rider->mPosition, &rider->mVelocity, rider->mTimeScale * 0.01666666753590107f);
+    cAirPredictor_updateFlightPath(rider->mAirPredictor, &rider->mPosition, &rider->mVelocity,
+                                   rider->mTimeScale * (1.0f / 60.0f));
     cRider* rider1 = this;
     {
         t4Vector up = rider1->RiderRoot.row[2];
@@ -839,15 +841,15 @@ void cAirMotion::step()
             float timeLeft = ap->TotalAirTime - ap->CurAirTime;
             float timeScale = rider2->mTimeScale;
             float x;
-            if (timeLeft >= 0.01666666753590107f)
+            if (timeLeft >= 1.0f / 60.0f)
                 x = timeScale / timeLeft;
             else
-                x = timeScale * 59.999996185302734f;
-            float y = mTimeScale * 1.396263599395752f;
+                x = timeScale * 59.999996f;
+            float y = mTimeScale * deg2rad(80.0f);
             if (static_cast<cRider*>(this)->getControlState() == CS_Spin) {
                 cRider* rider3 = this;
                 int big = 1;
-                if (!(0.0872664749622345f < AbsF(rider3->mRiderHandler->AirAdjSpin))) big = 0;
+                if (!(deg2rad(5.0f) < AbsF(rider3->mRiderHandler->AirAdjSpin))) big = 0;
                 if (big) {
                     cRider_alignRiderAxis(rider3, &rider3->mAirPredictor->GuessLandNormal, &t4vect_Zero, x, y);
                     goto done;
@@ -856,7 +858,7 @@ void cAirMotion::step()
             cRider* rider4 = this;
             cAirPredictor* ap4 = rider4->mAirPredictor;
             char* tgt = (char*)&ap4->GuessLandNormal;
-            if (ap4->GuessLandNormal.z < 0.30000001192092896f || IsLandVelAlign != 0) {
+            if (ap4->GuessLandNormal.z < 0.3f || IsLandVelAlign != 0) {
                 t4Vector frontAlign = ap4->GuessLandVelocity;
                 if (Vec4DotSecondByValue(frontAlign, rider4->mMatrix.row[1]) < 0.0f) {
                     Vec4ScaleInPlaceSplitNoClobber(frontAlign, -1.0f);
@@ -1034,7 +1036,7 @@ void cAirMotion::resolve()
                         anim = 350;
                     } else {
                         int k;
-                        if (Vec4Length(mVelocity) > 2222.22216796875f) {
+                        if (Vec4Length(mVelocity) > kph2cps(80.0f)) {
                             anim = 352;
                             k = AIrand() & 3;
                         } else {
@@ -1051,10 +1053,10 @@ void cAirMotion::resolve()
             } else if (rider->PressMode == 0) {
                 float tiltDot = Vec4Dot(row_139C88(rider, 2), rider->mGroundForward);
                 float k = cBEStatInterface_getLandingAttrib(cBE_getInterface_Fv(cBE_getBE(), 3), mAIIndex,
-                        mStatsIndex) * 0.29999101161956787f + 1.0f;
-                if (k * 0.699962317943573f < tiltDot) {
+                        mStatsIndex) * 0.299991f + 1.0f;
+                if (k * 0.6999623f < tiltDot) {
                     anim = 348;
-                } else if (tiltDot < k * -0.699962317943573f) {
+                } else if (tiltDot < k * -0.6999623f) {
                     anim = 349;
                 }
             }
@@ -1068,12 +1070,12 @@ void cAirMotion::resolve()
             cRider_flagEventWipeout_9C88(((char*)static_cast<cRider*>(this)), anim, 0, mSurfaceType, &info);
         } else {
             cRider* rider5 = (cRider*)(((char*)static_cast<cRider*>(this)));
-            cRider_flagEventLand(rider5, rider5->mGroundNormal.z < 0.699999988079071f, 0, rider5->PressMode, &hit, spd);
+            cRider_flagEventLand(rider5, rider5->mGroundNormal.z < 0.7f, 0, rider5->PressMode, &hit, spd);
             cRider_setMotionState_9C88(((char*)static_cast<cRider*>(this)), 0);
             if (static_cast<cRider*>(this)->getControlState() != CS_UberGrind) {
                 if (static_cast<cRider*>(this)->getControlState() == CS_Prewind) {
                     cRider_undoRailslideModeOrientation(((char*)static_cast<cRider*>(this)));
-                    if (vn < -1388.888916015625f) {
+                    if (vn < -kph2cps(50.0f)) {
                         chooseLandAnim(vn);
                     }
                 } else if (PressMode != 0) {
@@ -1140,7 +1142,7 @@ float cAirMotion::intersectBoard(tIntersectInfo* hit)
     t4Vector dir = rider->RiderRoot.row[2];
     cWorldLine seg(Vec4SubNoClobber(*pt, Vec4ScaleNoClobber(dir, 200.0f)),
                    Vec4AddNoClobber(*pt, Vec4ScaleNoClobber(dir, 200.0f)),
-                   0.574999988079071f, kIntPrecision_High);
+                   0.575f, kIntPrecision_High);
     cRider* rider2 = this;
     float hitParam = cOverlapList_terrainIntersect1(rider2->mOverlapList, &seg, hit, rider2->mLineHint);
     if (hitParam >= 0.0f)
@@ -1174,7 +1176,7 @@ extern "C" int cRiderAnimBase_play_i(void* self, int anim, int flags, float blen
  */
 void cAirMotion::chooseFakieLandAnim(float normSpeed)
 {
-    if (normSpeed < -2222.22216796875f)
+    if (normSpeed < -kph2cps(80.0f))
     {
         cRiderAnimBase_play_i(mRiderAnim, 65, 0, -1.0f);
         mSpinRate = 0.0f;
@@ -1199,7 +1201,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion_chooseLandAnim);
  */
 void cAirMotion::chooseLandAnim(float normSpeed)
 {
-    if (normSpeed < -2222.22216796875f)
+    if (normSpeed < -kph2cps(80.0f))
     {
         cRiderAnimBase_play_i(mRiderAnim, 0x3F, 0, -1.0f);
         mSpinRate = 0.0f;
@@ -1207,7 +1209,7 @@ void cAirMotion::chooseLandAnim(float normSpeed)
     else
     {
         cRider* rider = this;
-        float pi = 3.1415929794311523f;
+        float pi = deg2rad(180.0f);
         float spinRate = rider->mSpinRate;
         if (spinRate < -pi)
             cRiderAnimBase_play_i(rider->mRiderAnim, 66, 0, -1.0f);
@@ -1262,13 +1264,13 @@ bool cAirMotion::checkTerrainCollisions(t4Vector* outp)
     if (penetration < 0.0f)
         return false;
     {
-        t4Vector push = Vec4Scale(Vec4Scale(hit.Inorm, 1.100000023841858f), penetration);
+        t4Vector push = Vec4Scale(Vec4Scale(hit.Inorm, 1.1f), penetration);
         cRider_moveFromCollision(((char*)static_cast<cRider*>(this)), &push);
         float dot2 = Vec4Dot(Vec4Scale(hit.Inorm, -1.0f), mVelocity);
         if (dot2 < 0.0f)
             return false;
         t4Vector n = Vec4Normalize(mVelocity);
-        float k = dot2 * 0.05000000074505806f < 27.77777862548828f ? 27.77777862548828f : dot2 * 0.05000000074505806f;
+        float k = dot2 * 0.05f < kph2cps(1.0f) ? kph2cps(1.0f) : dot2 * 0.05f;
         Vec4AddInPlaceNoClobber(mVelocity, Vec4Scale(hit.Inorm, dot2 + k));
         cRider_updateOrientationImplicit(((char*)static_cast<cRider*>(this)));
         tCollideInfo info;
@@ -1355,7 +1357,7 @@ void cRailslideMotion::gainFocus()
     RailOffCenter = 0.0f;
     mSpinRate = 0.0f;
     cRider* rider4 = this;
-    rider4->mSlewed[9].rate = 0.05000000447034836f;
+    rider4->mSlewed[9].rate = 0.050000004f;
     rider4->mSlewed[9].target = 0.0f;
     ForceNaturalAir = 0;
     CrookedSlideAngle = 0.0f;
@@ -1412,7 +1414,7 @@ void cRailslideMotion::setCrookedAngle(t4Vector* railnorm)
     cRider* rider = this;
     CrookedSlideAngle = Atan2_13ADC0(Vec4DotByValue(rider->mMatrix.row[1], sideNorm),
                                           Vec4DotByValue(rider->mMatrix.row[1], *railnorm));
-    float lim = 0.7853982448577881f;
+    float lim = deg2rad(45.0f);
     CrookedSlideAngle = Clamp_13ADC0(CrookedSlideAngle, -lim, lim);
 }
 #endif
@@ -1510,7 +1512,7 @@ void cRailslideMotion::step()
     float len = Vec4Length(rider->mVelocity);
     if (rider->TerminalVelocity < len)
         Vec4ScaleInPlace(rider->mVelocity, rider->TerminalVelocity / len);
-    float dt = mTimeScale * 0.01666666753590107f;
+    float dt = mTimeScale * (1.0f / 60.0f);
     ForceNaturalAir = 1;
     RidingFlexRail = false;
     cRider* rider2 = this;
@@ -1539,9 +1541,9 @@ void cRailslideMotion::step()
         mGroundContactPoint = hit.Ipos;
         GroundVelocity = hit.Ivel;
         cRider* rider3 = this;
-        float spd = ScaleAtLeast_AF28(Vec4Length(rider3->mVelocity), 0.0009000000427477062f, 0.5f);
+        float spd = ScaleAtLeast_AF28(Vec4Length(rider3->mVelocity), 0.00090000004f, 0.5f);
         float speedSq = spd * spd;
-        if (RailTime < 0.6000000238418579f)
+        if (RailTime < 0.6f)
             rider3->mSlewed[9].cur = 2.0f;
         if (isRailBoardIntersect(&hit.Ipos, &hit.Inorm)) {
             ForceNaturalAir = 0;
@@ -1564,7 +1566,7 @@ void cRailslideMotion::step()
             float vl = Vec4Length(relVel);
             relVel = Vec4Add(Vec4Scale(nv, normalBlend), Vec4Scale(relVel, 1.0f - normalBlend));
             float nl = Vec4Length(relVel);
-            if (nl > 0.0010000000474974513f)
+            if (nl > 0.001f)
                 Vec4ScaleInPlace(relVel, vl / nl);
             mVelocity = Vec4Add(relVel, GroundVelocity);
             if (D_004A4C04 == 0) {
@@ -1591,13 +1593,13 @@ void cRailslideMotion::step()
             float turn = (up_AF28(this).z < 0.0f ? -mSlewed[5].cur : mSlewed[5].cur) * ang;
             int steep = AbsF(hit.Inorm.z) > 0.92f;
             float k;
-            if (RailTime < 0.6000000238418579f || steep) {
+            if (RailTime < 0.6f || steep) {
                 k = -5.0f;
             } else {
-                k = 0.30000001192092896f;
+                k = 0.3f;
                 int st = RailslideMode;
                 if (st == kRSM_FS || st == kRSM_BS)
-                    k = 1.7999999523162842f;
+                    k = 1.8f;
                 int grab = hit.Spline && (hit.Spline->m_iFlags & 4);
                 if (grab)
                     k = k + k;
@@ -1605,7 +1607,7 @@ void cRailslideMotion::step()
                     k = Min_AF28(k, -1.0f);
                 k *= 1.0f / (cBEStatInterface_getBalanceAttrib(cBE_getInterface__Fv(cBE_getBE(), 3),
                                                                mAIIndex, mStatsIndex)
-                                 * 1.650076150894165f + 1.0f);
+                                 * 1.6500762f + 1.0f);
             }
             float clampedSide = side;
             if (k >= 0.0f)
@@ -1622,15 +1624,15 @@ void cRailslideMotion::step()
             float target, roll;
             int st2 = RailslideMode;
             if (st2 == kRSM_FS || st2 == kRSM_BS) {
-                float lean = Clamp_AF28(side * 0.014285714365541935f, -1.0f, 1.0f);
+                float lean = Clamp_AF28(side * 0.014285714f, -1.0f, 1.0f);
                 RailOffCenter = lean;
-                target = lean * 0.523598849773407f;
-                roll = ClampAbs_AF28(CrookedSlideAngle, 0.698131799697876f);
+                target = lean * deg2rad(30.0f);
+                roll = ClampAbs_AF28(CrookedSlideAngle, deg2rad(40.0f));
             } else {
-                float lean = Clamp_AF28(side * 0.03333333507180214f, -1.0f, 1.0f);
+                float lean = Clamp_AF28(side * (1.0f / 30.0f), -1.0f, 1.0f);
                 RailOffCenter = lean;
-                target = lean * 0.349065899848938f;
-                roll = ClampAbs_AF28(CrookedSlideAngle, 0.349065899848938f);
+                target = lean * deg2rad(20.0f);
+                roll = ClampAbs_AF28(CrookedSlideAngle, deg2rad(20.0f));
             }
             if (up_AF28(this).z < 0.0f)
                 target = -target;
@@ -1650,12 +1652,12 @@ void cRailslideMotion::step()
             cRider* rider4 = this;
             rider4->alignRiderAxis(leanDir, axis,
                                    (forwardWeight * 15.0f + (1.0f - forwardWeight)) * rider4->mTimeScale,
-                                   10000000000.0f);
+                                   1.0e10f);
         } else {
             t4Vector fromHit = Vec4Sub(*pt, hit.Ipos);
             t4Vector dirn;
             float dl = Vec4Length(fromHit);
-            if (dl < 0.0010000000474974513f) {
+            if (dl < 0.001f) {
                 dirn = hit.Inorm;
             } else {
                 dirn = Vec4DivNoClobber(fromHit, dl);
@@ -1666,18 +1668,18 @@ void cRailslideMotion::step()
             if (vd < 0.0f) {
                 cRider* rider5 = this;
                 float vl = Vec4Length(rider5->mVelocity);
-                if (vl < 0.0010000000474974513f) {
+                if (vl < 0.001f) {
                     dirn = hit.Inorm;
                 } else {
                     t4Vector pushDir = Vec4Sub(dirn, Vec4Scale(rider5->mVelocity, vd / vl));
                     float pl = Vec4Length(pushDir);
-                    if (pl > 0.0010000000474974513f)
+                    if (pl > 0.001f)
                         dirn = Vec4DivNoClobber(pushDir, pl);
                     else
                         dirn = Vec4DivNoClobber(mVelocity, vl);
                 }
             }
-            Vec4AddInPlaceSplit(mVelocity, Vec4Scale(dirn, 277.77777099609375f));
+            Vec4AddInPlaceSplit(mVelocity, Vec4Scale(dirn, kph2cps(10.0f)));
         }
     }
     updateOrientationImplicit();
@@ -1761,7 +1763,7 @@ void cRailslideMotion::resolve()
     if (ForceNaturalAir != 0) {
         cRider* rider = (cRider*)(((char*)static_cast<cRider*>(this)));
         rider->mSlewed[5].target = 0.0f;
-        rider->mSlewed[5].rate = 0.03333333507180214f;
+        rider->mSlewed[5].rate = 1.0f / 30.0f;
         cRider_applyJumpPop(((char*)static_cast<cRider*>(this)), -1.0f);
     }
     sTbl_BFA8 tbl = D_00458230;
@@ -1822,13 +1824,13 @@ void cRailslideMotion::checkTerrainCollisions()
     if (penetration < 0.0f) return;
     {
         float dot = Vec4Dot(mGroundNormal, hit.Inorm);
-        if (dot < -0.9998999834060669f) return;
+        if (dot < -0.9999f) return;
         if (dot < 0.0f)
             (hit.Inorm) = Vec4Normalize(Vec4Sub(hit.Inorm,
                     Vec4Scale(mGroundNormal, dot)));
     }
     {
-        t4Vector push = Vec4Scale(Vec4Scale(hit.Inorm, 1.100000023841858f), penetration);
+        t4Vector push = Vec4Scale(Vec4Scale(hit.Inorm, 1.1f), penetration);
         cRider_moveFromCollision(((char*)static_cast<cRider*>(this)), &push);
         cRider_updateOrientationImplicit(((char*)static_cast<cRider*>(this)));
         t4Vector posDelta = Vec4Sub(PrevPos, mPosition);
@@ -1837,12 +1839,12 @@ void cRailslideMotion::checkTerrainCollisions()
         if (2.0f < len) {
             StuckSec = 0.0f;
         } else {
-            StuckSec += 0.01666666753590107f;
+            StuckSec += 1.0f / 60.0f;
             if (0.5f < StuckSec) {
                 t4Vector fwd = mMatrix.row[1];
                 float dd = Vec4Dot(fwd, hit.Inorm);
-                float spd = 1111.111083984375f;
-                if (dd < -0.9990000128746033f) {
+                float spd = kph2cps(40.0f);
+                if (dd < -0.999f) {
                     mVelocity = Vec4Scale(fwd, spd);
                 } else {
                     t4Vector pushDir = Vec4Sub(fwd, Vec4Scale(hit.Inorm, dd));
@@ -1853,7 +1855,7 @@ void cRailslideMotion::checkTerrainCollisions()
         float dot2 = Vec4Dot(Vec4Scale(hit.Inorm, -1.0f), mVelocity);
         if (dot2 < 0.0f) return;
         t4Vector n = Vec4Normalize(mVelocity);
-        float newNormVel = dot2 * 0.5f < 27.77777862548828f ? 27.77777862548828f : dot2 * 0.5f;
+        float newNormVel = dot2 * 0.5f < kph2cps(1.0f) ? kph2cps(1.0f) : dot2 * 0.5f;
         Vec4AddInPlaceNoClobber(mVelocity, Vec4Scale(hit.Inorm, dot2 + newNormVel));
         tCollideInfo info;
         info.Pos = hit.Ipos;
@@ -1880,7 +1882,7 @@ void cRailslideMotion::loseFocus()
     rider->mSlewed[9].rate = 0.0f;
     cRider* rider2 = this;
     rider2->mSlewed[9].target = 1.0f;
-    rider2->mSlewed[9].rate = 0.03333333507180214f;
+    rider2->mSlewed[9].rate = 1.0f / 30.0f;
     RidingFlexRail = false;
 }
 #endif
@@ -1968,9 +1970,9 @@ void cGroundMotion::gainFocus()
     int ticksOutOfGround = aiTick - AITickOnLoseFocus;
     float penaltyFraction;
     if (ticksOutOfGround > 40)
-        penaltyFraction = (ticksOutOfGround - 40) * 0.010000000707805157f + 0.699999988079071f;
+        penaltyFraction = (ticksOutOfGround - 40) * 0.010000001f + 0.7f;
     else
-        penaltyFraction = 0.699999988079071f;
+        penaltyFraction = 0.7f;
     Vec4ScaleInPlaceNoClobber(mVelocity, MinOf(penaltyFraction, 1.0f));
 }
 #endif
@@ -2043,16 +2045,16 @@ static inline float hpAtan2_13C948(float y, float x)
         if (y == 0.0f)
             return y;
         if (y >= 0.0f)
-            return 1.5707963705062866f;
-        return -1.5707963705062866f;
+            return 1.5707964f;
+        return -1.5707964f;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f)
     {
         if (y > 0.0f)
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         else
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
     }
     return a;
 }
@@ -2085,7 +2087,7 @@ float cGroundMotion::getBoostForce(tSurfData* snow)
     int inSlowTerritory = mGroundMaterial < 17;
     inSlowTerritory ^= 1;
     if (inSlowTerritory)
-        slowTerritoryBoostScalar = 0.4999951124191284f;
+        slowTerritoryBoostScalar = 0.4999951f;
     if (mSlewed[3].cur != 0.0f || mFinishTime >= 0.0f)
         return 0.0f;
     float totalBoost = 0.0f;
@@ -2097,42 +2099,42 @@ float cGroundMotion::getBoostForce(tSurfData* snow)
     }
     else
     {
-        float kAngleLimit = 1.5707964897155762f;
+        float kAngleLimit = deg2rad(90.0f);
         float heading = hpAtan2_13C948(hpVY_13C948(mMatrix.row[1]), hpVX_13C948(mMatrix.row[1]));
         float headingDiff = heading - PathHeading;
         float offPathAngle =
-            AbsF(headingDiff - hpFloor_13C948(headingDiff * 0.15915493667125702f + 0.5f) * 6.2831854820251465f);
+            AbsF(headingDiff - hpFloor_13C948(headingDiff * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f);
         if (offPathAngle < kAngleLimit)
             pathFactor = 1.0f - offPathAngle * (1.0f / kAngleLimit);
     }
     float backwardsInSpokePenalty = 1.0f;
     if (pathFactor <= 0.0f && inSlowTerritory)
         backwardsInSpokePenalty = 0.0f;
-    float boostWarp = mBoostStrength * 0.16997130215168f;
+    float boostWarp = mBoostStrength * 0.1699713f;
     if (0.0f < mPowerUpBoostTimer)
         boostWarp = MaxOf(pathFactor * 5.5f, boostWarp);
     if (0.0f < boostWarp)
     {
-        float delta = 0.07999998331069946f - AbsF(mSlewed[0].cur);
+        float delta = 0.07999998f - AbsF(mSlewed[0].cur);
         if (0.0f < delta)
             totalBoost += boostWarp * delta *
-                          (1052.7747802734375f * (mGroundForward.z >= 0.0f ? mGroundForward.z : 0.0f) + 2350.0f);
+                          (1052.7748f * (mGroundForward.z >= 0.0f ? mGroundForward.z : 0.0f) + 2350.0f);
     }
-    float speed = snow->AutoBoostSpeed * slowTerritoryBoostScalar * 27.77777862548828f - Vec4Length(mVelocity);
-    float boostDelta = speed < 1111.111083984375f ? speed : 1111.111083984375f;
+    float speed = kph2cps(snow->AutoBoostSpeed * slowTerritoryBoostScalar) - Vec4Length(mVelocity);
+    float boostDelta = speed < kph2cps(40.0f) ? speed : kph2cps(40.0f);
     if (0.0f < boostDelta)
     {
         cBEStatInterface_getAccelerationAttrib(cBE_getInterface_Fv(cBE_getBE(), 3), mAIIndex,
                 mStatsIndex);
         float getGoingFactor = cRiderAnimBase_getCurrentAnimID(mRiderAnim,
-                2) == kAID_GetGoing ? 0.20000000298023224f : 0.0f;
+                2) == kAID_GetGoing ? 0.2f : 0.0f;
         int st = mGroundMaterial;
         if (st == kLOCATION_BHP1 || st == kLOCATION_CHP2 || st == kLOCATION_EHP3)
             boostDelta *= AbsF(mGroundNormal.z);
-        totalBoost += MaxOf(pathFactor, getGoingFactor * 1.0004451274871826f) * boostDelta;
+        totalBoost += MaxOf(pathFactor, getGoingFactor * 1.0004451f) * boostDelta;
     }
     return backwardsInSpokePenalty *
-           (snow->AutoBoostFactor * totalBoost * slowTerritoryBoostScalar + mSlewed[4].cur * 56.41297912597656f);
+           (snow->AutoBoostFactor * totalBoost * slowTerritoryBoostScalar + mSlewed[4].cur * 56.41298f);
 }
 #endif
 
@@ -2212,29 +2214,29 @@ float cGroundMotion::getSlipForce(tSurfData* cfg, float forwardVel)
     float spd = AbsF(mSlewed[3].cur);
     cBEStatInterface_getSpeedAttrib(cBE_getInterface_Fv(cBE_getBE(), 3), mAIIndex, mStatsIndex);
     float accelFactor = one / (cBEStatInterface_getAccelerationAttrib(cBE_getInterface_Fv(cBE_getBE(), 3),
-            mAIIndex, mStatsIndex) * 0.31941401958465576f + one);
+            mAIIndex, mStatsIndex) * 0.31941402f + one);
     float brakeFactor = cBEStatInterface_getBrakingAttrib(cBE_getInterface_Fv(cBE_getBE(), 3), mAIIndex,
-            mStatsIndex) * 0.46218693256378174f + one;
-    float slipCurve = hpCurve_13CCF0(cfg, AbsF(forwardVel) * 0.035999998450279236f);
-    float speedBlend = hpClamp_13CCF0(AbsF(forwardVel) / 1666.666748046875f, 0.0f, 1.0f);
+            mStatsIndex) * 0.46218693f + one;
+    float slipCurve = hpCurve_13CCF0(cfg, AbsF(forwardVel) * 0.036f);
+    float speedBlend = hpClamp_13CCF0(AbsF(forwardVel) / kph2cps(60.0f), 0.0f, 1.0f);
     slipCurve = slipCurve * (one * (accelFactor * (1.0f - speedBlend) + one * speedBlend));
-    float ramp = hpRamp_13CCF0(mGroundNormal.z, 0.10000000149011612f, 0.20000000298023224f);
-    float lift = ramp * (spd * 3.0004208087921143f) * spd * brakeFactor;
-    float drag = ramp * (spd * 999.9600219726562f);
+    float ramp = hpRamp_13CCF0(mGroundNormal.z, 0.1f, 0.2f);
+    float lift = ramp * (spd * 3.0004208f) * spd * brakeFactor;
+    float drag = ramp * (spd * 999.96f);
     float powderFactor = 1.0f;
     if (mSurfaceType == eST_Snow_Powder || mSurfaceType == eST_Snow_DeepPowder
         || mSurfaceType == eST_Impassable)
         powderFactor = 0.5f - SnowOffset / PowderDepth3G;
     float risingFactor = 1.0f;
     if (0.0f < mVelocity.z - GroundVelocity.z)
-        risingFactor = 0.5999583005905151f;
+        risingFactor = 0.5999583f;
     float switchFactor = 1.0f;
     if (IsRidingFakie != IsGoofyStance && mBoostStrength == 0.0f)
-        switchFactor = 1.1147289276123047f;
+        switchFactor = 1.1147289f;
     float climbFactor = 1.0f;
     if (0.0f < forwardVel && 0.0f < mVelocity.z - GroundVelocity.z
         && mSurfaceType == eST_Impassable)
-        climbFactor = 34.84144592285156f;
+        climbFactor = 34.841446f;
     return ((-forwardVel * powderFactor) * (slipCurve + lift) * risingFactor * switchFactor - drag) * climbFactor;
 }
 #endif
@@ -2302,13 +2304,13 @@ float cGroundMotion::getDigForce(float* snow, float dv, float sv, float lean)
     {
         return 0.0f;
     }
-    dv = dv * hpCurve_13D028(kDigMult, AbsF(sv) * 0.035999998450279236f);
+    dv = dv * hpCurve_13D028(kDigMult, AbsF(sv) * 0.036f);
     dv = dv * -snow[2];
     cBEStatInterface_getEdgingAttrib(cBE_getInterface_Fv(cBE_getBE(), 3), mAIIndex, mStatsIndex);
     float boostStrength = mBoostStrength;
     float one = 1.0f;
     if (0.0f < boostStrength)
-        dv = dv * (one / (boostStrength * 4.008637428283691f + one));
+        dv = dv * (one / (boostStrength * 4.0086374f + one));
     return dv;
 }
 #endif
@@ -2483,7 +2485,7 @@ extern t4Vector t4vect_ZAxis_13D818 __asm__("t4vect_ZAxis");
 // Wrap an angle to [-pi, pi).
 static inline float wrap_13D818(float x)
 {
-    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
 }
 
 static inline float clamp_13D818(float v, float lo, float hi)
@@ -2602,7 +2604,7 @@ void cGroundMotion::step()
     if (TerminalVelocity < spd)
         Vec4ScaleInPlace(mVelocity, TerminalVelocity / spd);
 
-    float dt = mTimeScale * 0.01666666753590107f;
+    float dt = mTimeScale * (1.0f / 60.0f);
     tSurfData* snow = &((tSurfData*)SSXApp->Game->SurfPropCache)[mSurfaceType];
     float scale = mAnimModel->ScaleVect.x;
     PowderDepth1G = approach_13D818(PowderDepth1G, scale * snow->PowderDepth1G, dt * 100.0f);
@@ -2621,12 +2623,12 @@ void cGroundMotion::step()
         push = 0.0f;
     ((cGroundMotion*)unk_3F8)->ChatterTime = steer;
 
-    float lo = curve_13D818(kSteerTuneMinAttribEffect, spd * 0.035999998450279236f);
-    float hi = curve_13D818(kSteerTuneMaxAttribEffect, spd * 0.035999998450279236f);
+    float lo = curve_13D818(kSteerTuneMinAttribEffect, spd * 0.036f);
+    float hi = curve_13D818(kSteerTuneMaxAttribEffect, spd * 0.036f);
     float k = cBEStatInterface_getEdgingAttrib_f(cBE_getInterface_Fv(cBE_getBE(), 3), mAIIndex, mStatsIndex);
     float curveRange = hi - lo;
     float sinBank, c;
-    fSinCos(&sinBank, &c, snow->MaxLeanAngle * (lo + (k * curveRange + curveRange)) * 0.01745329424738884f * lean);
+    fSinCos(&sinBank, &c, deg2rad(snow->MaxLeanAngle * (lo + (k * curveRange + curveRange))) * lean);
     float lift = MinOf(push, snow->Gravity + snow->Gravity) / c;
     t4Vector up = Vec4Add(Vec4Scale(mGroundNormal, c), Vec4Scale(mGroundSide, sinBank));
     push -= lift;
@@ -2638,7 +2640,7 @@ void cGroundMotion::step()
     if (mAllowNaturalAir == 0)
         Vec4AddInPlaceSplit(force, Vec4Scale(mGroundNormal, -1000.0f));
 
-    float pen = MaxOf(PowderDepth3G + SnowOffset, -10.000000953674316f);
+    float pen = MaxOf(PowderDepth3G + SnowOffset, -10.000001f);
     if (pen < 0.0f) {
         Vec4SubInPlaceSplit(mPosition, Vec4Scale(mGroundNormal, pen));
         SnowOffset -= pen;
@@ -2657,10 +2659,10 @@ void cGroundMotion::step()
 
     float vv = Vec4Dot(rel, rel);
     float heightBefore = Vec4Dot(mPosition, DampGroundNormal);
-    if (0.5f < AbsF(mSlewed[3].cur) && vv < 250026.640625f) {
+    if (0.5f < AbsF(mSlewed[3].cur) && vv < 250026.64f) {
         t4Vector n = mGroundNormal;
-        if (0.866100013256073f < n.z) {
-            float damp = 0.8999999761581421f;
+        if (0.8661f < n.z) {
+            float damp = 0.9f;
             if (vv < 2.0f)
                 damp = 0.0f;
             Vec4ScaleInPlace(rel, damp);
@@ -2692,24 +2694,24 @@ void cGroundMotion::step()
     float relSpeed = Vec4Length(rel);
     int st = static_cast<cRider*>(this)->getControlState();
     if ((st != CS_Prewind
-         || (static_cast<cRider*>(this)->getControlState() == CS_Prewind && 0.6499999761581421f < mGroundNormal.z))
-        && 9.999999747378752e-06f < relSpeed) {
+         || (static_cast<cRider*>(this)->getControlState() == CS_Prewind && 0.65f < mGroundNormal.z))
+        && 0.00001f < relSpeed) {
         t4Vector ax = Vec4Div(Vec3CrossOffsettableSecond(rel, mGroundForward), relSpeed);
         float yaw = -func_0031C128(clamp_13D818(Vec4Dot(ax, mGroundNormal), -1.0f, 1.0f));
         float turnKickFlare = snow->TurnKickFlare;
-        float turn = (turnKickFlare * ((1.0f - lean * lean) * 0.4000000059604645f) + 1.100000023841858f) * lean *
-                     (curve_13D818(kMaxTurnKickAngle, relSpeed * 0.035999998450279236f) * 0.01745329424738884f);
-        turn /= mSlewed[4].cur * 0.9955680966377258f + 1.0f;
-        turn *= curveB_13D818(kKickAngleSpeed, relSpeed * 0.035999998450279236f);
+        float turn = (turnKickFlare * ((1.0f - lean * lean) * 0.4f) + 1.1f) * lean *
+                     (deg2rad(curve_13D818(kMaxTurnKickAngle, relSpeed * 0.036f)));
+        turn /= mSlewed[4].cur * 0.9955681f + 1.0f;
+        turn *= curveB_13D818(kKickAngleSpeed, relSpeed * 0.036f);
         yaw += turn;
         if (Vec4Dot(rel, mGroundForward) < 0.0f)
             yaw = -yaw;
-        float rate = MinOf(snow->TurnHeadAdjustRate * (relSpeed * 9.999999974752427e-07f) * relSpeed * dt, 1.0f);
-        float lowSpd = 555.5555419921875f; // kph2cps(20)
+        float rate = MinOf(snow->TurnHeadAdjustRate * (relSpeed * 0.000001f) * relSpeed * dt, 1.0f);
+        float lowSpd = kph2cps(20.0f); // kph2cps(20)
         t4Vector dir;
         t4Vector side = Vec3CrossOffsettableSecond(mGroundNormal, t4vect_ZAxis_13D818);
         float sl = Vec4Length(side);
-        if (0.0010000000474974513f < sl) {
+        if (0.001f < sl) {
             Vec4DivInPlaceNoClobber(side, sl);
             dir = Vec3CrossOffsettableSecond(mGroundNormal, side);
         } else {
@@ -2720,20 +2722,20 @@ void cGroundMotion::step()
         float c =
             MaxOf(speedRatio * (0.5f - fallLineAlign) * (snow->SlopeFactorHeadMult + snow->SlopeFactorHeadMult), 0.0f);
         float grip = MinOf(snow->BackTurnHeadMult + c, 1.0f);
-        if (grip <= (yaw <= 0.0f ? -lean : lean) * 0.8999999761581421f)
-            rate = (yaw <= 0.0f) ? rate * 0.8999999761581421f * -lean : rate * 0.8999999761581421f * lean;
+        if (grip <= (yaw <= 0.0f ? -lean : lean) * 0.9f)
+            rate = (yaw <= 0.0f) ? rate * 0.9f * -lean : rate * 0.9f * lean;
         else
             rate *= grip;
         if (mSpinRate != 0.0f)
             rate = 0.0f;
-        float maxTurn = 6.283185958862305f;
+        float maxTurn = deg2rad(360.0f);
         yawRate = clamp_13D818(yaw * rate, dt * -maxTurn, dt * maxTurn);
     }
 
     if (mSpinRate != 0.0f) {
-        float spinDecay = 8.203048706054688f;       // deg2rad(470): kMaxSpinOutRate
-        float spinDecelAng = 0.7853982448577881f;   // deg2rad(45): kSpinOutDecelAng
-        float spinEndAng = 0.2617994248867035f;     // deg2rad(15): kSpinOutEndAng
+        float spinDecay = deg2rad(470.0f);       // deg2rad(470): kMaxSpinOutRate
+        float spinDecelAng = deg2rad(45.0f);   // deg2rad(45): kSpinOutDecelAng
+        float spinEndAng = deg2rad(15.0f);     // deg2rad(15): kSpinOutEndAng
         t4Vector flat = Vec4Sub(rel, Vec4Scale(mGroundNormal, Vec4Dot(rel, mGroundNormal)));
         float ang;
         if (IsRidingFakie != 0)
@@ -2741,11 +2743,11 @@ void cGroundMotion::step()
         else
             ang = atan2_13D818(Vec4Dot(flat, mGroundSide), Vec4Dot(flat, mGroundForward));
         if (0.0f < ang * mSpinRate)
-            ang = wrap_13D818(3.1415927410125732f - ang);
+            ang = wrap_13D818(3.1415927f - ang);
         else
             ang = -ang;
-        if (3.1415927410125732f < AbsF(mSpinRate)) {
-            ang += (ang < 0.0f) ? -3.1415927410125732f : 3.1415927410125732f;
+        if (3.1415927f < AbsF(mSpinRate)) {
+            ang += (ang < 0.0f) ? -3.1415927f : 3.1415927f;
             float step = spinDecay * dt;
             float sr = mSpinRate;
             float nsr;
@@ -2771,8 +2773,8 @@ void cGroundMotion::step()
     }
 
     float fwd = (0.0f < relSpeed) ? Vec4Dot(rel, front_13D818(static_cast<cRider*>(this))) / relSpeed : 0.0f;
-    fwd = MaxOf(fwd - 0.10000000149011612f, 0.0f);
-    float kf = curve_13D818(kLowSpeedRotation, relSpeed * 0.035999998450279236f);
+    fwd = MaxOf(fwd - 0.1f, 0.0f);
+    float kf = curve_13D818(kLowSpeedRotation, relSpeed * 0.036f);
     yawRate -= fwd * mSlewed[0].cur * kf;
     if (yawRate != 0.0f)
         cRider_rotateOrientation(this, mGroundNormal, yawRate);
@@ -2794,7 +2796,7 @@ void cGroundMotion::step()
     if (!(surf == eST_Snow_Powder || surf == eST_Snow_DeepPowder || surf == eST_Impassable)) {
         float vn = Vec4Dot(rel, mGroundNormal);
         float lenBefore = Vec4Length(rel);
-        t4Vector bump = Vec4Scale(mGroundNormal, vn * -0.4000000059604645f);
+        t4Vector bump = Vec4Scale(mGroundNormal, vn * -0.4f);
         if (bump.z < -40.0f)
             bump.z = -40.0f;
         Vec4AddInPlaceSplit(rel, bump);
@@ -2814,9 +2816,9 @@ void cGroundMotion::step()
                 sVec4XYZW(0.0f, 0.0f, mGroundNormal.z * 0.5f, 0.0f)));
             t4Vector axis = Vec3CrossOffsettableSecond(biasedNormal, up_13D818(this));
             float al = Vec4Length(axis);
-            if (0.0010000000474974513f < al) {
+            if (0.001f < al) {
                 Vec4DivInPlaceNoClobber(axis, al);
-                float tilt = -func_0031C128(MinOf(al, 1.0f)) * 0.01666666753590107f * snow->TurnAdjustRate;
+                float tilt = -func_0031C128(MinOf(al, 1.0f)) * (1.0f / 60.0f) * snow->TurnAdjustRate;
                 cRider_rotateOrientation(this, axis, tilt);
             }
         }
@@ -2828,7 +2830,7 @@ void cGroundMotion::step()
         int brace = !onSlope && layer != kANCAT_Land && layer != kANCAT_Bobble && anim != kAID_GetGoing
                     && anim != kAID_SitToCruiseFwd;
         if (onSlope) {
-            float tgt = curve_13D818(kPowderTiltBwd, Vec4Length(rel) * 0.035999998450279236f);
+            float tgt = curve_13D818(kPowderTiltBwd, Vec4Length(rel) * 0.036f);
             cRider* rider2 = this;
             rider2->mSlewed[2].target = tgt;
             rider2->mSlewed[2].rate = AbsF(rider2->mSlewed[2].cur - tgt) * (dt * 3.0f);
@@ -2846,14 +2848,14 @@ void cGroundMotion::step()
             rider3->mSlewed[17].target = 0.0f;
             rider3->mSlewed[17].rate = dt * 3.0f;
         }
-        float base = AbsF(lean) + AbsF(mSlewed[3].cur) + 0.10000000149011612f;
-        float amt = Vec4Length(rel) * 0.0003600000054575503f;
+        float base = AbsF(lean) + AbsF(mSlewed[3].cur) + 0.1f;
+        float amt = Vec4Length(rel) * 0.00036f;
         if (1.0f < amt)
             amt = 1.0f;
         float amp = amt * base;
-        ChatterTime += amp * 2.6500000953674316f;
-        if (6.283185958862305f <= ChatterTime)
-            ChatterTime -= 6.283185958862305f;
+        ChatterTime += amp * 2.65f;
+        if (deg2rad(360.0f) <= ChatterTime)
+            ChatterTime -= deg2rad(360.0f);
         ChatterMag = amp * (fCos(ChatterTime) * 7.5f);
     }
     updateOrientationImplicit();
@@ -2928,7 +2930,7 @@ void cGroundMotion::resolve()
         Vec4ScaleInPlaceNoClobber(rider3->mVelocity, rider3->TerminalVelocity / len);
     }
     float k = 0.0f;
-    float vmax = 3333.33349609375f;
+    float vmax = kph2cps(120.0f);
     if (0.0f <= len) {
         k = 1.0f;
         if (len <= vmax) {
@@ -2959,12 +2961,12 @@ void cGroundMotion::loseFocus()
 {
     cRider* rider = this;
     rider->mSlewed[17].target = 0.0f;
-    rider->mSlewed[17].rate = 0.05000000447034836f;
+    rider->mSlewed[17].rate = 0.050000004f;
     cRider* rider2 = this;
-    rider2->mSlewed[2].rate = 0.05000000447034836f;
+    rider2->mSlewed[2].rate = 0.050000004f;
     rider2->mSlewed[2].target = 0.0f;
     cRider* rider3 = this;
-    rider3->mSlewed[18].rate = 1.6666667461395264f;
+    rider3->mSlewed[18].rate = 1.6666667f;
     rider3->mSlewed[18].target = 0.0f;
     if (AITickOnLoseFocus == -1)
         AITickOnLoseFocus = AITick() - 500;
@@ -3023,23 +3025,23 @@ void cGroundMotion::checkWallCollisions()
     }
     {
         float dot = Vec4Dot(mGroundNormal, hit.Inorm);
-        if (dot < -0.9998999834060669f)
+        if (dot < -0.9999f)
             return;
         if (dot < 0.0f)
             (hit.Inorm) = Vec4Normalize(Vec4Sub(hit.Inorm,
                     Vec4Scale(mGroundNormal, dot)));
     }
     {
-        t4Vector push = Vec4Scale(Vec4Scale(hit.Inorm, 1.100000023841858f), penetration);
+        t4Vector push = Vec4Scale(Vec4Scale(hit.Inorm, 1.1f), penetration);
         cRider_moveFromCollision(((char*)static_cast<cRider*>(this)), &push);
         t4Vector netVelocity = Vec4Sub(mVelocity, hit.Ivel);
         float dot2 = Vec4Dot(Vec4Scale(hit.Inorm, -1.0f), netVelocity);
         if (dot2 < 0.0f)
             return;
         t4Vector n = Vec4Normalize(netVelocity);
-        float k = dot2 * 0.05000000074505806f;
-        if (k < 27.77777862548828f)
-            k = 27.77777862548828f;
+        float k = dot2 * 0.05f;
+        if (k < kph2cps(1.0f))
+            k = kph2cps(1.0f);
         Vec4AddInPlaceNoClobber(mVelocity, Vec4Scale(hit.Inorm, dot2 + k));
         cRider_turnFromCollision(((char*)static_cast<cRider*>(this)), &hit);
         cRider_updateOrientationImplicit(((char*)static_cast<cRider*>(this)));
@@ -3318,42 +3320,42 @@ void sti_0013FB20(int init, int prio)
         cfm_sav_Render_Halo_SUN_kSunColour_4[1] = 1.0f;
         cfm_sav_Render_Halo_SUN_kSunColour_4[2] = 1.0f;
         cfm_sav_Render_Halo_SUN_kSunColour_4[3] = 0.5f;
-        cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_4[0] = 0.499868006f;
+        cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_4[0] = 0.499868f;
         cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_4[1] = 1.0f;
         cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_4[2] = 1.0f;
         cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_4[3] = 0.0f;
-        cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_4[0] = 0.129517004f;
+        cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_4[0] = 0.129517f;
         cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_4[1] = 1.0f;
         cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_4[2] = 1.0f;
         cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_4[3] = 0.0f;
-        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_4[0] = 0.224269003f;
-        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_4[1] = 0.940231025f;
-        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_4[2] = 0.54250598f;
-        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_4[3] = 0.000403000013f;
-        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_4[0] = 0.465207994f;
-        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_4[1] = 0.321705014f;
-        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_4[2] = 0.994343996f;
+        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_4[0] = 0.224269f;
+        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_4[1] = 0.940231f;
+        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_4[2] = 0.542506f;
+        cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_4[3] = 0.000403f;
+        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_4[0] = 0.465208f;
+        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_4[1] = 0.321705f;
+        cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_4[2] = 0.994344f;
         cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_4[3] = 0.0f;
-        cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_4[0] = 0.177926004f;
+        cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_4[0] = 0.177926f;
         cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_4[1] = 1.0f;
         cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_4[2] = 1.0f;
         cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_4[3] = 0.0f;
-        D_004A5EC0[0] = 0.441174001f;
-        D_004A5EC0[1] = 0.413886011f;
-        D_004A5EC0[2] = 0.321126014f;
-        D_004A5EC0[3] = 0.439823985f;
-        D_004A5ED0[0] = 0.500997007f;
-        D_004A5ED0[1] = 0.248495996f;
+        D_004A5EC0[0] = 0.441174f;
+        D_004A5EC0[1] = 0.413886f;
+        D_004A5EC0[2] = 0.321126f;
+        D_004A5EC0[3] = 0.439824f;
+        D_004A5ED0[0] = 0.500997f;
+        D_004A5ED0[1] = 0.248496f;
         D_004A5ED0[2] = 1.0f;
         D_004A5ED0[3] = 1.0f;
-        D_004A5EE0[0] = 0.276872993f;
-        D_004A5EE0[1] = 0.639562011f;
-        D_004A5EE0[2] = 0.134239003f;
+        D_004A5EE0[0] = 0.276873f;
+        D_004A5EE0[1] = 0.639562f;
+        D_004A5EE0[2] = 0.134239f;
         D_004A5EE0[3] = 0.0f;
-        D_004A5EF0[0] = 0.893643975f;
-        D_004A5EF0[1] = 0.526346982f;
-        D_004A5EF0[2] = 0.505145013f;
-        D_004A5EF0[3] = 0.868730009f;
+        D_004A5EF0[0] = 0.893644f;
+        D_004A5EF0[1] = 0.526347f;
+        D_004A5EF0[2] = 0.505145f;
+        D_004A5EF0[3] = 0.86873f;
         D_004A5F00[0] = 1.0f;
         D_004A5F00[1] = 1.0f;
         D_004A5F00[2] = 1.0f;
@@ -3363,9 +3365,9 @@ void sti_0013FB20(int init, int prio)
         D_004A5F10[2] = 0.0f;
         D_004A5F10[3] = 0.0f;
         D_004A5F20[0] = 1.0f;
-        D_004A5F20[1] = 0.550000012f;
-        D_004A5F20[2] = 0.535000026f;
-        D_004A5F20[3] = 0.550000012f;
+        D_004A5F20[1] = 0.55f;
+        D_004A5F20[2] = 0.535f;
+        D_004A5F20[3] = 0.55f;
         D_004A5F30[0] = 1.0f;
         D_004A5F30[1] = 1.0f;
         D_004A5F30[2] = 1.0f;
@@ -3399,16 +3401,16 @@ void sti_0013FB20(int init, int prio)
         D_004A5FA0[2] = 1.0f;
         D_004A5FA0[3] = 0.5f;
         D_004A5FB0[0] = 1.0f;
-        D_004A5FB0[1] = 0.782811999f;
-        D_004A5FB0[2] = 0.0617190003f;
-        D_004A5FB0[3] = 0.0398439988f;
+        D_004A5FB0[1] = 0.782812f;
+        D_004A5FB0[2] = 0.061719f;
+        D_004A5FB0[3] = 0.039844f;
         D_004A5FC0[0] = 1.0f;
         D_004A5FC0[1] = 1.0f;
-        D_004A5FC0[2] = 0.798825979f;
+        D_004A5FC0[2] = 0.798826f;
         D_004A5FC0[3] = 0.0f;
-        D_004A5FD0[0] = 0.988671005f;
-        D_004A5FD0[1] = 0.923049986f;
-        D_004A5FD0[2] = 0.343116999f;
+        D_004A5FD0[0] = 0.988671f;
+        D_004A5FD0[1] = 0.92305f;
+        D_004A5FD0[2] = 0.343117f;
         D_004A5FD0[3] = 0.0f;
         D_004A5FE0[0] = 1.0f;
         D_004A5FE0[1] = 1.0f;
@@ -3416,24 +3418,24 @@ void sti_0013FB20(int init, int prio)
         D_004A5FE0[3] = 1.0f;
         D_004A5FF0[0] = 1.0f;
         D_004A5FF0[1] = 1.0f;
-        D_004A5FF0[2] = 0.797643006f;
+        D_004A5FF0[2] = 0.797643f;
         D_004A5FF0[3] = 0.0f;
         D_004A6000[0] = 1.0f;
-        D_004A6000[1] = 0.92226702f;
-        D_004A6000[2] = 0.341796994f;
+        D_004A6000[1] = 0.922267f;
+        D_004A6000[2] = 0.341797f;
         D_004A6000[3] = 0.0f;
         D_004A6010[0] = 1.0f;
-        D_004A6010[1] = 0.784763992f;
-        D_004A6010[2] = 0.0605470017f;
-        D_004A6010[3] = 0.0406249985f;
+        D_004A6010[1] = 0.784764f;
+        D_004A6010[2] = 0.060547f;
+        D_004A6010[3] = 0.040625f;
         D_004A6020[0] = 1.0f;
-        D_004A6020[1] = 0.800000012f;
-        D_004A6020[2] = 0.449999988f;
+        D_004A6020[1] = 0.8f;
+        D_004A6020[2] = 0.45f;
         D_004A6020[3] = 1.0f;
         D_004A6030[0] = 1.0f;
-        D_004A6030[1] = 0.328126013f;
+        D_004A6030[1] = 0.328126f;
         D_004A6030[2] = 1.0f;
-        D_004A6030[3] = 0.353906006f;
+        D_004A6030[3] = 0.353906f;
         D_004A6040[0] = 1.0f;
         D_004A6040[1] = 1.0f;
         D_004A6040[2] = 1.0f;
@@ -3443,15 +3445,15 @@ void sti_0013FB20(int init, int prio)
         D_004A6050[2] = 1.0f;
         D_004A6050[3] = 1.0f;
         D_004A6060[0] = 1.0f;
-        D_004A6060[1] = 0.861329019f;
-        D_004A6060[2] = 0.381247997f;
+        D_004A6060[1] = 0.861329f;
+        D_004A6060[2] = 0.381248f;
         D_004A6060[3] = 0.0f;
         D_004A6070[0] = 1.0f;
         D_004A6070[1] = 1.0f;
         D_004A6070[2] = 1.0f;
         D_004A6070[3] = 1.0f;
         D_004A6080[0] = 1.0f;
-        D_004A6080[1] = 0.324438006f;
+        D_004A6080[1] = 0.324438f;
         D_004A6080[2] = 1.0f;
         D_004A6080[3] = 0.0f;
         D_004A6090[0] = 1.0f;
@@ -3462,24 +3464,24 @@ void sti_0013FB20(int init, int prio)
         D_004A60A0[1] = 1.0f;
         D_004A60A0[2] = 0.0f;
         D_004A60A0[3] = 0.0f;
-        D_004A60B0[0] = 0.700706005f;
+        D_004A60B0[0] = 0.700706f;
         D_004A60B0[1] = 0.0f;
         D_004A60B0[2] = 0.0f;
         D_004A60B0[3] = 0.0f;
         D_004A60C0[0] = 1.0f;
-        D_004A60C0[1] = 0.782853007f;
-        D_004A60C0[2] = 0.0614060014f;
-        D_004A60C0[3] = 0.0414629988f;
+        D_004A60C0[1] = 0.782853f;
+        D_004A60C0[2] = 0.061406f;
+        D_004A60C0[3] = 0.041463f;
         D_004A60D0[0] = 1.0f;
-        D_004A60D0[1] = 0.32487601f;
+        D_004A60D0[1] = 0.324876f;
         D_004A60D0[2] = 1.0f;
-        D_004A60D0[3] = 0.352800995f;
+        D_004A60D0[3] = 0.352801f;
         D_004A60E0[0] = 1.0f;
         D_004A60E0[1] = 1.0f;
-        D_004A60E0[2] = 0.797735989f;
+        D_004A60E0[2] = 0.797736f;
         D_004A60E0[3] = 0.0f;
         D_004A60F0[0] = 1.0f;
-        D_004A60F0[1] = 0.493748993f;
+        D_004A60F0[1] = 0.493749f;
         D_004A60F0[2] = 1.0f;
         D_004A60F0[3] = 0.491797f;
         D_004A6100[0] = 1.0f;
@@ -3487,9 +3489,9 @@ void sti_0013FB20(int init, int prio)
         D_004A6100[2] = 1.0f;
         D_004A6100[3] = 1.0f;
         D_004A6110[0] = 1.0f;
-        D_004A6110[1] = 0.800000012f;
+        D_004A6110[1] = 0.8f;
         D_004A6110[2] = 1.0f;
-        D_004A6110[3] = 0.800000012f;
+        D_004A6110[3] = 0.8f;
         D_004A6120[0] = 1.0f;
         D_004A6120[1] = 1.0f;
         D_004A6120[2] = 0.0f;
@@ -3503,33 +3505,33 @@ void sti_0013FB20(int init, int prio)
         D_004A6140[2] = 0.0f;
         D_004A6140[3] = 0.0f;
         D_004A6150[0] = 1.0f;
-        D_004A6150[1] = 0.327342004f;
+        D_004A6150[1] = 0.327342f;
         D_004A6150[2] = 1.0f;
-        D_004A6150[3] = 0.353904992f;
+        D_004A6150[3] = 0.353905f;
         D_004A6160[0] = 1.0f;
         D_004A6160[1] = 1.0f;
-        D_004A6160[2] = 0.0610000007f;
-        D_004A6160[3] = 0.0390000008f;
+        D_004A6160[2] = 0.061f;
+        D_004A6160[3] = 0.039f;
         D_004A6170[0] = 1.0f;
         D_004A6170[1] = 1.0f;
-        D_004A6170[2] = 0.799997985f;
+        D_004A6170[2] = 0.799998f;
         D_004A6170[3] = 0.0f;
         D_004A6180[0] = 1.0f;
-        D_004A6180[1] = 0.958984017f;
-        D_004A6180[2] = 0.614378989f;
+        D_004A6180[1] = 0.958984f;
+        D_004A6180[2] = 0.614379f;
         D_004A6180[3] = 0.0f;
         D_004A6190[0] = 1.0f;
-        D_004A6190[1] = 0.928515017f;
+        D_004A6190[1] = 0.928515f;
         D_004A6190[2] = 0.339984f;
         D_004A6190[3] = 0.0f;
         D_004A61A0[0] = 1.0f;
-        D_004A61A0[1] = 0.873825014f;
-        D_004A61A0[2] = 0.249317005f;
-        D_004A61A0[3] = 0.0175780002f;
+        D_004A61A0[1] = 0.873825f;
+        D_004A61A0[2] = 0.249317f;
+        D_004A61A0[3] = 0.017578f;
         D_004A61B0[0] = 1.0f;
-        D_004A61B0[1] = 0.784373999f;
-        D_004A61B0[2] = 0.0613280013f;
-        D_004A61B0[3] = 0.0394529998f;
+        D_004A61B0[1] = 0.784374f;
+        D_004A61B0[2] = 0.061328f;
+        D_004A61B0[3] = 0.039453f;
         D_004A61C0[0] = 1.0f;
         D_004A61C0[1] = 0.0f;
         D_004A61C0[2] = 1.0f;
@@ -3556,25 +3558,25 @@ void sti_0013FB20(int init, int prio)
         InitIdx(&D_004A4C70, 11);
         InitIdx(&D_004A4C78, 12);
         InitIdx(&D_004A4C80, 13);
-        kHighSpeedCollideThresh = 2222.22217f;
+        kHighSpeedCollideThresh = kph2cps(80.0f);
         InitTerminalVelocityTable();
-        nFinishLineControl_kFinishStopThreshCPS = 277.777771f;
-        SetKeys8(D_004A61F0, 0.0f, 0.200000003f, 0.400000006f, 0.400000006f, 0.600000024f, 0.400000006f, 1.0f, 0.200000003f);
-        SetKeys8(D_004A6210, 0.0f, 0.300000012f, 0.400000006f, 1.20000005f, 0.600000024f, 1.20000005f, 1.0f, 0.300000012f);
-        kSpinOutOfAng = 0.785398245f;
-        kIntoSpinAbortAng = 0.0872664750f;
-        kMaxAdjSpinAng = 1.74532938f;
-        kMaxAdjFlipAng = 1.74532938f;
-        kMaxPressFlipAng = 0.349065900f;
-        kSpinNoDecayThresh = 6.28318596f;
-        kFlipNoDecayThresh = 6.28318596f;
-        kAirAdjFwdMaxAng = 0.785398245f;
-        SetKeys8(D_004A6230, 0.0f, 0.200000003f, 16.0f, 0.200000003f, 80.0f, 1.0f, 120.0f, 1.0f);
-        SetKeys8(D_004A6250, 0.0f, 30.4979992f, 20.0f, 30.4979992f, 50.0f, 30.4979992f, 120.0f, 30.4979992f);
+        nFinishLineControl_kFinishStopThreshCPS = kph2cps(10.0f);
+        SetKeys8(D_004A61F0, 0.0f, 0.2f, 0.4f, 0.4f, 0.6f, 0.4f, 1.0f, 0.2f);
+        SetKeys8(D_004A6210, 0.0f, 0.3f, 0.4f, 1.2f, 0.6f, 1.2f, 1.0f, 0.3f);
+        kSpinOutOfAng = deg2rad(45.0f);
+        kIntoSpinAbortAng = deg2rad(5.0f);
+        kMaxAdjSpinAng = deg2rad(100.0f);
+        kMaxAdjFlipAng = deg2rad(100.0f);
+        kMaxPressFlipAng = deg2rad(20.0f);
+        kSpinNoDecayThresh = deg2rad(360.0f);
+        kFlipNoDecayThresh = deg2rad(360.0f);
+        kAirAdjFwdMaxAng = deg2rad(45.0f);
+        SetKeys8(D_004A6230, 0.0f, 0.2f, 16.0f, 0.2f, 80.0f, 1.0f, 120.0f, 1.0f);
+        SetKeys8(D_004A6250, 0.0f, 30.498f, 20.0f, 30.498f, 50.0f, 30.498f, 120.0f, 30.498f);
         SetKeys8(D_004A6270, 0.0f, 1.0f, 20.0f, 1.0f, 50.0f, 1.0f, 120.0f, 1.0f);
-        SetKeys8(D_004A6290, 0.0f, 0.200000003f, 20.0f, 0.699999988f, 50.0f, 0.800000012f, 120.0f, 1.0f);
-        SetKeys8(D_004A62B0, 0.0f, 0.681620002f, 20.0f, 0.681620002f, 50.0f, 0.681620002f, 120.0f, 0.681620002f);
-        SetKeys8(D_004A62D0, 0.0f, 0.812860012f, 20.0f, 0.812860012f, 50.0f, 0.812860012f, 120.0f, 0.812860012f);
+        SetKeys8(D_004A6290, 0.0f, 0.2f, 20.0f, 0.7f, 50.0f, 0.8f, 120.0f, 1.0f);
+        SetKeys8(D_004A62B0, 0.0f, 0.68162f, 20.0f, 0.68162f, 50.0f, 0.68162f, 120.0f, 0.68162f);
+        SetKeys8(D_004A62D0, 0.0f, 0.81286f, 20.0f, 0.81286f, 50.0f, 0.81286f, 120.0f, 0.81286f);
         SetKeys8(D_004A62F0, 0.0f, 1.0f, 20.0f, 1.0f, 50.0f, 1.0f, 120.0f, 1.0f);
     }
 }
@@ -4192,16 +4194,16 @@ static inline float atan2_0968(float y, float x) {
             return y;
         }
         if (y >= 0.0f) {
-            return 1.5707963705062866f;
+            return 1.5707964f;
         }
-        return -1.5707963705062866f;
+        return -1.5707964f;
     }
     a = func_0031C228(y / x);
     if (x < 0.0f) {
         if (y > 0.0f) {
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         } else {
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
         }
     }
     return a;

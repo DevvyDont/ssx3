@@ -760,17 +760,17 @@ int tNISList::Play(int fade, int notify)
                     if (transition != 0) {
                         int transitionOut = cSSXScriptEngine_MakeTransitionObject(*(void**)this,
                             transitionInfo->startTransitionType, transitionInfo->startTransitionColour);
-                        float tt = (float)tIn * 0.01666666753590107f;
+                        float tt = (float)tIn * (1.0f / 60.0f);
                         cTransitionMan_StartTransition_f(snd, 2, transition, transitionOut, tt,
-                            (float)tHold * 0.01666666753590107f,
-                            (float)transitionInfo->startFadeFromTransitionFrames * 0.01666666753590107f, 0, 0);
+                            (float)tHold * (1.0f / 60.0f),
+                            (float)transitionInfo->startFadeFromTransitionFrames * (1.0f / 60.0f), 0, 0);
                         cutSceneTime = tt;
                         mTransitionWaitFrames = tIn + tHold;
                     }
                 } else if (tIn) {
                     int transition = cSSXScriptEngine_MakeTransitionObject(ScriptEngine, keScriptTransition_CrossFade,
                         transitionInfo->startTransitionColour);
-                    float tt = (float)tIn * 0.01666666753590107f;
+                    float tt = (float)tIn * (1.0f / 60.0f);
                     cTransitionMan_StartTransitionScreenGrab(snd, 2, transition, 0, tt);
                     cutSceneTime = tt;
                 }
@@ -1951,15 +1951,16 @@ int tNISList::DoTransitionToNext()
                 int transitionOut = cSSXScriptEngine_MakeTransitionObject(*(void**)this,
                         transitionInfo->endTransitionType, transitionInfo->endTransitionColour);
                 cTransitionMan_StartTransition(snd, 2, transition, transitionOut,
-                        (float)transitionInfo->endFadeToTransitionFrames * 0.01666666753590107f,
-                        (float)transitionInfo->endHoldTransitionFrames * 0.01666666753590107f,
-                        (float)transitionInfo->endFadeFromTransitionFrames * 0.01666666753590107f, 0, 0);
+                        (float)transitionInfo->endFadeToTransitionFrames * (1.0f / 60.0f),
+                        (float)transitionInfo->endHoldTransitionFrames * (1.0f / 60.0f),
+                        (float)transitionInfo->endFadeFromTransitionFrames * (1.0f / 60.0f), 0, 0);
                 mTransitionWaitFrames = transitionInfo->endFadeToTransitionFrames +
                         transitionInfo->endHoldTransitionFrames;
             } else {
                 int transition = cSSXScriptEngine_MakeTransitionObject(ScriptEngine, keScriptTransition_CrossFade,
                     transitionInfo->endTransitionColour);
-                cTransitionMan_StartTransitionScreenGrab(snd, 2, transition, 0, (float)transitionInfo->endFadeToTransitionFrames * 0.01666666753590107f);
+                cTransitionMan_StartTransitionScreenGrab(
+                        snd, 2, transition, 0, (float)transitionInfo->endFadeToTransitionFrames * (1.0f / 60.0f));
                 mTransitionWaitFrames = 0;
             }
             if (mTransitionWaitFrames > 0) {

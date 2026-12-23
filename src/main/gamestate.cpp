@@ -2528,7 +2528,7 @@ void cInputSync::decompressinput(cInputSync_PadSample* out, char* buf)
     int i;
     for (i = 0; i < out->NumButtons; i++) {
         if ((in->NonZeroBitBytes[i >> 3] >> (i & 7)) & 1) {
-            out->Buttons[i] = in->NonZeroBytes[k++] * 0.003921568859368563f;
+            out->Buttons[i] = in->NonZeroBytes[k++] * (1.0f / 255.0f);
         } else {
             out->Buttons[i] = 0.0f;
         }

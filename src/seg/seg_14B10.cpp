@@ -16,6 +16,7 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "ai/rider.h"
+#include "units.h"
 
 //100%
 INCLUDE_ASM("seg/seg_14B10", cAI_setAIState);
@@ -429,16 +430,16 @@ static inline float Clamp_3E80(float v, float lo, float hi)
  */
 void cRider::setupLean(float desLean)
 {
-    float speedScale = Vec4Length(*(&mVelocity)) / 694.538818359375f;
+    float speedScale = Vec4Length(*(&mVelocity)) / 694.5388f;
     if (speedScale < 1.0f)
         desLean = desLean * speedScale;
-    float rawRate = AbsF(desLean - mSlewed[0].cur) * 12.002403259277344f;
-    float leanRate = Clamp_3E80(rawRate, 0.10000000149011612f, 14.001209259033203f);
+    float rawRate = AbsF(desLean - mSlewed[0].cur) * 12.002403f;
+    float leanRate = Clamp_3E80(rawRate, 0.1f, 14.001209f);
     int st = mSurfaceType;
     if (st == eST_Snow_Powder || st == eST_Snow_DeepPowder || st == eST_Impassable)
-        leanRate = leanRate * 0.7561339735984802f;
+        leanRate = leanRate * 0.756134f;
     mSlewed[0].target = desLean;
-    mSlewed[0].rate = leanRate * 0.01666666753590107f;
+    mSlewed[0].rate = leanRate * (1.0f / 60.0f);
 }
 #endif
 
@@ -465,7 +466,7 @@ void cRider::setupRailBalance(float desBal)
     float rawRate = AbsF(desBal - mSlewed[5].cur) * 7.0f;
     float desRate = Clamp_3F38(rawRate, 0.1f, 8.0f);
     mSlewed[5].target = desBal;
-    mSlewed[5].rate = desRate * 0.01666666753590107f;
+    mSlewed[5].rate = desRate * (1.0f / 60.0f);
 }
 #endif
 
@@ -507,19 +508,19 @@ void cRider::setupCrouchBrake(float desCrouch, float desBrake)
 {
     if (0.0f < desCrouch && mSlewed[3].cur != 0.0f) {
         mSlewed[3].target = 0.0f;
-        mSlewed[3].rate = 0.04166241362690926f;
+        mSlewed[3].rate = 0.041662414f;
         return;
     }
     if (0.0f < desBrake && mSlewed[4].cur != 0.0f) {
         mSlewed[4].target = 0.0f;
-        mSlewed[4].rate = 0.10000182688236237f;
+        mSlewed[4].rate = 0.10000183f;
         return;
     }
     if (0.0f < desCrouch && mSlewed[3].cur != 0.0f) {
         desCrouch = 0.0f;
     }
     float crouchDelta = AbsF(desCrouch - mSlewed[4].cur);
-    float crouchRate = (0.1f <= crouchDelta) ? crouchDelta * 0.10000182688236237f : 0.010000183247029781f;
+    float crouchRate = (0.1f <= crouchDelta) ? crouchDelta * 0.10000183f : 0.010000183f;
     mSlewed[4].target = desCrouch;
     mSlewed[4].rate = crouchRate;
     if (0.0f < desBrake) {
@@ -532,7 +533,7 @@ void cRider::setupCrouchBrake(float desCrouch, float desBrake)
     desBrake = flipBackwards_3F88(desBrake, ((char*)this), 0.1f);
     float brakeDelta = Clamp_3F88(AbsF(desBrake - mSlewed[3].cur), 0.1f, 1.0f);
     mSlewed[3].target = desBrake;
-    mSlewed[3].rate = brakeDelta * 0.04166241362690926f;
+    mSlewed[3].rate = brakeDelta * 0.041662414f;
 }
 #endif
 
@@ -565,13 +566,13 @@ void cRider::setupBoostWarp(int isHeld, int isPressed)
         if (BoostPowerBar > 0.0f) {
             if (mBoostStrength == 0.0f) {
                 float x = BoostPowerBar;
-                if (x > 0.6666666865348816f) mBoostStrength = 1.0f;
-                else if (x > 0.3333333432674408f) mBoostStrength = 0.625f;
+                if (x > 2.0f / 3.0f) mBoostStrength = 1.0f;
+                else if (x > 1.0f / 3.0f) mBoostStrength = 0.625f;
                 else mBoostStrength = 0.25f;
                 cSSXAudio_TurboOn(cAudioInterface_bxAudio(), ((char*)this), isPressed);
             }
             if (mPowerUpBoostTimer == 0.0f && mBoostMode != 0 && mUberLevel < 10) {
-                BoostPowerBar -= 0.00150679936632514f;
+                BoostPowerBar -= 0.0015067994f;
             }
             return;
         }
@@ -923,14 +924,14 @@ void cRider::applyJumpPop(float speedFactor)
     float push;
     if (speedFactor < 0.0f) {
         mRiderHandler->AITickOnLoseFocus = -1;
-        push = 0.16339834034442902f;
+        push = 0.16339834f;
     } else {
         push = speedFactor * speedFactor;
-        push *= speed < 972.1808471679688f ? speed * 0.357146680355072f + 361.203125f : 708.4142456054688f;
-        push = Clamp_4298(push, 361.203125f, 708.4142456054688f);
+        push *= speed < 972.18085f ? speed * 0.35714668f + 361.20312f : 708.41425f;
+        push = Clamp_4298(push, 361.20312f, 708.41425f);
     }
-    float lo = fCos(0.8726646900177002f);
-    float hi = fCos(1.2217305898666382f);
+    float lo = fCos(deg2rad(50.0f));
+    float hi = fCos(deg2rad(70.0f));
     if (getMotionState() == MS_Railslide) {
         AddEq_4298(VEL_4298, Scale_4298(Up_4298(this), push));
     } else {
@@ -946,9 +947,9 @@ void cRider::applyJumpPop(float speedFactor)
                          Scale_4298(flat, Dot_4298(*(sV4_4298*)&mGroundForward, flat))));
             sV4_4298 vdir = Normalize_4298(Sub_4298(VEL_4298, Scale_4298(flat, Dot_4298(VEL_4298, flat))));
             float sinLow = fSin(0.0f);
-            float sinHigh = fSin(0.349065899848938f);
+            float sinHigh = fSin(deg2rad(20.0f));
             float sideBlend = tParam * (side.z - sinLow) * (1.0f / (sinHigh - sinLow));
-            sideBlend = Clamp_4298(sideBlend, 0.0f, 0.949999988079071f);
+            sideBlend = Clamp_4298(sideBlend, 0.0f, 0.95f);
             steered = 1;
             dir = Normalize_4298(Add_4298(Scale_4298(dir, 1.0f - sideBlend), Scale_4298(side, sideBlend)));
             VEL_4298 = Add_4298(Add_4298(Scale_4298(VEL_4298, 1.0f - sideBlend), Scale_4298(vdir, sideBlend * speed)), Scale_4298(Scale_4298(dir, push), 0.5f));
@@ -958,14 +959,14 @@ void cRider::applyJumpPop(float speedFactor)
     cWScriptMan_eventJump(cWScriptMan_TheWScriptMan);
     cRider_flagEventBoostPowerUp(
         this, 1, cRiderMetrix_evTakeoff(mMetrix, IsRidingFakie != IsGoofyStance, steered));
-    if (mGroundNormal.z > hi + 0.019999999552965164f) {
+    if (mGroundNormal.z > hi + 0.02f) {
         sV4_4298 dv = Sub_4298(VEL_4298, oldVel);
         sV4_4298 ov = oldVel;
         ov.z = 0.0f;
         dv.z = 0.0f;
         if (Dot_4298(ov, dv) < 0.0f) {
             float slowSpeed = TerminalVelocity * 0.5f;
-            float fastSpeed = TerminalVelocity * 0.699999988079071f;
+            float fastSpeed = TerminalVelocity * 0.7f;
             float k;
             if (slowSpeed <= speed) {
                 if (speed <= fastSpeed)
@@ -986,25 +987,25 @@ void cRider::applyJumpPop(float speedFactor)
     else
         headingDir = t4vect_XAxis_4298;
     *(sV4_4298*)&HalfPipeNormal = headingDir;
-    if (slope < 0.05000000074505806f && slope > -0.05000000074505806f) {
+    if (slope < 0.05f && slope > -0.05f) {
         sV4_4298 lat = Scale_4298(headingDir, Dot_4298(VEL_4298, headingDir) / Dot_4298(headingDir, headingDir));
         SubEq_4298(VEL_4298, lat);
         AddEq_4298(*(sV4_4298*)&mPosition, Scale_4298(headingDir, 4.0f));
         if (!(Flags_4298(this) & 0x20))
-            ScaleEq_4298(VEL_4298, 0.799975574016571f);
+            ScaleEq_4298(VEL_4298, 0.7999756f);
     }
     float len = Len_4298(VEL_4298);
     if (TerminalVelocity < len)
         ScaleEq_4298(VEL_4298, TerminalVelocity / len);
     if (speedFactor >= 0.0f && (mGroundMaterial < 11 || mGroundMaterial > 13) &&
         !PC_HOOK_HANDLED(takeoff_damping, this)) {
-        float tParam = (float)(AITick() - mRiderHandler->AITickOnGainFocus) * 0.01666666753590107f;
+        float tParam = (float)(AITick() - mRiderHandler->AITickOnGainFocus) * (1.0f / 60.0f);
         float k;
-        if (tParam <= 0.5388872623443604f) {
-            k = 0.6939882636070251f;
+        if (tParam <= 0.53888726f) {
+            k = 0.69398826f;
         } else {
-            float rampUp = MinOf((tParam - 0.5388872623443604f) * 1.2326725721359253f, 1.0f);
-            k = rampUp + (1.0f - rampUp) * 0.6939882636070251f;
+            float rampUp = MinOf((tParam - 0.53888726f) * 1.2326726f, 1.0f);
+            k = rampUp + (1.0f - rampUp) * 0.69398826f;
         }
         ScaleEq_4298(VEL_4298, k);
     }
@@ -1099,7 +1100,7 @@ extern "C" bool cRider_isChangeFakieGround_i(char* s) __asm__("cRider_isChangeFa
 extern "C" bool cRider_isChangeFakieGround_i(char* vrider)
 {
     cRider* rider = (cRider*)vrider;
-    float k = 111.11111450195312f;
+    float k = kph2cps(4.0f);
     if (rider->mSlewed[3].cur != 0.0f) {
         return false;
     }
@@ -1440,9 +1441,9 @@ static inline void SetHeading_5168(cRiderAnim* a, float angle)
 void cRider::doChangeFakie()
 {
     IsRidingFakie ^= 1;
-    cRiderAnimBase_changeHeadingOffset(mRiderAnim, 3.1415927410125732f);
+    cRiderAnimBase_changeHeadingOffset(mRiderAnim, 3.1415927f);
     if (IsRidingFakie) {
-        SetHeading_5168(mRiderAnim, 3.1415927410125732f);
+        SetHeading_5168(mRiderAnim, 3.1415927f);
     } else {
         SetHeading_5168(mRiderAnim, 0.0f);
     }
@@ -1664,16 +1665,16 @@ static inline float Atan2_58B8(float y, float x)
         if (y == 0.0f)
             return y;
         if (y >= 0.0f)
-            return 1.5707963705062866f;
-        return -1.5707963705062866f;
+            return 1.5707964f;
+        return -1.5707964f;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f)
     {
         if (y > 0.0f)
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         else
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
     }
     return a;
 }
@@ -1839,7 +1840,7 @@ unsigned int AIrand();
 // Wraps an angle into [-pi, pi).
 static inline float Wrap_5D48(float x)
 {
-    return x - FloorF(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
+    return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
 }
 
 static inline t4Vector GetFront_5D48(cRider* rider)
@@ -1863,7 +1864,7 @@ void cRider::checkForProximityAction()
         ProximityActionDelay = 0.0f;
         return;
     }
-    ProximityActionDelay += 0.01666666753590107f;
+    ProximityActionDelay += 1.0f / 60.0f;
     if (ProximityActionDelay < 1.0f)
         return;
 
@@ -1871,8 +1872,8 @@ void cRider::checkForProximityAction()
     int i;
 
     if ((int)(AIrand() % 100) < 90) {
-        float glance = 1.047197699546814f;
-        float behind = 2.3561947345733643f;
+        float glance = deg2rad(60.0f);
+        float behind = deg2rad(135.0f);
         for (i = 0; i < 6; i++) {
             if (mRelations[i].mValid != 0 && mRelations[i].mAggressive != 0) {
                 if (mRelations[i].LastTauntTick + 600 <= AITick()) {
@@ -1901,7 +1902,7 @@ void cRider::checkForProximityAction()
     }
 
     if ((int)(AIrand() % 100) < 100) {
-        float wide = 2.094395399093628f;
+        float wide = deg2rad(120.0f);
         for (i = 0; i < 6; i++) {
             if (mRelations[i].mValid != 0) {
                 float diff = Wrap_5D48(mRelations[i].mAngle - heading);
@@ -2130,7 +2131,7 @@ bool cRider::checkForPunch(int isLeft, int isRight)
                 mRiderAnim->GraftMask = -1;
             }
             if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 0) == kANCAT_Punch) {
-                float blendStep = mTimeScale * 0.01111111231148243f;
+                float blendStep = mTimeScale * 0.011111112f;
                 float cur = PunchStrength;
                 float newBlend = 1.0f;
                 if (blendStep + 1.0f < cur)
@@ -2405,7 +2406,7 @@ void cHUDFX::update()
     if (ID != kHFX_Null) {
         float lim = MaxDecay;
         if (lim != -1.0f) {
-            float curDecay = CurDecay + 0.01666666753590107f;
+            float curDecay = CurDecay + 1.0f / 60.0f;
             CurDecay = curDecay;
             if (lim <= curDecay)
                 ID = 52;

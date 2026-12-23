@@ -21,6 +21,7 @@
 #include "world/world.h"
 #include "world/worldcache.h"
 #include "placementnew.h"
+#include "units.h"
 
 //100%
 INCLUDE_ASM("object/splinemodifier", cSplineModifier_cSplineModifier);
@@ -67,7 +68,7 @@ INCLUDE_ASM("object/splinemodifier", cSplineModifier_setSpeed);
  */
 void cSplineModifier::setSpeed(float speed)
 {
-    Velocity = speed * 27.77777862548828f;
+    Velocity = kph2cps(speed);
 }
 #endif
 
@@ -143,15 +144,15 @@ void cSplineModifier::update()
             Start = 0;
             Complete = true;
             Velocity = -Velocity;
-            OffsetDistance = Spline.Length - 0.10000000149011612f;
+            OffsetDistance = Spline.Length - 0.1f;
         } else if (mode == kSplineSeq_PingPong) {
             Velocity = -Velocity;
-            OffsetDistance = pos - (pos - (Spline.Length - 0.10000000149011612f));
+            OffsetDistance = pos - (pos - (Spline.Length - 0.1f));
         } else if (mode == 4) {
             Start = 0;
             Complete = true;
             Velocity = -Velocity;
-            OffsetDistance = Spline.Length - 0.10000000149011612f;
+            OffsetDistance = Spline.Length - 0.1f;
         } else {
             OffsetDistance = pos - Spline.Length;
         }
@@ -183,15 +184,15 @@ static inline float Atan2_9830(float y, float x)
         if (y == 0.0f)
             return y;
         if (y >= 0.0f)
-            return 1.5707963705062866f;
-        return -1.5707963705062866f;
+            return 1.5707964f;
+        return -1.5707964f;
     }
     float a = func_0031C228(y / x);
     if (x < 0.0f) {
         if (y > 0.0f)
-            a += 3.1415927410125732f;
+            a += 3.1415927f;
         else
-            a -= 3.1415927410125732f;
+            a -= 3.1415927f;
     }
     return a;
 }
@@ -328,7 +329,7 @@ void cSplineModifier::updateIntersectInfo(tIntersectInfo& body)
     float rateY = 0.0f;
     float rateZ = rateY;
     float dirX = Dir.x;
-    if (9.999999747378752e-06f < AbsF(dirX)) {
+    if (0.00001f < AbsF(dirX)) {
         float ddirY = DDir.y;
         float ddirX = DDir.x;
         float selfX2 = X2;
@@ -437,7 +438,7 @@ cMultiSplineModifier::cMultiSplineModifier(tAddMultiSplineData* desc, tInstanceR
     Radius = 0.0f;
     NumModels = desc->NumModels;
     OrientType = desc->Orient;
-    HeadTweak = desc->Heading * 0.01745329424738884f;
+    HeadTweak = deg2rad(desc->Heading);
     cSpline_init(&Spline, (int)desc->SplineId);
     setSpeed(desc->Speed);
     if (desc->Speed >= 0.0f) {
@@ -642,7 +643,7 @@ INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_setSpeed);
  */
 void cMultiSplineModifier::setSpeed(float speed)
 {
-    Velocity = speed * 27.77777862548828f;
+    Velocity = kph2cps(speed);
 }
 #endif
 
@@ -1132,15 +1133,15 @@ static inline float atan2_AC20(float y, float x)
         if (y == 0.0f)
             return y;
         if (0.0f <= y)
-            return 1.5707963705062866f;
-        return -1.5707963705062866f;
+            return 1.5707964f;
+        return -1.5707964f;
     }
     float r = func_0031C228(y / x);
     if (x < 0.0f) {
         if (0.0f < y)
-            r += 3.1415927410125732f;
+            r += 3.1415927f;
         else
-            r -= 3.1415927410125732f;
+            r -= 3.1415927f;
     }
     return r;
 }
@@ -1316,7 +1317,7 @@ void cMultiSplineModifier::updateIntersectInfo(tIntersectInfo& intInfo)
         float dhdl = 0.0f;
         float dpdl = dhdl;
         float dirX = node->Dir.x;
-        if (9.999999747378752e-06f < AbsF(dirX)) {
+        if (0.00001f < AbsF(dirX)) {
             float ddirY = node->DDir.y;
             float ddirX = node->DDir.x;
             float x2 = node->X2;

@@ -65,6 +65,7 @@
 #include "render/ps2graphicsman.h"
 #include "object/instancenode.h"
 #include "placementnew.h"
+#include "units.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -924,7 +925,7 @@ extern "C" void cRigidBody_rigidImpact(sRmRigid_D4A0* body, t4Vector* point, t4V
     if (mu != 0.0f) {
         t4Vector tangentVel = Vec4Sub(vp, Vec4Scale(*n, normalVel));
         float len = Vec4Length(tangentVel);
-        if (len > 0.0010000000474974513f) {
+        if (len > 0.001f) {
             t4Vector dir = Vec4Div(tangentVel, len);
             float j = -mu * len / (body->invMass + Vec4Dot(dir, Vec3Cross(MulID4A0(body, Vec3Cross(arm, dir)), arm)));
             t4Vector imp = Vec4Scale(dir, j);
@@ -1075,9 +1076,9 @@ extern "C" char* cRollerModifier_cRollerModifier(cRollerModifier* self, tAddRoll
     QuatPosToMat4Volatile(&self->Transform, y.Q, y.P);
     self->updateMOI();
     cRigidBody_updateImplicit((cRigidBody*)&self->Pose);
-    self->ContactElastic = 0.10000000149011612f;
-    self->ContactFriction = 0.4000000059604645f;
-    self->StopContactSpeed = 277.77777099609375f;
+    self->ContactElastic = 0.1f;
+    self->ContactFriction = 0.4f;
+    self->StopContactSpeed = kph2cps(10.0f);
     self->ViscousDrag = 0.0f;
     SetBits_DA70((unsigned int*)(&self->m_pInstance->m_iFlags), 0xFFFFFFDFu, 0x40);
     SetBits_DA70((unsigned int*)(&self->m_pInstance->m_iFlags), 0xFFFFFFFDu, 0x4);
@@ -1140,9 +1141,9 @@ cRollerModifier::cRollerModifier(tAddRollerData* rdata, tIntersectInfo* ii, tCol
     QuatPosToMat4Volatile(&Transform, y.Q, y.P);
     updateMOI();
     cRigidBody_updateImplicit((cRigidBody*)&Pose);
-    ContactElastic = 0.10000000149011612f;
-    ContactFriction = 0.4000000059604645f;
-    StopContactSpeed = 277.77777099609375f;
+    ContactElastic = 0.1f;
+    ContactFriction = 0.4f;
+    StopContactSpeed = kph2cps(10.0f);
     ViscousDrag = 0.0f;
     SetBits_DA70((unsigned int*)(&m_pInstance->m_iFlags), 0xFFFFFFDFu, 0x40);
     SetBits_DA70((unsigned int*)(&m_pInstance->m_iFlags), 0xFFFFFFFDu, 0x4);
@@ -1662,7 +1663,7 @@ void cRollerModifier::collideWorld()
             if (len < lim)
                 elastic = zeroF;
             cRigidBody_rigidImpact_EDC8((cRollerModifier*)&Pose, &hit, &hit.normal, elastic, friction);
-            HitFrequency += 0.016666668f;
+            HitFrequency += 1.0f / 60.0f;
             if (5.0f < Life)
                 Life = 10.0f;
         }
@@ -2075,10 +2076,10 @@ void cUVScrollModifier::update()
         if (On) {
             if (AngVel != 0.0f) {
                 Angle += AngVel;
-                if (AngVel >= 6.2831854820251465f) {
-                    AngVel = AngVel - 6.2831854820251465f;
-                } else if (AngVel <= 6.2831854820251465f) {
-                    AngVel = AngVel + 6.2831854820251465f;
+                if (AngVel >= 6.2831855f) {
+                    AngVel = AngVel - 6.2831855f;
+                } else if (AngVel <= 6.2831855f) {
+                    AngVel = AngVel + 6.2831855f;
                 }
             }
             if (Time >= TimeOn) {
@@ -2385,18 +2386,18 @@ extern "C" void __sti__all_in_one_object_cpp(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (&D_004FF740_v) sV4_FE10(1.0f, 1.0f, 1.0f, 0.5f);
-        new (&D_004FF750_v) sV4_FE10(0.4998680055141449f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FF760_v) sV4_FE10(0.12951700389385223f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FF770_v) sV4_FE10(0.22426900267601013f, 0.9402310252189636f, 0.5425059795379639f, 0.0004030000127386302f);
-        new (&D_004FF780_v) sV4_FE10(0.4652079939842224f, 0.32170501351356506f, 0.9943439960479736f, 0.0f);
-        new (&D_004FF790_v) sV4_FE10(0.17792600393295288f, 1.0f, 1.0f, 0.0f);
-        new (&D_004FF7A0_v) sV4_FE10(0.4411740005016327f, 0.41388601064682007f, 0.3211260139942169f, 0.4398239850997925f);
-        new (&D_004FF7B0_v) sV4_FE10(0.500997006893158f, 0.24849599599838257f, 1.0f, 1.0f);
-        new (&D_004FF7C0_v) sV4_FE10(0.27687299251556396f, 0.6395620107650757f, 0.13423900306224823f, 0.0f);
-        new (&D_004FF7D0_v) sV4_FE10(0.8936439752578735f, 0.5263469815254211f, 0.5051450133323669f, 0.8687300086021423f);
+        new (&D_004FF750_v) sV4_FE10(0.499868f, 1.0f, 1.0f, 0.0f);
+        new (&D_004FF760_v) sV4_FE10(0.129517f, 1.0f, 1.0f, 0.0f);
+        new (&D_004FF770_v) sV4_FE10(0.224269f, 0.940231f, 0.542506f, 0.000403f);
+        new (&D_004FF780_v) sV4_FE10(0.465208f, 0.321705f, 0.994344f, 0.0f);
+        new (&D_004FF790_v) sV4_FE10(0.177926f, 1.0f, 1.0f, 0.0f);
+        new (&D_004FF7A0_v) sV4_FE10(0.441174f, 0.413886f, 0.321126f, 0.439824f);
+        new (&D_004FF7B0_v) sV4_FE10(0.500997f, 0.248496f, 1.0f, 1.0f);
+        new (&D_004FF7C0_v) sV4_FE10(0.276873f, 0.639562f, 0.134239f, 0.0f);
+        new (&D_004FF7D0_v) sV4_FE10(0.893644f, 0.526347f, 0.505145f, 0.86873f);
         new (&D_004FF7E0_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004FF7F0_v) sV4_FE10(1.0f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FF800_v) sV4_FE10(1.0f, 0.550000011920929f, 0.5350000262260437f, 0.550000011920929f);
+        new (&D_004FF800_v) sV4_FE10(1.0f, 0.55f, 0.535f, 0.55f);
         new (&D_004FF810_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004FF820_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004FF830_v) sV4_FE10(1.0f, 0.0f, 0.0f, 0.0f);
@@ -2405,46 +2406,46 @@ extern "C" void __sti__all_in_one_object_cpp(int initialize, int priority)
         new (&D_004FF860_v) sV4_FE10(1.0f, 0.5f, 1.0f, 0.5f);
         new (&D_004FF870_v) sV4_FE10(1.0f, 0.5f, 1.0f, 0.5f);
         new (&D_004FF880_v) sV4_FE10(1.0f, 0.5f, 1.0f, 0.5f);
-        new (&D_004FF890_v) sV4_FE10(1.0f, 0.7828119993209839f, 0.06171900033950806f, 0.03984399884939194f);
-        new (&D_004FF8A0_v) sV4_FE10(1.0f, 1.0f, 0.7988259792327881f, 0.0f);
-        new (&D_004FF8B0_v) sV4_FE10(0.9886710047721863f, 0.9230499863624573f, 0.34311699867248535f, 0.0f);
+        new (&D_004FF890_v) sV4_FE10(1.0f, 0.782812f, 0.061719f, 0.039844f);
+        new (&D_004FF8A0_v) sV4_FE10(1.0f, 1.0f, 0.798826f, 0.0f);
+        new (&D_004FF8B0_v) sV4_FE10(0.988671f, 0.92305f, 0.343117f, 0.0f);
         new (&D_004FF8C0_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF8D0_v) sV4_FE10(1.0f, 1.0f, 0.7976430058479309f, 0.0f);
-        new (&D_004FF8E0_v) sV4_FE10(1.0f, 0.9222670197486877f, 0.34179699420928955f, 0.0f);
-        new (&D_004FF8F0_v) sV4_FE10(1.0f, 0.7847639918327332f, 0.06054700165987015f, 0.04062499850988388f);
-        new (&D_004FF900_v) sV4_FE10(1.0f, 0.800000011920929f, 0.44999998807907104f, 1.0f);
-        new (&D_004FF910_v) sV4_FE10(1.0f, 0.3281260132789612f, 1.0f, 0.3539060056209564f);
+        new (&D_004FF8D0_v) sV4_FE10(1.0f, 1.0f, 0.797643f, 0.0f);
+        new (&D_004FF8E0_v) sV4_FE10(1.0f, 0.922267f, 0.341797f, 0.0f);
+        new (&D_004FF8F0_v) sV4_FE10(1.0f, 0.784764f, 0.060547f, 0.040625f);
+        new (&D_004FF900_v) sV4_FE10(1.0f, 0.8f, 0.45f, 1.0f);
+        new (&D_004FF910_v) sV4_FE10(1.0f, 0.328126f, 1.0f, 0.353906f);
         new (&D_004FF920_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004FF930_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF940_v) sV4_FE10(1.0f, 0.8613290190696716f, 0.38124799728393555f, 0.0f);
+        new (&D_004FF940_v) sV4_FE10(1.0f, 0.861329f, 0.381248f, 0.0f);
         new (&D_004FF950_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF960_v) sV4_FE10(1.0f, 0.3244380056858063f, 1.0f, 0.0f);
+        new (&D_004FF960_v) sV4_FE10(1.0f, 0.324438f, 1.0f, 0.0f);
         new (&D_004FF970_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
         new (&D_004FF980_v) sV4_FE10(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FF990_v) sV4_FE10(0.7007060050964355f, 0.0f, 0.0f, 0.0f);
-        new (&D_004FF9A0_v) sV4_FE10(1.0f, 0.7828530073165894f, 0.06140600144863129f, 0.04146299883723259f);
-        new (&D_004FF9B0_v) sV4_FE10(1.0f, 0.32487601041793823f, 1.0f, 0.35280099511146545f);
-        new (&D_004FF9C0_v) sV4_FE10(1.0f, 1.0f, 0.7977359890937805f, 0.0f);
-        new (&D_004FF9D0_v) sV4_FE10(1.0f, 0.4937489926815033f, 1.0f, 0.49179700016975403f);
+        new (&D_004FF990_v) sV4_FE10(0.700706f, 0.0f, 0.0f, 0.0f);
+        new (&D_004FF9A0_v) sV4_FE10(1.0f, 0.782853f, 0.061406f, 0.041463f);
+        new (&D_004FF9B0_v) sV4_FE10(1.0f, 0.324876f, 1.0f, 0.352801f);
+        new (&D_004FF9C0_v) sV4_FE10(1.0f, 1.0f, 0.797736f, 0.0f);
+        new (&D_004FF9D0_v) sV4_FE10(1.0f, 0.493749f, 1.0f, 0.491797f);
         new (&D_004FF9E0_v) sV4_FE10(1.0f, 1.0f, 1.0f, 1.0f);
-        new (&D_004FF9F0_v) sV4_FE10(1.0f, 0.800000011920929f, 1.0f, 0.800000011920929f);
+        new (&D_004FF9F0_v) sV4_FE10(1.0f, 0.8f, 1.0f, 0.8f);
         new (&D_004FFA00_v) sV4_FE10(1.0f, 1.0f, 0.0f, 0.0f);
         new (&D_004FFA10_v) sV4_FE10(1.0f, 1.0f, 0.0f, 0.0f);
         new (&D_004FFA20_v) sV4_FE10(1.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FFA30_v) sV4_FE10(1.0f, 0.3273420035839081f, 1.0f, 0.35390499234199524f);
-        new (&D_004FFA40_v) sV4_FE10(1.0f, 1.0f, 0.061000000685453415f, 0.039000000804662704f);
-        new (&D_004FFA50_v) sV4_FE10(1.0f, 1.0f, 0.7999979853630066f, 0.0f);
-        new (&D_004FFA60_v) sV4_FE10(1.0f, 0.9589840173721313f, 0.6143789887428284f, 0.0f);
-        new (&D_004FFA70_v) sV4_FE10(1.0f, 0.9285150170326233f, 0.3399839997291565f, 0.0f);
-        new (&D_004FFA80_v) sV4_FE10(1.0f, 0.8738250136375427f, 0.24931700527668f, 0.017578000202775f);
-        new (&D_004FFA90_v) sV4_FE10(1.0f, 0.7843739986419678f, 0.06132800132036209f, 0.03945299983024597f);
+        new (&D_004FFA30_v) sV4_FE10(1.0f, 0.327342f, 1.0f, 0.353905f);
+        new (&D_004FFA40_v) sV4_FE10(1.0f, 1.0f, 0.061f, 0.039f);
+        new (&D_004FFA50_v) sV4_FE10(1.0f, 1.0f, 0.799998f, 0.0f);
+        new (&D_004FFA60_v) sV4_FE10(1.0f, 0.958984f, 0.614379f, 0.0f);
+        new (&D_004FFA70_v) sV4_FE10(1.0f, 0.928515f, 0.339984f, 0.0f);
+        new (&D_004FFA80_v) sV4_FE10(1.0f, 0.873825f, 0.249317f, 0.017578f);
+        new (&D_004FFA90_v) sV4_FE10(1.0f, 0.784374f, 0.061328f, 0.039453f);
         new (&D_004FFAA0_v) sV4_FE10(1.0f, 0.0f, 1.0f, 0.0f);
         new (&D_004FFAB0_v) sV4_FE10(1.0f, 1.0f, 0.0f, 0.0f);
         new (&CatmullRom_m) sMat_FE10(-0.5f, 1.5f, -1.5f, 0.5f,
                                       1.0f, -2.5f, 2.0f, -0.5f,
                                       -0.5f, 0.0f, 0.5f, 0.0f,
                                       0.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FFB00_v) sV4_FE10(1.0f, sV3_FE10(0.23000000417232513f, 0.2800000011920929f, 0.5f));
+        new (&D_004FFB00_v) sV4_FE10(1.0f, sV3_FE10(0.23f, 0.28f, 0.5f));
         new (&D_004FFB10_v) sV4_FE10(D_004FF7F0_v);
         cBucketMan_cBucketMan(&gBucketMan);
     }
@@ -8454,9 +8455,9 @@ void cPS2DeferManager::writeVu1ProgramSetup(int type, int mode, unsigned int w3,
             pk.p += 2;
             pk.p[0] = 0x10000006;
             pk.p[1] = 0;
-            k[0] = 0.3333333432674408f;
-            k[1] = 0.20000000298023224f;
-            k[2] = 0.1428571492433548f;
+            k[0] = 1.0f / 3.0f;
+            k[1] = 0.2f;
+            k[2] = 1.0f / 7.0f;
             k[3] = 0;
             pk.p[2] = 0x0000021200000200;
             pk.p[3] = 0;
