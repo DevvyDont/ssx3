@@ -4,7 +4,7 @@ docs/online/HUB.md section 89): hub_stub.py --ctm, its segments' race servers an
 friends, make a party and ride together from the game's own menus. One command, a PASS or FAIL line per step.
 
     tools/online/ctm_session.py --server SRV --exe EXE --out DIR [--port P] [--scenario NAME[,NAME...]] [--frames]
-                                [--windows] [--list]
+                                [--speed N] [--windows] [--list]
 
 SRV: a host_build.py server (ssx3_server); EXE: a development build's client (ssx3_host, or ssx3_host.exe with
 --windows: hidden, the D3D11 back end, run from %TEMP%\\FOLDER (--win-folder); a release build ignores SSX3_TEST_CTL).
@@ -2276,6 +2276,13 @@ SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challeng
                                      medals, hold)}
 
 
+# Real time only (--speed). Judged by the clock on the wall: a loss, a timeout, what an evening costs. And the lodge: its
+# steps take real seconds while the partner rides on, at N times the distance (at 4 it rode into an event gate).
+REAL_TIME = {"usage", "clock", "killed", "loss7", "loss10", "loss120", "eventloss", "crash", "hubstop", "hubkill",
+             "lobbycrash", "vote", "lodge", "spend", "stations", "riders", "onecareer", "wononly", "woncoop",
+             "offline"}
+
+
 def iso_path():
     p = os.environ.get("SSX3_ISO")
     if p:
@@ -2299,6 +2306,10 @@ def main():
     ap.add_argument("--window", default="1280x720", help="the pictures' size (--windows)")
     ap.add_argument("--windows", action="store_true", help="the clients are a Windows exe (from WSL)")
     ap.add_argument("--win-folder", default="ssx3_ctm_session", help="the folder under %%TEMP%% (--windows)")
+    ap.add_argument("--speed", type=int, default=1, choices=range(1, 9), metavar="N",
+                    help="the servers' and the clients' game clock, N times real time (SSX3_SPEED; Linux clients), for "
+                    "the long rides: 4 stays in sync (2026-12-23); at 8 inputs come late. Not for the scenarios of "
+                    "REAL_TIME")
     ap.add_argument("--commit", type=int, default=3600, help="ticks between a world segment's commits")
     ap.add_argument("--sandbox", action="store_true", help="the servers in the box's sandbox (race_sandbox.py)")
     ap.add_argument("--char-a", type=int, default=4, help="the first player's rider (0-9)")
@@ -2317,6 +2328,13 @@ def main():
     if not a.server or not a.exe or not a.out or not os.path.isfile(a.iso):
         ap.error("--server, --exe, --out and a disc (SSX3_ISO) are needed")
     a.server, a.exe = os.path.abspath(a.server), os.path.abspath(a.exe)
+    if a.speed > 1:
+        if a.windows:
+            ap.error("--speed: Linux clients only (a Windows client's sound and pictures keep real time)")
+        slow = [n for n in a.scenario.split(",") if n in REAL_TIME]
+        if slow:
+            ap.error(f"--speed: {', '.join(slow)}: rides at real time only (REAL_TIME)")
+        os.environ["SSX3_SPEED"] = os.environ["CTM_ENV_SSX3_SPEED"] = str(a.speed)     # (the hub's servers inherit it)
     r = Run(a)
     code = 2
     try:
