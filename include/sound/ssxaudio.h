@@ -802,6 +802,7 @@ struct cSSXAudio : cController {
     void StartRiderMusicEvent(int id, cRider* obj) __asm__("cSSXAudio_StartRiderMusicEvent");
     void EndRiderMusicEvent(int id, cRider* obj) __asm__("cSSXAudio_EndRiderMusicEvent");
     int ReleaseRiderMusicEvent(cRider* obj) __asm__("cSSXAudio_ReleaseRiderMusicEvent");
+    void func_0028D988(cRider* rider, tWPInGameData* trigger) __asm__("func_0028D988");
     int GetRiderMusicEvent() __asm__("cSSXAudio_GetRiderMusicEvent__FPv");
     int GetSongCategory() __asm__("cSSXAudio_GetSongCategory");
     bool IsMusicRadioMode() __asm__("cSSXAudio_IsMusicRadioMode");

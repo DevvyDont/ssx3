@@ -3486,7 +3486,6 @@ void cSSXAudio::CancelRMSData()
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_UpdateAudioWorldPainter);
 #ifdef SKIP_ASM
 extern "C" int cSSXAudio_IsMusicRadioMode(void* self);
-extern "C" void func_0028D988(void* self, void* rider, const void* obj);
 extern "C" int cSSXAudio_NeedWPAmbience(cSSXAudio* self);
 extern "C" void cSSXAudio_ReactToWPAmbienceEvent(cSSXAudio* self, cRider* rider, tWPInGameData* obj);
 extern "C" void cSSXAudio_ReactToWPMixEvent(cSSXAudio* self, cRider* rider, tWPInGameData* obj);
@@ -3514,7 +3513,7 @@ void cSSXAudio::UpdateAudioWorldPainter(cRider* rider)
     if (cSSXAudio_IsMusicRadioMode(this) != 0) {
         float k = -99999.0f;
         tWorldPainterQuery* musicQuery = mpMusicTriggerQuery[idx];
-        func_0028D988(this, rider, musicQuery->queryPosition(pos.x, pos.y, k));
+        func_0028D988(rider, (tWPInGameData*)musicQuery->queryPosition(pos.x, pos.y, k));
         tWorldPainterQuery* mixQuery = mpMixQuery[idx];
         ReactToWPMixEvent(rider, (tWPInGameData*)mixQuery->queryPosition(pos.x, pos.y, k));
     }
