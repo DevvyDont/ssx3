@@ -1,33 +1,1181 @@
+#include "vtable.h"
 #include "common.h"
-#include "pc_hook.h"
 #include "minmax.h"
 #include "eefpu.h"
 #include "vu0.h"
+#include "pc_hook.h"
+#include "ai/riderhandler.h"
 #include "be/beinterface.h"
 #include "be/beintoption.h"
+#include "intersect/bxnash.h"
+#include "animation/rideranimbase.h"
+#include "world/instancerecord.h"
+#include "animation/animsequencer.h"
+#include "animation/gameanimmap.h"
+#include "fe/ferider.h"
+#include "animation/animmodel.h"
+#include "ai/focusbox.h"
+#include "ai/dangerman.h"
+#include "ai/rideranim.h"
+#include "camera/trigger/cameratriggerman.h"
+#include "sound/ssxaudio.h"
+#include "ai/computer.h"
+#include "ai/controlcmd.h"
+#include "world/world.h"
+#include "world/worldcache.h"
+#include "world/worldrecords.h"
+#include "replay/bxreplayframe.h"
+#include "main/ssxapp.h"
+#include "ai/rider.h"
+#include "main/game.h"
+#include "ai/ai.h"
+#include "intersect/riderspheretree.h"
+#include "object/instancenode.h"
+#include "ai/airpredictor.h"
+#include "path/aipath.h"
 #include "path/basepath.h"
 #include "path/trackpath.h"
 #include "visualfx/splashfx.h"
 #include "ai/ridermetrix.h"
 #include "main/gamemode.h"
-#include "path/aipath.h"
-#include "ai/rideranim.h"
-#include "ai/focusbox.h"
 #include "path/pathsys.h"
 #include "bx/math3d.h"
-#include "animation/animmodel.h"
-#include "ai/airpredictor.h"
 #include "replay/frameptr.h"
-#include "ai/riderhandler.h"
-#include "ai/controlcmd.h"
-#include "sound/ssxaudio.h"
-#include "ai/computer.h"
 #include "be/beintnewrace.h"
-#include "world/world.h"
-#include "main/game.h"
-#include "main/ssxapp.h"
-#include "ai/rider.h"
-#include "ai/ai.h"
+
+unsigned int AIrand();
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_cComputer);
+#ifdef SKIP_ASM
+/**
+ * Constructs a computer rider and runs its Init (cComputer_Init).
+ *
+ * g++ 2.95 builds the cRider virtual base first when this is the complete object (both cAI callers), points the
+ * 31 parts' virtual-base pointers at it (+0xF50), runs the cRiderHandler constructor not in charge and installs
+ * cComputer's vtables (not in charge: patched copies on its own stack).
+ *
+ * @param isActor  nonzero for a podium or lodge actor (On Tour isActor): sets mIsActor
+ */
+cComputer::cComputer(int isActor)
+{
+    if (isActor)
+        mIsActor = 1;
+    Init();
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_Init);
+#ifdef SKIP_ASM
+extern "C" cComputer::tCruiseLogicFn cComputer_mCruiseLogic[4];
+extern t4Vector t4vect_Origin;
+extern "C" void cComputer_initRiderDifficulty(void* self);
+extern "C" void cComputer_resetCounters(void* self);
+extern "C" void* MEM_fill_8E88(void* dst, int value, int size) __asm__("MEM_fill");
+
+// PORT: the unit later declares cComputer_Init without parameters; it takes the rider.
+void cComputer_Init_self(char* self) __asm__("cComputer_Init");
+
+/**
+ * Resets a computer rider's AI state.
+ *
+ * Clears its trick flags, timers and counters (mGrabID and later mTargetID = -1), zeroes mStartJumpPos and
+ * mEndJumpPos, runs cComputer_initRiderDifficulty, sets mAccuracy = 1.0, installs the cruise logic member-function
+ * pointer (cruiseLogic = cComputer_mCruiseLogic[1]; On Tour cComputer::mCruiseLogic) with mCruiseLogicID = 1, clears
+ * the three 0x3C-byte history tables (GrabHistoryCounter, UberHistoryCounter, TweakHistoryCounter; MEM_fill) and runs
+ * cComputer_resetCounters. Called at the end of cComputer_cComputer and by func_00108F88.
+ */
+void cComputer::Init()
+{
+    mGrabID = -1;
+    mIsSpinTrick = 0;
+    mIsGonnaMessUp = 0;
+    mIsNaturalAir = 0;
+    mToRail = 0;
+    mIsUber = 0;
+    mIsTweak = 0;
+    mToPipe = 0;
+    mHoldToLandTime = 0.0f;
+    mSpinAxis = 0.0f;
+    mFlipAxis = 0.0f;
+    mGrabStartTime = 0.0f;
+    mGrabEndTime = 0.0f;
+    mDesiredSpeed = 0.0f;
+    mWanderTime = 0;
+    mBadHeadingTime = 0;
+    mCruiseLogicID = 0;
+    mBlockTimer = 0.0f;
+    mShouldIBlock = 0;
+    mStartJumpPos = t4vect_Origin;
+    mEndJumpPos = t4vect_Origin;
+    mBoardPressTimer = 0;
+    cComputer_initRiderDifficulty(this);
+    mTargetID = -1;
+    mAccuracy = 1.0f;
+    cruiseLogic = cComputer_mCruiseLogic[1];
+    mCruiseLogicID = 1;
+    do {
+        MEM_fill_8E88(&GrabHistoryCounter[0], 0, 0x3C);
+        MEM_fill_8E88(&UberHistoryCounter[0], 0, 0x3C);
+        MEM_fill_8E88(&TweakHistoryCounter[0], 0, 0x3C);
+    } while (0);
+    cComputer_resetCounters(this);
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", func_00108F88);
+#ifdef SKIP_ASM
+/**
+ * Calls cComputer_Init on @p computer.
+ *
+ * Nothing in the build references it.
+ *
+ * @param computer  the computer rider
+ */
+extern "C" void func_00108F88(cComputer* computer) {
+    computer->Init();
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", _$_9cComputer);
+#ifdef SKIP_ASM
+#include "replay/bxreplayframe.h"
+#include "object/being.h"
+
+// g++'s names for ~cAngerFX and ~cDynamicSprayFX, which this destructor calls: retail's dtors are still views
+// (visualfx/angerfx.cpp: no member for the +4 buffer yet; visualfx/boardwakefx.cpp: delete[] via cMemMan_free).
+__asm__("_$_8cAngerFX = cAngerFX__cAngerFX");
+__asm__("_$_15cDynamicSprayFX = cDynamicSprayFX__cDynamicSprayFX");
+
+/**
+ * Destroys a computer rider; cComputer has nothing of its own to release.
+ *
+ * g++ 2.95 destroys the cRiderHandler parts in reverse order (calling the out-of-line destructors of the FX and
+ * wipeout-motion parts, inlining the others), then the cRider virtual base when in charge (_$_6cRider), and
+ * frees the memory when deleting. It fills the destructor slot of cComputer_cScriptObject_vtbl and
+ * cComputer_cRider_vtbl.
+ */
+cComputer::~cComputer()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_getControlCmd);
+#ifdef SKIP_ASM
+// PORT: PS2-only inline asm; needs a C fallback off-PS2.
+// From peak3project's fork (github.com/peak3project/ssx3).
+extern "C" void MEM_fill(void* dst, int value, int size);
+extern "C" float cComputer_setupWarp(void* self);
+extern "C" void cRider_updateTimeWarp(void* self, float v);
+int cRider_getControlState_A768(void*) __asm__("cRider_getControlState__FPv");
+extern "C" void cComputer_getPrewindCmd(cComputer* self, tPrewindCmd* cmd);
+extern "C" void cComputer_getGateCmd(cComputer* self, tGateCmd* cmd);
+extern "C" void cComputer_getNaturalAirCmd(cComputer* self, tNaturalAirCmd* cmd);
+extern "C" void cComputer_getRailslideCmd(cComputer* self, tRailslideCmd* cmd);
+extern "C" int cComputer_getSpinCmd(cComputer* self, tSpinCmd* cmd);
+extern "C" void cComputer_getWipeoutCmd(cComputer* computer, tWipeoutCmd* controlCmd);
+extern "C" void cComputer_getBoardPressCmd(cComputer* self, tBoardPressCmd* cmd);
+
+/**
+ * Builds this computer rider's control command for the frame, the AI's stand-in for reading a pad.
+ *
+ * Zeroes the 8-byte command, applies the rubber-band time warp (cRider_updateTimeWarp() with cComputer_setupWarp's
+ * factor), then fills it with the get*Cmd for the rider's control state: cruise (cComputer_getCruiseCmd), board press,
+ * prewind, natural air, spin, gate, railslide or wipeout (cComputer_getWipeoutCmd); other states leave it empty.
+ * Outside CS_Spin it clears mGrabEndTime.
+ *
+ * @param _cmd  the command to fill (On Tour tControlCmd&)
+ */
+// Clears the pad input, updates the rider, then runs the input handler for the rider state.
+void cComputer::getControlCmd(tControlCmd* _cmd)
+{
+    MEM_fill(_cmd, 0, 8);
+    if (!PC_HOOK_HANDLED(track_warp, static_cast<cRider*>(this))) // PC: an imported track's own catch-up (pc/tracks)
+        updateTimeWarp(cComputer_setupWarp((char*)this));
+    int state = cRider_getControlState_A768(static_cast<cRider*>(this));
+    switch (state) {
+    case CS_Cruise:
+        getCruiseCmd(&_cmd->CruiseCmd);
+        break;
+    case CS_Prewind:
+        getPrewindCmd(&_cmd->PrewindCmd);
+        break;
+    case CS_Gate:
+        getGateCmd(&_cmd->GateCmd);
+        break;
+    case CS_NaturalAir:
+        getNaturalAirCmd(&_cmd->NaturalAirCmd);
+        break;
+    case CS_Railslide:
+        getRailslideCmd(&_cmd->RailslideCmd);
+        break;
+    case CS_Spin:
+        getSpinCmd(&_cmd->SpinCmd);
+        break;
+    case CS_Wipeout:
+        getWipeoutCmd(&_cmd->WipeoutCmd);
+        break;
+    case CS_BoardPress:
+        getBoardPressCmd(&_cmd->BoardPressCmd);
+        break;
+    case CS_Bump: case CS_Reset: case CS_FinishLine: case CS_Handplant: case CS_UberGrind: case CS_Void:
+        break;
+    }
+    if (state != CS_Spin) {
+        mGrabEndTime = 0.0f;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_writeToReplayFrame);
+#ifdef SKIP_ASM
+// PORT: PS2-only inline asm; needs a C fallback off-PS2.
+extern "C" void cRiderHandler_writeToReplayFrame_A898(char*, void*) __asm__("cRiderHandler_writeToReplayFrame");
+
+/**
+ * Writes the AI rider into a replay frame: the rider handler state, then the computer state.
+ *
+ * Calls cRiderHandler_writeToReplayFrame, then the stream's first virtual (write) with the cComputerState block at
+ * +0xDF0 (336 bytes, up to +0xF40: it includes mCruiseLogicID at +0xF38 but not the cruise-logic pointer at +0xF44,
+ * which cComputer_readFromReplayFrame rebuilds).
+ *
+ * @param data      the replay frame stream written to (On Tour cReplayFramePtr* data)
+ */
+void cComputer::writeToReplayFrame(cBxReplayFrame* data)
+{
+    cRiderHandler_writeToReplayFrame_A898(((char*)this), data);
+    data->write((const char*)&mDesiredSpeed, 336);
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_readFromReplayFrame);
+#ifdef SKIP_ASM
+// PORT: PS2-only inline asm; needs a C fallback off-PS2.
+extern "C" cComputer::tCruiseLogicFn cComputer_mCruiseLogic_A8E8[4] __asm__("cComputer_mCruiseLogic");
+extern "C" void cRiderHandler_readFromReplayFrame(void* self, void* src);
+
+/**
+ * Reads the AI rider back from a replay frame: the rider handler state, then the computer state.
+ *
+ * Calls cRiderHandler_readFromReplayFrame, then the stream's second virtual (read) into the cComputerState block at
+ * +0xDF0 (336 bytes), and rebuilds the cruise-logic member-function pointer (+0xF44) from cComputer_mCruiseLogic[mCruiseLogicID]
+ * (the short at +0xF38), as cComputer_setCruiseLogic does, since the saved pointer is not portable between runs.
+ *
+ * @param data  the replay frame stream read from (On Tour cReplayFramePtr* data)
+ */
+void cComputer::readFromReplayFrame(cBxReplayFrame* data)
+{
+    cRiderHandler_readFromReplayFrame(((char*)this), data);
+    data->read((char*)&mDesiredSpeed, 336);
+    short state = mCruiseLogicID;
+    cruiseLogic = cComputer_mCruiseLogic_A8E8[state];
+    mCruiseLogicID = state;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_getCruiseCmd);
+#ifdef SKIP_ASM
+extern "C" int cComputer_checkForReset(void*);
+extern "C" int cComputer_checkForBlock(void*);
+extern "C" int cComputer_checkForPunching(void*, int*);
+
+/**
+ * Fills the computer rider's cruise command.
+ *
+ * Sets bit 12 of the command from cComputer_checkForReset and clears mToRail (+0xE20). When
+ * cComputer_checkForPunching finds a punch it sets bit 19 (its flag set) or bit 18 (flag clear); otherwise when
+ * cComputer_checkForBlock is true it sets both. Then it calls the current cruise logic, the pointer-to-member at
+ * +0xF44 (set from cComputer_mCruiseLogic), with the command. cComputer_getControlCmd calls it.
+ *
+ * @param cruiseCmd  the cruise command
+ */
+void cComputer::getCruiseCmd(tCruiseCmd* cruiseCmd)
+{
+    int punchRight;
+    cruiseCmd->Reset = cComputer_checkForReset(this);
+    mToRail = 0;
+    if (cComputer_checkForPunching(this, &punchRight)) {
+        if (punchRight)
+            cruiseCmd->AttackRight = 1;
+        else
+            cruiseCmd->AttackLeft = 1;
+    } else if (cComputer_checkForBlock(this)) {
+        cruiseCmd->AttackRight = 1;
+        cruiseCmd->AttackLeft = 1;
+    }
+    (this->*cruiseLogic)(cruiseCmd);
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_getPrewindCmd);
+#ifdef SKIP_ASM
+extern "C" float cComputer_calcTurn_AA70(void*, t4Vector*) __asm__("cComputer_calcTurn");
+
+/**
+ * Builds the prewind command: speed crouch, jump timing at the lip, steering at the jump and the trick axes.
+ *
+ * Sets bit 14 when 5 km/h under mDesiredSpeed. For a pipe jump (mToPipe) it sets bit 13 until the rider is within 50 of
+ * the jump's length from mStartJumpPos, and returns. Otherwise a jump event (PE_Jump) within 50 ahead sets bit 13 and
+ * steers (low field of word 1) at the jump's end point minus half of the rider's +0x490 point minus its position. The
+ * fields at bits 15-20 and 21-26 get mSpinAxis and mFlipAxis.
+ *
+ * @param cmd  the prewind command (On Tour tPrewindCmd)
+ */
+void cComputer::getPrewindCmd(tPrewindCmd* cmd)
+{
+    tPathEventNode buf[12];
+    cRider* rider = this;
+    cAIPath* trk = rider->AIPath;
+    int n = trk->getEventsInRange(rider->PrevPathParam, rider->PathParam + 50.0f, buf, 12);
+    const int kNoJumpEvent = -1; // sel: no jump event in range
+    int sel = kNoJumpEvent;
+    if (Vec4Length(mVelocity) < mDesiredSpeed - 138.88890075683594f)
+        cmd->BoostHeld = 1;
+    if (mToPipe) {
+        t4Vector jumpSpan = Vec4SubNoClobber(mEndJumpPos, mStartJumpPos);
+        t4Vector fromJumpStart = Vec4SubNoClobber(mPosition,
+                mStartJumpPos);
+        if (Vec4Length(fromJumpStart) < Vec4Length(jumpSpan) - 50.0f)
+            cmd->JumpHeld = 1;
+        return;
+    }
+    for (int i = 0; i < n; i++) {
+        if (buf[i].Type == PE_Jump) {
+            sel = i;
+            cmd->JumpHeld = 1;
+            break;
+        }
+    }
+    float* ctl = (float*)(&mDesiredSpeed);
+    if (sel != kNoJumpEvent) {
+        cRider* riderBytes = this;
+        t4Vector half = Vec4SubNoClobber(riderBytes->PathPos, riderBytes->mPosition);
+        half = Vec4ScaleNoClobber(half, 0.5f);
+        t4Vector pos = trk->getPathPos(0, buf[sel].ParamEnd);
+        t4Vector toTarget = Vec4SubNoClobber(pos, half);
+        cmd->PrewindTurn = (int)(cComputer_calcTurn_AA70(((char*)this), &toTarget) * 31.0f);
+    }
+    cmd->PrewindSpin = (int)(ctl[18] * 31.0f);
+    cmd->PrewindFlip = (int)(ctl[19] * 31.0f);
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("ai/computer", cComputer_getBoardPressCmd);
+#ifdef SKIP_ASM
+
+extern "C" int cComputer_checkForBoardPress(cComputer*, int*);
+extern "C" float cComputer_calcTurn(void*, t4Vector*);
+
+static inline float clamp_AD78(float v, float lo, float hi)
+{
+    return (v >= lo) ? MinOf(v, hi) : lo;
+}
+
+/**
+ * Builds the board-press command: steering at the path target and, at a press event, the press and balance.
+ *
+ * The field at bits 18-23 gets the turn toward the path target (calcTurn). When checkForBoardPress
+ * (cComputer_checkForBoardPress) finds a press event ahead, the low field of word 1 gets -31 for a positive event value and
+ * +31 otherwise, and the field at bits 24-29 gets twice the side vector's z, clamped to 1 (when over 0.1 in
+ * size); with no event the word-1 field is 0.
+ *
+ * @param cmd  the board-press command (On Tour tBoardPressCmd)
+ */
+void cComputer::getBoardPressCmd(tBoardPressCmd* cmd)
+{
+    int flag;
+    int pressMarkerFound = checkForBoardPress(&flag);
+    float pressDir = 1.0f;
+    if (flag)
+        pressDir = -1.0f;
+    {
+        t4Vector targetPos = calculateTargetPos();
+        cmd->CruiseTurn = (int)(cComputer_calcTurn(((char*)this), &targetPos) * 31.0f);
+    }
+    if (pressMarkerFound) {
+        cmd->BoardPress = (int)(pressDir * 31.0f);
+        t4Vector sideAxis = mMatrix.row[0];
+        float z = sideAxis.z + sideAxis.z;
+        float y = clamp_AD78(z, -1.0f, 1.0f);
+        if (AbsF(y) > 0.1f)
+            cmd->RailBalance = (int)(y * 31.0f);
+    } else {
+        cmd->BoardPress = 0;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_getRailslideCmd);
+#ifdef SKIP_ASM
+
+extern "C" int cComputer_checkForJumpEvent(cComputer* self, float* speed, int* below, int* o3, int* o4, int* o5, int* o6);
+extern "C" void cComputer_setupPrewindState_AED8(char*, int, int, int, int) __asm__("cComputer_setupPrewindState");
+extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
+extern "C" int cComputer_checkForSpeedZone(cComputer*, float*, int*);
+
+static inline float clamp_AED8(float v, float lo, float hi)
+{
+    return (v >= lo) ? MinOf(v, hi) : lo;
+}
+
+/**
+ * Builds the railslide command: jumping off at a jump event, balance, rail spins and speed pumping.
+ *
+ * Copies the jump event's toRail flag into mToRail (uninitialised stack data when there is no event) and always sets
+ * bits 17-24. At a jump the rider has reached it sets bits 13-14 and calls setupPrewindState(). Otherwise the field at
+ * bits 25-30 gets twice the side vector's z (clamped, when over 0.1), the low field of word 1 gets +31 for a negative
+ * mSpinAxis and -31 otherwise (not for RailslideMode kRSM_FS or kRSM_BS, or channel-2 animation category
+ * kANCAT_RailSpin), and bit 16 is set in a reached speed zone (cComputer_checkForSpeedZone) when 5 km/h too slow.
+ *
+ * @param cmd  the railslide command (On Tour tRailslideCmd)
+ */
+void cComputer::getRailslideCmd(tRailslideCmd* cmd)
+{
+    int below, toPipe, toRail, isSpin, isFlip, ok;
+    int jumpEvent = checkForJumpEvent((float*)(&mDesiredSpeed), &below, &toPipe, &toRail, &isSpin, &isFlip);
+    mToRail = toRail;
+    *(unsigned int*)cmd |= 0x1FE0000;
+    if (jumpEvent && below) {
+        *(unsigned int*)cmd |= 0x6000;
+        cComputer_setupPrewindState_AED8(((char*)this), isSpin, isFlip, toRail, toPipe);
+        return;
+    }
+    t4Vector sideAxis = mMatrix.row[0];
+    float z = sideAxis.z + sideAxis.z;
+    float y = clamp_AED8(z, -1.0f, 1.0f);
+    if (AbsF(y) > 0.1f)
+        cmd->RailBalance = (int)(y * 31.0f);
+    cRider* rider = this;
+    if ((unsigned int)(rider->RailslideMode - kRSM_FS) >= 2 &&
+        cRiderAnimBase_getCurrentAnimCategory(rider->mRiderAnim, 2) != kANCAT_RailSpin) {
+        float spinSign = (mSpinAxis < 0.0f) ? 1.0f : -1.0f;
+        cmd->RailSpin = (int)(spinSign * 31.0f);
+    }
+    int speedMarkerFound = checkForSpeedZone((float*)(&mDesiredSpeed), &ok);
+    float len = Vec4Length(mVelocity);
+    if (speedMarkerFound && ok && len < mDesiredSpeed - 138.88890075683594f)
+        *(unsigned int*)cmd |= 0x10000;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_setupEndSpin);
+#ifdef SKIP_ASM
+
+/**
+ * Stops the AI's spin and flip inputs in time to land, using the spin control's time predictions.
+ *
+ * Both axes are zeroed when heading for a rail with under 1 s of air. Otherwise, for a spin trick, the spin
+ * stops when the current half turn (predictSpinSec) cannot finish within @p airTime + 0.1 s, or when another half
+ * turn would not fit and the current one needs under 0.4 s; the flip uses the same test (predictFlipSec) and
+ * stops both axes.
+ *
+ * @param airTime  air time left, in seconds (On Tour airTime)
+ */
+void cComputer::setupEndSpin(float airTime)
+{
+    float spinCur, spinNext, flipCur, flipNext;
+    mRiderHandler->predictSpinSec(&spinCur, &spinNext);
+    mRiderHandler->predictFlipSec(&flipCur, &flipNext);
+    int stop = 0;
+    if (mToRail && airTime < 1.0f)
+        stop = 1;
+    if (stop) {
+        mFlipAxis = 0.0f;
+        mSpinAxis = 0.0f;
+        return;
+    }
+    if (!mIsSpinTrick)
+        return;
+    if (mSpinAxis != 0.0f) {
+        float lim = airTime + 0.1f;
+        if (lim < spinCur)
+            mSpinAxis = 0.0f;
+        else if (lim < spinNext && spinCur - 0.4f < 0.0f)
+            mSpinAxis = 0.0f;
+    }
+    if (mFlipAxis != 0.0f) {
+        float lim = airTime + 0.1f;
+        if (lim < flipCur) {
+            mFlipAxis = 0.0f;
+            mSpinAxis = 0.0f;
+        } else if (lim < flipNext && flipCur - 0.4f < 0.0f) {
+            mFlipAxis = 0.0f;
+            mSpinAxis = 0.0f;
+        }
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_getSpinCmd);
+#ifdef SKIP_ASM
+// Pad stick setter (an inline accessor: the value is expanded before the field mask).
+static inline void SetW12_B250(tSpinCmd* pad, int v)
+{
+    pad->AirAdjRotLR = v;
+}
+
+extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
+extern "C" void cComputer_setupEndSpin(cComputer*, float);
+extern "C" int cComputer_chooseGrabMain(char*, float);
+
+/**
+ * Builds the in-air trick command: spin and flip axes, the grab to hold, and when the grab starts and ends.
+ *
+ * Takes the air time left from the air predictor (100 when it has no landing) and counts frames with over 15 s of air
+ * at rider +0x484; at 31 it sets bit 12 instead (probably a reset). A rider not set to mess up runs setupEndSpin(),
+ * picks a grab with chooseGrabMain() when there is time and none is held, and drops it near the landing
+ * (mHoldToLandTime + 0.3 s), 2 s into a non-uber (kANCAT_Uber) grab or before a rail; a messing-up rider picks a random
+ * grab once it is not flipping. The command gets mSpinAxis, mFlipAxis, mGrabID (bits 16-23), the tweak/uber bit 14 and,
+ * toward a rail, -31 at word 1 bits 12-17.
+ *
+ * @param cmd  the spin command (On Tour tSpinCmd)
+ * @return -1 when no grab is chosen (mGrabID is kNoGrab); otherwise no value is set (On Tour's getSpinCmd
+ *         returns nothing)
+ */
+// Returns -1 only when no trick is queued, and has no value otherwise (the caller ignores it): the retail
+// tail keeps `lw E0C; li v0,-1` with no branch. The noop `v0 = -1` return arm survives reload as a USE,
+// so jump2 only deletes the branch after sched2 and the compare loads stay.
+int cComputer::getSpinCmd(tSpinCmd* cmd)
+{
+    cAirPredictor* obj = mAirPredictor;
+    int simState = obj->SimState;
+    int ok = 0;
+    if (simState == cAirPredictor::kSS_SimDone || simState == cAirPredictor::kSS_SimCheckObjectsDone)
+        ok = 1;
+    float gap;
+    if (ok) {
+        gap = obj->TotalAirTime - obj->CurAirTime;
+        if (gap > 15.0f)
+            (mEndOfTheWorldTimer)++;
+        else
+            mEndOfTheWorldTimer = 0;
+    } else {
+        gap = 100.0f;
+        mEndOfTheWorldTimer = 0;
+    }
+    if (mEndOfTheWorldTimer >= 31) {
+        mEndOfTheWorldTimer = 0;
+        cmd->Reset = 1;
+    } else {
+        if (mIsGonnaMessUp == 0) {
+            setupEndSpin(gap);
+            if (mGrabEndTime <= 0.0f)
+                mGrabEndTime = 15.0f;
+            if (mIsNaturalAir) {
+                mGrabEndTime = gap;
+                mIsNaturalAir = 0;
+            } else if (mGrabID == cComputerState::kNoGrab && gap > 0.5f && gap < mGrabEndTime &&
+                       cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2)
+                           != kANCAT_Uber) {
+                mGrabID = cComputer_chooseGrabMain(((char*)this), gap);
+            } else {
+                int stop = 0;
+                if (mToRail && gap < 1.0f)
+                    stop = 1;
+                if (stop) {
+                    mIsTweak = 0;
+                    mGrabID = cComputerState::kNoGrab;
+                } else if (gap <= mHoldToLandTime + 0.30000001192092896f ||
+                           (mGrabStartTime - gap > 2.0f && mIsUber == 0)) {
+                    mIsTweak = 0;
+                    mGrabID = cComputerState::kNoGrab;
+                    mIsUber = 0;
+                }
+            }
+        } else if (mFlipAxis == 0.0f && mGrabID == cComputerState::kNoGrab) {
+            mGrabID = (unsigned int)AIrand() % 15;
+            if (AIrand() & 1)
+                mIsTweak = 1;
+        }
+        float* ctl = (float*)(&mDesiredSpeed);
+        cmd->SpinAdjust = (int)(ctl[18] * 31.0f);
+        cmd->FlipAdjust = (int)(ctl[19] * 31.0f);
+        cmd->GrabID = mGrabID;
+        if (mIsUber)
+            cmd->Tweak = 1;
+        else if (mIsTweak)
+            cmd->Tweak = 1;
+        else
+            cmd->Tweak = 0;
+        if (mToRail == true)
+            SetW12_B250(cmd, -0x1F);
+        if (mGrabID == cComputerState::kNoGrab)
+            return -1;
+    }
+#ifdef HOST
+    // clang compiles flowing off the end of a value-returning function to a trap (ud2); the caller ignores the value
+    return -1;
+#endif /* HOST */
+}
+#endif
+
+//100% - objdiff report; single-function view differs only in a relocation name
+INCLUDE_ASM("ai/computer", cComputer_getNaturalAirCmd);
+#ifdef SKIP_ASM
+// PORT: PS2-only inline asm; needs a C fallback off-PS2.
+
+extern "C" float cComputer_calcTurn_B590(void*, t4Vector*) __asm__("cComputer_calcTurn");
+
+/**
+ * Builds the command for natural (unplanned) air: random spins and flips sized to the air time.
+ *
+ * Takes the air time from the air predictor (0 without a landing), sets mIsNaturalAir and clears mIsGonnaMessUp,
+ * mToRail and the grab. Over 1 s it spins in a random direction and over 3 s it also flips (either sets mIsSpinTrick).
+ * Under 0.5 s with neither it steers at the path target (bits 24-29, negated calcTurn). Byte 2 gets mGrabID, which is
+ * always cComputerState::kNoGrab here.
+ *
+ * @param cmd  the natural-air command (On Tour tNaturalAirCmd)
+ */
+void cComputer::getNaturalAirCmd(tNaturalAirCmd* cmd)
+{
+    cAirPredictor* airPredictor = mAirPredictor;
+    int st = airPredictor->SimState;
+    int ok = 0;
+    if (st == cAirPredictor::kSS_SimDone || st == cAirPredictor::kSS_SimCheckObjectsDone)
+        ok = 1;
+    float airTimeLeft;
+    if (ok)
+        airTimeLeft = airPredictor->TotalAirTime - airPredictor->CurAirTime;
+    else
+        airTimeLeft = 0.0f;
+    mIsSpinTrick = 0;
+    mIsGonnaMessUp = 0;
+    mIsNaturalAir = 1;
+    mToRail = 0;
+    mGrabID = cComputerState::kNoGrab;
+    if (airTimeLeft > 1.0f) {
+        mIsSpinTrick = 1;
+        mSpinAxis = 1.0f;
+        if (AIrand() & 1)
+            mSpinAxis = -mSpinAxis;
+    } else {
+        mSpinAxis = 0.0f;
+    }
+    if (airTimeLeft > 3.0f) {
+        mIsSpinTrick = 1;
+        mFlipAxis = 1.0f;
+        if (AIrand() & 1)
+            mFlipAxis = -mFlipAxis;
+    } else {
+        mFlipAxis = 0.0f;
+    }
+    if (airTimeLeft < 0.5f && mFlipAxis == 0.0f && mSpinAxis == 0.0f) {
+        t4Vector targetPos = calculateTargetPos();
+        cmd->CruiseTurn = (int)(-cComputer_calcTurn_B590(((char*)this), &targetPos) * 31.0f);
+        mGrabID = cComputerState::kNoGrab;
+    }
+    cmd->GrabID = mGrabID;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_getWipeoutCmd);
+#ifdef SKIP_ASM
+/**
+ * Fills the computer rider's wipeout command: bit 12 is set from cComputer_checkForReset, the rest is kept.
+ *
+ * cComputer_getControlCmd calls it.
+ *
+ * @param controlCmd  the wipeout command (On Tour tWipeoutCmd): only Reset is set
+ */
+void cComputer::getWipeoutCmd(tWipeoutCmd* controlCmd)
+{
+    controlCmd->Reset = cComputer_checkForReset(this);
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_getGateCmd);
+#ifdef SKIP_ASM
+extern "C" int AITick();
+
+/**
+ * Builds the start-gate command: random rocking, then a timed pull-back and launch for the best computer
+ * riders.
+ *
+ * With t = 180 minus the AI tick, riders with AI index 1-3 push forward (+31 at bits 12-17) once t is under
+ * 33 - 10 * (index - 1), and riders 1-2 pull back (-31) once it is under 72. Otherwise every 20th tick stores
+ * a new random value with a random sign in mDesiredSpeed and sends it as the rock input; AIrand() is not
+ * reduced first (only scaled by 0.01), so only the low bits survive the 6-bit field.
+ *
+ * @param cmd  the gate command (On Tour tGateCmd)
+ */
+void cComputer::getGateCmd(tGateCmd* cmd)
+{
+    float framesLeft = 180.0f - (float)AITick();
+    float th = 33.0f;
+    th -= (float)((getAIIndex() - 1) * 10);
+    if (framesLeft < th && getAIIndex() < 4) {
+        cmd->Anticipate = 0x1F;
+        return;
+    }
+    if (framesLeft < 72.0f && getAIIndex() < 3) {
+        cmd->Anticipate = -0x1F;
+        return;
+    }
+    if (AITick() % 20 == 0) {
+        unsigned int randVal = AIrand();
+        float* ctlSpeed = (float*)(&mDesiredSpeed);
+        *ctlSpeed = (float)randVal * 0.009999999776482582f;
+        if ((AIrand() & 1) == 0)
+            mDesiredSpeed = -mDesiredSpeed;
+    }
+    cmd->Anticipate = (int)(mDesiredSpeed * 31.0f);
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_checkForJumpEvent);
+#ifdef SKIP_ASM
+
+
+extern "C" t4Vector cPath_getPathPos(cAIPath*, int, float);
+
+/**
+ * Looks for a jump event on the rider's path just ahead and returns its settings and end points.
+ *
+ * Queries the rider's AIPath (getEventsInRange, vtable slot 1) for events from its PrevPathParam to 300 past its
+ * PathParam and takes the first of type PE_Jump. Its flag word gives the approach speed (bits 4 up, km/h, returned in
+ * cm/s) and the pipe, rail, spin and flip bits (3 down to 0); mStartJumpPos and mEndJumpPos are set from the event's
+ * two path distances. The outputs are untouched when there is no event.
+ *
+ * @param approachSpeed  receives the speed to approach the jump at, in cm/s
+ * @param below  receives 1 when the rider has reached the jump's start (On Tour isPrewind)
+ * @param toPipe  receives the jump-into-pipe flag
+ * @param toRail  receives the jump-onto-rail flag
+ * @param isSpin  receives the spin flag
+ * @param isFlip  receives the flip flag
+ * @return true when a jump event was found, otherwise false
+ */
+bool cComputer::checkForJumpEvent(float* approachSpeed, int* below, int* toPipe, int* toRail, int* isSpin, int* isFlip)
+{
+    tPathEventNode buf[12];
+    cRider* rider = this;
+    cAIPath* trk = rider->AIPath;
+    int n = trk->getEventsInRange(rider->PrevPathParam, rider->PathParam + 300.0f, buf, 12);
+    for (int i = 0; i < n; i++) {
+        if (buf[i].Type == PE_Jump) {
+            int fl = buf[i].Arg;
+            *approachSpeed = (float)(fl >> 4) * 27.777780532836914f;
+            *toPipe = (fl >> 3) & 1;
+            *toRail = (fl >> 2) & 1;
+            *isSpin = (fl >> 1) & 1;
+            *isFlip = fl & 1;
+            *below = (buf[i].ParamStart <= PathParam) ? 1 : 0;
+            *(&mStartJumpPos) = cPath_getPathPos(trk, 0, buf[i].ParamStart);
+            *(&mEndJumpPos) = cPath_getPathPos(trk, 0, buf[i].ParamEnd);
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_checkForSpeedZone);
+#ifdef SKIP_ASM
+/**
+ * Looks for a speed marker on the computer rider's path just ahead.
+ *
+ * Asks the rider's AIPath (getEventsInRange, vtable slot 1) for up to 12 markers between the rider's
+ * PrevPathParam and PathParam plus 600. For the first marker of type PE_SpeedZone it stores the marker's value times
+ * 27.77778 in @p out and in @p ok whether the marker's limit is at most PathParam, and returns true.
+ *
+ * @param out  receives the speed
+ * @param ok  receives 1 when the rider is inside the zone
+ * @return true when a speed marker was found, else false
+ */
+bool cComputer::checkForSpeedZone(float* out, int* ok)
+{
+    tPathEventNode buf[12];
+    cRider* rider = this;
+    cAIPath* track = rider->AIPath;
+    int n = track->getEventsInRange(rider->PrevPathParam, rider->PathParam + 600.0f, buf, 12);
+    for (int i = 0; i < n; i++) {
+        if (buf[i].Type == PE_SpeedZone) {
+            *out = (float)buf[i].Arg * 27.777780532836914f;
+            *ok = buf[i].ParamStart <= PathParam;
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_checkForBoardPress);
+#ifdef SKIP_ASM
+/**
+ * Looks for a board-press marker on the computer rider's path just ahead.
+ *
+ * Asks the rider's AIPath (getEventsInRange) for up to 12 markers between PrevPathParam and PathParam plus 50.
+ * For the first marker of type PE_BoardPress it stores in @p out whether its value is positive and returns true; @p out
+ * is 0 otherwise.
+ *
+ * @param out  receives 1 for a positive marker value
+ * @return true when a marker was found, else false
+ */
+bool cComputer::checkForBoardPress(int* out)
+{
+    tPathEventNode buf[12];
+    cRider* rider = this;
+    cAIPath* track = rider->AIPath;
+    int n = track->getEventsInRange(rider->PrevPathParam, rider->PathParam + 50.0f, buf, 12);
+    *out = 0;
+    for (int i = 0; i < n; i++) {
+        if (buf[i].Type == PE_BoardPress) {
+            *out = buf[i].Arg > 0;
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_checkForRail);
+#ifdef SKIP_ASM
+/**
+ * Tells whether the computer rider's path has a marker of type PE_Railslide at its current position.
+ *
+ * Asks the rider's AIPath (getEventsInRange) for up to 12 markers between PrevPathParam and PathParam. Nothing
+ * in the build references it.
+ *
+ * @return true when such a marker was found, else false
+ */
+bool cComputer::checkForRail()
+{
+    tPathEventNode buf[12];
+    cRider* rider = this;
+    cAIPath* track = rider->AIPath;
+    int n = track->getEventsInRange(rider->PrevPathParam, rider->PathParam, buf, 12);
+    for (int i = 0; i < n; i++) {
+        if (buf[i].Type == PE_Railslide) return true;
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_checkForTargets);
+#ifdef SKIP_ASM
+extern "C" int cComputer_checkForAttack(char* self, int i);
+extern "C" float fCos(float);
+extern "C" float func_0031C228(float);
+
+static inline float Floor_BD10(float x)
+{
+    float t = TruncF(x);
+    if (x < t)
+        t -= 1.0f;
+    return t;
+}
+
+static inline float Atan2_BD10(float y, float x)
+{
+    if (x == 0.0f) {
+        if (y == 0.0f)
+            return y;
+        if (y >= 0.0f)
+            return 1.5707963705062866f;
+        return -1.5707963705062866f;
+    }
+    float r = func_0031C228(y / x);
+    if (x < 0.0f) {
+        if (y > 0.0f)
+            r += 3.1415927410125732f;
+        else
+            r -= 3.1415927410125732f;
+    }
+    return r;
+}
+
+/** The rider's facing: its matrix's front row (getFront). */
+static inline t4Vector Fwd_BD10(cRider* o) { return o->mMatrix.row[1]; }
+
+
+/**
+ * Keeps or picks the rider this computer rider deals with (mTargetID) and says whether to attack it.
+ *
+ * Drops the target when it is over 1050 away or the rider has wandered over 600 from its path (PathDistXY). With
+ * no target, within 540 of the path and on every 12th tick, it scores each active rider within 700 by its
+ * distance times (|cos| + 1) of its bearing off the rider's facing for the rival (checkForAttack()), or times
+ * (1 - cos) for the others, and takes the lowest.
+ *
+ * @param isAttack  receives whether the new target is the rival to attack; written only when one is picked
+ * @return true when the rider has a target, otherwise false
+ */
+// On Tour: bool cComputer::checkForTargets(bool& isAttack); retail stores a word through isAttack.
+bool cComputer::checkForTargets(int* isAttack)
+{
+    const float kAIMaxTargetDist = 700.0f;
+    const float kAIMaxPathWanderDist = 600.0f;
+    if (mTargetID >= 0) {
+        if (static_cast<cRider*>(this)->mRelations[mTargetID].mDistance > kAIMaxTargetDist * 1.5f
+            || static_cast<cRider*>(this)->PathDistXY > kAIMaxPathWanderDist)
+            mTargetID = kNoTarget;
+    }
+    if (mTargetID < 0 && static_cast<cRider*>(this)->PathDistXY < kAIMaxPathWanderDist * 0.9f
+        && AITick() % 12 == 0) {
+        float bestScore = 10000000000.0f;
+        float aScore;
+        int shouldAttack;
+        int i;
+        for (i = 0; i < 6; i++) {
+            if (static_cast<cRider*>(this)->mRelations[i].mValid == 0)
+                continue;
+            aScore = static_cast<cRider*>(this)->mRelations[i].mDistance;
+            if (aScore > kAIMaxTargetDist)
+                continue;
+            shouldAttack = cComputer_checkForAttack(((char*)this), i);
+            float del = static_cast<cRider*>(this)->mRelations[i].mAngle -
+                        Atan2_BD10(Fwd_BD10(static_cast<cRider*>(this)).y,
+                                   Fwd_BD10(static_cast<cRider*>(this)).x);
+            float cosDelta = fCos(del - Floor_BD10(del * 0.15915493667125702f + 0.5f) * 6.2831854820251465f);
+            if (shouldAttack)
+                aScore *= AbsF(cosDelta) + 1.0f;
+            else
+                aScore *= 1.0f - cosDelta;
+            if (aScore <= bestScore) {
+                mTargetID = i;
+                bestScore = aScore;
+                *isAttack = shouldAttack;
+            }
+        }
+    }
+    return mTargetID >= 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_setupPrewindState);
+#ifdef SKIP_ASM
+extern "C" int cComputer_shouldRiderWipeout(cComputer*);
+
+struct sObj_BFA8 {
+    char pad[0xE0C];
+    int fE0C;
+    int fE10;
+    int fE14;
+    int fE18;
+    int fE1C;
+    int fE20;
+    char padE24[0x14];
+    float fE38;
+    float fE3C;
+};
+
+/**
+ * Prepares the trick for a coming jump: which axes to rotate on, whether to mess it up, and where it lands.
+ *
+ * Clears mGrabID and mIsNaturalAir, sets mIsSpinTrick when @p isSpin or @p isFlip is set, rolls mIsGonnaMessUp with
+ * shouldRiderWipeout() and stores @p toRail and @p toPipe in mToRail and mToPipe. For a spin trick mSpinAxis and
+ * mFlipAxis become 1 for the requested rotations (0 otherwise), each with a random sign.
+ *
+ * @param isSpin  the jump asks for a spin (On Tour isSpin)
+ * @param isFlip  the jump asks for a flip (On Tour isFlip)
+ * @param toRail  the jump leads onto a rail (On Tour toRail)
+ * @param toPipe  the jump leads into a pipe (On Tour toPipe)
+ */
+void cComputer::setupPrewindState(int isSpin, int isFlip, int toRail, int toPipe)
+{
+    mGrabID = -1;
+    int* trickFlags = &mIsSpinTrick;
+    *trickFlags = (isSpin || isFlip);
+    mIsGonnaMessUp = shouldRiderWipeout();
+    mToRail = toRail;
+    mToPipe = toPipe;
+    mIsNaturalAir = 0;
+    if (mIsSpinTrick) {
+        mSpinAxis = isSpin ? 1.0f : 0.0f;
+        mFlipAxis = isFlip ? 1.0f : 0.0f;
+        if (AIrand() & 1)
+            mSpinAxis = -mSpinAxis;
+        if (AIrand() & 1)
+            mFlipAxis = -mFlipAxis;
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_setupCrouch);
+#ifdef SKIP_ASM
+/**
+ * Sets the cruise command's crouch field (CruiseCrouch) unless the rider is weak (mRiderDifficulty under 20).
+ *
+ * The field gets 31 below 833.3 cm/s (30 km/h) and 0.97 * 31 above it, or 0 for a weak rider.
+ *
+ * @param cmd  the cruise command (On Tour tCruiseCmd)
+ */
+void cComputer::setupCrouch(void* cmd)
+{
+    tCruiseCmd* crouchCmd = (tCruiseCmd*)cmd;
+    float len = Vec4Length(mVelocity);
+    float pressAmount = 0.97f;
+    if (len < 833.3334350585938f)
+        pressAmount = 1.0f;
+    if (mRiderDifficulty < 20.0f)
+        pressAmount = 0.0f;
+    crouchCmd->CruiseCrouch = (int)(pressAmount * 31.0f);
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_setupRecklessCrouch);
+#ifdef SKIP_ASM
+/**
+ * Sets the cruise command's crouch field as setupCrouch() does but for every rider, and sets BoostPressed and
+ * BoostHeld.
+ *
+ * @param cmd  the cruise command (On Tour tCruiseCmd)
+ */
+void cComputer::setupRecklessCrouch(void* cmd)
+{
+    tCruiseCmd* crouchCmd = (tCruiseCmd*)cmd;
+    float len = Vec4Length(*(&mVelocity));
+    float pressAmount = 0.97f;
+    if (len < 833.3334350585938f)
+        pressAmount = 1.0f;
+    crouchCmd->CruiseCrouch = (int)(pressAmount * 31.0f);
+    crouchCmd->BoostPressed = 1;
+    crouchCmd->BoostHeld = 1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_shouldRiderWipeout);
+#ifdef SKIP_ASM
+/**
+ * Rolls whether this computer rider will mess up its next trick, more often for a low mTrickDifficulty.
+ *
+ * @return true when AIrand() % 100 is at least mTrickDifficulty * 100 (a 1 - mTrickDifficulty chance), else false
+ */
+bool cComputer::shouldRiderWipeout()
+{
+    unsigned int roll = AIrand();
+    float thr = mTrickDifficulty * 100.0f;
+    return thr <= (float)(roll % 100U);
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_shouldRiderUber);
+#ifdef SKIP_ASM
+// PORT: PS2-only inline asm; needs a C fallback off-PS2.
+extern "C" void* cBE_getBE();
+cBEInterface* cBE_getInterface_C258(void* be, int kind) __asm__("cBE_getInterface__Fv");
+extern "C" int cBENewRaceInterface_getLocationID(void* iface);
+/**
+ * Rolls whether this computer rider tries an uber trick; needs uber enabled and never at location 14.
+ *
+ * Requires mUberFlags bit 0 and a location ID other than 14; the chance is then mTrickDifficulty.
+ *
+ * @return true when the roll (AIrand() % 100 under mTrickDifficulty * 100) passes, otherwise false
+ */
+bool cComputer::shouldRiderUber()
+{
+    if ((unsigned int)mUberFlags & 1) {
+        if (cBENewRaceInterface_getLocationID(cBE_getInterface_C258(cBE_getBE(), 0)) != 0xE) {
+            unsigned int roll = AIrand();
+            float thr = mTrickDifficulty * 100.0f;
+            return (float)(roll % 100U) < thr;
+        }
+    }
+    return false;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_shouldRiderTweak);
+#ifdef SKIP_ASM
+/**
+ * Rolls whether this computer rider tweaks its grab: a 30 + 70 * mTrickDifficulty percent chance.
+ *
+ * @return true when AIrand() % 100 is under 30 + 70 * mTrickDifficulty, otherwise false
+ */
+bool cComputer::shouldRiderTweak()
+{
+    unsigned int roll = AIrand();
+    float thr = mTrickDifficulty * 70.0f + 30.0f;
+    return (float)(roll % 100U) < thr;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_shouldRiderGrab);
+#ifdef SKIP_ASM
+/**
+ * Rolls whether this computer rider grabs at all: a 60 + 40 * mTrickDifficulty percent chance.
+ *
+ * @return true when AIrand() % 100 is under 60 + 40 * mTrickDifficulty, otherwise false
+ */
+bool cComputer::shouldRiderGrab()
+{
+    unsigned int roll = AIrand();
+    float thr = mTrickDifficulty * 40.0f + 60.0f;
+    return (float)(roll % 100U) < thr;
+}
+#endif
+
+//100%
+INCLUDE_ASM("ai/computer", cComputer_updateRiderPathDifficulty);
+#ifdef SKIP_ASM
+/**
+ * Picks the path difficulty (0 easy, 1 medium, 2 hard) for a computer rider from its slot and the heat.
+ *
+ * Riders 1 and 2 take medium paths in heats 1-2 and hard ones after; rider 3 easy in heat 1, then medium;
+ * rider 4 easy in heats 1-2, then medium; rider 5 and any other value always easy.
+ *
+ * @param RiderID  the rider's AI index, 1-5 (On Tour RiderID)
+ * @param Heat  the heat number, 1-3 (On Tour Heat)
+ * @return the path difficulty, 0-2 (the caller stores it in mPathDifficulty)
+ */
+// From peak3project's fork (github.com/peak3project/ssx3).
+int cComputer::updateRiderPathDifficulty(int RiderID, int Heat)
+{
+    switch (RiderID) {
+    case 1:
+        if (Heat == 1)
+            return 1;
+        return (Heat == 2) ? 1 : 2;
+    case 2:
+        if (Heat == 1)
+            return 1;
+        return (Heat == 2) ? 1 : 2;
+    case 3:
+        if (Heat == 1)
+            return 0;
+        if (Heat == 2)
+            return 1;
+        return 1;
+    case 4:
+        if (Heat == 1)
+            return 0;
+        if (Heat == 2)
+            return 0;
+        return 1;
+    case 5:
+        if (Heat == 1)
+            return 0;
+        if (Heat == 2)
+            return 0;
+        return 0;
+    }
+    return 0;
+}
+#endif
 
 //100%
 INCLUDE_ASM("ai/computer", cComputer_setIndividualRiderDifficulty);
@@ -356,7 +1504,6 @@ int cComputer::chooseGrabMain(float airTime)
 //100%
 INCLUDE_ASM("ai/computer", cComputer_chooseRandomGrab);
 #ifdef SKIP_ASM
-unsigned int AIrand();
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -647,7 +1794,6 @@ int cComputer::checkForReset()
 //100%
 INCLUDE_ASM("ai/computer", cComputer_scorePath);
 #ifdef SKIP_ASM
-unsigned int AIrand();
 extern "C" float cComputer_calculateDifficultyScore(cComputer* self, int a1, int a2, int a3);
 extern "C" int cAI_aiRidersOnPath(cAI* self, cAIPath* path);
 extern "C" float cRider_calculateAheadDist(cRider* self, int arg1);
@@ -927,7 +2073,6 @@ INCLUDE_ASM("ai/computer", cComputer_checkForBlock);
 #ifdef SKIP_ASM
 extern "C" int AITick();
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
-unsigned int AIrand();
 
 /**
  * Decides whether this computer rider should block an attack, keeping each decision for two seconds.

@@ -17,7 +17,8 @@
 // A FLAT layout, like main/game.h: every field at its retail offset. Evidence tags:
 //   [R] retail ctor cAirPredictor::cAirPredictor (+0x30 = -1, then reset), cAirPredictor_reset, the allocation size;
 //   [U] how retail code uses the field (the methods; ai/ai.cpp, ai/rider.cpp, ai/control/handplantcontrol.cpp,
-//       seg/seg_1218.cpp, seg/seg_14B10.cpp, sound/soundsys.cpp, camera/camera.cpp read SimState/TotalAirTime/CurAirTime);
+//       ai/computer.cpp, seg/seg_14B10.cpp, sound/soundsys.cpp, camera/camera.cpp read
+//       SimState/TotalAirTime/CurAirTime);
 //   [O] SSX On Tour's DWARF (cAirPredictorState, 0xB0): every member at the same offset as retail's accesses.
 // No preview evidence: tools/layout_xlate.py pairs no cAirPredictor method.
 

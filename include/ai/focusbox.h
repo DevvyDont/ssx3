@@ -7,13 +7,13 @@
 // pass parity) and runs cWScriptMan_up/downFocusScript for those that entered / left focus. One instance in
 // cAI::FocusMan (ai/ai.h, 0xA4). EA's source: d:/ssx/code/source/ai/focusbox.cpp (10 of the preview's 12 references
 // to that assert path are inside its FocusQuery::addcell and cFocusMan methods, 0x00101380 .. 0x00103240); retail code
-// is in the decomp's unit seg/seg_1218.cpp (0x00101B60 .. 0x0010369C).
+// is in ai/focusbox.cpp (0x00101B60 .. 0x0010369C).
 // Size 0x8E0: [R] cAI_cAI does cMemMan_alloc(0x8E0, "FocusMan", 0, 0) and constructs it inline: NumBoxes = 0, six
 // empty FocusRecord ctors, LastUpdateTick = -1, IsEven = 1 (a word: sw), NumFocusInstances = 0. cAI's destructor frees
 // it with plain operator delete. No base classes, no vtable.
 //
 // A FLAT layout, like main/game.h. Tags: [R] the inline constructor and allocation in cAI_cAI; [U] how retail code uses
-// the field (seg/seg_1218.cpp, the asm); [O] SSX On Tour's DWARF (class cFocusMan, size 0x8E0; struct FocusRecord,
+// the field (ai/focusbox.cpp, the asm); [O] SSX On Tour's DWARF (class cFocusMan, size 0x8E0; struct FocusRecord,
 // size 0x20): the same members at the same offsets (On Tour's bool IsEven is padded to the next int anyway).
 // No preview evidence (no accessors; layout_xlate has no observations).
 
@@ -103,7 +103,7 @@ CHECK_SIZE(cFocusMan, 0x8E0);
 // FocusCallback(FocusQuery& q, const tBoundBox* b, int nb), operator()(const Cell&, const CellKey&)). [R] FocusCallback_operatorCall
 // is that operator: it tests the cell (CellKey level / x / y / z, widened by 0.2) against each 0x20-byte box, calls
 // FocusQuery_addcell(query, cell, isleaf) and recurses into the eight children. On Tour's reference is a pointer here.
-// NOTE: src/seg/seg_1218.cpp defines the same struct locally (members list / boxes / count, with the inline operator()
+// NOTE: src/ai/focusbox.cpp defines the same struct locally (members list / boxes / count, with the inline operator()
 // cFocusMan_update inlines). This definition replaces it: that unit must drop its local struct (list -> query, count ->
 // numboxes) and keep its operator() as an inline member declared here, or the two collide. [Staged by views2 group A.]
 struct tBoundBox;

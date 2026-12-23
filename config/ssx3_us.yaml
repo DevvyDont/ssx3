@@ -68,9 +68,17 @@ segments:
         
       - [0x1218, c, seg/ctor_1218]   # one static constructor (last .ctors entry), C built -O0
 
-      - [0x1250, cpp, seg/seg_1218]
+      - [0x1250, cpp, ai/cmpturn]
 
-      - [0xd4f8, cpp, ai/computer]
+      - [0x2310, cpp, ai/dangerman]
+
+      - [0x2a28, cpp, ai/focusbox]
+
+      - [0x4578, cpp, ai/rideranim]
+
+      - [0x5e70, cpp, ai/ridercollide]
+
+      - [0x9c80, cpp, ai/computer]
 
       - [0x14198, cpp, ai/airpredictor]
 

@@ -1854,11 +1854,11 @@ ea-snd	SND_4C38_MIN	sound/icepick/worldtriggermanager	cWorldTriggerInstance_Upda
 ea-file	BXFILE_exists	sound/icepick/worldtriggermanager	cWorldTriggerManager_LoadTriggerInfo	sound/icepick/worldtriggermanager.cpp:558	boundary
 ea-file	FILE_loadpack	sound/icepick/worldtriggermanager	cWorldTriggerManager_LoadTriggerInfo	sound/icepick/worldtriggermanager.cpp:559	boundary
 ea-mem	MEM_free	sound/icepick/worldtriggermanager	cWorldTriggerManager_UnloadTriggerInfo	sound/icepick/worldtriggermanager.cpp:607	boundary
-ea-mem	MEM_copy	seg/seg_1218	cFocusMan_update	seg/seg_1218.cpp:1644	boundary
-ea-mem	MEM_fill_8E88	seg/seg_1218	cComputer_Init	seg/seg_1218.cpp:6403	boundary
-ea-mem	MEM_fill_8E88	seg/seg_1218	cComputer_Init	seg/seg_1218.cpp:6404	boundary
-ea-mem	MEM_fill_8E88	seg/seg_1218	cComputer_Init	seg/seg_1218.cpp:6405	boundary
-ea-mem	MEM_fill	seg/seg_1218	cComputer_getControlCmd	seg/seg_1218.cpp:6482	boundary
+ea-mem	MEM_copy	ai/focusbox	cFocusMan_update	ai/focusbox.cpp:164	boundary
+ea-mem	MEM_fill_8E88	ai/computer	cComputer_Init	ai/computer.cpp:75	boundary
+ea-mem	MEM_fill_8E88	ai/computer	cComputer_Init	ai/computer.cpp:119	boundary
+ea-mem	MEM_fill_8E88	ai/computer	cComputer_Init	ai/computer.cpp:120	boundary
+ea-mem	MEM_fill	ai/computer	cComputer_getControlCmd	ai/computer.cpp:171	boundary
 ea-mem	MEM_fill	seg/seg_14B10	gGenMonsterTrickReqName	seg/seg_14B10.cpp:2356	boundary
 ea-thread	MUTEX_destroy_59B0	seg/seg_156860	cCommSystem_cCommSystem	seg/seg_156860.cpp:118	boundary
 ea-thread	MUTEX_lock	seg/seg_156860	cCommSystem_allocCommMsgElem	seg/seg_156860.cpp:431	boundary

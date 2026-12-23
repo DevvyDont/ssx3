@@ -175,7 +175,7 @@ public:
                                //       cComputer_setCruiseLogic; [U] cComputer_getCruiseCmd calls through it; [O] "void ::* cruiseLogic"
     // 0xF50: the cRider virtual base ([R] cComputer_cComputer: cRider_cRider(this + 0xF50) when in charge)
 
-    // [R] cComputer_cComputer (seg/seg_1218.cpp; isActor: a podium / lodge actor) and _$_9cComputer.
+    // [R] cComputer_cComputer (ai/computer.cpp; isActor: a podium / lodge actor) and _$_9cComputer.
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
     cComputer(int isActor) __asm__("cComputer_cComputer");

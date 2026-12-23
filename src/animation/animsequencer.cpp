@@ -261,7 +261,7 @@ INCLUDE_ASM("animation/animsequencer", cAnimSequence_setSubAnimWeight);
  * Sets the blend weight of sub-animation slot @p index.
  *
  * Stores @p val in SubAnims[@p index].Weight; cAnimSequence_getNetWeight multiplies it into the slot's net weight.
- * seg_1218 cross-fades two slots with it (w and 1 - w).
+ * ai/rideranim cross-fades two slots with it (w and 1 - w).
  *
  * @param index  the sub-animation slot
  * @param val  the weight, normally 0-1

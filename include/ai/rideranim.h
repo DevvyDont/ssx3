@@ -7,7 +7,7 @@
 // update rule to onUpdateFWD .. onUpdateASYNC_BP_PIVOT, cRiderAnim_expireRule on the expire rule to onExpireNOP ..
 // onExpireBLENDTO_GEAR_CYC), maps AI animation ids to game animation data (mapAIDToGAD) and fires the animation sound
 // events. It is linked either to an in-game rider (linkToRider) or to a front-end rider (linkToFERider). EA's source:
-// d:/ssx/code/source/ai/rideranim.cpp (preview assert path); retail keeps its methods in seg/seg_1218
+// d:/ssx/code/source/ai/rideranim.cpp (preview assert path); retail keeps its methods in ai/rideranim
 // (0x001036A0 updateRule ... 0x00104DE0 readFromReplayFrame) and the ctor / dtor in ai/control/handplantcontrol.
 //
 // Size 0x70: [R] cRider_loadRider allocates it with cMemMan_alloc(0x70, "RiderAnim") (D_004579B0), then
