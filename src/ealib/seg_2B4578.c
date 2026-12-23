@@ -21236,6 +21236,8 @@ struct FXDESC_BEC8 { unsigned char head[8]; int nodeCount[6]; };
 extern struct FXDESC_BEC8 *SNDMIXI_fxDescPtr_BEC8 __asm__("SNDMIXI_fxDescPtr");
 extern void **D_00515D44;
 extern void **SNDMIXI_fxOutputSlots;
+// The names SNDMIXI_fx{Cur,New}{Node,Link}Record are ours, not EA's: they say what the pointers are, and were picked among
+// such names because the compiler orders these four by a hash of their names (func_003CBEC8 matches with them).
 extern unsigned char *SNDMIXI_fxCurNodeRecord;
 extern unsigned char *SNDMIXI_fxCurLinkRecord;
 extern unsigned char *SNDMIXI_fxNewNodeRecord;
