@@ -88,6 +88,9 @@ int PcHubTestNaming(void);
 void PcHubUiLevel(float cx, float cy, float radius, int level, float a);
 /** A small badge ("YOU", "AI", "AUTO", "HOST", "READY") at (@p x, @p cy) in @p fill with @p ink. @return its width */
 float PcHubUiBadge(float x, float cy, const char* text, unsigned int fill, unsigned int ink, float a);
+/** Round K16: a text size, at most @p size, at which @p text's longest word fits @p width (PcUiTextWrap breaks only at
+ *  spaces: "Perpendiculous" left a 4:3 panel). */
+float PcHubUiFitWord(const char* text, float size, float width);
 /** A button (the lobby's Ready / Start, the dialogs' look): focusable @p id. @return its state */
 PcUiItemState PcHubUiButton(const char* id, const PcUiRect& r, const char* text, int flags, const char* help,
                             bool primary, float a);

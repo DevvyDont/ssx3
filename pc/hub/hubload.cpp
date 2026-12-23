@@ -415,7 +415,8 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     PcUiBox(chip, PcUiAlpha(0xD11E1404u, in), PcUiAlpha(0xD11E1404u, in), false, 0.0f, 0, 0.0f);
     PcUiText(tx + 10.0f, ty + 4.0f, 17.0f, PcUiAlpha(kPcUiInk, in), pack, kPcUiBold);
     ty += 40.0f;
-    ty += PcUiTextWrap(tx, ty, tw, narrow ? 34.0f : 40.0f, PcUiAlpha(kPcUiWhite, in), track, 0) + 4.0f;
+    const float ts = PcHubUiFitWord(track, narrow ? 34.0f : 40.0f, tw);
+    ty += PcUiTextWrap(tx, ty, tw, ts, PcUiAlpha(kPcUiWhite, in), track, 0) + 4.0f;
     char mode[64];
     EventLabel(d, gLoad.heatInMode, mode, sizeof mode);    // round LS: the event's, not always "Race"
     if (d.statsMax) {

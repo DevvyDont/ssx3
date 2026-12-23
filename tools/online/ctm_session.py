@@ -523,7 +523,8 @@ class Run:
 
     def hashes(self, label):
         """Every client's state hashes against the servers' so far: none different, no desync; round K18: every career a
-        client made at a commit is one its server wrote."""
+        client made at a commit is one its server wrote. (Not at the server's goodbye, "the segment's end": a client
+        that hears it first is some ticks past the server's last commit; what it predicted there is never stored.)"""
         n = bad = des = 0
         for c in (self.a1, self.b1):
             for p in sorted(c.dir.glob("log*.txt")):
@@ -534,7 +535,8 @@ class Run:
         theirs = {m for p in (self.out / "hub" / "runs").glob("ctm*/server.log") for m in re.findall(
             r"commit \d+ kind \w+ tick .* base \w+ hash (\w{64})", p.read_text(errors="replace"))}
         mine = [m for c in (self.a1, self.b1) for p in c.dir.glob("log*.txt") for m in re.findall(
-            r"commit \d+ tick -?\d+ slot \d hash (\w{64}) \(.*a client", p.read_text(errors="replace"))]
+            r"commit \d+ tick -?\d+ slot \d hash (\w{64}) \((?!the segment's end).*a client",
+            p.read_text(errors="replace"))]
         self.step(f"the clients' careers at each commit are the servers': {label}", mine and set(mine) <= theirs,
                   f"{len(mine)} commits, {len(set(mine) - theirs)} other")
         left = late = 0
@@ -1242,9 +1244,9 @@ def usage(r):
         fa, fb = max(m[2] for _, m in us[:k]), max(m[2] for _, m in us[-k:])
         hours, ok, text = (us[-1][0] - us[0][0]) / 3600, b - a < 60, ""
         if who != "hub":
-            low = [m[1] for _, w, m, tick in r.usage if w == who and m[0] and tick <= 0]
+            low = [m[1] for _, w, m, tick in r.usage if w == who and m[0] and tick < 0]
             low = low[-max(2, len(low) // 3):]
-            ok = max(low, default=0) - min(low, default=0) < 30
+            ok = max(low, default=0) - min(low, default=0) < 15
             text = f"; between the segments {min(low, default=0):.0f} to {max(low, default=0):.0f} MB in the last third"
         r.step(f"{who}'s memory and handles hold", ok and fb - fa < 20,
                f"private {a:.0f} -> {b:.0f} MB at most, files {fa} -> {fb} over {hours:.1f} h{text}")
@@ -1864,6 +1866,13 @@ def free23(r):
     peak_events(r, 0, (7, 8))
 
 
+def lostfinal(r):
+    """A co-op Freestyle final lost, at a course with a long name (Perpendiculous' Super Pipe; the points: a test
+    switch): no medal, the duo's place among six, back to the mountain."""
+    text = ride_event(r, r.a1, 13, 2, scores=("700000,20000,20000",) * 2, shots="lostfinal")
+    r.step("a lost final: no medal, back to the mountain", text and "no medal" in text, str(text)[:150])
+
+
 def allpeaks(r):
     """The All Peaks points run, 35 minutes on the clock (its points: a test switch)."""
     peak_events(r, 2, (7,))
@@ -2259,7 +2268,7 @@ def hold(r):
 
 SCENARIOS = {f.__name__: f for f in (start, world, vote, apart, grudge, challenges, race, race2, slopestyle, bigair,
                                      superpipe, rival, run, clock, lodge, session, pause, cruise, usage, solo_start,
-                                     dropin, solofree,
+                                     dropin, solofree, lostfinal,
                                      killed, loss7, loss10, loss120, eventloss, quits, crash, hubstop, hubkill, finish,
                                      records, release, locked2, peak1race, peak1free, peak2race, peak2free, peak3race,
                                      peak3free, spend, stations, duel, lostrun, conquered, third, lobbycrash, firstride,

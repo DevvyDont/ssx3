@@ -102,6 +102,19 @@ int PcHubUiCoursePicture(int location, const char* engine, float uv[4])
     return location >= 0 && location <= 16 && PcUiCoursePicture(location, uv);
 }
 
+float PcHubUiFitWord(const char* text, float size, float width)
+{
+    char word[64];
+    for (const char* p = text; p && *p;) {
+        const size_t n = strcspn(p, " ");
+        snprintf(word, sizeof word, "%.*s", (int)(n < sizeof word ? n : sizeof word - 1), p);
+        while (size > 16.0f && PcUiTextWidth(size, word) > width)
+            size -= 1.0f;
+        p += n + (p[n] == ' ');
+    }
+    return size;
+}
+
 float PcHubUiBadge(float x, float cy, const char* text, unsigned int fill, unsigned int ink, float a)
 {
     float w = PcUiTextWidth(16.0f, text) + 18.0f;

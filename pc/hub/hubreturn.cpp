@@ -62,6 +62,7 @@ struct Return {
     int step;
     int race;                   ///< the race shown (PcRaceLastResults' number)
     int shownRace;              ///< the newest race this screen was shown for (once a race)
+    int of;                     ///< the riders your place is among ("2 of 6")
     PcRaceDesc desc;
     int local;
     int count;
@@ -112,6 +113,7 @@ bool Open()
     gRet.desc = d;
     gRet.local = local;
     gRet.count = n;
+    gRet.of = d.ctm.on == 2 && PcCtmCoopResultsDuo() ? kPcRaceSlots : n;    // round K16: the duo's place, among six
     gRet.openNs = PlatNetNowNs();
     gRet.crossNs = 0;
     gRet.feLoad = 0;
@@ -329,7 +331,8 @@ void Panel(const PcUiRect& p, float in)
     PcUiBox(chip, PcUiAlpha(0xD11E1404u, in), PcUiAlpha(0xD11E1404u, in), false, 0.0f, 0, 0.0f);
     PcUiText(tx + 10.0f, ty + 4.0f, 17.0f, PcUiAlpha(kPcUiInk, in), pack, kPcUiBold);
     ty += 40.0f;
-    ty += PcUiTextWrap(tx, ty, tw, narrow ? 34.0f : 40.0f, PcUiAlpha(kPcUiWhite, in), track, 0) + 4.0f;
+    const float ts = PcHubUiFitWord(track, narrow ? 34.0f : 40.0f, tw);
+    ty += PcUiTextWrap(tx, ty, tw, ts, PcUiAlpha(kPcUiWhite, in), track, 0) + 4.0f;
     char mode[64];
     PcHubLoadEventLabel(d, false, mode, sizeof mode);
     if (d.match.heats > 1) {
@@ -354,7 +357,7 @@ void Panel(const PcUiRect& p, float in)
     if (free || !me)    // (round RP3: a replay left before its end: the descriptor's riders)
         snprintf(v, sizeof v, "%d", gRet.count || !gRet.replay ? gRet.count : d.humans + d.ai);
     else
-        snprintf(v, sizeof v, "%d of %d", me->place, gRet.count);
+        snprintf(v, sizeof v, "%d of %d", me->place, gRet.of);
     PcUiText(f1.x + 14.0f, fy + 28.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), v, kPcUiBold);
     PcUiText(f2.x + 14.0f, fy + 6.0f, 15.0f, PcUiAlpha(kPcUiSmall, in), mine ? "YOUR RESULT" : "WINNER", kPcUiBold);
     if (me)
