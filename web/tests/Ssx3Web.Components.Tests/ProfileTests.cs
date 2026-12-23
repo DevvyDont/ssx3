@@ -21,7 +21,7 @@ namespace Ssx3Web.Components.Tests;
 /// the empty Freestyle ladder, addresses), the account's "Hide my stats" through the hub, and the privacy page's words.
 /// Round UR (RANKED.md 19; WEB.md 6.13): Race and Freestyle, every rated match's points (a private lobby's too), no
 /// level gate, /ranked/showoff and /ranked/trick gone (SiteEndpoints' 301s: the e2e). Round LM: the divisions count
-/// upward (III the best). Made-up riders only.
+/// upward (III the best). Round K19: the career's medals per rider. Made-up riders only.
 /// </summary>
 public sealed class ProfileTests : HubTestContext
 {
@@ -110,6 +110,35 @@ public sealed class ProfileTests : HubTestContext
         // Round UR: no level gate, so a hub that still names Ranked as an unlock isn't echoed.
         var gate = Open(Profile("Twelve_Chars", you: true, level: 3, nextKind: "ranked"), viewer: 1007);
         Assert.DoesNotContain("next:", Text(gate, "xp"), StringComparison.Ordinal);
+    }
+
+    private static string WithMedals(string profile, string medals) => profile[..^1] + $",\"medals_won\":{medals}}}";
+
+    [Fact]
+    public void Career_medals_are_a_table_per_rider_and_hide_with_the_stats()
+    {
+        const string won = """
+            [{"character":4,"character_name":"Zoe","race":{"platinum":0,"gold":12,"silver":3,"bronze":0},
+              "freestyle":{"platinum":2,"gold":1104,"silver":0,"bronze":0},
+              "rivals":{"platinum":0,"gold":5,"silver":1,"bronze":0},
+              "peak_runs":{"platinum":0,"gold":0,"silver":0,"bronze":7}},
+             {"character":5,"character_name":"Griff","race":{"platinum":0,"gold":1,"silver":0,"bronze":0},
+              "freestyle":{"platinum":0,"gold":0,"silver":0,"bronze":0},
+              "rivals":{"platinum":0,"gold":0,"silver":0,"bronze":0},
+              "peak_runs":{"platinum":0,"gold":0,"silver":0,"bronze":0}}]
+            """;
+        var page = Open(WithMedals(Profile("Twelve_Chars"), won));
+        var riders = page.FindAll("[data-test=medals] table");
+        Assert.Equal(["Zoe", "Griff"], riders.Select(t => t.QuerySelector("caption")!.TextContent));
+        Assert.Equal(["Platinum", "Gold", "Silver", "Bronze"],
+            riders[0].QuerySelectorAll("thead th").Select(h => h.TextContent));
+        Assert.Equal(["Race 0 12 3 0", "Freestyle 2 1,104 0 0", "Rivals 0 5 1 0", "Peak runs 0 0 0 7"],
+            riders[0].QuerySelectorAll("tbody tr")
+                .Select(r => string.Join(' ', r.Children.Select(c => c.TextContent))));
+
+        Assert.Empty(Open(Profile("Twelve_Chars")).FindAll("[data-test=medals]"));     // a hub without the mode
+        Assert.Empty(Open(WithMedals(Profile("Twelve_Chars"), "[]")).FindAll("[data-test=medals]"));       // none won
+        Assert.Empty(Open(WithMedals(Profile("Twelve_Chars", hidden: true), "null")).FindAll("[data-test=medals]"));
     }
 
     [Fact]

@@ -1,0 +1,38 @@
+@* Round K19 (HUB.md 93): the medals each rider has won in online Conquer the Mountain, repeats included: a small table
+   per rider (Race, Freestyle, Rivals, Peak runs by platinum, gold, silver, bronze), the rider with the most first
+   (the hub's order; none without a medal). *@
+<div class="prof-medals" data-test="medals">
+    @foreach (var r in Riders)
+    {
+        <table class="prof-medals__rider">
+            <caption>@r.CharacterName</caption>
+            <thead>
+                <tr>
+                    <td></td>
+                    <th scope="col">Platinum</th>
+                    <th scope="col" class="prof-medals__gold">Gold</th>
+                    <th scope="col" class="prof-medals__silver">Silver</th>
+                    <th scope="col" class="prof-medals__bronze">Bronze</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var (name, m) in new[] { ("Race", r.Race), ("Freestyle", r.Freestyle), ("Rivals", r.Rivals),
+                                                   ("Peak runs", r.PeakRuns) })
+                {
+                    <tr>
+                        <th scope="row">@name</th>
+                        @foreach (var n in new[] { m.Platinum, m.Gold, m.Silver, m.Bronze })
+                        {
+                            <td class="@(n == 0 ? "hub-num hub-muted" : "hub-num")">@ProfileText.Number(n)</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    /// <summary>The riders with a medal, in the hub's order.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HubRiderMedals> Riders { get; set; } = [];
+}

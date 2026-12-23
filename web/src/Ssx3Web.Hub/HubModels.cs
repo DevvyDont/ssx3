@@ -475,10 +475,19 @@ public sealed record HubProfilePrefs(bool Hidden, string? Title, string? Frame, 
 /// <summary>The rider's own part [ProfilePrivate]: the site reads the prefs.</summary>
 public sealed record HubProfilePrivate(HubProfilePrefs Prefs);
 
-/// <summary>GET /i/v1/accounts/{id}/profile [Profile].</summary>
+/// <summary>Medals of one kind of career event [MedalCounts].</summary>
+public sealed record HubMedalCounts(int Platinum, int Gold, int Silver, int Bronze);
+
+/// <summary>The online career's medals one rider has won, repeats included [MedalsWon]: round K19.</summary>
+public sealed record HubRiderMedals(int Character, string CharacterName, HubMedalCounts Race, HubMedalCounts Freestyle,
+    HubMedalCounts Rivals, HubMedalCounts PeakRuns);
+
+/// <summary>GET /i/v1/accounts/{id}/profile [Profile]; <see cref="MedalsWon"/> only from a hub with online Conquer the
+/// Mountain, and null while the stats are hidden.</summary>
 public sealed record HubProfile(HubProfileRider Rider, HubProfileLevel Level, HubProfileRanked? Ranked,
     HubProfileTotals? Totals, HubProfileRecords Records, IReadOnlyList<HubProfileCourse>? Courses,
-    IReadOnlyList<HubProfileRecent>? Recent, HubProfilePrivate? Private = null);
+    IReadOnlyList<HubProfileRecent>? Recent, HubProfilePrivate? Private = null,
+    IReadOnlyList<HubRiderMedals>? MedalsWon = null);
 
 /// <summary>A ladder's row [RankedRow]: Champion's numbered ("Champion #1").</summary>
 public sealed record HubRankedRow(int Place, string Name, bool Deleted, string Label, int Rp, int Matches, int Wins,

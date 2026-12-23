@@ -188,6 +188,7 @@ public sealed class ContractTests(ReadHub read, WriteHub write, CtmHub ctm)
         new("listRuns", "GET", "/i/v1/runs?board=race-ara1", 200),
         new("getRace", "GET", "/i/v1/races/" + CareerRace, 200),
         new("exportAccount", "GET", "/i/v1/accounts/1001/export", 200),    // round K17: with an online career
+        new("getAccountProfile", "GET", "/i/v1/accounts/1001/profile?viewer=1001", 200),   // round K19: medals won
     ];
 
     /// <summary>The contract uses only its keyword subset, and every reference resolves.</summary>
@@ -266,6 +267,20 @@ public sealed class ContractTests(ReadHub read, WriteHub write, CtmHub ctm)
         Assert.NotEmpty(career.GetProperty("summary").EnumerateObject());
         Assert.True(career.GetProperty("summary").GetProperty("account").TryGetProperty("money", out _));   // K18
         Assert.NotEmpty(career.GetProperty("progress").EnumerateArray());
+
+        // Round K19: the medals each rider has won, the rider with the most first; in the profile and the export
+        var profile = (await ctm.CallAsync("GET", "/i/v1/accounts/1001/profile?viewer=1001")).Json!.Value;
+        var won = profile.GetProperty("medals_won");
+        Assert.Equal(["Zoe", "Griff"], won.EnumerateArray().Select(r => r.GetProperty("character_name").GetString()));
+        Assert.Equal(2, won[0].GetProperty("race").GetProperty("gold").GetInt32());
+        Assert.Equal(1, won[0].GetProperty("freestyle").GetProperty("platinum").GetInt32());
+        Assert.Equal(1, won[0].GetProperty("peak_runs").GetProperty("bronze").GetInt32());
+        Assert.Equal(1, won[1].GetProperty("rivals").GetProperty("gold").GetInt32());
+        Assert.Equal(won.GetRawText(), career.GetProperty("medals_won").GetRawText());
+        Assert.Empty((await ctm.CallAsync("GET", "/i/v1/accounts/1002/profile?viewer=1002")).Json!.Value
+            .GetProperty("medals_won").EnumerateArray());
+        Assert.False((await read.CallAsync("GET", "/i/v1/accounts/1001/profile?viewer=1001")).Json!.Value
+            .TryGetProperty("medals_won", out _));
 
         Assert.Equal(404, (await read.CallAsync("GET", "/i/v1/progress")).Status);
         var plain = (await read.CallAsync("GET", "/i/v1/runs?board=race-ara1")).Json!.Value.GetProperty("items");

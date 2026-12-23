@@ -13,7 +13,7 @@
    courses and races; the rider sees theirs, marked. A banned rider shows without ranks. When the profile can't be
    read, others see no stats (never what the rider may have hidden). Round UR (RANKED.md 19; WEB.md 6.13): the Race
    and Freestyle ladders; every rated match's rank points on Recent races (2 or more humans: Quick Match and
-   lobbies). *@
+   lobbies). Round K19: Career medals (online Conquer the Mountain's, a table per rider; hidden with the stats). *@
 @attribute [Authorize(Policy = SiteAuth.ViewerPolicy)]
 @inject HubClient Hub
 @inject NavigationManager Navigation
@@ -136,6 +136,12 @@
             {
                 <HubPanel Title="Totals" Cut="HubCut.M">
                     <ProfileTotals Totals="totals" />
+                </HubPanel>
+            }
+            @if (profile?.MedalsWon is { Count: > 0 } medals)
+            {
+                <HubPanel Title="Career medals" Cut="HubCut.M">
+                    <ProfileMedals Riders="medals" />
                 </HubPanel>
             }
             @if (profile?.Courses is { Count: > 0 } courses)

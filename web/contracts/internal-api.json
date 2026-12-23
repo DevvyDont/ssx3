@@ -5717,6 +5717,9 @@
                     "description": "`account` (money, medals, scores ...), `characters` (each rider's own).",
                     "additionalProperties": true
                   },
+                  "medals_won": {
+                    "$ref": "#/components/schemas/MedalsWon"
+                  },
                   "progress": {
                     "type": "array",
                     "items": {
@@ -7068,6 +7071,17 @@
               }
             ]
           },
+          "medals_won": {
+            "description": "Round K19: a --ctm hub's: a row per rider with a medal, most first; null while hidden.",
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MedalsWon"
+              }
+            ]
+          },
           "private": {
             "$ref": "#/components/schemas/ProfilePrivate"
           }
@@ -7080,6 +7094,64 @@
           "records",
           "courses",
           "recent"
+        ]
+      },
+      "MedalsWon": {
+        "type": "array",
+        "description": "Round K19: the online career's medals each rider has won, repeats included (HUB.md 93).",
+        "items": {
+          "type": "object",
+          "properties": {
+            "character": {
+              "type": "integer"
+            },
+            "character_name": {
+              "type": "string"
+            },
+            "race": {
+              "$ref": "#/components/schemas/MedalCounts"
+            },
+            "freestyle": {
+              "$ref": "#/components/schemas/MedalCounts"
+            },
+            "rivals": {
+              "$ref": "#/components/schemas/MedalCounts"
+            },
+            "peak_runs": {
+              "$ref": "#/components/schemas/MedalCounts"
+            }
+          },
+          "required": [
+            "character",
+            "character_name",
+            "race",
+            "freestyle",
+            "rivals",
+            "peak_runs"
+          ]
+        }
+      },
+      "MedalCounts": {
+        "type": "object",
+        "properties": {
+          "platinum": {
+            "type": "integer"
+          },
+          "gold": {
+            "type": "integer"
+          },
+          "silver": {
+            "type": "integer"
+          },
+          "bronze": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "platinum",
+          "gold",
+          "silver",
+          "bronze"
         ]
       },
       "ProfilePrefsBody": {
