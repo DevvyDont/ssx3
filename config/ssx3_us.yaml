@@ -289,21 +289,33 @@ segments:
       - [0x16fd98, cpp, replay/replay]
       - [0x171f20, cpp, replay/replaysaveload]
       - [0x1728e8, cpp, replay/all_in_one_replay]
-      - [0x1732e0, cpp, replay/replaycache_rest]
-
+      - [0x1732e0, cpp, inseq/scriptheap]
+      - [0x173570, cpp, inseq/scriptplayerchannelspline]
+      - [0x173788, cpp, inseq/inseq]
+      - [0x173d68, cpp, inseq/scriptplayerchannel]
+      - [0x174938, cpp, inseq/scriptplayerentity]
+      - [0x175518, cpp, inseq/scriptplayermain]
+      - [0x1762f0, cpp, inseq/all_in_one_inseq]
       - [0x1763b8, cpp, scripter/scanimmgr]
-
       - [0x176828, cpp, scripter/datamanager]
-
-      - [0x179358, cpp, scripter/ssxscriptengine]
-
+      - [0x176d10, cpp, scripter/nislist]
+      - [0x178f08, cpp, scripter/ssxscriptengine]
+      - [0x17cfd0, cpp, scripter/scriptobjgs]
+      - [0x17d070, cpp, scripter/scriptdbobject]
+      - [0x17e5e8, cpp, scripter/scriptobjcam]
+      - [0x180968, cpp, scripter/scriptobjrider]
+      - [0x1815b8, cpp, scripter/scriptobjevent]
+      - [0x182018, cpp, scripter/scriptobjcammgr]
       - [0x182f30, cpp, scripter/bxscriptengine]
-
+      - [0x183cd0, cpp, scripter/scriptobjtransition]
+      - [0x183f60, cpp, scripter/scriptentity]
+      - [0x184088, cpp, scripter/scriptentitycam]
+      - [0x184200, cpp, scripter/scriptobj]
       - [0x184450, cpp, scripter/scsndmgr]
-
-      - [0x1848e8, cpp, scripter/videngine]
-
+      - [0x184798, cpp, scripter/videngine]
+      - [0x184c20, cpp, scripter/circularbuffer]
       - [0x184e60, cpp, scripter/all_in_one_scripter]
+      - [0x185ba0, cpp, scripter/all_in_one_scripter_rest]
 
       - [0x185bb0, cpp, sound/ssxAudio]
 

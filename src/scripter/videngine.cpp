@@ -1,19 +1,95 @@
-#include "common.h"
-#include "movie/movieplayer.h"
 #include "vtable.h"
-#include "scripter/nislist.h"
+#include "common.h"
 #include "sound/ssxaudio.h"
+#include "scripter/scsndmgr.h"
 #include "scripter/videngine.h"
-#include "scripter/circularbuffer.h"
-#include "visualfx/cutscenetransitionman.h"
 #include "render/ps2graphicsman.h"
+#include "main/game.h"
 #include "main/ssxapp.h"
-#include "bx/memnew.h"
+#include "movie/movieplayer.h"
+#include "visualfx/cutscenetransitionman.h"
+#include "bx/memory.h"
 #include "fe/ovstates.h"
 #include "main/ssxappdtor.h"
 #include "sound/audiointerface.h"
+#include "bx/memnew.h"
 
-// PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
+//100%
+INCLUDE_ASM("scripter/videngine", cVidEngine_cVidEngine);
+#ifdef SKIP_ASM
+/**
+ * Constructs a video engine object: no player, not playing, no frame update, no pause, no saved display format and no
+ * cut-scene mode to restore.
+ */
+cVidEngine::cVidEngine()
+{
+    mpPlayer = 0;
+    mIsPlaying = 0;
+    mFrameUpdated = 0;
+    mNumPause = 0;
+    mSavedDisplayFormat = 0;
+    mRestoreCutSceneMode = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("scripter/videngine", _$_10cVidEngine);
+#ifdef SKIP_ASM
+/**
+ * Destroys the video engine: resets it (ResetVideoEngine).
+ */
+cVidEngine::~cVidEngine()
+{
+    ResetVideoEngine();
+}
+#endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it.
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ */
+extern "C" void cVidEngine__cVidEngine(cVidEngine* self, int flags) __asm__("_$_10cVidEngine");
+extern "C" void cVidEngine__cVidEngine(cVidEngine* self, int flags)
+{
+    self->cVidEngine::~cVidEngine();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
+
+//100%
+INCLUDE_ASM("scripter/videngine", cVidEngine_ResetVideoEngine);
+#ifdef SKIP_ASM
+/**
+ * Stops and deletes the video player and undoes the game-state changes made when playback started.
+ *
+ * When a player exists it is destroyed (cMoviePlayer::~cMoviePlayer, flags 3). If it was playing (+0x4), the pause-mode
+ * stack (cPauseState_Stack, top cPauseState_StackIdx) is popped and cPauseState_Flags reloaded from cPauseState_FlagsTable, sound effects resume,
+ * the graphics manager's virtual slot 40 gets the value saved at +0x10, and when +0x14 is set it is cleared
+ * and cCutSceneTransitionMan_ForceToCutSceneMode() is called on the cutscene transition manager. The first four words are then cleared.
+ */
+void cVidEngine::ResetVideoEngine()
+{
+    if (mpPlayer != 0) {
+        delete mpPlayer;
+        if (mIsPlaying != 0) {
+            cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
+            cAudioInterface_bxAudio()->ResumeSFX();
+            GrMan->SetTVDisplayFormat(mSavedDisplayFormat);
+            if (mRestoreCutSceneMode != 0) {
+                mRestoreCutSceneMode = 0;
+                SSXApp->Game->CutSceneTransitionMan->ForceToCutSceneMode();
+            }
+        }
+    }
+    mpPlayer = 0;
+    mIsPlaying = 0;
+    mFrameUpdated = 0;
+    mNumPause = 0;
+}
+#endif
 
 //100%
 INCLUDE_ASM("scripter/videngine", cVidEngine_ReadyVideo);
@@ -208,168 +284,3 @@ extern "C" void* func_00283BE0(void* self, ...)
     return self;
 }
 #endif
-
-//100%
-INCLUDE_ASM("scripter/videngine", cCircularBuffer_Reset__FPv);
-#ifdef SKIP_ASM
-/**
- * Empties a circular buffer of NIS list entries: head (+0x8C, On Tour mHeadIndex), tail (+0x90, mTailIndex) and full
- * flag (+0x94, mIsFull) become 0.
- */
-void cCircularBuffer::Reset()
-{
-    mHeadIndex = 0;
-    mTailIndex = 0;
-    mIsFull = 0;
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/videngine", __15cCircularBuffer);
-#ifdef SKIP_ASM
-/**
- * Constructs a circular buffer of NIS list entries: resets it (cCircularBuffer_Reset).
- */
-cCircularBuffer::cCircularBuffer()
-{
-    Reset();
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/videngine", cCircularBuffer_IsFull__FPv);
-#ifdef SKIP_ASM
-/**
- * Returns whether a circular buffer of NIS list entries is full: its full flag (+0x94, On Tour mIsFull).
- *
- * @return the flag
- */
-int cCircularBuffer::IsFull()
-{
-    return mIsFull;
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/videngine", cCircularBuffer_IncBufferIndex);
-#ifdef SKIP_ASM
-/**
- * Returns the buffer index after @p index in a kNumEntries-entry circular buffer: @p index + 1, wrapping
- * kNumEntries - 1 to 0.
- *
- * @param index  the index (0 to kNumEntries - 1)
- * @return the next index
- */
-int cCircularBuffer::IncBufferIndex(int index)
-{
-    if (index == kNumEntries - 1) {
-        return 0;
-    }
-    return index + 1;
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/videngine", cCircularBuffer_AddToTail);
-#ifdef SKIP_ASM
-/**
- * Appends a NIS list entry to a circular buffer: copies the 0x1C-byte @p cmd to the tail slot (+0x90), advances the
- * tail (cCircularBuffer_IncBufferIndex) and sets the full flag (+0x94) when the tail reaches the head (+0x8C).
- *
- * @param cmd  the entry to copy
- * @return true, or false when the buffer was full
- */
-bool cCircularBuffer::AddToTail(tNISListEntry* cmd)
-{
-    if (IsFull() != 0) return false;
-    ((tNISListEntry*)this)[mTailIndex] = *cmd;
-    mTailIndex = IncBufferIndex(mTailIndex);
-    if (mTailIndex == mHeadIndex) {
-        mIsFull = 1;
-    }
-    return true;
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/videngine", cCircularBuffer_GetNumEntries);
-#ifdef SKIP_ASM
-/**
- * Returns the number of entries in a circular buffer of NIS list entries: kNumEntries when full, else tail (+0x90)
- * minus head (+0x8C), modulo kNumEntries.
- *
- * @return the entry count (0 to kNumEntries)
- */
-int cCircularBuffer::GetNumEntries()
-{
-    int n;
-    if (IsFull() != 0) {
-        return kNumEntries;
-    }
-    n = mTailIndex - mHeadIndex;
-    if (n < 0) {
-        n += kNumEntries;
-    }
-    return n;
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/videngine", cCircularBuffer_operatorIndex);
-#ifdef SKIP_ASM
-/**
- * Returns entry @p index of a circular buffer, counted from the head: slot (head + @p index) mod 5 (0x1C bytes each).
- * The index is not range-checked against the entry count.
- *
- * @param index  the position from the head
- * @return the entry
- */
-void* cCircularBuffer::operatorIndex(int index)
-{
-    return (char*)this + ((mHeadIndex + index) % 5) * 0x1c;
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/videngine", cCircularBuffer_IsEmpty);
-#ifdef SKIP_ASM
-/**
- * Returns whether a circular buffer of NIS list entries is empty: head (+0x8C) equals tail (+0x90) and the full flag
- * (+0x94) is clear.
- *
- * @return 1 when empty, else 0
- */
-int cCircularBuffer::IsEmpty()
-{
-    int isEmpty = 0;
-    if (mTailIndex == mHeadIndex) {
-        isEmpty = mIsFull == 0;
-    }
-    return isEmpty;
-}
-#endif
-
-//100% - objdiff report; single-function view differs only in a relocation name
-INCLUDE_ASM("scripter/videngine", cCircularBuffer_RemoveFromHead);
-#ifdef SKIP_ASM
-/**
- * Removes the head entry of a circular buffer of NIS list entries: clears the full flag (+0x94), copies the entry to
- * @p pData when given, and advances the head (+0x8C, cCircularBuffer_IncBufferIndex).
- *
- * @param pData  receives the 0x1C-byte entry, or 0
- * @return true, or false when the buffer was empty
- */
-bool cCircularBuffer::RemoveFromHead(tNISListEntry* pData)
-{
-    if (IsEmpty() != 0) {
-        return false;
-    }
-    mIsFull = 0;
-    if (pData != 0) {
-        *pData = ((tNISListEntry*)this)[mHeadIndex];
-    }
-    mHeadIndex = IncBufferIndex(mHeadIndex);
-    return true;
-}
-#endif
-

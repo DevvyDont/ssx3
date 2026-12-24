@@ -1,16 +1,11 @@
-#include "vtable.h"
 #include "common.h"
 #include "sound/ssxaudio.h"
 #include "scripter/scsndmgr.h"
 #include "scripter/videngine.h"
-#include "render/ps2graphicsman.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
-#include "movie/movieplayer.h"
 #include "visualfx/cutscenetransitionman.h"
 #include "bx/memory.h"
-#include "fe/ovstates.h"
-#include "main/ssxappdtor.h"
 #include "sound/audiointerface.h"
 
 //100%
@@ -190,81 +185,3 @@ tScriptSoundBankInfo* cScriptSoundBankManager::GetEmptyBankInfo()
     return 0;
 }
 #endif
-
-//100%
-INCLUDE_ASM("scripter/scsndmgr", cVidEngine_cVidEngine);
-#ifdef SKIP_ASM
-/**
- * Constructs a video engine object: no player, not playing, no frame update, no pause, no saved display format and no
- * cut-scene mode to restore.
- */
-cVidEngine::cVidEngine()
-{
-    mpPlayer = 0;
-    mIsPlaying = 0;
-    mFrameUpdated = 0;
-    mNumPause = 0;
-    mSavedDisplayFormat = 0;
-    mRestoreCutSceneMode = 0;
-}
-#endif
-
-//100%
-INCLUDE_ASM("scripter/scsndmgr", _$_10cVidEngine);
-#ifdef SKIP_ASM
-/**
- * Destroys the video engine: resets it (ResetVideoEngine).
- */
-cVidEngine::~cVidEngine()
-{
-    ResetVideoEngine();
-}
-#endif
-#if !RETAIL_VTABLES
-/**
- * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it.
- *
- * @param flags  g++ destructor flags; bit 0 set frees the object's memory
- */
-extern "C" void cVidEngine__cVidEngine(cVidEngine* self, int flags) __asm__("_$_10cVidEngine");
-extern "C" void cVidEngine__cVidEngine(cVidEngine* self, int flags)
-{
-    self->cVidEngine::~cVidEngine();
-    if (flags & 1) {
-        operator_delete((int*)self);
-    }
-}
-#endif /* !RETAIL_VTABLES */
-
-//100%
-INCLUDE_ASM("scripter/scsndmgr", cVidEngine_ResetVideoEngine);
-#ifdef SKIP_ASM
-/**
- * Stops and deletes the video player and undoes the game-state changes made when playback started.
- *
- * When a player exists it is destroyed (cMoviePlayer::~cMoviePlayer, flags 3). If it was playing (+0x4), the pause-mode
- * stack (cPauseState_Stack, top cPauseState_StackIdx) is popped and cPauseState_Flags reloaded from cPauseState_FlagsTable, sound effects resume,
- * the graphics manager's virtual slot 40 gets the value saved at +0x10, and when +0x14 is set it is cleared
- * and cCutSceneTransitionMan_ForceToCutSceneMode() is called on the cutscene transition manager. The first four words are then cleared.
- */
-void cVidEngine::ResetVideoEngine()
-{
-    if (mpPlayer != 0) {
-        delete mpPlayer;
-        if (mIsPlaying != 0) {
-            cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
-            cAudioInterface_bxAudio()->ResumeSFX();
-            GrMan->SetTVDisplayFormat(mSavedDisplayFormat);
-            if (mRestoreCutSceneMode != 0) {
-                mRestoreCutSceneMode = 0;
-                SSXApp->Game->CutSceneTransitionMan->ForceToCutSceneMode();
-            }
-        }
-    }
-    mpPlayer = 0;
-    mIsPlaying = 0;
-    mFrameUpdated = 0;
-    mNumPause = 0;
-}
-#endif
-
