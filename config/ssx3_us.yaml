@@ -132,29 +132,24 @@ segments:
       - [0x5b488, cpp, be/beuserawards]
       - [0x5b778, cpp, be/bedbreward]
       - [0x5c028, cpp, be/all_in_one_be]
-      - [0x5d930, cpp, be/bedbreward_rest]
-
-      - [0x5d988, cpp, camera/cameraalgolist]
-
+      - [0x5d930, cpp, camera/cameraalgolist]
       - [0x5dba0, cpp, camera/cameracontroller]
-
-      - [0x5e078, cpp, camera/cameraalgorithms]
-
-      - [0x5ec18, cpp, camera/camera]
-
+      - [0x5e698, cpp, camera/camera]
+      - [0x60938, cpp, camera/cameraalgorithms]
+      - [0x62950, cpp, camera/race/racecontroller]
+      - [0x632b0, cpp, camera/race/racealgorithms]
+      - [0x683f8, cpp, camera/all_in_one_camera]
+      - [0x692b8, cpp, camera/race/lazychasealgo]
       - [0x69fe8, cpp, camera/script/scriptcontroller]
-
-      - [0x6cf20, cpp, camera/trigger/cameratriggerlist]
-
-      - [0x6d428, cpp, seg/seg_6D428]
-
-      - [0x6d5a8, cpp, camera/trigger/cameratriggervolumes]
-
-      - [0x6d628, cpp, camera/trigger/triggeralgorithms]
-
-      - [0x6d9b0, cpp, camera/trigger/cameratriggerman]
-
-      - [0x722b0, cpp, camera/trigger/cameratriggerfactory]
+      - [0x6a418, cpp, camera/script/scriptalgorithms]
+      - [0x6cc88, cpp, camera/trigger/cameratriggerlist]
+      - [0x6d5d0, cpp, camera/trigger/cameratriggerman]
+      - [0x6f560, cpp, camera/trigger/cameratriggervolumes]
+      - [0x74208, cpp, camera/trigger/triggeralgorithms]
+      - [0x76a20, cpp, camera/trigger/all_in_one_trigger]
+      - [0x77a68, cpp, camera/race/directionchasealgo]
+      - [0x78e50, cpp, camera/race/allspinchasealgo]
+      - [0x7afc8, cpp, camera/trigger/cameratriggerfactory]
 
       - [0x7bcc8, cpp, main/loadscreens]
 

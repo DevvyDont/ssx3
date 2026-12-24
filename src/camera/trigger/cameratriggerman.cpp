@@ -1,18 +1,284 @@
+#include "vtable.h"
 #include "common.h"
-#include "vu0.h"
+#include "camera/trigger/cameratriggerman.h"
+#include "camera/trigger/cameratriggerlist.h"
+#include "bx/memory.h"
+#include "bx/memnew.h"
 #include "world/worldview.h"
 #include "camera/trigger/cameratriggervolumes.h"
-#include "vtable.h"
 #include "intersect/bxnash.h"
-#include "camera/trigger/cameratriggerman.h"
 #include "camera/trigger/cameratriggeractions.h"
 #include "ai/rider.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "main/gameviewman.h"
-#include "bx/memory.h"
-#include "bx/ps2main.h"
 #include "camera/trigger/cameratriggerfactory.h"
+
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it.
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ */
+extern "C" void tCameraTrigger__tCameraTrigger(tCameraTrigger* self, int flags) __asm__("_$_14tCameraTrigger");
+extern "C" void tCameraTrigger__tCameraTrigger(tCameraTrigger* self, int flags)
+{
+    self->tCameraTrigger::~tCameraTrigger();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
+
+//100%
+INCLUDE_ASM("camera/trigger/cameratriggerman", cActiveTriggerList_cActiveTriggerList__FPv);
+#ifdef SKIP_ASM
+/**
+ * Constructs an empty active camera-trigger list: clears its head pointer.
+ *
+ * cCameraTriggerMan::cCameraTriggerMan runs it on both of the camera trigger manager's active lists (+0x14, +0x18).
+ */
+cActiveTriggerList::cActiveTriggerList()
+{
+    Head = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("camera/trigger/cameratriggerman", _$_18cActiveTriggerList);
+#ifdef SKIP_ASM
+struct cActiveTriggerList;
+
+/**
+ * Destroys an active camera-trigger list: empties it with cActiveTriggerList_purge() and, if asked, frees it.
+ */
+cActiveTriggerList::~cActiveTriggerList()
+{
+    purge();
+}
+#endif
+
+//100%
+INCLUDE_ASM("camera/trigger/cameratriggerman", cActiveTriggerList_purge__FP18cActiveTriggerList);
+#ifdef SKIP_ASM
+void cActiveTriggerList_purge(cActiveTriggerList* self) __asm__("cActiveTriggerList_purge__FP18cActiveTriggerList");
+
+/**
+ * Frees every node of the active trigger list and leaves the list empty.
+ */
+void cActiveTriggerList::purge()
+{
+    cActiveTriggerNode* node = Head;
+    if (node != 0) {
+        do {
+            cActiveTriggerNode* next = node->Next;
+            operator_delete((int*)node);
+            node = next;
+        } while (node != 0);
+    }
+    Head = 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("camera/trigger/cameratriggerman", cActiveTriggerList_clearFlags);
+#ifdef SKIP_ASM
+/**
+ * Clears the two flags (IsNewFlag and IsActiveFlag) of every node in the active trigger list.
+ */
+void cActiveTriggerList::clearFlags()
+{
+    cActiveTriggerNode* node = Head;
+    if (node != 0) {
+        do {
+            node->IsActiveFlag = 0;
+            node->IsNewFlag = 0;
+            node = node->Next;
+        } while (node != 0);
+    }
+}
+#endif
+
+//100%
+INCLUDE_ASM("camera/trigger/cameratriggerman", cActiveTriggerList_find);
+#ifdef SKIP_ASM
+/**
+ * Finds the node of an active camera-trigger list that holds a given trigger.
+ *
+ * Walks the list from the head (+0x0) and returns the first node whose trigger (node +0x0) equals @p key.
+ *
+ * @param key  the camera trigger to look for (On Tour tCameraTrigger*)
+ * @return the node, or 0 when the trigger is not listed
+ */
+cActiveTriggerNode* cActiveTriggerList::find(tCameraTrigger* key)
+{
+    cActiveTriggerNode* node = Head;
+    if (node != 0) {
+        do {
+            if (node->Trigger == key) {
+                return node;
+            }
+            node = node->Next;
+        } while (node != 0);
+    }
+    return 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("camera/trigger/cameratriggerman", cActiveTriggerList_find1);
+#ifdef SKIP_ASM
+/**
+ * Finds the trigger with a given id in an active camera-trigger list.
+ *
+ * Walks the list from the head and returns the first node's trigger whose first word (TriggerID) equals @p key.
+ *
+ * @param key  the trigger id to look for (On Tour triggerID)
+ * @return the trigger, or 0 when none is listed with that id
+ */
+void* cActiveTriggerList::find1(tCameraTrigger* key)
+{
+    cActiveTriggerNode* node = Head;
+    if (node != 0) {
+        do {
+            void* item = node->Trigger;
+            if (*(void**)item == key) {
+                return item;
+            }
+            node = node->Next;
+        } while (node != 0);
+    }
+    return 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("camera/trigger/cameratriggerman", cActiveTriggerList_add);
+#ifdef SKIP_ASM
+/**
+ * Adds a camera trigger to the front of the active trigger list.
+ *
+ * Allocates a 16-byte "Active Camera Trigger" node, stores @p item as its Trigger and sets both node flags
+ * (IsNewFlag, IsActiveFlag; cActiveTriggerList_clearFlags clears them on every node) to 1.
+ *
+ * @param item  the trigger to add (On Tour tCameraTrigger*)
+ */
+void cActiveTriggerList::add(tCameraTrigger* item)
+{
+    cActiveTriggerNode* n = (cActiveTriggerNode*)cMemMan_alloc(0x10, "Active Camera Trigger", 0x20000000, 0);
+    cActiveTriggerNode* old = Head;
+    Head = n;
+    n->Trigger = item;
+    n->Next = old;
+    n->IsActiveFlag = 1;
+    n->IsNewFlag = 1;
+}
+#endif
+
+//100%
+INCLUDE_ASM("camera/trigger/cameratriggerman", cActiveTriggerList_remove);
+#ifdef SKIP_ASM
+/**
+ * Unlinks a node from the active trigger list and frees it.
+ *
+ * @param target  the node to remove
+ * @return the node that followed it (the new head when it was the head), or 0 when it was last or not in the list
+ */
+cActiveTriggerNode* cActiveTriggerList::remove(cActiveTriggerNode* target)
+{
+    cActiveTriggerNode* head = Head;
+    if (target == head) {
+        cActiveTriggerNode* next = target->Next;
+        operator_delete((int*)target);
+        Head = next;
+        return next;
+    }
+    cActiveTriggerNode* prev = head;
+    for (cActiveTriggerNode* node = prev->Next; node != 0; node = node->Next) {
+        if (node == target) {
+            prev->Next = node->Next;
+            operator_delete((int*)node);
+            return prev->Next;
+        }
+        prev = node;
+    }
+    return 0;
+}
+#endif
+
+//100%
+INCLUDE_ASM("camera/trigger/cameratriggerman", __17cCameraTriggerMan);
+#ifdef SKIP_ASM
+/**
+ * Constructs the camera trigger manager: its trigger list, two active trigger lists and two trigger stacks.
+ *
+ * Everything is in the members' constructors (TriggerList, then ActiveTriggerList[2] and CameraTriggerStack[2]). The
+ * unit's static initializer func_00175A20 calls it on gCamTriggerMan.
+ */
+cCameraTriggerMan::cCameraTriggerMan()
+{
+}
+#endif
+
+//100%
+INCLUDE_ASM("camera/trigger/cameratriggerman", _$_17cCameraTriggerMan);
+#ifdef SKIP_ASM
+/**
+ * Destroys the camera trigger manager: purges it; its member lists' destructors then run (ActiveTriggerList from last
+ * to first, then TriggerList).
+ */
+cCameraTriggerMan::~cCameraTriggerMan()
+{
+    purge();
+}
+#endif
+
+//100%
+INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_init);
+#ifdef SKIP_ASM
+struct cCameraTriggerList;
+struct cCameraTriggerStack;
+void cCameraTriggerStack_init(cCameraTriggerStack* self) __asm__("cCameraTriggerStack_init__FP19cCameraTriggerStack");
+extern "C" void cCamera_resetChaseControllerSwitches(void);
+
+/**
+ * Initialises the camera trigger manager for a new track.
+ *
+ * Initialises the trigger list (cCameraTriggerList_init), purges both active trigger lists (+0x14, +0x18), resets
+ * both trigger stacks (+0x1C, +0x3C) with cCameraTriggerStack_init and calls cCamera_resetChaseControllerSwitches.
+ */
+void cCameraTriggerMan::init()
+{
+    ((cCameraTriggerList*)this)->init();
+    cActiveTriggerList_purge((cActiveTriggerList*)&ActiveTriggerList);
+    ActiveTriggerList[1].purge();
+    cCameraTriggerStack_init((cCameraTriggerStack*)&CameraTriggerStack);
+    CameraTriggerStack[1].init();
+    cCamera_resetChaseControllerSwitches();
+}
+#endif
+
+//100%
+INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_initOnRestart);
+#ifdef SKIP_ASM
+struct cCameraTriggerStack;
+
+/**
+ * Resets the camera trigger state for a restart, keeping the loaded triggers.
+ *
+ * Purges both active trigger lists (+0x14, +0x18), resets both trigger stacks (+0x1C, +0x3C) and calls
+ * cCamera_resetChaseControllerSwitches.
+ */
+void cCameraTriggerMan::initOnRestart()
+{
+    cActiveTriggerList_purge((cActiveTriggerList*)&ActiveTriggerList);
+    ActiveTriggerList[1].purge();
+    cCameraTriggerStack_init((cCameraTriggerStack*)&CameraTriggerStack);
+    CameraTriggerStack[1].init();
+    cCamera_resetChaseControllerSwitches();
+}
+#endif
+
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_cleanupOnExit);
 #ifdef SKIP_ASM
@@ -856,1555 +1122,3 @@ extern "C" void doTriggerAction(cCTAction* action, cRider* rider)
     }
 }
 #endif
-
-//100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCTBoundObjEllipse_limitPoint);
-#ifdef SKIP_ASM
-// The original's vector and matrix classes: the real types plus their constructors, unary minus and a matrix copy
-// that goes through VU0 (lqc2 / sqc2). cCTSpline_worldPoint uses them too.
-struct t3VectorCtor : public t3Vector {
-    t3VectorCtor() {}
-    t3VectorCtor(float ax, float ay, float az)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-    }
-};
-
-inline t3VectorCtor operator-(const t3Vector& a)
-{
-    return t3VectorCtor(-a.x, -a.y, -a.z);
-}
-
-struct t4VectorCtor : public t4Vector {
-    t4VectorCtor() {}
-    t4VectorCtor(const t3Vector& v, float aw)
-    {
-        x = v.x;
-        y = v.y;
-        z = v.z;
-        w = aw;
-    }
-    t4VectorCtor(float ax, float ay, float az, float aw)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-        w = aw;
-    }
-};
-
-struct t4MatrixVU : public t4Matrix {
-    t4MatrixVU() {}
-    t4MatrixVU(const t4Matrix& s) { Mat4CopySetReorderVolatile(this, &s); }
-    t4MatrixVU(const t4MatrixVU& s) { Mat4CopySetReorderVolatile(this, &s); }
-    t4MatrixVU& operator=(const t4Matrix& s)
-    {
-        Mat4CopySetReorderVolatile(this, &s);
-        return *this;
-    }
-    t4MatrixVU& operator=(const t4MatrixVU& s)
-    {
-        Mat4CopySetReorderVolatile(this, &s);
-        return *this;
-    }
-} __attribute__((aligned(16)));
-
-extern t4Matrix t4mat_Identity_E560 __asm__("t4mat_Identity");
-extern t4Vector t4vect_XAxis_E560 __asm__("t4vect_XAxis");
-extern t4Vector t4vect_YAxis_E560 __asm__("t4vect_YAxis");
-extern t4Vector t4vect_ZAxis_E560 __asm__("t4vect_ZAxis");
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
-static inline void ctmMulMtx_E560(t4MatrixVU* dst, const t4Matrix* a, const t4Matrix* b)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(a), "r"(b)
-        : "memory");
-#else
-    t4MatrixVU result;
-    for (int i = 0; i < 4; i++) {
-        result.row[i].x = a->row[0].x * b->row[i].x + a->row[1].x * b->row[i].y + a->row[2].x * b->row[i].z
-            + a->row[3].x * b->row[i].w;
-        result.row[i].y = a->row[0].y * b->row[i].x + a->row[1].y * b->row[i].y + a->row[2].y * b->row[i].z
-            + a->row[3].y * b->row[i].w;
-        result.row[i].z = a->row[0].z * b->row[i].x + a->row[1].z * b->row[i].y + a->row[2].z * b->row[i].z
-            + a->row[3].z * b->row[i].w;
-        result.row[i].w = a->row[0].w * b->row[i].x + a->row[1].w * b->row[i].y + a->row[2].w * b->row[i].z
-            + a->row[3].w * b->row[i].w;
-    }
-    *dst = result;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-static inline void ctmTransMtx_E560(t4MatrixVU* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, %1\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "m"(v)
-        : "memory");
-#else
-    m->row[3].x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
-    m->row[3].y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
-    m->row[3].z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
-    m->row[3].w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (scale the rows of m by v: dst.row[i] = m.row[i] * v[i]).
-static inline t4MatrixVU ctmScaleMtx_E560(const t4Matrix* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4MatrixVU d;
-    t4MatrixVU* dst = &d;
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf1, %2\n"
-        "lqc2         $vf4, 0x0(%1)\n"
-        "lqc2         $vf5, 0x10(%1)\n"
-        "lqc2         $vf6, 0x20(%1)\n"
-        "lqc2         $vf7, 0x30(%1)\n"
-        "vmulx.xyzw   $vf8, $vf4, $vf1x\n"
-        "vmuly.xyzw   $vf9, $vf5, $vf1y\n"
-        "vmulz.xyzw   $vf10, $vf6, $vf1z\n"
-        "vmulw.xyzw   $vf11, $vf7, $vf1w\n"
-        "sqc2         $vf8, 0x0(%0)\n"
-        "sqc2         $vf9, 0x10(%0)\n"
-        "sqc2         $vf10, 0x20(%0)\n"
-        "sqc2         $vf11, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(m), "m"(v)
-        : "memory");
-    return d;
-#else
-    t4MatrixVU d;
-    t4MatrixVU* dst = &d;
-    t4MatrixVU result;
-    result.row[0].x = m->row[0].x * v.x;
-    result.row[0].y = m->row[0].y * v.x;
-    result.row[0].z = m->row[0].z * v.x;
-    result.row[0].w = m->row[0].w * v.x;
-    result.row[1].x = m->row[1].x * v.y;
-    result.row[1].y = m->row[1].y * v.y;
-    result.row[1].z = m->row[1].z * v.y;
-    result.row[1].w = m->row[1].w * v.y;
-    result.row[2].x = m->row[2].x * v.z;
-    result.row[2].y = m->row[2].y * v.z;
-    result.row[2].z = m->row[2].z * v.z;
-    result.row[2].w = m->row[2].w * v.z;
-    result.row[3].x = m->row[3].x * v.w;
-    result.row[3].y = m->row[3].y * v.w;
-    result.row[3].z = m->row[3].z * v.w;
-    result.row[3].w = m->row[3].w * v.w;
-    *dst = result;
-    return d;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (out = m * v).
-static inline t4VectorCtor ctmApplyMtx_E560(const t4Matrix* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor out;
-    __asm__(
-        ".set noreorder\n"
-        "lqc2         $vf8, %2\n"
-        "lqc2         $vf4, 0x0(%1)\n"
-        "lqc2         $vf5, 0x10(%1)\n"
-        "lqc2         $vf6, 0x20(%1)\n"
-        "lqc2         $vf7, 0x30(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        ".set reorder\n"
-        : "=m"(out)
-        : "r"(m), "m"(v)
-        : "memory");
-    return out;
-#else
-    t4VectorCtor out;
-    out.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
-    out.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
-    out.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
-    out.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
-    return out;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline void ctmRotAxis_E560(t4MatrixVU* m, const t4Vector& axis, float angle)
-{
-    float s;
-    float c;
-    float one = 1.0f;
-    fSinCos(&s, &c, angle);
-    t4MatrixVU r;
-    float t = one - c;
-    float x = axis.x;
-    float y = axis.y;
-    float z = axis.z;
-    float tx = t * x;
-    float ty = t * y;
-    float tz = t * z;
-    float sx = s * x;
-    float sy = s * y;
-    float sz = s * z;
-    r.row[0].x = tx * x + c;
-    r.row[1].x = tx * y + sz;
-    r.row[2].x = tx * z - sy;
-    r.row[0].y = ty * x - sz;
-    r.row[1].y = ty * y + c;
-    r.row[2].y = ty * z + sx;
-    r.row[0].z = tz * x + sy;
-    r.row[1].z = tz * y - sx;
-    r.row[2].z = tz * z + c;
-    r.row[3].x = 0.0f;
-    r.row[3].y = 0.0f;
-    r.row[3].z = 0.0f;
-    r.row[0].w = 0.0f;
-    r.row[1].w = 0.0f;
-    r.row[2].w = 0.0f;
-    r.row[3].w = one;
-    ctmMulMtx_E560(m, m, &r);
-}
-
-
-// PORT: PS2-only VU0 inline asm (normalize xyzw with vrsqrt).
-static inline t4VectorCtor ctmNormalize_E560(const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-/**
- * Keeps a point inside an ellipse camera bound object: a point outside is pulled onto the ellipsoid's surface along the
- * line to its centre.
- *
- * Maps the point into unit-sphere space with the inverse transform (scale by 1 / Scale, rotate by -heading
- * about Z, -roll about Y, -pitch about X, translate by -position). If its length is below 1 the point is left alone;
- * otherwise it is normalised, mapped back with the forward transform (translate, pitch, roll, heading, scale) and
- * written back with w = 1. This is a radial projection, not the closest surface point. Slot 6 (limitPoint) of the
- * ellipse bound-object vtable cCTBoundObjEllipse_vtbl.
- *
- * @param src  the ellipse bound object (this)
- * @param point  the world point to limit; overwritten when outside
- */
-// Pushes *p out to the surface of the trigger's ellipsoid when it lies inside: into trigger space
-// (inverse of cCTBoundObjLine_worldPoint1's transform), normalize, and back to world space.
-void cCTBoundObjEllipse::limitPoint(t4Vector& point)
-{
-    t4MatrixVU xform(t4mat_Identity_E560);
-    float one = 1.0f;
-    xform = ctmScaleMtx_E560(&xform, t4VectorCtor(one / Scale.x, one / Scale.y, one / Scale.z, one));
-    ctmRotAxis_E560(&xform, t4vect_ZAxis_E560, -Heading);
-    ctmRotAxis_E560(&xform, t4vect_YAxis_E560, -Roll);
-    ctmRotAxis_E560(&xform, t4vect_XAxis_E560, -Pitch);
-    ctmTransMtx_E560(&xform, t4VectorCtor(-Pos, one));
-    t4VectorCtor localPt = ctmApplyMtx_E560(&xform, point);
-    localPt.w = 0.0f;
-    if (localPt.x * localPt.x + localPt.y * localPt.y + localPt.z * localPt.z < one) {
-        return;
-    }
-    localPt = ctmNormalize_E560(localPt);
-    localPt.w = one;
-    xform = t4mat_Identity_E560;
-    ctmTransMtx_E560(&xform, t4VectorCtor(Pos.x, Pos.y, Pos.z, one));
-    ctmRotAxis_E560(&xform, t4vect_XAxis_E560, Pitch);
-    ctmRotAxis_E560(&xform, t4vect_YAxis_E560, Roll);
-    ctmRotAxis_E560(&xform, t4vect_ZAxis_E560, Heading);
-    xform = ctmScaleMtx_E560(&xform, t4VectorCtor(Scale.x, Scale.y, Scale.z, one));
-    point = ctmApplyMtx_E560(&xform, localPt);
-    point.w = one;
-}
-#endif
-
-//100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCTBoundObjBox_limitPoint);
-#ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-#include "bx/math3d.h"
-
-extern t4Vector t4vect_XAxis_F068 __asm__("t4vect_XAxis");
-extern t4Vector t4vect_YAxis_F068 __asm__("t4vect_YAxis");
-extern t4Vector t4vect_ZAxis_F068 __asm__("t4vect_ZAxis");
-extern t4Matrix t4mat_Identity_F068 __asm__("t4mat_Identity");
-
-struct sVec3_F068 {
-    float x, y, z;
-    sVec3_F068() {}
-    sVec3_F068(float a, float b, float c) : x(a), y(b), z(c) {}
-};
-
-struct sVec4_F068 : t4Vector
-{
-    sVec4_F068() {}
-    sVec4_F068(const float& ax, const float& ay, const float& az, const float& aw) { x = ax; y = ay; z = az; w = aw; }
-    sVec4_F068(const sVec3_F068& v, const float& aw) { x = v.x; y = v.y; z = v.z; w = aw; }
-} __attribute__((aligned(16)));
-
-struct sMtx_F068;
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply in place, d = b * d).
-static inline void vu0MulMatEq_F068(sMtx_F068* d, const sMtx_F068* b)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        "lqc2      $vf4, 0x0(%0)\n"
-        "lqc2      $vf5, 0x10(%0)\n"
-        "lqc2      $vf6, 0x20(%0)\n"
-        "lqc2      $vf7, 0x30(%0)\n"
-        "lqc2      $vf8, 0x0(%1)\n"
-        "lqc2      $vf9, 0x10(%1)\n"
-        "lqc2      $vf10, 0x20(%1)\n"
-        "lqc2      $vf11, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(b)
-        : "memory");
-#else
-    Mat4MulVolatile(d, d, b); // d = b * d; sMtx_F068 is still incomplete here
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
-static inline void vu0Copy_F068(sMtx_F068* d, const sMtx_F068* s)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        "lqc2      $vf1, 0x0(%1)\n"
-        "lqc2      $vf2, 0x10(%1)\n"
-        "lqc2      $vf3, 0x20(%1)\n"
-        "lqc2      $vf4, 0x30(%1)\n"
-        "sqc2      $vf1, 0x0(%0)\n"
-        "sqc2      $vf2, 0x10(%0)\n"
-        "sqc2      $vf3, 0x20(%0)\n"
-        "sqc2      $vf4, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(s)
-        : "memory");
-#else
-    __builtin_memcpy(d, s, sizeof(t4Matrix)); // the asm copies four quadwords
-#endif /* EE_INLINE_ASM */
-}
-
-struct sMtx_F068 {
-    float m[4][4];
-    sMtx_F068() {}
-    sMtx_F068(const sMtx_F068& o) { vu0Copy_F068(this, &o); }
-    sMtx_F068& operator=(const sMtx_F068& o)
-    {
-        vu0Copy_F068(this, &o);
-        return *this;
-    }
-    sMtx_F068& operator*=(const sMtx_F068& b)
-    {
-        vu0MulMatEq_F068(this, &b);
-        return *this;
-    }
-} __attribute__((aligned(16)));
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix times vector into the last matrix row).
-static inline void vu0MulVecRow3_F068(sMtx_F068* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        "lqc2      $vf4, 0x0(%0)\n"
-        "lqc2      $vf5, 0x10(%0)\n"
-        "lqc2      $vf6, 0x20(%0)\n"
-        "lqc2      $vf7, 0x30(%0)\n"
-        "lqc2      $vf8, %1\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, 0x30(%0)\n"
-        :
-        : "r"(m), "m"(v)
-        : "memory");
-#else
-    m->m[3][0] = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
-    m->m[3][1] = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
-    m->m[3][2] = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
-    m->m[3][3] = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix times vector, vector loaded first).
-static inline t4Vector vu0MulVec2_F068(const sMtx_F068* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf8, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
-    r.y = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
-    r.z = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
-    r.w = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-struct sXform_F068 {
-    sVec3_F068 pos;     // 0x0
-    float rot[3];       // 0xC
-    sVec3_F068 size;    // 0x18
-};
-
-// Multiply by a rotation of `angle` about the unit axis `a` (Rodrigues).
-#define ROT_F068(R, a, angle) \
-    { \
-        const float* ax = a; \
-        float s, c; \
-        fSinCos(&s, &c, angle); \
-        float t = 1.0f - c; \
-        float x = ax[0]; \
-        float y = ax[1]; \
-        float z = ax[2]; \
-        float tx = t * x; \
-        float ty = t * y; \
-        float tz = t * z; \
-        float sx = s * x; \
-        float sy = s * y; \
-        float sz = s * z; \
-        R.m[0][0] = tx * x + c; \
-        R.m[1][0] = tx * y + sz; \
-        R.m[2][0] = tx * z - sy; \
-        R.m[0][1] = ty * x - sz; \
-        R.m[1][1] = ty * y + c; \
-        R.m[2][1] = ty * z + sx; \
-        R.m[0][2] = tz * x + sy; \
-        R.m[1][2] = tz * y - sx; \
-        R.m[2][2] = tz * z + c; \
-        R.m[3][0] = 0.0f; \
-        R.m[3][1] = 0.0f; \
-        R.m[3][2] = 0.0f; \
-        R.m[0][3] = 0.0f; \
-        R.m[1][3] = 0.0f; \
-        R.m[2][3] = 0.0f; \
-        R.m[3][3] = 1.0f; \
-    }
-
-extern int cCTBoundObjBox_limitPoint_initFlag;              // guard of the static axis table below
-extern t4Vector D_004C5450[3];      // static local: the three box axes
-
-/**
- * Keeps a point inside a box camera bound object: a point outside is moved to the nearest point of the box.
- *
- * Starts from t4mat_Identity, multiplies in rotations about Z by -heading (rot[0]), about Y by -roll (rot[2]) and about
- * X by -pitch (rot[1]) and a translation by -position, and maps @p point into box space (w = 1). On each axis of the static
- * table D_004C5450 (X, Y and Z axes, filled once under the guard cCTBoundObjBox_limitPoint_initFlag) the coordinate is clamped to [-size,
- * +size] (the scale at +0x18 is a half-extent). The result is mapped back (translate, pitch, roll, heading) and stored
- * in @p point with w = 1. Slot 6 (limitPoint) of the box bound-object vtable cCTBoundObjBox_vtbl.
- *
- * @param t  the box bound object (this): position, heading/pitch/roll and half-extents
- * @param point  the world point to limit; overwritten
- */
-// cCTBoundObjBox: move p to the closest point of the (rotated) box.
-#if RETAIL_VTABLES
-extern "C" void cCTBoundObjBox_limitPoint(const sXform_F068* t, t4Vector* point)
-{
-    sMtx_F068 xform = (const sMtx_F068&)t4mat_Identity_F068;
-    {
-        sMtx_F068* xformPtr = &xform;
-        sMtx_F068 R;
-        ROT_F068(R, &t4vect_ZAxis_F068.x, -t->rot[0]);
-        *xformPtr *= R;
-    }
-    {
-        sMtx_F068* xformPtr = &xform;
-        sMtx_F068 R;
-        ROT_F068(R, &t4vect_YAxis_F068.x, -t->rot[2]);
-        *xformPtr *= R;
-    }
-    {
-        sMtx_F068* xformPtr = &xform;
-        sMtx_F068 R;
-        ROT_F068(R, &t4vect_XAxis_F068.x, -t->rot[1]);
-        *xformPtr *= R;
-    }
-    vu0MulVecRow3_F068(&xform, sVec4_F068(sVec3_F068(-t->pos.x, -t->pos.y, -t->pos.z), 1.0f));
-    t4Vector localPt = vu0MulVec2_F068(&xform, *point);
-    localPt.w = 1.0f;
-    t4Vector dmin = Vec4Sub(localPt, sVec4_F068(sVec3_F068(-t->size.x, -t->size.y, -t->size.z), 1.0f));
-    t4Vector dmax = Vec4Sub(localPt, sVec4_F068(t->size.x, t->size.y, t->size.z, 1.0f));
-    if (cCTBoundObjBox_limitPoint_initFlag == 0) {
-        D_004C5450[0] = t4vect_XAxis_F068;
-        D_004C5450[1] = t4vect_YAxis_F068;
-        D_004C5450[2] = t4vect_ZAxis_F068;
-        cCTBoundObjBox_limitPoint_initFlag = 1;
-    }
-    for (int i = 0; i < 3; i++) {
-        t4Vector n = Vec4ScaleOffsettable(D_004C5450[i], -1.0f);
-        float planeDist = Vec4Dot(n, dmin);
-        if (planeDist > 0.0f) {
-            Vec4SubInPlace(localPt, Vec4ScaleOffsettable(n, planeDist));
-        }
-        planeDist = Vec4Dot(D_004C5450[i], dmax);
-        if (planeDist > 0.0f) {
-            Vec4SubInPlace(localPt, Vec4ScaleOffsettable(D_004C5450[i], planeDist));
-        }
-    }
-    xform = (const sMtx_F068&)t4mat_Identity_F068;
-    vu0MulVecRow3_F068(&xform, sVec4_F068(t->pos, 1.0f));
-    {
-        sMtx_F068* xformPtr = &xform;
-        sMtx_F068 R;
-        ROT_F068(R, &t4vect_XAxis_F068.x, t->rot[1]);
-        *xformPtr *= R;
-    }
-    {
-        sMtx_F068* xformPtr = &xform;
-        sMtx_F068 R;
-        ROT_F068(R, &t4vect_YAxis_F068.x, t->rot[2]);
-        *xformPtr *= R;
-    }
-    {
-        sMtx_F068* xformPtr = &xform;
-        sMtx_F068 R;
-        ROT_F068(R, &t4vect_ZAxis_F068.x, t->rot[0]);
-        *xformPtr *= R;
-    }
-    *point = vu0MulVec2_F068(&xform, localPt);
-    point->w = 1.0f;
-}
-#else
-/**
- * Keeps a point inside a box camera bound object: a point outside is moved to the nearest point of the box.
- *
- * Maps @p point into box space (rotations about Z by -Heading, Y by -Roll and X by -Pitch, then a translation by -Pos),
- * clamps each coordinate to [-Scale, +Scale] (the scale is a half-extent) along the axes of the static table
- * D_004C5450 (filled once under cCTBoundObjBox_limitPoint_initFlag), maps the result back and stores it with w = 1.
- *
- * @param point  the world point to limit; overwritten
- */
-void cCTBoundObjBox::limitPoint(t4Vector& point)
-{
-    sMtx_F068 xform = (const sMtx_F068&)t4mat_Identity_F068;
-    {
-        sMtx_F068* xformPtr = &xform;
-        sMtx_F068 R;
-        ROT_F068(R, &t4vect_ZAxis_F068.x, -Heading);
-        *xformPtr *= R;
-    }
-    {
-        sMtx_F068* xformPtr = &xform;
-        sMtx_F068 R;
-        ROT_F068(R, &t4vect_YAxis_F068.x, -Roll);
-        *xformPtr *= R;
-    }
-    {
-        sMtx_F068* xformPtr = &xform;
-        sMtx_F068 R;
-        ROT_F068(R, &t4vect_XAxis_F068.x, -Pitch);
-        *xformPtr *= R;
-    }
-    vu0MulVecRow3_F068(&xform, sVec4_F068(sVec3_F068(-Pos.x, -Pos.y, -Pos.z), 1.0f));
-    t4Vector localPt = vu0MulVec2_F068(&xform, point);
-    localPt.w = 1.0f;
-    t4Vector dmin = Vec4Sub(localPt, sVec4_F068(sVec3_F068(-Scale.x, -Scale.y, -Scale.z), 1.0f));
-    t4Vector dmax = Vec4Sub(localPt, sVec4_F068(Scale.x, Scale.y, Scale.z, 1.0f));
-    if (cCTBoundObjBox_limitPoint_initFlag == 0) {
-        D_004C5450[0] = t4vect_XAxis_F068;
-        D_004C5450[1] = t4vect_YAxis_F068;
-        D_004C5450[2] = t4vect_ZAxis_F068;
-        cCTBoundObjBox_limitPoint_initFlag = 1;
-    }
-    for (int i = 0; i < 3; i++) {
-        t4Vector n = Vec4ScaleOffsettable(D_004C5450[i], -1.0f);
-        float planeDist = Vec4Dot(n, dmin);
-        if (planeDist > 0.0f) {
-            Vec4SubInPlace(localPt, Vec4ScaleOffsettable(n, planeDist));
-        }
-        planeDist = Vec4Dot(D_004C5450[i], dmax);
-        if (planeDist > 0.0f) {
-            Vec4SubInPlace(localPt, Vec4ScaleOffsettable(D_004C5450[i], planeDist));
-        }
-    }
-    xform = (const sMtx_F068&)t4mat_Identity_F068;
-    vu0MulVecRow3_F068(&xform, sVec4_F068(sVec3_F068(Pos.x, Pos.y, Pos.z), 1.0f));
-    {
-        sMtx_F068* xformPtr = &xform;
-        sMtx_F068 R;
-        ROT_F068(R, &t4vect_XAxis_F068.x, Pitch);
-        *xformPtr *= R;
-    }
-    {
-        sMtx_F068* xformPtr = &xform;
-        sMtx_F068 R;
-        ROT_F068(R, &t4vect_YAxis_F068.x, Roll);
-        *xformPtr *= R;
-    }
-    {
-        sMtx_F068* xformPtr = &xform;
-        sMtx_F068 R;
-        ROT_F068(R, &t4vect_ZAxis_F068.x, Heading);
-        *xformPtr *= R;
-    }
-    point = vu0MulVec2_F068(&xform, localPt);
-    point.w = 1.0f;
-}
-#endif /* RETAIL_VTABLES */
-#endif
-
-//100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCTBoundObjLine_limitPoint);
-#ifdef SKIP_ASM
-struct sCtmV_FBB8 : t4Vector {
-    sCtmV_FBB8() {}
-    sCtmV_FBB8(float ax, float ay, float az, float aw)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-        w = aw;
-    }
-};
-
-struct sCtmM_FBB8 {
-    float m[4][4];
-    sCtmM_FBB8() {}
-    sCtmM_FBB8(const sCtmM_FBB8& s)
-    {
-        Mat4CopySetReorderVolatile(this, &s);
-    }
-    sCtmM_FBB8& operator=(const sCtmM_FBB8& s)
-    {
-        Mat4CopySetReorderVolatile(this, &s);
-        return *this;
-    }
-} __attribute__((aligned(16)));
-
-extern sCtmM_FBB8 t4mat_Identity_FBB8 __asm__("t4mat_Identity");
-extern sCtmV_FBB8 t4vect_XAxis_FBB8 __asm__("t4vect_XAxis");
-extern sCtmV_FBB8 t4vect_YAxis_FBB8 __asm__("t4vect_YAxis");
-extern sCtmV_FBB8 t4vect_ZAxis_FBB8 __asm__("t4vect_ZAxis");
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
-static inline void ctmMulMtx_FBB8(sCtmM_FBB8* dst, const sCtmM_FBB8* a, const sCtmM_FBB8* b)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(a), "r"(b)
-        : "memory");
-#else
-    sCtmM_FBB8 result;
-    for (int i = 0; i < 4; i++) {
-        result.m[i][0] = a->m[0][0] * b->m[i][0] + a->m[1][0] * b->m[i][1] + a->m[2][0] * b->m[i][2]
-            + a->m[3][0] * b->m[i][3];
-        result.m[i][1] = a->m[0][1] * b->m[i][0] + a->m[1][1] * b->m[i][1] + a->m[2][1] * b->m[i][2]
-            + a->m[3][1] * b->m[i][3];
-        result.m[i][2] = a->m[0][2] * b->m[i][0] + a->m[1][2] * b->m[i][1] + a->m[2][2] * b->m[i][2]
-            + a->m[3][2] * b->m[i][3];
-        result.m[i][3] = a->m[0][3] * b->m[i][0] + a->m[1][3] * b->m[i][1] + a->m[2][3] * b->m[i][2]
-            + a->m[3][3] * b->m[i][3];
-    }
-    *dst = result;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-static inline void ctmTransMtx_FBB8(sCtmM_FBB8* m, const sCtmV_FBB8& v)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, %1\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "m"(v)
-        : "memory");
-#else
-    m->m[3][0] = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
-    m->m[3][1] = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
-    m->m[3][2] = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
-    m->m[3][3] = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (scale the rows of m by v: dst.row[i] = m.row[i] * v[i]).
-static inline sCtmM_FBB8 ctmScaleMtx_FBB8(const sCtmM_FBB8* m, const sCtmV_FBB8& v)
-{
-#if EE_INLINE_ASM
-    sCtmM_FBB8 d;
-    sCtmM_FBB8* dst = &d;
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf1, %2\n"
-        "lqc2         $vf4, 0x0(%1)\n"
-        "lqc2         $vf5, 0x10(%1)\n"
-        "lqc2         $vf6, 0x20(%1)\n"
-        "lqc2         $vf7, 0x30(%1)\n"
-        "vmulx.xyzw   $vf8, $vf4, $vf1x\n"
-        "vmuly.xyzw   $vf9, $vf5, $vf1y\n"
-        "vmulz.xyzw   $vf10, $vf6, $vf1z\n"
-        "vmulw.xyzw   $vf11, $vf7, $vf1w\n"
-        "sqc2         $vf8, 0x0(%0)\n"
-        "sqc2         $vf9, 0x10(%0)\n"
-        "sqc2         $vf10, 0x20(%0)\n"
-        "sqc2         $vf11, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(m), "m"(v)
-        : "memory");
-    return d;
-#else
-    sCtmM_FBB8 d;
-    sCtmM_FBB8* dst = &d;
-    sCtmM_FBB8 result;
-    result.m[0][0] = m->m[0][0] * v.x;
-    result.m[0][1] = m->m[0][1] * v.x;
-    result.m[0][2] = m->m[0][2] * v.x;
-    result.m[0][3] = m->m[0][3] * v.x;
-    result.m[1][0] = m->m[1][0] * v.y;
-    result.m[1][1] = m->m[1][1] * v.y;
-    result.m[1][2] = m->m[1][2] * v.y;
-    result.m[1][3] = m->m[1][3] * v.y;
-    result.m[2][0] = m->m[2][0] * v.z;
-    result.m[2][1] = m->m[2][1] * v.z;
-    result.m[2][2] = m->m[2][2] * v.z;
-    result.m[2][3] = m->m[2][3] * v.z;
-    result.m[3][0] = m->m[3][0] * v.w;
-    result.m[3][1] = m->m[3][1] * v.w;
-    result.m[3][2] = m->m[3][2] * v.w;
-    result.m[3][3] = m->m[3][3] * v.w;
-    *dst = result;
-    return d;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (out = m * v).
-static inline sCtmV_FBB8 ctmApplyMtx_FBB8(const sCtmM_FBB8* m, const sCtmV_FBB8& v)
-{
-#if EE_INLINE_ASM
-    sCtmV_FBB8 out;
-    __asm__(
-        ".set noreorder\n"
-        "lqc2         $vf8, %2\n"
-        "lqc2         $vf4, 0x0(%1)\n"
-        "lqc2         $vf5, 0x10(%1)\n"
-        "lqc2         $vf6, 0x20(%1)\n"
-        "lqc2         $vf7, 0x30(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        ".set reorder\n"
-        : "=m"(out)
-        : "r"(m), "m"(v)
-        : "memory");
-    return out;
-#else
-    sCtmV_FBB8 out;
-    out.x = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
-    out.y = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
-    out.z = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
-    out.w = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
-    return out;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline void ctmRotAxis_FBB8(sCtmM_FBB8* m, const sCtmV_FBB8& axis, float angle)
-{
-    float s;
-    float c;
-    float one = 1.0f;
-    fSinCos(&s, &c, angle);
-    sCtmM_FBB8 r;
-    float t = one - c;
-    float x = axis.x;
-    float y = axis.y;
-    float z = axis.z;
-    float tx = t * x;
-    float ty = t * y;
-    float tz = t * z;
-    float sx = s * x;
-    float sy = s * y;
-    float sz = s * z;
-    r.m[0][0] = tx * x + c;
-    r.m[1][0] = tx * y + sz;
-    r.m[2][0] = tx * z - sy;
-    r.m[0][1] = ty * x - sz;
-    r.m[1][1] = ty * y + c;
-    r.m[2][1] = ty * z + sx;
-    r.m[0][2] = tz * x + sy;
-    r.m[1][2] = tz * y - sx;
-    r.m[2][2] = tz * z + c;
-    r.m[3][0] = 0.0f;
-    r.m[3][1] = 0.0f;
-    r.m[3][2] = 0.0f;
-    r.m[0][3] = 0.0f;
-    r.m[1][3] = 0.0f;
-    r.m[2][3] = 0.0f;
-    r.m[3][3] = one;
-    ctmMulMtx_FBB8(m, m, &r);
-}
-
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline sCtmV_FBB8 ctmSub_FBB8(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    sCtmV_FBB8 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sCtmV_FBB8 r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline sCtmV_FBB8 ctmAdd_FBB8(const sCtmV_FBB8& a, const sCtmV_FBB8& b)
-{
-#if EE_INLINE_ASM
-    sCtmV_FBB8 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sCtmV_FBB8 r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline sCtmV_FBB8 ctmScale_FBB8(const sCtmV_FBB8& v, float s)
-{
-#if EE_INLINE_ASM
-    sCtmV_FBB8 r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sCtmV_FBB8 r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-/**
- * Keeps a point on a line camera bound object: moves it to its perpendicular projection onto the line.
- *
- * Transforms both end points (+0x2C, +0x38) to world space (translate by position, rotate by pitch about X, roll about
- * Y and heading about Z, scale), then sets @p point = end1 + d x t with d = end2 - end1 and t = dot(@p point - end1, d) /
- * dot(d, d). t is not clamped, so the point can land beyond either end (and a zero-length line divides by zero). Slot 6
- * (limitPoint) of the line bound-object vtable cCTBoundObjLine_vtbl.
- *
- * @param point  the world point to limit; overwritten
- */
-// Projects *point onto the line through the transformed points Point[0] and Point[1]
-// (transform as in cCTBoundObjLine_worldPoint1).
-void cCTBoundObjLine::limitPoint(t4Vector& point)
-{
-    sCtmM_FBB8 xform(t4mat_Identity_FBB8);
-    float one = 1.0f;
-    ctmTransMtx_FBB8(&xform, sCtmV_FBB8(Pos.x, Pos.y, Pos.z, one));
-    ctmRotAxis_FBB8(&xform, t4vect_XAxis_FBB8, Pitch);
-    ctmRotAxis_FBB8(&xform, t4vect_YAxis_FBB8, Roll);
-    ctmRotAxis_FBB8(&xform, t4vect_ZAxis_FBB8, Heading);
-    xform = ctmScaleMtx_FBB8(&xform, sCtmV_FBB8(Scale.x, Scale.y, Scale.z, one));
-    sCtmV_FBB8 pts[2];
-    float w1 = 1.0f;
-    pts[0] = ctmApplyMtx_FBB8(&xform, sCtmV_FBB8(Point[0].x, Point[0].y, Point[0].z, w1));
-    pts[1] = ctmApplyMtx_FBB8(&xform, sCtmV_FBB8(Point[1].x, Point[1].y, Point[1].z, w1));
-    sCtmV_FBB8 lineDir = ctmSub_FBB8(pts[1], pts[0]);
-    float lineParam = Vec4Dot(ctmSub_FBB8(point, pts[0]), lineDir) / Vec4Dot(lineDir, lineDir);
-    point = ctmAdd_FBB8(pts[0], ctmScale_FBB8(lineDir, lineParam));
-}
-#endif
-
-//100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCTBoundObjLine_worldPoint1);
-#ifdef SKIP_ASM
-struct sCtmV {
-    float x, y, z, w;
-    sCtmV() {}
-    sCtmV(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
-
-struct sCtmM {
-    float m[4][4];
-    sCtmM() {}
-    sCtmM(const sCtmM& s)
-    {
-        Mat4CopySetReorderVolatile(this, &s);
-    }
-    sCtmM& operator=(const sCtmM& s)
-    {
-        Mat4CopySetReorderVolatile(this, &s);
-        return *this;
-    }
-} __attribute__((aligned(16)));
-
-extern sCtmM t4mat_Identity;
-extern sCtmV t4vect_XAxis;
-extern sCtmV t4vect_YAxis;
-extern sCtmV t4vect_ZAxis;
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
-static inline void ctmMulMtx(sCtmM* dst, const sCtmM* a, const sCtmM* b)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(a), "r"(b)
-        : "memory");
-#else
-    sCtmM result;
-    for (int i = 0; i < 4; i++) {
-        result.m[i][0] = a->m[0][0] * b->m[i][0] + a->m[1][0] * b->m[i][1] + a->m[2][0] * b->m[i][2]
-            + a->m[3][0] * b->m[i][3];
-        result.m[i][1] = a->m[0][1] * b->m[i][0] + a->m[1][1] * b->m[i][1] + a->m[2][1] * b->m[i][2]
-            + a->m[3][1] * b->m[i][3];
-        result.m[i][2] = a->m[0][2] * b->m[i][0] + a->m[1][2] * b->m[i][1] + a->m[2][2] * b->m[i][2]
-            + a->m[3][2] * b->m[i][3];
-        result.m[i][3] = a->m[0][3] * b->m[i][0] + a->m[1][3] * b->m[i][1] + a->m[2][3] * b->m[i][2]
-            + a->m[3][3] * b->m[i][3];
-    }
-    *dst = result;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-static inline void ctmTransMtx(sCtmM* m, const sCtmV& v)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, %1\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "m"(v)
-        : "memory");
-#else
-    m->m[3][0] = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
-    m->m[3][1] = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
-    m->m[3][2] = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
-    m->m[3][3] = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (scale the rows of m by v: dst.row[i] = m.row[i] * v[i]).
-static inline sCtmM ctmScaleMtx(const sCtmM* m, const sCtmV& v)
-{
-#if EE_INLINE_ASM
-    sCtmM d;
-    sCtmM* dst = &d;
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf1, %2\n"
-        "lqc2         $vf4, 0x0(%1)\n"
-        "lqc2         $vf5, 0x10(%1)\n"
-        "lqc2         $vf6, 0x20(%1)\n"
-        "lqc2         $vf7, 0x30(%1)\n"
-        "vmulx.xyzw   $vf8, $vf4, $vf1x\n"
-        "vmuly.xyzw   $vf9, $vf5, $vf1y\n"
-        "vmulz.xyzw   $vf10, $vf6, $vf1z\n"
-        "vmulw.xyzw   $vf11, $vf7, $vf1w\n"
-        "sqc2         $vf8, 0x0(%0)\n"
-        "sqc2         $vf9, 0x10(%0)\n"
-        "sqc2         $vf10, 0x20(%0)\n"
-        "sqc2         $vf11, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(m), "m"(v)
-        : "memory");
-    return d;
-#else
-    sCtmM d;
-    sCtmM* dst = &d;
-    sCtmM result;
-    result.m[0][0] = m->m[0][0] * v.x;
-    result.m[0][1] = m->m[0][1] * v.x;
-    result.m[0][2] = m->m[0][2] * v.x;
-    result.m[0][3] = m->m[0][3] * v.x;
-    result.m[1][0] = m->m[1][0] * v.y;
-    result.m[1][1] = m->m[1][1] * v.y;
-    result.m[1][2] = m->m[1][2] * v.y;
-    result.m[1][3] = m->m[1][3] * v.y;
-    result.m[2][0] = m->m[2][0] * v.z;
-    result.m[2][1] = m->m[2][1] * v.z;
-    result.m[2][2] = m->m[2][2] * v.z;
-    result.m[2][3] = m->m[2][3] * v.z;
-    result.m[3][0] = m->m[3][0] * v.w;
-    result.m[3][1] = m->m[3][1] * v.w;
-    result.m[3][2] = m->m[3][2] * v.w;
-    result.m[3][3] = m->m[3][3] * v.w;
-    *dst = result;
-    return d;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (out = m * v).
-static inline sCtmV ctmApplyMtx(const sCtmM* m, const sCtmV& v)
-{
-#if EE_INLINE_ASM
-    sCtmV out;
-    __asm__(
-        ".set noreorder\n"
-        "lqc2         $vf8, %2\n"
-        "lqc2         $vf4, 0x0(%1)\n"
-        "lqc2         $vf5, 0x10(%1)\n"
-        "lqc2         $vf6, 0x20(%1)\n"
-        "lqc2         $vf7, 0x30(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        ".set reorder\n"
-        : "=m"(out)
-        : "r"(m), "m"(v)
-        : "memory");
-    return out;
-#else
-    sCtmV out;
-    out.x = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
-    out.y = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
-    out.z = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
-    out.w = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
-    return out;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline void ctmRotAxis(sCtmM* m, const sCtmV& axis, float angle)
-{
-    float s;
-    float c;
-    float one = 1.0f;
-    fSinCos(&s, &c, angle);
-    sCtmM r;
-    float t = one - c;
-    float x = axis.x;
-    float y = axis.y;
-    float z = axis.z;
-    float tx = t * x;
-    float ty = t * y;
-    float tz = t * z;
-    float sx = s * x;
-    float sy = s * y;
-    float sz = s * z;
-    r.m[0][0] = tx * x + c;
-    r.m[1][0] = tx * y + sz;
-    r.m[2][0] = tx * z - sy;
-    r.m[0][1] = ty * x - sz;
-    r.m[1][1] = ty * y + c;
-    r.m[2][1] = ty * z + sx;
-    r.m[0][2] = tz * x + sy;
-    r.m[1][2] = tz * y - sx;
-    r.m[2][2] = tz * z + c;
-    r.m[3][0] = 0.0f;
-    r.m[3][1] = 0.0f;
-    r.m[3][2] = 0.0f;
-    r.m[0][3] = 0.0f;
-    r.m[1][3] = 0.0f;
-    r.m[2][3] = 0.0f;
-    r.m[3][3] = one;
-    ctmMulMtx(m, m, &r);
-}
-
-/**
- * Returns a line bound object's first end point in world space.
- *
- * Transforms Point[0] (w = 1) by translate(Pos), rotations by Pitch about X, Roll about Y and Heading about Z, and
- * scale(Scale). cChaseCameraController_createChaseAlgorithmBlend uses it with
- * cCTBoundObjLine_worldPoint2 to build the superpipe camera from a line bound object.
- *
- * @return the world-space point, returned by value
- */
-// World position of Point[0]: translate(Pos) * rotations(Pitch, Roll, Heading) * scale(Scale).
-sCtmV cCTBoundObjLine::worldPoint1()
-{
-    sCtmM transform(t4mat_Identity);
-    float one = 1.0f;
-    ctmTransMtx(&transform, sCtmV(Pos.x, Pos.y, Pos.z, one));
-    ctmRotAxis(&transform, t4vect_XAxis, Pitch);
-    ctmRotAxis(&transform, t4vect_YAxis, Roll);
-    ctmRotAxis(&transform, t4vect_ZAxis, Heading);
-    transform = ctmScaleMtx(&transform, sCtmV(Scale.x, Scale.y, Scale.z, one));
-    return ctmApplyMtx(&transform, sCtmV(Point[0].x, Point[0].y, Point[0].z, one));
-}
-#endif
-
-//100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCTBoundObjLine_worldPoint2);
-#ifdef SKIP_ASM
-/**
- * Returns a line bound object's second end point in world space.
- *
- * Same transform as cCTBoundObjLine_worldPoint1, applied to Point[1]. Used by
- * cChaseCameraController_createChaseAlgorithmBlend for the superpipe camera.
- *
- * @return the world-space point, returned by value
- */
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
-// PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-// PORT: PS2-only VU0 inline asm (scale the rows of m by v: dst.row[i] = m.row[i] * v[i]).
-// PORT: PS2-only VU0 inline asm (out = m * v).
-// World position of Point[1]: translate(Pos) * rotations(Pitch, Roll, Heading) * scale(Scale).
-sCtmV cCTBoundObjLine::worldPoint2()
-{
-    sCtmM transform(t4mat_Identity);
-    float one = 1.0f;
-    ctmTransMtx(&transform, sCtmV(Pos.x, Pos.y, Pos.z, one));
-    ctmRotAxis(&transform, t4vect_XAxis, Pitch);
-    ctmRotAxis(&transform, t4vect_YAxis, Roll);
-    ctmRotAxis(&transform, t4vect_ZAxis, Heading);
-    transform = ctmScaleMtx(&transform, sCtmV(Scale.x, Scale.y, Scale.z, one));
-    return ctmApplyMtx(&transform, sCtmV(Point[1].x, Point[1].y, Point[1].z, one));
-}
-#endif
-
-//100%
-INCLUDE_ASM("camera/trigger/cameratriggerman", cCTSpline_worldPoint);
-#ifdef SKIP_ASM
-extern t4Matrix t4mat_Identity_0D20 __asm__("t4mat_Identity");
-extern t4Vector t4vect_XAxis_0D20 __asm__("t4vect_XAxis");
-extern t4Vector t4vect_YAxis_0D20 __asm__("t4vect_YAxis");
-extern t4Vector t4vect_ZAxis_0D20 __asm__("t4vect_ZAxis");
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
-static inline void ctmMulMtx_0D20(t4MatrixVU* dst, const t4Matrix* a, const t4Matrix* b)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(a), "r"(b)
-        : "memory");
-#else
-    t4MatrixVU result;
-    for (int i = 0; i < 4; i++) {
-        result.row[i].x = a->row[0].x * b->row[i].x + a->row[1].x * b->row[i].y + a->row[2].x * b->row[i].z
-            + a->row[3].x * b->row[i].w;
-        result.row[i].y = a->row[0].y * b->row[i].x + a->row[1].y * b->row[i].y + a->row[2].y * b->row[i].z
-            + a->row[3].y * b->row[i].w;
-        result.row[i].z = a->row[0].z * b->row[i].x + a->row[1].z * b->row[i].y + a->row[2].z * b->row[i].z
-            + a->row[3].z * b->row[i].w;
-        result.row[i].w = a->row[0].w * b->row[i].x + a->row[1].w * b->row[i].y + a->row[2].w * b->row[i].z
-            + a->row[3].w * b->row[i].w;
-    }
-    *dst = result;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-static inline void ctmTransMtx_0D20(t4MatrixVU* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, %1\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "m"(v)
-        : "memory");
-#else
-    m->row[3].x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
-    m->row[3].y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
-    m->row[3].z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
-    m->row[3].w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (scale the rows of m by v: dst.row[i] = m.row[i] * v[i]).
-static inline t4MatrixVU ctmScaleMtx_0D20(const t4Matrix* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4MatrixVU d;
-    t4MatrixVU* dst = &d;
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf1, %2\n"
-        "lqc2         $vf4, 0x0(%1)\n"
-        "lqc2         $vf5, 0x10(%1)\n"
-        "lqc2         $vf6, 0x20(%1)\n"
-        "lqc2         $vf7, 0x30(%1)\n"
-        "vmulx.xyzw   $vf8, $vf4, $vf1x\n"
-        "vmuly.xyzw   $vf9, $vf5, $vf1y\n"
-        "vmulz.xyzw   $vf10, $vf6, $vf1z\n"
-        "vmulw.xyzw   $vf11, $vf7, $vf1w\n"
-        "sqc2         $vf8, 0x0(%0)\n"
-        "sqc2         $vf9, 0x10(%0)\n"
-        "sqc2         $vf10, 0x20(%0)\n"
-        "sqc2         $vf11, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(m), "m"(v)
-        : "memory");
-    return d;
-#else
-    t4MatrixVU d;
-    t4MatrixVU* dst = &d;
-    t4MatrixVU result;
-    result.row[0].x = m->row[0].x * v.x;
-    result.row[0].y = m->row[0].y * v.x;
-    result.row[0].z = m->row[0].z * v.x;
-    result.row[0].w = m->row[0].w * v.x;
-    result.row[1].x = m->row[1].x * v.y;
-    result.row[1].y = m->row[1].y * v.y;
-    result.row[1].z = m->row[1].z * v.y;
-    result.row[1].w = m->row[1].w * v.y;
-    result.row[2].x = m->row[2].x * v.z;
-    result.row[2].y = m->row[2].y * v.z;
-    result.row[2].z = m->row[2].z * v.z;
-    result.row[2].w = m->row[2].w * v.z;
-    result.row[3].x = m->row[3].x * v.w;
-    result.row[3].y = m->row[3].y * v.w;
-    result.row[3].z = m->row[3].z * v.w;
-    result.row[3].w = m->row[3].w * v.w;
-    *dst = result;
-    return d;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (out = m * v).
-static inline t4VectorCtor ctmApplyMtx_0D20(const t4Matrix* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor out;
-    __asm__(
-        ".set noreorder\n"
-        "lqc2         $vf8, %2\n"
-        "lqc2         $vf4, 0x0(%1)\n"
-        "lqc2         $vf5, 0x10(%1)\n"
-        "lqc2         $vf6, 0x20(%1)\n"
-        "lqc2         $vf7, 0x30(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        ".set reorder\n"
-        : "=m"(out)
-        : "r"(m), "m"(v)
-        : "memory");
-    return out;
-#else
-    t4VectorCtor out;
-    out.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
-    out.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
-    out.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
-    out.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
-    return out;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline void ctmRotAxis_0D20(t4MatrixVU* m, const t4Vector& axis, float angle)
-{
-    float s;
-    float c;
-    float one = 1.0f;
-    fSinCos(&s, &c, angle);
-    t4MatrixVU r;
-    float t = one - c;
-    float x = axis.x;
-    float y = axis.y;
-    float z = axis.z;
-    float tx = t * x;
-    float ty = t * y;
-    float tz = t * z;
-    float sx = s * x;
-    float sy = s * y;
-    float sz = s * z;
-    r.row[0].x = tx * x + c;
-    r.row[1].x = tx * y + sz;
-    r.row[2].x = tx * z - sy;
-    r.row[0].y = ty * x - sz;
-    r.row[1].y = ty * y + c;
-    r.row[2].y = ty * z + sx;
-    r.row[0].z = tz * x + sy;
-    r.row[1].z = tz * y - sx;
-    r.row[2].z = tz * z + c;
-    r.row[3].x = 0.0f;
-    r.row[3].y = 0.0f;
-    r.row[3].z = 0.0f;
-    r.row[0].w = 0.0f;
-    r.row[1].w = 0.0f;
-    r.row[2].w = 0.0f;
-    r.row[3].w = one;
-    ctmMulMtx_0D20(m, m, &r);
-}
-
-
-/**
- * Returns one of a camera spline's four control points in world space.
- *
- * Transforms Point[@p corner] (w = 1) by translate(Pos), rotations by Pitch about X, Roll about Y and Heading about
- * Z, and scale(Scale). cChaseCameraController_createChaseAlgorithmBlend calls it for points 0..3 of a spline action's
- * spline to build a cSplineCamAlgorithm.
- *
- * @param corner  which control point, 0..3 (On Tour i)
- * @return the world-space point, returned by value
- */
-// World position of Point[corner]: translate(Pos) * rotations(Pitch, Roll, Heading) * scale(Scale).
-t4VectorCtor cCTSpline::worldPoint(int corner)
-{
-    t4MatrixVU xform(t4mat_Identity_0D20);
-    float one = 1.0f;
-    ctmTransMtx_0D20(&xform, t4VectorCtor(Pos.x, Pos.y, Pos.z, one));
-    ctmRotAxis_0D20(&xform, t4vect_XAxis_0D20, Pitch);
-    ctmRotAxis_0D20(&xform, t4vect_YAxis_0D20, Roll);
-    ctmRotAxis_0D20(&xform, t4vect_ZAxis_0D20, Heading);
-    xform = ctmScaleMtx_0D20(&xform, t4VectorCtor(Scale.x, Scale.y, Scale.z, one));
-    return ctmApplyMtx_0D20(&xform, t4VectorCtor(Point[corner], one));
-}
-#endif
-
