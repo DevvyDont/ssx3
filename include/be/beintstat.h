@@ -30,6 +30,7 @@
 
 #include "layout.h"
 #include "vtable.h"
+#include "be/be.h"
 #include "be/beinterface.h"
 
 struct cBEStatInterface : public cBEInterface {
@@ -99,6 +100,7 @@ extern cBEStatInterface* cBEStatInterface_instance;
 CHECK_SIZE(cBEStatInterface, 0x10);
 RETAIL_VTABLE_ALIAS("_vt$16cBEStatInterface", "cBEStatInterface_vtbl")
 
-// The one stat interface (On Tour: cBEStatInterface::instance), created by cBEStatInterface_getThis.
+// The riders' attributes, as the rest of the game asks for them (name ours).
+inline cBEStatInterface* getStatInterface() { return (cBEStatInterface*)cBE::getBE()->getInterface(kInt_Stat); }
 
 #endif /* BE_BEINTSTAT_H */

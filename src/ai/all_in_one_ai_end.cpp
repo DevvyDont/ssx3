@@ -160,7 +160,7 @@ INCLUDE_ASM("ai/all_in_one_ai_end", tEventFlags_isSet1);
  * @param bit  the flag number, 0-63
  * @return true when set
  */
-bool tEventFlags::isSet1(int bit)
+int tEventFlags::isSet1(int bit)
 {
     ulong mask = (ulong)1 << bit;
     return (*(ulong*)this & mask) != 0;
@@ -176,7 +176,7 @@ INCLUDE_ASM("ai/all_in_one_ai_end", tEventFlags_isJustChanged);
  * @param bit  the flag number, 0-63
  * @return true when set
  */
-bool tEventFlags::isJustChanged(int bit)
+int tEventFlags::isJustChanged(int bit)
 {
     ulong mask = (ulong)1 << bit;
     return (IsJustChanged & mask) != 0;

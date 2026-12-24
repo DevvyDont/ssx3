@@ -37,6 +37,10 @@ struct t4vect {
     {
         return (*this)[0] == b[0] && (*this)[1] == b[1] && (*this)[2] == b[2] && (*this)[3] == b[3];
     }
+    bool operator!=(const t4vect& b) const
+    {
+        return (*this)[0] != b[0] || (*this)[1] != b[1] || (*this)[2] != b[2] || (*this)[3] != b[3];
+    }
 } __attribute__((aligned(16)));
 
 struct t3Vector {
