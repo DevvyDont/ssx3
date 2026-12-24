@@ -34,5 +34,6 @@ monster tricks. The names in the others (`kTN_RAIL_*`, `kTN_TAKEOFF_*`, `kTN_ORI
 | `cHUDFX::isExpired`, `getAnimPercent` | On Tour's inline functions |
 | `kGrabDB`'s points | read by cBEBAGTInterface::getGrabPoints; the table is in be/beintbagt |
 
-**Compiler.** An inline method of a member in the middle of an object (`HUDfx[kHFX_StyleLabel].getData()`,
-`Lean.RateSlide(..)`) works out the member's address first, which retail doesn't do. So such members are read directly here.
+**Compiler.** The file is built with `-fforce-addr` (configure.py), as the rest of EA's ai folder seems to have been: only
+then do the methods of a member in the middle of an object (`HUDfx[i].getAnimPercent()`, `Lean.RateSlide(..)`) compile to
+what retail has. Without it the compiler works out the member's address first.

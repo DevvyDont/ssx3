@@ -706,7 +706,7 @@ void cRiderMetrix::addToComboChain(int points)
         if (HUDfx) {
             int curPoints = 0;
             if (!HUDfx[kHFX_PotentialComboPoints].isExpired())
-                curPoints = HUDfx[kHFX_PotentialComboPoints].DisplayInt;
+                curPoints = HUDfx[kHFX_PotentialComboPoints].getDisplayInt();
             HUDfx[kHFX_PotentialComboPoints].setAsync(kHFX_PotentialComboPoints, curPoints, 0.0f, NumCombos);
         }
     }
@@ -1042,7 +1042,7 @@ void cRiderMetrix::updateStaticHUD()
             if (p < 0.0f)
                 p += 1.0f;
             if (!HUDfx[kHFX_StylePointer].isExpired()) {
-                float cp = HUDfx[kHFX_StylePointer].CurDecay / HUDfx[kHFX_StylePointer].MaxDecay;
+                float cp = HUDfx[kHFX_StylePointer].getAnimPercent();
                 float dp = cp - p;
                 if (dp > 0.5f) {
                     p = rateslide(cp - 1.0f, p, kStyleSlideRate);
@@ -1127,7 +1127,7 @@ void cRiderMetrix::updateStaticHUD()
 
                 int lastStyleType = keStyleType_None;
                 if (!HUDfx[kHFX_StyleLabel].isExpired())
-                    lastStyleType = HUDfx[kHFX_StyleLabel].Data;
+                    lastStyleType = HUDfx[kHFX_StyleLabel].getData();
                 int currStyleType = keStyleType_None;
                 if (!isNullInputAng) {
                     float delAng = minradian(trickAng - inputAng);
@@ -1197,14 +1197,14 @@ void cRiderMetrix::updateStaticHUD()
             potentialPower = currentPower + CurTrickPower;
         else
             potentialPower = currentPower;
-        pp = rateslide(HUDfx[kHFX_PotentialPower].CurDecay / HUDfx[kHFX_PotentialPower].MaxDecay,
+        pp = rateslide(HUDfx[kHFX_PotentialPower].getAnimPercent(),
                        MinOf(potentialPower, 1.0f), kUpdateTime);
     }
     float pc;
     if (HUDfx[kHFX_CurrentPower].isExpired())
         pc = Rider->BoostPowerBar;
     else
-        pc = rateslide(HUDfx[kHFX_CurrentPower].CurDecay / HUDfx[kHFX_CurrentPower].MaxDecay, Rider->BoostPowerBar,
+        pc = rateslide(HUDfx[kHFX_CurrentPower].getAnimPercent(), Rider->BoostPowerBar,
                        kUpdateTime);
     HUDfx[kHFX_PotentialPower].setAsync(kHFX_PotentialPower, 0, pp, 0);
     HUDfx[kHFX_CurrentPower].setAsync(kHFX_CurrentPower, 0, pc, 0);
@@ -1217,7 +1217,7 @@ void cRiderMetrix::updateStaticHUD()
             HUDfx[kHFX_BuildUber].setAsync(kHFX_BuildUber, 0, 0.0f, 0);
         const float kBuildUberSlideRate = 0.4f * kUpdateTime;
         int intData = MinOf(Rider->mUberLevel, eUS_SuperUberMax) - 1;
-        float lastPercent = HUDfx[kHFX_BuildUber].CurDecay / HUDfx[kHFX_BuildUber].MaxDecay;
+        float lastPercent = HUDfx[kHFX_BuildUber].getAnimPercent();
         float curPercent = rateslide(lastPercent, MinOf(intData * (1.0f / 9.0f), 1.0f), kBuildUberSlideRate);
         HUDfx[kHFX_BuildUber].setAsync(kHFX_BuildUber, 0, curPercent, intData);
     }
@@ -1232,7 +1232,7 @@ void cRiderMetrix::updateStaticHUD()
             HUDfx[kHFX_AirUber].setAsync(kHFX_AirUber, 0, 0.0f, 0);
             cAudioInterface_bxAudio()->StartUberSpin(Rider);
         }
-        float lastPercent = HUDfx[kHFX_AirUber].CurDecay / HUDfx[kHFX_AirUber].MaxDecay;
+        float lastPercent = HUDfx[kHFX_AirUber].getAnimPercent();
         float curPercent = rateslide(lastPercent, MinOf(numUbersInAir * (1.0f / 9.0f), 1.0f), kUpdateTime);
         HUDfx[kHFX_AirUber].setAsync(kHFX_AirUber, 0, curPercent, numUbersInAir);
     } else {
@@ -1262,7 +1262,7 @@ void cRiderMetrix::updateStaticHUD()
 
     cHUDFX* comboFX = &HUDfx[kHFX_PotentialComboPoints];
     if (!comboFX->isExpired()) {
-        int lastPoints = HUDfx[kHFX_PotentialComboPoints].DisplayInt;
+        int lastPoints = HUDfx[kHFX_PotentialComboPoints].getDisplayInt();
         float lastPct = HUDfx[kHFX_PotentialComboPoints].CurDecay / HUDfx[kHFX_PotentialComboPoints].MaxDecay;
         int curPoints = rateslide(lastPoints, ComboPoints, 70);
         comboFX->setAsync(kHFX_PotentialComboPoints, curPoints, rateslide(lastPct, 1.0f, kUpdateTime), NumCombos);

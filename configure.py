@@ -76,6 +76,13 @@ UNIT_CFLAGS = {
     **{f"ai/{unit}": "-fno-rtti -fforce-addr" for unit in (
         "motion/airmotion", "motion/groundmotion", "motion/handplantmotion", "motion/railslidemotion",
         "motion/wipeoutmotion")},
+    # The same: 34 functions of these files are plain C++ only with it (the sliders' and the HUD effects' own methods, as
+    # Lean.RateSlide(..) and HUDfx[i].getAnimPercent()), and none of the other 176 needs it off (2026-12-24).
+    **{f"ai/{unit}": "-fno-rtti -fforce-addr" for unit in (
+        "ridercontrol", "ridermetrix", "control/boardpresscontrol", "control/bumpcontrol", "control/cruisecontrol",
+        "control/finishlinecontrol", "control/gatecontrol", "control/handplantcontrol", "control/naturalaircontrol",
+        "control/prewindcontrol", "control/railslidecontrol", "control/resetcontrol", "control/spincontrol",
+        "control/ubergrindcontrol", "control/wipeoutcontrol")},
     # -fforce-addr, every address in a register first: with it the virtual calls that take cCircBuffer::Peek, the inlined
     # cBankSys::SFX_Begin (sound/banksys.h) and the destructors are plain C++. Other units lose functions with it
     # (tools/cc/README.md, "The virtual calls"). -fno-rtti: retail's vtables have no type.

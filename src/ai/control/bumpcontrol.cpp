@@ -1,7 +1,6 @@
 #include "common.h"
 #include "ai/control/animslider.h"
 #include "ai/controlcmd.h"
-#include "ai/control/sliders.h"
 #include "ai/rider.h"
 #include "ai/rideranim.h"
 #include "ai/riderhandler.h"
@@ -35,7 +34,7 @@ void cBumpControl::update(const tBumpCmd& cmd)
         }
     }
     setupCrouchBrake(0.0f, 0.0f);
-    slideAnimLean(*this, 0.0f, kAnimSliderFollowRate);
+    AnimLean.RateSlide(0.0f, kAnimSliderFollowRate);
 
     if (!mRiderAnim->isCurrentAnimEndFlag(kSEQR_Body))
         return;

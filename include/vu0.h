@@ -2228,7 +2228,11 @@ inline t4Vector t4Matrix::operator*(const t4vect& v) const
 
 inline tQuaternion tQuaternion::invert() const
 {
-    tQuaternion r(w, x, y, z);
+    tQuaternion r;
+    r.w = w;
+    r.x = x;
+    r.y = y;
+    r.z = z;
     r.x = -r.x;
     r.y = -r.y;
     r.z = -r.z;

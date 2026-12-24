@@ -2,7 +2,6 @@
 #include "ai/control/animslider.h"
 #include "ai/control/finishlinecontrol.h"
 #include "ai/controlcmd.h"
-#include "ai/control/sliders.h"
 #include "ai/rider.h"
 #include "ai/rideranim.h"
 #include "ai/riderhandler.h"
@@ -38,7 +37,7 @@ void cFinishLineControl::update(const tFinishLineCmd& cmd)
 {
     int curID = mRiderAnim->getCurrentAnimID(kSEQR_Body);
     int desID = curID;
-    slideAnimLean(*this, Lean.cur, kAnimSliderFollowRate);
+    AnimLean.RateSlide(Lean.cur, kAnimSliderFollowRate);
 
     switch (FinishState) {
     case kFINISH_Brake:

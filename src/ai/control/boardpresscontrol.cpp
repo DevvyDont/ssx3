@@ -1,7 +1,6 @@
 #include "common.h"
 #include "ai/control/animslider.h"
 #include "ai/controlcmd.h"
-#include "ai/control/sliders.h"
 #include "ai/rider.h"
 #include "ai/rideranim.h"
 #include "ai/riderhandler.h"
@@ -98,8 +97,8 @@ INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_loseFocus);
 void cBoardPressControl::loseFocus(eControlState next)
 {
     PressMode = kPM_None;
-    slideBoardPressBal(*this, 0.0f, kUpdateTime);
-    slideBoardPressInto(*this, 0.0f, 2.0f * kUpdateTime);
+    BoardPressBal.RateSlide(0.0f, kUpdateTime);
+    BoardPressInto.RateSlide(0.0f, 2.0f * kUpdateTime);
 }
 #endif
 
@@ -142,13 +141,13 @@ bool cBoardPressControl::checkAirMotion()
     if (State == kBP_IntoAir) {
         bool donePivot = false;
         if (curID == kAID_TailPivotL || curID == kAID_TailPivotR) {
-            slideBoardPressPivot(*this, 0.0f, mTimeScale * (kBPAutoPivotRate * kUpdateTime));
+            BoardPressPivot.RateSlide(0.0f, mTimeScale * (kBPAutoPivotRate * kUpdateTime));
             donePivot = AbsF(BoardPressPivot.cur) <= kBPPivotEndThresh;
         } else if (curID == kAID_NosePivotL || curID == kAID_NosePivotR) {
             if (BoardPressPivot.cur < 0.0f)
-                slideBoardPressPivot(*this, -1.0f, mTimeScale * (kBPAutoPivotRate * kUpdateTime));
+                BoardPressPivot.RateSlide(-1.0f, mTimeScale * (kBPAutoPivotRate * kUpdateTime));
             else
-                slideBoardPressPivot(*this, 1.0f, mTimeScale * (kBPAutoPivotRate * kUpdateTime));
+                BoardPressPivot.RateSlide(1.0f, mTimeScale * (kBPAutoPivotRate * kUpdateTime));
             donePivot = AbsF(BoardPressPivot.cur) >= 1.0f - kBPPivotEndThresh;
         }
         if (!donePivot)
@@ -182,7 +181,7 @@ void cBoardPressControl::handleIntoState(const tBoardPressCmd& cmd)
     float desPress = cmd.getBoardPress();
     float desPivot = cmd.getBoardPivot();
     if (desPress == 0.0f && AbsF(desPivot) < 0.5f) {
-        slideBoardPressInto(*this, 0.0f, mTimeScale * kBPOutOfAnimRate * kUpdateTime);
+        BoardPressInto.RateSlide(0.0f, mTimeScale * kBPOutOfAnimRate * kUpdateTime);
         State = kBP_Exit;
         if (PressMode == kPM_Tail)
             mRiderAnim->play(kAID_TailOutof, false, -1.0f);
@@ -190,17 +189,17 @@ void cBoardPressControl::handleIntoState(const tBoardPressCmd& cmd)
             mRiderAnim->play(kAID_NoseOutof, false, -1.0f);
         return;
     }
-    slideBoardPressBal(*this, 0.5f, mTimeScale * kUpdateTime);
-    slideBoardPressInto(*this, 1.0f, mTimeScale * kBPIntoAnimRate * kUpdateTime);
+    BoardPressBal.RateSlide(0.5f, mTimeScale * kUpdateTime);
+    BoardPressInto.RateSlide(1.0f, mTimeScale * kBPIntoAnimRate * kUpdateTime);
     if (BoardPressInto.cur == 1.0f) {
         flagEventBoostPowerUp(1, mMetrix->evPressStart(PressMode));
         State = kBP_Balance;
         if (PressMode == kPM_Tail) {
             mRiderAnim->play(kAID_TailBalance, false, -1.0f);
-            setBoardPressPivot(*this, 1.0f);
+            BoardPressPivot.Set(1.0f);
         } else {
             mRiderAnim->play(kAID_NoseBalance, false, -1.0f);
-            setBoardPressPivot(*this, 0.0f);
+            BoardPressPivot.Set(0.0f);
         }
     }
 }
@@ -220,7 +219,7 @@ void cBoardPressControl::handleBalanceState(const tBoardPressCmd& cmd)
     if (checkForWipeout(cmd))
         return;
     if (checkForExit(cmd)) {
-        slideBoardPressInto(*this, 0.0f, mTimeScale * kBPOutOfAnimRate * kUpdateTime);
+        BoardPressInto.RateSlide(0.0f, mTimeScale * kBPOutOfAnimRate * kUpdateTime);
         if (PressMode == kPM_Tail)
             mRiderAnim->play(kAID_TailOutof, false, -1.0f);
         else
@@ -257,7 +256,7 @@ void cBoardPressControl::handleExitState(const tBoardPressCmd& cmd)
                 mRiderAnim->play(kAID_NoseInto, false, -1.0f);
                 PressMode = kPM_Nose;
             }
-            slideBoardPressInto(*this, 1.0f, mTimeScale * kBPIntoAnimRate * kUpdateTime);
+            BoardPressInto.RateSlide(1.0f, mTimeScale * kBPIntoAnimRate * kUpdateTime);
             State = kBP_Into;
         }
         return;
@@ -369,14 +368,14 @@ bool cBoardPressControl::checkForPivot(const tBoardPressCmd& cmd)
         // start with a jerk
         if (AbsF(BoardPressPivot.cur) > 0.5f) {
             if (delAng > 0.0f)
-                setBoardPressPivot(*this, -(1.0f - kBPPivotEndThresh));
+                BoardPressPivot.Set(-(1.0f - kBPPivotEndThresh));
             else
-                setBoardPressPivot(*this, 1.0f - kBPPivotEndThresh);
+                BoardPressPivot.Set(1.0f - kBPPivotEndThresh);
         } else {
             if (delAng < 0.0f)
-                setBoardPressPivot(*this, -kBPPivotEndThresh);
+                BoardPressPivot.Set(-kBPPivotEndThresh);
             else
-                setBoardPressPivot(*this, kBPPivotEndThresh);
+                BoardPressPivot.Set(kBPPivotEndThresh);
         }
     } else {
         float angStep = delAng * kUpdateTime * (mTimeScale * kBPManualPivotRate);
@@ -387,12 +386,12 @@ bool cBoardPressControl::checkForPivot(const tBoardPressCmd& cmd)
             newAng = minradian(curAng + angStep + 6.2831855f);
         else
             newAng = minradian(curAng + angStep);
-        setBoardPressPivot(*this, newAng * (1.0f / 3.1415927f));
+        BoardPressPivot.Set(newAng * (1.0f / 3.1415927f));
     }
 
     float abp = AbsF(BoardPressPivot.cur);
     if (abp >= kBPPivotEndThresh && abp <= 1.0f - kBPPivotEndThresh) {
-        slideBoardPressBal(*this, 0.5f, mTimeScale * kUpdateTime * kBPBalanceRecoverRate);
+        BoardPressBal.RateSlide(0.5f, mTimeScale * kUpdateTime * kBPBalanceRecoverRate);
         int desID;
         if (PressMode == kPM_Nose)
             desID = BoardPressPivot.cur > 0.0f ? kAID_NosePivotL : kAID_NosePivotR;
@@ -451,7 +450,7 @@ bool cBoardPressControl::checkForWipeout(const tBoardPressCmd& cmd)
         if (BoardPressBal.cur > 0.8f)
             cAudioInterface_bxAudio()->SpeakOffBalance(this);
     }
-    slideBoardPressBal(*this, desPress, desRate * dt);
+    BoardPressBal.RateSlide(desPress, desRate * dt);
 
     if (OffBalanceSec > kBPWipeoutOffBalanceSec) {
         tCollideInfo tc;
@@ -489,7 +488,7 @@ bool cBoardPressControl::checkForExit(const tBoardPressCmd& cmd)
         PressTimer = 0.0f;
     if (PressTimer > 0.5f || (PressMode == kPM_Tail && desPress > 0.8f) ||
         (PressMode == kPM_Nose && desPress < -0.8f)) {
-        slideBoardPressBal(*this, 0.0f, mTimeScale * kBPBalanceForceExitRate * kUpdateTime);
+        BoardPressBal.RateSlide(0.0f, mTimeScale * kBPBalanceForceExitRate * kUpdateTime);
         if (BoardPressBal.cur < 0.5f)
             return true;
     }
@@ -518,11 +517,11 @@ INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_autoCompletePivot
 void cBoardPressControl::autoCompletePivot()
 {
     if (BoardPressPivot.cur < -0.5f)
-        slideBoardPressPivot(*this, -1.0f, mTimeScale * (kBPAutoPivotRate * kUpdateTime));
+        BoardPressPivot.RateSlide(-1.0f, mTimeScale * (kBPAutoPivotRate * kUpdateTime));
     else if (BoardPressPivot.cur > 0.5f)
-        slideBoardPressPivot(*this, 1.0f, mTimeScale * (kBPAutoPivotRate * kUpdateTime));
+        BoardPressPivot.RateSlide(1.0f, mTimeScale * (kBPAutoPivotRate * kUpdateTime));
     else
-        slideBoardPressPivot(*this, 0.0f, mTimeScale * (kBPAutoPivotRate * kUpdateTime));
+        BoardPressPivot.RateSlide(0.0f, mTimeScale * (kBPAutoPivotRate * kUpdateTime));
 }
 #endif
 

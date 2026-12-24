@@ -1,7 +1,6 @@
 #include "common.h"
 #include "ai/control/animslider.h"
 #include "ai/controlcmd.h"
-#include "ai/control/sliders.h"
 #include "ai/rider.h"
 #include "ai/rideranim.h"
 #include "ai/riderhandler.h"
@@ -72,22 +71,22 @@ void cCruiseControl::update(const tCruiseCmd& cmd)
     int curID = mRiderAnim->getCurrentAnimID(kSEQR_Body);
     int desID = curID;
     if (curID == kAID_GetGoing) {
-        slideAnimLean(*this, 0.0f, kAnimSliderFollowRate);
-        slideBrake(*this, 0.0f, kAnimSliderFollowRate);
-        slideCrouch(*this, 0.0f, kAnimSliderFollowRate);
+        AnimLean.RateSlide(0.0f, kAnimSliderFollowRate);
+        Brake.RateSlide(0.0f, kAnimSliderFollowRate);
+        Crouch.RateSlide(0.0f, kAnimSliderFollowRate);
     } else if (curID == kAID_ChangeFakie || (mSpinRate == 0.0f && isChangeFakieGround())) {
-        slideAnimLean(*this, 0.0f, kAnimSliderFollowRate);
-        slideBrake(*this, 0.0f, kAnimSliderFollowRate);
+        AnimLean.RateSlide(0.0f, kAnimSliderFollowRate);
+        Brake.RateSlide(0.0f, kAnimSliderFollowRate);
         desID = kAID_ChangeFakie;
     } else if (mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_Land) {
-        slideAnimLean(*this, 0.0f, kAnimSliderFollowRate);
+        AnimLean.RateSlide(0.0f, kAnimSliderFollowRate);
     } else if (mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_Bobble) {
-        slideAnimLean(*this, Lean.cur, kAnimSliderFollowRate);
-        slideBrake(*this, 0.0f, kAnimSliderFollowRate);
+        AnimLean.RateSlide(Lean.cur, kAnimSliderFollowRate);
+        Brake.RateSlide(0.0f, kAnimSliderFollowRate);
     } else {
         float speed = Vec4Length(mVelocity);
         if (Brake.cur == 0.0f) {
-            slideAnimLean(*this, Lean.cur, kAnimSliderFollowRate);
+            AnimLean.RateSlide(Lean.cur, kAnimSliderFollowRate);
             if (speed < kph2cps(30.0f) && (desCrouch > 0.0f || AbsF(desTurn) > 0.2f)) {
                 desID = kAID_GetGoing;
             } else if (mSurfaceType == eST_Ice_Surface) {
@@ -115,7 +114,7 @@ void cCruiseControl::update(const tCruiseCmd& cmd)
                     desID = kAID_CruiseCrouch;
             }
         } else {
-            slideAnimLean(*this, 0.0f, kAnimSliderFollowRate);
+            AnimLean.RateSlide(0.0f, kAnimSliderFollowRate);
             float stopThreshSpeed = kph2cps(25.0f);
             if (curID == kAID_CruiseBrakeStopTS || curID == kAID_CruiseBrakeStopHS)
                 stopThreshSpeed = kph2cps(35.0f);

@@ -1,7 +1,6 @@
 #include "common.h"
 #include "ai/control/animslider.h"
 #include "ai/controlcmd.h"
-#include "ai/control/sliders.h"
 #include "ai/rider.h"
 #include "ai/rideranim.h"
 #include "ai/riderhandler.h"
@@ -29,8 +28,8 @@ void cNaturalAirControl::gainFocus(eControlState prev)
     IsPunchHeld = true;
     IsGrabHeld = true;
     InitGrabHeld = kNoGrab;
-    slidePrewindSpin(*this, 0.0f, kSliderUnwindToPrewind);
-    slidePrewindFlip(*this, 0.0f, kSliderUnwindToPrewind);
+    PrewindSpin.RateSlide(0.0f, kSliderUnwindToPrewind);
+    PrewindFlip.RateSlide(0.0f, kSliderUnwindToPrewind);
 }
 #endif
 
@@ -82,10 +81,10 @@ void cNaturalAirControl::update(const tNaturalAirCmd& cmd)
         desCrouch = 0.0f;
         desTurn = 0.0f;
     }
-    slideLean(*this, desTurn, kNaturalAirLeanRate);
-    slideAnimLean(*this, Lean.cur, kNaturalAirLeanRate);
-    slideCrouch(*this, desCrouch, kNaturalAirCrouchRate);
-    slideBrake(*this, 0.0f, kNaturalAirBrakeRate);
+    Lean.RateSlide(desTurn, kNaturalAirLeanRate);
+    AnimLean.RateSlide(Lean.cur, kNaturalAirLeanRate);
+    Crouch.RateSlide(desCrouch, kNaturalAirCrouchRate);
+    Brake.RateSlide(0.0f, kNaturalAirBrakeRate);
 
     int curID = mRiderAnim->getCurrentAnimID(kSEQR_Body);
     if (Crouch.cur == 0.0f && Brake.cur == 0.0f && Lean.cur == 0.0f && !IsGrabHeld) {

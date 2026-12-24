@@ -1,7 +1,6 @@
 #include "common.h"
 #include "ai/control/animslider.h"
 #include "ai/controlcmd.h"
-#include "ai/control/sliders.h"
 #include "ai/rider.h"
 #include "ai/rideranim.h"
 #include "ai/riderhandler.h"
@@ -64,7 +63,7 @@ void cUberGrindControl::update(const tUberGrindCmd& cmd)
     setupRailBalance(cmd.getRailBalance());
     setupCrouchBrake(0.0f, 0.0f);
     if (GrindState == kGS_Locked) {
-        slideAnimRailBalance(*this, 0.0f, kUberGrindBalanceRate);
+        AnimRailBalance.RateSlide(0.0f, kUberGrindBalanceRate);
         if (mRiderAnim->isCurrentAnimEndFlag(kSEQR_Body)) {
             mRiderAnim->play(grind->CycleAnim, false, -1.0f);
             mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->TimeScale = 1.0f;
@@ -79,9 +78,9 @@ void cUberGrindControl::update(const tUberGrindCmd& cmd)
         } else if (mRiderAnim->getCurrentAnimID(kSEQR_Body) != grind->LandAnim ||
                    mRiderAnim->isCurrentAnimEndFlag(kSEQR_Body)) {
             if (getMotionState() != MS_Railslide)
-                slideAnimRailBalance(*this, 0.0f, kUberGrindBalanceRate);
+                AnimRailBalance.RateSlide(0.0f, kUberGrindBalanceRate);
             else
-                slideAnimRailBalance(*this, mRiderHandler->RailOffCenter, kUberGrindBalanceRate);
+                AnimRailBalance.RateSlide(mRiderHandler->RailOffCenter, kUberGrindBalanceRate);
             int curID = mRiderAnim->getCurrentAnimID(kSEQR_Body);
             int desID;
             if (AbsF(AnimRailBalance.cur) < 0.1f)
@@ -93,7 +92,7 @@ void cUberGrindControl::update(const tUberGrindCmd& cmd)
         }
     }
     if (GrindState == kGS_Over) {
-        slideAnimRailBalance(*this, 0.0f, kUberGrindBalanceRate);
+        AnimRailBalance.RateSlide(0.0f, kUberGrindBalanceRate);
         if (mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_UberGrind &&
             !mRiderAnim->isCurrentAnimEndFlag(kSEQR_Body) &&
             !mRiderAnim->getCurrentAnimSequence(kSEQR_Body)->isEventSet(kEventBailOut))

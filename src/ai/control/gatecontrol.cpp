@@ -1,7 +1,6 @@
 #include "common.h"
 #include "ai/ai.h"
 #include "ai/controlcmd.h"
-#include "ai/control/sliders.h"
 #include "ai/rider.h"
 #include "ai/rideranim.h"
 #include "ai/riderhandler.h"
@@ -151,7 +150,7 @@ void cGateControl::doGateRock(const tGateCmd& cmd)
         desire = 0.0f;
     else
         desire = kGateRockAnimPercent * 0.5f;
-    setKneeOffset(*this, getStartGateKneeOffset());
+    KneeOffset.Set(getStartGateKneeOffset());
 
     float rate;
     if (AbsF(desire - GateAnticipate) >= kGateRockSmooth)
@@ -186,7 +185,7 @@ INCLUDE_ASM("ai/control/gatecontrol", cGateControl_doGateLaunch);
 #ifdef SKIP_ASM
 void cGateControl::doGateLaunch(const tGateCmd& cmd)
 {
-    setKneeOffset(*this, getStartGateKneeOffset());
+    KneeOffset.Set(getStartGateKneeOffset());
     GateAnticipate = rateslide(GateAnticipate, 1.0f, kGateRockRate * kGateRockSmooth * kUpdateTime);
     setupCrouchBrake(1.0f, 0.0f);
     if (getMotionState() == MS_Static && GateAnticipate >= kGateRockAnimPercent) {

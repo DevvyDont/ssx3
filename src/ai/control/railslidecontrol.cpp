@@ -1,6 +1,5 @@
 #include "common.h"
 #include "ai/controlcmd.h"
-#include "ai/control/sliders.h"
 #include "ai/rider.h"
 #include "ai/rideranim.h"
 #include "ai/riderhandler.h"
@@ -23,7 +22,7 @@ void cRailslideControl::gainFocus(eControlState prev)
     RSpinAngle = 0.0f;
     JumpHeldSec = 0.0f;
     PrevGrindHeld = kNoGrind;
-    slideAnimLean(*this, 0.0f, kRailBalanceFollowRate);
+    AnimLean.RateSlide(0.0f, kRailBalanceFollowRate);
 }
 #endif
 
@@ -65,17 +64,17 @@ void cRailslideControl::update(const tRailslideCmd& cmd)
     if (cmd.getBoardPress() != 0.0f && desRailSpin == 0.0f)
         desRailSpin = cmd.getBoardPress();
     if (desRailSpin != 0.0f) {
-        slideAnimRailBalance(*this, 0.0f, kRailBalanceFollowRate);
+        AnimRailBalance.RateSlide(0.0f, kRailBalanceFollowRate);
         chooseRailSpin(desRailSpin < 0.0f);
         return;
     }
     if (mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_Land) {
-        slideAnimRailBalance(*this, 0.0f, kRailBalanceFollowRate);
+        AnimRailBalance.RateSlide(0.0f, kRailBalanceFollowRate);
         return;
     }
 
     float offCenter = mRiderHandler->RailOffCenter * 1.2f;
-    slideAnimRailBalance(*this, bracket(-1.0f, offCenter, 1.0f), kRailBalanceFollowRate);
+    AnimRailBalance.RateSlide(bracket(-1.0f, offCenter, 1.0f), kRailBalanceFollowRate);
     int curID = mRiderAnim->getCurrentAnimID(kSEQR_Body);
     int desID;
     if (RailslideMode == kRSM_BS)
@@ -94,7 +93,7 @@ INCLUDE_ASM("ai/control/railslidecontrol", cRailslideControl_loseFocus);
 #ifdef SKIP_ASM
 void cRailslideControl::loseFocus(eControlState next)
 {
-    slideAnimRailBalance(*this, 0.0f, kRailBalanceFollowRate);
+    AnimRailBalance.RateSlide(0.0f, kRailBalanceFollowRate);
 }
 #endif
 

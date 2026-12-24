@@ -41,6 +41,6 @@ functions of their own in On Tour; retail has them written out.
 | `kFlipAngVelFactor` 2/3, `kSpinEndAbruptness` 0.8, `kAirAdjDampFactor` 10 ... | On Tour's constants at the same place of the same formula |
 | `kPopStrengthPerSpeed`, `isRaceOver`, `pickAnim`, `getOutOfAngVel`, `setOutOfAngVel`, `getAbortAng`, `getDesAirAdj`, `kNoGrab`, `kNoGrind` | names ours |
 
-**Compiler.** On Tour's cSlider has methods, `Set` and `RateSlide`. ai/control/sliders.h has them for each slider instead:
-see docs/classes/ridermetrix.md. Two places need more than the plain form, and say so: a division in `applyJumpPop` and a
-move in the spin control, whose stores stay out of a delay slot.
+**Compiler.** The files are built with `-fforce-addr` (configure.py): see docs/classes/ridermetrix.md. With it all of them
+still match, and the sliders' own methods (`Set`, `RateSlide`, On Tour's cSlider) can be written. One place needs more
+than the plain form, and says so: a division in `applyJumpPop` whose store stays out of a delay slot.

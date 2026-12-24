@@ -110,20 +110,6 @@ void cWipeoutControl::update(const tWipeoutCmd& cmd)
 //100%
 INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_updateLaunch);
 #ifdef SKIP_ASM
-/** tQuaternion::invert of a pose's rotation, with its members one by one, as the compiler leaves them here. */
-static inline t4Vector invertRotation(const tPose& pose)
-{
-    t4Vector r;
-    r.w = pose.Q.w;
-    r.x = pose.Q.x;
-    r.y = pose.Q.y;
-    r.z = pose.Q.z;
-    r.x = -r.x;
-    r.y = -r.y;
-    r.z = -r.z;
-    return r;
-}
-
 /** Lets the hit play out, then throws the rider (and his board, if he loses it) on as the animation moved them. */
 void cWipeoutControl::updateLaunch()
 {
@@ -138,13 +124,13 @@ void cWipeoutControl::updateLaunch()
         t4Vector initVel = (curPose.P - RiderPrevPose.P) * mRiderAnim->FrameRateFactor * invdTime;
         float twiceInvdTime = invdTime + invdTime;
         t4Vector dQ = curPose.Q - RiderPrevPose.Q;
-        t4Vector angv = QuatMul(dQ, invertRotation(curPose));
+        t4Vector angv = QuatMul(dQ, curPose.Q.invert());
         t4Vector initAngVel = t4Vector(angv.x, angv.y, angv.z, 0.0f) * twiceInvdTime;
         mRiderHandler->throwRider(mVelocity, initAngVel);
         if (mRiderAnim->getCurrentAnimCategory(kSEQR_Body) == kANCAT_WHitLoseBoard) {
             initVel = (curBoardPose.P - BoardPrevPose.P) * mRiderAnim->FrameRateFactor * invdTime;
             dQ = curBoardPose.Q - BoardPrevPose.Q;
-            angv = QuatMul(dQ, invertRotation(curBoardPose));
+            angv = QuatMul(dQ, curBoardPose.Q.invert());
             initAngVel = t4Vector(angv.x, angv.y, angv.z, 0.0f) * twiceInvdTime;
             mRiderHandler->throwItem(initVel, initAngVel, curBoardPose);
         }

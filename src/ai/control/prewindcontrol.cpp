@@ -2,7 +2,6 @@
 #include "ai/control/animslider.h"
 #include "ai/control/prewindcontrol.h"
 #include "ai/controlcmd.h"
-#include "ai/control/sliders.h"
 #include "ai/rider.h"
 #include "ai/rideranim.h"
 #include "ai/riderhandler.h"
@@ -19,7 +18,7 @@ INCLUDE_ASM("ai/control/prewindcontrol", cPrewindControl_gainFocus);
 #ifdef SKIP_ASM
 void cPrewindControl::gainFocus(eControlState prev)
 {
-    slideAnimLean(*this, 0.0f, kAnimSliderFollowRate);
+    AnimLean.RateSlide(0.0f, kAnimSliderFollowRate);
     playFromTable(kAnimPrewindTable);
 }
 #endif
@@ -73,14 +72,14 @@ void cPrewindControl::update(const tPrewindCmd& cmd)
             setupLean(desTurn);
         else
             setupRailBalance(desBal);
-        slidePrewindSpin(*this, 0.0f, kPrewindRate * kUpdateTime);
-        slidePrewindFlip(*this, 0.0f, kPrewindRate * kUpdateTime);
+        PrewindSpin.RateSlide(0.0f, kPrewindRate * kUpdateTime);
+        PrewindFlip.RateSlide(0.0f, kPrewindRate * kUpdateTime);
         return;
     }
     if (mRiderAnim->getCurrentAnimID(kSEQR_Body) == kAID_ChangeFakie) {
         setupLean(0.0f);
-        slidePrewindSpin(*this, 0.0f, kPrewindRate * kUpdateTime);
-        slidePrewindFlip(*this, 0.0f, kPrewindRate * kUpdateTime);
+        PrewindSpin.RateSlide(0.0f, kPrewindRate * kUpdateTime);
+        PrewindFlip.RateSlide(0.0f, kPrewindRate * kUpdateTime);
         return;
     }
     if (RailslideMode == kRSM_None && mSpinRate == 0.0f && isChangeFakieGround()) {
@@ -103,8 +102,8 @@ void cPrewindControl::update(const tPrewindCmd& cmd)
         desFlip = 1.0f;
     else
         desFlip = 0.0f;
-    slidePrewindSpin(*this, desSpin, rate * AbsF(desSpin - PrewindSpin.cur) * kUpdateTime);
-    slidePrewindFlip(*this, desFlip, rate * AbsF(desFlip - PrewindFlip.cur) * kUpdateTime);
+    PrewindSpin.RateSlide(desSpin, rate * AbsF(desSpin - PrewindSpin.cur) * kUpdateTime);
+    PrewindFlip.RateSlide(desFlip, rate * AbsF(desFlip - PrewindFlip.cur) * kUpdateTime);
     if (RailslideMode == kRSM_None)
         setupLean(desTurn);
     else

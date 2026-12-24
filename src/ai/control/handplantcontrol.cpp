@@ -3,7 +3,6 @@
 #include "ai/control/animslider.h"
 #include "ai/control/handplantcontrol.h"
 #include "ai/controlcmd.h"
-#include "ai/control/sliders.h"
 #include "ai/rider.h"
 #include "ai/rideranim.h"
 #include "ai/riderhandler.h"
@@ -36,8 +35,8 @@ INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl_gainFocus);
 /** Plays the way down onto the hand, in just the time the motion takes to get there. */
 void cHandplantControl::gainFocus(eControlState prev)
 {
-    slideAnimLean(*this, 0.0f, kHandplantUndoSliderRate);
-    slideLean(*this, 0.0f, kHandplantUndoSliderRate);
+    AnimLean.RateSlide(0.0f, kHandplantUndoSliderRate);
+    Lean.RateSlide(0.0f, kHandplantUndoSliderRate);
     HandplantMode = kHM_Enter;
     cAudioInterface_bxAudio()->HandPlantSound(this);
     float enterAnimSec = mRiderAnim->getAIAnimDuration(kHandplantAnim[HandplantMode][HandplantType].TypeAnim);
@@ -98,7 +97,7 @@ void cHandplantControl::update(const tHandplantCmd& cmd)
                 desBal = -desBal;
             if (HandplantType == kHT_TS)
                 desBal = -desBal;
-            slideHandplantBalance(*this, desBal, dt * kHPAnimBalanceRate);
+            HandplantBalance.RateSlide(desBal, dt * kHPAnimBalanceRate);
             CurBalance = rateslide(CurBalance, desBal, dt * kHPBalanceResponse);
 
             // Without help the rider falls to the side he leans to, once the easy time is over.
@@ -114,7 +113,7 @@ void cHandplantControl::update(const tHandplantCmd& cmd)
             float cenRate = weight * kHPHardCenterRate + (1.0f - weight) * kHPEasyCenterRate;
             float edgeRate = weight * kHPHardEdgeRate + (1.0f - weight) * kHPEasyEdgeRate;
             float tilt = AbsF(HandplantTilt.cur);
-            slideHandplantTilt(*this, desTilt, (edgeRate * tilt + cenRate * (1.0f - tilt)) * dt);
+            HandplantTilt.RateSlide(desTilt, (edgeRate * tilt + cenRate * (1.0f - tilt)) * dt);
             return;
         }
 
@@ -126,9 +125,9 @@ void cHandplantControl::update(const tHandplantCmd& cmd)
             HandplantMode = kHM_ExitBalanceReflect;
         doLeanPoseAdjust(getOrientation());
         updateOrientationImplicit();
-        setLean(*this, 0.0f);
-        setTiltBwd(*this, 0.0f);
-        setHandplantTilt(*this, 0.0f);
+        Lean.Set(0.0f);
+        TiltBwd.Set(0.0f);
+        HandplantTilt.Set(0.0f);
         playHandplantAnim((eHandplantMode)HandplantMode, (eHandplantType)HandplantType);
         return;
     }
@@ -172,7 +171,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl_loseFocus);
 void cHandplantControl::loseFocus(eControlState next)
 {
     HandplantMode = kHM_None;
-    slideHandplantBalance(*this, 0.0f, kHandplantUndoSliderRate);
+    HandplantBalance.RateSlide(0.0f, kHandplantUndoSliderRate);
 }
 #endif
 

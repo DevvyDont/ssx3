@@ -1,7 +1,6 @@
 #include "common.h"
 #include "ai/airpredictor.h"
 #include "ai/control/animslider.h"
-#include "ai/control/sliders.h"
 #include "ai/control/spincontrol.h"
 #include "ai/controlcmd.h"
 #include "ai/rider.h"
@@ -45,12 +44,6 @@ const float kPartialLateSpinLagSec = 0.2f;          // how long the stick is hel
 const float kNullFlipSpinThreshSec = 0.3f;          // how long it is let go before the turn is cut short
 const float kNullFlipSpinInputAng = 1.0e30f;        // FlipSpinInputAng with the stick let go
 const float kLandSpinoutScale = 0.750038f;
-
-/** tPose::translate, its store kept out of a delay slot as retail has it here. */
-static inline void translate(tPose& pose, const t4vect& offset)
-{
-    Vec4AddInPlaceNoReorder(pose.P, pose.Q.xform(offset));
-}
 
 /** What the rider's spin attribute is worth, 0 to 1. */
 inline float cSpinControl::getSpinAttrib() const
@@ -461,8 +454,8 @@ void cSpinControl::update(const tSpinCmd& cmd)
 
     int curID = mRiderAnim->getCurrentAnimID(kSEQR_Body);
     int desID = curID;
-    slideAirAdjRotLR(*this, AirAdjSpin * (1.0f / kMaxAdjSpinAng), kAnimAirAdjRotRate * kUpdateTime);
-    slideAirAdjRotFB(*this, AirAdjFlip * (1.0f / kMaxAdjFlipAng), kAnimAirAdjRotRate * kUpdateTime);
+    AirAdjRotLR.RateSlide(AirAdjSpin * (1.0f / kMaxAdjSpinAng), kAnimAirAdjRotRate * kUpdateTime);
+    AirAdjRotFB.RateSlide(AirAdjFlip * (1.0f / kMaxAdjFlipAng), kAnimAirAdjRotRate * kUpdateTime);
 
     if (!isGrab && curID != kAID_ChangeFakieAir) {
         if (AirAdjSpin != 0.0f || AirAdjFlip != 0.0f) {
@@ -583,10 +576,10 @@ INCLUDE_ASM("ai/control/spincontrol", cSpinControl_loseFocus);
 void cSpinControl::loseFocus(eControlState next)
 {
     mRiderAnim->blendOutAll(kSEQR_Graft, kBlendOutGraft);
-    setPrewindSpin(*this, 0.0f);
-    setPrewindFlip(*this, 0.0f);
-    slideAirAdjRotFB(*this, 0.0f, kUpdateTime);
-    slideAirAdjRotLR(*this, 0.0f, kUpdateTime);
+    PrewindSpin.Set(0.0f);
+    PrewindFlip.Set(0.0f);
+    AirAdjRotFB.RateSlide(0.0f, kUpdateTime);
+    AirAdjRotLR.RateSlide(0.0f, kUpdateTime);
     applyFlipSpinAngle(getOrientation());
     updateOrientationImplicit();
     mSpinRate *= kLandSpinoutScale;
@@ -613,7 +606,7 @@ void cSpinControl::applyFlipSpinAngle(tPose& root)
     float spinAng = -(TrickSpin + AirAdjSpin);
     float flipAng = TrickFlip + AirAdjFlip;
     t4Vector center = mAnimModel->getBoneOffset(mBoneHips) - t4vect_Origin;
-    translate(root, center);
+    root.translate(center);
     root.rotate(t4vect_ZAxis, spinAng);
 
     float desWeight = calcFlipAxisWeight();

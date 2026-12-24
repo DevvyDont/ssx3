@@ -1,7 +1,6 @@
 #include "common.h"
 #include "ai/ai.h"
 #include "ai/airpredictor.h"
-#include "ai/control/sliders.h"
 #include "ai/rider.h"
 #include "ai/rideranim.h"
 #include "ai/riderhandler.h"
@@ -64,7 +63,7 @@ void cRider::setupLean(float desLean)
     float desLeanRate = bracket(0.1f, AbsF(desLean - Lean.cur) * kLeanAvgRate, kLeanMaxRate);
     if (mSurfaceType == eST_Snow_Powder || mSurfaceType == eST_Snow_DeepPowder || mSurfaceType == eST_Impassable)
         desLeanRate *= kLeanRatePowderDamp;
-    slideLean(*this, desLean, desLeanRate * kUpdateTime);
+    Lean.RateSlide(desLean, desLeanRate * kUpdateTime);
 }
 #endif
 
@@ -74,7 +73,7 @@ INCLUDE_ASM("ai/ridercontrol", cRider_setupRailBalance);
 void cRider::setupRailBalance(float desBal)
 {
     float desRate = bracket(0.1f, AbsF(desBal - RailBalance.cur) * kRailBalanceAvgRate, kRailBalanceMaxRate);
-    slideRailBalance(*this, desBal, desRate * kUpdateTime);
+    RailBalance.RateSlide(desBal, desRate * kUpdateTime);
 }
 #endif
 
@@ -95,17 +94,17 @@ static inline float getBrakeSide(const cRider& rider, float desBrake, float thre
 void cRider::setupCrouchBrake(float desCrouch, float desBrake)
 {
     if (desCrouch > 0.0f && Brake.cur != 0.0f) {
-        slideBrake(*this, 0.0f, kBrakeRate * kUpdateTime);
+        Brake.RateSlide(0.0f, kBrakeRate * kUpdateTime);
         return;
     }
     if (desBrake > 0.0f && Crouch.cur != 0.0f) {
-        slideCrouch(*this, 0.0f, kCrouchRate * kUpdateTime);
+        Crouch.RateSlide(0.0f, kCrouchRate * kUpdateTime);
         return;
     }
     if (desCrouch > 0.0f && Brake.cur != 0.0f)
         desCrouch = 0.0f;
     float crouchDelta = AbsF(desCrouch - Crouch.cur);
-    slideCrouch(*this, desCrouch, crouchDelta >= 0.1f ? crouchDelta * (kCrouchRate * kUpdateTime)
+    Crouch.RateSlide(desCrouch, crouchDelta >= 0.1f ? crouchDelta * (kCrouchRate * kUpdateTime)
                                                : 0.1f * (kCrouchRate * kUpdateTime));
 
     if (desBrake > 0.0f) {
@@ -115,7 +114,7 @@ void cRider::setupCrouchBrake(float desCrouch, float desBrake)
             desBrake = 0.0f;
     }
     desBrake = getBrakeSide(*this, desBrake, 0.1f);
-    slideBrake(*this, desBrake, bracket(0.1f, AbsF(desBrake - Brake.cur), 1.0f) * (kBrakeRate * kUpdateTime));
+    Brake.RateSlide(desBrake, bracket(0.1f, AbsF(desBrake - Brake.cur), 1.0f) * (kBrakeRate * kUpdateTime));
 }
 #endif
 
