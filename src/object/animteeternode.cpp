@@ -278,7 +278,7 @@ void cAnimTeeterNode::applyForce(const tIntersectInfo& intInfo, const t4Vector& 
                 t4Vector scratch;
                 t4Vector vuResult;
                 t4Vector torqueVec;
-                scratch = animMat->row[3];
+                scratch = animMat->getOffset();
                 Vec4SubOut(vuResult, intInfo.Ipos, scratch);
                 leverArm = vuResult;
                 if (TorqueScale < 0.0f) {

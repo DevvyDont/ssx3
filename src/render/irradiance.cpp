@@ -308,31 +308,8 @@ void cIrradiance::Scale(t4Vector* vecs, float* weights, float scale)
 INCLUDE_ASM("render/irradiance", cIrradiance_operatorPlus);
 #ifdef SKIP_ASM
 struct sPartVec4x10 {
-    t4Vector v[10];
+    t4vect v[10];
 };
-
-// PORT: VU0 macro-mode vector add; the PC port needs plain C.
-static inline t4Vector sPartVec4_add(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2       $vf3, 0x0(%1)\n"
-        "lqc2       $vf4, 0x0(%2)\n"
-        "vadd.xyzw  $vf5, $vf3, $vf4\n"
-        "sqc2       $vf5, %0\n"
-        : "=m"(r)
-        : "r"(&a), "r"(&b));
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
 
 /**
  * Returns the sum of irradiance sets @p lhs and @p rhs, vector by vector (VU0 adds).
@@ -347,7 +324,7 @@ extern "C" sPartVec4x10 cIrradiance_operatorPlus(sPartVec4x10* lhs, sPartVec4x10
 {
     sPartVec4x10 sum;
     for (int i = 0; i < 10; i++) {
-        sum.v[i] = sPartVec4_add(lhs->v[i], rhs->v[i]);
+        sum.v[i] = lhs->v[i] + rhs->v[i];
     }
     return sum;
 }
@@ -356,31 +333,6 @@ extern "C" sPartVec4x10 cIrradiance_operatorPlus(sPartVec4x10* lhs, sPartVec4x10
 //100%
 INCLUDE_ASM("render/irradiance", cIrradiance_operatorMul1);
 #ifdef SKIP_ASM
-// PORT: VU0 macro-mode vector scale; the PC port needs plain C.
-static inline t4Vector sPartVec4_scale(const t4Vector& a, float s)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "mfc1       $2, %2\n"
-        "lqc2       $vf4, 0x0(%1)\n"
-        "qmtc2.ni   $2, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2       $vf5, %0\n"
-        : "=m"(r)
-        : "r"(&a), "f"(s)
-        : "$2");
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x * s;
-    r.y = a.y * s;
-    r.z = a.z * s;
-    r.w = a.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
  * Returns irradiance set @p src scaled by @p scale (all four components of each vector, VU0).
  *
@@ -394,7 +346,7 @@ extern "C" sPartVec4x10 cIrradiance_operatorMul1(sPartVec4x10* src, float scale)
 {
     sPartVec4x10 scaled;
     for (int i = 0; i < 10; i++) {
-        scaled.v[i] = sPartVec4_scale(src->v[i], scale);
+        scaled.v[i] = src->v[i] * scale;
     }
     return scaled;
 }
@@ -475,7 +427,7 @@ extern "C" void cIrradiance_buildDefault(t4Vector* self, void* sunPos)
 INCLUDE_ASM("render/irradiance", cIrradiance_addSunTerm);
 #ifdef SKIP_ASM
 struct sMat_9CB8 {
-    t4Vector r[4];
+    t4vect r[4];
     sMat_9CB8() {}
     sMat_9CB8(const sMat_9CB8& s)
     {
@@ -498,41 +450,11 @@ extern char* cGraphicsMan_TheGraphicsMan_9CB8 __asm__("cGraphicsMan_TheGraphicsM
 extern sMat_9CB8 t4mat_Identity_9CB8 __asm__("t4mat_Identity");
 extern sMat_9CB8 cIrradiance_addSunTerm_axisSwapMatrix;
 
-extern "C" void func_00389840(t4Vector* out, sMat3_9CB8* m, int a, int b);
+extern "C" void func_00389840(t4vect* out, sMat3_9CB8* m, int a, int b);
 
 static inline t4Vector GetPos_9CB8(const sMat_9CB8& m)
 {
-    return m.r[3];
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix * vector).
-static inline t4Vector MulVec_9CB8(const sMat_9CB8* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf8, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = m->r[0].x * v.x + m->r[1].x * v.y + m->r[2].x * v.z + m->r[3].x * v.w;
-    r.y = m->r[0].y * v.x + m->r[1].y * v.y + m->r[2].y * v.z + m->r[3].y * v.w;
-    r.z = m->r[0].z * v.x + m->r[1].z * v.y + m->r[2].z * v.z + m->r[3].z * v.w;
-    r.w = m->r[0].w * v.x + m->r[1].w * v.y + m->r[2].w * v.z + m->r[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
+    return static_cast<const t4Vector&>(m.r[3]);
 }
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix product d = a * b).
@@ -672,32 +594,6 @@ typedef int tMmiQuad __attribute__((mode(TI)));
     }
 #endif /* EE_INLINE_ASM */
 
-// PORT: PS2-only VU0 inline asm (row 3 = m * v: translate in the matrix's own frame).
-static inline void Translate_9CB8(sMat_9CB8* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        "lqc2      $vf4, 0x0(%0)\n"
-        "lqc2      $vf5, 0x10(%0)\n"
-        "lqc2      $vf6, 0x20(%0)\n"
-        "lqc2      $vf7, 0x30(%0)\n"
-        "lqc2      $vf8, %1\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, 0x30(%0)\n"
-        :
-        : "r"(m), "m"(v)
-        : "memory");
-#else
-    m->r[3].x = m->r[0].x * v.x + m->r[1].x * v.y + m->r[2].x * v.z + m->r[3].x * v.w;
-    m->r[3].y = m->r[0].y * v.x + m->r[1].y * v.y + m->r[2].y * v.z + m->r[3].y * v.w;
-    m->r[3].z = m->r[0].z * v.x + m->r[1].z * v.y + m->r[2].z * v.z + m->r[3].z * v.w;
-    m->r[3].w = m->r[0].w * v.x + m->r[1].w * v.y + m->r[2].w * v.z + m->r[3].w * v.w;
-#endif /* EE_INLINE_ASM */
-}
-
 static inline sMat_9CB8 Mul_9CB8(const sMat_9CB8& a, const sMat_9CB8& b)
 {
     sMat_9CB8 d;
@@ -736,7 +632,7 @@ static inline void RotateAxis_9CB8(sMat_9CB8* R, const t4Vector* axis, float ang
     old.r[3] = t4vect_Origin;
     float s;
     float c;
-    fSinCos(&s, &c, angle);
+    fSinCos(angle, s, c);
     float one = 1.0f;
     float k = one - c;
     float x = axis->x;
@@ -753,7 +649,7 @@ static inline void RotateAxis_9CB8(sMat_9CB8* R, const t4Vector* axis, float ang
                  tz * x + sy, tz * y - sx, tz * z + c, 0.0f,
                  0.0f, 0.0f, 0.0f, one);
     R->r[3] = t;
-    MulMat_9CB8(R, R, &old);
+    *(t4Matrix*)R *= *(t4Matrix*)&old;
 }
 
 /**
@@ -777,7 +673,7 @@ static inline void RotateAxis_9CB8(sMat_9CB8* R, const t4Vector* axis, float ang
 void cIrradiance::addSunTerm(t4Vector* out, void* sunp, float scale)
 {
     t4Vector* sun = (t4Vector*)sunp;
-    t4Vector prm[10];
+    t4vect prm[10];
     prm[0].w = 0.495416f;
     prm[1].w = 0.0f;
     prm[2].w = D_004A43C0[0];
@@ -790,11 +686,11 @@ void cIrradiance::addSunTerm(t4Vector* out, void* sunp, float scale)
     prm[9].w = 0.0f;
     cPS2GraphicsMan* mgr = (cPS2GraphicsMan*)cGraphicsMan_TheGraphicsMan_9CB8;
     sMat_9CB8 cam = *(sMat_9CB8*)mgr->GetView();
-    t4Vector eye = Vec4Scale(GetPos_9CB8(cam), -1.0f);
+    t4Vector eye = GetPos_9CB8(cam) * -1.0f;
     MMI_TRANSPOSE4(&cam);
-    eye = MulVec_9CB8(&cam, eye);
+    eye = (*(const t4Matrix*)&cam) * eye;
     eye.w = 1.0f;
-    t4Vector sunDir = Vec4Normalize(Vec4Sub(*sun, eye));
+    t4Vector sunDir = Vec4Normalize(*sun - eye);
     float z = sunDir.z;
     sunDir.z = 0.0f;
     float len = Vec4Length(sunDir);
@@ -815,7 +711,7 @@ void cIrradiance::addSunTerm(t4Vector* out, void* sunp, float scale)
         azim = 0.0f;
     }
     sMat_9CB8 sunFrame = t4mat_Identity_9CB8;
-    Translate_9CB8(&sunFrame, eye);
+    ((t4Matrix*)&sunFrame)->translate(eye);
     RotateAxis_9CB8(&sunFrame, &t4vect_YAxis, -elev);
     RotateAxis_9CB8(&sunFrame, &t4vect_ZAxis, -azim);
     MMI_TRANSPOSE4(&sunFrame);

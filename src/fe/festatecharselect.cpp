@@ -522,24 +522,14 @@ void cFEStateCharSelect::updateWidget(signed char rider, signed char charID)
 //100%
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_updateCharacter3DPos);
 #ifdef SKIP_ASM
-struct sQuat_181EF0
-{
-    float x, y, z, w;
-    sQuat_181EF0() {}
-    // Assigns w first, like the w-first quaternion ctors elsewhere (CHEATSHEET "Quaternions").
-    sQuat_181EF0(float ax, float ay, float az, float aw) { w = aw; x = ax; y = ay; z = az; }
-} __attribute__((aligned(16)));
 
 
-extern sQuat_181EF0 t4vect_XAxis;
-extern sQuat_181EF0 t4vect_YAxis;
-extern sQuat_181EF0 t4vect_ZAxis;
 
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline sQuat_181EF0 QuatMul_181EF0(const sQuat_181EF0& a, const sQuat_181EF0& b)
+static inline tQuaternion QuatMul_181EF0(const tQuaternion& a, const tQuaternion& b)
 {
 #if EE_INLINE_ASM
-    sQuat_181EF0 r;
+    tQuaternion r;
     __asm__(
         "lqc2       $vf4, %1\n"
         "lqc2       $vf5, %2\n"
@@ -558,20 +548,13 @@ static inline sQuat_181EF0 QuatMul_181EF0(const sQuat_181EF0& a, const sQuat_181
         : "memory");
     return r;
 #else
-    sQuat_181EF0 r;
+    tQuaternion r;
     r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
     r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
     r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
     r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
     return r;
 #endif /* EE_INLINE_ASM */
-}
-
-static inline sQuat_181EF0 AxisAngle_181EF0(const sQuat_181EF0& axis, float angle)
-{
-    float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    return sQuat_181EF0(s * axis.x, s * axis.y, s * axis.z, c);
 }
 
 /**
@@ -592,27 +575,27 @@ void cFEStateCharSelect::updateCharacter3DPos()
         ok = rider->mCompiledModel != 0;
     }
     if (ok && mbDraw3D != 0) {
-        sQuat_181EF0 pos;
+        tQuaternion pos;
         tPose xf;
         float ang = mPlayerRotation;
         {
-            sQuat_181EF0 position;
+            tQuaternion position;
             position.x = 136.0f;
             position.y = -250.0f;
             position.z = -82.0f;
             position.w = 1.0f;
             pos = position;
-            (*(sQuat_181EF0*)&xf.P) = position;
-            (*(sQuat_181EF0*)&xf.Q).x = 0.0f;
-            (*(sQuat_181EF0*)&xf.Q).y = 0.0f;
-            (*(sQuat_181EF0*)&xf.Q).z = 0.0f;
-            (*(sQuat_181EF0*)&xf.Q).w = 1.0f;
-            (*(sQuat_181EF0*)&xf.Q) = QuatMul_181EF0((*(sQuat_181EF0*)&xf.Q), AxisAngle_181EF0(t4vect_XAxis, 0.0f));
+            (*(tQuaternion*)&xf.P) = position;
+            (*(tQuaternion*)&xf.Q).x = 0.0f;
+            (*(tQuaternion*)&xf.Q).y = 0.0f;
+            (*(tQuaternion*)&xf.Q).z = 0.0f;
+            (*(tQuaternion*)&xf.Q).w = 1.0f;
+            (*(tQuaternion*)&xf.Q) = QuatMul_181EF0((*(tQuaternion*)&xf.Q), AxisAngle(t4vect_XAxis, 0.0f));
         }
-        (*(sQuat_181EF0*)&xf.Q) = QuatMul_181EF0((*(sQuat_181EF0*)&xf.Q), AxisAngle_181EF0(t4vect_YAxis, 0.0f));
+        (*(tQuaternion*)&xf.Q) = QuatMul_181EF0((*(tQuaternion*)&xf.Q), AxisAngle(t4vect_YAxis, 0.0f));
         ang += 100.0f;
         ang *= deg2rad(1.0f);
-        (*(sQuat_181EF0*)&xf.Q) = QuatMul_181EF0((*(sQuat_181EF0*)&xf.Q), AxisAngle_181EF0(t4vect_ZAxis, ang));
+        (*(tQuaternion*)&xf.Q) = QuatMul_181EF0((*(tQuaternion*)&xf.Q), AxisAngle(t4vect_ZAxis, ang));
         rider->setPose(xf);
         if (mbIsFirst != 0) {
             void* anim = rider->mpRiderAnim;
@@ -624,12 +607,12 @@ void cFEStateCharSelect::updateCharacter3DPos()
             mbIsFirst = 0;
         }
         {
-            sQuat_181EF0 position;
+            tQuaternion position;
             position.x = 0.0f;
             position.y = 10000.0f;
             position.z = 0.0f;
             position.w = 1.0f;
-            (*(sQuat_181EF0*)&xf.P) = position;
+            (*(tQuaternion*)&xf.P) = position;
         }
         rider->setBoardPose(xf);
         rider->setVisible(1);

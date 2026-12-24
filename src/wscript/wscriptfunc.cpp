@@ -2014,12 +2014,6 @@ extern "C" t3Vector AddRiderPositionFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("wscript/wscriptfunc", AddParentFunc);
 #ifdef SKIP_ASM
-// The parent offset, built in place with its 16-byte alignment (cMoveNode::addParent's cPositionModifier copies it as
-// one quadword; see V4_DC60 below).
-struct V4_D9F8 {
-    float x, y, z, w;
-    V4_D9F8(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
-} __attribute__((aligned(16)));
 static inline tInstanceRecord *refToPtr_D9F8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_D9F8(unsigned i) { if (i == 0) return 0; return refToPtr_D9F8(i); }
 extern t3Vector luno_gLunoNil_D9F8 __asm__("luno_gLunoNil");
@@ -2124,8 +2118,8 @@ extern "C" t3Vector AddParentFunc(int n, luno_cLunoCArg *params) {
             cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
             if (activeNode && activeNode->isMoveNode()) {
                 tInstanceRecord *parentRecord = parentNode->Instance;
-                V4_D9F8 offset(data->OffsetX, data->OffsetY, data->OffsetZ, 0.0f);
-                activeNode->addParent(parentRecord, data->Mesh, *(const t4Vector*)&offset);
+                t4Vector offset(data->OffsetX, data->OffsetY, data->OffsetZ, 0.0f);
+                activeNode->addParent(parentRecord, data->Mesh, offset);
             }
         }
     }
@@ -2136,12 +2130,6 @@ extern "C" t3Vector AddParentFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("wscript/wscriptfunc", AddChildFunc);
 #ifdef SKIP_ASM
-// The child offset, built in place with its 16-byte alignment: cPositionModifier copies it as one quadword (lq on the
-// PS2, an aligned SSE load on the host, which faults on a misaligned stack slot).
-struct V4_DC60 {
-    float x, y, z, w;
-    V4_DC60(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
-} __attribute__((aligned(16)));
 static inline tInstanceRecord *refToPtr_DC60(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_DC60(unsigned i) { if (i == 0) return 0; return refToPtr_DC60(i); }
 extern t3Vector luno_gLunoNil_DC60 __asm__("luno_gLunoNil");
@@ -2247,8 +2235,8 @@ extern "C" t3Vector AddChildFunc(int n, luno_cLunoCArg *params) {
             cMoveNode* childNode = (cMoveNode*)(childInst ? childInst->m_pActiveNode : 0);
             if (childNode && childNode->isMoveNode()) {
                 tInstanceRecord *parentRecord = parentNode->Instance;
-                V4_DC60 offset(data->OffsetX, data->OffsetY, data->OffsetZ, 0.0f);
-                childNode->addParent(parentRecord, data->Mesh, *(const t4Vector*)&offset);
+                t4Vector offset(data->OffsetX, data->OffsetY, data->OffsetZ, 0.0f);
+                childNode->addParent(parentRecord, data->Mesh, offset);
             }
         }
     }
@@ -2675,13 +2663,13 @@ static inline int nearViewer_E840(const t4Vector &pos) {
         return 1;
     int n = lvl_E840()->NumberOfPlayersAllocated;
     for (int i = 0; i < n; i++) {
-        t4Vector d = Vec4SubNoClobber(pos, *lvl_E840()->Players[i]->getPosition());
+        t4Vector d = pos - *lvl_E840()->Players[i]->getPosition();
         if (Vec4Length(d) < 30000.0f)
             return 1;
     }
     n = lvl_E840()->NumberOfMissionRidersLoaded;
     for (int i = 0; i < n; i++) {
-        t4Vector d = Vec4SubNoClobber(pos, *lvl_E840()->MissionRiders[i]->getPosition());
+        t4Vector d = pos - *lvl_E840()->MissionRiders[i]->getPosition();
         if (Vec4Length(d) < 30000.0f)
             return 1;
     }
@@ -2832,12 +2820,6 @@ extern "C" t3Vector AddParticleFunc(int n, luno_cLunoCArg *params) {
 //100%
 INCLUDE_ASM("wscript/wscriptfunc", AddDynamicParticleFunc);
 #ifdef SKIP_ASM
-// A t4Vector built in place, with its 16-byte alignment: cDynamicParticleModifier copies the offset as one quadword
-// (lq on the PS2, an aligned SSE load on the host, which faults on a misaligned stack slot).
-struct V4_EE98 {
-    float x, y, z, w;
-    V4_EE98(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
-} __attribute__((aligned(16)));
 extern t3Vector luno_gLunoNil_EE98 __asm__("luno_gLunoNil");
 // World-script data that adds a dynamic particle effect to a node (On Tour tAddDynamicParticleData; same offsets): the
 // block below fills it.
@@ -3088,7 +3070,7 @@ extern "C" t3Vector AddDynamicParticleFunc(int n, luno_cLunoCArg *params) {
     cMoveNode* activeNode = (cMoveNode*)obj->m_pActiveNode;
     if (activeNode && activeNode->isMoveNode()) {
         float one = 1.0f;
-        V4_EE98 offset(data->OffsetX, data->OffsetY, data->OffsetZ, one);
+        t4Vector offset(data->OffsetX, data->OffsetY, data->OffsetZ, one);
         activeNode->addDynamicParticle(buf, data->Mesh, (t4Vector*)&offset);
         return luno_gLunoNil_EE98;
     }
@@ -7749,7 +7731,7 @@ extern "C" cLunoValue CameraShakeFunc(int n, luno_cLunoCArg *params) {
                 const t4Vector *rp = game->AI->Players[i]->getPosition();
                 cInstanceNode *node = obj->m_pActiveNode;
                 const t4Matrix *rootTransform = node ? node->getRootTransform() : (const t4Matrix*)&obj->m_fmTransform;
-                t4Vector delta = Vec4SubNoClobber(*rp, trans_50F0(rootTransform));
+                t4Vector delta = *rp - trans_50F0(rootTransform);
                 float dist = Vec4Length(delta);
                 cRider& rider = *game->AI->Players[i];
                 int view = rider.mViewIndex;

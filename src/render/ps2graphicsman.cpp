@@ -51,18 +51,6 @@ extern "C" void dma_sendGifChain(unsigned int tadr, int flags);
 inline void* operator new[](unsigned int, void* p) { return p; }
 
 extern "C" void MEM_fill(void* dst, int c, int n);
-// A t4Vector with constructors (ours has none), for the by-value temporaries and VU0 helpers below
-// (On Tour t4Vector(), t4Vector(float, float, float, float)).
-struct t4VectorInit : t4Vector {
-    t4VectorInit() {}
-    t4VectorInit(float ax, float ay, float az, float aw)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-        w = aw;
-    }
-};
 #endif
 
 //100%
@@ -326,19 +314,19 @@ void cPS2GraphicsMan::PushViewport()
     viewportStack->mPerspFar = mPerspFar;
     viewportStack->mPerspFov = mPerspFov;
     Mat4CopySwappedVolatile((&viewportStack->mScreenMatrix), (&mScreenMatrix));
-    *(&viewportStack->mClipMin) = *(&mClipMin);
-    *(&viewportStack->mClipMax) = *(&mClipMax);
+    viewportStack->mClipMin = mClipMin;
+    viewportStack->mClipMax = mClipMax;
     Mat4CopySwappedVolatile((&viewportStack->mWorld), (&mWorld));
     Mat4CopySwappedVolatile((&viewportStack->mView), (&mView));
     Mat4CopySwappedVolatile((&viewportStack->mGuardBandMatrix), (&mGuardBandMatrix));
-    *(&viewportStack->mGuardScale) = *(&mGuardScale);
-    *(&viewportStack->mGuardOffset) = *(&mGuardOffset);
+    viewportStack->mGuardScale = mGuardScale;
+    viewportStack->mGuardOffset = mGuardOffset;
     Mat4CopySwappedVolatile((&viewportStack->mViewProj), (&mViewProj));
     Mat4CopySwappedVolatile((&viewportStack->mNetMatrix), (&mNetMatrix));
-    *(&viewportStack->mScreenScale) = *(&mScreenScale);
-    *(&viewportStack->mScreenOffset) = *(&mScreenOffset);
+    viewportStack->mScreenScale = mScreenScale;
+    viewportStack->mScreenOffset = mScreenOffset;
     viewportStack->mSortZFar = mSortZFar;
-    *(&viewportStack->mSortZScale) = *(&mSortZScale);
+    viewportStack->mSortZScale = mSortZScale;
     mViewportDepth++;
     cPS2GraphicsMan_sViewportStack_operatorE(&((&mViewportStack[0]))[mViewportDepth], viewportStack);
 }
@@ -368,19 +356,19 @@ void cPS2GraphicsMan::PopViewport()
     mPerspFar = viewportStack->mPerspFar;
     mPerspFov = viewportStack->mPerspFov;
     Mat4CopySwappedVolatile((&mScreenMatrix), (&viewportStack->mScreenMatrix));
-    *(&mClipMin) = *(&viewportStack->mClipMin);
-    *(&mClipMax) = *(&viewportStack->mClipMax);
+    mClipMin = viewportStack->mClipMin;
+    mClipMax = viewportStack->mClipMax;
     Mat4CopySwappedVolatile((&mWorld), (&viewportStack->mWorld));
     Mat4CopySwappedVolatile((&mView), (&viewportStack->mView));
     Mat4CopySwappedVolatile((&mGuardBandMatrix), (&viewportStack->mGuardBandMatrix));
-    *(&mGuardScale) = *(&viewportStack->mGuardScale);
-    *(&mGuardOffset) = *(&viewportStack->mGuardOffset);
+    mGuardScale = viewportStack->mGuardScale;
+    mGuardOffset = viewportStack->mGuardOffset;
     Mat4CopySwappedVolatile((&mViewProj), (&viewportStack->mViewProj));
     Mat4CopySwappedVolatile((&mNetMatrix), (&viewportStack->mNetMatrix));
-    *(&mScreenScale) = *(&viewportStack->mScreenScale);
-    *(&mScreenOffset) = *(&viewportStack->mScreenOffset);
+    mScreenScale = viewportStack->mScreenScale;
+    mScreenOffset = viewportStack->mScreenOffset;
     mSortZFar = viewportStack->mSortZFar;
-    *(&mSortZScale) = *(&viewportStack->mSortZScale);
+    mSortZScale = viewportStack->mSortZScale;
     mMatricesValid = 0;
 }
 #endif
@@ -576,15 +564,6 @@ struct sPtMatrix_6C58 {
     float m[4][4];
 } __attribute__((aligned(16)));
 
-// fSinCos is defined (s, c, angle); the retail code here sets the angle up first, which the angle-first order
-// reproduces (on the PS2 the float travels in $f12 either way). The host passes the arguments in the definition's
-// order.
-#ifdef HOST
-static inline void SinCos_6C58(float angle, float* s, float* c) { fSinCos(s, c, angle); }
-#else
-extern void SinCos_6C58(float angle, float* s, float* c) __asm__("fSinCos");
-#endif /* HOST */
-
 // Scales a projection pair by the active letterbox mode's factors.
 static inline void ClampScale6C58(cPS2GraphicsMan* self, float& x, float& y)
 {
@@ -652,7 +631,7 @@ void cPS2GraphicsMan::SetViewportPerspective(float fov, float zNear, float zFar)
     unsigned width = GetScreenWidth();
     float aspect = (float)height * 1.3333334f / (float)width;
     float sinFov, cosFov;
-    SinCos_6C58(fov, &sinFov, &cosFov);
+    fSinCos(fov, sinFov, cosFov);
     float sx = (w * 0.5f) / (sinFov / cosFov);
     float sy = sx * aspect;
     ClampScale6C58(this, sx, sy);
@@ -676,14 +655,14 @@ void cPS2GraphicsMan::SetViewportPerspective(float fov, float zNear, float zFar)
     (*(sPtMatrix_6C58*)&mScreenMatrix).m[1][3] = 0.0f;
     (*(sPtMatrix_6C58*)&mScreenMatrix).m[2][3] = 1.0f;
     (*(sPtMatrix_6C58*)&mScreenMatrix).m[3][3] = 0.0f;
-    ((float*)&(*(&mClipMin)).x)[0] = x * 16.0f + offX;
-    ((float*)&(*(&mClipMin)).x)[1] = y * 16.0f + offY;
-    ((float*)&(*(&mClipMin)).x)[2] = zA * zNear + zB;
-    ((float*)&(*(&mClipMax)).x)[0] = (x + w) * 16.0f + offX;
-    ((float*)&(*(&mClipMax)).x)[1] = (y + viewHeight) * 16.0f + offY;
-    ((float*)&(*(&mClipMax)).x)[2] = zA * zFar + zB;
-    ((float*)&(*(&mClipMin)).x)[3] = 1.0f / zNear;
-    ((float*)&(*(&mClipMax)).x)[3] = 1.0f / zFar;
+    ((float*)&(mClipMin).x)[0] = x * 16.0f + offX;
+    ((float*)&(mClipMin).x)[1] = y * 16.0f + offY;
+    ((float*)&(mClipMin).x)[2] = zA * zNear + zB;
+    ((float*)&(mClipMax).x)[0] = (x + w) * 16.0f + offX;
+    ((float*)&(mClipMax).x)[1] = (y + viewHeight) * 16.0f + offY;
+    ((float*)&(mClipMax).x)[2] = zA * zFar + zB;
+    ((float*)&(mClipMin).x)[3] = 1.0f / zNear;
+    ((float*)&(mClipMax).x)[3] = 1.0f / zFar;
     mMatricesValid = 0;
     float aspect2 = aspect * (w / viewHeight);
     float px = 1.0f / tanf(fov);
@@ -711,14 +690,14 @@ void cPS2GraphicsMan::SetViewportPerspective(float fov, float zNear, float zFar)
     (*(sPtMatrix_6C58*)&mViewProj).m[3][1] = 0.0f;
     (*(sPtMatrix_6C58*)&mViewProj).m[3][2] = zw;
     (*(sPtMatrix_6C58*)&mViewProj).m[3][3] = 0.0f;
-    ((float*)&(*(&mScreenScale)).x)[0] = w * 0.5f;
-    ((float*)&(*(&mScreenScale)).x)[1] = -(viewHeight * 0.5f);
-    ((float*)&(*(&mScreenScale)).x)[2] = zlo;
-    ((float*)&(*(&mScreenScale)).x)[3] = 0.0f;
-    ((float*)&(*(&mScreenOffset)).x)[0] = cx + 2047.5f;
-    ((float*)&(*(&mScreenOffset)).x)[1] = cy + 2047.5f;
-    ((float*)&(*(&mScreenOffset)).x)[2] = zhi + viewEntry->mZBias;
-    ((float*)&(*(&mScreenOffset)).x)[3] = 0.0f;
+    ((float*)&(mScreenScale).x)[0] = w * 0.5f;
+    ((float*)&(mScreenScale).x)[1] = -(viewHeight * 0.5f);
+    ((float*)&(mScreenScale).x)[2] = zlo;
+    ((float*)&(mScreenScale).x)[3] = 0.0f;
+    ((float*)&(mScreenOffset).x)[0] = cx + 2047.5f;
+    ((float*)&(mScreenOffset).x)[1] = cy + 2047.5f;
+    ((float*)&(mScreenOffset).x)[2] = zhi + viewEntry->mZBias;
+    ((float*)&(mScreenOffset).x)[3] = 0.0f;
     float gw = 2048.0f - 2.0f * AbsF(cx);
     float gh = 2048.0f - 2.0f * AbsF(cy);
     (*(sPtMatrix_6C58*)&mView).m[0][0] = (w / gw) * px;
@@ -737,120 +716,40 @@ void cPS2GraphicsMan::SetViewportPerspective(float fov, float zNear, float zFar)
     (*(sPtMatrix_6C58*)&mView).m[3][1] = 0.0f;
     (*(sPtMatrix_6C58*)&mView).m[3][2] = zw;
     (*(sPtMatrix_6C58*)&mView).m[3][3] = 0.0f;
-    ((float*)&(*(&mGuardScale)).x)[0] = gw * 0.5f;
-    ((float*)&(*(&mGuardScale)).x)[1] = -(gh * 0.5f);
-    ((float*)&(*(&mGuardScale)).x)[2] = zlo;
-    ((float*)&(*(&mGuardScale)).x)[3] = 0.0f;
-    ((float*)&(*(&mGuardOffset)).x)[0] = cx + 2047.5f;
-    ((float*)&(*(&mGuardOffset)).x)[1] = cy + 2047.5f;
-    ((float*)&(*(&mGuardOffset)).x)[2] = zhi + viewEntry->mZBias;
-    ((float*)&(*(&mGuardOffset)).x)[3] = 0.0f;
+    ((float*)&(mGuardScale).x)[0] = gw * 0.5f;
+    ((float*)&(mGuardScale).x)[1] = -(gh * 0.5f);
+    ((float*)&(mGuardScale).x)[2] = zlo;
+    ((float*)&(mGuardScale).x)[3] = 0.0f;
+    ((float*)&(mGuardOffset).x)[0] = cx + 2047.5f;
+    ((float*)&(mGuardOffset).x)[1] = cy + 2047.5f;
+    ((float*)&(mGuardOffset).x)[2] = zhi + viewEntry->mZBias;
+    ((float*)&(mGuardOffset).x)[3] = 0.0f;
     setClippedScissor(x, y, w, viewHeight);
     mSortZFar = 40000.0f;
-    ((float*)&(*(&mSortZScale)).x)[0] = 1023.0f;
-    ((float*)&(*(&mSortZScale)).x)[1] = 0.0f;
-    ((float*)&(*(&mSortZScale)).x)[2] = 0.0f;
-    ((float*)&(*(&mSortZScale)).x)[3] = 1023.0f / 40000.0f;
+    ((float*)&(mSortZScale).x)[0] = 1023.0f;
+    ((float*)&(mSortZScale).x)[1] = 0.0f;
+    ((float*)&(mSortZScale).x)[2] = 0.0f;
+    ((float*)&(mSortZScale).x)[3] = 1023.0f / 40000.0f;
 }
 #endif
 
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cPS2GraphicsMan_SetViewportZBias);
 #ifdef SKIP_ASM
-// (t4VectorInit, the t4Vector with constructors, is defined with cPlayerShadow_AddShadow above.)
+// (t4Vector, the t4Vector with constructors, is defined with cPlayerShadow_AddShadow above.)
 
 
 
 
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix * vector); the PC port needs a C fallback.
-static inline t4VectorInit MulMat7278(const t4Matrix* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    __asm__(
-        "lqc2      $vf8, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    r.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
-    r.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
-    r.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
-    r.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector * scalar); the PC port needs a C fallback.
-static inline t4VectorInit Scale7278(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector add); the PC port needs a C fallback.
-static inline t4VectorInit Add7278(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
 
 extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
 
 static inline float DepthOffset7278(cPS2GraphicsMan* self, const t4Vector& pos, float dist)
 {
     if (dist != 0.0f) {
-    t4VectorInit dir(self->mCurrentView->row[0].z, self->mCurrentView->row[1].z, self->mCurrentView->row[2].z, 0.0f);
-    t4VectorInit a = MulMat7278((&self->mNetMatrix), pos);
-    t4VectorInit c = MulMat7278((&self->mNetMatrix), Add7278(pos, Scale7278(dir, dist)));
+    t4Vector dir(self->mCurrentView->row[0].z, self->mCurrentView->row[1].z, self->mCurrentView->row[2].z, 0.0f);
+    t4Vector a = self->mNetMatrix * pos;
+    t4Vector c = self->mNetMatrix * (pos + dir * dist);
     float za = a.z / a.w;
     float zc = c.z / c.w;
     if (-1.0f <= za && za <= 1.0f && -1.0f <= zc && zc <= 1.0f) {
@@ -980,14 +879,14 @@ void cPS2GraphicsMan::SetViewportOrthographic(float cx, float cy, float fx, floa
     (*(sPtMatrix_6C58*)&mScreenMatrix).m[1][3] = 0.0f;
     (*(sPtMatrix_6C58*)&mScreenMatrix).m[2][3] = 0.0f;
     (*(sPtMatrix_6C58*)&mScreenMatrix).m[3][3] = 1.0f;
-    ((float*)&(*(&mClipMin)).x)[0] = x * 16.0f + offX;
-    ((float*)&(*(&mClipMin)).x)[1] = y * 16.0f + offY;
-    ((float*)&(*(&mClipMin)).x)[2] = zA * zNear + zB;
-    ((float*)&(*(&mClipMin)).x)[3] = 1.0f;
-    ((float*)&(*(&mClipMax)).x)[0] = (x + w) * 16.0f + offX;
-    ((float*)&(*(&mClipMax)).x)[1] = (y + viewHeight) * 16.0f + offY;
-    ((float*)&(*(&mClipMax)).x)[2] = zA * zFar + zB;
-    ((float*)&(*(&mClipMax)).x)[3] = 1.0f;
+    ((float*)&(mClipMin).x)[0] = x * 16.0f + offX;
+    ((float*)&(mClipMin).x)[1] = y * 16.0f + offY;
+    ((float*)&(mClipMin).x)[2] = zA * zNear + zB;
+    ((float*)&(mClipMin).x)[3] = 1.0f;
+    ((float*)&(mClipMax).x)[0] = (x + w) * 16.0f + offX;
+    ((float*)&(mClipMax).x)[1] = (y + viewHeight) * 16.0f + offY;
+    ((float*)&(mClipMax).x)[2] = zA * zFar + zB;
+    ((float*)&(mClipMax).x)[3] = 1.0f;
     mMatricesValid = 0;
     float zlo, zhi;
     if (mCurrentZBFormat == kGS_PSMZ24) {
@@ -1021,16 +920,16 @@ void cPS2GraphicsMan::SetViewportOrthographic(float cx, float cy, float fx, floa
     (*(sPtMatrix_6C58*)&mViewProj).m[3][1] = -1.0f;
     (*(sPtMatrix_6C58*)&mViewProj).m[3][2] = zw;
     (*(sPtMatrix_6C58*)&mViewProj).m[3][3] = 1.0f;
-    ((float*)&(*(&mScreenScale)).x)[0] = w * 0.5f;
-    ((float*)&(*(&mScreenScale)).x)[1] = viewHeight * 0.5f;
-    ((float*)&(*(&mScreenScale)).x)[2] = zlo;
-    ((float*)&(*(&mScreenScale)).x)[3] = 0.0f;
+    ((float*)&(mScreenScale).x)[0] = w * 0.5f;
+    ((float*)&(mScreenScale).x)[1] = viewHeight * 0.5f;
+    ((float*)&(mScreenScale).x)[2] = zlo;
+    ((float*)&(mScreenScale).x)[3] = 0.0f;
     float tx = (ox + 2047.5f) - cx * w / fx;
     float ty = (oy + 2047.5f) - cy * viewHeight / fy;
-    ((float*)&(*(&mScreenOffset)).x)[0] = tx;
-    ((float*)&(*(&mScreenOffset)).x)[1] = ty;
-    ((float*)&(*(&mScreenOffset)).x)[2] = zhi;
-    ((float*)&(*(&mScreenOffset)).x)[3] = 0.0f;
+    ((float*)&(mScreenOffset).x)[0] = tx;
+    ((float*)&(mScreenOffset).x)[1] = ty;
+    ((float*)&(mScreenOffset).x)[2] = zhi;
+    ((float*)&(mScreenOffset).x)[3] = 0.0f;
     float gw = 2048.0f - 2.0f * AbsF(ox);
     float gh = 2048.0f - 2.0f * AbsF(oy);
     float gx = w / gw;
@@ -1051,20 +950,20 @@ void cPS2GraphicsMan::SetViewportOrthographic(float cx, float cy, float fx, floa
     (*(sPtMatrix_6C58*)&mView).m[3][1] = -gy;
     (*(sPtMatrix_6C58*)&mView).m[3][2] = zw;
     (*(sPtMatrix_6C58*)&mView).m[3][3] = 1.0f;
-    ((float*)&(*(&mGuardScale)).x)[0] = gw * 0.5f;
-    ((float*)&(*(&mGuardScale)).x)[1] = gh * 0.5f;
-    ((float*)&(*(&mGuardScale)).x)[2] = zlo;
-    ((float*)&(*(&mGuardScale)).x)[3] = 0.0f;
-    ((float*)&(*(&mGuardOffset)).x)[0] = tx;
-    ((float*)&(*(&mGuardOffset)).x)[1] = ty;
-    ((float*)&(*(&mGuardOffset)).x)[2] = zhi;
-    ((float*)&(*(&mGuardOffset)).x)[3] = 0.0f;
+    ((float*)&(mGuardScale).x)[0] = gw * 0.5f;
+    ((float*)&(mGuardScale).x)[1] = gh * 0.5f;
+    ((float*)&(mGuardScale).x)[2] = zlo;
+    ((float*)&(mGuardScale).x)[3] = 0.0f;
+    ((float*)&(mGuardOffset).x)[0] = tx;
+    ((float*)&(mGuardOffset).x)[1] = ty;
+    ((float*)&(mGuardOffset).x)[2] = zhi;
+    ((float*)&(mGuardOffset).x)[3] = 0.0f;
     this->setClippedScissor(x, y, w, viewHeight);
     mSortZFar = 40000.0f;
-    ((float*)&(*(&mSortZScale)).x)[0] = 1023.0f;
-    ((float*)&(*(&mSortZScale)).x)[1] = 0.0f;
-    ((float*)&(*(&mSortZScale)).x)[2] = 0.0f;
-    ((float*)&(*(&mSortZScale)).x)[3] = 1023.0f / 40000.0f;
+    ((float*)&(mSortZScale).x)[0] = 1023.0f;
+    ((float*)&(mSortZScale).x)[1] = 0.0f;
+    ((float*)&(mSortZScale).x)[2] = 0.0f;
+    ((float*)&(mSortZScale).x)[3] = 1023.0f / 40000.0f;
 }
 #endif
 
@@ -1119,7 +1018,7 @@ INCLUDE_ASM("render/ps2graphicsman", cPS2GraphicsMan_SetTVDisplayFormat1);
  */
 void cPS2GraphicsMan::SetTVDisplayFormat1(const tTVDisplayFormat& src)
 {
-    *(&mTVDisplayFormat) = src;
+    mTVDisplayFormat = src;
 }
 #endif
 
@@ -1212,39 +1111,6 @@ INCLUDE_ASM("render/ps2graphicsman", cPS2GraphicsMan_DrawSprite);
 typedef int cQuad_7CF0 __attribute__((mode(TI)));
 
 
-// PORT: PS2-only VU0 inline asm (matrix * vector).
-static inline t4Vector mtxApply_7CF0(t4Matrix* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4Vector out;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf8, %1\n"
-        "lqc2      $vf4, 0x0(%2)\n"
-        "lqc2      $vf5, 0x10(%2)\n"
-        "lqc2      $vf6, 0x20(%2)\n"
-        "lqc2      $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        ".set pop\n"
-        : "=m"(out)
-        : "m"(v), "r"(m)
-        : "memory");
-    return out;
-#else
-    t4Vector out;
-    out.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
-    out.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
-    out.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
-    out.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
-    return out;
-#endif /* EE_INLINE_ASM */
-}
-
 // Guard-band outcode of a projected point (as cPS2GraphicsMan_GetOutCode).
 static inline int ClipCode_7CF0(cPS2GraphicsMan* self, const t4Vector& v)
 {
@@ -1295,7 +1161,7 @@ extern "C" void cPS2GraphicsMan_DrawSprite(cPS2GraphicsMan* self, t4Vector* pos,
     if (self->mMatricesValid == 0) {
         self->computeMatrices();
     }
-    t4Vector clipPos = mtxApply_7CF0(&self->mScreenWorld, *pos);
+    t4Vector clipPos = self->mScreenWorld * *pos;
     float sw = size[0];
     float sh = size[1];
     float w = 1.0f / clipPos.w;
@@ -1309,8 +1175,8 @@ extern "C" void cPS2GraphicsMan_DrawSprite(cPS2GraphicsMan* self, t4Vector* pos,
     halfSize.y = sy * w;
     halfSize.z = 0.0f;
     halfSize.w = 0.0f;
-    t4Vector lo = Vec4Sub(clipPos, halfSize);
-    t4Vector hi = Vec4Add(clipPos, halfSize);
+    t4Vector lo = clipPos - halfSize;
+    t4Vector hi = clipPos + halfSize;
     if (ClipCode_7CF0(self, lo) & ClipCode_7CF0(self, hi)) {
         return;
     }
@@ -1356,80 +1222,6 @@ extern "C" void cPS2GraphicsMan_DrawSprite(cPS2GraphicsMan* self, t4Vector* pos,
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cPS2GraphicsMan_DrawRotatedSprite);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4VectorInit Scale_81A0(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4VectorInit Add_81A0(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4VectorInit Sub_81A0(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 static inline void Rot_81A0(t4Vector* out, const t4Matrix* m, const t4Vector& v)
 {
     float x = v.x * m->row[0].x + v.y * m->row[0].y;
@@ -1470,21 +1262,21 @@ extern "C" void cPS2GraphicsMan_DrawRotatedSprite(cPS2GraphicsMan* self, const t
     float gsQ = 1.0f;
     t4Vector center = self->GetScreenCoord(*pos);
     float sinAngle, cosAngle;
-    fSinCos(&sinAngle, &cosAngle, angle);
-    t4VectorInit axisU;
-    t4VectorInit axisV(cosAngle, sinAngle, 0.0f, 0.0f);
+    fSinCos(angle, sinAngle, cosAngle);
+    t4Vector axisU;
+    t4Vector axisV(cosAngle, sinAngle, 0.0f, 0.0f);
     Rot_81A0(&axisU, self->mCurrentView, axisV);
-    Rot_81A0(&axisV, self->mCurrentView, t4VectorInit(-axisV.y, axisV.x, axisV.z, axisV.w));
-    t4VectorInit edgeU = Add_81A0(*pos, Scale_81A0(axisU, size[0]));
-    t4VectorInit edgeV = Add_81A0(*pos, Scale_81A0(axisV, size[1]));
+    Rot_81A0(&axisV, self->mCurrentView, t4Vector(-axisV.y, axisV.x, axisV.z, axisV.w));
+    t4Vector edgeU = *pos + axisU * size[0];
+    t4Vector edgeV = *pos + axisV * size[1];
     edgeU.w = gsQ;
     edgeV.w = gsQ;
-    t4VectorInit halfU = Sub_81A0(self->GetScreenCoord(edgeU), center);
-    t4VectorInit halfV = Sub_81A0(self->GetScreenCoord(edgeV), center);
-    t4VectorInit corner0 = Sub_81A0(Sub_81A0(center, halfU), halfV);
-    t4VectorInit corner1 = Sub_81A0(Add_81A0(center, halfU), halfV);
-    t4VectorInit corner2 = Add_81A0(Sub_81A0(center, halfU), halfV);
-    t4VectorInit corner3 = Add_81A0(Add_81A0(center, halfU), halfV);
+    t4Vector halfU = self->GetScreenCoord(edgeU) - center;
+    t4Vector halfV = self->GetScreenCoord(edgeV) - center;
+    t4Vector corner0 = center - halfU - halfV;
+    t4Vector corner1 = center + halfU - halfV;
+    t4Vector corner2 = center - halfU + halfV;
+    t4Vector corner3 = center + halfU + halfV;
 
     unsigned int buf = self->mVifCursor;
     // ORIGINAL-PTR: the GIF packet and the defer record are written through the EE's uncached-accelerated alias
@@ -1572,30 +1364,6 @@ union uPtFloatBits {
 
 typedef int cQuad128_CF0 __attribute__((mode(TI)));
 
-// PORT: PS2-only VU0 inline asm (vector subtract); the PC port needs a C fallback.
-static inline t4VectorInit Sub_CF0(const t4VectorInit& a, const t4VectorInit& b)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 static inline int Bits_CF0(float f)
 {
     uPtFloatBits u;
@@ -1607,8 +1375,8 @@ static inline int Bits_CF0(float f)
 
 
 // Homogeneous position (w given) with a const-reference ctor: its stores, w included, go straight to the stack
-// slot, where the by-value t4VectorInit ctor keeps `this` in a register for a constant w.
-struct t4VectorRefInit : t4VectorInit {
+// slot, where the by-value t4Vector ctor keeps `this` in a register for a constant w.
+struct t4VectorRefInit : t4Vector {
     t4VectorRefInit(const float& ax, const float& ay, const float& az, const float& aw)
     {
         x = ax;
@@ -1689,8 +1457,8 @@ void cPS2GraphicsMan::DrawString3D(cFont& font, float x, float y, const char* te
     int nloop = 0;
     if (((&mViewportStack[0]))[mViewportDepth].mProjectionType != 0) {
         float vz = mScreenMatrix.row[2].z * z + mScreenMatrix.row[3].z;
-        t4VectorInit cornerMin;
-        t4VectorInit cornerMax;
+        t4Vector cornerMin;
+        t4Vector cornerMax;
         cornerMin.z = vz;
         cornerMin.w = 1.0f;
         cornerMax.z = vz;
@@ -1728,16 +1496,16 @@ void cPS2GraphicsMan::DrawString3D(cFont& font, float x, float y, const char* te
                 Set2_8808(size, glyphRec->width * sx * 0.5f, glyphRec->height * sy * 0.5f);
                 t4VectorRefInit pos(x + glyphRec->xoffset * sx + size[0], y + glyphRec->yoffset * sy + size[1], z,
                     1.0f);
-                t4VectorInit projCentre = MulMat7278((&mScreenWorld), pos);
+                t4Vector projCentre = mScreenWorld * pos;
                 float inv = 1.0f / projCentre.w;
                 projCentre.x *= inv;
                 projCentre.y *= inv;
                 float dx = mScreenMatrix.row[0].x * size[0] * inv;
                 projCentre.w = inv;
                 float dy = mScreenMatrix.row[1].y * size[1] * inv;
-                t4VectorInit halfExtent(dx, dy, 0.0f, 0.0f);
-                t4VectorInit cornerMin = Sub_CF0(projCentre, halfExtent);
-                t4VectorInit cornerMax = Add7278(projCentre, halfExtent);
+                t4Vector halfExtent(dx, dy, 0.0f, 0.0f);
+                t4Vector cornerMin = projCentre - halfExtent;
+                t4Vector cornerMax = projCentre + halfExtent;
                 glyphOut[0] = Bits_CF0(uv0[0]) | ((int64_t)Bits_CF0(uv0[1]) << 32);
                 glyphOut[1] = (int)cornerMin.x | ((int64_t)(int)cornerMin.y << 16) |
                               ((int64_t)(int)(cornerMin.z * cornerMin.w) << 32);
@@ -1800,7 +1568,6 @@ extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
 extern int SPRMan_view __asm__("SPRMan");
 typedef int cQuad128_CF0 __attribute__((mode(TI)));
 
-// PORT: PS2-only VU0 inline asm (vector subtract); the PC port needs a C fallback.
 
 
 
@@ -1809,8 +1576,8 @@ typedef int cQuad128_CF0 __attribute__((mode(TI)));
 
 
 // Homogeneous position (w given) with a const-reference ctor: its stores, w included, go straight to the stack
-// slot, where the by-value t4VectorInit ctor keeps `this` in a register for a constant w.
-struct sPtPos9028 : t4VectorInit {
+// slot, where the by-value t4Vector ctor keeps `this` in a register for a constant w.
+struct sPtPos9028 : t4Vector {
     sPtPos9028(const float& ax, const float& ay, const float& az, const float& aw)
     {
         x = ax;
@@ -1889,8 +1656,8 @@ void cPS2GraphicsMan::DrawString3D1(cFont& font, float x, float y, const unsigne
     int nloop = 0;
     if (((&mViewportStack[0]))[mViewportDepth].mProjectionType != 0) {
         float vz = mScreenMatrix.row[2].z * z + mScreenMatrix.row[3].z;
-        t4VectorInit topLeft;
-        t4VectorInit bottomRight;
+        t4Vector topLeft;
+        t4Vector bottomRight;
         topLeft.z = vz;
         topLeft.w = 1.0f;
         bottomRight.z = vz;
@@ -1928,16 +1695,16 @@ void cPS2GraphicsMan::DrawString3D1(cFont& font, float x, float y, const unsigne
                 Set2_9028(uv1, (glyphInfo->u + glyphInfo->width) * su, (glyphInfo->v + glyphInfo->height) * sv);
                 Set2_9028(size, glyphInfo->width * sx * 0.5f, glyphInfo->height * sy * 0.5f);
                 sPtPos9028 pos(x + glyphInfo->xoffset * sx + size[0], y + glyphInfo->yoffset * sy + size[1], z, 1.0f);
-                t4VectorInit screenCentre = MulMat7278((&mScreenWorld), pos);
+                t4Vector screenCentre = mScreenWorld * pos;
                 float inv = 1.0f / screenCentre.w;
                 screenCentre.x *= inv;
                 screenCentre.y *= inv;
                 float dx = mScreenMatrix.row[0].x * size[0] * inv;
                 screenCentre.w = inv;
                 float dy = mScreenMatrix.row[1].y * size[1] * inv;
-                t4VectorInit halfExtent(dx, dy, 0.0f, 0.0f);
-                t4VectorInit topLeft = Sub_CF0(screenCentre, halfExtent);
-                t4VectorInit bottomRight = Add7278(screenCentre, halfExtent);
+                t4Vector halfExtent(dx, dy, 0.0f, 0.0f);
+                t4Vector topLeft = screenCentre - halfExtent;
+                t4Vector bottomRight = screenCentre + halfExtent;
                 packetCursor[0] = Bits_CF0(uv0[0]) | ((int64_t)Bits_CF0(uv0[1]) << 32);
                 packetCursor[1] = (int)topLeft.x | ((int64_t)(int)topLeft.y << 16) |
                                   ((int64_t)(int)(topLeft.z * topLeft.w) << 32);
@@ -2339,7 +2106,7 @@ static inline int Depth_A610(cPS2GraphicsMan* self, t4Vector v)
         : "m"(*(sPtQuadF*)&self->mSortZScale), "m"(v), "r"((&self->mNetMatrix))
         : "memory");
 #else
-    t4Vector viewPoint = Mat4MulVec(&self->mNetMatrix, v);
+    t4Vector viewPoint = self->mNetMatrix * v;
     float depth = MinOf(MaxOf(viewPoint.w * self->mSortZScale.w, 0.0f), self->mSortZScale.x);
     r = (int)depth & 0xFFFF; // vmtir keeps the low 16 bits: VU0 integer registers are 16-bit
 #endif /* EE_INLINE_ASM */
@@ -4131,39 +3898,6 @@ void cPS2GraphicsMan::computeMatrices()
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cPS2GraphicsMan_GetOutCode);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (matrix * vector).
-static inline t4Vector mtxApplyDBE8(t4Matrix* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4Vector out;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf8, %1\n"
-        "lqc2      $vf4, 0x0(%2)\n"
-        "lqc2      $vf5, 0x10(%2)\n"
-        "lqc2      $vf6, 0x20(%2)\n"
-        "lqc2      $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        ".set pop\n"
-        : "=m"(out)
-        : "m"(v), "r"(m)
-        : "memory");
-    return out;
-#else
-    t4Vector out;
-    out.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
-    out.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
-    out.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
-    out.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
-    return out;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
  * Computes the clip outcode of a point against the current screen bounds.
  *
@@ -4180,7 +3914,7 @@ int cPS2GraphicsMan::GetOutCode(const t4Vector& point)
     if (mMatricesValid == 0) {
         this->computeMatrices();
     }
-    t4Vector screenPos = mtxApplyDBE8(&(*(&mScreenWorld)), point);
+    t4Vector screenPos = (mScreenWorld) * point;
     int code = 0;
     float w = 1.0f / screenPos.w;
     screenPos.x *= w;
@@ -4282,7 +4016,7 @@ extern char D_570[];
  */
 // PORT: PS2-only VU0 microprogram call (lqc2/ctc2/vcallmsr/cfc2); other builds call Vu0ClipBox
 // (include/vu0prog.h).
-int cPS2GraphicsMan::ClipBoundBox(const t4Vector& minp, const t4Vector& maxp, const t4Matrix& mat)
+int cPS2GraphicsMan::ClipBoundBox(const t4vect& minp, const t4vect& maxp, const t4Matrix& mat)
 {
     int vi1Result;
     int vi2Result;
@@ -4357,7 +4091,7 @@ t4Vector cPS2GraphicsMan::projectToScreen(t4Vector* point)
           "m"(mScreenScale),
           "m"(mScreenOffset));
 #else
-    t4Vector clip = Mat4MulVec(&mNetMatrix, *point);
+    t4Vector clip = mNetMatrix * *point;
     float invW = 1.0f / clip.w;
     result.x = mScreenScale.x * (clip.x * invW) + mScreenOffset.x;
     result.y = mScreenScale.y * (clip.y * invW) + mScreenOffset.y;
@@ -5333,19 +5067,14 @@ struct sPartGsVtx;
 struct sPartGsPos;
 extern void lineStripPacket_close_1AD0(void* ctx, int mode) __asm__("lineStripPacket_close");
 
-struct sPt1AD0 {
-    float x, y, z, w;
-    sPt1AD0() {}
-} __attribute__((aligned(16)));
-
 struct sMat1AD0 {
-    sPt1AD0 r[4];
+    t4Vector r[4];
 };
 
 struct sVtx1AD0 {
-    sPt1AD0 st;
-    sPt1AD0 rgba;
-    sPt1AD0 pos;
+    t4Vector st;
+    t4Vector rgba;
+    t4Vector pos;
     sVtx1AD0() {}
 };
 
@@ -5353,37 +5082,7 @@ struct sCtx1AD0 {
     int w[5];
 };
 
-extern "C" bool cPS2GraphicsMan_clipLineSegment(void* self, sVtx1AD0* v, sPt1AD0* p, int* codes);
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix * vector); the PC port needs a C fallback.
-static inline sPt1AD0 MulMat1AD0(const sMat1AD0* m, const sPt1AD0& v)
-{
-#if EE_INLINE_ASM
-    sPt1AD0 r;
-    __asm__(
-        "lqc2      $vf8, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-    return r;
-#else
-    sPt1AD0 r;
-    r.x = m->r[0].x * v.x + m->r[1].x * v.y + m->r[2].x * v.z + m->r[3].x * v.w;
-    r.y = m->r[0].y * v.x + m->r[1].y * v.y + m->r[2].y * v.z + m->r[3].y * v.w;
-    r.z = m->r[0].z * v.x + m->r[1].z * v.y + m->r[2].z * v.z + m->r[3].z * v.w;
-    r.w = m->r[0].w * v.x + m->r[1].w * v.y + m->r[2].w * v.z + m->r[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
+extern "C" bool cPS2GraphicsMan_clipLineSegment(void* self, sVtx1AD0* v, t4Vector* p, int* codes);
 
 /**
  * Draws a line strip of @p n vertices, clipping each segment to the guard band.
@@ -5403,7 +5102,7 @@ static inline sPt1AD0 MulMat1AD0(const sMat1AD0* m, const sPt1AD0& v)
 void cPS2GraphicsMan::RenderLineStrip(int n, const tBxVertex* verts, int)
 {
     sVtx1AD0* vtx = (sVtx1AD0*)verts;
-    sPt1AD0 prev;
+    t4Vector prev;
     sCtx1AD0 ctx;
     int i;
     int prevCode;
@@ -5414,7 +5113,7 @@ void cPS2GraphicsMan::RenderLineStrip(int n, const tBxVertex* verts, int)
     prevCode = -1;
     lineStripPacket_open(&ctx, (unsigned int*)(&mVifCursor));
     for (i = 0; i < n; i++, vtx++) {
-        sPt1AD0 cur = MulMat1AD0((sMat1AD0*)(&mScreenWorld), vtx->pos);
+        t4Vector cur = *(const t4Matrix*)(sMat1AD0*)(&mScreenWorld) * vtx->pos;
         int code = 0;
         cur.w = 1.0f / cur.w;
         cur.x *= cur.w;
@@ -5435,7 +5134,7 @@ void cPS2GraphicsMan::RenderLineStrip(int n, const tBxVertex* verts, int)
             } else if (i != 0) {
                 int codes[2];
                 sVtx1AD0 edgeVerts[2];
-                sPt1AD0 edgePoints[2];
+                t4Vector edgePoints[2];
                 edgePoints[0] = prev;
                 edgeVerts[0] = *(sVtx1AD0*)((int)vtx - sizeof(sVtx1AD0));
                 codes[0] = prevCode;
@@ -5450,7 +5149,7 @@ void cPS2GraphicsMan::RenderLineStrip(int n, const tBxVertex* verts, int)
             }
         } else if (prevCode == 0) {
             sVtx1AD0 edgeVerts[2];
-            sPt1AD0 edgePoints[2];
+            t4Vector edgePoints[2];
             int codes[2];
             edgePoints[0] = prev;
             edgeVerts[0] = *(sVtx1AD0*)((int)vtx - sizeof(sVtx1AD0));
@@ -5462,7 +5161,7 @@ void cPS2GraphicsMan::RenderLineStrip(int n, const tBxVertex* verts, int)
             lineStripPacket_addVertex((sPartGsCtx*)&ctx, (sPartGsVtx*)&edgeVerts[1], (sPartGsPos*)&edgePoints[1]);
         } else if ((prevCode & code) == 0) {
             sVtx1AD0 edgeVerts[2];
-            sPt1AD0 edgePoints[2];
+            t4Vector edgePoints[2];
             int codes[2];
             edgePoints[0] = prev;
             edgeVerts[0] = *(sVtx1AD0*)((int)vtx - sizeof(sVtx1AD0));
@@ -5573,7 +5272,7 @@ void cPS2GraphicsMan::DrawSphere(t4Vector* pos, float* col, float radius, int se
     int k;
 
     Mat4Copy(&viewMat, (t4Matrix *)GetView());
-    t4Vector viewCenter = Mat4MulVec(&viewMat, *pos);
+    t4Vector viewCenter = viewMat * *pos;
     if (3000.0f < viewCenter.z) {
         return;
     }
@@ -5665,7 +5364,7 @@ void cPS2GraphicsMan::DrawSphere(t4Vector* pos, float* col, float radius, int se
         verts[i].g = (int)(col[2] * 128.0f);
         verts[i].b = (int)(col[3] * 128.0f);
         verts[i].a = (int)(col[0] * 128.0f);
-        t4Vector circlePoint = Vec4Add(viewCenter, Vec4Scale(cPS2GraphicsMan_DrawSphere_circleTable[k], radius));
+        t4Vector circlePoint = viewCenter + cPS2GraphicsMan_DrawSphere_circleTable[k] * radius;
         verts[i].p = circlePoint;
         i++;
     }
@@ -5673,7 +5372,7 @@ void cPS2GraphicsMan::DrawSphere(t4Vector* pos, float* col, float radius, int se
     verts[i].g = (int)(col[2] * 128.0f);
     verts[i].b = (int)(col[3] * 128.0f);
     verts[i].a = (int)(col[0] * 128.0f);
-    t4Vector circlePoint = Vec4Add(viewCenter, Vec4Scale(cPS2GraphicsMan_DrawSphere_circleTable[0], radius));
+    t4Vector circlePoint = viewCenter + cPS2GraphicsMan_DrawSphere_circleTable[0] * radius;
     verts[i].p = circlePoint;
     i++;
     RenderLineStrip(i, verts, 0);

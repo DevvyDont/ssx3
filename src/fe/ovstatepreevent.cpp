@@ -669,14 +669,6 @@ void cOVState_MULTI_PREEVENT::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatepreevent", cOVState_MULTI_PREEVENT_onGainTransition);
 #ifdef SKIP_ASM
-// mPosition is copied through this constructed vector: a plain t3Vector temporary grows the frame against retail.
-struct sVec3_1FCEC0
-{
-    float x, y, z;
-    sVec3_1FCEC0() {}
-    sVec3_1FCEC0(float a, float b, float c) : x(a), y(b), z(c) {}
-};
-
 /**
  * Shifts the two-player pre-event overlay's groups for the event kind when its transition starts.
  *
@@ -697,20 +689,20 @@ bool cOVState_MULTI_PREEVENT::onGainTransition(bool msg)
     if (mode == kGAMEMODE_BIGAIR || mode == kGAMEMODE_HALFPIPE)
     {
         cUIThing* group = mpScreen->getObjectByHashName(GetHashValue32("screendata"));
-        sVec3_1FCEC0 position = *(sVec3_1FCEC0*)&group->mPosition;
-        *(sVec3_1FCEC0*)&group->mPosition = sVec3_1FCEC0(position.x + 130.0f, position.y, position.z);
+        t3Vector position = group->mPosition;
+        group->mPosition = t3Vector(position.x + 130.0f, position.y, position.z);
     }
     else if (mode == kGAMEMODE_TIMECHALLENGE || mode == kGAMEMODE_PNTSCHALLENGE)
     {
         cUIThing* group = mpScreen->getObjectByHashName(GetHashValue32("vsGroup"));
-        sVec3_1FCEC0 position = *(sVec3_1FCEC0*)&group->mPosition;
-        *(sVec3_1FCEC0*)&group->mPosition = sVec3_1FCEC0(position.x, position.y + 40.0f, position.z);
+        t3Vector position = group->mPosition;
+        group->mPosition = t3Vector(position.x, position.y + 40.0f, position.z);
         group = mpScreen->getObjectByHashName(GetHashValue32("objectives"));
-        position = *(sVec3_1FCEC0*)&group->mPosition;
-        *(sVec3_1FCEC0*)&group->mPosition = sVec3_1FCEC0(position.x, position.y + 67.0f, position.z);
+        position = group->mPosition;
+        group->mPosition = t3Vector(position.x, position.y + 67.0f, position.z);
         group = mpScreen->getObjectByHashName(GetHashValue32("topScoreGroup"));
-        position = *(sVec3_1FCEC0*)&group->mPosition;
-        *(sVec3_1FCEC0*)&group->mPosition = sVec3_1FCEC0(position.x, position.y - 48.0f, position.z);
+        position = group->mPosition;
+        group->mPosition = t3Vector(position.x, position.y - 48.0f, position.z);
     }
     }
     return false;

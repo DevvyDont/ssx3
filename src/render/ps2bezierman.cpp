@@ -327,16 +327,6 @@ void cPS2BezierMan::AddPatch(tPatchRecord* patch, const unsigned char* edgeLods,
 INCLUDE_ASM("render/ps2bezierman", cPS2BezierMan_DrawPatches);
 #ifdef SKIP_ASM
 // REF refs/ssx3-rust crates/ssx3-game/src/packetless/bezier.rs (end_pass): field meanings.
-// fSinCos is defined (s, c, angle); the retail code here sets the angle up first, which the angle-first order
-// reproduces (on the PS2 the float travels in $f12 either way). The host passes the arguments in the definition's
-// order.
-#ifdef HOST
-extern "C" void fSinCos(float* s, float* c, float angle);
-static inline void fSinCos(float angle, float* s, float* c) { fSinCos(s, c, angle); }
-#else
-extern "C" void fSinCos(float angle, float* s, float* c);
-#endif /* HOST */
-
 struct sRS_B370 {
     int f0;
     int f4;
@@ -371,7 +361,7 @@ typedef int cQuad_B370 __attribute__((mode(TI)));
 
 
 struct sM4_B370 {
-    t4Vector r[4];
+    t4vect r[4];
     sM4_B370() {}
     sM4_B370(const sM4_B370& o) { Mat4CopySetReorderVolatile(this, &o); }
     sM4_B370& operator=(const sM4_B370& o)
@@ -434,36 +424,6 @@ static inline sM4_B370 operator*(const sM4_B370& a, const sM4_B370& b)
 #endif /* EE_INLINE_ASM */
 }
 
-// PORT: PS2-only VU0 inline asm (matrix times vector).
-static inline t4Vector Xform_B370(const sM4_B370& m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2         $vf8, %2\n"
-        "lqc2         $vf4, 0x0(%1)\n"
-        "lqc2         $vf5, 0x10(%1)\n"
-        "lqc2         $vf6, 0x20(%1)\n"
-        "lqc2         $vf7, 0x30(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        : "=m"(r)
-        : "r"(&m), "m"(v)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = m.r[0].x * v.x + m.r[1].x * v.y + m.r[2].x * v.z + m.r[3].x * v.w;
-    r.y = m.r[0].y * v.x + m.r[1].y * v.y + m.r[2].y * v.z + m.r[3].y * v.w;
-    r.z = m.r[0].z * v.x + m.r[1].z * v.y + m.r[2].z * v.z + m.r[3].z * v.w;
-    r.w = m.r[0].w * v.x + m.r[1].w * v.y + m.r[2].w * v.z + m.r[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 static inline t4Vector Row3_B370(const sM4_B370& m)
 {
     return m.r[3];
@@ -483,9 +443,9 @@ static inline void OrthoInverse_B370(sM4_B370& t)
     t.r[1].z = t.r[2].y;
     t.r[2].y = tmp;
     float neg = -1.0f;
-    t4Vector p = Vec4Scale(Row3_B370(t), neg);
+    t4Vector p = neg * Row3_B370(t);
     p.w = 0.0f;
-    p = Xform_B370(t, p);
+    p = Mat4MulVec((const t4Matrix*)&t, p);
     p.w = 1.0f;
     t.r[3] = p;
 }
@@ -513,7 +473,7 @@ static inline int Hash8_B370(int k)
         float* ax = (axis);                     \
         float s;                                \
         float c;                                \
-        fSinCos(angle, &s, &c);           \
+        fSinCos(angle, s, c);           \
         float t = 1.0f - c;                     \
         float x = ax[0];                        \
         float y = ax[1];                        \
@@ -540,7 +500,7 @@ static inline int Hash8_B370(int k)
         r.r[1].w = 0.0f;                        \
         r.r[2].w = 0.0f;                        \
         r.r[3].w = 1.0f;                        \
-        Mat4MulInPlaceSetReorderVolatile(mm, &r);                     \
+        *(t4Matrix*)mm *= *(t4Matrix*)&r;                     \
     }
 
 struct sBucket_B370 {
@@ -641,8 +601,8 @@ static inline void Render_B370(cPS2BezierMan* self)
     float ax = cam.x * D_004A4440;
     ay = Frac_B370(ay * (1.0f / 6.2831855f)) * 6.2831855f;
     ax = Frac_B370(ax * (1.0f / 6.2831855f)) * 6.2831855f;
-    fSinCos(ay, &s1, &c1);
-    fSinCos(ax, &s2, &c2);
+    fSinCos(ay, s1, c1);
+    fSinCos(ax, s2, c2);
     sM4_B370 a;
     a.r[0].x = 1.0f; a.r[1].x = 0.0f; a.r[2].x = 0.0f; a.r[3].x = 0.0f;
     a.r[0].y = 0.0f; a.r[1].y = s1; a.r[2].y = -c1; a.r[3].y = 0.0f;
@@ -666,9 +626,9 @@ static inline void Render_B370(cPS2BezierMan* self)
     rx = Frac_B370(rx * (1.0f / 6.2831855f)) * 6.2831855f;
     rz = Frac_B370(rz * (1.0f / 6.2831855f)) * 6.2831855f;
     float s3, c3, s4, c4, s5, c5;
-    fSinCos(ry, &s3, &c3);
-    fSinCos(rx, &s4, &c4);
-    fSinCos(rz, &s5, &c5);
+    fSinCos(ry, s3, c3);
+    fSinCos(rx, s4, c4);
+    fSinCos(rz, s5, c5);
     Mat4CopySetReorderVolatile(&self->mSparkleMatrix, &t4mat_Identity_B370);
     {
         sM4_B370 r;
@@ -1499,7 +1459,7 @@ void cPS2BezierMan::addProjectorPasses(int kind, void* tbl, void* patch, int mas
             packetCursor[1] = 0;
             packetCursor[2] = 0x20000000;
             packetCursor[3] = (int64_t)0x6C048080 << 32;
-            Mat4CopyVolatile(packetCursor + 4, &(*(&projTex->mShdwProjMat)));
+            Mat4CopyVolatile(packetCursor + 4, &projTex->mShdwProjMat);
             packetCursor[12] = 0;
             packetCursor[13] = (int64_t)(programTable[extra + 6].addr | 0x14000000) << 32;
             packetCursor += 14;

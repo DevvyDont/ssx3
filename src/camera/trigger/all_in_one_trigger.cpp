@@ -29,24 +29,18 @@
 #include "bx/math3d.h"
 
 #ifdef SKIP_ASM
-struct sCTVec3G {
-    float x, y, z;
-    sCTVec3G() {}
-    sCTVec3G(float a, float b, float c) : x(a), y(b), z(c) {}
-};
-
-extern sCTVec3G t3vect_Zero_view __asm__("t3vect_Zero");
+extern t3Vector t3vect_Zero_view __asm__("t3vect_Zero");
 // PORT: raw vtable stores stand in for the real virtual classes: the base ctor stores the
 // cCTObject vtable first and the derived class's vtable last, where g++ 2.95 sets the
 // derived vptr (after the base ctor, before the derived class's members are constructed).
 struct sCTBoundObjG {
-    sCTVec3G center;    // 0x00
+    t3Vector center;    // 0x00
     int f0C;            // 0x0C
     int f10;            // 0x10
     int f14;            // 0x14
-    sCTVec3G size;      // 0x18
+    t3Vector size;      // 0x18
     void** vtable;      // 0x24
-    sCTBoundObjG(const sCTVec3G& s, void** vt)
+    sCTBoundObjG(const t3Vector& s, void** vt)
     {
         vtable = cCTObject_vtbl;
         center = t3vect_Zero_view;
@@ -60,22 +54,22 @@ struct sCTBoundObjG {
 
 struct sCTBoundEllG : sCTBoundObjG {
     int type;           // 0x28
-    sCTBoundEllG() : sCTBoundObjG(sCTVec3G(1.0f, 1.0f, 1.0f), cCTBoundObjEllipse_vtbl) { type = 0; }
+    sCTBoundEllG() : sCTBoundObjG(t3Vector(1.0f, 1.0f, 1.0f), cCTBoundObjEllipse_vtbl) { type = 0; }
 };
 
 struct sCTBoundBoxG : sCTBoundObjG {
     int type;           // 0x28
-    sCTBoundBoxG() : sCTBoundObjG(sCTVec3G(1.0f, 1.0f, 1.0f), cCTBoundObjBox_vtbl) { type = 1; }
+    sCTBoundBoxG() : sCTBoundObjG(t3Vector(1.0f, 1.0f, 1.0f), cCTBoundObjBox_vtbl) { type = 1; }
 };
 
 struct sCTVolEllG : sCTBoundObjG {
     int type;           // 0x28
-    sCTVolEllG() : sCTBoundObjG(sCTVec3G(1.0f, 1.0f, 1.0f), cCTVolumeEllipse_vtbl) { type = 0; }
+    sCTVolEllG() : sCTBoundObjG(t3Vector(1.0f, 1.0f, 1.0f), cCTVolumeEllipse_vtbl) { type = 0; }
 };
 
 struct sCTVolBoxG : sCTBoundObjG {
     int type;           // 0x28
-    sCTVolBoxG() : sCTBoundObjG(sCTVec3G(1.0f, 1.0f, 1.0f), cCTVolumeBox_vtbl) { type = 1; }
+    sCTVolBoxG() : sCTBoundObjG(t3Vector(1.0f, 1.0f, 1.0f), cCTVolumeBox_vtbl) { type = 1; }
 };
 #endif
 
@@ -456,7 +450,7 @@ INCLUDE_ASM("camera/trigger/all_in_one_trigger", cCTVolume_cCTVolume);
 
 // The abstract volume's constructor (cCTObject defaults, then its own vtable), like sCTVolEllG / sCTVolBoxG.
 struct sCTVolumeG : sCTBoundObjG {
-    sCTVolumeG() : sCTBoundObjG(sCTVec3G(1.0f, 1.0f, 1.0f), cCTVolume_vtbl) {}
+    sCTVolumeG() : sCTBoundObjG(t3Vector(1.0f, 1.0f, 1.0f), cCTVolume_vtbl) {}
 };
 
 /**
@@ -588,7 +582,7 @@ INCLUDE_ASM("camera/trigger/all_in_one_trigger", cCTBoundObjLine_cCTBoundObjLine
 #if RETAIL_VTABLES
 struct sCTBoundLineK : sCTBoundObjG {
     int type;
-    sCTVec3G pts[2];
+    t3Vector pts[2];
     sCTBoundLineK() __asm__("cCTBoundObjLine_cCTBoundObjLine");
 };
 
@@ -599,7 +593,7 @@ struct sCTBoundLineK : sCTBoundObjG {
  * (+0x28) 2 (On Tour eCTBoundObjLine) and both end points (+0x2C, +0x38) set to t3vect_Zero. get_camboundobj builds the
  * same object inline for "Camera Line BoundObj"; nothing calls this copy.
  */
-sCTBoundLineK::sCTBoundLineK() : sCTBoundObjG(sCTVec3G(1.0f, 1.0f, 1.0f), cCTBoundObjLine_vtbl)
+sCTBoundLineK::sCTBoundLineK() : sCTBoundObjG(t3Vector(1.0f, 1.0f, 1.0f), cCTBoundObjLine_vtbl)
 {
     type = 2;
     pts[0] = t3vect_Zero_view;

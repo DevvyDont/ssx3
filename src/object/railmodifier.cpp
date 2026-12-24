@@ -216,14 +216,14 @@ static inline tSplineRecord* splineRecord_B708(const unsigned int& id)
 static inline tBoundBox getBox_B708(const tInstanceRecord* m)
 {
     tBoundBox b;
-    (*(&b.MinPoint)).x = m->m_fvMin.m[0];
-    (*(&b.MinPoint)).y = m->m_fvMin.m[1];
-    (*(&b.MinPoint)).z = m->m_fvMin.m[2];
-    (*(&b.MinPoint)).w = 1.0f;
-    (*(&b.MaxPoint)).x = m->m_fvMax.m[0];
-    (*(&b.MaxPoint)).y = m->m_fvMax.m[1];
-    (*(&b.MaxPoint)).z = m->m_fvMax.m[2];
-    (*(&b.MaxPoint)).w = 1.0f;
+    (b.MinPoint).x = m->m_fvMin.m[0];
+    (b.MinPoint).y = m->m_fvMin.m[1];
+    (b.MinPoint).z = m->m_fvMin.m[2];
+    (b.MinPoint).w = 1.0f;
+    (b.MaxPoint).x = m->m_fvMax.m[0];
+    (b.MaxPoint).y = m->m_fvMax.m[1];
+    (b.MaxPoint).z = m->m_fvMax.m[2];
+    (b.MaxPoint).w = 1.0f;
     return b;
 }
 
@@ -260,22 +260,22 @@ extern "C" char* cRailModifier_cRailModifier(cRailModifier* self, tAddRailData* 
     if (modelObj->hasBoundBox() == 0) {
         tInstanceRecord* instModel = self->Instance;
         tBoundBox bounds;
-        (*(&bounds.MinPoint)).x = instModel->m_fvMin.m[0];
-        (*(&bounds.MinPoint)).y = instModel->m_fvMin.m[1];
-        (*(&bounds.MinPoint)).z = instModel->m_fvMin.m[2];
-        (*(&bounds.MinPoint)).w = 1.0f;
-        (*(&bounds.MaxPoint)).x = instModel->m_fvMax.m[0];
-        (*(&bounds.MaxPoint)).y = instModel->m_fvMax.m[1];
-        (*(&bounds.MaxPoint)).z = instModel->m_fvMax.m[2];
-        (*(&bounds.MaxPoint)).w = 1.0f;
+        (bounds.MinPoint).x = instModel->m_fvMin.m[0];
+        (bounds.MinPoint).y = instModel->m_fvMin.m[1];
+        (bounds.MinPoint).z = instModel->m_fvMin.m[2];
+        (bounds.MinPoint).w = 1.0f;
+        (bounds.MaxPoint).x = instModel->m_fvMax.m[0];
+        (bounds.MaxPoint).y = instModel->m_fvMax.m[1];
+        (bounds.MaxPoint).z = instModel->m_fvMax.m[2];
+        (bounds.MaxPoint).w = 1.0f;
         setBox_B708(((char*)self), bounds);
         t4Vector margin;
         margin.x = 100.0f;
         margin.y = 100.0f;
         margin.z = 100.0f;
         margin.w = 0.0f;
-        Vec4SubInPlaceNoClobber((*(&(((&self->BoundBox)))->MinPoint)), margin);
-        Vec4AddInPlaceNoClobber((*(&(((&self->BoundBox)))->MaxPoint)), margin);
+        (*(&(((&self->BoundBox)))->MinPoint)) -= margin;
+        (*(&(((&self->BoundBox)))->MaxPoint)) += margin;
     }
     self->buildXform();
     self->updateBoundBox();
@@ -284,14 +284,14 @@ extern "C" char* cRailModifier_cRailModifier(cRailModifier* self, tAddRailData* 
     tSplineSegmentRecord* seg = track->m_HeaderSeg;
     for (int i = 0; i < track->m_iNumSegments; i++) {
         tBoundBox bounds;
-        (*(&bounds.MinPoint)).x = seg->m_fvMin.m[0];
-        (*(&bounds.MinPoint)).y = seg->m_fvMin.m[1];
-        (*(&bounds.MinPoint)).z = seg->m_fvMin.m[2];
-        (*(&bounds.MinPoint)).w = 1.0f;
-        (*(&bounds.MaxPoint)).x = seg->m_fvMax.m[0];
-        (*(&bounds.MaxPoint)).y = seg->m_fvMax.m[1];
-        (*(&bounds.MaxPoint)).z = seg->m_fvMax.m[2];
-        (*(&bounds.MaxPoint)).w = 1.0f;
+        (bounds.MinPoint).x = seg->m_fvMin.m[0];
+        (bounds.MinPoint).y = seg->m_fvMin.m[1];
+        (bounds.MinPoint).z = seg->m_fvMin.m[2];
+        (bounds.MinPoint).w = 1.0f;
+        (bounds.MaxPoint).x = seg->m_fvMax.m[0];
+        (bounds.MaxPoint).y = seg->m_fvMax.m[1];
+        (bounds.MaxPoint).z = seg->m_fvMax.m[2];
+        (bounds.MaxPoint).w = 1.0f;
         remove_B708((char*)cObjectInterface_getNash(), seg, &bounds);
         seg = seg->m_NextSeg;
     }
@@ -325,8 +325,8 @@ cRailModifier::cRailModifier(tAddRailData* desc, tInstanceRecord* model)
         margin.y = 100.0f;
         margin.z = 100.0f;
         margin.w = 0.0f;
-        Vec4SubInPlaceNoClobber(BoundBox.MinPoint, margin);
-        Vec4AddInPlaceNoClobber(BoundBox.MaxPoint, margin);
+        BoundBox.MinPoint -= margin;
+        BoundBox.MaxPoint += margin;
     }
     buildXform();
     updateBoundBox();
@@ -746,14 +746,14 @@ void cRailModifier::updateBoundBox()
     if (ownerObj->hasBoundBox()) {
         ownerObj = Instance->m_pActiveNode;
         const tBoundBox* bounds = ownerObj->getBoundBox();
-        (*(&BoundBox)) = *bounds;
+        BoundBox = *bounds;
         t4Vector margin;
         margin.x = 100.0f;
         margin.y = 100.0f;
         margin.z = 100.0f;
         margin.w = 0.0f;
-        Vec4SubInPlaceSplitNoReorder((*(&(*(&BoundBox)).MinPoint)), margin);
-        Vec4AddInPlaceSplitNoReorder((*(&(*(&BoundBox)).MaxPoint)), margin);
+        (*(&BoundBox.MinPoint)) -= margin;
+        (*(&BoundBox.MaxPoint)) += margin;
     }
 }
 #endif
@@ -763,37 +763,6 @@ INCLUDE_ASM("object/railmodifier", cRailModifier_buildXform);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
-
-
-// PORT: PS2-only VU0 inline asm (vector * matrix, row-vector convention).
-static inline t4Vector vu0MtxMul_C0E8(const t4Matrix* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2         $vf8, %1\n"
-        "lqc2         $vf4, 0x0(%2)\n"
-        "lqc2         $vf5, 0x10(%2)\n"
-        "lqc2         $vf6, 0x20(%2)\n"
-        "lqc2         $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        : "=m"(r)
-        : "m"(v), "r"(m)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
-    r.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
-    r.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
-    r.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
 
 
 struct sLink_C0E8 {
@@ -856,7 +825,7 @@ void cRailModifier::buildXform()
         xform = selfMat;
         {
         t4Vector rr;
-        t4Vector origin = XForm.row[3];
+        t4Vector origin = XForm.getOffset();
         rr.x = origin.x * scl.x;
         rr.y = origin.y * scl.y;
         rr.z = origin.z * scl.z;
@@ -870,13 +839,13 @@ void cRailModifier::buildXform()
             t4Vector res;
             t4Vector r3b;
             t4Matrix* lm = links[i].mat;
-            res = lm->row[0];
+            res = lm->getXAxis();
             linkMat.row[0] = res;
-            res = lm->row[1];
+            res = lm->getYAxis();
             linkMat.row[1] = res;
-            res = lm->row[2];
+            res = lm->getZAxis();
             linkMat.row[2] = res;
-            r3b = lm->row[3];
+            r3b = lm->getOffset();
             res.x = r3b.x * scl.x;
             res.y = r3b.y * scl.y;
             res.z = r3b.z * scl.z;
@@ -909,9 +878,9 @@ void cRailModifier::buildXform()
     swapValue = XForm.row[1].z;
     XForm.row[1].z = XForm.row[2].y;
     XForm.row[2].y = swapValue;
-    t4Vector invTranslation = Vec4Scale(row_C0E8(&XForm, 3), -1.0f);
+    t4Vector invTranslation = row_C0E8(&XForm, 3) * -1.0f;
     invTranslation.w = 0.0f;
-    invTranslation = vu0MtxMul_C0E8(xform, invTranslation);
+    invTranslation = *xform * invTranslation;
     invTranslation.w = 1.0f;
     XForm.row[3] = invTranslation;
     cRailSpaceNode* n = (cRailSpaceNode*)cMemMan_alloc(0x10, "RailNode", 0x20000000, 0);
@@ -935,7 +904,7 @@ extern "C" void nash_Nash_movenode(void* world, int type, void* node, tBoundBox*
 void cRailModifier::update()
 {
     tBoundBox* box = (&BoundBox);
-    tBoundBox old = *(&BoundBox);
+    tBoundBox old = BoundBox;
     updateBoundBox();
     nash_Nash_movenode(cObjectInterface_getNash(), 2, Node, box, &old);
 }
@@ -1033,7 +1002,7 @@ struct sRmRef_C698 {
 
 
 // A direction (w = 0); stores w first, like sVec4W in ai/rider.cpp.
-struct sRmDir_C698 : t4Vector {
+struct sRmDir_C698 : t4vect {
     sRmDir_C698(const float& ax, const float& ay, const float& az)
     {
         w = 0.0f;
@@ -1044,7 +1013,7 @@ struct sRmDir_C698 : t4Vector {
 };
 
 // Power basis (u^3, u^2, u, w) of a cubic parameter u, built up from u.
-struct sRmPow_C698 : t4Vector {
+struct sRmPow_C698 : t4vect {
     sRmPow_C698(const float& param, const float& aw)
     {
         w = aw;
@@ -1136,48 +1105,18 @@ static inline void vu0CopyMat_C698(sRmMat44* d, const sRmMat44* s)
 #endif /* EE_INLINE_ASM */
 }
 
-// PORT: PS2-only VU0 inline asm (vector * matrix, row-vector convention).
-static inline t4Vector vu0MtxMul_C698(const sRmMat44* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2         $vf8, %1\n"
-        "lqc2         $vf4, 0x0(%2)\n"
-        "lqc2         $vf5, 0x10(%2)\n"
-        "lqc2         $vf6, 0x20(%2)\n"
-        "lqc2         $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        : "=m"(r)
-        : "m"(v), "r"(m)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
-    r.y = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
-    r.z = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
-    r.w = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 // Point on a cubic segment at parameter param.
 static inline t4Vector evalSeg_C698(const sRmMat44* c, float param)
 {
     sRmPow_C698 v(param, 1.0f);
-    return vu0MtxMul_C698(c, v);
+    return *(const t4Matrix*)c * v;
 }
 
 // Tangent of a cubic segment at parameter param.
 static inline t4Vector evalTan_C698(const sRmMat44* c, float param)
 {
     sRmDir_C698 v(param * (3.0f * param), 2.0f * param, 1.0f);
-    return vu0MtxMul_C698(c, v);
+    return *(const t4Matrix*)c * v;
 }
 
 static inline float clamp_C698(float x, float lo, float hi)
@@ -1244,15 +1183,15 @@ void cRailModifier::splineIntersect(t4Vector* box, t4Vector* box2, const t4Vecto
             vu0CopyMat_C698(&segMat, &product);
         }
         pos = evalSeg_C698(&segMat, tLo);
-        float best = Vec4Length(Vec4Sub(*point, pos));
+        float best = Vec4Length(*point - pos);
         int bestIdx = 0;
         int k;
         for (k = 1; k < 5; k++) {
             next = evalSeg_C698(&segMat, k * 0.25f);
-            dir = Vec4Sub(next, pos);
-            float proj = Vec4Dot(Vec4Sub(*point, pos), dir) / Vec4Dot(dir, dir);
-            dir = Vec4Add(pos, Vec4Scale(dir, clamp_C698(proj, 0.0f, 1.0f)));
-            float pointDist = Vec4Length(Vec4Sub(*point, dir));
+            dir = next - pos;
+            float proj = Vec4Dot(*point - pos, dir) / Vec4Dot(dir, dir);
+            dir = pos + clamp_C698(proj, 0.0f, 1.0f) * dir;
+            float pointDist = Vec4Length(*point - dir);
             if (pointDist < best) {
                 best = pointDist;
                 bestIdx = k;
@@ -1269,15 +1208,15 @@ void cRailModifier::splineIntersect(t4Vector* box, t4Vector* box2, const t4Vecto
         // evaluations; their lengths drop out).
         float fa, fb, fc, fd;
         pos = evalSeg_C698(&segMat, tLo);
-        fa = Vec4Length(Vec4Sub(pos, *point));
+        fa = Vec4Length(pos - *point);
         pos = evalSeg_C698(&segMat, tc);
-        fc = Vec4Length(Vec4Sub(pos, *point));
+        fc = Vec4Length(pos - *point);
         pos = evalSeg_C698(&segMat, td);
-        fd = Vec4Length(Vec4Sub(pos, *point));
+        fd = Vec4Length(pos - *point);
         float hitT = td;
         float dist = fd;
         pos = evalSeg_C698(&segMat, tHi);
-        fb = Vec4Length(Vec4Sub(pos, *point));
+        fb = Vec4Length(pos - *point);
         for (k = 0; k < 24; k++) {
             if (AbsF(tHi - tLo) <= 0.0005f) {
                 break;
@@ -1287,7 +1226,7 @@ void cRailModifier::splineIntersect(t4Vector* box, t4Vector* box2, const t4Vecto
                 tc = td;
                 td = tc * 0.618034f + tHi * 0.381966f;
                 pos = evalSeg_C698(&segMat, td);
-                float probeDist = Vec4Length(Vec4Sub(pos, *point));
+                float probeDist = Vec4Length(pos - *point);
                 fc = fd;
                 fd = probeDist;
                 hitT = td;
@@ -1297,7 +1236,7 @@ void cRailModifier::splineIntersect(t4Vector* box, t4Vector* box2, const t4Vecto
                 td = tc;
                 tc = td * 0.618034f + tLo * 0.381966f;
                 pos = evalSeg_C698(&segMat, tc);
-                float probeDist = Vec4Length(Vec4Sub(pos, *point));
+                float probeDist = Vec4Length(pos - *point);
                 fd = fc;
                 fc = probeDist;
                 hitT = tc;

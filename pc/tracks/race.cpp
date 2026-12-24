@@ -470,11 +470,6 @@ unsigned int Le32(const unsigned char* p)
     return (unsigned int)p[0] | (unsigned int)p[1] << 8 | (unsigned int)p[2] << 16 | (unsigned int)p[3] << 24;
 }
 
-float AbsF(float x)
-{
-    return x < 0.0f ? -x : x;
-}
-
 float LeF(const unsigned char* p)
 {
     unsigned int u = Le32(p);
@@ -1139,7 +1134,8 @@ void StartGroup(cGame* game, unsigned int group, int t, int who, const cRider* r
         if (!rec || !sRaceWScriptMan)
             return;
         int id = (int)g.script;
-        tCollideInfo contact = {};
+        tCollideInfo contact;
+        memset((void*)&contact, 0, sizeof(contact));
         tCollideInfo* savedContact = sRaceWScriptMan->CollideInfo;
         if (r) {
             const t4Vector& v = r->mVelocity;
@@ -1155,7 +1151,8 @@ void StartGroup(cGame* game, unsigned int group, int t, int who, const cRider* r
             contact.Vel = sp;
             sRaceWScriptMan->CollideInfo = &contact;
         }
-        tIntersectInfo hit = {};
+        tIntersectInfo hit;
+        memset((void*)&hit, 0, sizeof(hit));
         tIntersectInfo* savedHit = sRaceWScriptMan->IntersectInfo;
         const tCollideRecord* cr = rec->m_pCollideRecord;
         tSphTreeList* trees = cr && cr->Method == CR_SphereTree && game->World ?
@@ -1938,7 +1935,7 @@ void Unwipe(cRider* r)
     r->setMotionState(MS_Air);
     r->setControlState(CS_NaturalAir);
     r->mMetrix->evTakeoff(false, false);
-    t4Vector none = {0.0f, 0.0f, 0.0f, 0.0f};
+    t4Vector none(0.0f, 0.0f, 0.0f, 0.0f);
     r->applyBoost(none);
     if (!PcRollbackResimulating()) {
         sRace.unwipes++;
@@ -1975,7 +1972,7 @@ int LapBoost(cRider* r, const Force& f, LapRider& st)
     if (!st.lifting)
         st.exit = (unsigned char)(r->mPosition.z - f.extra[0] <= kLapLowExit ? 0
                                   : (-dx * f.extra[3] - dy * f.extra[4] < 0.0f ? 1 : 2));
-    t4Vector imp = {0.0f, 0.0f, 0.0f, 0.0f};
+    t4Vector imp(0.0f, 0.0f, 0.0f, 0.0f);
     float vx = r->mVelocity.x, vy = r->mVelocity.y;
     if (r->getMotionState() == MS_Wipeout) {
         vx *= kLapWipeoutDamp;
@@ -2095,7 +2092,7 @@ void Forces(cRider* r, LapRider& st, int tick)
                 // next step put it back below.
                 r->mPosition.z = f.zTarget;
                 r->mMatrix.row[3].z = f.zTarget;
-                t4Vector none = {0.0f, 0.0f, 0.0f, 0.0f};
+                t4Vector none(0.0f, 0.0f, 0.0f, 0.0f);
                 r->applyBoost(none);
                 WipeoutBody(r);
                 if (!PcRollbackResimulating()) {
@@ -2126,7 +2123,7 @@ void Forces(cRider* r, LapRider& st, int tick)
         // the change goes through cRider::applyBoost (the game's own impulse: it relaunches the air predictor of a
         // rider in the air, whose motion a plain velocity write would not change)
         t4Vector v = r->mVelocity;
-        t4Vector imp = {0.0f, 0.0f, 0.0f, 0.0f};
+        t4Vector imp(0.0f, 0.0f, 0.0f, 0.0f);
         const float* dir = f.dir;
         float target = f.target;
         if (f.flags & kForceTubeEnd) {              // TubeEndBoost (0x1418a8): the exit LapBoost picked

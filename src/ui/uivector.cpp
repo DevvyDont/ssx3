@@ -608,7 +608,7 @@ void cUIVector::setColour(const tARGB& colour)
 {
     tARGB scaled = colour;
     unsigned int i;
-    *(&mColour) = colour;
+    mColour = colour;
     if (mpVertexColour == 0) {
         return;
     }

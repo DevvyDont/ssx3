@@ -816,11 +816,6 @@ void cMenu::postRender()
 //100%
 INCLUDE_ASM("util/menu", drawTexturedScreenQuad);
 #ifdef SKIP_ASM
-// A t4Vector with EA's constructors (ours has none): a corner position (x, y, 0, 1).
-struct t4VectorXYZW : t4Vector {
-    t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
 /**
  * Draws one textured screen quad: rect @p screenRect with texture window @p texRect, as a 4-vertex strip.
  *
@@ -834,16 +829,16 @@ struct t4VectorXYZW : t4Vector {
  */
 extern "C" void drawTexturedScreenQuad(tBxVertex* quadVerts, float* screenRect, float* texRect)
 {
-    quadVerts[0].p = t4VectorXYZW(screenRect[0], screenRect[1], 0.0f, 1.0f);
+    quadVerts[0].p = t4Vector(screenRect[0], screenRect[1], 0.0f, 1.0f);
     quadVerts[0].u = texRect[0];
     quadVerts[0].v = texRect[1];
-    quadVerts[1].p = t4VectorXYZW(screenRect[0] + screenRect[2], screenRect[1], 0.0f, 1.0f);
+    quadVerts[1].p = t4Vector(screenRect[0] + screenRect[2], screenRect[1], 0.0f, 1.0f);
     quadVerts[1].u = texRect[0] + texRect[2];
     quadVerts[1].v = texRect[1];
-    quadVerts[2].p = t4VectorXYZW(screenRect[0], screenRect[1] + screenRect[3], 0.0f, 1.0f);
+    quadVerts[2].p = t4Vector(screenRect[0], screenRect[1] + screenRect[3], 0.0f, 1.0f);
     quadVerts[2].u = texRect[0];
     quadVerts[2].v = texRect[1] + texRect[3];
-    quadVerts[3].p = t4VectorXYZW(screenRect[0] + screenRect[2], screenRect[1] + screenRect[3], 0.0f, 1.0f);
+    quadVerts[3].p = t4Vector(screenRect[0] + screenRect[2], screenRect[1] + screenRect[3], 0.0f, 1.0f);
     quadVerts[3].u = texRect[0] + texRect[2];
     quadVerts[3].v = texRect[1] + texRect[3];
     GrMan->RenderTriStrip(4, quadVerts, 0);
@@ -4197,7 +4192,7 @@ void cRGBTitleMenuItem::render(tRect* rect)
     verts[0].v = zeroF;
     verts[0].u = zeroF;
     verts[0].one = one;
-    verts[0].p = t4VectorXYZW(rc.X, rc.Y, zeroF, one);
+    verts[0].p = t4Vector(rc.X, rc.Y, zeroF, one);
     verts[1].r = (int)(colour->R * 128.0f);
     verts[1].g = (int)(colour->G * 128.0f);
     verts[1].b = (int)(colour->B * 128.0f);
@@ -4205,7 +4200,7 @@ void cRGBTitleMenuItem::render(tRect* rect)
     verts[1].v = zeroF;
     verts[1].u = zeroF;
     verts[1].one = one;
-    verts[1].p = t4VectorXYZW(rc.X, y2, zeroF, one);
+    verts[1].p = t4Vector(rc.X, y2, zeroF, one);
     verts[2].r = (int)(colour->R * 128.0f);
     verts[2].g = (int)(colour->G * 128.0f);
     verts[2].b = (int)(colour->B * 128.0f);
@@ -4213,7 +4208,7 @@ void cRGBTitleMenuItem::render(tRect* rect)
     verts[2].v = zeroF;
     verts[2].u = zeroF;
     verts[2].one = one;
-    verts[2].p = t4VectorXYZW(x2, rc.Y, zeroF, one);
+    verts[2].p = t4Vector(x2, rc.Y, zeroF, one);
     verts[3].r = (int)(colour->R * 128.0f);
     verts[3].g = (int)(colour->G * 128.0f);
     verts[3].b = (int)(colour->B * 128.0f);
@@ -4221,7 +4216,7 @@ void cRGBTitleMenuItem::render(tRect* rect)
     verts[3].v = zeroF;
     verts[3].u = zeroF;
     verts[3].one = one;
-    verts[3].p = t4VectorXYZW(x2, y2, zeroF, one);
+    verts[3].p = t4Vector(x2, y2, zeroF, one);
     if (colour->A != 1.0f) {
         GrMan->m_pCurrentDrawState->m_bitGroups[1] =
             ((int)GrMan->m_pCurrentDrawState->m_bitGroups[1] & ~0x7C) | (5 << 2);
@@ -4399,12 +4394,6 @@ static inline void setItemValue(cFloatMenuItem* item, float value)
     *item->Value = value;
 }
 
-// A t3Vector with EA's constructors (ours has none).
-struct t3VectorXYZ : t3Vector {
-    t3VectorXYZ() {}
-    t3VectorXYZ(float ax, float ay, float az) { x = ax; y = ay; z = az; }
-};
-
 static inline void normalize(t3Vector& out, const t3Vector& v)
 {
     float d = v.x * v.x + v.y * v.y + v.z * v.z;
@@ -4434,8 +4423,8 @@ int cVectorMenuItem::input()
 {
     int ret = cExpandMenuItem::input();
     if (Normalize != 0) {
-        t3VectorXYZ n;
-        t3VectorXYZ vec(X.ValueScale * itemValue(&X) + X.ValueOffset,
+        t3Vector n;
+        t3Vector vec(X.ValueScale * itemValue(&X) + X.ValueOffset,
                         Y.ValueScale * itemValue(&Y) + Y.ValueOffset,
                         Z.ValueScale * itemValue(&Z) + Z.ValueOffset);
         normalize(n, vec);
@@ -4678,10 +4667,10 @@ struct sColor {
 
 
 // 16-byte vector for the menu's vertices (built with the constructor or with Set).
-struct sVec4 {
+struct sMenuVec4 {
     float x, y, z, w;
-    sVec4() {}
-    sVec4(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
+    sMenuVec4() {}
+    sMenuVec4(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
     void Set(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
 } __attribute__((aligned(16)));
 
@@ -4812,17 +4801,17 @@ void cGraphMenuItem::render(tRect* rect)
             quadVerts[i].g = (int)(kBoxSelectedColor.G * 128.0f);
             quadVerts[i].b = (int)(kBoxSelectedColor.B * 128.0f);
         }
-        sVec4 vertexPos;
+        sMenuVec4 vertexPos;
         vertexPos.x = gr.x;
         vertexPos.y = oy;
         vertexPos.z = 0.0f;
         vertexPos.w = 1.0f;
-        *(sVec4*)quadVerts[0].pos = vertexPos;
+        *(sMenuVec4*)quadVerts[0].pos = vertexPos;
         vertexPos.x = gr.x + gr.w;
         vertexPos.y = oy;
         vertexPos.z = 0.0f;
         vertexPos.w = 1.0f;
-        *(sVec4*)quadVerts[1].pos = vertexPos;
+        *(sMenuVec4*)quadVerts[1].pos = vertexPos;
         cGraphicsMan_TheGraphicsMan->RenderLineStrip(2, (const tBxVertex*)quadVerts, 0);
     }
     SetDepth_D0EF8(GrMan->m_pCurrentDrawState, old, 2);
@@ -4837,17 +4826,17 @@ void cGraphMenuItem::render(tRect* rect)
         float y0 = GraphY_D0EF8(((sGraphPt_D0EF8*)Points)[i - 1], sy, oy);
         float x1 = GraphX_D0EF8(((sGraphPt_D0EF8*)Points)[i], sx, ox);
         float y1 = GraphY_D0EF8(((sGraphPt_D0EF8*)Points)[i], sy, oy);
-        sVec4 vertexPos;
+        sMenuVec4 vertexPos;
         vertexPos.x = x0;
         vertexPos.y = y0;
         vertexPos.z = 0.0f;
         vertexPos.w = 1.0f;
-        *(sVec4*)quadVerts[0].pos = vertexPos;
+        *(sMenuVec4*)quadVerts[0].pos = vertexPos;
         vertexPos.x = x1;
         vertexPos.y = y1;
         vertexPos.z = 0.0f;
         vertexPos.w = 1.0f;
-        *(sVec4*)quadVerts[1].pos = vertexPos;
+        *(sMenuVec4*)quadVerts[1].pos = vertexPos;
         cGraphicsMan_TheGraphicsMan->RenderLineStrip(2, (const tBxVertex*)quadVerts, 0);
     }
     if (IsEditMode) {

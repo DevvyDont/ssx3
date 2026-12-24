@@ -592,7 +592,7 @@ public:
     virtual void AddProjectiveTexture(const t4Vector& pos, const t4Matrix& clipMat, const t4Matrix& projMat,
                                       float intensity, int i)
         __asm__("cPS2GraphicsMan_AddProjectiveTexture");
-    virtual int ClipBoundBox(const t4Vector& minp, const t4Vector& maxp, const t4Matrix& mat)
+    virtual int ClipBoundBox(const t4vect& minp, const t4vect& maxp, const t4Matrix& mat)
         __asm__("cPS2GraphicsMan_ClipBoundBox");
     t4Vector projectToScreen(t4Vector* point) __asm__("cPS2GraphicsMan_projectToScreen");
     t4Vector transformByNetMatrix(t4Vector* point) __asm__("cPS2GraphicsMan_transformByNetMatrix");

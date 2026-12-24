@@ -21,20 +21,6 @@ struct sV3_0550 {
     float x, y, z;
     sV3_0550(const float& ax, const float& ay, const float& az) : x(ax), y(ay), z(az) {}
 };
-struct sV4_0550 {
-    float x, y, z, w;
-    sV4_0550(const float& ax, const float& ay, const float& az, const float& aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
-struct sQ_0550 {
-    float x, y, z, w;
-    sQ_0550(const float& ax, const float& ay, const float& az, const float& aw)
-    {
-        w = aw;
-        x = ax;
-        y = ay;
-        z = az;
-    }
-} __attribute__((aligned(16)));
 struct sM33_0550 {
     float m[3][3];
     sM33_0550()
@@ -54,18 +40,12 @@ struct sM44_0550 {
         m[0][3] = 0.0f; m[1][3] = 0.0f; m[2][3] = 0.0f; m[3][3] = d;
     }
 };
-struct sXf_0550 {
-    sV4_0550 a;
-    sQ_0550 b;
-    sXf_0550(const sV4_0550& aa, const sQ_0550& ab) : a(aa), b(ab) {}
-};
 
 extern char BXrandom_view[] __asm__("BXrandom");
 extern char AIrandom_view[] __asm__("AIrandom");
 extern char t2vect_Zero[], t2vect_XAxis[], t2vect_YAxis[];
 extern char t3vect_Zero[], t3vect_XAxis[], t3vect_YAxis[], t3vect_ZAxis[];
-extern char t4vect_Zero[], t4vect_Origin[], t4vect_XAxis[], t4vect_YAxis[], t4vect_ZAxis[];
-extern char t3mat_Identity[], t4mat_Identity[], t4mat_Zero[], tquat_Identity[], tPose_Identity[], TheDynamicMemMan[];
+extern char t3mat_Identity[], t4mat_Identity[], t4mat_Zero[], TheDynamicMemMan[];
 
 /**
  * Static initialisation and destruction of the bx library's globals.
@@ -101,16 +81,16 @@ extern "C" void __sti__all_in_one_bx_cpp(int init, int prio)
             new (t3vect_XAxis) sV3_0550(1.0f, 0.0f, 0.0f);
             new (t3vect_YAxis) sV3_0550(0.0f, 1.0f, 0.0f);
             new (t3vect_ZAxis) sV3_0550(0.0f, 0.0f, 1.0f);
-            new (t4vect_Zero) sV4_0550(0.0f, 0.0f, 0.0f, 0.0f);
-            new (t4vect_Origin) sV4_0550(0.0f, 0.0f, 0.0f, 1.0f);
-            new (t4vect_XAxis) sV4_0550(1.0f, 0.0f, 0.0f, 0.0f);
-            new (t4vect_YAxis) sV4_0550(0.0f, 1.0f, 0.0f, 0.0f);
-            new (t4vect_ZAxis) sV4_0550(0.0f, 0.0f, 1.0f, 0.0f);
+            new (&t4vect_Zero) t4Vector(0.0f, 0.0f, 0.0f, 0.0f);
+            new (&t4vect_Origin) t4Vector(0.0f, 0.0f, 0.0f, 1.0f);
+            new (&t4vect_XAxis) t4Vector(1.0f, 0.0f, 0.0f, 0.0f);
+            new (&t4vect_YAxis) t4Vector(0.0f, 1.0f, 0.0f, 0.0f);
+            new (&t4vect_ZAxis) t4Vector(0.0f, 0.0f, 1.0f, 0.0f);
             new (t3mat_Identity) sM33_0550();
             new (t4mat_Identity) sM44_0550(1.0f);
             new (t4mat_Zero) sM44_0550(0.0f);
-            new (tquat_Identity) sQ_0550(0.0f, 0.0f, 0.0f, 1.0f);
-            new (tPose_Identity) sXf_0550(*(sV4_0550*)t4vect_Origin, *(sQ_0550*)tquat_Identity);
+            new (&tquat_Identity) tQuaternion(1.0f, 0.0f, 0.0f, 0.0f);
+            new (&tPose::Identity) tPose(t4vect_Origin, tquat_Identity);
             new (TheDynamicMemMan) cDynamicMemMan;
         } else {
             ((cDynamicMemMan*)TheDynamicMemMan)->~cDynamicMemMan();

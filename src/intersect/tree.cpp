@@ -29,11 +29,6 @@ extern "C" bool gIsBoxSphereInt(const void* a, const void* b, const void* center
 //100%
 INCLUDE_ASM("intersect/tree", __10SphereTree);
 #ifdef SKIP_ASM
-// t4Vector with On Tour's empty default constructor (ours has none): constructing axis[8] leaves only the dead loop
-// setup (li 7, li -1), which only a non-POD element type produces.
-struct tConstructedVector : t4Vector {
-    tConstructedVector() {}
-};
 extern "C" void SphereTree_init(SphereTree* self);
 
 /**
@@ -41,7 +36,6 @@ extern "C" void SphereTree_init(SphereTree* self);
  */
 SphereTree::SphereTree()
 {
-    new (axis) tConstructedVector[8];
     treeInfo = 0;
     init();
 }
@@ -191,51 +185,6 @@ void SphereTree::MoveOffset(t4Vector* offset)
 //100%
 INCLUDE_ASM("intersect/tree", SphereTree_TransformAbs);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4x4 matrix * vector).
-static inline t4Vector mtxMulVec_C648(t4Vector* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2         $vf8, %1\n"
-        "lqc2         $vf4, 0x0(%2)\n"
-        "lqc2         $vf5, 0x10(%2)\n"
-        "lqc2         $vf6, 0x20(%2)\n"
-        "lqc2         $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        ".set pop\n"
-        : "=m"(r)
-        : "m"(v), "r"(m)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = m->x * v.x + m[1].x * v.y + m[2].x * v.z + m[3].x * v.w;
-    r.y = m->y * v.x + m[1].y * v.y + m[2].y * v.z + m[3].y * v.w;
-    r.z = m->z * v.x + m[1].z * v.y + m[2].z * v.z + m[3].z * v.w;
-    r.w = m->w * v.x + m[1].w * v.y + m[2].w * v.z + m[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// t3Vector with On Tour's (x, y, z) constructor.
-struct tVector3Init : t3Vector {
-    tVector3Init(float a, float b, float c) { x = a; y = b; z = c; }
-};
-
-// t4Vector with On Tour's t4Vector(const t3vect& a, float iw) constructor.
-struct tVector4FromVector3 : t4Vector {
-    tVector4FromVector3(const t3Vector& v, const float& ww) { x = v.x; y = v.y; z = v.z; w = ww; }
-};
-
-
 /**
  * Places the sphere tree with an absolute transform and scale.
  *
@@ -250,12 +199,12 @@ void SphereTree::TransformAbs(t4Vector* transMat, float scale)
     t4Vector* pos = axis;
     t4Vector* neg = &axis[7];
     for (int i = 0; i < 4; i++) {
-        pos[i] = mtxMulVec_C648(transMat, Vec4ScaleNoClobber(gSphTreeAlignAxis[i], scale));
-        neg[-i] = Vec4ScaleNoClobber(pos[i], -1.0f);
+        pos[i] = Mat4MulVec((const t4Matrix*)transMat, gSphTreeAlignAxis[i] * scale);
+        neg[-i] = pos[i] * -1.0f;
     }
     tSphTreeInfo* info = treeInfo;
-    transCenter = mtxMulVec_C648(transMat, tVector4FromVector3(tVector3Init(info->rootCenter[0] * scale,
-        info->rootCenter[1] * scale, info->rootCenter[2] * scale), 1.0f));
+    transCenter = Mat4MulVec((const t4Matrix*)transMat, t4Vector(t3Vector(info->rootCenter[0] * scale,
+            info->rootCenter[1] * scale, info->rootCenter[2] * scale), 1.0f));
     this->scale = scale;
 }
 #endif
@@ -270,11 +219,11 @@ INCLUDE_ASM("intersect/tree", SphereTree_TransformRel);
  * @param mat  the transform (On Tour const t4Matrix& transMat)
  * @param scale  uniform scale (On Tour s)
  */
-void SphereTree::TransformRel(t4Vector* mat, float scale)
+void SphereTree::TransformRel(const t4Matrix& mat, float scale)
 {
     for (int i = 0; i < 4; i++) {
-        axis[i] = Vec4Scale(mtxMulVec_9B90(mat, &axis[i]), scale);
-        axis[7 - i] = Vec4Scale(axis[i], -1.0f);
+        axis[i] = mtxMulVec_9B90(mat, &axis[i]) * scale;
+        axis[7 - i] = axis[i] * -1.0f;
     }
     t4Vector scaledCenter;
     t4Vector transformedCenter = mtxMulVec_9B90(mat, (t4Vector*)&transCenter);
@@ -350,21 +299,13 @@ int SphereTree::IsBoxCollision(const t3Vector& boxMin, const t3Vector& boxMax, t
 //100%
 INCLUDE_ASM("intersect/tree", SphereTree_IsPlaneCollision);
 #ifdef SKIP_ASM
-// Non-POD 16-byte vector: passed by reference to a caller-made copy.
-struct sVecArg_C9B8 {
-    float x, y, z, w;
-    sVecArg_C9B8() {}
-    sVecArg_C9B8(const sVecArg_C9B8& o) { *(cQuad128*)this = *(const cQuad128*)&o; }
-} __attribute__((aligned(16)));
-
-static inline sVecArg_C9B8 zeroW_C9B8(const sVecArg_C9B8& in)
+static inline t4Vector zeroW_C9B8(const t4Vector& in)
 {
-    sVecArg_C9B8 r = in;
+    t4Vector r = in;
     r.w = 0;
     return r;
 }
 
-extern "C" void SphereTree_populateSortAxis_v(void* self, sVecArg_C9B8 v) __asm__("SphereTree_populateSortAxis");
 extern "C" void SphereTree_checkPlaneCollision(SphereTree* self, void* a1, t4Vector* pos, int a3, int a4, t4Vector* a5, t4Vector* a6);
 
 /**
@@ -378,14 +319,14 @@ extern "C" void SphereTree_checkPlaneCollision(SphereTree* self, void* a1, t4Vec
  * @param outContact  out: the contact point (On Tour loc)
  * @return true when some leaf sphere crosses the plane (best depth below 0), else false
  */
-extern "C" bool SphereTree_IsPlaneCollision(SphereTree* self, sVecArg_C9B8* plane, t4Vector* outPush,
+extern "C" bool SphereTree_IsPlaneCollision(SphereTree* self, t4Vector* plane, t4Vector* outPush,
         t4Vector* outContact)
 {
     tSphTreeInfo* tree = self->treeInfo;
     if (tree->isCompressed != 0) {
         self->treeInfo->bitTree = SphereTree_AllocBuf(tree);
     }
-    SphereTree_populateSortAxis_v(self, zeroW_C9B8(*plane));
+    self->populateSortAxis(zeroW_C9B8(*plane));
     self->worstCase = 0.0f;
     self->checkPlaneCollision(plane, (t4Vector*)&self->transCenter, 0, 0, outPush, outContact);
     if (self->worstCase < 0.0f) {
@@ -512,7 +453,7 @@ bool SphereTree::isTreeCollision(SphereTree* other, const t4Vector& posp, int de
             float off = ((sSphereTreeInfo_CBF8*)self->treeInfo)->levels[depth + 1].offset;
             for (int i = 0; i < 8; i++) {
                 if ((mask >> i) & 1) {
-                    childPos = Vec4Add(posp, Vec4Scale(self->axis[i], off));
+                    childPos = posp + self->axis[i] * off;
                     if (other->isSphereCollision((t4Vector*)(&childPos),
                             ((sSphereTreeInfo_CBF8*)self->treeInfo)->levels[depth].radius * self->scale,
                             (t4Vector*)(&other->transCenter), 0, 0, &outPush, &outContact) &&
@@ -572,7 +513,7 @@ bool SphereTree::isSphereCollision(t4Vector* spherePos, float sphereRadius, t4Ve
 {
     SphereTree* self = this;
     float sum = sphereRadius + ((sSphereTreeInfo_CDB0*)self->treeInfo)->levels[depth].radius * self->scale;
-    t4Vector delta = Vec4Sub(*(t4Vector*)spherePos, *(t4Vector*)pos);
+    t4Vector delta = *(t4Vector*)spherePos - *(t4Vector*)pos;
     float dd = Vec4Dot(delta, delta);
     if (!(dd < sum * sum))
         return false;
@@ -582,7 +523,7 @@ bool SphereTree::isSphereCollision(t4Vector* spherePos, float sphereRadius, t4Ve
         distance = ((sSphereTreeInfo_CDB0*)self->treeInfo)->levels[depth + 1].offset;
         for (int i = 0; i < 8; i++) {
             if ((mask >> i) & 1) {
-                t4Vector childPos = Vec4Add(*(t4Vector*)pos, Vec4Scale(self->axis[i], distance));
+                t4Vector childPos = *(t4Vector*)pos + self->axis[i] * distance;
                 if (self->isSphereCollision(spherePos, sphereRadius, (t4Vector*)(&childPos), depth + 1,
                         (i + 1) * ((sSphereTreeInfo_CDB0*)self->treeInfo)->levels[depth].stride + base, outA, outB))
                     return true;
@@ -592,8 +533,8 @@ bool SphereTree::isSphereCollision(t4Vector* spherePos, float sphereRadius, t4Ve
     }
     t4Vector n = Vec4Normalize(delta);
     distance = sum - SqrtF(dd);
-    *(t4Vector*)outA = Vec4Scale(n, distance);
-    *(t4Vector*)outB = Vec4Sub(*(t4Vector*)spherePos, Vec4Scale(n, sphereRadius - distance));
+    *(t4Vector*)outA = n * distance;
+    *(t4Vector*)outB = *(t4Vector*)spherePos - n * (sphereRadius - distance);
     return true;
 }
 #endif
@@ -633,7 +574,7 @@ bool SphereTree::isBoxCollision(const t3Vector& boxMin, const t3Vector& boxMax, 
         float off = (self->treeInfo->levels)[depth + 1].cenOffset;
         for (int i = 0; i < 8; i++) {
             if ((mask >> i) & 1) {
-                t4Vector childPos = Vec4Add(pos, Vec4Scale(self->axis[i], off));
+                t4Vector childPos = pos + self->axis[i] * off;
                 if (self->isBoxCollision(boxMin, boxMax, childPos, depth + 1,
                         (i + 1) * (self->treeInfo->levels)[depth].indexOffset + base, outPos, outNormal)) {
                     return true;
@@ -643,7 +584,7 @@ bool SphereTree::isBoxCollision(const t3Vector& boxMin, const t3Vector& boxMax, 
         return false;
     }
     outNormal = normal;
-    outPos = Vec4Scale(dir, dist);
+    outPos = dir * dist;
     return true;
 }
 #endif
@@ -688,7 +629,7 @@ void SphereTree::checkPlaneCollision(void* plane, t4Vector* pos, int depth, int 
         for (int i = 0; i < 8; i++) {
             int k = self->sortAxis[i];
             if ((mask >> k) & 1) {
-                t4Vector childPos = Vec4Add(*(t4Vector*)pos, Vec4Scale(self->axis[k], distance));
+                t4Vector childPos = *(t4Vector*)pos + self->axis[k] * distance;
                 self->checkPlaneCollision(plane, (t4Vector*)(&childPos), depth + 1,
                         (k + 1) * (self->treeInfo->levels)[depth].indexOffset + base, outA, outB);
             }
@@ -698,8 +639,8 @@ void SphereTree::checkPlaneCollision(void* plane, t4Vector* pos, int depth, int 
     distance = planeDist - nodeRadius;
     if (distance < self->worstCase) {
         t4Vector n = ZeroW_D208(*(t4Vector*)plane);
-        *(t4Vector*)outA = Vec4Scale(n, distance);
-        *(t4Vector*)outB = Vec4Sub(*(t4Vector*)pos, Vec4Scale(n, planeDist));
+        *(t4Vector*)outA = n * distance;
+        *(t4Vector*)outB = *(t4Vector*)pos - n * planeDist;
         self->worstCase = distance;
     }
 }
@@ -786,7 +727,7 @@ extern "C" void SphereTree_checkTriCollision(void* selfp, t4Vector* point1, t4Ve
                                              t4Vector* outB)
 {
     SphereTree* self = (SphereTree*)selfp;
-    float planeDist = Vec4Dot(*uNorm, Vec4Sub(*pos, *point1));
+    float planeDist = Vec4Dot(*uNorm, *pos - *point1);
     float levelRadius = self->treeInfo->levels[depth].radius * self->scale;
     if (depth == 0 && planeDist < 0.0f) {
         return;
@@ -799,7 +740,7 @@ extern "C" void SphereTree_checkTriCollision(void* selfp, t4Vector* point1, t4Ve
     if (!(depth < self->treeInfo->depth && depth < 3 && mask != 0)) {
         leaf = 1;
     }
-    t4Vector planePoint = Vec4Sub(*pos, Vec4Scale(*uNorm, planeDist));
+    t4Vector planePoint = *pos - *uNorm * planeDist;
     if (SphereTree_isSphereInsideTri_r(self, point1, point2, point3, &planePoint, levelRadius) == 0) {
         if (leaf) {
             return;
@@ -807,19 +748,19 @@ extern "C" void SphereTree_checkTriCollision(void* selfp, t4Vector* point1, t4Ve
         if (levelRadius < 20.0f) {
             return;
         }
-        t4Vector fromCorner1 = Vec4Sub(*pos, *point1);
+        t4Vector fromCorner1 = *pos - *point1;
         float rr = levelRadius * levelRadius;
         float ee = Vec4Dot(fromCorner1, fromCorner1);
         if (rr < ee) {
-            t4Vector edge12 = Vec4Sub(*point2, *point1);
+            t4Vector edge12 = *point2 - *point1;
             bool miss = !SegHit_D470(fromCorner1, edge12, ee, rr);
             if (miss) {
-                t4Vector edge13 = Vec4Sub(*point3, *point1);
+                t4Vector edge13 = *point3 - *point1;
                 miss = !SegHit_D470(fromCorner1, edge13, ee, rr);
                 if (miss) {
-                    t4Vector fromCorner2 = Vec4Sub(*pos, *point2);
+                    t4Vector fromCorner2 = *pos - *point2;
                     float ee3 = Vec4Dot(fromCorner2, fromCorner2);
-                    t4Vector edge23 = Vec4Sub(*point3, *point2);
+                    t4Vector edge23 = *point3 - *point2;
                     miss = !SegHit_D470(fromCorner2, edge23, ee3, rr);
                     if (miss) {
                         return;
@@ -833,7 +774,7 @@ extern "C" void SphereTree_checkTriCollision(void* selfp, t4Vector* point1, t4Ve
         for (int i = 0; i < 8; i++) {
             int k = self->sortAxis[i];
             if ((mask >> k) & 1) {
-                t4Vector childPos = Vec4Add(*pos, Vec4Scale(self->axis[k], offset));
+                t4Vector childPos = *pos + self->axis[k] * offset;
                 SphereTree_checkTriCollision(self, point1, point2, point3, uNorm, &childPos, depth + 1,
                     (k + 1) * self->treeInfo->levels[depth].indexOffset + base, outA, outB);
             }
@@ -842,7 +783,7 @@ extern "C" void SphereTree_checkTriCollision(void* selfp, t4Vector* point1, t4Ve
     }
     float offset = planeDist - levelRadius;
     if (offset < self->worstCase) {
-        t4Vector n = Vec4Scale(*uNorm, -offset);
+        t4Vector n = *uNorm * -offset;
         *outA = n;
         *outB = planePoint;
         self->worstCase = offset;
@@ -912,7 +853,7 @@ void SphereTree::populateSortAxis(const t4Vector& vdir)
     SphereTree* self = this;
     t4Vector* dir = (t4Vector*)&vdir;
     int keys[8];
-    t4Vector scaledDir = Vec4ScaleNoClobber(*dir, -1000.0f);
+    t4Vector scaledDir = *dir * -1000.0f;
     int i;
     for (i = 0; i < 4; i++) {
         int n = (int)Vec4Dot(self->axis[i], scaledDir);

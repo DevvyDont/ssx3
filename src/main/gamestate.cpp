@@ -654,7 +654,7 @@ void cGFEventStartState::loseFocus()
 {
     ScriptEngine->ResetNISList(1);
     cBE::getBE()->getInterface(0);
-    cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
+    cBERaceDB* beRaceDB = &cBENewRaceInterface_newRace;
     int mode = beRaceDB->cGameMode;
     if (mode == 0) {
         cGameState::mpGame->AI->initAIRiders();
@@ -678,7 +678,7 @@ void cGFEventStartState::loseFocus()
     cGameState::mpGame->AI->setAIState(AIS_PreRace);
     cBE::setState(1);
     cGameState::mpGame->AI->updateAnimation();
-    cBERaceDB* raceDB = &(*(&cBENewRaceInterface_newRace));
+    cBERaceDB* raceDB = &cBENewRaceInterface_newRace;
     if (raceDB->cGamePath != 0)
         ((cBEAggressionInterface*)cBEAggressionInterface_getThis())->regressAggression();
     mHasTransitionNIS = 0;
@@ -1213,7 +1213,7 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
             break;
         cBEInterface* newRace = cBE_getInterface_Fv(cBE_getBE(), 0);
         cBEInterface* newPlayer = cBE_getInterface_Fv(cBE_getBE(), 1);
-        cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
+        cBERaceDB* beRaceDB = &cBENewRaceInterface_newRace;
         cGameModeMan* gm = SSXApp_date->gm;
         int mode = beRaceDB->cGameEvent;
         if (mode < first || mode > last)
@@ -1232,7 +1232,7 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
         {
             newPlayer->submit();
         }
-        cBERaceDB* raceDB = &(*(&cBENewRaceInterface_newRace));
+        cBERaceDB* raceDB = &cBENewRaceInterface_newRace;
         int quick = 0;
         cAI_cleanupAfterRace(cGameState_mpGame_date->race);
         cAI_cleanupActors(cGameState_mpGame_date->race);
@@ -1251,7 +1251,7 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
     case 3: {
         if (cAI_isAILoadedAndReady(cGameState_mpGame_date->race)) {
             cBE_getInterface_Fv(cBE_getBE(), 0);
-            cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
+            cBERaceDB* beRaceDB = &cBENewRaceInterface_newRace;
             int gameMode = beRaceDB->cGameMode;
             if (gameMode == 0) {
                 cAI_resolveRace(cGameState_mpGame_date->race);
@@ -1261,7 +1261,7 @@ extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self)
                     cGameState_mpGame_date->race->ComputerActorsActive = 1;
             }
             if (gameMode == 5) {
-                cBERaceDB* raceDB = &(*(&cBENewRaceInterface_newRace));
+                cBERaceDB* raceDB = &cBENewRaceInterface_newRace;
                 if (raceDB->cGamePath == 0)
                     cAI_initFreeride(cGameState_mpGame_date->race);
             }
@@ -1340,7 +1340,7 @@ void cGFTrackStartState::gainFocus(int)
         mCheckTransportEnd = 1;
     cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     ((cBERewardInterface*)cBE::getBE()->getInterface(13))->clearUserAwards();
-    cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
+    cBERaceDB* beRaceDB = &cBENewRaceInterface_newRace;
     int flag = beRaceDB->cGamePath;
     int mode = beRaceDB->cGameMode;
     if (flag == 0 && !inRange_2355C0(SSXApp->Game->SectionMan->mBELocationID)) {
@@ -1423,7 +1423,7 @@ void cGFTrackStartState::loseFocus()
     cGameState_mpGame->Replay->reset();
     cGameState_mpGame->Replay->startRace();
     mPlayFirstTimeBCVideo = 0;
-    cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
+    cBERaceDB* beRaceDB = &cBENewRaceInterface_newRace;
     // PC: an imported track's visited bit stays out of the save (pc/tracks)
     if (beRaceDB->cGamePath == 0 && !PC_HOOK_HANDLED(track_save, 3, *cBENewRaceInterface_getLocation(race))) {
         cBENewPlayerInterface* player = (cBENewPlayerInterface*)cBE::getBE()->getInterface(1);
@@ -1507,7 +1507,7 @@ void cGFNextHeatState::gainFocus(int)
     cGameModeMan* gm = SSXApp->GameModeMan;
     gm->restartHeat();
     SSXApp->Game->partialRestart();
-    cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
+    cBERaceDB* beRaceDB = &cBENewRaceInterface_newRace;
     int gameMode = beRaceDB->cGameMode;
     if (gameMode == kGAMEMODE_TIMECHALLENGE)
         goto bail;
@@ -1536,7 +1536,7 @@ void cGFNextHeatState::gainFocus(int)
     if (n >= 2)
         SSXApp->Game->AI->prepareToPurgeComputerActors();
     PlayTransport = 0;
-    cBERaceDB* raceDB = &(*(&cBENewRaceInterface_newRace));
+    cBERaceDB* raceDB = &cBENewRaceInterface_newRace;
     if (raceDB->cGameMode == 0) {
         cSSXScriptEngine* sc = ScriptEngine;
         PlayTransport = 1;

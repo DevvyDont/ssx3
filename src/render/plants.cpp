@@ -52,7 +52,7 @@ void cPlants::update()
         float angle = cPlants::m_RotationAmplitude * fSin(
                 fi + frameClock * cPlants::m_RotationFrequency * 0.0016666667f);
         Mat4CopySetReorderVolatile(&branchMat, &t4mat_Identity);
-        fSinCos(&sinAngle, &cosAngle, angle);
+        fSinCos(angle, sinAngle, cosAngle);
         float tc = 1.0f - cosAngle;
         float x = t4vect_ZAxis_view[0];
         float y = t4vect_ZAxis_view[1];
@@ -79,7 +79,7 @@ void cPlants::update()
         rotMat.row[1].w = 0.0f;
         rotMat.row[2].w = 0.0f;
         rotMat.row[3].w = 1.0f;
-        Mat4MulInPlaceSetReorderVolatile(pm, &rotMat);
+        *pm *= rotMat;
         t4Matrix* cell = &cPlants::m_meshDeformationMatrixList[i];
         Mat4CopySetReorderVolatile(cell, &t4mat_Identity);
         cell->row[2].x += fSin(deg2rad(cPlants::m_SwayDirection)) * amp;

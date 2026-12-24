@@ -547,21 +547,15 @@ tPathStartpoint* cPathSys::getStartpointByIndex(int index)
 //100%
 INCLUDE_ASM("path/pathsys", cPathSys_getNearestSessionPoint);
 #ifdef SKIP_ASM
-struct sPathVec3 {
-    float x, y, z;
-    sPathVec3() {}
-    sPathVec3(float ax, float ay, float az) : x(ax), y(ay), z(az) {}
-};
-
-static inline sPathVec3 operator-(const sPathVec3& a, const sPathVec3& b)
+static inline t3Vector operator-(const t3Vector& a, const t3Vector& b)
 {
-    return sPathVec3(a.x - b.x, a.y - b.y, a.z - b.z);
+    return t3Vector(a.x - b.x, a.y - b.y, a.z - b.z);
 }
 
 struct sPathNearEntry {
     int id;             // 0x0
     int type;           // 0x4
-    sPathVec3 pos;      // 0x8
+    t3Vector pos;      // 0x8
     char pad_0x14[0x14];
 };
 
@@ -571,7 +565,7 @@ struct sPathNearList {
 };
 
 
-static inline float pathLen(const sPathVec3& v)
+static inline float pathLen(const t3Vector& v)
 {
     return SqrtF(v.x * v.x + v.y * v.y + v.z * v.z);
 }
@@ -587,7 +581,7 @@ static inline float pathLen(const sPathVec3& v)
  * @param pos   the position to measure from (the rider's)
  * @return the nearest session point's id, or -1
  */
-extern "C" int cPathSys_getNearestSessionPoint(sPathNearList* list, sPathVec3* pos)
+extern "C" int cPathSys_getNearestSessionPoint(sPathNearList* list, t3Vector* pos)
 {
     int i;
     float best = 10000000.0f;
@@ -596,7 +590,7 @@ extern "C" int cPathSys_getNearestSessionPoint(sPathNearList* list, sPathVec3* p
         if (list->entries[i].type == kPATH_START_Session && list->entries[i].id != 0) {
             if (((cBEMissionInterface*)cBE::getBE()->getInterface(10))->isSessionPoint(list->entries[i].id,
                     SSXApp->Game->SectionMan->mBELocationID) != 0) {
-                sPathVec3 difference = list->entries[i].pos - *pos;
+                t3Vector difference = list->entries[i].pos - *pos;
                 float dist = pathLen(difference);
                 if (dist < best) {
                     best = dist;

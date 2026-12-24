@@ -139,7 +139,7 @@ struct View {
     tPose pose, ownPose;            ///< the last ticked frame's; the camera's own this render
     t4Matrix camMat, ownMat;
     t4Vector direction, ownDir;
-} v = {-1, 0, 0, 0, {}, {}, {}, {}, {}, {}};
+} v = {-1};        // (the vectors have constructors: they start as zero with the rest of the static)
 
 /**
  * Round DT: whether this drop-in has no gate to open (game modes 4-6 go from the pre-event straight to riding): a
@@ -219,7 +219,7 @@ void Hold(cRider* r, int leave)
         (void)cRiderMetrix_evTakeoff(r->mMetrix, false, false);
     }
     if (leave) {
-        const t4Vector& f = r->mMatrix.row[1];
+        const t4vect& f = r->mMatrix.row[1];
         r->mVelocity.x = f.x * kLaunch;
         r->mVelocity.y = f.y * kLaunch;
         r->mVelocity.z = f.z * kLaunch;

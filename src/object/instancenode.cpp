@@ -292,7 +292,7 @@ INCLUDE_ASM("object/instancenode", cInstanceNode_buildMeshMat);
 // Prototype asserts: assert(inst); assert((mesh >= -1) && (mesh < pModel->m_iNumMeshes)); assert((int(a) & 15) == 0) (bx/math3d.h).
 
 struct sInMat_FED8 {
-    t4Vector r[4];
+    t4vect r[4];
 };
 
 
@@ -554,7 +554,7 @@ void cInstanceNode::getBoundBoxInfo(tBoundBox& box, float& radius) const
         corner.y = y;
         corner.z = z;
         corner.w = 1.0f;
-        t4Vector delta = Vec4SubNoClobber(corner, *ctr);
+        t4Vector delta = corner - *ctr;
         float distSq = Vec4Dot(delta, delta);
         if (best < distSq) best = distSq;
     }
@@ -619,11 +619,11 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
 
 
 struct sDfMat_0750 {
-    t4Vector r[4];
+    t4vect r[4];
 };
 
 struct sDfMatElem_0750 {
-    t4Vector r[4];
+    t4vect r[4];
     sDfMatElem_0750() {}
 };
 
@@ -746,8 +746,8 @@ cDeadFadeNode::cDeadFadeNode(int bucket, tInstanceRecord* obj, tMakeDeadFadeData
     : cInstanceNode(bucket, ATYPE_DEADFADE, obj)
 {
     sDfMatElem_0750** pm = (sDfMatElem_0750**)&AnimMats;
-    ((unsigned int*)&(*(&Data)).InstId)[0] = 0xFFFFFFFF;
-    *(&Data) = *(tMakeDeadData*)desc;
+    ((unsigned int*)&(Data).InstId)[0] = 0xFFFFFFFF;
+    Data = *(tMakeDeadData*)desc;
     FadeRate = cObjectInterface_getUpdateTime() / desc->FadeTime;
     DistRate = desc->ZVel * cObjectInterface_getUpdateTime();
     Dist = 0.0f;
@@ -868,7 +868,6 @@ void cDeadFadeNode::loseFocus()
 //100%
 INCLUDE_ASM("object/instancenode", cDeadFadeNode_render);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
 
 struct sDfSlot_350CB8 {
     int f0;
@@ -896,7 +895,7 @@ struct sDfObj_350CB8 {
 };
 
 
-typedef int (*DfCullFn_350CB8)(void*, t4Vector*, t4Vector*, const t4Matrix&);
+typedef int (*DfCullFn_350CB8)(void*, t4vect*, t4vect*, const t4Matrix&);
 
 
 
@@ -956,7 +955,7 @@ void cDeadFadeNode::render()
 #if RETAIL_VTABLES
         sVEntry<void>* vt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, gfx);
         char* thisp = (char*)gfx + vt[93].delta;
-        t4Vector box[2];
+        t4vect box[2];
         box[0].x = Instance->m_fvMin.m[0];
         box[0].y = Instance->m_fvMin.m[1];
         box[0].z = Instance->m_fvMin.m[2];
@@ -967,7 +966,7 @@ void cDeadFadeNode::render()
         box[1].w = 1.0f;
         int res = ((DfCullFn_350CB8)vt[93].fn)(thisp, &box[0], &box[1], gfx->GetNetMatrix());
 #else
-        t4Vector box[2];
+        t4vect box[2];
         box[0].x = Instance->m_fvMin.m[0];
         box[0].y = Instance->m_fvMin.m[1];
         box[0].z = Instance->m_fvMin.m[2];

@@ -236,9 +236,9 @@ void cRealFE::load()
     ((cFEBoltFileManager*)mBoltFileManager)->init();
     mRiderManager.init();
     cFE* cam = SSXApp->RealFE;
-    t4Vector pos;
-    t4Vector up;
-    t4Vector scratchVec;
+    t4vect pos;
+    t4vect turn;
+    t4vect scratchVec;
     scratchVec.x = 0.0f;
     scratchVec.y = 0.0f;
     scratchVec.z = -195.0f;
@@ -248,9 +248,9 @@ void cRealFE::load()
     scratchVec.x = 0.0f;
     scratchVec.y = 1.0f;
     scratchVec.z = 0.0f;
-    up = scratchVec;
-    *(t4Vector*)&cam->mCamera.Pose = pos;
-    *(&cam->mCamera.Pose.Q) = up;
+    turn = scratchVec;
+    static_cast<t4vect&>(cam->mCamera.Pose.P) = pos;
+    static_cast<t4vect&>(cam->mCamera.Pose.Q) = turn;
     ((cSimpleCamera*)&cam->mCamera)->update();   // through the base: a virtual call, as retail makes it
     progress_1E80(99.0f);
 #if RETAIL_VTABLES

@@ -85,103 +85,19 @@ void cTrickBoostFX::reset()
 //100%
 INCLUDE_ASM("visualfx/trickboostfx", cTrickBoostFX_update);
 #ifdef SKIP_ASM
-struct sV4_2EADD0
-{
-    float x, y, z, w;
-} __attribute__((aligned(16)));
-
-struct sV3_2EADD0
-{
-    float x, y, z;
-};
-
 struct sSlot_2EADD0
 {
-    sV4_2EADD0 v[4];
+    t4Vector v[4];
 };
 
 struct sNode_2EADD0
 {
-    sV4_2EADD0 fwd;     // 0x00
-    sV4_2EADD0 pad10;   // 0x10
-    sV4_2EADD0 side;    // 0x20
-    sV4_2EADD0 pos;     // 0x30
+    t4Vector fwd;     // 0x00
+    t4Vector pad10;   // 0x10
+    t4Vector side;    // 0x20
+    t4Vector pos;     // 0x30
 };
 
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline sV4_2EADD0 Add_2EADD0(const sV4_2EADD0& a, const sV4_2EADD0& b)
-{
-#if EE_INLINE_ASM
-    sV4_2EADD0 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sV4_2EADD0 r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline sV4_2EADD0 Sub_2EADD0(const sV4_2EADD0& a, const sV4_2EADD0& b)
-{
-#if EE_INLINE_ASM
-    sV4_2EADD0 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sV4_2EADD0 r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline sV4_2EADD0 Scale_2EADD0(const sV4_2EADD0& v, float s)
-{
-#if EE_INLINE_ASM
-    sV4_2EADD0 r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sV4_2EADD0 r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
 
 /**
  * Records the board outline for the trick boost effect while the rider's trick power-up runs.
@@ -201,17 +117,17 @@ void cTrickBoostFX::update()
     {
         mRiderHandler->BoardIsAdditive(true);
         cRider* riderBase = (cRider*)((char*)static_cast<cRider*>(this));
-        sV3_2EADD0 sz;
+        t3Vector sz;
         sz.x = 2.0f;
         sz.y = 2.0f;
         sz.z = 2.0f;
         cPlayerLights& fs = *riderBase->mRiderHandler;
-        sV4_2EADD0 col;
+        t4Vector col;
         col.x = zeroF;
         col.y = zeroF;
         col.z = 1.0f;
         col.w = zeroF;
-        fs.AddDirectional(*(t4Vector*)&col, *(tRGB*)&sz);
+        fs.AddDirectional(col, *(tRGB*)&sz);
     }
     if (zeroF < speed && (static_cast<cRider*>(this))->getMotionState() == MS_Air)
     {
@@ -219,19 +135,18 @@ void cTrickBoostFX::update()
         int n = mNumActiveBlurBuffers + 1;
         mNumActiveBlurBuffers = n < 4 ? n : 3;
         cRider* riderPtr = (cRider*)((char*)static_cast<cRider*>(this));
-        sV4_2EADD0 pos = ((sNode_2EADD0*)((char*)riderPtr->mAnimModel->SkelMatrices + (riderPtr->mBoneBoardChild << 6)))->pos;
-        sV4_2EADD0 fwd = ((sNode_2EADD0*)((char*)riderPtr->mAnimModel->SkelMatrices + (riderPtr->mBoneBoardChild << 6)))->fwd;
-        sV4_2EADD0 side = ((sNode_2EADD0*)((char*)riderPtr->mAnimModel->SkelMatrices + (riderPtr->mBoneBoardChild << 6)))->side;
-        (*(sV4_2EADD0*)&mConnectVertLeft) = Sub_2EADD0(pos, Scale_2EADD0(side, 12.0f));
-        (*(sV4_2EADD0*)&mConnectVertRight) = Add_2EADD0(pos, Scale_2EADD0(side, 12.0f));
-        ((sSlot_2EADD0*)&mPositionBuffer[0][0])[mCurrentBlurBuffer].v[0] = Sub_2EADD0(Add_2EADD0(pos, Scale_2EADD0(fwd,
-                70.0f)), Scale_2EADD0(side, 18.0f));
-        ((sSlot_2EADD0*)&mPositionBuffer[0][0])[mCurrentBlurBuffer].v[1] = Add_2EADD0(Add_2EADD0(pos, Scale_2EADD0(fwd,
-                70.0f)), Scale_2EADD0(side, 18.0f));
-        ((sSlot_2EADD0*)&mPositionBuffer[0][0])[mCurrentBlurBuffer].v[2] = Add_2EADD0(Sub_2EADD0(pos, Scale_2EADD0(fwd,
-                70.0f)), Scale_2EADD0(side, 18.0f));
-        ((sSlot_2EADD0*)&mPositionBuffer[0][0])[mCurrentBlurBuffer].v[3] = Sub_2EADD0(Sub_2EADD0(pos, Scale_2EADD0(fwd,
-                70.0f)), Scale_2EADD0(side, 18.0f));
+        t4Vector pos = ((sNode_2EADD0*)((char*)riderPtr->mAnimModel->SkelMatrices
+                + (riderPtr->mBoneBoardChild << 6)))->pos;
+        t4Vector fwd = ((sNode_2EADD0*)((char*)riderPtr->mAnimModel->SkelMatrices
+                + (riderPtr->mBoneBoardChild << 6)))->fwd;
+        t4Vector side = ((sNode_2EADD0*)((char*)riderPtr->mAnimModel->SkelMatrices
+                + (riderPtr->mBoneBoardChild << 6)))->side;
+        mConnectVertLeft = pos - side * 12.0f;
+        mConnectVertRight = pos + side * 12.0f;
+        ((sSlot_2EADD0*)&mPositionBuffer[0][0])[mCurrentBlurBuffer].v[0] = pos + fwd * 70.0f - side * 18.0f;
+        ((sSlot_2EADD0*)&mPositionBuffer[0][0])[mCurrentBlurBuffer].v[1] = pos + fwd * 70.0f + side * 18.0f;
+        ((sSlot_2EADD0*)&mPositionBuffer[0][0])[mCurrentBlurBuffer].v[2] = pos - fwd * 70.0f + side * 18.0f;
+        ((sSlot_2EADD0*)&mPositionBuffer[0][0])[mCurrentBlurBuffer].v[3] = pos - fwd * 70.0f - side * 18.0f;
     }
     else
     {
@@ -257,14 +172,14 @@ static inline void pushDrawState_B198(cPS2GraphicsMan* graphicsMan)
     graphicsMan->m_pCurrentDrawState++;
 }
 
-static inline void addVtx_B198(tBxVertex* v, const sTrailCol_B198& c, float s, float t, const sV4_2EADD0& pos)
+static inline void addVtx_B198(tBxVertex* v, const sTrailCol_B198& c, float s, float t, const t4Vector& pos)
 {
     v->r = (int)(c.r * 255.0f);
     v->g = (int)(c.g * 255.0f);
     v->b = (int)(c.b * 255.0f);
     v->a = (int)(c.a * 128.0f);
     v->one = 1.0f;
-    (*(sV4_2EADD0*)&v->p) = pos;
+    v->p = pos;
     v->u = s;
     v->v = t;
 }
@@ -305,8 +220,8 @@ void cTrickBoostFX::render()
     col.r = 1.0f;
     col.g = 1.0f;
     col.b = 1.0f;
-    addVtx_B198(&verts[1][counts[1]++], col, 0.5f, 0.0f, (*(sV4_2EADD0*)&mConnectVertRight));
-    addVtx_B198(&verts[3][counts[3]++], col, 0.5f, 0.0f, (*(sV4_2EADD0*)&mConnectVertLeft));
+    addVtx_B198(&verts[1][counts[1]++], col, 0.5f, 0.0f, mConnectVertRight);
+    addVtx_B198(&verts[3][counts[3]++], col, 0.5f, 0.0f, mConnectVertLeft);
     for (int i = 0; i < mNumActiveBlurBuffers; i++) {
         int slotIdx = (mCurrentBlurBuffer + i) % 3;
         col.a = 0.5f;

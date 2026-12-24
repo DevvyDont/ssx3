@@ -100,8 +100,7 @@ INCLUDE_ASM("camera/race/allspinchasealgo", cSPOKEChaseAlgorithm_getRiderPositio
 t4Vector cSPOKEChaseAlgorithm::getRiderPosition()
 {
     t4Vector* riderPos = Target->Rider->getPosition();
-    return Vec4Add(Vec4Scale(*riderPos, 0.19999999f),
-                   Vec4Scale(Target->getPosition(), 0.8f));
+    return *riderPos * 0.19999999f + Target->getPosition() * 0.8f;
 }
 #endif
 
@@ -118,30 +117,6 @@ INCLUDE_ASM("camera/race/allspinchasealgo", cSPOKEChaseAlgorithm_getDesiredPosit
 
 // (prototype from their definition at line 4013)
 
-
-// PORT: PS2-only VU0 inline asm (vector *= 1/len).
-static inline void ctDivEq_7FC0(t4Vector& v, float len)
-{
-#if EE_INLINE_ASM
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(v), "=&r"(t)
-        : "m"(v), "f"(len));
-#else
-    float inv = 1.0f / len;
-    v.x *= inv;
-    v.y *= inv;
-    v.z *= inv;
-    v.w *= inv;
-#endif /* EE_INLINE_ASM */
-}
 
 /**
  * Returns where the SPOKE camera wants its eye: 250 units behind the rider along a slowly turning look direction, 30
@@ -166,18 +141,15 @@ t4Vector cSPOKEChaseAlgorithm::getDesiredPosition(const t4Vector& in)
     if (len < 0.01f)
         dir = Target->getFront();
     else
-        ctDivEq_7FC0(dir, len);
-    t4Vector lookDir = Vec4Add(Vec4Scale(LastLookDir, 0.96f),
-                               Vec4Scale(dir, 0.04000002f));
+        dir /= len;
+    t4Vector lookDir = LastLookDir * 0.96f + dir * 0.04000002f;
     len = Vec4Length(lookDir);
     if (len < 0.02f)
         lookDir = dir;
     else
-        ctDivEq_7FC0(lookDir, len);
+        lookDir /= len;
     LastLookDir = lookDir;
-    t4Vector desiredPos = Vec4Sub(Vec4Add(getRiderPosition(),
-                                          Vec4ScaleOffsettable(&t4vect_ZAxis, 30.0f)),
-                                  Vec4Scale(lookDir, 250.0f));
+    t4Vector desiredPos = getRiderPosition() + t4vect_ZAxis * 30.0f - lookDir * 250.0f;
     return desiredPos;
 }
 #endif
@@ -223,7 +195,7 @@ void cSPOKEChaseAlgorithm::update()
     sCamInfo info;
     setupChaseData(*(cChaseSetup*)&info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
     View = 0.7853982f;
-    t4Vector scratchVec = Vec4Sub(CamTargetPos, Position);
+    t4Vector scratchVec = CamTargetPos - Position;
     float len = Vec4Length(scratchVec);
     float distFrac;
     if (len >= 150.0f) {
@@ -240,12 +212,12 @@ void cSPOKEChaseAlgorithm::update()
         keepWeight = SqrtF(keepWeight);
     }
     {
-        t4Vector keptEye = Vec4Scale(Position, keepWeight);
+        t4Vector keptEye = Position * keepWeight;
         float newWeight = 1.0f - keepWeight;
-        Vec4AddOutCopy(scratchVec, keptEye, Vec4Scale(getDesiredPosition(info.dir), newWeight));
+        Vec4AddOutCopy(scratchVec, keptEye, getDesiredPosition(info.dir) * newWeight);
         Position = scratchVec;
     }
-    Vec4AddOutCopy(scratchVec, getRiderPosition(), Vec4ScaleOffsettable(&t4vect_ZAxis, 37.0f));
+    Vec4AddOutCopy(scratchVec, getRiderPosition(), t4vect_ZAxis * 37.0f);
     CamTargetPos = scratchVec;
 }
 #endif
@@ -281,8 +253,7 @@ void cSPOKEChaseAlgorithm::snap(int id)
         LastLookDir = subject->getFront();
         subject = Target;
         Position = getDesiredPosition(subject->getVelocity());
-        CamTargetPos = Vec4Add(getRiderPosition(),
-                               Vec4ScaleOffsettable(&t4vect_ZAxis, 37.0f));
+        CamTargetPos = getRiderPosition() + t4vect_ZAxis * 37.0f;
         cLookAtChaseAlgorithm::snap(id);
         setupInitialCamDir(559.744f, 300.0f);
         update();
@@ -367,10 +338,10 @@ INCLUDE_ASM("camera/race/allspinchasealgo", cSUPERPIPEChaseAlgorithm_getIdealPos
  */
 t4Vector cSUPERPIPEChaseAlgorithm::getIdealPosition()
 {
-    t4Vector dir = Vec4Normalize(Vec4Sub(Point1, Point2));
-    t4Vector rel = Vec4Sub(Target->getPosition(), Point1);
-    t4Vector off = Vec4Scale(dir, Vec4Dot(rel, dir) / Vec4Dot(dir, dir));
-    t4Vector res = Vec4Sub(Vec4Add(Point1, off), Vec4Scale(dir, 1500.0f));
+    t4Vector dir = Vec4Normalize(Point1 - Point2);
+    t4Vector rel = Target->getPosition() - Point1;
+    t4Vector off = Vec4Dot(rel, dir) / Vec4Dot(dir, dir) * dir;
+    t4Vector res = Point1 + off - 1500.0f * dir;
     return res;
 }
 #endif
@@ -394,7 +365,7 @@ INCLUDE_ASM("camera/race/allspinchasealgo", cSUPERPIPEChaseAlgorithm_getIdealTar
  */
 t4Vector cSUPERPIPEChaseAlgorithm::getIdealTargetPos()
 {
-    return Vec4Add(Target->getPosition(), Vec4ScaleOffsettable(&t4vect_ZAxis, -100.0f));
+    return Target->getPosition() + t4vect_ZAxis * -100.0f;
 }
 #endif
 
@@ -422,13 +393,13 @@ void cSUPERPIPEChaseAlgorithm::update()
     View = 0.7853982f;
     Position = getIdealPosition();
     CamTargetPos = getIdealTargetPos();
-    t4Vector look = Vec4Sub(CamTargetPos, Position);
+    t4Vector look = CamTargetPos - Position;
     float len = Vec4Length(look);
     if (len < 1.0f) {
-        look = Vec4ScaleOffsettable(&t4vect_XAxis, 600.0f);
+        look = t4vect_XAxis * 600.0f;
     } else if (len > 600.0f) {
-        Vec4ScaleInPlace(look, 600.0f / len);
-        Position = Vec4Sub(CamTargetPos, look);
+        look *= 600.0f / len;
+        Position = CamTargetPos - look;
     }
 }
 #endif
@@ -448,8 +419,8 @@ INCLUDE_ASM("camera/race/allspinchasealgo", cSUPERPIPEChaseAlgorithm_snap);
 void cSUPERPIPEChaseAlgorithm::snap(int id)
 {
     if (id == Target->Rider->getAIIndex()) {
-        *(&Position) = getIdealPosition();
-        *(&CamTargetPos) = getIdealTargetPos();
+        Position = getIdealPosition();
+        CamTargetPos = getIdealTargetPos();
         cLookAtChaseAlgorithm::snap(id);
         setupInitialCamDir(559.744f, 300.0f);
         update();
@@ -478,11 +449,11 @@ cPOST_RACE_1ChaseAlgorithm::cPOST_RACE_1ChaseAlgorithm(cRiderCameraTarget* src)
                                                               : src->getFront();
     *startDir = dir;
     StartDir.z = 0.0f;
-    float len = Vec4Length(*(&StartDir));
+    float len = Vec4Length(StartDir);
     if (len > 0.01f)
-        Vec4DivInPlace(*(&StartDir), len);
+        StartDir /= len;
     else
-        *(&StartDir) = t4vect_XAxis;
+        StartDir = t4vect_XAxis;
 }
 #endif
 
@@ -536,18 +507,6 @@ static inline float wrap_00178BB0(float x)
     return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
 }
 
-static inline t4Vector AxisAngle_00178BB0(const t4Vector& axis, float angle)
-{
-    float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    t4Vector q;
-    q.w = c;
-    q.x = s * axis.x;
-    q.y = s * axis.y;
-    q.z = s * axis.z;
-    return q;
-}
-
 /**
  * Runs one frame of the post-race camera: a slow side-to-side swing of the eye behind the rider's start direction.
  *
@@ -565,9 +524,9 @@ void cPOST_RACE_1ChaseAlgorithm::update()
     float ang = wrap_00178BB0((float)AgeInFrames * 0.0009090909f * 6.2831855f);
     float angle = (1.0f - fCos(ang)) * 0.74827886f + -0.74827886f;
     angle -= FloorF(angle * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
-    t4Vector rotation = AxisAngle_00178BB0(t4vect_ZAxis, angle);
-    t4Vector look = QuatRotate(rotation, *(&StartDir));
-    *(&CamTargetPos) = Vec4Add(Target->getPosition(), Vec4Scale(t4vect_ZAxis, -3.0f));
+    t4Vector rotation = AxisAngle(t4vect_ZAxis, angle);
+    t4Vector look = QuatRotate(rotation, StartDir);
+    CamTargetPos = Target->getPosition() + t4vect_ZAxis * -3.0f;
     int multi = SSXApp->Game->AI->NumberOfRidersAllocated >= 2;
     float multiplayerHeight = 0.0f;
     if (multi) {
@@ -577,9 +536,8 @@ void cPOST_RACE_1ChaseAlgorithm::update()
     if (multi) {
         multiplayerDistance = 200.0f;
     }
-    *(&Position) =
-        Vec4Add(Vec4Sub(*(&CamTargetPos), Vec4Scale(look, multiplayerDistance + 126.0f)),
-                Vec4Scale(t4vect_ZAxis, multiplayerHeight + -27.0f));
+    Position =
+        CamTargetPos - look * (multiplayerDistance + 126.0f) + t4vect_ZAxis * (multiplayerHeight + -27.0f);
 }
 #endif
 

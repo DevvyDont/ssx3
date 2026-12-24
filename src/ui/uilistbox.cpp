@@ -61,7 +61,7 @@ extern "C" cUIListBox* cUIListBox_cUIListBox(cUIListBox* self)
     self->mNumEntries = 0;
     self->mCurrentEntry = 0;
     memset(((&self->mpEntries[0])), 0, 640);
-    (*(&self->mStaticColour)) = gStaticColour;
+    self->mStaticColour = gStaticColour;
     return (self);
 }
 #else
@@ -355,18 +355,6 @@ INCLUDE_ASM("ui/uilistbox", cUIListBox_render2D);
 extern "C" float cFont_textExtent1(void* font, int str, void* out, int flags, float sx, float sy);
 extern "C" void cFont_text1(void* font, float x, float y, int str);
 
-struct sV3_9F00 {
-    float x, y, z;
-    sV3_9F00() {}
-    sV3_9F00(float ax, float ay, float az) : x(ax), y(ay), z(az) {}
-};
-struct sV4_9F00 {
-    float x, y, z, w;
-    sV4_9F00() {}
-    sV4_9F00(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
-
-
 struct sLayerBits_9F00 {
     unsigned char lo;
     unsigned char layer : 5;
@@ -405,12 +393,12 @@ void cUIListBox::render2D(float x, float y)
     font->Scale.x = font->BaseScale.x * listScale.x;
     font->Scale.y = font->BaseScale.y * listScale.y;
     if (mAttr.isStatic() && mAttrListBox.getUseStaticColour()) {
-        font->Color = (*(&mStaticColour));
+        font->Color = (mStaticColour);
     } else {
-        font->Color = (*(&mColour));
+        font->Color = (mColour);
     }
     if (mAttrListBox.hasShadow()) {
-        tARGB shadow = (*(&mShadowColour));
+        tARGB shadow = (mShadowColour);
         shadow.A = mColour.A;
         font->ShadowColor = shadow;
         font->ShadowOffset = t2Vector(2.0f, 2.0f);
@@ -432,9 +420,9 @@ void cUIListBox::render2D(float x, float y)
         if (mSize.x < textRect.W) {
             over = 1;
         }
-        sV3_9F00 size(textRect.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y), 0.0f);
-        sV3_9F00 position(mPosition.x + x, mPosition.y + y, 0.0f);
-        applyPivot((t3Vector*)&position, *(const t3Vector*)&size);
+        t3Vector size(textRect.W, mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y), 0.0f);
+        t3Vector position(mPosition.x + x, mPosition.y + y, 0.0f);
+        applyPivot((t3Vector*)&position, size);
         cFont_text1(font, position.x, position.y, str);
     }
     cUILocaleInterface* loc = mpScreen->mpState->mpEngine->mpLocaleInterface;
@@ -442,7 +430,7 @@ void cUIListBox::render2D(float x, float y)
         return;
     }
     if (localeTextBox(loc)) {
-        sV3_9F00 position = *(sV3_9F00*)&mPosition;
+        t3Vector position = mPosition;
         position.x += x;
         position.y += y;
         applyPivot((t3Vector*)&position, *(const t3Vector*)box);

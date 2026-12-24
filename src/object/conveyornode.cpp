@@ -74,7 +74,6 @@ INCLUDE_ASM("object/conveyornode", cConveyorNode_updateIntersectInfo);
 #ifdef SKIP_ASM
 // PORT: 128-bit TImode quadword (the PC port needs a 16-byte struct).
 typedef int cQuad3130 __attribute__((mode(TI)));
-extern cQuad3130 t4vect_YAxis_view __asm__("t4vect_YAxis");
 
 
 // t4Matrix with the copies retail inlines here: a VU0 quadword copy (lqc2/sqc2) for the copy constructor and the
@@ -210,21 +209,21 @@ void cConveyorNode::updateIntersectInfo(tIntersectInfo& hit)
     }
     boneMat = mulMat3130(*root, boneMat);
     if (Rotate[hit.Mesh] != 0) {
-        t4Vector offset = Vec4Sub((*(&hit.Ipos)), pos3130(boneMat));
+        t4Vector offset = (*(&hit.Ipos)) - pos3130(boneMat);
         float k = Vel / Vec4Length(offset);
-        t4Vector impulse = Vec4Scale((*(&hit.Inorm)), k);
+        t4Vector impulse = (*(&hit.Inorm)) * k;
         t4Vector torque = Vec3Cross(offset, impulse);
-        Vec4AddInPlace((*(&hit.Ivel)), torque);
-        Vec4AddInPlace((*(&hit.Iangvel)), impulse);
+        (*(&hit.Ivel)) += torque;
+        (*(&hit.Iangvel)) += impulse;
     } else {
 #if EE_INLINE_ASM
-        loadVf8_3130(*(t4Vector*)&t4vect_YAxis_view);
+        loadVf8_3130(*(t4Vector*)&t4vect_YAxis);
         t4Vector n = Vec4Normalize(mulVec3130(boneMat));
 #else
-        t4Vector n = Vec4Normalize(Mat4MulVec(&boneMat, *(t4Vector*)&t4vect_YAxis_view));
+        t4Vector n = Vec4Normalize(boneMat * (*(t4Vector*)&t4vect_YAxis));
 #endif /* EE_INLINE_ASM */
-        t4Vector torque = Vec4Scale(Vec3Cross(n, (*(&hit.Inorm))), Vel);
-        Vec4AddInPlace((*(&hit.Ivel)), torque);
+        t4Vector torque = Vec3Cross(n, (*(&hit.Inorm))) * Vel;
+        (*(&hit.Ivel)) += torque;
     }
 }
 #endif
@@ -259,7 +258,7 @@ INCLUDE_ASM("object/conveyornode", cConveyorNode_render);
 #ifdef SKIP_ASM
 // cGraphicsMan slot 93 (ClipBoundBox), for the hand-made call that keeps the vtable in a register across its
 // GetNetMatrix argument
-typedef int tClipBoundBoxFn(void* self, t4Vector* minp, t4Vector* maxp, const t4Matrix& mat);
+typedef int tClipBoundBoxFn(void* self, t4vect* minp, t4vect* maxp, const t4Matrix& mat);
 
 
 
@@ -300,7 +299,7 @@ void cConveyorNode::render()
 #if RETAIL_VTABLES
         sVEntry<void>* vt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, gfx);
         void* clipThis = vthis(gfx, vt[93]);
-        t4Vector cullBox[2];
+        t4vect cullBox[2];
         cullBox[0].x = Instance->m_fvMin.m[0];
         cullBox[0].y = Instance->m_fvMin.m[1];
         cullBox[0].z = Instance->m_fvMin.m[2];
@@ -312,7 +311,7 @@ void cConveyorNode::render()
         int res = ((tClipBoundBoxFn*)vt[93].fn)(clipThis, &cullBox[0], &cullBox[1],
                                                  gfx->GetNetMatrix());
 #else
-        t4Vector cullBox[2];
+        t4vect cullBox[2];
         cullBox[0].x = Instance->m_fvMin.m[0];
         cullBox[0].y = Instance->m_fvMin.m[1];
         cullBox[0].z = Instance->m_fvMin.m[2];

@@ -149,7 +149,7 @@ public:
     virtual t4Matrix GetNetMatrix();
     virtual int GetOutCode(const t4Vector& point);
     virtual t4Vector GetScreenCoord(const t4Vector& point);
-    virtual int ClipBoundBox(const t4Vector& minp, const t4Vector& maxp, const t4Matrix& mat);
+    virtual int ClipBoundBox(const t4vect& minp, const t4vect& maxp, const t4Matrix& mat);
     virtual void DeformMeshMatrix(t4Matrix& mat);
 
     // textures

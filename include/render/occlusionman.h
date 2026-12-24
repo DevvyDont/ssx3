@@ -24,7 +24,7 @@
 // m_pPrev); kept because landed code uses them.
 struct tVisCurtainRecord {
     t4Vector m_fvBSphere;           // 0x000 [O] the bounding sphere (center, radius)
-    t4Vector m_fvCorners[4];        // 0x010 [O]; [U] updateVisPlane reads corner i and i + 1
+    t4vect m_fvCorners[4];        // 0x010 [O]; [U] updateVisPlane reads corner i and i + 1
     t4Vector m_fvPlaneCoeffs;       // 0x050 [O] the curtain's own plane
     tf4Vector m_fvVisFrustum[4];    // 0x060 [O]; [U] updateVisPlane stores the plane through the eye and two corners
                                     //       (x, y, z, d) as four plain floats: its stores are scheduled as not

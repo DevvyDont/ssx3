@@ -105,12 +105,12 @@ struct tDeferViewState {
     t4Matrix mWorld;                // 0x000 [U] copied (m0); [X] world
     t4Matrix mView;                 // 0x040 [U] copied (m1); [X] view
     t4Matrix mWorldView;            // 0x080 [U] copied (m2); [X] worldView
-    t4Vector mGuardScale;           // 0x0C0 [U] copied (v0); [X] guardScale
-    t4Vector mGuardOffset;          // 0x0D0 [U] copied (v1); [X] guardOffset
+    t4vect mGuardScale;             // 0x0C0 [U] copied (v0); [X] guardScale
+    t4vect mGuardOffset;            // 0x0D0 [U] copied (v1); [X] guardOffset
     t4Matrix mViewProj;             // 0x0E0 [U] compared + copied (key0); [X] viewProj
     t4Matrix mWorldClip;            // 0x120 [U] compared + copied (key1); [X] worldClip
-    t4Vector mScreenScale;          // 0x160 [U] compared + copied (key2); [X] screenScale
-    t4Vector mScreenOffset;         // 0x170 [U] compared + copied (key3); [X] screenOffset
+    t4vect mScreenScale;            // 0x160 [U] compared + copied (key2); [X] screenScale
+    t4vect mScreenOffset;           // 0x170 [U] compared + copied (key3); [X] screenOffset
 };
 
 CHECK_OFFSET(tDeferViewState, mWorld, 0x000);

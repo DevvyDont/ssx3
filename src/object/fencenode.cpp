@@ -120,7 +120,7 @@ cFenceNode* cFenceNode::cFenceNode1(int bucket, void* pInst, tMakeFenceData* tda
     FenceData.InstId = 0xFFFFFFFF;
     VPTR_OF(cObjNode, this) = cFenceNode_vtbl;
     new (((t3Vector_C8E8*)&Verts[0])) t3Vector_C8E8[16];
-    *(&FenceData) = *tdata;
+    FenceData = *tdata;
     ForceMax = 0.0f;
     Force = 0.0f;
     ForceStep = 0.0f;
@@ -486,66 +486,9 @@ INCLUDE_ASM("object/fencenode", cFenceNode_updateGrid);
 #ifdef SKIP_ASM
 extern float cFenceNode_updateGrid_bendtable[];
 
-struct sFsVec4_CF98 {
-    float x, y, z, w;
-    sFsVec4_CF98() {}
-    sFsVec4_CF98(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
-
-struct sFsVec3_CF98 : t3Vector {
-    sFsVec3_CF98() {}
-    sFsVec3_CF98(float ax, float ay, float az) { x = ax; y = ay; z = az; }
-};
-
-// PORT: VU0 macro-mode vector scale in place (v *= s).
-static inline void fsScaleIn_CF98(sFsVec4_CF98& v, float s)
+static inline t3Vector fsAdd_CF98(const t3Vector& a, const t4Vector& b)
 {
-#if EE_INLINE_ASM
-    __asm__(
-        "mfc1       $2, %2\n"
-        "lqc2       $vf4, 0x0(%1)\n"
-        "qmtc2.ni   $2, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2       $vf5, 0x0(%1)\n"
-        : "=m"(v)
-        : "r"(&v), "f"(s)
-        : "$2");
-#else
-    v.x *= s;
-    v.y *= s;
-    v.z *= s;
-    v.w *= s;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: VU0 macro-mode vector scale (a * s).
-static inline sFsVec4_CF98 fsScale_CF98(const sFsVec4_CF98& a, float s)
-{
-#if EE_INLINE_ASM
-    sFsVec4_CF98 r;
-    __asm__(
-        "mfc1       $2, %2\n"
-        "lqc2       $vf4, 0x0(%1)\n"
-        "qmtc2.ni   $2, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2       $vf5, %0\n"
-        : "=m"(r)
-        : "r"(&a), "f"(s)
-        : "$2");
-    return r;
-#else
-    sFsVec4_CF98 r;
-    r.x = a.x * s;
-    r.y = a.y * s;
-    r.z = a.z * s;
-    r.w = a.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline sFsVec3_CF98 fsAdd_CF98(const t3Vector& a, const sFsVec4_CF98& b)
-{
-    return sFsVec3_CF98(a.x + b.x, a.y + b.y, a.z + b.z);
+    return t3Vector(a.x + b.x, a.y + b.y, a.z + b.z);
 }
 
 
@@ -566,14 +509,14 @@ void cFenceNode::updateGrid()
         return;
     }
     float swing = self->Force * self->FenceData.Flexibility;
-    sFsVec4_CF98 dir(200.0f, 0.0f, 0.0f, 0.0f);
-    fsScaleIn_CF98(dir, swing);
-    sFsVec4_CF98 offs[8];
-    sFsVec4_CF98* offsetIter = offs;
+    t4Vector dir(200.0f, 0.0f, 0.0f, 0.0f);
+    dir *= swing;
+    t4Vector offs[8];
+    t4Vector* offsetIter = offs;
     for (int i = 0; i < 8; i++) {
-        *offsetIter++ = fsScale_CF98(dir, cFenceNode_updateGrid_bendtable[i]);
+        *offsetIter++ = dir * cFenceNode_updateGrid_bendtable[i];
     }
-    sFsVec3_CF98 pts[16];
+    t3Vector pts[16];
     if (self->FenceData.Type == tMakeFenceData::kFenceType_SwingBottom) {
         for (int i = 0; i < 8; i++) {
             pts[i] = fsAdd_CF98(self->Verts[i], offs[i]);
@@ -582,7 +525,7 @@ void cFenceNode::updateGrid()
     } else {
         for (int i = 0; i < 8; i++) {
             pts[i] = fsAdd_CF98(self->Verts[i], offs[i]);
-            pts[i + 8] = static_cast<const sFsVec3_CF98&>(self->Verts[i + 8]); // the bottom row stays at rest
+            pts[i + 8] = static_cast<const t3Vector&>(self->Verts[i + 8]); // the bottom row stays at rest
         }
     }
     self->GridMesh->Update((t3Vector*)pts);
@@ -592,12 +535,6 @@ void cFenceNode::updateGrid()
 //100%
 INCLUDE_ASM("object/fencenode", cFenceNode_setupFence);
 #ifdef SKIP_ASM
-// t3Vector / t2Vector / tARGB with the constructors the interpolation needs.
-struct sFsV3_D1E8 : t3Vector {
-    sFsV3_D1E8() {}
-    sFsV3_D1E8(float ax, float ay, float az) { x = ax; y = ay; z = az; }
-};
-
 struct sFsV2_D1E8 : t2Vector {
     sFsV2_D1E8() {}
     sFsV2_D1E8(float ax, float ay) { x = ax; y = ay; }
@@ -607,9 +544,9 @@ struct sFsCol_D1E8 : tARGB {
     sFsCol_D1E8() {}
 };
 
-inline sFsV3_D1E8 operator+(const sFsV3_D1E8& a, const sFsV3_D1E8& b) { return sFsV3_D1E8(a.x + b.x, a.y + b.y, a.z + b.z); }
-inline sFsV3_D1E8 operator-(const sFsV3_D1E8& a, const sFsV3_D1E8& b) { return sFsV3_D1E8(a.x - b.x, a.y - b.y, a.z - b.z); }
-inline sFsV3_D1E8 operator*(const sFsV3_D1E8& a, float s) { return sFsV3_D1E8(a.x * s, a.y * s, a.z * s); }
+inline t3Vector operator+(const t3Vector& a, const t3Vector& b) { return t3Vector(a.x + b.x, a.y + b.y, a.z + b.z); }
+inline t3Vector operator-(const t3Vector& a, const t3Vector& b) { return t3Vector(a.x - b.x, a.y - b.y, a.z - b.z); }
+inline t3Vector operator*(const t3Vector& a, float s) { return t3Vector(a.x * s, a.y * s, a.z * s); }
 inline sFsV2_D1E8 operator+(const sFsV2_D1E8& a, const sFsV2_D1E8& b) { return sFsV2_D1E8(a.x + b.x, a.y + b.y); }
 inline sFsV2_D1E8 operator-(const sFsV2_D1E8& a, const sFsV2_D1E8& b) { return sFsV2_D1E8(a.x - b.x, a.y - b.y); }
 inline sFsV2_D1E8 operator*(const sFsV2_D1E8& a, float s) { return sFsV2_D1E8(a.x * s, a.y * s); }
@@ -634,7 +571,7 @@ void cFenceNode::setupFence()
     self->Instance->m_iFlags = (self->Instance->m_iFlags & ~2u) | 4;
     cPS2GraphicsMan* mgr = cGraphicsMan_TheGraphicsMan;
     self->GridMesh = mgr->CreateGridMesh(8, 2, 0x60000000u);
-    sFsV3_D1E8 pos[4];
+    t3Vector pos[4];
     sFsV2_D1E8 quv[4];
     sFsCol_D1E8 qcol[4];
     mgr->GetMeshQuad(self->Instance, 0, pos, quv, qcol);

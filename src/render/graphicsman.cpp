@@ -551,18 +551,6 @@ void cGraphicsMan::RenderModel(const tInstanceRecord* obj, const t4Matrix* animM
 //100%
 INCLUDE_ASM("render/graphicsman", cGraphicsMan_RenderIndexedTriList);
 #ifdef SKIP_ASM
-// t3Vector / t4Vector with the On Tour inline constructors used below (t3Vector(float, float, float), t4Vector(),
-// t4Vector(float, float, float, float), t4Vector(const t3vect&, float)), and t3vect's operator+ ([O] t3Vector
-// operator+(const t3vect&) const).
-struct t3VectorInit : t3Vector {
-    t3VectorInit(float ax, float ay, float az)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-    }
-};
-
 struct t4VectorInit : t4Vector {
     t4VectorInit() {}
     t4VectorInit(const float& ax, const float& ay, const float& az, const float& aw)
@@ -581,9 +569,9 @@ struct t4VectorInit : t4Vector {
     }
 };
 
-static inline t3VectorInit operator+(const t3Vector& a, const t3Vector& b)
+static inline t3Vector operator+(const t3Vector& a, const t3Vector& b)
 {
-    return t3VectorInit(a.x + b.x, a.y + b.y, a.z + b.z);
+    return t3Vector(a.x + b.x, a.y + b.y, a.z + b.z);
 }
 
 /**
@@ -613,7 +601,7 @@ void cGraphicsMan::RenderIndexedTriList(int NumTris, int NumVerts, const unsigne
         for (int i = 0; i < NumTris; i++) {
             for (int j = 0; j < 3; j++) {
                 int Index = Indices[j];
-                verts[j].p = t4VectorInit(Positions[Index] + Offset, 1.0f);
+                verts[j].p = t4Vector(Positions[Index] + Offset, 1.0f);
                 verts[j].a = (int)(Color[Index].A * 0.5f);
                 verts[j].r = (int)(Color[Index].R * 0.5f);
                 verts[j].g = (int)(Color[Index].G * 0.5f);
@@ -628,7 +616,7 @@ void cGraphicsMan::RenderIndexedTriList(int NumTris, int NumVerts, const unsigne
         for (int i = 0; i < NumTris; i++) {
             for (int j = 0; j < 3; j++) {
                 int Index = Indices[j];
-                verts[j].p = t4VectorInit(Positions[Index] + Offset, 1.0f);
+                verts[j].p = t4Vector(Positions[Index] + Offset, 1.0f);
                 verts[j].a = (int)(Color[Index].A * 0.5f);
                 verts[j].r = (int)(Color[Index].R * 0.5f);
                 verts[j].g = (int)(Color[Index].G * 0.5f);

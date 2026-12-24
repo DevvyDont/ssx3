@@ -268,18 +268,10 @@ extern "C" void cAngerFX_update(sAnger_2D4C08* self)
 //100%
 INCLUDE_ASM("visualfx/angerfx", cAngerFX_render);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-struct sV4_2D5048 {
-    float x, y, z, w;
-    sV4_2D5048() {}
-    sV4_2D5048(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-} __attribute__((aligned(16)));
-
-
 struct sVtx_2D5048 {
     float u, v, q, pad;     // 0x00
     int c[4];               // 0x10
-    sV4_2D5048 pos;         // 0x20
+    t4Vector pos;         // 0x20
     sVtx_2D5048() {}
     void SetC(int r, int g, int b, int a) { c[0] = r; c[1] = g; c[2] = b; c[3] = a; }
 };
@@ -330,110 +322,6 @@ static inline sViews_2D5048* views_2D5048()
     return (sViews_2D5048*)SSXApp->Game->ViewMan;
 }
 
-// PORT: PS2-only VU0 inline asm (matrix * vector).
-static inline sV4_2D5048 MatVec_2D5048(const t4Matrix* m, const sV4_2D5048& v)
-{
-#if EE_INLINE_ASM
-    sV4_2D5048 r;
-    __asm__(
-        "lqc2      $vf8, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-    return r;
-#else
-    sV4_2D5048 r;
-    r.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
-    r.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
-    r.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
-    r.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline sV4_2D5048 Scale_2D5048(const sV4_2D5048& v, float s)
-{
-#if EE_INLINE_ASM
-    sV4_2D5048 r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sV4_2D5048 r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline sV4_2D5048 Add_2D5048(const sV4_2D5048& a, const sV4_2D5048& b)
-{
-#if EE_INLINE_ASM
-    sV4_2D5048 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sV4_2D5048 r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline sV4_2D5048 Sub_2D5048(const sV4_2D5048& a, const sV4_2D5048& b)
-{
-#if EE_INLINE_ASM
-    sV4_2D5048 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sV4_2D5048 r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 static inline int rsTexFAC_2D5048(sGfx_2D5048* g)
 {
     return g->texFAC;
@@ -476,8 +364,8 @@ extern "C" void cAngerFX_render(sAnger_2D4C08* self)
     }
     t4Matrix* viewMatrix = (t4Matrix*)GrMan->GetView();
     t4Matrix* bm = &RIDER_2D4C08(self)->mAnimModel->SkelMatrices[RIDER_2D4C08(self)->mBoneHead];
-    sV4_2D5048 headPos = ((sV4_2D5048*)&bm->row[0])[3];
-    sV4_2D5048 viewPos = MatVec_2D5048(viewMatrix, headPos);
+    t4Vector headPos = ((t4Vector*)&bm->row[0])[3];
+    t4Vector viewPos = *viewMatrix * headPos;
     float z = viewPos.z;
     if (z <= 0.0f || 2000.0f <= z) {
         return;
@@ -488,11 +376,13 @@ extern "C" void cAngerFX_render(sAnger_2D4C08* self)
     if (1500.0f < z) {
         fade = (2000.0f - z) * 0.002f;
     }
-    sV4_2D5048 right(((sV4_2D5048*)&viewMatrix->row[0])[0].x, ((sV4_2D5048*)&viewMatrix->row[0])[1].x, ((sV4_2D5048*)&viewMatrix->row[0])[2].x, 0.0f);
-    sV4_2D5048 up(((sV4_2D5048*)&viewMatrix->row[0])[0].y, ((sV4_2D5048*)&viewMatrix->row[0])[1].y, ((sV4_2D5048*)&viewMatrix->row[0])[2].y, 0.0f);
-    sV4_2D5048 baseCentre = Add_2D5048(headPos, Scale_2D5048(up, 35.0f));
-    sV4_2D5048 topCentre = Add_2D5048(baseCentre, Scale_2D5048(up, heightScale * 18.0f));
-    sV4_2D5048 rr = Scale_2D5048(right, widthScale * 9.0f);
+    t4Vector right(((t4Vector*)&viewMatrix->row[0])[0].x, ((t4Vector*)&viewMatrix->row[0])[1].x,
+            ((t4Vector*)&viewMatrix->row[0])[2].x, 0.0f);
+    t4Vector up(((t4Vector*)&viewMatrix->row[0])[0].y, ((t4Vector*)&viewMatrix->row[0])[1].y,
+            ((t4Vector*)&viewMatrix->row[0])[2].y, 0.0f);
+    t4Vector baseCentre = headPos + up * 35.0f;
+    t4Vector topCentre = baseCentre + up * (heightScale * 18.0f);
+    t4Vector rr = right * (widthScale * 9.0f);
 
     sGfx_2D5048* gx = (sGfx_2D5048*)GrMan_angerfx;
     gx->top[1] = gx->top[0];
@@ -509,7 +399,7 @@ extern "C" void cAngerFX_render(sAnger_2D4C08* self)
     col.r *= fade;
     sVtx_2D5048 vtx[4];
     {
-        sV4_2D5048 bottomLeft = Sub_2D5048(baseCentre, rr);
+        t4Vector bottomLeft = baseCentre - rr;
         vtx[0].SetC((int)(col.g * 255.0f), (int)(col.b * 255.0f), (int)(col.a * 255.0f), (int)(col.r * 128.0f));
         vtx[0].q = 1.0f;
         vtx[0].pos = bottomLeft;
@@ -517,7 +407,7 @@ extern "C" void cAngerFX_render(sAnger_2D4C08* self)
         vtx[0].v = 1.0f;
     }
     {
-        sV4_2D5048 bottomRight = Add_2D5048(baseCentre, rr);
+        t4Vector bottomRight = baseCentre + rr;
         vtx[1].SetC((int)(col.g * 255.0f), (int)(col.b * 255.0f), (int)(col.a * 255.0f), (int)(col.r * 128.0f));
         vtx[1].q = 1.0f;
         vtx[1].pos = bottomRight;
@@ -525,7 +415,7 @@ extern "C" void cAngerFX_render(sAnger_2D4C08* self)
         vtx[1].v = 1.0f;
     }
     {
-        sV4_2D5048 topLeft = Sub_2D5048(topCentre, rr);
+        t4Vector topLeft = topCentre - rr;
         vtx[2].SetC((int)(col.g * 255.0f), (int)(col.b * 255.0f), (int)(col.a * 255.0f), (int)(col.r * 128.0f));
         vtx[2].q = 1.0f;
         vtx[2].pos = topLeft;
@@ -533,7 +423,7 @@ extern "C" void cAngerFX_render(sAnger_2D4C08* self)
         vtx[2].v = 0.0f;
     }
     {
-        sV4_2D5048 topRight = Add_2D5048(topCentre, rr);
+        t4Vector topRight = topCentre + rr;
         vtx[3].SetC((int)(col.g * 255.0f), (int)(col.b * 255.0f), (int)(col.a * 255.0f), (int)(col.r * 128.0f));
         vtx[3].q = 1.0f;
         vtx[3].pos = topRight;

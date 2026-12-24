@@ -49,19 +49,6 @@ INCLUDE_ASM("render/playershadow", func_00374D00);
 //100%
 INCLUDE_ASM("render/playershadow", cPlayerShadow_AddShadow);
 #ifdef SKIP_ASM
-// A t4Vector with constructors (ours has none), for the by-value temporaries and VU0 helpers below
-// (On Tour t4Vector(), t4Vector(float, float, float, float)).
-struct t4VectorInit : t4Vector {
-    t4VectorInit() {}
-    t4VectorInit(float ax, float ay, float az, float aw)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-        w = aw;
-    }
-};
-
 /**
  * Registers a rider's shadow with the renderer as a projective texture.
  *
@@ -72,7 +59,7 @@ struct t4VectorInit : t4Vector {
 void cPlayerShadow::AddShadow()
 {
     cGraphicsMan_TheGraphicsMan->AddProjectiveTexture(
-        t4VectorInit(mProjPos[0], mProjPos[1], mProjPos[2], 1.0f), mCProjMat, mUVProjMat,
+        t4Vector(mProjPos[0], mProjPos[1], mProjPos[2], 1.0f), mCProjMat, mUVProjMat,
         1.0f, mLockTexture);
 }
 #endif

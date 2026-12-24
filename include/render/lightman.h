@@ -44,6 +44,7 @@
 
 struct t4Matrix;
 struct t4Vector;
+struct t4vect;
 
 struct tLightRecord;                 // visualfx/worldlightman.h (0x70 bytes)
 struct tARGB;
@@ -100,7 +101,7 @@ extern "C" int tex_reorder4BitBlock(void* self, unsigned char* src, unsigned cha
 extern "C" void dma_waitFromScratchpadIdle();
 extern "C" void dma_waitToScratchpadIdle();
 extern "C" void DoLightningFlash(float flashDistance);
-extern "C" void vu0_readDataMemory(void* self, t4Vector* dst);
+extern "C" void vu0_readDataMemory(void* self, t4vect* dst);
 extern "C" void vu0_runProgramWithMatrices(void* self, const t4Matrix* mats);
 
 #endif /* RENDER_LIGHTMAN_H */

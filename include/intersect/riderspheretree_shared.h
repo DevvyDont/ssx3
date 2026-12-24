@@ -8,7 +8,7 @@
 
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4x4 matrix * vector).
-static inline t4Vector mtxMulVec_9B90(const t4Vector* m, const t4Vector* v)
+static inline t4Vector mtxMulVec_9B90(const t4Matrix& m, const t4vect* v)
 {
 #if EE_INLINE_ASM
     t4Vector r;
@@ -27,16 +27,11 @@ static inline t4Vector mtxMulVec_9B90(const t4Vector* m, const t4Vector* v)
         "sqc2         $vf12, %0\n"
         ".set pop\n"
         : "=m"(r)
-        : "m"(*v), "r"(m)
+        : "m"(*v), "r"(&m)
         : "memory");
     return r;
 #else
-    t4Vector r;
-    r.x = m->x * v->x + m[1].x * v->y + m[2].x * v->z + m[3].x * v->w;
-    r.y = m->y * v->x + m[1].y * v->y + m[2].y * v->z + m[3].y * v->w;
-    r.z = m->z * v->x + m[1].z * v->y + m[2].z * v->z + m[3].z * v->w;
-    r.w = m->w * v->x + m[1].w * v->y + m[2].w * v->z + m[3].w * v->w;
-    return r;
+    return Mat4MulVec(&m, *v);
 #endif /* EE_INLINE_ASM */
 }
 

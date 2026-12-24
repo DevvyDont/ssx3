@@ -16,13 +16,6 @@ inline void* operator new[](unsigned int, void* p) { return p; }
 //100%
 INCLUDE_ASM("path/all_in_one_path", func_0026BAE8);
 #ifdef SKIP_ASM
-// A 16-byte-aligned three-float vector global.
-struct sV3_BAE8 {
-    float x, y, z;
-    sV3_BAE8(float ax, float ay, float az) : x(ax), y(ay), z(az) {}
-    void* operator new(unsigned int, void* p) { return p; }
-} __attribute__((aligned(16)));
-
 // Three packed three-float vectors (D_004D3378).
 struct sV3x3_BAE8 {
     float v[9];
@@ -38,10 +31,10 @@ struct sSlot_BAE8 {
 };
 
 CFM_SAV_DECLARE(path)
-extern sV3_BAE8 D_004D3338;
-extern sV3_BAE8 D_004D3348;
-extern sV3_BAE8 D_004D3358;
-extern sV3_BAE8 D_004D3368;
+extern t3Vector D_004D3338;
+extern t3Vector D_004D3348;
+extern t3Vector D_004D3358;
+extern t3Vector D_004D3368;
 extern sV3x3_BAE8 D_004D3378;
 extern sSlot_BAE8 kAnimIDInvalid_path;
 
@@ -61,10 +54,10 @@ extern "C" void func_0026BAE8(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         CFM_SAV_CONSTRUCT(path);
-        new (&D_004D3338) sV3_BAE8(1.0f, 0.0f, 0.5f);
-        new (&D_004D3348) sV3_BAE8(0.5f, 0.0f, 0.0f);
-        new (&D_004D3358) sV3_BAE8(0.0f, 0.5f, 1.0f);
-        new (&D_004D3368) sV3_BAE8(0.0f, 0.0f, 0.5f);
+        new (&D_004D3338) t3Vector(1.0f, 0.0f, 0.5f);
+        new (&D_004D3348) t3Vector(0.5f, 0.0f, 0.0f);
+        new (&D_004D3358) t3Vector(0.0f, 0.5f, 1.0f);
+        new (&D_004D3368) t3Vector(0.0f, 0.0f, 0.5f);
         D_004D3378.v[0] = 1.0f;
         D_004D3378.v[1] = 1.0f;
         D_004D3378.v[2] = 1.0f;

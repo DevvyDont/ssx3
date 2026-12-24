@@ -49,7 +49,7 @@ void cFinishLineControl::gainFocus()
 {
     mMetrix->evReset(true);
     cRider* rider = this;
-    if (nFinishLineControl_kFinishStopThreshCPS < Vec4Length(*(&rider->mVelocity)))
+    if (nFinishLineControl_kFinishStopThreshCPS < Vec4Length(rider->mVelocity))
     {
         FinishState = 0;
         return;
@@ -121,9 +121,9 @@ void cFinishLineControl::update(const tFinishLineCmd& cmd)
             }
             else
             {
-                Vec4ScaleInPlaceSplitNoClobber(*(&mVelocity), 0.97f);
+                mVelocity *= 0.97f;
                 if (AbsF(mSlewed[3].cur) == 1.0f ||
-                    Vec4Length(*(&mVelocity)) < nFinishLineControl_kFinishStopThreshCPS)
+                    Vec4Length(mVelocity) < nFinishLineControl_kFinishStopThreshCPS)
                 {
                     FinishState = kFINISH_IntoStance;
                 }
@@ -139,7 +139,7 @@ void cFinishLineControl::update(const tFinishLineCmd& cmd)
         float floatZero = 0.0f;
         setupCrouchBrake(floatZero, floatZero);
         setupLean(floatZero);
-        Vec4ScaleInPlaceSplitNoClobber(*(&mVelocity), 0.93f);
+        mVelocity *= 0.93f;
         if (AbsF(mSlewed[3].cur) < 0.2f &&
             mSlewed[0].cur == floatZero)
         {
@@ -153,7 +153,7 @@ void cFinishLineControl::update(const tFinishLineCmd& cmd)
         break;
     }
     case kFINISH_Reaction:
-        *(&mVelocity) = *(t4Vector*)t4vect_Zero_view;
+        mVelocity = *(t4Vector*)t4vect_Zero_view;
         mRiderAnim->FrameRateFactor = 0.75f;
         checkForReaction();
         mRiderAnim->FrameRateFactor = 1.0f;
@@ -164,7 +164,7 @@ void cFinishLineControl::update(const tFinishLineCmd& cmd)
         }
         break;
     case kFINISH_Done:
-        *(&mVelocity) = *(t4Vector*)t4vect_Zero_view;
+        mVelocity = *(t4Vector*)t4vect_Zero_view;
         break;
     }
     if (anim != prev)

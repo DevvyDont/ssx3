@@ -138,8 +138,7 @@ void cCheatFX::update()
     float len = Vec4Length(curRider->mVelocity);
     if (len < curRider->mBoostMaxSpeed && len != 0.0f) {
         curRider->mVelocity = Vec4Normalize(curRider->mVelocity);
-        Vec4ScaleInPlace(mVelocity,
-                mBoostMaxSpeed * mCheatSpeedLerp + len * (1.0f - mCheatSpeedLerp));
+        mVelocity *= mBoostMaxSpeed * mCheatSpeedLerp + len * (1.0f - mCheatSpeedLerp);
         len = Vec4Length(mVelocity);
     }
     curRider = this;
@@ -152,9 +151,8 @@ void cCheatFX::update()
     if (!(0.0001f < Vec4Length(curRider->mVelocity))) {
         return;
     }
-    curRider->mVelocity = Vec4Add(Vec4Scale(Vec4Normalize(curRider->mGroundForward),
-            len * mCheatSteerAlign),
-                     Vec4Scale(Vec4Normalize(mVelocity), len * (1.0f - mCheatSteerAlign)));
+    curRider->mVelocity = Vec4Normalize(curRider->mGroundForward) * (len * mCheatSteerAlign)
+            + Vec4Normalize(mVelocity) * (len * (1.0f - mCheatSteerAlign));
     curRider = this;
     if (curRider->mVelocity.x < 0.0f && curRider->mVelocity.x >= 0.0f) {
         curRider->mVelocity = t4vect_Origin;

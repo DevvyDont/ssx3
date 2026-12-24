@@ -196,22 +196,16 @@ extern "C" void t4mat_invert(void* mat)
 //100%
 INCLUDE_ASM("bx/math3d", tPose_tPose);
 #ifdef SKIP_ASM
-// A t4Vector with EA's constructors (ours has none): the pose's position, built from the matrix's row 3.
-struct t4VectorXYZW : t4Vector {
-    t4VectorXYZW() {}
-    t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
 // tQuaternion_tQuaternion (below) fills the quaternion it is given and returns it.
-extern "C" t4Vector* tQuaternion_fromMatrix(t4Vector* quat, t4Matrix* mat) __asm__("tQuaternion_tQuaternion");
+extern "C" tQuaternion* tQuaternion_fromMatrix(tQuaternion* quat, t4Matrix* mat) __asm__("tQuaternion_tQuaternion");
 
 // A pose split from a rigid transform matrix: its translation row and its rotation quaternion (EA's tPose
 // constructor from a matrix, which retail's tPose_tPose is). Returning one constructs it in the caller's result.
 struct tPoseFromMatrix : tPose {
     tPoseFromMatrix(t4Matrix* mat)
     {
-        P = t4VectorXYZW(mat->row[3].x, mat->row[3].y, mat->row[3].z, mat->row[3].w);
-        t4Vector quat;
+        P = t4Vector(mat->row[3].x, mat->row[3].y, mat->row[3].z, mat->row[3].w);
+        tQuaternion quat;
         tQuaternion_fromMatrix(&quat, mat);
         Q = quat;
     }
@@ -306,31 +300,6 @@ struct sQuat_B9B0
     sQuat_B9B0(float ax, float ay, float az, float aw) { w = aw; x = ax; y = ay; z = az; }
 } __attribute__((aligned(16)));
 
-// PORT: PS2-only VU0 inline asm (v /= s, in place, via vdiv).
-static inline void DivScalar_B9B0(t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    int t;
-    __asm__(
-        "mfc1      %0, %2\n"
-        "qmtc2.ni  %0, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %1\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %1\n"
-        : "=&r"(t), "+m"(v)
-        : "f"(s)
-        : "memory");
-#else
-    float inv = 1.0f / s;
-    v.x *= inv;
-    v.y *= inv;
-    v.z *= inv;
-    v.w *= inv;
-#endif /* EE_INLINE_ASM */
-}
-
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline t4Vector QuatMul_B9B0(const t4Vector& a, const sQuat_B9B0& b)
 {
@@ -365,7 +334,7 @@ static inline t4Vector QuatMul_B9B0(const t4Vector& a, const sQuat_B9B0& b)
 static inline sQuat_B9B0 AxisAngle_B9B0(const t4Vector& axis, float angle)
 {
     float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
+    fSinCos(angle * 0.5f, s, c);
     return sQuat_B9B0(s * axis.x, s * axis.y, s * axis.z, c);
 }
 
@@ -392,7 +361,7 @@ extern "C" void tquat_rotateto(t4Vector* quat, t4Vector* fromVec, t4Vector* toVe
     float len = Vec4Length(axis);
     if (len == 0.0f)
         return;
-    DivScalar_B9B0(axis, len);
+    axis /= len;
     if (len > 0.99999f)
         len = 0.99999f;
     float ang;
@@ -407,52 +376,6 @@ extern "C" void tquat_rotateto(t4Vector* quat, t4Vector* fromVec, t4Vector* toVe
 //100%
 INCLUDE_ASM("bx/math3d", tquat_prerotateto);
 #ifdef SKIP_ASM
-// A t4Vector with EA's constructors (ours has none); the 4-float one stores w first (the rotation quaternion's
-// order in retail).
-struct t4VectorWXYZ : t4Vector {
-    t4VectorWXYZ() {}
-    t4VectorWXYZ(float ax, float ay, float az, float aw) { w = aw; x = ax; y = ay; z = az; }
-};
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline t4VectorWXYZ QuatMul_31BB30(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorWXYZ r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorWXYZ r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorWXYZ AxisAngle_31BB30(const t4Vector& axis, float angle)
-{
-    float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    return t4VectorWXYZ(s * axis.x, s * axis.y, s * axis.z, c);
-}
-
 /**
  * Pre-multiplies a quaternion by the rotation that turns one direction onto another.
  *
@@ -466,14 +389,14 @@ static inline t4VectorWXYZ AxisAngle_31BB30(const t4Vector& axis, float angle)
  */
 extern "C" void tquat_prerotateto(t4Vector* quat, const t4Vector* fromVec, const t4Vector* toVec)
 {
-    t4VectorWXYZ axis;
-    t4VectorWXYZ cr;
+    tQuaternion axis;
+    tQuaternion cr;
     Vec3CrossOut(cr, *fromVec, *toVec);
     axis = cr;
     float len = Vec4Length(axis);
     if (len == 0.0f)
         return;
-    Vec4DivInPlace(axis, len);
+    axis /= len;
     if (len > 0.99999f)
         len = 0.99999f;
     float ang;
@@ -481,19 +404,13 @@ extern "C" void tquat_prerotateto(t4Vector* quat, const t4Vector* fromVec, const
         ang = 3.1415927f - func_0031C128(len);
     else
         ang = func_0031C128(len);
-    *quat = QuatMul_31BB30(AxisAngle_31BB30(axis, ang), *quat);
+    *quat = QuatMul(AxisAngle(axis, ang), *quat);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/math3d", tquat_slerp);
 #ifdef SKIP_ASM
-// A tQuaternion with EA's constructors (ours has none): the result, built from its four components.
-struct tQuaternionXYZW : tQuaternion {
-    tQuaternionXYZW() {}
-    tQuaternionXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
 /**
  * Returns the spherical linear interpolation between two quaternions.
  *
@@ -508,10 +425,10 @@ struct tQuaternionXYZW : tQuaternion {
  * @return the interpolated quaternion
  */
 // Quaternion slerp.
-extern "C" tQuaternionXYZW tquat_slerp(const tQuaternion* fromQuat, const tQuaternion* toQuat, float blend)
+extern "C" t4Vector tquat_slerp(const tQuaternion* fromQuat, const tQuaternion* toQuat, float blend)
 {
     float cosom = fromQuat->x * toQuat->x + fromQuat->y * toQuat->y + fromQuat->z * toQuat->z + fromQuat->w * toQuat->w;
-    tQuaternionXYZW to;
+    t4Vector to;
     if (cosom < 0.0f) {
         cosom = -cosom;
         to.x = -toQuat->x;
@@ -534,7 +451,7 @@ extern "C" tQuaternionXYZW tquat_slerp(const tQuaternion* fromQuat, const tQuate
         fromWeight = 1.0f - blend;
         toWeight = blend;
     }
-    tQuaternionXYZW result(fromWeight * fromQuat->x + toWeight * to.x, fromWeight * fromQuat->y + toWeight * to.y,
+    t4Vector result(fromWeight * fromQuat->x + toWeight * to.x, fromWeight * fromQuat->y + toWeight * to.y,
                            fromWeight * fromQuat->z + toWeight * to.z, fromWeight * fromQuat->w + toWeight * to.w);
     return result;
 }
@@ -554,12 +471,11 @@ enum eQuarterTurns { kNoTurn = 0, kQuarterTurn = 1, kHalfTurn = 2, kThreeQuarter
  * remainder from a degree-9 odd polynomial and the cosine as sqrt(1 - sine^2), then swaps and negates them by
  * quadrant & 3.
  *
- * @param sout  receives sin(@p x)
- * @param cout  receives cos(@p x)
  * @param x  the angle in radians
+ * @param sinOut  receives sin(@p x)
+ * @param cosOut  receives cos(@p x)
  */
-// sincos(x): quadrant reduction by pi/2, sin polynomial, cos = sqrt(1 - sin^2).
-extern "C" void fSinCos(float* sout, float* cout, float x)
+extern "C" void sinCos(float* sinOut, float* cosOut, float x)
 {
     float quadrantF = x * 0.63661975f;
     if (x < 0.0f)
@@ -584,20 +500,20 @@ extern "C" void fSinCos(float* sout, float* cout, float x)
     switch (quadrant & 3)
     {
     case kNoTurn:
-        *sout = sinPart;
-        *cout = cosPart;
+        *sinOut = sinPart;
+        *cosOut = cosPart;
         break;
     case kQuarterTurn:
-        *sout = cosPart;
-        *cout = -sinPart;
+        *sinOut = cosPart;
+        *cosOut = -sinPart;
         break;
     case kHalfTurn:
-        *sout = -sinPart;
-        *cout = -cosPart;
+        *sinOut = -sinPart;
+        *cosOut = -cosPart;
         break;
     case kThreeQuarterTurns:
-        *sout = -cosPart;
-        *cout = sinPart;
+        *sinOut = -cosPart;
+        *cosOut = sinPart;
         break;
     }
 }

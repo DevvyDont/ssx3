@@ -207,16 +207,10 @@ struct sV4_5778 {
     float x, y, z, w;
     sV4_5778() {}
     sV4_5778(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-    sV4_5778(const struct sV3_5778& v);
+    sV4_5778(const struct t3Vector& v);
 } __attribute__((aligned(16)));
 
-struct sV3_5778 {
-    float x, y, z;
-    sV3_5778() {}
-    sV3_5778(float ax, float ay, float az) : x(ax), y(ay), z(az) {}
-};
-
-inline sV4_5778::sV4_5778(const sV3_5778& v) : x(v.x), y(v.y), z(v.z), w(0.0f) {}
+inline sV4_5778::sV4_5778(const t3Vector& v) : x(v.x), y(v.y), z(v.z), w(0.0f) {}
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy).
 static inline void CopyMatrix_5778(void* dst, const void* src)
@@ -236,62 +230,6 @@ static inline void CopyMatrix_5778(void* dst, const void* src)
         : "memory");
 #else
     *(t4Matrix*)dst = *(t4Matrix*)src;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
-static inline void MulMatrix_5778(void* d, const void* a, const void* b)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        :
-        : "r"(d), "r"(a), "r"(b)
-        : "memory");
-#else
-    t4Matrix result;
-    for (int i = 0; i < 4; i++) {
-        result.row[i].x = ((t4Matrix*)a)->row[0].x * ((t4Matrix*)b)->row[i].x
-            + ((t4Matrix*)a)->row[1].x * ((t4Matrix*)b)->row[i].y
-            + ((t4Matrix*)a)->row[2].x * ((t4Matrix*)b)->row[i].z + ((t4Matrix*)a)->row[3].x * ((t4Matrix*)b)->row[i].w;
-        result.row[i].y = ((t4Matrix*)a)->row[0].y * ((t4Matrix*)b)->row[i].x
-            + ((t4Matrix*)a)->row[1].y * ((t4Matrix*)b)->row[i].y
-            + ((t4Matrix*)a)->row[2].y * ((t4Matrix*)b)->row[i].z + ((t4Matrix*)a)->row[3].y * ((t4Matrix*)b)->row[i].w;
-        result.row[i].z = ((t4Matrix*)a)->row[0].z * ((t4Matrix*)b)->row[i].x
-            + ((t4Matrix*)a)->row[1].z * ((t4Matrix*)b)->row[i].y
-            + ((t4Matrix*)a)->row[2].z * ((t4Matrix*)b)->row[i].z + ((t4Matrix*)a)->row[3].z * ((t4Matrix*)b)->row[i].w;
-        result.row[i].w = ((t4Matrix*)a)->row[0].w * ((t4Matrix*)b)->row[i].x
-            + ((t4Matrix*)a)->row[1].w * ((t4Matrix*)b)->row[i].y
-            + ((t4Matrix*)a)->row[2].w * ((t4Matrix*)b)->row[i].z + ((t4Matrix*)a)->row[3].w * ((t4Matrix*)b)->row[i].w;
-    }
-    *(t4Matrix*)d = result;
 #endif /* EE_INLINE_ASM */
 }
 
@@ -384,14 +322,14 @@ static inline float Sqrt_5778(float x)
 #endif /* EE_INLINE_ASM */
 }
 
-static inline sV3_5778 Normalize_5778(const sV3_5778& v)
+static inline t3Vector Normalize_5778(const t3Vector& v)
 {
     float len = Sqrt_5778(v.x * v.x + v.y * v.y + v.z * v.z);
     if (len != 0.0f) {
         float inv = 1.0f / len;
-        return sV3_5778(v.x * inv, v.y * inv, v.z * inv);
+        return t3Vector(v.x * inv, v.y * inv, v.z * inv);
     }
-    return sV3_5778(v.x, v.y, v.z);
+    return t3Vector(v.x, v.y, v.z);
 }
 
 // Avalanche path data: 10 bytes per frame (30 frames per second):
@@ -454,8 +392,6 @@ extern "C" void tActiveAvalancheNode_calculateScale_Data(void* self, float t) __
 // PORT: sine/cosine; the angle is set up first at both calls here (other units declare it (s, c, angle),
 // which uses the same registers), so it is declared angle-first under its own name.
 #ifdef HOST
-extern "C" void fSinCos(float* s, float* c, float angle);
-static inline void fSinCos_5778(float angle, float* s, float* c) { fSinCos(s, c, angle); }
 #else
 extern "C" void fSinCos_5778(float angle, float* s, float* c) __asm__("fSinCos");
 #endif /* HOST */
@@ -482,7 +418,7 @@ static inline void RotateFrame_5778(T* obj, const sV4_5778& axis, float angle)
     saved.r3 = t4vect_Origin_5778;
     float s;
     float c;
-    fSinCos_5778(angle, &s, &c);
+    fSinCos(angle, s, c);
     float t = 1.0f - c;
     float tx = t * axis.x;
     float ty = t * axis.y;
@@ -507,7 +443,7 @@ static inline void RotateFrame_5778(T* obj, const sV4_5778& axis, float angle)
     obj->mat.r0.z = tz * axis.x + sy;
     obj->mat.r1.z = tz * axis.y - sx;
     obj->mat.r2.z = tz * axis.z + c;
-    MulMatrix_5778(&m, &m, &saved);
+    *(t4Matrix*)&m *= *(t4Matrix*)&saved;
 }
 
 // Compiled-out (release) assert.
@@ -592,7 +528,8 @@ extern "C" tFrameData_5778 tActiveAvalancheNode_getFrameData(sAvAct_5778* self, 
                 vAddEq_5778(self->pos, sV4_5778(self->data->frames[self->frame * kAvFrameSize_5778 + kAvVel_5778] * 2.0f,
                                                 self->data->frames[self->frame * kAvFrameSize_5778 + kAvVel_5778 + 1] * 2.0f,
                                                 self->data->frames[self->frame * kAvFrameSize_5778 + kAvVel_5778 + 2] * 2.0f, 0.0f));
-                sV4_5778 axis(Normalize_5778(sV3_5778(self->data->frames[self->frame * kAvFrameSize_5778 + kAvAxis_5778] * (1.0f / 127.0f),
+                sV4_5778 axis(Normalize_5778(t3Vector(self->data->frames[self->frame * kAvFrameSize_5778
+                        + kAvAxis_5778] * (1.0f / 127.0f),
                                                       self->data->frames[self->frame * kAvFrameSize_5778 + kAvAxis_5778 + 1] * (1.0f / 127.0f),
                                                       self->data->frames[self->frame * kAvFrameSize_5778 + kAvAxis_5778 + 2] * (1.0f / 127.0f))));
                 // The angle byte spans 0..120 degrees (2.0943951 rad) per frame.
@@ -616,7 +553,8 @@ extern "C" tFrameData_5778 tActiveAvalancheNode_getFrameData(sAvAct_5778* self, 
                                      self->m_emitterAlphaScale),
                             cAvalanche_m_PatchColourScale2);
     fd.mat = self->mat;
-    sV4_5778 axis(Normalize_5778(sV3_5778(self->data->frames[frame * kAvFrameSize_5778 + kAvAxis_5778] * (1.0f / 127.0f),
+    sV4_5778 axis(Normalize_5778(t3Vector(self->data->frames[frame * kAvFrameSize_5778 + kAvAxis_5778]
+            * (1.0f / 127.0f),
                                           self->data->frames[frame * kAvFrameSize_5778 + kAvAxis_5778 + 1] * (1.0f / 127.0f),
                                           self->data->frames[frame * kAvFrameSize_5778 + kAvAxis_5778 + 2] * (1.0f / 127.0f))));
     RotateFrame_5778(&fd, axis, frac * ((unsigned char)self->data->frames[frame * kAvFrameSize_5778 + kAvRot_5778] * 2.0943951f) * (1.0f / 255.0f));
@@ -627,44 +565,6 @@ extern "C" tFrameData_5778 tActiveAvalancheNode_getFrameData(sAvAct_5778* self, 
 //100%
 INCLUDE_ASM("visualfx/avalanche", cAvalanche_getColour);
 #ifdef SKIP_ASM
-// t4Vector with EA's inline constructors (On Tour t4Vector() and t4Vector(float, float, float, float)); the functions
-// below in this unit use it too.
-struct t4VectorCtor : public t4Vector {
-    t4VectorCtor() {}
-    t4VectorCtor(float ax, float ay, float az, float aw)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-        w = aw;
-    }
-};
-extern t4VectorCtor t4vect_Origin_view __asm__("t4vect_Origin");
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4VectorCtor vScale_6290(const t4VectorCtor& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
 
 /**
  * Returns the colour of the avalanche node bound to an instance, alpha first.
@@ -678,21 +578,20 @@ static inline t4VectorCtor vScale_6290(const t4VectorCtor& v, float s)
  * @param inst  the instance record bound to the node
  * @return the colour as (alpha, red, green, blue)
  */
-extern "C" t4VectorCtor cAvalanche_getColour(tInstanceRecord* inst)
+extern "C" t4Vector cAvalanche_getColour(tInstanceRecord* inst)
 {
     tAvalancheNode* node = cAvalanche_m_nodeList[inst->m_sRenderFlags >> 8];
     tActiveAvalancheNode* activeNode = node->m_activeNode;
     if (activeNode != 0) {
-        return t4VectorCtor(activeNode->m_colour.w, activeNode->m_colour.x, activeNode->m_colour.y,
+        return t4Vector(activeNode->m_colour.w, activeNode->m_colour.x, activeNode->m_colour.y,
                              activeNode->m_colour.z);
     }
     tAvalanchePackedFrameData* history = node->m_history;
     if (history != 0) {
-        return vScale_6290(t4VectorCtor(1.0f, (float)history->m_r * 0.0078125f, (float)history->m_g * 0.0078125f,
-                                         (float)history->m_b * 0.0078125f),
-                           cAvalanche_m_PatchColourScale2);
+        return t4Vector(1.0f, (float)history->m_r * 0.0078125f, (float)history->m_g * 0.0078125f,
+                (float)history->m_b * 0.0078125f) * cAvalanche_m_PatchColourScale2;
     }
-    return t4vect_Origin_view;
+    return t4vect_Origin;
 }
 #endif
 
@@ -773,62 +672,6 @@ void cAvalanche::init()
 //100%
 INCLUDE_ASM("visualfx/avalanche", tAvalancheNode_fixVelocity);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4VectorCtor vNorm_64D8(const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4VectorCtor vScale_64D8(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 static inline int isBad_64D8(const float* f)
 {
     unsigned int b = *(const unsigned int*)f;
@@ -850,10 +693,10 @@ static inline int isBad_64D8(const float* f)
 void tAvalancheNode::fixVelocity(t4Vector& velocity)
 {
     if (cAvalanche::m_MaxVelocity < Vec4Length(velocity))
-        velocity = vScale_64D8(vNorm_64D8(velocity), cAvalanche::m_MaxVelocity);
+        velocity = Vec4Normalize(velocity) * cAvalanche::m_MaxVelocity;
     int bad = isBad_64D8(&velocity.x) || isBad_64D8(&velocity.y) || isBad_64D8(&velocity.z) || isBad_64D8(&velocity.w);
     if (bad)
-        velocity = t4VectorCtor(10.0f, 10.0f, 10.0f, 0.0f);
+        velocity = t4Vector(10.0f, 10.0f, 10.0f, 0.0f);
 }
 #endif
 
@@ -1439,9 +1282,9 @@ extern tBxVertex vertlist_8A00[] __asm__("vertlist");
 
 // matrix *= matrix through VU0. Declared to return the matrix by value but there is no return statement (g++ 2.95
 // accepts it); the ignored by-value result is the unwritten 64-byte call temp in the retail frame.
-static inline t4Matrix operator*=(t4Matrix& a, const t4Matrix& b)
+static inline t4Matrix MulEq_8A00(t4Matrix& a, const t4Matrix& b)
 {
-    Mat4MulInPlaceVolatile(&a, &b);
+    a *= b;
 #ifdef HOST
     // clang compiles flowing off the end of a value-returning function to a trap (ud2); g++ 2.95 just returns
     return a;
@@ -1457,7 +1300,7 @@ static inline void Rotate_8A00(t4Matrix& m, const t4Vector& axis, float angle)
     Mat4CopyVolatile(&old, &m);
     t4Vector trans = old.row[3];
     old.row[3] = t4vect_Origin;
-    fSinCos(&s, &c, angle);
+    fSinCos(angle, s, c);
     float t = 1.0f - c;
     float x = axis.x;
     float y = axis.y;
@@ -1485,7 +1328,7 @@ static inline void Rotate_8A00(t4Matrix& m, const t4Vector& axis, float angle)
     m.row[0].z = tz * x + sy;
     m.row[1].z = tz * y - sx;
     m.row[2].z = tz * z + c;
-    m *= old;
+    MulEq_8A00(m, old);
 }
 
 static inline void PushRS_8A00(cPS2GraphicsMan* ctx)
@@ -1521,10 +1364,10 @@ void tActiveAvalancheNode::renderLines()
         int i = 0;
         t4Vector pos = node->m_node->m_start;
         for (; i < (int)(node->m_node)->m_life; i++) {
-            t4VectorCtor scratchVec(((node->m_node)->m_history)[i].m_x * 2.0f,
+            t4Vector scratchVec(((node->m_node)->m_history)[i].m_x * 2.0f,
                                     ((node->m_node)->m_history)[i].m_y * 2.0f,
                                     ((node->m_node)->m_history)[i].m_z * 2.0f, 0.0f);
-            Vec4AddInPlace(pos, scratchVec);
+            pos += scratchVec;
             t3VectorCtor n = Normalize_8A00(t3VectorCtor(((node->m_node)->m_history)[i].m_rx * (1.0f / 127.0f),
                                                          ((node->m_node)->m_history)[i].m_ry * (1.0f / 127.0f),
                                                          ((node->m_node)->m_history)[i].m_rz * (1.0f / 127.0f)));
@@ -1898,7 +1741,7 @@ int cAvalanche::triggerAvalanche(int id)
                             act->m_position = objPosition;
                         }
                         Mat4CopyVolatile(&act->m_rotation, &t4mat_Identity);
-                        act->m_colour = t4VectorCtor(1.0f, 1.0f, 1.0f, 1.0f);
+                        act->m_colour = t4Vector(1.0f, 1.0f, 1.0f, 1.0f);
                         act->calculateScale(0.0f);
                         if (n->m_hasEmitter) {
                             act->m_emitter.reset();
@@ -1907,7 +1750,7 @@ int cAvalanche::triggerAvalanche(int id)
                             float flakeRed = cRenderStateMan::SnowFlakeColourR(0);
                             float gg = cRenderStateMan::SnowFlakeColourG(0);
                             float flakeBlue = cRenderStateMan::SnowFlakeColourB(0);
-                            act->m_emitter.m_emitter.C0 = t4VectorCtor(flakeRed, gg, flakeBlue, 0.0f);
+                            act->m_emitter.m_emitter.C0 = t4Vector(flakeRed, gg, flakeBlue, 0.0f);
                         }
                         break;
                     }
@@ -2202,7 +2045,7 @@ void cAvalanche::resolveDataPointers()
         for (tAvalancheNode* n = avalanche->m_nodeList; n != 0; n = n->m_next) {
             cursor += 4;
             float* start = (float*)cursor;
-            n->m_start = t4VectorCtor(start[0], start[1], start[2], 1.0f);
+            n->m_start = t4Vector(start[0], start[1], start[2], 1.0f);
             cursor += 12;
             if (n->m_historyDeleteable && n->m_history)
                 cMemMan_free(n->m_history);
@@ -2314,7 +2157,7 @@ extern "C" sAvInfo_A1C0 cAvalanche_getAvalancheDataByPosition(t3Vector position)
             sVec4_A1C0 offset = vSub_A1C0(sVec4_A1C0(position.x, position.y, position.z, 1.0f), n->m_position);
             float dist = Vec4Length(offset);
             if (dist < 225000000.0f) {
-                Vec4AddInPlaceSplitNoClobber(posData.center, n->m_position);
+                posData.center += n->m_position;
                 posData.total += n->m_objectScale;
                 posData.minDist = MinOf(posData.minDist, dist);
                 posData.any |= n->m_node->m_baseType == tAvalancheNode::kBase_Permanent;
@@ -2322,7 +2165,7 @@ extern "C" sAvInfo_A1C0 cAvalanche_getAvalancheDataByPosition(t3Vector position)
             }
         }
     }
-    Vec4DivInPlaceNoClobber(posData.center, (float)posData.count);
+    posData.center /= (float)posData.count;
     posData.total = posData.total / (float)posData.count;
     return posData;
 }

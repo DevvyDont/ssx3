@@ -98,17 +98,17 @@ void cMagnetModifier::update()
         return;
     }
     Time += cObjectInterface_getUpdateTime();
-    t4Vector delta = Vec4SubNoClobber(*cObjectInterface_getPosition(Being), *(&Offset));
+    t4Vector delta = *cObjectInterface_getPosition(Being) - Offset;
     float len = Vec4Length(delta);
     if (len < 50.0f) {
         AllowCollide = true;
     } else {
-        t4Vector step = Vec4ScaleNoClobber(delta, Speed / len * Time);
+        t4Vector step = delta * (Speed / len * Time);
         if (len < Vec4Length(step)) {
             AllowCollide = true;
             step = delta;
         }
-        Vec4AddInPlaceSplitNoClobber(*(&Offset), step);
+        Offset += step;
     }
     RootTransformDirty = 1;
 }

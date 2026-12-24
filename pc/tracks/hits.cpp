@@ -196,7 +196,7 @@ float Contact(cRider* r, const tIntersectInfo& h, tCollideInfo& info, int flatte
     if (flatten && r->isGroundNormalValid()) {
         const t4Vector& g = r->mGroundNormal;
         float d = Dot4(n, g);
-        t4Vector f = {n.x - g.x * d, n.y - g.y * d, n.z - g.z * d, n.w - g.w * d};
+        t4Vector f(n.x - g.x * d, n.y - g.y * d, n.z - g.z * d, n.w - g.w * d);
         float len = __builtin_sqrtf(Dot4(f, f));
         if (len < kFlatMin) {
             n = g;
@@ -209,7 +209,7 @@ float Contact(cRider* r, const tIntersectInfo& h, tCollideInfo& info, int flatte
         }
     }
     const t4Vector& v = r->mVelocity;
-    t4Vector rel = {v.x - h.Ivel.x, v.y - h.Ivel.y, v.z - h.Ivel.z, v.w - h.Ivel.w};
+    t4Vector rel(v.x - h.Ivel.x, v.y - h.Ivel.y, v.z - h.Ivel.z, v.w - h.Ivel.w);
     const float signedK = -Dot4(n, rel);  // the closing speed, signed: OG's / Tricky's contact +48
     float k = signedK >= 0.0f ? signedK : 0.0f;     // SSX 3's tCollideInfo::Vel (>= 0), for the collide script
     float sp = __builtin_sqrtf(Dot4(v, v));

@@ -540,9 +540,9 @@ void cMultiParticle::render()
         tInstanceRecord* inst = instanceRecord58260(InstIds[i], (cWorld*)cObjectInterface_getWorld());
         if (inst != 0) {
             tBoundBox bounds = BoundBox;
-            Vec4AddInPlaceSplitByValue(bounds.MinPoint, instancePos58260(inst));
-            Vec4AddInPlaceSplitByValue(bounds.MaxPoint, instancePos58260(inst));
-            Emitter->render(bounds, Vec4Add(instancePos58260(inst), Offset));
+            bounds.MinPoint += instancePos58260(inst);
+            bounds.MaxPoint += instancePos58260(inst);
+            Emitter->render(bounds, instancePos58260(inst) + Offset);
         }
     }
 }

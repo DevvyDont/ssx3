@@ -21,35 +21,6 @@ extern "C" void cRiderSphereTree__cRiderSphereTree(cRiderSphereTree* self, int f
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("intersect/worldrider", cWorldRider_cWorldRider);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float adds).
-static inline t4Vector vecAdd_2F650(t4Vector* a, t4Vector* b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(r)
-        : "m"(*a), "m"(*b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a->x + b->x;
-    r.y = a->y + b->y;
-    r.z = a->z + b->z;
-    r.w = a->w + b->w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-
-
 /**
  * Wraps a rider's collision spheres as a world intersection object.
  *
@@ -69,7 +40,7 @@ cWorldRider::cWorldRider(cRiderSphereTree* ast, bool isLow)
     st = ast;
     mPrecision = isLow ? kIntPrecision_Low : kIntPrecision_Med;
     ast->GetMaskBoundBox(boxMin, boxMax);
-    boxCenter = Vec4ScaleNoReorder(vecAdd_2F650(&boxMin, &boxMax), 0.5f);
+    boxCenter = (boxMin + boxMax) * 0.5f;
 }
 #endif
 
@@ -104,60 +75,6 @@ extern "C" void cWorldRider__cWorldRider(cWorldRider* self, int flags)
 //100%
 INCLUDE_ASM("intersect/worldrider", cWorldRider_IsInBoxTransformed);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float subs).
-static inline t4Vector sphereVecSub(t4Vector* a, t4Vector* b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(r)
-        : "m"(*a), "m"(*b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a->x - b->x;
-    r.y = a->y - b->y;
-    r.z = a->z - b->z;
-    r.w = a->w - b->w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float adds).
-static inline t4Vector sphereVecAddR(t4Vector* a, t4Vector* b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(r)
-        : "m"(*a), "m"(*b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a->x + b->x;
-    r.y = a->y + b->y;
-    r.z = a->z + b->z;
-    r.w = a->w + b->w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
  * Tells whether the rider's current sphere tree's root sphere overlaps an axis-aligned box.
  *
@@ -176,8 +93,8 @@ bool cWorldRider::IsInBoxTransformed(const t3Vector& mn, const t3Vector& mx) con
     rv.y = rad;
     rv.z = rad;
     rv.w = 0;
-    t4Vector lo = sphereVecSub(&st->boundCen, &rv);
-    t4Vector hi = sphereVecAddR(&st->boundCen, &rv);
+    t4Vector lo = st->boundCen - rv;
+    t4Vector hi = st->boundCen + rv;
     if (mx.x >= lo.x && mn.x <= hi.x && mx.y >= lo.y && mn.y <= hi.y &&
         lo.z <= mx.z && mn.z <= hi.z) {
         inside = true;
@@ -270,9 +187,9 @@ bool cWorldRider::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const t
     t4Vector overlap;
     bool result = cRiderSphereTree_IsTriCollision(st, &vertA, &vertB, &vertC, &n, &overlap, &ipos);
     if (result) {
-        float len = Vec4LengthGpr(overlap);
+        float len = Vec4Length(overlap);
         outLen = len;
-        outDir = Vec4DivNoReorder(overlap, len);
+        outDir = overlap / len;
     }
     return result;
 }
@@ -305,9 +222,9 @@ bool cWorldRider::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB, c
     t4Vector overlap;
     bool result = cRiderSphereTree_Is2SidedTriCollision(st, &vertA, &vertB, &vertC, &n, &overlap, &ipos);
     if (result) {
-        float len = Vec4LengthGpr(overlap);
+        float len = Vec4Length(overlap);
         outLen = len;
-        outDir = Vec4DivNoReorder(overlap, len);
+        outDir = overlap / len;
     }
     return result;
 }
@@ -333,7 +250,7 @@ int cWorldRider::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) cons
     if (bxSphereTree_IsRiderTreeCollision(tree, st, &(hit->Inorm), hit) != 0) {
         float len = Vec4Length((hit->Inorm));
         hit->Iparam = len;
-        Vec4DivInPlace((hit->Inorm), len);
+        (hit->Inorm) /= len;
         return 1;
     }
     return 0;
@@ -356,7 +273,7 @@ int cWorldRider::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersect
     if (st->IsBoxCollision(bMin, bMax, &(hit->Inorm), hit) != 0) {
         float len = Vec4Length((hit->Inorm));
         hit->Iparam = len;
-        Vec4DivInPlace((hit->Inorm), len);
+        (hit->Inorm) /= len;
         return 1;
     }
     return 0;

@@ -73,7 +73,7 @@ void cRider::initPath(bool flag)
         pos.y = startPoint->Pos.y;
         pos.z = startPoint->Pos.z;
         pos.w = 1.0f;
-        Vec4AddInPlaceSplitByValueNoReorder(pos, Vec4ScaleNoClobber(dir, getStartGateHorizOffset()));
+        Vec4AddInPlaceSplitByValueNoReorder(pos, dir * getStartGateHorizOffset());
         putAt(pos, (const float*)&dir, 0.0f, 5);
         PC_HOOK(track_start, this, &pos, &dir);
     }
@@ -96,7 +96,7 @@ void cRider::initPath(bool flag)
     res = cPath_intersectPath1(AIPath, &mPosition, &PathPos, &PathDistXY, mAIPathHint, 1);
     PrevPathParam = PathParam = res;
     t4Vector pos2 = AIPath->getPathPos(res + 796.0f);
-    *(&IntersectPos) = pos2;
+    IntersectPos = pos2;
 }
 #endif
 
@@ -280,7 +280,7 @@ void cRider::updateAIPath()
     else
         PathParam = cPath_intersectPath(AIPath, &mPosition, &PathPos, &PathDistXY, 0);
     float k = calculateAheadDist(nf);
-    *(&IntersectPos) = AIPath->getPathPos(PathParam + k);
+    IntersectPos = AIPath->getPathPos(PathParam + k);
     cRider_setAimTarget_2(((char*)this), nf);
     if (0.0f < MinDistanceLeft)
     {
@@ -323,14 +323,14 @@ void cRider::checkTrackPathSwitch(bool skipCur)
     cTrackPath* paths[3];
     t4Vector out;
     t4Vector pos;
-    float len = Vec4Length(*(&mVelocity));
+    float len = Vec4Length(mVelocity);
     void* best = TrackPath;
     float bestD = 1.0e37f;
     if (len == 0.0f) {
-        pos = *(&mPosition);
+        pos = mPosition;
     } else {
         float aheadScale = calculateAheadDist(1) / len;
-        pos = Vec4AddNoClobber(*(&mPosition), Vec4ScaleNoClobber(*(&mVelocity), aheadScale));
+        pos = mPosition + mVelocity * aheadScale;
     }
     int n = ((cPathSys*)gPaths)->getNearTrackPaths((float*)&pos, paths, 3);
     for (int i = 0; i < n; i++) {
@@ -345,8 +345,8 @@ void cRider::checkTrackPathSwitch(bool skipCur)
             }
         }
         nearParam += 796.0f;
-        t4Vector aheadDelta = Vec4SubNoClobber(pos, paths[i]->getPathPos(nearParam));
-        t4Vector nearDelta = Vec4SubNoClobber(*(&mPosition), out);
+        t4Vector aheadDelta = pos - paths[i]->getPathPos(nearParam);
+        t4Vector nearDelta = mPosition - out;
         float dist = Vec4Dot(nearDelta, nearDelta) + Vec4Dot(aheadDelta, aheadDelta);
         if (dist < bestD) {
             best = paths[i];
@@ -381,14 +381,14 @@ void cRider::checkAIPathSwitch(bool keep)
     cAIPath* paths[6];
     t4Vector out;
     t4Vector pos;
-    float len = Vec4Length(*(&mVelocity));
+    float len = Vec4Length(mVelocity);
     cAIPath* best = 0;
     float bestD = 1.0e37f;
     float bestW = -1.0f;
     if (len == 0.0f) {
-        pos = *(&mPosition);
+        pos = mPosition;
     } else {
-        pos = Vec4AddNoClobber(*(&mPosition), Vec4ScaleNoClobber(*(&mVelocity), 796.0f / len));
+        pos = mPosition + mVelocity * (796.0f / len);
     }
     int n = ((cPathSys*)gPaths)->getNearAIPaths((float*)&pos, paths, 6, false);
     for (int i = 0; i < n; i++) {
@@ -400,8 +400,8 @@ void cRider::checkAIPathSwitch(bool keep)
         if (paths[i]->getLength() - 200.0f < nearParam) {
             continue;
         }
-        t4Vector aheadDelta = Vec4SubNoClobberVolatile(pos, paths[i]->getPathPos(nearParam + 796.0f));
-        t4Vector nearDelta = Vec4SubNoClobberVolatile(*(&mPosition), out);
+        t4Vector aheadDelta = pos - paths[i]->getPathPos(nearParam + 796.0f);
+        t4Vector nearDelta = mPosition - out;
         float dist = Vec4Dot(nearDelta, nearDelta) + Vec4Dot(aheadDelta, aheadDelta);
         if (isComputer() == true) {
             dist = scorePath(paths[i]);
@@ -427,7 +427,7 @@ void cRider::checkAIPathSwitch(bool keep)
         mAIPathHint->NodeID = -1;
         float pathParam = cPath_intersectPath1(AIPath, &mPosition, &PathPos, &PathDistXY, mAIPathHint, 1);
         PathParam = pathParam;
-        *(&IntersectPos) = AIPath->getPathPos(pathParam + 796.0f);
+        IntersectPos = AIPath->getPathPos(pathParam + 796.0f);
         PrevPathParam = PathParam;
     }
 }
@@ -466,8 +466,8 @@ void cRider::switchToResetPath()
         if (isHuman() == 0 && len - 200.0f < nearParam)
             continue;
         float aheadParam = nearParam + 796.0f;
-        t4Vector aheadDelta = Vec4SubNoClobber(*(&mPosition), cAIPath_getResetPos((cPath*)paths[i], &aheadParam));
-        t4Vector nearDelta = Vec4SubNoClobber(*(&mPosition), pos);
+        t4Vector aheadDelta = mPosition - cAIPath_getResetPos((cPath*)paths[i], &aheadParam);
+        t4Vector nearDelta = mPosition - pos;
         float dist = Vec4Dot(nearDelta, nearDelta) + Vec4Dot(aheadDelta, aheadDelta);
         if (dist < bestD)
         {
@@ -483,9 +483,9 @@ void cRider::switchToResetPath()
         AIPath = (cAIPath*)best;
     mAIPathHint->NodeID = -1;
     PathParam = cPath_intersectPath1(AIPath, &mPosition, &PathPos, &PathDistXY, mAIPathHint, 1);
-    *(&PathPos) = cAIPath_getResetPos(AIPath, (float*)(&PathParam));
+    PathPos = cAIPath_getResetPos(AIPath, (float*)(&PathParam));
     float aimParam = PathParam + 796.0f;
-    *(&IntersectPos) = cAIPath_getResetPos(AIPath, &aimParam);
+    IntersectPos = cAIPath_getResetPos(AIPath, &aimParam);
     PrevPathParam = PathParam;
 }
 #endif

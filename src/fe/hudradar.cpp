@@ -151,8 +151,8 @@ void cHUDRadar::calcLayout(tRect* screenRect, tRect* area)
     unk_014 = area->Y + arrowHeight;
     unk_018 = unk_00C;
     unk_01C = (unk_00C - unk_008 - arrowHeight) * 0.0001f;
-    (*(&unk_020)) = *area;
-    unk_030 = (*(&unk_020)).H * 0.0001f;
+    unk_020 = *area;
+    unk_030 = (unk_020).H * 0.0001f;
 }
 #endif
 

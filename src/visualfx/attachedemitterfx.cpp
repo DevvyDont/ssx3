@@ -31,7 +31,7 @@
 extern int D_004A3AFC;
 // A bone matrix as cAttachedEmitterFX_update (below) reads it; cPunchFX_update uses t4Matrix.
 struct sMat_1150 {
-    t4Vector r[4];
+    t4vect r[4];
 };
 
 // The same copy on cAttachedEmitterFX_update's matrix view.
@@ -303,133 +303,6 @@ struct sFxMgr_1A08 {
     int mDisableSnowTrailSpray;     // 0xA0
 };
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float len_1A08(const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-#else
-    float r;
-    r = __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector scale_1A08(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector add_1A08(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void addEq_1A08(t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b)
-        : "memory");
-#else
-    a.x += b.x;
-    a.y += b.y;
-    a.z += b.z;
-    a.w += b.w;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (matrix * vector).
-static inline t4Vector mul_1A08(const sMat_1150& m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf8, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "r"(&m), "m"(v)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = m.r[0].x * v.x + m.r[1].x * v.y + m.r[2].x * v.z + m.r[3].x * v.w;
-    r.y = m.r[0].y * v.x + m.r[1].y * v.y + m.r[2].y * v.z + m.r[3].y * v.w;
-    r.z = m.r[0].z * v.x + m.r[1].z * v.y + m.r[2].z * v.z + m.r[3].z * v.w;
-    r.w = m.r[0].w * v.x + m.r[1].w * v.y + m.r[2].w * v.z + m.r[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 static inline t4Vector groundNormal_1A08(char* rider)
 {
     return *(t4Vector*)(rider + 0x370);
@@ -499,7 +372,7 @@ extern "C" void cAttachedEmitterFX_update(cAttachedEmitterFX* self)
 #endif /* RETAIL_VTABLES */
     }
 #if RETAIL_VTABLES
-    float speed = len_1A08(vel);
+    float speed = Vec4Length(vel);
     for (int i = 0; i < 10; i++) {
         int emit = 0;
         if (self->mEmitters[i] == 0)
@@ -550,13 +423,13 @@ extern "C" void cAttachedEmitterFX_update(cAttachedEmitterFX* self)
                 CopyMat_1150(&boneMatrix,
                              &(*(sMat_1150**)(self->mModel + 0x30))[self->mBoneIndices[self->mEmitters[i]->bone]]);
                 boneMatrix.r[3] = t4vect_Zero;
-                off = mul_1A08(boneMatrix, off);
-                addEq_1A08(pos, off);
+                off = (*(const t4Matrix*)&boneMatrix) * off;
+                pos += off;
             }
         }
         if (emit) {
-            t4Vector emitVel = add_1A08(add_1A08(scale_1A08(vel, typeData->velScale), scale_1A08(nrm, typeData->nrmScale)),
-                                    scale_1A08(scale_1A08(nrm, typeData->nrmSpeedScale), speed));
+            t4Vector emitVel = vel * typeData->velScale + nrm * typeData->nrmScale
+                    + nrm * typeData->nrmSpeedScale * speed;
             if (typeData->dirX != 0.0f || typeData->dirY != 0.0f || typeData->dirZ != 0.0f) {
                 sMat_1150 boneMatrix;
                 CopyMat_1150(&boneMatrix,
@@ -570,8 +443,8 @@ extern "C" void cAttachedEmitterFX_update(cAttachedEmitterFX* self)
                 dir.y = dy;
                 dir.z = dz;
                 dir.w = 1.0f;
-                dir = mul_1A08(boneMatrix, dir);
-                addEq_1A08(emitVel, dir);
+                dir = (*(const t4Matrix*)&boneMatrix) * dir;
+                emitVel += dir;
             }
             cBaseClass_DynamicEmitter_updateBASE(self->mEmitters[i], &pos, &emitVel, 1, 0.01666666753590107f);
         } else {
@@ -580,7 +453,7 @@ extern "C" void cAttachedEmitterFX_update(cAttachedEmitterFX* self)
     }
 }
 #else
-    float speed = len_1A08(vel);
+    float speed = Vec4Length(vel);
     for (int i = 0; i < 10; i++) {
         int emit = 0;
         if (self->mEmitters[i] == 0)
@@ -633,14 +506,13 @@ extern "C" void cAttachedEmitterFX_update(cAttachedEmitterFX* self)
                 t4Matrix boneMatrix;
                 CopyMat_1150(&boneMatrix, bone);
                 boneMatrix.row[3] = t4vect_Zero;
-                off = Mat4MulVec(&boneMatrix, off);
-                addEq_1A08(pos, off);
+                off = boneMatrix * off;
+                pos += off;
             }
         }
         if (emit) {
-            t4Vector emitVel = add_1A08(add_1A08(scale_1A08(vel, typeData->velScale),
-                                                 scale_1A08(nrm, typeData->nrmScale)),
-                                        scale_1A08(scale_1A08(nrm, typeData->nrmSpeedScale), speed));
+            t4Vector emitVel = vel * typeData->velScale + nrm * typeData->nrmScale
+                    + nrm * typeData->nrmSpeedScale * speed;
             if (typeData->dirX != 0.0f || typeData->dirY != 0.0f || typeData->dirZ != 0.0f) {
                 t4Matrix boneMatrix;
                 CopyMat_1150(&boneMatrix, bone);
@@ -653,8 +525,8 @@ extern "C" void cAttachedEmitterFX_update(cAttachedEmitterFX* self)
                 dir.y = dy;
                 dir.z = dz;
                 dir.w = 1.0f;
-                dir = Mat4MulVec(&boneMatrix, dir);
-                addEq_1A08(emitVel, dir);
+                dir = boneMatrix * dir;
+                emitVel += dir;
             }
             cBaseClass_DynamicEmitter_updateBASE(emitter, &pos, &emitVel, 1, 0.01666666753590107f);
         } else {

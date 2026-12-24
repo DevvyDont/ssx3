@@ -137,23 +137,6 @@ extern "C" int cSpinControl_checkChangeFakieAir(cSpinControl* self);
 // unchanging memory here (the reciprocal loads float above the channel stores).
 
 
-static inline float aiAtan2_133308(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707964f;
-        return -1.5707964f;
-    }
-    float r = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f) r += 3.1415927f;
-        else r -= 3.1415927f;
-    }
-    return r;
-}
-
 // How far the current angle may trail the target turn before a new turn can be queued.
 static inline float aiTurnLimit_133308(float turn)
 {
@@ -492,7 +475,7 @@ void cSpinControl::update(const tSpinCmd& input)
     if (flip == 0.0f && spin == 0.0f)
         FlipSpinInputAng = 1.0e30f;
     else
-        FlipSpinInputAng = aiAtan2_133308(flip, spin);
+        FlipSpinInputAng = ATan2F(flip, spin);
 
     if (DesSpin == CurSpin)
     {
@@ -618,7 +601,7 @@ void cSpinControl::update(const tSpinCmd& input)
                 float x = rd->mSlewed[14].cur;
                 if (rd->IsRidingFakie)
                     x = -x;
-                float ang = aiAtan2_133308(rd->mSlewed[13].cur, x);
+                float ang = ATan2F(rd->mSlewed[13].cur, x);
                 anim = aiDir8_133308(ang, 297, 298, 299, 300, 304, 303, 302, 301);
             }
         }
@@ -627,9 +610,9 @@ void cSpinControl::update(const tSpinCmd& input)
         {
             float ang;
             if (IsRidingFakie)
-                ang = aiAtan2_133308(flip, -spin);
+                ang = ATan2F(flip, -spin);
             else
-                ang = aiAtan2_133308(flip, spin);
+                ang = ATan2F(flip, spin);
             anim = aiDir8_133308(ang, 270, 274, 272, 273, 276, 271, 275, 269);
             float spinAttrib = ((cBEStatInterface*)cBE::getBE()->getInterface(3))->getSpinAttrib(mAIIndex, mStatsIndex);
             cRider* rd = this;
@@ -651,9 +634,9 @@ void cSpinControl::update(const tSpinCmd& input)
                 float x = aiSign_133308(DesSpin, CurSpin);
                 float ang;
                 if (IsRidingFakie)
-                    ang = aiAtan2_133308(y, -x);
+                    ang = ATan2F(y, -x);
                 else
-                    ang = aiAtan2_133308(y, x);
+                    ang = ATan2F(y, x);
                 anim = aiDir8_133308(ang, 294, 294, 293, 293, 296, 296, 295, 295);
             }
         }
@@ -779,7 +762,7 @@ void cSpinControl::loseFocus()
     cRider* rider4 = this;
     rider4->mSlewed[14].rate = 1.0f / 60.0f;
     rider4->mSlewed[14].target = 0.0f;
-    cSpinControl_applyFlipSpinAngle(this, (sXf*)(&mPosition));
+    applyFlipSpinAngle(getOrientation());
     updateOrientationImplicit();
     mSpinRate *= 0.750038f;
     cRider* rider5 = this;
@@ -805,23 +788,23 @@ INCLUDE_ASM("ai/control/spincontrol", cSpinControl_applyFlipSpinAngle);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // 16-byte vector with inline constructors (a non-POD sibling of t4Vector); stores x, y, z, w.
-struct sVec4 : t4Vector
+struct sVec4_134DD0 : t4vect
 {
-    sVec4() {}
-    sVec4(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
+    sVec4_134DD0() {}
+    sVec4_134DD0(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
 } __attribute__((aligned(16)));
 
-// A bone transform read through sVec4 (cAnimModel::bones entries, 0x20 bytes): position, rotation quaternion.
+// A bone transform read through sVec4_134DD0 (cAnimModel::bones entries, 0x20 bytes): position, rotation quaternion.
 struct sXf
 {
-    sVec4 pos;
-    sVec4 rot;
+    sVec4_134DD0 pos;
+    sVec4_134DD0 rot;
 };
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline sVec4 QuatMul_12E010_4DD0(const sVec4& a, const sVec4& b)
+static inline sVec4_134DD0 QuatMul_12E010_4DD0(const sVec4_134DD0& a, const sVec4_134DD0& b)
 {
 #if EE_INLINE_ASM
-    sVec4 r;
+    sVec4_134DD0 r;
     __asm__(
         "lqc2       $vf4, %1\n"
         "lqc2       $vf5, %2\n"
@@ -840,7 +823,7 @@ static inline sVec4 QuatMul_12E010_4DD0(const sVec4& a, const sVec4& b)
         : "memory");
     return r;
 #else
-    sVec4 r;
+    sVec4_134DD0 r;
     r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
     r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
     r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
@@ -849,10 +832,10 @@ static inline sVec4 QuatMul_12E010_4DD0(const sVec4& a, const sVec4& b)
 #endif /* EE_INLINE_ASM */
 }
 // PORT: PS2-only VU0 inline asm (a - b).
-static inline sVec4 Sub_12E010_4DD0(const sVec4& a, const t4Vector& b)
+static inline sVec4_134DD0 Sub_12E010_4DD0(const sVec4_134DD0& a, const t4vect& b)
 {
 #if EE_INLINE_ASM
-    sVec4 r;
+    sVec4_134DD0 r;
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -863,7 +846,7 @@ static inline sVec4 Sub_12E010_4DD0(const sVec4& a, const t4Vector& b)
         : "memory");
     return r;
 #else
-    sVec4 r;
+    sVec4_134DD0 r;
     r.x = a.x - b.x;
     r.y = a.y - b.y;
     r.z = a.z - b.z;
@@ -872,10 +855,10 @@ static inline sVec4 Sub_12E010_4DD0(const sVec4& a, const t4Vector& b)
 #endif /* EE_INLINE_ASM */
 }
 // PORT: PS2-only VU0 inline asm (v rotated by quaternion q).
-static inline sVec4 Rot_12E010_4DD0(const sVec4& q, const sVec4& v)
+static inline sVec4_134DD0 Rot_12E010_4DD0(const sVec4_134DD0& q, const sVec4_134DD0& v)
 {
 #if EE_INLINE_ASM
-    sVec4 r;
+    sVec4_134DD0 r;
     __asm__(
         "lqc2      $vf4, %1\n"
         "lqc2      $vf5, %2\n"
@@ -895,7 +878,7 @@ static inline sVec4 Rot_12E010_4DD0(const sVec4& q, const sVec4& v)
         : "memory");
     return r;
 #else
-    sVec4 r;
+    sVec4_134DD0 r;
     float diff = q.y * v.z - v.y * q.z;
     float prod = diff * q.w;
     float diff1 = q.x * v.y - v.x * q.y;
@@ -913,10 +896,10 @@ static inline sVec4 Rot_12E010_4DD0(const sVec4& q, const sVec4& v)
 #endif /* EE_INLINE_ASM */
 }
 // PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline sVec4 Scale_12E010_4DD0(const sVec4& v, float s)
+static inline sVec4_134DD0 Scale_12E010_4DD0(const sVec4_134DD0& v, float s)
 {
 #if EE_INLINE_ASM
-    sVec4 r;
+    sVec4_134DD0 r;
     int t;
     __asm__(
         "mfc1      %1, %3\n"
@@ -929,7 +912,7 @@ static inline sVec4 Scale_12E010_4DD0(const sVec4& v, float s)
         : "memory");
     return r;
 #else
-    sVec4 r;
+    sVec4_134DD0 r;
     r.x = v.x * s;
     r.y = v.y * s;
     r.z = v.z * s;
@@ -939,10 +922,10 @@ static inline sVec4 Scale_12E010_4DD0(const sVec4& v, float s)
 }
 
 // PORT: PS2-only VU0 inline asm (vector times scalar, constant vector through a register).
-static inline sVec4 ScaleO_134DD0(const t4Vector& v, float s)
+static inline sVec4_134DD0 ScaleO_134DD0(const t4Vector& v, float s)
 {
 #if EE_INLINE_ASM
-    sVec4 r;
+    sVec4_134DD0 r;
     int t;
     __asm__(
         "mfc1      %1, %3\n"
@@ -955,7 +938,7 @@ static inline sVec4 ScaleO_134DD0(const t4Vector& v, float s)
         : "memory");
     return r;
 #else
-    sVec4 r;
+    sVec4_134DD0 r;
     r.x = v.x * s;
     r.y = v.y * s;
     r.z = v.z * s;
@@ -965,10 +948,10 @@ static inline sVec4 ScaleO_134DD0(const t4Vector& v, float s)
 }
 
 // PORT: PS2-only VU0 inline asm (a - b, constant b through a register).
-static inline sVec4 SubO_134DD0(const sVec4& a, const t4Vector& b)
+static inline sVec4_134DD0 SubO_134DD0(const sVec4_134DD0& a, const t4Vector& b)
 {
 #if EE_INLINE_ASM
-    sVec4 r;
+    sVec4_134DD0 r;
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -979,7 +962,7 @@ static inline sVec4 SubO_134DD0(const sVec4& a, const t4Vector& b)
         : "memory");
     return r;
 #else
-    sVec4 r;
+    sVec4_134DD0 r;
     r.x = a.x - b.x;
     r.y = a.y - b.y;
     r.z = a.z - b.z;
@@ -988,37 +971,8 @@ static inline sVec4 SubO_134DD0(const sVec4& a, const t4Vector& b)
 #endif /* EE_INLINE_ASM */
 }
 
-// PORT: PS2-only VU0 inline asm (dst = normalize via rsqrt).
-static inline void NormTo_134DD0(sVec4& dst, const sVec4& v)
-{
-    sVec4 r;
-#if EE_INLINE_ASM
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-#else
-    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-#endif /* EE_INLINE_ASM */
-    dst = r;
-}
-
 // PORT: PS2-only VU0 inline asm (dst += b, label before a call).
-static inline void AddToL_134DD0(sVec4& dst, const sVec4& b)
+static inline void AddToL_134DD0(sVec4_134DD0& dst, const sVec4_134DD0& b)
 {
 #if EE_INLINE_ASM
     __asm__(
@@ -1040,10 +994,10 @@ static inline void AddToL_134DD0(sVec4& dst, const sVec4& b)
 }
 
 // PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline sVec4 Norm_134DD0(const sVec4& v)
+static inline sVec4_134DD0 Norm_134DD0(const sVec4_134DD0& v)
 {
 #if EE_INLINE_ASM
-    sVec4 r;
+    sVec4_134DD0 r;
     __asm__(
         "lqc2      $vf3, %1\n"
         "vaddw.x   $vf6, $vf0, $vf0w\n"
@@ -1060,7 +1014,7 @@ static inline sVec4 Norm_134DD0(const sVec4& v)
         : "memory");
     return r;
 #else
-    sVec4 r;
+    sVec4_134DD0 r;
     float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
     r.x = v.x * inv;
     r.y = v.y * inv;
@@ -1073,37 +1027,37 @@ static inline sVec4 Norm_134DD0(const sVec4& v)
 // The quaternion turning by angle about axis. The PS2 build's form is g++'s named return value (r is the caller's
 // result, stored w first); other compilers return a constructed value.
 #if EE_INLINE_ASM
-static inline sVec4 AxisAngleB_134DD0(const sVec4& axis, float angle) return r
+static inline sVec4_134DD0 AxisAngleB_134DD0(const sVec4_134DD0& axis, float angle) return r
 {
     float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
+    fSinCos(angle * 0.5f, s, c);
     r.w = c;
     r.x = s * axis.x;
     r.y = s * axis.y;
     r.z = s * axis.z;
 }
 #else
-static inline sVec4 AxisAngleB_134DD0(const sVec4& axis, float angle)
+static inline sVec4_134DD0 AxisAngleB_134DD0(const sVec4_134DD0& axis, float angle)
 {
     float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    return sVec4(s * axis.x, s * axis.y, s * axis.z, c);
+    fSinCos(angle * 0.5f, s, c);
+    return sVec4_134DD0(s * axis.x, s * axis.y, s * axis.z, c);
 }
 #endif /* EE_INLINE_ASM */
 
-static inline void SetAA_134DD0(sVec4& q, const t4Vector& axis, float angle)
+static inline void SetAA_134DD0(sVec4_134DD0& q, const t4Vector& axis, float angle)
 {
     float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
+    fSinCos(angle * 0.5f, s, c);
     q.x = s * axis.x;
     q.y = s * axis.y;
     q.z = s * axis.z;
     q.w = c;
 }
 
-static inline sVec4 AxisAngle2_134DD0(const t4Vector& axis, float angle)
+static inline sVec4_134DD0 AxisAngle2_134DD0(const t4Vector& axis, float angle)
 {
-    sVec4 q;
+    sVec4_134DD0 q;
     SetAA_134DD0(q, axis, angle);
     return q;
 }
@@ -1111,7 +1065,7 @@ static inline sVec4 AxisAngle2_134DD0(const t4Vector& axis, float angle)
 // rot *= q (quaternion product). Declared to return the quaternion by value but has no return statement (the
 // classic forgotten return); the callers ignore the result, and that ignored by-value result is the unwritten
 // 16-byte temp the retail frame keeps during both rotations.
-static inline sVec4 operator*=(sVec4& a, const sVec4& b)
+static inline sVec4_134DD0 operator*=(sVec4_134DD0& a, const sVec4_134DD0& b)
 {
     a = QuatMul_12E010_4DD0(a, b);
 #ifdef HOST
@@ -1130,21 +1084,22 @@ static inline sVec4 operator*=(sVec4& a, const sVec4& b)
  * The C definition is cSpinControl_applyFlipSpinAngle with an asm label; the local operator*= declares a by-value result it never
  * returns (matching quirk, noted in the body).
  *
- * @param xf  the root pose to rotate (On Tour tPose &root): position, then rotation quaternion
+ * @param root  the root pose to rotate (On Tour tPose &root): position, then rotation quaternion
  */
-extern "C" void cSpinControl_applyFlipSpinAngle(void* vself, sXf* xf)
+void cSpinControl::applyFlipSpinAngle(tPose& root)
 {
-    cSpinControl* self = (cSpinControl*)vself;
+    sXf* xf = (sXf*)&root;
+    cSpinControl* self = this;
     cRider& rd = *self;
     cAnimModel* trk = rd.mAnimModel;
-    sVec4* n = (sVec4*)((rd.mBoneHips << 4) + (int)trk->localPos);
+    sVec4_134DD0* n = (sVec4_134DD0*)((rd.mBoneHips << 4) + (int)trk->localPos);
     float spinAngle = -(self->TrickSpin + self->AirAdjSpin);
     float flipAngle = self->TrickFlip + self->AirAdjFlip;
-    sVec4 pivot = SubO_134DD0(sVec4(n->x * trk->ScaleVect.x, n->y * trk->ScaleVect.y,
+    sVec4_134DD0 pivot = SubO_134DD0(sVec4_134DD0(n->x * trk->ScaleVect.x, n->y * trk->ScaleVect.y,
                                               n->z * trk->ScaleVect.z, n->w * trk->ScaleVect.w),
                                  t4vect_Origin);
     {
-        sVec4 rotPivot = Rot_12E010_4DD0(xf->rot, pivot);
+        sVec4_134DD0 rotPivot = Rot_12E010_4DD0(xf->rot, pivot);
         AddToL_134DD0(xf->pos, rotPivot);
         xf->rot *= AxisAngle2_134DD0(t4vect_ZAxis, spinAngle);
     }
@@ -1159,39 +1114,22 @@ extern "C" void cSpinControl_applyFlipSpinAngle(void* vself, sXf* xf)
     else
         nv = cur;
     self->FlipAxisWeight = nv;
-    sVec4 ax = Norm_134DD0(Sub_12E010_4DD0(ScaleO_134DD0(t4vect_YAxis, nv),
+    sVec4_134DD0 ax = Norm_134DD0(Sub_12E010_4DD0(ScaleO_134DD0(t4vect_YAxis, nv),
                                              ScaleO_134DD0(t4vect_XAxis, 1.0f - self->FlipAxisWeight)));
     {
-        sVec4 flipQuat;
+        sVec4_134DD0 flipQuat;
         flipQuat = AxisAngleB_134DD0(ax, flipAngle);
         xf->rot *= flipQuat;
     }
-    sVec4 w = Scale_12E010_4DD0(pivot, -1.0f);
-    sVec4 backOffset = Rot_12E010_4DD0(xf->rot, w);
-    Vec4AddInPlaceSplit(xf->pos, backOffset);
+    sVec4_134DD0 w = Scale_12E010_4DD0(pivot, -1.0f);
+    sVec4_134DD0 backOffset = Rot_12E010_4DD0(xf->rot, w);
+    xf->pos += backOffset;
 }
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/spincontrol", cSpinControl_calcFlipAxisWeight);
 #ifdef SKIP_ASM
-static inline float aiAtan2_135180(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707964f;
-        return -1.5707964f;
-    }
-    float r = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f) r += 3.1415927f;
-        else r -= 3.1415927f;
-    }
-    return r;
-}
-
 static inline float aiClamp_135180(float v, float lo, float hi)
 {
     if (v >= lo) return MinOf(v, hi);
@@ -1214,7 +1152,7 @@ float cSpinControl::calcFlipAxisWeight()
     float ax = AbsF(x);
     float ay = AbsF(y);
     float mag = SqrtF(x * x + y * y) * 0.1428493f;
-    float ang = aiAtan2_135180(ay, ax);
+    float ang = ATan2F(ay, ax);
     float magScale = aiClamp_135180(mag - 0.3f, 0.0f, 0.7f);
     return magScale * 1.4285715f * (1.0f - AbsF(ang - deg2rad(45.0f)) / deg2rad(45.0f));
 }
@@ -1603,7 +1541,7 @@ float cSpinControl::getFlipSpinAng(int* out) const
     if (y == 0.0f && x == 0.0f) isNull = 1;
     *out = isNull;
     if (isNull) return 0.0f;
-    return aiAtan2_135180(y, x);
+    return ATan2F(y, x);
 }
 #endif
 

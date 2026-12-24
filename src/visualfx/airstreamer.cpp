@@ -98,9 +98,9 @@ void cAirStreamerFX::update()
         t4Vector bodyOff = *(t4Vector*)(*(char**)(*(char**)(riderPtr + 0x780) + 0x30) + (*(int*)(riderPtr + 0x89C) << 6) + 0x30);
         t4Vector boardOff = *(t4Vector*)(*(char**)(*(char**)(riderPtr + 0x780) + 0x30) + (*(int*)(riderPtr + 0x8A4) << 6) + 0x30);
         t4Vector boardDir = *(t4Vector*)(*(char**)(*(char**)(riderPtr + 0x780) + 0x34) + (*(int*)(riderPtr + 0x8A4) << 6));
-        t4Vector streamBase = Vec4Sub(boardOff, Vec4Scale(bodyOff, 0.7f));
-        StreamBuf[StreamBufHead].l = Vec4Add(streamBase, Vec4Scale(boardDir, 90.0f));
-        StreamBuf[StreamBufHead].r = Vec4Sub(streamBase, Vec4Scale(boardDir, 90.0f));
+        t4Vector streamBase = boardOff - bodyOff * 0.7f;
+        StreamBuf[StreamBufHead].l = streamBase + boardDir * 90.0f;
+        StreamBuf[StreamBufHead].r = streamBase - boardDir * 90.0f;
         if ((AITick() & 1) == 0) {
             int old = StreamBufHead;
             StreamBufHead = old + 1;
@@ -129,12 +129,6 @@ struct sRsColor_EF950 {
     sRsColor_EF950() {}
     sRsColor_EF950(float a, float b, float c, float d) { x = a; y = b; z = c; w = d; }
 };
-
-struct sRsVertUV_EF950 {
-    float x, y, z, w;
-    sRsVertUV_EF950() {}
-} __attribute__((aligned(16)));
-
 
 // The graphics manager by its retail offsets. The host's cGraphicsMan has its vptr at 0 (g++ 2.95 put it at 0x10D8),
 // which moves every member up 4 bytes: hostVptr stands for it there.
@@ -201,10 +195,10 @@ static inline void rsVert_EF950(tBxVertex* v, float u, float w, const sRsColor_E
     v->g = (int)(c.z * 255.0f);
     v->b = (int)(c.w * 255.0f);
     v->a = (int)(c.x * 128.0f);
-    (*(sRsVertUV_EF950*)&v->u).z = 1.0f;
+    (*(t4Vector*)&v->u).z = 1.0f;
     (*(&v->p)) = p;
-    (*(sRsVertUV_EF950*)&v->u).x = u;
-    (*(sRsVertUV_EF950*)&v->u).y = w;
+    (*(t4Vector*)&v->u).x = u;
+    (*(t4Vector*)&v->u).y = w;
 }
 
 /**
@@ -250,7 +244,7 @@ void cAirStreamerFX::render()
     cRider* rider = this;
     float uvy = start;
     float invSq = 1.0f / (float)((mMaxStreamerSegments - 1) * (mMaxStreamerSegments - 1));
-    t4Vector off = Vec4Scale(rsRow_EF950((char*)rider->mAnimModel->SkelMatrices, rider->mBoneHips, 0x30), 0.7f);
+    t4Vector off = 0.7f * rsRow_EF950((char*)rider->mAnimModel->SkelMatrices, rider->mBoneHips, 0x30);
     float dv = 1.0f / (float)StreamBufLen;
     float falloffT = 0.0f;
     int nverts = 0;
@@ -269,7 +263,7 @@ void cAirStreamerFX::render()
         color = sRsColor_EF950(1.0f, k, k, k);
         size = 37.5f;
     }
-    t4Vector half = Vec4Scale(col, size * 0.5f);
+    t4Vector half = size * 0.5f * col;
     int j = StreamBufHead;
     int k = 0;
     for (int i = 0; i < StreamBufLen; i++) {
@@ -280,13 +274,13 @@ void cAirStreamerFX::render()
         if (color.x < 0.0f) {
             color.x = 0.0f;
         }
-        leftPos = Vec4Add((*(&StreamBuf[j].l)), off);
-        rightPos = Vec4Add((*(&StreamBuf[j].r)), off);
-        rsVert_EF950(&vertsL[k], 0.0f, uvy, color, Vec4Sub(leftPos, half));
-        rsVert_EF950(&vertsR[k], 0.0f, uvy, color, Vec4Sub(rightPos, half));
+        leftPos = (*(&StreamBuf[j].l)) + off;
+        rightPos = (*(&StreamBuf[j].r)) + off;
+        rsVert_EF950(&vertsL[k], 0.0f, uvy, color, leftPos - half);
+        rsVert_EF950(&vertsR[k], 0.0f, uvy, color, rightPos - half);
         k++;
-        rsVert_EF950(&vertsL[k], 1.0f, uvy, color, Vec4Add(leftPos, half));
-        rsVert_EF950(&vertsR[k], 1.0f, uvy, color, Vec4Add(rightPos, half));
+        rsVert_EF950(&vertsL[k], 1.0f, uvy, color, leftPos + half);
+        rsVert_EF950(&vertsR[k], 1.0f, uvy, color, rightPos + half);
         k++;
         uvy += dv;
         nverts += 2;

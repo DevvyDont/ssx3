@@ -186,16 +186,16 @@ void cFloatingNode::updateOverlapSystem()
     tFloatBoundBoxInfo* info = Info;
     if (info != 0) {
         tBoundBox nb;
-        tBoundBox old = (*(&info->BoundBox));
+        tBoundBox old = (info->BoundBox);
         float extent = info->Radius;
         t4Vector ext;
         ext.x = extent;
         ext.y = extent;
         ext.z = extent;
         ext.w = 0.0f;
-        nb.MinPoint = Vec4Sub(nodePos_34EF40(((char*)this)), ext);
-        nb.MaxPoint = Vec4Add(nodePos_34EF40(((char*)this)), ext);
-        (*(&Info->BoundBox)) = nb;
+        nb.MinPoint = nodePos_34EF40(((char*)this)) - ext;
+        nb.MaxPoint = nodePos_34EF40(((char*)this)) + ext;
+        Info->BoundBox = nb;
         void* id = Instance;
         nash_Nash_movenode(cObjectInterface_getNash(), 0, id, (tBoundBox*)&nb, (tBoundBox*)&old);
     } else {
@@ -225,11 +225,11 @@ void cFloatingNode::restoreOverlapSystem()
         corner.y = inst->m_fvMin.m[1];
         corner.z = inst->m_fvMin.m[2];
         corner.w = 1.0f;
-        (*(&nb.MinPoint)) = corner;
+        nb.MinPoint = corner;
         corner.x = inst->m_fvMax.m[0];
         corner.y = inst->m_fvMax.m[1];
         corner.z = inst->m_fvMax.m[2];
-        (*(&nb.MaxPoint)) = corner;
+        nb.MaxPoint = corner;
         *info = nb;
         void* id = Instance;
         nash_Nash_movenode(cObjectInterface_getNash(), 0, id, &nb, &old);
@@ -243,34 +243,25 @@ void cFloatingNode::restoreOverlapSystem()
 //100%
 INCLUDE_ASM("object/floatingnode", cFloatingNode_makeAnimMats);
 #ifdef SKIP_ASM
-struct sVec4_F120 {
-    float x, y, z, w;
-    sVec4_F120() {}
-    sVec4_F120(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
-
-
-
-
 static inline t4Vector Row_F120(const t4Matrix* m, int k)
 {
     return m->row[k];
 }
 
-static inline sVec4_F120 CompMul_F120(const t4Vector& a, const sVec4_F120& b)
+static inline t4Vector CompMul_F120(const t4Vector& a, const t4Vector& b)
 {
-    return sVec4_F120(a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w);
+    return t4Vector(a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w);
 }
 
 // dst = parent * (local with its translation scaled by s).
-static inline void Pose_F120(t4Matrix* dst, const t4Matrix* parent, const t4Matrix* local, const sVec4_F120& s)
+static inline void Pose_F120(t4Matrix* dst, const t4Matrix* parent, const t4Matrix* local, const t4Vector& s)
 {
     t4Matrix l;
     l.row[0] = Row_F120(local, 0);
     l.row[1] = Row_F120(local, 1);
     l.row[2] = Row_F120(local, 2);
-    sVec4_F120 v = CompMul_F120(Row_F120(local, 3), s);
-    l.row[3] = *(t4Vector*)&v;
+    t4Vector v = CompMul_F120(Row_F120(local, 3), s);
+    l.row[3] = v;
     t4Matrix t;
     Mat4MulSetReorderVolatile(&t, parent, &l);
     Mat4CopySetReorderVolatile(dst, &t);
@@ -302,9 +293,9 @@ void cFloatingNode::makeAnimMats(const t4Matrix* mat, t4Matrix* out)
     rot[2] = 0.0f;
     // Rotation from the tilt angles (same construction as cMeshAnimFrame_update), translated by pos.
     float sx, cx, sy, cy, sz, cz;
-    fSinCos(&sx, &cx, rot[0]);
-    fSinCos(&sy, &cy, rot[1]);
-    fSinCos(&sz, &cz, rot[2]);
+    fSinCos(rot[0], sx, cx);
+    fSinCos(rot[1], sy, cy);
+    fSinCos(rot[2], sz, cz);
     float sxsy = sx * sy;
     float cxsy = cx * sy;
     float cxsz = cx * sz;
@@ -327,7 +318,7 @@ void cFloatingNode::makeAnimMats(const t4Matrix* mat, t4Matrix* out)
     tModelRecord* skel = Instance->m_Model;
     float sc4 = Instance->m_fScale;
     tMeshHeirarchyRecord* bone = skel->m_MeshHeirarchy;
-    sVec4_F120 scale(sc4, sc4, sc4, 1.0f);
+    t4Vector scale(sc4, sc4, sc4, 1.0f);
     int i;
     for (i = 0; i < skel->m_iNumMeshes; i++, bone++) {
         t4Matrix boneMat;
@@ -400,7 +391,7 @@ static inline t4Vector vu0MtxMul_F600(const t4Vector* m, const t4Vector* v)
 void cFloatingNode::applyForce(const tIntersectInfo& intInfo, const t4Vector& force)
 {
     t4Vector* transform = (t4Vector*)getRootTransform();
-    t4Vector arm = Vec4Sub(intInfo.Ipos, pos_F600(transform));
+    t4Vector arm = intInfo.Ipos - pos_F600(transform);
     t4Vector axisX = vu0MtxMul_F600(transform, &t4vect_XAxis_F600[0]);
     t4Vector axisY = vu0MtxMul_F600(transform, &t4vect_YAxis_F600[0]);
     Force += Vec4Dot(force, intInfo.Inorm);

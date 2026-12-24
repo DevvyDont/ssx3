@@ -188,7 +188,7 @@ struct cSimpleCamera {
     float getNear() __asm__("cSimpleCamera_getNear");
     float getFar() __asm__("cSimpleCamera_getFar");
     void setPosition(const t4Vector& position) __asm__("cSimpleCamera_setPosition");
-    void setOrientation(const t4Vector* orientation) __asm__("cSimpleCamera_setOrientation");
+    void setOrientation(const tQuaternion& orientation) __asm__("cSimpleCamera_setOrientation");
     void setPose(const tPose& pose) __asm__("cSimpleCamera_setPose");
     void setMaxFar(float fparg0) __asm__("cSimpleCamera_setMaxFar");
     void setMinNear(float fparg0) __asm__("cSimpleCamera_setMinNear");

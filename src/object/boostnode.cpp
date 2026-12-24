@@ -21,113 +21,9 @@
 #include "util/objectinterface.h"
 #include "bx/math3d.h"
 
-#ifdef SKIP_ASM
-struct t4Vector;
-extern t4Vector t4vect_Zero[];
-#endif
-
 //100%
 INCLUDE_ASM("object/boostnode", cBoostNode_cBoostNode1);
 #ifdef SKIP_ASM
-// A t4Vector with EA's constructors (ours has none); the VU0 helpers below build and return it by value.
-struct t4VectorXYZW : t4Vector {
-    t4VectorXYZW() {}
-    t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
-extern t4Vector t4vect_YAxis[];
-
-// PORT: PS2-only VU0 inline asm (v / |v|).
-static inline t4VectorXYZW vu0Normalize_341388(const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4VectorXYZW r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-#else
-    t4VectorXYZW r;
-    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4VectorXYZW vu0Scale_341388(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorXYZW r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorXYZW r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (matrix * vector).
-static inline t4VectorXYZW vu0Xform_341388(const t4Vector& v, const char* m)
-{
-#if EE_INLINE_ASM
-    t4VectorXYZW r;
-    __asm__(
-        "lqc2      $vf8, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-    return r;
-#else
-    t4VectorXYZW r;
-    r.x = ((t4Matrix*)m)->row[0].x * v.x + ((t4Matrix*)m)->row[1].x * v.y + ((t4Matrix*)m)->row[2].x * v.z
-        + ((t4Matrix*)m)->row[3].x * v.w;
-    r.y = ((t4Matrix*)m)->row[0].y * v.x + ((t4Matrix*)m)->row[1].y * v.y + ((t4Matrix*)m)->row[2].y * v.z
-        + ((t4Matrix*)m)->row[3].y * v.w;
-    r.z = ((t4Matrix*)m)->row[0].z * v.x + ((t4Matrix*)m)->row[1].z * v.y + ((t4Matrix*)m)->row[2].z * v.z
-        + ((t4Matrix*)m)->row[3].z * v.w;
-    r.w = ((t4Matrix*)m)->row[0].w * v.x + ((t4Matrix*)m)->row[1].w * v.y + ((t4Matrix*)m)->row[2].w * v.z
-        + ((t4Matrix*)m)->row[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
  * Constructs a boost node from its script data (the record counterpart of the replay constructor
  * cBoostNode_cBoostNode).
@@ -155,19 +51,19 @@ cBoostNode::cBoostNode(int bucket, tObjNodeType nodeType, tInstanceRecord* insta
     BoostTime = (int)(def->BoostTime * (float)cAppMan_TheAppMan->TimerHz);
     if (def->BoostX == 0.0f && def->BoostY == 0.0f && def->BoostZ == 0.0f) {
         if (type == kBoostType_Local) {
-            Boost = *t4vect_YAxis;
+            Boost = t4vect_YAxis;
         } else {
-            Boost = *t4vect_Zero;
+            Boost = t4vect_Zero;
         }
     } else {
-        Boost = vu0Normalize_341388(t4VectorXYZW(def->BoostX, def->BoostY, def->BoostZ, 0.0f));
+        Boost = Vec4Normalize(t4Vector(def->BoostX, def->BoostY, def->BoostZ, 0.0f));
     }
     MaxSpeed = kph2cps(def->MaxSpeed);
     Drag = def->Drag;
     Time = Type ? BoostTime : 0;
     if (Type == kBoostType_Local) {
         char* instMatrix = (char*)&Instance->m_fmTransform;
-        Boost = vu0Xform_341388(vu0Scale_341388(Boost, -1.0f), instMatrix);
+        Boost = Mat4MulVec((const t4Matrix*)instMatrix, Boost * -1.0f);
         MaxSpeed = -MaxSpeed;
     }
 }
@@ -272,8 +168,7 @@ INCLUDE_ASM("object/boostnode", cBoostNode_applyDrag);
  */
 void cBoostNode::applyDrag(cBeing* obj)
 {
-    t4Vector newVel = Vec4Scale(Vec4Scale(*obj->getVelocity(), Drag + 1.0f),
-            cObjectInterface_getUpdateTime());
+    t4Vector newVel = *obj->getVelocity() * (Drag + 1.0f) * cObjectInterface_getUpdateTime();
     obj->applyBoost(newVel);
 }
 #endif
@@ -294,7 +189,7 @@ INCLUDE_ASM("object/boostnode", cBoostNode_applyBoost);
 void cBoostNode::applyBoost(cBeing* obj)
 {
     t4Vector vel = *obj->getVelocity();
-    t4Vector dir = *(&Boost);
+    t4Vector dir = Boost;
     if (dir.x == 0.0f && dir.y == 0.0f && dir.z == 0.0f) {
         dir = Vec4Normalize(vel);
     }
@@ -303,13 +198,11 @@ void cBoostNode::applyBoost(cBeing* obj)
     cBoostNodeState* boostParams = (cBoostNodeState*)&Boost;
     if (Type == kBoostType_Local) {
         if (alongSpeed >= 0.0f) {
-            t4Vector newVel = Vec4Scale(Vec4Scale(Vec4Scale(dir, boostParams->MaxSpeed), boostParams->Drag),
-                                        cObjectInterface_getUpdateTime());
+            t4Vector newVel = dir * boostParams->MaxSpeed * boostParams->Drag * cObjectInterface_getUpdateTime();
             obj->applyBoost(newVel);
         }
     } else if (diff > 0.0f) {
-        t4Vector newVel = Vec4Scale(Vec4Scale(Vec4Scale(dir, diff), boostParams->Drag),
-                                    cObjectInterface_getUpdateTime());
+        t4Vector newVel = dir * diff * boostParams->Drag * cObjectInterface_getUpdateTime();
         obj->applyBoost(newVel);
     }
 }

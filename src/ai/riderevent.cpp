@@ -476,7 +476,7 @@ extern sQuat_EB30 t4vect_ZAxis_EB30 __asm__("t4vect_ZAxis");
 static inline sQuat_EB30 AxisAngle_EB30(const sQuat_EB30& axis, float angle)
 {
     float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
+    fSinCos(angle * 0.5f, s, c);
     return sQuat_EB30(s * axis.x, s * axis.y, s * axis.z, c);
 }
 
@@ -486,8 +486,8 @@ static inline t4Vector GetUp_EB30(cRider* rider) { return rider->mMatrix.row[2];
 static inline void ResetAnimOrientation_EB30(char* vra, float angle)
 {
     cRiderAnim* ra = (cRiderAnim*)vra;
-    *(sQuat_EB30*)&ra->OrientationOffset = t4vect_Origin_EB30;
-    *(sQuat_EB30*)&ra->OrientationOffset.Q = AxisAngle_EB30(t4vect_ZAxis_EB30, -angle);
+    *(sQuat_EB30*)&ra->OrientationOffset.P = t4vect_Origin_EB30;
+    ra->OrientationOffset.Q.setAxisAngle(t4vect_ZAxis, -angle);
 }
 
 

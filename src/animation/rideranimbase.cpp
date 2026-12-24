@@ -363,22 +363,7 @@ cAnimSequence* cRiderAnimBase::getCurrentAnimSequence(int i)
 //100%
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_changeHeadingOffset);
 #ifdef SKIP_ASM
-// The 4-float vector / quaternion the VU0 helpers return by value: t4Vector plus its constructors.
-struct tRabVector4 : t4Vector
-{
-    tRabVector4() {}
-    tRabVector4(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
-
 extern "C" void cRiderAnimBase_changeOrientationOffset(cRiderAnimBase* self, tPose* xf);
-
-static inline tRabVector4 AxisAngle_00311B48(const t4Vector& axis, float angle)
-{
-    float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    return tRabVector4(s * axis.x, s * axis.y, s * axis.z, c);
-}
 
 /**
  * Turns the orientation offset of every playing sequence by an angle about the heading axis.
@@ -393,7 +378,7 @@ void cRiderAnimBase::changeHeadingOffset(float angle)
 {
     tPose xf;
     xf.P = t4vect_Origin;
-    xf.Q = AxisAngle_00311B48(t4vect_ZAxis, -angle);
+    xf.Q = AxisAngle(t4vect_ZAxis, -angle);
     changeOrientationOffset(xf);
 }
 #endif
@@ -401,136 +386,6 @@ void cRiderAnimBase::changeHeadingOffset(float angle)
 //100%
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_changeOrientationOffset);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline tRabVector4 QuatMul_00311BF0(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    tRabVector4 r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    tRabVector4 r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline tRabVector4 Sub_00311BF0(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    tRabVector4 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    tRabVector4 r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline tRabVector4 Add_00311BF0(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    tRabVector4 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    tRabVector4 r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (v rotated by quaternion q).
-static inline tRabVector4 Rot_00311BF0(const t4Vector& q, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    tRabVector4 r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vsub.w    $vf8, $vf8, $vf8\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vopmula.xyz ACC, $vf4, $vf6\n"
-        "vopmsub.xyz $vf7, $vf6, $vf4\n"
-        "vmulaw.xyz ACC, $vf5, $vf0w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
-        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
-        "sqc2      $vf8, %0\n"
-        : "=m"(r)
-        : "m"(q), "m"(v)
-        : "memory");
-    return r;
-#else
-    tRabVector4 r;
-    float diff = q.y * v.z - v.y * q.z;
-    float prod = diff * q.w;
-    float diff1 = q.x * v.y - v.x * q.y;
-    float diff2 = q.z * v.x - v.z * q.x;
-    float diff3 = q.y * diff1 - diff2 * q.z;
-    float prod1 = diff2 * q.w;
-    float diff4 = q.z * diff - diff1 * q.x;
-    float prod2 = diff1 * q.w;
-    float diff5 = q.x * diff2 - diff * q.y;
-    r.x = v.x + prod + prod + diff3 + diff3;
-    r.y = v.y + prod1 + prod1 + diff4 + diff4;
-    r.z = v.z + prod2 + prod2 + diff5 + diff5;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline tPose Combine_00311BF0(const tPose& a, const tPose& b)
-{
-    tPose r;
-    r.Q = QuatMul_00311BF0(a.Q, b.Q);
-    r.P = Add_00311BF0(Rot_00311BF0(a.Q, Sub_00311BF0(b.P, t4vect_Origin)), a.P);
-    return r;
-}
-
 /**
  * Applies a transform on top of the orientation offset of every sequence in the rider's six sequencers.
  *
@@ -548,7 +403,7 @@ void cRiderAnimBase::changeOrientationOffset(const tPose& xf)
             do {
             tPose* src = &Sequencer[i].getSequence(j)->OrientationOffset;
             tPose* dst = &Sequencer[i].getSequence(j)->OrientationOffset;
-            *dst = Combine_00311BF0(xf, *src);
+            *dst = xf * *src;
                 j++;
             } while (j < Sequencer[i].NumPlaying);
         }
@@ -626,22 +481,6 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_onInput);
 struct cAnimSequence;
 
 // Element i of a quaternion/vector (x, y, z, w), by reference (an operator[]-style accessor).
-static inline const float& rabQuatElem_1F00(const t4Vector& q, int i)
-{
-    return (&q.x)[i];
-}
-
-static inline bool rabVecEq_1F00(const t4Vector& a, const t4Vector& b)
-{
-    return rabQuatElem_1F00(a, 0) == rabQuatElem_1F00(b, 0) && rabQuatElem_1F00(a, 1) == rabQuatElem_1F00(b, 1)
-        && rabQuatElem_1F00(a, 2) == rabQuatElem_1F00(b, 2) && rabQuatElem_1F00(a, 3) == rabQuatElem_1F00(b, 3);
-}
-
-static inline bool rabXformEq_1F00(const tPose& a, const tPose& b)
-{
-    return rabVecEq_1F00(a.Q, b.Q) && rabVecEq_1F00(a.P, b.P);
-}
-
 /**
  * Starts an AI animation on a sequencer, blending it in over the sequences already playing.
  *
@@ -725,7 +564,7 @@ int cRiderAnimBase::onInput(cAnimSequencer* vseq, int anim, int animid, bool isD
             if (ok && other->SequenceID == nd->SequenceID && other->Mask == nd->Mask
                 && other->IsFlipped == nd->IsFlipped)
             {
-                if (rabXformEq_1F00(other->OrientationOffset, nd->OrientationOffset))
+                if (other->OrientationOffset == nd->OrientationOffset)
                     match = other;
             }
         }

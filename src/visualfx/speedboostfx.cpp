@@ -167,29 +167,6 @@ static inline float wakeClampE058(float v, float lo, float hi)
 }
 
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
-// t3Vector with On Tour's t3Vector(float, float, float) constructor.
-struct t3VectorInit : t3Vector {
-    t3VectorInit(const float& ax, const float& ay, const float& az)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-    }
-};
-
-// t4Vector with On Tour's t4Vector() and t4Vector(float, float, float, float) constructors (the snow and speed boost
-// temporaries), and the placement new[] cSnowFall's constructor runs over its camera positions.
-struct t4VectorCtor : t4Vector {
-    t4VectorCtor() {}
-    t4VectorCtor(float ax, float ay, float az, float aw)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-        w = aw;
-    }
-    void* operator new[](unsigned int, void* p) { return p; }
-};
 #endif
 
 //100%
@@ -333,10 +310,10 @@ static inline void Trail_66B8(cSpeedBoostFX* self, const t4Vector& pos, int on, 
             self->mStreamBufLen++;
         }
         self->mStreamBuf[self->mStreamBufHead] = self->mStreamBuf[prev];
-        t4Vector d = Vec4Scale(pos, 1.4f);
+        t4Vector d = pos * 1.4f;
         for (int i = 0; i < 20; i++) {
-            Vec4SubInPlaceSplit(self->mStreamBuf[i].l, d);
-            Vec4AddInPlaceSplit(self->mStreamBuf[i].r, d);
+            self->mStreamBuf[i].l -= d;
+            self->mStreamBuf[i].r += d;
         }
     } else {
         self->mStreamBufLen = Approach_66B8(self->mStreamBufLen, 0, 1);
@@ -347,11 +324,11 @@ static inline void Trail_66B8(cSpeedBoostFX* self, const t4Vector& pos, int on, 
         t4Vector b = BonePos_66B8(&o, o.LHandSkelIndex);
         t4Vector c = BonePos_66B8(&o, o.RHandSkelIndex);
         if (Vec4Dot(b, pos) < Vec4Dot(c, pos)) {
-            self->mStreamBuf[self->mStreamBufHead].l = Vec4Sub(b, Vec4Scale(a, 0.7f));
-            self->mStreamBuf[self->mStreamBufHead].r = Vec4Sub(c, Vec4Scale(a, 0.7f));
+            self->mStreamBuf[self->mStreamBufHead].l = b - a * 0.7f;
+            self->mStreamBuf[self->mStreamBufHead].r = c - a * 0.7f;
         } else {
-            self->mStreamBuf[self->mStreamBufHead].l = Vec4Sub(c, Vec4Scale(a, 0.7f));
-            self->mStreamBuf[self->mStreamBufHead].r = Vec4Sub(b, Vec4Scale(a, 0.7f));
+            self->mStreamBuf[self->mStreamBufHead].l = c - a * 0.7f;
+            self->mStreamBuf[self->mStreamBufHead].r = b - a * 0.7f;
         }
         self->mVOffset -= k * (speed * (1.0f / 60.0f));
         if (self->mVOffset < 0.0f) {
@@ -437,7 +414,7 @@ static inline t4Vector wakeRowE6C08(cRider* rider, int k)
 // Pull a corner down onto the ground plane, 10 units below.
 static inline t4Vector wakeDropE6C08(cSpeedBoostFX* self, const t4Vector& c, const t4Vector& d)
 {
-    return Vec4Sub(c, Vec4Scale(self->mGroundNormal, Vec4Dot(self->mGroundNormal, d) - 10.0f));
+    return c - self->mGroundNormal * (Vec4Dot(self->mGroundNormal, d) - 10.0f);
 }
 
 /**
@@ -470,11 +447,11 @@ void cSpeedBoostFX::UpdateSpeedBoostTrail()
             t4Vector boardSide = wakeRowE6C08(static_cast<cRider*>(this), 2);
             t4Vector boardFwd = wakeRowE6C08(static_cast<cRider*>(this), 0);
             if (IsRidingFakie != 0) {
-                boardFwd = Vec4Scale(boardFwd, -1.0f);
+                boardFwd = boardFwd * -1.0f;
             }
             float dist;
             if (mSpeedBoostTrailNumSegs >= 2) {
-                dist = Vec4Length(Vec4Sub(pos, mSpeedBoostTrailLastPos));
+                dist = Vec4Length(pos - mSpeedBoostTrailLastPos);
             } else {
                 dist = 0.0f;
             }
@@ -482,10 +459,10 @@ void cSpeedBoostFX::UpdateSpeedBoostTrail()
             ring[mSpeedBoostTrailCurrentSeg].mLength = 0.0f;
             ring[(mSpeedBoostTrailCurrentSeg + 1) % 30].mLength = dist;
             mSpeedBoostTrailCurrentLength += dist;
-            t4Vector noseNeg = Vec4Sub(Vec4Add(boardPos, Vec4Scale(boardFwd, 75.0f)), Vec4Scale(boardSide, 17.5f));
-            t4Vector nosePos = Vec4Add(Vec4Add(boardPos, Vec4Scale(boardFwd, 75.0f)), Vec4Scale(boardSide, 17.5f));
-            t4Vector tailNeg = Vec4Sub(Vec4Sub(boardPos, Vec4Scale(boardFwd, 75.0f)), Vec4Scale(boardSide, 17.5f));
-            t4Vector tailPos = Vec4Add(Vec4Sub(boardPos, Vec4Scale(boardFwd, 75.0f)), Vec4Scale(boardSide, 17.5f));
+            t4Vector noseNeg = boardPos + boardFwd * 75.0f - boardSide * 17.5f;
+            t4Vector nosePos = boardPos + boardFwd * 75.0f + boardSide * 17.5f;
+            t4Vector tailNeg = boardPos - boardFwd * 75.0f - boardSide * 17.5f;
+            t4Vector tailPos = boardPos - boardFwd * 75.0f + boardSide * 17.5f;
             float lean = 0.0f;
             if (PressMode != 0) {
                 int curID = mRiderAnim->getCurrentAnimID(2);
@@ -497,21 +474,21 @@ void cSpeedBoostFX::UpdateSpeedBoostTrail()
                 }
             }
             if (0.0f < lean) {
-                Vec4AddInPlaceSplit(tailNeg, Vec4Scale(Vec4Scale(boardFwd, 150.0f), lean));
-                Vec4AddInPlaceSplit(tailPos, Vec4Scale(Vec4Scale(boardFwd, 150.0f), lean));
+                tailNeg += boardFwd * 150.0f * lean;
+                tailPos += boardFwd * 150.0f * lean;
             } else if (lean < 0.0f) {
-                Vec4AddInPlaceSplit(noseNeg, Vec4Scale(Vec4Scale(boardFwd, 150.0f), lean));
-                Vec4AddInPlaceSplit(nosePos, Vec4Scale(Vec4Scale(boardFwd, 150.0f), lean));
+                noseNeg += boardFwd * 150.0f * lean;
+                nosePos += boardFwd * 150.0f * lean;
             }
             t4Vector n = Vec3Cross(mVelocity, mGroundNormal);
             if (Vec4Dot(n, mLastSide) < 0.0f) {
-                n = Vec4Scale(n, -1.0f);
+                n = n * -1.0f;
             }
             mLastSide = n;
-            t4Vector noseNegOff = Vec4Sub(noseNeg, mGroundContactPoint);
-            t4Vector nosePosOff = Vec4Sub(nosePos, mGroundContactPoint);
-            t4Vector tailNegOff = Vec4Sub(tailNeg, mGroundContactPoint);
-            t4Vector tailPosOff = Vec4Sub(tailPos, mGroundContactPoint);
+            t4Vector noseNegOff = noseNeg - mGroundContactPoint;
+            t4Vector nosePosOff = nosePos - mGroundContactPoint;
+            t4Vector tailNegOff = tailNeg - mGroundContactPoint;
+            t4Vector tailPosOff = tailPos - mGroundContactPoint;
             float noseNegDist = Vec4Dot(noseNegOff, n);
             float nosePosDist = Vec4Dot(nosePosOff, n);
             float tailNegDist = Vec4Dot(tailNegOff, n);
@@ -544,8 +521,8 @@ void cSpeedBoostFX::UpdateSpeedBoostTrail()
             } else {
                 hi = wakeDropE6C08(this, tailPos, tailPosOff);
             }
-            mSpeedBoostTrail[mSpeedBoostTrailCurrentSeg].mLeft = t3VectorInit(lo.x, lo.y, lo.z);
-            mSpeedBoostTrail[mSpeedBoostTrailCurrentSeg].mRight = t3VectorInit(hi.x, hi.y, hi.z);
+            mSpeedBoostTrail[mSpeedBoostTrailCurrentSeg].mLeft = t3Vector(lo.x, lo.y, lo.z);
+            mSpeedBoostTrail[mSpeedBoostTrailCurrentSeg].mRight = t3Vector(hi.x, hi.y, hi.z);
         }
     }
     int keep = 0;
@@ -568,80 +545,6 @@ static inline void setXYZ(t4Vector& v, const t3Vector& p)
     v.x = p.x;
     v.y = p.y;
     v.z = p.z;
-}
-
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4VectorCtor scale_7A10(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4VectorCtor add_7A10(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4VectorCtor sub_7A10(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
 }
 
 // The rider's hip bone position (row 3 of its bone matrix).
@@ -695,18 +598,18 @@ void cSpeedBoostFX::render()
         int n = 0;
         int vertIdx = 0;
         float k = DIVF_EXPR(1.0f, (float)((mStreamBufLen - 1) * (mStreamBufLen - 1)));
-        t4VectorCtor offs = scale_7A10(bonePos_7A10(this), 0.7f);
+        t4Vector offs = bonePos_7A10(this) * 0.7f;
         tARGB col;
         col.A = 1.0f;
         col.R = 1.0f;
         col.G = 1.0f;
         col.B = 1.0f;
-        t4VectorCtor pa, pb;
+        t4Vector pa, pb;
         float dv = 1.0f / (float)mStreamBufLen;
         float x = 0.0f;
         float texV = mVOffset;
         t4Vector dir = mMatrix.row[0];
-        t4VectorCtor side = scale_7A10(dir, mWidth * 0.5f);
+        t4Vector side = dir * (mWidth * 0.5f);
         int idx = mStreamBufHead;
         for (int i = 0; i < mStreamBufLen; i++) {
             if (idx < 0)
@@ -715,15 +618,15 @@ void cSpeedBoostFX::render()
             if (col.A < 0.0f)
                 col.A = 0.0f;
             n += 2;
-            pa = add_7A10(mStreamBuf[idx].l, offs);
-            pb = add_7A10(mStreamBuf[idx].r, offs);
+            pa = mStreamBuf[idx].l + offs;
+            pb = mStreamBuf[idx].r + offs;
             idx--;
             x += 1.0f;
-            setVtx_7A10(left, vertIdx, 0.0f, texV, col, sub_7A10(pa, side));
-            setVtx_7A10(right, vertIdx, 0.0f, texV, col, sub_7A10(pb, side));
+            setVtx_7A10(left, vertIdx, 0.0f, texV, col, pa - side);
+            setVtx_7A10(right, vertIdx, 0.0f, texV, col, pb - side);
             vertIdx++;
-            setVtx_7A10(left, vertIdx, 1.0f, texV, col, add_7A10(pa, side));
-            setVtx_7A10(right, vertIdx, 1.0f, texV, col, add_7A10(pb, side));
+            setVtx_7A10(left, vertIdx, 1.0f, texV, col, pa + side);
+            setVtx_7A10(right, vertIdx, 1.0f, texV, col, pb + side);
             vertIdx++;
             texV += dv;
         }
@@ -757,7 +660,7 @@ void cSpeedBoostFX::render()
             vertColour.G = 1.0f;
             vertColour.B = 1.0f;
             int si = (mSpeedBoostTrailCurrentSeg + j) % 30;
-            t4VectorCtor pos;
+            t4Vector pos;
             setXYZ(pos, mSpeedBoostTrail[si].mLeft);
             pos.w = 1.0f;
             setVtx_7A10(verts, vertIdx++, 0.0f, vv, vertColour, pos);

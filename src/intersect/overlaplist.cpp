@@ -539,8 +539,8 @@ static inline void reset_333EF8(tIntersectInfo* h)
     h->Face = -1;
     h->Seg = -1;
     h->Stype = -1;
-    (*(&h->Ivel)) = *t4vect_Zero_333EF8;
-    (*(&h->Iangvel)) = *t4vect_Zero_333EF8;
+    h->Ivel = *t4vect_Zero_333EF8;
+    h->Iangvel = *t4vect_Zero_333EF8;
     (*(int*)&h->T) = 0;
     h->u = 0;
     h->v = 0;
@@ -595,8 +595,8 @@ int cOverlapList::terrainIntersect(cWorldIntersectType& query, tIntersectInfo* h
         }
 #endif /* HOST */
         reset_333EF8(&hits[n]);
-        (*(&hits[n].Ipos)) = pos;
-        (*(&hits[n].Inorm)) = nrm;
+        hits[n].Ipos = pos;
+        hits[n].Inorm = nrm;
         hits[n].Stype = obj->m_sSurfaceType;
         hits[n].Patch = obj;
         hits[n].Iparam = dist;
@@ -794,8 +794,8 @@ int cOverlapList::splineIntersect(t4Vector* pos, tIntersectInfo* intInfo, int ma
     ext.y = testRadius;
     ext.z = testRadius;
     ext.w = zero;
-    Vec4SubInPlace(box.MinPoint, ext);
-    Vec4AddInPlace(box.MaxPoint, ext);
+    box.MinPoint -= ext;
+    box.MaxPoint += ext;
     for (unsigned int i = 0; i < numtyped; i++) {
         cTypedSpaceNode* spaceNode = (cTypedSpaceNode*)typed[i];
         int type = spaceNode->type;

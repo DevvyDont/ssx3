@@ -19,7 +19,7 @@ struct sWakeRecE02B8 {
 };
 
 struct sWakeElemE02B8 {
-    t4Vector pts[5];            // 0x00
+    t4vect pts[5];            // 0x00
     char pad50[0x20];           // 0x50
 };
 

@@ -323,8 +323,8 @@ void cWorldView::setFocus(int id, const t4Vector& pos, float fRadius)
         ext.y = fRadius;
         ext.z = fRadius;
         ext.w = 0.0f;
-        Vec4SubInPlaceSplit(m_StreamFocus[id].m_FocusBox.MinPoint, ext);
-        Vec4AddInPlaceSplit(m_StreamFocus[id].m_FocusBox.MaxPoint, ext);
+        m_StreamFocus[id].m_FocusBox.MinPoint -= ext;
+        m_StreamFocus[id].m_FocusBox.MaxPoint += ext;
     }
     m_StreamFocus[id].m_bFocusUpdate = 1;
     m_StreamFocus[id].m_fSafeRadius = 0.0f;

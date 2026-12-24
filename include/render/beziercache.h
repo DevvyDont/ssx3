@@ -66,10 +66,10 @@ struct cBezierCache {
     t2Vector* mLMUVCache[3];         // 0x060 (name ours, after the tags) [R] "4x4LMUVCache" / 6x6 / 8x8 (light-map
                                      //       UVs)
     char unk_06C[0x4];               // 0x06C padding (t4Vector alignment)
-    t4Vector m4x4Basis[4];           // 0x070 (name ours) [U] 4x4 basis table (t^3, t^2, t, 1)
-    t4Vector m6x6Basis[6];           // 0x0B0 (name ours) [U] 6x6 basis table
-    t4Vector m8x8Basis[8];           // 0x110 (name ours) [U] 8x8 basis table
-    t4Vector* mBasis[3];             // 0x190 (name ours) [U] the three basis tables, indexed by patch size
+    t4vect m4x4Basis[4];           // 0x070 (name ours) [U] 4x4 basis table (t^3, t^2, t, 1)
+    t4vect m6x6Basis[6];           // 0x0B0 (name ours) [U] 6x6 basis table
+    t4vect m8x8Basis[8];           // 0x110 (name ours) [U] 8x8 basis table
+    t4vect* mBasis[3];               // 0x190 (name ours) [U] the three basis tables, indexed by patch size
                                      //       (cPS2BezierMan_GetBezST)
     int mPatchOrder[3];              // 0x19C (name ours) [U] the patch order per size (4, 6, 8): the grid side n
     int mNrmCacheSize[3];                  // 0x1A8 [R] normal-cache sizes per patch size
@@ -79,10 +79,10 @@ struct cBezierCache {
                                      //       patch size
     int mFreeNrmListSP[3];                  // 0x1D8 [U] normal free-list stack pointers
     char unk_1E4[0xC];               // 0x1E4 padding (t4Vector alignment)
-    t4Vector m4x4DBasis[4];          // 0x1F0 (name ours) [U] 4x4 derivative basis table (3t^2, 2t, 1, 0)
-    t4Vector m6x6DBasis[6];          // 0x230 (name ours) [U] 6x6 derivative basis table
-    t4Vector m8x8DBasis[8];          // 0x290 (name ours) [U] 8x8 derivative basis table
-    t4Vector* mDBasis[3];            // 0x310 (name ours) [U] the three derivative tables, indexed by patch size
+    t4vect m4x4DBasis[4];          // 0x1F0 (name ours) [U] 4x4 derivative basis table (3t^2, 2t, 1, 0)
+    t4vect m6x6DBasis[6];          // 0x230 (name ours) [U] 6x6 derivative basis table
+    t4vect m8x8DBasis[8];          // 0x290 (name ours) [U] 8x8 derivative basis table
+    t4vect* mDBasis[3];              // 0x310 (name ours) [U] the three derivative tables, indexed by patch size
                                      //       (cPS2BezierMan_GetBezdST)
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).

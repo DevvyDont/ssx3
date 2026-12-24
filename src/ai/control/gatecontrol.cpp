@@ -38,22 +38,6 @@ struct cRider;
 //100%
 INCLUDE_ASM("ai/control/gatecontrol", cGateControl_gainFocus);
 #ifdef SKIP_ASM
-// t4Vector with an element-wise constructor.
-struct t4VectorInit : t4Vector
-{
-    t4VectorInit() {}
-    t4VectorInit(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
-extern t4VectorInit t4vect_Origin_12BE20 __asm__("t4vect_Origin");
-extern t4VectorInit t4vect_ZAxis_12BE20 __asm__("t4vect_ZAxis");
-
-static inline t4VectorInit AxisAngle_12BE20(const t4VectorInit& axis, float angle)
-{
-    float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    return t4VectorInit(s * axis.x, s * axis.y, s * axis.z, c);
-}
 
 /**
  * Enters the start-gate control: faces the rider by its stance and starts the gate rock (or sit) animation.
@@ -73,8 +57,8 @@ void cGateControl::gainFocus()
     float fakieAngle = 0.0f;
     if (rider->IsRidingFakie != 0) fakieAngle = 3.1415927f;
     cRiderAnim* anim = rider->mRiderAnim;
-    anim->OrientationOffset.P = t4vect_Origin_12BE20;
-    anim->OrientationOffset.Q = AxisAngle_12BE20(t4vect_ZAxis_12BE20, -fakieAngle);
+    anim->OrientationOffset.P = t4vect_Origin;
+    anim->OrientationOffset.Q = AxisAngle(t4vect_ZAxis, -fakieAngle);
     if (GateState == cGateControl::kGS_Sit)
     {
         mRiderAnim->play(kAID_SitCycle, false, -1.0f);
@@ -248,7 +232,7 @@ void cGateControl::doGetupFromSit(const tGateCmd& cmd)
             if (mRiderAnim->getCurrentAnimFramePercent(2) > 0.5f)
             {
                 cRider* rider = this;
-                *(&rider->mVelocity) = vu0Scale_12C130(*(&rider->mMatrix.row[1]), kph2cps(20.0f));
+                rider->mVelocity = vu0Scale_12C130(rider->mMatrix.getYAxis(), kph2cps(20.0f));
                 setMotionState(MS_Ground);
             }
         }
@@ -379,7 +363,7 @@ void cGateControl::doGateLaunch(const tGateCmd& cmd)
     if (getMotionState() == MS_Static && GateAnticipate >= 0.62f)
     {
         cRider* rider = this;
-        *(&rider->mVelocity) = vu0Scale_12C130(*(&rider->mMatrix.row[1]), CurThrustMax);
+        rider->mVelocity = vu0Scale_12C130(rider->mMatrix.getYAxis(), CurThrustMax);
         setMotionState(MS_Ground);
     }
     if (GateAnticipate == 1.0f)

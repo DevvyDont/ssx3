@@ -38,12 +38,6 @@
 
 #ifdef SKIP_ASM
 struct cRider;
-// t4Vector with an element-wise constructor.
-struct t4VectorInit : t4Vector
-{
-    t4VectorInit() {}
-    t4VectorInit(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
 #endif
 
 //100%
@@ -101,7 +95,7 @@ void cHandplantControl::init(float enterSec, tIntersectInfo* intersectInfo, int 
     int on = 1;
     EnterSec = enterSec;
     HandplantType = flag ? on : 0;
-    IsMissedHandplant = Vec4Length((*(&mVelocity))) > kph2cps(80.0f);
+    IsMissedHandplant = Vec4Length((mVelocity)) > kph2cps(80.0f);
     bool surfaceFlag = false;
     tSplineRecord* hitSpline = intersectInfo->Spline;
     if (hitSpline != 0)
@@ -285,44 +279,6 @@ struct t3VectorFrom4 : t3Vector
     t3VectorFrom4(t4Vector v) { x = v.x; y = v.y; z = v.z; }
 };
 
-// t4Vector made from a t3Vector and a w.
-struct t4VectorFrom3 : t4Vector
-{
-    t4VectorFrom3(const t3Vector& v, float aw) { x = v.x; y = v.y; z = v.z; w = aw; }
-};
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline t4VectorInit QuatMul_132FB8(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
  * Plays the handplant anim for a mode and type from kHandplantAnim, first turning the rider round if asked.
  *
@@ -337,8 +293,7 @@ void cHandplantControl::playHandplantAnim(int mode, int type)
     if (kHandplantAnim[mode][type].IsRotate180 != 0)
     {
         cRider* rider = this;
-        t4VectorInit newRotation = QuatMul_132FB8(t4VectorFrom3(t3VectorFrom4(rider->mMatrix.row[2]), 0.0f),
-                                                  rider->mRotation);
+        t4Vector newRotation = QuatMul(t4Vector(t3VectorFrom4(rider->mMatrix.row[2]), 0.0f), rider->mRotation);
         mRotation = newRotation;
         updateOrientationImplicit();
         mRiderAnim->changeHeadingOffset(3.1415927f);

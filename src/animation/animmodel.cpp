@@ -510,24 +510,16 @@ INCLUDE_ASM("animation/animmodel", func_0030ECD8);
 //100%
 INCLUDE_ASM("animation/animmodel", func_0030F2B0);
 #ifdef SKIP_ASM
-// Vector/quaternion with constructors (temps go straight into the return slot).
-struct sAmQuat_F2B0
-{
-    float x, y, z, w;
-    sAmQuat_F2B0() {}
-    sAmQuat_F2B0(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-} __attribute__((aligned(16)));
-
 // Quaternion constructed w first.
-struct sAmQuatW_F2B0 : sAmQuat_F2B0
+struct sAmQuatW_F2B0 : t4Vector
 {
     sAmQuatW_F2B0(float aw, float ax, float ay, float az) { w = aw; x = ax; y = ay; z = az; }
 };
 
 struct sAmXform_F2B0
 {
-    sAmQuat_F2B0 pos;
-    sAmQuat_F2B0 rot;
+    t4Vector pos;
+    t4Vector rot;
 };
 
 // One animation layer (0x50 bytes): the clip key, its blend priority and weight, and the root transform.
@@ -581,9 +573,9 @@ struct sAmBoneInfo_F2B0
     short unk_16;               // 0x16 channel index used with layer->unk_40
     unsigned char swizzle[4];   // 0x18 source component per x, y, z, w; >= 4 = negated
     char pad1C[0x4];
-    sAmQuat_F2B0 pos;           // 0x20 rest position
-    sAmQuat_F2B0 rot;           // 0x30 rest rotation
-    sAmQuat_F2B0 scale;         // 0x40
+    t4Vector pos;           // 0x20 rest position
+    t4Vector rot;           // 0x30 rest rotation
+    t4Vector scale;         // 0x40
 };
 
 // One blend group: the bones it covers, each layer's weight in it, and its accumulated weight.
@@ -604,118 +596,17 @@ extern "C" void cAdfDataSource_getFramePartData(void* bank, float* out, void* la
 extern "C" void cAdfDataSource_getFramePartData(void* bank, float* out, void* layer, int channel, int first, int count);
 #endif /* HOST */
 
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline sAmQuat_F2B0 amQuatMul_F2B0(const sAmQuat_F2B0& a, const sAmQuat_F2B0& b)
-{
-#if EE_INLINE_ASM
-    sAmQuat_F2B0 r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sAmQuat_F2B0 r;
-    *(t4Vector*)&r = QuatMul(*(const t4Vector*)&a, *(const t4Vector*)&b);
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline sAmQuat_F2B0 amSub_F2B0(const sAmQuat_F2B0& a, const sAmQuat_F2B0& b)
-{
-#if EE_INLINE_ASM
-    sAmQuat_F2B0 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sAmQuat_F2B0 r;
-    *(t4Vector*)&r = Vec4Sub(*(const t4Vector*)&a, *(const t4Vector*)&b);
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline sAmQuat_F2B0 amAdd_F2B0(const sAmQuat_F2B0& a, const sAmQuat_F2B0& b)
-{
-#if EE_INLINE_ASM
-    sAmQuat_F2B0 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sAmQuat_F2B0 r;
-    *(t4Vector*)&r = Vec4Add(*(const t4Vector*)&a, *(const t4Vector*)&b);
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (v rotated by quaternion q).
-static inline sAmQuat_F2B0 amRot_F2B0(const sAmQuat_F2B0& q, const sAmQuat_F2B0& v)
-{
-#if EE_INLINE_ASM
-    sAmQuat_F2B0 r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vsub.w    $vf8, $vf8, $vf8\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vopmula.xyz ACC, $vf4, $vf6\n"
-        "vopmsub.xyz $vf7, $vf6, $vf4\n"
-        "vmulaw.xyz ACC, $vf5, $vf0w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
-        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
-        "sqc2      $vf8, %0\n"
-        : "=m"(r)
-        : "m"(q), "m"(v)
-        : "memory");
-    return r;
-#else
-    sAmQuat_F2B0 r;
-    *(t4Vector*)&r = QuatRotate(*(const t4Vector*)&q, *(const t4Vector*)&v);
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 // v transformed by xf: a direction (w == 0) is only rotated, a point is rotated about t4vect_Origin and moved.
-static inline sAmQuat_F2B0 amTransform_F2B0(const sAmXform_F2B0& xf, const sAmQuat_F2B0& v)
+static inline t4Vector amTransform_F2B0(const sAmXform_F2B0& xf, const t4Vector& v)
 {
     if (v.w == 0.0f)
-        return amRot_F2B0(xf.rot, v);
-    return amAdd_F2B0(amRot_F2B0(xf.rot, amSub_F2B0(v, *(const sAmQuat_F2B0*)&t4vect_Origin)), xf.pos);
+        return QuatRotate(xf.rot, v);
+    return QuatRotate(xf.rot, v - (t4vect_Origin)) + xf.pos;
 }
 
 // PORT: PS2-only VU0/MMI asm. Per component of a (x, y, z): s = an approximation of sin, c = the matching
 // cos (sqrt(1 - s*s) with the sign fixed up).
-static inline void amSinCos_F2B0(const sAmQuat_F2B0& a, sAmQuat_F2B0& s, sAmQuat_F2B0& c)
+static inline void amSinCos_F2B0(const t4Vector& a, t4Vector& s, t4Vector& c)
 {
 #if EE_INLINE_ASM
     float t;
@@ -814,7 +705,7 @@ static inline void amSinCos_F2B0(const sAmQuat_F2B0& a, sAmQuat_F2B0& s, sAmQuat
 }
 
 // PORT: PS2-only VU0 inline asm: d = d * (1 - t) + v * t.
-static inline void amLerp_F2B0(sAmQuat_F2B0* d, const sAmQuat_F2B0* v, float t)
+static inline void amLerp_F2B0(t4Vector* d, const t4Vector* v, float t)
 {
 #if EE_INLINE_ASM
     int tmp;
@@ -843,7 +734,7 @@ static inline void amLerp_F2B0(sAmQuat_F2B0* d, const sAmQuat_F2B0* v, float t)
 }
 
 // PORT: PS2-only VU0/MMI inline asm: d = normalize(d * (1 - t) + v' * t), v' = v negated when dot(d, v) < 0.
-static inline void amNlerp_F2B0(sAmQuat_F2B0* d, const sAmQuat_F2B0* v, float t)
+static inline void amNlerp_F2B0(t4Vector* d, const t4Vector* v, float t)
 {
 #if EE_INLINE_ASM
     int tmp, sign;
@@ -945,8 +836,8 @@ static inline void GetPart_F2B0(cAnimDataBase* banks, float* out, sAnimLayer_F2B
  */
 extern "C" void func_0030F2B0(cAnimModel* self, int nLayers, sAnimLayer_F2B0* layers, int useMask2)
 {
-    sAmQuat_F2B0 tmpPos;
-    sAmQuat_F2B0 tmpRot;
+    t4Vector tmpPos;
+    t4Vector tmpRot;
     float chan[0x80];
     float remap[0x80];
     float data[0x80];
@@ -1120,9 +1011,9 @@ extern "C" void func_0030F2B0(cAnimModel* self, int nLayers, sAnimLayer_F2B0* la
 
                     if (info->flags & 1)
                     {
-                        sAmQuat_F2B0* pos;
+                        t4Vector* pos;
                         if (w == 1.0f)
-                            pos = (sAmQuat_F2B0*)&self->localPos[b];
+                            pos = (t4Vector*)&self->localPos[b];
                         else
                             pos = &tmpPos;
                         pos->x = data[c];
@@ -1131,27 +1022,27 @@ extern "C" void func_0030F2B0(cAnimModel* self, int nLayers, sAnimLayer_F2B0* la
                         pos->w = 1.0f;
                         c += 3;
                         if (r->unk_40 != 0)
-                            *pos = sAmQuat_F2B0(pos->x * info->scale.x, pos->y * info->scale.y,
+                            *pos = t4Vector(pos->x * info->scale.x, pos->y * info->scale.y,
                                                 pos->z * info->scale.z, info->scale.w);
                         if (info->unk_10 == -1)
                             *pos = amTransform_F2B0(r->xf, *pos);
                         if (w == 1.0f)
                             posDone[b] = 1;
                         else
-                            amLerp_F2B0((sAmQuat_F2B0*)&self->localPos[b], pos, w);
+                            amLerp_F2B0((t4Vector*)&self->localPos[b], pos, w);
                     }
 
                     if (info->flags & 2)
                     {
-                        sAmQuat_F2B0* rot;
+                        t4Vector* rot;
                         if (w == 1.0f)
-                            rot = (sAmQuat_F2B0*)&self->localRot[b];
+                            rot = (t4Vector*)&self->localRot[b];
                         else
                             rot = &tmpRot;
                         {
                             float* v = &data[c];
-                            sAmQuat_F2B0 a(v[0], v[1], v[2], 0.0f);
-                            sAmQuat_F2B0 s, cs;
+                            t4Vector a(v[0], v[1], v[2], 0.0f);
+                            t4Vector s, cs;
                             amSinCos_F2B0(a, s, cs);
                             float qw = s.x * s.y * s.z;
                             float qy = s.x * s.y * cs.z;
@@ -1170,11 +1061,11 @@ extern "C" void func_0030F2B0(cAnimModel* self, int nLayers, sAnimLayer_F2B0* la
 #undef SWIZZLED
                         }
                         if (info->unk_10 == -1)
-                            *rot = amQuatMul_F2B0(r->xf.rot, *rot);
+                            *rot = QuatMul(r->xf.rot, *rot);
                         if (w == 1.0f)
                             rotDone[b] = 1;
                         else
-                            amNlerp_F2B0((sAmQuat_F2B0*)&self->localRot[b], rot, w);
+                            amNlerp_F2B0((t4Vector*)&self->localRot[b], rot, w);
                     }
                 }
             }
@@ -1190,9 +1081,9 @@ extern "C" void func_0030F2B0(cAnimModel* self, int nLayers, sAnimLayer_F2B0* la
         {
             int b = j + ((sAnimModelPart*)(g * (int)sizeof(sAnimModelPart) + (int)self->parts))->firstBone;
             if (posDone[b] == 0)
-                *(sAmQuat_F2B0*)((b << 4) + (int)self->localPos) = info[j].pos;
+                *(t4Vector*)((b << 4) + (int)self->localPos) = info[j].pos;
             if (rotDone[b] == 0)
-                *(sAmQuat_F2B0*)((b << 4) + (int)self->localRot) = info[j].rot;
+                *(t4Vector*)((b << 4) + (int)self->localRot) = info[j].rot;
         }
         sAnimModelPart* pt = (sAnimModelPart*)(g * (int)sizeof(sAnimModelPart) + (int)self->parts);
         if (pt->PartMorphIndex >= 0 && chanDone[pt->PartMorphIndex] == 0)
@@ -1289,10 +1180,10 @@ void cAnimModel::setSkelMatrix(int i, sAnimModelBone* animModelBone)
 #else
     const t4Matrix& bone = SkelMatrices[i];
     t4Matrix& scaled = SkelMatricesScaled[i];
-    scaled.row[0] = Vec4Scale(bone.row[0], ScaleVect.x);
-    scaled.row[1] = Vec4Scale(bone.row[1], ScaleVect.y);
-    scaled.row[2] = Vec4Scale(bone.row[2], ScaleVect.z);
-    scaled.row[3] = Vec4Scale(bone.row[3], ScaleVect.w);
+    scaled.row[0] = bone.row[0] * ScaleVect.x;
+    scaled.row[1] = bone.row[1] * ScaleVect.y;
+    scaled.row[2] = bone.row[2] * ScaleVect.z;
+    scaled.row[3] = bone.row[3] * ScaleVect.w;
 #endif /* EE_INLINE_ASM */
 }
 #endif
@@ -1300,144 +1191,12 @@ void cAnimModel::setSkelMatrix(int i, sAnimModelBone* animModelBone)
 //100%
 INCLUDE_ASM("animation/animmodel", cAnimModel_transform);
 #ifdef SKIP_ASM
-// Vector/quaternion with constructors (the result temps go straight into the return slot).
-struct sAmQuat_0200
-{
-    float x, y, z, w;
-    sAmQuat_0200() {}
-    sAmQuat_0200(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-} __attribute__((aligned(16)));
-
-
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline sAmQuat_0200 amQuatMul_0200(const sAmQuat_0200& a, const sAmQuat_0200& b)
-{
-#if EE_INLINE_ASM
-    sAmQuat_0200 r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sAmQuat_0200 r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline sAmQuat_0200 amSub_0200(const sAmQuat_0200& a, const sAmQuat_0200& b)
-{
-#if EE_INLINE_ASM
-    sAmQuat_0200 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sAmQuat_0200 r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline sAmQuat_0200 amAdd_0200(const sAmQuat_0200& a, const sAmQuat_0200& b)
-{
-#if EE_INLINE_ASM
-    sAmQuat_0200 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sAmQuat_0200 r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (v rotated by quaternion q).
-static inline sAmQuat_0200 amRot_0200(const sAmQuat_0200& q, const sAmQuat_0200& v)
-{
-#if EE_INLINE_ASM
-    sAmQuat_0200 r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vsub.w    $vf8, $vf8, $vf8\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vopmula.xyz ACC, $vf4, $vf6\n"
-        "vopmsub.xyz $vf7, $vf6, $vf4\n"
-        "vmulaw.xyz ACC, $vf5, $vf0w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
-        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
-        "sqc2      $vf8, %0\n"
-        : "=m"(r)
-        : "m"(q), "m"(v)
-        : "memory");
-    return r;
-#else
-    sAmQuat_0200 r;
-    float diff = q.y * v.z - v.y * q.z;
-    float prod = diff * q.w;
-    float diff1 = q.x * v.y - v.x * q.y;
-    float diff2 = q.z * v.x - v.z * q.x;
-    float diff3 = q.y * diff1 - diff2 * q.z;
-    float prod1 = diff2 * q.w;
-    float diff4 = q.z * diff - diff1 * q.x;
-    float prod2 = diff1 * q.w;
-    float diff5 = q.x * diff2 - diff * q.y;
-    r.x = v.x + prod + prod + diff3 + diff3;
-    r.y = v.y + prod1 + prod1 + diff4 + diff4;
-    r.z = v.z + prod2 + prod2 + diff5 + diff5;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 // Child transform = parent transform a composed with local transform b.
 static inline sAnimModelBone amCombine_0200(const sAnimModelBone& a, const sAnimModelBone& b)
 {
     sAnimModelBone r;
-    *(sAmQuat_0200*)&r.rot = amQuatMul_0200(*(sAmQuat_0200*)&a.rot, *(sAmQuat_0200*)&b.rot);
-    *(sAmQuat_0200*)&r.pos = amAdd_0200(amRot_0200(*(sAmQuat_0200*)&a.rot, amSub_0200(*(sAmQuat_0200*)&b.pos, *(const sAmQuat_0200*)&t4vect_Origin)), *(sAmQuat_0200*)&a.pos);
+    r.rot = QuatMul(a.rot, b.rot);
+    r.pos = QuatRotate(a.rot, b.pos - (t4vect_Origin)) + a.pos;
     return r;
 }
 
@@ -1471,9 +1230,9 @@ void cAnimModel::transform(sAnimModelBone* roots)
                 parent = &bones[parentIndex];
             t4Vector* lp = (t4Vector*)((k << 4) + (int)localPos);
             sAnimModelBone local;
-            *(sAmQuat_0200*)&local.pos = sAmQuat_0200(lp->x * ScaleVect.x, lp->y * ScaleVect.y, lp->z * ScaleVect.z,
+            local.pos = t4Vector(lp->x * ScaleVect.x, lp->y * ScaleVect.y, lp->z * ScaleVect.z,
                     lp->w * ScaleVect.w);
-            *(sAmQuat_0200*)&local.rot = *(sAmQuat_0200*)((k << 4) + (int)localRot);
+            local.rot = *(t4Vector*)((k << 4) + (int)localRot);
             *(sAnimModelBone*)((k << 5) + (int)bones) = amCombine_0200(*parent, local);
         }
     }
@@ -1529,7 +1288,7 @@ t4Vector cAnimModel::transformHotSpot(int id, int index)
             localPoint.y = pt->mOffset[1];
             localPoint.z = pt->mOffset[2];
             localPoint.w = 1.0f;
-            return Mat4MulVec(boneMatrix, localPoint);
+            return *boneMatrix * localPoint;
         }
     }
     return t4vect_Origin;
@@ -1539,25 +1298,6 @@ t4Vector cAnimModel::transformHotSpot(int id, int index)
 //100%
 INCLUDE_ASM("animation/animmodel", cAnimModel_applyOffset);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (vector add-assign).
-static inline void amVecAddEq(t4Vector* dst, t4Vector* v)
-{
-#if EE_INLINE_ASM
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(*dst)
-        : "m"(*dst), "m"(*v));
-#else
-    dst->x += v->x;
-    dst->y += v->y;
-    dst->z += v->z;
-    dst->w += v->w;
-#endif /* EE_INLINE_ASM */
-}
-
 // PORT: PS2-only VU0 inline asm (vector add).
 static inline t4Vector amVecAdd(const t4Vector& src, t4Vector* b)
 {
@@ -1597,13 +1337,13 @@ void cAnimModel::applyOffset(t4Vector* offset)
     for (int i = 0; i < numParts; i++) {
         for (int j = 0; j < parts[i].numBones; j++) {
             int k = j + parts[i].firstBone;
-            amVecAddEq(&bones[k].pos, offset);
+            bones[k].pos += *offset;
             {
-                t4Vector shiftedPos = amVecAdd(SkelMatrices[k].row[3], offset);
+                t4Vector shiftedPos = amVecAdd(SkelMatrices[k].getOffset(), offset);
                 SkelMatrices[k].row[3] = shiftedPos;
             }
             {
-                t4Vector shiftedPos = amVecAdd(SkelMatricesScaled[k].row[3], offset);
+                t4Vector shiftedPos = amVecAdd(SkelMatricesScaled[k].getOffset(), offset);
                 SkelMatricesScaled[k].row[3] = shiftedPos;
             }
         }

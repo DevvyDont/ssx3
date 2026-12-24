@@ -135,8 +135,7 @@ INCLUDE_ASM("object/boostmodifier", cBoostModifier_applyDrag);
  */
 void cBoostModifier::applyDrag(cBeing*obj)
 {
-    t4Vector newVelocity = Vec4Scale(Vec4Scale(*obj->getVelocity(), Drag + 1.0f),
-            cObjectInterface_getUpdateTime());
+    t4Vector newVelocity = *obj->getVelocity() * (Drag + 1.0f) * cObjectInterface_getUpdateTime();
     obj->applyBoost(newVelocity);
 }
 #endif
@@ -175,8 +174,7 @@ void cBoostModifier::applyBoost(cBeing* pBeing)
     float speedDeficit = MaxSpeed - Vec4Dot(*obj->getVelocity(), Boost);
     if (speedDeficit > 0.0f) {
         cBoostModifierState* pl = (cBoostModifierState*)&Boost;
-        t4Vector impulse = Vec4Scale(Vec4Scale(Vec4Scale(pl->Boost, speedDeficit), pl->Drag),
-                                     cObjectInterface_getUpdateTime());
+        t4Vector impulse = pl->Boost * speedDeficit * pl->Drag * cObjectInterface_getUpdateTime();
         setVel_342A88(obj, &impulse);
     }
 }

@@ -354,18 +354,6 @@ tConfirmElement* cPopupInfo::getPopupConfirmation(int iEntryNum)
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_cScreenPopup);
 #ifdef SKIP_ASM
-// A t3Vector with EA's inline constructor t3Vector(float, float, float) (ours has none): built in a temporary on the
-// stack and copied, as retail does.
-struct t3VectorInit : t3Vector {
-    t3VectorInit() {}
-    t3VectorInit(float ax, float ay, float az)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-    }
-};
-
 /**
  * Constructs a message/confirmation popup state with empty widgets and default layout settings.
  *
@@ -411,7 +399,7 @@ cScreenPopup::cScreenPopup(cUIEngine* engine, cUIState* owner) : cUIState(engine
     for (int i = 0; i < 5; i++)
         mpOptions[i] = 0;
     meBackgroundType = 0;
-    mvCurrentScale = t3VectorInit(1.0f, 1.0f, 1.0f);
+    mvCurrentScale = t3Vector(1.0f, 1.0f, 1.0f);
     mbCenterOptions = 0;
     mbCenterText = 0;
     mtHighlightedColor = gPopupWhite;
@@ -940,11 +928,11 @@ void cScreenPopup::initScreenPopup(cPopupInfo* info)
     float minSize = info->mfMinSize;
     mfMinSize = minSize;
     if (minSize != 0.0f)
-        mvCurSize = t3VectorInit(minSize, 0.0f, 0.0f);
+        mvCurSize = t3Vector(minSize, 0.0f, 0.0f);
     else if (mbCenterText == 0)
-        mvCurSize = t3VectorInit(472.0f, 0.0f, 0.0f);
+        mvCurSize = t3Vector(472.0f, 0.0f, 0.0f);
     else
-        mvCurSize = t3VectorInit(300.0f, 0.0f, 0.0f);
+        mvCurSize = t3Vector(300.0f, 0.0f, 0.0f);
     for (int i = 0; i < 5; i++)
         mtConfirmation[i] = *info->getPopupConfirmation(i);
     t3Vector offset = info->mvOffset;
@@ -1967,35 +1955,35 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_restoreElements);
 void cScreenPopup::restoreElements()
 {
     if (mpBackGroundWhite != 0) {
-        mpBackGroundWhite->mScale = t3VectorInit(1.0f, 1.0f, 1.0f);
+        mpBackGroundWhite->mScale = t3Vector(1.0f, 1.0f, 1.0f);
         mpBackGroundWhite->mPosition = mvPosBackWhite;
     }
     if (mpBackGroundRed != 0) {
-        mpBackGroundRed->mScale = t3VectorInit(1.0f, 1.0f, 1.0f);
+        mpBackGroundRed->mScale = t3Vector(1.0f, 1.0f, 1.0f);
         mpBackGroundRed->mPosition = mvPosBackRed;
     }
     if (mpBackGroundLarge != 0) {
-        mpBackGroundLarge->mScale = t3VectorInit(1.0f, 1.0f, 1.0f);
+        mpBackGroundLarge->mScale = t3Vector(1.0f, 1.0f, 1.0f);
         mpBackGroundLarge->mPosition = mvPosBackLarge;
     }
     if (mpBackGroundLargeOutline != 0) {
-        mpBackGroundLargeOutline->mScale = t3VectorInit(1.0f, 1.0f, 1.0f);
+        mpBackGroundLargeOutline->mScale = t3Vector(1.0f, 1.0f, 1.0f);
         mpBackGroundLargeOutline->mPosition = mvPosBackLargeOutline;
     }
     if (mpBackGroundSmall != 0) {
-        mpBackGroundSmall->mScale = t3VectorInit(1.0f, 1.0f, 1.0f);
+        mpBackGroundSmall->mScale = t3Vector(1.0f, 1.0f, 1.0f);
         mpBackGroundSmall->mPosition = mvPosBackSmall;
     }
     if (mpBackGroundSmallOutline != 0) {
-        mpBackGroundSmallOutline->mScale = t3VectorInit(1.0f, 1.0f, 1.0f);
+        mpBackGroundSmallOutline->mScale = t3Vector(1.0f, 1.0f, 1.0f);
         mpBackGroundSmallOutline->mPosition = mvPosBackSmallOutline;
     }
     if (mpBackGroundShadow != 0) {
-        mpBackGroundShadow->mScale = t3VectorInit(1.0f, 1.0f, 1.0f);
+        mpBackGroundShadow->mScale = t3Vector(1.0f, 1.0f, 1.0f);
         mpBackGroundShadow->mPosition = mvPosBackShadow;
     }
     if (mpEnterBoxBackground != 0) {
-        mpEnterBoxBackground->mScale = t3VectorInit(1.0f, 1.0f, 1.0f);
+        mpEnterBoxBackground->mScale = t3Vector(1.0f, 1.0f, 1.0f);
         mpEnterBoxBackground->mPosition = mvPosBackEnterBox;
     }
     if (mpMenu != 0) {
@@ -2558,7 +2546,7 @@ void cScreenPopup::createConfirmationPopup(int idx)
     popup->info.meType = 2;
     info->setPopupOptionNames2(0, GetHashValue32("kT_CMNYes"));
     info->setPopupOptionNames2(1, GetHashValue32("kT_CMNNo"));
-    t3VectorInit popupOffset(30.0f, 40.0f, 0.0f);
+    t3Vector popupOffset(30.0f, 40.0f, 0.0f);
     popup->info.mvOffset = popupOffset;
     popup->info.miLayerOffset = miLayerOffset + 3;
     popup->info.miDefaultOption = mtConfirmation[idx].iDefaultOption;

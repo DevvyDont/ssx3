@@ -676,6 +676,7 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void loseFocus() __asm__("cSpinControl_loseFocus");
+    void applyFlipSpinAngle(tPose& root) __asm__("cSpinControl_applyFlipSpinAngle");
     float calcFlipAxisWeight() __asm__("cSpinControl_calcFlipAxisWeight");
     bool isGrabPlaying(int trick, bool held) __asm__("cSpinControl_isGrabPlaying");
     void initDesSpin(float flip, float spin) __asm__("cSpinControl_initDesSpin");
@@ -1170,7 +1171,7 @@ CHECK_SIZE(tBoardWakeVertex, 0x30);
 // GetChunkySprayVelocity__12cBoardWakeFX steps mWakeLines by 0x70 and returns mVel[mWakeLineSegs - 1] (retail
 // cBoardWakeFX_GetChunkySprayVelocity); [U] cBoardWakeFX_fillCurrentSeg fills one, cBoardWakeFX_update ages and drifts them.
 struct tWakeLine {
-    t4Vector mVel[5];                    // 0x00 [O] mVel[4] (retail 5 rows); [P] GetChunkySprayVelocity returns row
+    t4vect mVel[5];                      // 0x00 [O] mVel[4] (retail 5 rows); [P] GetChunkySprayVelocity returns row
                                          //      mWakeLineSegs - 1; [U] fillCurrentSeg: row i = (side * t * t * 0.75 + up
                                          //      * t) * the wake speed
     t4Vector mAngleCorrection;           // 0x50 [O] (On Tour 0x40, after mVel); [U] fillCurrentSeg: 0.85 * (mVelocity
@@ -1537,7 +1538,7 @@ public:
                                     //       render needs 2 or more
     int mCurrentBlurBuffer;         // 0x010 [O] (On Tour 0xC); [U] reset 0; update (n + 2) % 3; render walks from it
     char pad_014[0xC];              // 0x014 (t4Vector alignment)
-    t4Vector mPositionBuffer[3][4]; // 0x020 [O] (On Tour declares t4Vector [4][3] at 0x10); [U] update stores the four
+    t4vect mPositionBuffer[3][4];   // 0x020 [O] (On Tour declares t4Vector [4][3] at 0x10); [U] update stores the four
                                     //       board-quad corners in buffer mCurrentBlurBuffer; render draws strips through them
     t4Vector mConnectVertLeft;      // 0x0E0 [O] (On Tour 0xD0); [U] update: board position - side * 12; render
     t4Vector mConnectVertRight;     // 0x0F0 [O] (On Tour 0xE0); [U] update: board position + side * 12; render
@@ -2074,6 +2075,5 @@ RETAIL_VTABLE_ALIAS("_vt$13cRiderHandler$15cScriptObjRider", "cRider_cScriptObjR
 
 extern const char* ControlStateNames[];
 
-extern "C" void cSpinControl_applyFlipSpinAngle(void* vself, sXf* xf);
 
 #endif /* AI_RIDERHANDLER_H */

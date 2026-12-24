@@ -467,22 +467,22 @@ extern "C" void drawTextPictLine(tTextPictLine* self, float* pos, float* scale, 
             corner.y = y0;
             corner.z = 0.0f;
             corner.w = 1.0f;
-            (*(&verts[0].p)) = corner;
+            verts[0].p = corner;
             corner.x = x1;
             corner.y = y0;
             corner.z = 0.0f;
             corner.w = 1.0f;
-            (*(&verts[1].p)) = corner;
+            verts[1].p = corner;
             corner.x = x0;
             corner.y = y1;
             corner.z = 0.0f;
             corner.w = 1.0f;
-            (*(&verts[2].p)) = corner;
+            verts[2].p = corner;
             corner.x = x1;
             corner.y = y1;
             corner.z = 0.0f;
             corner.w = 1.0f;
-            (*(&verts[3].p)) = corner;
+            verts[3].p = corner;
             *GrMan->m_pCurrentDrawState->m_textureState.m_texid = texOf_E95A0(img);
             GrMan->RenderTriStrip(4, verts, 0);
             pos[0] += wh.x;
@@ -1672,7 +1672,7 @@ void cOVStateHUD1P::renderText1(float blend, cFont* font, tHUDDef* defs, int idx
         defs[idx1].getColour(startColour);
         defs[idx2].getColour(endColour);
         endColour.w = 0.0f;
-        t4Vector blendedColour = Vec4Add(Vec4Scale(Vec4Sub(endColour, startColour), blend), startColour);
+        t4Vector blendedColour = (endColour - startColour) * blend + startColour;
         col = tARGBInit(blendedColour.w, blendedColour.x, blendedColour.y, blendedColour.z);
     } else {
         col = *color;
@@ -1876,7 +1876,7 @@ void cOVStateHUD1P::renderText3(float blend, cFont* font, tHUDDef* defs, int idx
         defs[idx1].getColour(startColour);
         defs[idx2].getColour(endColour);
         endColour.w = 0.0f;
-        t4Vector blendedColour = Vec4Add(Vec4Scale(Vec4Sub(endColour, startColour), blend), startColour);
+        t4Vector blendedColour = (endColour - startColour) * blend + startColour;
         col = tARGBInit(blendedColour.w, blendedColour.x, blendedColour.y, blendedColour.z);
     } else {
         col = *color;

@@ -28,39 +28,6 @@
 //100%
 INCLUDE_ASM("object/spline3d", cSplineSegment_getPos);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (matrix * vector).
-static inline t4Vector debMtxApply(const tf4Matrix* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4Vector out;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf8, %1\n"
-        "lqc2      $vf4, 0x0(%2)\n"
-        "lqc2      $vf5, 0x10(%2)\n"
-        "lqc2      $vf6, 0x20(%2)\n"
-        "lqc2      $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        ".set pop\n"
-        : "=m"(out)
-        : "m"(v), "r"(m)
-        : "memory");
-    return out;
-#else
-    t4Vector out;
-    out.x = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
-    out.y = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
-    out.z = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
-    out.w = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
-    return out;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
  * Evaluates one spline segment at a distance along the spline: position, direction and the direction's change.
  *
@@ -84,19 +51,19 @@ void cSplineSegment::getPos(float dist, t4Vector& pos, t4Vector& vel, t4Vector& 
     secondDeriv.y = 2.0f;
     secondDeriv.z = 0.0f;
     secondDeriv.w = 0.0f;
-    acc = Vec4ScaleNoReorder(debMtxApply(&m_fmBasisMat, secondDeriv), du);
+    acc = (*(const t4Matrix*)&m_fmBasisMat) * secondDeriv * du;
     t4Vector powerBasis;
     powerBasis.x = splineParam * splineParam * splineParam;
     powerBasis.y = splineParam * splineParam;
     powerBasis.z = splineParam;
     powerBasis.w = 1.0f;
-    pos = debMtxApply(&m_fmBasisMat, powerBasis);
+    pos = (*(const t4Matrix*)&m_fmBasisMat) * powerBasis;
     t4Vector firstDeriv;
     firstDeriv.x = splineParam * splineParam * 3.0f;
     firstDeriv.y = splineParam * 2.0f;
     firstDeriv.z = 1.0f;
     firstDeriv.w = 0.0f;
-    vel = debMtxApply(&m_fmBasisMat, firstDeriv);
+    vel = (*(const t4Matrix*)&m_fmBasisMat) * firstDeriv;
 }
 #endif
 
@@ -199,7 +166,7 @@ INCLUDE_ASM("object/spline3d", cSpline_isVisible);
 bool cSpline::isVisible()
 {
     tSplineRecord* spline = splineRecord(SplineId);
-    t4Vector box[2];
+    t4vect box[2];
     box[0].x = spline->m_fvMin.m[0];
     box[0].y = spline->m_fvMin.m[1];
     box[0].z = spline->m_fvMin.m[2];

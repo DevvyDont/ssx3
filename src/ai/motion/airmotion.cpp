@@ -126,7 +126,7 @@ void cAirMotion::step()
             if (ap4->GuessLandNormal.z < 0.3f || IsLandVelAlign != 0) {
                 t4Vector frontAlign = ap4->GuessLandVelocity;
                 if (Vec4DotSecondByValue(frontAlign, rider4->mMatrix.row[1]) < 0.0f) {
-                    Vec4ScaleInPlaceSplitNoClobber(frontAlign, -1.0f);
+                    frontAlign *= -1.0f;
                 }
                 cRider* rider5 = this;
                 rider5->alignRiderAxis(rider5->mAirPredictor->GuessLandNormal, frontAlign, x, y);
@@ -189,7 +189,7 @@ void cAirMotion::resolve()
     float intParam = intersectBoard(hit);
     float vn = 0.0f;
     if (intParam >= 0.5f) {
-        vn = Vec4Dot(Vec4Sub(mVelocity, hit.Ivel), hit.Inorm);
+        vn = Vec4Dot(mVelocity - hit.Ivel, hit.Inorm);
     }
     if (intParam >= 0.5f && vn < 0.0f) {
         float spd = Vec4Length(mVelocity);
@@ -204,10 +204,10 @@ void cAirMotion::resolve()
             checkForReset(0, eAR_ResetSurface);
             return;
         }
-        float pen = Vec4Dot(Vec4Sub(hit.Ipos, mPosition),
+        float pen = Vec4Dot(hit.Ipos - mPosition,
                 hit.Inorm) - surf->PowderDepth3G;
         if (0.0f < pen) {
-            t4Vector push = Vec4Scale(hit.Inorm, pen);
+            t4Vector push = hit.Inorm * pen;
             moveFromCollision(push);
         }
         mGroundNormal = hit.Inorm;
@@ -221,31 +221,28 @@ void cAirMotion::resolve()
         } else {
             mGroundPolyId = 0xFFFFFFFF;
         }
-        t4Vector imp = Vec4Scale(mGroundNormal, -vn);
-        Vec4ScaleInPlaceSplit(imp, surf->LandingHardness);
-        Vec4AddInPlaceSplit(mVelocity, imp);
+        t4Vector imp = mGroundNormal * -vn;
+        imp *= surf->LandingHardness;
+        mVelocity += imp;
         cRider* rider = this;
         float vn2 = -Vec4Dot(rider->mVelocity, rider->mGroundNormal);
         if (surf->MaxLandingPenetrationVel < vn2) {
-            Vec4AddInPlaceSplit(mVelocity, Vec4Scale(rider->mGroundNormal,
-                    vn2 - surf->MaxLandingPenetrationVel));
+            mVelocity += rider->mGroundNormal * (vn2 - surf->MaxLandingPenetrationVel);
         }
         if (hit.Inst != 0) {
             cInstanceNode* handler = hit.Inst->m_pActiveNode;
             if (handler != 0) {
-                handler->applyForce(hit, Vec4Scale(Vec4Scale(imp, -1.0f), (float)SSXApp->TimerHz));
+                handler->applyForce(hit, imp * -1.0f * (float)SSXApp->TimerHz);
             }
         }
         int anim = kAID_Invalid;
         cRider* landedRider = this;
-        landedRider->mGroundForward = Vec4Normalize(Vec4Sub(
-            row_139C88(landedRider, 1),
-            Vec4Scale(landedRider->mGroundNormal,
-                      Vec4Dot(row_139C88(landedRider, 1), landedRider->mGroundNormal))));
+        landedRider->mGroundForward = Vec4Normalize(row_139C88(landedRider, 1)
+                - landedRider->mGroundNormal * Vec4Dot(row_139C88(landedRider, 1), landedRider->mGroundNormal));
         mGroundSide = Vec3Cross(mGroundNormal, mGroundForward);
         mSurfaceType = hit.Stype;
         mGroundContactPoint = hit.Ipos;
-        SnowOffset = Vec4Dot(Vec4Sub(mPosition, hit.Ipos),
+        SnowOffset = Vec4Dot(mPosition - hit.Ipos,
                 mGroundNormal);
         if (mRiderAnim->getCurrentAnimCategory(2) == kANCAT_Uber) {
             if (!mRiderAnim->getCurrentAnimSequence(2)->Events.isSet1(2)) anim = 361;
@@ -340,7 +337,7 @@ void cAirMotion::resolve()
             cRider* rider = this;
             float k = clamp_139C88(
                 AbsF(Vec4Dot(row_139C88(rider, 1), Vec4Normalize(rider->mVelocity))), 1.0f, 1.0f);
-            Vec4ScaleInPlaceSplit(mVelocity, k);
+            mVelocity *= k;
             ((cWScriptMan*)cWScriptMan_TheWScriptMan)->eventLand();
         }
     }
@@ -377,8 +374,8 @@ float cAirMotion::intersectBoard(tIntersectInfo& hit)
     cRider* rider = this;
     t4Vector* pt = (t4Vector*)&rider->mAnimModel->bones[rider->mBoneBoardRoot];
     t4Vector dir = rider->RiderRoot.row[2];
-    cWorldLine seg(Vec4SubNoClobber(*pt, Vec4ScaleNoClobber(dir, 200.0f)),
-                   Vec4AddNoClobber(*pt, Vec4ScaleNoClobber(dir, 200.0f)),
+    cWorldLine seg(*pt - dir * 200.0f,
+                   *pt + dir * 200.0f,
                    0.575f, kIntPrecision_High);
     cRider* rider2 = this;
     float hitParam = rider2->mOverlapList->terrainIntersect1(seg, hit, rider2->mLineHint);
@@ -494,14 +491,14 @@ bool cAirMotion::checkTerrainCollisions(t4Vector& outp)
     if (penetration < 0.0f)
         return false;
     {
-        t4Vector push = Vec4Scale(Vec4Scale(hit.Inorm, 1.1f), penetration);
+        t4Vector push = hit.Inorm * 1.1f * penetration;
         moveFromCollision(push);
-        float dot2 = Vec4Dot(Vec4Scale(hit.Inorm, -1.0f), mVelocity);
+        float dot2 = Vec4Dot(hit.Inorm * -1.0f, mVelocity);
         if (dot2 < 0.0f)
             return false;
         t4Vector n = Vec4Normalize(mVelocity);
         float k = dot2 * 0.05f < kph2cps(1.0f) ? kph2cps(1.0f) : dot2 * 0.05f;
-        Vec4AddInPlaceNoClobber(mVelocity, Vec4Scale(hit.Inorm, dot2 + k));
+        mVelocity += hit.Inorm * (dot2 + k);
         updateOrientationImplicit();
         tCollideInfo info;
         info.Pos = hit.Ipos;

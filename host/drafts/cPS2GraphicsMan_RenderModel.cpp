@@ -1,7 +1,7 @@
 // A 4x4 matrix whose copies go through VU0 (lqc2 / sqc2 of the four rows): the scratchpad matrices and their stack
 // temporaries.
 struct sMat_RM {
-    t4Vector r[4];
+    t4vect r[4];
     sMat_RM() {}
     // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
     sMat_RM(const sMat_RM& s)

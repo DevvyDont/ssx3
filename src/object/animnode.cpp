@@ -533,139 +533,21 @@ void cAnimNode::updateIntersectInfo(tIntersectInfo& intInfo)
         updateMeshVelocity();
     t4Vector meshPos;
     calcPosition(intInfo.Inst, bone, meshPos);
-    t4Vector offset = Vec4Sub(intInfo.Ipos, meshPos);
+    t4Vector offset = intInfo.Ipos - meshPos;
     t4Vector rot = MeshVelocity[bone].AngVel;
-    Vec4AddInPlace(intInfo.Ivel, Vec4Add(MeshVelocity[bone].Vel, Vec3Cross(offset, MeshVelocity[bone].AngVel)));
-    Vec4AddInPlace(intInfo.Iangvel, rot);
+    intInfo.Ivel += MeshVelocity[bone].Vel + Vec3Cross(offset, MeshVelocity[bone].AngVel);
+    intInfo.Iangvel += rot;
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/animnode", cAnimNode_updateMeshVelocity);
 #ifdef SKIP_ASM
-// A t4Vector with EA's constructors (ours has none): returned by value (hidden result pointer) and built from
-// four floats.
-struct t4VectorXYZW : t4Vector {
-    t4VectorXYZW() {}
-    t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
-
-
-
-
-
-
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix * vector).
-static inline t4VectorXYZW vu0MulMat_E798(const t4Matrix* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4VectorXYZW r;
-    __asm__(
-        "lqc2      $vf8, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-    return r;
-#else
-    t4VectorXYZW r;
-    r.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
-    r.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
-    r.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
-    r.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4VectorXYZW vu0Sub_E798(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorXYZW r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorXYZW r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4VectorXYZW vu0Add_E798(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorXYZW r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorXYZW r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4VectorXYZW vu0Cross_E798(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorXYZW r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorXYZW r;
-    r.x = a.y * b.z - b.y * a.z;
-    r.y = a.z * b.x - b.z * a.x;
-    r.z = a.x * b.y - b.x * a.y;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// The translation row of mesh @p i's animation matrix. Same-layout cast: t4VectorXYZW only adds constructors to
+// The translation row of mesh @p i's animation matrix. Same-layout cast: t4Vector only adds constructors to
 // t4Vector.
-static inline t4VectorXYZW boneE798Pos(cAnimNode* self, int i)
+static inline t4Vector boneE798Pos(cAnimNode* self, int i)
 {
-    return *(t4VectorXYZW*)&self->AnimMats[i].row[3];
+    return self->AnimMats[i].row[3];
 }
 
 /**
@@ -697,13 +579,13 @@ void cAnimNode::updateMeshVelocity()
         cMeshAnimFrame* node = &AnimFrames[k];
         k++;
         float animSpeed = getAnimSpeed();
-        t4VectorXYZW pos;
-        t4VectorXYZW rotv;
+        t4Vector pos;
+        t4Vector rotv;
         node->getDeriv(CacheTime, pos, rotv);
-        t4VectorXYZW rot;
-        rot = t4VectorXYZW(-node->Vals[3], -node->Vals[4], -node->Vals[5], 0.0f);
-        Vec4ScaleInPlace(pos, animSpeed * (float)cAppMan_TheAppMan->TimerHz);
-        Vec4ScaleInPlace(rotv, animSpeed * (float)cAppMan_TheAppMan->TimerHz * d2r);
+        t4Vector rot;
+        rot = t4Vector(-node->Vals[3], -node->Vals[4], -node->Vals[5], 0.0f);
+        pos *= animSpeed * (float)cAppMan_TheAppMan->TimerHz;
+        rotv *= animSpeed * (float)cAppMan_TheAppMan->TimerHz * d2r;
         t4Matrix eulerMat;
         {
             t3Vector eulerAngles;
@@ -711,8 +593,8 @@ void cAnimNode::updateMeshVelocity()
             eulerAngles.y = rot.y;
             eulerAngles.z = rot.z;
             float sinY, cosY, sinZ, cosZ;
-            fSinCos(&sinY, &cosY, eulerAngles.y);
-            fSinCos(&sinZ, &cosZ, eulerAngles.z);
+            fSinCos(eulerAngles.y, sinY, cosY);
+            fSinCos(eulerAngles.z, sinZ, cosZ);
             ((&eulerMat.row[0]))[0].x = cosY * cosZ;
             ((&eulerMat.row[0]))[0].y = -cosY * sinZ;
             ((&eulerMat.row[0]))[0].z = sinY;
@@ -730,17 +612,16 @@ void cAnimNode::updateMeshVelocity()
             ((&eulerMat.row[0]))[3].z = 0.0f;
             ((&eulerMat.row[0]))[3].w = 1.0f;
         }
-        rotv = vu0MulMat_E798(&eulerMat, rotv);
-        pos = vu0MulMat_E798(&AnimMats[i], pos);
-        rotv = vu0MulMat_E798(&AnimMats[i], rotv);
+        rotv = eulerMat * rotv;
+        pos = AnimMats[i] * pos;
+        rotv = AnimMats[i] * rotv;
         if (ent->m_iParentID >= 0) {
-            t4VectorXYZW parentOffset = vu0Sub_E798(boneE798Pos(this, i), boneE798Pos(this, ent->m_iParentID));
-            Vec4AddInPlace(rotv, MeshVelocity[ent->m_iParentID].AngVel);
-            Vec4AddInPlace(pos, vu0Add_E798(MeshVelocity[ent->m_iParentID].Vel,
-                                            vu0Cross_E798(parentOffset, MeshVelocity[ent->m_iParentID].AngVel)));
+            t4Vector parentOffset = boneE798Pos(this, i) - boneE798Pos(this, ent->m_iParentID);
+            rotv += MeshVelocity[ent->m_iParentID].AngVel;
+            pos += MeshVelocity[ent->m_iParentID].Vel + Vec3Cross(parentOffset, MeshVelocity[ent->m_iParentID].AngVel);
         }
         MeshVelocity[i].Vel = pos;
-        Vec4AddInPlace(MeshVelocity[i].AngVel, rotv);
+        MeshVelocity[i].AngVel += rotv;
     }
     MeshVelocityDirty = 0;
 }

@@ -47,14 +47,8 @@ INCLUDE_ASM("camera/camera", cSimpleCamera_cSimpleCamera);
  */
 cSimpleCamera::cSimpleCamera()
 {
-    t4Vector poseVec;
-    poseVec.x = 0; poseVec.y = 0; poseVec.z = 0; poseVec.w = 0;
-    Pose.P = poseVec;
-    poseVec.w = 1.0f;
-    poseVec.x = 0;
-    poseVec.y = 1.0f;
-    poseVec.z = 0;
-    Pose.Q = poseVec;
+    Pose.P = t4Vector(0.0f, 0.0f, 0.0f, 0.0f);
+    Pose.Q = tQuaternion(1.0f, 0.0f, 1.0f, 0.0f);
     Direction = t4vect_XAxis;
 }
 #endif
@@ -78,20 +72,14 @@ extern "C" void* cSimpleCamera_updateCamMat(void* self);
  */
 void cSimpleCamera::init(float x, float y, float z, int)
 {
-    t4Vector poseVec;
     MaxView = x;
     MinNear = y;
     MaxFar = z;
     View = x;
     Near = y;
     Far = z;
-    poseVec.x = 0; poseVec.y = 0; poseVec.z = 0; poseVec.w = 0;
-    Pose.P = poseVec;
-    poseVec.w = 1.0f;
-    poseVec.x = 0;
-    poseVec.y = 1.0f;
-    poseVec.z = 0;
-    Pose.Q = poseVec;
+    Pose.P = t4Vector(0.0f, 0.0f, 0.0f, 0.0f);
+    Pose.Q = tQuaternion(1.0f, 0.0f, 1.0f, 0.0f);
     Direction = t4vect_XAxis;
     updateCamMat();
 }
@@ -172,7 +160,7 @@ void cSimpleCamera::updateCamMat()
     Mat4CopySetReorderVolatile(view, CamAxisFlip);
     t4Matrix rot;
     QuatToMat4SetReorderVolatile(&rot, Pose.Q);
-    Mat4MulSetReorderVolatile(view, view, &rot);
+    *(t4Matrix*)view *= rot;
     t4Vector invTranslation;
     t4Vector neg;
     t4Vector pos;
@@ -483,13 +471,13 @@ void cSimpleCamera::setupCamWithPosAndTarget(const t4Vector* camPos, const t4Vec
     cLookAtChaseAlgorithm_calcPitchHeading(lookAtAlgo, 1);
     lookAtAlgo->calcPose();
     tPose out = lookAtAlgo->cLookAtChaseAlgorithm::getPose();
-    t4Vector* poseQuat = &Pose.Q;
+    tQuaternion* poseQuat = &Pose.Q;
     t4Matrix* camMatrix = &CamMat;
     Pose = out;
     Mat4CopySetReorderVolatile(camMatrix, &CamAxisFlip_E050);
     t4Matrix rot;
     QuatToMat4SetReorderVolatile(&rot, poseQuat);
-    Mat4MulInPlaceSetReorderVolatile(camMatrix, &rot);
+    *(t4Matrix*)camMatrix *= rot;
     t4Vector posePos;
     posePos.x = Pose.P.x;
     posePos.y = Pose.P.y;
@@ -501,7 +489,7 @@ void cSimpleCamera::setupCamWithPosAndTarget(const t4Vector* camPos, const t4Vec
     out.P.y = -posePos.y;
     out.P.z = -posePos.z;
     out.P.w = 1.0f;
-    Mat4TranslateLocalSetReorderVolatile(camMatrix, out.P);
+    camMatrix->translate(out.P);
     out.P.x = CamMat.row[0].z;
     out.P.y = CamMat.row[1].z;
     out.P.z = CamMat.row[2].z;
@@ -685,15 +673,14 @@ INCLUDE_ASM("camera/camera", cCamera_updateCamMat);
 extern "C" void cCamera_avoidGround(void*);                                   // cCamera::avoidGround
 extern t4Matrix CamAxisFlip_E668 __asm__("CamAxisFlip");                  // CamAxisFlip
 
-// A rotation quaternion with EA's constructor, which takes w first (tPose::Q holds it as a t4Vector).
-struct tQuatWXYZ : t4Vector {
+// EA's tPose::setIdentity: no rotation, at the origin.
+struct tQuatWXYZ : t4vect {
     tQuatWXYZ(const float& aw, const float& ax, const float& ay, const float& az) { w = aw; x = ax; y = ay; z = az; }
 };
 
-// EA's tPose::setIdentity: no rotation, at the origin.
 static inline void setIdentityPose(tPose* pose)
 {
-    pose->Q = tQuatWXYZ(1.0f, 0.0f, 0.0f, 0.0f);
+    static_cast<t4vect&>(pose->Q) = tQuatWXYZ(1.0f, 0.0f, 0.0f, 0.0f);
     pose->P = t4vect_Origin;
 }
 
@@ -705,66 +692,10 @@ struct t3VectorOps : t3Vector {
     t3VectorOps operator-() const { return t3VectorOps(-x, -y, -z); }
 };
 
-// A t4Vector with EA's constructors (ours has none).
-struct t4VectorInit : t4Vector {
-    t4VectorInit(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-    t4VectorInit(const t3Vector& v, const float& aw) { x = v.x; y = v.y; z = v.z; w = aw; }
-};
-
 // cLookAtChaseAlgorithm::getPose
 
-// PORT: PS2-only VU0 inline asm (scalar * vector).
-static inline t4Vector operator*(float s, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector operator+(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 // PORT: PS2-only VU0 inline asm (unit quaternion -> rotation matrix, row 3 = identity).
-static inline void QuatToMtx_E668(const t4Vector* q, t4Matrix* m)
+static inline void QuatToMtx_E668(const tQuaternion* q, t4Matrix* m)
 {
 #if EE_INLINE_ASM
     __asm__ __volatile__(
@@ -882,9 +813,9 @@ void cCamera::updateCamMat()
     Mat4CopySetReorderVolatile(&CamMat, &CamAxisFlip_E668);
     t4Matrix quaternionMat;
     QuatToMtx_E668(&Pose.Q, &quaternionMat);
-    Mat4MulInPlaceSetReorderVolatile(&CamMat, &quaternionMat);
-    Mat4TranslateLocalSetReorderVolatile(&CamMat, t4VectorInit(-t3VectorOps(Pose.P.x, Pose.P.y, Pose.P.z), 1.0f));
-    Direction = t4VectorInit(CamMat.row[0].z, CamMat.row[1].z, CamMat.row[2].z, 0.0f);
+    CamMat *= quaternionMat;
+    CamMat.translate(t4Vector(-t3VectorOps(Pose.P.x, Pose.P.y, Pose.P.z), 1.0f));
+    Direction = t4Vector(CamMat.row[0].z, CamMat.row[1].z, CamMat.row[2].z, 0.0f);
     View = 0.0f;
     Near = 0.0f;
     Far = 0.0f;
@@ -1011,27 +942,27 @@ void cCamera::avoidGround()
 {
     sHit_EE00 info;
     cBXNash* nash = SSXApp->Game->BXNash;
-    t4Vector correctedPos = Vec4Add(ResultAlgorithm.Position, Vec4ScaleOffsettable(t4vect_ZAxis, LastGroundMove));
-    t4Vector look = Vec4Sub(ResultAlgorithm.CamTargetPos, correctedPos);
+    t4Vector correctedPos = ResultAlgorithm.Position + t4vect_ZAxis * LastGroundMove;
+    t4Vector look = ResultAlgorithm.CamTargetPos - correctedPos;
     float lookLen = Vec4Length(look);
     t4Vector levelLook = look;
     levelLook.z = 0.0f;
     float levelLookLen = Vec4Length(levelLook);
     float sinSlopeRaw = levelLookLen / SqrtF(levelLookLen * levelLookLen + lookLen * lookLen);
-    float originalLookLen = Vec4Length(Vec4Sub(ResultAlgorithm.CamTargetPos, ResultAlgorithm.Position));
-    t4Vector testRoot = Vec4Add(ResultAlgorithm.Position, Vec4ScaleOffsettable(t4vect_ZAxis, LastGroundMove));
+    float originalLookLen = Vec4Length(ResultAlgorithm.CamTargetPos - ResultAlgorithm.Position);
+    t4Vector testRoot = ResultAlgorithm.Position + t4vect_ZAxis * LastGroundMove;
     float slopeScalar = 1.0f / MaxOf(sinSlopeRaw, 0.05f);
     float testLen = slopeScalar * 300.0f;
-    t4Vector whisker = Vec4ScaleOffsettable(t4vect_ZAxis, testLen);
+    t4Vector whisker = t4vect_ZAxis * testLen;
     float avoidDist = slopeScalar * 50.0f;
-    t4Vector testLow = Vec4Sub(testRoot, whisker);
-    t4Vector testHigh = Vec4Add(testRoot, whisker);
+    t4Vector testLow = testRoot - whisker;
+    t4Vector testHigh = testRoot + whisker;
     t4Vector screenLeft = Vec3Cross(look, t4vect_ZAxis);
     float dir = 1.0f;
     if (Vec4Dot(LastGroundNormal, screenLeft) > 0.0f)
         dir = -1.0f;
-    Vec4ScaleInPlace(screenLeft, dir * 50.0f / Vec4Length(screenLeft));
-    cWorldLine line(Vec4Add(testHigh, screenLeft), Vec4Add(testLow, screenLeft), 0.5f, kIntPrecision_High);
+    screenLeft *= dir * 50.0f / Vec4Length(screenLeft);
+    cWorldLine line(testHigh + screenLeft, testLow + screenLeft, 0.5f, kIntPrecision_High);
     float hitFraction = nash->terrainIntersect1(line, *(tIntersectInfo*)&info, &IntersectionHint);
     if (hitFraction > 0.0f) {
         float normZ = info.normal.z;
@@ -1065,29 +996,29 @@ void cCamera::avoidGround()
         }
         LastGroundNormal = info.normal;
     }
-    Vec4AddInPlace(ResultAlgorithm.Position, Vec4ScaleOffsettable(t4vect_ZAxis, LastGroundMove));
-    t4Vector newLook = Vec4Sub(ResultAlgorithm.CamTargetPos, ResultAlgorithm.Position);
-    Vec4ScaleInPlace(newLook, originalLookLen / Vec4Length(newLook));
-    ResultAlgorithm.Position = Vec4Sub(ResultAlgorithm.CamTargetPos, newLook);
+    ResultAlgorithm.Position += t4vect_ZAxis * LastGroundMove;
+    t4Vector newLook = ResultAlgorithm.CamTargetPos - ResultAlgorithm.Position;
+    newLook *= originalLookLen / Vec4Length(newLook);
+    ResultAlgorithm.Position = ResultAlgorithm.CamTargetPos - newLook;
     LastGroundMove = LastGroundMove * 0.97f;
     if (ChaseController->shouldDoExtraGroundTest() != 0) {
-        t4Vector riderPoint = Vec4Add(ResultAlgorithm.CamTargetPos, Vec4ScaleOffsettable(t4vect_ZAxis, 100.0f));
+        t4Vector riderPoint = ResultAlgorithm.CamTargetPos + t4vect_ZAxis * 100.0f;
         t4Vector viewPoint = ResultAlgorithm.Position;
         cWorldLine line2(riderPoint, viewPoint, 0.5f, kIntPrecision_High);
         sHit_EE00 info2;
         if (SSXApp->Game->BXNash->terrainIntersect1(line2, *(tIntersectInfo*)&info2, 0) > 0.0f) {
             if (LastSafePositionInvalid != 0)
-                ResultAlgorithm.Position = Vec4Add(Vec4Add(ResultAlgorithm.CamTargetPos,
-                        Vec4ScaleOffsettable(t4vect_ZAxis, 180.0f)), Vec4ScaleOffsettable(Forward_EE00(), 180.0f));
+                ResultAlgorithm.Position = ResultAlgorithm.CamTargetPos + t4vect_ZAxis * 180.0f
+                        + Forward_EE00() * 180.0f;
             else
                 ResultAlgorithm.Position = LastSafePosition;
             if (UsingSafePositionLastFrame == 0)
-                Vec4AddInPlace(ResultAlgorithm.Position, Vec4ScaleOffsettable(info2.normal, 50.0f));
+                ResultAlgorithm.Position += info2.normal * 50.0f;
             UsingSafePositionLastFrame = 1;
-            t4Vector look2 = Vec4Sub(ResultAlgorithm.CamTargetPos, ResultAlgorithm.Position);
+            t4Vector look2 = ResultAlgorithm.CamTargetPos - ResultAlgorithm.Position;
             if (Vec4Length(look2) < 2.0f || (AbsF(look2.x) < 1.0f && AbsF(look2.y) < 1.0f))
-                ResultAlgorithm.Position = Vec4Add(Vec4Add(ResultAlgorithm.CamTargetPos,
-                        Vec4ScaleOffsettable(t4vect_ZAxis, 150.0f)), Vec4ScaleOffsettable(Forward_EE00(), 100.0f));
+                ResultAlgorithm.Position = ResultAlgorithm.CamTargetPos + t4vect_ZAxis * 150.0f
+                        + Forward_EE00() * 100.0f;
         } else {
             UsingSafePositionLastFrame = 0;
         }
@@ -1157,7 +1088,7 @@ INCLUDE_ASM("camera/camera", cRiderCameraTarget_getFront);
  */
 t4Vector cRiderCameraTarget::getFront() const
 {
-    return Rider->mMatrix.row[1];
+    return Rider->mMatrix.getYAxis();
 }
 #endif
 
@@ -1173,7 +1104,7 @@ INCLUDE_ASM("camera/camera", cRiderCameraTarget_getSide);
  */
 t4Vector cRiderCameraTarget::getSide() const
 {
-    return Rider->mMatrix.row[0];
+    return Rider->mMatrix.getXAxis();
 }
 #endif
 
@@ -1189,7 +1120,7 @@ INCLUDE_ASM("camera/camera", cRiderCameraTarget_getUp);
  */
 t4Vector cRiderCameraTarget::getUp() const
 {
-    return Rider->mMatrix.row[2];
+    return Rider->mMatrix.getZAxis();
 }
 #endif
 
@@ -1487,7 +1418,7 @@ float cRiderCameraTarget::getLandingAngle() const
             ok = 1;
     }
     if (ok) {
-        t4Vector n = Vec4Scale(landVelocity, -1.0f);
+        t4Vector n = landVelocity * -1.0f;
         float lengthProduct = SqrtF(Vec4Dot(landNormal, landNormal) * Vec4Dot(n, n));
         if (lengthProduct < 0.001f)
             return 0.0f;

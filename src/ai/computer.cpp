@@ -215,8 +215,8 @@ void cComputer::getPrewindCmd(tPrewindCmd& cmd)
     if (Vec4Length(mVelocity) < mDesiredSpeed - kAIJumpSpeedDelta)
         cmd.BoostHeld = 1;
     if (mToPipe) {
-        t4Vector JumpVector = Vec4SubNoClobber(mEndJumpPos, mStartJumpPos);
-        t4Vector DistanceVector = Vec4SubNoClobber(mPosition, mStartJumpPos);
+        t4Vector JumpVector = mEndJumpPos - mStartJumpPos;
+        t4Vector DistanceVector = mPosition - mStartJumpPos;
         if (Vec4Length(DistanceVector) < Vec4Length(JumpVector) - kAIJumpAnticipateDist)
             cmd.JumpHeld = 1;
         return;
@@ -229,10 +229,10 @@ void cComputer::getPrewindCmd(tPrewindCmd& cmd)
         }
     }
     if (JumpIndex != kNoJump) {
-        t4Vector OffPathDifference = Vec4SubNoClobber(PathPos, mPosition);
-        OffPathDifference = Vec4ScaleNoClobber(OffPathDifference, 0.5f);
+        t4Vector OffPathDifference = PathPos - mPosition;
+        OffPathDifference = OffPathDifference * 0.5f;
         t4Vector EndOfJumpPos = currentAIPath->getPathPos(events[JumpIndex].ParamEnd);
-        cmd.setPrewindTurn(calcTurn(Vec4SubNoClobber(EndOfJumpPos, OffPathDifference)));
+        cmd.setPrewindTurn(calcTurn(EndOfJumpPos - OffPathDifference));
     }
     cmd.setPrewindSpin(getSpinAxis());
     cmd.setPrewindFlip(getFlipAxis());
@@ -1147,7 +1147,7 @@ float cComputer::scorePath(cAIPath* path)
     float Average = 22.0f; // the sum of the weights
     // A standing rider's speed is 0: DivF gives the largest float then, as the EE does.
     t4Vector FutureRiderPosition
-        = Vec4AddNoClobber(mPosition, Vec4Scale(mVelocity, DivF(calculateAheadDist(true), speed)));
+        = mPosition + mVelocity * DivF(calculateAheadDist(true), speed);
     t4Vector PositionOnPath;
     float DistanceToPath;
     cPath_intersectPath(path, FutureRiderPosition, PositionOnPath, DistanceToPath, true);

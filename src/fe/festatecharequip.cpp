@@ -2359,80 +2359,22 @@ INCLUDE_ASM("fe/festatecharequip", cFEStateCharEquip_update3DPositions);
 // they take retail's fs3/fs4); plain form 99.95%. Byte-identical and behaves like the plain form; landed marked under
 // the 2026-11-14 ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
-// fSinCos is defined (s, c, angle); the retail code here sets the angle up first, which the angle-first order
-// reproduces (on the PS2 the float travels in $f12 either way). The host passes the arguments in the definition's
-// order.
-#ifdef HOST
-extern "C" void fSinCos(float* s, float* c, float angle);
-static inline void fSinCos(float angle, float* s, float* c) { fSinCos(s, c, angle); }
-#else
-extern "C" void fSinCos(float angle, float* s, float* c);
-#endif /* HOST */
-
-struct sQuat_BFE8
-{
-    float x, y, z, w;
-    sQuat_BFE8() {}
-    sQuat_BFE8(float ax, float ay, float az, float aw) { w = aw; x = ax; y = ay; z = az; }
-} __attribute__((aligned(16)));
 
 struct sXform_BFE8
 {
-    sQuat_BFE8 pos;
-    sQuat_BFE8 rot;
+    tQuaternion pos;
+    tQuaternion rot;
 };
 
-extern sQuat_BFE8 t4vect_XAxis;
-extern sQuat_BFE8 t4vect_YAxis;
-extern sQuat_BFE8 t4vect_ZAxis;
 extern "C" void cFERider_setPose(void* rider, sXform_BFE8* xf);
 extern "C" void cFERider_setBoardPose(void* rider, sXform_BFE8* xf);
-extern "C" void cSimpleCamera_setupCamWithPosAndTarget(void* cam, sQuat_BFE8* a, sQuat_BFE8* b);
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline sQuat_BFE8 QuatMul_BFE8(const sQuat_BFE8& a, const sQuat_BFE8& b)
-{
-#if EE_INLINE_ASM
-    sQuat_BFE8 r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sQuat_BFE8 r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline sQuat_BFE8 AxisAngle_BFE8(const sQuat_BFE8& axis, float angle)
-{
-    float s, c;
-    fSinCos(angle * 0.5f, &s, &c);
-    return sQuat_BFE8(s * axis.x, s * axis.y, s * axis.z, c);
-}
+extern "C" void cSimpleCamera_setupCamWithPosAndTarget(void* cam, tQuaternion* a, tQuaternion* b);
 
 // PORT: PS2-only VU0 macro-mode asm (vector difference a - b).
-static inline sQuat_BFE8 VecSub_BFE8(const sQuat_BFE8& a, const sQuat_BFE8& b)
+static inline tQuaternion VecSub_BFE8(const tQuaternion& a, const tQuaternion& b)
 {
 #if EE_INLINE_ASM
-    sQuat_BFE8 r;
+    tQuaternion r;
     __asm__ (
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -2442,7 +2384,7 @@ static inline sQuat_BFE8 VecSub_BFE8(const sQuat_BFE8& a, const sQuat_BFE8& b)
         : "m"(a), "m"(b));
     return r;
 #else
-    sQuat_BFE8 r;
+    tQuaternion r;
     r.x = a.x - b.x;
     r.y = a.y - b.y;
     r.z = a.z - b.z;
@@ -2452,10 +2394,10 @@ static inline sQuat_BFE8 VecSub_BFE8(const sQuat_BFE8& a, const sQuat_BFE8& b)
 }
 
 // PORT: PS2-only VU0 macro-mode asm (vector times scalar).
-static inline sQuat_BFE8 VecScale_BFE8(const sQuat_BFE8& v, float s)
+static inline tQuaternion VecScale_BFE8(const tQuaternion& v, float s)
 {
 #if EE_INLINE_ASM
-    sQuat_BFE8 r;
+    tQuaternion r;
     int t;
     __asm__ (
         "mfc1      %1, %3\n"
@@ -2468,7 +2410,7 @@ static inline sQuat_BFE8 VecScale_BFE8(const sQuat_BFE8& v, float s)
         : "memory");
     return r;
 #else
-    sQuat_BFE8 r;
+    tQuaternion r;
     r.x = v.x * s;
     r.y = v.y * s;
     r.z = v.z * s;
@@ -2478,7 +2420,7 @@ static inline sQuat_BFE8 VecScale_BFE8(const sQuat_BFE8& v, float s)
 }
 
 // PORT: PS2-only VU0 macro-mode asm (dst = a + b).
-static inline void VecAdd_BFE8(sQuat_BFE8& dst, const sQuat_BFE8& a, const sQuat_BFE8& b)
+static inline void VecAdd_BFE8(tQuaternion& dst, const tQuaternion& a, const tQuaternion& b)
 {
 #if EE_INLINE_ASM
     __asm__ (
@@ -2493,30 +2435,6 @@ static inline void VecAdd_BFE8(sQuat_BFE8& dst, const sQuat_BFE8& a, const sQuat
     dst.y = a.y + b.y;
     dst.z = a.z + b.z;
     dst.w = a.w + b.w;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 macro-mode asm (4-component dot product).
-static inline float VecDot_BFE8(const sQuat_BFE8& a, const sQuat_BFE8& b)
-{
-#if EE_INLINE_ASM
-    float r;
-    __asm__ (
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %0, $vf4\n"
-        : "=r"(r)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    float r;
-    r = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
-    return r;
 #endif /* EE_INLINE_ASM */
 }
 
@@ -2549,30 +2467,30 @@ extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* vself)
         float yaw = vself->mPlayerRotation;
         int state = vself->mCameraState;
         if (state == 1) {
-            sQuat_BFE8 point;
+            tQuaternion point;
             point.w = 1.0f;
             point.x = -105.0f;
             point.y = yOff + -100.0f;
             point.z = zOff + -80.0f;
-            *(sQuat_BFE8*)&vself->mCharPos = point;
+            *(tQuaternion*)&vself->mCharPos = point;
             point.x = 265.75f;
             point.y = -1073.5f;
             point.z = -232.0f;
-            *(sQuat_BFE8*)&vself->mBoardPos = point;
+            *(tQuaternion*)&vself->mBoardPos = point;
         } else if (state == 2) {
-            sQuat_BFE8 point;
+            tQuaternion point;
             point.x = -250.0f;
             point.y = -650.0f;
             point.z = -215.0f;
             point.w = 1.0f;
-            *(sQuat_BFE8*)&vself->mCharPos = point;
+            *(tQuaternion*)&vself->mCharPos = point;
             point.x = -100.0f;
             point.y = 45.0f;
             point.z = 15.0f;
-            *(sQuat_BFE8*)&vself->mBoardPos = point;
+            *(tQuaternion*)&vself->mBoardPos = point;
         } else if (state == 3) {
-            sQuat_BFE8 pos;
-            sQuat_BFE8 lookAt;
+            tQuaternion pos;
+            tQuaternion lookAt;
             pos.x = -250.0f;
             pos.y = -650.0f;
             pos.z = -215.0f;
@@ -2581,11 +2499,11 @@ extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* vself)
             lookAt.y = 45.0f;
             lookAt.z = 15.0f;
             lookAt.w = 1.0f;
-            sQuat_BFE8 dPos = VecSub_BFE8(pos, *(sQuat_BFE8*)&vself->mCharPos);
-            sQuat_BFE8 dAt = VecSub_BFE8(lookAt, *(sQuat_BFE8*)&vself->mBoardPos);
-            VecAdd_BFE8(*(sQuat_BFE8*)&vself->mCharPos, *(sQuat_BFE8*)&vself->mCharPos, VecScale_BFE8(dPos, 0.2f));
-            VecAdd_BFE8(*(sQuat_BFE8*)&vself->mBoardPos, *(sQuat_BFE8*)&vself->mBoardPos, VecScale_BFE8(dAt, 0.2f));
-            if (VecDot_BFE8(dAt, dAt) < 0.2f) {
+            tQuaternion dPos = VecSub_BFE8(pos, *(tQuaternion*)&vself->mCharPos);
+            tQuaternion dAt = VecSub_BFE8(lookAt, *(tQuaternion*)&vself->mBoardPos);
+            VecAdd_BFE8(*(tQuaternion*)&vself->mCharPos, *(tQuaternion*)&vself->mCharPos, VecScale_BFE8(dPos, 0.2f));
+            VecAdd_BFE8(*(tQuaternion*)&vself->mBoardPos, *(tQuaternion*)&vself->mBoardPos, VecScale_BFE8(dAt, 0.2f));
+            if (Vec4Dot(dAt, dAt) < 0.2f) {
                 if (vself) { // FAKEMATCH: identical arms, see header
                     vself->mCameraState = 2;
                 } else {
@@ -2593,8 +2511,8 @@ extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* vself)
                 }
             }
         } else if (state == 4) {
-            sQuat_BFE8 pos;
-            sQuat_BFE8 lookAt;
+            tQuaternion pos;
+            tQuaternion lookAt;
             pos.x = -105.0f;
             pos.y = yOff + -100.0f;
             pos.z = zOff + -80.0f;
@@ -2603,11 +2521,11 @@ extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* vself)
             lookAt.y = -1073.5f;
             lookAt.z = -232.0f;
             lookAt.w = 1.0f;
-            sQuat_BFE8 dPos = VecSub_BFE8(pos, *(sQuat_BFE8*)&vself->mCharPos);
-            sQuat_BFE8 dAt = VecSub_BFE8(lookAt, *(sQuat_BFE8*)&vself->mBoardPos);
-            VecAdd_BFE8(*(sQuat_BFE8*)&vself->mCharPos, *(sQuat_BFE8*)&vself->mCharPos, VecScale_BFE8(dPos, 0.2f));
-            VecAdd_BFE8(*(sQuat_BFE8*)&vself->mBoardPos, *(sQuat_BFE8*)&vself->mBoardPos, VecScale_BFE8(dAt, 0.2f));
-            if (VecDot_BFE8(dPos, dPos) < 0.2f) {
+            tQuaternion dPos = VecSub_BFE8(pos, *(tQuaternion*)&vself->mCharPos);
+            tQuaternion dAt = VecSub_BFE8(lookAt, *(tQuaternion*)&vself->mBoardPos);
+            VecAdd_BFE8(*(tQuaternion*)&vself->mCharPos, *(tQuaternion*)&vself->mCharPos, VecScale_BFE8(dPos, 0.2f));
+            VecAdd_BFE8(*(tQuaternion*)&vself->mBoardPos, *(tQuaternion*)&vself->mBoardPos, VecScale_BFE8(dAt, 0.2f));
+            if (Vec4Dot(dPos, dPos) < 0.2f) {
                 vself->mCameraState = 1;
             }
         }
@@ -2615,14 +2533,14 @@ extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* vself)
         xf.rot.w = 1.0f;
         xf.rot.y = 0.0f;
         xf.rot.z = 0.0f;
-        xf.pos = *(sQuat_BFE8*)&vself->mCharPos;
+        xf.pos = *(tQuaternion*)&vself->mCharPos;
         zero = 0.0f;
 
-        xf.rot = QuatMul_BFE8(xf.rot, AxisAngle_BFE8(t4vect_XAxis, zero));
-        xf.rot = QuatMul_BFE8(xf.rot, AxisAngle_BFE8(t4vect_YAxis, zero));
-        xf.rot = QuatMul_BFE8(xf.rot, AxisAngle_BFE8(t4vect_ZAxis, (yaw + 80.0f) * 0.01745329424738884f));
+        xf.rot = xf.rot * AxisAngle(t4vect_XAxis, zero);
+        xf.rot = xf.rot * AxisAngle(t4vect_YAxis, zero);
+        xf.rot = xf.rot * AxisAngle(t4vect_ZAxis, (yaw + 80.0f) * 0.01745329424738884f);
         cFERider_setPose(rider, &xf);
-        xf.pos = *(sQuat_BFE8*)&vself->mBoardPos;
+        xf.pos = *(tQuaternion*)&vself->mBoardPos;
         xf.rot.w = 1.0f;
         xf.rot.x = zero;
         xf.rot.y = zero;
@@ -2631,14 +2549,14 @@ extern "C" void cFEStateCharEquip_update3DPositions(cFEStateCharEquip* vself)
         if (vself->mBoardRotation >= 360.0f) {
             vself->mBoardRotation -= 360.0f;
         }
-        xf.rot = QuatMul_BFE8(xf.rot, AxisAngle_BFE8(t4vect_ZAxis, 245.0f * 0.01745329424738884f));
-        xf.rot = QuatMul_BFE8(xf.rot, AxisAngle_BFE8(t4vect_YAxis, 320.0f * 0.01745329424738884f));
-        xf.rot = QuatMul_BFE8(xf.rot, AxisAngle_BFE8(t4vect_XAxis, (vself->mBoardRotation + 90.0f) * 0.01745329424738884f));
+        xf.rot = xf.rot * AxisAngle(t4vect_ZAxis, 245.0f * 0.01745329424738884f);
+        xf.rot = xf.rot * AxisAngle(t4vect_YAxis, 320.0f * 0.01745329424738884f);
+        xf.rot = xf.rot * AxisAngle(t4vect_XAxis, (vself->mBoardRotation + 90.0f) * 0.01745329424738884f);
         cFERider_setBoardPose(rider, &xf);
     }
     cRealFE* cam = (cRealFE*)SSXApp->RealFE;
-    sQuat_BFE8 pos;
-    sQuat_BFE8 lookAt;
+    tQuaternion pos;
+    tQuaternion lookAt;
     pos.x = -110.0f;
     pos.y = 394.0f;
     pos.z = 0.0f;

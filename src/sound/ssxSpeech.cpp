@@ -862,7 +862,7 @@ void cSSXAudio::SpeakOvertake(cRider* passer, cRider* passed)
     int okB = CameraInRange(*passed->getPosition(), cSSXAudio::speechCameraRange);
     if (okA != okB) return;
     float headingSin, headingCos;
-    fSinCos(&headingSin, &headingCos, passed->PathHeading);
+    fSinCos(passed->PathHeading, headingSin, headingCos);
     t4Vector headingDir;
     headingDir.x = headingCos;
     headingDir.y = headingSin;

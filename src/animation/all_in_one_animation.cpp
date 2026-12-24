@@ -129,18 +129,8 @@ INCLUDE_ASM("animation/all_in_one_animation", cRiderAnimBase_setHeadingOffset);
  */
 void cRiderAnimBase::setHeadingOffset(float angle)
 {
-    t4Vector rotation;
-    float sinHalf;
-    float cosHalf;
-    const t4Vector* axis = &t4vect_ZAxis;
-
     OrientationOffset.P = t4vect_Origin;
-    fSinCos(&sinHalf, &cosHalf, -angle * 0.5f);
-    rotation.w = cosHalf;
-    rotation.x = sinHalf * axis->x;
-    rotation.y = sinHalf * axis->y;
-    rotation.z = sinHalf * axis->z;
-    OrientationOffset.Q = rotation;
+    OrientationOffset.Q = AxisAngle(t4vect_ZAxis, -angle);
 }
 #endif
 //100%

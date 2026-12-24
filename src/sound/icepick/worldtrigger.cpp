@@ -52,42 +52,6 @@ extern "C" void cWorldSound_RemoveInstanceFromOverlapList(cWorldSound* self, tIn
 //100%
 INCLUDE_ASM("sound/icepick/worldtrigger", cAudioOverlapList_update);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-// The 4-float vector these functions pass and build by value: t4Vector plus the two constructors (as in peak3project's
-// fork).
-struct tWtVector4 : t4Vector {
-    tWtVector4() {}
-    tWtVector4(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
-
-
-
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline tWtVector4 Sub_75D0(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    tWtVector4 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    tWtVector4 r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 // PORT: PS2-only VU0 inline asm (4-component vector length).
 // The result's mtc1 is its own statement (as in peak3project's fork): cWorldSound_TriggerGridAudioNode schedules the next lwc1 between
 // mtc1 and its abs.s, which one block forbids; a C union pun instead of the mtc1 costs cAudioOverlapList_update its v1 (99.92).
@@ -125,7 +89,7 @@ static inline float Length_75D0(const t4Vector& v)
  */
 void cAudioOverlapList::update(const t4Vector& pos)
 {
-    if (lastposition.w == 0.0f || Length_75D0(Sub_75D0(pos, lastposition)) > 10.0f) {
+    if (lastposition.w == 0.0f || Length_75D0(pos - lastposition) > 10.0f) {
         numoverlaps = 0;
         nash_Octant* root = (nash_Octant*)cAudioInterface_getGame()->BXNash;
         cAudioOverlapList* selfList[1];
@@ -313,7 +277,7 @@ void cWorldSound::TriggerGridAudioNode(const t4Vector& listener, int viewPort, t
         case kAUDIO_VOLUME_SPHERE: {
             tAudioVolumeSphere* sphere = (tAudioVolumeSphere*)shapeRec;
             pos = org + t3Vector(sphere->m_f3pos[0], sphere->m_f3pos[1], sphere->m_f3pos[2]);
-            tWtVector4 diff = Sub_75D0(listener, tWtVector4(pos.x, pos.y, pos.z, 0.0f));
+            t4Vector diff = listener - t4Vector(pos.x, pos.y, pos.z, 0.0f);
             toListener.x = diff.x;
             toListener.y = diff.y;
             toListener.z = diff.z;
@@ -329,7 +293,7 @@ void cWorldSound::TriggerGridAudioNode(const t4Vector& listener, int viewPort, t
             tAudioVolumeEllipse* ellipse = (tAudioVolumeEllipse*)shapeRec;
             pos = org + t3Vector(ellipse->m_f3pos[0], ellipse->m_f3pos[1], ellipse->m_f3pos[2]);
             {
-                tWtVector4 diff = Sub_75D0(listener, tWtVector4(pos.x, pos.y, pos.z, 0.0f));
+                t4Vector diff = listener - t4Vector(pos.x, pos.y, pos.z, 0.0f);
                 toListener.x = diff.x;
                 toListener.y = diff.y;
                 toListener.z = diff.z;
@@ -375,7 +339,7 @@ void cWorldSound::TriggerGridAudioNode(const t4Vector& listener, int viewPort, t
         case kAUDIO_VOLUME_AMBIENT: {
             tAudioVolumeAmbient* ambient = (tAudioVolumeAmbient*)shapeRec;
             pos = org + t3Vector(ambient->m_f3pos[0], ambient->m_f3pos[1], ambient->m_f3pos[2]);
-            tWtVector4 diff = Sub_75D0(listener, tWtVector4(pos.x, pos.y, pos.z, 0.0f));
+            t4Vector diff = listener - t4Vector(pos.x, pos.y, pos.z, 0.0f);
             dist = __builtin_fabsf(Length_75D0(diff));
             if (dist < ambient->m_fRadius) {
                 if (dist <= 0.9f) {

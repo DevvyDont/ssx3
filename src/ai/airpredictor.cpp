@@ -116,172 +116,6 @@ float cAirPredictor_simOneTick_3200(void* self, t4Vector* pos, t4Vector* vel, t4
 extern "C" float cBXNash_terrainIntersect1(void* world, cWorldLine* ray, tIntersectInfo* hit, int c);
 extern "C" float cBXNash_staticObjectIntersect1(void* world, cWorldLine* ray, tIntersectInfo* hit, int c);
 
-// PORT: PS2-only VU0 inline asm (normalize).
-static inline t4Vector vu0Normalize_3200(const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-#else
-    // the same VU0 sequence as vu0.h's Vec4Normalize, whose host form gives the EE's result for a zero vector (vrsqrt
-    // of 0 is +max, so 0, not NaN): simStep's launch from rest stops after one sub-step as on the PS2 (round C2)
-    return Vec4Normalize(v);
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float vu0Dot_3200(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    float r;
-    r = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector vu0Sub_3200(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector vu0Add_3200(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector vu0Scale_3200(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times-assign scalar).
-static inline void vu0ScaleEq_3200(t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(v), "=&r"(t)
-        : "m"(v), "f"(s));
-#else
-    v.x *= s;
-    v.y *= s;
-    v.z *= s;
-    v.w *= s;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract-assign).
-static inline void vu0SubEq_3200(t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b));
-#else
-    a.x -= b.x;
-    a.y -= b.y;
-    a.z -= b.z;
-    a.w -= b.w;
-#endif /* EE_INLINE_ASM */
-}
-
 // PORT: PS2-only VU0 inline asm (vector add-assign).
 static inline void vu0AddEq_3200(t4Vector& a, const t4Vector& b)
 {
@@ -323,28 +157,28 @@ static inline void vu0AddEq_3200(t4Vector& a, const t4Vector& b)
 extern "C" void cAirPredictor_simStep(cAirPredictor* vself)
 {
     cAirPredictor* self = vself;
-    t4Vector prevPos = *(&self->CurSimPos);
-    t4Vector prevVel = *(&self->CurSimVel);
-    t4Vector uPrevVel = vu0Normalize_3200(*(&self->CurSimVel));
+    t4Vector prevPos = self->CurSimPos;
+    t4Vector prevVel = self->CurSimVel;
+    t4Vector uPrevVel = Vec4Normalize(self->CurSimVel);
     float numSubStep = 0.0f;
     float maxResampleSteps = 270000.0f / self->TerminalVel;
     float speed;
     do {
         self->TotalAirTime += 0.01666666753590107f;
         numSubStep += 1.0f;
-        float prevZ = (*(&self->CurSimPos)).z;
+        float prevZ = (self->CurSimPos).z;
         speed = cAirPredictor_simOneTick_3200(self, (&self->CurSimPos), (&self->CurSimVel), (&self->CurSimPos), (&self->CurSimVel));
-        if (prevZ <= (*(&self->CurSimPos)).z) {
+        if (prevZ <= (self->CurSimPos).z) {
             self->ApexTime = self->TotalAirTime;
-            *(&self->GuessApexPos) = *(&self->CurSimPos);
+            self->GuessApexPos = self->CurSimPos;
         }
         if (maxResampleSteps < numSubStep) break;
-    } while (!(speed * 0.9900000095367432f > vu0Dot_3200(uPrevVel, *(&self->CurSimVel))));
+    } while (!(speed * 0.9900000095367432f > Vec4Dot(uPrevVel, self->CurSimVel)));
     t4Vector segStart = prevPos;
-    t4Vector segEnd = *(&self->CurSimPos);
-    t4Vector ray = vu0Sub_3200(segEnd, segStart);
-    vu0ScaleEq_3200(ray, 0.019999999552965164f);
-    vu0SubEq_3200(segStart, ray);
+    t4Vector segEnd = self->CurSimPos;
+    t4Vector ray = segEnd - segStart;
+    ray *= 0.019999999552965164f;
+    segStart -= ray;
     vu0AddEq_3200(segEnd, ray);
     tIntersectInfo ti;
     cWorldLine w1(segEnd, segStart, 1.0f, kIntPrecision_Med);
@@ -354,21 +188,21 @@ extern "C" void cAirPredictor_simStep(cAirPredictor* vself)
     } else {
         hitParam = cBXNash_staticObjectIntersect1(SSXApp->Game->BXNash, &w1, &ti, 0);
     }
-    if (hitParam >= 0.0f && vu0Dot_3200(ray, ti.Inorm) < 0.0f) {
-        *(&self->GuessLandPosition) = ti.Ipos;
+    if (hitParam >= 0.0f && Vec4Dot(ray, ti.Inorm) < 0.0f) {
+        self->GuessLandPosition = ti.Ipos;
         self->TotalAirTime = self->TotalAirTime - numSubStep * (hitParam * 0.01666666753590107f);
-        *(&self->GuessLandVelocity) = vu0Add_3200(vu0Scale_3200(prevVel, hitParam), vu0Scale_3200(*(&self->CurSimVel), 1.0f - hitParam));
+        self->GuessLandVelocity = prevVel * hitParam + self->CurSimVel * (1.0f - hitParam);
         if (self->SimState == 2) {
             self->SimState = 3;
             *(sQuadR*)(&self->GuessLandNormal) = t4vect_ZAxis_2;
             self->GuessLandSurface = 13;
         } else if (self) { // FAKEMATCH: identical arms, see header
             self->SimState = 1;
-            *(&self->GuessLandNormal) = ti.Inorm;
+            self->GuessLandNormal = ti.Inorm;
             self->GuessLandSurface = ti.Stype;
         } else {
             self->SimState = 1;
-            *(&self->GuessLandNormal) = ti.Inorm;
+            self->GuessLandNormal = ti.Inorm;
             self->GuessLandSurface = ti.Stype;
         }
         char* hitObj = ((char*)ti.Patch);
@@ -492,8 +326,8 @@ void cAirPredictor::updateFlightPath(float dt, t4Vector& airPos, t4Vector& airVe
         t4Vector nextSimVel;
         simOneTick(((PrevTickPos)), ((PrevTickVel)), nextSimPos, nextSimVel);
         float k = sinceLastTick * 59.999996f;
-        airPos = Vec4AddNoClobber(Vec4Scale(nextSimPos, k), Vec4Scale(*(&PrevTickPos), 1.0f - k));
-        airVel = Vec4AddNoClobber(Vec4Scale(nextSimVel, k), Vec4Scale(*(&PrevTickVel), 1.0f - k));
+        airPos = nextSimPos * k + PrevTickPos * (1.0f - k);
+        airVel = nextSimVel * k + PrevTickVel * (1.0f - k);
         airPos.w = 1.0f;
     } else {
         airPos = PrevTickPos;
@@ -521,60 +355,6 @@ void cAirPredictor::land()
 //100%
 INCLUDE_ASM("ai/airpredictor", cAirPredictor_simOneTick);
 #ifdef SKIP_ASM
-// A t4Vector with EA's constructors (ours has none): the VU0 helpers' results and the (dx, dy, gravity, 0) step.
-struct t4VectorXYZW : t4Vector {
-    t4VectorXYZW() {}
-    t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4VectorXYZW vu0Scale_1139A0(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorXYZW r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-#else
-    t4VectorXYZW r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4VectorXYZW vu0Add_1139A0(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorXYZW r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    t4VectorXYZW r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
  * Advances a flight by one 1/60 s tick and returns the new speed.
  *
@@ -590,16 +370,16 @@ static inline t4VectorXYZW vu0Add_1139A0(const t4Vector& a, const t4Vector& b)
  */
 float cAirPredictor::simOneTick(const t4Vector& pos, const t4Vector& vel, t4Vector& outPos, t4Vector& outVel)
 {
-    outPos = vu0Add_1139A0(pos, vu0Scale_1139A0(vel, 1.0f / 60.0f));
+    outPos = pos + vel * (1.0f / 60.0f);
     float dx = vel.x * -0.0033333336f;
     float dy = vel.y * -0.0033333336f;
     float gravity = -31.666668f;
     if (vel.z > 0.0f) gravity = -14.166667f;
-    outVel = vu0Add_1139A0(vel, t4VectorXYZW(dx, dy, gravity, 0.0f));
+    outVel = vel + t4Vector(dx, dy, gravity, 0.0f);
     float len = Vec4Length(outVel);
     if (TerminalVel < len)
     {
-        Vec4ScaleInPlaceSplitNoClobber(outVel, TerminalVel / len);
+        outVel *= TerminalVel / len;
         len = TerminalVel;
     }
     return len;

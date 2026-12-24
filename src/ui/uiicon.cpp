@@ -147,7 +147,7 @@ static inline void Rotate_8A78(sM33_8A78& m, const sV3_8A78& axis, float angle)
     sM33_8A78 r;
     float s;
     float c;
-    fSinCos(&s, &c, angle);
+    fSinCos(angle, s, c);
     float t = 1.0f - c;
     float x = axis.x;
     float y = axis.y;

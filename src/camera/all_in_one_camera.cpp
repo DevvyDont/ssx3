@@ -801,9 +801,9 @@ INCLUDE_ASM("camera/all_in_one_camera", cSimpleCamera_setOrientation);
  * @param simpleCamera  the camera
  * @param orientation  the new quaternion
  */
-void cSimpleCamera::setOrientation(const t4Vector* orientation)
+void cSimpleCamera::setOrientation(const tQuaternion& orientation)
 {
-    Pose.Q = *orientation;
+    Pose.Q = orientation;
 }
 #endif
 //100%
@@ -1000,7 +1000,7 @@ INCLUDE_ASM("camera/all_in_one_camera", cLookAtChaseAlgorithm_verify);
 // allowed range, snap it back behind the target.
 void cLookAtChaseAlgorithm::verify()
 {
-    t4Vector eyeToTarget = Vec4Sub(CamTargetPos, Position);
+    t4Vector eyeToTarget = CamTargetPos - Position;
     float len = Vec4Length(eyeToTarget);
     if (len < 20.0f || len > 1.0e20f) {
         cRiderCameraTarget* riderTarget = Target;
@@ -1008,8 +1008,7 @@ void cLookAtChaseAlgorithm::verify()
         t4Vector targetPos = riderTarget->getPosition();
         int one = 1;
         float liftHeight = 50.0f;
-        t4Vector np = Vec4Add(Vec4SubVolatile(targetPos, Vec4Scale(x, 200.0f)), Vec4ScaleOffsettable(&t4vect_ZAxis,
-                liftHeight));
+        t4Vector np = targetPos - x * 200.0f + t4vect_ZAxis * liftHeight;
         Position = np;
         CamTargetPos = targetPos;
         DoSnap = one;

@@ -50,7 +50,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 INCLUDE_ASM("visualfx/snowfall", __8cSnowBoxiiffff);
 #ifdef SKIP_ASM
 struct sMatD88 {
-    t4Vector r[4];
+    t4vect r[4];
 };
 
 
@@ -182,7 +182,7 @@ cSnowBox::cSnowBox(int viewNum, int snowBoxType, float boxScale, float flakeSize
         origin.y = 0.0f;
         origin.z = 0.0f;
         origin.w = 1.0f;
-        *(&mOffset) = origin;
+        mOffset = origin;
     }
 }
 #endif
@@ -219,12 +219,6 @@ cSnowBox::~cSnowBox()
 //100%
 INCLUDE_ASM("visualfx/snowfall", cSnowBox_update);
 #ifdef SKIP_ASM
-// t4Vector with EA's 4-float constructor.
-struct t4VectorXYZW : t4Vector {
-    t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
-
 static inline float FXRand_4F50(float lo, float hi)
 {
     return lo + (hi - lo) * wakeRandE398();
@@ -299,8 +293,8 @@ void cSnowBox::update(const tWorldPainterSnowfallParameters& params)
         float windSin;
         float windCos;
         sincos_4F50(deg2rad_4F50(params.mWindRotation), windSin, windCos);
-        t4VectorXYZW windBaseRotated(mWindScale * windCos, mWindScale * windSin, 0.0f, 0.0f);
-        t4VectorXYZW windBaseFlurries(
+        t4Vector windBaseRotated(mWindScale * windCos, mWindScale * windSin, 0.0f, 0.0f);
+        t4Vector windBaseFlurries(
             windBaseRotated.x * (1.0f - params.mSnowFlurries) +
                 params.mSnowFlurries * FXRand_4F50(-mWindScale, mWindScale),
             windBaseRotated.y * (1.0f - params.mSnowFlurries) +
@@ -314,38 +308,21 @@ void cSnowBox::update(const tWorldPainterSnowfallParameters& params)
         }
     }
     windBlend = mCurrentTimeToWindChange / mTotalTimeToWindChange;
-    Vec4AddInPlaceSplit(mOffset, Vec4Scale(Vec4Add(Vec4Scale(mWindNext, 1.0f - windBlend),
-                                                         Vec4Scale(mWindLast, windBlend)),
-                                             kTimeDiff));
-    Vec4AddInPlaceSplit(mOffset, Vec4ScaleOffsettable(mGravity * params.mGravityMultiplier * kTimeDiff,
-                                                      t4vect_ZAxis));
+    mOffset += (mWindNext * (1.0f - windBlend) + mWindLast * windBlend) * kTimeDiff;
+    mOffset += mGravity * params.mGravityMultiplier * kTimeDiff * t4vect_ZAxis;
     x = mOffset.x;
     y = mOffset.y;
     z = mOffset.z;
     BringIntoRange_4F50(x, mBoxScale);
     BringIntoRange_4F50(y, mBoxScale);
     BringIntoRange_4F50(z, mBoxScale);
-    mOffset = t4VectorXYZW(x, y, z, 1.0f);
+    mOffset = t4Vector(x, y, z, 1.0f);
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/snowfall", cSnowBox_updateForCameraPosition);
 #ifdef SKIP_ASM
-// t4Vector with On Tour's t4Vector() and t4Vector(float, float, float, float) constructors (the snow and speed boost
-// temporaries), and the placement new[] cSnowFall's constructor runs over its camera positions.
-struct t4VectorCtor : t4Vector {
-    t4VectorCtor() {}
-    t4VectorCtor(float ax, float ay, float az, float aw)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-        w = aw;
-    }
-    void* operator new[](unsigned int, void* p) { return p; }
-};
-
 static inline void wakeWrap5430(float& r, float v, float s)
 {
     if (v > s * 0.5f) {
@@ -367,7 +344,7 @@ static inline void wakeWrap5430(float& r, float v, float s)
  */
 void cSnowBox::updateForCameraPosition(const t4Vector& delta)
 {
-    Vec4SubInPlace(mOffset, delta);
+    mOffset -= delta;
     float x = mOffset.x;
     float y = mOffset.y;
     float z = mOffset.z;
@@ -377,7 +354,7 @@ void cSnowBox::updateForCameraPosition(const t4Vector& delta)
     wakeWrap5430(x, px, mBoxScale);
     wakeWrap5430(y, py, mBoxScale);
     wakeWrap5430(z, pz, mBoxScale);
-    mOffset = t4VectorCtor(x, y, z, 1.0f);
+    mOffset = t4Vector(x, y, z, 1.0f);
 }
 #endif
 
@@ -528,7 +505,7 @@ void cSnowBox::render(t4Matrix& snowMatrix, float x, float y, float z)
     float z1 = z + 1.0f;
     tSnowBoxData info;
     Mat4CopyVolatile(info.mSnowBoxToWorldMatrix, wakeMulMat55D8(snowMatrix, mBoxMatrix));
-    t4Vector tempVec = Vec4Div(mOffset, mBoxScale);
+    t4Vector tempVec = mOffset / mBoxScale;
     info.mParticleOffset = tempVec;
     float red = mColourR * 128.0f;
     float green = mColourG * 128.0f;
@@ -573,7 +550,7 @@ void cSnowBox::render(t4Matrix& snowMatrix, float x, float y, float z)
     tempVec.y = 1.5f;
     tempVec.z = 1.5f;
     tempVec.w = 0.0f;
-    Vec4SubInPlace(info.mParticleOffset, tempVec);
+    info.mParticleOffset -= tempVec;
     switch (mSnowBoxType) {
     case 0: {
         GrMan->RenderSnowBoxFlakes(info);
@@ -602,13 +579,12 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
  */
 cSnowFall::cSnowFall(int bucket) : cObjNode(bucket)
 {
-    new (mLastCameraPosition) t4VectorCtor[2];
     cMemMan_validate();
     for (int i = 11; i >= 0; i--) {
         mSnowBoxes[i] = 0;
     }
     for (int j = 0; j < 2; j++) {
-        mLastCameraPosition[j] = t4VectorCtor(0.0f, 0.0f, 0.0f, 1.0f);
+        mLastCameraPosition[j] = t4Vector(0.0f, 0.0f, 0.0f, 1.0f);
     }
     mSnowBoxes[0] = new (cMemMan_alloc(sizeof(cSnowBox), "SnowBox", 0, 0))
         cSnowBox(0, eSnowBoxFlake, 1500.0f, 3.0f, 1.0f, -200.0f);
@@ -773,7 +749,7 @@ void cSnowFall::render()
     cGameViewMan* views = riders_6008();
     int k = views->m_uiCurrentView;
     t4Vector camPos = views->PlayerCamera[k]->Pose.P;
-    t4Vector camDiff = Vec4Sub(camPos, mLastCameraPosition[k]);
+    t4Vector camDiff = camPos - mLastCameraPosition[k];
     mLastCameraPosition[k] = camPos;
     cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
     ctx->m_pCurrentDrawState[1] = ctx->m_pCurrentDrawState[0];

@@ -71,7 +71,7 @@ void cRailslideMotion::gainFocus()
     rider4->mSlewed[9].target = 0.0f;
     ForceNaturalAir = 0;
     CrookedSlideAngle = 0.0f;
-    *(&PrevPos) = *(&mPosition);
+    PrevPos = mPosition;
     StuckSec = 0.0f;
 }
 #endif
@@ -205,7 +205,7 @@ void cRailslideMotion::step()
     cRider* rider = this;
     float len = Vec4Length(rider->mVelocity);
     if (rider->TerminalVelocity < len)
-        Vec4ScaleInPlace(rider->mVelocity, rider->TerminalVelocity / len);
+        rider->mVelocity *= rider->TerminalVelocity / len;
     float dt = mTimeScale * (1.0f / 60.0f);
     ForceNaturalAir = 1;
     RidingFlexRail = false;
@@ -242,27 +242,27 @@ void cRailslideMotion::step()
         if (isRailBoardIntersect(hit.Ipos, hit.Inorm)) {
             ForceNaturalAir = 0;
             RailTime += dt;
-            t4Vector relVel = Vec4Sub(mVelocity, GroundVelocity);
+            t4Vector relVel = mVelocity - GroundVelocity;
             float dn = Vec4Dot(relVel, hit.Inorm);
             if (dn < 0.0f) {
                 dn = -dn;
-                Vec4ScaleInPlace(hit.Inorm, -1.0f);
+                hit.Inorm *= -1.0f;
             }
             RailNorm = hit.Inorm;
-            t4Vector rel = Vec4Sub(hit.Ipos, *pt);
+            t4Vector rel = hit.Ipos - *pt;
             float lim = dt * 1000.0f;
             float side = Vec4Dot(side_AF28(this), rel);
             float up = Vec4Dot(rel, up_AF28(this));
             up = ClampAbs_AF28(up, lim);
-            Vec4AddInPlaceSplit(mPosition, Vec4Scale(up_AF28(this), up));
-            t4Vector nv = Vec4Scale(hit.Inorm, dn);
+            mPosition += up * up_AF28(this);
+            t4Vector nv = dn * hit.Inorm;
             float normalBlend = dt * 30.0f;
             float vl = Vec4Length(relVel);
-            relVel = Vec4Add(Vec4Scale(nv, normalBlend), Vec4Scale(relVel, 1.0f - normalBlend));
+            relVel = normalBlend * nv + (1.0f - normalBlend) * relVel;
             float nl = Vec4Length(relVel);
             if (nl > 0.001f)
-                Vec4ScaleInPlace(relVel, vl / nl);
-            mVelocity = Vec4Add(relVel, GroundVelocity);
+                relVel *= vl / nl;
+            mVelocity = relVel + GroundVelocity;
             if (D_004A4C04 == 0) {
                 cRailslideMotion_step_kRailGravity.x = 0.0f;
                 cRailslideMotion_step_kRailGravity.y = 0.0f;
@@ -270,19 +270,18 @@ void cRailslideMotion::step()
                 cRailslideMotion_step_kRailGravity.w = 0.0f;
                 D_004A4C04 = 1;
             }
-            t4Vector acc = Vec4Sub(Vec4Scale(hit.Inorm, Vec4Dot(cRailslideMotion_step_kRailGravity, hit.Inorm)),
-                                   Vec4Scale(nv, 0.0f));
+            t4Vector acc = Vec4Dot(cRailslideMotion_step_kRailGravity, hit.Inorm) * hit.Inorm - 0.0f * nv;
             float boostStrength = mBoostStrength;
             if (boostStrength > 0.0f)
-                Vec4AddInPlaceSplit(acc, Vec4Scale(hit.Inorm, boostStrength * (dn > 0.0f ? 2450.0f : -2450.0f)));
+                acc += boostStrength * (dn > 0.0f ? 2450.0f : -2450.0f) * hit.Inorm;
             if (hit.Inst) {
                 cInstanceNode* handler = hit.Inst->m_pActiveNode;
                 if (handler) {
-                    handler->applyForce(hit, Vec4Sub(cRailslideMotion_step_kRailGravity, Vec4Scale(nv, 0.0f)));
+                    handler->applyForce(hit, cRailslideMotion_step_kRailGravity - 0.0f * nv);
                 }
             }
-            Vec4AddInPlaceSplit(mVelocity, Vec4Scale(acc, dt));
-            Vec4AddInPlaceSplit(mPosition, Vec4Scale(mVelocity, dt));
+            mVelocity += dt * acc;
+            mPosition += dt * mVelocity;
             float ang = Clamp_AF28(spd, 0.5f, 2.0f) * 180.0f;
             float turn = (up_AF28(this).z < 0.0f ? -mSlewed[5].cur : mSlewed[5].cur) * ang;
             int steep = AbsF(hit.Inorm.z) > 0.92f;
@@ -313,7 +312,7 @@ void cRailslideMotion::step()
                 else
                     turn = Max_AF28(turn, 360.0f);
             }
-            Vec4AddInPlaceSplit(mPosition, Vec4Scale(side_AF28(this), turn * dt));
+            mPosition += turn * dt * side_AF28(this);
             float target, roll;
             int st2 = RailslideMode;
             if (st2 == kRSM_FS || st2 == kRSM_BS) {
@@ -332,14 +331,14 @@ void cRailslideMotion::step()
             float leanAngle = Approach_AF28(RailLeanAngle, target, dt * 300.0f);
             RailLeanAngle = leanAngle;
             float sinLean, cosLean;
-            fSinCos(&sinLean, &cosLean, leanAngle);
+            fSinCos(leanAngle, sinLean, cosLean);
             t4Vector dir = getRailUpNorm(hit.Inorm);
             mGroundNormal = dir;
             t4Vector cr = Vec3Cross(dir, hit.Inorm);
-            t4Vector leanDir = Vec4Add(Vec4Scale(dir, cosLean), Vec4Scale(cr, sinLean));
+            t4Vector leanDir = cosLean * dir + sinLean * cr;
             float sinRoll, cosRoll;
-            fSinCos(&sinRoll, &cosRoll, roll);
-            t4Vector rollDir = Vec4Sub(Vec4Scale(cr, cosRoll), Vec4Scale(hit.Inorm, sinRoll));
+            fSinCos(roll, sinRoll, cosRoll);
+            t4Vector rollDir = cosRoll * cr - sinRoll * hit.Inorm;
             t4Vector axis = Vec4Normalize(Vec3Cross(rollDir, leanDir));
             float forwardWeight = Vec4Dot(axis, fwd_AF28(this)) * 0.5f + 0.5f;
             cRider* rider4 = this;
@@ -347,13 +346,13 @@ void cRailslideMotion::step()
                                    (forwardWeight * 15.0f + (1.0f - forwardWeight)) * rider4->mTimeScale,
                                    1.0e10f);
         } else {
-            t4Vector fromHit = Vec4Sub(*pt, hit.Ipos);
+            t4Vector fromHit = *pt - hit.Ipos;
             t4Vector dirn;
             float dl = Vec4Length(fromHit);
             if (dl < 0.001f) {
                 dirn = hit.Inorm;
             } else {
-                dirn = Vec4DivNoClobber(fromHit, dl);
+                dirn = fromHit / dl;
                 if (AbsF(Vec4Dot(dirn, hit.Inorm)) > 0.5f)
                     dirn = hit.Inorm;
             }
@@ -364,15 +363,15 @@ void cRailslideMotion::step()
                 if (vl < 0.001f) {
                     dirn = hit.Inorm;
                 } else {
-                    t4Vector pushDir = Vec4Sub(dirn, Vec4Scale(rider5->mVelocity, vd / vl));
+                    t4Vector pushDir = dirn - vd / vl * rider5->mVelocity;
                     float pl = Vec4Length(pushDir);
                     if (pl > 0.001f)
-                        dirn = Vec4DivNoClobber(pushDir, pl);
+                        dirn = pushDir / pl;
                     else
-                        dirn = Vec4DivNoClobber(mVelocity, vl);
+                        dirn = mVelocity / vl;
                 }
             }
-            Vec4AddInPlaceSplit(mVelocity, Vec4Scale(dirn, kph2cps(10.0f)));
+            mVelocity += kph2cps(10.0f) * dirn;
         }
     }
     updateOrientationImplicit();
@@ -400,17 +399,17 @@ static inline t4Vector up_BD80(cRailslideMotion* p) { return p->mMatrix.row[2]; 
 t4Vector cRailslideMotion::getRailUpNorm(const t4Vector& n)
 {
     float sinLean, cosLean;
-    fSinCos(&sinLean, &cosLean, RailLeanAngle);
+    fSinCos(RailLeanAngle, sinLean, cosLean);
     bool steep = AbsF(n.z) > 0.92f;
     t4Vector railUp;
     if (!steep) {
-        railUp = Vec4Normalize(Vec4SubOffsettableFirst(t4vect_ZAxis, Vec4Scale(n, n.z)));
+        railUp = Vec4Normalize(t4vect_ZAxis - n * n.z);
         if (Vec4Dot(railUp, up_BD80(this)) < 0.0f)
-            Vec4ScaleInPlaceNoClobber(railUp, -1.0f);
+            railUp *= -1.0f;
     } else {
         t4Vector sideDir = Vec4Normalize(Vec3Cross(up_BD80(this), n));
         t4Vector perpDir = Vec3Cross(n, sideDir);
-        railUp = Vec4SubOffsettableFirst(Vec4Scale(perpDir, cosLean), Vec4Scale(sideDir, sinLean));
+        railUp = perpDir * cosLean - sideDir * sinLean;
     }
     return railUp;
 }
@@ -467,7 +466,7 @@ void cRailslideMotion::resolve()
     cRider* rider = (cRider*)(((char*)static_cast<cRider*>(this)));
     float len = Vec4Length(rider->mVelocity);
     if (rider->TerminalVelocity < len)
-        Vec4ScaleInPlaceNoClobber(rider->mVelocity, rider->TerminalVelocity / len);
+        rider->mVelocity *= rider->TerminalVelocity / len;
 }
 #endif
 
@@ -497,14 +496,13 @@ void cRailslideMotion::checkTerrainCollisions()
         float dot = Vec4Dot(mGroundNormal, hit.Inorm);
         if (dot < -0.9999f) return;
         if (dot < 0.0f)
-            (hit.Inorm) = Vec4Normalize(Vec4Sub(hit.Inorm,
-                    Vec4Scale(mGroundNormal, dot)));
+            hit.Inorm = Vec4Normalize(hit.Inorm - mGroundNormal * dot);
     }
     {
-        t4Vector push = Vec4Scale(Vec4Scale(hit.Inorm, 1.1f), penetration);
+        t4Vector push = hit.Inorm * 1.1f * penetration;
         moveFromCollision(push);
         updateOrientationImplicit();
-        t4Vector posDelta = Vec4Sub(PrevPos, mPosition);
+        t4Vector posDelta = PrevPos - mPosition;
         float len = Vec4Length(posDelta);
         PrevPos = mPosition;
         if (2.0f < len) {
@@ -516,18 +514,18 @@ void cRailslideMotion::checkTerrainCollisions()
                 float dd = Vec4Dot(fwd, hit.Inorm);
                 float spd = kph2cps(40.0f);
                 if (dd < -0.999f) {
-                    mVelocity = Vec4Scale(fwd, spd);
+                    mVelocity = fwd * spd;
                 } else {
-                    t4Vector pushDir = Vec4Sub(fwd, Vec4Scale(hit.Inorm, dd));
-                    mVelocity = Vec4Scale(Vec4Normalize(pushDir), spd);
+                    t4Vector pushDir = fwd - hit.Inorm * dd;
+                    mVelocity = Vec4Normalize(pushDir) * spd;
                 }
             }
         }
-        float dot2 = Vec4Dot(Vec4Scale(hit.Inorm, -1.0f), mVelocity);
+        float dot2 = Vec4Dot(hit.Inorm * -1.0f, mVelocity);
         if (dot2 < 0.0f) return;
         t4Vector n = Vec4Normalize(mVelocity);
         float newNormVel = dot2 * 0.5f < kph2cps(1.0f) ? kph2cps(1.0f) : dot2 * 0.5f;
-        Vec4AddInPlaceNoClobber(mVelocity, Vec4Scale(hit.Inorm, dot2 + newNormVel));
+        mVelocity += hit.Inorm * (dot2 + newNormVel);
         tCollideInfo info;
         info.Pos = hit.Ipos;
         info.Direct = n;

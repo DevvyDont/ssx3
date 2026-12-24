@@ -48,7 +48,6 @@ struct sPunchFXVec {
  */
 cPunchFX::cPunchFX()
 {
-    new (mSpritePos) sPunchFXVec[4];
     reset();
 }
 #endif
@@ -94,7 +93,7 @@ extern int D_004A3AFC;
 
 // A bone matrix as cAttachedEmitterFX_update (below) reads it; cPunchFX_update uses t4Matrix.
 struct sMat_1150 {
-    t4Vector r[4];
+    t4vect r[4];
 };
 
 

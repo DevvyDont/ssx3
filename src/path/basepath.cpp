@@ -817,7 +817,7 @@ t4Vector cPath::getPathPos(float pathParam, int* inRange)
         }
         pathParam -= len;
         i++;
-        Vec4AddInPlaceSplitByValue(pos, bxVu0ScaleDir(*seg, len));
+        pos += bxVu0ScaleDir(*seg, len);
     }
 }
 #endif

@@ -134,7 +134,6 @@ struct sWsVtSlot { short delta; short index; void* fn; };
 
 
 // Constant vector table (0x004FF120; 00341388 also reads it through its ctor vector type).
-extern t4Vector t4vect_Zero_4888[] __asm__("t4vect_Zero");
 
 struct t4Vector;
 
@@ -264,36 +263,6 @@ static inline void vu0CopyMat_4888(sWsMat_4888* d, const sWsMat_4888* s)
 #endif /* EE_INLINE_ASM */
 }
 
-// PORT: PS2-only VU0 inline asm (vector * matrix, row-vector convention).
-static inline t4Vector vu0MtxMul_4888(const t4Matrix* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2         $vf8, %1\n"
-        "lqc2         $vf4, 0x0(%2)\n"
-        "lqc2         $vf5, 0x10(%2)\n"
-        "lqc2         $vf6, 0x20(%2)\n"
-        "lqc2         $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        : "=m"(r)
-        : "m"(v), "r"(m)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
-    r.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
-    r.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
-    r.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 // d = v * s
 static inline void ScaleTo_4888(t4Vector& d, const t4Vector& v, float s)
 {
@@ -308,26 +277,15 @@ static inline t4Vector Scale_4888(const t4Vector& v, float s)
     return r;
 }
 
-// A vector built from four floats.
-struct sVecK_4888 : public t4Vector {
-    sVecK_4888(float ax, float ay, float az, float aw)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-        w = aw;
-    }
-};
-
 // Component-wise product.
-static inline sVecK_4888 MulVec_4888(const t4Vector& a, const t4Vector& b)
+static inline t4Vector MulVec_4888(const t4Vector& a, const t4Vector& b)
 {
-    return sVecK_4888(a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w);
+    return t4Vector(a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w);
 }
 
 static inline t4Vector Row_4888(const sWsMat_4888& m, int i)
 {
-    return m.row[i];
+    return static_cast<const t4Vector&>(m.row[i]);
 }
 
 // In-place inverse of a rigid transform: transpose the rotation, rotate the negated translation back.
@@ -345,7 +303,7 @@ static inline void InvertOrtho_4888(sWsMat_4888& m)
     m.row[2].y = f;
     t4Vector v = Scale_4888(Row_4888(m, 3), -1.0f);
     v.w = 0.0f;
-    v = vu0MtxMul_4888(&m, v);
+    v = m * v;
     v.w = 1.0f;
     m.row[3] = v;
 }
@@ -421,13 +379,13 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
                 t4Vector res;
                 t4Vector translation;
                 sWsMat_4888* lm = ((sWsMat_4888*)bone->m_pMeshMatrix);
-                res = lm->row[0];
+                res = lm->getXAxis();
                 scaledLocal.row[0] = res;
-                res = lm->row[1];
+                res = lm->getYAxis();
                 scaledLocal.row[1] = res;
-                res = lm->row[2];
+                res = lm->getZAxis();
                 scaledLocal.row[2] = res;
-                translation = lm->row[3];
+                translation = lm->getOffset();
                 res.x = translation.x * scl.x;
                 res.y = translation.y * scl.y;
                 res.z = translation.z * scl.z;
@@ -445,13 +403,13 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
                 t4Vector res;
                 t4Vector translation;
                 sWsMat_4888* lm = ((sWsMat_4888*)bone->m_pMeshMatrix);
-                res = lm->row[0];
+                res = lm->getXAxis();
                 scaledLocal.row[0] = res;
-                res = lm->row[1];
+                res = lm->getYAxis();
                 scaledLocal.row[1] = res;
-                res = lm->row[2];
+                res = lm->getZAxis();
                 scaledLocal.row[2] = res;
-                translation = lm->row[3];
+                translation = lm->getOffset();
                 res.x = translation.x * scl.x;
                 res.y = translation.y * scl.y;
                 res.z = translation.z * scl.z;
@@ -525,16 +483,16 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
                 return n;
             }
 #endif /* HOST */
-            ii[j].Inorm = vu0MtxMul_4888(boneMat, ii[j].Inorm);
+            ii[j].Inorm = *boneMat * ii[j].Inorm;
             buf[n] = ii[j];
-            buf[n].Ipos = vu0MtxMul_4888(boneMat, MulVec_4888(buf[n].Ipos, scl));
+            buf[n].Ipos = *boneMat * MulVec_4888(buf[n].Ipos, scl);
             buf[n].HitType = 1;
             buf[n].Inst = node;
             buf[n].Mesh = i;
             buf[n].Stype = -1;
             buf[n].SphTree = tri;
-            buf[n].Ivel = *t4vect_Zero_4888;
-            buf[n].Iangvel = *t4vect_Zero_4888;
+            buf[n].Ivel = t4vect_Zero;
+            buf[n].Iangvel = t4vect_Zero;
             buf[n].Patch = 0;
             if (GetPart_4888(((sWsInstDef_4888*)node->m_pCollideRecord), i)->id != eST_Undefined)
                 buf[n].Stype = GetPart_4888(((sWsInstDef_4888*)node->m_pCollideRecord), i)->id;
@@ -926,7 +884,6 @@ extern "C" void intersect_staticSplineSegmentIntersect_typed(tSplineSegmentRecor
 //100%
 INCLUDE_ASM("intersect/intersect", TerrainCallback_intersectpatch);
 #ifdef SKIP_ASM
-extern t4Vector t4vect_Zero[];
 
 
 
@@ -951,8 +908,8 @@ static inline void reset_335960(tIntersectInfo* h)
     h->Face = -1;
     h->Seg = -1;
     h->Stype = -1;
-    h->Ivel = *t4vect_Zero;
-    h->Iangvel = *t4vect_Zero;
+    h->Ivel = t4vect_Zero;
+    h->Iangvel = t4vect_Zero;
     (*(int*)&h->T) = 0;
     h->u = 0;
     h->v = 0;
@@ -1137,8 +1094,8 @@ int cBXNash::terrainIntersect(cWorldIntersectType& vq, tIntersectInfo* hits, int
     ctx.numintersectinfo = &count;
     ctx.hint = hitCache;
     ctx.fwddiffcache = nash->TheAIFwdDiffCache;
-    box.MinPoint = (*(&query->boxMin));
-    box.MaxPoint = (*(&query->boxMax));
+    box.MinPoint = (query->boxMin);
+    box.MaxPoint = (query->boxMax);
     TerrainCallback* pctx = &ctx;
     count = 0;
     queryCell_335D78(nash, 0, &box, pctx);
@@ -1460,8 +1417,8 @@ int cBXNash::staticObjectIntersect(cWorldIntersectType& vq, tIntersectInfo* hits
     ctx.maxintersectinfo = cap;
     ctx.numintersectinfo = &count;
     ctx.includeridable = full;
-    box.MinPoint = (*(&query->boxMin));
-    box.MaxPoint = (*(&query->boxMax));
+    box.MinPoint = (query->boxMin);
+    box.MaxPoint = (query->boxMax);
     StaticObjectCallback* pctx = &ctx;
     count = 0;
     queryCell_336F30(nash, 0, &box, pctx);
@@ -1611,8 +1568,8 @@ int cBXNash::splineIntersect(t4Vector* pos, tIntersectInfo* intInfo, int mask, f
     ext.y = testRadius;
     ext.z = testRadius;
     ext.w = 0.0f;
-    Vec4SubInPlace(box.MinPoint, ext);
-    Vec4AddInPlace(box.MaxPoint, ext);
+    box.MinPoint -= ext;
+    box.MaxPoint += ext;
     tBoundBox* pbox = &box;
     splineQuery.intersectpos = pos;
     splineQuery.intersectinfo = intInfo;

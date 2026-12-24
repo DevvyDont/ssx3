@@ -691,64 +691,6 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_Calc3DPos);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-// A t4Vector with EA's constructors (ours has none).
-struct t4VectorInit : t4Vector {
-    t4VectorInit() {}
-    t4VectorInit(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
-// PORT: PS2-only VU0 inline asm (matrix * vector).
-static inline t4VectorInit vu0MtxApply_5930(const t4Matrix* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4VectorInit out;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf8, %1\n"
-        "lqc2      $vf4, 0x0(%2)\n"
-        "lqc2      $vf5, 0x10(%2)\n"
-        "lqc2      $vf6, 0x20(%2)\n"
-        "lqc2      $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        ".set pop\n"
-        : "=m"(out)
-        : "m"(v), "r"(m)
-        : "memory");
-    return out;
-#else
-    t4VectorInit out;
-    out.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
-    out.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
-    out.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
-    out.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
-    return out;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline float Atan2_5930(float y, float x)
-{
-    if (x == 0.0f) {
-        if (y == 0.0f)
-            return y;
-        if (y >= 0.0f)
-            return 1.5707964f;
-        return -1.5707964f;
-    }
-    float r = func_0031C228(y / x);
-    if (x < 0.0f) {
-        if (y > 0.0f)
-            r += 3.1415927f;
-        else
-            r -= 3.1415927f;
-    }
-    return r;
-}
-
 /**
  * Computes a positional voice's place relative to its view's camera: pan and elevation angles and squared distance.
  *
@@ -771,7 +713,7 @@ float cSSXAudio::Calc3DPos(cBankMonitorInstance* source, SNDPLAYOPTS* outAngles)
     cCamera* camera = game->ViewMan->PlayerCamera[source->mViewport];
     float* src = (float*)source->mPosition;
     t3Vector relPos;
-    t4VectorInit tp = vu0MtxApply_5930(&camera->CamMat, t4VectorInit(src[0], src[1], src[2], 1.0f));
+    t4Vector tp = camera->CamMat * t4Vector(src[0], src[1], src[2], 1.0f);
     float cy;
     float cz = -100.0f;
     relPos.x = tp.x * 0.01f;
@@ -789,10 +731,10 @@ float cSSXAudio::Calc3DPos(cBankMonitorInstance* source, SNDPLAYOPTS* outAngles)
             else
                 outAngles->azimuth = 0xC000;
         } else {
-            outAngles->azimuth = (int)(Atan2_5930(relPos.x, relPos.z) * 10430.378f);
+            outAngles->azimuth = (int)(ATan2F(relPos.x, relPos.z) * 10430.378f);
         }
         float len = SqrtF(relPos.x * relPos.x + relPos.z * relPos.z);
-        outAngles->elevation = (int)(Atan2_5930(relPos.y, len) * 10430.378f);
+        outAngles->elevation = (int)(ATan2F(relPos.y, len) * 10430.378f);
     }
     return relPos.x * relPos.x + relPos.y * relPos.y + relPos.z * relPos.z;
 }
@@ -2462,55 +2404,6 @@ INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetClosestCamera);
 extern "C" int cSSXAudio_GetNumViews();
 void* cSSXAudio_GetCameraPos(void* self, int a1);
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector audVu0Sub_8940(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float audVu0Dot_8940(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    float r;
-    int t;
-    __asm__ __volatile__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    float r;
-    r = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
  * Returns the view (0 or 1) whose camera is nearer a position; 0 with fewer than two views.
  *
@@ -2526,10 +2419,10 @@ extern "C" int cSSXAudio_GetClosestCamera(cSSXAudio* self, int id)
     if (cSSXAudio_GetNumViews() < 2) {
         return 0;
     }
-    t4Vector offset0 = audVu0Sub_8940(*(t4Vector*)cSSXAudio_GetCameraPos(self, 0), *(t4Vector*)id);
-    t4Vector offset1 = audVu0Sub_8940(*(t4Vector*)cSSXAudio_GetCameraPos(self, 1), *(t4Vector*)id);
+    t4Vector offset0 = *(t4Vector*)cSSXAudio_GetCameraPos(self, 0) - *(t4Vector*)id;
+    t4Vector offset1 = *(t4Vector*)cSSXAudio_GetCameraPos(self, 1) - *(t4Vector*)id;
     register int nearest FM_REG("$2") = 0;
-    if (!(audVu0Dot_8940(offset0, offset0) < audVu0Dot_8940(offset1, offset1))) {
+    if (!(Vec4Dot(offset0, offset0) < Vec4Dot(offset1, offset1))) {
         nearest = 1;
     }
     return nearest;
@@ -2630,8 +2523,8 @@ int cSSXAudio::CameraInRange(const t4Vector& pos, float radius)
     rangeSq = rangeSq * rangeSq;
     int i;
     for (i = 0; i < cSSXAudio_GetNumViews_self(this); i++) {
-        t4Vector toCamera = Vec4SubNoClobberVolatile(*(t4Vector*)this->GetCameraPos(i), pos);
-        if (Vec4DotVolatile(toCamera, toCamera) < rangeSq) {
+        t4Vector toCamera = *(t4Vector*)this->GetCameraPos(i) - pos;
+        if (Vec4Dot(toCamera, toCamera) < rangeSq) {
             return i;
         }
     }
@@ -2657,8 +2550,8 @@ bool cSSXAudio::InCameraView(const t4Vector& pos, float radius)
     radiusSq = radiusSq * radiusSq;
     int i;
     for (i = 0; i < cSSXAudio_GetNumViews_self(this); i++) {
-        t4Vector offset = Vec4SubNoClobberVolatile(*(t4Vector*)this->GetCameraPos(i), pos);
-        if (Vec4DotVolatile(offset, offset) < radiusSq && 0.0f < offset.z) {
+        t4Vector offset = *(t4Vector*)this->GetCameraPos(i) - pos;
+        if (Vec4Dot(offset, offset) < radiusSq && 0.0f < offset.z) {
             return true;
         }
     }

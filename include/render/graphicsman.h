@@ -97,6 +97,7 @@ struct t2Vector;
 struct t3Vector;
 struct t4Matrix;
 struct t4Vector;
+struct t4vect;
 struct tARGB;
 struct tBoardWakeVertex;
 struct tInstanceRecord;
@@ -331,7 +332,8 @@ public:
         __asm__("cGraphicsMan_RenderBoardWake__FPv"); // slot 90: [R] cPS2GraphicsMan_RenderBoardWake
     virtual int GetOutCode(const t4Vector& point) = 0;                                                   // slot 91: [O] reference parameters as On Tour; [R] cPS2GraphicsMan_GetOutCode
     virtual t4Vector GetScreenCoord(const t4Vector& point) = 0;                                          // slot 92: [O] reference parameters as On Tour; [R] cPS2GraphicsMan_GetScreenCoord; returns t4Vector by value
-    virtual int ClipBoundBox(const t4Vector& iMinp, const t4Vector& iMaxp, const t4Matrix& iMat) = 0;    // slot 93: [O] reference parameters as On Tour; [R] cPS2GraphicsMan_ClipBoundBox
+    // slot 93: [O] reference parameters as On Tour; [R] cPS2GraphicsMan_ClipBoundBox
+    virtual int ClipBoundBox(const t4vect& iMinp, const t4vect& iMaxp, const t4Matrix& iMat) = 0;
     // slot 94: [O] reference parameters as On Tour; [R] cGraphicsMan_DeformMeshMatrix
     virtual void DeformMeshMatrix(t4Matrix& mat) __asm__("cGraphicsMan_DeformMeshMatrix");
     virtual void RenderModel(const tInstanceRecord* pInstance, const tMaterialBlockRecord* material, const t4Matrix& BMat, float opacity, const t4Matrix* animmats, const t4Matrix* TexMat, int flags) = 0; // slot 95: [O] reference parameters as On Tour; [R] cPS2GraphicsMan_RenderModel

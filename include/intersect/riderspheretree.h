@@ -20,7 +20,7 @@ struct tPose;
 // constructors model it with a local derived type (tSphereListInit in intersect/riderspheretree.cpp), not here: a
 // constructor here would give cWorldRider (which embeds a cRiderSphereTree) one, and its locals would run it.
 struct tSphereList {
-    t4Vector cen;                   // 0x00 [O]
+    t4vect cen;                     // 0x00 [O]
     float rad;                      // 0x10 [O]
     int bone;                       // 0x14 [O]
 };

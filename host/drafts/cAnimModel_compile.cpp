@@ -33,7 +33,7 @@ static inline void CopyMat_comp(void* d, const void* s)
 }
 
 struct sMtx_comp {
-    t4Vector row[4];
+    t4vect row[4];
     sMtx_comp() {}
     sMtx_comp(const sMtx_comp& o) { CopyMat_comp(this, &o); }
     sMtx_comp& operator=(const sMtx_comp& o)
@@ -141,7 +141,7 @@ extern "C" void cAnimModel_compile(cAnimModel* self, int perPart)
     t4Matrix*& mats2 = self->SkelMatricesScaled;
     sAnimModelBone*& bones = self->bones;
     t4Vector*& lpos = self->localPos;
-    t4Vector*& lrot = self->localRot;
+    tQuaternion*& lrot = self->localRot;
     t4Matrix*& world = self->InvDefaultMatrices;
     self->maxPartIndex = self->parts[self->numParts - 1].id;
     int* first = new (D_00489C90, 0x100, 0) int[self->maxPartIndex + 1];
@@ -182,7 +182,7 @@ extern "C" void cAnimModel_compile(cAnimModel* self, int perPart)
         self->bones[i] = tPose_Identity;
     }
     lpos = (t4Vector*)new (D_00489CD0, 0, 0) sVec_comp[nb];
-    lrot = (t4Vector*)new (D_00489CE0, 0, 0) sVec_comp[nb];
+    lrot = (tQuaternion*)new (D_00489CE0, 0, 0) sVec_comp[nb];
     self->boneChannelIndex = new (D_00489CF0, 0, 0) int[nb];
     int chIdx = 0;
     for (int i = 0; i < self->numParts; i++) {

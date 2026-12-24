@@ -33,20 +33,7 @@
 
 #ifdef SKIP_ASM
 struct cRider;
-// t4Vector with an element-wise constructor.
-struct t4VectorInit : t4Vector
-{
-    t4VectorInit() {}
-    t4VectorInit(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
 void cRider_verifyRailslideModeDEBUG_view(void* rider) __asm__("cRider_verifyRailslideModeDEBUG");
-static inline t4VectorInit AxisAngle_12FEC8(const t4Vector& axis, float angle)
-{
-    float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    return t4VectorInit(s * axis.x, s * axis.y, s * axis.z, c);
-}
 #endif
 
 //100%
@@ -68,7 +55,7 @@ void cUberGrindControl::gainFocus()
     if (railStyle == kRSM_BS) {
         cRiderAnim* anim = rider->mRiderAnim;
         anim->OrientationOffset.P = t4vect_Origin;
-        anim->OrientationOffset.Q = AxisAngle_12FEC8(t4vect_ZAxis, 1.5707964f);
+        anim->OrientationOffset.Q = AxisAngle(t4vect_ZAxis, 1.5707964f);
         mRiderAnim->play(grind->BSIntoAnim, false, -1.0f);
     } else if (railStyle == kRSM_FS) {
         rider->mRiderAnim->play(grind->FSIntoAnim, false, -1.0f);
@@ -77,12 +64,12 @@ void cUberGrindControl::gainFocus()
         mRiderAnim->IsFlipped = 0;
         cRiderAnim* anim = mRiderAnim;
         anim->OrientationOffset.P = t4vect_Origin;
-        anim->OrientationOffset.Q = AxisAngle_12FEC8(t4vect_ZAxis, 1.5707964f);
+        anim->OrientationOffset.Q = AxisAngle(t4vect_ZAxis, 1.5707964f);
         mRiderAnim->play(grind->FakieIntoAnim, false, -1.0f);
     } else {
         cRiderAnim* anim = rider->mRiderAnim;
         anim->OrientationOffset.P = t4vect_Origin;
-        anim->OrientationOffset.Q = AxisAngle_12FEC8(t4vect_ZAxis, 1.5707964f);
+        anim->OrientationOffset.Q = AxisAngle(t4vect_ZAxis, 1.5707964f);
         mRiderAnim->play(grind->RegIntoAnim, false, -1.0f);
     }
     float k = 0.33f;

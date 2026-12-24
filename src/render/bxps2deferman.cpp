@@ -136,7 +136,7 @@ static inline cDrawStateList* save_29B8(cPS2DeferManager* self, cPS2GraphicsMan*
 {
     sDrawState* src = ctx->m_pCurrentDrawState;
     cDrawStateList* d = &((&self->mDrawStates[0]))[self->mUsedDrawStates++];
-    (*(&d->mDrawState)) = *src;
+    d->mDrawState = *src;
     return d;
 }
 

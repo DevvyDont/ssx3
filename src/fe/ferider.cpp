@@ -70,43 +70,42 @@ struct sSlotEntryCE {
  *
  * @return @p self
  */
-extern "C" void* cFERider_cFERider(cFERider* self)
+cFERider::cFERider()
 {
     int i;
     sSlotEntryCE* textureEntry;
-    self->mpAttachedEmitterFX = 0;
-    self->mpBoltOnFX = 0;
-    self->mCharID = -1;
-    self->mProfileIndex = -1;
+    mpAttachedEmitterFX = 0;
+    mpBoltOnFX = 0;
+    mCharID = -1;
+    mProfileIndex = -1;
     int none = -1;
-    textureEntry = ((sSlotEntryCE*)&self->mTextureRefs[0]);
-    (*(int*)&self->mpAnimModel) = 0;
-    (*(int*)&self->mpRiderAnim) = 0;
-    self->mLoadAll = 0;
-    self->mRiderIsPosed = 0;
-    self->mNumTextureRefs = 0;
+    textureEntry = (sSlotEntryCE*)&mTextureRefs[0];
+    (*(int*)&mpAnimModel) = 0;
+    (*(int*)&mpRiderAnim) = 0;
+    mLoadAll = 0;
+    mRiderIsPosed = 0;
+    mNumTextureRefs = 0;
     for (i = 0; i < 256; i++) {
         textureEntry->flag = 0;
         textureEntry->id = none;
         textureEntry++;
     }
-    self->mCustomized = 0;
-    *(unsigned int*)&self->mDrawLayer = 0xFFFFFFFF;
-    self->mSelected = 0;
-    self->mNewCharID = -1;
-    self->mNewLoadAll = 0;
-    self->mAnimateBoard = 0;
-    *(sQuadPairCE*)&self->mPose = tPose_Identity;
-    *(sQuadPairCE*)&self->mBoardPose = tPose_Identity;
-    self->mSafeRenderCount = -1;
-    self->mBoltPoints = 0;
-    self->mSetVisible = 0;
-    self->mVisible = 0;
-    self->mCompiledModel = 0;
-    self->mDoneLoadingTextures = 0;
-    self->mDoneLoadingModels = 0;
-    self->mDoneUpdatingModelParts = 0;
-    return self;
+    mCustomized = 0;
+    *(unsigned int*)&mDrawLayer = 0xFFFFFFFF;
+    mSelected = 0;
+    mNewCharID = -1;
+    mNewLoadAll = 0;
+    mAnimateBoard = 0;
+    *(sQuadPairCE*)&mPose = tPose_Identity;
+    *(sQuadPairCE*)&mBoardPose = tPose_Identity;
+    mSafeRenderCount = -1;
+    mBoltPoints = 0;
+    mSetVisible = 0;
+    mVisible = 0;
+    mCompiledModel = 0;
+    mDoneLoadingTextures = 0;
+    mDoneLoadingModels = 0;
+    mDoneUpdatingModelParts = 0;
 }
 #endif
 
@@ -681,6 +680,14 @@ void cFERider::update()
 //100%
 INCLUDE_ASM("fe/ferider", cFERider_updateModelPose);
 #ifdef SKIP_ASM
+// The two root poses that cAnimModel::transform takes.
+struct tRiderPoses {
+    tPose rider;
+    tPose board;
+
+    tRiderPoses() {}
+};
+
 /**
  * Rebuilds the front-end rider's skeleton from its rider and board transforms and marks the pose built
  * (mRiderIsPosed).
@@ -691,20 +698,20 @@ INCLUDE_ASM("fe/ferider", cFERider_updateModelPose);
  */
 void cFERider::updateModelPose()
 {
-    tPose poses[2];
+    tRiderPoses poses;
     if (mAnimateBoard != 0) {
-        poses[0] = mPose;
-        poses[1] = mPose;
-        mpAnimModel->transform((sAnimModelBone*)poses);
+        poses.rider = mPose;
+        poses.board = mPose;
+        mpAnimModel->transform((sAnimModelBone*)&poses);
         mpAnimModel->buildSkelMatrices();
     } else {
-        poses[0] = mPose;
-        poses[1] = mBoardPose;
+        poses.rider = mPose;
+        poses.board = mBoardPose;
         mpAnimModel->localPos[mBoneMap[12]] = t4vect_Origin;
         mpAnimModel->localRot[mBoneMap[12]] = tquat_Identity;
         mpAnimModel->localPos[mBoneMap[13]] = t4vect_Origin;
         mpAnimModel->localRot[mBoneMap[13]] = tquat_Identity;
-        mpAnimModel->transform((sAnimModelBone*)poses);
+        mpAnimModel->transform((sAnimModelBone*)&poses);
         mpAnimModel->buildSkelMatrices();
     }
     mRiderIsPosed = 1;
@@ -739,7 +746,7 @@ INCLUDE_ASM("fe/ferider", cFERider_translate);
 void cFERider::translate(t4Vector* delta)
 {
     t4Vector* pos = (t4Vector*)&mPose;
-    t4Vector* rot = ((&mPose.Q));
+    tQuaternion* rot = &mPose.Q;
     Vec4AddInPlaceNoReorder(*pos, QuatRotate(*rot, *delta));
     updateModelPose();
 }
@@ -756,17 +763,7 @@ INCLUDE_ASM("fe/ferider", cFERider_rotate);
  */
 void cFERider::rotate(t4Vector* axis, float angle)
 {
-    t4Vector* rot = ((&mPose.Q));
-    t4Vector turn;
-    float sinHalf, cosHalf;
-    fSinCos(&sinHalf, &cosHalf, angle * 0.5f);
-    t4Vector rotQuat;
-    rotQuat.w = cosHalf;
-    rotQuat.x = sinHalf * axis->x;
-    rotQuat.y = sinHalf * axis->y;
-    rotQuat.z = sinHalf * axis->z;
-    turn = rotQuat;
-    *rot = QuatMul(*rot, turn);
+    mPose.rotate(*axis, angle);
     updateModelPose();
 }
 #endif
@@ -798,7 +795,7 @@ INCLUDE_ASM("fe/ferider", cFERider_translateBoard);
 void cFERider::translateBoard(t4Vector* delta)
 {
     t4Vector* pos = (t4Vector*)&mBoardPose;
-    t4Vector* rot = ((&mBoardPose.Q));
+    tQuaternion* rot = &mBoardPose.Q;
     Vec4AddInPlaceNoReorder(*pos, QuatRotate(*rot, *delta));
     updateModelPose();
 }
@@ -814,17 +811,7 @@ INCLUDE_ASM("fe/ferider", cFERider_rotateBoard);
  */
 void cFERider::rotateBoard(t4Vector* axis, float angle)
 {
-    t4Vector* rot = ((&mBoardPose.Q));
-    t4Vector turn;
-    float sinHalf, cosHalf;
-    fSinCos(&sinHalf, &cosHalf, angle * 0.5f);
-    t4Vector rotQuat;
-    rotQuat.w = cosHalf;
-    rotQuat.x = sinHalf * axis->x;
-    rotQuat.y = sinHalf * axis->y;
-    rotQuat.z = sinHalf * axis->z;
-    turn = rotQuat;
-    *rot = QuatMul(*rot, turn);
+    mBoardPose.rotate(*axis, angle);
     updateModelPose();
 }
 #endif

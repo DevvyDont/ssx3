@@ -315,10 +315,10 @@ void cPlayerIndicatorFX::render()
     const t4Matrix& headBone = mAnimModel->SkelMatrices[mBoneHead];
     t4Vector pos = headBone.row[3];
     const t4Vector* base = &pos;
-    t4Vector beamTip = Vec4Add(*base, Vec4Scale(up, 20260.0f));
-    t4Vector beamUpper = Vec4Add(*base, Vec4Scale(up, 20130.0f));
-    t4Vector beamLower = Vec4Add(*base, Vec4Scale(up, 130.0f));
-    t4Vector off = Vec4Scale(side, 85.0f);
+    t4Vector beamTip = *base + up * 20260.0f;
+    t4Vector beamUpper = *base + up * 20130.0f;
+    t4Vector beamLower = *base + up * 130.0f;
+    t4Vector off = side * 85.0f;
     tARGB fade;
     fade.A = 0.0f;
     fade.R = CurColor.R;
@@ -326,7 +326,7 @@ void cPlayerIndicatorFX::render()
     fade.B = CurColor.B;
     sVtx_3AF8 verts[8];
     {
-        t4Vector vertPos = Vec4Sub(*base, off);
+        t4Vector vertPos = *base - off;
         verts[0].r = (int)(fade.R * 255.0f);
         verts[0].g = (int)(fade.G * 255.0f);
         verts[0].b = (int)(fade.B * 255.0f);
@@ -337,7 +337,7 @@ void cPlayerIndicatorFX::render()
         verts[0].t = 1.0f;
     }
     {
-        t4Vector vertPos = Vec4Add(*base, off);
+        t4Vector vertPos = *base + off;
         verts[1].r = (int)(fade.R * 255.0f);
         verts[1].g = (int)(fade.G * 255.0f);
         verts[1].b = (int)(fade.B * 255.0f);
@@ -348,7 +348,7 @@ void cPlayerIndicatorFX::render()
         verts[1].t = 1.0f;
     }
     {
-        t4Vector vertPos = Vec4Sub(beamLower, off);
+        t4Vector vertPos = beamLower - off;
         verts[2].r = (int)(CurColor.R * 255.0f);
         verts[2].g = (int)(CurColor.G * 255.0f);
         verts[2].b = (int)(CurColor.B * 255.0f);
@@ -359,7 +359,7 @@ void cPlayerIndicatorFX::render()
         verts[2].t = 0.0f;
     }
     {
-        t4Vector vertPos = Vec4Add(beamLower, off);
+        t4Vector vertPos = beamLower + off;
         verts[3].r = (int)(CurColor.R * 255.0f);
         verts[3].g = (int)(CurColor.G * 255.0f);
         verts[3].b = (int)(CurColor.B * 255.0f);
@@ -370,7 +370,7 @@ void cPlayerIndicatorFX::render()
         verts[3].t = 0.0f;
     }
     {
-        t4Vector vertPos = Vec4Sub(beamUpper, off);
+        t4Vector vertPos = beamUpper - off;
         verts[4].r = (int)(CurColor.R * 255.0f);
         verts[4].g = (int)(CurColor.G * 255.0f);
         verts[4].b = (int)(CurColor.B * 255.0f);
@@ -381,7 +381,7 @@ void cPlayerIndicatorFX::render()
         verts[4].t = 1.0f;
     }
     {
-        t4Vector vertPos = Vec4Add(beamUpper, off);
+        t4Vector vertPos = beamUpper + off;
         verts[5].r = (int)(CurColor.R * 255.0f);
         verts[5].g = (int)(CurColor.G * 255.0f);
         verts[5].b = (int)(CurColor.B * 255.0f);
@@ -392,7 +392,7 @@ void cPlayerIndicatorFX::render()
         verts[5].t = 1.0f;
     }
     {
-        t4Vector vertPos = Vec4Sub(beamTip, off);
+        t4Vector vertPos = beamTip - off;
         verts[6].r = (int)(fade.R * 255.0f);
         verts[6].g = (int)(fade.G * 255.0f);
         verts[6].b = (int)(fade.B * 255.0f);
@@ -403,7 +403,7 @@ void cPlayerIndicatorFX::render()
         verts[6].t = 0.0f;
     }
     {
-        t4Vector vertPos = Vec4Add(beamTip, off);
+        t4Vector vertPos = beamTip + off;
         verts[7].r = (int)(fade.R * 255.0f);
         verts[7].g = (int)(fade.G * 255.0f);
         verts[7].b = (int)(fade.B * 255.0f);

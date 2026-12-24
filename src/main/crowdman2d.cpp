@@ -295,8 +295,7 @@ void cCrowdMan2d::spawnMarkers()
             if (mQuad[i].mDelay <= 0) {
                 float dxScale = rands_229530(-1.0f, 1.0f);
                 float dyScale = rands_229530(-1.0f, 1.0f);
-                t4Vector spawnPos = Vec4Add(Vec4Add(mQuad[i].mCentre, Vec4Scale(mQuad[i].mHalfX, dxScale)),
-                                            Vec4Scale(mQuad[i].mHalfY, dyScale));
+                t4Vector spawnPos = mQuad[i].mCentre + mQuad[i].mHalfX * dxScale + mQuad[i].mHalfY * dyScale;
                 addMarker(&spawnPos, 3);
                 mQuad[i].mDelay = BXrand() % 300 + 300;
             }
@@ -436,18 +435,6 @@ void cCrowdMan2d::attachBoneToCrowdPose(unsigned int handle, int partIndex, int 
 //100%
 INCLUDE_ASM("main/crowdman2d", cCrowdMan2d_placeQuad);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-struct sV3_229910 {
-    float x, y, z;
-    sV3_229910() {}
-};
-
-struct sV4_229910 {
-    float x, y, z, w;
-    sV4_229910() {}
-    sV4_229910(const sV3_229910& v, const float& d) : x(v.x), y(v.y), z(v.z), w(d) {}
-} __attribute__((aligned(16)));
-
 struct sV2_229910 {
     float u, v;
     sV2_229910() {}
@@ -466,7 +453,7 @@ struct sHMgr_229910 {
 
 struct sModel_229910 {
     char pad[0x10];
-    sV4_229910 mat[4];          // 0x10
+    t4Vector mat[4];          // 0x10
 };
 
 static inline sModel_229910* refToPtr_229910(unsigned int p)
@@ -499,134 +486,10 @@ static inline sModel_229910* HandleToModel_229910(tResourceID_229910 RID)
     return lookup_229910(t, RID.m_bfRID.m_uiUID);
 }
 
-// PORT: PS2-only VU0 inline asm (matrix * vector).
-static inline sV4_229910 MulMV_229910(const sV4_229910* m, const sV4_229910& v)
-{
-#if EE_INLINE_ASM
-    sV4_229910 r;
-    __asm__(
-        "lqc2      $vf8, %1\n"
-        "lqc2      $vf4, 0x0(%2)\n"
-        "lqc2      $vf5, 0x10(%2)\n"
-        "lqc2      $vf6, 0x20(%2)\n"
-        "lqc2      $vf7, 0x30(%2)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "m"(v), "r"(m)
-        : "memory");
-    return r;
-#else
-    sV4_229910 r;
-    r.x = m->x * v.x + m[1].x * v.y + m[2].x * v.z + m[3].x * v.w;
-    r.y = m->y * v.x + m[1].y * v.y + m[2].y * v.z + m[3].y * v.w;
-    r.z = m->z * v.x + m[1].z * v.y + m[2].z * v.z + m[3].z * v.w;
-    r.w = m->w * v.x + m[1].w * v.y + m[2].w * v.z + m[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline sV4_229910 Sub_229910(const sV4_229910& a, const sV4_229910& b)
-{
-#if EE_INLINE_ASM
-    sV4_229910 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sV4_229910 r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline sV4_229910 Add_229910(const sV4_229910& a, const sV4_229910& b)
-{
-#if EE_INLINE_ASM
-    sV4_229910 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sV4_229910 r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a += b).
-static inline void AddTo_229910(sV4_229910& a, const sV4_229910& b)
-{
-#if EE_INLINE_ASM
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-#else
-    a.x += b.x;
-    a.y += b.y;
-    a.z += b.z;
-    a.w += b.w;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline sV4_229910 Scale_229910(const sV4_229910& v, float s)
-{
-#if EE_INLINE_ASM
-    sV4_229910 r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sV4_229910 r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 struct sCrowdSlot_229910 {
-    sV4_229910 pos;             // 0x00
-    sV4_229910 dx;              // 0x10
-    sV4_229910 dy;              // 0x20
+    t4Vector pos;             // 0x00
+    t4Vector dx;              // 0x10
+    t4Vector dy;              // 0x20
     int delay;                  // 0x30
     char pad_0x34[0xC];
 };
@@ -651,25 +514,25 @@ extern "C" void cCrowdMan2d_placeQuad_r(cCrowdMan2d* self, int index, tResourceI
 extern "C" void cCrowdMan2d_placeQuad_r(cCrowdMan2d* self, int index, tResourceID_229910 RID)
 {
     ((tResourceID_229910*)&self->mQuadId[0])[index] = RID;
-    sV4_229910 pts[4];
-    sV3_229910 pos[4];
+    t4Vector pts[4];
+    t3Vector pos[4];
     sV2_229910 uv[4];
-    sV4_229910 col[4];
+    t4Vector col[4];
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
     sModel_229910* model = HandleToModel_229910(RID);
     ps2GraphicsMan->GetMeshQuad((const tInstanceRecord*)model, 0, (t3Vector*)pos, (t2Vector*)uv, (tARGB*)col);
     for (int i = 0; i < 4; i++) {
-        pts[i] = MulMV_229910(model->mat, sV4_229910(pos[i], 1.0f));
+        pts[i] = Mat4MulVec((const t4Matrix*)model->mat, t4Vector(pos[i], 1.0f));
     }
-    ((sCrowdSlot_229910*)&self->mQuad[0])[index].pos = Add_229910(pts[0], Scale_229910(Sub_229910(pts[3], pts[0]), 0.5f));
-    ((sCrowdSlot_229910*)&self->mQuad[0])[index].dx = Scale_229910(Sub_229910(pts[2], pts[0]), 0.45f);
-    ((sCrowdSlot_229910*)&self->mQuad[0])[index].dy = Scale_229910(Sub_229910(pts[1], pts[0]), 0.45f);
-    sV4_229910 up;
+    ((sCrowdSlot_229910*)&self->mQuad[0])[index].pos = pts[0] + (pts[3] - pts[0]) * 0.5f;
+    ((sCrowdSlot_229910*)&self->mQuad[0])[index].dx = (pts[2] - pts[0]) * 0.45f;
+    ((sCrowdSlot_229910*)&self->mQuad[0])[index].dy = (pts[1] - pts[0]) * 0.45f;
+    t4Vector up;
     up.x = 0.0f;
     up.y = 0.0f;
     up.z = 150.0f;
     up.w = 0.0f;
-    AddTo_229910(((sCrowdSlot_229910*)&self->mQuad[0])[index].pos, up);
+    ((sCrowdSlot_229910*)&self->mQuad[0])[index].pos += up;
 }
 #endif
 

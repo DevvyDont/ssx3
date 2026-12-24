@@ -655,7 +655,7 @@ INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getFront);
  */
 extern "C" t4Vector* cRider_getFront(t4Vector* outFront, cRider* rider)
 {
-    *outFront = rider->mMatrix.row[1];
+    *outFront = rider->mMatrix.getYAxis();
     return outFront;
 }
 #endif
@@ -671,7 +671,7 @@ INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getSide);
  */
 extern "C" t4Vector* cRider_getSide(t4Vector* outSide, cRider* rider)
 {
-    *outSide = rider->mMatrix.row[0];
+    *outSide = rider->mMatrix.getXAxis();
     return outSide;
 }
 #endif
@@ -687,7 +687,7 @@ INCLUDE_ASM("ai/all_in_one_ai_begin", cRider_getUp);
  */
 extern "C" t4Vector* cRider_getUp(t4Vector* outUp, cRider* rider)
 {
-    *outUp = rider->mMatrix.row[2];
+    *outUp = rider->mMatrix.getZAxis();
     return outUp;
 }
 #endif

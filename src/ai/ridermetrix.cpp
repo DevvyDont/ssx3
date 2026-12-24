@@ -36,26 +36,6 @@
 
 #ifdef SKIP_ASM
 extern "C" int cAudioInterface_bxAudio_2() __asm__("cAudioInterface_bxAudio");
-static inline float Atan2_58B8(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f)
-            return y;
-        if (y >= 0.0f)
-            return 1.5707964f;
-        return -1.5707964f;
-    }
-    float a = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f)
-            a += 3.1415927f;
-        else
-            a -= 3.1415927f;
-    }
-    return a;
-}
 #endif
 
 //100%
@@ -92,7 +72,7 @@ void cRider::checkForProximityAction()
     if (ProximityActionDelay < 1.0f)
         return;
 
-    float heading = Atan2_58B8(GetFront_5D48(this).y, GetFront_5D48(this).x);
+    float heading = ATan2F(GetFront_5D48(this).y, GetFront_5D48(this).x);
     int i;
 
     if ((int)(AIrand() % 100) < 90) {
@@ -205,7 +185,7 @@ bool cRider::checkForBoardPress(float dir)
     if (dir == 0.0f) return false;
     if (RailslideMode == kRSM_FS || RailslideMode == kRSM_BS) return false;
     if (!getMotionState()) {
-        if (Vec4Dot(*(&mVelocity), *(&mGroundForward)) < 0.0f) return false;
+        if (Vec4Dot(mVelocity, mGroundForward) < 0.0f) return false;
     }
     if (dir > 0.0f) {
         mRiderAnim->play(0x18, false, -1.0f);
@@ -347,7 +327,7 @@ bool cRider::checkForPunch(bool isLeft, bool isRight)
                 baseSeq->CurrentWeight = baseSeq->TargetWeight = PunchStrength;
             }
             if (match)
-                PunchVect = Vec4Scale(GetSide_163B0(this), -1.0f);
+                PunchVect = GetSide_163B0(this) * -1.0f;
             else
                 PunchVect = GetSide_163B0(this);
         } else {
@@ -378,7 +358,7 @@ bool cRider::checkForPunch(bool isLeft, bool isRight)
         int anim;
         if (isLeft != 0) {
             anim = IsRidingFakie ? kAID_PunchTS : kAID_PunchHS;
-            PunchVect = Vec4Scale(GetSide_163B0(this), -1.0f);
+            PunchVect = GetSide_163B0(this) * -1.0f;
         } else {
             PunchVect = GetSide_163B0(this);
             anim = IsRidingFakie ? kAID_PunchHS : kAID_PunchTS;
@@ -1409,7 +1389,7 @@ extern "C" void cRiderMetrix_updateStaticHUD(cRiderMetrix* self);
 void cRiderMetrix::update()
 {
     float dt = Rider->mTimeScale * (1.0f / 60.0f);
-    float speed = Vec4Length((*(&Rider->mVelocity)));
+    float speed = Vec4Length((Rider->mVelocity));
     if (ComboResetDelay >= 0.0f) {
         if (Rider->getMotionState() == 0 && Rider->getControlState() != CS_BoardPress) {
             ComboResetDelay = ComboResetDelay - dt;
@@ -1433,7 +1413,7 @@ void cRiderMetrix::update()
         float stepDist = speed * dt;
         CurTrickRailslideDist += stepDist;
         CurTrickPower += stepDist * 5e-05f;
-        t4Vector up = (*(&Rider->mMatrix.row[2]));
+        t4Vector up = (Rider->mMatrix.row[2]);
         if (up.z < 0.0f) {
             CurTrickStylePower += stepDist * 0.0002f;
         }

@@ -112,80 +112,6 @@ struct sWorld_22B008 {
 } __attribute__((aligned(16)));
 
 
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4Vector operator+(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector operator-(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector operator*(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 // Grows the box to contain c.
 static inline void Grow_22B008(sBox_22B008& b, const t4Vector& c)
 {
@@ -299,10 +225,10 @@ bool cGame::render()
         t4mat_invert(&inv);
         t4Matrix invView = inv;
         sBox_22B008& bounds = box;
-        const t4Vector& right = invView.row[0];
-        const t4Vector& up = invView.row[1];
-        const t4Vector& front = invView.row[2];
-        const t4Vector& pos = invView.row[3];
+        const t4Vector& right = invView.getXAxis();
+        const t4Vector& up = invView.getYAxis();
+        const t4Vector& front = invView.getZAxis();
+        const t4Vector& pos = invView.getOffset();
         t4Vector corner;
         corner = (pos - front + right + up) * nearClip;
         corner.w = 1.0f;
@@ -432,12 +358,6 @@ void cGame::renderModels(FrustumIntersector* world)
 //100%
 INCLUDE_ASM("main/gamerender", patchLodContext_begin);
 #ifdef SKIP_ASM
-struct sVec_C1B0 {
-    float x, y, z, w;
-    sVec_C1B0() {}
-    sVec_C1B0(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
-
 struct sMat_C1B0 {
     float m[4][4];
 };
@@ -445,33 +365,12 @@ struct sMat_C1B0 {
 struct sRenderCam_C1B0 {
     cBezierMan* cam;    // 0x0
     char pad4[0xC];
-    sVec_C1B0 pos;      // 0x10
+    t4Vector pos;      // 0x10
     float k;            // 0x20
     float c;            // 0x24
     float n;            // 0x28
     float f;            // 0x2C
 };
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline sVec_C1B0 Scale_C1B0(const sVec_C1B0& v, float s)
-{
-#if EE_INLINE_ASM
-    sVec_C1B0 r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    return sVec_C1B0(v.x * s, v.y * s, v.z * s, v.w * s);
-#endif /* EE_INLINE_ASM */
-}
 
 static inline sMat_C1B0* viewMat_C1B0()
 {
@@ -496,9 +395,10 @@ sRenderCam_C1B0* patchLodContext_begin_impl(sRenderCam_C1B0* self) __asm__("patc
 sRenderCam_C1B0* patchLodContext_begin_impl(sRenderCam_C1B0* self)
 {
     self->cam = cBezierMan_TheBezierMan;
-    self->pos = Scale_C1B0(sVec_C1B0(*(sVec_C1B0*)viewMat_C1B0()->m[3]), -1.0f);
+    self->pos = t4Vector(*(t4Vector*)viewMat_C1B0()->m[3]) * -1.0f;
     sMat_C1B0* viewMatrix = viewMat_C1B0();
-    self->pos = sVec_C1B0(self->pos.x * viewMatrix->m[0][0] + self->pos.y * viewMatrix->m[0][1] + self->pos.z * viewMatrix->m[0][2] + self->pos.w * viewMatrix->m[0][3],
+    self->pos = t4Vector(self->pos.x * viewMatrix->m[0][0] + self->pos.y * viewMatrix->m[0][1]
+            + self->pos.z * viewMatrix->m[0][2] + self->pos.w * viewMatrix->m[0][3],
                           self->pos.x * viewMatrix->m[1][0] + self->pos.y * viewMatrix->m[1][1] + self->pos.z * viewMatrix->m[1][2] + self->pos.w * viewMatrix->m[1][3],
                           self->pos.x * viewMatrix->m[2][0] + self->pos.y * viewMatrix->m[2][1] + self->pos.z * viewMatrix->m[2][2] + self->pos.w * viewMatrix->m[2][3],
                           self->pos.x * viewMatrix->m[3][0] + self->pos.y * viewMatrix->m[3][1] + self->pos.z * viewMatrix->m[3][2] + self->pos.w * viewMatrix->m[3][3]);
@@ -734,10 +634,6 @@ struct sV2_C830 {
     sV2_C830() {}
     sV2_C830(const float& ax, const float& ay) : x(ax), y(ay) {}
 };
-struct sV3_C830 {
-    float x, y, z;
-    sV3_C830(const float& ax, const float& ay, const float& az) : x(ax), y(ay), z(az) {}
-};
 struct sVec4_C830 {
     float x, y, z, w;
     sVec4_C830() {}
@@ -760,7 +656,7 @@ public:
     virtual unsigned int GetScreenWidth();
     virtual unsigned int GetScreenHeight();
     virtual void v11(); virtual void v12(); virtual void v13();
-    virtual void SetScreenClearColour(const sV3_C830&);
+    virtual void SetScreenClearColour(const t3Vector&);
     virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18();
     virtual void DrawFrame();
     virtual void PushViewport();
@@ -925,7 +821,7 @@ extern "C" void cGame_renderVideo(cGame* self)
         ((sFont_C830*)self->DebugFont)->color = sVec4_C830(1.0f, 0.8f, 0.8f, 0.0f);
     }
 #if RETAIL_VTABLES
-    ((cGfx_C830*)GrMan)->SetScreenClearColour(sV3_C830(0.0f, 0.0f, 0.0f));
+    ((cGfx_C830*)GrMan)->SetScreenClearColour(t3Vector(0.0f, 0.0f, 0.0f));
 #else
     const tRGB black = { 0.0f, 0.0f, 0.0f };
     GrMan->SetScreenClearColour(black);

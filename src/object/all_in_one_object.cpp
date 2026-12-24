@@ -79,15 +79,10 @@ extern "C" void* func_0035FDD0(void* self, ...)
 //100%
 INCLUDE_ASM("object/all_in_one_object", __sti__all_in_one_object_cpp);
 #ifdef SKIP_ASM
-struct sV3_FE10 {
-    float x, y, z;
-    sV3_FE10(float ax, float ay, float az) : x(ax), y(ay), z(az) {}
-};
-
 struct sV4_FE10 {
     float x, y, z, w;
     sV4_FE10(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-    sV4_FE10(float ax, const sV3_FE10& v) : x(ax), y(v.x), z(v.y), w(v.z) {}
+    sV4_FE10(float ax, const t3Vector& v) : x(ax), y(v.x), z(v.y), w(v.z) {}
     // Placement form without throw(): g++ then adds no null check (the original was a global's ctor call).
     void* operator new(unsigned int, void* p) { return p; }
 };
@@ -137,7 +132,7 @@ extern "C" void __sti__all_in_one_object_cpp(int initialize, int priority)
                                       1.0f, -2.5f, 2.0f, -0.5f,
                                       -0.5f, 0.0f, 0.5f, 0.0f,
                                       0.0f, 1.0f, 0.0f, 0.0f);
-        new (&D_004FFB00_v) sV4_FE10(1.0f, sV3_FE10(0.23f, 0.28f, 0.5f));
+        new (&D_004FFB00_v) sV4_FE10(1.0f, t3Vector(0.23f, 0.28f, 0.5f));
         new (&D_004FFB10_v) tARGB(cfm_sav_Render_Sky_kSkyColor_object);
         cBucketMan_cBucketMan(&gBucketMan);
     }

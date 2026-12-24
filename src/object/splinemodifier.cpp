@@ -101,15 +101,15 @@ INCLUDE_ASM("object/splinemodifier", cSplineModifier_cSplineModifier);
  */
 cSplineModifier::cSplineModifier(cBxReplayFrame* stream)
 {
-    cSpline* follower = &(*(&Spline));
+    cSpline* follower = &Spline;
     Spline.SplineId = 0xFFFFFFFF;
     Spline.Seg = 0;
     Spline.SegIndex = 0;
     Spline.Length = 0;
     stream->read((char*)&BoundBox, 80);
     follower->readFromReplayFrame(stream);
-    *(&Dir) = t4vect_Zero;
-    *(&DDir) = t4vect_Zero;
+    Dir = t4vect_Zero;
+    DDir = t4vect_Zero;
     RootTransformDirty = true;
     X2 = 0.0f;
     Y2 = 0.0f;
@@ -217,26 +217,6 @@ INCLUDE_ASM("object/splinemodifier", cSplineModifier_updateRootTransform);
 extern t3Vector t4vect_ZAxis_view __asm__("t4vect_ZAxis");
 
 
-static inline float Atan2_9830(float y, float x)
-{
-    if (x == 0.0f) {
-        if (y == 0.0f)
-            return y;
-        if (y >= 0.0f)
-            return 1.5707964f;
-        return -1.5707964f;
-    }
-    float a = func_0031C228(y / x);
-    if (x < 0.0f) {
-        if (y > 0.0f)
-            a += 3.1415927f;
-        else
-            a -= 3.1415927f;
-    }
-    return a;
-}
-
-
 /**
  * Rebuilds the spline modifier's transform from the spline's position and direction at its current distance.
  *
@@ -255,11 +235,11 @@ void cSplineModifier::updateRootTransform()
     Y2 = Dir.y * Dir.y;
     t4Vector n = Vec4Normalize(Dir);
     if ((unsigned)(OrientType - kSplineOrient_Heading) < 2) {
-        rz = ry - Atan2_9830(n.y, n.x);
+        rz = ry - ATan2F(n.y, n.x);
     }
     if (OrientType == kSplineOrient_Pitch || OrientType == kSplineOrient_HeadingPitch) {
         float len = SqrtF(X2 + Y2);
-        ry += Atan2_9830(Dir.z, len);
+        ry += ATan2F(Dir.z, len);
     }
     t3Vector rot;
     rot.x = rx;
@@ -274,9 +254,9 @@ void cSplineModifier::updateRootTransform()
     t4Matrix product;
     t4Matrix* rootMat = (&Transform);
     float sc[4][2];
-    fSinCos(&sc[0][0], &sc[0][1], rot.x);
-    fSinCos(&sc[1][0], &sc[1][1], rot.y);
-    fSinCos(&sc[2][0], &sc[2][1], rot.z);
+    fSinCos(rot.x, sc[0][0], sc[0][1]);
+    fSinCos(rot.y, sc[1][0], sc[1][1]);
+    fSinCos(rot.z, sc[2][0], sc[2][1]);
     float sx = sc[0][0];
     float sy = sc[1][0];
     float cx = sc[0][1];
@@ -305,7 +285,7 @@ void cSplineModifier::updateRootTransform()
     cSplineModifierState* state = (cSplineModifierState*)&BoundBox; // the cSplineModifierState part (+0x10)
     if (HeadTweak != 0.0f) {
         const t3Vector* axis = &t4vect_ZAxis_view;
-        fSinCos(&sc[3][0], &sc[3][1], state->HeadTweak);
+        fSinCos(state->HeadTweak, sc[3][0], sc[3][1]);
         float k = 1.0f - sc[3][1];
         float kx = k * axis->x;
         float ky = k * axis->y;
@@ -373,16 +353,16 @@ void cSplineModifier::updateIntersectInfo(tIntersectInfo& body)
         rateZ *= ddirY / dirX - Dir.y * ddirX / selfX2;
         rateY = (1.0f / SqrtF(sum)) * (DDir.z - Dir.z * (ddirX + ddirY) / sum);
     }
-    t4Vector vel = Vec4Scale(Vec4Normalize(Dir), state->Velocity);
+    t4Vector vel = Vec4Normalize(Dir) * state->Velocity;
     t4Vector w;
     w.x = 0.0f;
     w.z = rateZ * Velocity;
     w.y = rateY * Velocity;
     w.w = 0.0f;
-    w = Mat4MulVec(&(*(&Transform)), w);
-    t4Vector relPos = Vec4Sub(body.Ipos, Pos);
-    Vec4AddInPlace(body.Ivel, Vec4Add(vel, Vec3Cross(relPos, w)));
-    Vec4AddInPlace(body.Iangvel, w);
+    w = (Transform) * w;
+    t4Vector relPos = body.Ipos - Pos;
+    body.Ivel += vel + Vec3Cross(relPos, w);
+    body.Iangvel += w;
 }
 #endif
 
@@ -515,7 +495,7 @@ cInstanceMan* cObjectInterface_getInstanceMan();
  */
 cMultiSplineModifier::cMultiSplineModifier(cBxReplayFrame* stream)
 {
-    cSpline* follower = &(*(&Spline));
+    cSpline* follower = &Spline;
     Spline.SplineId = 0xFFFFFFFF;
     Spline.Seg = 0;
     Spline.SegIndex = 0;
@@ -919,8 +899,8 @@ void cMultiSplineModifier::updateOverlapSystem()
         ext.y = halfSize;
         ext.z = halfSize;
         ext.w = 0.0f;
-        (*(&Nodes[i].BoundBox.MinPoint)) = Vec4Sub(instPos_A918(this, i), ext);
-        (*(&Nodes[i].BoundBox.MaxPoint)) = Vec4Add(instPos_A918(this, i), ext);
+        (*(&Nodes[i].BoundBox.MinPoint)) = instPos_A918(this, i) - ext;
+        (*(&Nodes[i].BoundBox.MaxPoint)) = instPos_A918(this, i) + ext;
         void* id = ((char*)NodeInst[i]);
         nash_Nash_movenode(cObjectInterface_getNash(), 0, id, &Nodes[i].BoundBox, &old);
         setMin_A918((tInstanceRecord*)NodeInst[i], (*(&Nodes[i].BoundBox.MinPoint)));
@@ -1042,7 +1022,7 @@ void cMultiSplineModifier::postUpdate()
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_updateNodes);
 #ifdef SKIP_ASM
 struct sSmMat_AC20 {
-    t4Vector r[4];
+    t4vect r[4];
     sSmMat_AC20() {}
     void setAxisRot(const t4Vector& axis, float angle);
     void setCols(const float& a00, const float& a10, const float& a20, const float& a30,
@@ -1159,7 +1139,7 @@ inline void sSmMat_AC20::setCols(const float& a00, const float& a10, const float
 inline void sSmMat_AC20::setAxisRot(const t4Vector& axis, float angle)
 {
     float s, c;
-    fSinCos(&s, &c, angle);
+    fSinCos(angle, s, c);
     float t = 1.0f - c;
     float x = axis.x;
     float y = axis.y;
@@ -1238,10 +1218,10 @@ void* cMultiSplineModifier::updateNodes()
         ang.z = rz;
         sSplineInst_AC20* node = ((sSplineInst_AC20*)self->NodeInst[i]);
         float sx, cx, sy, cy, sz, cz;
-        fSinCos(&sx, &cx, ang.x);
+        fSinCos(ang.x, sx, cx);
         sSmMat_AC20* nodeMat = &node->mat;
-        fSinCos(&sy, &cy, ang.y);
-        fSinCos(&sz, &cz, ang.z);
+        fSinCos(ang.y, sy, cy);
+        fSinCos(ang.z, sz, cz);
         float sxsy = sx * sy;
         float cxsz = cx * sz;
         node->mat.r[0].x = cy * cz;
@@ -1312,16 +1292,16 @@ void cMultiSplineModifier::updateIntersectInfo(tIntersectInfo& intInfo)
             dpdl *= ddirY / dirX - node->Dir.y * ddirX / x2;
             dhdl = (1.0f / SqrtF(sum)) * (node->DDir.z - node->Dir.z * (ddirX + ddirY) / sum);
         }
-        t4Vector vel = Vec4Scale(Vec4Normalize(node->Dir), state->Velocity);
+        t4Vector vel = Vec4Normalize(node->Dir) * state->Velocity;
         t4Vector angvel;
         angvel.x = 0.0f;
         angvel.z = dpdl * Velocity;
         angvel.y = dhdl * Velocity;
         angvel.w = 0.0f;
-        angvel = Mat4MulVec((const t4Matrix*)&NodeInst[nodeNum]->m_fmTransform, angvel);
-        t4Vector r = Vec4Sub(intInfo.Ipos, node->Pos);
-        Vec4AddInPlace(intInfo.Ivel, Vec4Add(vel, Vec3Cross(r, angvel)));
-        Vec4AddInPlace(intInfo.Iangvel, angvel);
+        angvel = (*(const t4Matrix*)&NodeInst[nodeNum]->m_fmTransform) * angvel;
+        t4Vector r = intInfo.Ipos - node->Pos;
+        intInfo.Ivel += vel + Vec3Cross(r, angvel);
+        intInfo.Iangvel += angvel;
     }
 }
 #endif

@@ -37,23 +37,6 @@ struct cRider;
 //100%
 INCLUDE_ASM("ai/control/naturalaircontrol", cNaturalAirControl_gainFocus);
 #ifdef SKIP_ASM
-static inline float aiAtan2_12F620(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707964f;
-        return -1.5707964f;
-    }
-    float r = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f) r += 3.1415927f;
-        else r -= 3.1415927f;
-    }
-    return r;
-}
-
 /**
  * Enters the natural (passive) air control: remembers the stick input held at take-off and clears the prewind
  * targets.
@@ -69,7 +52,7 @@ void cNaturalAirControl::gainFocus()
     float curMag = AbsF(rider->mSlewed[0].cur);
     if (curMag < curCrouch) curMag = curCrouch;
     LimitMag = curMag;
-    float ang = aiAtan2_12F620(rider->mSlewed[4].cur, rider->mSlewed[0].cur);
+    float ang = ATan2F(rider->mSlewed[4].cur, rider->mSlewed[0].cur);
     LimitAng = ang;
     IsPunchHeld = 1;
     IsGrabHeld = 1;
@@ -87,23 +70,6 @@ void cNaturalAirControl::gainFocus()
 INCLUDE_ASM("ai/control/naturalaircontrol", cNaturalAirControl_update);
 #ifdef SKIP_ASM
 extern "C" int cRider_checkHandplantCollisions(void* rider, int on);
-
-static inline float aiAtan2_12F730(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707964f;
-        return -1.5707964f;
-    }
-    float r = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f) r += 3.1415927f;
-        else r -= 3.1415927f;
-    }
-    return r;
-}
 
 static inline float aiWrap_12F730(float x)
 {
@@ -164,7 +130,7 @@ void cNaturalAirControl::update(const tNaturalAirCmd& in)
     float lim = y;
     if (y <= ax)
         lim = ax;
-    float ang = aiAtan2_12F730(y, x);
+    float ang = ATan2F(y, x);
     if (LimitMag < 0.0f || lim <= MaxOf(LimitMag - 0.5f, 0.0f) ||
         __builtin_fabsf(aiWrap_12F730(ang - LimitAng)) > deg2rad(90.0f))
     {

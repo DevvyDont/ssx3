@@ -143,7 +143,7 @@ struct cAudioOverlapList {
                                     //       TriggerGridAudioNode; RemoveInstanceFromOverlapList zeroes matches
                                     //       (view sTriggerIdSlot120.ids)
     char unk_104[0xC];              // 0x104 alignment gap before the 16-byte-aligned lastposition (as in On Tour)
-    t4Vector lastposition;          // 0x110 [O]; [R] the ctor copies t4vect_Zero (lq/sq); [U] cAudioOverlapList_update
+    t4vect lastposition;            // 0x110 [O]; [R] the ctor copies t4vect_Zero (lq/sq); [U] cAudioOverlapList_update
                                     //       re-queries when its w is 0 or the listener moved more than 10, then stores
                                     //       it
 

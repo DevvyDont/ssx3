@@ -1,90 +1,158 @@
 #ifndef BX_MATH3D_H
 #define BX_MATH3D_H
 
+// EA's vectors, quaternions, matrices and poses. Names, constructors and operators are EA's own; where each comes from:
+// docs/classes/math3d.md.
+//
+//   pos + velocity * dt      += -= *= /=      all four components at a time
+//   Vec4Length(v)  Vec4Dot(a, b)  Vec4Normalize(v)  Vec3Cross(a, b)
+//   matrix * v               the vector through the matrix
+//   quat.xform(v)            the vector turned by the rotation; a * b is rotation a after rotation b
+//   AxisAngle(axis, angle)   the rotation by angle (radians) about a unit axis
+//
+// On the PS2 the arithmetic runs on the vector unit (vu0.h); elsewhere it is plain C.
+
+#include "eefpu.h"
 #include "layout.h"
 
-// EA's vector/matrix types (names from the July 2003 preview build's mangled symbols, e.g.
-// setVelocity__6cRiderRC8t4Vector; header path from its assert strings, ../source/bx/math3d.h).
-// Members are our guess: 4 floats, 16-byte aligned (they are copied with lq/sq and loaded with lqc2).
+struct t4Vector;
+struct t4Matrix;
 
-struct t4Vector {
+// The plain four floats. Arrays and matrix rows are t4vect: it has no constructor to run for each element.
+struct t4vect {
     float x, y, z, w;
+
+    t4Vector operator+(const t4vect& b) const;
+    t4Vector operator-(const t4vect& b) const;
+    t4Vector operator*(float s) const;
+    t4Vector operator/(float s) const;
+    t4Vector operator-() const;
+    t4Vector scale(const t4vect& s) const;      // component by component
+    void operator+=(const t4vect& b);
+    void operator-=(const t4vect& b);
+    void operator*=(float s);
+    void operator/=(float s);
+    const float& operator[](int i) const { return (&x)[i]; }
+    bool operator==(const t4vect& b) const
+    {
+        return (*this)[0] == b[0] && (*this)[1] == b[1] && (*this)[2] == b[2] && (*this)[3] == b[3];
+    }
 } __attribute__((aligned(16)));
 
-// EA's quaternion (On Tour: struct tQuaternion : tquat, 0x10; the preview mangles
-// setOrientation__13cSimpleCameraRC11tQuaternion; On Tour cRider::EulerToQuat(tQuaternion& quat, heading, pitch, roll)).
-// x, y, z, w as in t4Vector (retail cRider_EulerToQuat stores w = cos-product, x / y / z the sine terms; copied with
-// lq/sq, so 16-byte aligned). [Staged by views group A.]
-struct tQuaternion {
-    float x, y, z, w;
-} __attribute__((aligned(16)));
-
-// EA's 3-float vector (type name from the preview's setSize__8cUIThingRC8t3Vector; [O] On Tour's t3Vector : t3vect,
-// 0xC). 12 bytes, 4-byte aligned: retail copies it with ldl/ldr + lw. Member names are our guess (On Tour: x()/y()/z()
-// accessors over an anonymous union). The constructors are EA's too: with them the code of the constructors of classes
-// that hold t3Vector arrays, and of functions that build one as an argument, comes out as retail's.
 struct t3Vector {
     float x, y, z;
 
     t3Vector() {}
-    t3Vector(float ax, float ay, float az) { x = ax; y = ay; z = az; }
-    explicit t3Vector(const t4Vector& v) { x = v.x; y = v.y; z = v.z; }
+    t3Vector(float ix, float iy, float iz) { x = ix; y = iy; z = iz; }
+    explicit t3Vector(const t4vect& v) { x = v.x; y = v.y; z = v.z; }
 };
 
-// Row-major; for an object transform the rows are side, front, up and position.
-struct t4Matrix {
-    t4Vector row[4];
+// w is 1 in a position and 0 in a direction.
+struct t4Vector : t4vect {
+    t4Vector() {}
+    t4Vector(float ix, float iy, float iz, float iw) { x = ix; y = iy; z = iz; w = iw; }
+    t4Vector(const t3Vector& v, const float& iw) { x = v.x; y = v.y; z = v.z; w = iw; }
+    t4Vector(const t4vect& v) : t4vect(v) {}
 };
 
-// EA's 2-float vector (8 bytes, 4-byte aligned). [P] the preview mangles it (setTileUV__7cUIIconG8t2Vector,
-// __8t2Vectorff ...); [O] On Tour struct t2Vector (size 0x8, base t2vect; ctors t2Vector() and
-// t2Vector(float ix, float iy)). Uses: cFont's Offset / UVScale / ShadowOffset / BaseScale / Scale ([O] t2Vector
-// members, render/font.h), the UV argument of cGraphicsMan::RenderIndexedTriList ([O] const t2Vector*).
-// Both constructors are EA's: [R] cFont::cFont / cFont_cFont1 build (0, 0) and (1, 1) temporaries through the 2-float
-// one. Members x, y as in the units' local copies. On Tour's t2Vector derives from t2vect, whose float& x() / y()
-// accessors its 2-float ctor assigns through; X() / Y() stand in for them (the flat struct keeps the field names).
-// operator[] is t2vect's float& operator[](int i) [O]; the code that read cFont's members when they were float arrays
-// still indexes them through it.
 struct t2Vector {
     float x, y;
+
     float& X() { return x; }
     float& Y() { return y; }
-    float X() const { return x; }   // [O] t2vect's float x() const / y() const
+    float X() const { return x; }
     float Y() const { return y; }
     float& operator[](int i) { return (&x)[i]; }
     t2Vector() {}
-    t2Vector(float x_, float y_) { X() = x_; Y() = y_; }
+    t2Vector(float ix, float iy) { X() = ix; Y() = iy; }
 };
 
-// EA's pose type (On Tour: struct tPose {t4Vector P; tQuaternion Q;}, size 0x20; the preview mangles
-// setOrientationOffset__14cRiderAnimBaseRC5tPose; cRiderAnimBase and the cameras use it).
+// A rotation: x, y, z are the axis times the sine of half the angle, w is the cosine.
+struct tQuaternion : t4vect {
+    tQuaternion() {}
+    tQuaternion(float is, float ix, float iy, float iz) { w = is; x = ix; y = iy; z = iz; }
+    tQuaternion(const t4vect& v) : t4vect(v) {}
+
+    tQuaternion operator*(const t4vect& b) const;
+    void operator*=(const t4vect& b);
+    void setAxisAngle(const t4vect& axis, float angle);
+    void rotate(const t4vect& axis, float angle);       // applied first, before this rotation
+    t4Vector xform(const t4vect& v) const;
+    tQuaternion invert() const;
+};
+
+// The rows of an object's transform are its side, front and up directions and its position.
+struct t4Matrix {
+    t4vect row[4];
+
+    const t4Vector& getXAxis() const { return static_cast<const t4Vector&>(row[0]); }
+    const t4Vector& getYAxis() const { return static_cast<const t4Vector&>(row[1]); }
+    const t4Vector& getZAxis() const { return static_cast<const t4Vector&>(row[2]); }
+    const t4Vector& getOffset() const { return static_cast<const t4Vector&>(row[3]); }
+    t4Vector operator*(const t4vect& v) const;
+
+    // Each applies first, before what the matrix did: m.translate(v) moves by v in the space m transforms from.
+    void operator*=(const t4Matrix& b);
+    void rotate(const t4vect& axis, float angle);
+    void translate(const t4vect& offset);
+};
+
+struct t3Matrix {
+    float m[9];
+};
+
+// Where something is and how it is turned.
 struct tPose {
-    t4Vector P;         // 0x000 [O] position
-    t4Vector Q;         // 0x010 [O] rotation quaternion (tQuaternion in On Tour; x, y, z, w as in t4Vector)
+    t4Vector P;
+    tQuaternion Q;
 
     static tPose Identity __asm__("tPose_Identity");
+
+    tPose() {}
+    tPose(const t4Vector& p, const tQuaternion& q) : P(p), Q(q) {}
+
+    tPose invert() const;
+    bool operator==(const tPose& b) const { return Q == b.Q && P == b.P; }
+    void translate(const t4vect& offset);               // by an offset given in the pose's own space
+    void rotate(const t4vect& axis, float angle);       // about an axis given in the pose's own space
+    tPose operator*(const tPose& b) const;      // b, given relative to this pose, in the space of this pose
 };
 
-CHECK_OFFSET(tQuaternion, x, 0x0);
-CHECK_OFFSET(tQuaternion, y, 0x4);
-CHECK_OFFSET(tQuaternion, z, 0x8);
-CHECK_OFFSET(tQuaternion, w, 0xC);
-CHECK_SIZE(tQuaternion, 0x10);
-
-CHECK_OFFSET(t2Vector, x, 0x0);
-CHECK_OFFSET(t2Vector, y, 0x4);
 CHECK_SIZE(t2Vector, 0x8);
-
-// EA's 3x3 matrix (On Tour: struct t3Matrix : t3mat, size 0x24; t3mat holds the nine floats in an anonymous union whose
-// members the dump does not list). [O] cTextureElement::renderRot(tRect pos, t3Matrix mat, tARGB clr, unsigned int
-// flags) and c2DRender::drawRect(tBxVertex*, const tRect&, const t3Matrix&); [R] retail cTextureElement_renderRot takes
-// the nine floats by value and hands their address to c2DRender_drawRect1 / drawRotRect1 (ui/uivector's view
-// sMat3_2A00).
-// 4-byte aligned (no quadword copies seen). The member name is ours, like t3Vector's / t4Vector's.
-struct t3Matrix {
-    float m[9];                     // 0x00 [O] t3mat (anonymous union)
-};
-
+CHECK_SIZE(t3Vector, 0xC);
+CHECK_SIZE(t4Vector, 0x10);
+CHECK_SIZE(tQuaternion, 0x10);
 CHECK_SIZE(t3Matrix, 0x24);
+CHECK_SIZE(t4Matrix, 0x40);
+CHECK_OFFSET(tPose, Q, 0x10);
+CHECK_SIZE(tPose, 0x20);
+
+extern t4Vector t4vect_Zero;
+extern t4Vector t4vect_Origin;      // (0, 0, 0, 1)
+extern t4Vector t4vect_XAxis;
+extern t4Vector t4vect_YAxis;
+extern t4Vector t4vect_ZAxis;
+extern tQuaternion tquat_Identity;
+
+// The sine and cosine of an angle in radians. The definition (bx/math3d.cpp) takes the two results first, as sinCos;
+// EA's order, the angle first, is the same call in the PS2's registers.
+extern "C" void sinCos(float* sinOut, float* cosOut, float angle) __asm__("fSinCos");
+#ifdef HOST
+inline void fSinCos(float angle, float& sinOut, float& cosOut) { sinCos(&sinOut, &cosOut, angle); }
+#else
+extern "C" void fSinCos(float angle, float& sinOut, float& cosOut);
+#endif /* HOST */
+// The same through an inline function: the rotation matrices need this form for retail's code.
+inline void SinCos(float angle, float& sinOut, float& cosOut) { sinCos(&sinOut, &cosOut, angle); }
+
+/** The rotation by @p angle radians about the unit vector @p axis. */
+static inline tQuaternion AxisAngle(const t4vect& axis, float angle)
+{
+    float s, c;
+    fSinCos(angle * 0.5f, s, c);
+    return tQuaternion(c, s * axis.x, s * axis.y, s * axis.z);
+}
+
+#include "vu0.h"        // the bodies of the arithmetic
 
 #endif /* BX_MATH3D_H */

@@ -157,13 +157,6 @@ INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_getRealTimeLights);
 #ifdef SKIP_ASM
 extern char cIrradianceDataBase_TheDataBase[];
 
-// A t4Vector with EA's constructors (ours has none): returned by value (hidden result pointer) and built from
-// four floats. Ctor only.
-struct t4VectorXYZW : t4Vector {
-    t4VectorXYZW() {}
-    t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
 // tBoundBox built from its two corners (ctor only).
 struct tBoundBoxCtor : tBoundBox {
     tBoundBoxCtor(const t4Vector& a, const t4Vector& b)
@@ -179,62 +172,16 @@ extern "C" void cWorldLightMan_IntersectLights1(cWorldLightMan* self, void* a1, 
 extern "C" void cInstanceNode_buildMeshMat(void* obj, int a1, t4Matrix* out);
 extern "C" cIrradiance* cRenderStateMan_getCustomIrradiance(void);
 
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4VectorXYZW Sub_5400(const t4Vector& a, const t4Vector& b)
+// The translation row of a matrix. Same-layout cast: t4Vector only adds constructors to t4Vector.
+static inline t4Vector Trans_5400(const t4Matrix& m)
 {
-#if EE_INLINE_ASM
-    t4VectorXYZW r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    t4VectorXYZW r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4VectorXYZW Add_5400(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorXYZW r;
-    __asm__ __volatile__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    t4VectorXYZW r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// The translation row of a matrix. Same-layout cast: t4VectorXYZW only adds constructors to t4Vector.
-static inline t4VectorXYZW Trans_5400(const t4Matrix& m)
-{
-    return *(const t4VectorXYZW*)&m.row[3];
+    return *(const t4Vector*)&m.row[3];
 }
 
 // The translation row of the instance's world transform (a float[4][4]; same-layout cast to the vector).
-static inline t4VectorXYZW ObjPos_5400(tInstanceRecord* obj)
+static inline t4Vector ObjPos_5400(tInstanceRecord* obj)
 {
-    return *(t4VectorXYZW*)&obj->m_fmTransform.m[3][0];
+    return *(t4Vector*)&obj->m_fmTransform.m[3][0];
 }
 
 // A painted irradiance name is resolved on first use: m_nameId[0] becomes the irradiance id and m_nameId[1] the tag
@@ -310,7 +257,7 @@ cIrradiance* cWorldLightMan::getRealTimeLights(tInstanceRecord* obj, int force)
     node->iTick = prio;
     int reload = 0;
     int moved = 0;
-    t4VectorXYZW pos;
+    t4Vector pos;
     if (!found) {
         reload = 1;
         moved = 1;
@@ -329,7 +276,7 @@ cIrradiance* cWorldLightMan::getRealTimeLights(tInstanceRecord* obj, int force)
         } else {
             pos = ObjPos_5400(obj);
         }
-        float moveDist = Vec4Length(Sub_5400(pos, node->pos));
+        float moveDist = Vec4Length(pos - node->pos);
         if (10.0f < moveDist) moved = 1;
         if (500.0f < moveDist) reload = 1;
     }
@@ -354,8 +301,8 @@ cIrradiance* cWorldLightMan::getRealTimeLights(tInstanceRecord* obj, int force)
         }
         if (rebuild) {
             float extent = 1000.0f;
-            node->pOverlapNode->box = tBoundBoxCtor(Sub_5400(node->pos, t4VectorXYZW(extent, extent, extent, 0.0f)),
-                                                    Add_5400(node->pos, t4VectorXYZW(extent, extent, extent, 0.0f)));
+            node->pOverlapNode->box = tBoundBoxCtor(node->pos - t4Vector(extent, extent, extent, 0.0f),
+                                                    node->pos + t4Vector(extent, extent, extent, 0.0f));
             node->pOverlapNode->pOverlapList->gettyped(&node->pOverlapNode->box);
         }
         if (reload) {

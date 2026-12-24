@@ -144,7 +144,7 @@ INCLUDE_ASM("sound/ssxSFX", cSSXAudio_GetGruntVol);
 int cSSXAudio::GetGruntVol(cRider* src)
 {
     t4Vector* velocity = (t4Vector*)src->getVelocity();
-    int level = (int)AudioTable::evaluateByIndex(3, Vec4LengthGpr(*velocity));
+    int level = (int)AudioTable::evaluateByIndex(3, Vec4Length(*velocity));
     if (level > 127) {
         level = 127;
     }
@@ -2381,7 +2381,7 @@ void cSSXAudio::CollisionSound(cRider* rider, tInstanceRecord* evt, int idx)
     if (CameraInRange(*rider->getPosition(), 100.0f) < 0) return;
     if (cSSXAudio_PlayHistoryExists_p(this, evt, idx) != 0) return;
     t4Vector* hitVel = (t4Vector*)rider->getVelocity();
-    int volume = (int)AudioTable::evaluateByIndex(0, Vec4LengthGpr(*hitVel));
+    int volume = (int)AudioTable::evaluateByIndex(0, Vec4Length(*hitVel));
     if (volume > 127) volume = 127;
     if (volume < 0) volume = 0;
     int* tbl = *(int**)((char*)evt->m_pInstanceAudio + 0x10);
@@ -3117,12 +3117,12 @@ void cSSXAudio::AttachSound(tInstanceRecord* obj, int type, int id)
     AttachedSounds[i].inst = obj;
     if (id == tAttachSoundStruct::kModelMesh) {
         t4Vector pos;
-        pos = obj->m_pActiveNode->getRootTransform()->row[3];
+        pos = obj->m_pActiveNode->getRootTransform()->getOffset();
         AttachedSounds[i].pos = pos;
     } else {
         if (obj->m_pActiveNode->hasAnimMats()) {
             t4Vector pos;
-            pos = obj->m_pActiveNode->getAnimMat(id)->row[3];
+            pos = obj->m_pActiveNode->getAnimMat(id)->getOffset();
             AttachedSounds[i].pos = pos;
         } else {
             t4Vector pos;
@@ -3203,11 +3203,6 @@ void cSSXAudio::InitAttachedSounds()
 //100%
 INCLUDE_ASM("sound/ssxSFX", cSSXAudio_UpdateAttachedSounds);
 #ifdef SKIP_ASM
-struct sSsVec4FA0 {
-    float x, y, z, w;
-    sSsVec4FA0() {}
-} __attribute__((aligned(16)));
-
 /**
  * Moves each attached sound to its instance's current position, freeing it once the instance has no model.
  */
@@ -3220,18 +3215,18 @@ void cSSXAudio::UpdateAttachedSounds()
             AttachedSounds[i].used = 0;
         } else if (AttachedSounds[i].mesh == tAttachSoundStruct::kModelMesh) {
             const t4Matrix* transform = AttachedSounds[i].inst->m_pActiveNode->getRootTransform();
-            sSsVec4FA0 pos;
-            pos = *(sSsVec4FA0*)&transform->row[3];
-            *(sSsVec4FA0*)&AttachedSounds[i].pos = pos;
+            t4Vector pos;
+            pos = *(t4Vector*)&transform->row[3];
+            *(t4Vector*)&AttachedSounds[i].pos = pos;
         } else if (AttachedSounds[i].inst->m_pActiveNode->hasAnimMats()) {
             const t4Matrix* transform = AttachedSounds[i].inst->m_pActiveNode->getAnimMat(AttachedSounds[i].mesh);
-            sSsVec4FA0 pos;
-            pos = *(sSsVec4FA0*)&transform->row[3];
-            *(sSsVec4FA0*)&AttachedSounds[i].pos = pos;
+            t4Vector pos;
+            pos = *(t4Vector*)&transform->row[3];
+            *(t4Vector*)&AttachedSounds[i].pos = pos;
         } else {
-            sSsVec4FA0 pos;
-            pos = *(sSsVec4FA0*)AttachedSounds[i].inst->m_fmTransform.m[3];
-            *(sSsVec4FA0*)&AttachedSounds[i].pos = pos;
+            t4Vector pos;
+            pos = *(t4Vector*)AttachedSounds[i].inst->m_fmTransform.m[3];
+            *(t4Vector*)&AttachedSounds[i].pos = pos;
         }
     }
 }
@@ -3393,7 +3388,7 @@ void cSSXAudio::RiderCollision(cRider* rider, cRider* opponent)
         if (!okB) return;
     }
     if (PlayHistoryExists(7, 0) != 0) return;
-    t4Vector sum = Vec4Add(*rider->getVelocity(), *opponent->getVelocity());
+    t4Vector sum = *rider->getVelocity() + *opponent->getVelocity();
     int volume = (int)AudioTable::evaluateByIndex(1, (float)(int)Vec4Length(sum));
     int handle = snd8488Add(this, rider, 0, 54, volume);
     PlayHistoryAdd((void*)7, handle,
@@ -5689,14 +5684,14 @@ void cSSXAudio::HandleAvalanche(cBankMonitorInstance* voice, float)
     if (mpAvalancheRiderIndex < ((cAI*)cAudioInterface_getAI())->NumberOfRidersAllocated) {
         tAvalanchePositionalData positional;
         float riderPos[3];
-        tAvalanchePositionalData* dst = &(*(&mAvalancheData));
+        tAvalanchePositionalData* dst = &mAvalancheData;
         cRider* rider = ((cAI*)cAudioInterface_getAI())->Riders[mpAvalancheRiderIndex];
         float* pos = (float*)rider->getPosition();
         riderPos[0] = pos[0];
         riderPos[1] = pos[1];
         riderPos[2] = pos[2];
         cAvalanche_getAvalancheDataByPosition(&positional, riderPos);
-        (*(&mAvalancheData)) = positional;
+        mAvalancheData = positional;
         voice->mBaseVol = GetAvalancheVolume(dst);
     }
 }

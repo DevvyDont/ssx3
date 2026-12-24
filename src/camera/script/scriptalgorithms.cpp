@@ -20,19 +20,6 @@
 #include "bx/ps2main.h"
 #include "scripter/scriptdbobject.h"
 
-// t4Vector with the constructors the original's vector class has: an empty one and one from four floats (the script
-// algorithms build their positions and look-at points with it).
-struct t4VectorCtor : public t4Vector {
-    t4VectorCtor() {}
-    t4VectorCtor(float ax, float ay, float az, float aw)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-        w = aw;
-    }
-};
-
 #ifdef SKIP_ASM
 extern "C" cScriptAlgorithm* cScriptManualAlgorithm_cScriptManualAlgorithm(cScriptManualAlgorithm* self);
 extern "C" cScriptAlgorithm* cScriptPointAlgorithm_cScriptPointAlgorithm(cScriptPointAlgorithm* self);
@@ -142,84 +129,6 @@ void cScriptManualAlgorithm::snapCurrent()
 //100%
 INCLUDE_ASM("camera/script/scriptalgorithms", cScriptManualAlgorithm_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm; needs a C fallback off-PS2.
-
-static inline t4VectorCtor mtxMulVec_169570(char* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2         $vf8, %1\n"
-        "lqc2         $vf4, 0x0(%2)\n"
-        "lqc2         $vf5, 0x10(%2)\n"
-        "lqc2         $vf6, 0x20(%2)\n"
-        "lqc2         $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        ".set pop\n"
-        : "=m"(r)
-        : "m"(v), "r"(m)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = ((t4Matrix*)m)->row[0].x * v.x + ((t4Matrix*)m)->row[1].x * v.y + ((t4Matrix*)m)->row[2].x * v.z
-        + ((t4Matrix*)m)->row[3].x * v.w;
-    r.y = ((t4Matrix*)m)->row[0].y * v.x + ((t4Matrix*)m)->row[1].y * v.y + ((t4Matrix*)m)->row[2].y * v.z
-        + ((t4Matrix*)m)->row[3].y * v.w;
-    r.z = ((t4Matrix*)m)->row[0].z * v.x + ((t4Matrix*)m)->row[1].z * v.y + ((t4Matrix*)m)->row[2].z * v.z
-        + ((t4Matrix*)m)->row[3].z * v.w;
-    r.w = ((t4Matrix*)m)->row[0].w * v.x + ((t4Matrix*)m)->row[1].w * v.y + ((t4Matrix*)m)->row[2].w * v.z
-        + ((t4Matrix*)m)->row[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorCtor Sub_169570(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline float Atan2_169570(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707964f;
-        return -1.5707964f;
-    }
-    float r = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f) r += 3.1415927f;
-        else r -= 3.1415927f;
-    }
-    return r;
-}
-
 
 static inline float Length_169570(const t2Vector& v)
 {
@@ -252,15 +161,15 @@ void cScriptManualAlgorithm::update()
     self->Far = header[1];
     GetSSXCameraManualFrame(cam, (float*)(&self->FrameInfo));
     self->View = deg2rad(self->FrameInfo.fov);
-    self->Position = t4VectorCtor(self->FrameInfo.posX, self->FrameInfo.posY, self->FrameInfo.posZ, 1.0f);
-    self->Position = mtxMulVec_169570(baseTransform, self->Position);
+    self->Position = t4Vector(self->FrameInfo.posX, self->FrameInfo.posY, self->FrameInfo.posZ, 1.0f);
+    self->Position = *(const t4Matrix*)baseTransform * self->Position;
     self->Roll = deg2rad(self->FrameInfo.roll) + ScriptObj->mBaseRotX;
-    self->Target = mtxMulVec_169570(baseTransform, t4VectorCtor(self->FrameInfo.targetX, self->FrameInfo.targetY,
-                                                                 self->FrameInfo.targetZ, 1.0f));
-    t4VectorCtor delta = Sub_169570(self->Target, self->Position);
-    self->Heading = Atan2_169570(delta.y, delta.x);
+    self->Target = *(const t4Matrix*)baseTransform * t4Vector(self->FrameInfo.targetX, self->FrameInfo.targetY,
+            self->FrameInfo.targetZ, 1.0f);
+    t4Vector delta = self->Target - self->Position;
+    self->Heading = ATan2F(delta.y, delta.x);
     float horizontalLen = Length_169570(t2Vector(delta.x, delta.y));
-    self->Pitch = Atan2_169570(delta.z, horizontalLen);
+    self->Pitch = ATan2F(delta.z, horizontalLen);
     Jitterer.updatePositionalJitter(self->FrameInfo.jitterFocus);
     Jitterer.updateRollJitter(self->FrameInfo.jitterRoll);
 }
@@ -271,72 +180,13 @@ INCLUDE_ASM("camera/script/scriptalgorithms", cScriptManualAlgorithm_getPose);
 #ifdef SKIP_ASM
 extern "C" tPose tPose_tPose_9828(t4Matrix* m) __asm__("tPose_tPose");
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
-static inline void vu0MulMtx_9828(t4Matrix* dst, const t4Matrix* a, const t4Matrix* b)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(a), "r"(b)
-        : "memory");
-#else
-    t4Matrix result;
-    for (int i = 0; i < 4; i++) {
-        result.row[i].x = a->row[0].x * b->row[i].x + a->row[1].x * b->row[i].y + a->row[2].x * b->row[i].z
-            + a->row[3].x * b->row[i].w;
-        result.row[i].y = a->row[0].y * b->row[i].x + a->row[1].y * b->row[i].y + a->row[2].y * b->row[i].z
-            + a->row[3].y * b->row[i].w;
-        result.row[i].z = a->row[0].z * b->row[i].x + a->row[1].z * b->row[i].y + a->row[2].z * b->row[i].z
-            + a->row[3].z * b->row[i].w;
-        result.row[i].w = a->row[0].w * b->row[i].x + a->row[1].w * b->row[i].y + a->row[2].w * b->row[i].z
-            + a->row[3].w * b->row[i].w;
-    }
-    *dst = result;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline void SinCos_9828(float* s, float* c, float angle)
-{
-    fSinCos(s, c, angle);
-}
-
 static inline void RotAxis_9828(t4Matrix* m, const t4Vector& axis, float angle)
 {
     t4Matrix r;
     float s;
     float c;
     float one = 1.0f;
-    SinCos_9828(&s, &c, angle);
+    SinCos(angle, s, c);
     float t = one - c;
     float x = axis.x;
     float y = axis.y;
@@ -363,7 +213,7 @@ static inline void RotAxis_9828(t4Matrix* m, const t4Vector& axis, float angle)
     ((float (*)[4])&r.row[0])[1][3] = 0.0f;
     ((float (*)[4])&r.row[0])[2][3] = 0.0f;
     ((float (*)[4])&r.row[0])[3][3] = one;
-    vu0MulMtx_9828(m, m, &r);
+    *m *= r;
 }
 
 /**
@@ -381,8 +231,7 @@ tPose cScriptManualAlgorithm::getPose()
 {
     t4Matrix mat;
     Mat4CopySetReorderVolatile(&mat, &t4mat_Identity);
-    Mat4TranslateLocalSetReorderVolatile(&mat, Vec4Add(*(&Position),
-                                 Jitterer.getPositionalJitter(Heading, Pitch)));
+    mat.translate(Position + Jitterer.getPositionalJitter(Heading, Pitch));
     RotAxis_9828(&mat, t4vect_XAxis, Roll + Jitterer.getRollJitter());
     RotAxis_9828(&mat, t4vect_YAxis, -Pitch);
     RotAxis_9828(&mat, t4vect_ZAxis, Heading);
@@ -440,93 +289,6 @@ void cScriptPointAlgorithm::snapCurrent()
 //100%
 INCLUDE_ASM("camera/script/scriptalgorithms", cScriptPointAlgorithm_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm; needs a C fallback off-PS2.
-
-static inline t4VectorCtor mtxMulVec_169DB0(char* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2         $vf8, %1\n"
-        "lqc2         $vf4, 0x0(%2)\n"
-        "lqc2         $vf5, 0x10(%2)\n"
-        "lqc2         $vf6, 0x20(%2)\n"
-        "lqc2         $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        ".set pop\n"
-        : "=m"(r)
-        : "m"(v), "r"(m)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = ((t4Matrix*)m)->row[0].x * v.x + ((t4Matrix*)m)->row[1].x * v.y + ((t4Matrix*)m)->row[2].x * v.z
-        + ((t4Matrix*)m)->row[3].x * v.w;
-    r.y = ((t4Matrix*)m)->row[0].y * v.x + ((t4Matrix*)m)->row[1].y * v.y + ((t4Matrix*)m)->row[2].y * v.z
-        + ((t4Matrix*)m)->row[3].y * v.w;
-    r.z = ((t4Matrix*)m)->row[0].z * v.x + ((t4Matrix*)m)->row[1].z * v.y + ((t4Matrix*)m)->row[2].z * v.z
-        + ((t4Matrix*)m)->row[3].z * v.w;
-    r.w = ((t4Matrix*)m)->row[0].w * v.x + ((t4Matrix*)m)->row[1].w * v.y + ((t4Matrix*)m)->row[2].w * v.z
-        + ((t4Matrix*)m)->row[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorCtor Scale_169DB0(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorCtor Sub_169DB0(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-
 
 /**
  * Updates the point script camera: orbits a scripted point at a distance, heading and pitch.
@@ -560,13 +322,13 @@ void cScriptPointAlgorithm::update()
     self->Heading = deg2rad(self->FrameInfo.heading) + scriptObj->mBaseRotZ;
     self->Pitch = deg2rad(self->FrameInfo.pitch) + scriptObj->mBaseRotY;
     self->Roll = deg2rad(self->FrameInfo.roll) + scriptObj->mBaseRotX;
-    self->Target = mtxMulVec_169DB0(baseTransform, t4VectorCtor(self->FrameInfo.targetX, self->FrameInfo.targetY,
-                                                                 self->FrameInfo.targetZ, 1.0f));
+    self->Target = *(const t4Matrix*)baseTransform * t4Vector(self->FrameInfo.targetX, self->FrameInfo.targetY,
+            self->FrameInfo.targetZ, 1.0f);
     float sinHead, cosHead, sinPitch, cosPitch;
-    fSinCos(&sinHead, &cosHead, self->Heading);
-    fSinCos(&sinPitch, &cosPitch, self->Pitch);
-    t4VectorCtor look(cosPitch * cosHead, cosPitch * sinHead, sinPitch, 0.0f);
-    self->Position = Sub_169DB0(self->Target, Scale_169DB0(look, self->FrameInfo.targetDistance));
+    fSinCos(self->Heading, sinHead, cosHead);
+    fSinCos(self->Pitch, sinPitch, cosPitch);
+    t4Vector look(cosPitch * cosHead, cosPitch * sinHead, sinPitch, 0.0f);
+    self->Position = self->Target - look * self->FrameInfo.targetDistance;
     Jitterer.updatePositionalJitter(self->FrameInfo.jitterFocus);
     Jitterer.updateRollJitter(self->FrameInfo.jitterRoll);
 }
@@ -577,72 +339,13 @@ INCLUDE_ASM("camera/script/scriptalgorithms", cScriptPointAlgorithm_getPose);
 #ifdef SKIP_ASM
 extern "C" tPose tPose_tPose_9F88(t4Matrix* m) __asm__("tPose_tPose");
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
-static inline void vu0MulMtx_9F88(t4Matrix* dst, const t4Matrix* a, const t4Matrix* b)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(a), "r"(b)
-        : "memory");
-#else
-    t4Matrix result;
-    for (int i = 0; i < 4; i++) {
-        result.row[i].x = a->row[0].x * b->row[i].x + a->row[1].x * b->row[i].y + a->row[2].x * b->row[i].z
-            + a->row[3].x * b->row[i].w;
-        result.row[i].y = a->row[0].y * b->row[i].x + a->row[1].y * b->row[i].y + a->row[2].y * b->row[i].z
-            + a->row[3].y * b->row[i].w;
-        result.row[i].z = a->row[0].z * b->row[i].x + a->row[1].z * b->row[i].y + a->row[2].z * b->row[i].z
-            + a->row[3].z * b->row[i].w;
-        result.row[i].w = a->row[0].w * b->row[i].x + a->row[1].w * b->row[i].y + a->row[2].w * b->row[i].z
-            + a->row[3].w * b->row[i].w;
-    }
-    *dst = result;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline void SinCos_9F88(float* s, float* c, float angle)
-{
-    fSinCos(s, c, angle);
-}
-
 static inline void RotAxis_9F88(t4Matrix* m, const t4Vector& axis, float angle)
 {
     t4Matrix r;
     float s;
     float c;
     float one = 1.0f;
-    SinCos_9F88(&s, &c, angle);
+    SinCos(angle, s, c);
     float t = one - c;
     float x = axis.x;
     float y = axis.y;
@@ -669,7 +372,7 @@ static inline void RotAxis_9F88(t4Matrix* m, const t4Vector& axis, float angle)
     ((float (*)[4])&r.row[0])[1][3] = 0.0f;
     ((float (*)[4])&r.row[0])[2][3] = 0.0f;
     ((float (*)[4])&r.row[0])[3][3] = one;
-    vu0MulMtx_9F88(m, m, &r);
+    *m *= r;
 }
 
 /**
@@ -687,8 +390,7 @@ tPose cScriptPointAlgorithm::getPose()
 {
     t4Matrix mat;
     Mat4CopySetReorderVolatile(&mat, &t4mat_Identity);
-    Mat4TranslateLocalSetReorderVolatile(&mat, Vec4Add(*(&Position),
-                                 Jitterer.getPositionalJitter(Heading, Pitch)));
+    mat.translate(Position + Jitterer.getPositionalJitter(Heading, Pitch));
     RotAxis_9F88(&mat, t4vect_XAxis, Roll + Jitterer.getRollJitter());
     RotAxis_9F88(&mat, t4vect_YAxis, -Pitch);
     RotAxis_9F88(&mat, t4vect_ZAxis, Heading);
@@ -746,141 +448,10 @@ void cScriptTargetAlgorithm::snapCurrent()
 //100%
 INCLUDE_ASM("camera/script/scriptalgorithms", cScriptTargetAlgorithm_update);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm; needs a C fallback off-PS2.
 
-struct sVec4_16A510 {
-    float x, y, z, w;
-    sVec4_16A510() {}
-    sVec4_16A510(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
-
-static inline sVec4_16A510 mtxMulVec_16A510(char* m, const sVec4_16A510& v)
+static inline t4Vector vec_16A510(char* p)
 {
-#if EE_INLINE_ASM
-    sVec4_16A510 r;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2         $vf8, %1\n"
-        "lqc2         $vf4, 0x0(%2)\n"
-        "lqc2         $vf5, 0x10(%2)\n"
-        "lqc2         $vf6, 0x20(%2)\n"
-        "lqc2         $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        ".set pop\n"
-        : "=m"(r)
-        : "m"(v), "r"(m)
-        : "memory");
-    return r;
-#else
-    sVec4_16A510 r;
-    r.x = ((t4Matrix*)m)->row[0].x * v.x + ((t4Matrix*)m)->row[1].x * v.y + ((t4Matrix*)m)->row[2].x * v.z
-        + ((t4Matrix*)m)->row[3].x * v.w;
-    r.y = ((t4Matrix*)m)->row[0].y * v.x + ((t4Matrix*)m)->row[1].y * v.y + ((t4Matrix*)m)->row[2].y * v.z
-        + ((t4Matrix*)m)->row[3].y * v.w;
-    r.z = ((t4Matrix*)m)->row[0].z * v.x + ((t4Matrix*)m)->row[1].z * v.y + ((t4Matrix*)m)->row[2].z * v.z
-        + ((t4Matrix*)m)->row[3].z * v.w;
-    r.w = ((t4Matrix*)m)->row[0].w * v.x + ((t4Matrix*)m)->row[1].w * v.y + ((t4Matrix*)m)->row[2].w * v.z
-        + ((t4Matrix*)m)->row[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline sVec4_16A510 Scale_16A510(const sVec4_16A510& v, float s)
-{
-#if EE_INLINE_ASM
-    sVec4_16A510 r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sVec4_16A510 r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline sVec4_16A510 Add_16A510(const sVec4_16A510& a, const sVec4_16A510& b)
-{
-#if EE_INLINE_ASM
-    sVec4_16A510 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec4_16A510 r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline sVec4_16A510 Sub_16A510(const sVec4_16A510& a, const sVec4_16A510& b)
-{
-#if EE_INLINE_ASM
-    sVec4_16A510 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec4_16A510 r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline float Atan2_16A510(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707964f;
-        return -1.5707964f;
-    }
-    float r = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f) r += 3.1415927f;
-        else r -= 3.1415927f;
-    }
-    return r;
-}
-
-static inline sVec4_16A510 vec_16A510(char* p)
-{
-    return *(sVec4_16A510*)p;
+    return *(t4Vector*)p;
 }
 
 /**
@@ -889,9 +460,9 @@ static inline sVec4_16A510 vec_16A510(char* p)
  * @param v  the vector
  * @return a copy of v
  */
-static inline sVec4_16A510 vec_16A510(const t4Vector& v)
+static inline t4Vector vec_16A510(const t4vect& v)
 {
-    return *(const sVec4_16A510*)&v;
+    return v;
 }
 
 struct sVec2_16A510 {
@@ -920,7 +491,7 @@ static inline float Length_16A510(const sVec2_16A510& v)
  * View (+0x0) becomes fov (+0x64) and Roll (+0x40) roll (+0x60) plus mBaseRotX (ScriptObj +0x70). Position (+0x30) is
  * mBaseTransform (ScriptObj +0x30) times (posX, posY, posZ) (+0x4C) with Position's previous w. Target (+0x20) is the
  * rider's position (virtual getPosition) plus its front row (mMatrix.row[1], retail +0x1B0) times targetLeadDistance
- * (+0x58) and its up row (mMatrix.row[2]) times targetLeadHeight (+0x5C), the two scaled by the rider model's
+ * (+0x58) and its up row (mMatrix.getZAxis()) times targetLeadHeight (+0x5C), the two scaled by the rider model's
  * ScaleVect (.y for the distance, .x for the height). Heading (+0x44) and Pitch (+0x48) are the yaw and elevation of
  * Target - Position. Finally the jitterer (+0x70) is updated with jitterFocus (+0x68) and jitterRoll (+0x6C).
  *
@@ -939,22 +510,20 @@ void cScriptTargetAlgorithm::update()
     self->Far = header[1];
     GetSSXCameraSubjectFrame(cam, (float*)(&self->FrameInfo));
     cBeing& being = *rider;
-    sVec4_16A510 rot = vec_16A510(rider->mAnimModel->ScaleVect);
+    t4Vector rot = vec_16A510(rider->mAnimModel->ScaleVect);
     self->View = deg2rad(self->FrameInfo.fov);
     self->Roll = deg2rad(self->FrameInfo.roll) + ScriptObj->mBaseRotX;
-    (*(sVec4_16A510*)&self->Position) = sVec4_16A510(self->FrameInfo.posX, self->FrameInfo.posY, self->FrameInfo.posZ,
-                                                     (*(sVec4_16A510*)&self->Position).w);
-    (*(sVec4_16A510*)&self->Position) = mtxMulVec_16A510(baseTransform, (*(sVec4_16A510*)&self->Position));
-    sVec4_16A510* rp = (sVec4_16A510*)being.getPosition();
+    self->Position = t4Vector(self->FrameInfo.posX, self->FrameInfo.posY, self->FrameInfo.posZ,
+                                                     self->Position.w);
+    self->Position = *(const t4Matrix*)baseTransform * self->Position;
+    t4Vector* rp = (t4Vector*)being.getPosition();
     cRider* subject = rider;
-    (*(sVec4_16A510*)&self->Target) = Add_16A510(Add_16A510(*rp, Scale_16A510(vec_16A510(subject->mMatrix.row[1]),
-                                                              self->FrameInfo.targetLeadDistance * rot.y)),
-                               Scale_16A510(vec_16A510(subject->mMatrix.row[2]),
-                                            self->FrameInfo.targetLeadHeight * rot.x));
-    sVec4_16A510 look = Sub_16A510((*(sVec4_16A510*)&self->Target), (*(sVec4_16A510*)&self->Position));
-    self->Heading = Atan2_16A510(look.y, look.x);
+    self->Target = *rp + vec_16A510(subject->mMatrix.getYAxis()) * (self->FrameInfo.targetLeadDistance * rot.y)
+            + vec_16A510(subject->mMatrix.getZAxis()) * (self->FrameInfo.targetLeadHeight * rot.x);
+    t4Vector look = self->Target - self->Position;
+    self->Heading = ATan2F(look.y, look.x);
     float horizontalLen = Length_16A510(sVec2_16A510(look.x, look.y));
-    self->Pitch = Atan2_16A510(look.z, horizontalLen);
+    self->Pitch = ATan2F(look.z, horizontalLen);
     Jitterer.updatePositionalJitter(self->FrameInfo.jitterFocus);
     Jitterer.updateRollJitter(self->FrameInfo.jitterRoll);
 }
@@ -965,72 +534,13 @@ INCLUDE_ASM("camera/script/scriptalgorithms", cScriptTargetAlgorithm_getPose);
 #ifdef SKIP_ASM
 extern "C" tPose tPose_tPose_A868(t4Matrix* m) __asm__("tPose_tPose");
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
-static inline void vu0MulMtx_A868(t4Matrix* dst, const t4Matrix* a, const t4Matrix* b)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(a), "r"(b)
-        : "memory");
-#else
-    t4Matrix result;
-    for (int i = 0; i < 4; i++) {
-        result.row[i].x = a->row[0].x * b->row[i].x + a->row[1].x * b->row[i].y + a->row[2].x * b->row[i].z
-            + a->row[3].x * b->row[i].w;
-        result.row[i].y = a->row[0].y * b->row[i].x + a->row[1].y * b->row[i].y + a->row[2].y * b->row[i].z
-            + a->row[3].y * b->row[i].w;
-        result.row[i].z = a->row[0].z * b->row[i].x + a->row[1].z * b->row[i].y + a->row[2].z * b->row[i].z
-            + a->row[3].z * b->row[i].w;
-        result.row[i].w = a->row[0].w * b->row[i].x + a->row[1].w * b->row[i].y + a->row[2].w * b->row[i].z
-            + a->row[3].w * b->row[i].w;
-    }
-    *dst = result;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline void SinCos_A868(float* s, float* c, float angle)
-{
-    fSinCos(s, c, angle);
-}
-
 static inline void RotAxis_A868(t4Matrix* m, const t4Vector& axis, float angle)
 {
     t4Matrix r;
     float s;
     float c;
     float one = 1.0f;
-    SinCos_A868(&s, &c, angle);
+    SinCos(angle, s, c);
     float t = one - c;
     float x = axis.x;
     float y = axis.y;
@@ -1057,7 +567,7 @@ static inline void RotAxis_A868(t4Matrix* m, const t4Vector& axis, float angle)
     ((float (*)[4])&r.row[0])[1][3] = 0.0f;
     ((float (*)[4])&r.row[0])[2][3] = 0.0f;
     ((float (*)[4])&r.row[0])[3][3] = one;
-    vu0MulMtx_A868(m, m, &r);
+    *m *= r;
 }
 
 /**
@@ -1075,8 +585,7 @@ tPose cScriptTargetAlgorithm::getPose()
 {
     t4Matrix mat;
     Mat4CopySetReorderVolatile(&mat, &t4mat_Identity);
-    Mat4TranslateLocalSetReorderVolatile(&mat, Vec4Add(*(&Position),
-                                 Jitterer.getPositionalJitter(Heading, Pitch)));
+    mat.translate(Position + Jitterer.getPositionalJitter(Heading, Pitch));
     RotAxis_A868(&mat, t4vect_XAxis, Roll + Jitterer.getRollJitter());
     RotAxis_A868(&mat, t4vect_YAxis, -Pitch);
     RotAxis_A868(&mat, t4vect_ZAxis, Heading);
@@ -1107,130 +616,6 @@ INCLUDE_ASM("camera/script/scriptalgorithms", cScriptRelativeAlgorithm_snap);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm; needs a C fallback off-PS2.
 extern "C" void GetSSXCameraAlgorithmicFrame(void* cam, void* out);
-
-static inline t4VectorCtor mtxMulVec_16AD98(char* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2         $vf8, %1\n"
-        "lqc2         $vf4, 0x0(%2)\n"
-        "lqc2         $vf5, 0x10(%2)\n"
-        "lqc2         $vf6, 0x20(%2)\n"
-        "lqc2         $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        ".set pop\n"
-        : "=m"(r)
-        : "m"(v), "r"(m)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = ((t4Matrix*)m)->row[0].x * v.x + ((t4Matrix*)m)->row[1].x * v.y + ((t4Matrix*)m)->row[2].x * v.z
-        + ((t4Matrix*)m)->row[3].x * v.w;
-    r.y = ((t4Matrix*)m)->row[0].y * v.x + ((t4Matrix*)m)->row[1].y * v.y + ((t4Matrix*)m)->row[2].y * v.z
-        + ((t4Matrix*)m)->row[3].y * v.w;
-    r.z = ((t4Matrix*)m)->row[0].z * v.x + ((t4Matrix*)m)->row[1].z * v.y + ((t4Matrix*)m)->row[2].z * v.z
-        + ((t4Matrix*)m)->row[3].z * v.w;
-    r.w = ((t4Matrix*)m)->row[0].w * v.x + ((t4Matrix*)m)->row[1].w * v.y + ((t4Matrix*)m)->row[2].w * v.z
-        + ((t4Matrix*)m)->row[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorCtor Scale_16AD98(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorCtor Add_16AD98(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorCtor Sub_16AD98(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline float Atan2_16AD98(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707964f;
-        return -1.5707964f;
-    }
-    float r = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f) r += 3.1415927f;
-        else r -= 3.1415927f;
-    }
-    return r;
-}
 
 static inline t4Vector vec_16AD98(const t4Vector& p)
 {
@@ -1285,19 +670,18 @@ void cScriptRelativeAlgorithm::snap(int)
     cBeing& being = *rider;
     t4Vector rot = rider->mAnimModel->ScaleVect;
     t4Vector* rp = being.getPosition();
-    self->Target = Add_16AD98(Add_16AD98(*rp, Scale_16AD98(vec_16AD98(rider->mMatrix.row[1]),
-                                                           self->FrameInfo.targetLeadDistance * rot.y)),
-                           Scale_16AD98(vec_16AD98(rider->mMatrix.row[2]), self->FrameInfo.targetLeadHeight * rot.x));
+    self->Target = *rp + vec_16AD98(rider->mMatrix.getYAxis()) * (self->FrameInfo.targetLeadDistance * rot.y)
+            + vec_16AD98(rider->mMatrix.getZAxis()) * (self->FrameInfo.targetLeadHeight * rot.x);
     float pitchAngle;
     float headingAngle;
     float k;
     if (header->areAnglesWorldRelative == 0) {
-        t4Vector front = vec_16AD98(rider->mMatrix.row[1]);
+        t4Vector front = vec_16AD98(rider->mMatrix.getYAxis());
         t4Vector* pv = &front;
         float optPitch = deg2rad(self->FrameInfo.optimalPitch);
-        pitchAngle = Atan2_16AD98(front.z, Length_16AD98(t2Vector(front.x, front.y))) - optPitch;
+        pitchAngle = ATan2F(front.z, Length_16AD98(t2Vector(front.x, front.y))) - optPitch;
         float optHead = deg2rad(self->FrameInfo.optimalHeading);
-        headingAngle = optHead + Atan2_16AD98(pv->y, pv->x);
+        headingAngle = optHead + ATan2F(pv->y, pv->x);
         k = self->FrameInfo.optimalTargetDistance;
     } else {
         pitchAngle = deg2rad(self->FrameInfo.optimalPitch);
@@ -1308,10 +692,10 @@ void cScriptRelativeAlgorithm::snap(int)
     cScriptObjCamera* scriptObj = ScriptObj;
     headingAngle += scriptObj->mBaseRotZ;
     pitchAngle += scriptObj->mBaseRotY;
-    fSinCos(&sinHead, &cosHead, headingAngle);
-    fSinCos(&sinPitch, &cosPitch, pitchAngle);
-    t4VectorCtor look(cosPitch * cosHead, cosPitch * sinHead, -sinPitch, 0.0f);
-    self->Position = Sub_16AD98(self->Target, Scale_16AD98(look, k));
+    fSinCos(headingAngle, sinHead, cosHead);
+    fSinCos(pitchAngle, sinPitch, cosPitch);
+    t4Vector look(cosPitch * cosHead, cosPitch * sinHead, -sinPitch, 0.0f);
+    self->Position = self->Target - look * k;
     Jitterer.updatePositionalJitter(self->FrameInfo.jitterFocus);
     Jitterer.updateRollJitter(self->FrameInfo.jitterRoll);
 }
@@ -1335,130 +719,6 @@ void cScriptRelativeAlgorithm::snapCurrent()
 //100%
 INCLUDE_ASM("camera/script/scriptalgorithms", cScriptRelativeAlgorithm_update);
 #ifdef SKIP_ASM
-static inline t4VectorCtor mtxMulVec_B180(char* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2         $vf8, %1\n"
-        "lqc2         $vf4, 0x0(%2)\n"
-        "lqc2         $vf5, 0x10(%2)\n"
-        "lqc2         $vf6, 0x20(%2)\n"
-        "lqc2         $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        ".set pop\n"
-        : "=m"(r)
-        : "m"(v), "r"(m)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = ((t4Matrix*)m)->row[0].x * v.x + ((t4Matrix*)m)->row[1].x * v.y + ((t4Matrix*)m)->row[2].x * v.z
-        + ((t4Matrix*)m)->row[3].x * v.w;
-    r.y = ((t4Matrix*)m)->row[0].y * v.x + ((t4Matrix*)m)->row[1].y * v.y + ((t4Matrix*)m)->row[2].y * v.z
-        + ((t4Matrix*)m)->row[3].y * v.w;
-    r.z = ((t4Matrix*)m)->row[0].z * v.x + ((t4Matrix*)m)->row[1].z * v.y + ((t4Matrix*)m)->row[2].z * v.z
-        + ((t4Matrix*)m)->row[3].z * v.w;
-    r.w = ((t4Matrix*)m)->row[0].w * v.x + ((t4Matrix*)m)->row[1].w * v.y + ((t4Matrix*)m)->row[2].w * v.z
-        + ((t4Matrix*)m)->row[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorCtor Scale_B180(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorCtor Add_B180(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorCtor Sub_B180(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline float Atan2_B180(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707964f;
-        return -1.5707964f;
-    }
-    float r = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f) r += 3.1415927f;
-        else r -= 3.1415927f;
-    }
-    return r;
-}
-
 static inline t4Vector vec_B180(const t4Vector& p)
 {
     return p;
@@ -1470,37 +730,6 @@ static inline float Length_B180(const t2Vector& v)
 }
 
 
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4VectorCtor Normalize_B180(const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
 
 /**
  * Updates the relative script camera: follows the subject rider, easing towards its ideal place at a capped speed.
@@ -1545,12 +774,12 @@ void cScriptRelativeAlgorithm::update()
     float headingAngle;
     float k;
     if (header->areAnglesWorldRelative == 0) {
-        t4Vector front = vec_B180(rider->mMatrix.row[1]);
+        t4Vector front = vec_B180(rider->mMatrix.getYAxis());
         t4Vector* pv = &front;
         float optPitch = deg2rad(self->FrameInfo.optimalPitch);
-        pitchAngle = Atan2_B180(front.z, Length_B180(t2Vector(front.x, front.y))) - optPitch;
+        pitchAngle = ATan2F(front.z, Length_B180(t2Vector(front.x, front.y))) - optPitch;
         float optHead = deg2rad(self->FrameInfo.optimalHeading);
-        headingAngle = optHead + Atan2_B180(pv->y, pv->x);
+        headingAngle = optHead + ATan2F(pv->y, pv->x);
         k = self->FrameInfo.optimalTargetDistance;
     } else {
         pitchAngle = deg2rad(self->FrameInfo.optimalPitch);
@@ -1563,29 +792,27 @@ void cScriptRelativeAlgorithm::update()
     headingAngle += scriptObj->mBaseRotZ;
     t4Vector rot = rider->mAnimModel->ScaleVect;
     t4Vector* rp = being.getPosition();
-    self->Target = Add_B180(Add_B180(*rp, Scale_B180(vec_B180(rider->mMatrix.row[1]),
-                                                     self->FrameInfo.targetLeadDistance * rot.y)),
-                         Scale_B180(vec_B180(rider->mMatrix.row[2]), self->FrameInfo.targetLeadHeight * rot.x));
+    self->Target = *rp + vec_B180(rider->mMatrix.getYAxis()) * (self->FrameInfo.targetLeadDistance * rot.y)
+            + vec_B180(rider->mMatrix.getZAxis()) * (self->FrameInfo.targetLeadHeight * rot.x);
     float sinHead, cosHead, sinPitch, cosPitch;
-    fSinCos(&sinHead, &cosHead, headingAngle);
-    fSinCos(&sinPitch, &cosPitch, pitchAngle);
-    t4VectorCtor look(cosPitch * cosHead, cosPitch * sinHead, -sinPitch, 0.0f);
-    t4VectorCtor idealPos = Sub_B180(self->Target, Scale_B180(look, k));
-    t4VectorCtor nt = Add_B180(Scale_B180(idealPos, header->stickiness),
-                               Scale_B180(self->Position, 1.0f - header->stickiness));
+    fSinCos(headingAngle, sinHead, cosHead);
+    fSinCos(pitchAngle, sinPitch, cosPitch);
+    t4Vector look(cosPitch * cosHead, cosPitch * sinHead, -sinPitch, 0.0f);
+    t4Vector idealPos = self->Target - look * k;
+    t4Vector nt = idealPos * header->stickiness + self->Position * (1.0f - header->stickiness);
     nt.w = 1.0f;
-    t4VectorCtor dv = Sub_B180(nt, self->Position);
+    t4Vector dv = nt - self->Position;
     float maxd = header->maxSpeed;
     if (maxd < Vec4Length(dv) * 59.999996f) {
-        self->Position = Add_B180(self->Position, Scale_B180(Normalize_B180(dv), maxd * (1.0f / 60.0f)));
+        self->Position = self->Position + Vec4Normalize(dv) * (maxd * (1.0f / 60.0f));
         self->Position.w = 1.0f;
     } else {
         self->Position = nt;
     }
-    t4VectorCtor toTarget = Sub_B180(self->Target, self->Position);
-    self->Heading = Atan2_B180(toTarget.y, toTarget.x);
+    t4Vector toTarget = self->Target - self->Position;
+    self->Heading = ATan2F(toTarget.y, toTarget.x);
     float horizontalLen = Length_B180(t2Vector(toTarget.x, toTarget.y));
-    self->Pitch = Atan2_B180(toTarget.z, horizontalLen);
+    self->Pitch = ATan2F(toTarget.z, horizontalLen);
     Jitterer.updatePositionalJitter(self->FrameInfo.jitterFocus);
     Jitterer.updateRollJitter(self->FrameInfo.jitterRoll);
 }
@@ -1624,100 +851,13 @@ static inline void vu0CopyMtx_B7B8(sM_B7B8* dst, const sM_B7B8* src)
 #endif /* EE_INLINE_ASM */
 }
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
-static inline void vu0MulMtx_B7B8(sM_B7B8* dst, const sM_B7B8* a, const sM_B7B8* b)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "lqc2      $vf8, 0x0(%2)\n"
-        "lqc2      $vf9, 0x10(%2)\n"
-        "lqc2      $vf10, 0x20(%2)\n"
-        "lqc2      $vf11, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(dst), "r"(a), "r"(b)
-        : "memory");
-#else
-    sM_B7B8 result;
-    for (int i = 0; i < 4; i++) {
-        result.m[i][0] = a->m[0][0] * b->m[i][0] + a->m[1][0] * b->m[i][1] + a->m[2][0] * b->m[i][2]
-            + a->m[3][0] * b->m[i][3];
-        result.m[i][1] = a->m[0][1] * b->m[i][0] + a->m[1][1] * b->m[i][1] + a->m[2][1] * b->m[i][2]
-            + a->m[3][1] * b->m[i][3];
-        result.m[i][2] = a->m[0][2] * b->m[i][0] + a->m[1][2] * b->m[i][1] + a->m[2][2] * b->m[i][2]
-            + a->m[3][2] * b->m[i][3];
-        result.m[i][3] = a->m[0][3] * b->m[i][0] + a->m[1][3] * b->m[i][1] + a->m[2][3] * b->m[i][2]
-            + a->m[3][3] * b->m[i][3];
-    }
-    *dst = result;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
-static inline void vu0TransMtx_B7B8(sM_B7B8* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, %1\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(m), "m"(v)
-        : "memory");
-#else
-    m->m[3][0] = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
-    m->m[3][1] = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
-    m->m[3][2] = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
-    m->m[3][3] = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline void SinCos_B7B8(float* s, float* c, float angle)
-{
-    fSinCos(s, c, angle);
-}
-
 static inline void RotAxis_B7B8(sM_B7B8* m, const t4Vector& axis, float angle)
 {
     sM_B7B8 r;
     float s;
     float c;
     float one = 1.0f;
-    SinCos_B7B8(&s, &c, angle);
+    SinCos(angle, s, c);
     float t = one - c;
     float x = axis.x;
     float y = axis.y;
@@ -1744,7 +884,7 @@ static inline void RotAxis_B7B8(sM_B7B8* m, const t4Vector& axis, float angle)
     r.m[1][3] = 0.0f;
     r.m[2][3] = 0.0f;
     r.m[3][3] = one;
-    vu0MulMtx_B7B8(m, m, &r);
+    *(t4Matrix*)m *= *(t4Matrix*)&r;
 }
 
 /**
@@ -1762,8 +902,7 @@ tPose cScriptRelativeAlgorithm::getPose()
 {
     sM_B7B8 mat;
     vu0CopyMtx_B7B8(&mat, &t4mat_Identity_B7B8);
-    vu0TransMtx_B7B8(&mat, Vec4Add(Position,
-            Jitterer.getPositionalJitter(Heading, Pitch)));
+    ((t4Matrix*)&mat)->translate(Position + Jitterer.getPositionalJitter(Heading, Pitch));
     RotAxis_B7B8(&mat, t4vect_XAxis, Roll + Jitterer.getRollJitter());
     RotAxis_B7B8(&mat, t4vect_YAxis, -Pitch);
     RotAxis_B7B8(&mat, t4vect_ZAxis, Heading);

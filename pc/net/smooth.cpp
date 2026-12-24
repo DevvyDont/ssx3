@@ -138,7 +138,7 @@ void ReadRoot(cRider* r, sRoot* o)
         return;
     o->p[0] = r->mPosition.x, o->p[1] = r->mPosition.y, o->p[2] = r->mPosition.z;
     for (int i = 0; i < 3; i++) {
-        const t4Vector& row = r->mMatrix.row[i];
+        const t4vect& row = r->mMatrix.row[i];
         o->r[i][0] = row.x, o->r[i][1] = row.y, o->r[i][2] = row.z;
     }
     o->motion = r->getMotionState();
@@ -288,7 +288,7 @@ int DrawXform(int kind, const void* key, t4Matrix* m)
         const float c[3] = {r->mPosition.x, r->mPosition.y, r->mPosition.z};
         // v' = (v - c) O + c + d: rows 0-2 O, row 3 c + d - c O
         for (int j = 0; j < 3; j++) {
-            t4Vector& row = m->row[j];
+            t4vect& row = m->row[j];
             row.x = rot[j][0], row.y = rot[j][1], row.z = rot[j][2], row.w = 0.0f;
         }
         float t[3];

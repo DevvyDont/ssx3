@@ -39,13 +39,13 @@ struct Vu0FrustumMatrices {
 
 /** One occluder slot (VU0 data qw 0x50 + 5 * slot), stored by cOcclusionMan::updateView for each active curtain. */
 struct Vu0OccluderVolume {
-    t4Vector planes[5];             // the curtain's own plane (m_fvPlaneCoeffs), then its four view-frustum planes
+    t4vect planes[5];             // the curtain's own plane (m_fvPlaneCoeffs), then its four view-frustum planes
                                     // (m_fvVisFrustum)
 };
 
 /** The patch program's output (VU0 data qw 0x20-0x83): vertex[row * 10 + column], w = 1. */
 struct Vu0PatchVertices {
-    t4Vector vertex[kVu0PatchGridSize * kVu0PatchGridSize];
+    t4vect vertex[kVu0PatchGridSize * kVu0PatchGridSize];
 };
 
 extern Vu0FrustumMatrices gVu0Frustum;
@@ -400,16 +400,16 @@ static inline void Vu0TessellatePatch(const t4Matrix coefficients[4])
     int row, column, i;
     for (row = 0; row < kVu0PatchGridSize; row++) {
         const float* t = basis[row];
-        t4Vector curve[4];
+        t4vect curve[4];
         for (i = 0; i < 4; i++) {
-            const t4Vector* k = coefficients[i].row;
+            const t4vect* k = coefficients[i].row;
             curve[i].x = ((k[0].x * t[0] + k[1].x * t[1]) + k[2].x * t[2]) + k[3].x * t[3];
             curve[i].y = ((k[0].y * t[0] + k[1].y * t[1]) + k[2].y * t[2]) + k[3].y * t[3];
             curve[i].z = ((k[0].z * t[0] + k[1].z * t[1]) + k[2].z * t[2]) + k[3].z * t[3];
         }
         for (column = 0; column < kVu0PatchGridSize; column++) {
             const float* s = basis[column];
-            t4Vector& vertex = gVu0PatchVertices.vertex[row * kVu0PatchGridSize + column];
+            t4vect& vertex = gVu0PatchVertices.vertex[row * kVu0PatchGridSize + column];
             vertex.x = ((curve[0].x * s[0] + curve[1].x * s[1]) + curve[2].x * s[2]) + curve[3].x * s[3];
             vertex.y = ((curve[0].y * s[0] + curve[1].y * s[1]) + curve[2].y * s[2]) + curve[3].y * s[3];
             vertex.z = ((curve[0].z * s[0] + curve[1].z * s[1]) + curve[2].z * s[2]) + curve[3].z * s[3];

@@ -314,12 +314,6 @@ extern "C" void cFlagSet_updateGrid(cFlagSet* self, t3Vector* verts);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator new[](unsigned int size, const char* tag, unsigned int flags, int d) __asm__("operator_new__FUi");
 
-// t3Vector / t2Vector / tARGB with the constructors the unit's arithmetic needs.
-struct sFsV3_CM : t3Vector {
-    sFsV3_CM() {}
-    sFsV3_CM(float ax, float ay, float az) { x = ax; y = ay; z = az; }
-};
-
 struct sFsV2_CM : t2Vector {
     sFsV2_CM() {}
     sFsV2_CM(float ax, float ay) { x = ax; y = ay; }
@@ -329,8 +323,8 @@ struct sFsCol_CM : tARGB {
     sFsCol_CM() {}
 };
 
-inline sFsV3_CM operator+(const sFsV3_CM& a, const sFsV3_CM& b) { return sFsV3_CM(a.x + b.x, a.y + b.y, a.z + b.z); }
-inline sFsV3_CM operator*(const sFsV3_CM& a, float s) { return sFsV3_CM(a.x * s, a.y * s, a.z * s); }
+inline t3Vector operator+(const t3Vector& a, const t3Vector& b) { return t3Vector(a.x + b.x, a.y + b.y, a.z + b.z); }
+inline t3Vector operator*(const t3Vector& a, float s) { return t3Vector(a.x * s, a.y * s, a.z * s); }
 inline sFsV2_CM operator+(const sFsV2_CM& a, const sFsV2_CM& b) { return sFsV2_CM(a.x + b.x, a.y + b.y); }
 inline sFsV2_CM operator*(const sFsV2_CM& a, float s) { return sFsV2_CM(a.x * s, a.y * s); }
 
@@ -368,7 +362,7 @@ void cFlagSet::CreateMesh(tInstanceRecord* item)
     cPS2GraphicsMan* mgr = cGraphicsMan_TheGraphicsMan;
     sFsV2_CM quv[4];
     sFsCol_CM qcol[4];
-    sFsV3_CM pos[4];
+    t3Vector pos[4];
     mgr->GetMeshQuad(item, 0, pos, quv, qcol);
     if (self->mFlagData.mMagnitude[2] < 0.01f && self->mFlagData.mMagnitude[3] < 0.01f) {
         self->mFlagVertsHorizontal = 8;
@@ -385,7 +379,7 @@ void cFlagSet::CreateMesh(tInstanceRecord* item)
     }
     int n = self->mFlagVertsHorizontal * self->mFlagVertsVertical;
     t3Vector** pv = &self->mVerts;
-    *pv = new ("Flag Verts", 0x20000000, 0) sFsV3_CM[n];
+    *pv = new ("Flag Verts", 0x20000000, 0) t3Vector[n];
     sFsV2_CM uv[50];
     sFsCol_CM col[50];
     int idx = 0;
@@ -406,7 +400,7 @@ void cFlagSet::CreateMesh(tInstanceRecord* item)
             idx++;
         }
     }
-    sFsV3_CM verts[50];
+    t3Vector verts[50];
     self->updateGrid((t3Vector*)verts);
     self->mGridMesh->Update((float*)verts, (float*)col, (float*)uv);
 }
@@ -480,7 +474,7 @@ void cFlagSet::update()
         }
     }
     if (cObjectInterface_getAITick() % 2 == self->mFrameToUpdateGrid) {
-        sFsV3_CM verts[50];
+        t3Vector verts[50];
         self->updateGrid(verts);
         self->mGridMesh->Update((t3Vector*)verts);
     }
@@ -606,10 +600,10 @@ void cFlagSet::render()
 INCLUDE_ASM("object/flagnode", cFlagSet_updateGrid);
 #ifdef SKIP_ASM
 // Element i of v (x, y, z).
-inline float& elem_BCA0(sFsV3_CM& v, int i) { return (&v.x)[i]; }
-inline const float& elem_BCA0(const sFsV3_CM& v, int i) { return (&v.x)[i]; }
+inline float& elem_BCA0(t3Vector& v, int i) { return (&v.x)[i]; }
+inline const float& elem_BCA0(const t3Vector& v, int i) { return (&v.x)[i]; }
 
-inline sFsV3_CM& operator+=(sFsV3_CM& a, const sFsV3_CM& b)
+inline t3Vector& operator+=(t3Vector& a, const t3Vector& b)
 {
     elem_BCA0(a, 0) += elem_BCA0(b, 0);
     elem_BCA0(a, 1) += elem_BCA0(b, 1);
@@ -637,7 +631,7 @@ inline sFsV3_CM& operator+=(sFsV3_CM& a, const sFsV3_CM& b)
 // cFlagSet::updateGrid(t3Vector* verts) (SSX On Tour symbols). Animates the flag mesh: waves along the columns, then per-vertex ripples, into out[cols * rows].
 void cFlagSet::updateGrid(t3Vector* vout)
 {
-    sFsV3_CM* out = (sFsV3_CM*)vout;
+    t3Vector* out = (t3Vector*)vout;
     int bothHeld = mFlagData.mBaseSideHeld != 0 && mFlagData.mOppositeSideHeld != 0;
     int neitherHeld = mFlagData.mBaseSideHeld == 0 && mFlagData.mOppositeSideHeld == 0;
     float windRatio = mFlagData.mMinWindFactor
@@ -649,7 +643,7 @@ void cFlagSet::updateGrid(t3Vector* vout)
         aTime[i] = mFlagTime[i] * -6.2831855f;
         mag[i] = mFlagData.mMagnitude[i] * windRatio;
     }
-    sFsV3_CM horizontalOffset[10];
+    t3Vector horizontalOffset[10];
     float fi = 0.0f;
     float accX = 0.0f;
     float accY = 0.0f;
@@ -673,18 +667,18 @@ void cFlagSet::updateGrid(t3Vector* vout)
         if (!bothHeld) {
             accX += mag[0] * iRatioMultiplier * waveCos;
         }
-        horizontalOffset[idx] = sFsV3_CM(mag[0] * iRatioMultiplier * waveSin, accX, 0.0f);
+        horizontalOffset[idx] = t3Vector(mag[0] * iRatioMultiplier * waveSin, accX, 0.0f);
         n = (int)((aTime[1] + colAngle * mFlagData.mFrequency[1]) * 81.48733f) & 0x1FF;
         waveSin = cSinCosTable_gSinCosTable[n];
         waveCos = cSinCosTable_gSinCosTable[n + 0x80];
         if (!bothHeld) {
             accY += mag[1] * iRatioMultiplier * waveCos;
         }
-        horizontalOffset[idx] += sFsV3_CM(mag[1] * iRatioMultiplier * waveSin, accY, 0.0f);
-        sFsV3_CM highWindMovement(mFlagData.mHighWindMovement[0] * iRatioMultiplier * windRatio,
+        horizontalOffset[idx] += t3Vector(mag[1] * iRatioMultiplier * waveSin, accY, 0.0f);
+        t3Vector highWindMovement(mFlagData.mHighWindMovement[0] * iRatioMultiplier * windRatio,
                                   mFlagData.mHighWindMovement[1] * iRatioMultiplier * windRatio,
                                   mFlagData.mHighWindMovement[2] * iRatioMultiplier * windRatio);
-        sFsV3_CM lowWindMovement(mFlagData.mLowWindMovement[0] * iRatioMultiplier * (1.0f - windRatio),
+        t3Vector lowWindMovement(mFlagData.mLowWindMovement[0] * iRatioMultiplier * (1.0f - windRatio),
                                  mFlagData.mLowWindMovement[1] * iRatioMultiplier * (1.0f - windRatio),
                                  mFlagData.mLowWindMovement[2] * iRatioMultiplier * (1.0f - windRatio));
         horizontalOffset[idx] += highWindMovement + lowWindMovement;
@@ -711,9 +705,9 @@ void cFlagSet::updateGrid(t3Vector* vout)
                 iRatioMultiplier = 1.0f;
             }
             if (mFlagData.mPerpSideHeld && jRatio == 0.0f) {
-                out[vertexIndex] = ((sFsV3_CM*)mVerts)[vertexIndex];
+                out[vertexIndex] = ((t3Vector*)mVerts)[vertexIndex];
             } else {
-                out[vertexIndex] = ((sFsV3_CM*)mVerts)[vertexIndex] + horizontalOffset[i];
+                out[vertexIndex] = ((t3Vector*)mVerts)[vertexIndex] + horizontalOffset[i];
                 if (iRatio > 0.0f && mag[2] > 0.01f) {
                     float tRatio = (iRatio + jRatio) * 0.5f;
                     float tRatioMultiplier = (iRatioMultiplier + jRatio) * 0.5f;
@@ -721,7 +715,8 @@ void cFlagSet::updateGrid(t3Vector* vout)
                                   * 81.48733f) & 0x1FF;
                     float waveSin = cSinCosTable_gSinCosTable[n];
                     float waveCos = cSinCosTable_gSinCosTable[n + 0x80];
-                    out[vertexIndex] += sFsV3_CM(mag[2] * iRatioMultiplier * waveSin, mag[2] * tRatioMultiplier * waveCos, mag[2] * jRatio * waveSin);
+                    out[vertexIndex] += t3Vector(mag[2] * iRatioMultiplier * waveSin,
+                            mag[2] * tRatioMultiplier * waveCos, mag[2] * jRatio * waveSin);
                 }
                 if (iRatio > 0.0f && mag[3] > 0.01f) {
                     float tRatio = (iRatio + jRatio) * 0.5f;
@@ -730,7 +725,8 @@ void cFlagSet::updateGrid(t3Vector* vout)
                                   * 81.48733f) & 0x1FF;
                     float waveSin = cSinCosTable_gSinCosTable[n];
                     float waveCos = cSinCosTable_gSinCosTable[n + 0x80];
-                    out[vertexIndex] += sFsV3_CM(mag[3] * iRatioMultiplier * waveSin, mag[3] * tRatioMultiplier * waveCos, mag[3] * (1.0f - jRatio) * waveSin);
+                    out[vertexIndex] += t3Vector(mag[3] * iRatioMultiplier * waveSin,
+                            mag[3] * tRatioMultiplier * waveCos, mag[3] * (1.0f - jRatio) * waveSin);
                 }
                 vertexIndex++;
             }

@@ -643,7 +643,7 @@ void Park(int k, int kind)
     sW.parkPos[k][1] = r->mPosition.y;
     sW.parkPos[k][2] = r->mPosition.z;
     sW.parkPos[k][3] = 1.0f;
-    const t4Vector& f = r->mMatrix.row[1];
+    const t4vect& f = r->mMatrix.row[1];
     const float len = f.x * f.x + f.y * f.y;
     sW.parkDir[k][0] = len > 1e-6f ? f.x : 0.0f;
     sW.parkDir[k][1] = len > 1e-6f ? f.y : 1.0f;

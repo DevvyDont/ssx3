@@ -15,19 +15,6 @@
 #include "placementnew.h"
 #include "units.h"
 
-// t4Vector with the constructors the original's vector class has: an empty one (the nodes' vector arrays run it per
-// element) and one from four floats.
-struct t4VectorCtor : public t4Vector {
-    t4VectorCtor() {}
-    t4VectorCtor(float ax, float ay, float az, float aw)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-        w = aw;
-    }
-};
-
 //100%
 INCLUDE_ASM("object/meshanimnode", cAnimFrame_cAnimFrame);
 #ifdef SKIP_ASM
@@ -252,15 +239,14 @@ void cAnimFrame::getDeriv(float time, t4Vector& vel, t4Vector& rotVel)
             *outRate = 0.0f;
         }
     }
-    vel = t4VectorCtor(out[0], out[1], out[2], 0.0f);
-    rotVel = t4VectorCtor(-out[3], -out[4], -out[5], 0.0f);
+    vel = t4Vector(out[0], out[1], out[2], 0.0f);
+    rotVel = t4Vector(-out[3], -out[4], -out[5], 0.0f);
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/meshanimnode", cMeshAnimFrame_update);
 #ifdef SKIP_ASM
-extern "C" void fSinCos(float* s, float* c, float angle);
 
 
 /**
@@ -280,9 +266,9 @@ void cMeshAnimFrame::update(float time)
     rotRad[0] = deg2rad(-Vals[3]);
     rotRad[1] = deg2rad(-Vals[4]);
     rotRad[2] = deg2rad(-Vals[5]);
-    fSinCos(&sc[0][0], &sc[0][1], rotRad[0]);
-    fSinCos(&sc[1][0], &sc[1][1], rotRad[1]);
-    fSinCos(&sc[2][0], &sc[2][1], rotRad[2]);
+    fSinCos(rotRad[0], sc[0][0], sc[0][1]);
+    fSinCos(rotRad[1], sc[1][0], sc[1][1]);
+    fSinCos(rotRad[2], sc[2][0], sc[2][1]);
     float sx = sc[0][0];
     float sy = sc[1][0];
     float cx = sc[0][1];
@@ -884,10 +870,6 @@ inline void* operator new[](unsigned int, void* p) { return p; }
  */
 cMeshAnimNode::cMeshAnimNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
 {
-    new ((char*)&Qrot[0]) t4VectorCtor[24];
-    new ((char*)&Axis[0]) t4VectorCtor[24];
-    new ((char*)&Angle[0]) t4VectorCtor[24];
-    new ((char*)&Pos[16]) t4VectorCtor[24];
     stream->read((char*)&Life, 0xC);
     Life = -1.0f;
 }
@@ -932,63 +914,6 @@ static inline float randScale_352230(float s)
     return s * randf_352230();
 }
 
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4VectorCtor Normalize_352230(const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4VectorCtor Scale_352230(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
  * Randomises a mesh-anim node's per-mesh spin and velocity.
  *
@@ -1003,9 +928,9 @@ void cMeshAnimNode::init()
     tModelRecord* modelDef = (tModelRecord*)self->Instance->m_Model;
     for (int i = 0; i < modelDef->m_iNumMeshes; i++) {
         self->Angle[i] = self->AngVel * randRange_352230(0.5f, 1.0f);
-        self->Axis[i] = t4VectorCtor(randRange_352230(-1.0f, 1.0f), randRange_352230(-1.0f, 1.0f),
+        self->Axis[i] = t4Vector(randRange_352230(-1.0f, 1.0f), randRange_352230(-1.0f, 1.0f),
                                      randRange_352230(-1.0f, 1.0f), 0.0f);
-        self->Axis[i] = Normalize_352230(self->Axis[i]);
+        self->Axis[i] = Vec4Normalize(self->Axis[i]);
     }
     for (int j = 0; j < modelDef->m_iNumMeshes; j++) {
         float vx = randScale_352230(self->Disperse.x) * (1.0f / (float)cAppMan_TheAppMan->TimerHz);
@@ -1017,8 +942,8 @@ void cMeshAnimNode::init()
             vy = -vy;
         }
         float vz = randScale_352230(self->Disperse.z) * (1.0f / (float)cAppMan_TheAppMan->TimerHz);
-        self->Vel[j] = Scale_352230(self->InitVel, cAppMan_TheAppMan->TimerPeriod);
-        Vec4AddInPlaceSplit(self->Vel[j], t4VectorCtor(vx, vy, vz, 0.0f));
+        self->Vel[j] = self->InitVel * cAppMan_TheAppMan->TimerPeriod;
+        self->Vel[j] += t4Vector(vx, vy, vz, 0.0f);
     }
 }
 #endif
@@ -1026,50 +951,6 @@ void cMeshAnimNode::init()
 //100%
 INCLUDE_ASM("object/meshanimnode", cMeshAnimNode_update);
 #ifdef SKIP_ASM
-// t4Vector built from a quaternion's (w, x, y, z), as the rotation step is. Not bx/ps2main.cpp's t4VectorWXYZ
-// (x, y, z, w): one name for both would be one inline constructor in the host program (tools/port/odr_check.py).
-struct t4VectorFromWXYZ : public t4Vector {
-    t4VectorFromWXYZ(float aw, float ax, float ay, float az)
-    {
-        w = aw;
-        x = ax;
-        y = ay;
-        z = az;
-    }
-};
-
-// PORT: PS2-only VU0 inline asm (quaternion multiply).
-static inline t4VectorCtor QMul_352500(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vmul.xyzw $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w  ACC, $vf7, $vf7x\n"
-        "vmsubay.w ACC, $vf0, $vf7y\n"
-        "vmsubz.w  $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2      $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
  * Moves the flying meshes of a mesh-animation node and expires the node when its life runs out.
  *
@@ -1091,16 +972,14 @@ void cMeshAnimNode::update()
         tModelRecord* skel = Instance->m_Model;
         for (int i = 0; i < skel->m_iNumMeshes; i++) {
             float sinHalf, cosHalf;
-            fSinCos(&sinHalf, &cosHalf, Angle[i] * 0.5f);
+            fSinCos(Angle[i] * 0.5f, sinHalf, cosHalf);
             t4Vector* quat = &Qrot[i];
-            *quat = QMul_352500(*quat, t4VectorFromWXYZ(cosHalf, sinHalf * Axis[i].x, sinHalf * Axis[i].y,
-                                                        sinHalf * Axis[i].z));
+            *quat = QuatMul(*quat, tQuaternion(cosHalf, sinHalf * Axis[i].x, sinHalf * Axis[i].y, sinHalf * Axis[i].z));
             Vec4NormalizeInPlace(*quat);
         }
         for (int i = 0; i < skel->m_iNumMeshes; i++) {
-            Vec4AddInPlaceSplit(Pos[i], Vel[i]);
-            Vec4AddInPlaceSplit(Vel[i],
-                                t4VectorCtor(0.0f, 0.0f, Drag * -980.0f * cAppMan_TheAppMan->TimerPeriod, 0.0f));
+            Pos[i] += Vel[i];
+            Vel[i] += t4Vector(0.0f, 0.0f, Drag * -980.0f * cAppMan_TheAppMan->TimerPeriod, 0.0f);
         }
     }
 }

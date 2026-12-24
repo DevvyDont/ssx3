@@ -58,7 +58,7 @@ void cRider::updateWind()
         float diff = windSpeed - Vec4Dot(mVelocity, windDir);
         if (diff > windDir.z) { // 0
             const float drag = 0.9f * kUpdateTime;
-            t4Vector boost = Vec4Scale(Vec4Scale(windDir, diff), drag);
+            t4Vector boost = windDir * diff * drag;
             applyBoost(boost);
         }
     }

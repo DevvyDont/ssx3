@@ -2151,7 +2151,7 @@ INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_GetBezST);
  *
  * @return the word at +0x1A0
  */
-t4Vector* cPS2BezierMan::GetBezST()
+t4vect* cPS2BezierMan::GetBezST()
 {
     return mPatchCache.mBasis[0];
 }
@@ -2164,7 +2164,7 @@ INCLUDE_ASM("render/all_in_one_render", cPS2BezierMan_GetBezdST);
  *
  * @return the word at +0x320
  */
-t4Vector* cPS2BezierMan::GetBezdST()
+t4vect* cPS2BezierMan::GetBezdST()
 {
     return mPatchCache.mDBasis[0];
 }
@@ -3357,7 +3357,7 @@ static inline void Rotate_5750(void* vvself, float* axis, float angle)
     float s;
     float c;
     char* top = (char*)self->mCurrentView;
-    fSinCos(&s, &c, angle);
+    fSinCos(angle, s, c);
     float t = 1.0f - c;
     float x = axis[0];
     float y = axis[1];
@@ -3482,7 +3482,7 @@ void cPS2GraphicsMan::SetView(float rx, float ry, float rz, const t4Vector& pos)
     Rotate_5750(this, t4vect_XAxis_view, -rx);
     Rotate_5750(this, t4vect_ZAxis_view, -ry);
     Rotate_5750(this, t4vect_YAxis_view, -rz);
-    t4Vector negPos = Vec4Scale(pos, -1.0f);
+    t4Vector negPos = pos * -1.0f;
     negPos.w = -negPos.w;
     Translate_5750(this, &negPos);
     mMatricesValid = 0;
@@ -3531,7 +3531,7 @@ INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_AppendView);
  */
 void cPS2GraphicsMan::AppendView(const t4Matrix& mat)
 {
-    Mat4MulInPlaceSetReorderVolatile(mCurrentView, &mat);
+    *(t4Matrix*)mCurrentView *= mat;
     mMatricesValid = 0;
 }
 #endif
@@ -3560,7 +3560,7 @@ INCLUDE_ASM("render/all_in_one_render", cPS2GraphicsMan_TranslateView);
  */
 void cPS2GraphicsMan::TranslateView(const t4Vector& pos)
 {
-    Mat4TranslateLocalSetReorderVolatile(mCurrentView, &pos);
+    mCurrentView->translate(pos);
     mMatricesValid = 0;
 }
 #endif
@@ -3589,7 +3589,7 @@ void cPS2GraphicsMan::RotateView(float angle, const t4Vector& axis)
     float sinA;
     float cosA;
     char* top = (char*)mCurrentView;
-    fSinCos(&sinA, &cosA, angle);
+    fSinCos(angle, sinA, cosA);
     float oneMinusCos = 1.0f - cosA;
     float x = axis.x;
     float y = axis.y;
@@ -3616,7 +3616,7 @@ void cPS2GraphicsMan::RotateView(float angle, const t4Vector& axis)
     rot.m[0][3] = 0.0f;
     rot.m[1][3] = 0.0f;
     rot.m[2][3] = 0.0f;
-    Mat4MulInPlaceSetReorderVolatile(top, &rot);
+    *(t4Matrix*)top *= *(t4Matrix*)&rot;
     mMatricesValid = 0;
 }
 #endif
@@ -3664,7 +3664,7 @@ int cPS2GraphicsMan::CalcSortZ(void* vec)
 #else
     t4Vector point;
     __builtin_memcpy(&point, vec, sizeof(point));
-    t4Vector viewPoint = Mat4MulVec(&mNetMatrix, point);
+    t4Vector viewPoint = mNetMatrix * point;
     float depth = viewPoint.w * mSortZScale.w;
     float maxDepth = mSortZScale.x;
     depth = MinOf(MaxOf(depth, 0.0f), maxDepth);

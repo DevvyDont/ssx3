@@ -67,7 +67,7 @@ void cAI::UpdateGroupAI()
         for (int j = i + 1; j < NumberOfRealRiders; j++) {
             if (!Riders[i]->mRelations[j].mValid)
                 continue;
-            t4Vector delta = Vec4Sub(*Riders[i]->getPosition(), *Riders[j]->getPosition());
+            t4Vector delta = *Riders[i]->getPosition() - *Riders[j]->getPosition();
             float dist = SqrtF(delta.x * delta.x + delta.y * delta.y);
             float ang = ATan2F(delta.y, delta.x);
             Riders[i]->mRelations[j].mDistance = dist;

@@ -29,8 +29,8 @@ bxSphereTree* bxSphereTree::operatorE(bxSphereTree* src)
     for (i = 0; i < 8; i++) {
         ((&axis[0]))[i] = ((&src->axis[0]))[i];
     }
-    (*(&transCenter)) = (*(&src->transCenter));
-    (*(&staticInfo)) = (*(&src->staticInfo));
+    transCenter = (src->transCenter);
+    staticInfo = (src->staticInfo);
     treeInfo = &staticInfo;
     return this;
 }
@@ -88,7 +88,7 @@ int bxSphereTree::Load(char* buf, int aTreeID)
     centre.y = infoBlock->rootCenter[1];
     centre.z = infoBlock->rootCenter[2];
     centre.w = 1.0f;
-    (*(&transCenter)) = centre;
+    transCenter = centre;
     return cursor - buf;
 }
 #endif
@@ -160,14 +160,14 @@ int bxSphereTree::Is2SidedTriCollision(t4Vector* point1, t4Vector* point2, t4Vec
 {
     float dot;
     {
-        t4Vector toCentre = Vec4SubNoClobber(*(&transCenter), *point1);
+        t4Vector toCentre = transCenter - *point1;
         dot = Vec4Dot(*dir, toCentre);
     }
     if (((SphereTree*)this)->GetRadius() < __builtin_fabsf(dot)) {
         return 0;
     }
     if (dot < 0.0f) {
-        t4Vector nd = Vec4ScaleNoClobber(*dir, -1.0f);
+        t4Vector nd = *dir * -1.0f;
         return ((SphereTree*)this)->IsTriCollision(point1, point2, point3, &nd, overlap, loc);
     }
     return ((SphereTree*)this)->IsTriCollision(point1, point2, point3, dir, overlap, loc);

@@ -72,12 +72,6 @@ struct sMat_F9F8 {
     float m[4][4];
 } __attribute__((aligned(16)));
 
-struct sVec_F9F8 {
-    float x, y, z, w;
-    sVec_F9F8() {}
-    sVec_F9F8(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
-
 // PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy of t4mat_Identity, the identity).
 static inline void LoadIdentity_F9F8(void* dst)
 {
@@ -135,11 +129,11 @@ static inline void MakeRot_F9F8(sMat_F9F8* r, float* axis, float s, float c)
     { \
         float sinA; \
         float cosA; \
-        fSinCos(&sinA, &cosA, angle); \
+        fSinCos(angle, sinA, cosA); \
         sMat_F9F8 rot; \
         MakeRot_F9F8(&rot, axis, sinA, cosA); \
         rot.m[3][3] = 1.0f; \
-        Mat4MulInPlaceSetReorderVolatile(mat, &rot); \
+        *(t4Matrix*)mat *= *(t4Matrix*)&rot; \
     }
 
 // Each rotation matrix is a block-scoped temporary of the caller.
@@ -147,44 +141,12 @@ static inline void MakeRot_F9F8(sMat_F9F8* r, float* axis, float s, float c)
     { \
         float sinA; \
         float cosA; \
-        fSinCos(&sinA, &cosA, angle); \
+        fSinCos(angle, sinA, cosA); \
         sMat_F9F8 rot; \
         MakeRot_F9F8(&rot, axis, sinA, cosA); \
         rot.m[3][3] = 1.0f; \
         Mat4MulSetReorderVolatile(mat, mat, &rot); \
     }
-
-// PORT: PS2-only VU0 inline asm (matrix-vector product into row 3).
-static inline void Translate_F9F8(void* mat, const sVec_F9F8& v)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2         $vf4, 0x0(%0)\n"
-        "lqc2         $vf5, 0x10(%0)\n"
-        "lqc2         $vf6, 0x20(%0)\n"
-        "lqc2         $vf7, 0x30(%0)\n"
-        "lqc2         $vf8, %1\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(mat), "m"(v)
-        : "memory");
-#else
-    ((t4Matrix*)mat)->row[3].x = ((t4Matrix*)mat)->row[0].x * v.x + ((t4Matrix*)mat)->row[1].x * v.y
-        + ((t4Matrix*)mat)->row[2].x * v.z + ((t4Matrix*)mat)->row[3].x * v.w;
-    ((t4Matrix*)mat)->row[3].y = ((t4Matrix*)mat)->row[0].y * v.x + ((t4Matrix*)mat)->row[1].y * v.y
-        + ((t4Matrix*)mat)->row[2].y * v.z + ((t4Matrix*)mat)->row[3].y * v.w;
-    ((t4Matrix*)mat)->row[3].z = ((t4Matrix*)mat)->row[0].z * v.x + ((t4Matrix*)mat)->row[1].z * v.y
-        + ((t4Matrix*)mat)->row[2].z * v.z + ((t4Matrix*)mat)->row[3].z * v.w;
-    ((t4Matrix*)mat)->row[3].w = ((t4Matrix*)mat)->row[0].w * v.x + ((t4Matrix*)mat)->row[1].w * v.y
-        + ((t4Matrix*)mat)->row[2].w * v.z + ((t4Matrix*)mat)->row[3].w * v.w;
-#endif /* EE_INLINE_ASM */
-}
 
 /**
  * Takes the rider's script object into use: builds its base transform from the actor header and the script's anchor and
@@ -214,17 +176,17 @@ void cScriptObjRider::OnStartObjectUse(int playerID)
     mBaseRotX = deg2rad(info->baseRotX);
     mBaseRotY = deg2rad(info->baseRotY);
     mBaseRotZ = deg2rad(info->baseRotZ);
-    sVec_F9F8 baseOffset(info->basePosX, info->basePosY, info->basePosZ, 1.0f);
+    t4Vector baseOffset(info->basePosX, info->basePosY, info->basePosZ, 1.0f);
     sMat_F9F8 localBaseTransform;
     LoadIdentity_F9F8(&localBaseTransform);
-    Translate_F9F8(&localBaseTransform, baseOffset);
+    ((t4Matrix*)&localBaseTransform)->translate(baseOffset);
     ROTATE_F9F8(&localBaseTransform, t4vect_ZAxis_view, -mBaseRotZ);
     ROTATE_F9F8(&localBaseTransform, t4vect_YAxis_view, mBaseRotY);
     ROTATE_F9F8(&localBaseTransform, t4vect_XAxis_view, mBaseRotX);
-    sVec_F9F8 pos;
+    t4Vector pos;
     float rx, ry, rz;
     cSSXScriptEngine_GetAnchorOrientation(ScriptEngine, info->anchorPos, obj->mpOwner, &pos, &rx, &ry, &rz);
-    Translate_F9F8(mat, pos);
+    ((t4Matrix*)mat)->translate(pos);
     ROTATE2_F9F8(mat, t4vect_ZAxis_view, -rz);
     ROTATE2_F9F8(mat, t4vect_YAxis_view, ry);
     ROTATE2_F9F8(mat, t4vect_XAxis_view, rx);

@@ -771,10 +771,10 @@ void cAI::teleportRiderToEnd(int rider)
                 if (rider == kAllRiders || rider == j) {
                     Riders[j]->setControlState(0);
                     Riders[j]->setMotionState(0);
-                    t4Vector PlayerHeading = Vec4SubNoClobber(DestinationPosition, EarlyPosition);
+                    t4Vector PlayerHeading = DestinationPosition - EarlyPosition;
                     float len = Vec4Length(PlayerHeading);
                     if (len > 1.0f)
-                        Vec4DivInPlaceNoClobber(PlayerHeading, len);
+                        PlayerHeading /= len;
                     else
                         PlayerHeading = Riders[j]->getFront();
                     Riders[j]->putAt(EarlyPosition, (const float*)&PlayerHeading, 0.0f, 5);
@@ -810,10 +810,10 @@ void cAI::teleportRiderToEndInPosition(int position)
                 Riders[j]->setControlState(0);
                 Riders[j]->setMotionState(0);
                 Riders[j]->mPenaltyTicks = position * (60 * kFrameUpdateHz) + 60 * kFrameUpdateHz;
-                t4Vector PlayerHeading = Vec4SubNoClobber(DestinationPosition, EarlyPosition);
+                t4Vector PlayerHeading = DestinationPosition - EarlyPosition;
                 float len = Vec4Length(PlayerHeading);
                 if (len > 1.0f)
-                    Vec4DivInPlaceNoClobber(PlayerHeading, len);
+                    PlayerHeading /= len;
                 else
                     PlayerHeading = Riders[j]->getFront();
                 Riders[j]->putAt(EarlyPosition, (const float*)&PlayerHeading, 0.0f, 5);

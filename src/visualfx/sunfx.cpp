@@ -313,21 +313,16 @@ INCLUDE_ASM("visualfx/sunfx", cSunHalo_Process);
 extern "C" float cRenderStateMan_SunPitchOffset(int);
 extern "C" float cRenderStateMan_SunYawOffset(int);
 
-struct sV4_4DB8 : t4Vector {
-    sV4_4DB8() {}
-    sV4_4DB8(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
 struct sRect_4DB8 {
     float x, y, w, h;
 };
 
 struct sCam_4DB8 {
     sRect_4DB8 vp;
-    sV4_4DB8 m[4];
+    t4Vector m[4];
     char pad50[8];
     float farClip;
-    void MulVec(sV4_4DB8* out, const sV4_4DB8& v) const
+    void MulVec(t4Vector* out, const t4Vector& v) const
     {
         *out = v;
         out->x = v.x * m[0].x + v.y * m[0].y + v.z * m[0].z + v.w * m[0].w;
@@ -336,48 +331,6 @@ struct sCam_4DB8 {
         out->w = v.x * m[3].x + v.y * m[3].y + v.z * m[3].z + v.w * m[3].w;
     }
 };
-
-// PORT: PS2-only VU0 inline asm (in-place vector * scalar).
-static inline void ScaleEq_4DB8(sV4_4DB8& v, float s)
-{
-#if EE_INLINE_ASM
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(v), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-#else
-    v.x *= s;
-    v.y *= s;
-    v.z *= s;
-    v.w *= s;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (in-place vector add).
-static inline void AddEq_4DB8(sV4_4DB8& a, const sV4_4DB8& b)
-{
-#if EE_INLINE_ASM
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(a)
-        : "m"(a), "m"(b)
-        : "memory");
-#else
-    a.x += b.x;
-    a.y += b.y;
-    a.z += b.z;
-    a.w += b.w;
-#endif /* EE_INLINE_ASM */
-}
 
 static inline float clamp_4DB8(float v, float lo, float hi)
 {
@@ -414,19 +367,19 @@ extern "C" void cSunHalo_Process(cSunHalo* self, sCam_4DB8* cam, int flag)
     float elevation = deg2rad(cRenderStateMan_SunPitchOffset(id));
     float sa, ca, sb, cb;
     if (azimuth == 0.0f && elevation == 0.0f) {
-        fSinCos(&sa, &ca, deg2rad(107.0f));
-        fSinCos(&sb, &cb, deg2rad(16.0f));
+        fSinCos(deg2rad(107.0f), sa, ca);
+        fSinCos(deg2rad(16.0f), sb, cb);
     } else {
-        fSinCos(&sa, &ca, azimuth);
-        fSinCos(&sb, &cb, elevation);
+        fSinCos(azimuth, sa, ca);
+        fSinCos(elevation, sb, cb);
     }
-    sV4_4DB8 dir;
-    sV4_4DB8 sun;
+    t4Vector dir;
+    t4Vector sun;
     {
         // PORT: PS2-only VU0 inline asm (dir = row 3 of the view matrix * -1; written out in place:
         // an inline helper's parameter/frame pseudo keeps &temp in an s-reg up to the Project call).
-        sV4_4DB8 viewPos = cam->m[3];
-        sV4_4DB8 negViewPos;
+        t4Vector viewPos = cam->m[3];
+        t4Vector negViewPos;
         int scaleBits;
 #if EE_INLINE_ASM
         __asm__(
@@ -453,8 +406,8 @@ extern "C" void cSunHalo_Process(cSunHalo* self, sCam_4DB8* cam, int flag)
     sun.y = sa * cb;
     sun.z = sb;
     sun.w = 0.0f;
-    ScaleEq_4DB8(sun, dist);
-    AddEq_4DB8(sun, dir);
+    sun *= dist;
+    sun += dir;
     if (ps2GraphicsMan->GetOutCode(sun)) {
         self->mbOnScreen = 0;
         self->mbRequestZSample = 0;

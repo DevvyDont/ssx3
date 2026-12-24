@@ -14,7 +14,6 @@ extern "C" float det4x4(void* vm);
 extern "C" float fCos(float x);
 extern "C" float fSin(float x);
 extern "C" void adjoint(void* vm);
-extern "C" void fSinCos(float* sout, float* cout, float x);
 extern "C" void systemInit();
 extern "C" void t4mat_invert(void* mat);
 extern "C" void tquat_prerotateto(t4Vector* quat, const t4Vector* fromVec, const t4Vector* toVec);

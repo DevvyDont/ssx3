@@ -77,7 +77,7 @@ void Rotate(t4Matrix* m, float x, float y, float z, float angle)
                      {tx * y + sz, ty * y + c, tz * y - sx},
                      {tx * z - sy, ty * z + sx, tz * z + c}};
     t4Matrix o = *m;
-    t4Vector* rows[4] = {&m->row[0], &m->row[1], &m->row[2], &m->row[3]};
+    t4vect* rows[4] = {&m->row[0], &m->row[1], &m->row[2], &m->row[3]};
     for (int i = 0; i < 3; i++) {
         rows[i]->x = r[i][0] * o.row[0].x + r[i][1] * o.row[1].x + r[i][2] * o.row[2].x;
         rows[i]->y = r[i][0] * o.row[0].y + r[i][1] * o.row[1].y + r[i][2] * o.row[2].y;
@@ -224,7 +224,7 @@ int cPCGraphicsMan::sparklePatch(const tPatchRecord* patch, const t4Matrix& spar
         q[8 + k] = patch->m_fBm2[k], q[12 + k] = patch->m_fBm3[k];
     }
     // the view vector d: the guard band's z row through the sparkle matrix (row 2 standing in for row 3)
-    const t4Vector& g = mGuardBandMatrix.row[2];
+    const t4vect& g = mGuardBandMatrix.row[2];
     float d[3];
     for (int e = 0; e < 3; e++) {
         const float* s0 = &sparkle.row[0].x;

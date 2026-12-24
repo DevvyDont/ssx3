@@ -120,10 +120,10 @@ void cDynamicSprayFX::scatterEmitPosition(t4Vector* out)
     t4Vector scaled;
     Vec4ScaleOut(scaled, mBoardForward, bias * 55.0f + (lo + (spread - lo) * wakeRandE398()));
     offset = scaled;
-    Vec4AddInPlaceSplit(*out, offset);
+    *out += offset;
     Vec4ScaleOut(scaled, mBoardSide, wakeRandE398() * 20.0f + -10.0f);
     offset = scaled;
-    Vec4AddInPlaceSplit(*out, offset);
+    *out += offset;
 }
 #endif
 
@@ -1698,7 +1698,7 @@ void cDynamicSprayFX::update()
     mAbsSpeed = wakeAbsE398(sp);
     mVelocityDir = mVelocity;
     if (0.0f < sp) {
-        Vec4DivInPlaceNoClobber(mVelocityDir, Vec4Length(mVelocityDir));
+        mVelocityDir /= Vec4Length(mVelocityDir);
     }
     mbSprayOn = 1;
     int st = getMotionState();
@@ -1738,7 +1738,7 @@ void cDynamicSprayFX::update()
         burstStrength = acc;
     }
     if (mbSprayOn != 0 && x) {
-        t4Vector burstPos = Vec4Add(mBoardPos, Vec4Scale(mGroundNormal, 10.0f));
+        t4Vector burstPos = mBoardPos + mGroundNormal * 10.0f;
         recordBurst(&burstPos, &mGroundNormal, mSurfaceType, 1, burstStrength);
     }
     mLastSpeed = mSpeed;
@@ -1802,108 +1802,6 @@ struct sWakeVtFE88 {
     t4Vector* (*fn)(void*);
 };
 
-// PORT: PS2-only VU0 inline asm (vector * scalar).
-static inline t4Vector wakeScaleFE88(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4Vector wakeAddFE88(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector wakeCrossFE88(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a.y * b.z - b.y * a.z;
-    r.y = a.z * b.x - b.z * a.x;
-    r.z = a.x * b.y - b.x * a.y;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float wakeDotFE88(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    float r;
-    r = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 // PORT: g++ minimum operator (<?).
 static inline float wakeClampFE88(float v, float lo, float hi)
 {
@@ -1938,9 +1836,9 @@ extern "C" void cDynamicSprayFX_updateCarveSpray(sWakeFxFE88* self)
     if (self->mbSprayOn != 0) {
         float lim = *(float*)(self->mpSurfData + 0x6C);
         if (wakeRandE398() < lim) {
-        t4Vector pos = wakeAddFE88(self->mBoardPos, wakeScaleFE88(self->mBoardUp, 15.0f));
+        t4Vector pos = self->mBoardPos + self->mBoardUp * 15.0f;
         cDynamicSprayFX_scatterEmitPosition((cDynamicSprayFX*)self, &pos);
-        float k = wakeAbsE398(wakeDotFE88(*(t4Vector*)(self->obj + 0x3B0), self->mVelocityDir)) * 1.5f;
+        float k = wakeAbsE398(Vec4Dot(*(t4Vector*)(self->obj + 0x3B0), self->mVelocityDir)) * 1.5f;
         float faceFactor;
         if (k < 1.0f) {
             if (self) {
@@ -1958,21 +1856,18 @@ extern "C" void cDynamicSprayFX_updateCarveSpray(sWakeFxFE88* self)
         float dt = 0.01666666753590107f;
         w *= wakeClampFE88((self->mSpeed * 0.035999998450279236f - 20.0f) * dt, 0.0f, 1.0f);
         int alive = wakeRandE398() < w;
-        t4Vector side = wakeCrossFE88(self->mBoardForward, *(t4Vector*)(self->obj + 0x370));
+        t4Vector side = Vec3Cross(self->mBoardForward, *(t4Vector*)(self->obj + 0x370));
         if (self->mEdgeLean < 0.0f) {
-            t4Vector n = wakeScaleFE88(side, -1.0f);
+            t4Vector n = side * -1.0f;
             side = n;
         }
         char* sub = self->obj + 0x6C0;
         sWakeVtFE88* vt = *(sWakeVtFE88**)sub;
         t4Vector* riderVel = vt[2].fn(sub + vt[2].delta);
-        t4Vector vel = wakeAddFE88(
-            wakeAddFE88(
-                wakeAddFE88(wakeScaleFE88(*riderVel, *(float*)(self->mSprayData + 0x390)),
-                            wakeScaleFE88(*(t4Vector*)(self->obj + 0x370), *(float*)(self->mSprayData + 0x394))),
-                wakeScaleFE88(wakeScaleFE88(*(t4Vector*)(self->obj + 0x370), *(float*)(self->mSprayData + 0x398)),
-                              self->mAbsSpeed)),
-            wakeScaleFE88(wakeScaleFE88(side, *(float*)(self->mSprayData + 0x39C)), self->mAbsSpeed));
+        t4Vector vel = *riderVel * *(float*)(self->mSprayData + 0x390)
+                + *(t4Vector*)(self->obj + 0x370) * *(float*)(self->mSprayData + 0x394)
+                + *(t4Vector*)(self->obj + 0x370) * *(float*)(self->mSprayData + 0x398) * self->mAbsSpeed
+                + side * *(float*)(self->mSprayData + 0x39C) * self->mAbsSpeed;
         cDynamicColourEmitter_update(em, &pos, &vel, &self->mColour, alive, dt);
         return;
         }
@@ -1995,9 +1890,9 @@ void cDynamicSprayFX::updateCarveSpray()
     cDynamicColourEmitter* em = &mEmitters[3];
     if (mbSprayOn != 0) {
         if (wakeRandE398() < mpSurfData->RockSprayChance) {
-            t4Vector pos = wakeAddFE88(mBoardPos, wakeScaleFE88(mBoardUp, 15.0f));
+            t4Vector pos = mBoardPos + mBoardUp * 15.0f;
             scatterEmitPosition(&pos);
-            float k = wakeAbsE398(wakeDotFE88(mGroundSide, mVelocityDir)) * 1.5f;
+            float k = wakeAbsE398(Vec4Dot(mGroundSide, mVelocityDir)) * 1.5f;
             float faceFactor = k < 1.0f ? k : 1.0f;
             float leanFactor = (wakeAbsE398(mSlewed[3].cur) - 0.2f) * 3.0f;
             float carveFactor = (wakeAbsE398(mEdgeLean) - -0.2f) * 0.8f + faceFactor;
@@ -2007,20 +1902,16 @@ void cDynamicSprayFX::updateCarveSpray()
             float dt = 0.01666666753590107f;
             w *= wakeClampFE88((mSpeed * 0.035999998450279236f - 20.0f) * dt, 0.0f, 1.0f);
             int alive = wakeRandE398() < w;
-            t4Vector side = wakeCrossFE88(mBoardForward, mGroundNormal);
+            t4Vector side = Vec3Cross(mBoardForward, mGroundNormal);
             if (mEdgeLean < 0.0f) {
-                t4Vector n = wakeScaleFE88(side, -1.0f);
+                t4Vector n = side * -1.0f;
                 side = n;
             }
             cBeing& being = *this;
             t4Vector* riderVel = being.getVelocity();
             const sSprayParams& carve = mSprayData[3];
-            t4Vector vel = wakeAddFE88(
-                wakeAddFE88(
-                    wakeAddFE88(wakeScaleFE88(*riderVel, carve.velocityScale),
-                                wakeScaleFE88(mGroundNormal, carve.normalScale)),
-                    wakeScaleFE88(wakeScaleFE88(mGroundNormal, carve.normalSpeedScale), mAbsSpeed)),
-                wakeScaleFE88(wakeScaleFE88(side, carve.sideSpeedScale), mAbsSpeed));
+            t4Vector vel = *riderVel * carve.velocityScale + mGroundNormal * carve.normalScale
+                    + mGroundNormal * carve.normalSpeedScale * mAbsSpeed + side * carve.sideSpeedScale * mAbsSpeed;
             cDynamicColourEmitter_update(em, &pos, &vel, &mColour, alive, dt);
             return;
         }
@@ -2054,14 +1945,12 @@ void cDynamicSprayFX::updateBoardSpray()
     cDynamicColourEmitter* em = mEmitters;
     if (mbSprayOn != 0 && wakeLimit0EE8() < mAbsSpeed && mpSurfData->ParticleSnowTrailActive != 0 &&
         flag == 0) {
-        t4Vector pos = Vec4Add(mBoardPos, Vec4Scale(mBoardUp, 15.0f));
+        t4Vector pos = mBoardPos + mBoardUp * 15.0f;
         scatterEmitPosition(&pos);
         cBeing& being = *this;
         t4Vector* riderVel = being.getVelocity();
-        t4Vector vel = Vec4Add(
-            Vec4Add(Vec4Scale(*riderVel, mSprayData[0].velocityScale),
-                    Vec4Scale(mGroundNormal, mSprayData[0].normalScale)),
-            Vec4Scale(Vec4Scale(mGroundNormal, mSprayData[0].normalSpeedScale), mAbsSpeed));
+        t4Vector vel = *riderVel * mSprayData[0].velocityScale + mGroundNormal * mSprayData[0].normalScale
+                + mGroundNormal * mSprayData[0].normalSpeedScale * mAbsSpeed;
         em->update(&pos, &vel, &mColour, 1, 1.0f / 60.0f);
     } else {
         em->update(&mBoardPos, 0, 0, 0, 1.0f / 60.0f);
@@ -2105,7 +1994,7 @@ struct sVec1120 {
 
 
 struct sMat1120 {
-    t4Vector v[4];
+    t4vect v[4];
     sMat1120(const sMat1120& o)
     {
         Mat4CopyVolatile(this, &o);
@@ -2378,9 +2267,9 @@ void cDynamicSprayFX::updateBurst()
         float k = 1.0f;
         if (emitterIdx == cDynamicSprayFX::kEmitter_SmallBurst) {
             k = 0.5f;
-            Vec4AddInPlaceSplit(pos, Vec4Scale(mBurstDir, 20.0f));
+            pos += 20.0f * mBurstDir;
         } else {
-            Vec4AddInPlaceSplit(pos, Vec4Scale(mBurstDir, 45.0f));
+            pos += 45.0f * mBurstDir;
         }
         float lim = kph2cps(120.0f);
         float strengthFrac = wakeClamp1598(mBurstStrength / lim, 0.0f, 1.0f);
@@ -2412,15 +2301,15 @@ void cDynamicSprayFX::updateBurst()
             jitter.w = 0.0f;
             jitter.x = lo + (j - lo) * wakeRandE398();
             jitter.y = lo + (j - lo) * wakeRandE398();
-            Vec4AddInPlaceSplit(pos, jitter);
+            pos += jitter;
         }
         t4Vector* va = wakeVel1598(this);
         t4Vector* vb = wakeVel1598(this);
         t4Vector* up = &mGroundNormal;
-        t4Vector flatVel = Vec4Sub(*va, Vec4Scale(*up, Vec4Dot(*vb, *up) * 0.75f));
+        t4Vector flatVel = *va - Vec4Dot(*vb, *up) * 0.75f * *up;
         float velScale = 0.3f;
         if (mbBurstIsSlowdown == 0) velScale = 0.4f;
-        t4Vector vel = Vec4Scale(flatVel, velScale);
+        t4Vector vel = velScale * flatVel;
         float al = 0.5f;
         if (mbBurstIsSlowdown == 0) al = 1.0f;
         if (mBurstAlpha < al) {
@@ -2510,23 +2399,18 @@ void cDynamicSprayFX::updateSkidSpray()
         t4Vector pos = mBoardPos;
         float spd = mpSurfData->CloudySprayMaxHeight;
         float lift = wakeRand() + 0.5f;
-        Vec4AddInPlaceSplit(pos, Vec4Sub(Vec4Scale(mGroundNormal, lift * spd),
-                             Vec4Scale(Vec4Scale(Vec4Scale(mVelocity, 3.0f),
-                                                 1.0f / 60.0f), lift)));
+        pos += mGroundNormal * (lift * spd) - mVelocity * 3.0f * (1.0f / 60.0f) * lift;
         t4Vector side = Vec3Cross(mBoardForward, mGroundNormal);
         if (mEdgeLean < 0.0f)
-            side = Vec4Scale(side, -1.0f);
-        t4Vector n = IsRidingFakie != 0 ? Vec4Scale(mBoardForward, -1.0f) : mBoardForward;
-        t4Vector boardBack = Vec4Scale(Vec4Scale(n, -1.0f), mSpeed);
-        t4Vector negVel = Vec4Scale(mVelocity, -1.0f);
-        t4Vector w = Vec4Scale(Vec4Sub(boardBack, negVel), 0.3f);
+            side = side * -1.0f;
+        t4Vector n = IsRidingFakie != 0 ? mBoardForward * -1.0f : mBoardForward;
+        t4Vector boardBack = n * -1.0f * mSpeed;
+        t4Vector negVel = mVelocity * -1.0f;
+        t4Vector w = (boardBack - negVel) * 0.3f;
         t4Vector* riderVel = wakeVel1A80(this);
-        t4Vector vel = Vec4Add(
-            Vec4Add(Vec4Add(Vec4Add(Vec4Scale(*riderVel, mSprayData[7].velocityScale),
-                                    Vec4Scale(Vec4Scale(side, mSpeed), 0.0f)),
-                            Vec4Scale(mGroundNormal, mSprayData[7].normalScale)),
-                    Vec4Scale(Vec4Scale(mGroundNormal, mSprayData[7].normalSpeedScale), mAbsSpeed)),
-            w);
+        t4Vector vel = *riderVel * mSprayData[7].velocityScale + side * mSpeed * 0.0f
+                + mGroundNormal * mSprayData[7].normalScale + mGroundNormal * mSprayData[7].normalSpeedScale
+                * mAbsSpeed + w;
         em->update(&pos, &vel, &mColour, 1, 1.0f / 60.0f);
     } else {
         em->update(&mBoardPos, 0, 0, 0, 1.0f / 60.0f);
@@ -2590,10 +2474,8 @@ void cDynamicSprayFX::updatePowderTrail()
         t4Vector col = mColour;
         col.w = alpha;
         t4Vector* riderVel = wakeVel1F70(this);
-        t4Vector vel = Vec4Add(
-            Vec4Add(Vec4Scale(*riderVel, mSprayData[8].velocityScale),
-                    Vec4Scale(mBoardUp, mSprayData[8].normalScale)),
-            Vec4Scale(Vec4Scale(mBoardUp, mSprayData[8].normalSpeedScale), mAbsSpeed));
+        t4Vector vel = *riderVel * mSprayData[8].velocityScale + mBoardUp * mSprayData[8].normalScale
+                + mBoardUp * mSprayData[8].normalSpeedScale * mAbsSpeed;
         scatterEmitPosition(&pos);
         em->update(&pos, &vel, &col, 1, 1.0f / 60.0f);
     } else {
@@ -2695,7 +2577,7 @@ static inline int Carving_23E0(cRider* r)
 void cDynamicSprayFX::recordBurst(t4Vector* pos, t4Vector* dir, int surfaceType, int isSlowdown, float speed)
 {
     float absSpeed = AbsF(speed);
-    float distance = AbsF(Vec4Length(Vec4SubNoClobber(mBurstPos, *pos)));
+    float distance = AbsF(Vec4Length(mBurstPos - *pos));
     float maxd = 180.0f;
     if (mIsPlayer != 0)
         maxd = 100.0f;

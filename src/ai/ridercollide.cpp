@@ -70,7 +70,7 @@ static inline int IsWall_4E70(const tIntersectInfo& h)
 static inline int Facing_4E70(cRider* self, const tIntersectInfo& h)
 {
     int r = 1;
-    if (!(Vec4Dot(Vec4SubNoClobber(h.Ipos, self->mSphereTree->boundCen), h.Inorm) < 0.0f))
+    if (!(Vec4Dot(h.Ipos - self->mSphereTree->boundCen, h.Inorm) < 0.0f))
         r = 0;
     return r;
 }
@@ -172,11 +172,11 @@ float cRider::objectIntersect(cWorldIntersectType& sc, tIntersectInfo& out)
         t4Vector sum = t4vect_Zero;
         for (int k = 0; k < n; k++) {
             if (IsWall_4E70(hits[k]))
-                Vec4AddInPlaceSplitNoClobber(sum, hits[k].Inorm);
+                sum += hits[k].Inorm;
         }
         float len = Vec4Length(sum);
         if (len > 0.001f)
-            out.Inorm = Vec4DivNoClobber(sum, len);
+            out.Inorm = sum / len;
     }
     *(mVisitedIds + nIds) = 0xFFFFFFFF;
     if (out.Inst && out.Inst->m_pActiveNode)
@@ -226,165 +226,6 @@ extern "C" void cCameraTriggerMan_checkCollisions(void*, void*);
 extern "C" void cWorldRider__cWorldRider(void* self, int flags) __asm__("_$_11cWorldRider");
 extern char* gSSXAudio_5398 __asm__("gSSXAudio");
 
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_5398(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    float r;
-    r = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Len_5398(const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-#else
-    float r;
-    r = __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4Vector Sub_5398(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector Scale_5398(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-#else
-    t4Vector r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector divided by scalar).
-static inline t4Vector Div_5398(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-#else
-    t4Vector r;
-    float inv = 1.0f / s;
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector Norm_5398(const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v));
-    return r;
-#else
-    t4Vector r;
-    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 static inline unsigned short TriFlags_5398(tInstanceRecord* s, int i)
 {
     return ((sTri_5398*)(i * sizeof(sTri_5398) + (int)((sMat_5398*)s->m_pCollideRecord)->tris))->flags; // PORT: pointer in int
@@ -418,24 +259,26 @@ extern "C" void cRider_checkObjectCollisions(cRider* self, t4Vector* norm)
         if (cRider_isGroundNormalValid((char*)self))
             norm = (t4Vector*)(&self->mGroundNormal);
         if (norm) {
-            t4Vector flatNormal = Sub_5398((*(t4Vector*)&contact.Inorm), Scale_5398(*norm, Dot_5398((*(t4Vector*)&contact.Inorm), *norm)));
-            float len = Len_5398(flatNormal);
+            t4Vector flatNormal = (*(t4Vector*)&contact.Inorm) - Vec4Dot((*(t4Vector*)&contact.Inorm), *norm) * *norm;
+            float len = Vec4Length(flatNormal);
             if (len < 0.0010000000474974513f)
                 (*(t4Vector*)&contact.Inorm) = *norm;
             else
-                (*(t4Vector*)&contact.Inorm) = Div_5398(flatNormal, len);
+                (*(t4Vector*)&contact.Inorm) = flatNormal / len;
         } else if (cRider_getMotionState((char*)self) == MS_Railslide) {
             t4Vector* up = &self->mRiderHandler->RailNorm;
-            if (Dot_5398((*(t4Vector*)&contact.Inorm), *up) > zero)
+            if (Vec4Dot((*(t4Vector*)&contact.Inorm), *up) > zero)
                 (*(t4Vector*)&contact.Inorm) = *up;
             else
-                (*(t4Vector*)&contact.Inorm) = Scale_5398(*up, -1.0f);
+                (*(t4Vector*)&contact.Inorm) = -1.0f * *up;
         }
-        float k = Dot_5398(Scale_5398((*(t4Vector*)&contact.Inorm), -1.0f), Sub_5398(*(t4Vector*)&self->mVelocity, (*(t4Vector*)&contact.Ivel))) >= 0.0f
-                      ? Dot_5398(Scale_5398((*(t4Vector*)&contact.Inorm), -1.0f), Sub_5398(*(t4Vector*)&self->mVelocity, (*(t4Vector*)&contact.Ivel)))
+        float k = Vec4Dot(-1.0f * (*(t4Vector*)&contact.Inorm), (*(t4Vector*)&self->mVelocity)
+                - (*(t4Vector*)&contact.Ivel)) >= 0.0f
+                      ? Vec4Dot(-1.0f * (*(t4Vector*)&contact.Inorm), (*(t4Vector*)&self->mVelocity)
+                              - (*(t4Vector*)&contact.Ivel))
                       : 0.0f;
         (*(t4Vector*)&info.Pos) = (*(t4Vector*)&contact.Ipos);
-        (*(t4Vector*)&info.Direct) = Norm_5398(*(t4Vector*)&self->mVelocity);
+        (*(t4Vector*)&info.Direct) = Vec4Normalize(*(t4Vector*)&self->mVelocity);
         (*(t4Vector*)&info.Reflect) = (*(t4Vector*)&contact.Inorm);
         info.Vel = k;
         if ((TriFlags_5398(contact.Inst, contact.Mesh) & 2) && !(contact.Inst->m_iFlags & 0x2000)) {
@@ -515,11 +358,11 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
         doBump(info, 1);
         return;
     }
-    float vn = Vec4Dot(hit->Inorm, Vec4Sub(hit->Ivel, mVelocity)) >= 0.0f
-                   ? Vec4Dot(hit->Inorm, Vec4Sub(hit->Ivel, mVelocity)) : 0.0f;
+    float vn = Vec4Dot(hit->Inorm, hit->Ivel - mVelocity) >= 0.0f
+                   ? Vec4Dot(hit->Inorm, hit->Ivel - mVelocity) : 0.0f;
     cInstanceNode* handler = obj->m_pActiveNode;
     if (handler == 0 || handler->shouldRebound()) {
-        moveFromCollision(Vec4Scale(hit->Inorm, depth * 1.1f));
+        moveFromCollision(hit->Inorm * (depth * 1.1f));
         if (vn < 0.0f)
             vn = 0.0f;
         bounce = vn + Clamp_57B8(grip * vn, kph2cps(2.0f), kph2cps(50.0f));
@@ -546,7 +389,7 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
     if (state == MS_Air
         && (anim == kANCAT_IntoAir || anim == kANCAT_AirCycle || anim == kANCAT_OutOfAir || anim == state)
         && facing > 0.3f) {
-        t4Vector w = Vec4Add(Vec4Sub(mVelocity, hit->Ivel), Vec4Scale(hit->Inorm, vn));
+        t4Vector w = mVelocity - hit->Ivel + hit->Inorm * vn;
         float speed = Vec4Length(w);
         float out = Max_57B8(bounce - vn, kph2cps(10.0f));
         float velScale = (speed + kph2cps(20.0f)) * 0.5f;
@@ -554,8 +397,8 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
             velScale = velScale / kph2cps(1.0f);
         else
             velScale = velScale / speed;
-        Vec4ScaleInPlace(w, velScale);
-        mVelocity = Vec4Add(w, Vec4Scale(hit->Inorm, out));
+        w *= velScale;
+        mVelocity = w + hit->Inorm * out;
         vibrationBump(vn);
         if (mRiderAnim->getCurrentAnimID(2) != kAID_IntoAir || mRiderAnim->getCurrentAnimFramePercent(2) > 0.2f) {
             mSurfaceType = 0;
@@ -570,7 +413,7 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
         mAirPredictor->startLaunchIntoAir(*pos, *vel, TerminalVelocity);
         return;
     }
-    Vec4AddInPlace(mVelocity, Vec4Scale(hit->Inorm, bounce));
+    mVelocity += hit->Inorm * bounce;
     reactToCollision(info, hit->Stype);
 }
 #endif
@@ -659,7 +502,7 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
     float frontDot = Vec4Dot(Get_5D98((char*)&RiderRoot.row[1]), info->Reflect);
     float upDot = Vec4Dot(Get_5D98((char*)&RiderRoot.row[2]), info->Reflect);
     t4Vector origin = Get_5D98((char*)&RiderRoot.row[3]);
-    t4Vector rel = Vec4Sub(info->Pos, origin);
+    t4Vector rel = info->Pos - origin;
     float contactHeight = Vec4Dot(rel, Get_5D98((char*)&RiderRoot.row[2]));
     int cur = mRiderAnim->getCurrentAnimCategory(2);
     int anim = kAID_Invalid;
@@ -775,11 +618,11 @@ INCLUDE_ASM("ai/ridercollide", cRider_moveFromCollision);
  */
 void cRider::moveFromCollision(const t4Vector& offset)
 {
-    Vec4AddInPlaceSplitNoReorder(mPosition, offset);
-    Vec4AddInPlaceSplitNoReorder(mModelOffset, offset);
+    mPosition += offset;
+    mModelOffset += offset;
     mSphereTree->ApplyOffset(offset);
-    Vec4AddInPlaceSplitNoReorder(mBoundsMin, offset);
-    Vec4AddInPlaceSplitNoReorder(mBoundsMax, offset);
+    mBoundsMin += offset;
+    mBoundsMax += offset;
 }
 #endif
 
@@ -882,25 +725,6 @@ static inline t4VectorInitW QuatMul_65B0(const t4VectorInitW& a, const t4VectorI
 #endif /* EE_INLINE_ASM */
 }
 
-static inline float Atan2_65B0(float y, float x)
-{
-    if (x == 0.0f) {
-        if (y == 0.0f)
-            return y;
-        if (y >= 0.0f)
-            return 1.5707964f;
-        return -1.5707964f;
-    }
-    float r = func_0031C228(y / x);
-    if (x < 0.0f) {
-        if (y > 0.0f)
-            r += 3.1415927f;
-        else
-            r -= 3.1415927f;
-    }
-    return r;
-}
-
 static inline float Clamp_65B0(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
@@ -909,7 +733,7 @@ static inline float Clamp_65B0(float v, float lo, float hi)
 static inline t4VectorInitW AxisAngle_65B0(const t4VectorInitW& axis, float angle)
 {
     float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
+    fSinCos(angle * 0.5f, s, c);
     return t4VectorInitW(s * axis.x, s * axis.y, s * axis.z, c);
 }
 
@@ -938,7 +762,7 @@ void cRider::turnFromCollision(const tIntersectInfo& hitInfo)
     t4VectorInitW inPlaneDir = Cross_65B0(Up_65B0(this), n);
     float x = Vec4Dot(Fwd_65B0(this), inPlaneDir);
     float y = Vec4Dot(Fwd_65B0(this), n);
-    float angle = Atan2_65B0(y, x);
+    float angle = ATan2F(y, x);
     float lim = deg2rad(110.0f);
     float step = deg2rad(20.0f);
     float turnAngle;
@@ -978,34 +802,6 @@ INCLUDE_ASM("ai/ridercollide", cRider_checkRailBoardCollisions);
 
 // The unit defines this later with its own vector type; bind it by asm label.
 
-// A t4Vector with constructors (no fields of its own); the 4-float constructor stores x, y, z, w in order. Quaternion
-// temporaries use t4VectorInitW (cRider_turnFromCollision's block), which stores w first.
-struct t4VectorInit : t4Vector {
-    t4VectorInit() {}
-    t4VectorInit(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
-
-
-static inline float Atan2_6848(float y, float x)
-{
-    if (x == 0.0f) {
-        if (y == 0.0f)
-            return y;
-        if (y >= 0.0f)
-            return 1.5707964f;
-        return -1.5707964f;
-    }
-    float a = func_0031C228(y / x);
-    if (x < 0.0f) {
-        if (y > 0.0f)
-            a += 3.1415927f;
-        else
-            a -= 3.1415927f;
-    }
-    return a;
-}
-
 static inline t4Vector GetUp_6848(cRider* rider)
 {
     return rider->mMatrix.row[2];
@@ -1021,38 +817,31 @@ static inline float AtMost_6848(float x, float hi)
     return x <= hi ? x : hi;
 }
 
-static inline t4VectorInit Side_6848(const sAnimModelBone* animModelBone)
+static inline t4Vector Side_6848(const sAnimModelBone* animModelBone)
 {
-    return t4VectorInit(
+    return t4Vector(
         1.0f - 2.0f * (animModelBone->rot.y * animModelBone->rot.y + animModelBone->rot.z * animModelBone->rot.z),
                    2.0f * (animModelBone->rot.x * animModelBone->rot.y + animModelBone->rot.w * animModelBone->rot.z),
                    2.0f * (animModelBone->rot.x * animModelBone->rot.z - animModelBone->rot.w * animModelBone->rot.y),
                    0.0f);
 }
 
-static inline t4VectorInit Front_6848(const sAnimModelBone* animModelBone)
+static inline t4Vector Front_6848(const sAnimModelBone* animModelBone)
 {
-    return t4VectorInit(
+    return t4Vector(
         2.0f * (animModelBone->rot.y * animModelBone->rot.x - animModelBone->rot.w * animModelBone->rot.z),
                    1.0f - 2.0f * (animModelBone->rot.z * animModelBone->rot.z + animModelBone->rot.x * animModelBone->rot.x),
                    2.0f * (animModelBone->rot.y * animModelBone->rot.z + animModelBone->rot.w * animModelBone->rot.x),
                    0.0f);
 }
 
-static inline t4VectorInit Up_6848(const sAnimModelBone* animModelBone)
+static inline t4Vector Up_6848(const sAnimModelBone* animModelBone)
 {
-    return t4VectorInit(
+    return t4Vector(
         2.0f * (animModelBone->rot.z * animModelBone->rot.x + animModelBone->rot.w * animModelBone->rot.y),
                    2.0f * (animModelBone->rot.z * animModelBone->rot.y - animModelBone->rot.w * animModelBone->rot.x),
                    1.0f - 2.0f * (animModelBone->rot.x * animModelBone->rot.x + animModelBone->rot.y * animModelBone->rot.y),
                    0.0f);
-}
-
-static inline t4VectorInitW AxisAngle_6848(const t4Vector& axis, float angle)
-{
-    float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    return t4VectorInitW(s * axis.x, s * axis.y, s * axis.z, c);
 }
 
 #define RAIL_STYLE(r) ((r)->RailslideMode)
@@ -1079,26 +868,26 @@ bool cRider::checkRailBoardCollisions()
     float vn = Vec4Dot(mVelocity, land.Inorm);
     if (vn < 0.0f) {
         vn = -vn;
-        Vec4ScaleInPlace(land.Inorm, -1.0f);
+        land.Inorm *= -1.0f;
     }
     vn = AtLeast_6848(vn, kph2cps(20.0f));
     float imp = AtMost_6848(Vec4Length(mVelocity), vn);
     t4Vector dv = mVelocity;
-    mVelocity = Vec4Scale(land.Inorm, imp);
+    mVelocity = land.Inorm * imp;
     mVelocity.z = mVelocity.z * 0.1f;
-    dv = Vec4Sub(mVelocity, dv);
+    dv = mVelocity - dv;
     if (land.Inst != 0) {
         cInstanceNode* landInst = land.Inst->m_pActiveNode;
         if (landInst != 0) {
-            landInst->applyForce(land, Vec4Scale(dv, -1.0f));
+            landInst->applyForce(land, dv * -1.0f);
         }
     }
     sAnimModelBone* bone = &mAnimModel->bones[mBoneBoardRoot];
-    t4VectorInit side = Side_6848(bone);
-    t4VectorInit up = Up_6848(bone);
+    t4Vector side = Side_6848(bone);
+    t4Vector up = Up_6848(bone);
     float sideDot = Vec4Dot(side, land.Inorm);
     float upDot = Vec4Dot(up, land.Inorm);
-    float angle = Atan2_6848(upDot, sideDot);
+    float angle = ATan2F(upDot, sideDot);
     int prev = RAIL_STYLE(this);
     if (getControlState() == CS_BoardPress) {
         if (IsRidingFakie == 0)
@@ -1113,7 +902,7 @@ bool cRider::checkRailBoardCollisions()
     } else if (getControlState() == CS_UberGrind) {
         RAIL_STYLE(this) = kRSM_FS;
     } else {
-        t4VectorInit front = Front_6848(bone);
+        t4Vector front = Front_6848(bone);
         if (front.z < 0.0f) {
             if (upDot < 0.0f)
                 RAIL_STYLE(this) = kRSM_BS;
@@ -1165,14 +954,14 @@ bool cRider::checkRailBoardCollisions()
             float yaw = 0.0f;
             cRiderAnim* riderAnim = mRiderAnim;
             riderAnim->OrientationOffset.P = t4vect_Origin;
-            riderAnim->OrientationOffset.Q = AxisAngle_6848(t4vect_ZAxis, -yaw);
+            riderAnim->OrientationOffset.Q.setAxisAngle(t4vect_ZAxis, -yaw);
         } else if (prev == kRSM_BS) {
             rotateOrientation(GetUp_6848(this), -1.5707964f);
             mRiderAnim->changeHeadingOffset(-1.5707964f);
             float yaw = 0.0f;
             cRiderAnim* riderAnim = mRiderAnim;
             riderAnim->OrientationOffset.P = t4vect_Origin;
-            riderAnim->OrientationOffset.Q = AxisAngle_6848(t4vect_ZAxis, -yaw);
+            riderAnim->OrientationOffset.Q.setAxisAngle(t4vect_ZAxis, -yaw);
         }
         doRailslideModeOrientation();
     }
@@ -1195,9 +984,9 @@ static inline float Clamp_6F78(float x, float lo, float hi)
 }
 
 
-static inline t4VectorInit Front_6F78(const sAnimModelBone* animModelBone)
+static inline t4Vector Front_6F78(const sAnimModelBone* animModelBone)
 {
-    return t4VectorInit(
+    return t4Vector(
         2.0f * (animModelBone->rot.y * animModelBone->rot.x - animModelBone->rot.w * animModelBone->rot.z),
                     1.0f - 2.0f * (animModelBone->rot.z * animModelBone->rot.z + animModelBone->rot.x * animModelBone->rot.x),
                     2.0f * (animModelBone->rot.y * animModelBone->rot.z + animModelBone->rot.w * animModelBone->rot.x),
@@ -1234,13 +1023,13 @@ bool cRider::checkRailBodyCollisions()
     }
     float speed = Vec4Length(mVelocity);
     if (speed > 0.001f) {
-        float back = Vec4Dot(Vec4Sub(hit.Ipos, animModelBone->pos), mVelocity);
+        float back = Vec4Dot(hit.Ipos - animModelBone->pos, mVelocity);
         if (back < speed * -0.2f) {
             return false;
         }
     }
-    float along = Clamp_6F78(Vec4Dot(dir, Vec4Sub(hit.Ipos, animModelBone->pos)), -50.0f, 50.0f);
-    t4Vector delta = Vec4Sub(Vec4Add(animModelBone->pos, Vec4Scale(dir, along)), hit.Ipos);
+    float along = Clamp_6F78(Vec4Dot(dir, hit.Ipos - animModelBone->pos), -50.0f, 50.0f);
+    t4Vector delta = animModelBone->pos + dir * along - hit.Ipos;
     if (Vec4Length(delta) > 50.0f) {
         return false;
     }
@@ -1251,7 +1040,7 @@ bool cRider::checkRailBodyCollisions()
     float vn = Vec4Dot(mVelocity, hit.Inorm);
     if (vn < 0.0f) {
         vn = -vn;
-        Vec4ScaleInPlace(hit.Inorm, -1.0f);
+        hit.Inorm *= -1.0f;
     }
     if (hit.Inst != 0) {
         cInstanceNode* handler = hit.Inst->m_pActiveNode;
@@ -1263,26 +1052,26 @@ bool cRider::checkRailBodyCollisions()
     info.Pos = hit.Ipos;
     info.Direct = Vec4Normalize(mVelocity);
     info.Vel = vn;
-    t4Vector off = Vec4Sub(animModelBone->pos, hit.Ipos);
-    Vec4SubInPlaceSetReorder(off, Vec4Scale(hit.Inorm, Vec4Dot(off, hit.Inorm)));
+    t4Vector off = animModelBone->pos - hit.Ipos;
+    Vec4SubInPlaceSetReorder(off, hit.Inorm * Vec4Dot(off, hit.Inorm));
     if (isGroundNormalValid()) {
-        Vec4SubInPlaceSetReorder(off, Vec4Scale(mGroundNormal, Vec4Dot(off, mGroundNormal)));
+        Vec4SubInPlaceSetReorder(off, mGroundNormal * Vec4Dot(off, mGroundNormal));
     }
     float offLen = Vec4Length(off);
     if (offLen < 0.001f) {
         off = hit.Inorm;
     } else {
-        Vec4DivInPlace(off, offLen);
+        off /= offLen;
     }
     info.Reflect = off;
     float clearance = Vec4Dot(delta, off);
     if (clearance < 50.0f) {
-        moveFromCollision(Vec4Scale(off, 50.0f - clearance));
+        moveFromCollision(off * (50.0f - clearance));
     }
     t4Vector oldVel = mVelocity;
-    float push = MaxOf(Vec4Dot(off, Vec4Sub(hit.Ivel, mVelocity)), 0.0f) + kph2cps(2.0f);
-    Vec4AddInPlace(mVelocity, Vec4Scale(off, push));
-    t4Vector imp = Vec4Scale(Vec4Sub(oldVel, mVelocity), (float)SSXApp->TimerHz);
+    float push = MaxOf(Vec4Dot(off, hit.Ivel - mVelocity), 0.0f) + kph2cps(2.0f);
+    mVelocity += off * push;
+    t4Vector imp = (oldVel - mVelocity) * (float)SSXApp->TimerHz;
     if (hit.Inst != 0) {
         cInstanceNode* handler = hit.Inst->m_pActiveNode;
         if (handler != 0) {
@@ -1305,131 +1094,22 @@ INCLUDE_ASM("ai/ridercollide", cRider_checkHandplantCollisions);
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
 
-// 16-byte vector with inline constructors (a non-POD sibling of t4Vector, as in ai/ai); stores x, y, z, w.
-struct sVec4 : t4Vector
-{
-    sVec4() {}
-    sVec4(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-} __attribute__((aligned(16)));
-
-// PORT: PS2-only VU0 inline asm (vector subtract; sVec4 operands).
-static inline sVec4 SubV(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    sVec4 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    sVec4 r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 static inline float Clamp(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
-// PORT: PS2-only VU0 inline asm (vector divided by scalar; sVec4 operands).
-static inline sVec4 DivV(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    sVec4 r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-#else
-    sVec4 r;
-    float inv = 1.0f / s;
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-
-
 // PORT: the project names these __FPv (one param); callers pass a state too.
 
 
-
-// PORT: PS2-only VU0 inline asm (vector times scalar, sVec4 operands).
-static inline sVec4 ScaleV_7578(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    sVec4 r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-#else
-    sVec4 r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector add, sVec4 operands; "memory" clobber).
-static inline sVec4 AddV_7578(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    sVec4 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec4 r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
 
 static inline float Max_7578(float a, float b)
 {
     return MaxOf(a, b);
 }
 
-static inline sVec4 Up_7578(cRider* self) { return *(sVec4*)&self->RiderRoot.row[2]; }
-static inline sVec4 Front_7578(cRider* self) { return *(sVec4*)&self->mMatrix.row[1]; }
+static inline t4Vector Up_7578(cRider* self) { return self->RiderRoot.row[2]; }
+static inline t4Vector Front_7578(cRider* self) { return self->mMatrix.row[1]; }
 
 // Speeds are written in km/h and converted to game units (m/s).
 static inline float Kph_7578(float kph) { return kph / 3.6f; }
@@ -1459,28 +1139,28 @@ bool cRider::checkHandplantCollisions()
             return false;
     }
     float spd = Vec4Length(mVelocity);
-    sVec4 dir;
+    t4Vector dir;
     tIntersectInfo hit;
     if (spd > Kph_7578(100.0f))
-        dir = DivV(mVelocity, spd);
+        dir = mVelocity / spd;
     else
         dir = Front_7578(this);
-    sVec4 probePos = AddV_7578(mPosition, ScaleV_7578(dir, 300.0f));
+    t4Vector probePos = mPosition + dir * 300.0f;
     if (!mOverlapList->splineIntersect(&probePos, &hit, 2, 300.0f))
         return false;
     if (AbsF(hit.Inorm.z) > 0.9f)
         return false;
-    sVec4 toHit = SubV(hit.Ipos, probePos);
+    t4Vector toHit = hit.Ipos - probePos;
     if (Vec4Length(toHit) > 300.0f)
         return false;
-    toHit = SubV(hit.Ipos, mPosition);
+    toHit = hit.Ipos - mPosition;
     if (Vec4Dot(mVelocity, toHit) < 0.0f)
         return false;
     spd = Max_7578(spd, Kph_7578(1000.0f));
     float speedRatio = Clamp(Kph_7578(5000.0f) / spd, 0.5f, 1.5f);
     float enterSec = speedRatio * 0.5f;
     if (Vec4Dot(hit.Inorm, mVelocity) < 0.0f)
-        Vec4ScaleInPlace(hit.Inorm, -1.0f);
+        hit.Inorm *= -1.0f;
     setControlState(CS_Void);
     mRiderHandler->cHandplantMotion::init(enterSec, &hit);
     mRiderHandler->cHandplantControl::init(enterSec, &hit, mRiderHandler->IsToeside);
@@ -1494,36 +1174,9 @@ bool cRider::checkHandplantCollisions()
 INCLUDE_ASM("ai/ridercollide", cRider_checkOpponentCollisions);
 #ifdef SKIP_ASM
 extern "C" int tEventFlags_isSet1(void*, int);
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector Scale_7888(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-#else
-    t4Vector r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
 // Rider-rider collisions: for every other active rider, push the two apart when their sphere trees touch
 // (and exchange momentum along the contact), then shove the other rider when this one runs into it.
 
-
-// Vector times scalar.
-static inline t4Vector operator*(const t4Vector& v, float s) { return Scale_7888(v, s); }
 
 /**
  * Handles this rider's contacts with the other riders: pushes overlapping bodies apart and lands shoves.
@@ -1562,12 +1215,9 @@ void cRider::checkOpponentCollisions()
                 t4Vector selfPush = dir * -0.55f;
                 t4Vector otherPush = dir * 0.55f;
                 if (isGroundNormalValid())
-                    Vec4SubInPlaceSplitNoClobberNoReorder(selfPush,
-                                                          Scale_7888(mGroundNormal, Vec4Dot(selfPush, mGroundNormal)));
+                    selfPush -= mGroundNormal * Vec4Dot(selfPush, mGroundNormal);
                 if (other->isGroundNormalValid())
-                    Vec4SubInPlaceSplitNoClobberNoReorder(otherPush,
-                                                          Scale_7888(other->mGroundNormal,
-                                                                     Vec4Dot(otherPush, other->mGroundNormal)));
+                    otherPush -= other->mGroundNormal * Vec4Dot(otherPush, other->mGroundNormal);
                 moveFromCollision(selfPush);
                 other->moveFromCollision(otherPush);
                 if (srec->CollideTick < AITick() - 3) {
@@ -1588,20 +1238,20 @@ void cRider::checkOpponentCollisions()
             other->mRiderAnim->getCurrentAnimSequence(1)->Events.isSet1(0) &&
             !other->mRiderAnim->getCurrentAnimSequence(1)->Events.isSet1(1))
             continue;
-        t4Vector toOther = Vec4SubNoClobber(other->mPosition, mPosition);
+        t4Vector toOther = other->mPosition - mPosition;
         float len = Vec4Length(toOther);
         if (len > 150.0f)
             continue;
         if (len < 0.001f)
             continue;
-        t4Vector n = Vec4DivNoClobber(toOther, len);
+        t4Vector n = toOther / len;
         if (!(Vec4Dot(n, PunchVect) > 0.0f))
             continue;
         float attr = ((cBEStatInterface*)cBE::getBE()->getInterface(3))->getStrikingAttrib(mAIIndex, mStatsIndex);
         float spd = Vec4Length(mVelocity);
         float k = (attr * 3.0001144f + 1.0f) * (PunchStrength + 0.5f) * 599.974f;
         if (0.001f < spd)
-            n = Vec4AddNoClobber(Scale_7888(n, 0.5f), Scale_7888(mVelocity, 0.5f / spd));
+            n = n * 0.5f + mVelocity * (0.5f / spd);
         other->doOpponentCollision(this, &n, 1, k);
         orec->PunchTick = AITick();
     }
@@ -1643,13 +1293,12 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
     float absSpd = AbsF(speed);
     float lim = kph2cps(20.0f);
     float clampedSpeed = Clamp_7E70(speed, -lim, lim);
-    t4Vector imp = Vec4ScaleNoClobber(*n, clampedSpeed);
+    t4Vector imp = *n * clampedSpeed;
     if (isGroundNormalValid()) {
-        Vec4AddInPlaceSplitNoReorder(*(&mVelocity),
-                                     Vec4SubNoClobber(imp, Vec4ScaleNoClobber(*(&mGroundNormal),
-                                                                              Vec4Dot(imp, *(&mGroundNormal)))));
+        Vec4AddInPlaceSplitNoReorder(mVelocity,
+                                     imp - mGroundNormal * Vec4Dot(imp, mGroundNormal));
     } else {
-        Vec4AddInPlaceSplitNoReorder(*(&mVelocity), imp);
+        Vec4AddInPlaceSplitNoReorder(mVelocity, imp);
         if (getMotionState() == MS_Air || (getMotionState() == MS_Wipeout
             && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air)) {
             t4Vector* pos = getPosition();
@@ -1666,8 +1315,8 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
         return;
     float otherDist = mRelations[other->mAIIndex].mDistance;
     tCollideInfo info;
-    info.Pos = Vec4AddNoClobber(*(&mPosition), Vec4ScaleNoClobber(*n, otherDist));
-    info.Direct = Vec4Normalize(*(&mVelocity));
+    info.Pos = mPosition + *n * otherDist;
+    info.Direct = Vec4Normalize(mVelocity);
     info.Reflect = *n;
     info.Vel = clampedSpeed;
     if ((cBERules_mRules.MyRules.Flags >> 5) & 1)
@@ -1680,7 +1329,7 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
         if (AbsF(dz) < AbsF(dy) && AbsF(dx) < AbsF(dy)) {
             if (dy < 0.0f) {
                 unsigned int k;
-                if (Vec4Length(*(&mVelocity)) > kHighSpeedCollideThresh)
+                if (Vec4Length(mVelocity) > kHighSpeedCollideThresh)
                     k = (unsigned int)AIrand() % 6;
                 else
                     k = (unsigned int)AIrand() % 3;
@@ -1758,7 +1407,7 @@ void cRider::doBump(tCollideInfo* info, int flag)
         float side = Vec4Dot(Get_8388((char*)&mMatrix), ((const tCollideInfo*)info)->Reflect);
         if (IsRidingFakie)
             side = -side;
-        if (((const tCollideInfo*)info)->Vel < kph2cps(40.0f) && Vec4Length(*(&mVelocity)) > kph2cps(50.0f) &&
+        if (((const tCollideInfo*)info)->Vel < kph2cps(40.0f) && Vec4Length(mVelocity) > kph2cps(50.0f) &&
             getMotionState() != MS_Railslide) {
             float spinRate = mSpinRate;
             if (AbsF(spinRate) < 6.2831855f) {
@@ -1784,106 +1433,6 @@ void cRider::doBump(tCollideInfo* info, int flag)
 //100%
 INCLUDE_ASM("ai/ridercollide", cRider_isRailBoardIntersect);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4VectorInit Add_86B8(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4VectorInit Sub_86B8(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    t4VectorInit r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4VectorInit Scale_86B8(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-#else
-    t4VectorInit r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector divided by scalar).
-static inline t4VectorInit Div_86B8(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s));
-    return r;
-#else
-    t4VectorInit r;
-    float inv = 1.0f / s;
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 static inline float Clamp_86B8(float v, float lo, float hi)
 {
     return (v >= lo) ? MinOf(v, hi) : lo;
@@ -1894,9 +1443,9 @@ static inline float Lerp_86B8(float a, float b, float t)
     return t * a + (1.0f - t) * b;
 }
 
-static inline t4VectorInit Fwd_86B8(const sAnimModelBone* n)
+static inline t4Vector Fwd_86B8(const sAnimModelBone* n)
 {
-    return t4VectorInit(1.0f - (n->rot.y * n->rot.y + n->rot.z * n->rot.z) * 2.0f,
+    return t4Vector(1.0f - (n->rot.y * n->rot.y + n->rot.z * n->rot.z) * 2.0f,
                     (n->rot.x * n->rot.y + n->rot.w * n->rot.z) * 2.0f,
                     (n->rot.x * n->rot.z - n->rot.w * n->rot.y) * 2.0f,
                     0.0f);
@@ -1920,7 +1469,7 @@ bool cRider::isRailBoardIntersect(const t4Vector& tgt, const t4Vector& dir)
 {
     sAnimModelBone* n = &(mAnimModel->bones)[mBoneBoardRoot];
     const t4Vector& fwd = Fwd_86B8(n);
-    t4VectorInit pos = Add_86B8(n->pos, mModelOffset);
+    t4Vector pos = n->pos + mModelOffset;
     float blend = mSlewed[9].cur;
     float nearR = Lerp_86B8(50.0f, 30.0f, blend);
     float farR;
@@ -1928,23 +1477,23 @@ bool cRider::isRailBoardIntersect(const t4Vector& tgt, const t4Vector& dir)
         farR = Lerp_86B8(170.0f, 100.0f, blend);
     else
         farR = Lerp_86B8(170.0f, 50.0f, blend);
-    float proj = Vec4Dot(fwd, Sub_86B8(tgt, pos));
+    float proj = Vec4Dot(fwd, tgt - pos);
     float lo = nearR - farR;
     float hi = farR - nearR;
-    t4VectorInit diff = Sub_86B8(Add_86B8(pos, Scale_86B8(fwd, Clamp_86B8(proj, lo, hi))), tgt);
+    t4Vector diff = pos + fwd * Clamp_86B8(proj, lo, hi) - tgt;
     if (Vec4Length(diff) <= nearR)
         return true;
     float dd = Vec4Dot(dir, fwd);
     float den = 1.0f - dd * dd;
     if (den < 0.001f)
         return false;
-    t4VectorInit relScaled = Div_86B8(Sub_86B8(pos, tgt), den);
-    float along = Vec4Dot(relScaled, Sub_86B8(Scale_86B8(dir, dd), fwd));
-    t4VectorInit probePos = Add_86B8(pos, Scale_86B8(fwd, Clamp_86B8(along, lo, hi)));
+    t4Vector relScaled = (pos - tgt) / den;
+    float along = Vec4Dot(relScaled, dir * dd - fwd);
+    t4Vector probePos = pos + fwd * Clamp_86B8(along, lo, hi);
     tIntersectInfo hit;
     if (!mOverlapList->splineIntersect(&probePos, (tIntersectInfo*)&hit.Ipos, 1, 300.0f))
         return false;
-    diff = Sub_86B8(probePos, hit.Ipos);
+    diff = probePos - hit.Ipos;
     return Vec4Length(diff) <= nearR;
 }
 #endif
@@ -1969,13 +1518,13 @@ int cRider::isRailLandSuccess(tIntersectInfo& hit)
     if (getMotionState() != MS_Ground && getMotionState() != MS_Air)
         return 0;
     sAnimModelBone* boardRoot = &mAnimModel->bones[mBoneBoardRoot];
-    t4Vector boardCenter = Vec4Add(boardRoot->pos, *(&mModelOffset));
+    t4Vector boardCenter = boardRoot->pos + mModelOffset;
     if (!mOverlapList->splineIntersect(&boardCenter, (tIntersectInfo*)&hit.Ipos, 1, 300.0f))
         return 0;
-    float spd = Vec4Length(*(&mVelocity));
+    float spd = Vec4Length(mVelocity);
     if (0.001f < spd) {
-        t4Vector toRail = Vec4SubNoClobber(hit.Ipos, boardCenter);
-        if (Vec4Dot(toRail, *(&mVelocity)) < spd * -0.2f)
+        t4Vector toRail = hit.Ipos - boardCenter;
+        if (Vec4Dot(toRail, mVelocity) < spd * -0.2f)
             return 0;
     }
     if (mRiderAnim->getCurrentAnimCategory(2) == kANCAT_Grab) {

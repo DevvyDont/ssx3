@@ -2369,33 +2369,6 @@ extern "C" void cFont_centertext(void*, float, float, char*);
 extern "C" unsigned int strlen(const char*);
 void cOVStateHUD1P_calcElemPos_00C0(void*, t2Vector*, void*, t2Vector*, const t2Vector&, int, int, int) __asm__("cOVStateHUD1P_calcElemPos");
 
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float vu0Length_00C0(const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-#else
-    float r;
-    r = __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 static inline void ScaleV2_00C0(t2Vector& v, float s)
 {
     v.x *= s;
@@ -2463,7 +2436,7 @@ extern "C" void cOVStateHUD1P_renderSpeed(cOVStateHUD1P* self, char* obj, cRider
     char* kmh = str_KM_H;
     char* mph = str_MPH;
     char* units = kmh;
-    float speed = vu0Length_00C0(*rider->getVelocity()) * 0.035999998450279236f;
+    float speed = Vec4Length(*rider->getVelocity()) * 0.035999998450279236f;
     if (!settings.metric) {
         speed *= 0.6209999918937683f;
         units = mph;

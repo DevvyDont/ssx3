@@ -41,13 +41,7 @@
 extern "C" int AITick();
 struct cRider;
 // t4Vector with an element-wise constructor.
-struct t4VectorInit : t4Vector
-{
-    t4VectorInit() {}
-    t4VectorInit(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
 
-extern t4VectorInit t4vect_Origin_12BE20 __asm__("t4vect_Origin");
 extern char t4vect_Zero_view[] __asm__("t4vect_Zero");
 #endif
 
@@ -72,7 +66,7 @@ extern void* cWScriptMan_TheWScriptMan;
  */
 void cWipeoutControl::gainFocus()
 {
-    tPose* boardPrevPose = &(*(&BoardPrevPose));
+    tPose* boardPrevPose = &BoardPrevPose;
     mPowerUpTrickTimer = 0.0f;
     mPowerUpBoostTimer = 0.0f;
     IsNewImpact = 0;
@@ -82,8 +76,8 @@ void cWipeoutControl::gainFocus()
     // a bone (pos, rot) is a pose (P, Q): copied whole
     RiderPrevPose = *(tPose*)&rider->mAnimModel->bones[rider->mBoneHips];
     BoardPrevPose = *(tPose*)&rider->mAnimModel->bones[rider->mBoneBoardChild];
-    Vec4AddInPlaceSplitNoClobber(RiderPrevPose.P, mModelOffset);
-    Vec4AddInPlaceSplitNoClobber(BoardPrevPose.P, mModelOffset);
+    RiderPrevPose.P += mModelOffset;
+    BoardPrevPose.P += mModelOffset;
     RiderState = kRS_Launch;
     if (mRiderAnim->getCurrentAnimCategory(2) == kANCAT_WHitNoBoard)
     {
@@ -179,91 +173,9 @@ INCLUDE_ASM("ai/control/wipeoutcontrol", cWipeoutControl_updateLaunch);
 #ifdef SKIP_ASM
 extern "C" void cWipeoutControl_playWipeoutHitTransitionAnim(cWipeoutControl* self);
 
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4VectorInit Sub_12CD20(const t4Vector& a, const t4Vector& b)
+static inline t4Vector Conj_12CD20(const tPose& p)
 {
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4VectorInit Scale_12CD20(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline t4VectorInit QuatMul_12CD20(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorInit Conj_12CD20(const tPose& p)
-{
-    t4VectorInit r;
+    t4Vector r;
     r.w = p.Q.w;
     r.x = p.Q.x;
     r.y = p.Q.y;
@@ -299,21 +211,18 @@ void cWipeoutControl::updateLaunch()
         cAnimSequence* an = mRiderAnim->getCurrentAnimSequence(2);
         float rate = an->TimeScale;
         float invDeltaTime = rate / ((framePercent - PrevFramePercent) * an->SubAnims[0].TotalTime);
-        t4VectorInit vel = Scale_12CD20(Scale_12CD20(Sub_12CD20(pose->P, RiderPrevPose.P),
-                                                     mRiderAnim->FrameRateFactor), invDeltaTime);
+        t4Vector vel = (pose->P - RiderPrevPose.P) * mRiderAnim->FrameRateFactor * invDeltaTime;
         float doubleInvDeltaTime = invDeltaTime + invDeltaTime;
-        t4VectorInit deltaQuat = Sub_12CD20(pose->Q, RiderPrevPose.Q);
-        t4VectorInit angVelQuat = QuatMul_12CD20(deltaQuat, Conj_12CD20(*pose));
-        t4VectorInit angvel = Scale_12CD20(t4VectorInit(angVelQuat.x, angVelQuat.y, angVelQuat.z, 0.0f),
-                                           doubleInvDeltaTime);
+        t4Vector deltaQuat = pose->Q - RiderPrevPose.Q;
+        t4Vector angVelQuat = QuatMul(deltaQuat, Conj_12CD20(*pose));
+        t4Vector angvel = t4Vector(angVelQuat.x, angVelQuat.y, angVelQuat.z, 0.0f) * doubleInvDeltaTime;
         mRiderHandler->throwRider(mVelocity, angvel);
         if (mRiderAnim->getCurrentAnimCategory(2) == kANCAT_WHitLoseBoard)
         {
-            vel = Scale_12CD20(Scale_12CD20(Sub_12CD20(boardPose->P, BoardPrevPose.P),
-                                            mRiderAnim->FrameRateFactor), invDeltaTime);
-            deltaQuat = Sub_12CD20(boardPose->Q, BoardPrevPose.Q);
-            angVelQuat = QuatMul_12CD20(deltaQuat, Conj_12CD20(*boardPose));
-            angvel = Scale_12CD20(t4VectorInit(angVelQuat.x, angVelQuat.y, angVelQuat.z, 0.0f), doubleInvDeltaTime);
+            vel = (boardPose->P - BoardPrevPose.P) * mRiderAnim->FrameRateFactor * invDeltaTime;
+            deltaQuat = boardPose->Q - BoardPrevPose.Q;
+            angVelQuat = QuatMul(deltaQuat, Conj_12CD20(*boardPose));
+            angvel = t4Vector(angVelQuat.x, angVelQuat.y, angVelQuat.z, 0.0f) * doubleInvDeltaTime;
             mRiderHandler->throwItem(&vel, &angvel, boardPose);
         }
         if (mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air)
@@ -336,8 +245,8 @@ void cWipeoutControl::updateLaunch()
     if (framePercent < 0.95f)
     {
         PrevFramePercent = framePercent;
-        (*(&RiderPrevPose)) = *pose;
-        (*(&BoardPrevPose)) = *boardPose;
+        RiderPrevPose = *pose;
+        BoardPrevPose = *boardPose;
     }
 }
 #endif
@@ -394,7 +303,7 @@ static inline float aiRatio_12D160(float v, float hi)
 void cWipeoutControl::updateGround()
 {
     cRider* rider = this;
-    float speed = Vec4Length(*(&rider->mVelocity));
+    float speed = Vec4Length(rider->mVelocity);
     if (rider->mViewIndex >= 0)
     {
         float speedScalar = speed * 0.036f;
@@ -414,7 +323,7 @@ void cWipeoutControl::updateGround()
     {
         IsNewImpact = 0;
         cRider* rider4 = this;
-        rider4->vibrationBump(Vec4Length(*(&LatestImpact)));
+        rider4->vibrationBump(Vec4Length(LatestImpact));
         return;
     }
     if (aiIsOne_12D160((char*)static_cast<cRider*>(this)) && speed < kph2cps(1.0f))
@@ -515,14 +424,13 @@ void cWipeoutControl::updateAir()
         if (mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Ground)
         {
             if (mGroundNormal.z > 0.9f &&
-                Vec4Dot(*(&LatestImpact), *(&mGroundNormal)) <
-                    Vec4Length(*(&LatestImpact)) * -0.9f)
+                Vec4Dot(LatestImpact, mGroundNormal) <
+                    Vec4Length(LatestImpact) * -0.9f)
             {
                 playWipeoutStuckAnim();
                 cRider* rider2 = this;
-                t4Vector normalVel = Vec4ScaleNoClobber(*(&rider2->mGroundNormal),
-                    Vec4Dot(*(&rider2->mGroundNormal), *(&rider2->mVelocity)));
-                *(&rider2->mVelocity) = normalVel;
+                t4Vector normalVel = rider2->mGroundNormal * Vec4Dot(rider2->mGroundNormal, rider2->mVelocity);
+                rider2->mVelocity = normalVel;
                 RiderState = cWipeoutControl::kRS_Stuck;
             }
             else
@@ -547,7 +455,7 @@ void cWipeoutControl::updateAir()
         }
         IsNewImpact = 0;
         cRider* rider3 = this;
-        rider3->vibrationBump(Vec4Length(*(&LatestImpact)));
+        rider3->vibrationBump(Vec4Length(LatestImpact));
         return;
     }
     if (mRiderAnim->isCurrentAnimEndFlag(2) != 0 ||
@@ -601,7 +509,7 @@ void cWipeoutControl::updateRecover()
     {
         IsNewImpact = 0;
         cRider* rider = this;
-        rider->vibrationBump(Vec4Length(*(&LatestImpact)));
+        rider->vibrationBump(Vec4Length(LatestImpact));
         cAudioInterface_bxAudio()->Land(this, 0.0f);
     }
     cRider* rider = this;
@@ -1007,188 +915,6 @@ extern sCfg_E010 kAnimIDInvalid_2_E010 __asm__("kAnimIDInvalid_ai");
 extern "C" void func_0030ECD8(void* xf, void* model, void* buf, int a3);
 
 
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline t4VectorInit QuatMul_12E010(const t4VectorInit& a, const t4VectorInit& b)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4VectorInit Sub_12E010(const t4VectorInit& a, const t4VectorInit& b)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4VectorInit Add_12E010(const t4VectorInit& a, const t4VectorInit& b)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (v rotated by quaternion q).
-static inline t4VectorInit Rot_12E010(const t4VectorInit& q, const t4VectorInit& v)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vsub.w    $vf8, $vf8, $vf8\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vopmula.xyz ACC, $vf4, $vf6\n"
-        "vopmsub.xyz $vf7, $vf6, $vf4\n"
-        "vmulaw.xyz ACC, $vf5, $vf0w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
-        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
-        "sqc2      $vf8, %0\n"
-        : "=m"(r)
-        : "m"(q), "m"(v)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    float diff = q.y * v.z - v.y * q.z;
-    float prod = diff * q.w;
-    float diff1 = q.x * v.y - v.x * q.y;
-    float diff2 = q.z * v.x - v.z * q.x;
-    float diff3 = q.y * diff1 - diff2 * q.z;
-    float prod1 = diff2 * q.w;
-    float diff4 = q.z * diff - diff1 * q.x;
-    float prod2 = diff1 * q.w;
-    float diff5 = q.x * diff2 - diff * q.y;
-    r.x = v.x + prod + prod + diff3 + diff3;
-    r.y = v.y + prod1 + prod1 + diff4 + diff4;
-    r.z = v.z + prod2 + prod2 + diff5 + diff5;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4VectorInit Scale_12E010(const t4VectorInit& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorInit Conj_12E010(const tPose& p)
-{
-    t4VectorInit r;
-    r.w = (*(t4VectorInit*)&p.Q).w;
-    r.x = (*(t4VectorInit*)&p.Q).x;
-    r.y = (*(t4VectorInit*)&p.Q).y;
-    r.z = (*(t4VectorInit*)&p.Q).z;
-    r.x = -r.x;
-    r.y = -r.y;
-    r.z = -r.z;
-    return r;
-}
-
-static inline tPose Invert_12E010(const tPose& a)
-{
-    tPose r;
-    (*(t4VectorInit*)&r.Q) = Conj_12E010(a);
-    (*(t4VectorInit*)&r.P) = Add_12E010(
-        Scale_12E010(Rot_12E010((*(t4VectorInit*)&r.Q), Sub_12E010((*(t4VectorInit*)&a.P), t4vect_Origin_12BE20)),
-                     -1.0f),
-        t4vect_Origin_12BE20);
-    return r;
-}
-
-static inline tPose Combine_12E010(const tPose& a, const tPose& b)
-{
-    tPose r;
-    (*(t4VectorInit*)&r.Q) = QuatMul_12E010((*(t4VectorInit*)&a.Q), (*(t4VectorInit*)&b.Q));
-    (*(t4VectorInit*)&r.P) = Add_12E010(
-        Rot_12E010((*(t4VectorInit*)&a.Q), Sub_12E010((*(t4VectorInit*)&b.P), t4vect_Origin_12BE20)),
-        (*(t4VectorInit*)&a.P));
-    return r;
-}
-
 /**
  * Plays the stuck clip (kAID_WS_NB_FwdFaceDown with the board detached, else kAID_WS_FwdFaceDown) with its root
  * re-based so the body does not jump.
@@ -1209,17 +935,17 @@ void cWipeoutControl::playWipeoutStuckAnim()
     func_0030ECD8(&newPose, mAnimModel, &frame, 0);
     cRider* rd = this;
     cAnimModel* trk = rd->mAnimModel;
-    t4VectorInit* n = (t4VectorInit*)((rd->mBoneHips << 4) + (int)trk->localPos);
+    t4Vector* n = (t4Vector*)((rd->mBoneHips << 4) + (int)trk->localPos);
     tPose node;
-    node.P = t4VectorInit(n->x * trk->ScaleVect.x, n->y * trk->ScaleVect.y,
+    node.P = t4Vector(n->x * trk->ScaleVect.x, n->y * trk->ScaleVect.y,
                             n->z * trk->ScaleVect.z, n->w * trk->ScaleVect.w);
-    node.Q = *(t4VectorInit*)((char*)rd->mAnimModel->localRot + (rd->mBoneHips << 4));
-    tPose y = Combine_12E010(node, Invert_12E010(newPose));
+    node.Q = *(tQuaternion*)((char*)rd->mAnimModel->localRot + (rd->mBoneHips << 4));
+    tPose y = node * newPose.invert();
     tPose* rx = (tPose*)(&mPosition);
-    *rx = Combine_12E010(*rx, y);
+    *rx = *rx * y;
     updateOrientationImplicit();
     cRider* rd3 = this;
-    tPose w = Invert_12E010(y);
+    tPose w = y.invert();
     rd3->mRiderAnim->changeOrientationOffset(w);
     mRiderAnim->play(anim, false, -1.0f);
 }
@@ -1289,7 +1015,7 @@ float cWipeoutControl::chooseTumbleAnimRate()
     cRiderHandler* handler = rider->mRiderHandler;
     cAnimSequence* animSeq = rider->mRiderAnim->getCurrentAnimSequence(2);
     float rawRate =
-        Vec4Length(*(&handler->RiderAngVelocity)) * animSeq->SubAnims[0].TotalTime * (1.0f / 6.2831855f);
+        Vec4Length(handler->RiderAngVelocity) * animSeq->SubAnims[0].TotalTime * (1.0f / 6.2831855f);
     float res = aiClamp_12E528(rawRate, 0.5f, 2.0f);
     if (mRiderAnim->getCurrentAnimCategory(2) == kANCAT_WSlide ||
         mRiderAnim->getCurrentAnimCategory(2) == kANCAT_WSlideNoBoard)

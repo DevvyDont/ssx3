@@ -744,7 +744,7 @@ INCLUDE_ASM("object/crowdman3d", tCrowdBlock3d_buildPartMatrices);
 
 
 struct sDbMat_4AA0 {
-    t4Vector r[4];
+    t4vect r[4];
 };
 
 struct sDbPart_4AA0 {

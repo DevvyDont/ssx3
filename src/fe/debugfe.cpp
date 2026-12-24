@@ -954,7 +954,7 @@ void cDebugMenuScreen::update()
     switch (SelectedItem) {
     case kGamePathItem: {
         cBENewRaceInterface* race = (cBENewRaceInterface*)((cBE*)SSXApp_b4->be)->getInterface(0);
-        cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
+        cBERaceDB* beRaceDB = &cBENewRaceInterface_newRace;
         int quick = beRaceDB->cGamePath;
         if (dir == kMenuKeyRight) {
             quick = (quick + 1) % 3;
@@ -1032,7 +1032,7 @@ void cDebugMenuScreen::update()
     }
     case kGameModeItem: {
         cBENewRaceInterface* race = (cBENewRaceInterface*)((cBE*)SSXApp_b4->be)->getInterface(0);
-        cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
+        cBERaceDB* beRaceDB = &cBENewRaceInterface_newRace;
         if (beRaceDB->cGamePath == 0) {
             race->setGameMode(4);
             race->setNumberAI(0);
@@ -1089,7 +1089,7 @@ void cDebugMenuScreen::update()
     }
     case kGameEventItem: {
         cBENewRaceInterface* race = (cBENewRaceInterface*)((cBE*)SSXApp_b4->be)->getInterface(0);
-        cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
+        cBERaceDB* beRaceDB = &cBENewRaceInterface_newRace;
         int ev = beRaceDB->cGameEvent;
         if (beRaceDB->cGamePath == 0) {
             race->setGameMode(4);
@@ -1138,7 +1138,7 @@ void cDebugMenuScreen::update()
         if (dir != kMenuKeyLeft && dir != kMenuKeyRight) {
             return;
         }
-        cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
+        cBERaceDB* beRaceDB = &cBENewRaceInterface_newRace;
         if (beRaceDB->cGamePath == 0) {
             if (dir == kMenuKeyRight) {
                 currentLocation = cTrackFileMan_getNextWCBAMStartLocation_b4(&(*(sLSSub_B1B0*)&TrackFileMan),
@@ -1429,7 +1429,7 @@ struct sDebugMenuScreen {
  */
 extern "C" void cDebugMenuScreen_draw(cDebugMenuScreen* self)
 {
-    cBackgroundMan* popup = &(*(&self->BackgroundMan));
+    cBackgroundMan* popup = &self->BackgroundMan;
     if (popup->miActiveImage >= 0) {
         cBackgroundMan_renderImage(popup);
         return;

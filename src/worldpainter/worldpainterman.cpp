@@ -458,7 +458,7 @@ INCLUDE_ASM("worldpainter/worldpainterman", cWorldPainterMan_render1);
 void cWorldPainterMan::render1(cQuadTree* tree, const tQuadTreeNode* node, tBxVertex* verts, t4Vector& lo, t4Vector& hi)
 {
     if (node->m_bits.m_flags[0] & 1) {
-        t4Vector mid = Vec4Div(Vec4Add(lo, hi), 2.0f);
+        t4Vector mid = (lo + hi) / 2.0f;
         t4Vector leftEdgeMid;
         leftEdgeMid.x = lo.x;
         leftEdgeMid.y = mid.y;
@@ -495,27 +495,27 @@ void cWorldPainterMan::render1(cQuadTree* tree, const tQuadTreeNode* node, tBxVe
         corner.y = lo.y;
         corner.z = cam.z;
         corner.w = 1.0f;
-        (*(&verts[0].p)) = corner;
+        verts[0].p = corner;
         corner.x = hi.x;
         corner.y = lo.y;
         corner.z = cam.z;
         corner.w = 1.0f;
-        (*(&verts[1].p)) = corner;
+        verts[1].p = corner;
         corner.x = hi.x;
         corner.y = hi.y;
         corner.z = cam.z;
         corner.w = 1.0f;
-        (*(&verts[2].p)) = corner;
+        verts[2].p = corner;
         corner.x = lo.x;
         corner.y = hi.y;
         corner.z = cam.z;
         corner.w = 1.0f;
-        (*(&verts[3].p)) = corner;
+        verts[3].p = corner;
         corner.x = lo.x;
         corner.y = lo.y;
         corner.z = cam.z;
         corner.w = 1.0f;
-        (*(&verts[4].p)) = corner;
+        verts[4].p = corner;
         ps2GraphicsMan->RenderLineStrip(5, verts, 0);
     }
 }

@@ -25,7 +25,7 @@ float cComputer::calcTilt(const t4Vector& norm)
 {
     t4Vector side = getSide();
     t4Vector up = getUp();
-    t4Vector uNorm = Vec4SubNoClobber(norm, Vec4ScaleNoClobber(side, Vec4Dot(norm, side)));
+    t4Vector uNorm = norm - side * Vec4Dot(norm, side);
     float tilt = -Vec4Dot(Vec4Normalize(uNorm), up);
     if (mAccuracy == 1.0f)
         return tilt;
@@ -44,10 +44,10 @@ float cComputer::calcTurn(const t4Vector& desiredPos)
         up = t4vect_ZAxis;
     t4Vector front = *getVelocity();
     t4Vector side = Vec3Cross(front, up);
-    t4Vector uIdeal = Vec4Sub(desiredPos, *getPosition());
+    t4Vector uIdeal = desiredPos - *getPosition();
     uIdeal.z = 0.0f;
     uIdeal = Vec4Normalize(uIdeal);
-    uIdeal = Vec4Normalize(Vec4Sub(uIdeal, Vec4Scale(up, Vec4Dot(uIdeal, up))));
+    uIdeal = Vec4Normalize(uIdeal - up * Vec4Dot(uIdeal, up));
     float frontDot = Vec4Dot(uIdeal, front);
     float sideDot = Vec4Dot(uIdeal, side);
     float idealHeadingDel = ATan2F(sideDot, frontDot);
@@ -70,9 +70,9 @@ INCLUDE_ASM("ai/cmpturn", cComputer_calculateTargetPos);
 /** The point ahead on the path, moved by a tenth of the way the rider is off the path. */
 t4Vector cComputer::calculateTargetPos()
 {
-    t4Vector OffPathDifference = Vec4SubNoClobber(PathPos, mPosition);
-    OffPathDifference = Vec4Scale(OffPathDifference, 0.1f);
-    return Vec4AddNoClobber(AimTargetPos, OffPathDifference);
+    t4Vector OffPathDifference = PathPos - mPosition;
+    OffPathDifference = OffPathDifference * 0.1f;
+    return AimTargetPos + OffPathDifference;
 }
 #endif
 
@@ -200,9 +200,9 @@ void cComputer::attackTargetCruise(tCruiseCmd& cmd)
         if (mRelations[mTargetID].mDistance > kAIFarAheadOfOppDist && MySpeed > OppSpeed)
             cmd.setCruiseBrake(1.0f);
     } else {
-        t4Vector uVel = Vec4NormalizeNoClobber(*OpponentRider->getVelocity());
+        t4Vector uVel = Vec4Normalize(*OpponentRider->getVelocity());
         t4Vector FuturePos
-            = Vec4AddNoClobber(*OpponentRider->getPosition(), Vec4ScaleNoClobber(uVel, kAIOppInterceptDist));
+            = *OpponentRider->getPosition() + uVel * kAIOppInterceptDist;
         if (AbsF(ang) < behindOppAngle) {
             if (AbsF(ang) < recklessAngle)
                 setupRecklessCrouch(cmd);

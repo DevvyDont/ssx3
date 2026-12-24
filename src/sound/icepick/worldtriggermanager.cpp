@@ -644,12 +644,6 @@ cWorldTriggerInstance* cWorldTriggerManager::GetTriggerInstance(int objectRef, i
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerManager_HandleTrigger);
 #ifdef SKIP_ASM
-// A t4Vector built from its four components (the instance's position).
-struct sWtVec4 : t4Vector {
-    sWtVec4() {}
-    sWtVec4(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
 /**
  * Records a world audio trigger hit for this frame: finds or claims its instance, fills it and touches it.
  *
@@ -673,8 +667,8 @@ void cWorldTriggerManager::HandleTrigger(int objectRef, int volNum, int viewPort
     if (mMonitorTriggers != 0) {
         cWorldTriggerInstance* triggerInst = (cWorldTriggerInstance*)GetTriggerInstance(objectRef, volNum, viewPort);
         if (((char*)triggerInst) == 0) {
-            sWtVec4 pos4;
-            pos4 = sWtVec4(localPos.x, localPos.y, localPos.z, 1.0f);
+            t4Vector pos4;
+            pos4 = t4Vector(localPos.x, localPos.y, localPos.z, 1.0f);
             triggerInst = (cWorldTriggerInstance*)GetFreeInstance();
             triggerInst->m_bInUse = 1;
             triggerInst->m_iObjectRef = objectRef;

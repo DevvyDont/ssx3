@@ -38,7 +38,7 @@ INCLUDE_ASM("ai/motion/handplantmotion", cHandplantMotion_gainFocus);
 void cHandplantMotion::gainFocus()
 {
     cRider* rider = this;
-    rider->mVelocity = Vec4DivNoClobberVolatile(Vec4SubNoClobberVolatile(SplinePos, rider->mPosition), EnterSec);
+    rider->mVelocity = (SplinePos - rider->mPosition) / EnterSec;
 }
 #endif
 
@@ -62,30 +62,6 @@ struct sQ_8BA0 : t4Vector {
 struct sV_8BA0 : sQ_8BA0 {
     sV_8BA0(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
 };
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline sQ_8BA0 Sub_8BA0(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    sQ_8BA0 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sQ_8BA0 r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
 
 // PORT: PS2-only VU0 inline asm (normalize via rsqrt).
 static inline sQ_8BA0 Normalize_8BA0(const t4Vector& v)
@@ -144,37 +120,8 @@ static inline sQ_8BA0 Cross_8BA0(const t4Vector& a, const t4Vector& b)
 #endif /* EE_INLINE_ASM */
 }
 
-// PORT: PS2-only VU0 inline asm (vector divided by scalar).
-static inline sQ_8BA0 Div_8BA0(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    sQ_8BA0 r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sQ_8BA0 r;
-    float inv = 1.0f / s;
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline sQ_8BA0 QuatMul_8BA0(const t4Vector& a, const t4Vector& b)
+static inline sQ_8BA0 QuatMul_8BA0(const t4vect& a, const t4vect& b)
 {
 #if EE_INLINE_ASM
     sQ_8BA0 r;
@@ -208,20 +155,24 @@ static inline sQ_8BA0 QuatMul_8BA0(const t4Vector& a, const t4Vector& b)
 static inline sQ_8BA0 AxisAngle_8BA0(const t4Vector& axis, float angle)
 {
     float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
+    fSinCos(angle * 0.5f, s, c);
     return sQ_8BA0(s * axis.x, s * axis.y, s * axis.z, c);
 }
 
-static inline sQ_8BA0 Conj_8BA0(const t4Vector& q)
+struct sConj_8BA0 : t4vect {
+    sConj_8BA0(const float& ax, const float& ay, const float& az, const float& aw) { w = aw; x = ax; y = ay; z = az; }
+};
+
+static inline sConj_8BA0 Conj_8BA0(const t4vect& q)
 {
-    sQ_8BA0 r(q.x, q.y, q.z, q.w);
+    sConj_8BA0 r(q.x, q.y, q.z, q.w);
     r.x = -r.x;
     r.y = -r.y;
     r.z = -r.z;
     return r;
 }
 
-static inline t4Vector up_8BA0(cRider* r) { return r->mMatrix.row[2]; }
+static inline t4Vector up_8BA0(cRider* r) { return r->mMatrix.getZAxis(); }
 
 /**
  * Starts a handplant on a wall hit: records the start and plant points and the rotation to the plant pose.
@@ -248,7 +199,7 @@ void cHandplantMotion::init(float dur, tIntersectInfo* hit)
     SplineDir = hit->Inorm;
     SplinePos = hit->Ipos;
     sAnimModelBone* head = rider->mAnimModel->bones + rider->mBoneHead;
-    ApproachDir = Normalize_8BA0(Sub_8BA0(SplinePos, head->pos));
+    ApproachDir = Normalize_8BA0(SplinePos - head->pos);
     EnterSec = dur;
     ElapsedSec = 0.0f;
     InitTangentSpeed = Vec4Dot(mVelocity, SplineDir);
@@ -262,7 +213,7 @@ void cHandplantMotion::init(float dur, tIntersectInfo* hit)
     axis = Cross_8BA0(up_8BA0(this), t4vect_ZAxis);
     float len = Vec4Length(axis);
     if (0.001f < len) {
-        Vec4DivInPlace(axis, len);
+        axis /= len;
         deltaRot = AxisAngle_8BA0(axis, func_0031C128(MinOf(len, 1.0f)));
         idealOrientation = QuatMul_8BA0(deltaRot, idealOrientation);
     }
@@ -276,13 +227,13 @@ void cHandplantMotion::init(float dur, tIntersectInfo* hit)
     sQ_8BA0 n = Normalize_8BA0(flatSplineDir);
     IsToeside = Vec4Dot(n, fwd) < 0.0f;
     if (IsToeside)
-        Vec4ScaleInPlace(n, -1.0f);
+        n *= -1.0f;
     if (IsRidingFakie)
         IsToeside ^= 1;
     axis = Cross_8BA0(fwd, n);
     len = Vec4Length(axis);
     if (0.001f < len) {
-        Vec4DivInPlace(axis, len);
+        axis /= len;
         deltaRot = AxisAngle_8BA0(axis, func_0031C128(MinOf(len, 1.0f)));
         idealOrientation = QuatMul_8BA0(deltaRot, idealOrientation);
     }
@@ -292,16 +243,14 @@ void cHandplantMotion::init(float dur, tIntersectInfo* hit)
         ang = (1.5707964f - func_0031C128(MinOf(deltaRot.w, 1.0f))) * 2.0f;
         SnapRotationRate = ang;
         if (ang >= 0.00001f)
-            SnapRotationAxis = Div_8BA0(sV_8BA0(deltaRot.x, deltaRot.y, deltaRot.z, 0.0f),
-                    fSin(ang * 0.5f));
+            SnapRotationAxis = sV_8BA0(deltaRot.x, deltaRot.y, deltaRot.z, 0.0f) / fSin(ang * 0.5f);
         else
             SnapRotationAxis = t4vect_XAxis;
     } else {
         ang = (1.5707964f - func_0031C128(-MaxOf(deltaRot.w, -1.0f))) * 2.0f;
         SnapRotationRate = ang;
         if (ang >= 0.00001f)
-            SnapRotationAxis = Div_8BA0(sV_8BA0(deltaRot.x, deltaRot.y, deltaRot.z, 0.0f),
-                    fSin(ang * -0.5f));
+            SnapRotationAxis = sV_8BA0(deltaRot.x, deltaRot.y, deltaRot.z, 0.0f) / fSin(ang * -0.5f);
         else
             SnapRotationAxis = t4vect_XAxis;
     }
@@ -327,7 +276,7 @@ extern "C" bool cHandplantMotion_calcExitVel(void* self);
 void cHandplantMotion::loseFocus()
 {
     calcExitVel();
-    *(&mVelocity) = *(&ExitVel);
+    mVelocity = ExitVel;
 }
 #endif
 
@@ -336,144 +285,6 @@ INCLUDE_ASM("ai/motion/handplantmotion", cHandplantMotion_step);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
-
-// t4Vector with an element-wise constructor (w stored first).
-struct t4VectorWXYZ : t4Vector {
-    t4VectorWXYZ() {}
-    t4VectorWXYZ(float ax, float ay, float az, float aw) { w = aw; x = ax; y = ay; z = az; }
-};
-
-// PORT: PS2-only VU0 inline asm (vector subtract).
-static inline t4VectorWXYZ vu0Sub_91A8(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorWXYZ r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorWXYZ r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4VectorWXYZ vu0Add_91A8(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorWXYZ r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorWXYZ r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4VectorWXYZ vu0ScaleP_91A8(const t4Vector* v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorWXYZ r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(*v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorWXYZ r;
-    r.x = v->x * s;
-    r.y = v->y * s;
-    r.z = v->z * s;
-    r.w = v->w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4VectorWXYZ vu0Scale_91A8(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorWXYZ r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorWXYZ r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline t4VectorWXYZ QuatMul_91A8(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorWXYZ r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorWXYZ r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
 
 static inline int eq_91A8(cHandplantMotion* handplantMotion, const t4Vector& b)
 {
@@ -507,23 +318,22 @@ void cHandplantMotion::step()
     if (ElapsedSec <= EnterSec) {
         float progress = ElapsedSec / EnterSec;
         mPosition =
-            vu0Add_91A8(vu0Scale_91A8(vu0Sub_91A8(InitPos, SplinePos), progress * (progress - 2.0f)),
-                        InitPos);
+            (InitPos - SplinePos) * (progress * (progress - 2.0f)) + InitPos;
         mPosition.w = 1.0f;
-        t4VectorWXYZ deltaRot;
+        tQuaternion deltaRot;
         {
             float sinHalf, cosHalf;
-            fSinCos(&sinHalf, &cosHalf, SnapRotationRate * step * 0.5f);
-            deltaRot = t4VectorWXYZ(sinHalf * SnapRotationAxis.x, sinHalf * SnapRotationAxis.y,
-                                    sinHalf * SnapRotationAxis.z, cosHalf);
+            fSinCos(SnapRotationRate * step * 0.5f, sinHalf, cosHalf);
+            deltaRot = tQuaternion(cosHalf, sinHalf * SnapRotationAxis.x, sinHalf * SnapRotationAxis.y,
+                    sinHalf * SnapRotationAxis.z);
         }
-        mRotation = QuatMul_91A8(deltaRot, mRotation);
+        mRotation = QuatMul(deltaRot, mRotation);
     } else {
         mPosition = SplinePos;
         mVelocity = t4vect_Zero;
         if (eq_91A8((this), t4vect_Zero)) {
             if (calcExitVel()) {
-                AirPredictorPos = vu0Add_91A8(SplinePos, vu0ScaleP_91A8(&t4vect_ZAxis, 5.0f));
+                AirPredictorPos = SplinePos + t4vect_ZAxis * 5.0f;
                 AirPredictorVel = ExitVel;
                 mAirPredictor->startLaunchIntoAir(AirPredictorPos, AirPredictorVel, kph2cps(120.0f));
                 for (int i = 0; i < 8 || !landed_91A8(mAirPredictor); i++)
@@ -648,7 +458,7 @@ bool cHandplantMotion::calcExitVel()
         float z = 0.0f;
         float approachDot = Vec4Dot(n, ApproachDir);
         if (approachDot < z)
-            Vec4ScaleInPlaceSplitNoClobber(n, -1.0f);
+            n *= -1.0f;
         float k = 5.0f;
         if (IsRailSpline != 0)
             k = 15.0f;
@@ -668,7 +478,7 @@ bool cHandplantMotion::calcExitVel()
         float z = 0.0f;
         float approachDot = Vec4Dot(n, ApproachDir);
         if (z < approachDot)
-            Vec4ScaleInPlaceSplitNoClobber(n, -1.0f);
+            n *= -1.0f;
         float k = 5.0f;
         if (IsRailSpline != 0)
             k = 15.0f;

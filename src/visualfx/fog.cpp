@@ -142,17 +142,10 @@ extern "C" int cFogParticleMan__FogSortFuc(tFogSortKey* lhs, tFogSortKey* rhs)
 //100%
 INCLUDE_ASM("visualfx/fog", cPS2FogParticleMan_addFogInstance);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-struct sV3_C190 {
-    float x, y, z;
-    sV3_C190() {}
-    sV3_C190(float a, float b, float c) : x(a), y(b), z(c) {}
-};
-
 struct sV4_C190 {
     float x, y, z, w;
     sV4_C190() {}
-    sV4_C190(const sV3_C190& v, const float& vw) : x(v.x), y(v.y), z(v.z), w(vw) {}
+    sV4_C190(const t3Vector& v, const float& vw) : x(v.x), y(v.y), z(v.z), w(vw) {}
     sV4_C190(float vx, float vy, float vz, const float& vw) : x(vx), y(vy), z(vz), w(vw) {}
     sV4_C190(float vx, float vy) : x(vx), y(vy), z(0.0f), w(0.0f) {}
 } __attribute__((aligned(16)));
@@ -224,7 +217,7 @@ static inline void copyMat_C190(sMat_C190* d, const sMat_C190* s)
 
 
 struct sMat_C190 {
-    t4Vector r[4];
+    t4vect r[4];
     sMat_C190() {}
     // Product constructor: *this = a * b.
     sMat_C190(const sMat_C190& a, const sMat_C190& b) { mulMat_C190(this, &a, &b); }
@@ -248,7 +241,7 @@ struct sCtx_C190 {
 };
 
 struct sVert_C190 {
-    sV3_C190 pos;                   // 0x0
+    t3Vector pos;                   // 0x0
     float col[3];                   // 0xC
     float size;                     // 0x18
 };
@@ -275,8 +268,8 @@ struct sObj_C190 {
     sMat_C190 mat;                  // 0x10
     char pad_0x50[0x14];
     sMesh_C190* mesh;               // 0x64
-    sV3_C190 min;                   // 0x68
-    sV3_C190 max;                   // 0x74
+    t3Vector min;                   // 0x68
+    t3Vector max;                   // 0x74
 };
 
 
@@ -289,9 +282,9 @@ extern sCtx_C190* D_C190 __asm__("cGraphicsMan_TheGraphicsMan");
 extern sKey_C190 cFogParticleMan_mSortKey_C190[] __asm__("cFogParticleMan_mSortKey");
 extern "C" void cPS2GraphicsMan_computeMatrices(void* self);
 
-static inline sV3_C190 operator*(const sV3_C190& a, float s)
+static inline t3Vector operator*(const t3Vector& a, float s)
 {
-    return sV3_C190(a.x * s, a.y * s, a.z * s);
+    return t3Vector(a.x * s, a.y * s, a.z * s);
 }
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix * vector).
@@ -418,7 +411,9 @@ void cPS2FogParticleMan::addFogInstance(void* instances, int count, int clip)
         cPS2GraphicsMan_computeMatrices(graphicsMan);
     for (int i = 0; i < count; i++) {
         sObj_C190* obj = objs[i];
-        sV4_C190 viewCentre = mulMatVec_C190(&graphicsMan->view, sV4_C190(sV3_C190(obj->min.x + obj->max.x, obj->min.y + obj->max.y, obj->min.z + obj->max.z) * 0.5f, 1.0f));
+        sV4_C190 viewCentre = mulMatVec_C190(&graphicsMan->view,
+                sV4_C190(t3Vector(obj->min.x + obj->max.x, obj->min.y + obj->max.y, obj->min.z + obj->max.z) * 0.5f,
+                1.0f));
         float centreDepth = (int)viewCentre.w;
         if (centreDepth >= 25000.0f)
             continue;

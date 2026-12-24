@@ -1268,8 +1268,7 @@ INCLUDE_ASM("visualfx/splashfx", cSplashManager_ReportImpactLocal);
  */
 void cSplashManager::ReportImpactLocal(t4Vector* impactPos, float speed)
 {
-    float k = 1.0f - Vec4Length(Vec4Sub(*(&mLastCameraPosition),
-            *impactPos)) / cSplashToggles::m_FarthestImpactDistance;
+    float k = 1.0f - Vec4Length(mLastCameraPosition - *impactPos) / cSplashToggles::m_FarthestImpactDistance;
     if (k > 0.0f && mLastSnowfallIntensity > cSplashToggles::m_MinimumSnowfallForImpacts) {
         float lo = cSplashToggles::m_LowestImpactItensity;
         float impactRamp = (speed * 0.036f - lo) / (120.0f - lo);

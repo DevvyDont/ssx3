@@ -893,7 +893,7 @@ struct sMnGfxVt_6298 {
     void* fn;
 };
 
-typedef int (*MnCullFn_6298)(void*, const t4Vector*, const t4Vector*, const t4Matrix&);
+typedef int (*MnCullFn_6298)(void*, const t4vect*, const t4vect*, const t4Matrix&);
 
 
 
@@ -1013,7 +1013,7 @@ void cMoveNode::render()
 #if RETAIL_VTABLES
         sMnGfxVt_6298* vt = (sMnGfxVt_6298*)VPTR_OF(cGraphicsMan, gfx);
         char* thisp = (char*)gfx + vt[93].delta;
-        t4Vector objBounds[2];
+        t4vect objBounds[2];
         objBounds[0].x = ((sMnObj_6298*)Instance)->pos[0];
         objBounds[0].y = ((sMnObj_6298*)Instance)->pos[1];
         objBounds[0].z = ((sMnObj_6298*)Instance)->pos[2];
@@ -1024,7 +1024,7 @@ void cMoveNode::render()
         objBounds[1].w = 1.0f;
         res = ((MnCullFn_6298)vt[93].fn)(thisp, &objBounds[0], &objBounds[1], gfx->GetNetMatrix());
 #else
-        t4Vector objBounds[2];
+        t4vect objBounds[2];
         objBounds[0].x = ((sMnObj_6298*)Instance)->pos[0];
         objBounds[0].y = ((sMnObj_6298*)Instance)->pos[1];
         objBounds[0].z = ((sMnObj_6298*)Instance)->pos[2];

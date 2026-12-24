@@ -38,7 +38,7 @@ INCLUDE_ASM("bx/bxutil", tSemiSpace_set);
 static inline void setPlane_7B50(t4Vector* out, const t4Vector& n, const t4Vector& p)
 {
     *out = n;
-    out->w = Vec4Dot(Vec4Scale(n, -1.0f), p);
+    out->w = Vec4Dot(n * -1.0f, p);
 }
 
 /**
@@ -57,7 +57,7 @@ extern "C" void tSemiSpace_set(t4Vector* out, t4Vector* n, t4Vector* point, t4Ve
 {
     setPlane_7B50(out, *n, *point);
     if (Vec4Dot(*out, *frontPoint) < 0.0f) {
-        setPlane_7B50(out, Vec4Scale(*n, -1.0f), *point);
+        setPlane_7B50(out, *n * -1.0f, *point);
     }
 }
 #endif
@@ -92,7 +92,7 @@ extern "C" bool tSemiSpace_isSimilar(char *planeA, char *planeB) {
         if (distRatio > 1.001f) return false;
         if (distRatio < 0.999f) return false;
     }
-    if (Vec4DotBothByValue(mk_7C48(planeA), mk_7C48(planeB)) < 0.999f) return false;
+    if (Vec4Dot(mk_7C48(planeA), mk_7C48(planeB)) < 0.999f) return false;
     return true;
 }
 #endif

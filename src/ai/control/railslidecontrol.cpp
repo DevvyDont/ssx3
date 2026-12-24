@@ -166,29 +166,12 @@ void cRailslideControl::loseFocus()
 //100%
 INCLUDE_ASM("ai/control/railslidecontrol", cRailslideControl_chooseRailSpin);
 #ifdef SKIP_ASM
-struct sQuat_2060
-{
-    float x, y, z, w;
-    sQuat_2060() {}
-    sQuat_2060(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-} __attribute__((aligned(16)));
-
-extern sQuat_2060 t4vect_Origin_2060 __asm__("t4vect_Origin");
-extern sQuat_2060 t4vect_ZAxis_2060 __asm__("t4vect_ZAxis");
-
-static inline sQuat_2060 AxisAngle_2060(const sQuat_2060& axis, float angle)
-{
-    float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    return sQuat_2060(s * axis.x, s * axis.y, s * axis.z, c);
-}
-
 
 static inline void setRot_2060(char* vanim, float a)
 {
     cRiderAnim* anim = (cRiderAnim*)vanim;
-    *(sQuat_2060*)&anim->OrientationOffset = t4vect_Origin_2060;
-    *(sQuat_2060*)&anim->OrientationOffset.Q = AxisAngle_2060(t4vect_ZAxis_2060, -a);
+    anim->OrientationOffset.P = t4vect_Origin;
+    anim->OrientationOffset.Q = AxisAngle(t4vect_ZAxis, -a);
 }
 
 static inline void flip_2060(cRailslideControl* self, int f)

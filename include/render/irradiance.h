@@ -25,7 +25,7 @@ struct tLightRecord;
 
 struct t4Vector;
 struct cIrradiance {
-    t4Vector mVectors[10];          // 0x000 (name ours) [U] ten quadwords, scaled / tinted / added component-wise
+    t4vect mVectors[10];          // 0x000 (name ours) [U] ten quadwords, scaled / tinted / added component-wise
                                     //        (x, y, z, w)
 
     // Methods bound to their retail symbols by asm labels.

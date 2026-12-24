@@ -570,7 +570,7 @@ struct sSnowState {
 void SnowSink(const sSnowState& s, sSnowSink* sink)
 {
     for (int i = 0; i < 4; i++) {
-        const t4Vector& r = s.mBox.row[i];
+        const t4vect& r = s.mBox.row[i];
         const t4Matrix& vp = s.mViewProj;
         const t4Matrix& sc = s.mScreen;
         for (int c = 0; c < 4; c++) {
@@ -828,7 +828,7 @@ void cPCGraphicsMan::sunPlace(const void* key, const float world[4])
     const float ox = pr.mScreenOffset.x - (2048.0f - (float)((unsigned int)kScreenWidth >> 1));
     const float oy = pr.mScreenOffset.y - (2048.0f - (float)((unsigned int)kScreenHeight >> 1));
     for (int i = 0; i < 4; i++) {
-        const t4Vector& r = mNetMatrix.row[i];
+        const t4vect& r = mNetMatrix.row[i];
         m.mToLayout[i][0] = pr.mScreenScale.x * r.x + ox * r.w;
         m.mToLayout[i][1] = pr.mScreenScale.y * r.y + oy * r.w;
         m.mToLayout[i][2] = r.z;

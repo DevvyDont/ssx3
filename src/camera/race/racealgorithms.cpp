@@ -164,7 +164,7 @@ INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_setupChaseData);
 #ifdef SKIP_ASM
 static inline t4Vector cmLerp_162568(const t4Vector& a, const t4Vector& b, float t)
 {
-    t4Vector r = Vec4Add(Vec4Scale(a, t), Vec4Scale(b, 1.0f - t));
+    t4Vector r = a * t + b * (1.0f - t);
     return r;
 }
 
@@ -222,7 +222,7 @@ void cLookAtChaseAlgorithm::setupChaseData(cChaseSetup& out, float normalVelMinS
     LastOriginalVel = targetVelocity;
     t4Vector w = targetVelocity;
     w.z = 0.0f;
-    t4Vector dz = Vec4Sub(targetVelocity, w);
+    t4Vector dz = targetVelocity - w;
     t4Vector n = Vec4Dot(targetVelocity,
             targetVelocity) > 0.0f ? Vec4Normalize(targetVelocity) : t4vect_Zero;
     int k = Target->getSurfaceType();
@@ -257,7 +257,7 @@ void cLookAtChaseAlgorithm::setupChaseData(cChaseSetup& out, float normalVelMinS
     }
     t4Vector nf = cmLerp_162568(LastHorizontalVel, w, smoothness);
     LastHorizontalVel = nf;
-    t4Vector chaseVelocity = Vec4Add(nf, dz);
+    t4Vector chaseVelocity = nf + dz;
     out.RailSliding = mode == MS_Railslide;
     out.WipedOut = mode == MS_Wipeout;
     out.Handplanting = mode == MS_Handplant;
@@ -317,7 +317,7 @@ INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_setupHalfPipeCam
 #ifdef SKIP_ASM
 static inline void Normalize_162A20(t4Vector& v)
 {
-    Vec4DivInPlace(v, Vec4Length(v));
+    v /= Vec4Length(v);
 }
 
 /**
@@ -441,7 +441,7 @@ void cLookAtChaseAlgorithm::updateCamTargetLate(const cChaseSetup& src, float de
             + (1.0f - smoothness)
                     * (defaultHeight + speedFrac * height + src.Boost * boostHeight + crouchCorrection * x);
     LastHeight = smoothedHeight;
-    Vec4AddInPlaceSplitNoClobberSetReorder(CamTargetPos, Vec4ScaleOffsettable(t4vect_ZAxis, smoothedHeight));
+    Vec4AddInPlaceSplitNoClobberSetReorder(CamTargetPos, t4vect_ZAxis * smoothedHeight);
     verify();
 }
 #endif
@@ -451,7 +451,7 @@ INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_setupCamDirectio
 #ifdef SKIP_ASM
 static inline void Normalize_162C78(t4Vector& v)
 {
-    Vec4DivInPlace(v, Vec4Length(v));
+    v /= Vec4Length(v);
 }
 
 static inline float Clamp_162C78(float v, float lo, float hi)
@@ -464,7 +464,7 @@ static inline float Clamp_162C78(float v, float lo, float hi)
 
 static inline void LerpTo_162C78(t4Vector& out, const t4Vector& p, const t4Vector& q, float t)
 {
-    out = Vec4Add(Vec4Scale(p, t), Vec4Scale(q, 1.0f - t));
+    out = t * p + (1.0f - t) * q;
 }
 
 /**
@@ -519,13 +519,13 @@ void cLookAtChaseAlgorithm::setupCamDirection(cChaseSetup& info)
         if ((unsigned)(Target->Rider->mGroundMaterial - 11) < 3) {
             smoothing = SqrtF(SqrtF(smoothing));
         }
-        LerpTo_162C78(n, LastCamDir, Vec4Scale((*(&info.TVel)), 1.0f / info.TargetSpeed), smoothing);
+        LerpTo_162C78(n, LastCamDir, 1.0f / info.TargetSpeed * (info.TVel), smoothing);
         LastCamDir = n;
     } else {
         n = LastCamDir;
     }
     Normalize_162C78(n);
-    (*(&info.CameraDirection)) = n;
+    info.CameraDirection = n;
 }
 #endif
 
@@ -547,79 +547,6 @@ static inline float Sqrt_163010(float x)
     return r;
 #else
     return __builtin_sqrtf(x);
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Length_163010(const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-#else
-    float r;
-    r = __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (in-place v *= s).
-static inline void ScaleEq_163010(t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "lqc2      $vf4, %0\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-#else
-    v.x *= s;
-    v.y *= s;
-    v.z *= s;
-    v.w *= s;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_163010(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
 #endif /* EE_INLINE_ASM */
 }
 
@@ -678,8 +605,8 @@ extern "C" void cLookAtChaseAlgorithm_updateFollowDistance_impl(char* self, char
     const float& k = *pk;
     float cur = k * *(float*)(self + 0x1D0) + (1.0f - k) * idealDist;
     *(float*)(self + 0x1D0) = cur;
-    ScaleEq_163010(cameraDirection, cur / Length_163010(cameraDirection));
-    t4Vector eyePos = Sub_163010(*(t4Vector*)(self + 0x20), cameraDirection);
+    cameraDirection *= cur / Vec4Length(cameraDirection);
+    t4Vector eyePos = *(t4Vector*)(self + 0x20) - cameraDirection;
     *(t4Vector*)(self + 0x40) = eyePos;
     cLookAtChaseAlgorithm_verify(self);
 }
@@ -913,7 +840,7 @@ void cLookAtChaseAlgorithm::updateDropWithSpeed(cChaseSetup* src, float dropPerS
             + (1.0f - smoothness) * (dropPerSpeed * (dist * 0.0001f) * SqrtF(dist) - defaultRise
                     + MaxOf(x, boostDrop * SqrtF(src->Boost)));
     LastDrop = smoothedDrop;
-    Vec4SubInPlaceSplitNoClobberSetReorder(Position, Vec4ScaleOffsettable(t4vect_ZAxis, smoothedDrop));
+    Vec4SubInPlaceSplitNoClobberSetReorder(Position, t4vect_ZAxis * smoothedDrop);
     verify();
 }
 #endif
@@ -982,9 +909,9 @@ void cLookAtChaseAlgorithm::updateHandplant(cChaseSetup* trig, float distanceAlo
 {
     if (trig->Handplanting)
     {
-        t4Vector look = Vec4Sub(*(&CamTargetPos), *(&Position));
+        t4Vector look = CamTargetPos - Position;
         SecondsSinceLastHandplant = 0.0f;
-        *(&LastHandplantLook) = look;
+        LastHandplantLook = look;
     }
     else if (SecondsSinceLastHandplant < 5.0f)
     {
@@ -996,13 +923,12 @@ void cLookAtChaseAlgorithm::updateHandplant(cChaseSetup* trig, float distanceAlo
             float smoothFraction = fractionSquared * 3.0f - (fractionSquared + fractionSquared) * fractionDone;
             if (smoothFraction > 1.0f)
                 smoothFraction = 1.0f;
-            t4Vector blendedPos = Vec4Add(Vec4Scale(Vec4Sub(*(&CamTargetPos), *(&LastHandplantLook)),
-                    1.0f - smoothFraction),
-                                             Vec4Scale(*(&Position), smoothFraction));
-            *(&Position) = blendedPos;
+            t4Vector blendedPos = (CamTargetPos - LastHandplantLook) * (1.0f - smoothFraction)
+                    + Position * smoothFraction;
+            Position = blendedPos;
         }
     }
-    *(&LastRiderPos) = trig->TPos;
+    LastRiderPos = trig->TPos;
     float z;
     if (trig->Handplanting)
         z = riseEnterSmoothness * LastHandplantRise + (1.0f - riseEnterSmoothness) * rise;
@@ -1154,7 +1080,7 @@ static inline float Lerp_1635F8(float a, float b, float t)
 void cLookAtChaseAlgorithm::updateAirCam(const cChaseSetup& info, float fullScalar, float blendTime, float amplitude,
                                          float exitSmoothness)
 {
-    float dist = Vec4Length(Vec4Sub(*(&CamTargetPos), *(&Position)));
+    float dist = Vec4Length(CamTargetPos - Position);
     if (info.Airborne != 0 && DoingHalfPipeCam == 0) {
         float start = 0.0f;
         if (--AirCamSetupCountdown > 0 && Target->isAirPredictorDone()) {
@@ -1315,16 +1241,16 @@ void cLookAtChaseAlgorithm::updateAirCam(const cChaseSetup& info, float fullScal
     } else {
         w = 0.0f;
     }
-    float scale = Vec4Length(Vec4Sub(*(&CamTargetPos), *(&Position))) *
+    float scale = Vec4Length(CamTargetPos - Position) *
                   (1.0f / 300.0f);
     float ue = Lerp_1635F8(scale * LastFullAirTargetDelta, scale * LastAirTargetDelta, w);
     float ul = Lerp_1635F8(scale * LastFullAirPositionDelta, scale * LastAirPositionDelta, w);
-    Vec4AddInPlaceNoReorder(*(&CamTargetPos), Vec4Scale(t4vect_ZAxis, ue));
-    Vec4AddInPlaceNoReorder(*(&Position), Vec4Scale(t4vect_ZAxis, ul));
+    Vec4AddInPlaceNoReorder(CamTargetPos, t4vect_ZAxis * ue);
+    Vec4AddInPlaceNoReorder(Position, t4vect_ZAxis * ul);
     verify();
-    t4Vector off = Vec4Sub(*(&CamTargetPos), *(&Position));
-    Vec4ScaleInPlace(off, MaxOf(dist, 50.0f) / Vec4Length(off));
-    *(&Position) = Vec4Sub(*(&CamTargetPos), off);
+    t4Vector off = CamTargetPos - Position;
+    off *= MaxOf(dist, 50.0f) / Vec4Length(off);
+    Position = CamTargetPos - off;
 }
 #undef I_1635F8
 #endif
@@ -1340,32 +1266,6 @@ INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateViewCam);
 
 
 
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4Vector Cross_41C0(const t4Vector* a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "o"(*a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a->y * b.z - b.y * a->z;
-    r.y = a->z * b.x - b.z * a->x;
-    r.z = a->x * b.y - b.x * a->y;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
 
 /**
  * Pulls the eye back, up and sideways while the rider is on a flex rail.
@@ -1384,20 +1284,20 @@ static inline t4Vector Cross_41C0(const t4Vector* a, const t4Vector& b)
 void cLookAtChaseAlgorithm::updateViewCam(const cChaseSetup& setup, float side, float back, float up, float ease)
 {
     int onFlexRail = Target->isRidingFlexRail();
-    t4Vector eyeOffset = Vec4Sub(Position, CamTargetPos);
+    t4Vector eyeOffset = Position - CamTargetPos;
     float wantedFactor = 0.0f;
     if (onFlexRail) {
         wantedFactor = 1.0f;
     }
     float factor = ease * ViewCamLastFactor + (1.0f - ease) * wantedFactor;
     ViewCamLastFactor = factor;
-    t4Vector offset = Vec4Scale(Vec4Normalize(eyeOffset), factor * back);
+    t4Vector offset = factor * back * Vec4Normalize(eyeOffset);
     offset.z += factor * up;
-    t4Vector cr = Cross_41C0(&t4vect_ZAxis, offset);
-    if (0.0f < Vec4DotClobber(cr, cr)) {
-        Vec4ScaleInPlace(cr, factor * side / Vec4LengthClobber(cr));
+    t4Vector cr = Vec3Cross(t4vect_ZAxis, offset);
+    if (0.0f < Vec4Dot(cr, cr)) {
+        cr *= factor * side / Vec4Length(cr);
     }
-    t4Vector sum = Vec4Add(offset, cr);
+    t4Vector sum = offset + cr;
     Vec4AddInPlaceSetReorder(Position, sum);
     verify();
 }
@@ -1406,55 +1306,6 @@ void cLookAtChaseAlgorithm::updateViewCam(const cChaseSetup& setup, float side, 
 //100%
 INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateSlowSpeedCam);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (in-place v *= s).
-static inline void ScaleEq_1643A8(t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "lqc2      $vf4, %0\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-#else
-    v.x *= s;
-    v.y *= s;
-    v.z *= s;
-    v.w *= s;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Length_1643A8(const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-#else
-    float r;
-    r = __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 #define S_1643A8 ((char*)self)
 #define I_1643A8 ((char*)info)
 /**
@@ -1481,7 +1332,7 @@ void cLookAtChaseAlgorithm::updateSlowSpeedCam(const cChaseSetup& info, float sl
     if (SlowCamState == CABS_FullyOut && trig) {
         SlowCamState = CABS_BlendingIn;
         SlowCamBlend = 0.0f;
-        *(&SlowCamEnterLook) = Vec4Sub(*(&CamTargetPos), *(&Position));
+        SlowCamEnterLook = CamTargetPos - Position;
     } else if (SlowCamState == CABS_FullyIn && !trig) {
         SlowCamState = CABS_BlendingOut;
         SlowCamBlend = 1.0f;
@@ -1505,15 +1356,14 @@ void cLookAtChaseAlgorithm::updateSlowSpeedCam(const cChaseSetup& info, float sl
         float smoothFraction = fractionSquared * 3.0f - (fractionSquared + fractionSquared) * fractionIn;
         if (smoothFraction > 1.0f)
             smoothFraction = 1.0f;
-        t4Vector look = Vec4Sub(*(&CamTargetPos), *(&Position));
-        t4Vector newLook = Vec4Add(Vec4Scale(look, 1.0f - smoothFraction), Vec4Scale(*(&SlowCamEnterLook),
-                smoothFraction));
-        float lookLen = Length_1643A8(look);
-        float newLookLen = Length_1643A8(newLook);
-        ScaleEq_1643A8(newLook, (lookLen * 0.5f + newLookLen * 0.5f) / newLookLen);
-        *(&CamTargetPos) =
-            Vec4Add(Vec4Scale(*(&CamTargetPos), 1.0f - smoothFraction), Vec4Scale(info.TPos, smoothFraction));
-        *(&Position) = Vec4Sub(*(&CamTargetPos), newLook);
+        t4Vector look = CamTargetPos - Position;
+        t4Vector newLook = look * (1.0f - smoothFraction) + SlowCamEnterLook * smoothFraction;
+        float lookLen = Vec4Length(look);
+        float newLookLen = Vec4Length(newLook);
+        newLook *= (lookLen * 0.5f + newLookLen * 0.5f) / newLookLen;
+        CamTargetPos =
+            CamTargetPos * (1.0f - smoothFraction) + info.TPos * smoothFraction;
+        Position = CamTargetPos - newLook;
     }
     verify();
 }
@@ -1533,7 +1383,7 @@ INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateRailCam);
 
 static inline t4Vector cmLerp_1646A0(const t4Vector& a, const t4Vector& b, float t)
 {
-    t4Vector r = Vec4Add(Vec4Scale(a, t), Vec4Scale(b, 1.0f - t));
+    t4Vector r = a * t + b * (1.0f - t);
     return r;
 }
 
@@ -1561,17 +1411,17 @@ void cLookAtChaseAlgorithm::updateRailCam(const cChaseSetup& src, float rise, fl
 {
     t4Vector wantedEye;
     if (0.0f < src.TargetSpeed) {
-        float eyeDist = Vec4LengthByValue(Vec4Sub(CamTargetPos, Position));
+        float eyeDist = Vec4LengthByValue(CamTargetPos - Position);
         float velocityLen = Vec4LengthByValue(src.TVel);
         float scale = eyeDist / velocityLen;
         t4Vector sv = src.TVel;
         Vec4ScaleInPlaceVolatile(sv, scale);
-        Vec4SubInPlaceByValue(sv, Vec4ScaleOffsettable(&t4vect_ZAxis, rise));
-        wantedEye = Vec4Sub(CamTargetPos, sv);
+        sv -= t4vect_ZAxis * rise;
+        wantedEye = CamTargetPos - sv;
     } else {
         wantedEye = Position;
     }
-    t4Vector correction = Vec4Sub(wantedEye, Position);
+    t4Vector correction = wantedEye - Position;
     const t4Vector* pe = src.RailSliding ? &correction : &t4vect_Zero;
     t4Vector appliedCorrection = *pe;
     cmStep_1646A0(Position, LastRailMove,
@@ -1612,367 +1462,24 @@ extern "C" cCubicSplineInterpolant* getHalfPipeAngleCSI(void) {
 //100%
 INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateHalfPipeCam);
 #ifdef SKIP_ASM
-struct sVec_164878 {
-    float x, y, z, w;
-    sVec_164878() {}
-    sVec_164878(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
-
-extern sVec_164878 t4vect_ZAxis_v164878 __asm__("t4vect_ZAxis");
 // cCubicSplineInterpolant::initAsClamped(n, start, end) under its C name (its g++ 2.95 symbol says
 // (void*, float, float)).
 
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline sVec_164878 Sub_164878(const sVec_164878& a, const sVec_164878& b)
+static inline void Normalize_164878(t4Vector& v)
 {
-#if EE_INLINE_ASM
-    sVec_164878 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec_164878 r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline sVec_164878 Add_164878(const sVec_164878& a, const sVec_164878& b)
-{
-#if EE_INLINE_ASM
-    sVec_164878 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec_164878 r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (in-place v += b).
-static inline void AddEq_164878(sVec_164878& v, const sVec_164878& b)
-{
-#if EE_INLINE_ASM
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v)
-        : "m"(b)
-        : "memory");
-#else
-    v.x += b.x;
-    v.y += b.y;
-    v.z += b.z;
-    v.w += b.w;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (in-place v -= b).
-static inline void SubEq_164878(sVec_164878& v, const sVec_164878& b)
-{
-#if EE_INLINE_ASM
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v)
-        : "m"(b)
-        : "memory");
-#else
-    v.x -= b.x;
-    v.y -= b.y;
-    v.z -= b.z;
-    v.w -= b.w;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline sVec_164878 Scale_164878(const sVec_164878& v, float s)
-{
-#if EE_INLINE_ASM
-    sVec_164878 r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sVec_164878 r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (in-place v *= s).
-static inline void ScaleEq_164878(sVec_164878& v, float s)
-{
-#if EE_INLINE_ASM
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "lqc2      $vf4, %0\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-#else
-    v.x *= s;
-    v.y *= s;
-    v.z *= s;
-    v.w *= s;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (in-place v /= s).
-static inline void DivEq_164878(sVec_164878& v, float s)
-{
-#if EE_INLINE_ASM
-    int t;
-    __asm__(
-        "mfc1      %1, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %0\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf4, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(v), "=&r"(t)
-        : "f"(s)
-        : "memory");
-#else
-    float inv = 1.0f / s;
-    v.x *= inv;
-    v.y *= inv;
-    v.z *= inv;
-    v.w *= inv;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (dot product).
-static inline float Dot_164878(const sVec_164878& a, const sVec_164878& b)
-{
-#if EE_INLINE_ASM
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    float r;
-    r = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (4-component vector length).
-static inline float Length_164878(const sVec_164878& v)
-{
-#if EE_INLINE_ASM
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vsqrt     Q, $vf4x\n"
-        "vwaitq\n"
-        "cfc2.ni   %1, $vi22\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(v));
-    return r;
-#else
-    float r;
-    r = __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline sVec_164878 Cross_164878(const sVec_164878& a, const sVec_164878& b)
-{
-#if EE_INLINE_ASM
-    sVec_164878 r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec_164878 r;
-    r.x = a.y * b.z - b.y * a.z;
-    r.y = a.z * b.x - b.z * a.x;
-    r.z = a.x * b.y - b.x * a.y;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (rotate v by quaternion q).
-static inline sVec_164878 Rot_164878(const sVec_164878& q, const sVec_164878& v)
-{
-#if EE_INLINE_ASM
-    sVec_164878 r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vsub.w    $vf8, $vf8, $vf8\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vopmula.xyz ACC, $vf4, $vf6\n"
-        "vopmsub.xyz $vf7, $vf6, $vf4\n"
-        "vmulaw.xyz ACC, $vf5, $vf0w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
-        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
-        "sqc2      $vf8, %0\n"
-        : "=m"(r)
-        : "m"(q), "m"(v)
-        : "memory");
-    return r;
-#else
-    sVec_164878 r;
-    float diff = q.y * v.z - v.y * q.z;
-    float prod = diff * q.w;
-    float diff1 = q.x * v.y - v.x * q.y;
-    float diff2 = q.z * v.x - v.z * q.x;
-    float diff3 = q.y * diff1 - diff2 * q.z;
-    float prod1 = diff2 * q.w;
-    float diff4 = q.z * diff - diff1 * q.x;
-    float prod2 = diff1 * q.w;
-    float diff5 = q.x * diff2 - diff * q.y;
-    r.x = v.x + prod + prod + diff3 + diff3;
-    r.y = v.y + prod1 + prod1 + diff4 + diff4;
-    r.z = v.z + prod2 + prod2 + diff5 + diff5;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline void Normalize_164878(sVec_164878& v)
-{
-    DivEq_164878(v, Length_164878(v));
+    v /= Vec4Length(v);
 }
 
 // The part of v along n.
-static inline sVec_164878 Project_164878(const sVec_164878& v, const sVec_164878& n)
+static inline t4Vector Project_164878(const t4Vector& v, const t4Vector& n)
 {
-    return Scale_164878(n, Dot_164878(v, n) / Dot_164878(n, n));
+    return n * (Vec4Dot(v, n) / Vec4Dot(n, n));
 }
 
-struct sQuat_164878 {
-    float x, y, z, w;
-    sQuat_164878() {}
-    sQuat_164878(float ax, float ay, float az, float aw)
-    {
-        w = aw;
-        x = ax;
-        y = ay;
-        z = az;
-    }
-} __attribute__((aligned(16)));
-
-static inline sQuat_164878 Quat_164878(float x, float y, float z, float w)
+static inline tQuaternion Quat_164878(float x, float y, float z, float w)
 {
-    sQuat_164878 r(x, y, z, w);
+    tQuaternion r(w, x, y, z);
     return r;
-}
-
-// PORT: PS2-only VU0 inline asm (rotate v by quaternion q).
-static inline sVec_164878 RotQ_164878(const sQuat_164878& q, const sVec_164878& v)
-{
-#if EE_INLINE_ASM
-    sVec_164878 r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vsub.w    $vf8, $vf8, $vf8\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vopmula.xyz ACC, $vf4, $vf6\n"
-        "vopmsub.xyz $vf7, $vf6, $vf4\n"
-        "vmulaw.xyz ACC, $vf5, $vf0w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
-        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
-        "sqc2      $vf8, %0\n"
-        : "=m"(r)
-        : "m"(q), "m"(v)
-        : "memory");
-    return r;
-#else
-    sVec_164878 r;
-    float diff = q.y * v.z - v.y * q.z;
-    float prod = diff * q.w;
-    float diff1 = q.x * v.y - v.x * q.y;
-    float diff2 = q.z * v.x - v.z * q.x;
-    float diff3 = q.y * diff1 - diff2 * q.z;
-    float prod1 = diff2 * q.w;
-    float diff4 = q.z * diff - diff1 * q.x;
-    float prod2 = diff1 * q.w;
-    float diff5 = q.x * diff2 - diff * q.y;
-    r.x = v.x + prod + prod + diff3 + diff3;
-    r.y = v.y + prod1 + prod1 + diff4 + diff4;
-    r.z = v.z + prod2 + prod2 + diff5 + diff5;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
 }
 
 // 3t^2 - 2t^3, capped at 1.
@@ -1990,7 +1497,7 @@ static inline float Smooth_164878(float t)
 
 
 // A t4Vector member seen as the unit's VU0 vector type (the same 16 bytes).
-#define V_164878(member) (*(sVec_164878*)&(member))
+#define V_164878(member) (*(t4Vector*)&(member))
 /**
  * Swings the eye around the rider through a half-pipe air (DoingHalfPipeCam) and blends it back afterwards.
  *
@@ -2018,56 +1525,55 @@ static inline float Smooth_164878(float t)
 void cLookAtChaseAlgorithm::updateHalfPipeCam(const cChaseSetup& info, float blendOut)
 {
     cLookAtChaseAlgorithm::halfPipeSplineActiveFlag = 0;
-    sVec_164878 off0 = Sub_164878(V_164878(CamTargetPos), V_164878(Position));
-    sVec_164878 eye0 = V_164878(Position);
+    t4Vector off0 = V_164878(CamTargetPos) - V_164878(Position);
+    t4Vector eye0 = V_164878(Position);
     if (DoingHalfPipeCam != 0) {
         if (HalfPipeCamInitialized == 0) {
             HalfPipeInitWait += 1.0f / 60.0f;
             if (Target->isAirPredictorDone()) {
-                V_164878(HalfPipeInboundLook) = Sub_164878(V_164878(CamTargetPos), V_164878(Position));
-                float dist = Length_164878(V_164878(HalfPipeInboundLook));
+                V_164878(HalfPipeInboundLook) = V_164878(CamTargetPos) - V_164878(Position);
+                float dist = Vec4Length(V_164878(HalfPipeInboundLook));
                 float* dur = &HalfPipeTimeToLand;
                 *dur = MAX_164878(Target->getTotalAirTime() - HalfPipeInitWait, 2.3f);
                 HalfPipeBlendOutTimeLeft = blendOut;
                 HalfPipeTimeInAir = 0.0f;
-                const sVec_164878& up = (const sVec_164878&)Target->getHalfPipeNormal();
-                sVec_164878 side = Cross_164878(t4vect_ZAxis_v164878, up);
+                const t4Vector& up = (const t4Vector&)Target->getHalfPipeNormal();
+                t4Vector side = Vec3Cross(t4vect_ZAxis, up);
                 Normalize_164878(side);
-                if (Dot_164878(side, *(sVec_164878*)&info.TVel) < 0.0f) {
-                    ScaleEq_164878(side, -1.0f);
+                if (Vec4Dot(side, info.TVel) < 0.0f) {
+                    side *= -1.0f;
                 }
-                ScaleEq_164878(side, dist / Length_164878(side));
-                V_164878(HalfPipeExitLook) = Sub_164878(V_164878(HalfPipeInboundLook),
-                                                        Scale_164878(Project_164878(V_164878(HalfPipeInboundLook), up),
-                                                                     2.0f));
+                side *= dist / Vec4Length(side);
+                V_164878(HalfPipeExitLook) = V_164878(HalfPipeInboundLook)
+                        - Project_164878(V_164878(HalfPipeInboundLook), up) * 2.0f;
                 V_164878(HalfPipeExitLook).z = -V_164878(HalfPipeExitLook).z;
-                if (Dot_164878(V_164878(HalfPipeExitLook), V_164878(HalfPipeExitLook)) <= 0.0f) {
+                if (Vec4Dot(V_164878(HalfPipeExitLook), V_164878(HalfPipeExitLook)) <= 0.0f) {
                     V_164878(HalfPipeExitLook) = side;
                 }
-                ScaleEq_164878(V_164878(HalfPipeExitLook), 0.8f);
-                AddEq_164878(V_164878(HalfPipeExitLook), Scale_164878(side, 0.2f));
-                ScaleEq_164878(V_164878(HalfPipeExitLook), dist / Length_164878(V_164878(HalfPipeExitLook)));
+                V_164878(HalfPipeExitLook) *= 0.8f;
+                V_164878(HalfPipeExitLook) += side * 0.2f;
+                V_164878(HalfPipeExitLook) *= dist / Vec4Length(V_164878(HalfPipeExitLook));
                 V_164878(HalfPipeFullOut) = Project_164878(V_164878(HalfPipeExitLook), up);
-                sVec_164878 lat = Sub_164878(V_164878(HalfPipeExitLook), V_164878(HalfPipeFullOut));
-                if (Dot_164878(lat, lat) < 40000.0f) {
+                t4Vector lat = V_164878(HalfPipeExitLook) - V_164878(HalfPipeFullOut);
+                if (Vec4Dot(lat, lat) < 40000.0f) {
                     lat.z = 0.0f;
-                    float length = Length_164878(lat);
+                    float length = Vec4Length(lat);
                     if (1.0f < length) {
-                        ScaleEq_164878(lat, 200.0f / length);
-                        AddEq_164878(V_164878(HalfPipeExitLook), lat);
-                        SubEq_164878(V_164878(HalfPipeExitLook), Scale_164878(t4vect_ZAxis_v164878, 100.0f));
+                        lat *= 200.0f / length;
+                        V_164878(HalfPipeExitLook) += lat;
+                        V_164878(HalfPipeExitLook) -= t4vect_ZAxis * 100.0f;
                     }
                 }
-                V_164878(HalfPipeRotator) = Cross_164878(V_164878(HalfPipeInboundLook), V_164878(HalfPipeExitLook));
+                V_164878(HalfPipeRotator) = Vec3Cross(V_164878(HalfPipeInboundLook), V_164878(HalfPipeExitLook));
                 Normalize_164878(V_164878(HalfPipeRotator));
                 float ang;
-                float len = Dot_164878(V_164878(HalfPipeInboundLook), V_164878(HalfPipeInboundLook)) *
-                            Dot_164878(V_164878(HalfPipeExitLook), V_164878(HalfPipeExitLook));
+                float len = Vec4Dot(V_164878(HalfPipeInboundLook), V_164878(HalfPipeInboundLook)) *
+                            Vec4Dot(V_164878(HalfPipeExitLook), V_164878(HalfPipeExitLook));
                 len = SqrtF(len);
                 if (len < 0.001f) {
                     ang = 0.0f;
                 } else {
-                    float cosAngle = Dot_164878(V_164878(HalfPipeInboundLook), V_164878(HalfPipeExitLook)) / len;
+                    float cosAngle = Vec4Dot(V_164878(HalfPipeInboundLook), V_164878(HalfPipeExitLook)) / len;
                     if (-1.0f <= cosAngle) {
                         cosAngle = MinOf(cosAngle, 1.0f);
                     } else {
@@ -2098,34 +1604,28 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(const cChaseSetup& info, float ble
                 cLookAtChaseAlgorithm::curHalfPipeAngleSpline = &HalfPipeAngleSpline;
                 float fraction = HalfPipeAngleSpline.evaluate(timeFraction);
                 float sn, cs;
-                fSinCos(&sn, &cs, fraction * HalfPipeRotatorAngle * 0.5f);
-                sQuat_164878 rotation = Quat_164878(sn * V_164878(HalfPipeRotator).x, sn * V_164878(HalfPipeRotator).y,
+                fSinCos(fraction * HalfPipeRotatorAngle * 0.5f, sn, cs);
+                tQuaternion rotation = Quat_164878(sn * V_164878(HalfPipeRotator).x, sn * V_164878(HalfPipeRotator).y,
                                                     sn * V_164878(HalfPipeRotator).z, cs);
-                V_164878(HalfPipeNewLook) = RotQ_164878(rotation, V_164878(HalfPipeInboundLook));
-                V_164878(HalfPipeOut) = Scale_164878(V_164878(HalfPipeFullOut), fraction);
+                V_164878(HalfPipeNewLook) = QuatRotate(rotation, V_164878(HalfPipeInboundLook));
+                V_164878(HalfPipeOut) = V_164878(HalfPipeFullOut) * fraction;
             }
             float k = MaxOf(MinOf(HalfPipeTimeInAir / (HalfPipeTimeToLand * 0.3f), 1.0f), 0.0f);
             k = Smooth_164878(k);
-            V_164878(CamTargetPos) = Add_164878(Scale_164878(V_164878(CamTargetPos), 1.0f - k),
-                                                Scale_164878(*(sVec_164878*)&info.TPos, k));
-            V_164878(Position) = Add_164878(Sub_164878(V_164878(CamTargetPos), V_164878(HalfPipeNewLook)),
-                                            V_164878(HalfPipeOut));
+            V_164878(CamTargetPos) = V_164878(CamTargetPos) * (1.0f - k) + info.TPos * k;
+            V_164878(Position) = V_164878(CamTargetPos) - V_164878(HalfPipeNewLook) + V_164878(HalfPipeOut);
         }
     } else if (0.0f < HalfPipeBlendOutTimeLeft) {
         float bt = MaxOf(HalfPipeBlendOutTimeLeft - (1.0f / 60.0f), 0.0f);
         float fraction = bt / blendOut;
         HalfPipeBlendOutTimeLeft = bt;
         fraction = Smooth_164878(fraction);
-        sVec_164878 eye = V_164878(CamTargetPos);
-        V_164878(CamTargetPos) = Add_164878(Scale_164878(V_164878(CamTargetPos), 1.0f - fraction),
-                                            Scale_164878(*(sVec_164878*)&info.TPos, fraction));
-        V_164878(Position) = Add_164878(Scale_164878(V_164878(Position), 1.0f - fraction),
-                                    Scale_164878(Add_164878(Sub_164878(*(sVec_164878*)&info.TPos,
-                                                                       V_164878(HalfPipeNewLook)),
-                                                            V_164878(HalfPipeOut)),
-                                                 fraction));
-        V_164878(HalfPipeBlendOutLastLook) = Sub_164878(V_164878(CamTargetPos), V_164878(Position));
-        V_164878(HalfPipeBlendOutLastTargetDelta) = Sub_164878(V_164878(CamTargetPos), eye);
+        t4Vector eye = V_164878(CamTargetPos);
+        V_164878(CamTargetPos) = V_164878(CamTargetPos) * (1.0f - fraction) + info.TPos * fraction;
+        V_164878(Position) = V_164878(Position) * (1.0f - fraction)
+                + (info.TPos - V_164878(HalfPipeNewLook) + V_164878(HalfPipeOut)) * fraction;
+        V_164878(HalfPipeBlendOutLastLook) = V_164878(CamTargetPos) - V_164878(Position);
+        V_164878(HalfPipeBlendOutLastTargetDelta) = V_164878(CamTargetPos) - eye;
         HalfPipeCrossBlendFullTime = HalfPipeCrossBlendTime = HalfPipeBlendOutTimeLeft;
     }
     if (DoingHalfPipeCam != 0 && 0.0f < HalfPipeCrossBlendTime && 0.0f < HalfPipeCrossBlendFullTime) {
@@ -2133,19 +1633,18 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(const cChaseSetup& info, float ble
         float fraction = bt / HalfPipeCrossBlendFullTime;
         HalfPipeCrossBlendTime = bt;
         fraction = Smooth_164878(fraction);
-        sVec_164878 look = Sub_164878(V_164878(CamTargetPos), V_164878(Position));
-        sVec_164878 dd = Add_164878(Scale_164878(V_164878(HalfPipeBlendOutLastLook), fraction),
-                                    Scale_164878(look, 1.0f - fraction));
-        AddEq_164878(V_164878(CamTargetPos), Scale_164878(V_164878(HalfPipeBlendOutLastTargetDelta), fraction));
-        V_164878(Position) = Sub_164878(V_164878(CamTargetPos), dd);
+        t4Vector look = V_164878(CamTargetPos) - V_164878(Position);
+        t4Vector dd = V_164878(HalfPipeBlendOutLastLook) * fraction + look * (1.0f - fraction);
+        V_164878(CamTargetPos) += V_164878(HalfPipeBlendOutLastTargetDelta) * fraction;
+        V_164878(Position) = V_164878(CamTargetPos) - dd;
     }
-    sVec_164878 cur = Sub_164878(V_164878(CamTargetPos), V_164878(Position));
-    float lmin = Length_164878(off0) * 0.6f;
-    float length = Length_164878(cur);
+    t4Vector cur = V_164878(CamTargetPos) - V_164878(Position);
+    float lmin = Vec4Length(off0) * 0.6f;
+    float length = Vec4Length(cur);
     if (length < lmin) {
         if (1.0f < length) {
-            ScaleEq_164878(cur, lmin / length);
-            V_164878(Position) = Sub_164878(V_164878(CamTargetPos), cur);
+            cur *= lmin / length;
+            V_164878(Position) = V_164878(CamTargetPos) - cur;
         } else {
             V_164878(Position) = eye0;
         }
@@ -2158,87 +1657,6 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(const cChaseSetup& info, float ble
 //100%
 INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateRotation);
 #ifdef SKIP_ASM
-// A t4Vector with EA's constructors (ours has none).
-struct t4VectorRot : t4Vector {
-    t4VectorRot() {}
-    t4VectorRot(const t4Vector& v) : t4Vector(v) {}
-    t4VectorRot(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4VectorRot Sub_165540(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorRot r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorRot r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (rotate v by quaternion q).
-static inline t4VectorRot Rot_165540(const t4Vector& q, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4VectorRot r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vsub.w    $vf8, $vf8, $vf8\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vopmula.xyz ACC, $vf4, $vf6\n"
-        "vopmsub.xyz $vf7, $vf6, $vf4\n"
-        "vmulaw.xyz ACC, $vf5, $vf0w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
-        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
-        "sqc2      $vf8, %0\n"
-        : "=m"(r)
-        : "m"(q), "m"(v)
-        : "memory");
-    return r;
-#else
-    t4VectorRot r;
-    float diff = q.y * v.z - v.y * q.z;
-    float prod = diff * q.w;
-    float diff1 = q.x * v.y - v.x * q.y;
-    float diff2 = q.z * v.x - v.z * q.x;
-    float diff3 = q.y * diff1 - diff2 * q.z;
-    float prod1 = diff2 * q.w;
-    float diff4 = q.z * diff - diff1 * q.x;
-    float prod2 = diff1 * q.w;
-    float diff5 = q.x * diff2 - diff * q.y;
-    r.x = v.x + prod + prod + diff3 + diff3;
-    r.y = v.y + prod1 + prod1 + diff4 + diff4;
-    r.z = v.z + prod2 + prod2 + diff5 + diff5;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorRot AxisAngle_165540(const t4Vector& axis, float ang)
-{
-    float s, c;
-    fSinCos(&s, &c, ang * 0.5f);
-    t4VectorRot r(s * axis.x, s * axis.y, s * axis.z, c);
-    return r;
-}
 
 /**
  * Turns the eye around the look-at point to a fixed world heading, keeping its horizontal distance and its height.
@@ -2251,18 +1669,18 @@ static inline t4VectorRot AxisAngle_165540(const t4Vector& axis, float ang)
  */
 void cLookAtChaseAlgorithm::updateRotation(float ang)
 {
-    t4VectorRot off = Sub_165540(CamTargetPos, Position);
-    t4VectorRot dir = t4vect_XAxis;
+    t4Vector off = CamTargetPos - Position;
+    t4Vector dir = t4vect_XAxis;
     float z = off.z;
     off.z = 0.0f;
     float len = Vec4Length(off);
     if (off.z < len)
     {
-        Vec4ScaleInPlace(dir, len);
+        dir *= len;
         dir.z = z;
-        t4VectorRot rotator = AxisAngle_165540(t4vect_ZAxis, ang);
-        t4VectorRot rd = Rot_165540(rotator, dir);
-        t4VectorRot newPos = Sub_165540(CamTargetPos, rd);
+        t4Vector rotator = AxisAngle(t4vect_ZAxis, ang);
+        t4Vector rd = QuatRotate(rotator, dir);
+        t4Vector newPos = CamTargetPos - rd;
         Position = newPos;
     }
     verify();
@@ -2341,14 +1759,6 @@ INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_updateCameraShak
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
 
-// 16-byte vector with inline constructors (a non-POD sibling of t4Vector, as in ai/ai); stores x, y, z, w.
-struct sVec4 : t4Vector
-{
-    sVec4() {}
-    sVec4(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-} __attribute__((aligned(16)));
-
-
 // Uniform float in [0, 1) built from the random mantissa bits.
 static inline float randf_165938()
 {
@@ -2387,56 +1797,6 @@ static inline float SmoothStep_165938(float lo, float hi, float x)
 static inline float Lerp_165938(const float& a, const float& b, float k)
 {
     return k * b + (1.0f - k) * a;
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline sVec4 Sub_165938(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    sVec4 r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec4 r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline sVec4 Scale_165938(const sVec4& v, float s)
-{
-#if EE_INLINE_ASM
-    sVec4 r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sVec4 r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
 }
 
 /**
@@ -2534,12 +1894,12 @@ void cLookAtChaseAlgorithm::updateCameraShake(int flag, int sel, float base, flo
     y += Lerp_165938(SecondaryShakeLastYTarget, SecondaryShakeYTarget, ySecondaryFraction);
     z += Lerp_165938(SecondaryShakeLastZTarget, SecondaryShakeZTarget, zSecondaryFraction);
     float amp;
-    if (sel && Vec4Length(Sub_165938(CamTargetPos, Position)) <= 150.0f) {
-        amp = Vec4Length(Sub_165938(CamTargetPos, Position)) * 0.1f;
+    if (sel && Vec4Length(CamTargetPos - Position) <= 150.0f) {
+        amp = Vec4Length(CamTargetPos - Position) * 0.1f;
     } else {
         amp = 15.0f;
     }
-    Vec4AddInPlaceSplitRef(CamTargetPos, Scale_165938(sVec4(x, y, z, 0.0f), scale * amp));
+    CamTargetPos += t4Vector(x, y, z, 0.0f) * (scale * amp);
 }
 #endif
 
@@ -2615,7 +1975,7 @@ void cLookAtChaseAlgorithm::updatePitchBlending(float x, float y, float z, float
     }
     float old = Pitch;
     Pitch = k * LastPitch + (1.0f - k) * old;
-    t4Vector toTarget = Vec4Sub(*(&CamTargetPos), *(&Position));
+    t4Vector toTarget = CamTargetPos - Position;
     t4Vector look;
     calcLookVectorFromPitchAndHeading(&look);
     float bearing = Angle_1662A0(toTarget, look);
@@ -2628,10 +1988,10 @@ void cLookAtChaseAlgorithm::updatePitchBlending(float x, float y, float z, float
     LastPitch = Pitch = historyFactor * LastPitch + (1.0f - historyFactor) * old;
     t4Vector newLook;
     calcLookVectorFromPitchAndHeading(&newLook);
-    t4Vector off = Vec4Sub(Target->getPosition(), *(&Position));
+    t4Vector off = Target->getPosition() - Position;
     float alongLook = Vec4Dot(off, newLook) / Vec4Dot(newLook, newLook);
-    t4Vector sc = Vec4Scale(newLook, alongLook);
-    *(&CamTargetPos) = Vec4Add(*(&Position), sc);
+    t4Vector sc = newLook * alongLook;
+    CamTargetPos = Position + sc;
     verify();
 }
 #undef S_1662A0
@@ -2671,9 +2031,9 @@ INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_setupInitialCamD
 void cLookAtChaseAlgorithm::setupInitialCamDir(float backDist, float height)
 {
     t4Vector& camDir = LastCamDir;
-    camDir = Vec4ScaleOffsettable(Target->getFront(), backDist);
-    Vec4SubOut(camDir, camDir, Vec4ScaleOffsettable(t4vect_ZAxis, height));
-    Vec4DivInPlace(camDir, Vec4Length(camDir));
+    camDir = Target->getFront() * backDist;
+    Vec4SubOut(camDir, camDir, t4vect_ZAxis * height);
+    camDir /= Vec4Length(camDir);
 }
 #endif
 
@@ -2706,7 +2066,7 @@ static inline float Angle_166640(const t4Vector& a, const t4Vector& b)
  */
 void cLookAtChaseAlgorithm::calcPitchHeading()
 {
-    const t4Vector& off0 = Vec4Sub(CamTargetPos, Position);
+    const t4Vector& off0 = CamTargetPos - Position;
     t4Vector off = off0;
     float* headingPtr = &Heading;
     float z = off.z;
@@ -2730,11 +2090,6 @@ void cLookAtChaseAlgorithm::calcPitchHeading()
 //100%
 INCLUDE_ASM("camera/race/racealgorithms", cLookAtChaseAlgorithm_calcLookVectorFromPitchAndHeading);
 #ifdef SKIP_ASM
-static inline void SinCos_1668B8(float* s, float* c, float angle)
-{
-    fSinCos(s, c, angle);
-}
-
 static inline void Rotate_1668B8(t4Matrix* m, const t4Vector& axis, float angle)
 {
     t4Matrix tm;
@@ -2743,7 +2098,7 @@ static inline void Rotate_1668B8(t4Matrix* m, const t4Vector& axis, float angle)
     *(t4Vector*)((float (*)[4])&tm.row[0])[3] = t4vect_Origin;
     float s;
     float c;
-    SinCos_1668B8(&s, &c, angle);
+    fSinCos(angle, s, c);
     float one = 1.0f;
     float t = one - c;
     float x = axis.x;
@@ -2772,7 +2127,7 @@ static inline void Rotate_1668B8(t4Matrix* m, const t4Vector& axis, float angle)
     ((float (*)[4])&m->row[0])[1][3] = 0.0f;
     ((float (*)[4])&m->row[0])[2][3] = 0.0f;
     *(t4Vector*)((float (*)[4])&m->row[0])[3] = pos;
-    Mat4MulInPlaceSetReorderVolatile(m, &tm);
+    *(t4Matrix*)m *= tm;
 }
 
 static inline t4Vector Row_1668B8(const t4Matrix& m, int i)
@@ -2961,11 +2316,6 @@ static inline tPose* tPose_tPose_166F90(tPose* out, t4Matrix* m)
 extern "C" tPose* tPose_tPose_166F90(tPose* out, t4Matrix* m) __asm__("tPose_tPose");
 #endif /* HOST */
 
-static inline void SinCos_166F90(float* s, float* c, float angle)
-{
-    fSinCos(s, c, angle);
-}
-
 static inline void Rotate_166F90(t4Matrix* m, const t4Vector& axis, float angle)
 {
     t4Matrix tm;
@@ -2974,7 +2324,7 @@ static inline void Rotate_166F90(t4Matrix* m, const t4Vector& axis, float angle)
     *(t4Vector*)((float (*)[4])&tm.row[0])[3] = t4vect_Origin;
     float s;
     float c;
-    SinCos_166F90(&s, &c, angle);
+    fSinCos(angle, s, c);
     float one = 1.0f;
     float t = one - c;
     float x = axis.x;
@@ -3003,17 +2353,7 @@ static inline void Rotate_166F90(t4Matrix* m, const t4Vector& axis, float angle)
     ((float (*)[4])&m->row[0])[1][3] = 0.0f;
     ((float (*)[4])&m->row[0])[2][3] = 0.0f;
     *(t4Vector*)((float (*)[4])&m->row[0])[3] = pos;
-    Mat4MulInPlaceSetReorderVolatile(m, &tm);
-}
-
-static inline t4Vector ConjF_166F90(float x, float y, float z, float w)
-{
-    t4Vector r;
-    r.w = w;
-    r.x = -x;
-    r.y = -y;
-    r.z = -z;
-    return r;
+    *(t4Matrix*)m *= tm;
 }
 
 /**
@@ -3029,7 +2369,7 @@ void cLookAtChaseAlgorithm::calcPose()
     t4Vector* pos = &Position;
     t4Matrix poseMatrix;
     Mat4CopySetReorderVolatile(&poseMatrix, &t4mat_Identity);
-    Mat4TranslateLocalSetReorderVolatile(&poseMatrix, pos);
+    poseMatrix.translate(*pos);
     Rotate_166F90(&poseMatrix, t4vect_YAxis, -Pitch);
     Rotate_166F90(&poseMatrix, t4vect_ZAxis, -Heading);
     {
@@ -3037,8 +2377,9 @@ void cLookAtChaseAlgorithm::calcPose()
         tPose_tPose_166F90(&xf, &poseMatrix);
         CalculatedPose = xf;
     }
-    CalculatedPose.Q = ConjF_166F90(CalculatedPose.Q.x, CalculatedPose.Q.y, CalculatedPose.Q.z,
-                                          CalculatedPose.Q.w);
+    tQuaternion turned;
+    turned = tQuaternion(CalculatedPose.Q.w, -CalculatedPose.Q.x, -CalculatedPose.Q.y, -CalculatedPose.Q.z);
+    CalculatedPose.Q = turned;
 }
 #endif
 

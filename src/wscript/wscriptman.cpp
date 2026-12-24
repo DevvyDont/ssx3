@@ -2997,21 +2997,21 @@ int cWScriptMan::checkGate(unsigned int id0, unsigned int id1, unsigned int id2)
     float dist;
     float seg;
     if (prevInst != 0) {
-        dist = Vec4Length(Vec4SubNoClobber(*pos, pos_BFC0(prevInst)));
-        seg = Vec4Length(Vec4SubNoClobber(pos_BFC0(inst), pos_BFC0(prevInst))) * 1.1f;
+        dist = Vec4Length(*pos - pos_BFC0(prevInst));
+        seg = Vec4Length(pos_BFC0(inst) - pos_BFC0(prevInst)) * 1.1f;
     } else {
-        dist = Vec4Length(Vec4SubNoClobber(*pos, pos_BFC0(inst)));
-        seg = Vec4Length(Vec4SubNoClobber(pos_BFC0(nextInst), pos_BFC0(inst))) * 1.5f;
+        dist = Vec4Length(*pos - pos_BFC0(inst));
+        seg = Vec4Length(pos_BFC0(nextInst) - pos_BFC0(inst)) * 1.5f;
     }
     if (dist <= seg) {
         return 0;
     }
     if (nextInst != 0) {
-        dist = Vec4Length(Vec4SubNoClobber(*pos, pos_BFC0(inst)));
-        seg = Vec4Length(Vec4SubNoClobber(pos_BFC0(nextInst), pos_BFC0(inst))) * 1.1f;
+        dist = Vec4Length(*pos - pos_BFC0(inst));
+        seg = Vec4Length(pos_BFC0(nextInst) - pos_BFC0(inst)) * 1.1f;
     } else {
-        dist = Vec4Length(Vec4SubNoClobber(*pos, pos_BFC0(inst)));
-        seg = Vec4Length(Vec4SubNoClobber(pos_BFC0(inst), pos_BFC0(prevInst))) * 1.5f;
+        dist = Vec4Length(*pos - pos_BFC0(inst));
+        seg = Vec4Length(pos_BFC0(inst) - pos_BFC0(prevInst)) * 1.5f;
     }
     if (dist <= seg) {
         return 0;
@@ -3147,7 +3147,7 @@ extern "C" void cCollectPool_collectInst(void* ep, unsigned int* instIds, int si
     cBEMissionInterface* iface = (cBEMissionInterface*)cBE::getBE()->getInterface(10);
     if (size <= 0)
         return;
-    cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
+    cBERaceDB* beRaceDB = &cBENewRaceInterface_newRace;
     for (int n = size; n != 0; n--, ids++) {
         unsigned int id = *ids;
         if (~id == 0)

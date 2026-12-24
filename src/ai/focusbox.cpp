@@ -258,9 +258,9 @@ extern "C" void cFocusMan_update(sFocusBoxes* self)
     sFocusBox boxes[cFocusMan::kMaxBoxes];
     for (int i = 0; i < self->NumFocusInstances; i++) {
         t4Vector focusPos = *self->inst[i].pos;
-        boxes[i].min = Vec4SubNoClobber(focusPos, kRiderBoxOffset);
-        boxes[i].max = Vec4AddNoClobber(focusPos, kRiderBoxOffset);
-        if (Vec4Length(Vec4SubNoClobber(self->inst[i].last, focusPos)) >= 2000.0f) {
+        boxes[i].min = focusPos - kRiderBoxOffset;
+        boxes[i].max = focusPos + kRiderBoxOffset;
+        if (Vec4Length(self->inst[i].last - focusPos) >= 2000.0f) {
             moved = 1;
         }
     }

@@ -24,7 +24,7 @@ cPS2GraphicsMan_setScreenFade         8065f18c9d6f  skip_asm  src/render/ps2grap
 cPS2GraphicsMan_getScreenFade         3ae9d0fb1ab4  skip_asm  src/render/ps2graphicsman.cpp
 cUIStateStack_render2D                68d798724b6d  skip_asm  src/ui/uistatestack.cpp
 cUIGroup_render2D                     6e4d9c534054  skip_asm  src/ui/uigroup.cpp
-cOVStateHUD1P_renderText1             806b6a35267e  skip_asm  src/fe/ovstatehud.cpp
+cOVStateHUD1P_renderText1             03a3443d9a90  skip_asm  src/fe/ovstatehud.cpp
 cOVStateHUD1P_renderTrickLevel        a08158c8abbf  skip_asm  src/fe/all_in_one_fe.cpp
 tHUDDef_getPos                        9f1059c48eb4  skip_asm  src/fe/ovstatehud.cpp
 _Z6AIrandv                            b6843a9c758a  skip_asm  src/bx/bxrandom.cpp

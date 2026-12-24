@@ -50,7 +50,7 @@ void tParticleEmitter::init(int w, int numblur, float x, float y, const t4Vector
     NumParticles = w;
     NumBlur = numblur;
     TimeStep = x * damp / (float)w;
-    Force = Vec4Div(Vec4Div(force, damp), damp);
+    Force = force / damp / damp;
     Damp = damp;
     BlurAlpha = 1.0f / (float)NumBlur;
     BlurStep = y * damp;
@@ -178,8 +178,8 @@ INCLUDE_ASM("render/particle", tParticleEmitter_setLine);
  */
 void tParticleEmitter::setLine(t4Vector* start, t4Vector* end)
 {
-    X0 = Vec4Sub(Vec4Scale(*start, 2.0f), *end);
-    Xr0 = Vec4Sub(*end, *start);
+    X0 = *start * 2.0f - *end;
+    Xr0 = *end - *start;
     Xr1 = t4vect_Zero;
 }
 #endif
@@ -199,9 +199,9 @@ INCLUDE_ASM("render/particle", tParticleEmitter_setPlane);
  */
 void tParticleEmitter::setPlane(const t4Vector& center, const t4Vector& axis0, const t4Vector& axis1)
 {
-    X0 = Vec4Sub(center, Vec4Scale(Vec4Add(axis0, axis1), 3.0f));
-    Xr0 = Vec4Scale(axis0, 2.0f);
-    Xr1 = Vec4Scale(axis1, 2.0f);
+    X0 = center - (axis0 + axis1) * 3.0f;
+    Xr0 = axis0 * 2.0f;
+    Xr1 = axis1 * 2.0f;
 }
 #endif
 
@@ -220,7 +220,7 @@ INCLUDE_ASM("render/particle", tParticleEmitter_setMotion);
  */
 void tParticleEmitter::setMotion(t4Vector* delta, float time)
 {
-    Xi = Vec4Div(Vec4Scale(*delta, TimeStep), time * Damp);
+    Xi = *delta * TimeStep / (time * Damp);
 }
 #endif
 
@@ -280,15 +280,14 @@ static inline t4Vector gmNormalizeD020(const t4Vector& v)
  */
 void tParticleEmitter::setVelocity(const t4Vector* dir, float spread)
 {
-    *(&V0) = Vec4DivNoClobber(*dir, Damp);
-    float len = Vec4Length(*(&V0));
+    V0 = *dir / Damp;
+    float len = Vec4Length(V0);
     const t4Vector* axis = (dir->x != 0.0f) ? &t4vect_YAxis : &t4vect_XAxis;
-    t4Vector norm = gmNormalizeD020(Vec3CrossNoClobber(*dir, *axis));
-    *(&Vr0) = Vec4ScaleNoClobber(Vec4ScaleNoClobber(norm, spread), len);
-    *(&Vr1) = Vec4ScaleNoClobber(Vec3CrossNoClobber(*(&V0), norm), spread);
+    t4Vector norm = gmNormalizeD020(Vec3Cross(*dir, *axis));
+    Vr0 = norm * spread * len;
+    Vr1 = Vec3Cross(V0, norm) * spread;
     Vr2 = t4vect_Zero;
-    Vec4SubInPlaceNoClobber(*(&V0),
-                            Vec4ScaleNoClobber(Vec4AddNoClobber(Vec4AddNoClobber(*(&Vr0), *(&Vr1)), *(&Vr2)), 1.5f));
+    V0 -= (Vr0 + Vr1 + Vr2) * 1.5f;
 }
 #endif
 
@@ -309,11 +308,10 @@ INCLUDE_ASM("render/particle", tParticleEmitter_setVelocity1);
 void tParticleEmitter::setVelocity1(const t4Vector& baseVel, const t4Vector& randVel0, const t4Vector& randVel1,
                                     const t4Vector& randVel2)
 {
-    Vr0 = Vec4Div(randVel0, Damp);
-    Vr1 = Vec4Div(randVel1, Damp);
-    Vr2 = Vec4Div(randVel2, Damp);
-    V0 = Vec4SubNoClobber(Vec4Div(baseVel, Damp),
-                          Vec4ScaleNoClobber(Vec4AddNoClobber(Vec4AddNoClobber(Vr0, Vr1), Vr2), 1.5f));
+    Vr0 = randVel0 / Damp;
+    Vr1 = randVel1 / Damp;
+    Vr2 = randVel2 / Damp;
+    V0 = baseVel / Damp - (Vr0 + Vr1 + Vr2) * 1.5f;
 }
 #endif
 
@@ -335,8 +333,8 @@ INCLUDE_ASM("render/particle", tParticleEmitter_setColour);
 void tParticleEmitter::setColour(const t4Vector& colStart, const t4Vector& colEnd, const t4Vector& colRand0,
                                  const t4Vector& colRand1, float time)
 {
-    C0 = Vec4Sub(colStart, Vec4Scale(Vec4Add(colRand0, colRand1), 1.5f));
-    Ct = Vec4Div(Vec4Sub(colEnd, colStart), time * Damp);
+    C0 = colStart - (colRand0 + colRand1) * 1.5f;
+    Ct = (colEnd - colStart) / (time * Damp);
     Cr0 = colRand0;
     Cr1 = colRand1;
 }
@@ -429,7 +427,7 @@ void tParticleEmitter::stepContinous(float dt)
             break;
         }
         EndTime = time - step;
-        Vec4AddInPlaceSplitNoReorder(*(&X0), *(&Xi));
+        Vec4AddInPlaceSplitNoReorder(X0, Xi);
         vu0_advanceRandom(&SeedX0);
         vu0_advanceRandom(&SeedX1);
         vu0_advanceRandom(&SeedV0);
@@ -467,10 +465,10 @@ static inline void boxInit_D500(tBoundBox& b, const t4Vector& p)
 #define ADD_TRAJECTORY_D500(b, start, v, d1, d2, t, td) \
     { \
         float drag = (td) * ((td) * DRAG_A_D500 + DRAG_B_D500); \
-        boxAdd_D500(b, Vec4Add(Vec4Add(start.MinPoint, Vec4Scale(v, t)), Vec4Scale(d1, drag))); \
-        boxAdd_D500(b, Vec4Add(Vec4Add(start.MinPoint, Vec4Scale(v, t)), Vec4Scale(d2, drag))); \
-        boxAdd_D500(b, Vec4Add(Vec4Add(start.MaxPoint, Vec4Scale(v, t)), Vec4Scale(d1, drag))); \
-        boxAdd_D500(b, Vec4Add(Vec4Add(start.MaxPoint, Vec4Scale(v, t)), Vec4Scale(d2, drag))); \
+        boxAdd_D500(b, start.MinPoint + v * t + d1 * drag); \
+        boxAdd_D500(b, start.MinPoint + v * t + d2 * drag); \
+        boxAdd_D500(b, start.MaxPoint + v * t + d1 * drag); \
+        boxAdd_D500(b, start.MaxPoint + v * t + d2 * drag); \
     }
 
 #define DRAG_TMAX_D500 2.7f
@@ -499,36 +497,29 @@ void tParticleEmitter::calcBoundBox(tBoundBox* bb)
     float life = lifeA > lifeB ? lifeA : lifeB;
 
     // spawn positions: B0 + C0 * r1 + D0 * r2 (+ E0 * count), r in [1, 2]
-    boxInit_D500(*bb, Vec4Add(Vec4Add(X0, Xr0), Xr1));
-    boxAdd_D500(*bb, Vec4Add(Vec4Add(X0, Vec4Scale(Xr0, 2.0f)), Xr1));
-    boxAdd_D500(*bb, Vec4Add(Vec4Add(X0, Xr0), Vec4Scale(Xr1, 2.0f)));
-    boxAdd_D500(*bb, Vec4Add(Vec4Add(X0, Vec4Scale(Xr0, 2.0f)), Vec4Scale(Xr1, 2.0f)));
-    boxAdd_D500(*bb, Vec4Add(Vec4Add(Vec4Add(X0, Vec4Scale(Xr0, 2.0f)), Xr1),
-        Vec4Scale(Xi, (float)NumParticles)));
-    boxAdd_D500(*bb, Vec4Add(Vec4Add(Vec4Add(X0, Xr0), Vec4Scale(Xr1, 2.0f)),
-        Vec4Scale(Xi, (float)NumParticles)));
-    boxAdd_D500(*bb, Vec4Add(Vec4Add(Vec4Add(X0, Vec4Scale(Xr0, 2.0f)), Vec4Scale(Xr1, 2.0f)),
-        Vec4Scale(Xi, (float)NumParticles)));
+    boxInit_D500(*bb, X0 + Xr0 + Xr1);
+    boxAdd_D500(*bb, X0 + Xr0 * 2.0f + Xr1);
+    boxAdd_D500(*bb, X0 + Xr0 + Xr1 * 2.0f);
+    boxAdd_D500(*bb, X0 + Xr0 * 2.0f + Xr1 * 2.0f);
+    boxAdd_D500(*bb, X0 + Xr0 * 2.0f + Xr1 + Xi * (float)NumParticles);
+    boxAdd_D500(*bb, X0 + Xr0 + Xr1 * 2.0f + Xi * (float)NumParticles);
+    boxAdd_D500(*bb, X0 + Xr0 * 2.0f + Xr1 * 2.0f + Xi * (float)NumParticles);
 
     tBoundBox start = *bb;
 
     // velocities: 70 + 80 * r1 + 90 * r2 + A0 * r3, r in [1, 2]
     tBoundBox vel;
-    boxInit_D500(vel, Vec4Add(Vec4Add(Vec4Add(V0, Vr0), Vr1), Vr2));
-    boxAdd_D500(vel, Vec4Add(Vec4Add(Vec4Add(V0, Vec4Scale(Vr0, 2.0f)), Vr1), Vr2));
-    boxAdd_D500(vel, Vec4Add(Vec4Add(Vec4Add(V0, Vr0), Vec4Scale(Vr1, 2.0f)), Vr2));
-    boxAdd_D500(vel, Vec4Add(Vec4Add(Vec4Add(V0, Vr0), Vr1), Vec4Scale(Vr2, 2.0f)));
-    boxAdd_D500(vel, Vec4Add(Vec4Add(Vec4Add(V0, Vec4Scale(Vr0, 2.0f)), Vec4Scale(Vr1, 2.0f)),
-        Vr2));
-    boxAdd_D500(vel, Vec4Add(Vec4Add(Vec4Add(V0, Vec4Scale(Vr0, 2.0f)), Vr1),
-        Vec4Scale(Vr2, 2.0f)));
-    boxAdd_D500(vel, Vec4Add(Vec4Add(Vec4Add(V0, Vr0), Vec4Scale(Vr1, 2.0f)),
-        Vec4Scale(Vr2, 2.0f)));
-    boxAdd_D500(vel, Vec4Add(Vec4Add(Vec4Add(V0, Vec4Scale(Vr0, 2.0f)), Vec4Scale(Vr1, 2.0f)),
-        Vec4Scale(Vr2, 2.0f)));
+    boxInit_D500(vel, V0 + Vr0 + Vr1 + Vr2);
+    boxAdd_D500(vel, V0 + Vr0 * 2.0f + Vr1 + Vr2);
+    boxAdd_D500(vel, V0 + Vr0 + Vr1 * 2.0f + Vr2);
+    boxAdd_D500(vel, V0 + Vr0 + Vr1 + Vr2 * 2.0f);
+    boxAdd_D500(vel, V0 + Vr0 * 2.0f + Vr1 * 2.0f + Vr2);
+    boxAdd_D500(vel, V0 + Vr0 * 2.0f + Vr1 + Vr2 * 2.0f);
+    boxAdd_D500(vel, V0 + Vr0 + Vr1 * 2.0f + Vr2 * 2.0f);
+    boxAdd_D500(vel, V0 + Vr0 * 2.0f + Vr1 * 2.0f + Vr2 * 2.0f);
 
-    t4Vector deltaMax = Vec4Sub(Force, vel.MaxPoint);
-    t4Vector deltaMin = Vec4Sub(Force, vel.MinPoint);
+    t4Vector deltaMax = Force - vel.MaxPoint;
+    t4Vector deltaMin = Force - vel.MinPoint;
 
     ADD_TRAJECTORY_D500(*bb, start, Force, deltaMax, deltaMin, life, MinOf(life, DRAG_TMAX_D500));
 
@@ -583,134 +574,10 @@ cStaticEmitter::cStaticEmitter()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("render/particle", tParticleEmitter_setupEmitter);
 #ifdef SKIP_ASM
-// t4Vector with On Tour's inline constructors t4Vector(), t4Vector(float, float, float, float) and t4Vector(const
-// t4vect&); the copy constructor makes the by-value returns below go through memory, as in retail.
-struct t4VectorCtor : t4Vector {
-    t4VectorCtor() {}
-    t4VectorCtor(float ax, float ay, float az, float aw)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-        w = aw;
-    }
-    // PORT: 128-bit integer copy (one lq/sq pair).
-    t4VectorCtor(const t4VectorCtor& o) { *(cQuad128*)this = *(const cQuad128*)&o; }
-};
-
 // The unit's tParticleEmitter_setColour takes pointers; this caller passes the four corners as references to temporaries.
 extern "C" void tParticleEmitter_setColour_0058(void* self, const t4Vector& a, const t4Vector& b, const t4Vector& c,
                                    const t4Vector& d, float t) __asm__("tParticleEmitter_setColour");
 
-
-// PORT: PS2-only VU0 inline asm (a + b).
-static inline t4VectorCtor vu0Add_0058(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (v * s).
-static inline t4VectorCtor vu0Scale_0058(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (v / s).
-static inline t4VectorCtor vu0Div_0058(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    float inv = 1.0f / s;
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (m * v).
-static inline t4VectorCtor vu0ApplyGM_0058(const t4Matrix* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf8, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
-    r.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
-    r.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
-    r.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
 
 /**
  * Sets a particle emitter up from particle data placed by a transform (On Tour setupEmitter(transform, particleData,
@@ -742,29 +609,22 @@ void tParticleEmitter::setupEmitter(
         SeedX0 = seed;
     }
     stopMotion();
-    X0 = vu0ApplyGM_0058(&transform, t4VectorCtor(particleData->OffX, particleData->OffY, particleData->OffZ,
-        1.0f));
-    Xr0 = vu0ApplyGM_0058(&transform, t4VectorCtor(particleData->R0X, particleData->R0Y, particleData->R0Z, 0.0f));
-    Xr1 = vu0ApplyGM_0058(&transform, t4VectorCtor(particleData->R1X, particleData->R1Y, particleData->R1Z, 0.0f));
-    Vec4SubInPlaceSplit(X0, vu0Scale_0058(vu0Add_0058(Xr0, Xr1), 1.5f));
-    V0 = vu0Div_0058(vu0ApplyGM_0058(&transform, t4VectorCtor(particleData->VelX, particleData->VelY,
-        particleData->VelZ, 0.0f)), particleData->Damp);
-    Vr0 = vu0Div_0058(vu0ApplyGM_0058(&transform, t4VectorCtor(particleData->R0VX, particleData->R0VY,
-        particleData->R0VZ, 0.0f)), particleData->Damp);
-    Vr1 = vu0Div_0058(vu0ApplyGM_0058(&transform, t4VectorCtor(particleData->R1VX, particleData->R1VY,
-        particleData->R1VZ, 0.0f)), particleData->Damp);
-    Vr2 = vu0Div_0058(vu0ApplyGM_0058(&transform, t4VectorCtor(particleData->R2VX, particleData->R2VY,
-        particleData->R2VZ, 0.0f)), particleData->Damp);
-    Vec4SubInPlaceSplit(V0, vu0Scale_0058(vu0Add_0058(vu0Add_0058(Vr0, Vr1), Vr2), 1.5f));
+    X0 = transform * t4Vector(particleData->OffX, particleData->OffY, particleData->OffZ, 1.0f);
+    Xr0 = transform * t4Vector(particleData->R0X, particleData->R0Y, particleData->R0Z, 0.0f);
+    Xr1 = transform * t4Vector(particleData->R1X, particleData->R1Y, particleData->R1Z, 0.0f);
+    X0 -= (Xr0 + Xr1) * 1.5f;
+    V0 = transform * t4Vector(particleData->VelX, particleData->VelY, particleData->VelZ, 0.0f) / particleData->Damp;
+    Vr0 = transform * t4Vector(particleData->R0VX, particleData->R0VY, particleData->R0VZ, 0.0f) / particleData->Damp;
+    Vr1 = transform * t4Vector(particleData->R1VX, particleData->R1VY, particleData->R1VZ, 0.0f) / particleData->Damp;
+    Vr2 = transform * t4Vector(particleData->R2VX, particleData->R2VY, particleData->R2VZ, 0.0f) / particleData->Damp;
+    V0 -= (Vr0 + Vr1 + Vr2) * 1.5f;
     tParticleEmitter_setColour_0058(this,
-                       vu0Scale_0058(t4VectorCtor(particleData->StartColR, particleData->StartColG,
-                           particleData->StartColB, particleData->StartColA), 128.0f),
-                       vu0Scale_0058(t4VectorCtor(particleData->EndColR, particleData->EndColG, particleData->EndColB,
-                           particleData->EndColA), 128.0f),
-                       vu0Scale_0058(t4VectorCtor(particleData->R0R, particleData->R0G, particleData->R0B,
-                           particleData->R0A), 128.0f),
-                       vu0Scale_0058(t4VectorCtor(particleData->R1R, particleData->R1G, particleData->R1B,
-                           particleData->R1A), 128.0f),
+                       t4Vector(particleData->StartColR, particleData->StartColG, particleData->StartColB,
+                               particleData->StartColA) * 128.0f,
+                       t4Vector(particleData->EndColR, particleData->EndColG, particleData->EndColB,
+                               particleData->EndColA) * 128.0f,
+                       t4Vector(particleData->R0R, particleData->R0G, particleData->R0B, particleData->R0A) * 128.0f,
+                       t4Vector(particleData->R1R, particleData->R1G, particleData->R1B, particleData->R1A) * 128.0f,
                        particleData->Life + particleData->LifeR * 0.5f);
     setTime(particleData->Duration < 0.0f ? particleData->Life + particleData->LifeR * 0.5f : 0.0f);
     calcBoundBox(&boundBox);
@@ -897,7 +757,7 @@ extern "C" void cStaticEmitter_render1(cStaticEmitter* self);
  */
 void cStaticEmitter::render(const tBoundBox& bbox, const t4Vector& pos)
 {
-    *(&BoundBox) = bbox;
+    BoundBox = bbox;
     Emitter.X0 = pos;
     render1();
 }
@@ -1050,12 +910,6 @@ INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_Allocate);
 // as operator new[] so the array new-expressions below match.
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 
-// t4Vector with an empty default constructor (as On Tour's t4Vector()): the array new-expressions below keep their
-// construction loop.
-struct t4VectorElem : t4Vector {
-    t4VectorElem() {}
-};
-
 /**
  * Allocates a dynamic emitter's position and velocity arrays, one 16-byte vector per sub-emitter.
  *
@@ -1066,9 +920,9 @@ void cBaseClass_DynamicEmitter::Allocate()
 {
     // each destination's address is taken before its allocation, as in retail
     t4Vector** positions = &m_positions;
-    *positions = new ("DynEmitterData Positions", 0, 0) t4VectorElem[m_numSubEmitters];
+    *positions = new ("DynEmitterData Positions", 0, 0) t4Vector[m_numSubEmitters];
     t4Vector** velocities = &m_velocities;
-    *velocities = new ("DynEmitterData Velocities", 0, 0) t4VectorElem[m_numSubEmitters];
+    *velocities = new ("DynEmitterData Velocities", 0, 0) t4Vector[m_numSubEmitters];
 }
 #endif
 
@@ -1393,7 +1247,7 @@ void cDynamicEmitter::render(int blend)
     mDrawState.m_textureState.m_texid[0] = tex;
     ctx->m_pCurrentDrawState[1] = ctx->m_pCurrentDrawState[0];
     ctx->m_pCurrentDrawState++;
-    *ctx->m_pCurrentDrawState = (*(&mDrawState));
+    *ctx->m_pCurrentDrawState = (mDrawState);
     ctx->RenderDynamicParticleEmitter((this));
     ctx->m_pCurrentDrawState--;
 }
@@ -1528,7 +1382,7 @@ void cDynamicColourEmitter::render(int blend)
     mDrawState.m_textureState.m_texid[0] = tex;
     ctx->m_pCurrentDrawState[1] = ctx->m_pCurrentDrawState[0];
     ctx->m_pCurrentDrawState++;
-    *ctx->m_pCurrentDrawState = (*(&mDrawState));
+    *ctx->m_pCurrentDrawState = (mDrawState);
     ctx->RenderDynamicParticleEmitter1((this));
     ctx->m_pCurrentDrawState--;
 }
@@ -1563,7 +1417,7 @@ void cDynamicColourEmitter::update(const t4Vector* position, const t4Vector* vel
                                    int enable, float dt)
 {
     if (col != 0) {
-        *(&m_currColour) = *col;
+        m_currColour = *col;
     } else {
         col = (&m_currColour);
     }

@@ -92,12 +92,12 @@ void cLazyChaseAlgorithm::update()
 {
     cChaseSetup info;
     setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
-    CamTargetPos = Vec4Add(info.TPos, Vec4ScaleOffsettable(&t4vect_ZAxis, 2.3602667f));
-    t4Vector offset = Vec4Sub(CamTargetPos, Position);
+    CamTargetPos = info.TPos + t4vect_ZAxis * 2.3602667f;
+    t4Vector offset = CamTargetPos - Position;
     float len = Vec4Length(offset);
     if (len > 0.0f) {
-        Vec4ScaleInPlace(offset, 180.19183f / len);
-        t4Vector wantedEye = Vec4Sub(CamTargetPos, offset);
+        offset *= 180.19183f / len;
+        t4Vector wantedEye = CamTargetPos - offset;
         float blend;
         if (len >= 188.07303f) {
             if (len <= 775.458f) {
@@ -109,8 +109,7 @@ void cLazyChaseAlgorithm::update()
             blend = 0.0f;
         }
         float keepFraction = (1.0f - blend) * 0.9916904f + blend * 0.8601375f;
-        Position = Vec4Add(Vec4Scale(Position, keepFraction), Vec4Scale(wantedEye,
-                1.0f - keepFraction));
+        Position = Position * keepFraction + wantedEye * (1.0f - keepFraction);
     }
 }
 #endif
@@ -141,8 +140,7 @@ void cLazyChaseAlgorithm::snap(int id)
 {
     if (id == Target->Rider->getAIIndex())
     {
-        t4Vector nv = Vec4Sub(Vec4Add(Target->getPosition(), Vec4ScaleOffsettable(&t4vect_ZAxis,
-                100.0f)), Vec4Scale(Target->getFront(), 200.0f));
+        t4Vector nv = Target->getPosition() + t4vect_ZAxis * 100.0f - Target->getFront() * 200.0f;
         Position = nv;
         cLookAtChaseAlgorithm::snap(id);
         setupInitialCamDir(100.0f, 100.0f);
@@ -235,15 +233,15 @@ void cLookBackChaseAlgorithm::update()
     updateSlowSpeedCam(info, 15.0f, 1.5f, 1.5f);
     this->updateLateralShift(info, 0.13458502f, 1.766399f);
 
-    t4Vector look = Vec4Sub(*(&CamTargetPos), *(&Position));
+    t4Vector look = CamTargetPos - Position;
     float len = Vec4Length(look);
-    Vec4ScaleInPlace(look, (len + 294.93588f) / len);
-    t4Vector pos = Vec4Add(*(&Position), look);
-    t4Vector off = Vec4Sub(Target->getPosition(), pos);
+    look *= (len + 294.93588f) / len;
+    t4Vector pos = Position + look;
+    t4Vector off = Target->getPosition() - pos;
     float alongLook = Vec4Dot(off, look) / Vec4Dot(look, look);
-    t4Vector np = Vec4Add(Vec4Scale(look, alongLook), pos);
-    *(&CamTargetPos) = np;
-    *(&Position) = pos;
+    t4Vector np = look * alongLook + pos;
+    CamTargetPos = np;
+    Position = pos;
 }
 #endif
 

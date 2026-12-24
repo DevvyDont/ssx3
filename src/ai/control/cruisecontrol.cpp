@@ -84,7 +84,7 @@ void cCruiseControl::update(const tCruiseCmd& in)
     float y = in.CruiseCrouch * (1.0f / 31.0f);
     float desBrake = in.CruiseBrake * (1.0f / 31.0f);
     cRider* rider = this;
-    if (Vec4Dot(*(&rider->mVelocity), *(&rider->mGroundForward)) < floatZero)
+    if (Vec4Dot(rider->mVelocity, rider->mGroundForward) < floatZero)
         desBrake = floatZero;
     if (rider->checkForFinishLine())
         return;
@@ -167,7 +167,7 @@ void cCruiseControl::update(const tCruiseCmd& in)
     else
     {
         cRider* rider1 = this;
-        float spd = Vec4Length(*(&rider1->mVelocity));
+        float spd = Vec4Length(rider1->mVelocity);
         if (rider1->mSlewed[3].cur == 0.0f)
         {
             rider1->mSlewed[1].target = rider1->mSlewed[0].cur;

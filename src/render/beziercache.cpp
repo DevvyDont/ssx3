@@ -77,19 +77,14 @@ extern "C" void MEM_fill(void* dst, int c, int n);
 // cBezierCache (render/beziercache.cpp): per patch order (4x4, 6x6, 8x8 control points) a record cache with a free
 // list, point / uv grids, a normal cache with its own free list, and the cubic basis tables.
 
-struct sBzV3_2B78 {
-    float x, y, z;
-    sBzV3_2B78() {}
-};
-
 struct sBzV2_2B78 {
     float u, v;
     sBzV2_2B78() {}
 };
 
-struct sBzPts4_2B78 { sBzV3_2B78 p[4][4]; };
-struct sBzPts6_2B78 { sBzV3_2B78 p[6][6]; };
-struct sBzPts8_2B78 { sBzV3_2B78 p[8][8]; };
+struct sBzPts4_2B78 { t3Vector p[4][4]; };
+struct sBzPts6_2B78 { t3Vector p[6][6]; };
+struct sBzPts8_2B78 { t3Vector p[8][8]; };
 struct sBzUV4_2B78 { sBzV2_2B78 p[4][4]; };
 struct sBzUV6_2B78 { sBzV2_2B78 p[6][6]; };
 struct sBzUV8_2B78 { sBzV2_2B78 p[8][8]; };
@@ -484,7 +479,7 @@ INCLUDE_ASM("render/beziercache", cBezierCache_evalPatchPositions);
 void cBezierCache::evalPatchPositions(tPatchRecord* mat, t3Vector* out, int idx)
 {
     int n = mPatchOrder[idx];
-    t4Vector* basis = mBasis[idx];
+    t4vect* basis = mBasis[idx];
     int i;
     int j;
 #if EE_INLINE_ASM
@@ -535,10 +530,10 @@ void cBezierCache::evalPatchPositions(tPatchRecord* mat, t3Vector* out, int idx)
 #else
         // the patch's four coefficient matrices, each combined by basis[i]
         t4Matrix curve;
-        Mat4MulVecOut(curve.row[0], basis[i], &mat->m_fBm0[0][0]);
-        Mat4MulVecOut(curve.row[1], basis[i], &mat->m_fBm1[0][0]);
-        Mat4MulVecOut(curve.row[2], basis[i], &mat->m_fBm2[0][0]);
-        Mat4MulVecOut(curve.row[3], basis[i], &mat->m_fBm3[0][0]);
+        curve.row[0] = (*(const t4Matrix*)&mat->m_fBm0[0][0]) * basis[i];
+        curve.row[1] = (*(const t4Matrix*)&mat->m_fBm1[0][0]) * basis[i];
+        curve.row[2] = (*(const t4Matrix*)&mat->m_fBm2[0][0]) * basis[i];
+        curve.row[3] = (*(const t4Matrix*)&mat->m_fBm3[0][0]) * basis[i];
 #endif /* EE_INLINE_ASM */
         for (j = 0; j < n; j++) {
             t4Vector point;
@@ -553,7 +548,7 @@ void cBezierCache::evalPatchPositions(tPatchRecord* mat, t3Vector* out, int idx)
                 : "=m"(point)
                 : "r"(&basis[j]));
 #else
-            point = Mat4MulVec(&curve, basis[j]);
+            point = curve * basis[j];
 #endif /* EE_INLINE_ASM */
             *out++ = *(t3Vector*)&point;
         }
@@ -711,8 +706,8 @@ void cBezierCache::computePatchNormals(tPatchRecord* mat, t3Vector* normals, int
 {
     sPatchOut4518* out = (sPatchOut4518*)normals;
     int n = mPatchOrder[idx];
-    t4Vector* basis = mBasis[idx];
-    t4Vector* dbasis = mDBasis[idx];
+    t4vect* basis = mBasis[idx];
+    t4vect* dbasis = mDBasis[idx];
     sPatchOut4518* cursor = out;
     int i;
 #if EE_INLINE_ASM
@@ -763,10 +758,10 @@ void cBezierCache::computePatchNormals(tPatchRecord* mat, t3Vector* normals, int
 #else
         // the patch's four coefficient matrices, each combined by dbasis[i]
         t4Matrix curve;
-        Mat4MulVecOut(curve.row[0], dbasis[i], &mat->m_fBm0[0][0]);
-        Mat4MulVecOut(curve.row[1], dbasis[i], &mat->m_fBm1[0][0]);
-        Mat4MulVecOut(curve.row[2], dbasis[i], &mat->m_fBm2[0][0]);
-        Mat4MulVecOut(curve.row[3], dbasis[i], &mat->m_fBm3[0][0]);
+        curve.row[0] = (mat->m_fBm0[0][0]) * dbasis[i];
+        curve.row[1] = (mat->m_fBm1[0][0]) * dbasis[i];
+        curve.row[2] = (mat->m_fBm2[0][0]) * dbasis[i];
+        curve.row[3] = (mat->m_fBm3[0][0]) * dbasis[i];
 #endif /* EE_INLINE_ASM */
         for (int j = 0; j < n; j++) {
             t4Vector point;
@@ -781,7 +776,7 @@ void cBezierCache::computePatchNormals(tPatchRecord* mat, t3Vector* normals, int
                 : "=m"(point)
                 : "r"(&basis[j]));
 #else
-            point = Mat4MulVec(&curve, basis[j]);
+            point = curve * basis[j];
 #endif /* EE_INLINE_ASM */
             *cursor++ = *(sPatchOut4518*)&point;
         }
@@ -812,10 +807,10 @@ void cBezierCache::computePatchNormals(tPatchRecord* mat, t3Vector* normals, int
 #else
         // the patch's four coefficient matrices, each combined by basis[i]
         t4Matrix curve;
-        Mat4MulVecOut(curve.row[0], basis[i], &mat->m_fBm0[0][0]);
-        Mat4MulVecOut(curve.row[1], basis[i], &mat->m_fBm1[0][0]);
-        Mat4MulVecOut(curve.row[2], basis[i], &mat->m_fBm2[0][0]);
-        Mat4MulVecOut(curve.row[3], basis[i], &mat->m_fBm3[0][0]);
+        curve.row[0] = (mat->m_fBm0[0][0]) * basis[i];
+        curve.row[1] = (mat->m_fBm1[0][0]) * basis[i];
+        curve.row[2] = (mat->m_fBm2[0][0]) * basis[i];
+        curve.row[3] = (mat->m_fBm3[0][0]) * basis[i];
 #endif /* EE_INLINE_ASM */
         for (int j = 0; j < n; j++) {
             t4Vector point;
@@ -830,7 +825,7 @@ void cBezierCache::computePatchNormals(tPatchRecord* mat, t3Vector* normals, int
                 : "=m"(point)
                 : "r"(&dbasis[j]));
 #else
-            point = Mat4MulVec(&curve, dbasis[j]);
+            point = curve * dbasis[j];
 #endif /* EE_INLINE_ASM */
             sPatchOut4518 normal = Normalize4518(Cross4518(*(sPatchOut4518*)&point, *cursor));
             *cursor++ = normal;

@@ -240,10 +240,10 @@ void cBoardWakeFX::update()
         float grow =
             ((1.0f - MinOf(elem->mAge * 20.0f, 1.0f)) * elem->mExtraInitalVelocityFactor + 1.0f) * (1.0f / 60.0f);
         float fade = MaxOf(1.0f - elem->mAge * 3.3333333f, 0.0f);
-        t4Vector drift = Vec4Scale(Vec4Scale(elem->mAngleCorrection, fade), 1.0f / 60.0f);
-        Vec4AddInPlaceSplit(mWakeVerts[0][idx].p, drift);
+        t4Vector drift = elem->mAngleCorrection * fade * (1.0f / 60.0f);
+        mWakeVerts[0][idx].p += drift;
         for (int j = 1; j < mWakeLineSegs; j++) {
-            Vec4AddInPlaceSplit(mWakeVerts[j][idx].p, Vec4Add(Vec4Scale(elem->mVel[j], grow), drift));
+            mWakeVerts[j][idx].p += elem->mVel[j] * grow + drift;
             elem->mVel[j].z += mPreCalculatedGravityMultiplier[j];
         }
     }
@@ -257,10 +257,10 @@ done:
     sWakeParamsD0B8 curParams;
     fwd = wakeRow34D0B8(static_cast<cRider*>(this), 0);
     if (IsRidingFakie != 0) {
-        fwd = Vec4Scale(fwd, -1.0f);
+        fwd = fwd * -1.0f;
     }
     t4Vector right = Vec3Cross(fwd, normal);
-    side = lean < 0.0f ? Vec4Scale(right, -1.0f) : right;
+    side = lean < 0.0f ? right * -1.0f : right;
     float speed = WAKE_MAX_D0B8(WAKE_MIN_D0B8(wakeMaxSpeedD0B8(), Vec4Length(mVelocity)), 0.0f);
     curParams.grip = surf->WakeAlpha;
     float sign = 1.0f;
@@ -268,11 +268,8 @@ done:
         sign = -1.0f;
     }
     float off = AbsF(mSlewed[2].cur) * 118.0f + -40.0f;
-    t4Vector pos = Vec4Add(
-        Vec4Add(wakeRowD0B8(this, 3),
-                Vec4Scale(Vec4Scale(wakeRowD0B8(this, 0), off), sign)),
-        Vec4Scale(Vec4Scale(Vec4Scale(wakeRowD0B8(this, 2), 15.0f), lean < 0.0f ? -1.0f : 1.0f),
-            sign));
+    t4Vector pos = wakeRowD0B8(this, 3) + wakeRowD0B8(this, 0) * off * sign
+            + wakeRowD0B8(this, 2) * 15.0f * (lean < 0.0f ? -1.0f : 1.0f) * sign;
     t4Vector dirn = Vec4Normalize(mVelocity);
     float bal = MinOf(AbsF(Vec4Dot(mGroundSide, dirn)) * 0.8f + amt * 0.5f, 1.0f);
     float baseStrength = wakeClampD0B8(bal + bal, 0.0f, 0.25f);
@@ -299,16 +296,13 @@ done:
             mWakeParams.mSpeed = 0.0f;
         }
         if ((static_cast<cRider*>(this))->getMotionState() == 0) {
-            mWakeParams.mUp = Vec4Add(Vec4Scale(mWakeParams.mUp, 0.8f),
-                Vec4Scale(normal, 0.19999999f));
-            mWakeParams.mSide = Vec4Add(Vec4Scale(mWakeParams.mSide, 0.8f),
-                Vec4Scale(side, 0.19999999f));
-            mWakeParams.mForward = Vec4Add(Vec4Scale(mWakeParams.mForward, 0.8f),
-                Vec4Scale(fwd, 0.19999999f));
+            mWakeParams.mUp = mWakeParams.mUp * 0.8f + normal * 0.19999999f;
+            mWakeParams.mSide = mWakeParams.mSide * 0.8f + side * 0.19999999f;
+            mWakeParams.mForward = mWakeParams.mForward * 0.8f + fwd * 0.19999999f;
             mWakeParams.mAlpha = mWakeParams.mAlpha * 0.7f + curParams.grip * 0.3f;
             mWakeParams.mSpeed = mWakeParams.mSpeed * 0.8f + curParams.strength * 0.19999999f;
             if (mWakeParams.mAlpha > 0.05f && mWakeParams.mSpeed > kph2cps(2.0f)) {
-                if (Vec4Length(Vec4Sub(pos, mLastWakePos)) > 50.0f) {
+                if (Vec4Length(pos - mLastWakePos) > 50.0f) {
                     cBoardWakeFX_createSeg_D0B8(this, surf, &pos);
                     mLastWakePos = pos;
                 }
@@ -522,7 +516,7 @@ INCLUDE_ASM("visualfx/boardwakefx", cBoardWakeFX_fillCurrentSeg);
 // VU0 arithmetic, as in retail.)
 static inline void placeWakeHead(tBoardWakeVertex* head, const t4Vector& pos, const t4Vector& groundNormal)
 {
-    t4Vector x = Vec4Sub(pos, Vec4Scale(groundNormal, 5.0f));
+    t4Vector x = pos - groundNormal * 5.0f;
     head->p = x;
 }
 
@@ -546,11 +540,10 @@ void cBoardWakeFX::fillCurrentSeg(const t4Vector& pos, const t4Vector& forward, 
     tWakeLine* wakeLine = &mWakeLines[mCurrentWakeLine];
     wakeLine->mAge = 0.0f;
     wakeLine->mVel[0] = t4vect_Zero;
-    t4Vector dir = Vec4Scale(Vec4Scale(mWakeParams.mForward, -1.0f),
-        Vec4Length(mVelocity));
-    t4Vector neg = Vec4Scale(mVelocity, -1.0f);
+    t4Vector dir = mWakeParams.mForward * -1.0f * Vec4Length(mVelocity);
+    t4Vector neg = mVelocity * -1.0f;
     {
-        t4Vector x = Vec4Scale(Vec4Sub(dir, neg), 0.85f);
+        t4Vector x = (dir - neg) * 0.85f;
         wakeLine->mAngleCorrection = x;
     }
     for (int i = 0; i < mWakeLineSegs; i++) {
@@ -559,8 +552,7 @@ void cBoardWakeFX::fillCurrentSeg(const t4Vector& pos, const t4Vector& forward, 
         if (i == mWakeLineSegs - 1) {
             rowFrac *= 0.9f;
         }
-        t4Vector x = Vec4Scale(Vec4Add(Vec4Scale(Vec4Scale(mWakeParams.mSide, rowFracSq), 0.75f),
-            Vec4Scale(mWakeParams.mUp, rowFrac)), w);
+        t4Vector x = (mWakeParams.mSide * rowFracSq * 0.75f + mWakeParams.mUp * rowFrac) * w;
         wakeLine->mVel[i] = x;
     }
     placeWakeHead(&mWakeVerts[0][mCurrentWakeLine], pos, mGroundNormal);

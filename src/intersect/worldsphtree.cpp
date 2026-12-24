@@ -99,8 +99,8 @@ bool cWorldSphTree::IsInBoxTransformed(const t3Vector& lo, const t3Vector& hi) c
     ext.y = ry;
     ext.z = rz;
     ext.w = 0.0f;
-    t4Vector mx = Vec4Add(*(&st->transCenter), ext);
-    t4Vector mn = Vec4Sub(*(&st->transCenter), ext);
+    t4Vector mx = st->transCenter + ext;
+    t4Vector mn = st->transCenter - ext;
     float lx = lo.x;
     float tx = mx.x;
     if (tx < lx && mn.x < lx) return false;
@@ -157,7 +157,7 @@ void cWorldSphTree::Transform(const t4Matrix& mat, float scale)
 {
     bxSphereTree_operatorE(localTree, st);
     st = localTree;
-    ((SphereTree*)st)->TransformRel((t4Vector*)&mat, scale);
+    ((SphereTree*)st)->TransformRel(mat, scale);
     isTransformed = 1;
 }
 #endif
@@ -200,9 +200,9 @@ bool cWorldSphTree::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const
     bool hit = ((SphereTree*)st)->IsTriCollision((t4Vector*)&vertA, (t4Vector*)&vertB, (t4Vector*)&vertC,
                                                  (t4Vector*)&n, hitDir, ipos);
     if (hit) {
-        float len = Vec4LengthGpr(hitDir);
+        float len = Vec4Length(hitDir);
         outLen = len;
-        outDir = Vec4DivNoReorder(hitDir, len);
+        outDir = hitDir / len;
     }
     return hit;
 }
@@ -235,9 +235,9 @@ bool cWorldSphTree::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB,
     t4Vector hitDir;
     bool hit = bxSphereTree_Is2SidedTriCollision(st, &vertA, &vertB, &vertC, &n, &hitDir, &ipos);
     if (hit) {
-        float len = Vec4LengthGpr(hitDir);
+        float len = Vec4Length(hitDir);
         outLen = len;
-        outDir = Vec4DivNoReorder(hitDir, len);
+        outDir = hitDir / len;
     }
     return hit;
 }
@@ -258,7 +258,7 @@ int cWorldSphTree::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) co
     if (((SphereTree*)st)->IsTreeCollision(*(SphereTree*)tree, hit->Inorm, *(t4Vector*)hit) != 0) {
         float len = Vec4Length(hit->Inorm);
         hit->Iparam = len;
-        Vec4DivInPlace(hit->Inorm, len);
+        hit->Inorm /= len;
         return 1;
     }
     return 0;
@@ -281,7 +281,7 @@ int cWorldSphTree::IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tInterse
     if (((SphereTree*)st)->IsBoxCollision(bMin, bMax, hit->Inorm, *(t4Vector*)hit) != 0) {
         float len = Vec4Length(hit->Inorm);
         hit->Iparam = len;
-        Vec4DivInPlace(hit->Inorm, len);
+        hit->Inorm /= len;
         return 1;
     }
     return 0;

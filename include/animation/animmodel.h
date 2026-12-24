@@ -92,7 +92,7 @@ struct cAnimModel {
     /* 0x01C */ int* partIndex;             // part number -> index into parts, < 0 = none
     /* 0x020 */ int* boneChannelIndex;      // per-bone first-component index into the channel data (func_0030ECD8: first = arr[k] - arr[firstBone])
     /* 0x024 */ t4Vector* localPos;         // numBones local bone positions, scaled componentwise by ScaleVect (cAnimModel_transform)
-    /* 0x028 */ t4Vector* localRot;         // numBones local bone rotation quaternions (cAnimModel_transform)
+    /* 0x028 */ tQuaternion* localRot;      // numBones local bone rotation quaternions (cAnimModel_transform)
     /* 0x02C */ sAnimModelBone* bones;      // numBones of them; streamed as numBones << 5 bytes (cAnimModel_writeToReplayFrame)
     /* 0x030 */ t4Matrix* SkelMatrices;          // numBones bone matrices, row 3 = position (rider bone lookups); translated with the model
     /* 0x034 */ t4Matrix* SkelMatricesScaled;          // numBones, translated with the model (cAnimModel_applyOffset)
@@ -117,7 +117,7 @@ struct cAnimModel {
 
     tPose* getSkelPose() { return (tPose*)bones; }      // one for each bone
     const tPose& getSkelPose(int bone) const { return ((tPose*)bones)[bone]; }
-    const tQuaternion& getBoneQuaternion(int bone) const { return (const tQuaternion&)localRot[bone]; }
+    const tQuaternion& getBoneQuaternion(int bone) const { return localRot[bone]; }
 
     // Methods bound to their retail symbols by asm labels.
     void addModelPartLOD(int lod, char* part, int index) __asm__("cAnimModel_addModelPartLOD");

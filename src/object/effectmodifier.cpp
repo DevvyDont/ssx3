@@ -261,13 +261,6 @@ INCLUDE_ASM("object/effectmodifier", cDynamicParticleModifier_cDynamicParticleMo
 extern "C" void* cEffectModifier_cEffectModifier(cEffectModifier* self, tInstanceRecord* inst);
 extern "C" void* cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter(void* self);
 
-// A t4Vector with EA's 4-float constructor (ours has none).
-struct t4VectorXYZW : t4Vector {
-    t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
-
-
 /**
  * Constructs a dynamic particle modifier attached to mesh @p bone of @p owner.
  *
@@ -296,7 +289,7 @@ cDynamicParticleModifier* cDynamicParticleModifier::cDynamicParticleModifier1(tP
     ParticleData = (tParticleData*)particleDesc;
     Mesh = bone;
     Offset = *pos;
-    InitVel = t4VectorXYZW(particleDesc->VelX, particleDesc->VelY, particleDesc->VelZ, 0.0f);
+    InitVel = t4Vector(particleDesc->VelX, particleDesc->VelY, particleDesc->VelZ, 0.0f);
     Fade = 0;
     particleDesc->VelX = 0.0f;
     particleDesc->VelY = 0.0f;
@@ -434,43 +427,10 @@ cDynamicParticleModifier::~cDynamicParticleModifier()
 INCLUDE_ASM("object/effectmodifier", cDynamicParticleModifier_updatePosition);
 #ifdef SKIP_ASM
 struct sEffMtx_5EF8 {
-    t4Vector r[4];
+    t4vect r[4];
 };
 
 extern "C" void cInstanceNode_buildMeshMat(void* a, int b, t4Matrix* out);
-
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (matrix * vector).
-static inline t4Vector effMtxApply5EF8(sEffMtx_5EF8* m, t4Vector* v)
-{
-#if EE_INLINE_ASM
-    t4Vector out;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf8, %1\n"
-        "lqc2      $vf4, 0x0(%2)\n"
-        "lqc2      $vf5, 0x10(%2)\n"
-        "lqc2      $vf6, 0x20(%2)\n"
-        "lqc2      $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        ".set pop\n"
-        : "=m"(out)
-        : "m"(*v), "r"(m)
-        : "memory");
-    return out;
-#else
-    t4Vector out;
-    out.x = m->r[0].x * v->x + m->r[1].x * v->y + m->r[2].x * v->z + m->r[3].x * v->w;
-    out.y = m->r[0].y * v->x + m->r[1].y * v->y + m->r[2].y * v->z + m->r[3].y * v->w;
-    out.z = m->r[0].z * v->x + m->r[1].z * v->y + m->r[2].z * v->z + m->r[3].z * v->w;
-    out.w = m->r[0].w * v->x + m->r[1].w * v->y + m->r[2].w * v->z + m->r[3].w * v->w;
-    return out;
-#endif /* EE_INLINE_ASM */
-}
 
 /**
  * Moves the effect to follow the mesh it is attached to.
@@ -482,8 +442,8 @@ void cDynamicParticleModifier::updatePosition()
 {
     sEffMtx_5EF8 meshMat;
     cInstanceNode_buildMeshMat(Instance, Mesh, (t4Matrix*)&meshMat);
-    *(t4Vector*)&Pos = effMtxApply5EF8(&meshMat, (t4Vector*)&Offset);
-    *(t4Vector*)&Vel = effMtxApply5EF8(&meshMat, (t4Vector*)&InitVel);
+    Pos = (*(const t4Matrix*)&meshMat) * Offset;
+    Vel = (*(const t4Matrix*)&meshMat) * InitVel;
 }
 #endif
 
@@ -596,7 +556,7 @@ cHaloModifier::cHaloModifier(tAddHaloData* src, tInstanceRecord* inst) : cEffect
 {
     Type = src->Type;
     Mesh = src->Mesh;
-    Color = t4VectorXYZW(src->ColourR, src->ColourG, src->ColourB, src->ColourA);
+    Color = t4Vector(src->ColourR, src->ColourG, src->ColourB, src->ColourA);
     Radius = src->Radius;
     Speed = src->Speed;
     Angle = 0;

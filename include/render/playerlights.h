@@ -56,7 +56,7 @@ struct cPlayerLights {
     int mNumDirectionalLights;                  // 0x0C [O]; [U] Clear = 0; AddDirectional indexes with it, then ++
     tRGB mDirectionalLightColours[5];           // 0x10 [O]; [U] AddDirectional stores colour at [n] (12-byte copy)
     char pad_4C[0x4];                           // 0x4C t4Vector alignment
-    t4Vector mDirectionalLightDirections[5];    // 0x50 [O]; [U] AddDirectional stores direction at [n] (sq)
+    t4vect mDirectionalLightDirections[5];      // 0x50 [O]; [U] AddDirectional stores direction at [n] (sq)
     int mPlayerIsAdditive;                      // 0xA0 [O] bool (a word in retail); [U] Clear = 0, PlayerIsAdditive
     int mBoardIsAdditive;                       // 0xA4 [O] bool (word); [U] Clear = 0, BoardIsAdditive
     char pad_A8[0x8];                           // 0xA8 the class is 16-byte aligned

@@ -31,7 +31,7 @@ void cPlayerLights::Clear()
     ambient.G = 0.0f;
     ambient.B = 0.0f;
     mNumDirectionalLights = 0;
-    (*(&mExtraAmbientLight)) = ambient;
+    mExtraAmbientLight = ambient;
     mPlayerIsAdditive = 0;
     mBoardIsAdditive = 0;
 }

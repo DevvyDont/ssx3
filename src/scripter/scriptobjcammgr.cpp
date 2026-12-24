@@ -40,11 +40,6 @@ extern "C" void cScriptObjCameraManager_Update(cScriptObjCameraManager* slot);
 extern "C" int cScriptObjCameraManager_AddCameraObject(cScriptObjCameraManager* self, cScriptObjCamera* obj);
 extern "C" int cScriptObjCameraManager_SetTransitionObject(cScriptObjCameraManager* self, void* obj);
 extern "C" void cScriptObjCameraManager_RemoveCameraObject(void* slot, void* obj);
-// A t4Vector built from its four components (t4Vector itself has no constructor; On Tour's has this one).
-struct t4VectorXYZW : t4Vector {
-    t4VectorXYZW(float x_, float y_, float z_, float w_) { x = x_; y = y_; z = z_; w = w_; }
-};
-
 tSSXHeaderCameraManager* GetSSXCameraManagerHeader(void* pPlayer);
 extern "C" void GetSSXCameraManagerFrame(void* pPlayer, tSSXFrameCameraManager* frame);
 #endif
@@ -123,7 +118,7 @@ void cScriptObjCameraManager::Update()
 {
     if (mInUse > 0) {
         cCamera* camera = SSXApp->Game->ViewMan->PlayerCamera[mViewIndex];
-        *(&mFocusBox) = camera->Pose.P;
+        mFocusBox = camera->Pose.P;
         if (mpEntity == 0) {
             SetupCameraObject(0, 0);
         }
@@ -582,7 +577,7 @@ void cScriptObjCameraManager::ResetScriptManagementVars()
     }
     mBeatOccurred = 1;
     mLastBeatTimeLeft = 1000000000.0f;
-    mFocusBox = t4VectorXYZW(0.0f, 0.0f, 0.0f, 1.0f);
+    mFocusBox = t4Vector(0.0f, 0.0f, 0.0f, 1.0f);
     mMainCameraIndex = 0;
     mInTransition = 0;
     mCutOnBeat = 0;

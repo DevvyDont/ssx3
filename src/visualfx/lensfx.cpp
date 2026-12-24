@@ -197,17 +197,6 @@ INCLUDE_ASM("visualfx/lensfx", cLightHalo_Process);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-// t3Vector with On Tour's t3Vector(float, float, float) constructor.
-struct t3VectorInit : t3Vector {
-    t3VectorInit(const float& ax, const float& ay, const float& az)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-    }
-};
-
-
 static inline int clampI_2B00(int v, int lo, int hi)
 {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -279,8 +268,8 @@ void cLightHalo::Process(tViewInfo& viewInfo)
             viewDir.x = viewInfo.mViewMat.row[0].z;
             viewDir.y = viewInfo.mViewMat.row[1].z;
             viewDir.z = viewInfo.mViewMat.row[2].z;
-            t4Vector lp = Vec4SubNoClobber(pos, t4VectorInit(t3VectorInit(viewDir.x * pullBack, viewDir.y * pullBack,
-                                                              viewDir.z * pullBack), 0.0f));
+            t4Vector lp = pos - t4Vector(t3Vector(viewDir.x * pullBack, viewDir.y * pullBack, viewDir.z * pullBack),
+                    0.0f);
             t4Vector sc = obj->GetScreenCoord(lp);
             self->mZDist = sc.z;
             // screen x mapped to -1..1, then to an angle

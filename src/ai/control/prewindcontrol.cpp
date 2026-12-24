@@ -34,21 +34,6 @@
 
 #ifdef SKIP_ASM
 struct cRider;
-// t4Vector with an element-wise constructor.
-struct t4VectorInit : t4Vector
-{
-    t4VectorInit() {}
-    t4VectorInit(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
-extern t4VectorInit t4vect_Origin_12BE20 __asm__("t4vect_Origin");
-extern t4VectorInit t4vect_ZAxis_12BE20 __asm__("t4vect_ZAxis");
-static inline t4VectorInit AxisAngle_12BE20(const t4VectorInit& axis, float angle)
-{
-    float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    return t4VectorInit(s * axis.x, s * axis.y, s * axis.z, c);
-}
 #endif
 
 //100%
@@ -132,8 +117,8 @@ void cPrewindControl::update(const tPrewindCmd& in)
         {
             float fakieAngle = 0.0f;
             cRiderAnim* anim = (cRiderAnim*)rider->mRiderAnim;
-            anim->OrientationOffset.P = t4vect_Origin_12BE20;
-            anim->OrientationOffset.Q = AxisAngle_12BE20(t4vect_ZAxis_12BE20, -fakieAngle);
+            anim->OrientationOffset.P = t4vect_Origin;
+            anim->OrientationOffset.Q = AxisAngle(t4vect_ZAxis, -fakieAngle);
         }
         playFromTable(kAnimIntoAirTable);
         RailslideMode = kRSM_None;
@@ -225,23 +210,6 @@ void cPrewindControl::update(const tPrewindCmd& in)
 //100%
 INCLUDE_ASM("ai/control/prewindcontrol", cPrewindControl_playFromTable);
 #ifdef SKIP_ASM
-static inline float aiAtan2_12EE30(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707964f;
-        return -1.5707964f;
-    }
-    float r = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f) r += 3.1415927f;
-        else r -= 3.1415927f;
-    }
-    return r;
-}
-
 /**
  * Plays the prewind or release clip for the prewind input's direction from a table of semantics.
  *
@@ -261,9 +229,9 @@ void cPrewindControl::playFromTable(int (*tbl)[5])
     float mag = (ay < ax) ? ax : ay;
     float angle;
     if (obj->IsRidingFakie)
-        angle = aiAtan2_12EE30(-y, -x);
+        angle = ATan2F(-y, -x);
     else
-        angle = aiAtan2_12EE30(-y, x);
+        angle = ATan2F(-y, x);
     int cur = mRiderAnim->getCurrentAnimID(2);
     int anim;
     if (mag == 0.0f)
@@ -292,23 +260,6 @@ void cPrewindControl::playFromTable(int (*tbl)[5])
 //100%
 INCLUDE_ASM("ai/control/prewindcontrol", cPrewindControl_getFlipSpinInputAng);
 #ifdef SKIP_ASM
-static inline float aiAtan2_12F118(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707964f;
-        return -1.5707964f;
-    }
-    float r = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f) r += 3.1415927f;
-        else r -= 3.1415927f;
-    }
-    return r;
-}
-
 /**
  * Returns the direction of the prewind input, the angle of (spin, flip), or reports that there is none.
  *
@@ -329,6 +280,6 @@ float cPrewindControl::getFlipSpinInputAng(int* out)
     if (y == 0.0f && x == 0.0f) isNull = 1;
     *out = isNull;
     if (isNull) return 0.0f;
-    return aiAtan2_12F118(y, x);
+    return ATan2F(y, x);
 }
 #endif

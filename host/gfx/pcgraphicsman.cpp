@@ -1005,7 +1005,7 @@ int cPCGraphicsMan::recordView()
     k[3][3] = 1.0f;
     float clip[4][4];
     for (int i = 0; i < 4; i++) {
-        const t4Vector& n = mNetMatrix.row[i];
+        const t4vect& n = mNetMatrix.row[i];
         float row[4] = {n.x, n.y, n.z, n.w};
         for (int j = 0; j < 4; j++)
             clip[i][j] = row[0] * k[0][j] + row[1] * k[1][j] + row[2] * k[2][j] + row[3] * k[3][j];
@@ -1090,7 +1090,7 @@ struct sRmMaterial {
 void MatMul(const t4Matrix& a, const t4Matrix& b, t4Matrix* d)
 {
     for (int i = 0; i < 4; i++) {
-        const t4Vector& r = a.row[i];
+        const t4vect& r = a.row[i];
         float* o = &d->row[i].x;
         for (int j = 0; j < 4; j++)
             o[j] = r.x * (&b.row[0].x)[j] + r.y * (&b.row[1].x)[j] + r.z * (&b.row[2].x)[j] + r.w * (&b.row[3].x)[j];
@@ -1238,7 +1238,7 @@ int cPCGraphicsMan::addMeshRecord(const unsigned int* words, const sGfxModelMesh
     r->mSource = mesh->mSource;
     r->mId = mesh->mId;
     for (int i = 0; i < 4; i++) {
-        const t4Vector& v = object.row[i];
+        const t4vect& v = object.row[i];
         r->mWorld[i][0] = v.x, r->mWorld[i][1] = v.y, r->mWorld[i][2] = v.z, r->mWorld[i][3] = v.w;
     }
     r->mMeshVertices = mesh->mVertices + ctx.mFirstVertex;
@@ -1344,7 +1344,7 @@ void cPCGraphicsMan::addModelBox(const tInstanceRecord* instance, const t4Matrix
     r->mOwner = instance;
     r->mId = instance->m_RID;
     for (int i = 0; i < 4; i++) {
-        const t4Vector& v = bmat.row[i];
+        const t4vect& v = bmat.row[i];
         r->mWorld[i][0] = v.x, r->mWorld[i][1] = v.y, r->mWorld[i][2] = v.z, r->mWorld[i][3] = v.w;
     }
     for (int e = 0; e < 3; e++)
@@ -1536,7 +1536,7 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
     const tModelRecord* model = instance->m_Model;
     if (!model || !material)
         return;
-    const t4Vector* lights = 0;
+    const t4vect* lights = 0;
     if (instance->m_iFlags & 0x4000) {
         flags |= 1;
         mStats.mModelLit++;
@@ -1800,7 +1800,7 @@ namespace {
  * L0 + L1 m.x² + L2 m.y² + L3 m.z² + L4 m.x m.y + L5 m.z m.x + L6 m.y m.z + L7 m.x + L8 m.y + L9 m.z in the
  * programs' accumulation order, clamped to 0 .. 255 and truncated (MAX / MINI I, FTOI0) into @p out (R, G, B, A).
  */
-void Quadratic(const t4Vector* l, float mx, float my, float mz, unsigned char* out)
+void Quadratic(const t4vect* l, float mx, float my, float mz, unsigned char* out)
 {
     float sx = mx * mx, sy = my * my, sz = mz * mz;
     float yz = my * mz, zx = mz * mx, xy = mx * my;
@@ -1853,7 +1853,7 @@ short Rd16(const void* p, int off)
  * vertex of context @p c in the frame arena, or 0 (white) without lights
  */
 const unsigned char* cPCGraphicsMan::litColours(const sGfxModelMesh* mesh, int c, const t4Matrix& normalMatrix,
-                                                const t4Vector* lights)
+                                                const t4vect* lights)
 {
     const sGfxModelContext& ctx = mesh->mContexts[c];
     if (!lights || ctx.mNumVertices <= 0)
@@ -1861,14 +1861,14 @@ const unsigned char* cPCGraphicsMan::litColours(const sGfxModelMesh* mesh, int c
     unsigned char* out = (unsigned char*)GfxFrameAlloc(4 * ctx.mNumVertices);
     if (!out)
         return 0;
-    t4Vector l[10];
+    t4vect l[10];
     for (int i = 0; i < 10; i++) {
         l[i].x = lights[i].x * 128.0f, l[i].y = lights[i].y * 128.0f, l[i].z = lights[i].z * 128.0f;
         l[i].w = i == 0 ? 128.0f : 0.0f;
     }
-    const t4Vector& n0 = normalMatrix.row[0];
-    const t4Vector& n1 = normalMatrix.row[1];
-    const t4Vector& n2 = normalMatrix.row[2];
+    const t4vect& n0 = normalMatrix.row[0];
+    const t4vect& n1 = normalMatrix.row[1];
+    const t4vect& n2 = normalMatrix.row[2];
     const sGfxModelVertex* v = mesh->mVertices + ctx.mFirstVertex;
     for (int i = 0; i < ctx.mNumVertices; i++) {
         float mx = n0.x * v[i].mNx + n1.x * v[i].mNy + n2.x * v[i].mNz;
@@ -1975,7 +1975,7 @@ int cPCGraphicsMan::addCharRecord(const sGfxCharMesh* mesh, int chunk, int envPa
  * text, for 64 calls: per call the ten scaled light vectors @p l and the camera, then per vertex (every 7th) its bind
  * normal, its normal bone's palette rows 0-2, and what the host made of it (world normal, @p colours, @p env UV).
  */
-void cPCGraphicsMan::charLightDump(const sGfxCharMesh* mesh, const t4Vector* l, const sGfxModelVertex* skinned,
+void cPCGraphicsMan::charLightDump(const sGfxCharMesh* mesh, const t4vect* l, const sGfxModelVertex* skinned,
                                    const unsigned char* colours, const sGfxModelVertex* env)
 {
     static int sState = -1, sCalls, sSkip;
@@ -2114,7 +2114,7 @@ void cPCGraphicsMan::DrawCharModel(const tMdfModelHeader* header, const char* da
     if (skinned && envSkinned && colours) {
         if (mesh->mMaxPalette > mPaletteSize)
             mStats.mCharShortPalette++;
-        t4Vector l[10];
+        t4vect l[10];
         for (int i = 0; i < 10; i++) {
             const t4Vector& v = mIrradiance.mVectors[i];
             l[i].x = v.x * 255.0f, l[i].y = v.y * 255.0f, l[i].z = v.z * 255.0f, l[i].w = v.w * 255.0f;
@@ -2123,7 +2123,7 @@ void cPCGraphicsMan::DrawCharModel(const tMdfModelHeader* header, const char* da
         const t4Matrix& cam = mViewStack[mViewDepth];
         float e[3][2];
         for (int i = 0; i < 3; i++) {
-            const t4Vector& v = cam.row[i];
+            const t4vect& v = cam.row[i];
             e[i][0] = 0.5f * v.x + 0.5f * v.w;
             e[i][1] = -0.5f * v.y + 0.5f * v.w;
         }
@@ -2262,7 +2262,7 @@ int gClipBoxLogOn = -1;
 } // namespace
 
 /** ClipBoundBox (slot 93): cNullGraphicsMan's PS2 test, its results counted for SSX3_GFX_STATS. */
-int cPCGraphicsMan::ClipBoundBox(const t4Vector& minp, const t4Vector& maxp, const t4Matrix& mat)
+int cPCGraphicsMan::ClipBoundBox(const t4vect& minp, const t4vect& maxp, const t4Matrix& mat)
 {
     int r = cNullGraphicsMan::ClipBoundBox(minp, maxp, mat);
     if (r >= 0 && r < 3)

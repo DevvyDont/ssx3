@@ -89,45 +89,18 @@ INCLUDE_ASM("main/occlude", cOcclusionMan_updateView);
 #ifdef SKIP_ASM
 extern "C" void cOcclusionMan_updateVisPlane(cOcclusionMan* self, t4Vector* eye, tVisCurtainRecord* frustum);
 
-// t4Vector with constructors (the vectors here are built and returned by value).
-struct t4VectorInit : t4Vector {
-    t4VectorInit() {}
-    t4VectorInit(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
 // The graphics manager's ClipBoundBox (slot 93; int in render/graphicsman.h) as this caller reads it: as a bool (the
 // int form compiles differently).
 typedef sVEntry<bool(void*, t4Vector*, t4Vector*, t4Matrix*)> tClipBoundBoxSlot;
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4VectorInit vu0Scale_25C0(const t4VectorInit& v, float s)
+static inline t4Vector rowPos_25C0(const t4Matrix* m)
 {
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    return t4VectorInit(v.x * s, v.y * s, v.z * s, v.w * s);
-#endif /* EE_INLINE_ASM */
+    return m->row[3];
 }
 
-static inline t4VectorInit rowPos_25C0(const t4Matrix* m)
+static inline t4Vector mulT_25C0(const t4Matrix* m, const t4Vector& v)
 {
-    return *(const t4VectorInit*)&m->row[3];
-}
-
-static inline t4VectorInit mulT_25C0(const t4Matrix* m, const t4VectorInit& v)
-{
-    return t4VectorInit(v.x * m->row[0].x + v.y * m->row[0].y + v.z * m->row[0].z + v.w * m->row[0].w,
+    return t4Vector(v.x * m->row[0].x + v.y * m->row[0].y + v.z * m->row[0].z + v.w * m->row[0].w,
                         v.x * m->row[1].x + v.y * m->row[1].y + v.z * m->row[1].z + v.w * m->row[1].w,
                         v.x * m->row[2].x + v.y * m->row[2].y + v.z * m->row[2].z + v.w * m->row[2].w,
                         v.x * m->row[3].x + v.y * m->row[3].y + v.z * m->row[3].z + v.w * m->row[3].w);
@@ -162,7 +135,7 @@ void cOcclusionMan::updateView(const tBoundBox& bb)
         return;
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
     t4Matrix mtx = ps2GraphicsMan->GetNetMatrix();
-    t4VectorInit eye = vu0Scale_25C0(rowPos_25C0(camMtx_25C0()), -1.0f);
+    t4Vector eye = rowPos_25C0(camMtx_25C0()) * -1.0f;
     eye = mulT_25C0(camMtx_25C0(), eye);
     m_iNumInView = 0;
     eye.w = 1.0f;
@@ -244,14 +217,14 @@ extern "C" int cOcclusionMan__VisSortFunc(const void* lhs, const void* rhs)
 //100%
 INCLUDE_ASM("main/occlude", cOcclusionMan_updateVisPlane);
 #ifdef SKIP_ASM
-static inline void makePlane_29B0(tVisCurtainRecord* f, int i, const t4Vector& eye, const t4Vector& c0,
-                                  const t4Vector& c1)
+static inline void makePlane_29B0(tVisCurtainRecord* f, int i, const t4Vector& eye, const t4vect& c0,
+                                  const t4vect& c1)
 {
     t4Vector a;
     t4Vector b;
     t4Vector n;
-    a = Vec4Sub(c1, eye);
-    b = Vec4Sub(c0, eye);
+    a = c1 - eye;
+    b = c0 - eye;
     n = Vec4Normalize(Vec3Cross(a, b));
     n.w = -Vec4Dot(eye, n);
     f->m_fvVisFrustum[i].m[0] = n.x;

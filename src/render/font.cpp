@@ -301,11 +301,6 @@ void cFont::vtextf(float x, float y, const char* fmt, void* ap)
 //100%
 INCLUDE_ASM("render/font", cFont_text);
 #ifdef SKIP_ASM
-// A t4Vector with EA's constructors (ours has none): the text position (x, y, 0, 0).
-struct t4VectorXYZW : t4Vector {
-    t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
 static inline int fontGetTex(void* vs)
 {
     cFont* s = (cFont*)vs;
@@ -328,7 +323,7 @@ void cFont::text(float x, float y, const char* str)
 {
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
     ps2GraphicsMan->m_pCurrentDrawState->m_textureState.m_texid[0] = fontGetTex(this);
-    t4VectorXYZW pos(x + Offset.x * Scale.x,
+    t4Vector pos(x + Offset.x * Scale.x,
                      y + Offset.y * Scale.y, 0.0f, 0.0f);
     if (ShadowOffset.x != 0.0f || ShadowOffset.y != 0.0f) {
         sDrawState* top = ps2GraphicsMan->m_pCurrentDrawState;
@@ -374,7 +369,7 @@ void cFont::text1(float x, float y, const unsigned short* unicodeStr)
 {
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
     ps2GraphicsMan->m_pCurrentDrawState->m_textureState.m_texid[0] = fontGetTex1E30(this);
-    t4VectorXYZW pos(x + Offset.x * Scale.x,
+    t4Vector pos(x + Offset.x * Scale.x,
                      y + Offset.y * Scale.y, 0.0f, 0.0f);
     if (ShadowOffset.x != 0.0f || ShadowOffset.y != 0.0f) {
         sDrawState* top = ps2GraphicsMan->m_pCurrentDrawState;

@@ -736,7 +736,7 @@ static void MulInPlace(t4Matrix* m, const t4Matrix& b)
 {
     t4Matrix r;
     for (int i = 0; i < 4; i++) {
-        const t4Vector& v = b.row[i];
+        const t4vect& v = b.row[i];
         r.row[i].x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
         r.row[i].y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
         r.row[i].z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
@@ -938,7 +938,7 @@ t4Vector cNullGraphicsMan::GetScreenCoord(const t4Vector& point)
  * caller's: GetNetMatrix, or an object matrix times it) against |w|: GM_CLIPCODE_OUTSIDE when every corner is
  * outside one same plane, GM_CLIPCODE_CROSSING when some corner is outside, else GM_CLIPCODE_INSIDE.
  */
-int cNullGraphicsMan::ClipBoundBox(const t4Vector& minp, const t4Vector& maxp, const t4Matrix& mat)
+int cNullGraphicsMan::ClipBoundBox(const t4vect& minp, const t4vect& maxp, const t4Matrix& mat)
 {
     GFX_SLOT("ClipBoundBox", "(%g, %g, %g)-(%g, %g, %g)", minp.x, minp.y, minp.z, maxp.x, maxp.y, maxp.z);
     Vu0BoxClipCodes codes = Vu0ClipBox(mat, minp, maxp);

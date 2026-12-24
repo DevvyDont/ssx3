@@ -347,60 +347,6 @@ static inline void MulTop_SE(sRotMat_SE* top, sRotMat_SE* r)
 #endif /* EE_INLINE_ASM */
 }
 
-// PORT: PS2-only VU0 inline asm (4x4 matrix multiply in one block: top = top * r).
-static inline void MulMat_SE(sRotMat_SE* top, sRotMat_SE* r)
-{
-#if EE_INLINE_ASM
-    __asm__ __volatile__(
-        ".set noreorder\n"
-        "lqc2      $vf4, 0x0(%0)\n"
-        "lqc2      $vf5, 0x10(%0)\n"
-        "lqc2      $vf6, 0x20(%0)\n"
-        "lqc2      $vf7, 0x30(%0)\n"
-        "lqc2      $vf8, 0x0(%1)\n"
-        "lqc2      $vf9, 0x10(%1)\n"
-        "lqc2      $vf10, 0x20(%1)\n"
-        "lqc2      $vf11, 0x30(%1)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf9x\n"
-        "vmadday.xyzw ACC, $vf5, $vf9y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf9z\n"
-        "vmaddw.xyzw  $vf13, $vf7, $vf9w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf10x\n"
-        "vmadday.xyzw ACC, $vf5, $vf10y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf10z\n"
-        "vmaddw.xyzw  $vf14, $vf7, $vf10w\n"
-        "vmulax.xyzw  ACC, $vf4, $vf11x\n"
-        "vmadday.xyzw ACC, $vf5, $vf11y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf11z\n"
-        "vmaddw.xyzw  $vf15, $vf7, $vf11w\n"
-        "sqc2      $vf12, 0x0(%0)\n"
-        "sqc2      $vf13, 0x10(%0)\n"
-        "sqc2      $vf14, 0x20(%0)\n"
-        "sqc2      $vf15, 0x30(%0)\n"
-        ".set reorder\n"
-        :
-        : "r"(top), "r"(r)
-        : "memory");
-#else
-    sRotMat_SE result;
-    for (int i = 0; i < 4; i++) {
-        result.m[i][0] = top->m[0][0] * r->m[i][0] + top->m[1][0] * r->m[i][1] + top->m[2][0] * r->m[i][2]
-            + top->m[3][0] * r->m[i][3];
-        result.m[i][1] = top->m[0][1] * r->m[i][0] + top->m[1][1] * r->m[i][1] + top->m[2][1] * r->m[i][2]
-            + top->m[3][1] * r->m[i][3];
-        result.m[i][2] = top->m[0][2] * r->m[i][0] + top->m[1][2] * r->m[i][1] + top->m[2][2] * r->m[i][2]
-            + top->m[3][2] * r->m[i][3];
-        result.m[i][3] = top->m[0][3] * r->m[i][0] + top->m[1][3] * r->m[i][1] + top->m[2][3] * r->m[i][2]
-            + top->m[3][3] * r->m[i][3];
-    }
-    *top = result;
-#endif /* EE_INLINE_ASM */
-}
-
 // Multiply the matrix at TOP by a rotation of ANGLE about AXIS (an inlined Rotate():
 // the axis argument is taken once on entry, before the sin/cos call).
 #define ROTATE_SE(TOP, AXIS, ANGLE) \
@@ -409,7 +355,7 @@ static inline void MulMat_SE(sRotMat_SE* top, sRotMat_SE* r)
         sRotMat_SE rot; \
         float sinA; \
         float cosA; \
-        fSinCos(&sinA, &cosA, (ANGLE)); \
+        fSinCos((ANGLE), sinA, cosA); \
         float oneMinusCos = 1.0f - cosA; \
         float x = axis[0]; \
         float y = axis[1]; \
@@ -511,7 +457,7 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_f(void* self, int type, vo
         ROTATE_SE(&(SELF)->mat, t4vect_ZAxis_D970, -yaw); \
         ROTATE_SE(&(SELF)->mat, t4vect_YAxis_D970, pitch); \
         ROTATE_SE(&(SELF)->mat, t4vect_XAxis_D970, roll); \
-        MulMat_SE(&(SELF)->mat, pLocalBase); \
+        *(t4Matrix*)&(SELF)->mat *= *(t4Matrix*)pLocalBase; \
         (SELF)->rx = (SELF)->rx + roll; \
         (SELF)->ry = (SELF)->ry + pitch; \
         (SELF)->rz = (SELF)->rz + yaw; \

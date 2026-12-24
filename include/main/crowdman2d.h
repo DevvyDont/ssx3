@@ -35,9 +35,9 @@ struct cCrowdAnim2D;
 
 // One crowd quad slot (0x40 bytes).
 struct tCrowdQuad2d {
-    t4Vector mCentre;               // 0x00 [U] cCrowdMan2d_placeQuad: corner 0 + (corner 3 - corner 0) / 2, raised 150 in z
-    t4Vector mHalfX;                // 0x10 [U] cCrowdMan2d_placeQuad: 0.45 * (corner 2 - corner 0); cCrowdMan2d_spawnMarkers scales it
-    t4Vector mHalfY;                // 0x20 [U] cCrowdMan2d_placeQuad: 0.45 * (corner 1 - corner 0)
+    t4vect mCentre;                 // 0x00 [U] placeQuad: corner 0 + (corner 3 - corner 0) / 2, raised 150 in z
+    t4vect mHalfX;                  // 0x10 [U] placeQuad: 0.45 * (corner 2 - corner 0); spawnMarkers scales it
+    t4vect mHalfY;                  // 0x20 [U] cCrowdMan2d_placeQuad: 0.45 * (corner 1 - corner 0)
     int mDelay;                     // 0x30 [R] reset: 300 + BXrand() % 300; [U] cCrowdMan2d_spawnMarkers counts it down by
                                     //      10 * level + 4 and spawns a marker at 0
     char unk_34[0xC];               // 0x34 no access (alignment)
@@ -52,7 +52,7 @@ CHECK_SIZE(tCrowdQuad2d, 0x40);
 
 // One marker of the ring (0x20 bytes).
 struct tCrowdMarker2d {
-    t4Vector mPos;                  // 0x00 [U] cCrowdMan2d_addMarker stores the spawn position; cCrowdMan2d_renderMarkers draws there
+    t4vect mPos;                    // 0x00 [U] addMarker stores the spawn position; renderMarkers draws there
     int mLife;                      // 0x10 [U] cCrowdMan2d_addMarker stores it (3); cCrowdMan2d_update counts it down; cCrowdMan2d_renderMarkers
                                     //      draws the live ones
     char unk_14[0xC];               // 0x14 no access (alignment)

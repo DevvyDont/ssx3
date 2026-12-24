@@ -29,11 +29,6 @@
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_cFlexBridgeNode);
 #ifdef SKIP_ASM
-// t3Vector and tARGB with EA's empty default constructors (ours have none): retail builds the mesh-quad arrays with a
-// constructor loop each.
-struct t3VectorCtor : t3Vector {
-    t3VectorCtor() {}
-};
 struct tARGBCtor : tARGB {
     tARGBCtor() {}
 };
@@ -56,11 +51,11 @@ cFlexBridgeNode::cFlexBridgeNode(int bucket, tInstanceRecord* pInst, tSpringData
 {
     TextureId = 12;
     RailHeight = 100.0f;
-    t3VectorCtor pts[4];
+    t3Vector pts[4];
     t2Vector uv[4];
     tARGBCtor col[4];
     cGraphicsMan_TheGraphicsMan->GetMeshQuad(Instance, 0, pts, uv, col);
-    t3VectorCtor span;
+    t3Vector span;
     span.x = pts[1].x - pts[0].x;
     span.y = pts[1].y - pts[0].y;
     span.z = pts[1].z - pts[0].z;
@@ -296,60 +291,6 @@ void cFlexBridgeNode::setupGrid()
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_initSpringNodes);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float subs).
-static inline t4Vector flexVecSub(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float adds).
-static inline t4Vector flexVecAdd(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        ".set pop\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
  * Places the flex bridge's spring segments and records its end offsets.
  *
@@ -362,11 +303,11 @@ void cFlexBridgeNode::initSpringNodes()
     int n = Mesh.Width;
     tSpringNode* seg = Mesh.Nodes;
     for (int i = 0; i < Mesh.Width; i++, seg++) {
-        seg->P = flexVecAdd(Verts[i], Vec4ScaleNoReorder(flexVecSub(Verts[n + i], Verts[i]), 0.5f));
+        seg->P = Verts[i] + (Verts[n + i] - Verts[i]) * 0.5f;
     }
     seg = Mesh.Nodes;
-    BottomRightOffset = flexVecSub(Verts[0], seg->P);
-    BottomLeftOffset = flexVecSub(Verts[n], seg->P);
+    BottomRightOffset = Verts[0] - seg->P;
+    BottomLeftOffset = Verts[n] - seg->P;
 }
 #endif
 
@@ -381,7 +322,7 @@ static inline t4Vector Pos_6E38(const t4Matrix* m)
 static inline t4Vector ToLocal_6E38(const t4Matrix* m, const t4Vector& v)
 {
     t4Vector r;
-    t4Vector f = Vec4Sub(v, Vec4Scale(v.w, Pos_6E38(m)));
+    t4Vector f = v - v.w * Pos_6E38(m);
     r.x = m->row[0].x * f.x + m->row[0].y * f.y + m->row[0].z * f.z;
     r.y = m->row[1].x * f.x + m->row[1].y * f.y + m->row[1].z * f.z;
     r.z = m->row[2].x * f.x + m->row[2].y * f.y + m->row[2].z * f.z;
@@ -411,13 +352,13 @@ void cFlexBridgeNode::applyForce(const tIntersectInfo& intInfo, const t4Vector& 
         return;
     }
     const t4Matrix* transform = getRootTransform();
-    t4Vector relPos = Vec4Sub(intInfo.Ipos, Pos_6E38(transform));
-    t4Vector y = Mat4MulVec(transform, Vec4Normalize(*(&data->BottomRightOffset)));
-    t4Vector n = Mat4MulVec(transform, (data->FaceNorms)[intInfo.Face]);
+    t4Vector relPos = intInfo.Ipos - Pos_6E38(transform);
+    t4Vector y = *transform * Vec4Normalize(data->BottomRightOffset);
+    t4Vector n = *transform * (data->FaceNorms)[intInfo.Face];
     float yoffset = Vec4Dot(relPos, y);
     int seg = intInfo.Face / 2;
     tSpringNode* pNode = data->Mesh.Nodes;
-    Vec4AddInPlaceSplitByValue(pNode[seg].F, Vec4Scale(data->Mesh.ForceScale, ToLocal_6E38(transform, force)));
+    pNode[seg].F += data->Mesh.ForceScale * ToLocal_6E38(transform, force);
     pNode[seg].T += Torque_6E38(data->Mesh.TorqueScale, n, force) * yoffset;
 }
 #endif
@@ -425,35 +366,6 @@ void cFlexBridgeNode::applyForce(const tIntersectInfo& intInfo, const t4Vector& 
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_updateIntersectInfo);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm (4x4 matrix times vector).
-static inline t4Vector vu0MtxMul_70D0(const t4Vector* m, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2         $vf8, %1\n"
-        "lqc2         $vf4, 0x0(%2)\n"
-        "lqc2         $vf5, 0x10(%2)\n"
-        "lqc2         $vf6, 0x20(%2)\n"
-        "lqc2         $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        : "=m"(r)
-        : "m"(v), "r"(m));
-    return r;
-#else
-    t4Vector r;
-    r.x = m->x * v.x + m[1].x * v.y + m[2].x * v.z + m[3].x * v.w;
-    r.y = m->y * v.x + m[1].y * v.y + m[2].y * v.z + m[3].y * v.w;
-    r.z = m->z * v.x + m[1].z * v.y + m[2].z * v.z + m[3].z * v.w;
-    r.w = m->w * v.x + m[1].w * v.y + m[2].w * v.z + m[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
  * Adds the motion of the bridge segment that was hit to an intersection's velocities.
  *
@@ -470,11 +382,11 @@ void cFlexBridgeNode::updateIntersectInfo(tIntersectInfo& intInfo)
         tSpringNode* ents = Mesh.Nodes;
         t4Vector* matrix = (t4Vector*)getRootTransform();
         tSpringNode* entry = (tSpringNode*)(pairIndex * 0x50 + (int)ents);
-        t4Vector axisVec = vu0MtxMul_70D0(matrix, Vec4ScaleOffsettableNoClobber(&t4vect_XAxis, entry->W));
-        t4Vector arm = Vec4SubNoClobber(intInfo.Ipos, vu0MtxMul_70D0(matrix, entry->P));
-        t4Vector pointVelocity = Vec4AddNoClobber(vu0MtxMul_70D0(matrix, entry->V), Vec3CrossNoClobber(arm, axisVec));
-        Vec4AddInPlaceNoClobber(intInfo.Ivel, pointVelocity);
-        Vec4AddInPlaceNoClobber(intInfo.Iangvel, axisVec);
+        t4Vector axisVec = Mat4MulVec((const t4Matrix*)matrix, t4vect_XAxis * entry->W);
+        t4Vector arm = intInfo.Ipos - Mat4MulVec((const t4Matrix*)matrix, entry->P);
+        t4Vector pointVelocity = Mat4MulVec((const t4Matrix*)matrix, entry->V) + Vec3Cross(arm, axisVec);
+        intInfo.Ivel += pointVelocity;
+        intInfo.Iangvel += axisVec;
     }
 }
 #endif
@@ -482,24 +394,6 @@ void cFlexBridgeNode::updateIntersectInfo(tIntersectInfo& intInfo)
 //100%
 INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_intersect);
 #ifdef SKIP_ASM
-// t4Vector with the constructors the original's vector class has (the hit position's scale is built in place).
-struct t4VectorCtor : public t4Vector {
-    t4VectorCtor() {}
-    // t4vect::x()/y()/z()/w() in On Tour (component accessors returning a reference).
-    float& X() { return x; }
-    float& Y() { return y; }
-    float& Z() { return z; }
-    float& W() { return w; }
-    t4VectorCtor(float ax, float ay, float az, float aw)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-        w = aw;
-    }
-};
-
-extern t4VectorCtor t4vect_Zero_v7268 __asm__("t4vect_Zero");
 
 
 
@@ -509,70 +403,14 @@ extern t4VectorCtor t4vect_Zero_v7268 __asm__("t4vect_Zero");
 
 extern "C" int cWorldIntersectType_IsMeshInt(cWorldIntersectType* t, tPolyModelMesh* mesh, int flag, tIntersectInfo* out, int cap);
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4VectorCtor Scale_7268(float s, const t4VectorCtor& v)
+static inline t4Vector Pos_7268(const t4Matrix* m)
 {
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
+    return m->row[3];
 }
 
-// PORT: PS2-only VU0 inline asm (m * v).
-static inline t4VectorCtor MulVec_7268(const t4Matrix* m, const t4Vector& v)
+static inline t4Vector Mul_7268(const t4Vector& a, const t4Vector& b)
 {
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf8, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
-    r.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
-    r.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
-    r.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorCtor Pos_7268(const t4Matrix* m)
-{
-    return *(const t4VectorCtor*)&m->row[3];
-}
-
-static inline t4VectorCtor Mul_7268(const t4Vector& a, const t4VectorCtor& b)
-{
-    return t4VectorCtor(a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w);
+    return t4Vector(a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w);
 }
 
 static inline void Reset_7268(tIntersectInfo* h)
@@ -585,8 +423,8 @@ static inline void Reset_7268(tIntersectInfo* h)
     h->Seg = -1;
     h->HitType = 2;
     h->Stype = -1;
-    h->Ivel = t4vect_Zero_v7268;
-    h->Iangvel = t4vect_Zero_v7268;
+    h->Ivel = t4vect_Zero;
+    h->Iangvel = t4vect_Zero;
     h->T = 0.0f;
     h->u = 0.0f;
     h->v = 0.0f;
@@ -599,11 +437,11 @@ static inline void TransposeInverse_7268(t4Matrix* t)
     tmp = t->row[0].y; t->row[0].y = t->row[1].x; t->row[1].x = tmp;
     tmp = t->row[0].z; t->row[0].z = t->row[2].x; t->row[2].x = tmp;
     tmp = t->row[1].z; t->row[1].z = t->row[2].y; t->row[2].y = tmp;
-    t4VectorCtor p = Scale_7268(-1.0f, Pos_7268(t));
+    t4Vector p = -1.0f * Pos_7268(t);
     p.w = 0.0f;
-    p = MulVec_7268(t, p);
+    p = *t * p;
     p.w = 1.0f;
-    *(t4VectorCtor*)&t->row[3] = p;
+    t->row[3] = p;
 }
 
 /**
@@ -642,15 +480,15 @@ int cFlexBridgeNode::intersect(cWorldIntersectType& tester, tIntersectInfo* out,
         Reset_7268(hit);
         float dataScale = Instance->m_fScale;
         float one = 1.0f;
-        hit->Ipos = MulVec_7268(matrix, Mul_7268(hit->Ipos, t4VectorCtor(dataScale, dataScale, dataScale, one)));
-        hit->Inorm = MulVec_7268(matrix, hit->Inorm);
+        hit->Ipos = *matrix * Mul_7268(hit->Ipos, t4Vector(dataScale, dataScale, dataScale, one));
+        hit->Inorm = *matrix * hit->Inorm;
         hit->HitType = 1;
         hit->Inst = Instance;
         int k = Instance->m_Model->m_iNumMeshes - 1;
         hit->SphTree = 0;
         hit->Mesh = k;
-        hit->Ivel = t4vect_Zero_v7268;
-        hit->Iangvel = t4vect_Zero_v7268;
+        hit->Ivel = t4vect_Zero;
+        hit->Iangvel = t4vect_Zero;
         hit->Stype = (Instance->m_pCollideRecord->Surfaces + k)->Stype;
     }
     return n;
@@ -714,28 +552,28 @@ void cFlexBridgeNode::updateGrid()
 {
     cFlexBridgeNode* self = this;
     int n = self->Mesh.Width;
-    t4Vector upRef = Vec4Scale(t4vect_ZAxis, Vec4Length(self->BottomRightOffset));
-    t4Vector sideRef = Vec4Scale(t4vect_ZAxis, Vec4Length(self->BottomLeftOffset));
+    t4Vector upRef = t4vect_ZAxis * Vec4Length(self->BottomRightOffset);
+    t4Vector sideRef = t4vect_ZAxis * Vec4Length(self->BottomLeftOffset);
     int nverts = n * 2;
     int ntris = (n - 1) * 2;
     tSpringNode* node = self->Mesh.Nodes;
     int i;
     for (i = 0; i < n; i++) {
         float sinAngle, cosAngle;
-        fSinCos(&sinAngle, &cosAngle, node->O);
+        fSinCos(node->O, sinAngle, cosAngle);
         self->Verts[i] =
-            Vec4Add(Vec4Add(node->P, Vec4Scale(self->BottomRightOffset, cosAngle)), Vec4Scale(upRef, sinAngle));
+            node->P + self->BottomRightOffset * cosAngle + upRef * sinAngle;
         self->Verts[n + i] =
-            Vec4Sub(Vec4Add(node->P, Vec4Scale(self->BottomLeftOffset, cosAngle)), Vec4Scale(sideRef, sinAngle));
+            node->P + self->BottomLeftOffset * cosAngle - sideRef * sinAngle;
         node++;
     }
     int k;
     int j = 0;
     for (k = 0; k < ntris; k += 2) {
-        self->FaceNorms[k] = Vec4Normalize(Vec3Cross(Vec4Sub(self->Verts[n + j + 1], self->Verts[j]),
-                                                     Vec4Sub(self->Verts[n + j], self->Verts[j])));
-        self->FaceNorms[k + 1] = Vec4Normalize(Vec3Cross(Vec4Sub(self->Verts[j + 1], self->Verts[j]),
-                                                         Vec4Sub(self->Verts[n + j + 1], self->Verts[j])));
+        self->FaceNorms[k] = Vec4Normalize(Vec3Cross(self->Verts[n + j + 1] - self->Verts[j],
+                                                     self->Verts[n + j] - self->Verts[j]));
+        self->FaceNorms[k + 1] = Vec4Normalize(Vec3Cross(self->Verts[j + 1] - self->Verts[j],
+                                                         self->Verts[n + j + 1] - self->Verts[j]));
         j++;
     }
     tBoundBox* box = (&self->BoundBox);
@@ -745,7 +583,7 @@ void cFlexBridgeNode::updateGrid()
     t4Matrix* matrix = (t4Matrix*)self->getRootTransform();
     for (int vertexIndex = 0; vertexIndex < nverts; vertexIndex++) {
         pos[vertexIndex] = self->Verts[vertexIndex];
-        t4Vector w = Mat4MulVec(matrix, self->Verts[vertexIndex]);
+        t4Vector w = *matrix * self->Verts[vertexIndex];
         minX = X_75D8(w) < minX ? X_75D8(w) : minX;
         maxX = maxX < X_75D8(w) ? X_75D8(w) : maxX;
         minY = Y_75D8(w) < minY ? Y_75D8(w) : minY;
@@ -753,7 +591,7 @@ void cFlexBridgeNode::updateGrid()
         minZ = Z_75D8(w) < minZ ? Z_75D8(w) : minZ;
         maxZ = maxZ < Z_75D8(w) ? Z_75D8(w) : maxZ;
     }
-    tBoundBox old = *(&self->BoundBox);
+    tBoundBox old = self->BoundBox;
     t4Vector corner;
     corner.x = minX;
     corner.y = minY;

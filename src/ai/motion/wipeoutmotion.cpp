@@ -130,8 +130,8 @@ void cWipeoutMotion::gainFocus(int prev)
     if (prev == 0)
     {
         t4Vector* n = (t4Vector*)(&rider->mGroundNormal);
-        float normalSpeed = Vec4DotGprVolatile(rider->mVelocity, *n);
-        t4Vector normalPart = Vec4ScaleVolatile(*n, normalSpeed);
+        float normalSpeed = Vec4Dot(rider->mVelocity, *n);
+        t4Vector normalPart = *n * normalSpeed;
         t4Vector* velocity = (t4Vector*)(&mVelocity);
         Vec4SubOutNoClobberVolatile(*velocity, *velocity, normalPart);
         WipeoutMotionState = kWMS_Ground;
@@ -170,8 +170,8 @@ void cWipeoutMotion::throwItem(t4Vector* initVel, t4Vector* initAngVel, tPose* i
     if (WipeoutMotionState == kWMS_Ground)
     {
         t4Vector* n = (t4Vector*)(&mGroundNormal);
-        float normalSpeed = Vec4DotGprVolatile(*n, *initVel);
-        t4Vector normalPart = Vec4ScaleNoClobberVolatile(*n, normalSpeed);
+        float normalSpeed = Vec4Dot(*n, *initVel);
+        t4Vector normalPart = *n * normalSpeed;
         Vec4SubOutNoClobberVolatile(BoardVelocity, BoardVelocity, normalPart);
     }
 }
@@ -197,8 +197,8 @@ void cWipeoutMotion::throwRider(const t4Vector& initVel, const t4Vector& initAng
     if (WipeoutMotionState == kWMS_Ground)
     {
         t4Vector* n = (t4Vector*)(&mGroundNormal);
-        float normalSpeed = Vec4DotGprVolatile(*n, initVel);
-        t4Vector normalPart = Vec4ScaleVolatile(*n, normalSpeed);
+        float normalSpeed = Vec4Dot(*n, initVel);
+        t4Vector normalPart = *n * normalSpeed;
         t4Vector* velocity = (t4Vector*)(&mVelocity);
         Vec4SubOutNoClobberVolatile(*velocity, *velocity, normalPart);
     }
@@ -329,19 +329,19 @@ void cWipeoutMotion::stepThrownBoard()
     float dt = mTimeScale * (1.0f / 60.0f);
     t4Vector tmp;
     Vec4ScaleOutCopy(tmp, BoardVelocity, dt);
-    Vec4AddInPlace(mRootPoseOverridePos, tmp);
+    mRootPoseOverridePos += tmp;
     t4Vector v2;
     v2.x = BoardVelocity.x * -0.2f;
     v2.y = BoardVelocity.y * -0.2f;
     v2.z = -1800.0f;
     v2.w = 0.0f;
     Vec4ScaleOutCopy(tmp, v2, dt);
-    Vec4AddInPlace(BoardVelocity, tmp);
+    BoardVelocity += tmp;
     float len = Vec4Length(BoardVelocity);
     if (kph2cps(120.0f) < len) {
-        Vec4ScaleInPlace(BoardVelocity, kph2cps(120.0f) / len);
+        BoardVelocity *= kph2cps(120.0f) / len;
     }
-    Vec4ScaleInPlace(BoardAngVelocity, 1.0f - dt * 0.5f);
+    BoardAngVelocity *= 1.0f - dt * 0.5f;
     vu0QuatDeriv_6F30(v2, mRootPoseOverrideRot, BoardAngVelocity);
     Vec4ScaleOutCopy(tmp, v2, dt);
     cRider* r = this;
@@ -384,18 +384,6 @@ static inline t4Vector vu0Scale_137138(const t4Vector& v, const float& s)
 #endif /* EE_INLINE_ASM */
 }
 
-// t4Vector built from its four components.
-struct t4VectorCtor : public t4Vector {
-    t4VectorCtor() {}
-    t4VectorCtor(float ax, float ay, float az, float aw)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-        w = aw;
-    }
-};
-
 /**
  * Collides the thrown board with the world and bounces or stops it.
  *
@@ -427,35 +415,34 @@ void cWipeoutMotion::resolveThrownBoard()
         return;
     }
     t4Vector push = vu0Scale_137138(vu0Scale_137138(hit.Inorm, 1.1f), d);
-    Vec4AddInPlace(self->mRootPoseOverridePos, push);
+    self->mRootPoseOverridePos += push;
     self->BoardSphereTree->ApplyOffset(push);
     // The binary copies the segment back into the local before moving it (the copy is never read).
     seg = self->BoardIntersectBox;
-    Vec4AddInPlace(self->BoardIntersectBox.MinPoint, push);
-    Vec4AddInPlace(self->BoardIntersectBox.MaxPoint, push);
+    self->BoardIntersectBox.MinPoint += push;
+    self->BoardIntersectBox.MaxPoint += push;
     float v = Vec4Dot(vu0Scale_137138(hit.Inorm, -1.0f), self->BoardVelocity);
     if (kph2cps(20.0f) <= v || hit.Inorm.z < 0.8f) {
         float k = v * 0.5f;
         if (k < kph2cps(1.0f))
             k = kph2cps(1.0f);
         t4Vector impulse = vu0Scale_137138(hit.Inorm, v + k);
-        Vec4AddInPlace(self->BoardVelocity, impulse);
+        self->BoardVelocity += impulse;
         if (hit.Inst != 0) {
             cInstanceNode* o = hit.Inst->m_pActiveNode;
             if (o != 0) {
                 o->applyForce(hit, vu0Scale_137138(impulse, (float)SSXApp->TimerHz * -0.05f));
             }
         }
-        Vec4ScaleInPlaceSplitNoClobber(self->BoardAngVelocity, 0.85f);
+        self->BoardAngVelocity *= 0.85f;
         if (Vec4Length(self->BoardAngVelocity) < deg2rad(720.0f)) {
             float pitch = AIrandf(-1.5707964f, 1.5707964f);
             float yaw = AIrandf(-3.1415927f, 3.1415927f);
             float sp, cp, sy, cy;
-            fSinCos(&sp, &cp, pitch);
-            fSinCos(&sy, &cy, yaw);
+            fSinCos(pitch, sp, cp);
+            fSinCos(yaw, sy, cy);
             float deg = AIrandf(45.0f, 180.0f);
-            Vec4AddInPlace(self->BoardAngVelocity,
-                           vu0Scale_137138(t4VectorCtor(cp * sy, cp * cy, sp, 0.0f), deg2rad(deg)));
+            self->BoardAngVelocity += vu0Scale_137138(t4Vector(cp * sy, cp * cy, sp, 0.0f), deg2rad(deg));
         }
     } else {
         if (hit.Inst != 0) {
@@ -479,83 +466,9 @@ struct sRadii_7550 {
 extern const sRadii_7550 D_00458220;
 
 
-// PORT: PS2-only VU0 inline asm (non-volatile) (vector times scalar).
-static inline t4VectorCtor vu0Scale_7550(const t4Vector& v, float s)
+static inline t4Vector xAxis_7550(const sAnimModelBone* b)
 {
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (non-volatile) (vector add).
-static inline t4VectorCtor vu0Add_7550(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (non-volatile) (vector subtract).
-static inline t4VectorCtor vu0Sub_7550(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorCtor xAxis_7550(const sAnimModelBone* b)
-{
-    return t4VectorCtor(1.0f - 2.0f * (b->rot.y * b->rot.y + b->rot.z * b->rot.z),
+    return t4Vector(1.0f - 2.0f * (b->rot.y * b->rot.y + b->rot.z * b->rot.z),
                         2.0f * (b->rot.x * b->rot.y + b->rot.w * b->rot.z),
                         2.0f * (b->rot.x * b->rot.z - b->rot.w * b->rot.y),
                         0.0f);
@@ -570,17 +483,17 @@ static inline t4VectorCtor xAxis_7550(const sAnimModelBone* b)
  */
 void cWipeoutMotion::updateBoardSphereTree()
 {
-    t4VectorCtor pts[4];
+    t4Vector pts[4];
     sRadii_7550 radii = D_00458220;
     cRider* rider = this;
     cAnimModel* model = rider->mAnimModel;
     sAnimModelBone* bone = &(model->bones)[rider->mBoneBoardChild];
     float modelScale = model->ScaleVect.x;
-    t4VectorCtor boardAxis = vu0Scale_7550(xAxis_7550(bone), modelScale);
-    pts[0] = vu0Add_7550(bone->pos, vu0Scale_7550(boardAxis, 70.0f));
-    pts[1] = vu0Add_7550(bone->pos, vu0Scale_7550(boardAxis, 30.0f));
-    pts[2] = vu0Sub_7550(bone->pos, vu0Scale_7550(boardAxis, 30.0f));
-    pts[3] = vu0Sub_7550(bone->pos, vu0Scale_7550(boardAxis, 70.0f));
+    t4Vector boardAxis = xAxis_7550(bone) * modelScale;
+    pts[0] = bone->pos + boardAxis * 70.0f;
+    pts[1] = bone->pos + boardAxis * 30.0f;
+    pts[2] = bone->pos - boardAxis * 30.0f;
+    pts[3] = bone->pos - boardAxis * 70.0f;
     BoardSphereTree->Update(4, pts, radii.r, bone->pos, mAnimModel->ScaleVect.x * 90.0f);
 }
 #endif
@@ -621,7 +534,7 @@ void cWipeoutMotion::stepAirMotion()
         alignRider->alignRiderAxis(alignRider->mAirPredictor->GuessLandNormal,
                                    alignRider->mAirPredictor->GuessLandVelocity, x, alignRider->mTimeScale * k);
     }
-    Vec4ScaleInPlaceSplitNoClobberVolatile(RiderAngVelocity, 1.0f - dt * 1.5f);
+    RiderAngVelocity *= 1.0f - dt * 1.5f;
     updateOrientationImplicit();
 }
 #endif
@@ -671,7 +584,7 @@ void cWipeoutMotion::resolveAirMotion()
         if (groundParam >= 0.4f)
         {
             vn = Vec4Dot(mVelocity, hitB.Inorm);
-            height = Vec4Dot(Vec4Sub(mPosition, hitB.Ipos), hitB.Inorm);
+            height = Vec4Dot(mPosition - hitB.Ipos, hitB.Inorm);
         }
         if (groundParam >= 0.4f && vn <= 0.0f && height <= 10.0f)
         {
@@ -685,34 +598,34 @@ void cWipeoutMotion::resolveAirMotion()
             mGroundNormal = hitB.Inorm;
             mSurfaceType = hitB.Stype;
             mGroundContactPoint = hitB.Ipos;
-            SnowOffset = Vec4Dot(Vec4Sub(mPosition, hitB.Ipos), mGroundNormal);
-            t4Vector impulse = Vec4Scale(mGroundNormal, -vn);
-            Vec4AddInPlaceNoClobber(mVelocity, impulse);
+            SnowOffset = Vec4Dot(mPosition - hitB.Ipos, mGroundNormal);
+            t4Vector impulse = mGroundNormal * -vn;
+            mVelocity += impulse;
             if (hitB.Inst != 0)
             {
                 cInstanceNode* hitOwner = hitB.Inst->m_pActiveNode;
                 if (((char*)hitOwner) != 0)
                 {
-                    hitOwner->applyForce(hitB, Vec4Scale(Vec4Scale(impulse, -1.0f), (float)SSXApp->TimerHz));
+                    hitOwner->applyForce(hitB, impulse * -1.0f * (float)SSXApp->TimerHz);
                 }
             }
-            float pen = Vec4Dot(Vec4Sub(mPosition, hitB.Ipos), hitB.Inorm);
+            float pen = Vec4Dot(mPosition - hitB.Ipos, hitB.Inorm);
             if (pen < 0.0f)
             {
-                moveFromCollision(Vec4Scale(hitB.Inorm, -pen));
+                moveFromCollision(hitB.Inorm * -pen);
             }
             WipeoutMotionState = kWMS_Ground;
         }
         else
         {
-            t4Vector push = Vec4Scale(Vec4Scale(hitA.Inorm, 1.1f), depth);
+            t4Vector push = hitA.Inorm * 1.1f * depth;
             moveFromCollision(push);
             if (groundParam < 0.0f || Vec4Dot(hitB.Inorm, hitA.Inorm) < 0.9f)
             {
                 float normSpeed = Vec4Dot(hitA.Inorm, mVelocity);
                 if (normSpeed < 0.0f)
                 {
-                    Vec4SubInPlaceNoClobber(mVelocity, Vec4Scale(hitA.Inorm, normSpeed));
+                    mVelocity -= hitA.Inorm * normSpeed;
                 }
             }
             mAirPredictor->startLaunchIntoAir(mPosition, mVelocity, kph2cps(120.0f));
@@ -804,12 +717,12 @@ void cWipeoutMotion::stepGroundMotion()
     float dt = mTimeScale * (1.0f / 60.0f);
     float nl = len + (vl - len) * 5.0f * dt;
     if (0.001f < len)
-        Vec4ScaleInPlaceSplitNoClobber(RiderAngVelocity, nl / len);
+        RiderAngVelocity *= nl / len;
     tSurfData* mat = &materials_137D18()[mSurfaceType];
-    t4Vector netVelocity = Vec4Sub(mVelocity, GroundVelocity);
+    t4Vector netVelocity = mVelocity - GroundVelocity;
     float vn = Vec4Dot(netVelocity, mGroundNormal);
-    t4Vector n = Vec4ScaleOffsettable(mGroundNormal, vn);
-    t4Vector tang = Vec4Sub(netVelocity, n);
+    t4Vector n = vn * mGroundNormal;
+    t4Vector tang = netVelocity - n;
     float tl = Vec4Length(tang);
     float fric = curve_137D18(mat, tl * 0.036f) * 3.0f + 1.5f;
     if (tl < kph2cps(40.0f)
@@ -824,16 +737,15 @@ void cWipeoutMotion::stepGroundMotion()
     fric *= clamp_137D18(mGroundNormal.z + 0.3f, 0.0f, 1.0f);
     if (1.0f / dt < fric)
         fric = 1.0f / dt;
-    t4Vector grav = Vec4ScaleOffsettable(t4vect_ZAxis, -1800.0f);
-    t4Vector drag = Vec4ScaleOffsettable(tang, -fric);
-    t4Vector acc = Vec4Add(grav, drag);
-    Vec4AddInPlaceNoClobber(mPosition, Vec4ScaleOffsettable(mVelocity, dt));
-    Vec4AddInPlaceNoClobber(mVelocity, Vec4ScaleOffsettable(acc, dt));
+    t4Vector grav = -1800.0f * t4vect_ZAxis;
+    t4Vector drag = -fric * tang;
+    t4Vector acc = grav + drag;
+    mPosition += dt * mVelocity;
+    mVelocity += dt * acc;
     float sp = Vec4Length(mVelocity);
     if (kph2cps(120.0f) < sp)
-        Vec4ScaleInPlaceSplitNoClobber(mVelocity, kph2cps(120.0f) / sp);
-    t4Vector dir = Vec4Normalize(Vec4Add(getFront_137D18(this), Vec4ScaleOffsettable(mVelocity,
-            0.0036000002f)));
+        mVelocity *= kph2cps(120.0f) / sp;
+    t4Vector dir = Vec4Normalize(getFront_137D18(this) + 0.0036000002f * mVelocity);
     static_cast<cRider*>(this)->alignRiderAxis(mGroundNormal, dir, mTimeScale * 2.0f,
                                                mTimeScale * deg2rad(380.0f));
     tIntersectInfo hit;
@@ -843,33 +755,31 @@ void cWipeoutMotion::stepGroundMotion()
         mGroundNormal = hit.Inorm;
         mSurfaceType = hit.Stype;
         mGroundContactPoint = hit.Ipos;
-        SnowOffset = Vec4Dot(Vec4Sub(mPosition, hit.Ipos), mGroundNormal);
+        SnowOffset = Vec4Dot(mPosition - hit.Ipos, mGroundNormal);
         float lim = mAnimModel->ScaleVect.x * mat->PowderDepth3G;
-        float pen = Vec4Dot(Vec4Sub(mPosition, hit.Ipos), hit.Inorm);
+        float pen = Vec4Dot(mPosition - hit.Ipos, hit.Inorm);
         if (pen < -lim) {
             float spd = Vec4Length(hit.Ivel);
             float vn2 = Vec4Dot(mVelocity, hit.Inorm);
             if (vn2 < 0.0f)
-                Vec4SubInPlaceNoClobber(mVelocity, Vec4ScaleOffsettable(hit.Inorm, vn2));
-            Vec4SubInPlaceNoClobber(mPosition, Vec4ScaleOffsettable(hit.Inorm, pen + lim));
+                mVelocity -= vn2 * hit.Inorm;
+            mPosition -= (pen + lim) * hit.Inorm;
             mRiderHandler->recordSprayBurst(&hit, &hit.Inorm, hit.Stype, spd);
         } else if (pen < 0.0f) {
             float spd = Vec4Length(mVelocity);
-            Vec4AddInPlaceNoClobber(mVelocity, Vec4ScaleOffsettable(mGroundNormal,
-                    dt * (pen * -2700.0f / lim - Vec4Dot(mVelocity, mGroundNormal))));
+            mVelocity += dt * (pen * -2700.0f / lim - Vec4Dot(mVelocity, mGroundNormal)) * mGroundNormal;
             mRiderHandler->recordSprayBurst(&hit, &hit.Inorm, hit.Stype, spd);
         } else if (10.0f < pen) {
             float vn3 = Vec4Dot(mVelocity, mGroundNormal);
             if (vn3 < 0.0f)
-                Vec4SubInPlaceNoClobber(mVelocity, Vec4ScaleOffsettable(mGroundNormal, vn3));
+                mVelocity -= vn3 * mGroundNormal;
             mAirPredictor->startLaunchIntoAir(mPosition, mVelocity, kph2cps(120.0f));
             ForceNaturalAir = 1;
         }
         if (hit.Inst != 0) {
             cInstanceNode* hitOwner = hit.Inst->m_pActiveNode;
             if (hitOwner != 0) {
-                hitOwner->applyForce(hit, Vec4Div(Vec4Add(Vec4Sub(netVelocity, mVelocity),
-                        GroundVelocity), dt));
+                hitOwner->applyForce(hit, (netVelocity - mVelocity + GroundVelocity) / dt);
             }
         }
         tSurfData* ground = &materials_137D18()[hit.Stype];
@@ -917,20 +827,20 @@ void cWipeoutMotion::resolveGroundMotion()
         float dot = Vec4Dot(mGroundNormal, hit.Inorm);
         if (-0.9999f < dot) {
             if (dot < 0.0f)
-                hit.Inorm = Vec4Normalize(Vec4Sub(hit.Inorm, Vec4Scale(mGroundNormal, dot)));
+                hit.Inorm = Vec4Normalize(hit.Inorm - mGroundNormal * dot);
             if (hit.Inst != 0) {
                 cInstanceNode* hitOwner = hit.Inst->m_pActiveNode;
                 if (hitOwner != 0) {
                     hitOwner->updateIntersectInfo(hit);
                 }
             }
-            t4Vector push = Vec4Scale(Vec4Scale(hit.Inorm, 1.1f), depth);
+            t4Vector push = hit.Inorm * 1.1f * depth;
             moveFromCollision(push);
-            t4Vector netVelocity = Vec4Sub(mVelocity, hit.Ivel);
-            float dot2 = Vec4Dot(Vec4Scale(hit.Inorm, -1.0f), netVelocity);
+            t4Vector netVelocity = mVelocity - hit.Ivel;
+            float dot2 = Vec4Dot(hit.Inorm * -1.0f, netVelocity);
             if (0.0f <= dot2) {
                 float k = clamp_138640(dot2 * 0.5f, kph2cps(1.0f), kph2cps(20.0f));
-                Vec4AddInPlaceNoClobber(mVelocity, Vec4Scale(hit.Inorm, dot2 + k));
+                mVelocity += hit.Inorm * (dot2 + k);
             }
         }
     }
@@ -965,7 +875,7 @@ INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_intersectGround);
 float cWipeoutMotion::intersectGround(tIntersectInfo& hit, const t4Vector& dir)
 {
     t4Vector* pt = &mPosition;
-    cWorldLine seg(Vec4SubNoClobber(*pt, Vec4Scale(dir, 200.0f)), Vec4AddNoClobber(*pt, Vec4Scale(dir, 200.0f)),
+    cWorldLine seg(*pt - dir * 200.0f, *pt + dir * 200.0f,
                    0.575f, kIntPrecision_High);
     cRider* probeRider = this;
     float hitDist = probeRider->mOverlapList->terrainIntersect1(seg, hit, probeRider->mLineHint);

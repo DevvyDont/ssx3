@@ -149,7 +149,7 @@ static inline t4Vector xformRM(cRigidBody* b)
  */
 void cRigidBody::updateImplicit()
 {
-    V = Vec4ScaleNoClobberVolatile(P, InvM);
+    V = P * InvM;
     W = xformRM(this);
 }
 #endif
@@ -163,7 +163,7 @@ INCLUDE_ASM("object/rigidbody", cRigidBody_stepMotion);
 
 
 // PORT: PS2-only VU0 inline asm (quaternion derivative 0.5 * (0, w) * q).
-static inline void QuatDerivD340(t4Vector& out, const t4Vector& q, const t4Vector& w)
+static inline void QuatDerivD340(t4vect& out, const t4vect& q, const t4vect& w)
 {
     t4Vector r;
 #if EE_INLINE_ASM
@@ -209,7 +209,7 @@ void cRigidBody::stepMotion(const t4Vector* force, const t4Vector* torque, float
 {
     t4Vector step;
     Vec4ScaleOutCopy(step, V, dt);
-    Vec4AddInPlace(Pose.P, step);
+    Pose.P += step;
     {
         t4Vector quatDeriv;
         QuatDerivD340(quatDeriv, Pose.Q, W);
@@ -221,9 +221,9 @@ void cRigidBody::stepMotion(const t4Vector* force, const t4Vector* torque, float
     Pose.Q.w += step.w;
     Vec4NormalizeInPlace(Pose.Q);
     Vec4ScaleOutCopy(step, *force, dt);
-    Vec4AddInPlace(P, step);
+    P += step;
     Vec4ScaleOutCopy(step, *torque, dt);
-    Vec4AddInPlace(L, step);
+    L += step;
 }
 #endif
 
@@ -256,7 +256,7 @@ static inline t4Vector MulID4A0(sRmRigid_D4A0* b, const t4Vector& v)
 
 static inline t4Vector PointVelD4A0(sRmRigid_D4A0* b, const t4Vector& p)
 {
-    return Vec4Add(b->vel, Vec3Cross(b->angVel, Vec4Sub(p, b->pos)));
+    return b->vel + Vec3Cross(b->angVel, p - b->pos);
 }
 
 /**
@@ -274,16 +274,16 @@ static inline t4Vector PointVelD4A0(sRmRigid_D4A0* b, const t4Vector& p)
  */
 extern "C" void cRigidBody_rigidImpact(sRmRigid_D4A0* body, t4Vector* point, t4Vector* n, float restitution, float mu)
 {
-    t4Vector arm = Vec4Sub(*point, body->pos);
+    t4Vector arm = *point - body->pos;
     t4Vector vp = PointVelD4A0(body, *point);
     float normalVel = Vec4Dot(vp, *n);
     if (mu != 0.0f) {
-        t4Vector tangentVel = Vec4Sub(vp, Vec4Scale(*n, normalVel));
+        t4Vector tangentVel = vp - *n * normalVel;
         float len = Vec4Length(tangentVel);
         if (len > 0.001f) {
-            t4Vector dir = Vec4Div(tangentVel, len);
+            t4Vector dir = tangentVel / len;
             float j = -mu * len / (body->invMass + Vec4Dot(dir, Vec3Cross(MulID4A0(body, Vec3Cross(arm, dir)), arm)));
-            t4Vector imp = Vec4Scale(dir, j);
+            t4Vector imp = dir * j;
             func_0035D908((cRollerModifier*)body, &arm, &imp);
             vp = PointVelD4A0(body, *point);
             normalVel = Vec4Dot(vp, *n);
@@ -294,7 +294,7 @@ extern "C" void cRigidBody_rigidImpact(sRmRigid_D4A0* body, t4Vector* point, t4V
     }
     float j = -(restitution + 1.0f) * normalVel /
               (body->invMass + Vec4Dot(*n, Vec3Cross(MulID4A0(body, Vec3Cross(arm, *n)), arm)));
-    t4Vector imp = Vec4Scale(*n, j);
+    t4Vector imp = *n * j;
     func_0035D908((cRollerModifier*)body, &arm, &imp);
 }
 #endif

@@ -87,6 +87,7 @@ struct cFERider {
     char unk_CDC[0x4];              // 0xCDC tail padding (16-byte class alignment)
 
     // Methods bound to their retail symbols by asm labels.
+    cFERider() __asm__("cFERider_cFERider");
     void initBoneMap() __asm__("cFERider_initBoneMap");
     void queueLoadExtraTextures() __asm__("cFERider_queueLoadExtraTextures");
     bool init(int profileIndex, int charID, int loadAll) __asm__("cFERider_init");   // [O] (loadAll a bool)
@@ -157,9 +158,7 @@ CHECK_OFFSET(cFERider, mAnimFilter, 0xCD8);
 CHECK_OFFSET(cFERider, unk_CDC, 0xCDC);
 CHECK_SIZE(cFERider, 0xCE0);
 
-extern t4Vector tquat_Identity;
 
 extern "C" int cFERider_isDoneLoadingModels(int* self);
-extern "C" void* cFERider_cFERider(cFERider* self);
 
 #endif /* FE_FERIDER_H */

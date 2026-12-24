@@ -130,12 +130,12 @@ INCLUDE_ASM("render/vu0prog", vu0_readDataMemory);
  * @param dst  the 1600-byte destination
  */
 // PORT: reads VU0 data memory through its EE address; other builds read gVu0PatchVertices (include/vu0prog.h).
-extern "C" void vu0_readDataMemory(void* self, t4Vector* dst)
+extern "C" void vu0_readDataMemory(void* self, t4vect* dst)
 {
 #if EE_INLINE_ASM
-    t4Vector* src = (t4Vector*)0x11004200;
+    t4vect* src = (t4vect*)0x11004200;
 #else
-    t4Vector* src = gVu0PatchVertices.vertex;
+    t4vect* src = gVu0PatchVertices.vertex;
 #endif /* EE_INLINE_ASM */
     int i;
     for (i = 0; i < 10; i++) {

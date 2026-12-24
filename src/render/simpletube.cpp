@@ -146,16 +146,16 @@ void cSimpleTube::render()
     if (cTube::m_Enable == 0) {
         return;
     }
-    t4Vector dir = Vec4Normalize(Vec4Sub(m_positions[m_numSegments], m_positions[0]));
-    t4Vector sideOffset = Vec4Scale(Vec4Normalize(Vec3Cross(dir, t4vect_ZAxis)), cTube::m_ScaleWidth);
-    t4Vector otherSideOffset = Vec4Scale(sideOffset, -1.0f);
-    Vec4SubInPlaceSplit(sideOffset, Vec4Scale(t4vect_ZAxis, cTube::m_ScaleHeight));
-    Vec4SubInPlaceSplit(otherSideOffset, Vec4Scale(t4vect_ZAxis, cTube::m_ScaleHeight));
+    t4Vector dir = Vec4Normalize(m_positions[m_numSegments] - m_positions[0]);
+    t4Vector sideOffset = Vec4Normalize(Vec3Cross(dir, t4vect_ZAxis)) * cTube::m_ScaleWidth;
+    t4Vector otherSideOffset = sideOffset * -1.0f;
+    sideOffset -= t4vect_ZAxis * cTube::m_ScaleHeight;
+    otherSideOffset -= t4vect_ZAxis * cTube::m_ScaleHeight;
     for (int i = 0; i < m_numSegments + 1; i++) {
-        cSimpleTube::m_vertices[2 * i].p = Vec4Add(m_positions[i], otherSideOffset);
+        cSimpleTube::m_vertices[2 * i].p = m_positions[i] + otherSideOffset;
         cSimpleTube::m_vertices[2 * i + 1].p = m_positions[i];
         cSimpleTube::m_vertices[2 * (i + m_numSegments + 2)].p = m_positions[i];
-        cSimpleTube::m_vertices[((m_numSegments + i) << 1) + 5].p = Vec4Add(m_positions[i], sideOffset);
+        cSimpleTube::m_vertices[((m_numSegments + i) << 1) + 5].p = m_positions[i] + sideOffset;
     }
     cSimpleTube::m_vertices[2 * m_numSegments + 2] = cSimpleTube::m_vertices[2 * m_numSegments + 1];
     cSimpleTube::m_vertices[2 * m_numSegments + 3] = cSimpleTube::m_vertices[2 * m_numSegments + 4];

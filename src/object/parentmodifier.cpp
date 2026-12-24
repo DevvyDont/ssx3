@@ -71,39 +71,6 @@ INCLUDE_ASM("object/parentmodifier", cParentModifier_updateRootTransform);
 #ifdef SKIP_ASM
 extern "C" void cInstanceNode_buildMeshMat(void* model, int bone, t4Matrix* out);
 
-// PORT: PS2-only VU0 inline asm (matrix * vector).
-static inline t4Vector vu0MtxApply_357108(t4Matrix* m, t4Vector* v)
-{
-#if EE_INLINE_ASM
-    t4Vector out;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2      $vf8, %1\n"
-        "lqc2      $vf4, 0x0(%2)\n"
-        "lqc2      $vf5, 0x10(%2)\n"
-        "lqc2      $vf6, 0x20(%2)\n"
-        "lqc2      $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        ".set pop\n"
-        : "=m"(out)
-        : "m"(*v), "r"(m)
-        : "memory");
-    return out;
-#else
-    t4Vector out;
-    out.x = m->row[0].x * v->x + m->row[1].x * v->y + m->row[2].x * v->z + m->row[3].x * v->w;
-    out.y = m->row[0].y * v->x + m->row[1].y * v->y + m->row[2].y * v->z + m->row[3].y * v->w;
-    out.z = m->row[0].z * v->x + m->row[1].z * v->y + m->row[2].z * v->z + m->row[3].z * v->w;
-    out.w = m->row[0].w * v->x + m->row[1].w * v->y + m->row[2].w * v->z + m->row[3].w * v->w;
-    return out;
-#endif /* EE_INLINE_ASM */
-}
-
 static inline t4Vector vel_357108(char* vself)
 {
     cParentModifier* self = (cParentModifier*)vself;
@@ -128,8 +95,7 @@ void cParentModifier::updateRootTransform()
         } else {
             cInstanceNode_buildMeshMat(ParentInst, Mesh, ((&Transform)));
         }
-        *(&Transform.row[3]) = Vec4Add(vel_357108(((char*)this)), vu0MtxApply_357108(((&Transform)),
-                ((&Offset))));
+        Transform.row[3] = vel_357108(((char*)this)) + *((&Transform)) * *((&Offset));
     }
     RootTransformDirty = false;
 }

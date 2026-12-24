@@ -60,8 +60,6 @@ extern "C" void cSSXStatsMan_prevCamera(void) {
 //100%
 INCLUDE_ASM("util/ssxstatsman", cSSXStatsMan_playerPosition);
 #ifdef SKIP_ASM
-// PORT: 64-bit `long` (8 bytes on EE, 4 on Windows); use int64_t/uint64_t off-PS2.
-extern long long t4vect_Zero;
 
 /**
  * Returns the zero vector (t4vect_Zero, a quadword copy) through the hidden return pointer @p vec.
@@ -71,7 +69,7 @@ extern long long t4vect_Zero;
  * @param vec  where the vector is returned
  * @return @p vec
  */
-extern "C" long long *cSSXStatsMan_playerPosition(long long *vec) {
+extern "C" t4Vector* cSSXStatsMan_playerPosition(t4Vector* vec) {
     *vec = t4vect_Zero;
     return vec;
 }
@@ -87,7 +85,7 @@ INCLUDE_ASM("util/ssxstatsman", cSSXStatsMan_playerFacing);
  * @param vec  where the vector is returned
  * @return @p vec
  */
-extern "C" long long *cSSXStatsMan_playerFacing(long long *vec) {
+extern "C" t4Vector* cSSXStatsMan_playerFacing(t4Vector* vec) {
     *vec = t4vect_Zero;
     return vec;
 }
@@ -103,7 +101,7 @@ INCLUDE_ASM("util/ssxstatsman", cSSXStatsMan_cameraPosition);
  * @param vec  where the vector is returned
  * @return @p vec
  */
-extern "C" long long *cSSXStatsMan_cameraPosition(long long *vec) {
+extern "C" t4Vector* cSSXStatsMan_cameraPosition(t4Vector* vec) {
     *vec = t4vect_Zero;
     return vec;
 }

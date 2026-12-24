@@ -248,7 +248,7 @@ t4Matrix* cUVScrollModifier::getTextureMat(t4Matrix& mat) const
     if (Angle != zeroF) {
         float sinA;
         float cosA;
-        fSinCos(&sinA, &cosA, Angle);
+        fSinCos(Angle, sinA, cosA);
         float one = 1.0f;
         float oneMinusCos = one - cosA;
         float tx = oneMinusCos * Axis.x;

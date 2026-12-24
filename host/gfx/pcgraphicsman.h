@@ -122,7 +122,7 @@ public:
     void SetTextureFunction(int texId, int tfx);
 
     /** The patch hook (nullfactories.h): records a patch the patch manager queued (@p list >= 0) or counts a drop. */
-    virtual int ClipBoundBox(const t4Vector& minp, const t4Vector& maxp, const t4Matrix& mat);
+    virtual int ClipBoundBox(const t4vect& minp, const t4vect& maxp, const t4Matrix& mat);
     virtual int GetOutCode(const t4Vector& point);
     static void PatchHook(void* ctx, const tPatchRecord* patch, const unsigned char* edgeLods,
                           const int* textureIds, int clip, int list);
@@ -323,8 +323,8 @@ protected:
     int addMeshPass2(const unsigned int* words, const struct sGfxModelMesh* mesh, int c, const t4Matrix& object,
                      const unsigned char* colours, int ctxFlags, const t4Matrix* texMat);
     const unsigned char* litColours(const struct sGfxModelMesh* mesh, int c, const t4Matrix& normalMatrix,
-                                    const t4Vector* lights);
-    void charLightDump(const struct sGfxCharMesh* mesh, const t4Vector* l, const sGfxModelVertex* skinned,
+                                    const t4vect* lights);
+    void charLightDump(const struct sGfxCharMesh* mesh, const t4vect* l, const sGfxModelVertex* skinned,
                        const unsigned char* colours, const sGfxModelVertex* env);
     int addCharRecord(const struct sGfxCharMesh* mesh, int chunk, int envPass, const sGfxModelVertex* vertices,
                       const unsigned char* colours);

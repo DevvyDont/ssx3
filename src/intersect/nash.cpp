@@ -335,8 +335,8 @@ static inline nash_CellKey Parent_8F28(const nash_CellKey& c)
  */
 extern "C" void nash_Nash_findkey(nash_CellKey* key, tBoundBox* box)
 {
-    t4Vector size = Vec4SubNoClobber((*(&box->MaxPoint)), (*(&box->MinPoint)));
-    t4Vector center = Vec4AddNoClobber((*(&box->MinPoint)), Vec4ScaleNoClobber(size, 0.5f));
+    t4Vector size = (box->MaxPoint) - (box->MinPoint);
+    t4Vector center = (box->MinPoint) + size * 0.5f;
     float maxExtent = size.x;
     if (maxExtent < size.y) {
         maxExtent = size.y;
@@ -366,8 +366,11 @@ extern "C" void nash_Nash_findkey(nash_CellKey* key, tBoundBox* box)
         scaleBits.i = (key->level + 0x7F) << 23;
         scale = scaleBits.f;
         int ok = 0;
-        if (((float)key->x - 0.2f) * scale <= (*(&box->MinPoint)).x && ((float)key->y - 0.2f) * scale <= (*(&box->MinPoint)).y && ((float)key->z - 0.2f) * scale <= (*(&box->MinPoint)).z
-            && (*(&box->MaxPoint)).x <= ((float)(key->x + 1) + 0.2f) * scale && (*(&box->MaxPoint)).y <= ((float)(key->y + 1) + 0.2f) * scale && (*(&box->MaxPoint)).z <= ((float)(key->z + 1) + 0.2f) * scale) {
+        if (((float)key->x - 0.2f) * scale <= (box->MinPoint).x && ((float)key->y - 0.2f) * scale <= (box->MinPoint).y
+                && ((float)key->z - 0.2f) * scale <= (box->MinPoint).z
+            && (box->MaxPoint).x <= ((float)(key->x + 1) + 0.2f) * scale
+                    && (box->MaxPoint).y <= ((float)(key->y + 1) + 0.2f) * scale
+                    && (box->MaxPoint).z <= ((float)(key->z + 1) + 0.2f) * scale) {
             ok = 1;
         }
         if (ok) {
@@ -478,7 +481,7 @@ extern "C" bool gIsBoxSphereInt(const t4Vector* mn, const t4Vector* mx, const t4
                 *hp = *point;
                 hp->x = mn->x;
                 *outDist = distMin;
-                t4Vector n = Vec4ScaleOffsettableNoClobber(t4vect_XAxis, -1.0f);
+                t4Vector n = t4vect_XAxis * -1.0f;
                 *nrm = n;
             }
             if (distMax < *outDist) {
@@ -497,7 +500,7 @@ extern "C" bool gIsBoxSphereInt(const t4Vector* mn, const t4Vector* mx, const t4
                 *hp = *point;
                 hp->y = mn->y;
                 *outDist = distMin;
-                t4Vector n = Vec4ScaleOffsettableNoClobber(t4vect_YAxis, -1.0f);
+                t4Vector n = t4vect_YAxis * -1.0f;
                 *nrm = n;
             }
             if (distMax < *outDist) {
@@ -516,7 +519,7 @@ extern "C" bool gIsBoxSphereInt(const t4Vector* mn, const t4Vector* mx, const t4
                 *hp = *point;
                 hp->z = mn->z;
                 *outDist = distMin;
-                t4Vector n = Vec4ScaleOffsettableNoClobber(t4vect_ZAxis, -1.0f);
+                t4Vector n = t4vect_ZAxis * -1.0f;
                 *nrm = n;
             }
             if (distMax < *outDist) {

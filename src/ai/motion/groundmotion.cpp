@@ -72,7 +72,7 @@ void cGroundMotion::gainFocus()
     float k = rider->mAnimModel->ScaleVect.x;
     PowderDepth1G = k * snow->PowderDepth1G;
     PowderDepth3G = k * snow->PowderDepth3G;
-    *(&rider->DampGroundNormal) = *(&rider->mGroundNormal);
+    rider->DampGroundNormal = rider->mGroundNormal;
     ForceNaturalAir = 0;
     int aiTick = AITick();
     AITickOnGainFocus = aiTick;
@@ -82,7 +82,7 @@ void cGroundMotion::gainFocus()
         penaltyFraction = (ticksOutOfGround - 40) * 0.010000001f + 0.7f;
     else
         penaltyFraction = 0.7f;
-    Vec4ScaleInPlaceNoClobber(mVelocity, MinOf(penaltyFraction, 1.0f));
+    mVelocity *= MinOf(penaltyFraction, 1.0f);
 }
 #endif
 
@@ -140,27 +140,6 @@ static inline float hpFloor_13C948(float x)
     return t;
 }
 
-static inline float hpAtan2_13C948(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f)
-            return y;
-        if (y >= 0.0f)
-            return 1.5707964f;
-        return -1.5707964f;
-    }
-    float a = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f)
-            a += 3.1415927f;
-        else
-            a -= 3.1415927f;
-    }
-    return a;
-}
-
 static inline float hpVX_13C948(t4Vector v) { return v.x; }
 static inline float hpVY_13C948(t4Vector v) { return v.y; }
 
@@ -202,7 +181,7 @@ float cGroundMotion::getBoostForce(const tSurfData* snow)
     else
     {
         float kAngleLimit = deg2rad(90.0f);
-        float heading = hpAtan2_13C948(hpVY_13C948(mMatrix.row[1]), hpVX_13C948(mMatrix.row[1]));
+        float heading = ATan2F(hpVY_13C948(mMatrix.row[1]), hpVX_13C948(mMatrix.row[1]));
         float headingDiff = heading - PathHeading;
         float offPathAngle =
             AbsF(headingDiff - hpFloor_13C948(headingDiff * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f);
@@ -417,13 +396,13 @@ struct tIntersectInfoInit : tIntersectInfo {
 // Non-POD by-value vector (user copy ctor => passed by invisible reference, no callee copy).
 struct sVec4P_13D1B8 {
     float x, y, z, w;
-    sVec4P_13D1B8(const t4Vector& v) { *(t4Vector*)this = v; }
+    sVec4P_13D1B8(const t4vect& v) { *(t4vect*)this = v; }
     sVec4P_13D1B8(const sVec4P_13D1B8& v) { *(t4Vector*)this = *(const t4Vector*)&v; }
 } __attribute__((aligned(16)));
 
 static inline t4Vector vu0SubV_13D1B8(sVec4P_13D1B8 a, const t4Vector& b)
 {
-    return Vec4Sub(*(t4Vector*)&a, b);
+    return (*(t4Vector*)&a) - b;
 }
 
 static inline int isBetter_13D1B8(tIntersectInfo* a, tIntersectInfo* b)
@@ -460,10 +439,9 @@ static inline int isBetter_13D1B8(tIntersectInfo* a, tIntersectInfo* b)
 bool cGroundMotion::setupGroundVectors(tIntersectInfo* out, float& dist)
 {
     LastGroundNormal = mGroundNormal;
-    t4Vector pos = Vec4Add(mPosition, Vec4Scale(mGroundSide,
-            mAnimModel->ScaleVect.x * (mSlewed[0].cur * 45.0f)));
-    t4Vector lineBottom = Vec4Add(pos, Vec4Scale(mGroundNormal, -100.0f));
-    t4Vector lineTop = Vec4Add(pos, Vec4Scale(mGroundNormal, 200.0f));
+    t4Vector pos = mPosition + mAnimModel->ScaleVect.x * (mSlewed[0].cur * 45.0f) * mGroundSide;
+    t4Vector lineBottom = pos + -100.0f * mGroundNormal;
+    t4Vector lineTop = pos + 200.0f * mGroundNormal;
     cWorldLine seg(lineBottom, lineTop, 0.5f, kIntPrecision_High);
     tIntersectInfoInit hits[64];
     int n = mOverlapList->terrainIntersect(seg, hits, 0x40, mLineHint);
@@ -471,7 +449,7 @@ bool cGroundMotion::setupGroundVectors(tIntersectInfo* out, float& dist)
         mGroundNormal = t4vect_ZAxis;
         GroundVelocity = t4vect_Zero;
         mGroundForward = Vec4Normalize(vu0SubV_13D1B8(mMatrix.row[1],
-                Vec4Scale(mGroundNormal, Vec4DotByValue(mMatrix.row[1], mGroundNormal))));
+                Vec4DotByValue(mMatrix.getYAxis(), mGroundNormal) * mGroundNormal));
         mGroundSide = Vec3Cross(mGroundNormal, mGroundForward);
         mSurfaceType = 0;
         dist = 0.0f;
@@ -527,11 +505,11 @@ bool cGroundMotion::setupGroundVectors(tIntersectInfo* out, float& dist)
     mGroundContactPoint = out->Ipos;
     GroundVelocity = out->Ivel;
     mGroundForward = Vec4Normalize(vu0SubV_13D1B8(mMatrix.row[1],
-            Vec4Scale(mGroundNormal, Vec4DotByValue(mMatrix.row[1], mGroundNormal))));
+            Vec4DotByValue(mMatrix.getYAxis(), mGroundNormal) * mGroundNormal));
     mGroundSide = Vec3Cross(mGroundNormal, mGroundForward);
-    t4Vector delta = Vec4Sub(pos, out->Ipos);
+    t4Vector delta = pos - out->Ipos;
     SnowOffset = Vec4Dot(delta, mGroundNormal);
-    dist = Vec4Length(Vec4Sub(delta, Vec4Scale(mGroundNormal, SnowOffset)));
+    dist = Vec4Length(delta - SnowOffset * mGroundNormal);
     return true;
 }
 #endif
@@ -569,11 +547,6 @@ static inline float clamp_13D818(float v, float lo, float hi)
 // The rider's front and up rows, by value.
 static inline t4Vector front_13D818(cRider* rider) { return rider->mMatrix.row[1]; }
 static inline t4Vector up_13D818(cRider* rider) { return rider->mMatrix.row[2]; }
-
-// A t4Vector built from four floats, stored in x, y, z, w order.
-struct sVec4XYZW : t4Vector {
-    sVec4XYZW(float a, float b, float c, float d) { x = a; y = b; z = c; w = d; }
-};
 
 // Move cur toward target by at most step.
 static inline float approach_13D818(float cur, float target, float step)
@@ -635,28 +608,6 @@ static inline float curveB_13D818(const sCurvePt_13D818* p, float x)
 }
 
 
-// atan2(y, x) built on a single-argument atan.
-static inline float atan2_13D818(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f)
-            return y;
-        if (y >= 0.0f)
-            return 1.5707964f;
-        return -1.5707964f;
-    }
-    float r = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f)
-            r += 3.1415927f;
-        else
-            r -= 3.1415927f;
-    }
-    return r;
-}
-
 /**
  * Advances the rider one frame on the ground: forces, steering, the ground probe and board chatter.
  *
@@ -675,7 +626,7 @@ void cGroundMotion::step()
     updateWind();
     float spd = Vec4Length(mVelocity);
     if (TerminalVelocity < spd)
-        Vec4ScaleInPlace(mVelocity, TerminalVelocity / spd);
+        mVelocity *= TerminalVelocity / spd;
 
     float dt = mTimeScale * (1.0f / 60.0f);
     tSurfData* snow = &((tSurfData*)SSXApp->Game->SurfPropCache)[mSurfaceType];
@@ -683,7 +634,7 @@ void cGroundMotion::step()
     PowderDepth1G = approach_13D818(PowderDepth1G, scale * snow->PowderDepth1G, dt * 100.0f);
     PowderDepth3G = approach_13D818(PowderDepth3G, scale * snow->PowderDepth3G, dt * 100.0f);
 
-    t4Vector rel = Vec4Sub(mVelocity, GroundVelocity);
+    t4Vector rel = mVelocity - GroundVelocity;
     float dN = Vec4Dot(rel, mGroundNormal);
     float dF = Vec4Dot(rel, mGroundForward);
     float dS = Vec4Dot(rel, mGroundSide);
@@ -701,32 +652,29 @@ void cGroundMotion::step()
     float k = ((cBEStatInterface*)cBE::getBE()->getInterface(3))->getEdgingAttrib(mAIIndex, mStatsIndex);
     float curveRange = hi - lo;
     float sinBank, c;
-    fSinCos(&sinBank, &c, deg2rad(snow->MaxLeanAngle * (lo + (k * curveRange + curveRange))) * lean);
+    fSinCos(deg2rad(snow->MaxLeanAngle * (lo + (k * curveRange + curveRange))) * lean, sinBank, c);
     float lift = MinOf(push, snow->Gravity + snow->Gravity) / c;
-    t4Vector up = Vec4Add(Vec4Scale(mGroundNormal, c), Vec4Scale(mGroundSide, sinBank));
+    t4Vector up = c * mGroundNormal + sinBank * mGroundSide;
     push -= lift;
-    sVec4XYZW grav(0.0f, 0.0f, -snow->Gravity, 0.0f);
-    t4Vector force = Vec4Add(Vec4Add(Vec4Add(Vec4Add(
-        Vec4Scale(mGroundNormal, push), Vec4Scale(up, lift)),
-        Vec4Scale(mGroundForward, steer + drag)),
-        Vec4Scale(mGroundSide, edge)), grav);
+    t4Vector grav(0.0f, 0.0f, -snow->Gravity, 0.0f);
+    t4Vector force = push * mGroundNormal + lift * up + (steer + drag) * mGroundForward + edge * mGroundSide + grav;
     if (mAllowNaturalAir == 0)
-        Vec4AddInPlaceSplit(force, Vec4Scale(mGroundNormal, -1000.0f));
+        force += -1000.0f * mGroundNormal;
 
     float pen = MaxOf(PowderDepth3G + SnowOffset, -10.000001f);
     if (pen < 0.0f) {
-        Vec4SubInPlaceSplit(mPosition, Vec4Scale(mGroundNormal, pen));
+        mPosition -= pen * mGroundNormal;
         SnowOffset -= pen;
         if (dN < 0.0f) {
-            Vec4SubInPlaceSplit(rel, Vec4Scale(mGroundNormal, dN));
-            mVelocity = Vec4Add(rel, GroundVelocity);
+            rel -= dN * mGroundNormal;
+            mVelocity = rel + GroundVelocity;
         }
         float fn = Vec4Dot(force, mGroundNormal);
         if (fn < 0.0f)
-            Vec4SubInPlaceSplit(force, Vec4Scale(mGroundNormal, fn));
+            force -= fn * mGroundNormal;
     }
     if (mAllowNaturalAir == 0 && 0.0f <= SnowOffset) {
-        Vec4SubInPlaceSplit(mPosition, Vec4Scale(mGroundNormal, SnowOffset));
+        mPosition -= SnowOffset * mGroundNormal;
         SnowOffset = 0.0f;
     }
 
@@ -738,16 +686,16 @@ void cGroundMotion::step()
             float damp = 0.9f;
             if (vv < 2.0f)
                 damp = 0.0f;
-            Vec4ScaleInPlace(rel, damp);
-            mVelocity = Vec4Add(GroundVelocity, rel);
+            rel *= damp;
+            mVelocity = GroundVelocity + rel;
             force = t4vect_Zero;
         }
     }
 
-    t4Vector diff = Vec4Sub(grav, force);
-    Vec4AddInPlaceSplit(mPosition, Vec4Scale(mVelocity, dt));
-    Vec4AddInPlaceSplit(mVelocity, Vec4Scale(force, dt));
-    rel = Vec4Sub(mVelocity, GroundVelocity);
+    t4Vector diff = grav - force;
+    mPosition += dt * mVelocity;
+    mVelocity += dt * force;
+    rel = mVelocity - GroundVelocity;
     float heightAfter = Vec4Dot(mPosition, DampGroundNormal);
     float lo2 = (1.0f - mSlewed[4].cur) * -20.0f;
     float hi2 = mSlewed[4].cur * 10.0f;
@@ -769,7 +717,7 @@ void cGroundMotion::step()
     if ((st != CS_Prewind
          || (static_cast<cRider*>(this)->getControlState() == CS_Prewind && 0.65f < mGroundNormal.z))
         && 0.00001f < relSpeed) {
-        t4Vector ax = Vec4Div(Vec3CrossOffsettableSecond(rel, mGroundForward), relSpeed);
+        t4Vector ax = Vec3Cross(rel, mGroundForward) / relSpeed;
         float yaw = -func_0031C128(clamp_13D818(Vec4Dot(ax, mGroundNormal), -1.0f, 1.0f));
         float turnKickFlare = snow->TurnKickFlare;
         float turn = (turnKickFlare * ((1.0f - lean * lean) * 0.4f) + 1.1f) * lean *
@@ -782,11 +730,11 @@ void cGroundMotion::step()
         float rate = MinOf(snow->TurnHeadAdjustRate * (relSpeed * 0.000001f) * relSpeed * dt, 1.0f);
         float lowSpd = kph2cps(20.0f); // kph2cps(20)
         t4Vector dir;
-        t4Vector side = Vec3CrossOffsettableSecond(mGroundNormal, t4vect_ZAxis);
+        t4Vector side = Vec3Cross(mGroundNormal, t4vect_ZAxis);
         float sl = Vec4Length(side);
         if (0.001f < sl) {
-            Vec4DivInPlaceNoClobber(side, sl);
-            dir = Vec3CrossOffsettableSecond(mGroundNormal, side);
+            side /= sl;
+            dir = Vec3Cross(mGroundNormal, side);
         } else {
             dir = front_13D818(static_cast<cRider*>(this));
         }
@@ -809,12 +757,12 @@ void cGroundMotion::step()
         float spinDecay = deg2rad(470.0f);       // deg2rad(470): kMaxSpinOutRate
         float spinDecelAng = deg2rad(45.0f);   // deg2rad(45): kSpinOutDecelAng
         float spinEndAng = deg2rad(15.0f);     // deg2rad(15): kSpinOutEndAng
-        t4Vector flat = Vec4Sub(rel, Vec4Scale(mGroundNormal, Vec4Dot(rel, mGroundNormal)));
+        t4Vector flat = rel - Vec4Dot(rel, mGroundNormal) * mGroundNormal;
         float ang;
         if (IsRidingFakie != 0)
-            ang = atan2_13D818(-Vec4Dot(flat, mGroundSide), -Vec4Dot(flat, mGroundForward));
+            ang = ATan2F(-Vec4Dot(flat, mGroundSide), -Vec4Dot(flat, mGroundForward));
         else
-            ang = atan2_13D818(Vec4Dot(flat, mGroundSide), Vec4Dot(flat, mGroundForward));
+            ang = ATan2F(Vec4Dot(flat, mGroundSide), Vec4Dot(flat, mGroundForward));
         if (0.0f < ang * mSpinRate)
             ang = wrap_13D818(3.1415927f - ang);
         else
@@ -869,14 +817,14 @@ void cGroundMotion::step()
     if (!(surf == eST_Snow_Powder || surf == eST_Snow_DeepPowder || surf == eST_Impassable)) {
         float vn = Vec4Dot(rel, mGroundNormal);
         float lenBefore = Vec4Length(rel);
-        t4Vector bump = Vec4Scale(mGroundNormal, vn * -0.4f);
+        t4Vector bump = vn * -0.4f * mGroundNormal;
         if (bump.z < -40.0f)
             bump.z = -40.0f;
-        Vec4AddInPlaceSplit(rel, bump);
+        rel += bump;
         float lenAfter = Vec4Length(rel);
         if (lenAfter != 0.0f)
-            Vec4ScaleInPlace(rel, lenBefore / lenAfter);
-        mVelocity = Vec4Add(GroundVelocity, rel);
+            rel *= lenBefore / lenAfter;
+        mVelocity = GroundVelocity + rel;
     }
 
     float maxH = snow->AirHeight;
@@ -885,12 +833,11 @@ void cGroundMotion::step()
             ForceNaturalAir = 1;
     } else {
         if (dist < 5.0f) {
-            t4Vector biasedNormal = Vec4Normalize(Vec4Add(mGroundNormal,
-                sVec4XYZW(0.0f, 0.0f, mGroundNormal.z * 0.5f, 0.0f)));
-            t4Vector axis = Vec3CrossOffsettableSecond(biasedNormal, up_13D818(this));
+            t4Vector biasedNormal = Vec4Normalize(mGroundNormal + t4Vector(0.0f, 0.0f, mGroundNormal.z * 0.5f, 0.0f));
+            t4Vector axis = Vec3Cross(biasedNormal, up_13D818(this));
             float al = Vec4Length(axis);
             if (0.001f < al) {
-                Vec4DivInPlaceNoClobber(axis, al);
+                axis /= al;
                 float tilt = -func_0031C128(MinOf(al, 1.0f)) * (1.0f / 60.0f) * snow->TurnAdjustRate;
                 rotateOrientation(axis, tilt);
             }
@@ -965,9 +912,9 @@ void cGroundMotion::resolve()
         int fl;
         if (idx == eST_Rock_WipeOut) {
             tCollideInfo info;
-            (info.Pos) = rider->mPosition;
-            (info.Direct) = Vec4Normalize(rider->mVelocity);
-            (info.Reflect) = mGroundNormal;
+            info.Pos = rider->mPosition;
+            info.Direct = Vec4Normalize(rider->mVelocity);
+            info.Reflect = mGroundNormal;
             info.Vel = 0.0f;
             flagEventWipeout(360, 0, mSurfaceType, &info);
         } else if (snow->IsResetSurface != 0 || (fl = (short)rider->SurfaceFlags, (fl & 2) != 0)) {
@@ -985,12 +932,11 @@ void cGroundMotion::resolve()
         cSSXAudio_Lift((cSSXAudio*)((char*)gSSXAudio), (cRider*)((char*)static_cast<cRider*>(this)));
     }
     cRider* rider = (cRider*)(((char*)static_cast<cRider*>(this)));
-    rider->DampGroundNormal = Vec4Normalize(Vec4Add(DampGroundNormal,
-            Vec4Scale(rider->mGroundNormal, 0.5f)));
+    rider->DampGroundNormal = Vec4Normalize(DampGroundNormal + rider->mGroundNormal * 0.5f);
     cRider* rider3 = (cRider*)(((char*)static_cast<cRider*>(this)));
     float len = Vec4Length(rider3->mVelocity);
     if (rider3->TerminalVelocity < len) {
-        Vec4ScaleInPlaceNoClobber(rider3->mVelocity, rider3->TerminalVelocity / len);
+        rider3->mVelocity *= rider3->TerminalVelocity / len;
     }
     float k = 0.0f;
     float vmax = kph2cps(120.0f);
@@ -1062,7 +1008,7 @@ void cGroundMotion::checkWallCollisions()
     cRider* rider = (cRider*)(((char*)static_cast<cRider*>(this)));
     cWorldRider sph(rider->mSphereTree, !rider->isHuman());
     sph.useRejectNormal = 1;
-    (sph.rejectNormal) = mGroundNormal;
+    sph.rejectNormal = mGroundNormal;
     float penetration = mOverlapList->terrainIntersect1(sph, hit, mWallHint);
     if (penetration < 0.0f)
         return;
@@ -1077,21 +1023,20 @@ void cGroundMotion::checkWallCollisions()
         if (dot < -0.9999f)
             return;
         if (dot < 0.0f)
-            (hit.Inorm) = Vec4Normalize(Vec4Sub(hit.Inorm,
-                    Vec4Scale(mGroundNormal, dot)));
+            hit.Inorm = Vec4Normalize(hit.Inorm - mGroundNormal * dot);
     }
     {
-        t4Vector push = Vec4Scale(Vec4Scale(hit.Inorm, 1.1f), penetration);
+        t4Vector push = hit.Inorm * 1.1f * penetration;
         moveFromCollision(push);
-        t4Vector netVelocity = Vec4Sub(mVelocity, hit.Ivel);
-        float dot2 = Vec4Dot(Vec4Scale(hit.Inorm, -1.0f), netVelocity);
+        t4Vector netVelocity = mVelocity - hit.Ivel;
+        float dot2 = Vec4Dot(hit.Inorm * -1.0f, netVelocity);
         if (dot2 < 0.0f)
             return;
         t4Vector n = Vec4Normalize(netVelocity);
         float k = dot2 * 0.05f;
         if (k < kph2cps(1.0f))
             k = kph2cps(1.0f);
-        Vec4AddInPlaceNoClobber(mVelocity, Vec4Scale(hit.Inorm, dot2 + k));
+        mVelocity += hit.Inorm * (dot2 + k);
         turnFromCollision(hit);
         updateOrientationImplicit();
         tCollideInfo info;

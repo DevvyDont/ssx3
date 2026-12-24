@@ -162,7 +162,7 @@ void cFlexRailNode::updateSpaceHash()
 {
     cFlexRailNode* self = this;
     tBoundBox* box = (&self->BoundBox);
-    tBoundBox old = *(&self->BoundBox);
+    tBoundBox old = self->BoundBox;
     self->updateBoundBox();
     nash_Nash_movenode(cObjectInterface_getNash(), 2, self->Node, box, &old);
 }
@@ -315,63 +315,6 @@ static inline t4VectorCtor fbAdd_8290(const t4Vector& a, const t4Vector& b)
 #endif /* EE_INLINE_ASM */
 }
 
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4VectorCtor fbScale_8290(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4VectorCtor fbNormalize_8290(const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4VectorCtor r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-#else
-    t4VectorCtor r;
-    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 // splineEval / splineSlope (On Tour names): the cubic segment and its derivative at t.
 // On Tour: splineEval_8290(const t4Matrix&, float): the point at t, (t^3, t^2, t, 1) through the coefficient rows.
 static inline t4VectorCtor splineEval_8290(const t4Matrix& mat, float t)
@@ -408,7 +351,6 @@ static inline float bracket_8290(float lo, float x, float hi)
 
 
 
-extern t4VectorCtor t4vect_Zero_view __asm__("t4vect_Zero");
 
 // tIntersectInfo::Init (On Tour name).
 static inline void Init_8290(tIntersectInfo* h)
@@ -421,8 +363,8 @@ static inline void Init_8290(tIntersectInfo* h)
     h->Face = -1;
     h->Seg = -1;
     h->Stype = -1;
-    h->Ivel = t4vect_Zero_view;
-    h->Iangvel = t4vect_Zero_view;
+    h->Ivel = t4vect_Zero;
+    h->Iangvel = t4vect_Zero;
     h->T = 0.0f;
     h->u = 0.0f;
     h->v = 0.0f;
@@ -478,7 +420,7 @@ void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* max
             tmp = fbSub_8290(nextp, lastp);
             float chordParam = Vec4Dot(fbSub_8290(*bpos, lastp), tmp) / Vec4Dot(tmp, tmp);
             chordParam = bracket_8290(0.0f, chordParam, 1.0f);
-            tmp = fbAdd_8290(lastp, fbScale_8290(tmp, chordParam));
+            tmp = fbAdd_8290(lastp, tmp * chordParam);
             float chordDist = Vec4Length(fbSub_8290(*bpos, tmp));
             if (chordDist < cd) {
                 ci = i;
@@ -538,7 +480,7 @@ void cFlexRailNode::splineIntersect(const t4Vector* minBpos, const t4Vector* max
             *dist = lastd;
             Init_8290(intInfo);
             intInfo->Ipos = lastp;
-            intInfo->Inorm = fbNormalize_8290(splineSlope_8290(mat, lastt));
+            intInfo->Inorm = Vec4Normalize(splineSlope_8290(mat, lastt));
             intInfo->Inst = Instance;
             intInfo->Mesh = getMesh(seg);
             intInfo->Seg = seg;
@@ -784,44 +726,6 @@ struct sFrBoxRail {
     sFrBoxElem* elems;  // 0x70
 };
 
-// PORT: PS2-only VU0 inline asm (vector sub-assign).
-static inline void vu0SubFRBox(t4Vector& dst, t4Vector& b)
-{
-#if EE_INLINE_ASM
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b));
-#else
-    dst.x -= b.x;
-    dst.y -= b.y;
-    dst.z -= b.z;
-    dst.w -= b.w;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector add-assign).
-static inline void vu0AddFRBox(t4Vector& dst, t4Vector& b)
-{
-#if EE_INLINE_ASM
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(dst)
-        : "m"(dst), "m"(b));
-#else
-    dst.x += b.x;
-    dst.y += b.y;
-    dst.z += b.z;
-    dst.w += b.w;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
  * Recomputes a float rail's BoundBox from its node positions, padded by 200 on each axis.
  */
@@ -857,8 +761,8 @@ void cFloatRailNode::updateBoundBox()
     margin.y = 200.0f;
     margin.z = 200.0f;
     margin.w = 0.0f;
-    vu0SubFRBox(BoundBox.MinPoint, margin);
-    vu0AddFRBox(BoundBox.MaxPoint, margin);
+    BoundBox.MinPoint -= margin;
+    BoundBox.MaxPoint += margin;
 }
 #endif
 
@@ -866,7 +770,7 @@ void cFloatRailNode::updateBoundBox()
 INCLUDE_ASM("object/flexrailnode", cFloatRailNode_getPosition);
 #ifdef SKIP_ASM
 struct sFrNodeMtx {
-    t4Vector r[4];
+    t4vect r[4];
 };
 
 cWorld* cObjectInterface_getWorld_view() __asm__("cObjectInterface_getWorld");
@@ -962,7 +866,7 @@ typedef int tMmiQuad __attribute__((mode(TI)));
     }
 #endif /* EE_INLINE_ASM */
 
-static inline void set4_92A8(t4Vector& r, float x, float y, float z, float w)
+static inline void set4_92A8(t4vect& r, float x, float y, float z, float w)
 {
     r.x = x; r.y = y; r.z = z; r.w = w;
 }
@@ -1039,8 +943,8 @@ INCLUDE_ASM("object/flexrailnode", cFloatRailNode_applyForce);
 void cFloatRailNode::applyForce(const tIntersectInfo& node, const t4Vector& offset)
 {
     if (node.Seg >= 0) {
-        Vec4AddInPlaceSplitByValue(Nodes[node.Seg].Force, Vec4Scale(offset, 1.0f - node.T));
-        Vec4AddInPlaceSplitByValue(Nodes[node.Seg + 1].Force, Vec4Scale(offset, node.T));
+        Nodes[node.Seg].Force += offset * (1.0f - node.T);
+        Nodes[node.Seg + 1].Force += offset * node.T;
     }
 }
 #endif
@@ -1061,8 +965,8 @@ INCLUDE_ASM("object/flexrailnode", cFloatRailNode_updateIntersectInfo);
 void cFloatRailNode::updateIntersectInfo(tIntersectInfo& node)
 {
     if (node.Seg >= 0) {
-        Vec4AddInPlaceSplitByValue(node.Ivel, Vec4Scale(Nodes[node.Seg].Vel, node.T));
-        Vec4AddInPlaceSplitByValue(node.Ivel, Vec4Scale(Nodes[node.Seg + 1].Vel, 1.0f - node.T));
+        node.Ivel += Nodes[node.Seg].Vel * node.T;
+        node.Ivel += Nodes[node.Seg + 1].Vel * (1.0f - node.T);
     }
 }
 #endif
@@ -1090,12 +994,11 @@ void cFloatRailNode::updateNodes()
         // and reads ForceScale as its third word.
         float* state = &LSpring;
         float ks = -LSpring;
-        t4Vector acc = Vec4Add(Vec4Scale(Vec4Sub((*(&n->Pos)), (*(&n->OPos))), ks),
-                                    Vec4Scale((*(&n->Force)), state[2]));
-        Vec4AddInPlaceSplitByValue(acc, Vec4Scale((*(&n->Vel)), -LDamp));
-        Vec4AddInPlaceSplitByValue((*(&n->Pos)), Vec4Scale((*(&n->Vel)), dt));
-        Vec4AddInPlaceSplitByValue((*(&n->Vel)), Vec4Scale(acc, dt));
-        (*(&n->Force)) = t4vect_Zero;
+        t4Vector acc = ((n->Pos) - (n->OPos)) * ks + (n->Force) * state[2];
+        acc += (n->Vel) * -LDamp;
+        (n->Pos) += (n->Vel) * dt;
+        (n->Vel) += acc * dt;
+        n->Force = t4vect_Zero;
     }
 }
 #endif
@@ -1174,7 +1077,7 @@ cSpringRailNode::cSpringRailNode(tInstanceRecord* instRecord, tMakeSpringRailDat
         getPosition(Nodes[j]);
     }
     for (int k = 0; k < NumNodes - 1; k++) {
-        Nodes[k].V = Vec4SubNoClobber(Nodes[k + 1].P, Nodes[k].P);
+        Nodes[k].V = Nodes[k + 1].P - Nodes[k].P;
     }
     cSpringRailNode::updateMats();
     cSpringRailNode::updateBoundBox();
@@ -1283,8 +1186,8 @@ void cSpringRailNode::updateBoundBox()
     margin.y = 200.0f;
     margin.z = 200.0f;
     margin.w = 0.0f;
-    vu0SubFRBox(BoundBox.MinPoint, margin);
-    vu0AddFRBox(BoundBox.MaxPoint, margin);
+    BoundBox.MinPoint -= margin;
+    BoundBox.MaxPoint += margin;
 }
 #endif
 
@@ -1312,13 +1215,7 @@ INCLUDE_ASM("object/flexrailnode", cSpringRailNode_updateMats);
 
 
 
-// PORT: hand-written MMI 4x4 transpose in place (lq/pextlw/pextuw/pcpyld/pcpyud/sq: no gcc 2.95 pattern); a port
-// swaps m[i][j] and m[j][i] in plain C.
-#if EE_INLINE_ASM
-#else
-#endif /* EE_INLINE_ASM */
-
-static inline void set4_A0B0(t4Vector& r, float x, float y, float z, float w)
+static inline void set4_A0B0(t4vect& r, float x, float y, float z, float w)
 {
     r.x = x; r.y = y; r.z = z; r.w = w;
 }
@@ -1406,14 +1303,14 @@ void cSpringRailNode::applyForce(const tIntersectInfo& node, const t4Vector& dir
     float len = Vec4Length(dir);
     t4Vector clamped;
     if (200.0f < len) {
-        clamped = Vec4Scale(dir, 200.0f / len);
+        clamped = dir * (200.0f / len);
     } else {
         clamped = dir;
     }
     if (node.Seg < 0) {
         return;
     }
-    t4Vector arm = Vec4Sub(node.Ipos, Nodes[0].P);
+    t4Vector arm = node.Ipos - Nodes[0].P;
     t4Vector torque = Vec3Cross(clamped, arm);
     float alen = Vec4Length(arm);
     int i;
@@ -1421,13 +1318,11 @@ void cSpringRailNode::applyForce(const tIntersectInfo& node, const t4Vector& dir
         float* k = ((float*)&ASpring);
         t4Vector scaled = arm;
         float lv = Vec4Length(Nodes[i].V);
-        Vec4ScaleInPlaceSplit(scaled, lv / Vec4Length(scaled));
-        Vec4AddInPlaceSplitByValue(Nodes[i].T, Vec4Scale(Vec4Scale(torque, Vec4Length(Nodes[i].V) / alen), k[2]));
+        scaled *= lv / Vec4Length(scaled);
+        Nodes[i].T += torque * (Vec4Length(Nodes[i].V) / alen) * k[2];
     }
     float* k = ((float*)&ASpring);
-    Vec4AddInPlaceSplitByValue(Nodes[node.Seg].T,
-                               Vec4Scale(Vec4Scale(torque, Vec4Length(Vec4Sub(node.Ipos, Nodes[node.Seg].P)) / alen),
-                                         k[2]));
+    Nodes[node.Seg].T += torque * (Vec4Length(node.Ipos - Nodes[node.Seg].P) / alen) * k[2];
 }
 #endif
 
@@ -1448,9 +1343,9 @@ void cSpringRailNode::updateIntersectInfo(tIntersectInfo& node)
         return;
     for (int i = 0; i <= node.Seg; i++) {
         t4Vector cross;
-        t4Vector arm = Vec4Sub(node.Ipos, Nodes[i].P);
+        t4Vector arm = node.Ipos - Nodes[i].P;
         Vec3CrossOutCopy(cross, arm, Nodes[i].W);
-        Vec4AddInPlaceSplit(node.Ivel, cross);
+        node.Ivel += cross;
     }
 }
 #endif
@@ -1479,24 +1374,24 @@ void cSpringRailNode::updateNodes()
     float dt = cObjectInterface_getUpdateTime();
     sV4Slot_A8C8 segTorque[8];
     for (int i = 0; i < NumNodes - 1; i++) {
-        segTorque[i].v = Vec4Scale(Nodes[i].O, -ASpring);
-        Vec4AddInPlaceSplit(segTorque[i].v, Vec4Scale(Nodes[i].W, -ADamp));
+        segTorque[i].v = Nodes[i].O * -ASpring;
+        segTorque[i].v += Nodes[i].W * -ADamp;
     }
     for (int i = 0; i < NumNodes - 1; i++) {
-        Vec4AddInPlaceSplit(segTorque[i].v, Nodes[i].T);
+        segTorque[i].v += Nodes[i].T;
     }
     for (int i = 0; i < NumNodes - 1; i++) {
         t4Vector angVelStep;
-        angVelStep = Vec4Scale(segTorque[i].v, dt);
-        Vec4AddInPlaceSplit(Nodes[i].O, Vec4Scale(Nodes[i].W, dt));
-        Vec4AddInPlaceSplit(Nodes[i].W, angVelStep);
+        angVelStep = segTorque[i].v * dt;
+        Nodes[i].O += Nodes[i].W * dt;
+        Nodes[i].W += angVelStep;
     }
     t4Vector acc = t4vect_Zero;
     for (int i = 0; i < NumNodes - 1; i++) {
-        Vec4AddInPlaceSplit(acc, Nodes[i].O);
+        acc += Nodes[i].O;
         float len = Vec4Length(Nodes[i].V);
-        t4Vector segVec = Vec4Scale(Vec4Normalize(Vec4AddNoClobber(Nodes[i].V, Vec3Cross(Nodes[i].V, acc))), len);
-        Nodes[i + 1].P = Vec4AddNoClobber(Nodes[i].P, segVec);
+        t4Vector segVec = Vec4Normalize(Nodes[i].V + Vec3Cross(Nodes[i].V, acc)) * len;
+        Nodes[i + 1].P = Nodes[i].P + segVec;
     }
     for (int i = 0; i < NumNodes; i++) {
         Nodes[i].T = t4vect_Zero;

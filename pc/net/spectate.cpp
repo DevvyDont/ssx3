@@ -480,7 +480,7 @@ bool FigureAnchor(const cRider* r, float p[3])
     const int bone = r->mBoneHead;
     if (r->mHiddenNIS || !model || !model->SkelMatrices || bone < 0 || bone >= model->numBones)
         return false;
-    const t4Vector* head = &model->SkelMatrices[bone].row[3];
+    const t4vect* head = &model->SkelMatrices[bone].row[3];
     p[0] = head->x;
     p[1] = head->y;
     p[2] = head->z + kFigureUp;
@@ -1138,7 +1138,7 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
     const float yk = ky * (448.0f * 1.3333334f / 640.0f), yl = 480.0f / 448.0f;
     float toLayout[4][4];
     for (int i = 0; i < 4; i++) {
-        const t4Vector& row = m.row[i];
+        const t4vect& row = m.row[i];
         toLayout[i][0] = 320.0f * row.z + kx * row.x;
         toLayout[i][1] = yl * (224.0f * row.z - yk * row.y);
         toLayout[i][2] = 0.0f;

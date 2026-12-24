@@ -98,39 +98,6 @@ bool cWorldSphere::IsInBoxTransformed(const t3Vector& mn, const t3Vector& mx) co
 //100%
 INCLUDE_ASM("intersect/worldsphere", cWorldSphere_Transform);
 #ifdef SKIP_ASM
-// PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4x4 matrix * vector).
-static inline t4Vector sphereMtxMulVec(const t4Matrix& m, t4Vector* v)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        ".set push\n"
-        ".set noreorder\n"
-        "lqc2         $vf8, %1\n"
-        "lqc2         $vf4, 0x0(%2)\n"
-        "lqc2         $vf5, 0x10(%2)\n"
-        "lqc2         $vf6, 0x20(%2)\n"
-        "lqc2         $vf7, 0x30(%2)\n"
-        "vmulax.xyzw  ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw  $vf12, $vf7, $vf8w\n"
-        "sqc2         $vf12, %0\n"
-        ".set pop\n"
-        : "=m"(r)
-        : "m"(*v), "r"(&m)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = m.row[0].x * v->x + m.row[1].x * v->y + m.row[2].x * v->z + m.row[3].x * v->w;
-    r.y = m.row[0].y * v->x + m.row[1].y * v->y + m.row[2].y * v->z + m.row[3].y * v->w;
-    r.z = m.row[0].z * v->x + m.row[1].z * v->y + m.row[2].z * v->z + m.row[3].z * v->w;
-    r.w = m.row[0].w * v->x + m.row[1].w * v->y + m.row[2].w * v->z + m.row[3].w * v->w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
  * Transforms the sphere into a model's space: centre = matrix times the base centre (+0x80), radius = scale times
  * the base radius (+0x90).
@@ -142,7 +109,7 @@ static inline t4Vector sphereMtxMulVec(const t4Matrix& m, t4Vector* v)
  */
 void cWorldSphere::Transform(const t4Matrix& mat, float scale)
 {
-    t4Vector newCenter = sphereMtxMulVec(mat, (t4Vector*)&origCen);
+    t4Vector newCenter = mat * origCen;
     isTransformed = 1;
     cen = newCenter;
     rad = scale * origRad;
@@ -180,7 +147,7 @@ int cWorldSphere::IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* hit, int) con
             *(t4Vector*)hit) != 0) {
         float len = Vec4Length((hit->Inorm));
         hit->Iparam = len;
-        Vec4DivInPlace((hit->Inorm), len);
+        (hit->Inorm) /= len;
         return 1;
     }
     return 0;
@@ -236,7 +203,7 @@ bool cWorldSphere::IsTriInt(const t4Vector& vertA, const t4Vector& vertB, const 
     if (isIntersectingPlane(plane, vertA, dist) == 0) {
         return false;
     }
-    t4Vector hitPos = Vec4SubNoClobber(cen, Vec4ScaleNoClobber(plane, dist));
+    t4Vector hitPos = cen - plane * dist;
     outPos = hitPos;
     if (gIsPointInsideTri_tol((t4Vector*)&vertA, (t4Vector*)&vertB, (t4Vector*)&vertC, &outPos,
                               0.0001f) != 0) {
@@ -278,9 +245,9 @@ bool cWorldSphere::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB, 
     }
     if (dist < 0.0f) {
         dist = -dist;
-        Vec4ScaleInPlaceNoClobber(newNorm, -1.0f);
+        newNorm *= -1.0f;
     }
-    t4Vector hitPos = Vec4SubNoClobber(cen, Vec4ScaleNoClobber(newNorm, dist));
+    t4Vector hitPos = cen - newNorm * dist;
     outPos = hitPos;
     if (gIsPointInsideTri_tol((t4Vector*)&vertA, (t4Vector*)&vertB, (t4Vector*)&vertC, &outPos,
                               0.0001f) != 0 || edgeSphereCollision(vertA, vertB, vertC) != 0) {
@@ -351,10 +318,10 @@ INCLUDE_ASM("intersect/worldsphere", closestPointOnLine);
  * @param testPoint  the test point (On Tour testPoint)
  * @return the closest point
  */
-t4Vector closestPointOnLine(t4Vector* lineStart, t4Vector* lineEnd, t4Vector* testPoint)
+t4Vector closestPointOnLine(t4vect* lineStart, t4vect* lineEnd, t4Vector* testPoint)
 {
-    t4Vector toPoint = Vec4Sub(*testPoint, *lineStart);
-    t4Vector segment = Vec4Sub(*lineEnd, *lineStart);
+    t4Vector toPoint = *testPoint - *lineStart;
+    t4Vector segment = *lineEnd - *lineStart;
     t4Vector n = Vec4Normalize(segment);
     float projLength = Vec4Dot(n, toPoint);
     float len = Vec4Length(segment);
@@ -363,7 +330,7 @@ t4Vector closestPointOnLine(t4Vector* lineStart, t4Vector* lineEnd, t4Vector* te
     } else if (len <= projLength) {
         return *lineEnd;
     } else {
-        t4Vector projPoint = Vec4Add(*lineStart, Vec4Scale(n, projLength));
+        t4Vector projPoint = *lineStart + n * projLength;
         return projPoint;
     }
 }
@@ -387,13 +354,13 @@ INCLUDE_ASM("intersect/worldsphere", cWorldSphere_edgeSphereCollision);
 bool cWorldSphere::edgeSphereCollision(const t4Vector& vert0, const t4Vector& vert1, const t4Vector& vert2) const
 {
     t4Vector pt;
-    t4Vector tri[3];
+    t4vect tri[3];
     tri[0] = vert0;
     tri[1] = vert1;
     tri[2] = vert2;
     for (int i = 0; i < 3; i++) {
         pt = closestPointOnLine(&tri[i], &tri[(i + 1) % 3], (t4Vector*)&cen);
-        float dist = Vec4Length(Vec4SubNoClobberVolatile(cen, pt));
+        float dist = Vec4Length(cen - pt);
         if (dist < rad) {
             return true;
         }

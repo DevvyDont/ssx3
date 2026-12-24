@@ -69,11 +69,6 @@ extern "C" void* cRollerModifier_Collision_DA70(void* self, void* a1, void* a2) 
 
 extern "C" tPose tPose_tPose(void* m);
 
-struct sV4c_DA70 {
-    float x, y, z, w;
-    sV4c_DA70(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
-
 static inline void SetBits_DA70(unsigned int* w, unsigned int mask, unsigned int bits)
 {
     *w = (*w & mask) | bits;
@@ -132,9 +127,9 @@ extern "C" char* cRollerModifier_cRollerModifier(cRollerModifier* self, tAddRoll
         t4Vector rotatedAgain;
         QuatRotateOut(rotatedAgain, x.Q, offset);
         shift = rotatedAgain;
-        Vec4AddInPlaceSplit(x.P, shift);
+        x.P += shift;
     }
-    *(&self->Pose) = x;
+    self->Pose = x;
     tPose y = self->getBodyPose();
     QuatPosToMat4Volatile(&self->Transform, y.Q, y.P);
     self->updateMOI();
@@ -197,7 +192,7 @@ cRollerModifier::cRollerModifier(tAddRollerData* rdata, tIntersectInfo* ii, tCol
         t4Vector rotatedAgain;
         QuatRotateOut(rotatedAgain, x.Q, offset);
         shift = rotatedAgain;
-        Vec4AddInPlaceSplit(x.P, shift);
+        x.P += shift;
     }
     Pose = x;
     tPose y = getBodyPose();
@@ -235,17 +230,6 @@ extern "C" char* cRollerModifier_cRollerModifier(cRollerModifier* self, tAddRoll
 //100%
 INCLUDE_ASM("object/rollermodifier", cRollerModifier_Collision);
 #ifdef SKIP_ASM
-// A t4Vector built from its four components.
-struct t4VectorInit : public t4Vector {
-    t4VectorInit(float ax, float ay, float az, float aw)
-    {
-        x = ax;
-        y = ay;
-        z = az;
-        w = aw;
-    }
-};
-
 struct cRigidBody_DDE8 {
     char pad_0x00[0x20];
     t4Vector P;         // 0x20
@@ -281,7 +265,7 @@ struct cRollerModifier_DDE8 : public cTransformModifier_DDE8, public cRollerNode
     // through the cRigidBody base pointer, so here it lives in the derived class.
     void setV(const t4Vector& v)
     {
-        P = Vec4Div(v, getInvM());
+        P = v / getInvM();
         V = v;
     }
     void Collision(const tCollideInfo* tc) __asm__("cRollerModifier_Collision");
@@ -304,9 +288,8 @@ void cRollerModifier_DDE8::Collision(const tCollideInfo* tc)
     if (addZ > 600.0f) {
         addZ = 600.0f;
     }
-    setV(Vec4Add(Vec4Div(Vec4Scale(tc->Direct, tc->Vel), 2.0f),
-                 t4VectorInit(0.0f, 0.0f, addZ, 0.0f)));
-    setW(Vec4Scale(tc->Reflect, 10.0f));
+    setV(tc->Direct * tc->Vel / 2.0f + t4Vector(0.0f, 0.0f, addZ, 0.0f));
+    setW(tc->Reflect * 10.0f);
     mKineticEnergy = Vec4Dot(V, P) + Vec4Dot(W, L);
 }
 #endif
@@ -528,7 +511,7 @@ void cRollerModifier::updateMOI()
 INCLUDE_ASM("object/rollermodifier", cRollerModifier_getBodyPose);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm (dst = v rotated by quaternion q).
-static inline void vu0QuatRotToRM(t4Vector& dst, const t4Vector& q, const t4Vector& v)
+static inline void vu0QuatRotToRM(t4vect& dst, const t4vect& q, const t4vect& v)
 {
 #if EE_INLINE_ASM
     __asm__(
@@ -591,7 +574,7 @@ tPose cRollerModifier::getBodyPose() const
     negatedCom = comOffset;
     vu0QuatRotToRM(poseOffset, pose.Q, negatedCom);
     posDelta = poseOffset;
-    Vec4AddInPlaceSplitNoClobber(pose.P, posDelta);
+    pose.P += posDelta;
     return pose;
 }
 #endif
@@ -652,7 +635,7 @@ struct sHitEDC8 {
 // The momentum of a velocity: v / InvM.
 static inline t4Vector toDirEDC8(cRigidBody* b, const t4Vector& v)
 {
-    return Vec4DivNoClobber(v, b->InvM);
+    return v / b->InvM;
 }
 
 static inline t4Vector xformEDC8(cRollerModifier* rollerModifier)
@@ -697,12 +680,12 @@ void cRollerModifier::collideWorld()
                                                                               (tIntHint*)&RollerHint);
     overlap -= SphereTree_GetResolution((char*)&SphTree);
     if (zeroF < overlap) {
-        t4Vector push = Vec4Scale(hit.normal, overlap + 2.0f);
+        t4Vector push = hit.normal * (overlap + 2.0f);
         translateMe(push);
         float k = 0.975f;
-        setPosEDC8((this), Vec4Scale(L, k));
-        setOutDirEDC8((this), Vec4Scale(V, k));
-        float dp = Vec4Dot(Vec4AddNoClobber(V, Vec3CrossNoClobber(W, Vec4SubNoClobber(hit.pos, Pose.P))),
+        setPosEDC8((this), L * k);
+        setOutDirEDC8((this), V * k);
+        float dp = Vec4Dot(V + Vec3Cross(W, hit.pos - Pose.P),
                 hit.normal);
         if (dp < zeroF) {
             float lim = StopContactSpeed;

@@ -269,52 +269,6 @@ void cFEStateCharSetup::updateWidget()
 //100%
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_updateCharacter3DPos);
 #ifdef SKIP_ASM
-// A t4Vector with EA's constructors (ours has none): the pose position and the rotation quaternions.
-struct t4VectorXYZW : t4Vector {
-    t4VectorXYZW() {}
-    t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline t4VectorXYZW QuatMul_182EC0(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorXYZW r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorXYZW r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorXYZW AxisAngle_182EC0(const t4Vector& axis, float angle)
-{
-    float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    return t4VectorXYZW(s * axis.x, s * axis.y, s * axis.z, c);
-}
-
 /**
  * Places the user's front-end rider on the character-setup screen and restarts its animation when asked.
  *
@@ -333,10 +287,10 @@ void cFEStateCharSetup::updateCharacter3DPos()
         ok = rider->mCompiledModel != 0;
     }
     if (ok && mbDraw3D != 0) {
-        t4VectorXYZW pos;
+        t4Vector pos;
         tPose xf;
         {
-            t4VectorXYZW position;
+            t4Vector position;
             position.x = 136.0f;
             position.y = -250.0f;
             position.z = -82.0f;
@@ -347,13 +301,13 @@ void cFEStateCharSetup::updateCharacter3DPos()
             xf.Q.w = 1.0f;
             xf.Q.y = 0.0f;
             xf.Q.z = 0.0f;
-            xf.Q = QuatMul_182EC0(xf.Q, AxisAngle_182EC0(t4vect_XAxis, 0.0f));
+            xf.Q = xf.Q * AxisAngle(t4vect_XAxis, 0.0f);
         }
-        xf.Q = QuatMul_182EC0(xf.Q, AxisAngle_182EC0(t4vect_YAxis, 0.0f));
-        xf.Q = QuatMul_182EC0(xf.Q, AxisAngle_182EC0(t4vect_ZAxis, deg2rad(100.0f)));
+        xf.Q = xf.Q * AxisAngle(t4vect_YAxis, 0.0f);
+        xf.Q = xf.Q * AxisAngle(t4vect_ZAxis, deg2rad(100.0f));
         rider->setPose(xf);
         {
-            t4VectorXYZW position;
+            t4Vector position;
             position.x = 0.0f;
             position.y = 10000.0f;
             position.z = 0.0f;

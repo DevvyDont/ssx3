@@ -635,52 +635,6 @@ void cFEStateUberTrick::onGainFocus(cUIState* prevState)
 //100%
 INCLUDE_ASM("fe/festateubertrick", cFEStateUberTrick_onUpdate);
 #ifdef SKIP_ASM
-// A t4Vector built from its four components (the pose's position and rotation quaternions below).
-struct t4VectorXYZW : t4Vector {
-    t4VectorXYZW() {}
-    t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline t4VectorXYZW QuatMul_184C60(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4VectorXYZW r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorXYZW r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline t4VectorXYZW AxisAngle_184C60(const t4Vector& axis, float angle)
-{
-    float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    return t4VectorXYZW(s * axis.x, s * axis.y, s * axis.z, c);
-}
-
 /**
  * Poses the user's FE rider on the uber-trick screen once it has loaded, then runs cUIState_onUpdate.
  *
@@ -706,10 +660,10 @@ void cFEStateUberTrick::onUpdate()
                 anim->reset();
                 anim->play(436, false, -1.0f);
             }
-            t4VectorXYZW pos;
+            t4Vector pos;
             tPose xf;
             {
-                t4VectorXYZW position;
+                t4Vector position;
                 position.x = -228.0f;
                 position.y = -205.0f;
                 position.z = 63.0f;
@@ -721,10 +675,10 @@ void cFEStateUberTrick::onUpdate()
                 xf.Q.y = 0.0f;
                 xf.Q.z = 0.0f;
                 xf.Q.w = 1.0f;
-                xf.Q = QuatMul_184C60(xf.Q, AxisAngle_184C60(t4vect_XAxis, 0.0f));
+                xf.Q = xf.Q * AxisAngle(t4vect_XAxis, 0.0f);
             }
-            xf.Q = QuatMul_184C60(xf.Q, AxisAngle_184C60(t4vect_YAxis, 0.0f));
-            xf.Q = QuatMul_184C60(xf.Q, AxisAngle_184C60(t4vect_ZAxis, deg2rad(62.0f)));
+            xf.Q = xf.Q * AxisAngle(t4vect_YAxis, 0.0f);
+            xf.Q = xf.Q * AxisAngle(t4vect_ZAxis, deg2rad(62.0f));
             rider->setPose(xf);
             SSXApp->RealFE->mRiderManager.setHumanVisible(mUserNum, 1);
         }

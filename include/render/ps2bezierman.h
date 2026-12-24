@@ -167,8 +167,8 @@ struct cPS2BezierMan : cBezierMan {
 
     // Methods bound to their retail symbols by asm labels.
     int GetVifCache(int shift, int idx) __asm__("cPS2BezierMan_GetVifCache");
-    t4Vector* GetBezST() __asm__("cPS2BezierMan_GetBezST");
-    t4Vector* GetBezdST() __asm__("cPS2BezierMan_GetBezdST");
+    t4vect* GetBezST() __asm__("cPS2BezierMan_GetBezST");
+    t4vect* GetBezdST() __asm__("cPS2BezierMan_GetBezdST");
     void buildVifCachePacket(int type, int idx) __asm__("cPS2BezierMan_buildVifCachePacket");
     unsigned int testProjectiveTextureHits(void* obj) __asm__("cPS2BezierMan_testProjectiveTextureHits");
     void addProjectorPasses(int kind, void* tbl, void* patch, int mask, unsigned int* handle)

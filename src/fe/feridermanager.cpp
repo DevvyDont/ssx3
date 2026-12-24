@@ -20,11 +20,6 @@ INCLUDE_ASM("fe/feridermanager", __15cFERiderManager);
  */
 cFERiderManager::cFERiderManager()
 {
-    char* slot = (char*)this;
-    int i;
-    for (i = kMaxHumans - 1; i != -1; i--, slot += 0xCE0) {
-        cFERider_cFERider((cFERider*)slot);
-    }
 }
 #endif
 

@@ -48,18 +48,13 @@ INCLUDE_ASM("camera/cameraalgorithms", cBasicCameraAlgorithm_getPose);
 #ifdef SKIP_ASM
 extern "C" tPose tPose_tPose_15F9B8(t4Matrix* m) __asm__("tPose_tPose");
 
-static inline void SinCos_15F9B8(float* s, float* c, float angle)
-{
-    fSinCos(s, c, angle);
-}
-
 static inline void RotAxis_15F9B8(t4Matrix* m, const t4Vector& axis, float angle)
 {
     t4Matrix r;
     float s;
     float c;
     float one = 1.0f;
-    SinCos_15F9B8(&s, &c, angle);
+    SinCos(angle, s, c);
     float t = one - c;
     float x = axis.x;
     float y = axis.y;
@@ -86,7 +81,7 @@ static inline void RotAxis_15F9B8(t4Matrix* m, const t4Vector& axis, float angle
     ((float (*)[4])&r.row[0])[1][3] = 0.0f;
     ((float (*)[4])&r.row[0])[2][3] = 0.0f;
     ((float (*)[4])&r.row[0])[3][3] = one;
-    Mat4MulSetReorderVolatile(m, m, &r);
+    *(t4Matrix*)m *= r;
 }
 
 /**
@@ -99,7 +94,7 @@ tPose cBasicCameraAlgorithm::getPose()
 {
     t4Matrix poseMatrix;
     Mat4CopySetReorderVolatile(&poseMatrix, &t4mat_Identity);
-    Mat4TranslateLocalSetReorderVolatile(&poseMatrix, *(&Position));
+    poseMatrix.translate(Position);
     RotAxis_15F9B8(&poseMatrix, t4vect_YAxis, -Pitch);
     RotAxis_15F9B8(&poseMatrix, t4vect_ZAxis, Heading);
     return tPose_tPose_15F9B8(&poseMatrix);
@@ -364,89 +359,6 @@ void cCameraJitterer::updateRollJitter(float amount)
 //100%
 INCLUDE_ASM("camera/cameraalgorithms", cCameraJitterer_getPositionalJitter);
 #ifdef SKIP_ASM
-// A t4Vector with EA's constructors (ours has none).
-struct t4VectorJitter : t4Vector {
-    t4VectorJitter() {}
-    t4VectorJitter(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4VectorJitter Scale_00160228(const t4VectorJitter& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorJitter r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorJitter r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline t4VectorJitter Add_00160228(const t4VectorJitter& a, const t4VectorJitter& b)
-{
-#if EE_INLINE_ASM
-    t4VectorJitter r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorJitter r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (cross product, w = 0).
-static inline t4VectorJitter Cross_00160228(const t4VectorJitter& a, const t4VectorJitter& b)
-{
-#if EE_INLINE_ASM
-    t4VectorJitter r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vsub.w    $vf6, $vf6, $vf6\n"
-        "sqc2      $vf6, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4VectorJitter r;
-    r.x = a.y * b.z - b.y * a.z;
-    r.y = a.z * b.x - b.z * a.x;
-    r.z = a.x * b.y - b.x * a.y;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
  * Returns the current positional jitter as an offset across the view.
  *
@@ -463,14 +375,14 @@ t4Vector cCameraJitterer::getPositionalJitter(float heading, float pitch)
 {
     float zero = 0.0f;
     if (FocusJitterFactor == zero) return t4vect_Zero;
-    t4VectorJitter fwd(fCos(pitch) * fCos(heading), fCos(pitch) * fSin(heading), -fSin(pitch), zero);
-    t4VectorJitter right(fSin(heading), -fCos(heading), zero, zero);
-    t4VectorJitter up = Cross_00160228(fwd, right);
+    t4Vector fwd(fCos(pitch) * fCos(heading), fCos(pitch) * fSin(heading), -fSin(pitch), zero);
+    t4Vector right(fSin(heading), -fCos(heading), zero, zero);
+    t4Vector up = Vec3Cross(fwd, right);
     float k = CurrFocusJitterTime / FocusJitterTime;
     float sx = k * (RandomSideJitter - OldRandomSideJitter);
     float sy = k * (RandomUpJitter - OldRandomUpJitter);
     float sz = FocusJitterFactor * 10.0f;
-    t4VectorJitter res = Scale_00160228(Add_00160228(Scale_00160228(right, sx), Scale_00160228(up, sy)), sz);
+    t4Vector res = (right * sx + up * sy) * sz;
     return res;
 }
 #endif
@@ -604,10 +516,10 @@ void cManualChaseAlgorithm::update()
     Heading = cManualChaseAlgorithm_update_heading;
     t4Vector dir;
     calcLookVectorFromPitchAndHeading(&dir);
-    Vec4DivInPlace(dir, Vec4Length(dir));
+    dir /= Vec4Length(dir);
     cManualChaseAlgorithm_update_distance = Clamp_1604B8(cManualChaseAlgorithm_update_distance * (az * k + 1.0f), 150.0f, 850.0f);
-    *(&CamTargetPos) = info.TPos;
-    *(&Position) = Vec4Sub(*(&CamTargetPos), Vec4Scale(dir, cManualChaseAlgorithm_update_distance));
+    CamTargetPos = info.TPos;
+    Position = CamTargetPos - dir * cManualChaseAlgorithm_update_distance;
 }
 #endif
 
@@ -696,7 +608,7 @@ INCLUDE_ASM("camera/cameraalgorithms", cMatrixChaseAlgorithm_update);
 #ifdef SKIP_ASM
 static inline void cmNormalize_001607E0(t4Vector& v)
 {
-    Vec4DivInPlace(v, Vec4Length(v));
+    v /= Vec4Length(v);
 }
 
 /**
@@ -730,11 +642,8 @@ void cMatrixChaseAlgorithm::update()
     *ang += 0.06135241f;
     *ang -= FloorF(*ang * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
     float radius = 216.23183f;
-    *(&CamTargetPos) = Vec4Add(Target->getPosition(), Vec4Scale(t4vect_ZAxis, 0.0f));
-    *(&Position) = Vec4Add(
-        Vec4Add(Vec4Add(*(&CamTargetPos), Vec4Scale(dir, fCos(*ang) * radius)),
-                Vec4Scale(side, fSin(*ang) * radius)),
-        Vec4Scale(t4vect_ZAxis, -0.5597707f));
+    CamTargetPos = Target->getPosition() + 0.0f * t4vect_ZAxis;
+    Position = CamTargetPos + fCos(*ang) * radius * dir + fSin(*ang) * radius * side + -0.5597707f * t4vect_ZAxis;
 }
 #endif
 
@@ -851,24 +760,19 @@ void cRelativeChaseAlgorithm::update()
     t4Vector side = Vec3Cross(t4vect_ZAxis, dir);
     cmNormalize_001607E0(dir);
     cmNormalize_001607E0(side);
-    *(&CamTargetPos) = Vec4Add(Target->getPosition(), Vec4Scale(t4vect_ZAxis, 0.0f));
+    CamTargetPos = Target->getPosition() + 0.0f * t4vect_ZAxis;
     if (Initialized) {
-        *(&CamTargetPos) = Vec4Add(Vec4Scale(*(&LastCamTargetPos), 0.64f),
-                                                    Vec4Scale(*(&CamTargetPos), 0.36f));
+        CamTargetPos = 0.64f * LastCamTargetPos + 0.36f * CamTargetPos;
     }
-    *(&LastCamTargetPos) = *(&CamTargetPos);
+    LastCamTargetPos = CamTargetPos;
     float radius = 385.9184f;
-    *(&Position) = Vec4Add(
-        Vec4Add(Vec4Add(*(&CamTargetPos), Vec4Scale(dir, fCos(Angle) * radius)),
-                Vec4Scale(side, fSin(Angle) * radius)),
-        Vec4Scale(t4vect_ZAxis, 53.241573f));
+    Position = CamTargetPos + fCos(Angle) * radius * dir + fSin(Angle) * radius * side + 53.241573f * t4vect_ZAxis;
     if (Initialized) {
-        t4Vector look = Vec4Sub(*(&CamTargetPos), *(&Position));
-        t4Vector newLook = Vec4Add(Vec4Scale(*(&LastLook), 0.97f),
-                                         Vec4Scale(look, 0.029999971f));
-        *(&Position) = Vec4Sub(*(&CamTargetPos), newLook);
+        t4Vector look = CamTargetPos - Position;
+        t4Vector newLook = 0.97f * LastLook + 0.029999971f * look;
+        Position = CamTargetPos - newLook;
     }
-    *(&LastLook) = Vec4Sub(*(&CamTargetPos), *(&Position));
+    LastLook = CamTargetPos - Position;
     Initialized = 1;
 }
 #endif
@@ -1045,117 +949,6 @@ INCLUDE_ASM("camera/cameraalgorithms", cSplineCamAlgorithm_update);
 // sVEntry<void> is a raw slot). Virtual calls in this unit go through these by hand.
 
 
-// The same vector with a constructor taking w by const reference (its callers compile differently from sVec4).
-struct sVec4R : t4Vector
-{
-    sVec4R() {}
-    sVec4R(float ax, float ay, float az, const float& aw) { x = ax; y = ay; z = az; w = aw; }
-    sVec4R(const t4Vector& v) : t4Vector(v) {}
-} __attribute__((aligned(16)));
-
-
-
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline sVec4R Sub_13F0(const sVec4R& a, const sVec4R& b)
-{
-#if EE_INLINE_ASM
-    sVec4R r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec4R r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector at pointer times scalar).
-static inline sVec4R ScaleP_13F0(float s, const t4Vector* v)
-{
-#if EE_INLINE_ASM
-    sVec4R r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "o"(*v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sVec4R r;
-    r.x = v->x * s;
-    r.y = v->y * s;
-    r.z = v->z * s;
-    r.w = v->w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline sVec4R Scale_13F0(float s, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    sVec4R r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    sVec4R r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector add).
-static inline sVec4R Add_13F0(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    sVec4R r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    sVec4R r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
-    r.w = a.w + b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
  * Moves the spline camera one frame along its path at constant speed and aims it ahead of the rider.
  *
@@ -1172,20 +965,19 @@ void cSplineCamAlgorithm::update()
     float nextTime = MinOf(LastEvaluatedTime + (1.0f / 60.0f), TotalTime);
     float speed = Speed * (1.0f / 60.0f);
     {
-        sVec4R prev = Position;
-        sVec4R cur(sx->evaluate(nextTime), sy->evaluate(nextTime), sz->evaluate(nextTime), 1.0f);
-        sVec4R step = Sub_13F0(cur, prev);
+        t4Vector prev = Position;
+        t4Vector cur(sx->evaluate(nextTime), sy->evaluate(nextTime), sz->evaluate(nextTime), 1.0f);
+        t4Vector step = cur - prev;
         float len = Vec4Length(step);
         if (0.0f < len) {
             float lastTime = LastEvaluatedTime;
             float nt = MinOf(lastTime + (nextTime - lastTime) / (len / speed), TotalTime);
             LastEvaluatedTime = nt;
-            Position = sVec4R(sx->evaluate(nt), sy->evaluate(nt), sz->evaluate(nt), 1.0f);
+            Position = t4Vector(sx->evaluate(nt), sy->evaluate(nt), sz->evaluate(nt), 1.0f);
         }
     }
     CamTargetPos =
-        Add_13F0(Add_13F0(Target->getPosition(), ScaleP_13F0(HeightOffset, &t4vect_ZAxis)),
-                 Scale_13F0(LeadDistance, Target->getFront()));
+        Target->getPosition() + HeightOffset * t4vect_ZAxis + LeadDistance * Target->getFront();
 }
 #endif
 
@@ -1289,8 +1081,8 @@ void cIdleChaseAlgorithm::update()
     setupChaseData(info, 0.27136135f, 0.9f, 0.29420722f, 0.851393f, 0.85f, 0.97f, 0.1f, 0.6f);
     t4Vector* camTargetPos = (t4Vector*)(&CamTargetPos);
     t4Vector* eyePos = (t4Vector*)(&Position);
-    *camTargetPos = Vec4Add(Target->getPosition(), Vec4ScaleOffsettable(&t4vect_ZAxis, 13.495581f));
-    t4Vector eyeToTarget = Vec4Sub(*camTargetPos, *eyePos);
+    *camTargetPos = Target->getPosition() + t4vect_ZAxis * 13.495581f;
+    t4Vector eyeToTarget = *camTargetPos - *eyePos;
     float len = Vec4Length(eyeToTarget);
     if (0.0f < len) {
         View = MinOf(531.66046f / len, 1.0f) * 0.7853982f;
@@ -1311,30 +1103,6 @@ INCLUDE_ASM("camera/cameraalgorithms", cIdleChaseAlgorithm_snap);
 
 
 
-// PORT: PS2-only VU0 inline asm (vector plus vector at pointer).
-static inline t4Vector cmAddP_1848(const t4Vector& a, const t4Vector* b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "o"(*b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x + b->x;
-    r.y = a.y + b->y;
-    r.z = a.z + b->z;
-    r.w = a.w + b->w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
 /**
  * Snaps the idle chase camera when @p id is the followed rider's subject id.
  *
@@ -1348,8 +1116,7 @@ void cIdleChaseAlgorithm::snap(int id)
 {
     if (id == Target->Rider->getAIIndex())
     {
-        Position = cmAddP_1848(Vec4Add(Target->getPosition(), Vec4ScaleOffsettable(&t4vect_ZAxis,
-                100.05f)), &t4vect_XAxis);
+        Position = Target->getPosition() + t4vect_ZAxis * 100.05f + t4vect_XAxis;
         cLookAtChaseAlgorithm::snap(id);
         setupInitialCamDir(559.744f, 300.0f);
         update();

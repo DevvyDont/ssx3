@@ -57,7 +57,7 @@ static inline float Clamp_3E80(float v, float lo, float hi)
  */
 void cRider::setupLean(float desLean)
 {
-    float speedScale = Vec4Length(*(&mVelocity)) / 694.5388f;
+    float speedScale = Vec4Length(mVelocity) / 694.5388f;
     if (speedScale < 1.0f)
         desLean = desLean * speedScale;
     float rawRate = AbsF(desLean - mSlewed[0].cur) * 12.002403f;
@@ -151,7 +151,7 @@ void cRider::setupCrouchBrake(float desCrouch, float desBrake)
     if (0.0f < desBrake) {
         if (0.0f < mSlewed[4].cur) {
             desBrake = 0.0f;
-        } else if (Vec4Dot(*(&mVelocity), *(&mGroundForward)) < 0.0f) {
+        } else if (Vec4Dot(mVelocity, mGroundForward) < 0.0f) {
             desBrake = 0.0f;
         }
     }
@@ -644,60 +644,14 @@ void cRider::applyJumpPop(float speedFactor)
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_isChangeFakieGround);
 #ifdef SKIP_ASM
-// From peak3project's fork (github.com/peak3project/ssx3).
-struct Q_4CC0 {
-    float x, y, z, w;
-    Q_4CC0() {}
-    Q_4CC0(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-} __attribute__((aligned(16)));
-
-struct V3_4CC0 {
-    float x, y, z;
-    V3_4CC0() {}
-    V3_4CC0(float ax, float ay, float az) { x = ax; y = ay; z = az; }
-} __attribute__((aligned(16)));
-
-static inline V3_4CC0 Vec3Of_4CC0(t4Vector v)
+static inline t3Vector Vec3Of_4CC0(t4Vector v)
 {
-    return V3_4CC0(v.x, v.y, v.z);
+    return t3Vector(v.x, v.y, v.z);
 }
 
-static inline Q_4CC0 Make_4CC0(const V3_4CC0& t)
+static inline t4Vector Make_4CC0(const t3Vector& t)
 {
-    return Q_4CC0(t.x, t.y, t.z, 0.0f);
-}
-
-
-// PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
-static inline t4Vector QuatMul_4CC0(const Q_4CC0& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2       $vf4, %1\n"
-        "lqc2       $vf5, %2\n"
-        "vmul.xyzw  $vf7, $vf4, $vf5\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vmulaw.xyz ACC, $vf4, $vf5w\n"
-        "vmaddaw.xyz ACC, $vf5, $vf4w\n"
-        "vsubax.w   ACC, $vf7, $vf7x\n"
-        "vmsubay.w  ACC, $vf0, $vf7y\n"
-        "vmsubz.w   $vf8, $vf0, $vf7z\n"
-        "vmaddw.xyz $vf8, $vf6, $vf0w\n"
-        "sqc2       $vf8, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
-    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
-    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
-    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
-    return r;
-#endif /* EE_INLINE_ASM */
+    return t4Vector(t.x, t.y, t.z, 0.0f);
 }
 
 
@@ -722,7 +676,7 @@ extern "C" bool cRider_isChangeFakieGround(char* vrider)
     if (-k < fwdSpeed) {
         return false;
     }
-    rider->mRotation = QuatMul_4CC0(Make_4CC0(Vec3Of_4CC0(rider->mMatrix.row[2])), rider->mRotation);
+    rider->mRotation = QuatMul(Make_4CC0(Vec3Of_4CC0(rider->mMatrix.row[2])), rider->mRotation);
     rider->updateOrientationImplicit();
     rider->doChangeFakie();
     return true;
@@ -736,180 +690,6 @@ extern "C" void cRider_updateOrientationImplicit(cRider* self);
 extern "C" void cRider_doChangeFakie(cRider* s);
 extern "C" void cAirPredictor_startLaunchIntoAir(cAirPredictor* ap, t4Vector* pos, t4Vector* vel, float t);
 extern float D_004A0EA8[];
-extern t4Vector t4vect_Origin_4DB8 __asm__("t4vect_Origin");
-
-// PORT: PS2-only VU0 inline asm (4-component dot product).
-static inline float Dot_4DB8(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    float r;
-    int t;
-    __asm__(
-        "lqc2      $vf3, %2\n"
-        "lqc2      $vf5, %3\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf5\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "qmfc2.ni  %1, $vf4\n"
-        "mtc1      %1, %0\n"
-        : "=f"(r), "=&r"(t)
-        : "m"(a), "m"(b));
-    return r;
-#else
-    float r;
-    r = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4Vector Scale_4DB8(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a - b).
-static inline t4Vector Sub_4DB8(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "m"(b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (a - b, b an offsettable memory operand).
-static inline t4Vector SubO_4DB8(const t4Vector& a, const t4Vector& b)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "lqc2      $vf4, %2\n"
-        "vsub.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(a), "o"(b)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    r.w = a.w - b.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (normalize via rsqrt).
-static inline t4Vector Normalize_4DB8(const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf3, %1\n"
-        "vaddw.x   $vf6, $vf0, $vf0w\n"
-        "vmul.xyzw $vf4, $vf3, $vf3\n"
-        "vadday.x  ACC, $vf4, $vf4y\n"
-        "vmaddaz.x ACC, $vf6, $vf4z\n"
-        "vmaddw.x  $vf4, $vf6, $vf4w\n"
-        "vrsqrt    Q, $vf0w, $vf4x\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf5, $vf3, Q\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r)
-        : "m"(v)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (v rotated by quaternion q).
-static inline t4Vector Rot_4DB8(const t4Vector& q, const t4Vector& v)
-{
-#if EE_INLINE_ASM
-    t4Vector r;
-    __asm__(
-        "lqc2      $vf4, %1\n"
-        "lqc2      $vf5, %2\n"
-        "vsub.w    $vf8, $vf8, $vf8\n"
-        "vopmula.xyz ACC, $vf4, $vf5\n"
-        "vopmsub.xyz $vf6, $vf5, $vf4\n"
-        "vopmula.xyz ACC, $vf4, $vf6\n"
-        "vopmsub.xyz $vf7, $vf6, $vf4\n"
-        "vmulaw.xyz ACC, $vf5, $vf0w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf6, $vf4w\n"
-        "vmaddaw.xyz ACC, $vf7, $vf0w\n"
-        "vmaddw.xyz $vf8, $vf7, $vf0w\n"
-        "sqc2      $vf8, %0\n"
-        : "=m"(r)
-        : "m"(q), "m"(v)
-        : "memory");
-    return r;
-#else
-    t4Vector r;
-    float diff = q.y * v.z - v.y * q.z;
-    float prod = diff * q.w;
-    float diff1 = q.x * v.y - v.x * q.y;
-    float diff2 = q.z * v.x - v.z * q.x;
-    float diff3 = q.y * diff1 - diff2 * q.z;
-    float prod1 = diff2 * q.w;
-    float diff4 = q.z * diff - diff1 * q.x;
-    float prod2 = diff1 * q.w;
-    float diff5 = q.x * diff2 - diff * q.y;
-    r.x = v.x + prod + prod + diff3 + diff3;
-    r.y = v.y + prod1 + prod1 + diff4 + diff4;
-    r.z = v.z + prod2 + prod2 + diff5 + diff5;
-    r.w = 0.0f;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
 
 // PORT: PS2-only VU0 inline asm (vector add-assign).
 static inline void AddEq_4DB8(t4Vector& dst, const t4Vector& b)
@@ -933,11 +713,6 @@ static inline void AddEq_4DB8(t4Vector& dst, const t4Vector& b)
     dst.w += b.w;
 #endif /* EE_INLINE_ASM */
 }
-
-// A vector built in place from four floats (the original used a vector type with a ctor).
-struct sV4_4DB8 : t4Vector {
-    sV4_4DB8(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
 
 /**
  * Switches the rider's stance on landing when it comes down backward.
@@ -981,32 +756,31 @@ extern "C" int cRider_isChangeFakieAir(cRider* rider)
         dir = *(t4Vector*)(ap + 0x20);
         vel = *(t4Vector*)(ap + 0x10);
     }
-    if (Dot_4DB8(up, dir) < 0.0f) {
+    if (Vec4Dot(up, dir) < 0.0f) {
         return 0;
     }
     t4Vector front = rider->RiderRoot.row[1];
-    float frontDot = Dot_4DB8(front, rider->mVelocity);
+    float frontDot = Vec4Dot(front, rider->mVelocity);
     if (frontDot > 277.77777099609375f) {
         return 0;
     }
-    frontDot = Dot_4DB8(front, dir);
+    frontDot = Vec4Dot(front, dir);
     if (frontDot > 0.8999999761581421f) {
         return 0;
     }
-    t4Vector side = Normalize_4DB8(Sub_4DB8(front, Scale_4DB8(dir, frontDot)));
-    vel = Normalize_4DB8(Sub_4DB8(vel, Scale_4DB8(dir, Dot_4DB8(vel, dir))));
-    if (Dot_4DB8(side, vel) > D_004A0EA8[0]) {
+    t4Vector side = Vec4Normalize(front - dir * frontDot);
+    vel = Vec4Normalize(vel - dir * Vec4Dot(vel, dir));
+    if (Vec4Dot(side, vel) > D_004A0EA8[0]) {
         return 0;
     }
     cAnimModel* animModel = rider->mAnimModel;
     float* hipBone = (float*)((rider->mBoneHips << 4) + (int)animModel->localPos);
     {
-        const t4Vector& origin = t4vect_Origin_4DB8;
-        t4Vector off = SubO_4DB8(sV4_4DB8(hipBone[0] * animModel->ScaleVect.x, hipBone[1] * animModel->ScaleVect.y,
-                                         hipBone[2] * animModel->ScaleVect.z, hipBone[3] * animModel->ScaleVect.w),
-                                origin);
+        const t4Vector& origin = t4vect_Origin;
+        t4Vector off = t4Vector(hipBone[0] * animModel->ScaleVect.x, hipBone[1] * animModel->ScaleVect.y,
+                hipBone[2] * animModel->ScaleVect.z, hipBone[3] * animModel->ScaleVect.w) - origin;
         off.z = 0.0f;
-        AddEq_4DB8(rider->mPosition, Rot_4DB8(rider->mRotation, Scale_4DB8(off, 2.0f)));
+        AddEq_4DB8(rider->mPosition, QuatRotate(rider->mRotation, off * 2.0f));
     }
     cRider_updateOrientationImplicit(rider);
     cRider_doChangeFakie(rider);
@@ -1018,26 +792,11 @@ extern "C" int cRider_isChangeFakieAir(cRider* rider)
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_doChangeFakie);
 #ifdef SKIP_ASM
-struct Q_5168 {
-    float x, y, z, w;
-    Q_5168() {}
-    Q_5168(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-} __attribute__((aligned(16)));
-
-extern Q_5168 t4vect_Origin_view __asm__("t4vect_Origin");
-extern Q_5168 t4vect_ZAxis_view __asm__("t4vect_ZAxis");
-
-static inline Q_5168 AxisAngle_5168(const Q_5168& axis, float angle)
-{
-    float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    return Q_5168(s * axis.x, s * axis.y, s * axis.z, c);
-}
 
 static inline void SetHeading_5168(cRiderAnim* a, float angle)
 {
-    *(Q_5168*)&a->OrientationOffset.P = t4vect_Origin_view;
-    *(Q_5168*)&a->OrientationOffset.Q = AxisAngle_5168(t4vect_ZAxis_view, -angle);
+    a->OrientationOffset.P = t4vect_Origin;
+    a->OrientationOffset.Q = AxisAngle(t4vect_ZAxis, -angle);
 }
 
 /**
@@ -1060,8 +819,8 @@ void cRider::doChangeFakie()
         SetHeading_5168(mRiderAnim, 0.0f);
     }
     mRiderAnim->IsFlipped = IsRidingFakie;
-    mGroundForward = Vec4Scale(mGroundForward, -1.0f);
-    mGroundSide = Vec4Scale(mGroundSide, -1.0f);
+    mGroundForward = mGroundForward * -1.0f;
+    mGroundSide = mGroundSide * -1.0f;
     mSlewed[0].cur = -mSlewed[0].cur;
     mSlewed[0].target = -mSlewed[0].target;
     mSlewed[3].cur = -mSlewed[3].cur;
@@ -1094,12 +853,13 @@ struct Q_5358 {
 // of a caller-made copy, which is what the definition reads; on the host it travels on the stack, so the host passes
 // the copy's address itself.
 #ifdef HOST
-static inline void cRider_rotateOrientation_5358(void* self, Q_5168 dir, float angle)
+static inline void cRider_rotateOrientation_5358(void* self, t4Vector dir, float angle)
 {
-    ((cRider*)self)->rotateOrientation(*(t4Vector*)&dir, angle);
+    ((cRider*)self)->rotateOrientation(dir, angle);
 }
 #else
-extern "C" void cRider_rotateOrientation_5358(void* self, Q_5168 dir, float angle) __asm__("cRider_rotateOrientation");
+extern "C" void cRider_rotateOrientation_5358(void* self, t4Vector dir,
+        float angle) __asm__("cRider_rotateOrientation");
 #endif /* HOST */
 // PORT: the unit defines cRider_verifyRailslideModeDEBUG with no parameters; this caller passes the rider.
 extern "C" void cRider_verifyRailslideModeDEBUG_5358(void* self) __asm__("cRider_verifyRailslideModeDEBUG");
@@ -1166,11 +926,11 @@ void cRider::doRailslideModeOrientation()
             doChangeFakie();
         }
         if (RailslideMode == kRSM_BS) {
-            cRider_rotateOrientation_5358(this, *(Q_5168*)&mMatrix.row[2], 1.5707964f);
+            cRider_rotateOrientation_5358(this, mMatrix.row[2], 1.5707964f);
             mRiderAnim->changeHeadingOffset(1.5707964f);
             SetHeading_5168(mRiderAnim, 1.5707964f);
         } else {
-            cRider_rotateOrientation_5358(this, *(Q_5168*)&mMatrix.row[2], -1.5707964f);
+            cRider_rotateOrientation_5358(this, mMatrix.row[2], -1.5707964f);
             mRiderAnim->changeHeadingOffset(-1.5707964f);
             SetHeading_5168(mRiderAnim, -1.5707964f);
         }
@@ -1182,12 +942,6 @@ void cRider::doRailslideModeOrientation()
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_undoRailslideModeOrientation);
 #ifdef SKIP_ASM
-struct Q_5640 {
-    float x, y, z, w;
-    Q_5640() {}
-    Q_5640(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-} __attribute__((aligned(16)));
-
 // cRider::rotateOrientation reads its axis through a t4Vector*. The PS2 passes a 16-byte vector by value as the address
 // of a caller-made copy, which is what the definition reads; on the host it travels on the stack, so the host passes
 // the copy's address itself.
@@ -1202,20 +956,11 @@ extern "C" void cRider_rotateOrientation(void* self, t4Vector dir, float angle);
 #endif /* HOST */
 // PORT: the unit defines cRider_verifyRailslideModeDEBUG with no parameters; this caller passes the rider.
 extern "C" void cRider_verifyRailslideModeDEBUG_p(void* self) __asm__("cRider_verifyRailslideModeDEBUG");
-extern Q_5640 t4vect_Origin_5640 __asm__("t4vect_Origin");
-extern Q_5640 t4vect_ZAxis_5640 __asm__("t4vect_ZAxis");
-
-static inline Q_5640 AxisAngle_5640(const Q_5640& axis, float angle)
-{
-    float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    return Q_5640(s * axis.x, s * axis.y, s * axis.z, c);
-}
 
 static inline void SetHeading_5640(cRiderAnim* a, float angle)
 {
-    *(Q_5640*)&a->OrientationOffset.P = t4vect_Origin_5640;
-    *(Q_5640*)&a->OrientationOffset.Q = AxisAngle_5640(t4vect_ZAxis_5640, -angle);
+    a->OrientationOffset.P = t4vect_Origin;
+    a->OrientationOffset.Q = AxisAngle(t4vect_ZAxis, -angle);
 }
 
 /**
@@ -1261,27 +1006,6 @@ void cRider::undoRailslideModeOrientation()
 //100%
 INCLUDE_ASM("ai/ridercontrol", cRider_snapAxisIncrement);
 #ifdef SKIP_ASM
-static inline float Atan2_58B8(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f)
-            return y;
-        if (y >= 0.0f)
-            return 1.5707964f;
-        return -1.5707964f;
-    }
-    float a = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f)
-            a += 3.1415927f;
-        else
-            a -= 3.1415927f;
-    }
-    return a;
-}
-
 static inline float Clamp_58B8(float v, float lo, float hi)
 {
     return v >= lo ? MinOf(v, hi) : lo;
@@ -1310,11 +1034,11 @@ void cRider::snapAxisIncrement(float& y, float& x, float step, float eps)
     py = y;
     len = SqrtF(px * px + py * py);
     if (len == 0.0f) return;
-    ang = Atan2_58B8(py, px);
+    ang = ATan2F(py, px);
     steps = ang / step;
     if (ang < 0.0f) rounded = steps + -0.5f;
     else rounded = steps + 0.5f;
-    fSinCos(&sc[0], &sc[1], (float)(int)rounded * step);
+    sinCos(&sc[0], &sc[1], (float)(int)rounded * step);
     x = Clamp_58B8(sc[1] * len, -1.0f, 1.0f);
     y = Clamp_58B8(sc[0] * len, -1.0f, 1.0f);
     if (__builtin_fabsf(x) < 0.001f) x = 0.0f;

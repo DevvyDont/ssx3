@@ -13,13 +13,6 @@
 //100%
 INCLUDE_ASM("render/2drender", transformPoint2D);
 #ifdef SKIP_ASM
-// PORT: PS2-only vector layout (16-byte aligned quads, copied with lq/sq).
-// A t4Vector with EA's constructors (ours has none); the quad helpers below build the corners with it.
-struct t4VectorXYZW : t4Vector {
-    t4VectorXYZW() {}
-    t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
 /**
  * Transforms a 2D point by a 3x3 matrix and returns it as a 4-vector with z = 0 and w = 1.
  *
@@ -30,9 +23,9 @@ struct t4VectorXYZW : t4Vector {
  * @param mat  the 3x3 matrix (nine floats)
  * @return {x', y', 0, 1}, through the hidden result pointer
  */
-extern "C" t4VectorXYZW transformPoint2D(float* point, float* mat)
+extern "C" t4Vector transformPoint2D(float* point, float* mat)
 {
-    t4VectorXYZW result;
+    t4Vector result;
     float x = point[0];
     float y = point[1];
     result.z = 0.0f;
@@ -58,10 +51,10 @@ INCLUDE_ASM("render/2drender", c2DRender_drawRect);
  */
 void c2DRender::drawRect(tBxVertex* verts, float* rect)
 {
-    verts[0].p = t4VectorXYZW(rect[0], rect[1], 0.0f, 1.0f);
-    verts[1].p = t4VectorXYZW(rect[0] + rect[2], rect[1], 0.0f, 1.0f);
-    verts[2].p = t4VectorXYZW(rect[0], rect[1] + rect[3], 0.0f, 1.0f);
-    verts[3].p = t4VectorXYZW(rect[0] + rect[2], rect[1] + rect[3], 0.0f, 1.0f);
+    verts[0].p = t4Vector(rect[0], rect[1], 0.0f, 1.0f);
+    verts[1].p = t4Vector(rect[0] + rect[2], rect[1], 0.0f, 1.0f);
+    verts[2].p = t4Vector(rect[0], rect[1] + rect[3], 0.0f, 1.0f);
+    verts[3].p = t4Vector(rect[0] + rect[2], rect[1] + rect[3], 0.0f, 1.0f);
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
     ps2GraphicsMan->RenderTriStrip(4, verts, 0);
 }
@@ -84,10 +77,10 @@ INCLUDE_ASM("render/2drender", c2DRender_drawRotRect);
  */
 void c2DRender::drawRotRect(tBxVertex* verts, float* rect)
 {
-    verts[1].p = t4VectorXYZW(rect[0], rect[1], 0.0f, 1.0f);
-    verts[3].p = t4VectorXYZW(rect[0] + rect[2], rect[1], 0.0f, 1.0f);
-    verts[0].p = t4VectorXYZW(rect[0], rect[1] + rect[3], 0.0f, 1.0f);
-    verts[2].p = t4VectorXYZW(rect[0] + rect[2], rect[1] + rect[3], 0.0f, 1.0f);
+    verts[1].p = t4Vector(rect[0], rect[1], 0.0f, 1.0f);
+    verts[3].p = t4Vector(rect[0] + rect[2], rect[1], 0.0f, 1.0f);
+    verts[0].p = t4Vector(rect[0], rect[1] + rect[3], 0.0f, 1.0f);
+    verts[2].p = t4Vector(rect[0] + rect[2], rect[1] + rect[3], 0.0f, 1.0f);
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
     ps2GraphicsMan->RenderTriStrip(4, verts, 0);
 }
@@ -97,7 +90,7 @@ INCLUDE_ASM("render/2drender", c2DRender_drawRect1);
 #ifdef SKIP_ASM
 // PORT: PS2-only vector layout (16-byte aligned quads, copied with lq/sq).
 
-extern "C" t4VectorXYZW transformPoint2D(float* p, float* m);
+extern "C" t4Vector transformPoint2D(float* p, float* m);
 
 /**
  * Fills the four vertex positions of a quad from @p rect, transforms them by @p mat, and draws it.
@@ -116,10 +109,10 @@ void c2DRender::drawRect1(tBxVertex* verts, float* rect, float* mat)
     t4Vector* corner1 = &verts[1].p;
     t4Vector* corner2 = &verts[2].p;
     t4Vector* corner3 = &verts[3].p;
-    *corner0 = t4VectorXYZW(rect[0], rect[1], 0.0f, 1.0f);
-    *corner1 = t4VectorXYZW(rect[0] + rect[2], rect[1], 0.0f, 1.0f);
-    *corner2 = t4VectorXYZW(rect[0], rect[1] + rect[3], 0.0f, 1.0f);
-    *corner3 = t4VectorXYZW(rect[0] + rect[2], rect[1] + rect[3], 0.0f, 1.0f);
+    *corner0 = t4Vector(rect[0], rect[1], 0.0f, 1.0f);
+    *corner1 = t4Vector(rect[0] + rect[2], rect[1], 0.0f, 1.0f);
+    *corner2 = t4Vector(rect[0], rect[1] + rect[3], 0.0f, 1.0f);
+    *corner3 = t4Vector(rect[0] + rect[2], rect[1] + rect[3], 0.0f, 1.0f);
     *corner0 = transformPoint2D(&corner0->x, mat);
     *corner1 = transformPoint2D(&corner1->x, mat);
     *corner2 = transformPoint2D(&corner2->x, mat);
@@ -152,10 +145,10 @@ void c2DRender::drawRotRect1(tBxVertex* verts, float* rect, float* mat)
     t4Vector* corner1 = &verts[1].p;
     t4Vector* corner2 = &verts[2].p;
     t4Vector* corner3 = &verts[3].p;
-    *corner1 = t4VectorXYZW(rect[0], rect[1], 0.0f, 1.0f);
-    *corner3 = t4VectorXYZW(rect[0] + rect[2], rect[1], 0.0f, 1.0f);
-    *corner0 = t4VectorXYZW(rect[0], rect[1] + rect[3], 0.0f, 1.0f);
-    *corner2 = t4VectorXYZW(rect[0] + rect[2], rect[1] + rect[3], 0.0f, 1.0f);
+    *corner1 = t4Vector(rect[0], rect[1], 0.0f, 1.0f);
+    *corner3 = t4Vector(rect[0] + rect[2], rect[1], 0.0f, 1.0f);
+    *corner0 = t4Vector(rect[0], rect[1] + rect[3], 0.0f, 1.0f);
+    *corner2 = t4Vector(rect[0] + rect[2], rect[1] + rect[3], 0.0f, 1.0f);
     *corner0 = transformPoint2D(&corner0->x, mat);
     *corner1 = transformPoint2D(&corner1->x, mat);
     *corner2 = transformPoint2D(&corner2->x, mat);
@@ -183,16 +176,16 @@ INCLUDE_ASM("render/2drender", c2DRender_drawRect2);
  */
 void c2DRender::drawRect2(tBxVertex* vtx, float* rect, float* uv)
 {
-    vtx[0].p = t4VectorXYZW(rect[0], rect[1], 0.0f, 1.0f);
+    vtx[0].p = t4Vector(rect[0], rect[1], 0.0f, 1.0f);
     vtx[0].u = uv[0];
     vtx[0].v = uv[1];
-    vtx[1].p = t4VectorXYZW(rect[0] + rect[2], rect[1], 0.0f, 1.0f);
+    vtx[1].p = t4Vector(rect[0] + rect[2], rect[1], 0.0f, 1.0f);
     vtx[1].u = uv[0] + uv[2];
     vtx[1].v = uv[1];
-    vtx[2].p = t4VectorXYZW(rect[0], rect[1] + rect[3], 0.0f, 1.0f);
+    vtx[2].p = t4Vector(rect[0], rect[1] + rect[3], 0.0f, 1.0f);
     vtx[2].u = uv[0];
     vtx[2].v = uv[1] + uv[3];
-    vtx[3].p = t4VectorXYZW(rect[0] + rect[2], rect[1] + rect[3], 0.0f, 1.0f);
+    vtx[3].p = t4Vector(rect[0] + rect[2], rect[1] + rect[3], 0.0f, 1.0f);
     vtx[3].u = uv[0] + uv[2];
     vtx[3].v = uv[1] + uv[3];
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
@@ -218,16 +211,16 @@ INCLUDE_ASM("render/2drender", c2DRender_drawRotRect2);
  */
 void c2DRender::drawRotRect2(tBxVertex* vtx, float* rect, float* uv)
 {
-    vtx[0].p = t4VectorXYZW(rect[0], rect[1], 0.0f, 1.0f);
+    vtx[0].p = t4Vector(rect[0], rect[1], 0.0f, 1.0f);
     vtx[0].u = uv[0] + uv[2];
     vtx[0].v = uv[1];
-    vtx[1].p = t4VectorXYZW(rect[0] + rect[2], rect[1], 0.0f, 1.0f);
+    vtx[1].p = t4Vector(rect[0] + rect[2], rect[1], 0.0f, 1.0f);
     vtx[1].u = uv[0] + uv[2];
     vtx[1].v = uv[1] + uv[3];
-    vtx[2].p = t4VectorXYZW(rect[0], rect[1] + rect[3], 0.0f, 1.0f);
+    vtx[2].p = t4Vector(rect[0], rect[1] + rect[3], 0.0f, 1.0f);
     vtx[2].u = uv[0];
     vtx[2].v = uv[1];
-    vtx[3].p = t4VectorXYZW(rect[0] + rect[2], rect[1] + rect[3], 0.0f, 1.0f);
+    vtx[3].p = t4Vector(rect[0] + rect[2], rect[1] + rect[3], 0.0f, 1.0f);
     vtx[3].u = uv[0];
     vtx[3].v = uv[1] + uv[3];
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
@@ -256,16 +249,16 @@ void c2DRender::drawRect3(tBxVertex* vtx, float* rect, float* uv, float* mat)
     t4Vector* corner1 = &vtx[1].p;
     t4Vector* corner2 = &vtx[2].p;
     t4Vector* corner3 = &vtx[3].p;
-    *corner0 = t4VectorXYZW(rect[0], rect[1], 0.0f, 1.0f);
+    *corner0 = t4Vector(rect[0], rect[1], 0.0f, 1.0f);
     vtx[0].u = uv[0];
     vtx[0].v = uv[1];
-    *corner1 = t4VectorXYZW(rect[0] + rect[2], rect[1], 0.0f, 1.0f);
+    *corner1 = t4Vector(rect[0] + rect[2], rect[1], 0.0f, 1.0f);
     vtx[1].u = uv[0] + uv[2];
     vtx[1].v = uv[1];
-    *corner2 = t4VectorXYZW(rect[0], rect[1] + rect[3], 0.0f, 1.0f);
+    *corner2 = t4Vector(rect[0], rect[1] + rect[3], 0.0f, 1.0f);
     vtx[2].u = uv[0];
     vtx[2].v = uv[1] + uv[3];
-    *corner3 = t4VectorXYZW(rect[0] + rect[2], rect[1] + rect[3], 0.0f, 1.0f);
+    *corner3 = t4Vector(rect[0] + rect[2], rect[1] + rect[3], 0.0f, 1.0f);
     vtx[3].u = uv[0] + uv[2];
     vtx[3].v = uv[1] + uv[3];
     *corner0 = transformPoint2D(&corner0->x, mat);
@@ -298,16 +291,16 @@ void c2DRender::drawRotRect3(tBxVertex* vtx, float* rect, float* uv, float* mat)
     t4Vector* corner1 = &vtx[1].p;
     t4Vector* corner2 = &vtx[2].p;
     t4Vector* corner3 = &vtx[3].p;
-    *corner0 = t4VectorXYZW(rect[0], rect[1], 0.0f, 1.0f);
+    *corner0 = t4Vector(rect[0], rect[1], 0.0f, 1.0f);
     vtx[0].u = uv[0] + uv[2];
     vtx[0].v = uv[1];
-    *corner1 = t4VectorXYZW(rect[0] + rect[2], rect[1], 0.0f, 1.0f);
+    *corner1 = t4Vector(rect[0] + rect[2], rect[1], 0.0f, 1.0f);
     vtx[1].u = uv[0] + uv[2];
     vtx[1].v = uv[1] + uv[3];
-    *corner2 = t4VectorXYZW(rect[0], rect[1] + rect[3], 0.0f, 1.0f);
+    *corner2 = t4Vector(rect[0], rect[1] + rect[3], 0.0f, 1.0f);
     vtx[2].u = uv[0];
     vtx[2].v = uv[1];
-    *corner3 = t4VectorXYZW(rect[0] + rect[2], rect[1] + rect[3], 0.0f, 1.0f);
+    *corner3 = t4Vector(rect[0] + rect[2], rect[1] + rect[3], 0.0f, 1.0f);
     vtx[3].u = uv[0];
     vtx[3].v = uv[1] + uv[3];
     *corner0 = transformPoint2D(&corner0->x, mat);
@@ -322,19 +315,13 @@ void c2DRender::drawRotRect3(tBxVertex* vtx, float* rect, float* uv, float* mat)
 //100%
 INCLUDE_ASM("render/2drender", c2DRender_drawRect4);
 #ifdef SKIP_ASM
-struct sLmQuadVec4 {
-    float x, y, z, w;
-    sLmQuadVec4() {}
-    sLmQuadVec4(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
-
 struct sLmQuadVtx {
     float s;                // 0x0
     float t;                // 0x4
     float q;                // 0x8
     int pad_0xC;
     int c[4];               // 0x10
-    sLmQuadVec4 pos;        // 0x20
+    t4Vector pos;        // 0x20
 };
 
 /**
@@ -359,7 +346,7 @@ void c2DRender::drawRect4(float* topLeft, float* bottomRight, float* col, float 
     verts[0].c[1] = (int)(col[2] * 255.0f);
     verts[0].c[2] = (int)(col[3] * 255.0f);
     verts[0].c[3] = (int)(col[0] * 128.0f);
-    verts[0].pos = sLmQuadVec4(topLeft[0], topLeft[1], z, one);
+    verts[0].pos = t4Vector(topLeft[0], topLeft[1], z, one);
     verts[3] = verts[0];
     verts[2] = verts[0];
     verts[1] = verts[0];

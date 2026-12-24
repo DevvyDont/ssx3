@@ -38,13 +38,6 @@
 
 #ifdef SKIP_ASM
 struct cRider;
-// t4Vector with an element-wise constructor.
-struct t4VectorInit : t4Vector
-{
-    t4VectorInit() {}
-    t4VectorInit(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
-};
-
 void cRider_verifyRailslideModeDEBUG_view(void* rider) __asm__("cRider_verifyRailslideModeDEBUG");
 #endif
 
@@ -176,13 +169,6 @@ void cBoardPressControl::loseFocus()
 //100%
 INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_changeFakieBoardPress);
 #ifdef SKIP_ASM
-static inline t4VectorInit AxisAngle_12FEC8(const t4Vector& axis, float angle)
-{
-    float s, c;
-    fSinCos(&s, &c, angle * 0.5f);
-    return t4VectorInit(s * axis.x, s * axis.y, s * axis.z, c);
-}
-
 /**
  * Flips the rider's stance for a board pivot: toggles switch stance and swaps the nose and tail sides.
  *
@@ -198,7 +184,7 @@ void cBoardPressControl::changeFakieBoardPress()
     if (rider->IsRidingFakie != 0) fakieAngle = 3.1415927f;
     cRiderAnim* anim = rider->mRiderAnim;
     anim->OrientationOffset.P = t4vect_Origin;
-    anim->OrientationOffset.Q = AxisAngle_12FEC8(t4vect_ZAxis, -fakieAngle);
+    anim->OrientationOffset.Q = AxisAngle(t4vect_ZAxis, -fakieAngle);
     cRider* rider2 = this;
     rider2->mRiderAnim->IsFlipped = rider2->IsRidingFakie;
     cRider* rider3 = this;
@@ -572,23 +558,6 @@ INCLUDE_ASM("ai/control/boardpresscontrol", cBoardPressControl_checkForPivot);
 extern "C" void cBoardPressControl_autoCompletePivot(cBoardPressControl*);
 
 
-static inline float aiAtan2_08D8(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f) return y;
-        if (y >= 0.0f) return 1.5707964f;
-        return -1.5707964f;
-    }
-    float r = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f) r += 3.1415927f;
-        else r -= 3.1415927f;
-    }
-    return r;
-}
-
 static inline float aiWrap_08D8(float x)
 {
     return x - FloorF(x * (1.0f / 6.2831855f) + 0.5f) * 6.2831855f;
@@ -641,7 +610,7 @@ bool cBoardPressControl::checkForPivot(const tBoardPressCmd& in)
     }
     if (rider0->IsRidingFakie != 0)
         stickY = -stickY;
-    float ang = aiAtan2_08D8(stickY, stickX);
+    float ang = ATan2F(stickY, stickX);
     float curAngle = self->mSlewed[12].cur * 3.1415927f;
     float deltaAngle = aiWrap_08D8(ang - curAngle);
     int anim = self->mRiderAnim->getCurrentAnimID(2);
@@ -717,61 +686,6 @@ struct sCurve_130DD0
 
 extern sCurve_130DD0* kBPEasyBalanceRate;
 extern sCurve_130DD0* kBPHardBalanceRate;
-
-// PORT: PS2-only VU0 inline asm (vector times scalar).
-static inline t4VectorInit Scale_130DD0(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "lqc2      $vf4, %2\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vmulx.xyzw $vf5, $vf4, $vf3x\n"
-        "sqc2      $vf5, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    r.x = v.x * s;
-    r.y = v.y * s;
-    r.z = v.z * s;
-    r.w = v.w * s;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (vector divided by scalar).
-static inline t4VectorInit Div_130DD0(const t4Vector& v, float s)
-{
-#if EE_INLINE_ASM
-    t4VectorInit r;
-    int t;
-    __asm__(
-        "mfc1      %1, %3\n"
-        "qmtc2.ni  %1, $vf3\n"
-        "vdiv      Q, $vf0w, $vf3x\n"
-        "lqc2      $vf4, %2\n"
-        "vwaitq\n"
-        "vmulq.xyzw $vf4, $vf4, Q\n"
-        "sqc2      $vf4, %0\n"
-        : "=m"(r), "=&r"(t)
-        : "m"(v), "f"(s)
-        : "memory");
-    return r;
-#else
-    t4VectorInit r;
-    float inv = 1.0f / s;
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
 
 static inline float Lerp_130DD0(float x0, float y0, float x1, float y1, float x)
 {
@@ -856,12 +770,12 @@ bool cBoardPressControl::checkForWipeout(const tBoardPressCmd& in)
     {
         tCollideInfo info;
         cRider* rider4 = this;
-        float speed = Vec4Length(*(&rider4->mVelocity));
+        float speed = Vec4Length(rider4->mVelocity);
         info.Pos = rider4->mPosition;
-        info.Reflect = Scale_130DD0(t4vect_ZAxis, -1.0f);
+        info.Reflect = t4vect_ZAxis * -1.0f;
         info.Vel = speed;
         if (speed > 0.001f)
-            info.Direct = Div_130DD0(mVelocity, speed);
+            info.Direct = mVelocity / speed;
         else
             info.Direct = t4vect_ZAxis;
         cRider* rider5 = this;

@@ -97,25 +97,6 @@ static inline float Len2_1732E8(const sVec2& v)
     return SqrtF(v.x * v.x + v.y * v.y);
 }
 
-static inline float Atan2_1732E8(float y, float x)
-{
-    if (x == 0.0f) {
-        if (y == 0.0f)
-            return y;
-        if (y >= 0.0f)
-            return 1.5707964f;
-        return -1.5707964f;
-    }
-    float a = func_0031C228(y / x);
-    if (x < 0.0f) {
-        if (y > 0.0f)
-            a += 3.1415927f;
-        else
-            a -= 3.1415927f;
-    }
-    return a;
-}
-
 /**
  * Snaps a trigger camera into place behind the rider it follows, when @p key names that rider.
  *
@@ -141,20 +122,20 @@ void cTriggerAlgorithm::snap(int key)
         cCameraTarget* frontTarget = Target;
         riderFront = frontTarget->getFront();
     }
-    Vec4AddInPlaceSplit(focusPos, Vec4ScaleOffsettable(t4vect_ZAxis, HeightOffset));
-    Vec4AddInPlaceSplit(focusPos, Vec4ScaleOffsettable(riderFront, LeadDistance));
-    Heading = wrap_1732E8(Atan2_1732E8(riderFront.y, riderFront.x));
-    float frontPitch = Atan2_1732E8(riderFront.z, Len2_1732E8(sVec2(riderFront.x, riderFront.y)));
+    focusPos += t4vect_ZAxis * HeightOffset;
+    focusPos += riderFront * LeadDistance;
+    Heading = wrap_1732E8(ATan2F(riderFront.y, riderFront.x));
+    float frontPitch = ATan2F(riderFront.z, Len2_1732E8(sVec2(riderFront.x, riderFront.y)));
     float mm = deg2rad(-PitchOffset);
     Pitch = wrap_1732E8(frontPitch * -PitchMultiplier + mm);
     float sinHeading, cosHeading, sinPitch, cosPitch;
-    fSinCos(&sinHeading, &cosHeading, Heading);
-    fSinCos(&sinPitch, &cosPitch, -Pitch);
+    fSinCos(Heading, sinHeading, cosHeading);
+    fSinCos(-Pitch, sinPitch, cosPitch);
     dir.x = cosPitch * cosHeading;
     dir.y = cosPitch * sinHeading;
     dir.z = -sinPitch;
     dir.w = 0.0f;
-    Position = Vec4Sub(focusPos, Vec4ScaleOffsettable(dir, IdealDist));
+    Position = focusPos - dir * IdealDist;
     update();
 }
 #endif
@@ -206,32 +187,13 @@ static inline t4Vector SubN_1736E0(const t4Vector& a, const t4Vector& b) return 
 #else
 static inline t4Vector SubN_1736E0(const t4Vector& a, const t4Vector& b)
 {
-    return Vec4Sub(a, b);
+    return a - b;
 }
 #endif /* EE_INLINE_ASM */
 
 static inline float Len2_1736E0(const sVec2& v)
 {
     return SqrtF(v.x * v.x + v.y * v.y);
-}
-
-static inline float Atan2_1736E0(float y, float x)
-{
-    if (x == 0.0f) {
-        if (y == 0.0f)
-            return y;
-        if (y >= 0.0f)
-            return 1.5707964f;
-        return -1.5707964f;
-    }
-    float a = func_0031C228(y / x);
-    if (x < 0.0f) {
-        if (y > 0.0f)
-            a += 3.1415927f;
-        else
-            a -= 3.1415927f;
-    }
-    return a;
 }
 
 static inline float Wrap_1736E0(float v)
@@ -261,14 +223,14 @@ void cTriggerAlgorithm::update()
     {
         t4Vector scaledVec;
         Vec4ScaleOffsettableOutCopy(scaledVec, t4vect_ZAxis, HeightOffset);
-        Vec4AddInPlace(focusPos, scaledVec);
+        focusPos += scaledVec;
         Vec4ScaleOffsettableOutCopy(scaledVec, riderFront, LeadDistance);
-        Vec4AddInPlace(focusPos, scaledVec);
+        focusPos += scaledVec;
     }
     CamTargetPos = focusPos;
-    t4Vector toFocus = Vec4Sub(focusPos, Position);
-    float yawD = Atan2_1736E0(toFocus.y, toFocus.x);
-    float yawC = Atan2_1736E0(riderFront.y, riderFront.x);
+    t4Vector toFocus = focusPos - Position;
+    float yawD = ATan2F(toFocus.y, toFocus.x);
+    float yawC = ATan2F(riderFront.y, riderFront.x);
     float diff = Wrap_1736E0(yawC) - yawD;
     float wd = Wrap_1736E0(diff);
     float len3 = Vec4Length(toFocus);
@@ -287,15 +249,15 @@ void cTriggerAlgorithm::update()
         }
         dist = len3 + x;
     }
-    float pitchD = Atan2_1736E0(-toFocus.z, Len2_1736E0(sVec2(toFocus.x, toFocus.y)));
-    float pitchC = Atan2_1736E0(riderFront.z, Len2_1736E0(sVec2(riderFront.x, riderFront.y)));
+    float pitchD = ATan2F(-toFocus.z, Len2_1736E0(sVec2(toFocus.x, toFocus.y)));
+    float pitchC = ATan2F(riderFront.z, Len2_1736E0(sVec2(riderFront.x, riderFront.y)));
     float tp = pitchC * -PitchMultiplier + deg2rad(PitchOffset);
     float pitchN = pitchD + (Wrap_1736E0(tp) - pitchD) * PitchAdjustRate * (1.0f / 60.0f);
     t4Vector dir;
     t4Vector n;
     float sc0, sc1, sc2, sc3;
-    fSinCos(&sc0, &sc1, yawN);
-    fSinCos(&sc2, &sc3, pitchN);
+    fSinCos(yawN, sc0, sc1);
+    fSinCos(pitchN, sc2, sc3);
     dir.x = sc3 * sc1;
     dir.y = sc3 * sc0;
     dir.z = -sc2;
@@ -307,10 +269,10 @@ void cTriggerAlgorithm::update()
     }
     Position = n;
     n = SubN_1736E0(focusPos, Position);
-    float yawE = Atan2_1736E0(n.y, n.x);
+    float yawE = ATan2F(n.y, n.x);
     float oy = Heading;
     Heading = oy + Wrap_1736E0(yawE - oy) * HeadingLookRate * (1.0f / 60.0f);
-    float pitchE = Atan2_1736E0(n.z, Len2_1736E0(sVec2(n.x, n.y)));
+    float pitchE = ATan2F(n.z, Len2_1736E0(sVec2(n.x, n.y)));
     float op = Pitch;
     Pitch = op + (pitchE - op) * PitchLookRate * (1.0f / 60.0f);
 }
@@ -320,47 +282,6 @@ void cTriggerAlgorithm::update()
 INCLUDE_ASM("camera/trigger/triggeralgorithms", cTriggerAlgorithm_getPose);
 #ifdef SKIP_ASM
 extern "C" tPose tPose_tPose(t4Matrix* m);
-
-static inline void SinCos_173E40(float* s, float* c, float angle)
-{
-    fSinCos(s, c, angle);
-}
-
-static inline void RotAxis_173E40(t4Matrix* m, const t4Vector& axis, float angle)
-{
-    t4Matrix r;
-    float s;
-    float c;
-    float one = 1.0f;
-    SinCos_173E40(&s, &c, angle);
-    float t = one - c;
-    float x = axis.x;
-    float y = axis.y;
-    float z = axis.z;
-    float tx = t * x;
-    float ty = t * y;
-    float tz = t * z;
-    float sx = s * x;
-    float sy = s * y;
-    float sz = s * z;
-    ((float (*)[4])&r.row[0])[0][0] = tx * x + c;
-    ((float (*)[4])&r.row[0])[1][0] = tx * y + sz;
-    ((float (*)[4])&r.row[0])[2][0] = tx * z - sy;
-    ((float (*)[4])&r.row[0])[0][1] = ty * x - sz;
-    ((float (*)[4])&r.row[0])[1][1] = ty * y + c;
-    ((float (*)[4])&r.row[0])[2][1] = ty * z + sx;
-    ((float (*)[4])&r.row[0])[0][2] = tz * x + sy;
-    ((float (*)[4])&r.row[0])[1][2] = tz * y - sx;
-    ((float (*)[4])&r.row[0])[2][2] = tz * z + c;
-    ((float (*)[4])&r.row[0])[3][0] = 0.0f;
-    ((float (*)[4])&r.row[0])[3][1] = 0.0f;
-    ((float (*)[4])&r.row[0])[3][2] = 0.0f;
-    ((float (*)[4])&r.row[0])[0][3] = 0.0f;
-    ((float (*)[4])&r.row[0])[1][3] = 0.0f;
-    ((float (*)[4])&r.row[0])[2][3] = 0.0f;
-    ((float (*)[4])&r.row[0])[3][3] = one;
-    Mat4MulSetReorderVolatile(m, m, &r);
-}
 
 /**
  * Returns a trigger camera's pose: Position turned by Pitch and Heading.
@@ -375,9 +296,9 @@ tPose cTriggerAlgorithm::getPose()
 {
     t4Matrix poseMtx;
     Mat4CopySetReorderVolatile(&poseMtx, &t4mat_Identity);
-    Mat4TranslateLocalSetReorderVolatile(&poseMtx, *(&Position));
-    RotAxis_173E40(&poseMtx, t4vect_YAxis, -Pitch);
-    RotAxis_173E40(&poseMtx, t4vect_ZAxis, Heading);
+    poseMtx.translate(Position);
+    poseMtx.rotate(t4vect_YAxis, -Pitch);
+    poseMtx.rotate(t4vect_ZAxis, Heading);
     return tPose_tPose(&poseMtx);
 }
 #endif
@@ -432,25 +353,6 @@ static inline float Len2_174200(const sVec2& v)
     return SqrtF(v.x * v.x + v.y * v.y);
 }
 
-static inline float Atan2_174200(float y, float x)
-{
-    if (x == 0.0f) {
-        if (y == 0.0f)
-            return y;
-        if (y >= 0.0f)
-            return 1.5707964f;
-        return -1.5707964f;
-    }
-    float a = func_0031C228(y / x);
-    if (x < 0.0f) {
-        if (y > 0.0f)
-            a += 3.1415927f;
-        else
-            a -= 3.1415927f;
-    }
-    return a;
-}
-
 /**
  * Updates a bounded trigger camera: takes its settings from the bound action, keeps Position inside the bound object
  * and aims at the target.
@@ -492,9 +394,9 @@ void cBoundedAlgorithm::update()
     {
         BoundAction->BoundObj->limitPoint(Position);
     }
-    t4Vector toTarget = Vec4Sub(lookTarget, Position);
-    Heading = Atan2_174200(toTarget.y, toTarget.x);
-    Pitch = Atan2_174200(toTarget.z, Len2_174200(sVec2(toTarget.x, toTarget.y)));
+    t4Vector toTarget = lookTarget - Position;
+    Heading = ATan2F(toTarget.y, toTarget.x);
+    Pitch = ATan2F(toTarget.z, Len2_174200(sVec2(toTarget.x, toTarget.y)));
 }
 #endif
 
@@ -516,25 +418,6 @@ INCLUDE_ASM("camera/trigger/triggeralgorithms", cBoundedAlgorithm_snap);
 static inline float Len2_1744B0(const sVec2& v)
 {
     return SqrtF(v.x * v.x + v.y * v.y);
-}
-
-static inline float Atan2_1744B0(float y, float x)
-{
-    if (x == 0.0f) {
-        if (y == 0.0f)
-            return y;
-        if (y >= 0.0f)
-            return 1.5707964f;
-        return -1.5707964f;
-    }
-    float a = func_0031C228(y / x);
-    if (x < 0.0f) {
-        if (y > 0.0f)
-            a += 3.1415927f;
-        else
-            a -= 3.1415927f;
-    }
-    return a;
 }
 
 /**
@@ -585,9 +468,9 @@ void cBoundedAlgorithm::snap(int subjectId)
     {
         BoundAction->BoundObj->limitPoint(Position);
     }
-    t4Vector toTarget = Vec4Sub(lookTarget, Position);
-    Heading = Atan2_1744B0(toTarget.y, toTarget.x);
-    Pitch = Atan2_1744B0(toTarget.z, Len2_1744B0(sVec2(toTarget.x, toTarget.y)));
+    t4Vector toTarget = lookTarget - Position;
+    Heading = ATan2F(toTarget.y, toTarget.x);
+    Pitch = ATan2F(toTarget.z, Len2_1744B0(sVec2(toTarget.x, toTarget.y)));
 }
 #endif
 

@@ -1839,23 +1839,19 @@ void* cSSXScriptEngine::GetSubjectRider(int slot, cScriptPlayerMain* pPlayer)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetAnchorOrientation);
 #ifdef SKIP_ASM
-// From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-struct sVec_27A0D8 {
-    float x, y, z, w;
-    sVec_27A0D8() {}
-    sVec_27A0D8(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
-} __attribute__((aligned(16)));
 extern int cSSXScriptEngine_GetAnchorOrientation_initFlag;
 extern t3Vector cSSXScriptEngine_GetAnchorOrientation_kPodiumOffsetTable[3];
 // kPodiumOffsetTable is reached from 20 vectors before its start, as the lookup indexes by the raw id (20 .. 22).
 // Another object stands at that address, one of the unit's colours, and gives it its name.
 extern t3Vector cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_replay[];
-extern "C" void cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(char* self, int slot, sVec_27A0D8* pos, int* flag, float* pitch, float* yaw, int cat,
-                                const sVec_27A0D8* off) __asm__("cSSXScriptEngine_FillOrientationFromObjectOrientationInfo");
+extern "C" void cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(char* self, int slot, t4Vector* pos,
+        int* flag, float* pitch, float* yaw, int cat,
+        const t4Vector* off) __asm__("cSSXScriptEngine_FillOrientationFromObjectOrientationInfo");
 // PORT: a byte view of GetSSXScriptHeader's result (its first byte, read signed), bound by asm label.
 signed char* GetSSXScriptHeader_p(void* self) __asm__("GetSSXScriptHeader__FPv");
 
-extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, void* obj, sVec_27A0D8* pos, int* baseRotX, float* baseRotY, float* baseRotZ) __asm__("cSSXScriptEngine_GetAnchorOrientation");
+extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, void* obj, t4Vector* pos, int* baseRotX,
+        float* baseRotY, float* baseRotZ) __asm__("cSSXScriptEngine_GetAnchorOrientation");
 /**
  * Fills the base position and rotations of a script anchor.
  *
@@ -1876,12 +1872,13 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
  * @param baseRotY  receives the base Y rotation
  * @param baseRotZ  receives the base Z rotation
  */
-extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, void* obj, sVec_27A0D8* pos, int* baseRotX, float* baseRotY, float* baseRotZ)
+extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, void* obj, t4Vector* pos, int* baseRotX,
+        float* baseRotY, float* baseRotZ)
 {
     *baseRotX = 0;
     *baseRotY = 0;
     *baseRotZ = 0;
-    *pos = sVec_27A0D8(0.0f, 0.0f, 0.0f, 1.0f);
+    *pos = t4Vector(0.0f, 0.0f, 0.0f, 1.0f);
     switch (id) {
     case 40: case 41: case 42: case 43: case 44: case 45: case 46: case 47: case 48: case 49: case 50:
     case 51: case 52: case 53: case 54: case 55: case 56: case 57: case 58: case 59: case 60: {
@@ -1903,36 +1900,36 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
         cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 1, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
         ((float*)pos)[2] -= 1000.0f;
         {
-            sVec_27A0D8 n;
-            sVec_27A0D8 groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, *(t4Vector*)&groundHit, *(t4Vector*)&n))
+            t4Vector n;
+            t4Vector groundHit;
+            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, groundHit, n))
                 pos->z = groundHit.z;
         }
         break;
     case 26:
         cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 2, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
         {
-            sVec_27A0D8 n;
-            sVec_27A0D8 groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, *(t4Vector*)&groundHit, *(t4Vector*)&n))
+            t4Vector n;
+            t4Vector groundHit;
+            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, groundHit, n))
                 pos->z = groundHit.z;
         }
         break;
     case 27:
         cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 3, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
         {
-            sVec_27A0D8 n;
-            sVec_27A0D8 groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, *(t4Vector*)&groundHit, *(t4Vector*)&n))
+            t4Vector n;
+            t4Vector groundHit;
+            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, groundHit, n))
                 pos->z = groundHit.z;
         }
         break;
     case 28:
         cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 4, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
         {
-            sVec_27A0D8 n;
-            sVec_27A0D8 groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, *(t4Vector*)&groundHit, *(t4Vector*)&n))
+            t4Vector n;
+            t4Vector groundHit;
+            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, groundHit, n))
                 pos->z = groundHit.z;
         }
         break;
@@ -1955,9 +1952,9 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
     case 31:
         cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 9, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
         {
-            sVec_27A0D8 n;
-            sVec_27A0D8 groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, *(t4Vector*)&groundHit, *(t4Vector*)&n))
+            t4Vector n;
+            t4Vector groundHit;
+            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, groundHit, n))
                 pos->z = groundHit.z;
         }
         break;
@@ -1970,9 +1967,9 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
     case 34: case 35: case 36:
         cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, id - 22, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
         {
-            sVec_27A0D8 n;
-            sVec_27A0D8 groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, *(t4Vector*)&groundHit, *(t4Vector*)&n))
+            t4Vector n;
+            t4Vector groundHit;
+            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, groundHit, n))
                 pos->z = groundHit.z;
         }
         break;
@@ -1982,9 +1979,9 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
     case 19:
         cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 7, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
         {
-            sVec_27A0D8 n;
-            sVec_27A0D8 groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, *(t4Vector*)&groundHit, *(t4Vector*)&n))
+            t4Vector n;
+            t4Vector groundHit;
+            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, groundHit, n))
                 pos->z = groundHit.z;
         }
         break;
@@ -2002,16 +1999,16 @@ extern "C" void cSSXScriptEngine_GetAnchorOrientation_impl(char* self, int id, v
             cSSXScriptEngine_GetAnchorOrientation_initFlag = 1;
         }
         t3Vector* anchorOffset = &cfm_sav_FE_HUD_PtChallenge_kPtChallengeSuccessColour_replay[id];
-        sVec_27A0D8 off(anchorOffset->x, anchorOffset->y, anchorOffset->z, 0.0f);
+        t4Vector off(anchorOffset->x, anchorOffset->y, anchorOffset->z, 0.0f);
         cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 0, pos, baseRotX, baseRotY, baseRotZ, 50, &off);
         break;
     }
     case 23:
         cSSXScriptEngine_FillOrientationFromObjectOrientationInfo_v(self, 0, pos, baseRotX, baseRotY, baseRotZ, 50, 0);
         {
-            sVec_27A0D8 n;
-            sVec_27A0D8 groundHit;
-            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, *(t4Vector*)&groundHit, *(t4Vector*)&n))
+            t4Vector n;
+            t4Vector groundHit;
+            if (SSXApp->Game->BXNash->getGroundHeight((float*)pos, groundHit, n))
                 pos->z = groundHit.z;
         }
         break;
@@ -2401,7 +2398,7 @@ void cSSXScriptEngine::AppendEndEventSequence()
     if (PC_HOOK_HANDLED(net_podium, this)) // PC: online, the podium from the race's standings (pc/net/podium.cpp)
         return;
     void* econ = cBE::getBE()->getInterface(0);
-    cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
+    cBERaceDB* beRaceDB = &cBENewRaceInterface_newRace;
     int mode = beRaceDB->cGameMode;
     if (mode == kGAMEMODE_FREERIDE) {
         return;
@@ -2828,35 +2825,9 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_FillOrientationFromStar
 #ifdef SKIP_ASM
 extern "C" void* cPathSys_getStartpoint(void*, int, int);
 
-// A t4Vector built from its four components (t4Vector itself has no constructor; On Tour's has this one).
-struct t4VectorXYZW : t4Vector {
-    t4VectorXYZW(float x_, float y_, float z_, float w_) { x = x_; y = y_; z = z_; w = w_; }
-};
-
 static inline float Length_27B750(const t2Vector& v)
 {
     return SqrtF(v.x * v.x + v.y * v.y);
-}
-
-static inline float Atan2_27B750(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f)
-            return y;
-        if (y >= 0.0f)
-            return 1.5707964f;
-        return -1.5707964f;
-    }
-    float a = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f)
-            a += 3.1415927f;
-        else
-            a -= 3.1415927f;
-    }
-    return a;
 }
 
 /**
@@ -2875,13 +2846,13 @@ void cSSXScriptEngine::FillOrientationFromStartPointInfo(cRider* obj, t4Vector* 
                                                          float* yaw)
 {
     tPathStartpoint* startPoint = (tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, obj->getAIIndex());
-    *pos = t4VectorXYZW(startPoint->Pos.x, startPoint->Pos.y, startPoint->Pos.z, 1.0f);
-    *yaw = Atan2_27B750(startPoint->Dir.y, startPoint->Dir.x);
+    *pos = t4Vector(startPoint->Pos.x, startPoint->Pos.y, startPoint->Pos.z, 1.0f);
+    *yaw = ATan2F(startPoint->Dir.y, startPoint->Dir.x);
     float z = startPoint->Dir.z;
     t2Vector horiz;
     horiz.x = startPoint->Dir.x;
     horiz.y = startPoint->Dir.y;
-    *pitch = Atan2_27B750(z, Length_27B750(horiz));
+    *pitch = ATan2F(z, Length_27B750(horiz));
     *roll = 0;
 }
 #endif
@@ -2892,27 +2863,6 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_FillOrientationFromRide
 static inline float Length_27B948(const t2Vector& v)
 {
     return SqrtF(v.x * v.x + v.y * v.y);
-}
-
-static inline float Atan2_27B948(float y, float x)
-{
-    if (x == 0.0f)
-    {
-        if (y == 0.0f)
-            return y;
-        if (y >= 0.0f)
-            return 1.5707964f;
-        return -1.5707964f;
-    }
-    float a = func_0031C228(y / x);
-    if (x < 0.0f)
-    {
-        if (y > 0.0f)
-            a += 3.1415927f;
-        else
-            a -= 3.1415927f;
-    }
-    return a;
 }
 
 /**
@@ -2928,10 +2878,10 @@ void cSSXScriptEngine::FillOrientationFromRiderOrientationInfo(cRider* obj, t4Ve
                                                                float* yaw)
 {
     *pos = *obj->getPosition();
-    t4Vector dir = *(&obj->mMatrix.row[1]);
-    *yaw = Atan2_27B948(dir.y, dir.x);
+    t4Vector dir = obj->mMatrix.row[1];
+    *yaw = ATan2F(dir.y, dir.x);
     t2Vector horiz(dir.x, dir.y);
-    *pitch = Atan2_27B948(dir.z, Length_27B948(horiz));
+    *pitch = ATan2F(dir.z, Length_27B948(horiz));
     *roll = 0;
 }
 #endif
@@ -2939,12 +2889,6 @@ void cSSXScriptEngine::FillOrientationFromRiderOrientationInfo(cRider* obj, t4Ve
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_FillOrientationFromObjectOrientationInfo);
 #ifdef SKIP_ASM
-struct sVec_27BB08 {
-    float x, y, z, w;
-    sVec_27BB08() {}
-    sVec_27BB08(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
-} __attribute__((aligned(16)));
-
 struct sMat_27BB08 {
     float m[16];
     sMat_27BB08& operator=(const sMat_27BB08& o)
@@ -2953,75 +2897,6 @@ struct sMat_27BB08 {
         return *this;
     }
 } __attribute__((aligned(16)));
-
-// PORT: PS2-only VU0 inline asm (4x4 matrix * vector); the PC port needs a C fallback.
-static inline sVec_27BB08 MulMat_27BB08(const sMat_27BB08* m, const sVec_27BB08& v)
-{
-#if EE_INLINE_ASM
-    sVec_27BB08 r;
-    __asm__(
-        "lqc2      $vf8, %2\n"
-        "lqc2      $vf4, 0x0(%1)\n"
-        "lqc2      $vf5, 0x10(%1)\n"
-        "lqc2      $vf6, 0x20(%1)\n"
-        "lqc2      $vf7, 0x30(%1)\n"
-        "vmulax.xyzw ACC, $vf4, $vf8x\n"
-        "vmadday.xyzw ACC, $vf5, $vf8y\n"
-        "vmaddaz.xyzw ACC, $vf6, $vf8z\n"
-        "vmaddw.xyzw $vf12, $vf7, $vf8w\n"
-        "sqc2      $vf12, %0\n"
-        : "=m"(r)
-        : "r"(m), "m"(v)
-        : "memory");
-    return r;
-#else
-    sVec_27BB08 r;
-    r.x = m->m[0] * v.x + m->m[4] * v.y + m->m[8] * v.z + m->m[12] * v.w;
-    r.y = m->m[1] * v.x + m->m[5] * v.y + m->m[9] * v.z + m->m[13] * v.w;
-    r.z = m->m[2] * v.x + m->m[6] * v.y + m->m[10] * v.z + m->m[14] * v.w;
-    r.w = m->m[3] * v.x + m->m[7] * v.y + m->m[11] * v.z + m->m[15] * v.w;
-    return r;
-#endif /* EE_INLINE_ASM */
-}
-
-// PORT: PS2-only VU0 inline asm (in-place a += b).
-static inline void AddEq_27BB08(sVec_27BB08& a, const sVec_27BB08& b)
-{
-#if EE_INLINE_ASM
-    __asm__(
-        "lqc2      $vf3, %0\n"
-        "lqc2      $vf4, %1\n"
-        "vadd.xyzw $vf5, $vf3, $vf4\n"
-        "sqc2      $vf5, %0\n"
-        : "+m"(a)
-        : "m"(b)
-        : "memory");
-#else
-    a.x += b.x;
-    a.y += b.y;
-    a.z += b.z;
-    a.w += b.w;
-#endif /* EE_INLINE_ASM */
-}
-
-static inline float Atan2_27BB08(float y, float x)
-{
-    if (x == 0.0f) {
-        if (y == 0.0f)
-            return y;
-        if (y >= 0.0f)
-            return 1.5707964f;
-        return -1.5707964f;
-    }
-    float r = func_0031C228(y / x);
-    if (x < 0.0f) {
-        if (y > 0.0f)
-            r += 3.1415927f;
-        else
-            r -= 3.1415927f;
-    }
-    return r;
-}
 
 static inline char* IdxToPtr_27BB08(unsigned int i)
 {
@@ -3058,8 +2933,9 @@ static inline char* Bone_27BB08(char* model, unsigned int code)
  * @param cat  section ID, or kAnchorSection_CurrentLocation (On Tour overrideSectionID)
  * @param off  offset in the object's frame, or 0
  */
-extern "C" void cSSXScriptEngine_FillOrientationFromObjectOrientationInfo(cSSXScriptEngine* self, int slot, sVec_27BB08* pos, int* flag, float* pitch, float* yaw, int cat,
-                              const sVec_27BB08* off)
+extern "C" void cSSXScriptEngine_FillOrientationFromObjectOrientationInfo(cSSXScriptEngine* self, int slot,
+        t4Vector* pos, int* flag, float* pitch, float* yaw, int cat,
+                              const t4Vector* off)
 {
     if (cat == cSSXScriptEngine::kAnchorSection_CurrentLocation) {
         int k = cBENewRaceInterface_getLocation(cBE::getBE()->getInterface(0))->locationID;
@@ -3075,17 +2951,17 @@ extern "C" void cSSXScriptEngine_FillOrientationFromObjectOrientationInfo(cSSXSc
         return;
     char* model = ((char**)(char*)cWorld_m_pTheWorld->m_pWorldCache->m_pSectionCacheTable)[code & 0xFF];
     tInstanceRecord* bone = (tInstanceRecord*)Bone_27BB08(model, code);
-    *pos = sVec_27BB08(bone->m_fmTransform.m[3][0], bone->m_fmTransform.m[3][1], bone->m_fmTransform.m[3][2], 1.0f);
-    *yaw = Atan2_27BB08(bone->m_fmTransform.m[0][1], bone->m_fmTransform.m[0][0]);
+    *pos = t4Vector(bone->m_fmTransform.m[3][0], bone->m_fmTransform.m[3][1], bone->m_fmTransform.m[3][2], 1.0f);
+    *yaw = ATan2F(bone->m_fmTransform.m[0][1], bone->m_fmTransform.m[0][0]);
     *pitch = func_0031C128(bone->m_fmTransform.m[0][2]);
     *flag = 0;
     if (off) {
         sMat_27BB08 rot;
         rot = *(sMat_27BB08*)&bone->m_fmTransform;
-        sVec_27BB08 rotatedOff = *off;
+        t4Vector rotatedOff = *off;
         rotatedOff.w = 0.0f;
-        rotatedOff = MulMat_27BB08(&rot, rotatedOff);
-        AddEq_27BB08(*pos, rotatedOff);
+        rotatedOff = (*(const t4Matrix*)&rot) * rotatedOff;
+        *pos += rotatedOff;
     }
 }
 #endif
