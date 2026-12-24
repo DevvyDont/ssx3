@@ -1,3 +1,4 @@
+#define RIDER_GETTERS_WRITTEN_OUT    // ai/rider.h
 #include "vtable.h"
 #include "common.h"
 #include "vu0.h"

@@ -20,6 +20,7 @@
 enum eHUDFXID {
     kHFX_PotentialPoints = 1,
     kHFX_PotentialPower = 5,
+    kHFX_CurrentPower = 6,
     kHFX_WipeoutRecover = 11,
     kHFX_StyleMeter = 12,
     kHFX_StylePointer = 13,
@@ -51,6 +52,8 @@ struct cHUDFX {
     int DisplayInt;                 // 0x014 [O]
     char DisplayStr[128];           // 0x018 [O]
     int SlotID;                     // 0x098 [O]
+
+    float getAnimPercent() const { return CurDecay / MaxDecay; }
 
     // Methods bound to their retail symbols by asm labels.
     void update() __asm__("cHUDFX_update");

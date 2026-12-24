@@ -384,6 +384,7 @@ enum eSurfaceType {
 // (size 0x12D0 there, at +0x0), starting with tOpponentInfo Opponents[4] (here sRiderPair mRelations[6]).
 struct cRiderState {
     cRiderState() __asm__("cRiderState_cRiderState");
+    int getSurfaceType() const { return mSurfaceType; }
     /* 0x000 */ sRiderPair mRelations[6]; // [X] [U] per other rider, by its mAIIndex (cRider_checkOpponentCollisions)
     /* 0x0D8 */ int CheckID; // [O] cRiderState::CheckID (+0x80 there, after Opponents); [U] set to -1 just before
                 // cRiderMetrix_reset (cRider_initAlways), as On Tour's initAlways stores -1 to +0x80 there
@@ -1169,6 +1170,22 @@ CHECK_OFFSET(cRider, mBoostSourceMask, 0xB28);
 CHECK_OFFSET(cRider, mUberFlags, 0xB2C);
 CHECK_OFFSET(cRider, mStartHandicap, 0xB30);
 CHECK_OFFSET(cRider, mStatsIndex, 0xB34);
+
+// EA's inline getters. ai/all_in_one_ai_begin.cpp has their out-of-line copies written out: it defines
+// RIDER_GETTERS_WRITTEN_OUT, and nobody else emits a copy.
+#ifndef RIDER_GETTERS_WRITTEN_OUT
+#ifdef HOST
+#define RIDER_GETTER inline __attribute__((gnu_inline))
+#else
+#define RIDER_GETTER inline
+#endif
+RIDER_GETTER float cRider::getAudioSpeed_0_to_1() const { return mAudioSpeed; }
+RIDER_GETTER int cRider::getViewIndex() const { return mViewIndex; }
+RIDER_GETTER int cRider::isLocal() { return mIsLocal; }
+RIDER_GETTER int cRider::isLocalHuman() const { return mIsHuman && mIsLocal; }
+RIDER_GETTER int cRider::isPastFinishLine() { return mFinishTime >= 0.0f; }
+#undef RIDER_GETTER
+#endif
 
 extern char cRider_cScriptObjRider_vtbl[];
 extern float kTerminalVelocityTable[2][3][4][2];

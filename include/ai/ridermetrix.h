@@ -19,7 +19,7 @@
 
 #include "layout.h"
 
-struct cHUDFX;
+#include "ai/hudfx.h"
 struct cRider;
 struct sTrickDesc;
 
@@ -260,6 +260,7 @@ struct cRiderMetrix {
     float evWipeout(int flag) __asm__("cRiderMetrix_evWipeout");
     float evWipeoutRecover(bool isUserRecover) __asm__("cRiderMetrix_evWipeoutRecover");
     float evTakeoff(bool isFakieTakeoff, bool isPipeTakeoff) __asm__("cRiderMetrix_evTakeoff");
+    cHUDFX* getHUDfx(int id) { return HUDfx ? &HUDfx[id] : 0; }
     void resetHUDfx() __asm__("cRiderMetrix_resetHUDfx");
     void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cRiderMetrix_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cRiderMetrix_readFromReplayFrame");
